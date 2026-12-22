@@ -37,8 +37,8 @@ from mtg_utils._analysis.links.face_down import turning
 from mtg_utils._analysis.links.impact import BOARDS, Board
 
 #: The classes of an ability the coverage counts as read: a number (A), the land drop
-#: (G), the no-value list (N), a rule of the card's type (R).
-READ = frozenset({ac.A, ac.G, ac.N, ac.R})
+#: (G), counted elsewhere (N), learned (W), a rule of the card's type (R).
+READ = frozenset({ac.A, ac.G, ac.N, ac.R, ac.W})
 
 #: The marks a table cell carries for a figure's status (measured carries none).
 MARKS: dict[str, str] = {
@@ -483,7 +483,7 @@ def deck_values(
     deck_line = (
         f"Deck ({len(readouts)} cards): "
         + ", ".join(f"{name} {n}" for name, n in classes.most_common())
-        + " (covered: every ability has a number or is on the no-value list)."
+        + " (covered: a number, counted elsewhere, or worth unknown)."
     )
     cards = [readout_json(r) for r in readouts]
     plans: dict[str, dict[str, pv.Planned]] = {}

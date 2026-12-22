@@ -1,0 +1,311 @@
+"""Read and priced (decisions 159 to 170): a line is counted elsewhere or learned."""
+
+from __future__ import annotations
+
+import hashlib
+import inspect
+import pathlib
+
+import pytest
+
+from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import learned
+from mtg_utils._proof_kit import coverage as cv
+from mtg_utils.testkit import test_card
+
+
+def _classed(name: str) -> list[ac.Ability]:
+    return ac.classify(fm.card_row(test_card(name), im.BOARDS["limited"]))
+
+
+def _kinds(name: str) -> list[str]:
+    return [k for a in _classed(name) for k in a.kinds]
+
+
+def _lines(name: str) -> list[tuple[str, str, str, float]]:
+    return [
+        (x.kind, x.group, x.side, round(x.amount, 2))
+        for x in learned.learned_lines(test_card(name), im.BOARDS["limited"])
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "lines"),
+    [
+        ("Town Greeter", [("mill", "graveyard", "benefit", 3.49)]),
+        ("Crippling Chill", [("taps", "taps", "benefit", 0.76)]),
+        ("Fear of Missing Out", [("AdditionalPhase", "extra", "benefit", 0.57)]),
+        (
+            "Hama, the Bloodbender",
+            [
+                ("graveyard theirs", "limits", "benefit", 0.68),
+                ("mill theirs", "limits", "benefit", 2.19),
+            ],
+        ),
+    ],
+)
+def test_every_line_keeps_its_kinds_beside_a_priced_one(name, lines):
+    assert _lines(name) == lines
+    assert not ac.priced(_classed(name))
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "group"),
+    [
+        ("Codie, Vociferous Codex", "static:CantBeCast/yours", "drawback"),
+        ("Goblin Rabblemaster", "static:MustAttack/yours", "drawback"),
+        ("Mogis's Warhound", "static:MustAttack/yours", "drawback"),
+        ("Goldnight Castigator", "replacement:DamageDone/yours", "drawback"),
+        ("Rivaz of the Claw", "GenericEffect/GrantTrigger/yours", "drawback"),
+        ("Stitcher's Graft", "GenericEffect/AddStaticMode/yours", "drawback"),
+        ("Fiery Emancipation", "replacement:DamageDone", "extra"),
+        ("Fogwalker", "GenericEffect/AddStaticMode/untap", "taps"),
+        ("Stalked Researcher", "GenericEffect/AddStaticMode/rules", "rules"),
+        ("The Last Agni Kai", "GenericEffect/AddStaticMode/spend", "extra"),
+        ("Teferi, Mage of Zhalfir", "static:CastWithFlash", "rules"),
+        ("Imoti, Celebrant of Bounty", "static:CastWithKeyword/extra", "extra"),
+        ("Final Act", "LoseAllPlayerCounters", "limits"),
+    ],
+)
+def test_the_side_and_the_group_follow_whom_the_line_binds(name, kind, group):
+    got = {(k, g, s) for k, g, s, _amount in _lines(name)}
+    side = "drawback" if group == "drawback" else "benefit"
+    assert (kind, group, side) in got
+
+
+def test_your_experience_counter_is_fuel():
+    assert "GivePlayerCounter" not in _kinds("Ezuri, Claw of Progress")
+
+
+@pytest.mark.parametrize("name", ["Inverted Iceberg", "Brilliance Unleashed"])
+def test_an_arrival_that_is_a_creature_is_owed(name):
+    assert ac.MISSING_BODY in [a.owed for a in _classed(name)]
+    assert "put into play" not in _kinds(name)
+
+
+def test_a_siege_whose_back_creature_nothing_reads_is_owed():
+    abilities = _classed("Invasion of Mercadia")
+    assert not ac.priced(abilities)
+    assert ac.MISSING_BACK in ac.not_priced(abilities)
+
+
+def test_turning_another_card_is_not_the_card_turning():
+    abilities = _classed("Attentive Skywarden")
+    assert ac.card_class(abilities) == "partly"
+
+
+@pytest.mark.parametrize("name", ["Loan Shark", "Insatiable Gorgers"])
+def test_a_plot_or_madness_that_saves_nothing_is_a_zero_answer(name):
+    assert ac.card_class(_classed(name)) == "covered"
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "turns"),
+    [
+        ("Gandalf, Friend of the Shire", "limited", 1.93),
+        ("Gandalf, Friend of the Shire", "brawl", 1.76),
+        ("Eidolon of Rhetoric", "limited", 2.27),
+        ("Eidolon of Rhetoric", "brawl", 2.12),
+        ("The Rollercrusher Ride", "limited", 1.02),
+        ("The Rollercrusher Ride", "brawl", 0.98),
+        ("Vampire Soulcaller", "limited", 1.61),
+        ("Vampire Soulcaller", "brawl", 1.47),
+        ("Hushwing Gryff", "limited", 2.27),
+        ("Hushwing Gryff", "brawl", 2.12),
+    ],
+)
+def test_turns_in_force(name, board, turns):
+    lines = learned.learned_lines(test_card(name), im.BOARDS[board])
+    got = [x.amount for x in lines if x.measure == "turns"]
+    assert got == [pytest.approx(turns, abs=0.02)]
+
+
+def test_a_shield_stays_unread():
+    # invariant: Diamond Weapon's prevented damage is protection's, on both
+    assert ac.card_class(_classed("Diamond Weapon")) == "partly"
+
+
+def test_firebending_is_a_learned_benefit_of_events():
+    (line,) = learned.learned_lines(test_card("Fire Sages"), im.BOARDS["limited"])
+    assert (line.kind, line.side, line.measure) == ("N9", "benefit", "events")
+    assert line.amount > 0
+    # a learned line is read
+    assert ac.card_class(_classed("Fire Sages")) == "covered"
+
+
+@pytest.mark.parametrize(
+    ("name", "why"),
+    [
+        ("Burst Lightning", "the extra cost"),
+        ("Treasure Cruise", "the earlier cast"),
+    ],
+)
+def test_a_line_owed_is_read_and_not_priced(name, why):
+    abilities = _classed(name)
+    assert ac.card_class(abilities) == "covered"
+    assert not ac.priced(abilities)
+    assert why in ac.not_priced(abilities)
+    assert [a.kinds for a in abilities if a.owed == why] == [()]
+
+
+def test_a_back_creature_nothing_reads_is_owed():
+    abilities = _classed("Blightreaper Thallid")
+    assert ac.card_class(abilities) == "covered"
+    assert not ac.priced(abilities)
+    assert ac.MISSING_BACK in ac.not_priced(abilities)
+
+
+def test_a_creature_put_into_play_is_owed_its_body_and_stands_in_no_group():
+    name = "Fake Your Own Death"
+    abilities = _classed(name)
+    assert ac.MISSING_BODY in [a.owed for a in abilities]
+    kinds = [x.kind for x in learned.learned_lines(test_card(name), im.LIMITED)]
+    assert "put into play" not in kinds
+
+
+def test_the_meter_prints_owed_apart():
+    pool = {}
+    rows = {}
+    for name in ("Burst Lightning", "Celestial Regulator"):
+        rows[name] = fm.card_row(test_card(name), im.BOARDS["limited"])
+        pool[name] = cv.PoolCard(0.5, land=False)
+    cen = cv.Census.of(rows, pool)
+    assert "OWED (nonland): 50.0% of play (1 of 2 cards)" in cv.headline(cen)
+    table = "\n".join(cv.read_not_priced(cen))
+    assert "| OWED: the extra cost | 1 |" in table
+    assert "| taps | 1 |" in table
+
+
+def test_a_tap_has_no_worth():
+    abilities = _classed("Celestial Regulator")
+    assert any("taps" in a.kinds and not a.worth for a in abilities)
+
+
+def test_a_paid_sacrifice_is_no_drawback_and_a_forced_one_is():
+    assert [a.key for a in _classed("Hopeful Vigil") if a.cls in "NW"] == ["N1s"]
+    assert "N1e" in _kinds("Static Prison")
+
+
+def test_read_ahead_is_learned_and_another_choice_is_not():
+    kinds = _kinds("The Weatherseed Treaty")
+    assert "replacement:Choose" in kinds
+    assert "replacement:Choose" not in _kinds("Banner of Kinship")
+
+
+def test_an_enchant_line_is_carried_whole():
+    (line,) = [a for a in _classed("Dead Weight") if a.key == "N5"]
+    assert line.cls == ac.N
+    assert line.worth
+
+
+def test_a_vanilla_creature_is_read_and_priced():
+    # invariant: a body alone has a number on both
+    abilities = _classed("Grizzly Bears")
+    assert ac.card_class(abilities) == "covered"
+    assert ac.priced(abilities)
+
+
+def test_a_hand_size_line_is_learned():
+    assert "N15" in _kinds("Wizard Class")
+
+
+def test_a_target_players_mill_is_filed_where_the_number_aims_it():
+    abilities = _classed("Pelargir Survivor")
+    assert any("mill theirs" in a.kinds and not a.worth for a in abilities)
+
+
+def test_a_spell_is_in_force_no_turns():
+    row = fm.card_row(test_card("Treasure Cruise"), im.BOARDS["limited"])
+    assert row["in_force"] == 0.0
+
+
+def test_every_kind_has_a_side_and_a_measure():
+    table = ac.learned_table()
+    for kind in ac.LEARNED.values():
+        assert kind.measure in ("turns", "events", "a card")
+        side = table["groups"][kind.group]["side"] if kind.group else "none"
+        assert kind.side == side
+    assert set(table["statics"].values()) <= set(ac.LEARNED)
+    # "": the price of its line, counted elsewhere
+    assert set(table["events"].values()) <= set(ac.LEARNED) | {""}
+
+
+def test_a_kind_filed_nowhere_refuses():
+    with pytest.raises(KeyError):
+        ac._filed("N99")
+    assert not set(ac.COUNTED_ELSEWHERE) & set(ac.LEARNED)
+
+
+def test_every_counted_event_kind_has_a_home():
+    from mtg_utils._analysis.links import effect_events as ev
+
+    assert set(ev.table()["in"]) <= set(ac.learned_table()["events"])
+
+
+#: sha256 of data/learned_lines.json
+TABLE = "183352972aabf930216a90dc39d887acf5ab367db15ef6e16ccdb7e39d7507a0"
+
+
+def test_the_table_is_pinned():
+    path = pathlib.Path(inspect.getfile(ac)).parents[2] / "data/learned_lines.json"
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == TABLE
+
+
+def _graveyard_kinds(name: str) -> set[tuple[str, str, str]]:
+    return {(k, g, s) for k, g, s, _a in _lines(name) if k.startswith("graveyard")} - {
+        ("graveyard theirs", "limits", "benefit")
+    }
+
+
+@pytest.mark.parametrize(
+    ("name", "kinds"),
+    [
+        # the price of its own line, and Toluz's: another line reads the cards
+        ("Heated Argument", set()),
+        ("Practiced Scrollsmith", set()),
+        ("Toluz, Clever Conductor", set()),
+        ("Necropotence", {("graveyard lost", "drawback", "drawback")}),
+        ("Rest in Peace", {("graveyard all", "limits", "benefit")}),
+        ("Treason of Isengard", {("graveyard", "graveyard", "benefit")}),
+    ],
+)
+def test_your_own_graveyard_is_cut_by_what_the_card_does(name, kinds):
+    assert _graveyard_kinds(name) == kinds
+
+
+def _subs(name: str) -> list[str]:
+    return [a.sub for a in _classed(name)]
+
+
+def test_a_damage_line_the_tree_gives_no_side_stays_open():
+    assert _subs("Obosh, the Preypiercer").count(ac.SIDE_UNREAD) == 1
+    assert "replacement:DamageDone" not in _kinds("Obosh, the Preypiercer")
+    assert _subs("Goldnight Castigator").count(ac.SIDE_UNREAD) == 1
+    assert _kinds("Goldnight Castigator").count("replacement:DamageDone/yours") == 1
+    assert "replacement:DamageDone" in _kinds("City on Fire")
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "group"),
+    [
+        ("Fear of Being Hunted", "static:MustBeBlocked", "limits"),
+        ("Lure", "static:MustBeBlockedByAll", "limits"),
+        ("Alpha Authority", "static:CantBeBlockedByMoreThan", "limits"),
+        ("Tattered Haunter", "static:BlockRestriction/self", "drawback"),
+    ],
+)
+def test_the_block_statics_are_learned_by_the_turns_out(name, kind, group):
+    assert (kind, group) in {(k, g) for k, g, _s, _a in _lines(name)}
+    assert ac.LEARNED[kind].measure == "turns"
+
+
+def test_the_groups_are_six_and_spend_gives_you_more():
+    groups = ac.learned_table()["groups"]
+    assert len(groups) == 6
+    assert "spend" not in groups
+    assert groups["extra"]["name"] == "Gives you more"
+    assert ac.LEARNED["N9"].group == "extra"
+    name = ac.LEARNED["static:SuppressTriggers"].name
+    assert name == "some abilities do not trigger"

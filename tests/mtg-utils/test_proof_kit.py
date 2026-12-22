@@ -7,6 +7,7 @@ Card names are fictional (synthetic records test machinery only, ADR-0056).
 
 from __future__ import annotations
 
+import dataclasses
 import gzip
 import importlib.util
 import io
@@ -2658,6 +2659,40 @@ class FakeMachine:
         log.write_text(self.kw.get("ci_text", CI_TEXT))
 
 
+@pytest.mark.parametrize("there", [True, False])
+def test_the_gate_reads_limiteds_meter_from_limiteds_pool(tmp_path, monkeypatch, there):
+    from mtg_utils._proof_kit import gate as kit_gate
+
+    pool = tmp_path / "limited-pool.jsonl"
+    if there:
+        pool.write_text("{}\n")
+    monkeypatch.setattr(kit_gate, "LIMITED_POOL", pool)
+    m = FakeMachine(tmp_path)
+    seen: list[list[str]] = []
+
+    def run(cmd, cwd, log, env=None):
+        rc = m.run(cmd, cwd, log, env)
+        if "--board" in cmd and str(pool) in cmd:
+            seen.append(cmd[cmd.index("--board") :])
+            if not pool.exists():
+                return 1
+            log.write_text("READ (nonland): 80.0% of play (8 of 10 cards)\n")
+        return rc
+
+    hooks = dataclasses.replace(m.hooks, run=run)
+    code = kit_gate.gate(m.plan, hooks, lambda _s: None)
+    doc = json.loads((tmp_path / "out" / "gate-abc123.json").read_text())
+    assert seen == [["--board", "limited", "--summary"]]
+    if there:
+        assert code == 0
+        assert doc["coverage"]["meter_limited"] == [
+            "READ (nonland): 80.0% of play (8 of 10 cards)"
+        ]
+    else:
+        assert code == kit_gate.FAILED
+        assert doc["failed_step"] == "coverage"
+
+
 def test_the_gate_runs_every_step_in_order_and_saves_text_and_json(tmp_path):
     from mtg_utils._proof_kit import gate as kit_gate
 
@@ -2670,12 +2705,13 @@ def test_the_gate_runs_every_step_in_order_and_saves_text_and_json(tmp_path):
         ("run", "coverage-rows"),
         ("run", "coverage-rows"),
         ("run", "coverage"),
+        ("run", "coverage"),  # limited's meter
         ("ci", "review"),
         ("run", "precon-score"),
     ]
     # the slice's own kit, in the frozen copy's mtg-utils, for the coverage steps
     assert m.calls[2][2] == ("review", "mtg-utils")
-    assert m.calls[4][3] == "0"  # PYTHONHASHSEED, as the script ran it
+    assert m.calls[4][3] == m.calls[5][3] == "0"  # PYTHONHASHSEED, as the script ran it
     out = tmp_path / "out"
     text = (out / "coordinator-gate-abc123.txt").read_text().splitlines()
     assert text[0].startswith("# coordinator's merge gate for abc123 on main deadbee")

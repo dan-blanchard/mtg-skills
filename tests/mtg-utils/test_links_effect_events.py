@@ -292,7 +292,7 @@ def test_an_emblem_of_no_maximum_hand_size_is_the_no_value_key():
     assert fm.effect_event_links(card) == ()
     abilities = ac.classify(fm.card_row(card))
     unit = next(a for a in abilities if a.unit == 1)
-    assert (unit.cls, unit.sub) == (ac.N, "N15 no maximum hand size")
+    assert (unit.cls, unit.sub) == (ac.W, "N15 no maximum hand size")  # learned
 
 
 def test_a_meld_is_unsized_with_its_counterpart_word_and_not_covered():

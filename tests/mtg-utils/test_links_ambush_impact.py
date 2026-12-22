@@ -280,11 +280,10 @@ def test_the_flash_row_is_covered_where_the_number_sizes_it():
     assert _between(sailor.number or 0, 0.292497)  # Brawl's life kept, the larger part
 
 
-@pytest.mark.parametrize(("name", "word"), [("Mithril Coat", am.NONCREATURE)])
-def test_a_flash_row_the_number_leaves_out_says_why(name, word):
-    (row,) = _flash_rows(name)
-    assert row.cls == ac.Z
-    assert row.reasons == (f"{ac.AMBUSH}: {word}",)
+def test_a_flash_row_on_a_card_that_is_no_creature_is_learned():
+    """The number leaves it out; its worth is the refit's (the learned kind)."""
+    (row,) = _flash_rows("Mithril Coat")
+    assert (row.cls, row.kinds) == (ac.W, ("flash",))
 
 
 def test_a_flash_row_whose_kill_another_number_counts_is_a_quick_reading():
@@ -336,7 +335,8 @@ def test_the_code_holds_no_input_number_of_its_own():
 
 def test_nothing_reads_the_number():
     """Read by nothing on the swap loop's path: the families registry reads it for
-    the coverage rows and the value readout."""
+    the coverage rows and the value readout; the coverage classes read the word
+    it gives a flash card that is no creature."""
     root = pathlib.Path(inspect.getfile(am)).parents[2]
     readers = sorted(
         str(path.relative_to(root))
@@ -344,4 +344,7 @@ def test_nothing_reads_the_number():
         if path.name != "ambush_impact.py"
         and "ambush_impact" in path.read_text(encoding="utf-8")
     )
-    assert readers == ["_analysis/links/families.py"]
+    assert readers == [
+        "_analysis/links/ability_classes.py",
+        "_analysis/links/families.py",
+    ]

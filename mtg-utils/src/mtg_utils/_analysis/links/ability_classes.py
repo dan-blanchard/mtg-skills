@@ -2,7 +2,12 @@
 
 The finish line (ADR-0073, the owner's decisions of 2026-12-15): every ability of every
 played card is COVERED, that is it has a link with a number in some family, or it is on
-the short reviewed no-value list; a stated number counts, counted apart. ``classify`` is
+the reviewed list of lines COUNTED ELSEWHERE (each names its carrier), or its worth is
+LEARNED from games (``data/learned_lines.json``: decisions 159 to 170); a stated
+number counts, counted apart. A card is READ when it is covered and PRICED when every
+read ability also has a worth today (:func:`priced`). A read line with no worth is
+LEARNED (the refit learns it) or OWED (:data:`OWED`: a number of its own is known how
+to make, and it stands in no group). ``classify`` is
 a pure function of one card's row (``families.card_row``: one row per ability unit
 with the links each family builds from it and each link's number) and ``Rules``;
 ``card_class`` names the card covered, partly or unread. Two readers: the proof kit's
@@ -19,11 +24,16 @@ is told by phase's "CR 702.N" marker against CR 702's section names
 
 from __future__ import annotations
 
+import json
 import re
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
+from functools import cache
+from importlib.resources import files
+from typing import Any
 
+from mtg_utils._analysis.links import ambush_impact as am
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
 from mtg_utils._analysis.links import cast_turn as ct
@@ -352,34 +362,116 @@ TAP_ONLY = frozenset({"Tap", "SetTapped", "TapAll", "SetTapState"})
 # enters links)
 CENSUS_FAMILIES = frozenset({"leave", "draw", "mana", "body"})
 
-# THE NO-VALUE LIST as the owner left it (2026-12-15: "AFTER THE COVERAGE CENSUS" (3)
+# THE LINES READ WITHOUT A NUMBER OF THEIR OWN, as the owner left them (2026-12-15:
+# "AFTER THE COVERAGE CENSUS" (3)
 # and "THE ZONE MOVES" (2); 2026-12-16, by picker: an Aura's Enchant line and "as it
 # enters, choose" join it; 2026-12-18, decisions 62 and 63: the card turning to its
 # other face joins it, and a card ending its own stay is a restriction on the card
 # itself), and the two that stay uncovered, each for what it waits on
-NO_VALUE = {
+#: COUNTED ELSEWHERE (class N) or LEARNED (class W): no line is worth nothing by
+#: decree (decision 159). The keys and the names are the old list's.
+W = "W"
+
+
+@dataclass(frozen=True)
+class Elsewhere:
+    """A kind of line another line, or another part of the value, carries."""
+
+    name: str
+    carrier: str
+    #: what of the carrier is not read yet: the line is OWED
+    missing: str = ""
+
+
+@dataclass(frozen=True)
+class LearnedKind:
+    """A kind of line whose worth the refit learns from games."""
+
+    name: str
+    #: the group it shares a worth with, ``""`` for none
+    group: str
+    #: ``benefit`` / ``drawback``; ``none`` for a kind in no group
+    side: str
+    #: ``turns`` (in force) / ``events`` / ``a card`` (one a card)
+    measure: str
+
+
+MISSING_COST = "the extra cost"
+MISSING_CUT = "the earlier cast"
+MISSING_BODY = "its body's worth"
+MISSING_BACK = "the back creature"
+#: What an OWED line is owed: a number of our own to make, never a learned worth.
+OWED = (MISSING_COST, MISSING_CUT, MISSING_BODY, MISSING_BACK)
+
+COUNTED_ELSEWHERE: dict[str, Elsewhere] = {
+    "N1d": Elsewhere("restriction on the card itself", "the body (a measured keyword)"),
+    "N1s": Elsewhere(
+        "restriction on the card itself", "the line its own sacrifice sets off"
+    ),
+    "N2": Elsewhere(
+        "kicker or additional-cost line", "the line it makes bigger", MISSING_COST
+    ),
+    "N3": Elsewhere("a spell's own exile line", "the spell's own lines, for one cast"),
+    "N4": Elsewhere("madness's discard replacement", "the madness cast"),
+    "N5": Elsewhere("an Aura's Enchant line", "the Aura's other lines"),
+    "N6": Elsewhere("as it enters, choose", "the line that reads the choice"),
+    "N7": Elsewhere("the card turning to its other face", "the other face's lines"),
+    "N8": Elsewhere(
+        "its own cost paid another way or cut by a count",
+        "the curve cap (a deck's score alone)",
+        MISSING_CUT,
+    ),
+    "N10": Elsewhere("fuel for its own ability", "the ability that spends it"),
+    "N11": Elsewhere("a step that unlocks its abilities", "the lines it unlocks"),
+    "N12": Elsewhere("its own colour or type", "fit"),
+    "N13": Elsewhere("partner or companion", "fit"),
+    "N14": Elsewhere("becoming prepared", "the prepared spell's face"),
+    "N16": Elsewhere("a choice another unit reads", "that unit"),
+    "N17": Elsewhere("a conjured card's prismatic rider", "the conjured card's count"),
+}
+
+
+@cache
+def learned_table() -> dict:
+    """The pinned table (``data/learned_lines.json``): ``groups``, ``kinds``,
+    ``statics`` (a class name to its kind) and ``events`` (a verb or a family to its
+    kind)."""
+    path = files("mtg_utils").joinpath("data/learned_lines.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+LEARNED: dict[str, LearnedKind] = {
+    key: LearnedKind(**row) for key, row in learned_table()["kinds"].items()
+}
+#: The old list's name of a learned kind that keeps one; else the table's own.
+_OLD_NAMES = {
     "N1": "restriction on the card itself",
-    "N2": "kicker or additional-cost line",
-    "N3": "a spell's own exile line",
-    "N4": "madness's discard replacement",
-    "N5": "an Aura's Enchant line",
-    "N6": "as it enters, choose",
-    "N7": "the card turning to its other face",
-    # the quick pass, batch Q0 (decisions 78, 84, 85 and the coordinator's kin
-    # under his existing rule, decision 88; ADR-0073's amendment "the quick pass:
-    # the status and the no-value list's new kinds")
-    "N8": "its own cost paid another way or cut by a count",
+    "N1e": "restriction on the card itself",
+    "N1t": "restriction on the card itself",
     "N9": "combat-only mana",
-    "N10": "fuel for its own ability",
-    "N11": "a step that unlocks its abilities",
-    "N12": "its own colour or type",
-    "N13": "partner or companion",
-    "N14": "becoming prepared",
     "N15": "no maximum hand size",
-    "N16": "a choice another unit reads",
-    "N17": "a conjured card's prismatic rider",
     "N18": "information alone",
 }
+
+
+def filed_name(key: str) -> str:
+    """A kind's name, counted elsewhere or learned."""
+    if key in COUNTED_ELSEWHERE:
+        return COUNTED_ELSEWHERE[key].name
+    return _OLD_NAMES.get(key) or LEARNED[key].name
+
+
+#: Every filed kind's name, by key.
+NAMES: dict[str, str] = {k: filed_name(k) for k in (*COUNTED_ELSEWHERE, *LEARNED)}
+
+
+def _filed(key: str) -> tuple[str, str]:
+    """(class, sub) of a kind: W where its worth is learned, else N. A kind filed
+    in neither raises."""
+    cls = W if key in LEARNED else N
+    return cls, f"{key} {filed_name(key)}"
+
+
 #: The leave family's words (``families._leave_left``, from the link's own facts) for
 #: a link its number does not count that the no-value list holds: the card exiling
 #: itself to return transformed (``whose`` self, ``transformed``: CR 712.11a, it
@@ -408,7 +500,7 @@ NOTHING_ON_THIS_SIDE = "not counted: takes nothing on this side"
 #: (firebending, CR 702.189a: the owner's "not ramp"), N9
 NO_VALUE_LINKS = {
     TURNS_TO_ITS_OTHER_FACE: "N7",
-    ITS_OWN_END: "N1",
+    ITS_OWN_END: "N1e",
     ci.PAYS_INSTEAD_CURVE_CAP: "N8",
     ci.OWN_ARRIVAL_CURVE_CAP: "N8",
     ci.OWN_ARRIVAL_COMMANDER: "N8",
@@ -460,6 +552,8 @@ MOVE_WRAPPERS = frozenset({"CreateDelayedTrigger", "PayCost"}) | GLUE
 #: own rule moves: CR 702.24a, cumulative upkeep's age counter; 702.32a, fading's
 #: fade counter
 KEYWORD_COUNTERS = frozenset({"PutCounter", "RemoveCounter"})
+#: The typed permission an other cost's keyword unit holds beside its cost link
+OTHER_COST_PERMISSIONS = frozenset({"GrantCastingPermission", "MadnessCast"})
 #: A search's own tail: the put of what it found (a link on the search reads it)
 SEARCH = "SearchLibrary"
 SEARCH_TAIL = frozenset({"ChangeZone"})
@@ -622,6 +716,16 @@ class Ability:
     keyword: str = ""  # a keyword row's keyword
     #: a Z or L ability's "<family>: <status word>" of each link no number counts
     reasons: tuple[str, ...] = ()
+    #: every learned kind (:data:`LEARNED`) of a line with no worth of its own yet
+    kinds: tuple[str, ...] = ()
+    #: whether the line has a worth today (:func:`priced`)
+    worth: bool = True
+    #: what an OWED line is owed (:data:`OWED`), else ``""``
+    owed: str = ""
+    #: the kind that files it (:data:`COUNTED_ELSEWHERE`, :data:`LEARNED`)
+    key: str = ""
+    #: it states a condition
+    conditional: bool = False
 
 
 def _links(links: Iterable[dict], rules: Rules) -> list[dict]:
@@ -692,6 +796,8 @@ def _only_the_move(
     if effects is None:
         return True
     allowed = {lk["verb"] for lk in excused} | MOVE_WRAPPERS
+    if all(lk["why"] == ci.NOT_CHEAPER for lk in excused):
+        allowed |= OTHER_COST_PERMISSIONS  # plot's and madness's own instruction
     if SEARCH in allowed:
         allowed |= SEARCH_TAIL
     if cr and section(cr) in KEYWORD_SECTIONS:
@@ -717,6 +823,8 @@ def _a_class(
     *,
     cr: str = "",
     parked: bool = False,
+    origin: str = "",
+    into_library: bool = False,
 ) -> tuple[str, str, str, float, str] | None:
     """(cls, sub, families, number, input) for a unit's links, or ``None``. A: a
     link reading the ability's own effect with a number that counts it (sized, a
@@ -749,8 +857,13 @@ def _a_class(
         reading = rest
     elif excused and _only_the_move(excused, effects, cr=cr, parked=parked):
         key = min(NO_VALUE_LINKS[lk["why"]] for lk in excused)
+        if key == "N1e" and origin == "ability":
+            key = "N1s"  # a sacrifice its owner pays for: fuel, never a drawback
+        elif key == "N1e" and into_library:
+            key = "N1t"
         fams = ",".join(sorted({lk["family"] for lk in excused}))
-        return N, f"{key} {NO_VALUE[key]}", fams, 0.0, ""
+        cls, sub = _filed(key)
+        return cls, sub, fams, 0.0, ""
     numbered = (
         [lk for lk in reading if lk["state"] != "no number"]
         if rules.numbers
@@ -874,6 +987,13 @@ AMBUSH = "ambush"
 _FLASH = "flash"
 
 
+def _into_library(u: dict) -> bool:
+    """Its own move puts it into a library."""
+    return "PutAtLibraryPosition" in u["effects"] or any(
+        m[1] == "Library" for m in u["moves"]
+    )
+
+
 def _ambush_keyword(card: dict, face: str, kw: str, rules: Rules) -> Ability | None:
     """A printed flash row the flash ambush answers (the owner's decision 66), or
     None: A where its number sizes the card on the board the row was read on (its
@@ -887,9 +1007,51 @@ def _ambush_keyword(card: dict, face: str, kw: str, rules: Rules) -> Ability | N
         return None
     if a["status"] != "unread" and a["value"] > 0:
         return Ability(face, -1, A, "A", A, AMBUSH, a["value"], a["status"], keyword=kw)
+    creature_back = face != card.get("name", "").split(" // ")[0] and card.get(
+        "back_creature"
+    )
+    if rules.owner_list and a["word"] == am.NONCREATURE and not creature_back:
+        return _learned_line(face, -1, "flash", keyword=kw)
     why = f"{AMBUSH}: {a['word'] or '0'}"
     sub = f"Z its number does not count it: {why}"
     return Ability(face, -1, Z, sub, sub, AMBUSH, 0.0, "", keyword=kw, reasons=(why,))
+
+
+def _learned_line(
+    face: str, unit: int, key: str, *, keyword: str = "", conditional: bool = False
+) -> Ability:
+    cls, sub = _filed(key)
+    return Ability(
+        face,
+        unit,
+        cls,
+        sub,
+        sub,
+        keyword=keyword,
+        kinds=(key,),
+        key=key,
+        worth=False,
+        conditional=conditional,
+    )
+
+
+def _learned_static(u: dict) -> str:
+    """The learned kind of a static or a replacement that changes the rules while
+    in play (``learned_lines.json``' ``statics``), or ``""``. Read ahead is a
+    Saga's choice alone (CR 702.155a); a damage replacement that prevents is a
+    shield, the protection family's."""
+    if u["origin"] not in ("static", "replacement"):
+        return ""
+    group = _e_group(u)
+    if u.get("variant") == "unread":
+        return ""
+    if group == "replacement:Choose" and "Saga" not in (u.get("subtypes") or ()):
+        return ""
+    if group == "replacement:DamageDone" and u.get("shield"):
+        return ""
+    table = learned_table()["statics"]
+    variant = u.get("variant") or ""
+    return table.get(f"{group}/{variant}" if variant else group, table.get(group, ""))
 
 
 #: The second cast's family (``families.CARD_FAMILIES``, the owner's decision 83):
@@ -1046,8 +1208,16 @@ def _e_group(u: dict) -> str:
 STATIC_NO_FAMILY = "E a static no family reads"
 
 
+#: The word of a damage line whose source and target the tree both leaves out
+#: (G480 (c)): whose damage it raises is unread.
+SIDE_UNREAD = "E who deals the damage and who takes it is left out of the tree"
+
+
 def _e_sub(u: dict) -> str:
-    """An E unit's sub: :data:`STATIC_NO_FAMILY` for a static or a replacement."""
+    """An E unit's sub: :data:`SIDE_UNREAD`, else :data:`STATIC_NO_FAMILY` for a
+    static or a replacement."""
+    if u.get("variant") == "unread":
+        return SIDE_UNREAD
     return STATIC_NO_FAMILY if u["origin"] in ("static", "replacement") else E
 
 
@@ -1063,7 +1233,7 @@ def _no_value(
     eff = [t for t in u["effects"] if t not in GLUE]
     if not u["effects"] and not u["statics"] and u["costs"]:
         if rules.owner_list:
-            return N, "N2 " + NO_VALUE["N2"]
+            return _filed("N2")
         return "C", "C3 cost only"
     self_static = u["origin"] == "static" and u["affected"] == "SelfRef"
     # a restriction on the card itself is a permanent's: an instant's or sorcery's
@@ -1075,11 +1245,7 @@ def _no_value(
         and not u["statics"]
         and RESTRICTION.match(u["mode"] or "")
     ):
-        return (
-            (N, "N1 " + NO_VALUE["N1"])
-            if rules.owner_list
-            else ("C", "C2 restriction on itself")
-        )
+        return _filed("N1") if rules.owner_list else ("C", "C2 restriction on itself")
     if not rules.owner_list:
         if (
             u["origin"] == "static"
@@ -1109,7 +1275,7 @@ def _no_value(
         and selfexile
         and set(u["deep"]) <= {"ChangeZone", "SelfRef"}
     ):
-        return N, "N3 " + NO_VALUE["N3"]
+        return _filed("N3")
     if (
         u["origin"] == "replacement"
         and u["repl_event"] == "Discard"
@@ -1117,19 +1283,19 @@ def _no_value(
         and selfexile
         and KEYWORD_SECTIONS.get(section(u["cr"])) == "Madness"
     ):
-        return N, "N4 " + NO_VALUE["N4"]
+        return _filed("N4")
     if (
         u["origin"] == "replacement"
         and "Choose" in u["deep"]
         and set(u["deep"]) <= CHOICE_ONLY
     ):
-        return N, "N6 " + NO_VALUE["N6"]
+        return _filed("N6")
     if self_static and u["statics"] == ["AddAllCreatureTypes"]:
         return U, "U3 " + NEEDS_READING["U3"]
     key = _no_value_kind(
         u, eff, face_units or [], self_static=self_static, day_night=day_night
     )
-    return (N, f"{key} {NO_VALUE[key]}") if key else None
+    return _filed(key) if key else None
 
 
 def _no_value_kind(
@@ -1152,6 +1318,7 @@ def _no_value_kind(
         "Transform" in eff
         and set(eff) <= {"Transform"} | MOVE_WRAPPERS
         and "SelfRef" in u["deep"]
+        and u.get("turns_itself", True)
     ):
         return "N7"
     if (
@@ -1162,7 +1329,7 @@ def _no_value_kind(
         and not u.get("optional")
     ):
         # (an OPTIONAL tuck is an upside after the card's stay: not this kind, G281.5)
-        return "N1"
+        return "N1t"
     if (
         len(set(eff)) == 1
         and eff[0] in ONE_INSTRUCTION_NO_VALUE
@@ -1374,11 +1541,94 @@ def _map_links(placed: dict[tuple[str, int], list[dict]], face: str) -> list[dic
     ]
 
 
+def _elsewhere(face: str, key: str, *, keyword: str = "") -> Ability:
+    cls, sub = _filed(key)
+    return Ability(
+        face,
+        -1,
+        cls,
+        sub,
+        sub,
+        keyword=keyword,
+        key=key,
+        worth=not COUNTED_ELSEWHERE[key].missing,
+        owed=COUNTED_ELSEWHERE[key].missing,
+    )
+
+
+def _worth_of(
+    cls: str, sub: str, links: list[dict], u: dict | None = None
+) -> dict[str, Any]:
+    """An ability's ``key``, ``kinds``, ``worth``, ``owed`` and ``conditional`` from
+    its class, its sub and its links: every sized link with no worth gives its
+    kinds, whatever the others are worth."""
+    conditional = bool(u and u.get("conditional"))
+    if cls in (N, W):
+        key = sub.split(maxsplit=1)[0]
+        filed = COUNTED_ELSEWHERE.get(key)
+        owed = filed.missing if cls == N and filed else ""
+        return {
+            "key": key,
+            "kinds": (key,) if cls == W else (),
+            "worth": cls == N and not owed,
+            "owed": owed,
+            "conditional": conditional,
+        }
+    if cls != A:
+        return {}
+    unworthed = [
+        lk for lk in links if lk["state"] == "sized" and lk.get("worth") is False
+    ]
+    if not unworthed:
+        return {}
+    events = learned_table()["events"]
+    kinds: dict[str, None] = {}
+    owed = ""
+    for name, _unit, _amount in (p for lk in unworthed for p in lk["learned"]):
+        # a creature put into play is owed its body: by its link, or by the
+        # instruction that makes it one
+        if name == MISSING_BODY or (
+            name == "put into play" and u is not None and u.get("animates")
+        ):
+            owed = MISSING_BODY
+        elif events[name]:  # "": the price of the line, counted elsewhere
+            kinds[events[name]] = None
+    if not kinds and not owed:
+        return {}
+    if "AdditionalPhase" in kinds:  # its own untap is part of the extra combat
+        kinds.pop("Untap", None)
+    return {
+        "kinds": tuple(kinds),
+        "worth": False,
+        "owed": owed,
+        "conditional": conditional,
+    }
+
+
+def _front(card: dict) -> str:
+    return str(card.get("name") or "").split(" // ")[0]
+
+
+def priced(abilities: list[Ability]) -> bool:
+    """Whether the card is covered and every ability has a worth today."""
+    covered = card_class(abilities) in ("covered", "covered (the land drop)")
+    return covered and all(a.worth for a in abilities)
+
+
+def not_priced(abilities: list[Ability]) -> tuple[str, ...]:
+    """Why a card is not priced: each learned kind, or what a line is owed."""
+    return tuple(
+        dict.fromkeys(
+            why for a in abilities if not a.worth for why in (a.owed, *a.kinds) if why
+        )
+    )
+
+
 def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     """One card's abilities, each classed: the first that applies of A (a link with a
     number), L (a link of a family with no number yet), B (a payoff wait with no link),
     D (the parser: parked clause, unparsed quantity or condition, empty unit, no trees),
-    N (the no-value list), U (needs a reading: changeling;
+    W (learned), N (counted elsewhere), U (needs a reading: changeling;
     uncovered), E (the rest, by
     phase's names); V a card with no ability at all; X a card the rows could not
     read."""
@@ -1418,7 +1668,15 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
         if rules.owner_list and _keyword_rule(u, printed.get(u["face"], set())):
             out.append(Ability(u["face"], u["unit"], R, KEYWORD_RULE, KEYWORD_RULE))
             continue
-        a = _a_class(links, rules, u["effects"], cr=u["cr"], parked=parked_any)
+        a = _a_class(
+            links,
+            rules,
+            u["effects"],
+            cr=u["cr"],
+            parked=parked_any,
+            origin=u["origin"],
+            into_library=_into_library(u),
+        )
         if a is not None:
             cls, sub, fams, total, best = a
             out.append(
@@ -1433,6 +1691,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
                     best,
                     parked_any,
                     reasons=_z_reasons(links, rules) if cls in (Z, L) else (),
+                    **_worth_of(cls, sub, links, u),
                 )
             )
             continue
@@ -1506,7 +1765,27 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             ),
         )
         if nv is not None:
-            out.append(Ability(u["face"], u["unit"], nv[0], nv[1], nv[1]))
+            out.append(
+                Ability(
+                    u["face"],
+                    u["unit"],
+                    nv[0],
+                    nv[1],
+                    nv[1],
+                    **_worth_of(nv[0], nv[1], links, u),
+                )
+            )
+            continue
+        learned = _learned_static(u) if rules.owner_list else ""
+        if learned:
+            out.append(
+                _learned_line(
+                    u["face"],
+                    u["unit"],
+                    learned,
+                    conditional=bool(u.get("conditional")),
+                )
+            )
             continue
         out.append(Ability(u["face"], u["unit"], E, _e_sub(u), _e_group(u)))
     for k, row_links in keyword_rows:
@@ -1539,6 +1818,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
                     best,
                     keyword=kw,
                     reasons=_z_reasons(links, rules) if cls in (Z, L) else (),
+                    **_worth_of(cls, sub, links),
                 )
             )
             continue
@@ -1546,28 +1826,21 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
         if not rules.numbers and any(lk["family"] == "life" for lk in links):
             out.append(Ability(face, -1, B, "B1 life link", "B1 life link (no number)"))
         elif n == "defender":
-            sub = (
-                "N1 " + NO_VALUE["N1"]
-                if rules.owner_list
-                else "C2 restriction on itself"
-            )
-            out.append(Ability(face, -1, N if rules.owner_list else "C", sub, sub))
+            if rules.owner_list:
+                out.append(_elsewhere(face, "N1d"))
+            else:
+                sub = "C2 restriction on itself"
+                out.append(Ability(face, -1, "C", sub, sub))
         elif not rules.owner_list and n == "flash":
             out.append(
                 Ability(face, -1, "C", "C1 timing permission", "C1 timing permission")
             )
         elif rules.owner_list and n == "kicker":
-            out.append(
-                Ability(face, -1, N, "N2 " + NO_VALUE["N2"], "N2 " + NO_VALUE["N2"])
-            )
+            out.append(_elsewhere(face, "N2"))
         elif rules.owner_list and n == "enchant":
-            out.append(
-                Ability(face, -1, N, "N5 " + NO_VALUE["N5"], "N5 " + NO_VALUE["N5"])
-            )
+            out.append(_elsewhere(face, "N5"))
         elif rules.owner_list and n in KEYWORD_NO_VALUE:
-            key = KEYWORD_NO_VALUE[n]
-            sub = f"{key} {NO_VALUE[key]}"
-            out.append(Ability(face, -1, N, sub, sub, keyword=kw))
+            out.append(_elsewhere(face, KEYWORD_NO_VALUE[n], keyword=kw))
         elif rules.owner_list and n == "changeling":
             out.append(
                 Ability(
@@ -1588,6 +1861,12 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
         for face, kind in card.get("casting_options") or ():
             group = f"casting option: {kind}"
             out.append(Ability(face, -1, E, "E", group, keyword=group))
+    if (
+        rules.owner_list
+        and card.get("back_creature")
+        and not (body is not None and body.cls == A and body.face != _front(card))
+    ):
+        out = _owe_the_back(card, out)
     if not out:
         return [Ability("", -1, V, "V no abilities", "V no abilities (vanilla)")]
     if not rules.owner_list:  # the census's C is the corrected reading's N
@@ -1595,21 +1874,41 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     return out
 
 
+def _owe_the_back(card: dict, out: list[Ability]) -> list[Ability]:
+    """The card turns into a creature nothing reads: the line that turns or
+    defeats it is OWED (its turning line, else the unit that transforms or casts
+    it, else its first ability)."""
+    if any(a.owed in (MISSING_BODY, MISSING_BACK) for a in out):
+        return out
+    turns = {
+        (u["face"], u["unit"])
+        for u in card["units"]
+        if {"Transform", "CastFromZone"} & set(u["effects"])
+    }
+    at = [i for i, a in enumerate(out) if a.key == "N7"]
+    at = at or [i for i, a in enumerate(out) if (a.face, a.unit) in turns][:1]
+    at = at or [0]
+    return [
+        replace(a, owed=MISSING_BACK, worth=False) if i in at else a
+        for i, a in enumerate(out)
+    ]
+
+
 def card_class(abilities: list[Ability]) -> str:
     """K1: COVERED when every ability is A, the land drop (G), a rule of the card's
-    type (R) or on the no-value list (N), one is A or G, and no covered ability holds
-    a parked clause; "covered (the land drop)" where one ability rests on G; PARTLY
-    with some A or G; UNREAD with none."""
+    type (R), counted elsewhere (N) or learned (W), one is A, G or W, and no covered
+    ability holds a parked clause; "covered (the land drop)" where one ability rests on
+    G; PARTLY with some A, G or W; UNREAD with none."""
     cl = [a.cls for a in abilities]
     if cl == [V]:
         return "vanilla"
     if X in cl:
         return "error"
-    read = A in cl or G in cl
+    read = A in cl or G in cl or W in cl
     parked = any(a.parked for a in abilities if a.cls in (A, G))
-    if all(c in (A, G, N, R) for c in cl) and not parked:
+    if all(c in (A, G, N, R, W) for c in cl) and not parked:
         if not read:
-            return "covered (no-value only)"
+            return "covered (counted elsewhere only)"
         return "covered (the land drop)" if G in cl else "covered"
     return "partly" if read else "unread"
 

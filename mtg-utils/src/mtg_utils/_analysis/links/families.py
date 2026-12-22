@@ -149,8 +149,10 @@ from mtg_utils._card_ir.crosswalk.reads import (
     entry_condition,
     evasion_keyword_kind,
     iter_static_defs,
+    replacement_shield_kind,
     taps_itself_entering,
 )
+from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.trees import phase_face_names, phase_records_for, trees_for
 
 Board = im.Board
@@ -431,7 +433,33 @@ class Family:
     #: ``None``: the number holds none it can hand over (a measured figure a cast, a
     #: stock, turns out). Read by ``value_readout.option_readouts`` alone
     turns: Callable[[dict, Any, str | None, Board], tuple[UseTurn, ...]] | None = None
+    #: whether a sized link's figure has a worth: (card, link, side, board) -> bool;
+    #: ``None``: read from its ``parts``, else its first unit (:data:`UNPRICED`)
+    worth: Callable[[dict, Any, str | None, Board], bool] | None = None
+    #: the learned kind of a part of a sized link with no worth (``data/
+    #: learned_lines.json``' ``events``): (link, the part's name); ``None``: the
+    #: family's own name
+    learned: Callable[[Any, str], str] | None = None
 
+
+#: The units whose count no number gives a worth yet: the refit learns it (decision
+#: 163; the value table's ``zero_counted`` rows).
+UNPRICED: frozenset[str] = frozenset(
+    {
+        TAPPED,
+        KEPT_DOWN,
+        ENTERED_TAPPED,
+        MILLED,
+        KEPT_FROM_ATTACKING,
+        KEPT_FROM_BLOCKING,
+        BLANKED,
+        TURNS_LOCKED,
+        EVENTS,
+        BLINKS,
+        REUSES,
+        GRAVEYARD_CARDS,
+    }
+)
 
 #: The word of a built link its family's number does not count.
 NOT_COUNTED = "not counted"
@@ -1681,6 +1709,66 @@ def _share(side: str | None) -> im.Share:
     return im.side_share(_sided(side))
 
 
+def _by_side(kind: str) -> Callable[[Any, str], str]:
+    """A zone family's learned name by whose graveyard or library the part is."""
+    return lambda _link, part: f"{kind} theirs" if part == THEIRS else kind
+
+
+#: A graveyard part that leaves your own graveyard for exile, before the unit says
+#: whether it pays for something (:func:`_graveyard_exiles`); ``ALL`` where the
+#: move reaches every graveyard.
+EXILED = "graveyard exiled"
+EXILED_ALL = "graveyard exiled from all"
+
+
+def _graveyard_learned(link: GraveyardLink, part: str) -> str:
+    """The graveyard family's learned name (G480 (b)): an opponent's, a return to
+    a library, or an exile of your own cards, still to be placed by its unit."""
+    if part == THEIRS:
+        return "graveyard theirs"
+    if link.to.startswith("library"):
+        return "graveyard"
+    if link.zone_whose == "yours":
+        return EXILED
+    return EXILED_ALL if link.zone_whose in ("all", "each") else "graveyard"
+
+
+def _reads_the_exiled(u: dict) -> bool:
+    """A unit reads cards another one exiled: ``ExiledBySource``, or a move out of
+    exile by a unit that exiles nothing of its own."""
+    if "ExiledBySource" in u["deep"]:
+        return True
+    own = "ExileTop" in u["effects"] or any(m[1] == "Exile" for m in u["moves"])
+    return not own and any(m[0] == "Exile" for m in u["moves"])
+
+
+def _graveyard_exiles(units: list[dict]) -> None:
+    """Each exile of your own graveyard, by what its card does with it: the price
+    of its line (another instruction in the unit, or another unit reads the exiled
+    cards), else every graveyard's (a limit), else yours for nothing."""
+    for u in units:
+        for row in u["links"]:
+            for part in row.get("learned") or ():
+                if part[0] not in (EXILED, EXILED_ALL):
+                    continue
+                price = len([t for t in u["effects"] if t not in ac.GLUE]) > 1 or any(
+                    o is not u and o["face"] == u["face"] and _reads_the_exiled(o)
+                    for o in units
+                )
+                if price:
+                    part[0] = "graveyard price"
+                else:
+                    part[0] = (
+                        "graveyard all" if part[0] == EXILED_ALL else "graveyard lost"
+                    )
+
+
+def _leave_learned(link: DeathLink, _part: str) -> str:
+    if bk.is_reuse(link):
+        return "back in hand"
+    return "re-entered" if bk.is_blink(link) else "leave"
+
+
 FAMILIES: tuple[Family, ...] = (
     Family(
         "leave",
@@ -1706,6 +1794,10 @@ FAMILIES: tuple[Family, ...] = (
             UseTurn(*use) for use in nc.card_use_turns(card, link, board, _sided(side))
         ),
         left=_leave_left,
+        worth=lambda _card, link, _side, _board: (
+            not (bk.is_blink(link) or bk.is_reuse(link))
+        ),
+        learned=_leave_learned,
     ),
     Family(
         "draw",
@@ -1796,6 +1888,12 @@ FAMILIES: tuple[Family, ...] = (
         note=_arrivals_inputs,
         unit=_own_unit,
         read=_arrivals_read,
+        worth=lambda card, link, _side, board: bool(
+            ar.link_arrivals(link, card, board).events.presence
+        ),
+        learned=lambda link, _part: (
+            ac.MISSING_BODY if link.creature else "put into play"
+        ),
     ),
     Family(
         "cost",
@@ -1851,6 +1949,7 @@ FAMILIES: tuple[Family, ...] = (
         status=lambda _name, link, _board: gi.input_status(link),
         unit=_own_unit,
         read=_graveyard_read,
+        learned=_graveyard_learned,
     ),
     Family(
         "protection",
@@ -1874,6 +1973,8 @@ FAMILIES: tuple[Family, ...] = (
         note=_protection_inputs,
         unit=_own_unit,
         read=_protection_read,
+        worth=lambda _card, link, _side, _board: link.verb != pr.CAST_LOCK,
+        learned=lambda _link, _part: "cast lock",
     ),
     Family(
         "taps",
@@ -1921,6 +2022,7 @@ FAMILIES: tuple[Family, ...] = (
         why=mm.zero_word,
         unit=_own_unit,
         read=_mill_read,
+        learned=_by_side("mill"),
         turns=_machine_turns,
     ),
     Family(
@@ -1943,6 +2045,9 @@ FAMILIES: tuple[Family, ...] = (
         unit=_own_unit,
         read=_lock_read,
         label="locks",
+        worth=lambda card, _link, _side, board: bool(
+            lki.body_locked(card, board).value
+        ),
     ),
     Family(
         EFFECT_EVENTS,
@@ -1952,12 +2057,17 @@ FAMILIES: tuple[Family, ...] = (
         # IN effect read 0 with its word (``effect_events_impact.zero_word``)
         built=lambda card, _side: effect_event_links(card),
         counted=lambda card, _side: effect_event_links(card),
+        # an experience counter is your own fuel (N10): priced by what spends it
+        worth=lambda _card, link, _side, _board: link.variant == "fuel",
         value=_effect_events_value,
         parts=_effect_events_parts,
         status=lambda name, _link, _board: name,
         why=ei.zero_word,
         unit=_own_unit,
         read=_effect_events_read,
+        learned=lambda link, _part: (
+            f"{link.verb}/{link.variant}" if link.variant else str(link.verb)
+        ),
         label="effect events",
     ),
 )
@@ -2427,6 +2537,23 @@ def positions(counted: Sequence[Any], built: Sequence[Any]) -> list[int]:
     return out
 
 
+def _has_worth(
+    fam: Family,
+    card: dict,
+    link: Any,  # noqa: ANN401 - a link of any family
+    side: str | None,
+    board: Board,
+) -> bool:
+    if fam.worth is not None:
+        return fam.worth(card, link, side, board)
+    if fam.parts is not None:
+        return any(
+            unit not in UNPRICED
+            for _part, unit, _value in fam.parts(card, link, side, board)
+        )
+    return fam.units[0] not in UNPRICED
+
+
 def link_rows(
     fam: Family, card: dict, board: Board = COVERAGE_BOARD, *, parts: bool = False
 ) -> list[tuple[Any, dict]]:
@@ -2471,6 +2598,11 @@ def link_rows(
                     row["value"] = value
                     if value:
                         row["state"] = "sized"
+                        row["worth"] = _has_worth(fam, card, counted[i], side, board)
+                        if not row["worth"]:
+                            row["learned"] = _learned_parts(
+                                fam, card, counted[i], side, board, value
+                            )
                         if parts:
                             row["parts"] = (
                                 fam.parts(card, counted[i], side, board)
@@ -2490,6 +2622,27 @@ def link_rows(
     return out
 
 
+def _learned_parts(
+    fam: Family, card: dict, link: object, side: str | None, board: Board, value: float
+) -> list[list]:
+    """A link with no worth, as ``[learned name, unit, amount]`` a part: each side
+    and each unit apart, never added."""
+    parts = (
+        fam.parts(card, link, side, board)
+        if fam.parts is not None
+        else ((side or "", fam.units[0], value),)
+    )
+    verb = str(getattr(link, "verb", "") or "")
+    return [
+        [
+            fam.learned(link, part) if fam.learned is not None else fam.name,
+            f"{fam.name}:{verb}:{unit}",
+            amount,
+        ]
+        for part, unit, amount in parts
+    ]
+
+
 def mode_name(m: object) -> str:
     if m is None:
         return ""
@@ -2499,6 +2652,65 @@ def mode_name(m: object) -> str:
     if key:
         return str(key)
     return str(tag_of(m) or type(m).__name__)
+
+
+#: The keywords a granted casting keyword gives an extra effect with (G476)
+_EXTRA_GRANTS = frozenset({"Cascade", "Storm", "Casualty"})
+
+
+def _static_variant(node: object, origin: str) -> str:
+    """Whom a static or a replacement binds, where its class name says it wrong
+    (``learned_lines.json``' ``<kind>/<variant>``), else ``""``."""
+    mode = getattr(node, "mode", None)
+    key = getattr(mode, "key", None)
+    if mode == "BlockRestriction" or key == "BlockRestriction":
+        own = tag_of(getattr(node, "affected", None)) == "SelfRef"
+        return "self" if own else ""
+    inner = getattr(getattr(mode, "inner", None), "inner", None)
+    if key == "CantBeCast":
+        return "yours" if str(inner) == "Controller" else ""
+    if key == "CastWithKeyword":
+        word = str(getattr(inner, "key", inner))
+        if word == "Flash":
+            return "flash"
+        return "extra" if word in _EXTRA_GRANTS else ""
+    if mode == "MustAttack":
+        aff = getattr(node, "affected", None)
+        held = {tag_of(p) for p in getattr(aff, "properties", None) or ()}
+        yours = getattr(aff, "controller", None) == "You"
+        return "yours" if yours or held & {"EnchantedBy", "EquippedBy"} else ""
+    if origin == "replacement" and getattr(node, "event", None) == "DamageDone":
+        # no source named and dealt to you or unfiltered: damage you take
+        # raised damage only: a prevention is no modification
+        if getattr(node, "damage_modification", MISSING) in (None, MISSING):
+            return ""
+        if tag_of(getattr(node, "damage_source_filter", None)) not in (None, ""):
+            return ""
+        target = getattr(node, "damage_target_filter", None)
+        if target in (None, MISSING):
+            # the tree leaves out who deals and who takes it: no side is guessed
+            return "unread"
+        player = getattr(getattr(target, "inner", None), "inner", None)
+        return "yours" if tag_of(player) == "Controller" else ""
+    return ""
+
+
+def _animates(unit: AbilityUnit) -> bool:
+    """An instruction of the unit makes what it returns a creature."""
+    return any(
+        tag_of(n) == "AddType" and str(getattr(n, "core_type", "")) == "Creature"
+        for n in unit.iter_typed()
+    )
+
+
+def _turns_itself(unit: AbilityUnit) -> bool:
+    """No transform the unit types names other objects (``ParentTarget`` is the
+    card itself on its own trigger: "you may transform it")."""
+    return all(
+        tag_of(getattr(c.node, "target", None)) in (None, "", "SelfRef", "ParentTarget")
+        for c in unit.effects
+        if tag_of(c.node) == "Transform"
+    )
 
 
 def unit_row(
@@ -2561,7 +2773,13 @@ def unit_row(
         "built": not desc,
         "parked": unit_text.parked_clauses(unit),
         "conditions": 0,
+        "conditional": getattr(node, "condition", MISSING) not in (MISSING, None),
+        "shield": unit.origin == "replacement"
+        and replacement_shield_kind(node) is not None,
         "optional": bool(getattr(node, "optional", False)),
+        "variant": _static_variant(node, unit.origin),
+        "animates": _animates(unit),
+        "turns_itself": _turns_itself(unit),
         "waits": [
             [w.event, w.whose]
             for w in (
@@ -2781,9 +2999,20 @@ def card_row(
                 hit["conditions"] += 1
     for u in units:
         del u["_desc"]
+    _graveyard_exiles(units)
     front = str(card.get("type_line") or "").partition(" // ")[0]
+    permanent = not {"Instant", "Sorcery"} & set(front.split())
     return {
         "name": card["name"],
+        # the turns a line of this card's front face is in force, per seen copy
+        "in_force": im.turns_out(im.printed_value(card), board, im.stays_as(card))
+        if permanent
+        else 0.0,
+        "condition": board.conditional,
+        "back_creature": any(
+            "Creature" in face.partition("\u2014")[0].split()
+            for face in str(card.get("type_line") or "").split(" // ")[1:]
+        ),
         "land": "Land" in front.split(),
         "trees": face_trees,
         "units": units,

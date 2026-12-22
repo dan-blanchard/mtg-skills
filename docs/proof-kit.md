@@ -543,8 +543,9 @@ run catches each because it recomputes every row of every page from the head's c
 ## Coverage (`proof-kit coverage`)
 
 The owner's finish line for the value's data sources (2026-12-15): every ability of every
-PLAYED card is COVERED, that is it has a link with a number in some family, or it is on the
-short reviewed NO-VALUE list; a stated number counts, counted apart. A one-off census
+PLAYED card is COVERED, that is it has a link with a number in some family, its worth is
+COUNTED ELSEWHERE, or the refit LEARNS it (decisions 159 to 170); a stated number counts,
+counted apart. A one-off census
 measured it once (`~/mtg/tuner-work/cause-graph/drafts/coverage-census.md`, checked by
 `check-coverage-census.md`); this is that census as a query over every full dump.
 
@@ -730,7 +731,11 @@ card's rows) puts each ability in the first class that applies:
   is no payoff wait).
 - **D** the parser: a parked clause, an unparsed quantity or condition, an empty unit, no
   trees.
-- **N** the no-value list, eight entries as the owner left it (2026-12-15; N5 and N6 by his
+- **W** learned: the refit takes its worth from games, by kind (`data/learned_lines.json`).
+  A covered card is **READ**; **PRICED** when every line also has a worth today; a read line
+  with none is learned or **OWED** (a number of our own to make: the extra cost, the earlier
+  cast, the worth of a creature put into play, a back creature).
+- **N** counted elsewhere (its carrier named in `COUNTED_ELSEWHERE`), from the old list (2026-12-15; N5 and N6 by his
   picker of 2026-12-16; N7 and N1's own end by decisions 62 and 63 of 2026-12-18; N17 by decision 71): N1 a
   restriction on the card itself (`CantAttack` / `MustBlock` and the like on a permanent
   itself, and defender; never evasion, never a spell's rule for the game; and the card
@@ -769,6 +774,12 @@ stays three rows: CR 702.151a "Reconfigure represents two activated abilities", 
 702.151b static is the third (the tree marks only the static). `Rules.census()` is the
 census's own definitions over the same rows.
 
+**The meter.** The headline opens with three lines a side: READ, PRICED and OWED (share of
+play and cards; OWED counts read cards holding an owed line). "Read and not priced" lists
+the nonland kinds with their cards and play weight, the learned kinds first, then the owed
+ones. The gate prints the same lines for the played pool and for limited's
+(`--board limited` on limited's pool).
+
 **The query.** `proof-kit coverage <dump> --pool <pool>` prints the headline (nonland and
 lands apart: covered / the land drop / partly / unread / other, cards and play weight; the
 covered cards by their WORST input, each ability the worst of the links it rests on, stated
@@ -779,7 +790,7 @@ by class, and the links on no unit. `--against <dump>` lists which cards changed
 how much play weight (say it at every merge: the base's baseline against the merge's);
 `--attribute` puts the census's rules beside the corrected ones and attributes each
 difference: (c) the census's rules on these rows against the census's own classes (the
-pool's `card_class` column), (a) the check's corrections and the owner's no-value list, (b)
+pool's `card_class` column), (a) the check's corrections and the lines counted elsewhere, (b)
 the families landed since. The pool is private data (the census's `pool.parquet`, derived
 from Untapped: `name`, `play_weight`, `is_land`) and stays outside the repo; a `.parquet`
 pool is read by pyarrow where importable, else by a DuckDB script

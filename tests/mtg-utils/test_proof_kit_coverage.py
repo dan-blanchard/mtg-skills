@@ -420,7 +420,7 @@ def test_the_pool_is_read_from_jsonl_or_csv(tmp_path, suffix):
         )
     pool, old = cv.read_pool(p)
     assert pool == {"x": cv.PoolCard(0.25, land=False)}
-    assert old == {"x": "covered (no-value only)"}
+    assert old == {"x": "covered (counted elsewhere only)"}
 
 
 def test_rows_are_read_from_a_dump(tmp_path):
@@ -979,13 +979,10 @@ def test_an_extra_land_play_is_sized_on_the_land_lead(name):
     assert link["input"] == "stated"
 
 
+# invariant: the cases still left unsized (the Lander's token has a number now)
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        (
-            "Dauntless Scrapbot",
-            "unsized: a token that puts a land (a Lander): not in this slice",
-        ),
         (
             "Basalt Monolith",
             "unsized: one-shot mana a permanent adds: not in the table",

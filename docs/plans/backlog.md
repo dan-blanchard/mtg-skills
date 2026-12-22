@@ -7666,14 +7666,15 @@ from Open)**
   (as megamorph's one is): joined, the body is 6/5 and face down the better (G461).
 - Bodies with no number (ADR-0070's amendment of that name): phase writes "a +1/+1 counter on it for each different mana cost among nonland cards in your graveyard" (Embodiment of Agonies) as a fixed 1, so the card reads a 1/1 flier where it should keep "toughness 0" (a graveyard count is not read). One card's misparse: a bridge-ledger row or a `misparsed_shapes` row with its canary.
 
-- **No line is worth nothing by decree: the code (ADR-0073's amendment of 2026-12-22, decisions 159 to 170).** Three
-  slices, all before the refit: (a) `ability_classes`' class N split into COUNTED ELSEWHERE (each kind names its
-  carrier; a test that the carrier is read) and LEARNED (rule-changing lines in turns in force, drawbacks,
-  firebending's combat mana, the small rule changes, flash on a noncreature, every kind read only as events), and
-  `proof-kit coverage` prints READ and PRICED apart; (b) the pooled groups with their cards, one page for the owner
-  BEFORE they are locked and before any result is read; (c) kicker, bargain, casualty, teamwork and every optional
-  extra cost as its own way to cast the card, the better one each turn (decision 125's rule). The refit's plan takes
-  the new columns, held at 0 or more for a benefit and 0 or less for a drawback.
+- **No line is worth nothing by decree: what is left (ADR-0073's amendments of 2026-12-22).** The classes and the
+  meter are built ("read and priced: the code"). Left, all before the refit: (a) the owner's yes on the pooled groups;
+  (b) kicker, bargain, casualty, teamwork and every optional extra cost as its own way to cast the card, the better one
+  each turn (decision 125's rule), and with it convoke, delve, affinity, emerge and an own cut by a count: the OWED
+  "earlier cast" (slice `ways-to-cast`); (c) the back creature's body (batch BB) and the body of a creature put into
+  play, the other OWED kinds; (d) five cards whose creatures deal damage equal to their power (Moonlight Hunt, Graceful
+  Takedown and kin) are counted as events alone: a fault of the removal links; (e) Obosh's and Goldnight Castigator's
+  second damage line (the tree leaves out source and target) and Void Winnower's block line: batch P's parse repairs;
+  (f) casualty's copy stays learned until slice W-C prices the extra cost, then it leaves the learned list.
 - **Answers of a kind (batch B7's first half, 2026-12-22; ADR-0070's amendment "answers of a kind"), what it left**: phase reads "a card with mana value N or greater" of a revealed hand as the subtype `A` (Pelakka Predation, Transgress the Mind, Appetite for Brains, Sly Spy): a typed row in the correction layer, then `draws.takes_filter` a floor word; `SpellMatchingCostCriteria` (Troyan, Helga) gives its mana value no place in `reads.mana_spend_alternatives`; "doesn't untap during your untap step" (Lurking Roper, Slumbering Cerberus, Traxos) reads its body whole: HIGH. From its review, no card today: (a) `mana_use._by_what_is_played` answers `NO_ROW` before the words that stand after it in `link_word` (combat-only, one-shot, a creature token), so such a link would read as steady mana; (b) `draw_impact.hit_share` reads an `Or` that names Land without its lands; (c) `noncreature_impact._narrow_share` answers 0 for a kind no nonland card has, right only for "N or greater": a land's mana value is 0 (CR 202.3a), so "N or less" takes every land.
 
 - Face-down castings (ADR-0070's amendment of that name), left by its review: Maelstrom Djinn turned face up gains

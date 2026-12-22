@@ -228,12 +228,13 @@ Shared machinery (each the ONE place):
   facts `DeathLink.avoidable` (`terms.avoidable`, `deaths._avoidable`) and `paid_on_resolution`
   (`terms.paid_on_resolution`: an "if you do" or "when you do" waits on it, so it stays a loss); tests
   `tests/mtg-utils/test_links_chosen_loss.py`.
-- Coverage classes `links/ability_classes.py`: the no-value list `NO_VALUE` (N1 to N17, keyed by
-- Coverage classes `links/ability_classes.py`: the no-value list `NO_VALUE` (N1 to N18, keyed by
-  structure in `_no_value` / `_no_value_kind`, by a family's word in `NO_VALUE_LINKS`, by a
-  keyword's name in `KEYWORD_NO_VALUE`), the zero answers and double listings (`ZERO_ANSWERS`,
-  `LISTED_ELSEWHERE`, `_sorted_out`), the counter keywords' own rule (`_keyword_rule`), the
-  status `QUICK` (`WORST`; `families.RANK`).
+- Coverage classes `links/ability_classes.py`: class N, `COUNTED_ELSEWHERE` (keys N1d to N17, each with its carrier),
+  class W, `LEARNED` (`data/learned_lines.json`: kind, group, side, measure), OWED (`OWED`: a number of our own still to
+  make), `priced` / `not_priced`; filed by structure in `_no_value` / `_no_value_kind` / `_learned_static`, by a family's
+  word in `NO_VALUE_LINKS`, by a keyword's name in `KEYWORD_NO_VALUE`; the zero answers and double listings
+  (`ZERO_ANSWERS`, `LISTED_ELSEWHERE`, `_sorted_out`), the counter keywords' own rule (`_keyword_rule`), the status
+  `QUICK` (`WORST`; `families.RANK`).
+- A card's learned lines and their amounts for the refit: `links/learned.py` (`learned_lines(card, board)`).
 ## 6. Tests
 - `from mtg_utils import testkit` (`SRC/testkit.py`): `test_card` :158, `test_card_ir` :298,
   `test_phase_records` :320, `test_signals` :336; data `tests/fixtures/card_snapshot.json`. A NEW

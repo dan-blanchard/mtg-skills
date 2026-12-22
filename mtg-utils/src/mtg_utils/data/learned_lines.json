@@ -1,0 +1,811 @@
+{
+ "meta": {
+  "what": "the lines whose worth the refit learns (decisions 159 to 170, G465): each kind's name, group, side and measure; the statics and event kinds that fall in each; a kind/variant is the same class name binding another side (G476)",
+  "written_by": "impact/read-and-priced/build/gen.py from the planner's groups.py and page.py; then build/edit5.py (G480)"
+ },
+ "groups": {
+  "taps": {
+   "name": "Taps things down",
+   "side": "benefit"
+  },
+  "graveyard": {
+   "name": "Your own graveyard",
+   "side": "benefit"
+  },
+  "limits": {
+   "name": "Limits the opponent",
+   "side": "benefit"
+  },
+  "extra": {
+   "name": "Gives you more",
+   "side": "benefit"
+  },
+  "rules": {
+   "name": "Bends the rules for you",
+   "side": "benefit"
+  },
+  "drawback": {
+   "name": "A drawback of its own",
+   "side": "drawback"
+  }
+ },
+ "kinds": {
+  "N1": {
+   "name": "can't attack, can't block, must attack or must block",
+   "group": "drawback",
+   "side": "drawback",
+   "measure": "turns"
+  },
+  "N1e": {
+   "name": "ends itself by a trigger",
+   "group": "drawback",
+   "side": "drawback",
+   "measure": "a card"
+  },
+  "N1t": {
+   "name": "goes back into your library when it leaves",
+   "group": "",
+   "side": "none",
+   "measure": "a card"
+  },
+  "N9": {
+   "name": "firebending: mana that lasts through combat",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "N15": {
+   "name": "no maximum hand size",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "N18": {
+   "name": "you may look at the top card of your library",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "static:CastWithFlash": {
+   "name": "lets you cast other cards at instant speed",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "replacement:Choose": {
+   "name": "Read ahead: you pick the Saga's first chapter",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "a card"
+  },
+  "static:TopOfLibraryHasPlot": {
+   "name": "the top card of your library has plot",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "static:TopOfLibraryPlotPermission": {
+   "name": "you may plot from the top of your library",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "flash": {
+   "name": "flash on a card that is no creature",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "a card"
+  },
+  "CopySpell": {
+   "name": "copies a spell",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "CastCopyOfCard": {
+   "name": "casts a copy of a card",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "static:DoubleTriggers": {
+   "name": "your triggered abilities trigger an extra time",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "replacement:AddCounter": {
+   "name": "one more counter, or twice as many, each time",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "replacement:CreateToken": {
+   "name": "one more token, or twice as many, each time",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "replacement:DamageDone": {
+   "name": "your damage is raised or doubled",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "MoveCounters": {
+   "name": "its counters move to another creature",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "MultiplyCounter": {
+   "name": "multiplies counters",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "Proliferate": {
+   "name": "proliferate",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "Double": {
+   "name": "doubles something",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "BecomeCopy": {
+   "name": "becomes a copy of something",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "ReproduceEventCounters": {
+   "name": "copies counters",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "GrantNextSpellAbility": {
+   "name": "your next spell gets an ability",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "static:Continuous/GrantAllActivatedAbilitiesOf": {
+   "name": "has the abilities of other cards",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "GenericEffect/GrantTrigger": {
+   "name": "gives another card a triggered ability for a turn",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "GenericEffect/GrantAbility": {
+   "name": "gives another card an ability for a turn",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "GenericEffect/GrantStaticAbility": {
+   "name": "lets you cast something you could not, for a turn",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "ChangeTargets": {
+   "name": "changes a spell's target",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "AdditionalPhase": {
+   "name": "an extra combat",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "ExtraTurn": {
+   "name": "an extra turn",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "static:EntersWithAdditionalCounters": {
+   "name": "your creatures enter with more counters",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "GrantExtraLoyaltyActivations": {
+   "name": "planeswalkers act twice",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "CreateDamageReplacement": {
+   "name": "changes how damage is dealt for a turn",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "static:CantBeCopied": {
+   "name": "can't be copied",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "a card"
+  },
+  "CreateBoon": {
+   "name": "gives a boon",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "static:ModifyActivationLimit": {
+   "name": "an ability may be used more often",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "static:Continuous/GrantTrigger": {
+   "name": "gives another card a triggered ability",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "locks": {
+   "name": "keeps opposing creatures from attacking or blocking while it stays, or takes their abilities away",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "GenericEffect/AddStaticMode": {
+   "name": "a creature can't block, or can't be blocked, or can't attack, for a turn",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "ForceBlock": {
+   "name": "makes a creature block",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "ForceAttack": {
+   "name": "makes a creature attack",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "Goad": {
+   "name": "goads a creature",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "GoadAll": {
+   "name": "goads creatures",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "AddRestriction": {
+   "name": "opponents can't cast spells, or some spells, for a while",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "GenericEffect/RemoveKeyword": {
+   "name": "opposing creatures lose a keyword for a turn",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "static:CantGainLife": {
+   "name": "opponents can't gain life",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "static:SuppressTriggers": {
+   "name": "some abilities do not trigger",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "static:PerTurnCastLimit": {
+   "name": "a limit on spells each turn",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "static:CantBeActivated": {
+   "name": "opposing abilities can't be used",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "static:CantBeCast": {
+   "name": "opponents can't cast some spells",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "static:IgnoreHexproof": {
+   "name": "opposing creatures lose their hexproof",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "static:CantBeTurnedFaceUp": {
+   "name": "opposing creatures can't be turned face up",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "SkipNextStep": {
+   "name": "a player skips a step",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "RemoveFromCombat": {
+   "name": "removes a creature from combat",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "EndTheTurn": {
+   "name": "ends the turn",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "ControlNextTurn": {
+   "name": "you control the opponent's next turn",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "GivePlayerCounter": {
+   "name": "gives an opponent poison or other counters",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "static:MustAttack": {
+   "name": "other creatures must attack",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "UnattachAll": {
+   "name": "unattaches Equipment or Auras",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "ExchangeControl": {
+   "name": "swaps two permanents between players",
+   "group": "",
+   "side": "none",
+   "measure": "events"
+  },
+  "static:StepEndUnspentMana": {
+   "name": "mana you did not spend stays for later in the turn",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "Untap": {
+   "name": "untaps a permanent of yours",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "static:CastWithKeyword": {
+   "name": "your spells have convoke, delve or affinity",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "static:AlternativeKeywordCost": {
+   "name": "your equips or like costs are free or cheaper",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "static:CrewContribution": {
+   "name": "crews Vehicles as if it were stronger",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "static:MayChooseNotToUntap": {
+   "name": "you may leave it tapped",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "VentureIntoDungeon": {
+   "name": "ventures into the dungeon",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "RingTemptsYou": {
+   "name": "the Ring tempts you",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "TakeTheInitiative": {
+   "name": "takes the initiative",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "CreateEmblem": {
+   "name": "makes an emblem",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "EmpowerJace": {
+   "name": "empowers Jace",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "TimeTravel": {
+   "name": "time travel",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "Suspect": {
+   "name": "makes a creature a suspect",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "SetRoomDoorLock": {
+   "name": "unlocks a door of a Room",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "FlipCoins": {
+   "name": "flips coins",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "WinTheGame": {
+   "name": "wins the game on a condition",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "LoseTheGame": {
+   "name": "a player loses the game on a condition",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "BlightEffect": {
+   "name": "blights creatures",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "ApplyPerpetual": {
+   "name": "gives a card a lasting change",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "EachSourceDealsDamage": {
+   "name": "your creatures together deal damage to one creature",
+   "group": "",
+   "side": "none",
+   "measure": "events"
+  },
+  "EachDealsDamageEqualToPower": {
+   "name": "your creatures together deal damage to one creature",
+   "group": "",
+   "side": "none",
+   "measure": "events"
+  },
+  "static:RollDie": {
+   "name": "better dice",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "replacement:RollDie": {
+   "name": "better dice",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "static:WinFirstCoinFlipSetEachTurn": {
+   "name": "better coin flips",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "LoseAllPlayerCounters": {
+   "name": "a player loses their counters",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "static:MayLookAtFaceDown": {
+   "name": "you may look at face-down creatures",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "taps": {
+   "name": "taps an opposing permanent, or keeps it tapped",
+   "group": "taps",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "mill": {
+   "name": "puts cards from your library into your graveyard",
+   "group": "graveyard",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "graveyard": {
+   "name": "puts cards from your graveyard back into your library",
+   "group": "graveyard",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "cast lock": {
+   "name": "your opponents can't cast spells during your turn",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "re-entered": {
+   "name": "a permanent of yours leaves and comes back",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "back in hand": {
+   "name": "a card comes back to your hand to use again",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "put into play": {
+   "name": "a card that is no creature is put into play",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "mill theirs": {
+   "name": "puts cards from an opponent's library into their graveyard",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "graveyard theirs": {
+   "name": "exiles or moves cards from an opponent's graveyard",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "static:CantBeCast/yours": {
+   "name": "you can't cast some spells",
+   "group": "drawback",
+   "side": "drawback",
+   "measure": "turns"
+  },
+  "static:MustAttack/yours": {
+   "name": "your creatures must attack",
+   "group": "drawback",
+   "side": "drawback",
+   "measure": "turns"
+  },
+  "replacement:DamageDone/yours": {
+   "name": "damage to you is raised",
+   "group": "drawback",
+   "side": "drawback",
+   "measure": "turns"
+  },
+  "GenericEffect/GrantTrigger/yours": {
+   "name": "gives a card of yours a drawback",
+   "group": "drawback",
+   "side": "drawback",
+   "measure": "events"
+  },
+  "GenericEffect/AddStaticMode/yours": {
+   "name": "a creature of yours doesn't untap",
+   "group": "drawback",
+   "side": "drawback",
+   "measure": "events"
+  },
+  "GenericEffect/AddStaticMode/untap": {
+   "name": "keeps an opposing permanent from untapping",
+   "group": "taps",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "GenericEffect/AddStaticMode/rules": {
+   "name": "a creature may do what it could not, or you may look at one",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "GenericEffect/AddStaticMode/spend": {
+   "name": "unspent mana stays for the turn",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "static:CastWithKeyword/extra": {
+   "name": "your spells have cascade, storm or casualty",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "graveyard lost": {
+   "name": "exiles cards of yours for nothing on the same card",
+   "group": "drawback",
+   "side": "drawback",
+   "measure": "events"
+  },
+  "graveyard all": {
+   "name": "exiles cards from every graveyard",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "static:MustBeBlocked": {
+   "name": "a creature must be blocked",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "static:MustBeBlockedByAll": {
+   "name": "every creature that can block it must",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "static:CantBeBlockedByMoreThan": {
+   "name": "can't be blocked by more than one creature",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "static:BlockRestriction/self": {
+   "name": "can block only some creatures",
+   "group": "drawback",
+   "side": "drawback",
+   "measure": "turns"
+  }
+ },
+ "statics": {
+  "static:CastWithFlash": "static:CastWithFlash",
+  "replacement:Choose": "replacement:Choose",
+  "static:TopOfLibraryHasPlot": "static:TopOfLibraryHasPlot",
+  "static:TopOfLibraryPlotPermission": "static:TopOfLibraryPlotPermission",
+  "static:DoubleTriggers": "static:DoubleTriggers",
+  "replacement:AddCounter": "replacement:AddCounter",
+  "replacement:CreateToken": "replacement:CreateToken",
+  "replacement:DamageDone": "replacement:DamageDone",
+  "static:Continuous/GrantAllActivatedAbilitiesOf": "static:Continuous/GrantAllActivatedAbilitiesOf",
+  "static:EntersWithAdditionalCounters": "static:EntersWithAdditionalCounters",
+  "static:CantBeCopied": "static:CantBeCopied",
+  "static:ModifyActivationLimit": "static:ModifyActivationLimit",
+  "static:Continuous/GrantTrigger": "static:Continuous/GrantTrigger",
+  "static:CantGainLife": "static:CantGainLife",
+  "static:SuppressTriggers": "static:SuppressTriggers",
+  "static:PerTurnCastLimit": "static:PerTurnCastLimit",
+  "static:CantBeActivated": "static:CantBeActivated",
+  "static:CantBeCast": "static:CantBeCast",
+  "static:IgnoreHexproof": "static:IgnoreHexproof",
+  "static:CantBeTurnedFaceUp": "static:CantBeTurnedFaceUp",
+  "static:MustAttack": "static:MustAttack",
+  "static:StepEndUnspentMana": "static:StepEndUnspentMana",
+  "static:CastWithKeyword": "static:CastWithKeyword",
+  "static:AlternativeKeywordCost": "static:AlternativeKeywordCost",
+  "static:StepEndUnspentMana/AddStaticMode": "static:StepEndUnspentMana",
+  "static:CrewContribution": "static:CrewContribution",
+  "static:MayChooseNotToUntap": "static:MayChooseNotToUntap",
+  "static:RollDie": "static:RollDie",
+  "replacement:RollDie": "replacement:RollDie",
+  "static:WinFirstCoinFlipSetEachTurn": "static:WinFirstCoinFlipSetEachTurn",
+  "static:MayLookAtFaceDown": "static:MayLookAtFaceDown",
+  "static:CantBeCast/yours": "static:CantBeCast/yours",
+  "static:MustAttack/yours": "static:MustAttack/yours",
+  "replacement:DamageDone/yours": "replacement:DamageDone/yours",
+  "static:CastWithKeyword/extra": "static:CastWithKeyword/extra",
+  "static:CastWithKeyword/flash": "static:CastWithFlash",
+  "static:MustBeBlocked": "static:MustBeBlocked",
+  "static:MustBeBlockedByAll": "static:MustBeBlockedByAll",
+  "static:CantBeBlockedByMoreThan": "static:CantBeBlockedByMoreThan",
+  "static:BlockRestriction/self": "static:BlockRestriction/self"
+ },
+ "events": {
+  "CopySpell": "CopySpell",
+  "CastCopyOfCard": "CastCopyOfCard",
+  "MoveCounters": "MoveCounters",
+  "MultiplyCounter": "MultiplyCounter",
+  "Proliferate": "Proliferate",
+  "Double": "Double",
+  "BecomeCopy": "BecomeCopy",
+  "ReproduceEventCounters": "ReproduceEventCounters",
+  "GrantNextSpellAbility": "GrantNextSpellAbility",
+  "GenericEffect/GrantTrigger": "GenericEffect/GrantTrigger",
+  "GenericEffect/GrantAbility": "GenericEffect/GrantAbility",
+  "GenericEffect/GrantStaticAbility": "GenericEffect/GrantStaticAbility",
+  "ChangeTargets": "ChangeTargets",
+  "AdditionalPhase": "AdditionalPhase",
+  "ExtraTurn": "ExtraTurn",
+  "GrantExtraLoyaltyActivations": "GrantExtraLoyaltyActivations",
+  "CreateDamageReplacement": "CreateDamageReplacement",
+  "CreateBoon": "CreateBoon",
+  "locks": "locks",
+  "GenericEffect/AddStaticMode": "GenericEffect/AddStaticMode",
+  "ForceBlock": "ForceBlock",
+  "ForceAttack": "ForceAttack",
+  "Goad": "Goad",
+  "GoadAll": "GoadAll",
+  "AddRestriction": "AddRestriction",
+  "GenericEffect/RemoveKeyword": "GenericEffect/RemoveKeyword",
+  "SkipNextStep": "SkipNextStep",
+  "RemoveFromCombat": "RemoveFromCombat",
+  "EndTheTurn": "EndTheTurn",
+  "ControlNextTurn": "ControlNextTurn",
+  "GivePlayerCounter": "GivePlayerCounter",
+  "UnattachAll": "UnattachAll",
+  "ExchangeControl": "ExchangeControl",
+  "Untap": "Untap",
+  "VentureIntoDungeon": "VentureIntoDungeon",
+  "RingTemptsYou": "RingTemptsYou",
+  "TakeTheInitiative": "TakeTheInitiative",
+  "CreateEmblem": "CreateEmblem",
+  "EmpowerJace": "EmpowerJace",
+  "TimeTravel": "TimeTravel",
+  "Suspect": "Suspect",
+  "SetRoomDoorLock": "SetRoomDoorLock",
+  "FlipCoins": "FlipCoins",
+  "WinTheGame": "WinTheGame",
+  "LoseTheGame": "LoseTheGame",
+  "BlightEffect": "BlightEffect",
+  "ApplyPerpetual": "ApplyPerpetual",
+  "EachSourceDealsDamage": "EachSourceDealsDamage",
+  "EachDealsDamageEqualToPower": "EachDealsDamageEqualToPower",
+  "LoseAllPlayerCounters": "LoseAllPlayerCounters",
+  "taps": "taps",
+  "mill": "mill",
+  "graveyard": "graveyard",
+  "cast lock": "cast lock",
+  "re-entered": "re-entered",
+  "back in hand": "back in hand",
+  "put into play": "put into play",
+  "mill theirs": "mill theirs",
+  "graveyard theirs": "graveyard theirs",
+  "GenericEffect/GrantTrigger/yours": "GenericEffect/GrantTrigger/yours",
+  "GenericEffect/AddStaticMode/yours": "GenericEffect/AddStaticMode/yours",
+  "GenericEffect/AddStaticMode/untap": "GenericEffect/AddStaticMode/untap",
+  "GenericEffect/AddStaticMode/rules": "GenericEffect/AddStaticMode/rules",
+  "GenericEffect/AddStaticMode/spend": "GenericEffect/AddStaticMode/spend",
+  "graveyard price": "",
+  "graveyard lost": "graveyard lost",
+  "graveyard all": "graveyard all"
+ }
+}

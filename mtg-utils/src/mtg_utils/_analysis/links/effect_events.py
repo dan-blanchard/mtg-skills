@@ -138,6 +138,9 @@ class EffectEventLink:
     #: handed-out static, :data:`UNTAP` for an untap), the coverage classes' E
     #: group name without its ``effect:``.
     verb: str
+    #: Whom the line binds where the verb says it wrong (``learned_lines.json``'
+    #: ``<verb>/<variant>``), else ``""``.
+    variant: str = ""
     #: Whose: ``yours`` (no player reach: the controller's own effect, on an object
     #: or on itself), ``theirs`` (each opponent, a per-opponent loop, or the
     #: opponent a trigger names: ``reads.effect_player_reach`` /
@@ -320,6 +323,42 @@ def _side(unit: AbilityUnit, node: object) -> tuple[str, bool]:
     return "yours", False
 
 
+_RULES_MODES = frozenset({"CanAttackWithDefender", "MayLookAtFaceDown"})
+
+
+def _variant(tree: ConceptTree, node: object, side: str) -> str:
+    """Whom a handed-out static or trigger, or a player counter, binds."""
+    tag = tag_of(node)
+    if tag == "GivePlayerCounter":
+        kind = str(getattr(node, "counter_kind", ""))
+        return "fuel" if side == "yours" and kind == "Experience" else ""
+    if tag != "GenericEffect":
+        return ""
+    for static in getattr(node, "static_abilities", None) or ():
+        mode = getattr(static, "mode", None)
+        word = str(getattr(mode, "key", mode))
+        if word == "CantUntap":
+            # your own equipped creature's: a drawback
+            own = "Equipment" in tree.card_subtypes
+            triggering = tag_of(getattr(static, "affected", None)) == "TriggeringSource"
+            return "yours" if own and triggering else "untap"
+        if word in _RULES_MODES:
+            return "rules"
+        if word == "StepEndUnspentMana":
+            return "spend"
+        for mod in getattr(static, "modifications", None) or ():
+            trigger = getattr(mod, "trigger", None)
+            effect = getattr(getattr(trigger, "execute", None), "effect", None)
+            if (
+                tag_of(effect) == "ChangeZone"
+                and str(getattr(effect, "destination", "")) == "Exile"
+                and tag_of(getattr(effect, "target", None))
+                in ("SelfRef", "TriggeringSource")
+            ):
+                return "yours"
+    return ""
+
+
 def _count_of(unit: AbilityUnit, node: object) -> tuple[int | None, str]:
     """(count, how_many) of one effect a use, before any repeat."""
     tag = tag_of(node)
@@ -435,6 +474,7 @@ def _unit_links(
                 base,
                 option=option_of(tree, unit, node=node),
                 verb=_name(unit, node),
+                variant=_variant(tree, node, side),
                 side=side,
                 one_player=one_player,
                 count=count,

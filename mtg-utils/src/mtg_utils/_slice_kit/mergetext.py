@@ -91,6 +91,8 @@ def merged_section(
                 f"  - {row}: "
                 + ", ".join(f"{c} {cells.get(c, '')}" for c in cols if cells.get(c))
             )
+        lines += [f"  - {ln}" for ln in cov.get("meter", [])]
+        lines += [f"  - limited: {ln}" for ln in cov.get("meter_limited", [])]
         lines += [f"  {ln}" for ln in cov.get("against", []) if ln.startswith("- ")]
     else:
         lines.append("- Coverage: the gate JSON holds none.")

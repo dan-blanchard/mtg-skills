@@ -173,7 +173,7 @@ def test_the_transform_line_is_on_the_no_value_list():
     """Fable's chapter III, "exile this Saga, then return it transformed": N7, and the
     card is covered (its other chapters and the back face are read)."""
     assert _ability(FABLE, "Fable of the Mirror-Breaker", 2).sub == (
-        "N7 " + ac.NO_VALUE["N7"]
+        "N7 " + ac.NAMES["N7"]
     )
     assert cv.card_class(cv.classify(_row(FABLE))) == "covered"
 
@@ -211,13 +211,13 @@ def test_a_no_value_link_beside_another_is_no_reason():
         ("Static Prison", 1, "covered"),  # upkeep: sacrifice unless you pay {E}
         ("Mystic Remora", 1, "covered"),  # cumulative upkeep's age counter, 702.24a
         ("Parallax Wave", 2, "partly"),  # fading's fade counter, 702.32a
-        ("Necromancy", 1, "unread"),  # the cleanup sacrifice, a delayed trigger
+        ("Necromancy", 1, "partly"),  # the cleanup sacrifice, a delayed trigger
         ("Gateway Plaza", 1, "covered (the land drop)"),  # sacrifice unless you pay
     ],
 )
 def test_the_card_s_own_end_is_a_restriction_on_itself(name, unit, card_class):
     face = name.split(" // ")[0]
-    assert _ability(name, face, unit).sub == "N1 " + ac.NO_VALUE["N1"]
+    assert _ability(name, face, unit).sub == "N1e " + ac.NAMES["N1e"]
     assert cv.card_class(cv.classify(_row(name))) == card_class
 
 

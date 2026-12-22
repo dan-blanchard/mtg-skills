@@ -264,6 +264,12 @@ def verdict_fields(lines: list[str]) -> dict:
     }
 
 
+#: Limited's pool, the figure the 95% is held against (outside the repo).
+LIMITED_POOL = (
+    Path.home() / "mtg/tuner-work/cause-graph/impact/limited-build/limited-pool.jsonl"
+)
+
+
 def coverage_fields(lines: list[str]) -> dict:
     """The coverage summary's headline table as numbers, and its "Against" block."""
     table, header = {}, []
@@ -280,7 +286,8 @@ def coverage_fields(lines: list[str]) -> dict:
         if "Against the other dump" in ln:
             against = lines[i : i + 11]
             break
-    return {"columns": header, "headline": table, "against": against}
+    meter = [ln for ln in lines if ln.startswith(("READ (", "PRICED (", "OWED ("))]
+    return {"columns": header, "headline": table, "against": against, "meter": meter}
 
 
 def ci_fields(lines: list[str]) -> dict:
@@ -451,6 +458,21 @@ def gate(
                 shown += [f"{i + 1}:{x[:240]}" for x in clines[i : i + 11]]
                 break
         g.fields["coverage"] = coverage_fields(clines)
+        lim = out / f"coverage-limited-{h}.txt"
+        if rc == 0:
+            rc = hooks.run(
+                [
+                    "uv", "run", "proof-kit", "coverage", str(g.dump_dir),
+                    "--pool", str(LIMITED_POOL), "--board", "limited", "--summary",
+                ],
+                mu,
+                lim,
+                {"PYTHONHASHSEED": "0"},
+            )  # fmt: skip
+        if lim.exists():
+            meter = coverage_fields(lim.read_text(errors="replace").splitlines())
+            g.fields["coverage"]["meter_limited"] = meter["meter"]
+            shown += [f"limited: {ln}" for ln in meter["meter"]]
         return rc, [f"coverage rc={rc}", "## coverage", *shown]
 
     g.step("coverage rows", rows_step)

@@ -29,8 +29,12 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
 - **LEARNED WORTH**: a worth the refit takes from real games for a whole kind of line, where no number measures it.
 - **READ** and **PRICED**: the coverage meter's two numbers: a line is READ when we know what it does and how often or how long;
   PRICED when it also has a worth, measured or learned.
+- **OWED**: said of a line that is read and not priced because a number of our own is still to be made (the extra cost, the
+  earlier cast, the body of a creature put into play, a back creature). It stands in no group; the refit is not asked. The
+  third state beside PRICED and LEARNED.
+- **TURNS IN FORCE**: how long a rule-changing line's card is out, per seen copy; the amount the refit reads for such a line.
 - **NO-VALUE LIST**: the old name (until 2026-12-22) for the lines that are now counted elsewhere or wait for a learned worth;
-  the code's class N still carries it. No line is worth nothing by decree (ADR-0073's amendment of that name).
+  in the code class N is now COUNTED ELSEWHERE and class W LEARNED. No line is worth nothing by decree (ADR-0073's amendment of that name).
 - **SCORED SLICE**: a slice that changes what the tuner reads, so a scoring run is needed.
 - **DECLARATION**: the slice's small `slice.toml` outside the repo: its name, base, the
   families it moves, whether it is scored, its amendment and its token budgets.

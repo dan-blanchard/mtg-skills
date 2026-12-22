@@ -52,7 +52,7 @@ def _keyword(name: str, keyword: str) -> list[cv.Ability]:
 
 
 def _key(key: str) -> str:
-    return f"{key} {ac.NO_VALUE[key]}"
+    return f"{key} {ac.NAMES[key]}"
 
 
 # ── part 1: the QUICK PASS status ────────────────────────────────────────────────
@@ -326,14 +326,14 @@ def test_a_day_night_change_beside_a_daybound_face_is_the_card_turning():
 
 def test_a_mandatory_tuck_of_itself_is_the_card_s_own_end_and_an_optional_one_is_not():
     """The unit shape of a dies-trigger that puts the card itself into its library:
-    its own end (N1) when mandatory; open when "you may" (the typed optional flag)."""
+    its own tuck (N1t, learned) when mandatory; open when "you may" (the typed optional flag)."""
     unit = {
         "face": "f", "unit": 0, "origin": "trigger", "kind": "", "mode": "ChangesZone",
         "effects": ["PutAtLibraryPosition"], "statics": [], "costs": [],
         "deep": ["PutAtLibraryPosition", "SelfRef"], "types": [], "affected": "",
         "cr": "", "moves": [], "parked": [], "optional": False,
     }  # fmt: skip
-    assert ac._no_value(unit, ac.DEFAULT, [unit]) == (cv.N, _key("N1"))
+    assert ac._no_value(unit, ac.DEFAULT, [unit]) == (cv.W, _key("N1t"))
     assert ac._no_value({**unit, "optional": True}, ac.DEFAULT, [unit]) is None
 
 
@@ -419,7 +419,8 @@ def test_a_new_no_value_kind_is_in(name, key, where, card_class):
         ("Nissa, Who Shakes the World", "Nissa, Who Shakes the World", None, cv.E),
         ("Guidelight Matrix", "Guidelight Matrix", None, cv.E),  # saddles another
         ("Painter's Servant", "Painter's Servant", 0, cv.E),  # every card's colour
-        ("Pir, Imaginative Rascal", "Pir, Imaginative Rascal", 1, cv.E),  # partner with
+        # one more counter each time: learned, never on the old list
+        ("Pir, Imaginative Rascal", "Pir, Imaginative Rascal", 1, cv.W),
         ("Jin-Gitaxias, Core Augur", "Jin-Gitaxias, Core Augur", 1, cv.E),
         ("Crystalline Giant", "Crystalline Giant", 0, cv.E),  # a counter it chooses
         # casualty's copy: never N; the generic events family reads it (decision 82)

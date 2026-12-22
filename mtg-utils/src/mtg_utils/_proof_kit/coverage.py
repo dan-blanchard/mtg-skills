@@ -48,6 +48,7 @@ from pathlib import Path
 from mtg_utils._analysis.links.ability_classes import (
     CENSUS_FAMILIES,
     DEFAULT,
+    OWED,
     QUICK,
     A,
     Ability,
@@ -61,12 +62,15 @@ from mtg_utils._analysis.links.ability_classes import (
     Rules,
     U,
     V,
+    W,
     X,
     Z,
     card_class,
     classify,
     covered_input,
     norm,
+    not_priced,
+    priced,
 )
 from mtg_utils._proof_kit import duckrun
 from mtg_utils._proof_kit import dump as kit_dump
@@ -153,7 +157,7 @@ def read_pool(path: Path) -> tuple[dict[str, PoolCard], dict[str, str]]:
             # the census called a card covered by its proposed C alone "covered (C
             # only)"; its C is the no-value list here
             old[str(r["name"])] = str(r["card_class"]).replace(
-                "covered (C only)", "covered (no-value only)"
+                "covered (C only)", "covered (counted elsewhere only)"
             )
     return out, old
 
@@ -216,7 +220,24 @@ def headline(cen: Census) -> list[str]:
     """The table (covered by a number; covered resting on the land drop; partly;
     unread; other), then per side the covered cards by their input, and the lines of
     the abilities that have a link and no counting number (``pending``)."""
-    lines = [
+    lines = []
+    for land in (False, True):
+        names = [n for n, p in cen.pool.items() if p.land == land]
+        tot = sum(cen.pool[n].weight for n in names) or 1.0
+        side = "lands" if land else "nonland"
+        read = [n for n in names if cen.classes[n] in COVERED]
+        for label, got in (
+            ("READ", read),
+            ("PRICED", [n for n in names if priced(cen.abilities[n])]),
+            ("OWED", [n for n in read if any(a.owed for a in cen.abilities[n])]),
+        ):
+            share = sum(cen.pool[n].weight for n in got) / tot
+            lines.append(
+                f"{label} ({side}): {share:.1%} of play "
+                f"({len(got):,} of {len(names):,} cards)"
+            )
+    lines += [
+        "",
         "| pool | covered | the land drop | partly | unread | other |",
         "|---|---|---|---|---|---|",
     ]
@@ -292,6 +313,31 @@ def headline(cen: Census) -> list[str]:
     return lines
 
 
+def read_not_priced(cen: Census) -> list[str]:
+    """The nonland cards READ and not PRICED, by why: the learned kinds first (the
+    games' to teach), then what lines are OWED (ours to make)."""
+    by: defaultdict[tuple[bool, str], list[str]] = defaultdict(list)
+    tot = 0.0
+    for n, p in cen.pool.items():
+        if p.land:
+            continue
+        tot += p.weight
+        if cen.classes[n] not in COVERED:
+            continue
+        for why in not_priced(cen.abilities[n]):
+            owed = why in OWED
+            by[(owed, f"OWED: {why}" if owed else why)].append(n)
+    lines = ["| kind | cards | play | top cards |", "|---|---|---|---|"]
+    weigh = {k: sum(cen.pool[n].weight for n in ns) for k, ns in by.items()}
+    for k in sorted(by, key=lambda k: (k[0], -weigh[k], k[1])):
+        top = sorted(by[k], key=lambda n: (-cen.pool[n].weight, n))[:4]
+        lines.append(
+            f"| {k[1]} | {len(by[k]):,} | {weigh[k] / (tot or 1.0):.1%} | "
+            f"{'; '.join(top)} |"
+        )
+    return lines
+
+
 def worklist(cen: Census, *, land: bool = False, top: int = 40) -> list[str]:
     """The census's table 3: each class (group) of the abilities that are not covered,
     with the play weight of the cards holding it and of the cards it ALONE keeps from
@@ -361,11 +407,11 @@ def _covered_if(
             return family is None or family in a.families.split(",")
         if a.cls == Z:
             return uncounted
-        return a.cls in (A, G, N, R)
+        return a.cls in (A, G, N, R, W)
 
     return (
         all(ok(a) for a in abilities)
-        and any(a.cls in (A, G, L, Z) for a in abilities)
+        and any(a.cls in (A, G, L, Z, W) for a in abilities)
         and not any(a.parked for a in abilities if a.cls in (A, G, L, Z))
     )
 
@@ -582,7 +628,7 @@ def attribute(
         ]
     out += ["### the census's rules on these rows", *headline(legacy), ""]
     out += [
-        "### (a) the check's corrections and the owner's no-value list",
+        "### (a) the check's corrections and the lines counted elsewhere",
         *diff(legacy, corrected),
         "",
     ]
@@ -633,6 +679,9 @@ def summary(
     yield f"## Coverage ({what}: {len(pool):,} cards)"
     yield from headline(cen)
     yield ""
+    yield "## Read and not priced (nonland)"
+    yield from read_not_priced(cen)
+    yield ""
     yield "## The work list's top ten (nonland)"
     yield from worklist(cen, top=10)
     yield ""
@@ -657,6 +706,9 @@ def report(
     what = "the whole bulk, each card weighted alike" if whole else "the played pool"
     yield f"## Coverage ({what}: {len(pool):,} cards)"
     yield from headline(cen)
+    yield ""
+    yield "## Read and not priced (nonland)"
+    yield from read_not_priced(cen)
     yield ""
     yield (
         "## The work list (nonland; alone = the cards this class alone keeps from "
