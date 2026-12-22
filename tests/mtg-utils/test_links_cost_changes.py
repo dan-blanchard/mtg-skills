@@ -16,6 +16,7 @@ from mtg_utils._analysis.links.cost_changes import (
     NO_COST_EFFECTS,
     NO_COST_KEYWORDS,
     NO_COST_STATIC_MODES,
+    OTHER_COSTS,
     STATIC_READS,
     UNREAD_COST_EFFECTS,
     UNREAD_COST_KEYWORDS,
@@ -192,7 +193,7 @@ def test_every_keyword_is_classified():
     # the keyword roster is a gate: every keyword phase's schema names and every
     # keyword on a snapshot card's phase record is read, unread with a reason,
     # or no cost change, so a new cost keyword fails until it is classified
-    read, unread = set(KEYWORD_READS), set(UNREAD_COST_KEYWORDS)
+    read, unread = {*KEYWORD_READS, *OTHER_COSTS}, set(UNREAD_COST_KEYWORDS)
     assert not read & unread
     assert not read & NO_COST_KEYWORDS
     assert not unread & NO_COST_KEYWORDS

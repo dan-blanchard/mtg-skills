@@ -183,13 +183,14 @@ def test_a_parked_clause_is_counted_wherever_it_sits():
 
 
 def test_a_link_covers_only_the_unit_it_was_built_from():
-    """Fiery Temper's damage link is its spell's; the madness cast trigger has none
-    of its own, so the card is partly covered, never covered by a link elsewhere."""
+    """Fiery Temper's damage link is its spell's; the madness cast trigger is covered
+    by the cost link built from it (row B2.2), never by a link elsewhere."""
     ab = _abilities("Fiery Temper")
     by_unit = {a.unit: a for a in ab}
     assert by_unit[0].cls == cv.A
-    assert by_unit[1].cls == cv.E
-    assert cv.card_class(ab) == "partly"
+    assert (by_unit[1].cls, by_unit[1].input) == (cv.A, "quick pass")
+    assert by_unit[0].input != "quick pass"
+    assert cv.card_class(ab) == "covered"
 
 
 def test_a_payment_link_is_no_reading_of_the_effect():

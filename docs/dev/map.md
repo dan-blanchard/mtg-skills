@@ -52,6 +52,7 @@ update this page in the commit that moves it.
   `link_arrivals` (used families.py:446); timing `arrival_rows` (530).
 - `quick_reading` (the quick pass's rows Q4.1-Q4.8 for the arrivals words; `_supply_word` is link_word's tail)
 - mana_use.py: `ManaUsed` 179, `card_link_word` 601, `link_used` 610, `mana_with_a_use` 647;
+  a cast at another cost: `cost_changes.OTHER_COSTS` (keyword, rule, what else it takes), its share `data/cheaper_casts.json`,
   a saved mana that had a use (decision 114): `cost_impact.USED` (`yours_used`, `own_arrival_used`),
   `_with_a_use`, read through `mana_use.saved_share` (its walk `_Shares.spent`);
   `mana_impact.uses` :313. Extra land plays (slice M3) read the land lead:

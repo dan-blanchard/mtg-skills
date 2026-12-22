@@ -158,7 +158,7 @@ def test_only_the_quick_pass_tables_readers_use_the_status():
 @pytest.mark.parametrize(
     ("name", "word", "card_class"),
     [
-        ("Blazing Rootwalla", bi.NO_CROSSING, "partly"),
+        ("Blazing Rootwalla", bi.NO_CROSSING, "covered"),
         ("Crop Rotation", mu.SWAP, "covered"),
         ("Blasphemous Act", ci.OWN_ARRIVAL_CAST_TURN, "covered"),
         ("Splinter Twin", ac.OWN_TOKENS_CLEANED_UP, "covered"),

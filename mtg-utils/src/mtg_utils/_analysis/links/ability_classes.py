@@ -418,6 +418,7 @@ NO_VALUE_LINKS = {
 #: word for a link its number reads at 0 because 0 IS the number's answer, not a gap:
 #: a counter or band step that crosses no band of the body's rent (the owner's
 #: decisions 29 and 30), a cost reduction the removal number's cast turn already reads,
+#: an other cost (sneak, plot, madness) that saves no mana,
 #: a land given up for each land put, a mana ability that makes no net mana, the
 #: cleanup of the card's own tokens, a side that takes nothing. Beside a link of
 #: another word such a link is no reason; ALONE its unit is class A, sub
@@ -428,6 +429,7 @@ ZERO_ANSWERS = frozenset(
         bi.TOP_BAND,
         bi.REACH,
         ci.OWN_ARRIVAL_CAST_TURN,
+        ci.NOT_CHEAPER,
         mu.SWAP,
         mu.NO_NET,
         OWN_TOKENS_CLEANED_UP,

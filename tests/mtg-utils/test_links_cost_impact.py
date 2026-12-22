@@ -670,12 +670,12 @@ def test_a_cut_by_a_count_reads_the_count_the_board_carries():
     [
         ("Ertai's Scorn", cost_impact.OWN_CUT_OPPONENT),
         ("Avenge", cost_impact.OWN_CUT_OPPONENT),
-        ("Mystical Dispute", cost_impact.OWN_CUT_TARGET),
-        ("Tolarian Terror", cost_impact.OWN_CUT_COUNT),
+        ("Emrakul, the Promised End", cost_impact.OWN_CUT_COUNT),
         ("March of Otherworldly Light", cost_impact.OWN_CUT_PAID),
         ("Hour of Revelation", "a high threshold: unread"),
     ],
 )
+# invariant: an unread cut keeps its word on the base too
 def test_an_own_cut_the_quick_pass_does_not_read_keeps_its_word(name, word):
     got = mana_saved(test_card(name), LIMITED).own_arrival
     assert got.value == 0

@@ -43,9 +43,18 @@ Its parts are kept apart (:class:`ManaSaved`), each with a status (:class:`Part`
   601.2f)), times the share of seen copies cast by turn (``impact.cast_turns``,
   the board's arrival);
   a cut by a count reads the count the board carries on the cast turn
-  (``mana_impact.count_on``, the owner's decision 81); a typed condition the quick
+  (``mana_impact.count_on``, the owner's decision 81) or, for a graveyard's cards,
+  attackers and cards drawn, the average deck's (:func:`deck_count`, G434 (7)); a cut
+  held for its spell's TARGET reads the counted share of casts that paid it, by the
+  target's kind (row B2.1); a typed condition the quick
   pass admits reads the one condition value (its table's row); each kind it does
   not read is unsized with its word (:func:`own_cut_word`). Never added to YOURS.
+
+- OWN_ARRIVAL, the card's own spell cast AT ANOTHER COST (``cost_changes.
+  OTHER_COSTS``: plot, sneak, madness, surge, spectacle; decision 155, QUICK PASS):
+  the mana the cheaper cast saves, less what else it takes (sneak's returned
+  creature, cast again), never below 0, times the keyword's share of casts made that
+  way (``data/cheaper_casts.json``, counted on limited), once a cast.
 
 MANA THAT HAD A USE (the owner's decision 114; ADR-0070's amendment "a saved mana
 that had a use"): YOURS and OWN_ARRIVAL each have a second part, ``yours_used`` and
@@ -77,7 +86,16 @@ from mtg_utils._analysis.costs import SELF_PAYING_KEYWORDS
 from mtg_utils._analysis.links import legacy
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cast_turn import second_cast
-from mtg_utils._analysis.links.cost_changes import NTH_SPELL, CostLink, card_cost_links
+from mtg_utils._analysis.links.cost_changes import (
+    ATTACKING,
+    DRAWN,
+    GRAVEYARD_CREATURES,
+    GRAVEYARD_SPELLS,
+    NTH_SPELL,
+    OTHER_COSTS,
+    CostLink,
+    card_cost_links,
+)
 from mtg_utils._analysis.links.deaths import (
     ability_blockers,
     delivery_blockers,
@@ -89,6 +107,7 @@ from mtg_utils._analysis.links.impact import (
     Again,
     _figure,
     cast_turns,
+    graveyard_supply_input,
     printed_value,
     stays_as,
     use_turns,
@@ -118,6 +137,17 @@ def own_cast_rates_input() -> Mapping[str, Any]:
     other), each kind's mean casts per turn and ``save`` 1..4 (the mean of
     min(a, generic) per turn), turns 1..20; the no-deck colour stand-in."""
     raw = files("mtg_utils").joinpath("data/own_cast_rates.json").read_text()
+    return json.loads(raw)
+
+
+@functools.cache
+def cheaper_casts_input() -> Mapping[str, Any]:
+    """How often a cast was paid the cheaper way (``data/cheaper_casts.json``, written
+    by ``impact/cheaper-casts/planner/cheaper_inputs.py`` from its counts, its digest
+    pinned by a test): ``keyword`` and ``target`` by row, each ``share`` over the casts
+    paid one way or the other; ``returned``, the mean mana value of the creature a
+    sneak cast returns."""
+    raw = files("mtg_utils").joinpath("data/cheaper_casts.json").read_text()
     return json.loads(raw)
 
 
@@ -177,6 +207,15 @@ OWN_CUT_UNTYPED = "its own cost cut with no typed condition: the tree dropped it
 OWN_CUT_COUNT = "its own cost cut by a count no board read carries"
 OWN_CUT_OPPONENT = "its own cost cut for an opponent's state: unread"
 OWN_CUT_OUT = "its own cost cut for a condition the quick pass leaves out"
+#: A cast at another cost that saves no mana: the other cost is no less, or what else
+#: the cast takes is worth as much. A zero answer (``ability_classes.ZERO_ANSWERS``):
+#: nobody has to cast it that way, so the card loses nothing by it.
+NOT_CHEAPER = "its other cost saves no mana: nothing saved, nothing lost"
+#: The words of the card's own spell cast cheaper, by the share of casts that were
+#: (rows B2.1, a cut held for its target's kind, under :data:`OWN_CUT_TARGET`; B2.2,
+#: a keyword's other cost, ``cost_changes.OTHER_COSTS``).
+AT_THE_SHARE = "times the share of limited's casts paid the cheaper way (counted)"
+LESS_RETURNED = "less the returned creature's mana, cast again (its mean mana value)"
 #: The quick pass table's rows of the own cut: a fixed cut held for a condition
 #: (lifted, the condition value) and a cut by a count (the board count, capped).
 FIXED_ROW = "Q5.3"
@@ -853,6 +892,8 @@ def _own_arrival(link: CostLink) -> Part:
         why = PAYS_INSTEAD_CURVE_CAP
     elif link.verb in _CURVE_CAP_KEYWORDS:
         why = OWN_ARRIVAL_CURVE_CAP
+    elif link.verb in OTHER_COSTS:
+        why = other_cost_word(link)
     elif link.self_read.startswith("count:") and link.counts.startswith(
         "ObjectCount:any:Creature"
     ):
@@ -876,6 +917,68 @@ def _held_for(link: CostLink) -> bool:
     return link.conditional or bool(link.turns) or NTH_SPELL in link.narrowed
 
 
+def other_cost_saved(link: CostLink) -> float:
+    """The mana ONE cast at a keyword's other cost saves (decision 155): the printed
+    mana value less the other cost's, less the mana that casts a returned creature
+    again (sneak, CR 702.190a), never below 0."""
+    saved = float(link.amount or 0)
+    if link.spends == "returned":
+        saved -= cheaper_casts_input()["returned"]["mana_value"]
+    return max(0.0, saved)
+
+
+def other_cost_word(link: CostLink) -> str:
+    """The word of a cast at another cost: ``""`` where its number reads it."""
+    if link.verb not in cheaper_casts_input()["keyword"]:
+        return OWN_ARRIVAL_UNPRICED
+    if link.amount is None:
+        return NO_AMOUNT
+    return "" if other_cost_saved(link) else NOT_CHEAPER
+
+
+def _paid_share(link: CostLink) -> tuple[float, Mapping[str, Any] | None]:
+    """The counted share of casts paid the cheaper way, by the link's keyword or its
+    target's kind, and the row that reads it; 1 with no row for any other cut."""
+    data = cheaper_casts_input()
+    if link.verb in OTHER_COSTS:
+        row = qp.row_for("cost", AT_THE_SHARE, _admitted(link))
+        return data["keyword"][link.verb]["share"], row
+    if link.target_kind:
+        row = qp.row_for("cost", OWN_CUT_TARGET, _admitted(link))
+        return data["target"][link.target_kind]["share"], row
+    return 1.0, None
+
+
+def deck_count(count: str, turn: int) -> float | None:
+    """A count of the average deck's play on own turn ``turn``
+    (``cost_changes._deck_count``; G434 (7): strength is the average deck's worth),
+    ``None`` for any other: your graveyard's creature cards at the turn's start
+    (``data/graveyard_supply.json``); its instant and sorcery cards, as many as you
+    cast on the turns before (each goes there as it resolves, CR 608.2n;
+    ``data/own_cast_rates.json``, both players' turns); the one card your draw step
+    gives (CR 504.1), extra draws unread. Limited's, carried to the other boards."""
+    if count == GRAVEYARD_CREATURES:
+        rows = graveyard_supply_input()["supply"]["yours"]["start"]
+        return float(rows[str(min(turn, len(rows)))]["mean"])
+    if count == GRAVEYARD_SPELLS:
+        return sum(
+            _at(_series("yours", whose, "instant_sorcery", "mean"), before)
+            for before in range(1, turn)
+            for whose in ("own", "other")
+        )
+    return 1.0 if count == DRAWN else None
+
+
+def _own_count(count: str, board: Board, turn: int, card: dict) -> float:
+    """A cut's count on the cast turn: the average deck's play
+    (:func:`deck_count`), else the board's own (``mana_impact.count_on``)."""
+    found = deck_count(count, turn)
+    if found is not None:
+        return found
+    name = "attackers" if count == ATTACKING else count
+    return count_on(name, board, turn, card)
+
+
 def own_cut_word(link: CostLink) -> str:
     """The word of the card's own cut, read off its facts: ``""`` for an
     UNPRICED cut the quick pass reads (:func:`own_cut`), else why it is unsized
@@ -894,7 +997,9 @@ def own_cut_word(link: CostLink) -> str:
     if _CAST_AS in tags:
         return OWN_CUT_SECOND_CAST
     if any(t.split(":")[0] == _TARGETS for t in link.narrowed):
-        return OWN_CUT_TARGET
+        if link.target_kind not in cheaper_casts_input()["target"]:
+            return OWN_CUT_TARGET
+        return NO_AMOUNT if _amount(link) is None else ""
     if link.amount_kind == "fixed":
         if _amount(link) is None:
             return NO_AMOUNT
@@ -942,6 +1047,9 @@ def own_cut(
     cap = _generic(card)
     shards = len(link.shards)
     if isinstance(board.arrival, Again):
+        if link.amount_kind == "other_cost":
+            # one alternative cost a cast (CR 118.9a): the second cast has its own
+            return Part(status="unsized", why=(OWN_CUT_SECOND_CAST,))
         # a SECOND cast: its own generic mana and coloured symbols, never the
         # first cast's (CR 118.7a); cast without paying its mana cost (rebound,
         # CR 702.88a) or for {0} there is none, and a cut of nothing saves nothing
@@ -954,9 +1062,11 @@ def own_cut(
             return Part(status="unsized", why=(OWN_CUT_FREE_SECOND,))
     turns = cast_turns(printed_value(card), board, stays_as(card))
     each = float(link.amount or 0)
-    counted = link.amount_kind != "fixed"
+    counted = link.amount_kind not in ("fixed", "other_cost")
     if not counted:
-        once = min(each, cap) + shards
+        # another cost replaces the whole printed one: no cap at its generic mana
+        other = link.amount_kind == "other_cost"
+        once = other_cost_saved(link) if other else min(each, cap) + shards
         if spent is not None:
             value = sum(share * spent(turn, once) for turn, share in turns)
         else:
@@ -966,19 +1076,25 @@ def own_cut(
         read = spent if spent is not None else _held_in_full
         value = sum(
             share
-            * read(turn, min(each * count_on(link.board_count, board, turn, card), cap))
+            * read(
+                turn, min(each * _own_count(link.board_count, board, turn, card), cap)
+            )
             for turn, share in turns
         )
         why = (OWN_CUT_ONCE, OWN_CUT_COUNTED)
     if counted:
         # the counted cut's own row: the board count, capped, factor 1
         value *= qp.factor(qp.row(COUNTED_ROW))
+    share, by_share = _paid_share(link)
+    if by_share is not None:
+        value *= share
+        why = (*why, AT_THE_SHARE, *((LESS_RETURNED,) if link.spends else ()))
     if _held_for(link):
         row = qp.row_for("cost", OWN_ARRIVAL_UNPRICED, _admitted(link))
         value *= qp.factor(row) if row is not None else 0.0
         why = (*why, CONDITION_VALUE)
     part = Part(value=value, status=QUICK, why=why)
-    return qp.marked(part, qp.row(COUNTED_ROW if counted else FIXED_ROW))
+    return qp.marked(part, by_share or qp.row(COUNTED_ROW if counted else FIXED_ROW))
 
 
 def _held_in_full(_turn: int, held: float) -> float:
@@ -1227,6 +1343,7 @@ def _link_parts(
 __all__ = [
     "ABILITIES_UNREAD",
     "ABOVE_FOUR",
+    "AT_THE_SHARE",
     "CEILING",
     "COLOURED_ONLY",
     "COLOUR_SAVE_CARRIED",
@@ -1237,9 +1354,11 @@ __all__ = [
     "DECK_COLOUR",
     "FIXED_ROW",
     "KIND_MIX",
+    "LESS_RETURNED",
     "MEASURED_CASTS",
     "MINIMUM",
     "NAMED_CARD",
+    "NOT_CHEAPER",
     "NO_GROUP",
     "NO_OPPOSING_CASTS",
     "NO_OPPOSING_COLOUR",
@@ -1270,12 +1389,16 @@ __all__ = [
     "ManaSaved",
     "Part",
     "Spent",
+    "cheaper_casts_input",
+    "deck_count",
     "group",
     "kind",
     "kind_of",
     "link_parts",
     "link_status",
     "mana_saved",
+    "other_cost_saved",
+    "other_cost_word",
     "own_cast_rates_input",
     "own_casts",
     "own_cut",

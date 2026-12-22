@@ -440,6 +440,27 @@ KEYWORD_READS: dict[str, tuple[str, str]] = {
     "Improvise": ("pay_instead", "702.126a"),
 }
 
+#: THE TABLE of the keywords that cast the card's own spell AT ANOTHER COST (an
+#: alternative cost, CR 118.9; plot's special action, CR 702.170a and d, whose cast
+#: is without paying the mana cost): one row a keyword, its rule and what else the
+#: cheaper cast costs its caster beside the mana (``""``; ``"returned"`` an unblocked
+#: creature returned to its owner's hand). A new keyword of the form is a row here,
+#: its share of casts a row of ``data/cheaper_casts.json`` (``cost_impact.own_cut``).
+OTHER_COSTS: dict[str, tuple[str, str]] = {
+    "Madness": ("702.35a", ""),
+    "Plot": ("702.170a", ""),
+    "Sneak": ("702.190a", "returned"),
+    "Spectacle": ("702.137a", ""),
+    "Surge": ("702.117a", ""),
+}
+
+#: The effect of the unit phase builds for a keyword of the table: the link names it
+#: as its unit; a keyword with none keeps the keyword's own key.
+_OTHER_COST_EFFECTS: dict[str, str] = {
+    "Madness": "MadnessCast",
+    "Plot": "Plotted",
+}
+
 #: The keywords that bear on a cost but change no cost of this family, each with
 #: why: an alternative cost (CR 118.9), an additional cost (CR 118.8), and three
 #: others.
@@ -459,7 +480,6 @@ UNREAD_COST_KEYWORDS: dict[str, str] = {
     "Harmonize": "an alternative cost (CR 118.9)",
     "Impending": "an alternative cost (CR 118.9)",
     "JumpStart": "an alternative cost (CR 118.9)",
-    "Madness": "an alternative cost (CR 118.9)",
     "Mayhem": "an alternative cost (CR 118.9)",
     "Megamorph": "an alternative cost (CR 118.9)",
     "Miracle": "an alternative cost (CR 118.9)",
@@ -467,13 +487,9 @@ UNREAD_COST_KEYWORDS: dict[str, str] = {
     "Mutate": "an alternative cost (CR 118.9)",
     "Ninjutsu": "an alternative cost (CR 118.9)",
     "Overload": "an alternative cost (CR 118.9)",
-    "Plot": "an alternative cost (CR 118.9)",
     "Prototype": "an alternative cost (CR 118.9)",
     "Prowl": "an alternative cost (CR 118.9)",
     "Retrace": "an alternative cost (CR 118.9)",
-    "Sneak": "an alternative cost (CR 118.9)",
-    "Spectacle": "an alternative cost (CR 118.9)",
-    "Surge": "an alternative cost (CR 118.9)",
     "Suspend": "an alternative cost (CR 118.9)",
     "Warp": "an alternative cost (CR 118.9)",
     "WebSlinging": "an alternative cost (CR 118.9)",
@@ -693,7 +709,9 @@ class CostLink:
     amount: int | None = None
     shards: tuple[str, ...] = ()
     #: ``fixed``, ``counted`` ("for each"), ``spent`` (a keyword's things paid),
-    #: ``sacrificed`` (a sacrificed permanent's mana value: offering, emerge).
+    #: ``sacrificed`` (a sacrificed permanent's mana value: offering, emerge),
+    #: ``other_cost`` (a row of :data:`OTHER_COSTS`: the printed cost's mana value
+    #: less the other cost's, never below 0; ``None`` where that cost holds {X}).
     amount_kind: str = "fixed"
     counts: str = ""
     floor: int | None = None
@@ -753,6 +771,10 @@ class CostLink:
     #: ``power:yours``, ``colours``, ``devotion``, ``theirs:<types>``, ...);
     #: ``""`` where no board read answers it, and on every other link.
     board_count: str = ""
+    #: Of the card's own cut held for its spell's TARGET ("if it targets a tapped
+    #: creature"): the target's kind (:func:`_target_kind`), ``""`` where it is none
+    #: of :data:`TARGET_KINDS`, and on every other link.
+    target_kind: str = ""
     own_condition: bool = False
     cast_elsewhere: bool = False
     optional: bool = False
@@ -824,10 +846,121 @@ def _spell_filter_facts(filt: object) -> tuple[tuple[str, ...], tuple[str, ...]]
 def _board_count(qty: object) -> str:
     """A cut's count as a board carries it: the mana links' read of a counted
     amount (``mana._counts``, which the removal and life links share), here of
-    the static's bare quantity."""
+    the static's bare quantity; else the counts a cut of the card's own cost reads
+    from the average deck's play (:func:`_deck_count`)."""
     from mtg_utils._analysis.links.mana import _counts
 
-    return _counts(qty, bare=True)
+    return _counts(qty, bare=True) or _deck_count(qty)
+
+
+#: The counts of the average deck's play (``cost_impact.deck_count`` reads each):
+#: the creature cards, or the instant and sorcery cards, in your graveyard; the
+#: creatures attacking this turn; the cards you have drawn this turn.
+GRAVEYARD_CREATURES = "graveyard:creatures"
+GRAVEYARD_SPELLS = "graveyard:spells"
+ATTACKING = "attacking"
+DRAWN = "drawn"
+
+
+def _deck_count(qty: object) -> str:
+    """The count of the average deck's play a quantity names, or ``""``: your
+    graveyard's creature cards (alone, or with another kind: "artifact and/or
+    creature", "permanent": the creatures alone are carried) or its instant and
+    sorcery cards (alone, with another kind, or as "noncreature, nonland");
+    creatures attacking, or that attacked this turn; your cards drawn this turn."""
+    ref = getattr(qty, "qty", qty)
+    tag = tag_of(ref)
+    if tag == "CardsDrawnThisTurn":
+        return DRAWN if tag_of(getattr(ref, "player", None)) == "Controller" else ""
+    if tag == "ZoneCardCount":
+        yours = getattr(ref, "scope", None) == "Controller"
+        zones = {str(getattr(ref, "zone", ""))}
+        kinds = set(list_field(ref, "card_types"))
+        tokens: tuple[str, ...] = ()
+    elif tag == "ObjectCount":
+        filt = getattr(ref, "filter", None)
+        kinds, tokens = set(filter_core_types(filt)), _narrowing(filt)
+        if "Creature" in kinds and {"Attacking", "AttackedThisTurn"} & set(tokens):
+            # "for each creature attacking you" counts your opponents' attackers
+            attacks_you = any(
+                tag_of(node) == "Attacking"
+                and str(getattr(node, "defender", None)) == "You"
+                for node in iter_typed_nodes(filt)
+            )
+            return "" if attacks_you else ATTACKING
+        yours = any(
+            getattr(node, "controller", None) == "You"
+            for node in iter_typed_nodes(filt)
+        )
+        zones = {
+            str(zone)
+            for node in iter_typed_nodes(filt)
+            for zone in (getattr(node, "zone", None), *list_field(node, "zones"))
+            if zone
+        }
+    else:
+        return ""
+    if not yours or "Graveyard" not in zones:
+        return ""
+    if kinds & {"Creature", "Permanent"}:
+        return GRAVEYARD_CREATURES
+    if kinds & _SPELL_TYPES or {"Non:Creature", "Non:Land"} <= set(tokens):
+        return GRAVEYARD_SPELLS
+    return ""
+
+
+#: What a cut's TARGET can be told by, the first that fits (a narrowing token's head,
+#: ``deaths._narrowing``): a tapped, attacking, blocking or damaged creature, a
+#: colour, a keyword, a mana value.
+TARGET_KINDS: tuple[str, ...] = (
+    "Tapped",
+    "Attacking",
+    "Blocking",
+    "WasDealtDamageThisTurn",
+    "HasColor",
+    "WithKeyword",
+    "Cmc",
+)
+#: The one mana-value condition a share was counted on ("with mana value 1").
+_COUNTED_MANA_VALUE = "Cmc:EQ:1"
+#: A target of yours, whatever else it is; a spell or permanent of a card type alone.
+YOURS_TARGET = "yours"
+TYPE_TARGET = "spell"
+
+
+def _target_kind(filt: object) -> str:
+    """The kind of target a cut of the card's own spell asks for ("if it targets a
+    tapped creature"), off the filter inside phase's ``Targets`` property."""
+    for prop in iter_typed_nodes(filt):
+        if tag_of(prop) != _TARGETS:
+            continue
+        inner = getattr(prop, "filter", None)
+        # a target's own target ("a spell or ability that targets a creature you
+        # control") is no kind a share was counted on
+        if any(tag_of(n) == _TARGETS for n in iter_typed_nodes(inner)):
+            return ""
+        if any(
+            getattr(n, "controller", None) == "You" for n in iter_typed_nodes(inner)
+        ):
+            return YOURS_TARGET
+        # a mana value keeps its whole token: only the counted condition is ``Cmc``
+        heads = {
+            "Cmc"
+            if part == _COUNTED_MANA_VALUE
+            else part
+            if part.startswith("Cmc:")
+            else part.partition(":")[0]
+            for token in _narrowing(inner)
+            for part in token.removeprefix("Either:").split("|")
+        }
+        if not heads:
+            return TYPE_TARGET if filter_core_types(inner) else ""
+        return next((kind for kind in TARGET_KINDS if kind in heads), "")
+    return ""
+
+
+#: phase's property of a spell filter that names the spell's target.
+_TARGETS = "Targets"
 
 
 def _self_read(node: object) -> str:
@@ -932,6 +1065,9 @@ def _static_link(tree: ConceptTree, carrier: object, lasts: str) -> CostLink | N
             base["condition_leaf"] = terms.condition_leaf(condition) if cond else ""
             base["condition_reads"] = condition_reads(condition) if cond else ()
             base["board_count"] = _board_count(counted) if counted is not None else ""
+            base["target_kind"] = _target_kind(
+                static_mode_field(carrier, "spell_filter")
+            )
         return CostLink(
             **base,
             what="itself" if own else "spells",
@@ -1252,6 +1388,9 @@ def _keyword_links(card: dict) -> tuple[CostLink, ...]:
                 if isinstance(keyword, dict) and keyword
                 else (keyword, None)
             )
+            if key in OTHER_COSTS:
+                out.append(_other_cost_link(card, record, str(key), data))
+                continue
             if key not in KEYWORD_READS:
                 continue
             direction, rule = KEYWORD_READS[key]
@@ -1297,6 +1436,55 @@ def _keyword_links(card: dict) -> tuple[CostLink, ...]:
         if strive is not None:
             out.append(strive)
     return tuple(out)
+
+
+def _mana_value(cost: object) -> int | None:
+    """A phase record's cost as a mana value (its generic mana and one for each
+    symbol, CR 202.3); ``None`` where it holds {X} or is no mana cost."""
+    if not isinstance(cost, dict):
+        return None
+    shards = [str(s) for s in cost.get("shards") or ()]
+    if "X" in shards or cost.get("type") not in (None, "Cost"):
+        return None
+    return int(cost.get("generic") or 0) + len(shards)
+
+
+def _other_cost_link(card: dict, record: dict, key: str, data: object) -> CostLink:
+    """A keyword that casts the card's own spell at another cost
+    (:data:`OTHER_COSTS`): the mana it saves on that cast, the printed cost's mana
+    value less the other cost's, 0 where the other cost is no less (nobody has to
+    take it, CR 118.9), and what else it takes (``spends``)."""
+    rule, spends = OTHER_COSTS[key]
+    name = str(record.get("name") or card.get("name") or "").split(" // ")[0]
+    printed, other = _mana_value(record.get("mana_cost")), _mana_value(data)
+    saved = None if printed is None or other is None else max(0, printed - other)
+    effect = _OTHER_COST_EFFECTS.get(key)
+    unit = next(
+        (
+            f"{tree.name}|{index}"
+            for tree in trees_for(dict(card))
+            if effect is not None and tree.name == name
+            for index, unit in enumerate(tree.units)
+            if any(tag_of(node) == effect for node in iter_typed_nodes(unit.node))
+        ),
+        "",
+    )
+    return CostLink(
+        card=name,
+        rule=rule,
+        verb=key,
+        what="itself",
+        whose="yours",
+        direction="reduce",
+        amount=saved,
+        amount_kind="other_cost",
+        spends=spends,
+        optional=True,
+        lasts="keyword",
+        delivery="keyword",
+        ability=f"{name}|kw:{key}",
+        unit=unit,
+    )
 
 
 #: The keywords that reduce a total cost by a sacrificed permanent's mana value.

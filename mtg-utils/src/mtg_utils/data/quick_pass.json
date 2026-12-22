@@ -735,6 +735,42 @@
    "decision": "decisions 14, 74, 75, 88 and 156; G258, G291.7, G434 (5)",
    "example": "Mouser Mark III",
    "mark": "quick pass B1.5: it can't attack while its condition fails, read at the condition value"
+  },
+  {
+   "id": "B2.1",
+   "word": "cost_impact.OWN_CUT_TARGET",
+   "family": "cost",
+   "formula": "counted share",
+   "lift": null,
+   "factor": {
+    "cheaper_casts": [
+     "target"
+    ],
+    "what": "the share of limited's casts that paid the cut cost, by the target's kind (cost_changes.TARGET_KINDS, yours, a card type alone)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a cut of the card's own spell held for its TARGET ('costs {3} less to cast if it targets a tapped creature'): the mana its ONE cast saves (cost_impact.own_cut: the cut, at most the card's own generic mana, CR 118.7a (and 601.2f), times the share of seen copies cast, the board's arrival at the printed mana value) times the counted share of casts that paid the cut cost (data/cheaper_casts.json: a turn's mana values cast less its mana spent). The share is of limited's own cards of the kind, never the condition value; it reads LOW in time (a cut spell is cast turns earlier, which no part reads) and HIGH by the control's 0.02; a kind of one card (a keyword, a mana value, damaged, blocking) is that card's own share; Brawl and Commander carry it. A kind with no row keeps the word.",
+   "decision": "decisions 74, 75 and 88; the road to 90%, batch B2 (class 2)",
+   "example": "Magnificent End"
+  },
+  {
+   "id": "B2.2",
+   "word": "cost_impact.AT_THE_SHARE",
+   "family": "cost",
+   "formula": "counted share",
+   "lift": null,
+   "factor": {
+    "cheaper_casts": [
+     "keyword"
+    ],
+    "what": "the share of limited's casts made at the keyword's other cost"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "the card's own spell cast at another cost (cost_changes.OTHER_COSTS: plot, CR 702.170a and d; sneak, 702.190a; madness, 702.35a; surge, 702.117a; spectacle, 702.137a): the printed mana value less the other cost's, less what else that cast takes (sneak's returned creature cast again, the mean mana value of the creatures returned: G434 (3)), never below 0 (decision 155), once a cast, times the counted share of casts made that way (data/cheaper_casts.json; G434 (4)). An other cost that saves nothing answers 0 (cost_impact.NOT_CHEAPER: nobody has to take it, CR 118.9). LOW: a plotted card is cast free on a later turn, madness keeps the discarded card, a sneaked creature enters attacking, and no part reads any of the three.",
+   "decision": "decisions 155, 74, 75; G434 (3) and (4)",
+   "example": "Alchemist's Greeting"
   }
  ]
 }

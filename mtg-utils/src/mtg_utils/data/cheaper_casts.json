@@ -1,0 +1,248 @@
+{
+ "meta": {
+  "what": "how often a cast was paid the cheaper way, of the casts paid one way or the other to the mana",
+  "unit": "per cast of the card by the 17Lands user (own turns; instants on the opponent's too)",
+  "how": "a turn's mana values cast less the mana spent: 0 = the printed cost; the saving (plot: the whole mana value, the plotted card cast free) = the other cost; any other difference is in neither class",
+  "control": "cards with no other cost read 0.018 / 0.026 / 0.021 in the class of a saving of 1 / 2 / 3 (control.json): not taken off",
+  "population": "limited, the decks that ran the card; carried to every other board and card of the kind",
+  "status": "the shares re-derived blind on 2026-12-22, each within 0.015; the readings on them stay QUICK PASS: the control, the use share and the later steps are stated",
+  "x_spells": "the count cannot tell an {X} spell's cheaper cast from a full one (Torch Breath, Avacyn's Judgment are in it): each share moves by under 0.01",
+  "returned_check": "`returned` was read as code only, not re-derived; it errs high (a creature cast again the same turn is not seen)",
+  "sources": {
+   "count_casts.py": "7aab13906f596daa4ba3ac526da12b74fe4e84cf6750639ac916f2bb272e9c3d",
+   "casts.json": "863b06d20114c760d1733c432e5a496290c7f37ccda9ef2d912d1b3bd827ac1a",
+   "returned.py": "2765e4b8018e042325022c36a8ed89febe54306d14f0c62cf0035c7d805b681d",
+   "returned.json": "1c1c29f6ee960f02c5edd2da5dd62a284bb5fdb0ca9c454b5c9904ec1573e0ca"
+  }
+ },
+ "keyword": {
+  "Plot": {
+   "share": 0.482831,
+   "cheaper": 425598,
+   "full": 455865,
+   "casts": 1118639,
+   "card_sets": 31,
+   "cards": [
+    "Aloe Alchemist (OTJ)",
+    "Beastbond Outcaster (OTJ)",
+    "Blacksnag Buzzard (OTJ)",
+    "Brimstone Roundup (OTJ)",
+    "Cunning Coyote (OTJ)",
+    "Demonic Ruckus (OTJ)",
+    "Djinn of Fool's Fall (OTJ)",
+    "Dust Animus (OTJ)",
+    "Freestrider Commando (OTJ)",
+    "Highway Robbery (OTJ)",
+    "Irascible Wolverine (OTJ)",
+    "Loan Shark (OTJ)",
+    "Longhorn Sharpshooter (OTJ)",
+    "Outcaster Trailblazer (OTJ)",
+    "Outlaw Stitcher (OTJ)",
+    "Pillage the Bog (OTJ)",
+    "Pitiless Carnage (OTJ)",
+    "Plan the Heist (OTJ)",
+    "Railway Brawler (OTJ)",
+    "Rictus Robber (OTJ)",
+    "Rise of the Varmints (OTJ)",
+    "Sheriff of Safe Passage (OTJ)",
+    "Slickshot Lockpicker (OTJ)",
+    "Slickshot Show-Off (OTJ)",
+    "Spinewoods Paladin (OTJ)",
+    "Stagecoach Security (OTJ)",
+    "Step Between Worlds (OTJ)",
+    "Stingerback Terror (OTJ)",
+    "Tumbleweed Rising (OTJ)",
+    "Unscrupulous Contractor (OTJ)",
+    "Visage Bandit (OTJ)"
+   ]
+  },
+  "Sneak": {
+   "share": 0.468238,
+   "cheaper": 53374,
+   "full": 60615,
+   "casts": 126936,
+   "card_sets": 19,
+   "cards": [
+    "Donatello's Technique (TMT)",
+    "Donatello, Gadget Master (TMT)",
+    "Elektra, Daughter of the Hand (MSH)",
+    "Foot Ninjas (TMT)",
+    "Jennika's Technique (TMT)",
+    "Kitsune's Technique (TMT)",
+    "Leonardo's Technique (TMT)",
+    "Leonardo, Big Brother (TMT)",
+    "Leonardo, Cutting Edge (TMT)",
+    "Michelangelo's Technique (TMT)",
+    "New Generation's Technique (TMT)",
+    "Oroku Saki, Shredder Rising (TMT)",
+    "Raphael's Technique (TMT)",
+    "Raphael, the Nightwatcher (TMT)",
+    "Shredder's Technique (TMT)",
+    "Shredder, Unrelenting (TMT)",
+    "Splinter's Technique (TMT)",
+    "Splinter, Hamato Yoshi (TMT)",
+    "The Last Ronin's Technique (TMT)"
+   ]
+  },
+  "Madness": {
+   "share": 0.409711,
+   "cheaper": 50610,
+   "full": 72916,
+   "casts": 145379,
+   "card_sets": 12,
+   "cards": [
+    "Alchemist's Greeting (SIR)",
+    "Alms of the Vein (SIR)",
+    "Avacyn's Judgment (SIR)",
+    "Biting Rain (SIR)",
+    "Bloodhall Priest (SIR)",
+    "Bloodmad Vampire (SIR)",
+    "Fiery Temper (SIR)",
+    "Gisa's Bidding (SIR)",
+    "Stromkirk Occultist (SIR)",
+    "Terminal Agony (OTJ)",
+    "Voldaren Pariah (SIR)",
+    "Weirded Vampire (SIR)"
+   ]
+  },
+  "Surge": {
+   "share": 0.772626,
+   "cheaper": 17364,
+   "full": 5110,
+   "casts": 25084,
+   "card_sets": 3,
+   "cards": [
+    "Boulder Salvo (PIO)",
+    "Crush of Tentacles (PIO)",
+    "Reckless Bushwhacker (PIO)"
+   ]
+  },
+  "Spectacle": {
+   "share": 0.514652,
+   "cheaper": 13822,
+   "full": 13035,
+   "casts": 33285,
+   "card_sets": 2,
+   "cards": [
+    "Light Up the Stage (FIN)",
+    "Skewer the Critics (OTJ)"
+   ]
+  }
+ },
+ "target": {
+  "Tapped": {
+   "share": 0.623468,
+   "cheaper": 283449,
+   "full": 171184,
+   "casts": 516258,
+   "card_sets": 10,
+   "cards": [
+    "Ajani's Response (SOS)",
+    "Banish from Edoras (LTR)",
+    "Dire Downdraft (BLB)",
+    "Fate of the Sun-Cryst (FIN)",
+    "Grounded for Life (TMT)",
+    "Luminous Rebuke (FDN)",
+    "Magnificent End (HOB)",
+    "Quicksand Whirlpool (LCI)",
+    "Ride's End (DFT)",
+    "Seized from Slumber (DSK)"
+   ]
+  },
+  "Attacking": {
+   "share": 0.547735,
+   "cheaper": 132713,
+   "full": 109581,
+   "casts": 283220,
+   "card_sets": 4,
+   "cards": [
+    "Depower (MSH)",
+    "Ephara's Dispersal (MOM)",
+    "Run Behind (SOS)",
+    "Uneasy Partings (HOB)"
+   ]
+  },
+  "HasColor": {
+   "share": 0.366349,
+   "cheaper": 49530,
+   "full": 85669,
+   "casts": 182513,
+   "card_sets": 6,
+   "cards": [
+    "Bouncer's Beatdown (SNC)",
+    "Hunter's Mark (AFR)",
+    "Knockout Blow (SNC)",
+    "Out of the Way (SNC)",
+    "Torch Breath (SNC)",
+    "Whack (SNC)"
+   ]
+  },
+  "WithKeyword": {
+   "share": 0.225035,
+   "cheaper": 6533,
+   "full": 22498,
+   "casts": 36191,
+   "card_sets": 1,
+   "cards": [
+    "Swampsnare Trap (TLA)"
+   ]
+  },
+  "Cmc": {
+   "share": 0.163843,
+   "cheaper": 6547,
+   "full": 33412,
+   "casts": 45689,
+   "card_sets": 1,
+   "cards": [
+    "Roadside Blowout (DFT)"
+   ]
+  },
+  "WasDealtDamageThisTurn": {
+   "share": 0.091534,
+   "cheaper": 3995,
+   "full": 39650,
+   "casts": 50138,
+   "card_sets": 1,
+   "cards": [
+    "Bitter Downfall (LTR)"
+   ]
+  },
+  "Blocking": {
+   "share": 0.351618,
+   "cheaper": 641,
+   "full": 1182,
+   "casts": 2102,
+   "card_sets": 1,
+   "cards": [
+    "Dark Endurance (EOE)"
+   ]
+  },
+  "spell": {
+   "share": 0.725199,
+   "cheaper": 21748,
+   "full": 8241,
+   "casts": 32769,
+   "card_sets": 2,
+   "cards": [
+    "Brush Off (SOS)",
+    "Out of Air (LCI)"
+   ]
+  },
+  "yours": {
+   "share": 0.398995,
+   "cheaper": 45479,
+   "full": 68505,
+   "casts": 138352,
+   "card_sets": 2,
+   "cards": [
+    "Run Over (DFT)",
+    "This Town Ain't Big Enough (OTJ)"
+   ]
+  }
+ },
+ "returned": {
+  "mana_value": 2.030657,
+  "creatures": 30662,
+  "what": "the mean mana value of the unblocked attacker a cheaper sneak cast returned to its owner's hand (one seen in hand at the turn's end)"
+ }
+}
