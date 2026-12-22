@@ -226,6 +226,8 @@ def test_a_save_on_a_counter_the_next_trigger_spends_is_marked_high():
         ("Phelia, Exuberant Shepherd", "|0", True, 0.0),
         # "Whenever either of those creatures deals combat damage ... this combat"
         ("Love on the Battlefield", "|0", True, 0.0),
+        # "When an exiled card enters under your control this way": as she leaves
+        ("Lagrella, the Magpie", "|0", True, 0.0),
         # "Whenever a creature attacks this turn, put a +1/+1 counter on it"
         ("Basri, Devoted Paladin", "|1", False, 1.0),
     ],

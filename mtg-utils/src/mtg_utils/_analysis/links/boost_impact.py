@@ -3484,7 +3484,7 @@ def link_boosted(
             marks.append(GROSS)
         else:
             worth, reached = _on_others(link, card, board, profile)
-            here = once and _comes_with_the_card(link)
+            here = once and not link.delayed and _comes_with_the_card(link)
             if early := 1.0 if here else _before_you_attack(link, board):
                 gain = ((link.power or 0) + (link.toughness or 0)) * count
                 new = None if here else _new_that_turn(link, card, board, once=once)

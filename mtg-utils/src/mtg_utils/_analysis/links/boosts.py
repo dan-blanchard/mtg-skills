@@ -1300,8 +1300,9 @@ def _placement_link(
     )
 
 
-#: A delayed trigger that waits for a later step of the turn or a turn to come
-_LATER_STEP = ("AtNextPhase", "AtNextPhaseForPlayer")
+#: A delayed trigger that waits for a later step of the turn, a turn to come, or an
+#: exiled card's return (Lagrella: as she leaves, CR 610.3)
+_LATER_STEP = ("AtNextPhase", "AtNextPhaseForPlayer", "WhenEntersBattlefield")
 
 
 def _past_combat(unit: AbilityUnit, node: object) -> bool:
