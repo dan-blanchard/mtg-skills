@@ -192,4 +192,25 @@ Phlage, Titan of Fire's Fury: 1.6120 / 1.2420 to 0.8372 / 0.6539 (the card, sacr
    the body: ten (Comet Crawler, Rhovanion Rampager, Temur Sabertooth, Mirkwood Nurturer, Infernal
    Captor, Mindleech Ghoul among them; about 0.10% / 0.02%): LOW.
 
-### Merged (DATE)
+## Merged (2026-12-22)
+
+- The merge gate on `3a429eb80` (on main `559d34ca4`) passed: VERDICT: nothing the tuner reads moved (no scoring run needed).
+  - NUMBERS: 35447 cards, 850728 cells; cards moved per value: none
+  - CARD BASICS: type line, mana value and formats differ on 0 cards []
+  - LINK FACTS: cards differing 9888; death 6254, labels (link facts under a label only) 1258, leave 9888; loose or errored: 0
+  - LINK VALUES: cards differing 0; none; loose or errored: 0 (the pieces of the numbers above: printed, not counted again)
+  - FAMILY VALUES: cards differing 1186; protection 2 cards, 9 cells (gained a figure 2, lost a figure 1); removal 1186 cards, 7734 cells (changed word 1, gained a figure 1186, lost a figure 881, moved 232); second cast 19 cards, 131 cells (gained a figure 19, lost a figure 18, moved 1); cards whose readout raised: base 4, head 4 (every family's figures, the five families the lines above count among them: printed, not counted again; the tuner never reads the readout)
+  - LANES: 35447 cards; changed 0 []; cards with an ERR value in base 0, in head 0
+  - NEED PAGES (Commander board): 503 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - NEED PAGES (Historic Brawl board): 342 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - source stamp: equal (eb0cf8f20f26)
+- CI's checks (run the way CI sees the machine): 9 suites done, 22910 tests passed (19887, 3023); none failed.
+- Coverage (`proof-kit coverage --summary --against` the baseline):
+  - nonland, cards (11,142): covered 58.0% (6,461), the land drop 0.3% (33), partly 36.1% (4,020), unread 5.6% (628), other 0.0% (0)
+  - nonland, play-weighted: covered 63.5%, the land drop 1.8%, partly 30.1%, unread 4.6%, other 0.0%
+  - lands, cards (726): covered 1.4% (10), the land drop 69.3% (503), partly 26.0% (189), unread 3.3% (24), other 0.0% (0)
+  - lands, play-weighted: covered 1.3%, the land drop 85.2%, partly 11.4%, unread 2.1%, other 0.0%
+  - nonland: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
+  - lands: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
+- Unscored: nothing the tuner reads moved, so no scoring run was needed.
+- A first gate on this head was thrown out: its frozen copy had been switched to another branch in the middle of the dump (the source stamp caught it); this is the second, whole, in a copy nothing else used. Reviewed by drafts/review-chosen-loss.md: eight figures by hand within 0.1%.
