@@ -154,6 +154,10 @@ _READ_WITHOUT_A_LINK = frozenset(
         "BB.5",
         "BB.6",
         "BB.7",
+        # what a permanent becomes (``animated``): the body presence reads no link
+        "BF.1",
+        "BF.2",
+        "BF.3",
         *(f"Q4.{i}" for i in range(1, 9)),
         "A5.1",
         "A5.2",

@@ -85,6 +85,7 @@ from mtg_utils._analysis.card_reads import PART, whole
 from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import ambush_impact as am
+from mtg_utils._analysis.links import animated as an
 from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import blink_impact as bk
@@ -2154,9 +2155,10 @@ def _body(card: dict, board: Board) -> dict | None:
     face, its number on the board, its status: measured / carried / unread, its kind,
     why it is unread, its marks, and whether the kind reads flying or reach), and the
     classes make it one row of kind "body"."""
-    got = bf.presence(card, board)
+    got = an.presence(card, board)
     if got.unread == bp.NOT_A_CREATURE:
         return None
+    woken = an.becomes(card)
     body = bp.card_body(card)
     face, _, other = str(card.get("name") or "").partition(" // ")
     behind = bf.back(card)
@@ -2176,6 +2178,7 @@ def _body(card: dict, board: Board) -> dict | None:
         # and why a body it reads is worth 0
         "units": (
             [*body.read_units, *body.attack_units, *_evasion_units(body)]
+            + list(woken.units if woken is not None else ())
             + (
                 list(body.tapped_units)
                 if bp.waits_untapped(body) or body.untap_units
@@ -2184,6 +2187,8 @@ def _body(card: dict, board: Board) -> dict | None:
             if got.status != bp.UNREAD
             else []
         ),
+        # a copy's line whose added ability nobody reads: no family covers it
+        "open_units": list(woken.open_units if woken is not None else ()),
         # a "can attack as though it didn't have defender" under a condition reads the
         # one condition value, stated, whatever the body's own input
         "stated_units": (
@@ -2324,7 +2329,7 @@ def _presence_read(
 ) -> tuple[Figure, ...]:
     """The body's presence in points of win chance, and haste's arrival-turn attack
     apart in one opponent's life points (never added: ``Presence.arrival_attack``)."""
-    got = bf.presence(card, board)
+    got = an.presence(card, board)
     if got.unread == bp.NOT_A_CREATURE:
         return ()
     words = (f"unread: {got.unread}",) if got.unread else ()
@@ -2344,6 +2349,11 @@ def _presence_read(
                 attack.status if attack.status in RANK else None,
                 (f"haste: {attack.reason}",) if attack.reason else (),
             )
+        )
+    waking = an.asked(card, board)
+    if waking:
+        out.append(
+            Figure("waking's mana", -waking, MANA_WITH_A_USE, qp.QUICK, (TURNING_INFO,))
         )
     turning = bf.asked(card, board)
     if turning.mana:

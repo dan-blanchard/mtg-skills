@@ -1,0 +1,482 @@
+"""A permanent that becomes a creature, and a creature that is a copy (batch BB, third
+part; ADR-0070's amendment "a permanent that becomes a creature"; QUICK PASS, rows BF.1
+to BF.3 of ``data/quick_pass.json``). Read by the tree's typed shape alone.
+
+FOR GOOD, for mana (row BF.1): an activated ability whose cost holds mana alone, whose
+effect makes the card itself a creature with no end; or a static that makes it one while
+it holds counters that an ability of its own puts on it for mana. On each own turn it is
+what it is anyway (a crewed body, or nothing) plus the share of copies that have paid
+(``back_face.turned``'s paid curve, counted on double-faced cards and CARRIED) times
+what the creature's rents bring over that, never below 0. The mana is its own negative
+figure, each new share once, at a mana that had a use (``asked``).
+
+ON OTHERS' TURNS (row BF.2): a static makes it a creature outside your turn. It blocks
+and never attacks, so it reads defender's rents; crewed on your own turn it reads the
+whole body less the crew's, where that is more.
+
+A COPY (row BF.3): a creature with a printed toughness of 0 that enters as a copy of a
+creature reads the board's mix of creatures on the turn it is cast, at your average
+creature's rents, on the share of casts with a creature to copy.
+
+Unread: a cost of more than two colours, a creature for one turn that an ability makes,
+and a copy of anything but a creature. This module holds no number but 0 and 1.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
+
+from mtg_utils._analysis.card_reads import card_read
+from mtg_utils._analysis.links import back_face as bf
+from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.creature_body import (
+    SACRIFICES_ITSELF,
+    CreatureBody,
+    SizeCount,
+    _front_tree,
+    _quantity,
+    card_body,
+    own_drawbacks,
+)
+from mtg_utils._analysis.links.impact import printed_value
+from mtg_utils._analysis.links.mana_impact import tapped_price_on
+from mtg_utils._card_ir.crosswalk.core import tag_of
+from mtg_utils._card_ir.crosswalk.reads import (
+    list_field,
+    normalised_keyword_name,
+)
+
+if TYPE_CHECKING:
+    from mtg_utils._analysis.links.impact import Board
+    from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
+
+FOR_GOOD = "for good"
+OTHERS_TURNS = "on others' turns"
+COPY = "a copy"
+ROWS = {FOR_GOOD: "BF.1", OTHERS_TURNS: "BF.2", COPY: "BF.3"}
+#: The breakdown's keys.
+SOURCES = {
+    FOR_GOOD: "once it has become a creature",
+    OTHERS_TURNS: "a creature on others' turns",
+    COPY: "the creature it copies",
+}
+#: Why a permanent that becomes a creature is still unread.
+MANY_COLOURS = "its cost asks more than two colours"
+X_COUNTERS = "a copy cast for X: what X adds is not in the tree"
+_MANA_COSTS = frozenset({"Mana", "Waterbend"})
+_SET_STATS = {"SetPower": "power", "SetToughness": "toughness"}
+_SET_DYNAMIC = {"SetDynamicPower": "power", "SetDynamicToughness": "toughness"}
+_PLUS = "P1P1"
+#: The mix's two kinds with a size, and the one with none (``boost_inputs``).
+_SIZED = ("flying", "neither")
+_REACH = "reach"
+_FLYING = "flying"
+#: The keywords whose own rule has the permanent sacrificed (CR 702.32a, 702.63a).
+_TIMED = frozenset({"fading", "vanishing"})
+#: An added modification that gives the copy an ability no family reads there.
+_GRANTS = frozenset({"GrantTrigger", "GrantAbility", "GrantStaticAbility"})
+#: Whose creatures a copy may choose (the target's controller): the sides read.
+_ANY = ("yours", "theirs")
+_WHOSE = {"You": ("yours",), "Opponent": ("theirs",)}
+
+
+@dataclass(frozen=True)
+class Becomes:
+    """How a card is a creature it is not printed as: the ``kind``, the ``mana`` it
+    asks, the ``body`` it then is (``None`` for a copy), the ``sides`` a copy may
+    choose from and whether it ``flies`` whatever it copies, the ``units`` this
+    reading reads whole, the ``open_units`` whose added ability nobody reads, and why
+    it stays ``unread``."""
+
+    kind: str
+    mana: int = 0
+    body: CreatureBody | None = None
+    sides: tuple[str, ...] = _ANY
+    flies: bool = False
+    units: tuple[int, ...] = ()
+    open_units: tuple[int, ...] = ()
+    unread: str = ""
+
+
+def _self(node: object) -> bool:
+    return tag_of(node) == "SelfRef"
+
+
+def _mods(static: object) -> list[object]:
+    return list(list_field(static, "modifications"))
+
+
+def _makes_creature(static: object) -> bool:
+    return _self(getattr(static, "affected", None)) and any(
+        tag_of(mod) == "AddType" and getattr(mod, "core_type", None) == "Creature"
+        for mod in _mods(static)
+    )
+
+
+def _cost(unit: AbilityUnit) -> tuple[int, int] | None:
+    """(mana, colours) of a cost that holds mana alone, ``None`` for any other."""
+    leaves = bf._cost_leaves(unit)  # noqa: SLF001
+    if not leaves or {str(tag_of(leaf)) for leaf in leaves} - _MANA_COSTS:
+        return None
+    colours = {
+        str(shard)
+        for leaf in leaves
+        for shard in list_field(getattr(leaf, "cost", None), "shards")
+    }
+    return bf._asks(unit).mana, len(colours)  # noqa: SLF001
+
+
+def _counters(node: object, kind: str) -> int | None:
+    """The fixed number of ``kind`` counters a ``PutCounter`` lays on the card."""
+    if (
+        tag_of(node) != "PutCounter"
+        or getattr(node, "counter_type", None) != kind
+        or not _self(getattr(node, "target", None))
+    ):
+        return None
+    count = getattr(node, "count", None)
+    return int(getattr(count, "value", 0)) if tag_of(count) == "Fixed" else None
+
+
+def _awake(
+    tree: ConceptTree, static: object | None, counters: int
+) -> CreatureBody | None:
+    """The creature ``tree``'s card is once ``static`` makes it one: the size the
+    static sets, or its own characteristic-defining static, or the printed one, plus
+    ``counters`` +1/+1 counters; ``None`` where a part is not read."""
+    fixed = {"power": tree.power, "toughness": tree.toughness}
+    each = {"power": 0, "toughness": 0}
+    keys: set[str] = set()
+    keywords = {normalised_keyword_name(k) for k in tree.card_keywords}
+    mods = _mods(static) if static is not None else []
+    for mod in list(mods):
+        if tag_of(mod) == "GrantStaticAbility":
+            mods += _mods(getattr(mod, "definition", None))
+    for mod in mods:
+        tag = str(tag_of(mod))
+        if tag in _SET_STATS:
+            fixed[_SET_STATS[tag]] = int(getattr(mod, "value", 0))
+        elif tag in _SET_DYNAMIC:
+            read = _quantity(getattr(mod, "value", None))
+            if read is None:
+                return None
+            per_one, part, key = read
+            fixed[_SET_DYNAMIC[tag]] = part
+            each[_SET_DYNAMIC[tag]] = per_one
+            keys.add(key)
+        elif tag == "AddKeyword":
+            word = getattr(mod, "keyword", "")
+            keywords.add(normalised_keyword_name(str(getattr(word, "key", word))))
+        elif tag not in ("AddType", "AddSubtype", "GrantStaticAbility"):
+            return None
+    keys.discard("")
+    power, toughness = fixed["power"], fixed["toughness"]
+    if len(keys) > 1 or power is None or toughness is None:
+        return None
+    counted = None
+    if keys:
+        (key,) = keys
+        counted = SizeCount(key, each["power"], each["toughness"])
+    return CreatureBody(
+        creature=True,
+        power=power + counters,
+        toughness=toughness + counters,
+        counted=counted,
+        flying="flying" in keywords,
+        reach=_REACH in keywords,
+        keywords=frozenset(keywords),
+    )
+
+
+def _by_ability(tree: ConceptTree) -> Becomes | None:
+    """An activated ability that makes the card a creature with no end."""
+    for index, unit in enumerate(tree.units):
+        if unit.origin != "ability":
+            continue
+        nodes = [c.node for c in unit.effects]
+        static = next(
+            (
+                one
+                for node in nodes
+                if tag_of(node) == "GenericEffect"
+                and getattr(node, "duration", None) == "Permanent"
+                for one in list_field(node, "static_abilities")
+                if _makes_creature(one)
+            ),
+            None,
+        )
+        cost = _cost(unit) if static is not None else None
+        if cost is None or bf._under_a_condition(unit):  # noqa: SLF001
+            continue
+        mana, colours = cost
+        if colours > len(_SIZED):
+            return Becomes(FOR_GOOD, unread=MANY_COLOURS)
+        laid = [_counters(node, _PLUS) for node in nodes]
+        body = _awake(tree, static, sum(n for n in laid if n))
+        if body is None:
+            return None
+        whole = all(
+            tag_of(node) == "GenericEffect" or n is not None
+            for node, n in zip(nodes, laid, strict=True)
+        )
+        return Becomes(FOR_GOOD, mana, body, units=(index,) if whole else ())
+    return None
+
+
+def _by_counters(tree: ConceptTree) -> Becomes | None:
+    """A static that makes the card a creature while it holds enough counters, which
+    an ability of its own lays for mana."""
+    for index, unit in enumerate(tree.units):
+        node = unit.node
+        condition = getattr(node, "condition", None)
+        if (
+            unit.origin != "static"
+            or tag_of(condition) != "HasCounters"
+            or not _makes_creature(node)
+        ):
+            continue
+        kind = getattr(getattr(condition, "counters", None), "data", None)
+        needed = getattr(condition, "minimum", None)
+        for at, other in enumerate(tree.units):
+            cost = _cost(other) if other.origin == "ability" else None
+            effects = [c.node for c in other.effects]
+            if cost is None or len(effects) != 1 or bf._under_a_condition(other):  # noqa: SLF001
+                continue
+            laid = _counters(effects[0], str(kind))
+            body = _awake(tree, node, 0) if laid else None
+            if body is None or not isinstance(needed, int) or not laid:
+                continue
+            times = -(-needed // laid)
+            return Becomes(FOR_GOOD, cost[0] * times, body, units=(at, index))
+    return None
+
+
+def _on_others_turns(tree: ConceptTree) -> Becomes | None:
+    for index, unit in enumerate(tree.units):
+        node = unit.node
+        condition = getattr(node, "condition", None)
+        if (
+            unit.origin == "static"
+            and tag_of(condition) == "Not"
+            and tag_of(getattr(condition, "condition", None)) == "DuringYourTurn"
+            and _makes_creature(node)
+            and all(tag_of(mod) == "AddType" for mod in _mods(node))
+        ):
+            return Becomes(OTHERS_TURNS, units=(index,))
+    return None
+
+
+def _added_keywords(extra: list[object]) -> frozenset[str]:
+    """The keywords a copy has whatever it copies."""
+    words = (
+        getattr(mod, "keyword", "") for mod in extra if tag_of(mod) == "AddKeyword"
+    )
+    return frozenset(
+        normalised_keyword_name(str(getattr(word, "key", word))) for word in words
+    )
+
+
+def _sacrifices(mod: object) -> bool:
+    """Whether an added trigger has the copy sacrifice itself."""
+    execute = getattr(getattr(mod, "trigger", None), "execute", None)
+    effect = getattr(execute, "effect", None)
+    return tag_of(effect) == "Sacrifice" and _self(getattr(effect, "target", None))
+
+
+def _a_copy(tree: ConceptTree) -> Becomes | None:
+    """A replacement that has a creature of printed toughness 0 enter as a copy of a
+    creature."""
+    if not tree.is_type("Creature") or tree.toughness != 0:
+        return None
+    for index, unit in enumerate(tree.units):
+        if unit.origin != "replacement":
+            continue
+        if getattr(unit.node, "destination_zone", None) != "Battlefield":
+            continue
+        for node in (c.node for c in unit.effects):
+            target = getattr(node, "target", None)
+            if (
+                tag_of(node) != "BecomeCopy"
+                or tag_of(target) != "Typed"
+                or list_field(target, "type_filters") != ["Creature"]
+                or list_field(target, "properties")
+            ):
+                continue
+            extra = list_field(node, "additional_modifications")
+            added = _added_keywords(extra)
+            sizes = [*extra]
+            for mod in extra:
+                sizes += _mods(getattr(mod, "definition", None))
+            if "defender" in added or any(
+                tag_of(mod) in (*_SET_STATS, *_SET_DYNAMIC) for mod in sizes
+            ):
+                continue
+            open_units = (index,) if any(tag_of(m) in _GRANTS for m in extra) else ()
+            if added & _TIMED or any(_sacrifices(mod) for mod in extra):
+                return Becomes(COPY, open_units=open_units, unread=SACRIFICES_ITSELF)
+            return Becomes(
+                COPY,
+                sides=_WHOSE.get(str(getattr(target, "controller", None)), _ANY),
+                flies=_FLYING in added,
+                units=() if extra else (index,),
+                open_units=open_units,
+            )
+    return None
+
+
+@card_read("becomes_creature")
+def becomes(card: dict) -> Becomes | None:
+    """How ``card``, a card of one face, is a creature it is not printed as,
+    ``None`` where no shape of this module reads."""
+    if card.get("card_faces"):
+        return None
+    tree = _front_tree(card)
+    if tree is None or tree.is_type("Land"):
+        return None
+    if tree.is_type("Creature"):
+        copy = _a_copy(tree)
+        if copy is not None and "{X}" in (card.get("mana_cost") or ""):
+            return Becomes(COPY, open_units=copy.open_units, unread=X_COUNTERS)
+        return copy
+    if own_drawbacks(tree):
+        return None
+    body = card_body(card)
+    if "Vehicle" in tree.card_subtypes and body.crew is not None:
+        other = _on_others_turns(tree)
+        if other is not None:
+            return other
+    return _by_ability(tree) or _by_counters(tree)
+
+
+def _crewed(body: CreatureBody, board: Board, turn: int) -> float:
+    """What the card is worth on own turn ``turn`` before it becomes a creature."""
+    if body.crew is None or not body.size:
+        return 0
+    rows = bp._crewed("yours", body, body.crew, board, turn, 0.0)  # noqa: SLF001
+    return sum(points for _source, _part, points in rows)
+
+
+def _for_good(card: dict, how: Becomes, body: CreatureBody, board: Board) -> float:
+    """What the creature's rents bring over the card's as it stands."""
+    base = card_body(card)
+    paid = bf.Turning(bf.PAID, how.mana, chosen=True)
+    total = 0.0
+    for cast, profile in bp.profiles(card, board):
+        for turn, weight in profile:
+            gain = bf._points(body, board, turn) - _crewed(base, board, turn)  # noqa: SLF001
+            share = bf.turned(paid, board, cast, turn, printed_value(card))
+            total += weight * share * max(0.0, gain)
+    return total
+
+
+def _others(card: dict, board: Board) -> float:
+    base = card_body(card)
+    needed = base.crew or 0
+    total = 0.0
+    for turn, weight in bp.weights(card, board):
+        whole, blocks = (
+            sum(
+                points
+                for _s, _p, points in bp._rents(  # noqa: SLF001
+                    "yours", base, turn, held, board.conditional
+                )
+            )
+            for held in (0.0, 1.0)
+        )
+        over = max(0.0, whole - bp.crew_rent("yours", needed, turn) - blocks)
+        total += weight * (blocks + bp.crewable(needed, board, turn) * over)
+    return total
+
+
+def _average(mix: dict, turn: int, *, flies: bool = False) -> float:
+    """The rent at ``turn`` of the average creature of ``mix``, with ``flies`` each
+    one with a size a flier (a reach creature's size is not in the mix)."""
+    sized = sum(
+        share
+        * bp.rent(
+            "yours",
+            f"{_FLYING if flies else kind} {bp.band(int(size.rstrip('+')))}",
+            turn,
+        )
+        for kind in _SIZED
+        for size, share in mix[kind].items()
+    )
+    return sized + mix[_REACH] * bp.rent("yours", _REACH, turn)
+
+
+def _copied(card: dict, how: Becomes, board: Board) -> float:
+    mixes = bi.boost_inputs()["mix"]["board"]
+    total = 0.0
+    for cast, profile in bp.profiles(card, board):
+        none = 1.0
+        for side in how.sides:
+            players = 1 if side == "yours" else board.opponents
+            none *= (1 - board.at_least(side, 1, cast)) ** players
+        mix = mixes[bi._turn_key(cast)]  # noqa: SLF001
+        total += (1 - none) * sum(
+            weight * _average(mix, turn, flies=how.flies) for turn, weight in profile
+        )
+    return total
+
+
+def asked(card: dict, board: Board) -> float:
+    """The mana becoming a creature asks over a game: each new share paid, once."""
+    how = becomes(card)
+    if how is None or not how.mana:
+        return 0
+    paid = bf.Turning(bf.PAID, how.mana, chosen=True)
+    used = 0.0
+    for cast, profile in bp.profiles(card, board):
+        before = 0.0
+        for turn, weight in profile:
+            now = bf.turned(paid, board, cast, turn, printed_value(card))
+            used += weight * max(0.0, now - before) * tapped_price_on(turn, "use")
+            before = now
+    return how.mana * used
+
+
+def presence(card: dict, board: Board) -> bp.Presence:
+    """The body of ``card``: what it becomes where this module reads it, else as
+    ``back_face.presence`` reads it."""
+    got = bf.presence(card, board)
+    how = becomes(card)
+    if how is None:
+        return got
+    if how.unread and how.kind == COPY:
+        return replace(got, unread=how.unread)
+    if how.unread:
+        return replace(got, marks=(*got.marks, how.unread))
+    row = qp.row(ROWS[how.kind])
+    kind = got.kind
+    if how.kind == FOR_GOOD and how.body is not None:
+        points = _for_good(card, how, how.body, board)
+        whole = got.value + points
+        parts, sources = dict(got.parts or {}), dict(got.sources or {})
+        kind = bp.kind_of(how.body)
+    else:
+        whole = points = (
+            _others(card, board)
+            if how.kind == OTHERS_TURNS
+            else _copied(card, how, board)
+        )
+        parts, sources = {}, {}
+    parts[bp.STATED] = parts.get(bp.STATED, 0) + points
+    sources[SOURCES[how.kind]] = points
+    marks = [
+        *got.marks,
+        str(row["mark"]),
+        str(bp.body_presence_input()["meta"]["label"]),
+    ]
+    if bp.read_on(board) is not board:
+        marks.append(bp.CARRIED_WORTH_MARK)
+    return bp.Presence(
+        value=whole,
+        status=str(row["status"]),
+        kind=kind,
+        parts=parts,
+        sources=sources,
+        marks=tuple(dict.fromkeys(marks)),
+    )

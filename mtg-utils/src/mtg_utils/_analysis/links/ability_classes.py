@@ -1347,6 +1347,7 @@ STATIC_NO_FAMILY = "E a static no family reads"
 
 #: The word of a damage line whose source and target the tree both leaves out
 #: (G480 (c)): whose damage it raises is unread.
+ADDED_UNREAD = "E a copy's added ability is unread"
 SIDE_UNREAD = "E who deals the damage and who takes it is left out of the tree"
 
 
@@ -1815,6 +1816,10 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             worst = STATED if told and body.input != QUICK else body.input
             row = replace(body, face=u["face"], unit=u["unit"], keyword="", input=worst)
             out.append(row)
+            continue
+        if u["unit"] in (bodies.get(u["face"], {}).get("open_units") or ()):
+            # a family counts the copy, and the text the copy adds would hide in it
+            out.append(Ability(u["face"], u["unit"], E, ADDED_UNREAD, E))
             continue
         if rules.owner_list and _type_rule(u):
             sub = "R a rule of the card's type (an intrinsic ability)"

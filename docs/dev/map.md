@@ -157,6 +157,8 @@ Shared machinery (each the ONE place):
   enters tapped `body_presence._entered_tapped` (row B5.2); tests `tests/mtg-utils/test_links_face_down.py`.
 - A size by the cards in graveyards (batch BB, second part): `creature_body._buried` (the key `grave:<whose>:<kind>`), `_laid` (Toph's own
   counters); `body_presence.buried` reads `data/graveyard_counts.json`; rows BD.1, BD.2; tests `tests/mtg-utils/test_links_body_counts.py`.
+- A permanent that becomes a creature, a copy (batch BB, third part): `links/animated.py` (`presence(card, board)`, the registry's body in front of
+  `back_face`'s; `becomes` the typed shape, `asked` its mana), rows BF.1 to BF.3; tests `tests/mtg-utils/test_links_animated.py`.
 - The creature on the back face (batch BB): `links/back_face.py` (`presence(card, board)`, the registry's body: the card's two faces as one
   permanent; `turning` what turns it, `turned` the share of copies turned over, `back`), rows BB.1 to BB.7, the counted shares `data/back_faces.json`;
   its size `creature_body.back_body`; tests `tests/mtg-utils/test_links_back_face.py`.

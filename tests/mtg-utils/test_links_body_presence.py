@@ -402,6 +402,8 @@ def test_nothing_reads_the_number():
         "_analysis/card_reads.py",
         "_analysis/links/ability_boost_impact.py",
         "_analysis/links/ambush_impact.py",
+        # what a permanent becomes reads the rents (itself read by the registry alone)
+        "_analysis/links/animated.py",
         "_analysis/links/arrivals_impact.py",
         # the card's two faces, one permanent (batch BB)
         "_analysis/links/back_face.py",

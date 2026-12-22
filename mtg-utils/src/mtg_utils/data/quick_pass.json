@@ -1882,6 +1882,57 @@
    "why": "a loss of power on an opposing creature (-N/-0): the band step of a body's measured rent on THEIR side, over the average creature's sizes (theirs read as yours: the same decks), at each use's turn: a whole round until your next turn or under a static, half a round until end of turn (decision 61's half). Low: the average creature and not the one you would pick, the block it wins you unread, a creature left at 0 power read as a small body. Nothing where the removal number counts the creature",
    "decision": "29, 61, 74, 75, 78, 88; G434",
    "example": "Cogwork Wrestler"
+  },
+  {
+   "id": "BF.1",
+   "word": "animated.FOR_GOOD",
+   "family": "presence",
+   "formula": "a permanent that becomes a creature for mana",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the paid curve (data/back_faces.json) and the body presence's own rents"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a noncreature that becomes a creature with no end for mana (or once it holds counters its own ability lays for mana): what it is anyway, plus the share of copies that have paid times what the creature's rents bring over that. The paid curve is that of double-faced cards, carried: HIGH. A waterbend is charged in full: LOW. Awake it dies as a creature does while the stay used is another permanent's: HIGH. A card that makes one of its own mana is charged the whole cost (Haunted Screen): LOW. A cost of more than two colours keeps a word. War Balloon's three {1} can be split over turns, so the 3-mana curve is LOW for it",
+   "decision": "decisions 14, 74, 75 and 156; G483 (2), G492 (3)",
+   "example": "Rangers' Refueler",
+   "mark": "QUICK PASS BF.1: it becomes a creature for mana, on the paid curve counted on double-faced cards"
+  },
+  {
+   "id": "BF.2",
+   "word": "animated.OTHERS_TURNS",
+   "family": "presence",
+   "formula": "a creature on others' turns",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the body presence's own rents"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a Vehicle that is a creature outside your turn: defender's rents (row B1.5's rule, which takes little off a large body: HIGH), and the whole body less the crew's on the turns it can be crewed, where that is more",
+   "decision": "decisions 14, 74, 75 and 156; G483 (2), G492 (3)",
+   "example": "Midnight Mangler",
+   "mark": "QUICK PASS BF.2: a creature on others' turns reads defender's rents, or crewed the whole body"
+  },
+  {
+   "id": "BF.3",
+   "word": "animated.COPY",
+   "family": "presence",
+   "formula": "a copy of your average creature",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the mix (data/boost_inputs.json) and the body presence's own rents"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a creature that enters as a copy of a creature: the board's mix of creatures on the turn it is cast, at your average creature's rents, on the share of casts with one to copy. You copy the best one there, not the average: LOW by about a quarter. The creatures there are to copy are counted at the end of the cast turn, those you cast that turn among them, which the copy's own mana mostly forbids: HIGH. The copied creature's keywords and abilities beyond flying and reach are unread",
+   "decision": "decisions 14, 74, 75 and 156; G483 (2), G492 (3)",
+   "example": "Clone",
+   "mark": "QUICK PASS BF.3: a copy reads your average creature on its cast turn, not the best one there"
   }
  ]
 }
