@@ -74,6 +74,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     static_affected,
     tag_of,
 )
+from mtg_utils._card_ir.paid_costs import MODES, picks_of, split_id
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -4717,12 +4718,12 @@ def bodies(card: dict, board: Board) -> float:
     (:func:`use_value`). The token count's own rule stays: the best of the
     card's links, never a sum over its abilities. ``legacy.BODY`` turns back
     to none each fact the token count does not read yet."""
-    from mtg_utils._analysis.links.ways import card_ways
+    from mtg_utils._analysis.links.ways import best_ways
 
-    ways = card_ways(card, board)
+    ways = best_ways(card, board, bodies)
     if len(ways) > 1:  # the ways to cast it share out one cast: they add
         return sum(bodies(way, read_on) for way, read_on in ways)
-    board = ways[0][1]
+    card, board = ways[0]
     links = arms_held(list(card_body_links(card)), body_arms_read(card))
     if not links:
         return 0.0
@@ -5322,10 +5323,12 @@ def card_value(card: dict, key: tuple, read: Callable[[], float]) -> float:
 
 def as_chosen(card: dict, link: DeathLink) -> DeathLink:
     """``link`` as ``card``'s read counts it: where the card is read for one option of a
-    choice (``card_reads.part_of``), that option is the one each use takes, so a modal
+    choice (``card_reads.part_of``), or on the way that takes that mode
+    (``ways.card_casts``), that option is the one each use takes, so a modal
     spell's sweep takes no share of casts (``Board.modal_sweep_share``: how often a cast
     of a modal spell takes that mode, which the whole card's number reads)."""
-    if link.modal and card.get(PART) is not None:
+    way = split_id(str(card.get("oracle_id") or ""))[1]
+    if link.modal and (card.get(PART) is not None or picks_of(way)[0] == MODES):
         return replace(link, every_mode_sweeps=True)
     return link
 
@@ -5612,6 +5615,20 @@ def _placement_uses(placement: CounterPlacement, card: dict, board: Board) -> fl
     )
 
 
+def whole_way(card: dict, board: Board) -> tuple[dict, Board] | None:
+    """The one way of ``card`` its removal numbers are read on WHOLE
+    (``ways.alone_above``), picked by the opposing creatures it removes: the same way
+    then gives your own losses and every other part, never the best of each. ``None``:
+    the ways share out the casts. :func:`impact` takes it here, and the removal
+    family's figures (``families.figures_of``) from here."""
+    from mtg_utils._analysis.links.ways import alone_above, best_ways
+
+    def theirs(way: dict, on: Board) -> float:
+        return impact(way, on, "theirs")[0]
+
+    return alone_above(card, board, best_ways(card, board, theirs), theirs)
+
+
 def impact(
     card: dict,
     board: Board,
@@ -5634,28 +5651,26 @@ def impact(
     sacrifice trigger counts no destroy. The links are built for ``side``'s
     share (:func:`side_share`); on the ``"any"`` side a link each player
     decides for their own permanents is read on each share
-    (:func:`_each_share`). ``counted``: what one link counts, of its own reading
-    (one side only), a payment's by what it buys and what a use gives up
-    (``paid.counted``: the readout's loss; the readers that want the permanent gone
-    give none)."""
-    from mtg_utils._analysis.links.ways import card_ways
+    (:func:`_each_share`). A card with several ways to cast it is never read below
+    one of them alone (:func:`whole_way`, on either side and for a trigger's).
+    ``counted``: what one link counts, of its own reading (one side only), a payment's
+    by what it buys and what a use gives up (``paid.counted``: the readout's loss; the
+    readers that want the permanent gone give none)."""
+    from mtg_utils._analysis.links.ways import best_ways
 
-    ways = card_ways(card, board)
+    def read(way: dict, on: Board) -> tuple[float, DeathLink | None]:
+        return impact(
+            way, on, side, dies=dies, blinks=blinks, accepts=accepts, counted=counted
+        )
+
+    ways = best_ways(card, board, lambda way, on: read(way, on)[0])
+    whole = whole_way(card, board)
+    if whole is not None:
+        ways = (whole,)
     if len(ways) > 1:  # the ways to cast it share out one cast: they add
-        reads = [
-            impact(
-                way,
-                read_on,
-                side,
-                dies=dies,
-                blinks=blinks,
-                accepts=accepts,
-                counted=counted,
-            )
-            for way, read_on in ways
-        ]
+        reads = [read(way, read_on) for way, read_on in ways]
         return sum(got for got, _ in reads), max(reads, key=lambda r: r[0])[1]
-    board = ways[0][1]
+    card, board = ways[0]
     share = side_share(side)
     links = counted_links(card, dies=dies, blinks=blinks, accepts=accepts, share=share)
     if side == "any":

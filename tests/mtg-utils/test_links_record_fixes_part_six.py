@@ -212,12 +212,14 @@ def test_fix_3_numbers(name, board, hand):
 def test_marsh_casualties_weighs_its_kicked_sweep(board, side, plain, kicked):
     got = impact(test_card("Marsh Casualties"), BOARDS[board], side)[0]
     # each way its own card (decision 167): the plain sweep on the casts that do not
-    # pay {3}, the kicked one on those that do, each at its own turn's creatures
+    # pay {3}, the kicked one on those that do, each at its own turn's creatures.
+    # That mix reads less than the kicked sweep alone, every cast on it, which is
+    # taken whole (the floor, G538; the mix read 0.6933, 0.4740, 0.5047, 0.4885)
     read = {
-        ("limited", "theirs"): 0.6933,
-        ("brawl", "theirs"): 0.4740,
-        ("commander", "theirs"): 0.5047,
-        ("commander", "yours"): 0.4885,
+        ("limited", "theirs"): 1.0245,
+        ("brawl", "theirs"): 0.5765,
+        ("commander", "theirs"): 0.6011,
+        ("commander", "yours"): 0.5694,
     }[board, side]
     assert plain < got < kicked
     assert got == pytest.approx(read, abs=0.002)

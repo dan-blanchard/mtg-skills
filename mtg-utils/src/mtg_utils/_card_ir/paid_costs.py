@@ -22,16 +22,50 @@ A trigger or a replacement whose condition fails keeps its place and does nothin
 (phase's ``NoOp``), so a card's units have the same places on both ways. A condition
 that asks for two payments, a limit on modes ("choose any number instead") and a line
 phase leaves unread are not answered: both ways hold them as the card does.
+
+A card with more ways than two (:func:`cast_way`) is read the same way: a set of its
+modes, each at a cost of its own (spree, CR 702.172a; tiered, CR 702.183a; escalate, CR
+702.120a; entwine, CR 702.42a), the others doing nothing in their places; one, the other
+or both of two kickers; a cost paid N times, each count of the payments answered N
+(multikicker, CR 702.33c; squad, CR 702.157a); overload's "each" for "target" (CR
+702.96a).
 """
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 #: The two ways of a card with one optional additional cost.
 PLAIN = "plain"
 PAID = "paid"
 WAYS = (PLAIN, PAID)
+#: A card with more ways than two (:func:`cast_way`): which of its modes are taken
+#: ("modes:0+2"), which of its two kickers are paid ("kicks:0+1", "kicks:" none), how
+#: often a cost that may be paid any number of times is ("times:3"), or its overload
+#: cost in place of its own ("each:0", "each:1").
+MODES = "modes"
+KICKS = "kicks"
+TIMES = "times"
+EACH = "each"
+#: phase's names of a card's two kickers, in printed order.
+_KICKER = {"First": 0, "Second": 1}
+#: phase's counts of the payments made (CR 702.33c, 702.157a, 702.56a).
+_PAYMENTS = frozenset({"KickerCount", "AdditionalCostPaymentCountFor"})
+#: An instruction aimed at one object, as phase writes it on every such object: what
+#: "each" for "target" makes of it (CR 702.96a), with what that form holds besides.
+_ON_EACH: dict[str, tuple[str, tuple[str, ...]]] = {
+    "Destroy": ("DestroyAll", ("target", "cant_regenerate")),
+    "Bounce": ("BounceAll", ("target",)),
+    "DealDamage": ("DamageAll", ("amount", "target")),
+    "ChangeZone": ("ChangeZoneAll", ("origin", "destination", "target")),
+    "PutCounter": ("PutCounterAll", ("counter_type", "count", "target")),
+    "Counter": ("CounterAll", ("target",)),
+}
+#: The overload keyword as phase names it.
+_OVERLOAD = "Overload"
 #: Between a card's oracle id and the way it is read on (:func:`way_id`).
 _MARK = "#way:"
 
@@ -65,13 +99,45 @@ def split_id(oid: str) -> tuple[str, str]:
     return own, way
 
 
+def cast_way(kind: str, picks: Iterable[int]) -> str:
+    """The way of ``kind`` (:data:`MODES` and its kin) that takes ``picks``."""
+    return f"{kind}:{'+'.join(map(str, picks))}"
+
+
+def picks_of(way: str) -> tuple[str, tuple[int, ...]]:
+    """A way's kind and what it takes (:func:`cast_way`); a kind alone for the two ways
+    of a card with one payment."""
+    kind, _, taken = way.partition(":")
+    return kind, tuple(int(n) for n in taken.split("+") if n)
+
+
+def _pays(way: str) -> bool:
+    """Whether ``way`` pays any of its card's extra cost."""
+    kind, taken = picks_of(way)
+    return way == PAID or (kind == KICKS and bool(taken)) or sum(taken) > 0
+
+
+def _paid(cond: dict, way: str) -> bool | None:
+    """Whether the payment ``cond`` asks about is made on ``way``, ``None`` where the
+    way does not say."""
+    least = cond.get("min_count") or 1
+    kind, taken = picks_of(way)
+    if kind == TIMES:
+        return sum(taken) >= least
+    if kind == KICKS:
+        which = _KICKER.get(str(cond.get("variant")))
+        return which in taken if which is not None else len(taken) >= least
+    # a cost paid once is not paid twice ("if it was kicked twice")
+    return None if least > 1 or way not in WAYS else way == PAID
+
+
 def _answer(cond: Any, way: str) -> Any:  # noqa: ANN401 - a raw phase record
     """``cond`` with the payment's question answered: ``True``, ``False``, or what is
     still asked."""
     kind = cond.get("type") if isinstance(cond, dict) else None
     if kind in _ASKED:
-        # a cost paid once is not paid twice ("if it was kicked twice")
-        return cond if (cond.get("min_count") or 1) > 1 else way == PAID
+        held = _paid(cond, way)
+        return cond if held is None else held
     if kind == "Not":
         inner = _answer(cond.get("condition"), way)
         return not inner if isinstance(inner, bool) else {**cond, "condition": inner}
@@ -128,16 +194,16 @@ def _ability(node: dict | None, way: str) -> dict | None:
         return None
     sub = node.get("sub_ability")
     if isinstance(sub, dict) and _asks_instead(sub):
-        if way == PAID and _unread(sub):
+        if _pays(way) and _unread(sub):
             # what stands in its place is not read: the plain line is the floor
             node = {**node, "sub_ability": _after(sub)}
-        elif way == PAID:
+        elif _pays(way):
             node = _in_place(node, sub)
         else:
             node = {**node, "sub_ability": sub.get("else_ability") or _after(sub)}
     if _asks_instead(node):
         # an "instead" printed first, the plain instruction its "otherwise"
-        if way != PAID:
+        if not _pays(way):
             return _ability(node.get("else_ability") or _after(node), way)
         node = {**node, **_MET}
     held = _answer(node.get("condition"), way)
@@ -194,8 +260,132 @@ def _unsaid(was: dict, now: dict) -> dict:
     return out
 
 
+def _counted(node: Any, times: int) -> Any:  # noqa: ANN401 - a raw phase record
+    """``node`` with each count of the payments made answered ``times``."""
+    if isinstance(node, dict):
+        asked = node.get("qty")
+        if (
+            node.get("type") == "Ref"
+            and isinstance(asked, dict)
+            and asked.get("type") in _PAYMENTS
+        ):
+            return {"type": "Fixed", "value": times}
+        out = {k: _counted(v, times) for k, v in node.items()}
+        inner = out.get("inner")
+        if (
+            out.get("type") == "Multiply"
+            and inner != node.get("inner")
+            and isinstance(inner, dict)
+            and inner.get("type") == "Fixed"
+        ):
+            # "2 life for each time it was kicked"
+            return {"type": "Fixed", "value": out["factor"] * inner["value"]}
+        return out
+    if isinstance(node, list):
+        return [_counted(v, times) for v in node]
+    return node
+
+
+def _none_made(node: dict) -> bool:
+    """Whether the instruction asks for as many as the payments made, and none was: it
+    makes, gives or aims at nothing."""
+    asked = [
+        *(node.get("effect") or {}).values(),
+        *(node.get("multi_target") or {}).values(),
+    ]
+    return any(
+        isinstance(n, dict)
+        and (_counted(n, 0) != n)
+        and _counted(n, 0) == {"type": "Fixed", "value": 0}
+        for n in asked
+    )
+
+
+def _nothing_paid(node: Any) -> Any:  # noqa: ANN401 - a raw phase record
+    """``node`` on a cast that pays nothing: each instruction counting the payments
+    (:func:`_none_made`) does nothing, in its place."""
+    if isinstance(node, list):
+        return [_nothing_paid(v) for v in node]
+    if not isinstance(node, dict):
+        return node
+    if isinstance(node.get("effect"), dict) and _none_made(node):
+        return _unsaid(node, _nothing_paid(_after(node)) or _idle(node))
+    return {k: _nothing_paid(v) for k, v in node.items()}
+
+
+def _only_modes(rec: dict, taken: tuple[int, ...]) -> dict:
+    """``rec`` with the modes of ``taken`` alone, the others in their places doing
+    nothing. One mode keeps its mark as an option of the choice; several happen on one
+    cast, as the lines of a spell that asks for no choice."""
+    spells = [i for i, a in enumerate(rec["abilities"]) if a.get("kind") == "Spell"]
+    held = {spells[mode] for mode in taken}
+    out = dict(rec)
+    out["abilities"] = [
+        a if i in held or i not in spells else _unsaid(a, _idle(a))
+        for i, a in enumerate(rec["abilities"])
+    ]
+    modal = _bare(rec["modal"], "mode_costs", "entwine_cost")
+    one = {**modal, "min_choices": 1, "max_choices": 1}
+    out["modal"] = one if len(taken) == 1 else None
+    return out
+
+
+def on_each(rec: dict) -> dict | None:
+    """``rec`` with "target" in its text read "each" (CR 702.96a), ``None`` where an
+    instruction it aims has no such form of phase's (:data:`_ON_EACH`)."""
+
+    def turned(node: dict) -> dict | None:
+        effect = node.get("effect") or {}
+        aimed = (effect.get("target") or {}).get("type") in ("Typed", "Or", "And")
+        out = dict(node)
+        if aimed:
+            form = _ON_EACH.get(str(effect.get("type")))
+            if form is None:
+                return None
+            name, kept = form
+            out["effect"] = {
+                "type": name,
+                **{k: v for k, v in effect.items() if k in kept},
+            }
+        elif _unread(node) or effect.get("type") == "TargetOnly":
+            return None
+        if isinstance(node.get("sub_ability"), dict):
+            out["sub_ability"] = turned(node["sub_ability"])
+            if out["sub_ability"] is None:
+                return None
+        return out
+
+    abilities = [turned(a) for a in rec.get("abilities") or ()]
+    if not abilities or None in abilities:
+        return None
+    return {**rec, "abilities": abilities}
+
+
+def _no_overload(rec: dict) -> dict:
+    """``rec`` without its overload keyword: that cost is a way of its own."""
+    kept = [
+        k
+        for k in rec.get("keywords") or ()
+        if (next(iter(k)) if isinstance(k, dict) else k) != _OVERLOAD
+    ]
+    return {**rec, "keywords": kept}
+
+
 def settled(rec: dict, way: str) -> dict:
     """The face record ``rec`` of a card cast on ``way`` (the module docstring)."""
+    kind, taken = picks_of(way)
+    if kind == MODES:
+        return _only_modes(rec, taken) if rec.get("modal") else rec
+    if kind == EACH:
+        return _no_overload((on_each(rec) if sum(taken) else None) or rec)
+    if kind == TIMES:
+        paid = sum(taken)
+        rec = {
+            k: _counted(v if paid else _nothing_paid(v), paid)
+            if k in ("abilities", "triggers", "replacements")
+            else v
+            for k, v in rec.items()
+        }
     out = dict(rec)
     if rec.get("abilities"):
         out["abilities"] = [
@@ -221,4 +411,19 @@ def still_asks(rec: object) -> bool:
     return isinstance(rec, list) and any(map(still_asks, rec))
 
 
-__all__ = ["PAID", "PLAIN", "WAYS", "settled", "split_id", "still_asks", "way_id"]
+__all__ = [
+    "EACH",
+    "KICKS",
+    "MODES",
+    "PAID",
+    "PLAIN",
+    "TIMES",
+    "WAYS",
+    "cast_way",
+    "on_each",
+    "picks_of",
+    "settled",
+    "split_id",
+    "still_asks",
+    "way_id",
+]

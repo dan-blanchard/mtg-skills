@@ -34,14 +34,17 @@ def _figure(name: str, family: str, part: str, board: im.Board = im.LIMITED) -> 
     ("name", "family", "part", "limited", "brawl"),
     [
         # Shock on the casts not kicked, 4 damage on the kicked
-        ("Burst Lightning", "removal", "theirs", 0.582, 0.502),
+        # limited: kicked on every cast reads more than the mix (0.582): the floor
+        ("Burst Lightning", "removal", "theirs", 0.602, 0.502),
         ("Burst Lightning", "life", "aimed", 1.947, 1.605),
         # the kicked line alone: every nonland permanent
-        ("Tear Asunder", "removal", "theirs", 0.217, 0.214),
+        # Brawl: the kicked way alone (the floor); limited asks an off colour, so no
+        ("Tear Asunder", "removal", "theirs", 0.217, 0.474),
         ("Tolarian Geyser", "life", "yours", 0.521, 0.650),
         # two counters on the kicked casts, at no condition value beside the share
         ("Gnarlid Colony", "boosts", "counters placed", 0.692, 0.538),
-        ("Benalish Sleeper", "removal", "theirs", 0.324, 0.489),
+        # Brawl: the kicked way alone (the floor; limited asks an off colour)
+        ("Benalish Sleeper", "removal", "theirs", 0.324, 0.654),
         ("Thornplate Intimidator", "tokens", "yours", 0.163, 0.139),
     ],
 )
@@ -148,9 +151,12 @@ def test_a_coverage_row_holds_both_ways_figures_added() -> None:
     split = ways.card_ways(card, im.LIMITED)
     rows, _units = fm.rows_by_way(family, split)
     value = next(r["value"] for _link, r in rows if r["side"] == "theirs")
-    assert value == pytest.approx(im.impact(card, im.LIMITED, "theirs")[0])
-    for way, on in split:
-        assert value > im.impact(way, on, "theirs")[0]
+    alone = [im.impact(way, on, "theirs")[0] for way, on in split]
+    assert value == pytest.approx(sum(alone))
+    assert all(value > got for got in alone)
+    # the rows say which lines are read, so they keep the mix; the number is never
+    # below the kicked way alone, every cast on it (the floor, G538)
+    assert im.impact(card, im.LIMITED, "theirs")[0] > value
 
 
 def test_a_bigger_way_with_no_number_never_lowers_the_plain_card() -> None:

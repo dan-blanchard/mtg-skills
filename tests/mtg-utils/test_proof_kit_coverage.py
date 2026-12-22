@@ -439,10 +439,10 @@ def test_the_keyword_sections_name_every_keyword_once():
 
 
 def test_a_link_reading_a_keyword_covers_its_row():
-    """Cyclonic Rift's overload links (CR 702.96a: the spell with "each" for
-    "target") read the Overload keyword as well as the spell."""
+    """Cyclonic Rift's overload (CR 702.96a: the spell with "each" for "target") is a
+    way to cast it: the keyword is counted by the spell's lines on those casts."""
     ab = _abilities("Cyclonic Rift")
-    assert [a.cls for a in ab if a.unit == -1] == [cv.A]
+    assert [a.key for a in ab if a.unit == -1] == ["N2e"]
     assert cv.card_class(ab) == "covered"
 
 

@@ -35,7 +35,12 @@ from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import plan_value as pv
 from mtg_utils._analysis.links.face_down import turning
 from mtg_utils._analysis.links.impact import BOARDS, Board
-from mtg_utils._analysis.links.ways import card_ways
+from mtg_utils._analysis.links.ways import (
+    card_casts,
+    card_ways,
+    cast_on,
+    option_ways,
+)
 
 #: The classes of an ability the coverage counts as read: a number (A), the land drop
 #: (G), counted elsewhere (N), learned (W), a rule of the card's type (R).
@@ -144,6 +149,8 @@ def card_readout(
         ways = card_ways(card, board)
         if len(ways) == 1:
             board = ways[0][1]
+        casts = card_casts(card)
+        read_on = cast_on(card, board, casts[0], casts[0])[1] if casts else ways[0][1]
         row = fm.card_row(card, board)
     except Exception as exc:  # noqa: BLE001 - a readout never stops a tune
         return CardReadout(
@@ -165,7 +172,7 @@ def card_readout(
             out.append(FamilyReadout(_label(fam), (), (NO_NUMBER,)))
             continue
         try:
-            figures = _figures(fm.figures_by_way(fam, ways, deck), rows, ways[0][1])
+            figures = _figures(fm.figures_of(fam, card, board, deck), rows, read_on)
         except Exception as exc:  # noqa: BLE001
             errors.append(f"{fam.name}: ERR {type(exc).__name__}: {str(exc)[:160]}")
             continue
@@ -174,11 +181,11 @@ def card_readout(
         if not row.get(cfam.name):
             continue
         try:
-            got = fm.figures_by_way(cfam, ways, deck)
+            got = fm.figures_of(cfam, card, board, deck)
         except Exception as exc:  # noqa: BLE001
             errors.append(f"{cfam.name}: ERR {type(exc).__name__}: {str(exc)[:160]}")
             continue
-        figures = _figures(got, (), ways[0][1])
+        figures = _figures(got, (), read_on)
         words = tuple(w for f in got if not f.value for w in f.words)
         out.append(FamilyReadout(_label(cfam), figures, words))
     return CardReadout(
@@ -246,6 +253,14 @@ def _part_readout(
     deck: Sequence[dict] | None,
 ) -> OptionReadout:
     ways = card_ways(part, board)
+    if option is None or option.choice.endswith("|modes"):
+        taken = option_ways(card, option.option if option else None, board)
+        ways = (
+            tuple(
+                (part_of(way, None) if option is None else way, on) for way, on in taken
+            )
+            or ways
+        )
     out: list[FamilyReadout] = []
     uses: list[OptionUse] = []
     errors: list[str] = []

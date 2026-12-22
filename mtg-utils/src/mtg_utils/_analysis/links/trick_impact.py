@@ -76,6 +76,7 @@ from mtg_utils._analysis.links.boosts import (
 from mtg_utils._analysis.links.impact import LIMITED, printed_value, stays_as
 from mtg_utils._analysis.links.life_impact import input_status, reading, uses
 from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS, tag_of
+from mtg_utils._card_ir.paid_costs import MODES, picks_of, split_id
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -550,6 +551,14 @@ def _modes(card: dict, face: str) -> int:
     )
 
 
+def _taken(card: dict) -> bool:
+    """Whether ``card`` is read for the one mode each cast takes, so at no share of the
+    casts: one option's read (``card_reads.part_of``), or a way to cast it that takes
+    that mode (``ways.card_casts``)."""
+    way = split_id(str(card.get("oracle_id") or ""))[1]
+    return card.get(PART) is not None or picks_of(way)[0] == MODES
+
+
 def _alone(link: BoostLink, card: dict, board: Board) -> Trick | None:
     """The quick pass's reading of a modal or chained spell's pump, a pump-all
     or a pump beside another effect: its pump part alone (:func:`trick_row` with
@@ -561,7 +570,7 @@ def _alone(link: BoostLink, card: dict, board: Board) -> Trick | None:
     word = trick_row(link, card)[1]
     # read for its own option (``card_reads.part_of``), the mode is the one each cast
     # takes: no share
-    one_of = link.key_units > 1 and card.get(PART) is None
+    one_of = link.key_units > 1 and not _taken(card)
     modes = _modes(card, link.card) if one_of else 0
     factor = 1 / modes if modes else 1.0
     inputs: list[tuple[str, str]] = []
@@ -699,7 +708,7 @@ def _wide(link: BoostLink, card: dict, board: Board, word: str) -> Trick | None:
         inputs.append((TARGETS_REACHED, STATED))
         rows.append(TARGETS_ROW)
     modes = _modes(card, link.card) if link.key_units > 1 else 0
-    if modes and card.get(PART) is None:
+    if modes and not _taken(card):
         factor /= modes
         inputs.append((MODE_SHARE, STATED))
     kept = qp.row(sized).get("parts") if sized else None

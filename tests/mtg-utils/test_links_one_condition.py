@@ -138,8 +138,10 @@ def test_a_kicked_kill(board):
     """Tear Asunder: "Kicker {1}{B} … Exile target artifact or enchantment. If
     this spell was kicked, exile target nonland permanent instead." The
     kicked exile is read on the casts that pay the kicker, at no condition
-    value (a card cast for more is two ways; was 0.5054 on limited)."""
-    hand = {"limited": 0.2168, "brawl": 0.2130, "commander": 0.2649}[board.name]
+    value (a card cast for more is two ways; was 0.5054 on limited). On Brawl and
+    Commander the kicked way alone reads more than the mix (0.2130, 0.2649) and is
+    taken whole, the floor (G538); limited asks an off colour, so keeps the mix."""
+    hand = {"limited": 0.2168, "brawl": 0.4739, "commander": 0.5628}[board.name]
     assert _theirs("Tear Asunder", board) == pytest.approx(hand, rel=WITHIN)
 
 

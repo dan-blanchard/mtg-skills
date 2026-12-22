@@ -151,7 +151,14 @@ from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink, counts_as_you
 from mtg_utils._analysis.links.mill import MillLink
 from mtg_utils._analysis.links.protection import ProtectionLink
 from mtg_utils._analysis.links.taps import TapLink
-from mtg_utils._analysis.links.ways import as_cast, card_ways, is_read
+from mtg_utils._analysis.links.ways import (
+    as_cast,
+    best_ways,
+    card_casts,
+    card_ways,
+    cast_on,
+    is_read,
+)
 from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree, tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -3283,20 +3290,124 @@ def rows_by_way(
     both ways hold read once with its figures added, and each link's unit."""
     held: dict[tuple, tuple[Any, dict]] = {}
     for card, board in floored(fam, ways)[0]:
-        slots = [s for t in trees_for(dict(card)) for s in _body_slots(t)]
-        seen: Counter[tuple] = Counter()
-        for i, (link, row) in enumerate(rows_by_face(fam, card, board, parts=parts)):
-            unit = fam.unit(link)
-            if fam.name == "body":
-                unit = slots[i] if i < len(slots) else ""
-            key = (unit, row["side"], row["verb"], row["role"])
-            seen[key] += 1
-            mine = (*key, seen[key])
+        for mine, (link, row) in _keyed(fam, card, board, parts=parts).items():
             if mine in held:
                 held[mine] = (held[mine][0], _both_ways(held[mine][1], row))
             else:
                 held[mine] = (link, row)
     return list(held.values()), [key[0] for key in held]
+
+
+def _keyed(
+    fam: Family, card: dict, board: Board, *, parts: bool
+) -> dict[tuple, tuple[Any, dict]]:
+    """:func:`rows_by_face` by what tells a card's link rows apart, its unit first."""
+    slots = [s for t in trees_for(dict(card)) for s in _body_slots(t)]
+    seen: Counter[tuple] = Counter()
+    out: dict[tuple, tuple[Any, dict]] = {}
+    for i, (link, row) in enumerate(rows_by_face(fam, card, board, parts=parts)):
+        unit = fam.unit(link)
+        if fam.name == "body":
+            unit = slots[i] if i < len(slots) else ""
+        key = (unit, row["side"], row["verb"], row["role"])
+        seen[key] += 1
+        out[*key, seen[key]] = (link, row)
+    return out
+
+
+def _over_casts[K, V](
+    card: dict,
+    board: Board,
+    read: Callable[[dict, Board], dict[K, V]],
+    worth: Callable[[V], float],
+) -> dict[K, list[V]]:
+    """What ``read`` holds of a card with more ways than two (``ways.card_casts``), each
+    of its keys on the ways that are best for it: their values add."""
+    held: dict[tuple, dict[K, V]] = {}
+
+    def got(way: dict, on: Board) -> dict[K, V]:
+        key = (way["oracle_id"], way["cmc"], getattr(on.arrival, "share", ()))
+        if key not in held:
+            held[key] = read(way, on)
+        return held[key]
+
+    keys: dict[K, V] = {}
+    for one in card_casts(card):
+        for key, value in got(*cast_on(card, board, one, one)).items():
+            keys.setdefault(key, value)
+
+    def figure(key: K) -> list[V]:
+        def value(way: dict, on: Board) -> float:
+            mine = got(way, on)
+            return worth(mine[key]) if key in mine else 0.0
+
+        ways = best_ways(card, board, value)
+        return [got(*way)[key] for way in ways if key in got(*way)] or [keys[key]]
+
+    return {key: figure(key) for key in keys}
+
+
+def rows_of(
+    fam: Family, card: dict, board: Board, *, parts: bool = False
+) -> tuple[list[tuple[Any, dict]], list[str]]:
+    """:func:`rows_by_way` of ``card``, each row on the ways that are best for it where
+    the card has more than two."""
+    if not card_casts(card):
+        return rows_by_way(fam, card_ways(card, board), parts=parts)
+    rows = _over_casts(
+        card,
+        board,
+        lambda way, on: _keyed(fam, way, on, parts=parts),
+        lambda pair: pair[1]["value"] or 0.0,
+    )
+    out = []
+    for (link, first), *rest in rows.values():
+        row = first
+        for _link, more in rest:
+            row = _both_ways(row, more)
+        out.append((link, row))
+    return out, [key[0] for key in rows]
+
+
+def _read_way(
+    fam: Family | CardFamily, card: dict, board: Board, deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """``fam``'s figures of one way to cast a card: a family's a face at a time
+    (:func:`read_by_face`), a card family's of the card whole."""
+    if isinstance(fam, Family):
+        return read_by_face(fam, card, board, deck)
+    return cast("Read", fam.read)(card, board, deck)
+
+
+def figures_of(
+    fam: Family | CardFamily, card: dict, board: Board, deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """:func:`figures_by_way` of ``card``, each figure on the ways that are best for it
+    where the card has more than two. A family whose first unit is the creatures
+    removed reads every part on one way alone where ``impact.whole_way`` takes it (the
+    floor); the coverage rows (:func:`rows_of`) say which lines are read, so they keep
+    every way's."""
+    removes = isinstance(fam, Family) and fam.units[0] == CREATURES_REMOVED
+    if removes and (whole := im.whole_way(card, board)) is not None:
+        return _read_way(fam, *whole, deck)
+    if not card_casts(card):
+        return figures_by_way(fam, card_ways(card, board), deck)
+    found = _over_casts(
+        card,
+        board,
+        lambda way, on: {(f.part, f.unit): f for f in _read_way(fam, way, on, deck)},
+        lambda f: f.value,
+    )
+    return tuple(
+        Figure(
+            part,
+            sum(f.value for f in figs),
+            unit,
+            max((f.status for f in figs), key=lambda s: RANK.get(s or "", 0)),
+            tuple(dict.fromkeys(word for f in figs for word in f.words)),
+        )
+        for (part, unit), figs in found.items()
+    )
 
 
 def figures_by_way(
@@ -3306,20 +3417,14 @@ def figures_by_way(
 ) -> tuple[Figure, ...]:
     """A family's ``read`` over a card's ways to cast it (``ways.card_ways``), the
     figures of one part and unit added; one way: the family's own."""
-
-    def read(card: dict, board: Board) -> tuple[Figure, ...]:
-        if isinstance(fam, Family):  # each way a face at a time
-            return read_by_face(fam, card, board, deck)
-        return cast("Read", fam.read)(card, board, deck)
-
     if len(ways) == 1:
-        return read(*ways[0])
+        return _read_way(fam, *ways[0], deck)
     floor = False
     if isinstance(fam, Family):
         ways, floor = floored(fam, ways)
     held: dict[tuple[str, str], Figure] = {}
     for card, board in ways:
-        for fig in read(card, board):
+        for fig in _read_way(fam, card, board, deck):
             was = held.get((fig.part, fig.unit))
             if was is None or not (was.value and fig.value):
                 if was is None or fig.value:
@@ -3362,7 +3467,10 @@ def card_row(
     ``board``; ``families`` (the registry's :data:`FAMILIES` where ``None``) the link
     families read, the card families read only with the whole registry; ``parts``:
     each sized link's ``parts`` (:func:`link_rows`)."""
-    ways = card_ways(card, board)
+    ways, printed_on = card_ways(card, board), board
+    casts = card_casts(card)
+    if casts:  # more ways than two: the dearest's record says whether it is read
+        ways = tuple(cast_on(card, board, one, one) for one in casts)
     board = as_cast(card, board)
     oid = str(card.get("oracle_id") or "")
     trees = trees_for(dict(card))
@@ -3419,7 +3527,7 @@ def card_row(
         try:
             slots = body_slots
             if len(ways) > 1:
-                pairs, slots = rows_by_way(fam, ways, parts=parts)
+                pairs, slots = rows_of(fam, card, printed_on, parts=parts)
             else:
                 pairs = rows_by_face(fam, card, board, parts=parts)
         except LookupError as exc:
@@ -3521,7 +3629,7 @@ def card_row(
         "land": "Land" in front.split(),
         # its optional extra mana is read: the ways to cast it, each on its casts
         "extra_read": len(ways) > 1
-        and not any(map(still_asks, phase_records_for(str(ways[1][0]["oracle_id"])))),
+        and not any(map(still_asks, phase_records_for(str(ways[-1][0]["oracle_id"])))),
         "back_unread": bf.unread_back(card),
         "trees": face_trees,
         "units": units,
@@ -3533,7 +3641,14 @@ def card_row(
             fam.name: _guarded(
                 fam.row
                 if len(ways) == 1
-                else lambda _card, _board, row=fam.row: _row_by_way(row, ways),
+                else lambda _card, _board, row=fam.row: _row_by_way(
+                    row,
+                    best_ways(
+                        card,
+                        printed_on,
+                        lambda way, on: (row(way, on) or {}).get("value") or 0.0,
+                    ),
+                ),
                 card,
                 board,
                 errors,

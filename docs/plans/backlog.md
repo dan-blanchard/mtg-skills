@@ -888,15 +888,16 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   number, draw that many" likewise (God-Eternal Bontu, Pitiless Carnage, Angelic Aberration). A slice
   of its own: the option of the better mode has to be priced with its cost, not the loss alone.
 
-- **Ways to cast: a card cast for more, the second part** (slice W-C; the first part, one optional
-  payment in mana, is built). Left: modes with their own cost (spree, tiered, escalate, entwine: 36
-  cards, 0.54% of play; `sweep_cast_turn`'s tier branch still asks base plus mode), overload, two
-  kickers (6, 0.05%; spree, overload, escalate and entwine cards carry no owed word for their own cost), a kicker in
-  {C} or {X} (Sowing Mycospawn, Voidpouncer, Depth Defiler, Thieving Skydiver: owed until the decks' colourless
-  sources are counted), repeated payments (multikicker, squad, replicate: read once), the limit on modes
-  under a kick (Inscription's kin, Depth Defiler), Monstrous War-Leech (phase types no condition). No
-  spree card has been worked by hand: do that first.
-
+- **Ways to cast: what the second part left** (ADR-0070's amendment "a card with more ways than two"; modes at a
+  cost, escalate and entwine in mana, two kickers, multikicker, squad and overload are built). Left: a cost that gives
+  something up (slice W-D); {C} and {X}; replicate's copies; cleave (reworded rows, G497); overload on a boost, a copy
+  or an animation (no "each" form of phase's: Mizzium Skin, Scale Up, March of Progress); two modes of one cast that
+  move the same removal figure (Caught in the Crossfire reads the better); Everflowing Chalice's mana by its counters;
+  the limit on modes under a kick (Inscription's kin, Depth Defiler), Monstrous War-Leech. Seen beside it, on the
+  base too: Cyclonic Rift's overload alone reads 0.848 where Evacuation at seven mana reads 1.383 (its link names
+  `Permanent`, not creatures, and `impact._timed_sweep` takes only sweeps that name creatures: River's Rebuke and
+  Planar Cleansing alike, LOW). The floor over a card's ways holds in the removal family alone; the refit reads figures
+  by way (G538). `noncreature_impact.permanents_removed` called alone and the coverage rows keep the mix.
 - **Family code still reading a clause's text (ADR-0070's amendment "link code reads
   the tree, never a clause's text").** The links read none (the guard,
   `test_links_read_the_tree_guard.py`); every other module is pinned in its `ALLOWED`

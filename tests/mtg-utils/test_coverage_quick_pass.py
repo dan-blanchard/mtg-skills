@@ -200,12 +200,11 @@ def test_an_ambush_whose_kill_another_number_counts_is_not_a_zero_answer():
 
 
 def test_a_zero_answer_beside_another_word_is_no_reason():
-    """Vandalblast's overload: "takes nothing on this side" beside the sweep's
-    reading is dropped; the sweep is counted (on Brawl, by the quick pass's board
-    count since batch Q5b; on main both were reasons)."""
+    """Vandalblast's overload is a way of its own to cast it: the keyword is counted by
+    the spell's own lines, read on the casts that pay it."""
     (got,) = _keyword("Vandalblast", "Overload")
-    assert got.cls == cv.A
-    assert got.input == qp.QUICK
+    assert got.key == "N2e"
+    assert not got.owed
 
 
 def test_a_ward_counter_beside_its_protection_link_is_no_reason():

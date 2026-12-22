@@ -218,7 +218,8 @@ def test_a_mana_instead_weighs_its_arms(monkeypatch):
         # one (``floored_upgrades``): 1.711, the plain arm whole. Before the floor, 1.509:
         # your side: every other creature at the kicker's value, 1.579, and
         # yours alone, 2.411, at the rest, 0.723: 2.303 (before the hold's level; repinned after slice H) (main 2.411).
-        ("Desolation Giant", "yours", 1.711, 0.02),
+        # the floor over its two ways (G538): the kicked sweep alone, yours with it
+        ("Desolation Giant", "yours", 1.422, 0.02),
     ],
 )
 def test_an_instead_in_the_removal_number(name, side, want, tol):

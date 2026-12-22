@@ -73,6 +73,8 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
   count cuts (convoke, delve, affinity) has one way, whose mana falls with the count (`links/ways.py`).
   A card with one optional extra cost in mana (kicker, offspring) has TWO ways, paid and not, which
   share out its casts (`ways.card_ways`); each family reads each way's record and the figures add.
+  A card with more ways (modes at a cost, two kickers, a cost paid N times, overload: `ways.card_casts`) gives each
+  FIGURE the best way its turn's mana pays (`ways.best_ways`).
 - **CHOICE / OPTION**: things a card prints of which one use does some and not the others (a modal
   spell's or ability's modes, a walker's plus and zero loyalty abilities); each is an OPTION, at
   its full number, marked on its links and never added to the others (`links/choices.py`; the

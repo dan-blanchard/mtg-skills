@@ -102,6 +102,7 @@ from mtg_utils._analysis.links.countering import (
 )
 from mtg_utils._analysis.links.impact import LIMITED, counter_input, printed_value
 from mtg_utils._analysis.links.labels import counters_a_spell, counters_hard
+from mtg_utils._card_ir.paid_costs import MODES, picks_of, split_id
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -284,7 +285,16 @@ def group_of_links(links: Sequence[CounteringLink]) -> str:
 
 def counter_group(card: dict) -> str:
     """The measured group ``card`` belongs to (or ``OTHER``)."""
-    return group_of_links(card_countering_links(card))
+    return _group_of(card, card_countering_links(card))
+
+
+def _group_of(card: dict, links: Sequence[CounteringLink]) -> str:
+    """:func:`group_of_links`, and MODAL for a modal card read on a set of its modes:
+    the modes taken together lose their option marks, but the card is the same modal
+    counter whatever set is taken (no other group's figures are borrowed)."""
+    group = group_of_links(links)
+    taken = picks_of(split_id(str(card.get("oracle_id") or ""))[1])[0] == MODES
+    return MODAL if taken and group not in (OTHER, PERMANENT) else group
 
 
 # ── the curve ──────────────────────────────────────────────────────────────────
@@ -853,7 +863,7 @@ def spells_stopped(card: dict, board: Board) -> CounterStopped:
     links = card_countering_links(card)
     if not links:
         return CounterStopped()
-    group = group_of_links(links)
+    group = _group_of(card, links)
     left: list[tuple[str, str]] = []
     best: tuple[Part, Part, Curve] | None = None
     for link in links:
@@ -917,7 +927,7 @@ def link_word_alone(card: dict, link: CounteringLink, board: Board) -> str:
     """:func:`link_word` with the group the link alone names (a delivery by no
     spell is PERMANENT's, a spell that comes back RETURNING's) and the card's
     cost feature: the coverage row's ``why``."""
-    return link_word(link, group_of_links((link,)), board, card)
+    return link_word(link, _group_of(card, (link,)), board, card)
 
 
 __all__ = [

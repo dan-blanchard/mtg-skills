@@ -166,21 +166,22 @@ ONE_EACH = (
     "Beast Within",
 )
 
-# Two sweepers, Cyclonic Rift, Murder, Tragic Slip, Terminate, Doom Blade and Infernal
-# Grasp: on Commander's board just at the floor, by less than a Murder-for-Shock swap's
-# worth (0.016) and less than one removal card's worth (the row's card room is one). At
-# the Commander floor of 3.76 four sweepers, Murder, Tragic Slip, Toxic Deluge and
-# Terminate did that (3.7676 events, seven cards); with the floor re-derived (2.87, the
-# owner's decision 58) this set does (2.878 events, eight cards).
-AT_FLOOR = (  # LOGIC CHANGED: the Commander floor re-derived (decision 58)
+# Damn, Wrath of God, Cyclonic Rift, Murder, Tragic Slip, Lightning Strike, Doom
+# Blade and Swords to Plowshares: on Commander's board just at the floor, by less than
+# a Murder-for-Shock swap's worth (0.016) and less than one removal card's worth (the
+# row's card room is one). At the floor of 2.87 (the owner's decision 58) this set
+# reads 2.876 events, eight cards. Damn and Cyclonic Rift read their sweeps alone, the
+# floor over a card's ways to cast it (the coordinator's G537, G538): Damn as Wrath of
+# God does.
+AT_FLOOR = (
     "Damn",
     "Wrath of God",
     "Cyclonic Rift",
     "Murder",
     "Tragic Slip",
-    "Terminate",
+    "Lightning Strike",
     "Doom Blade",
-    "Infernal Grasp",
+    "Swords to Plowshares",
 )
 
 
@@ -200,6 +201,7 @@ FILL_THEN_UPGRADE = [
 ]
 
 
+# invariant: the guard's own mechanics; the set sits at the floor on the base too
 def test_the_guard_starts_at_the_rows_own_sum():
     """One read: the guard starts at the row's unrounded events and moves by
     each card's ``removal_worth`` times the row's ``seen`` share."""
@@ -215,6 +217,7 @@ def test_the_guard_starts_at_the_rows_own_sum():
     assert RemovalGuard.of({"interaction": {"min": 8, "max": 12}}, ON_BOARD) is None
 
 
+# invariant: the guard's own mechanics; the set sits at the floor on the base too
 def test_a_weak_interaction_add_frees_no_removal_slot_for_the_theme(monkeypatch):
     """At the floor, a fill takes Shock (fewer removals than a kill spell; Path
     to Exile is past the purse) for a do-nothing slot: by the card count the
@@ -243,6 +246,7 @@ def test_a_weak_interaction_add_frees_no_removal_slot_for_the_theme(monkeypatch)
     assert _run(**run) == [("Junk Slot", "Shock")]
 
 
+# invariant: the guard's own mechanics; the set sits at the floor on the base too
 def test_an_in_row_downgrade_that_takes_the_deck_under_is_refused(monkeypatch):
     """At the floor, Murder's upgrade to Shock (better played, and fewer
     removals on this board) would take the deck under the floor: refused, the
@@ -384,6 +388,7 @@ def test_an_over_full_wipe_row_trims_no_sweeper_under_the_floor(monkeypatch):
     assert _run(**run) == []
 
 
+# invariant: the guard's own mechanics; the set sits at the floor on the base too
 def test_a_fill_for_another_row_takes_no_removal_slot_under_the_floor(monkeypatch):
     """A card-draw fill whose own pool is dry takes a lane slot: Murder, a lane
     card, at the floor. Divination brings no removal back, so the guard

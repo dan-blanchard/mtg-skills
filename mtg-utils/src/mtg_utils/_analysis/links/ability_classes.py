@@ -690,7 +690,16 @@ OWN_KIND_STATICS = frozenset(
 KEYWORD_NO_VALUE = {
     **{
         norm(k): "N2"
-        for k in ("Bargain", "Casualty", "Replicate", "Gift", "Waterbend", "Teamwork")
+        for k in (
+            "Bargain",
+            "Casualty",
+            "Replicate",
+            "Gift",
+            "Waterbend",
+            "Teamwork",
+            # paid in place of the card's own cost (702.96a), read on its casts
+            "Overload",
+        )
     },
     **{norm(k): "N7" for k in ("Daybound", "Nightbound")},
     **{
