@@ -219,7 +219,11 @@ def test_nothing_reads_the_number():
             and any(word in path.read_text(encoding="utf-8") for word in imports)
         )
 
-    assert readers("effect_events_impact") == ["_analysis/links/families.py"]
+    # learned.py: the uses alone of an ability whose parked clause the ledger reads
+    assert readers("effect_events_impact") == [
+        "_analysis/links/families.py",
+        "_analysis/links/learned.py",
+    ]
     assert readers("effect_events") == [
         "_analysis/links/effect_events_impact.py",
         "_analysis/links/families.py",

@@ -1,0 +1,289 @@
+{
+ "meta": {
+  "what": "one row a clause phase leaves parked that no number of ours prices: what it is (decisions 159 to 170), found by equality on phase's own text; the card is for the reader",
+  "written_by": "impact/parked-ledger/gen.py"
+ },
+ "rows": [
+  {
+   "card": "Portent Tracker",
+   "name": "otherwise",
+   "clause": "Otherwise",
+   "ability": "{T}: Choose target battle. If an opponent protects it, remove a defense counter from it. Otherwise, put a defense counter on it. Activate only as a sorcery.",
+   "what": "takes a defense counter off a battle an opponent protects, else adds one",
+   "kind": "battle counters",
+   "side": "benefit",
+   "measure": "events"
+  },
+  {
+   "card": "Smoke Teller",
+   "name": "unparsed_verb_arguments",
+   "clause": "Look at target face-down creature",
+   "what": "a look at one face-down creature",
+   "kind": "GenericEffect/AddStaticMode/rules",
+   "side": "benefit",
+   "measure": "events"
+  },
+  {
+   "card": "Elvish Refueler",
+   "name": "static_structure",
+   "clause": "Static pattern matched but line failed static parser: During your turn, as long as you haven't activated an exhaust ability this turn, you may activate exhaust abilities as though they haven't been activated.",
+   "what": "your exhaust abilities may be used again on your turn",
+   "kind": "static:ModifyActivationLimit",
+   "side": "benefit",
+   "measure": "turns",
+   "condition": true
+  },
+  {
+   "card": "Prairie Dog",
+   "name": "unparsed_replacement",
+   "clause": "if you would put one or more +1/+1 counters on a creature you control, put that many plus one +1/+1 counters on it instead",
+   "what": "one more +1/+1 counter each time, for the turn",
+   "kind": "AddCounter/turn",
+   "side": "benefit",
+   "measure": "events"
+  },
+  {
+   "card": "Reiterating Bolt",
+   "name": "unrecognized_clause_head",
+   "clause": "Replicate—Pay {E}{E}{E}",
+   "ability": "Replicate—Pay {E}{E}{E}. ~ deals 3 damage to target creature or planeswalker.",
+   "what": "replicate paid in energy: copies the spell",
+   "kind": "CopySpell",
+   "side": "benefit",
+   "measure": "events"
+  },
+  {
+   "card": "Flywheel Racer",
+   "name": "unrecognized_clause_head",
+   "clause": "Activate only",
+   "ability": "{T}: Add one mana of any color. Activate only if ~ is a creature.",
+   "what": "the limit of its own mana ability (while it is a creature)",
+   "kind": "N21",
+   "carrier": "the mana ability, counted once for its limit",
+   "condition": true
+  },
+  {
+   "card": "Dúnedain Rangers",
+   "name": "unrecognized_clause_head",
+   "clause": "if you don't control a Ring-bearer, the ring tempts you",
+   "what": "the Ring tempts you when you have no Ring-bearer",
+   "kind": "RingTemptsYou",
+   "side": "benefit",
+   "measure": "events",
+   "condition": true
+  },
+  {
+   "card": "Case File Auditor",
+   "name": "static_structure",
+   "clause": "Static pattern matched but line failed static parser: You may spend mana as though it were mana of any color to cast Case spells.",
+   "what": "mana of any color for Case spells",
+   "kind": "spend any color",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  {
+   "card": "Goldberry, River-Daughter",
+   "name": "unrecognized_clause_head",
+   "clause": "Move a counter of each kind not on ~ from another target permanent you control onto ~",
+   "what": "moves counters of yours onto itself",
+   "kind": "MoveCounters",
+   "side": "benefit",
+   "measure": "events"
+  },
+  {
+   "card": "Goldberry, River-Daughter",
+   "name": "unrecognized_clause_head",
+   "clause": "Move one or more counters from ~ onto another target permanent you control",
+   "what": "moves its counters onto another permanent of yours",
+   "kind": "MoveCounters",
+   "side": "benefit",
+   "measure": "events"
+  },
+  {
+   "card": "Scheming Fence",
+   "name": "unknown",
+   "clause": "As ~ enters, you may choose a nonland permanent.",
+   "what": "the choice its two other lines read",
+   "kind": "N6",
+   "carrier": "its two lines on the chosen permanent"
+  },
+  {
+   "card": "Scheming Fence",
+   "name": "static_structure",
+   "clause": "Static pattern matched but line failed static parser: Activated abilities of the chosen permanent can't be activated.",
+   "what": "the chosen permanent's abilities can't be used",
+   "kind": "static:CantBeActivated",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  {
+   "card": "Scheming Fence",
+   "name": "static_structure",
+   "clause": "Static pattern matched but line failed static parser: ~ has all activated abilities of the chosen permanent except for loyalty abilities. You may spend mana as though it were mana of any color to activate those abilities.",
+   "what": "it has the chosen permanent's abilities",
+   "kind": "static:Continuous/GrantAllActivatedAbilitiesOf",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  {
+   "card": "Falkenrath Gorger",
+   "name": "static_structure",
+   "clause": "Static pattern matched but line failed static parser: Each Vampire creature card you own that isn't on the battlefield has madness. The madness cost is equal to its mana cost.",
+   "what": "your Vampire creature cards have madness",
+   "kind": "static:CastWithKeyword",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  {
+   "card": "Herigast, Erupting Nullkite",
+   "name": "static_structure",
+   "clause": "Static pattern matched but line failed static parser: Each creature spell you cast has emerge. The emerge cost is equal to its mana cost.",
+   "what": "your creature spells have emerge",
+   "kind": "static:CastWithKeyword",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  {
+   "card": "Drana and Linvala",
+   "name": "static_structure",
+   "clause": "Static pattern matched but line failed static parser: ~ has all activated abilities of all creatures your opponents control. You may spend mana as though it were mana of any color to activate those abilities.",
+   "what": "it has the opponents' creatures' abilities",
+   "kind": "static:Continuous/GrantAllActivatedAbilitiesOf",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  {
+   "card": "Malicious Eclipse",
+   "name": "unparsed_replacement",
+   "clause": "If a creature an opponent controls would die this turn, exile it instead",
+   "what": "what its -2/-2 kills is exiled instead",
+   "kind": "N21",
+   "carrier": "the creatures its -2/-2 removes"
+  },
+  {
+   "card": "Oath of Nissa",
+   "name": "static_structure",
+   "clause": "Static pattern matched but line failed static parser: You may spend mana as though it were mana of any color to cast planeswalker spells.",
+   "what": "mana of any color for planeswalker spells",
+   "kind": "spend any color",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  {
+   "card": "Triskaidekaphobia",
+   "name": "unrecognized_clause_head",
+   "clause": "with exactly 13 life loses the game",
+   "what": "a player at exactly 13 life loses the game",
+   "kind": "LoseTheGame",
+   "side": "benefit",
+   "measure": "events",
+   "condition": true
+  },
+  {
+   "card": "Transmutation Font",
+   "name": "",
+   "clause": "Sacrifice three artifact tokens with different names",
+   "what": "three artifact tokens given up for its own search",
+   "kind": "N21",
+   "carrier": "the artifact its own ability puts into play"
+  },
+  {
+   "card": "Kaheera, the Orphanguard",
+   "name": "unknown",
+   "clause": "Companion — Each creature card in your starting deck is a Cat, Elemental, Nightmare, Dinosaur, or Beast card.",
+   "what": "companion's deck condition",
+   "kind": "N13",
+   "carrier": "fit"
+  },
+  {
+   "card": "Aurelia's Fury",
+   "name": "unrecognized_clause_head",
+   "clause": "Players dealt damage this way can't cast noncreature spells",
+   "what": "players it damages can't cast noncreature spells this turn",
+   "kind": "AddRestriction",
+   "side": "benefit",
+   "measure": "events"
+  },
+  {
+   "card": "Public Enemy",
+   "name": "static_structure",
+   "clause": "Static pattern matched but line failed static parser: All creatures attack enchanted creature's controller each combat if able.",
+   "what": "every creature must attack the enchanted creature's controller",
+   "kind": "static:MustAttack",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  {
+   "card": "Scout's Warning",
+   "name": "unrecognized_clause_head",
+   "clause": "The next creature card you play this turn can be played as though it had flash",
+   "what": "your next creature card has flash this turn",
+   "kind": "GrantNextSpellAbility",
+   "side": "benefit",
+   "measure": "events"
+  },
+  {
+   "card": "Sharkey, Tyrant of the Shire",
+   "name": "static_structure",
+   "clause": "Static pattern matched but line failed static parser: ~ has all activated abilities of lands your opponents control except mana abilities.",
+   "what": "it has the abilities of the opponents' lands",
+   "kind": "static:Continuous/GrantAllActivatedAbilitiesOf",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  {
+   "card": "Sharkey, Tyrant of the Shire",
+   "name": "unknown",
+   "clause": "Mana of any type can be spent to activate ~'s abilities.",
+   "what": "mana of any type for its own abilities",
+   "kind": "spend any color",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  {
+   "card": "Urza Assembles the Titans",
+   "name": "unrecognized_clause_head",
+   "clause": "activate the loyalty abilities of planeswalkers you control twice this turn rather than only once",
+   "what": "your planeswalkers act twice this turn",
+   "kind": "GrantExtraLoyaltyActivations",
+   "side": "benefit",
+   "measure": "events"
+  },
+  {
+   "card": "Izzet Generatorium",
+   "name": "replacement_structure",
+   "clause": "Replacement pattern matched but line failed replacement parser: If you would get one or more {E} , you get that many plus one {E} instead.",
+   "what": "one more energy counter each time",
+   "kind": "replacement:AddCounter",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  {
+   "card": "Pit Automaton",
+   "name": "unrecognized_clause_head",
+   "clause": "When you next activate an exhaust ability that isn't a mana ability this turn, copy it",
+   "what": "copies your next exhaust ability",
+   "kind": "CopySpell",
+   "side": "benefit",
+   "measure": "events"
+  },
+  {
+   "card": "Pit Automaton",
+   "name": "orphaned_copy_retarget",
+   "clause": "You may choose new targets for the copy",
+   "ability": "{2}, {T}: When you next activate an exhaust ability that isn't a mana ability this turn, copy it. You may choose new targets for the copy.",
+   "what": "where the copy goes",
+   "kind": "N21",
+   "carrier": "the copy its own line makes"
+  },
+  {
+   "card": "Narset Transcendent",
+   "name": "unrecognized_clause_head",
+   "clause": "When you next cast an instant or sorcery spell from your hand this turn, it gains rebound",
+   "what": "your next instant or sorcery has rebound",
+   "kind": "GrantNextSpellAbility",
+   "side": "benefit",
+   "measure": "events"
+  }
+ ]
+}

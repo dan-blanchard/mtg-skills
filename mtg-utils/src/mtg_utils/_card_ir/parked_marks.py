@@ -56,3 +56,34 @@ class ParkedTokens:
 
     count: int | None
     tapped: bool = False
+
+
+#: Where :func:`~mtg_utils._card_ir.parked_ledger.mark_parked_lines` leaves the
+#: ledger's row on a clause phase parked. An attribute beside the node's fields, as
+#: ``crosswalk.core.UNPARSED_COST_ATTR`` is: the mirror is not written.
+PARKED_LINE_ATTR = "_ir_parked_line"
+
+
+@dataclass(frozen=True)
+class ParkedLine:
+    """What a parked clause IS, by its row in the ledger (``parked_ledger``), for the
+    coverage classes alone: no lane, no number and no family reads it."""
+
+    #: a kind of line: learned (``data/learned_lines.json``) or counted elsewhere
+    #: (``ability_classes.COUNTED_ELSEWHERE``)
+    kind: str
+    #: what carries it, in words; ``""`` for a learned kind
+    carrier: str = ""
+    #: ``benefit`` / ``drawback``, ``""`` for a carried one
+    side: str = ""
+    #: ``turns`` / ``events`` / ``a card``, ``""`` for a carried one
+    measure: str = ""
+    #: the clause states a condition
+    condition: bool = False
+    #: the row is keyed on the ability's whole text: it speaks for all of it
+    whole: bool = False
+
+
+def parked_line(node: object) -> ParkedLine | None:
+    """The ledger's mark on ``node``, ``None`` for a clause with no row."""
+    return getattr(node, PARKED_LINE_ATTR, None)

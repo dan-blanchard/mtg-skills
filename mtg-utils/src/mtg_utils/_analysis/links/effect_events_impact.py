@@ -43,11 +43,13 @@ from mtg_utils._analysis.links.effect_events import (
     GROUP,
     X_AMOUNT,
     EffectEventLink,
+    plain_use,
     table,
 )
 from mtg_utils._analysis.links.impact import printed_value, stays_as, sum_by_ability
 from mtg_utils._analysis.links.life_impact import reading, uses
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
+from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -171,6 +173,16 @@ def link_asked(card: dict, link: EffectEventLink, board: Board) -> float:
         return 0.0
     return link.asked * sum(
         q * tapped_price_on(turn, "use") for turn, q in _uses(link, card, board)
+    )
+
+
+def unit_uses(card: dict, face: str, index: int, board: Board) -> float:
+    """The uses of one ability per seen copy, read off the ability alone
+    (``effect_events.plain_use``)."""
+    return sum(
+        _used(plain_use(tree, index), card, board)
+        for tree in trees_for(dict(card))
+        if tree.name == face
     )
 
 

@@ -40,6 +40,10 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 - **Bonds of Faith reads no `pacify_makers`** (2026-12-22): a Pacifism on any non-Human, but `_pacify_aura_compensates`
   vetoes on the +2/+2, which is the OTHER arm.
 - **The ways to cast: counted, not priced** (2026-12-22; ADR-0070's amendment "the counted inputs of the ways to cast"). `data/ways_to_cast.json` has no reader: the slices that price the ways (less mana first, then more mana) are next, with what their check found (the sweeps' cast turn already moves the mana value; one split made twice; `Optional` + {0} + Gift is a free gift; buyback). The "printed" arrival rows of 6 or more mana are filled partly by cards cast early. Brawl and Commander have no counts.
+- **The ledger of parked clauses: what is left** (2026-12-22; ADR-0070's amendment "a ledger of parked clauses"). Clauses a number
+  prices wait for a typed row or a reworded one (list: `~/mtg/tuner-work/cause-graph/impact/parked-ledger/left-for-typed-rows.md`,
+  made before the ledger: it still lists cards with rows). The typed sisters of the "mana of any color" rows (Vizier of the
+  Menagerie, Chromatic Orrery) stay open while the parked ones are read.
 
 - **Batch B3 (bodies made, and bodies locked): what is left** (2026-12-21; ADR-0070's amendment "bodies made, and bodies
   locked"): a stun counter's or a "next untap step" tap's turns have events and no points (about 1.2% of limited's play:

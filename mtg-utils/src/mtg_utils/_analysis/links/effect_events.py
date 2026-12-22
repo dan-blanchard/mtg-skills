@@ -556,6 +556,16 @@ def effect_event_links(tree: ConceptTree) -> tuple[EffectEventLink, ...]:
     return memo_on(tree, "_xw_effect_event_links", _tree_links)
 
 
+def plain_use(tree: ConceptTree, index: int) -> EffectEventLink:
+    """A link that says nothing but when and how often the unit at ``index`` is used
+    (its trigger, its cost, its timing), for a line the ledger of parked clauses reads
+    (``learned._events``): no family lists it."""
+    unit = tree.units[index]
+    link = replace(_base(tree, index, unit), side="yours")
+    got = _with_use_facts(tree, unit, cast("list[BoostLink]", [link]))
+    return cast("EffectEventLink", next(iter(got)))
+
+
 @card_read("effect_event_links")
 def card_effect_event_links(card: dict) -> tuple[EffectEventLink, ...]:
     """:func:`effect_event_links` over every face's tree of ``card``; a link on a
@@ -587,5 +597,6 @@ __all__ = [
     "EffectEventLink",
     "card_effect_event_links",
     "effect_event_links",
+    "plain_use",
     "table",
 ]

@@ -761,6 +761,24 @@
    "group": "limits",
    "side": "benefit",
    "measure": "events"
+  },
+  "battle counters": {
+   "name": "moves a battle's defense counters",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "AddCounter/turn": {
+   "name": "one more counter each time, for a turn",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "spend any color": {
+   "name": "mana of any color for some of your spells or abilities",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "turns"
   }
  },
  "statics": {

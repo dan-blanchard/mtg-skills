@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links.impact import Board, printed_value, stays_as
@@ -59,7 +60,8 @@ def _events(
                 for _turn, uses in mi.card_use_turns(link, card, board)
             ),
         )
-    if a.cls == ac.W:  # filed by a boost link's word: that link's uses
+    marked = kind in ac.ledger_kinds(row, a)
+    if a.cls == ac.W and not marked:  # filed by a boost link's word: its uses
         return (_boost_uses(card, board, a, kind),)
     rows = [
         lk
@@ -76,6 +78,10 @@ def _events(
         for name, unit, amount in lk["learned"]:
             if events.get(name) == kind:
                 apart[unit] = apart.get(unit, 0.0) + amount
+    if not apart and marked:
+        # a clause phase left parked: no link, the ability's own uses
+        each = ei.unit_uses(card, a.face, a.unit, board)
+        return (each * (row["condition"] if a.conditional else 1.0),)
     return tuple(apart.values())
 
 

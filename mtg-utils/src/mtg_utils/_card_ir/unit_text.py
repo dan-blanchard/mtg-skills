@@ -8,7 +8,11 @@ the tree, never a clause's text"): the row records the strings, no number reads 
 
 from __future__ import annotations
 
+from dataclasses import astuple
+from typing import Any
+
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, tag_of
+from mtg_utils._card_ir.parked_marks import parked_line
 
 
 def phase_description(node: object) -> str:
@@ -35,16 +39,18 @@ def _dropped_past_the_look(unit: AbilityUnit) -> str:
     return "" if said.rstrip(".") == LOOK_ALONE else said
 
 
-def parked_clauses(unit: AbilityUnit, width: int = 120) -> list[list[str]]:
+def parked_clauses(unit: AbilityUnit, width: int = 120) -> list[list[Any]]:
     """[name, the first ``width`` characters of the description] of each
     ``Unimplemented`` node under ``unit``, and a third entry, the node's
     ``ConceptNode.no_value`` mark, where the recovery stage set one (a rider on
-    the owner's no-value list: ``parked_marks.PRISMATIC_RIDER``)."""
+    the owner's no-value list: ``parked_marks.PRISMATIC_RIDER``) or, as a list, the
+    clause's ledger row (``parked_marks.ParkedLine``, field by field)."""
     marks = {id(c.node): c.no_value for c in unit.effects if c.no_value}
     more = _dropped_past_the_look(unit)
     return ([[LOOK_DROPPED, more[:width]]] if more else []) + [
         [str(getattr(n, "name", "") or ""), phase_description(n)[:width]]
         + ([marks[id(n)]] if id(n) in marks else [])
+        + ([list(astuple(line))] if (line := parked_line(n)) else [])
         for n in unit.iter_typed()
         if tag_of(n) == "Unimplemented"
     ]
