@@ -273,7 +273,6 @@ def test_the_registry_counts_an_ability_link_and_says_its_inputs():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Craterhoof Behemoth", bi.COUNTED_WORD),
         ("Agonasaur Rex", ab.EVENT),
         ("Captain Lannery Storm", bi.NARROWED_PICK),
         ("Odric, Lunarch Marshal", bo.PROTECTION_WORD),

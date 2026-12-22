@@ -42,7 +42,7 @@ CREATURE = "Creature"
 AND = " & "
 _SUBTYPE = "Subtype:"
 #: The noncreature kinds both files hold.
-_PERMANENTS = frozenset(
+PERMANENTS = frozenset(
     {
         "Type:Artifact",
         "Type:Enchantment",
@@ -56,6 +56,12 @@ LANDS = "Type:Land"
 #: The event row of a kind of creature entering under your control
 #: (``turn_counts.json``'s ``enters``): this and the kind.
 ENTERS = "enters:"
+#: A counted amount's key (``BoostLink.counts``): the permanents of a kind you
+#: control, all of them or the others (``Another``), as this and the kind.
+YOURS = "yours:"
+OTHERS = "yours:others:"
+#: A counted amount's key: the creature cards in your graveyard.
+BURIED = "buried:Creature"
 
 
 @functools.cache
@@ -179,6 +185,40 @@ def creatures(
     )
 
 
+def levels(
+    kind: str, board: Board, turn: int, *, out: bool, itself: bool
+) -> tuple[tuple[int, float], ...]:
+    """How many of ``kind`` you have on own turn ``turn``, as (number, share): the
+    differences of :func:`chance`'s "N or more", the largest number the limited
+    counts hold taking every larger one (LOW), on every board; ``()`` where no file
+    answers."""
+    held = [1.0]
+    most = kinds_held()["meta"]["most"] + itself
+    if kind == LANDS:
+        most = len(cast("list[float]", _on(turn_counts()["lands"], turn)))
+    for least in range(1, most + 1):
+        p = chance(kind, least, board, turn, out=out, itself=itself)
+        if p is None:
+            break
+        held.append(p)
+    if len(held) == 1:
+        return ()
+    return tuple(
+        (n, p - more)
+        for n, (p, more) in enumerate(zip(held, [*held[1:], 0.0], strict=True))
+    )
+
+
+def buried(turn: int) -> tuple[tuple[int, float], ...]:
+    """The creature cards in your graveyard as own turn ``turn`` starts, as (number,
+    share) (``data/graveyard_supply.json``: counted on limited, carried elsewhere;
+    five stands for five or more)."""
+    from mtg_utils._analysis.links.impact import graveyard_supply_input
+
+    row = _on(graveyard_supply_input()["supply"]["yours"]["start"], turn)
+    return tuple(enumerate(cast("Any", row)["count_dist"]))
+
+
 def chance(
     kind: str,
     least: int,
@@ -196,7 +236,7 @@ def chance(
     if kind == LANDS:
         row = cast("list[float]", _on(turn_counts()["lands"], turn))
         return row[least - 1] if 0 < least <= len(row) else None
-    if kind in _PERMANENTS:
+    if kind in PERMANENTS:
         needed = least - itself
         if needed <= 0:
             return 1.0

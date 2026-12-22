@@ -59,6 +59,7 @@ from mtg_utils._analysis.links.deaths import (
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
+from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.boosts import (
     MADE_TOKEN,
     boost_recipient,
@@ -592,20 +593,59 @@ def _counted(stats: list[tuple[str, object]]) -> tuple[str, tuple[int, int]]:
     stat for each; ``("", (0, 0))`` where a stat counts something no board
     carries, two stats count different things, or a stat also moves by a fixed
     amount."""
-    from mtg_utils._analysis.links.mana import _counts
-
     keys: set[str] = set()
     per = {"power": 0, "toughness": 0}
     for stat, q in stats:
-        value, how = _quantity(q)
+        _value, how = _quantity(q)
         if how == "counted":
-            keys.add(_counts(q, others=True))
-            per[stat] += 1
-        elif value or how == "x":
+            key, times = _count_key(q)
+            keys.add(key)
+            per[stat] += times
+        elif how == "x":
             return "", (0, 0)
     if len(keys) != 1 or "" in keys:
         return "", (0, 0)
     return keys.pop(), (per["power"], per["toughness"])
+
+
+def _count_key(q: object) -> tuple[str, int]:
+    """(what a counted quantity counts, how many times): phase's wrapper of a pump's
+    stat and a printed multiple ("+2/+2 for each") taken off, then the count the
+    boards carry (``mana._counts``), or a kind of permanent of yours or the creature
+    cards in your graveyard (``having``); ``("", 0)`` for any other, a negative
+    multiple among them (a shrink)."""
+    from mtg_utils._analysis.links import having
+    from mtg_utils._analysis.links.mana import _counts
+
+    times = 1
+    if tag_of(q) == "Quantity":
+        q = getattr(q, "value", None)
+    if tag_of(q) == "Multiply":
+        times, q = getattr(q, "factor", 0), getattr(q, "inner", None)
+        if times < 1:
+            return "", 0
+    key = _counts(q, others=True)
+    if key and key != "tribe":
+        return key, times
+    qty = cast("Any", getattr(q, "qty", None) if tag_of(q) == "Ref" else None)
+    if tag_of(qty) == "ObjectCount" and (kind := _kind_held(qty.filter)):
+        name, others = kind
+        subtypes = {
+            t.removeprefix("Subtype:")
+            for t in name.split(" & ")
+            if t.startswith("Subtype:")
+        }
+        if name in having.PERMANENTS or not {
+            t for t in subtypes if t.lower() not in CREATURE_TYPES
+        }:
+            return (having.OTHERS if others else having.YOURS) + name, times
+    if (
+        tag_of(qty) == "ZoneCardCount"
+        and (qty.zone, tag_of(qty.scope) or qty.scope) == ("Graveyard", "Controller")
+        and list(qty.card_types) == ["Creature"]
+    ):
+        return having.BURIED, times
+    return key, times if key else 0
 
 
 def _worst_how(*hows: str) -> str:
@@ -1108,10 +1148,9 @@ def _placement_link(
             # through that static, read as the counter it is
     count, how = _quantity(getattr(node, "count", MISSING))
     counts = ""
+    times = 0
     if how == "counted":
-        from mtg_utils._analysis.links.mana import _counts
-
-        counts = _counts(getattr(node, "count", MISSING), others=True)
+        counts, times = _count_key(getattr(node, "count", MISSING))
     enters = unit.origin == "replacement"
     obj = _object(unit, node)
     if enters and recipient != "self":
@@ -1133,7 +1172,7 @@ def _placement_link(
             counter=kind,
             count=count,
             counts=counts,
-            count_per=(power, toughness) if counts else (0, 0),
+            count_per=(power * times, toughness * times),
             keywords=(normalised_keyword_name(keyword),) if keyword else (),
             held=COUNTER,
             enters_with=enters,
@@ -1216,15 +1255,40 @@ def _asks(cond: object) -> tuple[str, int, bool] | None:
         if tag_of(qty) != "ObjectCount" or getattr(leaf, "comparator", "") != "GE":
             return None
         filt, least = getattr(qty, "filter", None), number or 0
-    if not least or tag_of(filt) != "Typed" or filter_controller(filt) != "You":
+    held = _kind_held(filt) if least else None
+    return (held[0], least, held[1]) if held else None
+
+
+#: Predicates ``deaths._narrowing`` leaves out that a count or a condition asks of
+#: its kind ("equipped creatures you control": Jor Kadeen): no file counts them.
+_UNSAID = frozenset({"Owned", "EnchantedBy", "EquippedBy", "AttachedTo"})
+
+
+def _mixed_words(filt: object) -> bool:
+    """Whether a list of type words names more than subtypes ("Spirits and/or
+    enchantments": Katilda), which the kind's token can't say."""
+    return any(
+        getattr(part, "key", "") != "Subtype"
+        for word in getattr(filt, "type_filters", None) or ()
+        if getattr(word, "key", "") == "AnyOf"
+        for part in word.inner
+    )
+
+
+def _kind_held(filt: object) -> tuple[str, bool] | None:
+    """(the kind, whether it says "another") of a filter that names permanents of
+    yours on the battlefield; ``None`` for any other."""
+    if tag_of(filt) != "Typed" or filter_controller(filt) != "You":
         return None
     if set(filter_inzone_zones(filt)) - {"Battlefield"}:
+        return None
+    if set(filter_predicates(filt)) & _UNSAID or _mixed_words(filt):
         return None
     types = [f"Type:{t}" for t in filter_core_types(filt) if t != "Permanent"]
     # a CREATURE of a kind opens with "Creature": "a land" is no land creature
     kind = " & ".join(sorted((*types, *_narrowing(filt)), key=_creature_first))
     kind = kind.replace("Type:Creature", "Creature", 1)
-    return (kind, least, "Another" in filter_predicates(filt)) if kind else None
+    return (kind, "Another" in filter_predicates(filt)) if kind else None
 
 
 def _unit_asks(unit: AbilityUnit, node: object) -> tuple[str, int, bool] | None:

@@ -11,6 +11,7 @@ readings named beside each case."""
 import pytest
 
 from mtg_utils import testkit
+from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
 from mtg_utils._analysis.links import quick_pass as qp
@@ -38,20 +39,21 @@ def _counted(name: str) -> tuple[dict, bo.BoostLink]:
 POINTS = {
     # your lands at their mean between the two levels around it, an Equipment's turns
     # out: excludes the level floored (about 3% lower) and the count read as 1
-    "Blackblade Reforged": ("lands", (1, 1), (5.786994, 3.912531, 6.996438)),
+    "Blackblade Reforged": ("lands", (1, 1), (6.121989, 4.210539, 7.208392)),
     # each OTHER creature you control (the spread given one, one fewer): excludes the
     # card itself counted (about x1.27 on limited)
     "Leonardo, Big Brother": (
         "creatures:others",
         (1, 0),
-        (3.249477, 2.504897, 2.578543),
+        (3.409833, 2.770712, 2.943516),
     ),
     # your Forests: your lands x 0.6 / its one colour, an Aura's arrival turns:
     # excludes every land counted (x1.6 the level)
-    "Blanchwood Armor": ("basic:Forest", (1, 1), (3.845161, 2.122070, 2.637562)),
+    "Blanchwood Armor": ("basic:Forest", (1, 1), (3.865060, 2.234922, 2.812028)),
 }
 
 
+# invariant: the base already names these counts; only their figures move
 @pytest.mark.parametrize("name", sorted(POINTS))
 def test_a_counted_boost_names_what_it_counts(name: str) -> None:
     counts, per, _hand = POINTS[name]
@@ -95,13 +97,12 @@ def test_counted_counters_that_are_its_size_are_the_bodys() -> None:
     assert bi.COUNTED_WORD not in words
 
 
-# invariant: a count no board read carries (your artifacts) keeps its word on the base
+# invariant: a count no file holds (permanent cards in a graveyard) keeps its word
 def test_a_count_no_board_read_carries_stays_unsized() -> None:
-    card = testkit.test_card("Storm-Kiln Artist")
+    card = testkit.test_card("Gran Pulse Ochu")
     link = next(lk for lk in bo.card_boost_links(card) if lk.amount == "counted")
     assert link.counts == ""
-    got = bi.link_boosted(link, card, BOARDS["limited"])
-    assert (got.value, got.word) == (0.0, bo.SELF_STATIC_WORD)
+    assert ab.link_ability_boost(link, card, BOARDS["limited"]).value == 0.0
 
 
 # the fix round's tests (one for each mutation of the review that survived)
@@ -120,11 +121,11 @@ def test_a_counted_boost_under_a_condition_reads_no_figure() -> None:
     assert bi.COUNT_CONDITION in {p.word for p in got.parts}
 
 
-def test_a_count_of_one_creature_type_reads_no_figure() -> None:
-    # Voja, Jaws of the Conclave counts your Elves and Wolves; without the guard 2.38
+def test_a_count_of_one_creature_type_reads_the_kinds_own_count() -> None:
+    # Voja, Jaws of the Conclave counts your Elves and Wolves: well under the 2.38 of
+    # half your creatures (batch B8c)
     got = bi.boosted(testkit.test_card("Voja, Jaws of the Conclave"), BOARDS["limited"])
-    assert got.yours == 0.0
-    assert bi.COUNT_TYPE in {p.word for p in got.parts}
+    assert 0.1 < got.yours < 1
 
 
 @pytest.mark.parametrize("i", range(len(BOARD_NAMES)))

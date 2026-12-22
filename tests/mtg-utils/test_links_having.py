@@ -51,20 +51,20 @@ def test_what_a_condition_asks_you_to_have(name, asks):
 @pytest.mark.parametrize(
     ("name", "board", "want"),
     [
-        ("Drover of the Mighty", LIMITED, 0.5262),
-        ("Drover of the Mighty", BRAWL, 0.1244),
+        ("Drover of the Mighty", LIMITED, 0.60267),
+        ("Drover of the Mighty", BRAWL, 0.14633),
         # a Human asking for four Humans is one of them: three others
-        ("Greymond, Avacyn's Stalwart", LIMITED, 0.2147),
-        ("Wingrattle Scarecrow", LIMITED, 0.3697),
-        ("Jetmir, Nexus of Revels", LIMITED, 3.7857),
-        ("Jetmir, Nexus of Revels", BRAWL, 2.6186),
-        ("Gaelicat", LIMITED, 0.9684),
-        ("Gravblade Heavy", LIMITED, 2.9899),
-        ("Gravblade Heavy", BRAWL, 2.685),
+        ("Greymond, Avacyn's Stalwart", LIMITED, 0.22208),
+        ("Wingrattle Scarecrow", LIMITED, 0.42617),
+        ("Jetmir, Nexus of Revels", LIMITED, 3.9873),
+        ("Jetmir, Nexus of Revels", BRAWL, 2.6701),
+        ("Gaelicat", LIMITED, 1.0962),
+        ("Gravblade Heavy", LIMITED, 3.0228),
+        ("Gravblade Heavy", BRAWL, 2.7882),
         # "another": any other Faerie the average deck holds
-        ("Barrow Naughty", LIMITED, 0.104),
-        ("Barrow Naughty", BRAWL, 0.01958),
-        ("Dáin's Company", LIMITED, 0.1085),
+        ("Barrow Naughty", LIMITED, 0.12635),
+        ("Barrow Naughty", BRAWL, 0.018198),
+        ("Dáin's Company", LIMITED, 0.11201),
     ],
 )
 def test_a_boost_while_you_have_a_kind(name, board, want):
@@ -82,10 +82,10 @@ def test_a_boost_while_you_have_a_kind(name, board, want):
 def test_more_of_a_kind_is_never_likelier():
     card = testkit.test_card("Jetmir, Nexus of Revels")
     links = [lk for lk in bo.card_boost_links(card) if lk.asks]
-    held = [bi.holding(lk, card, LIMITED) for lk in links]
+    held = [bi.holding(lk, card, LIMITED)(6) for lk in links]
     assert [lk.asks[1] for lk in links] == [3, 6, 9]
     assert held == sorted(held, reverse=True)
-    assert held[0] == pytest.approx(0.5424, abs=0.001)
+    assert held[0] == pytest.approx(0.5341, abs=0.001)
 
 
 def test_on_limited_a_kind_is_counted():
@@ -105,10 +105,9 @@ def test_another_of_its_kind_is_any_other_the_average_deck_holds():
     """No cell by a card's name: a second Barrow Naughty is "another Faerie"."""
     card, link = _asking("Barrow Naughty")
     held = having.kinds_held()["held"]["Subtype:Faerie"]
-    turns = bi._count_weights(qp.lifted(link), card, LIMITED)
-    want = sum(w * held[str(min(t, 12))][0] for t, w in turns if t > 1)
     share = bi.holding(link, card, LIMITED)
-    assert share == pytest.approx(want / sum(w for _t, w in turns), rel=0.01)
+    for turn in range(3, 13):
+        assert share(turn) == held[str(turn)][0]
 
 
 @pytest.mark.parametrize(
@@ -292,9 +291,3 @@ def test_an_event_boost_starts_after_the_card_arrives():
     for board, want in ((LIMITED, 0.467), (BRAWL, 0.466)):
         got = ab.link_ability_boost(link, card, board)
         assert got.value == pytest.approx(want, abs=0.002)
-
-
-def test_a_lands_condition_is_marked_low():
-    card = testkit.test_card("Sylvan Advocate")
-    link = next(lk for lk in bo.card_boost_links(card) if lk.asks)
-    assert bi.LANDS_LOW in bi.link_boosted(link, card, LIMITED).marks

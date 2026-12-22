@@ -647,7 +647,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "a counted boost whose count the board carries (decision 81): the family's own reading of the link with its amount fixed at each level of the count, weighted by the level's share over the turns it is read on (an Aura's and an 'enters with' placement's arrival turns, a placement's use turns, else the card's turns out); your creatures by Board.spread given one there (one fewer for 'other'), your lands, a basic land type, devotion, colours and your greatest power at mana_impact.count_on's mean split between the two levels around it; each level read as held the whole stay (either way); the board's average count, LOW for a card whose deck is built around the count (decision 77; plan value's)",
+   "why": "a counted boost whose count the board carries (decision 81): the family's own reading of the link with its amount fixed at each level of the count, each level read on its own share of each own turn (an Aura's and an 'enters with' placement's on the turn it arrives); your creatures by Board.spread given one there (one fewer for 'other'), your lands on limited at their counted spread (turn_counts.json), elsewhere, like a basic land type, devotion and your greatest power, at mana_impact.count_on's mean split between the two levels around it; colours two at least; a kind of permanent of yours and the creature cards in your graveyard at their counted shares (links/having.py); the board's average count, LOW for a card whose deck is built around the count (decision 77; plan value's)",
    "decision": "29, 30, 32, 77, 81, 88",
    "example": "Blackblade Reforged"
   },
@@ -1418,7 +1418,7 @@
    "status": "quick pass",
    "direction": "either",
    "decision": "decisions 74, 75, 77, 80, 81, 88; G291.6, G434, G456 (b), G459 (2); slice B8",
-   "why": "a boost under a condition that asks you to HAVE a kind ('as long as you control another Faerie', 'if you control an artifact', 'three or more creatures'): the link's own reading as if it held, on the share of its turns that you do (a lands count so read is LOW until it is walked turn by turn; links/having.py: on limited the COUNTED share of own turns with that many of the kind out, any creature by the board's own counts; off limited the pooled share's formula and a noncreature kind's supply); never above the same boost without the condition",
+   "why": "a boost under a condition that asks you to HAVE a kind ('as long as you control another Faerie', 'if you control an artifact', 'three or more creatures'): the link's own reading as if it held, each own turn's worth at that turn's chance (links/having.py: on limited the COUNTED share of own turns with that many of the kind out, any creature by the board's own counts; off limited the pooled share's formula and a noncreature kind's supply); never above the same boost without the condition",
    "example": "Barrow Naughty"
   },
   {

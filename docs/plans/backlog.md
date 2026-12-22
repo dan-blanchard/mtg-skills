@@ -7659,8 +7659,8 @@ from Open)**
   N attackers (counted in `turn_counts.json`'s `attackers`, read by nothing yet: Champions from Beyond, Team Avatar), lords at their sets' share (G466 (2)),
   a kind the card makes itself (Inside Source), Rooms unlocked, a counter that lands on a made body (Badgermole, Great Ugly-Looking Goblin, Emil). Bulwark
   Ox's counter reads its attack trigger as if always saddled.
-  Next (batch B8c): a condition is read as average share x average worth, LOW for "N or more lands": Sylvan Advocate 0.842 where turn by turn gives 2.358; counted
-  boosts need the same walk by turn. The `enters` `Creature` row counts any id in the creature lists (read by nothing): filter it at the next rewrite.
+  Left by batch B8c: counts no file holds (permanent, instant and sorcery or all cards in a graveyard: Gran Pulse Ochu, Spontaneous Mutation; Foods, Gates, Shrines; your
+  hand; attackers, whose shares `turn_counts.json` holds; a creature's own power or counters), shrinks by a count, and the rents that fall with size on turns 2 and 3. The `enters` `Creature` row counts any id in the creature lists (read by nothing): filter it at the next rewrite.
 - **Quick pass Q2's left-outs** (2026-12-19; ADR-0070's amendment "the quick pass: one-turn boosts by rule").
   1. Gwaihir, Greatest of the Eagles' link is the created token's granted attack trigger, read on its end step: a misattribution in `boosts.py`.
   2. A loyalty ability's one-turn boost is unsized (`ability_boost_impact.LOYALTY_COST_UNREAD`, G297): `loyalty` / `loyalty_wait` are None or 0 on boost links. Put the loyalty cost on the link; then the plus and small minus abilities read the pooled thin cell and an ultimate stays out.
@@ -7758,3 +7758,6 @@ from Open)**
   (G484 (A); its own small slice right after B8c, whose walk by turn it uses). CR 302.6 forbids
   that attack without haste; `link.sick` tells these from "whenever you attack". 60 cards (on main
   too); about 19% high for Foot Elite.
+
+- **"For each Mountain / Forest / Swamp" on a one-coloured card counts nearly all your lands as that type: BEFORE THE REFIT** (G492; the slice `own-turns`: two
+  colours at least there too, as `count_on` divides by the card's colours). Desert Were-Worm 2.547, Blanchwood Armor 3.865, Lashwrithe 6.324.

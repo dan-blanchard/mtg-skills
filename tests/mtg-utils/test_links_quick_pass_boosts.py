@@ -110,7 +110,6 @@ def test_a_spells_pump_reads_its_part_alone(name, row, board):
 #: a one-turn link no Q2 row reads keeps its word: (card, the word)
 LEFT = [
     # "creatures you control get +X/+X where X is ...": the counted amount
-    ("Craterhoof Behemoth", bi.COUNTED_WORD),
     # a sorcery pump-all: alone it is a sorcery, its attack matched away
     ("Sozin's Comet", tr.GROUP_PUMP),
     # cycling's trigger from the hand

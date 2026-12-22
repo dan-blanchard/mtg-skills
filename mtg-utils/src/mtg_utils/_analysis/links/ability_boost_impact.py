@@ -394,13 +394,19 @@ def ability_link(link: BoostLink, card: dict) -> bool:
 
 
 def _held(
-    card: dict, link: BoostLink, *, lifted: bool = False, alone: bool = False
+    card: dict,
+    link: BoostLink,
+    *,
+    lifted: bool = False,
+    alone: bool = False,
+    level: int | None = None,
 ) -> tuple[BoostLink, ...]:
     """The one-turn links of the link's ability unit (one use delivers them all),
     each with its condition lifted where ``lifted`` (:func:`_lift`); with ``alone``,
-    only those that reach the same creatures as ``link`` (:data:`MIXED_ROW`)."""
+    only those that reach the same creatures as ``link`` (:data:`MIXED_ROW`); a
+    counted one fixed at ``level`` of its count (``boost_impact.at_level``)."""
     held = tuple(
-        lk
+        bi.at_level(lk, level) if level is not None and lk.counts else lk
         for lk in card_boost_links(card)
         if lk.unit == link.unit
         and tr.one_turn(lk)
@@ -643,15 +649,29 @@ def _reach_word(unit: BoostLink, card: dict, *, alone: bool = False) -> str:
     return ""
 
 
+def _one_count(link: BoostLink, card: dict) -> BoostLink | None:
+    """The unit's counted link where every counted change of the unit is by the one
+    count a file or the board carries (``boost_impact``): what its levels are read
+    on; ``None`` for a unit with none."""
+    held = [lk for lk in _held(card, link) if lk.amount == "counted"]
+    one = {(lk.counts, bi.count_word(lk)) for lk in held}
+    return held[0] if held and one == {(held[0].counts, "")} else None
+
+
 def ability_word(
-    link: BoostLink, card: dict, *, lifted: bool = False, alone: bool = False
+    link: BoostLink,
+    card: dict,
+    *,
+    lifted: bool = False,
+    alone: bool = False,
+    level: int | None = None,
 ) -> str:
     """Why a one-turn ability link reads 0, ``""`` where the number sizes it; with
     ``lifted``, its unit's condition lifted (the quick pass's reading); with
     ``alone``, read past the words of :data:`_ALONE_ROWS`."""
     if lifted:
         link = _lift(link)
-    held = _held(card, link, lifted=lifted, alone=alone)
+    held = _held(card, link, lifted=lifted, alone=alone, level=level)
     word = _out_word(link, card, held, alone=alone)
     if word:
         return word
@@ -845,6 +865,8 @@ def link_ability_boost(
     *,
     lifted: bool = False,
     alone: bool = False,
+    level: int | None = None,
+    when: bi.When | None = None,
 ) -> bi.Part:
     """One one-turn ability link's :class:`boost_impact.Part` on ``board``: its
     unit's worth (each link of the unit reads it; the card counts the unit once),
@@ -853,25 +875,46 @@ def link_ability_boost(
     rule where the M-T2 rows rate no use (:func:`use_rule`: decision 79) and its
     thin rate cell read as its kind's own (:data:`THIN_ROW`), both QUICK PASS;
     ``lifted`` reads the unit with its condition lifted, ``alone`` past the words of
-    :data:`_ALONE_ROWS` (slice B6), each under its row."""
+    :data:`_ALONE_ROWS` (slice B6), each under its row; a unit that counts read at
+    each ``level`` of its count, on that level's share of each turn (``when``:
+    ``boost_impact.weighed``)."""
+    if level is None and (one := _one_count(link, whole(card))):
+        read, sized = bi.by_level(
+            one,
+            card,
+            board,
+            lambda n, on: link_ability_boost(
+                link, card, board, lifted=lifted, alone=alone, level=n, when=on
+            ),
+            when,
+        )
+        if sized:
+            return bi.levels_joined(replace(one, ability=link.ability), ABILITY, sized)
+        likeliest = sorted(read, key=lambda sp: -sp[0])
+        word = next((p.word for _s, p in likeliest if p.word), bi.NO_USE)
+        return bi.Part(ABILITY, link.unit, link.ability, word=word)
     # a mode read for its own option keeps the word its ability has on the whole
     # card: the run rated no modal ability
-    word = ability_word(link, whole(card), lifted=lifted, alone=alone)
+    word = ability_word(link, whole(card), lifted=lifted, alone=alone, level=level)
     if folded_keywords(link) == {bp.HASTE} and not _pt(link):
         given = bi.haste_part(link, card, board, ABILITY)
         return given or bi.Part(ABILITY, link.unit, link.ability, word=word)
     if word in _ALONE_ROWS and not alone:
-        got = link_ability_boost(link, card, board, lifted=lifted, alone=True)
+        got = link_ability_boost(
+            link, card, board, lifted=lifted, alone=True, level=level, when=when
+        )
         if got.value:
             return qp.marked(got, qp.row(_ALONE_ROWS[word]))
     if word == CONDITIONAL and link.asks and not lifted:
         # a condition that asks you to have a kind is answered, never assumed (B8)
-        read = link_ability_boost(link, card, board, lifted=True, alone=alone)
-        came = arrival_rows(card, board) if use_rule(link) == ARRIVAL else None
-        weights = came or turn_weights(printed_value(card), board, stays_as(card))
-        share = bi.holding(link, card, board, weights)
-        if share is not None and read.value:
-            return bi.having_part(read, share)
+        def lifted_on(on: bi.When | None) -> bi.Part:
+            return link_ability_boost(
+                link, card, board, lifted=True, alone=alone, level=level, when=on
+            )
+
+        read, there = lifted_on(None), bi.holding(link, card, board)
+        if there is not None and read.value:
+            return bi.on_its_turns(read, lifted_on(there))
     if word and word != THIN:
         got = (
             None
@@ -881,9 +924,15 @@ def link_ability_boost(
                 word,
                 link,
                 lambda lk: link_ability_boost(
-                    lk, card, board, lifted=True, alone=alone
+                    lk,
+                    card,
+                    board,
+                    lifted=True,
+                    alone=alone,
+                    level=level,
+                    when=when,
                 ),
-                *_held(card, link),
+                *_held(card, link, level=level),
             )
         )
         return (
@@ -893,19 +942,19 @@ def link_ability_boost(
                 ABILITY,
                 link.unit,
                 link.ability,
-                word=qp.out_word(qp.BOOST, word, link, *_held(card, link)),
+                word=qp.out_word(qp.BOOST, word, link, *_held(card, link, level=level)),
             )
         )
     if lifted:
         link = _lift(link)
-    held = _held(card, link, lifted=lifted, alone=alone)
+    held = _held(card, link, lifted=lifted, alone=alone, level=level)
     live = tuple(lk for lk in held if not lk.conditional)
     unit = _unit_link(link, live)
     rule = use_rule(link)
     part = (
-        _by_rule(link, card, board, unit, rule)
+        _by_rule(link, card, board, unit, rule, when=when)
         if rule
-        else _rated(link, card, board, unit, live, thin=word == THIN)
+        else _rated(link, card, board, unit, live, thin=word == THIN, when=when)
     )
     if not part.value:
         body = card_body(card)
@@ -920,7 +969,7 @@ def link_ability_boost(
             else bi.NO_CROSSING
         )
         if rule == PROWESS_RULE and not word and _stacks_cross(unit, card):
-            part = _by_rule(link, card, board, unit, rule, stacked=True)
+            part = _by_rule(link, card, board, unit, rule, stacked=True, when=when)
             if part.value:
                 return qp.marked(part, qp.row(STACK_ROW))
             fallback = PROWESS_STACKS
@@ -928,7 +977,13 @@ def link_ability_boost(
     if bi.pick_kind(unit):
         # whoever may pick any creature may pick one of the kind: never above it
         anyone = link_ability_boost(
-            replace(link, narrowed=()), card, board, lifted=lifted, alone=alone
+            replace(link, narrowed=()),
+            card,
+            board,
+            lifted=lifted,
+            alone=alone,
+            level=level,
+            when=when,
         )
         if not anyone.word:
             part = replace(part, value=min(part.value, anyone.value))
@@ -974,6 +1029,7 @@ def _rated(
     live: tuple[BoostLink, ...],
     *,
     thin: bool,
+    when: bi.When | None = None,
 ) -> bi.Part:
     """The unit's worth at its M-T2 rate cell (decision 61), its thin cell where
     ``thin``."""
@@ -993,8 +1049,8 @@ def _rated(
     denom = f[_OWN] * s_own + f[_OPP] * s_opp
     c = min(1.0, 1 / denom) if denom else 1.0
     mv, stays = printed_value(card), stays_as(card)
-    out = turn_weights(mv, board, stays)
-    arrived = arrival_rows(card, board)
+    out = bi.weighed(turn_weights(mv, board, stays), when)
+    arrived = bi.weighed(arrival_rows(card, board), when)
     value = sum(
         w
         * c
@@ -1043,6 +1099,7 @@ def _by_rule(
     rule: str,
     *,
     stacked: bool = False,
+    when: bi.When | None = None,
 ) -> bi.Part:
     """The unit's worth with its uses given by rule (decision 79), one use a
     use-turn, half a round each (G223.1): the card's own entering one use on each
@@ -1053,9 +1110,9 @@ def _by_rule(
     entering, "enters or attacks" as its entering and an attack trigger's measured
     uses after (slice B6); ``stacked``, a prowess cast at :func:`_stack_worth`."""
     if rule == ENTERS_ATTACKS:
-        came = _by_rule(link, card, board, unit, ARRIVAL)
+        came = _by_rule(link, card, board, unit, ARRIVAL, when=when)
         attack, unit = (replace(x, delivery=_ATTACKS) for x in (link, unit))
-        went = _rated(attack, card, board, unit, (unit,), thin=True)
+        went = _rated(attack, card, board, unit, (unit,), thin=True, when=when)
         return replace(
             came,
             value=came.value + went.value,
@@ -1065,7 +1122,7 @@ def _by_rule(
     if rule == ENLIST_ROW:
         attack = replace(link, delivery=_ATTACKS)
         one = replace(unit, delivery=_ATTACKS, verb=ENLIST_ROW)
-        return _rated(attack, card, board, one, (one,), thin=True)
+        return _rated(attack, card, board, one, (one,), thin=True, when=when)
     f = ability_boost_rates()["read"]["half_round"][link.held]
     marks = [CASTS_EACH if rule == PROWESS_RULE else ONE_A_TURN]
     if rule == PROWESS_RULE:
@@ -1074,7 +1131,9 @@ def _by_rule(
             rates["own"][_NONCREATURE]["mean"],
             rates[_OTHER][_NONCREATURE]["mean"],
         )
-        turns = turn_weights(printed_value(card), board, stays_as(card))
+        turns = bi.weighed(
+            turn_weights(printed_value(card), board, stays_as(card)), when
+        )
         value = sum(
             w
             * (f[_OWN] * _casts_on(own, u + 1) + f[_OPP] * _casts_on(other, u))
@@ -1092,7 +1151,9 @@ def _by_rule(
             marks.append(ARRIVAL_OTHERS)
         if rule == CHAPTER:
             marks.append(CHAPTER_KEPT)
-        turns = tuple((t + lag, a) for t, a in arrival_rows(card, board))
+        turns = bi.weighed(
+            tuple((t + lag, a) for t, a in arrival_rows(card, board)), when
+        )
         value = sum(
             a * f[_OWN] * _turn_worth(unit, card, board, t, _ONCE) for t, a in turns
         )
@@ -1118,7 +1179,7 @@ def _by_rule(
             for came, out in arrival_profiles(
                 printed_value(card), board, stays_as(card)
             )
-            for u, w in out
+            for u, w in bi.weighed(out, when)
         )
     here = MEASURED if _measured(board) else CARRIED
     inputs: list[tuple[str, str]] = [
