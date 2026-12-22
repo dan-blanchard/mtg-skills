@@ -58,7 +58,17 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
   (`links/waits.py`: a `WaitLink`, facts only); a step trigger is none (no card supplies a step).
 - **STRENGTH**: what a card is worth on its own in a format, whatever deck it is in (ADR-0073's own
   value); shown as 0 to 100 among the cards played in that format, in five tiers.
-- **FIT**: what a card adds to this deck beyond its strength (ADR-0073's plan value).
+- **FIT**: what a card adds to this deck beyond its strength: the PAIRINGS it completes and the deck's SHAPE.
+- **PAIRING**: two cards of a deck, one of which supplies what the other wants; a KIND of pairing (one theme, one
+  wait) has one worth, learned from games.
+- **CLASH**: a kind of pairing named, before any result is read, as one that may hurt (a board wipe beside your own token
+  makers). It is measured like any other and lowers a value only where games show harm; one that cannot be proven is a note.
+- **DECK SHAPE**: how many of each thing a deck holds (lands, creatures, removal, each mana value), and so what one
+  more of it is worth.
+- **DECK SCORE**: the model's estimate of how often this whole list wins against the format's usual opponents; what
+  judges a switch.
+- **LIKE PLAYERS**: players of 100 or more recorded games in the same band of long-run win rate and at the same rank;
+  rank alone says who was played, never how good a player is.
 - **VALUE**: strength and fit together. These three are the words a person sees; module names keep
   the older ones.
 - **SWITCH**: the moment a format's tuner starts to order cards by strength or value (ADR-0073's

@@ -384,6 +384,13 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-22: [a card with more ways than two](0070/2026-12-22-a-card-with-more-ways-than-two.md)
 - 2026-12-22: [a two-faced card's lines by the counted turning](0070/2026-12-22-a-two-faced-cards-lines-by-the-counted-turning.md)
 - 2026-12-22: [sentences the parser parks, the third part; a parked clause a read weighs](0070/2026-12-22-sentences-the-parser-parks-third-part.md)
+- 2026-12-22: [lands, tokens, artifacts and life given up](0070/2026-12-22-lands-tokens-artifacts-and-life-given-up.md)
+- 2026-12-22: [spells cast from a graveyard, counted mills](0070/2026-12-22-spells-cast-from-a-graveyard-counted-mills.md)
+- 2026-12-22: [counts and conditions still unread](0070/2026-12-22-counts-and-conditions-still-unread.md)
+- 2026-12-22: [energy pays a card's own uses](0070/2026-12-22-energy-pays-a-cards-own-uses.md)
+- 2026-12-22: [which attack a later counter reaches](0070/2026-12-22-which-attack-a-later-counter-reaches.md)
+- 2026-12-22: [read wrongly without a word](0070/2026-12-22-read-wrongly-without-a-word.md)
+- 2026-12-22: [a card paid for by giving something up](0070/2026-12-22-a-card-paid-for-by-giving-something-up.md)
 
 ## Consequences
 
