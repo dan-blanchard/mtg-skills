@@ -132,4 +132,25 @@ Brawl (`planner/hand.py`, `hand-main.txt`, `hand-new.txt`):
 3. Magmatic Channeler reads 0: the card its cost discards outweighs one of two cards played this turn
    (0.5 + 0.25 - 1).
 
-### Merged (DATE)
+## Merged (2026-12-21)
+
+- The merge gate on `1510c1854` (on main `c5a25f50b`) passed: VERDICT: nothing the tuner reads moved (no scoring run needed).
+  - NUMBERS: 35447 cards, 850728 cells; cards moved per value: gained 17
+  - CARD BASICS: type line, mana value and formats differ on 0 cards []
+  - LINK FACTS: cards differing 20; draw 20; loose or errored: 0
+  - LINK VALUES: cards differing 17; draw 17; loose or errored: 0 (the pieces of the numbers above: printed, not counted again)
+  - FAMILY VALUES: cards differing 17; card draw 17 cards, 49 cells (lost a figure 1, moved 16); cards whose readout raised: base 4, head 4 (every family's figures, the five families the lines above count among them: printed, not counted again; the tuner never reads the readout)
+  - LANES: 35447 cards; changed 0 []; cards with an ERR value in base 0, in head 0
+  - NEED PAGES (Commander board): 503 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - NEED PAGES (Historic Brawl board): 342 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - source stamp: equal (ddad486485c9)
+- CI's checks (run the way CI sees the machine): 9 suites done, 23307 tests passed (19829, 10, 23, 6, 13, 210, 3023, 181, 12); none failed.
+- Coverage (`proof-kit coverage --summary --against` the baseline):
+  - nonland, cards (11,142): covered 58.0% (6,461), the land drop 0.3% (33), partly 36.1% (4,020), unread 5.6% (628), other 0.0% (0)
+  - nonland, play-weighted: covered 63.5%, the land drop 1.8%, partly 30.1%, unread 4.6%, other 0.0%
+  - lands, cards (726): covered 1.4% (10), the land drop 69.3% (503), partly 26.0% (189), unread 3.3% (24), other 0.0% (0)
+  - lands, play-weighted: covered 1.3%, the land drop 85.2%, partly 11.4%, unread 2.1%, other 0.0%
+  - nonland: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
+  - lands: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
+- Unscored: nothing the tuner reads moved, so no scoring run was needed.
+- Independent review (Opus): all twenty changed cards and twelve of the same family counted from their oracle texts, four figures by hand; MERGE AFTER FIXES, four text fixes (the coordinator's round, the review's words). Not scored: the tuner reads no card-draw number; it is read when a format switches to strength (ADR-0073's amendment "limited switches first").

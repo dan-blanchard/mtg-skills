@@ -342,6 +342,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-20: [a walker's turns are shared](0070/2026-12-20-a-walkers-turns-are-shared.md)
 - 2026-12-20: [a saved mana that had a use](0070/2026-12-20-a-saved-mana-that-had-a-use.md)
 - 2026-12-21: [a choice counts as its best option](0070/2026-12-21-a-choice-counts-as-its-best-option.md)
+- 2026-12-21: [one of the exiled cards](0070/2026-12-21-one-of-the-exiled-cards.md)
 
 ## Consequences
 
