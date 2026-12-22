@@ -15,7 +15,10 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
 
 ## Subcommands
 
-- `init <name> --base <commit> --outputs <dir>`: writes the slice's declaration skeleton.
+- `init <name> --base <commit> --outputs <dir> [--proof]`: writes the slice's declaration
+  skeleton, and with `--proof` a commented `proof.toml` beside it.
+- `prove <proof.toml> --worktree W --out O`: a work order's proof and build in one command;
+  see below.
 - `card <src> "<name>" ... [--board limited|brawl|commander] [--family F]`: a card's text, its
   coverage class, every family's number as the value readout shows it, the abilities no
   number reads; with `--family`, that family's built links field by field.
@@ -133,6 +136,39 @@ it commented. Keys: `name`; `base` (a commit); `moves` (the families, or `family
 slice declares it moves, by the census's own names, checked at load against the kit's registry plus the head's (`pre-review` reads its head; `merge-text --head W`, or `--worktree` with `--write`: the head's `families.py` is read in a subprocess, never imported into the kit; a family only the head has is refused without one), `leave` read as `removal`; empty means none); `scored` (a scoring run is needed); `amendment`
 (its file under `docs/adr/0070/`) and `adr_title` (its line in the ADR's index); `[budgets]`
 (millions of token-reads: plan 35, build 8, review 15, fix 8, tool 5).
+
+## `prove`: a work order's proof and build
+
+    slice-kit prove <proof.toml> --worktree W --out O [--baseline FOLDER]
+        [--commit BRANCH --trailer FILE] [--from STEP | --only STEP,...] [--coverage-pool P]
+
+`proof.toml` lies outside the repo beside `slice.toml`. It names `slice`, `diff`, `sha256`,
+`message`, `force_add`, `targeted`, `standing_script`, `standing_base`, a `[[mutation]]` table
+each (`id`, `file`, `sed`, `fails`: how many tests fail; `among`: one of them; `tests`, else
+the targeted ones) and `[expect]` (`mtg_utils` and `deck_forge`: pytest's count without its
+time; `quick`: regular expressions, each matching a line of the quick verdict;
+`census_families`; `census_names`, optional: a file of the only cards that may move;
+`classes_changed`). Paths are relative to the file; test paths to the repo root.
+
+The steps, in order, by number or name: 1 `base` (MUST: W clean, at the declaration's base,
+not the main checkout, BRANCH absent or at the base), 2 `apply` (MUST: sha256, `git apply`),
+3 `checks` (MUST: ruff, format, ty), 4 `targeted` (MUST), 5 `commit` (MUST), 6 `mutations`,
+7 `suites` (mtg-utils under the machine's `suite.lock`, then deck-forge), 8 `quick` (the
+slice's own `proof-kit`; the dump is deleted), 9 `census` (the played pool), 10 `standing`
+(equal but for the commit's name), 11 `coverage` (rows for W alone, no whole dump), 12
+`pre-review`. A MUST that fails stops the run; any other step that differs is recorded and
+the run goes on. `--from` and `--only` choose steps; `base`, `apply` and `commit` always run.
+Steps 8 and 11 need `--baseline`.
+
+Without `--commit` the commit is made on a detached HEAD and W is put back at the base,
+detached and clean, whatever happened. With it the commit stays on BRANCH with the trailer,
+and when every step ran and nothing differs, the amendment's `<CENSUS>` line becomes the
+census's table in a second commit. A `--commit` run cannot be resumed on its own commit
+(remove the branch and put W back first).
+
+`O` gets `<nn>-<step>.txt` whole, `proof.json`, `page.txt` (also printed: at most 30 lines),
+`pid` and `DONE` (for `slice-kit wait --file O/DONE`). Exit 0 all as expected, 3 something
+differs, 1 a MUST failed, 2 refused (nothing done). It never pushes or merges.
 
 ## The hard findings
 

@@ -7,6 +7,27 @@ folder. Where your brief says otherwise, the brief wins. Words are in
 `slice-kit <subcommand>` ([`../slice-kit.md`](../slice-kit.md)). A slice is numbered by work
 order (ADR-0074): plan, build, pre-review, review, fixes, verification.
 
+## Every launch
+
+A launch prompt names its brief and nothing else; these hold for every agent.
+
+- Repo commands by `uv run --offline`; a throwaway script runs by the one shared Python
+  (below), which has no numpy. No network.
+- Tests run under an empty HOME and cache. Never `git stash`, never `build-signals-index`,
+  never `deck-tune` on the real cache.
+- Look cards and rules up, never from memory. Read no result of a judged set.
+- One heavy process at a time. No `pgrep -f` wait loops; leave nothing running.
+- Hand back ONCE. The report OPENS with a block "FOR THE COORDINATOR" of at most 25 lines:
+  the verdict, the exact fixes, the figures, what is open.
+
+## A work order's proof (`slice-kit prove`)
+
+A work order's section 5 (the checks and their expected results) is its `proof.toml`
+(`slice-kit init --proof`; [`../slice-kit.md`](../slice-kit.md)). The PLANNER proves the
+diff with `slice-kit prove` in a free worktree; the COORDINATOR builds it with
+`slice-kit prove --commit`. A build AGENT is launched only where the order leaves work to be
+done by hand.
+
 ## Prove (before you hand back)
 
 - Lint, format, `uvx ty check src/` (from `mtg-utils`).

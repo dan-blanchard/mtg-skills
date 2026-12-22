@@ -241,7 +241,8 @@ Shared machinery (each the ONE place):
   --pool <the played pool> --against <baseline> --summary` (`docs/proof-kit.md`); `--board
   limited` on both for limited's figure.
 - A builder NEVER runs `proof-kit dump / baseline / adopt / cleanup`, scoring or CI.
-- `slice-kit` (`docs/slice-kit.md`): `card`, `sample`, `values`, `census`, `mutate`,
+- `slice-kit` (`docs/slice-kit.md`): `prove` (`_slice_kit/prove.py`: a work order's
+  `proof.toml`, its checks and build in one command), `card`, `sample`, `values`, `census`, `mutate`,
   `pre-review` (the coordinator's, before a review), `repin`, `tune-diff`, `rebase` (replay on
   main, keeping both sides of a backlog conflict), `tokens`, `merge-text`, `merge` (the guarded merge), `measure`. The merge
   gate (`proof-kit gate`) and what follows a merge (`proof-kit land`) are the coordinator's.
