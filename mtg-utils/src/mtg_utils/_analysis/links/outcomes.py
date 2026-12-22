@@ -274,7 +274,7 @@ def combine[L: Branched](
     value: float,
     together: Callable[[list[float]], float] = add,
     reads_its_own_doing: Callable[[L], bool] = _never,
-    found: Callable[[L], bool] = _never,
+    found: Callable[[L], float] = _never,
     reads_its_share: Callable[[L], bool] = _never,
     opponents: int | None = None,
     depth: int = 0,
@@ -323,7 +323,7 @@ def _group[L: Branched](
     value: float,
     together: Callable[[list[float]], float],
     reads_its_own_doing: Callable[[L], bool],
-    found: Callable[[L], bool],
+    found: Callable[[L], float],
     reads_its_share: Callable[[L], bool],
     opponents: int | None,
     depth: int,
@@ -333,7 +333,8 @@ def _group[L: Branched](
     free option the better arm (:func:`free_decline`); an "instead",
     "otherwise" or "if you don't" its two arms added, the links of an arm
     that share an :func:`arm_chance` combined and then taken at it, and an
-    "if you don't" after a link read as found that link's arm alone; a die's
+    "if you don't" after a link read as found that link's arm alone (after one
+    found by chance, its own arm as often as that misses); a die's
     rows, a coin flip's win and loss and a mode chosen at random added, each
     arm at its links' :func:`arm_chance` (at none again where its links read
     their share themselves, ``reads_its_share``), times the draws
@@ -358,8 +359,11 @@ def _group[L: Branched](
     head = next(iter(heads.values()))
     if head.kind in CONDITIONED:
         rest = arms.get("rest", [])
-        if head.kind == "if_not" and any(found(link) for _got, link in rest):
-            return inner(rest)
+        finds = max((float(found(link)) for _got, link in rest), default=0.0)
+        if head.kind == "if_not" and finds:
+            # as often as the card was not there: never, where it is read as found
+            missed = (1 - finds) / arm_value(head, value)
+            return inner(rest) + missed * inner(arms.get("taken", []))
         if free_decline(head):
             # the controller's own choice of outcome: the best for the thing
             # counted, each arm whole (an arm with no link worth nothing)

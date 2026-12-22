@@ -101,6 +101,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     milled_set,
     once_with_its_removal,
     permission_play_limit,
+    power_threshold_preds,
     replacement_event_tag,
     static_mode_tag,
     tag_of,
@@ -712,6 +713,10 @@ class DrawLink:
     #: Whose graveyard such a cast may take its card from, by the typed filter:
     #: ``yours``, ``theirs``, or ``every`` ("from a graveyard"); ``""`` elsewhere.
     grave: str = ""
+    #: Which cards of it the card is one of, as ``data/graveyard_counts.json`` counts a
+    #: graveyard (``creature``, ``permanent``, ``noncreature``, ``all``): ``spells``
+    #: (instants and sorceries) for any other filter and for a cast from one.
+    grave_kind: str = "spells"
     #: ``play`` (a land or a spell) or ``cast`` (a spell only, no land).
     play_mode: str = ""
     #: Whether a play is limited to cards a filter names (Mystic Forge's
@@ -886,9 +891,12 @@ class DrawLink:
     #: For a card taken into a hand from the cards the same instruction just milled
     #: ("mill three cards. You may put a land card from among them into your hand",
     #: ``reads.milled_set``): how many were milled, ``None`` where the text gives no
-    #: number, 0 for every other link. Which of them it may take is
-    #: ``takes_filter``.
+    #: number, 0 for every other link. Which of them it may take is :attr:`takes`.
     milled: int | None = 0
+    #: For a card kept from the cards looked at or just milled: which of them it may
+    #: be, one tuple an arm of the text's choice, an arm's words asked together
+    #: (:func:`take_arms`); ``()`` where any card may be kept.
+    takes: tuple[tuple[str, ...], ...] = ()
     #: Whether a search puts the cards it finds on top of its searcher's
     #: library (a ``PutAtLibraryPosition`` at ``Top`` of the found cards:
     #: Vampiric Tutor), not third from the top (Long-Term Plans) nor a put of
@@ -1598,6 +1606,9 @@ def _filters(link: DrawLink) -> int | None:
         return 1 if link.to_top else None
     if link.hand:
         return None
+    if link.looked is not None and link.verb.startswith("ChangeZone"):
+        # the look's own link counts the cards seen (:func:`_of_a_dig`)
+        return 0
     if link.looked is not None or link.verb in _LOOKS:
         # a look: what was seen beyond what is kept, where both are known (a
         # dig of X, a pile split another player decides, name none)
@@ -1793,20 +1804,96 @@ def _one_core_type(arm: object) -> str:
     return core[0]
 
 
-def milled_filter(filt: object) -> tuple[str, ...]:
-    """:attr:`DrawLink.takes_filter` of a card taken from the cards just milled: the
-    words :func:`takes_filter` reads, and any core types beside them as one word
-    ("an artifact, creature, or land card": ``types:Artifact|Creature|Land``). An arm
-    that names a subtype is left out of a choice whose other arms are read ("an
-    instant, sorcery, or Faerie card": a floor)."""
-    either = tag_of(filt) == "Or"
-    arms = (
-        [_one_core_type(arm) for arm in list_field(filt, "filters")] if either else []
-    )
-    core = _one_core_type(filt) if not either else "|".join(filter(None, arms))
-    if core and core not in _TAKES_TYPES and core != "Card":
-        return (TAKES_TYPES + core,)
-    return takes_filter(filt)
+#: An arm's word that names subtypes, one the choice of several ("a Dwarf or Equipment
+#: card": ``kinds:Dwarf|Equipment``), and one that bounds the power (``power:LE:2``).
+TAKES_KINDS = "kinds:"
+TAKES_POWER = "power:"
+UNREAD = "unread"
+
+#: The instructions a kept card is moved to a hand by: the look itself, or the
+#: instruction after it (:func:`_of_a_dig`).
+LOOK_VERBS = ("Dig", "ChangeZone", "ChangeZoneAll")
+#: :attr:`DrawLink.counts` of a look at as many cards as you have lands.
+LANDS_LOOKED = "lands"
+
+
+def _type_word(entry: object) -> str:
+    """One entry of a filter's ``type_filters`` as an arm's word, ``""`` for "card"."""
+    if isinstance(entry, str):
+        return "" if entry == "Card" else _TAKES_TYPES.get(entry, TAKES_TYPES + entry)
+    inner = getattr(entry, "inner", None)
+    choice = inner if isinstance(inner, list) else [entry]
+    core = [one for one in choice if isinstance(one, str)]
+    kinds = [
+        str(getattr(one, "inner", ""))
+        for one in choice
+        if getattr(one, "key", "") == "Subtype"
+    ]
+    if len(core) == len(choice):
+        return TAKES_TYPES + "|".join(core)
+    if len(kinds) == len(choice):
+        return TAKES_KINDS + "|".join(sorted(kinds))
+    return UNREAD
+
+
+def _arm_words(filt: object) -> tuple[str, ...]:
+    """What one arm of a card filter asks of a card, every word together ("an artifact
+    creature card": both): :func:`takes_filter`'s words, subtypes and a bound on the
+    power beside them; ``unread`` for any other term."""
+    if tag_of(filt) != "Typed":
+        return (UNREAD,)
+    entries = list_field(filt, "type_filters")
+    names = [one for one in entries if getattr(one, "key", "") != "Non"]
+    non = filter_non_types(filt)
+    out = [_type_word(one) for one in names]
+    out += [_TAKES_NON.get(word, UNREAD) for word in non]
+    ceiling = filter_mana_value_ceiling(filt)
+    powers = [
+        f"{TAKES_POWER}{comparator}:{value}"
+        for stat, comparator, value in power_threshold_preds(filt)
+        if stat == "Power"
+    ]
+    out += powers
+    if ceiling is not None:
+        out.append(f"mv<={ceiling}")
+    read = len(powers) + (ceiling is not None)
+    if len(names) + len(non) != len(entries) or read != len(
+        list_field(filt, "properties")
+    ):
+        out.append(UNREAD)
+    return tuple(dict.fromkeys(filter(None, out)))
+
+
+def take_arms(filt: object) -> tuple[tuple[str, ...], ...]:
+    """:attr:`DrawLink.takes`: the arms of the filter a card is kept by, from the cards
+    looked at or just milled ("an instant, sorcery, or Dragon card"), a card of any arm
+    being one it may take. Bare core types are one arm and bare subtypes another, so
+    that a card of two of them is counted once; ``()`` where any card may be kept."""
+    if filt in (None, MISSING) or tag_of(filt) == "Any":
+        return ()
+    either = list_field(filt, "filters") if tag_of(filt) == "Or" else [filt]
+    arms = [_arm_words(one) for one in either]
+    if not all(arms):
+        return ()
+    types: list[str] = []
+    kinds: list[str] = []
+    apart: list[tuple[str, ...]] = []
+    for arm in arms:
+        word = arm[0] if len(arm) == 1 else ""
+        if word == "creature":
+            types.append("Creature")
+        elif word.startswith(TAKES_TYPES):
+            types += word.removeprefix(TAKES_TYPES).split("|")
+        elif word.startswith(TAKES_KINDS):
+            kinds += word.removeprefix(TAKES_KINDS).split("|")
+        else:
+            apart.append(arm)
+    if types:
+        one = types == ["Creature"]
+        apart.append(("creature" if one else TAKES_TYPES + "|".join(types),))
+    if kinds:
+        apart.append((TAKES_KINDS + "|".join(sorted(set(kinds))),))
+    return tuple(apart)
 
 
 def takes_filter(filt: object) -> tuple[str, ...]:
@@ -2131,7 +2218,7 @@ def _step_links(
     elif tag in ("ChangeZone", "ChangeZoneAll"):
         link = _move_link(read, at, hands)
         if link is not None:
-            yield link
+            yield _of_a_dig(read, at, link)
     elif tag == "Dig":
         link = _dig_link(read, at, hands, used)
         if link is not None:
@@ -2904,7 +2991,7 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     facts["from_zone"] = zone
     if mill is not None:
         facts["milled"] = count_amount(getattr(mill, "count", None))[0]
-        facts["takes_filter"] = milled_filter(getattr(target, "filter", None))
+        facts["takes"] = take_arms(getattr(target, "filter", None))
     return DrawLink(
         whose=whose,
         amount=amount,
@@ -2913,6 +3000,55 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
         up_to=kind == "up_to",
         **facts,
     )
+
+
+def _your_lands(count: object) -> bool:
+    """Whether a count is "the number of lands you control"."""
+    qty = getattr(count, "qty", None)
+    filt = getattr(qty, "filter", None)
+    return (
+        tag_of(qty) == "ObjectCount"
+        and getattr(filt, "controller", None) == "You"
+        and list_field(filt, "type_filters") == ["Land"]
+    )
+
+
+def _of_a_dig(read: _Read, at: int, link: DrawLink) -> DrawLink:
+    """A put into a hand of the cards an earlier look of the same body set aside
+    ("you may reveal a creature card ... If you don't put it onto the battlefield, put
+    it into your hand": Break Out; "put all creature cards revealed this way into your
+    hand": Zimone's Experiment): the look's cards and its kind, so that the card is
+    found as often as the kind is there (the ruling G596 (2)); else ``link``."""
+    step = read.steps[at]
+    target = getattr(step.node, "target", None)
+    named = tag_of(target)
+    if link.route != "to_hand" or named not in (
+        "ParentTarget",
+        "TrackedSet",
+        "TrackedSetFiltered",
+    ):
+        return link
+    dig = next(
+        (
+            s.node
+            for s in reversed(read.steps[:at])
+            if _together(s, step)
+            and tag_of(s.node) == "Dig"
+            and getattr(s.node, "destination", None) is None
+        ),
+        None,
+    )
+    if dig is None:
+        return link
+    keep = getattr(dig, "keep_count", None)
+    looked = count_amount(getattr(dig, "count", None))[0]
+    arms = take_arms(
+        getattr(target if named == "TrackedSetFiltered" else dig, "filter", None)
+    )
+    # a look that keeps none hands the choice to the next instruction: nothing read
+    if not arms or looked is None or not isinstance(keep, int) or keep < 1:
+        return link
+    return replace(link, amount=keep, amount_kind="fixed", looked=looked, takes=arms)
 
 
 def _dig_link(read: _Read, at: int, hands: _Hands, used: set[int]) -> DrawLink | None:
@@ -2941,8 +3077,9 @@ def _dig_link(read: _Read, at: int, hands: _Hands, used: set[int]) -> DrawLink |
             whose=whose,
             amount=kept,
             amount_kind=kept_kind,
-            counts="",
+            counts=LANDS_LOOKED if _your_lands(getattr(node, "count", None)) else "",
             looked=looked,
+            takes=take_arms(getattr(node, "filter", None)),
             up_to=getattr(node, "up_to", False) is True,
             **facts,
         )
@@ -3119,6 +3256,59 @@ def _bound(filt: object) -> int | None:
     return None
 
 
+#: What a card set aside from a graveyard is, by the types its filter asks for, as
+#: ``data/graveyard_counts.json`` counts a graveyard.
+_STOCKS = {
+    ("Card",): "all",
+    ("Creature",): "creature",
+    ("Permanent",): "permanent",
+    ("Card", "Creature", "Land"): "noncreature",
+}
+
+
+def _stock_of(filt: object) -> str:
+    """The counted kind of graveyard card ``filt`` admits (:data:`_STOCKS`), its
+    "noncreature" and "nonland" beside its types; ``spells`` for any other filter (a
+    floor for "Equipment, instant, or sorcery": Thor, God of Thunder)."""
+    entries = list_field(filt, "type_filters")
+    non = filter_non_types(filt)
+    names = [one for one in entries if isinstance(one, str)]
+    if len(names) + len(non) != len(entries) or (non and names != ["Card"]):
+        return "spells"
+    return _STOCKS.get((*names, *sorted(non)), "spells")
+
+
+def _just_set_aside(read: _Read, at: int) -> tuple[str, int, str, str] | None:
+    """Where a permission's card came from when the instruction right before it took it
+    from nowhere a library's exile does: one card exiled from your graveyard
+    ("exile target noncreature, nonland card from your graveyard. Until the end of your
+    next turn, you may cast that card": Practiced Scrollsmith) or the cards just milled
+    ("mill a card. You may play that card this turn": Tablet of Discovery; CR 701.17c),
+    as its zone, how many, whose graveyard and which of its cards (:func:`_stock_of`);
+    ``None`` for any other card, an opponent's and a permanent's among them."""
+    node = read.steps[at].node
+    before = read.steps[at - 1] if at else None
+    if (
+        before is None
+        or before.body != read.steps[at].body
+        or tag_of(node) != "GrantCastingPermission"
+        or tag_of(getattr(node, "target", None)) not in _SET_ASIDE
+    ):
+        return None
+    target = getattr(before.node, "target", None)
+    if tag_of(before.node) == "Mill" and tag_of(target) == "Controller":
+        count = count_amount(getattr(before.node, "count", None))[0]
+        return ("Library", count, "", "spells") if count else None
+    if (
+        tag_of(before.node) == "ChangeZone"
+        and getattr(before.node, "destination", None) == "Exile"
+        and _zone_of(target) == "Graveyard"
+        and _graveyard_of(target) == "yours"
+    ):
+        return ("Graveyard", 1, "yours", _stock_of(target))
+    return None
+
+
 def _play_link(read: _Read, at: int) -> DrawLink | None:
     """A permission to play cards an earlier instruction of the same body took
     off the top of a library (impulse: ``ExileTop`` then ``PlayFromExile`` or
@@ -3127,13 +3317,14 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
     the cards that can be played, not the cards exiled: where only some can
     (:func:`_plays_at_most`), those, the cards exiled being ``looked``, as a
     dig's keep. A play of cards from a hand is no link, nor one from a graveyard but
-    :func:`_spell_from_a_graveyard`'s (the rest the card's own reuse, or not this
-    family)."""
+    :func:`_spell_from_a_graveyard`'s and :func:`_just_set_aside`'s (the rest the
+    card's own reuse, or not this family)."""
     step = read.steps[at]
     node = step.node
     tag = tag_of(node) or ""
     target = getattr(node, "target", None)
     earlier = _from_library_before(read.steps, at)
+    aside = _just_set_aside(read, at) if earlier is None else None
     zone = _zone_of(target)
     if tag == "FreeCastFromZones":
         zones = [str(z) for z in list_field(node, "zones")]
@@ -3151,6 +3342,8 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
         )
     ):
         zone = "Exile"
+    elif aside is not None:
+        zone = aside[0]
     elif zone not in ("Exile", "Library") and not _spell_from_a_graveyard(node):
         return None
     amount: int | None = None
@@ -3233,7 +3426,9 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
         window, free, mode = "resolving", True, "cast"
         n = getattr(node, "count", None)
         amount, kind = (n, "fixed") if isinstance(n, int) else (None, "unknown")
-    if zone == "Graveyard":
+    if aside is not None:
+        amount, kind = aside[1], "fixed"
+    elif zone == "Graveyard":
         amount, kind = 1, "fixed"
     elif earlier is None and tag != "FreeCastFromZones":
         kind = "counted"
@@ -3247,11 +3442,16 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
         looked=looked,
         window=window,
         free=free,
-        at_most=_bound(target) if zone == "Graveyard" else None,
+        at_most=_bound(target) if zone == "Graveyard" and aside is None else None,
         open_bound=zone == "Graveyard"
         and _bound(target) is None
         and "Cmc" in {tag_of(p) for p in list_field(target, "properties")},
-        grave=_graveyard_of(target) if zone == "Graveyard" else "",
+        grave=aside[2]
+        if aside is not None
+        else _graveyard_of(target)
+        if zone == "Graveyard"
+        else "",
+        grave_kind=aside[3] if aside is not None else "spells",
         play_mode=mode,
         source=source,
         narrowed=narrowed,

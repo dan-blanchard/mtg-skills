@@ -1514,8 +1514,8 @@ NUMBERS_OWN_CONDITIONS: Mapping[str, NumbersOwnCondition] = {
     ),
     "found dig": NumbersOwnCondition(
         "outcomes.combine",
-        "an 'if you don't' after a dig's keep (draw_impact._found_dig)",
-        "the dig's keep read as found: its 'if you don't' arm gives nothing",
+        "an 'if you don't' after a dig's or a milled take (draw_impact._finds)",
+        "as often as no card of its kind was there; nothing after one read as found",
     ),
     "the smaller outcome": NumbersOwnCondition(
         "outcomes.combine",

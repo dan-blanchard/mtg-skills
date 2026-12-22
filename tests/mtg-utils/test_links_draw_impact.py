@@ -580,14 +580,13 @@ def test_an_if_you_dont_after_a_dig_reads_the_dig_as_found(board):
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
-def test_an_if_you_dont_after_a_typed_dig_gives_nothing(board):
+def test_a_land_among_four_and_an_if_you_dont_after_it(board):
     """Contagious Vorrac's enters trigger: "look at the top four … You may
     reveal a land card from among them and put it into your hand … If you
-    didn't put a card into your hand this way, proliferate": the land taken
-    as found (fix G; not at the rest of the condition value), one card and
-    three filtered at the delivered share a cast of the 3-drop:
-    (1 + 3 x 0.25) x 0.95 x 0.8372 = 1.3918."""
-    hand = (1 + 3 * QUARTER) * DELIVERED * _cast(3, board, "creature")
+    didn't put a card into your hand this way, proliferate": a land is among the four
+    1 - 0.575 ** 4 = 0.891 of the time (the ruling G576, which ends fix G's "found"),
+    three filtered beside it, at the delivered share a cast of the 3-drop."""
+    hand = (1 - 0.575**4 + 3 * QUARTER) * DELIVERED * _cast(3, board, "creature")
     assert _gained("Contagious Vorrac", board) == pytest.approx(hand, rel=WITHIN)
 
 

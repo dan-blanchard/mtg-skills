@@ -4959,10 +4959,7 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   and reads the smaller outcome; a council's dilemma vote (each vote has its
   effect: Tivit, Seller of Secrets) has no arms and reads each choice once; an "if cast from a
   graveyard" "instead" reads the one condition value 0.70, which a cast from the hand never meets
-  (From Father to Son, Plunder the Trollshaws, Increasing Ambition, Secrets of the Key); a
-  typed dig is read as a certain hit, so an "if you don't" after it gives nothing (fix G;
-  Contagious Vorrac, Blossom Prancer, Adventure Awaits, Rosecot Knight, Pulsar Squadron Ace,
-  Inscribed Tablet): its hit rate from the deck is the next slice's; a one-card look whose
+  (From Father to Son, Plunder the Trollshaws, Increasing Ambition, Secrets of the Key); a one-card look whose
   type check phase writes on the put ("If it's a Zombie card, you may … put it into your
   hand. If you don't put the card into your hand" — Archghoul of Thraben, Cabaretti
   Ascendancy, Gathering Stone, Territory Culler) still weighs the keep by the rest of
@@ -7981,9 +7978,8 @@ from Open)**
   - Fractal Tender: its counters are read on 0.49 tokens (one use, held back) where the token count says 1.13 are made: the
     counters LOW by about 2.3 times.
 - From the same slice: phase drops the number of "up to two" cards taken from the milled ones (Silvan Rally, Rickety Gazebo,
-  Smuggler's Surprise: one read) and Rosheen's "with {X} in its mana cost" (any card read); a typed look at the top cards is still
-  read as found (`draw_impact._found_dig`), where a mill that takes a land now reads the chance one is there: the same chance fits it; the
-  arm "if you can't / if you don't" beside a take reads the one condition value, not the rest of that chance (Patient Naturalist).
+  Smuggler's Surprise: one read) and Rosheen's "with {X} in its mana cost" (any card read); the
+  life, counters or token of an "if you can't / if you don't" beside a take read the one condition value, not the rest of that chance (cards drawn there read the rest since `cards-later`) (Patient Naturalist).
 - A face phase has no record for (every aftermath second half; 12 in the played pool) is unread with no word; only Consign //
   Oblivion has one. A card-level word by that shape would open the other 11.
 - An emblem beside a counted effect in one ability (about 50 pool cards) is silent; only Tamiyo, Field Researcher is open.
@@ -8014,3 +8010,10 @@ from Open)**
 - **Made tokens, before the refit:** a token whose size no count gives reads 0 points and its line is open (Miming
   Slime and 18 more, .18% of play): size them. Two copies with haste that carry their own "sacrifice this token"
   (Electroduplicate, Chandra, Flameshaper) still read as staying.
+- **Cards for later, the rest** (slice `cards-later`): a static that lets you cast from your graveyard (18 cards, 0.05% of limited's play: Icetill Explorer, Lurrus,
+  Muldrotha, Leonardo) and "until end of turn, you may cast ... from your graveyard" (Osteomancer Adept, Zul Ashur, Yue) have no number: cards gained a turn it is out, at most what
+  the graveyard holds; a card of an OPPONENT's graveyard (Hama, the Bloodbender); a permanent of yours exiled to be cast again (Norin) and airbend (a leave fact, G565); Swift
+  Reckoning's "as though it had flash" is parsed as a cast from another zone; Fertilid's Favor's land found by a TARGET player is the mana family's; the mana a free cast
+  saves (CG.2) is information, not yet mana that had a use; a kind no share says (a colour, "historic", a chosen type) or that phase loses (You Meet in a Tavern: `SelfRef` for
+  "any number of creature cards") has no number (Explore the Vastlands, whose look phase types as keeping none and its kind as `ParentTarget`, is still certain); a split look's own `select` link counts one filtered card more than the same look in one instruction;
+  "a creature card and/or a land card" keeps one where the text keeps two (In the Presence of Ages); the filtered cards of a look that misses count one too few.

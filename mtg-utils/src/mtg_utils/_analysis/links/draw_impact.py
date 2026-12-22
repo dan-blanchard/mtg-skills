@@ -62,12 +62,18 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import card_kinds as ck
+from mtg_utils._analysis.links import having
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.creature_body import GRAVE, back_is_creature
 from mtg_utils._analysis.links.deaths import EXERTED, wait_skipped_by
 from mtg_utils._analysis.links.draws import (
     DIGITAL_TO_HAND,
+    LANDS_LOOKED,
+    LOOK_VERBS,
+    TAKES_KINDS,
+    TAKES_POWER,
     TAKES_TYPES,
+    UNREAD,
     DrawLink,
     card_draw_links,
 )
@@ -392,8 +398,11 @@ def link_cards(
         gained = _amount(link, turn, note) * _window_share(link, note)
         if link.from_zone == "Graveyard":
             _note(note, CAST_FROM_GRAVE)
-    elif link.milled != 0:
-        gained = _amount(link, turn, note) * milled_share(link, note)
+    elif link.milled != 0 or _by_chance(link):
+        gained = cards_kept(link, turn, note)
+        if _by_chance(link) and link.amount is None:
+            # "any number" of a kind: the cards seen and not kept (G596 (1))
+            filtered = max((link.looked or 0) - gained, 0.0)
     else:
         if link.verb in DIGITAL_TO_HAND:
             # a seek, a conjure or a draft into your hand: a card gained, as
@@ -436,24 +445,98 @@ def _deck_share(words: tuple[str, ...]) -> float | None:
     return land * takes(frozenset({ck.LAND}), 0) + (1 - land) * ck.played(takes)
 
 
+def _arm_share(words: tuple[str, ...]) -> float | None:
+    """The share of a deck's cards one arm of a take admits
+    (:func:`draws._arm_words`): :func:`_deck_share` of its types and mana value; a
+    subtype's share of the decks of the sets that play it (``data/kinds_in_decks.json``;
+    a basic land type's of the lands of a deck that plays it), a mana value cutting the
+    spells alone (a land's is 0, CR 202.3a); a bound on the power by the share of a
+    deck's creature cards inside it. ``None`` where nothing of the arm is read."""
+    kinds = [w for w in words if w.startswith(TAKES_KINDS)]
+    powers = [w for w in words if w.startswith(TAKES_POWER)]
+    rest = tuple(w for w in words if w not in {*kinds, *powers, UNREAD})
+    if not kinds and not powers and not rest:
+        return None
+    share = _deck_share(rest)
+    if share is None:
+        return None
+    if kinds:
+        land = float(_figure("stated", "hand_land_share", "value"))
+        spells = (*rest, "nonland")
+        whole = _deck_share(tuple(w for w in spells if not w.startswith("mv<=")))
+        cut = (_deck_share(spells) or 0.0) / whole if whole else 1.0
+        named = ck.of_spells(kinds[0]) * (1 - land) * cut
+        share = ck.of_lands(kinds[0]) * land + named
+    for word in powers:
+        share *= ck.of_power(word)
+    return share
+
+
+def take_share(link: DrawLink) -> float | None:
+    """The share of a deck's cards ``link`` may keep of the cards it looked at or the
+    same line milled: its arms' (``DrawLink.takes``) added. A look drops a term nothing
+    reads and keeps the rest of its arm (high); a milled take leaves such an arm out and
+    is unsized where no arm is left (:data:`MILLED_KIND`)."""
+    arms = [a for a in link.takes if not (link.milled != 0 and UNREAD in a)]
+    read = [got for a in arms if (got := _arm_share(a)) is not None]
+    if not link.takes:
+        return 1.0
+    return min(1.0, sum(read)) if read else None
+
+
 def milled_word(link: DrawLink) -> str:
-    """Why a take from the milled cards has no number (:data:`MILLED_X`,
-    :data:`MILLED_KIND`), ``""`` where it has one or is no such take."""
+    """Why a take from the milled cards or the cards looked at has no number
+    (:data:`MILLED_X`, :data:`MILLED_KIND`, :data:`LOOKED_KIND`, :data:`LOOKED_X`),
+    ``""`` where it has one or is no such take."""
     if link.milled is None:
         return MILLED_X
-    unread = link.milled and _deck_share(link.takes_filter) is None
-    return MILLED_KIND if unread else ""
+    if link.milled:
+        return MILLED_KIND if take_share(link) is None else ""
+    if link.route != "to_hand" or link.verb not in LOOK_VERBS or not link.takes:
+        return ""
+    if all(set(arm) == {UNREAD} for arm in link.takes):
+        return LOOKED_KIND
+    if link.looked is None and link.counts != LANDS_LOOKED:
+        return LOOKED_X
+    return ""
 
 
-def milled_share(link: DrawLink, note: Note = None) -> float:
-    """The chance that one of the ``link.milled`` cards is of the kind the take asks
-    for (row MT.1): ``1 - (1 - s) ** n``, as :func:`cards_lost` reads a revealed hand,
-    with s the kind's share of a deck (:func:`_deck_share`)."""
-    share = _deck_share(link.takes_filter)
-    if not link.milled or share is None:
+def _by_chance(link: DrawLink) -> bool:
+    """Whether a look keeps only a card of a kind its deck holds a counted share of (a
+    ``Dig`` with a filter: Ingenious Smith's artifact card among four). "Any number" of
+    a kind with a term nothing reads (Glacial Revelation's snow) is not."""
+    whole = link.amount is not None or not any(UNREAD in arm for arm in link.takes)
+    return bool(
+        whole
+        and link.route == "to_hand"
+        and link.verb in LOOK_VERBS
+        and (link.looked or link.counts == LANDS_LOOKED)
+        and link.takes
+        and take_share(link) is not None
+    )
+
+
+def cards_kept(link: DrawLink, turn: int = 1, note: Note = None) -> float:
+    """The cards of the kind it may keep that ``link`` finds among the N looked at (row
+    LK.1) or milled (row MT.1), as many as it may keep: the sum over j up to that many
+    of the chance that j or more of the N are there, which for one card is
+    ``1 - (1 - s) ** n``, with s the kind's share of a deck (:func:`take_share`). A
+    look at as many cards as you have lands (Seismic Sense) is weighed over the lands
+    you have on own turn ``turn``."""
+    share = take_share(link)
+    n = link.milled or link.looked
+    seen = ((n, 1.0),) if n else ()
+    if not n and link.counts == LANDS_LOOKED:
+        seen = having.lands_out(turn)
+    if not seen or share is None:
         return 0.0
-    _note(note, MILLED_TAKE)
-    return qp.factor(qp.row(MILLED_ROW)) * (1 - (1 - share) ** link.milled)
+    _note(note, MILLED_TAKE if link.milled else LOOKED_TAKE)
+    row = qp.row(MILLED_ROW if link.milled else LOOKED_ROW)
+    return qp.factor(row) * sum(
+        weight * having.tail(n, share, j + 1)
+        for n, weight in seen
+        for j in range(n if link.amount is None else min(link.amount, n))
+    )
 
 
 def _off_the_top(link: DrawLink) -> bool:
@@ -472,26 +555,38 @@ def _reads_its_own_doing(link: DrawLink) -> bool:
     doing it asks about at its own value (``outcomes.weighed``): one another
     player decides, a play at its window's share (Bane, Lord of Darkness's
     "target opponent may have you draw a card. If they don't, …") and a
-    dig's keep (:func:`_found_dig`), and a card taken from the milled cards at the
-    chance one is there (:func:`milled_share`). The controller's own optional link
-    reads no value of its own (the owner's ruling of 2026-12-02: a "you may" is no
-    condition), so it is weighed."""
+    dig's keep (:func:`_found_dig`), and a card kept from the cards looked at or
+    milled at the chance one is there (:func:`cards_kept`). The controller's own
+    optional link reads no value of its own (the owner's ruling of 2026-12-02: a "you
+    may" is no condition), so it is weighed."""
     return (
         link.opponent_decides
         or link.route == "play"
         or link.milled != 0
+        or _by_chance(link)
         or _found_dig(link)
     )
 
 
 def _found_dig(link: DrawLink) -> bool:
-    """Whether a link is a dig's keep to a hand (a ``Dig`` with the cards it
-    looked at, typed or not: Contagious Vorrac's "look at the top four …
-    You may reveal a land card from among them and put it into your hand"),
-    read as found, as every typed dig is read (the owner's ruling of
-    2026-12-02, fix G): an "if you don't" asking about it then gives
-    nothing; a typed dig's hit rate from the deck is the next slice's."""
-    return link.route == "to_hand" and link.verb == "Dig" and link.looked is not None
+    """Whether a link is a dig's keep to a hand that takes ANY card of those it looked
+    at (Impulse), or whose number or kind nothing reads: read as found, so that an
+    "if you don't" asking about it gives nothing. One that names a kind is read at the
+    chance that a card of it is there (:func:`_by_chance`; the ruling G576)."""
+    kept = link.route == "to_hand" and link.verb == "Dig" and link.looked is not None
+    return kept and not _by_chance(link)
+
+
+def _finds(link: DrawLink) -> float:
+    """The chance that a card kept from the cards looked at or milled is there, which an
+    "if you didn't put a card into your hand this way" (Adventure Awaits) asks about: 1
+    for one read as found (:func:`_found_dig`), 0 for any other link."""
+    if _found_dig(link):
+        return 1.0
+    if not link.milled and not _by_chance(link):
+        return 0.0
+    n = link.milled or link.looked or 0
+    return having.tail(n, take_share(link) or 0.0, 1)
 
 
 def _condition(note: Note) -> float:
@@ -840,7 +935,7 @@ def _found(link: DrawLink, board: Board, turn: int) -> float:
     graveyard, that the turn before left one there."""
     if link.route != "play" or link.from_zone != "Graveyard" or _off_the_top(link):
         return 1.0
-    return bp.buried_any(f"{GRAVE}{link.grave}:{_SPELLS}", board, turn - 1)
+    return bp.buried_any(f"{GRAVE}{link.grave}:{link.grave_kind}", board, turn - 1)
 
 
 def card_use_turns(
@@ -906,7 +1001,7 @@ def _by_unit(
                         value=value,
                         together=add,
                         reads_its_own_doing=_reads_its_own_doing,
-                        found=_found_dig,
+                        found=_finds,
                         opponents=board.opponents,
                     ),
                     pairs[0][1],
@@ -984,15 +1079,21 @@ _ELSEWHERE[LOST_READING] = QUICK
 MILLED_TAKE = "the quick pass's reading of a card taken from the cards just milled"
 _ELSEWHERE[MILLED_TAKE] = QUICK
 MILLED_ROW = "MT.1"
+#: Row LK.1: a card kept from the cards looked at, by the kind it has to be (G576).
+LOOKED_TAKE = "the quick pass's reading of a card kept from the cards looked at"
+_ELSEWHERE[LOOKED_TAKE] = QUICK
+LOOKED_ROW = "LK.1"
 MILLED_X = "unsized: a card taken from a counted number of milled cards"
 MILLED_KIND = "unsized: a kind of milled card the deck's composition does not hold"
+LOOKED_KIND = (
+    "unsized: a kind of card looked at that the deck's composition does not hold"
+)
+LOOKED_X = "unsized: a card of a kind kept from a counted number of cards looked at"
 
 #: The quick pass's reading of an instant or sorcery cast from a graveyard (row CG.1):
 #: a card gained, at the stated share of a card outside the hand that is played in time.
 CAST_FROM_GRAVE = "the quick pass's reading of a spell cast from a graveyard"
 _ELSEWHERE[CAST_FROM_GRAVE] = QUICK
-#: The graveyard count it asks: the kind of its cards.
-_SPELLS = "spells"
 #: Its word on a face no turning is counted for (G527 (3)).
 NO_TURNING = "unsized: a back that is no creature: no turning of it is counted"
 

@@ -83,3 +83,35 @@ __all__ = [
     "stands",
     "table",
 ]
+
+
+@cache
+def in_decks() -> Mapping[str, Any]:
+    """What a kind is of the decks that play it
+    (``impact/cards-later/kinds_in_decks.py`` writes it)."""
+    path = resources.files("mtg_utils.data").joinpath("kinds_in_decks.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def of_spells(word: str) -> float:
+    """The share of a deck's nonland cards that are of the subtypes ``word`` names
+    (``kinds:Dwarf|Equipment``), over the sets that play them; a kind none of the
+    counted sets plays reads the middle one of those they do; 0 for land types alone."""
+    names = word.partition(":")[2]
+    if set(names.split("|")) <= set(in_decks()["lands"]):
+        return 0.0
+    return float(in_decks()["spells"].get(names, in_decks()["unplayed"]))
+
+
+def of_power(word: str) -> float:
+    """The share of a deck's creature cards whose printed power is inside the bound
+    ``word`` names (``power:LE:3``): of the cards of a deck, never of the creatures on a
+    board (``having.creature_share``); 1 for a bound the file does not hold."""
+    return float(in_decks()["powers"].get(word.removeprefix("power:"), 1.0))
+
+
+def of_lands(word: str) -> float:
+    """The share of a deck's lands that are of the basic land types ``word`` names, over
+    the decks that play them."""
+    names = word.partition(":")[2].split("|")
+    return min(1.0, sum(in_decks()["lands"].get(one, 0.0) for one in names))

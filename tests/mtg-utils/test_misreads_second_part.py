@@ -35,15 +35,15 @@ def _taken(name: str):
 @pytest.mark.parametrize(
     ("name", "milled", "words"),
     [
-        ("Ainok Wayfarer", 3, ("types:Land",)),
-        ("Fallaji Archaeologist", 3, ("noncreature", "nonland")),
-        ("Cache Grab", 4, ("permanent",)),
-        ("Dredger's Insight", 4, ("types:Artifact|Creature|Land",)),
+        ("Ainok Wayfarer", 3, (("types:Land",),)),
+        ("Fallaji Archaeologist", 3, (("noncreature", "nonland"),)),
+        ("Cache Grab", 4, (("permanent",),)),
+        ("Dredger's Insight", 4, (("types:Artifact|Creature|Land",),)),
     ],
 )
 def test_a_card_taken_from_the_milled_cards(name, milled, words) -> None:
     (link,) = _taken(name)
-    assert (link.milled, link.takes_filter) == (milled, words)
+    assert (link.milled, link.takes) == (milled, words)
     assert (link.from_zone, link.whose, link.route) == ("Graveyard", "yours", "to_hand")
 
 
@@ -85,9 +85,11 @@ def test_a_milled_kind_is_its_share_of_the_deck() -> None:
 
 def test_two_types_on_one_arm_are_asked_together() -> None:
     """ "An artifact creature card or Vehicle card" (Szarekh, the Silent King) takes no
-    artifact and no creature of another kind: open, never an artifact OR a creature."""
+    artifact and no creature of another kind: an artifact creature is one card in
+    seventy, never an artifact OR a creature (0.38 of a deck)."""
     (link,) = _taken("Szarekh, the Silent King")
-    assert di.milled_word(link) == di.MILLED_KIND
+    assert link.takes == (("types:Artifact", "creature"), ("kinds:Vehicle",))
+    assert 0.01 < di.take_share(link) < 0.08
 
 
 def test_a_dig_is_no_milled_take() -> None:

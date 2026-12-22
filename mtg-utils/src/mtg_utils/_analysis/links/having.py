@@ -171,6 +171,11 @@ def counted(key: str, turn: int) -> tuple[tuple[int, float], ...]:
     return () if held is None else _apart(held)
 
 
+def lands_out(turn: int) -> tuple[tuple[int, float], ...]:
+    """How many lands you control on own turn ``turn``, as (number, share)."""
+    return _apart(list(cast("list[float]", _on(turn_counts()["lands"], turn))))
+
+
 @functools.cache
 def turn_counts() -> Mapping[str, Any]:
     """The pinned counts of your lands, your attackers, the kinds that enter and a
@@ -331,7 +336,7 @@ def _counted(view: str, kind: str, least: int, turn: int) -> float | None:
     return row[least - 1] if row else 0.0
 
 
-def _tail(n: int, share: float, least: int) -> float:
+def tail(n: int, share: float, least: int) -> float:
     """The chance that ``least`` or more of ``n`` creatures are of the kind."""
     return sum(
         math.comb(n, k) * share**k * (1 - share) ** (n - k)
@@ -378,7 +383,7 @@ def creatures(
         any_kind = board.untapped_others(needed, turn) if out else some
         return None if there is None else min(there, any_kind)
     return sum(
-        q * _tail(n - out, share, needed)
+        q * tail(n - out, share, needed)
         for n, q in board.spread("yours", turn, out=out)
     )
 

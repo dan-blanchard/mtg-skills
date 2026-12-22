@@ -191,7 +191,7 @@ Shared machinery (each the ONE place):
   `link_value`, `own_figures`, words `WORDS`; data `data/countered_share.json`; dispatched from
   `protection_impact.link_protected`. Ward (slice P5): `protection_impact.ward_drop`,
   `ward_inputs` (data `data/ward_share.json`), `shares` / `_stopped`.
-- A card taken from the milled cards (row MT.1): `draw_impact.milled_share`, `DrawLink.milled`; counters on the token just
+- A card kept from the cards looked at (row LK.1) or milled (row MT.1), by its kind: `DrawLink.takes` (`draws.take_arms`), `draw_impact.take_share`, `cards_kept`, `draws._of_a_dig` (the look's kind on a second instruction's put), `draw_impact.milled_word` (the looks with no number), `_finds` (an "if you didn't" after it); a subtype's share of its own sets' decks `card_kinds.of_spells` / `of_lands` (`data/kinds_in_decks.json`); a card the same line sets aside to play `draws._just_set_aside`; tests `tests/mtg-utils/test_links_cards_later.py`; `DrawLink.milled`; counters on the token just
   made (row BT.1): `boost_impact._on_token`, `BoostLink.on_made`.
 - What a deck plays, by kind (batch B7): `links/card_kinds.py` (`played`, `spell_share`, `stands`; limited
   alone), data `data/card_kinds.json`; read by `noncreature_impact._narrowed` (a fixed mana value, row B7.1),
