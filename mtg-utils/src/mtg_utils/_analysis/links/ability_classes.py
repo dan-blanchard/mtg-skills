@@ -548,6 +548,8 @@ ATTACH_CARRIED = "N19"
 ZERO_ANSWERS = frozenset(
     {
         bi.NO_CROSSING,
+        bi.BESTOWED_NO_MORE,
+        bi.HOST_REMOVED,
         bi.TOP_BAND,
         bi.REACH,
         ci.OWN_ARRIVAL_CAST_TURN,
@@ -669,7 +671,10 @@ KEYWORD_NO_VALUE = {
         for k in ("Bargain", "Casualty", "Replicate", "Gift", "Waterbend", "Teamwork")
     },
     **{norm(k): "N7" for k in ("Daybound", "Nightbound")},
-    **{norm(k): "N11" for k in ("Station", "Saddle", "StartYourEngines", "Storied")},
+    **{
+        norm(k): "N11"
+        for k in ("Station", "Saddle", "StartYourEngines", "Storied", "Bestow")
+    },
     norm("Devoid"): "N12",
     **{norm(k): "N13" for k in ("Partner", "Companion")},
 }
@@ -875,6 +880,12 @@ def _sorted_out(reading: list[dict], rules: Rules) -> list[dict]:
             )
         )
     ]
+    # the bestowed casting is compared whole, what the line grants in its stock: its 0
+    # answers for the unit on any board, as its sized figure does (G504 R3)
+    if any(
+        _zero_answer(lk) and lk["why"] == bi.BESTOWED_NO_MORE for lk in out
+    ) and not any(lk["state"] == "sized" for lk in out):
+        return [lk for lk in out if _zero_answer(lk)]
     if all(_zero_answer(lk) for lk in out):
         return out
     return [lk for lk in out if not _zero_answer(lk)]

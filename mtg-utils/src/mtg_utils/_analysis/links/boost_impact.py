@@ -120,6 +120,7 @@ from __future__ import annotations
 import functools
 import json
 import math
+import re
 from dataclasses import dataclass, replace
 from importlib.resources import files
 from typing import TYPE_CHECKING, Any, cast
@@ -134,6 +135,7 @@ from mtg_utils._analysis.links.boosts import (
     COUNTER,
     KICKED,
     MULTIPLIED,
+    NEXT_TURN,
     NO_ROW,
     PARKED_WORD,
     PROTECTION_WORD,
@@ -147,8 +149,13 @@ from mtg_utils._analysis.links.boosts import (
     folded_keywords,
     link_word,
 )
-from mtg_utils._analysis.links.creature_body import CreatureBody, card_body
-from mtg_utils._analysis.links.deaths import card_meets_narrowing
+from mtg_utils._analysis.links.cast_turn import _cost_value
+from mtg_utils._analysis.links.creature_body import (
+    CreatureBody,
+    _front_tree,
+    card_body,
+)
+from mtg_utils._analysis.links.deaths import card_leave_links, card_meets_narrowing
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     _face_colours,
@@ -173,7 +180,7 @@ from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Sequence
+    from collections.abc import Callable, Iterator, Mapping, Sequence
 
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
@@ -518,6 +525,13 @@ GROWTH_ROW = "B4.5"
 OUTGROWN_ROW = "B4.6"
 #: Batch B8: a condition that asks you to have a kind, and one creature of a kind.
 HAVING_ROW = "B8.1"
+#: A bestow card's better casting, and a loss of power on a creature of theirs (batch
+#: B4c): their rows in ``data/quick_pass.json``, and the two zero answers beside them.
+BESTOW_ROW, SHRINK_ROW = "B4.7", "B4.8"
+BESTOWED_NO_MORE = "bestowed it is worth no more than cast as a creature: 0 beside it"
+HOST_REMOVED = "a shrink on the creature the removal number counts: counted there"
+_BESTOW, _SPELL = "bestow", "spell"
+_MANA_ALONE = r"(\{[^}]*\})+"
 PICK_ROW = "B8.2"
 #: A Mount's attack trigger "while saddled", on the share of its attacks that are.
 SADDLED_ROW = "B8.3"
@@ -2741,6 +2755,184 @@ def levels_joined(link: BoostLink, kind: str, sized: list[Part]) -> Part:
     return qp.marked(part, qp.row(COUNT_ROW))
 
 
+# ── a bestowed casting and a shrink of theirs (batch B4c) ──────────────────────────
+
+
+def bestow_cost(card: dict) -> float | None:
+    """The mana value of the card's bestow cost (CR 702.103a), ``None`` for a card
+    without one and for a cost that asks more than mana."""
+    tree = _front_tree(card)
+    costs = [a.cost for a in tree.card_alt_costs if a.kind == _BESTOW] if tree else []
+    if len(costs) != 1 or not re.fullmatch(_MANA_ALONE, str(costs[0])):
+        return None
+    return _cost_value(str(costs[0]))
+
+
+def _castings(
+    card: dict, board: Board, statics: tuple[BoostLink, ...]
+) -> Iterator[tuple[int, float, float]]:
+    """(own turn, the card cast as a creature, the same card bestowed), points of win
+    chance each, a game there and a creature of yours to enchant. Bestowed: the Aura's
+    boost by the attached reading, then the printed body from the turn its bearer
+    leaves (CR 702.103f; gone as it resolves, CR 702.103e), a creature's stay each."""
+    on, body = bp.read_on(board), card_body(card)
+    turns = [t for t, reach in enumerate(on.reaches) if t and reach]
+    rents = {t: sum(r for *_x, r in bp.rents_on(body, on, t)) for t in turns}
+
+    def stays(since: int, value: float | None) -> dict[int, float]:
+        rows = from_turn(since, on, "creature", 0, value, 1 / on.reaches[since])
+        return {t: w for t, w in rows if w}
+
+    worth = {
+        since: sum(w * rents[t] for t, w in stays(since, printed_value(card)).items())
+        for since in turns
+    }
+    for cast_on in turns:
+        bearer = stays(cast_on, None)
+        there = {t: w * on.reaches[cast_on] / on.reaches[t] for t, w in bearer.items()}
+        # gone before it resolves (CR 702.103e) or later that turn: a creature too
+        there[cast_on - 1] = 1.0
+        after = sum(
+            max(there[t - 1] - there.get(t, 0.0), 0.0)
+            * worth[t]
+            * on.reaches[t]
+            / on.reaches[cast_on]
+            for t in turns
+            if t >= cast_on and t - 1 in there
+        )
+        boost = sum(_average(lk, cast_on, stocks=True) for lk in statics)
+        yield cast_on, worth[cast_on], boost + after
+
+
+def _bestowed(link: BoostLink, card: dict, board: Board) -> Part | None:
+    """A bestow card's attached static: what its bestowed casting is worth ABOVE its
+    creature casting (the body's own figure) on each own turn it is cast, where the
+    bestow cost fits your mana and you have a creature: the better of the two, never
+    both (decisions 156 and 167), never below 0. ``None`` where a side is unread."""
+    cost = bestow_cost(card)
+    statics = _bearer_statics(card)
+    if (
+        cost is None
+        or bp.unread(card_body(card))
+        or len({lk.unit for lk in statics}) != 1
+        or any(_static_word(lk) for lk in statics)
+    ):
+        return None
+    rows = dict(arrival_rows(card, board))
+    more = {
+        turn: max(0.0, bestowed - creature)
+        for turn, creature, bestowed in _castings(card, board, statics)
+    }
+    value = sum(
+        share
+        * _mana_fits(cost, board, turn)
+        * _count(board, turn)["p_at_least_1"]
+        * more.get(turn, 0.0)
+        for turn, share in rows.items()
+    )
+    if not value:
+        return Part(AURA, link.unit, link.ability, word=BESTOWED_NO_MORE)
+    part = Part(
+        AURA,
+        link.unit,
+        link.ability,
+        value=value,
+        status=STATED,
+        inputs=_inputs(board, AURA, tuple(rows.items()), [], link, once=True),
+        marks=_anthem_marks(link),
+    )
+    return qp.quick(part, qp.row(BESTOW_ROW))
+
+
+def _mana_fits(cost: float, board: Board, turn: int) -> float:
+    """The share of games whose mana on own turn ``turn`` pays ``cost``: the mean split
+    between the two whole amounts around it."""
+    mana = board.on_turn(board.your_mana, turn)
+    return sum(share for level, share in bp.split_levels(mana) if level >= cost)
+
+
+def _host_leaves(link: BoostLink, card: dict) -> bool:
+    """Whether an ability of the card's makes the creature it is attached to leave
+    (``DeathLink.on_host``): the removal number's creature."""
+    return link.held == ATTACHED and any(lk.on_host for lk in card_leave_links(card))
+
+
+def shrinks(link: BoostLink) -> bool:
+    """A fixed loss of POWER alone on creatures an opponent controls (or on any
+    creature you target: aimed at theirs), for a turn, a round or while the source
+    stays. A loss of toughness is the removal number's."""
+    return (
+        (link.power or 0) < 0
+        and not link.toughness
+        and link.amount == "fixed"
+        and (
+            link.side == "theirs"
+            or (link.side == "either" and link.targeted and link.delivery != _SPELL)
+        )
+        and link.who in ("one", GROUP)
+        and link.held in (TURN, NEXT_TURN, STATIC)
+        and not (link.granted or link.parked or link.option or link.narrowed)
+    )
+
+
+def _weaker(turn: int, lost: int) -> float:
+    """What a round of own turn ``turn`` is worth to its controller less for a creature
+    of theirs that has ``lost`` less power: the band step of the measured rent of a body
+    on their side, over the average creature's sizes. More than its power is no
+    matter (CR 510.1a: it deals none): the lowest band is the floor."""
+    cell = boost_inputs()["mix"]["board"][_turn_key(turn)]
+    total = 0.0
+    for fly in (_FLYING, _NEITHER):
+        for key, share in cell[fly].items():
+            size = _size_of(key)
+            after = size - lost
+            step = bp.rent("theirs", _kind(size, fly), turn) - bp.rent(
+                "theirs", _kind(after, fly), turn
+            )
+            total += float(share) * max(step, 0.0)
+    return total
+
+
+def _shrunk(link: BoostLink, card: dict, board: Board) -> Part:
+    """A shrink's worth to you, points of win chance: at each use, what the creature it
+    reaches is worth less to its controller (:func:`_weaker`) for as long as it lasts: a
+    whole round until your next turn or under a static, half until end of turn."""
+    noted: list[str] = []
+    kind = _kind_of_link(link, card)
+    when = holding(link, card, board) if link.conditional else None
+    if link.conditional and when is None:
+        return Part(kind, link.unit, link.ability, word=SHRINK_WORD)
+    rows, once = _profile(qp.lifted(link), card, board, noted, when)
+    row = qp.row(SHRINK_ROW)
+    before = [lk for lk in card_boost_links(card) if lk.unit == link.unit]
+    nth = 1 + (before.index(link) if link.others and link.who == "one" else 0)
+
+    def reached(turn: int) -> float:
+        there = board.at_least("theirs", nth, turn)
+        if link.who == "one":
+            return there
+        given = sum(n * s for n, s in board.spread("theirs", turn, out=True))
+        return board.opponents * there * given
+
+    value = sum(
+        uses_on * reached(turn) * _weaker(turn, -cast("int", link.power))
+        for turn, uses_on in rows
+        if uses_on
+    ) * (row["one_turn"] if link.held == TURN else 1)
+    if not value:
+        return Part(kind, link.unit, link.ability, word=NO_CROSSING)
+    part = Part(
+        kind,
+        link.unit,
+        link.ability,
+        value=value,
+        status=STATED,
+        inputs=_inputs(board, kind, rows, noted, link, once=once),
+        marks=(REACH_SHARE,),
+    )
+    return qp.quick(part, row)
+
+
 def _held_count(link: BoostLink) -> bool:
     """Whether the count is one of ``having``'s counted ones."""
     return link.counts.startswith((having.YOURS, having.BURIED))
@@ -2764,6 +2956,8 @@ def link_boosted(
         return _counted_part(link, card, board, when)
     if row := _grows(link, card, board):
         return _growth_part(link, card, board, row, when)
+    if shrinks(link):
+        return _shrunk(link, card, board)
     kind = _kind_of_link(link, card)
     if link.held == COUNTER and (loose := loose_pick(link, card, board)):
         easy, there, row = loose
@@ -2773,6 +2967,12 @@ def link_boosted(
     if (aimed := aimed_at(link)) is not None and not link.parked:
         return link_boosted(aimed, card, board, when)
     word = unsized_word(link, card)
+    if word == SHRINK_WORD and not link.toughness and _host_leaves(link, card):
+        return Part(kind, link.unit, link.ability, word=HOST_REMOVED)
+    if word == CREATURE_OR_ATTACHED and link.verb == _STATIC_VERB:
+        bestowed = _bestowed(link, card, board)
+        if bestowed is not None:
+            return bestowed
     if word == HASTE_GRANT and link.held == "static" and when is None:
         given = haste_part(link, card, board, kind)
         if given is not None:

@@ -192,6 +192,10 @@ _READ_WITHOUT_A_LINK = frozenset(
         "B8.1",
         # attackers, picks in a state, a haste on the arrival turn: read by id too
         *(f"B8.{i}" for i in range(5, 10)),
+        # a loss of power on a creature of theirs, found by id (``boost_impact.shrinks``)
+        "B4.8",
+        # the better of a bestow card's two castings, found by its word
+        "B4.7",
         # the body's evasion and untap rows, found by id (``body_presence``)
         *("B5b.1", "B5b.2", "B5b.3"),
     },

@@ -280,8 +280,9 @@ class Tricks:
 
 
 def one_turn(link: BoostLink) -> bool:
-    """Whether the link is a one-turn boost (this module's to read)."""
-    return link.held in ONE_TURN
+    """Whether the link is a one-turn boost (this module's to read): a loss of power on
+    a creature of theirs is the boost number's (``boost_impact.shrinks``)."""
+    return link.held in ONE_TURN and not bi.shrinks(link)
 
 
 def _measured(board: Board) -> bool:
