@@ -12,6 +12,9 @@ rulings G465 and G470).
   drawback of its own), each of 40 set-cards or more of the twelve sets but the drawbacks ("more to spend" stood in
   "extra effects" while it had 34; the first sweep brought it to 49), and a few kinds in none. OWED: a number of our own is known how to make, so it stands in no group: the extra cost, the earlier cast
   (convoke and kin), the worth of a creature put into play, and a back creature.
+- The owner LOCKED the seven groups on 2026-12-22, before anything was fitted (decision 171): Taps things down, Your own
+  graveyard, Limits the opponent, Gives you extra effects, More to spend, Bends the rules for you, Drawbacks. A kind found
+  later joins the group its effect fits and is shown to him.
 - A creature put into play is owed its body even where another link of the same line has a worth. An arrival is typed by
   what arrives: a card that returns transformed to a creature face, or is made a creature, is a creature arrival.
 - A back creature is owed whatever turns the card; where no line turns it by itself, the line that turns or defeats it

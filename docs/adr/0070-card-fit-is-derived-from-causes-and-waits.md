@@ -378,6 +378,12 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-22: [a card cast for more is two ways](0070/2026-12-22-a-card-cast-for-more-is-two-ways.md)
 - 2026-12-22: [clauses said in words phase knows](0070/2026-12-22-clauses-said-in-words-phase-knows.md)
 - 2026-12-22: [the long tail, second sweep: eight small classes of line](0070/2026-12-22-the-long-tail-second-sweep.md)
+- 2026-12-22: [one use, one payment](0070/2026-12-22-one-use-one-payment.md)
+- 2026-12-22: [on which turn a boost and an attack count](0070/2026-12-22-on-which-turn-a-boost-and-an-attack-count.md)
+- 2026-12-22: [what stands beside it](0070/2026-12-22-what-stands-beside-it.md)
+- 2026-12-22: [a card with more ways than two](0070/2026-12-22-a-card-with-more-ways-than-two.md)
+- 2026-12-22: [a two-faced card's lines by the counted turning](0070/2026-12-22-a-two-faced-cards-lines-by-the-counted-turning.md)
+- 2026-12-22: [sentences the parser parks, the third part; a parked clause a read weighs](0070/2026-12-22-sentences-the-parser-parks-third-part.md)
 
 ## Consequences
 

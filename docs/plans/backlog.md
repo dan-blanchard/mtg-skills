@@ -5640,6 +5640,8 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   (groups 12.5 real points apart came out 2.2 ± 3.5 apart and out of order). Its worst deck
   was a top-tenth deck with nine instants, three of them counterspells. Phase's AI searches
   2-3 plies with at most 5 branches. Not planned; recorded so it is not rediscovered.
+  When it is picked up, compare with Vellum (github.com/thurn/vellum, Apache-2.0: a search-built
+  engine on phase's card data, with a ladder of paired matches; Dan, 2026-12-22).
 - **The engine can rank versions of one deck (measured in limited only).** 16 FDN decks, five
   builds each by like-for-like swaps of cards with better or worse measured results, 240 games
   a build against a fixed field of twelve with shared seeds (`e7-deck-versions.md`): right
