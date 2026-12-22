@@ -2250,20 +2250,12 @@ def _threaten_haste_gap(tree: ConceptTree) -> bool:
 
 
 # ── target_has_unknown_keyword_condition: a counter condition on a target ────
-# Bring Low's "If that creature has a +1/+1 counter on it, ~ deals 5 damage to it
-# instead", and Hadana's Climb's "if that creature has three or more +1/+1
-# counters on it, transform ~" (both plus_one_matters).
-_BRING_LOW_RX = re.compile(
-    r"\bif that creature has a \+1/\+1 counter on it\b", re.IGNORECASE
-)
+# Hadana's Climb's "if that creature has three or more +1/+1 counters on it,
+# transform ~" (plus_one_matters).
 _COUNTER_THRESHOLD_RX = re.compile(
     r"\bif that creature has three or more \+1/\+1 counters on it, transform\b",
     re.IGNORECASE,
 )
-
-
-def _bring_low_gap(tree: ConceptTree) -> bool:
-    return _says(_BRING_LOW_RX, tree.residues("target_has_unknown_keyword_condition"))
 
 
 def _counter_threshold_gap(tree: ConceptTree) -> bool:
@@ -3966,16 +3958,6 @@ BRIDGES: dict[str, Bridge] = {
             scope="any",
         ),
         # target_has_unknown_keyword_condition
-        _residue_row(
-            "bring_low_counter_condition_parked",
-            "plus_one_matters",
-            "target_has_unknown_keyword_condition",
-            "the 'if that creature has a +1/+1 counter on it' damage upgrade",
-            ("Bring Low",),
-            _bring_low_gap,
-            _oracle_match(_BRING_LOW_RX),
-            hits=1,
-        ),
         _residue_row(
             "hadanas_climb_counter_threshold_parked",
             "plus_one_matters",
@@ -6413,7 +6395,6 @@ _WIZARD_ENTERING_RX = re.compile(
     r"\bIf a Wizard you control entering causes\b", re.IGNORECASE
 )
 _MOST_WIZARDS_RX = re.compile(r"\bcontrols the most Wizards\b", re.IGNORECASE)
-_IS_A_HUMAN_RX = re.compile(r"\bit's a Human\b", re.IGNORECASE)
 _HUMAN_ENTERS_COUNTER_RX = re.compile(
     r"\beach Human creature you control enters with\b", re.IGNORECASE
 )
@@ -6478,10 +6459,6 @@ def _no_wizard_reference(tree: ConceptTree) -> bool:
 
 def _most_wizards_parked(tree: ConceptTree) -> bool:
     return _parked_says(tree, _MOST_WIZARDS_RX)
-
-
-def _is_a_human_unrecognized(tree: ConceptTree) -> bool:
-    return _unrecognized_says(tree, _IS_A_HUMAN_RX)
 
 
 def _no_human_reference(tree: ConceptTree) -> bool:
@@ -6671,15 +6648,6 @@ BRIDGES.update(
                 _most_wizards_parked,
                 _oracle_match(_MOST_WIZARDS_RX),
                 scope="any",
-            ),
-            _reference_row(
-                "is_a_human_unrecognized",
-                "Human",
-                "upstream_parse_failure",
-                "Bonds of Faith's 'as long as it's a Human' condition",
-                ("Bonds of Faith",),
-                _is_a_human_unrecognized,
-                _oracle_match(_IS_A_HUMAN_RX),
             ),
             _reference_row(
                 "human_enters_counter_misparse",
@@ -8036,19 +8004,18 @@ BRIDGES.update(
                 key="bounce_tempo",
                 kind="upstream_parse_failure",
                 todo=_upstream(
-                    "two returns to a hand parked whole: Consuming Tide's 'Return "
-                    "all nonland permanents not chosen this way to their owners' "
-                    "hands' and Psychic Pickpocket's reflexive 'When it connives "
-                    "this way, return up to one target nonland permanent'. Retires "
-                    "card by card on the bump that types each return, or once the "
+                    "a return to a hand parked whole: Consuming Tide's 'Return all "
+                    "nonland permanents not chosen this way to their owners' "
+                    "hands'. Retires on the bump that types the return, or once the "
                     "leave walk reads a recovered return to a hand "
                     "(deaths.RECOVERED_ROUTES)"
                 ),
                 census=(
-                    "2 hits / every card the bulk holds, one a clause (Consuming "
-                    f"Tide, Psychic Pickpocket), {_REMOVAL_KEYS_CENSUS}"
+                    "1 hit / every card the bulk holds (Consuming Tide; Psychic "
+                    "Pickpocket's is typed by _card_ir.parked_sentences), "
+                    f"{_REMOVAL_KEYS_CENSUS}"
                 ),
-                pins=("Consuming Tide", "Psychic Pickpocket"),
+                pins=("Consuming Tide",),
                 gap=_parked_bounce_unlinked,
                 match=_parked_bounce,
             ),

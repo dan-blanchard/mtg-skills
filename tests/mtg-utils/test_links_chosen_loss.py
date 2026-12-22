@@ -269,12 +269,13 @@ def test_the_opponents_permanents_are_no_loss_of_yours():
 
 def test_an_edict_beside_a_target_is_no_part_of_the_shot():
     """Bring Low's "it deals 5 damage to it instead" is its target's; the same link
-    with a player who gives the permanent up (``giver`` each: mechanics alone, no
+    aimed at nothing (mechanics alone) is no loss, and with a player who gives the permanent up (``giver`` each: mechanics alone, no
     printed card has one beside a target) would be a loss."""
     card = testkit.test_card("Bring Low")
     taken = lb.taken_from_you(card)
     links = im.counted_links(card, share=im.side_share("yours"))
-    (second,) = [link for link in links if not link.targeted]
+    assert [link.amount for link in links] == [3, 5]
+    second = replace(links[1], targeted=False)
     assert not taken(second)
     assert taken(replace(second, giver=GIVER_EACH))
 

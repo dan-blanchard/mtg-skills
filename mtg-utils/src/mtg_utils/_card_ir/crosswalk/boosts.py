@@ -175,6 +175,15 @@ def _picks_from_revealed_hand(node: object) -> bool:
     ) not in (None, "None")
 
 
+def _acts_on(node: object) -> object | None:
+    """The filter effect ``node`` acts on: its ``target``, or the one recipient damage
+    several creatures deal shares ("to that creature" — Moonlight Hunt)."""
+    shared = getattr(node, "recipient", None)
+    if getattr(node, "target", None) is None and tag_of(shared) == "Shared":
+        return getattr(shared, "data", None)
+    return getattr(node, "target", None)
+
+
 def _anaphora(unit: AbilityUnit) -> _Anaphora:
     def build(_unit: AbilityUnit) -> _Anaphora:
         tracked: dict[int, object] = {}
@@ -194,7 +203,7 @@ def _anaphora(unit: AbilityUnit) -> _Anaphora:
         chosen_head = getattr(head, "target", None)
         if tag_of(head) == "TargetOnly" and chosen_head is not None:
             for node in iter_typed_nodes(unit.node):
-                if tag_of(getattr(node, "target", None)) == "ParentTarget":
+                if tag_of(_acts_on(node)) == "ParentTarget":
                     threaded.setdefault(id(node), chosen_head)
         # A token the chain makes is what a later "it" names ("Create a 0/0
         # Fractal creature token. Put X +1/+1 counters on it" — Applied
@@ -219,7 +228,7 @@ def _anaphora(unit: AbilityUnit) -> _Anaphora:
         group: object = None
         last: object = None
         for node in _written_effects(unit.node):
-            target = getattr(node, "target", None)
+            target = _acts_on(node)
             ttag = tag_of(target)
             # An "it" the target thread leaves open names the last object an
             # earlier effect acted on ("Prevent all damage … by target creature
@@ -574,7 +583,7 @@ def named_object(unit: AbilityUnit, node: object) -> object | None:
     last object an earlier effect named gives it, a delayed trigger's included
     ("Destroy that creature at the beginning of the next end step" — Blood
     Frenzy). ``None`` where the structure names none."""
-    target = getattr(node, "target", None)
+    target = _acts_on(node)
     if tag_of(target) not in ("ParentTarget", "ParentTargetSlot"):
         return target
     found = _anaphora(unit)

@@ -5728,6 +5728,40 @@ def upgrade_worths[L: (DeathLink, ManaLink, BodyLink)](
     return out
 
 
+def floored_upgrades(
+    scored: list[tuple[float, DeathLink]], board: Board
+) -> list[tuple[float, DeathLink]]:
+    """``scored`` with each "instead" no reading of G57's took (a one-shot's) never
+    under the arm it replaces: "A card never reads below what it does with no condition
+    met" (the owner's G57). R13 adds the two arms, each at its chance, so an upgrade the
+    number sizes under the plain version (Dragon's Fire: "damage equal to the power of
+    that card or creature", read at the greatest power you have by that turn, a
+    creature that is not yet there) took 0.7 of the plain spell away for an option its
+    caster takes only where it is better. What the sum lacks of the plain arm read
+    whole (its worth over its arm's chance) goes to the upgrade."""
+    arms: dict[GroupKey, dict[str, list[int]]] = {}
+    for at, (_got, link) in enumerate(scored):
+        for one in weighed_outcomes(link):
+            if one.kind == "instead" and one.group is not None:
+                arms.setdefault(one.group, {}).setdefault(one.arm, []).append(at)
+    out = list(scored)
+    for group, found in arms.items():
+        taken, rest = found.get("taken", []), found.get("rest", [])
+        if not taken or not rest or any(held_back(scored[at][1]) for at in taken):
+            continue
+        chance = {
+            at: arm_chance(one, value=board.conditional)
+            for at in rest
+            for one in scored[at][1].branch
+            if one.group == group
+        }
+        plain = max((out[at][0] / chance[at] for at in rest if chance[at]), default=0.0)
+        best = max(taken, key=lambda at: out[at][0])
+        got, upgrade = out[best]
+        out[best] = (max(got, plain - max(out[at][0] for at in rest)), upgrade)
+    return out
+
+
 def _fewer_objects(taken: Sequence[Any], rest: Sequence[Any]) -> bool:
     """Whether every link of the arm an "instead" condition gives takes fewer
     objects than every link of the arm it replaces: one creature against a
@@ -5853,7 +5887,8 @@ def _upgrades_read(
     card: dict, scored: list[tuple[float, DeathLink]], board: Board, side: Side
 ) -> list[tuple[float, DeathLink]]:
     """``scored`` (the card's links on ``side``, each its worth) with each
-    "instead" on a repeating ability read by G57 (:func:`upgrade_worths`), on
+    "instead" on a repeating ability read by G57 (:func:`upgrade_worths`) and a
+    one-shot's held to its plain arm (:func:`floored_upgrades`), on
     ``side`` as :func:`card_link_impact` reads a link there. On the ``"any"``
     side a link read by each share (:func:`_each_share`) keeps the weighing's
     reading: its worth is two sides' and their caps, not one reading."""
@@ -5873,7 +5908,7 @@ def _upgrades_read(
             card, link, board, side, yours_to_pick=_your_pick(card, link, side)
         )
 
-    return upgrade_worths(scored, full, readings)
+    return floored_upgrades(upgrade_worths(scored, full, readings), board)
 
 
 def _chooser_unread(scored: Sequence[tuple[float, Any]]) -> set[object]:

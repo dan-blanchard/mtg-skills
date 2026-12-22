@@ -347,10 +347,9 @@ def test_foretell_residues_are_foretell_makers(name):
 
 def test_jetmirs_fixer_cares_about_treasure_mana():
     """Jetmir's Fixer's "If mana from a Treasure was spent to activate this
-    ability, put a +1/+1 counter on ~ instead": the residue's recovered reading
-    names the Treasure."""
-    (c,) = _recovered("Jetmir's Fixer")["place_counter"]
-    assert "Treasure" in c.reading
+    ability, put a +1/+1 counter on ~ instead": the condition
+    ``_card_ir.parked_sentences`` types names the Treasure."""
+    assert "place_counter" not in _recovered("Jetmir's Fixer")
     assert "treasure_matters|you|" in _idents("Jetmir's Fixer")
 
 
@@ -437,13 +436,6 @@ _PARKED = [
     ("Ethereal Valkyrie", "unrecognized_clause_head", "foretell", None, "foretell"),
     ("Karfell Harbinger", "unparsed_verb_arguments", "foretell", None, "foretell"),
     ("Ranar the Ever-Watchful", "static_structure", "foretell", None, "foretell"),
-    (
-        "Jetmir's Fixer",
-        "instead_condition",
-        "place_counter",
-        "ManaSpentToCast",
-        "the recovered-reading arm of lanes.mana_and_wipes._resource_token_matters",
-    ),
 ]
 
 
@@ -453,6 +445,7 @@ _PARKED = [
     _PARKED,
     ids=[p[0] for p in _PARKED],
 )
+# invariant: holds on the base; batch P only takes the clause it typed out of the list
 def test_resource_clause_still_parked_canary(name, residue, token, tag, workaround):
     """phase v0.104.0 parks each clause as the named residue, the recovery token
     reads it, and phase emits no typed node for it. Once phase parses the clause

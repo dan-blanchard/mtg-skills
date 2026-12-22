@@ -6,14 +6,47 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **Parked shapes batch P did not reach** (2026-12-22, both halves): "if <condition>, <effect>" as a trigger's whole
+  body (Sandstalker Moloch, Drowner of Truth, Wumpus Aberration, whose gift is the OPPONENT's; 10 cards, 0.096% of
+  limited; the newer phase parks them all still); Sonic Shrieker's "if a player is dealt damage this way" dropped from
+  its discard (0.022%; phase's form is Play with Fire's `PreviousEffectAmount` and `TargetMatchesFilter`); Outlaws'
+  Merriment (the newer phase's three `Token` modes); the LOW mark for the riders that only add; the rest of
+  `plan-road-to-100.md` section 4. Waterbending Lesson and Oblivious Bookworm are no gap: `unless_discard` reads both
+  and G58 charges the discard in full; nor is a parked "Otherwise," (`reads.exclusive_arms` reads it; the meter still
+  says "parked clause"). `lanes.mana_and_wipes._resource_token_matters`'s recovered-reading arm lost its only pinned
+  card (Jetmir's Fixer): census it, then delete it.
+- **A base size on your turn has no reading** (2026-12-22): Circle of the Moon Druid (4/2, printed 2/4) and Snowmelt
+  Stag are typed alike and the body number reads the printed size (`static:Continuous/SetPower` on the meter).
+- **A damage of no known size reads HIGH** (2026-12-22): a recovered damage clause beside a sized one takes the board's
+  `unsized` share and wins as the best of the two (Dragon's Fire read 0.722 where Lightning Strike reads 0.651).
+- **Damage by several creatures: what is left** (2026-12-22): the sources' own narrowing is a condition only where it is a
+  creature type (Bears of Littjara's "power 4 or greater" reads whole); Princess Snowfall, Master of the Wild Hunt and
+  Sarkhan the Mad keep a plain kill's reading.
+- **Bring Low's counter condition** (2026-12-22; batch P's review, G481): read at 0.7, while the board holds a stated
+  share of creatures with a counter, 0.2 (`Board.with_counter`): 0.626, not 0.653. Its own slice; Lithomantic Barrage's
+  colours have the same question.
+- **A creature that attacks you is read as yours to lose** (2026-12-22, batch P's review): Sarkhan the Masterless reads
+  0.381 of YOUR creatures removed (CR 506.2), and its 1 damage from each Dragon is damage of no known size, so it kills
+  anything: HIGH.
+- **Parse gaps seen beside batch P's three dropped words, not fixed** (2026-12-22): "can't block" about an enchanted
+  creature typed on the Aura itself (Hobble, Ironclaw Curse, Kirtar's Desire); "a source you control would deal exactly
+  2 damage" with no `damage_source_filter` (Mijo, the Bull).
+- **Two-armed and joined shapes batch P did not reach** (2026-12-22, its review): Mishra's Domination (its +2/+2 is
+  laid on the Aura itself and "can't block" is dropped), Armament of Nyx, Gibbering Descent ("loses 1 life and discards a
+  card"), Lich Lord of Unx (X), Rampaging Geoderm, Teachings of the Archaics ("Draw three cards instead if ...").
+- **An attached boost narrowed in `affected` reads in FULL** (2026-12-22; older than batch P): Heavy Mattock 4.57 (a
+  Human for half of it), Edge of the Divinity 4.48 (needs white AND black), Clout of the Dominus 2.76, Combat Research
+  1.38 (legendary only).
+- **Bonds of Faith reads no `pacify_makers`** (2026-12-22): a Pacifism on any non-Human, but `_pacify_aura_compensates`
+  vetoes on the +2/+2, which is the OTHER arm.
 - **Batch B3 (bodies made, and bodies locked): what is left** (2026-12-21; ADR-0070's amendment "bodies made, and bodies
   locked"): a stun counter's or a "next untap step" tap's turns have events and no points (about 1.2% of limited's play:
   Celestial Regulator, Rooftop Nuisance, Freeze in Place), its own slice; what an amass, incubate or face-down body of
   X is where X is no power of the card's own (Glistening Dawn, Beifong's Bounty Hunters, Chrome Host Seedshark); a lock
   that stops only a block, or only the abilities, has no points (no measured rate); a locked creature's untap for mana
   (Singing Bell Strike) is unread; `made_body_impact._army` and `boost_impact._itself` hold two walks of placements. A lock whose Enchant line narrows the
-  creature reads no points but its EVENTS still count every creature; Hold for Ransom ("can't attack or block and has
-  ...") builds no lock link, though Compulsory Rest, the same shape in two sentences, does; Cybernetica Datasmith's
+  creature reads no points but its EVENTS still count every creature; Hold for Ransom
+  locks as Pacifism does, its {7} exit still parked (`_card_ir/parked_sentences.py`); Cybernetica Datasmith's
   "another target player" gives you both the card and the Robot, where a two-player game gives you one; Dark Salvation's
   X Zombies for a target player show no line in any family while the card reads `covered`. Dance of the Dead
   enchants a creature card in your graveyard and reads the points of locking an opposing creature (its keep-down, shown by
@@ -793,8 +826,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Stellar Pup 0.23, Multiple Choice 0.75, The Fall of Kroog 0.38, Vraska, Betrayal's Sting 0.55 (the
   Treasure she makes), The Eagles Are Coming! 0.78. (a) and (b): 0.011% of nonland play on limited,
   0.183% on Commander and Brawl. (c) Already dead: Flitting Guerrilla 0.84, Cavalier of Gales 0.73
-  (0.016% / 0.008%). (d) Hold for Ransom 0.68: the Aura itself is sacrificed, by the opponent's {7},
-  and you draw (0.048% / 0.001%). (e) Clive, Dion, Jill, Joshua and Terra's Sagas exile themselves
+  (0.016% / 0.008%). (d) is closed (Hold for Ransom, `_card_ir/parked_sentences.py`). (e) Clive, Dion, Jill, Joshua and Terra's Sagas exile themselves
   on the last chapter and return, so the sacrifice of CR 715.4 never comes (0.028% / 0.029%).
 
 - **The optional costs of casting read HIGH** (the coordinator's ruling G442): kicker, bargain,

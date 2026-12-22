@@ -279,12 +279,15 @@ def _subs(name: str) -> list[str]:
     return [a.sub for a in _classed(name)]
 
 
-def test_a_damage_line_the_tree_gives_no_side_stays_open():
-    assert _subs("Obosh, the Preypiercer").count(ac.SIDE_UNREAD) == 1
-    assert "replacement:DamageDone" not in _kinds("Obosh, the Preypiercer")
-    assert _subs("Goldnight Castigator").count(ac.SIDE_UNREAD) == 1
-    assert _kinds("Goldnight Castigator").count("replacement:DamageDone/yours") == 1
-    assert "replacement:DamageDone" in _kinds("City on Fire")
+def test_a_damage_line_takes_its_side_from_the_tree_and_stays_open_without_one():
+    raised, taken = "replacement:DamageDone", "replacement:DamageDone/yours"
+    for name in ("City on Fire", "Obosh, the Preypiercer"):  # a source you control
+        assert _kinds(name).count(raised) == 1, name
+        assert taken not in _kinds(name), name
+    # dealt to you, and dealt to the card itself
+    assert _kinds("Goldnight Castigator").count(taken) == 2
+    # any source, anyone: no side is guessed
+    assert _subs("Furnace of Rath").count(ac.SIDE_UNREAD) == 1
 
 
 @pytest.mark.parametrize(

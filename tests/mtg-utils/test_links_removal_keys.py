@@ -325,7 +325,6 @@ _BOUNCE_LEDGER_PINS = frozenset(
         "Decoy Gambit",
         "Raise the Palisade",
         "Consuming Tide",
-        "Psychic Pickpocket",
     }
 )
 
@@ -344,6 +343,7 @@ _BOUNCE_LEDGER_PINS = frozenset(
         *sorted(_BOUNCE_LEDGER_PINS),
     ],
 )
+# invariant: holds on the base; batch P only takes a ledger pin out of the list
 def test_a_return_to_hand_of_another_players_permanent_is_bounce_tempo(name):
     assert _served(name, "bounce_tempo") == {("you", "")}
 

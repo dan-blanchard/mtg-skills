@@ -3603,3 +3603,59 @@ def test_one_cast_from_among_canary():
     for name in ("Ral, Leyline Prodigy", "Forger's Foundry"):
         for plural in test_phase_records(name):
             assert correct_misparsed_shapes(plural) == plural
+
+
+def _retire(name: str) -> str:
+    return (
+        f"misparsed_shapes: RETIRE-READY — phase types {name}'s line. Delete the row "
+        "and this canary."
+    )
+
+
+_ODD = {"type": "ManaValueParity", "parity": {"type": "Fixed", "value": "Odd"}}
+_EVEN = {"type": "ManaValueParity", "parity": {"type": "Fixed", "value": "Even"}}
+
+
+@pytest.mark.retirement_canary
+def test_odd_mana_value_damage_source_canary():
+    """ "A source you control with an odd mana value": phase drops the whole source."""
+    name = "Obosh, the Preypiercer"
+    (rec,) = test_phase_records("Obosh, the Preypiercer")
+    assert "damage_source_filter" not in rec["replacements"][0], _retire(name)
+    (fixed,) = correct_misparsed_shapes(rec)["replacements"]
+    assert fixed["damage_source_filter"] == {
+        "type": "Typed",
+        "type_filters": [],
+        "controller": "You",
+        "properties": [_ODD],
+    }
+
+
+@pytest.mark.retirement_canary
+def test_damage_dealt_to_itself_canary():
+    """ "Damage to this creature, it deals double": phase names no recipient."""
+    name = "Goldnight Castigator"
+    (rec,) = test_phase_records("Goldnight Castigator")
+    assert rec["replacements"][1].get("valid_card") is None, _retire(name)
+    assert "damage_target_filter" not in rec["replacements"][1], _retire(name)
+    you, itself = correct_misparsed_shapes(rec)["replacements"]
+    assert you == rec["replacements"][0]
+    assert itself["valid_card"] == {"type": "SelfRef"}
+
+
+@pytest.mark.retirement_canary
+def test_opponents_cant_block_canary():
+    """ "Your opponents can't block with creatures with even mana values": phase puts
+    the restriction on the card itself."""
+    name = "Void Winnower"
+    (rec,) = test_phase_records("Void Winnower")
+    casts, blocks = rec["static_abilities"]
+    assert blocks["affected"] == {"type": "SelfRef"}, _retire(name)
+    kept, fixed = correct_misparsed_shapes(rec)["static_abilities"]
+    assert kept == casts
+    assert fixed["affected"] == {
+        "type": "Typed",
+        "type_filters": ["Creature"],
+        "controller": "Opponent",
+        "properties": [_EVEN],
+    }

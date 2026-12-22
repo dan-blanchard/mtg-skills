@@ -2052,10 +2052,18 @@ def _link(
         return None
     target = getattr(node, "sacrifice_filter", None) or getattr(node, "target", None)
     recipient = getattr(node, "recipient", None)
+    told = False  # its creature is a target chosen before it, or beside its sources
     if tag == "EachSourceDealsDamage" and tag_of(recipient) == "Shared":
         # "Each Wolf tapped this way deals damage equal to its power to target
         # creature" (Master of the Wild Hunt): many sources, one creature
         target, reach = getattr(recipient, "data", None), "one"
+        if unit is not None and tag_of(target) in _IT:
+            target = named_object(unit, node) or target
+            told = True
+    elif tag == "EachDealsDamageEqualToPower":
+        # "Up to two target creatures you control each deal damage equal to their power
+        # to target creature" (Allies at Last): the targets it counts are the sources
+        target, reach, told = recipient, "one", True
     if (
         made is not None
         and tag_of(target) in _MADE_REFERENCES
@@ -2386,6 +2394,8 @@ def _link(
         )
         else None
     )
+    if reach == "one" and _one_damage_each(node):
+        counted = "creatures"
     floor = _count_floor(root, node) if counted == "" else 0
     # a move each player of an opponent or every-player scope makes of a
     # permanent they pick, read as the sacrifice form of the same sentence is
@@ -2432,7 +2442,7 @@ def _link(
         if kept_each or tag == "ChooseAndSacrificeRest"
         else _creatures_kept_in_all(root, node)
     )
-    return _death_link(
+    link = _death_link(
         tree,
         route,
         whose=whose,
@@ -2488,10 +2498,11 @@ def _link(
         spares=spares,
         amount_x=_amount_is_x(node),
         targets=effect_target_count(root, node)
-        if root is not None and reach == "one"
+        if root is not None and reach == "one" and tag != "EachDealsDamageEqualToPower"
         else 1,
         any_number=root is not None
         and reach == "one"
+        and tag != "EachDealsDamageEqualToPower"
         and effect_takes_any_number(root, node),
         # a target the controller chose; never the object an Aura or
         # Equipment is on (CR 115.1b), nor the card itself where phase binds
@@ -2500,7 +2511,7 @@ def _link(
         targeted=not on_host
         and whose != "self"
         and root is not None
-        and effect_targets_object(root, node, unit, target),
+        and (told or effect_targets_object(root, node, unit, target)),
         keeps=kept_each or kept_in_all,
         kept_in_all=bool(kept_in_all),
         keeps_power=_creature_power_kept(node),
@@ -2539,6 +2550,13 @@ def _link(
         per_opponent=per_opponent,
         on_host=on_host,
     )
+    if tag == "EachSourceDealsDamage" and filter_subtypes(
+        getattr(node, "sources", None)
+    ):
+        # it needs a creature of yours of a kind ("that's a Wolf or a Werewolf" —
+        # Moonlight Hunt): its controller's own condition
+        return replace(link, conditional=True, own_condition=True)
+    return link
 
 
 def instruction_link(
@@ -2634,11 +2652,35 @@ def _bites(tag: str, node: object) -> bool:
     dealing it: "Target creature deals damage to itself equal to its power"
     — Cut Propulsion, Justice Strike, Repentance) is no bite: it needs no
     creature of yours. Every ``ParentTarget`` recipient of such damage at
-    v0.133.0 is one of those (13 cards)."""
+    v0.133.0 is one of those (13 cards). Damage several creatures of yours each deal
+    to one creature by their power (Allies at Last, Moonlight Hunt) is one bite."""
+    if tag == "EachSourceDealsDamage":
+        power = tag_of(getattr(getattr(node, "amount", None), "qty", None)) == "Power"
+        return power and _your_sources(node)
+    if tag == "EachDealsDamageEqualToPower":
+        return _your_sources(node)
     return (
         tag == "DealDamage"
         and getattr(node, "damage_source", None) == "Target"
         and tag_of(getattr(node, "target", None)) != "ParentTarget"
+    )
+
+
+def _your_sources(node: object) -> bool:
+    """Whether the creatures ``node``'s damage comes from are its controller's."""
+    return filter_controller(getattr(node, "sources", None)) == "You"
+
+
+def _one_damage_each(node: object) -> bool:
+    """Whether each creature you control deals 1 damage to one creature (Case of the
+    Gateway Express): as much damage as you have creatures."""
+    sources, amount = getattr(node, "sources", None), getattr(node, "amount", None)
+    return (
+        tag_of(node) == "EachSourceDealsDamage"
+        and (tag_of(amount), getattr(amount, "value", None)) == ("Fixed", 1)
+        and _your_sources(node)
+        and filter_core_types(sources) == ("Creature",)
+        and not filter_subtypes(sources)
     )
 
 

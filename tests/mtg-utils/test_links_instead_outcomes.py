@@ -214,9 +214,11 @@ def test_a_mana_instead_weighs_its_arms(monkeypatch):
         ("Divine Smite", "theirs", 0.437, 0.01),  # repinned: hold's level (slice H)
         # "Kicker {W}{W}. When this creature enters, destroy all other creatures
         # you control. If it was kicked, destroy all other creatures instead."
-        # Your side: every other creature at the kicker's value, 1.579, and
+        # Your others die kicked or not, so the kicked arm never reads under the plain
+        # one (``floored_upgrades``): 1.711, the plain arm whole. Before the floor, 1.509:
+        # your side: every other creature at the kicker's value, 1.579, and
         # yours alone, 2.411, at the rest, 0.723: 2.303 (before the hold's level; repinned after slice H) (main 2.411).
-        ("Desolation Giant", "yours", 1.509, 0.02),  # repinned: hold's level (slice H)
+        ("Desolation Giant", "yours", 1.711, 0.02),
     ],
 )
 def test_an_instead_in_the_removal_number(name, side, want, tol):

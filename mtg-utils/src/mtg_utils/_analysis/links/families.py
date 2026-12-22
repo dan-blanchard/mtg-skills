@@ -2688,8 +2688,10 @@ def _static_variant(node: object, origin: str) -> str:
             return ""
         target = getattr(node, "damage_target_filter", None)
         if target in (None, MISSING):
-            # the tree leaves out who deals and who takes it: no side is guessed
-            return "unread"
+            # dealt to the card itself: a drawback; else the tree leaves out who
+            # deals and who takes it, and no side is guessed
+            itself = tag_of(getattr(node, "valid_card", None)) == "SelfRef"
+            return "yours" if itself else "unread"
         player = getattr(getattr(target, "inner", None), "inner", None)
         return "yours" if tag_of(player) == "Controller" else ""
     return ""

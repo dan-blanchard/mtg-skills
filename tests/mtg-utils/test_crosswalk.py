@@ -2326,18 +2326,11 @@ def test_plus_one_matters_quantity_check_condition_arm(name):
     assert ("plus_one_matters", "you", "") in _idents(name)
 
 
-def test_plus_one_matters_target_has_keyword_instead_text_fallback():
-    """Bring Low (CR 601.2f / 122.1): "~ deals 3 damage to target creature.
-    If that creature has a +1/+1 counter on it, ~ deals 5 damage to it
-    instead" decorates the condition as ``TargetHasKeywordInstead`` whose
-    ``keyword`` field is an ``Unknown``-tagged raw-text residue ("a +1/+1
-    counter on it") rather than a real keyword — a gap-marker text fallback
-    narrowly scoped to the ``Unknown`` variant (a NAMED keyword — Flying,
-    Infect, Toxic — never reaches this branch; the corpus's 14
-    TargetHasKeywordInstead instances split 3 P1P1-text / 3 named-keyword /
-    8 unrelated power-toughness-comparison text, so the ``_P1P1_COND_TEXT_RX``
-    gate is load-bearing, not redundant)."""
-    assert ("plus_one_matters", "you", "") in _idents("Bring Low")
+def test_a_punisher_of_counters_is_no_counters_payoff():
+    """Bring Low deals 5 damage and not 3 where the creature it is aimed at has a +1/+1
+    counter: typed (``parked_sentences``), the guard asks it of the target, an
+    opponent's, and a deck that puts counters on its own creatures gains nothing."""
+    assert ("plus_one_matters", "you", "") not in _idents("Bring Low")
 
 
 @pytest.mark.parametrize(

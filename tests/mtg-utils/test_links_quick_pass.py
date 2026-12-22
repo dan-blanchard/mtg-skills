@@ -194,7 +194,7 @@ def test_a_rows_example_is_covered_by_a_quick_pass_reading(row):
 
 #: a condition the batch leaves OUT keeps its word: (card, its family's reading, word)
 OUT_CASES = [
-    # an untyped condition (phase's Unrecognized)
+    # which arm of a two-armed Aura applies depends on what it enchants
     ("Bonds of Faith", "boost", bi.CONDITIONAL_STATIC),
     # another player decides
     ("Terrapact Intimidator", "boost", bi.CONDITIONAL),

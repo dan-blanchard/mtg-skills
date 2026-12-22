@@ -34,7 +34,8 @@ update this page in the commit that moves it.
 - RULE: link code reads the TREE, never a clause's text, `.raw` or `.description`. Guard:
   `tests/mtg-utils/test_links_read_the_tree_guard.py` (`test_the_links_read_no_clause_text`
   :187, `test_the_links_keep_the_rule` :195, `test_the_rest_only_shrinks` :229). A parse gap is
-  closed in `_card_ir/` (a `misparsed_shapes` row + `retirement_canary`, else a recovery mark).
+  closed in `_card_ir/` (a `misparsed_shapes` row, or `parked_sentences` for a sentence parked
+  whole, + `retirement_canary`, else a recovery mark).
 - Shared reads: `_card_ir/crosswalk/{reads,boosts,protection,core,perpetual}.py`. `reads.py` has
   ~800 defs: never Read it; `grep -n "^def .*<word>" SRC/_card_ir/crosswalk/*.py`. Examples:
   `graveyard_recursion` (reads.py:3096), `puts_under_your_control` (:3046),
