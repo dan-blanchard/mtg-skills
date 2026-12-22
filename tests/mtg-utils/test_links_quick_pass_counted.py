@@ -98,12 +98,13 @@ def test_counted_counters_that_are_its_size_are_the_bodys() -> None:
     assert bi.COUNTED_WORD not in words
 
 
-# invariant: a count no file holds (permanent cards in a graveyard) keeps its word
-def test_a_count_no_board_read_carries_stays_unsized() -> None:
+# the permanent cards in your graveyard are counted by turn since slice counts-tail
+# (data/graveyard_levels.json), so its ability reads a figure
+def test_a_count_of_a_graveyards_permanents_is_read() -> None:
     card = testkit.test_card("Gran Pulse Ochu")
     link = next(lk for lk in bo.card_boost_links(card) if lk.amount == "counted")
-    assert link.counts == ""
-    assert ab.link_ability_boost(link, card, BOARDS["limited"]).value == 0.0
+    assert link.counts == "graveyard:yours:permanent"
+    assert ab.link_ability_boost(link, card, BOARDS["limited"]).value > 0
 
 
 # the fix round's tests (one for each mutation of the review that survived)

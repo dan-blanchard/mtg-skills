@@ -180,6 +180,7 @@ def test_a_keyword_counter_beside_a_loss_of_all_abilities_reads_nothing():
     assert bi.boosted(nipper, BOARDS["limited"]).yours > 0
 
 
+# invariant: the kinds taken out still read nothing (Gatebreaker Ram, read now, left the list)
 @pytest.mark.parametrize("board", ["limited", "brawl", "commander"])
 @pytest.mark.parametrize(
     ("name", "word"),
@@ -191,7 +192,6 @@ def test_a_keyword_counter_beside_a_loss_of_all_abilities_reads_nothing():
         # G313.3: the city's blessing is a high bar; a dungeon and a land subtype match
         ("Snubhorn Sentry", qp.HIGH_THRESHOLD),
         ("Cloister Gargoyle", qp.TYPE_MATCH),
-        ("Gatebreaker Ram", qp.TYPE_MATCH),
         # G317: batch 1's anthems under the same conditions, one rule a condition
         ("Nadaar, Selfless Paladin", qp.TYPE_MATCH),
         ("Tendershoot Dryad", qp.HIGH_THRESHOLD),

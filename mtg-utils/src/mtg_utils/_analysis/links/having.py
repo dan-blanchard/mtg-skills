@@ -77,6 +77,20 @@ EITHER = "Either:Subtype:"
 TARGET = "target:"
 #: A counted amount's key: the creature cards in your graveyard.
 BURIED = "buried:Creature"
+#: What counts the cards of a graveyard at the END of an own turn
+#: (``graveyard_levels.json``): this, whose (``yours``, ``theirs``) and the kind; and
+#: how many graveyards hold seven or more cards.
+GRAVEYARD = "graveyard:"
+SEVEN = GRAVEYARD + "seven"
+#: Your attacking creatures on a turn when any attacks, all or the others.
+ATTACKING = "attacking"
+OTHER_ATTACKERS = "attacking:others"
+#: What the card itself states: its printed power, its printed toughness, the
+#: counters it enters with.
+OWN_POWER = "own:power"
+OWN_TOUGHNESS = "own:toughness"
+OWN_COUNTERS = "own:counters"
+OWN = "own:"
 
 
 @functools.cache
@@ -100,6 +114,61 @@ def kinds_played() -> Mapping[str, Any]:
     (``data/kinds_played.json``)."""
     path = files("mtg_utils").joinpath("data/kinds_played.json")
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+@functools.cache
+def graveyard_levels() -> Mapping[str, Any]:
+    """The pinned counts of the cards in a graveyard (``graveyard_levels.json``)."""
+    path = files("mtg_utils").joinpath("data/graveyard_levels.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@functools.cache
+def kinds_of_land() -> Mapping[str, Any]:
+    """The pinned counts of your lands of a nonbasic type, and of the creature type a
+    player chooses (``data/kinds_of_land.json``)."""
+    path = files("mtg_utils").joinpath("data/kinds_of_land.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _or_more(kind: str, turn: int, board: Board | None = None) -> list[float] | None:
+    """The share of own turns ``turn`` with one, two, ... or more of what a graveyard
+    or your lands of a nonbasic type hold; ``None`` for any other kind, and for a land
+    type off limited: the share is its own sets', never Brawl's (G471 (2))."""
+    if kind == SEVEN:
+        return cast("list[float]", _on(graveyard_levels()["seven"], turn))
+    if kind.startswith(GRAVEYARD):
+        whose, _, cards = kind.removeprefix(GRAVEYARD).partition(":")
+        rows = graveyard_levels()[whose].get(cards)
+    elif board is not None and not _counts(board):
+        return None
+    else:
+        rows = kinds_of_land()["lands"].get(kind)
+    return _on(rows, turn) if rows else None
+
+
+def chosen_share(turn: int) -> float:
+    """The share of your creatures on own turn ``turn`` that are of the creature type
+    most of the deck's creature cards have: what "the chosen type" reaches."""
+    return cast("float", _on(kinds_of_land()["chosen"], turn))
+
+
+def _apart(held: list[float]) -> tuple[tuple[int, float], ...]:
+    """A row of "N or more" as (number, share): the last number takes every larger."""
+    row = [1.0, *held]
+    return tuple((n, p - more) for n, (p, more) in enumerate(pairwise([*row, 0.0])))
+
+
+def counted(key: str, turn: int) -> tuple[tuple[int, float], ...]:
+    """The levels of a graveyard's count, and of your attackers where any attacks (one
+    fewer for the others), on own turn ``turn``; ``()`` for any other count."""
+    if key in (ATTACKING, OTHER_ATTACKERS):
+        row = cast("list[float]", _on(turn_counts()["attackers"], turn))
+        less = int(key == OTHER_ATTACKERS)
+        some = _apart([p / row[0] for p in row])
+        return tuple((n - less, share) for n, share in some if n)
+    held = _or_more(key, turn)
+    return () if held is None else _apart(held)
 
 
 @functools.cache
@@ -325,6 +394,8 @@ def levels(
     most = kinds_held()["meta"]["most"] + itself
     if kind == LANDS:
         most = len(cast("list[float]", _on(turn_counts()["lands"], turn)))
+    elif (row := _or_more(kind, turn, board)) is not None:
+        return _apart(row)
     for least in range(1, most + 1):
         p = chance(kind, least, board, turn, out=out, itself=itself)
         if p is None:
@@ -367,6 +438,8 @@ def chance(
     if kind == LANDS:
         row = cast("list[float]", _on(turn_counts()["lands"], turn))
         return row[least - 1] if 0 < least <= len(row) else None
+    if (held := _or_more(kind, turn, board)) is not None:
+        return held[least - 1] if 0 < least <= len(held) else None
     if kind in PERMANENTS:
         needed = least - itself
         if needed <= 0:

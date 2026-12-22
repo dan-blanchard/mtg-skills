@@ -261,6 +261,15 @@ _COLOURS = "colours"
 _LANDS = "lands"
 _THEIRS_COUNTS = frozenset({"their_hand", "power:all"})
 _YOUR_CREATURES = frozenset({"creatures", "creatures:others"})
+#: The counts ``having`` answers whatever their kind: a graveyard's, your attackers',
+#: the amounts the card itself states.
+_ANSWERED = (having.BURIED, having.GRAVEYARD, having.ATTACKING, having.OWN)
+#: "The chosen type" (row CN.1), as ``deaths._narrowing`` says it.
+_CHOSEN = ("IsChosenCreatureType",)
+CHOSEN_ROW = "CN.1"
+#: "with a +1/+1 counter on it", on a card that puts none on a creature (row CN.3).
+_WITH_COUNTER = ("Counters:GE:1:P1P1",)
+WITH_COUNTER_ROW = "CN.3"
 #: A boost of the card's own that IS its body's size (the counters a printed 0/0
 #: enters with, an X paid, "gets +1/+1 for each …" on a printed toughness of 0) or
 #: the keywords of the station tier that makes it a creature: the body presence
@@ -296,6 +305,11 @@ COUNT_THEIRS = "a counted boost: an opponent's count (an opponent's state: unrea
 COUNT_TYPE = "a counted boost: a count of one creature type (a later batch)"
 #: A kind of permanent no file counts (a Gate, a Food, a Shrine).
 COUNT_KIND = "a counted boost: how many of the kind you have is read from no file yet"
+#: "The chosen type" off limited: nobody counted a deck's commonest creature type on
+#: Brawl or Commander, and those boards read their own cards (G471 (2), G549).
+CHOSEN_UNCOUNTED = (
+    "the chosen type: its share of your creatures is counted on limited's sets alone"
+)
 #: A counted boost under a condition ("as long as you control four or more
 #: Mountains, ... +X/+0, where X is the number of Mountains"): the condition may
 #: read the count itself, which the levels do not (fail-closed, decision 13).
@@ -430,6 +444,7 @@ WORDS: tuple[str, ...] = (
     COUNT_THEIRS,
     COUNT_TYPE,
     COUNT_KIND,
+    CHOSEN_UNCOUNTED,
     COUNT_CONDITION,
     DOUBLING,
     KEYWORD_COUNTER,
@@ -1290,6 +1305,9 @@ def grown_body(
     )
 
 
+type Many = Callable[[int], tuple[tuple[int, float], ...]]
+
+
 def _itself(
     link: BoostLink,
     card: dict,
@@ -1297,6 +1315,7 @@ def _itself(
     profile: tuple[tuple[int, float], ...],
     *,
     once: bool,
+    many: Many | None = None,
 ) -> float:
     """The card's own body grown by its own counters over a game (the design's
     2.2): counted once, each use at ``j = 0``; repeating, an exact sum over each
@@ -1315,7 +1334,7 @@ def _itself(
         return sum(q * stock_gain(body, t, 0, 1, d) for t, q in profile)
     out = dict(turn_weights(printed_value(card), board, stays_as(card)))
     rate = {t: q / out[t] for t, q in profile if out.get(t)}
-    return _walk(card, board, d, lambda _cast, turn, _n: rate.get(turn, 0.0))[0]
+    return _walk(card, board, d, lambda _cast, turn, _n: rate.get(turn, 0.0), many)[0]
 
 
 def _walk(
@@ -1323,12 +1342,15 @@ def _walk(
     board: Board,
     d: tuple[int, int],
     rate: Callable[[int, int, int], float],
+    many: Many | None = None,
 ) -> tuple[float, float]:
     """(worth, uses) of a repeating placement of ``d`` = (power, toughness) on the
     card's own body: from each arrival, turn by turn, the uses already on it kept
     as a distribution; ``rate(arrived, turn, uses on it)`` new ones a turn, its
     whole part and one more at its fraction. The body's stock is a step by band, so
-    past the top band a use adds nothing: a ceiling, never a product."""
+    past the top band a use adds nothing: a ceiling, never a product. ``many(turn)``:
+    how many ``d`` one use places there, as (number, share) (a counted amount), in the
+    ONE walk: a level walked alone would start again from the printed body."""
     body = card_body(card)
     total = uses_made = 0.0
     for arrived, weights in arrival_profiles(
@@ -1340,7 +1362,12 @@ def _walk(
             for j, pj in held.items():
                 p = rate(arrived, turn, j)
                 whole, frac = math.floor(p), p - math.floor(p)
-                for k, pk in ((whole, 1 - frac), (whole + 1, frac)):
+                placed = (
+                    (uses_now * each, share_now * there)
+                    for uses_now, share_now in ((whole, 1 - frac), (whole + 1, frac))
+                    for each, there in (((1, 1.0),) if many is None else many(turn))
+                )
+                for k, pk in placed:
                     if pk and k:
                         gain = stock_gain(body, turn, j, j + k, d)
                         total += weight * pj * pk * gain
@@ -1512,6 +1539,7 @@ def _growth_part(
     board: Board,
     row: Mapping[str, Any],
     when: When | None = None,
+    many: Many | None = None,
 ) -> Part:
     """A growth link's reading (rows B4.5 and B4.6, QUICK PASS): :func:`_walk` at
     the rate :func:`_happens` gives the body as it stands."""
@@ -1524,7 +1552,7 @@ def _growth_part(
         there = 1.0 if when is None else when(turn)
         return there * _happens(link, board, grown_body(body, n, d), arrived, turn)
 
-    worth, placed = _walk(card, board, d, rate)
+    worth, placed = _walk(card, board, d, rate, many)
     worth = min(worth, _most_gained(card, board, d))
     share = chance(_as_life(replace(link, conditional=False)), note=noted.append)
     if not worth:
@@ -2797,7 +2825,7 @@ def count_word(link: BoostLink) -> str:
     key = link.counts
     if link.conditional:
         return COUNT_CONDITION
-    if key in _READ_COUNTS or key.startswith((_BASIC, having.BURIED)):
+    if key in _READ_COUNTS or key.startswith((_BASIC, *_ANSWERED)):
         return ""
     if key.startswith(having.YOURS):
         kind = _kind_counted(key)[0]
@@ -2843,6 +2871,10 @@ def _levels_on(
     key = link.counts
     if key == having.BURIED:
         return having.buried(turn)
+    if key.startswith(having.OWN):
+        return ((stated_amount(key, card), 1.0),)
+    if key.startswith((having.GRAVEYARD, having.ATTACKING)):
+        return having.counted(key, turn)
     if key == _COLOURS:
         two = qp.factor(qp.row(bp.COUNTED_ROW))
         return bp.split_levels(max(two, count_on(key, board, turn, card)))
@@ -2858,6 +2890,21 @@ def _levels_on(
     if kind not in having.PERMANENTS:
         itself = itself and out
     return having.levels(kind, board, turn, out=out, itself=itself)
+
+
+def stated_amount(key: str, card: dict) -> int:
+    """An amount the card itself states (``having.OWN``): its printed power or
+    toughness, or the +1/+1 counters it enters with (what it gains later unread: LOW);
+    0 for a body with none printed (CR 107.1b: never below 0)."""
+    body = card_body(card)
+    if key == having.OWN_COUNTERS:
+        return sum(
+            lk.count or 0
+            for lk in card_boost_links(card)
+            if lk.enters_with and lk.who == "self" and lk.amount == "fixed"
+        )
+    printed = body.power if key == having.OWN_POWER else body.toughness
+    return max(0, printed or 0)
 
 
 def count_levels(
@@ -2910,8 +2957,29 @@ def _counted_part(
     carries or every level reads 0 (the word of the likeliest level)."""
     kind = _kind_of_link(link, card)
     word = count_word(link)
+    if not word and link.counts.startswith(having.YOURS):
+        # the board's own composition, never limited's (G471 (2))
+        yours = _kind_counted(link.counts)[0]
+        if having.chance(yours, 1, board, 1, out=False, itself=False) is None:
+            word = COUNT_KIND
     if word:
         return Part(kind, link.unit, link.ability, word=word)
+    if link.held == COUNTER and link.who == "self" and not link.enters_with:
+        # counters it goes on getting on its own body: ONE walk, each use placing that
+        # turn's count. Level by level, each would start from the printed body, and the
+        # levels' sum pass the same counters always placed (G479)
+        one = at_level(link, 1)
+        if _grows(one, card, board) or not _profile(one, card, board, [])[1]:
+            levels = count_levels(link, card, board)
+            grown = link_boosted(
+                one,
+                card,
+                board,
+                when,
+                lambda turn: tuple((n, by.get(turn, 0.0)) for n, by in levels.items()),
+            )
+            if grown.value:
+                return levels_joined(link, kind, [grown])
     read, sized = by_level(
         link,
         card,
@@ -3134,16 +3202,21 @@ def _shrunk(link: BoostLink, card: dict, board: Board) -> Part:
 
 def _held_count(link: BoostLink) -> bool:
     """Whether the count is one of ``having``'s counted ones."""
-    return link.counts.startswith((having.YOURS, having.BURIED))
+    return link.counts.startswith((having.YOURS, *_ANSWERED))
 
 
 def link_boosted(
-    link: BoostLink, card: dict, board: Board, when: When | None = None
+    link: BoostLink,
+    card: dict,
+    board: Board,
+    when: When | None = None,
+    many: Many | None = None,
 ) -> Part:
     """One boost link's :class:`Part` on ``board``: 0 with its word where the
     number leaves it unsized (:func:`unsized_word`); a counted amount whose
     count a key names at the levels of that count (:func:`_counted_part`); ``when``:
-    read on that share of each own turn alone (:func:`weighed`)."""
+    read on that share of each own turn alone (:func:`weighed`); ``many``: the counters
+    one use of a repeating counter on its own body places (:func:`_walk`)."""
     if link.token:
         return _token_part(link, card, board)
     if word := uncounted_ask(link, card):
@@ -3154,7 +3227,7 @@ def link_boosted(
     if counted and not _its_body(link, card):
         return _counted_part(link, card, board, when)
     if row := _grows(link, card, board):
-        return _growth_part(link, card, board, row, when)
+        return _growth_part(link, card, board, row, when, many)
     if shrinks(link):
         return _shrunk(link, card, board)
     kind = _kind_of_link(link, card)
@@ -3206,6 +3279,20 @@ def link_boosted(
             if read.value:
                 share = having.turn_counts()["saddled"]
                 return having_part(read, share, SADDLED_ROW)
+        if word == NO_CELL and link.narrowed == _CHOSEN:
+            # the plain reading on the share of your creatures of that type, by turn
+            read = link_boosted(
+                replace(link, narrowed=()), card, board, both(when, having.chosen_share)
+            )
+            if read.value:
+                if board.name != LIMITED.name:
+                    return Part(kind, link.unit, link.ability, word=CHOSEN_UNCOUNTED)
+                return qp.quick(read, qp.row(CHOSEN_ROW))
+        if word == NO_CELL and link.held == STATIC and link.narrowed == _WITH_COUNTER:
+            # no counter of the card's own: the board's stated share of your creatures
+            read = link_boosted(replace(link, narrowed=()), card, board, when)
+            if read.value:
+                return having_part(read, board.with_counter, WITH_COUNTER_ROW)
         if word == NO_CELL and link.held == STATIC and _ATTACKING in link.narrowed:
             rest = tuple(t for t in link.narrowed if t != _ATTACKING)
             read = link_boosted(replace(link, narrowed=rest), card, board, when)
@@ -3311,8 +3398,11 @@ def link_boosted(
         profile, once = _profile(link, card, board, noted, when)
         share = chance(_as_life(link), note=noted.append)
         if kind == ITSELF:
-            value = _itself(link, card, board, profile, once=once) * share
-            events = sum(q for _t, q in profile) * count * share
+            value = _itself(link, card, board, profile, once=once, many=many) * share
+            events = share * sum(
+                q * (count if many is None else sum(n * p for n, p in many(t)))
+                for t, q in profile
+            )
             marks.append(GROSS)
         else:
             worth, reached = _on_others(link, card, board, profile)

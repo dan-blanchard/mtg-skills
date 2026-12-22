@@ -190,8 +190,8 @@ def test_a_kind_that_enters_is_counted(name, limited, brawl):
         ("Abzan Falconer", LIMITED, 0.9616),
         ("Abzan Falconer", BRAWL, 0.8958),
         ("Zegana, Utopian Speaker", LIMITED, 0.8837),
-        # an earthbent land's counters are another family's
-        ("Badgermole", LIMITED, 0.0),
+        # row CN.3 (G540): no counter of its own, the board's stated share (LOW)
+        ("Badgermole", LIMITED, 0.615),
     ],
 )
 def test_a_keyword_your_countered_creatures_have(name, board, want):
@@ -211,12 +211,13 @@ def test_past_the_largest_count_there_is_no_answer():
 
 # invariant: a kind no file holds has no chance, on the base too
 def test_a_kind_no_file_answers_has_no_chance():
-    """A Gate or a Desert is counted by no file."""
-    for kind in ("Subtype:Gate", "HasColor:Red"):
+    """A Locus or a red permanent is counted by no file."""
+    for kind in ("Subtype:Locus", "HasColor:Red"):
         got = having.chance(kind, 1, LIMITED, 5, out=True, itself=False)
         assert got is None, kind
+    # a Gate is counted since slice counts-tail (data/kinds_of_land.json)
     card, link = _asking("Gatebreaker Ram")
-    assert bi.link_boosted(link, card, LIMITED).word == qp.TYPE_MATCH
+    assert bi.link_boosted(link, card, LIMITED).word == ""
 
 
 def _pick(name):

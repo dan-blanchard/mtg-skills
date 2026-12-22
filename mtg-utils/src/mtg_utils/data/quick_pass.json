@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -557,7 +557,7 @@
    "direction": "low",
    "why": "a fixed cut of the card's own spell held for a typed condition ('This spell costs {2} less to cast if you control a creature with flying', 'during your turn', 'if you've cast another spell this turn'): the mana its ONE cast saves as if the condition held (the cut, at most the card's own generic mana, CR 118.7a (and 601.2f), times the share of seen copies cast, the board's arrival at the printed mana value: cost_impact.own_cut), times the one condition value (general_inputs.json `condition`, measured 0.696 by E39 on conditional draw and removal links and carried, its reads_rule: 'every number reads this one value for every condition'); it reads low: a cut that holds also lets the card be cast earlier, which no part reads (decision 80)",
    "decision": "G259 and G310 under decisions 13, 74, 75, 80 and 88",
-   "example": "Bolt Bend"
+   "example": "Bone Picker"
   },
   {
    "id": "Q5.6",
@@ -2212,6 +2212,57 @@
    "why": "a mill of as many cards as something counts, at the count the card or the board carries on the turn it is used: your creatures with a keyword the card itself has: itself, one (Coral Colony); its printed power (Veteran Ice Climber); your lands (Lasyd Prowler); a graveyard's mean cards (Riverchurn Monument). Low: other creatures with the keyword, a raised power and the card's own earlier mills unread",
    "decision": "61, 74, 75, 88",
    "example": "Coral Colony"
+  },
+  {
+   "id": "CN.1",
+   "word": "boost_impact.NO_CELL",
+   "family": "boost",
+   "formula": "having",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted chance is the reading's own (links/having.py)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "creatures you control 'of the chosen type' (Patchwork Banner): the same static on all your creatures, times the share of them that are of the type most of the deck's creature cards have, by own turn (data/kinds_of_land.json `chosen`). LOW where the type is chosen for what is already out, HIGH where a creature of another type is chosen for (none is). Limited alone: unsized on Brawl and Commander, where nobody counted it (G549)",
+   "decision": "decisions 74, 75, 77, 80; G479; slice counts-tail",
+   "example": "Patchwork Banner",
+   "mark": "quick pass CN.1: the chosen type is the one most of the deck's creature cards have (counted share)"
+  },
+  {
+   "id": "CN.2",
+   "word": "cost_impact.ASKED_COUNTED",
+   "family": "cost",
+   "formula": "having",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted chance is the reading's own (links/having.py)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "the card's own spell costs less if you control a kind of permanent ('if you control a Villain', 'a Desert'), or hold a count a file has by turn: the mana its ONE cast saves, times the counted chance on the cast turn that you have it, never the one condition value. HIGH: the count is the END of that turn, after the turn's own plays; LOW for a deck built on the kind (fit)",
+   "decision": "decisions 74, 75, 77, 80, 81; G471, G477, G479; slice counts-tail",
+   "example": "Visions of Villainy",
+   "mark": "quick pass CN.2: its own cut at the counted chance that you have the kind its condition names"
+  },
+  {
+   "id": "CN.3",
+   "word": "boost_impact.NO_CELL",
+   "family": "boost",
+   "formula": "having",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the share is the board's own (Board.with_counter)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a keyword your creatures 'with a +1/+1 counter on them' have, on a card with no link the read takes that puts a counter on a creature of yours: the same static on all your creatures, times the board's stated share of creatures with a counter (Board.with_counter, 0.2, as row OK.1 and a kill narrowed so read it). LOW for a deck of counters (fit) and for a card whose own counters are unread (Badgermole's earthbend puts two on a land creature: G540 (2)), HIGH in a set that prints few",
+   "decision": "decisions 74, 75, 77, 80; G481; slice counts-tail",
+   "example": "Badgermole",
+   "mark": "quick pass CN.3: the board's stated share of your creatures with a +1/+1 counter"
   }
  ]
 }

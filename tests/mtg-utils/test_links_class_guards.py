@@ -148,6 +148,8 @@ _READ_WITHOUT_A_LINK = frozenset(
     {
         # a put creature's body (``arriving_bodies``): each row read by id
         "AB.1",
+        "CN.2",
+        "CN.3",
         "AB.2",
         "AB.3",
         "AB.4",

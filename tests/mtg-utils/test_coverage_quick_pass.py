@@ -375,6 +375,7 @@ def test_explore_of_the_opponent_s_maps_takes_that_link_s_word():
         ("Aether Hub", "N10", 2, "covered (the land drop)"),
         ("Innkeeper's Talent", "N11", 0, "partly"),
         ("Susur Secundi, Void Altar", "N11", "Station", "covered (the land drop)"),
+        # its counters read since row CN.1 (the chosen type, slice counts-tail)
         ("Metallic Mimic", "N12", 0, "partly"),
         ("Emrakul's Messenger", "N12", "Devoid", "covered"),
         ("Michelangelo, the Heart", "N13", "Partner", "covered"),

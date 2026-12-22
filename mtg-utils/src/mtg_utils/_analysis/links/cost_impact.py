@@ -83,6 +83,7 @@ from importlib.resources import files
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.costs import SELF_PAYING_KEYWORDS
+from mtg_utils._analysis.links import having
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cast_turn import second_cast
 from mtg_utils._analysis.links.cost_changes import (
@@ -104,6 +105,7 @@ from mtg_utils._analysis.links.deaths import (
 from mtg_utils._analysis.links.draw_impact import input_status
 from mtg_utils._analysis.links.graveyard_moves import _USE_FIELDS, GraveyardLink
 from mtg_utils._analysis.links.impact import (
+    LIMITED,
     Again,
     _figure,
     cast_turns,
@@ -236,6 +238,9 @@ COUNTED_ROW = "Q5.6"
 #: cost (rebound, CR 702.88a) or for {0} has no mana to cut.
 OWN_CUT_ONCE = "its own cast's saving, once a cast (the board's arrival)"
 OWN_CUT_COUNTED = "the count the board carries on the cast turn (decision 81)"
+#: A cut for having a kind of permanent, at the counted chance (row CN.2).
+ASKED_COUNTED = "the counted chance that you have the kind its condition names"
+ASKED_ROW = "CN.2"
 OWN_CUT_FREE_SECOND = "its own second cast has no mana to cut: nothing saved"
 #: The condition tags (``terms.condition_leaf``) of an additional cost paid and of
 #: a cast by a named way (phase's ``AdditionalCostPaid``, ``CastingAsVariant``).
@@ -1027,6 +1032,8 @@ def own_cut_word(link: CostLink) -> str:
             return OWN_CUT_UNTYPED
     elif not link.board_count or link.amount is None:
         return OWN_CUT_COUNT
+    if _asked_share(link, LIMITED, 1) is not None:
+        return ""
     if _held_for(link) and qp.row_for("cost", arrival, _admitted(link)) is None:
         word = qp.out_word("cost", arrival, _admitted(link))
         if word != arrival:
@@ -1035,6 +1042,16 @@ def own_cut_word(link: CostLink) -> str:
             return OWN_CUT_OPPONENT
         return OWN_CUT_OUT
     return ""
+
+
+def _asked_share(link: CostLink, board: Board, turn: int) -> float | None:
+    """The counted chance on own turn ``turn`` that you have what a cut's condition
+    asks ("if you control a Villain": ``having.chance``), the spell still in your
+    hand; ``None`` where no file answers it."""
+    if link.asks is None:
+        return None
+    kind, least, _others = link.asks
+    return having.chance(kind, least, board, turn, out=False, itself=False)
 
 
 def _generic(card: dict) -> float:
@@ -1083,6 +1100,9 @@ def own_cut(
         if not board.arrival.cost:
             return Part(status="unsized", why=(OWN_CUT_FREE_SECOND,))
     turns = cast_turns(printed_value(card), board, stays_as(card))
+    asked = link.asks is not None and _asked_share(link, LIMITED, 1) is not None
+    if asked:
+        turns = tuple((t, w * (_asked_share(link, board, t) or 0.0)) for t, w in turns)
     each = float(link.amount or 0)
     counted = link.amount_kind not in ("fixed", "other_cost")
     if not counted:
@@ -1113,6 +1133,9 @@ def own_cut(
     if by_share is not None:
         value *= share
         why = (*why, AT_THE_SHARE, *((LESS_RETURNED,) if link.spends else ()))
+    if asked:
+        part = Part(value=value, status=QUICK, why=(*why, ASKED_COUNTED))
+        return qp.marked(part, qp.row(ASKED_ROW))
     if _held_for(link):
         row = qp.row_for("cost", OWN_ARRIVAL_UNPRICED, _admitted(link))
         value *= qp.factor(row) if row is not None else 0.0

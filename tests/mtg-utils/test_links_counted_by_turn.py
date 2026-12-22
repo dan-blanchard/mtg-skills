@@ -78,6 +78,9 @@ def test_a_condition_met_late_misses_the_early_turns():
         ("Adelbert Steiner", "yours:Subtype:Equipment", (1, 1)),
         ("Wight of the Reliquary", "buried:Creature", (1, 1)),
         ("Sunbathing Rootwalla", "colours", (1, 1)),
+        # counted since slice counts-tail: a Gate, a graveyard's permanent cards
+        ("Gatebreaker Ram", "yours:Subtype:Gate", (1, 1)),
+        ("Gran Pulse Ochu", "graveyard:yours:permanent", (1, 1)),
     ],
 )
 def test_what_a_boost_counts(name, counts, per):
@@ -85,11 +88,8 @@ def test_what_a_boost_counts(name, counts, per):
     assert (link.counts, link.count_per) == (counts, per)
 
 
-# invariant: a count no file holds names nothing: a Gate is printed on a creature but is
-# no creature type, a permanent card in a graveyard is uncounted, one name is no kind
-@pytest.mark.parametrize(
-    "name", ["Gatebreaker Ram", "Gran Pulse Ochu", "Relentless Rats"]
-)
+# invariant: a count no file holds names nothing: one name is no kind
+@pytest.mark.parametrize("name", ["Relentless Rats"])
 def test_a_count_no_file_holds_names_nothing(name):
     _card, link = _counted(name)
     assert (link.counts, link.count_per) == ("", (0, 0))

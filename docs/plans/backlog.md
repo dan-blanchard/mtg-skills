@@ -7906,3 +7906,13 @@ from Open)**
   Kitesail Larcenist (no link); plays from a graveyard (one card a copy of what: undefined); blinks of
   itself; the chance a named copy is left (Magitek Infantry, Say Its Name); casts of creature cards
   from a graveyard. Skaab Ruinator's and Hogaak's own additional costs are not read by their return.
+- **Payments still unread (slice paid-uses, 2026-12-22).** `links/paid.py` holds a payment to the uses of what it buys. Left: (1) a land or a noncreature artifact or enchantment given up as a price has no figure at all (Springbloom Druid, Zuran Orb), so the refit's "permanents you pay" sees creatures alone; (2) "pay N life" reads the ability's own rate; (3) counters, tokens, arrivals, effect events and graveyard moves hand over no uses (`Family.used`), so their payments keep the ability's own rate; (4) a dozen effects are counted MORE often than their price can be paid (Warren Soultrader's Treasures 2.27 against 0.776 creatures; Mount Doom, Mortarpod, back faces drawn on once): the effect's own number does not read the supply it spends.
+- **Counts and conditions still unread (slice `counts-tail`, 2026-12-22; limited's play).** A count of counters on
+  the card's own body read by level can pass the same counters always placed (Rubblebelt Raiders 1.64 against
+  1.35: `boost_impact.by_level` adds levels each cut short on its own turns; HIGH, unmended, and other counted
+  self-counter cards are unchecked). Unread: Rooms unlocked (0.07) and mana from a Treasure (0.05), no list shows
+  them; attached Auras and Equipment (0.06); lands of a type under a count of two kinds and dungeons (0.03); Speed,
+  energy; "that many" cards discarded (0.03: the rate stands, the wiring does not); doubled power (0.04: the link
+  carries no amount); tapped creatures of yours (0.03); shrinks of an opponent's creature by a graveyard
+  (Spontaneous Mutation, 0.03: a negative multiple is refused); "Human enters" (Erkenbrand, 0.03); reach's rent
+  (Longshot Squad, 0.03).

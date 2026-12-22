@@ -93,9 +93,9 @@ def test_the_counted_chances_of_this_turn_and_of_the_attackers():
     assert having.beside("Creature", 4) == pytest.approx(two)
 
 
-# invariant: no file counts face-down creatures or other cards' counters, on the base
+# invariant: no file counts face-down creatures (other cards' counters: row CN.3), on the base
 # and here alike
-@pytest.mark.parametrize("name", ["Secret Plans", "Badgermole"])
+@pytest.mark.parametrize("name", ["Secret Plans"])
 def test_a_narrowing_no_file_answers_keeps_its_word(name):
     assert bi.NO_CELL in {p.word for p in _parts(name)}
 

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from mtg_utils._analysis.links import cost_impact
+from mtg_utils._analysis.links import cost_impact, having
 from mtg_utils._analysis.links.cost_changes import card_cost_links
 from mtg_utils._analysis.links.cost_impact import (
     ABILITIES_CUT,
@@ -611,15 +611,17 @@ def test_a_permanent_face_is_never_held_as_a_spell():
 
 # ── batch Q5c: an UNPRICED cut of the card's own spell (G259, G310; quick pass) ──
 
+#: Bolt Bend's cut is for having a kind: the counted chance (row CN.2, G540),
+#: impact/counts-tail/hand_cuts.py; the others:
 #: (card, board) -> the hand value of impact/quick-pass/q5c/hand.py, which reads the
 #: board's cast shares, the condition value and the board count, never the new code:
 #: the cut (at most the card's own generic mana) x the share of seen copies cast
 #: (x the board's count on the cast turn for a cut by a count) (x 0.7 for a
 #: condition held)
 OWN_CUT_HAND = {
-    ("Bolt Bend", "limited"): 1.549905,
-    ("Bolt Bend", "brawl"): 1.098807,
-    ("Bolt Bend", "commander"): 1.292155,
+    ("Bolt Bend", "limited"): 0.6758,
+    ("Bolt Bend", "brawl"): 0.496,
+    ("Bolt Bend", "commander"): 0.7809,
     ("Bone Picker", "limited"): 1.655934,
     ("Discontinuity", "limited"): 1.841924,
     ("Discontinuity", "brawl"): 1.213253,
@@ -708,6 +710,16 @@ def test_a_rebound_second_cast_reads_no_own_cut():
     assert not any("cost changes" in part for part in parts)
 
 
+def _with_power_four(card, board):
+    """Bolt Bend's "if you control a creature with power 4 or greater" over its cast
+    turns, from ``kinds_held.json`` (the first cell: one or more; past 12, turn 12's)."""
+    held = having.kinds_held()["held"]["Power:GE:4"]
+    return sum(
+        share * held[str(min(turn, 12))][0]
+        for turn, share in cast_turns(printed_value(card), board, stays_as(card))
+    )
+
+
 def test_a_paid_second_casts_cut_reads_the_second_casts_own_generic_mana():
     """F1: machinery only (no card holds a paid second cast with an own cut it
     reads): the cap is the second cast's generic mana (CR 118.7a), never the
@@ -718,10 +730,8 @@ def test_a_paid_second_casts_cut_reads_the_second_casts_own_generic_mana():
     first = mana_saved(card, LIMITED).own_arrival.value
     board = cast_again(LIMITED, 2)
     got = mana_saved(card, board).own_arrival
-    shares = sum(
-        share for _turn, share in cast_turns(printed_value(card), board, stays_as(card))
-    )
-    assert got.value == pytest.approx(2 * shares * _figure("condition", "value"))
+    # CN.2: a counted chance replaces the one condition value (G540)
+    assert got.value == pytest.approx(2 * _with_power_four(card, board))
     assert 0 < got.value < first
 
 
@@ -734,10 +744,7 @@ def test_a_second_casts_coloured_symbols_come_off_its_cuts_cap(monkeypatch):
 
     card = test_card("Bolt Bend")
     board = cast_again(LIMITED, 4)
-    shares = sum(
-        share for _turn, share in cast_turns(printed_value(card), board, stays_as(card))
-    )
-    condition = _figure("condition", "value")
+    chances = _with_power_four(card, board)
 
     def second(pips):
         return lambda _card, _printed: SecondCast(
@@ -748,8 +755,8 @@ def test_a_second_casts_coloured_symbols_come_off_its_cuts_cap(monkeypatch):
     coloured = mana_saved(card, board).own_arrival.value
     monkeypatch.setattr(cost_impact, "second_cast", second(0))
     plain = mana_saved(card, board).own_arrival.value
-    assert coloured == pytest.approx(2 * shares * condition)
-    assert plain == pytest.approx(3 * shares * condition)
+    assert coloured == pytest.approx(2 * chances)
+    assert plain == pytest.approx(3 * chances)
 
 
 def test_a_cut_the_spell_makes_before_it_is_countered_is_never_kept():
@@ -764,21 +771,17 @@ def test_a_cut_the_spell_makes_before_it_is_countered_is_never_kept():
     assert not any(name.startswith("cost") for name, *_rest in got.parts)
 
 
+# invariant: a bar that keeps life down reads nothing
 @pytest.mark.parametrize(
     ("name", "word"),
     [
         ("The End", "a high threshold: unread"),
-        (
-            "Truck Toss",
-            "a type match in the condition: the narrowed share's, a later row",
-        ),
     ],
 )
-def test_a_downward_life_bar_and_an_artifact_subtype_are_read_by_the_shared_read(
-    name, word
-):
-    """F4 and F5 (G336): a life total kept at 5 or less, and a Vehicle you control,
-    read no figure in the cost family, each with the quick pass's own word."""
+def test_a_downward_life_bar_is_read_by_the_shared_read(name, word):
+    """F4 (G336): a life total kept at 5 or less reads no figure in the cost family,
+    with the quick pass's own word. (A Vehicle you control is counted since row
+    CN.2: ``test_links_counts_tail.py``.)"""
     got = mana_saved(test_card(name), LIMITED).own_arrival
     assert got.value == 0
     assert got.why == (word,)

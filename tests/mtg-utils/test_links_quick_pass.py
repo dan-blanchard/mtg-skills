@@ -37,7 +37,7 @@ from mtg_utils._proof_kit import coverage as cv
 TABLE = Path(qp.__file__).parents[2] / "data" / "quick_pass.json"
 #: sha256 of data/quick_pass.json: batch 1's rows as fixed, then each later batch's rows
 #: and `out` keys appended by tools/box/merge_quick_pass_table.py (re-pinned at each batch)
-TABLE_SHA256 = "48768905cd51e36f555088d65cc4dbb706f4a253d359c1433c15b3b736f81b90"
+TABLE_SHA256 = "49ba0f49f06f2cb13aecbc12ab7af864ad699e819e76f0ad00bb2701137cbbe8"
 BOARD_NAMES = ("limited", "brawl", "commander")
 
 #: (row, board) -> the hand value (hand.py's last column), its family's card entry
@@ -62,9 +62,9 @@ HAND = {
     ("Q1.6", "brawl"): -0.429489,
     ("Q1.6", "commander"): -0.448294,
     # Bolt Bend: 3 (its {3} cut, its own generic 3) x the cast share x 0.7 (q5c/hand.py)
-    ("Q5.3", "limited"): 1.549905,
-    ("Q5.3", "brawl"): 1.098807,
-    ("Q5.3", "commander"): 1.292155,
+    ("Q5.3", "limited"): 1.655934,
+    ("Q5.3", "brawl"): 1.21493,
+    ("Q5.3", "commander"): 1.316446,
     # Burning-Tree Emissary: its enters {R}{G} at the ritual's share (q5b/hand.py)
     ("Q5.4", "limited"): 1.634778,
     ("Q5.4", "brawl"): 1.414689,
@@ -85,7 +85,8 @@ EXAMPLES = {
     "Q1.4": testkit.test_card("Paradise Druid"),
     "Q1.5": testkit.test_card("Bedrock Tortoise"),
     "Q1.6": testkit.test_card("Yavimaya Bloomsage // Channel"),
-    "Q5.3": testkit.test_card("Bolt Bend"),
+    # Bolt Bend's cut is row CN.2's (G540): a creature having died is no kind held
+    "Q5.3": testkit.test_card("Bone Picker"),
 }
 #: the example cards of rows with a figure of their own (batch Q5b: the ritual's share,
 #: the board's own count): no lift, so not among the lifted rows the table test walks
@@ -131,6 +132,7 @@ def _rows() -> list[str]:
     return [str(r["id"]) for r in _lifted()]
 
 
+# invariant: a row's example reads its hand value (Q5.3's new example reads on the base too)
 @pytest.mark.parametrize(("row", "board"), sorted(HAND))
 def test_a_rows_example_reads_the_lifted_reading_times_the_condition_value(row, board):
     """The row's example card: the hand value within 5%, both sides; its status
@@ -180,6 +182,7 @@ def test_the_table_is_the_scripts_byte_for_byte():
     assert all(part.endswith(".py") for part in meta["written_by"].split(" + "))
 
 
+# invariant: a row's example is covered
 @pytest.mark.parametrize("row", [*_rows(), *OWN_EXAMPLES])
 def test_a_rows_example_is_covered_by_a_quick_pass_reading(row):
     """Its coverage row: a link read with input quick pass, and its ability counted

@@ -634,6 +634,14 @@ def _count_key(q: object) -> tuple[str, int]:
     if key and key != "tribe":
         return key, times
     qty = cast("Any", getattr(q, "qty", None) if tag_of(q) == "Ref" else None)
+    if found := _stated_count(qty) or _buried_kind(qty):
+        return found, times
+    if tag_of(qty) == "ObjectCount" and tag_of(qty.filter) == "Or":
+        # "each creature and/or artifact you control": the creatures alone (LOW)
+        arms = [_kind_held(arm) for arm in qty.filter.filters]
+        for arm in arms if None not in arms else ():
+            if arm and arm[0] == having.CREATURE:
+                return "creatures:others" if arm[1] else "creatures", times
     if tag_of(qty) == "ObjectCount" and (kind := _kind_held(qty.filter)):
         name, others = kind
         subtypes = {
@@ -641,9 +649,10 @@ def _count_key(q: object) -> tuple[str, int]:
             for t in name.split(" & ")
             if t.startswith("Subtype:")
         }
-        if name in having.PERMANENTS or not {
-            t for t in subtypes if t.lower() not in CREATURE_TYPES
-        }:
+        counted_kind = (
+            name in having.PERMANENTS or name in having.kinds_of_land()["lands"]
+        )
+        if counted_kind or not {t for t in subtypes if t.lower() not in CREATURE_TYPES}:
             return (having.OTHERS if others else having.YOURS) + name, times
     if (
         tag_of(qty) == "ZoneCardCount"
@@ -652,6 +661,70 @@ def _count_key(q: object) -> tuple[str, int]:
     ):
         return having.BURIED, times
     return key, times if key else 0
+
+
+_CARD_WORDS = {
+    ("Permanent",): "permanent",
+    ("Land",): "land",
+    ("Instant", "Sorcery"): "spells",
+    ("Creature",): "creature",
+}
+_WHOSE = {"Controller": "yours", "Opponent": "theirs"}
+
+
+def _buried_kind(qty: object) -> str:
+    """The key of a count of a graveyard's cards (``having.GRAVEYARD``: yours, or an
+    opponent's, all of them or of a kind a file counts), or of the graveyards that hold
+    seven or more; ``""`` for any other. Your creature cards keep ``having.BURIED``."""
+    q = cast("Any", qty)
+    if tag_of(q) == "GraveyardSize":
+        whose = _WHOSE.get(tag_of(q.player) or "")
+        return f"{having.GRAVEYARD}{whose}:all" if whose else ""
+    if tag_of(q) == "ZoneCardCount" and q.zone == "Graveyard":
+        whose = _WHOSE.get(tag_of(q.scope) or str(q.scope))
+        words = tuple(str(getattr(t, "inner", t)) for t in q.card_types)
+        kind = _CARD_WORDS.get(tuple(sorted(words)))
+        if whose and kind and (whose, kind) != ("yours", "creature"):
+            return f"{having.GRAVEYARD}{whose}:{kind}"
+    if tag_of(q) == "PlayerCount" and tag_of(q.filter) == "PlayerAttribute":
+        asked = q.filter
+        most = fixed_count(asked.value)
+        if (
+            tag_of(asked.attr) == "GraveyardSize"
+            and asked.comparator == "GE"
+            and (tag_of(asked.relation) or asked.relation) == "All"
+            and most == having.graveyard_levels()["meta"]["seven"]
+        ):
+            return having.SEVEN
+    return ""
+
+
+def _stated_count(qty: object) -> str:
+    """The key of an amount the card itself states (its own power or toughness, the
+    +1/+1 counters on it), or of your attacking creatures; ``""`` for any other."""
+    q = cast("Any", qty)
+    if tag_of(q) in ("Power", "Toughness"):
+        own = {"Power": having.OWN_POWER, "Toughness": having.OWN_TOUGHNESS}
+        return own[tag_of(q) or ""] if _scope(q) == "Source" else ""
+    if tag_of(q) == "CountersOn":
+        kind = getattr(q, "counter_type", None)
+        mine = _scope(q) == "Source" and (tag_of(kind) or kind) == _P1P1
+        return having.OWN_COUNTERS if mine else ""
+    if tag_of(q) == "ObjectCount" and tag_of(q.filter) == "Typed":
+        said = set(filter_predicates(q.filter))
+        plain = filter_core_types(q.filter) == ("Creature",)
+        if plain and "Attacking" in said and said <= {"Attacking", "Another"}:
+            others = "Another" in said
+            return having.OTHER_ATTACKERS if others else having.ATTACKING
+    return ""
+
+
+def _scope(qty: object) -> str:
+    scope = getattr(qty, "scope", None)
+    return str(tag_of(scope) or scope or "")
+
+
+_P1P1 = "P1P1"
 
 
 def _worst_how(*hows: str) -> str:
@@ -958,7 +1031,7 @@ def _static_links(
             if conditional
             else ()
         )
-        asks = _asks(getattr(sdef, "condition", None)) if conditional else None
+        asks = asked(getattr(sdef, "condition", None)) if conditional else None
         affected = getattr(sdef, "affected", None)
         for mod in mods:
             if tag_of(mod) in ABILITY_GRANT_MOD_TAGS and _has_mana(mod):
@@ -1277,7 +1350,7 @@ def _this_turn(qty: object, least: int | None) -> tuple[str, int, bool] | None:
     return (having.ENTERS + held[0], 1, held[1]) if held else None
 
 
-def _asks(cond: object) -> tuple[str, int, bool] | None:
+def asked(cond: object) -> tuple[str, int, bool] | None:
     """What a condition asks you to have on the battlefield (:attr:`BoostLink.asks`):
     a presence, or a count of yours at least a printed number; that a kind entered
     or you gained life this turn; what the link's target must be
@@ -1301,6 +1374,9 @@ def _asks(cond: object) -> tuple[str, int, bool] | None:
         number = fixed_count(getattr(leaf, "rhs", None))
         if tag_of(qty) in _THIS_TURN and getattr(leaf, "comparator", "") == "GE":
             return _this_turn(qty, number)
+        at_least = number if getattr(leaf, "comparator", "") == "GE" else None
+        if at_least and (buried := _buried_kind(qty)):
+            return (buried, at_least, False)
         if tag_of(qty) != "ObjectCount" or getattr(leaf, "comparator", "") != "GE":
             return None
         filt, least = getattr(qty, "filter", None), number or 0
@@ -1348,10 +1424,10 @@ def _kind_held(filt: object, *, anyones: bool = False) -> tuple[str, bool] | Non
 
 
 def _unit_asks(unit: AbilityUnit, node: object) -> tuple[str, int, bool] | None:
-    """What the same condition asks you to have (:func:`_asks`)."""
+    """What the same condition asks you to have (:func:`asked`)."""
     for cond in _conditions(unit, node):
         if cond is not None and cond is not MISSING:
-            return _asks(cond)
+            return asked(cond)
     return None
 
 

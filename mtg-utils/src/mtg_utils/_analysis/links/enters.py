@@ -41,7 +41,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import legacy, terms
-from mtg_utils._analysis.links.boosts import _asks
+from mtg_utils._analysis.links.boosts import asked
 from mtg_utils._analysis.links.choices import Option, option_of, spell_modes
 from mtg_utils._analysis.links.deaths import (
     USE_FACTS,
@@ -1336,7 +1336,7 @@ def _cast_itself(tree: ConceptTree, unit: AbilityUnit) -> EnterLink | None:
         gives_cards=given.get("Discard", 0),
         gives_life=given.get("PayLife", 0),
         gives_permanents=given.get("Sacrifice", 0),
-        asks=_asks(getattr(unit.node, "condition", None)),
+        asks=asked(getattr(unit.node, "condition", None)),
         one_turn=keyword == "Blitz",
     )
 

@@ -766,6 +766,9 @@ class CostLink:
     #: (``quick_pass.admits``); ``""`` and ``()`` on every other link.
     condition_leaf: str = ""
     condition_reads: tuple[tuple[str, int], ...] = ()
+    #: What the condition of the card's own cut asks you to have, as (kind, at least,
+    #: whether "another") (``boosts.asked``); ``None`` for any other condition.
+    asks: tuple[str, int, bool] | None = None
     #: Of the card's own cut by a count: the count as a board carries it, the
     #: read the mana, removal and life numbers share (``mana._counts``:
     #: ``power:yours``, ``colours``, ``devotion``, ``theirs:<types>``, ...);
@@ -783,6 +786,13 @@ class CostLink:
     ability: str = ""
     unit: str = ""
     back_face: bool = False
+
+
+def _asked(condition: object) -> tuple[str, int, bool] | None:
+    # boosts reads this module's neighbours: read at call time
+    from mtg_utils._analysis.links.boosts import asked
+
+    return asked(condition)
 
 
 def _record_facts(tree: ConceptTree, node: object) -> dict[str, Any]:
@@ -1066,6 +1076,7 @@ def _static_link(tree: ConceptTree, carrier: object, lasts: str) -> CostLink | N
             # and its count as a board carries it
             base["condition_leaf"] = terms.condition_leaf(condition) if cond else ""
             base["condition_reads"] = condition_reads(condition) if cond else ()
+            base["asks"] = _asked(condition) if cond else None
             base["board_count"] = _board_count(counted) if counted is not None else ""
             base["target_kind"] = _target_kind(
                 static_mode_field(carrier, "spell_filter")
