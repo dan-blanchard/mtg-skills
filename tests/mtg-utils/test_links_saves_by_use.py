@@ -95,10 +95,10 @@ def test_a_ward_paid_otherwise_reads_a_mana_wards_share(name, mana):
     assert got.yours == pytest.approx(plain)
 
 
+# invariant: what stays unread here is unread on the base too
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Selfless Spirit", si.GIVES_UP),
         ("Old Hob, Alleycat Blues", si.NARROWED),
         ("Odric, Lunarch Marshal", si.ASKS_KEYWORD),
         ("Old Fat Spider Can't See Me", si.HOW_LONG),

@@ -82,10 +82,12 @@ from mtg_utils._analysis.links.life import _unit_way
 from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.protection import (
     SELF,
+    SaveSite,
     names_you_too,
     protective_grant_sites,
     protective_save_sites,
     untargeted_prevention,
+    whole_shield,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
@@ -245,11 +247,14 @@ ONE_SHOT = "one shot: unsized until measured (M-P3)"
 CANT_BE_COUNTERED = "can't be countered: the countered share (M-U)"
 CAST_LOCK_WORD = "a cast lock: the opposing casts its window closes (A6)"
 YOU = "you: what aims at a player is unread"
+#: hexproof on a player that a static holds (CR 702.11c): its worth is learned (G503)
+YOUR_HEXPROOF = "you: hexproof for you is learned"
 PARKED = "parked clause: its ability holds a clause phase left unread"
 WORDS: tuple[str, ...] = (
     PARKED,
     CAST_LOCK_WORD,
     YOU,
+    YOUR_HEXPROOF,
     CANT_BE_COUNTERED,
     ONE_SHOT,
     A_GRANT,
@@ -313,6 +318,8 @@ class ProtectionLink:
     #: whether each use gives something up past its mana and {T} (itself, another
     #: permanent, a card, life: ``reads.AbilityCost``)
     gives_up: bool = False
+    #: whether what it gives up is its own card ("Sacrifice this creature": one use)
+    gives_itself: bool = False
     #: the tax the OPPONENT pays to aim at it: ward's or a becomes-target
     #: counter's "unless" (phase's cost tag: ``Mana``, ``PayLife``, ...), its mana
     tax: str = ""
@@ -330,6 +337,11 @@ class ProtectionLink:
     #: whatever is chosen: a mark, which no number reads.
     option: Option | None = None
     #: printed on a face other than the card's front face
+    #: a static's prevention of ALL damage to what it watches: ``all``, ``combat`` or
+    #: ``noncombat`` (``whole_shield``), ``""`` for none
+    shield: str = ""
+    #: whether that shield leaves the card itself out
+    others: bool = False
     back_face: bool = False
     #: on an equip (CR 702.6a): the unit of the static whose grant to the creature
     #: it is attached to this link copies (``boosts._bearer_copy``'s model: the
@@ -466,6 +478,7 @@ def _base(
         facts.update(
             mana=cost.mana,
             tap=cost.tap,
+            gives_itself=cost.spends_itself,
             gives_up=cost.spends_itself
             or cost.needs_other
             or any(tag_of(leaf) in _PAID_LIFE for leaf in iter_cost_leaves(paid)),
@@ -590,13 +603,36 @@ def _save_links(tree: ConceptTree) -> list[ProtectionLink]:
         link = _link(
             site.kind, protects, _whose(site.filt, protects), quality="", **facts
         )
-        out.append(_combat_only(link, site.node))
+        out.append(_combat_only(_shielded(link, site), site.node))
         if protects == "group" and untargeted_prevention(site.node):
             # a Fog shields every player too: its damage-to-you part, apart
             # (a symmetric effect keeps its parts apart: whose ``everyone``)
             you = _link(site.kind, "you", "everyone", quality="", **facts)
             out.append(_combat_only(you, site.node))
     return out
+
+
+#: the answers each scope of a whole shield stops (``whole_shield``)
+_SHIELD_STOPS: dict[str, tuple[str, ...]] = {
+    "all": DAMAGE,
+    "combat": (COMBAT,),
+    "noncombat": (AIMED_DAMAGE, SWEEP_DAMAGE),
+}
+
+
+def _shielded(link: ProtectionLink, site: SaveSite) -> ProtectionLink:
+    """A static's own whole shield, marked with what it prevents and whether it
+    leaves the card itself out ("other creatures you control")."""
+    node = site.node
+    static = site.unit.origin == "replacement" and node is site.unit.node
+    shield = whole_shield(node) if static else ""
+    if not shield or link.protects not in ("self", "group"):
+        return link
+    others = any(
+        tag_of(prop) == "Another"
+        for prop in getattr(getattr(node, "valid_card", None), "properties", None) or ()
+    )
+    return replace(link, shield=shield, others=others, stops=_SHIELD_STOPS[shield])
 
 
 def _shield_links(tree: ConceptTree) -> list[ProtectionLink]:
@@ -891,7 +927,8 @@ def link_word(link: ProtectionLink) -> str:
     if link.verb == CAST_LOCK:
         return CAST_LOCK_WORD
     if link.protects == "you":
-        return YOU
+        learned = link.verb == "hexproof" and link.lasting == "static"
+        return YOUR_HEXPROOF if learned else YOU
     if link.verb == "cant_be_countered":
         return CANT_BE_COUNTERED
     if link.lasting in ("one_shot", "activated", "triggered"):

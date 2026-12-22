@@ -218,14 +218,20 @@ def creatures(
     itself: bool,
 ) -> float | None:
     """:func:`chance` for a kind of CREATURE of yours alone ("target artifact
-    creature" is never answered by the artifacts that are none)."""
+    creature" is never answered by the artifacts that are none). A counted share is of
+    ALL own turns, the asking creature among the counted ones where it is of the kind,
+    so it is never above the chance of that many creatures of any kind, beside the
+    asker where that one is ``out`` (G503; still HIGH for "another" of its own kind)."""
     share, needed = creature_share(kind, turn, board), least - itself
     if share is None:
         return None
     if needed <= 0:
         return 1.0
     if kind != CREATURE and _counts(board):
-        return _counted("held", kind, needed, turn)
+        there = _counted("held", kind, needed, turn)
+        some = board.at_least("yours", needed, turn)
+        any_kind = board.untapped_others(needed, turn) if out else some
+        return None if there is None else min(there, any_kind)
     return sum(
         q * _tail(n - out, share, needed)
         for n, q in board.spread("yours", turn, out=out)

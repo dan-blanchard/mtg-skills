@@ -681,6 +681,27 @@ def _prevention_shield_recipient(
     return "player" if not _present(source) else "permanent"
 
 
+def whole_shield(node: object) -> str:
+    """What a replacement of its own prevents ALL of (CR 614.1a, 615.1) to what its
+    ``valid_card`` watches, with no source or recipient named and nothing done
+    instead: ``all`` damage, ``combat`` or ``noncombat`` damage alone; ``""`` for any
+    other node."""
+    shield = getattr(node, "shield_kind", MISSING)
+    if not (isinstance(shield, MirrorVariant) and shield.key == "Prevention"):
+        return ""
+    amount = shield.inner
+    if not (isinstance(amount, MirrorVariant) and amount.inner == "All"):
+        return ""
+    if not _present(getattr(node, "valid_card", MISSING)) or any(
+        _present(getattr(node, name, MISSING))
+        for name in ("damage_source_filter", "damage_target_filter", "execute")
+    ):
+        return ""
+    scope = getattr(node, "combat_scope", MISSING)
+    scopes = {"CombatOnly": "combat", "NoncombatOnly": "noncombat"}
+    return scopes.get(scope, "") if _present(scope) else "all"
+
+
 def _returning_death_shield(node: TypedMirrorNode) -> bool:
     """A replacement (CR 614.1a) that keeps your permanents out of the graveyard
     and returns them to the battlefield — Cosmic Intervention's "If a permanent
@@ -856,6 +877,13 @@ def protective_save_sites(
                 )
             elif _replaces_damage_to_you(n):
                 yield SaveSite(unit, n, "prevent_damage", "player", None)
+            elif (
+                self_arm
+                and static
+                and whole_shield(n)
+                and tag_of(getattr(n, "valid_card", None)) == "SelfRef"
+            ):
+                yield SaveSite(unit, n, "prevent_damage", SELF, None)
             parked = parked_prevention(n)
             # a shield of the card alone ("dealt to ~ by creatures it's blocking"
             # — Wall of Shadows) is a save of itself

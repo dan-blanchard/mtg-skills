@@ -40,6 +40,7 @@ from mtg_utils._analysis.links import cast_turn as ct
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import counter_impact as cn
 from mtg_utils._analysis.links import mana_use as mu
+from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import trick_impact as tr
@@ -536,6 +537,7 @@ NO_VALUE_LINKS = {
     bi.TRIGGER_KEYWORD_HELD: "static:Continuous/GrantTrigger",
     bi.MOVES_ITSELF: "moves-equipment",
     pi.NONCREATURE: "protected-stay",
+    pr.YOUR_HEXPROOF: "your-hexproof",
     ci.ABILITIES_CUT: "static:AlternativeKeywordCost",
     ci.ABILITIES_TAXED: "abilities-taxed",
 }

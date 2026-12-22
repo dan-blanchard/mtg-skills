@@ -122,9 +122,20 @@ def test_turns_in_force(name, board, turns):
     assert got == [pytest.approx(turns, abs=0.02)]
 
 
+def test_hexproof_for_you_is_learned():
+    """Leyline of Sanctity: "You have hexproof" is a line the refit learns."""
+    lines = learned.learned_lines(
+        test_card("Leyline of Sanctity"), im.BOARDS["limited"]
+    )
+    got = {(x.kind, x.group, x.side, x.measure) for x in lines}
+    assert ("your-hexproof", "limits", "benefit", "turns") in got
+    assert ac.card_class(_classed("Leyline of Sanctity")) == "covered"
+
+
+# invariant: what stays unread here is unread on the base too
 def test_a_shield_stays_unread():
-    # invariant: Diamond Weapon's prevented damage is protection's, on both
-    assert ac.card_class(_classed("Diamond Weapon")) == "partly"
+    # invariant: Dog Umbra's armor under a condition is protection's, on both
+    assert ac.card_class(_classed("Dog Umbra")) == "partly"
 
 
 def test_firebending_is_a_learned_benefit_of_events():
@@ -247,7 +258,7 @@ def test_every_counted_event_kind_has_a_home():
 
 
 #: sha256 of data/learned_lines.json
-TABLE = "55f5d6d3a83c5e94dea853a6e2b5e38ceea0ebf5df75ca07415a86556e92aec5"
+TABLE = "96c9fb650620715a84ae82d1daa013f62253e0717041cff05ab85640921062fa"
 
 
 def test_the_table_is_pinned():

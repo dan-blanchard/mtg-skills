@@ -165,9 +165,9 @@ Shared machinery (each the ONE place):
 - Hard to block, slow to untap (batch B5b): facts `reads.own_evasions`, `own_untap_units`, `untaps_each_step`; readings
   `body_presence.evasion_share`, `_premium`, `_held_back` (rows B5b.1 to B5b.3); inputs `impact.evasion_input`
   (`data/evasion.json`); tests `tests/mtg-utils/test_links_evasion.py`.
-- The one-shot saves (slice P3a) `links/save_impact.py`: `saves(card, board)` :646, `link_save`
-  :590, the row rule `save_row` :320 (words `WORDS` :156), the per-seen read `per_seen` :541,
-  inputs `data/protection_saves.json` (`save_inputs` :247); a save an ability brings `use_word` :375, `_by_use` :462 (rows B9.1 to B9.3); dispatched from
+- The one-shot saves (slice P3a) `links/save_impact.py`: `saves(card, board)` :805, `link_save`
+  :731, the row rule `save_row` :320 (words `WORDS` :156), the per-seen read `per_seen` :541,
+  inputs `data/protection_saves.json` (`save_inputs` :274); a save an ability brings `use_word` :479, `_by_use` :595 (rows B9.1 to B9.3, B9.7: what a use gives up `_to_give` :414); a mode, a group, an adventure `_alone_row` :405 (rows B9.8 to B9.10; tests `tests/mtg-utils/test_links_saves_paid.py`); dispatched from
   `protection_impact.link_protected` (:810), its points added in `protected` (:846, `_with_saves`
   :885); the kept creature's worth `protection_impact.kept_worth` (:584); a board's casts by turn
   `impact.cast_turns` (impact.py:3162).

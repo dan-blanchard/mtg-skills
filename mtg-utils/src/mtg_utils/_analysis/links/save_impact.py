@@ -53,9 +53,10 @@ is STATED (decision 25). This module holds no number but 0 and 1.
 from __future__ import annotations
 
 import functools
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
+from mtg_utils._analysis.card_reads import part_of
 from mtg_utils._analysis.links import ability_boost_impact as abi
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
@@ -72,6 +73,7 @@ from mtg_utils._analysis.links.boosts import (
     folded_keywords,
 )
 from mtg_utils._analysis.links.creature_body import card_body
+from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     cast_by,
@@ -212,6 +214,16 @@ RULE_USES = "how often it comes, by rule (decision 79) or the attack rows (M-T2)
 HELD_LOW = "its save on your own turn unread (its mana goes on your casts), LOW"
 PUMP_UNREAD = "what else it gives for the turn (power, a keyword) unread, LOW"
 REDIRECT_UNREAD = "the answer it turns elsewhere unread, HIGH"
+# ── a save that gives something up, a mode, a group (batch B9's second half) ──────
+PAID_BESIDE = (
+    "what each use gives up is its own family's cost (creatures, cards), never taken"
+    " off here: one for every creature kept"
+)
+SOMETHING_TO_GIVE = "something to give up: another creature by the spread, else 0.7"
+ONCE_GONE = "its source is what it gives up: one use a copy"
+#: a mode's, a group's and an adventure's save read the one-creature instant's cell
+_ALONE_ROWS: frozenset[str] = frozenset({MODAL, GROUP, BACK_FACE})
+_LANDS = "lands"
 #: the save verbs a use is read for: those the cause shares hold.
 _USE_VERBS: frozenset[str] = frozenset(
     {"hexproof", "shroud", "untargetable", "indestructible", "regenerate"}
@@ -230,7 +242,10 @@ _DIES = "triggered:dies"
 _CAME: frozenset[str] = frozenset({"triggered:enters", "triggered:turnfaceup"})
 _OWN, _OPP = "own", "opp"
 _THEIRS = "theirs"
+_EVERYONE = "everyone"
 _YOURS, _STATIC, _TAPPED = "yours", "static", "tapped"
+#: what a use can give up besides permanents (``BoostLink.spends``), read here
+_GIVEN: frozenset[str] = frozenset({"discard", _LANDS, _TAPPED})
 _TURN = "turn"
 
 _ONE = "ONE"
@@ -330,10 +345,14 @@ def _sub_row(face: str, card: dict) -> str:
     return _KW
 
 
-def save_row(link: ProtectionLink, card: dict) -> tuple[str, str]:
+def save_row(
+    link: ProtectionLink, card: dict, *, alone: bool = False
+) -> tuple[str, str]:
     """(the cell ``ONE|<sub-row>|<verb group>`` a one-shot protection link reads,
     ``""`` with the word where it reads none): the run's row rule on the link's
-    face (``plan-protection-one-shots.md`` section 2)."""
+    face (``plan-protection-one-shots.md`` section 2). With ``alone`` (the quick
+    pass, :data:`_ALONE_ROWS`) the save's own mode alone is read (CR 700.2a), a group
+    as the one creature of it an answer meets, an instant's face behind the front."""
     if link.lasting == _ACTIVATED:
         return "", _activated_word(link)
     if link.lasting == _TRIGGERED:
@@ -348,13 +367,16 @@ def save_row(link: ProtectionLink, card: dict) -> tuple[str, str]:
         if lk.card == face and lk.lasting in _LASTING
     ]
     boosts = [b for b in card_boost_links(card) if b.card == face]
+    if alone and link.option is not None:
+        saves = [lk for lk in saves if lk.option == link.option]
+        boosts = [b for b in boosts if b.option == link.option]
     if any(lk.parked for lk in saves) or any(b.parked for b in boosts):
         return "", PARKED
-    if link.back_face:
+    if link.back_face and not alone:
         return "", BACK_FACE
-    if any(b.key_units > 1 for b in boosts):
+    if any(b.key_units > 1 for b in boosts) and not (alone and link.option):
         return "", MODAL
-    if _LEAVE in other_families(card, frozenset({face})):
+    if _leaves(link, card, face, alone=alone):
         return "", WITH_LEAVE
     verbs = {lk.verb for lk in saves}
     if not verbs & set(pop["save_verbs"]):
@@ -364,10 +386,89 @@ def save_row(link: ProtectionLink, card: dict) -> tuple[str, str]:
     if all(lk.conditional for lk in saves if lk.verb in pop["save_verbs"]):
         return "", CONDITIONAL
     who = {lk.protects for lk in saves}
-    if not who <= set(pop["protects"]):
+    if not who <= set(pop["protects"]) and not (alone and _GROUP in who):
         return "", GROUP if _GROUP in who else NOT_ONE
     group = _AIMED if verbs & set(pop["aimed_verbs"]) else _DESTROY
-    return f"{_ONE}|{_sub_row(face, card)}|{group}", ""
+    # a mode's own boosts alone say what comes with its save
+    mode = part_of(card, link.option) if alone and link.option else card
+    return f"{_ONE}|{_sub_row(face, mode)}|{group}", ""
+
+
+def _leaves(link: ProtectionLink, card: dict, face: str, *, alone: bool) -> bool:
+    """Whether the save's face also makes a permanent leave; read ``alone``, its own
+    mode (``card_reads.part_of``)."""
+    if not alone or link.option is None:
+        return _LEAVE in other_families(card, frozenset({face}))
+    held = card_leave_links(part_of(card, link.option))
+    return any(lk.card == face for lk in held)
+
+
+def _alone_row(link: ProtectionLink, card: dict) -> Mapping[str, Any] | None:
+    """The quick-pass row that reads a one-shot save left out as a mode, a group or a
+    face behind the front, where its own part alone has a cell; ``None`` otherwise."""
+    word = save_row(link, card)[1]
+    if word not in _ALONE_ROWS or not save_row(link, card, alone=True)[0]:
+        return None
+    if link.protects == _GROUP and _group_of_a_kind(link, card):
+        return None
+    return qp.row_for(qp.PROTECTION, word, link)
+
+
+def _group_of_a_kind(link: ProtectionLink, card: dict) -> bool:
+    """Whether a one-shot group save reaches less than all your creatures: a group
+    narrowed on its boost link ("creatures you control with +1/+1 counters on them"),
+    a save from a quality alone, a group of everyone's no creature stands in ("Lands
+    gain shroud"): the one-creature figure is not its (decision 13)."""
+    part = (link.ability, link.option)
+    saves = [
+        lk
+        for lk in pr.card_protection_links(card)
+        if (lk.ability, lk.option) == part and lk.protects == _GROUP
+    ]
+    boosts = [b for b in card_boost_links(card) if (b.ability, b.option) == part]
+    return (
+        all(lk.quality for lk in saves)
+        or any(b.who == _GROUP and set(b.narrowed) - _INERT for b in boosts)
+        or (link.whose == _EVERYONE and not boosts)
+    )
+
+
+def _to_give(
+    link: ProtectionLink, b: BoostLink | None, board: Board
+) -> Callable[[int], float]:
+    """The chance on own turn ``u`` that a save's use has what it gives up: itself or
+    a land, always; another permanent, another creature of yours beside it
+    (``Board.untapped_others``); a card, the board's one condition value."""
+    spent = {kind for kind, _n in b.spends} if b is not None else set()
+    if link.gives_itself or spent == {_LANDS}:
+        return lambda _u: 1.0
+    if b is not None and b.permanents_given:
+        return lambda u: board.untapped_others(b.permanents_given, u)
+    return lambda _u: board.conditional
+
+
+def _one_use_a_copy(
+    unit: tuple[ProtectionLink, ...],
+    rows: list[tuple[int, float, Mapping[str, Any], float]],
+    out: Mapping[int, float],
+) -> list[tuple[int, float, Mapping[str, Any], float]]:
+    """``rows`` on the copies that have not given themselves up yet: each turn's uses
+    (the answers stopped, over the copies out) taken off the turns after it."""
+    left, kept = 1.0, []
+    for turn, x, cell, spread in rows:
+        kept.append((turn, x * left, cell, spread))
+        _y, _s, _r, stops, _o = _first_order(unit, [(turn, x, cell, spread)])
+        left *= 1 - min(1.0, stops / out[turn]) if out[turn] else 1.0
+    return kept
+
+
+def _word_of(link: ProtectionLink) -> str:
+    """The word a save an ability brings is left out under: its row's."""
+    if link.lasting != _ACTIVATED:
+        return TRIGGERED
+    if link.gives_up and link.delivery != _LOYALTY:
+        return GIVES_UP
+    return _activated_word(link)
 
 
 def _beside(link: ProtectionLink, card: dict) -> BoostLink | None:
@@ -400,7 +501,7 @@ def _while_source(link: ProtectionLink, card: dict) -> bool:
 def use_word(link: ProtectionLink, card: dict) -> str:
     """Why a save an ability brings (activated, triggered) is not read (``""``: it
     is, by its row of ``data/quick_pass.json``)."""
-    word = _activated_word(link) if link.lasting == _ACTIVATED else TRIGGERED
+    word = _word_of(link)
     if word == LOYALTY:
         return word
     if link.back_face:
@@ -413,8 +514,14 @@ def use_word(link: ProtectionLink, card: dict) -> str:
         return FOG if link.verb == "prevent_damage" else NO_SAVE_VERB
     b = _beside(link, card)
     if link.gives_up:
-        spent = {kind for kind, _n in b.spends} if b is not None else set()
-        return TAPS if spent == {_TAPPED} else GIVES_UP
+        if b is None or not (
+            link.gives_itself
+            or b.permanents_given
+            or {kind for kind, _n in b.spends} & _GIVEN
+        ):
+            return GIVES_UP  # life; a card of a kind, not on its link
+        if {kind for kind, _n in b.spends} == {_TAPPED}:
+            return TAPS
     if b is None and _while_source(link, card):
         return HOW_LONG
     # a group is read off the save's own link: what is left is when it comes
@@ -423,7 +530,7 @@ def use_word(link: ProtectionLink, card: dict) -> str:
     if link.protects != _SELF or link.lasting == _TRIGGERED:
         if b is None or b.side == _THEIRS or b.who not in (*_ATTACK_ROWS, "bearer"):
             return WHOM
-        if _narrow_cells(b)[1] if b.who == _GROUP else set(b.narrowed) - _INERT:
+        if _narrow_cells(b)[1] if b.who == _GROUP else _narrow_pick(b):
             return NARROWED
     if any(name == COND_KEYWORD for name, _n in link.condition_reads):
         return ASKS_KEYWORD
@@ -439,7 +546,13 @@ def save_word(link: ProtectionLink, card: dict) -> str:
     """Why a save for a turn reads 0 (``""``: M-P3's row or a use reads it)."""
     if link.lasting in (_ACTIVATED, _TRIGGERED):
         return use_word(link, card)
-    return save_row(link, card)[1]
+    return "" if _alone_row(link, card) else save_row(link, card)[1]
+
+
+def _narrow_pick(b: BoostLink) -> bool:
+    """Whether a pick is narrowed to a kind no file counts among your creatures
+    (``boost_impact.pick_kind``)."""
+    return bool(set(b.narrowed) - _INERT) and not bi.pick_kind(b)
 
 
 def _comes(b: BoostLink) -> tuple[float, float, int] | None:
@@ -485,9 +598,14 @@ def _covers(
     if link.lasting == _ACTIVATED or b is None:
         asked = float(link.mana or 0)
         f = half[_OPP] * given
+        there = _to_give(link, b, board) if link.gives_up else lambda _u: 1.0
         return (
             0.0,
-            lambda u: f * (min(1.0, u * board.spare_mana / asked) if asked else 1.0),
+            lambda u: (
+                f
+                * there(u)
+                * (min(1.0, u * board.spare_mana / asked) if asked else 1.0)
+            ),
             0,
         )
     first, later, lag = _comes(b) or (0.0, 0.0, 0)
@@ -501,8 +619,11 @@ def _by_use(link: ProtectionLink, card: dict, board: Board) -> Save:
     share of the departures, ``protection_impact``) times the share of each round it
     covers (:func:`_covers`): on the card's own body its kept stay, on another
     creature of yours the grants' first order on whom it reaches."""
-    word = _activated_word(link) if link.lasting == _ACTIVATED else TRIGGERED
+    word = _word_of(link)
     b = _beside(link, card)
+    itself = link.gives_itself
+    if b is not None and itself:  # what it gives up is not there to be saved
+        b = replace(b, others=True)
     row = qp.row_for(qp.PROTECTION, word, link)
     if row is None:  # never: a read use has its row (:func:`use_word`)
         return Save("", link.unit, link.ability, word=word)
@@ -530,10 +651,14 @@ def _by_use(link: ProtectionLink, card: dict, board: Board) -> Save:
             if x and b is not None and u < len(board.reaches):
                 n, cell = reach(b, card, board, u)
                 rows.append((u, x * n * _goes_on(board, u), cell, 0.0))
+        if itself:
+            rows = _one_use_a_copy(unit, rows, dict(out))
         points, _split, _turned, kept, _second = _first_order(unit, rows)
         marks.append(REDIRECT_UNREAD)
     if link.lasting == _ACTIVATED:
         marks.append(HELD_LOW)
+    if link.gives_up:
+        marks += [PAID_BESIDE, *([ONCE_GONE] if itself else [])]
     here = MEASURED if _measured(board) else CARRIED
     got = Save(
         str(row["id"]),
@@ -546,6 +671,7 @@ def _by_use(link: ProtectionLink, card: dict, board: Board) -> Save:
             (pi.SHARES, here),
             (HALF_ROUND, STATED),
             (HELD_MANA if link.lasting == _ACTIVATED else RULE_USES, STATED),
+            *([(SOMETHING_TO_GIVE, STATED)] if link.gives_up else []),
             (STOCKS, here),
         ),
         marks=tuple(marks),
@@ -633,7 +759,8 @@ def link_save(link: ProtectionLink, card: dict, board: Board) -> Save:
         if word:
             return Save("", link.unit, link.ability, word=word)
         return _by_use(link, card, board)
-    cell, word = save_row(link, card)
+    row = _alone_row(link, card)
+    cell, word = save_row(link, card, alone=row is not None)
     if not cell:
         return Save("", link.unit, link.ability, word=word)
     sub = cell.split("|")[1]
@@ -665,7 +792,7 @@ def link_save(link: ProtectionLink, card: dict, board: Board) -> Save:
         (MIX, here),
         (STOCKS, here),
     ]
-    return Save(
+    got = Save(
         cell,
         link.unit,
         link.ability,
@@ -678,18 +805,20 @@ def link_save(link: ProtectionLink, card: dict, board: Board) -> Save:
         inputs=tuple(inputs),
         marks=tuple(marks),
     )
+    return got if row is None else qp.marked(got, row)
 
 
 def _one_use(once: Mapping[str, Save], links: Mapping[str, ProtectionLink]) -> dict:
     """The sized saves with one of each pair that is ONE use kept, the larger: "enters
-    or is turned face up" (row B6.10), two activations of one verb on one creature."""
+    or is turned face up" (row B6.10), two activations of one verb on one creature, two
+    options of one choice (decision 122: never added)."""
     out: dict[tuple[str, ...], Save] = {}
     for ability, part in once.items():
         lk = links[ability]
         way = "came" if lk.delivery in _CAME else lk.lasting
         key = (lk.verb, lk.protects, way)
         if way not in ("came", _ACTIVATED):
-            key = (ability,)
+            key = (lk.option.choice if lk.option is not None else ability,)
         if key not in out or part.points > out[key].points:
             out[key] = part
     return out

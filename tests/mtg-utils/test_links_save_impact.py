@@ -199,21 +199,19 @@ def test_a_life_link_of_its_own_reads_no_life_kept():
     assert si.LIFE_INFO not in gods.marks
 
 
+# invariant: what stays unread here is unread on the base too
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Heroic Intervention", si.GROUP),
         ("Mother of Runes", pi.QUALITY),
         ("Adanto Vanguard", si.GIVES_UP),
         ("Nissa, Who Shakes the World", si.LOYALTY),
         ("Basri, Tomorrow's Champion", si.WHEN),
         ("Blizzard Brawl", si.NOT_INSTANT),
-        ("Akroma's Will", si.MODAL),
         ("Flare of Fortitude", si.WITH_LEAVE),
         ("Fog", si.FOG),
         ("Clever Concealment", si.PHASE),
         ("Crumb and Get It", si.CONDITIONAL),
-        ("Bofur, Reliable Guardian // Concerted Care", si.BACK_FACE),
     ],
 )
 @pytest.mark.parametrize("board", [LIMITED, BRAWL])

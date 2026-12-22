@@ -280,16 +280,19 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   comparator): a comparator that does not match on the attack itself (the trick's own_attack
   design); it raises every ONE card's figure. (2) M-P3c, a removal frame with an attack (6.0% of
   seen copies, 34.5% out): a relaxed attack key to bring the out share under 30%. (3) The group
-  saves (19 cards, 0.37%; Heroic Intervention): a larger sample or the sweep frame measured for
-  groups; word "a group save: thin (M-P3), a larger sample first". (4) The activated saves are read by
+  saves (19 cards, 0.37%; Heroic Intervention) read ONE creature's figure (row B9.9, LOW): a larger
+  sample or the sweep frame measured for groups; a save of PART of your creatures (Inspiring Call, Silkguard,
+  Veil of Summer and four more) stays unread. (4) The activated saves are read by
   the turns their mana is there since batch B9 (the amendment "saves an ability brings"); what it
-  left: a save paid by giving something up (Selfless Spirit, Adanto Vanguard; `save_impact.GIVES_UP`:
-  the design is the trade, never below 0: the saved creature's stock less what is given up), a
-  narrowed single target (`NARROWED`), the power a save gives with it (the boost number's
+  left: a save paid in LIFE or by a card of a kind (Adanto Vanguard, Soul of Windgrace;
+  `save_impact.GIVES_UP`; the others are row B9.7's, and the removal number's own creatures given up
+  go at a sacrifice outlet's pace, ten times the save's), a pick among ATTACKING creatures
+  (`NARROWED`: Old Hob, Ulrich's Kindred: used on your own turn, a window not read; Ulrich's link
+  drops its "Wolf or Werewolf"), the power a save gives with it (the boost number's
   `ability_boost_impact`: "protection: its own slice"), a condition that asks for the keyword
   itself (Odric, Lunarch Marshal: NOTHING, `save_impact.ASKS_KEYWORD`). (5) The modal saves
-  (23 cards, 0.28%): `u_mana_spent` names a tier or an overload per cast; a per-mode read needs
-  that split measured. (6) A split card's cast timing reads the combined mana value (CR 709.4;
+  (23 cards, 0.28%) read their mode as an instant of its own (row B9.8, HIGH): `u_mana_spent`
+  names a tier or an overload per cast; a per-mode read needs that split measured. (6) A split card's cast timing reads the combined mana value (CR 709.4;
   `impact.printed_value`, shared with the trick and the ambush): Destined // Lead's V-bar at mana
   value 6, not its cast half's 2 (CR 709.3a); a shared read for every family, its own slice.
   (7) An instant // land card (Revitalizing Repast, Sejiri Shelter) reads its cell as is: a copy
@@ -441,6 +444,9 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 - **A payment and what it buys count the same uses: BEFORE THE REFIT** (G456 (c); a slice of its own, over every "you may [pay]. If you
   do"). Furyblade Vampire is charged 2.63 cards and boosted on 0.7 of its turns; the loss would weigh on the card's strength.
 - **Narrowed boosts, what the review left (batch B8d; ADR-0070's amendment "narrowed boosts and counted conditions").** (a) "Solved" is dropped from a Case's trigger: a `misparsed_shapes` row that writes phase's `IsSolved` condition on it, with its canary (not built; checked on Case of the Trampled Garden alone; until then `boost_impact.SOLVED_WORD`). (b) Landroval's `AttackersDeclaredCount` GE 2 reads 0.7 where the count is 0.31 to 0.46 (0.175 would be about 0.11). (c) Elder Cathar's plain arm counts the dead Cathar as a possible target (0.879; by hand 0.710; on the base too). (d) Energy asked for each use of a TRIGGERED boost is unsized (Guide of Souls, Overclocked Electromancer, Aetherstorm Roc, Smelted Chargebug, Conduit Goblin, Thriving Skyclaw, Hexgold Slith, Eddytrail Hawk, Riddle Gate Gargoyle): what the card's own energy pays for is a count of its own; ACTIVATED energy abilities still read (Peema Trailblazer 3.08, Scurry of Gremlins 0.48), not ruled on. (e) Rooms: Hospital Room reads 1.04 where Leader's Talent's same line reads 2.45 (suspected: the door is timed at both halves' mana value; not confirmed).
+  With it (G503 (1)): a save paid by giving something up is paid as often as the save is used. The refit's column
+  "permanents you pay" reads the SAVE's uses (Vanguard of the Rose 0.084, not the removal number's 0.863): add a
+  figure "yours: paid for a save" (creatures and lands apart from cards), which `columns.py` can take.
 - **The boost number for one-turn boosts: what slice B4 left** (ADR-0070's amendment "the boost number: one-turn boosts"). `links/trick_impact.py` sizes 42 played cards (0.121%), every part STATED, from M-T. Unsized by word: the amendment's census. Open: ability-delivered one-turn boosts (692 cards, 3.776%: Elspeth, Storm Slayer, Craterhoof Behemoth; activated pumps and attack triggers, a measurement of their own); pump-alls (40, 0.180%: the board size); the kept creatures' worth (offer 1: the protection number's kept-stay method); a one-turn pump beside a cost link (Aerial Boost, convoke; Become Immense, delve: both IN the run, R2 and R1) or any other family's link reads 0 (`NOT_ALONE`) because the cost family links them now, an under-read (the other reading: leave the cost family out of `_other_families`); Stolen Vitality (a misparsed-shape row for the turn condition phase drops, then re-read: by R-a it is R1 3-4, not R2 evasion) and Ashnod's Intervention (its granted return-to-hand trigger is read by nothing); the run's per-seen figures are STATED until a measurement of multi-cast turns. UPDATE (quick pass Q2): the pump-alls (unnarrowed, of all your creatures) and the ability-delivered triggers are read by Q2; the rest stand.
 - **The boost links: what slice B0 left (ADR-0070's amendment "the boost links").**
   `links/boosts.py` gives the five boost classes facts; B1 numbers +1/+1 counters (the
@@ -493,7 +499,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   "the protection number: grants to others"). Unsized, with their words (links / cards /
   nonland play weight): ward on a grant 34 / 34 / 0.573%; qualities 35 / 22 / 0.241%; B2's
   `NO_CELL` narrowings 18 / 17 / 0.111% (B7a sizes the printed ones: 9 cards gain a figure); a conditional grant 10 / 8 / 0.067%; a back face
-  7 / 6 / 0.056%; a grant no cause share reads (damage shields, umbra armor, regeneration)
+  7 / 6 / 0.056%; a grant no cause share reads (damage shields, umbra armor, regeneration; since batch B9b an Aura's printed umbra armor and a noncombat shield
+  of your other creatures are read)
   22 / 22 / 0.057%; a grant to noncreature permanents 5 / 5 / 0.033%; B2's `THIN` 6 / 6 /
   0.011%; B3's `OWN_BEARER` 1; a spell's grant 1; a chosen creature's grant 1. A group's
   redirected answer is unbuilt. Champion's Helm and Shield of the Oversoul are sized though
@@ -7778,6 +7785,22 @@ from Open)**
 - **The turn an attached boost is cast is unread: BEFORE THE REFIT** (G504 R1; the slice `own-turns`, with G484 A,
   G486 and G487: Auras, bestow and an Equipment's first equip together). The bearer may attack at once; half a round
   there takes Mogis's Warhound from 0.289 to 0.78. Bestow's better of two castings is read again there.
+- **Frodo, Determined Hero's shield loses "During your turn"** (saves-2 fix round): phase's replacement has no
+  condition, so it reads as always on (limited 2.853, HIGH). A `misparsed_shapes` row typing the condition, with its
+  canary. Also open: the kind cap moves Mirkwood Spider UP (0.116 to 0.121), cause not found.
+- **A save on a back creature, and Dog Umbra** (G508; ADR-0070's amendment "a save paid for, a mode, a group and a
+  granted ward"). Yiazmat and Belligerent Regisaur: `back_face.turned` gives the share turned over, but a front
+  that is no creature has no departure hazard (`back_face._stock`), so the reading wants one (the creature stay,
+  from the cast or from the turning): a ruling. Dog Umbra: phase leaves "another player controls" / "Otherwise"
+  unrecognized, so neither the armor nor the lock is typed: a `misparsed_shapes` row, then two options.
+- **"Another Ally" GIVEN one: BEFORE THE REFIT** (G508 A; the slice `own-kinds`). The cap holds a kind at any
+  creature's chance; the counted reading (two of the kind over the turns with one) is right and is not built: 60
+  cards, limited only, 16 down and 44 up (Persistent Marshstalker 0.565 to 1.385; Earth Kingdom Protectors 0.905 to
+  0.724), and it overturns B8's pinned "another of its kind is any other the average deck holds". Tested:
+  `~/mtg/tuner-work/cause-graph/impact/saves-2/review/option-conditional.diff`. With it (ruling C): a lord's share of
+  a kind on limited from the held file, not the 24 sets' (Dragon's Disciple 0.0063 to about 0.046).
+- **A free save reads on the round its creature arrives: BEFORE THE REFIT** (G508 B; the slice `own-turns`): no mana
+  went anywhere (Yahenni would read 0.869 / 0.613).
 
 - **A creature's own attack trigger counts a use on the turn it arrives: BEFORE THE REFIT**
   (G484 (A); its own small slice right after B8c, whose walk by turn it uses). CR 302.6 forbids

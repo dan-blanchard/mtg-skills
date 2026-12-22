@@ -291,3 +291,21 @@ def test_an_event_boost_starts_after_the_card_arrives():
     for board, want in ((LIMITED, 0.467), (BRAWL, 0.466)):
         got = ab.link_ability_boost(link, card, board)
         assert got.value == pytest.approx(want, abs=0.002)
+
+
+def test_a_kind_is_never_likelier_than_any_creature():
+    """An Ally on own turn 2: 0.403 of all own turns hold one, 0.13 of those with a
+    creature out hold a second creature of any kind."""
+    for kind in having.kinds_held()["held"]:
+        for turn in range(1, 13):
+            for least in (1, 2):
+                beside, there = (
+                    having.creatures(kind, least, LIMITED, turn, out=out, itself=False)
+                    for out in (True, False)
+                )
+                if beside is None or there is None:
+                    continue
+                assert beside <= LIMITED.untapped_others(least, turn)
+                assert there <= LIMITED.at_least("yours", least, turn)
+    ally = having.creatures("Subtype:Ally", 1, LIMITED, 2, out=True, itself=False)
+    assert ally == pytest.approx(LIMITED.untapped_others(1, 2))

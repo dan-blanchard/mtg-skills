@@ -164,6 +164,7 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils._analysis.links.life_impact import chance, input_status
 from mtg_utils._analysis.links.protection import ProtectionLink
+from mtg_utils._card_ir.trees import trees_for
 
 #: The number's units (``families.WIN_POINTS``, ``families.ANSWERS_STOPPED``).
 UNIT = "points of win chance"
@@ -300,7 +301,8 @@ SHIELD_SPENT = (
 #: the formulas of this number's own quick-pass rows (``data/quick_pass.json``)
 _WARD_ROW = "ward as a mana ward"
 _SHIELD_ROW = "one answer a counter"
-_READ_HERE: frozenset[str] = frozenset({"lifted", _WARD_ROW, _SHIELD_ROW})
+_GRANTED_ROW = "a granted ward"
+_READ_HERE: frozenset[str] = frozenset({"lifted", _WARD_ROW, _SHIELD_ROW, _GRANTED_ROW})
 
 
 def ward_thin(cost: str, data: Mapping[str, Any]) -> str:
@@ -320,6 +322,9 @@ SIZED: frozenset[str] = frozenset(
 )
 #: phase's cost tag of a ward paid in mana (``ProtectionLink.tax``)
 _MANA_TAX = "Mana"
+_PREVENT = "prevent_damage"
+_UMBRA = "umbra armor"
+_PRINTED_ON = "keyword"
 _WARDS: frozenset[str] = frozenset({"ward", "counter_on_target"})
 _TOKEN_OUT = {"attributed": "token_left_out", "split": "token_left_out_split"}
 _GROUP_WHO = "group"
@@ -455,6 +460,27 @@ class _Stay:
     stops: float
 
 
+def _armor(link: ProtectionLink) -> bool:
+    """An Aura's printed umbra armor on the creature it enchants (CR 702.89a): it
+    stops the first destruction, and goes."""
+    return (
+        link.verb == _UMBRA
+        and link.protects == _ATTACHED_GRANT
+        and link.delivery == _PRINTED_ON
+    )
+
+
+def _sizes(link: ProtectionLink) -> bool:
+    """Whether the measured causes read what ``link`` stops: a sized verb, umbra
+    armor, a static's whole shield of the card's own body, or of all noncombat
+    damage to your other creatures."""
+    if link.verb != _PREVENT:
+        return link.verb in SIZED or _armor(link)
+    if link.protects == _GROUP_WHO:
+        return link.others and link.shield == "noncombat"
+    return bool(link.shield) and link.protects == "self"
+
+
 def unsized_word(link: ProtectionLink, card: dict) -> str:
     """Why the number reads ``link`` at 0 (``""``: it is sized)."""
     word = pr.link_word(link)
@@ -481,7 +507,7 @@ def unsized_word(link: ProtectionLink, card: dict) -> str:
         return QUALITY
     if link.once and link.counters:
         return SHIELD
-    if link.verb not in SIZED or link.once:
+    if not _sizes(link) or link.once:
         return NOT_READ
     body = card_body(card)
     if bp.kind_of(body) is None:
@@ -546,15 +572,37 @@ def _paired(
         (
             b
             for b in card_boost_links(card)
-            if b.unit == link.unit
+            # a printed keyword's armor is on whom the card's own static reaches
+            if (_armor(link) or b.unit == link.unit)
             and b.verb == _STATIC_VERB
             and b.held in (STATIC, ATTACHED)
             and b.who in (_GROUP_WHO, _BEARER_WHO)
-            and link.verb in folded_keywords(b)
+            and (_armor(link) or link.verb in folded_keywords(b))
         ),
         None,
     )
+    if b is None and link.protects == _GROUP_WHO and _sizes(link) and link.shield:
+        # a shield is no boost: whom it reaches is its own filter's (your others)
+        b = BoostLink(
+            card=link.card,
+            rule=link.rule,
+            verb=_STATIC_VERB,
+            held=STATIC,
+            who=_GROUP_WHO,
+            side=link.whose,
+            others=link.others,
+            delivery="static",
+            repeatable=True,
+            unit=link.unit,
+        )
     return qp.lifted(b) if lifted and b is not None else b
+
+
+def _on_a_creature(card: dict) -> bool:
+    """Whether what ``card`` is attached to is a creature: an Aura's Enchant line
+    names one (CR 303.4a), or it has none (an Equipment)."""
+    types = [t.card_enchant_core_types for t in trees_for(dict(card))]
+    return all("Creature" in t for t in types if t)
 
 
 def grant_word(link: ProtectionLink, card: dict, *, lifted: bool = False) -> str:
@@ -565,11 +613,11 @@ def grant_word(link: ProtectionLink, card: dict, *, lifted: bool = False) -> str
         return grant_word(_static_of(link), card, lifted=lifted)
     if link.back_face:
         return BACK_FACE
-    if link.verb in _WARDS:
+    if link.verb in _WARDS and (not lifted or ward_word(link)):
         return GRANTED_WARD
     if link.quality or link.verb == "protection":
         return QUALITY
-    if link.verb not in SIZED or link.once:
+    if not _sizes(link) or (link.once and not _armor(link)):
         return GRANT_NOT_READ
     if link.conditional:
         return CONDITIONAL_GRANT
@@ -581,6 +629,8 @@ def grant_word(link: ProtectionLink, card: dict, *, lifted: bool = False) -> str
     if b is None:
         return bi.WHOM_UNREAD if link.protects == _ATTACHED_GRANT else NONCREATURE_GRANT
     if link.protects == _ATTACHED_GRANT:
+        if link.verb in _WARDS and not _on_a_creature(card):
+            return NONCREATURE_GRANT
         return bearer_word(b, card)
     if b.side == "theirs":
         return THEIRS_GRANT
@@ -830,19 +880,23 @@ def _bearer(
     board: Board,
     *,
     spread: bool = False,
+    once: bool = False,
 ) -> tuple[float, float]:
     """An Aura's creature of ``kind`` from the Aura's cast on own turn ``arrived``:
     (the rents its kept stay adds, the answers stopped), read as fresh, by the
     self part's step (:func:`kept_step`) on M-P1's hazards; with ``spread``, each
-    turn times the share with another creature of yours (the redirect)."""
+    turn times the share with another creature of yours (the redirect); with
+    ``once``, the first answer stopped spends it (:func:`kept_stay`'s one counter)."""
     reaches = board.reaches
     hazards = tuple(r["h_dep"] for r in _rows(kind))
     held = base = 1.0
-    worth = stops = 0.0
+    spent = worth = stops = 0.0
     for turn in range(arrived + 1, len(reaches)):
         j = min(turn - arrived, len(kept)) - 1
         h = hazards[j]
-        held, saved = kept_step(held, 1 - h, h, kept[j])
+        after, saved = kept_step(held - spent, 1 - h, h, kept[j])
+        spent = kept_step(spent, 1 - h, h, 0.0)[0] + (saved if once else 0.0)
+        held = spent + (after - saved if once else after)
         base, _saved = kept_step(base, 1 - h, h, 0.0)
         share = reaches[turn] / reaches[arrived]
         if spread:
@@ -863,19 +917,24 @@ def _aura(
     spl = {k: _kept_shares(links, k, _SPLIT) for k in kinds}
     aim = {k: _kept_shares(links, k, _SPLIT, aimed=True) for k in kinds}
     yours = split = redirected = stops = 0.0
+    once = any(_armor(link) for link in links)
     for arrived, share in arrival_rows(card, board):
         if not board.reaches[arrived]:
             continue
         x = share * _count(board, arrived)["p_at_least_1"]
         cell = boost_inputs()["mix"]["board"][_turn_key(arrived)]
-        got = {k: _bearer(k, arrived, att[k], board) for k in kinds}
+        got = {k: _bearer(k, arrived, att[k], board, once=once) for k in kinds}
         yours += x * _on_cell(cell, {k: got[k][0] for k in kinds})
         stops += x * _on_cell(cell, {k: got[k][1] for k in kinds})
         split += x * _on_cell(
-            cell, {k: _bearer(k, arrived, spl[k], board)[0] for k in kinds}
+            cell, {k: _bearer(k, arrived, spl[k], board, once=once)[0] for k in kinds}
         )
         redirected -= x * _on_cell(
-            cell, {k: _bearer(k, arrived, aim[k], board, spread=True)[0] for k in kinds}
+            cell,
+            {
+                k: _bearer(k, arrived, aim[k], board, spread=True, once=once)[0]
+                for k in kinds
+            },
         )
     return yours, split - yours, redirected, stops
 
@@ -1359,7 +1418,10 @@ def _self_reading(card: dict, board: Board, links: Sequence[ProtectionLink]) -> 
         inputs.append((WARD_SHARE, WARD_STATUS))
         if board.name != "limited":
             marks.append(WARD_TARGETS)
-    if any(link.verb == "indestructible" for link in links):
+    if any(
+        link.verb == "indestructible" or (link.shield and pr.COMBAT in link.stops)
+        for link in links
+    ):
         marks.append(COMBAT_READ)
     if any(link.verb == _SHROUD for link in links):
         marks.append(SHROUD_COST)
