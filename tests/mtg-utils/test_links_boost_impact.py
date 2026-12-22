@@ -218,10 +218,12 @@ def test_nothing_reads_the_number():
     ]
 
 
+# invariant: what stays unread, or takes no event count, is so on the base too
 def test_a_repeating_trigger_with_no_rate_says_its_repeats_are_unread():
     """The one use crosses no band (value 0, as before); the word says the repeats
     are unread, apart from a one-shot's own "crosses no band" (a one-shot's pin is
     ``test_coverage_quick_pass``'s Blazing Rootwalla)."""
-    priest = bi.boosted(testkit.test_card("Hallowed Priest"), LIMITED)
-    assert [p.word for p in priest.parts if not p.value] == [bi.REPEATS_UNREAD]
-    assert not [p for p in priest.parts if p.value]
+    # Valley Mightcaller: a life gain is counted now (row B4.5), a creature type is not
+    caller = bi.boosted(testkit.test_card("Valley Mightcaller"), LIMITED)
+    assert [p.word for p in caller.parts if not p.value] == [bi.REPEATS_UNREAD]
+    assert not [p for p in caller.parts if p.value]

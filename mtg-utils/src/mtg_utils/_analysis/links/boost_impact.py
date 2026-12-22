@@ -118,21 +118,28 @@ files and the board.
 from __future__ import annotations
 
 import functools
+import json
 import math
 from dataclasses import dataclass, replace
+from importlib.resources import files
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
 from mtg_utils._analysis.links.boosts import (
     ATTACHED,
     COUNTER,
+    KICKED,
     MULTIPLIED,
+    NO_ROW,
     PARKED_WORD,
     PROTECTION_WORD,
     SHRINK_WORD,
     STATIC,
+    TURN,
+    UNCOUNTED,
     BoostLink,
     card_boost_links,
     folded_keywords,
@@ -162,7 +169,7 @@ from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable, Mapping, Sequence
 
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
@@ -301,6 +308,18 @@ SPENT = (
     "spends the counters it puts on itself (a cost or effect of its own removes"
     " them): their stay unread"
 )
+#: Evolve (CR 702.100a) and increment (CR 702.191a): a counter each time something
+#: bigger than the body as it stands comes along.
+OUTGROWN = "a counter while it is outgrown (evolve, increment): how often unread"
+KICKED_CAST = (
+    "a kicked spell: no file counts it and the average deck casts almost none"
+    " (a payoff's fit)"
+)
+UNCOUNTED_CAST = (
+    "a cast no file counts and this card does not give (from another zone, a spell"
+    " you do not own, a spell with {X}): a payoff's fit"
+)
+_UNCOUNTED_ROWS = {KICKED: KICKED_CAST, UNCOUNTED: UNCOUNTED_CAST}
 CONDITIONAL_STATIC = "a conditional static: its condition unread"
 LOWERS = "lowers creatures yours among them: read by nothing yet"
 #: The quick pass's batch Q3 (``data/quick_pass.json`` row Q3.1 reads it): a static
@@ -380,6 +399,9 @@ WORDS: tuple[str, ...] = (
     NO_USE,
     NO_CROSSING,
     REPEATS_UNREAD,
+    OUTGROWN,
+    KICKED_CAST,
+    UNCOUNTED_CAST,
     SPENT,
     CONDITIONAL_STATIC,
     LOWERS,
@@ -419,11 +441,43 @@ FIRST_BEARER = (
     "the creature it brings or is put on, while it stays: the better of its printed"
     " size's band step and your average creature's"
 )
+EVENT_COUNT = "how often a turn the event happens (event_rates.json)"
+EVENT_CASTS = (
+    "casts a turn of its kind, by whose the trigger names (own_cast_rates.json)"
+)
+#: A row read for a narrower event than it counts.
+NARROWED_HIGH = (
+    "a narrowing no row counts: its kind's whole count at the one condition value"
+    " (reads high)"
+)
+EVENT_STATED = "an event no table holds, at Board.event_rate"
+EVENT_CONDITION = "the event's own condition at the one condition value"
+GROWTH_ROW = "B4.5"
+OUTGROWN_ROW = "B4.6"
+_EVOLVES = "triggered:evolve"
+#: Increment's comparison, as ``terms.condition_leaf`` signs it (CR 702.191a).
+_INCREMENTS = (
+    "Or(QuantityComparison[ManaSpentToCast],QuantityComparison[ManaSpentToCast])"
+)
+#: The conservative rule's words a rate for the event answers.
+_EVENT_WORDS = frozenset({"a condition", "a watched object the rate does not read"})
 CRACKED = "the measured share of tokens cracked, a turn after they are made"
 TOKEN_REST = "the token's other text (a ward, a scry, a life lost) read by nothing here"
 
 #: The side a boost of yours reads (the body file's ``yours``).
 SIDE = bp.SIDES[0]
+#: The two parts of a round in ``data/event_rates.json``.
+_OWN_TURN, _AFTER = "own", "after"
+#: A cast row's prefix -> the cast file's (side, part) that counts it in your own
+#: turn and in the opponent's turn after it (their own turn is their "own").
+_CASTERS = {
+    "cast": ((("yours", "own"),), (("yours", "other"),)),
+    "theirs": ((("theirs", "other"),), (("theirs", "own"),)),
+    "any": (
+        (("yours", "own"), ("theirs", "other")),
+        (("yours", "other"), ("theirs", "own")),
+    ),
+}
 #: The mix's reach key and the body file's one reach kind (one kind across sizes).
 _REACH = "reach"
 _FLYING = "flying"
@@ -783,7 +837,7 @@ def unsized_word(link: BoostLink, card: dict) -> str:
     elif link.enters_with and link.who != "self":
         word = _arriving_word(link)
     elif link.conditional:
-        word = CONDITIONAL
+        word = _zero_anyway(link, card) or CONDITIONAL
     elif link.who == "one" and link.narrowed:
         word = NARROWED_PICK
     elif link.who == "group":
@@ -912,6 +966,10 @@ def _as_life(link: BoostLink) -> LifeLink:
 def repeats_unread(link: BoostLink, card: dict, board: Board) -> bool:
     """Whether the link repeats but is read as ONE use for want of a rate
     (:func:`~mtg_utils._analysis.links.impact.held_back`)."""
+    if link.held == TURN or link.enters_with:
+        # a one-turn boost ends before the next use (CR 514.2); a counter it enters
+        # with is placed once
+        return False
     read = cast("BoostLink", reading(_as_life(link), card, board))
     return bool(read.repeatable and held_back(_as_life(read), board))
 
@@ -987,27 +1045,240 @@ def _itself(
         )
     if once:
         return sum(q * stock_gain(body, t, 0, 1, d) for t, q in profile)
-    mv, stays = printed_value(card), stays_as(card)
-    out = dict(turn_weights(mv, board, stays))
+    out = dict(turn_weights(printed_value(card), board, stays_as(card)))
     rate = {t: q / out[t] for t, q in profile if out.get(t)}
-    total = 0.0
-    for _cast, weights in arrival_profiles(mv, board, stays):
+    return _walk(card, board, d, lambda _cast, turn, _n: rate.get(turn, 0.0))[0]
+
+
+def _walk(
+    card: dict,
+    board: Board,
+    d: tuple[int, int],
+    rate: Callable[[int, int, int], float],
+) -> tuple[float, float]:
+    """(worth, uses) of a repeating placement of ``d`` = (power, toughness) on the
+    card's own body: from each arrival, turn by turn, the uses already on it kept
+    as a distribution; ``rate(arrived, turn, uses on it)`` new ones a turn, its
+    whole part and one more at its fraction. The body's stock is a step by band, so
+    past the top band a use adds nothing: a ceiling, never a product."""
+    body = card_body(card)
+    total = uses_made = 0.0
+    for arrived, weights in arrival_profiles(
+        printed_value(card), board, stays_as(card)
+    ):
         held = {0: 1.0}
         for turn, weight in weights:
-            p = rate.get(turn, 0.0)
-            if not p:
-                continue
-            whole, frac = math.floor(p), p - math.floor(p)
-            steps = ((whole, 1 - frac), (whole + 1, frac))
             nxt: dict[int, float] = {}
             for j, pj in held.items():
-                for k, pk in steps:
+                p = rate(arrived, turn, j)
+                whole, frac = math.floor(p), p - math.floor(p)
+                for k, pk in ((whole, 1 - frac), (whole + 1, frac)):
                     if pk and k:
-                        total += weight * pj * pk * stock_gain(body, turn, j, j + k, d)
+                        gain = stock_gain(body, turn, j, j + k, d)
+                        total += weight * pj * pk * gain
+                        uses_made += weight * pj * pk * k
                     if pk:
                         nxt[j + k] = nxt.get(j + k, 0.0) + pj * pk
             held = nxt
-    return total
+    return total, uses_made
+
+
+# ── what grows (batch B4b): a repeating trigger's counters at its event's rate ─────
+
+
+@functools.cache
+def event_rates() -> Mapping[str, Any]:
+    """The pinned counts (``data/event_rates.json``): how often a turn an event
+    happens to the average deck."""
+    raw = files("mtg_utils").joinpath("data/event_rates.json").read_text()
+    return json.loads(raw)
+
+
+def _grows(link: BoostLink, card: dict, board: Board) -> Mapping[str, Any] | None:
+    """The quick pass's row that reads ``link`` as growth (:data:`GROWTH_ROW`,
+    :data:`OUTGROWN_ROW`): a repeating trigger that puts +1/+1 counters on the
+    card's own creature body, held back for want of its event's rate; ``""`` for
+    any other link. Evolve's and increment's condition is the comparison their count
+    reads, so their row is asked without it."""
+    if (
+        link.held != COUNTER
+        or link.who != "self"
+        or not link.delivery.startswith("triggered:")
+        or link.enters_with
+        or link.keywords
+        or link.parked
+        or link.spends_own_counters
+        or link.verb != "PutCounter"
+        or link.amount != "fixed"
+        or not link.count
+        or (link.power or 0) + (link.toughness or 0) <= 0
+        or link.card != card["name"].partition(" // ")[0]
+        or not all(
+            w in _EVENT_WORDS or w.startswith("the event ") for w in link.unpriced
+        )
+    ):
+        return None
+    d = ((link.power or 0) * link.count, (link.toughness or 0) * link.count)
+    if _body_word(card_body(card), *d):
+        return None
+    if link.delivery == _EVOLVES or _INCREMENTS in link.condition:
+        counted = replace(link, conditional=False, condition="")
+        return qp.row_for("boost", OUTGROWN, counted)
+    if link.watch_subtype or link.event_row == NO_ROW:
+        return None
+    if link.conditional and not qp.admits(link):
+        return None
+    plain = replace(
+        link,
+        conditional=False,
+        unpriced=tuple(w for w in link.unpriced if w != "a condition"),
+    )
+    if not repeats_unread(plain, card, board):
+        return None
+    return qp.row_for("boost", REPEATS_UNREAD, link)
+
+
+def _most_gained(card: dict, board: Board, d: tuple[int, int]) -> float:
+    """The most counters of ``d`` can add to the card's body over a game: the top
+    band's rent less its own on each own turn after the one it arrives on, at the
+    walk's weights. A growth reading is capped here: the walk prices a counter at
+    the body's stock when it lands, which may pass it."""
+    body = card_body(card)
+    edge = bp.body_presence_input()["meta"]["bands"][_top_band()]["lo"]
+    top = cast("str", bp.kind_of(grown_body(body, edge, d)))
+    own = cast("str", bp.kind_of(body))
+    return sum(
+        weight * (_rent(top, turn) - _rent(own, turn))
+        for arrived, weights in arrival_profiles(
+            printed_value(card), board, stays_as(card)
+        )
+        for turn, weight in weights
+        if turn > arrived
+    )
+
+
+def _happens(
+    link: BoostLink, board: Board, body: CreatureBody, arrived: int, turn: int
+) -> float:
+    """How often the event of a growth link happens in the round of own turn
+    ``turn`` with the card's body as it stands: your turn and the opponent's after
+    it (the opponent's alone for an event of their turn); on the turn it arrives
+    only the opponent's (stated: errs low)."""
+    after = turn == arrived or link.event_after
+    parts = (_AFTER,) if after else (_OWN_TURN, _AFTER)
+    if link.event_own:
+        parts = () if turn == arrived else (_OWN_TURN,)
+    p, t = cast("int", body.power), cast("int", body.toughness)
+    data, casts = event_rates(), ci.own_cast_rates_input()
+    who, _, cast_kind = link.event_row.partition(":")
+
+    def at[T](series: Sequence[T]) -> T:
+        return series[min(turn, len(series)) - 1]
+
+    def cast_of(kind: str) -> float:
+        rows = [
+            casts[side][whose]
+            for part in parts
+            for side, whose in _CASTERS.get(who, _CASTERS["cast"])[part == _AFTER]
+        ]
+        if kind.startswith("non:"):
+            return cast_of("all") - cast_of(kind.removeprefix("non:"))
+        return sum(at(row[kind]["mean"]) for row in rows)
+
+    if link.delivery == _EVOLVES:
+        grid = at(data["bigger"])
+        top = len(grid) - 1
+        return grid[min(p, top)][min(t, top)] if _OWN_TURN in parts else 0.0
+    if _INCREMENTS in link.condition:
+        # one row a mana value; the file's "mv_ge" rows hold the same casts again
+        kinds = ci.own_cast_rates_input()["meta"]["kinds"]
+        bands = [k for k in kinds if k.startswith("mv") and "_" not in k]
+        return sum(cast_of(k) for k in bands[max(min(p, t) + 1, 0) :])
+    row = link.event_row
+    if not row:
+        rate = board.event_rate if _OWN_TURN in parts else 0.0
+    elif who in _CASTERS:
+        rate = cast_of(cast_kind)
+    else:
+        which = "share" if link.event_once else "mean"
+        counted = data["events"][row]
+        rate = sum(at(counted[x][which]) for x in parts if x in counted)
+    if link.event_colours:
+        rate *= data["colours"]["one" if link.event_colours == 1 else "either"]
+    if link.event_once:
+        rate = min(rate, 1.0)
+    for unread in (link.event_narrowed, link.conditional):
+        if unread:
+            rate *= qp.factor(qp.row("Q1.1"))
+    return rate
+
+
+def _growth_part(
+    link: BoostLink, card: dict, board: Board, row: Mapping[str, Any]
+) -> Part:
+    """A growth link's reading (rows B4.5 and B4.6, QUICK PASS): :func:`_walk` at
+    the rate :func:`_happens` gives the body as it stands."""
+    count = cast("int", link.count)
+    d = ((link.power or 0) * count, (link.toughness or 0) * count)
+    body = card_body(card)
+    noted: list[str] = []
+
+    def rate(arrived: int, turn: int, n: int) -> float:
+        return _happens(link, board, grown_body(body, n, d), arrived, turn)
+
+    worth, placed = _walk(card, board, d, rate)
+    worth = min(worth, _most_gained(card, board, d))
+    share = chance(_as_life(replace(link, conditional=False)), note=noted.append)
+    if not worth:
+        word = NO_CROSSING if placed else NO_USE
+        return Part(ITSELF, link.unit, link.ability, word=word)
+    here = MEASURED if _measured(board) else CARRIED
+    how = (
+        (EVENT_COUNT, here)
+        if link.delivery == _EVOLVES
+        else (EVENT_CASTS, here)
+        if row["id"] == OUTGROWN_ROW or link.event_row.partition(":")[0] in _CASTERS
+        else (EVENT_COUNT, here)
+        if link.event_row
+        else (EVENT_STATED, STATED)
+    )
+    inputs = [(BAND, STATED), (STOCKS, here), (INDEPENDENT, STATED), how]
+    if row["id"] == GROWTH_ROW and (link.event_narrowed or link.conditional):
+        inputs.append((EVENT_CONDITION, STATED))
+    inputs += [
+        (n, input_status(n, board, _as_life(link)) or STATED)
+        for n in dict.fromkeys(noted)
+    ]
+    part = Part(
+        ITSELF,
+        link.unit,
+        link.ability,
+        value=worth * share,
+        events=placed * count * share,
+        status=STATED,
+        inputs=tuple(inputs),
+        marks=(GROSS, PAST_TOP, NARROWED_HIGH)
+        if row["id"] == GROWTH_ROW and link.event_row and link.event_narrowed
+        else (GROSS, PAST_TOP),
+    )
+    return qp.marked(part, row)
+
+
+def _zero_anyway(link: BoostLink, card: dict) -> str:
+    """The zero answer a conditional counter on the card's own body has whether or
+    not its condition holds: a body in the top band or a reach body, or one
+    placement that crosses no band; ``""`` where the condition decides."""
+    gain = ((link.power or 0) + (link.toughness or 0)) * cast("int", link.count)
+    if link.who != "self" or gain <= 0:
+        return ""
+    body, count = card_body(card), cast("int", link.count)
+    d = ((link.power or 0) * count, (link.toughness or 0) * count)
+    if (word := _body_word(body, *d)) in (TOP_BAND, REACH):
+        return word
+    once = link.enters_with or not link.repeatable
+    if word or not once or bp.kind_of(body) != bp.kind_of(grown_body(body, 1, d)):
+        return ""
+    return NO_CROSSING
 
 
 def _own_step(
@@ -1857,9 +2128,13 @@ def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
     count a key names at the levels of that count (:func:`_counted_part`)."""
     if link.token:
         return _token_part(link, card, board)
+    if link.held == COUNTER and (word := _UNCOUNTED_ROWS.get(link.event_row)):
+        return Part(_kind_of_link(link, card), link.unit, link.ability, word=word)
     counted = link.amount == "counted" and link.counts and not link.parked
     if counted and not _its_body(link, card):
         return _counted_part(link, card, board)
+    if row := _grows(link, card, board):
+        return _growth_part(link, card, board, row)
     kind = _kind_of_link(link, card)
     word = unsized_word(link, card)
     if word:

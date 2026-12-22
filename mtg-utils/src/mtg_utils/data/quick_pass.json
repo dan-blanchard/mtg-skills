@@ -1207,6 +1207,36 @@
    "why": "mana spent only on a kind of spell the cast-rate file has no row for (Angel, Dragon, Equipment, Mount or Vehicle, legendary spells) or on that and something else (Creeping Peeper): its mana that had a use times the larger named kind's share of a limited deck's nonland cards (mana_use._by_what_is_played). LOW: the deck that plays the card holds more of the kind than the average deck (that is fit, G434.7), and the abilities, doors and face-down cards it may pay for are unread. Limited alone. Where the same tap can make plain mana instead (Delighted Halfling) the card's total keeps the plain mana and adds nothing. A restriction by zone, by cost, or to turning a permanent face up alone keeps the word",
    "decision": "20, 146, 151",
    "example": "Freya Crescent"
+  },
+  {
+   "id": "B4.5",
+   "word": "boost_impact.REPEATS_UNREAD",
+   "family": "boost",
+   "formula": "growth",
+   "lift": null,
+   "factor": {
+    "value": 1
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a repeating trigger's +1/+1 counters on the card's own body, turn by turn, at the average deck's count of its event a round (data/event_rates.json, own_cast_rates.json; else the stated Board.event_rate), a condition or a narrowing on the event at the one condition value; the band is a step, so past the top band a counter adds nothing. Low where the tables hide an event (life gained and lost in one turn); high for an event no table holds. A deck built round the event makes it oftener: fit, not strength",
+   "decision": "29, 30, 74, 75, 79, 80, 88, 146; G434 (6)",
+   "example": "Celestial Unicorn"
+  },
+  {
+   "id": "B4.6",
+   "word": "boost_impact.OUTGROWN",
+   "family": "boost",
+   "formula": "growth",
+   "lift": null,
+   "factor": {
+    "value": 1
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "evolve (CR 702.100a: your creatures entering with a greater power or toughness) and increment (CR 702.191a: your spells cast for more mana than its power or toughness, mana value for mana spent), counted against the body as it has grown so far",
+   "decision": "29, 30, 74, 75, 88, 146; G434 (6)",
+   "example": "Cloudfin Raptor"
   }
  ]
 }

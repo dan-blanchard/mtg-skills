@@ -179,14 +179,20 @@ class CastSupply:
     mana_value: float
 
 
-def unit_cast_waits(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[WaitLink]:
+def unit_cast_waits(
+    tree: ConceptTree,
+    index: int,
+    unit: AbilityUnit,
+    events: tuple[str, ...] = (CAST,),
+) -> list[WaitLink]:
     """The cast wait of one trigger unit: a ``cast_spell`` trigger whose spell is
     not the card's own ("When you cast this spell" is its own cast, no wait). Empty
-    for any other unit."""
+    for any other unit. ``events``: the trigger events read as a cast (the growth
+    reading reads magecraft's too)."""
     if unit.origin != "trigger":
         return []
     trig = unit.node
-    if trigger_def_event(trig) != CAST:
+    if trigger_def_event(trig) not in events:
         return []
     valid = getattr(trig, "valid_card", None)
     if tag_of(valid) == "SelfRef":

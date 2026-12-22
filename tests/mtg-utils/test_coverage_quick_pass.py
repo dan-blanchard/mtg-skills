@@ -438,9 +438,10 @@ def test_a_near_miss_stays_open(name, face, unit, cls):
 
 
 # ── the review's fixes (G281) ────────────────────────────────────────────────────
-@pytest.mark.parametrize(
-    "name", ["Hallowed Priest", "Soulherder", "Gwenna, Eyes of Gaea"]
-)
+# B4b: a life gain, an exile and a big creature spell are counted or stated now
+# (rows B4.5, B4.6); a watched creature type is still read by nothing
+# invariant: what stays unread, or takes no event count, is so on the base too
+@pytest.mark.parametrize("name", ["Valley Mightcaller", "Sokka, Bold Boomeranger"])
 def test_a_repeating_trigger_read_once_has_its_own_word_and_is_not_a_zero_answer(name):
     """G281.2: the one use crosses no band and the repeats are unread: Z with the
     repeats' word, never a zero answer."""

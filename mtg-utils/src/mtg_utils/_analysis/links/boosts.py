@@ -109,7 +109,11 @@ from mtg_utils._card_ir.crosswalk.reads import (
     normalised_keyword_name,
     permanents_given_up,
     tag_of,
+    trigger_constraint_n,
+    trigger_constraint_tag,
+    trigger_def_event,
     trigger_gates,
+    trigger_scope,
     triggers_once_an_object,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
@@ -463,6 +467,26 @@ class BoostLink:
     #: this creature or another Human you control enters", ``reads.filter_subtypes``
     #: of its ``valid_card``, whatever arm of an ``Or`` holds it).
     watch_subtype: bool = False
+    #: How often the trigger's event happens: the row of ``data/event_rates.json``
+    #: or ``cast:<kind>`` / ``theirs:<kind>`` / ``any:<kind>`` of
+    #: ``data/own_cast_rates.json`` (your casts, an opponent's, any player's) that
+    #: counts it (:func:`_event_facts`); ``""`` where neither holds it (decision
+    #: 79's stated rate), :data:`NO_ROW` where the stated rate would be above what
+    #: is counted (a third card or spell in a turn; a cast from another zone, or of
+    #: a spell its caster does not own).
+    event_row: str = ""
+    #: One firing a turn at most: "only once each turn", and "one or more", whose
+    #: turn limit is this lane's own reading (CR 603.2c: once each time it occurs).
+    event_once: bool = False
+    #: A named colour is all that narrows the casts: 1 (that colour) or 2 (either of
+    #: two), read at the counted share of ``data/event_rates.json``; 0 for none.
+    event_colours: int = 0
+    #: The event happens on your own turn alone ("during your turn").
+    event_own: bool = False
+    #: The event happens on the opponent's turn alone ("during an opponent's turn").
+    event_after: bool = False
+    #: The event is narrower than its row ("that targets a creature").
+    event_narrowed: bool = False
     # ── the use facts (slice B1): what the shared use machinery reads of the
     # ability (``life_impact.uses`` / ``reading``, ``impact.use_turns`` /
     # ``paced``), by name, as the enter and graveyard links carry them: the
@@ -1692,6 +1716,119 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
     }
 
 
+#: The trigger events the cast file counts (magecraft's "cast or copy" reads the
+#: casts: a copy is in no table).
+_CAST_EVENTS = ("cast_spell", "spellcastorcopy")
+#: A wait's side -> the row's prefix in :attr:`BoostLink.event_row`.
+_CAST_ROWS = {"yours": "cast", "theirs": "theirs", "any": "any"}
+#: No row holds the event, and the stated rate is above a commoner event's count.
+NO_ROW = "none"
+#: Casts no file counts and the average deck hardly makes: a kicked spell; a cast
+#: from another zone or of a spell you do not own that the card gives no permission
+#: for, and a spell with {X} in its cost.
+KICKED = "kicked"
+UNCOUNTED = "uncounted"
+_PERMISSIONS = frozenset({"GrantCastingPermission", "CastFromZone"})
+#: (a trigger's event, the watched permanent's types) -> the row of
+#: ``data/event_rates.json`` that counts it on your side.
+_EVENT_ROWS: dict[tuple[str, tuple[str, ...]], str] = {
+    ("life_gained", ()): "gained",
+    ("drawn", ()): "drawn",
+    ("enters", ("Creature",)): "enters_creature",
+    ("enters", ("Artifact",)): "enters_artifact",
+    ("enters", ("Enchantment",)): "enters_enchantment",
+    ("dies", ("Artifact",)): "leaves_artifact",
+    ("dies", ("Enchantment",)): "leaves_enchantment",
+    ("sacrificed", ("Artifact",)): "gave_artifact",
+}
+#: The events of a player's, whose row counts yours.
+_PLAYER_EVENTS = frozenset({"life_gained", "drawn"})
+
+
+def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
+    """How often a trigger's event happens (:attr:`BoostLink.event_row`,
+    ``event_once``, ``event_narrowed``, ``event_after``), read from the typed
+    trigger: the event it names, never wider or narrower where a row holds it."""
+    from mtg_utils._analysis.links.cost_impact import kind_of, own_cast_rates_input
+    from mtg_utils._analysis.links.waits import unit_cast_waits
+
+    trig = cast("Any", unit.node)
+    limit, nth = trigger_constraint_tag(trig) or "", trigger_constraint_n(trig) or 0
+    colours = 0
+    once = limit == "OncePerTurn" or bool(getattr(trig, "batched", False))
+    event, watched = trigger_def_event(trig), getattr(trig, "valid_card", None)
+    types = tuple(t for t in filter_core_types(watched) if t != "Permanent")
+    narrowed = bool(_watch_narrowed(unit))
+    row = _EVENT_ROWS.get((event, types), "")
+    if waits := unit_cast_waits(tree, 0, unit, _CAST_EVENTS):
+        wait = waits[0]
+        kinds = tuple(t for t in wait.types if t != "Card")
+        kind = kind_of(kinds, wait.narrowed)
+        if kind and not kind.startswith("non:"):
+            # one colour alone is no row of the file
+            kind = kind if kind in own_cast_rates_input()["yours"]["own"] else ""
+        narrowed = not kind
+        kind = kind or kind_of(kinds, ())
+        if "Targets" in wait.narrowed and kind == "all":
+            # a creature spell has no target (CR 115.1a, 115.1b: an instant, a
+            # sorcery and an Aura spell do; the Auras are in no row)
+            kind = "instant_sorcery"
+        row = f"{_CAST_ROWS[wait.whose]}:{kind}" if kind else ""
+        tokens = _watch_narrowed(unit)
+        if not kinds and len(tokens) == 1 and (colours := _colour_count(tokens[0])):
+            row, narrowed = f"{_CAST_ROWS[wait.whose]}:all", False
+        # a condition or a modal narrowing on top of another player's casts, or of
+        # "a modal spell", is answered by no row
+        if "Modal" in wait.narrowed or (wait.whose != "yours" and wait.conditional):
+            row = ""
+        if wait.origin or wait.owner:
+            row = NO_ROW
+        if limit.startswith("Nth"):
+            plain = nth == _SECOND and not (kinds or wait.narrowed)
+            row, narrowed = "second_spell" if plain else NO_ROW, False
+        given = any(
+            tag_of(effect.node) in _PERMISSIONS
+            for one in tree.units
+            for effect in one.effects
+        )
+        paid = tag_of(getattr(getattr(trig, "execute", None), "condition", None))
+        if "WasKicked" in wait.narrowed or paid == "AdditionalCostPaid":
+            row = KICKED
+        elif "HasXInManaCost" in wait.narrowed or (
+            (wait.origin or wait.owner) and not given
+        ):
+            row = UNCOUNTED
+    elif event == "drawn" and limit.startswith("Nth"):
+        row = "second_draw" if nth == _SECOND else NO_ROW
+    elif event == "discarded":
+        # yours or an opponent's: the one row, by symmetry
+        row = "discarded"
+        narrowed = narrowed or any(t != "Card" for t in types)
+    elif event in _PLAYER_EVENTS:
+        row = row if trigger_scope(trig) != "opponents" else ""
+    elif event == "leaves" and not types and _side_of(watched, group=True) == "each":
+        row = "leaves_any"
+    elif row and _side_of(watched, group=True) != "yours":
+        row = ""
+    return {
+        "event_row": row,
+        "event_colours": colours,
+        "event_own": limit == "OnlyDuringYourTurn",
+        "event_once": once,
+        "event_narrowed": narrowed,
+        "event_after": limit == "OnlyDuringOpponentsTurn",
+    }
+
+
+def _colour_count(token: str) -> int:
+    """1 for a narrowing to one named colour, 2 for either of two; else 0."""
+    arms = token.removeprefix("Either:").split("|")
+    named = all(arm.startswith("HasColor:") for arm in arms)
+    return len(arms) if named and len(arms) <= _SECOND else 0
+
+
+#: "your second card / spell each turn".
+_SECOND = 2
 #: A watched attacker's predicates the attack rows already hold.
 _WATCH_PLAIN = frozenset({"Attacking", "Another"})
 
@@ -1802,12 +1939,40 @@ def _key_facts(tree: ConceptTree, keys: list[str], key: str) -> dict[str, Any]:
     }
 
 
+def _same_instruction_uncounted(tree: ConceptTree, unit: AbilityUnit) -> str:
+    """:data:`UNCOUNTED` for a trigger on an event no row holds whose
+    instruction is that of a sibling trigger on an uncounted cast: the other half
+    of one printed line ("cast a spell from your graveyard or activate ...")."""
+    node = cast("Any", unit.node)
+    for one in tree.units:
+        if one is unit or one.origin != "trigger":
+            continue
+        twin = cast("Any", one.node)
+        if (
+            getattr(twin, "execute", None) == node.execute
+            and _event_facts(tree, one)["event_row"] == UNCOUNTED
+        ):
+            return UNCOUNTED
+    return ""
+
+
 def _tree_read(tree: ConceptTree) -> tuple[tuple[BoostLink, ...], tuple[LeftOut, ...]]:
     links: list[BoostLink] = []
     gone: list[LeftOut] = []
     for index, unit in enumerate(tree.units):
         got, left = _unit_links(tree, index, unit)
-        links += _with_use_facts(tree, unit, got)
+        got = _with_use_facts(tree, unit, got)
+        # the event's count is a boost link's alone: effect events, mill and taps
+        # run their own link classes through the walk above
+        if got and unit.origin == "trigger":
+            event = _event_facts(tree, unit)
+            got = [replace(link, **event) for link in got]
+            other = (
+                "" if event["event_row"] else _same_instruction_uncounted(tree, unit)
+            )
+            if other:
+                got = [replace(link, event_row=other) for link in got]
+        links += got
         gone += left
     keys = [ability_key(tree, i, u) for i, u in enumerate(tree.units)]
     facts = {

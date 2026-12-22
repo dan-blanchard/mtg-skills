@@ -138,13 +138,15 @@ def test_a_conditional_haste_keeps_the_rest_of_its_static_and_names_the_word():
 @pytest.mark.parametrize(
     ("name", "want"),
     [
-        ("Essence Channeler", 4.888966),
-        ("Voice of the Blessed", 4.888966),
-        ("Vadmir, New Blood", 4.942110),
+        # RULE 1 (G450): one trigger, one rule, so the counted event replaces the one
+        # counter (3.5778): life gained 0.767 / 0.887, a crime (stated) 2.971
+        ("Essence Channeler", 2.078),
+        ("Voice of the Blessed", 2.198),
+        ("Vadmir, New Blood", 4.335),
     ],
 )
 def test_a_static_on_itself_is_added_beside_an_unrated_counter_trigger(name, want):
-    """G313.1: the +1/+1 counter trigger (no rate) reads its base figure 3.5778 and the
+    """G313.1: the +1/+1 counter trigger reads its growth figure (row B4.5) and the
     static's quick part (1.3112 or 1.3643) is added to it, never the cap it was."""
     got = bi.boosted(testkit.test_card(name), BOARDS["limited"])
     assert _within(got.yours, want), (name, got.yours)
