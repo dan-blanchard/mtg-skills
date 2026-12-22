@@ -198,6 +198,11 @@ Shared machinery (each the ONE place):
 - Readout `_analysis/value_readout.py`: `card_readout(card, board, deck=None)` :130 (what tests
   call), `deck_values` :321, `render_markdown` :275. Tests `tests/mtg-utils/test_value_readout.py`
   (helper :32); a pinned row goes beside `test_a_reanimation_reads_arrivals_...` :243.
+- Your side of the removal figures (`families._your_side`): `"yours"` is a LOSS, over the links
+  `labels.taken_from_you(card)` admits (taken whatever you choose), the rest `AIMED_AT_YOUR_OWN`; the
+  facts `DeathLink.avoidable` (`terms.avoidable`, `deaths._avoidable`) and `paid_on_resolution`
+  (`terms.paid_on_resolution`: an "if you do" waits on it, so it stays a loss); tests
+  `tests/mtg-utils/test_links_chosen_loss.py`.
 - Coverage classes `links/ability_classes.py`: the no-value list `NO_VALUE` (N1 to N17, keyed by
   structure in `_no_value` / `_no_value_kind`, by a family's word in `NO_VALUE_LINKS`, by a
   keyword's name in `KEYWORD_NO_VALUE`), the zero answers and double listings (`ZERO_ANSWERS`,

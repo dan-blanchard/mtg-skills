@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, get_args
 
 from mtg_utils._analysis._subtypes import LAND_SUBTYPES, subtype_card_type
@@ -110,6 +110,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_takes_any_number,
     effect_target_count,
     effect_targets_object,
+    effect_targets_optional,
     effect_trigger_def,
     effect_wrapper_field,
     exiles_until_host_leaves,
@@ -858,6 +859,21 @@ class DeathLink:
     #: option), as ``conditional`` reads it: a fact, read for no value
     #: (``impact`` prices every condition at the one ``Board.conditional``).
     own_condition: bool = False
+    #: Whether its controller may leave it undone in a use the numbers count
+    #: (:func:`_avoidable`: ``terms.avoidable``'s "you may", optional, alternative or
+    #: either-or cost and "unless you pay"; "up to one"; an additional cost with
+    #: another way to pay it), as ``conditional`` never says: a "you may" of its
+    #: controller's is no condition. A fact, read by ``labels.taken_from_you`` alone,
+    #: and no part of what makes two links the same (``compare``): two shares can read
+    #: it apart on one instruction ("unless that creature's controller has Blazing Salvo
+    #: deal 5 damage to them": whose option), and no number may tell its links apart by
+    #: it (``impact._read_by_share``).
+    avoidable: bool = field(default=False, compare=False)
+    #: Whether it is an option of its controller's that an "if you do" of the same
+    #: ability waits on (``terms.paid_on_resolution``): a cost paid as it resolves
+    #: (CR 118.12), however ``avoidable``. Read by ``labels.taken_from_you`` alone,
+    #: and no part of equality, as ``avoidable`` is not.
+    paid_on_resolution: bool = field(default=False, compare=False)
     #: The signature of the condition gating a ``conditional`` link
     #: (``terms.condition_leaf``, by ``boosts._condition``) and what it reads
     #: (``reads.condition_reads``, by ``boosts._condition_reads``): what
@@ -1342,6 +1358,8 @@ def _death_link(
     mana: int | None = None,
     conditional: bool = False,
     own_condition: bool = False,
+    avoidable: bool = False,
+    paid_on_resolution: bool = False,
     condition: str = "",
     condition_reads: tuple[tuple[str, int], ...] = (),
     cast_elsewhere: bool = False,
@@ -1403,6 +1421,8 @@ def _death_link(
         mana=mana,
         conditional=conditional,
         own_condition=conditional and own_condition,
+        avoidable=avoidable,
+        paid_on_resolution=paid_on_resolution,
         condition=condition if conditional else "",
         condition_reads=condition_reads if conditional else (),
         cast_elsewhere=cast_elsewhere,
@@ -1461,6 +1481,55 @@ def _condition_reads(unit: AbilityUnit, node: object) -> tuple[tuple[str, int], 
     return boosts._condition_reads(unit, node)  # noqa: SLF001
 
 
+def _always_sacrifices(cost: object) -> bool:
+    """Whether paying ``cost`` (phase's record of one) sacrifices a permanent whichever
+    way it is paid: a ``Sacrifice``; a cost of parts one of which does; a choice
+    (``Choice``, ``OneOf``) each of whose ways does ("sacrifice a creature or
+    sacrifice a modified creature" — Lethal Throwdown)."""
+    if not isinstance(cost, dict):
+        return False
+    ways = cost.get("costs") or cost.get("data") or ()
+    ways = ways if isinstance(ways, list) else [ways]
+    if cost.get("type") in ("Choice", "OneOf"):
+        return bool(ways) and all(map(_always_sacrifices, ways))
+    return cost.get("type") == "Sacrifice" or any(map(_always_sacrifices, ways))
+
+
+def _cast_with_no_sacrifice(tree: ConceptTree) -> bool:
+    """Whether the face can be cast with no permanent sacrificed to its additional cost
+    (CR 601.2b), read off its phase record, whose ``additional_cost`` keeps the choice
+    the tree's cost concepts lay flat: an optional one (``Optional``, ``Kicker``), or
+    one with another way to pay it ("sacrifice a creature or pay {3}{B}" — Eaten
+    Alive)."""
+    name = tree.name.strip().casefold()
+    return any(
+        cost.get("type") in ("Optional", "Kicker") or not _always_sacrifices(cost)
+        for rec in phase_records_for(tree.oracle_id)
+        if str(rec.get("name") or "").strip().casefold() == name
+        and isinstance(cost := rec.get("additional_cost"), dict)
+    )
+
+
+def _avoidable(found: terms.Site, read: dict, share: terms.Share | None) -> bool:
+    """:attr:`DeathLink.avoidable`: the record's own answer (``terms.avoidable``), or
+    what the record leaves out: a number of permanents that can be none ("up to one
+    other target permanent", "any number of creatures": ``reads.
+    effect_targets_optional``, a count ``UpTo``), or a cost of casting the spell the
+    card can be cast without (:func:`_cast_with_no_sacrifice`)."""
+    root, node = read.get("root"), read.get("node")
+    if terms.avoidable(found, share=share):
+        return True
+    if node is not None and (
+        tag_of(getattr(node, "count", None)) == "UpTo"
+        or (root is not None and effect_targets_optional(root, node))
+    ):
+        return True
+    paid = found.terms.payments.get(found.key)
+    return (
+        paid is not None and paid.when == "cast" and _cast_with_no_sacrifice(found.tree)
+    )
+
+
 def _record_facts(
     found: terms.Site | None, read: dict, *, share: terms.Share | None = None
 ) -> dict[str, Any]:
@@ -1487,6 +1556,8 @@ def _record_facts(
     return {
         "conditional": facts["conditional"],
         "own_condition": facts["own_condition"],
+        "avoidable": _avoidable(found, read, share),
+        "paid_on_resolution": terms.paid_on_resolution(found, share=share),
         # what the condition is, for the quick pass's OUT kinds (no value reads it)
         "condition": _condition(unit, node) if known else "",
         "condition_reads": _condition_reads(unit, node) if known else (),

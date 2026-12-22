@@ -1,0 +1,303 @@
+"""A loss you choose is not a loss (ADR-0070's amendment of 2026-12-21, by decision 129).
+
+The readout's removal figures on your own side (``families._leave_read``): ``"yours"``
+counts the permanents a card takes of yours whatever you choose, and
+``AIMED_AT_YOUR_OWN`` the ones it takes only where you aim it at your own or choose to
+give them up (``labels.taken_from_you``, over ``DeathLink.avoidable``). Real cards by the
+public entry (``value_readout.card_readout``).
+"""
+
+from dataclasses import replace
+
+import pytest
+
+from mtg_utils import testkit
+from mtg_utils._analysis import value_readout as vr
+from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import labels as lb
+from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.impact import BRAWL, LIMITED
+from mtg_utils._card_ir.crosswalk.reads import GIVER_EACH
+
+AIMED = fm.AIMED_AT_YOUR_OWN
+
+
+def _own(figures) -> dict[str, float]:
+    """The parts of your own side among a removal family's figures, the blinks' and the
+    alternatives' left out."""
+    return {
+        f.part: f.value
+        for f in figures
+        if f.part.startswith("yours")
+        and not f.part.endswith((fm.REENTERED, fm.REUSED, fm.ALTERNATIVE))
+    }
+
+
+def _removal(name: str, board=LIMITED) -> tuple:
+    read = vr.card_readout(testkit.test_card(name), board)
+    assert not read.errors
+    return next(f.figures for f in read.families if f.family == "removal")
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # the object its own Aura spell targeted (CR 115.1b, 303.4a)
+        "Dead Weight",
+        # the same, by a cost the Aura hands the enchanted permanent
+        "Minimus Containment",
+        # "it deals 5 damage to it instead": the target it already has
+        "Bring Low",
+        # "and all other creatures with the same name as that creature"
+        "Sever the Bloodline",
+        # a player you pick
+        "Diabolic Edict",
+        "Settle the Wreckage",
+        # bargain (CR 702.166a): "you may sacrifice"
+        "Torch the Tower",
+        # "forage or pay {B}": another way to pay
+        "Feed the Cycle",
+        # "you may return another permanent you control to its owner's hand"
+        "Aviary Mechanic",
+        # "you may sacrifice another creature or enchantment. When you do"
+        "Boilerbilges Ripper",
+        # evoke (CR 702.74a), blitz (CR 702.152a), emerge (CR 702.119a)
+        "Fury",
+        "Caldaia Strongarm",
+        "Crabomination",
+        # "you may ... rather than pay this spell's mana cost" (CR 118.9)
+        "Delraich",
+        # "sacrifice any number of other permanents"
+        "God-Eternal Bontu",
+        # "exile any number of other nonland permanents you control"
+        "Abdel Adrian, Gorion's Ward",
+        # "sacrifice this creature unless you discard a card" (CR 118.12a)
+        "Argentum Masticore",
+        # "you may discard a card. If you don't, sacrifice this creature"
+        "Lim-Dûl's Paladin",
+        # a copy of a legendary creature you chose to copy (CR 704.5j)
+        "The Fire Crystal",
+        # "{1}: This creature gets +1/-1"
+        "Aetherling",
+    ],
+)
+def test_what_you_choose_is_no_loss(name):
+    own = _own(_removal(name))
+    assert set(own) == {AIMED}
+    # findable still, at the removal number's own reading of your side
+    card = testkit.test_card(name)
+    assert own[AIMED] == im.impact(card, LIMITED, "yours")[0] > 0
+
+
+# invariant: each was a loss before the rule and is one after it
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "As an additional cost to cast this spell, sacrifice an artifact or creature"
+        "Deadly Dispute",
+        # "return a permanent you control to its owner's hand"
+        "Kor Skyfisher",
+        # "if you cast it, destroy that creature": no way of yours to cast it
+        "The Sibsig Ceremony",
+        # "sacrifice it unless you exile another creature you control" (CR 702.72a)
+        "Changeling Hero",
+        # an opponent activates it: no pump of yours
+        "Oft-Nabbed Goat",
+        # symmetric: a sweep, an edict on each player, a sweep you may cause
+        "Damnation",
+        "Fleshbag Marauder",
+        "Ill-Timed Explosion",
+    ],
+)
+def test_what_is_taken_whatever_you_choose_stays_a_loss(name):
+    own = _own(_removal(name))
+    assert set(own) == {"yours"}
+    card = testkit.test_card(name)
+    assert own["yours"] == im.impact(card, LIMITED, "yours")[0] > 0
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "loss", "aimed"),
+    [
+        # "sacrifice a creature. Destroy target creature.": the creature paid on every
+        # cast, a 1-mana spell's casts a seen copy (0.7808 / 0.6484) x 1; its kill aimed
+        # at your own, a 1-mana removal spell's casts (0.7905 / 0.6327) x 1
+        ("Bone Splinters", LIMITED, 0.7808, 0.7905),
+        ("Bone Splinters", BRAWL, 0.6484, 0.6327),
+        # both ways to pay give up a creature: "sacrifice a creature or sacrifice a
+        # modified creature"
+        ("Lethal Throwdown", LIMITED, 0.7808, 0.7905),
+        # "sacrifice it unless it escaped": the card, on a 3-mana creature's casts
+        # (0.8372 / 0.6539) x 1; its 3 damage aimed at your own is the rest of what
+        # was charged before (1.6120 / 1.2420)
+        ("Phlage, Titan of Fire's Fury", LIMITED, 0.8372, 0.7747),
+        ("Phlage, Titan of Fire's Fury", BRAWL, 0.6539, 0.5882),
+    ],
+)
+def test_a_forced_cost_is_charged_alone(name, board, loss, aimed):
+    own = _own(_removal(name, board))
+    assert set(own) == {"yours", AIMED}
+    assert loss * 0.995 < own["yours"] < loss * 1.005
+    assert aimed * 0.995 < own[AIMED] < aimed * 1.005
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "loss"),
+    [
+        # a 4-mana sweep's casts a seen copy (0.6721 / 0.4278) x your creatures there
+        # (2.10 / 1.92)
+        ("Damnation", LIMITED, 1.4113),
+        ("Damnation", BRAWL, 0.8214),
+    ],
+)
+# invariant: a symmetric effect keeps its parts and their figures
+def test_a_sweep_does_not_move(name, board, loss):
+    figures = {f.part: f.value for f in _removal(name, board)}
+    assert set(figures) == {"theirs", "yours"}
+    assert loss * 0.995 < figures["yours"] < loss * 1.005
+
+
+def test_the_noncreature_permanents_read_the_same_rule():
+    """Epicenter: "Target player sacrifices a land" is aimed; its threshold, "each
+    player sacrifices all lands they control instead", takes yours."""
+    parts = {f.part: f.value for f in _removal("Epicenter")}
+    assert set(parts) == {"theirs: land", "yours: land", f"{AIMED}: land"}
+    assert parts["yours: land"] > parts[f"{AIMED}: land"] > 0
+
+
+def test_an_alternative_reads_the_same_rule():
+    """Angelic Purge, "sacrifice a permanent. Exile target artifact, creature, or
+    enchantment": what the exile could take instead of a creature is aimed, never the
+    cost's."""
+    parts = {f.part for f in _removal("Angelic Purge")}
+    alternatives = {p for p in parts if p.endswith(fm.ALTERNATIVE)}
+    assert {"yours", AIMED} <= parts
+    assert f"{AIMED}: artifact, {fm.ALTERNATIVE}" in alternatives
+    assert not {p for p in alternatives if p.startswith("yours: ")}
+
+
+def test_the_alternatives_of_both_parts_are_counted_apart():
+    """Curse of the Cabal: "Target player sacrifices half the permanents they control"
+    is aimed; suspended, each player on their upkeep may sacrifice one, and yours is
+    fewer than half."""
+    parts = {f.part: f.value for f in _removal("Curse of the Cabal")}
+    ours, aimed = (parts[f"{p}: artifact, {fm.ALTERNATIVE}"] for p in ("yours", AIMED))
+    assert 0 < ours < aimed
+
+
+def test_an_option_of_a_choice_reads_the_same_rule():
+    """Dromoka's Command, "Target player sacrifices an enchantment", read alone."""
+    card = testkit.test_card("Dromoka's Command")
+    parts = {
+        f.part
+        for option in vr.option_readouts(card, LIMITED)
+        for fam in option.families
+        if fam.family == "removal"
+        for f in fam.figures
+    }
+    assert f"{AIMED}: enchantment" in parts
+    assert not {p for p in parts if p == "yours" or p.startswith("yours: ")}
+
+
+def test_a_second_cast_reads_the_same_rule():
+    """Phlage cast again by its escape: both parts, apart."""
+    card = testkit.test_card("Phlage, Titan of Fire's Fury")
+    read = vr.card_readout(card, LIMITED)
+    again = next(f.figures for f in read.families if f.family == "second cast")
+    head = "second cast (escape): removal: "
+    own = {f.part.removeprefix(head) for f in again if f.part.startswith(head)}
+    assert {"yours", AIMED} <= own
+
+
+def test_a_plan_part_names_your_side_by_the_same_rule():
+    """Goblin Bombardment's links as plan value reads them (``Family.parts``): the
+    creature its cost sacrifices is yours, its damage yours only if aimed at your own."""
+    leave = next(f for f in fm.FAMILIES if f.name == "leave")
+    rows = fm.link_rows(
+        leave, testkit.test_card("Goblin Bombardment"), LIMITED, parts=True
+    )
+    named = {
+        (link.role, part)
+        for link, row in rows
+        if row["state"] == "sized"
+        for part, _unit, _value in row["parts"]
+    }
+    assert named == {("cost", "yours"), ("effect", AIMED), ("effect", "theirs")}
+
+
+def test_the_links_stay_what_they_are():
+    """Every link is counted still (a card aimable at your own permanents stays
+    findable), each on one side of the rule."""
+    card = testkit.test_card("Bone Splinters")
+    taken = lb.taken_from_you(card)
+    links = im.counted_links(card, share=im.side_share("yours"))
+    assert {(link.role, link.avoidable, taken(link)) for link in links} == {
+        ("cost", False, True),
+        ("effect", False, False),
+    }
+
+
+def test_the_opponents_permanents_are_no_loss_of_yours():
+    """Massacre Wurm: "creatures your opponents control get -2/-2"."""
+    card = testkit.test_card("Massacre Wurm")
+    links = im.counted_links(card, share=im.side_share("yours"))
+    assert links
+    assert not any(map(lb.taken_from_you(card), links))
+
+
+def test_an_edict_beside_a_target_is_no_part_of_the_shot():
+    """Bring Low's "it deals 5 damage to it instead" is its target's; the same link
+    with a player who gives the permanent up (``giver`` each: mechanics alone, no
+    printed card has one beside a target) would be a loss."""
+    card = testkit.test_card("Bring Low")
+    taken = lb.taken_from_you(card)
+    links = im.counted_links(card, share=im.side_share("yours"))
+    (second,) = [link for link in links if not link.targeted]
+    assert not taken(second)
+    assert taken(replace(second, giver=GIVER_EACH))
+
+
+# invariant: the removal number told the shares' links apart by other facts alone
+@pytest.mark.parametrize("name", ["Blazing Salvo", "Goblin Barrage"])
+def test_the_new_fact_tells_no_two_links_apart(name):
+    """Whose option it is can differ by share (``avoidable``), and so can no number:
+    each share builds the same links ("unless that creature's controller has Blazing
+    Salvo deal 5 damage to them"), and a need page's ``"any"`` side pairs them."""
+    card = testkit.test_card(name)
+    assert card_leave_links(card, "you") == card_leave_links(card, "another")
+    assert im.impact(card, LIMITED, "any")[0] > 0
+
+
+# invariant: each was a loss before the rule and is one after it
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "you may sacrifice another creature. If you do, you gain X life and draw X
+        # cards": the action is a cost, paid as it resolves (CR 118.12), and the draw
+        # it buys is counted
+        "Disciple of Freyalise",
+        # "you may pay {3} and sacrifice it. If you do": the sacrifice the "you may"
+        # is carried to before the wait
+        "Canoptek Wraith",
+    ],
+)
+def test_a_cost_an_if_you_do_waits_on_is_a_loss(name):
+    own = _own(_removal(name))
+    assert set(own) == {"yours"}
+    card = testkit.test_card(name)
+    assert own["yours"] == im.impact(card, LIMITED, "yours")[0] > 0
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "if you do, that player discards ...": phase left the discard unread, so
+        # nothing typed waits on the sacrifice
+        "Whispering Specter",
+        # "When you do": a reflexive trigger (CR 603.12), not read as the cost
+        "Boilerbilges Ripper",
+    ],
+)
+def test_an_option_nothing_typed_waits_on_is_no_loss(name):
+    assert set(_own(_removal(name))) == {AIMED}

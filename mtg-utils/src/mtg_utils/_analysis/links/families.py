@@ -104,6 +104,7 @@ from mtg_utils._analysis.links import enters as en
 from mtg_utils._analysis.links import graveyard_impact as gi
 from mtg_utils._analysis.links import graveyard_moves as gm
 from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import labels as lb
 from mtg_utils._analysis.links import life as li
 from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import lock_impact as lki
@@ -858,9 +859,11 @@ def _arrivals_value(
 
 
 # ── each number's reading of a whole card, part by part (the value readout) ────────
-#: The removal number's own side where every link it counts there is a target its
-#: controller picks (``DeathLink.targeted``): what the card COULD take of yours, aimed
-#: at your own (Swords to Plowshares), an alternative to its opposing side, not a loss.
+#: The removal numbers' own side counted over the links that take a permanent of yours
+#: only where you choose it (``labels.taken_from_you`` admits none of them): what the
+#: card COULD take of yours, aimed at your own (Swords to Plowshares, an Aura on your
+#: own creature) or given up by an option you need not take (a bargain, a "may"): an
+#: alternative, not a loss. "yours" bare is a loss, counted over the others alone.
 AIMED_AT_YOUR_OWN = "yours, if aimed at your own"
 #: The count of blinks' parts (``blink_impact``), each after its side: a permanent
 #: re-entered, and the card back in hand for a re-use.
@@ -871,12 +874,11 @@ REUSED = "back in hand"
 def _leave_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
-    """The opposing creatures it removes, and your own: a loss where any link it
-    counts there is no target picked (a sweep, a sacrifice), else
-    :data:`AIMED_AT_YOUR_OWN`; the count of blinks' three parts in their own two
+    """The opposing creatures it removes, and your own: a loss counted over the links
+    that take one whatever you choose, and :data:`AIMED_AT_YOUR_OWN` over the rest
+    (:func:`_your_side`); the count of blinks' three parts in their own two
     units, never added to these (``blink_impact``)."""
     own = im.counted_links(card, share=im.side_share("yours"))
-    aimed = _aimed(own)
     blinked = bk.permanents_reentered(card, board)
     return (
         # the removal number records no status (the backlog): never the worst
@@ -887,17 +889,16 @@ def _leave_read(
             CREATURES_REMOVED,
             UNRECORDED,
         ),
-        Figure(
-            AIMED_AT_YOUR_OWN if aimed else "yours",
-            im.impact(card, board, "yours")[0],
-            CREATURES_REMOVED,
-            UNRECORDED,
+        *(
+            Figure(
+                part,
+                im.impact(card, board, "yours", accepts=accepts)[0],
+                CREATURES_REMOVED,
+                UNRECORDED,
+            )
+            for part, accepts in _your_side(card, own)
         ),
-        *_noncreature_figures(
-            nc.permanents_removed(card, board),
-            own=_aimed(nc.counted_links(card, "yours")),
-            alternative=aimed,
-        ),
+        *_noncreature_figures(card, board),
         Figure(
             f"yours: {REENTERED}",
             blinked.yours,
@@ -933,10 +934,36 @@ def _machine_turns(
     return tuple(UseTurn(*use) for use in lim.card_use_turns(link, card, board))
 
 
-def _aimed(links: Sequence[DeathLink]) -> bool:
-    """Whether every link a number counts on your own side is a target its
-    controller picks (``DeathLink.targeted``)."""
-    return bool(links) and all(link.targeted for link in links)
+#: The links a part counts (``None``: every one the number counts).
+Accepts = Callable[[DeathLink], bool] | None
+
+
+def _your_side(
+    card: dict, links: Sequence[DeathLink]
+) -> tuple[tuple[str, Accepts], ...]:
+    """The parts a removal number's own side is read in, each with the links it
+    counts: ``"yours"``, a loss, over the ``links`` that take a permanent of yours
+    whatever you choose, and :data:`AIMED_AT_YOUR_OWN` over the others
+    (``labels.taken_from_you``, one place for every reader). So a sacrifice a spell
+    asks is charged alone, never at what its aimed kill could take of yours. A number
+    that counts none on your side reads ``"yours"``, 0."""
+    taken = lb.taken_from_you(card)
+    kinds = {taken(link) for link in links if link.whose != "theirs"}
+    if kinds == {True, False}:
+        return (("yours", taken), (AIMED_AT_YOUR_OWN, lambda link: not taken(link)))
+    return ((AIMED_AT_YOUR_OWN if kinds == {False} else "yours", None),)
+
+
+def _leave_parts(
+    card: dict, link: DeathLink, side: str | None, board: Board
+) -> tuple[LinkPart, ...]:
+    """One leave link's figure under its part's name, as :func:`_leave_read` names
+    your side (plan value's reading)."""
+    part = _sided(side)
+    if part == "yours":
+        ((part, _accepts),) = _your_side(card, (link,))
+    value = _leave_value(card, link, side, board, lambda _status: None)
+    return ((part, CREATURES_REMOVED, value),)
 
 
 #: The part a link the removal number counts reads of the noncreature supply:
@@ -944,33 +971,36 @@ def _aimed(links: Sequence[DeathLink]) -> bool:
 ALTERNATIVE = "alternative to its creature"
 
 
-def _noncreature_figures(
-    got: nc.NoncreatureRemoved, *, own: bool, alternative: bool
-) -> tuple[Figure, ...]:
+def _noncreature_figures(card: dict, board: Board) -> tuple[Figure, ...]:
     """The count of noncreature removals, by side and kind (events): the noncreature
     permanents in :data:`NONCREATURE_REMOVED`; the artifact and enchantment creatures
     those links take, which no other number counts, in :data:`CREATURES_REMOVED`; and
     what the removal number's own links could take instead, as :data:`ALTERNATIVE`
-    parts. Never added to the removal number's creatures. Your own side is named
-    :data:`AIMED_AT_YOUR_OWN` where every link read there is a target its controller
-    picks (``own`` for this number's links, ``alternative`` for the removal
-    number's), as the removal number's own side is."""
+    parts. Never added to the removal number's creatures. Your own side is read in the
+    removal number's own two parts (:func:`_your_side`)."""
+    got = nc.permanents_removed(card, board)
+    links = (
+        *nc.counted_links(card, "yours"),
+        *nc.counted_links_of_the_removal_number(card, "yours"),
+    )
+    sides = [("theirs", got.theirs)]
+    for part, accepts in _your_side(card, links):
+        some = nc.permanents_removed(card, board, yours=accepts) if accepts else got
+        sides.append((part, some.yours))
     out: list[Figure] = []
-    for side, removed in (("theirs", got.theirs), ("yours", got.yours)):
-        mine = AIMED_AT_YOUR_OWN if side == "yours" and own else side
-        other = AIMED_AT_YOUR_OWN if side == "yours" and alternative else side
+    for side, removed in sides:
         rows = (
-            (removed.kinds, mine, "", NONCREATURE_REMOVED, removed.status),
+            (removed.kinds, side, "", NONCREATURE_REMOVED, removed.status),
             (
                 removed.creatures,
-                mine,
+                side,
                 " creature",
                 CREATURES_REMOVED,
                 removed.creatures_status,
             ),
             (
                 removed.alternative,
-                other,
+                side,
                 f", {ALTERNATIVE}",
                 NONCREATURE_REMOVED,
                 removed.alternative_status,
@@ -1638,6 +1668,7 @@ FAMILIES: tuple[Family, ...] = (
         role=lambda link: link.role,
         sides=("theirs", "yours"),
         read=_leave_read,
+        parts=_leave_parts,
         turns=lambda card, link, side, board: tuple(
             UseTurn(*use) for use in nc.card_use_turns(card, link, board, _sided(side))
         ),

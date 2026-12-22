@@ -129,6 +129,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     list_field,
     pt_mod_signs,
 )
+from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:  # pragma: no cover
     from collections.abc import Sequence
@@ -1130,6 +1131,87 @@ def removes_a_target(tree: ConceptTree, link: DeathLink) -> bool:
     owner's decision of 2026-12-14, "targeted removal only"): the ``removal``
     key's ``target`` subject and the ``removal`` preset's toughness arm."""
     return link.targeted or removes_its_aura_target(tree, link)
+
+
+def _picked(
+    link: DeathLink, *, auras: Collection[str], shots: Collection[tuple]
+) -> bool:
+    """Whether a link that can take a permanent of either side takes the one its
+    controller picks: a target (``targeted``, CR 115.1); the permanent an Aura is on
+    (``on_host`` on a face of ``auras``), which its spell targeted (CR 115.1b: "Aura
+    spells are always targeted"), whatever enchant ability the record holds; a
+    permanent, or every one, of a player they pick (``giver`` target or chosen: "target
+    player sacrifices a creature"; ``one_player``: "creatures target player controls get
+    -1/-1"); or what the same instruction does to a target it already has (``shots``:
+    "it deals 5 damage to it instead"; "and all other creatures with the same name",
+    ``rider``)."""
+    return (
+        link.targeted
+        or (link.on_host and link.card in auras)
+        or link.giver in (GIVER_TARGET, GIVER_CHOSEN)
+        or link.one_player
+        or (
+            not link.giver
+            and (link.reach == "one" or bool(link.rider))
+            and (link.ability, link.option) in shots
+        )
+    )
+
+
+def _need_not(link: DeathLink) -> bool:
+    """Whether its controller can do without giving up the permanent of theirs a link
+    takes: a target they pick; an option, or a cost with another way (``avoidable``); a
+    copy of a legendary creature they chose to copy (``route`` legend, CR 704.5j; a
+    copy of the card itself carries no ``narrowed``); a pump of the card's own they
+    stop short of its toughness ("{U}: This creature gets +1/-1", CR 704.5f).
+
+    None of these where an "if you do" of the same ability waits on the option
+    (``paid_on_resolution``, CR 118.12): it is a cost, paid as the ability resolves,
+    and the payoff it buys is counted."""
+    if link.paid_on_resolution:
+        return False
+    return (
+        link.targeted
+        or link.avoidable
+        or (link.route == "legend" and bool(link.narrowed))
+        or (
+            link.verb == "Pump"
+            and link.whose == "self"
+            and link.delivery == "activated"
+        )
+    )
+
+
+def taken_from_you(card: dict) -> Callable[[DeathLink], bool]:
+    """Which of ``card``'s leave links take a permanent of yours WHATEVER YOU CHOOSE, in
+    a use the numbers count: a LOSS. The others take one only where you aim it at your
+    own or choose to give it up ("a loss you choose is not a loss": ADR-0070's amendment
+    of 2026-12-21, by decision 129). The one place it is read.
+
+    * A link on either side's permanents (``whose`` either) is a loss where nobody picks
+      whose (:func:`_picked`): a sweep, an edict on each player. Such an effect takes
+      yours with theirs, so an option to use it ("if it was kicked, each player
+      sacrifices a creature") makes it no less a loss.
+    * A link on your own (``whose`` yours or self) is a loss where you cannot do without
+      it (:func:`_need_not`): what a use pays, the cost of an activation and an option
+      an "if you do" waits on among them
+      ("{1}, Sacrifice this creature: Destroy target artifact"), and what it does
+      unasked ("sacrifice another creature")."""
+    auras = {t.name for t in trees_for(dict(card)) if "Aura" in t.card_subtypes}
+    shots = {
+        (link.ability, link.option)
+        for link in card_leave_links(card, side_share("yours"))
+        if link.targeted and link.reach == "one"
+    }
+
+    def taken(link: DeathLink) -> bool:
+        if link.whose == "theirs":
+            return False
+        if link.whose == "either":
+            return not _picked(link, auras=auras, shots=shots)
+        return not _need_not(link)
+
+    return taken
 
 
 def switches_power_and_toughness(link: DeathLink) -> bool:

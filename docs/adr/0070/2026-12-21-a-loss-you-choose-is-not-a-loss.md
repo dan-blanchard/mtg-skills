@@ -1,0 +1,192 @@
+## Amendment, 2026-12-21: a loss you choose is not a loss
+
+The readout's removal figures on YOUR side say `"yours"`, a loss, only over the permanents a
+card takes of yours WHATEVER YOU CHOOSE, and those you pay for a payoff that waits on it ("you may
+[do something]. If you do"). What it takes only where you pick your own, or choose
+to give one up for nothing that waits on it, is `"yours, if aimed at your own"`: an option, which the value table reads as
+0. Before, one link that was no picked target named the whole side a loss, at the best of all
+its links: Dead Weight (an Aura you put on an opponent's creature) was charged with your own,
+Torch the Tower with the creature a bargain lets you sacrifice, and Bone Splinters' kill, aimed
+at your own, stood in for the creature it really costs. Slice chosen-loss; not scored: the
+removal number (`impact.impact`) and everything the tuner reads are as they were; the readout
+(`deck-tune --values`), its figures by option and plan value's names move.
+
+### The owner's decisions it builds
+
+129 (2026-12-21: the refit first; a fault of principle is fixed before it, so that the new
+worths do not learn it; the plan is `drafts/plan-refit-clean.md`, its slice S1). 11 (a symmetric
+effect keeps its parts apart). His standing word of 2026-12-01 that a card aimable at your own
+permanents stays findable: no link is dropped, the part is named.
+
+### The rule (`labels.taken_from_you(card)`, the one place it is read)
+
+A leave link takes a permanent of yours whatever you choose, in a use the numbers count:
+
+| the link is on | it is a LOSS unless | read from |
+|---|---|---|
+| either side's permanents (`whose` either) | you pick whose | `targeted`; the permanent an Aura is on (`on_host` on an Aura face); a player you pick (`giver` target or chosen, `one_player`); a target the same instruction already has ("it deals 5 damage to it instead"; `rider` "with the same name") |
+| your own (`whose` yours, self) | you can do without it, and no "if you do" waits on it (`paid_on_resolution`) | `targeted`; `avoidable` (below); a copy of a legendary creature you chose to copy (`route` legend with a `narrowed`); a pump of its own you stop short of its toughness ("{U}: This creature gets +1/-1") |
+| the opponents' | never one of yours | `whose` theirs |
+
+- A SYMMETRIC EFFECT (a sweep, an edict on each player) stays a loss whether you may cause it or
+  not: it takes yours with theirs, and theirs is counted (Benalish Sleeper's kicker, Ill-Timed
+  Explosion's "you may discard two cards. When you do").
+- THE COST OF AN ACTIVATION is a loss: a use the numbers count is a use that paid (Cathar
+  Commando's "{1}, Sacrifice this creature", Goblin Bombardment).
+- A COST PAID AS THE ABILITY RESOLVES is a loss, for the same reason as an activation's: the payoff
+  it buys is counted. "You may [do something]. If you do, [effect]": CR 118.12, "The action [do
+  something] is a cost, paid when the spell or ability resolves" (the coordinator's ruling G435).
+- A FORCED COST BESIDE AN AIMED KILL is charged ALONE: the two parts are counted each over its own
+  links (`families._your_side`), never added to each other.
+- An Equipment is on a creature of yours (CR 702.6a), and "Enchant creature you control" says
+  whose: their links are `whose` yours, a loss where nothing above frees them (Mortarpod's Germ).
+
+### The new fact (`DeathLink.avoidable`)
+
+Whether its controller may leave it undone in a use the numbers count. `terms.avoidable` reads the
+terms record: a "you may" of theirs on it, carried to it or waited on; a payment that is optional,
+alternative or one of two; a condition that asks whether they took such a way (`CHOSEN_WAYS`: a
+kicker or bargain paid, an evoke cast; never `WasCast`: The Sibsig Ceremony's "if you cast it" is
+no way of yours); an "unless" they can pay, but where the payment gives up a permanent of theirs
+too (`PERMANENTS_GIVEN`: champion). `deaths._avoidable` adds what the record leaves out: a number of
+permanents that can be none ("up to one other target permanent", "any number"), and an additional
+cost with another way to pay it. The crosswalk lays both ways of "sacrifice a creature or pay
+{3}{B}" flat as two costs, so that choice is read off the face's phase record
+(`_cast_with_no_sacrifice`), as `cast_turn` reads its kicker; Lethal Throwdown, whose two ways both
+sacrifice a creature, stays a loss. No link code reads a clause's text. `avoidable` is no condition
+and no price: `terms.optional`, `may_decline` and every number that reads them are unchanged. It is
+no part of what makes two links equal (`compare=False`): two shares of one instruction can read it
+apart (Blazing Salvo), and the removal number tells its shares' links apart by equality; over the
+whole pool every card builds as many links as before, on each share.
+
+### The second fact (`DeathLink.paid_on_resolution`)
+
+`terms.paid_on_resolution`, a view beside `avoidable`, read from the terms record's waits
+(`asked_by`): the link's instruction is an option of yours that a TYPED instruction of the same
+ability waits on with an "if you do", or one that "you may" is carried to before the wait ("you may
+pay {3} and sacrifice it. If you do": Canoptek Wraith). Not read, and so no loss as before: a wait
+phase left parked (Whispering Specter's discard); an "if you don't" (it asks about no payment); a
+reflexive "when you do" (CR 603.12, a separate triggered ability: Boilerbilges Ripper); the optional
+and alternative costs of the spell itself (kicker, bargain, casualty, evoke, blitz, emerge), which
+have no such wait. No part of equality, as `avoidable` is not; read by `taken_from_you` alone.
+
+### The rules
+
+| CR | its text, and what is read from it |
+|---|---|
+| 115.1b | "Aura spells are always targeted. An Aura's target is specified by its enchant keyword ability": you pick the permanent an Aura is on. |
+| 303.4a | "An Aura spell requires a target, which is defined by its enchant ability." |
+| 702.6a | "Attach this permanent to target creature you control": an Equipment's is yours. |
+| 118.8b | "Some additional costs are optional." |
+| 118.12 | "Or “[A player] may [do something]. If [that player] [does, doesn’t, or can’t], [effect].” The action [do something] is a cost, paid when the spell or ability resolves." |
+| 603.12 | a resolving spell or ability may create a triggered ability "that triggers “when [a player] [does or doesn’t]” take that action": the reflexive trigger. |
+| 118.9 | an alternative cost is one "its controller may pay rather than paying the spell's mana cost" (emerge, 702.119a; blitz, 702.152a; evoke, 702.74a: "if its evoke cost was paid, its controller sacrifices it"). |
+| 702.166a | bargain: "As an additional cost to cast this spell, you may sacrifice an artifact, enchantment, or token." (702.33a kicker, 702.153a casualty: "you may".) |
+| 702.110a, 702.82a | exploit: "you may sacrifice a creature"; devour: "you may sacrifice any number of creatures". |
+| 118.12a | "[Do something] unless [a player does something else]" means "[A player may do something else]. If [that player doesn't], [do something]." |
+| 702.72a | champion: "sacrifice it unless you exile another [object] you control": one of yours goes either way. |
+| 603.5 | a "may" is chosen "when the ability resolves": a trigger counted is no option taken. |
+| 704.5j | the legend rule: "that player chooses one of them, and the rest are put into their owners' graveyards". |
+
+Which loss a figure CHARGES is the slice's own reading; no rule says it.
+
+### Built from the shared reads, extended, never cloned
+
+The terms record's deciders, payments, waits and conditions (`terms.avoidable`, a view beside
+`optional`); `reads.effect_targets_optional`. `noncreature_impact.permanents_removed` takes `yours=`,
+the links its own side counts (`impact.impact`'s `accepts`). `families._aimed` is gone.
+`waits.feeds_death` keeps its own reading (the backlog).
+
+### The registry and the coverage words
+
+The removal row gains `parts` (`families._leave_parts`): a plan part of a payoff's aimed kill is
+named by the same rule. No unit, word, class or coverage row changes: the rows hold no part name.
+
+### The census
+
+The counts in this section down to "No card changes class" are the planner's, of the rule BEFORE
+an "if you do" kept its loss (`paid_on_resolution`); what that changed follows them.
+
+Every card of the two played pools, lands too, before and after
+(`~/mtg/tuner-work/cause-graph/impact/chosen-loss/planner/`: `leave_diff.py`, `moved.py`,
+`sorted.txt`): 522 cards move, 518 of them nonland (4.71% of limited's nonland play, 3.86% of
+Commander and Brawl's), all on every board, all on your side alone:
+
+- 423 nonland cards lose the loss (4.09% / 3.05%): 210 by an option or a cost they need not pay, 55
+  by one beside a picked target, 61 by a copy they choose, 29 by an Aura's host, 20 by a player they
+  pick, 12 by a second arm of the same shot, 11 by a pump of their own, 25 by two of these or a picked
+  target beside a link on the opponents' side.
+- 66 keep a smaller one, the forced part alone (0.51% / 0.51%); 29 keep theirs and show the aimed
+  part beside it. NO card gains a loss, and no opposing figure moves.
+
+The refit plan's 183 names (one target, or on a creature), read by eye: 92 never a loss (2.20%), 59 a
+forced cost now charged alone (0.94%; 18 of them unchanged, Cathar Commando's own body among them),
+26 symmetric (0.22%, unchanged), 6 the typed facts cannot tell (0.11%: "Left out"). Of its 145 sweeps
+and edicts, 28 were never one (0.26%: "target player sacrifices", "target creature" beside "each
+creature your opponents control"), 4 a forced cost and 113 symmetric, unchanged.
+
+A second cast's parts move on 14 cards, the "can't be countered" parts' names on 2 (Altered Ego;
+Chandra, Awakened Inferno). No card changes class.
+
+With the cost paid as the ability resolves kept a loss: 466 nonland cards of the two pools move
+(4.33% of limited's nonland play, 3.49% of Commander and Brawl's), not 518; on the played pool with
+lands the removal family moves on 371 cards, not 415, the second cast (12) and protection (2) as
+above. Over the whole card pool the two builds differ on 105 cards, every one in the removal family,
+in `"yours"` and `"yours, if aimed at your own"` alone, and each with a "may ... If you do" in its
+text (`~/mtg/tuner-work/cause-graph/impact/chosen-loss/build/`: `census-order-vs-ruled-all.txt`,
+`diff-all.json`, `txt.py`). 26 nonland cards with a "may ... When you do" still lose the loss
+(0.24% / 0.08%: `cmp2.txt` there lists them among others).
+
+Four cards the ruling moves back, `"yours"` by the public entry, casts a seen copy x permanents a
+cast, limited / Brawl (`build/hand4.txt`); the build without the ruling named each figure aimed:
+
+| card | yours |
+|---|---|
+| Vampire Gourmand (an attack trigger) | 0.8713 x 0.9347 = 0.8144 / 0.7530 x 1.0228 = 0.7702 |
+| Stockpiling Celebrant | 0.8372 / 0.6539, x 1 |
+| Swarm Culler | 0.7885 / 0.5785, x 1 |
+| Disciple of Freyalise | 0.5937 / 0.4251, x 1 |
+
+### The hand examples
+
+Casts a seen copy x permanents a cast, limited / Brawl (`planner/hand.py`):
+
+| card | before | after |
+|---|---|---|
+| Dead Weight (an Aura) | yours 0.6821 / 0.6710 | aimed: 0.8806 x 0.7746 = 0.6821 / 0.8217 x 0.8166 = 0.6710 |
+| Torch the Tower (bargain) | yours 0.7808 / 0.6484 | aimed: 0.7808 / 0.6484, x 1 |
+| Bring Low (a second arm) | yours 0.7478 / 0.5179 | aimed: 0.7478 / 0.5179, x 1 |
+| Aviary Mechanic (a "may") | yours 0.8713 / 0.7530 | aimed: 0.8713 / 0.7530, x 1 |
+| Bone Splinters (a forced sacrifice) | yours 0.7905 / 0.6484 | yours 0.7808 / 0.6484, x 1; aimed 0.7905 / 0.6327 |
+| Damnation (a sweep) | yours 1.4113 / 0.8214 | the same: 0.6721 x 2.10 / 0.4278 x 1.92 |
+
+Phlage, Titan of Fire's Fury: 1.6120 / 1.2420 to 0.8372 / 0.6539 (the card, sacrificed as it enters).
+
+### Left out
+
+- THE TYPED FACTS CANNOT TELL, left a loss: a creature that meets the card in combat, or deals you
+  damage, is an opponent's (Battle-Scarred Goblin, Order of the Mirror, East-Mark Cavalier, No Mercy);
+  an activated ability whose effect takes its own card (Displacer Beast; Gandalf, Wandering Wizard,
+  who draws three for it); unearth's exile, after the card has died; "return another TARGET creature
+  you control" that phase writes as no target (Dour Port-Mage).
+- "Exile it instead" of dying (Possessed Skaab, Dauthi Voidwalker) is no loss at all, chosen or not:
+  the leave links' reading, not this rule's.
+- "Target creature you control" you MUST take (Reckless Rage, Soulstinger) is named aimed, as before:
+  you pick it, yet one of yours is taken.
+
+### BEFORE ANYTHING READS THIS NUMBER
+
+1. `"yours"` and `"yours, if aimed at your own"` can now BOTH stand on one card (Bone Splinters):
+   two readings of the same side, never added.
+2. A "WHEN YOU DO" IS NOT CHARGED. Where "you may sacrifice another creature. When you do, destroy
+   target creature" is no loss, its payoff is still counted in full (Heart-Piercer Manticore,
+   Cavalier of Night): high.
+3. A cost that can be paid another way is read as if paid the other way, yet the card's casts stay
+   those of its printed mana value (Eaten Alive at one mana, not at five): high.
+4. A forced cost that takes "an artifact or creature", or "a permanent", is read as a creature, the
+   removal number's own reading of your best pick (Improvised Club, Angelic Purge): high.
+5. A reader that weighs `"yours"` by the ROLE of the card's links (the value table's row 1b, "a
+   sacrifice paid as a cost is 0") has to weigh the links `labels.taken_from_you` admits alone, or
+   the aimed kill's share still charges the cost.
+
+### Merged (DATE)

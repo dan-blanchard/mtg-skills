@@ -166,7 +166,7 @@ from mtg_utils._analysis.links.impact import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Callable, Iterable, Mapping
 
     from mtg_utils._analysis.links.deaths import DeathLink
     from mtg_utils._analysis.links.impact import Board, Side
@@ -1195,7 +1195,10 @@ def _worth(value: _Both) -> float:
 
 
 def _side(
-    card: dict, board: Board, side: Side
+    card: dict,
+    board: Board,
+    side: Side,
+    accepts: Callable[[DeathLink], bool] | None = None,
 ) -> tuple[Removed, list[tuple[str, str]]]:
     left: list[tuple[str, str]] = []
     mine: list[tuple[_Take, DeathLink]] = []
@@ -1206,9 +1209,12 @@ def _side(
         if word:
             left.append((word, link.verb))
     for link in counted_links(card, side):
-        mine.append((link_removed(card, link, board, side), link))
+        if accepts is None or accepts(link):
+            mine.append((link_removed(card, link, board, side), link))
     alternative: list[tuple[_Take, DeathLink]] = []
     for link in counted_links_of_the_removal_number(card, side):
+        if accepts is not None and not accepts(link):
+            continue
         got = link_removed(card, link, board, side)
         alternative.append((got._replace(creatures=Kinds()), link))
     own = _summed([(_Both(t.kinds, t.creatures), link) for t, link in mine], board)
@@ -1244,15 +1250,19 @@ def counted_links_of_the_removal_number(card: dict, side: Side) -> list[DeathLin
     ]
 
 
-def permanents_removed(card: dict, board: Board) -> NoncreatureRemoved:
+def permanents_removed(
+    card: dict, board: Board, *, yours: Callable[[DeathLink], bool] | None = None
+) -> NoncreatureRemoved:
     """The noncreature permanents ``card`` is expected to remove over a game
     on ``board``, per seen copy, in events by kind (:class:`NoncreatureRemoved`;
-    the module's rules). Theirs and yours apart; no worth."""
+    the module's rules). Theirs and yours apart; no worth. ``yours``: your side
+    counts only the links it admits (the readout's two parts of it,
+    ``families._your_side``)."""
     theirs, left_theirs = _side(card, board, "theirs")
-    yours, left_yours = _side(card, board, "yours")
+    yours_, left_yours = _side(card, board, "yours", yours)
     return NoncreatureRemoved(
         theirs=theirs,
-        yours=yours,
+        yours=yours_,
         left=tuple(dict.fromkeys((*left_theirs, *left_yours))),
     )
 

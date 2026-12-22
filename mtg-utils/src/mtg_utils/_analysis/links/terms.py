@@ -1578,6 +1578,23 @@ class TreeTerms(Mapping[TermsKey, Terms]):
             key = key._replace(path=key.path[:-1])
         return key
 
+    def typed_wait(self, on: TermsKey, wait: After) -> bool:
+        """Whether an instruction holding ``wait`` (one of ``asked_by[on]``) is
+        typed: no node of its record is one phase left ``Unimplemented``."""
+        holders = {
+            key
+            for key, rec in self._records.items()
+            if rec.after == wait and rec.after.on == on
+        }
+        return any(
+            all(
+                tag_of(node) != "Unimplemented"
+                for node in self._nodes
+                if self._index.get(id(node)) == key
+            )
+            for key in holders
+        )
+
     @functools.cached_property
     def asked_by(self) -> Mapping[TermsKey, tuple[After, ...]]:
         """Each instruction an "if you do" / "if you don't" / "when you do" of
@@ -1587,6 +1604,27 @@ class TreeTerms(Mapping[TermsKey, Terms]):
             if rec.after is not None and rec.after.on is not None:
                 out.setdefault(rec.after.on, []).append(rec.after)
         return {key: tuple(waits) for key, waits in out.items()}
+
+    def carried_before_wait(self, on: TermsKey) -> list[TermsKey]:
+        """The later instructions of ``on``'s unit its "you may" is carried to before
+        the wait on it ("you may pay {3} and sacrifice it. If you do": the sacrifice,
+        Canoptek Wraith)."""
+        unit = on[:3]
+        waiters = {
+            key
+            for key, rec in self._records.items()
+            if rec.after is not None and rec.after.on == on
+        }
+        deepest = max((len(k.path) for k in waiters if k[:3] == unit), default=0)
+        return [
+            key
+            for key, rec in self._records.items()
+            if key[:3] == unit
+            and key not in waiters
+            and rec.role == "instruction"
+            and len(on.path) < len(key.path) < deepest
+            and any(d.written == "carried" for d in rec.decides)
+        ]
 
     @functools.cached_property
     def given_with(self) -> Mapping[TermsKey, tuple[Payment, ...]]:
@@ -1601,22 +1639,12 @@ class TreeTerms(Mapping[TermsKey, Terms]):
         sacrifice and a payment waiting on it). Resolution payments only."""
         out: dict[TermsKey, tuple[Payment, ...]] = {}
         for on in self.asked_by:
-            unit = on[:3]
             waiters = [
                 key
                 for key, rec in self._records.items()
                 if rec.after is not None and rec.after.on == on
             ]
-            deepest = max((len(k.path) for k in waiters if k[:3] == unit), default=0)
-            keys = [on, *waiters]
-            keys += [
-                key
-                for key, rec in self._records.items()
-                if key[:3] == unit
-                and rec.role == "instruction"
-                and len(on.path) < len(key.path) < deepest
-                and any(d.written == "carried" for d in rec.decides)
-            ]
+            keys = [on, *waiters, *self.carried_before_wait(on)]
             out[on] = tuple(
                 p
                 for pkey, p in self.payments.items()
@@ -5512,6 +5540,96 @@ def may_decline(s: Site, *, share: Share | None = None) -> bool:
     return _priced(s) or (
         creatures_given(s) > 0
         and ((a is not None and _your_cost(a)) or any(map(_your_cost, asked)))
+    )
+
+
+#: The conditions that ask whether the controller took a way to cast the card, or paid
+#: an additional cost, that they need not (phase's leaves): a kicker or bargain paid
+#: (CR 702.33a, 702.166a: "you may"), an evoke, blitz or emerge cast (CR 118.9: an
+#: alternative cost). Not whether the card was cast at all (``WasCast``: "if you cast
+#: it"), nor what mana was spent.
+CHOSEN_WAYS: frozenset[str] = frozenset(
+    {
+        "AdditionalCostPaid",
+        "AdditionalCostPaidInstead",
+        "AlternativeManaCostPaid",
+        "CastVariantPaid",
+        "CastVariantPaidInstead",
+        "CastVariantPaidPersistent",
+        "CastViaKicker",
+        "CastingAsVariant",
+    }
+)
+
+#: What a way out of an "unless" gives up that is a permanent of the controller's too
+#: (champion's "unless you exile another [object] you control", CR 702.72a;
+#: "unless you return another creature you control to its owner's hand"): one of
+#: theirs goes whichever they choose.
+PERMANENTS_GIVEN: frozenset[What] = frozenset(
+    {
+        "plain_creature",
+        "named_sacrifice",
+        "land",
+        "return",
+        "exile_other",
+        "event_object",
+        "the_card",
+        "token",
+    }
+)
+
+
+def avoidable(s: Site, *, share: Share | None = None) -> bool:
+    """Whether the controller may leave it undone in a use the numbers count: the
+    use happens and they choose not to. A fact of the record, no condition and no
+    price (:func:`optional` leaves a "you may" priced as a cost out; this holds it):
+
+    * a "you may" of theirs, on it or carried to it ("you may return another target
+      nonland permanent you control to its owner's hand"), or an "if you do" / "if
+      you don't" on an option of theirs;
+    * a cost they need not pay, or can pay another way: an optional additional cost
+      (kicker, bargain, casualty), an alternative cost (emerge), one of two costs
+      ("sacrifice a land or discard a card");
+    * what happens only where they took such a way (:data:`CHOSEN_WAYS`: evoke's
+      "if its evoke cost was paid, sacrifice it");
+    * what a payment of theirs stops ("sacrifice it unless you pay {2}", CR 118.12a),
+      but where the payment gives up a permanent of theirs too
+      (:data:`PERMANENTS_GIVEN`).
+
+    An activation cost is none of these: a use of the ability is a use that paid."""
+    s = _at(s, share)
+    paid = s.terms.payments.get(s.key)
+    if paid is not None and paid.surface != "mandatory":
+        return True
+    if any(d.who == "you" and d.how == "may" for d in s.record.decides):
+        return True
+    a = s.record.after
+    if a is not None and a.decider == "you":
+        return True
+    if any(d.who == "you" and d.how == "unless" for d in s.record.decides):
+        given = {p.what for k in s.record.gives_up if (p := s.terms.payments.get(k))}
+        return not given & PERMANENTS_GIVEN
+    return any(c.leaf in CHOSEN_WAYS for c in s.record.conditions)
+
+
+def paid_on_resolution(s: Site, *, share: Share | None = None) -> bool:
+    """Whether the instruction is an option of the controller's that a typed
+    instruction of the same ability waits on with an "if you do": "you may
+    sacrifice another creature. If you do, draw a card" (CR 118.12: "The
+    action [do something] is a cost, paid when the spell or ability
+    resolves"), or one that "you may" is carried to before the wait ("you may
+    pay {3} and sacrifice it. If you do"). A wait phase left parked
+    (``Unimplemented``) is not typed; an "if you don't" asks about no payment;
+    a reflexive "when you do" (CR 603.12) is not read here. A cost of casting
+    the spell (kicker, bargain, casualty) has no such wait."""
+    s = _at(s, share)
+    return any(
+        w.relation == "did"
+        and w.decider == "you"
+        and s.terms.typed_wait(on, w)
+        and (on == s.key or s.key in s.terms.carried_before_wait(on))
+        for on, waits in s.terms.asked_by.items()
+        for w in waits
     )
 
 

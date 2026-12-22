@@ -705,8 +705,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   numbers read the board's stated deck, not the deck's own lands (`ManaDeck`, `DrawDeck`);
   the removal, mana-made and token numbers record no status (`unrecorded`, the entry
   above); the table cell of a family with links and no figure (an unsized counterspell, the
-  enters family) is blank: show its word or "—"; a removal card whose own side mixes a
-  picked target and a real loss (a kill with a sacrifice) reads plain "yours"; a kill of
+  enters family) is blank: show its word or "—"; a kill of
   any permanent (Vindicate) shows ten noncreature parts labelled an alternative (five kinds
   on each side), a long table cell: a compact form is the table's to choose; the
   readout runs `card_row` and every family's number per card, nothing persisted (Abzan
@@ -714,6 +713,25 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   cache: no cost seen yet); deck-forge shows none of it yet. The coverage
   query prints one example list in a different order run to run (an unordered tie: fix
   with a sort key; with `PYTHONHASHSEED=0` it is stable).
+
+- **A loss you choose is not a loss: what the slice left** (2026-12-21; ADR-0070's amendment of that
+  title; the census `~/mtg/tuner-work/cause-graph/impact/chosen-loss/planner/`; shares are of nonland play,
+  limited / Commander and Brawl). (a) PLAN VALUE SUPPLIES A DEATH YOU WOULD NOT CHOOSE: `waits.feeds_death`
+  leaves out a picked target and a picked player's edict, but not an Aura's host, a second arm of the same
+  shot or a sweep of one picked player (53 cards, 1.06% / 0.35%: Dead Weight, Dragon's Fire, River's Rebuke):
+  it should ask `labels.taken_from_you`'s own test of a link on either side. (b) Still named a loss, the
+  typed facts too few: a creature met in combat, or that damages you, is an opponent's (5 cards, 0.11% /
+  0.01%: Battle-Scarred Goblin, East-Mark Cavalier, No Mercy); an activated ability whose effect takes its own
+  card (11, 0.04% / 0.03%: Displacer Beast; Gandalf, Wandering Wizard draws three for it); unearth's exile (23,
+  0.04% / 0.10%); "another target creature you control" phase writes with `selection: at_resolution`, so no
+  target (5, 0.02%: Dour Port-Mage). (c) "Exile it instead" of dying, on the card itself, is read as the card
+  leaving (26, 0.10% / 0.28%: Possessed Skaab, Dauthi Voidwalker): no loss at all. (d) A target of your own you
+  must take is named aimed (35, 0.11% / 0.24%: Reckless Rage, Soulstinger). (e) A reflexive "when you do"
+  (CR 603.12) is not read as a cost, so its payoff is counted while the sacrifice costs nothing (Heart-Piercer
+  Manticore, Cavalier of Night); a spell whose other way to pay asks mana is cast at its printed mana value (Eaten Alive). (f)
+  Phlage's, Uro's and Kroxa's second cast (escape) still sacrifices them "unless it escaped". (g) phase writes no
+  `Enchant` keyword on Minimus Containment, so `labels.removes_its_aura_target` misses it (the entry on
+  "non-…" enchant restrictions).
 
 - **Family code still reading a clause's text (ADR-0070's amendment "link code reads
   the tree, never a clause's text").** The links read none (the guard,
