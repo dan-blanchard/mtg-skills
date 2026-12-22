@@ -237,11 +237,12 @@ def test_an_ability_no_number_sizes_is_listed():
     assert not any("a card returning itself" in n.why for n in r.not_read)
 
 
+# invariant: an unsized boost shows no figure
 def test_a_boost_the_number_does_not_size_shows_no_figure_and_its_word():
-    """Fervor's haste grant: the boosts number leaves a lasting haste grant
+    """Mass Hysteria's haste for everyone: the boosts number leaves a lasting haste grant
     unsized (slice B2: the arrival attack, its arriving bodies unmeasured), so it
     shows no figure and its word."""
-    assert _family(_read("Fervor"), "boosts") == vr.FamilyReadout(
+    assert _family(_read("Mass Hysteria"), "boosts") == vr.FamilyReadout(
         "boosts", (), (bi.HASTE_GRANT,)
     )
 

@@ -234,7 +234,7 @@ def test_the_family_counts_every_link_counters_sized_the_rest_by_word():
     ("name", "word"),
     [
         (
-            "Fervor",
+            "Mass Hysteria",
             (
                 "boost: a haste grant: the arrival attack of your arriving creatures,"
                 " their power and kind unmeasured"
@@ -325,12 +325,12 @@ def test_a_delayed_triggers_grant_is_held_unread():
     assert (lk.held, lk.duration) == (bo.UNREAD, "")
 
 
-def test_enlists_pump_with_no_duration_is_held_unread():
+def test_enlists_pump_with_no_duration_is_held_for_the_turn():
     """Guardian of New Benalia's enlist (CR 702.154a: "this creature gets +X/+0 until
-    end of turn"): phase writes the pump with no duration, so it is held unread,
-    never lasting."""
+    end of turn"): phase writes the pump with no duration, read as the rule's
+    turn, never lasting."""
     lk = _one("Guardian of New Benalia", verb="Pump")
-    assert (lk.held, lk.duration, lk.who) == (bo.UNREAD, "", "self")
+    assert (lk.held, lk.duration, lk.who) == ("turn", "", "self")
 
 
 def test_a_granted_pumps_duration_is_on_its_wrapper():

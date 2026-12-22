@@ -165,6 +165,12 @@ _READ_WITHOUT_A_LINK = frozenset(
         "B6.10",
         "B6.11",
         "B6.12",
+        "B6b.1",
+        "B6b.2",
+        "B6b.3",
+        "B6b.4",
+        "B6b.5",
+        "B6b.6",
         "Q5.3",
         "Q6.1",
         # the bodies' rows, found by id (``body_presence.quick_rows``)

@@ -7740,3 +7740,14 @@ from Open)**
   Ojer gods' return is read by no family. (7) Retrieve the Esper's "if this spell was cast from a
   graveyard" counters belong with the second cast's rider, not read on the second cast; until then
   the card counts as covered and nothing names them.
+
+- **One-turn boosts still unread after batch B6b** (2026-12-22; ADR-0070's amendment "one-turn
+  boosts, the other half"): reach for a turn (Frog Butler: LEARNED, G482 (3)), toughness as damage (Streetwise
+  Negotiator, Bill the Pony, Tapestry Warden), a fight's own pump (Savage Punch: ruled a zero answer, G482 (2), built by the next
+  half), haste on its own body by an activation or under a condition (Savage Knuckleblade, Goblin
+  Tomb Raider), an artifact made a creature for a turn (Tough Cookie), a counted base (Galion).
+
+- **A creature's own attack trigger counts a use on the turn it arrives: BEFORE THE REFIT**
+  (G484 (A); its own small slice right after B8c, whose walk by turn it uses). CR 302.6 forbids
+  that attack without haste; `link.sick` tells these from "whenever you attack". 60 cards (on main
+  too); about 19% high for Foot Elite.

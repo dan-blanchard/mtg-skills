@@ -186,6 +186,12 @@ _ALONE: dict[str, str] = {
 #: The rows a pump the run's rules leave out is read by (``data/quick_pass.json``,
 #: slice B6): what of the spell departs from the run, a row each.
 SORCERY_ROW = "B6.1"
+#: Batch B6b's: a base power and toughness set for the turn, a pump that also gives
+#: haste.
+BASE_ROW = "B6b.5"
+HASTE_ROW = "B6b.6"
+#: A unit that takes the creature it pumps: no row reads a theft.
+_THEFT = "GainControl"
 TARGETS_ROW = "B6.2"
 AMOUNT_ROW = "B6.3"
 KEYWORD_ROW = "B6.4"
@@ -197,6 +203,7 @@ _WIDE: frozenset[str] = frozenset(
         SORCERY,
         MULTI_TARGET,
         UNREAD_AMOUNT,
+        HASTE_RIDER,
         KEYWORD_ONLY,
         NO_BAND,
         SHRINK,
@@ -573,7 +580,11 @@ def _wide_pump(link: BoostLink, card: dict) -> tuple[BoostLink, ...]:
     reading (a condition, a type of creature, a parked one)."""
     pop = trick_inputs()["population"]
     types = set(face_types(card, link.card))
-    if link.back_face or not {pop["instant"], pop["sorcery"]} & types:
+    if (
+        link.back_face
+        or not {pop["instant"], pop["sorcery"]} & types
+        or _THEFT in link.unit_effects
+    ):
         return ()
     held = [
         lk
@@ -586,9 +597,30 @@ def _wide_pump(link: BoostLink, card: dict) -> tuple[BoostLink, ...]:
         or _LEAVE in other_families(card, _faces(card, link), link.unit)
     ):
         return ()
-    return tuple(lk for lk in held if _reaches(lk)) or tuple(
+    ones = tuple(
         lk for lk in held if lk.who == _ONE and lk.side in _SIDES and not lk.narrowed
     )
+    # a second pick is another creature: never summed with the first
+    return tuple(lk for lk in held if _reaches(lk)) or (
+        tuple(lk for lk in ones if not lk.others) or ones
+    )
+
+
+def _raised(link: BoostLink, card: dict, board: Board) -> BoostLink:
+    """A link that sets a base power and toughness as the raise it is on your average
+    creature of its cast turns (none where that is as large)."""
+    if not link.base_set:
+        return link
+    cells = bi.boost_inputs()["mix"]["board"]
+    seen = total = 0.0
+    for turn, a in bi.arrival_rows(card, board):
+        cell = cells[str(min(turn, max(map(int, cells))))]
+        for fly in ("flying", "neither"):
+            for key, share in cell[fly].items():
+                seen += a * share
+                total += a * share * bi.size_in(key)
+    rise = round(sum(link.base_set) - total / seen) if seen else 0
+    return replace(link, power=max(0, rise), toughness=0, amount=_FIXED)
 
 
 def _wide_row(pump: tuple[BoostLink, ...], targets: int) -> tuple[str, str]:
@@ -599,6 +631,9 @@ def _wide_row(pump: tuple[BoostLink, ...], targets: int) -> tuple[str, str]:
     (``""``); ``("", "")`` where none reads it."""
     read = trick_inputs()["read"]
     kws = frozenset(k for lk in pump for k in folded_keywords(lk))
+    raises = any(lk.power or lk.toughness for lk in pump)
+    if raises:
+        kws -= {"haste"}
     if kws & PROTECTIVE_KEYWORDS or kws == {"haste"}:
         return "", ""
     keyed = read["R2"][_group(kws)] if kws else ""
@@ -622,7 +657,7 @@ def _wide(link: BoostLink, card: dict, board: Board, word: str) -> Trick | None:
     targets, its amount, its bare keyword or its direction (slice B6): the run's
     row for what it gives (:func:`_wide_row`), times the creatures it reaches and
     its mode's share, only the parts its row keeps; ``None`` where none reads it."""
-    pump = _wide_pump(link, card)
+    pump = tuple(_raised(lk, card, board) for lk in _wide_pump(link, card))
     # a modal spell's targets are counted over its modes: one creature (reads low)
     targets = link.targets if link.key_units == 1 else 1
     row, sized = _wide_row(pump, max(1, targets)) if pump else ("", "")
@@ -631,6 +666,8 @@ def _wide(link: BoostLink, card: dict, board: Board, word: str) -> Trick | None:
     kws = frozenset(k for lk in pump for k in folded_keywords(lk))
     rows = [_ALONE[word]] if word in _ALONE else []
     rows += [sized] if sized else []
+    rows += [BASE_ROW] if any(lk.base_set for lk in pump) else []
+    rows += [HASTE_ROW] if word == HASTE_RIDER else []
     inputs: list[tuple[str, str]] = []
     factor = 1.0
     if trick_inputs()["population"]["instant"] not in face_types(card, link.card):

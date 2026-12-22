@@ -243,7 +243,6 @@ def _boost() -> int:
         ("Blood Frenzy", tr.WITH_REMOVAL),
         ("Hit // Run", tr.WITH_REMOVAL),
         ("Craterhoof Behemoth", tr.NOT_A_SPELL),
-        ("Reckless Charge", tr.HASTE_RIDER),
         ("Take the Fall", tr.SHRINK),
         ("Tainted Strike", tr.NO_BAND),
         ("Resistance Reunited", tr.NOT_ONE),

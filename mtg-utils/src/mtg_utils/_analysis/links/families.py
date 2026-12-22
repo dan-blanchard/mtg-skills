@@ -846,11 +846,12 @@ def _boost_value(
     (stated: the band difference, the owner's decision 29; a granted keyword's
     printed rent, decision 30); 0 where unsized."""
     if ab.ability_link(link, card):
-        # a one-turn boost an ability delivers (slice B5): its unit's points
+        # a one-turn boost an ability delivers (slice B5): its unit's points, or the
+        # attacks of the haste it gives (life points, batch B6b)
         got = ab.link_ability_boost(link, card, board)
-        if got.value:
+        if got.value or got.life:
             note(got.status)
-        return got.value
+        return got.value or got.life
     if tr.one_turn(link):
         # a one-turn boost (slice B4): its events in their own units; the row's
         # value is the largest of them (the arrivals number's rule), never a sum
@@ -1108,6 +1109,12 @@ def _boost_read(
     got = bi.boosted(card, board)
     trick = tr.tricks(card, board)
     ability = ab.ability_boosts(card, board)
+    given = sum(p.life for p in got.parts if (bi.HASTE_ROW, QUICK) in p.inputs)
+    own_life = (
+        got.life
+        if not given
+        else sum(p.life for p in got.parts if (bi.HASTE_ROW, QUICK) not in p.inputs)
+    )
     status = trick.status or None
     # a one-turn link's word is the trick number's (slice B4) or the ability
     # number's (slice B5), never the points' kind word
@@ -1141,9 +1148,15 @@ def _boost_read(
         Figure("theirs, a trick's damage", trick.damage, LIFE_POINTS, status),
         Figure(
             "theirs, its own haste's arrival attack",
-            got.life,
+            own_life,
             LIFE_POINTS,
-            got.status if got.life else None,
+            got.status if own_life else None,
+        ),
+        Figure(
+            "theirs, attacks of your creatures it gives haste",
+            given + ability.life,
+            LIFE_POINTS,
+            QUICK if given + ability.life else None,
         ),
     )
 

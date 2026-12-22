@@ -159,6 +159,8 @@ LASTING = "lasting"  # a resolving effect with no stated duration (CR 611.2a)
 #: turn", CR 702.154a; phase writes a lasting change as ``Permanent``). No number
 #: sizes it.
 UNREAD = "unread"
+#: Enlist's own trigger (CR 702.154a), its power added counted by the helper's.
+ENLISTED = "triggered:enlisted"
 #: phase's durations (``reads.node_duration``'s tags), by how the boost is held:
 #: the turn (CR 514.2), by the next turn or step, while its source stays ("for as
 #: long as"), or no end (CR 611.2a: "If no duration is stated, it lasts until the
@@ -438,6 +440,9 @@ class BoostLink:
     #: ``SetPower`` / ``SetToughness`` among its typed tags): an animation, not a
     #: boost (CR 613.4b sets a value; a boost modifies one, CR 613.4c).
     sets_base: bool = False
+    #: The base power and toughness a one-turn change gives a creature (CR 613.4b),
+    #: printed numbers alone; ``None`` for every other change.
+    base_set: tuple[int, int] | None = None
     #: Whether a unit holding the ability key makes a creature LOSE ALL ABILITIES (a
     #: ``RemoveAllAbilities`` among its typed tags): what it takes away is unread
     #: (the quick pass, batch Q3).
@@ -835,6 +840,19 @@ def _pt_of_mods(mods: list) -> tuple[int | None, int | None, str, tuple[int, int
     )
 
 
+def _base_of_mods(mods: list) -> tuple[int, int] | None:
+    """The (power, toughness) a creature's base becomes, both printed numbers;
+    ``None`` where one is unset or counted, or where it makes a creature."""
+    got = {tag_of(m): _quantity(getattr(m, "value", MISSING)) for m in mods}
+    if any(getattr(m, "core_type", None) == "Creature" for m in mods):
+        return None
+    power, how_p = got.get("SetPower", (None, ""))
+    toughness, how_t = got.get("SetToughness", (None, ""))
+    if power is None or toughness is None or {how_p, how_t} != {"fixed"}:
+        return None
+    return power, toughness
+
+
 def _keywords_of_mods(mods: list) -> tuple[str, ...]:
     return tuple(
         dict.fromkeys(
@@ -1226,6 +1244,15 @@ def _condition(unit: AbilityUnit, node: object) -> str:
     return ""
 
 
+def _pump_held(unit: AbilityUnit, c: ConceptNode, duration: str, delivery: str) -> str:
+    """How a pump is held (:func:`_held_of`): the turn where phase drops the duration
+    of enlist's (CR 702.154a, "until end of turn") or of a spell's own pump (a lasting
+    one is ``Permanent`` in the tree)."""
+    held = _held_of(unit, c.node, duration, perpetual=c.perpetual, timed=True)
+    dropped = held == UNREAD and not in_delayed_trigger(unit, c.node)
+    return TURN if dropped and delivery in (ENLISTED, "spell") else held
+
+
 def _pump_link(
     tree: ConceptTree,
     unit: AbilityUnit,
@@ -1263,7 +1290,7 @@ def _pump_link(
             counts=counts,
             count_per=count_per,
             x_signs=x_signs,
-            held=_held_of(unit, node, duration, perpetual=c.perpetual, timed=True),
+            held=_pump_held(unit, c, duration, base.delivery),
             duration=duration,
             conditional=_conditional(unit, node),
             condition=_condition(unit, node),
@@ -1284,7 +1311,10 @@ def _generic_links(
         power, toughness, how, x_signs = _pt_of_mods(mods)
         counts, count_per = _counted(_mod_stats(mods))
         keywords = _keywords_of_mods(mods)
-        if not (power or toughness or how in ("x", "counted") or keywords):
+        duration = node_duration(node) or ""
+        held = _held_of(unit, node, duration)
+        base_set = _base_of_mods(mods) if held == TURN else None
+        if not (power or toughness or how in ("x", "counted") or keywords or base_set):
             continue
         if id(node) in _animated_land(unit):
             gone.append(LeftOut(base.card, base.unit, "GenericEffect", EARTHBEND))
@@ -1303,7 +1333,6 @@ def _generic_links(
             group = False
         else:
             obj, group = affected, tag_of(affected) != "SelfRef"
-        duration = node_duration(node) or ""
         whom = _whom(tree, unit, node, obj, reach, group=group)
         if whom is None:
             gone.append(LeftOut(base.card, base.unit, "GenericEffect", NO_CREATURE))
@@ -1320,8 +1349,9 @@ def _generic_links(
                 count_per=count_per,
                 x_signs=x_signs,
                 keywords=keywords,
-                held=_held_of(unit, node, duration),
+                held=held,
                 duration=duration,
+                base_set=base_set,
                 conditional=_conditional(unit, node),
                 condition=_condition(unit, node),
                 condition_reads=_condition_reads(unit, node),
@@ -1791,6 +1821,10 @@ NO_ROW = "none"
 #: for, and a spell with {X} in its cost.
 KICKED = "kicked"
 UNCOUNTED = "uncounted"
+#: A base set on a cast of a spell the trigger does not name (the tree has no
+#: ``valid_card``): a narrower event's filter may be missing ("both white and
+#: black", a colour pair), so it is not read as any cast.
+UNNAMED = "unnamed"
 _PERMISSIONS = frozenset({"GrantCastingPermission", "CastFromZone"})
 #: (a trigger's event, the watched permanent's types) -> the row of
 #: ``data/event_rates.json`` that counts it on your side.
@@ -2039,6 +2073,12 @@ def _tree_read(tree: ConceptTree) -> tuple[tuple[BoostLink, ...], tuple[LeftOut,
         # run their own link classes through the walk above
         if got and unit.origin == "trigger":
             event = _event_facts(tree, unit)
+            if (
+                str(event["event_row"]).endswith(":all")
+                and getattr(unit.node, "valid_card", None) is None
+                and any(link.base_set for link in got)
+            ):
+                event = {**event, "event_row": UNNAMED}
             got = [replace(link, **event) for link in got]
             other = (
                 "" if event["event_row"] else _same_instruction_uncounted(tree, unit)

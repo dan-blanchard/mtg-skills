@@ -141,6 +141,7 @@ from mtg_utils._analysis.links.boosts import (
     STATIC,
     TURN,
     UNCOUNTED,
+    UNNAMED,
     BoostLink,
     card_boost_links,
     folded_keywords,
@@ -320,7 +321,15 @@ UNCOUNTED_CAST = (
     "a cast no file counts and this card does not give (from another zone, a spell"
     " you do not own, a spell with {X}): a payoff's fit"
 )
-_UNCOUNTED_ROWS = {KICKED: KICKED_CAST, UNCOUNTED: UNCOUNTED_CAST}
+UNNAMED_CAST = (
+    "a base set on a cast whose spells the tree does not name: which casts fire it"
+    " is unread"
+)
+UNCOUNTED_ROWS = {
+    KICKED: KICKED_CAST,
+    UNCOUNTED: UNCOUNTED_CAST,
+    UNNAMED: UNNAMED_CAST,
+}
 CONDITIONAL_STATIC = "a conditional static: its condition unread"
 LOWERS = "lowers creatures yours among them: read by nothing yet"
 #: The quick pass's batch Q3 (``data/quick_pass.json`` row Q3.1 reads it): a static
@@ -403,6 +412,7 @@ WORDS: tuple[str, ...] = (
     OUTGROWN,
     KICKED_CAST,
     UNCOUNTED_CAST,
+    UNNAMED_CAST,
     SPENT,
     CONDITIONAL_STATIC,
     LOWERS,
@@ -437,6 +447,15 @@ ANTHEM_THEIRS = "theirs: the same static on an opponent's creatures read by noth
 UNREAD_PROTECTION = "a protection keyword it grants: the protection slice's (unread)"
 UNREAD_HASTE = "haste it grants: the arrival attack (unread)"
 OWN_HASTE = "haste on its own body: the arrival attack, in an opponent's life points"
+#: Haste given to another creature (batch B6b, row B6b.2).
+HASTE_ROW = "B6b.2"
+#: A link's word for an ability used once a game (``deaths.ability_blockers``).
+_ONLY_ONCE = "the restriction OnlyOnce"
+GIVEN_HASTE = (
+    "haste given: your creatures entering on a turn it is out (event_rates.json) x the"
+    " average one's attack (haste_arrival.json, every creature's first able turn)"
+)
+HALF_POWER = "an arriving creature's power: half its P+T"
 ARRIVALS_READ = "your creature arrivals a turn (Board.arrivals)"
 UNREAD_NO_COLUMN = "a keyword it grants with no measured column (unread)"
 EQUIP_MIRROR = "the equip's: its statics' worth, counted once on them"
@@ -599,6 +618,9 @@ def _kind(size: int, fly: str) -> str:
 def _size_of(key: str) -> int:
     """A mix cell's P+T (its pooled top key ``"<lo>+"`` reads its edge)."""
     return int(key.rstrip("+"))
+
+
+size_in = _size_of
 
 
 def average_gain(cell: Mapping[str, Any], turn: int, gain: int) -> float:
@@ -1387,6 +1409,81 @@ def own_haste(link: BoostLink, card: dict, board: Board) -> tuple[float, str]:
     if attack is None or not attack.life:
         return 0.0, ""
     return attack.life, attack.status
+
+
+def _attack_life(cell: Mapping[str, Any]) -> float:
+    """The attack of the average creature of a mix cell on the turn it enters, in an
+    opponent's life points: by kind, the share of all creatures that attack on their
+    first able turn and are not blocked, times half the P+T; a reach or unread
+    creature none (reads low)."""
+    first = bp.haste_arrival_input()["first"]["by_kind"]
+    total = 0.0
+    for fly in (_FLYING, _NEITHER):
+        for key, share in cell[fly].items():
+            size = _size_of(key)
+            rate = first[_kind(size, fly)]
+            total += share * rate["attack"] * (1 - rate["blocked"]) * size
+    return total * float(qp.row(HASTE_ROW)["factor"]["value"])
+
+
+def given_haste(
+    link: BoostLink, card: dict, board: Board
+) -> tuple[float, tuple[tuple[int, float], ...]]:
+    """(life, its uses by own turn): haste given to your creatures as they enter
+    (row B6b.2; CR 702.10b, 302.6): on each own turn after one the source ended out,
+    the creatures entering that turn (the counted event, a creature a turn where it
+    names one) of the kind it reaches, each its :func:`_attack_life`."""
+    group = link.who == "group"
+    cells, word = _narrow_cells(link if group else replace(link, who="group"))
+    if word:
+        return 0.0, ()
+    enters = replace(link, event_row="enters_creature", conditional=False, gates=())
+    life, used = 0.0, []
+    for turn, w in turn_weights(printed_value(card), board, stays_as(card)):
+        on = turn + 1
+        share, cell = 1.0, boost_inputs()["mix"]["entry"][_turn_key(on)]
+        if cells is not None:
+            here = cells[_turn_key(on)]
+            if here is None:
+                continue
+            share, cell = here["share"], here["mix"]
+        n = w * share * event_uses(enters, board, on, stacks=group)[0]
+        used.append((on, n))
+        life += n * _attack_life(cell)
+    return life, tuple(used)
+
+
+def haste_part(link: BoostLink, card: dict, board: Board, kind: str) -> Part | None:
+    """Haste given to your other creatures, by a static or for a mana or {T} cost
+    alone (:func:`given_haste`), its uses' mana beside; ``None`` where nothing reads it
+    (a stolen creature's, a condition, a payment of another kind, its own body's)."""
+    if (
+        folded_keywords(link) != {bp.HASTE}
+        or link.who not in ("one", "group")
+        or link.side not in ("yours", "either")
+        or link.conditional
+        or link.gates
+        or link.other_cost
+        or link.back_face
+        or _ONLY_ONCE in link.unpriced
+        or set(link.unit_effects) - {"GenericEffect"}
+    ):
+        return None
+    life, used = given_haste(link, card, board)
+    if not life:
+        return None
+    asked = link.mana_in * sum(n * tapped_price_on(on, "use") for on, n in used)
+    here = "measured" if _measured(board) else "carried"
+    part = Part(
+        kind,
+        link.unit,
+        link.ability,
+        status=STATED,
+        inputs=((GIVEN_HASTE, here), (HALF_POWER, STATED)),
+        life=life,
+        asked=asked,
+    )
+    return qp.marked(part, qp.row(HASTE_ROW))
 
 
 def _arrivals(link: BoostLink, card: dict, board: Board) -> tuple[float, float]:
@@ -2361,7 +2458,7 @@ def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
     count a key names at the levels of that count (:func:`_counted_part`)."""
     if link.token:
         return _token_part(link, card, board)
-    if link.held == COUNTER and (word := _UNCOUNTED_ROWS.get(link.event_row)):
+    if link.held == COUNTER and (word := UNCOUNTED_ROWS.get(link.event_row)):
         return Part(_kind_of_link(link, card), link.unit, link.ability, word=word)
     counted = link.amount == "counted" and link.counts and not link.parked
     if counted and not _its_body(link, card):
@@ -2370,6 +2467,10 @@ def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
         return _growth_part(link, card, board, row)
     kind = _kind_of_link(link, card)
     word = unsized_word(link, card)
+    if word == HASTE_GRANT and link.held == "static":
+        given = haste_part(link, card, board, kind)
+        if given is not None:
+            return given
     if word:
         # a quick-pass row's reading (``quick_pass``: decision 80), else the word
         cut = False

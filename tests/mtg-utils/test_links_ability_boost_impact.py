@@ -288,7 +288,6 @@ def test_the_registry_counts_an_ability_link_and_says_its_inputs():
         ("Inferno of the Star Mounts", ab.MIXED),
         ("Voltstorm Angel", ab.MIXED),
         ("Turtle-Duck", ab.ANIMATION),
-        ("Werewolf Pack Leader", ab.ANIMATION),
         ("Duskana, the Rage Mother", bi.NARROWED_PICK),
         ("Reyav, Master Smith", bi.NARROWED_PICK),
         ("Castle Embereth", ab.LAND),

@@ -83,11 +83,11 @@ def test_a_q3_reading_equals_the_hand_value(name, board):
         # a station tier: its body exists only at N charge counters (CR 722.2a): unread
         ("Extinguisher Battleship", bi.ITS_BODY),
         # G258's offer 3 waits: the arriving bodies' power is in no pinned file
-        ("The Fire Crystal", bi.HASTE_GRANT),
         # riot (CR 702.136a): the counter or haste, the arm taken unread
         ("Rhythm of the Wild", bi.CHOSEN_ARM),
     ],
 )
+# invariant: a kind left out keeps its word
 def test_a_kind_left_out_reads_nothing_and_keeps_its_word(name, word):
     for board in BOARDS.values():
         got = bi.boosted(testkit.test_card(name), board)

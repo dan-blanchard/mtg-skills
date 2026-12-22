@@ -1,0 +1,166 @@
+"""Batch B6b: one-turn boosts by enlist, haste given, base power set, beside a save.
+
+The figures were worked by hand before the code
+(``~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/hand.py``: the raw input
+files, the card's turns out and the bodies' rents alone)."""
+
+import pytest
+
+from mtg_utils._analysis.links import ability_boost_impact as ab
+from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import trick_impact as tr
+from mtg_utils._analysis.links.boosts import card_boost_links
+from mtg_utils._analysis.links.families import FAMILIES
+from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils.testkit import test_card
+
+LIMITED, BRAWL = BOARDS["limited"], BOARDS["brawl"]
+NEAR = 0.003
+
+
+def _rows(parts):
+    return {
+        name for p in parts for name, _status in p.inputs if name.startswith("B6b.")
+    }
+
+
+@pytest.mark.parametrize(
+    ("name", "row", "limited", "brawl"),
+    [
+        ("Argivian Cavalier", "B6b.1", 0.7927, 0.5791),
+        ("Brokers Initiate", "B6b.3", 0.6143, 0.5007),
+        ("Voice of the Vermin", "B6b.3", 1.6521, 1.3484),
+    ],
+)
+def test_an_ability_reads_its_hand_figure(name, row, limited, brawl):
+    for board, hand in ((LIMITED, limited), (BRAWL, brawl)):
+        got = ab.ability_boosts(test_card(name), board)
+        assert got.yours == pytest.approx(hand, abs=NEAR)
+        assert got.status == "quick pass"
+        assert _rows(got.parts) == {row}
+
+
+def test_haste_given_by_an_activation_is_life_never_points():
+    for board, hand in ((LIMITED, 1.2838), (BRAWL, 1.1974)):
+        got = ab.ability_boosts(test_card("Raccoon Rallier"), board)
+        assert got.life == pytest.approx(hand, abs=NEAR)
+        assert got.yours == 0
+        assert _rows(got.parts) == {"B6b.2"}
+
+
+def test_haste_given_by_a_static_counts_every_creature_that_enters():
+    for board, hand in ((LIMITED, 1.8045), (BRAWL, 1.5251)):
+        got = bi.boosted(test_card("Fervor"), board)
+        assert got.life == pytest.approx(hand, abs=NEAR)
+        assert _rows(got.parts) == {"B6b.2"}
+
+
+def test_haste_given_to_one_type_reaches_its_share_of_them():
+    every = bi.boosted(test_card("Fervor"), LIMITED).life
+    goblins = bi.boosted(test_card("Goblin Warchief"), LIMITED).life
+    assert 0 < goblins < every / 10
+
+
+def test_the_registry_keeps_haste_given_apart_from_its_own():
+    family = next(f for f in FAMILIES if f.name == "boost")
+    for name in ("Raccoon Rallier", "Fervor"):
+        figures = {f.part: f for f in family.read(test_card(name), LIMITED, None)}
+        given = figures["theirs, attacks of your creatures it gives haste"]
+        assert given.value > 1
+        assert given.status == "quick pass"
+        assert figures["theirs, its own haste's arrival attack"].value == 0
+
+
+@pytest.mark.parametrize("name", ["Foot Elite", "Rampaging Spiketail"])
+def test_the_boost_half_of_a_line_that_saves_is_read(name):
+    got = ab.ability_boosts(test_card(name), LIMITED)
+    assert 0.2 < got.yours < 0.3
+    assert _rows(got.parts) == {"B6b.4"}
+
+
+def test_a_spell_that_sets_a_base_reads_the_rise_on_your_average_creature():
+    # 5/5 over the average creature's P+T of 4.31 on its cast turns: a rise of 5.69
+    got = tr.tricks(test_card("Dreadful as the Storm"), LIMITED)
+    assert (got.kills, got.kept, got.damage) == pytest.approx(
+        (0.0930, 0.2014, 0.6624), abs=0.0005
+    )
+    assert _rows(got.parts) == {"B6b.5"}
+
+
+def test_the_rise_is_from_the_average_creature_of_its_cast_turns():
+    card = test_card("Dreadful as the Storm")
+    (link,) = [lk for lk in card_boost_links(card) if lk.base_set]
+    assert tr._raised(link, card, LIMITED).power == 6  # 10 - 4.31, by hand
+
+
+def test_a_base_no_larger_than_the_creature_takes_nothing_from_it():
+    cell = bi.boost_inputs()["mix"]["board"]["5"]
+    assert ab._based((1, 1), cell, 5) == 0
+    assert ab._based((4, 4), cell, 5) > 0
+
+
+def test_a_pump_that_also_gives_haste_reads_its_pump():
+    got = tr.tricks(test_card("Wild Ride"), LIMITED)
+    assert got.kept == pytest.approx(0.1820, abs=0.0005)
+    assert "B6b.6" in _rows(got.parts)
+
+
+# invariant: a stolen creature's haste and an artifact made a creature are other batches'
+@pytest.mark.parametrize("name", ["Act of Treason", "The Mechanist, Aerial Artisan"])
+def test_a_theft_and_an_animation_do_not_move(name):
+    card = test_card(name)
+    got = ab.ability_boosts(card, LIMITED)
+    assert (got.yours, got.life) == (0, 0)
+    assert not tr.tricks(card, LIMITED).status
+    assert all(not getattr(lk, "base_set", None) for lk in card_boost_links(card))
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Malevolent Whispers", "Mascot Interception", "Traitorous Instinct"],
+)
+# invariant: a stolen creature's pump is never yours
+def test_a_theft_reads_no_trick(name):
+    got = tr.tricks(test_card(name), LIMITED)
+    assert (got.kills, got.kept, got.damage) == (0, 0, 0)
+
+
+@pytest.mark.parametrize("name", ["Akroma, Vision of Ixidor", "Campsite Cuisine"])
+# invariant: neither grant is read
+def test_a_grant_of_many_keywords_or_a_paid_amount_reads_nothing(name):
+    assert ab.ability_boosts(test_card(name), LIMITED).yours == 0
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Nightsky Mimic",
+        "Shorecrasher Mimic",
+        "Woodlurker Mimic",
+        "Battlegate Mimic",
+        "Riverfall Mimic",
+    ],
+)
+def test_a_cast_of_a_colour_pair_is_no_cast_of_any_spell(name):
+    got = ab.ability_boosts(test_card(name), LIMITED)
+    assert got.yours == 0
+    assert {p.word for p in got.parts} == {bi.UNNAMED_CAST}
+
+
+@pytest.mark.parametrize("name", ["Audacious Knuckleblade", "Need for Speed"])
+def test_haste_bought_once_or_with_a_permanent_reads_no_life(name):
+    assert ab.ability_boosts(test_card(name), LIMITED).life == 0
+
+
+def test_a_back_face_reads_no_base_set():
+    got = ab.ability_boosts(test_card("Gnottvold Hermit // Chrome Host Hulk"), LIMITED)
+    assert got.yours == 0
+    assert ab.BACK_FACE in {p.word for p in got.parts}
+
+
+# invariant: the second pick's -2/-0 is never added to the first's +0/+2
+def test_a_second_pick_is_not_summed_with_the_first():
+    got = tr.tricks(test_card("Rookie Mistake"), LIMITED)
+    assert (got.kills, got.kept, got.damage) == pytest.approx(
+        (0.0930, 0.2014, 0.6624), abs=0.0005
+    )
