@@ -361,6 +361,13 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-22: [whom a boost reaches and when it holds: saddled, kinds that enter, lands by number](0070/2026-12-22-whom-a-boost-reaches-second-half.md)
 - 2026-12-22: [sentences the parser parks, typed in the tree](0070/2026-12-22-sentences-the-parser-parks.md)
 - 2026-12-22: [sentences the parser parks, the second half; damage by several creatures](0070/2026-12-22-sentences-the-parser-parks-second-half.md)
+- 2026-12-22: [one-turn boosts, the other half](0070/2026-12-22-one-turn-boosts-the-other-half.md)
+- 2026-12-22: [the creature on the back face](0070/2026-12-22-the-creature-on-the-back-face.md)
+- 2026-12-22: [a condition turn by turn, and counted boosts](0070/2026-12-22-a-condition-turn-by-turn-and-counted-boosts.md)
+- 2026-12-22: [the long tail, first sweep: twenty small classes of line](0070/2026-12-22-the-long-tail-first-sweep.md)
+- 2026-12-22: [the counted inputs of the ways to cast](0070/2026-12-22-the-counted-inputs-of-the-ways-to-cast.md)
+- 2026-12-22: [a size by the cards in graveyards](0070/2026-12-22-a-size-by-the-cards-in-graveyards.md)
+- 2026-12-22: [a ledger of parked clauses](0070/2026-12-22-a-ledger-of-parked-clauses.md)
 
 ## Consequences
 
