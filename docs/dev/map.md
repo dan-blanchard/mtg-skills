@@ -162,6 +162,8 @@ Shared machinery (each the ONE place):
   part counts a card whose measured part is 0); a hand or suspended return keeps `RETURNS_LATER`.
 - Cast locks (batch A6): `protection._cast_lock_links`, `protection_impact.cast_lock` / `cast_lock_word`,
   the figure 'opposing casts a cast lock forbids'; tests `tests/mtg-utils/test_links_cast_lock.py`.
+- What a card brings (batch B4, rows B4.1 to B4.4): the facts `BoostLink.first_bearer` (`boosts._made_bearer`), `token` (`boosts._token_link`, the table
+  `data/rule_tokens.json`: one row a token the rules define); the number `boost_impact._with_first`, `_token_part`; tests `tests/mtg-utils/test_links_brought.py`.
 - Counted boosts (Q6a): `boost_impact.count_levels`, `_counted_part` (the hook at the top of `link_boosted`), the facts
   `BoostLink.counts` / `count_per` (`boosts._counted`), row Q6.1
 - The quick pass (batch Q1) `links/quick_pass.py`: `reread` (`grep -n "^def reread"`), `admits`,

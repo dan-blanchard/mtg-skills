@@ -36,6 +36,8 @@ switched to them; the boost lanes (``lanes/boosts.py``) read the same shared wal
 from __future__ import annotations
 
 import dataclasses
+import functools
+import json
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
@@ -113,7 +115,7 @@ from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Mapping
 
     from mtg_utils._card_ir.crosswalk.core import (
         AbilityUnit,
@@ -129,6 +131,11 @@ RULE_PT = "CR 613.4c"
 RULE_KEYWORD = "CR 613.1f"
 RULE_ATTACH = "CR 701.3a"
 RULE_TOKEN = "CR 111.10"  # a predefined token's characteristics (a Role: 111.10m)
+#: What names the creature the same ability made (phase's targets).
+_MADE = frozenset({"LastCreated", "AmassedArmy"})
+#: The effects that make a face-down 2/2 (CR 701.40a, 701.58a, 701.62a; 708.2a).
+_FACE_DOWN = frozenset({"Manifest", "ManifestDread", "Cloak"})
+_FACE_DOWN_SIZE = (2, 2)
 
 #: How a boost is held (:attr:`BoostLink.held`).
 COUNTER = "counter"  # stays with the creature (CR 122.1a)
@@ -369,9 +376,24 @@ class BoostLink:
     back_face: bool = False
     #: The card makes an Aura or Equipment token (a Role: CR 111.10m's Royal Role,
     #: "Enchanted creature gets +1/+1 and has ward {1}") whose OWN text does what it
-    #: does to the creature it is attached to: unread (the known-tokens data is a
-    #: later slice), so no number sizes it.
+    #: does to the creature it is attached to: no static of the CARD's, so every
+    #: reader of the card's own statics leaves it (what it does: ``token``).
     token_unread: bool = False
+    #: What such a token is, where its text is read (batch B4): ``Equipment`` (its
+    #: statics are on phase's ``Token`` node), or the name of a token the rules define
+    #: (``data/rule_tokens.json``, CR 111.10: a Role, a Mutagen); its P/T and keywords
+    #: are the link's own. ``""``: unread.
+    token: str = ""
+    #: An Equipment token's own equip cost, and whether its maker attaches it.
+    token_equip: int = 0
+    token_attached: bool = False
+    #: On an attach of the card itself to the creature the same ability makes: that
+    #: creature's printed power and toughness (living weapon's 0/0, CR 702.92a; job
+    #: select's 1/1, CR 702.182a; For Mirrodin!'s 2/2, CR 702.163a; an Army's counters,
+    #: CR 701.47a; a face-down 2/2, CR 708.2a).
+    first_bearer: tuple[int, int] | None = None
+    #: Whether that creature is made only if you pay (Elven Bow, Valkyrie's Sword).
+    bearer_paid: bool = False
     #: A counter on the card itself where a cost or an effect of the card's own
     #: removes counters of that kind (or of any kind) from it
     #: (``deaths.removes_own_counters``: Triskelion's "Remove a +1/+1 counter from
@@ -1245,8 +1267,157 @@ def _attach_link(
             verb="Attach",
             held=ATTACHED,
             moves="itself" if itself else "another",
+            first_bearer=_made_bearer(unit, node, target) if itself else None,
+            bearer_paid=itself and _made_for_a_cost(unit, node, target),
             **whom,
         )
+    )
+
+
+def _fixed(q: object) -> int | None:
+    """A fixed amount (phase's ``Fixed``, its 0 left out), ``None`` for any other."""
+    count, how = _quantity(q)
+    return (count or 0) if how == "fixed" else None
+
+
+def _made_bearer(
+    unit: AbilityUnit, node: object, target: object
+) -> tuple[int, int] | None:
+    """The printed size of the creature the ability makes and attaches the card to
+    (:attr:`BoostLink.first_bearer`): the one creature it made before the attach
+    (phase's ``LastCreated`` / ``AmassedArmy``), ``None`` where a die, a choice or an
+    amount decides it."""
+    if tag_of(target) not in _MADE:
+        return None
+    nodes = [c.node for c in unit.effects]
+    at = next((i for i, n in enumerate(nodes) if n is node), 0)
+    if any(tag_of(n) == "RollDie" for n in nodes):
+        return None
+    for made in reversed(nodes[:at]):
+        tag = tag_of(made)
+        if tag == "Amass":
+            n = _fixed(getattr(made, "count", None))
+            return None if n is None else (n, n)
+        if tag in _FACE_DOWN:
+            return _FACE_DOWN_SIZE
+        if tag == "Token" and "Creature" in (getattr(made, "types", None) or ()):
+            p, t = (_fixed(getattr(made, k, None)) for k in ("power", "toughness"))
+            return None if p is None or t is None else (p, t)
+    return None
+
+
+def _made_for_a_cost(unit: AbilityUnit, node: object, target: object) -> bool:
+    """Whether a payment (phase's ``PayCost``) comes before the attach to a made
+    creature in the same ability ("you may pay {2}. If you do, create ...")."""
+    if tag_of(target) not in _MADE:
+        return False
+    nodes = [c.node for c in unit.effects]
+    at = next((i for i, n in enumerate(nodes) if n is node), 0)
+    return any(tag_of(n) == "PayCost" for n in nodes[:at])
+
+
+@functools.cache
+def rule_tokens() -> Mapping[str, Any]:
+    """The tokens the rules define that change a creature (``data/rule_tokens.json``,
+    CR 111.10), by phase's token name: one row a token."""
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/rule_tokens.json")
+    return json.loads(path.read_text(encoding="utf-8"))["tokens"]
+
+
+def _token_link(
+    tree: ConceptTree, unit: AbilityUnit, node: object, base: BoostLink
+) -> BoostLink | None:
+    """The link of a token that acts on a creature by its own text: an Equipment
+    token's statics (phase's ``static_abilities``), a Role's or a Mutagen's by its row
+    of :func:`rule_tokens`; one whose text nothing gives stays ``token_unread`` alone.
+    ``None``: a token of another kind."""
+    types = set(getattr(node, "types", None) or ())
+    row = rule_tokens().get(str(getattr(node, "name", "") or ""))
+    if not (_ATTACHERS & types) and row is None:
+        return None
+    made = replace(
+        base,
+        rule=RULE_TOKEN,
+        verb="Token",
+        held=ATTACHED,
+        who="bearer",
+        token_unread=True,
+    )
+    count, how = _quantity(getattr(node, "count", None))
+    if "Equipment" in types:
+        return (
+            _equipment_token(unit, node, made) if (count, how) == (1, "fixed") else made
+        )
+    if row is None or "power" not in row:
+        return made  # its text sets or grants what no reading here sizes
+    known = {
+        "rule": row["rule"],
+        "token": str(getattr(node, "name", "")),
+        "power": row["power"],
+        "toughness": row["toughness"],
+        "amount": how,
+        "count": count,
+        "keywords": tuple(row["keywords"]),
+    }
+    if row["held"] == COUNTER:
+        return replace(made, **known, held=COUNTER, who="one", side="yours")
+    onto = getattr(node, "attach_to", None)
+    itself = tag_of(onto) == "SelfRef" or (
+        # "attached to it": the card itself, where nothing earlier names another
+        tag_of(onto) in _IT
+        and tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
+        and not any(
+            tag_of(getattr(c.node, "target", None)) in OBJECT_FILTER_TAGS
+            or "Creature" in (getattr(c.node, "types", None) or ())
+            for c in unit.effects
+        )
+    )
+    recipient = "self" if itself else "yours"
+    if not itself and tag_of(onto) not in OBJECT_FILTER_TAGS:
+        return made
+    whom = _whom(tree, unit, node, onto, recipient, group=False)
+    return None if whom is None else replace(made, **{**known, **whom})
+
+
+def _equipment_token(unit: AbilityUnit, node: object, made: BoostLink) -> BoostLink:
+    """An Equipment token's one static on the equipped creature, its equip cost and
+    where its maker attaches it; ``made`` where its statics raise nothing fixed."""
+    got, equip = None, 0
+    for sdef in getattr(node, "static_abilities", None) or ():
+        mods = list(getattr(sdef, "modifications", None) or ())
+        if tag_of(getattr(sdef, "affected", None)) == "SelfRef":
+            for mod in mods:
+                granted = getattr(mod, "definition", None)
+                if tag_of(getattr(granted, "effect", None)) == "Attach":
+                    equip = ability_cost(getattr(granted, "cost", None)).mana
+            continue
+        if getattr(sdef, "condition", None) not in (None, MISSING) or got:
+            return made
+        power, toughness, how, _x = _pt_of_mods(mods)
+        if how in ("", "fixed"):
+            got = (power or 0, toughness or 0, _keywords_of_mods(mods))
+    if got is None or not any(got) or not equip:
+        return made
+    onto = [
+        tag_of(getattr(c.node, "target", None))
+        for c in unit.effects
+        if tag_of(c.node) == "Attach"
+        and tag_of(getattr(c.node, "attachment", None)) == "LastCreated"
+    ]
+    return replace(
+        made,
+        token="Equipment",
+        amount="fixed",
+        count=1,
+        power=got[0],
+        toughness=got[1],
+        keywords=got[2],
+        who="self" if onto and onto[0] == "SelfRef" else "one",
+        side="yours",
+        token_equip=equip,
+        token_attached=bool(onto),
     )
 
 
@@ -1378,17 +1549,8 @@ def _unit_links(
                 _pump_link(tree, unit, c, base, out, gone)
         elif tag == "Attach":
             _attach_link(tree, unit, c, base, out, gone)
-        elif tag == "Token" and _ATTACHERS & set(getattr(c.node, "types", None) or ()):
-            out.append(
-                replace(
-                    base,
-                    rule=RULE_TOKEN,
-                    verb=tag,
-                    held=ATTACHED,
-                    who="bearer",
-                    token_unread=True,
-                )
-            )
+        elif tag == "Token" and (token := _token_link(tree, unit, c.node, base)):
+            out.append(token)
         elif tag in _DOUBLE_PT or tag == _MULTIPLY_COUNTER:
             if c.recovered_by:
                 out.append(_parked_link(base, c))

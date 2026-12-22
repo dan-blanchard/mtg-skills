@@ -165,10 +165,10 @@ def test_an_equip_reads_its_statics_never_its_own_copy_of_them():
 
 
 @pytest.mark.parametrize("board", [LIMITED, COMMANDER])
+# invariant: these links stay unsized (Batterskull, now read, left the list)
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Batterskull", "OWN_BEARER"),
         ("Swiftfoot Boots", "HASTE_GRANT"),
         ("Dead Weight", "SHRINK_WORD"),
         ("Stasis Field", "SHRINK_WORD"),

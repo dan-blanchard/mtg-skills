@@ -1,0 +1,66 @@
+{
+ "meta": {
+  "what": "the tokens the Comprehensive Rules define (CR 111.10) that change a creature, by phase's token name: what each does, as facts; one row a token",
+  "rules": "comprehensive-rules-20261106.txt",
+  "fields": "held: attached (an Aura Role) or counter (a Mutagen's one counter); power / toughness / keywords: what the creature gets; also: the rest of its text, read by nothing here; a row with no power: nothing here sizes it"
+ },
+ "tokens": {
+  "Cursed Role": {
+   "rule": "CR 111.10j",
+   "held": "attached",
+   "also": "base power and toughness 1/1: a creature made smaller, the shrinks' half of batch B4"
+  },
+  "Monster Role": {
+   "rule": "CR 111.10k",
+   "held": "attached",
+   "power": 1,
+   "toughness": 1,
+   "keywords": [
+    "trample"
+   ],
+   "also": ""
+  },
+  "Royal Role": {
+   "rule": "CR 111.10m",
+   "held": "attached",
+   "power": 1,
+   "toughness": 1,
+   "keywords": [],
+   "also": "ward {1}"
+  },
+  "Sorcerer Role": {
+   "rule": "CR 111.10n",
+   "held": "attached",
+   "power": 1,
+   "toughness": 1,
+   "keywords": [],
+   "also": "whenever this creature attacks, scry 1"
+  },
+  "Virtuous Role": {
+   "rule": "CR 111.10p",
+   "held": "attached",
+   "also": "+1/+1 for each enchantment you control: a count no board carries"
+  },
+  "Wicked Role": {
+   "rule": "CR 111.10q",
+   "held": "attached",
+   "power": 1,
+   "toughness": 1,
+   "keywords": [],
+   "also": "when it goes to the graveyard, each opponent loses 1 life"
+  },
+  "Young Hero Role": {
+   "rule": "CR 111.10r",
+   "held": "attached",
+   "also": "an attack trigger that grows the creature: the growth half of batch B4"
+  },
+  "Mutagen": {
+   "rule": "CR 111.10v",
+   "held": "counter",
+   "power": 1,
+   "toughness": 1,
+   "keywords": [],
+   "also": "{1}, {T}, sacrifice, sorcery speed: a cost, read in its cracked share"
+  }
+ }
+}

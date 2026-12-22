@@ -1,0 +1,183 @@
+"""What a card brings (batch B4 of the road to 90%): an Equipment's first creature, an
+Equipment token, a Role, a Mutagen: hand figures by
+``impact/growth-and-brought/planner/hand.py`` (the pinned files and the board's curves,
+times the general share a card's effect is delivered), on real cards."""
+
+from __future__ import annotations
+
+import hashlib
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from mtg_utils import testkit
+from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import boosts as bo
+from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.impact import BOARDS
+
+LIMITED, BRAWL = BOARDS["limited"], BOARDS["brawl"]
+RULE_TOKENS = Path(qp.__file__).parents[2] / "data" / "rule_tokens.json"
+RULE_TOKENS_SHA256 = "3d46df0057e377e2e8d6900424ac4d983daf1f7236c08f58248f99b79727970d"
+
+
+def _near(value: float, hand: float) -> bool:
+    return hand * 0.98 < value < hand * 1.02
+
+
+@pytest.mark.parametrize(
+    ("name", "limited", "brawl"),
+    [
+        ("Flayer Husk", 2.125, 2.111),  # a 0/0 Germ, +1/+1
+        ("Batterskull", 7.865, 6.934),  # a 0/0 Germ, +4/+4, vigilance, lifelink
+        ("Iron Hills Blacksmith", 1.454, 0.879),  # an Axe token, +1/+0
+        ("Charmed Clothier", 1.188, 0.688),  # a Royal Role on another creature
+        ("Michelangelo, Weirdness to 11", 1.305, 1.156),  # a Mutagen
+    ],
+)
+def test_what_a_card_brings_reads_its_hand_figure(name, limited, brawl):
+    card = testkit.test_card(name)
+    for board, hand in ((LIMITED, limited), (BRAWL, brawl)):
+        got = bi.boosted(card, board)
+        assert _near(got.yours, hand), (name, got.yours)
+        assert got.status == qp.QUICK
+
+
+# invariant: a plain Equipment (Bonesplitter) keeps its stated figure
+def test_an_equipment_that_brings_nothing_does_not_move():
+    got = bi.boosted(testkit.test_card("Bonesplitter"), LIMITED)
+    assert _near(got.yours, 1.959)
+    assert got.status == bi.STATED
+
+
+def test_the_first_equip_is_not_asked_of_one_that_comes_attached():
+    # Flayer Husk's equip {2}: paid once its Germ is gone, never on its arrival
+    # (planner/asked.py: 0.4597 by hand; 1.1107 with the first one paid)
+    husk = bi.boosted(testkit.test_card("Flayer Husk"), LIMITED)
+    assert 0.43 < abs(husk.asked) < 0.49
+
+
+def test_the_facts_of_a_made_bearer_and_of_a_token():
+    def first(name):
+        links = bo.card_boost_links(testkit.test_card(name))
+        return [lk.first_bearer for lk in links if lk.first_bearer]
+
+    assert first("Flayer Husk") == [(0, 0)]
+    assert first("Cryptic Coat") == [(2, 2)]  # cloaked: a face-down 2/2
+    assert first("Bonesplitter") == []
+    (axe,) = [
+        lk
+        for lk in bo.card_boost_links(testkit.test_card("Iron Hills Blacksmith"))
+        if lk.token
+    ]
+    assert (axe.token, axe.power, axe.toughness) == ("Equipment", 1, 0)
+    assert (axe.token_equip, axe.token_attached) == (2, False)
+
+
+# invariant: Cursed Courtier's Cursed Role (CR 111.10j) is the shrinks' half
+def test_a_role_that_makes_smaller_and_an_x_of_mutagens_stay_unread():
+    for name, word in (
+        ("Cursed Courtier", bo.TOKEN_WORD),
+        ("Mutagen Man, Living Ooze", bi.X_WORD),
+    ):
+        got = bi.boosted(testkit.test_card(name), LIMITED)
+        assert got.yours == 0
+        if name == "Cursed Courtier":
+            assert word in got.words
+
+
+def test_the_protection_grants_still_leave_a_brought_bearer():
+    # invariant: the protection family's test of the bearer is unchanged
+    card = testkit.test_card("Batterskull")
+    static = next(lk for lk in bo.card_boost_links(card) if lk.verb == "Continuous")
+    assert bi.bearer_word(static, card) == bi.OWN_BEARER
+    assert bi.bearer_word(static, card, first=True) == ""
+
+
+def test_each_rule_token_row_is_a_rule():
+    rows = bo.rule_tokens()
+    assert {n for n, r in rows.items() if "power" in r} == {
+        "Monster Role",
+        "Royal Role",
+        "Sorcerer Role",
+        "Wicked Role",
+        "Mutagen",
+    }
+    assert all(r["rule"].startswith("CR 111.10") for r in rows.values())
+    for row in rows.values():
+        assert set(row.get("keywords", ())) <= set(bp.KEYWORD_COLUMNS)
+
+
+def test_the_rule_tokens_file_is_pinned():
+    assert hashlib.sha256(RULE_TOKENS.read_bytes()).hexdigest() == RULE_TOKENS_SHA256
+
+
+@pytest.mark.parametrize(
+    ("name", "limited", "brawl"),
+    [
+        ("Curse of the Werefox", 2.47, 1.45),  # a Monster Role: +1/+1 and trample
+        ("Faunsbane Troll", 1.23, 0.91),  # nothing without the trample
+        ("Cori-Steel Cutter", 3.79, 2.71),  # its Monk comes at a flurry, not on arrival
+        ("Elven Bow", 3.16, 2.56),  # its Elf is paid for: a plain Equipment
+        ("Valkyrie's Sword", 3.72, 2.60),  # its Angel is paid for
+        ("U.S.Agent, John Walker", 4.53, 3.36),  # a Shield token on its maker
+    ],
+)
+def test_the_reviewed_cards_read_their_hand_figure(name, limited, brawl):
+    card = testkit.test_card(name)
+    for board, hand in ((LIMITED, limited), (BRAWL, brawl)):
+        got = bi.boosted(card, board)
+        assert _near(got.yours, hand), (name, got.yours)
+
+
+@pytest.mark.parametrize(
+    ("name", "asked"),
+    [
+        ("Elven Bow", 1.666),  # the first equip is asked: its creature was paid for
+        ("U.S.Agent, John Walker", 0.3065),  # the Shield comes attached
+    ],
+)
+def test_the_equips_mana_beside(name, asked):
+    got = bi.boosted(testkit.test_card(name), LIMITED)
+    assert asked * 0.98 < abs(got.asked) < asked * 1.02, got.asked
+
+
+# invariant: both read unsized on the base too; the review's fix keeps them so
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Cryptic Coat",  # no equip: not read as an Equipment
+        "Goblin Morningstar",  # a die decides the attach
+    ],
+)
+def test_a_brought_creature_still_unread_keeps_its_word(name):
+    got = bi.boosted(testkit.test_card(name), LIMITED)
+    assert got.yours == 0
+    assert bi.OWN_BEARER in got.words
+
+
+# invariant: the Witch reads no Role on itself, as on the base
+def test_a_role_on_each_rat_is_not_the_witchs():
+    card = testkit.test_card("Twisted Sewer-Witch")
+    got = bi.boosted(card, LIMITED)
+    assert got.yours == 0
+    assert bo.TOKEN_WORD in got.words
+
+
+# invariant: a token raising nothing stays a token's unread text, as on the base
+def test_an_equipment_token_that_raises_nothing_stays_a_tokens_text():
+    got = bi.boosted(testkit.test_card("Toggo, Goblin Weaponsmith"), LIMITED)
+    assert got.yours == 0
+    assert bo.TOKEN_WORD in got.words
+    assert bi.NO_CROSSING not in got.words
+
+
+def test_a_conditional_maker_of_a_token_is_left_unread():
+    # no played card makes one of these tokens under a condition: the mechanics on
+    # U.S.Agent's own link
+    card = testkit.test_card("U.S.Agent, John Walker")
+    (token,) = [lk for lk in bo.card_boost_links(card) if lk.token]
+    part = bi.link_boosted(replace(token, conditional=True), card, LIMITED)
+    assert (part.value, part.word) == (0, bi.CONDITIONAL)
