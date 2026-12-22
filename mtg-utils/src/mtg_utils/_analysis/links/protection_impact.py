@@ -731,13 +731,16 @@ def kept_stay(
             if before is None:
                 rows[0] = out
             else:
-                ratio = out / before if before else 0.0
+                # a front that turns over leaves nothing (``impact.Face``): only the
+                # rest of the drop is a departure an answer could be stopped at
+                up = board.face.still_up(cast, turn - cast) if board.face else 1.0
+                ratio = out / before / up if before and up else 0.0
                 share = phi[min(turn - cast, len(phi)) - 1] * holds(cast, turn - 1)
                 came = 0.0
                 for spent, held in enumerate(rows):
                     stopped_here = 0.0 if counters and spent == counters else share
                     after, saved = kept_step(
-                        held, ratio, max(0.0, 1 - ratio), stopped_here
+                        held * up, ratio, max(0.0, 1 - ratio), stopped_here
                     )
                     rows[spent] = after - saved + came if counters else after
                     came = saved

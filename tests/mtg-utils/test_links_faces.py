@@ -139,6 +139,24 @@ def test_the_readout_names_the_back_apart_and_quick():
     assert {f.status for f in read if f.part.startswith(fm.TURNED_PART)} == {fm.QUICK}
 
 
+@pytest.mark.parametrize(("board", "yours"), [(im.LIMITED, 1.126), (im.BRAWL, 0.895)])
+def test_no_protection_stops_a_turn_over(board, yours):
+    """Hexproof stops the answers aimed at the front (CR 702.11b), never its own
+    turning (CR 701.27c: it leaves nothing). By hand: the whole card's kept turns
+    beyond its own, each times the share not turned (1.686 and 1.342 whole)."""
+    got = _figures("Avabruck Caretaker // Hollowhenge Huntmaster", board, "protection")
+    assert got["yours|points of win chance"] == pytest.approx(yours, abs=0.002)
+
+
+@pytest.mark.parametrize(("board", "events"), [(im.LIMITED, 0.158), (im.BRAWL, 0.151)])
+def test_a_back_arrives_as_its_front_was_cast(board, events):
+    """Marchesa comes from a Siege, cast as another permanent, not as a creature: her
+    attacks by hand, the turns up after the turn it turns (0.376, 0.359) x 0.42."""
+    fam = next(f for f in fm.FAMILIES if f.label == "effect events")
+    got = fm.read_by_face(fam, snapshot_card(FIORA), board, None)
+    assert [f.value for f in got if f.value] == [pytest.approx(events, abs=0.002)]
+
+
 def test_the_whole_card_reads_as_before():  # invariant: the tuner reads the card whole
     card = snapshot_card(FRAGMENT)
     assert not any(link.repeatable for link in card_mana_links(card))

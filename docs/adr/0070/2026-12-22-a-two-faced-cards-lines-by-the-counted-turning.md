@@ -54,8 +54,10 @@ By hand first (`impact/back-lines/hand.py`, raw tables, no repo code), limited /
 - Brawl and Commander carry limited's shares; the turn a paid turning's mana is there is the
   board's own.
 - NOTHING: a back that is no creature (Roar of the Fifth People, Itlimoc), craft (Sunbird
-  Effigy), a modal back at its own cost (The Ringhart Crest). A card's second cast and "can't
-  be countered" still read the card whole.
+  Effigy), a modal back at its own cost (The Ringhart Crest). A card's second cast still reads
+  the card whole; "can't be countered" reads the front alone (Howlpack Piper 0.080, 0.138 whole: LOW).
+- A turn-over is no departure: hexproof on a front stops answers, not the turning (Avabruck Caretaker 1.126 limited,
+  0.895 Brawl, by a second hand: a review's fix).
 
 ### Merged (DATE)
 

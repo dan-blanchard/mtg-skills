@@ -965,6 +965,15 @@ class Face:
             return _cell(self.out, arrived, later)
         return own * (1 - (_cell(self.turned, arrived, later - 1) if later else 0))
 
+    def still_up(self, arrived: int, later: int) -> float:
+        """The share of the copies with the front up on the turn before ``later`` that
+        do not turn over on it: turning is no departure, and no protection stops it.
+        1 for a back (its few turnings back are read as departures, stated)."""
+        if self.out:
+            return 1.0
+        before = 1 - (_cell(self.turned, arrived, later - 1) if later else 0)
+        return (1 - _cell(self.turned, arrived, later)) / before if before else 0.0
+
     def left(self, gone: float, arrived: int, later: int) -> float:
         """The share ``gone`` on the turn ``later`` that left with this face up."""
         if self.out:
