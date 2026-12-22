@@ -416,9 +416,9 @@ class Family:
     #: carries its side")
     parts: Callable[[dict, Any, str | None, Board], tuple[LinkPart, ...]] | None = None
     #: when its number uses a counted link: (card, link, side, board) -> the uses by own
-    #: turn, the very read its value adds up; ``None``: the number holds none it can
-    #: hand over (a measured figure a cast, a stock, turns out). Read by
-    #: ``value_readout.option_readouts`` alone
+    #: turn, before the count-once ceiling and the caps its value is held to;
+    #: ``None``: the number holds none it can hand over (a measured figure a cast, a
+    #: stock, turns out). Read by ``value_readout.option_readouts`` alone
     turns: Callable[[dict, Any, str | None, Board], tuple[UseTurn, ...]] | None = None
 
 

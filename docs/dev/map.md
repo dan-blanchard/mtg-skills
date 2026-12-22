@@ -99,7 +99,7 @@ Shared machinery (each the ONE place):
 - The options of a choice (decisions 122 and 125): `links/choices.py` (`Option`: which choice, which
   option, how many one use takes of how many printed; `option_of(tree, unit, mode=, node=)`,
   `card_options(card)`, `spell_modes`, `loyalty_of`), carried as `option` by every link class but the
-  locks'; how many a use takes: `core.modal_choices`. A mark: no number divides by it. A card read for
+  locks' and the waits'; how many a use takes: `core.modal_choices`. A mark: no number divides by it. A card read for
   one option: `card_reads.part_of` (`whole`, `of_part`; `impact.as_chosen`); its figures by option
   `value_readout.option_readouts`, the uses by turn beside them `Family.turns` (`UseTurn`); tests
   `tests/mtg-utils/test_links_choices.py`, `tests/mtg-utils/test_links_walker_turns.py`.

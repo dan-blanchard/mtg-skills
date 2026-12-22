@@ -1853,8 +1853,9 @@ def modal_choices(modal: object) -> int | None:
     one: "If this spell was kicked, choose any number instead"); the fewest it may
     take where each mode, or a mode more, asks a cost of its own (spree CR 702.172a,
     entwine CR 702.42a) or the count is read off the board; one where a mode may
-    repeat (CR 700.2d), whose link reads it as often as a use may choose it
-    (``ConceptTree.card_mode_times``). 0 where another player chooses (CR 700.2e);
+    repeat (CR 700.2d): it counts as one of them; the removal links read it as often as
+    a cast may choose it (``ConceptTree.card_mode_times``), every other family once, a
+    lower end. 0 where another player chooses (CR 700.2e);
     ``None`` for no modal, and for a mode chosen at random, which is chance."""
     if not isinstance(modal, TypedMirrorNode):
         return None

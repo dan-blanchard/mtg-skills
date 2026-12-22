@@ -33,7 +33,8 @@ option is above what one cast can do.
 `<face>|loyalty`, `<face>|<unit>`), which of its options, how many of them one use takes, how
 many are printed. `choices.option_of(tree, unit, mode=, node=)` reads it from the tree;
 `choices.card_options(card)` lists every option a card prints, those no family reads among
-them. Every link class but the locks' (statics alone) carries it as `option`, `None` for a part
+them. Every link class but the locks' (statics alone) and the waits' (the trigger that holds
+the choice, no option of it) carries it as `option`, `None` for a part
 that happens whatever is chosen: a static or triggered ability of the card, a cost, a spell's
 instruction outside its modes.
 
@@ -49,8 +50,9 @@ instruction outside its modes.
   `otherwise_max_choices` equals it), so a kicker's and a condition's wider choice (24 played
   spells, 0.243% of nonland play weight: Inscription of Ruin, Akroma's Will) reads the unraised
   count. Spree, escalate and entwine ask a cost for a further mode: the fewest. A mode that may
-  repeat is read by its own link as often as a use may choose it (`card_mode_times`): one of
-  them. All of these are LOWER ENDS. A choice another player makes: 0. A mode chosen at random
+  repeat counts as one of them; the removal links read it as often as a cast may choose it
+  (`card_mode_times`), every other family once: 13 played cards, 0.125% of nonland play weight
+  (Mystic Confluence's draw once of three, its bounce three times), a lower end. All of these are LOWER ENDS. A choice another player makes: 0. A mode chosen at random
   is chance, no choice: no option (its links read each mode at its share, as before).
 
 ### The figures by option (`value_readout.option_readouts`)
@@ -83,7 +85,7 @@ family hands its uses over (the section "What the total will need").
 | 700.2 | "A spell or ability is modal if it has two or more options in a bulleted list preceded by instructions for a player to choose a number of those options ... Each of those options is a mode." | the modes are the options |
 | 700.2a | "The controller of a modal spell or activated ability chooses the mode(s) as part of casting that spell or activating that ability. If one of the modes would be illegal (due to an inability to choose legal targets, for example), that mode can't be chosen." | a use takes the modes it chose, no others; an option with no target is none |
 | 700.2b | "The controller of a modal triggered ability chooses the mode(s) as part of putting that ability on the stack." | a trigger's modes alike |
-| 700.2d | "If a player is allowed to choose more than one mode ... that player normally can't choose the same mode more than once ... If a particular mode is chosen multiple times, the spell is treated as if that mode appeared that many times in sequence." | "choose two" takes two different options; a repeating mode is read as often as it may be chosen |
+| 700.2d | "If a player is allowed to choose more than one mode ... that player normally can't choose the same mode more than once ... If a particular mode is chosen multiple times, the spell is treated as if that mode appeared that many times in sequence." | "choose two" takes two different options; a mode that may repeat counts as one of them: the removal links read it as often as a cast may choose it (`card_mode_times`), every other family once, a lower end |
 | 700.2e | "Some spells and abilities specify that a player other than their controller chooses a mode for it." | its controller takes 0 of them |
 | 606.3 | "... only if no player has previously activated a loyalty ability of that permanent that turn." | a walker's abilities are alternatives turn by turn |
 | 606.4 | "The cost to activate a loyalty ability of a permanent is to put on or remove from that permanent a certain number of loyalty counters ..." | plus, zero and minus from the typed cost |
@@ -182,7 +184,8 @@ figure). T(mv): a walker's turns out; C(mv): a spell's casts a seen copy; D: the
 share, 0.95.
 
 - Chandra, Torch of Defiance (T(4) = 1.9544 / 1.3401). One a turn: the +1's 2 damage to each
-  opponent, life theirs 2 T D = 3.7134 / 2.5463, with its cards gained 0.9284 / 0.6366; OR the
+  opponent, life theirs 2 T D = 3.7134 / 2.5463, OR, where the card is cast, its cards gained
+  0.9284 / 0.6366; OR the
   +1's {R}{R}, mana made 2 T = 3.9088 / 2.6803. Beside them the -3, removal 0.6150 / 0.4917,
   and the -7, life aimed 3.2718 / 2.7515.
 - Elspeth, Storm Slayer. One a turn: the +1's Soldier, tokens T(5) = 1.7960 / 1.1443; OR the
@@ -192,7 +195,7 @@ share, 0.95.
   0.6082 / 0.1913. Her removal figure for the whole card stays the -4's.
 - Mardu Charm, one of three (C(3) = 0.7628 / 0.5950): removal 0.6810 / 0.5050; OR two Warriors,
   2 C = 1.5255 / 1.1899; OR cards lost 0.3595 / 0.3149.
-- Prismari Command, two of four: 2 damage, removal 0.5180 / 0.4408 and life aimed 2 C D =
+- Prismari Command, two of four: 2 damage, removal 0.5180 / 0.4408 OR life aimed 2 C D =
   1.4492 / 1.1304; the loot, 0.3623 / 0.2826 cards; the Treasure, mana made C = 0.7628 / 0.5950;
   an artifact, 0.2350 / 0.1101.
 - Heartless Act, one of two: removal 0.7220 / 0.5492 (casts 0.7891 / 0.6003 times 0.9150); OR
@@ -231,9 +234,9 @@ the loyalty a use gains or spends (`DeathLink.loyalty`, `loyalty_wait` say only 
 can first be paid); which turn of a modal trigger's or a repeated activation's uses follows
 which. Figures of different options are added in TWO places in the repo, neither changed here. In
 the tuner, `need_reads.death_impact` (`_analysis/need_reads.py:239`) orders a death need's page
-by the deaths a card causes plus the bodies it makes: 27 played cards (0.21% of play weight:
-Aether Channeler, Umbral Juke, Will of the Mardu) have the two on different options of one
-choice. In the readout's plan column, `plan_value._worths` (:279) adds every sized link of a
+by the deaths a card causes plus the bodies it makes: 23 played cards (0.15% of nonland play
+weight: Aether Channeler, Umbral Juke, Will of the Mardu; recounted by the review,
+`impact/best-option/review/census27b.py`) have the two on different options of one choice. In the readout's plan column, `plan_value._worths` (:279) adds every sized link of a
 wait's own ability, by family and part: 22 played payoffs have a modal ability, one (Salacinder
 and Soot, Rascals) two options in the same family and part. Every other read of a number in the
 tuner takes one family's (`impact.impact`, `bodies`, best within an ability), the readout keeps
@@ -252,16 +255,25 @@ Connoisseur): read as happening whatever is chosen.
 ### BEFORE ANYTHING READS THIS NUMBER
 
 1. The figures by option are ALTERNATIVES: adding them for a card, or a card's figures across
-   families for a card with a choice, counts what one use cannot do.
+   families for a card with a choice, counts what one use cannot do. Inside one option too: a
+   creature or a player for "any target", an "if you don't", "yours, if aimed at your own",
+   "alternative to its creature" are not added either.
 2. `chosen` is a LOWER END for a kicker's, a condition's, a spree's, an escalate's, an entwine
-   card and a mode that may repeat.
+   card and a mode that may repeat. A repeating mode's own figure stands on two different
+   counts: the removal links read it as often as a cast may choose it, every other family once
+   (13 played cards), so two options of one such card do not compare.
 3. A family's whole-card figure takes the best link of one ability, a drawback included: Black
    Market Connections' life is its first mode's -2.01 where all three modes may happen
    (-12.07 by option). The options say it; the figure is unchanged.
 4. A modal sweep and a modal pump read a share of casts for the whole card and none by option.
 5. A walker's plus ability is read on every turn it is out, the turn a minus is used among
-   them, and each minus beside it once.
+   them, and each minus beside it once. The total takes that turn's plus back (decision 126).
 6. The boost family reads a walker's ability as an activated one (no loyalty cost on its
    links): its minus abilities are read every turn, as before.
+7. `None` on seven played cards is a MODE's, not what happens whatever is chosen: Judith,
+   Carnage Connoisseur (life theirs 1.3867 / 0.9722, her second mode's Imp), Callous Bloodmage
+   (life 0.7954 / 0.6212, its first mode's Pest), Blood on the Snow (both of its sweeps, still
+   at the 0.747 share), Bind to Secrecy and Lonely End; unsized on Chaos Balor and By
+   Elspeth's Command. A total reads these first.
 
 ### Merged (DATE)

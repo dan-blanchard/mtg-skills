@@ -209,10 +209,11 @@ def option_readouts(
     whatever is chosen (its static and triggered abilities, its body), then each option
     of each choice (``links.choices``: a mode of a modal spell or ability, one of a
     walker's loyalty abilities) read ALONE at its full number, each family's own reading
-    of that option's links (``choices.part``). Options of one choice are ALTERNATIVES:
-    one use takes ``Option.chosen`` of the ``Option.printed``. Nothing here is added up,
-    ranked or divided, and no number, lane, row or default output reads it. ``uses``:
-    when each option's links are used, where a family's number holds it.
+    of that option's links (``card_reads.part_of``). Options of one choice are
+    ALTERNATIVES: one use takes ``Option.chosen`` of the ``Option.printed``. Nothing
+    here is added up, ranked or divided, and no number, lane, row or default output
+    reads it. ``uses``: when each option's links are used, where a family's number
+    holds it.
 
     A family's own figure for the whole card stays what it is (the best link of one
     ability, ``impact.sum_by_ability``), so a family's figure over the options is not

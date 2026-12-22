@@ -51,7 +51,8 @@ def _printed(name: str) -> list[tuple[str, int, int]]:
         ("Tooth and Nail", [("modes", 1, 2)]),
         # a condition raises the count: the count without it
         ("Akroma's Will", [("modes", 1, 2)]),
-        # a mode that repeats is read as often as a use may choose it: one of them
+        # a mode that may repeat counts as one of them; the removal links read it as
+        # often as a cast may choose it, every other family once
         ("Fiery Confluence", [("modes", 1, 3)]),
         # another player chooses (CR 700.2e): its controller takes none
         ("Fatal Lore", [("modes", 0, 2)]),
