@@ -1742,14 +1742,32 @@ _TAKES_TYPES: dict[str, str] = {"Creature": "creature", "Permanent": "permanent"
 _TAKES_NON: dict[str, str] = {"Land": "nonland", "Creature": "noncreature"}
 
 
+#: The word of a revealed hand's filter that is an ``Or`` of core types.
+TAKES_TYPES = "types:"
+
+
+def _one_core_type(arm: object) -> str:
+    """The one core type an ``Or`` arm of a hand's filter names and nothing else (no
+    colour, mana value or subtype), else ``""``."""
+    core = filter_core_types(arm) if tag_of(arm) == "Typed" else ()
+    bare = len(list_field(arm, "type_filters")) == len(core)
+    if len(core) != 1 or not bare or list_field(arm, "properties"):
+        return ""
+    return core[0]
+
+
 def takes_filter(filt: object) -> tuple[str, ...]:
     """:attr:`DrawLink.takes_filter` of a revealed hand's ``card_filter``: its
     type words (:data:`_TAKES_TYPES`, ``Card`` any), its negated ones
     (:data:`_TAKES_NON`, ``reads.filter_non_types``) and a mana-value ceiling
     (``reads.filter_mana_value_ceiling``); any other term (a subtype, a colour, a
-    floor, an ``Or``) is ``unread``."""
-    if filt in (None, MISSING):
+    floor) is ``unread``. "Any card" (``Any``) has no word; an ``Or`` of bare core
+    types is one word, ``types:Artifact|Instant|Sorcery``."""
+    if filt in (None, MISSING) or tag_of(filt) == "Any":
         return ()
+    if tag_of(filt) == "Or":
+        arms = [_one_core_type(arm) for arm in list_field(filt, "filters")]
+        return (TAKES_TYPES + "|".join(arms),) if all(arms) else ("unread",)
     if tag_of(filt) != "Typed":
         return ("unread",)
     out: list[str] = []

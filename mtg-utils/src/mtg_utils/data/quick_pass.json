@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -1175,6 +1175,38 @@
    "why": "a flash creature whose kill another number counts: its life kept reads M-F's own row for these cards (row K, kept as information and never re-derived), by the MAIN rows' formula; its kills stay 0 (another number counts them) and its creatures kept are inside the control's error; its LIFE errs HIGH (part of it is the kill's own work: a counted kill that never touches an attacker, Cathar Commando's of an artifact or enchantment, keeps less, and MAIN's small bodies keep 0.313 against 0.355); its KILLS part, which reads 0, errs LOW for a body whose counted kill is of an artifact and could kill a creature too",
    "decision": "decisions 66, 74, 75; G447",
    "example": "Cathar Commando"
+  },
+  {
+   "id": "B7.1",
+   "word": "noncreature_impact.UNREAD",
+   "family": "leave",
+   "formula": "played share",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the reading's own shares (data/card_kinds.json: what a limited deck plays, by core types and mana value)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a removal of artifacts, enchantments or another noncreature kind with a FIXED mana value (Natural State, Murdock's Crusade, Brotherhood's End): the number's reading of the same removal without the mana value, kind by kind times the share of a limited deck's played cards of that kind that have it (noncreature_impact._narrowed). Exact for a sweep's count if a dear permanent stays as long as a cheap one; LOW for one target (two enchantments on a board are two chances at a dear one); HIGH for a floor on the mana value early (dear permanents arrive later). Limited alone: no composition is counted on Brawl or Commander. An X, a choice of type and a subtype without a supply column (a Room) keep the word",
+   "decision": "146, 151",
+   "example": "Molten Collapse"
+  },
+  {
+   "id": "B7.2",
+   "word": "mana_use.NO_ROW",
+   "family": "mana",
+   "formula": "played share",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the reading's own shares (data/card_kinds.json: a subtype's or the legendary cards' share of what a limited deck plays; a spell type's own cast-rate row where the file has one)"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "mana spent only on a kind of spell the cast-rate file has no row for (Angel, Dragon, Equipment, Mount or Vehicle, legendary spells) or on that and something else (Creeping Peeper): its mana that had a use times the larger named kind's share of a limited deck's nonland cards (mana_use._by_what_is_played). LOW: the deck that plays the card holds more of the kind than the average deck (that is fit, G434.7), and the abilities, doors and face-down cards it may pay for are unread. Limited alone. Where the same tap can make plain mana instead (Delighted Halfling) the card's total keeps the plain mana and adds nothing. A restriction by zone, by cost, or to turning a permanent face up alone keeps the word",
+   "decision": "20, 146, 151",
+   "example": "Freya Crescent"
   }
  ]
 }

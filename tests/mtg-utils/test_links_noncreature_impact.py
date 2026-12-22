@@ -442,10 +442,12 @@ def test_damage_to_a_planeswalker_is_left_with_its_word():
 
 def test_a_narrowing_the_supply_cannot_read_is_left():
     """ "Destroy target noncreature, nonland permanent with mana value 1 or
-    less" (Molten Collapse): no supply column reads a mana value."""
-    got = permanents_removed(test_card("Molten Collapse"), LIMITED)
+    less" (Molten Collapse): no supply column reads a mana value, and off limited no
+    count of what a deck plays does (row B7.1 reads limited:
+    ``test_links_answers_of_a_kind.py``)."""
+    got = permanents_removed(test_card("Molten Collapse"), BRAWL)
     assert got.theirs.kinds.total == 0
-    assert any(word == UNREAD for word, _verb in got.left)
+    assert UNREAD in got.theirs.words
 
 
 # ── the boards' carry marks ───────────────────────────────────────────────────

@@ -127,10 +127,13 @@ from __future__ import annotations
 
 import functools
 import math
+import operator
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.card_reads import whole
+from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.deaths import (
     card_leave_links,
@@ -297,6 +300,10 @@ LAND_WORTH = "land: its worth in mana is a later decision (the design's A.2)"
 
 #: The quick pass's status (the owner's decisions 74 and 75): ranked worst of all.
 QUICK = "quick pass"
+NARROWED_QUICK = (
+    "quick pass: read without its mana value, times the share of the played cards of "
+    "the kind that have it"
+)
 #: Status ranks: the worst input wins.
 _RANK: dict[str, int] = {
     status: rank
@@ -342,6 +349,12 @@ _COLUMN: dict[str, str] = {
     "land": "land",
 }
 _CREATURE_COLUMN: dict[str, str] = {"artifact": "art_cre", "enchantment": "ench_cre"}
+#: The same kinds' TOKENS ("target artifact token"), counted in the same states.
+_TOKEN_COLUMN: dict[str, str] = {"artifact": "art_tok", "enchantment": "ench_tok"}
+_CREATURE_TOKEN_COLUMN: dict[str, str] = {
+    "artifact": "art_cre_tok",
+    "enchantment": "ench_cre_tok",
+}
 
 
 class Admitted(NamedTuple):
@@ -354,6 +367,66 @@ class Admitted(NamedTuple):
     #: The kinds an ``Or`` arm admits whose own narrowing the link drops
     #: (``DeathLink.arms_dropped``): read 0 with :data:`ARM_DROPPED`.
     dropped: tuple[str, ...] = ()
+    #: The mana value it asks for, ``(comparator, N)`` (:func:`_narrow_share`).
+    mana_value: tuple[tuple[str, int], ...] = ()
+
+
+#: A fixed mana value a narrowing asks for ("Cmc:LE:3"; an X is not read).
+_CMC = re.compile(r"Cmc:(LE|GE|EQ):(\d+)")
+_COMPARE: dict[str, Callable[[int, int], bool]] = {
+    "LE": operator.le,
+    "GE": operator.ge,
+    "EQ": operator.eq,
+}
+
+
+def _narrow_share(got: Admitted, kind: str, *, creature: bool) -> float:
+    """The share of a deck's played cards of ``kind`` (a creature too, or not) whose
+    mana value ``got`` asks for (row B7.1; ``card_kinds``); a kind no nonland card
+    has (a land) 0. That is right for "N or greater" only: a land's mana value is 0
+    (CR 202.3a), so "N or less" takes every land (no card asks it today)."""
+    word = kind.capitalize()
+
+    def of(types: frozenset[str]) -> bool:
+        return word in types and (ck.CREATURE in types) is creature
+
+    every = ck.played(lambda types, _mv: of(types))
+    if not every:
+        return 0.0
+    asked = ck.played(
+        lambda types, mv: (
+            of(types) and all(_COMPARE[op](mv, n) for op, n in got.mana_value)
+        )
+    )
+    return asked / every
+
+
+def _narrowed(take: _Take, got: Admitted, link: DeathLink, board: Board) -> _Take:
+    """``take``, the reading of a link without its mana value, kind by kind times
+    the share of that kind's played cards the mana value takes: QUICK PASS; nothing
+    off limited, where no composition was counted (:data:`UNREAD`)."""
+    if not got.mana_value or not take.kinds.total + take.creatures.total:
+        return take
+    if not ck.stands(board) or qp.row_for(_FAMILY, UNREAD, link) is None:
+        return _Take(Kinds(), Kinds(), "", frozenset({UNREAD}))
+    kinds, creatures = (
+        Kinds(
+            **{
+                kind: value * _narrow_share(got, kind, creature=creature)
+                for kind, value in part._asdict().items()
+                if value
+            }
+        )
+        for part, creature in ((take.kinds, False), (take.creatures, True))
+    )
+    return take._replace(
+        kinds=kinds,
+        creatures=creatures,
+        status=QUICK,
+        kstatus=QUICK,
+        cstatus=QUICK,
+        words=take.words | {NARROWED_QUICK},
+    )
 
 
 def admitted(link: DeathLink) -> Admitted | str:
@@ -376,6 +449,7 @@ def admitted(link: DeathLink) -> Admitted | str:
     columns = dict(_COLUMN)
     creature = not link.creature
     narrowed_to: str | None = None
+    mana_value: list[tuple[str, int]] = []
     for token in link.narrowed:
         if token in _NO_CHANGE:
             continue
@@ -385,6 +459,12 @@ def admitted(link: DeathLink) -> Admitted | str:
             kinds = [k for k in kinds if k != _NON[token]]
         elif token == "NotSupertype:Basic":
             columns["land"] = "land_nonbasic"
+        elif token == "Token":
+            columns |= _TOKEN_COLUMN
+            kinds = [k for k in kinds if k in _TOKEN_COLUMN]
+        elif found := _CMC.fullmatch(token):
+            compare, number = found.groups()
+            mana_value.append((compare, int(number)))
         elif token in _SUBTYPES and narrowed_to is None:
             narrowed_to, column = _SUBTYPES[token]
             columns[narrowed_to] = column
@@ -395,6 +475,7 @@ def admitted(link: DeathLink) -> Admitted | str:
         kinds = [k for k in kinds if k == narrowed_to]
     if not kinds:
         return NO_TYPE
+    tokens = _CREATURE_TOKEN_COLUMN
     dropped: list[str] = []
     for arm in link.arms_dropped:
         if arm == "Creature":
@@ -410,11 +491,12 @@ def admitted(link: DeathLink) -> Admitted | str:
     return Admitted(
         tuple((k, columns[k]) for k in kinds),
         tuple(
-            (k, _CREATURE_COLUMN[k])
+            (k, tokens[k] if "Token" in link.narrowed else _CREATURE_COLUMN[k])
             for k in kinds
             if creature and k in _CREATURE_COLUMN
         ),
         tuple(dropped),
+        tuple(mana_value),
     )
 
 
@@ -468,6 +550,8 @@ def zero_word(link: DeathLink, board: Board) -> str:
     alone where battles carry nothing (:data:`NO_BATTLE`), else ``""`` (the
     coverage row's word for a 0)."""
     got = admitted(link)
+    if isinstance(got, Admitted) and got.mana_value and not ck.stands(board):
+        return UNREAD
     if isinstance(got, Admitted) and _board_status(board) != "measured":
         if link.reach == "all":
             return SWEEP_UNSIZED
@@ -493,20 +577,23 @@ def _at(side: str, table: str, column: str, turn: float | None) -> float:
     """The supply's ``table`` (``share`` / ``mean``) ``column`` for one
     player's board on ``side`` at the start of your own turn ``turn``, a turn
     between two read between them, clamped to the turns measured; with
-    ``None``, every turn pooled by its states."""
+    ``None``, every turn pooled by its states. A token's column stands in the
+    cell's own ``tokens`` table (:data:`_TOKEN_COLUMN`)."""
+
+    def read(cell: Mapping[str, Any]) -> float:
+        row = cell[table]
+        return row[column] if column in row else cell["tokens"][table][column]
+
     first, last = _turns()
     if turn is None:
         cells = [_cell(side, t) for t in range(first, last + 1)]
         states = sum(c["states"] for c in cells)
-        return sum(c["states"] * c[table][column] for c in cells) / states
+        return sum(c["states"] * read(c) for c in cells) / states
     turn = min(max(float(turn), float(first)), float(last))
     low = math.floor(turn)
     high = min(low + 1, last)
     frac = turn - low
-    return (
-        _cell(side, low)[table][column] * (1 - frac)
-        + _cell(side, high)[table][column] * frac
-    )
+    return read(_cell(side, low)) * (1 - frac) + read(_cell(side, high)) * frac
 
 
 #: The order a player aims one use at kinds in (stated): a planeswalker, a
@@ -1114,7 +1201,9 @@ def link_removed(card: dict, link: DeathLink, board: Board, side: Side) -> _Take
         words |= once.words
     if kinds.land:
         words |= {LAND_WORTH}
-    return _Take(kinds, creatures, status, words, kstatus, cstatus)
+    got = admitted(link)
+    take = _Take(kinds, creatures, status, words, kstatus, cstatus)
+    return _narrowed(take, got, link, board) if isinstance(got, Admitted) else take
 
 
 def link_events(card: dict, link: DeathLink, board: Board, side: Side) -> float:

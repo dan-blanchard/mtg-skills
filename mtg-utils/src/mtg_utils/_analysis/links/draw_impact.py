@@ -60,9 +60,11 @@ from functools import cache
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links.deaths import EXERTED, wait_skipped_by
 from mtg_utils._analysis.links.draws import (
     DIGITAL_TO_HAND,
+    TAKES_TYPES,
     DrawLink,
     card_draw_links,
 )
@@ -948,14 +950,34 @@ def _mix(turn: int, column: str) -> float:
     return float(row[column]) / float(row["mean_any"])
 
 
+def _types_share(types: tuple[str, ...], turn: int) -> float:
+    """The share of the opposing cast mix of ONE of ``types``: the mix's creature
+    column and its noncreature one, each split inside by what a deck plays
+    (``card_kinds``): the mix is what was measured; the pool file only splits each
+    of its two columns."""
+    want = frozenset(types)
+
+    def inside(*, creature: bool) -> float:
+        def of(kind: frozenset[str]) -> bool:
+            return (ck.CREATURE in kind) is creature
+
+        every = ck.played(lambda kind, _mv: of(kind))
+        return ck.played(lambda kind, _mv: of(kind) and bool(want & kind)) / every
+
+    return _mix(turn, _MIX["creature"]) * inside(creature=True) + _mix(
+        turn, _MIX["noncreature"]
+    ) * inside(creature=False)
+
+
 def hit_share(words: tuple[str, ...], board: Board, turn: int) -> float | None:
     """The share of an opponent's hand a revealed-hand filter admits on turn
     ``turn`` (G263 offer 1 (a)), ``None`` where it is not read: any card 1; a
     NONLAND card the board's stated nonland share (``Board.hand_land_share``); a
     nonland card of one kind more that share times the kind's share of the
     opposing cast mix (creature, noncreature, a permanent: not an instant or a
-    sorcery; a mana value N or less). Two kinds at once, a kind that also admits
-    lands, and an unread term are not read."""
+    sorcery; a mana value N or less); on limited ONE OF several core types, the
+    mix split by what a deck plays (:func:`_types_share`). Two kinds at once, a kind
+    that also admits lands, and an unread term are not read."""
     if "unread" in words:
         return None
     kinds = [word for word in words if word != "nonland"]
@@ -965,6 +987,11 @@ def hit_share(words: tuple[str, ...], board: Board, turn: int) -> float | None:
     if not kinds:
         return nonland if words else 1.0
     kind = kinds[0]
+    if kind.startswith(TAKES_TYPES):
+        if not ck.stands(board):
+            return None
+        types = tuple(kind.removeprefix(TAKES_TYPES).split("|"))
+        return nonland * _types_share(types, turn)
     if kind != "creature" and "nonland" not in words:
         return None
     if kind.startswith("mv<="):

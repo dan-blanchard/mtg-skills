@@ -143,10 +143,10 @@ def test_an_exile_from_a_revealed_hand_is_a_card_lost_with_its_word():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Collective Brutality", di.UNREAD_FILTER),
         ("Bottomless Pit", di.EVERY_PLAYERS_STEP),
     ],
 )
+# invariant: a filter still unread keeps its word (batch B7 reads Collective Brutality)
 def test_an_unread_discard_reads_zero_with_its_word(name, word):
     got = di.cards_lost(_card(name), im.LIMITED)
     assert (got.theirs, got.yours) == (0, 0)

@@ -61,6 +61,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from typing import Any, NamedTuple, cast
 
+from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import quick_pass as qp
@@ -386,15 +387,74 @@ def spend(link: ManaLink) -> Spend:
     return Spend(singles, abilities, "")
 
 
+#: The mark of a kind read off what a deck plays (``card_kinds``), not off the
+#: cast-rate file.
+_PLAYED = "played:"
+
+
+def played_kinds(link: ManaLink) -> tuple[str, ...]:
+    """The kinds of spell restricted mana with no cast-rate row (:data:`NO_ROW`)
+    reads (row B7.2): each named spell type's cast-rate row where it has one
+    (Creeping Peeper's enchantments), else its row of what a deck plays
+    (:data:`_PLAYED`; ``card_kinds.spell_share``: a creature type, an artifact
+    subtype, legendary spells). Empty where no spell it names has either: a
+    restriction by zone, by cost or to turning a permanent face up alone."""
+    out: list[str] = []
+    for alt in link.spend_on:
+        name = alt.removeprefix(SPEND_SPELL)
+        if name == alt or not name:
+            continue
+        row = ci.kind_of(*_SPELL_KINDS[name]) if name in _SPELL_KINDS else ""
+        if row:
+            out.append(row)
+        elif ck.spell_share(name) is not None:
+            out.append(_PLAYED + name)
+    return tuple(dict.fromkeys(out))
+
+
+def _by_what_is_played(
+    link: ManaLink, card: dict, board: Board, note: Callable[[str], None] | None
+) -> tuple[float, str]:
+    """Row B7.2's reading: the link's mana that had a use times the larger named
+    kind's share of your spells (:func:`kind_share`), its other uses (an ability, a
+    door, a card turned face up) unread; ``(0, NO_ROW)`` off limited, where no
+    composition was counted, and where no kind it names has a row."""
+    kinds = played_kinds(link) if ck.stands(board) else ()
+    if not kinds or link.x or link.open_count:
+        return 0.0, NO_ROW
+    got = mi.link_mana(link, card, board, share=_Shares(board, kinds))
+    if not got:
+        return 0.0, NO_ROW
+    if note is not None:
+        note(qp.QUICK)
+    return got, KIND_SHARE
+
+
+def _beside_plain_mana(link: ManaLink, links: Iterable[ManaLink]) -> bool:
+    """Whether restricted mana made by tapping stands beside another mana ability of
+    the card's own {T} that is read (Delighted Halfling): one tap makes one of the
+    two, so the card's total keeps the plain one and adds nothing."""
+    return link.tap and any(
+        other.tap and other.kind == "mana" and not link_word(other) for other in links
+    )
+
+
 def kind_share(kinds: Sequence[str], turn: int) -> float:
     """The share of your casts on own turn ``turn`` that restricted mana for
     ``kinds`` may pay for: ``min(1, c_kind(t) / c_all(t))``, the larger kind's for
     several (``cost_impact.own_casts``: your mean casts a turn, measured on
-    limited)."""
+    limited); a :data:`_PLAYED` kind its share of the nonland cards a deck plays, on
+    every turn."""
     every = ci.own_casts(_EVERY, turn)
     if every <= 0:
         return 0.0
-    return min(1.0, max(ci.own_casts(one, turn) for one in kinds) / every)
+
+    def share(one: str) -> float:
+        if one.startswith(_PLAYED):
+            return ck.spell_share(one.removeprefix(_PLAYED)) or 0.0
+        return ci.own_casts(one, turn) / every
+
+    return min(1.0, max(share(one) for one in kinds))
 
 
 class _Shares:
@@ -711,6 +771,8 @@ def link_used(
             return 0.0, word
         if word == ONE_SHOT:
             return _as_a_ritual(link, card, board, note)
+        if word == NO_ROW:
+            return _by_what_is_played(link, card, board, note)
         got, why = link_used(qp.lifted(link), card, board, note)
         if not got:
             return 0.0, word
@@ -777,7 +839,10 @@ def mana_with_a_use(
         got = link_used(link, card, board)[0] if word else 0.0
         if got:
             # a quick-pass row's reading (decision 80), apart from the joint reading
-            quick += got
+            if word == NO_ROW and _beside_plain_mana(link, links):
+                left.append((word, link.verb))
+            else:
+                quick += got
         elif word:
             left.append((word, link.verb))
             unsized.append(link)
