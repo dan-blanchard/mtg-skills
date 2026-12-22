@@ -64,6 +64,7 @@ from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_CHOOSERS,
     SEARCH_COUNT_CAP,
+    WAITS_NTH,
     ability_cost,
     cast_trigger_breadth,
     chooser_tag,
@@ -106,6 +107,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     token_creator_side,
     triggers_only_once,
     unit_repeats,
+    waits_for_a_nth_counter,
     zone_change_origins,
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
@@ -1878,6 +1880,13 @@ def _discard_links(read: _Read, hands: _Hands) -> Iterator[tuple[int, DrawLink]]
         tag = tag_of(node) or ""
         # the share the record is read on: the card's controller's, who uses it
         facts = _base(read, step, "discard", tag, ROUTES["discard"], "yours")
+        if tag == "Discard" and tag_of(getattr(node, "target", None)) == "ParentTarget":
+            # "any target", then "that player discards": only where a player was hit
+            facts["conditional"] = facts["conditional"] or any(
+                tag_of(prior.node) == "DealDamage"
+                and tag_of(getattr(prior.node, "target", None)) == "Any"
+                for prior in steps[:at]
+            )
         yield (
             at,
             DrawLink(
@@ -3647,6 +3656,8 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
     arms = _arm_keys(tree, keys)
     out: list[DrawLink] = []
     for index, unit in enumerate(tree.units):
+        # a payoff at an Nth counter keeps its links, marked: no number counts them
+        waits = waits_for_a_nth_counter(unit)
         own = _unit_way(tree, unit).delivery
         spells = cast_trigger_breadth(unit.node) if unit.origin == "trigger" else ""
         # a trigger on your own cast: the card-draw number has a measured rate
@@ -3709,6 +3720,8 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
                 words.append(SEEKS_AS_MANY)
             # the records its facts were read at: its unit's, at its verb
             words += _number_words(link, tuple(d for d in seen if d.verb == link.verb))
+            if waits:
+                words.append(WAITS_NTH)
             repeatable = link.repeatable and not link.spends_itself
             if once and link.delivery == own:
                 repeatable = False

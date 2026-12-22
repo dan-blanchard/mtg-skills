@@ -516,10 +516,14 @@ UNLESS_MOVERS = {
         (0.4190, 0.3445, 0.4517),
         (0.5986, 0.4224, 0.7643),
     ),  # repinned: hold's level (slice H): main's reading scaled by the code's hand ratio; back-solved, no derivation
+    # its own half ("Exile Carrionette and ...") is from the graveyard: no leave. By hand:
+    # one creature of yours, once, as the 2-mana card leaves play, the {2} yours to
+    # refuse: the sum of ``impact.leave_turns(2, board, "creature")``. The first tuple is
+    # half of main's (two equal links), read only as the lower side.
     "Carrionette": (
-        (0.7874, 0.6844, 0.9184),
-        (0.9264, 0.7510, 1.0805),
-    ),  # repinned: hold's level (slice H): main's reading scaled by the code's hand ratio; back-solved, no derivation
+        (0.3937, 0.3422, 0.4592),
+        (0.4632, 0.3755, 0.5403),
+    ),
 }
 
 

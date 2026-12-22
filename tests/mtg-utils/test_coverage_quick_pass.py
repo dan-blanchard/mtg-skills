@@ -370,7 +370,8 @@ def test_explore_of_the_opponent_s_maps_takes_that_link_s_word():
         ("Azula, On the Hunt", "N9", "Firebending", "covered"),
         # its copy trigger is read by the generic events family (decision 82)
         ("Fire Lord Azula", "N9", "Firebending", "covered"),
-        ("Midnight Clock", "N10", 1, "covered"),
+        # its twelfth hour counter's payoff waits, so the card is partly read
+        ("Midnight Clock", "N10", 1, "partly"),
         ("Astral Cornucopia", "N10", 1, "covered"),
         ("Aether Hub", "N10", 2, "covered (the land drop)"),
         ("Innkeeper's Talent", "N11", 0, "partly"),

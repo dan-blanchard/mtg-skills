@@ -82,6 +82,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     tag_of,
     triggering_actor_side,
     triggers_once_an_object,
+    waits_for_a_nth_counter,
     zone_change_origins,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
@@ -825,6 +826,8 @@ def _tree_links(tree: ConceptTree) -> tuple[GraveyardLink, ...]:
     held = set(card_blockers(tree))
     out: list[GraveyardLink] = []
     for index, unit in enumerate(tree.units):
+        if waits_for_a_nth_counter(unit):
+            continue
         key = ability_key(tree, index, unit)
         own = _unit_way(tree, unit).delivery
         blockers = list(ability_blockers(tree, unit))

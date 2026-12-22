@@ -71,6 +71,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     own_static_handicaps,
     own_untap_units,
     present,
+    replacement_event_tag,
     tag_of,
     taps_itself_entering,
     untaps_each_step,
@@ -355,7 +356,12 @@ def _body_of(card: dict, tree: ConceptTree | None) -> CreatureBody:
     toughness = body.toughness or 0
     if toughness < 0 or (counters and not 0 < counters < toughness):
         return replace(body, unread=SIZE)
-    body = replace(body, counters=counters, cant_block=_blocks_never(tree))
+    body = replace(
+        body,
+        counters=counters,
+        cant_block=_blocks_never(tree),
+        read_units=(*body.read_units, *(_counter_units(tree) if counters else ())),
+    )
     drawbacks = own_drawbacks(tree)
     if drawbacks:
         return replace(
@@ -630,6 +636,21 @@ def _held_back(tree: ConceptTree) -> tuple[OwnHandicap, ...]:
     it still attacks the others)."""
     return tuple(
         h for h in own_static_handicaps(tree) if h.kind == "combat" and not h.defended
+    )
+
+
+def _counter_units(tree: ConceptTree) -> tuple[int, ...]:
+    """The lines that say the creature enters with -1/-1 counters: its size here."""
+    return tuple(
+        i
+        for i, unit in enumerate(tree.units)
+        if replacement_event_tag(unit.node) == "Moved"
+        and any(
+            tag_of(c.node) == "PutCounter"
+            and getattr(c.node, "counter_type", None) == _MINUS_COUNTER
+            and tag_of(getattr(c.node, "target", None)) == "SelfRef"
+            for c in unit.effects
+        )
     )
 
 

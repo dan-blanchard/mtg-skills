@@ -81,12 +81,10 @@ from typing import Any, NamedTuple
 
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.costs import X_COST_VALUE
-from mtg_utils._analysis.links.bodies import BodyLink, body_links
+from mtg_utils._analysis.links.bodies import BodyLink, body_links, token_makers
 from mtg_utils._analysis.links.deaths import (
     EXERTED,
     ability_key,
-    instructions,
-    makes_creature_tokens,
 )
 from mtg_utils._analysis.links.impact import (
     Board,
@@ -682,18 +680,12 @@ def body_links_by_ability(card: dict) -> dict[str, tuple[BodyLink, ...]]:
     the unit that makes them (``deaths.ability_key``, the key every other
     family's link carries; a ``BodyLink`` carries none): each face's units
     walked as ``body_links`` walks them, an instruction that makes creature
-    tokens (``deaths.makes_creature_tokens``) taking that face's next token
-    link."""
+    tokens (``bodies.token_makers``) taking that face's next token link."""
     out: dict[str, tuple[BodyLink, ...]] = {}
     for tree in trees_for(dict(card)):
         made = iter(body_links(tree))
         for index, unit in enumerate(tree.units):
-            count = sum(
-                1
-                for _cnode, node in instructions(unit.effects)
-                if makes_creature_tokens(tree, unit, node)
-            )
-            if count:
+            if count := len(token_makers(tree, unit)):
                 key = ability_key(tree, index, unit)
                 out[key] = out.get(key, ()) + tuple(next(made) for _ in range(count))
     return out

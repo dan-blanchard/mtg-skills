@@ -138,6 +138,8 @@ CREATURES_ALONE = "stated: read on creatures alone (a floor)"
 TARGET_PLAYER = "stated: a target player read as an opponent (one board)"
 #: A lock "for as long as you control" the card read as one untap step (a floor).
 ONE_STEP_FLOOR = "stated: a lock while you control the card read as one step"
+#: Stun counters beside a tap, on creatures tapped already.
+STUN_ON_TAPPED = "unsized: stun counters on a creature already tapped: no number"
 #: The conservative rule's once; the word names its reason.
 COUNTED_ONCE = "stated: counted once"
 
@@ -155,6 +157,7 @@ WORDS: tuple[str, ...] = (
     OWN_ENTRY_TAPPED,
     UNTAPPED_UNREAD,
     TARGET_TAPPED,
+    STUN_ON_TAPPED,
     CONDITIONAL_LOCK,
     GRANTED,
     AS_ONE,
@@ -226,6 +229,8 @@ def _picks(link: TapLink) -> int:
 def zero_word(card: dict, link: TapLink, board: Board) -> str:
     """Why this number counts ``link`` 0 by its own facts, or ``""``."""
     if link.verb == KEEPS_DOWN:
+        if link.already_tapped:
+            return STUN_ON_TAPPED
         if link.kept_by == STUN and TAPPED in link.narrowed:
             return "" if link.kept and board.reads(link.narrowed) else TARGET_TAPPED
         if link.kept_by != ATTACHED:
@@ -480,6 +485,7 @@ __all__ = [
     "OWN_ENTRY_TAPPED",
     "OWN_TAP",
     "STOLEN",
+    "STUN_ON_TAPPED",
     "SYMMETRIC",
     "TARGET_PLAYER",
     "TARGET_TAPPED",

@@ -191,6 +191,7 @@ def test_each_players_upkeep_and_your_own_do_not_move(board):
 # removes its card goes off once (``reads.unit_repeats``).
 
 
+# invariant: these cases hold on the base; the Nth-counter card left the list
 @pytest.mark.parametrize(
     ("name", "count", "mana_value"),
     [
@@ -201,10 +202,6 @@ def test_each_players_upkeep_and_your_own_do_not_move(board):
         # sacrifice The Fantasticar. If you do, create four 4/4 …" ({3}): the
         # choice is no condition, and nothing happens without it
         ("The Fantasticar", 4, 3),
-        # "When the third plan counter is put on this enchantment, sacrifice
-        # it and create three 2/2 colorless Robot Villain artifact creature
-        # tokens." ({3}{B})
-        ("Robot Domination", 3, 4),
     ],
 )
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
@@ -213,10 +210,21 @@ def test_a_trigger_that_sacrifices_its_card_makes_its_tokens_once(
 ):
     """The tokens once, in the share of seen copies cast: 4 x 0.8056 = 3.223
     for Promise of Bunrei and The Fantasticar (they read 4.68 and 5.76, a
-    trigger repeating each turn), 3 x 0.6888 = 2.066 for Robot Domination
-    (3.35)."""
+    trigger repeating each turn)."""
     hand = count * cast_by(mana_value, board, "other")
     assert bodies(test_card(name), board) == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_sacrifice_at_the_nth_counter_is_no_repeat_and_has_no_number(board):
+    """Robot Domination: "When the third plan counter is put on this
+    enchantment, sacrifice it and create three 2/2 colorless Robot Villain
+    artifact creature tokens." The sacrifice still makes the trigger go off
+    once; the tokens wait for the third counter, which nothing counts."""
+    (tree,) = trees_for(test_card("Robot Domination"))
+    (unit,) = [u for u in tree.units if u.trigger_event == "counter_added"]
+    assert not unit_repeats(unit, tree)
+    assert bodies(test_card("Robot Domination"), board) == 0
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)

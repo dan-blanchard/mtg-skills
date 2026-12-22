@@ -15,6 +15,8 @@ import pytest
 
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.draw_impact import cards_gained
+from mtg_utils._analysis.links.draw_impact import counted_links as draw_links
+from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import (
     BRAWL,
     COMMANDER,
@@ -1738,6 +1740,7 @@ def test_c5_a_when_you_do_after_a_mandatory_instruction_is_no_condition():
     assert not link.conditional
 
 
+# invariant: these cases hold on the base; the Nth-counter card left the list
 @pytest.mark.parametrize(
     ("name", "board", "hand"),
     [
@@ -1747,19 +1750,6 @@ def test_c5_a_when_you_do_after_a_mandatory_instruction_is_no_condition():
         # number before (``impact/table-c4/verdict-C5-vs-C3.txt``'s base, an
         # intermediate: its uses, timing and amount are the number's own and
         # unchanged) divided by 0.70.
-        # Rewrite History: "When the fourth plan counter is put on this
-        # enchantment, sacrifice it. When you do, return up to two target
-        # instant and/or sorcery cards from your graveyard to your hand." Two
-        # cards: 1.0715 / 0.70 = 1.5307 (before the hold's level; repinned after slice H)
-        ("Rewrite History", LIMITED, 1.5307),
-        # brawl: 1.1108 / 0.70 = 1.5868 (before the hold's level; repinned after slice H)
-        (
-            "Rewrite History",
-            BRAWL,
-            1.2776,
-        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        # commander: 1.1559 / 0.70 = 1.6513 (before the hold's level; repinned after slice H)
-        ("Rewrite History", COMMANDER, 1.3634),  # repinned: hold's level (slice H)
         # U.S.S. Farragut, Bold Explorer: "At the beginning of the next end
         # step, put it on the bottom of your library. When you do, draw a
         # card." 0.3659 / 0.70 = 0.5228 (before the hold's level; repinned after slice H)
@@ -1806,6 +1796,27 @@ def test_c5_a_when_you_do_after_a_mandatory_instruction_is_no_condition():
 )
 def test_c5_a_reflexive_after_a_mandatory_instruction_draws_in_full(name, board, hand):
     assert cards_gained(test_card(name), board) == pytest.approx(hand, abs=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("board", "loot"),
+    [(LIMITED, 0.1913), (BRAWL, 0.1597), (COMMANDER, 0.1704)],
+    ids=_id,
+)
+def test_c5_a_reflexive_at_the_nth_counter_reads_no_condition_and_no_number(
+    board, loot
+):
+    """Rewrite History: "When the fourth plan counter is put on this
+    enchantment, sacrifice it. When you do, return up to two target instant
+    and/or sorcery cards from your graveyard to your hand." The "when you do"
+    is still no condition on the link; the two cards wait for the fourth
+    counter, which nothing counts (it read 1.5307 on limited): the card draws
+    what its first ability's loot does."""
+    card = test_card("Rewrite History")
+    (link,) = [x for x in card_draw_links(card) if x.route == "to_hand"]
+    assert (link.amount, link.conditional) == (2, False)
+    assert link not in draw_links(card)
+    assert cards_gained(card, board) == pytest.approx(loot, abs=WITHIN)
 
 
 @pytest.mark.parametrize(

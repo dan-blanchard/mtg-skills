@@ -7121,6 +7121,21 @@ def trigger_counter_filter(trig: TypedMirrorNode) -> tuple[str, int]:
     )
 
 
+#: The word of a payoff at the Nth counter (:func:`waits_for_a_nth_counter`): no number
+#: sizes it, though its links stay, as facts.
+WAITS_NTH = "waits for the Nth counter"
+
+
+def waits_for_a_nth_counter(unit: AbilityUnit) -> bool:
+    """Whether the ability is a payoff at the Nth counter: a ``CounterAdded``
+    trigger with a threshold, on a counter that is no Saga's lore counter (a
+    chapter comes by itself, CR 715.2b)."""
+    if unit.trigger_event != "counter_added":
+        return False
+    kind, threshold = trigger_counter_filter(unit.node)
+    return threshold > 0 and kind != "lore"
+
+
 def trigger_caster_scope(trig: TypedMirrorNode) -> str | None:
     """The cast-PLAYER scope of a ``SpellCast`` trigger's ``valid_target`` —
     ``"you"`` for the "whenever YOU cast" form (Lys Alana — ``Controller``),

@@ -23,6 +23,12 @@ list's end.
 The first stage of :func:`~mtg_utils._card_ir.trees.corrected_record`, so a typed
 ability runs through every later correction (a renamed shape written back, a dropped
 keyword restored) as one phase wrote itself does.
+**An ability phase reads in full, and wrongly**, is said in its words the same way
+("If it's a land or double-faced card, draw a card" kept the draw and lost its "if").
+``data/misread_abilities.json`` holds one row an ability, written by the same tool. Such
+an ability may park nothing, so its key is its words and phase's own reading of them,
+whole (``read``, a digest): a parser that reads it otherwise finds no row.
+
 ``test_reworded_clauses.py``'s canary fails once phase reads the card's own words, or
 parks them otherwise: then the row goes, or is made again.
 """
@@ -39,6 +45,12 @@ from importlib.resources import files
 #: The table's digest. The tree store's key hashes this module and not the table, so a
 #: changed table must change this line: :func:`reworded_rows` refuses any other.
 REWORDED_SHA256 = "ab23f7d81f408d69e5f19e93e3ccc7c294c595541b5ac5b98c2f71c8582d3048"
+
+#: The same for the abilities phase reads wrongly.
+MISREAD_SHA256 = "19ebda393a3375d2ce26e8143ebea096f079d25b10967c41b03a722e4da537d3"
+
+#: The same for the lines read wrongly that are left open.
+OPEN_SHA256 = "133edc853ddc6b44b844b62faf45d9cae08f29b0db34c557f68eac8a1bb24d62"
 
 #: The lists of a face record that hold abilities.
 FIELDS = ("abilities", "triggers", "static_abilities", "replacements")
@@ -63,15 +75,54 @@ def parked_clauses(node: object) -> Iterator[str]:
             yield from parked_clauses(value)
 
 
+def _table(name: str, digest: str) -> tuple[dict, ...]:
+    raw = files("mtg_utils").joinpath(f"data/{name}").read_bytes()
+    found = hashlib.sha256(raw).hexdigest()
+    if found != digest:
+        msg = f"{name} is {found}: write it into this module"
+        raise ValueError(msg)
+    return tuple(json.loads(raw)["rows"])
+
+
 @cache
 def reworded_rows() -> tuple[dict, ...]:
     """The table's rows, as the tool wrote them."""
-    raw = files("mtg_utils").joinpath("data/reworded_clauses.json").read_bytes()
-    found = hashlib.sha256(raw).hexdigest()
-    if found != REWORDED_SHA256:
-        msg = f"reworded_clauses.json is {found}: write it into REWORDED_SHA256"
-        raise ValueError(msg)
-    return tuple(json.loads(raw)["rows"])
+    return _table("reworded_clauses.json", REWORDED_SHA256)
+
+
+@cache
+def misread_rows() -> tuple[dict, ...]:
+    """The rows of the abilities phase reads wrongly, as the tool wrote them."""
+    return _table("misread_abilities.json", MISREAD_SHA256)
+
+
+@cache
+def open_words() -> dict[str, str]:
+    """The word of each line that is read wrongly and left open, by phase's reading
+    of its ability (:func:`reading`), or, for a face phase has no record for, the
+    digest of the face's printed text (:func:`text_reading`)."""
+    return {r["read"]: r["word"] for r in _table("open_lines.json", OPEN_SHA256)}
+
+
+def text_reading(text: str) -> str:
+    """The digest of a face's printed text, for a face phase has no record for."""
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def reading(ability: dict) -> str:
+    """The digest of ``ability`` as phase holds it."""
+    said = json.dumps(ability, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(said.encode()).hexdigest()
+
+
+@cache
+def _by_reading() -> dict[tuple[str, str], dict[str, dict]]:
+    """The misread rows by the list and the words of their ability, then by phase's
+    reading of it."""
+    out: dict[tuple[str, str], dict[str, dict]] = {}
+    for row in misread_rows():
+        out.setdefault((row["field"], _spaced(row["said"])), {})[row["read"]] = row
+    return out
 
 
 @cache
@@ -92,7 +143,10 @@ def reworded_row(field: str, ability: object) -> dict | None:
     """The row of ``ability`` as phase writes it in the list ``field``."""
     if not isinstance(ability, dict):
         return None
-    same = _by_words().get((field, _spaced(ability.get("description"))))
+    key = (field, _spaced(ability.get("description")))
+    if (read := _by_reading().get(key)) and (row := read.get(reading(ability))):
+        return row
+    same = _by_words().get(key)
     return same.get(tuple(parked_clauses(ability))) if same else None
 
 

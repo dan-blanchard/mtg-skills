@@ -42,6 +42,9 @@ if TYPE_CHECKING:
 PLAIN = "plain"
 PAID = "paid"
 WAYS = (PLAIN, PAID)
+#: A card cast from its owner's graveyard (its second cast): every "if this spell was
+#: cast from a graveyard" holds.
+FROM_THE_YARD = "from the graveyard"
 #: A card with more ways than two (:func:`cast_way`): which of its modes are taken
 #: ("modes:0+2"), which of its two kickers are paid ("kicks:0+1", "kicks:" none), how
 #: often a cost that may be paid any number of times is ("times:3"), or its overload
@@ -114,7 +117,11 @@ def picks_of(way: str) -> tuple[str, tuple[int, ...]]:
 def _pays(way: str) -> bool:
     """Whether ``way`` pays any of its card's extra cost."""
     kind, taken = picks_of(way)
-    return way == PAID or (kind == KICKS and bool(taken)) or sum(taken) > 0
+    return (
+        way in (PAID, FROM_THE_YARD)
+        or (kind == KICKS and bool(taken))
+        or sum(taken) > 0
+    )
 
 
 def _paid(cond: dict, way: str) -> bool | None:
@@ -131,10 +138,38 @@ def _paid(cond: dict, way: str) -> bool | None:
     return None if least > 1 or way not in WAYS else way == PAID
 
 
+def _asks_the_yard(cond: Any) -> bool:  # noqa: ANN401 - a raw phase record
+    return (
+        isinstance(cond, dict)
+        and cond.get("type") == "WasCast"
+        and cond.get("zone") == "Graveyard"
+    )
+
+
+def turns_from_the_yard(rec: Any) -> bool:  # noqa: ANN401 - a raw phase record
+    """Whether the record's card turns over only where it was cast from a graveyard:
+    its back face stands on the battlefield on its second cast alone."""
+    if isinstance(rec, dict):
+        effect = rec.get("effect") or {}
+        if _asks_the_yard(rec.get("condition")) and effect.get("enter_transformed"):
+            return True
+        return any(map(turns_from_the_yard, rec.values()))
+    return isinstance(rec, list) and any(map(turns_from_the_yard, rec))
+
+
+def asks_the_yard(rec: Any) -> bool:  # noqa: ANN401 - a raw phase record
+    """Whether the record asks if its card was cast from a graveyard."""
+    if isinstance(rec, dict):
+        return _asks_the_yard(rec) or any(map(asks_the_yard, rec.values()))
+    return isinstance(rec, list) and any(map(asks_the_yard, rec))
+
+
 def _answer(cond: Any, way: str) -> Any:  # noqa: ANN401 - a raw phase record
     """``cond`` with the payment's question answered: ``True``, ``False``, or what is
     still asked."""
     kind = cond.get("type") if isinstance(cond, dict) else None
+    if way == FROM_THE_YARD and _asks_the_yard(cond):
+        return True
     if kind in _ASKED:
         held = _paid(cond, way)
         return cond if held is None else held
@@ -156,12 +191,25 @@ def _answer(cond: Any, way: str) -> Any:  # noqa: ANN401 - a raw phase record
     return cond
 
 
-def _asks_instead(node: dict) -> bool:
-    return (node.get("condition") or {}).get("type") == _INSTEAD
+def _asks_instead(node: dict, way: str) -> bool:
+    cond = node.get("condition") or {}
+    if way == FROM_THE_YARD:
+        # "if this spell was cast from a graveyard, create ten of those instead"
+        return cond.get("type") == "ConditionInstead" and _asks_the_yard(
+            cond.get("inner")
+        )
+    return cond.get("type") == _INSTEAD
 
 
 def _unread(node: dict) -> bool:
     return (node.get("effect") or {}).get("type") in _LEFT
+
+
+def _moves_the_found(node: dict, way: str) -> bool:
+    """ "If ... cast from a graveyard, put that card onto the battlefield instead": no
+    family reads the move of a card just found."""
+    kind = (node.get("effect") or {}).get("type")
+    return way == FROM_THE_YARD and kind == "ChangeZone"
 
 
 def _bare(node: dict, *names: str) -> dict:
@@ -193,7 +241,10 @@ def _ability(node: dict | None, way: str) -> dict | None:
     if node is None:
         return None
     sub = node.get("sub_ability")
-    if isinstance(sub, dict) and _asks_instead(sub):
+    if isinstance(sub, dict) and _asks_instead(sub, way):
+        if _moves_the_found(sub, way):
+            # LOW: the plain line is the floor, as the first cast reads it
+            return node
         if _pays(way) and _unread(sub):
             # what stands in its place is not read: the plain line is the floor
             node = {**node, "sub_ability": _after(sub)}
@@ -201,7 +252,7 @@ def _ability(node: dict | None, way: str) -> dict | None:
             node = _in_place(node, sub)
         else:
             node = {**node, "sub_ability": sub.get("else_ability") or _after(sub)}
-    if _asks_instead(node):
+    if _asks_instead(node, way):
         # an "instead" printed first, the plain instruction its "otherwise"
         if not _pays(way):
             return _ability(node.get("else_ability") or _after(node), way)
@@ -413,17 +464,20 @@ def still_asks(rec: object) -> bool:
 
 __all__ = [
     "EACH",
+    "FROM_THE_YARD",
     "KICKS",
     "MODES",
     "PAID",
     "PLAIN",
     "TIMES",
     "WAYS",
+    "asks_the_yard",
     "cast_way",
     "on_each",
     "picks_of",
     "settled",
     "split_id",
     "still_asks",
+    "turns_from_the_yard",
     "way_id",
 ]

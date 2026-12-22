@@ -164,15 +164,29 @@ from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree, tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
     ATTACKS_CONDITIONALLY,
+    WAITS_NTH,
     entry_condition,
     evasion_keyword_kind,
     iter_static_defs,
     replacement_shield_kind,
     settap_state,
     taps_itself_entering,
+    waits_for_a_nth_counter,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
-from mtg_utils._card_ir.paid_costs import still_asks
+from mtg_utils._card_ir.paid_costs import (
+    FROM_THE_YARD,
+    asks_the_yard,
+    split_id,
+    still_asks,
+    way_id,
+)
+from mtg_utils._card_ir.reworded_clauses import (
+    FIELDS,
+    open_words,
+    reading,
+    text_reading,
+)
 from mtg_utils._card_ir.trees import phase_face_names, phase_records_for, trees_for
 
 Board = im.Board
@@ -2688,6 +2702,15 @@ def _info(fig: Figure) -> bool:
     return any(w.startswith(_INFO) for w in fig.words)
 
 
+def _from_the_yard(card: dict) -> dict:
+    """``card`` as its second cast finds it: where its text asks whether it was cast
+    from a graveyard, the card with that condition met (``FROM_THE_YARD``)."""
+    oid = str(card.get("oracle_id") or "")
+    if split_id(oid)[1] or not any(map(asks_the_yard, phase_records_for(oid))):
+        return card
+    return {**card, "oracle_id": way_id(oid, FROM_THE_YARD)}
+
+
 def _second_cast_read(
     card: dict, board: Board, deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
@@ -2708,6 +2731,7 @@ def _second_cast_read(
     if got.cost is None:
         return (Figure(head, 0, "", None, (got.word,)),)
     again = im.cast_again(board, got.cost)
+    card = _from_the_yard(card)
     out: list[Figure] = []
     reads = [(fam.label or fam.name, fam.read) for fam in FAMILIES if fam.read]
     if card.get(PART) is None:
@@ -3170,6 +3194,42 @@ def _turns_itself(unit: AbilityUnit) -> bool:
     )
 
 
+def _open_shape(unit: AbilityUnit) -> str:
+    """The word of a line whose typed shape says it is read wrongly, else ``""``."""
+    if waits_for_a_nth_counter(unit):
+        return WAITS_NTH
+    if any(tag_of(n) == "CastCopyOfCard" for n in unit.iter_typed()):
+        return ac.FREE_COPY
+    return ""
+
+
+def _open_by_reading(oid: str, units: list[dict]) -> None:
+    """The lines ``open_words`` leaves open, on their face units."""
+    words = open_words()
+    for rec in phase_records_for(oid):
+        name = str(rec.get("name") or "").casefold()
+        for field in FIELDS:
+            for ability in rec.get(field) or ():
+                if word := words.get(reading(ability)):
+                    for u in units:
+                        if u["face"].casefold() == name and u["_desc"] == ability.get(
+                            "description"
+                        ):
+                            u["open"] = word
+
+
+def _open_faces(card: dict, faces: set[str]) -> list[list[str]]:
+    """``[face, word]`` of each face phase has no record for that ``open_words``
+    holds."""
+    words = open_words()
+    return [
+        [str(face.get("name")), word]
+        for face in card.get("card_faces") or ()
+        if str(face.get("name") or "").lower() not in faces
+        and (word := words.get(text_reading(str(face.get("oracle_text") or ""))))
+    ]
+
+
 def unit_row(
     tree: ConceptTree, ti: int, idx: int, unit: AbilityUnit, *, is_face: bool
 ) -> dict:
@@ -3212,6 +3272,7 @@ def unit_row(
         else "",
         "ability": deaths.ability_key(tree, idx, unit),
         "zone": str(getattr(node, "activation_zone", "") or ""),
+        "open": _open_shape(unit),
         "effects": [tag_of(c.node) or "" for c in unit.effects],
         "statics": [tag_of(c.node) or "" for c in unit.statics],
         "costs": [tag_of(c.node) or "" for c in unit.costs],
@@ -3316,8 +3377,7 @@ def _body_slots(tree: ConceptTree) -> list[str]:
     return [
         f"{tree.name}|{idx}"
         for idx, unit in enumerate(tree.units)
-        for _c, node in deaths.instructions(unit.effects)
-        if deaths.makes_creature_tokens(tree, unit, node)
+        for _node in bl.token_makers(tree, unit)
     ]
 
 
@@ -3669,6 +3729,7 @@ def card_row(
                     by_key[entry]["links"].append(
                         {**row, "why": row["why"] or OWN_ENTRY_WAIT}
                     )
+    _open_by_reading(oid, units)
     unplaced_conditions = 0
     casting: list[list[str]] = []  # an other way to cast a face that no keyword names
     for rec in phase_records_for(oid):
@@ -3728,6 +3789,7 @@ def card_row(
         "unplaced": unplaced,
         "conditions_unplaced": unplaced_conditions,
         "casting_options": casting,
+        "open_faces": _open_faces(card, faces) if faces else [],
         **{
             fam.name: _guarded(
                 fam.row

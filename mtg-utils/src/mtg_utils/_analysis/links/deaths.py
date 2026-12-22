@@ -155,6 +155,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     random_mode_count,
     recipient_check,
     removes_its_card,
+    replacement_event_tag,
     return_control,
     return_timing,
     root_target_filter,
@@ -175,6 +176,11 @@ from mtg_utils._card_ir.crosswalk.reads import (
     x_paid_needed,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant, TypedMirrorNode
+from mtg_utils._card_ir.paid_costs import (
+    FROM_THE_YARD,
+    split_id,
+    turns_from_the_yard,
+)
 from mtg_utils._card_ir.recovery import (
     SAME_NAME_AS_TARGET,
     TARGET_OBJECT,
@@ -8303,6 +8309,38 @@ def card_leave_links(
     return _LEAVE_LINKS[_card_share(card, share)](card)
 
 
+def _leaves_nothing(link: DeathLink, tree: ConceptTree) -> bool:
+    """Whether an instruction that names the card itself (``SelfRef``) takes no
+    permanent off the battlefield:
+
+    * an ability that works from the graveyard finds the card there ("Activate only if
+      this card is in your graveyard: ... put this card on top of your library");
+    * a replacement's own object is what the replaced event moves (CR 614.1a): another
+      card ("If a creature an opponent controls would die, exile it instead"), or the
+      card as it enters, whose -1/-1 counters are on it from its first moment (CR
+      614.12: "enters with two -1/-1 counters on it") and size its body."""
+    if link.whose != "self" or link.role != "effect":
+        return False
+    if link.graveyard:
+        return True
+    if link.delivery != "replacement" or link.unit_index >= len(tree.units):
+        return False
+    root = tree.units[link.unit_index].node
+    return (
+        link.route == "shrink"
+        or tag_of(getattr(root, "valid_card", None) or None) != "SelfRef"
+    ) and replacement_event_tag(root) == "Moved"
+
+
+def _back_only_again(card: dict) -> bool:
+    """Whether the card turns over only as its second cast finds it, and is read as
+    its first cast does."""
+    oid, way = split_id(str(card.get("oracle_id") or ""))
+    return way != FROM_THE_YARD and any(
+        map(turns_from_the_yard, phase_records_for(oid))
+    )
+
+
 def _leave_links_at(card: dict, share: terms.Share | None) -> tuple[DeathLink, ...]:
     """:func:`card_leave_links` for one share. A repeatable link of the back
     face of a transforming card (CR 712.2: such a card turns over to its
@@ -8320,7 +8358,13 @@ def _leave_links_at(card: dict, share: terms.Share | None) -> tuple[DeathLink, .
         # a modal spell: phase's card-root modes (CR 700.2), not a rider
         modal = bool(tree.card_modal_mode_descriptions)
         back = back_faces and tree.name != front
-        links = leave_links(tree, share)
+        links = tuple(
+            lk for lk in leave_links(tree, share) if not _leaves_nothing(lk, tree)
+        )
+        if back and _back_only_again(card):
+            # the back face is in play after the second cast alone: its own end is
+            # that cast's
+            links = tuple(lk for lk in links if lk.whose != "self")
         every = modal and sum(
             1 for lk in links if lk.reach == "all" and lk.creature
         ) >= len(tree.card_modal_mode_descriptions)

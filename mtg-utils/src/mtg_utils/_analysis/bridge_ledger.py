@@ -62,7 +62,6 @@ from mtg_utils._analysis._sweep_detectors import NAMED_PERMANENT_REGEX
 from mtg_utils._analysis.signal_base import Signal
 from mtg_utils._card_ir.crosswalk import (
     DAMAGE_EFFECT_TAGS,
-    FACE_DOWN_PUT_TAGS,
     TEAM_BOOST_OR_GRANT_GRANT_KW,
     _filter_type_words,
     aggregate_filter,
@@ -4900,14 +4899,6 @@ def _token_or_put_parked(tree: ConceptTree) -> bool:
     return _parked_says(tree, _PARKED_TOKEN_OR_PUT_RX)
 
 
-# Hide in Plain Sight's "cloak two of them" leaves a destination-less Dig.
-_CLOAK_TWO_RX = re.compile(r"\bcloak two of them\b", re.IGNORECASE)
-
-
-def _no_face_down_put(tree: ConceptTree) -> bool:
-    return not tree.has_typed(*FACE_DOWN_PUT_TAGS)
-
-
 # Venture Forth's "Put that card onto the battlefield" (the land its exile-until
 # finds) leaves no node.
 _VENTURE_FORTH_RX = re.compile(
@@ -5013,24 +5004,6 @@ BRIDGES.update(
                 ),
                 gap=_token_or_put_parked,
                 match=_oracle_match(_PARKED_TOKEN_OR_PUT_RX),
-                subject="put",
-            ),
-            Bridge(
-                bridge_id="cloak_dropped_from_dig",
-                key="permanent_etb",
-                kind="dropped_clause",
-                todo=(
-                    "upstream phase-rs report candidate (Dan posts): Hide in Plain "
-                    "Sight's 'cloak two of them' leaves a destination-less Dig. "
-                    "Retires on the bump that types the cloak"
-                ),
-                census=(
-                    "1 hit / the legal corpus (Hide in Plain Sight), MTGJSON "
-                    "2026-10-17 @ phase v0.104.0, 2026-10-25"
-                ),
-                pins=("Hide in Plain Sight",),
-                gap=_no_face_down_put,
-                match=_oracle_match(_CLOAK_TWO_RX),
                 subject="put",
             ),
             Bridge(
@@ -7007,17 +6980,6 @@ _KEYWORD_BODY_ROWS: tuple[tuple[str, str, str, str, tuple[str, ...], str], ...] 
         ),
         ("Become Anonymous",),
         r"\bthen cloak those cards\b",
-    ),
-    (
-        "cloak_dropped",
-        "ward",
-        "dropped_clause",
-        (
-            "Hide in Plain Sight's 'cloak two of them' (CR 701.58a: a cloaked card "
-            "is a 2/2 creature with ward {2}), typed as a Dig with no destination"
-        ),
-        ("Hide in Plain Sight",),
-        r"\bcloak two of them\b",
     ),
 )
 

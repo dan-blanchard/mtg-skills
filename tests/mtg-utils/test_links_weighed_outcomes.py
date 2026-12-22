@@ -240,16 +240,12 @@ def test_a_search_whose_lands_arrive_in_two_rows_keeps_its_reading():
     _within(mana_made(card, COMMANDER), 3.051, 0.01)  # repinned: hold's level (slice H)
 
 
-def test_a_card_that_moves_itself_reads_no_rows_chance():
+def test_a_card_that_moves_itself_from_the_graveyard_leaves_nothing():
     """Loathsome Troll: "{3}{G}: Roll a d20. Activate only if this card is in
     your graveyard. 1—9 | Put this card on top of your library. 10—19 |
-    Return this card to your hand." A link of the card itself reads the whole
-    card a use and no chance of the use (its conditions are not read
-    either), so its rows keep the best: 0.518 (before the hold's level; repinned after slice H) of your creatures on
-    Commander, as before."""
-    _within(
-        impact(test_card("Loathsome Troll"), COMMANDER, "yours")[0], 0.351, 0.005
-    )  # repinned: hold's level (slice H)
+    Return this card to your hand.": no creature of yours leaves the
+    battlefield."""
+    assert impact(test_card("Loathsome Troll"), COMMANDER, "yours")[0] == 0
 
 
 # ── S5: "otherwise" ───────────────────────────────────────────────────────────

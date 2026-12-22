@@ -65,6 +65,7 @@ from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
     attacking_player_side,
+    controller_side,
     damage_recipient,
     damage_target_names_a_player,
     drawing_players,
@@ -89,6 +90,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     tag_of,
     token_creator_side,
     unit_repeats,
+    waits_for_a_nth_counter,
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
@@ -790,6 +792,18 @@ def _whose(read: _Read, node: object, slot: object) -> str:
     return _as_holder(WHOSE_OF_SIDE[side], read.holder)
 
 
+def _dying_controller(read: _Read, slot: object) -> str | None:
+    """The side of "they" where a trigger watches one side's permanents leave the
+    battlefield and asks that player: the permanent's controller."""
+    node = read.unit.node
+    left = str(getattr(node, "origin", None) or "") == "Battlefield"
+    if tag_of(slot) != "TriggeringPlayer" or not left:
+        return None
+    watched = getattr(node, "valid_card", None)
+    side = controller_side(str(getattr(watched, "controller", None) or ""))
+    return _as_holder(WHOSE_OF_SIDE[side], read.holder) if side else None
+
+
 def _per_player(read: _Read, node: TypedMirrorNode) -> bool:
     return effect_player_reach(read.root, node) in _EVERY
 
@@ -961,7 +975,8 @@ def _step_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
     elif route == "pay":
         paid = _pays_life(getattr(node, "cost", None))
         if paid is not None:
-            whose = _whose(read, node, getattr(node, "payer", None))
+            payer = getattr(node, "payer", None)
+            whose = _dying_controller(read, payer) or _whose(read, node, payer)
             yield _link(
                 read, step, "pay", "PayLife", whose, getattr(paid, "amount", None),
                 surface="resolution",
@@ -1042,7 +1057,17 @@ def _unless_links(read: _Read) -> Iterator[LifeLink]:
     "you may pay [cost] for each age counter on it. If you don't, sacrifice
     it", which phase types as ``unless_pay``), a
     payment its payer may decline; who pays is the shared read of the payer
-    slot."""
+    slot. An ability the card gives another permanent asks that permanent's controller
+    (CR 109.5: its "you"): "Enchanted creature has "... exile this creature unless you
+    pay 2 life"". One of the two happens, and the removal number counts the exile in
+    full, so the payment is no link beside it: where the creature may be yours ("All
+    creatures have ...": Vile Consumption) too."""
+    given = {
+        id(inner)
+        for mod in iter_typed_nodes(read.root)
+        if tag_of(mod) in ("GrantTrigger", "GrantAbility")
+        for inner in iter_typed_nodes(mod)
+    }
     for node in iter_typed_nodes(read.root):
         unless = getattr(node, "unless_pay", MISSING)
         if unless is MISSING or unless is None:
@@ -1051,6 +1076,8 @@ def _unless_links(read: _Read) -> Iterator[LifeLink]:
         if paid is None:
             continue
         whose = _whose(read, node, getattr(unless, "payer", None))
+        if whose == "yours" and id(node) in given:
+            continue
         step = _Step(paid, 0, None, delayed=False)
         cost = unless.cost
         # "for each age counter on it" (a ``PerCounter`` cost): counted
@@ -1339,6 +1366,8 @@ def _tree_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
     held = set(card_blockers(tree))
     out: list[LifeLink] = []
     for index, unit in enumerate(tree.units):
+        if waits_for_a_nth_counter(unit):
+            continue
         key = ability_key(tree, index, unit)
         own = _unit_way(tree, unit).delivery
         rated = drawing_players(unit, controller_is_you=True)

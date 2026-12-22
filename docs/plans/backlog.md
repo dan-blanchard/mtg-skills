@@ -7922,3 +7922,24 @@ from Open)**
   carries no amount); tapped creatures of yours (0.03); shrinks of an opponent's creature by a graveyard
   (Spontaneous Mutation, 0.03: a negative multiple is refused); "Human enters" (Erkenbrand, 0.03); reach's rent
   (Longshot Squad, 0.03).
+
+**Read wrongly without a word: the shapes left** (ADR-0070's amendment of that name, 2026-12-22; BEFORE THE REFIT):
+- "When the Nth counter is put on this" reads as if it always comes: Doom Reigns Supreme, Rewrite History, Robot Domination,
+  Political Triumph, Shang-Chi and the Ten Rings, Midnight Clock, Construct a Cosmic Cube, Claim the Kingdom (HIGH).
+- Counters on a token just made (Retrieve the Esper's second cast, Fractal Tender); a Saga on the back face that a flashback
+  brings (Esper Origins); a spell that copies itself from the graveyard (Sevinne's Reclamation).
+- "Discard unless": never charged where a face-down event excuses it (Oblivious Bookworm, HIGH), always charged where {2} does
+  (Waterbending Lesson, LOW).
+- A copy of a card cast for free (Shiko, Roving Actuator, Reenact the Crime); an extra turn or an emblem beside a counted effect
+  (Emrakul, Tamiyo); a rider beside "choose one" (Zuko, Glorfindel); "+1/+1 for each of its creature types" (Diligent Zookeeper).
+- Typed, read by no number: tokens another player gets (Soul of Emancipation), stun counters on a tapped target (Crashing Wave).
+- No link: Death to Our Enemies' damage, Oblivion's discard. Parked beside a counted line: Unleash the Inferno, Nahiri's Wrath, Unstable Glyphbridge, Mikey & Don.
+
+- Read wrongly, for `misreads-2` (forge-misreads review): counters on what was just made or put (Retrieve the Esper, Fractal
+  Tender, Oviya); "discard unless" (Waterbending Lesson, Oblivious Bookworm); Sevinne's Reclamation's copy on the second cast;
+  Unleash the Inferno's ready row; a rider beside a choice (Glorfindel, Zuko).
+- A face phase has no record for (every aftermath second half; 12 in the played pool) is unread with no word; only Consign //
+  Oblivion has one. A card-level word by that shape would open the other 11.
+- An emblem beside a counted effect in one ability (about 50 pool cards) is silent; only Tamiyo, Field Researcher is open.
+- Evershrike's exile comes after its own return, so it does leave the battlefield (dropped; LOW cost).
+- Bounding Felidar's one count is read two ways (life beside counters).

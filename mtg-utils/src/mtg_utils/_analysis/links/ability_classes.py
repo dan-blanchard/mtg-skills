@@ -465,6 +465,9 @@ COUNTED_ELSEWHERE: dict[str, Elsewhere] = {
     ),
     "N21": Elsewhere("a step or a limit of its own line", "the line it stands in"),
 }
+#: The words of the lines left open by their typed shape (``families.unit_row``), one
+#: a shape: a payoff at the Nth counter, and a copy of a card that may be cast.
+FREE_COPY = "a copy cast for free"
 #: The kind a parked clause's own line carries: read only where a number counts that
 #: line, or games price it (:func:`_with_ledger`).
 OWN_LINE = "N21"
@@ -1889,7 +1892,14 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     front_body = card.get("body") or {}
     bodies = {b["face"]: b for b in (front_body, front_body.get("back") or {}) if b}
     marked: dict[tuple[str, int], tuple[dict, list[ParkedLine]]] = {}
+    out += [
+        Ability(face, -1, D, word, word) for face, word in card.get("open_faces") or ()
+    ]
     for u in face_units:
+        if word := u.get("open"):
+            # a line read wrongly, whatever its links say
+            out.append(Ability(u["face"], u["unit"], D, word, word))
+            continue
         lines = [ln for p in u["parked"] if (ln := _ledger_line(p, rules))]
         parked = [
             p

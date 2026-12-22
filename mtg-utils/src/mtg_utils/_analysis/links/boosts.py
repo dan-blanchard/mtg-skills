@@ -120,6 +120,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     trigger_gates,
     trigger_scope,
     triggers_once_an_object,
+    waits_for_a_nth_counter,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.trees import trees_for
@@ -2308,6 +2309,8 @@ def _tree_read(tree: ConceptTree) -> tuple[tuple[BoostLink, ...], tuple[LeftOut,
     links: list[BoostLink] = []
     gone: list[LeftOut] = []
     for index, unit in enumerate(tree.units):
+        if waits_for_a_nth_counter(unit):
+            continue
         got, left = _unit_links(tree, index, unit)
         got = _with_use_facts(tree, unit, got)
         # the event's count is a boost link's alone: effect events, mill and taps

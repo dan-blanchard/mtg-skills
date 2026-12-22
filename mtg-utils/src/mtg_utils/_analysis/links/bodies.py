@@ -51,10 +51,12 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_predicates,
     has_fixed_count,
     list_field,
+    replacement_event_tag,
     tag_of,
     token_creator_side,
     triggers_once_an_object,
     unit_repeats,
+    waits_for_a_nth_counter,
 )
 from mtg_utils._card_ir.trees import trees_for
 
@@ -416,6 +418,23 @@ def card_body_links(card: dict) -> tuple[BodyLink, ...]:
     return tuple(link for tree in trees_for(dict(card)) for link in body_links(tree))
 
 
+def token_makers(tree: ConceptTree, unit: AbilityUnit) -> tuple[TypedMirrorNode, ...]:
+    """The unit's instructions that make creature tokens of yours, in the built order:
+    one body link each (:func:`body_links`; the coverage rows and the life number line
+    their units up by it). None in a replacement of tokens: "you may instead create that
+    many" makes the tokens that would have been made (CR 614.1a, 614.6), counted where
+    the card that makes them is. None in a payoff at an Nth counter."""
+    if replacement_event_tag(unit.node) == "CreateToken" or waits_for_a_nth_counter(
+        unit
+    ):
+        return ()
+    return tuple(
+        node
+        for _cnode, node in instructions(unit.effects)
+        if makes_creature_tokens(tree, unit, node)
+    )
+
+
 def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
     """The body links of one face (:func:`card_body_links`), built afresh."""
     out: list[BodyLink] = []
@@ -431,9 +450,7 @@ def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
             unit, tree, attacks_again=True
         ) and not triggers_once_an_object(unit)
         use: dict[str, Any] | None = None
-        for _cnode, node in instructions(unit.effects):
-            if not makes_creature_tokens(tree, unit, node):
-                continue
+        for node in token_makers(tree, unit):
             if use is None:
                 use = unit_use_facts(tree, unit)
             facts = _record_facts(tree, unit, node)

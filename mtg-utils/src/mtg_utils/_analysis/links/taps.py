@@ -120,6 +120,8 @@ _DURATIONS: dict[str, str] = {
 _IT: frozenset[str] = frozenset(
     {"ParentTarget", "ParentTargetSlot", "TrackedSet", "TrackedSetFiltered"}
 )
+#: The narrowing of a filter of tapped permanents (``_narrowing``).
+_ALREADY_TAPPED = "Tapped"
 #: phase's counter kind of a stun counter (``reads.counter_kind``).
 _STUN_KIND = "stun"
 #: The sides a filter's controller names (``reads.controller_side``).
@@ -195,6 +197,9 @@ class TapLink:
     #: The bearer it taps is one the same card takes control of (a
     #: ``ChangeController`` modification on the attached object).
     stolen: bool = False
+    #: Stun counters put on tapped creatures beside the unit's own tap, which no
+    #: number counts.
+    already_tapped: bool = False
     #: The tap's ability states a condition (:func:`_stated_condition`).
     conditional: bool = False
     #: The ability unit (``<tree name>|<index>``) and its ability key
@@ -582,13 +587,21 @@ def _kept_links(
                 **facts,
             )
         )
-    if taps:
-        return out
     for node in iter_typed_nodes(unit.node):
         tag = tag_of(node)
         stun = tag == "PutCounter" and counter_kind(node) == _STUN_KIND
         target = tag_of(getattr(node, "target", None))
         # a stun counter on the card itself is its own drawback (out)
+        if taps:
+            # beside a tap of the unit's own, the counters put on a creature that is
+            # tapped already, which the tap's link does not hold
+            obj = getattr(node, "target", None)
+            stun = stun and tag_of(obj) == "Typed"
+            stun = stun and _ALREADY_TAPPED in _object_facts(
+                tree, unit, obj, group=False
+            ).get("narrowed", ())
+            if not stun:
+                continue
         if stun and target not in _IT | {"Ref", "SelfRef"}:
             obj = getattr(node, "target", None)
             facts = (
@@ -604,6 +617,7 @@ def _kept_links(
                     verb=KEEPS_DOWN,
                     kept=fixed_count(getattr(node, "count", None), up_to=False),
                     kept_by=STUN,
+                    already_tapped=bool(taps),
                     **facts,
                 )
             )

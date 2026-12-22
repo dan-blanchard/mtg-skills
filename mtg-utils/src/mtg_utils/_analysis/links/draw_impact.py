@@ -105,6 +105,7 @@ from mtg_utils._analysis.links.outcomes import (
     taken,
     weighed,
 )
+from mtg_utils._card_ir.crosswalk.reads import WAITS_NTH
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import is_land
 
@@ -241,6 +242,12 @@ class Cards(NamedTuple):
         return self.gained - self.taken + quarter * self.filtered
 
 
+def _comes(link: DrawLink) -> bool:
+    """Whether a number may count ``link``: not a payoff at an Nth counter, which
+    waits (``reads.waits_for_a_nth_counter``)."""
+    return WAITS_NTH not in link.unpriced
+
+
 def counted_links(
     card: dict, *, accepts: Callable[[DrawLink], bool] | None = None
 ) -> list[DrawLink]:
@@ -250,7 +257,8 @@ def counted_links(
     return [
         link
         for link in card_draw_links(card)
-        if (gains_cards(link) or selects_cards(link))
+        if _comes(link)
+        and (gains_cards(link) or selects_cards(link))
         and (accepts is None or accepts(link))
     ]
 
@@ -1081,7 +1089,11 @@ class Lost(NamedTuple):
 def lost_links(card: dict) -> list[DrawLink]:
     """The card's ``discard`` links (``draws``: a card a hand loses that no gain of
     its player's carries)."""
-    return [link for link in card_draw_links(card) if link.route == "discard"]
+    return [
+        link
+        for link in card_draw_links(card)
+        if _comes(link) and link.route == "discard"
+    ]
 
 
 def family_links(card: dict) -> list[DrawLink]:
@@ -1091,7 +1103,8 @@ def family_links(card: dict) -> list[DrawLink]:
     return [
         link
         for link in card_draw_links(card)
-        if gains_cards(link) or selects_cards(link) or link.route == "discard"
+        if _comes(link)
+        and (gains_cards(link) or selects_cards(link) or link.route == "discard")
     ]
 
 
