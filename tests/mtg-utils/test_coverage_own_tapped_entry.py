@@ -131,7 +131,7 @@ def test_an_entry_with_counters_stays_open():
 @pytest.mark.parametrize(
     ("name", "entry"),
     [
-        ("Alley Assailant", 1),  # a creature (part 1's P1 C)
+        ("Alley Assailant", 1),  # a creature: its body reads the entry (batch B5)
         ("Karn's Sylex", 2),  # another {T} ability (P1 T/O)
         ("Authority of the Consuls", 1),  # opponents' creatures enter tapped (P2)
         # "{2}, {T}, Sacrifice: Add two mana": a mana ability that asks mana waits a
@@ -149,6 +149,11 @@ def test_a_tapped_entry_no_mana_number_reads_stays_open(name, entry):
         assert _ability(name, name, entry).cls == cv.A
         return
     assert not u["links"]
+    if name == "Alley Assailant":
+        # covered by the creature body's number (half its first turn's rent, as it
+        # cannot block on the next turn), still not the mana number's
+        assert _ability(name, name, entry).cls == cv.A
+        return
     assert _ability(name, name, entry).group == "replacement:SetTapState"
 
 
