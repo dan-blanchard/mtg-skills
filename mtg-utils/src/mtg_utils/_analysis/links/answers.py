@@ -48,6 +48,12 @@ NO_ROW = "a kind of effect no row of the table names"
 #: A clause phase left out of a line a number counts.
 NO_QUANTITY = "a count the parser could not read"
 NO_CONDITION = "a condition the parser could not read"
+#: A creature token whose size nobody reads, the words of its "token body" link: the
+#: count of tokens alone does not answer for it (G592 (2): the refit reads the points
+#: in place of the count, G587).
+NO_SIZE = "a token whose size no count of the board gives: unread"
+TOKEN_BODY = "token body"
+_TOKENS = frozenset({"Token", "CopyTokenOf"})
 _CITES = re.compile(r"\s*\((?:CR|G\d|digital)[^)]*\)")
 
 
@@ -109,7 +115,7 @@ def _row(name: str) -> Mapping[str, Any] | None:
 
 def said(name: str) -> str:
     """The effect ``name`` in plain words."""
-    if name in (NO_QUANTITY, NO_CONDITION):
+    if name in (NO_QUANTITY, NO_CONDITION, NO_SIZE):
         return name
     own = table()["in"].get(name)
     if own is not None:
@@ -155,8 +161,22 @@ def unanswered(
 ) -> tuple[str, ...]:
     """The effects of ``names`` nobody answers for, of a line with the link rows
     ``links`` (``families.LINK``); ``spent``: another ability of the card spends the
-    counters or the energy it makes."""
-    return tuple(n for n in names if not _answered(n, links, spent=spent))
+    counters or the energy it makes. A creature token whose size the "token body"
+    family gives a word and no link of it points is :data:`NO_SIZE`, whoever counts
+    it."""
+    bodies = [lk for lk in links if lk["family"] == TOKEN_BODY]
+    unread = any(lk["why"] == NO_SIZE for lk in bodies) and not any(
+        lk["state"] == "sized" for lk in bodies
+    )
+    out = (
+        NO_SIZE
+        if unread and n in _TOKENS
+        else None
+        if _answered(n, links, spent=spent)
+        else n
+        for n in names
+    )
+    return tuple(dict.fromkeys(filter(None, out)))
 
 
 def _step(name: str) -> bool:
@@ -187,7 +207,9 @@ __all__ = [
     "NO_CONDITION",
     "NO_QUANTITY",
     "NO_ROW",
+    "NO_SIZE",
     "SPENT",
+    "TOKEN_BODY",
     "beside_learned",
     "said",
     "typed",

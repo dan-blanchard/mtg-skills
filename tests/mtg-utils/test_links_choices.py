@@ -117,7 +117,8 @@ def test_an_options_figures_are_no_other_options() -> None:
     charm = _options("Mardu Charm", im.LIMITED)
     assert charm[None] == {}
     families = [{k.partition("/")[0] for k in charm["modes", i]} for i in range(3)]
-    assert families == [{"removal"}, {"tokens", "boosts"}, {"card draw"}]
+    tokens = {"tokens", "boosts", "creature tokens' bodies"}
+    assert families == [{"removal"}, tokens, {"card draw"}]
     ghast = _options("Shambling Ghast", im.LIMITED)
     assert set(ghast[None]) == {"creature body/yours"}
     assert not any("creature body" in k for i in (0, 1) for k in ghast["0", i])

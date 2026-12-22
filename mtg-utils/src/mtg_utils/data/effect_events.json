@@ -208,7 +208,7 @@
     "CollectEvidence": {"by": [], "said": "a step of its own line"},
     "Conjure": {"by": ["draw", "body"], "said": "a card conjured"},
     "Connive": {"by": ["draw:Connive"], "said": "a connive"},
-    "CopyTokenOf": {"by": ["body"], "said": "a token that copies a permanent"},
+    "CopyTokenOf": {"by": ["body", "token body"], "said": "a token that copies a permanent"},
     "Counter": {"by": ["countering"], "said": "a spell countered"},
     "CounterAll": {"by": ["countering"], "said": "a spell countered"},
     "CreateDamageReplacement": {"by": ["protection:prevent_damage", "protection:life_floor", "life"], "said": "damage prevented or replaced"},

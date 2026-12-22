@@ -4776,7 +4776,12 @@ def body_chance(body: BodyLink, board: Board) -> float:
     )
 
 
-def body_worth(card: dict, body: BodyLink, board: Board) -> float:
+def body_worth(
+    card: dict,
+    body: BodyLink,
+    board: Board,
+    price: Callable[[int], float] | None = None,
+) -> float:
     """The tokens one of ``card``'s body links makes over a game: each route
     of a use (:func:`wait_routes`) at its weight. A link that carries "a
     condition" (``BodyLink.unpriced``) reads the condition value, and on a
@@ -4784,10 +4789,23 @@ def body_worth(card: dict, body: BodyLink, board: Board) -> float:
     count's own stated rate, with NO one-use cap: the owner's ruling of
     2026-12-09, "Condition value, no one-use cap", which departs for the
     token count only from the count-once ceiling the removal, mana and
-    card-draw numbers keep (G55)."""
+    card-draw numbers keep (G55). With ``price``, what one token made on an own turn
+    is worth, each at the turn it is made (``token_body_impact``): the uses are the
+    count's own."""
     return (body.count or 1) * sum(
-        weight * worth for weight, worth in _body_routes(card, body, board)
+        weight * worth for weight, worth in _body_routes(card, body, board, price)
     )
+
+
+def _mean_price(
+    profile: Sequence[tuple[int, float]], price: Callable[[int], float] | None
+) -> float:
+    """What a token of ``profile`` is worth on average over the turns it is made on, 1
+    with no ``price`` (the count)."""
+    if price is None:
+        return 1.0
+    whole = sum(count for _turn, count in profile)
+    return sum(count * price(turn) for turn, count in profile) / whole if whole else 0.0
 
 
 def body_readings(
@@ -4822,18 +4840,24 @@ class _Given(NamedTuple):
     spends: tuple[tuple[str, int], ...] = ()
 
 
-def _body_routes(card: dict, body: BodyLink, board: Board) -> list[tuple[float, float]]:
+def _body_routes(
+    card: dict,
+    body: BodyLink,
+    board: Board,
+    price: Callable[[int], float] | None = None,
+) -> list[tuple[float, float]]:
     """Each route of a use of ``body`` (:func:`wait_routes`): its weight and
     its uses at their chance, per token: a link that carries "a condition"
     read repeating at its stated rate where it repeats (:func:`repeat_reading`
     with ``stated``: the condition value kept or added), never capped at one
-    use (the owner's ruling of 2026-12-09)."""
+    use (the owner's ruling of 2026-12-09); ``price`` as :func:`body_worth`'s."""
     mana_value = float(card.get("cmc") or 0)
     stays = stays_as(card)
 
     def made(read: BodyLink) -> float:
         if on_its_leaving(read, stays):
-            return sum(share for _turn, share in leave_turns(mana_value, board, stays))
+            left = leave_turns(mana_value, board, stays)
+            return sum(share for _turn, share in left) * _mean_price(left, price)
         wait, arrival_share = sick_wait(read, board)
         # a link read as it is repeats only with no word on it; one that
         # carries "a condition" repeats through its repeating reading
@@ -4902,20 +4926,24 @@ def _body_routes(card: dict, body: BodyLink, board: Board) -> list[tuple[float, 
         # equip mana as the turn the first carrier can come (the other
         # numbers' ``start``, which reads a one-mana Equipment as a two-mana
         # card: not copied)
-        return turns * paced(
-            sum(count for _turn, count in profile),
-            _Given(
-                read.sacrifices,
-                counter_uses=read.counter_uses,
-                hosted=read.hosted,
-                spends=read.spends,
-            ),
-            paid,
-            board,
-            repeatable=repeatable,
-            start=paid,
-            stays=stays,
-            profile=profile,
+        return (
+            turns
+            * _mean_price(profile, price)
+            * paced(
+                sum(count for _turn, count in profile),
+                _Given(
+                    read.sacrifices,
+                    counter_uses=read.counter_uses,
+                    hosted=read.hosted,
+                    spends=read.spends,
+                ),
+                paid,
+                board,
+                repeatable=repeatable,
+                start=paid,
+                stays=stays,
+                profile=profile,
+            )
         )
 
     def worth(read: BodyLink) -> float:

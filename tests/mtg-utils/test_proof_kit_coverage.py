@@ -150,7 +150,7 @@ def test_the_registry_is_one_row_a_family():
     names = [f.name for f in w.FAMILIES]
     assert names == [
         "leave", "draw", "mana", "body", "life", "countering", "enters", "cost", "boost",
-        "graveyard", "protection", "taps", "made body", "mill", "locks",
+        "graveyard", "protection", "taps", "token body", "made body", "mill", "locks",
         "taken",
         "effect_events",
     ]  # fmt: skip

@@ -2341,6 +2341,54 @@
    "why": "+1/+1 counters put on the token the same ability just made (Additive Evolution's 0/0 Fractal with three; CR 122.1a, 122.6): the band step of the body's rent from the token's printed size to its size with them, over its stay from the turn it is made, the counters placed beside it. The token count already says one token made, of no size. Low: a 0/0 is read at the lowest band, where without the counters it would die (CR 704.5f); an X or a counted number stays open with its word",
    "decision": "61, 74, 75, 88",
    "example": "Additive Evolution"
+  },
+  {
+   "id": "TK.1",
+   "word": "token_body_impact.SIZED",
+   "family": "token body",
+   "formula": "a token's body",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the board's own rents and the token's printed size"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a creature token made on a turn is worth the rents of a card's body of its size, keywords and evasion over its own stay, at the turns and chances the count gives its uses. High: a 1/1 reads the small band, whose bodies are mostly 2/2; a token that can't block keeps its whole rent",
+   "decision": "G576, 74, 75, 88",
+   "example": "Resolute Reinforcements"
+  },
+  {
+   "id": "TK.2",
+   "word": "token_body_impact.COPIED",
+   "family": "token body",
+   "formula": "a copy's body",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the creatures an average deck has out that turn"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a token copying a permanent chosen on the battlefield (CR 707.2) is an average creature of yours that turn. Low: its player copies the best one, and what the copy does as it enters is unread; high where no creature is there to copy",
+   "decision": "G576, 74, 75, 88",
+   "example": "Relm's Sketching"
+  },
+  {
+   "id": "TK.3",
+   "word": "token_body_impact.OWN_BOOST",
+   "family": "token body",
+   "formula": "a token's own boost",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the abilities' own measured use rate, or the event's counted rate"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a token's own one-turn raise read as a card's ability is: a {T} one at the measured rate of its kind from the turn after it is made (CR 302.6), a triggered one at its event's counted rate, half a round each. High: the attack a tapped token gives up is read only as far as the rate holds it",
+   "decision": "G576, 74, 75, 88",
+   "example": "Prickly Pair"
   }
  ]
 }

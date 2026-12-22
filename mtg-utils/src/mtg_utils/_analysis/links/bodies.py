@@ -10,7 +10,7 @@ the token count does not read yet back to none). Facts, never a verdict.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
@@ -437,8 +437,18 @@ def token_makers(tree: ConceptTree, unit: AbilityUnit) -> tuple[TypedMirrorNode,
 
 def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
     """The body links of one face (:func:`card_body_links`), built afresh."""
-    out: list[BodyLink] = []
-    for unit in tree.units:
+    return tuple(link for _index, _node, link in links_of(tree, token_makers))
+
+
+def links_of(
+    tree: ConceptTree,
+    makers: Callable[[ConceptTree, AbilityUnit], tuple[TypedMirrorNode, ...]],
+) -> tuple[tuple[int, TypedMirrorNode, BodyLink], ...]:
+    """(the unit's index, the instruction, its link) for each instruction ``makers``
+    names in one face: the token count's (:func:`token_makers`), or another reading's
+    of the same facts (``token_bodies``)."""
+    out: list[tuple[int, TypedMirrorNode, BodyLink]] = []
+    for index, unit in enumerate(tree.units):
         delivery = unit_delivery(unit, tree)
         paid = ability_cost(tree, unit) if delivery == "activated" else AbilityCost()
         event = event_facts(tree, unit)
@@ -450,7 +460,7 @@ def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
             unit, tree, attacks_again=True
         ) and not triggers_once_an_object(unit)
         use: dict[str, Any] | None = None
-        for node in token_makers(tree, unit):
+        for node in makers(tree, unit):
             if use is None:
                 use = unit_use_facts(tree, unit)
             facts = _record_facts(tree, unit, node)
@@ -481,51 +491,50 @@ def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
                 "each",
                 "opponents",
             ) and _held_once_a_round(tree, unit, node, count_asks)
-            out.append(
-                BodyLink(
-                    card=tree.name,
-                    count=(
-                        amount_factor(node, "count")
-                        if has_fixed_count(node, "count")
-                        else None
-                    ),
-                    delivery=delivery,
-                    # a use that ends the card goes off once, as a removal
-                    # link of the same instruction does
-                    # (``deaths.goes_once_with_its_card``)
-                    repeatable=repeats
-                    and not goes_once_with_its_card(
-                        tree, unit, node, tied=bool(facts["conditional"])
-                    ),
-                    mana=(
-                        ability_mana(getattr(unit.node, "cost", None))
-                        if delivery == "activated"
-                        else None
-                    ),
-                    **paid._asdict(),
-                    step=str(event.get("step", "")),
-                    turns=str(event.get("turns", "")),
-                    landfall=bool(event.get("landfall", False)),
-                    rate_event=str(event.get("rate_event", "")),
-                    sick=bool(event.get("sick", False)),
-                    skip_wait=str(event.get("skip_wait", "")),
-                    combat=str(event.get("combat", "")),
-                    # the token count reads no skipped untap, so an
-                    # exerting ability keeps exert as another cost
-                    # (``deaths.ability_use_kind``; the backlog)
-                    use_kind=(
-                        ability_use_kind(tree, unit, exert_is_cost=True)
-                        if untapped_by(tree, unit) == EXERTED
-                        else str(event.get("use_kind", ""))
-                    ),
-                    graveyard=bool(event.get("graveyard", False)),
-                    chapter=cast("int", event.get("chapter", 0)),
-                    count_asks=count_asks,
-                    read_ahead="ReadAhead" in tree.card_keywords,
-                    option=option_of(tree, unit, node=node),
-                    **facts,
-                )
+            link = BodyLink(
+                card=tree.name,
+                count=(
+                    amount_factor(node, "count")
+                    if has_fixed_count(node, "count")
+                    else None
+                ),
+                delivery=delivery,
+                # a use that ends the card goes off once, as a removal
+                # link of the same instruction does
+                # (``deaths.goes_once_with_its_card``)
+                repeatable=repeats
+                and not goes_once_with_its_card(
+                    tree, unit, node, tied=bool(facts["conditional"])
+                ),
+                mana=(
+                    ability_mana(getattr(unit.node, "cost", None))
+                    if delivery == "activated"
+                    else None
+                ),
+                **paid._asdict(),
+                step=str(event.get("step", "")),
+                turns=str(event.get("turns", "")),
+                landfall=bool(event.get("landfall", False)),
+                rate_event=str(event.get("rate_event", "")),
+                sick=bool(event.get("sick", False)),
+                skip_wait=str(event.get("skip_wait", "")),
+                combat=str(event.get("combat", "")),
+                # the token count reads no skipped untap, so an
+                # exerting ability keeps exert as another cost
+                # (``deaths.ability_use_kind``; the backlog)
+                use_kind=(
+                    ability_use_kind(tree, unit, exert_is_cost=True)
+                    if untapped_by(tree, unit) == EXERTED
+                    else str(event.get("use_kind", ""))
+                ),
+                graveyard=bool(event.get("graveyard", False)),
+                chapter=cast("int", event.get("chapter", 0)),
+                count_asks=count_asks,
+                read_ahead="ReadAhead" in tree.card_keywords,
+                option=option_of(tree, unit, node=node),
+                **facts,
             )
+            out.append((index, node, link))
     return tuple(out)
 
 

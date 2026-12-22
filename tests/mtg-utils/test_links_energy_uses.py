@@ -35,7 +35,9 @@ def _family(name):
 
 
 def _value(name, unit, board):
-    return sum(lk["value"] or 0.0 for lk in _links(name, unit, board))
+    # a made token's points are another unit, never summed with the count
+    links = _links(name, unit, board)
+    return sum(lk["value"] or 0.0 for lk in links if lk["family"] != "token body")
 
 
 def test_the_file_is_the_counts_own():
@@ -62,6 +64,7 @@ def test_the_known_answers_a_turn_out(name, asked, a_turn):
     assert paid / sum(cell["copies"]) == pytest.approx(a_turn, abs=0.0006)
 
 
+# invariant: the count's and the boosts' figures, a made token's points apart
 @pytest.mark.parametrize(
     ("name", "unit", "limited", "brawl"),
     [
@@ -79,6 +82,7 @@ def test_a_trigger_that_asks_energy_reads_the_uses_paid(name, unit, limited, bra
     assert qp.QUICK not in {p.status for p in parts}
 
 
+# invariant: the count's and the boosts' figures, a made token's points apart
 @pytest.mark.parametrize(
     ("name", "unit", "limited", "brawl"),
     [
@@ -158,6 +162,7 @@ def test_a_choice_of_two_reads_the_better_never_the_sum():
     assert ab.ability_boosts(card, LIMITED).yours == pytest.approx(max(options))
 
 
+# invariant: the count's and the boosts' figures, a made token's points apart
 def test_energy_from_combat_damage_comes_as_its_hits_do():
     # six energy, three a hit: two hits, late (0.80 cards when read as free)
     assert _value("Peema Trailblazer", 0, LIMITED) - _boost("Peema Trailblazer") > 0.01
@@ -172,6 +177,7 @@ def _boost(name):
     )
 
 
+# invariant: the count's and the boosts' figures, a made token's points apart
 @pytest.mark.parametrize(
     ("name", "counters", "low", "high"),
     # .162 counters a copy seen on a 3-mana flier that is out 1.4 turns more, .215 on

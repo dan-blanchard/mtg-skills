@@ -173,6 +173,7 @@ _YOURS = "yours"
 _SIDES = frozenset({_YOURS, "either"})
 _FIXED = "fixed"
 _BOOST = "boost"
+_TOKEN_BODY = "token body"
 _LEAVE = "leave"
 _SPLIT = "split"
 #: The pooled rows a band or group reads only where its own is thin.
@@ -320,7 +321,8 @@ def other_families(card: dict, faces: frozenset[str], unit: str = "") -> frozens
     return frozenset(
         fam.name
         for fam in families.FAMILIES
-        if fam.name != _BOOST
+        # a made token's body is the same effect as its count (``body``)
+        if fam.name not in (_BOOST, _TOKEN_BODY)
         for side in fam.sides
         if any(
             getattr(lk, "card", None) in faces

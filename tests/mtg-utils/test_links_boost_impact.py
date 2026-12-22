@@ -208,6 +208,7 @@ def test_nothing_reads_the_number():
     # read by nothing on that path)
     # the coverage classes read this module's WORDS, never a figure (the quick pass's Q0)
     # the trick number reads its narrowed-pick word (the quick pass's Q2 fix round)
+    # a made token's body and own boost (rows TK.1 to TK.3)
     assert readers == [
         "_analysis/links/ability_boost_impact.py",
         "_analysis/links/ability_classes.py",
@@ -225,6 +226,7 @@ def test_nothing_reads_the_number():
         # whom an ability's save reaches (batch B9)
         "_analysis/links/save_impact.py",
         "_analysis/links/takes_impact.py",
+        "_analysis/links/token_body_impact.py",
         "_analysis/links/trick_impact.py",
     ]
 

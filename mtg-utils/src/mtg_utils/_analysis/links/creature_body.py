@@ -301,17 +301,17 @@ def _back_tree(card: dict) -> ConceptTree | None:
 def card_body(card: dict) -> CreatureBody:
     """The body of ``card``'s front face (:class:`CreatureBody`): a creature's, a
     Vehicle's with crew, a Spacecraft's at its station tier."""
-    return _body_of(card, _front_tree(card))
+    return body_of(card, _front_tree(card))
 
 
 @card_read("back_body")
 def back_body(card: dict) -> CreatureBody:
     """The body of ``card``'s second face, by the front's own reads; what turns the
     card to it, and when, is ``links.back_face``'s."""
-    return _body_of(card, _back_tree(card))
+    return body_of(card, _back_tree(card))
 
 
-def _body_of(card: dict, tree: ConceptTree | None) -> CreatureBody:
+def body_of(card: dict, tree: ConceptTree | None) -> CreatureBody:
     """The body one face of ``card`` prints."""
     if tree is None:
         return CreatureBody(unread=NO_TREES)

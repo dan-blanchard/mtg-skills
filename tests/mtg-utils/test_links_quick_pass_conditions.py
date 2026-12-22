@@ -46,6 +46,7 @@ ROW_CLASSES: dict[str, type | None] = {
     "leave": DeathLink,
     "enters": None,
     "made body": None,
+    "token body": None,
     "presence": None,
     "locks": None,
     "taken": None,

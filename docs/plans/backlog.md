@@ -8000,3 +8000,17 @@ from Open)**
   Colossus); a condition lost (Multiple Choice's "If X is 1", Sorin of House Markov); a permission read as a cast
   (Final-Word Phantom).
 - Shatterskull Charger's self-return is unsized until the kicked share is on the line.
+- **What a made token can do, left open (`made-tokens-2`)**: a creature suspected (CR 701.60a: Person of Interest, Reasonable Doubt; 0.10% of limited's play), an X or counted number of tokens read as one, a token whose size is counted, a copy's own enters abilities, `read_cards.py` calling suspect an ability word.
+
+## From slice `made-tokens-2`
+
+- **`token-counts`, a scored slice of its own, BEFORE THE REFIT** (the coordinator's G592 (3); the tuner reads the
+  count): an X or counted number of tokens is read as one (64 cards, .44% of play: Form a Posse reads 6.2 points where
+  18.3 is right); a repeating maker under a condition nobody counts makes one seven turns in ten (Resplendent Angel 35
+  points, The Book of Exalted Deeds 27, Grist 32; also Ocelot Pride, Rith, Griffin Aerie, Sylvan Scavenging): take the
+  counted chance (`having.py`) where a file has one. With them: a walker behind an uncounted turning reads its back
+  face as the front's (Grist, Ajani, Nacatl Pariah) and is to be unsized; an ultimate's turn (Elspeth Resplendent,
+  slice `walkers`); an eleven-drop on the seven-drop's row (Worldspine Wurm).
+- **Made tokens, before the refit:** a token whose size no count gives reads 0 points and its line is open (Miming
+  Slime and 18 more, .18% of play): size them. Two copies with haste that carry their own "sacrifice this token"
+  (Electroduplicate, Chandra, Flameshaper) still read as staying.

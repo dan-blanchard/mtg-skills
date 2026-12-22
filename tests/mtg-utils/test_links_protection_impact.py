@@ -290,6 +290,7 @@ def test_nothing_reads_the_number():
     )
     # the one-shot saves (slice P3a) read its first-order worth; the coverage classes
     # read this module's WORDS, never a figure (the quick pass's Q0)
+    # a made token's body and own boost (rows TK.1 to TK.3)
     assert readers == [
         "_analysis/links/ability_classes.py",
         "_analysis/links/arriving_bodies.py",
@@ -299,6 +300,7 @@ def test_nothing_reads_the_number():
         "_analysis/links/lock_impact.py",
         "_analysis/links/save_impact.py",
         "_analysis/links/takes_impact.py",
+        "_analysis/links/token_body_impact.py",
     ]
 
 

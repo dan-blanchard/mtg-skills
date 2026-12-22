@@ -133,6 +133,8 @@ from mtg_utils._analysis.links import takes as tks
 from mtg_utils._analysis.links import takes_impact as tki
 from mtg_utils._analysis.links import tap_impact as ta
 from mtg_utils._analysis.links import taps as tp
+from mtg_utils._analysis.links import token_bodies as tkb
+from mtg_utils._analysis.links import token_body_impact as tbi
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links import uncounterable_impact as uk
 from mtg_utils._analysis.links import waits as wt
@@ -153,6 +155,7 @@ from mtg_utils._analysis.links.mill import MillLink
 from mtg_utils._analysis.links.protection import ProtectionLink
 from mtg_utils._analysis.links.supplies import Refill
 from mtg_utils._analysis.links.taps import TapLink
+from mtg_utils._analysis.links.token_bodies import TokenBodyLink
 from mtg_utils._analysis.links.ways import (
     Given,
     Price,
@@ -1881,6 +1884,28 @@ def _made_body_value(
     return value
 
 
+def _token_body_value(
+    card: dict, link: TokenBodyLink, _side: str | None, board: Board, note: Note
+) -> float:
+    """What a link's creature tokens are worth, in points (quick pass)."""
+    value = tbi.link_value(card, link, board)
+    if value:
+        note(QUICK)
+    return value
+
+
+def _token_body_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """The creature tokens' bodies and their own boosts, beside their count."""
+    got = tbi.token_bodies(card, board)
+    status = QUICK if got.rows else None
+    return (
+        Figure("yours", got.body, WIN_POINTS, status, (*got.rows, *got.left)),
+        Figure("their own boosts", got.boost, WIN_POINTS, status),
+    )
+
+
 def _made_body_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
@@ -2332,6 +2357,21 @@ FAMILIES: tuple[Family, ...] = (
                 else ()
             ),
         ),
+    ),
+    Family(
+        "token body",
+        units=(WIN_POINTS,),
+        label="creature tokens' bodies",
+        built=lambda card, _side: tkb.card_token_body_links(card),
+        # every token maker is counted: a body of a known size, or a copy's average
+        # creature, sized (quick pass); one of an unread size 0 with its word
+        counted=lambda card, _side: tkb.card_token_body_links(card),
+        value=_token_body_value,
+        status=lambda name, _link, _board: name,
+        why=tbi.zero_word,
+        unit=lambda link: link.unit,
+        read=_token_body_read,
+        folds=lambda link: ("Pump",) if any(map(tbi.reads_boost, link.boosts)) else (),
     ),
     Family(
         "made body",
