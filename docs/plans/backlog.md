@@ -12,18 +12,22 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 - **One of the exiled cards: what the slice left** (2026-12-21; ADR-0070's amendment "one of the exiled
   cards"; the census `~/mtg/tuner-work/cause-graph/impact/one-of-exiled/planner/`). (a) A LOOK THAT KEEPS NONE
   before a cast or an exile reads 0 cards gained and every card seen as filtered, where its text lets one be
-  cast: phase writes the `Dig` with `keep_count: 0` and `draws._play_link` takes it as the amount (11 played
-  cards, 0.084% of the Commander and Brawl pool's nonland play weight, 0.046% of limited's: Cosmic Cube,
+  cast: phase writes the `Dig` with `keep_count: 0` and `draws._play_link` takes it as the amount (13 played
+  cards, 0.088% of the Commander and Brawl pool's nonland play weight, 0.051% of limited's: Cosmic Cube,
   Planetarium of Wan Shi Tong, Gwenom, Remorseless, Svella, Ice Shaper, Xanathar, Guild Kingpin, Make Your Own
-  Luck, Vivien, Champion of the Wilds, Feral Encounter, Aetherworks Marvel, The Belligerent, Ziatora's Envoy):
-  too low by 0.5 a use (one card at 0.75 less its filtered quarter; 0.25 for a play this turn). (b) "ANY
+  Luck, Vivien, Champion of the Wilds, Feral Encounter, Aetherworks Marvel, The Belligerent, Ziatora's Envoy,
+  Nahiri's Warcrafting, Kiora, Sovereign of the Deep): too low by 0.5 a use (one card at 0.75 less its filtered
+  quarter; 0.25 for a play this turn); the last two look at X cards, filter nothing and are too low by the whole
+  window share (0.5 and 0.75). (b) "ANY
   NUMBER" of the exiled cards under a filter or a limit reads them all: Chandra, Dressed to Kill's -7 (red
   spells), Apex of Power and Meeting of the Five (spells), Captain Benjamin Sisko (a mana value). (c) Emergent
   Ultimatum's "the other cards" (up to two) reads one; Abstract Performance's "put the rest into your hand"
   reads its four cards at the free window's 0.75, the three put into the hand among them. (d) A cost that
   discards beside a pick among exiled cards (Magmatic Channeler) filters the cards seen, not the discard too.
   (e) An exile whose cast names its cards by a filter with no zone (Herald of Amity's "You may cast an Aura
-  spell from among them") still builds no play link.
+  spell from among them") still builds no play link. (f) Tezzeret's Reckoning exiles THREE random cards and lets
+  one be played, but phase's `ChangeZone` from the library carries no count: it reads one card and filters
+  nothing, 0.557 on limited where every other pick's reading gives 0.929.
 
 - **Plan value, the sides: what slice 3 left** (2026-12-20; ADR-0073's amendment "a plan part carries its side"; the census `~/mtg/tuner-work/cause-graph/impact/wait-sides/planner/wait-census-head.txt`). A plan part is one family, side and unit; an `any` wait is read on your side (casts: 7 cards sized, 0.03% of nonland play weight; deaths: 20, 0.21%; recounted after the fix round, `impact/wait-sides/planner/wait-census-fix.txt`). LEFT: (a) the opponents' side of an `any` wait: their casts are not the deck's choice, and the deck's own removal of their creatures fires an `any` death wait (Vein Ripper, Blood Artist) that is unread (the word "unread: the opponents' side ..."); (b) a payoff that acts on the player who set it off (phase's `TriggeringPlayer`: Roiling Vortex, Oppression, Scytheclaw Raptor, Cemetery Gatekeeper, Rug of Smothering, Gonti, Standstill, Vengeance Mission) keeps its family's reading of "that player" as every player (life `everyone`: Vengeance Mission's -1.07 feeds plan value as `life/everyone` -0.45; a discard's both parts), where your firings act on you alone; Standstill ("each of that player's opponents draws three cards") reads as `draw/yours` (-0.10) though on your side your casts make your opponents draw, and it fires once; (c) a family whose link value is the largest of parts in DIFFERENT UNITS still gives one part in its first unit: leave (creatures, noncreature permanents, blinks, re-uses), boost (points, counters, a trick's three), enters (arrivals, presence), taps, locks, protection: a unit split by the same `Family.parts`; (d) any player's sacrifices (7 cards, 0.02%) stay unsized: their own average is the stated `event_rate`; (e) the opponents' casts on your turn (`theirs/other`, a floor) and yours on theirs (`yours/other`) are read by neither side's average; (f) the opponents' deaths are `Board.your_deaths` read as any player's (stated symmetry), not measured. (g) an intervening "if" on a `yours` wait is unread (22 sized links, 0.12% of play weight: the same gap the `any` waits now answer with "unsized: the trigger's condition is unread", CR 603.4); Cemetery Gatekeeper's "if it shares a card type with the exiled card" escapes `deaths._condition_blockers`, so its condition is read by no fact yet.
 - **Plan value, the deaths: what slice 2 left** (2026-12-20; ADR-0073's amendment "the payoff waits: deaths"; the census `~/mtg/tuner-work/cause-graph/impact/wait-deaths/planner/wait-census.txt`). Of 687 played nonland cards with a death or leave wait, 83 are sized (0.83% of nonland play weight; recounted after the fix round, `impact/wait-deaths/census-fix.txt`). LEFT: (a) the card's own death ("When this creature dies": 354 cards, 2.86%): a sacrifice outlet feeds it (fodder), but which creature an outlet takes is unread; (b) the opponents' creatures (34, 0.34%): the deck's removal feeds them, and the average deck's kills of the opponents' creatures have no input; (c) a narrowed kind (subtype, colour, tokens alone, a noncreature permanent dying: 97, 0.50%) and a wait on the creature the card is attached to (Skullclamp: 11, 0.06%); (d) the payoff's unit sized by no family (25, 0.16%) and per-turn limits (15, 0.08%); (e) the deaths anyway are scaled by creature CASTS: tokens a deck makes widen them and are unread (a token maker supplies no death), and the deck's caused deaths have no cap by the creatures there are (the prototype's room); (f) the average deck's own sacrifices are inside `Board.your_deaths` and counted again where this deck sacrifices (a small positive bias, unmeasured); (g) a kill spell aimed at your own is read as aimed at the opponents' (the work order's odd offer 2); (i) a sacrifice wait's average is the stated `Board.event_rate` its own number reads (0.5 a turn), far above what decks sacrifice: its plan part nets the own number's over-read back; (j) a "one or more" wait (`WaitLink.batched`: Vengeful Townsfolk, The Skullspore Nexus, Scavenger's Talent) is unsized with its word: it needs a per-group rate, not the per-death average; (k) a kill spell with a picked player (an edict at a target or chosen player) feeds no wait of yours (offer 2's reading), though an edict at yourself is possible; (l) on Brawl and Commander the deaths anyway's denominator is limited's average deck (`own_casts`) against a 100-card deck with the commander on curve (R 3.10 at turn 2 to 0.74 at turn 14 for 30 two-drops and a 3-drop commander): it needs the board's own average creature casts.
@@ -3738,8 +3742,7 @@ labels: the link gaps the census found", 2026-12-13; census
   cast (Party Thrasher, Ral and the Implicit Maze's chapter II, The Infamous Cruelclaw's
   alternative cost), is priced as a cost (`spends`) but is not counted as a card taken
   (`DrawLink.discards` 0). An activation cost's discard is counted (`draws._cost_discard`),
-  and so is a together discard (Akki Ronin, `discards` 1). Party Thrasher's play also reads
-  both exiled cards (amount 2) where the text plays the one chosen. Card draw only. (m)
+  and so is a together discard (Akki Ronin, `discards` 1). Card draw only. (m)
   `Decider.aligned` for another player's "may" reads the side the instruction's player
   slot names since record fixes, part seven, fix 4 (`terms._Builder._gains_for`: Bane,
   Lord of Darkness's "target opponent may have you draw a card" False, as Shakedown
@@ -4723,8 +4726,7 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   wheel"); discards missed
   (Breakthrough); Careful Consideration's "instead that player draws" (`ParentTarget`) read
   as a player the parse gives no side, so its instead arm counts nothing; "up to N" read as
-  N (26 cards with N of three or more; Atraxa, Grand Unifier at eight); a play's amount read
-  as the cards exiled, not the cards it lets you cast (Chandra, Hope's Beacon's five);
+  N (26 cards with N of three or more; Atraxa, Grand Unifier at eight);
   conditions near impossible read at the one condition value 0.70 (Fiery Gambit's three flips,
   Heaven Sent's "an opponent has 0 or less life", Tallyman of Nurgle's seven deaths) or
   dropped (Stillness in Motion, Sab-Sunen); Jace, Memory Adept's twenty-card ultimate read as

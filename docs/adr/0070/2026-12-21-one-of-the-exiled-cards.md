@@ -113,11 +113,14 @@ Brawl (`planner/hand.py`, `hand-main.txt`, `hand-new.txt`):
 ### Left out
 
 - A look that keeps none before a cast ("look at the top six cards of your library. You may cast a
-  spell from among them": Cosmic Cube, Svella, Ice Shaper, Aetherworks Marvel; 11 played cards) reads
-  NO card gained and all of them filtered: the other way round, too low. The backlog.
+  spell from among them": Cosmic Cube, Svella, Ice Shaper, Aetherworks Marvel; 13 played cards) reads
+  NO card gained and all of them filtered (nothing filtered for the two that look at X cards, Nahiri's
+  Warcrafting and Kiora, Sovereign of the Deep): the other way round, too low. The backlog.
 - "Any number of" the exiled cards under a filter or a limit (Chandra, Dressed to Kill's red spells;
   Captain Benjamin Sisko) still reads every card exiled: the filter's share is read by nothing.
 - Emergent Ultimatum's "the other cards" (up to two) reads one.
+- Tezzeret's Reckoning exiles three random cards and lets one be played; phase drops the count, so its other
+  two cards are not filtered: 0.557 on limited where the same reading gives 0.929. The backlog.
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
