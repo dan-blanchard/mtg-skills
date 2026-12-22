@@ -547,6 +547,9 @@ NO_VALUE_LINKS = {
     pr.YOUR_HEXPROOF: "your-hexproof",
     ci.ABILITIES_CUT: "static:AlternativeKeywordCost",
     ci.ABILITIES_TAXED: "abilities-taxed",
+    # the second sweep: mana for abilities alone, or for a kind no count of ours reads
+    mu.ABILITIES: "narrow-mana",
+    mu.NO_ROW: "narrow-mana",
 }
 #: the list's key of an attach counted on the attached card's other lines
 ATTACH_CARRIED = "N19"
@@ -564,6 +567,7 @@ ZERO_ANSWERS = frozenset(
         bi.NO_CROSSING,
         bi.BESTOWED_NO_MORE,
         bi.HOST_REMOVED,
+        tr.FIGHTS,
         bi.TOP_BAND,
         bi.REACH,
         ci.OWN_ARRIVAL_CAST_TURN,
@@ -883,6 +887,9 @@ def _sorted_out(reading: list[dict], rules: Rules) -> list[dict]:
     link that is none. Unchanged under the census's rules."""
     if not rules.owner_list:
         return reading
+    if any(lk["why"] == mu.COMBAT for lk in reading):
+        # firebending a static gives: its mana is the line, the keyword its name
+        reading = [lk for lk in reading if lk["why"] != bo.KEYWORD_WORD]
     out = [
         lk
         for lk in reading
@@ -1188,6 +1195,8 @@ def _learned_static(u: dict) -> str:
     group = _e_group(u)
     if u.get("variant") == "unread":
         return ""
+    if group == "static:CantBeBlocked" and u["affected"] == "SelfRef":
+        return ""  # its own body's
     if u.get("variant") == TAPPED and {"Creature", "Land"} & set(u.get("types") or ()):
         return ""  # its body's to read; a land's is the mana number's
     if group == "replacement:Choose" and "Saga" not in (u.get("subtypes") or ()):
@@ -1958,6 +1967,13 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             )
             continue
         learned = _learned_static(u) if rules.owner_list else ""
+        if learned == "static:CantBeBlocked" and any(
+            lk["why"] == bi.BESTOWED_NO_MORE for o in face_units for lk in o["links"]
+        ):
+            # the bestowed casting's line: its other half's zero answer is its own
+            sub = f"{ZERO}: {bi.BESTOWED_NO_MORE}"
+            out.append(Ability(u["face"], u["unit"], A, sub, A, "boost", 0.0, STATED))
+            continue
         if learned:
             out.append(
                 _learned_line(

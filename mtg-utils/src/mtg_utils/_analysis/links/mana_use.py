@@ -85,6 +85,12 @@ ABILITIES = "unsized: restricted mana only for abilities: no casts to read"
 #: chosen type, a spell with {X}) or under a restriction no read names (the owner's
 #: decision 20: unsized; decision 13: no borrowed figure).
 NO_ROW = "unsized: restricted mana: a kind of spell the cast-rate file has no row for"
+#: :data:`NO_ROW`'s link that names a kind a deck plays, on a board whose decks
+#: nobody counted by kind (Brawl, Commander): limited has a number for the line, so
+#: it stays open, not learned (G520).
+NO_COUNT = (
+    "unsized: restricted mana: a kind of spell no count of this board's decks holds"
+)
 #: A part of a sized link: restricted mana read at the unrestricted share times the
 #: share of your casts on that turn the restriction allows (the owner's decision
 #: 20), stated.
@@ -453,14 +459,25 @@ def played_kinds(link: ManaLink) -> tuple[str, ...]:
     return tuple(dict.fromkeys(out))
 
 
+def board_word(word: str, link: ManaLink, board: Board) -> str:
+    """``word`` of ``link`` as ``board`` says it: :data:`NO_COUNT` for a
+    :data:`NO_ROW` link naming a kind no count of ``board``'s decks holds."""
+    if word == NO_ROW and played_kinds(link) and not ck.stands(board):
+        return NO_COUNT
+    return word
+
+
 def _by_what_is_played(
     link: ManaLink, card: dict, board: Board, note: Callable[[str], None] | None
 ) -> tuple[float, str]:
     """Row B7.2's reading: the link's mana that had a use times the larger named
     kind's share of your spells (:func:`kind_share`), its other uses (an ability, a
-    door, a card turned face up) unread; ``(0, NO_ROW)`` off limited, where no
-    composition was counted, and where no kind it names has a row."""
-    kinds = played_kinds(link) if ck.stands(board) else ()
+    door, a card turned face up) unread; ``(0, NO_COUNT)`` off limited, where no
+    composition was counted (:func:`board_word`), ``(0, NO_ROW)`` where no kind it
+    names has a row."""
+    kinds = played_kinds(link)
+    if kinds and not ck.stands(board):
+        return 0.0, NO_COUNT
     if not kinds or link.x or link.open_count:
         return 0.0, NO_ROW
     got = mi.link_mana(link, card, board, share=_Shares(board, kinds))
@@ -904,7 +921,7 @@ def mana_with_a_use(
             else:
                 quick += got
         elif word:
-            left.append((word, link.verb))
+            left.append((board_word(word, link, board), link.verb))
             unsized.append(link)
         else:
             read.append(link)

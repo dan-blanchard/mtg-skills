@@ -789,6 +789,42 @@
    "group": "limits",
    "side": "benefit",
    "measure": "turns"
+  },
+  "PutCounter/shield": {
+   "name": "puts a shield counter on another creature of yours",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "PutCounter/loyalty": {
+   "name": "puts loyalty counters on itself",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "static:CantBeBlocked": {
+   "name": "your creatures, or the creature it is on, can't be blocked",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "narrow-mana": {
+   "name": "mana you can spend only on abilities, or only on some kinds of spell",
+   "group": "spend",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "PutCounter/stun": {
+   "name": "puts a stun counter on itself",
+   "group": "drawback",
+   "side": "drawback",
+   "measure": "events"
+  },
+  "RemoveCounter/theirs": {
+   "name": "removes counters from a permanent",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
   }
  },
  "statics": {
@@ -834,7 +870,8 @@
   "static:BlockRestriction/self": "static:BlockRestriction/self",
   "static:Other/CantTransform": "static:Other/CantTransform",
   "replacement:SetTapState/untapped": "replacement:SetTapState/untapped",
-  "replacement:SetTapState/tapped": "replacement:SetTapState/tapped"
+  "replacement:SetTapState/tapped": "replacement:SetTapState/tapped",
+  "static:CantBeBlocked": "static:CantBeBlocked"
  },
  "events": {
   "CopySpell": "CopySpell",
@@ -909,6 +946,10 @@
   "SetTapState/Tap": "SetTapState/Tap",
   "SetTapState/Untap": "Untap",
   "opponents taxed": "opponents-taxed",
-  "price": ""
+  "price": "",
+  "PutCounter/stun": "PutCounter/stun",
+  "PutCounter/shield": "PutCounter/shield",
+  "PutCounter/loyalty": "PutCounter/loyalty",
+  "RemoveCounter/theirs": "RemoveCounter/theirs"
  }
 }

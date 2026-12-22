@@ -18,6 +18,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   mana added at the next main phase is "not in the table" (Conduit of Storms).
 - **Glimpse the Impossible reads one Spawn a cast** (2026-12-22, LOW): the count of cards put into the graveyard is unread (0.76; about 1.14 by hand).
 - **Lord Skitter's Blessing reads one use** (2026-12-22, LOW): the draw family's rule for a conditional trigger (0.41; about 1.5 by hand).
+- **The second sweep's review: lines filed or sized wrongly** (2026-12-22; ADR-0070's amendment "the long tail, second sweep"; slice `learned-amounts`, before the refit, takes the amounts). (a) Azlask: "you get an experience counter" is counted elsewhere by the ability that spends it, whose +X/+X has no number (only its indestructible reads): filed as covered, the carrier does not count it. (b) The Ozolith's first line puts counters on itself: the first step of its second line, not "its counters move to another creature" (one good read twice). (c) Bilbo's Ring: "during your turn" on a line about your own attack holds always (2.45, read 1.72). (d) Kolvori // The Ringhart Crest: the back's 2-mana artifact is read at the 4-mana front's turns. (e) Huatli: "for each creature you control" is read as one, not the counted number. (f) Red, Blue and Null Elemental Blast read as a plain counterspell: their colour is lost. (g) A back face's learned lines are read as if the front were always cast and turned (`back_face.py`'s counted share and turn should read them).
+
 - **Parked shapes batch P did not reach** (2026-12-22, both halves): "if <condition>, <effect>" as a trigger's whole
   body (Sandstalker Moloch, Drowner of Truth, Wumpus Aberration, whose gift is the OPPONENT's; 10 cards, 0.096% of
   limited; the newer phase parks them all still); Sonic Shrieker's "if a player is dealt damage this way" dropped from
@@ -7856,3 +7858,8 @@ from Open)**
 - **A creature taken (batch CT, 2026-12-22).** The tuner's removal number reads none (Mind Flayer, Control Magic): a scored slice, with
   "two creatures returned" (Run Away Together). Unread by `takes_impact`: a narrowing by power (Vodalian Mindsinger, Rangers of
   Ithilien), "creature or planeswalker" (Dragonlord Silumgar), any permanent (Agent of Treachery), a Saga's hold, Kitnap's stun counters.
+- **The second sweep's open classes** (limited's play): one-shot mana on cards that turn,
+  whose front {T} ability is linked as used once (0.17: Ulvenwald Captive); own cost cuts
+  by an unread count or the opponent's state (0.13); a counter used from the battlefield
+  (0.06: Diversion Unit); ambush beside a counter, a ward or a counted kill (0.13); monstrosity, awaken,
+  dash (0.11); one colour's share of the opponents' casts, uncounted (Flashfreeze).

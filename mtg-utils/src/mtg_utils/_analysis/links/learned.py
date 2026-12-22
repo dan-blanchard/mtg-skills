@@ -16,12 +16,15 @@ from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import mana_impact as mi
+from mtg_utils._analysis.links import mana_use as mu
+from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.impact import Board, printed_value, stays_as
 from mtg_utils._analysis.links.life_impact import reading, uses
 from mtg_utils._analysis.links.ways import as_cast
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.life import LifeLink
+    from mtg_utils._analysis.links.mana import ManaLink
 
 
 @dataclass(frozen=True)
@@ -48,19 +51,40 @@ def _boost_uses(card: dict, board: Board, a: ac.Ability, kind: str) -> float:
     return total
 
 
+def _mana_uses(link: ManaLink, card: dict, board: Board) -> float:
+    """The uses over a game of one mana link, its condition lifted where it states one
+    (the caller's one condition value reads it)."""
+    read = qp.lifted(link) if link.conditional else link
+    return sum(count for _turn, count in mi.card_use_turns(read, card, board))
+
+
 def _events(
     card: dict, board: Board, row: dict, a: ac.Ability, kind: str
 ) -> tuple[float, ...]:
     """The amounts of one events kind of an ability, one a unit of measure."""
     if kind == "N9":  # the uses of the card's combat-only mana: its attacks
-        return (
-            sum(
-                uses
-                for link in mi.card_mana_links(card)
-                if link.lasts == "combat"
-                for _turn, uses in mi.card_use_turns(link, card, board)
-            ),
+        attacks = sum(
+            _mana_uses(link, card, board)
+            for link in mi.card_mana_links(card)
+            if link.lasts == "combat"
         )
+        return (attacks * (row["condition"] if a.conditional else 1.0),)
+    if kind == "narrow-mana":  # the uses of the ability's own mana: one {T} a turn
+        mine = {
+            u["ability"]
+            for u in row["units"]
+            if (u["face"], u["unit"]) == (a.face, a.unit)
+        }
+        made = max(
+            (
+                _mana_uses(link, card, board)
+                for link in mi.card_mana_links(card)
+                if str(link.ability or "").replace("|alt:", "|") in mine
+                and mu.card_link_word(link, card) in (mu.ABILITIES, mu.NO_ROW)
+            ),
+            default=0.0,
+        )
+        return (made * (row["condition"] if a.conditional else 1.0),)
     marked = kind in ac.ledger_kinds(row, a)
     if a.cls == ac.W and not marked:  # filed by a boost link's word: its uses
         return (_boost_uses(card, board, a, kind),)

@@ -75,7 +75,7 @@ from mtg_utils._analysis.links.boosts import (
 )
 from mtg_utils._analysis.links.impact import LIMITED, printed_value, stays_as
 from mtg_utils._analysis.links.life_impact import input_status, reading, uses
-from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS
+from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS, tag_of
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -126,6 +126,7 @@ SHRINK = "a one-turn shrink: M-T measured raises (INFO)"
 THEIRS = "on an opponent's creature only: M-T measured yours"
 KEYWORD_ONLY = "a one-turn keyword with no P/T: M-T (INFO)"
 UNREAD_AMOUNT = "an X, counted or unstated amount: M-T measured fixed pumps (INFO)"
+FIGHTS = "a pump on the creature the same spell has fight: counted in the fight (LOW)"
 PROTECTIVE_RIDER = "a protective rider: the protection slice's (M-T left it out)"
 HASTE_RIDER = "a pump whose only keyword is haste: M-T left it out"
 MULTI_TARGET = "two or more target creatures: M-T measured one"
@@ -140,6 +141,7 @@ WORDS: tuple[str, ...] = (
     NOT_ALONE,
     WITH_REMOVAL,
     MODAL,
+    FIGHTS,
     GROUP_PUMP,
     NOT_ONE,
     SHRINK,
@@ -357,6 +359,17 @@ def _faces(card: dict, link: BoostLink) -> frozenset[str]:
     return frozenset({link.card})
 
 
+def _fights(card: dict, face: str) -> bool:
+    """Whether the face's own spell has a creature fight (CR 701.14a)."""
+    return any(
+        tag_of(c.node) == "Fight"
+        for t in trees_for(dict(card))
+        if t.name == face
+        for u in t.units
+        for c in u.effects
+    )
+
+
 def trick_row(link: BoostLink, card: dict, *, alone: bool = False) -> tuple[str, str]:
     """(the inputs row a one-turn link reads, ``""`` with the word where it
     reads none): the run's population rules on the link's face. A link the
@@ -386,6 +399,8 @@ def trick_row(link: BoostLink, card: dict, *, alone: bool = False) -> tuple[str,
     ):
         return "", NOT_ALONE
     if link.key_units > 1 and not alone:
+        if link.option is None and _fights(card, link.card):
+            return "", FIGHTS
         return "", MODAL
     others = other_families(card, faces, link.unit if alone else "")
     if _LEAVE in others:

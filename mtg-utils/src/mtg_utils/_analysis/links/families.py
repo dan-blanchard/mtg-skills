@@ -547,7 +547,7 @@ def _mana_value(
     return abs(mu.link_used(link, card, board, note)[0])
 
 
-def _mana_why(link: ManaLink, _board: Board, card: dict) -> str:
+def _mana_why(link: ManaLink, board: Board, card: dict) -> str:
     """A mana link's word where its number reads 0: the slice's word of a link mana
     that had a use does not read yet (``mana_use.link_word``: combat-only or
     opponent-turn mana unsized; since slice M4 restricted mana only for abilities or
@@ -563,7 +563,7 @@ def _mana_why(link: ManaLink, _board: Board, card: dict) -> str:
     A4's)."""
     word = mu.card_link_word(link, card)
     if word:
-        return word
+        return mu.board_word(word, link, board)
     if _land_drop(link):
         return LAND_DROP
     if mu.no_net(link):
@@ -1521,9 +1521,17 @@ def effect_event_links(card: dict) -> tuple[EffectEventLink, ...]:
         row = card_row(whole(card), families=others)
     finally:
         _READING.discard(key)
-    unread = {f"{a.face}|{a.unit}" for a in ac.classify(row) if a.cls == ac.E}
+    left = ac.classify(row)
+    unread = {f"{a.face}|{a.unit}" for a in left if a.cls == ac.E}
     unread -= _reconfigure_unattach(row)
-    return tuple(link for link in links if link.unit in unread)
+    # a payoff wait no family links ("whenever a creature you control dies, ..."): its
+    # own effect, unless what it waits for is narrowed (no rate of ours says how often)
+    waits = {f"{a.face}|{a.unit}" for a in left if a.cls == ac.B}
+    return tuple(
+        link
+        for link in links
+        if link.unit in unread or (link.unit in waits and not link.watch_narrowed)
+    )
 
 
 def _reconfigure_unattach(row: dict) -> set[str]:

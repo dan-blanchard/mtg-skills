@@ -244,6 +244,30 @@ class EffectEventLink:
     chapter: int = 0
 
 
+#: The instructions that put or remove counters, and the counters read only where the
+#: card puts them on ITSELF by an effect (a stun counter, CR 122.1d; a loyalty
+#: counter, CR 122.1e) or only on ANOTHER permanent (a shield counter, CR 122.1c: the
+#: card's own is the protection family's).
+COUNTER_TAGS = frozenset({"PutCounter", "RemoveCounter"})
+_ON_ITSELF = frozenset({"stun", "loyalty"})
+_ON_ANOTHER = "shield"
+
+
+def _counter_name(tag: str, node: object) -> str:
+    """A counter's instruction by the counter and whose permanent it is on: the
+    names the table takes in, else the bare tag (its ``out`` row)."""
+    target = getattr(node, "target", None)
+    itself = tag_of(target) == _SELF
+    if tag == "RemoveCounter":
+        yours = getattr(target, "controller", None) == "You"
+        typed = tag_of(target) == "Typed"
+        return f"{tag}/theirs" if typed and not yours else tag
+    kind = getattr(node, "counter_type", None)
+    if (itself and kind in _ON_ITSELF) or (not itself and kind == _ON_ANOTHER):
+        return f"{tag}/{kind}"
+    return tag
+
+
 # ── one effect ────────────────────────────────────────────────────────────────────
 def _name(unit: AbilityUnit, node: object) -> str:
     """The effect's name (:attr:`EffectEventLink.verb`), as the coverage classes'
@@ -254,6 +278,8 @@ def _name(unit: AbilityUnit, node: object) -> str:
         return f"{GENERIC}/{statics[0]}" if statics and statics[0] else tag
     if tag in _OWN_COUNTERS and tag_of(getattr(node, "target", None)) == _SELF:
         return f"{tag}/self"
+    if tag in COUNTER_TAGS:
+        return _counter_name(tag, node)
     if tag == "SetTapState":
         state = settap_state(cast("Any", node))
         if tag_of(getattr(node, "target", None)) == _SELF:
@@ -395,7 +421,7 @@ def _variant(tree: ConceptTree, node: object, side: str) -> str:
 def _count_of(unit: AbilityUnit, node: object) -> tuple[int | None, str]:
     """(count, how_many) of one effect a use, before any repeat."""
     tag = tag_of(node)
-    if tag in table()["resolution"]:
+    if tag in table()["resolution"] or tag in COUNTER_TAGS:
         # its ``count`` is counters, not a number of events: one a resolution
         return 1, FIXED
     if tag == "SetTapState":

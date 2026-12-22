@@ -86,7 +86,7 @@ def test_mana_for_a_kind_reads_the_kinds_share_of_what_is_played():
     for board in (BRAWL, COMMANDER):
         got = mu.mana_with_a_use(test_card("Freya Crescent"), board)
         assert got.yours == 0
-        assert mu.NO_ROW in {word for word, _verb in got.left}
+        assert mu.NO_COUNT in {word for word, _verb in got.left}
 
 
 @pytest.mark.parametrize("name", ["Delighted Halfling", "Intrepid Stablemaster"])

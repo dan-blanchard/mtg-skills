@@ -998,8 +998,8 @@ def test_an_extra_land_play_is_sized_on_the_land_lead(name):
         (
             "Delighted Halfling",
             (
-                "unsized: restricted mana: a kind of spell the cast-rate file has no "
-                "row for"
+                "unsized: restricted mana: a kind of spell no count of this board's "
+                "decks holds"
             ),
         ),
         ("Eldrazi Temple", "a land's own extra mana: slice M5's"),

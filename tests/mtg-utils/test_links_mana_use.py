@@ -415,6 +415,8 @@ def test_nothing_on_the_tuners_path_reads_the_number():
         "_analysis/links/ability_classes.py",
         "_analysis/links/cost_impact.py",
         "_analysis/links/families.py",
+        # the learned lines' amounts (the refit's export alone calls it)
+        "_analysis/links/learned.py",
     ]
 
 
@@ -771,7 +773,8 @@ def test_a_type_restricted_source_reads_only_its_unrestricted_mana(board):
     elves = mu.mana_with_a_use(_card("Llanowar Elves"), board)
     assert halfling.yours == elves.yours
     assert mu.link_word(_restricted("Delighted Halfling")) == mu.NO_ROW
-    assert (mu.NO_ROW, "Mana") in halfling.left
+    word = mu.NO_ROW if board is LIMITED else mu.NO_COUNT
+    assert (word, "Mana") in halfling.left
     stable = _card("Intrepid Stablemaster")
     got = mu.mana_with_a_use(stable, board)
     assert mu.link_word(_restricted("Intrepid Stablemaster")) == mu.NO_ROW

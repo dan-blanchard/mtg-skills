@@ -761,7 +761,10 @@ def _arm_kind(arm: CounterArm) -> str:
         if band in ci.own_cast_rates_input()["meta"]["kinds"]:
             return _NOT + band
         return ""
-    return ci.kind_of(arm.types, narrowed)
+    kind = ci.kind_of(arm.types, narrowed)
+    # one colour's casts are counted by no row of the file
+    known = ci.own_cast_rates_input()["theirs"]["own"]
+    return kind if kind.removeprefix(_NOT) in known else ""
 
 
 def _split(kind: str) -> tuple[float, float]:

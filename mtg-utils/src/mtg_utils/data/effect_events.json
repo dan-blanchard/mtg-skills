@@ -58,7 +58,11 @@
     "WinTheGame": "a player wins the game",
     "Detain": "a permanent detained (CR 701.35a)",
     "SetTapState/Untap": "the card itself untapped (CR 701.26b)",
-    "SetTapState/Tap": "the card itself tapped by its own trigger (CR 701.26a)"
+    "SetTapState/Tap": "the card itself tapped by its own trigger (CR 701.26a)",
+    "PutCounter/shield": "a shield counter put on another permanent (CR 122.1c)",
+    "PutCounter/loyalty": "a loyalty counter the card puts on itself by a trigger, beside its loyalty costs (CR 122.1e)",
+    "PutCounter/stun": "a stun counter the card puts on itself (CR 122.1d)",
+    "RemoveCounter/theirs": "counters removed from another permanent, not one of yours by the text"
   },
   "resolution": {
     "BlightEffect": "its count is the counters put: one event a resolution (G322.7)",

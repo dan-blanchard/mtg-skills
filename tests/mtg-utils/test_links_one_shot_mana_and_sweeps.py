@@ -222,5 +222,7 @@ def test_nothing_the_tuner_reads_reads_mana_that_had_a_use():
         "_analysis/links/families.py",
         "_analysis/links/ability_classes.py",
         "_analysis/links/cost_impact.py",
+        # the learned lines' amounts (the refit's export alone calls it)
+        "_analysis/links/learned.py",
         "_slice_kit/prereview.py",
     }, readers
