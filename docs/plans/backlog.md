@@ -6629,6 +6629,16 @@ headroom and parked items.
   Passage (a found land untapped under a condition) are unread; an upkeep payment (Static
   Prison's {E}, Mystic Remora's cumulative upkeep) has no price a turn; a land that gives only
   colourless mana, or asks {1} for a colour (Crystal Grotto), pays nothing for it.
+## From slice `life-amounts`
+
+- **A count the card is one of, which the tree does not tell:** Burakos, Party Leader ("is also a Cleric, Rogue,
+  Warrior, and Wizard" is a static, not his printed type line) still reads nothing.
+- **Half of each player's own life** (Pox Plague, Pox, Dire Fleet Ravager, Heartless Hidetsugu) and of an opponent's:
+  no file holds an opponent's life total.
+- **`UNREAD_AMOUNT` by kind:** speed, an opponent's life total, counters other than its own +1/+1 on arrival, cards
+  exiled or discarded this way, nonbasic lands.
+- **Mill's and draw's counts do not ask `how_many.amount_key`:** they keep their own arms.
+- **An each-end-step loss** (Archfiend of Despair, Wound Reflection): the other players' turns' loss is uncounted.
 
 ## Settled: don't re-suggest
 

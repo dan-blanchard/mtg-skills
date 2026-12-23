@@ -137,6 +137,8 @@ QUICK_READERS = frozenset(
         "arrivals_impact.py",
         # the locks family: its parts' status on Brawl and Commander
         "lock_impact.py",
+        # an amount of life the card counts (rows LA.1, LA.2)
+        "life_impact.py",
     }
 )
 

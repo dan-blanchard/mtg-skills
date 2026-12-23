@@ -148,12 +148,7 @@ def test_every_family_reads_an_option_whole(
             1.222807333986,
             0.7616055377559198,
         ),
-        (
-            "Ajani, Strength of the Pride",
-            "life yours",
-            0.6543694999999999,
-            0.5502942751301999,
-        ),
+        # (its life, a sum of two counts, reads nothing: the life a card counts)
         (
             "Nahiri, Storm of Stone",
             "removal theirs",

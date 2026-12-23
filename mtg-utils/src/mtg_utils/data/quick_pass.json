@@ -2962,6 +2962,38 @@
    "why": "\"sacrifice it unless you tap an untapped permanent you control\" (Command Bridge; CR 118.12a: the player may): read as one of your lands tapped, which gives no mana that turn (CR 107.5), as {1} is. An UPPER END: a creature that stays home, an artifact or a land with nothing to pay for is tapped for less",
    "decision": "1, 74, 75",
    "example": "Command Bridge"
+  },
+  {
+   "id": "LA.1",
+   "word": "life_impact.UNREAD_AMOUNT",
+   "family": "life",
+   "formula": "an amount of life the card counts",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the count carried"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a gain or a loss of as much life as something counts, read at the count the card or the board carries on the turn it is used (how_many.amount_on): a count of permanents, attackers, cards in hand or a graveyard at its counted levels (LOW for a deck built round it); where the card itself is one of what is counted and no file holds the count, ONE times the printed multiple (a Shrine off limited, your party, a creature type in common, Locus, an attacking Elf: a floor); your colourless permanents at least your lands (CR 105.2c: a floor); a creature's own printed power or toughness, also as it dies or is sacrificed (what it grew to unread, its counters too: LOW), another creature's the board's average creature's (the best one is aimed at: LOW); a mana value by where the object comes from: a creature card in a graveyard at its counted mean by turn, a permanent aimed at the battlefield's (at the printed bound or less), a library's top card (revealed, exiled or looked at) the nonland mean less the lands (the share is the lands of a held hand, stated: a loan), a spell or what you give up the nonland mean; X paid, a multiple or half of it, at the stated X (HIGH for a cost with two or three {X}); half your own life at your mean life that turn (another player's total is unheld); a creature's colours 1 less the colourless share plus the multicoloured share; excess damage over the toughness of what the damage kills; the damage a creature was dealt a creature's power; a loss counting 'life lost this turn' at your own step alone (the other players' turns uncounted: LOW)",
+   "decision": "74, 75, 80, 88",
+   "example": "Swords to Plowshares"
+  },
+  {
+   "id": "LA.2",
+   "word": "life_impact.YOUR_LOSS",
+   "family": "life",
+   "formula": "that much life",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one: the least the text can mean"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "'that much' life for an event whose amount nobody reads: ONE, a floor, as every family reads 'that many' (how_many.SOME); a loss of yours reads nothing, for a floor of a loss reads the card better than it is",
+   "decision": "74, 75, 80; G672 (1)",
+   "example": "Enduring Tenacity"
   }
  ]
 }

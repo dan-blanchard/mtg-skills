@@ -201,6 +201,9 @@ _READ_WITHOUT_A_LINK = frozenset(
         "TL.1",
         "CG.2",
         "CM.1",
+        # an amount of life the card counts: a factor of 1 on the life link's own reading
+        "LA.1",
+        "LA.2",
         # a turned card's body (``back_face``): the body presence reads no link
         "BB.1",
         "BB.2",

@@ -3153,9 +3153,17 @@ def _levels_on(
     """A count's levels on own turn ``turn`` (``how_many.levels_of``): an amount the
     card itself states read here, and the card counted among what it counts where it
     stands and is of the kind."""
-    key = link.counts
-    if key == how_many.PAID_X:
+    if link.counts == how_many.PAID_X:
         return how_many.x_paid(link.x_other, link.x_symbols, board, turn)
+    return held_levels(link.counts, link, card, board, turn)
+
+
+def held_levels(
+    key: str, link: BoostLink | LifeLink, card: dict, board: Board, turn: int
+) -> tuple[tuple[int, float], ...]:
+    """:func:`_levels_on` for a count's ``key`` on any family's link (its record and use
+    facts read by name)."""
+    link = cast("BoostLink", link)
     if key.startswith(having.OWN):
         return ((stated_amount(key, card), 1.0),)
     there = not (link.own_death or link.graveyard or link.from_hand)

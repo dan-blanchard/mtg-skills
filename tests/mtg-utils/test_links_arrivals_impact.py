@@ -572,6 +572,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/families.py",
         # the creature cards in your graveyard, a boost's count (batch B8c)
         "_analysis/links/having.py",
+        # the amount a life link counts: its levels, the graveyard's mean card
+        "_analysis/links/how_many.py",
         "_analysis/links/impact.py",
         # the locked body, on their kinds' stocks (batch B3)
         "_analysis/links/lock_impact.py",

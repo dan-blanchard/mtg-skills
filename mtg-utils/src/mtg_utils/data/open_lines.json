@@ -164,16 +164,6 @@
    ]
   },
   {
-   "card": "Arabella, Abandoned Doll",
-   "field": "triggers",
-   "said": "Whenever ~ attacks, it deals X damage to each opponent and you gain X life, where X is the number of creatures you control with power 2 or less.",
-   "read": "e9bf84517d40f7f7c611ee2ad8060a68cbabd5deebc82825922950a34168ec24",
-   "word": "a counted life amount read as 1",
-   "stands": [
-    "*"
-   ]
-  },
-  {
    "card": "Atris, Oracle of Half-Truths",
    "field": "triggers",
    "said": "When ~ enters, target opponent looks at the top three cards of your library and separates them into a face-down pile and a face-up pile. Put one pile into your hand and the other into your graveyard.",
@@ -182,13 +172,6 @@
    "stands": [
     "*"
    ]
-  },
-  {
-   "card": "Ayara, Widow of the Realm // Ayara, Furnace Queen",
-   "field": "abilities",
-   "said": "{T}, Sacrifice another creature or artifact: ~ deals X damage to target opponent or battle and you gain X life, where X is the sacrificed permanent's mana value.",
-   "read": "da1a22c84cca9ee5e091ac8f3d4b753700d837171b8818676b119a6cce42cffb",
-   "word": "counted life read as 1"
   },
   {
    "card": "Back for More",
@@ -383,16 +366,6 @@
    ]
   },
   {
-   "card": "Gnaw to the Bone",
-   "field": "abilities",
-   "said": "You gain 2 life for each creature card in your graveyard.",
-   "read": "2346da0263c234107de1f555c2aa35389b887c95b17281e8a4c2899b04c90d0f",
-   "word": "a counted life amount read as 1",
-   "stands": [
-    "*"
-   ]
-  },
-  {
    "card": "Goldnight Castigator",
    "field": "replacements",
    "said": "If a source would deal damage to ~, it deals double that damage to ~ instead.",
@@ -512,26 +485,6 @@
    "said": "Return target artifact or creature card from your graveyard to your hand. ~ deals damage equal to that card's mana value to up to one target creature or planeswalker.",
    "read": "455e04299979c695d26cbc98ecf645344a9228c55c901c78e2c77571bafe9af5",
    "word": "a counted size read as a kill of any size: a count per copy seen is wanted",
-   "stands": [
-    "*"
-   ]
-  },
-  {
-   "card": "Pyrotechnic Performer",
-   "field": "triggers",
-   "said": "Whenever ~ or another creature you control is turned face up, that creature deals damage equal to its power to each opponent.",
-   "read": "1da16cb788cce635bb0b1b0e6455585fe17274283f1e070ad73cde2f35cb8a0f",
-   "word": "a counted life amount read as 1",
-   "stands": [
-    "*"
-   ]
-  },
-  {
-   "card": "Rakdos Joins Up",
-   "field": "triggers",
-   "said": "Whenever a legendary creature you control dies, ~ deals damage equal to that creature's power to target opponent.",
-   "read": "53798cffc00e14bd9db6d1713581c5907812f20fff813decb802226725aaeec5",
-   "word": "a counted life amount read as 1",
    "stands": [
     "*"
    ]
@@ -708,30 +661,10 @@
    ]
   },
   {
-   "card": "The Emperor of Palamecia // The Lord Master of Hell",
-   "field": "triggers",
-   "said": "Whenever ~ attacks, it deals X damage to each opponent, where X is the number of noncreature, nonland cards in your graveyard.",
-   "read": "ec6c16ace236c312394d5c84865ea61e811cd38bdb908ac202106b428032cc1c",
-   "word": "a counted life amount read as 1",
-   "stands": [
-    "*"
-   ]
-  },
-  {
    "card": "The Speed Demon",
    "field": "triggers",
    "said": "At the beginning of your end step, you draw X cards and lose X life, where X is your speed.",
    "read": "487b694b8a7dbddd9051201eac828bffb84e688f7625677b22e85c42e0fd5833",
-   "word": "a counted life amount read as 1",
-   "stands": [
-    "*"
-   ]
-  },
-  {
-   "card": "Thor, God of Thunder",
-   "field": "triggers",
-   "said": "Whenever you cast a noncreature spell, ~ deals damage equal to that spell's mana value to any target.",
-   "read": "5b1b547a2a00e00104f9537299cc5ad9502b8f26f3658cf72212aa2bc4c97771",
    "word": "a counted life amount read as 1",
    "stands": [
     "*"
@@ -818,16 +751,6 @@
    "said": "When ~ enters, it deals damage equal to the number of artifacts you control to target creature an opponent controls.",
    "read": "3a765d6bcfd6fbcdc56551479b045e6af0ee64cd78e2aa626bccba079f27820c",
    "word": "a counted size read as a kill of any size: a count per copy seen is wanted",
-   "stands": [
-    "*"
-   ]
-  },
-  {
-   "card": "Warstorm Surge",
-   "field": "triggers",
-   "said": "Whenever a creature you control enters, it deals damage equal to its power to any target.",
-   "read": "a4ef11f839e2ac66144a12b410d5cc86e4ec16f0f02c4eb97ddbbb7971b4f636",
-   "word": "counted life read as 1",
    "stands": [
     "*"
    ]

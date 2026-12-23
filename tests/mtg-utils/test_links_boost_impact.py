@@ -219,6 +219,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/families.py",
         # the chance of a kind reads its input file (batch B8)
         "_analysis/links/having.py",
+        # the amount a life link counts: its levels, the graveyard's mean card
+        "_analysis/links/how_many.py",
         # the locked body is read on the same mix of a board's creatures (batch B3)
         "_analysis/links/lock_impact.py",
         "_analysis/links/made_body_impact.py",

@@ -423,6 +423,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-23: [the card's own end and its losses](0070/2026-12-22-the-cards-own-end-and-its-losses.md)
 - 2026-12-23: [the read-through's unfixed misreadings are opened](0070/2026-12-22-the-read-throughs-unfixed-misreadings-are-opened.md)
 - 2026-12-23: [a pick the removal guard refuses falls through to the next candidate](0070/2026-12-22-a-pick-the-removal-guard-refuses-falls-through.md)
+- 2026-12-23: [the life a card counts](0070/2026-12-23-the-life-a-card-counts.md)
 
 ## Consequences
 

@@ -48,10 +48,11 @@ number"):
   life is all it moves (no other family's link on its ability), is worth no
   less than declining it;
 * an amount: stated; counted where a board carries the count
-  (``mana_impact.count_on``); an X at the shared stated X; any other count at
-  the stated ``mana_impact.UNCOUNTED``, which counts once (the conservative
-  rule's word "an amount counted off the board", as the mana and card-draw
-  numbers);
+  (``mana_impact.count_on``); an X at the shared stated X; any other counted
+  amount by what it counts (``how_many.amount_key``, ``amount_on``; quick pass),
+  nothing with a word where nothing answers (:func:`amount_word`); "that much"
+  of an event ONE, which counts once (the conservative rule's word "an amount
+  counted off the board");
 * a player the controller picks: a gain read as yours, a loss as one
   opponent's (the owner's ruling G12: a free choice reads the outcome best for
   the thing counted);
@@ -81,7 +82,7 @@ from typing import Any, NamedTuple
 
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.costs import X_COST_VALUE
-from mtg_utils._analysis.links import at_once
+from mtg_utils._analysis.links import at_once, how_many, quick_pass
 from mtg_utils._analysis.links.bodies import BodyLink, body_links, token_makers
 from mtg_utils._analysis.links.deaths import (
     EXERTED,
@@ -134,6 +135,15 @@ NO_SIDE = "unsized: a player the parse names with no side"
 #: "If you would gain life, you gain that much life plus 1 instead": with no other gain
 #: nothing is gained (CR 119.10), and no card says how often a deck gains.
 MORE_LIFE = "unsized: a replacement of life you would gain: nothing without a gain"
+#: A counted amount nothing answers, and "that much" life you lose, which ONE would
+#: read as a smaller loss than it is.
+UNREAD_AMOUNT = "unsized: an amount of life the card counts, which no file holds"
+ITS_OWN = "unsized: the life counts what the card itself makes, which no file holds"
+YOUR_LOSS = "unsized: 'that much' life of yours, whose amount is not read"
+#: The quick pass's rows (``data/quick_pass.json``): a counted amount at the count the
+#: card or the board carries; "that much" as ONE.
+COUNTED_ROW = "LA.1"
+THAT_MUCH_ROW = "LA.2"
 CHOICE = "the payer's choice: the arm that loses no life"
 
 #: The payment surfaces paid as the ability is used or the spell cast, whether
@@ -217,6 +227,8 @@ _ELSEWHERE: dict[str, str] = {
     # the land-drop share by own turn (``mana_impact.land_drop_turns``):
     # every land drop alike, stated
     "land drops by own turn": "stated",
+    COUNTED_ROW: quick_pass.QUICK,
+    THAT_MUCH_ROW: quick_pass.QUICK,
 }
 
 #: The board inputs measured on limited and carried to the other boards.
@@ -316,8 +328,7 @@ def _amount(link: LifeLink, turn: int, board: Board, card: dict, note: Note) -> 
     """The life one use names: its fixed number (the most, for "up to"); a
     repeated amount each repetition's times the repeats (an X at the shared
     stated X, a count at the board's); an X; a count the board carries
-    (``mana_impact.count_on``); any other count at the stated
-    :data:`~mana_impact.UNCOUNTED`."""
+    (``mana_impact.count_on``); any other by its key (:func:`_counted_amount`)."""
     if link.verb in LIFE_TOKENS:
         return _token(link, note) * float(link.amount or 0)
     if link.amount is not None:
@@ -328,10 +339,55 @@ def _amount(link: LifeLink, turn: int, board: Board, card: dict, note: Note) -> 
         times = X_COST_VALUE
     elif link.board_count:
         times = count_on(link.board_count, board, turn, card)
+    elif link.amount_kind == "counted" and not _takes_its_pairs(link):
+        times = _counted_amount(link, turn, board, card, note)
     else:
         _note(note, "UNCOUNTED")
         times = UNCOUNTED
     return times * (link.each if link.each is not None else 1)
+
+
+def _takes_its_pairs(link: LifeLink) -> bool:
+    """Whether a drain's gain counts "the life lost this way": its loss half's amount
+    (:func:`_pair_reads`), not its own."""
+    return bool(link.pair) and link.route == "gain" and link.counts in _THAT_MUCH
+
+
+def _counted_amount(
+    link: LifeLink, turn: int, board: Board, card: dict, note: Note
+) -> float:
+    """An amount the card counts, by its key (``how_many.amount_on``, row LA.1), with
+    what the same ability made of it just before; "that much" of an event ONE, a floor
+    (row LA.2), but nothing where the life is yours to lose (a floor of a loss reads
+    the card better than it is); 0 where nothing answers (:func:`amount_word`)."""
+    if link.amount_key == how_many.SOME:
+        if link.route != "gain" and _side(link) in ("yours", "everyone"):
+            return 0.0
+        _note(note, THAT_MUCH_ROW)
+        return quick_pass.factor(quick_pass.row(THAT_MUCH_ROW))
+    if not link.amount_key or how_many.makes_its_own(link.amount_key, card):
+        return 0.0
+    got = how_many.amount_on(link.amount_key, link, card, board, turn)
+    if not got and not link.amount_made:
+        return 0.0
+    _note(note, COUNTED_ROW)
+    whole_amount = link.amount_times * ((got or 0.0) + link.amount_made)
+    return whole_amount * quick_pass.factor(quick_pass.row(COUNTED_ROW))
+
+
+def amount_word(link: LifeLink, card: dict, board: Board) -> str:
+    """Why a counted amount reads 0 (:data:`UNREAD_AMOUNT`, :data:`YOUR_LOSS`), ``""``
+    for one that is read on some turn."""
+    if link_status(link) or link.amount_kind != "counted" or link.amount is not None:
+        return ""
+    if link.route in ("set", "double", "exchange") or link.verb in LIFE_TOKENS:
+        return ""
+    turns = range(1, len(board.reaches))
+    if any(_amount(link, turn, board, card, None) for turn in turns):
+        return ""
+    if how_many.makes_its_own(link.amount_key, card):
+        return ITS_OWN
+    return YOUR_LOSS if link.amount_key == how_many.SOME else UNREAD_AMOUNT
 
 
 def _token(link: LifeLink, note: Note) -> float:
@@ -418,9 +474,12 @@ def chance(link: LifeLink, *, note: Note = None) -> float:
 
 
 def _counted_off_the_board(link: LifeLink) -> bool:
-    """Whether a link's amount is a count no board carries (read at the
-    stated :data:`~mana_impact.UNCOUNTED`)."""
-    return link.amount is None and link.amount_kind != "x" and not link.board_count
+    """Whether a link's amount is one nothing reads for what it is: "that much"
+    of an event (ONE), or a counted amount with no key."""
+    if link.amount is not None or link.amount_kind == "x" or link.board_count:
+        return False
+    # (another family's link, read by name, carries no key)
+    return getattr(link, "amount_key", "") in ("", how_many.SOME)
 
 
 def held_back(link: LifeLink, board: Board) -> tuple[str, ...]:
@@ -476,6 +535,12 @@ def uses(
     transforming counts once, a turn later; one on the card's own leaving on
     the turn it leaves (``impact.leave_turns``); a Saga's chapter on its
     chapter's turn (``impact.at_chapter``)."""
+    # (another family's link, read by name, carries no key)
+    theirs = getattr(link, "amount_key", "") == how_many.THEIR_LOSS
+    if theirs and link.turns == "each":
+        # the loss counted is the one on your own turn; the other players' turns'
+        # loss is uncounted (LOW), so their steps are too
+        link = replace(link, turns="")
     if link.back_face:
         once = transformed_once(mana_value, board, link.loyalty_wait, link.loyalty)
         return at_once.on_turns(link, board, once)
@@ -838,7 +903,7 @@ def life_moved(
     scored: list[tuple[Life, LifeLink]] = []
     left: list[tuple[str, str]] = []
     for i, link in enumerate(links):
-        status = link_status(link)
+        status = link_status(link) or amount_word(link, card, board)
         if status:
             # counted nowhere: a link the number does not size is no face's
             # or ability's value, so it never stands in for a sized one

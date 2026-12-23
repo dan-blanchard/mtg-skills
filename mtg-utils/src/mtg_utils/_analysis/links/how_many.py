@@ -20,19 +20,23 @@ import math
 from importlib.resources import files
 from typing import TYPE_CHECKING, Any, cast
 
-from mtg_utils._analysis.links import having
+from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links import card_kinds, having
 from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    _iter_typed_nodes,
     filter_controller,
     filter_core_types,
     filter_predicates,
     list_field,
 )
+from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
     from mtg_utils._analysis.links.impact import Board
+    from mtg_utils._analysis.links.life import LifeLink
 
     type Spread = tuple[tuple[int, float], ...]
 
@@ -50,6 +54,34 @@ WITH_COUNTER = NEW + "with_counter"
 OTHERS_WITH_COUNTER = WITH_COUNTER + ":others"
 #: Another creature's power: the creature an event or a target names.
 POWER = NEW + "power"
+#: Another creature's toughness, as :data:`POWER`.
+TOUGHNESS = NEW + "toughness"
+#: An object's mana value, by where the object is: this and a :data:`_WHERE` name.
+VALUE = NEW + "value:"
+LIBRARY, GRAVE, SPELL, YOURS, THEIRS = (
+    "library",
+    "graveyard",
+    "spell",
+    "yours",
+    "theirs",
+)
+#: The excess of a fixed damage over the toughness of the creature it kills: this and
+#: the damage.
+EXCESS = NEW + "excess:"
+#: The X you pay; where the card halves it, this, ":", the divisor, ":" and the
+#: rounding.
+X = NEW + "x_life"
+#: Your own life total over a divisor: this and the divisor.
+YOUR_LIFE_OVER = NEW + "your_life/"
+#: The colours of a creature or planeswalker.
+COLOURS_OF = NEW + "colours_of"
+#: Your party (CR 700.8); your creatures with a creature type in common; the
+#: permanents of one subtype on every battlefield: this and the subtype's token.
+#: No file holds these: ONE where the card itself is one of them.
+PARTY = NEW + "party"
+IN_COMMON = NEW + "in_common"
+ANYONES = NEW + "anyones:"
+_PARTY_TYPES = ("Cleric", "Rogue", "Warrior", "Wizard")
 #: "That many" of what happened: events, life gained, damage dealt or prevented.
 SOME = NEW + "some"
 #: What a part read at :data:`SOME` says: one is the least the text can mean.
@@ -107,6 +139,248 @@ def key_of(qty: object) -> str:
     if tag == "LifeLost":
         return THEIR_LOSS if whose == "Opponent" else ""
     return ""
+
+
+def amount_key(
+    count: object, before: tuple[object, ...], delivery: str
+) -> tuple[str, int]:
+    """(the key of an amount an instruction counts, how many times it): the count every
+    family reads (``boosts._count_key``) or one of an object's own (another creature's
+    toughness, a mana value by where the object comes from, the excess damage);
+    ``("", 0)`` where nothing answers. ``before``: the instructions that resolve
+    before it, in order. The damage a creature was dealt is a creature's power
+    (:data:`POWER`); an object's colours are "that many", ONE."""
+    from mtg_utils._analysis.links.boosts import _count_key
+
+    if found := _paid_or_halved(count):
+        return found
+    key, times = _count_key(count)
+    if key == SOME and delivery == "triggered:damage_received":
+        return POWER, times
+    if key:
+        return key, times
+    q = cast("Any", getattr(count, "qty", None) if tag_of(count) == "Ref" else None)
+    tag = tag_of(q)
+    if tag == "Toughness":
+        return TOUGHNESS, 1
+    if tag == "ObjectColorCount":
+        return COLOURS_OF, 1
+    if tag == "PartySize" and tag_of(q.player) == "Controller":
+        return PARTY, 1
+    if tag == "ObjectCountBySharedQuality" and str(q.quality) == "CreatureType":
+        mine = filter_controller(q.filter) == "You"
+        return (IN_COMMON, 1) if mine else ("", 0)
+    if tag == "ObjectCount" and (kind := _anyones(q.filter)):
+        return ANYONES + kind, 1
+    if tag == "SpellsCast" and delivery == "triggered:cast_spell":
+        # "each spell you've cast this turn" as one is cast: that one at least
+        return SOME, 1
+    if tag == "LifeLost" and tag_of(q.player) == "ScopedPlayer":
+        return THEIR_LOSS, 1
+    if tag == "ObjectManaValue":
+        where = _where(q, before, delivery)
+        return (VALUE + where, 1) if where else ("", 0)
+    if tag == "PreviousEffectAmount" and str(getattr(q, "channel", "")) == "Excess":
+        dealt = getattr(before[-1], "amount", None) if before else None
+        fixed = tag_of(dealt) == "Fixed"
+        return (f"{EXCESS}{cast('Any', dealt).value}", 1) if fixed else ("", 0)
+    if tag == "PropertyAggregate" and _greatest_toughness(q):
+        # the greatest among your creatures is never below the card's own (LOW)
+        return having.OWN_TOUGHNESS, 1
+    return "", 0
+
+
+def _paid_or_halved(count: object) -> tuple[str, int] | None:
+    """A multiple or a half of the X you pay, or a part of your own life total (the
+    player it names may be another's: :func:`amount_on` asks whose the life is)."""
+    node, times, halved = cast("Any", count), 1, None
+    if tag_of(node) == "Multiply":
+        times, node = node.factor, node.inner
+    if tag_of(node) == "DivideRounded":
+        halved, node = (node.divisor, node.rounding), node.inner
+    q = cast("Any", getattr(node, "qty", None) if tag_of(node) == "Ref" else None)
+    paid = tag_of(q) == "CostXPaid" or (tag_of(q) == "Variable" and q.name == "X")
+    if paid and times > 0:
+        return (f"{X}:{halved[0]}:{halved[1]}" if halved else X), times
+    if tag_of(q) == "LifeTotal" and halved:
+        return f"{YOUR_LIFE_OVER}{halved[0]}", times
+    return None
+
+
+def _anyones(filt: object) -> str:
+    """The token of a count of one subtype's permanents, whoever controls them."""
+    if tag_of(filt) != "Typed" or filter_controller(filt) or filter_predicates(filt):
+        return ""
+    words = list_field(filt, "type_filters")
+    if len(words) != 1 or getattr(words[0], "key", "") != "Subtype":
+        return ""
+    word: Any = words[0]
+    return _SUBTYPE + str(word.inner)
+
+
+def _greatest_toughness(qty: object) -> bool:
+    q = cast("Any", qty)
+    filt = getattr(q.source, "filter", None)
+    return (
+        (str(q.function), str(q.property)) == ("Max", "Toughness")
+        and filter_core_types(filt) == ("Creature",)
+        and filter_controller(filt) == "You"
+        and not filter_predicates(filt)
+    )
+
+
+def _where(qty: object, before: tuple[object, ...], delivery: str) -> str:
+    """Where the object whose mana value counts comes from: what a cost gave up
+    (yours), a card off the top of a library, one from a graveyard, a permanent the
+    ability aims at (with the printed bound on its mana value), the spell a cast
+    trigger names; ``""`` for any other."""
+    if tag_of(getattr(qty, "scope", None)) == "CostPaidObject":
+        return YOURS
+    that_spell = tag_of(getattr(qty, "scope", None)) == "Demonstrative" and (
+        delivery in ("triggered:cast_spell", "granted:triggered")
+        or any(tag_of(node) == "ChangeTargets" for node in before)
+    )
+    aimed, bounds = False, []
+    for node in reversed(before):
+        n, tag = cast("Any", node), tag_of(node)
+        if tag in ("RevealTop", "ExileTop", "Dig"):
+            return LIBRARY
+        if tag == "ChangeZone" and str(n.origin) == "Graveyard":
+            return GRAVE
+        target = getattr(n, "target", None)
+        if tag in ("TargetOnly", "Destroy") and tag_of(target) in ("Typed", "Or"):
+            aimed = True
+            bounds += [
+                p.value.value
+                for p in list_field(target, "properties")
+                if (tag_of(p), str(getattr(p, "comparator", ""))) == ("Cmc", "LE")
+                and tag_of(p.value) == "Fixed"
+            ]
+    if aimed:
+        return f"{THEIRS}:{min(bounds)}" if bounds else THEIRS
+    cast_now = not before and delivery == "triggered:cast_spell"
+    return SPELL if that_spell or cast_now else ""
+
+
+def amount_on(
+    key: str, link: LifeLink, card: dict, board: Board, turn: int
+) -> float | None:
+    """The mean of an amount ``key`` (:func:`amount_key`) on own turn ``turn``;
+    ``None`` where ``board`` holds no answer (where the card itself is one of what
+    is counted, ONE, a floor: :func:`_is_counted`). A creature's own power or
+    toughness is
+    the printed one, the board's average creature's where the ability is another
+    creature's (granted) or the card has no body."""
+    from mtg_utils._analysis.links.boost_impact import held_levels, stated_amount
+
+    if key == X or key.startswith(f"{X}:"):
+        if key == X:
+            return X_COST_VALUE
+        _x, divisor, rounding = key.removeprefix(NEW).split(":")
+        round_to = math.ceil if rounding == "Up" else math.floor
+        return round_to(X_COST_VALUE / int(divisor))
+    if key.startswith(YOUR_LIFE_OVER):
+        # the opponent's life total is held by no file
+        if link.whose not in ("yours", "chosen"):
+            return None
+        life = board.on_turn(board.your_life, turn)
+        return life / int(key.removeprefix(YOUR_LIFE_OVER))
+    if key == COLOURS_OF:
+        return 1 - board.colourless + board.multicoloured
+    if key == having.YOURS + "ColorCount:EQ:0":
+        # your lands are colourless (CR 105.2c): a floor
+        return board.on_turn(board.your_lands, turn)
+    if key in (PARTY, IN_COMMON) or key.startswith(ANYONES):
+        return 1.0 if _is_counted(key, link, card) else None
+    if key.startswith(VALUE):
+        return _mean_value(key.removeprefix(VALUE), board, turn)
+    if key.startswith(EXCESS):
+        most = int(key.removeprefix(EXCESS))
+        killed = _shares(board.toughness_at_most)[: most + 1]
+        whole = sum(killed)
+        return sum((most - t) * share for t, share in enumerate(killed)) / whole
+    another = link.delivery.startswith("granted")
+    if key == TOUGHNESS or (
+        key == having.OWN_TOUGHNESS and (another or not stated_amount(key, card))
+    ):
+        return board.mean_power(board.toughness_at_most)
+    if key == having.OWN_POWER and (another or not stated_amount(key, card)):
+        return board.mean_power()
+    held = held_levels(key, link, card, board, turn)
+    if held:
+        return sum(n * share for n, share in held)
+    return 1.0 if _is_counted(key, link, card) else None
+
+
+def _is_counted(key: str, link: LifeLink, card: dict) -> bool:
+    """Whether the card itself is on the battlefield as the ability counts and is one
+    of what ``key`` counts, so that there is never none."""
+    from mtg_utils._analysis.links.boost_impact import is_named
+
+    gone = link.own_death or link.graveyard or link.from_hand
+    if gone or link.delivery == "spell":
+        return False
+    face = cast("Any", link)
+    if key == PARTY:
+        return any(is_named((_SUBTYPE + t,), face, card) for t in _PARTY_TYPES)
+    if key == IN_COMMON:
+        return is_named(("Type:Creature",), face, card)
+    if key.startswith((ANYONES, PERMANENT)):
+        kind = key.removeprefix(ANYONES).removeprefix(PERMANENT)
+        return is_named((kind,), face, card)
+    if not key.startswith(having.YOURS):
+        return False
+    tokens = key.removeprefix(having.YOURS).split(" & ")
+    if link.delivery == "triggered:attacks":
+        tokens = [t for t in tokens if t != "Attacking"]
+    kinds = tuple(t for t in tokens if t != having.CREATURE)
+    return bool(kinds) and is_named(kinds, face, card)
+
+
+#: phase's instructions that put a +1/+1 counter on a creature or land of yours.
+_PUTS_COUNTERS = frozenset({"PutCounter", "PutCounterAll", "Earthbend"})
+
+
+def makes_its_own(key: str, card: dict) -> bool:
+    """Whether the card's own text makes what ``key`` counts (a Treasure each upkeep,
+    counters on your creatures): the counted figure is an average deck's without the
+    card, so it does not answer (``token_counts``' rule)."""
+    from mtg_utils._analysis.links.token_counts import _makes
+
+    if key.startswith(PERMANENT):
+        return _makes(card, key.rsplit(":", 1)[-1])
+    return key in (WITH_COUNTER, OTHERS_WITH_COUNTER) and any(
+        tag_of(node) in _PUTS_COUNTERS
+        for tree in trees_for(dict(card))
+        for unit in tree.units
+        for node in _iter_typed_nodes(unit.node)
+    )
+
+
+def _shares(at_most: tuple[float, ...]) -> list[float]:
+    return [here - below for below, here in zip((0.0, *at_most), at_most, strict=False)]
+
+
+def _mean_value(where: str, board: Board, turn: int) -> float:
+    """The mean mana value of an object by where it is: your spells and what you give
+    up, the nonland cards limited decks play (a token given up unread, HIGH); a
+    library's top card, the same less its lands (CR 202.3a: 0); a creature card in a
+    graveyard, the counted mean by turn; a permanent aimed at, the creatures on a
+    battlefield (``Board.mana_value_at_most``), at the bound or less."""
+    from mtg_utils._analysis.links.impact import graveyard_supply_input
+
+    if where == GRAVE:
+        rows = graveyard_supply_input()["supply"][YOURS]["start"]
+        row = rows[str(min(max(turn, 1), max(map(int, rows))))]
+        return float(row["avg"]["mv_mean"])
+    if where.startswith(THEIRS):
+        bound = where.removeprefix(THEIRS).removeprefix(":")
+        if not bound:
+            return board.mean_power(board.mana_value_at_most)
+        shares = _shares(board.mana_value_at_most)[: int(bound) + 1]
+        return sum(mv * share for mv, share in enumerate(shares)) / sum(shares)
+    mean = card_kinds.mean_value(lambda _kinds, _mv: True)
+    return mean * (1 - board.hand_land_share) if where == LIBRARY else mean
 
 
 def _named_lands(qty: object) -> bool:

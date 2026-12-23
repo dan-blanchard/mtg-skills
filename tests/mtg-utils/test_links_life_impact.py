@@ -28,7 +28,7 @@ from mtg_utils._analysis.links.life_impact import (
     counted_links,
     life_moved,
 )
-from mtg_utils._analysis.links.mana_impact import UNCOUNTED, count_on
+from mtg_utils._analysis.links.mana_impact import count_on
 from mtg_utils.testkit import test_card
 
 COMMANDER = BOARDS["commander"]
@@ -174,17 +174,17 @@ def test_a_counted_amount_is_read_at_the_boards_count():
     assert moved.yours == pytest.approx(moved.aimed)
 
 
-def test_an_amount_counted_off_the_board_counts_once():
+def test_an_amount_counted_off_the_board_reads_nothing():
     """The One Ring: "you lose 1 life for each burden counter on The One
-    Ring": a count no board carries, at the stated UNCOUNTED, once (the
-    conservative rule's word, as the mana and card-draw numbers)."""
+    Ring": a count no board carries reads nothing, with its word."""
     card = test_card("The One Ring")
     moved = life_moved(card, COMMANDER)
     (link,) = counted_links(card)
     assert life_impact.held_back(link, COMMANDER) == (
         "an amount counted off the board",
     )
-    assert -UNCOUNTED * SHARE < moved.yours < 0
+    assert moved.yours == 0
+    assert (life_impact.UNREAD_AMOUNT, link.verb) in moved.left
 
 
 @pytest.mark.parametrize("name", ["Vampire Nighthawk", "Sword of Light and Shadow"])

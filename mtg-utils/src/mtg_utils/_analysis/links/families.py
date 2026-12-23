@@ -2255,7 +2255,9 @@ FAMILIES: tuple[Family, ...] = (
         value=_life_value,
         parts=_life_parts,
         status=lambda name, link, board: lim.input_status(name, board, link),
-        why=lambda _card, link, _board: lim.link_status(link),
+        why=lambda card, link, board: (
+            lim.link_status(link) or lim.amount_word(link, card, board)
+        ),
         unit=_own_unit,
         role=lambda link: "cost" if link.surface in LIFE_COST_SURFACES else "effect",
         read=_life_read,

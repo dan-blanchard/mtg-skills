@@ -64,6 +64,7 @@ from mtg_utils._analysis.links.draws import (
 from mtg_utils._analysis.links.outcomes import Branch, other_arm
 from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.reads import (
+    _iter_typed_nodes,
     ability_cost,
     attacking_player_side,
     controller_side,
@@ -566,6 +567,12 @@ class LifeLink:
     #: ``devotion``, ``theirs:<types>`` …), ``""`` otherwise; the number reads
     #: it at the board's count (``mana_impact.count_on``).
     board_count: str = ""
+    #: For any other counted amount, the key of what it counts
+    #: (``how_many.amount_key``), ``""`` where nothing answers; the printed multiple;
+    #: the artifacts the same ability made before it, for a count of your artifacts.
+    amount_key: str = ""
+    amount_times: int = 1
+    amount_made: int = 0
     #: A trigger's rate where the rules give it (``mana._rated_by``'s
     #: reading): a player drawing a card (``reads.drawing_players``,
     #: ``draws:<players>``: CR 504.1, each player draws once on each of their
@@ -889,6 +896,50 @@ def _board_count(count: object) -> str:
     return _counts(count)
 
 
+def _counted_amount(read: _Read, step: _Step, count: object) -> dict[str, Any]:
+    """What a counted amount counts (``how_many.amount_key``), its multiple, and the
+    artifact tokens an instruction before it made, for a count of your artifacts
+    ("create two Thopter artifact creature tokens ... X life, where X is the number of
+    artifacts you control")."""
+    from mtg_utils._analysis.links import having, how_many
+
+    before: list[object] = []
+    for other in _steps(read.root):
+        if other.node is step.node:
+            break
+        if other.mode == step.mode:
+            before.append(other.node)
+    key, times = how_many.amount_key(count, tuple(before), read.way.delivery)
+    if key == how_many.POWER and _its_own(read, count, before):
+        key = having.OWN_POWER
+    made = 0
+    if key == f"{having.YOURS}Type:Artifact":
+        tokens = [
+            count_amount(getattr(node, "count", None))[0]
+            for node in before
+            if tag_of(node) == "Token" and "Artifact" in list_field(node, "types")
+        ]
+        made = sum(n or 0 for n in tokens)
+    return {"amount_key": key, "amount_times": times or 1, "amount_made": made}
+
+
+def _its_own(read: _Read, count: object, before: list[object]) -> bool:
+    """Whether "its power" is the card's own: nothing is named before it, and the
+    ability is the card's own death or leaving, or its cost sacrifices the card."""
+    scope = getattr(getattr(count, "qty", None), "scope", None)
+    if before or tag_of(scope) != "Anaphoric":
+        return False
+    own = read.way.delivery in ("triggered:dies", "triggered:leaves") and (
+        tag_of(getattr(read.root, "valid_card", None)) == "SelfRef"
+    )
+    return own or any(
+        tag_of(node) == "Sacrifice"
+        and tag_of(getattr(node, "target", None)) == "SelfRef"
+        for c in read.unit.costs
+        for node in _iter_typed_nodes(c.node)
+    )
+
+
 def _link(
     read: _Read,
     step: _Step,
@@ -908,6 +959,9 @@ def _link(
     each = base[0] if base[1] == "fixed" and amount is None else None
     repeat = effect_wrapper_field(read.root, step.node, "repeat_for")
     counted = repeat if each is not None else count
+    board_count = _board_count(counted) if amount is None else ""
+    if kind == "counted" and not board_count:
+        more.update(_counted_amount(read, step, counted))
     node = step.node
     unit = read.unit
     repeatable = (
@@ -929,7 +983,7 @@ def _link(
         repeatable=repeatable,
         mode=step.mode if step.mode is not None else read.mode,
         each=each,
-        board_count=_board_count(counted) if amount is None else "",
+        board_count=board_count,
         **_record_facts(read.tree, node, verb, share=counted_share(whose)),
         **more,
     )
@@ -1189,6 +1243,14 @@ def _cost_links(tree: ConceptTree, unit: AbilityUnit, way: _Way) -> Iterator[Lif
         )
 
 
+def _paid_key(qty: object) -> str:
+    """The key of a static's life payment: "its mana value" is the spell's."""
+    from mtg_utils._analysis.links import how_many
+
+    own = tag_of(getattr(qty, "qty", None)) == "SelfManaValue"
+    return how_many.VALUE + how_many.SPELL if own else ""
+
+
 def _static_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[LifeLink]:
     """A static's play permission paid in life ("If you cast a spell this way,
     pay life equal to its mana value rather than pay its mana cost" — Bolas's
@@ -1231,6 +1293,7 @@ def _static_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[LifeLink]:
             amount=amount,
             amount_kind=kind,
             counts=counts,
+            amount_key=_paid_key(getattr(paid, "amount", None)),
             delivery="static",
             repeatable=True,
             surface="static",

@@ -53,6 +53,8 @@ ROW_CLASSES: dict[str, type | None] = {
     # rows its own number reads (CG.1, CG.2, CM.1), handed to no `admits`
     "draw": None,
     "mill": None,
+    # a counted amount: a factor of 1 on the life link's own reading, no ``admits``
+    "life": None,
     "ambush": None,
 }
 #: The facts ``quick_pass._out_kinds`` reads.
