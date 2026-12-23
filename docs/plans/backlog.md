@@ -8518,3 +8518,11 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
 - `combo-discover` filters by format and platform after it asked Commander Spellbook for `--limit` combos, the obscure first: it says how many the filter left out, but does not ask for more by itself.
 - Blitz is LEARNED (`another cast`); a real way in `ways.py` (its own cost, turn, body and card) is open, for evoke and impending too, which are still misread.
 - The rest of the slice's list, line by line: `impact/misread-life-ways/open.tsv` (granted mana's side, the mana of a spell that does more, an additional cost's "or", what an opponent does instead, excess damage, a Phyrexian symbol).
+## Left by the fit number (2026-12-23)
+
+- **A card nobody knows is dropped before fit** (`tune.py`'s `fit_deck`): a 40-card deck with one then
+  says "sized for decks of 40 to 42 cards alone", and a 41-card one is sized as 40, unsaid.
+- **The shape's reason is not said** ("your third five-drop", decision 184): `CardFit.shape` is a
+  figure with no words.
+- **The strength slice says whether its line holds the legend rule**: `fit.usual(card)` has the usual
+  second copy of a legend in it, and the refit plan's 2H leaves that kind out.

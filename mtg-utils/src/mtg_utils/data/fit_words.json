@@ -1,0 +1,310 @@
+{
+ "meta": {
+  "what": "how the readout says each kind of pairing (fit_kinds.json) in plain words, a list of a kind ('': every list with no words of its own). one, more: what the cards here do for a card that wants it (a count and the names follow, but where 'whole' says the sentence is all); brings: what a card does for those that want it",
+  "marks": "{n} the cards here, {copies} the copies of the legend, this one among them, {list} the creature type, {keyword} the keyword in words",
+  "source": "written by hand from the owner's table of the pairings (impact/fit-one-rule/out/real/owner_table.md) and the words of decision 184; you keep one of two copies of a legend: CR 704.5j"
+ },
+ "kinds": {
+  "life gained": {
+   "": {
+    "one": "1 card here gains life for it",
+    "more": "{n} cards here gain life for it",
+    "brings": "it gains life"
+   }
+  },
+  "graveyard counted": {
+   "cards": {
+    "one": "1 card here puts cards in your graveyard for it",
+    "more": "{n} cards here put cards in your graveyard for it",
+    "brings": "it puts cards in your graveyard"
+   },
+   "creature cards": {
+    "one": "1 card here puts creature cards in your graveyard for it",
+    "more": "{n} cards here put creature cards in your graveyard for it",
+    "brings": "it puts creature cards in your graveyard"
+   },
+   "instants and sorceries": {
+    "one": "1 card here is an instant or sorcery for your graveyard, or fills it",
+    "more": "{n} cards here are instants and sorceries for your graveyard, or fill it",
+    "brings": "it is an instant or sorcery for your graveyard, or fills it"
+   },
+   "cards with an Adventure": {
+    "one": "1 card here has an Adventure, which it counts in your graveyard",
+    "more": "{n} cards here have an Adventure, which it counts in your graveyard",
+    "brings": "it has an Adventure"
+   }
+  },
+  "a creature kind": {
+   "": {
+    "one": "1 card here brings the creature type {list} for it",
+    "more": "{n} cards here bring the creature type {list} for it",
+    "brings": "it brings the creature type {list}"
+   }
+  },
+  "artifacts": {
+   "": {
+    "one": "1 card here is or makes an artifact for it",
+    "more": "{n} cards here are or make artifacts for it",
+    "brings": "it is or makes an artifact"
+   },
+   "enduring story": {
+    "one": "1 card here is an artifact, a legend or a Saga for it, or makes an artifact",
+    "more": "{n} cards here are artifacts, legends or Sagas for it, or make artifacts",
+    "brings": "it is an artifact, a legend or a Saga, or makes an artifact"
+   }
+  },
+  "instants and sorceries": {
+   "": {
+    "one": "1 card here is an instant or sorcery for it",
+    "more": "{n} cards here are instants and sorceries for it",
+    "brings": "it is an instant or sorcery"
+   }
+  },
+  "noncreature spells": {
+   "": {
+    "one": "1 card here is a noncreature spell for it",
+    "more": "{n} cards here are noncreature spells for it",
+    "brings": "it is a noncreature spell"
+   }
+  },
+  "creatures there": {
+   "": {
+    "one": "1 card here is a creature it helps or counts",
+    "more": "{n} cards here are creatures it helps or counts",
+    "brings": "it is a creature to help or count"
+   }
+  },
+  "go wide": {
+   "": {
+    "one": "1 card here makes creature tokens it helps or counts",
+    "more": "{n} cards here make creature tokens it helps or counts",
+    "brings": "it makes creature tokens to help or count"
+   }
+  },
+  "sacrifice a creature": {
+   "": {
+    "one": "1 card here is glad to be the creature it asks as payment, or makes one",
+    "more": "{n} cards here are glad to be the creature it asks as payment, or make one",
+    "brings": "it is glad to be the creature given as payment, or makes one,"
+   }
+  },
+  "sacrifice an artifact": {
+   "": {
+    "one": "1 card here is or makes an artifact it can ask as payment",
+    "more": "{n} cards here are or make artifacts it can ask as payment",
+    "brings": "it is or makes an artifact to give as payment"
+   }
+  },
+  "its own death": {
+   "": {
+    "one": "1 card here lets it die and pay off",
+    "more": "{n} cards here let it die and pay off",
+    "brings": "it lets a creature die and pay off"
+   }
+  },
+  "mana for X": {
+   "": {
+    "one": "1 card here makes extra mana for it to use",
+    "more": "{n} cards here make extra mana for it to use",
+    "brings": "it makes extra mana"
+   }
+  },
+  "tapped creatures": {
+   "": {
+    "one": "1 card here taps creatures for it",
+    "more": "{n} cards here tap creatures for it",
+    "brings": "it taps creatures"
+   }
+  },
+  "equipped or enchanted": {
+   "one attached": {
+    "one": "1 card here is or makes an Aura or Equipment for it",
+    "more": "{n} cards here are or make Auras and Equipment for it",
+    "brings": "it is or makes an Aura or Equipment"
+   },
+   "Equipment": {
+    "one": "1 card here is or makes an Equipment for it",
+    "more": "{n} cards here are or make Equipment for it",
+    "brings": "it is or makes an Equipment"
+   },
+   "Aura": {
+    "one": "1 card here is or makes an Aura for it",
+    "more": "{n} cards here are or make Auras for it",
+    "brings": "it is or makes an Aura"
+   }
+  },
+  "the same legendary twice": {
+   "": {
+    "one": "a second copy is here: you keep one",
+    "more": "{copies} copies are here: you keep one",
+    "whole": true
+   }
+  },
+  "cards drawn": {
+   "": {
+    "one": "1 card here draws cards for it",
+    "more": "{n} cards here draw cards for it",
+    "brings": "it draws cards"
+   }
+  },
+  "creature spells": {
+   "": {
+    "one": "1 card here is a creature spell for it",
+    "more": "{n} cards here are creature spells for it",
+    "brings": "it is a creature spell"
+   }
+  },
+  "tokens": {
+   "": {
+    "one": "1 card here makes tokens for it",
+    "more": "{n} cards here make tokens for it",
+    "brings": "it makes tokens"
+   }
+  },
+  "big creatures": {
+   "": {
+    "one": "1 card here is a creature of power 4 or more for it",
+    "more": "{n} cards here are creatures of power 4 or more for it",
+    "brings": "it is a creature of power 4 or more"
+   }
+  },
+  "+1/+1 counters": {
+   "": {
+    "one": "1 card here puts +1/+1 counters for it",
+    "more": "{n} cards here put +1/+1 counters for it",
+    "brings": "it puts +1/+1 counters"
+   }
+  },
+  "a keyword": {
+   "": {
+    "one": "1 card here has {keyword} for it",
+    "more": "{n} cards here have {keyword} for it",
+    "brings": "it has {keyword}"
+   }
+  },
+  "enchantments": {
+   "": {
+    "one": "1 card here is or makes an enchantment for it",
+    "more": "{n} cards here are or make enchantments for it",
+    "brings": "it is or makes an enchantment"
+   }
+  },
+  "tap your creatures: convoke": {
+   "": {
+    "one": "1 card here is or makes a creature to tap for its cost (convoke)",
+    "more": "{n} cards here are or make creatures to tap for its cost (convoke)",
+    "brings": "it is or makes a creature to tap for the cost (convoke)"
+   }
+  },
+  "crimes": {
+   "": {
+    "one": "1 card here commits crimes for it (targets an opponent's things)",
+    "more": "{n} cards here commit crimes for it (target an opponent's things)",
+    "brings": "it commits crimes (targets an opponent's things)"
+   }
+  },
+  "Mounts": {
+   "": {
+    "one": "1 card here is or makes a Mount for it",
+    "more": "{n} cards here are or make Mounts for it",
+    "brings": "it is or makes a Mount"
+   }
+  },
+  "Lessons": {
+   "": {
+    "one": "1 card here is a Lesson for it",
+    "more": "{n} cards here are Lessons for it",
+    "brings": "it is a Lesson"
+   }
+  },
+  "bargain": {
+   "": {
+    "one": "1 card here is or makes something to give up for its bargain",
+    "more": "{n} cards here are or make something to give up for its bargain",
+    "brings": "it is or makes something to give up for the bargain"
+   }
+  },
+  "outlaws": {
+   "": {
+    "one": "1 card here is or makes an outlaw for it",
+    "more": "{n} cards here are or make outlaws for it",
+    "brings": "it is or makes an outlaw"
+   }
+  },
+  "cards discarded": {
+   "": {
+    "one": "1 card here discards cards for it",
+    "more": "{n} cards here discard cards for it",
+    "brings": "it discards cards"
+   }
+  },
+  "targeted by you": {
+   "": {
+    "one": "1 card here targets it",
+    "more": "{n} cards here target it",
+    "brings": "it targets a creature of yours"
+   },
+   "any creature, by an instant or sorcery": {
+    "one": "1 card here is an instant or sorcery that targets a creature for it",
+    "more": "{n} cards here are instants and sorceries that target a creature for it",
+    "brings": "it is an instant or sorcery that targets a creature"
+   }
+  },
+  "face-down": {
+   "": {
+    "one": "1 card here makes a face-down card for it",
+    "more": "{n} cards here make face-down cards for it",
+    "brings": "it makes a face-down card"
+   }
+  },
+  "Foods": {
+   "": {
+    "one": "1 card here is or makes a Food for it",
+    "more": "{n} cards here are or make Foods for it",
+    "brings": "it is or makes a Food"
+   }
+  },
+  "two permanents a turn": {
+   "": {
+    "one": "1 card here is cheap or makes a token, for its two permanents in one turn",
+    "more": "{n} cards here are cheap or make a token, for its two permanents in one turn",
+    "brings": "it is cheap or makes a token, for two permanents in one turn"
+   }
+  },
+  "multicoloured": {
+   "": {
+    "one": "1 card here is multicoloured for it",
+    "more": "{n} cards here are multicoloured for it",
+    "brings": "it is multicoloured"
+   }
+  },
+  "dice": {
+   "": {
+    "one": "1 card here rolls dice for it",
+    "more": "{n} cards here roll dice for it",
+    "brings": "it rolls dice"
+   }
+  },
+  "cards leave your graveyard": {
+   "": {
+    "one": "1 card here takes cards out of your graveyard for it",
+    "more": "{n} cards here take cards out of your graveyard for it",
+    "brings": "it takes cards out of your graveyard"
+   }
+  },
+  "rooms and eerie": {
+   "": {
+    "one": "1 card here is a Room for it",
+    "more": "{n} cards here are Rooms for it",
+    "brings": "it is a Room"
+   }
+  },
+  "mana spent on a spell": {
+   "": {
+    "one": "1 card here is a costly spell for it",
+    "more": "{n} cards here are costly spells for it",
+    "brings": "it is a costly spell"
+   }
+  }
+ }
+}

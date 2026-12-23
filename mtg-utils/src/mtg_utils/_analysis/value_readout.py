@@ -23,6 +23,7 @@ one the proof kit's coverage rows read: a family is declared once.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -32,8 +33,8 @@ from mtg_utils._analysis.card_reads import part_of
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import choices as ch
 from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import fit as ft
 from mtg_utils._analysis.links import paid as pa
-from mtg_utils._analysis.links import plan_value as pv
 from mtg_utils._analysis.links.answers import said
 from mtg_utils._analysis.links.face_down import turning
 from mtg_utils._analysis.links.impact import BOARDS, Board
@@ -402,6 +403,13 @@ LEGEND = (
         "theirs, a tax on them, a tax on you)."
     ),
     (
+        "fit, points of win chance on limited: what the card adds to THIS deck beyond "
+        "what it usually finds, against the average card in its place: 'cards', the "
+        "linked pairs it makes here; 'shape', its place among the mana values, "
+        "creatures, removal and card draw. Two copies of one legend cost here, and "
+        "nowhere else in the values."
+    ),
+    (
         "not read: the card's abilities no number reads (the coverage query's "
         "classes); the JSON lists each with its words, and each family's words for "
         "what it leaves at 0."
@@ -488,16 +496,16 @@ def render_markdown(block: dict) -> str:
         > 1
         for c in cols
     }
-    plans: dict = block.get("_plans") or {}
-    plan_head = " plan |" if plans else ""
+    fits: dict[str, ft.CardFit] = block.get("_fits") or {}
+    fit_head = " fit |" if fits else ""
     lines = [
         head,
         "",
         "| card | "
         + " | ".join(f"{fam}: {unit}" for fam, unit in cols)
         + " | not read |"
-        + plan_head,
-        "|---|" + "---|" * len(cols) + "---|" + ("---|" if plans else ""),
+        + fit_head,
+        "|---|" + "---|" * len(cols) + "---|" + ("---|" if fits else ""),
     ]
     for r in readouts:
         cells = []
@@ -510,59 +518,103 @@ def render_markdown(block: dict) -> str:
                 if f.unit == c[1]
             ]
             cells.append(_cell(figs, parted=parted[c]))
-        plan = f" {plan_cell(plans.get(r.name, {}))} |" if plans else ""
+        fit = f" {fit_cell(fits.get(r.name))} |" if fits else ""
         lines.append(
-            f"| {r.name} | " + " | ".join(cells) + f" | {len(r.not_read)} |" + plan
+            f"| {r.name} | " + " | ".join(cells) + f" | {len(r.not_read)} |" + fit
         )
     lines += ["", *[f"- {line}" for line in LEGEND], "", block["deck_line"]]
+    if block.get("fit"):
+        lines.append(block["fit"]["line"])
     return "\n".join(lines) + "\n"
 
 
-def _plan_json(planned: dict[str, pv.Planned]) -> dict:
-    """One card's plan value by wait family, each part beside its unit."""
+def _fit_json(fit: ft.CardFit) -> dict:
+    """One card's fit: its points (``None``: not sized) and who makes them."""
     return {
-        family: {
-            "parts": [
-                {
-                    "family": p.family,
-                    "side": p.side,
-                    "value": _round(p.value),
-                    "unit": p.unit,
-                    "status": p.status,
-                }
-                for p in got.parts
-            ],
-            "left": list(got.left),
-        }
-        for family, got in planned.items()
+        "points": None if fit.points is None else _round(fit.points),
+        "pairs": None if fit.pairs is None else _round(fit.pairs),
+        "shape": None if fit.shape is None else _round(fit.shape),
+        "kinds": {kind: _round(points) for kind, points in fit.kinds.items()},
+        "partners": [
+            {
+                "kind": p.kind,
+                "list": p.list,
+                "side": p.side,
+                "names": dict(p.names),
+                **({} if p.usually is None else {"usually": _round(p.usually)}),
+            }
+            for p in fit.partners
+        ],
     }
 
 
-def plan_cell(planned: dict[str, pv.Planned]) -> str:
-    """The markdown cell of a card's plan value: each part as ``family (side) value
-    unit``, the side where the part has one."""
-    return " · ".join(
-        f"{p.family}{f' ({p.side})' if p.side else ''} "
-        f"{p.value:+.3g}{MARKS.get(p.status, '')} {p.unit}"
-        for got in planned.values()
-        for p in got.parts
-    )
+def _partners_said(p: ft.Partners) -> str:
+    """``6 cards here gain life for it, usually 6`` or ``it gains life for 1 card
+    here``, the names after it: the kind's own words (``data/fit_words.json``). What is
+    usual is a count of limited's decks, said only where points are."""
+    here = sum(n for _, n in p.names)
+    names = ", ".join(f"{who} x{n}" if n > 1 else who for who, n in p.names)
+    words = ft.fit_words(p.kind, p.list)
+    keyword = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", p.list).lower()
+    if p.side == ft.WANT:
+        said = words["one" if here == 1 else "more"].format(
+            n=here, copies=here + 1, list=p.list, keyword=keyword
+        )
+        if words.get("whole"):
+            return said
+        usual = "" if p.usually is None else f", usually {p.usually:.2g}"
+        return f"{said}{usual} ({names})"
+    brings = words["brings"].format(list=p.list, keyword=keyword)
+    return f"{brings} for {here} card{'s' * (here > 1)} here ({names})"
+
+
+def fit_cell(fit: ft.CardFit | None) -> str:
+    """The markdown cell of a card's fit: its points where it is sized, then what it
+    wants that is here and whom it brings it for, each by name."""
+    if fit is None:
+        return ""
+    said = "; ".join(_partners_said(p) for p in fit.partners)
+    if fit.points is None:
+        return said
+    head = f"fit {fit.points:+.1f} (cards {fit.pairs:+.1f}, shape {fit.shape:+.1f})"
+    return f"{head}: {said}" if said else head
+
+
+def _fit_block(fit: ft.DeckFit) -> dict:
+    """The deck's own fit and its line."""
+    if fit.points is None:
+        line = f"Fit: {fit.word}."
+    else:
+        line = (
+            f"Fit of the deck: {fit.points:+.1f} points of win chance against the "
+            f"average deck (its cards' pairs {fit.pairs:+.1f}, its shape "
+            f"{fit.shape:+.1f}). The cards' fits do not add up to it: a pair is lost "
+            "with either of its cards."
+        )
+    return {
+        "points": None if fit.points is None else _round(fit.points),
+        "word": fit.word,
+        "pairs_held": fit.pairs_held,
+        "kinds": {kind: _round(points) for kind, points in fit.kinds.items()},
+        "line": line,
+    }
 
 
 def deck_values(
     records: Sequence[dict],
     board_name: str,
     *,
-    plan_deck: Sequence[dict] | None = None,
-    commanders: Sequence[str] = (),
+    fit_deck: Sequence[dict] | None = None,
 ) -> dict:
     """The ``values`` block of a deck's tune: one record a deck card (``records``, the
     counted deck, commander included, one a distinct card) on the format's measured
     board, the deck line and the markdown. A format with no measured board reads
-    nothing (no figure is borrowed from another board). ``plan_deck`` (one record a
-    copy) adds each card's PLAN VALUE by wait family (``families.PLAN_FAMILIES``),
-    ``commanders`` naming the deck's commanders; ``None`` reads none."""
+    nothing (no figure is borrowed from another board) but names its pairs.
+    ``fit_deck`` (one record a copy) adds the deck's FIT and each card's
+    (``links.fit``): sized on limited, the pairs named alone anywhere else;
+    ``None`` reads none."""
     board = BOARDS.get(board_name)
+    fit = None if fit_deck is None else ft.deck_fit(fit_deck, board)
     if board is None:
         block = {
             "board": board_name or None,
@@ -570,6 +622,15 @@ def deck_values(
             "cards": [],
         }
         block["markdown"] = render_markdown({**block, "board": "no"})
+        if fit is not None:
+            block["fit"] = {
+                **_fit_block(fit),
+                "cards": {c.name: _fit_json(c) for c in fit.cards},
+            }
+            said = "".join(
+                f"- {c.name}: {fit_cell(c)}\n" for c in fit.cards if c.partners
+            )
+            block["markdown"] += f"\n{said}{_fit_block(fit)['line']}\n"
         return block
     deck = list(records)
     readouts = [card_readout(card, board, deck) for card in deck]
@@ -580,20 +641,10 @@ def deck_values(
         + " (covered: a number, counted elsewhere, or worth unknown)."
     )
     cards = [readout_json(r) for r in readouts]
-    plans: dict[str, dict[str, pv.Planned]] = {}
-    if plan_deck is not None:
-        read = {
-            pf.name: pv.deck_plan(
-                plan_deck, board, commanders=commanders, events=pf.events
-            )
-            for pf in fm.PLAN_FAMILIES
-        }
-        for card in cards:
-            plans[card["name"]] = {
-                pf.name: read[pf.name].get(card["name"], pv.Planned())
-                for pf in fm.PLAN_FAMILIES
-            }
-            card["plan"] = _plan_json(plans[card["name"]])
+    fits = {c.name: c for c in fit.cards} if fit is not None else {}
+    for card in cards:
+        if card["name"] in fits:
+            card["fit"] = _fit_json(fits[card["name"]])
     block = {
         "board": board.name,
         "cards": cards,
@@ -601,7 +652,7 @@ def deck_values(
         "classes": dict(classes),
         "legend": list(LEGEND),
     }
-    block["markdown"] = render_markdown(
-        {**block, "_readouts": readouts, "_plans": plans}
-    )
+    if fit is not None:
+        block["fit"] = _fit_block(fit)
+    block["markdown"] = render_markdown({**block, "_readouts": readouts, "_fits": fits})
     return block

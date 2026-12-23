@@ -304,16 +304,18 @@ def test_every_form_of_import_is_seen(source):
     assert _reads_the_wants(SRC / "_analysis" / "links" / "made_up.py", source)
 
 
-def test_nothing_reads_the_wants():
-    """Facts only: no number, lane, label, row or coverage meter imports them; the
-    linked pairs' count alone does (``links/pairs.py``, itself read by nothing)."""
+def test_nothing_the_tuner_decides_by_reads_the_wants():
+    """No other number, lane, label, row or coverage meter imports them: the linked
+    pairs' count (``links/pairs.py``) and the fit number, whose ``usual(card)`` is a sum
+    over a card's own lists (``links/fit.py``, read by the value readout alone:
+    ``test_links_fit``)."""
     # invariant: true on a base without the module
     readers = {
         path.name
         for path in SRC.rglob("*.py")
         if _reads_the_wants(path, path.read_text(encoding="utf-8"))
     }
-    assert readers <= {"pairs.py"}
+    assert readers <= {"pairs.py", "fit.py"}
 
 
 #: The corrections of the lists (the amendment "the lists corrected, and twenty-three

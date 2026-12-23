@@ -1,0 +1,647 @@
+{
+ "meta": {
+  "what": "what a linked pair is worth, by kind of pairing: points of win chance a linked pair SEEN, foretold for a set not seen, learned from the twelve practice sets' games on limited",
+  "use": "a kind in a deck: r x [further x q2 x linked pairs + (first - further) x payoffs x the chance that a payoff and at least one of its suppliers are seen], list by list; two copies of one legend are two linked pairs",
+  "rule": "changed after the practice results were read (decision 236)",
+  "status": "learned twice, by two programs that agree (all sizes within .007: drafts/read-pairings-answer.md)",
+  "searchers": "learned without the cards that look for a kind in the library; they are counted in a deck's lists (stated)",
+  "sources": {
+   "fit-one-rule/out/real/fit_worths.json": "f5d19677e742b3a78554c8077af10e1c037c0bdfb1330c671b55356f9bb7fe90"
+  },
+  "written_by": "impact/fit-number/data_files.py"
+ },
+ "q2": 0.18216274843219865,
+ "r": 0.7909657505480411,
+ "two_sizes": true,
+ "payoff_and_a_supplier_seen": [
+  0.0,
+  0.184714740060047,
+  0.28650933047963595,
+  0.3445231109969056,
+  0.37820451621950085,
+  0.39795012552425196,
+  0.4095707582628727,
+  0.4164063230275045,
+  0.42041084607651746,
+  0.42273988808706336,
+  0.4240806115114099,
+  0.42484218442328214,
+  0.4252676774727982,
+  0.4255006667709079,
+  0.4256251962260309,
+  0.4256898509992772,
+  0.425722264395352,
+  0.42573783268284454,
+  0.42574491617767074,
+  0.42574791184250466,
+  0.42574904282067016,
+  0.4257493810492142,
+  0.42574941705028463
+ ],
+ "kinds": {
+  "a creature kind": {
+   "size": 0.9797,
+   "first": 1.3084,
+   "further": 0.8862,
+   "level": 1.0319,
+   "level_error": 0.1476,
+   "sets": [
+    "AFR",
+    "BLB",
+    "DSK",
+    "EOE",
+    "FDN",
+    "HOB",
+    "MOM",
+    "OTJ",
+    "SIR",
+    "SOS",
+    "TLA",
+    "WOE"
+   ],
+   "status": "measured on 12 sets, foretold"
+  },
+  "life gained": {
+   "size": 1.1457,
+   "first": 2.236,
+   "further": 0.9293,
+   "level": 1.2753,
+   "level_error": 0.215,
+   "sets": [
+    "AFR",
+    "BLB",
+    "DSK",
+    "EOE",
+    "FDN",
+    "MOM",
+    "SIR",
+    "SOS",
+    "WOE"
+   ],
+   "status": "measured on 9 sets, foretold"
+  },
+  "noncreature spells": {
+   "size": 0.7911,
+   "first": 1.8035,
+   "further": 0.7594,
+   "level": 0.8884,
+   "level_error": 0.2241,
+   "sets": [
+    "BLB",
+    "FDN",
+    "HOB",
+    "MOM",
+    "OTJ",
+    "SIR",
+    "TLA",
+    "WOE"
+   ],
+   "status": "measured on 8 sets, foretold"
+  },
+  "mana for X": {
+   "size": 0.819,
+   "first": 0.8973,
+   "further": 0.7718,
+   "level": 0.9091,
+   "level_error": 0.212,
+   "sets": [
+    "AFR",
+    "BLB",
+    "DSK",
+    "EOE",
+    "FDN",
+    "HOB",
+    "MOM",
+    "OTJ",
+    "SIR",
+    "SOS",
+    "TLA",
+    "WOE"
+   ],
+   "status": "measured on 12 sets, foretold"
+  },
+  "tapped creatures": {
+   "size": 0.745,
+   "first": 1.0735,
+   "further": 0.4591,
+   "level": 1.0293,
+   "level_error": 0.3948,
+   "sets": [
+    "DSK",
+    "EOE",
+    "MOM",
+    "OTJ",
+    "TLA"
+   ],
+   "status": "measured on 5 sets, foretold"
+  },
+  "artifacts": {
+   "size": 0.3827,
+   "first": 0.3798,
+   "further": 0.3831,
+   "level": 0.4275,
+   "level_error": 0.2185,
+   "sets": [
+    "EOE",
+    "HOB",
+    "MOM",
+    "OTJ",
+    "TLA",
+    "WOE"
+   ],
+   "status": "measured on 6 sets, foretold"
+  },
+  "instants and sorceries": {
+   "size": 0.5871,
+   "first": 0.8621,
+   "further": 0.5719,
+   "level": 0.6759,
+   "level_error": 0.2487,
+   "sets": [
+    "AFR",
+    "BLB",
+    "DSK",
+    "FDN",
+    "MOM",
+    "OTJ",
+    "SIR",
+    "SOS",
+    "TLA",
+    "WOE"
+   ],
+   "status": "measured on 10 sets, foretold"
+  },
+  "graveyard counted": {
+   "size": 0.6401,
+   "first": 0.6188,
+   "further": 0.6429,
+   "level": 0.6648,
+   "level_error": 0.1256,
+   "sets": [
+    "BLB",
+    "DSK",
+    "FDN",
+    "HOB",
+    "OTJ",
+    "SIR",
+    "SOS",
+    "TLA",
+    "WOE"
+   ],
+   "status": "measured on 9 sets, foretold"
+  },
+  "creatures there": {
+   "size": 0.5414,
+   "first": 1.4083,
+   "further": 0.5348,
+   "level": 0.5575,
+   "level_error": 0.1102,
+   "sets": [
+    "AFR",
+    "BLB",
+    "DSK",
+    "EOE",
+    "FDN",
+    "HOB",
+    "MOM",
+    "OTJ",
+    "SIR",
+    "SOS",
+    "TLA",
+    "WOE"
+   ],
+   "status": "measured on 12 sets, foretold"
+  },
+  "equipped or enchanted": {
+   "size": 1.4916,
+   "first": 1.9846,
+   "further": 1.2807,
+   "level": 2.1543,
+   "level_error": 0.426,
+   "sets": [
+    "AFR",
+    "BLB",
+    "HOB",
+    "MOM",
+    "SIR",
+    "WOE"
+   ],
+   "status": "measured on 6 sets, foretold"
+  },
+  "go wide": {
+   "size": 0.5011,
+   "first": 0.6558,
+   "further": 0.4226,
+   "level": 0.5278,
+   "level_error": 0.1477,
+   "sets": [
+    "AFR",
+    "BLB",
+    "DSK",
+    "EOE",
+    "FDN",
+    "HOB",
+    "MOM",
+    "OTJ",
+    "SIR",
+    "SOS",
+    "TLA",
+    "WOE"
+   ],
+   "status": "measured on 12 sets, foretold"
+  },
+  "its own death": {
+   "size": 0.5186,
+   "first": 0.5452,
+   "further": 0.4953,
+   "level": 0.5779,
+   "level_error": 0.2161,
+   "sets": [
+    "AFR",
+    "BLB",
+    "DSK",
+    "EOE",
+    "FDN",
+    "HOB",
+    "MOM",
+    "OTJ",
+    "SIR",
+    "SOS",
+    "TLA",
+    "WOE"
+   ],
+   "status": "measured on 12 sets, foretold"
+  },
+  "sacrifice a creature": {
+   "size": 0.3128,
+   "first": 0.7637,
+   "further": 0.1929,
+   "level": 0.3273,
+   "level_error": 0.1375,
+   "sets": [
+    "AFR",
+    "BLB",
+    "DSK",
+    "EOE",
+    "FDN",
+    "HOB",
+    "MOM",
+    "OTJ",
+    "SIR",
+    "SOS",
+    "TLA",
+    "WOE"
+   ],
+   "status": "measured on 12 sets, foretold"
+  },
+  "sacrifice an artifact": {
+   "size": 0.4795,
+   "first": 0.7331,
+   "further": 0.423,
+   "level": 0.5199,
+   "level_error": 0.1854,
+   "sets": [
+    "AFR",
+    "EOE",
+    "HOB",
+    "MOM",
+    "OTJ",
+    "SOS",
+    "TLA",
+    "WOE"
+   ],
+   "status": "measured on 8 sets, foretold"
+  },
+  "cards drawn": {
+   "size": 0.7793,
+   "first": 1.0834,
+   "further": 0.7381,
+   "level": 0.8756,
+   "level_error": 0.2248,
+   "sets": [
+    "AFR",
+    "EOE",
+    "FDN",
+    "HOB",
+    "MOM",
+    "OTJ",
+    "TLA"
+   ],
+   "status": "measured on 7 sets, foretold"
+  },
+  "creature spells": {
+   "size": 0.473,
+   "first": 0.6351,
+   "further": 0.4723,
+   "level": 0.6635,
+   "level_error": 0.4057,
+   "sets": [
+    "AFR",
+    "BLB",
+    "HOB",
+    "MOM",
+    "OTJ",
+    "SIR",
+    "SOS",
+    "TLA"
+   ],
+   "status": "measured on 8 sets, foretold"
+  },
+  "tokens": {
+   "size": 0.6116,
+   "first": 1.2969,
+   "further": 0.4604,
+   "level": 0.7547,
+   "level_error": 0.3091,
+   "sets": [
+    "BLB",
+    "DSK",
+    "EOE",
+    "HOB",
+    "MOM",
+    "OTJ",
+    "SOS",
+    "TLA",
+    "WOE"
+   ],
+   "status": "measured on 9 sets, foretold"
+  },
+  "big creatures": {
+   "size": 0.1706,
+   "first": 0.6049,
+   "further": 0.0,
+   "level": 0.2202,
+   "level_error": 0.3446,
+   "sets": [
+    "AFR",
+    "BLB",
+    "DSK",
+    "FDN",
+    "HOB",
+    "MOM",
+    "OTJ",
+    "TLA",
+    "WOE"
+   ],
+   "status": "measured on 9 sets, foretold"
+  },
+  "+1/+1 counters": {
+   "size": 0.4075,
+   "first": 0.6061,
+   "further": 0.3247,
+   "level": 0.4362,
+   "level_error": 0.1697,
+   "sets": [
+    "BLB",
+    "DSK",
+    "EOE",
+    "FDN",
+    "HOB",
+    "MOM",
+    "OTJ",
+    "SOS",
+    "TLA",
+    "WOE"
+   ],
+   "status": "measured on 10 sets, foretold"
+  },
+  "a keyword": {
+   "size": 0.8106,
+   "first": 0.9471,
+   "further": 0.7647,
+   "level": 1.1468,
+   "level_error": 0.4117,
+   "sets": [
+    "BLB",
+    "FDN",
+    "MOM",
+    "TLA"
+   ],
+   "status": "measured on 4 sets, foretold"
+  },
+  "enchantments": {
+   "size": 0.6319,
+   "first": 1.5769,
+   "further": 0.573,
+   "level": 0.7808,
+   "level_error": 0.3102,
+   "sets": [
+    "DSK",
+    "WOE"
+   ],
+   "status": "measured on 2 sets, foretold"
+  },
+  "tap your creatures: convoke": {
+   "size": 0.0,
+   "first": 0.0,
+   "further": 0.0,
+   "level": -0.0049,
+   "level_error": 0.4806,
+   "sets": [
+    "DSK",
+    "EOE",
+    "MOM"
+   ],
+   "status": "measured on 3 sets, foretold"
+  },
+  "crimes": {
+   "size": 0.494,
+   "first": 1.1311,
+   "further": 0.4695,
+   "level": 0.7414,
+   "level_error": 0.4523,
+   "sets": [
+    "OTJ"
+   ],
+   "status": "measured on 1 set, foretold"
+  },
+  "Mounts": {
+   "size": 0.606,
+   "first": 0.6988,
+   "further": 0.5346,
+   "level": 0.9365,
+   "level_error": 0.4721,
+   "sets": [
+    "OTJ"
+   ],
+   "status": "measured on 1 set, foretold"
+  },
+  "Lessons": {
+   "size": 0.7176,
+   "first": 0.8743,
+   "further": 0.6834,
+   "level": 1.1016,
+   "level_error": 0.4676,
+   "sets": [
+    "TLA"
+   ],
+   "status": "measured on 1 set, foretold"
+  },
+  "bargain": {
+   "size": 0.3227,
+   "first": 1.0548,
+   "further": 0.305,
+   "level": 0.4831,
+   "level_error": 0.4507,
+   "sets": [
+    "WOE"
+   ],
+   "status": "measured on 1 set, foretold"
+  },
+  "outlaws": {
+   "size": 0.6239,
+   "first": 0.7937,
+   "further": 0.6106,
+   "level": 0.9575,
+   "level_error": 0.4674,
+   "sets": [
+    "OTJ"
+   ],
+   "status": "measured on 1 set, foretold"
+  },
+  "cards discarded": {
+   "size": 0.6353,
+   "first": 0.7453,
+   "further": 0.5984,
+   "level": 1.5304,
+   "level_error": 0.7586,
+   "sets": [
+    "MOM",
+    "OTJ",
+    "SIR"
+   ],
+   "status": "measured on 3 sets, foretold"
+  },
+  "targeted by you": {
+   "size": 1.2445,
+   "first": 2.1339,
+   "further": 1.0965,
+   "level": 1.4711,
+   "level_error": 0.2728,
+   "sets": [
+    "BLB",
+    "MOM",
+    "SOS",
+    "WOE"
+   ],
+   "status": "measured on 4 sets, foretold"
+  },
+  "face-down": {
+   "size": 0.5513,
+   "first": 0.8007,
+   "further": 0.4905,
+   "level": 0.8621,
+   "level_error": 0.4799,
+   "sets": [
+    "DSK"
+   ],
+   "status": "measured on 1 set, foretold"
+  },
+  "Foods": {
+   "size": 0.368,
+   "first": 1.0765,
+   "further": 0.026,
+   "level": 0.5443,
+   "level_error": 0.4423,
+   "sets": [
+    "BLB",
+    "WOE"
+   ],
+   "status": "measured on 2 sets, foretold"
+  },
+  "two permanents a turn": {
+   "size": 0.3062,
+   "first": 0.854,
+   "further": 0.2989,
+   "level": 0.4689,
+   "level_error": 0.466,
+   "sets": [
+    "WOE"
+   ],
+   "status": "measured on 1 set, foretold"
+  },
+  "multicoloured": {
+   "size": 0.6489,
+   "first": 0.7887,
+   "further": 0.606,
+   "level": 1.5802,
+   "level_error": 0.7657,
+   "sets": [
+    "MOM",
+    "OTJ",
+    "SOS"
+   ],
+   "status": "measured on 3 sets, foretold"
+  },
+  "dice": {
+   "size": 1.1737,
+   "first": 1.1341,
+   "further": 1.1795,
+   "level": 2.5423,
+   "level_error": 0.6902,
+   "sets": [
+    "AFR"
+   ],
+   "status": "measured on 1 set, foretold"
+  },
+  "cards leave your graveyard": {
+   "size": 0.2954,
+   "first": 0.5616,
+   "further": 0.2479,
+   "level": 0.3685,
+   "level_error": 0.3179,
+   "sets": [
+    "BLB",
+    "DSK",
+    "SOS"
+   ],
+   "status": "measured on 3 sets, foretold"
+  },
+  "rooms and eerie": {
+   "size": 0.5277,
+   "first": 1.2197,
+   "further": 0.1419,
+   "level": 0.817,
+   "level_error": 0.4733,
+   "sets": [
+    "DSK"
+   ],
+   "status": "measured on 1 set, foretold"
+  },
+  "mana spent on a spell": {
+   "size": 0.6217,
+   "first": 1.2098,
+   "further": 0.4907,
+   "level": 0.7504,
+   "level_error": 0.2908,
+   "sets": [
+    "BLB",
+    "MOM",
+    "SOS",
+    "WOE"
+   ],
+   "status": "measured on 4 sets, foretold"
+  },
+  "the same legendary twice": {
+   "size": -1.4172,
+   "first": -1.4172,
+   "further": -1.4172,
+   "level": -1.7242,
+   "level_error": 0.2975,
+   "sets": [
+    "AFR",
+    "BLB",
+    "DSK",
+    "EOE",
+    "FDN",
+    "HOB",
+    "MOM",
+    "OTJ",
+    "SOS",
+    "TLA",
+    "WOE"
+   ],
+   "status": "measured on 11 sets, foretold"
+  }
+ }
+}

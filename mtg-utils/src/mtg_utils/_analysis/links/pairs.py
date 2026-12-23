@@ -11,8 +11,8 @@ of the same list, so copies of one payoff never pair with each other. A changeli
 supplies every creature type the deck wants but a type it wants itself (CR 702.73a).
 
 The lists are ``wants.kind_lists``' alone. Counts only: no worth, no game, hand or
-tutor, and not how much one card supplies. Nothing the tuner, a lane, a label or the
-coverage meter reads comes from here.
+tutor, and not how much one card supplies. The fit number (``links.fit``) sizes them;
+nothing the tuner, a lane, a label or the coverage meter reads comes from here.
 """
 
 from __future__ import annotations
@@ -49,6 +49,9 @@ class LinkedPairs:
     #: who feeds whom: ``(side, list, name, copies)`` for every payoff (``want``) and
     #: every supplier (``supply``) of a list the deck wants, by list, side and name
     names: tuple[tuple[str, str, str, int], ...]
+    #: ``(list, copies that want, copies that supply, pairs)`` for every list a card
+    #: here stands in, wanted or not: what ``links.fit`` sizes
+    lists: tuple[tuple[str, int, int, int], ...] = ()
 
 
 def _front(name: str) -> str:
@@ -81,11 +84,14 @@ def linked_pairs(deck: Sequence[dict]) -> dict[str, LinkedPairs]:
         wanted, given = sides[WANT], sides[SUPPLY]
         for listed, payoffs in wanted.items():
             given[listed] |= changelings[kind] - payoffs
-        pairs = 0
         rows: list[tuple[str, str, str, int]] = []
+        lists: list[tuple[str, int, int, int]] = []
+        for listed in sorted({*wanted, *given}):
+            want, supply = wanted.get(listed, set()), given.get(listed, set())
+            both = len(want) * len(supply) - len(want & supply)
+            lists.append((listed, len(want), len(supply), both))
         for listed, payoffs in sorted(wanted.items()):
             suppliers = given[listed]
-            pairs += len(payoffs) * len(suppliers) - len(payoffs & suppliers)
             for side, group in ((WANT, payoffs), (SUPPLY, suppliers)):
                 said = Counter(names[copy] for copy in group)
                 rows += [(side, listed, name, n) for name, n in sorted(said.items())]
@@ -93,9 +99,10 @@ def linked_pairs(deck: Sequence[dict]) -> dict[str, LinkedPairs]:
         suppliers = changelings[kind].union(*given.values())
         out[kind] = LinkedPairs(
             kind,
-            pairs,
+            sum(n for _, _, _, n in lists),
             len(payoffs),
             len(suppliers),
             tuple(rows),
+            tuple(lists),
         )
     return out

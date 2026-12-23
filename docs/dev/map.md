@@ -291,16 +291,17 @@ Shared machinery (each the ONE place):
 - FIT, the wants and the supplies (ADR-0073's amendment "the wants and the supplies"; facts, no
   number, no registry entry): `links/wants.py` (`WantLink`, `SupplyLink`, `card_want_links`,
   `card_supply_links`, `kind_lists(card)`, `fit_kinds()`), the fifteen kinds' rows
-  `data/fit_kinds.json`; read by `links/pairs.py` alone; tests `tests/mtg-utils/test_links_wants.py`.
+  `data/fit_kinds.json`; read by `links/pairs.py` and `links/fit.py` alone; tests
+  `tests/mtg-utils/test_links_wants.py`.
 - FIT, the linked pairs a deck holds (ADR-0073's amendment "the linked pairs a deck holds"; counts,
   no worth): `links/pairs.py` (`linked_pairs(deck)`, `LinkedPairs`; one record a copy); read by
-  nothing yet; tests `tests/mtg-utils/test_links_pairs.py`.
+  `links/fit.py` alone; tests `tests/mtg-utils/test_links_pairs.py`.
 - Plan value, the payoff waits (ADR-0073's amendment "the payoff waits: casts"): the
   facts `links/waits.py` (`WaitLink`, `card_wait_links`, `CastSupply`, `card_cast_supply`,
   `feeds_cast`, `FEEDS`); the number `links/plan_value.py` (`plan_value(card, deck, board,
   commanders=)`, `deck_plan`, words `WORDS`); the registry's `PlanFamily` / `PLAN_FAMILIES`
   in `links/families.py`, apart from `FAMILIES` (the coverage meter does not read a wait);
-  the readout's `deck_values(..., plan_deck=, commanders=)`; tests
+  no column of the readout since the fit number; tests
   `tests/mtg-utils/test_links_waits.py`, `tests/mtg-utils/test_links_plan_value.py`.
   The deaths (the amendment "the payoff waits: deaths"): `waits.unit_death_wait_links`
   wraps each `deaths.DeathWait` (`WaitLink.death`, `carrier`), `waits.feeds_death`
@@ -330,6 +331,13 @@ Shared machinery (each the ONE place):
   `data/effect_events.json`'s `answers` block, a link's `folds` (`Family.folds`); `Ability.silent` opens the card
   (`ability_classes._silent`, `card_class`); tests `tests/mtg-utils/test_links_silent_clauses.py`.
   What a learned kind is made of, which it answers (G568): `reads` / `hands_out` in `data/learned_lines.json`.
+- FIT, the number (ADR-0073's amendment "the fit number"; points on limited, names elsewhere):
+  `links/fit.py` (`deck_fit(deck, board)`, `DeckFit`, `CardFit`, `Partners`; `usual(card)`, the
+  one line of a card's usual partners, for fit and for a strength alike; `shape_groups(card)`,
+  its removal the learned one; over counts alone `pairs_worth`, `pairs_fit`, `shape_worth`,
+  `shape_line`, `shape_fit`), its files `data/fit_worths.json`, `fit_average_deck.json`,
+  `fit_shape.json`, `fit_words.json` (the readout's plain words); read by the readout alone
+  (`fit_cell`, the `fit` column); tests `tests/mtg-utils/test_links_fit.py`.
 - A card's learned lines and their amounts for the refit: `links/learned.py` (`learned_lines(card, board)`).
 - Uses that ask energy: `links/energy.py` (`data/energy_uses.json`; `counted`, `by_event`, `uses_on`;
   `supplies.Refill.counted`, read by `impact.use_turns`); energy left over: `learned.energy_left`.

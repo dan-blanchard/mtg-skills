@@ -1,0 +1,522 @@
+{
+ "meta": {
+  "what": "the average deck of the twelve practice sets' main games, a game one vote: counts, no result",
+  "rows": "a list of a kind ('each list': any creature type, keyword or legend's name): wants and supplies, the deck's copies on each side; pairs, their linked pairs; first, payoffs x the chance that a payoff and a supplier are seen; last, what its suppliers each add to that beside the others, summed; fed, the linked pairs those suppliers make. 'Changeling': the cards of every creature type, their copies, each once, and the pairs they make over all the types a deck wants (in 'each list' too as its payoffs' pairs and first, and not as its suppliers')",
+  "lists": "the repo's own, corrected from card text after the sizes were learned: so pairs by kind are no longer the sizes file's average_deck_pairs",
+  "pairs_more_than_the_sizes_file": {
+   "bargain": 0.011557,
+   "big creatures": 0.009561,
+   "go wide": 0.004646,
+   "targeted by you": 0.003111,
+   "tokens": 0.001709,
+   "dice": 0.001288,
+   "mana for X": 0.000708,
+   "+1/+1 counters": 0.000105,
+   "a creature kind, its changelings": 0.065667
+  },
+  "games": 5260885,
+  "sources": {
+   "fit-number/work/average.json": "0f9596ab6b6869a38b4229d759188cfd80a6acf3071863b28a970b3312f854cd"
+  },
+  "written_by": "impact/fit-number/average_deck.py, data_files.py"
+ },
+ "deck_sizes": [
+  40,
+  42
+ ],
+ "deck_sizes_share": 0.994,
+ "kinds": {
+  "+1/+1 counters": {
+   "": {
+    "wants": 0.27849,
+    "supplies": 3.106769,
+    "pairs": 1.280332,
+    "first": 0.095073,
+    "last": 0.030575,
+    "fed": 1.280332
+   }
+  },
+  "Foods": {
+   "Food": {
+    "wants": 0.21851,
+    "supplies": 0.499281,
+    "pairs": 0.700396,
+    "first": 0.064429,
+    "last": 0.027448,
+    "fed": 0.700396
+   }
+  },
+  "Lessons": {
+   "": {
+    "wants": 0.143968,
+    "supplies": 0.289007,
+    "pairs": 0.767624,
+    "first": 0.054692,
+    "last": 0.013904,
+    "fed": 0.767624
+   }
+  },
+  "Mounts": {
+   "Mount": {
+    "wants": 0.171842,
+    "supplies": 0.250249,
+    "pairs": 0.466716,
+    "first": 0.04745,
+    "last": 0.023319,
+    "fed": 0.466716
+   }
+  },
+  "a creature kind": {
+   "Changeling": {
+    "wants": 0.0,
+    "supplies": 0.016618,
+    "pairs": 0.0,
+    "first": 0.0,
+    "last": 0.003278,
+    "fed": 0.065667
+   },
+   "each list": {
+    "wants": 1.051802,
+    "supplies": 26.850719,
+    "pairs": 4.7352,
+    "first": 0.318807,
+    "last": 0.093027,
+    "fed": 4.669533
+   }
+  },
+  "a keyword": {
+   "each list": {
+    "wants": 0.065594,
+    "supplies": 7.771462,
+    "pairs": 0.198894,
+    "first": 0.01614,
+    "last": 0.005997,
+    "fed": 0.198894
+   }
+  },
+  "artifacts": {
+   "": {
+    "wants": 0.142764,
+    "supplies": 3.575795,
+    "pairs": 1.120226,
+    "first": 0.056479,
+    "last": 0.008303,
+    "fed": 1.120226
+   },
+   "enduring story": {
+    "wants": 0.02571,
+    "supplies": 5.06589,
+    "pairs": 0.23755,
+    "first": 0.010772,
+    "last": 0.000754,
+    "fed": 0.23755
+   }
+  },
+  "bargain": {
+   "": {
+    "wants": 0.368683,
+    "supplies": 7.944911,
+    "pairs": 4.248124,
+    "first": 0.155767,
+    "last": 0.005865,
+    "fed": 4.248124
+   }
+  },
+  "big creatures": {
+   "": {
+    "wants": 0.346262,
+    "supplies": 2.653813,
+    "pairs": 1.353924,
+    "first": 0.118178,
+    "last": 0.044446,
+    "fed": 1.353924
+   }
+  },
+  "cards discarded": {
+   "": {
+    "wants": 0.052052,
+    "supplies": 1.250494,
+    "pairs": 0.222117,
+    "first": 0.016095,
+    "last": 0.004995,
+    "fed": 0.222117
+   }
+  },
+  "cards drawn": {
+   "": {
+    "wants": 0.14203,
+    "supplies": 3.547285,
+    "pairs": 0.973224,
+    "first": 0.056414,
+    "last": 0.009964,
+    "fed": 0.973224
+   }
+  },
+  "cards leave your graveyard": {
+   "": {
+    "wants": 0.094078,
+    "supplies": 1.379695,
+    "pairs": 0.566209,
+    "first": 0.036036,
+    "last": 0.007663,
+    "fed": 0.566209
+   }
+  },
+  "creature spells": {
+   "": {
+    "wants": 0.052479,
+    "supplies": 13.918615,
+    "pairs": 0.714257,
+    "first": 0.022316,
+    "last": 0.00022,
+    "fed": 0.714257
+   }
+  },
+  "creatures there": {
+   "": {
+    "wants": 0.730718,
+    "supplies": 13.509202,
+    "pairs": 9.60074,
+    "first": 0.310523,
+    "last": 0.004109,
+    "fed": 9.60074
+   }
+  },
+  "crimes": {
+   "": {
+    "wants": 0.285791,
+    "supplies": 7.649116,
+    "pairs": 2.850939,
+    "first": 0.119989,
+    "last": 0.007242,
+    "fed": 2.850939
+   }
+  },
+  "dice": {
+   "": {
+    "wants": 0.0084,
+    "supplies": 0.074593,
+    "pairs": 0.055459,
+    "first": 0.003277,
+    "last": 0.000623,
+    "fed": 0.055459
+   }
+  },
+  "enchantments": {
+   "": {
+    "wants": 0.376993,
+    "supplies": 2.593853,
+    "pairs": 3.033155,
+    "first": 0.153036,
+    "last": 0.020474,
+    "fed": 3.033155
+   }
+  },
+  "equipped or enchanted": {
+   "Aura": {
+    "wants": 0.017703,
+    "supplies": 1.018414,
+    "pairs": 0.098106,
+    "first": 0.006589,
+    "last": 0.001528,
+    "fed": 0.098106
+   },
+   "Equipment": {
+    "wants": 0.012534,
+    "supplies": 0.382816,
+    "pairs": 0.027095,
+    "first": 0.003022,
+    "last": 0.001711,
+    "fed": 0.027095
+   },
+   "one attached": {
+    "wants": 0.051093,
+    "supplies": 0.907821,
+    "pairs": 0.162995,
+    "first": 0.014939,
+    "last": 0.006374,
+    "fed": 0.162995
+   }
+  },
+  "face-down": {
+   "": {
+    "wants": 0.085311,
+    "supplies": 0.383799,
+    "pairs": 0.400181,
+    "first": 0.030857,
+    "last": 0.009457,
+    "fed": 0.400181
+   }
+  },
+  "go wide": {
+   "": {
+    "wants": 0.730718,
+    "supplies": 3.341751,
+    "pairs": 2.36718,
+    "first": 0.221486,
+    "last": 0.098844,
+    "fed": 2.36718
+   }
+  },
+  "graveyard counted": {
+   "cards": {
+    "wants": 0.404718,
+    "supplies": 6.715293,
+    "pairs": 3.449643,
+    "first": 0.166844,
+    "last": 0.017554,
+    "fed": 3.449643
+   },
+   "cards with an Adventure": {
+    "wants": 0.039871,
+    "supplies": 0.624292,
+    "pairs": 0.19904,
+    "first": 0.014966,
+    "last": 0.00426,
+    "fed": 0.19904
+   },
+   "creature cards": {
+    "wants": 0.074987,
+    "supplies": 3.893768,
+    "pairs": 0.259154,
+    "first": 0.023461,
+    "last": 0.009863,
+    "fed": 0.259154
+   },
+   "instants and sorceries": {
+    "wants": 0.079211,
+    "supplies": 8.276342,
+    "pairs": 0.761561,
+    "first": 0.032946,
+    "last": 0.002803,
+    "fed": 0.761561
+   }
+  },
+  "instants and sorceries": {
+   "": {
+    "wants": 0.41784,
+    "supplies": 7.297275,
+    "pairs": 4.719741,
+    "first": 0.175592,
+    "last": 0.008535,
+    "fed": 4.719741
+   }
+  },
+  "its own death": {
+   "": {
+    "wants": 0.999923,
+    "supplies": 0.685711,
+    "pairs": 1.171683,
+    "first": 0.138162,
+    "last": 0.08586,
+    "fed": 1.171683
+   }
+  },
+  "life gained": {
+   "": {
+    "wants": 0.198438,
+    "supplies": 2.619131,
+    "pairs": 1.18798,
+    "first": 0.075296,
+    "last": 0.016977,
+    "fed": 1.18798
+   }
+  },
+  "mana for X": {
+   "": {
+    "wants": 0.261439,
+    "supplies": 1.735445,
+    "pairs": 0.569233,
+    "first": 0.059047,
+    "last": 0.030976,
+    "fed": 0.569233
+   }
+  },
+  "mana spent on a spell": {
+   "any mv:GE:3": {
+    "wants": 0.00295,
+    "supplies": 12.885963,
+    "pairs": 0.041155,
+    "first": 0.001255,
+    "last": 1e-05,
+    "fed": 0.041155
+   },
+   "any mv:GE:4": {
+    "wants": 0.106113,
+    "supplies": 6.938292,
+    "pairs": 0.574872,
+    "first": 0.041173,
+    "last": 0.010099,
+    "fed": 0.574872
+   },
+   "any mv:GE:5": {
+    "wants": 0.027342,
+    "supplies": 3.545677,
+    "pairs": 0.124397,
+    "first": 0.010256,
+    "last": 0.003211,
+    "fed": 0.124397
+   },
+   "any spell": {
+    "wants": 0.04752,
+    "supplies": 6.932529,
+    "pairs": 0.350644,
+    "first": 0.019508,
+    "last": 0.00256,
+    "fed": 0.350644
+   },
+   "instants and sorceries": {
+    "wants": 0.059669,
+    "supplies": 0.801158,
+    "pairs": 0.224788,
+    "first": 0.02001,
+    "last": 0.007743,
+    "fed": 0.224788
+   },
+   "noncreature": {
+    "wants": 4.3e-05,
+    "supplies": 2.494596,
+    "pairs": 0.000117,
+    "first": 1.2e-05,
+    "last": 6e-06,
+    "fed": 0.000117
+   }
+  },
+  "multicoloured": {
+   "": {
+    "wants": 0.010401,
+    "supplies": 2.656026,
+    "pairs": 0.052678,
+    "first": 0.003724,
+    "last": 0.001081,
+    "fed": 0.052678
+   }
+  },
+  "noncreature spells": {
+   "": {
+    "wants": 0.236228,
+    "supplies": 10.323943,
+    "pairs": 2.338095,
+    "first": 0.099566,
+    "last": 0.005256,
+    "fed": 2.338095
+   }
+  },
+  "outlaws": {
+   "Outlaw": {
+    "wants": 0.093502,
+    "supplies": 2.191398,
+    "pairs": 0.712499,
+    "first": 0.038242,
+    "last": 0.005007,
+    "fed": 0.712499
+   }
+  },
+  "rooms and eerie": {
+   "": {
+    "wants": 0.182076,
+    "supplies": 0.269663,
+    "pairs": 0.567202,
+    "first": 0.056407,
+    "last": 0.026493,
+    "fed": 0.567202
+   }
+  },
+  "sacrifice a creature": {
+   "": {
+    "wants": 0.637459,
+    "supplies": 4.290611,
+    "pairs": 3.123693,
+    "first": 0.231407,
+    "last": 0.068792,
+    "fed": 3.123693
+   }
+  },
+  "sacrifice an artifact": {
+   "": {
+    "wants": 0.314121,
+    "supplies": 3.561968,
+    "pairs": 1.886019,
+    "first": 0.118228,
+    "last": 0.028014,
+    "fed": 1.886019
+   }
+  },
+  "tap your creatures: convoke": {
+   "": {
+    "wants": 0.363289,
+    "supplies": 15.554856,
+    "pairs": 5.739757,
+    "first": 0.154632,
+    "last": 0.000452,
+    "fed": 5.739757
+   }
+  },
+  "tapped creatures": {
+   "": {
+    "wants": 0.248065,
+    "supplies": 1.064324,
+    "pairs": 0.405437,
+    "first": 0.046401,
+    "last": 0.027928,
+    "fed": 0.405437
+   }
+  },
+  "targeted by you": {
+   "": {
+    "wants": 0.086834,
+    "supplies": 3.410731,
+    "pairs": 0.572524,
+    "first": 0.034124,
+    "last": 0.006263,
+    "fed": 0.572524
+   },
+   "any creature, by an instant or sorcery": {
+    "wants": 0.078737,
+    "supplies": 4.900962,
+    "pairs": 0.751626,
+    "first": 0.032758,
+    "last": 0.002422,
+    "fed": 0.751626
+   },
+   "by a spell": {
+    "wants": 0.006013,
+    "supplies": 1.806913,
+    "pairs": 0.02461,
+    "first": 0.002028,
+    "last": 0.000744,
+    "fed": 0.02461
+   }
+  },
+  "the same legendary twice": {
+   "each list": {
+    "wants": 1.539819,
+    "supplies": 1.539819,
+    "pairs": 0.265245,
+    "first": 0.310229,
+    "last": 0.288152,
+    "fed": 0.265245
+   }
+  },
+  "tokens": {
+   "": {
+    "wants": 0.117608,
+    "supplies": 4.892476,
+    "pairs": 0.642061,
+    "first": 0.04398,
+    "last": 0.011588,
+    "fed": 0.642061
+   }
+  },
+  "two permanents a turn": {
+   "": {
+    "wants": 0.106729,
+    "supplies": 10.280682,
+    "pairs": 1.396311,
+    "first": 0.04533,
+    "last": 0.000741,
+    "fed": 1.396311
+   }
+  }
+ }
+}

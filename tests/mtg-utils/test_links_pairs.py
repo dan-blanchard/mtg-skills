@@ -175,6 +175,14 @@ def test_a_changeling_supplies_no_type_it_wants(monkeypatch):
     assert p.linked_pairs([one, one, {"name": "Made-up Chief"}])[TYPES].pairs == 2
 
 
+def test_every_list_a_card_stands_in_is_counted_wanted_or_not():
+    # a Bird nobody wants is a list of one supplier and no pair
+    got = p.linked_pairs(deck("Dwynen's Elite", "Llanowar Elves", "Healer's Hawk"))
+    lists = {listed: rest for listed, *rest in got[TYPES].lists}
+    assert lists["Elf"] == [1, 1, 1]
+    assert lists["Bird"] == [0, 1, 0]
+
+
 def test_the_module_types_no_number_but_0_and_1():
     tree = ast.parse(Path(p.__file__).read_text(encoding="utf-8"))
     numbers = {
@@ -225,12 +233,11 @@ def test_every_form_of_import_is_seen(source):
     assert _imports_the_pairs(SRC / "_analysis" / "links" / "made_up.py", source)
 
 
-def test_nothing_reads_the_linked_pairs():
-    """Counts only: no number, lane, label, row or coverage meter imports them."""
-    # invariant: true on a base without the module
+def test_the_fit_number_alone_reads_the_linked_pairs():
+    """Counts only: no lane, label, row, coverage meter or other number does."""
     readers = [
         path.name
         for path in SRC.rglob("*.py")
         if _imports_the_pairs(path, path.read_text(encoding="utf-8"))
     ]
-    assert readers == []
+    assert readers == ["fit.py"]

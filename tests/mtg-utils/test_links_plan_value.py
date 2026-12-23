@@ -154,20 +154,16 @@ def test_a_land_has_no_plan_value():
     assert pv.plan_value(test_card("Mountain"), _deck(SPELLS), LIMITED) == pv.Planned()
 
 
-def test_the_readout_carries_the_plan_value():
-    """``deck_values`` with the deck's copies: Guttersnipe's plan part beside its
-    unit (hand 3.011403); without them, no plan is read."""
+def test_the_readout_carries_the_fit_and_no_plan_value():
+    """The plan column's place is the fit's (the owner's decisions 184 and 187)."""
     deck = _deck(SPELLS)
     names = list(dict.fromkeys(c["name"] for c in deck))
     records = [test_card(name) for name in names]
-    block = vr.deck_values(records, "limited", plan_deck=deck)
-    (snipe,) = [c for c in block["cards"] if c["name"] == "Guttersnipe"]
-    (life,) = [p for p in snipe["plan"]["casts"]["parts"] if p["family"] == "life"]
-    assert 2.95 < life["value"] < 3.07
-    assert life["unit"] == "life points"
-    assert "| plan |" in block["markdown"]
+    block = vr.deck_values(records, "limited", fit_deck=deck)
+    assert all("plan" not in c for c in block["cards"])
+    assert "| fit |" in block["markdown"]
     plain = vr.deck_values(records, "limited")
-    assert all("plan" not in c for c in plain["cards"])
+    assert all("fit" not in c for c in plain["cards"])
 
 
 def test_the_code_holds_no_number_of_its_own():
@@ -304,8 +300,8 @@ def test_an_unsized_death_wait_reads_nothing_with_its_word(name, word):
 
 
 def test_each_wait_family_reads_its_own_events():
-    """The casts family reads no death wait and the deaths family no cast wait: the
-    readout's two columns never hold one firing twice."""
+    """The casts family reads no death wait and the deaths family no cast wait:
+    no firing is held twice."""
     zulaport = test_card("Zulaport Cutthroat")
     deck = _deck(DEATHS_POS)
     assert pv.plan_value(zulaport, deck, LIMITED, events=pv.CAST_EVENTS).parts == ()
@@ -313,17 +309,10 @@ def test_each_wait_family_reads_its_own_events():
         test_card("Guttersnipe"), _deck(SPELLS), LIMITED, events=pv.DEATH_EVENTS
     )
     assert snipe.parts == ()
-    names = list(dict.fromkeys(c["name"] for c in deck))
-    block = vr.deck_values(
-        [test_card(name) for name in names], "limited", plan_deck=deck
-    )
-    (row,) = [c for c in block["cards"] if c["name"] == "Zulaport Cutthroat"]
-    parts = row["plan"]["deaths"]["parts"]
+    parts = pv.plan_value(zulaport, deck, LIMITED, events=pv.DEATH_EVENTS).parts
     # a part carries its side: your life gained and the opponents' lost
-    assert sorted(p["side"] for p in parts) == ["theirs", "yours"]
-    assert 1.76 < sum(p["value"] for p in parts) < 1.84
-    assert not row["plan"]["casts"]["parts"]
-    assert "life (yours) +0.899" in block["markdown"]
+    assert sorted(p.side for p in parts) == ["theirs", "yours"]
+    assert 1.76 < sum(p.value for p in parts) < 1.84
 
 
 # ── a plan part carries its side (ADR-0073's amendment "a plan part carries its

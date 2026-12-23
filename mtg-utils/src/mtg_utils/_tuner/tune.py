@@ -735,7 +735,6 @@ def tune(
         result["values"] = deck_values(
             hd.deck_records(),
             hd.format.board,
-            plan_deck=[r for r, n in hd.deck_quantities() for _ in range(n)],
-            commanders=[str(c.get("name") or "") for c in hd.commanders],
+            fit_deck=[r for r, n in hd.deck_quantities() for _ in range(n)],
         )
     return result
