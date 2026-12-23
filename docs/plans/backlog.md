@@ -8442,3 +8442,16 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
 - A condition the card itself never breaks ("if this artifact is untapped" on Howling Mine, which has no {T}) is no condition: .414 a side for about 2. A trigger that asks for a second opponent (Karazikar, the Eye Tyrant; Breena, the Demagogue) does nothing on a two-player board: .64 and .56 for 0.
 - "Each opponent discards a card. Each opponent who can't loses 3 life" (Liliana, Waker of the Dead, Entropic Battlecruiser; Cruel Grimnarch's life gained, Skullslither Worm's counters): the discard is read, the other arm stays opened: it could read the same empty hand (row R2.3) in the life and boost families.
 - A condition on the cards in a hand ("seven or more cards in hand"), on several counters or on creatures that died this turn still reads the one condition value; `n:hand` and `n:died` are counted (`board_counts.json`). A loss "unless" its kind is one no file counts reads it too.
+
+### From slice `road-removal` (2026-12-23)
+
+- **Counted sizes: a count per copy SEEN is wanted before any reading by the board's count** (row R3.2; G691): the
+  provisional count is per CAST.
+- **Swooping Pteranodon**: the victim is narrowed by what its trigger watches (`deaths._creature_narrowing` is given
+  `event or target`): yours .68 to .01; in no pool.
+- **"Each other creature" spares your best creature** (Chandra's Ignition, Waltz of Rage, Nibelheim Aflame) and no
+  reading says so: yours HIGH.
+- **"Attacking or blocking" reads below "attacking"** (`impact.py`, the `Either:Attacking|Blocking` kind): Divine
+  Verdict and eleven other limited cards, LOW; the second round has it.
+- **A bound on the mana value that is a count** (Quag Feast, Drown in the Loch: `Cmc:LE:counted`) moves nothing: .72, HIGH.
+- **The bundle's shapes not planned**, by play, are in the work order's section "Left".

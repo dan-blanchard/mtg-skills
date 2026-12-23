@@ -3295,6 +3295,22 @@
    "why": "'creatures you control of the chosen color': you choose the colour, so the commoner of the deck's two; read as an even half of your creatures. LOW: the commoner colour is more than half, and a creature of both counts",
    "decision": "74, 75, 80",
    "example": "Heraldic Banner"
+  },
+  {
+   "id": "R3.2",
+   "word": "impact.ANY_SIZE",
+   "family": "leave",
+   "formula": "a kill of any size",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the plain kill's reading, as it stands"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "one creature taken by damage or -N/-N whose size is a count (your creatures or Equipment plus a number, another creature's power, 'that much', the cards in your graveyard): read as a kill of any size, for its player waits until it is large enough (rulings G634 D1 and G691). HIGH: the count may never be. A count per CAST, PROVISIONAL and not per copy seen, has such spells within a tenth of a plain kill (Slash of Light .86, Triumphant Chomp .97, against .91); a count per copy seen is wanted (backlog)",
+   "decision": "74, 75, 80; G634 D1; G691; slice road-removal",
+   "example": "Cloud of Darkness"
   }
  ]
 }

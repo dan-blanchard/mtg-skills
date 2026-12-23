@@ -13,12 +13,14 @@ from mtg_utils._analysis.links.supplies import LoyaltyCost
 from mtg_utils.testkit import test_card
 
 
+# invariant: the 1.13 uses held before road-removal; only the card that shows it changed
 @pytest.mark.parametrize(
     ("board", "once", "value"), [("LIMITED", 0.612, 0.691), ("BRAWL", 0.469, 0.529)]
 )
 def test_a_minus_paid_once_is_used_1_13_times(board, once, value):
-    # Vivien Reid: -3 on 5 printed (a creature with flying)
-    got = im.impact(test_card("Vivien Reid"), getattr(im, board), "theirs")
+    # Ob Nixilis Reignited: -3 on 5 printed, any creature (Vivien Reid's minus reads the
+    # fliers since road-removal)
+    got = im.impact(test_card("Ob Nixilis Reignited"), getattr(im, board), "theirs")
     assert got[0] == pytest.approx(value, abs=0.004)
     assert got[0] > once + 0.04
 

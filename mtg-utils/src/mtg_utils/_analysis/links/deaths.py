@@ -1296,6 +1296,15 @@ class DeathLink:
     #: ``tribe``, ``devotion``, ``colours``): read AT that count
     #: (``mana_impact.count_on``, Dan's decisions of 2026-11-30), never once.
     counts: str = ""
+    #: A size that is a count no key of :attr:`counts` says, of damage or -N/-N to
+    #: one creature ("that much", another creature's power, "2 plus ..."): read as a
+    #: kill of any size, and marked so (:func:`_counted_size`; ruling G691).
+    any_size: bool = False
+    #: What the CREATURES an "or" of targets names have to be, where that is more than
+    #: every arm asks (:func:`_creature_narrowing`: "target artifact, enchantment, or
+    #: creature with flying" - Broken Wings): the removal number's narrowing;
+    #: :attr:`narrowed` keeps what every arm asks. ``()`` where the two are one.
+    creature_narrowed: tuple[str, ...] = ()
     #: Whether a use waits out summoning sickness (:func:`summoning_sick`):
     #: the number holds it back a turn after the cast (``impact.use_turns``).
     sick: bool = False
@@ -1443,6 +1452,8 @@ def _death_link(
     x_needed: int = 0,
     counted_amount: bool = False,
     counts: str = "",
+    any_size: bool = False,
+    creature_narrowed: tuple[str, ...] = (),
     gives_up: bool = False,
     sacrifices: int = 0,
     gives: int = 1,
@@ -1513,6 +1524,8 @@ def _death_link(
         x_needed=x_needed,
         counted_amount=counted_amount,
         counts=counts,
+        any_size=any_size,
+        creature_narrowed=creature_narrowed,
         gives_up=gives_up,
         sacrifices=sacrifices,
         gives=gives,
@@ -1776,6 +1789,38 @@ def _narrowing(filt: object) -> tuple[str, ...]:
             if isinstance(word, str) and word in ("Artifact", "Enchantment", "Land")
         )
     return tuple(sorted(tokens))
+
+
+def _creature_narrowing(filt: object) -> tuple[str, ...]:
+    """What an "or" of targets asks of the CREATURES it names (at any depth), where that
+    is more than :func:`_narrowing` keeps (:attr:`DeathLink.creature_narrowed`): what
+    every arm that names a creature asks, and an ``Either`` of what they ask apart. An
+    arm's "except ..." (a bare ``Not``) narrows nothing (Everything Comes to Dust), and
+    arms apart only in attacking and blocking add no ``Either`` ("attacking or
+    blocking creature" - Puncturing Light): the number reads that kind below
+    "attacking" alone."""
+    if tag_of(filt) != "Or":
+        return ()
+
+    def leaves(one: object) -> list[object]:
+        if tag_of(one) != "Or":
+            return [one]
+        return [leaf for arm in list_field(one, "filters") for leaf in leaves(arm)]
+
+    arms = [
+        set(_narrowing(arm)) - {"Not"}
+        for arm in leaves(filt)
+        if filter_can_name_creature(arm, self_is_creature=False) is True
+    ]
+    if not arms:
+        return ()
+    joined = set.intersection(*arms)
+    apart = sorted({min(arm - joined) for arm in arms if arm - joined})
+    combat = set().union(*arms) - joined <= {"Attacking", "Blocking"}
+    if len(arms) > 1 and all(arm - joined for arm in arms) and not combat:
+        joined.add(f"Either:{'|'.join(apart)}")
+    found = tuple(sorted(joined))
+    return () if set(found) <= set(_narrowing(filt)) else found
 
 
 def _type_word_token(word: MirrorVariant) -> str:
@@ -2486,6 +2531,17 @@ def _link(
     if reach == "one" and _one_damage_each(node):
         counted = "creatures"
     floor = _count_floor(root, node) if counted == "" else 0
+    any_size = False
+    if route in ("damage", "shrink") and amount is None and not counted and not floor:
+        if _power_of_yours(node, reach):
+            # as Nibelheim Aflame's, whose creature phase names another way
+            counted = "power:yours"
+        else:
+            size = _counted_size(node)
+            if reach == "one":
+                any_size = size is not None
+            elif tag_of(size) in ("Sum", "Offset"):
+                counted = ""
     # a move each player of an opponent or every-player scope makes of a
     # permanent they pick, read as the sacrifice form of the same sentence is
     # (``each_player``: "Each player returns a creature they control to its
@@ -2646,6 +2702,11 @@ def _link(
         gives_up=root is not None and _gives_up_a_creature(unit, root, node),
         counted_amount=counted == "" and not floor,
         counts=counted or (f"floor:{floor}" if floor else ""),
+        any_size=any_size,
+        # a target's alone: what a player picks to give up is read by its own arms
+        creature_narrowed=_creature_narrowing(event or target)
+        if role == "effect" and route != "sacrifice" and whose != "self"
+        else (),
         random_target=_random_target(root, node, target, hit=bool(hit)),
         divided=root is not None
         and route == "damage"
@@ -3104,6 +3165,42 @@ def _amount_count(
                 # the attacking creatures (Cleaving Skyrider)
                 return "attackers"
         return _counts(ref)
+    return None
+
+
+def _power_of_yours(node: object, reach: str) -> bool:
+    """Whether a sweep deals the power of a creature its player targets (Chandra's
+    Ignition, "to each other creature": phase's ``Power`` of the ``Target``)."""
+    qty = getattr(getattr(node, "amount", None), "qty", None)
+    return (
+        reach == "all"
+        and tag_of(node) == "DamageAll"
+        and tag_of(qty) == "Power"
+        and tag_of(getattr(qty, "scope", None)) == "Target"
+        and any(
+            tag_of(prop) == "Another"
+            for prop in list_field(getattr(node, "target", None), "properties")
+        )
+    )
+
+
+def _counted_size(node: object) -> object:
+    """An instruction's damage or -N/-N where its size is a count; ``None`` for a
+    printed one, for an X its player chooses or pays, and for a bite, which keeps its
+    own measured reading."""
+    tag = tag_of(node)
+    if tag is None or _bites(tag, node):
+        return None
+    for name in ("amount", "toughness", "power"):
+        size: Any = getattr(node, name, None)
+        while tag_of(size) in ("Quantity", "Multiply", "ClampMin"):
+            size = getattr(size, "value" if tag_of(size) == "Quantity" else "inner")
+        if size is None or tag_of(size) == "Fixed":
+            continue
+        part = size.inner if tag_of(size) in ("Offset", "DivideRounded") else size
+        x = ("Variable", "CostXPaid")
+        chosen = tag_of(part) in x or tag_of(getattr(part, "qty", None)) in x
+        return None if chosen else size
     return None
 
 
@@ -7937,6 +8034,21 @@ def death_links(
                     # way, unless it sits in another arm of an exclusive
                     # outcome ("deals 4 damage instead" — Galvanic Blast)
                     node_links.append(link)
+                    if delivery == "activated" and _takes_its_card_too(tree, node):
+                        # "Shuffle this creature and target creature ...": the card
+                        # is given up as a "Sacrifice this creature" cost gives it up
+                        node_links.append(
+                            replace(
+                                link,
+                                whose="self",
+                                role="cost",
+                                types=("Creature",),
+                                narrowed=(),
+                                creature_narrowed=(),
+                                targeted=False,
+                                gives_up=True,
+                            )
+                        )
                 node_links.extend(extras)
                 if leaves and not again:
                     node_links.extend(
@@ -8173,6 +8285,18 @@ def death_links(
             links[-1], ability=f"{tree.name}|saga", chapter=final_chapter(tree)
         )
     return _of_its_own_kind(tree, _chained_to_placements(tree, links))
+
+
+def _takes_its_card_too(tree: ConceptTree, node: object) -> bool:
+    """Whether ``node`` moves a creature card itself along with what it targets: one
+    move of an "or" one arm of which is the card (Floodpits Drowner)."""
+    target = getattr(node, "target", None)
+    return (
+        tree.is_type("Creature")
+        and tag_of(node) == "ChangeZone"
+        and tag_of(target) == "Or"
+        and any(tag_of(arm) == "SelfRef" for arm in list_field(target, "filters"))
+    )
 
 
 def _of_its_own_kind(tree: ConceptTree, links: list[DeathLink]) -> list[DeathLink]:
@@ -8911,6 +9035,19 @@ def counter_placements(tree: ConceptTree) -> tuple[CounterPlacement, ...]:
                 continue
             kind = getattr(node, "counter_type", None)
             target = getattr(node, "target", None)
+            chooser = node
+            if tag_of(target) in _IT:
+                # "tap target creature and put a stun counter on it" (Floodpits
+                # Drowner): the counter goes on what the ability targeted
+                target = root_target_filter(unit)
+                chooser = next(
+                    (
+                        other
+                        for _c, other in instructions(unit.effects)
+                        if getattr(other, "target", None) is target
+                    ),
+                    node,
+                )
             if not isinstance(kind, str) or tag_of(target) not in ("Typed", "Or"):
                 continue
             if not filter_can_name_creature(target, self_is_creature=False):
@@ -8925,7 +9062,7 @@ def counter_placements(tree: ConceptTree) -> tuple[CounterPlacement, ...]:
                     kind=kind,
                     whose=_side(filter_controller(target, unit), "either"),
                     reach="all" if tag == "PutCounterAll" else "one",
-                    targets=effect_target_count(unit.node, node),
+                    targets=effect_target_count(unit.node, chooser),
                     delivery=delivery,
                     repeatable=repeatable,
                     mana=ability_mana(getattr(unit.node, "cost", None))

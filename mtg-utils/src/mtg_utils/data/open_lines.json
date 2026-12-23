@@ -1,5 +1,5 @@
 {
- "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D, read-tenth-E, open-tenth, open-shapes, token-count-once-fix, road-boost-counts, road-boost-conditions, road-boost-keywords",
+ "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D, read-tenth-E, open-tenth, open-shapes, token-count-once-fix, road-boost-counts, road-boost-conditions, road-boost-keywords, road-removal",
  "phase": "v0.133.0",
  "rows": [
   {
@@ -331,16 +331,6 @@
    ]
   },
   {
-   "card": "Master the Way",
-   "field": "abilities",
-   "said": "Draw a card. ~ deals damage to any target equal to the number of cards in your hand.",
-   "read": "72a2a0f1986da88289f7e61f0369697ef58fe549ec455bc122ad0c99bb1d7bd4",
-   "word": "a counted size read as a kill of any size: a count per copy seen is wanted",
-   "stands": [
-    "*"
-   ]
-  },
-  {
    "card": "Miriam, Herd Whisperer",
    "field": "static_abilities",
    "said": "During your turn, Mounts and Vehicles you control have hexproof.",
@@ -373,16 +363,6 @@
    "said": "Sacrifice any number of permanents you control, then draw that many cards.",
    "read": "d38b5f6e59865ac62912e3f5fce6b0229048d4aee09106372a7d686967fb3013",
    "word": "counted draw read as 1",
-   "stands": [
-    "*"
-   ]
-  },
-  {
-   "card": "Pyretic Rebirth",
-   "field": "abilities",
-   "said": "Return target artifact or creature card from your graveyard to your hand. ~ deals damage equal to that card's mana value to up to one target creature or planeswalker.",
-   "read": "455e04299979c695d26cbc98ecf645344a9228c55c901c78e2c77571bafe9af5",
-   "word": "a counted size read as a kill of any size: a count per copy seen is wanted",
    "stands": [
     "*"
    ]
@@ -486,10 +466,7 @@
    "field": "abilities",
    "said": "{2}{B}, Sacrifice ~: Target creature gets -X/-X until end of turn, where X is ~'s power.",
    "read": "41bef562a9d5297397dfce42bf0ef406b8888245f8f30f40375151c2c70d6bbd",
-   "word": "a counted size read as a kill of any size: a count per copy seen is wanted",
-   "stands": [
-    "*"
-   ]
+   "word": "a counted size that is mostly nothing: read as any size it is above a plain kill"
   },
   {
    "card": "The Speed Demon",
@@ -507,16 +484,6 @@
    "said": "When ~ enters, attach any number of target Equipment you control to target creature you control. When one or more Equipment become attached to that creature this way, that creature deals damage equal to its power to up to one target creature.",
    "read": "686d839268da0dd66e390b37543e16a6182c3d4dbb744875c3744f0dc1eb3cac",
    "word": "this way condition dropped; a condition on what was attached this way is lost"
-  },
-  {
-   "card": "Thunder Salvo",
-   "field": "abilities",
-   "said": "~ deals X damage to target creature, where X is 2 plus the number of other spells you've cast this turn.",
-   "read": "3e1a74ca30836cb5424ea7fb4b94c82753a6857feb9e8ed8f3d4210076abdf22",
-   "word": "a counted size read as a kill of any size: a count per copy seen is wanted",
-   "stands": [
-    "*"
-   ]
   },
   {
    "card": "Together as One",
@@ -539,16 +506,6 @@
    ]
   },
   {
-   "card": "Triumphant Chomp",
-   "field": "abilities",
-   "said": "~ deals damage to target creature equal to 2 or the greatest power among Dinosaurs you control, whichever is greater.",
-   "read": "fa2a9923375109ca82233672cb47dda705bd69cb6a584a220dc8933fff90bfa5",
-   "word": "a counted size read as a kill of any size: a count per copy seen is wanted",
-   "stands": [
-    "*"
-   ]
-  },
-  {
    "card": "Unexpected Request",
    "field": "abilities",
    "said": "Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn. You may attach an Equipment you control to that creature. If you do, unattach it at the beginning of the next end step.",
@@ -565,16 +522,6 @@
    "said": "Exile target monocolored permanent.",
    "read": "1a52be75ed0fd1c32aa4e3c96c7811510fa88e6dfce4eb142a5e4e347cd8e565",
    "word": "noncreature kill under an unread narrowing has no word; a noncreature removal narrowed by colour has no figure and no word",
-   "stands": [
-    "*"
-   ]
-  },
-  {
-   "card": "Warmaker Gunship",
-   "field": "triggers",
-   "said": "When ~ enters, it deals damage equal to the number of artifacts you control to target creature an opponent controls.",
-   "read": "3a765d6bcfd6fbcdc56551479b045e6af0ee64cd78e2aa626bccba079f27820c",
-   "word": "a counted size read as a kill of any size: a count per copy seen is wanted",
    "stands": [
     "*"
    ]
@@ -924,6 +871,13 @@
     "enters",
     "effect_events"
    ]
+  },
+  {
+   "card": "Gumdrop Poisoner",
+   "field": "triggers",
+   "said": "When ~ enters, up to one target creature gets -X/-X until end of turn, where X is the amount of life you gained this turn.",
+   "read": "137af5787aeb63afce8dbdadf3f39fc47e6458560d580acda718ba9fc8f95049",
+   "word": "a counted size that is mostly nothing: read as any size it is above a plain kill"
   }
  ]
 }

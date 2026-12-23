@@ -2767,6 +2767,11 @@ def with_x(card: dict, link: DeathLink, board: Board, turn: float) -> DeathLink:
     return replace(link, narrowed=narrowed)
 
 
+#: A removal of one creature whose size is a count no key reads: a kill of any size
+#: (the quick pass's row R3.2; rulings G634 D1 and G691).
+ANY_SIZE = "a counted size, read as a kill of any size"
+
+
 def with_count(card: dict, link: DeathLink, board: Board, turn: float) -> DeathLink:
     """``link`` with its counted amount read on ``board`` at your turn
     ``turn`` (``DeathLink.counts``, ``mana_impact.count_on``: your lands or
@@ -5376,7 +5381,9 @@ def card_per_use(card: dict, link: DeathLink, board: Board, side: Side) -> float
     stays = spell_class(link, board, stays_as(card))
     made = bodies(card, board) if link.watched_made else None
     out = []
-    for read, at, turn in _readings(card, link, board, cast_value(card, link)):
+    for read, at, turn in _readings(
+        card, of_creatures(link), board, cast_value(card, link)
+    ):
         _count, by_turn = uses_by_turn(
             read, at, board, side, stays, made, cast_turn=turn
         )
@@ -5391,6 +5398,13 @@ def card_per_use(card: dict, link: DeathLink, board: Board, side: Side) -> float
             )
         )
     return min(out)
+
+
+def of_creatures(link: DeathLink) -> DeathLink:
+    """``link`` as the removal number reads it: narrowed by what the creatures it can
+    take have to be (``DeathLink.creature_narrowed``), not by what every arm of an "or"
+    of targets asks."""
+    return replace(link, narrowed=link.creature_narrowed or link.narrowed)
 
 
 def _readings(
@@ -5753,6 +5767,7 @@ def _card_link_impact(
                 for t in link.narrowed
             ),
         )
+    link = of_creatures(link)
     marks = [token for token in link.narrowed if _with_a_counter(token) is not None]
     if marks:
         kinds = {_with_a_counter(token) or "" for token in marks}

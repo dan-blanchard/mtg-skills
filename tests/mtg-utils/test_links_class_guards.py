@@ -302,6 +302,8 @@ _READ_WITHOUT_A_LINK = frozenset(
         *("EN1.1", "EN1.2", "EN1.3"),
         # a fact of the leave link, no condition: read by id (``families._leave_value``)
         "EX.1",
+        # a counted size, a fact of the leave link: read by id (``families._leave_value``)
+        "R3.2",
         # an attached line's kind of bearer: read by id (``boost_impact``)
         "FM.2",
     },

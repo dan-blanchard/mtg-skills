@@ -228,6 +228,9 @@ RANK = {QUICK: 4, "stated": 3, "carried": 2, "measured": 1}
 #: The quick pass's row for an exile until the card leaves that gives the card back to
 #: its owner's hand (``impact.HANDED_BACK``).
 HANDED_BACK_ROW = "EX.1"
+#: The quick pass's row for a removal of a counted size, read as a kill of any size
+#: (``impact.ANY_SIZE``).
+ANY_SIZE_ROW = "R3.2"
 
 # ── the units: one string a figure (ADR-0073's amendment "the value readout") ──────
 #: The removal number's unit (``impact.impact``): creatures that leave, per side.
@@ -960,6 +963,8 @@ def _leave_value(
         whole = abs(im.card_link_impact(card, link, board, _sided(side)))
         if _sided(side) != "theirs":
             return whole
+        if link.reach != "all" and (link.any_size or link.counted_amount):
+            note(str(qp.row(ANY_SIZE_ROW)["status"]))
         kept = im.kept_away(card, link, board)
         if link.bar:
             note("stated")
