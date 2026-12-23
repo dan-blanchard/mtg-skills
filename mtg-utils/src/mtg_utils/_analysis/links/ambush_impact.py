@@ -47,12 +47,11 @@ its creatures kept stay 0.
 
 from __future__ import annotations
 
-import functools
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links.body_presence import band, usual
+from mtg_utils._analysis.links.body_presence import ambush_inputs, band, usual
 from mtg_utils._analysis.links.countering import card_countering_links
 from mtg_utils._analysis.links.creature_body import _front_tree, card_body
 from mtg_utils._analysis.links.impact import (
@@ -66,8 +65,6 @@ from mtg_utils._card_ir.crosswalk.reads import normalised_keyword_name
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-
     from mtg_utils._analysis.links.impact import Board
 
 #: The units (``families.CREATURES_REMOVED``, ``families.CREATURES_KEPT``,
@@ -94,6 +91,9 @@ CASTS = (
 )
 
 # ── the words: why the ambush, or one of its parts, reads 0 ──────────────────────────
+#: A body that enters tapped on the opponent's turn alone can block nothing there (CR
+#: 509.1a: the chosen blockers must be untapped): its ambush is 0, a stated answer.
+ENTERS_TAPPED_THERE = "enters tapped on the opponent's turn: it can block nothing there"
 NONCREATURE = (
     "flash on a noncreature or a face that is not the front: M-F read front creature"
     " faces (decision 66)"
@@ -110,6 +110,7 @@ STAR_BODY = "a star or X body: M-F measured none"
 #: combat, and a body cast for the block with no spell to stop.
 CAST_ON_A_SPELL = "cast on what it counters: it ambushes nothing more"
 WORDS: tuple[str, ...] = (
+    ENTERS_TAPPED_THERE,
     NONCREATURE,
     COUNTED_KILL,
     COUNTER_LINK,
@@ -145,20 +146,6 @@ _LIFE_FAMILY = "life"
 _INFO_ROWS = "info"
 _KILL_ROW = "K|ALL"
 _KILL_QUICK = "B10.1"
-
-
-@functools.cache
-def ambush_inputs() -> Mapping[str, Any]:
-    """The ambush figures (``data/flash_ambush.json``, written by
-    ``~/mtg/tuner-work/cause-graph/impact/flash-ambush-number/plan/make_inputs.py``
-    from the run M-F, each source named with its sha256): per band, the arrival
-    shares by timing and the events per single arrival; measured on limited,
-    carried to Brawl and Commander."""
-    import json
-    from importlib.resources import files
-
-    path = files("mtg_utils").joinpath("data/flash_ambush.json")
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 @dataclass(frozen=True)
@@ -231,6 +218,8 @@ def ambush_row(card: dict) -> tuple[str, str, frozenset[str]]:
     if front is None or not body.creature or _FLASH not in body.keywords:
         return "", NONCREATURE, frozenset()
     face = front.name
+    if body.tapped_entry.on_theirs:
+        return "", ENTERS_TAPPED_THERE, frozenset()
     if _kill_counted(card):
         return "", COUNTED_KILL, frozenset()
     others = other_families(card, frozenset({face}))

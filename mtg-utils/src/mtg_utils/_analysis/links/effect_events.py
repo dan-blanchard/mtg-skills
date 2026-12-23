@@ -70,6 +70,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     flip_count,
     iter_static_defs,
     iter_typed_nodes,
+    list_field,
     memo_on,
     ref_qty_tag,
     restriction_player_reach,
@@ -316,6 +317,10 @@ def event_name(unit: AbilityUnit, node: object) -> str:
         if state != UNTAP and _back_on_itself(unit, node):
             return TAPS_ITSELF
         return UNTAP if state == UNTAP else tag
+    if tag == TARGET_REPLACEMENT and _damage_changed(node):
+        return DAMAGE_CHANGED
+    if _their_cards_named(node):
+        return NAMED_SEARCH
     if _their_land(node):
         return THEIR_SEARCH
     if tag == "Bounce" and _returns_a_spell(node):
@@ -325,6 +330,28 @@ def event_name(unit: AbilityUnit, node: object) -> str:
     if tag == "CastFromZone" and _as_though_flash(unit, node):
         return AT_INSTANT_SPEED
     return tag
+
+
+def _damage_changed(node: object) -> bool:
+    """Whether a replacement an effect sets up changes how much damage is dealt (Taii
+    Wakeen's "that much plus X", Lightning's double), not what enters."""
+    made = getattr(node, "replacement", None)
+    return getattr(made, "event", None) == "DamageDone" and getattr(
+        made, "damage_modification", None
+    ) not in (None, MISSING)
+
+
+def _their_cards_named(node: object) -> bool:
+    """A search for the cards of one chosen name in another player's graveyard, hand
+    and library (Ancient Vendetta): no library of yours is searched."""
+    if tag_of(node) != "SearchLibrary":
+        return False
+    filt = getattr(node, "filter", None)
+    arms = list_field(filt, "filters") or [filt]
+    player = getattr(node, "target_player", None)
+    return any(tag_of(arm) == "HasChosenName" for arm in arms) and (
+        tag_of(player) == "Typed" and getattr(player, "controller", None) != "You"
+    )
 
 
 def _returns_a_spell(node: object) -> bool:
@@ -338,6 +365,10 @@ def _returns_a_spell(node: object) -> bool:
 #: "Its controller may search their library": the controller of what the line removes.
 _ITS_CONTROLLER = "ParentTargetController"
 _PARENT = "ParentTarget"
+NAMED_SEARCH = "SearchLibrary/named"
+#: A replacement an effect sets up, and the kind one that changes damage is.
+TARGET_REPLACEMENT = "AddTargetReplacement"
+DAMAGE_CHANGED = "AddTargetReplacement/damage"
 THEIR_SEARCH = "SearchLibrary/theirs"
 SPELL_RETURNED = "Bounce/spell"
 THEIR_TOP = "ExileTop/theirs"
@@ -522,6 +553,24 @@ def _wrapper(node: object) -> bool:
     return tag == "ChangeZone" and tag_of(getattr(node, "target", None)) == _SELF
 
 
+def _step(unit: AbilityUnit, node: object) -> bool:
+    """A step of the line's other effect: a choice something beside it reads, or the
+    exile of the cards a search for a chosen name finds."""
+    tag = tag_of(node)
+    if tag == "Choose":
+        return len(unit.effects) > 1
+    return (
+        tag == "ChangeZone"
+        and tag_of(getattr(node, "target", None)) == "Any"
+        and any(_their_cards_named(c.node) for c in unit.effects)
+    )
+
+
+def _unpreventable(node: object) -> bool:
+    """ "Damage can't be prevented this turn" (CR 615.12)."""
+    return tag_of(getattr(node, "restriction", None)) == "DamagePreventionDisabled"
+
+
 def _hit_in_combat(unit: AbilityUnit, node: object) -> bool:
     """ "That player" of a creature of yours dealing combat damage to a player."""
     trigger = unit.node
@@ -532,7 +581,11 @@ def _hit_in_combat(unit: AbilityUnit, node: object) -> bool:
         and getattr(trigger, "damage_kind", None) == "CombatOnly"
         and tag_of(getattr(trigger, "valid_target", None)) == "Player"
         and tag_of(getattr(node, "target", None)) == _TRIGGERING
-        and getattr(source, "controller", None) == "You"
+        and (
+            getattr(source, "controller", None) == "You"
+            # the card itself, for the damage its own hit doubles from then on
+            or (tag_of(source) == _SELF and event_name(unit, node) == DAMAGE_CHANGED)
+        )
     )
 
 
@@ -561,7 +614,7 @@ def _typed_player(unit: AbilityUnit, node: object) -> tuple[str, bool] | None:
     chosen opponent of a copy (``copier``: demonstrate, CR 702.144a), a handed-out
     static's "that player" (``TriggeringPlayer``); ``None`` where the effect names no
     such slot (the record's docstring)."""
-    if tag_of(node) == "GiftDelivery" or _their_land(node):
+    if tag_of(node) == "GiftDelivery" or _their_land(node) or _their_cards_named(node):
         return "theirs", True  # the one opponent chosen (CR 702.174a); the finder
     if unpreventable(node):
         return "theirs", True  # what a preventer could have stopped (CR 615.12)
@@ -832,11 +885,11 @@ def _unit_links(
         and not _ONE_SHOT_TYPES & set(tree.card_types)
     ):
         return []
-    took = {**table()["in"], **table()["unsized"]}
+    took = table()["in"]
     nodes = [
         c.node
         for c in unit.effects
-        if not (_wrapper(c.node) or _own_only(unit, c.node))
+        if not (_wrapper(c.node) or _own_only(unit, c.node) or _step(unit, c.node))
     ]
     # an Aura's or Equipment's "tap it" is its creature's, typed as the card's own
     # (Ray of Frost): whom it taps is unread
@@ -874,7 +927,7 @@ def _unit_links(
     for node, name in named:
         side, one_player = _side(unit, node)
         count, how_many = _how_many(unit, node, repeated)
-        if name == THEIR_SEARCH:
+        if name in (THEIR_SEARCH, NAMED_SEARCH):
             count, how_many = 1, FIXED  # "that many" lands read as one (G602): LOW
         out.append(
             replace(

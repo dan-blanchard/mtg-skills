@@ -211,10 +211,12 @@ def test_counters_it_would_enter_with_leave_the_keyword_unread():
     assert _body(HYDRA).castings is None
 
 
-def test_tapped_only_on_a_condition_is_not_read():
+def test_tapped_only_on_their_turn_costs_the_share_cast_there():
+    # row R2T.tapped (packet effects-2): 8.437 untapped, less .615 cast x .80 on the
+    # opponent's turn x half of a large body's 7.1, less the games over by then
     got = bp.presence(CRAB, BOARDS["limited"])
-    assert bp.UNTAPS_NEXT not in (got.sources or {})
-    assert got.value == pytest.approx(8.437, abs=2e-3)
+    assert (got.sources or {})[bp.UNTAPS_NEXT] == pytest.approx(-1.65, rel=0.1)
+    assert got.value == pytest.approx(8.437 - 1.528, abs=2e-3)
 
 
 def test_a_tapped_body_that_cant_block_loses_no_block():

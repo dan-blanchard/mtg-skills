@@ -118,10 +118,10 @@ def test_another_reading_finds_no_row():
 
 def test_the_open_lines_are_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/open_lines.json").read_bytes()
-    digest = "c56dac7f455deef7b584291f96d0a5bab9eef5789a52b4fe053fc18d3e43b99a"
+    digest = "a1c87327f13201cf1e04ccfd70debc805dcb5b60a72bb9a3f2707a86ad347165"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.OPEN_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
-    assert len(json.loads(raw)["rows"]) == 95
+    assert len(json.loads(raw)["rows"]) == 94
 
 
 @pytest.mark.retirement_canary

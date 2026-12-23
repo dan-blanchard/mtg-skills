@@ -97,8 +97,10 @@ from mtg_utils._analysis.links.creature_body import (
     X_PAID,
     CreatureBody,
     SizeCount,
+    TappedEntry,
     _front_tree,
     card_body,
+    front_cost,
 )
 from mtg_utils._analysis.links.impact import (
     BOARDS,
@@ -108,6 +110,7 @@ from mtg_utils._analysis.links.impact import (
     arrival_class,
     arrival_profiles,
     body_presence_input,
+    cast_by,
     evasion_input,
     from_turn,
     printed_value,
@@ -200,6 +203,9 @@ OWN_TURN_ROW = "BC.5"
 OWN_TURN_SOURCE = "its size on your turn"
 #: The row of a body that enters tapped, and the breakdown's key for what it loses.
 TAPPED_ROW = "B5.2"
+#: The row of what stun counters, or a turn that is not yours, make of it.
+STUNNED_ROW = "R2T.tapped"
+FLASH = "flash"
 UNTAPS_NEXT = "it enters tapped"
 #: The rows of the card's own evasion, of a body that doesn't untap during its
 #: untap step, and of one that untaps during each other player's (B5b).
@@ -1180,13 +1186,56 @@ def _rents(
 
 
 def waits_untapped(body: CreatureBody) -> bool:
-    """Whether entering tapped costs the body its first block (row B5.2): a creature
-    with a unit that says only that, and that can block at all (CR 509.1a)."""
+    """Whether entering tapped costs the body its first block, or more with stun
+    counters (rows B5.2 and R2T.tapped): a creature with a unit that says how it
+    enters tapped, and that can block at all (CR 509.1a) or is kept from attacking
+    too by its stun counters."""
     return (
         body.creature
         and bool(body.tapped_units)
-        and not body.cant_block
+        and (not body.cant_block or bool(body.tapped_entry.stun))
         and not body.untap_units
+    )
+
+
+@functools.cache
+def ambush_inputs() -> Mapping[str, Any]:
+    """The ambush figures (``data/flash_ambush.json``, written by
+    ``~/mtg/tuner-work/cause-graph/impact/flash-ambush-number/plan/make_inputs.py``
+    from the run M-F, each source named with its sha256): per band, the arrival
+    shares by timing and the events per single arrival; measured on limited,
+    carried to Brawl and Commander."""
+    path = files("mtg_utils").joinpath("data/flash_ambush.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def on_their_turn(card: dict, body: CreatureBody) -> float:
+    """The share of a flash creature's casts made on the opponent's turn: its band's
+    counted arrivals there (limited's, carried elsewhere) over limited's casts of a
+    seen copy of its mana value, never above 1; 0 for a body with no flash (row
+    R2T.tapped)."""
+    body = usual(body)
+    if FLASH not in body.keywords or body.power is None or body.toughness is None:
+        return 0
+    row = ambush_inputs()["rows"][f"MAIN|{band(body.power + body.toughness)}"]
+    cast = cast_by(printed_value(card), LIMITED, stays_as(card))
+    return min(1, sum(row["share"].values()) / cast) if cast else 0
+
+
+def _stays_tapped(
+    card: dict, entry: TappedEntry, board: Board, cast: int, rounds: int
+) -> float:
+    """The chance that a body cast on own turn ``cast`` holds ``rounds`` stun
+    counters or more as it enters (CR 122.1d: each replaces one untap, a whole
+    round)."""
+    if not entry.stun_x:
+        return float(entry.stun >= rounds)
+    cost = float(card.get("cmc") or 0)
+    symbols = front_cost(card).count("{X}")
+    return sum(
+        share
+        for x, share in how_many.x_paid(cost, symbols, board, cast)
+        if entry.stun + entry.stun_x * x >= rounds
     )
 
 
@@ -1194,18 +1243,36 @@ def _entered_tapped(
     side: str, card: dict, body: CreatureBody, board: Board, held_back: float
 ) -> list[tuple[str, str, float]]:
     """What a body loses by entering tapped (row B5.2): the row's half of the rents
-    of the own turn it arrives on, its block on the opponent's next turn."""
-    lost = qp.factor(qp.row(TAPPED_ROW))
-    return [
-        (UNTAPS_NEXT, part, -lost * points * share * weight)
-        for cast, profile in profiles(card, board)
-        for turn, weight in profile
-        if turn == cast
-        for at, share in _bodies(body, board, turn)
-        for _source, part, points in _rents(
-            side, at, turn, held_back, board.conditional
-        )
-    ]
+    of the own turn it arrives on, its block on the opponent's next turn; and (row
+    R2T.tapped) the whole rents of one round more for each stun counter, or, where it
+    enters tapped only on a turn that is not yours, the half on the share of its casts
+    made there."""
+    entry = body.tapped_entry
+    half = 0.0 if body.cant_block else qp.factor(qp.row(TAPPED_ROW))
+    if entry.on_theirs:
+        half *= on_their_turn(card, body)
+    whole = qp.factor(qp.row(STUNNED_ROW))
+    counted = bool(entry.stun)
+    rows = []
+    for cast, profile in profiles(card, board):
+        for turn, weight in profile:
+            after = turn - cast
+            if after:
+                lost = whole * _stays_tapped(card, entry, board, cast, after)
+            else:
+                lost = half * (
+                    _stays_tapped(card, entry, board, cast, 1) if counted else 1
+                )
+            if not lost:
+                continue
+            rows += [
+                (UNTAPS_NEXT, part, -lost * points * share * weight)
+                for at, share in _bodies(body, board, turn)
+                for _source, part, points in _rents(
+                    side, at, turn, held_back, board.conditional
+                )
+            ]
+    return rows
 
 
 def rents_on(
@@ -1370,7 +1437,8 @@ def presence(
     marks += [str(qp.row(row)["mark"]) for row in quick_rows(body)]
     status = status_on(body, board)
     if tapped:
-        row = qp.row(TAPPED_ROW)
+        plain = body.tapped_entry == TappedEntry()
+        row = qp.row(TAPPED_ROW if plain else STUNNED_ROW)
         status = str(row["status"])
         marks.append(str(row["mark"]))
     return Presence(

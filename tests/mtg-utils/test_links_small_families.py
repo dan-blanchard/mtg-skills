@@ -147,11 +147,11 @@ def test_a_chosen_zero_is_a_quick_pass_reading(name):
     )
 
 
-def test_a_ward_only_body_keeps_life_beside_its_counted_kill():
-    """Horned Loch-Whale's ward counters no spell the body is cast on."""
+def test_a_body_tapped_on_their_turn_keeps_no_life():
+    """Horned Loch-Whale enters tapped on the opponent's turn: it can block nothing there
+    (CR 509.1a), so the .36 life its counted kill's row gave was wrong."""
     got = ambush(testkit.test_card("Horned Loch-Whale // Lagoon Breach"), LIMITED)
-    assert (got.kills, got.status) == (0, "quick pass")
-    assert 0.3 < got.life < 0.4
+    assert (got.kills, got.life) == (0, 0)
 
 
 def test_that_player_is_one_player():

@@ -624,6 +624,7 @@ ZERO_ANSWERS = frozenset(
         bi.REACH,
         bi.GRANTER_SPENT,
         am.CAST_ON_A_SPELL,
+        am.ENTERS_TAPPED_THERE,
         ci.OWN_ARRIVAL_CAST_TURN,
         ci.OWN_RAISE_TARGET,
         ci.NOT_CHEAPER,
@@ -1448,10 +1449,10 @@ def _type_rule(u: dict) -> bool:
     return name in (have or ())
 
 
-#: The keyword that lets a card be cast for another price and with another end than its
-#: printed cast (blitz, CR 702.152a): the printed cast carries every number; that the
-#: other cast is there is learned.
-_OTHER_CASTS: frozenset[str] = frozenset({"blitz"})
+#: The keywords that let a card be cast for another price and with another end than its
+#: printed cast (blitz, CR 702.152a; dash, CR 702.109a): the printed cast carries every
+#: number; that the other cast is there is learned.
+_OTHER_CASTS: frozenset[str] = frozenset({"blitz", "dash"})
 
 
 def _other_cast_keyword(face: str, kw: str, rules: Rules) -> Ability | None:

@@ -65,6 +65,10 @@ MOVES_NO_FIGURE = {
         "abilities",
     ): "an escape cost in the tree; still a static no family reads",
     (
+        "Ninja Teen",
+        "abilities",
+    ): "the line that gives those cards sneak is learned under the same kind",
+    (
         "Nissa's Pilgrimage",
         "abilities",
     ): "LOW: the third Forest is a link, not added to the one before it",

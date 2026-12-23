@@ -241,8 +241,7 @@ def _boost() -> int:
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Shore Up", tr.PROTECTIVE_RIDER),
-        ("Vines of Vastwood", tr.PROTECTIVE_RIDER),
+        # a pump beside a protective keyword is read alone (row R2B.rider): Shore Up
         ("Wolf Strike", tr.WITH_REMOVAL),
         ("Blood Frenzy", tr.WITH_REMOVAL),
         ("Hit // Run", tr.WITH_REMOVAL),

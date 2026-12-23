@@ -195,11 +195,13 @@ _POOLED_ROWS = frozenset({"R1", "R2"})
 #: The quick pass's rows read alone (``data/quick_pass.json``), by the word left.
 MODAL_ROW = "Q2.6"
 GROUP_ROW = "Q2.7"
+RIDER_ROW = "R2B.rider"
 BESIDE_ROW = "Q2.8"
 _ALONE: dict[str, str] = {
     MODAL: MODAL_ROW,
     GROUP_PUMP: GROUP_ROW,
     NOT_ALONE: BESIDE_ROW,
+    PROTECTIVE_RIDER: RIDER_ROW,
 }
 #: The rows a pump the run's rules leave out is read by (``data/quick_pass.json``,
 #: slice B6): what of the spell departs from the run, a row each.
@@ -449,7 +451,9 @@ def trick_row(
     given = held if met else [lk for lk in held if not lk.conditional]
     kws = frozenset(k for lk in given for k in folded_keywords(lk))
     if kws & PROTECTIVE_KEYWORDS:
-        return "", PROTECTIVE_RIDER
+        if not alone:
+            return "", PROTECTIVE_RIDER
+        kws -= PROTECTIVE_KEYWORDS  # the protection number's: the pump alone
     if kws == {"haste"}:
         return "", HASTE_RIDER
     if link.targets > 1:
@@ -698,7 +702,8 @@ def _alone(
     got = replace(
         got,
         kills=got.kills * factor,
-        kept=got.kept * factor,
+        # the creature a protective rider keeps is the save's
+        kept=0.0 if word == PROTECTIVE_RIDER else got.kept * factor,
         damage=got.damage * factor,
         inputs=(*got.inputs, *inputs),
         marks=(*got.marks, ALONE_MARK),

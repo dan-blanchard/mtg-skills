@@ -91,7 +91,7 @@ def test_the_backs_that_do_not_move():
     [
         ("Breya, Etherium Shaper", 0, ("*",)),
         # Wild Slash's row is closed: its ferocious line is typed (road-parser)
-        ("Crumb and Get It", 0, ("*",)),
+        # Crumb and Get It's row is closed: its pump has a figure (packet effects-2)
         ("Epic Fight", 1, ("*",)),
         ("Cityscape Leveler", 0, ("*",)),
     ],
@@ -128,7 +128,7 @@ def test_a_row_for_one_card_leaves_its_sisters_figures(name, sister, family):
 def test_a_line_is_open_on_every_way_to_cast_its_card(monkeypatch):
     """A way settles the words and the shape of a line, so the row was found on the card
     as printed alone, and Burst Lightning kept the .6 creatures of a line taken out."""
-    gift = ways.card_ways(test_card("Crumb and Get It"), LIMITED)
+    gift = ways.card_ways(test_card("Expel the Unworthy"), LIMITED)
     assert [list(op.open_lines(way)) for way, _ in gift] == [[(0, 0)]] * 2
     bolt = test_card("Burst Lightning")
     assert len(ways.card_ways(bolt, LIMITED)) == 2

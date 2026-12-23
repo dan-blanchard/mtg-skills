@@ -168,7 +168,8 @@ def test_a_trick_cast_for_less_scales_on_limited_too():
 
 
 def test_an_ambush_cast_for_less_scales_on_limited_too():
-    card = test_card("Eddymurk Crab")
+    # (Eddymurk Crab enters tapped there and ambushes nothing: packet effects-2)
+    card = test_card("Angel of Salvation")
     cut = ways.as_cast(card, im.LIMITED)
     plain = am.ambush(card, im.LIMITED)
     got = am.ambush(card, cut)

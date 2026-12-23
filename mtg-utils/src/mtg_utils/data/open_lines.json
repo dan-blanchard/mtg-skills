@@ -554,21 +554,6 @@
    ]
   },
   {
-   "card": "Crumb and Get It",
-   "field": "abilities",
-   "said": "",
-   "read": "97b1042ca2ef460fe49f672e833d95e6ef2b72090afa35570ca9df65e14c0a8a",
-   "word": "the +2/+2 has no figure",
-   "holds": [
-    "GiftDelivery",
-    "Pump",
-    "GenericEffect"
-   ],
-   "stands": [
-    "*"
-   ]
-  },
-  {
    "card": "Epic Fight",
    "field": "abilities",
    "said": "",

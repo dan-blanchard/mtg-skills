@@ -10,6 +10,10 @@
     "answers": "who answers for an effect of a line a number counts (ADR-0070's amendment 'silent clauses'; G553): `by`, a family, or one verb of its links, or `spent` (another ability of the card spends it); empty: a step of its line; `said`: its plain words. The `in` kinds are the events family's own. A row speaks for its refinements (`ChangeZone/Hand`) that have none"
   },
   "in": {
+    "AddTargetReplacement/damage": "the damage dealt to one player, or by your sources, raised or doubled for a while (CR 614.1a)",
+    "GenericEffect/SetChosenBasicLandType": "a land's type changed for a turn to one you choose (CR 305.7)",
+    "SearchLibrary/named": "the cards of one chosen name taken out of an opponent's graveyard, hand and library: one event a search",
+    "Meld": "the card and the other card of its meld pair become one creature (CR 713.1a): once a game, the other card seen as seldom as a second copy of a card (Board.second_copy_seen; LOW: a deck with one half wants the other)",
     "Unsuspect": "a creature no longer suspected",
     "ChangeSpeed": "your speed raised",
     "GenericEffect/AssignDamageFromToughness": "damage dealt by toughness",
@@ -93,7 +97,6 @@
     "MoveCounters": "its count is the counters moved: one event a resolution (G322.7)"
   },
   "unsized": {
-    "Meld": "needs the other card of its meld pair (CR 713.1a: its counterpart), the deck's other card: counted 0 with the COUNTERPART word, never a no-value key (CR 713.1c: meld cards cannot be transformed or converted)"
   },
   "out": {
     "SetTapState": "a tap of another permanent: the taps family's",

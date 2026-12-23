@@ -3012,24 +3012,6 @@
    "example": "Scrawling Crawler"
   },
   {
-   "id": "R2B.G2",
-   "word": "trick_impact.RIDER_ROW",
-   "family": "boost",
-   "formula": "the row of the two effects together less the first's own, never below 0, times the condition value",
-   "lift": null,
-   "factor": {
-    "ref": [
-     "condition",
-     "value"
-    ]
-   },
-   "status": "quick pass",
-   "direction": "either",
-   "why": "G2, a condition nobody counts: a second one-turn effect under a condition of its own ('if that creature is an Ally, it also gains flying'), beside a first one with none. It adds what the two together do beyond the first alone, at the one condition value (general_inputs.json `condition`); the first keeps its own figure. Low where the caster waits for the condition or picks a target that meets it, high where the deck seldom has it. Serves the word 'a second one-turn effect under a condition: its share is unread'",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Yip Yip!"
-  },
-  {
    "id": "R2.1",
    "word": "draw_impact.COUNTED_LOSS_ROW",
    "family": "draw",
@@ -3481,6 +3463,57 @@
    "why": "life gained or lost for a count no file holds or the card itself makes (Momentum Breaker's speed, Valley Rotcaller's other Squirrels, Dai Li Agents' creatures with counters): ONE each use, a floor (how_many.SOME); a loss of yours, each player's own count and a share of a life total stay unread",
    "decision": "74, 75, 80, 227; G690",
    "example": "Dai Li Agents"
+  },
+  {
+   "id": "R2T.tapped",
+   "word": "body_presence.UNTAPS_NEXT",
+   "family": "presence",
+   "formula": "enters tapped with stun counters, or only on a turn that is not yours",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one: a stun counter replaces one untap (CR 122.1d), so the body neither attacks nor blocks for one whole round"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a creature that enters tapped with stun counters loses B5.2's half round and one whole round's rents more for each counter (a number of them that falls with X at the X its lands pay that turn: how_many.x_paid); one that enters tapped only on a turn that is not yours loses the half round on the share of its casts made on the opponent's turn (flash_ambush.json's arrivals there of its size over limited's casts of its mana value: high for a card cast late), and its ambush is 0. HIGH loss where the card itself takes a counter off or untaps it",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Eddymurk Crab",
+   "mark": "quick pass R2T.tapped: it enters tapped with stun counters, or on the opponent's turn"
+  },
+  {
+   "id": "R2B.rider",
+   "word": "trick_impact.PROTECTIVE_RIDER",
+   "family": "boost",
+   "formula": "alone",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the pump part alone"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a one-turn pump beside hexproof, indestructible or another protective keyword: the opposing creatures killed and the damage of the pump alone through the trick run's rows (M-T measured pumps with no such keyword); the creature kept is the protection number's save, never counted here. HIGH for a card held for a removal spell in place of a fight",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Crumb and Get It"
+  },
+  {
+   "id": "R2B.G2",
+   "word": "trick_impact.RIDER_ROW",
+   "family": "boost",
+   "formula": "the row of the two effects together less the first's own, never below 0, times the condition value",
+   "lift": null,
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G2, a condition nobody counts: a second one-turn effect under a condition of its own ('if that creature is an Ally, it also gains flying'), beside a first one with none. It adds what the two together do beyond the first alone, at the one condition value (general_inputs.json `condition`); the first keeps its own figure. Low where the caster waits for the condition or picks a target that meets it, high where the deck seldom has it. Serves the word 'a second one-turn effect under a condition: its share is unread'",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Yip Yip!"
   },
   {
    "id": "R2C.G1",

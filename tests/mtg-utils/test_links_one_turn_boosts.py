@@ -76,7 +76,7 @@ def test_a_two_target_pump_reaches_no_more_than_a_pump_all():
         ("Azorius Charm", tr.MODAL),
         ("Return of the Wildspeaker", tr.MODAL),
         ("Rapid Fire", ""),
-        ("Shore Up", tr.PROTECTIVE_RIDER),
+        # Shore Up's pump is read alone since packet effects-2 (row R2B.rider)
         ("Take the Fall", tr.SHRINK),
     ],
 )

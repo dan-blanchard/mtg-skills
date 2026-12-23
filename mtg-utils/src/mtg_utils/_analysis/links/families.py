@@ -187,6 +187,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     entry_condition,
     evasion_keyword_kind,
     iter_static_defs,
+    list_field,
     replacement_shield_kind,
     settap_state,
     taps_itself_entering,
@@ -3395,6 +3396,50 @@ def _exiled_instead(node: object, effect: object) -> bool:
     )
 
 
+#: Keywords whose cost a static changes for another card's ability (CR 702.6a,
+#: 702.122a).
+_ABILITY_KEYWORDS = frozenset({"Equip", "Crew"})
+
+
+def _handed_keyword(node: object) -> str:
+    """What a static that hands out one keyword or equip ability hands it to, where
+    that is no creature: ``graveyard`` or ``hand``, your cards there given another way
+    to be cast (flashback, sneak, retrace, escape; miracle, warp), ``dredge``;
+    ``abilities``, another price for your equips or crews; ``vehicles``, a combat
+    keyword on your Vehicles, which are no creatures until crewed (CR 301.7a)."""
+    changes = list_field(node, "modifications")
+    if len(changes) != 1 or tag_of(changes[0]) not in ("AddKeyword", "GrantAbility"):
+        return ""
+    keyword = getattr(changes[0], "keyword", None)
+    name = str(getattr(keyword, "key", keyword or ""))
+    made = getattr(getattr(changes[0], "definition", None), "ability_tag", None)
+    if name in _ABILITY_KEYWORDS or tag_of(made) in _ABILITY_KEYWORDS:
+        return "abilities"
+    affected = getattr(node, "affected", None)
+    arms = list_field(affected, "filters") or [affected]
+    if tag_of(changes[0]) != "AddKeyword" or not all(
+        getattr(arm, "controller", None) == "You" for arm in arms
+    ):
+        return ""
+    zones = {
+        str(getattr(p, "zone", ""))
+        for arm in arms
+        for p in list_field(arm, "properties")
+        if tag_of(p) == "InZone"
+    }
+    if zones == {"Graveyard"}:
+        return "dredge" if name == "Dredge" else "graveyard"
+    if zones == {"Hand"}:
+        return "hand"
+    kinds = [
+        str(getattr(t, "inner", ""))
+        for arm in arms
+        for t in list_field(arm, "type_filters")
+        if getattr(t, "key", None) == "Subtype"
+    ]
+    return "vehicles" if kinds == ["Vehicle"] and not zones else ""
+
+
 def _static_variant(node: object, origin: str) -> str:
     """Whom a static or a replacement binds, where its class name says it wrong
     (``learned_lines.json``' ``<kind>/<variant>``), else ``""``."""
@@ -3408,6 +3453,8 @@ def _static_variant(node: object, origin: str) -> str:
         return "yours" if str(inner) == "Controller" else ""
     if key == "Other" and _on_the_enchanted(node):
         return str(getattr(mode, "inner", ""))
+    if mode == "Continuous" and origin == "static":
+        return _handed_keyword(node)
     if origin == "replacement":
         effect = getattr(getattr(node, "execute", None), "effect", None)
         state = (

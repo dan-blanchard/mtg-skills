@@ -127,6 +127,18 @@ LAID = "laid:"
 
 
 @dataclass(frozen=True)
+class TappedEntry:
+    """How a creature enters tapped: always, or ``on_theirs`` only on a turn that is
+    not yours ("unless it's your turn"); and the stun counters it enters with (CR
+    122.1d: each replaces one untap), ``stun`` of them, ``stun_x`` more for each X
+    paid (Slumbering Trudge's three minus X)."""
+
+    on_theirs: bool = False
+    stun: int = 0
+    stun_x: int = 0
+
+
+@dataclass(frozen=True)
 class SizeCount:
     """What a body's size counts beyond its fixed part, as facts: each one counted
     adds ``power`` / ``toughness`` ("twice the number of basic land types": 2 / 2)."""
@@ -222,9 +234,10 @@ class CreatureBody:
     #: The front face's units whose whole text this body's facts read: its size,
     #: the station tier that makes it a creature and that tier's keywords.
     read_units: tuple[int, ...] = ()
-    #: The front face's units that say only that it enters tapped, with no condition
-    #: (``enters tapped with a stun counter`` says more, and is no such unit).
+    #: The front face's units that say how it enters tapped, and what they say
+    #: beyond that (:class:`TappedEntry`).
     tapped_units: tuple[int, ...] = ()
+    tapped_entry: TappedEntry = TappedEntry()
     #: The front face's units that say only that it may attack though it has defender
     #: (``reads.lone_attack_grants``): defender's rent reads them already.
     attack_units: tuple[int, ...] = ()
@@ -348,6 +361,7 @@ def body_of(card: dict, tree: ConceptTree | None) -> CreatureBody:
     keywords = {normalised_keyword_name(k) for k in (*tree.card_keywords, *tier)}
     size = _own_size(card, tree)
     own_turn, turn_units = _own_turn(tree)
+    tapped_entry, tapped_units = _tapped_entry(tree)
     body = CreatureBody(
         creature=creature,
         vehicle=vehicle,
@@ -364,7 +378,8 @@ def body_of(card: dict, tree: ConceptTree | None) -> CreatureBody:
         enters_tapped=enters_tapped_itself(tree),
         read_units=(*size.units, *tier_units, *turn_units),
         own_turn=own_turn,
-        tapped_units=_tapped_units(tree),
+        tapped_units=tapped_units,
+        tapped_entry=tapped_entry,
         attack_units=lone_attack_grants(tree),
         evasions=own_evasions(tree),
         evasion_levels=_evasion_levels(tree),
@@ -447,15 +462,58 @@ def _own_turn(tree: ConceptTree) -> tuple[tuple[int, int] | None, tuple[int, ...
     return None, ()
 
 
-def _tapped_units(tree: ConceptTree) -> tuple[int, ...]:
-    """The units that say the card enters tapped, whatever else holds, and no more."""
-    return tuple(
-        index
-        for index, unit in enumerate(tree.units)
-        if taps_itself_entering(unit)
-        and entry_condition(unit) is None
-        and len(unit.effects) <= 1
+_STUN = "stun"
+_NOT_YOUR_TURN = "UnlessYourTurn"
+#: What a unit that says how the card enters tapped may do, and no more.
+_TAPPED_DOES = frozenset({"SetTapState", "PutCounter"})
+
+
+def _stuns(tree: ConceptTree) -> tuple[tuple[int, tuple[int, int] | None], ...]:
+    """(unit, (stun counters, more for each X paid)) of the card's own entry, the
+    pair ``None`` where the count is none the body reads."""
+    out = []
+    for index, put in entering_puts(tree, _STUN):
+        each, fixed, key = _quantity(getattr(put, "count", None)) or (0, 0, "?")
+        out.append((index, (fixed, each) if key in ("", X_PAID) else None))
+    return tuple(out)
+
+
+def _waits_on_x(condition: object, stun: tuple[int, int]) -> bool:
+    """Whether a tapped entry's condition on X says no more than that a stun counter
+    is there ("If X is 2 or less, it enters tapped" beside three minus X)."""
+    return (
+        tag_of(condition) == "OnlyIfQuantity"
+        and getattr(condition, "comparator", None) == "LE"
+        and _quantity(getattr(condition, "lhs", None)) == (1, 0, X_PAID)
+        and _quantity(getattr(condition, "rhs", None)) == (0, stun[0] - 1, "")
+        and stun[1] == -1
     )
+
+
+def _tapped_entry(tree: ConceptTree) -> tuple[TappedEntry, tuple[int, ...]]:
+    """How the card enters tapped (:class:`TappedEntry`) and the units that say it
+    and no more: no unit where a condition or a count beside it is unread."""
+    plain = TappedEntry()
+    stuns = _stuns(tree)
+    if len(stuns) > 1 or any(count is None for _i, count in stuns):
+        return plain, ()
+    stun = next((count for _i, count in stuns if count), (0, 0))
+    entry, units = None, [index for index, _count in stuns]
+    for index, unit in enumerate(tree.units):
+        if not taps_itself_entering(unit):
+            continue
+        condition = entry_condition(unit)
+        theirs = tag_of(condition) == _NOT_YOUR_TURN
+        if condition is not None and not theirs and not _waits_on_x(condition, stun):
+            return plain, ()
+        if not {tag_of(c.node) for c in unit.effects} <= _TAPPED_DOES:
+            return plain, ()
+        if index not in units:
+            units.append(index)
+            if any(tag_of(c.node) == "PutCounter" for c in unit.effects):
+                return plain, ()  # another counter: its own reading
+        entry = TappedEntry(theirs, *stun)
+    return (entry, tuple(sorted(units))) if entry is not None else (plain, ())
 
 
 #: The modifications that set or raise a stat, and the stat each one names.
@@ -558,7 +616,7 @@ def _quantity(value: object) -> tuple[int, int, str] | None:
     return (1, 0, key) if read else None
 
 
-def _front_cost(card: dict) -> str:
+def front_cost(card: dict) -> str:
     """The mana cost of the card's front face."""
     faces = card.get("card_faces") or (card,)
     return str(faces[0].get("mana_cost") or card.get("mana_cost") or "")
@@ -623,7 +681,7 @@ def _own_size(card: dict, tree: ConceptTree) -> _Size:
         if alone:
             units.append(index)
     from_counters = False
-    x_symbols = _front_cost(card).count("{X}")
+    x_symbols = front_cost(card).count("{X}")
     for index, put in entering_puts(tree, _PLUS_COUNTER):
         node = tree.units[index].node
         if getattr(node, "destination_zone", None) != "Battlefield" or present(

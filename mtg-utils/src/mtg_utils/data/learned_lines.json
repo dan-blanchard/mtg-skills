@@ -433,7 +433,12 @@
    "name": "your equips or other abilities are free or cheaper",
    "group": "spend",
    "side": "benefit",
-   "measure": "turns"
+   "measure": "turns",
+   "reads": [
+    "GenericEffect/AddKeyword",
+    "GenericEffect/GrantAbility",
+    "Attach"
+   ]
   },
   "static:CrewContribution": {
    "name": "crews Vehicles as if it were stronger",
@@ -952,7 +957,10 @@
    "name": "lets you cast or play cards from your graveyard",
    "group": "extra",
    "side": "benefit",
-   "measure": "turns"
+   "measure": "turns",
+   "reads": [
+    "GenericEffect/AddKeyword"
+   ]
   },
   "static:GraveyardCastPermission/self": {
    "name": "may itself be cast again from your graveyard, or from exile",
@@ -967,10 +975,67 @@
    "measure": "turns"
   },
   "another cast": {
-   "name": "another way to cast it, at its own price and with its own end (blitz)",
+   "name": "another way to cast it, at its own price and with its own end (blitz, dash)",
    "group": "rules",
    "side": "benefit",
    "measure": "a card"
+  },
+  "Meld": {
+   "name": "melds with one other card of the deck into a bigger creature",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "static:Continuous/AddKeyword/hand": {
+   "name": "cards in your hand can be cast another way, at another price (miracle, warp)",
+   "group": "spend",
+   "side": "benefit",
+   "measure": "turns",
+   "reads": [
+    "GenericEffect/AddKeyword"
+   ]
+  },
+  "static:Continuous/AssignDamageFromToughness": {
+   "name": "your creatures deal damage by their toughness while it stays",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "turns",
+   "reads": [
+    "GenericEffect/AssignDamageFromToughness"
+   ]
+  },
+  "static:Continuous/AddKeyword/dredge": {
+   "name": "land cards come back from your graveyard in place of a draw (dredge)",
+   "group": "graveyard",
+   "side": "benefit",
+   "measure": "turns",
+   "reads": [
+    "GenericEffect/AddKeyword"
+   ]
+  },
+  "GenericEffect/SetChosenBasicLandType": {
+   "name": "a land of yours becomes a type of your choice for a turn (a color you need)",
+   "group": "spend",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "SearchLibrary/named": {
+   "name": "takes the cards of one name out of an opponent's hand, graveyard and library",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events",
+   "reads": [
+    "ChangeZone/Exile"
+   ]
+  },
+  "static:Continuous/AddKeyword/vehicles": {
+   "name": "your Vehicles have a combat keyword",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "turns",
+   "reads": [
+    "GenericEffect/AddKeyword"
+   ]
   }
  },
  "statics": {
@@ -1019,7 +1084,14 @@
   "replacement:SetTapState/tapped": "replacement:SetTapState/tapped",
   "static:CantBeBlocked": "static:CantBeBlocked",
   "replacement:ChangeZone/exiled": "replacement:ChangeZone/exiled",
-  "static:GraveyardCastPermission": "static:GraveyardCastPermission"
+  "static:GraveyardCastPermission": "static:GraveyardCastPermission",
+  "static:Continuous/GrantAbility/abilities": "static:AlternativeKeywordCost",
+  "static:Continuous/AssignDamageFromToughness": "static:Continuous/AssignDamageFromToughness",
+  "static:Continuous/AddKeyword/abilities": "static:AlternativeKeywordCost",
+  "static:Continuous/AddKeyword/graveyard": "static:GraveyardCastPermission",
+  "static:Continuous/AddKeyword/dredge": "static:Continuous/AddKeyword/dredge",
+  "static:Continuous/AddKeyword/vehicles": "static:Continuous/AddKeyword/vehicles",
+  "static:Continuous/AddKeyword/hand": "static:Continuous/AddKeyword/hand"
  },
  "events": {
   "GenericEffect/AddKeyword/graveyard": "graveyard-cast",
@@ -1115,6 +1187,10 @@
   "GenericEffect/GrantStaticAbility/limits": "GenericEffect/AddStaticMode",
   "GenericEffect/GrantStaticAbility/toughness": "GenericEffect/AssignDamageFromToughness",
   "Bounce/spell": "Bounce/spell",
-  "CastFromZone": "CastFromZone"
+  "CastFromZone": "CastFromZone",
+  "Meld": "Meld",
+  "AddTargetReplacement/damage": "CreateDamageReplacement",
+  "GenericEffect/SetChosenBasicLandType": "GenericEffect/SetChosenBasicLandType",
+  "SearchLibrary/named": "SearchLibrary/named"
  }
 }

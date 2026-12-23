@@ -184,7 +184,7 @@ def test_the_table_names_each_kind_once_with_a_why():
 
 #: sha256 of data/effect_events.json (the review's T1: the table is pinned as the
 #: other inputs are; a change to a kind is a deliberate edit of this line)
-TABLE_SHA256 = "ff0c19417154d2757aee57b28bf6279279ee97fb87ba1d32912dbbca2e05dc2e"
+TABLE_SHA256 = "4005d33e7aed8848fb01339019f54d877510f0cfb357a6dfb4da95efdeb22e49"
 
 
 def test_the_table_is_pinned():
@@ -307,13 +307,16 @@ def test_an_emblem_of_no_maximum_hand_size_is_the_no_value_key():
     assert (unit.cls, unit.sub) == (ac.W, "N15 no maximum hand size")  # learned
 
 
-def test_a_meld_is_unsized_with_its_counterpart_word_and_not_covered():
-    """F4: CR 713.1a's counterpart is the deck's other card; never a no-value key."""
+def test_a_meld_is_one_event_at_the_other_card_s_chance():
+    """CR 713.1a's counterpart is the deck's other card, seen as seldom as a second
+    copy (packet effects-2; before: unsized); once a game, on a land that waits for six
+    lands less than .029."""
     card = test_card("Hanweir Battlements")
-    assert _word("Hanweir Battlements", "Meld") == ei.COUNTERPART
-    assert ei.events(card, LIMITED).parts == ()
-    abilities = ac.classify(fm.card_row(card))
-    assert not any(fm.EFFECT_EVENTS in a.families and a.cls == ac.A for a in abilities)
+    got = ei.events(card, LIMITED)
+    ((key, melds),) = got.parts
+    assert key == ("Meld", "yours")
+    assert ei.COUNTERPART in got.words
+    assert 0 < melds < LIMITED.second_copy_seen
 
 
 @pytest.mark.parametrize(

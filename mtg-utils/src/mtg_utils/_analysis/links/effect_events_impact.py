@@ -46,9 +46,9 @@ from mtg_utils._analysis.links.effect_events import (
     X_AMOUNT,
     EffectEventLink,
     plain_use,
-    table,
 )
 from mtg_utils._analysis.links.impact import (
+    cast_by,
     printed_value,
     rated_by_its_stay,
     stays_as,
@@ -72,7 +72,6 @@ X_COUNT = "unsized: X events a use (the X chosen is not read)"
 COUNTED_AMOUNT = "unsized: a counted number of events a use"
 CONDITION_OUT = "unsized: a condition the quick pass does not read"
 GRANTED = "unsized: an effect in an ability the card grants (its uses are not read)"
-COUNTERPART = "unsized: needs the other card of its meld pair: the deck's other card"
 # ── words: stated readings a sized link carries ───────────────────────────────────
 TARGET_PLAYER = "stated: a target player read as an opponent (one player)"
 GROUP_AS_ONE = "stated: an effect on a group read as one event"
@@ -84,6 +83,11 @@ NEXT_SPELL = (
     "stated: waits for your next instant or sorcery that turn, at your counted casts"
 )
 PICKY = "stated: a target the board does not always hold, at the condition value"
+COUNTERPART = (
+    "stated: needs the other card of its meld pair, as seldom seen as a second copy"
+)
+#: The effect that needs one other card of the deck (CR 713.1a).
+MELD = "Meld"
 
 WORDS: tuple[str, ...] = (
     NEXT_SPELL,
@@ -132,8 +136,6 @@ def zero_word(_card: dict, link: EffectEventLink, _board: Board) -> str:
     if link.alongside and link.dropped_condition:
         # never read as certain: the line stays open
         return NO_CONDITION
-    if link.verb in table()["unsized"]:
-        return COUNTERPART
     if not link.side:
         return UNREAD_SIDE
     if link.opponent_decides:
@@ -158,6 +160,8 @@ def link_words(link: EffectEventLink) -> frozenset[str]:
         out.add(NEXT_SPELL)
     if link.picky:
         out.add(PICKY)
+    if link.verb == MELD:
+        out.add(COUNTERPART)
     read = qp.lifted(link) if link.conditional else link
     out.update(f"{COUNTED_ONCE}: {why}" for why in read.unpriced)
     return frozenset(out)
@@ -177,6 +181,13 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
         stays_as(card),
     )
     f = board.conditional if link.conditional else 1.0
+    if link.verb == MELD:
+        # its condition is the other card itself, seen as seldom as a second copy of a
+        # card; and the two become one once, not on every turn
+        f = board.second_copy_seen * (board.conditional if link.pays else 1)
+        times = sum(n for _t, n in got)
+        most = cast_by(printed_value(card), board, stays_as(card))
+        got = tuple((t, n * min(1, most / times)) for t, n in got) if times else got
     if not link.conditional and (arm := taken(link.branch)) is not None:
         # the arm an "instead" or an "if you don't" gives: the condition's value, once
         f = arm_value(arm, board.conditional)
