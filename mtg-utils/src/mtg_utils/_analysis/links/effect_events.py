@@ -46,9 +46,10 @@ from mtg_utils._analysis.links.boosts import (
     _condition_reads,
     _record_facts,
     _with_use_facts,
+    in_delayed_trigger,
 )
 from mtg_utils._analysis.links.choices import Option, option_of
-from mtg_utils._analysis.links.deaths import ability_key, ability_mana
+from mtg_utils._analysis.links.deaths import _narrowing, ability_key, ability_mana
 from mtg_utils._analysis.links.draws import repeated_amount
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
@@ -62,6 +63,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_child_items,
     effect_player_reach,
     effect_target_count,
+    effect_targets_object,
     fixed_count,
     flip_count,
     iter_static_defs,
@@ -180,6 +182,10 @@ class EffectEventLink:
     conditional: bool = False
     #: The unit asks an optional payment for it (:data:`PAID`).
     pays: bool = False
+    #: It waits for your next instant or sorcery that turn (a delayed trigger's copy,
+    #: CR 603.7a), or for a target the board does not always hold (:func:`_picky`).
+    waits: bool = False
+    picky: bool = False
     #: The mana those payments ask (``deaths.ability_mana``).
     asked: int = 0
     #: That condition's signature and typed reads (``boosts._condition``,
@@ -730,6 +736,33 @@ def _flip_repeated(unit: AbilityUnit, nodes: Sequence[object]) -> frozenset[int]
     return frozenset(out)
 
 
+#: The effects whose one target is read here: a held spell's targets (a spell of an
+#: opponent's sent back) are chosen as the spell is.
+_PICKS = frozenset({"CopySpell", "SetRoomDoorLock", UNTAP})
+_ON_THE_STACK = frozenset({"StackSpell", "StackAbility"})
+_ANY_KIND = frozenset({"Non:Land", "Another"})
+
+
+def _picky(unit: AbilityUnit, node: object, name: str) -> bool:
+    """Whether the effect's own target is one the board does not always hold: a spell
+    or an ability on the stack to copy, a spell of one target, a Room, a creature of
+    a kind or a size."""
+    target = getattr(node, "target", None)
+    if name.startswith(GENERIC):
+        bound = [getattr(d, "affected", None) for d in iter_static_defs(node)]
+        if tag_of(target) not in ("Typed", "Or", "And"):
+            target = bound[0] if len(bound) == 1 else None
+    elif name == "ChangeTargets":
+        return "HasSingleTarget" in _narrowing(target)
+    elif name not in _PICKS:
+        return False
+    if any(tag_of(arm) in _ON_THE_STACK for arm in iter_typed_nodes(target)):
+        return True
+    if target is None or not effect_targets_object(unit.node, node, unit, target):
+        return False
+    return bool(set(_narrowing(target)) - _ANY_KIND)
+
+
 def _base(tree: ConceptTree, index: int, unit: AbilityUnit) -> EffectEventLink:
     way = _unit_way(tree, unit)
     paid = ability_cost(getattr(way.ability, "cost", None)) if way.ability else None
@@ -820,6 +853,8 @@ def _unit_links(
                 one_player=one_player,
                 count=count,
                 how_many=how_many,
+                waits=name == "CopySpell" and in_delayed_trigger(unit, node),
+                picky=_picky(unit, node, name),
                 pays=any(tag_of(c.node) == PAID for c in unit.effects),
                 asked=sum(
                     ability_mana(getattr(c.node, "cost", None))

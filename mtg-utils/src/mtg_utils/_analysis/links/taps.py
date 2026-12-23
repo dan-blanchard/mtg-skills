@@ -39,15 +39,17 @@ card tapping itself, its own "enters tapped" (another slice), and every untap.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import terms
+from mtg_utils._analysis.links import how_many, terms
 from mtg_utils._analysis.links.boosts import (
     BoostLink,
     _bearer_side,
+    _condition,
     _object,
     _record_facts,
+    _unit_asks,
     _with_use_facts,
 )
 from mtg_utils._analysis.links.choices import Option, option_of
@@ -144,6 +146,24 @@ _ONE_PLAYER: frozenset[str] = frozenset(
 )
 
 
+class Rider(NamedTuple):
+    """One instruction that keeps down what its ability taps."""
+
+    #: Its untap steps, or how many of what :attr:`key` counts.
+    steps: int
+    #: What multiplies them: X paid in mana (:data:`X_PAID`), the key of a count
+    #: (``how_many.key_of``; ONE where none answers), ``""`` for a printed number.
+    key: str = ""
+    #: It waits on a condition the tap does not state, and what that one asks
+    #: (``boosts._unit_asks``).
+    conditional: bool = False
+    asks: tuple[str, int, bool] | None = None
+
+
+#: :attr:`Rider.key` of an X the spell pays for.
+X_PAID = "x"
+
+
 @dataclass(frozen=True)
 class TapLink:
     """One way a card's text taps an opposing permanent, keeps one down or makes
@@ -162,6 +182,9 @@ class TapLink:
     #: :data:`ATTACHED`, :data:`STATIC`, :data:`SKIP` or ``""``; several joined by
     #: ``+`` ("next_untap+stun").
     kept_by: str = ""
+    #: What puts those steps on, one a rider (:class:`Rider`), each with the condition
+    #: of its own the tap does not share.
+    riders: tuple[Rider, ...] = ()
     #: ``one`` (one permanent it names), ``group`` (each a filter names: the
     #: instruction's scope ``All``), ``bearer`` (the permanent an Aura is
     #: attached to: ``reads.names_attached_object``), ``entering`` (each
@@ -359,15 +382,47 @@ def _object_facts(
 
 
 # ── what keeps a tapped permanent down ───────────────────────────────────────────
-def _riders(unit: AbilityUnit) -> tuple[int | None, str]:
-    """(kept, kept_by) of the riders on what this unit taps: a "doesn't untap"
-    sub-effect on the tapped object (one step, :data:`_DURATIONS`) and stun
-    counters put on it, one at a time or on each of the tapped set
-    (``PutCounterAll``; their fixed count; ``None`` for X or a count)."""
-    kept: int | None = 0
+def _how_far(node: object) -> tuple[int, str]:
+    """(steps, key) of a rider's stun counters (:class:`Rider`): "twice X" is two of
+    the X paid; a count no file answers is ONE, a floor."""
+    count = cast("Any", getattr(node, "count", None))
+    fixed = fixed_count(count, up_to=False)
+    if fixed is not None:
+        return fixed, ""
+    times = 1
+    if tag_of(count) == "Multiply":
+        times, count = count.factor, count.inner
+    qty = getattr(count, "qty", None)
+    if tag_of(qty) == "Variable" and getattr(qty, "name", None) == "X":
+        return times, X_PAID
+    return times, how_many.key_of(qty) or how_many.SOME
+
+
+def _apart(one: tuple[Branch, ...], other: tuple[Branch, ...]) -> bool:
+    """Whether two instructions sit in different outcomes of one die or coin."""
+    return any(
+        a.kind in ("die", "flip") and a.group == b.group and a.arm != b.arm
+        for a in one
+        for b in other
+    )
+
+
+def _riders(
+    tree: ConceptTree, unit: AbilityUnit, tap: object
+) -> tuple[tuple[Rider, ...], str, bool]:
+    """(the riders on what ``tap`` taps, how they keep it down, whether a duration was
+    left unread): a "doesn't untap" sub-effect on the tapped object (one step,
+    :data:`_DURATIONS`) and stun counters put on it, one at a time or on each of the
+    tapped set (``PutCounterAll``), in the tap's own outcome of a die."""
+    out: list[Rider] = []
     by: list[str] = []
+    unread = False
+    arms = _record_facts(tree, tap).get("branch", ())
+    shared = _condition(unit, tap)
     for node in iter_typed_nodes(unit.node):
         tag = tag_of(node)
+        if _apart(arms, _record_facts(tree, node).get("branch", ())):
+            continue
         if tag == "GenericEffect":
             for static in getattr(node, "static_abilities", None) or ():
                 if static_mode_tag(static) == "CantUntap" and (
@@ -375,16 +430,22 @@ def _riders(unit: AbilityUnit) -> tuple[int | None, str]:
                 ):
                     how = _DURATIONS.get(node_duration(node) or "", "")
                     by.append(how)
-                    kept = None if kept is None or not how else kept + 1
+                    unread = unread or not how
+                    asked = _condition(unit, node, static)
+                    own = bool(asked) and asked != shared
+                    reads = _unit_asks(unit, node, static) if own else None
+                    out.append(Rider(1, "", own, reads))
         elif (
             tag in ("PutCounter", "PutCounterAll")
             and counter_kind(node) == _STUN_KIND
             and tag_of(getattr(node, "target", None)) in _IT | {"Ref"}
         ):
-            n = fixed_count(getattr(node, "count", None), up_to=False)
             by.append(STUN)
-            kept = None if kept is None or n is None else kept + n
-    return kept, "+".join(dict.fromkeys(by))
+            asked = _condition(unit, node)
+            own = bool(asked) and asked != shared
+            reads = _unit_asks(unit, node) if own else None
+            out.append(Rider(*_how_far(node), own, reads))
+    return tuple(out), "+".join(dict.fromkeys(by)), unread
 
 
 def _stolen(tree: ConceptTree) -> bool:
@@ -421,7 +482,6 @@ def _tap_links(tree: ConceptTree, unit: AbilityUnit, base: TapLink) -> list[TapL
     """The unit's taps of a permanent other than the card itself, each with the
     riders that keep it down."""
     granted = {id(node) for node in granted_target_taps(unit.node)}
-    kept, kept_by = _riders(unit)
     stolen = _stolen(tree)
     out: list[TapLink] = []
     for node in iter_typed_nodes(unit.node):
@@ -430,6 +490,8 @@ def _tap_links(tree: ConceptTree, unit: AbilityUnit, base: TapLink) -> list[TapL
         target = getattr(node, "target", None)
         if tag_of(target) == "SelfRef":
             continue
+        riders, kept_by, unread = _riders(tree, unit, node)
+        counted = unread or any(rider.key for rider in riders)
         obj = _object(unit, node)
         group = tag_of(getattr(node, "scope", None)) == "All"
         if obj is None:
@@ -444,8 +506,9 @@ def _tap_links(tree: ConceptTree, unit: AbilityUnit, base: TapLink) -> list[TapL
                 option=option_of(tree, unit, node=node),
                 rule=RULE_TAP,
                 verb=TAP,
-                kept=kept,
+                kept=None if counted else sum(rider.steps for rider in riders),
                 kept_by=kept_by,
+                riders=() if unread else riders,
                 count=effect_target_count(unit.node, node),
                 any_number=effect_takes_any_number(unit.node, node),
                 x_targets=effect_targets_x(unit.node, node),

@@ -60,7 +60,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
-from mtg_utils._analysis.links import energy, legacy
+from mtg_utils._analysis.links import energy, having, how_many, legacy
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     printed_value,
@@ -71,6 +71,7 @@ from mtg_utils._analysis.links.impact import (
     turns_out,
 )
 from mtg_utils._analysis.links.life_impact import reading, uses
+from mtg_utils._analysis.links.outcomes import arm_chance
 from mtg_utils._analysis.links.taps import (
     ATTACHED,
     ENTERS_TAPPED,
@@ -78,12 +79,14 @@ from mtg_utils._analysis.links.taps import (
     STUN,
     TAP,
     WHILE_CONTROLLED,
+    X_PAID,
+    Rider,
     TapLink,
     card_tap_links,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Sequence
 
     from mtg_utils._analysis.links.deaths import DeathLink
     from mtg_utils._analysis.links.impact import Board
@@ -304,8 +307,33 @@ def link_words(link: TapLink) -> frozenset[str]:
     return frozenset(out)
 
 
-def _tapped(link: TapLink, card: dict, board: Board) -> float:
-    """TAPPED over a game (the module docstring's three readings)."""
+def _rider_on(rider: Rider, card: dict, board: Board, turn: int) -> float:
+    """The untap steps one rider keeps a tapped permanent down for, on own turn
+    ``turn``: its steps, times the X that turn's lands leave (``how_many.x_paid``) or
+    what it counts, times the chance of its own condition (what you must control at
+    ``having``'s count, any other at the board's one condition value)."""
+    steps: float = rider.steps
+    out = "Creature" in str(card.get("type_line"))
+    if rider.key == X_PAID:
+        spare = how_many.x_paid(printed_value(card), 1, board, turn)
+        steps *= sum(n * share for n, share in spare)
+    elif rider.key and rider.key != how_many.SOME:
+        levels = how_many.levels(rider.key, board, turn, out=out, itself=False)
+        steps *= sum(n * share for n, share in levels) if levels else 1
+    if not rider.conditional:
+        return steps
+    got = None
+    if rider.asks:
+        kind, least, another = rider.asks
+        got = having.chance(kind, least, board, turn, out=out, itself=not another)
+    return steps * (board.conditional if got is None else got)
+
+
+def _tapped(
+    link: TapLink, card: dict, board: Board, riders: tuple[Rider, ...] | None = None
+) -> float:
+    """TAPPED over a game (the module docstring's three readings); with ``riders``, the
+    untap steps they keep the tapped ones down for."""
     players = _players(link, board)
     named = board.names(link.narrowed)
     picks = _picks(link)
@@ -326,7 +354,12 @@ def _tapped(link: TapLink, card: dict, board: Board) -> float:
             there = 1 - board.none_named(_THEIRS, named, players, turn=turn)
             return there * (held if picks > 1 else 1)
 
-    total = sum(q * per(turn) for turn, q in _profile(link, card, board))
+    def kept(turn: int) -> float:
+        if riders is None:
+            return 1.0
+        return sum(_rider_on(rider, card, board, turn) for rider in riders)
+
+    total = sum(q * per(turn) * kept(turn) for turn, q in _profile(link, card, board))
     return total * _chance(link, board)
 
 
@@ -355,9 +388,12 @@ def link_tapped(card: dict, link: TapLink, board: Board) -> LinkTapped:
         )
         return LinkTapped(entered=entered, words=words)
     tapped = _tapped(link, card, board)
-    if link.kept is None:
+    # an X that is loyalty is no X of mana
+    loyal = link.delivery != "spell" and any(r.key == X_PAID for r in link.riders)
+    if loyal or (link.kept is None and not link.riders):
         return LinkTapped(tapped=tapped, kept_word=X_COUNT, words=words)
-    return LinkTapped(tapped=tapped, kept=tapped * link.kept, words=words)
+    kept = _tapped(link, card, board, link.riders)
+    return LinkTapped(tapped=tapped, kept=kept, words=words)
 
 
 def _lifted(link: TapLink) -> bool:
@@ -420,6 +456,17 @@ def _worst(statuses: Iterable[str]) -> str:
     return MEASURED if got else ""
 
 
+def _row_chance(link: TapLink, links: Sequence[TapLink], board: Board) -> float:
+    """The chance of the die's row a kept-down tap stands in, where another row of the
+    same die taps and keeps nothing down (the sum weighs only rows with a figure)."""
+    chance = 1.0
+    for arm in link.branch:
+        rows = [b for k in links if not k.kept_by for b in k.branch]
+        if any(b.group == arm.group and b.arm != arm.arm for b in rows):
+            chance *= arm_chance(arm, value=board.conditional)
+    return chance
+
+
 def permanents_tapped(card: dict, board: Board) -> Tapped:
     """``card``'s opposing permanents tapped, untap steps kept down and permanents
     made to enter tapped over a game on ``board``, per seen copy (:class:`Tapped`)."""
@@ -431,6 +478,9 @@ def permanents_tapped(card: dict, board: Board) -> Tapped:
     for part in ("tapped", "kept", "entered"):
         scored = [(getattr(got, part), link) for link, got in read]
         sized = [(value, link) for value, link in scored if value]
+        if part == "kept":
+            # a row of a die that keeps nothing down is a row still: its chance here
+            sized = [(v * _row_chance(k, links, board), k) for v, k in sized]
         totals[part] = sum_by_ability(sized, event_rate=board.event_rate)
         statuses[part] = _worst(link_status(link, board, part) for _v, link in sized)
     for _link, got in read:

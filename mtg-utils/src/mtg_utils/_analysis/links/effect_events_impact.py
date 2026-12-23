@@ -40,6 +40,7 @@ from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.answers import NO_CONDITION
+from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
 from mtg_utils._analysis.links.effect_events import (
     GROUP,
     X_AMOUNT,
@@ -74,8 +75,14 @@ COUNTED_ONCE = "stated: counted once"
 PAID_EACH_TIME = (
     "stated: an optional payment read as paid at the condition value (HIGH)"
 )
+NEXT_SPELL = (
+    "stated: waits for your next instant or sorcery that turn, at your counted casts"
+)
+PICKY = "stated: a target the board does not always hold, at the condition value"
 
 WORDS: tuple[str, ...] = (
+    NEXT_SPELL,
+    PICKY,
     UNREAD_SIDE,
     OPPONENT_DECIDES,
     X_COUNT,
@@ -142,6 +149,10 @@ def link_words(link: EffectEventLink) -> frozenset[str]:
         out.add(GROUP_AS_ONE)
     if link.pays:
         out.add(PAID_EACH_TIME)
+    if link.waits:
+        out.add(NEXT_SPELL)
+    if link.picky:
+        out.add(PICKY)
     read = qp.lifted(link) if link.conditional else link
     out.update(f"{COUNTED_ONCE}: {why}" for why in read.unpriced)
     return frozenset(out)
@@ -164,6 +175,11 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
     if not link.conditional and (arm := taken(link.branch)) is not None:
         # the arm an "instead" or an "if you don't" gives: the condition's value, once
         f = arm_value(arm, board.conditional)
+    if link.picky:
+        f *= board.conditional
+    if link.waits:
+        casts = own_cast_rates_input()["yours"]["own"]["instant_sorcery"]["mean"]
+        got = tuple((t, n * casts[min(t, len(casts)) - 1]) for t, n in got)
     return tuple((turn, count * f) for turn, count in got)
 
 
