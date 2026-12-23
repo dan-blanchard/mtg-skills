@@ -50,7 +50,7 @@ REWORDED_SHA256 = "368b9f01826ca8e2e32394f0d1f4d7cc1cce9606bebc2f3a165f78fd0511a
 MISREAD_SHA256 = "1052ad15586dca289f6202a2999223b09ea2e21560b21d6e6e250bce7f5a83b8"
 
 #: The same for the lines read wrongly that are left open.
-OPEN_SHA256 = "be557aff9d6b09dcc3f4cc1dd63885e9c8a06af650423346b9db019a6c841fa8"
+OPEN_SHA256 = "30f9f5a9bde7903c3f800f969b0de1b0214f33681012285b0a747af3fb66417c"
 
 #: The lists of a face record that hold abilities.
 FIELDS = ("abilities", "triggers", "static_abilities", "replacements")

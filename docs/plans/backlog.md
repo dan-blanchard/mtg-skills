@@ -2677,7 +2677,26 @@ labels: the link gaps the census found", 2026-12-13; census
   "Condition value, no one-use cap"; ADR-0070's amendment "the token count, slice 2", section
   "Fix round 1"): the token count alone has no count-once ceiling; a link that carries "a
   condition" reads the value on a one-shot and the value times its stated-rate repeating
-  reading on a repeating maker (Georgiou, Terran Emperor 15.583 on Commander). Left from it:
+  reading on a repeating maker (Georgiou, Terran Emperor 15.583 on Commander). ENDED for a
+  condition no file counts by the owner's decision 220 (2026-12-23, the amendment "a conditional
+  token maker fires once, in the count too"): one firing, as its points read. Left of that slice:
+  a maker whose trigger asks a PRICE first ("you may pay {2}. If you do": 61 links, Kavaron
+  Harrier) still repeats at the condition value in the count and has no points; the mana family's
+  `made` counts ONE SURE FIRING of a Spawn made on a second draw (Emrakul's Messenger .871 mana
+  where .386 tokens are made). From its review (2026-12-23): HIGH, five makers whose condition no
+  link carries are OPENED for tokens and bodies and wait for the condition to be read: Summoner's
+  Sending, Uchuulon, Currency Converter, Fisher's Talent, Churning Reservoir. HIGH, the life,
+  removal and mana numbers read a second draw or second spell at their old rates: Gixian
+  Puppeteer (1.5 life), Hearthborn Battler (1.59), Irencrag Pyromancer (2.39 life, .53 kills);
+  mana made: Lotho, Corrupt Shirriff (.87), Monologue Tax (.81), Gleaming Splendor (.83). Haazda
+  Marshal ("this creature and at least two other creatures attack") reads .47 Soldiers where
+  `turn_counts.json` counts three or more attackers on .10 of turns. Cat Collector ("gain life
+  for the first time during each of your turns") counts 1.14 at the stated event rate where
+  Crested Sunmare reads the same event at its counted .07 to .14 a turn. LOW: a state that stays
+  once reached (monarch, max speed, station, your commander out) and a fresh chance at each
+  firing read one firing. LOW: a maker whose timing word is its only condition keeps the reading
+  before the slice, times the condition value, though the word is no uncertainty (Oni-Cult Anvil,
+  Hela, Troi, Zurzoth, March of the World Ooze). Left from fix round 1:
   (d) a link that keeps `repeatable` though each use removes its card now reads every use at
   the value where the cap hid it: Marit Lage's Slumber 2.196 (one use sacrifices it), Dark
   Depths 1.493, Thopter Assembly 4.899 (returns itself to the hand); none above main; a

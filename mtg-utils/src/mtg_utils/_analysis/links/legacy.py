@@ -727,7 +727,10 @@ no one-use cap"): the token count, alone of the four numbers, has no
 count-once ceiling; a link that carries "a condition" reads the value on a
 one-shot and the value times its stated-rate repeating reading on a
 repeating maker (``impact.body_worth``: Georgiou, Terran Emperor 22.261 to
-15.583 on Commander, not 5.785).
+15.583 on Commander, not 5.785). ENDED for a condition no file counts by the
+owner's decision 220 (``token_counts.once_if_uncounted``): one firing, as a
+count-once ceiling reads it (ADR-0070's amendment "a conditional token maker
+fires once, in the count too").
 The token count, slice 3 (ADR-0070's amendment "the token count, slice 3:
 the outcome rows"): L1l is deleted (R13 and either/or outcomes' S8: an
 "instead" weighed, the arm its condition gives at the value and the one it

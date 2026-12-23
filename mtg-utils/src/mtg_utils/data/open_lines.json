@@ -1,5 +1,5 @@
 {
- "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D, read-tenth-E, open-tenth, open-shapes",
+ "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D, read-tenth-E, open-tenth, open-shapes, token-count-once-fix",
  "phase": "v0.133.0",
  "rows": [
   {
@@ -312,7 +312,11 @@
    "field": "triggers",
    "said": "Whenever you draw your second card each turn, create a 0/1 colorless Eldrazi Spawn creature token with \"Sacrifice ~: Add {C}.\"",
    "read": "786c5db2b509ef7fb73eafb72cad9832f4a839a5f25e37067937e0fa96dff81f",
-   "word": "tokens on an Nth event of a turn"
+   "word": "the mana of tokens made on an Nth event of a turn",
+   "stands": [
+    "body",
+    "token body"
+   ]
   },
   {
    "card": "Expedited Inheritance",
@@ -464,13 +468,6 @@
    "stands": [
     "*"
    ]
-  },
-  {
-   "card": "Mischievous Mystic",
-   "field": "triggers",
-   "said": "Whenever you draw your second card each turn, create a 1/1 blue Faerie creature token with flying.",
-   "read": "6d989eff2929bae1ca8bcc6489163b6673c1428f506a4c703b9d57bd6fb71991",
-   "word": "tokens on an Nth event of a turn"
   },
   {
    "card": "Morgul-Knife Wound",
@@ -933,6 +930,136 @@
    "read": "c11f6932f72933e9091f3305d0095055c4d3aa6d5a85a45f2eb279e5d92a54a5",
    "word": "the creature taken is made a 1/1: its body is read whole",
    "only": "Coerced to Kill"
+  },
+  {
+   "card": "Summoner's Sending",
+   "field": "triggers",
+   "said": "At the beginning of your end step, you may exile target creature card from a graveyard. If you do, create a 1/1 white Spirit creature token with flying. Put a +1/+1 counter on it if the exiled card's mana value is 4 or greater.",
+   "read": "cef723f388f501e0ad357d6678e31188a9470e8b24e946640aed5192b3ed5e14",
+   "word": "tokens made under a condition the link does not carry",
+   "stands": [
+    "leave",
+    "draw",
+    "mana",
+    "life",
+    "countering",
+    "enters",
+    "cost",
+    "boost",
+    "graveyard",
+    "protection",
+    "taps",
+    "made body",
+    "mill",
+    "locks",
+    "taken",
+    "effect_events",
+    "second cast"
+   ]
+  },
+  {
+   "card": "Uchuulon",
+   "field": "triggers",
+   "said": "At the beginning of your end step, exile up to one target creature card from an opponent's graveyard. If you do, create a token that's a copy of ~.",
+   "read": "8cac7b7d8933707d43ec3a7a2a25ec3a91385d9636c65e6497dd4ede20f4253f",
+   "word": "tokens made under a condition the link does not carry",
+   "stands": [
+    "leave",
+    "draw",
+    "mana",
+    "life",
+    "countering",
+    "enters",
+    "cost",
+    "boost",
+    "graveyard",
+    "protection",
+    "taps",
+    "made body",
+    "mill",
+    "locks",
+    "taken",
+    "effect_events",
+    "second cast"
+   ]
+  },
+  {
+   "card": "Currency Converter",
+   "field": "abilities",
+   "said": "{T}: Put a card exiled with ~ into its owner's graveyard. If it's a land card, create a Treasure token. If it's a nonland card, create a 2/2 black Rogue creature token.",
+   "read": "76e9b46b50cfdfa496901de4943e12481528c5fec66c862f7c8ba6358bc88774",
+   "word": "tokens made under a condition the link does not carry",
+   "stands": [
+    "leave",
+    "draw",
+    "mana",
+    "life",
+    "countering",
+    "enters",
+    "cost",
+    "boost",
+    "graveyard",
+    "protection",
+    "taps",
+    "made body",
+    "mill",
+    "locks",
+    "taken",
+    "effect_events",
+    "second cast"
+   ]
+  },
+  {
+   "card": "Fisher's Talent",
+   "field": "triggers",
+   "said": "At the beginning of your upkeep, look at the top card of your library. You may reveal it if it's a land card. Create a 1/1 blue Fish creature token if you revealed it this way. Then draw a card.",
+   "read": "110a8b1f11ea958f1a47160bb5122d6954f370d6f70b57844e94d804945f53ef",
+   "word": "tokens made under a condition the link does not carry",
+   "stands": [
+    "leave",
+    "draw",
+    "mana",
+    "life",
+    "countering",
+    "enters",
+    "cost",
+    "boost",
+    "graveyard",
+    "protection",
+    "taps",
+    "made body",
+    "mill",
+    "locks",
+    "taken",
+    "effect_events",
+    "second cast"
+   ]
+  },
+  {
+   "card": "Churning Reservoir",
+   "field": "abilities",
+   "said": "{2}, {T}: Create a 1/1 red Phyrexian Goblin creature token. Activate only if an oil counter was removed from a permanent you controlled this turn or a permanent with an oil counter on it was put into a graveyard this turn.",
+   "read": "9c3e345f3684d7cb55f47546482b862b665a877d49570b76f1096bd1ace816d9",
+   "word": "tokens made under a condition the link does not carry",
+   "stands": [
+    "leave",
+    "draw",
+    "mana",
+    "life",
+    "countering",
+    "enters",
+    "cost",
+    "boost",
+    "graveyard",
+    "protection",
+    "taps",
+    "made body",
+    "mill",
+    "locks",
+    "taken",
+    "effect_events",
+    "second cast"
+   ]
   }
  ]
 }

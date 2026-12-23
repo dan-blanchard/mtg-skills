@@ -380,8 +380,9 @@ def test_explore_of_the_opponent_s_maps_takes_that_link_s_word():
         ("Susur Secundi, Void Altar", "N11", "Station", "covered (the land drop)"),
         # its counters read since row CN.1 (the chosen type, slice counts-tail)
         ("Metallic Mimic", "N12", 0, "partly"),
-        # its token line is OPEN since the read-through (2026-12-22): a maker on your
-        # second draw of a turn, a condition no token link holds (decision 220)
+        # its tokens read again, at the counted share of your turns that have a second
+        # draw (slice token-count-once); the line stays OPEN for those tokens' mana,
+        # which the mana link still counts as one sure firing
         ("Emrakul's Messenger", "N12", "Devoid", "partly"),
         ("Michelangelo, the Heart", "N13", "Partner", "covered"),
         ("Yorion, Sky Nomad", "N13", "Companion", "covered"),

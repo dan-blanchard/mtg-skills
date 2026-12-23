@@ -2390,6 +2390,20 @@ _EVENT_ROWS: dict[tuple[str, tuple[str, ...]], str] = {
     ("dies", ("Enchantment",)): "leaves_enchantment",
     ("sacrificed", ("Artifact",)): "gave_artifact",
 }
+
+
+def later_event_row(tree: ConceptTree, unit: AbilityUnit) -> str:
+    """The row that counts what a trigger waits for where it is the SECOND, or a later
+    one, of its kind in a turn ("whenever you draw your second card each turn"):
+    :data:`NO_ROW` where none does, ``""`` for any other trigger."""
+    trig = cast("Any", unit.node)
+    if not (trigger_constraint_tag(trig) or "").startswith("Nth"):
+        return ""
+    if (trigger_constraint_n(trig) or 0) < _SECOND:
+        return ""  # the first of a turn: an event held to one a turn, no condition
+    return _event_facts(tree, unit)["event_row"] or NO_ROW
+
+
 #: The events of a player's, whose row counts yours.
 _PLAYER_EVENTS = frozenset({"life_gained", "drawn"})
 

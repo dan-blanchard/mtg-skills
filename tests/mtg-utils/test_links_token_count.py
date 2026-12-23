@@ -23,7 +23,7 @@ import dataclasses
 
 import pytest
 
-from mtg_utils._analysis.links import bodies, impact, legacy
+from mtg_utils._analysis.links import bodies, impact, legacy, opened
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
@@ -77,7 +77,7 @@ def _bodies_without(
         # granting static (CR 722.2a), so the tier and the event are one
         # condition: every combat at the value once, no one-use cap (the
         # owner's ruling of 2026-12-09): 0.70 x 4.0147 (the cap read 0.6141)
-        ("D-7 Battle Cruiser", 2.6176),  # repinned: hold's level (slice H)
+        ("D-7 Battle Cruiser", 0.5720),  # one firing (decision 220)
         # an Equipment's trigger on its carrier (the owner's G73, reaching
         # G51: the one condition value), the word the shared whitelist gives
         # the other numbers, added in the token count's slice 1: "Whenever
@@ -97,14 +97,14 @@ def _bodies_without(
         # condition), the card leaving your graveyard a state (the one
         # value): the use-rate table's every turn at the value, 0.70 x 2.1798
         # (the cap read 0.6084)
-        ("Essence Anchor", 1.2598),  # repinned: hold's level (slice H)
+        ("Essence Anchor", 0.5023),  # one firing (decision 220)
         # the same on a creature's {T} ability: "{T}: Create a 4/4 white Angel
         # creature token with flying. Activate only if you have at least 7
         # life more than your starting life total and only as a sorcery."
         # (Speaker of the Heavens, a creature of mana value 1, 0.827 before):
         # "only as a sorcery" a timing, the life a state: every turn it can
         # tap at the value, 0.70 x 0.8271 (the cap read 0.4604)
-        ("Speaker of the Heavens", 0.5276),  # repinned: hold's level (slice H)
+        ("Speaker of the Heavens", 0.4196),  # one firing (decision 220)
         # the small "if you do" rows, deleted in the token count's slice 1:
         # a sacrifice naming a quality, a cost the board cannot price (the
         # owner's COST and G54: "what the board cannot price keeps the
@@ -113,21 +113,21 @@ def _bodies_without(
         # copy of this creature." (Dreadfeast Demon, a creature of mana value
         # 7, 2.130 before): every end step at the value, 0.70 x 2.1305 (the
         # cap read 0.5774)
-        ("Dreadfeast Demon", 0.8222),  # repinned: hold's level (slice H)
+        ("Dreadfeast Demon", 0.3183),  # one firing (decision 220)
         # an option under a condition of its own (ONE-VALUE; L1f): "Kinship —
         # At the beginning of your upkeep, you may look at the top card of
         # your library. If it shares a creature type with this creature, you
         # may reveal it. If you do, create a 2/2 green Wolf creature token."
         # (Wolf-Skull Shaman, a creature of mana value 2, 1.926 before): every
         # upkeep at the value, 0.70 x 1.9255 (the cap read 0.4492)
-        ("Wolf-Skull Shaman", 1.1335),  # repinned: hold's level (slice H)
+        ("Wolf-Skull Shaman", 0.3777),  # one firing (decision 220)
         # an option phase could not parse, energy a supply the board does not
         # measure (COST; L1g): "{T}: You get {E}, then you may pay one or more
         # {E}. If you do, create an X/X black Aetherborn creature token"
         # (Aether Refinery, an artifact of mana value 6, 1.628 before): every
         # turn by the use-rate table at the value, 0.70 x 1.6283 (the cap read
         # 0.5498)
-        ("Aether Refinery", 0.8367),  # repinned: hold's level (slice H)
+        ("Aether Refinery", 0.4036),  # one firing (decision 220)
         # another player's sacrifice, a state of the game (ONE-VALUE; L1w),
         # on an Equipment's trigger on its carrier (G73): the condition and
         # the carrier's word, the value once: "Whenever equipped creature
@@ -136,7 +136,7 @@ def _bodies_without(
         # artifact of mana value 2, 1.686 on main): every attack at the value,
         # 0.70 x 1.6862, not 0.70 twice (0.8262; the cap read 0.6141), 1.1803;
         # since slice 5 at the carried share as Captain's Claws: x 0.8456
-        ("Gisa's Favorite Shovel", 0.9296),  # repinned: hold's level (slice H)
+        ("Gisa's Favorite Shovel", 0.5720),  # one firing (decision 220)
         # G105 (no condition): "Whenever another nontoken creature you
         # control dies, exile it. If you do, create a token that's a copy of
         # that creature" (Hofri Ghostforge) keeps its reading, every death of
@@ -168,19 +168,19 @@ def _bodies_without(
         # 0 pinned 5.785, G55's ceiling, counted once on the turn it arrives,
         # 10 x 0.82641 x 0.70: what the removal, mana and card-draw numbers
         # would read for such a link)
-        ("Georgiou, Terran Emperor", 9.8212),  # repinned: hold's level (slice H)
+        ("Georgiou, Terran Emperor", 3.6459),  # one firing (decision 220)
         # "At the beginning of combat on your turn, if you control your
         # commander, create two 1/1 red Goblin creature tokens." (Siege-Gang
         # Lieutenant, a creature of mana value 4, 5.156 before): every combat
         # at the value, 0.70 x 5.1556 (the cap read 1.2364)
-        ("Siege-Gang Lieutenant", 2.5618),  # repinned: hold's level (slice H)
+        ("Siege-Gang Lieutenant", 0.8776),  # one firing (decision 220)
         # a trigger at every player's step, L1a: "At the beginning of each
         # upkeep, if you control no Snakes, create a 1/1 black Snake creature
         # token with deathtouch." (Ophiomancer, a creature of mana value 3,
         # 2.722 before): every upkeep the token count counts (once a round)
         # at the value, 0.70 x 2.7216 (the cap read 0.6309); the owner's G46,
         # the count on every player's turn, is a later slice
-        ("Ophiomancer", 1.4483),  # repinned: hold's level (slice H)
+        ("Ophiomancer", 0.4796),  # one firing (decision 220)
         # a payment the board does not price, L1d (COST: energy is not a
         # measured supply): "Whenever this creature attacks, you may pay
         # {E}{E}. If you do, create a 1/1 colorless Servo artifact creature
@@ -193,7 +193,7 @@ def _bodies_without(
         # of their choice." (Acererak the Archlich, a creature of mana value
         # 3, 0.7645 before, every attack): every attack at the value, 0.70 x
         # 0.7645 (the cap read 0.4381)
-        ("Acererak the Archlich", 1.2206),  # one for each of three opponents (G592)
+        ("Acererak the Archlich", 0.9991),  # one firing (decision 220)
         # a link both conditional and another player's reads the value once:
         # "Whenever an artifact or creature an opponent controls enters
         # untapped, they may tap that permanent. If they don't, you create a
@@ -202,7 +202,7 @@ def _bodies_without(
         # is the arm its condition gives (read at 1); every such entering at
         # the stated event rate at the value, not 0.70 twice: 0.70 x 1.4222
         # (the cap read 0.6432)
-        ("Charismatic Conqueror", 0.8373),  # repinned: hold's level (slice H)
+        ("Charismatic Conqueror", 0.5410),  # one firing (decision 220)
         # the carrier's word (G73) on a link a condition also gates, read
         # once: "Whenever equipped creature dies, if it was a Human, create a
         # 1/1 white Spirit creature token with flying." (Avacyn's Collar, an
@@ -210,7 +210,7 @@ def _bodies_without(
         # rate, at the value once, not twice (0.70 x 0.70 x 2.1334 = 1.0454): (before the hold's level; repinned after slice H)
         # 0.70 x 2.1334 (the cap read 0.6234), 1.4934; since slice 5 at the
         # carried share weighted by its uses, 0.8020: 1.4934 x 0.8020
-        ("Avacyn's Collar", 1.1380),  # repinned: hold's level (slice H)
+        ("Avacyn's Collar", 0.5923),  # one firing (decision 220)
         # the coordinator's G100 as revised: an X the caster chooses (CR
         # 107.3a) is the cast that pays it, as the removal number reads a
         # timed sweep's X (the arrival at the mana value plus X): "Gain control
@@ -317,13 +317,16 @@ def _bodies_without(
         ("Cult of Skaro", 0.1263),  # repinned: hold's level (slice H)
     ],
 )
-def test_the_token_count_reads_the_rows_deleted(name, hand):
+def test_the_token_count_reads_the_rows_deleted(name, hand, monkeypatch):
     """The rows the token count's slices deleted, read by the number with
     the table as it stands (ADR-0070's amendments "the token count, slice 1:
     the small rows" and "slice 2: the condition rows", with slice 2's fix
     round 1: no one-use cap): ``impact.bodies`` on the Commander board,
     inside a two-sided range around a hand value from the card's text and
     the board's inputs."""
+    # Currency Converter's maker line is OPEN (``data/open_lines.json``): the rows
+    # are read off the links, with no line taken out
+    monkeypatch.setattr(opened, "open_rows", dict)
     got = impact.bodies(test_card(name), impact.COMMANDER)
     assert hand - TOLERANCE < got < hand + TOLERANCE
 
@@ -377,8 +380,8 @@ def test_an_equipment_trigger_on_its_carrier_carries_the_word():
 
 
 def test_a_held_trigger_on_an_unrated_event_reads_its_stated_rate():
-    """No one-use cap in the token count (the owner's ruling of 2026-12-09,
-    "Condition value, no one-use cap"): a link that carries "a condition"
+    """The REPEATING reading, which one firing is never above (the owner's
+    decision 220; ``body_worth``'s ``held``): a link that carries "a condition"
     on a repeating trigger reads the value times its repeating reading at its
     stated event rate where the board measures none (``impact
     .repeat_reading``'s ``stated``). "Whenever equipped creature dies, if it
@@ -392,9 +395,9 @@ def test_a_held_trigger_on_an_unrated_event_reads_its_stated_rate():
     (link,) = bodies.card_body_links(card)
     assert (link.conditional, link.unpriced) == (True, (legacy.A_CONDITION,))
     assert impact.body_readings(card, link, impact.COMMANDER)[1] is None
-    assert (
-        1.1361 < impact.bodies(card, impact.COMMANDER) < 1.1399
-    )  # repinned: hold's level (slice H)
+    again = impact.body_worth(card, link, impact.COMMANDER, held=False)
+    assert 1.1361 < again < 1.1399  # repinned: hold's level (slice H)
+    assert impact.bodies(card, impact.COMMANDER) < again
 
 
 @pytest.mark.parametrize(
@@ -703,12 +706,12 @@ def test_an_x_the_caster_pays_is_the_links_own_fact():
     )  # repinned: hold's level (slice H)
 
 
-def test_a_condition_on_a_repeating_maker_has_no_one_use_cap():
-    """With the condition rows deleted (the token count's slice 2), a
-    conditional repeating maker carries the word "a condition" and reads the
-    value times its repeating reading, with no one-use cap (the owner's
-    ruling of 2026-12-09): Georgiou, Terran Emperor 22.261 to 15.583 on
-    Commander (G55's ceiling, which the other numbers keep, read 5.785)."""
+def test_a_condition_no_file_counts_is_one_firing():
+    """A conditional repeating maker carries the word "a condition"; where no
+    file counts its condition it goes off ONCE at the condition value (the
+    owner's decision 220, which ended his ruling of 2026-12-09 for the count):
+    Georgiou, Terran Emperor, ten tokens a firing, 7 x the .5208 of seen copies
+    cast on Commander, where its repeating reading is 9.82."""
     card = test_card("Georgiou, Terran Emperor")
     (link,) = bodies.card_body_links(card)
     assert (link.conditional, link.unpriced, link.branch) == (
@@ -717,7 +720,9 @@ def test_a_condition_on_a_repeating_maker_has_no_one_use_cap():
         (),
     )
     got = impact.body_worth(card, link, impact.COMMANDER)
-    assert 9.8199 < got < 9.8224  # repinned: hold's level (slice H)
+    assert 3.64 < got < 3.65
+    again = impact.body_worth(card, link, impact.COMMANDER, held=False)
+    assert 9.8199 < again < 9.8224  # repinned: hold's level (slice H)
 
 
 @pytest.mark.parametrize(
@@ -884,17 +889,17 @@ def test_a_step_trigger_that_would_read_more_than_its_text_is_held(name, held, b
     once a round where the count on each turn would read more than its text
     can make (ADR-0070's amendment "the token count, slice 6", part 2: held
     for the coordinator): a condition on your own board its tokens change, or
-    a wait on giving up something of yours as it resolves. Built, it would
-    read ``built`` on Commander."""
+    a wait on giving up something of yours as it resolves. Built, its
+    repeating reading (``held`` false) would be ``built`` on Commander."""
     card = test_card(name)
     (link,) = bodies.card_body_links(card)
     assert (link.turns, link.once_a_round) == ("each", True)
-    got = impact.bodies(card, impact.COMMANDER)
+    got = impact.body_worth(card, link, impact.COMMANDER, held=False)
     assert held - TOLERANCE < got < held + TOLERANCE
     free = dataclasses.replace(link, once_a_round=False)
     assert (
         built - TOLERANCE
-        < impact.body_worth(card, free, impact.COMMANDER)
+        < impact.body_worth(card, free, impact.COMMANDER, held=False)
         < (built + TOLERANCE)
     )
 
@@ -948,12 +953,12 @@ def test_a_this_turn_step_trigger_counts_once_a_round(name, count_asks, once, bu
         count_asks,
         True,
     )
-    got = impact.bodies(card, impact.COMMANDER)
+    got = impact.body_worth(card, link, impact.COMMANDER, held=False)
     assert once - TOLERANCE < got < once + TOLERANCE
     each = dataclasses.replace(link, once_a_round=False)
     assert (
         built - TOLERANCE
-        < impact.body_worth(card, each, impact.COMMANDER)
+        < impact.body_worth(card, each, impact.COMMANDER, held=False)
         < (built + TOLERANCE)
     )
 

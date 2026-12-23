@@ -5,12 +5,15 @@ real cards; the hand values are the work order's (``impact/token-counts/hand.py`
 from __future__ import annotations
 
 import ast
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from mtg_utils._analysis.links import having, how_many, token_counts
+from mtg_utils._analysis.links import bodies as body_module
+from mtg_utils._analysis.links import having, how_many, terms, token_counts
 from mtg_utils._analysis.links.answers import NO_RATE, OWN_COPIES
+from mtg_utils._analysis.links.bodies import body_links as bodies_of
 from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.impact import (
     BRAWL,
@@ -20,6 +23,7 @@ from mtg_utils._analysis.links.impact import (
     body_worth,
 )
 from mtg_utils._analysis.links.token_body_impact import token_bodies
+from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
 
@@ -56,13 +60,13 @@ def test_a_repeating_condition_a_file_counts(name, low, high):
     assert low < bodies(test_card(name), LIMITED) < high
 
 
-def test_an_uncounted_condition_reads_one_use_and_keeps_its_count():
+def test_an_uncounted_condition_reads_one_firing_in_the_count_too():
     card = test_card("The Book of Exalted Deeds")  # three or more life in a turn
     got = token_bodies(card, LIMITED)
     assert 7.8 < got.body < 8.8
     assert "TK.4" in got.rows
     assert not got.left
-    assert bodies(card, LIMITED) == pytest.approx(2.02, abs=0.01)
+    assert bodies(card, LIMITED) == pytest.approx(0.564, abs=0.002)
     angel = token_bodies(test_card("Resplendent Angel"), LIMITED)
     assert 12.8 < angel.body < 13.8
 
@@ -70,8 +74,79 @@ def test_an_uncounted_condition_reads_one_use_and_keeps_its_count():
 def test_one_use_is_never_more_than_the_repeating_reading():
     card = test_card("Eomer of the Riddermark")
     (link,) = card_body_links(card)
-    read = token_counts.as_read(card, link, LIMITED)
-    assert body_worth(card, read, LIMITED) <= body_worth(card, link, LIMITED)
+    again = body_worth(card, link, LIMITED, held=False)
+    once = replace(link, repeatable=False)
+    assert body_worth(card, once, LIMITED, held=False) > again
+    assert body_worth(card, link, LIMITED) == again
+
+
+@pytest.mark.parametrize(
+    ("name", "limited", "brawl"),
+    [
+        # by hand from data/arrival.json: .7 x the share of seen copies cast x the
+        # tokens a firing makes ("if you control a creature with power greater than
+        # its base power"; "if you gained 5 or more life this turn"; ten tokens)
+        ("Baird, Argivian Recruiter", 0.610, 0.527),
+        ("Resplendent Angel", 0.586, 0.458),
+        ("Georgiou, Terran Emperor", 4.159, 2.976),
+    ],
+)
+def test_a_condition_no_file_counts_is_one_firing(name, limited, brawl):
+    card = test_card(name)
+    assert bodies(card, LIMITED) == pytest.approx(limited, rel=0.01)
+    assert bodies(card, BRAWL) == pytest.approx(brawl, rel=0.01)
+
+
+@pytest.mark.parametrize(
+    ("name", "event", "count", "points"),
+    [
+        # the counted share of your turns with a second draw on each turn it is out:
+        # .386 by hand, where every turn at the stated event rate read 1.39
+        ("Emrakul's Messenger", "second_draw", 0.386, 2.69),
+        ("Jolrael, Mwonvuli Recluse", "second_draw", 0.386, 2.69),
+        ("Clarion Spirit", "second_spell", 0.539, 4.50),
+    ],
+)
+def test_the_second_of_an_event_in_a_turn_is_read_at_its_counted_rate(
+    name, event, count, points
+):
+    card = test_card(name)
+    (link,) = card_body_links(card)
+    assert (link.later_event, link.conditional) == (event, False)
+    assert bodies(card, LIMITED) == pytest.approx(count, rel=0.02)
+    assert token_bodies(card, LIMITED).body == pytest.approx(points, rel=0.02)
+
+
+def test_a_card_that_draws_brings_about_its_own_second_draw():
+    """The counted share is an average deck's without the card: with a draw of its own
+    on it the maker goes off once at the condition value."""
+    messenger = test_card("Emrakul's Messenger")
+    (link,) = card_body_links(messenger)
+    assert token_counts.later_event(messenger, link) is not None
+    assert token_counts.later_event(test_card("Divination"), link) is None
+    once = token_counts.once_if_uncounted(test_card("Divination"), link, LIMITED)
+    assert (once.repeatable, once.conditional) == (False, True)
+
+
+def test_the_first_of_an_event_in_a_turn_is_no_condition():
+    (link,) = card_body_links(test_card("Psemilla, Meletian Poet"))
+    assert (link.later_event, link.conditional) == ("", False)
+    assert not token_counts.reads_once({}, [link], LIMITED)
+
+
+# invariant: neither a maker with no condition nor one whose condition a file counts moves
+@pytest.mark.parametrize(
+    ("name", "count"), [("Goblin Rabblemaster", 2.271), ("Crested Sunmare", 0.210)]
+)
+def test_what_repeats_freely_or_is_counted_does_not_move(name, count):
+    assert bodies(test_card(name), LIMITED) == pytest.approx(count, abs=0.002)
+
+
+def test_an_instead_reads_the_same_in_the_count_and_in_the_points():
+    """An "instead" compares two arms on the same uses: neither is held to one firing
+    (Skeletal Swarming's plain Skeletons were, in the points alone: 16.7)."""
+    card = test_card("Skeletal Swarming")
+    assert token_bodies(card, LIMITED).body == pytest.approx(13.55, rel=0.01)
 
 
 @pytest.mark.parametrize("name", ["Hangarback Walker", "Hooded Hydra"])
@@ -184,3 +259,124 @@ def test_the_module_types_in_no_number():
         if isinstance(n, ast.Constant) and type(n.value) in (int, float)
     }
     assert numbers <= {0, 1}
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "limited", "brawl"),
+    [
+        # by hand from the discard row of data/event_rates.json on each end step the
+        # copy is out (impact/token-count-once/hand2.py): .169 and .138; "if a
+        # player discarded" reads the opponent's end step at the same share: .285, .261
+        ("Mysterio's Mirage", "discarded", (0.165, 0.173), (0.134, 0.142)),
+        ("The Raven Man", "discarded:anyone", (0.278, 0.292), (0.254, 0.268)),
+    ],
+)
+def test_a_counted_discard_is_read_at_its_row(name, kind, limited, brawl):
+    card = test_card(name)
+    (link,) = card_body_links(card)
+    assert (link.gated, link.asks) == (True, (kind, 1, False))
+    assert limited[0] < bodies(card, LIMITED) < limited[1]
+    assert brawl[0] < bodies(card, BRAWL) < brawl[1]
+
+
+@pytest.mark.parametrize(
+    ("name", "limited", "brawl"),
+    [
+        # "during your turn", "if it's not their turn": no condition, so the reading
+        # is the repeating one at the condition value, as before the slice
+        ("Oni-Cult Anvil", (1.07, 1.11), (1.05, 1.09)),
+        ("Hela, Mistress of Darkness", (0.44, 0.46), (0.40, 0.42)),
+        ("Troi, Winging It", (0.66, 0.69), (0.60, 0.63)),
+        ("Zurzoth, Chaos Rider", (0.78, 0.81), (0.73, 0.76)),
+        ("March of the World Ooze", (0.50, 0.52), (0.48, 0.50)),
+    ],
+)
+def test_a_timing_word_is_no_condition(name, limited, brawl):
+    card = test_card(name)
+    (link,) = card_body_links(card)
+    assert (link.conditional, link.gated, link.on_turns) == (True, False, "other")
+    assert token_counts.once_if_uncounted(card, link, LIMITED) == link
+    assert limited[0] < bodies(card, LIMITED) < limited[1]
+    assert brawl[0] < bodies(card, BRAWL) < brawl[1]
+
+
+def test_a_second_spell_during_their_turn_is_read_on_each_players_own_turns():
+    """The Council of Four: your second spell on your turns, an opponent's on theirs
+    (the same share, by symmetry): .789 and .714 by hand."""
+    card = test_card("The Council of Four")
+    (link,) = card_body_links(card)
+    assert (link.gated, link.on_turns, link.later_event) == (
+        False,
+        "their",
+        "second_spell",
+    )
+    assert 0.78 < bodies(card, LIMITED) < 0.81
+    assert 0.70 < bodies(card, BRAWL) < 0.73
+    # any other timing word on such a trigger has no row on its side
+    assert token_counts.later_event(card, replace(link, on_turns="other")) is None
+    # nor one a further condition gates
+    assert token_counts.later_event(card, replace(link, gated=True)) is None
+
+
+def test_a_later_event_no_file_counts_is_a_condition():
+    card = test_card("The Fantasticar")  # your fourth noncreature spell
+    (link,) = card_body_links(card)
+    assert link.later_event == "none"
+    assert token_counts.later_event(card, link) is None
+
+
+@pytest.mark.parametrize(
+    ("name", "limited", "brawl"),
+    [
+        # one firing: .7 x the share of seen copies cast (data/arrival.json), never
+        # above the repeating reading (Fathom Fleet Captain, on an attack)
+        ("Liliana's Devotee", (0.58, 0.59), (0.455, 0.462)),
+        ("Death-Priest of Myrkul", (0.547, 0.557), (0.400, 0.410)),
+        ("Tivash, Gloom Summoner", (0.506, 0.516), (0.353, 0.363)),
+        ("Fathom Fleet Captain", (0.40, 0.43), (0.38, 0.41)),
+        ("Inalla, Archmage Ritualist", (0.506, 0.516), (0.353, 0.363)),
+    ],
+)
+def test_a_price_beside_a_condition_is_one_firing(name, limited, brawl):
+    card = test_card(name)
+    (link,) = card_body_links(card)
+    assert link.gated
+    assert link.price
+    assert limited[0] < bodies(card, LIMITED) < limited[1]
+    assert brawl[0] < bodies(card, BRAWL) < brawl[1]
+    assert token_bodies(card, LIMITED).left  # the price is still uncounted
+
+
+def test_the_dearer_maker_reads_no_more_than_the_free_one():
+    """Compy Swarm has the Devotee's condition, nothing to pay and the same cost."""
+    free, paid = test_card("Compy Swarm"), test_card("Liliana's Devotee")
+    assert bodies(paid, LIMITED) <= bodies(free, LIMITED)
+
+
+def test_a_price_alone_keeps_its_repeating_reading():
+    card = test_card("Kavaron Harrier")
+    (link,) = card_body_links(card)
+    assert (link.price != "", link.gated) == (True, False)
+    assert token_counts.once_if_uncounted(card, link, LIMITED) == link
+
+
+def test_an_if_you_do_beside_a_timing_word_is_a_condition(monkeypatch):
+    """Machinery: a timing word excuses no "if you do" that is no price."""
+    card = test_card("Hela, Mistress of Darkness")
+    monkeypatch.setattr(terms, "after_is_condition", lambda _site, **_kw: True)
+    (link,) = (lk for tree in trees_for(dict(card)) for lk in bodies_of(tree))
+    assert link.gated
+
+
+def test_a_condition_with_no_reason_found_is_no_timing_word(monkeypatch):
+    """Machinery: a link is excused only where a timing word or a price is found."""
+    card = test_card("Griffin Aerie")
+    (tree,) = trees_for(dict(card))
+    (link,) = bodies_of(tree)
+    monkeypatch.setattr(terms, "open_conditions", lambda _site: ())
+    monkeypatch.setattr(body_module.boosts, "_conditions", lambda *_: ())
+    monkeypatch.setattr(terms, "after_is_condition", lambda _site, **_kw: False)
+    unit = next(u for u in tree.units if body_module.token_makers(tree, u))
+    (node,) = body_module.token_makers(tree, unit)
+    assert link.gated
+    assert body_module._timing_words(tree, unit, node, "") == (True, "")

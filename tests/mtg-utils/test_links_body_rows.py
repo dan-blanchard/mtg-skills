@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from mtg_utils._analysis.links import deaths
+from mtg_utils._analysis.links import deaths, opened
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.impact import BOARDS, bodies, impact
@@ -167,13 +167,13 @@ def test_the_exile_before_the_return_is_the_cards_own_payment():
             "commander",
             0.9786,
         ),  # repinned: hold's level (slice H)
-        ("Riders of the Mark", "limited", 0.9813),  # affinity for Humans
+        ("Riders of the Mark", "limited", 0.4526),  # affinity for Humans
         (
             "Riders of the Mark",
             "brawl",
-            0.6887,  # repinned: affinity for Humans (owed-last)
+            0.2575,  # repinned: affinity for Humans (owed-last)
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Riders of the Mark", "commander", 0.8869),  # repinned: hold's level (slice H)
+        ("Riders of the Mark", "commander", 0.3402),  # repinned: hold's level (slice H)
     ],
 )
 def test_the_l1v_cards_keep_their_token_count(name, board, hand):
@@ -204,7 +204,10 @@ def test_an_up_to_target_is_the_controllers_free_option():
         ("commander", 1.8299),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
 )
-def test_uchuulon_keeps_its_token_count(board, hand):
+def test_uchuulon_keeps_its_token_count(board, hand, monkeypatch):
+    # its maker line is OPEN (``data/open_lines.json``: the "if you do" is carried by
+    # no link), so the link's reading is asked with no line taken out
+    monkeypatch.setattr(opened, "open_rows", dict)
     # main's reading: a copy every end step at the token count's own rate, no
     # condition and no count-once word (the owner's decisions of 2026-12-08:
     # no count-once reason beyond "a condition" in the token count); the

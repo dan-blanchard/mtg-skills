@@ -8,11 +8,14 @@ reading every family asks (``how_many.levels_of``): the tokens are as many as th
 so its mean is the whole answer. An ``{X}`` paid is the mana left after the card's other
 cost, on the turns a card of its printed value is cast (``impact.printed_value``).
 A CONDITION on a repeating maker (``BodyLink.asks``) holds at its counted share of
-turns. What no file answers keeps the token count's own readings (one token; the
-owner's one condition value, 2026-12-09), which the tuner reads. Its POINTS read one
-token for a number nothing counts, and one use for a repeating maker under a
-condition nothing counts (:func:`as_read`; a QUICK PASS); a price a trigger asks
-first, and a number of the card's own other copies, have none, with a word. A count
+turns, and so does the second of an event in a turn (``BodyLink.later_event``). A
+repeating maker under a condition NOTHING counts goes off ONCE, at the one condition
+value, in the count and in its points alike (the owner's decision 220;
+:func:`once_if_uncounted`, asked in one place, ``impact.body_worth``). A timing word
+("during your turn") is no condition, and a price alone none: a price a trigger asks
+first keeps its repeating reading in the count (one beside a condition does not) and
+has no points, with a word, as a number of the card's own other copies has none. A
+number nothing counts is one token. A count
 or condition the card's own text brings about is not answered by an average deck's
 figure (:func:`_own_supply`). This module holds no number but 0 and 1."""
 
@@ -30,7 +33,7 @@ from mtg_utils._card_ir.crosswalk.reads import list_field
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
     from mtg_utils._analysis.links.bodies import BodyLink
     from mtg_utils._analysis.links.boosts import BoostLink
@@ -44,6 +47,11 @@ if TYPE_CHECKING:
 #: battlefield (revolt), you cast a second spell.
 LEFT = "leaves_any"
 SECOND_SPELL = "second_spell"
+SECOND_DRAW = "second_draw"
+#: You discarded a card this turn; or a player did ("if a player discarded"): the
+#: one row, the opponent's turns at your own turns' share, by symmetry (stated).
+DISCARDED = "discarded"
+ANY_DISCARDED = "discarded:anyone"
 #: You attacked this turn (raid): ``data/turn_counts.json``'s ``attackers``.
 ATTACKED = "attacked"
 #: One token for each opponent.
@@ -208,11 +216,40 @@ def _in_a_round(link: BodyLink, own: OnTurn, after: OnTurn) -> OnTurn:
     return lambda turn: sum(side(turn) for side in both) / len(both)
 
 
+def _draws(card: dict) -> bool:
+    """Whether the card's own text draws you a card: an average deck's second draw of
+    a turn does not answer for it (as :func:`_own_supply`)."""
+    from mtg_utils._analysis.links.draws import card_draw_links
+
+    return any(d.route == "draw" and d.whose == "yours" for d in card_draw_links(card))
+
+
+def later_event(card: dict, link: BodyLink) -> OnTurn | None:
+    """How often a round brings the second of an event in a turn that a repeating
+    maker waits for (``BodyLink.later_event``), your turn's and the opponent's added:
+    that IS its use, no share of one. ``None`` for any other link, one a condition or a
+    price gates besides, and an event no file counts for this card."""
+    from mtg_utils._analysis.links.boost_impact import event_rates
+
+    row = event_rates()["events"].get(link.later_event)
+    gated = link.gated or link.price or link.opponent_decides or link.branch
+    if row is None or gated or not link.repeatable or link.on_turns == "other":
+        return None
+    if link.later_event == SECOND_DRAW and _draws(card):
+        return None
+    # "during their turn": each player's own turns, the opponent's as your own
+    sides = ("own", "own") if link.on_turns == "their" else ("own", "after")
+    shares = [row[side]["share"] for side in sides if side in row]
+    return lambda turn: sum(float(by[min(turn, len(by)) - 1]) for by in shares)
+
+
 def holds(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
     """How often the condition of a repeating maker holds as it goes off, by own turn;
     ``None`` for a link with none, one that happens once, or one no file answers."""
     from mtg_utils._analysis.links.boost_impact import event_rates
 
+    if (later := later_event(card, link)) is not None:
+        return later
     if not (link.repeatable and link.conditional) or link.opponent_decides:
         return None
     # an arm of an exclusive choice: its chance is ``outcomes_chance``'s
@@ -222,9 +259,14 @@ def holds(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
     row = having.enters(kind) or (
         event_rates()["events"] if kind in _EVENTS else {}
     ).get(kind)
+    if kind in (DISCARDED, ANY_DISCARDED):
+        own_row = event_rates()["events"][DISCARDED]
+        row = {**own_row, "after": own_row["own"]} if kind == ANY_DISCARDED else own_row
     if row is not None:
 
         def side(name: str) -> OnTurn:
+            if name not in row:
+                return lambda _turn: 0.0
             share = row[name]["share"]
             return lambda turn: float(share[min(turn, len(share)) - 1])
 
@@ -249,20 +291,28 @@ def holds(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
 
 
 def _uncounted(card: dict, link: BodyLink, board: Board) -> bool:
-    gated = (link.conditional or link.opponent_decides) and not link.branch
-    return link.repeatable and gated and holds(card, link, board) is None
+    gated = link.gated or link.opponent_decides or bool(link.later_event)
+    if link.branch or not (link.repeatable and gated):
+        return False
+    return holds(card, link, board) is None
 
 
-def as_read(card: dict, link: BodyLink, board: Board) -> BodyLink:
-    """``link`` as its POINTS are read: a repeating maker under a condition no file
-    counts goes off ONCE, at the one condition value, and never more often than its
-    repeating reading (as ``impact.count_once_ceiling`` holds the other numbers)."""
+def once_if_uncounted(card: dict, link: BodyLink, board: Board) -> BodyLink:
+    """``link`` as ``impact.body_worth`` reads it, for the count and for the points: a
+    repeating maker under a condition no file counts goes off ONCE, at the one
+    condition value (the owner's decision 220), and never more often than its repeating
+    reading (as ``impact.count_once_ceiling`` holds the other numbers)."""
     from mtg_utils._analysis.links.impact import body_worth
 
-    if link.price or not _uncounted(card, link, board):
+    if (link.price and not link.gated) or not _uncounted(card, link, board):
         return link
-    once = replace(link, repeatable=False)
-    return min((once, link), key=lambda one: body_worth(card, one, board))
+    once = replace(link, repeatable=False, conditional=True)
+    return min((once, link), key=lambda one: body_worth(card, one, board, held=False))
+
+
+def reads_once(card: dict, links: Sequence[BodyLink], board: Board) -> bool:
+    """Whether one of ``links`` is read at one firing (:func:`once_if_uncounted`)."""
+    return any(once_if_uncounted(card, link, board) != link for link in links)
 
 
 def number_unread(card: dict, link: BodyLink, board: Board) -> bool:
@@ -270,9 +320,10 @@ def number_unread(card: dict, link: BodyLink, board: Board) -> bool:
     return link.count is None and not _counted(card, link, board)
 
 
-def unread(card: dict, link: BodyLink, board: Board) -> str:
+def unread(link: BodyLink) -> str:
     """Why the tokens have no points: the card's own other copies, or a price the
     trigger asks first."""
     if link.counts == OWN_COPIES:
         return OWN_COPIES_WORD
-    return NO_RATE if link.price and _uncounted(card, link, board) else ""
+    repeats = link.repeatable and not link.branch
+    return NO_RATE if link.price and repeats else ""

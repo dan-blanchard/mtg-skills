@@ -116,7 +116,7 @@ def zero_word(card: dict, link: TokenBodyLink, board: Board) -> str:
     """Why this number reads ``link`` 0 by its own facts, or ``""``."""
     if link.cast_elsewhere:
         return NEVER_MADE
-    if word := token_counts.unread(card, link, board):
+    if word := token_counts.unread(link):
         return word
     if link.source == AVERAGE or not bp.unread(_alive(link)):
         return ""
@@ -196,17 +196,25 @@ def _rent(kind: str, turn: int) -> float:
     return bp.rent(bp.SIDES[0], kind, turn)
 
 
-def _parts(card: dict, link: TokenBodyLink, board: Board) -> tuple[float, float]:
-    """(the bodies', the own boosts') points of ``link`` over a game."""
+def _parts(
+    card: dict, link: TokenBodyLink, board: Board, *, held: bool = True
+) -> tuple[float, float]:
+    """(the bodies', the own boosts') points of ``link`` over a game, on the uses the
+    count reads (``held``: ``impact.body_worth``'s)."""
     if zero_word(card, link, board):
         return 0.0, 0.0
-    link = cast("TokenBodyLink", token_counts.as_read(card, link, board))
     boosts = [boost for boost in link.boosts if reads_boost(boost)]
     return (
-        im.body_worth(card, link, board, lambda t: _body_price(link, board, t)),
+        im.body_worth(
+            card, link, board, lambda t: _body_price(link, board, t), held=held
+        ),
         sum(
             im.body_worth(
-                card, link, board, lambda t, b=b: _boost_price(link, b, card, board, t)
+                card,
+                link,
+                board,
+                lambda t, b=b: _boost_price(link, b, card, board, t),
+                held=held,
             )
             for b in boosts
         ),
@@ -242,12 +250,15 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
     )
 
     def over(part: int) -> float:
-        def read(link: BodyLink) -> float:
-            return _parts(card, cast("TokenBodyLink", link), board)[part]
+        def read(link: BodyLink, *, held: bool = True) -> float:
+            return _parts(card, cast("TokenBodyLink", link), board, held=held)[part]
 
         scored: list[tuple[float, BodyLink]] = [(read(link), link) for link in links]
         return im.use_value(
-            im.upgrade_worths(scored, read, lambda link: (read(link), None)), board
+            im.upgrade_worths(
+                scored, read, lambda link: (read(link, held=False), None)
+            ),
+            board,
         )
 
     if not links:
@@ -257,8 +268,7 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
         [COPY_ROW if lk.source == AVERAGE else SIZE_ROW for lk in links] if body else []
     )
     if body:
-        once = any(token_counts.as_read(card, lk, board) != lk for lk in links)
-        rows += [ONCE_ROW] if once else []
+        rows += [ONCE_ROW] if token_counts.reads_once(card, links, board) else []
         one = any(token_counts.number_unread(card, lk, board) for lk in links)
         rows += [ONE_ROW] if one else []
     rows += [ABILITY_ROW] if boost else []

@@ -4941,9 +4941,9 @@ def bodies(card: dict, board: Board) -> float:
     record facts, ``bodies.BodyLink``) is read through the pieces the removal,
     mana and card-draw numbers share (ADR-0070's amendment "the token count,
     slice 0"): each link at its chance (:func:`body_chance`), a conditional
-    repeating maker at the condition value times its repeating reading with
-    no one-use cap (:func:`body_worth`: the owner's ruling of 2026-12-09, for
-    the token count only), an "instead" on a repeating ability by the owner's ruling G57
+    repeating maker at the share of turns a file counts its condition on, else
+    ONE firing at the condition value (:func:`body_worth`: the owner's decision
+    220), an "instead" on a repeating ability by the owner's ruling G57
     (:func:`upgrade_worths`), a group whose arm makes tokens with no counted
     link held (:func:`arms_held`), and the arms of a weighed outcome added
     (:func:`use_value`). The token count's own rule stays: the best of the
@@ -4992,20 +4992,26 @@ def body_worth(
     body: BodyLink,
     board: Board,
     price: Callable[[int], float] | None = None,
+    *,
+    held: bool = True,
 ) -> float:
     """The tokens one of ``card``'s body links makes over a game: each route
     of a use (:func:`wait_routes`) at its weight. A link that carries "a
-    condition" (``BodyLink.unpriced``) reads the condition value, and on a
-    repeating maker the value times its repeating reading at the token
-    count's own stated rate, with NO one-use cap: the owner's ruling of
-    2026-12-09, "Condition value, no one-use cap", which departs for the
-    token count only from the count-once ceiling the removal, mana and
-    card-draw numbers keep (G55). With ``price``, what one token made on an own turn
+    condition" (``BodyLink.unpriced``) reads the condition value; a repeating
+    maker whose condition no file counts goes off ONCE at it
+    (``token_counts.once_if_uncounted``: the owner's decision 220, which ended his
+    ruling of 2026-12-09, "Condition value, no one-use cap", for the count), never
+    above its repeating reading at the token count's stated rate, the one
+    ``held`` false asks for. With ``price``, what one token made on an own turn
     is worth, each at the turn it is made (``token_body_impact``): the uses are the
     count's own. A number the text counts is read on that turn too
     (``token_counts.number_on``)."""
-    from mtg_utils._analysis.links.token_counts import number_on
+    from mtg_utils._analysis.links.token_counts import (
+        number_on,
+        once_if_uncounted,
+    )
 
+    body = once_if_uncounted(card, body, board) if held else body
     number = number_on(card, body, board)
     if number is not None:
         each = price or (lambda _turn: 1.0)
@@ -5035,10 +5041,11 @@ def body_readings(
     """The token count's readings of ``body`` in the shape
     :func:`upgrade_worths` takes (the owner's ruling G57 on an "instead"
     upgrade, whose ceiling on the add reads a second reading): one reading,
-    :func:`body_worth`, and no second, since the token count has no one-use
-    cap (the owner's ruling of 2026-12-09), so an upgrade adds its whole
-    difference at its condition's value."""
-    return body_worth(card, body, board), None
+    :func:`body_worth` of the link as it repeats, and no second: an arm of an
+    exclusive choice is weighed by the outcomes' chance, never held to one
+    firing (``token_counts.once_if_uncounted``), nor is the plain version read under its
+    condition, so an upgrade adds its whole difference at that chance."""
+    return body_worth(card, body, board, held=False), None
 
 
 class _Given(NamedTuple):
@@ -5070,15 +5077,19 @@ def _body_routes(
     """Each route of a use of ``body`` (:func:`wait_routes`): its weight and
     its uses at their chance, per token: a link that carries "a condition"
     read repeating at its stated rate where it repeats (:func:`repeat_reading`
-    with ``stated``: the condition value kept or added), never capped at one
-    use (the owner's ruling of 2026-12-09); a repeating link whose condition a file
-    counts at its counted share of each turn in that value's place
-    (``token_counts.holds``); ``price`` as :func:`body_worth`'s."""
+    with ``stated``: the condition value kept or added), no use of it held to one
+    here (``token_counts.once_if_uncounted`` is :func:`body_worth`'s); a repeating link
+    whose condition a file counts at its counted share of each turn in that value's
+    place
+    (``token_counts.holds``), the second of an event in a turn at that event's own
+    counted rate, in the stated event rate's place; ``price`` as
+    :func:`body_worth`'s."""
     from mtg_utils._analysis.links import token_counts
 
     mana_value = token_counts.cast_for(card, body)
     stays = stays_as(card)
     held = token_counts.holds(card, body, board)
+    later = token_counts.later_event(card, body) is not None
     if held is not None:
         word = body.unpriced if body.hosted is not None else ()
         body = replace(body, conditional=False, unpriced=word)
@@ -5133,7 +5144,12 @@ def _body_routes(
             attacked=read.attacked,
             # the card's own combat at the measured combat rate, as the
             # removal and card-draw numbers read it
-            rate=board.combat_rate(read.combat) if read.combat else None,
+            # (the second of an event in a turn: ``held`` is its whole rate)
+            rate=1.0
+            if later
+            else board.combat_rate(read.combat)
+            if read.combat
+            else None,
             step=own_turn_step(read),
             landfall=read.landfall,
             event=read.rate_event,
@@ -6263,6 +6279,8 @@ def upgrade_worths[L: (DeathLink, ManaLink, BodyLink)](
     value, the other at the rest). ``full`` and ``readings`` are the
     number's own reads of a link (the removal number's on its side, the mana
     number's)."""
+    from mtg_utils._analysis.links.bodies import BodyLink
+
     pairs: dict[GroupKey, dict[str, list[int]]] = {}
     for at, (_got, link) in enumerate(scored):
         for one in link.branch:
@@ -6284,6 +6302,8 @@ def upgrade_worths[L: (DeathLink, ManaLink, BodyLink)](
             conditional=True,
             unpriced=tuple(dict.fromkeys((*plain.unpriced, *upgrade.unpriced))),
         )
+        if isinstance(under, BodyLink):
+            under = replace(under, gated=True)  # the upgrade's condition
         once, again = readings(upgrade)
         once_plain, again_plain = readings(under)
         added = once - once_plain
@@ -6945,9 +6965,10 @@ def repeat_reading[L: (DeathLink, ManaLink, DrawLink, BodyLink, LifeLink)](
     rate, the stated one where the board measures none (the token count's:
     the owner's decision of 2026-12-08 keeps its stated event rate for a
     repeating maker on an event the board has no rate for, and builds no
-    count-once reason beyond a condition, and its ruling of 2026-12-09 no
-    one-use cap, so a held repeating maker reads the condition value times
-    that repeating reading: ``body_worth``)."""
+    count-once reason beyond a condition, so a held repeating maker's
+    repeating reading is the condition value times it: ``body_worth``, which
+    reads one firing instead where no file counts the condition, the owner's
+    decision 220)."""
     if not (link.repeatable and held):
         return None
     delivery = getattr(link, "via", "") or link.delivery

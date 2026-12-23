@@ -2602,8 +2602,8 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a repeating token maker under a condition no file counts: its points are one use at the one condition value, never above its repeating reading (as removal, mana and card draw read a condition), while the count keeps the owner's repeating reading. LOW in a deck built to meet the condition; HIGH for one an average deck seldom meets",
-   "decision": "G576, G613, G616, 74, 75, 88",
+   "why": "a repeating token maker under a condition no file counts, or on the second of an event in a turn that none counts for the card: its points are one use at the one condition value, never above its repeating reading (as removal, mana and card draw read a condition), and the count reads that same one use (decision 220). A timing word is no condition, and a price alone none (a price beside a condition is one). LOW in a deck built to meet the condition, and in any deck for a state that stays once reached or a fresh chance each firing; HIGH for one an average deck seldom meets",
+   "decision": "G576, G613, G616, 74, 75, 88, 220, G666, G671",
    "example": "The Book of Exalted Deeds"
   },
   {

@@ -10,6 +10,7 @@ the token count does not read yet back to none). Facts, never a verdict.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
@@ -43,8 +44,10 @@ from mtg_utils._analysis.links.deaths import (
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.supplies import add_spends, fewer_uses
 from mtg_utils._analysis.links.token_counts import (
+    ANY_DISCARDED,
     ATTACKED,
     COUNTED_AT_THE_END,
+    DISCARDED,
     ENTERED,
     LEFT,
     OPPONENTS,
@@ -240,17 +243,30 @@ class BodyLink:
     count_times: int = 1
     asks: tuple[str, int, bool] | None = None
     price: str = ""
+    #: The row that counts what its trigger waits for where that is the second, or a
+    #: later one, of its kind in a turn (``boosts.later_event_row``: "whenever you draw
+    #: your second card each turn"), ``""`` for any other: such an event is as much a
+    #: condition as an "if" is, and ``conditional`` does not say it.
+    later_event: str = ""
+    #: Whether the maker's line carries a condition that is neither a timing word
+    #: (:data:`TIMING_WORDS`: it says when the trigger can go off, not whether) nor a
+    #: price (:attr:`price`); ``conditional`` says those too. Read by ``token_counts``.
+    gated: bool = False
+    #: The timing word on the line, for the second of an event in a turn: ``"their"``
+    #: where it asks that the event's own player have the turn ("casts their second
+    #: spell during their turn"), ``"other"`` for any other, ``""`` for none.
+    on_turns: str = ""
     #: The one word the token count marks a link with, "a condition", where a
     #: condition or another player's decision gates the link, or it is an
     #: Equipment's trigger on its carrier (G51, G73)
     #: (:func:`_count_once_words`): the link reads the condition value, and a
     #: repeating one the value times its repeating reading at the stated rate
-    #: (``impact.body_worth``). For the token count it holds no use to once:
-    #: the owner's ruling of 2026-12-09, "Condition value, no one-use cap",
-    #: departs for tokens from the count-once ceiling the other numbers keep
-    #: on the same word. Their words beyond a condition (an event the board
-    #: has no rate for, the card's own limits, a delivery with no rate) are
-    #: not read: the owner's ruling of 2026-12-08.
+    #: (``impact.body_worth``). Where no file counts the condition it goes off
+    #: ONCE (``token_counts.once_if_uncounted``: the owner's decision 220, which
+    #: ended his ruling of 2026-12-09, "Condition value, no one-use cap"), a
+    #: timing word and a price alone excepted (:attr:`gated`). Their words beyond a
+    #: condition (an event the board has no rate for, the card's own limits, a
+    #: delivery with no rate) are not read: the owner's ruling of 2026-12-08.
     unpriced: tuple[str, ...] = ()
 
 
@@ -292,6 +308,41 @@ def _record_facts(
 #: The record's leaf (``terms.condition_leaf``) of a condition that the card
 #: is untapped ("if this creature is untapped" — Reservoir Kraken).
 UNTAPPED_LEAF = "Not(SourceIsTapped)"
+
+#: The condition tags that only say when: ``terms.TIMING_RESTRICTIONS`` (the owner's
+#: ruling of 2026-12-04, "one on timing is none") and "unless it is your turn".
+TIMING_WORDS: frozenset[str] = terms.TIMING_RESTRICTIONS | {"UnlessYourTurn"}
+#: The combinators a record's condition leaf is written with.
+_JOINS = frozenset({"Not", "And", "Or", "Instead"})
+
+
+def _timing_words(
+    tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode, price: str
+) -> tuple[bool, str]:
+    """(:attr:`BodyLink.gated` for a link a condition gates, :attr:`BodyLink.on_turns`):
+    gated unless every reason for the condition is a timing word or the price."""
+    site = cast("terms.Site", terms.site(tree, node))
+    words = [
+        frozenset(re.findall(r"\w+(?:\[\w]*\])?", c.leaf)) - _JOINS
+        for c in terms.open_conditions(site)
+    ]
+    other = any(not w <= TIMING_WORDS for w in words)
+    other = other or (not price and terms.after_is_condition(site))
+    timed = any(w <= TIMING_WORDS for w in words)
+    on_turns = ""
+    for cond in (*boosts._conditions(unit, node), *_limits(unit)):  # noqa: SLF001
+        if cond is None or cond is MISSING:
+            continue
+        leaves = list(terms.condition_leaves(cond))
+        if leaves and all(tag_of(x) in TIMING_WORDS for x in leaves):
+            timed = True
+            theirs = terms.condition_leaf(cond) == "DuringPlayersTurn" and (
+                tag_of(getattr(leaves[0], "player", None)) == "TriggeringPlayer"
+            )
+            on_turns = "their" if theirs else "other"
+        elif terms.condition_leaf(cond) not in boosts._PAID_THEN:  # noqa: SLF001
+            other = True
+    return other or not (price or timed), on_turns
 
 
 def _held_once_a_round(
@@ -483,9 +534,12 @@ def links_of(
             unit, tree, attacks_again=True
         ) and not triggers_once_an_object(unit)
         use: dict[str, Any] | None = None
+        later = ""
         for node in makers(tree, unit):
             if use is None:
                 use = unit_use_facts(tree, unit)
+                if delivery.startswith("triggered"):
+                    later = boosts.later_event_row(tree, unit)
             facts = _record_facts(tree, unit, node)
             # an activation cost's creatures beside those the record says it
             # gives up as it resolves, as the removal and card-draw links
@@ -516,7 +570,11 @@ def links_of(
             ) and _held_once_a_round(tree, unit, node, count_asks)
             fixed = has_fixed_count(node, "count")
             counts, times = ("", 1) if fixed else _number_by(node, tree.name)
-            gated = bool(facts["conditional"])
+            conditional = bool(facts["conditional"])
+            price = boosts.price_of(unit, node) if conditional else ""
+            gated, on_turns = (
+                _timing_words(tree, unit, node, price) if conditional else (False, "")
+            )
             link = BodyLink(
                 card=tree.name,
                 count=(
@@ -560,8 +618,11 @@ def links_of(
                 option=option_of(tree, unit, node=node),
                 counts=counts,
                 count_times=times,
-                asks=_gate_asks(unit, node) if gated else None,
-                price=boosts.price_of(unit, node) if gated else "",
+                asks=_gate_asks(unit, node) if conditional else None,
+                price=price,
+                later_event=later,
+                gated=gated,
+                on_turns=on_turns,
                 **facts,
             )
             out.append((index, node, link))
@@ -648,8 +709,15 @@ def _event_asked(cond: object) -> tuple[str, int, bool] | None:
     scope, player = getattr(qty, "scope", None), getattr(qty, "player", None)
     mine = "Controller" in (tag_of(scope) or scope, tag_of(player) or player)
     filt = getattr(qty, "filter", None)
-    if not mine and tag_of(qty) != "ZoneChangeCountThisTurn":
+    if not mine and tag_of(qty) not in (
+        "ZoneChangeCountThisTurn",
+        "CardsDiscardedThisTurn",
+    ):
         return None
+    if tag_of(qty) == "CardsDiscardedThisTurn" and least == 1:
+        if tag_of(player) == "Controller":
+            return DISCARDED, 1, False
+        return (ANY_DISCARDED, 1, False) if tag_of(player) == "AllPlayers" else None
     if tag_of(qty) == "SpellsCast":
         return (
             (SECOND_SPELL, 1, False) if filt in (None, MISSING) and least == 2 else None

@@ -14,7 +14,7 @@ import pytest
 from mtg_utils._analysis.links.ability_classes import classify
 from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.deaths import card_leave_links
-from mtg_utils._analysis.links.families import card_row
+from mtg_utils._analysis.links.families import FAMILIES, SECOND_CAST, card_row
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED, Board
 from mtg_utils._analysis.links.opened import open_lines
 from mtg_utils._analysis.links.tap_impact import STUN_ON_TAPPED, permanents_tapped
@@ -96,10 +96,10 @@ def test_another_reading_finds_no_row():
 
 def test_the_open_lines_are_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/open_lines.json").read_bytes()
-    digest = "be557aff9d6b09dcc3f4cc1dd63885e9c8a06af650423346b9db019a6c841fa8"
+    digest = "30f9f5a9bde7903c3f800f969b0de1b0214f33681012285b0a747af3fb66417c"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.OPEN_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
-    assert len(json.loads(raw)["rows"]) == 99
+    assert len(json.loads(raw)["rows"]) == 103
 
 
 @pytest.mark.retirement_canary
@@ -214,6 +214,47 @@ def test_the_payment_another_player_is_asked():
     ]
     assert not any(_figures("Morgul-Knife Wound", LIMITED, "removal").values())
     assert not any(_figures("Morgul-Knife Wound", LIMITED, "life").values())
+
+
+def test_the_mana_of_a_second_draw_makers_tokens_stays_open():
+    """Emrakul's Messenger makes an Eldrazi Spawn on your second draw of a turn. Its
+    tokens and their bodies read at the counted share of turns that have one (slice
+    token-count-once: .39 tokens a copy seen on limited); the mana link of the same
+    trigger still counts one sure firing (.87 mana made), more than the tokens there
+    are to sacrifice. So the line stays OPEN for the mana alone, and the card does not
+    count as read, until the mana link carries the event's counted share."""
+    card = test_card("Emrakul's Messenger")
+    assert [(o.word, o.stands) for o in open_lines(card).values()] == [
+        ("the mana of tokens made on an Nth event of a turn", ("body", "token body"))
+    ]
+    tokens = sum(_figures("Emrakul's Messenger", LIMITED, "tokens").values())
+    assert 0.35 < tokens < 0.42
+    assert not any(_figures("Emrakul's Messenger", LIMITED, "mana").values())
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Summoner's Sending",
+        "Uchuulon",
+        "Currency Converter",
+        "Fisher's Talent",
+        "Churning Reservoir",
+    ],
+)
+def test_a_maker_under_a_condition_the_link_drops_gives_no_tokens(name):
+    """ "If you do", "if you revealed it", "activate only if": the link carries none of
+    them and the maker repeated as if free, so the line is OPEN for its tokens and
+    their bodies alone, every other family standing."""
+    card = test_card(name)
+    (line,) = open_lines(card).values()
+    assert line.word == "tokens made under a condition the link does not carry"
+    assert set(line.stands) == {f.name for f in FAMILIES} - {"body", "token body"} | {
+        SECOND_CAST
+    }
+    for board in (LIMITED, BRAWL):
+        assert not any(_figures(name, board, "tokens").values())
+        assert not any(_figures(name, board, "creature tokens' bodies").values())
 
 
 @pytest.mark.parametrize(
