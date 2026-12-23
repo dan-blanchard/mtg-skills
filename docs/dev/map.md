@@ -261,6 +261,12 @@ Shared machinery (each the ONE place):
 - How many of a kind you have, for every family (slice `board-counts`): `links/how_many.py` (`key_of`, `levels`, `levels_of`, `x_paid`, `answered`; data
   `data/board_counts.json`), asked by `boosts._count_key`, `boost_impact._levels_on` and `x_counters`, `body_presence._size_levels`,
   `made_body_impact.levels`, `cost_changes._kind_count`, `ways.count_spread`; tests `tests/mtg-utils/test_links_how_many*.py`.
+- How often a thing happens in a turn (the second round, ruling G723): `links/turn_events.py`; data `data/turn_events.json`. An event the card's own lines feed ("whenever you sacrifice a Clue"): `links/fed.py` (`rate`, `of`, `on`). The Nth event of its kind: `links/nth_event.py` (`reached`, `Nth`). Your spells aimed at a creature (heroic, valiant, repartee): `links/aimed.py` (`event_of`, `a_round`; data `data/aimed_casts.json`).
+- What a whole line waits for, one gate every family asks: `links/gates.py` (`Gate`, `when`, `on`, `beside` for mana paid beside an arrival; a Class's level, data `data/class_levels.json`). When a card may be cast at all: `links/cast_when.py`. A condition no count holds as printed (the ladder's steps): `links/rare_conditions.py` (`chance`).
+- All five colours in an ability's cost: `links/five_colours.py` (`kind`, `used_by`; data `data/five_colours.json`). A cut of your spells by a count: `links/counted_cuts.py`.
+- A body its own text ends or holds back: `links/own_limits.py`; sizes no table holds: `links/own_sizes.py`, `links/star_sizes.py`; another creature for good: `links/new_shape.py`; what wakes a permanent: `links/waking.py`; a token that copies the card itself: `links/copy_again.py`; counters a card gathers at each death: `links/grown.py`.
+- What a token you make has of its own that is learned: `links/token_learned.py` (`kinds_at`, `amount`). One effect, one learned line: `learned._permission_said_twice`.
+- The round's owed tests: `tests/mtg-utils/test_links_finish_round_2.py`.
 - The chance that you have a kind (batch B8): `links/having.py` (`chance`, `creatures`, `creature_share`; inputs
   `data/kinds_held.json`, the counts on limited; `boost_inputs.json`'s `narrow`, `noncreature_supply.json` off it); asked by `BoostLink.asks`, read by
   `boost_impact.holding` / `pick_reach` and `ability_boost_impact`; rows B8.1 to B8.4; off limited `data/kinds_played.json`;

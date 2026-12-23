@@ -8470,7 +8470,7 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
   Gimli's third time, Suppression Ray's {E}, Arrow Storm, Break Out, Turtles Forever, The Great Work, Timeline Culler.
 - City of Brass (-.76) and Mana Confluence (-.84) lose their life once a game; a painland's damage is read at each tap
   (-2.70), and theirs costs more.
-- "Tapped" and "attacking" do not lower an instant's kill on any card (Kill Shot reads as Murder).
+- "Tapped" and "attacking" do not lower an instant's kill on any card (Kill Shot reads as Murder; counted at about .75 of it, PROVISIONAL).
 - `uncounterable_impact.py:186` reads each family without `opened.as_read`: no played card is both opened and "can't be
   countered" today.
 - Opened, each needs a read: a natural 20's rate, "put there this turn", a cost cut for face-down spells alone, X of N or
@@ -8526,3 +8526,23 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
   figure with no words.
 - **The strength slice says whether its line holds the legend rule**: `fit.usual(card)` has the usual
   second copy of a legend in it, and the refit plan's 2H leaves that kind out.
+
+## Left by the second round (2026-12-23; its amendment says how each reads today)
+
+- **Two arms of one replacement are two learned lines** (Thunderous Velocipede: one counter, "otherwise" three).
+- **A price every number leaves out and no word says**: other permanents tapped (23 cards, .78% of play), counters removed
+  (17, .12%), cards exiled from a graveyard (52, 1.29%, most of them the card itself).
+- **A price paid for an effect at 0 makes a card worse than none** (Ravenous Bloodseeker, Noose Constrictor; .062%).
+- **A crafted back's chance looks low** (Inverted Iceberg .29 by turn 8, .51 of copies counted).
+- **`token_counts.second_in_a_turn` hands the fed rate limited's board** on every board.
+- **The token count keeps a card's best maker** though two of its makers may both happen (Autarch Mammoth, Three Blind Mice).
+- **Split cards at both halves' joint mana value**; Photon Blast Barrage pooled with real copies; the five basic land types
+  read by land names in `_threshold`.
+- **Two faces as options of one card** (Legion Leadership, Whirlwing Stormbrood); a craft's back that is no creature
+  (Clay-Fired Bricks); how often a planeswalker's back turns.
+- **Counts still wanted**: cards of one colour in hand by turn (Force of Will and kin, 5 cards); a creature with its own
+  death trigger, how often it leaves; casts from elsewhere than the hand; a pump's creature dying that turn (.21 counted,
+  .7 read: Felonious Rage; `impact/pump-dies/`).
+- **Skeletal Swarming's group is named "Each Skeleton" by the parser**: a `misread_abilities` row.
+- **A card found by its own name behind a price** (Llanowar Sentinel): its link reads, the card's `arrivals` does not.
+

@@ -119,6 +119,14 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
   (above), under one list of one KIND (`data/fit_kinds.json`: fourteen kinds and one clash). A list is one thing wanted
   (Elves, Bats), and a card that wants is no supplier of its list (in the fourteen kinds; in the clash every copy is
   both). The same two cards count once in each list they share; two copies of one legendary count twice.
+- **THE LADDER**: the three stated steps (seldom .1, sometimes .3, even .5; `data/quick_pass.json`, `ladder`) for a
+  condition nobody counts that is plainly rarer than the one condition value (.7). A row names the counted neighbour.
+- **GATE** (`links/gates.py`): what a whole line waits for (a death this turn, a level, mana beside the arrival), as a
+  counted chance by own turn that every family asks in the same place.
+- **FED EVENT** (`links/fed.py`): an event the card's own lines bring about, read at the rate its makers bring it.
+- **HONEST LOOK**: a reader who built nothing works cards the meter calls read by hand, from their text and rulings;
+  its share of wrong ones is the meter's own error.
+- **BREAK**: a change a reviewer makes on purpose; one that no test catches is a test owed.
 
 ## Guards (ADR-0075)
 
