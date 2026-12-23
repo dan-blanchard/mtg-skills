@@ -62,6 +62,13 @@ def test_that_much_life_of_yours_reads_nothing_and_says_so():
     assert li.YOUR_LOSS in str(row)
 
 
+@pytest.mark.parametrize("board", [LIMITED, BRAWL])
+def test_half_an_opponents_life_is_never_read_as_half_of_yours(board):
+    # "target opponent loses half their life": no file holds an opponent's total
+    got = li.life_moved(test_card("Shard of the Nightbringer"), board)
+    assert (got.yours, got.theirs) == (0, 0)
+
+
 def test_an_amount_no_file_holds_reads_nothing_and_says_so():
     card = test_card("The One Ring")
     link = next(x for x in card_life_links(card) if x.route == "lose")

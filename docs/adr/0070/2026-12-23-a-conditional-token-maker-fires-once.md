@@ -61,11 +61,14 @@ Captain, Inalla and Liliana's Devotee (a price beside a condition) and three of 
 
 1. LOW in a deck built to meet the condition (Griffin Aerie among life gain, Ophiomancer, whose Snakes keep dying):
    fit's to lift. LOW too for the second draw or the second spell in a deck of cantrips.
-2. LOW IN ANY DECK, and the large movers: a state that stays once reached (monarch, max speed, station, your commander
+2. LOW IN ANY DECK, and the large movers: a state that stays once reached (monarch, max speed, station, a Class's
+   level: Gourmand's Talent 1.05 to .62, Stormchaser's Talent 1.05 to .88, your commander
    out: Faramir, Steward of Gondor 3.18 to 1.17, Siege-Gang Lieutenant 2.70 to 1.10, D-7 Battle Cruiser 2.18 to .58,
    Loyal Apprentice, Risen Necroregent).
 3. LOW IN ANY DECK too: a fresh chance at each firing (a land on top, a nonland discarded: Bonehoard Dracosaur, Old
    Rutstein, Great Gilded Boat, Bard's Company).
+   LOW for The Raven Man, whose own ability makes them discard, and for Aether Refinery, whose price stands in an
+   activated ability and is taken for a condition (.58 to .39).
 4. HIGH: one firing at seven in ten for a condition an average deck seldom meets (Resplendent Angel's five life).
 5. EITHER: the second draw on your own turn only (the file counts no other: LOW), the turn the card arrives counted
    whole (HIGH); an opponent's second spell or discard read as yours, by symmetry, and as one opponent's on Commander

@@ -302,7 +302,7 @@ def test_a_timing_word_is_no_condition(name, limited, brawl):
 
 def test_a_second_spell_during_their_turn_is_read_on_each_players_own_turns():
     """The Council of Four: your second spell on your turns, an opponent's on theirs
-    (the same share, by symmetry): .789 and .714 by hand."""
+    (the same share, by symmetry): .795 and .714 by hand."""
     card = test_card("The Council of Four")
     (link,) = card_body_links(card)
     assert (link.gated, link.on_turns, link.later_event) == (

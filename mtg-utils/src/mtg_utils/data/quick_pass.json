@@ -2943,7 +2943,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a land that taps for mana of its own till it is given up for a land that enters tapped (Bountiful Landscape): the turn is its player's. Free where the turn it is played leaves its mana over (one less the as-played share), else cracked on the next at that turn's use share, once more for each mana the crack asks, never more than a fetch land's whole price (Evolving Wilds). HIGH as a price for a player who waits longer; LOW for one who cracks at once for the colour; how long players wait is not counted",
+   "why": "a land that taps for mana of its own till it is given up for a land that enters tapped (Bountiful Landscape): the turn is its player's. Free where the turn it is played leaves its mana over (one less the as-played share), else cracked on the next at that turn's use share, once more for each mana the crack asks, never more than a fetch land's whole price (Evolving Wilds). LOW (too great a cost) for a player who waits longer, or who never cracks it (a window of three turns reads .077); HIGH (too small a cost) for one who cracks at once for the colour; how long players wait is not counted",
    "decision": "1, 74, 75, 80",
    "example": "Bountiful Landscape"
   },

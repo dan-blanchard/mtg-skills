@@ -6626,9 +6626,13 @@ headroom and parked items.
 - **Lands as played, what is left** (slice `lands-as-played`, 2026-12-23): how many turns a land
   that taps for mana (a Landscape, Shire Terrace) stays before it is cracked is countable from
   the replay `stints` and would replace row LP.1's two-turn reading; Fabled Passage and Elven
-  Passage (a found land untapped under a condition) are unread; an upkeep payment (Static
+  Passage (a found land untapped under a condition) are unread, and their word on the meter is wrong ("the land drop:
+  zero by the mana number's definition"); the `--values` legend says "per seen copy" for a price that is per land drop; an upkeep payment (Static
   Prison's {E}, Mystic Remora's cumulative upkeep) has no price a turn; a land that gives only
   colourless mana, or asks {1} for a colour (Crystal Grotto), pays nothing for it.
+- **A price in an ACTIVATED ability reads as a condition** (Aether Refinery's token, slice `token-count-once`): `boosts.price_of` reads triggers alone. LOW; the one played card.
+- **Inalla's zone word** ("if Inalla is in the command zone or on the battlefield") is true whenever the ability can matter, and reads as a condition: one firing for a repeating maker, LOW; The Sibsig Ceremony's `WasCast` the same way.
+
 ## From slice `life-amounts`
 
 - **A count the card is one of, which the tree does not tell:** Burakos, Party Leader ("is also a Cleric, Rogue,

@@ -82,7 +82,7 @@ def test_a_land_kept_for_one_mana_pays_it_and_never_ends():
     assert got.status == "stated"
     kept = next(a for a in ac.classify(fm.card_row(card, LIMITED)) if a.unit == 1)
     assert (kept.cls, kept.kinds) == ("A", ())
-    assert not [line for line in learned_lines(card, LIMITED) if "end" in str(line)]
+    assert not learned_lines(card, LIMITED)
 
 
 def test_a_permanent_tapped_to_keep_a_land_reads_as_one_mana():
@@ -101,6 +101,7 @@ def test_a_permanent_tapped_to_keep_a_land_reads_as_one_mana():
     [
         ("Forest", 0.0),
         ("Breeding Pool", 0.0),  # pays its life instead
+        ("Polluted Delta", 0.0),  # the land found enters untapped
         ("Fabled Passage", 0.0),  # untaps the land it finds from four lands on
         ("Azorius Guildgate", WHOLE),
         ("Thawing Glaciers", WHOLE),  # its own entry alone: it goes back to the hand

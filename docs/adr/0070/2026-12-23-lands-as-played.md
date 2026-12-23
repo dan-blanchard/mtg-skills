@@ -5,7 +5,8 @@
 <CENSUS>
 
 A land drop that gives no mana on the turn it is made pays the as-played price of a tapped
-land (the owner's decision 1; `data/tapped_land_price.json`). Until now only a land whose own
+land (the owner's decision 1; `data/tapped_land_price.json`), and that price is per LAND DROP (a copy played as a
+land), as every tapped land's is, not per copy seen. Until now only a land whose own
 text says "enters tapped" paid it. Three more ways a land drop loses that mana are links of
 the same kind, `mana.TAPPED_ENTRY`, in the same part ("tapped entry", mana that had a use):
 
@@ -29,6 +30,9 @@ the same kind, `mana.TAPPED_ENTRY`, in the same part ("tapped entry", mana that 
 The weights are the turns tapped lands were played on, so limited and Brawl read the same
 figure (carried there), as every tapped land does.
 
+Two pools of twenty-five: the census moves 25 lands of the PLAYED pool; the 9.83% of play is 25 lands of LIMITED's
+pool; 23 are in both. In the whole card data 38 lands move, and no card that is no land.
+
 ### What stays as it was
 
 A land found untapped (Wooded Foothills: 0, its life in the life number), a found land untapped
@@ -41,9 +45,12 @@ Volatile Stormdrake, Bebop & Rocksteady and Satya sacrifice another permanent: n
 
 1. HIGH (too small a cost): a player who cracks a Landscape at once for its colour pays more
    than LP.1's half; the two turns are read as independent.
-2. LOW (too great a cost): LP.1 for a player who waits longer; Shire Terrace held to the whole
-   price; LP.2, since a creature staying home or an artifact is tapped for less than a land.
+2. LOW (too great a cost): LP.1 for a player who waits longer or never cracks it (a window of three turns reads
+   .077); Shire Terrace held to the whole price (and every crack that asks mana: Promising Vein, the Panoramas, and
+   most of all Urza's Cave, whose {3} cannot be paid before own turn 4, though turns 1 to 3 hold .108 of its .292);
+   LP.2, since a creature staying home or an artifact is tapped for less than a land.
 3. How long a Landscape is held is in the replays (`stints`) and NOT counted.
-4. NOTHING reads what a fetch brings beside: the colour it finds, the thinner library.
+4. NOTHING reads what a fetch brings beside: the colour it finds, the thinner library. For a land of row LP.1 that is
+   LOW: its crack is an option nobody takes at a loss, and only its cost is counted here.
 5. A land that makes only colourless mana, or asks {1} for a colour, still pays nothing here:
    colour is fit's.

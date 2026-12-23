@@ -58,7 +58,9 @@ sacrifice outlet, so `_tuner/issues._sacrifices_made` and `_own_deaths_made` go 
   discard instead (Osseous Sticktwister); a token given up (Ayara).
 - LOW: a removal aimed at the best creature gives its controller more than the average's power or mana value (where
   the life is theirs to lose); a creature's power without its counters; a count a deck is built round; growth unread;
-  the kicked cast's wider target; an event nobody rates counts once; the other players' turns of an each-end-step loss.
+  the kicked cast's wider target; an event nobody rates counts once; the other players' turns of an each-end-step loss;
+  a loss under "you may reveal" (Sorin the Mirthless, like Dark Confidant right a use) is held to one use, and as a loss
+  of yours that reads the card better than it is.
 - The life lost by the player it is aimed at and the life you pay stay apart, as before.
 - An "any target" damage of a counted size is read here in life; the removal number's own reading of the same size
   is not changed.
