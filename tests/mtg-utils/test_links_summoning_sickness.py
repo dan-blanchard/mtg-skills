@@ -491,7 +491,7 @@ def test_mobilizes_tokens_wait_for_its_attack(board, hand):
     [
         (LIMITED, 0.9539),
         (BRAWL, 0.8890),  # repinned: hold's level (slice H)
-        (COMMANDER, 0.8690),  # repinned: hold's level (slice H)
+        (COMMANDER, 2.6070),  # one for each of three opponents (G592)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
@@ -501,12 +501,13 @@ def test_whenever_you_attack_does_not_wait(board, hand):
     attacking …". Any creature of yours attacking sets it off, so it asks
     nothing of Adeline's own attack and does not wait, though phase types its
     trigger as it types mobilize's: 0.42 x T3(0) = 0.42 x 2.2711 = 0.9539 on
-    limited (Brawl 0.42 x 2.9915, Commander 0.42 x 2.7216; a count per
-    opponent read as one), not 0.42 x T3(1) = 0.42 x 1.4751 = 0.6195."""
+    limited (Brawl 0.42 x 2.9915, Commander 0.42 x 2.7216, times its three
+    opponents), not 0.42 x T3(1) = 0.42 x 1.4751 = 0.6195."""
     assert bodies(test_card("Adeline, Resplendent Cathar"), board) == pytest.approx(
         hand, rel=WITHIN
     )
-    assert hand == pytest.approx(board.attack_rate * _turns(3, board), abs=1e-4)
+    each = board.attack_rate * _turns(3, board)
+    assert hand == pytest.approx(each * board.opponents, abs=1e-4)
 
 
 @pytest.mark.parametrize(

@@ -193,7 +193,7 @@ def _bodies_without(
         # of their choice." (Acererak the Archlich, a creature of mana value
         # 3, 0.7645 before, every attack): every attack at the value, 0.70 x
         # 0.7645 (the cap read 0.4381)
-        ("Acererak the Archlich", 0.4069),  # repinned: hold's level (slice H)
+        ("Acererak the Archlich", 1.2206),  # one for each of three opponents (G592)
         # a link both conditional and another player's reads the value once:
         # "Whenever an artifact or creature an opponent controls enters
         # untapped, they may tap that permanent. If they don't, you create a
@@ -752,9 +752,9 @@ def test_a_condition_on_a_repeating_maker_has_no_one_use_cap():
             "Elenda and Azor",
             "commander",
             (("life", 4),),
-            1.4030,
-            1.2354,
-        ),  # repinned: hold's level (slice H)
+            1.7953,
+            1.5808,
+        ),  # X is the cards you drew that turn, counted (G592)
     ],
 )
 def test_a_cost_in_a_measured_supply_is_priced_by_it(name, board, spends, before, hand):
@@ -863,7 +863,7 @@ def test_a_step_of_your_own_turn_is_unchanged():
         # "At the beginning of each end step, you may pay 4 life. If you do,
         # create (...)" (Elenda and Azor): its life bound caps one turn's uses
         # before the shared count multiplies them
-        ("Elenda and Azor", 1.2354, 4.9415),  # repinned: hold's level (slice H)
+        ("Elenda and Azor", 1.5808, 6.323),  # X counted (G592)
         # "At the beginning of each combat, if this creature is untapped, any
         # opponent may tap an untapped creature they control. If they do, tap
         # this creature and create a 1/1 blue Fish creature token (...)"

@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/cards-later/write_rows.py + impact/owed-last/write_rows.py + impact/becomes/rows.py + impact/exile-until/quick_row.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/cards-later/write_rows.py + impact/owed-last/write_rows.py + impact/becomes/rows.py + impact/exile-until/quick_row.py + impact/token-counts/rows.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -2354,7 +2354,7 @@
    },
    "status": "quick pass",
    "direction": "high",
-   "why": "a creature token made on a turn is worth the rents of a card's body of its size, keywords and evasion over its own stay, at the turns and chances the count gives its uses. High: a 1/1 reads the small band, whose bodies are mostly 2/2; a token that can't block keeps its whole rent",
+   "why": "a creature token made on a turn is worth the rents of a card's body of its size, keywords and evasion over its own stay, at the turns and chances the count gives its uses. High: a 1/1 reads the small band, whose bodies are mostly 2/2; a token that can't block keeps its whole rent; several tokens at once each at a lone body's rent: high",
    "decision": "G576, 74, 75, 88",
    "example": "Resolute Reinforcements"
   },
@@ -2587,6 +2587,40 @@
    "decision": "decisions 74, 75; G611 (C); slice use-costs",
    "why": "an activation cost that sacrifices two or more of a kind no file counts (three Rats, two Eldrazi, three white creatures): held to all your creatures (or artifacts), of which the kind is a part: a bound, never above it",
    "example": "Eldrazi Ravager"
+  },
+  {
+   "id": "TK.4",
+   "word": "token_body_impact.ONE_USE",
+   "family": "token body",
+   "formula": "one use at the condition value",
+   "lift": null,
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a repeating token maker under a condition no file counts: its points are one use at the one condition value, never above its repeating reading (as removal, mana and card draw read a condition), while the count keeps the owner's repeating reading. LOW in a deck built to meet the condition; HIGH for one an average deck seldom meets",
+   "decision": "G576, G613, G616, 74, 75, 88",
+   "example": "The Book of Exalted Deeds"
+  },
+  {
+   "id": "TK.5",
+   "word": "token_body_impact.ONE_TOKEN",
+   "family": "token body",
+   "formula": "a number read as one",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one token a use"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a number of tokens no count of the board gives reads ONE. LOW where the number is large; HIGH where it is often none",
+   "decision": "G576, G613, G616, 74, 75, 88",
+   "example": "Hangarback Walker"
   }
  ]
 }

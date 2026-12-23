@@ -857,6 +857,8 @@ def test_the_link_families_read_the_record():
             "cost_changes",
             "protection",
             "boosts",
+            # a reader too, reached since the token count asks how many of a kind
+            "taps",
         )
     }
 

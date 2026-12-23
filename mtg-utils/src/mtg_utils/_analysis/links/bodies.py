@@ -15,7 +15,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read, of_part
-from mtg_utils._analysis.links import boosts, legacy, terms
+from mtg_utils._analysis.links import boosts, how_many, legacy, terms
 from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.countering import EFFECT_READS as COUNTER_EFFECTS
 from mtg_utils._analysis.links.deaths import (
@@ -42,13 +42,24 @@ from mtg_utils._analysis.links.deaths import (
 )
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.supplies import add_spends, fewer_uses
+from mtg_utils._analysis.links.token_counts import (
+    ATTACKED,
+    COUNTED_AT_THE_END,
+    ENTERED,
+    LEFT,
+    OPPONENTS,
+    OWN_COPIES,
+    SECOND_SPELL,
+)
 from mtg_utils._card_ir.crosswalk.reads import (
     amount_factor,
     earthbend_effects,
     effect_is_delayed,
     effect_wrapper_field,
+    filter_controller,
     filter_named_zones,
     filter_predicates,
+    fixed_count,
     has_fixed_count,
     iter_typed_nodes,
     list_field,
@@ -59,6 +70,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     unit_repeats,
     waits_for_a_nth_counter,
 )
+from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -218,6 +230,16 @@ class BodyLink:
     #: them.
     hosted: int | None = None
     spends: tuple[tuple[str, int], ...] = ()
+    #: What a number that is not printed counts, and how many tokens each
+    #: (:func:`_number_by`: ``how_many``'s and ``having``'s keys, an ``{X}`` paid
+    #: ``how_many.PAID_X``), ``""`` where nothing names it; what the condition of the
+    #: tokens asks, as (the kind, at least how many, others than the card)
+    #: (:func:`_gate_asks`), ``None`` for one no file could answer; the price its
+    #: trigger asks first (``boosts.price_of``). Read by ``token_counts``.
+    counts: str = ""
+    count_times: int = 1
+    asks: tuple[str, int, bool] | None = None
+    price: str = ""
     #: The one word the token count marks a link with, "a condition", where a
     #: condition or another player's decision gates the link, or it is an
     #: Equipment's trigger on its carrier (G51, G73)
@@ -492,6 +514,9 @@ def links_of(
                 "each",
                 "opponents",
             ) and _held_once_a_round(tree, unit, node, count_asks)
+            fixed = has_fixed_count(node, "count")
+            counts, times = ("", 1) if fixed else _number_by(node, tree.name)
+            gated = bool(facts["conditional"])
             link = BodyLink(
                 card=tree.name,
                 count=(
@@ -533,10 +558,115 @@ def links_of(
                 count_asks=count_asks,
                 read_ahead="ReadAhead" in tree.card_keywords,
                 option=option_of(tree, unit, node=node),
+                counts=counts,
+                count_times=times,
+                asks=_gate_asks(unit, node) if gated else None,
+                price=boosts.price_of(unit, node) if gated else "",
                 **facts,
             )
             out.append((index, node, link))
     return tuple(out)
+
+
+def _own_copies(qty: object, name: str) -> bool:
+    """A count of the OTHER permanents named ``name``, the card's own name: its
+    other copies."""
+    filt = getattr(qty, "filter", None)
+    if tag_of(qty) != "ObjectCount" or "Another" not in filter_predicates(filt):
+        return False
+    return any(
+        tag_of(p) == "Named" and str(getattr(p, "name", "")).lower() == name.lower()
+        for p in list_field(filt, "properties")
+    )
+
+
+def _number_by(node: object, name: str) -> tuple[str, int]:
+    """(what a maker's counted number counts, how many times each): an ``{X}`` its
+    cost asks (CR 107.3), each opponent, or what ``boosts._count_key`` names."""
+    amount, times = getattr(node, "count", None), 1
+    if tag_of(amount) == "Quantity":
+        amount = getattr(amount, "value", None)
+    if tag_of(amount) == "Multiply":
+        times, amount = getattr(amount, "factor", 1), getattr(amount, "inner", None)
+    qty = getattr(amount, "qty", None)
+    if tag_of(qty) == "CostXPaid" or (
+        tag_of(qty) == "Variable" and getattr(qty, "name", "") == "X"
+    ):
+        return how_many.PAID_X, times
+    if tag_of(qty) == "PlayerCount" and _names(getattr(qty, "filter", None)):
+        return OPPONENTS, times
+    if _own_copies(qty, name):
+        return OWN_COPIES, times
+    return _counted_by(node)
+
+
+def _names(players: object) -> bool:
+    """Whether a player filter is each opponent, with nothing else asked."""
+    return (tag_of(players) or players) == "Opponent"
+
+
+def _gate_asks(unit: AbilityUnit, node: object) -> tuple[str, int, bool] | None:
+    """What the condition of ``node`` asks (:attr:`BodyLink.asks`): that something
+    happened this turn a file counts (a permanent of yours left, creatures of yours
+    died, a second spell, an attack, cards drawn, an opponent's life lost), or what
+    ``boosts.asked`` reads (what you have, a kind that entered, life gained)."""
+    for cond in (*boosts._conditions(unit, node), *_limits(unit)):  # noqa: SLF001
+        if cond is None or cond is MISSING:
+            continue
+        return _event_asked(cond) or boosts.asked(cond)
+    return None
+
+
+def _limits(unit: AbilityUnit) -> tuple[object, ...]:
+    """The one condition an activated ability's "activate only if" states (CR
+    602.5b), ``()`` with none or more than one."""
+    limits = (
+        getattr(limit, "data", None)
+        for limit in list_field(unit.node, "activation_restrictions")
+    )
+    said = [
+        cast("Any", lim).inner
+        for lim in limits
+        if getattr(lim, "key", "") == "condition"
+    ]
+    return tuple(said) if len(said) == 1 else ()
+
+
+def _event_asked(cond: object) -> tuple[str, int, bool] | None:
+    """At least N of a count a file holds by turn, or an event of this turn that one
+    counts; ``None`` for any other condition, one negated or joined to another."""
+    leaves = list(terms.condition_leaves(cond))
+    if len(leaves) != 1 or getattr(leaves[0], "comparator", "") != "GE":
+        return None
+    lhs = getattr(leaves[0], "lhs", None)
+    qty, least = getattr(lhs, "qty", None), fixed_count(getattr(leaves[0], "rhs", None))
+    if not least or tag_of(leaves[0]) != terms.condition_leaf(cond).split("[")[0]:
+        return None
+    key, times = boosts._count_key(lhs)  # noqa: SLF001
+    if times == 1 and key in COUNTED_AT_THE_END:
+        return key, least, False
+    scope, player = getattr(qty, "scope", None), getattr(qty, "player", None)
+    mine = "Controller" in (tag_of(scope) or scope, tag_of(player) or player)
+    filt = getattr(qty, "filter", None)
+    if not mine and tag_of(qty) != "ZoneChangeCountThisTurn":
+        return None
+    if tag_of(qty) == "SpellsCast":
+        return (
+            (SECOND_SPELL, 1, False) if filt in (None, MISSING) and least == 2 else None
+        )
+    if least != 1:
+        return None
+    if tag_of(qty) == "AttackedThisTurn":
+        return ATTACKED, 1, False
+    words = list_field(filt, "type_filters") if not filter_predicates(filt) else []
+    if tag_of(qty) == "BattlefieldEntriesThisTurn" and len(words) == 1:
+        row = ENTERED.get(str(words[0]))
+        return (row, 1, False) if row else None
+    if tag_of(qty) != "ZoneChangeCountThisTurn" or filter_controller(filt) != "You":
+        return None
+    left = str(getattr(qty, "from_", "")) == "Battlefield"
+    anywhere = getattr(qty, "to", None) in (None, MISSING)
+    return (LEFT, 1, False) if left and anywhere and words == ["Permanent"] else None
 
 
 # ── bodies made that are no token (the quick pass, batch A5) ───────────────────

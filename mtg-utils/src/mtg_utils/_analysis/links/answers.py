@@ -55,6 +55,11 @@ NO_CONDITION = "a condition the parser could not read"
 #: count of tokens alone does not answer for it (G592 (2): the refit reads the points
 #: in place of the count, G587).
 NO_SIZE = "a token whose size no count of the board gives: unread"
+#: The same for a number of tokens, and for how often a repeating maker's condition
+#: holds, that nobody counts (``token_counts``): no points, the line open.
+NO_RATE = "a repeating token maker whose trigger asks a price nobody counts: unread"
+OWN_COPIES = "a number of the card's own other copies: the deck's to say"
+UNREAD_TOKENS = (NO_SIZE, NO_RATE, OWN_COPIES)
 TOKEN_BODY = "token body"
 _TOKENS = frozenset({"Token", "CopyTokenOf"})
 _CITES = re.compile(r"\s*\((?:CR|G\d|digital)[^)]*\)")
@@ -143,7 +148,7 @@ def _row(name: str) -> Mapping[str, Any] | None:
 
 def said(name: str) -> str:
     """The effect ``name`` in plain words."""
-    if name in (NO_QUANTITY, NO_CONDITION, NO_SIZE):
+    if name in (NO_QUANTITY, NO_CONDITION, *UNREAD_TOKENS):
         return name
     own = table()["in"].get(name)
     if own is not None:
@@ -190,15 +195,14 @@ def unanswered(
     """The effects of ``names`` nobody answers for, of a line with the link rows
     ``links`` (``families.LINK``); ``spent``: another ability of the card spends the
     counters or the energy it makes. A creature token whose size the "token body"
-    family gives a word and no link of it points is :data:`NO_SIZE`, whoever counts
+    family gives a word and no link of it points is that word, whoever counts
     it."""
     bodies = [lk for lk in links if lk["family"] == TOKEN_BODY]
-    unread = any(lk["why"] == NO_SIZE for lk in bodies) and not any(
-        lk["state"] == "sized" for lk in bodies
-    )
+    sized = any(lk["state"] == "sized" for lk in bodies)
+    why = next((lk["why"] for lk in bodies if lk["why"] in UNREAD_TOKENS), "")
     out = (
-        NO_SIZE
-        if unread and n in _TOKENS
+        why
+        if why and not sized and n in _TOKENS
         else None
         if _answered(n, links, spent=spent)
         else n
@@ -234,10 +238,13 @@ def beside_learned(
 __all__ = [
     "NO_CONDITION",
     "NO_QUANTITY",
+    "NO_RATE",
     "NO_ROW",
     "NO_SIZE",
+    "OWN_COPIES",
     "SPENT",
     "TOKEN_BODY",
+    "UNREAD_TOKENS",
     "beside_learned",
     "said",
     "typed",

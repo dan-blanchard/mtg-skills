@@ -1,0 +1,278 @@
+"""HOW MANY creature tokens one use makes, and HOW OFTEN a repeating maker's condition
+holds (ADR-0070's amendment "how many tokens a card makes"; the coordinator's G592
+(3)): what ``impact.body_worth`` reads for the token count and ``token_body_impact``
+for the tokens' points, both on the own turn each token is made.
+
+A NUMBER the text counts (``BodyLink.counts``) is its mean on that turn, by the one
+reading every family asks (``how_many.levels_of``): the tokens are as many as the count,
+so its mean is the whole answer. An ``{X}`` paid is the mana left after the card's other
+cost, on the turns a card of its printed value is cast (``impact.printed_value``).
+A CONDITION on a repeating maker (``BodyLink.asks``) holds at its counted share of
+turns. What no file answers keeps the token count's own readings (one token; the
+owner's one condition value, 2026-12-09), which the tuner reads. Its POINTS read one
+token for a number nothing counts, and one use for a repeating maker under a
+condition nothing counts (:func:`as_read`; a QUICK PASS); a price a trigger asks
+first, and a number of the card's own other copies, have none, with a word. A count
+or condition the card's own text brings about is not answered by an average deck's
+figure (:func:`_own_supply`). This module holds no number but 0 and 1."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from typing import TYPE_CHECKING, cast
+
+from mtg_utils._analysis.links import having, how_many
+from mtg_utils._analysis.links.answers import NO_RATE
+from mtg_utils._analysis.links.answers import OWN_COPIES as OWN_COPIES_WORD
+from mtg_utils._card_ir.crosswalk import tag_of
+from mtg_utils._card_ir.crosswalk.core import _iter_typed_nodes
+from mtg_utils._card_ir.crosswalk.reads import list_field
+from mtg_utils._card_ir.trees import trees_for
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from mtg_utils._analysis.links.bodies import BodyLink
+    from mtg_utils._analysis.links.boosts import BoostLink
+    from mtg_utils._analysis.links.how_many import Spread
+    from mtg_utils._analysis.links.impact import Board
+
+    type OnTurn = Callable[[int], float]
+
+#: The events a condition asks of THIS TURN beside ``having``'s, by the row of
+#: ``data/event_rates.json`` that counts them: a permanent of yours left the
+#: battlefield (revolt), you cast a second spell.
+LEFT = "leaves_any"
+SECOND_SPELL = "second_spell"
+#: You attacked this turn (raid): ``data/turn_counts.json``'s ``attackers``.
+ATTACKED = "attacked"
+#: One token for each opponent.
+OPPONENTS = "opponents"
+#: One token for each other permanent with the card's own name.
+OWN_COPIES = "own_copies"
+#: A noncreature permanent of a type entered under your control, by its row.
+ENTERED = {"Artifact": "enters_artifact", "Enchantment": "enters_enchantment"}
+_EVENTS = {having.GAINED, LEFT, SECOND_SPELL, *ENTERED.values()}
+#: The counts of an own turn's end a condition asks a number of: what happened that
+#: turn, the cards in your hand, the creature cards in your graveyard.
+COUNTED_AT_THE_END = (
+    how_many.DIED,
+    how_many.DRAWN,
+    how_many.THEIR_LOSS,
+    how_many.HAND,
+    how_many.NONLAND,
+    how_many.LAND_NAMES,
+    having.BURIED,
+)
+_CREATURES = ("creatures", "creatures:others")
+
+
+def _own_x(card: dict, link: BodyLink) -> tuple[int, float]:
+    """(the ``{X}`` symbols, the other mana) of the cost whose X the number is: the
+    ability's own, else the link's face's; ``(0, 0)`` with none."""
+    from mtg_utils._analysis.links.cast_turn import _cost_value
+
+    if link.delivery == "activated":
+        return link.x, float(link.mana or 0)
+    faces = card.get("card_faces") or (card,)
+    face = next((f for f in faces if f.get("name") == link.card), card)
+    cost = str(face.get("mana_cost") or card.get("mana_cost") or "")
+    symbols = cost.count("{X}")
+    return symbols, float(_cost_value(cost)) if symbols else 0.0
+
+
+def cast_for(card: dict, link: BodyLink) -> float:
+    """The mana the card is cast for: with an X its tokens are counted by, its printed
+    value (``impact.printed_value``: an X is paid), else its mana value."""
+    from mtg_utils._analysis.links.impact import printed_value
+
+    paid = link.counts == how_many.PAID_X and link.delivery != "activated"
+    return printed_value(card) if paid else float(card.get("cmc") or 0)
+
+
+def _present(card: dict, link: BodyLink) -> bool:
+    """Whether the card is a permanent of yours that is out as the tokens are made:
+    an ability's of its own battlefield, never a spell's, its own leaving's or a
+    graveyard's."""
+    from mtg_utils._analysis.links.impact import stays_as
+
+    gone = link.graveyard or link.delivery in ("spell", "on_resolution")
+    ended = link.delivery in ("triggered:dies", "triggered:leaves", "triggered:cast")
+    return not gone and not ended and stays_as(card) != "spell"
+
+
+def _there(card: dict, link: BodyLink) -> bool:
+    """Whether it is out (:func:`_present`) and a creature."""
+    from mtg_utils._analysis.links.impact import stays_as
+
+    return _present(card, link) and stays_as(card) == "creature"
+
+
+def _makes(card: dict, subtype: str) -> bool:
+    """Whether the card's own text makes a token of ``subtype``."""
+    return any(
+        tag_of(node) == "Token" and subtype in list_field(node, "types")
+        for tree in trees_for(dict(card))
+        for unit in tree.units
+        for node in _iter_typed_nodes(unit.node)
+    )
+
+
+def _own_supply(card: dict, link: BodyLink) -> bool:
+    """Whether the link's condition or number is one the card's own text brings
+    about: life you gain (its lifelink among it), or a permanent of a subtype it
+    makes itself. The counted figure is an average deck's without this card, so it
+    does not answer."""
+    from mtg_utils._analysis.links.life import card_life_links
+
+    asked = link.asks[0] if link.asks else ""
+    if asked == having.GAINED and any(
+        life.route == "gain" and life.whose == "yours" for life in card_life_links(card)
+    ):
+        return True
+    return any(
+        key.startswith(how_many.PERMANENT) and _makes(card, key.split(":")[-1])
+        for key in (asked, link.counts)
+    )
+
+
+def _is_one(card: dict, link: BodyLink, kind: str) -> bool:
+    from mtg_utils._analysis.links.boost_impact import is_named
+
+    tokens = tuple(t for t in kind.split(having.AND) if t != having.CREATURE)
+    return is_named(tokens, cast("BoostLink", link), card)
+
+
+def levels(card: dict, link: BodyLink, board: Board, turn: int) -> Spread:
+    """How many tokens a use on own turn ``turn`` makes, as (number, share); ``()``
+    where nothing answers."""
+    from mtg_utils._analysis.links.boost_impact import stated_amount
+    from mtg_utils._analysis.links.boosts import card_boost_links
+
+    key, out = link.counts, _there(card, link)
+    if not key or key == OWN_COPIES or _own_supply(card, link):
+        return ()
+    if key == OPPONENTS:
+        found: Spread = ((int(board.opponents), 1.0),)
+    elif key == how_many.PAID_X:
+        symbols, other = _own_x(card, link)
+        found = how_many.x_paid(other, symbols, board, turn) if symbols else ()
+    elif key.startswith(having.OWN):
+        # an X of counters it enters with is no number the card states, and none at
+        # all says that what it gains later is unread, never that it makes no token
+        unsaid = key == having.OWN_COUNTERS and any(
+            lk.enters_with and lk.who == "self" and lk.amount != "fixed"
+            for lk in card_boost_links(card)
+        )
+        said = 0 if unsaid else stated_amount(key, card)
+        found = ((said, 1.0),) if said else ()
+    elif key in _CREATURES and not out:
+        found = board.spread("yours", turn, out=False)
+    else:
+        itself = _present(card, link) and how_many.counts_itself(
+            key, lambda kind: _is_one(card, link, kind)
+        )
+        found = how_many.levels_of(key, card, board, turn, out=out, itself=itself)
+    return tuple((n * link.count_times, share) for n, share in found)
+
+
+def number_on(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
+    """The mean number of tokens by own turn; ``None`` for a printed number, and for a
+    count nothing answers (the token count then reads one)."""
+    if link.count is not None or not _counted(card, link, board):
+        return None
+    return lambda turn: sum(
+        n * share for n, share in levels(card, link, board, min(turn, _last(board)))
+    )
+
+
+def _last(board: Board) -> int:
+    return len(board.reaches) - 1
+
+
+def _counted(card: dict, link: BodyLink, board: Board) -> bool:
+    return any(levels(card, link, board, t) for t in range(1, _last(board) + 1))
+
+
+def _in_a_round(link: BodyLink, own: OnTurn, after: OnTurn) -> OnTurn:
+    """An event's share of turns for one use of ``link`` a round: a step's own turns
+    (each player's: both turns' added), your turn's for an ability you use or an attack,
+    any other moment the mean of the two."""
+    if link.turns == "each":
+        return lambda turn: own(turn) + after(turn)
+    if link.turns == "opponents":
+        return after
+    if link.step or link.combat or link.delivery == "activated":
+        return own
+    both = (own, after)
+    return lambda turn: sum(side(turn) for side in both) / len(both)
+
+
+def holds(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
+    """How often the condition of a repeating maker holds as it goes off, by own turn;
+    ``None`` for a link with none, one that happens once, or one no file answers."""
+    from mtg_utils._analysis.links.boost_impact import event_rates
+
+    if not (link.repeatable and link.conditional) or link.opponent_decides:
+        return None
+    # an arm of an exclusive choice: its chance is ``outcomes_chance``'s
+    if link.branch or link.price or link.asks is None or _own_supply(card, link):
+        return None
+    kind, least, others = link.asks
+    row = having.enters(kind) or (
+        event_rates()["events"] if kind in _EVENTS else {}
+    ).get(kind)
+    if row is not None:
+
+        def side(name: str) -> OnTurn:
+            share = row[name]["share"]
+            return lambda turn: float(share[min(turn, len(share)) - 1])
+
+        return _in_a_round(link, side("own"), side("after")) if least == 1 else None
+    if kind == ATTACKED:
+        rows = having.turn_counts()["attackers"]
+        return lambda turn: rows[str(min(turn, len(rows)))][0]
+    if kind in COUNTED_AT_THE_END:
+
+        def tail(turn: int) -> float:
+            held = how_many.levels_of(kind, card, board, turn, out=False, itself=False)
+            return sum(share for n, share in held if n >= least)
+
+        return tail
+    out = _there(card, link)
+    itself = out and not others and _is_one(card, link, kind)
+
+    def there(turn: int) -> float | None:
+        return having.chance(kind, least, board, turn, out=out, itself=itself)
+
+    return None if there(1) is None else cast("OnTurn", there)
+
+
+def _uncounted(card: dict, link: BodyLink, board: Board) -> bool:
+    gated = (link.conditional or link.opponent_decides) and not link.branch
+    return link.repeatable and gated and holds(card, link, board) is None
+
+
+def as_read(card: dict, link: BodyLink, board: Board) -> BodyLink:
+    """``link`` as its POINTS are read: a repeating maker under a condition no file
+    counts goes off ONCE, at the one condition value, and never more often than its
+    repeating reading (as ``impact.count_once_ceiling`` holds the other numbers)."""
+    from mtg_utils._analysis.links.impact import body_worth
+
+    if link.price or not _uncounted(card, link, board):
+        return link
+    once = replace(link, repeatable=False)
+    return min((once, link), key=lambda one: body_worth(card, one, board))
+
+
+def number_unread(card: dict, link: BodyLink, board: Board) -> bool:
+    """Whether the number of tokens is one nothing counts: read as ONE."""
+    return link.count is None and not _counted(card, link, board)
+
+
+def unread(card: dict, link: BodyLink, board: Board) -> str:
+    """Why the tokens have no points: the card's own other copies, or a price the
+    trigger asks first."""
+    if link.counts == OWN_COPIES:
+        return OWN_COPIES_WORD
+    return NO_RATE if link.price and _uncounted(card, link, board) else ""

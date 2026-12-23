@@ -30,7 +30,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
     from mtg_utils._analysis.links.impact import Board
 
@@ -74,6 +74,8 @@ _POOLED = {
 }
 _SUBTYPE = "Subtype:"
 _COUNTER = "Counters"
+#: phase's own word for a creature counted as it left, where it was.
+_ON_THE_BATTLEFIELD = "InZone"
 
 
 @functools.cache
@@ -127,7 +129,7 @@ def _dies(qty: object) -> bool:
         moved == ("Battlefield", "Graveyard")
         and filter_core_types(q.filter) == ("Creature",)
         and filter_controller(q.filter) == "You"
-        and not filter_predicates(q.filter)
+        and not set(filter_predicates(q.filter)) - {_ON_THE_BATTLEFIELD}
     )
 
 
@@ -157,6 +159,20 @@ def _permanents(filt: object) -> str:
 def _around(mean: float) -> Spread:
     low = math.floor(mean)
     return ((low, 1 - (mean - low)), (low + 1, mean - low))
+
+
+def counts_itself(key: str, is_a: Callable[[str], bool]) -> bool:
+    """Whether a permanent that is out is itself one of what ``key`` counts: the one
+    rule a body's size (``creature_body``) and a token's number (``token_counts``)
+    ask. ``is_a``: whether it is of the kind named (``Subtype:Shrine``,
+    ``Type:Artifact``). A key that says "other" never counts it."""
+    if key.startswith(PLUS):
+        return counts_itself(key.removeprefix(PLUS).partition(":")[2], is_a)
+    if key == NONLAND:
+        return not is_a("Type:Land")
+    if key.startswith(having.OTHERS) or not key.startswith((having.YOURS, PERMANENT)):
+        return False
+    return is_a(key.removeprefix(having.YOURS).removeprefix(PERMANENT))
 
 
 def answered(key: str, board: Board) -> bool:

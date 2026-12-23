@@ -4946,7 +4946,17 @@ def body_worth(
     token count only from the count-once ceiling the removal, mana and
     card-draw numbers keep (G55). With ``price``, what one token made on an own turn
     is worth, each at the turn it is made (``token_body_impact``): the uses are the
-    count's own."""
+    count's own. A number the text counts is read on that turn too
+    (``token_counts.number_on``)."""
+    from mtg_utils._analysis.links.token_counts import number_on
+
+    number = number_on(card, body, board)
+    if number is not None:
+        each = price or (lambda _turn: 1.0)
+
+        def price(turn: int) -> float:
+            return number(turn) * each(turn)
+
     return (body.count or 1) * sum(
         weight * worth for weight, worth in _body_routes(card, body, board, price)
     )
@@ -5005,13 +5015,26 @@ def _body_routes(
     its uses at their chance, per token: a link that carries "a condition"
     read repeating at its stated rate where it repeats (:func:`repeat_reading`
     with ``stated``: the condition value kept or added), never capped at one
-    use (the owner's ruling of 2026-12-09); ``price`` as :func:`body_worth`'s."""
-    mana_value = float(card.get("cmc") or 0)
+    use (the owner's ruling of 2026-12-09); a repeating link whose condition a file
+    counts at its counted share of each turn in that value's place
+    (``token_counts.holds``); ``price`` as :func:`body_worth`'s."""
+    from mtg_utils._analysis.links import token_counts
+
+    mana_value = token_counts.cast_for(card, body)
     stays = stays_as(card)
+    held = token_counts.holds(card, body, board)
+    if held is not None:
+        word = body.unpriced if body.hosted is not None else ()
+        body = replace(body, conditional=False, unpriced=word)
+
+    def on_its_turns(
+        uses: Sequence[tuple[int, float]],
+    ) -> tuple[tuple[int, float], ...]:
+        return tuple((t, n if held is None else n * held(t)) for t, n in uses)
 
     def made(read: BodyLink) -> float:
         if on_its_leaving(read, stays):
-            left = leave_turns(mana_value, board, stays)
+            left = on_its_turns(leave_turns(mana_value, board, stays))
             return sum(share for _turn, share in left) * _mean_price(left, price)
         wait, arrival_share = sick_wait(read, board)
         # a link read as it is repeats only with no word on it; one that
@@ -5069,6 +5092,7 @@ def _body_routes(
         # (``BodyLink.read_ahead``)
         if not read.read_ahead:
             profile = at_chapter(profile, read.chapter, board)
+        profile = on_its_turns(profile)
         # the plain creatures given up as it resolves or as its cost is paid,
         # no more often than you have them (CREATURE-COST), the uses the
         # counters it enters with or its refill pay for, every supply its

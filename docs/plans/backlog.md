@@ -8080,13 +8080,20 @@ from Open)**
 
 ## From slice `made-tokens-2`
 
-- **`token-counts`, a scored slice of its own, BEFORE THE REFIT** (the coordinator's G592 (3); the tuner reads the
-  count): an X or counted number of tokens is read as one (64 cards, .44% of play: Form a Posse reads 6.2 points where
-  18.3 is right); a repeating maker under a condition nobody counts makes one seven turns in ten (Resplendent Angel 35
-  points, The Book of Exalted Deeds 27, Grist 32; also Ocelot Pride, Rith, Griffin Aerie, Sylvan Scavenging): take the
-  counted chance (`having.py`) where a file has one. With them: a walker behind an uncounted turning reads its back
-  face as the front's (Grist, Ajani, Nacatl Pariah) and is to be unsized; an ultimate's turn (Elspeth Resplendent,
-  slice `walkers`); an eleven-drop on the seven-drop's row (Worldspine Wurm).
+- **What `token-counts` left** (ADR-0070's amendment "how many tokens a card makes"). Read in points and the count
+  unmoved: a number nothing counts as ONE (Glimpse the Impossible, Broodspinner, counters gained later: Chasm Skulker),
+  an uncounted repeating condition as one use. Unread: a price a trigger asks first (about 26 cards), the card's own
+  other copies (Hare Apparent). Count next: life gained by amount, a creature of any player's that died. A one-shot
+  condition (Ishkanah, Grafwidow) keeps the one condition value.
+  - A QUESTION FOR THE OWNER: should the COUNT the tuner reads also take one use for an uncounted repeating condition?
+    105 cards would fall (55 on limited, .405% of play; none leaves a page): Georgiou 8.98 to 4.16, Griffin Aerie 2.18 to
+    .58, Baird 1.94 to .61, Resplendent Angel 1.59 to .59. The list: `impact/token-counts/review/ruling2.json` (`once`).
+  - Worldspine Wurm: 1.85 tokens, by hand under .04 (eleven lands in at most 1.2% of games; the seven-drop's row).
+    Kozilek's Unsealing: 2.88, by hand .94 (any creature spell's rate for "mana value 4, 5 or 6", no word).
+  - Infested Thrinax multiplies by a creature's power but reads as if a creature surely died.
+  - A werewolf's back face (Mayor of Avabruck) is read as the front's by the whole-card count.
+  - Not checked: `need_reads.py:239` (the count is added to a death need and could change a pick), and removal that
+    watches made tokens (`watched_made`).
 - **Made tokens, before the refit:** a token whose size no count gives reads 0 points and its line is open (Miming
   Slime and 18 more, .18% of play): size them. Two copies with haste that carry their own "sacrifice this token"
   (Electroduplicate, Chandra, Flameshaper) still read as staying.

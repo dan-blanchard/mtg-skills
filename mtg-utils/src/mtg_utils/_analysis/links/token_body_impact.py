@@ -29,6 +29,7 @@ from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links import token_counts
 from mtg_utils._analysis.links.ability_boost_impact import (
     _cell,
     _gain,
@@ -51,10 +52,14 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.links.impact import Board
 
 SIZE_ROW, COPY_ROW, ABILITY_ROW = "TK.1", "TK.2", "TK.3"
+#: One use for an uncounted repeating condition; one token for an uncounted number.
+ONCE_ROW, ONE_ROW = "TK.4", "TK.5"
 #: The words the rows read (``quick_pass.json``' ``word``).
 SIZED = "a creature token's body: the rents of a card's body of its size"
 COPIED = "a token copying a chosen permanent: an average creature of yours"
 OWN_BOOST = "a token's own one-turn boost"
+ONE_USE = "a repeating maker under an uncounted condition: one use"
+ONE_TOKEN = "a number of tokens nothing counts: one"
 #: Why a token's body reads 0.
 NEVER_MADE = "a token never made from the hand"
 #: A printed 0/0 its maker attaches itself to as it is made (living weapon, CR
@@ -111,6 +116,8 @@ def zero_word(card: dict, link: TokenBodyLink, board: Board) -> str:
     """Why this number reads ``link`` 0 by its own facts, or ``""``."""
     if link.cast_elsewhere:
         return NEVER_MADE
+    if word := token_counts.unread(card, link, board):
+        return word
     if link.source == AVERAGE or not bp.unread(_alive(link)):
         return ""
     return ON_BEARER if _on_bearer(card, link, board) else NO_SIZE
@@ -193,6 +200,7 @@ def _parts(card: dict, link: TokenBodyLink, board: Board) -> tuple[float, float]
     """(the bodies', the own boosts') points of ``link`` over a game."""
     if zero_word(card, link, board):
         return 0.0, 0.0
+    link = cast("TokenBodyLink", token_counts.as_read(card, link, board))
     boosts = [boost for boost in link.boosts if reads_boost(boost)]
     return (
         im.body_worth(card, link, board, lambda t: _body_price(link, board, t)),
@@ -248,5 +256,10 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
     rows = (
         [COPY_ROW if lk.source == AVERAGE else SIZE_ROW for lk in links] if body else []
     )
+    if body:
+        once = any(token_counts.as_read(card, lk, board) != lk for lk in links)
+        rows += [ONCE_ROW] if once else []
+        one = any(token_counts.number_unread(card, lk, board) for lk in links)
+        rows += [ONE_ROW] if one else []
     rows += [ABILITY_ROW] if boost else []
     return TokenBodies(body, boost, tuple(dict.fromkeys(rows)), left)

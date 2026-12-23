@@ -228,6 +228,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/save_impact.py",
         "_analysis/links/takes_impact.py",
         "_analysis/links/token_body_impact.py",
+        # who is of a kind, what a card states, the event rates: no number of the file
+        "_analysis/links/token_counts.py",
         "_analysis/links/trick_impact.py",
     ]
 

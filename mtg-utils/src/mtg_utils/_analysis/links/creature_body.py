@@ -557,15 +557,16 @@ def _front_cost(card: dict) -> str:
 
 
 def _counts_itself(key: str, tree: ConceptTree) -> bool:
-    """:attr:`SizeCount.itself`: ``key`` names a kind the front face is."""
-    if key == how_many.NONLAND:
-        return True
-    if not key.startswith(having.YOURS) or key.startswith(having.OTHERS):
-        return False
-    how, _, name = key.removeprefix(having.YOURS).partition(":")
+    """:attr:`SizeCount.itself`: ``key`` names a kind the front face is
+    (``how_many.counts_itself``)."""
     subtypes = {str(s).lower() for s in tree.card_subtypes}
-    # a token's face holds its other types among its subtypes (``token_face``)
-    return name.lower() in subtypes or (how == "Type" and tree.is_type(name))
+
+    def is_a(kind: str) -> bool:
+        how, _, name = kind.partition(":")
+        # a token's face holds its other types among its subtypes (``token_face``)
+        return name.lower() in subtypes or (how == "Type" and tree.is_type(name))
+
+    return how_many.counts_itself(key, is_a)
 
 
 def _own_size(card: dict, tree: ConceptTree) -> _Size:

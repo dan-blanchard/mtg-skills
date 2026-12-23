@@ -128,7 +128,7 @@ def test_another_reading_leaves_no_line_open():
         ("Starving Revenant", LIMITED, "card draw", "yours", 1.0, 1.3),
         # 0.652 times 0.7: nothing is drawn where the card discarded costs 4 or more
         ("Hollow Marauder", LIMITED, "card draw", "yours", 0.4, 0.5),
-        ("Dark Salvation", LIMITED, "tokens", "yours", 0.6, 0.9),
+        ("Dark Salvation", LIMITED, "tokens", "yours", 1.6, 2.0),  # X: G592
         ("Tasigur, the Golden Fang", LIMITED, "card draw", "yours", 0.1, 0.3),
         # "If a player is dealt damage this way": 0.693 arrivals times 0.7
         ("Sonic Shrieker", LIMITED, "card draw", "theirs: cards lost", 0.42, 0.55),
