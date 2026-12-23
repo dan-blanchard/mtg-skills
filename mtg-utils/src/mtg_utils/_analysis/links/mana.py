@@ -38,7 +38,11 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 from mtg_utils._analysis._subtypes import LAND_SUBTYPES
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import boosts, having, legacy, terms
-from mtg_utils._analysis.links.boosts import _condition, _condition_reads
+from mtg_utils._analysis.links.boosts import (
+    UNTAPS_WITH_OTHERS,
+    _condition,
+    _condition_reads,
+)
 from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.deaths import (
     ability_blockers,
@@ -1051,6 +1055,12 @@ class ManaLink:
     #: artifact spell or ability, CR 111.10h). Empty for mana that can be spent on
     #: anything.
     spend_on: tuple[str, ...] = ()
+    #: The same mana once more on each other player's turn, where the source untaps in
+    #: that player's untap step (:func:`_untapped_by_others`).
+    their_turn: bool = False
+    #: A token's mana whose maker waits on the second of an event in a turn
+    #: (``boosts.later_event_row``): the row of its counted rate, else ``""``.
+    later_event: str = ""
 
 
 def _restricted(node: TypedMirrorNode) -> str:
@@ -1660,6 +1670,9 @@ def _token_links(
             tapped=getattr(token, "tapped", False) is True,
             counts="" if made is not None else _counts(count),
         )
+        if way.delivery.startswith("triggered"):
+            row = boosts.later_event_row(tree, unit)
+            link = replace(link, later_event="" if row == boosts.NO_ROW else row)
         yield _Built(link, token, root)
     for inner_token, inner_way in nested:
         yield from _token_links(
@@ -3677,6 +3690,32 @@ def mana_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
     return memo_on(tree, "_xw_mana_links", _held_links)
 
 
+def _untapped_by_others(
+    tree: ConceptTree, links: tuple[ManaLink, ...]
+) -> tuple[ManaLink, ...]:
+    """The card's own {T} mana made again on each other player's turn: "Untap this
+    artifact during each other player's untap step" (CR 502.3), on that static's unit.
+    """
+    found = next(
+        (
+            (index, unit)
+            for index, unit in enumerate(tree.units)
+            if unit.origin == "static"
+            and static_mode_tag(unit.node) == UNTAPS_WITH_OTHERS
+            and tag_of(getattr(unit.node, "affected", None)) == "SelfRef"
+        ),
+        None,
+    )
+    if found is None:
+        return ()
+    key = ability_key(tree, *found)
+    return tuple(
+        replace(link, ability=key, their_turn=True)
+        for link in links
+        if link.tap and link.repeatable and link.delivery == "activated"
+    )
+
+
 def _held_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
     """:func:`_tree_links`, none repeating where the card itself keeps every
     ability of it from coming every turn (``deaths.card_blockers``: "This
@@ -3684,6 +3723,7 @@ def _held_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
     Monolith; crew, levels, a transform). The conservative rule's card test
     (Dan's decision, 2026-11-29)."""
     links = _tree_links(tree)
+    links = (*links, *_untapped_by_others(tree, links))
     # an upkeep cost is no limit on mana it pays itself ("Cumulative
     # upkeep—Add {R}" — Braid of Fire)
     held = set(card_blockers(tree)) - {"it asks an upkeep cost"}

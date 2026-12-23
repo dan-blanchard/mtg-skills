@@ -109,6 +109,7 @@ from mtg_utils._analysis.links.boosts import (
     PARKED_WORD,
     PROTECTION_WORD,
     PROWESS,
+    TAKES_ITS_POWER,
     UNLOCKS,
     BoostLink,
     card_boost_links,
@@ -631,7 +632,11 @@ def _out_word(
     if (
         (link.animation is not None and use_rule(link) != WOKEN_ATTACK)
         or (link.sets_base and not any(lk.base_set for lk in held))
-        or set(link.unit_effects) & _ANIMATES
+        or (
+            set(link.unit_effects) & _ANIMATES
+            # its base power become another's: a raise by what that one has over it
+            and any(lk.verb != TAKES_ITS_POWER for lk in held)
+        )
     ):
         return ANIMATION
     kws = frozenset(k for lk in held for k in folded_keywords(lk))

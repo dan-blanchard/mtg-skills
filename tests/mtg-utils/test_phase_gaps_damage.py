@@ -320,7 +320,9 @@ def test_fresh_tap_target_is_still_a_back_reference_canary(name):
 def test_fresh_tap_target_is_a_tapper(name):
     test_card_ir(name)
     assert any(
-        tag_of(c.node) == "SetTapState" and TARGET_OBJECT in c.subject
+        tag_of(c.node) == "SetTapState"
+        # Snaremaster Sprite's target is typed by a misread row: "Creature"
+        and {TARGET_OBJECT, "Creature"} & set(c.subject)
         for t in trees_for(test_card(name))
         for c in t.iter_concepts()
     )

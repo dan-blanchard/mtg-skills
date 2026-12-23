@@ -181,7 +181,6 @@ def test_opposing_creatures_made_to_enter_tapped(name, hand, limited_status):
         ("Nature's Will", ta.NONCREATURE_TAP),
         ("Tractor Beam", ta.STOLEN),
         ("Reservoir Kraken", ta.UNREAD_SIDE),
-        ("Snaremaster Sprite", ta.UNREAD_OBJECT),
         ("Aurelia's Fury", ta.SYMMETRIC),
         ("Charismatic Conqueror", ta.OPPONENT_DECIDES),
         ("Archon of Emeria", ta.NO_ARRIVAL_INPUT),
@@ -314,3 +313,16 @@ def test_nothing_reads_the_number():
         "_analysis/links/tap_impact.py",
         "_analysis/links/wants.py",
     ]
+
+
+def test_a_tap_of_an_object_the_tree_does_not_name_reads_nothing():
+    """The word's one real card, Snaremaster Sprite, has its target typed since
+    p2-effects-1; the mechanics stand on its link with the object taken away."""
+    from dataclasses import replace
+
+    from mtg_utils._analysis.links.taps import card_tap_links
+
+    card = test_card("Snaremaster Sprite")
+    (link,) = card_tap_links(card)
+    assert ta.zero_word(card, replace(link, who="unknown"), LIMITED) == ta.UNREAD_OBJECT
+    assert ta.zero_word(card, link, LIMITED) == ""

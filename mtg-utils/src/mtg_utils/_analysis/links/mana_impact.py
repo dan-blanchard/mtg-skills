@@ -319,6 +319,16 @@ def rules_rate(link: ManaLink | DrawLink | LifeLink, board: Board) -> float | No
     }.get(link.rated_by)
 
 
+def _second_of_a_turn(link: ManaLink) -> Callable[[int], float] | None:
+    """How often a round a maker that waits on the second of an event in a turn goes
+    off, by own turn (``token_counts.counted_second``); ``None`` for any other link."""
+    if not (getattr(link, "later_event", "") and link.repeatable):
+        return None
+    from mtg_utils._analysis.links.token_counts import counted_second
+
+    return counted_second(link.later_event)
+
+
 def uses(
     link: ManaLink, mana_value: float, board: Board, stays: Stays = ""
 ) -> tuple[tuple[int, float], ...]:
@@ -361,6 +371,9 @@ def uses(
     rate = board.combat_rate(link.combat) if link.combat else rules_rate(link, board)
     if link.delay:
         start = max(start, math.ceil(start) + link.delay)
+    later = _second_of_a_turn(link)
+    if later is not None:
+        repeatable, rate = True, 1.0
     wait, arrival_share = _wait(link, board)
     # a sacrifice for mana, or for a land put onto the battlefield (Wight of
     # the Reliquary), is fed half the creatures that arrive, not the
@@ -403,6 +416,8 @@ def uses(
         refill=refill_of(link),
         exerted=link.untapped_by == EXERTED,
     )
+    if later is not None:
+        profile = tuple((turn, count * later(turn)) for turn, count in profile)
     if fed is not None:
         if fed_rate:
             profile = tuple((turn, count * fed) for turn, count in profile)

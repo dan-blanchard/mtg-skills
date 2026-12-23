@@ -77,7 +77,8 @@ def _facts(link: tp.TapLink, want: dict) -> dict:
         ("Yotia Declares War", 0, {"side": "yours", "any_number": True}),
         ("Aurelia's Fury", 0, {"who": "group", "side": "each"}),
         ("Reservoir Kraken", 0, {"side": ""}),
-        ("Snaremaster Sprite", 0, {"who": "unknown", "kept_by": "stun"}),
+        # its reflexive trigger's target, put into the tree by a misread row
+        ("Snaremaster Sprite", 0, {"who": "one", "kept_by": "stun"}),
         ("Charismatic Conqueror", 0, {"opponent_decides": True}),
         ("Web-Shooters", 0, {"granted": True}),
         ("Nature's Will", 0, {"types": ("Land",), "creature": False}),

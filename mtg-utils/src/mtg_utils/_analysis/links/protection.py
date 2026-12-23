@@ -513,6 +513,11 @@ def _link(verb: str, protects: str, whose: str, **facts: Any) -> ProtectionLink:
     )
 
 
+#: "Players can't cast spells or activate abilities that aren't mana abilities" while
+#: it is on the stack.
+_SPLIT_SECOND = "splitsecond"
+
+
 def _keyword_links(tree: ConceptTree) -> list[ProtectionLink]:
     """The printed protective keywords (ward's from its countering link): each
     once a face, protection and hexproof-from once a quality."""
@@ -524,6 +529,25 @@ def _keyword_links(tree: ConceptTree) -> list[ProtectionLink]:
     umbra_on_aura = "Aura" in tree.card_subtypes
     for name in tree.card_keywords:
         folded = normalised_keyword_name(name)
+        if folded.replace(" ", "") == _SPLIT_SECOND and folded not in seen:
+            # no spell or ability answers it (CR 702.61a), a counterspell among them
+            seen.add(folded)
+            key = f"{tree.name}|kw:{name}"
+            out.append(
+                _link(
+                    "cant_be_countered",
+                    "spell",
+                    "yours",
+                    card=tree.name,
+                    quality="",
+                    lasting="static",
+                    delivery="keyword",
+                    repeatable=False,
+                    ability=key,
+                    unit=key,
+                )
+            )
+            continue
         verb = PRINTED.get(folded)
         if verb is None or folded in seen:
             continue

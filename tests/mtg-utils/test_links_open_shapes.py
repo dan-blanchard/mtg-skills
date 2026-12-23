@@ -128,8 +128,8 @@ def test_a_row_for_one_card_leaves_its_sisters_figures(name, sister, family):
 def test_a_line_is_open_on_every_way_to_cast_its_card(monkeypatch):
     """A way settles the words and the shape of a line, so the row was found on the card
     as printed alone, and Burst Lightning kept the .6 creatures of a line taken out."""
-    gift = ways.card_ways(test_card("Expel the Unworthy"), LIMITED)
-    assert [list(op.open_lines(way)) for way, _ in gift] == [[(0, 0)]] * 2
+    # (Expel the Unworthy, the one real card with a row and two ways, is read since
+    # p2-effects-1: a made-up row stands for it)
     bolt = test_card("Burst Lightning")
     assert len(ways.card_ways(bolt, LIMITED)) == 2
     assert 0.4 < impact(bolt, LIMITED, "theirs")[0] < 0.8

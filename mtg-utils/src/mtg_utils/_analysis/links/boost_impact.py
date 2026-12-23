@@ -2089,6 +2089,14 @@ def _enters(link: BoostLink, rows: tuple[tuple[int, float], ...], card: dict) ->
     return sum(share * stock_gain(body, a, 0, 1, d) for a, share in rows)
 
 
+def _vehicles_crewed(board: Board, turn: int) -> float:
+    """The Vehicles of yours that are creatures on own turn ``turn``: how many the
+    average deck of the board has (``how_many``: counted), on the turns an able creature
+    attacks (``Board.attack_rate``). LOW for a deck built of them."""
+    held = how_many.levels(_VEHICLES, board, turn, out=False, itself=False) or ()
+    return board.attack_rate * sum(n * share for n, share in held)
+
+
 def group_reach(
     link: BoostLink, card: dict, board: Board, turn: int
 ) -> tuple[float, Mapping[str, Any]]:
@@ -2103,6 +2111,10 @@ def group_reach(
     A turn the cell is thin on (at or before ``thin_zero_through``) reads 0."""
     key = _turn_key(turn)
     count = _count(board, turn)
+    if link.vehicles:
+        # its other arm: your Vehicles, creatures on the turns they are crewed
+        n, cell = group_reach(replace(link, vehicles=False), card, board, turn)
+        return n + _vehicles_crewed(board, turn), cell
     if _own_creature(link, card):
         n = count["e_others_given_1" if link.others else "e_n_given_1"]
     else:
@@ -2165,6 +2177,10 @@ def pick_kind(link: BoostLink) -> str:
 #: A pick no count answers, read at the one condition value (row :data:`PART_ROW`):
 #: "target tapped creature you control", "a creature that crewed it this turn".
 _ONE_THERE = frozenset({("Tapped",), ("CrewedThisTurn",)})
+#: What :mod:`how_many` calls the Vehicles you have.
+_VEHICLES = f"{how_many.PERMANENT}Subtype:Vehicle"
+#: The one creature that attacks (CR 506.5).
+_ALONE = ("AttackingAlone",)
 
 
 def loose_pick(
@@ -2187,6 +2203,9 @@ def loose_pick(
             return 1 - board.none_named("yours", board.with_counter, out=out, turn=turn)
 
         return replace(link, narrowed=()), one_has, HAS_COUNTER_ROW
+    if link.narrowed == _ALONE:
+        # "that's attacking alone": the counted turns on which one creature attacks
+        return replace(link, narrowed=()), having.attacks_alone, ATTACK_PICK_ROW
     if link.narrowed in _STATES:
         return replace(link, narrowed=()), None, STATE_ROW
     if link.narrowed in _NOT_THAT_ONE:

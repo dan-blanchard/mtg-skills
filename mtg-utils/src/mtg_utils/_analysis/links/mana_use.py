@@ -66,6 +66,7 @@ from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import how_many
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
 from mtg_utils._analysis.links.impact import Board, mana_use_input
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink, card_land_costs
 from mtg_utils._card_ir.crosswalk.reads import SPEND_ABILITY, SPEND_SPELL
@@ -159,6 +160,7 @@ RITUAL_COUNTED = (
 #: for mana. A permanent whose own ability is a Treasure's (Lotus
 #: Petal) is read by the Treasure's stock (``mana_impact.spent_as_a_treasure``,
 #: G200), stated.
+THEIR_TURN = "unsized: mana on another player's turn"
 ONE_SHOT = "unsized: one-shot mana a permanent adds: not in the table"
 #: The deliveries of one-shot mana a permanent adds that the quick pass reads as a
 #: ritual (row Q5.4 of ``data/quick_pass.json``; batch Q5b): a trigger the tree
@@ -263,6 +265,8 @@ def link_word(link: ManaLink) -> str:
     own plain mana, the land drop, which reads 0 by the definition)."""
     if link.kind == TAPPED_ENTRY:
         return ""
+    if getattr(link, "their_turn", False):
+        return THEIR_TURN
     if _each_time(link):
         return ONE_SHOT
     if mi.is_early_land(link):
@@ -846,6 +850,7 @@ _BY_WORD: dict[str, str] = {
     PLAY_NO_CELL: "WW.4",
     ONE_SHOT: "WW.5",
     BESIDE_ANOTHER: "WW.6",
+    THEIR_TURN: "R2M.their-turn.e5",
 }
 
 
@@ -856,6 +861,17 @@ def _once_they_lost(
     return lambda turn, extra: (
         share(turn, extra) * how_many.their_loss(least, board, turn)
     )
+
+
+def _on_their_turn(board: Board) -> Callable[[int, float], float]:
+    """Mana you have on each other player's turn: used where you cast a spell then, the
+    counted casts of yours a turn that is not your own (``own_cast_rates.json``)."""
+    casts = own_cast_rates_input()["yours"]["other"]["all"]["mean"]
+
+    def used(turn: int, extra: float) -> float:
+        return extra * board.opponents * casts[min(turn, len(casts)) - 1]
+
+    return used
 
 
 def _by_word(
@@ -929,6 +945,8 @@ def _by_word(
             )
     elif word == BESIDE_ANOTHER:
         link = replace(link, mana_in=0, net=link.amount)
+    elif word == THEIR_TURN:
+        link, shares = replace(link, their_turn=False), _on_their_turn(board)
     elif link.repeatable and link.delivery.startswith("triggered"):
         link = replace(link, unpriced=())
     held = shares.held if isinstance(shares, _Shares) else None

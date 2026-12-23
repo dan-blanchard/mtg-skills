@@ -4297,6 +4297,22 @@
    "why": "G7: a card cast for {X} that makes X Mutagen tokens as it enters: one token's reading times the X paid by the turn it comes (`how_many.x_paid`: your mana that turn less the cost's other mana; HIGH, as for every X, LOW as such a card is held longer than its mana value says). Words: 'an X amount: X unread'.",
    "decision": "74, 75, 80, 227; G690",
    "example": "Mutagen Man, Living Ooze"
+  },
+  {
+   "id": "R2M.their-turn.e5",
+   "word": "mana_use.THEIR_TURN",
+   "family": "mana",
+   "formula": "its mana at the casts of yours on another turn",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted casts are read by turn"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a source that untaps in each other player's untap step makes its mana once more a round: used as often as you cast a spell on a turn that is not yours (own_cast_rates.json, yours, other). LOW for a deck of instants and flash, and for abilities it pays; HIGH where the cast was paid by your lands anyway. Words: 'static:UntapsDuringEachOtherPlayersUntapStep'.",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Bender's Waterskin"
   }
  ]
 }

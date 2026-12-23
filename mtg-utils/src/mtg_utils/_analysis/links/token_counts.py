@@ -271,15 +271,24 @@ def is_counted(event: str) -> bool:
 
 def second_in_a_turn(card: dict, event: str, *, theirs: bool = False) -> OnTurn | None:
     """How often a round brings the later one of its kind in a turn that ``event`` names
-    (``boosts.later_event_row``), your turn's and the opponent's added; ``None`` for an
-    event no file counts for this card."""
+    (``boosts.later_event_row``), for this card: ``None`` for a card whose own draws
+    bring it, and for an event no file counts."""
+    if event == SECOND_DRAW and _draws(card):
+        return None
+    return counted_second(event, "their" if theirs else "")
+
+
+def counted_second(event: str, on_turns: str = "") -> OnTurn | None:
+    """How often a round brings the second of an event in a turn (a row of
+    ``event_rates.json``), your turn's and the opponent's added, by own turn; ``None``
+    where no row counts it."""
     from mtg_utils._analysis.links.boost_impact import event_rates
 
     row = event_rates()["events"].get(event)
-    if row is None or (event == SECOND_DRAW and _draws(card)):
+    if row is None:
         return None
     # "during their turn": each player's own turns, the opponent's as your own
-    sides = ("own", "own") if theirs else ("own", "after")
+    sides = ("own", "own") if on_turns == "their" else ("own", "after")
     shares = [row[side]["share"] for side in sides if side in row]
     return lambda turn: sum(float(by[min(turn, len(by)) - 1]) for by in shares)
 

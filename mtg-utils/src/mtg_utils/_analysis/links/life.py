@@ -673,6 +673,9 @@ class LifeLink:
     needs_copy: bool = False
     random_modes: int = 0
     chapter: int = 0
+    #: The ability's target must be a creature attacking alone (CR 506.5), whoever gets
+    #: the life: it can be used on such a turn alone (:func:`_asks_a_lone_attacker`).
+    lone_attacker: bool = False
 
 
 # ── the record facts ───────────────────────────────────────────────────────────
@@ -1513,6 +1516,15 @@ def _keyword_links(tree: ConceptTree) -> Iterator[LifeLink]:
         )
 
 
+def _asks_a_lone_attacker(unit: AbilityUnit) -> bool:
+    """Whether an activated ability targets a creature that is attacking alone (it is
+    activated only with a legal target: CR 602.2b, 601.2c)."""
+    return unit.origin == "ability" and any(
+        "AttackingAlone" in filter_predicates(getattr(c.node, "target", None))
+        for c in unit.effects
+    )
+
+
 def _unit_links(
     tree: ConceptTree, unit: AbilityUnit, mode: int | None, key: str
 ) -> list[LifeLink]:
@@ -1542,6 +1554,7 @@ def _unit_links(
             spends_itself=paid.spends_itself if paid else False,
             from_hand=getattr(unit.node, "activation_zone", None) == "Hand",
             replaces=replaces,
+            lone_attacker=way.delivery == "activated" and _asks_a_lone_attacker(unit),
         )
         for link in own
     ] + list(_granted_links(tree, unit, mode, key))

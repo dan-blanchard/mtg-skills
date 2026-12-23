@@ -71,6 +71,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_player_reach,
     effect_target_count,
     effect_targets_object,
+    effect_wrapper_field,
     filter_core_types,
     filter_inzone_zones,
     fixed_count,
@@ -309,6 +310,25 @@ def _counter_name(tag: str, node: object) -> str:
     return tag
 
 
+#: "It loses all abilities for as long as this creature remains on the battlefield", of
+#: a creature the ability names (CR 613.1f), and nothing else of it changed.
+BLANKED = "GenericEffect/RemoveAllAbilities/while-it-stays"
+_BLANKS = "RemoveAllAbilities"
+
+
+def _blanks_while_it_stays(unit: AbilityUnit, node: object) -> bool:
+    """Whether a lasting effect takes the abilities of a creature another player may
+    control while the card stays; the card's own returned creature is none ("a creature
+    card from your graveyard ... has no abilities": Xu-Ifit)."""
+    mods = [
+        tag_of(mod)
+        for sdef in list_field(node, "static_abilities")
+        for mod in list_field(sdef, "modifications")
+    ]
+    lasts = effect_wrapper_field(unit.node, node, "duration")
+    return mods == [_BLANKS] and lasts == "WhileHostOnBattlefield"
+
+
 # ── one effect ────────────────────────────────────────────────────────────────────
 def event_name(unit: AbilityUnit, node: object) -> str:
     """The effect's name (:attr:`EffectEventLink.verb`), as the coverage classes'
@@ -449,6 +469,10 @@ def change_name(unit: AbilityUnit, change: object) -> str:
         for c in unit.effects
     ):
         return GRAVEYARD_CAST
+    if name == f"{GENERIC}/{_BLANKS}" and any(
+        _blanks_while_it_stays(unit, c.node) for c in unit.effects
+    ):
+        return BLANKED
     return name
 
 

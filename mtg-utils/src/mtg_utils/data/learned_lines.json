@@ -1236,6 +1236,7 @@
   "SearchLibrary/graveyard": "entomb",
   "ChangeSpeed/theirs": "ChangeSpeed/theirs",
   "Transform/other": "turns-another",
-  "GenericEffect/RemoveKeyword/rules": "GenericEffect/AddStaticMode/rules"
+  "GenericEffect/RemoveKeyword/rules": "GenericEffect/AddStaticMode/rules",
+  "GenericEffect/RemoveAllAbilities/while-it-stays": "locks"
  }
 }

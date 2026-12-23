@@ -118,7 +118,9 @@ def test_a_parked_add_by_a_player_of_your_choice_is_chosen():
     is written as phase's own ``Mana`` (``misparsed_shapes``: ``Colorless``,
     recipient ``Player``), so the typed read takes it: the controller picks
     who adds it, ``either``, ``chosen``."""
-    (link,) = card_mana_links(test_card("Victory Chimes"))
+    # (its untap in the other players' steps makes the same mana again: ``their_turn``)
+    links = card_mana_links(test_card("Victory Chimes"))
+    (link,) = [one for one in links if not one.their_turn]
     assert (link.verb, link.whose, link.chosen, link.amount, link.tap) == (
         "Mana",
         "either",

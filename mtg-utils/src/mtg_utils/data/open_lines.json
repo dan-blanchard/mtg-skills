@@ -204,16 +204,6 @@
    ]
   },
   {
-   "card": "Crowd of True Believers",
-   "field": "abilities",
-   "said": "{T}: Target creature you control that's attacking alone gets +1/+0 until end of turn. You gain 1 life.",
-   "read": "870b4e5aca340651ff8294b3db03d0fa4f7a05b442d3018f0741f211038c0415",
-   "word": "a use that needs a narrowed target counted without it",
-   "stands": [
-    "boost"
-   ]
-  },
-  {
    "card": "Diligent Zookeeper",
    "field": "static_abilities",
    "said": "Each non-Human creature you control gets +1/+1 for each of its creature types, to a maximum of 10.",
@@ -249,32 +239,11 @@
    ]
   },
   {
-   "card": "Emrakul's Messenger",
-   "field": "triggers",
-   "said": "Whenever you draw your second card each turn, create a 0/1 colorless Eldrazi Spawn creature token with \"Sacrifice ~: Add {C}.\"",
-   "read": "786c5db2b509ef7fb73eafb72cad9832f4a839a5f25e37067937e0fa96dff81f",
-   "word": "the mana of tokens made on an Nth event of a turn",
-   "stands": [
-    "body",
-    "token body"
-   ]
-  },
-  {
    "card": "Expedited Inheritance",
    "field": "triggers",
    "said": "Whenever a creature is dealt damage, its controller may exile that many cards from the top of their library. They may play those cards until the end of their next turn.",
    "read": "3884ccaf4560132da324cecd9ed11b447ca646fee2aac54e328d9512a12f19c6",
    "word": "the opponents' half of a draw for everyone has no reading and no word"
-  },
-  {
-   "card": "Expel the Unworthy",
-   "field": "abilities",
-   "said": "Choose target creature with mana value 3 or less. If this spell was kicked, instead choose target creature. Exile the chosen creature, then its controller gains life equal to its mana value.",
-   "read": "64fe261a6a1b093e3fc0b19af66bbbb09145cc330cc3b46990421a05e28258ed",
-   "word": "kicked wider target unread; a counted life amount read as 1",
-   "stands": [
-    "*"
-   ]
   },
   {
    "card": "Fatal Grudge",
@@ -319,16 +288,6 @@
    "said": "When ~ enters, it explores X times.",
    "read": "809d43c9ff0ce80c75826e28c5d096dd7edea3ea973a59d3ee1d81fddac82671",
    "word": "X explores read as one explore",
-   "stands": [
-    "*"
-   ]
-  },
-  {
-   "card": "Miriam, Herd Whisperer",
-   "field": "static_abilities",
-   "said": "During your turn, Mounts and Vehicles you control have hexproof.",
-   "read": "27b6ff55dc6e2fe757a3b0ad37840cc1113aedde52e1fe1b574506702d287674",
-   "word": "a group's Vehicle arm dropped from its links",
    "stands": [
     "*"
    ]

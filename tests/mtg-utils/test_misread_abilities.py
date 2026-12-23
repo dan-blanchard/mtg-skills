@@ -103,10 +103,10 @@ def test_misread_canary(name, count):
 
 def test_the_table_is_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/misread_abilities.json").read_bytes()
-    digest = "5a76de7b194a8bf46d20cfa5368ebd640657fe4ffe4040678dea3872b4a1d520"
+    digest = "471d0736590ee667de126548019e36655a3889932318547a4725ed188c82294e"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.MISREAD_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
-    assert len(json.loads(raw)["rows"]) == 42
+    assert len(json.loads(raw)["rows"]) == 44
 
 
 def test_another_reading_finds_no_row():
@@ -122,10 +122,10 @@ def test_another_reading_finds_no_row():
 
 def test_the_open_lines_are_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/open_lines.json").read_bytes()
-    digest = "89688a4345300036caf7b2f41e6922f1ee135821b80f240633528b5c3b7ed7bc"
+    digest = "534e97ce67384a8e5c547cc1a132584fd668915889af9fc0a92a9f4a9ad1b636"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.OPEN_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
-    assert len(json.loads(raw)["rows"]) == 96
+    assert len(json.loads(raw)["rows"]) == 92
 
 
 @pytest.mark.retirement_canary
@@ -242,20 +242,18 @@ def test_the_payment_another_player_is_asked():
     assert not any(_figures("Morgul-Knife Wound", LIMITED, "life").values())
 
 
-def test_the_mana_of_a_second_draw_makers_tokens_stays_open():
+def test_the_mana_of_a_second_draw_makers_tokens_is_the_tokens_there_are():
     """Emrakul's Messenger makes an Eldrazi Spawn on your second draw of a turn. Its
-    tokens and their bodies read at the counted share of turns that have one (slice
-    token-count-once: .39 tokens a copy seen on limited); the mana link of the same
-    trigger still counts one sure firing (.87 mana made), more than the tokens there
-    are to sacrifice. So the line stays OPEN for the mana alone, and the card does not
-    count as read, until the mana link carries the event's counted share."""
+    tokens read at the counted share of turns that have one (slice token-count-once: .39
+    tokens a copy seen on limited), and since p2-effects-1 the mana link of the same
+    trigger carries that share too (``ManaLink.later_event``): a Spawn sacrificed is one
+    mana, so the mana made is the tokens made, and the line stands open no more."""
     card = test_card("Emrakul's Messenger")
-    assert [(o.word, o.stands) for o in open_lines(card).values()] == [
-        ("the mana of tokens made on an Nth event of a turn", ("body", "token body"))
-    ]
+    assert not open_lines(card)
     tokens = sum(_figures("Emrakul's Messenger", LIMITED, "tokens").values())
     assert 0.35 < tokens < 0.42
-    assert not any(_figures("Emrakul's Messenger", LIMITED, "mana").values())
+    mana = _figures("Emrakul's Messenger", LIMITED, "mana")
+    assert sum(mana.values()) == pytest.approx(tokens, rel=0.02)
 
 
 @pytest.mark.parametrize(

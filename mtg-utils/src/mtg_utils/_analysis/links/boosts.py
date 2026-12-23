@@ -125,6 +125,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     normalised_keyword_name,
     permanents_given_up,
     settap_state,
+    static_mode_tag,
     tag_of,
     trigger_constraint_comparator,
     trigger_constraint_n,
@@ -668,6 +669,9 @@ class BoostLink:
     needs_copy: bool = False
     random_modes: int = 0
     chapter: int = 0
+    #: A group that names your Vehicles beside its creatures ("Mounts and Vehicles you
+    #: control"): ``narrowed`` keeps the creature arm, the number adds the Vehicles.
+    vehicles: bool = False
 
 
 @dataclass(frozen=True)
@@ -1089,7 +1093,58 @@ def _whom(
         "narrowed": narrowed,
         "others": "Another" in filter_predicates(obj),
         "targeted": not group and _targeted(unit, node, target),
+        "vehicles": group and _names_vehicles(obj),
     }
+
+
+def _names_vehicles(filt: object) -> bool:
+    """Whether one arm of a choice of kinds is "Vehicles", beside a creature arm."""
+    arms = list_field(filt, "filters") if tag_of(filt) == "Or" else ()
+    named = ["Vehicle" in filter_subtypes(arm) for arm in arms]
+    return any(named) and not all(named)
+
+
+#: A base power that becomes another creature's (:func:`_its_power_link`).
+TAKES_ITS_POWER = "Animate"
+#: phase's scopes of "that creature's power", the one the trigger watched.
+_ANOTHERS_POWER = frozenset({"CostPaidObject", "EventSource"})
+
+
+def _its_power_link(
+    unit: AbilityUnit, c: ConceptNode, base: BoostLink, out: list
+) -> None:
+    """A base power that becomes another's until end of turn (phase's ``Animate`` of the
+    card itself, power alone: Belligerent Yearling), read as what that power has over
+    the card's own, "+X/+0, where X is the difference" (``how_many.POWER_OVER``;
+    CR 613.4b: the base is set; "you may", so never less than its own)."""
+    node = c.node
+    qty = getattr(getattr(node, "power", None), "value", None)
+    qty = getattr(qty, "qty", None)
+    own = tag_of(getattr(node, "target", None)) in ("None", "SelfRef", None)
+    more = (getattr(node, f, MISSING) for f in ("toughness", "types", "keywords"))
+    if (
+        unit.origin != "trigger"
+        or not own
+        or any(m is not MISSING and m for m in more)
+        or tag_of(qty) != "Power"
+        or _scope(qty) not in _ANOTHERS_POWER
+        or effect_wrapper_field(unit.node, node, "duration") != "UntilEndOfTurn"
+    ):
+        return
+    out.append(
+        replace(
+            base,
+            rule=RULE_PT,
+            verb=TAKES_ITS_POWER,
+            amount="counted",
+            counts=how_many.POWER_OVER,
+            count_per=(1, 0),
+            held=TURN,
+            duration="UntilEndOfTurn",
+            who="self",
+            side="yours",
+        )
+    )
 
 
 def _targeted(unit: AbilityUnit, node: object, target: object) -> bool:
@@ -1281,6 +1336,26 @@ def _arms(filt: object) -> tuple[object, ...]:
     return (filt,)
 
 
+def _vigilant(tree: ConceptTree, sdef: object) -> tuple[str, ...]:
+    """Creatures untapped "during each other player's untap step" attack and can block
+    all the same: read as VIGILANCE (CR 702.20b; the lane's own reading). Of creatures
+    alone, and of the card itself where it has no {T} of its own: what else untaps
+    (lands, artifacts, an ability used again) is read by nothing here."""
+    if static_mode_tag(sdef) != UNTAPS_WITH_OTHERS:
+        return ()
+    whom = getattr(sdef, "affected", None)
+    if tag_of(whom) == "SelfRef":
+        costs = (ability_cost(getattr(u.node, "cost", None)) for u in tree.units)
+        taps = any(cost.tap for cost in costs)
+        return () if taps or "Creature" not in tree.card_types else (_VIGILANCE,)
+    return (_VIGILANCE,) if tuple(filter_core_types(whom)) == ("Creature",) else ()
+
+
+_VIGILANCE = "vigilance"
+#: phase's mode of "untap ... during each other player's untap step".
+UNTAPS_WITH_OTHERS = "UntapsDuringEachOtherPlayersUntapStep"
+
+
 def _static_links(
     tree: ConceptTree, unit: AbilityUnit, base: BoostLink, out: list, gone: list
 ) -> None:
@@ -1293,7 +1368,7 @@ def _static_links(
         mods = list(getattr(sdef, "modifications", None) or ())
         power, toughness, how, x_signs = _pt_of_mods(mods)
         counts, count_per = _counted(_mod_stats(mods))
-        keywords = _keywords_of_mods(mods)
+        keywords = _keywords_of_mods(mods) or _vigilant(tree, sdef)
         conditional = getattr(sdef, "condition", None) not in (None, MISSING)
         condition = (
             terms.condition_leaf(getattr(sdef, "condition", None))
@@ -1316,8 +1391,13 @@ def _static_links(
                     LeftOut(base.card, base.unit, tag_of(mod) or "", MANA_GRANT)
                 )
         line = _line_kind(tree, affected)
+        beside = vehicles = _names_vehicles(affected)
         for arm in _arms(affected):
             whom = _arm_whom(tree, arm)
+            if whom is None and beside:
+                continue  # "and Vehicles": on the creature arm's link
+            if whom is not None and whom["who"] == "group":
+                whom, vehicles = {**whom, "vehicles": vehicles}, False
             if whom is None:
                 gone.append(LeftOut(base.card, base.unit, "Continuous", NO_CREATURE))
                 continue
@@ -2577,6 +2657,8 @@ def _unit_links(
             _action_link(unit, c, base, out, gone)
         elif tag in BY_A_CARD and not c.recovered_by:
             _by_a_card_link(tree, unit, c, base, out, gone)
+        elif tag == "Animate" and not c.recovered_by:
+            _its_power_link(unit, c, base, out)
     _generic_links(tree, unit, base, out, gone)
     return out, gone
 

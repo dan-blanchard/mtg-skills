@@ -383,9 +383,9 @@ def test_explore_of_the_opponent_s_maps_takes_that_link_s_word():
         # its counters read since row CN.1 (the chosen type, slice counts-tail)
         ("Metallic Mimic", "N12", 0, "partly"),
         # its tokens read again, at the counted share of your turns that have a second
-        # draw (slice token-count-once); the line stays OPEN for those tokens' mana,
-        # which the mana link still counts as one sure firing
-        ("Emrakul's Messenger", "N12", "Devoid", "partly"),
+        # draw (slice token-count-once); the mana link of the same trigger carries that
+        # share since p2-effects-1
+        ("Emrakul's Messenger", "N12", "Devoid", "covered"),
         ("Michelangelo, the Heart", "N13", "Partner", "covered"),
         ("Yorion, Sky Nomad", "N13", "Companion", "covered"),
         ("Bloodline Recollector // Ancestral Craving", "N14", 0, "covered"),

@@ -82,7 +82,7 @@ from typing import Any, NamedTuple
 
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.costs import X_COST_VALUE
-from mtg_utils._analysis.links import at_once, how_many, quick_pass
+from mtg_utils._analysis.links import at_once, having, how_many, quick_pass
 from mtg_utils._analysis.links.bodies import BodyLink, body_links, token_makers
 from mtg_utils._analysis.links.deaths import (
     EXERTED,
@@ -644,7 +644,12 @@ def uses(
         stays=stays,
         profile=profile,
     )
-    return tuple((turn, count * bounded / total) for turn, count in profile)
+    paid = bounded / total
+    if getattr(link, "lone_attacker", False):
+        # its target is there on a turn exactly one creature attacks
+        alone = having.attacks_alone
+        return tuple((turn, n * paid * alone(turn)) for turn, n in profile)
+    return tuple((turn, count * paid) for turn, count in profile)
 
 
 def _at_its_rate(link: LifeLink, board: Board, stays: Stays) -> LifeLink | None:

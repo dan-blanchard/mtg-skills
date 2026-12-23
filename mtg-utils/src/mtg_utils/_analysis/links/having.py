@@ -264,6 +264,13 @@ def attackers(turn: int) -> float:
     return sum(row) / row[0]
 
 
+def attacks_alone(turn: int) -> float:
+    """The share of own turns ``turn`` on which exactly ONE creature of yours attacks
+    (it attacks alone: CR 506.5)."""
+    row = cast("list[float]", _on(turn_counts()["attackers"], turn))
+    return row[0] - row[1]
+
+
 def beside(kind: str, turn: int) -> float | None:
     """The chance that, where one of your creatures attacks on own turn ``turn``,
     another that attacks beside it is ``kind``: each other counted attacker one with
