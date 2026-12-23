@@ -417,6 +417,11 @@ def buried_share(kinds: str, asked: int, board: Board, turn: int) -> float:
     if turn < 1:
         return 0
     mean = sum(buried(f"{GRAVE}yours:{k}", board, turn) for k in kinds.split("+"))
+    return mean_share(mean, asked)
+
+
+def mean_share(mean: float, asked: int) -> float:
+    """:func:`buried_share` where ``mean`` cards of the kind are there on average."""
     term = below = math.exp(-mean)
     got = 1 - below
     for n in range(1, asked):

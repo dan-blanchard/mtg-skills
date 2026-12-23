@@ -550,35 +550,40 @@ def test_a_saddled_attack_waits(board, hand):
 
 
 @pytest.mark.parametrize(
-    ("name", "each", "hand"),
+    ("name", "each", "found", "hand"),
     [
         # "scry 2": two filtered cards at the stated quarter
         (
             "Guardian of New Benalia",
             0.5,
+            (1.0, 1.0, 1.0),
             (0.2812, 0.2704, 0.2563),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # "you may search your library for an Equipment card … into your hand"
+        # read-tenth-A (SL.1): an Equipment card is 0.0273 of the average deck, held
+        # by 28 library cards 0.539 of the time, by 87 0.910, by 86 0.907: 0.5625 x
+        # 0.539 = 0.303, 0.5408 x 0.910 = 0.492, 0.5126 x 0.907 = 0.465
         (
             "Relic Seeker",
             1.0,
-            (0.5625, 0.5408, 0.5126),  # repinned: hold's level (slice H)
-        ),  # repinned: Brawl length 8.225 (slice L)
+            (0.539, 0.9098, 0.9073),
+            (0.3001, 0.4917, 0.465),
+        ),
     ],
 )
-def test_enlist_and_renown_wait(name, each, hand):
+def test_enlist_and_renown_wait(name, each, found, hand):
     """Guardian of New Benalia ({1}{W}): "Whenever this creature enlists a
     creature, scry 2"; Relic Seeker ({1}{W}): "When this creature becomes
     renowned, you may search your library for an Equipment card, reveal it,
     put it into your hand". Neither event has a measured rate, so each counts
     once, and neither can happen before the creature attacks (CR 702.154a,
     702.112a): the turn after the cast, 0.95 x 0.5921 = 0.5625 a card on
-    limited (Guardian: 0.95 x 2 x 0.25 x 0.5921 = 0.2812)."""
-    for board, value in zip(ALL, hand, strict=True):
+    limited (Guardian: 0.95 x 2 x 0.25 x 0.5921 = 0.2812). Relic Seeker's search
+    needs its card too (``found``, the chance the library holds it)."""
+    for board, held, value in zip(ALL, found, hand, strict=True):
         assert cards_gained(test_card(name), board) == pytest.approx(value, rel=WITHIN)
-        assert value == pytest.approx(
-            DELIVERED * each * _late(2, board, "creature"), abs=1e-4
-        )
+        sure = DELIVERED * each * _late(2, board, "creature")
+        assert value == pytest.approx(held * sure, abs=1e-4 if held == 1 else 0.01)
 
 
 # ── a one-shot that waits goes off a turn later (the review's F4) ──────────────

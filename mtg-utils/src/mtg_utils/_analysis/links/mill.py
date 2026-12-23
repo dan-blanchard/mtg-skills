@@ -51,6 +51,7 @@ from mtg_utils._analysis.links.boosts import (
 from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.creature_body import _buried
 from mtg_utils._analysis.links.deaths import ability_key
+from mtg_utils._analysis.links.draws import take_arms
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import Uses
@@ -106,6 +107,11 @@ _EVENT_PLAYER = "ParentTargetController"
 _GRAVEYARD = "Graveyard"
 
 
+#: A look at the top of a library (CR 701.20e), whose rest goes to a graveyard.
+LOOK = "Dig"
+RULE_LOOK = "CR 701.20e"
+
+
 @dataclass(frozen=True)
 class MillLink:
     """One way a card's text mills a library. Facts, never a verdict."""
@@ -133,6 +139,11 @@ class MillLink:
     counts: str = ""
     #: :data:`FIXED`, :data:`X_AMOUNT`, :data:`HALF` or :data:`COUNTED`.
     how_many: str = FIXED
+    #: For a look whose rest goes to your graveyard ("put the rest into your
+    #: graveyard": a ``Dig``'s ``rest_destination``): the most cards it keeps and which
+    #: they may be (``draws.take_arms``); 0 for a mill.
+    keeps: int = 0
+    keeps_kind: tuple[tuple[str, ...], ...] = ()
     #: The instruction is a replacement's (``If ... would ..., ... instead``).
     replacement: bool = False
     #: A later instruction of the ability takes from among the milled cards
@@ -362,7 +373,42 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLi
                 },
             )
         )
+    looks = [node for node in nodes if _leaves_the_rest(node) and id(node) not in paid]
+    if looks:
+        # an "instead" looks at the same cards: the plain one states no condition
+        node = next((n for n in looks if not _stated_condition(tree, n)), looks[0])
+        count, how_many = _how_many(node)
+        kept = getattr(node, "keep_count", None)
+        out.append(
+            replace(
+                base,
+                verb=LOOK,
+                rule=RULE_LOOK,
+                option=option_of(tree, unit, node=node),
+                side="yours",
+                count=count,
+                how_many=how_many,
+                keeps=kept if isinstance(kept, int) else 1,
+                keeps_kind=take_arms(getattr(node, "filter", None)),
+                replacement=unit.origin == "replacement",
+                conditional=_stated_condition(tree, node),
+                **{
+                    **_record_facts(tree, node),
+                    "opponent_decides": _decided(tree, node),
+                },
+            )
+        )
     return out
+
+
+def _leaves_the_rest(node: TypedMirrorNode) -> bool:
+    """Whether an instruction looks at the top of your library and puts what it does not
+    keep into your graveyard (Gurmag Nightwatch)."""
+    return (
+        tag_of(node) == LOOK
+        and getattr(node, "rest_destination", None) == _GRAVEYARD
+        and tag_of(getattr(node, "player", None)) == "Controller"
+    )
 
 
 def _tree_links(tree: ConceptTree) -> tuple[MillLink, ...]:

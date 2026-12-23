@@ -87,6 +87,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
     filter_inzone_zones,
     filter_mana_value_ceiling,
+    filter_mana_value_floor,
+    filter_mana_values,
     filter_non_types,
     filter_predicates,
     fixed_count,
@@ -895,10 +897,14 @@ class DrawLink:
     #: ``reads.milled_set``): how many were milled, ``None`` where the text gives no
     #: number, 0 for every other link. Which of them it may take is :attr:`takes`.
     milled: int | None = 0
-    #: For a card kept from the cards looked at or just milled: which of them it may
+    #: For a card kept from the cards looked at or just milled, searched for in a
+    #: library or returned from your graveyard: which of them it may
     #: be, one tuple an arm of the text's choice, an arm's words asked together
     #: (:func:`take_arms`); ``()`` where any card may be kept.
     takes: tuple[tuple[str, ...], ...] = ()
+    #: For a return from your graveyard: how many cards the same ability mills into it
+    #: first ("mill three cards, then return a land card"), 0 for none.
+    mills_first: int = 0
     #: Whether a search puts the cards it finds on top of its searcher's
     #: library (a ``PutAtLibraryPosition`` at ``Top`` of the found cards:
     #: Vampiric Tutor), not third from the top (Long-Term Plans) nor a put of
@@ -1811,6 +1817,13 @@ def _one_core_type(arm: object) -> str:
 TAKES_KINDS = "kinds:"
 TAKES_POWER = "power:"
 UNREAD = "unread"
+#: A bound on the mana value ("mv<=2", "mv>=6", "mv=4|5"), the supertype.
+MANA_VALUES = ("mv<=", "mv>=", "mv=")
+LEGENDARY = "legendary"
+#: Predicates that say where a card is or whose, never what it is.
+_NO_KIND = frozenset({"InZone", "Another", "Owned"})
+#: The verb of a search of a library (CR 701.23a).
+SEARCH = "SearchLibrary"
 
 #: The instructions a kept card is moved to a hand by: the look itself, or the
 #: instruction after it (:func:`_of_a_dig`).
@@ -1856,12 +1869,20 @@ def _arm_words(filt: object) -> tuple[str, ...]:
         if stat == "Power"
     ]
     out += powers
-    if ceiling is not None:
-        out.append(f"mv<={ceiling}")
-    read = len(powers) + (ceiling is not None)
-    if len(names) + len(non) != len(entries) or read != len(
-        list_field(filt, "properties")
-    ):
+    floor, exact = filter_mana_value_floor(filt), filter_mana_values(filt)
+    props = [p for p in list_field(filt, "properties") if tag_of(p) not in _NO_KIND]
+    legendary = any(
+        tag_of(p) == "HasSupertype" and getattr(p, "value", None) == "Legendary"
+        for p in props
+    )
+    bounds = [
+        *([f"mv<={ceiling}"] if ceiling is not None else []),
+        *([f"mv>={floor}"] if floor is not None else []),
+        *(["mv=" + "|".join(map(str, exact))] if exact else []),
+        *([LEGENDARY] if legendary else []),
+    ]
+    out += bounds
+    if len(names) + len(non) != len(entries) or len(powers) + len(bounds) != len(props):
         out.append(UNREAD)
     return tuple(dict.fromkeys(filter(None, out)))
 
@@ -2579,6 +2600,7 @@ def _search_links(
     node = step.node
     amount, kind, counts = count_amount(getattr(node, "count", None))
     searcher = _searcher(read, at)
+    takes = take_arms(getattr(node, "filter", None))
     split = _split_to_hand(node)
     puts = _search_puts(read.steps, at)
     used.update(id(p) for p in puts)
@@ -2610,7 +2632,8 @@ def _search_links(
         step = _deciding_put_branch(read.steps, at, puts, dest)
     if dest == "Library":
         top = any(_is_top_put(put) for put in puts)
-        yield _top_link(read, step, searcher, amount, kind, counts, to_top=top)
+        link = _top_link(read, step, searcher, amount, kind, counts, to_top=top)
+        yield replace(link, takes=takes)
         return
     facts = _base(
         read, step, "to_hand", "SearchLibrary", "CR 121.5 + 701.23a", searcher
@@ -2624,6 +2647,7 @@ def _search_links(
         up_to=kind == "up_to" or (choice is not None and choice.up_to),
         looked=looked,
         chooser=chooser,
+        takes=takes,
         **facts,
     )
     other = _top_in_other_arm(read.steps, at, step)
@@ -2631,7 +2655,8 @@ def _search_links(
         used.add(id(other.node))
         # the search's own facts, in the arm of the put on top
         top_step = replace(step, branch=other.branch)
-        yield _top_link(read, top_step, searcher, amount, kind, counts, to_top=True)
+        link = _top_link(read, top_step, searcher, amount, kind, counts, to_top=True)
+        yield replace(link, takes=takes)
 
 
 def _is_top_put(put: object) -> bool:
@@ -2761,18 +2786,53 @@ def _grave_kind(target: object) -> str:
     # "noncreature, nonland card": a lone "nonland" keeps the wider kind
     if core == {"Card"} and {"Creature", "Land"} <= non:
         return "noncreature"
+    if len(arms) > 1 and core not in _FOUND and any(map(_any_creature, arms)):
+        # "a creature or planeswalker card": there whenever a creature card is
+        return "creature"
     return _FOUND.get(core, "")
 
 
-def _mills_first(read: _Read, at: int) -> bool:
-    """Whether an earlier step of the ability is a mill of a fixed number that your
-    library takes part in, a target player's you may choose among them ("mill three
-    cards, then return a land card from your graveyard to your hand": Pothole Mole).
-    Such a return reads the graveyard after its own mill, which neither share of it
-    does: it carries no kind, so it is read as always there (HIGH; the right reading is
-    a slice of its own)."""
-    return any(
-        tag_of(step.node) == "Mill"
+def _any_creature(arm: object) -> bool:
+    """Whether an arm takes every creature card, or all but those of a subtype."""
+    kinds = list_field(arm, "type_filters")
+    asked = {tag_of(p) for p in list_field(arm, "properties")}
+    return (
+        [one for one in kinds if getattr(one, "key", "") != "Non"] == ["Creature"]
+        and "Creature" not in filter_non_types(arm)
+        and asked <= _NO_KIND
+    )
+
+
+def _returned(read: _Read, at: int, target: object) -> dict[str, Any]:
+    """Which cards of your graveyard a return to your hand is one of: the counted kind
+    (:attr:`DrawLink.grave_kind`), every arm of the filter (:attr:`DrawLink.takes`), and
+    what the same ability mills before it (:attr:`DrawLink.mills_first`)."""
+    named = tag_of(target) in ("Typed", "Or")
+    takes = take_arms(target) if named else ()
+    kind = _grave_kind(target)
+    if (
+        kind == "all"
+        and takes
+        and all(any(w.startswith(TAKES_KINDS) for w in arm) for arm in takes)
+    ):
+        # "target outlaw card": a card of subtypes is not any card, so it waits
+        kind = ""
+    return {
+        "grave_kind": kind,
+        "takes": takes,
+        "mills_first": _mills_first(read, at) if named else 0,
+    }
+
+
+def _mills_first(read: _Read, at: int) -> int:
+    """How many cards of a printed number the ability mills before step ``at`` from a
+    library that may be yours, a target player's you may choose among them ("mill three
+    cards, then return a land card from your graveyard to your hand": Pothole Mole; the
+    instructions are followed in order, CR 608.2c), 0 for none."""
+    return sum(
+        count_amount(getattr(step.node, "count", None))[0] or 0
+        for step in read.steps[:at]
+        if tag_of(step.node) == "Mill"
         and step.body == read.steps[at].body
         and count_amount(getattr(step.node, "count", None))[1] == "fixed"
         and _whose(
@@ -2783,7 +2843,6 @@ def _mills_first(read: _Read, at: int) -> bool:
             getattr(step.node, "target", None),
         )
         in YOURS
-        for step in read.steps[:at]
     )
 
 
@@ -2816,8 +2875,8 @@ def _graveyard_bounce(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     facts = _base(read, step, "to_hand", "Bounce", ROUTES["to_hand"], whose)
     facts.update(_gain_facts(read, at, whose, hands))
     facts["from_zone"] = "Graveyard"
-    if whose == "yours" and not _mills_first(read, at):
-        facts["grave_kind"] = _grave_kind(chose)
+    if whose == "yours":
+        facts.update(_returned(read, at, chose))
     if "ZoneChangedThisTurn" in filter_predicates(chose):
         facts["unpriced"] = (PUT_THIS_TURN,)
     return DrawLink(
@@ -3053,8 +3112,8 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     facts = _base(read, step, "to_hand", tag, ROUTES["to_hand"], whose)
     facts.update(_gain_facts(read, at, whose, hands))
     facts["from_zone"] = zone
-    if zone == "Graveyard" and whose == "yours" and not _mills_first(read, at):
-        facts["grave_kind"] = _grave_kind(target)
+    if zone == "Graveyard" and whose == "yours":
+        facts.update(_returned(read, at, target))
     if "ZoneChangedThisTurn" in filter_predicates(target):
         facts["unpriced"] = (PUT_THIS_TURN,)
     if mill is not None:

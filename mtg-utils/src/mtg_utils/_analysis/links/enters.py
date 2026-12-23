@@ -67,6 +67,7 @@ from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_ACTOR_TAGS,
+    SEARCH_COUNT_CAP,
     SELF_LEAVE_EVENTS,
     _fixed_count,
     ability_cost,
@@ -83,6 +84,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_named_zones,
     filter_owners,
     filter_subtypes,
+    fixed_count,
     graveyard_recursion,
     iter_cost_leaves,
     iter_static_defs,
@@ -1004,6 +1006,14 @@ def _count(read: _Read, node: TypedMirrorNode, found: _Found) -> tuple[str, int 
         return "any_number", None
     if getattr(node, "up_to", None) is True:
         return "up_to", None
+    sought = found.finder if tag_of(found.finder) == "SearchLibrary" else None
+    most = fixed_count(getattr(sought, "count", None))
+    split = getattr(sought, "split", None)
+    if sought is not None and most != 1 and split in (None, MISSING):
+        # "search your library for up to two creature cards, put those cards onto the
+        # battlefield" (Defense of the Heart): the search says how many
+        any_number = most is None or most >= SEARCH_COUNT_CAP
+        return ("any_number", None) if any_number else ("up_to", most)
     return "one", None
 
 

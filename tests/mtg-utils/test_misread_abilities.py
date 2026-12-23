@@ -95,10 +95,10 @@ def test_another_reading_finds_no_row():
 
 def test_the_open_lines_are_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/open_lines.json").read_bytes()
-    digest = "b089ce5df4685bf6318a4e8bebf75730493e122de0af440c0328330e85e2759a"
+    digest = "e45c24c4d2138f9e55fc02340b7fbd2d17ea287acf045b130f2e65e103ffaa5d"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.OPEN_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
-    assert len(json.loads(raw)["rows"]) == 14
+    assert len(json.loads(raw)["rows"]) == 16
 
 
 @pytest.mark.retirement_canary
@@ -258,7 +258,9 @@ def test_the_dying_creatures_controller_pays():
 
 def test_a_second_cast_keeps_the_plain_line():
     second = _figures("From Father to Son", LIMITED, "second cast")
-    assert 0.5 < second["second cast (flashback): card draw: yours"] < 0.7
+    # it read 0.595; row SL.1 asks a Vehicle card (0.0434 of the average deck) of
+    # the 24 left at the flashback's turn: 0.595 x 0.655 = 0.390
+    assert 0.38 < second["second cast (flashback): card draw: yours"] < 0.41
 
 
 def test_stun_counters_on_a_tapped_creature_have_their_word():

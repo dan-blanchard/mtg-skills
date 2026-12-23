@@ -146,6 +146,12 @@ def test_every_class_built_from_the_shared_facts_holds_every_key(monkeypatch):
 #: table did not list them. B10.1 (a counted-kill ambush's life kept) is read by id.
 _READ_WITHOUT_A_LINK = frozenset(
     {
+        # slice `read-tenth-A`: the draw and mill families' own readings of a link
+        # they already hold, named by row id or word; no link goes to the table
+        "SL.1",
+        "RK.1",
+        "RM.1",
+        "LR.1",
         # slice `boost-narrowings`: their own calls read the narrowing, the choice or
         # the price, and no condition value
         "B8.2",

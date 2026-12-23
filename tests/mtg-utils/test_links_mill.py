@@ -46,13 +46,13 @@ def test_whose_library_is_read_by_the_shared_reads(name, side, one_player, count
     assert (link.side, link.one_player, link.count) == (side, one_player, count)
 
 
+# invariant: these three build no mill link on either tree (Satyr Wayfinder does now, row LR.1)
 @pytest.mark.parametrize(
     "name",
     [
         "Millikin",  # "{T}, Mill a card: Add {C}": a mill paid as a cost
         "Scroll Rack",  # phase's ``Mill`` into the hand: no mill (CR 701.17a)
         "Consider",  # surveil is a look and a choice (CR 701.25a)
-        "Satyr Wayfinder",  # "put the rest into your graveyard": a selection
     ],
 )
 def test_no_link_for_what_is_not_a_milling_effect(name):

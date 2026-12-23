@@ -2479,6 +2479,20 @@ def filter_mana_value_ceiling(filt: object) -> int | None:
     return min(ceilings) if ceilings else None
 
 
+def filter_mana_values(filt: object) -> tuple[int, ...]:
+    """The mana values a TYPED filter names one by one, from its ``Cmc`` ``EQ``
+    predicate or an ``AnyOf`` of them ("an artifact card with mana value 4 or 5"),
+    ``()`` where it names none (:func:`filter_mana_value_floor`'s third twin)."""
+    if tag_of(filt) != "Typed":
+        return ()
+    for prop in list_field(filt, "properties"):
+        arms = list_field(prop, "props") if tag_of(prop) == "AnyOf" else [prop]
+        bounds = [_fixed_cmc(arm) for arm in arms]
+        if bounds and all(bound and bound[0] == "EQ" for bound in bounds):
+            return tuple(sorted(bound[1] for bound in bounds if bound))
+    return ()
+
+
 def or_arms(filt: object) -> tuple[object, ...]:
     """An ``Or`` filter's member filters (none for an empty one); any other
     filter, ``None`` included, as its one arm. One level: a nested ``Or`` is

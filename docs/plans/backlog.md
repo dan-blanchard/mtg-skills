@@ -6,6 +6,17 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **Searches, looks and returns: what `read-tenth-A` left** (2026-12-22; ADR-0070's amendment "searches, looks and returns that need their card").
+  Saheeli Rai's three and Samut's two are rightly read (the cards print them); row Q4.1's sure find reads them HIGH: a limited
+  library holds about 1.4 of Saheeli's three. Typecycling for a kind that is no land (Hobbit Hole's Halflingcycling; Homing
+  Sliver) still reads a sure find (HIGH, .06). A return an ACTIVATED ability makes waits for its card (Buried Ruin .788 to .069,
+  Haven of the Spirit Dragon): RK.1 reads no waiting, LOW by most of it: count these first. 'If you can't' beside a return (Roots
+  of Wisdom 1.16 cards, never more than one; Temporal Conqueror) reads .7, not the chance it was not found (older than this
+  slice). 'Library and/or graveyard' (Delivery Moogle) reads the library alone (LOW).
+  Not planned: the pile you do not take (Atris, Sauron's Ransom, three cards of `SeparateIntoPiles`); a creature card narrowed
+  by mana value or subtype still reads `returns_at_the_cast`'s share for every creature card (HIGH); a search for a card by name; a put from the library
+  (row Q4.1) keeps find share 1 for a narrow kind.
+
 - **The last second effects: what slice `silent-last` left** (2026-12-22; ADR-0070's amendment "the last second effects"). A land a TARGET PLAYER
   searches out (Fertilid's Favor, Restorative Technique: you aim at yourself): the mana family's, a number, SCORED. Norin's own creature exiled to be
   cast again. A cast from another zone (Hama, Jetsam, Malcolm, Kaervek, Buster Sword): the draws'. Stun counters behind evidence or a kicker

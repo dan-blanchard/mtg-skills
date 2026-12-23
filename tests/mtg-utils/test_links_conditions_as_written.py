@@ -392,10 +392,17 @@ def test_a_tutor_whose_graveyard_arm_puts_onto_the_battlefield(board):
     reveal it, and put it into your hand. If this spell was cast from a
     graveyard, put that card onto the battlefield instead." The tutor to the
     hand is the arm the cast from the hand takes, whole: 0.95 x 0.7823 =
-    0.7431 (it read the rest of the value, 0.30 of it: 0.2230)."""
+    0.7431 (it read the rest of the value, 0.30 of it: 0.2230).
+
+    The search needs its card (row SL.1: "kinds:Vehicle", share 0.0434 of the
+    average deck). The figure above times the chance the library holds one, on
+    limited (27 cards) 0.743 x 0.698 = 0.519, Brawl (86) 0.583 x 0.978 = 0.570,
+    Commander (85) 0.650 x 0.977 = 0.635."""
     card = test_card("From Father to Son")
-    hand = DELIVERED * _cast(card, board)
-    assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+    found = {"limited": 0.698, "brawl": 0.9779, "commander": 0.9769}[board.name]
+    read = {"limited": 0.5157, "brawl": 0.5697, "commander": 0.6352}[board.name]
+    assert cards_gained(card, board) == pytest.approx(read, rel=WITHIN)
+    assert read == pytest.approx(found * DELIVERED * _cast(card, board), abs=0.01)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)

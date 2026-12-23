@@ -84,8 +84,9 @@ def test_the_wider_kinds_at_the_cast(name, limited, brawl):
         ("Divergent Equation", 1.274),
         # an ability used later, not at the cast
         ("Memorial to Folly", 0.349),
-        # its own line mills first: read as always there
-        ("Pothole Mole", 0.795),
+        # its own line mills first (read-tenth-A, RM.1): a land there the turn
+        # before, or among the three milled: 0.795 x 0.8365
+        ("Pothole Mole", 0.665),
     ],
 )
 def test_returns_that_do_not_read_the_cast_share(name, limited):

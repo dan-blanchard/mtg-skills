@@ -170,7 +170,9 @@ def test_a_free_option_reads_at_its_rate(name, value):
             "L2c",
             "Ratcatcher",
             "SearchLibrary",
-            0.3279,
+            # read-tenth-A (SL.1): a Rat card is 0.0159 of the average deck, held
+            # by 84 library cards 0.739 of the time: 0.3279 x 0.739 = 0.242
+            0.242,
         ),  # repinned: hold's level (slice H)
         # W4 "At the beginning of each player's draw step, that player may
         # draw an additional card. If they do, spells they cast this turn cost

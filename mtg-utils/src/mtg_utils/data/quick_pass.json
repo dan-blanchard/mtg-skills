@@ -2844,6 +2844,76 @@
    "why": "the bearer is of the kind as often as your average creature; you choose it, and a deck that plays the card for the kind holds more (fit's)",
    "decision": "G614 (B)",
    "example": "Butcher's Cleaver"
+  },
+  {
+   "id": "SL.1",
+   "word": "draw_impact.SOUGHT_TAKE",
+   "family": "draw",
+   "formula": "a search for a kind of card",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "as many cards as it asks for, where the library holds them"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a search of your library for a kind of card (Call the Gatewatch, Transit Mage; CR 701.23a) finds as many as it asks for with the chance the library holds them: LK.1's chance over the whole library, the deck less the starting hand and a card a turn (CR 100.2b, 103.5, 903.5a), the cards earlier uses took counted out; its costs are paid all the same. A search that may take a land is sure, as before; \"a basic land card and a Shrine card\" asks one of each. The kind's share is the average limited deck's (data/card_kinds.json; a subtype's of the decks of the sets that play it, data/kinds_in_decks.json), carried on Brawl and Commander. LOW: a deck that plays the search holds more of the kind (decision 77: the rest is fit); HIGH: the average deck's cards of a kind come together in fewer decks. A card named, a keyword, a colour, no abilities: no number. The count that would size it: how often a main deck that plays the search holds a card of its kind",
+   "decision": "74, 75, 77, 88",
+   "example": "Transit Mage",
+   "library": {
+    "limited": 40,
+    "brawl": 99,
+    "commander": 99,
+    "hand": 7
+   }
+  },
+  {
+   "id": "RK.1",
+   "word": "draw_impact.RETURNED_TAKE",
+   "family": "draw",
+   "formula": "a return of a kind no graveyard was counted by",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the chance the graveyard holds it"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "\"return target enchantment card from your graveyard to your hand\" (Lotus-Eye Mystics): the chance your graveyard holds one at the end of the turn before: its creature cards, its other nonland permanent cards and its instants and sorceries (data/graveyard_counts.json), each times the kind's share of such cards in a limited deck (data/card_kinds.json); a subtype's share of the nonland permanents (data/kinds_in_decks.json), read as Poisson's. LOW: it reads no waiting for a target and no deck built round the kind. \"A creature or planeswalker card\" reads the creature cards' own row (there whenever one is)",
+   "decision": "74, 75, 77, 88",
+   "example": "Lotus-Eye Mystics"
+  },
+  {
+   "id": "RM.1",
+   "word": "draw_impact.RETURNED_TAKE",
+   "family": "draw",
+   "formula": "a return after the ability's own mill",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the chance the graveyard holds it"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "\"mill three cards, then you may return a land card from your graveyard to your hand\" (Pothole Mole; the instructions are followed in order, CR 608.2c): the card was in the graveyard at the end of the turn before, or is one of the cards just milled (MT.1's chance). The share counted at the cast (data/returns_at_the_cast.json) is of cards that mill nothing and is not read here. LOW: no waiting is read",
+   "decision": "74, 75, 77, 88",
+   "example": "Pothole Mole"
+  },
+  {
+   "id": "LR.1",
+   "word": "mill_impact.REST_OF_A_LOOK",
+   "family": "mill",
+   "formula": "the cards a look does not keep",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the cards looked at less those kept"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "\"put the rest into your graveyard\" after a look at the top of your library (Gurmag Nightwatch, Malevolent Rumble): the cards looked at less those kept, a kind by LK.1's chance; the mill's learned line. LOW: a player may keep none; HIGH: a second instruction's put (a land onto the battlefield) is not taken off, nor a kept card of a kind nothing reads",
+   "decision": "74, 75, 77, 88",
+   "example": "Gurmag Nightwatch"
   }
  ]
 }

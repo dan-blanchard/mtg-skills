@@ -1,5 +1,5 @@
 {
- "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4",
+ "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A",
  "phase": "v0.133.0",
  "rows": [
   {
@@ -114,6 +114,23 @@
    "said": "When ~ enters, exchange control of ~ and target creature an opponent controls. If you do, you get {E}{E}{E}{E}, then sacrifice that creature unless you pay an amount of {E} equal to its mana value.",
    "read": "87eb6e23eade92e19044ca1d2f9a571335530ba16d513602d0bd8cbee234c814",
    "word": "swapped for an opponent's creature, kept if its mana value is paid in energy"
+  },
+  {
+   "card": "Choco, Seeker of Paradise",
+   "field": "triggers",
+   "said": "Whenever one or more Birds you control attack, look at that many cards from the top of your library. You may put one of them into your hand. Then put any number of land cards from among them onto the battlefield tapped and the rest into your graveyard.",
+   "read": "3340c30a09db2b1c274c767a34ba6319a2f3419e0793b0b51e6cbadaf21ead99",
+   "word": "a card kept from the cards looked at beside the lands put: the parse drops it",
+   "stands": [
+    "mana"
+   ]
+  },
+  {
+   "card": "Falco Spara, Pactweaver",
+   "field": "static_abilities",
+   "said": "You may cast spells from the top of your library by removing a counter from a creature you control in addition to paying their other costs.",
+   "read": "9fe47c62422420aa49d5ab5038431aeaa6aabf75a2d18cb66f333ab261794bb1",
+   "word": "a cast off your library that takes a counter off a creature each time: the counters are uncounted"
   }
  ]
 }

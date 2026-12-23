@@ -55,7 +55,7 @@ and an optional trigger count once. Nothing reads this number yet: the
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
@@ -69,8 +69,11 @@ from mtg_utils._analysis.links.deaths import EXERTED, wait_skipped_by
 from mtg_utils._analysis.links.draws import (
     DIGITAL_TO_HAND,
     LANDS_LOOKED,
+    LEGENDARY,
     LOOK_VERBS,
+    MANA_VALUES,
     PUT_THIS_TURN,
+    SEARCH,
     TAKES_KINDS,
     TAKES_POWER,
     TAKES_TYPES,
@@ -422,11 +425,21 @@ def link_cards(
     return Cards(gained=gained, taken=taken, filtered=filtered)
 
 
+def _value_fits(word: str, value: int) -> bool:
+    """Whether a mana value is inside the bound ``word`` (``draws.MANA_VALUES``)."""
+    bound, _, named = word.partition("=")
+    if bound == "mv<":
+        return value <= int(named)
+    if bound == "mv>":
+        return value >= int(named)
+    return value in {int(one) for one in named.split("|")}
+
+
 def _deck_share(words: tuple[str, ...]) -> float | None:
     """The share of a deck's cards ``DrawLink.takes_filter``'s words admit: its lands
     at the stated land share, its other cards by what a limited deck plays
     (``card_kinds.played``); ``None`` for a term neither reads."""
-    limits = [word for word in words if word.startswith("mv<=")]
+    limits = [word for word in words if word.startswith(MANA_VALUES)]
     named = [set(w[len(TAKES_TYPES) :].split("|")) for w in words if TAKES_TYPES in w]
     if (
         set(words)
@@ -437,7 +450,7 @@ def _deck_share(words: tuple[str, ...]) -> float | None:
 
     def takes(kinds: frozenset[str], value: int) -> bool:
         return (
-            all(value <= int(word.removeprefix("mv<=")) for word in limits)
+            all(_value_fits(word, value) for word in limits)
             and all(want & kinds for want in named)
             and ("nonland" not in words or ck.LAND not in kinds)
             and ("creature" not in words or ck.CREATURE in kinds)
@@ -458,30 +471,34 @@ def _arm_share(words: tuple[str, ...]) -> float | None:
     deck's creature cards inside it. ``None`` where nothing of the arm is read."""
     kinds = [w for w in words if w.startswith(TAKES_KINDS)]
     powers = [w for w in words if w.startswith(TAKES_POWER)]
-    rest = tuple(w for w in words if w not in {*kinds, *powers, UNREAD})
-    if not kinds and not powers and not rest:
+    rest = tuple(w for w in words if w not in {*kinds, *powers, UNREAD, LEGENDARY})
+    legendary = LEGENDARY in words
+    if not kinds and not powers and not rest and not legendary:
         return None
-    share = _deck_share(rest)
+    share = _deck_share((*rest, "nonland") if legendary else rest)
     if share is None:
         return None
     if kinds:
         land = float(_figure("stated", "hand_land_share", "value"))
         spells = (*rest, "nonland")
-        whole = _deck_share(tuple(w for w in spells if not w.startswith("mv<=")))
+        whole = _deck_share(tuple(w for w in spells if not w.startswith(MANA_VALUES)))
         cut = (_deck_share(spells) or 0.0) / whole if whole else 1.0
         named = ck.of_spells(kinds[0]) * (1 - land) * cut
         share = ck.of_lands(kinds[0]) * land + named
     for word in powers:
         share *= ck.of_power(word)
+    if legendary:
+        share *= ck.spell_share(ck.LEGENDARY) or 0.0
     return share
 
 
 def take_share(link: DrawLink) -> float | None:
     """The share of a deck's cards ``link`` may keep of the cards it looked at or the
     same line milled: its arms' (``DrawLink.takes``) added. A look drops a term nothing
-    reads and keeps the rest of its arm (high); a milled take leaves such an arm out and
-    is unsized where no arm is left (:data:`MILLED_KIND`)."""
-    arms = [a for a in link.takes if not (link.milled != 0 and UNREAD in a)]
+    reads and keeps the rest of its arm (high); a milled take and a search leave such an
+    arm out and are unsized where no arm is left (:data:`MILLED_KIND`)."""
+    strict = link.milled != 0 or link.verb == SEARCH
+    arms = [a for a in link.takes if not (strict and UNREAD in a)]
     read = [got for a in arms if (got := _arm_share(a)) is not None]
     if not link.takes:
         return 1.0
@@ -499,6 +516,11 @@ def milled_word(link: DrawLink) -> str:
         return MILLED_X
     if link.milled:
         return MILLED_KIND if take_share(link) is None else ""
+    if _seeks(link) and _sought(link, 0.0, 0) is None:
+        return SOUGHT_KIND
+    if link.from_zone == "Graveyard":
+        unread = _of_no_kind(link) and _buried_mean(link, None, 0) is None
+        return RETURNED_KIND if unread else ""
     if link.route != "to_hand" or link.verb not in LOOK_VERBS or not link.takes:
         return ""
     if all(set(arm) == {UNREAD} for arm in link.takes):
@@ -506,6 +528,133 @@ def milled_word(link: DrawLink) -> str:
     if link.looked is None and link.counts != LANDS_LOOKED:
         return LOOKED_X
     return ""
+
+
+def _seeks(link: DrawLink) -> bool:
+    """Whether a link is a search for a kind of card (CR 701.23a)."""
+    return link.verb == SEARCH and bool(link.takes)
+
+
+def _takes_lands(arm: tuple[str, ...]) -> bool:
+    """Whether an arm takes a land card, or one of a basic land type: every deck that
+    plays the search holds one."""
+    return any(
+        ck.LAND in word.removeprefix(TAKES_TYPES).split("|")
+        or (word.startswith(TAKES_KINDS) and ck.of_lands(word) > 0)
+        for word in arm
+    )
+
+
+def _there(n: int, share: float, nth: float) -> float:
+    """The chance that ``n`` cards hold ``nth`` or more of a kind, a part of a card
+    between the two whole numbers beside it."""
+    low = int(nth)
+    part = nth - low
+    return (1 - part) * having.tail(n, share, low) + part * having.tail(
+        n, share, low + 1
+    )
+
+
+def _sought(link: DrawLink, before: float, n: int) -> float | None:
+    """Row SL.1: of the cards one search asks for, the share a library of ``n`` cards
+    holds after ``before`` searches of the same card took theirs; ``None`` for a kind
+    nothing reads. A search that may take a land is sure of it. A number equal to the
+    arms ("a basic land card and a Shrine card") asks one of each."""
+    asks = link.amount if isinstance(link.amount, int) and link.amount > 0 else 1
+    each = len(link.takes) == asks and asks > 1
+    groups = [(arm,) for arm in link.takes] if each else [link.takes]
+    many = 1 if each else asks
+    got: list[float] = []
+    for group in groups:
+        if any(map(_takes_lands, group)):
+            got.append(many)
+            continue
+        share = take_share(replace(link, takes=group))
+        if share is not None:
+            nth = [before * many + j + 1 for j in range(many)]
+            got.append(sum(_there(n, share, one) for one in nth))
+    return sum(got) / asks if got else None
+
+
+def _library(board: Board, turn: int) -> int:
+    """The cards left in your library on own turn ``turn``: the deck less the starting
+    hand and a card a turn (CR 100.2b, 103.5, 903.5a: row SL.1's ``library``)."""
+    row = qp.row(SOUGHT_ROW)["library"]
+    return max(0, int(row[board.name]) - int(row["hand"]) - turn)
+
+
+def _of_no_kind(link: DrawLink) -> bool:
+    """Whether a return from your graveyard names a kind no file counts there."""
+    return bool(
+        link.route == "to_hand"
+        and link.from_zone == "Graveyard"
+        and link.whose == "yours"
+        and link.takes
+        and not link.milled
+        and not link.grave_kind
+    )
+
+
+#: The cards a graveyard's means are counted by, and which cards each holds.
+_GRAVES: tuple[tuple[str, tuple[str, ...], frozenset[str]], ...] = (
+    ("creature", (), frozenset({ck.CREATURE})),
+    (
+        "permanent",
+        ("creature", "land"),
+        frozenset({"Artifact", "Battle", "Enchantment", "Planeswalker"}),
+    ),
+    ("spells", (), frozenset({"Instant", "Sorcery"})),
+)
+
+
+def _buried_mean(link: DrawLink, board: Board | None, turn: int) -> float | None:
+    """Row RK.1: how many cards of the kind a return names your graveyard holds at the
+    end of own turn ``turn``: of its creature cards, its other nonland permanent cards
+    and its instants and sorceries, the share of each that is of the kind in a deck; a
+    subtype's or a power's, its share of the nonland permanent cards. ``None`` where no
+    arm is read."""
+    arms = [arm for arm in link.takes if UNREAD not in arm]
+    sized = [arm for arm in arms if _arm_share(arm) is not None]
+    if not sized:
+        return None
+    if board is None or turn < 1:
+        return 0.0
+    land = float(_figure("stated", "hand_land_share", "value"))
+    total = 0.0
+    pooled = 0.0
+    held = 0.0
+    for kind, less, types in _GRAVES:
+        mean = bp.buried(f"{GRAVE}yours:{kind}", board, turn) - sum(
+            bp.buried(f"{GRAVE}yours:{one}", board, turn) for one in less
+        )
+        barred = frozenset({ck.CREATURE}) if less else frozenset()
+
+        def inside(
+            kinds: frozenset[str],
+            _value: int,
+            types: frozenset[str] = types,
+            barred: frozenset[str] = barred,
+        ) -> bool:
+            return bool(kinds & types) and not kinds & barred
+
+        part = ck.played(inside)
+        if "Instant" not in types:
+            pooled += mean
+            held += part
+        for arm in sized:
+            named = [w.removeprefix(TAKES_TYPES) for w in arm if TAKES_TYPES in w]
+            if len(named) == len(arm) == 1:
+                want = set(named[0].split("|"))
+                both = ck.played(
+                    lambda k, v, want=want, inside=inside: (
+                        inside(k, v) and bool(want & k)
+                    )
+                )
+                total += mean * both / part
+    for arm in sized:
+        if len(arm) > 1 or TAKES_TYPES not in arm[0]:
+            total += pooled * min(1.0, (_arm_share(arm) or 0.0) / (1 - land) / held)
+    return total
 
 
 def _by_chance(link: DrawLink) -> bool:
@@ -682,6 +831,20 @@ def _own_step(link: DrawLink) -> str:
     return own_turn_step(link)
 
 
+def _repeats(link: DrawLink, board: Board, stays: Stays) -> bool:
+    """Whether :func:`uses` counts a link again and again in one game: a
+    repeatable one that nothing holds back (:func:`held_back`) and that is used
+    neither on a face the card reaches by transforming nor on the card's own
+    leaving. Otherwise the turns of its profile are the turns its one use may
+    fall on."""
+    return bool(
+        not link.back_face
+        and not on_its_leaving(link, stays)
+        and link.repeatable
+        and not held_back(link, board)
+    )
+
+
 def uses(
     link: DrawLink,
     mana_value: float,
@@ -716,7 +879,7 @@ def uses(
             mana_value, board, "creature" if token else stays, token=token
         )
         return at_once.on_turns(link, board, gone)
-    repeatable = link.repeatable and not held_back(link, board)
+    repeatable = _repeats(link, board, stays)
     start = mana_value if link.hosted is None else max(mana_value, link.hosted)
     activated = link.delivery in ("activated", "loyalty")
     rate: float | None = None
@@ -937,8 +1100,23 @@ def _over_a_game(
     """:func:`link_draws` for one reading of a link that does not ride on
     cycling."""
     total = Cards()
+    before = 0.0
+    # a once-only use's turns are alternatives: no search came before it
+    again = _repeats(link, board, stays_as(card))
     for turn, count in _use_profile(link, card, board, note=note):
         got = link_cards(link, turn, deck=deck, note=note)
+        if _seeks(link):
+            # its costs are paid whatever the library holds
+            if not all(map(_takes_lands, link.takes)):
+                _note(note, SOUGHT_TAKE)
+            found = _sought(link, before, _library(board, turn)) or 0.0
+            if again:
+                before += count
+            part = got._replace(
+                gained=got.gained * found, filtered=got.filtered * found
+            )
+            total += part.times(count)
+            continue
         found = _found(link, board, turn, note=note)
         if link.route == "to_hand" and link.grave_kind and link.discard_when == "after":
             # a return, THEN a discard: the discard is made whatever was there. One
@@ -958,8 +1136,23 @@ def _found(link: DrawLink, board: Board, turn: int, *, note: Note = None) -> flo
     that had one (players wait for it: the owner's ruling G605; HIGH against such cards'
     own cast rate); any other return reads the share of the cards it asks for that were
     there at the end of the turn before (LOW: it reads no waiting)."""
+    asked = link.amount if isinstance(link.amount, int) and link.amount > 0 else 1
+    if _of_no_kind(link) or link.mills_first:
+        # row RK.1, the kind by what a deck plays; row RM.1, the ability's own mill
+        # first: the card was there the turn before, or is among the cards milled
+        _note(note, RETURNED_TAKE)
+        if link.grave_kind:
+            held = bp.buried_share(link.grave_kind, asked, board, turn - 1)
+        else:
+            mean = _buried_mean(link, board, turn - 1)
+            if mean is None:
+                return 0.0
+            held = bp.mean_share(mean, asked)
+        share = take_share(link) or 0.0
+        nth = range(1, asked + 1)
+        milled = sum(having.tail(link.mills_first, share, j) for j in nth) / asked
+        return 1 - (1 - held) * (1 - milled)
     if link.route == "to_hand" and link.grave_kind:
-        asked = link.amount if isinstance(link.amount, int) and link.amount > 0 else 1
         key = link.grave_kind if asked == 1 else f"{link.grave_kind}x{asked}"
         at_cast = bp.returns_at_the_cast_input()["kinds"].get(key)
         if (
@@ -1122,6 +1315,18 @@ MILLED_ROW = "MT.1"
 LOOKED_TAKE = "the quick pass's reading of a card kept from the cards looked at"
 _ELSEWHERE[LOOKED_TAKE] = QUICK
 LOOKED_ROW = "LK.1"
+#: Row SL.1: a search for a kind of card, by what a deck holds of it.
+SOUGHT_TAKE = "the quick pass's reading of a search for a kind of card"
+_ELSEWHERE[SOUGHT_TAKE] = QUICK
+SOUGHT_ROW = "SL.1"
+SOUGHT_KIND = (
+    "unsized: a search for a kind of card the deck's composition does not hold"
+)
+#: Rows RK.1 and RM.1: a return from your graveyard of a kind no file counts there, or
+#: after the same ability's own mill.
+RETURNED_TAKE = "the quick pass's reading of a return of a kind, or after its own mill"
+_ELSEWHERE[RETURNED_TAKE] = QUICK
+RETURNED_KIND = "unsized: a return of a kind of card no graveyard was counted by"
 MILLED_X = "unsized: a card taken from a counted number of milled cards"
 MILLED_KIND = "unsized: a kind of milled card the deck's composition does not hold"
 LOOKED_KIND = (

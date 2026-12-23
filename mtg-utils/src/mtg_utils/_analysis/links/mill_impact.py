@@ -57,6 +57,8 @@ from mtg_utils._analysis.links import quick_pass
 from mtg_utils._analysis.links.body_presence import buried
 from mtg_utils._analysis.links.cost_impact import own_count
 from mtg_utils._analysis.links.creature_body import GRAVE
+from mtg_utils._analysis.links.draw_impact import _arm_share
+from mtg_utils._analysis.links.having import tail
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     printed_value,
@@ -102,6 +104,8 @@ OPPONENT_DECIDES = "unsized: another player decides whether it happens"
 GRANTED = "unsized: a mill in an ability the card grants (its uses are not read)"
 
 # ── words: stated readings of a sized link ───────────────────────────────────────
+#: Row LR.1: the rest of a look goes to your graveyard.
+REST_OF_A_LOOK = "quick pass LR.1: the cards a look does not keep"
 #: A target player's mill read as an opponent's, one library (G255 (5)).
 TARGET_PLAYER = "stated: a target player read as an opponent (one library)"
 #: The conservative rule's once; the word names its reason.
@@ -164,12 +168,24 @@ def _printed_power(card: dict, link: MillLink) -> int | None:
     return int(power) if power.isdigit() else None
 
 
+def _kept(link: MillLink) -> float:
+    """Row LR.1: the cards a look keeps of those it looked at, the rest of which go to
+    your graveyard: as many as it may, where they are there (row LK.1's chance)."""
+    n = link.count or 0
+    if not link.keeps or not n:
+        return 0.0
+    most = range(1, min(link.keeps, n) + 1)
+    read = [got for arm in link.keeps_kind if (got := _arm_share(arm)) is not None]
+    share = min(1.0, sum(read)) if read else float(not link.keeps_kind)
+    return sum(tail(n, share, j) for j in most)
+
+
 def _amount(link: MillLink, card: dict, board: Board, turn: int) -> float:
     """The cards one use on own turn ``turn`` mills: its printed number, or the count
     it reads (row CM.1): itself one creature, its printed power, a graveyard's mean
     cards that turn (the named player's: one opponent's), your lands or creatures."""
     if link.count is not None:
-        return link.count
+        return link.count - _kept(link)
     row = quick_pass.row(COUNT_ROW)
     if link.counts == ITSELF:
         many = 1.0
@@ -223,6 +239,8 @@ def link_words(link: MillLink) -> frozenset[str]:
     out.update(f"{COUNTED_ONCE}: {why}" for why in link.unpriced)
     if link.count is None:
         out.add(COUNT_READ)
+    if link.keeps:
+        out.add(REST_OF_A_LOOK)
     return frozenset(out)
 
 
@@ -252,7 +270,7 @@ def link_status(link: MillLink, card: dict, board: Board) -> str:
     condition, no stated reading (:func:`link_words`), no input of its uses the
     life number's ``input_status`` calls stated; else STATED; a counted amount is the
     quick pass's (row CM.1)."""
-    if link.count is None:
+    if link.count is None or link.keeps:
         return QUICK
     if board.name != LIMITED.name or link.conditional or link_words(link):
         return STATED

@@ -36,6 +36,9 @@ NO_CREATURE = "it comes back as no creature: its worth is unread"
 #: "If you put an artifact onto the battlefield this way, put two counters on it."
 COUNTERS_IF = "counters if what is put there is of a kind: its share is unread"
 
+#: "Put up to one land card discarded this way onto the battlefield" (Mind Roots).
+DISCARDED_KIND = "how often a card just discarded is of that kind is uncounted"
+
 #: Every family's figure stands: the line is right as far as it is read (a floor), and
 #: only what the word names is missing.
 ALL = "*"
@@ -65,6 +68,13 @@ def _shape(unit: AbilityUnit) -> Opened | None:
     unless = any(getattr(n, "name", "") == "Unsupported unless clause" for n in nodes)
     if unless and "Draw" in tags and "OptionalEffectPerformed" in signals:
         return Opened(UNLESS)
+    if any(
+        tag_of(n) == "ChangeZone"
+        and getattr(n, "destination", None) == "Battlefield"
+        and getattr(getattr(n, "target", None), "caused_by", None) == "Discarded"
+        for n in nodes
+    ):
+        return Opened(DISCARDED_KIND, ("draw",))
     if any(
         tag_of(n) == "ChangeZone" and list_field(n, "conditional_enter_with_counters")
         for n in nodes

@@ -100,7 +100,17 @@ def of_spells(word: str) -> float:
     names = word.partition(":")[2]
     if set(names.split("|")) <= set(in_decks()["lands"]):
         return 0.0
-    return float(in_decks()["spells"].get(names, in_decks()["unplayed"]))
+    spells = in_decks()["spells"]
+    if names in spells:
+        return float(spells[names])
+    return min(
+        1.0,
+        sum(
+            float(spells.get(one, in_decks()["unplayed"]))
+            for one in names.split("|")
+            if one not in in_decks()["lands"]
+        ),
+    )
 
 
 def of_power(word: str) -> float:

@@ -658,12 +658,19 @@ def test_an_otherwise_put_on_top_is_a_tutor_to_the_top(board):
     "otherwise" arm a tutor to the top, one filtered card (the owner's ruling
     R14), optional and so unconditional (the owner's ruling of 2026-12-02),
     weighed by the rest of the condition: 0.95 x 0.70 + (1 - 0.70) x 0.25 x
-    0.95 = 0.7363 a cast, x 0.8372 = 0.6164 on limited."""
+    0.95 = 0.7363 a cast, x 0.8372 = 0.6164 on limited.
+
+    The search needs its card (row SL.1: an artifact, 0.0598 of the average
+    deck): that figure times the chance the library holds one, limited (27
+    cards) 0.616 x 0.811 = 0.500, Brawl (87) and Commander (86) 0.995 of it."""
     card = test_card("Loyal Inventor")
     top = [link for link in counted_links(card) if link.to_top]
     assert [link.branch[0].arm for link in top] == ["rest"]
     hand = (COND + (1 - COND) * QUARTER) * DELIVERED * _cast(3, board, "creature")
-    assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+    found = {"limited": 0.8107, "brawl": 0.9953, "commander": 0.995}[board.name]
+    read = {"limited": 0.5007, "brawl": 0.4791, "commander": 0.5019}[board.name]
+    assert cards_gained(card, board) == pytest.approx(read, rel=WITHIN)
+    assert read == pytest.approx(found * hand, abs=0.01)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)

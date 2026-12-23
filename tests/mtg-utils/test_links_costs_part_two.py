@@ -181,11 +181,14 @@ def _value(name: str, value: str, board: str) -> float:
         # Blood Speaker: "At the beginning of your upkeep, you may sacrifice this
         # creature. If you do, search your library for a Demon card ..." main:
         # 0.3039, 0.4121, 0.4039 (0.70 times once)
+        # Row SL.1: a Demon card is 0.0037 of the average deck, held by 26 library
+        # cards 0.093 of the time, by 86 0.276, by 85 0.273: 0.434 x 0.093 = 0.040,
+        # 0.394 x 0.276 = 0.109, 0.410 x 0.273 = 0.112
         (
             "Blood Speaker",
             "gained",
-            (0.4342, 0.3942, 0.4096),  # repinned: hold's level (slice H)
-        ),  # repinned: Brawl length 8.225 (slice L)
+            (0.0404, 0.1083, 0.1118),
+        ),  # read-tenth-A (SL.1)
         # Sanctum of Ugin: "Whenever you cast a colorless spell with mana value 7
         # or greater, you may sacrifice this land. If you do, search ..." main:
         # 0.5264 (0.70 times its repeating reading, under once on limited), 0.5803,
@@ -193,8 +196,8 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Sanctum of Ugin",
             "gained",
-            (0.7557, 0.8216, 0.8460),
-        ),  # repinned: Brawl length 8.225 (slice L)
+            (0.0, 0.0, 0.0),
+        ),  # read-tenth-A (SL.1): a colorless creature card is a kind nothing reads
         # Eden, Seat of the Sanctum: "{5}, {T}: Mill two cards. Then you may
         # sacrifice this land. When you do, return another target permanent card
         # from your graveyard to your hand." main: 0.2061, 0.3742, 0.4940 (0.70
@@ -204,8 +207,8 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Eden, Seat of the Sanctum",
             "gained",
-            (0.6353, 0.6843, 0.7920),
-        ),  # its own line mills first: read as always there
+            (0.6303, 0.6774, 0.7852),
+        ),  # read-tenth-A (RM.1): there the turn before, or among the two milled
         # Servant of the Stinger: "Whenever this creature deals combat damage to a
         # player, if you've committed a crime this turn, you may sacrifice this
         # creature. If you do, search your library for a card ..." keeps its
