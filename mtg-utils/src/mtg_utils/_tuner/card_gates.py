@@ -30,6 +30,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_typed_nodes,
     list_field,
     static_affected,
+    static_mode_field,
     static_mode_tag,
     tag_of,
     trigger_def_event,
@@ -678,7 +679,7 @@ def _unit_gates(card: Mapping) -> _UnitGates:
                 # effects over your permanents (:func:`_ability_gate_words`);
                 # one no gate holds is something to activate whatever the deck.
                 # One phase couldn't parse (``Unimplemented``) says nothing
-                # either way: Forge Anew's instant-speed equip (2026-11-02).
+                # either way.
                 if unit.effects and all(
                     tag_of(c.node) == "Unimplemented" for c in unit.effects
                 ):
@@ -737,6 +738,14 @@ def _unit_gates(card: Mapping) -> _UnitGates:
                 for n in iter_typed_nodes(getattr(unit.node, "mode", None)):
                     if tag_of(n) == "Typed":
                         mode_words |= _gate_words(n)
+                # Equip is an activated ability of Equipment cards (CR 702.6a):
+                # a static that lets you activate it as an instant (Forge Anew,
+                # Leonin Shikari) waits on the deck's Equipment.
+                if (
+                    static_mode_tag(unit.node) == "ActivateAsInstant"
+                    and tag_of(static_mode_field(unit.node, "keyword")) == "Equip"
+                ):
+                    mode_words.add("equipment")
                 # A type the static grants feeds a gate on it: Ygra, Eater of
                 # All makes other creatures Food.
                 for mod in getattr(unit.node, "modifications", None) or ():

@@ -6046,18 +6046,23 @@ def test_a_dropped_adds_cut_takes_the_next_fueled_add():
 
 
 def test_a_return_of_your_gear_waits_on_the_decks_gear():
-    """Forge Anew's "return target Equipment card from your graveyard" (its
-    instant-speed equip unparsed) is dead in a deck with no Equipment —
-    Snake Umbra's slot in Virtue and Valor went to it (2026-11-02)."""
+    """Forge Anew's "return target Equipment card from your graveyard" and its
+    instant-speed equip (CR 702.6a: an ability of Equipment cards) are dead in
+    a deck with no Equipment — Snake Umbra's slot in Virtue and Valor went to
+    it (2026-11-02)."""
     from collections import Counter
 
-    from mtg_utils._tuner.swaps import dead_payoff
+    from mtg_utils._tuner.swaps import dead_payoff, gated_without_feed
 
     forge = test_card("Forge Anew")
     auras = Counter({"creature": 30, "aura": 20})
     gear = Counter({"creature": 30, "equipment": 10})
     assert dead_payoff(forge, Counter(), Counter(), auras)
     assert not dead_payoff(forge, Counter(), Counter(), gear)
+    # The instant-speed equip alone, on a creature.
+    shikari = test_card("Leonin Shikari")
+    assert gated_without_feed(shikari, Counter(), auras)
+    assert not gated_without_feed(shikari, Counter(), gear)
 
 
 def test_an_event_themes_page_is_reordered_within_its_kinds():
