@@ -230,8 +230,10 @@ def test_the_third_level_asks_two_levels_and_your_turn():
     always = replace(link, conditional=False, condition="", unpriced=())
     full = bi.link_boosted(always, card, LIMITED)
     got = bi.link_boosted(link, card, LIMITED)
-    # level 3 as counted (.004 .09 .18 .24 on turns 3, 5, 7, 9), half of each round
-    assert 0.75 <= got.value <= 1.0
+    # level 3 as counted (.004 .09 .18 .24 on turns 3, 5, 7, 9), half of each round;
+    # a Class still out five turns on .86 of the time where a one-drop is .50 (1.6 to
+    # 2.1 times .85 by the turn it is cast)
+    assert 1.35 <= got.value <= 1.8
     assert got.value < 0.25 * full.value
     # one of your creatures wears the Sword, not all of them
     every = replace(always, narrowed=())

@@ -119,7 +119,8 @@ def test_a_class_level_on_your_own_turn_is_counted_not_guessed():
     assert held is not None
     assert held(3) < 0.02
     assert 0.15 < held(7) < 0.22
-    assert 0.75 < boost_impact.link_boosted(level, card, LIMITED).value < 1.0
+    # .85 at a one-drop's stay, 1.6 to 2.1 times that at a Class's own
+    assert 1.35 < boost_impact.link_boosted(level, card, LIMITED).value < 1.8
 
 
 #: "a Hero, Equipment, or Vehicle card from among them" is one card of the seven,
