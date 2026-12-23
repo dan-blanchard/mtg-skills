@@ -33,8 +33,7 @@ from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import cast_when, waking
-from mtg_utils._analysis.links import five_colours
+from mtg_utils._analysis.links import cast_when, five_colours, waking
 from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import new_shape as ns
 from mtg_utils._analysis.links import quick_pass as qp
