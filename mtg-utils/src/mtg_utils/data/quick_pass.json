@@ -4072,22 +4072,6 @@
    "example": "Make Your Own Luck"
   },
   {
-   "id": "R2D.G5.c1",
-   "word": "draw_impact.THIS_TURNS",
-   "family": "draw",
-   "formula": "a return of a card put into your graveyard this turn: how often a creature of yours died on a turn",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "the reading as it stands"
-   },
-   "status": "quick pass",
-   "direction": "low",
-   "why": "'return target permanent card in your graveyard that was put there this turn' (Samwise the Stouthearted, Night Nurse): the counted chance that a creature of yours died on the own turn the card arrives (board_counts.json, died: .11 on turn 5, .16 on turn 7), never the graveyard's whole stock. LOW: both cards have flash and wait for a trade, and a permanent put there another way, a discard, a mill, is uncounted",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Night Nurse, Healer of Heroes"
-  },
-  {
    "id": "R2N.G4.c1",
    "word": "arrivals_impact._of_a_kind",
    "family": "enters",
