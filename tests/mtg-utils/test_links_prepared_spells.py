@@ -51,9 +51,10 @@ def _casts(name: str, board: im.Board) -> float:
         # enters prepared, and an activation prepares it again
         (LLUWEN, im.LIMITED, 1.44),
         (LLUWEN, im.BRAWL, 1.14),
-        # at your upkeep, if: once at most (0.84), at 0.7
-        (RESEARCHER, im.LIMITED, 0.59),
-        (RESEARCHER, im.BRAWL, 0.46),
+        # its 1.48 upkeeps, each at the counted share of graveyards with three creature
+        # cards (row R2D.G9.c1: .07, .31, .57 at own turns 6, 8, 10), .26 over them
+        (RESEARCHER, im.LIMITED, 0.38),
+        (RESEARCHER, im.BRAWL, 0.35),
         # each upkeep it isn't prepared: its own upkeeps out, no condition
         (STINGERQUILL, im.LIMITED, 2.53),
         (STINGERQUILL, im.BRAWL, 2.22),

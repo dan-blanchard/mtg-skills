@@ -441,6 +441,7 @@ def link_cards(
     deck: DrawDeck | None = None,
     note: Note = None,
     lost: float | None = None,
+    seen: float | None = None,
 ) -> Cards:
     """The cards one use of ``link`` on your own turn ``turn`` moves, before
     the share of uses that deliver them (:func:`delivered_share`): by route,
@@ -450,7 +451,8 @@ def link_cards(
     the measured share cracked (``token_cracked``) times its crack
     (``crack``); a selection its filtered cards only. Cards the same use takes from your
     hand, and those it filters, beside them. ``lost``: how often a loss under a
-    condition is made, where a count answers it (:func:`_made`)."""
+    condition is made, where a count answers it (:func:`_made`). ``seen``: the cards a
+    counted scry, surveil or look sees (:func:`_seen`)."""
     if link.repeats_event:
         link = _past_the_event(link)
     filtered = float(link.filters or 0)
@@ -484,6 +486,9 @@ def link_cards(
     if link.hand and not link.discarded_later and not made_good:
         taken += _given_up(link, turn, note)
     if link.route == "select":
+        if seen is not None:
+            _note(note, SEEN_COUNTED)
+            filtered += seen
         return Cards(taken=taken, filtered=filtered)
     if link.route == "token":
         made = _amount(link, turn, note)
@@ -502,6 +507,8 @@ def link_cards(
         gained = float(_figure("stated", "play_off_the_top", "value"))
     elif link.route == "play":
         gained = _amount(link, turn, note) * _window_share(link, note)
+        if link.takes:
+            gained *= _one_seen(link, turn, seen, note)
         if link.spent_least:
             gained *= _costs_at_least(link.spent_least)
         if link.from_zone == "Graveyard":
@@ -519,6 +526,12 @@ def link_cards(
         gained = _amount(link, turn, note)
     if link.their_hand_empty:
         gained *= _empty_handed(turn)
+    if link.top_is:
+        # row R2D.G2.c1: the card on top is one of the kind as often as a deck's are
+        _note(note, TOP_KIND)
+        there = ck.off_the_top(link.top_is) * qp.factor(qp.row(TOP_ROW))
+        gained *= there
+        filtered += (1 - there) * link.buries
     if link.discarded_later:
         # the hand drawn is discarded at the next end step (Memory Jar): this
         # turn's cards only, read as an impulse this turn (the hand set aside
@@ -902,6 +915,34 @@ def _held(
     return sum(share for n, share in spread if n >= least)
 
 
+def _one_seen(link: DrawLink, turn: int, seen: float | None, note: Note) -> float:
+    """Row R2D.G4.c1: the chance that the cards looked at hold one that may be exiled
+    and cast ("You may exile a nonland card from among them"): its kind's share of a
+    deck, a narrowing nobody counts at the condition value (:func:`_narrowed`)."""
+    _note(note, ONE_OF_THE_LOOK)
+    n = link.looked if link.looked is not None else round(seen or 0)
+    share = sum(_narrowed(a, turn, note) * (_arm_share(a) or 0.0) for a in link.takes)
+    return having.tail(n, min(1.0, share), 1) * qp.factor(qp.row(ONE_SEEN_ROW))
+
+
+def _seen(link: DrawLink, card: dict, board: Board, turn: int) -> float | None:
+    """Row R2D.G1.c1: how many cards a counted scry, surveil or look sees on own turn
+    ``turn`` ("where X is the number of artifacts you control"): the mean of what it
+    counts (``how_many.levels_of``), the times it is counted; ``None`` for any other
+    link."""
+    if link.looks_at is None:
+        return None
+    key, times = link.looks_at
+    stays = stays_as(card)
+    itself = bool(stays) and any(
+        _counts_itself(key, tree) for tree in trees_for(card) if tree.name == link.card
+    )
+    out = stays == ck.CREATURE.lower()
+    spread = how_many.levels_of(key, card, board, turn, out=out, itself=itself)
+    mean = sum(n * share for n, share in spread)
+    return mean * times * qp.factor(qp.row(SEEN_ROW))
+
+
 def _made(link: DrawLink, card: dict, board: Board, turn: int) -> float | None:
     """How often a loss "unless you have N of a kind" is made on own turn ``turn``;
     ``None`` where no count answers (the one condition value is read)."""
@@ -955,14 +996,14 @@ def delivered_share(link: DrawLink, *, note: Note = None) -> float:
         # cards a turn are what it plays
         _note(note, "delivered_share")
         share = float(_figure("delivered_share", "value"))
-    gated = link.conditional and not link.spent_least
+    gated = link.conditional and not link.spent_least and not link.top_is
     if link.their_hand_empty:
         # read at how often a hand is empty (row R2.3), its only condition
         return share
     if link.threshold and (taken(link.branch) is not None or not link.branch):
         # read a turn at a time (:func:`_met`), its one condition
         gated = False
-    elif taken(link.branch) is not None:
+    elif taken(link.branch) is not None and not link.top_is:
         gated = True
     if gated or link.opponent_decides:
         share *= _condition(note)
@@ -1297,7 +1338,8 @@ def _over_a_game(
     for turn, used in _use_profile(link, card, board, note=note):
         count = used * _met(link, card, board, turn, note)
         lost = _made(link, card, board, turn)
-        got = link_cards(link, turn, deck=deck, note=note, lost=lost)
+        seen = _seen(link, card, board, turn)
+        got = link_cards(link, turn, deck=deck, note=note, lost=lost, seen=seen)
         if _seeks(link):
             # its costs are paid whatever the library holds
             apart = _sought_apart(link)
@@ -1503,12 +1545,16 @@ def cards_gained(card: dict, board: Board, *, deck: DrawDeck | None = None) -> f
 FOR_EVERYONE = "quick pass EV.1: the opponents draw as many as you"
 
 
+#: ``DrawLink.also`` of "You and target opponent each draw two cards".
+ONE_OPPONENT = "opponent"
+
+
 def for_everyone(link: DrawLink) -> bool:
     """Whether every player draws by the link ("each player draws a card", "that player
     draws a card" on every player's upkeep; CR 121.1). A draw handed to a permanent is
     not one: its controller alone draws, whoever that is."""
     return (
-        link.whose == "each"
+        (link.whose == "each" or link.also == ONE_OPPONENT)
         and link.route == "draw"
         and not link.delivery.startswith("granted")
     )
@@ -1539,6 +1585,17 @@ def theirs_gained(
             return link.unit in lines and link.whose == "each"
 
         total += draw_impact(card, board, accepts=read)[0] * players
+
+    def with_you(link: DrawLink) -> bool:
+        return for_everyone(link) and link.whose != "each"
+
+    if any(accepts is None or accepts(one) for one in card_draw_links(card)):
+        # "You and target opponent each draw": the one opponent's half
+        total += draw_impact(
+            card,
+            board,
+            accepts=lambda one: with_you(one) and (accepts is None or accepts(one)),
+        )[0]
     return total * qp.factor(row)
 
 
@@ -1583,6 +1640,18 @@ MILLED_ROW = "MT.1"
 LOOKED_TAKE = "the quick pass's reading of a card kept from the cards looked at"
 _ELSEWHERE[LOOKED_TAKE] = QUICK
 LOOKED_ROW = "LK.1"
+#: Row R2D.G1.c1: a scry, a surveil or a look at a counted number of cards.
+SEEN_COUNTED = "the quick pass's reading of a counted scry, surveil or look"
+_ELSEWHERE[SEEN_COUNTED] = QUICK
+SEEN_ROW = "R2D.G1.c1"
+#: Row R2D.G2.c1: a card put into your hand where the card on top is of a kind.
+TOP_KIND = "the quick pass's reading of what the card on top of your library is"
+_ELSEWHERE[TOP_KIND] = QUICK
+TOP_ROW = "R2D.G2.c1"
+#: Row R2D.G4.c1: a card exiled from the cards looked at, that you may cast.
+ONE_OF_THE_LOOK = "the quick pass's reading of a card exiled from the cards looked at"
+_ELSEWHERE[ONE_OF_THE_LOOK] = QUICK
+ONE_SEEN_ROW = "R2D.G4.c1"
 #: Row SL.1: a search for a kind of card, by what a deck holds of it.
 SOUGHT_TAKE = "the quick pass's reading of a search for a kind of card"
 _ELSEWHERE[SOUGHT_TAKE] = QUICK

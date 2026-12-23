@@ -512,6 +512,14 @@ class EnterLink:
     #: Whether the card it finds is asked by this card's OWN name ("a card named
     #: Magitek Infantry" on itself; CR 201.2a): another copy of the card.
     own_name: bool = False
+    #: The Class level its trigger waits for ("When this Class becomes level 3"; CR
+    #: 717.2), 0 for none.
+    class_level: int = 0
+    #: For a look at the top cards of a library, how many it looks at; 0 for none.
+    looks: int = 0
+    #: What else it may take beside its card types, as narrowing tokens ("target
+    #: creature or Vehicle card": ``Subtype:Vehicle``).
+    beside: tuple[str, ...] = ()
     #: Whether its attack trigger asks that the Mount is saddled ("attacks while
     #: saddled", CR 702.171b): the counted share of a Mount's attacks that are.
     saddled: bool = False
@@ -1279,6 +1287,17 @@ def _own_name(read: _Read, found: _Found) -> bool:
     )
 
 
+def _beside(found: _Found) -> tuple[str, ...]:
+    """:attr:`EnterLink.beside`: the arms of the filter that name one subtype alone
+    ("creature or Vehicle card"), beside an arm that names card types."""
+    arms = or_arms(found.filt)
+    alone = [arm for arm in arms if not filter_core_types(arm)]
+    kinds = [tuple(filter_subtypes(arm)) for arm in alone]
+    if len(alone) == len(arms) or any(len(kind) != 1 for kind in kinds):
+        return ()
+    return tuple(f"Subtype:{kind[0]}" for kind in kinds)
+
+
 def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
     step = steps[at]
     node = step.node
@@ -1339,6 +1358,11 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         narrowed=() if found.named_by == "self" else _narrowed(read, node, found),
         own_bound=_own_bound(read, found),
         own_name=_own_name(read, found),
+        class_level=int(
+            getattr(getattr(read.trigger, "constraint", None), "level", None) or 0
+        ),
+        looks=(_fixed_count(getattr(node, "count", None)) or 0) if tag == "Dig" else 0,
+        beside=_beside(found) if types else (),
         saddled=_SADDLED
         in filter_predicates(getattr(read.trigger, "valid_card", None)),
         count=count,

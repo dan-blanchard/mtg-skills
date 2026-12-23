@@ -38,7 +38,9 @@ from typing import TYPE_CHECKING, Any
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import effect_events as ee
+from mtg_utils._analysis.links import having
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.bodies import _event_asked
 from mtg_utils._analysis.links.boost_impact import event_uses
 from mtg_utils._analysis.links.boosts import (
     NO_ROW,
@@ -64,7 +66,11 @@ from mtg_utils._analysis.links.impact import (
 from mtg_utils._analysis.links.life_impact import reading, uses
 from mtg_utils._analysis.links.opened import prepares, rare_prepare
 from mtg_utils._analysis.links.taps import _stated_condition
-from mtg_utils._card_ir.crosswalk.reads import says_not_prepared
+from mtg_utils._card_ir.crosswalk.reads import (
+    effect_wrapper_field,
+    says_not_prepared,
+    tag_of,
+)
 from mtg_utils._card_ir.trees import (
     phase_records_for,
     seed_records,
@@ -73,6 +79,8 @@ from mtg_utils._card_ir.trees import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 Table = tuple[tuple[float, ...], ...]
@@ -84,6 +92,8 @@ PREPARED_PART = "the prepared spell"
 #: The layout of a preparation card, and the quick pass's row of its spell.
 PREPARE = "prepare"
 PREPARED = "PS.1"
+#: What the preparing line asks, by the counted cards of your graveyard.
+PREPARED_ROW = "R2D.G9.c1"
 #: ``boosts._event_facts``' row of a second card drawn in a turn.
 
 
@@ -262,11 +272,63 @@ def _at_each_event(
     return tuple(sorted(out.items()))
 
 
+def _given_up(unit: AbilityUnit) -> int:
+    """How many cards of your graveyard the line exiles before it prepares the card
+    ("you may exile eight cards from your graveyard. If you do, ..."), 0 for none."""
+    for earlier in unit.effects:
+        node = earlier.node
+        if tag_of(node) == "BecomePrepared":
+            break
+        zones = (getattr(node, "origin", None), getattr(node, "destination", None))
+        if tag_of(node) == "ChangeZone" and zones == ("Graveyard", "Exile"):
+            most = effect_wrapper_field(unit.node, node, "multi_target")
+            return int(getattr(most, "min", None) or 0)
+    return 0
+
+
+def _counted_share(unit: AbilityUnit, node: object) -> Callable[[int], float] | None:
+    """How often what the line asks before it prepares the card is there, by own turn:
+    three creature cards in your graveyard, or the eight cards of it the line gives
+    up; ``None`` where no file counts it (row R2D.G9.c1)."""
+    if cards := _given_up(unit):
+        asked = (f"{having.GRAVEYARD}yours:all", cards, False)
+    else:
+        asked = _event_asked(effect_wrapper_field(unit.node, node, "condition"))
+    if asked is None:
+        return None
+    key, least, _others = asked
+    if key == having.BURIED:
+        return lambda turn: sum(n for k, n in having.buried(turn) if k >= least)
+    if key.startswith(having.GRAVEYARD):
+        if having.buried_at_least(key, least, 1) is None:
+            return None
+        return lambda turn: having.buried_at_least(key, least, turn) or 0.0
+    return None
+
+
+def _as_often(
+    used: tuple[tuple[int, float], ...],
+    there: Callable[[int], float],
+    *,
+    stock: bool,
+) -> tuple[tuple[int, float], ...]:
+    """``used`` at the counted share of its turns; a line that gives the cards up
+    (``stock``) finds them again no more often than they come to be there."""
+    held, out, done = qp.factor(qp.row(PREPARED_ROW)), [], 0.0
+    for turn, count in used:
+        made = count * there(turn) * held
+        made = min(made, max(0.0, there(turn) - done)) if stock else made
+        done += made
+        out.append((turn, made))
+    return tuple(out)
+
+
 def _prepared(card: dict, board: Board) -> tuple[FaceRead, ...]:
     """A preparation card a line of its own prepares: the permanent, and its spell on
     the turns the line prepares it, once your lands pay for both; empty for one that
     only enters prepared. A line under a condition prepares it once at most, at the
-    board's one condition value, but the card not being prepared is no condition
+    board's one condition value (one a file counts by turn, :func:`_counted_share`: as
+    often as it holds), but the card not being prepared is no condition
     (``reads.says_not_prepared``); an event a file counts goes off at its counted
     rate; a line past the second of a turn leaves the spell out. What waits for the
     lands is one spell: no more casts on that turn than copies cast (CR 723.3a).
@@ -314,8 +376,11 @@ def _prepared(card: dict, board: Board) -> tuple[FaceRead, ...]:
             if event is None
             else _at_each_event(event, value, board, stays)
         )
+        there = _counted_share(unit, node)
+        if there is not None:
+            used = _as_often(used, there, stock=_given_up(unit) > 0)
         held = 1.0
-        if gated:
+        if gated and there is None:
             total = sum(count for _turn, count in used)
             held = board.conditional * (min(1, seen / total) if total else 0)
         for turn, count in used:

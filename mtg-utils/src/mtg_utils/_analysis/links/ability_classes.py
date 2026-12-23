@@ -936,6 +936,12 @@ def ledger_kinds(card: dict, a: Ability) -> frozenset[str]:
     )
 
 
+#: The effects of a line that sets cards aside for a later line of its card ("search
+#: your library for ... cards, exile them", "put a card exiled with this Saga into its
+#: owner's hand").
+_SET_ASIDE = frozenset({"ChangeZone/Exile", "SearchLibrary"})
+
+
 def _silent(
     u: dict, face_units: list[dict], kinds: tuple[str, ...] = ()
 ) -> tuple[str, ...]:
@@ -962,6 +968,17 @@ def _silent(
     if any(lk["verb"] == "HideawayConceal" for o in others for lk in o["links"]):
         # the hideaway's own link counts the play this line makes (CR 607.2a)
         names = [name for name in names if name != "CastFromZone"]
+    if any(o["face"] != u["face"] and o["links"] for o in others):
+        # the prepared spell's own face counts it, as the line alone is (N14)
+        names = [name for name in names if name != "BecomePrepared"]
+    if any(
+        o["face"] == u["face"]
+        and "ExiledBySource" in o["deep"]
+        and any(lk["family"] == "draw" and lk["state"] == "sized" for lk in o["links"])
+        for o in others
+    ):
+        # what the line sets aside is counted where another line hands it out
+        names = [name for name in names if name not in _SET_ASIDE]
     spent = energy if "GainEnergy" in names else counters
     out = answers.unanswered(names, u["links"], spent=spent)
     # the line's learned kinds answer what they are made of (G568)

@@ -100,6 +100,7 @@ from ``data/graveyard_supply.json``, ``data/body_presence.json``,
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
@@ -561,6 +562,10 @@ def _read(
     cy, co = _count(y, link), _count(o, link)
     wy, wo = average_worth(_mix(y, bound), turn), average_worth(_mix(o, bound), turn)
     if side == _YOURS:
+        if link.beside:  # a card of the other kind, where no creature card is
+            kind = replace(link, types=(), narrowed=link.beside, creature=False)
+            other = _kind_there(kind, y)
+            py = 1 - (1 - py) * (1 - min(1.0, other))
         return _Graveyard(py, cy, wy)
     if side == _ONE:
         return _Graveyard(po, co, wo)
@@ -747,11 +752,29 @@ def use_plan(link: EnterLink, card: dict, board: Board) -> _Repeat:
         _as_life(read), printed_value(card), board, stays_as(card), note=noted.append
     )
     side = _YOURS if each_player_puts(link) else _ZONE_SIDES[link.zone_whose]
+    if link.class_level:
+        profile = _by_level(link, profile, board)
     # the reading the ceiling took counts once where the conservative rule
     # still holds it back (``life_impact.uses``)
     once = bool(held_back(_as_life(read), board))
     return _Repeat(
         read, once, profile, tuple(dict.fromkeys(noted)), side, _moment(link)
+    )
+
+
+def _by_level(
+    link: EnterLink, profile: tuple[tuple[int, float], ...], board: Board
+) -> tuple[tuple[int, float], ...]:
+    """Row R2N.G9.c1: a Class's level after its first is bought, one at a time, on a
+    later turn (CR 717.2a): a turn later for each, at the condition value for each (its
+    mana, nobody counts how often it is paid), in the games that last that long."""
+    steps = link.class_level - 1
+    paid = board.conditional**steps * qp.factor(qp.row(LEVEL_ROW))
+    last = len(board.reaches) - 1
+    return tuple(
+        (turn + steps, count * paid * board.reaches[turn + steps] / board.reaches[turn])
+        for turn, count in profile
+        if turn + steps <= last
     )
 
 
@@ -1374,9 +1397,121 @@ def quick_reading(link: EnterLink, card: dict, board: Board) -> LinkArrived | No
         got = _opening_hand(link, board)
     elif formula == NONCREATURE_SUPPLY and _noncreature_reads(link):
         got = _noncreature(link, card, board)
+    if got is None:
+        got, row = _of_a_kind(link, card, board), qp.row(KIND_ROW)
     if got is None or not any(got.events):
         return None
+    if link.class_level:
+        got = got._replace(marks=(*got.marks, str(qp.row(LEVEL_ROW)["mark"])))
     return _as_quick(got, row)
+
+
+# ── a kind of card, by what a deck holds of it (row R2N.G4.c1) ─────────────────
+
+KIND_ROW, LEVEL_ROW = "R2N.G4.c1", "R2N.G9.c1"
+_EVERY_PERMANENT: frozenset[str] = _NONCREATURE_TYPES | {_CREATURE}
+_ENERGY = "energy"
+
+
+def _kind_share(link: EnterLink) -> tuple[float, float] | None:
+    """The share of a deck's creature cards, and of its other nonland permanent cards,
+    that ``link`` may take: its card types (``data/card_kinds.json``), a subtype by the
+    decks of the sets that play it (``data/kinds_in_decks.json``: a creature card where
+    the link's card can be one, else one of the others); ``None`` for a term neither
+    file holds. A mana value equal to the X it pays asks no more than that mana."""
+    rest = ck.played(lambda has, _mv: has <= _EVERY_PERMANENT and _CREATURE not in has)
+    whole = ck.played(lambda has, _mv: _CREATURE in has)
+    asked = [t for t in link.narrowed if t not in _NO_NARROWING]
+    asked = [t for t in asked if t != f"{_MV}:EQ:{_X}"]
+    if set(asked) == _NOT_A_CREATURE - _NO_NARROWING and not link.types:
+        return 0.0, 1.0
+    if not asked and link.types and set(link.types) <= _EVERY_PERMANENT:
+        types = frozenset(link.types)
+        both = ck.played(lambda has, _mv: _CREATURE in has and bool(has & types))
+        other = ck.played(lambda has, _mv: _CREATURE not in has and bool(has & types))
+        return both / whole, other / rest
+    names = [
+        arm.removeprefix("Subtype:")
+        for token in asked
+        for arm in token.removeprefix(f"{_EITHER}:").split("|")
+        if arm.startswith("Subtype:")
+    ]
+    if len(asked) != 1 or not names:
+        return None
+    if len(names) != len(asked[0].split("|")):
+        return None
+    share = ck.of_spells("kinds:" + "|".join(names))
+    if link.creature:
+        return share / (whole + rest), share / (whole + rest)
+    return 0.0, min(1.0, share / rest)
+
+
+def _kind_there(link: EnterLink, cell: Mapping[str, Any]) -> float:
+    """The cards of the kind a graveyard holds in one ``cell`` of the supply: its
+    creature cards and its other nonland permanent cards, each by :func:`_kind_share`;
+    0 for a kind neither file holds."""
+    shares = _kind_share(link)
+    if shares is None:
+        return 0.0
+    creatures = float(cell[_MEAN])
+    others = max(0.0, float(cell[_NONLAND_PERMANENT][_MEAN]) - creatures)
+    return creatures * shares[0] + others * shares[1]
+
+
+def _of_a_kind(link: EnterLink, card: dict, board: Board) -> LinkArrived | None:
+    """A put of a card of a kind: its uses by the shared machinery, each finding one as
+    often as the zone holds it, from your graveyard never more over the game than it
+    comes to hold; from your library the chance the cards left, or those it looks at,
+    hold one; from your hand the cards in it. The mana an X asks is the kind's mean mana
+    value. Events only; ``None`` for another player's zone and a kind nobody counts."""
+    shares = _kind_share(link)
+    if (
+        shares is None
+        or link.zone_whose != _YOURS
+        or (link.unpriced and link.repeatable)
+        or link.named_by in _WATCHED_BY
+        or (link.verb == "Dig" and not link.looks)  # a look nobody fixes the depth of
+    ):
+        return None
+    from mtg_utils._analysis.links import draw_impact as di
+
+    if link.x:
+        value = round(ck.mean_value(lambda has, _mv: "Enchantment" in has))
+        link = replace(link, mana_in=link.mana_in - link.x + value, x=0)
+    plan = use_plan(link, card, board)
+    creatures = ck.played(lambda has, _mv: _CREATURE in has)
+    rest = ck.played(lambda has, _mv: has <= _EVERY_PERMANENT and _CREATURE not in has)
+    in_deck = shares[0] * creatures + shares[1] * rest
+    a_card = (1 - ck.off_the_top((ck.LAND,))) * in_deck
+    cards = 0.0
+    for turn, count in plan.profile:
+        if link.from_zone == "graveyard":
+            there = _kind_there(link, supply_cell(_YOURS, turn, plan.moment))
+            each = 1 - math.exp(-there)  # at least one, of a mean of so few
+            if link.count in _EVERY and not any(_X in t for t in link.narrowed):
+                each = there
+            elif _per_use(link) > 1:
+                each = min(_per_use(link), there)
+            cards += min(count * each, max(0.0, there - cards))
+        elif link.looks:
+            cards += count * link.looks * a_card
+        elif link.from_zone == "library":
+            n = di._library(board, turn)  # noqa: SLF001
+            left = having.tail(n, a_card, int(cards) + 1)
+            cards += count * left
+        elif link.from_zone == "hand":
+            held = di._hand_at(turn)  # noqa: SLF001
+            cards += count * min(1.0, held * a_card)
+        else:
+            return None
+    used: list[str] = []
+    cards *= chance(_as_life(plan.read), note=used.append) * qp.factor(qp.row(KIND_ROW))
+    if _ENERGY in link.unpriced and any(_X in term for term in link.narrowed):
+        cards *= board.conditional  # a mana value its few energy counters hold to
+    marks = (EVENTS_ONLY, *((ONCE,) if plan.once else ()))
+    return LinkArrived(
+        _put(link, cards), "", "", marks, _chance_inputs(link, board, used)
+    )
 
 
 # ── a card ─────────────────────────────────────────────────────────────────────

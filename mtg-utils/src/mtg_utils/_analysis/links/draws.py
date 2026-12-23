@@ -68,6 +68,7 @@ from mtg_utils._analysis.links.outcomes import (
 )
 from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.reads import (
+    BASIC_LAND_TYPE_COLORS,
     OPPONENT_CHOOSERS,
     SEARCH_COUNT_CAP,
     WAITS_NTH,
@@ -763,6 +764,16 @@ class DrawLink:
     #: there are three or more Lesson cards in your graveyard"): what it counts, as the
     #: boards count it (``""`` where no file answers), and how many it asks.
     threshold: tuple[str, int] | None = None
+    #: For a selection of a counted number of cards ("surveil X, where X is the number
+    #: of artifacts you control"): what is counted, as the boards count it, and how
+    #: many a time; ``None`` for a fixed number, and where no file answers.
+    looks_at: tuple[str, int] | None = None
+    #: For a gain whose one condition is what the card on top of your library is ("look
+    #: at the top card. If it's a creature card, put it into your hand"): the card types
+    #: it asks (:func:`_top_asked`); and whether that card may go to your graveyard
+    #: where it is none of them.
+    top_is: tuple[str, ...] = ()
+    buries: bool = False
     #: For a gain in place of a discard an opponent could not make ("each opponent
     #: discards a card. For each opponent who can't, you draw a card"): it asks that
     #: their hand is empty.
@@ -1670,6 +1681,7 @@ def _base(
         "mode": step.mode if step.mode is not None else read.mode,
         "branch": step.branch,
         "threshold": _the_one_threshold(read, node),
+        **_off_the_top(read, node, route),
     }
 
 
@@ -1682,8 +1694,11 @@ _OF_A_KIND = frozenset(
         "GraveyardSize",
         "ZoneCardCount",
         "DistinctCardTypes",
+        "BasicLandTypeCount",
     }
 )
+#: The basic land types there are (CR 305.6): "five" of them is all of them.
+_BASIC_TYPES = len(BASIC_LAND_TYPE_COLORS)
 #: From how many a condition "asks several" (G3 of the plan's words).
 _SEVERAL = 3
 
@@ -1696,15 +1711,141 @@ def _threshold(asked: object, comparator: str = "GE") -> tuple[str, int] | None:
 
     said = getattr(asked, "lhs", None)
     least = getattr(getattr(asked, "rhs", None), "value", None)
+    tag = tag_of(getattr(said, "qty", None))
+    how = str(getattr(asked, "comparator", ""))
+    if tag == "BasicLandTypeCount" and least == _BASIC_TYPES and how == "EQ":
+        how = "GE"  # there are no more than all of them
     if (
-        tag_of(getattr(said, "qty", None)) not in _OF_A_KIND
-        or str(getattr(asked, "comparator", "")) != comparator
+        tag not in _OF_A_KIND
+        or how != comparator
         or not isinstance(least, int)
         or least < _SEVERAL
     ):
         return None
+    if tag == "BasicLandTypeCount":
+        from mtg_utils._analysis.links.how_many import LAND_NAMES
+
+        # as many types as your lands have names: the nearest count a file holds
+        return (LAND_NAMES, least)
     key, times = _count_key(said)
     return (key if times == 1 else "", least)
+
+
+#: What puts a wanted card on top of your library before a line looks at it.
+_SELECTS = frozenset({"Scry", "Surveil"})
+
+
+def _top_asked(read: _Read, node: object) -> tuple[str, ...]:
+    """:attr:`DrawLink.top_is`: the types the one condition of an instruction asks of
+    the card on top of your library, its own or that of the reveal before it. ``()``
+    for a condition that asks more of the card (a mana value, a subtype), beside a
+    second one, and after a scry, which looks for such a card first."""
+    if read.unit is None or getattr(read.unit.node, "condition", None) not in (
+        None,
+        MISSING,
+    ):
+        return ()
+    nodes = [step.node for step in read.steps]
+    at = next((i for i, one in enumerate(nodes) if one is node), 0)
+    shown = nodes[at - 1] if at and tag_of(nodes[at - 1]) == "RevealTop" else None
+    asked = [
+        one
+        for one in (
+            effect_owner_condition(read.root, node),
+            None if shown is None else effect_owner_condition(read.root, shown),
+        )
+        if one not in (None, MISSING)
+    ]
+    if len(asked) != 1 or any(tag_of(n) in _SELECTS for n in nodes[:at]):
+        return ()
+    more = ("additional_filter", "subtype_filter")
+    if any(getattr(asked[0], one, None) not in (None, MISSING) for one in more):
+        return ()
+    return revealed_card_types(asked[0])
+
+
+def _off_the_top(read: _Read, node: object, route: str) -> dict[str, object]:
+    """:attr:`DrawLink.top_is` and :attr:`DrawLink.buries` of a card put into a hand."""
+    asked = _top_asked(read, node) if route in ("to_hand", "draw") else ()
+    return {"top_is": asked, "buries": _buried_if_not(read)} if asked else {}
+
+
+def _buried_if_not(read: _Read) -> bool:
+    """:attr:`DrawLink.buries`: "If you don't put the card into your hand, you may put
+    it into your graveyard"."""
+    return any(
+        tag_of(step.node) == "ChangeZone"
+        and getattr(step.node, "destination", None) == "Graveyard"
+        and tag_of(getattr(step.node, "target", None)) == "ParentTarget"
+        for step in read.steps
+    )
+
+
+def _taken_from_the_look(nodes: Sequence[object]) -> object:
+    """The filter of the one card exiled "from among" the cards an earlier instruction
+    looked at ("You may exile a nonland card from among them": phase's
+    ``TrackedSetFiltered``), among ``nodes``; ``None`` for none."""
+    looked = False
+    for node in nodes:
+        looked = looked or tag_of(node) == "Dig"
+        target = getattr(node, "target", None)
+        if (
+            looked
+            and tag_of(node) == "ChangeZone"
+            and getattr(node, "destination", None) == "Exile"
+            and tag_of(target) == "TrackedSetFiltered"
+        ):
+            return getattr(target, "filter", None)
+    return None
+
+
+def _from_the_look(read: _Read, at: int, link: DrawLink) -> DrawLink:
+    """``link``, a play of the one card taken from the cards looked at, or the rest of
+    them put into your hand (Make Your Own Luck; Keldon Flamesage): the play one card
+    of the kind, where one is there (``takes``), the rest all of them but that one."""
+    kind = _taken_from_the_look([step.node for step in read.steps[:at]])
+    if kind is None or not take_arms(kind):
+        return link  # any card of them: read as it was
+    look = next(step.node for step in read.steps if tag_of(step.node) == "Dig")
+    count = getattr(look, "count", None)
+    looked = count_amount(count)[0]
+    if link.route == "play":
+        from mtg_utils._analysis.links.how_many import amount_key
+
+        key, times = amount_key(count, (), link.delivery) if looked is None else ("", 0)
+        return replace(
+            link,
+            amount=1,
+            amount_kind="fixed",
+            looked=looked,
+            looks_at=(key, times or 1) if key else None,
+            takes=take_arms(kind),
+        )
+    if link.verb == "ChangeZoneAll" and link.counts == "All" and looked:
+        return replace(link, amount=looked - 1, amount_kind="fixed", counts="")
+    return link
+
+
+def _looks_at(unit: AbilityUnit, link: DrawLink) -> tuple[str, int] | None:
+    """:attr:`DrawLink.looks_at`: what a counted scry, surveil or look counts
+    (``how_many.amount_key``), where a file answers it."""
+    if link.route != "select" or link.amount_kind != "counted" or link.verb == SEARCH:
+        return None
+    if _taken_from_the_look([c.node for c in unit.effects]):
+        return None  # the card taken is read, and the rest gone in a random order
+    from mtg_utils._analysis.links import how_many
+
+    nodes = [c.node for c in unit.effects]
+    look = next((n for n in nodes if tag_of(n) == link.verb), None)
+    if look is None:
+        return None
+    before = tuple(nodes[: nodes.index(look)])
+    key, times = how_many.amount_key(
+        getattr(look, "count", None), before, link.delivery
+    )
+    if key == how_many.SOME or key.startswith(how_many.EXCESS):
+        return None
+    return (key, times or 1) if key else None
 
 
 def _the_one_threshold(read: _Read, node: object) -> tuple[str, int] | None:
@@ -1792,6 +1933,8 @@ def _gain_facts(read: _Read, at: int, whose: str, hands: _Hands) -> dict[str, An
 def _filters(link: DrawLink) -> int | None:
     """:attr:`DrawLink.filters` from the link's own facts (the owner's ruling
     3)."""
+    if link.route == "play" and link.takes:
+        return 0  # the rest are read as they go to the hand, or gone unchosen
     if link.route == "select":
         if link.verb != "SearchLibrary":
             return link.amount
@@ -2452,6 +2595,7 @@ def _step_links(
             yield link
     elif tag in ("ChangeZone", "ChangeZoneAll"):
         link = _move_link(read, at, hands)
+        link = link and _from_the_look(read, at, link)
         if link is not None:
             yield _of_a_dig(read, at, link)
     elif tag == "Dig":
@@ -2573,6 +2717,7 @@ def _step_links(
         "FreeCastFromZones",
     ):
         link = _play_link(read, at)
+        link = link and _from_the_look(read, at, link)
         if link is not None:
             yield link
     elif tag in ("Investigate", "Token"):
@@ -3729,6 +3874,7 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
         earlier = None
     elif earlier is not None and (
         tag_of(target) in _SET_ASIDE
+        or _taken_from_the_look([one.node for one in read.steps[:at]]) is not None
         or zone == "Exile"
         or (
             tag_of(earlier) == "ExileTop"
@@ -4401,9 +4547,13 @@ def _number_words(link: DrawLink, reads: tuple[legacy.DrawRead, ...]) -> list[st
         words.append(
             "a play of cards another ability exiles"
             if link.delivery == "static"
-            else "an amount counted off the board"
+            else COUNTED_OFF
         )
     return words
+
+
+#: The word of an amount no board carries.
+COUNTED_OFF = "an amount counted off the board"
 
 
 #: The fields :func:`_tree_links` may set from ``deaths.unit_use_facts``.
@@ -4524,7 +4674,14 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
                 link = replace(link, **late)  # noqa: PLW2901
             # one read at its counted chance (the mana a spell cost, several of a kind)
             # is not counted once for it as well
-            counted = link.spent_least or (link.threshold and link.threshold[0])
+            counted = (
+                link.spent_least
+                or link.top_is
+                or (link.threshold and link.threshold[0])
+            )
+            if link.top_is and link.branch and link.branch[-1].kind == "if_not":
+                # the card is put into the hand, or, "if you don't", somewhere else
+                link = replace(link, branch=link.branch[:-1])  # noqa: PLW2901
             gated = link.conditional and not counted
             if gated or legacy.A_CONDITION in link.unpriced:
                 # a gain read in each arm of its discards' "unless" carries
@@ -4542,6 +4699,9 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
                 # it enters once and leaves once, each timed by its own moment
                 words = [w for w in words if not w.startswith("the event ")]
             link = _own_count(unit, link)  # noqa: PLW2901
+            if looks := _looks_at(unit, link):
+                link = replace(link, looks_at=looks)  # noqa: PLW2901
+                words = [w for w in words if w != COUNTED_OFF]
             repeatable = link.repeatable and not link.spends_itself
             if once and link.delivery == own:
                 repeatable = False
@@ -4564,6 +4724,15 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
         # cascade goes off as the card is cast (CR 702.85a)
         out.append(replace(link, ability=f"{tree.name}|kw:{link.verb}", cast=True))
     out = _back_to_its_owner(_with_cycling(out))
+    # one card exiled from the cards looked at and played, the rest gone in a random
+    # order: the look itself chooses nothing
+    taken = {link.unit for link in out if link.route == "play" and link.takes}
+    out = [
+        replace(link, amount=0)
+        if link.route == "select" and link.unit in taken
+        else link
+        for link in out
+    ]
     return tuple(replace(link, filters=_filters(link)) for link in out)
 
 

@@ -278,6 +278,17 @@ def holds(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
 
     if (later := later_event(card, link)) is not None:
         return later
+    if link.conditional and link.asks and link.asks[0] == having.BURIED:
+        # "if there are two or more creature cards in your graveyard": counted by turn,
+        # for a maker that goes off once too
+        kind, least, _others = link.asks
+        return lambda turn: sum(
+            share
+            for n, share in how_many.levels_of(
+                kind, card, board, turn, out=False, itself=False
+            )
+            if n >= least
+        )
     if not (link.repeatable and link.conditional) or link.opponent_decides:
         return None
     # an arm of an exclusive choice: its chance is ``outcomes_chance``'s

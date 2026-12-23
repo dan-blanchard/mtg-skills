@@ -2349,6 +2349,8 @@ FAMILIES: tuple[Family, ...] = (
         "enters",
         units=(ARRIVALS, WIN_POINTS),
         label="arrivals",
+        # the put creature's own exile at the next end step: its stay is read so long
+        folds=lambda link: ("ChangeZone/Exile",) if link.lasts == "ChangeZone" else (),
         built=lambda card, _side: en.card_enter_links(card),
         # every link is counted, each read 0 with its word where the number does not
         # size it (slice A1 sizes one-shot reanimation and each-player puts from a

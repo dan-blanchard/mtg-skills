@@ -48,6 +48,7 @@ from mtg_utils._analysis.links.boosts import (
     _count_key,
     _record_facts,
     _with_use_facts,
+    asked,
 )
 from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.creature_body import _buried
@@ -200,6 +201,9 @@ class MillLink:
     optional: bool = False
     opponent_decides: bool = False
     branch: tuple[Branch, ...] = ()
+    #: For the arm of an "Otherwise, mill two cards": what the condition it hangs on
+    #: asks (``boosts.asked``), so this arm happens the rest of the time.
+    otherwise: tuple[str, int, bool] | None = None
     tap: bool = False
     spends_itself: bool = False
     from_hand: bool = False
@@ -413,6 +417,7 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLi
                 replacement=unit.origin == "replacement",
                 then_takes=id(node) in taken,
                 conditional=_stated_condition(tree, node),
+                otherwise=_otherwise(unit, node),
                 **{
                     **_record_facts(tree, node),
                     "opponent_decides": _decided(tree, node),
@@ -455,6 +460,7 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLi
                 keeps_kind=take_arms(getattr(node, "filter", None)),
                 replacement=unit.origin == "replacement",
                 conditional=_stated_condition(tree, node),
+                otherwise=_otherwise(unit, node),
                 **{
                     **_record_facts(tree, node),
                     "opponent_decides": _decided(tree, node),
@@ -462,6 +468,21 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLi
             )
         )
     return out
+
+
+def _otherwise(unit: AbilityUnit, node: object) -> tuple[str, int, bool] | None:
+    """:attr:`MillLink.otherwise`: what the condition asks whose "Otherwise" arm holds
+    ``node`` (phase's ``else_ability`` beside it), "" where nobody counts it."""
+    from mtg_utils._analysis.links.bodies import _event_asked
+
+    for one in unit.iter_typed():
+        other = getattr(one, "else_ability", None)
+        if other in (None, MISSING):
+            continue
+        if any(inner is node for inner in iter_typed_nodes(other)):
+            gate = getattr(one, "condition", None)
+            return _event_asked(gate) or asked(gate) or ("", 1, False)
+    return None
 
 
 def _leaves_the_rest(node: TypedMirrorNode) -> bool:

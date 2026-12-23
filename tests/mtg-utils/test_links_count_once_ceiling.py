@@ -25,6 +25,7 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.links import mana_impact
+from mtg_utils._analysis.links.card_kinds import off_the_top
 from mtg_utils._analysis.links.deaths import delivery_blockers
 from mtg_utils._analysis.links.draw_impact import cards_gained, inputs, link_draws
 from mtg_utils._analysis.links.draw_impact import counted_links as draw_links
@@ -162,14 +163,14 @@ def test_a_gated_dig_at_the_use_rate(board):
     on the bottom of your library." The look is a filtered card each use
     (0.95 x 0.25 x U, U the uses at the four-mana use rate, 0.2738 on
     limited); the move to hand is gated and was counted once at the cast
-    (0.8372): its ceiling is U, 0.95 x 0.70 x 0.2738 = 0.1821. phase types
-    the move in the rest of its own "if you don't", which the number weighs
-    by the rest of the value (0.30): 0.0650 + 0.30 x 0.1821 = 0.1197 (it
-    read 0.0650 + 0.30 x 0.5244 = 0.2223)."""
+    (0.8372): it reads the share of a deck's cards that are creatures or
+    planeswalkers (row R2D.G2.c1: .345), not the condition value, and the rest of
+    its own "if you don't" no more: 0.0650 + 0.95 x 0.345 x 0.2738 = 0.155."""
     used = _used(3, board, 4, "mana")
     once = cast_by(3, board, "creature")
     assert used < once
-    hand = DELIVERED * QUARTER * used + (1 - COND) * DELIVERED * COND * used
+    top = off_the_top(("Creature", "Planeswalker"))
+    hand = DELIVERED * QUARTER * used + DELIVERED * top * used
     got = cards_gained(test_card("Vivien's Grizzly"), board)
     assert got == pytest.approx(hand, rel=WITHIN)
 

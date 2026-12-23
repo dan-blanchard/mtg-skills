@@ -149,17 +149,16 @@ def test_a_rows_example_is_covered_by_a_quick_pass_reading(row):
         # every graveyard, repeating: a loyalty ability's "all" (the review's R1)
         ("Liliana Vess", ar.ALL_GRAVEYARDS, ar.ALL_GRAVEYARDS),
         # a narrowing the noncreature supply does not read (a Cave)
-        ("Glimpse the Core", ar.NONCREATURE_PUT, ar.NARROWING_UNREAD),
         # a mana value bound by X on named noncreature types: a narrowing too
         ("Dance of the Manse", ar.NONCREATURE_PUT, ar.NARROWING_UNREAD),
         # a delayed "when it dies this turn, return it": the watched card, no
         # supply reanimation (G292.4)
         ("Golden Guardian", ar.NOT_AT_ARRIVAL, ar.WATCHED),
+        # Glimpse the Core and Stoneforge Mystic are read now (test_links_p2_cards_1.py)
         ("Beifong's Bounty Hunters", ar.NOT_AT_ARRIVAL, ar.WATCHED),
         # a creature subtype, an Equipment search: share 1 stands for none (another copy
         # of the card itself, Elvish Clancaller, is read by row R2N.G4)
         ("Gishath, Sun's Avatar", ar.LIBRARY, ar.NARROWING_UNREAD),
-        ("Stoneforge Mystic", ar.HAND, ar.NARROWING_UNREAD),
     ],
 )
 def test_a_word_the_batch_leaves_keeps_it(name, word, why):

@@ -13,7 +13,13 @@ from dataclasses import replace
 
 import pytest
 
-from mtg_utils._analysis.links.draw_impact import cards_gained, input_status, inputs
+from mtg_utils._analysis.links.card_kinds import off_the_top
+from mtg_utils._analysis.links.draw_impact import (
+    cards_gained,
+    input_status,
+    inputs,
+    uses,
+)
 from mtg_utils._analysis.links.draw_impact import counted_links as draw_links
 from mtg_utils._analysis.links.impact import (
     BRAWL,
@@ -81,13 +87,15 @@ def test_a_draw_chained_after_a_condition_reads_it(board):
 def test_a_look_that_keeps_a_creature_card_reads_its_condition(board):
     """Domri Rade's +1: "Look at the top card of your library. If it's a
     creature card, you may reveal it and put it into your hand." The move to
-    hand is chained after the "if it's a creature card", so it is gated, and
-    a gated repeatable link counts once (the count-once rule), at the cast:
-    0.95 x 0.70 x 0.8056 = 0.5357 (it read 2.307, a card every turn)."""
+    hand is chained after the "if it's a creature card", so it is gated: by the share
+    of a deck's cards that are creatures, not the one condition value (row R2D.G2.c1),
+    so it counts each turn she is out: 2.307, a card every turn, x .34 = .79."""
     card = test_card("Domri Rade")
     (link,) = draw_links(card)
     assert link.conditional
-    hand = DELIVERED * COND * cast_by(3, board, "planeswalker")
+    turns = sum(count for _turn, count in uses(link, 3, board, "planeswalker"))
+    assert turns > cast_by(3, board, "planeswalker")
+    hand = DELIVERED * off_the_top(("Creature",)) * turns
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
 
 

@@ -113,12 +113,18 @@ COUNTED_ONCE = "stated: counted once"
 
 #: A counted mill read at the count the card or the board carries (row CM.1).
 COUNT_READ = "quick pass: a counted number of cards, at the count carried"
+#: Row R2E.G2.c1: the arm of an "Otherwise, mill two cards".
+REST_ROW = "R2E.G2.c1"
+THE_REST = (
+    "quick pass R2E.G2.c1: the arm of an otherwise, as often as its condition fails"
+)
 COUNT_ROW = "CM.1"
 #: Every card in the opponents' graveyards (``body_presence.buried``'s key).
 THEIRS_ALL = f"{GRAVE}theirs:all"
 
 WORDS: tuple[str, ...] = (
     COUNT_READ,
+    THE_REST,
     X_COUNT,
     COUNTED_AMOUNT,
     HALF_LIBRARY,
@@ -244,7 +250,26 @@ def link_words(link: MillLink) -> frozenset[str]:
         out.add(COUNT_READ)
     if link.keeps:
         out.add(REST_OF_A_LOOK)
+    if link.otherwise is not None:
+        out.add(THE_REST)
     return frozenset(out)
+
+
+def _the_rest(link: MillLink, card: dict, board: Board, turn: int) -> float:
+    """Row R2E.G2.c1: how often the arm of an "Otherwise" is the one that happens on own
+    turn ``turn``: the rest of its condition's counted chance (``how_many.levels_of``:
+    two such cards in your graveyard), of the one condition value where nobody counts
+    it; 1 for any other mill."""
+    if link.otherwise is None:
+        return 1.0
+    kind, least, _others = link.otherwise
+    held = (
+        how_many.levels_of(kind, card, board, turn, out=False, itself=False)
+        if kind
+        else ()
+    )
+    met = sum(share for n, share in held if n >= least) if held else board.conditional
+    return (1 - met) * quick_pass.factor(quick_pass.row(REST_ROW))
 
 
 def link_milled(card: dict, link: MillLink, board: Board) -> LinkMilled:
@@ -255,7 +280,7 @@ def link_milled(card: dict, link: MillLink, board: Board) -> LinkMilled:
     if word:
         return LinkMilled(word=word)
     used = sum(
-        count * _amount(link, card, board, turn)
+        count * _amount(link, card, board, turn) * _the_rest(link, card, board, turn)
         for turn, count in _profile(link, card, board)
     )
     each = used * _chance(link, board)
@@ -272,8 +297,8 @@ def link_status(link: MillLink, card: dict, board: Board) -> str:
     """MEASURED on the limited board for a link with no stated input: no
     condition, no stated reading (:func:`link_words`), no input of its uses the
     life number's ``input_status`` calls stated; else STATED; a counted amount is the
-    quick pass's (row CM.1)."""
-    if link.count is None or link.keeps:
+    quick pass's (row CM.1), as is the arm of an "otherwise" (row R2E.G2.c1)."""
+    if link.count is None or link.keeps or link.otherwise is not None:
         return QUICK
     if board.name != LIMITED.name or link.conditional or link_words(link):
         return STATED

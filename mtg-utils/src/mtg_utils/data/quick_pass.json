@@ -3465,303 +3465,6 @@
    "example": "Dai Li Agents"
   },
   {
-   "id": "R2T.tapped",
-   "word": "body_presence.UNTAPS_NEXT",
-   "family": "presence",
-   "formula": "enters tapped with stun counters, or only on a turn that is not yours",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "one: a stun counter replaces one untap (CR 122.1d), so the body neither attacks nor blocks for one whole round"
-   },
-   "status": "quick pass",
-   "direction": "either",
-   "why": "a creature that enters tapped with stun counters loses B5.2's half round and one whole round's rents more for each counter (a number of them that falls with X at the X its lands pay that turn: how_many.x_paid); one that enters tapped only on a turn that is not yours loses the half round on the share of its casts made on the opponent's turn (flash_ambush.json's arrivals there of its size over limited's casts of its mana value: high for a card cast late), and its ambush is 0. HIGH loss where the card itself takes a counter off or untaps it",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Eddymurk Crab",
-   "mark": "quick pass R2T.tapped: it enters tapped with stun counters, or on the opponent's turn"
-  },
-  {
-   "id": "R2B.rider",
-   "word": "trick_impact.PROTECTIVE_RIDER",
-   "family": "boost",
-   "formula": "alone",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "the pump part alone"
-   },
-   "status": "quick pass",
-   "direction": "high",
-   "why": "a one-turn pump beside hexproof, indestructible or another protective keyword: the opposing creatures killed and the damage of the pump alone through the trick run's rows (M-T measured pumps with no such keyword); the creature kept is the protection number's save, never counted here. HIGH for a card held for a removal spell in place of a fight",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Crumb and Get It"
-  },
-  {
-   "id": "R2B.G2",
-   "word": "boost_impact.COUNT_CONDITION",
-   "family": "boost",
-   "formula": "the condition value on a counted boost",
-   "lift": null,
-   "factor": {
-    "ref": [
-     "condition",
-     "value"
-    ]
-   },
-   "status": "quick pass",
-   "direction": "either",
-   "why": "G2: a boost under a condition nobody counts, read as if it were met, times the one condition value (general_inputs.json `condition`): a counted boost ('attacks alone', a Class's level), the one Treasure a card makes paying for a creature. Words: 'a counted boost under a condition: unread'.",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Team Avatar"
-  },
-  {
-   "id": "R2C.G1",
-   "word": "cost_impact.ABILITY_COUNT_ROW",
-   "family": "cost",
-   "formula": "an ability's own cut by a count no file holds",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "the reading as it stands"
-   },
-   "status": "quick pass",
-   "direction": "low",
-   "why": "G1: 'this ability costs {1} less for each other Town you control' (Balamb Garden): ONE of them each use, at the uses the printed mana gives; the cheaper ability is used more (LOW)",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Balamb Garden, SeeD Academy // Balamb Garden, Airborne"
-  },
-  {
-   "id": "R2C.G3",
-   "word": "cost_impact.ABILITY_BAR_ROW",
-   "family": "cost",
-   "formula": "an ability's own cut held for a condition or a bar",
-   "lift": null,
-   "factor": {
-    "ref": [
-     "condition",
-     "value"
-    ]
-   },
-   "status": "quick pass",
-   "direction": "either",
-   "why": "G2 and G3: 'costs {3} less if there are five or more mana values among cards in your graveyard' (Sewer Crocodile): the cut each use, times the one condition value once for each thing the bar asks",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Sewer Crocodile"
-  },
-  {
-   "id": "R2P.G10",
-   "word": "protection_impact.ARRIVAL_ROW",
-   "family": "protection",
-   "formula": "a keyword of the card's own for the turn it entered",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "the reading as it stands"
-   },
-   "status": "quick pass",
-   "direction": "either",
-   "why": "G10: 'has indestructible (hexproof) as long as it entered this turn' (Crew Captain, Drownyard Behemoth, Zurgo and Ojutai): the lasting keyword's reading for half a round, the rest of the turn it entered, once, as a save its own arrival brings (row B9.1)",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Crew Captain"
-  },
-  {
-   "id": "R2L.G1",
-   "word": "life_impact.MORE_LIFE_ROW",
-   "family": "life",
-   "formula": "what a larger life gain adds",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "one: the least a gain can be"
-   },
-   "status": "quick pass",
-   "direction": "low",
-   "why": "G1: 'if you would gain life, you gain that much life plus 1 (twice that much) instead' (Knight of Dawn's Light, Cleric Class, The Wind Crystal): on each turn it is out, the counted share of turns the average deck gains life, times what it adds to a gain of ONE (how_many.SOME); a condition of its own (Phial of Galadriel) at the one condition value. LOW for a doubler and in a deck of life gain",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Knight of Dawn's Light"
-  },
-  {
-   "id": "R2T.S1",
-   "word": "token_body_impact.COUNTED_SIZE",
-   "family": "token body",
-   "formula": "a token's counted size: what the board counts on the turn it is made",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "the reading as it stands"
-   },
-   "status": "quick pass",
-   "direction": "either",
-   "why": "'an X/X token, where X is the number of lands you control' (Dance of the Tumbleweeds): the count every family asks (how_many, having) on the turn the token is made, that size for as long as it stays; a size of 0 is no token. The greatest TOUGHNESS among your creatures is read by the greatest power (no file holds it: LOW), creatures that died at once by one creature's power (LOW), the unlocked doors among your Rooms by the Rooms (LOW, a Room can have two), an {X} by the mana that turn less the rest of the cost (HIGH). Counters the same ability puts on the 0/0 it makes are its size",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Dance of the Tumbleweeds"
-  },
-  {
-   "id": "R2T.G1",
-   "word": "token_body_impact.SOME_SIZE",
-   "family": "token body",
-   "formula": "G1: a size nobody counts is ONE",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "the reading as it stands"
-   },
-   "status": "quick pass",
-   "direction": "low",
-   "why": "the counters on the card that makes the token (Unwilling Vessel's as it dies, Gutter Grime's, those Ambitious Augmenter leaves behind), and a kind of permanent no file of the board counts: a 1/1, the least the text makes a token of. LOW in a deck built for it",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Unwilling Vessel"
-  },
-  {
-   "id": "R2T.G9",
-   "word": "token_body_impact.PRICED",
-   "family": "token body",
-   "formula": "G9: the use at the condition value for a price its trigger asks first",
-   "lift": null,
-   "factor": {
-    "ref": [
-     "condition",
-     "value"
-    ]
-   },
-   "status": "quick pass",
-   "direction": "either",
-   "why": "'you may pay {1}. If you do, create ...' (Death-Priest of Myrkul, Kavaron Harrier, Krenko, Goblinslide): each firing the count gives, at the one condition value for the price; the mana itself is not charged, as no token maker's is (HIGH); a price beside an uncounted condition is one firing in all",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Death-Priest of Myrkul"
-  },
-  {
-   "id": "R2T.S2",
-   "word": "token_body_impact.SADDLED",
-   "family": "token body",
-   "formula": "having",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "the reading as it stands"
-   },
-   "status": "quick pass",
-   "direction": "high",
-   "why": "a Mount's 'whenever this creature attacks while saddled, create ...': the attacks at the counted share made while saddled (data/turn_counts.json, .608, as row B8.3); the creatures tapped to saddle it are a cost it does not count (HIGH)",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Bridled Bighorn"
-  },
-  {
-   "id": "R2T.S3",
-   "word": "token_body_impact.GROWS",
-   "family": "token body",
-   "formula": "a token's own counters, each kept",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "the reading as it stands"
-   },
-   "status": "quick pass",
-   "direction": "low",
-   "why": "a token whose own trigger puts +1/+1 counters on it (Zabu's landfall, Ka-Zar of the Savage Land): from the turn after it is made, a land's entering at the counted land drops, any other event at its row's count, its body raised by all it has by then; the land played on the turn it is made is not counted (LOW)",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Ka-Zar of the Savage Land"
-  },
-  {
-   "id": "R2T.G3.e3",
-   "word": "back_face.GIVEN",
-   "family": "presence",
-   "formula": "turned over for creatures",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "none: the paid turning's counted curve, the counted chance of that many creatures of yours, and the body presence's own rents"
-   },
-   "status": "quick pass",
-   "direction": "either",
-   "why": "G3, a threshold that is counted: a land that turns over for mana, its own {T} (one more mana) and a number of your creatures given up (CR 701.27a: \"Transform this land, then untap it\"): by own turns since your lands pay it AND you have that many creatures (data/board_counts.json), on the counted share of cards turned over for mana (data/back_faces.json, paid), CARRIED; then one more creature of its size from that turn on. The creatures and the life are their own figures. HIGH where you would keep the five; LOW: a deck that plays it makes more creatures than the average one",
-   "decision": "decisions 74, 75, 80, 227; G690",
-   "example": "Westvale Abbey // Ormendahl, Profane Prince",
-   "mark": "quick pass R2T.G3.e3: a land turned over for creatures given up reads on the counted curve of cards turned over for mana, on the turns you have that many"
-  },
-  {
-   "id": "R2D.this-turn.e3",
-   "word": "draw_impact.RETURNED_TAKE",
-   "family": "draw",
-   "formula": "a return of a card put into your graveyard this turn",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "none: the counted share of turns on which a creature of yours leaves the battlefield"
-   },
-   "status": "quick pass",
-   "direction": "low",
-   "why": "\"a permanent card in your graveyard that was put there this turn\" (Night Nurse, Samwise the Stouthearted, Salvager of Ruin): the counted share of turns, by own turn, on which a creature of yours left the battlefield (data/event_rates.json, leaves_creature): your turn's and the opponent's for a card with flash, an instant or an ability used at any time, your own turn's alone for any other. LOW: she waits in your hand for such a turn, and a land, an artifact or a discarded card counts too; HIGH: a creature returned to a hand or exiled left as well. More than one card, or no kind the graveyard is counted by: no number",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Night Nurse, Healer of Heroes"
-  },
-  {
-   "id": "R2T.G4.b2",
-   "word": "body_presence.FLIERS_SOURCE",
-   "family": "presence",
-   "formula": "G4: a block narrowed to creatures with flying",
-   "lift": null,
-   "factor": {
-    "value": 0.5,
-    "what": "half a round: its block on the opponent's turn (as row B5.2), kept at the counted share of opposing creatures with flying (impact.Board.flying, .15)"
-   },
-   "status": "quick pass",
-   "direction": "low",
-   "why": "'this creature can block only creatures with flying', on a card and on a creature token alike: half of each round's rents is its block, and of that half the share of the opposing creatures that fly stays; nothing stays on a body that could not block a flier (CR 702.9b). LOW: a flier blocks less often than it attacks, so its block is worth less than half. A body that can't block at all still keeps its whole rent (a decision of 2026-12-15), so the two do not yet agree",
-   "decision": "74, 75, 80, 227; G690, G704 (2)",
-   "example": "Brazen Borrower",
-   "mark": "quick pass R2T.G4.b2: it can block only creatures with flying: the blocking half of its rents at the share of opposing creatures that fly"
-  },
-  {
-   "id": "R2T.S4.b2",
-   "word": "made_body_impact.THEIR_BODY",
-   "family": "made body",
-   "formula": "made body",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "the tokens a use makes, for each opponent where the text says each"
-   },
-   "status": "quick pass",
-   "direction": "either",
-   "why": "a creature an OPPONENT gets (Hunted Bonebrute's Dogs, The Sentry's Void, Beast Within's 3/3, Severance Priest's Spirit): what one more creature of theirs of its size and flying class costs you (data/body_presence.json kinds.theirs, the worth of one fewer), below 0 and a part of its own, never netted. 'Its controller creates' after a removal is read as an opponent's (HIGH: you may aim at your own); an X/X of the exiled card's mana value is a spell's mean one, made each time the card leaves (HIGH: nothing may have been exiled); its other keywords (indestructible, 'attacks each combat') unread",
-   "decision": "11, 74, 75, 80, 227; G690, G704 (3)",
-   "example": "Hunted Bonebrute"
-  },
-  {
-   "id": "R2T.S5.b2",
-   "word": "made_body_impact.TURNED_BODY",
-   "family": "made body",
-   "formula": "made body",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "the bodies a use makes"
-   },
-   "status": "quick pass",
-   "direction": "low",
-   "why": "'incubate 2, then transform an Incubator token you control' (Sunder the Gateway's second mode; 'transform all Incubator tokens', The Argent Etchings): the body stands from the turn it is made and its {2} is not asked; LOW: an older and larger Incubator may be the one transformed",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Sunder the Gateway"
-  },
-  {
-   "id": "R2T.G4.watched.b2",
-   "word": "token_body_impact.WATCHED",
-   "family": "token body",
-   "formula": "having",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "the reading as it stands: impact.Board.names of what the trigger watches, as the removal number reads its own"
-   },
-   "status": "quick pass",
-   "direction": "either",
-   "why": "a token made each time a creature of yours of one kind dies ('a nontoken creature', 'another legendary creature', 'with a +1/+1 counter on it'): your deaths by turn at that kind's share of the creatures (nontoken .82, legendary .095, a +1/+1 counter .2), which until now every death made; where the card puts a +1/+1 counter on a creature of yours itself (Rayblade Trooper), at least one of your creatures has one (LOW: later counters unread); a deck that plays the card holds more of the kind than the board does (LOW)",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Rayblade Trooper"
-  },
-  {
    "id": "R2T.G6.k1",
    "word": "token_body_impact.OF_A_TOKEN",
    "family": "token body",
@@ -3928,6 +3631,24 @@
    "example": "Yip Yip!"
   },
   {
+   "id": "R2B.G2",
+   "word": "boost_impact.COUNT_CONDITION",
+   "family": "boost",
+   "formula": "the condition value on a counted boost",
+   "lift": null,
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G2: a boost under a condition nobody counts, read as if it were met, times the one condition value (general_inputs.json `condition`): a counted boost ('attacks alone', a Class's level), the one Treasure a card makes paying for a creature. Words: 'a counted boost under a condition: unread'.",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Team Avatar"
+  },
+  {
    "id": "R2B.G10",
    "word": "boost_impact.GIVEN_ONCE",
    "family": "boost",
@@ -4034,6 +3755,415 @@
    "why": "G4: a lasting protective grant to a narrowed group no measured cell holds (tapped creatures, untapped Dragons, the chosen type, enchanted creatures, those with a counter put on them): the grant's own reading on the counted or stated share of your creatures the narrowing names, by turn. A threat's timing is unread: a creature tapped by its attack is so on their turn too. Words: 'a narrowing the mix has no cell for'.",
    "decision": "74, 75, 80, 227; G690",
    "example": "Lost in the Maze"
+  },
+  {
+   "id": "R2T.tapped",
+   "word": "body_presence.UNTAPS_NEXT",
+   "family": "presence",
+   "formula": "enters tapped with stun counters, or only on a turn that is not yours",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one: a stun counter replaces one untap (CR 122.1d), so the body neither attacks nor blocks for one whole round"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a creature that enters tapped with stun counters loses B5.2's half round and one whole round's rents more for each counter (a number of them that falls with X at the X its lands pay that turn: how_many.x_paid); one that enters tapped only on a turn that is not yours loses the half round on the share of its casts made on the opponent's turn (flash_ambush.json's arrivals there of its size over limited's casts of its mana value: high for a card cast late), and its ambush is 0. HIGH loss where the card itself takes a counter off or untaps it",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Eddymurk Crab",
+   "mark": "quick pass R2T.tapped: it enters tapped with stun counters, or on the opponent's turn"
+  },
+  {
+   "id": "R2B.rider",
+   "word": "trick_impact.PROTECTIVE_RIDER",
+   "family": "boost",
+   "formula": "alone",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the pump part alone"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a one-turn pump beside hexproof, indestructible or another protective keyword: the opposing creatures killed and the damage of the pump alone through the trick run's rows (M-T measured pumps with no such keyword); the creature kept is the protection number's save, never counted here. HIGH for a card held for a removal spell in place of a fight",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Crumb and Get It"
+  },
+  {
+   "id": "R2C.G1",
+   "word": "cost_impact.ABILITY_COUNT_ROW",
+   "family": "cost",
+   "formula": "an ability's own cut by a count no file holds",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "G1: 'this ability costs {1} less for each other Town you control' (Balamb Garden): ONE of them each use, at the uses the printed mana gives; the cheaper ability is used more (LOW)",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Balamb Garden, SeeD Academy // Balamb Garden, Airborne"
+  },
+  {
+   "id": "R2C.G3",
+   "word": "cost_impact.ABILITY_BAR_ROW",
+   "family": "cost",
+   "formula": "an ability's own cut held for a condition or a bar",
+   "lift": null,
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G2 and G3: 'costs {3} less if there are five or more mana values among cards in your graveyard' (Sewer Crocodile): the cut each use, times the one condition value once for each thing the bar asks",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Sewer Crocodile"
+  },
+  {
+   "id": "R2P.G10",
+   "word": "protection_impact.ARRIVAL_ROW",
+   "family": "protection",
+   "formula": "a keyword of the card's own for the turn it entered",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G10: 'has indestructible (hexproof) as long as it entered this turn' (Crew Captain, Drownyard Behemoth, Zurgo and Ojutai): the lasting keyword's reading for half a round, the rest of the turn it entered, once, as a save its own arrival brings (row B9.1)",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Crew Captain"
+  },
+  {
+   "id": "R2L.G1",
+   "word": "life_impact.MORE_LIFE_ROW",
+   "family": "life",
+   "formula": "what a larger life gain adds",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one: the least a gain can be"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "G1: 'if you would gain life, you gain that much life plus 1 (twice that much) instead' (Knight of Dawn's Light, Cleric Class, The Wind Crystal): on each turn it is out, the counted share of turns the average deck gains life, times what it adds to a gain of ONE (how_many.SOME); a condition of its own (Phial of Galadriel) at the one condition value. LOW for a doubler and in a deck of life gain",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Knight of Dawn's Light"
+  },
+  {
+   "id": "R2T.S1",
+   "word": "token_body_impact.COUNTED_SIZE",
+   "family": "token body",
+   "formula": "a token's counted size: what the board counts on the turn it is made",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'an X/X token, where X is the number of lands you control' (Dance of the Tumbleweeds): the count every family asks (how_many, having) on the turn the token is made, that size for as long as it stays; a size of 0 is no token. The greatest TOUGHNESS among your creatures is read by the greatest power (no file holds it: LOW), creatures that died at once by one creature's power (LOW), the unlocked doors among your Rooms by the Rooms (LOW, a Room can have two), an {X} by the mana that turn less the rest of the cost (HIGH). Counters the same ability puts on the 0/0 it makes are its size",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Dance of the Tumbleweeds"
+  },
+  {
+   "id": "R2T.G1",
+   "word": "token_body_impact.SOME_SIZE",
+   "family": "token body",
+   "formula": "G1: a size nobody counts is ONE",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "the counters on the card that makes the token (Unwilling Vessel's as it dies, Gutter Grime's, those Ambitious Augmenter leaves behind), and a kind of permanent no file of the board counts: a 1/1, the least the text makes a token of. LOW in a deck built for it",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Unwilling Vessel"
+  },
+  {
+   "id": "R2T.G9",
+   "word": "token_body_impact.PRICED",
+   "family": "token body",
+   "formula": "G9: the use at the condition value for a price its trigger asks first",
+   "lift": null,
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'you may pay {1}. If you do, create ...' (Death-Priest of Myrkul, Kavaron Harrier, Krenko, Goblinslide): each firing the count gives, at the one condition value for the price; the mana itself is not charged, as no token maker's is (HIGH); a price beside an uncounted condition is one firing in all",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Death-Priest of Myrkul"
+  },
+  {
+   "id": "R2T.S2",
+   "word": "token_body_impact.SADDLED",
+   "family": "token body",
+   "formula": "having",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a Mount's 'whenever this creature attacks while saddled, create ...': the attacks at the counted share made while saddled (data/turn_counts.json, .608, as row B8.3); the creatures tapped to saddle it are a cost it does not count (HIGH)",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Bridled Bighorn"
+  },
+  {
+   "id": "R2T.S3",
+   "word": "token_body_impact.GROWS",
+   "family": "token body",
+   "formula": "a token's own counters, each kept",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a token whose own trigger puts +1/+1 counters on it (Zabu's landfall, Ka-Zar of the Savage Land): from the turn after it is made, a land's entering at the counted land drops, any other event at its row's count, its body raised by all it has by then; the land played on the turn it is made is not counted (LOW)",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Ka-Zar of the Savage Land"
+  },
+  {
+   "id": "R2D.G1.c1",
+   "word": "draw_impact.SEEN_COUNTED",
+   "family": "draw",
+   "formula": "a scry, a surveil or a look at a counted number of cards",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'surveil X, where X is the number of artifacts you control' (Cerebral Download), 'look at the top X cards of your library' for your basic land types (Voda Sea Scavenger, Nael), 'scry X' for your planeswalkers (Oath of Jace): as many cards as the board holds of what is counted on the turn of the use (how_many.levels_of: a kind of permanent at its counted number, basic land types at the average deck's two), each a filtered card at the owner's stated quarter. LOW in a deck built for the count",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Cerebral Download"
+  },
+  {
+   "id": "R2D.G2.c1",
+   "word": "draw_impact.TOP_KIND",
+   "family": "draw",
+   "formula": "a card put into your hand where the card on top is of a kind: a deck's share of that kind",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'look at the top card of your library. If it's a creature card, put it into your hand' (Territory Culler, Domri Rade, Traveling Botanist, Sidequest: Catch a Fish, Ajani): as often as a deck's cards are of the kind (general_inputs.json, hand_land_share, .425; card_kinds.json: a creature about .38), in place of the one condition value; where the card may go to your graveyard instead, that is one filtered card the rest of the time. HIGH for a land late, LOW for a deck built on the kind. After a scry or a surveil, and for a kind asked with a mana value or a subtype, the condition value stands",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Territory Culler"
+  },
+  {
+   "id": "R2D.G4.c1",
+   "word": "draw_impact.ONE_OF_THE_LOOK",
+   "family": "draw",
+   "formula": "one card exiled from the cards looked at, that you may cast: the chance one of its kind is there",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'you may exile a nonland card from among them' and cast it later or at once, free (Make Your Own Luck, Keldon Flamesage): one card at the stated share of a card outside the hand that is played, times the chance the cards looked at hold one (having.tail over a deck's share of the kind); as many looked at as the card's printed power where the text says its power; a mana value bound by a power nobody counts (G4) times the condition value. The rest of the pile is one card fewer in the hand (LOW: all of them where none is a nonland card), or gone unread",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Make Your Own Luck"
+  },
+  {
+   "id": "R2D.G5.c1",
+   "word": "draw_impact.THIS_TURNS",
+   "family": "draw",
+   "formula": "a return of a card put into your graveyard this turn: how often a creature of yours died on a turn",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "'return target permanent card in your graveyard that was put there this turn' (Samwise the Stouthearted, Night Nurse): the counted chance that a creature of yours died on the own turn the card arrives (board_counts.json, died: .11 on turn 5, .16 on turn 7), never the graveyard's whole stock. LOW: both cards have flash and wait for a trade, and a permanent put there another way, a discard, a mill, is uncounted",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Night Nurse, Healer of Heroes"
+  },
+  {
+   "id": "R2N.G4.c1",
+   "word": "arrivals_impact._of_a_kind",
+   "family": "enters",
+   "formula": "a put of a card of a kind, by what a deck holds of the kind",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a put of an Equipment, an Aura, a Saga, a Vehicle, an Angel or Human, an artifact or an enchantment card, or of 'noncreature, nonland permanent card' (Honored Knight-Captain, Godo, Stoneforge Mystic, Gilgamesh; Builder's Talent, Rydia, Salvation Engine, Yuna, Starfield of Nyx; Bruna, Push the Limit): the uses by the shared machinery, each with a card as often as the zone holds one. From your graveyard, the mean creature cards and other nonland permanent cards it holds that turn (graveyard_supply.json), each by the kind's share of a deck's (card_kinds.json; a subtype by the decks of the sets that play it, kinds_in_decks.json): at least one of that mean for a put of one, the mean itself for 'all', never more over a game than it comes to hold; from your library, the chance the cards left hold one, or the cards looked at; from your hand, the cards in it. An X in the mana is the kind's mean mana value, an X paid in life the best one (Fix What's Broken), an X its few energy counters pay the condition value besides (Chthonian Nightmare). LOW in a deck built for the kind and for a Saga, which goes to the graveyard by itself; HIGH where a kind stays in play",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Honored Knight-Captain",
+   "mark": "quick pass R2N.G4.c1: a card of the kind there as often as a deck's share of it"
+  },
+  {
+   "id": "R2N.G9.c1",
+   "word": "arrivals_impact._by_level",
+   "family": "enters",
+   "formula": "a Class's level: a turn later and the condition value for each level after the first",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'When this Class becomes level 3, return target ... card' (Builder's Talent, Cleric Class): the levels are bought one at a time at sorcery speed (CR 717.2a), so level 3 is two turns after the Class at the soonest, and nobody counts how often their mana is paid: the condition value once for each level (G9, G3), in the games that last that long",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Builder's Talent",
+   "mark": "quick pass R2N.G9.c1: a Class's level, a turn later and at the condition value for each"
+  },
+  {
+   "id": "R2E.G2.c1",
+   "word": "mill_impact.THE_REST",
+   "family": "mill",
+   "formula": "the arm of an 'otherwise': the rest of its condition's chance",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'create a token if there are two or more creature cards in your graveyard. Otherwise, mill two cards' (HYDRA Troopers): the mill happens as often as the condition fails on the turn of the use, by the counted creature cards in your graveyard (graveyard_supply.json), or the rest of the condition value where nobody counts it",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "HYDRA Troopers"
+  },
+  {
+   "id": "R2D.G9.c1",
+   "word": "faces.PREPARED_ROW",
+   "family": "presence",
+   "formula": "prepared, as often as the cards of your graveyard it asks for are there",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'if there are three or more creature cards in your graveyard, this creature becomes prepared' (Grave Researcher) and 'you may exile eight cards from your graveyard. If you do, this creature becomes prepared' (Emeritus of Ideation): each use of the line at the counted share of that turn's graveyards that hold as many (graveyard_supply.json, graveyard_levels.json), in the place of the one condition value once a copy; a line that gives the cards up is paid no more often than they come to be there. LOW for a line that fills the graveyard itself (a surveil each upkeep)",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Grave Researcher // Reanimate"
+  },
+  {
+   "id": "R2T.G3.e3",
+   "word": "back_face.GIVEN",
+   "family": "presence",
+   "formula": "turned over for creatures",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the paid turning's counted curve, the counted chance of that many creatures of yours, and the body presence's own rents"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G3, a threshold that is counted: a land that turns over for mana, its own {T} (one more mana) and a number of your creatures given up (CR 701.27a: \"Transform this land, then untap it\"): by own turns since your lands pay it AND you have that many creatures (data/board_counts.json), on the counted share of cards turned over for mana (data/back_faces.json, paid), CARRIED; then one more creature of its size from that turn on. The creatures and the life are their own figures. HIGH where you would keep the five; LOW: a deck that plays it makes more creatures than the average one",
+   "decision": "decisions 74, 75, 80, 227; G690",
+   "example": "Westvale Abbey // Ormendahl, Profane Prince",
+   "mark": "quick pass R2T.G3.e3: a land turned over for creatures given up reads on the counted curve of cards turned over for mana, on the turns you have that many"
+  },
+  {
+   "id": "R2D.this-turn.e3",
+   "word": "draw_impact.RETURNED_TAKE",
+   "family": "draw",
+   "formula": "a return of a card put into your graveyard this turn",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted share of turns on which a creature of yours leaves the battlefield"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "\"a permanent card in your graveyard that was put there this turn\" (Night Nurse, Samwise the Stouthearted, Salvager of Ruin): the counted share of turns, by own turn, on which a creature of yours left the battlefield (data/event_rates.json, leaves_creature): your turn's and the opponent's for a card with flash, an instant or an ability used at any time, your own turn's alone for any other. LOW: she waits in your hand for such a turn, and a land, an artifact or a discarded card counts too; HIGH: a creature returned to a hand or exiled left as well. More than one card, or no kind the graveyard is counted by: no number",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Night Nurse, Healer of Heroes"
+  },
+  {
+   "id": "R2T.G4.b2",
+   "word": "body_presence.FLIERS_SOURCE",
+   "family": "presence",
+   "formula": "G4: a block narrowed to creatures with flying",
+   "lift": null,
+   "factor": {
+    "value": 0.5,
+    "what": "half a round: its block on the opponent's turn (as row B5.2), kept at the counted share of opposing creatures with flying (impact.Board.flying, .15)"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "'this creature can block only creatures with flying', on a card and on a creature token alike: half of each round's rents is its block, and of that half the share of the opposing creatures that fly stays; nothing stays on a body that could not block a flier (CR 702.9b). LOW: a flier blocks less often than it attacks, so its block is worth less than half. A body that can't block at all still keeps its whole rent (a decision of 2026-12-15), so the two do not yet agree",
+   "decision": "74, 75, 80, 227; G690, G704 (2)",
+   "example": "Brazen Borrower",
+   "mark": "quick pass R2T.G4.b2: it can block only creatures with flying: the blocking half of its rents at the share of opposing creatures that fly"
+  },
+  {
+   "id": "R2T.S4.b2",
+   "word": "made_body_impact.THEIR_BODY",
+   "family": "made body",
+   "formula": "made body",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the tokens a use makes, for each opponent where the text says each"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a creature an OPPONENT gets (Hunted Bonebrute's Dogs, The Sentry's Void, Beast Within's 3/3, Severance Priest's Spirit): what one more creature of theirs of its size and flying class costs you (data/body_presence.json kinds.theirs, the worth of one fewer), below 0 and a part of its own, never netted. 'Its controller creates' after a removal is read as an opponent's (HIGH: you may aim at your own); an X/X of the exiled card's mana value is a spell's mean one, made each time the card leaves (HIGH: nothing may have been exiled); its other keywords (indestructible, 'attacks each combat') unread",
+   "decision": "11, 74, 75, 80, 227; G690, G704 (3)",
+   "example": "Hunted Bonebrute"
+  },
+  {
+   "id": "R2T.S5.b2",
+   "word": "made_body_impact.TURNED_BODY",
+   "family": "made body",
+   "formula": "made body",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the bodies a use makes"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "'incubate 2, then transform an Incubator token you control' (Sunder the Gateway's second mode; 'transform all Incubator tokens', The Argent Etchings): the body stands from the turn it is made and its {2} is not asked; LOW: an older and larger Incubator may be the one transformed",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Sunder the Gateway"
+  },
+  {
+   "id": "R2T.G4.watched.b2",
+   "word": "token_body_impact.WATCHED",
+   "family": "token body",
+   "formula": "having",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands: impact.Board.names of what the trigger watches, as the removal number reads its own"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a token made each time a creature of yours of one kind dies ('a nontoken creature', 'another legendary creature', 'with a +1/+1 counter on it'): your deaths by turn at that kind's share of the creatures (nontoken .82, legendary .095, a +1/+1 counter .2), which until now every death made; where the card puts a +1/+1 counter on a creature of yours itself (Rayblade Trooper), at least one of your creatures has one (LOW: later counters unread); a deck that plays the card holds more of the kind than the board does (LOW)",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Rayblade Trooper"
   },
   {
    "id": "R2B.reach.p1",

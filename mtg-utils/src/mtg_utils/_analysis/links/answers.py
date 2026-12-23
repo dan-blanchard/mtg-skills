@@ -31,6 +31,7 @@ from mtg_utils._analysis.links.effect_events import (
 )
 from mtg_utils._card_ir.crosswalk.core import iter_nested_granted_effect_concepts
 from mtg_utils._card_ir.crosswalk.reads import list_field, tag_of
+from mtg_utils._card_ir.mirror.runtime import MISSING
 
 if TYPE_CHECKING:
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit
@@ -72,6 +73,10 @@ COUNTER_HALF = "/counter"
 MANA_RIDER = "Mana/grants"
 #: A creature that enters as a copy (CR 707.5): the leave family's own copies.
 COPY_AS_IT_ENTERS = "BecomeCopy/enters"
+
+
+#: The end of a spell cast by the line itself, a step of it.
+CAST_ENDS = "ExileResolvingSpellInsteadOfGraveyard"
 _TOKENS = frozenset({"Token", "CopyTokenOf"})
 _CITES = re.compile(r"\s*\((?:CR|G\d|digital)[^)]*\)")
 
@@ -85,7 +90,10 @@ def _name(unit: AbilityUnit, node: object) -> str:
         to = str(getattr(node, "destination", None) or "")
         if to == "Battlefield" and target == "Any" and _found_by_them(unit, node):
             return THEIR_SEARCH  # the land they find, put where they find it
+        if to == "Exile" and _ends_a_cast(unit, node):
+            return CAST_ENDS
         own = target == _SELF and to != "Battlefield"
+        own = own or (to == "Exile" and _own_card_that_died(unit, node))
         return "ChangeZone/self" if own else f"ChangeZone/{to}"
     if tag in _COUNTERS:
         kind = str(getattr(node, "counter_type", None) or "")
@@ -114,6 +122,32 @@ def _name(unit: AbilityUnit, node: object) -> str:
     ):
         return f"{tag}/rest"
     return event_name(unit, node)
+
+
+def _own_card_that_died(unit: AbilityUnit, node: object) -> bool:
+    """Whether what an exile takes is the card itself, just died ("When this creature
+    dies, exile it and create ...", "... you may exile it. If you do, return this card
+    ..."): a step of the line, whose other effect is read."""
+    return tag_of(getattr(node, "target", None)) == "TriggeringSource" and any(
+        tag_of(getattr(one, "valid_card", None)) == _SELF
+        and str(getattr(one, "origin", "")) == "Battlefield"
+        and str(getattr(one, "destination", "")) == "Graveyard"
+        for one in (unit.node,)
+    )
+
+
+def _ends_a_cast(unit: AbilityUnit, node: object) -> bool:
+    """Whether an exile is what becomes of a spell the same line lets you cast ("If a
+    spell cast this way would be put into a graveyard, exile it instead"): the
+    instruction right after the cast, on the same card, from no zone of its own."""
+    nodes = [c.node for c in unit.effects]
+    at = next((i for i, one in enumerate(nodes) if one is node), 0)
+    return (
+        at > 0
+        and tag_of(nodes[at - 1]) == "CastFromZone"
+        and tag_of(getattr(node, "target", None)) == "ParentTarget"
+        and getattr(node, "origin", None) in (None, MISSING)
+    )
 
 
 def _found_by_them(unit: AbilityUnit, node: object) -> bool:
