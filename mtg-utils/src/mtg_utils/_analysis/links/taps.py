@@ -162,6 +162,9 @@ class Rider(NamedTuple):
     #: counts buys ("pay any amount of {E}. If you do, choose up to that many creatures
     #: tapped this way" — Suppression Ray): ONE, at the condition value.
     some: bool = False
+    #: It holds for as long as you control the card: its steps are the card's own turns
+    #: out after the tap (no Saga: it goes after its last chapter).
+    while_out: bool = False
 
 
 def _of_a_paid_few(unit: AbilityUnit) -> bool:
@@ -173,9 +176,6 @@ def _of_a_paid_few(unit: AbilityUnit) -> bool:
         for node in iter_typed_nodes(unit.node)
         if (multi := getattr(node, "multi_target", None)) is not None
     )
-    #: It holds for as long as you control the card: its steps are the card's own turns
-    #: out after the tap (no Saga: it goes after its last chapter).
-    while_out: bool = False
 
 
 #: :attr:`Rider.key` of an X the spell pays for.
