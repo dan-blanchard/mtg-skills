@@ -70,6 +70,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     FLIP_OUTCOME_FIELDS,
     ability_cost,
     chosen_x_sign,
+    damage_from_toughness,
     effect_actor_scope,
     effect_child_items,
     effect_player_reach,
@@ -921,7 +922,7 @@ def _handed_rule(node: object) -> str:
             if str(getattr(mode, "key", mode)) in _FIGHT_MODES:
                 return "limits"
             changes = getattr(mod.definition, "modifications", None) or ()
-            if any(tag_of(c) == "AssignDamageFromToughness" for c in changes):
+            if any(damage_from_toughness(c) for c in changes):
                 return "toughness"
     return ""
 

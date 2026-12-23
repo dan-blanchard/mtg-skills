@@ -51,6 +51,7 @@ from mtg_utils._card_ir.crosswalk import (
 from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
     amount_factor,
+    could_produce,
     filter_predicates,
     has_fixed_count,
     is_self_enters_trigger,
@@ -416,8 +417,7 @@ def _read(card: dict) -> _Read:
             _lands(r, tree, unit, sc=sc)
             _granted(r, tree, unit, sc=sc)
             if any(
-                tag_of(c.node) == "Mana"
-                and tag_of(getattr(c.node, "produced", None)) == "OpponentLandColors"
+                tag_of(c.node) == "Mana" and could_produce(c.node) == "opponents"
                 for c in unit.effects
             ):
                 r.borrowed_colors = True

@@ -29,6 +29,7 @@ from mtg_utils._card_ir.crosswalk import (
     chosen_target,
     condition_tags,
     count_operand_filter,
+    damage_from_toughness,
     effect_filter,
     evasion_sites,
     filter_controller,
@@ -722,7 +723,7 @@ def _arm_effect_boost(tree: ConceptTree) -> ConceptNode | None:
 # ── batch T7-niche-c: toughness_combat toughness-as-value residual ─────────
 # CR 510.1a (assign-combat-damage-equal-to-POWER default the Doran statics
 # override) + 613.4c (layer 7c) + 604.3 (CDAs): STRUCTURAL — an
-# ``AssignDamageFromToughness`` modification (Doran, Assault Formation) OR a
+# ``AssignDamageFrom{Toughness}`` modification (Doran, Assault Formation) OR a
 # Toughness-typed ``amount``/``count`` operand (Angelic Chorus, Loxodon
 # Lifechanter). The residual: the toughness-as-VALUE idiom phase folds to a
 # fixed/None operand instead of a typed Toughness ref — a token's P/T
@@ -731,7 +732,7 @@ def _arm_effect_boost(tree: ConceptTree) -> ConceptNode | None:
 # ``_TOUGHNESS_VALUE_MIRROR`` verbatim, gap-gated. Measured over the
 # commander-legal corpus: 103 structural + 32 bucket-B, 0 drops, 0 adds.
 def _toughness_refs(tree: ConceptTree) -> Iterator[bool]:
-    """Each toughness the card reads (an ``AssignDamageFromToughness``
+    """Each toughness the card reads (an ``AssignDamageFrom{Toughness}``
     modification, or a Toughness-typed ``amount``/``count`` ref), and whether
     it is the toughness of a creature of yours. A size read off an object an
     earlier effect targets or sacrifices is that object's
@@ -741,7 +742,7 @@ def _toughness_refs(tree: ConceptTree) -> Iterator[bool]:
     toughness of the creature as it last existed on the battlefield")."""
     for unit in tree.units:
         for n in unit.iter_typed():
-            if tag_of(n) == "AssignDamageFromToughness":
+            if damage_from_toughness(n):
                 yield True
                 continue
             for fname in ("amount", "count"):

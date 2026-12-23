@@ -19,10 +19,12 @@ from mtg_utils._card_ir.crosswalk import (
 )
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 from mtg_utils._card_ir.crosswalk.reads import (
+    PAID_LAND,
     LandSearch,
     TypedMirrorNode,
     _present,
     ability_cost,
+    could_produce,
     effect_conditional,
     entry_condition,
     filter_subtypes,
@@ -1039,18 +1041,17 @@ def _deck_produced(
       stated reading).
     - ``AnyOneColorAmongPermanents`` / ``DistinctColorsAmongPermanents``:
       :func:`_among_permanents` (none with ``strict``).
-    - ``OpponentLandColors`` (Exotic Orchard): every colour, its opponents'
+    - An opponent's lands (``could_produce``; Exotic Orchard): every colour, those
       lands not being known (a stated reading); none with ``strict``, whose
       colours are the land's own.
     - Any other any-colour kind is every colour."""
     produced = getattr(node, "produced", None)
     tag = tag_of(produced)
-    if strict and tag == "OpponentLandColors":
+    lands = could_produce(node)
+    if lands in ("you", PAID_LAND) or (strict and lands is not None):
         return frozenset()
     if tag == "AnyInCommandersColorIdentity":
         return deck.identity or frozenset()
-    if tag == "AnyTypeProduceableBy":
-        return frozenset()
     if tag in ("AnyOneColorAmongPermanents", "DistinctColorsAmongPermanents"):
         # ``strict``: colours that need other permanents on the battlefield are
         # not the land's own (the land pass).
@@ -1290,7 +1291,7 @@ def echo_colors(card: dict, deck: DeckLands) -> frozenset[str]:
             if unit.origin not in ("ability", "static"):
                 continue
             for eff, ability in unit_own_mana(unit):
-                if tag_of(getattr(eff, "produced", None)) != "AnyTypeProduceableBy":
+                if could_produce(eff) not in ("you", PAID_LAND):
                     continue
                 if _condition_holds(ability, deck):
                     return deck.pool_colors

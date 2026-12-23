@@ -286,3 +286,175 @@ def test_self_owned_by_you_canary():
     assert after == {"type": "SelfRef"}
     assert before["type"] == "And"  # the input is untouched
     assert "self_recurring" in {s.key for s in test_signals("Zodiac Dragon")}
+
+
+# ── phase v0.148.0 ───────────────────────────────────────────────────────────
+
+
+def _holding(rec: dict, wanted: object) -> int:
+    """How many places of ``rec`` hold exactly ``wanted``: a dict, a list's item,
+    a field's value."""
+    found = 0
+    for node in _nodes(rec):
+        for value in node.values():
+            items = value if isinstance(value, list) else [value]
+            found += sum(1 for item in items if item == wanted)
+    return found
+
+
+@pytest.mark.retirement_canary
+@pytest.mark.parametrize(
+    ("name", "new", "old"),
+    [
+        pytest.param(
+            "Agent of Treachery",
+            {"type": "Not", "prop": {"type": "Owned", "controller": "You"}},
+            {"type": "Owned", "controller": "Opponent"},
+            id="not_owned_by_you",
+        ),
+        pytest.param(
+            "Anti-Venom, Horrifying Healer",
+            {"type": "PreventionDamageAmount", "basis": "Offered"},
+            {"type": "EventContextAmount"},
+            id="event_amount",
+        ),
+        pytest.param(
+            "Hurska Sweet-Tooth",
+            {"type": "LifeGained", "basis": "TriggeringEvent"},
+            {"type": "EventContextAmount"},
+            id="event_amount_life",
+        ),
+        pytest.param(
+            "Secluded Starforge",
+            {"requirement": "announced_x"},
+            {"requirement": "count", "count": 4294967295},
+            id="tapped_x",
+        ),
+        pytest.param(
+            "Chandra, Chill of Compliance",
+            {"SpellProperty": "Noncreature"},
+            {"SpellType": "Noncreature"},
+            id="spell_property",
+        ),
+        pytest.param(
+            "Elfhame Druid",
+            {"SpellProperty": "Kicked"},
+            {"SpellType": "Kicked"},
+            id="spell_property_kicked",
+        ),
+        pytest.param(
+            "Pillar of the Paruns",
+            {"SpellWithColorCount": {"comparator": "GE", "count": 2}},
+            {"SpellType": "Multicolored"},
+            id="spell_property_multicolored",
+        ),
+        pytest.param(
+            "Vizier of the Menagerie",
+            {"MayLookAtTopOfLibrary": {"library": "You"}},
+            "MayLookAtTopOfLibrary",
+            id="bare_names",
+        ),
+        pytest.param(
+            "Wildgrowth Walker",
+            {"Explored": {"revealed": None}},
+            "Explored",
+            id="bare_names_explored",
+        ),
+        pytest.param(
+            "Firkraag, Cunning Instigator",
+            {"DefendingPlayer": {"reading": "AsDeclared"}},
+            "DefendingPlayer",
+            id="bare_names_defending_player",
+        ),
+    ],
+)
+def test_renamed_node_canary(name, new, old):
+    """A node v0.148.0 renamed and nothing more: the old form, wherever the record
+    holds the new one, and the input untouched."""
+    (rec,) = test_phase_records(name)
+    places = _holding(rec, new)
+    assert places, (
+        f"shape_compat {new}: RETIRE-READY — phase no longer writes it on {name}. "
+        "Delete the row and this case."
+    )
+    was = _holding(rec, old)
+    out = restore_renamed_shapes(rec)
+    assert _holding(out, new) == 0
+    assert _holding(out, old) == was + places
+    assert _holding(rec, new) == places
+
+
+def test_a_mode_that_says_more_keeps_its_field():
+    """Nicanzil, Current Conductor watches a land and a nonland apart, and the other
+    names of the ``SpellProperty`` say what phase parked before: neither has an
+    old form."""
+    (nicanzil,) = test_phase_records("Nicanzil, Current Conductor")
+    out = restore_renamed_shapes(nicanzil)
+    revealed = [t["mode"]["Explored"]["revealed"] for t in out["triggers"]]
+    assert revealed == ["Land", "Nonland"]
+    (jasmine,) = test_phase_records("Jasmine Boreal of the Seven")
+    assert _holding(restore_renamed_shapes(jasmine), {"SpellProperty": "NoAbilities"})
+
+
+def _token_steps(ability: dict | None) -> list[str]:
+    out = []
+    while ability:
+        made = ability["effect"]
+        out.append(made["name"] if made["type"] == "Token" else made["type"])
+        ability = ability.get("sub_ability")
+    return out
+
+
+@pytest.mark.retirement_canary
+def test_one_instructions_tokens_canary():
+    """ "Create a 1/1 green Snake creature token, a 2/2 green Wolf creature token, and
+    a 3/3 green Elephant creature token" (Bestial Menace): one ``Token`` with two
+    ``additional_members``, written back as three steps in the printed order."""
+    (rec,) = test_phase_records("Bestial Menace")
+    (spell,) = rec["abilities"]
+    assert len(spell["effect"].get("additional_members") or ()) == 2, (
+        "shape_compat token members: RETIRE-READY — phase writes one instruction's "
+        "tokens as steps again. Delete _token_chain and this canary."
+    )
+    (out,) = restore_renamed_shapes(rec)["abilities"]
+    assert _token_steps(out) == ["Snake", "Wolf", "Elephant"]
+    assert "additional_members" not in out["effect"]
+
+
+def test_what_follows_the_tokens_follows_the_last():
+    """A Killer Among Us: a Human, a Merfolk and a Goblin, then "secretly choose"."""
+    (rec,) = test_phase_records("A Killer Among Us")
+    (trigger,) = restore_renamed_shapes(rec)["triggers"]
+    assert _token_steps(trigger["execute"]) == ["Human", "Merfolk", "Goblin", "Choose"]
+
+
+@pytest.mark.retirement_canary
+def test_named_death_canary():
+    """ "When that creature dies this turn, Searing Blood deals 3 damage to the
+    creature's controller": a delayed trigger that watches the first target go
+    from the battlefield to a graveyard (CR 700.4), written back ``WhenDies``."""
+    (rec,) = test_phase_records("Searing Blood")
+    delayed = rec["abilities"][0]["sub_ability"]["effect"]
+    assert delayed["condition"]["type"] == "WheneverEvent", (
+        "shape_compat named death: RETIRE-READY — phase writes WhenDies itself. "
+        "Delete _is_named_death and this canary."
+    )
+    out = restore_renamed_shapes(rec)["abilities"][0]["sub_ability"]["effect"]
+    assert out["condition"] == {
+        "type": "WhenDies",
+        "filter": {"type": "ParentTarget"},
+        "lifetime": "ThisTurn",
+    }
+
+
+def test_any_creatures_death_is_no_named_death():
+    """Death Frenzy's "Whenever a creature dies this turn" watches every creature."""
+    (rec,) = test_phase_records("Death Frenzy")
+    kinds = [
+        n["condition"]["type"]
+        for n in _iter_raw_dicts(
+            restore_renamed_shapes(rec),
+            lambda d: d.get("type") == "CreateDelayedTrigger",
+        )
+    ]
+    assert kinds == ["WheneverEvent"]

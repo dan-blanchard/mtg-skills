@@ -327,7 +327,7 @@ _MOD_TAG_CATEGORY: dict[str, str] = {
     "SetDynamicToughness": "characteristic_pt",  # 100% x136.9 n=149
     "ChangeController": "gain_control",  # 100% x82.6 n=41; raw-match 100%
     "AddAllCreatureTypes": "changeling",  # 100% x416.1 n=68
-    "AssignDamageFromToughness": "combat_damage_mod",  # 100% x855 n=19
+    "AssignDamageFrom": "combat_damage_mod",  # 100% x855 n=19
 }
 
 # Trigger events already named identically on both sides pass through; these

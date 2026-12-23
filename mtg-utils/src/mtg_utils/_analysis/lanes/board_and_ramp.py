@@ -1877,7 +1877,7 @@ _CREATURES_MATTER_MOD_TAGS = frozenset(
         "AddType",
         "AddSubtype",
         "AddAllCreatureTypes",
-        "AssignDamageFromToughness",
+        "AssignDamageFrom",
         # ADR-0039 W8 closer: the CHOSEN-type sibling of ``AddSubtype`` —
         # Rukarumel, Biologist's "nontoken creatures you control are the
         # chosen [creature] type in addition to their other creature

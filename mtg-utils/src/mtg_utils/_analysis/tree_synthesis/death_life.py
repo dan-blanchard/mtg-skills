@@ -33,6 +33,7 @@ from mtg_utils._card_ir.crosswalk import (
     explicit_recipient_scope,
     iter_condition_sites,
     iter_typed_nodes,
+    life_gained_by,
     replacement_event_tag,
     tag_of,
     trigger_scope,
@@ -486,10 +487,6 @@ def _arm_mass_death_payoff(tree: ConceptTree) -> ConceptNode | None:
 # ``lifegain_makers``, not this lane, and a bare lose-life / pay-life clause and an
 # opponent-lifegain hoser are shed (a different lane).
 
-_LIFE_GAINED_THIS_TURN_TAGS: frozenset[str] = frozenset(
-    {"LifeGainedThisTurn", "YouGainedLifeThisTurn"}
-)
-
 
 def has_life_gained_trigger(tree: ConceptTree) -> bool:
     """A native ``life_gained`` trigger — "whenever you gain life" (CR 603.2).
@@ -617,13 +614,17 @@ def _loss_can_recur(unit: AbilityUnit) -> bool:
 def has_life_gained_this_turn(tree: ConceptTree) -> bool:
     """A "life gained this turn" typed operand / gate (bucket-A — CR 119).
 
-    The ``LifeGainedThisTurn`` dynamic-amount / condition node (Accomplished
-    Alchemist's mana scaler, Angelic Accord's "if you gained 4 or more life this
-    turn" gate, Crested Sunmare) — a payoff that references HOW MUCH life you gained
-    this turn, analogous to death's morbid ``ZoneChangeCountThisTurn``. A genuine
-    your-lifegain payoff the ``life_gained`` trigger arm does not see.
+    The ``LifeGained`` dynamic-amount / condition node (``reads.life_gained_by``;
+    Accomplished Alchemist's mana scaler, Angelic Accord's "if you gained 4 or
+    more life this turn" gate, Crested Sunmare) — a payoff that references HOW
+    MUCH life you gained this turn, analogous to death's morbid
+    ``ZoneChangeCountThisTurn``. A genuine your-lifegain payoff the ``life_gained``
+    trigger arm does not see.
     """
-    return any(tag_of(n) in _LIFE_GAINED_THIS_TURN_TAGS for n in tree.iter_typed())
+    return any(
+        life_gained_by(n) is not None or tag_of(n) == "YouGainedLifeThisTurn"
+        for n in tree.iter_typed()
+    )
 
 
 def _replacement_exec_type(node: object) -> str | None:
@@ -743,7 +744,7 @@ def _has_structural_lifegain(tree: ConceptTree) -> bool:
 # life, …'" — Sunbond, Light of Promise; emblem payoffs — Ajani, Strength of the
 # Pride) — including the "gain OR lose life" combined trigger (Moonstone Harbinger,
 # Wax-Wane Witness) — and the "gained life this turn" gate / "life you gained"
-# scaler phase folds into untyped text without a ``LifeGainedThisTurn`` node (Regna,
+# scaler phase folds into untyped text without a ``LifeGained`` node (Regna,
 # Licia, Shanna, Case of the Uneaten Feast). Read PER-CLAUSE (reminder-stripped) so
 # a match is confined to ONE clause — the cross-clause false-positive class the
 # mirror carried. The "you gain / you've gained" anchoring keeps it YOUR lifegain:

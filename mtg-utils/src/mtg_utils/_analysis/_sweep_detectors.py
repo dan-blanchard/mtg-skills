@@ -153,7 +153,7 @@ COLOR_CHANGE_REGEX = (
 
 # ADR-0027 C14 — the NARROWED toughness-as-VALUE residue mirror. The combat-REDIRECT
 # alternative ("assigns combat damage equal to its toughness rather than its power") is
-# now read STRUCTURALLY (phase's AssignDamageFromToughness modification → combat_damage_
+# now read STRUCTURALLY (phase's AssignDamageFrom{Toughness} modification → combat_damage_
 # mod / counter_kind=='from_toughness'), and the clean value cards phase routes through a
 # {type:Toughness} Ref / Aggregate operand fire structurally via Quantity op=='toughness'
 # (Angelic Chorus gain_life, Last March draw). This mirror covers ONLY the measured

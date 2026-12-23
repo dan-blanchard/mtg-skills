@@ -34,7 +34,6 @@ from mtg_utils._analysis.text_reads import (
 from mtg_utils._card_ir.crosswalk import (
     ANY_PLAYER_SCOPE,
     EFFECT_CONCEPTS,
-    OTHERS_SCOPE,
     AbilityUnit,
     ConceptNode,
     ConceptTree,
@@ -1625,11 +1624,6 @@ def _lifeloss_scope(
     owner = effect_owner_player_scope(getattr(unit, "node", None), node)
     if owner in _EDICT_ACTORS:
         return "opponents", False
-    # "each other player loses" (Oft-Nabbed Goat, phase v0.104.0): every player
-    # but you, which in Two-Headed Giant includes your teammate (CR 102.3), so
-    # not "opponents" — the lane's symmetric scope, as twohg_scan reads it.
-    if owner == OTHERS_SCOPE:
-        return "each", False
     text_scope = _lifeloss_text_scope(tree, skip=text_skip)
     if text_scope is not None:
         return text_scope, True

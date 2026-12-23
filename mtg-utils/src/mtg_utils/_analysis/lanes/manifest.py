@@ -984,7 +984,7 @@ SERVED_SIGNAL_KEYS: frozenset[str] = frozenset(
 # Herald / Dragon Throne of Tarkir / Tenth District Hero) plus two
 # widened mod tags (``AddChosenKeyword``, ``GrantStaticAbility`` — CR
 # 113.10) and four more (``AddType``/``AddSubtype``/
-# ``AddAllCreatureTypes``/``AssignDamageFromToughness`` — CR 613.4d /
+# ``AddAllCreatureTypes``/``AssignDamageFrom`` — CR 613.4d /
 # 510.1c, each verified as the card's OWN static, never granted into
 # an opponent-controlled token where "You" resolves to the WRONG
 # controller — Goblin Spymaster / Pursued Whale's MustAttack mode is

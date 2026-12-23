@@ -1546,7 +1546,7 @@ def _toughness_combat(tree: ConceptTree) -> list[Signal]:
     kept-oracle read is RETIRED):
 
     (a) STRUCTURAL — :func:`has_structural_toughness_combat` — an
-    ``AssignDamageFromToughness`` modification anywhere (Doran; Assault
+    ``AssignDamageFrom{Toughness}`` modification anywhere (Doran; Assault
     Formation) OR a Toughness-typed quantity in a node's ``amount``/``count``
     (a ``Ref{qty: Toughness}`` — Angelic Chorus; a ``Ref{qty:
     Aggregate{property: 'Toughness'}}`` — Loxodon Lifechanter). Deliberately

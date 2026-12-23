@@ -110,6 +110,40 @@ def spells_cast_this_turn(node: object) -> bool:
     )
 
 
+def life_gained_by(node: object) -> object:
+    """The player whose life gained THIS TURN ``node`` counts ("if you gained life
+    this turn", "for each 1 life you gained this turn"): phase's ``LifeGained``
+    quantity, whose ``basis`` is that player (``LifeGainedThisTurn{player}``
+    before v0.148.0), else ``None``. A ``basis`` of ``TriggeringEvent`` ("X is
+    the amount of life you gained" of the gain that triggered) is no count of
+    the turn: ``shape_compat`` writes it back as the event's own amount."""
+    basis = getattr(node, "basis", None) if tag_of(node) == "LifeGained" else None
+    return basis if isinstance(basis, TypedMirrorNode) else None
+
+
+def damage_from_toughness(node: object) -> bool:
+    """Whether ``node`` is the modification "assigns combat damage equal to its
+    toughness rather than its power" (CR 510.1a sets the power): phase's
+    ``AssignDamageFrom{basis: Toughness}`` (``AssignDamageFromToughness`` before
+    v0.148.0). A ``PositivePower`` basis (Loot, the Anomaly) names no toughness."""
+    return (
+        tag_of(node) == "AssignDamageFrom"
+        and getattr(node, "basis", None) == "Toughness"
+    )
+
+
+def of_different_controllers(rule: object) -> bool:
+    """Whether a rule over an ability's targets together says each has a different
+    controller ("two target creatures controlled by different players" — Run Away
+    Together): phase's ``ObjectControllers{relation: DoesNotShare}``
+    (``DifferentObjectControllers`` before v0.148.0; ``Shares`` is the reverse,
+    "controlled by the same player" — Barrin's Spite)."""
+    return (
+        tag_of(rule) == "ObjectControllers"
+        and getattr(rule, "relation", None) == "DoesNotShare"
+    )
+
+
 def residue_is(node: object, name: str) -> bool:
     """Whether an ``Unimplemented`` residue is the one a read keys on by ``name``.
 
@@ -225,9 +259,11 @@ def _scope_from_player_node(node: object) -> str | None:
     :func:`_scope_from_player_tag`) and, for a ``Typed`` filter, its
     ``controller`` — never oracle text.
     """
-    t = tag_of(node)
+    t = player_scope_tag(node)
     if (scope := _scope_from_player_tag(t)) is not None:
         return scope
+    if t == "PlayerMatching":  # "each other player's draw step" (Well of Ideas)
+        return _scope_from_player_node(getattr(node, "player", None))
     if t == "Typed":
         ctrl = getattr(node, "controller", None)
         if ctrl == "You":
@@ -559,8 +595,13 @@ def trigger_damage_kind(trig: TypedMirrorNode) -> str:
 
 
 def unpreventable(node: object) -> bool:
-    """ "Damage can't be prevented this turn" (CR 615.12), an effect's restriction."""
-    return tag_of(getattr(node, "restriction", None)) == "DamagePreventionDisabled"
+    """ "Damage can't be prevented" (CR 615.12): an effect's restriction ("… this
+    turn"), or a static's own mode (Leyline of Punishment, Questing Beast's combat
+    damage), which phase wrote as that effect before v0.148.0."""
+    mode = getattr(node, "mode", None)
+    return tag_of(getattr(node, "restriction", None)) == "DamagePreventionDisabled" or (
+        isinstance(mode, MirrorVariant) and mode.key == "DamagePreventionDisabled"
+    )
 
 
 def mana_restrictions(node: TypedMirrorNode) -> tuple[str, ...]:
@@ -1338,10 +1379,36 @@ def double_triggers_cause(node: object) -> tuple[str, tuple[str, ...]] | None:
     return None
 
 
+#: What :func:`could_produce` answers where the land is the one the ability's own
+#: cost names ("Sacrifice a land: Add one mana of any type the sacrificed land
+#: could produce" — Squandered Resources).
+PAID_LAND = "paid"
+
+
+def could_produce(node: object) -> str | None:
+    """Whose lands a ``Mana`` effect's colours are read off ("could produce", CR
+    106.7): ``"you"`` ("a land you control" — Reflecting Pool; "a Gate you
+    control" — Gond Gate), ``"opponents"`` (Exotic Orchard), :data:`PAID_LAND`,
+    ``""`` where the filter names no side; ``None`` for any other mana. Phase's
+    ``AnyProduceableBy{land_filter, measure}`` (``AnyTypeProduceableBy`` and
+    ``OpponentLandColors`` before v0.148.0; its ``measure`` says whether
+    colorless counts: ``Types`` or ``Colors``, CR 106.1a-b)."""
+    produced = getattr(node, "produced", None)
+    if tag_of(produced) != "AnyProduceableBy":
+        return None
+    lands = getattr(produced, "land_filter", None)
+    if tag_of(lands) == "CostPaidObject":
+        return PAID_LAND
+    side = filter_controller(lands)
+    if side == "You":
+        return "you"
+    return "opponents" if side in OPPONENT_ACTOR_TAGS else ""
+
+
 def produced_kind(node: TypedMirrorNode) -> str:
     """The tag of a ``Mana`` effect's ``produced`` spec, or ``""`` when absent.
 
-    ``Colorless`` / ``AnyOneColor`` / ``ChosenColor`` / ``OpponentLandColors``, and
+    ``Colorless`` / ``AnyOneColor`` / ``ChosenColor`` / ``AnyProduceableBy``, and
     the deck-colored kinds: ``AnyInCommandersColorIdentity`` (Arcane Signet),
     ``AnyOneColorAmongPermanents`` (Mox Amber), ``ChoiceAmongExiledColors``
     (Chrome Mox).
@@ -2848,11 +2915,12 @@ def quantity_scope(qty: object) -> str | None:
     controller (``"each"`` for no controller: every player's); a player-resource
     or zone count its ``player`` / ``controller`` / ``scope`` field or its
     source's (``HandSize.player``, ``BasicLandTypeCount.controller``,
-    ``ZoneCardCount.scope``, ``DistinctCardTypes``' graveyard ``Zone.scope``),
+    ``ZoneCardCount.scope``, ``LifeGained.basis``, ``DistinctCardTypes``'
+    graveyard ``Zone.scope``),
     through :func:`_scope_from_player_tag`."""
     if tag_of(qty) == "ObjectCount":
         return _scope_from_player_node(getattr(qty, "filter", None))
-    for fname in ("player", "controller", "scope"):
+    for fname in ("player", "controller", "scope", "basis"):  # LifeGained's basis
         v = getattr(qty, fname, MISSING)
         if _present(v):
             scope = _scope_from_player_tag(v if isinstance(v, str) else tag_of(v))
@@ -7200,7 +7268,7 @@ def player_filter_tag(node: TypedMirrorNode) -> str | None:
     reaches players (Pyroclasm). CR 102.2/102.3 — the each-PLAYER vs
     each-OPPONENT split is the whole gate.
     """
-    return tag_of(getattr(node, "player_filter", None))
+    return player_scope_tag(getattr(node, "player_filter", None))
 
 
 def double_target_kind(node: TypedMirrorNode) -> str | None:
@@ -7240,10 +7308,26 @@ def _player_scope_tag(ps: object) -> str | None:
 _SELF_EXCLUDE_TAGS: frozenset[str] = frozenset({"Controller", "You"})
 
 
-#: "each other player": an ``AllExcept`` ``player_scope`` that excludes the
-#: ability's controller. CR 102.3 makes a teammate one of the other players, so
-#: each read decides what it means (reach: ``"each"``).
-OTHERS_SCOPE = "Others"
+def is_each_other_player(ps: object) -> bool:
+    """Whether a ``player_scope`` or ``player_filter`` is "each other player":
+    phase's ``AllExcept{exclude: Controller}`` (``Opponent`` before v0.148.0).
+    It takes in a teammate, whom "each opponent" leaves out (CR 102.3: "A
+    player's teammates are the other players on their team, and the player's
+    opponents are all players not on their team"), so a Two-Headed Giant read
+    asks this one (:func:`acts_on_each_other_player`); every other read takes
+    it as the opponents (:func:`player_scope_tag`)."""
+    return (
+        tag_of(ps) == "AllExcept"
+        and tag_of(getattr(ps, "exclude", None)) in _SELF_EXCLUDE_TAGS
+    )
+
+
+def player_scope_tag(ps: object) -> str | None:
+    """The actor tag of a ``player_scope`` / ``player_filter`` value, "each other
+    player" read as ``"Opponent"`` (:func:`is_each_other_player`): outside a
+    team game they are the same players (CR 102.2 for two players)."""
+    return "Opponent" if is_each_other_player(ps) else _player_scope_tag(ps)
+
 
 #: "You and that player each …": a ``player_scope`` naming you and one other
 #: player (``AnyOf[Controller, X]``; the other is an opponent on every card that
@@ -7278,8 +7362,8 @@ def _any_of_members(ps: object) -> tuple[str, ...]:
 
 def _owner_scope_tag(ps: object, root: object) -> str | None:
     """A wrapper's ``player_scope`` tag, with "each other player" — an
-    ``AllExcept`` that excludes the ability's controller — resolved to
-    ``"Others"``. Phase v0.104.0 writes Oft-Nabbed Goat's "its owner draws … and
+    ``AllExcept`` that excludes the ability's controller — read as ``"Opponent"``
+    (:func:`player_scope_tag`). Phase writes Oft-Nabbed Goat's "its owner draws … and
     each other player loses that much life" as ``AllExcept{exclude:
     ParentObjectTargetOwner}`` on the card's own dies trigger, whose parent
     object is the card itself; on any other trigger that object is a target
@@ -7308,15 +7392,29 @@ def _owner_scope_tag(ps: object, root: object) -> str | None:
         # the players who chose a vote's outcome, outside friend-or-foe (whose
         # side the owner walk reads off its label).
         return CHOSEN_PLAYER_SCOPE
-    if tag != "AllExcept":
-        return tag
-    excluded = tag_of(getattr(ps, "exclude", None))
-    if excluded in _SELF_EXCLUDE_TAGS or (
-        excluded == "ParentObjectTargetOwner"
+    return "Opponent" if _is_others(ps, root) else tag
+
+
+def _is_others(ps: object, root: object) -> bool:
+    """Whether ``ps`` is "each other player" where ``root`` holds it: by its own
+    words (:func:`is_each_other_player`), or every player but the owner of the
+    card whose own trigger ``root`` is (Oft-Nabbed Goat)."""
+    return is_each_other_player(ps) or (
+        tag_of(ps) == "AllExcept"
+        and tag_of(getattr(ps, "exclude", None)) == "ParentObjectTargetOwner"
         and tag_of(getattr(root, "valid_card", None)) == "SelfRef"
-    ):
-        return OTHERS_SCOPE
-    return tag
+    )
+
+
+def acts_on_each_other_player(root: object, effect_node: object) -> bool:
+    """Whether "each other player" does or suffers ``effect_node`` (Grave Pact's
+    sacrifice, Syphon Soul's damage): the wrapper that owns it names them
+    (:func:`effect_owner_player_scope` reads the same wrapper as ``"Opponent"``)
+    or its own ``player_filter`` does. In a team game that is your partner too."""
+    found = _owner_index(root).owners.get(id(effect_node))
+    return (found is not None and _is_others(found[1], root)) or is_each_other_player(
+        getattr(effect_node, "player_filter", None)
+    )
 
 
 # Effect nodes that pick one of several alternatives (``_EFFECT_LIST_FIELDS``
@@ -7375,7 +7473,7 @@ _CHOOSER_ACTORS: dict[str, str] = {
 _OPTION_ACTORS: dict[str, str] = {
     "AnyPlayer": ANY_PLAYER_SCOPE,
     "AnyOpponent": "Opponent",
-    "AnyOtherPlayer": OTHERS_SCOPE,
+    "AnyOtherPlayer": "Opponent",
 }
 
 
@@ -7558,7 +7656,7 @@ def effect_target_constraints(root: object, effect_node: object) -> tuple[object
     whose rule binds every target of its ability (a spree's: Lively Dirge's
     "up to two creature cards with total mana value 4 or less" sits on the
     spell, its mode's wrapper states none): a rule over the targets together
-    (``TotalManaValue``; "from a single graveyard" — Push // Pull:
+    (``Total{property: ManaValue}``; "from a single graveyard" — Push // Pull:
     ``SameZoneOwner``), ``()`` where they state none."""
     out: list[object] = []
     wrapper = find_owner_wrapper(root, effect_node)
@@ -7683,9 +7781,10 @@ def effect_owner_player_scope(root: object, effect_node: object) -> str | None:
     sacrifices an enchantment") from a you-effect that merely shares a unit with
     an unrelated each-player action — Nihiloor's per-opponent tap loop (a
     ``repeat_for`` on the OUTER trigger, not the gain-control's wrapper),
-    Garland's monarch vote. ``OTHERS_SCOPE`` == "each other player" and
+    Garland's monarch vote. "Each other player" reads ``"Opponent"``
+    (:func:`acts_on_each_other_player` tells it apart);
     ``CHOSEN_PLAYER_SCOPE`` == a player the card picks out
-    (:func:`_owner_scope_tag`): each lane decides what they mean."""
+    (:func:`_owner_scope_tag`): each lane decides what it means."""
     found = _owner_index(root).owners.get(id(effect_node))
     return _owner_scope_tag(found[1], root) if found is not None else None
 
@@ -7701,10 +7800,10 @@ def effect_owner_player_scope(root: object, effect_node: object) -> str | None:
 EXILED_CARDS_OWNERS_SCOPE = "OwnersOfCardsExiledBySource"
 
 #: Wrapper actors (:func:`effect_owner_player_scope`) naming the opponents: the
-#: opponent ``player_scope`` tags, "each other player", and the owner of the
-#: cards the source exiled.
+#: opponent ``player_scope`` tags ("each other player" among them), and the
+#: owner of the cards the source exiled.
 OPPONENT_WRAPPER_ACTORS: frozenset[str] = frozenset(
-    {*OPPONENT_ACTOR_TAGS, OTHERS_SCOPE, EXILED_CARDS_OWNERS_SCOPE}
+    {*OPPONENT_ACTOR_TAGS, EXILED_CARDS_OWNERS_SCOPE}
 )
 #: Wrapper actors (:func:`effect_owner_player_scope`) under which you act: none
 #: named (the controller), or you beside an opponent.
@@ -9309,8 +9408,8 @@ def effect_player_reach(root: object, effect_node: TypedMirrorNode) -> str | Non
     Fates' "each creature target player controls", Face Yourself's
     ``source_filter``, Braids); and, for a mass effect only, its object
     filter's controller (Wrath of God → each; Massacre Wurm → opponents).
-    phase can't yet tell "each other player" from "each opponent" — both are
-    ``player_scope: Opponent`` (Grave Pact, Syphon Mind)."""
+    "Each other player" (Grave Pact, Syphon Mind) reads ``"opponents"``; where a
+    teammate counts, :func:`acts_on_each_other_player` tells it apart."""
     if effect_owner_targets_per_opponent(root, effect_node):
         return "per_opponent"
     actor = effect_owner_player_scope(root, effect_node)
@@ -9320,9 +9419,7 @@ def effect_player_reach(root: object, effect_node: TypedMirrorNode) -> str | Non
         return "each"
     if actor in OPPONENT_ACTOR_TAGS or actor == YOU_AND_OPPONENT_SCOPE:
         return "opponents"  # (beside you, for the pair)
-    # "each other player" (``Others``) reaches your teammate too (CR 102.3), the
-    # same call as twohg_scan's veto on phase's ``Opponent`` reading of it.
-    if actor in _EACH_ACTOR_TAGS or actor in ("All", OTHERS_SCOPE):
+    if actor in _EACH_ACTOR_TAGS or actor == "All":
         return "each"
     pf = player_filter_tag(effect_node)
     if pf == "All":
@@ -9395,8 +9492,8 @@ def opponent_scope_clause(root: object, effect_node: object) -> str:
     ability's, but only when no other effect of the ability is opponent-scoped
     too (Grave Pact's trigger ``execute`` has no clause of its own), so a
     sibling's words are never pinned on it; ``""`` when neither speaks. The
-    phase-misparse reads over ``player_scope: Opponent`` (:func:`targets_one_opponent`,
-    twohg_scan's "each other player" veto) read this clause."""
+    phase-misparse read over ``player_scope: Opponent`` (:func:`targets_one_opponent`)
+    reads this clause."""
     own = effect_owner_raw(root, effect_node)
     if own:
         return own
@@ -9421,13 +9518,15 @@ def targets_one_opponent(root: object, effect_node: TypedMirrorNode) -> bool:
       opponent controls (Armus, Skin of Evil's "target opponent discards two
       cards"; 503 clauses at v0.118.0), and "target player" as a ``Player``
       recipient (Make It So; 728).
-    * Phase-misparse workaround: "target opponent may have you draw a card. If
-      they don't, …" (Tell Me What You See, Risk Factor, Combustible Gearhulk;
-      13 abilities at v0.118.0) is written with the wrapper's ``player_scope:
-      Opponent`` — phase's "each opponent" — and no target. Phase has no form
-      for one opponent's option, so :func:`opponent_scope_clause` is read for
-      "target opponent may", unless it also says "each opponent".
-      ``test_target_opponent_may_canary`` fails once phase types the target.
+    * Phase-misparse workaround: "target opponent may exile a card from their
+      graveyard" (Gravestorm; Covenant of Minds, Dubious Challenge, Soul Echo,
+      Syx, Tempest Efreet) is written with the wrapper's ``player_scope:
+      Opponent`` — phase's "each opponent" — and no target. Where phase parses
+      the whole clause it names the target (Risk Factor: a ``TargetOnly`` step
+      and ``optional_player: DeclaredPlayer``, since v0.148.0); here
+      :func:`opponent_scope_clause` is read for "target opponent may", unless it
+      also says "each opponent". ``test_target_opponent_may_canary`` fails once
+      phase types the target.
     """
     if _typed_player_recipient(effect_node) in OPPONENT_ACTOR_TAGS:
         return True
@@ -13317,7 +13416,7 @@ def _end_step_sacrifice_node(node: object) -> bool:
     if tag_of(cond) != "AtNextPhase" or getattr(cond, "phase", None) != "End":
         return False
     ability = getattr(node, "effect", None)
-    if tag_of(getattr(ability, "player_scope", None)) in ("Opponent", "All"):
+    if player_scope_tag(getattr(ability, "player_scope", None)) in ("Opponent", "All"):
         return False
     for n in iter_typed_nodes(ability):
         tag = tag_of(n)
@@ -19338,7 +19437,7 @@ def _only_costs_you(trig: TypedMirrorNode) -> bool:
     ability = getattr(trig, "execute", None)
     while isinstance(ability, TypedMirrorNode):
         kind = _step_effect_cost(getattr(ability, "effect", None))
-        if tag_of(getattr(ability, "player_scope", None)) == "Opponent":
+        if player_scope_tag(getattr(ability, "player_scope", None)) == "Opponent":
             kind = None  # "each opponent loses …" is a drain, not a cost
         kinds.append(kind)
         ability = getattr(ability, "sub_ability", None)

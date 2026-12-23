@@ -217,10 +217,9 @@ YOU_EACH = ("you", "each")
 _FIXING_PRODUCED_TYPES: frozenset[str] = frozenset(
     {
         "AnyInCommandersColorIdentity",
-        "AnyTypeProduceableBy",
+        "AnyProduceableBy",
         "ChoiceAmongCombinations",
         "ChosenColor",
-        "OpponentLandColors",
         "DistinctColorsAmongPermanents",
         "AnyOneColorAmongPermanents",
         "ChoiceAmongExiledColors",

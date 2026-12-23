@@ -109,7 +109,7 @@ def _counter(
             for level, share in bp.split_levels(board.mean_power())
             for worn in (board.at_least("yours", 1, turn),)
         )
-    if counts == "LifeGainedThisTurn":
+    if counts == "LifeGained":
         return lambda _cast, turn: sometimes(_gain(turn))
     if counts == "LifeLost":
         return lambda _cast, _turn: sometimes(qp.step("seldom"))

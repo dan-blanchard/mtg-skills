@@ -93,6 +93,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     list_field,
     memo_on,
     once_with_its_removal,
+    player_scope_tag,
     replacement_event_tag,
     tag_of,
     token_creator_side,
@@ -860,7 +861,7 @@ def _opposing(read: _Read, slot: object) -> str:
         return "theirs" if mine and fought else ""
     if tag == "ScopedPlayer":
         scopes = {
-            tag_of(getattr(n, "player_scope", None))
+            player_scope_tag(getattr(n, "player_scope", None))
             for n in iter_typed_nodes(getattr(node, "execute", None))
         } - {None}
         return "theirs" if scopes == {"Opponent"} else ""

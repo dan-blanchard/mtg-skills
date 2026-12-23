@@ -128,6 +128,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_granted_triggers,
     iter_static_defs,
     iter_typed_nodes,
+    life_gained_by,
     list_field,
     memo_on,
     mod_keyword_name,
@@ -763,7 +764,7 @@ _ITS_OWN_RECORD = frozenset(
         "PlayerCounter",
         "Speed",
         "ConvokedCreatureCount",
-        "LifeGainedThisTurn",
+        "LifeGained",
     }
 )
 
@@ -1946,14 +1947,16 @@ def _creature_first(token: str) -> tuple[bool, str]:
 #: A condition node that only says WHEN or INSTEAD OF WHAT the one inside it is
 #: asked, and the field that holds that one.
 _WRAPS = {"EventTime": "condition", "ConditionInstead": "inner"}
-_THIS_TURN = frozenset({"BattlefieldEntriesThisTurn", "LifeGainedThisTurn"})
+_THIS_TURN = frozenset({"BattlefieldEntriesThisTurn", "LifeGained"})
 
 
 def _this_turn(qty: object, least: int | None) -> tuple[str, int, bool] | None:
     """What a count of an event of yours this turn asks, where one is enough."""
-    if least != 1 or tag_of(getattr(qty, "player", None)) != "Controller":
+    gained = life_gained_by(qty)
+    whose = getattr(qty, "player", None) if gained is None else gained
+    if least != 1 or tag_of(whose) != "Controller":
         return None
-    if tag_of(qty) == "LifeGainedThisTurn":
+    if gained is not None:
         return (having.GAINED, 1, False)
     held = _kind_held(getattr(qty, "filter", None), anyones=True)
     return (having.ENTERS + held[0], 1, held[1]) if held else None

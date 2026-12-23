@@ -118,6 +118,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     mod_keyword_name,
     object_controller_side,
     own_counter_delay,
+    player_scope_tag,
     produced_amount,
     produced_colors,
     puts_searched_card,
@@ -3128,8 +3129,8 @@ def _chain_gate(
         if (
             tag_of(effect) in _MANA_INSTRUCTIONS
             and getattr(wrapper, "optional", False) is True
-            and tag_of(getattr(wrapper, "player_scope", None))
-            in ("Opponent", *OPPONENT_WRAPPER_ACTORS)
+            and player_scope_tag(getattr(wrapper, "player_scope", None))
+            in OPPONENT_WRAPPER_ACTORS
         ):
             # "target opponent may have you create two Lander tokens"
             # (Terrapact Intimidator): another player's choice

@@ -16,6 +16,7 @@ from click.testing import CliRunner
 from mtg_utils._analysis.lanes.removal_tutors import removal_edict_answers
 from mtg_utils._analysis.roles import role_of
 from mtg_utils._card_ir.crosswalk import (
+    acts_on_each_other_player,
     effect_filter,
     effect_owner_player_scope,
     effect_player_reach,
@@ -101,8 +102,10 @@ def test_effect_player_reach(name, concept, reach):
         ("Zero, Incorporeal Sensate", "reveal_hand", True),
         ("Tea, Earl Grey, Hot", "deal_damage", True),
         ("Test of Conviction", "draw", True),
-        # "target opponent may have you draw": phase's player_scope Opponent.
-        ("Tell Me What You See", "draw", True),
+        # "target opponent may exile …": phase's player_scope Opponent.
+        ("Gravestorm", "change_zone", True),
+        # "target opponent may have you draw": the draw is yours.
+        ("Tell Me What You See", "draw", False),
         ("Make It So", "draw", False),  # target player
         ("Sign in Blood", "draw", False),
         ("Rank Rat", "discard", False),  # each opponent
@@ -255,6 +258,7 @@ def test_no_row_for_a_card_2hg_does_not_change():
         "Tea, Earl Grey, Hot",
         "Test of Conviction",
         "Tell Me What You See",
+        "Gravestorm",
     ],
 )
 def test_a_target_opponent_is_one_head(name):
@@ -270,19 +274,19 @@ def test_a_target_opponent_is_one_head(name):
 @pytest.mark.retirement_canary
 def test_target_opponent_may_canary():
     """Retirement canary for ``targets_one_opponent``'s "target opponent may"
-    read, a phase-misparse workaround. Phase v0.118.0 writes Tell Me What You
-    See's "target opponent may have you draw a card" with ``player_scope:
+    read, a phase-misparse workaround. Phase v0.148.0 writes Gravestorm's "target
+    opponent may exile a card from their graveyard" with ``player_scope:
     Opponent`` (each opponent) on the trigger and no target. When phase types
     the target, this fails RETIRE-READY."""
-    (rec,) = test_phase_records("Tell Me What You See")
+    (rec,) = test_phase_records("Gravestorm")
     execute = rec["triggers"][0]["execute"]
     assert execute.get("player_scope") == {"type": "Opponent"}, (
-        "targets_one_opponent: RETIRE-READY — phase no longer writes Tell Me What "
-        "You See's 'target opponent may' as player_scope Opponent. Delete the "
-        "clause read in targets_one_opponent (keep the Typed{Opponent} arm if "
-        "phase's new form uses it) and this canary."
+        "targets_one_opponent: RETIRE-READY — phase no longer writes Gravestorm's "
+        "'target opponent may' as player_scope Opponent. Look at the other cards "
+        "its docstring names; when none is left, delete the clause read in "
+        "targets_one_opponent and this canary."
     )
-    assert execute["effect"]["target"] == {"type": "OriginalController"}
+    assert execute.get("optional_player") is None
 
 
 @pytest.mark.parametrize(
@@ -367,28 +371,24 @@ def test_player_only_interaction_has_no_removal_reach():
 
 
 @pytest.mark.parametrize("name", ["Grave Pact", "Syphon Mind"])
-def test_each_other_player_veto(name):
-    """phase reads "each other player" as ``player_scope: Opponent``; at a 2HG
-    table it includes your partner."""
+def test_each_other_player_takes_in_your_partner(name):
+    """ "Each other player" (phase's ``AllExcept{Controller}``) reads as the
+    opponents everywhere else; at a 2HG table it includes your partner (CR 102.3),
+    whom "each opponent" leaves out."""
     row = _row(name)
-    assert row["path"] == "ir+veto"
+    assert row["path"] == "ir"
     assert row["doubles"] == []
     assert row["hits_partner"][0]["how"] == "each other player"
 
 
-@pytest.mark.retirement_canary
-def test_each_other_player_still_reads_opponent_canary():
-    """Retirement canary for the "each other player" text veto in
-    ``twohg_scan._vetoed``. Phase v0.94.0 gives Grave Pact's "each other player
-    sacrifices" the same ``player_scope: Opponent`` as "each opponent". When phase
-    gives it its own tag, this fails RETIRE-READY."""
+def test_each_other_player_is_the_opponents_side():
     unit, c = _effect("Grave Pact", "sacrifice")
-    assert effect_owner_player_scope(unit.node, c.node) == "Opponent", (
-        "twohg_scan._vetoed: RETIRE-READY — phase no longer reads Grave Pact's "
-        "'each other player' as player_scope Opponent. Teach effect_player_reach "
-        "the new tag (it reaches your partner: 'each'), then delete _vetoed, the "
-        "ir+veto path and this canary."
-    )
+    assert effect_owner_player_scope(unit.node, c.node) == "Opponent"
+    assert effect_player_reach(unit.node, c.node) == "opponents"
+    assert acts_on_each_other_player(unit.node, c.node)
+    unit, c = _effect("Gray Merchant of Asphodel", "lose_life")
+    assert effect_player_reach(unit.node, c.node) == "opponents"
+    assert not acts_on_each_other_player(unit.node, c.node)
 
 
 @pytest.mark.retirement_canary
@@ -548,7 +548,7 @@ def test_twohg_scan_counts_and_renders():
     text = render_twohg_scan(scan)
     assert "Rank Rat [ir]: discard (each opponent)" in text
     assert "Howling Mine [text]: Draw, each turn: draw, once per head" in text
-    assert "Grave Pact [ir+veto]: sacrifice (each other player)" in text
+    assert "Grave Pact [ir]: sacrifice (each other player)" in text
     assert "Your Fate Ends Here [ir]: hits planeswalkers; mana value 3+" in text
     assert "Verdant Kraken [ir]: Upkeep, each turn: make_token, once" in text
 

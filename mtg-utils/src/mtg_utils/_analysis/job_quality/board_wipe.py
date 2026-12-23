@@ -204,7 +204,7 @@ _NARROW_COUNT = 2
 #: 514.1), and which the caster spends casting spells (Kagemaro, First to
 #: Suffer). The read's own call: each reads as ``_NARROW_COUNT``.
 _BOUNDED = frozenset(
-    {"DistinctCardTypes", "BasicLandTypeCount", "LifeGainedThisTurn", "HandSize"}
+    {"DistinctCardTypes", "BasicLandTypeCount", "LifeGained", "HandSize"}
 )
 #: Object counts: what is on the battlefield (``ObjectCount``) or in a zone
 #: (``ZoneCardCount``). Of yours (``crosswalk.quantity_scope``), the deck fills

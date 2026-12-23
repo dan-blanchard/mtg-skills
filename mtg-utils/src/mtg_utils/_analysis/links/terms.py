@@ -816,7 +816,7 @@ QUANTITY_GROUPS: Mapping[str, str] = {
             "AttackedThisTurn",
             "SpellsCast",
             "SpellsCastThisGame",
-            "LifeGainedThisTurn",
+            "LifeGained",
             "ZoneChangeCountThisTurn",
             "ZoneChangeAggregateThisTurn",
             "BattlefieldEntriesThisTurn",

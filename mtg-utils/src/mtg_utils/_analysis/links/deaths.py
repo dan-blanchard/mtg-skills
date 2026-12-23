@@ -158,6 +158,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     names_no_watched_object,
     names_tokens_it_made,
     negative_pt_field,
+    of_different_controllers,
     once_with_its_removal,
     opponent_chose_before,
     opponents_carry_out,
@@ -165,6 +166,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     picked_by_an_opponent,
     picked_on_resolution,
     plain_creatures,
+    player_scope_tag,
     pt_mod_signs,
     random_mode_count,
     recipient_check,
@@ -1712,6 +1714,9 @@ def _narrowing_token(prop: object) -> str:
         # "Choose up to one creature. Destroy the rest." (Duneblast): all but
         # the one its player chose (phase's ``Not{InTrackedSet}``)
         return "Not:chosen"
+    if tag == "Total":
+        # a bound over the targets together: ``TotalManaValue:LE:4``
+        tag = f"Total{getattr(prop, 'property', '')}"
     if tag == "ManaValueParity":
         # "with even mana value" (Desecrate Reality): ``ManaValueParity:Even``;
         # a parity the player picks ("Choose odd or even" — Extinction Event):
@@ -2298,7 +2303,7 @@ def _link(
         if route == "move" and unit is not None and tag_of(target) == "TrackedSet"
         else None
     )
-    choosers = tag_of(effect_wrapper_field(root, choice, "player_scope"))
+    choosers = player_scope_tag(effect_wrapper_field(root, choice, "player_scope"))
     if choice is not None and choosers in (None, "Opponent"):
         # "Choose two target creatures controlled by different players. Return
         # those creatures to their owners' hands." (Run Away Together): "those"
@@ -2951,12 +2956,11 @@ def _over_its_power(node: object) -> bool:
 
 def _of_different_players(root: object) -> bool:
     """Whether an ability takes exactly two targets controlled by different players
-    (phase's ``DifferentObjectControllers`` over a ``multi_target`` of two)."""
+    (``reads.of_different_controllers`` over a ``multi_target`` of two)."""
     multi = getattr(root, "multi_target", None)
     most = getattr(getattr(multi, "max", None), "value", None)
     return (getattr(multi, "min", None), most) == (_BOTH, _BOTH) and any(
-        tag_of(rule) == "DifferentObjectControllers"
-        or rule == "DifferentObjectControllers"
+        of_different_controllers(rule)
         for rule in list_field(root, "target_constraints")
     )
 
@@ -3414,7 +3418,7 @@ def _count_floor(root: object, node: object) -> int:
         if before is node:
             break
         tag = tag_of(before)
-        if kind == "LifeGainedThisTurn" and tag == "GainLife":
+        if kind == "LifeGained" and tag == "GainLife":
             gained = getattr(getattr(before, "amount", None), "value", None)
             floor += gained if isinstance(gained, int) else 0
         if kind == "ObjectCount" and tag == "Token":
@@ -4177,11 +4181,11 @@ def _just_chosen(unit: AbilityUnit, node: TypedMirrorNode) -> TypedMirrorNode | 
 
 def _chosen_a_side(root: object, choice: TypedMirrorNode) -> int:
     """How many objects a choice takes from one player: its count of targets, or
-    one where the rule over them says each has a different controller (phase's
-    ``DifferentObjectControllers``: Run Away Together's two are one of theirs
+    one where the rule over them says each has a different controller
+    (``reads.of_different_controllers``: Run Away Together's two are one of theirs
     and one of yours in a game of two)."""
     if any(
-        tag_of(rule) == "DifferentObjectControllers"
+        of_different_controllers(rule)
         for rule in effect_target_constraints(root, choice)
     ):
         return 1

@@ -52,7 +52,9 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_inzone_zones,
     filter_owned_controller,
     filter_subtypes,
+    is_each_other_player,
     iter_typed_nodes,
+    life_gained_by,
     list_field,
     mod_keyword_name,
     static_mode_tag,
@@ -1258,7 +1260,7 @@ class _Reader:
         """One typed quantity: whether it was one (its parts are then read)."""
         tag = tag_of(node)
         filt = _get(node, "filter")
-        named = _get(node, "player") or _get(node, "scope")
+        named = _get(node, "player") or life_gained_by(node) or _get(node, "scope")
         whose = at.player if named is None else _player(named)
         if tag in _COUNTED:
             self.rows(at, at.form, HAVE, filt)
@@ -1297,7 +1299,7 @@ class _Reader:
             and at.helps
         ):
             self.want(at, at.form, COUNTERS)  # "if it has a counter on it"
-        elif tag == "LifeGainedThisTurn":
+        elif tag == "LifeGained":
             self.want(at, at.form, LIFE_GAINED, whose=whose)
         elif tag == _ZONE_COUNT:
             self.rows(at, at.form, self._moved(node), filt)
@@ -1399,7 +1401,9 @@ class _Reader:
             return
         scope = _get(node, "player_scope")
         if scope is not None:
-            theirs = any(w in _words(scope) for w in ("Opponent", "Owners"))
+            theirs = is_each_other_player(scope) or any(
+                w in _words(scope) for w in ("Opponent", "Owners")
+            )
             at = replace(at, side=THEIRS if theirs else ANYONE)
         effect = _get(node, "effect")
         if isinstance(effect, TypedMirrorNode):

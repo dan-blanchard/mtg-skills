@@ -27,12 +27,10 @@ The path is decided by the trees themselves, not by ``has_signal_coverage``, so
 a card pays for signal extraction only when removal reach needs ``role_of`` (the
 cards whose removal walk reaches the board), not for choosing its path.
 
-The one exception is a narrow text veto on the IR path: phase can't yet tell
-"each other player" from "each opponent" (both are ``player_scope: Opponent`` —
-Grave Pact, Syphon Mind), and at a 2HG table the difference is your partner. An
-opponent-owned effect whose own clause says "each other player" moves to
-``hits_partner`` and the row's path becomes ``ir+veto``. A retirement-canary test
-fails once phase splits the two.
+"Each other player" is not "each opponent" at a 2HG table: it takes in your partner
+(Grave Pact, Syphon Mind). Every other read of this repo takes the two for the same;
+this one asks the tree which it is (``crosswalk.acts_on_each_other_player``) and
+files the effect under ``hits_partner``.
 
     twohg-scan --set FRA [--bulk-data PATH] [--json]
 """
@@ -53,6 +51,7 @@ from mtg_utils._card_ir.crosswalk import (
     DAMAGE_PERMANENT_TYPES,
     AbilityUnit,
     ConceptNode,
+    acts_on_each_other_player,
     damage_filter_scope,
     effect_filter,
     effect_owner_player_scope,
@@ -64,7 +63,6 @@ from mtg_utils._card_ir.crosswalk import (
     is_ultimate,
     iter_nested_granted_effect_concepts,
     modify_cost_mode,
-    opponent_scope_clause,
     player_filter_tag,
     recipient_tag,
     refers_to_scoped_player,
@@ -114,7 +112,6 @@ class _Rows:
 
     def __init__(self) -> None:
         self.buckets: dict[str, list[dict]] = {b: [] for b in BUCKETS}
-        self.veto = False
 
     def add(self, bucket: str, row: dict) -> None:
         if row not in self.buckets[bucket]:
@@ -135,14 +132,6 @@ def _unit_effects(unit: AbilityUnit) -> Iterator[ConceptNode]:
     grants (Sanctum Lurker's planeswalkers' "[+2]: … 1 damage to each opponent")."""
     yield from unit.effects
     yield from iter_nested_granted_effect_concepts(unit.node)
-
-
-def _vetoed(unit: AbilityUnit, c: ConceptNode) -> bool:
-    """The "each other player" veto: phase reads it as ``player_scope: Opponent``,
-    but at a 2HG table "each other player" includes your partner."""
-    if effect_owner_player_scope(unit.node, c.node) != _OPPONENT:
-        return False
-    return "each other player" in opponent_scope_clause(unit.node, c.node).lower()
 
 
 def _reach_how(unit: AbilityUnit, c: ConceptNode, reach: str) -> str:
@@ -176,8 +165,7 @@ def _effect_rows(unit: AbilityUnit, rows: _Rows) -> None:
             )
         elif reach == "target":
             rows.add("target_player", {"what": c.concept, "how": "target player"})
-        elif _vetoed(unit, c):
-            rows.veto = True
+        elif acts_on_each_other_player(unit.node, c.node):
             rows.add("hits_partner", {"what": c.concept, "how": "each other player"})
         else:
             rows.add("doubles", {"what": c.concept, "how": _reach_how(unit, c, reach)})
@@ -474,7 +462,7 @@ def _scan(card: dict) -> tuple[str, dict | None] | None:
         return None
     ir = bool(trees_for(card, bulk=card))
     rows = _ir_rows(card) if ir else _text_rows(card)
-    path = "text" if not ir else ("ir+veto" if rows.veto else "ir")
+    path = "ir" if ir else "text"
     row = {
         "name": card.get("name", ""),
         "rarity": card.get("rarity") or "",
@@ -488,8 +476,8 @@ def _scan(card: dict) -> tuple[str, dict | None] | None:
 def classify_card(card: dict) -> dict | None:
     """One card's 2HG rows, or ``None`` for an emblem or a card no bucket holds.
 
-    ``path`` is ``ir`` (the Card IR), ``text`` (the oracle-text degrade for a card
-    the IR can't see) or ``ir+veto`` (the IR plus the "each other player" veto).
+    ``path`` is ``ir`` (the Card IR) or ``text`` (the oracle-text degrade for a card
+    the IR can't see).
     A double-faced or prepare card unions its faces' rows."""
     scanned = _scan(card)
     return scanned[1] if scanned else None

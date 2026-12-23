@@ -80,6 +80,64 @@ walk can cover, the record also carries the old form every read already knows.
   the bare ``SelfRef``, which is written back.
   ``test_self_owned_by_you_canary`` fails once phase writes it again.
 
+* **One instruction's tokens.** "Create a 1/1 green Snake creature token, a 2/2
+  green Wolf creature token, and a 3/3 green Elephant creature token" (Bestial
+  Menace), Wurmcoil Engine's two Wurms: phase v0.148.0 writes the first token's
+  ``Token`` and the others in its ``additional_members`` (one event makes them
+  all), where it wrote a ``sub_ability`` chain with one ``Token`` a step. The
+  token, body, artifact and Treasure reads walk the chain, so each member is
+  written back as its own step, ahead of what follows the instruction.
+  ``test_one_instructions_tokens_canary`` fails once phase writes the chain again.
+* **The death of a creature the ability named.** "When that creature dies this
+  turn, you draw a card" (A Good Day to Die, Searing Blood): phase v0.148.0
+  writes a ``CreateDelayedTrigger`` on a ``WheneverEvent`` whose trigger watches
+  ``ParentTargetSlot{0}`` go from the battlefield to a graveyard — what "dies"
+  means (CR 700.4) — where it wrote ``WhenDies{ParentTarget}``, as it still does
+  for others of the same words (Adarkar Valkyrie). Written back as ``WhenDies``.
+  ``test_named_death_canary`` fails once phase writes it again.
+* **A card you don't own.** "Permanents you don't own" (Agent of Treachery),
+  "cards you don't own" (Gonti, Night Minister): phase v0.148.0 writes
+  ``Not{Owned{You}}`` where it wrote ``Owned{Opponent}``. The theft and steal
+  reads key the owner, so it is written back: a card in a game is yours or
+  another player's, and the reads ask only which. One arm of an ``AnyOf`` ("from
+  anywhere other than your hand" — Savvy Trader) stays: phase never wrote an
+  owner there.
+  ``test_not_owned_by_you_canary`` fails once phase writes the owner again.
+* **"That much" of a prevented damage, of a life gain.** "Prevent that damage
+  and put that many +1/+1 counters on him" (Anti-Venom, Horrifying Healer):
+  phase v0.148.0 names the quantity ``PreventionDamageAmount`` where it wrote the
+  event's own amount (``EventContextAmount``); "X is the amount of life you
+  gained" of the gain that triggered (Hurska Sweet-Tooth) is a
+  ``LifeGained{TriggeringEvent}`` where it wrote the whole turn's. Both are the
+  event's amount, which about twenty reads key, so both are written so.
+  ``test_event_amount_canary`` fails once phase writes it itself.
+* **X untapped permanents tapped as a cost.** "Tap X untapped artifacts you
+  control" (Secluded Starforge): phase v0.148.0 writes ``TapCreatures``'
+  requirement as ``announced_x`` where it wrote a ``count`` of 4294967295, the
+  number it still writes for X in every other cost. Written back.
+  ``test_tapped_x_canary`` fails once phase writes the count again.
+* **What a mana may be spent on.** "Only to cast noncreature spells" (Chandra,
+  Chill of Compliance), "only to cast kicked spells" (Elfhame Druid): phase
+  v0.148.0 moved the two words from ``SpellType`` to ``SpellProperty``, and "a
+  multicolored spell" (Pillar of the Paruns) to ``SpellWithColorCount{GE 2}``.
+  The three are written back as the ``SpellType`` they were. The properties phase
+  parked before (your commander, spells you don't own, "with no abilities") stay
+  in the new form. ``test_spell_property_canary`` fails once phase writes the
+  spell type again.
+* **Modes and players phase gave a field.** "You may look at the top card of
+  your library any time" (``MayLookAtTopOfLibrary{library: You}``), "whenever a
+  creature you control explores" (``Explored`` with no kind of card named) and
+  the defending player of an attack (``DefendingPlayer{reading: AsDeclared}`` in
+  a filter's ``controller``, an attack destination's ``player``): each was the
+  bare name, and is written back where the new field says only what the name
+  did. Another player's library (Xanathar, Guild Kingpin) and an explore that
+  revealed a land (Nicanzil, Current Conductor) keep the new form.
+  ``test_bare_names_canary`` fails once phase writes the bare name again.
+
+A tag phase no longer writes at all cannot be written back: the strict load
+refuses it (``mirror.loader``). Those the reads learn (``docs/phase-pin-bump.md``,
+v0.148.0).
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -299,14 +357,122 @@ def _is_self_owned_by_you(node: dict) -> bool:
     )
 
 
-def _node_form(node: dict) -> dict | None:
+#: A renamed node that is the same in every record, with the form it had.
+_FIXED_FORMS: tuple[tuple[dict, object], ...] = (
+    ({"MayLookAtTopOfLibrary": {"library": "You"}}, "MayLookAtTopOfLibrary"),
+    ({"Explored": {"revealed": None}}, "Explored"),
+    ({"DefendingPlayer": {"reading": "AsDeclared"}}, "DefendingPlayer"),
+    ({"SpellProperty": "Noncreature"}, {"SpellType": "Noncreature"}),
+    ({"SpellProperty": "Kicked"}, {"SpellType": "Kicked"}),
+    (
+        {"SpellWithColorCount": {"comparator": "GE", "count": 2}},
+        {"SpellType": "Multicolored"},
+    ),
+    (
+        {"type": "PreventionDamageAmount", "basis": "Offered"},
+        {"type": "EventContextAmount"},
+    ),
+    (
+        {"type": "LifeGained", "basis": "TriggeringEvent"},
+        {"type": "EventContextAmount"},
+    ),
+    # 2**32 - 1: phase's count for X in every other cost.
+    ({"requirement": "announced_x"}, {"requirement": "count", "count": 4294967295}),
+)
+
+#: "You don't own", a property of a filter, and the owner it was written as.
+_NOT_OWNED_BY_YOU = {"type": "Not", "prop": {"type": "Owned", "controller": "You"}}
+_OWNED_BY_OPPONENT = {"type": "Owned", "controller": "Opponent"}
+
+#: "That creature", the ability's first target, going from the battlefield to a
+#: graveyard: what a delayed trigger's death watches.
+_NAMED_DEATH = {
+    "mode": "ChangesZone",
+    "valid_card": {"type": "ParentTargetSlot", "index": 0},
+    "origin": "Battlefield",
+    "destination": "Graveyard",
+}
+#: The fields of that trigger that say nothing more of it.
+_SAYS_NOTHING = (None, [], False, "Any")
+
+
+def _is_named_death(node: dict) -> bool:
+    """Whether ``node`` is a delayed trigger's condition "when that creature
+    dies" (:data:`_NAMED_DEATH`), with nothing else asked of it."""
+    trigger = node.get("trigger")
+    if node.get("type") != "WheneverEvent" or not isinstance(trigger, dict):
+        return False
+    said = {
+        key: value
+        for key, value in trigger.items()
+        if key != "description" and value not in _SAYS_NOTHING
+    }
+    return said == _NAMED_DEATH
+
+
+def _token_chain(node: dict) -> dict | None:
+    """An ability whose effect makes several kinds of token
+    (``Token.additional_members``), one step a kind: each member the effect of a
+    ``sub_ability`` of its own, what followed the instruction after the last."""
+    made = node.get("effect")
+    if not (isinstance(made, dict) and made.get("type") == "Token"):
+        return None
+    members = made.get("additional_members")
+    if not members:
+        return None
+    rest = node.get("sub_ability")
+    for member in reversed(members):
+        # When a Role's creature is chosen is said on a member alone (The
+        # Companion of the Wilds); a step's ``Token`` has no such field.
+        made_so = {k: v for k, v in member.items() if k != "host_choice_timing"}
+        rest = {
+            "kind": node.get("kind"),
+            "effect": made_so,
+            "cost": None,
+            "sub_ability": rest,
+            "duration": None,
+            "description": None,
+            "target_prompt": None,
+            "condition": None,
+            "optional_targeting": False,
+            "optional": False,
+            "forward_result": False,
+        }
+    first = {key: v for key, v in made.items() if key != "additional_members"}
+    return {**node, "effect": first, "sub_ability": rest}
+
+
+def _node_form(node: dict) -> object:
     """The old form of one renamed node, or ``None`` when it is none of them: a
-    zero floor's count, the card itself owned by you, a spelled-out hexproof's
-    keyword (the modification, or the static whose own mode it is)."""
+    zero floor's count, the card itself owned by you, a node with one fixed old
+    form (:data:`_FIXED_FORMS`), a named creature's death, one instruction's
+    several tokens, a spelled-out hexproof's keyword (the modification, or the
+    static whose own mode it is)."""
     if _is_zero_floor(node):
         return node["inner"]
     if _is_self_owned_by_you(node):
         return dict(_SELF)
+    if len(node) <= 2:  # every fixed form's size
+        for new, old in _FIXED_FORMS:
+            if node == new:
+                return copy.deepcopy(old)
+    if _is_named_death(node):
+        return {
+            "type": "WhenDies",
+            "filter": {"type": "ParentTarget"},
+            "lifetime": "ThisTurn",
+        }
+    chain = _token_chain(node)
+    if chain is not None:
+        return chain
+    asks = node.get("properties")
+    if isinstance(asks, list) and _NOT_OWNED_BY_YOU in asks:
+        return {
+            **node,
+            "properties": [
+                dict(_OWNED_BY_OPPONENT) if p == _NOT_OWNED_BY_YOU else p for p in asks
+            ],
+        }
     if node.get("mode") != _OPPONENTS_CANT_TARGET:
         return None
     if node.get("type") == "AddStaticMode":
