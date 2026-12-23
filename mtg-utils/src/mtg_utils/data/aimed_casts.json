@@ -3,7 +3,7 @@
  "scripts": [
   "impact/heroic-rate/good.py (at_your_own, by_kind)",
   "impact/mends-b/counts/aimed_share.py (auras)",
-  "impact/verify-mends-b/aimed2.py (at_any)"
+  "impact/mends-b/counts/aim_fix.py (at_any; it takes the words creature CARD and creature SPELL out first)"
  ],
  "at_your_own": {
   "value": 0.19,
@@ -14,9 +14,9 @@
   "what": "Auras cast for each instant or sorcery cast (.0257 of nonland play beside .2753)"
  },
  "at_any": {
-  "named": 0.641,
-  "any_target": 0.076,
-  "what": "of your instants and sorceries, those that name a creature in play among their targets, and those that may take any target or permanent. A creature card in a graveyard, a pump of every creature, an edict and a land search aim at none (CR 109.2, 115.1a)"
+  "named": 0.603,
+  "any_target": 0.079,
+  "what": "of your instants and sorceries, those that name a creature in play among their targets, and those that may take any target or permanent. A creature card in a graveyard, a creature spell on the stack, a pump of every creature, an edict and a land search aim at none (CR 109.2, 115.1a)"
  },
  "direction": "HIGH for at_your_own (all on this creature) and for at_any (an any-target spell sent at a player); LOW for a deck of tricks, which is fit's"
 }

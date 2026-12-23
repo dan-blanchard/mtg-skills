@@ -140,6 +140,9 @@ def test_other_sagas_still_add() -> None:
         ("Skullport Merchant", 0.44, 0.54),
         # a suspected creature for -5/-5: as often as it kills (.168)
         ("Rune-Brand Juggler", 0.15, 0.19),
+        # its exile ends with it: it takes one .269 times a copy (.182 / .678 of the turns),
+        # .020 of the price an artifact token
+        ("Shire Shirriff", 0.22, 0.28),
         # a spell's price is paid with every cast
         ("Bone Splinters", 0.65, 0.79),
     ],

@@ -9,9 +9,10 @@ own reading and the most uses any family counts, times what one use gives up. Wh
 it buys is read at the condition value because it waits on the payment, so is the
 payment (:attr:`Bought.chance`).
 
-The most, never the sum: an ability that buys two things pays once. The OPTIONS of a
-choice are the exception: a use buys one of them, so their uses add (HIGH where one use
-may take two), and the payment's own reading still bounds them. Where nothing the
+The most, never the sum: an ability that buys two things pays once, and one with OPTIONS
+as often as any of them can be used (:func:`_any_of`: their chances independent), never
+more often than it comes. What only kills is paid for as often as it kills, whether or
+not the creature comes back; a spell's price with every cast. Where nothing the
 ability buys has a number, or one of the numbers hands over no uses
 (``families.Family.used``), the payment keeps its own rate and says so
 (:data:`OWN_RATE`). It is a LOSS, one figure apart from every other of yours
@@ -98,6 +99,7 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     key where a family's link names no unit."""
     from mtg_utils._analysis.links import at_once
     from mtg_utils._analysis.links import families as fa
+    from mtg_utils._analysis.links import impact as im
     from mtg_utils._analysis.links.boosts import card_boost_links
 
     row = fa.by_name("leave" if hasattr(link, "role") else "draw")
@@ -140,7 +142,9 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                 option = getattr(got, "option", None)
                 most[option] = max(most.get(option, 0.0), used or 0.0)
                 if fam.name == "leave":
-                    kills[option] = max(kills.get(option, 0.0), found)
+                    # a creature that comes back was there to be taken all the same
+                    kept = im.kept_away(card, got, board) if got.creature else 1.0
+                    kills[option] = max(kills.get(option, 0.0), found / (kept or 1.0))
                 else:
                     more.add(option)
     asked = waits and all(waits) and _on_resolution(link)
@@ -215,9 +219,13 @@ def counted(card: dict, board: Board) -> Callable[[DeathLink, float], float]:
         # a token" (its counted share: ``impact.asks_a_token``) keep their own reading
         named = bool(link.narrowed) and link.whose != "self"
         named = named and not (link.avoidable and link.delivery == "spell")
-        named = named and not (link.role == "effect" and "Token" in link.narrowed)
-        named = named and most != _NOTHING
-        got = (most if named else min(own, most)) * buys.chance
+        a_token = link.role == "effect" and "Token" in link.narrowed
+        named = named and not a_token and most != _NOTHING
+        if a_token:
+            # its counted share says whether one is there to give up: no second chance
+            got = min(own, most * buys.chance)
+        else:
+            got = (most if named else min(own, most)) * buys.chance
         parts = split(card, link, board)
         if parts:
             got = min(got, parts.get(CREATURE, 0.0))

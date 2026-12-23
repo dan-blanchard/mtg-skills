@@ -40,7 +40,7 @@ def _figure(name: str, family: str, part: str) -> float:
     [
         (
             "aimed_casts.json",
-            "daec2f8336ef758ff07f0f5dcc3829f691c3768fa54b69f22bc8f6d93fd23e29",
+            "13971dcffe7593732ef0e4ccd568b67364c8783ee6cd47bc101beac46f5d0cc2",
         ),
         (
             "enduring_story.json",
@@ -54,10 +54,10 @@ def test_the_counts_are_the_pinned_ones(name, digest):
 
 
 #: own turn 5: .254 of your instants and sorceries on your turn and .096 on theirs, x .19
-#: of them and of the Auras beside them (1.093) = .073; at any creature x .717 = .251
+#: of them and of the Auras beside them (1.093) = .073; at any creature x .682 = .239
 def test_a_spell_aimed_at_a_creature_is_counted_by_turn():
     assert aimed.a_round(aimed.AT_YOURS, 5) == pytest.approx(0.073, abs=0.002)
-    assert aimed.a_round(aimed.AT_ANY, 5) == pytest.approx(0.251, abs=0.004)
+    assert aimed.a_round(aimed.AT_ANY, 5) == pytest.approx(0.239, abs=0.004)
 
 
 @pytest.mark.parametrize(
@@ -71,8 +71,8 @@ def test_a_spell_aimed_at_a_creature_is_counted_by_turn():
         ("Hero of Iroas", "boosts", "counters placed", 0.15, 0.19),
         # ... on each of its 2.1 creatures and itself
         ("Phalanx Leader", "boosts", "counters placed", 0.40, 0.55),
-        # a spell at ANY creature: 2.77 x .24 x .95
-        ("Melancholic Poet", "life", "theirs", 0.57, 0.70),
+        # a spell at ANY creature: 2.77 rounds out x .228 a round x .95 = .60
+        ("Melancholic Poet", "life", "theirs", 0.54, 0.66),
         # .1 of what a use of 2 damage at will takes (.536 a cast), and its 2 life
         ("Labyrinth Champion", "removal", "theirs", 0.085, 0.11),
         # valiant: a spell or ability of yours, the spells counted
