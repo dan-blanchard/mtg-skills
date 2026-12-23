@@ -13,6 +13,8 @@
     "Unsuspect": "a creature no longer suspected",
     "ChangeSpeed": "your speed raised",
     "GenericEffect/AssignDamageFromToughness": "damage dealt by toughness",
+    "GenericEffect/AddKeyword/graveyard": "a card in your graveyard you may cast once more this turn (CR 702.34a)",
+    "CopyTokenOf/noncreature": "a token that copies an artifact, an enchantment or a land",
     "GiftDelivery": "a gift an opponent gets (CR 702.174a)",
     "SearchLibrary/theirs": "a land an opponent may find, put onto the battlefield",
     "ExileTop/theirs": "the top cards of an opponent's library exiled",

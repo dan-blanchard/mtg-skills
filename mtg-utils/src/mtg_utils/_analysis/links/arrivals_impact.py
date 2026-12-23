@@ -157,6 +157,9 @@ EVENTS_BESIDE_PRESENCE = True
 #: on).
 WATCHED = "unsized: the card a trigger watched (the event's card, not the supply's)"
 ITSELF = "unsized: a card returning itself (slice A3)"
+#: "Return it to the battlefield. It's an enchantment. (It's not a creature.)": no
+#: body arrives, the card's other lines go on (a learned line).
+ITSELF_NO_CREATURE = "unsized: it comes back as no creature: its other lines go on"
 OWN_EXILE = "unsized: a card's own exile returned (slice A4)"
 BEGINS = "unsized: begins the game in play (slice A4)"
 LIBRARY = "unsized: a put from your library (slice A5)"
@@ -218,6 +221,7 @@ WORDS = (
     BEGINS,
     OWN_EXILE,
     ITSELF,
+    ITSELF_NO_CREATURE,
     HAND,
     LIBRARY,
     NO_VIEW,
@@ -825,7 +829,7 @@ def link_word(link: EnterLink) -> str:
     if returns_its_exile(link):
         return OWN_EXILE
     if returns_itself(link):
-        return ITSELF
+        return ITSELF_NO_CREATURE if link.returns_as == "noncreature" else ITSELF
     each = each_player_puts(link)
     if not (reanimates(link) or each):
         if cheats_in(link):

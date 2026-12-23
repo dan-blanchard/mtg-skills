@@ -64,13 +64,14 @@ from mtg_utils._analysis.links import energy, having, how_many, legacy
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     printed_value,
+    rated_by_its_stay,
     refill_of,
     stays_as,
     sum_by_ability,
     timed,
     turns_out,
 )
-from mtg_utils._analysis.links.life_impact import reading, uses
+from mtg_utils._analysis.links.life_impact import as_it_ends, reading, uses
 from mtg_utils._analysis.links.outcomes import arm_chance
 from mtg_utils._analysis.links.taps import (
     ATTACHED,
@@ -359,7 +360,8 @@ def _tapped(
             return 1.0
         return sum(_rider_on(rider, card, board, turn) for rider in riders)
 
-    total = sum(q * per(turn) * kept(turn) for turn, q in _profile(link, card, board))
+    gone = as_it_ends(card, cast("LifeLink", link), board)
+    total = sum(q * per(turn) * kept(turn) for turn, q in _profile(link, card, gone))
     return total * _chance(link, board)
 
 
@@ -476,7 +478,7 @@ def permanents_tapped(card: dict, board: Board) -> Tapped:
     statuses: dict[str, str] = {}
     words: set[str] = set()
     for part in ("tapped", "kept", "entered"):
-        scored = [(getattr(got, part), link) for link, got in read]
+        scored = [(getattr(got, part), rated_by_its_stay(link)) for link, got in read]
         sized = [(value, link) for value, link in scored if value]
         if part == "kept":
             # a row of a die that keeps nothing down is a row still: its chance here

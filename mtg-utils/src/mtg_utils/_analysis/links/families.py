@@ -3662,6 +3662,10 @@ def _both_ways(one: dict, other: dict) -> dict:
     out["input"] = max(one["input"], other["input"], key=lambda s: RANK.get(s, 0))
     if "worth" in one:
         out["worth"] = one["worth"] or other["worth"]
+    # what either way's link counts inside its own figure (a stun counter only the
+    # casts that pay put on)
+    if folds := dict.fromkeys((*one.get("folds", ()), *other.get("folds", ()))):
+        out["folds"] = list(folds)
     added: dict[tuple, float] = {}
     for name in ("learned", "parts"):
         added.clear()

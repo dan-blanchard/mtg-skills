@@ -23,6 +23,7 @@ from mtg_utils._analysis.links.effect_events import (
     GENERIC,
     SPELL_RETURNED,
     THEIR_SEARCH,
+    change_name,
     event_name,
     own_changes,
     table,
@@ -119,13 +120,13 @@ def _found_by_them(unit: AbilityUnit, node: object) -> bool:
     )
 
 
-def _change(change: object) -> str:
+def _change(unit: AbilityUnit, change: object) -> str:
     """One change of a static handed out, by its name in the table: an extra land play
     is the mana family's own kind."""
     mode = getattr(change, "mode", None)
     if str(getattr(mode, "key", mode)) == "MayPlayAdditionalLand":
         return "AdditionalLandDrop"
-    return f"{GENERIC}/{tag_of(change)}"
+    return change_name(unit, change)
 
 
 def typed(unit: AbilityUnit) -> tuple[str, ...]:
@@ -142,7 +143,7 @@ def typed(unit: AbilityUnit) -> tuple[str, ...]:
     ]
     own = own_changes(unit)
     out += [
-        _change(c.node)
+        _change(unit, c.node)
         for c in unit.statics
         if (mod := tag_of(c.node))
         and not (handed and mod in _HANDED)

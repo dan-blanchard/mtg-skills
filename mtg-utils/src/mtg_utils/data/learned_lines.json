@@ -645,6 +645,30 @@
    "side": "benefit",
    "measure": "events"
   },
+  "graveyard-cast": {
+   "name": "a card in your graveyard may be cast once more",
+   "group": "graveyard",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "copies-noncreature": {
+   "name": "a token that copies an artifact, an enchantment or a land",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "theirs-put-into-play": {
+   "name": "an opponent may put a creature card onto the battlefield",
+   "group": "drawback",
+   "side": "drawback",
+   "measure": "events"
+  },
+  "back-no-creature": {
+   "name": "comes back as no creature: its other lines go on",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "a card"
+  },
   "static:CantBeCast/yours": {
    "name": "you can't cast some spells",
    "group": "drawback",
@@ -998,6 +1022,8 @@
   "static:GraveyardCastPermission": "static:GraveyardCastPermission"
  },
  "events": {
+  "GenericEffect/AddKeyword/graveyard": "graveyard-cast",
+  "CopyTokenOf/noncreature": "copies-noncreature",
   "CopySpell": "CopySpell",
   "CastCopyOfCard": "CastCopyOfCard",
   "MoveCounters": "MoveCounters",

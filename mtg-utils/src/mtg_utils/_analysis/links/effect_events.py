@@ -64,6 +64,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_player_reach,
     effect_target_count,
     effect_targets_object,
+    filter_core_types,
+    filter_inzone_zones,
     fixed_count,
     flip_count,
     iter_static_defs,
@@ -299,8 +301,10 @@ def event_name(unit: AbilityUnit, node: object) -> str:
     tag = tag_of(node) or ""
     if tag == GENERIC:
         own = own_changes(unit)
-        statics = [tag_of(c.node) or "" for c in unit.statics if id(c.node) not in own]
-        return f"{GENERIC}/{statics[0]}" if statics and statics[0] else tag
+        statics = [c.node for c in unit.statics if id(c.node) not in own]
+        return change_name(unit, statics[0]) if statics and tag_of(statics[0]) else tag
+    if tag == "CopyTokenOf" and _copies_no_creature(node):
+        return COPY_OF_NO_CREATURE
     if tag in _OWN_COUNTERS and tag_of(getattr(node, "target", None)) == _SELF:
         return f"{tag}/self"
     if tag in COUNTER_TAGS:
@@ -340,6 +344,41 @@ THEIR_TOP = "ExileTop/theirs"
 TAPS_ITSELF = "SetTapState/itself"
 AT_INSTANT_SPEED = "CastFromZone/flash"
 _CASTS = frozenset({"CastFromZone", "GrantCastingPermission"})
+#: "Target instant or sorcery card in your graveyard gains flashback until end of turn":
+#: no creature's keyword, a card you may cast once more this turn (CR 702.34a).
+GRAVEYARD_CAST = "GenericEffect/AddKeyword/graveyard"
+#: "Create a token that's a copy of target artifact you control": no body.
+COPY_OF_NO_CREATURE = "CopyTokenOf/noncreature"
+_KEYWORD_ADDED = f"{GENERIC}/AddKeyword"
+
+
+def _in_a_graveyard(node: object) -> bool:
+    """Whether what a one-shot hands its keyword to is a card in a graveyard: its own
+    target, or the cards its static names."""
+    of = [getattr(node, "target", None)]
+    of += [getattr(d, "affected", None) for d in iter_static_defs(node)]
+    return any("Graveyard" in filter_inzone_zones(filt) for filt in of)
+
+
+def _copies_no_creature(node: object) -> bool:
+    """Whether a copy token is of a permanent the text says is an artifact, an
+    enchantment or a land, never a creature card's body."""
+    kinds = {str(kind) for kind in filter_core_types(getattr(node, "target", None))}
+    return bool(kinds) and kinds <= {"Artifact", "Enchantment", "Land"}
+
+
+def change_name(unit: AbilityUnit, change: object) -> str:
+    """One change of a static a one-shot of ``unit`` hands out, by its name in the
+    table: a keyword given to a card in a graveyard is :data:`GRAVEYARD_CAST`."""
+    name = f"{GENERIC}/{tag_of(change)}"
+    if name == _KEYWORD_ADDED and any(
+        tag_of(c.node) == GENERIC
+        and any(change is inner for inner in _changes(c.node))
+        and _in_a_graveyard(c.node)
+        for c in unit.effects
+    ):
+        return GRAVEYARD_CAST
+    return name
 
 
 def _their_land(node: object) -> bool:
@@ -437,8 +476,8 @@ def effect_names(unit: AbilityUnit, node: object) -> tuple[str, ...]:
     if tag_of(node) != GENERIC:
         return (event_name(unit, node),)
     own = own_changes(unit)
-    changes = [tag_of(change) for change in _changes(node) if id(change) not in own]
-    return tuple(dict.fromkeys(f"{GENERIC}/{tag}" for tag in changes if tag))
+    changes = [change for change in _changes(node) if id(change) not in own]
+    return tuple(dict.fromkeys(change_name(unit, c) for c in changes if tag_of(c)))
 
 
 def _on_yours(unit: AbilityUnit, node: object) -> bool:
@@ -746,7 +785,9 @@ _ANY_KIND = frozenset({"Non:Land", "Another"})
 def _picky(unit: AbilityUnit, node: object, name: str) -> bool:
     """Whether the effect's own target is one the board does not always hold: a spell
     or an ability on the stack to copy, a spell of one target, a Room, a creature of
-    a kind or a size."""
+    a kind or a size, a card in your graveyard to cast."""
+    if name == GRAVEYARD_CAST:
+        return True  # a card of the kind to cast again
     target = getattr(node, "target", None)
     if name.startswith(GENERIC):
         bound = [getattr(d, "affected", None) for d in iter_static_defs(node)]

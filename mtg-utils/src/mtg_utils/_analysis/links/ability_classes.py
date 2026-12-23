@@ -36,6 +36,7 @@ from typing import Any
 from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ambush_impact as am
 from mtg_utils._analysis.links import answers, tap_impact
+from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
 from mtg_utils._analysis.links import cast_turn as ct
@@ -594,6 +595,8 @@ NO_VALUE_LINKS = {
     # the second sweep: mana for abilities alone, or for a kind no count of ours reads
     mu.ABILITIES: "narrow-mana",
     mu.NO_ROW: "narrow-mana",
+    # an Enduring card that dies and comes back without its body
+    ar.ITSELF_NO_CREATURE: "back-no-creature",
 }
 #: The key of the return of what the card's own exile took (:func:`_ends_its_exile`).
 EXILE_ENDS = "N23"
@@ -681,6 +684,8 @@ GRANTED_ABILITY = frozenset({"GrantAbility"})
 #: A search's own tail: the put of what it found (a link on the search reads it)
 SEARCH = "SearchLibrary"
 SEARCH_TAIL = frozenset({"ChangeZone"})
+#: "It's not a creature": what a return does to the card it brings back
+BODY_TAKEN_OFF = frozenset({"Animate"})
 #: The keywords whose own rule moves a counter of theirs on the card, and that counter
 #: (CR 702.62a suspend: "exile it with N time counters on it", "remove a time counter
 #: from it"; 702.63a vanishing: "enters with N time counters", "remove a time
@@ -1071,6 +1076,8 @@ def _only_the_move(
             allowed |= FILTER_GRANTS
     if all(lk["why"] == tap_impact.STOLEN for lk in excused):
         allowed |= THE_TAP
+    if all(lk["why"] == ar.ITSELF_NO_CREATURE for lk in excused):
+        allowed |= BODY_TAKEN_OFF
     if SEARCH in allowed:
         allowed |= SEARCH_TAIL
     if cr and section(cr) in KEYWORD_SECTIONS:

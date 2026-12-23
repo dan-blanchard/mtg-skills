@@ -302,6 +302,25 @@
    "kind": "ReproduceEventCounters",
    "side": "benefit",
    "measure": "events"
+  },
+  {
+   "card": "Ghostfire Blade",
+   "name": "static_structure",
+   "clause": "Static pattern matched but line failed static parser: ~'s equip ability costs {2} less to activate if it targets a colorless creature.",
+   "what": "its own equip ability made cheaper for some creatures",
+   "kind": "static:AlternativeKeywordCost",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  {
+   "card": "Wumpus Aberration",
+   "name": "unparsed_condition",
+   "clause": "if {C} wasn't spent to cast it, target opponent may put a creature card from their hand onto the battlefield",
+   "what": "an opponent may put a creature from their hand onto the battlefield",
+   "kind": "theirs-put-into-play",
+   "side": "drawback",
+   "measure": "events",
+   "condition": true
   }
  ]
 }

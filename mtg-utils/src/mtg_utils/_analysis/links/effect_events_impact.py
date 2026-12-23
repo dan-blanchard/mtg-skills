@@ -48,8 +48,8 @@ from mtg_utils._analysis.links.effect_events import (
     plain_use,
     table,
 )
-from mtg_utils._analysis.links.impact import printed_value, stays_as, sum_by_ability
-from mtg_utils._analysis.links.life_impact import reading, uses
+from mtg_utils._analysis.links.impact import printed_value, rated_by_its_stay, stays_as, sum_by_ability
+from mtg_utils._analysis.links.life_impact import as_it_ends, reading, uses
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._analysis.links.outcomes import arm_chance, arm_value, taken
 from mtg_utils._card_ir.trees import trees_for
@@ -168,7 +168,7 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
     got = uses(
         reading(cast("LifeLink", read), card, board),
         printed_value(card),
-        board,
+        as_it_ends(card, cast("LifeLink", link), board),
         stays_as(card),
     )
     f = board.conditional if link.conditional else 1.0
@@ -263,7 +263,7 @@ def events(
     parts = []
     for verb, side in keys:
         sized = [
-            (getattr(got, side), link)
+            (getattr(got, side), rated_by_its_stay(link))
             for link, got in read
             if link.verb == verb and getattr(got, side)
         ]

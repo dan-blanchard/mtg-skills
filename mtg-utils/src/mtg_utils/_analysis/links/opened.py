@@ -46,8 +46,6 @@ NO_TURNING = "a back that is no creature: no turning of it is counted"
 #: kind no deck's share is held of.
 KIND_THIS_WAY = "how often the card moved is of that kind is uncounted"
 
-#: "Return it to the battlefield. It's an enchantment. (It's not a creature.)"
-NO_CREATURE = "it comes back as no creature: its worth is unread"
 #: "If you put an artifact onto the battlefield this way, put two counters on it."
 COUNTERS_IF = "counters if what is put there is of a kind: its share is unread"
 
@@ -160,14 +158,6 @@ def _shape(unit: AbilityUnit) -> Opened | None:
         for n in nodes
     ):
         return Opened(COUNTERS_IF, ("enters",))
-    if any(
-        tag_of(n) == "Animate" and "Creature" in list_field(n, "remove_types")
-        for n in nodes
-    ) and any(
-        tag_of(n) == "ChangeZone" and getattr(n, "destination", None) == "Battlefield"
-        for n in nodes
-    ):
-        return Opened(NO_CREATURE)
     # "that creature" the line named, or a spell's "it" (phase's ``SelfRef``)
     named = {"ParentTarget"} | ({"SelfRef"} if unit.kind == "Spell" else set())
     if "RollDie" not in tags and any(
