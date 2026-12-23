@@ -1347,6 +1347,11 @@ class DeathLink:
     #: Aura takes the same creature, which leaves once.
     on_host: bool = False
 
+    #: A fight whose other creature is an opponent's ("fights target creature you don't
+    #: control", CR 701.14a): ``whose`` is ``either`` because a creature of YOURS deals
+    #: and takes damage in it and may die, not because it may be aimed at your own.
+    fights_theirs: bool = False
+
     @property
     def past_indestructible(self) -> bool:
         """Whether the route still kills an indestructible creature
@@ -1386,6 +1391,7 @@ def _death_link(
     route: str,
     *,
     whose: str,
+    fights_theirs: bool = False,
     reach: str,
     role: str,
     delivery: str,
@@ -1457,6 +1463,7 @@ def _death_link(
         rule=rule or route_rule,
         certain=route_certain and certain,
         whose=whose,
+        fights_theirs=fights_theirs,
         reach=reach,
         role=role,
         delivery=delivery,
@@ -2324,6 +2331,7 @@ def _link(
         # text ("return enchanted creature and all Auras attached to that
         # creature to their owners' hands" — Mark of Eviction)
         repeatable = False
+    fights_theirs = False
     if held:
         # the holder's controller pays or acts, whoever that is
         whose = _holder_side(tree, holder, unit)
@@ -2351,7 +2359,8 @@ def _link(
         # Golden Guardian)
         whose = _side(filter_controller(target, unit), "") or "either"
         if whose == "theirs":
-            whose = "either"  # the one it fights may be yours
+            whose = "either"  # the creature of yours that fights it may die
+            fights_theirs = True
     elif (scoped := chosen_by_a_scoped_player(root, node, target, unit)) is not None:
         # "each opponent chooses a creature they control and exiles it"
         # (Sothera, the Supervoid): phase writes the chooser's "they control"
@@ -2525,6 +2534,7 @@ def _link(
         tree,
         route,
         whose=whose,
+        fights_theirs=fights_theirs,
         reach=reach,
         role=role,
         delivery=delivery,
@@ -3790,7 +3800,8 @@ def _fought(unit: AbilityUnit | None, node: TypedMirrorNode, target: object) -> 
     if (
         unit is None
         or tag_of(node) != "Fight"
-        or tag_of(target) not in _IT
+        # "those creatures fight each other": both choices as one set (Longstalk Brawl)
+        or tag_of(target) not in (*_IT, "TrackedSet")
         or tag_of(getattr(node, "subject", None)) not in _IT
     ):
         return target

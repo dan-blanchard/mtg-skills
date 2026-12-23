@@ -174,26 +174,6 @@
    ]
   },
   {
-   "card": "Back for More",
-   "field": "abilities",
-   "said": "Return target creature card from your graveyard to the battlefield. When you do, it fights up to one target creature you don't control.",
-   "read": "ea8d8f1b3fc4c15dbeb77858cc6c55d2968808a32e71e431865bd72b3cb21b6e",
-   "word": "fight side dropped",
-   "stands": [
-    "*"
-   ]
-  },
-  {
-   "card": "Bard's Bow",
-   "field": "static_abilities",
-   "said": "Equipped creature gets +2/+2, has reach, and is a Bard in addition to its other types.",
-   "read": "60e971e439eed5b7f41c303bb0cfb0e6ff8933f8686c2352b17a18d9aefc4ef8",
-   "word": "a type added to the bearer has no reading",
-   "stands": [
-    "*"
-   ]
-  },
-  {
    "card": "Bolas's Citadel",
    "field": "static_abilities",
    "said": "You may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.",
@@ -248,16 +228,6 @@
    "word": "a use that needs a narrowed target counted without it",
    "stands": [
     "boost"
-   ]
-  },
-  {
-   "card": "Defiant Survivor",
-   "field": "triggers",
-   "said": "At the beginning of your second main phase, if ~ is tapped, manifest dread.",
-   "read": "40ef1fec5fb6e0040e5612cfccc77327769c84f33186b5c1e1680139f5a8dd3a",
-   "word": "a manifest dread's other card unread",
-   "stands": [
-    "*"
    ]
   },
   {
@@ -381,16 +351,6 @@
    ]
   },
   {
-   "card": "Horn of Greed",
-   "field": "triggers",
-   "said": "Whenever a player plays a land, that player draws a card.",
-   "read": "ae14ce3b79e69a437f9fa70c9d7170f93d4736d7b50e2ed94e8985a1ade5ad96",
-   "word": "the opponents' half of a draw for everyone has no reading and no word",
-   "stands": [
-    "*"
-   ]
-  },
-  {
    "card": "Jadelight Spelunker",
    "field": "triggers",
    "said": "When ~ enters, it explores X times.",
@@ -446,16 +406,6 @@
    "said": "[−8]: Target opponent gets an emblem with \"Whenever a player draws a card, you lose 2 life.\"",
    "read": "d38ada685b1ca1eef867e7235ce0bcb19c7a870d939f959c40270c57567d0636",
    "word": "an opponent's emblem read by the wrong holder"
-  },
-  {
-   "card": "Ob Nixilis's Cruelty",
-   "field": "abilities",
-   "said": "Target creature gets -5/-5 until end of turn. If that creature would die this turn, exile it instead.",
-   "read": "3e48a50dac0502bff6c6922fabd1b2506cf31cb600a2f0261979e2cb9920c4bf",
-   "word": "a die-to-exile replacement has no reading",
-   "stands": [
-    "*"
-   ]
   },
   {
    "card": "Pitiless Carnage",
@@ -547,16 +497,6 @@
   {
    "card": "Scrawling Crawler",
    "field": "triggers",
-   "said": "At the beginning of your upkeep, each player draws a card.",
-   "read": "c9dab363103eacd2d19a9cc38cbae2010e5d91f30a9a86f5ad829dca3359ec4a",
-   "word": "the opponents' half of a draw for everyone has no reading and no word",
-   "stands": [
-    "*"
-   ]
-  },
-  {
-   "card": "Scrawling Crawler",
-   "field": "triggers",
    "said": "Whenever an opponent draws a card, that player loses 1 life.",
    "read": "129476ca73348947cc4fd2204a6a54e9e8df9a23444242fecd1dd6e77a6ef719",
    "word": "a card's own draws for the opponent do not feed its trigger",
@@ -599,16 +539,6 @@
    "word": "upkeep energy learned as left over",
    "stands": [
     "leave"
-   ]
-  },
-  {
-   "card": "Step Between Worlds",
-   "field": "abilities",
-   "said": "Each player may shuffle their hand and graveyard into their library. Each player who does draws seven cards. Exile ~.",
-   "read": "cff6c3c52d748e9571b937632dcbab41044f7a048608aaf1022996e52156eb12",
-   "word": "the opponents' half of a draw for everyone has no reading and no word",
-   "stands": [
-    "*"
    ]
   },
   {
@@ -925,6 +855,62 @@
     "locks",
     "taken",
     "effect_events",
+    "second cast"
+   ]
+  },
+  {
+   "card": "Fear of Impostors",
+   "field": "triggers",
+   "said": "When ~ enters, counter target spell. Its controller manifests dread.",
+   "read": "49236f0e211036669273d3c022f22f1730aafc8487647cd9244c3d126944a568",
+   "word": "its controller manifests dread: whose library is dropped",
+   "stands": [
+    "draw",
+    "mana",
+    "body",
+    "life",
+    "countering",
+    "enters",
+    "cost",
+    "boost",
+    "graveyard",
+    "protection",
+    "taps",
+    "token body",
+    "made body",
+    "leave",
+    "locks",
+    "taken",
+    "effect_events",
+    "ambush",
+    "second cast"
+   ]
+  },
+  {
+   "card": "Unwanted Remake",
+   "field": "abilities",
+   "said": "Destroy target creature. Its controller manifests dread.",
+   "read": "605d88bc18b8f02d0d190b99bfb671a61696df0f675cce7aaf97f8a134d9d6c5",
+   "word": "its controller manifests dread: whose library is dropped",
+   "stands": [
+    "draw",
+    "mana",
+    "body",
+    "life",
+    "countering",
+    "enters",
+    "cost",
+    "boost",
+    "graveyard",
+    "protection",
+    "taps",
+    "token body",
+    "made body",
+    "leave",
+    "locks",
+    "taken",
+    "effect_events",
+    "ambush",
     "second cast"
    ]
   }

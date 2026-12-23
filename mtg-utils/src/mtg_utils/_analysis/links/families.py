@@ -256,6 +256,8 @@ FREE_CAST_MANA = "mana a free cast saves"
 YOURS = "yours"
 THEIRS = "theirs"
 DRAW_THEIRS_LOST = "theirs: cards lost"
+#: The opponents' half of a draw for everyone, never netted against yours.
+DRAW_THEIRS_GAINED = "theirs: cards gained"
 DRAW_FREE_MANA = "mana saved by a free cast"
 DRAW_YOURS_GIVEN_UP = "yours: cards given up"
 #: The token count's unit (``impact.bodies``).
@@ -737,7 +739,9 @@ def _draw_parts(
     yours given up, each in its own unit; any other link's cards, yours (the
     names :func:`_draw_read` gives them)."""
     if link.route != "discard":
-        return ((YOURS, CARDS, _draw_value(card, link, None, board, _no_note)),)
+        yours = (YOURS, CARDS, _draw_value(card, link, None, board, _no_note))
+        theirs = di.theirs_gained(card, board, accepts=lambda other: other == link)
+        return (yours, (DRAW_THEIRS_GAINED, CARDS, theirs)) if theirs else (yours,)
     if di.price_only(card, link, board):
         return ()
     lost = di.link_lost(card, link, board)
@@ -900,6 +904,8 @@ def _leave_left(_card: dict, link: DeathLink, side: str | None) -> str:
     by the link's facts (:data:`OWN_TOKENS_CLEANED_UP` .. :data:`NOTHING_ON_THIS_SIDE`);
     else :data:`NOT_COUNTED`."""
     sided = _sided(side)
+    if link.fights_theirs and sided == "yours":
+        return FIGHTER_DIES
     if nc.reads_link(link, sided) and nc.link_word(link):
         return nc.link_word(link)
     if link.tokens_only:
@@ -942,6 +948,8 @@ def _leave_value(
         if got:
             note(bk.link_status(link, board))
         return got
+    if _sided(side) == "yours" and (link.fights_theirs or _goes_again(card)(link)):
+        return 0.0
     if link.creature:
         whole = abs(im.card_link_impact(card, link, board, _sided(side)))
         if _sided(side) != "theirs":
@@ -1073,6 +1081,13 @@ AIMED_AT_YOUR_OWN = "yours, if aimed at your own"
 #: The count of blinks' parts (``blink_impact``), each after its side: a permanent
 #: re-entered, and the card back in hand for a re-use.
 REENTERED = "re-entered"
+#: The creature of yours that fights an opponent's (:attr:`DeathLink.fights_theirs`):
+#: it comes with every use and is no other aim of it (CR 701.14a).
+YOUR_FIGHTER = "yours: your creature in the fight"
+FIGHTER_DIES = "how often your creature dies in its fight is uncounted"
+#: A put creature's own later exile or sacrifice: the arrival lasts that long
+#: (``EnterLink.lasts``), and nothing that was there is lost.
+GOES_AGAIN = "the creature its own ability put there goes again: nothing of yours lost"
 REUSED = "back in hand"
 
 
@@ -1087,12 +1102,15 @@ def _leave_read(
     units, never added to these (``blink_impact``)."""
     own = im.counted_links(card, share=im.side_share("yours"))
     blinked = bk.permanents_reentered(card, board)
-    sides = _your_side(card, own)
+    sides, again = _your_side(card, own), _goes_again(card)
 
     def taken(accepts: Accepts) -> float:
         def mine(link: DeathLink) -> bool:
-            # what a way's price gives up is ``yours: paid`` alone (:func:`price_paid`)
-            return not is_price(card, link) and (accepts is None or accepts(link))
+            # what a way's price gives up is ``yours: paid`` alone (:func:`price_paid`);
+            # a fight's figure is the kill's, never your own fighter's
+            if is_price(card, link) or link.fights_theirs or again(link):
+                return False
+            return accepts is None or accepts(link)
 
         paid = pa.counted(card, board)
         return im.impact(card, board, "yours", accepts=mine, counted=paid)[0]
@@ -1124,6 +1142,8 @@ def _leave_read(
                 UNRECORDED,
                 pa.words(card, [link for link in own if pa.is_payment(link)], board)
                 if part == pa.PAID
+                else (FIGHTER_DIES,)
+                if part == YOUR_FIGHTER
                 else (),
             )
             for part, _accepts in sides
@@ -1216,6 +1236,14 @@ def _saves_used(
 Accepts = Callable[[DeathLink], bool] | None
 
 
+def _goes_again(card: dict) -> Callable[[DeathLink], bool]:
+    """Whether a leave link only takes away what the same ability put onto the
+    battlefield: the delayed exile, sacrifice or return to hand
+    :attr:`EnterLink.lasts` names (Whip of Erebos; unearth, CR 702.84a)."""
+    put = {(k.ability, k.lasts) for k in en.card_enter_links(card) if k.lasts}
+    return lambda link: link.delivery == "delayed" and (link.ability, link.verb) in put
+
+
 def _your_side(
     card: dict, links: Sequence[DeathLink]
 ) -> tuple[tuple[str, Accepts], ...]:
@@ -1226,15 +1254,20 @@ def _your_side(
     others (``labels.taken_from_you``, one place for every reader). So a sacrifice a
     spell asks is charged alone, never at what its aimed kill could take of yours. A
     number that counts none on your side reads ``"yours"``, 0."""
-    taken = lb.taken_from_you(card)
+    taken, again = lb.taken_from_you(card), _goes_again(card)
 
     def part_of(link: DeathLink) -> str:
+        if link.fights_theirs:
+            return YOUR_FIGHTER
         if not taken(link):
             return AIMED_AT_YOUR_OWN
         return pa.PAID if pa.is_payment(link) else "yours"
 
-    there = {part_of(link) for link in links if link.whose != "theirs"}
-    parts = [p for p in ("yours", pa.PAID, AIMED_AT_YOUR_OWN) if p in there]
+    there = {
+        part_of(link) for link in links if link.whose != "theirs" and not again(link)
+    }
+    every = ("yours", pa.PAID, YOUR_FIGHTER, AIMED_AT_YOUR_OWN)
+    parts = [p for p in every if p in there]
     if len(parts) < 2:
         return ((parts[0] if parts else "yours", None),)
     return tuple((p, lambda link, p=p: part_of(link) == p) for p in parts)
@@ -1860,8 +1893,16 @@ def _draw_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
     lost = di.cards_lost(card, board, paid=pa.of_a_discard(card, board))
+    gained = di.theirs_gained(card, board)
     return (
         Figure(YOURS, di.cards_gained(card, board), CARDS, _gained_status(card, board)),
+        Figure(
+            DRAW_THEIRS_GAINED,
+            gained,
+            CARDS,
+            QUICK if gained else None,
+            (di.FOR_EVERYONE,) if gained else (),
+        ),
         Figure(
             DRAW_THEIRS_LOST,
             lost.theirs,
@@ -2174,9 +2215,13 @@ FAMILIES: tuple[Family, ...] = (
         value=_leave_value,
         status=lambda name, _link, _board: name,
         note=_leave_inputs,
-        why=lambda _card, link, board: (
-            bk.zero_word(link, board)
+        why=lambda card, link, board: (
+            GOES_AGAIN
+            if _goes_again(card)(link)
+            else bk.zero_word(link, board)
             if bk.is_blink(link) or bk.is_reuse(link)
+            else FIGHTER_DIES
+            if link.fights_theirs
             else ("" if link.creature else nc.zero_word(link, board))
         ),
         unit=_leave_unit,

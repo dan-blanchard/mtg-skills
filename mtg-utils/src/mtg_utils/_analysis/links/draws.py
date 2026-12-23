@@ -644,6 +644,11 @@ class DrawLink:
     #: as a death or mana link's.
     delivery: str
     repeatable: bool
+    #: The event that opens it has one of your opponents as its victim ("deals
+    #: combat damage to one of your opponents", "a player attacks one of your
+    #: opponents"): a player is never their own opponent's attacker (CR 506.2), so
+    #: the opponent attacked does not do it.
+    of_opponents: bool = False
     #: Another player who gains by the same instruction beside ``whose``:
     #: ``opponent`` ("You and target opponent each draw a card" — Loran of the
     #: Third Path). Kept as a fact (the owner's ruling 2: opponents' gains are
@@ -1502,6 +1507,18 @@ _READS: ContextVar[list[legacy.DrawRead] | None] = ContextVar(
 )
 
 
+def _of_opponents(unit: AbilityUnit | None) -> bool:
+    """Whether the unit's trigger watches an attack on, or combat damage to, one of
+    your opponents (:attr:`DrawLink.of_opponents`)."""
+    node = getattr(unit, "node", None)
+    mode = str(getattr(node, "mode", "") or "")
+    combat = str(getattr(node, "damage_kind", "")) == "CombatOnly"
+    if not (mode == "Attacks" or (mode == "DamageDone" and combat)):
+        return False
+    victim = getattr(node, "valid_target", None)
+    return getattr(victim, "controller", None) == "Opponent"
+
+
 def _base(
     read: _Read,
     step: _Step,
@@ -1529,6 +1546,7 @@ def _base(
         "rule": rule,
         "verb": verb,
         "delivery": "delayed" if step.delayed else way.delivery,
+        "of_opponents": _of_opponents(unit),
         # once where it happens only as its controller gives up the card
         # itself for it as the ability resolves (``terms.ends_its_card``),
         # as a use whose cost sacrifices the card, and where it happens only

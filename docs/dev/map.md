@@ -24,6 +24,7 @@ update this page in the commit that moves it.
 - The newest events family (2026-12-18): `links/mill.py` (`MillLink` :99, `card_mill_links`
   :304) reads whose library by `reads.mill_reaches_you` / `mill_reaches_opponent`; its number
   `links/mill_impact.py` (`cards_milled` :236: yours and theirs, one unit, never added).
+  A look's rest (`LOOK`) and manifest dread's other card (`DREAD`) are links of it too.
 - The generic events family (2026-12-19): `links/effect_events.py` (`EffectEventLink`, `card_effect_event_links`, the table
   `data/effect_events.json`); its number `links/effect_events_impact.py` (`events`); the units it reads,
   whole or, beside a counted effect, for what nobody answers (`alongside`), are `families.effect_event_links`'s (class E without it, at call time).

@@ -146,6 +146,7 @@ def test_every_class_built_from_the_shared_facts_holds_every_key(monkeypatch):
 #: table did not list them. B10.1 (a counted-kill ambush's life kept) is read by id.
 _READ_WITHOUT_A_LINK = frozenset(
     {
+        "EV.1",  # the opponents' half: the draw link's own uses, its condition in them
         # slice `read-tenth-A`: the draw and mill families' own readings of a link
         # they already hold, named by row id or word; no link goes to the table
         "SL.1",

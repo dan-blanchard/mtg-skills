@@ -39,7 +39,7 @@ into a graveyard (a ``Dig``: the draws family's selection).
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links.boosts import (
@@ -57,9 +57,12 @@ from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import Uses
 from mtg_utils._analysis.links.taps import _decided, _stated_condition
 from mtg_utils._card_ir.crosswalk.reads import (
+    OPPONENT_WRAPPER_ACTORS,
     ability_cost,
     chosen_x_sign,
+    effect_owner_player_scope,
     effect_player_reach,
+    effect_wrapper_field,
     fixed_count,
     granted_mills,
     iter_typed_nodes,
@@ -72,6 +75,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ref_qty_tag,
     tag_of,
 )
+from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -110,6 +114,10 @@ _GRAVEYARD = "Graveyard"
 #: A look at the top of a library (CR 701.20e), whose rest goes to a graveyard.
 LOOK = "Dig"
 RULE_LOOK = "CR 701.20e"
+#: Manifest dread: two cards looked at, one manifested, the other put into your
+#: graveyard (CR 701.62a: phase writes it with no count): one card a use.
+DREAD = "ManifestDread"
+RULE_DREAD = "CR 701.62a"
 
 
 @dataclass(frozen=True)
@@ -332,6 +340,24 @@ def _base(tree: ConceptTree, index: int, unit: AbilityUnit) -> MillLink:
     )
 
 
+def _manifests(unit: AbilityUnit, node: object) -> dict[str, Any]:
+    """Who manifests dread and how often: the library is the manifesting player's
+    (the wrapper's ``player_scope``: "the exiled card's owner manifests dread" is an
+    opponent's), one card a time, X or a count where the wrapper repeats it
+    ("Manifest dread X times")."""
+    theirs = effect_owner_player_scope(unit.node, node) in OPPONENT_WRAPPER_ACTORS
+    times = effect_wrapper_field(unit.node, node, "repeat_for")
+    once = times in (None, MISSING)
+    qty = getattr(times, "qty", None)
+    x = tag_of(qty) == "Variable" and getattr(qty, "name", None) == "X"
+    return {
+        "side": "theirs" if theirs else "yours",
+        "one_player": theirs,
+        "count": 1 if once else None,
+        "how_many": FIXED if once else (X_AMOUNT if x else COUNTED),
+    }
+
+
 def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLink]:
     """The unit's mills into a graveyard: none paid as a cost (a cost's ``Mill``
     leaf), none into another zone."""
@@ -373,6 +399,23 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLi
                 },
             )
         )
+    out += [
+        replace(
+            base,
+            verb=DREAD,
+            rule=RULE_DREAD,
+            option=option_of(tree, unit, node=node),
+            **_manifests(unit, node),
+            replacement=unit.origin == "replacement",
+            conditional=_stated_condition(tree, node),
+            **{
+                **_record_facts(tree, node),
+                "opponent_decides": _decided(tree, node),
+            },
+        )
+        for node in nodes
+        if tag_of(node) == DREAD and id(node) not in paid
+    ]
     looks = [node for node in nodes if _leaves_the_rest(node) and id(node) not in paid]
     if looks:
         # an "instead" looks at the same cards: the plain one states no condition

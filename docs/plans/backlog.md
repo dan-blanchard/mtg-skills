@@ -17,6 +17,14 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   by mana value or subtype still reads `returns_at_the_cast`'s share for every creature card (HIGH); a search for a card by name; a put from the library
   (row Q4.1) keeps find share 1 for a narrow kind.
 
+- **The misread shapes slice `read-faults-3` left** (2026-12-23; ADR-0070's amendment "a fight's own creature, a put
+  creature gone again, dread's other card, and everyone's draw"). (a) How often your own creature dies in a fight you cast is uncounted (84
+  played cards). (b) What an opponent gives up instead of the life (Perforating Artist, Starseer Mentor, Thornplate
+  Intimidator, Rottenmouth Viper, Polygraph Orb) has no reading; the life is read as if always paid: HIGH. (c) Emperor of
+  Bones' third ability reads nothing now that its false loss is gone (its arrival was unsized all along). (d) Fell Shepherd's return from your graveyard reads as a bounce of theirs (.28). (e) Two
+  targets of different players (Run Away Together) read as two aims of one. (f) The type a quality added to a bearer,
+  and exiling over killing, are answered and worth nothing apart. (g) The piles of Atris and Sauron's Ransom name no
+  destination in phase's tree (`Dig` with nothing said of the rest). (h) A draw handed to a permanent says `whose` each.
 - **The read-through's tenth, bundle B: what slice `read-tenth-B` left** (2026-12-22; ADR-0070's amendment "that many, the event again, and one
   target's two halves"; populations by `~/mtg/tuner-work/cause-graph/impact/read-tenth-B/q1.py` over `links-base.jsonl`). (a) THE CARDS AN OPPONENT
   DRAWS have no figure and no word: `whose` "each" (79 links, 76 cards, .22% of limited's play, .44% of Brawl's), "you and target opponent each draw"
@@ -43,6 +51,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 - **A counter put by one trigger and spent by the next (ADR-0070's amendment "which attack a later counter reaches").** The shape is `ChooseCounterAdjustment` on the use's unit (Immard, the Stormcleaver; Guile, Sonic Soldier): the save can happen only every second time, and is read every time, marked HIGH.
 
 - **Boosts still open after `boosts-tail`**: base power and toughness set (0.14% of limited's play), "for each" counts of attackers, Equipment, mana from Treasures, a doubling, shrinks by a graveyard, a first instant or sorcery each turn, keyword Flying on a card with no sized body; the list by play: `impact/boosts-tail/cards.txt`. Love on the Battlefield: one creature's hit a turn at the combat rate times 0.7, not two attackers' hits. "Each of up to X target creatures" reads one, X unread (`boosts._each_of`: Thrive, Elrond, Master of Healing; low).
+- **A draw that is one player's, read as everyone's** (`draw_impact.theirs_gained`; not in limited's pool): Archivist of Gondor's monarch is one player (2.16 and 2.16 are two draws a round for a card that gives one); Nessian Boar's blocker's controller is always an opponent (your figure is theirs).
+- **Horn of Greed reads one land drop a game for each player** (.77 and .77): a floor on both sides.
 - **For `boosts-tail`, first points.** "Each of up to two target creatures" reads one (Ajani, Adversary of Tyrants: 7.941 / 3.801 by hand, 4.369 / 2.314 read, limited / Brawl). A loyalty ability that costs more than the walker starts with is read (Ajani Unyielding's [-9], on a walker that starts at 4: 28.06 on limited).
 
 - **Limited's owed lines: what is left off limited** (2026-12-22; ADR-0070's amendment "limited's owed lines are read"; `~/mtg/tuner-work/cause-graph/drafts/work-order-owed-limited.md` section 3, ruling G657). The cards owed off limited stay owed for now: beheld or a card shown (12: the Champions, Silvergill Mentor and Adept, Dignitary, Cursetosser, Vanquisher, Soulbright Seeker: a count of holding one of the kind); affinity for Equipment, snow lands, planeswalkers, enchantments (6: Nahiri, Rebel Salvo, Oxidda Finisher, Icebreaker Kraken, Tomik, Sky-Blessed Samurai: the average deck's count of the kind); the two Marches (cards exiled from hand) and Explosive Singularity (creatures tapped); Valentin and Shaile (a two-faced card cast as either face); Spotlight Falcon, Tectonic Split, Sunscourge Champion, Adipose Offspring, Curtains' Call, March of Progress, Spectacular Showdown (not looked into). Lines owed on partly read cards (Westvale Abbey, Saheeli's Lattice; `impact/owed-limited/owed-base.txt`) are not planned. Also open: Rottenmouth Viper's casts by lands in play and own permanents lost that turn are one uncounted query (its way giving up one permanent is stated, LOW).

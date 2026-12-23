@@ -2994,6 +2994,22 @@
    "why": "'that much' life for an event whose amount nobody reads: ONE, a floor, as every family reads 'that many' (how_many.SOME); a loss of yours reads nothing, for a floor of a loss reads the card better than it is",
    "decision": "74, 75, 80; G672 (1)",
    "example": "Enduring Tenacity"
+  },
+  {
+   "id": "EV.1",
+   "word": "draw_impact.FOR_EVERYONE",
+   "family": "draw",
+   "formula": "your cards of a draw for everyone, for each opponent",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the same draw for every player"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "\"each player draws a card\", \"that player draws a card\" on every player's step or land (Scrawling Crawler, Horn of Greed): the opponents draw what you draw, a part of its own, never netted. HIGH: a trigger that only an attacker of another opponent sets off (Breena); LOW: a spell cast when your hand is the emptier",
+   "decision": "74, 75, 77",
+   "example": "Scrawling Crawler"
   }
  ]
 }

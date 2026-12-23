@@ -1298,6 +1298,49 @@ def cards_gained(card: dict, board: Board, *, deck: DrawDeck | None = None) -> f
     return draw_impact(card, board, deck=deck)[0]
 
 
+#: Row EV.1's word (``quick_pass.json``), on the opponents' half of a draw for everyone.
+FOR_EVERYONE = "quick pass EV.1: the opponents draw as many as you"
+
+
+def for_everyone(link: DrawLink) -> bool:
+    """Whether every player draws by the link ("each player draws a card", "that player
+    draws a card" on every player's upkeep; CR 121.1). A draw handed to a permanent is
+    not one: its controller alone draws, whoever that is."""
+    return (
+        link.whose == "each"
+        and link.route == "draw"
+        and not link.delivery.startswith("granted")
+    )
+
+
+def theirs_gained(
+    card: dict, board: Board, *, accepts: Callable[[DrawLink], bool] | None = None
+) -> float:
+    """Row EV.1: the cards your opponents draw by the draws for everyone: what your
+    own side reads of those same lines (every link of theirs that is everyone's: a
+    Memory Jar's return beside its draw; a net loss reads 0 on both sides), by
+    symmetry, for each of them; for an event whose victim is one of them
+    (:attr:`DrawLink.of_opponents`) for the others alone. With ``accepts``, only
+    the lines of the links it admits. Never netted against yours."""
+    row = qp.row("EV.1")
+    total = 0.0
+    for attacked, players in (
+        (False, board.opponents),
+        (True, board.opponents - 1),
+    ):
+        lines = {
+            link.unit
+            for link in counted_links(card, accepts=accepts)
+            if for_everyone(link) and link.of_opponents == attacked
+        }
+
+        def read(link: DrawLink, *, lines: set[str] = lines) -> bool:
+            return link.unit in lines and link.whose == "each"
+
+        total += draw_impact(card, board, accepts=read)[0] * players
+    return total * qp.factor(row)
+
+
 # ── the cards a hand loses (the quick pass's draws batch) ─────────────────────
 #
 # ADR-0070's amendment "the quick pass: an opponent's cards lost" (the owner's
