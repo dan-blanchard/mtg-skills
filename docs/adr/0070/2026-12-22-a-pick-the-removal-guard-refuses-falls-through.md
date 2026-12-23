@@ -67,3 +67,35 @@ answer for three cheaper later swaps; Deep Clue Sea, Grand Larceny and Most Want
 last one or two): a scored run's swaps are read for decks that end with fewer. What reads
 LOW: a cut whose tenth candidate is refused too is still passed over. Nothing: a deck with no
 removal floor (no measured board).
+
+## Merged (2026-12-23)
+
+- The merge gate on `cdff2e5bdac1b2f0496146dea67c2169321a0c5a` (on main `f585f7bdc`) passed: VERDICT: nothing the tuner reads moved (no scoring run needed).
+  - NUMBERS: 35447 cards, 850728 cells; cards moved per value: none
+  - CARD BASICS: type line, mana value and formats differ on 0 cards []
+  - LINK FACTS: cards differing 0; none; loose or errored: 0
+  - LINK VALUES: cards differing 0; none; loose or errored: 0 (the pieces of the numbers above: printed, not counted again)
+  - FAMILY VALUES: cards differing 0; none; cards whose readout raised: base 0, head 0 (every family's figures, the five families the lines above count among them: printed, not counted again; the tuner never reads the readout)
+  - LANES: 35447 cards; changed 0 []; cards with an ERR value in base 0, in head 0
+  - NEED PAGES (Commander board): 504 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - NEED PAGES (Historic Brawl board): 343 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - source stamp: equal (29de7c8eb697)
+- CI's checks (run the way CI sees the machine): 9 suites done, 25733 tests passed (22255, 10, 23, 6, 13, 210, 3023, 181, 12); none failed.
+- Coverage (`proof-kit coverage --summary --against` the baseline):
+  - nonland, cards (11,142): covered 69.3% (7,724), the land drop 0.4% (41), partly 26.7% (2,975), unread 3.6% (402), other 0.0% (0)
+  - READ (nonland): 73.2% of play (7,765 of 11,142 cards)
+  - PRICED (nonland): 59.1% of play (6,013 of 11,142 cards)
+  - OWED (nonland): 0.2% of play (42 of 11,142 cards)
+  - READ (lands): 87.0% of play (515 of 726 cards)
+  - PRICED (lands): 81.2% of play (454 of 726 cards)
+  - OWED (lands): 0.0% of play (0 of 726 cards)
+  - limited: READ (nonland): 91.6% of play (5,524 of 6,832 cards)
+  - limited: PRICED (nonland): 75.9% of play (4,295 of 6,832 cards)
+  - limited: OWED (nonland): 0.2% of play (14 of 6,832 cards)
+  - limited: READ (lands): 89.7% of play (308 of 394 cards)
+  - limited: PRICED (lands): 84.1% of play (283 of 394 cards)
+  - limited: OWED (lands): 0.0% of play (0 of 394 cards)
+  - nonland: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
+  - lands: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
+- The slice is SCORED: its scoring run (`precon-score`) is reported beside this section.
+- scored as run N231 against N230: swaps changed in 4 of the 85 decks (Deep Clue Sea: Wrath of God for Fumigate, Vanquish the Horde for Organic Extinction; Dance of the Elements: Damn for Shatter the Sky; Avengers Assemble: Winds of Abandon for Avenge; Most Wanted: Chaos Warp for Curtains' Call, Generous Gift for Heliod's Intervention), none in the ten fresh precons or the 40 Brawl decks; decks under the removal floor unchanged
