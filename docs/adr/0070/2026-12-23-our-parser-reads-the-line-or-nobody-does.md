@@ -1,8 +1,8 @@
 # Our parser reads the line, or nobody does
 
-2026-12-23. The owner: "We're supposed to have a supplemental parser that takes the cards text and the original parse
-phase provides (if any) and then have our parser generate the correct parsed structure. That way any shortcomings in the
-phase parser can be easily upstreamed." And of what stood here: "You're literally rewriting card text."
+2026-12-23. The owner's rule, said for the third time: our own parser takes the card's printed text and whatever phase made
+of it, and writes the structure phase would have written had it read the line, so that each gap we close can go back to phase.
+What stood here instead rewrote what cards say.
 
 **What was wrong.** Two tables held 176 lines of cards said in OTHER words, chosen so that phase's parser would read them
 (`reworded_clauses.json`, `misread_abilities.json`), and the structure that came out was put in the card's place. Each row was
@@ -22,8 +22,8 @@ like a right one. The amendments of 2026-12-22 and -23 that describe them are ov
 - The parser's plan: 43 rules by phase's source files, sorted by what they read (`plan-own-parser.md` beside the
   measurements), the shared core first; seven sentences need a production of their own.
 
-**The pin moved with it**, v0.133.0 to v0.148.0 (the owner: "We can update the phase version. That's probably simpler than
-making our parser use the updated rules separately"): of the 176 lines the new version reads 36 right by itself, 102 it still
+**The pin moved with it**, v0.133.0 to v0.148.0 (the owner's call: simpler than a parser of ours that follows newer rules than the
+pin's own): of the 176 lines the new version reads 36 right by itself, 102 it still
 parks, 38 it still misreads; for all but one of the lines left it has the structure already and lacks only the sentence. What
 it renamed and which read keys on it is in `docs/phase-pin-bump.md`; what it reads worse, card by card, in
 `docs/plans/phase-upstream-reports.md`. Where an earlier amendment says that a row of the two tables reads a card, the row is
