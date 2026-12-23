@@ -245,3 +245,13 @@ def test_counters_unless_it_escaped_are_the_body_cast_from_the_hand() -> None:
     with twelve +1/+1 counters on it instead": a 6/6 from the hand (CR 702.138b)."""
     body = card_body(test_card("Polukranos, Unchained"))
     assert (body.power, body.toughness, body.unread) == (6, 6, "")
+
+
+def test_an_instead_on_a_paid_cost_is_a_way_its_caster_need_not_take() -> None:
+    """Dragon's Fire: "you may reveal a Dragon card from your hand ... If you revealed a
+    Dragon card ..., deals damage equal to the power of that card or creature instead":
+    the second damage is under the cost its caster chose to pay."""
+    links = [k for k in card_leave_links(test_card("Dragon's Fire")) if k.condition]
+    assert {(k.condition, k.avoidable) for k in links} == {
+        ("AdditionalCostPaidInstead", True)
+    }

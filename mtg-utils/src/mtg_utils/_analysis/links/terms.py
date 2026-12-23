@@ -1742,7 +1742,11 @@ def condition_leaf(cond: object) -> str:
         parts = sorted(condition_leaf(p) for p in r.list_field(cond, "conditions"))
         return f"{tag}({','.join(parts)})"
     if tag == "ConditionInstead":
-        return f"Instead({condition_leaf(getattr(cond, 'inner', None))})"
+        inner = condition_leaf(getattr(cond, "inner", None))
+        # an "instead" on a cost paid has a leaf of its own, however phase writes it
+        # (Dragon's Fire: ``ConditionInstead{AdditionalCostPaid}``)
+        own = f"{inner}Instead"
+        return own if own in CONDITION_GROUPS else f"Instead({inner})"
     if tag in ("QuantityComparison", "QuantityCheck"):
         return f"{tag}[{_quantity_tag(cond)}]"
     if tag == "EffectOutcome":
