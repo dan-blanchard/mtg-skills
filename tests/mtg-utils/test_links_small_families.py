@@ -16,6 +16,7 @@ from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.ambush_impact import ambush
 from mtg_utils._analysis.links.cost_changes import card_cost_links
 from mtg_utils._analysis.links.enters import card_enter_links
@@ -137,6 +138,10 @@ def test_a_chosen_zero_is_a_quick_pass_reading(name):
             pi.NO_SUCH_ANSWER,
             ab.KEEPS_ITS_SIZE,
             bi.GRANTER_SPENT,
+            # a second effect beside a pump (row R2B.G2): held by its spell's pooled
+            # row, or haste for a creature already out
+            tr.RIDER_POOLED,
+            tr.RIDER_HASTE,
         }
         == ac.QUICK_ZEROS
     )

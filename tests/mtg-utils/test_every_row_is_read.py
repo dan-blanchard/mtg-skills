@@ -37,7 +37,6 @@ OLDER = frozenset(
         ("Shivan Sand-Mage", "triggers"),
         ("Soul of Emancipation", "triggers"),
         ("The Lord of Pain", "triggers"),
-        ("Tom, Bert, and William", "triggers"),
         ("Urborg Lhurgoyf", "abilities"),
         ("Venerable Warsinger", "triggers"),
         ("Éowyn, Lady of Rohan", "triggers"),

@@ -19,7 +19,7 @@ from mtg_utils.testkit import test_card
 
 W, A, N, D = "W", "A", "N", "D"
 #: sha256 of data/parked_ledger.json
-TABLE = "37179e8359adb8e9a329881b4e224447d0832e55c188efc7211de8e2fd27ec7e"
+TABLE = "d74d04838ebf4cff79073dd8b86cc67a75d91b97b56e0db0db596b2af2ccfd32"
 HAS_ABILITIES = "static:Continuous/GrantAllActivatedAbilitiesOf"
 
 
@@ -187,7 +187,9 @@ def test_nothing_reads_the_mark_but_the_coverage_classes():
         "Urza Assembles the Titans",
         "Izzet Generatorium",
         "Exotic Pets",
+        "Ghostfire Blade",
         "Hold for Ransom",
+        "Wumpus Aberration",
         "Say Its Name",
         "Pit Automaton",
     ],

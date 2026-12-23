@@ -173,11 +173,14 @@ def test_a_conditional_rider_joins_no_band_sum():
     """Groundswell (+2/+2, and +4/+4 more with a land entered this turn): the band
     sums its unconditional links only (R-a): 2 + 2 = 4, band 3-4, so it reads R1|3-4
     (0.087841 / 0.182015 / 0.352259 on limited, `data/trick_inputs.json`). Counting
-    the rider makes 4 + 8 = 12, band 7+ (thin), R1 pooled: damage 0.662425."""
+    the rider makes 4 + 8 = 12, band 7+ (thin), R1 pooled (0.093017 / 0.201409 /
+    0.662425): what it adds is a part of its own, at the condition value .7 (row
+    R2B.G2): 0.352259 + 0.7 x 0.310166 = 0.569375."""
     got = _read("Groundswell", LIMITED)
-    assert _all_between(got, (0.087841, 0.182015, 0.352259))
-    assert {p.row for p in got.parts if p.row} == {"R1|3-4"}
-    assert all(tr.CONDITIONAL_RIDER in p.marks for p in got.parts if p.row)
+    assert _all_between(got, (0.091464, 0.195591, 0.569375))
+    first = [p for p in got.parts if p.row and tr.RIDER_MARK not in p.marks]
+    assert {p.row for p in first} == {"R1|3-4"}
+    assert all(tr.CONDITIONAL_RIDER in p.marks for p in first)
 
 
 def test_a_conditional_keyword_joins_no_keyword_group():
@@ -204,11 +207,11 @@ def test_a_cantrip_pump_reads_r3(board, hand):
 
 def test_one_ability_is_counted_once():
     """Stolen Vitality's pump and trample are two links of one cast: the card reads the
-    pump's figure once (the trample asks that it is your turn: a rider, unread,
-    which carries its own word and no figure)."""
+    pump's figure once, and beside it what the trample adds (it asks that it is your
+    turn: a rider, the evasion row less the pump's own at .7, row R2B.G2)."""
     got = _read("Stolen Vitality", LIMITED)
-    assert [p.word for p in got.parts] == ["", tr.CONDITIONAL]
-    assert _all_between(got, (0.087841, 0.182015, 0.352259))
+    assert [tr.RIDER_MARK in p.marks for p in got.parts] == [False, True]
+    assert _all_between(got, (0.093921, 0.216326, 0.697784))
 
 
 def test_a_sized_part_is_stated_and_names_its_inputs():

@@ -566,6 +566,8 @@ def test_nothing_reads_the_number():
     # supply (a cut by the creature cards in your graveyard; likewise)
     assert readers == [
         "_analysis/links/ability_boost_impact.py",
+        # the word of a card that comes back as no creature: a learned line
+        "_analysis/links/ability_classes.py",
         # a land that becomes a creature for good, on its kind's stock (row R8.2)
         "_analysis/links/animated.py",
         "_analysis/links/arriving_bodies.py",

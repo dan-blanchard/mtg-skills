@@ -92,7 +92,6 @@ def test_a_floor_stands(name: str, family: str) -> None:
         (RAL, op.NO_TURNING),
         ("Town Greeter", op.KIND_THIS_WAY),
         ("Spelunking", op.KIND_THIS_WAY),
-        ("Enduring Innocence", op.NO_CREATURE),
         ("Oviya, Automech Artisan", op.COUNTERS_IF),
         ("Glorfindel, Dauntless Rescuer", "the +1/+1 beside its choice"),
         ("Zuko, Conflicted", "the 2 life lost beside its choice"),
