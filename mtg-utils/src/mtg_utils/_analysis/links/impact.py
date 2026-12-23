@@ -3043,9 +3043,8 @@ def per_use(
     # rate (``combat_rate``, ``attacking_in_an_attack``); so is an opposing
     # creature when the card's own combat is with one (it blocks, is
     # blocked, deals combat damage to a creature)
-    # (an attacking or blocking one is there no less often than an attacking one alone)
     combatant = "CombatRelation" in link.narrowed or bool(
-        _held_for_combat(board) & set(link.narrowed)
+        _ATTACKED & set(link.narrowed)
     )
     combatant = combatant or bool(link.combat and _COMBAT_STATES & set(link.narrowed))
     met = link.combat in _MEETS_A_CREATURE
@@ -3395,19 +3394,11 @@ _MEETS_A_CREATURE: frozenset[str] = frozenset(
 #: the battlefield attacking, which "never 'attacked'"; the board has no
 #: share for it).
 _ATTACKED: frozenset[str] = frozenset({"Attacking", "AttackedThisTurn"})
-#: "Target attacking or blocking creature".
-_IN_COMBAT = "Either:Attacking|Blocking"
-
-
-def _held_for_combat(board: Board) -> frozenset[str]:
-    """The narrowings whose creature is there once there is an attack: with one opponent
-    an attacking or blocking one too, never less often than an attacking one alone; over
-    several boards the group's own count of them reads more, and stands."""
-    return _ATTACKED | {_IN_COMBAT} if board.opponents == 1 else _ATTACKED
-
 
 #: The narrowing tokens of a combat state.
-_COMBAT_STATES: frozenset[str] = frozenset({*_ATTACKED, "Blocking", _IN_COMBAT})
+_COMBAT_STATES: frozenset[str] = frozenset(
+    {*_ATTACKED, "Blocking", "Either:Attacking|Blocking"}
+)
 
 #: Narrowings that name a creature by what it did in combat, whose kills the
 #: replay data files as combat kills (``end-turn-check.txt``): the creature
@@ -4898,10 +4889,7 @@ def _timed_sweep(link: DeathLink, board: Board) -> bool:
         and _sweeps_creatures(link)
         and link.whose in ("theirs", "either")
         and not link.combat
-        and not (
-            {*_held_for_combat(board), "Blocking", "CombatRelation"}
-            & set(link.narrowed)
-        )
+        and not ({*_ATTACKED, "Blocking", "CombatRelation"} & set(link.narrowed))
         and board.reads(link.narrowed)
         and sized
         and not link.faces

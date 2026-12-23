@@ -69,8 +69,9 @@ def test_the_figures(
         ("Divine Smite", 0.27, 0.33),
         ("Ray of Enfeeblement", 0.44, 0.54),
         ("Burning Hands", 0.55, 0.67),
-        # attacking or blocking: no less than an attacking creature alone (Kill Shot)
-        ("Focus Fire", 0.65, 0.79),
+        # attacking or blocking: below a plain kill (seven such spells counted at about
+        # three quarters of one: provisional, verify-mends-a); Kill Shot still reads one
+        ("Focus Fire", 0.49, 0.61),
         ("Kill Shot", 0.65, 0.79),
     ],
 )
@@ -126,3 +127,33 @@ def test_a_class_stays_as_counted() -> None:
 
 def test_other_sagas_still_add() -> None:
     assert bodies(test_card("The Hunger Tide Rises"), LIMITED) > 1.8
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # one of its two options a use, .871 uses at .7 (the "when you do" waits on it)
+        ("Gorbag of Minas Morgul", 0.55, 0.67),
+        # forage: a Food or three cards of your graveyard, never a creature
+        ("Thornvault Forager", 0.0, 0.0),
+        # "another creature or a Treasure": the creature stays
+        ("Skullport Merchant", 0.44, 0.54),
+        # a suspected creature for -5/-5: as often as it kills (.168)
+        ("Rune-Brand Juggler", 0.15, 0.19),
+        # a spell's price is paid with every cast
+        ("Bone Splinters", 0.65, 0.79),
+    ],
+)
+def test_a_price_is_paid_as_often_as_what_it_buys(
+    name: str, low: float, high: float
+) -> None:
+    # invariant: what an ability gives up counts as often as the effect it buys
+    assert low <= _figure(test_card(name), "removal", "yours: paid") <= high
+
+
+def test_damage_at_any_target_pays_for_both_its_aims() -> None:
+    # what is aimed at a player and what kills share the uses: .84 Treasures, not .50
+    paid = _figure(
+        test_card("Jolene, Plundering Pugilist"), "removal", "yours: paid token"
+    )
+    assert 0.75 <= paid <= 0.92

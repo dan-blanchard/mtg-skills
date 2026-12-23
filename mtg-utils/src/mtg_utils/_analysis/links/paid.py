@@ -60,6 +60,8 @@ _YOURS = frozenset({"yours", "self"})
 _NOTHING = float("inf")
 #: The narrowings of a price the supply's columns still cover.
 _READ = frozenset({"Non:Land", "Non:Creature", "HasSupertype:Legendary"})
+#: How the supply names a column of artifact tokens of one kind (``tok_food``).
+_NAMED_TOKEN = "tok_"
 
 
 class Bought(NamedTuple):
@@ -100,6 +102,7 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     row = fa.by_name("leave" if hasattr(link, "role") else "draw")
     unit, known, what, waits = row.unit(link), True, [], []
     most: dict[Any, float] = {}
+    kills: list[float] = []
     # an ability an Aura or Equipment hands out buys what IT does, not the boost its
     # line gives beside it (Lunarch Mantle's +2/+2)
     handed = _is_handed(link) and any(
@@ -118,15 +121,17 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                     continue
                 if getattr(got, "alongside", False):
                     continue  # an event beside: the payment is the counted effect's
-                if not fam.value(card, got, side, board, lambda _status: None):
+                found = fam.value(card, got, side, board, lambda _status: None)
+                if not found:
                     continue
                 what.append(fam.label or fam.name)
                 waits.append(bool(getattr(got, "conditional", False)))
                 used = fa.times_used(fam, card, got, side, board)
                 if used is not None and _only_its_rider(link, got):
                     # as often as the tap finds a creature, "if you do" once
-                    found = fam.value(card, got, side, board, lambda _status: None)
-                    used = min(used, found or 0.0) * board.conditional
+                    used = min(used, found) * board.conditional
+                if fam.name == "leave":
+                    kills.append(found)
                 if used is None and at_once.own_made(link):
                     # a number that hands over no uses: one thing a use (a card put)
                     parts = fam.parts(card, got, side, board) if fam.parts else ()
@@ -134,9 +139,13 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                 known = known and used is not None
                 option = getattr(got, "option", None)
                 most[option] = max(most.get(option, 0.0), used or 0.0)
-    # a use buys ONE of a choice's options, so their uses add; the rest it buys together
-    beside = most.pop(None, 0.0)
-    uses = max(beside, sum(most.values()))
+    # a use buys ONE of a choice's options, each read at its full number (the owner's
+    # decision 122): as many uses as the most used of them has, never their sum
+    uses = max(most.values(), default=0.0)
+    if kills and len(kills) == len(what) and getattr(link, "delivery", "") != "spell":
+        # an ability that only kills: nobody pays for a use that finds nothing to kill
+        # (a spell's price is paid with every cast)
+        uses = min(uses, max(kills))
     asked = waits and all(waits) and _on_resolution(link)
     return Bought(
         uses if what and known else None,
@@ -359,6 +368,10 @@ def split(card: dict, link: DeathLink, board: Board) -> dict[str, float]:
     for turn, used, _takes in turns:
         for kind, there in _there(kinds, turn).items():
             out[kind] += made * there * used / own
+    if kinds.token.startswith(_NAMED_TOKEN) and not link.arm:
+        # a Food is no creature: with none there the price is paid its other way
+        # (forage's three cards of your graveyard), and no permanent is lost
+        return out
     out[LAND if kinds.land else CREATURE] = made - sum(out.values())
     return out
 
