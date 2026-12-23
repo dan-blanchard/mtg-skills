@@ -376,7 +376,10 @@ def quality(param: object) -> str:
         return param
     if param is None or param is MISSING:
         return ""
-    return tag_of(param) or ""
+    tag, inner = tag_of(param) or "", getattr(param, "data", None)
+    if isinstance(inner, str):  # hexproof from: the quality under its kind
+        return inner if tag == "Color" else f"{tag}:{inner}"
+    return tag
 
 
 def _lasting(delivery: str) -> str:

@@ -2268,6 +2268,7 @@ FAMILIES: tuple[Family, ...] = (
         value=_counter_value,
         status=lambda name, _link, _board: name,
         why=cn.link_word_alone,
+        used=lambda card, link, _side, board: cn.held_stops(card, link, board),
         unit=_own_unit,
         read=_counter_read,
     ),

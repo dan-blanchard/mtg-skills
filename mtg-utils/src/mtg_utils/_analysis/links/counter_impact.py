@@ -816,6 +816,24 @@ def arm_shares(link: CounteringLink) -> tuple[float, float] | None:
     return min(1.0, perm / (every - spells)), min(1.0, spell / spells)
 
 
+def held_in_play(link: CounteringLink) -> bool:
+    """Whether ``link`` is a counter its permanent holds up and gives itself for
+    ("{U}, Sacrifice this creature: Counter target ..."): one stop at most."""
+    return link.spends_itself and link.delivery == "activated"
+
+
+def held_stops(card: dict, link: CounteringLink, board: Board) -> float | None:
+    """The stops of a counter held in play (:func:`held_in_play`), so how often its
+    permanent is given up; ``None``: any other link."""
+    if not held_in_play(link):
+        return None
+    word = link_word(link, PERMANENT, board, card)
+    if word not in (LATER, ABILITIES):
+        return None
+    got = plain_parts(card, link, board, word)
+    return 0.0 if got is None else got[0].value + got[1].value
+
+
 def plain_parts(
     card: dict, link: CounteringLink, board: Board, word: str
 ) -> tuple[Part, Part, Curve] | None:
@@ -825,7 +843,11 @@ def plain_parts(
     mana value, lifted as HARD), the narrowed arms' each times its share
     (:func:`arm_shares`), status QUICK; ``None`` where no row reads the word,
     its condition is out, or an arm has no row."""
-    row = qp.row_for(qp.COUNTERING, word, link)
+    asked = link
+    if word == LATER and link.unless_cost:
+        # whether they pay is in the soft counters' measured share, not a choice unread
+        asked = replace(link, opponent_decides=False)
+    row = qp.row_for(qp.COUNTERING, word, asked)
     if row is None or (word == RETURNING and link.destination != _LIBRARY_TOP):
         return None
     if not _measured_board(board) and (
@@ -836,9 +858,16 @@ def plain_parts(
     shares = (1.0, 1.0) if word == RETURNING else arm_shares(link)
     if shares is None:
         return None
-    curve = curve_of(card, HARD, face_value(card, link), own_curve=False)
-    curve = lift_curve(card, link, HARD, curve, board)
-    measured, inferred = link_parts(link, curve, HARD, board)
+    group, value = HARD, face_value(card, link)
+    if word == LATER:
+        if not held_in_play(link):
+            return None
+        # a card of its cast plus its use, soft where a payment lets the spell go
+        group = SOFT if link.unless_cost else HARD
+        value += link.mana_in
+    curve = curve_of(card, group, value, own_curve=False)
+    curve = lift_curve(card, link, group, curve, board)
+    measured, inferred = link_parts(link, curve, group, board)
     beside = (RETURNS_BESIDE,) if word == RETURNING else ()
 
     def quick(part: Part, share: float) -> Part:

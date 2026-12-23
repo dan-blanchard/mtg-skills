@@ -223,6 +223,8 @@ Shared machinery (each the ONE place):
 - The quick pass's counters (Q5a): `links/counter_impact.py` `plain_parts`, `arm_shares` (rows Q5.1, Q5.2 of
   `data/quick_pass.json`); `link_inferred` and `families._counter_value` (a quick reading's sized inferred
   part counts a card whose measured part is 0); a hand or suspended return keeps `RETURNS_LATER`.
+- A quality's share (row S2.1): `protection_impact._quality_share`; a counter held in play (row S2.2):
+  `counter_impact.held_stops`, what its body given up counts (`paid`).
 - Cast locks (batch A6): `protection._cast_lock_links`, `protection_impact.cast_lock` / `cast_lock_word`,
   the figure 'opposing casts a cast lock forbids'; tests `tests/mtg-utils/test_links_cast_lock.py`.
 - What a card brings (batch B4, rows B4.1 to B4.4): the facts `BoostLink.first_bearer` (`boosts._made_bearer`), `token` (`boosts._token_link`, the table

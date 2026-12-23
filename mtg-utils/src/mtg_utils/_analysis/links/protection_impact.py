@@ -193,6 +193,8 @@ WARD_ABOVE = "ward above 3: no figure read"
 ON_TARGET = "a becomes-target counter that is not ward: no figure read"
 GRANTED_WARD = "a granted ward: its figure was read on printed ward alone (decision 13)"
 QUALITY = "protection or hexproof from a quality: the answers' qualities unread"
+#: A creature type hardly any answer has (row S2.1's share 0): a chosen 0, quick pass.
+NO_SUCH_ANSWER = "protection from a kind of card hardly any answer is: none stopped"
 CONDITIONAL = "a conditional self-grant: its condition unread"
 BACK_FACE = "on a face other than the front: that face's body unread"
 SHIELD = "a shield counter on itself: one answer stopped, then gone (CR 122.1c)"
@@ -222,6 +224,7 @@ WORDS: tuple[str, ...] = (
     ON_TARGET,
     GRANTED_WARD,
     QUALITY,
+    NO_SUCH_ANSWER,
     CONDITIONAL,
     BACK_FACE,
     NOT_READ,
@@ -303,6 +306,11 @@ _WARD_ROW = "ward as a mana ward"
 _SHIELD_ROW = "one answer a counter"
 _GRANTED_ROW = "a granted ward"
 _READ_HERE: frozenset[str] = frozenset({"lifted", _WARD_ROW, _SHIELD_ROW, _GRANTED_ROW})
+#: Protection or hexproof from a quality the row's ``share_of`` holds (row S2.1).
+_QUALITY_ROW = "a quality's share of the answers"
+_READ_HERE |= {_QUALITY_ROW}
+#: What :func:`_as_the_row_reads` puts before a quality the row reads.
+_SHARED = "its share: "
 
 
 def ward_thin(cost: str, data: Mapping[str, Any]) -> str:
@@ -475,7 +483,7 @@ def _sizes(link: ProtectionLink) -> bool:
     armor, a static's whole shield of the card's own body, or of all noncombat
     damage to your other creatures."""
     if link.verb != _PREVENT:
-        return link.verb in SIZED or _armor(link)
+        return link.verb in SIZED or _armor(link) or _by_share(link)
     if link.protects == _GROUP_WHO:
         return link.others and link.shield == "noncombat"
     return bool(link.shield) and link.protects == "self"
@@ -503,7 +511,7 @@ def unsized_word(link: ProtectionLink, card: dict) -> str:
         return CONDITIONAL
     if link.verb in _WARDS and ward_word(link):
         return ward_word(link)
-    if link.quality or link.verb == "protection":
+    if (link.quality or link.verb == "protection") and not _by_share(link):
         return QUALITY
     if link.once and link.counters:
         return SHIELD
@@ -596,6 +604,21 @@ def _paired(
             unit=link.unit,
         )
     return qp.lifted(b) if lifted and b is not None else b
+
+
+def _by_share(link: ProtectionLink) -> bool:
+    """Whether a quick-pass row reads ``link``'s quality as a share of the answers."""
+    return link.quality.startswith(_SHARED)
+
+
+def _quality_share(links: Sequence[ProtectionLink], row: Mapping[str, Any]) -> float:
+    """The share of the answers that have one of the links' qualities (CR 702.16a,
+    702.11d), each quality once, never above all of them (every other row: all)."""
+    if row["formula"] != _QUALITY_ROW:
+        return 1.0
+    of = row["share_of"]
+    found = {link.quality.removeprefix(_SHARED) for link in links}
+    return min(1.0, sum(float(of[q]) for q in found))
 
 
 def _on_a_creature(card: dict) -> bool:
@@ -1096,6 +1119,8 @@ def _quick_row(link: ProtectionLink, card: dict) -> Mapping[str, Any] | None:
         return None
     b = _paired(_static_of(link) if link.mirrors else link, card)
     row = qp.row_for(qp.PROTECTION, word, link, *([b] if b is not None else []))
+    if row is not None and link.quality not in row.get("share_of", {link.quality}):
+        return None
     return row if row is not None and row["formula"] in _READ_HERE else None
 
 
@@ -1108,12 +1133,17 @@ def _as_the_row_reads(link: ProtectionLink, row: Mapping[str, Any]) -> Protectio
         return replace(link, tax=_MANA_TAX, tax_mana=int(by.get(link.tax, by["other"])))
     if row["formula"] == _SHIELD_ROW:
         return replace(link, once=False)
+    if row["formula"] == _QUALITY_ROW:
+        return replace(link, quality=f"{_SHARED}{link.quality}")
     return qp.lifted(link)
 
 
-def _lifted_part(link: ProtectionLink, card: dict, board: Board) -> Part:
+def _lifted_part(
+    link: ProtectionLink, card: dict, board: Board, share: float = 1.0
+) -> Part:
     """``link``'s reading with its condition lifted (its own static's for a grant):
-    its points alone, as :func:`link_protected` reads a sized link."""
+    its points alone, as :func:`link_protected` reads a sized link (``share``: of the
+    answers it stops, :func:`_quality_share`)."""
     granted = _granted(link)
     word = grant_word(link, card, lifted=True) if granted else unsized_word(link, card)
     if word:
@@ -1123,7 +1153,7 @@ def _lifted_part(link: ProtectionLink, card: dict, board: Board) -> Part:
             _quick_units(card)[link.mirrors or link.unit], card, board, lifted=True
         )
         return Part(link.unit, link.ability, link.verb, value=got.yours, status=STATED)
-    got = _self_reading(card, board, (link,))
+    got = _self_reading(card, board, (link,), share)
     return Part(link.unit, link.ability, link.verb, value=got.yours, status=STATED)
 
 
@@ -1133,7 +1163,10 @@ def _quick_read(link: ProtectionLink, card: dict, board: Board) -> Part | None:
     row = _quick_row(link, card)
     if row is None:
         return None
-    got = _lifted_part(_as_the_row_reads(link, row), card, board)
+    read, share = _as_the_row_reads(link, row), _quality_share((link,), row)
+    if not share and not unsized_word(read, card):
+        return Part(link.unit, link.ability, link.verb, word=NO_SUCH_ANSWER)
+    got = _lifted_part(read, card, board, share)
     return qp.quick(got, row) if got.value and not got.word else None
 
 
@@ -1153,7 +1186,7 @@ def _quick_links(
             if _granted(lk)
             else unsized_word(lk, card)
         )
-        if not word:
+        if not word and _quality_share((lk,), row):
             out.append((lk, row))
     return tuple(out)
 
@@ -1208,7 +1241,8 @@ def _quick_grants(card: dict, board: Board) -> dict[str, _Grant]:
         if link.protects == "self":
             own.setdefault(str(row["id"]), []).append((link, row))
     for row_id, read in own.items():
-        got = _self_reading(card, board, tuple(link for link, _row in read))
+        links = tuple(link for link, _row in read)
+        got = _self_reading(card, board, links, _quality_share(links, read[0][1]))
         out[f"{qp.QUICK}|self|{row_id}"] = _scaled(got, read[0][1], card)
     rows = {link.unit: row for link, row in pairs}
     for unit, unit_links in _quick_units(card).items():
@@ -1382,8 +1416,11 @@ def _protected_self(
     return bp.on_its_body(own, card)
 
 
-def _self_reading(card: dict, board: Board, links: Sequence[ProtectionLink]) -> _Grant:
-    """The card's own body's reading of ``links`` together (slice P1's formula):
+def _self_reading(
+    card: dict, board: Board, links: Sequence[ProtectionLink], share: float = 1.0
+) -> _Grant:
+    """The card's own body's reading of ``links`` together (slice P1's formula; of what
+    they stop, ``share``: :func:`_quality_share`):
     its points on the attributed shares, the busy turns' split, the redirected
     answer, the answers stopped, marks and inputs."""
     kind = str(bp.kind_of(card_body(card)))
@@ -1391,7 +1428,7 @@ def _self_reading(card: dict, board: Board, links: Sequence[ProtectionLink]) -> 
     counters = sum(link.counters for link in links)
 
     def stay(reading: str, *, aimed: bool = False) -> _Stay:
-        phi = shares(links, kind, reading, aimed=aimed)
+        phi = [share * p for p in shares(links, kind, reading, aimed=aimed)]
         return kept_stay(card, board, phi, counters=counters)
 
     attributed = stay(_ATTRIBUTED)

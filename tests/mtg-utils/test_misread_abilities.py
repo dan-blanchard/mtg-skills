@@ -95,10 +95,10 @@ def test_another_reading_finds_no_row():
 
 def test_the_open_lines_are_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/open_lines.json").read_bytes()
-    digest = "d900f04ca7f22b0056e15c1918ccb7825300955c17b8be3cb824e710ce8b6a24"
+    digest = "01755589431ddbaa94ceb4570bd5e7b5fa2d1144ef3b5ad18b19a95b8dd83ab1"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.OPEN_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
-    assert len(json.loads(raw)["rows"]) == 10
+    assert len(json.loads(raw)["rows"]) == 13
 
 
 @pytest.mark.retirement_canary
@@ -113,6 +113,31 @@ def test_another_reading_leaves_no_line_open():
     )
     assert rc.open_words()[rc.reading(trigger)] == "the opponent's extra turn"
     assert rc.reading({**trigger, "optional": True}) not in rc.open_words()
+
+
+_X_SPELL = "only a spell with {X} in its cost"
+_SAME_NAME = "only a spell with the same name as a card exiled with it"
+
+
+@pytest.mark.retirement_canary
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("Frontline Medic", _X_SPELL),
+        ("Mindreaver", _SAME_NAME),
+        ("Grimoire Thief", _SAME_NAME),
+    ],
+)
+def test_a_counter_whose_narrowing_phase_drops_stays_open(name, word):
+    """phase's target is any spell: the row holds until it types the narrowing."""
+    held = [
+        rc.open_words().get(rc.reading(a))
+        for rec in test_phase_records(name)
+        for a in rec["abilities"]
+    ]
+    assert word in held, f"{name}: phase reads the counter otherwise: retire the row."
+    assert not _figures(name, LIMITED, "counterspells")
+    assert any(_figures("Essence Scatter", LIMITED, "counterspells").values())
 
 
 @pytest.mark.parametrize(

@@ -127,11 +127,13 @@ def test_a_noncreature_put_reads_the_quick_pass():
     assert link["input"] == "quick pass"
 
 
+# invariant: a counter whose target's kind no file counts keeps its word
 def test_a_counter_link_reads_0_with_its_word():
     """The counter number (slice C1) counts every counter link; "{U}, Sacrifice
-    this creature: Counter target noncreature spell." is a counter used after its
-    permanent's cast, unsized in C1 with its word (a 0 is never covered)."""
-    row = _row("Glen Elendra Archmage")
+    this creature: Counter target spell that targets an artifact or creature you
+    control." is held in play, its target's kind counted by no file (row S2.2 reads
+    the kinds one is): unsized with its word (a 0 is never covered)."""
+    row = _row("Fugitive Droid")
     counter = [
         lk for u in row["units"] for lk in u["links"] if lk["family"] == "countering"
     ]
@@ -195,12 +197,13 @@ def test_a_link_covers_only_the_unit_it_was_built_from():
     assert cv.card_class(ab) == "covered"
 
 
+# invariant: a payment alone never covers its ability
 def test_a_payment_link_is_no_reading_of_the_effect():
-    """Glen Elendra Archmage's leave link is its cost (sacrifice it): class A needs a
+    """Fugitive Droid's leave link is its cost (sacrifice it): class A needs a
     link reading the ability's own effect (the check's pattern 1). The census's rules
     took any link on the unit."""
-    ours = {a.unit: a for a in _abilities("Glen Elendra Archmage")}
-    theirs = {a.unit: a for a in _abilities("Glen Elendra Archmage", cv.Rules.census())}
+    ours = {a.unit: a for a in _abilities("Fugitive Droid")}
+    theirs = {a.unit: a for a in _abilities("Fugitive Droid", cv.Rules.census())}
     # its countering link, counted 0 with its word in slice C1
     assert ours[0].cls == cv.Z
     assert theirs[0].cls == cv.A

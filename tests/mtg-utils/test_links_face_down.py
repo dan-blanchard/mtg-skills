@@ -155,12 +155,17 @@ def _by_option(card: dict, board: str = "limited") -> dict:
     }
 
 
-@pytest.mark.parametrize(("board", "kept"), [("limited", 0.181), ("brawl", 0.100)])
-def test_cant_be_countered_is_the_face_up_casting_and_reads_its_body(board, kept):
-    """Cast face down Akroma can be countered (CR 702.37c, 708.4)."""
+@pytest.mark.parametrize(
+    ("board", "kept", "colours"), [("limited", 0.181, 1.675), ("brawl", 0.100, 0.920)]
+)
+def test_cant_be_countered_is_the_face_up_casting_and_reads_its_body(
+    board, kept, colours
+):
+    """Cast face down Akroma can be countered (CR 702.37c, 708.4); protection from white
+    and from blue is the body's, two colours of five (the quick pass's row S2.1)."""
     got = _by_option(AKROMA, board)
     assert got[0]["protection"]["yours"] == pytest.approx(kept, abs=1e-3)
-    assert "protection" not in got[None]
+    assert got[None]["protection"]["yours"] == pytest.approx(colours, abs=1e-3)
     assert "protection" not in got[1]
 
 

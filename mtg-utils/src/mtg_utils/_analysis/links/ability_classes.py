@@ -613,14 +613,16 @@ ZERO_ANSWERS = frozenset(
         ci.OWN_ARRIVAL_CAST_TURN,
         ci.OWN_RAISE_TARGET,
         ci.NOT_CHEAPER,
+        pi.NO_SUCH_ANSWER,
         mu.SWAP,
         mu.NO_NET,
         OWN_TOKENS_CLEANED_UP,
         NOTHING_ON_THIS_SIDE,
     }
 )
-#: Of them, the readings a quick-pass row chose (SF.1, SF.2): input quick pass.
-QUICK_ZEROS = frozenset({am.CAST_ON_A_SPELL, ci.OWN_RAISE_TARGET})
+#: Of them, the readings a quick-pass ROW chose (SF.1, SF.2, S2.1; G609): counted
+#: quick pass, never stated.
+QUICK_ZEROS = frozenset({am.CAST_ON_A_SPELL, ci.OWN_RAISE_TARGET, pi.NO_SUCH_ANSWER})
 ZERO = "A-zero"
 #: THE DOUBLE LISTINGS (the Z design's (e) rows): a family's word for a link whose
 #: unit another family's link reads (a ward or "becomes the target" counter: the

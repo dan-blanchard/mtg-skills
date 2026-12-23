@@ -1,5 +1,5 @@
 {
- "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers",
+ "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix",
  "phase": "v0.133.0",
  "rows": [
   {
@@ -86,6 +86,27 @@
    "said": "When ~ enters, choose target permanent card in your graveyard that was put there from anywhere this turn. Return it to your hand.",
    "read": "2233900e43bb2a37325f53a05ea69299be90e59dcf0451633dd48526f7829388",
    "word": "a card put there this turn: the graveyard's count is not its supply"
+  },
+  {
+   "card": "Frontline Medic",
+   "field": "abilities",
+   "said": "Sacrifice ~: Counter target spell with {X} in its mana cost unless its controller pays {3}.",
+   "read": "d58c3e0eb8ee93192d1e49534363a6174e8e293aea6ab98c47c1a5917c47b298",
+   "word": "only a spell with {X} in its cost"
+  },
+  {
+   "card": "Mindreaver",
+   "field": "abilities",
+   "said": "{U}{U}, Sacrifice ~: Counter target spell with the same name as a card exiled with ~.",
+   "read": "e0d952dac0c97bab0294217aebcb28d293fd691b8b80f1569849b7fcb5a3d959",
+   "word": "only a spell with the same name as a card exiled with it"
+  },
+  {
+   "card": "Grimoire Thief",
+   "field": "abilities",
+   "said": "{U}, Sacrifice ~: Turn all cards exiled with ~ face up. Counter all spells with those names.",
+   "read": "b6f3d8d79a85f857b31b299481b5f6925004951511185ee1417af39e8823e4a1",
+   "word": "only a spell with the same name as a card exiled with it"
   }
  ]
 }

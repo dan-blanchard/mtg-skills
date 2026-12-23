@@ -294,9 +294,17 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   then their Flash rows read the ambush's `NONCREATURE` / `COUNTED_KILL` / `COUNTER_LINK` words.
 - **Found by the review of the small families' first half** (2026-12-22): (1) Vanish into Eternity's creature kills are each the dearer cast (.60 on limited and .39 on Brawl by the arrival's rows at six mana, where the removal number reads a three-mana kill's .725 / .546): the fault is the removal number's own; the raise stays open until it reads the cast by its target. (2) Misfiled under the learned kind `CastFromZone` (none in limited's pool, about .004% of Brawl's play): Repeated Reverberation (a copy), Nahiri's Lithoforming (extra land plays), Arlinn, the Pack's Hope and Cherished Hatchling (other spells as though they had flash). (3) "Copy it, you may cast the copy" carries `CopySpell` AND `CastFromZone` on one line (Arcane Bombardment, .003% of limited's play): one effect learned twice; mend before the refit. (4) A modal flash creature whose one mode counters (Ertai Resurrected, Fangkeeper's Familiar, Wesley Crusher, Subcommander T'Pol) has no ambush reading: its flash serves the other modes too.
 - **The small families' lines still open** (2026-12-22, the amendment "the small families' open lines"): a card found by name
-  (how many copies are left), the bodies that hold a counter in play, Lander tokens and cuts under an opponent's state, plans
-  at their Nth counter, protection from a quality, bounds by a count, Run Away Together. Each reading by play is in the work
-  order `drafts/work-order-small-families.md`, section 5 (outside the repo).
+  (how many copies are left), Lander tokens and cuts under an opponent's state (both wait for a count: `drafts/plan-counts-small-families.md`), plans
+  at their Nth counter, bounds by a count, Run Away Together, a delayed or found mana, the else arm. Each reading by play is in the
+  work order `drafts/work-order-small-families.md`, section 5 (outside the repo). Since the amendment "a quality, and a counter held in play":
+  a quality with no share (instants, abilities, multicoloured, everything), a colour chosen for a turn (Cartel Aristocrat, Mondo Gecko, Pippin),
+  a counter on a spell aimed at yours (Fugitive Droid, Siren Stormtamer), one that turning up brings (Kheru Spellsnatcher).
+- **A quality, and a counter held in play: what the two readings leave** (2026-12-22, the review of that slice): (1) the answers' own
+  colours are unread: row S2.1 reads one in five, where removal by play weight (limited's 300 most played; a two-coloured card in
+  both) is black .28, red .27, white .19, blue .15, green .13, and the ladder's 150 are black .33, white .30, red .19, blue .12,
+  colourless .08, green .07: LOW for black, HIGH for green and blue (the review's count, `impact/small-families-2/review/colours.py`,
+  outside the repo; provisional). (2) A channel counter (Mirrorshell Crab, Ghost-Lit Warder) is read at cast + use, not at the
+  channel's own cost. (3) CR 702.16c and 702.16d are unread (your own Auras and Equipment of the colour): a small HIGH.
 - **The ambush's life kept overlaps a future one-shot protection or ability one-turn boost number**
   (M-F check change 7: 13 / 30 MAIN card-sets): when either lands, read those cards' parts apart.
   (Slice P3a sizes instants only: no flash creature is in its row; the overlap waits for the
@@ -571,7 +579,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   ward or a becomes-target counter 124 / 123 / 1.066% (waits for ward's own re-reading of
   M-P1's ward row, provisional and grain-sensitive, 0.075 to 0.173); a noncreature's protected
   stay 19 / 19 / 0.969% (needs M-P1's noncreature population as shares); protection or
-  hexproof from a quality 55 / 43 / 0.349% (needs the cause colours by cell; M-P1's
+  hexproof from a quality 55 / 43 / 0.349% (a colour on the card's own creature reads one answer in
+  five, stated, row S2.1; a measured share needs the cause colours by cell; M-P1's
   `cause_colors_top` is pooled); an unread body 31 / 31 / 0.223%; a conditional self-grant
   31 / 29 / 0.207%; a face reached by transforming 9 / 9 / 0.116%. The shares by mana value
   band exist for cards only (`shares_by_mv`, no split, thin cells missing): a later reading.
