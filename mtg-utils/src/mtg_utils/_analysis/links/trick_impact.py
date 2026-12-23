@@ -171,9 +171,9 @@ CONDITIONAL = (
     "a conditional one-turn boost (an intervening if, an attack's target):"
     " its condition unread"
 )
-#: The word of the row (R2B.G2) that reads such a second effect beside the first.
-RIDER_ROW = "a second one-turn effect under a condition, beside the first"
-RIDER_ID = "R2B.G2"
+#: The word of the row that reads such a second effect beside the first.
+SECOND_EFFECT = "a second one-turn effect under a condition, beside the first"
+RIDER_ID = "R2B.second"
 #: The two chosen zeros of such an effect: its spell's row pools every size and keyword
 #: (the run's cantrips), and haste for a creature that is out already (CR 702.10b).
 RIDER_POOLED = "a second effect its spell's pooled row already holds (M-T)"
@@ -552,7 +552,7 @@ def _rider_share(link: BoostLink, card: dict, board: Board, unread: float) -> fl
 def _rider_part(link: BoostLink, card: dict, board: Board) -> Trick | None:
     """What a second effect under a condition adds to the pump it rides on: the row of
     the two together less the pump's own, never below 0, at the board's one condition
-    value (``data/quick_pass.json``, R2B.G2); ``None`` where one of the two has no
+    value (``data/quick_pass.json``, R2B.second); ``None`` where one of the two has no
     row."""
     first = next(
         (

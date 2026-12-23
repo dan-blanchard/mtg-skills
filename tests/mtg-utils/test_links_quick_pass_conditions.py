@@ -85,19 +85,23 @@ def _conditional_mana(name: str) -> ManaLink:
 
 @pytest.mark.parametrize("board", ["limited", "brawl", "commander"])
 @pytest.mark.parametrize("name", ["Famished Foragers", "Flamecache Gecko"])
-def test_an_opponents_life_lost_keeps_one_shot_mana_out(name, board):
+def test_an_opponents_life_lost_is_counted_by_turn_never_the_flat_value(name, board):
     """ "When this creature enters, if an opponent lost life this turn, add ...": an
-    opponent's state (G313.2), OUT; row Q5.4 reads none of it, the word stays."""
+    opponent's state (G313.2), so the one condition value has no say; row WW.5 reads
+    the mana at the counted chance, by turn, that an opponent lost life."""
     link = _conditional_mana(name)
     assert (COND_OPPONENT, 0) in link.condition_reads
     assert "LifeLost" in qp.condition_tags(link)
     assert not qp.admits(link)
     card = testkit.test_card(name)
-    assert mu.link_used(link, card, BOARDS[board]) == (0.0, mu.ONE_SHOT)
-    got = mu.mana_with_a_use(card, BOARDS[board])
-    assert got.yours == 0
-    assert (mu.ONE_SHOT, link.verb) in got.left
-    assert got.status != qp.QUICK
+    got, word = mu.link_used(link, card, BOARDS[board])
+    always, _word = mu.link_used(
+        dataclasses.replace(link, asks=None, conditional=False), card, BOARDS[board]
+    )
+    assert word == ""
+    # an opponent has lost life on a third to three fifths of the turns it comes down
+    assert 0.25 < got / always < 0.62
+    assert mu.mana_with_a_use(card, BOARDS[board]).status == qp.QUICK
 
 
 def test_a_count_under_the_bar_keeps_the_ritual_reading():

@@ -3530,6 +3530,24 @@
    "example": "Bruenor Battlehammer"
   },
   {
+   "id": "R2B.second",
+   "word": "trick_impact.SECOND_EFFECT",
+   "family": "boost",
+   "formula": "the row of the two effects together less the first's own, never below 0, times the condition value",
+   "lift": null,
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G2, a condition nobody counts: a second one-turn effect under a condition of its own ('if that creature is an Ally, it also gains flying'), beside a first one with none. It adds what the two together do beyond the first alone, at the one condition value (general_inputs.json `condition`); the first keeps its own figure. Low where the caster waits for the condition or picks a target that meets it, high where the deck seldom has it. Serves the word 'a second one-turn effect under a condition: its share is unread'",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Yip Yip!"
+  },
+  {
    "id": "R2B.G2",
    "word": "boost_impact.COUNT_CONDITION",
    "family": "boost",

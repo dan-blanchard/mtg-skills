@@ -59,7 +59,7 @@ def test_a_condition_on_the_static_an_effect_confers_gates_its_keyword():
     pumped, struck = ability_boost_impact.ability_boosts(card, impact.LIMITED).parts
     assert 0.45 < pumped.value < 0.7
     # the second effect never shows the first one's figure: what double strike adds
-    # where five mana was spent (.17 of the casts), row R2B.G2
+    # where five mana was spent (.17 of the casts), row R2B.second
     assert 0.06 < struck.value < 0.13
 
 
@@ -68,7 +68,7 @@ def test_a_spells_conditional_second_effect_shows_no_figure_of_the_first():
     pump, trample = boosts.card_boost_links(card)
     first = trick_impact.link_trick(pump, card, impact.LIMITED)
     got = trick_impact.link_trick(trample, card, impact.LIMITED)
-    # the evasion row's damage less the pump's own, at .7 (row R2B.G2)
+    # the evasion row's damage less the pump's own, at .7 (row R2B.second)
     assert first.damage != got.damage
     assert 0.31 < got.damage < 0.38
 

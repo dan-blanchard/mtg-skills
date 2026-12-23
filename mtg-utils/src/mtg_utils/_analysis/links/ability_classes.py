@@ -2060,7 +2060,7 @@ def _with_energy(a: Ability) -> Ability:
 def _rider_read(word: str, links: list[dict]) -> bool:
     """Whether a line opened for a second one-turn effect under a condition
     (``opened.RIDER``) is read after all: a figure on every such effect of it (the row
-    R2B.G2)."""
+    R2B.second)."""
     riders = [lk for lk in links if lk.get("rider")]
     return (
         word == RIDER

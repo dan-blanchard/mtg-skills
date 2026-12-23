@@ -77,12 +77,19 @@ def test_a_two_target_pump_reaches_no_more_than_a_pump_all():
         ("Return of the Wildspeaker", tr.MODAL),
         ("Rapid Fire", ""),
         # Shore Up's pump is read alone since packet effects-2 (row R2B.rider)
-        ("Take the Fall", tr.SHRINK),
     ],
 )
 def test_a_pump_no_row_reads_keeps_its_word(name, word):
     parts = tr.tricks(test_card(name), LIMITED).parts
     assert {p.word for p in parts} == {word}
+
+
+def test_a_shrink_and_the_larger_one_under_a_condition_keep_their_words():
+    """Take the Fall: -1/-0, or -4/-0 with an outlaw: two one-turn effects, neither
+    read (a shrink is no raise the run measured)."""
+    parts = tr.tricks(test_card("Take the Fall"), LIMITED).parts
+    assert {p.word for p in parts} == {tr.SHRINK, tr.CONDITIONAL}
+    assert not any(p.kills or p.kept or p.damage for p in parts)
 
 
 # ── abilities ────────────────────────────────────────────────────────────────────

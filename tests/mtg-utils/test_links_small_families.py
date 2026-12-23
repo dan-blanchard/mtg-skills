@@ -138,7 +138,7 @@ def test_a_chosen_zero_is_a_quick_pass_reading(name):
             pi.NO_SUCH_ANSWER,
             ab.KEEPS_ITS_SIZE,
             bi.GRANTER_SPENT,
-            # a second effect beside a pump (row R2B.G2): held by its spell's pooled
+            # a second effect beside a pump (row R2B.second): held by its spell's pooled
             # row, or haste for a creature already out
             tr.RIDER_POOLED,
             tr.RIDER_HASTE,

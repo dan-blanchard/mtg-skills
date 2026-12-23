@@ -1,5 +1,5 @@
 """Packet effects-1: a second one-turn effect under a condition beside a first one with
-none (row R2B.G2), a card in a graveyard cast once more, a copy of a noncreature
+none (row R2B.second), a card in a graveyard cast once more, a copy of a noncreature
 permanent, a card that comes back as no creature, the stun counter only the casts that
 pay put on, and a card's own leaving added to its entering."""
 

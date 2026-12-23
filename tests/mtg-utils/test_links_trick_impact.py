@@ -175,7 +175,7 @@ def test_a_conditional_rider_joins_no_band_sum():
     (0.087841 / 0.182015 / 0.352259 on limited, `data/trick_inputs.json`). Counting
     the rider makes 4 + 8 = 12, band 7+ (thin), R1 pooled (0.093017 / 0.201409 /
     0.662425): what it adds is a part of its own, at the condition value .7 (row
-    R2B.G2): 0.352259 + 0.7 x 0.310166 = 0.569375."""
+    R2B.second): 0.352259 + 0.7 x 0.310166 = 0.569375."""
     got = _read("Groundswell", LIMITED)
     assert _all_between(got, (0.091464, 0.195591, 0.569375))
     first = [p for p in got.parts if p.row and tr.RIDER_MARK not in p.marks]
@@ -208,7 +208,7 @@ def test_a_cantrip_pump_reads_r3(board, hand):
 def test_one_ability_is_counted_once():
     """Stolen Vitality's pump and trample are two links of one cast: the card reads the
     pump's figure once, and beside it what the trample adds (it asks that it is your
-    turn: a rider, the evasion row less the pump's own at .7, row R2B.G2)."""
+    turn: a rider, the evasion row less the pump's own at .7, row R2B.second)."""
     got = _read("Stolen Vitality", LIMITED)
     assert [tr.RIDER_MARK in p.marks for p in got.parts] == [False, True]
     assert _all_between(got, (0.093921, 0.216326, 0.697784))
