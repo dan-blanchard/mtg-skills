@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.links import ability_classes as ac
-from mtg_utils._analysis.links import animated, opened
+from mtg_utils._analysis.links import animated
 from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import lock_impact as lki
@@ -185,21 +185,10 @@ def test_a_saga_s_counters_that_are_fuel_are_a_step() -> None:
     assert "RemoveCounter/lore" not in names
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
-        # "become equal to Galion's power and toughness": his own size, not read yet
-        "Galion, Elvenking's Butler",
-        # "X/X", X the mana paid
-        "Katara, Water Tribe's Hope",
-        # her power with the X counters just put
-        "Sita Varma, Masked Racer",
-    ],
-)
-def test_a_base_size_counted_is_no_size_on_the_link(name: str) -> None:
-    assert not any(lk.base_set for lk in card_boost_links(test_card(name)))
-    words = {line.word for line in opened.open_lines(test_card(name)).values()}
-    assert opened.COUNTED_BASE in words
+def test_a_base_size_counted_is_no_size_on_the_link() -> None:
+    # X plus one, by the X of a spell: no cost of an ability to read it from
+    fractal = test_card("Fractalize")
+    assert not any(lk.base_set for lk in card_boost_links(fractal))
 
 
 def test_an_enduring_story_is_counted() -> None:

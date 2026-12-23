@@ -613,7 +613,7 @@ def _arm_share(words: tuple[str, ...]) -> float | None:
         share *= ck.of_power(word)
     if legendary:
         share *= ck.spell_share(ck.LEGENDARY) or 0.0
-    if COLOURLESS in words:
+    if COLOURLESS in words and UNREAD not in words:
         share *= _colourless_share()
     return share
 
@@ -631,7 +631,9 @@ def _colourless_share() -> float:
 def takes_share(takes: tuple[tuple[str, ...], ...]) -> float | None:
     """The share of a deck's cards a filter's arms take (``draws.take_arms``), every
     term read; ``None`` where one is not."""
-    read = [None if UNREAD in arm else _arm_share(arm) for arm in takes]
+    # a card of no colour: the one term beside the words a look reads
+    arms = [tuple(w for w in a if w != UNREAD) if COLOURLESS in a else a for a in takes]
+    read = [None if UNREAD in arm else _arm_share(arm) for arm in arms]
     known = [one for one in read if one is not None]
     return min(1.0, sum(known)) if len(known) == len(read) else None
 

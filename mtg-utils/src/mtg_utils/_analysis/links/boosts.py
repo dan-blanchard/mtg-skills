@@ -563,6 +563,10 @@ class BoostLink:
     #: The base power and toughness a one-turn change gives a creature (CR 613.4b),
     #: printed numbers alone; ``None`` for every other change.
     base_set: tuple[int, int] | None = None
+    #: The X paid for the ability is added to both numbers of :attr:`base_set` ("have
+    #: base power and toughness X/X": 0/0 and X; "become equal to Sita Varma's power",
+    #: X counters put on them first: her printed power and X).
+    base_x: bool = False
     #: Whether a unit holding the ability key makes a creature LOSE ALL ABILITIES (a
     #: ``RemoveAllAbilities`` among its typed tags): what it takes away is unread
     #: (the quick pass, batch Q3).
@@ -1322,6 +1326,51 @@ def _base_of_mods(mods: list, *, creature: bool = False) -> tuple[int, int] | No
     if power is None or toughness is None or {how_p, how_t} != {"fixed"}:
         return None
     return power, toughness
+
+
+def _adds_x(node: object) -> bool:
+    """Whether a counter placement's count is the X of the ability's cost."""
+    qty = getattr(getattr(node, "count", None), "qty", None)
+    return getattr(qty, "name", None) == "X"
+
+
+def _source_stat(value: object) -> str:
+    """``Power`` / ``Toughness`` where a set size is the ability's own permanent's,
+    ``X`` where it is the X its cost was paid with, ``""`` for any other amount."""
+    qty = getattr(value, "qty", None) if tag_of(value) == "Ref" else None
+    tag = tag_of(qty) or ""
+    if tag == "CostXPaid":
+        return "X"
+    ours = tag_of(getattr(qty, "scope", None)) == "Source"
+    return tag if ours and tag in ("Power", "Toughness") else ""
+
+
+def base_of_its_own(
+    tree: ConceptTree, unit: AbilityUnit, mods: list
+) -> tuple[tuple[int, int], bool] | None:
+    """(:attr:`BoostLink.base_set`, :attr:`BoostLink.base_x`) of a base size set to the
+    X paid, or to the size of the permanent whose ability it is: its printed numbers,
+    and X where the same ability first puts X +1/+1 counters on it. ``None`` for any
+    other amount, a printed size that is a star, or a change that makes a creature."""
+    if any(getattr(m, "core_type", None) == "Creature" for m in mods):
+        return None
+    got = {tag_of(m): _source_stat(getattr(m, "value", None)) for m in mods}
+    asked = (got.get("SetPowerDynamic", ""), got.get("SetToughnessDynamic", ""))
+    if asked == ("X", "X"):
+        return (0, 0), True
+    printed = {"Power": tree.power, "Toughness": tree.toughness}
+    size = tuple(printed.get(stat) for stat in asked)
+    if not all(isinstance(n, int) for n in size):
+        return None
+    grown = [
+        c.node
+        for c in unit.effects
+        if tag_of(c.node) == "PutCounter"
+        and tag_of(getattr(c.node, "target", None)) == "SelfRef"
+    ]
+    if not all(_adds_x(n) for n in grown):
+        return None
+    return cast("tuple[int, int]", size), bool(grown)
 
 
 def _keywords_of_mods(mods: list) -> tuple[str, ...]:
@@ -2302,6 +2351,10 @@ def _generic_links(
             if held == TURN
             else None
         )
+        base_x = False
+        if held == TURN and base_set is None:
+            own_size = base_of_its_own(tree, unit, mods)
+            base_set, base_x = own_size or (None, False)
         if not (power or toughness or how in ("x", "counted") or keywords or base_set):
             continue
         if id(node) in animated_land(unit):
@@ -2341,6 +2394,7 @@ def _generic_links(
                 held=held,
                 duration=duration,
                 base_set=base_set,
+                base_x=base_x,
                 conditional=_conditional(unit, node, st),
                 condition=_condition(unit, node, st),
                 price=price_of(unit, node),

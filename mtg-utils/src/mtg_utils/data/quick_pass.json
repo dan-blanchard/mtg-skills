@@ -1579,7 +1579,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "a base power and toughness set for a turn (CR 613.4b) by an ability: the rise from the body's own size, or from each size of your creatures, at its cost kind's rate; the average creature and not the smallest is picked",
+   "why": "a base power and toughness set for a turn (CR 613.4b) by an ability: the rise from the body's own size, or from each size of your creatures, at its cost kind's rate; the average creature and not the smallest is picked. A size set to the X paid (Katara, Water Tribe's Hope; Minsc, Beloved Ranger) is what the lands leave that turn (how_many.x_paid; HIGH for a turn whose mana other spells want), to the size of the permanent whose ability it is (Galion, Elvenking's Butler) its printed numbers, with the X counters the same ability puts on it first (Sita Varma, Masked Racer)",
    "decision": "decisions 13, 74, 75, 79, 88; G434, G446, G477, G482, G484; batch B6b",
    "example": "Brokers Initiate"
   },

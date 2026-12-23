@@ -2346,7 +2346,6 @@ def _arm_words(filt: object) -> tuple[str, ...]:
         *([f"mv>={floor}"] if floor is not None else []),
         *(["mv=" + "|".join(map(str, exact))] if exact else []),
         *([LEGENDARY] if legendary else []),
-        *([COLOURLESS] if any(map(_no_colour, props)) else []),
     ]
     out += bounds
     unread = len(props) - len(powers) - len(bounds)
@@ -2388,6 +2387,15 @@ def take_arms(filt: object) -> tuple[tuple[str, ...], ...]:
     if kinds:
         apart.append((TAKES_KINDS + "|".join(sorted(set(kinds))),))
     return tuple(apart)
+
+
+def _hand_arms(filt: object) -> tuple[tuple[str, ...], ...]:
+    """:func:`take_arms` of a card of your own hand, with "colorless" beside the terms a
+    take from a library leaves unread."""
+    arms = take_arms(filt)
+    if len(arms) == 1 and any(map(_no_colour, list_field(filt, "properties"))):
+        return ((*arms[0], COLOURLESS),)
+    return arms
 
 
 def _any_card(filt: object) -> int:
@@ -2517,7 +2525,7 @@ def _discard_links(read: _Read, hands: _Hands) -> Iterator[tuple[int, DrawLink]]
                 discard_random=getattr(node, "random", False) is True,
                 chooser=chooser,
                 takes_filter=takes_filter(filt) if chooser else (),
-                takes=take_arms(filt) if own else (),
+                takes=_hand_arms(filt) if own else (),
                 whole_line=own and len(steps) == 1,
                 one_player=effect_owner_player_scope(read.root, holder) is None
                 and whose not in ("yours", "each"),

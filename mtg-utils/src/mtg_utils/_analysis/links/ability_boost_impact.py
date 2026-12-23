@@ -83,7 +83,7 @@ from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import cost_impact as ci
-from mtg_utils._analysis.links import energy, fed, having
+from mtg_utils._analysis.links import energy, fed, having, how_many
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows
@@ -804,6 +804,7 @@ def _unit_link(link: BoostLink, live: tuple[BoostLink, ...]) -> BoostLink:
     return replace(
         link,
         base_set=base,
+        base_x=any(lk.base_x for lk in live if lk.base_set),
         power=sum(lk.power or 0 for lk in live),
         toughness=sum(lk.toughness or 0 for lk in live),
         keywords=tuple(sorted({k for lk in live for k in folded_keywords(lk)})),
@@ -992,7 +993,10 @@ def _gain(unit: BoostLink, card: dict, board: Board, turn: int, k: int) -> float
         # its second target is there where a second creature is
         n += n * _count(board, turn)["p_others_given_1"]
     if unit.base_set:
-        return n * _based(unit.base_set, cell, turn)
+        return n * sum(
+            share * _based((unit.base_set[0] + x, unit.base_set[1] + x), cell, turn)
+            for x, share in _x_added(unit, board, turn)
+        )
     gain = ((unit.power or 0) + (unit.toughness or 0)) * k
     return n * bi.cell_gain(
         cell,
@@ -1003,6 +1007,17 @@ def _gain(unit: BoostLink, card: dict, board: Board, turn: int, k: int) -> float
         columns=bp.columns_of(folded_keywords(unit)),
         without=bi.boost_inputs()["kw"][_turn_key(turn)],
     )
+
+
+def _x_added(unit: BoostLink, board: Board, turn: int) -> how_many.Spread:
+    """The X a base size set adds to its numbers on own turn ``turn``
+    (``BoostLink.base_x``; ``how_many.x_paid``), 0 where it adds none. An X whose
+    price the link does not hold in mana (waterbend {X}: CR 701.67a) is your mana
+    alone (LOW: artifacts and creatures tapped pay for it too)."""
+    if not unit.base_x:
+        return ((0, 1.0),)
+    other = float(unit.mana_in - unit.x)
+    return how_many.x_paid(other, unit.x or 1, board, turn)
 
 
 def _based(base: tuple[int, int], cell: Mapping[str, Any], turn: int) -> float:

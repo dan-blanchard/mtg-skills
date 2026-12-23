@@ -1,14 +1,19 @@
 """What phase v0.148.0 types and the numbers read since: a card of your own hand exiled
-or plotted, cards gathered and one cast, a pick another player makes. Ranges: the hand
+or plotted, cards gathered and one cast, a pick another player makes, a base size set to
+the X paid or to the size of the permanent whose ability it is. Ranges: the hand
 figure a tenth or so either way, worked from limited's pinned figures."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
+from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.effect_events import card_effect_event_links
 from mtg_utils._analysis.links.impact import LIMITED
@@ -117,3 +122,39 @@ def test_a_pick_of_theirs_is_from_your_graveyard() -> None:
 def test_every_line_is_read(name: str) -> None:
     lines = ac.classify(fm.card_row(test_card(name), LIMITED))
     assert not [a.sub for a in lines if a.cls in (ac.E, ac.Z, ac.X)]
+
+
+@pytest.mark.parametrize(
+    ("name", "base", "low", "high"),
+    [
+        # 1.93 turns, the measured .478 of an attack trigger that raises one creature,
+        # x .95: half a round of the step from your average creature to a 4/4 (3.0)
+        ("Galion, Elvenking's Butler", ((4, 4), False), 1.15, 1.45),
+        # 1.61 turns, a use on three in ten: half a round of three creatures made 5/5
+        # to 7/7 (8.7), the mana the lands give paid as X
+        ("Katara, Water Tribe's Hope", ((0, 0), True), 1.6, 2.4),
+        # once a game, on a third of the copies: half a round of your one or two others
+        # at two and X, X the mana past three (5.6)
+        ("Sita Varma, Masked Racer", ((2, 2), True), 0.55, 0.85),
+        # 2.27 turns, a sorcery-speed use on .154 of them, one creature (3.0)
+        ("Minsc, Beloved Ranger", ((0, 0), True), 0.42, 0.58),
+    ],
+)
+def test_a_base_size_set(
+    name: str, base: tuple[tuple[int, int], bool], low: float, high: float
+) -> None:
+    card = test_card(name)
+    (link,) = (lk for lk in card_boost_links(card) if lk.base_set)
+    assert (link.base_set, link.base_x) == base
+    assert low <= ab.link_ability_boost(link, card, LIMITED).value <= high
+
+
+def test_the_x_paid_makes_the_size() -> None:
+    card = test_card("Katara, Water Tribe's Hope")
+    (link,) = (lk for lk in card_boost_links(card) if lk.base_set)
+    bare = replace(link, base_x=False)
+    assert ab._x_added(link, LIMITED, 7) != ab._x_added(bare, LIMITED, 7)
+    # a 0/0 is no larger than any creature of yours
+    assert (
+        ab._gain(bare, card, LIMITED, 7, 1) == 0 < ab._gain(link, card, LIMITED, 7, 1)
+    )

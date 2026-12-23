@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from mtg_utils._analysis.links.boosts import _SECOND
+from mtg_utils._analysis.links.boosts import _SECOND, _source_stat
 from mtg_utils._analysis.links.card_kinds import subtype_counted
 from mtg_utils._analysis.links.having import land_kind
 from mtg_utils._card_ir import unit_text
@@ -86,6 +86,19 @@ def _sets_a_counted_base(static: object) -> bool:
         and not any(getattr(m, "core_type", None) == "Creature" for m in mods)
         and tag_of(getattr(static, "affected", None)) not in (None, "SelfRef")
     )
+
+
+def _its_own_size(unit: AbilityUnit) -> bool:
+    """Whether every size the unit sets is the X paid or its own permanent's, which the
+    boost links read (``boosts.base_of_its_own``: a star is left to them)."""
+    sizes = [
+        getattr(m, "value", None)
+        for n in unit.iter_typed()
+        if _sets_a_counted_base(n)
+        for m in list_field(n, "modifications")
+        if tag_of(m) in ("SetPowerDynamic", "SetToughnessDynamic")
+    ]
+    return unit.origin != "static" and all(map(_source_stat, sizes))
 
 
 #: A second one-turn effect under a condition of its own beside one with none ("+1/+1;
@@ -187,7 +200,7 @@ def _shape(unit: AbilityUnit) -> Opened | None:
         for n in nodes
     ):
         return Opened(COUNTERS_IF, ("enters",))
-    if any(_sets_a_counted_base(n) for n in nodes):
+    if any(_sets_a_counted_base(n) for n in nodes) and not _its_own_size(unit):
         return Opened(COUNTED_BASE, (ALL,))
     for n in nodes:
         if tag_of(n) == "ZoneChangedThisWay" and getattr(n, "destination", None) in (
