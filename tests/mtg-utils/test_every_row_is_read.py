@@ -15,7 +15,6 @@ from mtg_utils._card_ir import trees
 #: Rows older than this test that move no figure. It may only shrink.
 OLDER = frozenset(
     {
-        ("Aether Refinery", "abilities"),
         ("Chandra, Bold Pyromancer", "abilities"),
         ("Chandra, Flame's Fury", "abilities"),
         ("Crashing Wave", "abilities"),
@@ -37,7 +36,6 @@ OLDER = frozenset(
         ("Shatterskull Charger", "triggers"),
         ("Shivan Sand-Mage", "triggers"),
         ("Soul of Emancipation", "triggers"),
-        ("Territorial Aetherkite", "triggers"),
         ("The Lord of Pain", "triggers"),
         ("Tom, Bert, and William", "triggers"),
         ("Urborg Lhurgoyf", "abilities"),
@@ -65,11 +63,6 @@ MOVES_NO_FIGURE = {
         "triggers",
     ): "the copy is an effect of the line, unsized with its word",
     (
-        "Kaya, Spirits' Justice",
-        "triggers",
-    ): "a link of its own, under the card's best one",
-    ("Mordenkainen", "abilities"): "a link of its own, under the card's best one",
-    (
         "Nethergoyf",
         "abilities",
     ): "an escape cost in the tree; still a static no family reads",
@@ -86,19 +79,11 @@ MOVES_NO_FIGURE = {
         "triggers",
     ): "the cards taken are a link, unsized with its word",
     ("Ochre Jelly", "triggers"): "the delayed copy is typed; no family reads it",
-    (
-        "Plague of Vermin",
-        "abilities",
-    ): "LOW: each player pays once, the repeat is left out",
     ("Rogue Class", "triggers"): "the exiled card is typed; no family reads it",
     (
         "Sphinx's Tutelage",
         "triggers",
     ): "LOW: the first two cards, the repeat is left out",
-    (
-        "Surge of Salvation",
-        "abilities",
-    ): "whose the damage prevented is: yours, not everyone's; prevention has no number",
 }
 
 

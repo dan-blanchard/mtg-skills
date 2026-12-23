@@ -1,5 +1,5 @@
 {
- "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D, read-tenth-E, open-tenth, open-shapes, token-count-once-fix, road-boost-counts, road-boost-conditions, road-boost-keywords, road-removal, road-parser",
+ "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D, read-tenth-E, open-tenth, open-shapes, token-count-once-fix, road-boost-counts, road-boost-conditions, road-boost-keywords, road-removal, road-parser, road-parser-2",
  "phase": "v0.133.0",
  "rows": [
   {
@@ -1183,6 +1183,27 @@
    "said": "During each of your turns, you may play a land and cast a spell from among cards in graveyards that were put there from libraries this turn.",
    "read": "24d06d6b888ef1d00671a7bd6765fb627222c71f2cf5ea49a29d6c0953be0500",
    "word": "only a card put there from a library this turn: dropped"
+  },
+  {
+   "card": "Surge of Salvation",
+   "field": "abilities",
+   "said": null,
+   "read": "6d87920a5aaad3f5ae207edc156e2e3a827c79d8f599ebcb68879d02a4145119",
+   "word": "the prevention is from black and red sources only, and for creatures you control: both dropped",
+   "stands": [
+    "*"
+   ],
+   "holds": [
+    "GenericEffect",
+    "PreventDamage"
+   ]
+  },
+  {
+   "card": "Break Out",
+   "field": "abilities",
+   "said": "Look at the top six cards of your library. You may reveal a creature card from among them. If that card has mana value 2 or less, you may put it onto the battlefield and it gains haste until end of turn. If you didn't put the revealed card onto the battlefield this way, put it into your hand. Put the rest on the bottom of your library in a random order.",
+   "read": "ff7c23adf233887a5a5baa5fb0ed512c76ada4ed60d75c8cda0e6130b9c78e79",
+   "word": "one card, to the hand or into play: counted in both places"
   }
  ]
 }

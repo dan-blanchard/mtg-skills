@@ -72,7 +72,6 @@ def _figures(name: str, board: Board, family: str) -> dict[str, float]:
         ("Soul of Emancipation", 1),
         ("Specter of Mortality", 1),
         ("Starving Revenant", 1),
-        ("Surge of Salvation", 1),
         ("Tasigur, the Golden Fang", 1),
         ("Thunder of Unity", 1),
         ("Wild Slash", 1),
@@ -100,10 +99,10 @@ def test_misread_canary(name, count):
 
 def test_the_table_is_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/misread_abilities.json").read_bytes()
-    digest = "b023b070135cf1244685316ad1ab00415e15e63a8f4a3fac0f2f91f3771d3c3e"
+    digest = "3c5499f4eb3fee1017332cb7435b85ed6644333effc589bae86f806bf07aafba"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.MISREAD_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
-    assert len(json.loads(raw)["rows"]) == 38
+    assert len(json.loads(raw)["rows"]) == 37
 
 
 def test_another_reading_finds_no_row():
@@ -119,10 +118,10 @@ def test_another_reading_finds_no_row():
 
 def test_the_open_lines_are_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/open_lines.json").read_bytes()
-    digest = "39ab3554bc0e11ad39549ef75b325f2bc0cbec44f7da118f5e2517c2b45f0d07"
+    digest = "c56dac7f455deef7b584291f96d0a5bab9eef5789a52b4fe053fc18d3e43b99a"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.OPEN_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
-    assert len(json.loads(raw)["rows"]) == 93
+    assert len(json.loads(raw)["rows"]) == 95
 
 
 @pytest.mark.retirement_canary

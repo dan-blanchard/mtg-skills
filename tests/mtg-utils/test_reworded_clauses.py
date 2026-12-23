@@ -91,7 +91,6 @@ def _figure(name: str, board: Board, family: str, part: str) -> float:
         ("Fall of Cair Andros", 1),
         ("Forge Anew", 1),
         ("Genku, Future Shaper", 1),
-        ("Ghostfire Blade", 1),
         ("Gideon of the Trials", 1),
         ("Glimpse the Impossible", 1),
         ("Havengul Lich", 1),
@@ -101,11 +100,10 @@ def _figure(name: str, board: Board, family: str, part: str) -> float:
         ("Iron Fist, Living Weapon", 1),
         ("Ivy, Gleeful Spellthief", 1),
         ("Kami of Jealous Thirst", 1),
-        ("Kaya, Spirits' Justice", 2),
+        ("Kaya, Spirits' Justice", 1),
         ("Lord Skitter's Blessing", 1),
         ("Luxurious Locomotive", 1),
         ("Monstrous War-Leech", 1),
-        ("Mordenkainen", 1),
         ("Ms. Marvel, Kamala Khan", 1),
         ("Nadu, Winged Wisdom", 1),
         ("Narset Transcendent", 2),
@@ -122,7 +120,6 @@ def _figure(name: str, board: Board, family: str, part: str) -> float:
         ("Outlaw Stitcher", 1),
         ("Outlaws' Merriment", 1),
         ("Pia Nalaar, Chief Mechanic", 1),
-        ("Plague of Vermin", 1),
         ("Rampaging Aetherhood", 1),
         ("Repulsive Mutation", 1),
         ("Requiem Monolith", 1),
@@ -152,7 +149,6 @@ def _figure(name: str, board: Board, family: str, part: str) -> float:
         ("Tormentor's Helm", 1),
         ("Trail of Mystery", 1),
         ("Unstable Experiment", 1),
-        ("Urabrask, Heretic Praetor", 1),
         ("Urborg Lhurgoyf", 1),
         ("Ursine Monstrosity", 1),
         ("Venerable Warsinger", 1),
@@ -179,7 +175,7 @@ def test_the_table_is_the_pinned_parsers():
     """The typed nodes are one parser's: at a pin bump the table is made again."""
     raw = files("mtg_utils").joinpath("data/reworded_clauses.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "fa75e87b6a3b5277994346909019b757204655cf6ad0b5d2911291a9a5f00f27"
+        "c94ab3899e6854db7f5f30e32a51f0bb82e93e5e3f7ae16016131b00d65ecf66"
     )
     assert json.loads(raw)["phase"] == PHASE_TAG, (
         "reworded_clauses.json was written by another phase build: set TAG in "
