@@ -811,11 +811,11 @@ STATIC_TOKENS: tuple[tuple[re.Pattern[str], str], ...] = (
     # A P/T shrink its parsers failed on (CR 613.4c, layer 7c): "Enchanted
     # creature gets -X/-X, where X is the number of creature cards in its
     # controller's graveyard" (Death's Approach), "-X/-0" (Disturbing
-    # Conversion), Nuclear Fallout's "get twice -X/-X", Sewer Plague's
-    # "perpetually gets -2/-2". Both stats signed down ("-0/-N" counts), never a
-    # "+N/-N" trade-off. Corpus precision (commander-legal, phase v0.104.0):
-    # exactly those first three; off-format it also reads Sewer Plague, Alora,
-    # Craving of Yeenoghu and Undersimplify's perpetual shrinks.
+    # Conversion, typed since v0.148.0), Nuclear Fallout's "get twice -X/-X",
+    # Sewer Plague's "perpetually gets -2/-2". Both stats signed down ("-0/-N"
+    # counts), never a "+N/-N" trade-off. Corpus precision (commander-legal, phase
+    # v0.104.0): exactly those first three; off-format it also reads Sewer Plague,
+    # Alora, Craving of Yeenoghu and Undersimplify's perpetual shrinks.
     (
         re.compile(r"\bgets?(?: twice)? -(?:\d+|X)/-(?:\d+|X)\b", re.IGNORECASE),
         "debuff",
@@ -1231,15 +1231,6 @@ def _keywords_in(span: str) -> list[str]:
     return out
 
 
-def leading_keywords(text: str) -> frozenset[str]:
-    """The vocabulary keywords ``text`` opens on as a list: a counter kind phase
-    read as the rest of its clause ("flying and with x +1/+1" — Dralnu's Pet's "it
-    enters with flying and with X +1/+1 counters"; "trample. the token enters with
-    x +1/+1" — Printlifter Ooze's token)."""
-    r = _KEYWORD_LIST.run(text)
-    return frozenset(r[0]) if r is not None else frozenset()
-
-
 _GATING = _NEGATING | _CONDITIONAL
 # The verbs a grant opens on ("has flying", "gain trample").
 _GRANT_VERBS = frozenset({"has", "have", "gains", "gain"})
@@ -1322,10 +1313,8 @@ def keyword_grants(
 
 # ── Lines phase parks that the correction layer rebuilds ───────────────────────
 # A clause phase leaves as text with no typed node, which ``misparsed_shapes``
-# writes back in the form phase types the same meaning elsewhere: a keyword grant
-# to the permanents of one subtype you control, parked when its static parser
-# fails on the line. It reads its line word by word, the subtype from the CR's
-# own lists (CR 205.3).
+# writes back in the form phase types the same meaning elsewhere, read word by
+# word, a subtype from the CR's own lists (CR 205.3).
 _SUBTYPES = ARTIFACT_TYPES | ENCHANTMENT_TYPES | CREATURE_TYPES
 
 
@@ -1344,50 +1333,6 @@ def _subtype(s: str) -> tuple[str, str] | None:
 
 
 _SUBTYPE = comb.Parser(_subtype)
-# "Auras attached to permanents you control", "Equipment you control".
-_YOUR_SUBTYPE = comb.seq3(
-    _SUBTYPE,
-    comb.opt(comb.phrase({"attached"}, {"to"}, {"permanents"})),
-    comb.phrase({"you"}, {"control"}),
-).map(lambda r: r[0])
-
-
-def subtype_keyword_grant(text: str) -> tuple[str, frozenset[str]] | None:
-    """``(subtype, keywords)`` for a line granting keywords, and nothing else,
-    to the permanents of one subtype you control: "Auras attached to
-    permanents you control have umbra armor" (Umbra Mystic). ``None`` for any
-    other line, one that also pumps or conditions the grant included."""
-    s = _FAILED_PREFIX.sub("", text).strip()
-    subject = _YOUR_SUBTYPE.run(s)
-    if subject is None:
-        return None
-    grant = _GRANT.run(subject[1])
-    if grant is None or grant[1].strip(" .") or not grant[0]:
-        return None
-    return subject[0], frozenset(grant[0])
-
-
-# "Whenever you attack a player with one or more equipped creatures" (Akiri,
-# Fearless Voyager): the clause phase leaves in an ``Unknown`` trigger mode.
-_ATTACK_WITH_ATTACHED = comb.seq3(
-    comb.phrase({"when", "whenever"}, {"you"}, {"attack"}),
-    comb.opt(comb.phrase({"a"}, {"player"})),
-    comb.preceded(
-        comb.phrase({"with"}, {"one"}, {"or"}, {"more"}),
-        comb.seq2(comb.keyword({"equipped", "enchanted"}), comb.keyword({"creatures"})),
-    ),
-)
-
-
-def attached_attackers_kind(text: str) -> str | None:
-    """``"Equipment"`` / ``"Aura"`` for a trigger line whose event is your
-    attack with one or more equipped / enchanted creatures, and nothing more
-    (CR 301.5, 303.4: an equipped creature has an Equipment attached, an
-    enchanted one an Aura); else ``None``."""
-    r = _ATTACK_WITH_ATTACHED.run(text.strip())
-    if r is None or r[1].strip(" ,."):
-        return None
-    return "Equipment" if r[0][2][0] == "equipped" else "Aura"
 
 
 # ── A pump phase parks ─────────────────────────────────────────────────────────
@@ -1868,13 +1813,15 @@ class LeadObject:
 
 def lead_object(lead: str) -> LeadObject | None:
     """What a :class:`SplitPump`'s ``lead`` does with the card its later "it"
-    names: "return ~ from your graveyard to the battlefield tapped" (Benalish
-    Partisan) and "return it to the battlefield" (Managorger Phoenix) put it
+    names: "return this card from your graveyard to the battlefield tapped"
+    (Benalish Partisan) and "return it to the battlefield" (Managorger Phoenix) put it
     onto the battlefield; "return ~ to its owner's hand", "exile ~", "sacrifice
     it" take it away; "~ can't be blocked this turn" (Hurkyl's Prodigy) leaves it
     where it is. ``None`` for a lead naming no such object, or one this grammar
     doesn't read."""
-    words = [comb.norm_word(w) or w for w in lead.split()]
+    # phase writes the card in a graveyard "this card" (v0.148.0; "~" before)
+    said = lead.replace("this card", "~", 1)
+    words = [comb.norm_word(w) or w for w in said.split()]
     if len(words) >= 2 and words[0] in _ZONE_MOVING_VERBS and words[1] in ("~", "it"):
         who: Literal["self", "it"] = "self" if words[1] == "~" else "it"
         if words[0] not in ("return", "returns"):
@@ -2245,10 +2192,6 @@ def parked_move_zone(text: str) -> str | None:
     return found.pop() if len(found) == 1 else None
 
 
-#: A drafted card, as a parked draft into your hand states it whole: "draft a
-#: card from ~'s spellbook" (DD6.1 of the rules file's digital supplement: the
-#: player selects one of three cards from the card's spellbook).
-_DRAFT_A_CARD = ("draft", "a", "card", "from", "s", "spellbook")
 #: The head of a parked conjure of one duplicate, and the words that may name
 #: the object an earlier instruction of the same ability names: phase types
 #: "conjure a duplicate of it / that card / that creature" as a duplicate of
@@ -2269,57 +2212,21 @@ _CONJURED_ANAPHORS = frozenset(
 )
 
 
-@dataclass(frozen=True)
-class ParkedConjure:
-    """A parked conjure or draft into your hand (:func:`parked_conjure`): which
-    of the two, and the cards a ", then discard ..." after it takes (0 for
-    none)."""
-
-    verb: Literal["conjure", "draft"]
-    discards: int
-
-
-def parked_conjure(text: str) -> ParkedConjure | None:
-    """The conjure or draft a parked clause is, where the clause is that
-    instruction in the imperative (you conjure, you draft) into your hand and
-    nothing more: "draft a card from ~'s spellbook" (Key to the Archive), a
-    "conjure a duplicate of" one object an earlier instruction names "into your
-    hand" (:data:`_CONJURED_ANAPHORS`; the zone read by
-    :func:`parked_move_zone`), either with a ", then discard a card" after it
-    (:func:`parked_discard_count`). ``None`` for anything else: another
-    player's ("that player conjures ... into their hand", "target opponent
-    drafts"), another zone, a random or named card, several objects, a lead
-    instruction or a choice before it, a rider after it."""
-    head, then, tail = text.strip().rstrip(".").partition(", then ")
-    discards = parked_discard_count(tail) if then else 0
-    if discards is None:
-        return None
-    words = tuple(comb.norm_word(w) for w in head.split())
-    if words == _DRAFT_A_CARD:
-        return ParkedConjure("draft", discards)
+def conjures_a_duplicate_to_hand(text: str) -> bool:
+    """Whether a parked clause is, whole, your conjure of one duplicate into your
+    hand: "conjure a duplicate of" one object an earlier instruction names "into
+    your hand" (:data:`_CONJURED_ANAPHORS`; the zone read by
+    :func:`parked_move_zone`). Not another player's ("that player conjures ...
+    into their hand"), another zone, a random or named card, several objects, a
+    lead instruction or a choice before it, a rider after it."""
+    words = tuple(comb.norm_word(w) for w in text.strip().rstrip(".").split())
     lead = len(_CONJURE_A_DUPLICATE)
-    if (
+    return (
         words[:lead] == _CONJURE_A_DUPLICATE
         and words[-3:] == ("into", "your", "hand")
         and words[lead:-3] in _CONJURED_ANAPHORS
-        and parked_move_zone(head) == "Hand"
-    ):
-        return ParkedConjure("conjure", discards)
-    return None
-
-
-#: The words that open a gate on when an ability does its work: "during an
-#: opponent's turn", "if ...", "unless ...", "while ...", "only ...".
-_GATE_WORDS = frozenset({"during", "if", "unless", "while", "only"})
-
-
-def names_a_gate(lead: str) -> bool:
-    """Whether the words that lead an instruction in its ability ("Whenever you
-    cast a spell during an opponent's turn," before "draft a card ...") name a
-    gate on when it happens (:data:`_GATE_WORDS`). The caller sets it against
-    the gate phase's own fields carry (a trigger's ``condition`` and turn
-    ``constraint``): a gate named and not carried is one phase dropped."""
-    return any(comb.norm_word(w) in _GATE_WORDS for w in lead.split())
+        and parked_move_zone(text) == "Hand"
+    )
 
 
 #: The words a parked prismatic rider names the card an earlier instruction
@@ -4059,21 +3966,6 @@ def guard_sentence(description: str, guard: str) -> int | None:
         if m.group(0).strip().lower().startswith(want):
             return i
     return None
-
-
-# ── An opponent's option to have you create a token ────────────────────────────
-
-_HAVE_YOU_CREATE_RX = re.compile(r"\bopponent may have you create\b", re.IGNORECASE)
-
-
-def opponent_has_you_create(description: str) -> bool:
-    """Whether an ability's ``description`` gives an opponent the option to
-    have you create a token: "target opponent may have you create two Lander
-    tokens" (Terrapact Intimidator). The token is yours (CR 111.2: "The player
-    who creates a token is its owner"), the opponent deciding; "each opponent
-    may create a Treasure token" (Tempting Contract), the opponents' own
-    tokens, is not this."""
-    return _HAVE_YOU_CREATE_RX.search(description) is not None
 
 
 # ── One spell cast from among the cards exiled ─────────────────────────────────

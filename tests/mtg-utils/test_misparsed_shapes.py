@@ -28,26 +28,111 @@ def _keys(name: str) -> set[str]:
     return {s.key for s in test_signals(name)}
 
 
-@pytest.mark.retirement_canary
-def test_self_damage_sweep_canary():
-    """Solar Blaze's "Each creature deals damage to itself equal to its power":
-    phase types the targeted form's ``DealDamage`` with the target dropped, so it
-    heads the ability with a ``ParentTarget`` that names nothing. The stage
-    rewrites it to a ``DamageAll`` over every creature."""
-    (rec,) = test_phase_records("Solar Blaze")
-    (before,) = _effects(rec)
-    assert before["type"] == "DealDamage", (
-        "misparsed_shapes self-damage sweep: RETIRE-READY — phase types Solar "
-        "Blaze's population itself. Delete the sweep row of misparsed_shapes (the "
-        "module, once it holds no row) and this canary."
-    )
-    assert before["target"] == {"type": "ParentTarget"}
-    (after,) = _effects(correct_misparsed_shapes(rec))
-    assert after["type"] == "DamageAll"
-    assert after["target"]["type_filters"] == ["Creature"]
-    assert after["amount"] == before["amount"]
-    assert after["damage_source"] == "Target"
-    assert _effects(rec)[0]["type"] == "DealDamage"  # the input is untouched
+def _holds(node: object, want: dict) -> bool:
+    """Whether a dict under ``node`` holds every item of ``want``."""
+    if isinstance(node, dict):
+        return all(node.get(k) == v for k, v in want.items()) or any(
+            _holds(v, want) for v in node.values()
+        )
+    return isinstance(node, list) and any(_holds(v, want) for v in node)
+
+
+_LEGENDARY = {
+    "type": "HasSupertype",
+    "value": "Legendary",
+}
+_TO_ITSELF = {"type": "DealDamage", "target": {"type": "SelfRef"}}
+_BOON = {"type": "CreateBoon", "recipient": {"type": "Controller"}}
+
+
+# invariant: phase's own record, whose shape a row of ours wrote until v0.148.0
+@pytest.mark.parametrize(
+    ("name", "typed"),
+    [
+        # "Each [tapped] creature deals damage to itself equal to its power."
+        (
+            "Solar Blaze",
+            {"type": "EachSourceDealsDamage", "recipient": {"type": "Itself"}},
+        ),
+        (
+            "Wave of Reckoning",
+            {"type": "EachSourceDealsDamage", "recipient": {"type": "Itself"}},
+        ),
+        (
+            "The Akroan War",
+            {"type": "EachSourceDealsDamage", "recipient": {"type": "Itself"}},
+        ),
+        # "Whenever you attack a player with one or more equipped creatures"
+        ("Akiri, Fearless Voyager", {"type": "HasAttachment", "kind": "Equipment"}),
+        ("Akiri, Fearless Voyager", {"mode": "YouAttack"}),
+        # "Auras attached to permanents you control have umbra armor."
+        ("Umbra Mystic", {"type": "AddKeyword", "keyword": "TotemArmor"}),
+        # "... gets -X/-0, where X is the number of cards in its controller's graveyard."
+        (
+            "Disturbing Conversion",
+            {"type": "GraveyardSize", "player": {"type": "RecipientController"}},
+        ),
+        # "A player of your choice adds {C}."
+        (
+            "Victory Chimes",
+            {"type": "Colorless", "count": {"type": "Fixed", "value": 1}},
+        ),
+        # "you get a one-time boon with "When you cast a creature spell, ..."
+        ("Flaming Fist Duskguard", _BOON),
+        ("Valiant Farewell", _BOON),
+        # "that creature deals damage equal to its power to up to one target creature"
+        (
+            "Thorin, Mountain-king",
+            {
+                "type": "DealDamage",
+                "target": {
+                    "type": "Typed",
+                    "type_filters": ["Creature"],
+                    "controller": None,
+                    "properties": [],
+                },
+            },
+        ),
+        # "choose any number of permanents you control that had a counter put ..."
+        (
+            "Ripples of Potential",
+            {"type": "ChooseObjectsIntoTrackedSet", "cardinality": "AnyNumber"},
+        ),
+        # "If the sacrificed creature / artifact was legendary, ..."
+        ("Gríma Wormtongue", _LEGENDARY),
+        ("Splitting the Powerstone", _LEGENDARY),
+        # "target opponent may have you create two Lander tokens"
+        (
+            "Terrapact Intimidator",
+            {"type": "Token", "name": "Lander", "owner": {"type": "Controller"}},
+        ),
+        # "If you lose the flip, this creature deals 2 damage to itself."
+        ("Goblin Kaboomist", _TO_ITSELF),
+        ("Goblin Bangchuckers", _TO_ITSELF),
+        # "Look at the top X cards ... You may exile one of those cards."
+        ("Nahiri's Warcrafting", {"type": "Dig", "destination": "Exile"}),
+        # "this Aura deals 2 damage to that player"
+        (
+            "Mind Whip",
+            {"type": "DealDamage", "target": {"type": "TriggeringPlayer"}},
+        ),
+        # "draft a card from ~'s spellbook, then discard a card"
+        ("Key to the Archive", {"type": "DraftFromSpellbook", "destination": "Hand"}),
+        # "If a source would deal damage to this creature, it deals double ..."
+        (
+            "Goldnight Castigator",
+            {
+                "damage_modification": {"type": "Double"},
+                "valid_card": {"type": "SelfRef"},
+            },
+        ),
+    ],
+)
+def test_a_shape_phase_types_itself_now(name, typed):
+    """Each clause a row of ``misparsed_shapes`` rewrote until v0.148.0 stands in
+    phase's own record in the form the card's words ask for."""
+    (rec,) = test_phase_records(name)
+    assert _holds(correct_misparsed_shapes(rec), typed)
 
 
 @pytest.mark.parametrize("name", ["Solar Blaze", "Wave of Reckoning", "The Akroan War"])
@@ -154,32 +239,46 @@ def test_desperate_gambits_losing_prevention_is_no_shield():
 
 
 @pytest.mark.retirement_canary
-def test_chosen_card_type_sweep_canary():
-    """Season of Gathering's "Choose artifact or enchantment. Destroy all
-    permanents of the chosen type": phase reads the choice as a creature type
-    over every permanent. The stage writes the sweep over the listed card
-    types, and the wipe read then sees no creatures in it."""
-    (rec,) = test_phase_records("Season of Gathering")
-    body = next(
-        b for b in rec["abilities"] if (b.get("effect") or {}).get("type") == "Choose"
-    )
-    swept = body["sub_ability"]["effect"]["target"]
-    assert [p["type"] for p in swept.get("properties") or ()] == [
-        "IsChosenCreatureType"
-    ], (
-        "misparsed_shapes chosen card type: RETIRE-READY — phase types Season "
-        "of Gathering's chosen card type. Delete the chosen-card-type row of "
-        "misparsed_shapes and this canary."
+@pytest.mark.parametrize(
+    ("name", "types", "filters"),
+    [
+        # "Choose artifact or enchantment. Destroy all permanents of the chosen type."
+        ("Season of Gathering", ["Artifact", "Enchantment"], 1),
+        # "Choose artifact, creature, or land. Tap all untapped permanents of the
+        # chosen type target player controls, or untap all tapped permanents of that
+        # type that player controls."
+        ("Turnabout", ["Artifact", "Creature", "Land"], 2),
+    ],
+)
+def test_chosen_card_type_options_canary(name, types, filters):
+    """An effect over the permanents of a card type chosen among stated ones: the
+    types stand on the choice alone, and the effect's own filter says every
+    permanent. The stage writes them on the filter, its other narrowings kept."""
+
+    def of_the_chosen_type(node: object) -> list[dict]:
+        if isinstance(node, list):
+            return [f for x in node for f in of_the_chosen_type(x)]
+        if not isinstance(node, dict):
+            return []
+        here = {"type": "IsChosenCardType"} in (node.get("properties") or ())
+        return [node] * here + of_the_chosen_type(list(node.values()))
+
+    (rec,) = test_phase_records(name)
+    before = of_the_chosen_type(rec)
+    assert [f["type_filters"] for f in before] == [["Permanent"]] * filters, (
+        "misparsed_shapes chosen card type: RETIRE-READY — phase writes the types on "
+        f"{name}'s filter. Delete the chosen-card-type row and this canary."
     )
     after = correct_misparsed_shapes(rec)
-    fixed = next(
-        b for b in after["abilities"] if (b.get("effect") or {}).get("type") == "Choose"
-    )["sub_ability"]["effect"]["target"]
-    assert fixed["type"] == "Or"
-    assert [f["type_filters"] for f in fixed["filters"]] == [
-        ["Artifact"],
-        ["Enchantment"],
-    ]
+    assert of_the_chosen_type(after) == []
+    for filt in before:
+        kept = [p for p in filt["properties"] if p != {"type": "IsChosenCardType"}]
+        arms = [{**filt, "type_filters": [t], "properties": kept} for t in types]
+        assert _holds(after, {"type": "Or", "filters": arms})
+
+
+def test_a_sweep_of_a_chosen_card_type_reads_no_creature():
+    """Season of Gathering destroys all artifacts or all enchantments."""
     from mtg_utils._analysis.job_quality import board_wipe
 
     assert board_wipe.features(test_card("Season of Gathering"))["creatures"] == 0.0
@@ -197,105 +296,6 @@ def test_its_controller_manifests_canary():
     )
     fixed = correct_misparsed_shapes(rec)["abilities"][0]["sub_ability"]
     assert fixed["player_scope"] == {"type": "ParentObjectTargetController"}
-
-
-@pytest.mark.retirement_canary
-def test_equipped_attack_canary():
-    """Akiri, Fearless Voyager's "attack a player with one or more equipped
-    creatures": phase leaves the trigger's mode ``Unknown``. The stage writes
-    the attack and its attackers back."""
-    (rec,) = test_phase_records("Akiri, Fearless Voyager")
-    parked = [t for t in rec["triggers"] if isinstance(t["mode"], dict)]
-    assert parked, (
-        "misparsed_shapes equipped attack: RETIRE-READY — phase types Akiri's "
-        "attack trigger. Delete the row and this canary if it names the "
-        "attackers on valid_card; else narrow the row back to a YouAttack mode."
-    )
-    fixed = next(
-        t for t in correct_misparsed_shapes(rec)["triggers"] if t["mode"] == "YouAttack"
-    )
-    assert fixed["valid_card"]["properties"] == [
-        {"type": "HasAttachment", "kind": "Equipment"}
-    ]
-    assert ("voltron_matters", "you") in {
-        (s.key, s.scope) for s in test_signals("Akiri, Fearless Voyager")
-    }
-
-
-@pytest.mark.parametrize(
-    ("line", "kind"),
-    [
-        (
-            "Whenever you attack a player with one or more equipped creatures",
-            "Equipment",
-        ),
-        # synthetic: the Aura form, and two lines that are other events
-        ("Whenever you attack with one or more enchanted creatures", "Aura"),
-        ("Whenever you attack with one or more Zombies", None),
-        ("Whenever you attack with one or more equipped creatures and a Knight", None),
-    ],
-)
-def test_attached_attackers_grammar(line, kind):
-    from mtg_utils._card_ir.clause_grammar import attached_attackers_kind
-
-    assert attached_attackers_kind(line) == kind
-
-
-@pytest.mark.retirement_canary
-def test_umbra_armor_grant_canary():
-    """Umbra Mystic's "Auras attached to permanents you control have umbra
-    armor": phase leaves it unparsed. The stage writes the TotemArmor grant."""
-    (rec,) = test_phase_records("Umbra Mystic")
-    assert any(
-        (b.get("effect") or {}).get("type") == "Unimplemented"
-        for b in rec.get("abilities") or ()
-    ), (
-        "misparsed_shapes umbra armor grant: RETIRE-READY — phase types Umbra "
-        "Mystic's static. Once no parked line reads as a grant, delete the "
-        "parked-grant row, clause_grammar.subtype_keyword_grant (and _SUBTYPE) "
-        "and this canary; keep the umbra armor keyword in GRANT_KEYWORDS."
-    )
-    fixed = correct_misparsed_shapes(rec)
-    grant = fixed["static_abilities"][-1]
-    assert grant["modifications"] == [{"type": "AddKeyword", "keyword": "TotemArmor"}]
-    assert grant["affected"] == {
-        "type": "Typed",
-        "type_filters": [{"Subtype": "Aura"}],
-        "controller": "You",
-        "properties": [],
-    }
-    assert grant["description"] == rec["abilities"][0]["effect"]["description"]
-    assert not fixed["abilities"]
-
-
-@pytest.mark.parametrize(
-    "line",
-    [
-        # synthetic lines: a grantee that isn't yours alone, and grants beside
-        # a pump, which the rewrite would drop
-        "Wizards your team controls have flying.",
-        "Enchanted creatures each get +1/+1 and have hexproof.",
-        "Equipment you control have hexproof and get +1/+1.",
-    ],
-)
-def test_only_a_bare_grant_to_your_subtype_is_rebuilt(line):
-    from mtg_utils._card_ir.clause_grammar import subtype_keyword_grant
-
-    assert subtype_keyword_grant(line) is None
-
-
-def test_a_parked_grant_reads_its_subtype_and_keywords():
-    from mtg_utils._card_ir.clause_grammar import subtype_keyword_grant
-
-    line = (
-        "Static pattern matched but line failed static parser: "
-        "Auras attached to permanents you control have umbra armor."
-    )
-    assert subtype_keyword_grant(line) == ("Aura", frozenset({"totem armor"}))
-    assert subtype_keyword_grant("Equipment you control have hexproof.") == (
-        "Equipment",
-        frozenset({"hexproof"}),
-    )
 
 
 @pytest.mark.retirement_canary
@@ -761,9 +761,6 @@ def _x(sign: int) -> dict:
                 {"type": "AddDynamicToughness", "value": _x(-1)},
             ],
         ),
-        # "Enchanted creature gets -X/-0, where X is the number of cards in its
-        # controller's graveyard.": no modification for the 0 (Fear of Death's)
-        ("Disturbing Conversion", [{"type": "AddDynamicPower", "value": _x(-1)}]),
     ],
 )
 def test_parked_static_pump_canary(name, mods):
@@ -847,19 +844,6 @@ def test_die_result_counters_canary():
 @pytest.mark.parametrize(
     ("name", "at", "typed"),
     [
-        # "{T}: A player of your choice adds {C}."
-        (
-            "Victory Chimes",
-            0,
-            {
-                "type": "Mana",
-                "produced": {
-                    "type": "Colorless",
-                    "count": {"type": "Fixed", "value": 1},
-                },
-                "target": {"role": "Recipient", "recipient": {"type": "Player"}},
-            },
-        ),
         # "{T}: Add one mana of a chosen color."
         (
             "Desert Cenote",
@@ -876,8 +860,7 @@ def test_die_result_counters_canary():
 )
 def test_parked_typed_add_canary(name, at, typed):
     """An add phase parks in a form it types elsewhere: the stage writes
-    phase's own ``Mana`` (``Colorless``, ``ChosenColor``; a player the card's
-    controller picks as the ``Player`` recipient)."""
+    phase's own ``Mana`` of ``ChosenColor``."""
     (rec,) = test_phase_records(name)
     effect = rec["abilities"][at]["effect"]
     assert effect.get("type") == "Unimplemented", (
@@ -1047,12 +1030,6 @@ _TRIGGER = ("triggers", 0, "execute")
             "Benalish Partisan",
             (*_TRIGGER, "sub_ability"),
             [(("sub_ability",), {"type": "SelfRef"})],
-            (),
-        ),
-        (
-            "Managorger Phoenix",
-            (*_TRIGGER, "sub_ability"),
-            [(("sub_ability",), {"type": "ParentTarget"})],
             (),
         ),
         (
@@ -1822,26 +1799,6 @@ def test_moved_away_it_canary():
     assert fixed["execute"]["sub_ability"]["effect"]["target"] == {"type": "SelfRef"}
 
 
-@pytest.mark.retirement_canary
-def test_flattened_boon_canary():
-    """Flaming Fist Duskguard's "you get a boon with \\"When you cast your next
-    creature spell, it perpetually gets +1/+0.\\"": phase writes a ``Pump`` on
-    the controller; rewritten to phase's own ``CreateBoon``."""
-    (rec,) = test_phase_records("Flaming Fist Duskguard")
-    (trig,) = rec["triggers"]
-    effect = trig["execute"]["effect"]
-    assert (effect["type"], effect["target"]) == ("Pump", {"type": "Controller"}), (
-        "misparsed_shapes flattened boon: RETIRE-READY — phase types Flaming Fist "
-        "Duskguard's boon. Delete _flattened_boons and this canary."
-    )
-    (fixed,) = correct_misparsed_shapes(rec)["triggers"]
-    boon = fixed["execute"]["effect"]
-    assert boon["type"] == "CreateBoon"
-    change = boon["trigger"]["execute"]["effect"]
-    assert change["type"] == "ApplyPerpetual"
-    assert change["modification"]["power"] == {"type": "Fixed", "value": 1}
-
-
 def test_flattened_boon_leaves_a_player_pump_alone():
     """Dark Salvation's player-targeted ``Pump`` carries no boon text: it stays
     a ``Pump`` (its target the creature its sentence names: the player-target
@@ -1896,15 +1853,6 @@ def _bite_body(rec: dict) -> dict:
                 "properties": [],
             },
         ),
-        (
-            "Thorin, Mountain-king",
-            {
-                "type": "Typed",
-                "type_filters": ["Creature"],
-                "controller": None,
-                "properties": [],
-            },
-        ),
     ],
 )
 def test_bite_target_canary(name, target):
@@ -1916,7 +1864,7 @@ def test_bite_target_canary(name, target):
     assert _bite_body(rec)["target"] == {"type": "ParentTarget"}, (
         f"misparsed_shapes bite target: RETIRE-READY — phase types {name}'s "
         "recipient. Delete the bite row (and its grammar reader, "
-        "clause_grammar.power_damage_target) once all three are typed, and this "
+        "clause_grammar.power_damage_target) once both are typed, and this "
         "canary."
     )
     fixed = _bite_body(correct_misparsed_shapes(rec))
@@ -2122,7 +2070,6 @@ def _target_only_bodies(rec: dict) -> list[dict]:
     [
         "Clarion Ultimatum",  # "Choose five permanents you control"
         "Temporal Firestorm",  # "Choose up to X creatures and/or planeswalkers …"
-        "Ripples of Potential",  # "Proliferate, then choose any number of …"
         "Camouflage",  # "each defending player chooses any number of creatures"
     ],
 )
@@ -2557,18 +2504,6 @@ def test_a_kicked_instead_of_one_is_weighed_not_added(board):
     [
         # "If the modified creature was sacrificed, draw a card."
         ("Lethal Throwdown", ("abilities", 0, "sub_ability"), {"type": "Modified"}),
-        # "If the sacrificed creature was legendary, amass Orcs 2."
-        (
-            "Gríma Wormtongue",
-            ("abilities", 0, "sub_ability"),
-            {"type": "HasSupertype", "value": "Legendary"},
-        ),
-        # "If the sacrificed artifact was legendary, draw a card."
-        (
-            "Splitting the Powerstone",
-            ("abilities", 0, "sub_ability"),
-            {"type": "HasSupertype", "value": "Legendary"},
-        ),
     ],
 )
 def test_sacrificed_guard_canary(name, sentence, prop):
@@ -2661,27 +2596,6 @@ def test_a_draw_on_the_sacrificed_creatures_quality_reads_its_condition(board):
     assert cards_gained(test_card("Hellish Sideswipe"), board) == pytest.approx(
         hand, rel=0.005
     )
-
-
-@pytest.mark.retirement_canary
-def test_opponent_option_token_canary():
-    """Terrapact Intimidator's "target opponent may have you create two Lander
-    tokens": phase types the ``Token`` as the controller's under the
-    opponent's optional body, the form of Tempting Contract's "each opponent
-    may create a Treasure token". The stage writes phase's
-    ``OriginalController`` (its form for "target opponent may have you draw a
-    card"), so the Landers read as yours; Tempting Contract's opponents'
-    Treasure is left alone."""
-    rec = test_phase_records("Terrapact Intimidator")[0]
-    (trig,) = rec["triggers"]
-    assert trig["execute"]["effect"]["owner"] == {"type": "Controller"}, (
-        "misparsed_shapes opponent-option token: RETIRE-READY — phase types "
-        "Terrapact Intimidator's creator. Delete the row and this canary."
-    )
-    (fixed,) = correct_misparsed_shapes(rec)["triggers"]
-    assert fixed["execute"]["effect"]["owner"] == {"type": "OriginalController"}
-    contract = test_phase_records("Tempting Contract")[0]
-    assert correct_misparsed_shapes(contract) is contract
 
 
 @pytest.mark.retirement_canary
@@ -2779,30 +2693,11 @@ def test_mass_instead_as_one_object_canary():
     )
 
 
-@pytest.mark.retirement_canary
+# invariant: the damage was the card's own under the row that wrote it (v0.133.0)
 @pytest.mark.parametrize("name", ["Goblin Kaboomist", "Goblin Bangchuckers"])
-def test_flip_self_damage_canary(name):
+def test_a_lost_flip_damages_the_card_itself(name):
     """ "If you lose the flip, this creature deals 2 damage to itself" (Goblin
-    Kaboomist's upkeep trigger, Goblin Bangchuckers' {T}): phase types the
-    targeted form's damage (``ParentTarget``, ``damage_source: Target``) in
-    an ability that targets nothing before its flip. The stage writes phase's
-    own form of a card damaging itself (``SelfRef``, Psionic Entity)."""
-    (rec,) = test_phase_records(name)
-    bodies = [*(rec.get("abilities") or ()), *(t["execute"] for t in rec["triggers"])]
-    flips = [
-        body["effect"]
-        for head in bodies
-        for body in _chain_of(head)
-        if body["effect"].get("type") == "FlipCoins"
-    ]
-    (lose,) = [flip["lose_effect"]["effect"] for flip in flips]
-    assert (lose["target"], lose.get("damage_source")) == (
-        {"type": "ParentTarget"},
-        "Target",
-    ), (
-        f"misparsed_shapes flip self-damage: RETIRE-READY — phase types {name}'s "
-        "damage to itself. Delete the flip self-damage row and this canary."
-    )
+    Kaboomist's upkeep trigger, Goblin Bangchuckers' {T})."""
     from mtg_utils._analysis.links.deaths import card_leave_links
 
     selves = [
@@ -3116,34 +3011,6 @@ def test_tokens_created_with_it_canary():
 
 
 @pytest.mark.retirement_canary
-def test_dug_card_exile_canary():
-    """Nahiri's Warcrafting's "deals 5 damage to target creature, planeswalker,
-    or battle. Look at the top X cards of your library … You may exile one of
-    those cards.": phase types the exile on ``ParentTarget`` right after the
-    ``Dig``, which every read binds to the damage's target. The stage writes
-    Dimir Machinations's form, the exile of the ``TrackedSet`` the ``Dig`` set
-    aside; Psychic Surgery, whose ``ParentTarget`` can name only the dug card
-    (no earlier object), is left alone."""
-    (rec,) = test_phase_records("Nahiri's Warcrafting")
-
-    def exile(face: dict) -> dict:
-        (ability,) = face["abilities"]
-        return ability["sub_ability"]["sub_ability"]["effect"]
-
-    assert exile(rec)["target"] == {"type": "ParentTarget"}, (
-        "misparsed_shapes dug card exile: RETIRE-READY — phase types Nahiri's "
-        "Warcrafting's exile on the dug card. Delete the row and this canary."
-    )
-    fixed = exile(correct_misparsed_shapes(rec))
-    assert fixed["type"] == "ChangeZone"
-    assert fixed["destination"] == "Exile"
-    assert fixed["target"]["type"] == "TrackedSet"
-    assert exile(rec)["target"] == {"type": "ParentTarget"}  # untouched
-    (surgery,) = test_phase_records("Psychic Surgery")
-    assert correct_misparsed_shapes(surgery) is surgery
-
-
-@pytest.mark.retirement_canary
 def test_aura_revealed_destroy_canary():
     """Paroxysm's "that player reveals the top card of their library. If that
     card is a land card, destroy that creature": phase types the destroy on
@@ -3330,29 +3197,6 @@ def test_fallback_player_damage_canary():
 
 
 @pytest.mark.retirement_canary
-def test_attached_controller_damage_canary():
-    """Mind Whip's "At the beginning of the upkeep of enchanted creature's
-    controller, that player may pay {3}. If they don't, ~ deals 2 damage to
-    that player and you tap that creature": phase types the damage on
-    ``ParentTarget``, the enchanted creature. The stage writes Cursed Land's
-    ``TriggeringPlayer`` and leaves the tap on the creature; Cursed Land is
-    left alone."""
-    (rec,) = test_phase_records("Mind Whip")
-    assert _trigger_damage(rec)["target"] == {"type": "ParentTarget"}, (
-        "misparsed_shapes attached controller damage: RETIRE-READY — phase "
-        "types Mind Whip's player. Delete _attached_controllers_damaged and "
-        "this canary."
-    )
-    fixed = correct_misparsed_shapes(rec)
-    assert _trigger_damage(fixed)["target"] == {"type": "TriggeringPlayer"}
-    tap = fixed["triggers"][0]["execute"]["sub_ability"]["sub_ability"]["effect"]
-    assert tap["type"] == "SetTapState"
-    assert tap["target"] == {"type": "ParentTarget"}
-    (cursed,) = test_phase_records("Cursed Land")
-    assert correct_misparsed_shapes(cursed) is cursed
-
-
-@pytest.mark.retirement_canary
 @pytest.mark.parametrize("name", ["Divine Reckoning", "Last One Standing"])
 def test_rest_destroyed_canary(name):
     """Divine Reckoning's "Each player chooses a creature they control. Destroy
@@ -3497,38 +3341,23 @@ def test_paid_taps_destroyed_canary():
 
 @pytest.mark.retirement_canary
 def test_parked_conjure_to_hand_canary():
-    """Key to the Archive's "When ~ enters, draft a card from ~'s spellbook,
-    then discard a card": phase parks the clause whole. The stage writes
-    phase's own ``DraftFromSpellbook`` into your hand (Arms Scavenger's
-    form) with the discard chained after it as phase chains "draw a card,
-    then discard a card" (Merfolk Looter); Vodalian Tide Mage's "Conjure a
-    duplicate of the chosen creature into your hand" becomes the ``Conjure`` of
-    one duplicate of ``ParentTarget`` (Endless Corridor's form)."""
-    (rec,) = test_phase_records("Key to the Archive")
-    (trig,) = rec["triggers"]
-    assert trig["execute"]["effect"]["type"] == "Unimplemented", (
-        "misparsed_shapes parked conjure: RETIRE-READY — phase types Key to "
-        "the Archive's draft. Delete the row and this canary."
+    """Vodalian Tide Mage's "Conjure a duplicate of the chosen creature into your
+    hand": phase parks the clause whole. The stage writes phase's own ``Conjure``
+    of one duplicate of ``ParentTarget`` (Endless Corridor's form)."""
+    (rec,) = test_phase_records("Vodalian Tide Mage")
+
+    def conjure(face: dict) -> dict:
+        (trig,) = face["triggers"]
+        return trig["execute"]["sub_ability"]["effect"]
+
+    assert conjure(rec)["type"] == "Unimplemented", (
+        "misparsed_shapes parked conjure: RETIRE-READY — phase types Vodalian Tide "
+        "Mage's conjure. Delete the row and this canary."
     )
-    (fixed,) = correct_misparsed_shapes(rec)["triggers"]
-    body = fixed["execute"]
-    assert body["effect"] == {
-        "type": "DraftFromSpellbook",
-        "destination": "Hand",
-        "tapped": False,
-        "selection": "Draft",
-    }
-    looter = test_phase_records("Merfolk Looter")[0]["abilities"][0]["sub_ability"]
-    assert body["sub_ability"] == looter
-    (mage,) = test_phase_records("Vodalian Tide Mage")
-    (conjure,) = [
-        b["sub_ability"]["effect"]
-        for b in (t["execute"] for t in correct_misparsed_shapes(mage)["triggers"])
-        if b.get("sub_ability")
-    ]
-    assert conjure["type"] == "Conjure"
-    assert conjure["cards"][0]["duplicate_of"] == {"type": "ParentTarget"}
-    assert conjure["destination"] == "Hand"
+    fixed = conjure(correct_misparsed_shapes(rec))
+    assert fixed["type"] == "Conjure"
+    assert fixed["cards"][0]["duplicate_of"] == {"type": "ParentTarget"}
+    assert fixed["destination"] == "Hand"
 
 
 def _parked_digital(rec: dict) -> list[str]:
@@ -3564,13 +3393,11 @@ def _parked_digital(rec: dict) -> list[str]:
         "Agent of Raffine",  # "the top card of their library"
         "Nashi, Illusion Gadgeteer",  # a secret choice heads the clause
         "Soul Servitude",  # after a parked "you may discard a card"
-        "Thoughtsteal Sprites",  # a gate phase dropped: "during an opponent's turn"
     ],
 )
 def test_a_parked_conjure_not_read_whole_stays_parked(name):
-    """The row reads only an imperative conjure or draft into your hand, of
-    one object an earlier instruction names or a draft, after no parked
-    instruction: every other conjure or draft phase parks stays parked."""
+    """The row reads only an imperative conjure into your hand, of one object an
+    earlier instruction names, after no parked instruction: every other conjure or draft phase parks stays parked."""
     (rec, *_back) = test_phase_records(name)
     assert _parked_digital(correct_misparsed_shapes(rec)) == _parked_digital(rec) != []
 
@@ -3586,7 +3413,9 @@ def test_one_cast_from_among_canary():
     same structure, is left alone, and so is Forger's Foundry's "any number"."""
     (rec,) = test_phase_records("Scarlet Witch, Chaotic Avenger")
     (trig,) = rec["triggers"]
-    cast = trig["execute"]["sub_ability"]["effect"]
+    look = trig["execute"]["sub_ability"]  # "exile them face down"
+    assert look["effect"]["type"] == "HideawayConceal"
+    cast = look["sub_ability"]["effect"]
     assert cast["type"] == "CastFromZone"
     assert not cast.get("driver"), (
         "misparsed_shapes one cast from among: RETIRE-READY — phase types Scarlet "
@@ -3595,7 +3424,7 @@ def test_one_cast_from_among_canary():
     (fixed,) = correct_misparsed_shapes(rec)["triggers"]
     (herald,) = test_phase_records("Herald of Amity")
     enters = herald["triggers"][0]["execute"]["sub_ability"]["effect"]
-    assert fixed["execute"]["sub_ability"]["effect"] == {
+    assert fixed["execute"]["sub_ability"]["sub_ability"]["effect"] == {
         **cast,
         "driver": enters["driver"],
     }
@@ -3629,18 +3458,6 @@ def test_odd_mana_value_damage_source_canary():
         "controller": "You",
         "properties": [_ODD],
     }
-
-
-@pytest.mark.retirement_canary
-def test_damage_dealt_to_itself_canary():
-    """ "Damage to this creature, it deals double": phase names no recipient."""
-    name = "Goldnight Castigator"
-    (rec,) = test_phase_records("Goldnight Castigator")
-    assert rec["replacements"][1].get("valid_card") is None, _retire(name)
-    assert "damage_target_filter" not in rec["replacements"][1], _retire(name)
-    you, itself = correct_misparsed_shapes(rec)["replacements"]
-    assert you == rec["replacements"][0]
-    assert itself["valid_card"] == {"type": "SelfRef"}
 
 
 @pytest.mark.retirement_canary

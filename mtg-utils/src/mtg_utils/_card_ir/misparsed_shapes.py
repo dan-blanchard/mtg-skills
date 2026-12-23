@@ -7,26 +7,6 @@ as the wrong node, rewritten to the node phase types the same meaning as
 elsewhere, so every read sees the clause the way it reads that node, with no read
 taught a special case. Keyed on phase's structure, never the card's name or text.
 
-* **A self-damage sweep.** "Each creature deals damage to itself equal to its
-  power" (Solar Blaze, Wave of Reckoning; The Akroan War's chapter III, "Each
-  tapped creature …") is parsed as the targeted form's damage effect with the
-  target dropped. The targeted form ("Target creature deals damage to itself
-  equal to its power" — Repentance) is a ``TargetOnly`` followed by
-  ``DealDamage{amount: Power of Target, target: ParentTarget, damage_source:
-  Target}``. Here the ``DealDamage`` heads its ability (an ``abilities`` entry or
-  a trigger's ``execute``), so its ``ParentTarget`` names nothing and no read sees
-  a population. Any object can deal damage (CR 120.2) and damage dealt to a
-  creature is marked on it (120.3e), so each creature is marked with damage equal
-  to its power, and one with toughness no greater than that is destroyed
-  (704.5g): a sweep. It is rewritten to the ``DamageAll`` over every creature that
-  phase types for "deals N damage to each creature", keeping phase's own
-  ``amount`` and ``damage_source`` (each creature deals the damage, by its own
-  power). The ``Power`` amount is the gate: a heading ``DealDamage`` of a fixed
-  amount is "this creature deals N damage to itself" (Stuffy Doll; Vrondiss, Rage
-  of Ancients), the card alone. The Akroan War's "tapped" is not in phase's
-  record; it is read as every creature, which is a sweep either way.
-  ``test_self_damage_sweep_canary`` fails once phase types the population itself.
-
 * **A coin flip split in two.** "Flip a coin. If you win the flip, … If you lose
   the flip, …" (Desperate Gambit) is parsed as two flips: a ``FlipCoins`` with
   only its ``win_effect``, then, as its ``sub_ability``, a second ``FlipCoins``
@@ -88,25 +68,23 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   the body that begins the sentence opening "If <guard>,"
   (``clause_grammar.guard_sentence``; a sentence is a ``SequentialSibling``
   body), with the guard's card type and its supertype (``HasSupertype``) or
-  ``Modified`` property. Three cards at v0.133.0, all true matches: Lethal
-  Throwdown, Gríma Wormtongue ("If the sacrificed creature was legendary,
-  amass Orcs 2"), Splitting the Powerstone ("If the sacrificed artifact was
-  legendary, draw a card"); of the 167 guards phase left unparsed, the
-  grammar reads no other (Anchor to Reality's "less than the sacrificed
-  permanent's mana value" and Feast of Worms's "that land was legendary"
-  are not it). ``test_sacrificed_guard_canary`` fails once phase types the
-  condition.
+  ``Modified`` property. One card at v0.148.0, Lethal Throwdown: phase types
+  "if the sacrificed creature / artifact was legendary" itself now (Gríma
+  Wormtongue, Splitting the Powerstone), in the same form.
+  ``test_sacrificed_guard_canary`` fails once phase types the condition.
 
-* **A chosen card type read as a creature type.** "Choose artifact or
-  enchantment. Destroy all permanents of the chosen type" (Season of
-  Gathering's second mode) is parsed as a ``Choose`` among ``Labeled``
-  options naming card types, then a mass effect over ``Permanent`` with
-  ``IsChosenCreatureType`` — a sweep of every permanent of a creature type,
-  creatures included, where the card destroys only artifacts or only
-  enchantments. The filter is rewritten to the listed card types (an ``Or``
-  of one typed filter each), the most the choice can reach: Tinker Time took
-  Season of Gathering as a creature sweeper (2026-11-02).
-  ``test_chosen_card_type_sweep_canary`` fails once phase types the choice.
+* **A chosen card type whose options stand only on the choice.** "Choose
+  artifact or enchantment. Destroy all permanents of the chosen type" (Season
+  of Gathering's second mode; Turnabout's "Choose artifact, creature, or
+  land") is a ``Choose`` of a ``CardType`` among stated ``options``, then an
+  effect over ``Permanent`` with ``IsChosenCardType`` (v0.148.0; a creature
+  type before). A filter read sees the effect's own filter alone, and that says
+  every permanent, creatures included, where Season destroys only artifacts or
+  only enchantments. The options are written on the filter (an ``Or`` of one
+  typed filter each, its other narrowings kept), the most the choice can reach:
+  Tinker Time took Season of Gathering as a creature sweeper (2026-11-02).
+  ``test_chosen_card_type_options_canary`` fails once phase writes the types on
+  the filter itself.
 
 * **"Its controller manifests dread" with no player.** "Destroy target
   creature. Its controller manifests dread" (Unwanted Remake) types the
@@ -116,30 +94,6 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   Absence); that scope is written onto a bare ``ManifestDread`` whose parent's
   description says its controller manifests. ``test_its_controller_manifests_
   canary`` fails once phase types the player.
-
-* **"Attack with one or more equipped creatures" with no filter.** "Whenever
-  you attack a player with one or more equipped creatures, draw a card"
-  (Akiri, Fearless Voyager) is a trigger whose mode phase leaves ``Unknown``
-  (the clause's text), so no attack trigger at all. Phase types "Whenever you
-  attack with one or more Zombies" with the attackers on ``valid_card``
-  (Varina, Lich Queen) and an equipped creature as
-  ``HasAttachment{Equipment}`` (Stone Haven Outfitter):
-  that filter and the ``YouAttack`` mode are written on, for an equipped or
-  enchanted attacker the parked clause names (read by the shared clause
-  grammar, ``clause_grammar.attached_attackers_kind``).
-  ``test_equipped_attack_canary`` fails once phase types the trigger.
-
-* **A keyword grant to a subtype you control left unparsed.** "Auras attached
-  to permanents you control have umbra armor" (Umbra Mystic) is an
-  ``Unimplemented`` ``static_structure`` ability: phase's static parser failed
-  on the line. Phase types umbra armor as the ``TotemArmor`` keyword (Hyena
-  Umbra) and a keyword your permanents of a subtype have as a ``Continuous``
-  static adding it (Puresteel Paladin's Equipment): a parked line the shared
-  clause grammar reads as such a grant, and nothing else
-  (``clause_grammar.subtype_keyword_grant``), is rewritten as that static over
-  the subtype's permanents you control (an Aura attached to your permanent is
-  read as yours). ``test_umbra_armor_grant_canary`` fails once phase types the
-  static.
 
 * **A spell exiled "instead" read as a move out of the graveyard.** "Counter
   target spell. If that spell is countered this way, exile it instead of putting
@@ -204,8 +158,8 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   (``clause_grammar.static_pump_line``) is written as that static, the X the
   bare ``Variable`` X phase leaves unresolved ("Roll X six-sided dice"), its
   binding unread as the parked pump row leaves one: phase has no quantity for
-  a count in the enchanted creature's controller's graveyard. Two cards at
-  v0.133.0 (Disturbing Conversion's "-X/-0" the other).
+  a count in the enchanted creature's controller's graveyard. One card
+  at v0.148.0 (phase types Disturbing Conversion's "-X/-0" itself now).
   ``test_parked_static_pump_canary`` fails once phase types the static.
 
 * **A pump typed on a player.** "Target player creates X 2/2 black Zombie
@@ -230,17 +184,14 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   of no fixed size: the coordinator's G141). The token half stays parked.
   ``test_die_result_counters_canary`` fails once phase types the counters.
 
-* **An add of mana phase parks in a form it types elsewhere.** "{T}: A player
-  of your choice adds {C}" (Victory Chimes) and "{T}: Add one mana of a chosen
-  color" (Desert Cenote) are left as ``Unimplemented`` residues, where phase
-  types "Add {C}" as a ``Mana`` of ``Colorless`` (Mind Stone), "Add one mana of
-  the chosen color" as ``ChosenColor`` (Coldsteel Heart) and a player the card
-  picks as the ``Player`` recipient ("Target player adds …" — Jetfire,
-  Ingenious Scientist). Where the shared clause grammar reads the residue
-  whole as one of those forms (``clause_grammar.parked_mana``'s ``form``) with
-  its controller or a player of their choice adding it (CR 106.3: a spell or
-  ability "instructs a player to add that mana"), the ``Mana`` is written in
-  its place. Any other parked add stays parked (the recovery stage marks it,
+* **An add of mana phase parks in a form it types elsewhere.** "{T}: Add one
+  mana of a chosen color" (Desert Cenote) is left as an ``Unimplemented``
+  residue, where phase types "Add one mana of the chosen color" as a ``Mana``
+  of ``ChosenColor`` (Coldsteel Heart). Where the shared clause grammar reads
+  the residue whole as that form (``clause_grammar.parked_mana``'s ``form``)
+  with its controller adding it (CR 106.3: a spell or ability "instructs a
+  player to add that mana"), the ``Mana`` is written in its place. Any
+  other parked add stays parked (the recovery stage marks it,
   ``recovery.mark_parked_adds``). ``test_parked_typed_add_canary`` fails once
   phase types the add.
 
@@ -374,18 +325,10 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   residue stays for the colour change and the granted ability, which no typed
   form here says faithfully. ``test_verb_list_pump_canary`` fails once phase
   types it.
-* **A boon flattened into a pump.** "You get a boon with \"When you cast your
-  next creature spell, it perpetually gets +1/+0.\"" (Flaming Fist Duskguard)
-  is a ``Pump`` on the controller; Valiant Farewell's, a ``Pump`` on the "it" of
-  its leaves-the-battlefield delayed trigger. Both are rewritten to phase's own
-  ``CreateBoon`` (Jaheira, Stirring Harper's), so the card reads as boosting a
-  creature spell. A pump on a player or on a creature that just left changes
-  nothing; the boon text tells the two from Dark Salvation's player ``Pump``.
-  ``test_flattened_boon_canary`` fails once phase types them.
 * **A bite's target written on its dealer.** "Tap target untapped creature you
   control. If you do, it deals damage equal to its power to target attacking
-  or blocking creature an opponent controls" (Spirit Flare; Crush Underfoot,
-  Thorin, Mountain-king) types the damage on ``ParentTarget`` — the creature of
+  or blocking creature an opponent controls" (Spirit Flare; Crush Underfoot)
+  types the damage on ``ParentTarget`` — the creature of
   yours the earlier effect named, which deals it — so the card reads as damage
   to itself, no bite. Where the description names a target creature as the
   recipient (``clause_grammar.power_damage_target``), the target is written
@@ -397,8 +340,7 @@ taught a special case. Keyed on phase's structure, never the card's name or text
 * **A choice typed as a target.** "Choose a Giant creature you control" (Crush
   Underfoot) is a heading ``TargetOnly``, as if it targeted, and so is every
   selection of an ability that states a choice and names no target ("Choose
-  five permanents you control" — Clarion Ultimatum; "then choose any number of
-  permanents you control" — Ripples of Potential); the word "target" names no
+  five permanents you control" — Clarion Ultimatum); the word "target" names no
   such object (CR 115.10a), so the choice is marked as made on resolution,
   phase's ``target_choice_timing: Resolution`` (``clause_grammar.
   opens_with_choice`` / ``chooses_without_target``). ``test_untargeted_choice_canary``
@@ -484,20 +426,6 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   Sign in Blood's "loses 2 life"). ``test_targeted_searcher_canary`` fails
   once phase types the searchers.
 
-* **An opponent's option to have you create a token, typed as theirs.**
-  "Target opponent may have you create two Lander tokens" (Terrapact
-  Intimidator) is typed as an optional body under ``player_scope: Opponent``
-  over a ``Token`` the controller makes (``owner: Controller``), field for
-  field the form of "each opponent may create a Treasure token" (Tempting
-  Contract), whose tokens are the opponents' (CR 111.2: "The player who
-  creates a token is its owner"). Phase types the draw of the same option
-  ("target opponent may have you draw a card" — Palantír of Orthanc) with
-  ``OriginalController`` under the opponent: the token's ``owner`` is
-  rewritten to it, where the clause grammar reads the option
-  (``opponent_has_you_create``), so the shared read of an instruction's
-  player takes the token as yours, the opponent deciding.
-  ``test_opponent_option_token_canary`` fails once phase types the creator.
-
 * **A bite's "instead" written on the creature dealing it.** "Target creature
   you control deals damage equal to its power to target creature an opponent
   controls. If this spell was kicked, the creature you control deals twice
@@ -510,20 +438,6 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   object the spell named, the creature of yours. The bite's ``target`` and
   ``damage_source`` are written on the "instead". One card at v0.133.0.
   ``test_restated_bite_canary`` fails once phase types it.
-
-* **"This creature deals N damage to itself" in a coin flip's outcome.** "Then
-  flip a coin. If you lose the flip, this creature deals 2 damage to itself"
-  (Goblin Kaboomist; Goblin Bangchuckers' "If you lose the flip") types the
-  damage as the targeted form's ("Target creature deals damage to itself" —
-  a ``DealDamage`` on ``ParentTarget`` with ``damage_source: Target``) in an
-  ability that targets no creature before its flip, so the "it" reads as the
-  last object anything named (Kaboomist's Land Mine's attacking creature,
-  Bangchuckers' winning flip's "any target"), either side's creature. Phase
-  types the card dealing damage to itself as a ``DealDamage`` on ``SelfRef``
-  with no source ("and 3 damage to itself" — Psionic Entity): written so.
-  Two cards at v0.133.0, the only flip outcomes of that form
-  (``impact/outcomes-s2-s3/item3/census-raw.json``, shape C).
-  ``test_flip_self_damage_canary`` fails once phase types it.
 
 * **A coin flip's two outcomes on one "it".** "You choose target creature an
   opponent controls, and that opponent chooses target creature. Flip a coin.
@@ -782,28 +696,6 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   this row now decides only ``whose``.
   ``test_tokens_created_with_it_canary`` fails once phase types the link.
 
-* **A dug card's exile typed on an earlier target.** "Nahiri's Warcrafting
-  deals 5 damage to target creature, planeswalker, or battle. Look at the
-  top X cards of your library, where X is the excess damage dealt this way.
-  You may exile one of those cards. …" is parsed as the damage, a ``Dig``,
-  then a ``ChangeZone`` to ``Exile`` of ``ParentTarget``, which every read
-  binds to the damage's target, the permanent dealt damage. By the text the
-  exiled card is one of those looked at in the library, no permanent
-  (CR 110.1: "A permanent is a card or token on the battlefield"), and
-  nothing leaves the battlefield. It is rewritten
-  to the form phase types for "Look at the top three cards of target
-  player's library. Exile any number of those cards" (Dimir Machinations:
-  the exile of the ``TrackedSet`` the ``Dig`` set aside). Gate: an exile of
-  ``ParentTarget`` right after a ``Dig``, where a body before it names an
-  object the ``ParentTarget`` can be read as; no description check, the
-  structure alone being exact: census at v0.133.0
-  (``impact/exile-misparses/rowcensus.txt``), of the eleven faces phase
-  types with an exile of ``ParentTarget`` right after a ``Dig`` (Psychic
-  Surgery, Sealed Fate, Vivien, Champion of the Wilds and eight more) this
-  is the only one with an earlier object; on the others ``ParentTarget``
-  can name only the dug card, no read misreads it, and they are left
-  alone. ``test_dug_card_exile_canary`` fails once phase types the set.
-
 * **An Aura's destroy after a reveal, typed on the revealed card.** "At the
   beginning of the upkeep of enchanted creature's controller, that player
   reveals the top card of their library. If that card is a land card,
@@ -902,12 +794,13 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   (``driver: {ResolutionWindow: {bounds: {max_casts: 1}}}`` — Herald of
   Amity's "You may cast an Aura spell from among them without paying its mana
   cost"), and that is written on. Gate: a ``CastFromZone`` with no ``driver``
-  and no ``duration`` right after an ``ExileTop``, in an ability whose
+  and no ``duration`` right after an ``ExileTop`` (or the look at the cards
+  exiled face down, ``HideawayConceal``), in an ability whose
   description lets you cast one spell from among the cards exiled with the
   card (the shared clause grammar, :func:`~mtg_utils._card_ir.clause_grammar.
   casts_one_from_among`; the structure alone also holds Ral, Leyline
   Prodigy's "cast instant and sorcery spells from among them this turn"); one
-  card at v0.133.0. ``test_one_cast_from_among_canary`` fails once phase types
+  card at v0.148.0. ``test_one_cast_from_among_canary`` fails once phase types
   the limit.
 
 * **Damage to a spell's controller typed as damage to the spell.** "Whenever
@@ -937,19 +830,6 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   reads two (Suffocation; Your Inescapable Doom, legal nowhere); Dual
   Doomsuits's "instead" names no player. ``test_fallback_player_damage_
   canary`` fails once phase types the player.
-
-* **"That player" typed as the enchanted object.** "At the beginning of the
-  upkeep of enchanted creature's controller, that player may pay {3}. If
-  they don't, ~ deals 2 damage to that player and you tap that creature"
-  (Mind Whip) is typed with the damage on ``ParentTarget``, the object every
-  other verb of such a trigger names. Phase types every other damage of a
-  trigger at a step of the attached object's controller's turn
-  (``valid_target`` ``ParentTargetController``) on that player (Cursed Land,
-  Festering Wound, Power Leak: ``TriggeringPlayer``), which the damage is
-  written as. Of the 34 such triggers at v0.133.0, Mind Whip's is the only
-  ``DealDamage`` of ``ParentTarget``: no description check.
-  ``test_attached_controller_damage_canary`` fails once phase types the
-  player.
 
 * **"Destroy the rest" typed as the chosen.** "Each player chooses a creature
   they control. Destroy the rest." (Divine Reckoning) and "Choose a creature
@@ -1061,12 +941,12 @@ from mtg_utils._card_ir.clause_grammar import (
     SacrificedGuard,
     SelfTransform,
     SplitPump,
-    attached_attackers_kind,
     basic_type_choice,
     binding_sentence,
     casts_one_from_among,
     chooses_without_target,
     chosen_creature,
+    conjures_a_duplicate_to_hand,
     copies_each_chosen,
     die_result_counters,
     drawn_card_subtype,
@@ -1074,12 +954,9 @@ from mtg_utils._card_ir.clause_grammar import (
     escape_trigger,
     guard_sentence,
     lead_object,
-    names_a_gate,
     names_a_player,
     names_that_players_not_yours,
     opens_with_choice,
-    opponent_has_you_create,
-    parked_conjure,
     parked_mana,
     parked_perpetual_change,
     parked_pump,
@@ -1093,7 +970,6 @@ from mtg_utils._card_ir.clause_grammar import (
     split_pump,
     starting_player_tapped,
     static_pump_line,
-    subtype_keyword_grant,
     tapped_to_pay_for_its_abilities,
     targets_you_own,
     tokens_created_with_the_card,
@@ -1105,7 +981,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     INSTEAD_CONDITIONS,
     returns_what_it_took,
 )
-from mtg_utils._card_ir.dropped_keywords import PHASE_KEYWORDS, add_keyword, static_def
+from mtg_utils._card_ir.dropped_keywords import PHASE_KEYWORDS, _dicts, static_def
 from mtg_utils._card_ir.perpetual_rules import (
     PERPETUAL_RESIDUES,
     card_by_zones,
@@ -1118,13 +994,6 @@ from mtg_utils._card_ir.perpetual_rules import (
 #: and a trigger's ``execute``. A ``sub_ability`` follows an earlier effect, whose
 #: target its ``ParentTarget`` can name.
 _HEAD_FIELDS = ("abilities", "execute")
-_OWN_POWER = {"type": "Ref", "qty": {"type": "Power", "scope": {"type": "Target"}}}
-_EACH_CREATURE = {
-    "type": "Typed",
-    "type_filters": ["Creature"],
-    "controller": None,
-    "properties": [],
-}
 
 
 def _head_bodies(node: object) -> Iterator[dict]:
@@ -1142,27 +1011,6 @@ def _head_bodies(node: object) -> Iterator[dict]:
                 if isinstance(body, dict):
                     yield body
         yield from _head_bodies(value)
-
-
-def _is_self_damage_sweep(effect: object) -> bool:
-    """A heading ``DealDamage`` each object deals to itself by its own power, with
-    no earlier effect for its ``ParentTarget`` to name."""
-    return (
-        isinstance(effect, dict)
-        and _deals_damage_to_itself(effect)
-        and effect.get("amount") == _OWN_POWER
-    )
-
-
-def _deals_damage_to_itself(effect: object) -> bool:
-    """Phase's targeted form of "deals damage to itself": a ``DealDamage`` on
-    ``ParentTarget`` with ``damage_source: Target``."""
-    return (
-        isinstance(effect, dict)
-        and effect.get("type") == "DealDamage"
-        and effect.get("damage_source") == "Target"
-        and (effect.get("target") or {}).get("type") == "ParentTarget"
-    )
 
 
 def _ability_bodies(node: object) -> Iterator[dict]:
@@ -1327,30 +1175,30 @@ _PERMANENT_CARD_TYPES = frozenset(
 )
 
 
-def _chosen_card_type_sweep(body: dict) -> list[str] | None:
-    """The card types a ``Choose`` among ``Labeled`` card-type options names,
-    when its ``sub_ability`` is a mass effect over ``Permanent`` filtered by
-    ``IsChosenCreatureType``; else ``None``."""
-    effect = body["effect"]
-    if effect.get("type") != "Choose":
-        return None
-    choice = effect.get("choice_type")
-    labeled = choice.get("Labeled") if isinstance(choice, dict) else None
-    options = labeled.get("options") if isinstance(labeled, dict) else None
-    if not options or not set(options) <= _PERMANENT_CARD_TYPES:
-        return None
-    nxt = (body.get("sub_ability") or {}).get("effect") or {}
-    target = nxt.get("target") or {}
-    props = [
-        p.get("type") for p in target.get("properties") or () if isinstance(p, dict)
-    ]
-    if (
-        target.get("type") != "Typed"
-        or target.get("type_filters") != ["Permanent"]
-        or props != ["IsChosenCreatureType"]
-    ):
-        return None
-    return list(options)
+#: The property "of the chosen type" carries for a card type.
+_IS_CHOSEN_CARD_TYPE = {"type": "IsChosenCardType"}
+
+
+def _chosen_card_type_filters(rec: dict) -> list[tuple[dict, list[str]]]:
+    """``(filter, card types)`` for each ``Permanent`` filter of
+    ``IsChosenCardType`` an ability carries after its own ``Choose`` among
+    stated permanent types: Season of Gathering's second mode, Turnabout's tap
+    and untap. A type chosen as a permanent enters (Archon of Valor's Reach) is
+    another ability's and stays."""
+    out: list[tuple[dict, list[str]]] = []
+    for body in _ability_bodies(rec):
+        choice = (body.get("effect") or {}).get("choice_type")
+        named = choice.get("CardType") if isinstance(choice, dict) else None
+        options = named.get("options") if isinstance(named, dict) else None
+        if not options or not set(options) <= _PERMANENT_CARD_TYPES:
+            continue
+        out += [
+            (filt, list(options))
+            for filt in _dicts(body.get("sub_ability"))
+            if filt.get("type_filters") == ["Permanent"]
+            and _IS_CHOSEN_CARD_TYPE in (filt.get("properties") or ())
+        ]
+    return out
 
 
 #: A parent ability's description naming its target's controller as the one
@@ -1372,47 +1220,6 @@ def _bare_target_manifest(body: dict, said: object) -> bool:
         and not sub.get("player_scope")
         and bool(_CONTROLLER_MANIFESTS_RX.search(str(said or "")))
     )
-
-
-def _attached_attack_kind(trig: object) -> str | None:
-    """``Equipment`` / ``Aura`` for a trigger phase left an ``Unknown`` mode,
-    with no ``valid_card``, whose parked clause watches equipped / enchanted
-    attackers
-    (:func:`~mtg_utils._card_ir.clause_grammar.attached_attackers_kind`)."""
-    if not isinstance(trig, dict) or trig.get("valid_card"):
-        return None
-    mode = trig.get("mode")
-    clause = mode.get("Unknown") if isinstance(mode, dict) else None
-    return attached_attackers_kind(clause) if isinstance(clause, str) else None
-
-
-def _parked_subtype_grant(body: dict) -> dict | None:
-    """The ``Continuous`` static phase types for a keyword grant to a subtype you
-    control (Puresteel Paladin's form), for an ``Unimplemented``
-    ``static_structure`` ability whose line the clause grammar reads as one
-    (:func:`~mtg_utils._card_ir.clause_grammar.subtype_keyword_grant`); else
-    ``None``. Of the 16 parked keyword-grant statics in phase v0.118.0's
-    card-data, only Umbra Mystic's grants to one subtype you control and nothing
-    else (census 2026-11-09)."""
-    effect = body.get("effect") or {}
-    if effect.get("type") != "Unimplemented" or effect.get("name") != (
-        "static_structure"
-    ):
-        return None
-    line = str(effect.get("description") or "")
-    grant = subtype_keyword_grant(line)
-    adds = (
-        [a for kw in sorted(grant[1]) if (a := add_keyword(kw, line))] if grant else []
-    )
-    if not grant or not adds:
-        return None
-    affected = {
-        "type": "Typed",
-        "type_filters": [{"Subtype": grant[0]}],
-        "controller": "You",
-        "properties": [],
-    }
-    return static_def(affected, adds, line)
 
 
 #: A trigger returning a creature card "with power less than ~'s" (Mirko,
@@ -1737,43 +1544,29 @@ def _die_result_counters(rec: dict) -> list[tuple[dict, dict]]:
 #: The ``produced`` phase writes for each typed form of a parked add
 #: (``parked_marks.ManaForm``), given its amount.
 _PRODUCED: dict[str, str] = {"colorless": "Colorless", "chosen color": "ChosenColor"}
-#: The recipient phase writes for each player a parked add's subject names
-#: (``parked_marks.ManaAdder``): none for the controller, ``Player`` for a
-#: player the card's controller picks.
-_RECIPIENTS: dict[str, dict | None] = {"you": None, "chosen": {"type": "Player"}}
 
 
 def _parked_typed_adds(rec: dict) -> list[tuple[dict, dict]]:
     """Each body whose effect is an ``Unimplemented`` residue the shared
-    clause grammar reads whole as an add phase types elsewhere
-    (``clause_grammar.parked_mana``: a ``form``, a stated amount, a subject of
-    :data:`_RECIPIENTS`), with the ``Mana`` written in its place: "A player of
-    your choice adds {C}" (Victory Chimes), "Add one mana of a chosen color"
-    (Desert Cenote). The only two legal cards of that shape (census
-    2026-12-15)."""
+    clause grammar reads whole as an add of yours phase types elsewhere
+    (``clause_grammar.parked_mana``: a ``form``, a stated amount), with the
+    ``Mana`` written in its place: "Add one mana of a chosen color" (Desert
+    Cenote), the only legal card of that shape at v0.148.0."""
     out: list[tuple[dict, dict]] = []
     for body, _description, _trig, _earlier in _described_bodies(rec):
         effect = body.get("effect") or {}
         if effect.get("type") != "Unimplemented":
             continue
         read = parked_mana(str(effect.get("description") or ""))
-        if (
-            read is None
-            or not read.form
-            or read.amount is None
-            or read.who not in _RECIPIENTS
-        ):
+        if read is None or not read.form or read.amount is None or read.who != "you":
             continue
-        mana: dict = {
+        mana = {
             "type": "Mana",
             "produced": {
                 "type": _PRODUCED[read.form],
                 "count": {"type": "Fixed", "value": read.amount},
             },
         }
-        recipient = _RECIPIENTS[read.who]
-        if recipient is not None:
-            mana["target"] = {"role": "Recipient", "recipient": recipient}
         out.append((body, mana))
     return out
 
@@ -2442,9 +2235,20 @@ def _moved_away_its(rec: dict) -> list[dict]:
     counters on this creature" (Torrent Sculptor). A counter on a card in a hand
     or in exile makes nothing bigger, and the text names the card; phase binds
     the "it" to the moved object. The 2 at v0.131.0 (the other 9 counters put on
-    an exiled card are time, hit or discovery counters, and stay)."""
+    an exiled card are time, hit or discovery counters, and stay). Not where the
+    object moved was one picked out of several targets: "Choose two target
+    creatures … Exile one of those creatures and put two +1/+1 counters on the
+    other" (Cannibalize) names the target left behind."""
     out: list[dict] = []
-    for body in _ability_bodies(rec):
+    bodies = list(_ability_bodies(rec))
+    of_the_targets = {
+        id(body.get("sub_ability"))
+        for body in bodies
+        if (body.get("effect") or {}).get("candidate_source") == "ParentTargets"
+    }
+    for body in bodies:
+        if id(body) in of_the_targets:
+            continue
         effect = body.get("effect") or {}
         moved = effect.get("type") == "Bounce" or (
             effect.get("type") == "ChangeZone"
@@ -2459,97 +2263,6 @@ def _moved_away_its(rec: dict) -> list[dict]:
             and (counter.get("target") or {}).get("type") == "ParentTarget"
         ):
             out.append(counter)
-    return out
-
-
-#: The boon a "you get a boon with 'When you cast your next creature spell, it
-#: perpetually gets +N/+M'" grants: phase's own ``CreateBoon`` shape (Jaheira,
-#: Stirring Harper's, keywords dropped), the ``ApplyPerpetual`` filled per card.
-_BOON_TEXT = 'boon with "when you cast your next creature spell, it perpetually gets'
-
-
-def _creature_spell_boon(pump: dict) -> dict:
-    """Phase's ``CreateBoon`` for a next-creature-spell perpetual pump of
-    ``pump``'s size."""
-    return {
-        "type": "CreateBoon",
-        "recipient": {"type": "Controller"},
-        "trigger": {
-            "mode": "SpellCast",
-            "execute": {
-                "kind": "Spell",
-                "effect": {
-                    "type": "ApplyPerpetual",
-                    "target": {"type": "ParentTarget"},
-                    "modification": {
-                        "kind": "ModifyPowerToughness",
-                        "power": copy.deepcopy(pump.get("power")),
-                        "toughness": copy.deepcopy(pump.get("toughness")),
-                    },
-                },
-                "cost": None,
-                "sub_ability": None,
-                "duration": None,
-                "description": None,
-                "target_prompt": None,
-                "condition": None,
-                "optional_targeting": False,
-                "optional": False,
-                "forward_result": False,
-            },
-            "valid_card": {
-                "type": "Typed",
-                "type_filters": ["Creature"],
-                "controller": None,
-                "properties": [],
-            },
-            "origin": None,
-            "destination": None,
-            "trigger_zones": ["Battlefield"],
-            "phase": None,
-            "optional": False,
-            "damage_kind": "Any",
-            "secondary": False,
-            "valid_target": {"type": "Controller"},
-            "valid_source": None,
-            "description": None,
-            "constraint": None,
-            "condition": None,
-            "batched": False,
-        },
-    }
-
-
-def _flattened_boons(rec: dict) -> list[dict]:
-    """The bodies whose ``effect`` is a next-creature-spell boon phase flattened
-    into a plain ``Pump``: one on the controller (Flaming Fist Duskguard), or on
-    the "it" of a leaves-the-battlefield delayed trigger (Valiant Farewell). A
-    pump on a player, or on a creature that just left the battlefield, changes
-    nothing, so either structure is a flattened grant; the boon text tells them
-    from Dark Salvation's player-targeted ``Pump`` (the one other ``Pump`` on a
-    player at v0.131.0). Phase types every other boon as ``CreateBoon``."""
-    out: list[dict] = []
-    for body, description, _trig, _earlier in _described_bodies(rec):
-        if _BOON_TEXT not in description.lower():
-            continue
-        effect = body.get("effect") or {}
-        if (
-            effect.get("type") == "Pump"
-            and (effect.get("target") or {}).get("type") == "Controller"
-        ):
-            out.append(body)
-        elif effect.get("type") == "CreateDelayedTrigger" and str(
-            (effect.get("condition") or {}).get("type") or ""
-        ).startswith("WhenLeavesPlay"):
-            inner = effect.get("effect")
-            if not isinstance(inner, dict):
-                continue
-            pump = inner.get("effect") or {}
-            if (
-                pump.get("type") == "Pump"
-                and (pump.get("target") or {}).get("type") == "ParentTarget"
-            ):
-                out.append(inner)
     return out
 
 
@@ -2662,27 +2375,6 @@ def _spell_sources_damaged(rec: dict) -> list[dict]:
         for body in _chain(trig.get("execute"))
         if (effect := body.get("effect") or {}).get("type") == "DealDamage"
         and (effect.get("target") or {}).get("type") == "TriggeringSource"
-    ]
-
-
-def _attached_controllers_damaged(rec: dict) -> list[dict]:
-    """Each ``DealDamage`` of ``ParentTarget`` in a trigger at a step of the
-    turn of the controller of what the card is attached to (phase's
-    ``valid_target`` ``ParentTargetController``): "that player" is the
-    trigger's player, as phase writes for every other such trigger's damage
-    ("At the beginning of the upkeep of enchanted land's controller, ~ deals 1
-    damage to that player" — Cursed Land: ``TriggeringPlayer``), not the
-    attached object its ``ParentTarget`` names for every other verb there
-    ("you tap that creature" — Mind Whip, the one at v0.133.0)."""
-    return [
-        effect
-        for trig in rec.get("triggers") or ()
-        if isinstance(trig, dict)
-        and trig.get("mode") == "Phase"
-        and (trig.get("valid_target") or {}).get("type") == "ParentTargetController"
-        for body in _chain(trig.get("execute"))
-        if (effect := body.get("effect") or {}).get("type") == "DealDamage"
-        and (effect.get("target") or {}).get("type") == "ParentTarget"
     ]
 
 
@@ -2941,16 +2633,16 @@ def _bite_recipients(rec: dict) -> list[tuple[dict, PowerDamageTarget]]:
     ``ParentTarget`` — the creature of yours the earlier effect named, the dealer
     itself — where the description names a target creature as the recipient
     (:func:`~mtg_utils._card_ir.clause_grammar.power_damage_target`): Spirit
-    Flare, Crush Underfoot, Thorin, Mountain-king (3 cards at v0.133.0). It is
+    Flare, Crush Underfoot (2 cards at v0.148.0). It is
     written as phase writes its own bites ("Then that creature deals damage
     equal to its power to target creature you don't control" — Sylvan Smite):
     the recipient's filter, and ``damage_source: Target``, the earlier effect's
-    creature dealing the damage (without it the spell, or Thorin himself, would
-    deal it). The structure alone over-matches: of the 8 legal faces with this
-    ``DealDamage`` after an earlier effect, Garruk Relentless's "to him" and
-    Alpha Brawl's "to that creature" are no target creature (the grammar's
-    read), Delirium's ability has no description to read (its sub-ability's),
-    and Beastie Beatdown's dealer heads its own ability."""
+    creature dealing the damage (without it the spell would deal it). The
+    structure alone over-matches: of the 8 legal faces with this ``DealDamage``
+    after an earlier effect, Garruk Relentless's "to him" and Alpha Brawl's "to that
+    creature" are no target creature (the grammar's read), Delirium's ability has no
+    description to read (its sub-ability's), and Beastie Beatdown's dealer heads its own
+    ability."""
     out: list[tuple[dict, PowerDamageTarget]] = []
     for body, description, _trig, earlier in _described_bodies(rec):
         effect = body.get("effect")
@@ -3100,13 +2792,11 @@ def _untargeted_choices(rec: dict) -> list[dict]:
     whose text states a choice and names no target anywhere
     (:func:`~mtg_utils._card_ir.clause_grammar.chooses_without_target`: "Choose
     five permanents you control" — Clarion Ultimatum; "Choose up to X …" —
-    Temporal Firestorm; "Proliferate, then choose any number of permanents you
-    control" — Ripples of Potential; "each defending player chooses …" —
-    Camouflage; 32 faces, 33 bodies, at v0.133.0). An object a spell or ability
-    affects is a target only when the word "target" names it (CR 115.10a), so
-    the choice is
-    marked as made on resolution (``target_choice_timing: Resolution``, phase's
-    mark on Daily Regimen), read by ``crosswalk.effect_chosen_on_resolution``."""
+    Temporal Firestorm; "each defending player chooses …" — Camouflage). An object
+    a spell or ability affects is a target only when the word "target" names it
+    (CR 115.10a), so the choice is marked as made on resolution (``target_choice_timing:
+    Resolution``, phase's mark on Daily Regimen), read by
+    ``crosswalk.effect_chosen_on_resolution``."""
     out: list[dict] = []
     heads = [
         *((a, a.get("description")) for a in rec.get("abilities") or ()),
@@ -3367,7 +3057,6 @@ _PARITY_SOURCE = re.compile(
 _PARITY_BLOCKERS = re.compile(
     r"^Your opponents can't block with creatures with (odd|even) mana values\."
 )
-_DAMAGE_TO_SELF = re.compile(r"\bwould deal damage to ~, ")
 
 
 def _parity_filter(types: list[str], controller: str, parity: str) -> dict:
@@ -3391,20 +3080,6 @@ def _sourceless_parity_damage(rec: dict) -> list[tuple[dict, str]]:
         and repl.get("event") == "DamageDone"
         and repl.get("damage_source_filter") is None
         and (match := _PARITY_SOURCE.match(str(repl.get("description") or "")))
-    ]
-
-
-def _unaimed_self_damage(rec: dict) -> list[dict]:
-    """Each damage replacement about damage "to ~" that names no recipient (phase's
-    own form is ``valid_card`` ``SelfRef``): Goldnight Castigator at v0.133.0."""
-    return [
-        repl
-        for repl in rec.get("replacements") or ()
-        if isinstance(repl, dict)
-        and repl.get("event") == "DamageDone"
-        and repl.get("valid_card") is None
-        and repl.get("damage_target_filter") is None
-        and _DAMAGE_TO_SELF.search(str(repl.get("description") or ""))
     ]
 
 
@@ -3437,88 +3112,28 @@ _CONJURE_OWN_DUPLICATE = {
 }
 
 
-#: "Draft a card from ~'s spellbook" into your hand as phase types it (Arms
-#: Scavenger's draft; Tome of the Infinite's is ``selection: Random``): one card
-#: the player selects from three (``selection`` ``Draft``; DD6.1).
-_DRAFT_INTO_HAND = {
-    "type": "DraftFromSpellbook",
-    "destination": "Hand",
-    "tapped": False,
-    "selection": "Draft",
-}
-#: The residue a whole parked conjure or draft into your hand is left as.
+#: The residue a whole parked conjure into your hand is left as.
 _CONJURE_RESIDUE = "unrecognized_clause_head"
 
 
-#: The turn restrictions phase carries on a trigger's ``constraint``.
-_TURN_CONSTRAINTS = frozenset({"OnlyDuringYourTurn", "OnlyDuringOpponentsTurn"})
-
-
-def _gate_dropped(description: str, residue: str, head: dict) -> bool:
-    """Whether the ability's words before the residue name a gate ("during an
-    opponent's turn", "if ...") that ``head`` (its trigger, or the body) carries
-    no field for: no ``condition``, and no turn ``constraint``. Thoughtsteal
-    Sprites' "Whenever you cast a spell during an opponent's turn, draft ...":
-    phase carries ``condition: null`` and ``constraint: OncePerTurn``, so the
-    typed draft would read as a draft on any cast of yours. The residue is left
-    parked, as a figure for another kind of card is not kept (decision 13)."""
-    at = description.lower().find(residue.lower())
-    lead = description[:at] if at >= 0 else description
-    if not names_a_gate(lead):
-        return False
-    constraint = head.get("constraint")
-    carried = bool(head.get("condition")) or (
-        isinstance(constraint, dict) and constraint.get("type") in _TURN_CONSTRAINTS
-    )
-    return not carried
-
-
-def _parked_conjures(rec: dict) -> list[tuple[dict, dict, int]]:
-    """``(body, typed, discards)`` for each body whose effect is an
-    ``Unimplemented`` residue the shared clause grammar reads whole as a conjure
-    or a draft into your hand (:func:`~mtg_utils._card_ir.clause_grammar.
-    parked_conjure`): phase's own ``DraftFromSpellbook`` (:data:`_DRAFT_INTO_HAND`)
-    or ``Conjure`` of one duplicate of the object the ability names before it
-    (:data:`_CONJURE_OWN_DUPLICATE`'s form), with the cards a ", then discard a
-    card" after it takes, written as phase chains "draw a card, then discard a
-    card" (Merfolk Looter): Key to the Archive, Vodalian Tide Mage. Not after a
-    parked instruction of the same chain. Conjure and draft are digital-only
-    keyword actions (DD2.1, DD5.1)."""
-    out: list[tuple[dict, dict, int]] = []
-    for body, description, trig, earlier in _described_bodies(rec):
-        effect = body.get("effect") or {}
-        if effect.get("type") != "Unimplemented" or effect.get("name") != (
-            _CONJURE_RESIDUE
-        ):
-            continue
+def _parked_conjures(rec: dict) -> list[dict]:
+    """Each body whose effect is an ``Unimplemented`` residue the shared clause
+    grammar reads whole as a conjure of one duplicate into your hand
+    (:func:`~mtg_utils._card_ir.clause_grammar.conjures_a_duplicate_to_hand`:
+    Vodalian Tide Mage), to be written as phase's own ``Conjure`` of the object
+    the ability names before it (:data:`_CONJURE_OWN_DUPLICATE`). Not after a
+    parked instruction of the same chain. Conjure is a digital-only keyword
+    action (DD2.1)."""
+    return [
+        body
+        for body, _description, _trig, earlier in _described_bodies(rec)
+        if (effect := body.get("effect") or {}).get("type") == "Unimplemented"
+        and effect.get("name") == _CONJURE_RESIDUE
         # after a parked instruction ("When they do, you may discard a card. If
         # you do, conjure ..." — Soul Servitude) the gain's price is unread
-        if (earlier.last or {}).get("type") == "Unimplemented":
-            continue
-        residue = str(effect.get("description") or "")
-        read = parked_conjure(residue)
-        if read is None or _gate_dropped(description, residue, trig or body):
-            continue
-        typed = _CONJURE_OWN_DUPLICATE if read.verb == "conjure" else _DRAFT_INTO_HAND
-        out.append((body, copy.deepcopy(typed), read.discards))
-    return out
-
-
-def _then_discards(count: int, rest: object) -> dict:
-    """The body phase chains for ", then discard N cards" after a gain (Merfolk
-    Looter's "draw a card, then discard a card"), ``rest`` after it."""
-    body = _sub_body(
-        {
-            "type": "Discard",
-            "count": {"type": "Fixed", "value": count},
-            "target": {"type": "Controller"},
-        },
-        None,
-        up_to=False,
-    )
-    del body["sub_link"]
-    body["sub_ability"] = rest
-    return body
+        and (earlier.last or {}).get("type") != "Unimplemented"
+        and conjures_a_duplicate_to_hand(str(effect.get("description") or ""))
+    ]
 
 
 def _double_team_bodies(rec: dict) -> list[dict]:
@@ -3613,32 +3228,6 @@ def _targeted_searchers(rec: dict) -> list[tuple[dict, int]]:
             effect = body.get("effect") or {}
             if effect.get("type") == "SearchLibrary" and "target_player" not in effect:
                 out.append((effect, group))
-    return out
-
-
-def _opponent_option_tokens(rec: dict) -> list[dict]:
-    """Each ``Token`` phase writes as the controller's (``owner:
-    Controller``) on an optional body whose ``player_scope`` is ``Opponent``,
-    in an ability or trigger whose description the clause grammar reads as an
-    opponent's option to have you create it
-    (:func:`~mtg_utils._card_ir.clause_grammar.opponent_has_you_create`): 1
-    card at v0.133.0. The structure alone over-matches: 11 bodies on 10 cards
-    (Tribute to Horobi has two chapters) carry a ``Token`` owned by
-    ``Controller`` under ``player_scope: Opponent`` ("each
-    opponent creates" — Akroan Horse; "each opponent may create" — Tempting
-    Contract, Tempt with Vengeance), all the opponents' tokens but this one
-    (``impact/mana-who-receives/out/scan-shapes-074c60d5.txt``)."""
-    out: list[dict] = []
-    for body, description, _trig, _earlier in _described_bodies(rec):
-        effect = body.get("effect") or {}
-        if (
-            effect.get("type") == "Token"
-            and (effect.get("owner") or {}).get("type") == "Controller"
-            and (body.get("player_scope") or {}).get("type") == "Opponent"
-            and body.get("optional") is True
-            and opponent_has_you_create(description)
-        ):
-            out.append(effect)
     return out
 
 
@@ -3742,21 +3331,6 @@ def _flips_after_targets(rec: dict) -> Iterator[tuple[dict, int]]:
                 declared += 1
             elif effect.get("type") == "FlipCoins":
                 yield effect, declared
-
-
-def _flip_self_damages(rec: dict) -> list[dict]:
-    """Each ``DealDamage`` in a coin flip's outcome in phase's targeted form of
-    "deals damage to itself" (:func:`_deals_damage_to_itself`), the flip's
-    ability chain targeting nothing before it: the card dealing damage to
-    itself."""
-    return [
-        inner["effect"]
-        for flip, declared in _flips_after_targets(rec)
-        if declared == 0
-        for arm in FLIP_OUTCOME_FIELDS
-        for inner in _ability_bodies(flip.get(arm))
-        if _deals_damage_to_itself(inner["effect"])
-    ]
 
 
 def _flip_target_pairs(rec: dict) -> list[dict]:
@@ -4050,38 +3624,26 @@ def _tokens_made_with_it(rec: dict) -> list[dict]:
     ]
 
 
-def _dug_card_exiles(rec: dict) -> list[dict]:
-    """The effect of each ``ChangeZone`` to ``Exile`` of ``ParentTarget`` right
-    after a ``Dig``, where a body before it names an object (a target, a
-    filter) its ``ParentTarget`` can be read as: 1 card at v0.133.0 (Nahiri's
-    Warcrafting)."""
-    return [
-        effect
-        for body, _description, _trig, earlier in _described_bodies(rec)
-        if earlier.object
-        and (earlier.last or {}).get("type") == "Dig"
-        and (effect := body.get("effect") or {}).get("type") == "ChangeZone"
-        and effect.get("destination") == "Exile"
-        and (effect.get("target") or {}).get("type") == "ParentTarget"
-    ]
-
-
 #: Phase's window of a resolving permission to cast one spell from among cards
 #: set aside ("You may cast an Aura spell from among them without paying its mana
 #: cost" — Herald of Amity).
+#: What stands just before a cast from among the cards exiled off a library:
+#: the exile, or the look its owner keeps on cards exiled face down.
+_EXILED_FROM_THE_TOP = frozenset({"ExileTop", "HideawayConceal"})
 _ONE_CAST = {"ResolutionWindow": {"bounds": {"max_casts": 1}}}
 
 
 def _unlimited_single_casts(rec: dict) -> list[dict]:
-    """The ``CastFromZone`` right after an ``ExileTop`` that has no ``driver``
+    """The ``CastFromZone`` right after an exile off a library
+    (:data:`_EXILED_FROM_THE_TOP`) that has no ``driver``
     and no ``duration`` where the ability's description lets you cast one spell
     from among the cards exiled with the card
     (:func:`~mtg_utils._card_ir.clause_grammar.casts_one_from_among`): 1 card at
-    v0.133.0 (Scarlet Witch, Chaotic Avenger)."""
+    v0.148.0 (Scarlet Witch, Chaotic Avenger)."""
     return [
         effect
         for body, description, _trig, earlier in _described_bodies(rec)
-        if (earlier.last or {}).get("type") == "ExileTop"
+        if (earlier.last or {}).get("type") in _EXILED_FROM_THE_TOP
         and (effect := body.get("effect") or {}).get("type") == "CastFromZone"
         and not (effect.get("driver") or effect.get("duration") or body.get("duration"))
         and casts_one_from_among(description)
@@ -4391,16 +3953,9 @@ def _with_awaken(rec: dict) -> dict:
 def correct_misparsed_shapes(rec: dict) -> dict:
     """``rec`` with each misparsed shape rewritten (a copy when any)."""
     rec = _with_awaken(rec)
-    sweeps = [
-        body for body in _head_bodies(rec) if _is_self_damage_sweep(body.get("effect"))
-    ]
     bodies = list(_ability_bodies(rec))
     split_flips = [body for body in bodies if _is_split_flip(body)]
-    chosen_types = [
-        (body, types)
-        for body in bodies
-        if (types := _chosen_card_type_sweep(body)) is not None
-    ]
+    chosen_types = _chosen_card_type_filters(rec)
     manifests = [
         body
         for body, said in [
@@ -4413,16 +3968,10 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         ]
         if _bare_target_manifest(body, said)
     ]
-    attacks = [
-        (trig, kind)
-        for trig in rec.get("triggers") or ()
-        if (kind := _attached_attack_kind(trig)) is not None
-    ]
     grants = [
         (body, static)
         for body in rec.get("abilities") or ()
-        if isinstance(body, dict)
-        and (static := _parked_subtype_grant(body) or _parked_static_pump(body))
+        if isinstance(body, dict) and (static := _parked_static_pump(body))
     ]
     power_returns = [
         filt
@@ -4463,7 +4012,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     aura_pumps = _aura_self_pumps(rec)
     aura_removals = _aura_revealed_removals(rec)
     moved_its = _moved_away_its(rec)
-    boons = _flattened_boons(rec)
     bites = _bite_recipients(rec)
     choices = _parked_choices(rec)
     beheld = _beheld_its(rec)
@@ -4480,13 +4028,11 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     conjures = _parked_conjures(rec)
     moved_reveals = _moved_reveals(rec)
     searchers = _targeted_searchers(rec)
-    opponent_options = _opponent_option_tokens(rec)
     reissues = _kicked_reissues(rec)
     sacrificed = _sacrificed_guards(rec)
     restated_bites = _restated_bites(rec)
     mass_insteads = _mass_insteads(rec)
     name_splits = _name_split_discards(rec)
-    flip_self_damages = _flip_self_damages(rec)
     flip_targets = _flip_target_pairs(rec)
     keyword_ifs = _keyword_ifs(rec)
     escapes = _parked_escape_triggers(rec)
@@ -4495,7 +4041,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     self_transforms = _swallowed_self_transforms(rec)
     parked_copies = _parked_copies_exiled(rec)
     made_with_it = _tokens_made_with_it(rec)
-    dug_exiles = _dug_card_exiles(rec)
     energy_damage = _energy_paid_damage(rec)
     milled_puts = _milled_card_puts(rec)
     dropped_owned = _dropped_owned_targets(rec)
@@ -4506,16 +4051,13 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     zone_recipients = _card_zone_recipients(rec)
     basic_type_choices = _parked_basic_type_choices(rec)
     enchanted_watches = _untyped_enchanted_triggers(rec)
-    attached_controllers = _attached_controllers_damaged(rec)
     target_players = _target_players_boards_as_yours(rec)
     paid_taps = _paid_taps_destroyed(rec)
     group_lines = _group_uncounterable_lines(rec)
     parity_sources = _sourceless_parity_damage(rec)
-    self_damaged = _unaimed_self_damage(rec)
     opponent_blocks = _self_typed_opponent_blocks(rec)
     found = (
         parity_sources,
-        self_damaged,
         opponent_blocks,
         group_lines,
         target_players,
@@ -4526,11 +4068,9 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         rests,
         spell_sources,
         fallback_players,
-        attached_controllers,
         single_casts,
         dropped_owned,
         milled_puts,
-        dug_exiles,
         energy_damage,
         made_with_it,
         parked_copies,
@@ -4540,7 +4080,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         escapes,
         keyword_ifs,
         flip_targets,
-        flip_self_damages,
         restated_bites,
         mass_insteads,
         name_splits,
@@ -4548,11 +4087,9 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         sacrificed,
         moved_reveals,
         searchers,
-        sweeps,
         split_flips,
         chosen_types,
         manifests,
-        attacks,
         grants,
         power_returns,
         countered_exiles,
@@ -4565,7 +4102,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         aura_pumps,
         aura_removals,
         moved_its,
-        boons,
         bites,
         choices,
         beheld,
@@ -4577,7 +4113,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         starting_taps,
         double_teams,
         conjures,
-        opponent_options,
         player_pumps,
         die_counters,
         typed_adds,
@@ -4595,10 +4130,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(repl)]
         assert isinstance(target, dict)
         target["damage_source_filter"] = _parity_filter([], "You", parity)
-    for repl in self_damaged:
-        target = memo[id(repl)]
-        assert isinstance(target, dict)
-        target["valid_card"] = {"type": "SelfRef"}
     for static, parity in opponent_blocks:
         target = memo[id(static)]
         assert isinstance(target, dict)
@@ -4662,10 +4193,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(effect)]
         assert isinstance(target, dict)
         target["target"] = {"type": "ParentTargetController"}
-    for effect in attached_controllers:
-        target = memo[id(effect)]
-        assert isinstance(target, dict)
-        target["target"] = {"type": "TriggeringPlayer"}
     for trig in token_unlesses:
         target = memo[id(trig)]
         assert isinstance(target, dict)
@@ -4681,10 +4208,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target["effect"]["target"] = {"type": "SelfRef"}
         target["condition"] = condition
         target["sub_ability"] = _transformed_return(condition)
-    for effect in dug_exiles:
-        target = memo[id(effect)]
-        assert isinstance(target, dict)
-        target["target"] = {"type": "TrackedSet", "id": 0}
     for effect in single_casts:
         target = memo[id(effect)]
         assert isinstance(target, dict)
@@ -4746,62 +4269,28 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         assert isinstance(target, dict)
         target["type"] = replaced["type"]
         target["target"] = copy.deepcopy(replaced["target"])
-    for damage in flip_self_damages:
-        target = memo[id(damage)]
-        assert isinstance(target, dict)
-        target["target"] = {"type": "SelfRef"}
-        del target["damage_source"]
     for body, sub in restated_bites:
         instead = memo[id(sub)]
         assert isinstance(instead, dict)
         instead["effect"]["target"] = copy.deepcopy(body["effect"]["target"])
         instead["effect"]["damage_source"] = "Target"
-    for body in sweeps:
-        target = memo[id(body)]
-        assert isinstance(target, dict)
-        effect = target["effect"]
-        target["effect"] = {
-            "type": "DamageAll",
-            "amount": effect["amount"],
-            "target": copy.deepcopy(_EACH_CREATURE),
-            "damage_source": effect["damage_source"],
-        }
     for body in split_flips:
         target = memo[id(body)]
         assert isinstance(target, dict)
         second = target["sub_ability"]
         target["effect"]["lose_effect"] = second["effect"]["lose_effect"]
         target["sub_ability"] = second.get("sub_ability")
-    for body, types in chosen_types:
-        target = memo[id(body)]
+    for filt, types in chosen_types:
+        target = memo[id(filt)]
         assert isinstance(target, dict)
-        swept = target["sub_ability"]["effect"]
-        swept["target"] = {
-            "type": "Or",
-            "filters": [
-                {
-                    "type": "Typed",
-                    "type_filters": [t],
-                    "controller": None,
-                    "properties": [],
-                }
-                for t in types
-            ],
-        }
+        kept = [p for p in target["properties"] if p != _IS_CHOSEN_CARD_TYPE]
+        arms = [{**target, "type_filters": [t], "properties": kept} for t in types]
+        target.clear()
+        target.update({"type": "Or", "filters": copy.deepcopy(arms)})
     for body in manifests:
         target = memo[id(body)]
         assert isinstance(target, dict)
         target["sub_ability"]["player_scope"] = {"type": "ParentObjectTargetController"}
-    for trig, kind in attacks:
-        target = memo[id(trig)]
-        assert isinstance(target, dict)
-        target["mode"] = "YouAttack"
-        target["valid_card"] = {
-            "type": "Typed",
-            "type_filters": ["Creature"],
-            "controller": None,
-            "properties": [{"type": "HasAttachment", "kind": kind}],
-        }
     for filt in power_returns:
         target = memo[id(filt)]
         assert isinstance(target, dict)
@@ -4851,10 +4340,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(body)]
         assert isinstance(target, dict)
         _place_split(target, split)
-    for body in boons:
-        target = memo[id(body)]
-        assert isinstance(target, dict)
-        target["effect"] = _creature_spell_boon(target["effect"])
     for body, read in bites:
         target = memo[id(body)]
         assert isinstance(target, dict)
@@ -4911,12 +4396,10 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         assert isinstance(target, dict)
         target["execute"]["effect"] = copy.deepcopy(_CONJURE_OWN_DUPLICATE)
         target["constraint"] = {"type": "OncePerGame"}
-    for body, typed, discards in conjures:
+    for body in conjures:
         target = memo[id(body)]
         assert isinstance(target, dict)
-        target["effect"] = typed
-        if discards:
-            target["sub_ability"] = _then_discards(discards, target.get("sub_ability"))
+        target["effect"] = copy.deepcopy(_CONJURE_OWN_DUPLICATE)
     for effect, zone in moved_reveals:
         target = memo[id(effect)]
         assert isinstance(target, dict)
@@ -4925,10 +4408,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(effect)]
         assert isinstance(target, dict)
         target["target_player"] = {"type": "DeclaredPlayer", "group": group}
-    for effect in opponent_options:
-        target = memo[id(effect)]
-        assert isinstance(target, dict)
-        target["owner"] = {"type": "OriginalController"}
     for body, condition in sacrificed:
         target = memo[id(body)]
         assert isinstance(target, dict)
