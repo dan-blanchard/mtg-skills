@@ -50,6 +50,7 @@ from mtg_utils._analysis.links.deaths import (
     CounterPlacement,
     DeathLink,
     already_left,
+    asks_a_token,
     card_counter_placements,
     card_leave_links,
     card_meets_narrowing,
@@ -65,6 +66,7 @@ from mtg_utils._analysis.links.outcomes import (
     Branch,
     GroupKey,
     arm_chance,
+    arm_value,
     combine,
 )
 from mtg_utils._analysis.links.supplies import Refill, Uses
@@ -4975,8 +4977,8 @@ def bodies(card: dict, board: Board) -> float:
     (:func:`upgrade_worths`), a group whose arm makes tokens with no counted
     link held (:func:`arms_held`), and the arms of a weighed outcome added
     (:func:`use_value`). The token count's own rule stays: the best of the
-    card's links, never a sum over its abilities, but for the two ends of one trigger
-    (:func:`ends_added`). ``legacy.BODY`` turns back
+    card's links, never a sum over its abilities, but for one trigger's two ends and
+    a Saga's chapters (:func:`ends_added`). ``legacy.BODY`` turns back
     to none each fact the token count does not read yet."""
     from mtg_utils._analysis.links import back_face, faces
 
@@ -5009,13 +5011,23 @@ def ends_added[L: BodyLink](
 ) -> list[tuple[float, L]]:
     """``scored`` with the leaving arm of one trigger on the card's own entering and its
     own leaving added to the entering one (``BodyLink.comes_and_goes``): one ability
-    that goes off twice, no second ability of the card."""
+    that goes off twice, no second ability. A Saga's chapters come once each,
+    one after another (CR 715.3c): the best link of each added on its first one's."""
     went = sum(got for got, link in scored if link.comes_and_goes and link.own_death)
-    return [
-        (got + went if link.comes_and_goes else got, link)
-        for got, link in scored
-        if not (link.comes_and_goes and link.own_death)
-    ]
+    chapters: dict[int, float] = {}
+    for got, link in scored:
+        if link.chapter:
+            chapters[link.chapter] = max(got, chapters.get(link.chapter, 0.0))
+    first = min(chapters, default=0)
+    out: list[tuple[float, L]] = []
+    for got, link in scored:
+        if link.comes_and_goes and link.own_death:
+            continue
+        if link.chapter and (link.chapter != first or got < chapters[first]):
+            continue
+        whole = sum(chapters.values()) if link.chapter else got
+        out.append((whole + went if link.comes_and_goes else whole, link))
+    return out
 
 
 def body_chance(body: BodyLink, board: Board) -> float:
@@ -5032,6 +5044,10 @@ def body_chance(body: BodyLink, board: Board) -> float:
     if body.cast_elsewhere:
         return 0.0
     chance = board.conditional if body.conditional or body.opponent_decides else 1.0
+    looked = next((arm for arm in body.branch if arm.arm == "taken" and arm.asks), None)
+    if looked is not None and body.conditional and not body.opponent_decides:
+        # "if it's a land card": the share of a deck's cards that are
+        chance = arm_value(looked, chance)
     return chance * outcomes_chance(
         body, board, reads_its_own_doing=body.opponent_decides
     )
@@ -5349,6 +5365,9 @@ def link_impact(
         total = once * count * _away_share(link, board, by_turn)
         if sides == ("yours",):
             total *= _token_of_yours(link, board, by_turn)
+        elif link.bought_with and link.conditional:
+            # its one condition is that the token was there: the counted share, not .7
+            total *= _token_of_yours(link, board, by_turn) / board.conditional
         total *= _paid_beside(link, mana_value, board, by_turn)
     return min(total, ever)
 
@@ -5388,26 +5407,26 @@ def _token_of_yours(
 ) -> float:
     """How often you have the token an effect asks YOU to sacrifice: a creature token
     ("each player sacrifices a creature token" — Gaius van Baelsar) as counted by turn
-    (``having``), any token ("you may sacrifice a token" — Shire Shirriff) or on a board
-    no token is counted on at the one condition value, as what it buys is read."""
-    if (
-        link.role != "effect"
-        or link.verb != "Sacrifice"
-        or link.reach != "one"
-        or link.narrowed != ("Token",)
-    ):
+    (``having``), any token ("you may sacrifice a token" — Shire Shirriff) one of those
+    or a noncreature one (``how_many.noncreature_token``); on a board no token is
+    counted on the one condition value. What the token buys reads the same share
+    (:attr:`DeathLink.bought_with`)."""
+    if not asks_a_token(link) and not link.bought_with:
         return 1.0
-    from mtg_utils._analysis.links import having
+    from mtg_utils._analysis.links import having, how_many
 
-    if link.types != (having.CREATURE,):
+    any_kind = (link.bought_with or link.types) != (having.CREATURE,)
+    if any_kind and not how_many.answered(how_many.TOKEN_KINDS[0], board):
         return board.conditional
     kind = having.CREATURE + having.AND + having.TOKEN
+
+    def there(turn: int) -> float:
+        got = having.chance(kind, 1, board, turn, out=False, itself=False) or 0.0
+        other = how_many.noncreature_token(board, turn) if any_kind else 0.0
+        return 1 - (1 - got) * (1 - other)
+
     uses = sum(share for _turn, share in by_turn)
-    held = sum(
-        share
-        * (having.chance(kind, 1, board, round(turn), out=False, itself=False) or 0.0)
-        for turn, share in by_turn
-    )
+    held = sum(share * there(round(turn)) for turn, share in by_turn)
     return held / uses if held else board.conditional
 
 
@@ -6444,9 +6463,14 @@ def upgrade_worths[L: (DeathLink, ManaLink, BodyLink)](
             conditional=True,
             unpriced=tuple(dict.fromkeys((*plain.unpriced, *upgrade.unpriced))),
         )
-        if isinstance(under, BodyLink):
-            under = replace(under, gated=True)  # the upgrade's condition
-        once, again = readings(upgrade)
+        better = upgrade
+        if isinstance(under, BodyLink) and isinstance(upgrade, BodyLink):
+            # both under the upgrade's condition, at the share it is counted at: an
+            # upgrade that makes as many tokens adds none (Scute Swarm)
+            under = replace(under, gated=True, asks=upgrade.asks)
+            rest_of = tuple(b for b in upgrade.branch if b.group != group)
+            better = replace(upgrade, branch=rest_of)
+        once, again = readings(better)
         once_plain, again_plain = readings(under)
         added = once - once_plain
         if again is not None and again_plain is not None:
@@ -6561,9 +6585,12 @@ def outcomes_chance(
 def _asked(branches: Iterable[Branch], board: Board) -> float:
     """The chance the condition of an outcome among ``branches`` holds: the board's
     count of the kind an "instead" asks its target to be where it has one (a +1/+1
-    counter: ``Board.with_counter``), else the one condition value."""
+    counter: ``Board.with_counter``; a colour, "if that creature is white":
+    ``Board.one_colour``), else the one condition value."""
     for one in branches:
-        counted = tuple(t for t in one.narrows if t.startswith("Counters:"))
+        counted = tuple(
+            t for t in one.narrows if t.startswith(("Counters:", "HasColor:"))
+        )
         if counted:
             return board.names(counted)
     return board.conditional

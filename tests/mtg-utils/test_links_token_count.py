@@ -415,8 +415,8 @@ def test_a_held_trigger_on_an_unrated_event_reads_its_stated_rate():
             "Skeletal Swarming",
             2.2897,
             4.5794,
-            3.8925,
-        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
+            2.9643,
+        ),  # repinned (wave1-mends): a creature died on .2946 of own turns, not .70
         # "{1}, {T}: Create a 1/1 white Soldier creature token. Create five of
         # those tokens instead if you control artifacts named Crown of Empires
         # and Scepter of Empires." (Throne of Empires, an artifact of mana
@@ -451,8 +451,10 @@ def test_an_instead_upgrade_on_a_repeating_maker(name, plain, upgrade, hand):
     ``impact.upgrade_worths`` over ``impact.body_readings``' one reading, so
     the add is read at its condition's value whole: plain + 0.70 x (upgrade
     - plain), each a link read every use with its condition taken off. L1l
-    deleted in the token count's slice 3."""
-    assert abs(hand - (plain + 0.70 * (upgrade - plain))) < TOLERANCE
+    deleted in the token count's slice 3. "If a creature died this turn" is counted
+    (``gates.died``)."""
+    held = 0.2946 if name == "Skeletal Swarming" else 0.70
+    assert abs(hand - (plain + held * (upgrade - plain))) < TOLERANCE
     got = impact.bodies(test_card(name), impact.COMMANDER)
     assert hand - TOLERANCE < got < hand + TOLERANCE
 

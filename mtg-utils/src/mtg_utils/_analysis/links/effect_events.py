@@ -40,7 +40,9 @@ from importlib.resources import files
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
+from mtg_utils._analysis.links import having
 from mtg_utils._analysis.links.boosts import (
+    CARD_WORDS,
     BoostLink,
     _condition,
     _condition_reads,
@@ -293,6 +295,9 @@ class EffectEventLink:
     #: firings the energy the card itself gives as it enters pays (CR 107.14), so that
     #: nothing happens; ``None`` where the line states no such price.
     paid_first: int | None = None
+    #: The count of the cards of a kind in your graveyard its one target is picked from
+    #: (``having.GRAVEYARD``), ``""`` for a kind narrowed or no file counts.
+    picked_from: str = ""
 
 
 #: The instructions that put or remove counters, and the counters read only where the
@@ -1131,6 +1136,15 @@ def _picks(node: object, name: str) -> str:
     return f"Creature & {kinds[0]}" if size else ""
 
 
+def _picked_from(node: object) -> str:
+    """:attr:`EffectEventLink.picked_from` of an instruction that makes a card in your
+    graveyard castable."""
+    target = getattr(node, "target", None)
+    kind = CARD_WORDS.get(tuple(sorted(filter_core_types(target))))
+    narrowed = set(_narrowing(target)) - {"Or"}
+    return f"{having.GRAVEYARD}yours:{kind}" if kind and not narrowed else ""
+
+
 def _base(tree: ConceptTree, index: int, unit: AbilityUnit) -> EffectEventLink:
     way = _unit_way(tree, unit)
     paid = ability_cost(getattr(way.ability, "cost", None)) if way.ability else None
@@ -1234,6 +1248,7 @@ def _unit_links(
                 count=count,
                 how_many=how_many,
                 waits=name == "CopySpell" and in_delayed_trigger(unit, node),
+                picked_from=_picked_from(node) if name == GRAVEYARD_CAST else "",
                 picky=(
                     picky := _picky(unit, node, name)
                     and not (name == TURNED and _brings_its_kind(tree))

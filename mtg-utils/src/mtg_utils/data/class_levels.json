@@ -1,0 +1,50 @@
+{
+ "meta": {
+  "what": "of the copies of a Class still on the battlefield at the end of own turn t, the share that stand at that level or a later one",
+  "at": "own turns so far with the lands for that level's price (less the Class's own cost on the turn it is cast), this one in; [0]: none yet; the last cell for every later turn",
+  "population": "the user's copies in strict Premier Draft games with one cast of that Class; own turns cast .. the game's last; no result read",
+  "sets": [
+   "AFR",
+   "BLB",
+   "TMT"
+  ],
+  "boards": {
+   "limited": "measured",
+   "brawl": "carried",
+   "commander": "carried"
+  },
+  "written_by": "impact/class-levels/make_data.py",
+  "sources": [
+   {
+    "path": "impact/class-levels/curve.txt",
+    "sha256": "f38d10add713eb0c42ddfc0b942bcad468e4d461cffa94f51f82543bd882cd45"
+   }
+  ]
+ },
+ "levels": {
+  "2": [
+   0.005,
+   0.37,
+   0.599,
+   0.735,
+   0.822,
+   0.88,
+   0.919,
+   0.944,
+   0.962,
+   0.98
+  ],
+  "3": [
+   0.003,
+   0.098,
+   0.247,
+   0.39,
+   0.517,
+   0.623,
+   0.708,
+   0.775,
+   0.826,
+   0.888
+  ]
+ }
+}

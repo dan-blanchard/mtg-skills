@@ -69,6 +69,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 #: What turns a card over, each a curve of ``data/back_faces.json``.
@@ -525,14 +527,36 @@ def turned(
         return how.nth.by(board, cast, turn)
     if _CURVES.get(how.kind, how.kind) != PAID:
         return _share(how.kind, turn - cast)
+    return since_paid(
+        how.mana,
+        lambda turns: _share(PAID, turns),
+        board,
+        range(cast + 1 if how.taps else cast, turn + 1),
+        lambda at: mana_value if at == cast else 0.0,
+        lambda at: (
+            1.0
+            if how.material is None
+            else material_chance(how.material, board, at) or 0.0
+        ),
+    )
+
+
+def since_paid(
+    price: int,
+    curve: Callable[[int], float],
+    board: Board,
+    turns: range,
+    less: Callable[[int], float],
+    ready: Callable[[int], float] = lambda _at: 1.0,
+) -> float:
+    """What ``curve`` says at the last of the own ``turns``, by how many of them had the
+    mana for ``price`` (the turn's own less ``less``), what else it needs ``ready``: a
+    copy enters the curve on the first turn it could pay."""
     out = before = 0.0
-    for at in range(cast + 1 if how.taps else cast, turn + 1):
-        mana = board.on_turn(board.your_mana, at) - (mana_value if at == cast else 0)
-        ready = bp.share_at_least(mana, how.mana)
-        if how.material is not None:
-            ready *= material_chance(how.material, board, at) or 0.0
-        fits = max(before, ready)
-        out += (fits - before) * _share(PAID, turn - at + 1)
+    for at in turns:
+        mana = board.on_turn(board.your_mana, at) - less(at)
+        fits = max(before, bp.share_at_least(mana, price) * ready(at))
+        out += (fits - before) * curve(turns[-1] - at + 1)
         before = fits
     return out
 

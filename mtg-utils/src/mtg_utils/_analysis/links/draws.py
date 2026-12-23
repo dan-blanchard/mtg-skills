@@ -133,6 +133,7 @@ from mtg_utils._card_ir.recovery import parked_discard
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.gates import Gate
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 #: Where the land a land returns to its player's hand comes from (:func:`_land_back`).
@@ -1004,6 +1005,11 @@ class DrawLink:
     #: ("For as long as that card remains exiled, its owner may play it": a
     #: ``GrantCastingPermission`` to the ``ObjectOwner``): taxed, not lost.
     owner_plays: bool = False
+    #: What its whole line waits for, by own turn (``gates.on``: set by the number).
+    waits_for: tuple[Gate, ...] = ()
+    #: Goes off once for each card you discard, whatever it is, on a card that has you
+    #: discard none itself (:func:`_on_your_discard`): that event is counted.
+    your_discard: bool = False
 
     @property
     def mana(self) -> int | None:
@@ -4667,6 +4673,24 @@ def _own_count(unit: AbilityUnit, link: DrawLink) -> DrawLink:
     return link
 
 
+def _on_your_discard(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether a trigger goes off for each card you discard, of any kind ("Whenever you
+    discard a card": Moonstone), and nothing on the card discards one: a card with its
+    own (Inti) goes off more often than the counted event says."""
+    return (
+        unit.origin == "trigger"
+        and getattr(unit.node, "mode", None) == "Discarded"
+        and tag_of(getattr(unit.node, "valid_target", None)) == "Controller"
+        and list_field(getattr(unit.node, "valid_card", None), "type_filters")
+        == ["Card"]
+        and not any(
+            tag_of(inner) in ("Discard", "DiscardCard")
+            for other in tree.units
+            for inner in iter_typed_nodes(other.node)
+        )
+    )
+
+
 def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
     """Every unit's links, the statics', the keywords'; then each link's
     filters, its ability key and the conservative rule's words. A trigger on
@@ -4697,6 +4721,7 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
         facts = {
             k: v for k, v in unit_use_facts(tree, unit).items() if k in _USE_FIELDS
         }
+        facts["your_discard"] = _on_your_discard(tree, unit)
         spell = unit.origin == "ability" and unit.kind == "Spell"
         once = is_self_cast_trigger(unit)
         seen: list[legacy.DrawRead] = []

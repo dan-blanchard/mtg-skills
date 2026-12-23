@@ -73,21 +73,22 @@ def test_a_card_that_brings_its_own_aura_counts_it() -> None:
 
 
 def test_tapped_creatures_are_your_attackers_of_the_turn() -> None:
-    # by review's hand reading: Augusta 1.32 (# from the code)
+    # Augusta 1.32 on the turns with an attack; x the .39 to .59 of turns that have one
+    # (wave1-mends)
     got = bi.boosted(
         test_card("Plargg, Dean of Chaos // Augusta, Dean of Order"), LIMITED
     )
     tapped, untapped = (p.value for p in got.parts if p.value)
-    assert tapped == pytest.approx(1.32, abs=0.1)
+    assert tapped == pytest.approx(0.735, abs=0.06)
     # her other line, "untapped creatures ... +0/+1", at the rest of them: read since
     # packet-boosts-1 (row R2B.G4)
     assert got.yours == pytest.approx(tapped + untapped, rel=1e-9)
-    assert 0 < untapped < tapped
+    assert 0 < tapped < untapped
 
 
 def test_attacking_and_tapped_narrowings_read_the_attackers() -> None:
     got = bi.boosted(test_card("Saryth, the Viper's Fang"), LIMITED).yours
-    assert got == pytest.approx(1.94, abs=0.1)
+    assert got == pytest.approx(1.09, abs=0.08)
 
 
 def test_the_rows_of_an_unlock_and_a_chosen_colour_are_on_their_parts() -> None:

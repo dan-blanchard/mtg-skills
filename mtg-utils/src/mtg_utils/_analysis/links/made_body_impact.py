@@ -53,9 +53,9 @@ from typing import TYPE_CHECKING, Any, cast
 from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
-from mtg_utils._analysis.links import having, how_many
+from mtg_utils._analysis.links import gates, having, how_many
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links.arrivals_impact import _by_level, arrival_rows, stock
+from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
 from mtg_utils._analysis.links.bodies import (
     AMASS,
     ANIMATED,
@@ -89,7 +89,6 @@ if TYPE_CHECKING:
 
     from mtg_utils._analysis.links.boost_impact import When
     from mtg_utils._analysis.links.boosts import BoostLink
-    from mtg_utils._analysis.links.enters import EnterLink
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
 
@@ -350,9 +349,18 @@ def use_profile(
     read = reading(cast("LifeLink", _use_of(link)), card, board)
     profile = uses(read, printed_value(card), board, stays_as(card))
     if link.class_level:
-        # the one reading of a level (``arrivals_impact._by_level``)
-        profile = _by_level(cast("EnterLink", link), profile, board)
+        # the one reading of a level: the turns the Class stands at it (``gates``)
+        there = gates.when(
+            gates.level_gate(card, link.class_level),
+            printed_value(card),
+            board,
+            stays_as(card),
+        )
+        profile = tuple((turn, n * there(turn)) for turn, n in profile)
     profile = _with_its_own(card, link, board, profile)
+    for gate in link.waits_for:
+        there = gates.when(gate, printed_value(card), board, stays_as(card))
+        profile = tuple((turn, n * there(turn)) for turn, n in profile)
     return (
         _with_what_it_asks(card, link, board, profile),
         not read.repeatable or bool(held_back(read, board)),

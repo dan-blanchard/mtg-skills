@@ -833,6 +833,7 @@ def test_the_link_families_read_the_record():
         "_analysis/links/deaths.py",
         "_analysis/links/draws.py",
         "_analysis/links/enters.py",
+        "_analysis/links/gates.py",  # what a line waits for: a death, a level
         "_analysis/links/graveyard_moves.py",
         "_analysis/links/legacy.py",
         "_analysis/links/life.py",
@@ -859,6 +860,8 @@ def test_the_link_families_read_the_record():
             "boosts",
             # a reader too, reached since the token count asks how many of a kind
             "taps",
+            # what a line waits for, asked by every number (wave1-mends)
+            "gates",
         )
     }
 

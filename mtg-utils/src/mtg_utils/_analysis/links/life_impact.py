@@ -82,7 +82,7 @@ from typing import Any, NamedTuple
 
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.costs import X_COST_VALUE
-from mtg_utils._analysis.links import at_once, having, how_many, quick_pass
+from mtg_utils._analysis.links import at_once, gates, having, how_many, quick_pass
 from mtg_utils._analysis.links.bodies import BodyLink, body_links, token_makers
 from mtg_utils._analysis.links.deaths import (
     EXERTED,
@@ -548,6 +548,7 @@ def _step_rate(link: LifeLink, board: Board) -> float:
     )
 
 
+@gates.gated(held_back)
 def uses(
     link: LifeLink,
     mana_value: float,
@@ -753,6 +754,7 @@ def reading(link: LifeLink, card: dict, board: Board) -> LifeLink:
     """The reading of ``link`` the number counts: counting once is a ceiling
     on what it reads repeating at its own rate (the owner's ruling of
     2026-12-02, ``impact.count_once_ceiling``: the reading with fewer uses)."""
+    link = gates.on(link, card)
     again = _at_its_rate(link, board, stays_as(card))
     return count_once_ceiling(
         link, again, lambda one: _uses_over_a_game(one, card, board)

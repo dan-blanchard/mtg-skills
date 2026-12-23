@@ -11,12 +11,12 @@ the token count does not read yet back to none). Facts, never a verdict.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import card_read, of_part
-from mtg_utils._analysis.links import boosts, how_many, legacy, terms
+from mtg_utils._analysis.links import boosts, gates, how_many, legacy, terms
 from mtg_utils._analysis.links.choices import Option, counters_or_body, option_of
 from mtg_utils._analysis.links.countering import EFFECT_READS as COUNTER_EFFECTS
 from mtg_utils._analysis.links.deaths import (
@@ -46,6 +46,7 @@ from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.supplies import add_spends, fewer_uses
 from mtg_utils._analysis.links.token_counts import (
     ANY_DISCARDED,
+    ARTIFACT_GONE,
     ATTACKED,
     COUNTED_AT_THE_END,
     DISCARDED,
@@ -62,6 +63,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_is_delayed,
     effect_wrapper_field,
     filter_controller,
+    filter_core_types,
     filter_named_zones,
     filter_predicates,
     filter_subtypes,
@@ -72,10 +74,12 @@ from mtg_utils._card_ir.crosswalk.reads import (
     list_field,
     opponents_carry_out,
     replacement_event_tag,
+    revealed_card_types,
     scope_of,
     tag_of,
     token_creator_side,
     trigger_constraint_tag,
+    trigger_def_event,
     triggers_once_an_object,
     unit_repeats,
     waits_for_a_nth_counter,
@@ -89,6 +93,16 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.links.supplies import Uses
     from mtg_utils._card_ir.crosswalk import AbilityUnit, ConceptTree
     from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
+
+
+class PricedEvent(NamedTuple):
+    """An event a file counts (``data/event_rates.json``: ``row``), ``anyones`` where
+    either player's count, ``of_a_kind`` where only a card of a kind does ("whenever you
+    discard a creature card")."""
+
+    row: str
+    anyones: bool = False
+    of_a_kind: bool = False
 
 
 @dataclass(frozen=True)
@@ -296,6 +310,9 @@ class BodyLink:
     #: condition (an event the board has no rate for, the card's own limits, a
     #: delivery with no rate) are not read: the owner's ruling of 2026-12-08.
     unpriced: tuple[str, ...] = ()
+    #: What a trigger with a price waits for, where a file counts that event
+    #: (:func:`_priced_event`): read at its count, never at the stated event rate.
+    priced_event: PricedEvent | None = None
 
 
 def _record_facts(
@@ -368,7 +385,7 @@ def _timing_words(
                 tag_of(getattr(leaves[0], "player", None)) == "TriggeringPlayer"
             )
             on_turns = "their" if theirs else "other"
-        elif terms.condition_leaf(cond) not in boosts._PAID_THEN:  # noqa: SLF001
+        elif terms.condition_leaf(cond) not in boosts.PAID_THEN:
             other = True
     return other or not (price or timed), on_turns
 
@@ -536,6 +553,26 @@ def token_makers(
         node
         for _cnode, node in instructions(unit.effects)
         if makes_creature_tokens(tree, unit, node)
+        or _copies_its_own_token(tree, unit, node)
+    )
+
+
+def _copies_its_own_token(
+    tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode
+) -> bool:
+    """Whether a Saga's chapter copies "target token you control" after an earlier one
+    made a creature token (Three Blind Mice): that token is there to copy."""
+    target = getattr(node, "target", None)
+    return (
+        tag_of(node) == "CopyTokenOf"
+        and "Saga" in tree.card_subtypes
+        and filter_predicates(target) == ("Token",)
+        and not filter_core_types(target)
+        and any(
+            other is not unit and makes_creature_tokens(tree, other, one)
+            for other in tree.units[: tree.units.index(unit)]
+            for _cnode, one in instructions(other.effects)
+        )
     )
 
 
@@ -578,6 +615,7 @@ def links_of(
                     gains = "" if later else boosts.gained_row(unit)
                     later = later or boosts.entered_row(unit) or gains
             facts = _record_facts(tree, unit, node)
+            facts["branch"] = _asked_arms(unit, node, facts["branch"])
             # an activation cost's creatures beside those the record says it
             # gives up as it resolves, as the removal and card-draw links
             # add them (``draws._tree_links``)
@@ -673,10 +711,43 @@ def links_of(
                 later_event=later,
                 gated=gated,
                 on_turns=on_turns,
+                priced_event=_priced_event(tree, unit) if price and not later else None,
                 **facts,
             )
             out.append((index, node, link))
     return tuple(out)
+
+
+def _asked_arms(
+    unit: AbilityUnit, node: object, branch: Iterable[Branch]
+) -> tuple[Branch, ...]:
+    """``branch`` with what "If it's a land card, create ... Otherwise, ..." asks the
+    card it looked at: the two arms share that one card, as the "otherwise" arm's
+    draw reads it (``draws._steps``)."""
+    asks = revealed_card_types(effect_wrapper_field(unit.node, node, "condition"))
+    return tuple(
+        arm._replace(asks=asks) if asks and arm.arm == "taken" else arm
+        for arm in branch
+    )
+
+
+def _priced_event(tree: ConceptTree, unit: AbilityUnit) -> PricedEvent | None:
+    """The counted event a trigger waits for: your discards, or an artifact put into a
+    graveyard from the battlefield, any player's too; ``None`` for any other."""
+    if unit.origin != "trigger":
+        return None
+    facts = boosts._event_facts(tree, unit)  # noqa: SLF001
+    if facts["event_row"] == DISCARDED:
+        return PricedEvent(DISCARDED, of_a_kind=bool(facts["event_narrowed"]))
+    watched = getattr(unit.node, "valid_card", None)
+    if (
+        trigger_def_event(cast("Any", unit.node)) == "dies"
+        and tuple(filter_core_types(watched)) == ("Artifact",)
+        and not filter_predicates(watched)
+    ):
+        whose = getattr(watched, "controller", None)
+        return PricedEvent(ARTIFACT_GONE, anyones=whose is None)
+    return None
 
 
 def _own_copies(qty: object, name: str) -> bool:
@@ -723,6 +794,9 @@ def _gate_asks(unit: AbilityUnit, node: object) -> tuple[str, int, bool] | None:
     ``boosts.asked`` reads (what you have, a kind that entered, life gained)."""
     for cond in (*boosts._conditions(unit, node), *_limits(unit)):  # noqa: SLF001
         if cond is None or cond is MISSING:
+            continue
+        if terms.condition_leaf(cond) in boosts.PAID_THEN:
+            # "you may pay {1}. If you do": what the line before it waits for
             continue
         return _event_asked(cond) or boosts.asked(cond)
     return None
@@ -971,6 +1045,8 @@ class MadeBodyLink:
     #: A text of the card makes an artifact token, one of the artifacts its own
     #: condition asks for (``use.asks``).
     makes_artifact: bool = False
+    #: What its whole line waits for, by own turn (``gates``).
+    waits_for: tuple[gates.Gate, ...] = ()
 
 
 def card_made_body_links(card: dict) -> tuple[MadeBodyLink, ...]:
@@ -1080,6 +1156,8 @@ def made_body_links(
                     ),
                     "",
                 )
+            use = _use(tree, index, unit, facts, back_face=back_face)
+            found = _died_first(unit, node, use)
             out.append(
                 MadeBodyLink(
                     card=tree.name,
@@ -1111,11 +1189,12 @@ def made_body_links(
                         - {"Battlefield"}
                         for c in chosen
                     ),
-                    conditional=bool(facts["conditional"]),
+                    conditional=bool(facts["conditional"]) and not found,
+                    waits_for=found,
                     cast_elsewhere=bool(facts["cast_elsewhere"]),
                     opponent_decides=bool(facts["opponent_decides"]),
                     branch=tuple(facts["branch"]),
-                    use=_use(tree, index, unit, facts, back_face=back_face),
+                    use=use,
                 )
             )
     return tuple(out)
@@ -1194,6 +1273,16 @@ def _later(unit: AbilityUnit, node: TypedMirrorNode) -> bool:
     return effect_is_delayed(unit.node, node) and not waits_on_the_named_death(
         unit.node, node
     )
+
+
+def _died_first(
+    unit: AbilityUnit, node: object, use: boosts.BoostLink
+) -> tuple[gates.Gate, ...]:
+    """That a creature died this turn, where the line waits for it (``gates.died``)."""
+    asked = _gate_asks(unit, node)
+    if asked is None or asked[0] not in gates.DIED:
+        return ()
+    return (gates.Gate(asked[0], asked[1], when=gates.moment(use)),)
 
 
 def _use(
@@ -1713,6 +1802,7 @@ def _counted_bodies(
         counted = not token and fixed is None
         counts, times = _counters_by(node) if counted else ("", 1)
         use = _use(tree, index, unit, facts, back_face=back_face)
+        found = _died_first(unit, node, use)
         named = getattr(node, "count", None) if token else getattr(repeat, "qty", None)
         whose = (_token_whose if token else _keyword_whose)(tree, unit, node)
         base = None if None in size else sum(cast("tuple[int, ...]", size))
@@ -1745,7 +1835,8 @@ def _counted_bodies(
                 turned=tag == "Incubate" and _turns_it(tree, unit, node),
                 own_power=not token and _own_power(node),
                 fly=next((f for f in FLIES if f in words), NEITHER),
-                conditional=bool(facts["conditional"]),
+                conditional=bool(facts["conditional"]) and not found,
+                waits_for=found,
                 cast_elsewhere=bool(facts["cast_elsewhere"]),
                 opponent_decides=bool(facts["opponent_decides"]),
                 branch=tuple(facts["branch"]),

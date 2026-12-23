@@ -20,7 +20,7 @@ from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.token_body_impact import token_bodies
 
-DIGEST = "5923b7ce0c6ab6f572e85bd9716f55b3d1f6f15ea9fa41d0afd6a41df550e178"
+DIGEST = "b70400854fee2136efe8669335d18a1267f211203ddf40a5db72f0c95df3d393"
 
 
 def _counted(name: str):

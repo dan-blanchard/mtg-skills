@@ -51,8 +51,9 @@ def _tenth(value: float) -> tuple[float, float]:
         ("Seed Guardian", "body", 3.54),
         # .440 deaths x a small flier's 8.3
         ("Unwilling Vessel", "body", 3.65),
-        # one end step at .7 x .789 cast x a small body's 7.2
-        ("Death-Priest of Myrkul", "body", 4.00),
+        # 1.93 end steps x .28 that a creature died x 6.2 a token, later ones worth less
+        # (wave1-mends; one end step at .7 x 7.2 before)
+        ("Death-Priest of Myrkul", "body", 3.35),
         # .744 attacks x half a round of a 2/2
         ("Kavaron Harrier", "body", 1.21),
         # a 0/0 with six counters is a 6/6: .738 x 15.9
@@ -128,7 +129,12 @@ def test_a_trigger_on_itself_or_another_reads_its_own_arrival() -> None:
 
 
 @pytest.mark.parametrize(
-    ("name", "by_hand"), [("Barad-dûr", 2.64), ("Progenitor Exarch", 12.98)]
+    ("name", "by_hand"),
+    [
+        # 2.64 at .7; a creature died on .43 to .52 of rounds (wave1-mends)
+        ("Barad-dûr", 1.9),
+        ("Progenitor Exarch", 12.98),
+    ],
 )
 def test_an_x_off_the_mana_stands_above_the_hand_figure(
     name: str, by_hand: float

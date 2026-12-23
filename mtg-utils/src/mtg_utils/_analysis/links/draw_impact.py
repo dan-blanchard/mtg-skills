@@ -61,7 +61,7 @@ from math import prod
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.costs import X_COST_VALUE
-from mtg_utils._analysis.links import at_once, having, how_many
+from mtg_utils._analysis.links import at_once, gates, having, how_many
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import quick_pass as qp
@@ -953,12 +953,21 @@ def _made(link: DrawLink, card: dict, board: Board, turn: int) -> float | None:
     return None if held is None else 1 - held
 
 
+def _by_your_discards(link: DrawLink) -> bool:
+    """Whether a link goes off at your counted discards: nothing but that event is
+    unpriced on it."""
+    return link.your_discard and link.repeatable and not link.conditional
+
+
 def _met(link: DrawLink, card: dict, board: Board, turn: int, note: Note) -> float:
     """Row R2.4: how often the one condition of a gain that asks several of a kind is
     met on own turn ``turn``: its counted chance, else the one condition value once
     for each asked (G3 of the plan's words: three Lessons, the value cubed); 1 for
     any other link, whose condition :func:`delivered_share` reads, and for the other
-    arm of the two."""
+    arm of the two. A link read at your discards: the counted discards of that round
+    (``event_rates.json``), a rate and no chance."""
+    if _by_your_discards(link) and link.delivery == "triggered:phase":
+        return having.a_round("discarded", turn)
     if link.threshold is None or (link.branch and taken(link.branch) is None):
         return 1.0
     held = _held(link.threshold, link, card, board, turn)
@@ -1079,6 +1088,7 @@ def _repeats(link: DrawLink, board: Board, stays: Stays) -> bool:
     )
 
 
+@gates.gated(held_back)
 def uses(
     link: DrawLink,
     mana_value: float,
@@ -1287,6 +1297,7 @@ def _ceilinged(
 ) -> Cards:
     """:func:`link_draws` for one route of the link: counting once a ceiling
     on what it reads repeating at its own rate."""
+    link = gates.on(link, card)
     once = _over_a_game(link, card, board, deck=deck, note=note)
     repeating = _at_its_rate(link, board, stays_as(card))
     # counting once is a ceiling (the owner's ruling of 2026-12-02): the
@@ -1428,6 +1439,7 @@ def card_use_turns(
     """When the number uses ``link`` over a game, ``(own turn, uses)`` per seen copy, on
     the reading the count-once ceiling takes (:func:`_ceilinged`), before the wait a
     summoning-sick use takes (``impact.wait_routes``)."""
+    link = gates.on(link, card)
     read = count_once_ceiling(
         link,
         _at_its_rate(link, board, stays_as(card)),
@@ -1444,6 +1456,11 @@ def _at_its_rate(link: DrawLink, board: Board, stays: Stays) -> DrawLink | None:
     card's leaving)."""
     if link.back_face or on_its_leaving(link, stays):
         return None
+    if _by_your_discards(link):
+        # each of your turns out, at the discards that round brings (:func:`_met`)
+        return replace(
+            link, delivery="triggered:phase", step="End", turns="", unpriced=()
+        )
     return repeat_reading(
         link,
         held_back(link, board),

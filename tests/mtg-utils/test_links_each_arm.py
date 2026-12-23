@@ -137,11 +137,13 @@ def test_a_search_arm_reads_on_commander(name, expected):
         # "-4/-1 ... If that creature is white, it gets -4/-4 ... instead":
         # -4/-1 0.496, -4/-4 alone 0.758, 0.70 x 0.758 = 0.530, + 0.30 x (before the hold's level; repinned after slice H)
         # 0.496 = 0.679 (before the hold's level; repinned after slice H)
+        # At a colour's share, .22, not the value (wave1-mends): the two alone are .419
+        # and .640 at the hold's level: .78 x .419 + .22 x .640 = .4676.
         (
             "Ray of Enfeeblement",
             "commander",
             "theirs",
-            0.5736,
+            0.4676,
         ),  # repinned: hold's level (slice H)
         # "target creature an opponent controls gets -1/-1 ... If a creature
         # died this turn, that creature gets -13/-13 ... instead": 0.498,

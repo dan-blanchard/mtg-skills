@@ -44,6 +44,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import (
+    gates,
     grown,
     having,
     how_many,
@@ -910,7 +911,7 @@ def _count_key(q: object) -> tuple[str, int]:
     return key, times if key else 0
 
 
-_CARD_WORDS = {
+CARD_WORDS = {
     ("Permanent",): "permanent",
     ("Land",): "land",
     ("Instant", "Sorcery"): "spells",
@@ -930,7 +931,7 @@ def buried_kind(qty: object) -> str:
     if tag_of(q) == "ZoneCardCount" and q.zone == "Graveyard":
         whose = _WHOSE.get(tag_of(q.scope) or str(q.scope))
         words = tuple(str(getattr(t, "inner", t)) for t in q.card_types)
-        kind = _CARD_WORDS.get(tuple(sorted(words)))
+        kind = CARD_WORDS.get(tuple(sorted(words)))
         if whose and kind and (whose, kind) != ("yours", "creature"):
             return f"{having.GRAVEYARD}{whose}:{kind}"
     if tag_of(q) == "PlayerCount" and tag_of(q.filter) == "PlayerAttribute":
@@ -1795,14 +1796,14 @@ _PRICE_KINDS: Mapping[str, str] = {
 
 def price_of(unit: AbilityUnit, node: object) -> str:
     """:attr:`BoostLink.price` of the instruction ``node``: it sits under a wrapper
-    that asks whether you paid (:data:`_PAID_THEN`), in a trigger whose payment is a
+    that asks whether you paid (:data:`PAID_THEN`), in a trigger whose payment is a
     ``PayCost``'s cost leaves or an optional discard or sacrifice."""
     if unit.origin != "trigger":
         return ""
     nodes = tuple(iter_typed_nodes(unit.node))
     paid_first = any(
         (cond := getattr(wrap, "condition", None)) not in (None, MISSING)
-        and terms.condition_leaf(cond) in _PAID_THEN
+        and terms.condition_leaf(cond) in PAID_THEN
         and any(inside is node for inside in iter_typed_nodes(wrap))
         for wrap in nodes
     )
@@ -1977,6 +1978,9 @@ def asked(cond: object) -> tuple[str, int, bool] | None:
             key = how_many.key_of(qty)
             # "if an opponent lost life this turn": counted by turn (board_counts)
             return (key, at_least, False) if key == how_many.THEIR_LOSS else None
+        if at_least and how_many.key_of(qty) in (how_many.DIED, how_many.DIED_ANY):
+            # "if a creature died this turn": counted by turn (``gates.died``)
+            return (how_many.key_of(qty), at_least, False)
         if at_least and (buried := buried_kind(qty)):
             return (buried, at_least, False)
         if tag_of(qty) != "ObjectCount" or getattr(leaf, "comparator", "") != "GE":
@@ -2041,6 +2045,8 @@ def _turn_asks(cond: object) -> tuple[str, int, bool] | None:
         return rare
     if tag_of(cond) == "HasEnduringStory":
         return (STORIED, _STORY, False)
+    if tag_of(cond) == gates.LEVEL_LEAF:
+        return (gates.LEVEL, cast("Any", cond).level, False)
     if tag_of(cond) == "HasMaxSpeed":
         return (MAX_SPEED, _SPEED_RAISES, False)
     qty = getattr(getattr(cond, "lhs", None), "qty", None)
@@ -2059,6 +2065,14 @@ def _turn_asks(cond: object) -> tuple[str, int, bool] | None:
         kinds_on = filter_subtypes(filt)
         if getattr(cond, "comparator", "") == "GE" and least > 1 and len(kinds_on) == 1:
             return (f"Subtype:{next(iter(kinds_on))}", least - 1, True)
+    if (
+        tag_of(qty) == "CountersOn"
+        and tag_of(getattr(qty, "scope", None)) == "Recipient"
+        and getattr(cond, "comparator", "") == "GE"
+        and fixed_count(getattr(cond, "rhs", None)) == 1
+    ):
+        # "if it has a counter on it"
+        return (how_many.ON_IT, 1, False)
     kinds = {t for arm in _arms(filt) for t in filter_core_types(arm)}
     if (
         tag_of(qty) == "SpellsCast"
@@ -2209,7 +2223,7 @@ def _removed_to_do_it(tree: ConceptTree, unit: AbilityUnit) -> Uses | None:
     nodes = tuple(iter_typed_nodes(unit.node))
     then = any(
         (cond := getattr(n, "condition", None)) not in (None, MISSING)
-        and terms.condition_leaf(cond) in _PAID_THEN
+        and terms.condition_leaf(cond) in PAID_THEN
         for n in nodes
     )
     paid = [
@@ -3349,7 +3363,7 @@ SETS_BASE: frozenset[str] = frozenset({"SetPower", "SetToughness", "SetPowerToug
 
 
 #: The conditions phase gives "you may pay ... If you do" and "When you do".
-_PAID_THEN: frozenset[str] = frozenset(
+PAID_THEN: frozenset[str] = frozenset(
     {"EffectOutcome[OptionalEffectPerformed]", "WhenYouDo"}
 )
 
@@ -3357,7 +3371,7 @@ _PAID_THEN: frozenset[str] = frozenset(
 def _paid_as_counted(link: BoostLink) -> BoostLink:
     """A link whose trigger's energy is counted has no "If you do" left to weigh: the
     count holds only the uses that were paid (CR 118.12). Another condition stays."""
-    if not link.energy or link.condition not in _PAID_THEN:
+    if not link.energy or link.condition not in PAID_THEN:
         return link
     paid = Refill(each=1, counted=link.energy)
     return replace(link, conditional=False, condition="", counter_uses=paid)

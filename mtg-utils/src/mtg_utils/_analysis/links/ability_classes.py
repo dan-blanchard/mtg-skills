@@ -409,6 +409,8 @@ class LearnedKind:
     reads: tuple[str, ...] = ()
     #: the kind is a text handed out: it answers that text's one effect
     hands_out: bool = False
+    #: the share of its turns it holds where it is laid on ONE creature (an Aura's)
+    on_its_host: float = 1.0
 
 
 MISSING_COST = "the extra cost"
@@ -507,6 +509,7 @@ LEARNED: dict[str, LearnedKind] = {
         row["measure"],
         tuple(row.get("reads", ())),
         bool(row.get("hands_out")),
+        row.get("on_its_host", 1.0),
     )
     for key, row in learned_table()["kinds"].items()
 }

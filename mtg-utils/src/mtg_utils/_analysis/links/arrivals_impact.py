@@ -106,7 +106,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import card_kinds as ck
-from mtg_utils._analysis.links import having
+from mtg_utils._analysis.links import gates, having
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.enters import OWNER_UNREAD as UNREAD_OWNER
 from mtg_utils._analysis.links.enters import PERMANENT, EnterLink, card_enter_links
@@ -759,28 +759,17 @@ def use_plan(link: EnterLink, card: dict, board: Board) -> _Repeat:
     )
     side = _YOURS if each_player_puts(link) else _ZONE_SIDES[link.zone_whose]
     if link.class_level:
-        profile = _by_level(link, profile, board)
+        profile = gates.gained(
+            gates.level_gate(card, link.class_level),
+            printed_value(card),
+            board,
+            stays_as(card),
+        )
     # the reading the ceiling took counts once where the conservative rule
     # still holds it back (``life_impact.uses``)
     once = bool(held_back(_as_life(read), board))
     return _Repeat(
         read, once, profile, tuple(dict.fromkeys(noted)), side, _moment(link)
-    )
-
-
-def _by_level(
-    link: EnterLink, profile: tuple[tuple[int, float], ...], board: Board
-) -> tuple[tuple[int, float], ...]:
-    """Row R2N.G9.c1: a Class's level after its first is bought, one at a time, on a
-    later turn (CR 717.2a): a turn later for each, at the condition value for each (its
-    mana, nobody counts how often it is paid), in the games that last that long."""
-    steps = link.class_level - 1
-    paid = board.conditional**steps * qp.factor(qp.row(LEVEL_ROW))
-    last = len(board.reaches) - 1
-    return tuple(
-        (turn + steps, count * paid * board.reaches[turn + steps] / board.reaches[turn])
-        for turn, count in profile
-        if turn + steps <= last
     )
 
 

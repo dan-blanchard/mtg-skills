@@ -96,9 +96,9 @@ def test_whose_graveyard_a_card_comes_from(
 
 
 def test_that_many_cards_milled_are_one_a_use() -> None:
-    # .5 events a turn x .95 x 1.48 to 2.27 turns out, for you and for an opponent
+    # 2.27 turns out x about 1.7 life lost a turn, as many cards (wave1-mends)
     lake = cards_milled(test_card("The Master of Lake-town"), LIMITED)
-    assert 0.7 <= lake.theirs <= 1.08
+    assert 3.4 <= lake.theirs <= 4.2
     assert lake.yours == pytest.approx(lake.theirs)
     pakku = cards_milled(test_card("Master Pakku"), LIMITED)
     assert 0.8 <= pakku.theirs <= 1.0
@@ -168,7 +168,8 @@ def test_five_colours_are_no_five_mana() -> None:
         ("Abstruse Appropriation", 0.47, 0.58),
         # a creature of yours that leaves and comes back is no card gained
         ("Norin, Swift Survivalist", 0.0, 0.0),
-        ("Moonstone, Harsh Mistress", 0.5, 0.63),
+        # 1.93 turns out x .055 of your discards a turn x .8 played (wave1-mends)
+        ("Moonstone, Harsh Mistress", 0.076, 0.094),
         # .781 x .95 x .75 x .7 for the gift it asks = .390
         ("Cruelclaw's Heist", 0.35, 0.43),
         # its owner may cast it, not you

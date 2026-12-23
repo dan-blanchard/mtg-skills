@@ -152,9 +152,13 @@ def test_a_token_you_may_not_have_is_no_certain_loss():
     gaius = _own_losses("Gaius van Baelsar")
     assert 0.9 * 0.27 <= gaius[("Token",)] <= 1.1 * 0.27
     assert gaius[("NonToken",)] > 0.7
-    # any token at the condition value, as the exile it buys: .87 x .7
+    # any token: a creature's (.10 .19 .27 .31 on turns 2 to 5) or one counted
+    # noncreature kind's beside it (0 .12 .14 .15): .34 of the turns a two-drop comes,
+    # x .87 cast; the exile it buys is bought as often
     shirriff = _own_losses("Shire Shirriff")
-    assert 0.9 * 0.61 <= shirriff[("Token",)] <= 1.1 * 0.61
+    assert 0.9 * 0.295 <= shirriff[("Token",)] <= 1.1 * 0.295
+    theirs = impact(test_card("Shire Shirriff"), LIMITED, "theirs")[0]
+    assert 0.9 * 0.183 <= theirs <= 1.1 * 0.183
 
 
 def test_what_a_price_paid_as_it_resolves_buys_is_read_beside_it():

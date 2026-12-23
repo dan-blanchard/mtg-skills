@@ -1407,11 +1407,12 @@ def _unit_boost(
                 link, card, board, lifted=True, alone=alone, level=level, when=on
             )
 
-        read, there = lifted_on(None), bi.holding(link, card, board)
+        # ``when``: the share of a counted amount's level this is read for
+        read, there = lifted_on(when), bi.holding(link, card, board)
         if there is not None and read.word == bi.NO_CROSSING and not link.base_set:
             return read
         if there is not None and read.value:
-            return bi.on_its_turns(read, lifted_on(there))
+            return bi.on_its_turns(read, lifted_on(bi.both(when, there)))
     if word == CONDITIONAL and not lifted:
         read = link_ability_boost(
             link, card, board, lifted=True, alone=alone, level=level, when=when

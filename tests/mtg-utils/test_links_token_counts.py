@@ -145,7 +145,9 @@ def test_an_instead_reads_the_same_in_the_count_and_in_the_points():
     """An "instead" compares two arms on the same uses: neither is held to one firing
     (Skeletal Swarming's plain Skeletons were, in the points alone: 16.7)."""
     card = test_card("Skeletal Swarming")
-    assert token_bodies(card, LIMITED).body == pytest.approx(13.55, rel=0.01)
+    # repinned (wave1-mends): the second Skeleton at .30 of end steps, not .7: 1.774
+    # end steps x 1.3 x 4.47 points a Skeleton (the one plain Skeleton 7.93)
+    assert token_bodies(card, LIMITED).body == pytest.approx(10.29, rel=0.01)
 
 
 @pytest.mark.parametrize("name", ["Hangarback Walker", "Hooded Hydra"])
@@ -336,8 +338,10 @@ def test_a_later_event_no_file_counts_is_a_condition():
     [
         # one firing: .7 x the share of seen copies cast (data/arrival.json), never
         # above the repeating reading (Fathom Fleet Captain, on an attack)
-        ("Liliana's Devotee", (0.58, 0.59), (0.455, 0.462)),
-        ("Death-Priest of Myrkul", (0.547, 0.557), (0.400, 0.410)),
+        # repinned (wave1-mends): "if a creature died this turn" counted: 2.27 / 1.93
+        # end steps out x .26 / .28; the price not weighed beside it (HIGH)
+        ("Liliana's Devotee", (0.58, 0.593), (0.52, 0.536)),
+        ("Death-Priest of Myrkul", (0.531, 0.543), (0.47, 0.482)),
         ("Tivash, Gloom Summoner", (0.506, 0.516), (0.353, 0.363)),
         ("Fathom Fleet Captain", (0.40, 0.43), (0.38, 0.41)),
         ("Inalla, Archmage Ritualist", (0.506, 0.516), (0.353, 0.363)),

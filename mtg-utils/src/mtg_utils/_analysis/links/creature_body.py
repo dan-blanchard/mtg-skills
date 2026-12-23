@@ -48,8 +48,13 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import having, how_many, star_sizes
-from mtg_utils._analysis.links import having, how_many, own_limits, own_sizes
+from mtg_utils._analysis.links import (
+    having,
+    how_many,
+    own_limits,
+    own_sizes,
+    star_sizes,
+)
 from mtg_utils._analysis.links.boosts import buried_kind
 from mtg_utils._analysis.links.deaths import DeathLink, leave_links, needs_its_attack
 from mtg_utils._analysis.links.mana import _counts

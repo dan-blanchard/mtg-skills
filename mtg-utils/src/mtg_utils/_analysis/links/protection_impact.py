@@ -156,6 +156,7 @@ from mtg_utils._analysis.links.boosts import link_word as boost_word
 from mtg_utils._analysis.links.cost_impact import (
     OPPONENTS_CARRIED,
     THEIRS_FLOOR,
+    own_cast_rates_input,
 )
 from mtg_utils._analysis.links.cost_impact import _measured as _cast_rates
 from mtg_utils._analysis.links.creature_body import card_body
@@ -1477,6 +1478,29 @@ def _protected_self(
     return bp.on_its_body(own, card)
 
 
+def _turn_it_entered(card: dict) -> Callable[[int], float]:
+    """How much of the round the rest of the turn it entered holds. Cast on your own
+    turn, the share of the round's opposing instants and sorceries that fall there; with
+    flash it comes on theirs, half a round, as a save its arrival brings."""
+    from mtg_utils._analysis.links.ability_boost_impact import ability_boost_rates
+
+    if "Flash" in (card.get("keywords") or ()):
+        half = ability_boost_rates()["read"]["half_round"]["turn"]["own"]
+        return lambda _turn: half
+
+    def share(turn: int) -> float:
+        yours, theirs = (
+            float(by[min(turn, len(by)) - 1])
+            for by in (
+                own_cast_rates_input()["theirs"][window]["instant_sorcery"]["mean"]
+                for window in ("other", "own")
+            )
+        )
+        return yours / (yours + theirs)
+
+    return share
+
+
 def _self_reading(
     card: dict, board: Board, links: Sequence[ProtectionLink], share: float = 1.0
 ) -> _Grant:
@@ -1489,11 +1513,8 @@ def _self_reading(
     counters = sum(link.counters for link in links)
     holds: dict[str, Any] = {}
     if all(link.condition == _ENTERED for link in links):
-        # the rest of the turn it entered: half a round, as a save its arrival brings
-        from mtg_utils._analysis.links.ability_boost_impact import ability_boost_rates
-
-        half = ability_boost_rates()["read"]["half_round"]["turn"]["own"]
-        holds["holds"] = lambda cast, turn: half if turn == cast else 0.0
+        there = _turn_it_entered(card)
+        holds["holds"] = lambda cast, turn: there(turn) if turn == cast else 0.0
 
     def stay(reading: str, *, aimed: bool = False) -> _Stay:
         phi = [share * p for p in shares(links, kind, reading, aimed=aimed)]

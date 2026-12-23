@@ -2271,6 +2271,16 @@ def _leave_learned(link: DeathLink, _part: str) -> str:
     return "re-entered" if bk.is_blink(link) else "leave"
 
 
+def _boost_folds(link: bo.BoostLink) -> tuple[str, ...]:
+    """What a boost's number reads beside its own instruction."""
+    if link.untaps_attacker and link.held == bo.ATTACHED:
+        # an attacker its Equipment untaps is read as vigilance (row R2B.untapped.p2)
+        return ("Untap", "SetTapState/Untap")
+    if link.held == "counter" and set(link.keywords) - bo.PROTECTIVE_KEYWORDS:
+        return (answers.KEYWORD_PUT,)
+    return ()
+
+
 FAMILIES: tuple[Family, ...] = (
     Family(
         "leave",
@@ -2480,12 +2490,7 @@ FAMILIES: tuple[Family, ...] = (
         unit=_own_unit,
         read=_boost_read,
         used=_boost_used,
-        # an attacker its Equipment untaps is read as vigilance (row R2B.untapped.p2)
-        folds=lambda link: (
-            ("Untap", "SetTapState/Untap")
-            if link.untaps_attacker and link.held == bo.ATTACHED
-            else ()
-        ),
+        folds=_boost_folds,
     ),
     Family(
         "graveyard",

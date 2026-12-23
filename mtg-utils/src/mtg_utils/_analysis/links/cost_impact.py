@@ -83,7 +83,7 @@ from importlib.resources import files
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.costs import SELF_PAYING_KEYWORDS
-from mtg_utils._analysis.links import counted_cuts, having, how_many
+from mtg_utils._analysis.links import counted_cuts, gates, having, how_many
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cast_turn import second_cast
 from mtg_utils._analysis.links.cost_changes import (
@@ -1216,6 +1216,8 @@ def _asked_share(link: CostLink, board: Board, turn: int) -> float | None:
     if link.asks is None:
         return None
     kind, least, _others = link.asks
+    if kind in gates.DIED:
+        return gates.died(kind, least, turn, gates.AS_CAST)
     return having.chance(kind, least, board, turn, out=False, itself=False)
 
 

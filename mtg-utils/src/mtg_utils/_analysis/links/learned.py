@@ -40,6 +40,11 @@ if TYPE_CHECKING:
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 
+#: phase's property of the creature an Aura enchants.
+_HOST = "EnchantedBy"
+BACK_NO_CREATURE = "back-no-creature"
+
+
 @dataclass(frozen=True)
 class LearnedLine:
     kind: str
@@ -209,6 +214,15 @@ def _condition_met(card: dict, board: Board, row: dict, a: ac.Ability) -> float:
     return float(row["condition"]) if share is None else share
 
 
+def _on_its_host(row: dict, a: ac.Ability) -> bool:
+    """Whether the line speaks of the one creature the card is laid on."""
+    return any(
+        _HOST in unit["deep"]
+        for unit in row["units"]
+        if (unit["face"], unit["unit"]) == (a.face, a.unit)
+    )
+
+
 def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
     """One line per (ability, kind), and one per unit of measure within it."""
     board = as_cast(card, board)
@@ -232,6 +246,14 @@ def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
                 amounts = (token_learned.amount(its_card, its_board, a.unit, key),)
             elif kind.measure == "turns":
                 amounts = (in_force * _condition_met(its_card, its_board, row, a),)
+                if kind.on_its_host != 1 and _on_its_host(row, a):
+                    amounts = tuple(n * kind.on_its_host for n in amounts)
+            elif key == BACK_NO_CREATURE:
+                # it comes back once it has died, and is a creature the first time
+                gone = im.leave_turns(
+                    printed_value(its_card), its_board, stays_as(its_card)
+                )
+                amounts = (sum(share for _turn, share in gone),)
             elif kind.measure == "a card":
                 held = _as_it_is_cast(its_card, its_board, a) if a.conditional else 1.0
                 amounts = (row["condition"] if held is None else held,)

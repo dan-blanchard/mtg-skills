@@ -63,7 +63,8 @@ ONCE_ROW, ONE_ROW = "TK.4", "TK.5"
 #: A size counted as the token is made; one nobody counts, ONE; a price a trigger asks
 #: first, the condition value; a Mount's attack while saddled, its counted share; the
 #: counters a token's own trigger puts on it.
-COUNTED_ROW, SOME_ROW, PRICE_ROW = "R2T.S1", "R2T.G1", "R2T.G9"
+COUNTED_ROW, SOME_ROW = "R2T.S1", "R2T.G1"
+PRICE_ROW = token_counts.PRICE_ROW
 SADDLED_ROW, GROWS_ROW = "R2T.S2", "R2T.S3"
 
 

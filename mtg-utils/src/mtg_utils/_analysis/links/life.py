@@ -104,6 +104,7 @@ from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import land_drop_faces, tapped_entries
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.gates import Gate
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 #: route -> the rule it rests on (each looked up with ``rules-lookup``).
@@ -689,6 +690,8 @@ class LifeLink:
     #: The ability's target must be a creature attacking alone (CR 506.5), whoever gets
     #: the life: it can be used on such a turn alone (:func:`_asks_a_lone_attacker`).
     lone_attacker: bool = False
+    #: What its whole line waits for, by own turn (``gates.on``: set by the number).
+    waits_for: tuple[Gate, ...] = ()
 
 
 # ── the record facts ───────────────────────────────────────────────────────────
@@ -1084,15 +1087,18 @@ def _excess_link(read: _Read, step: _Step) -> LifeLink:
     amount, less the toughness of what it kills (``how_many.EXCESS``); of a counted
     one ONE, a floor. One only a source with a keyword deals ("if the creature you
     control has trample": Ram Through) waits on that condition."""
-    from mtg_utils._analysis.links import how_many
+    from mtg_utils._analysis.links import having, how_many
+    from mtg_utils._analysis.links.gates import Gate
 
-    amount, kind, _counts = count_amount(getattr(step.node, "amount", None))
+    amount, sized, _counts = count_amount(getattr(step.node, "amount", None))
     link = _link(read, step, "damage", "DealDamage", "chosen", None)
-    key = f"{how_many.EXCESS}{amount}" if kind == "fixed" else how_many.SOME
+    key = f"{how_many.EXCESS}{amount}" if sized == "fixed" else how_many.SOME
     keyword = getattr(getattr(step.node, "excess", None), "source_keyword", MISSING)
-    held = link.conditional or keyword not in (MISSING, None)
+    # "if the creature you control has trample": counted by turn, whichever you pick
+    kind = f"{having.CREATURE}{having.AND}WithKeyword:{keyword}"
+    asked = () if keyword in (MISSING, None) else (Gate(kind),)
     return replace(
-        link, amount_kind="counted", amount_key=key, conditional=held, counts="Excess"
+        link, amount_kind="counted", amount_key=key, counts="Excess", waits_for=asked
     )
 
 

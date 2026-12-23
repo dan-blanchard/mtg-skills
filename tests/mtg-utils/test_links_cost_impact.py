@@ -622,7 +622,9 @@ OWN_CUT_HAND = {
     ("Bolt Bend", "limited"): 0.6758,
     ("Bolt Bend", "brawl"): 0.496,
     ("Bolt Bend", "commander"): 0.7809,
-    ("Bone Picker", "limited"): 1.655934,
+    # "if a creature died this turn", counted as it is cast (.49 .57 .58 on turns 4 to
+    # 6; wave1-mends): 3 x .7885 cast x .5526
+    ("Bone Picker", "limited"): 1.307153,
     ("Discontinuity", "limited"): 1.841924,
     ("Discontinuity", "brawl"): 1.213253,
     ("Discontinuity", "commander"): 1.586486,

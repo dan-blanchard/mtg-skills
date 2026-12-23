@@ -30,7 +30,7 @@ from mtg_utils._analysis.links.effect_events import (
     table,
 )
 from mtg_utils._card_ir.crosswalk.core import iter_nested_granted_effect_concepts
-from mtg_utils._card_ir.crosswalk.reads import list_field, tag_of
+from mtg_utils._card_ir.crosswalk.reads import counter_keyword, list_field, tag_of
 from mtg_utils._card_ir.mirror.runtime import MISSING
 
 if TYPE_CHECKING:
@@ -42,6 +42,9 @@ _HANDED_BY = "GrantingObject"
 _MOVES = frozenset({"ChangeZone", "ChangeZoneAll"})
 _COUNTERS = frozenset({"PutCounter", "PutCounterAll"})
 _SIZES = frozenset({"P1P1", "M1M1"})
+#: A keyword counter (CR 122.1b): the number that reads THAT keyword says so
+#: (``families.Family.folds``), never the +1/+1 counter put on beside it.
+KEYWORD_PUT = "PutCounter/keyword"
 #: Cards an earlier step of the same line looked at, found or moved.
 _TRACKED = "TrackedSet"
 #: The hand-outs whose text types effects of its own: those answer for themselves.
@@ -119,6 +122,8 @@ def _name(unit: AbilityUnit, node: object) -> str:
             return name
         if kind in ("stun", "shield"):
             return f"PutCounter/{kind}"
+        if counter_keyword(kind):
+            return KEYWORD_PUT
         return "PutCounter/own" if target == _SELF else "PutCounter/other"
     if tag == "BecomeCopy" and unit.origin == "replacement":
         return COPY_AS_IT_ENTERS
@@ -327,6 +332,7 @@ def beside_learned(
 
 
 __all__ = [
+    "KEYWORD_PUT",
     "MANA_RIDER",
     "NO_CONDITION",
     "NO_QUANTITY",

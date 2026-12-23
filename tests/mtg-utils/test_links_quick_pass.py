@@ -37,7 +37,7 @@ from mtg_utils._proof_kit import coverage as cv
 TABLE = Path(qp.__file__).parents[2] / "data" / "quick_pass.json"
 #: sha256 of data/quick_pass.json: batch 1's rows as fixed, then each later batch's rows
 #: and `out` keys appended by tools/box/merge_quick_pass_table.py (re-pinned at each batch)
-TABLE_SHA256 = "0f3d5e14f37480c7b70f6411c1f3c5fa0f54d5b3727503e4851a91e09e6369d2"
+TABLE_SHA256 = "06208ba93030859e4fed6757357b927c4b6571f9527fc5fd6bd35736f99a161d"
 BOARD_NAMES = ("limited", "brawl", "commander")
 
 #: (row, board) -> the hand value (hand.py's last column), its family's card entry
@@ -61,10 +61,11 @@ HAND = {
     ("Q1.6", "limited"): -0.548944,
     ("Q1.6", "brawl"): -0.429489,
     ("Q1.6", "commander"): -0.448294,
-    # Bolt Bend: 3 (its {3} cut, its own generic 3) x the cast share x 0.7 (q5c/hand.py)
-    ("Q5.3", "limited"): 1.655934,
-    ("Q5.3", "brawl"): 1.21493,
-    ("Q5.3", "commander"): 1.316446,
+    # Discontinuity: 4 ({2}{U}{U}) x the cast share x 0.7 (q5c/hand.py); the example was
+    # Bone Picker until its condition was counted (wave1-mends)
+    ("Q5.3", "limited"): 1.841924,
+    ("Q5.3", "brawl"): 1.213253,
+    ("Q5.3", "commander"): 1.586486,
     # Burning-Tree Emissary: its enters {R}{G} at the ritual's share (q5b/hand.py)
     ("Q5.4", "limited"): 1.634778,
     ("Q5.4", "brawl"): 1.414689,
@@ -86,7 +87,7 @@ EXAMPLES = {
     "Q1.5": testkit.test_card("Bedrock Tortoise"),
     "Q1.6": testkit.test_card("Yavimaya Bloomsage // Channel"),
     # Bolt Bend's cut is row CN.2's (G540): a creature having died is no kind held
-    "Q5.3": testkit.test_card("Bone Picker"),
+    "Q5.3": testkit.test_card("Discontinuity"),
 }
 #: the example cards of rows with a figure of their own (batch Q5b: the ritual's share,
 #: the board's own count): no lift, so not among the lifted rows the table test walks

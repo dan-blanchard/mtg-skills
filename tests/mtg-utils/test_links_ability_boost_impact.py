@@ -561,12 +561,13 @@ def test_a_discard_price_is_paid_on_the_counted_share(monkeypatch):
 
 def test_a_class_level_is_not_there_as_the_class_comes():
     # Hunter's Talent enters at level 1 (CR 717.2a): its attack trigger has no use on
-    # the turn it comes; by hand 0.510 / 0.369, the rounds out alone
+    # the turn it comes; by hand 0.510 / 0.369, the rounds out alone, at .7: the counted
+    # share of them that stand at level 2 is .79 / .76 (wave1-mends)
     from mtg_utils._analysis.links.impact import BRAWL, LIMITED
     from mtg_utils.testkit import test_card
 
     card = test_card("Hunter's Talent")
-    for board, want in ((LIMITED, 0.5098), (BRAWL, 0.3693)):
+    for board, want in ((LIMITED, 0.5752), (BRAWL, 0.4027)):
         got = sum(p.value for p in ab.ability_boosts(card, board).parts)
         assert got == pytest.approx(want, rel=0.01)
 

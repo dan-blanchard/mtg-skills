@@ -572,7 +572,7 @@
    "direction": "low",
    "why": "a fixed cut of the card's own spell held for a typed condition ('This spell costs {2} less to cast if you control a creature with flying', 'during your turn', 'if you've cast another spell this turn'): the mana its ONE cast saves as if the condition held (the cut, at most the card's own generic mana, CR 118.7a (and 601.2f), times the share of seen copies cast, the board's arrival at the printed mana value: cost_impact.own_cut), times the one condition value (general_inputs.json `condition`, measured 0.696 by E39 on conditional draw and removal links and carried, its reads_rule: 'every number reads this one value for every condition'); it reads low: a cut that holds also lets the card be cast earlier, which no part reads (decision 80)",
    "decision": "G259 and G310 under decisions 13, 74, 75, 80 and 88",
-   "example": "Bone Picker"
+   "example": "Discontinuity"
   },
   {
    "id": "Q5.6",
@@ -3326,7 +3326,7 @@
    },
    "status": "quick pass",
    "direction": "high",
-   "why": "one creature taken by damage or -N/-N whose size is a count (your creatures or Equipment plus a number, another creature's power, 'that much', the cards in your graveyard): read as a kill of any size, for its player waits until it is large enough (rulings G634 D1 and G691). HIGH: the count may never be. A count per CAST, PROVISIONAL and not per copy seen, has such spells within a tenth of a plain kill (Slash of Light .86, Triumphant Chomp .97, against .91); a count per copy seen is wanted (backlog)",
+   "why": "one creature taken by damage or -N/-N whose size is a count (your creatures or Equipment plus a number, another creature's power, 'that much', the cards in your graveyard): read as a kill of any size, for its player waits until it is large enough (rulings G634 D1 and G691). HIGH: the count may never be. A count per CAST, PROVISIONAL and not per copy seen, has such spells within a tenth of a plain kill (Slash of Light .86, Triumphant Chomp .97, against .91); counted since per copy SEEN (wave1-mends, 17 cards, one script, PROVISIONAL): .57 to .88 creatures a seen copy beside a plain kill's .82 to .89 (Gandalf's Sanction .717, Collision Course .694, Foray of Orcs .810, Molten Note .821, Fires of Victory .876): its player holds it until it kills, so its count is not read level by level",
    "decision": "74, 75, 80; G634 D1; G691; slice road-removal",
    "example": "Cloud of Darkness"
   },
@@ -3560,8 +3560,8 @@
     "what": "the one condition value (Board.conditional) a narrowing, read by the code"
    },
    "status": "quick pass",
-   "direction": "high",
-   "why": "a removal of artifacts, enchantments or another noncreature kind narrowed by what nobody counts (G4): a mana value of X (one target you pay X for; a sweep of X or less), a subtype (a Room, a Food): the reading without it x the condition value. High where the subtype is a set's own (a Room); a sweep of exactly X stays unread. Limited only",
+   "direction": "either",
+   "why": "a removal of artifacts, enchantments or another noncreature kind narrowed by what nobody counts (G4): a mana value of X (one target you pay X for; a sweep of X or less), a subtype (a Room, a Food): the reading without it x the condition value. A Room is counted elsewhere at about the same (review wave1-b); a sweep of exactly X stays unread. Limited only",
    "decision": "74, 75, 80, 227; G690",
    "example": "Webstrike Elite"
   },
@@ -3576,8 +3576,8 @@
     "what": "the reading as it stands; the condition value (Board.conditional) once for each copy"
    },
    "status": "quick pass",
-   "direction": "either",
-   "why": "G4: a search of your library for another copy of the card itself, put onto the battlefield (Magitek Infantry): its uses by the shared use machinery, the first times the condition value .7 (is a copy left?), each further one .7 once more (G3); the copy's own printed body from the turn it comes, tapped where the text says so. LOW in a deck of four copies, HIGH in one with a single copy. A card found by ANOTHER card's name (Agency Outfitter's two artifacts), or for a price that asks for copies in the graveyard (Say Its Name), stays unsized",
+   "direction": "low",
+   "why": "G4: a search of your library for another copy of the card itself, put onto the battlefield (Magitek Infantry): its uses by the shared use machinery, the first times the condition value .7 (is a copy left?), each further one .7 once more (G3); the copy's own printed body from the turn it comes, tapped where the text says so. LOW: a further copy is still in the library .74 to .88 of the time (review wave1-b, copies.py). A card found by ANOTHER card's name (Agency Outfitter's two artifacts), or for a price that asks for copies in the graveyard (Say Its Name), stays unsized",
    "decision": "74, 75, 80, 227; G690",
    "example": "Magitek Infantry",
    "mark": "quick pass R2N.G4: another copy of the card, found by its name, at the condition value a copy"
@@ -3609,8 +3609,8 @@
     "what": "the reading as it stands; the condition value (general_inputs.json) once for each card of the kind"
    },
    "status": "quick pass",
-   "direction": "either",
-   "why": "G4: a search for a card by its name (Gathering Throng, Tempest Hawk, Dragonstorm Forecaster, Grand Master of Flowers), by a keyword (Shield-Wall Sentinel's defender), by no abilities (Fang-Druid Summoner), by a shared colour (Ringsight), by toughness (Recruiter of the Guard), a Room or a Dragon of another name (Central Elevator, Tiamat): row SL.1's chance for what is left of the kind, any card where nothing is, times the condition value .7, and once more for each card of the kind an earlier search or the same one took (G3): a third copy is .343. 'Any number of cards named' is one card a use (G1): LOW in a deck with four copies, HIGH in one with a single copy",
+   "direction": "low",
+   "why": "G4: a search for a card by its name (Gathering Throng, Tempest Hawk, Dragonstorm Forecaster, Grand Master of Flowers), by a keyword (Shield-Wall Sentinel's defender), by no abilities (Fang-Druid Summoner), by a shared colour (Ringsight), by toughness (Recruiter of the Guard), a Room or a Dragon of another name (Central Elevator, Tiamat): row SL.1's chance for what is left of the kind, any card where nothing is, times the condition value .7, and once more for each card of the kind an earlier search or the same one took (G3): a third copy is .343. LOW: a further copy is still in the library .74 to .88 of the time (review wave1-b). 'Any number of cards named' is one card a use (G1): LOW in a deck with four copies, HIGH in one with a single copy",
    "decision": "74, 75, 80, 227; G690",
    "example": "Gathering Throng"
   },
@@ -3625,8 +3625,8 @@
     "what": "one: the least the text can mean once it counts anything"
    },
    "status": "quick pass",
-   "direction": "low",
-   "why": "G1: a boost by a count no file holds: ONE where the card's own play keeps the count (counters it gathers, creatures it has just tapped, cards it has just looked at, your speed), and where a file holds the chance of any at all, ONE on that chance by turn (an opponent has lost life, your land drop, an Aura or an Equipment attached, a counter on the creature: Board.with_counter); as many Mutagens as a creature had counters: one. Words: 'a counted boost: its count unread'.",
+   "direction": "either",
+   "why": "G1 (LOW as a rule, HIGH where the card's own play seldom brings the first: Excalibur II, .25 of a counter by hand): a boost by a count no file holds: ONE where the card's own play keeps the count (counters it gathers, creatures it has just tapped, cards it has just looked at, your speed), and where a file holds the chance of any at all, ONE on that chance by turn (an opponent has lost life, your land drop, an Aura or an Equipment attached, a counter on the creature: Board.with_counter); as many Mutagens as a creature had counters: one. Words: 'a counted boost: its count unread'.",
    "decision": "74, 75, 80, 227; G690",
    "example": "Bruenor Battlehammer"
   },
@@ -3662,7 +3662,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "G2: a boost under a condition nobody counts, read as if it were met, times the one condition value (general_inputs.json `condition`): a counted boost ('attacks alone', a Class's level), the one Treasure a card makes paying for a creature. Words: 'a counted boost under a condition: unread'.",
+   "why": "G2: a boost under a condition nobody counts, read as if it were met, times the one condition value (general_inputs.json `condition`): a counted boost ('attacks alone', a Class's level), the one Treasure a card makes paying for a creature. LOW for a second shrink beside a kill (Faerie Fencing's further -3/-3 with a Faerie): the kill reads the first alone, and this row does not add the difference. Words: 'a counted boost under a condition: unread'.",
    "decision": "74, 75, 80, 227; G690",
    "example": "Team Avatar"
   },
@@ -3771,7 +3771,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "G4: a lasting protective grant to a narrowed group no measured cell holds (tapped creatures, untapped Dragons, the chosen type, enchanted creatures, those with a counter put on them): the grant's own reading on the counted or stated share of your creatures the narrowing names, by turn. A threat's timing is unread: a creature tapped by its attack is so on their turn too. Words: 'a narrowing the mix has no cell for'.",
+   "why": "G4: a lasting protective grant to a narrowed group no measured cell holds (tapped creatures, untapped Dragons, the chosen type, enchanted creatures, those that have a counter; one put on it this turn is another count and stays unread): the grant's own reading on the counted or stated share of your creatures the narrowing names, by turn. The attackers are counted on every turn, those with no attack among them. A threat's timing is unread: a creature tapped by its attack is so on their turn too. Words: 'a narrowing the mix has no cell for'.",
    "decision": "74, 75, 80, 227; G690",
    "example": "Lost in the Maze"
   },
@@ -3854,7 +3854,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "G10: 'has indestructible (hexproof) as long as it entered this turn' (Crew Captain, Drownyard Behemoth, Zurgo and Ojutai): the lasting keyword's reading for half a round, the rest of the turn it entered, once, as a save its own arrival brings (row B9.1)",
+   "why": "G10: 'has indestructible (hexproof) as long as it entered this turn' (Crew Captain, Drownyard Behemoth, Zurgo and Ojutai): the lasting keyword's reading for the part of a round the rest of that turn holds, once: cast on your own turn, the share of the round's opposing instants and sorceries that fall there (data/own_cast_rates.json, .30 on turn 3 to .27); with flash it comes on theirs, half a round (row B9.1). The combat it is in that turn is not weighed apart (LOW for one with haste)",
    "decision": "74, 75, 80, 227; G690",
    "example": "Crew Captain"
   },
@@ -3920,7 +3920,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "'you may pay {1}. If you do, create ...' (Death-Priest of Myrkul, Kavaron Harrier, Krenko, Goblinslide): each firing the count gives, at the one condition value for the price; the mana itself is not charged, as no token maker's is (HIGH); a price beside an uncounted condition is one firing in all",
+   "why": "'you may pay {1}. If you do, create ...' (Death-Priest of Myrkul, Kavaron Harrier, Krenko, Goblinslide): each firing the count gives, at the one condition value for the price; the mana itself is not charged, as no token maker's is (HIGH); a price beside an uncounted condition is one firing in all; beside a counted one (a creature died this turn) each end step at that share, the price taken as paid (HIGH for Liliana's Devotee's two mana)",
    "decision": "74, 75, 80, 227; G690",
    "example": "Death-Priest of Myrkul"
   },
@@ -4109,9 +4109,9 @@
   },
   {
    "id": "R2N.G9.c1",
-   "word": "arrivals_impact._by_level",
+   "word": "gates.LEVEL",
    "family": "enters",
-   "formula": "a Class's level: a turn later and the condition value for each level after the first",
+   "formula": "a Class's level: once a copy, on the turn it is counted to stand at that level (class_levels.json)",
    "lift": null,
    "factor": {
     "value": 1,
@@ -4119,10 +4119,10 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "'When this Class becomes level 3, return target ... card' (Builder's Talent, Cleric Class): the levels are bought one at a time at sorcery speed (CR 717.2a), so level 3 is two turns after the Class at the soonest, and nobody counts how often their mana is paid: the condition value once for each level (G9, G3), in the games that last that long",
+   "why": "'When this Class becomes level 3, return target ... card' (Builder's Talent, Cleric Class): the levels are bought one at a time at sorcery speed (CR 717.2a): counted over 220,685 casts of three sets, the share of the copies still out that stand at the level, by own turns so far with the lands for its price (gates.gained; ruling G716). One curve for every price: HIGH for a dear level's first turns (.38 for .60 after two), LOW for a cheap one's; level 4 and later read level 3's",
    "decision": "74, 75, 80, 227; G690",
    "example": "Builder's Talent",
-   "mark": "quick pass R2N.G9.c1: a Class's level, a turn later and at the condition value for each"
+   "mark": "quick pass R2N.G9.c1: a Class's level, at the counted share of copies that reach it"
   },
   {
    "id": "R2E.G2.c1",

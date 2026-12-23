@@ -99,6 +99,7 @@ PAID_FIRST = "stated: nothing on the turns its own energy pays for (LOW: other c
 
 
 PICKED = "a target of yours of a kind, at the counted chance you have one, else .7"
+PICKED_FROM = "counted: a card of the kind in your graveyard, by own turn"
 COUNTERPART = (
     "stated: needs the other card of its meld pair, as seldom seen as a second copy"
 )
@@ -202,7 +203,9 @@ def link_words(link: EffectEventLink) -> frozenset[str]:
         out.add(PAID_EACH_TIME)
     if link.waits:
         out.add(NEXT_SPELL)
-    if link.picky:
+    if link.picked_from:
+        out.add(PICKED_FROM)
+    elif link.picky:
         out.add(PICKED if link.picks else PICKY)
     if link.verb == MELD:
         out.add(COUNTERPART)
@@ -230,6 +233,8 @@ def _held_chance(
         verb=link.verb,
         unit=link.unit,
         delivery=link.delivery,
+        turns=link.turns,
+        sorcery_speed=link.sorcery_speed,
         asks=link.asks,
     )
     return holding(asker, card, board)
@@ -254,6 +259,12 @@ def _once_unpaid(card: dict, paid: int, board: Board) -> tuple[tuple[int, float]
         for turn, weight in weights
         if turn - came > paid
     )
+
+
+def _some_there(key: str, turn: int) -> float:
+    """The counted chance on own turn ``turn`` that your graveyard holds a card of the
+    kind ``key`` counts (``having.counted``)."""
+    return sum(share for n, share in having.counted(key, turn) if n)
 
 
 def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
@@ -296,7 +307,9 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
     if not link.conditional and (arm := taken(link.branch)) is not None:
         # the arm an "instead" or an "if you don't" gives: the condition's value, once
         f = arm_value(arm, board.conditional)
-    if link.picks == AIMED_RARELY:
+    if link.picked_from:
+        got = tuple((t, n * _some_there(link.picked_from, t)) for t, n in got)
+    elif link.picks == AIMED_RARELY:
         # its neighbour on the ladder: a card of yours discarded this turn, .06
         f *= qp.step("seldom")
     elif link.picks and _held(link, card, board, 1) is not None:
@@ -374,6 +387,26 @@ def unit_uses(card: dict, face: str, index: int, board: Board) -> float:
     )
 
 
+def _bought(card: dict, link: EffectEventLink, board: Board) -> float | None:
+    """How often you give a permanent of yours away where that is the price of a token
+    ("you may have target opponent gain control of target permanent you control. When
+    you do, create ..."): once for each token it buys, at the token count's own uses;
+    ``None`` for any other event."""
+    if link.verb != "GiveControl" or not link.optional or link.side != YOURS:
+        return None
+    from mtg_utils._analysis.links.bodies import links_of, token_makers
+    from mtg_utils._analysis.links.impact import body_worth
+    from mtg_utils._card_ir.trees import trees_for
+
+    made = [
+        body_worth(card, body, board) / max(1, body.count or 1)
+        for tree in trees_for(card)
+        for index, _node, body in links_of(tree, token_makers)
+        if f"{tree.name}|{index}" == link.unit and body.own_condition
+    ]
+    return max(made, default=None)
+
+
 def link_events(card: dict, link: EffectEventLink, board: Board) -> LinkEvents:
     """``link``'s events over a game on ``board``, per seen copy, each side (the
     module docstring): 0 with its word where the number leaves it unsized
@@ -381,9 +414,11 @@ def link_events(card: dict, link: EffectEventLink, board: Board) -> LinkEvents:
     word = zero_word(card, link, board)
     if word:
         return LinkEvents(word=word)
-    each = sum(
-        q * _each(card, link, board, turn) for turn, q in _uses(link, card, board)
-    )
+    each = _bought(card, link, board)
+    if each is None:
+        each = sum(
+            q * _each(card, link, board, turn) for turn, q in _uses(link, card, board)
+        )
     players = 1 if link.one_player else board.opponents
     return LinkEvents(
         yours=each if link.side in _YOURS else 0.0,

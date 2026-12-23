@@ -1385,6 +1385,11 @@ class DeathLink:
     #: (``ways.colourless_share``).
     colourless: bool = False
 
+    #: What a use gives up as it resolves, a token of yours ("you may sacrifice a token.
+    #: When you do, exile target creature": its permanent types), so it takes nothing
+    #: without one (``impact._token_of_yours``).
+    bought_with: tuple[str, ...] = ()
+
     @property
     def past_indestructible(self) -> bool:
         """Whether the route still kills an indestructible creature
@@ -9201,7 +9206,33 @@ def _leave_links_at(card: dict, share: terms.Share | None) -> tuple[DeathLink, .
                     ),
                 )
             out.append(link)
-    return tuple(out)
+    return _bought_with_a_token(out)
+
+
+def asks_a_token(link: DeathLink) -> bool:
+    """Whether an effect asks YOU to sacrifice one token."""
+    return (
+        link.role == "effect"
+        and link.verb == "Sacrifice"
+        and link.reach == "one"
+        and link.narrowed == ("Token",)
+    )
+
+
+def _bought_with_a_token(links: list[DeathLink]) -> tuple[DeathLink, ...]:
+    """``links``, each "when you do" / "if you do" beside a token its ability asks for
+    marked with it (:attr:`DeathLink.bought_with`)."""
+    from mtg_utils._analysis.links.boosts import PAID_THEN
+
+    prices = {
+        lk.ability: lk.types for lk in links if lk.whose == "yours" and asks_a_token(lk)
+    }
+    return tuple(
+        replace(lk, bought_with=prices[lk.ability])
+        if lk.ability in prices and lk.condition in PAID_THEN
+        else lk
+        for lk in links
+    )
 
 
 _LEAVE_LINKS = _per_share_reads("leave_links", _leave_links_at)

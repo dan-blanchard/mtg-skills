@@ -50,7 +50,7 @@ Brawl and Commander (as the counts of blinks and taps).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import how_many, quick_pass
@@ -164,8 +164,23 @@ class LinkMilled:
 def _profile(link: MillLink, card: dict, board: Board) -> tuple[tuple[int, float], ...]:
     """``q(t)``: the link's uses by own turn on the reading the count-once ceiling
     takes (the shared machinery reads the use facts a mill link carries by name)."""
+    if _by_life_lost(link):
+        # each turn it is out, at the life that turn took (:func:`_amount`)
+        link = replace(link, delivery="triggered:phase", step="End", unpriced=())
     read = reading(cast("LifeLink", link), card, board)
     return uses(read, printed_value(card), board, stays_as(card))
+
+
+def _by_life_lost(link: MillLink) -> bool:
+    """Whether a link mills a player as many cards as the life that player just lost
+    ("Whenever a player loses life, that player mills that many cards"): the counted
+    life an opponent loses on your turn, and you as much on theirs."""
+    return (
+        link.delivery == "triggered:life_lost"
+        and link.repeatable
+        and link.side == "each"
+        and link.counts == how_many.SOME
+    )
 
 
 def _printed_power(card: dict, link: MillLink) -> int | None:
@@ -204,7 +219,8 @@ def _amount(link: MillLink, card: dict, board: Board, turn: int) -> float:
     elif link.counts.startswith(GRAVE):
         many = buried(link.counts, board, turn)
     elif link.counts.startswith(how_many.NEW):
-        spread = how_many.levels(link.counts, board, turn, out=False, itself=False)
+        key = how_many.THEIR_LOSS if _by_life_lost(link) else link.counts
+        spread = how_many.levels(key, board, turn, out=False, itself=False)
         many = sum(n * share for n, share in spread)
     else:
         many = own_count(link.counts, board, turn, card)
@@ -247,7 +263,8 @@ def link_words(link: MillLink) -> frozenset[str]:
     out: set[str] = set()
     if link.side == "target_player":
         out.add(TARGET_PLAYER)
-    out.update(f"{COUNTED_ONCE}: {why}" for why in link.unpriced)
+    if not _by_life_lost(link):
+        out.update(f"{COUNTED_ONCE}: {why}" for why in link.unpriced)
     if link.count is None:
         out.add(COUNT_READ)
     if link.keeps:

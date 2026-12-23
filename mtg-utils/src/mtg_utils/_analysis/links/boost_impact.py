@@ -127,7 +127,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import cost_impact as ci
-from mtg_utils._analysis.links import energy, having, how_many, rare_conditions
+from mtg_utils._analysis.links import energy, gates, having, how_many, rare_conditions
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.answers import THEIR_CHOICE
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
@@ -142,6 +142,7 @@ from mtg_utils._analysis.links.boosts import (
     MULTIPLIED,
     NEXT_TURN,
     NO_ROW,
+    ONE_TURN_WORD,
     PARKED_WORD,
     PROTECTION_WORD,
     SHRINK_WORD,
@@ -239,9 +240,9 @@ _ATTACH_VERB = "Attach"
 _ENDURE = "Endure"
 _ITSELF = "itself"
 _AS_IT_COMES = frozenset({"spell", "triggered:enters"})
-#: Conditions a static cannot meet on the turn its card comes: a Class's next level, its
-#: own counters (a Spacecraft's station, growth counters). LOW where the mana pays both.
-NOT_AS_IT_COMES = frozenset({"ClassLevelGE", "HasCounters"})
+#: Conditions a static cannot meet on the turn its card comes: its own counters (a
+#: Spacecraft's station, growth counters). LOW where the mana pays both.
+NOT_AS_IT_COMES = frozenset({"HasCounters"})
 #: The steps of your own turn before attackers are declared (CR 503.1a, 505.1, 506.1).
 _BEFORE_ATTACKERS = PASSED_STEPS | {"BeginCombat"}
 #: A trigger's gate for an attack it names the target of: who attacks is not read.
@@ -2310,7 +2311,7 @@ def _state_share(link: BoostLink, card: dict, board: Board) -> When | None:
     def share(turn: int) -> float:
         n = _count(board, turn)["e_n_given_1"]
         if tokens == _TAPPED_ONES:
-            return min(1.0, having.attackers(turn) / n)
+            return min(1.0, having.attackers_a_turn(turn) / n)
         if news:
             rows = [having.turn_counts()["enters"][arm]["own"]["mean"] for arm in news]
             return min(1.0, sum(r[min(turn, len(r)) - 1] for r in rows) / n)
@@ -2330,8 +2331,6 @@ def _state_share(link: BoostLink, card: dict, board: Board) -> When | None:
 #: Narrowings no count answers, near enough the one condition value to be read so: a
 #: toughness under a count, the creatures that convoked it, those of its own name.
 _ABOUT_MOST = frozenset({"Toughness:LE:counted", "ConvokedSource", "Named"})
-_NEW_COUNTER = "CountersPutOnThisTurn:GE:1:P1P1"
-_WITH_ONE = frozenset({_HAS_COUNTER[0], _NEW_COUNTER})
 
 
 def _token_share(token: str, link: BoostLink, card: dict, board: Board) -> When | None:
@@ -2344,7 +2343,7 @@ def _token_share(token: str, link: BoostLink, card: dict, board: Board) -> When 
         return max(1.0, _count(board, turn)["e_n_given_1"])
 
     def tapped(turn: int) -> float:
-        return min(1.0, having.attackers(turn) / each(turn))
+        return min(1.0, having.attackers_a_turn(turn) / each(turn))
 
     def worn(kind: str, turn: int) -> float:
         there = having.chance(kind, 1, board, turn, out=out, itself=False)
@@ -2352,7 +2351,8 @@ def _token_share(token: str, link: BoostLink, card: dict, board: Board) -> When 
 
     if token in _ABOUT_MOST:
         return lambda _turn: qp.factor(qp.row(PART_ROW))
-    if token in _WITH_ONE:
+    if token == _HAS_COUNTER[0]:
+        # one put on it THIS turn (Kid Loki) is another count, and no file holds it
         return lambda _turn: board.with_counter
     if token == "Tapped":
         return tapped
@@ -2670,6 +2670,14 @@ def holding(link: BoostLink, card: dict, board: Board) -> When | None:
         return rare_conditions.chance(kind, least, board)
     if kind == STORIED:
         return _with_a_story(card, board, least)
+    if kind == gates.LEVEL:
+        stands = gates.level_gate(card, least)
+        return gates.when(stands, printed_value(card), board, stays_as(card))
+    if kind == how_many.ON_IT:
+        return lambda _turn: board.with_counter
+    if kind in gates.DIED:
+        looked = gates.moment(link)
+        return lambda turn: gates.died(kind, least, turn, looked)
     if kind == CAST_THIS_TURN:
         casts = ci.own_cast_rates_input()["yours"]["own"]["instant_sorcery"]["mean"]
         return cast("When", lambda turn: min(casts[min(turn, len(casts)) - 1], 1))
@@ -2743,6 +2751,9 @@ def rider_holds(link: BoostLink, card: dict, board: Board) -> When | None:
     """:func:`holding` for a second effect beside a first ("if that creature is an
     Ally, it also gains flying"): a kind its TARGET must be is read as having one of it,
     as you pick the target."""
+    if link.asks and link.asks[0] == how_many.ON_IT:
+        # you pick one of your creatures that has a counter, where there is one
+        return lambda turn: 1 - board.none_named("yours", board.with_counter, turn=turn)
     if link.asks and link.asks[0].startswith(having.TARGET):
         kind = link.asks[0].removeprefix(having.TARGET)
         if having.CREATURE not in kind.split(_AND):
@@ -4721,10 +4732,13 @@ def link_boosted(
         bestowed = _bestowed(link, card, board)
         if bestowed is not None:
             return bestowed
-    if (
-        (word == HASTE_GRANT and link.held == STATIC) or word == HASTE_WORD
-    ) and when is None:
-        given = haste_part(link, card, board, kind)
+    if word == HASTE_WORD and link.delivery == "activated" and link.held == TURN:
+        # an ability used at will is the ability number's (``ability_boost_impact``):
+        # read here as well it was counted twice
+        return Part(kind, link.unit, link.ability, word=ONE_TURN_WORD)
+    static_haste = word == HASTE_GRANT and link.held == STATIC
+    if static_haste or (word == HASTE_WORD and when is None):
+        given = haste_part(link, card, board, kind, when)
         if given is not None:
             return given
     if word:

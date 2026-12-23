@@ -33,8 +33,8 @@ def _figure(name: str, family: str, part: str) -> float:
         ("Yip Yip!", "boost", "damage", 0.62, 0.76),
         # kept: .182, with evasion .231
         ("Yip Yip!", "boost", "kept", 0.19, 0.24),
-        # "has a counter on it": counted nowhere, the condition value .7
-        ("Revelation of Power", "boost", "damage", 0.63, 0.77),
+        # "has a counter on it": .4, one of your 2.1 creatures has one (wave1-mends)
+        ("Revelation of Power", "boost", "damage", 0.48, 0.6),
         # +3/+2 .662, with evasion .846, a legendary creature .32
         ("Gimli's Fury", "boost", "damage", 0.65, 0.79),
         # +2/+0 .662 where a Treasure is there, tokens in: .073 to .080 of the games on
@@ -47,10 +47,11 @@ def _figure(name: str, family: str, part: str) -> float:
         # creature to tap
         ("Sewer-veillance Cam", "taps", "tapped", 1.32, 1.61),
         ("Sewer-veillance Cam", "effect_events", "Untap", 1.41, 1.73),
-        # a three-mana creature enters .837, a card of the kind to cast again .7
-        ("Slickshot Lockpicker", "effect_events", "graveyard", 0.53, 0.64),
-        # a one-mana spell cast .781
-        ("Flashback", "effect_events", "graveyard", 0.49, 0.60),
+        # a three-mana creature enters .837, an instant or sorcery in the graveyard on
+        # .20 .38 .56 .70 of own turns 3 to 6 (wave1-mends): .54
+        ("Slickshot Lockpicker", "effect_events", "graveyard", 0.41, 0.50),
+        # a one-mana spell cast .781, on later turns: .62
+        ("Flashback", "effect_events", "graveyard", 0.43, 0.53),
     ],
 )
 def test_a_figure_is_the_hand_figure(name, family, part, low, high):
@@ -104,8 +105,8 @@ def test_a_near_miss_stays_open(name, unit):
 @pytest.mark.parametrize(
     ("name", "kind", "side", "low", "high"),
     [
-        # a creature card that dies and comes back: one a card, at the one condition value
-        ("Enduring Curiosity", "back-no-creature", "benefit", 0.63, 0.77),
+        # a creature card that dies and comes back: the copies seen that die (wave1-mends)
+        ("Enduring Curiosity", "back-no-creature", "benefit", 0.36, 0.44),
         # a four-mana creature cast .789, {C} not spent: the condition value
         ("Wumpus Aberration", "theirs-put-into-play", "drawback", 0.50, 0.61),
     ],

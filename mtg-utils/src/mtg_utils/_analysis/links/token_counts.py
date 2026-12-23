@@ -24,16 +24,17 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING, cast
 
-from mtg_utils._analysis.links import having, how_many
+from mtg_utils._analysis.links import gates, having, how_many
 from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.core import _iter_typed_nodes
 from mtg_utils._card_ir.crosswalk.reads import list_field
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Mapping, Sequence
+    from typing import Any
 
-    from mtg_utils._analysis.links.bodies import BodyLink
+    from mtg_utils._analysis.links.bodies import BodyLink, PricedEvent
     from mtg_utils._analysis.links.boosts import BoostLink
     from mtg_utils._analysis.links.how_many import Spread
     from mtg_utils._analysis.links.impact import Board
@@ -50,6 +51,10 @@ SECOND_DRAW = "second_draw"
 #: one row, the opponent's turns at your own turns' share, by symmetry (stated).
 DISCARDED = "discarded"
 ANY_DISCARDED = "discarded:anyone"
+#: An artifact of yours went to a graveyard from the battlefield (a priced trigger's).
+ARTIFACT_GONE = "leaves_artifact"
+#: The row of a price a trigger asks before it makes its token.
+PRICE_ROW = "R2T.G9"
 #: You attacked this turn (raid): ``data/turn_counts.json``'s ``attackers``.
 ATTACKED = "attacked"
 #: "Whenever you gain life": the row of ``event_rates.json`` that counts it.
@@ -262,12 +267,72 @@ def _attacked(turn: int) -> float:
     return rows[str(min(turn, len(rows)))][0]
 
 
+def _priced(card: dict, event: PricedEvent) -> OnTurn:
+    """How often a round brings ``event`` and its price is paid: the counted events, a
+    second player's as many again, what the card's own text brings beside them, the
+    one condition value for the price (row ``R2T.G9``) and once more for the card being
+    of the kind asked (its player picks which goes)."""
+    from mtg_utils._analysis.links import quick_pass as qp
+    from mtg_utils._analysis.links.boost_impact import event_rates
+
+    rows = event_rates()["events"]
+    value = qp.factor(qp.row(PRICE_ROW))
+    paid = value * (value if event.of_a_kind else 1)
+
+    def on(row: Mapping[str, Any], turn: int) -> float:
+        sides = [row[side]["mean"] for side in ("own", "after") if side in row]
+        return sum(float(by[min(turn, len(by)) - 1]) for by in sides)
+
+    each = 1 + event.anyones
+    own = _own_discards(card) if event.row == DISCARDED else 0.0
+    gives = event.row == ARTIFACT_GONE and _gives_artifacts(card)
+
+    def share(turn: int) -> float:
+        brought = own + (value * on(rows["enters_artifact"], turn) if gives else 0.0)
+        return paid * (each * on(rows[event.row], turn) + brought)
+
+    return share
+
+
+def _own_discards(card: dict) -> float:
+    """The cards the card's own text has you discard, a turn it is out."""
+    from mtg_utils._analysis.links.draw_impact import card_use_turns
+    from mtg_utils._analysis.links.draws import card_draw_links
+    from mtg_utils._analysis.links.impact import (
+        LIMITED,
+        printed_value,
+        stays_as,
+        turns_out,
+    )
+
+    gone = sum(
+        lk.discards * sum(n for _turn, n in card_use_turns(lk, card, LIMITED))
+        for lk in card_draw_links(card)
+        if lk.whose == "yours" and lk.discards
+    )
+    return gone / turns_out(printed_value(card), LIMITED, stays_as(card))
+
+
+def _gives_artifacts(card: dict) -> bool:
+    """Whether an ability of the card's gives up an artifact of yours: one a turn that
+    came, where its player would (the condition value)."""
+    from mtg_utils._analysis.links.deaths import card_leave_links
+
+    return any(
+        lk.role == "cost" and lk.verb == "Sacrifice" and lk.types == ("Artifact",)
+        for lk in card_leave_links(card)
+    )
+
+
 def later_event(card: dict, link: BodyLink) -> OnTurn | None:
     """How often a round brings the second of an event in a turn that a repeating
     maker waits for (``BodyLink.later_event``), your turn's and the opponent's added,
     or your attack with any creature (your own turn's): that IS its use, no share of
     one. ``None`` for any other link, one a condition or a
-    price gates besides, and an event no file counts for this card."""
+    price gates besides (but an event counted beside its price: :func:`_priced`), and
+    an event no file counts for this card."""
+    if link.priced_event is not None and link.repeatable and not link.branch:
+        return _priced(card, link.priced_event)
     gated = link.gated or link.price or link.opponent_decides or link.branch
     if gated or not link.repeatable or link.on_turns == "other":
         return None
@@ -364,6 +429,11 @@ def holds(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
             )
             if n >= least
         )
+    if link.conditional and link.asks and link.asks[0] in gates.DIED:
+        # "if a creature died this turn", for a maker that goes off once too
+        kind, least, _others = link.asks
+        at = gates.moment(link)
+        return lambda turn: gates.died(kind, least, turn, at)
     if not (link.repeatable and link.conditional) or link.opponent_decides:
         return None
     # an arm of an exclusive choice: its chance is ``outcomes_chance``'s

@@ -288,12 +288,12 @@ def this_turn(event: str, turn: int, *, own: bool = False) -> float | None:
 
 def a_round(event: str, turn: int) -> float:
     """How many times ``event`` happens to you in the round of own turn ``turn``: the
-    counted means of your own turn and of the opponent's after it (limited's counts,
-    carried elsewhere)."""
+    counted means of your own turn and of the opponent's after it, where the file has
+    that one (limited's counts, carried elsewhere)."""
     from mtg_utils._analysis.links.boost_impact import event_rates
 
     row = event_rates()["events"][event]
-    sides = [row[side]["mean"] for side in ("own", "after")]
+    sides = [row[side]["mean"] for side in ("own", "after") if side in row]
     return sum(side[min(turn, len(side)) - 1] for side in sides)
 
 
@@ -308,6 +308,12 @@ def attacks_alone(turn: int) -> float:
     (it attacks alone: CR 506.5)."""
     row = cast("list[float]", _on(turn_counts()["attackers"], turn))
     return row[0] - row[1]
+
+
+def attackers_a_turn(turn: int) -> float:
+    """How many of your creatures attack on own turn ``turn``, the turns with no attack
+    counted: how many of them are tapped by one."""
+    return sum(cast("list[float]", _on(turn_counts()["attackers"], turn)))
 
 
 def beside(kind: str, turn: int) -> float | None:

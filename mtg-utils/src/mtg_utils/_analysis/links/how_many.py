@@ -48,6 +48,8 @@ LAND_NAMES = NEW + "land_names"
 DRAWN = NEW + "drawn"
 THEIR_LOSS = NEW + "their_loss"
 DIED = NEW + "died"
+#: Creatures of either side that died this turn.
+DIED_ANY = NEW + "died_any"
 #: Noncreature permanents of a subtype: this and ``Subtype:Food``.
 PERMANENT = NEW + "permanent:"
 WITH_COUNTER = NEW + "with_counter"
@@ -106,6 +108,7 @@ _POOLED = {
     DRAWN: "drawn",
     THEIR_LOSS: "their_loss",
     DIED: "died",
+    DIED_ANY: "died_any",
 }
 _SUBTYPE = "Subtype:"
 _COUNTER = "Counters"
@@ -134,6 +137,13 @@ POWER_OVER = "n:power_over"
 ARMS = "|"
 
 
+#: The noncreature tokens the file counts by kind (CR 111.10).
+TOKEN_KINDS: tuple[str, ...] = tuple(
+    f"{PERMANENT}Subtype:{kind}"
+    for kind in ("Clue", "Food", "Lander", "Map", "Treasure")
+)
+
+
 @functools.cache
 def board_counts() -> Mapping[str, Any]:
     """The pinned counts (``data/board_counts.json``)."""
@@ -155,7 +165,7 @@ def key_of(qty: object) -> str:
     if tag == "Power":
         return "" if whose in ("Source", None) else POWER
     if tag == "ZoneChangeCountThisTurn":
-        return DIED if _dies(qty) else ""
+        return _died(qty)
     if tag == "ObjectCount":
         return _permanents(getattr(q, "filter", None))
     if tag == "ObjectCountDistinct":
@@ -429,16 +439,19 @@ def _named_lands(qty: object) -> bool:
     )
 
 
-def _dies(qty: object) -> bool:
-    """A count of your creatures that died this turn (CR 700.4)."""
+def _died(qty: object) -> str:
+    """The key of a count of the creatures that died this turn (CR 700.4): yours, or
+    any player's; ``""`` for any other."""
     q = cast("Any", qty)
     moved = (str(getattr(q, "from_", "")), str(getattr(q, "to", "")))
-    return (
+    creatures = (
         moved == ("Battlefield", "Graveyard")
         and filter_core_types(q.filter) == ("Creature",)
-        and filter_controller(q.filter) == "You"
         and not set(filter_predicates(q.filter)) - {_ON_THE_BATTLEFIELD}
+        and len(list_field(q.filter, "type_filters")) == 1
     )
+    whose = {"You": DIED, None: DIED_ANY, "": DIED_ANY}
+    return whose.get(filter_controller(q.filter), "") if creatures else ""
 
 
 def _permanents(filt: object) -> str:
@@ -527,6 +540,18 @@ def levels(key: str, board: Board, turn: int, *, out: bool, itself: bool) -> Spr
         whole = sum(share for _n, share in held)
         return tuple((n, share / whole) for n, share in held) if whole else ((1, 1.0),)
     return held
+
+
+def noncreature_token(board: Board, turn: int) -> float:
+    """The chance on own turn ``turn`` that you have a noncreature token: the mean of
+    the kinds counted. Each row is weighed by the sets that make the kind, and a set
+    makes one of them (stated: joined, five kinds of five sets would read as one's)."""
+    held = [
+        sum(p for n, p in levels(k, board, turn, out=False, itself=False) if n)
+        for k in TOKEN_KINDS
+        if answered(k, board)
+    ]
+    return sum(held) / len(held) if held else 0.0
 
 
 def their_loss(least: int, board: Board, turn: int) -> float:
