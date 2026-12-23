@@ -1,7 +1,7 @@
 ---
 name: twohg-guide
 description: Build a Two-Headed Giant (2HG) sealed prerelease cheat sheet for a new MTG set — what's winning (Arena Sealed and Early Access draft stats + paper prerelease reports), team pairings, every card that doubles against two opponents, partner-hitting gotchas, rules that change in 2HG, bombs, removal, and a build-hour checklist — published as a private artifact page with card-image hovers.
-compatibility: Requires Python 3.12+ and uv. Shares mtg_utils package via symlink. Uses Claude in Chrome for Untapped Premium data and the Artifact tool to publish.
+compatibility: Requires Python 3.12+ and uv. Shares mtg_utils package via symlink. Uses Claude in Chrome for Untapped Premium data and the session's artifact tool to publish.
 license: 0BSD
 ---
 
@@ -10,7 +10,7 @@ license: 0BSD
 Dan and his partner play Two-Headed Giant sealed prereleases. Before each one this skill
 produces a **2HG Cheat Sheet**: a short, two-column page they read on the way to the store
 and at the build table. The Hobbit (Aug 2026) and Reality Fracture (Sept 2026) sheets are
-the style model: `Artifact action=list` shows them; read one before drafting.
+the style model: list the user's artifacts to find them, and read one before drafting.
 
 Vocabulary (head, ×2 card, partner hit, step trigger, bomb, pile) is in `CONTEXT.md`.
 
@@ -177,16 +177,17 @@ guide-card-hovers <scratch>/<code>-2hg.html --set <CODE> --out <scratch>/publish
   - finds every card name in the page, including prepare-spell and face names;
   - downloads each card's Scryfall image (cached), fills the page's hover map;
   - writes `<scratch>/publish/files.json`.
-- Publish with the Artifact tool:
-  - `file_path`: `<scratch>/publish/<code>-2hg.html`
-  - `root`: `<scratch>/publish`
-  - `files`: the contents of `files.json`
-  - `icon: "cards"`
-  - a one-sentence `description`
-- Republish revisions to the same path so the URL stays put. A revision from a **later
-  session** (the store, the next day) must pass the artifact's `url`: find it with
-  `Artifact action=list`, read it first, then publish with `url`. Publishing without `url`
-  from a new session creates a second page.
+- Publish with the artifact tool this session has, and `icon: "cards"`:
+  - `Artifact`: `file_path` is `<scratch>/publish/<code>-2hg.html`, `root` is
+    `<scratch>/publish`, `files` is the contents of `files.json`, plus a one-sentence
+    `description`.
+  - `publish_files` of the `claude-artifacts` server (read its `guide` first): one entry a
+    file, with `as` the path it is served at and `path` its absolute path. The page goes in
+    as `index.html`; each file in `files.json` keeps its own path. Give a `title`.
+- Republish revisions to the same artifact so the URL stays put. A revision from a **later
+  session** (the store, the next day) must name it: list the user's artifacts, read it, then
+  publish with its `url` (`Artifact`) or its `slug` and live version (`publish_files`).
+  Without that, a new session creates a second page.
 - Tell the user the page is private until they share it from its Share menu, and give them the link.
 - A face name shared by several cards (e.g. a prepare spell on three cards) is skipped with a warning. Pass `--alias` for the one the sheet means.
 - A bonus sheet's guests (cards in the set's boosters that other sets print) hover too: the command adds every card the set's cached `limited-stats` data lists, so run it after Phase 2's stats on the same machine. Pass `--card "Name"` for one the stats don't list yet.
