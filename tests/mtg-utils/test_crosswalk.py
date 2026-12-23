@@ -4743,7 +4743,11 @@ def test_had_counter_scaled_reward_np_counters():
       that many +1/+1 counters"; the typed condition slot carries only the
       delayed-trigger AtNextPhase timing)."""
     assert ("plus_one_matters", "you", "") in _idents("Reyhan, Last of the Abzan")
-    # production's tree: a row of data/reworded_clauses.json types the copy
+
+
+def test_had_counter_threshold_copy_counters():
+    """The same pairing on Ochre Jelly's "had two or more +1/+1 counters"
+    form; phase leaves the clause unread, so this waits for our parser."""
     assert ("plus_one_matters", "you", "") in {
         (sig.key, sig.scope, sig.subject) for sig in test_signals("Ochre Jelly")
     }

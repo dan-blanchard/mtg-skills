@@ -142,10 +142,16 @@ def test_a_cards_own_exile_as_it_dies_is_a_step_of_its_line(name: str) -> None:
     assert "ChangeZone/Exile" not in names
 
 
-def test_a_free_cast_spells_exile_is_a_step_and_a_removals_is_not() -> None:
+def test_a_free_cast_spells_exile_is_a_step() -> None:
     def names(name: str) -> list[str]:
         trees = trees_for(test_card(name))
         return [n for tree in trees for unit in tree.units for n in typed(unit)]
 
     assert "ChangeZone/Exile" not in names("Flotsam // Jetsam")
-    assert "ChangeZone/Exile" in names("Swords to Plowshares")
+
+
+def test_a_removals_exile_is_an_exile() -> None:
+    trees = trees_for(test_card("Swords to Plowshares"))
+    assert "ChangeZone/Exile" in [
+        n for tree in trees for unit in tree.units for n in typed(unit)
+    ]

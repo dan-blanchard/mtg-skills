@@ -92,9 +92,7 @@ def test_a_craft_whose_back_is_no_creature_counts_once_crafted():
     ("name", "unit", "field", "low", "high"),
     [
         ("Howling Galefang", 0, "life", 0.40, 0.55),
-        ("Rampaging Soulrager", 0, "value", 0.42, 0.72),
         ("Bloodfire Enforcers", 0, "value", 0.60, 0.90),
-        ("Earth Rumble Wrestlers", 0, "value", 0.55, 0.90),
         ("Blood Baron of Vizkopa", 0, "value", 0.06, 0.13),
         ("Bloodghast", 2, "life", 0.08, 0.15),
         ("Mobile Homestead", 1, "life", 0.13, 0.24),

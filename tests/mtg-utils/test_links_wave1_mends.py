@@ -175,13 +175,17 @@ def test_each_answer_is_its_own_effects():
     assert not silent(testkit.test_card("Acrobatic Cheerleader"), 0)
 
 
+def test_a_lock_on_turning_face_up_is_read_as_nothing() -> None:
+    # hardly any creature is face down
+    (line,) = learned.learned_lines(testkit.test_card("Unable to Scream"), LIMITED)
+    assert line.amount == 0
+
+
 def test_a_chosen_nothing_and_a_counted_death_of_learned_lines():
     def amount(name: str) -> float:
         (line,) = learned.learned_lines(testkit.test_card(name), LIMITED)
         return line.amount
 
-    # hardly any creature is face down
-    assert amount("Unable to Scream") == 0
     assert amount("Karlov Watchdog") > 1
     # an Enduring card comes back once it has died: .48 of copies of a one-drop, fewer
     # of a dearer one

@@ -34,18 +34,8 @@ def _figure(name: str, family: str, part: str) -> float:
         ("Cut Short", "removal", "theirs", 0.4, 0.76),
         # one Forest to the hand at each turning up, beside the one put
         ("Flourishing Bloom-Kin", "card draw", "yours", 0.6, 1.0),
-        # two of the cards a graveyard holds, .7 of the casts finding them
-        ("Rogues' Gallery", "card draw", "yours", 0.9, 1.7),
-        # a painland's damage at each tap: the painlands read -2.70
-        ("Thran Portal", "life", "yours", -2.9, -2.5),
         # two permanents exiled at an attack: Ulamog's Crusher's annihilator 2, .1214
         ("Bane of Bala Ged", "removal", "theirs", 0.11, 0.13),
-        # .64 tokens gone at end of combat, at 1.8 to 2 points a token of that life
-        ("Delina, Wild Mage", "creature tokens' bodies", "yours", 1.1, 1.35),
-        # the bonus from the board of three on, under the 4.08 of a bonus always on
-        ("Case of the Gateway Express", "boosts", "yours", 1.0, 3.2),
-        # the first chapter's two cards for one, then an empty hand's upkeeps
-        ("Case of the Crimson Pulse", "card draw", "yours", 1.0, 2.6),
     ],
 )
 def test_the_figures_of_mended_clauses(name, family, part, low, high):

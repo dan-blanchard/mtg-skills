@@ -116,9 +116,7 @@ def _amounts(name: str) -> dict[str, float]:
 
 
 def test_a_rider_of_an_instead_is_read_at_its_condition():
-    """Arrow Storm's raid is typed as 5 damage in place of the 4 (its row in
-    ``misread_abilities.json``, p3-boosts-1), and what the words leave out, "the damage
-    can't be prevented", is no event any more: LOW, by the row's own ``errs``."""
+    """Arrow Storm's "the damage can't be prevented" is no event."""
     assert "AddRestriction/prevent" not in _amounts("Arrow Storm")
 
 

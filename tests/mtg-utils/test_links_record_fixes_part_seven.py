@@ -26,8 +26,8 @@ own pick of what the ability's cost gives up is met: no discard.
 Fix round 2 (G110 as revised): an escape that is the controller's own payment as the
 ability resolves ("unless you waterbend {2}") is the controller's option, declined (the
 owner's G58): the discard is read in full, no outcome. A condition's escape on a
-repeating ability gets no twins; Oblivious Bookworm's is typed by its row of
-``reworded_clauses.json`` and read as a loss under the one condition value.
+repeating ability gets no twins; Oblivious Bookworm's is a loss under the one condition
+value (its line waits for our parser).
 """
 
 from __future__ import annotations
@@ -422,8 +422,8 @@ def test_a_conditions_escape_on_a_repeating_trigger_is_a_loss_under_it():
     # "At the beginning of your end step, you may draw a card. If you do,
     # discard a card unless a permanent entered the battlefield face down
     # under your control this turn or you turned a permanent face up this
-    # turn.": typed by its row of ``reworded_clauses.json``, the loot is read
-    # in full (the owner's G57) with its discard at the one condition value
+    # turn.": the loot is read in full (the owner's G57) with its discard at
+    # the one condition value
     (link,) = [
         k for k in card_draw_links(test_card("Oblivious Bookworm")) if k.route == "draw"
     ]
@@ -502,7 +502,7 @@ _ESCAPED = 1 - 0.30 * 0.75
             "commander",
             0.4615,
         ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
-        # its loot typed (row of ``reworded_clauses.json``): 2.77 end steps x .95 x
+        # its loot read: 2.77 end steps x .95 x
         # (1 - .7 x .75: a chosen discard at the one condition value); the other
         # boards at their own end steps
         ("Oblivious Bookworm", "limited", 1.2503),

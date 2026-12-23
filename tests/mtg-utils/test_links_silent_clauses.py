@@ -104,7 +104,7 @@ def test_energy_no_ability_of_the_card_spends_is_learned():
     assert not _silent(test_card("Tune the Narrative"))
 
 
-def test_a_discard_under_an_unless_its_row_types_is_read():
+def test_a_discard_under_an_unless_is_read():
     got = ac.classify(card_row(test_card("Oblivious Bookworm"), LIMITED))
     assert opened.UNLESS not in {a.sub for a in got}
     assert _silent(test_card("Oblivious Bookworm")) == set()

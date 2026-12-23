@@ -57,6 +57,29 @@ _REAL_CR_URL = (
 _REAL_CR_CACHE_TTL = 7 * 86400  # a week — the mirrored file is static
 
 
+WAITS = Path(__file__).parents[1] / "fixtures" / "waits_for_a_rule.tsv"
+
+
+def waiting_rows() -> list[tuple[str, str, str]]:
+    """(rule, card, test) for each test that waits for a rule of our parser."""
+    lines = WAITS.read_text(encoding="utf-8").splitlines()[1:]
+    return [tuple(line.split("\t")) for line in lines]
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """A test listed in ``fixtures/waits_for_a_rule.tsv`` says what the right reading
+    of a card's line gives, and is expected to fail until a rule of our parser reads
+    that line. Strict: the day it passes, its row goes."""
+    reasons: dict[str, list[str]] = {}
+    for rule, card, test in waiting_rows():
+        reasons.setdefault(test, []).append(f"{rule}: {card}")
+    for item in items:
+        waits = reasons.get(f"{item.path.name}::{item.name}")
+        if waits:
+            reason = "waits for our parser's rule " + "; ".join(waits)
+            item.add_marker(pytest.mark.xfail(strict=True, reason=reason))
+
+
 def json_from_cli_output(result) -> object:
     """Load the JSON file referenced by a 'Full JSON: <path>' footer in CLI output.
 

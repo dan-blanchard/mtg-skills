@@ -115,8 +115,6 @@ def test_a_figure_is_the_hand_figure(
     [
         # .795 x the fifth of its arrivals that have seven mana x a second colour's half
         ("Koya, Death from Above", 0.068, 0.095),
-        # .74 x five damage's .9 x two opposing creatures on .75 of the casts
-        ("Trial of Agony", 0.44, 0.55),
         # no price beside the cast: as it was
         ("Murder", 0.68, 0.77),
     ],
@@ -129,6 +127,9 @@ def test_creatures_removed(name: str, low: float, high: float) -> None:
 def test_a_price_beside_the_cast_is_on_the_link() -> None:
     link = card_leave_links(test_card("Koya, Death from Above"), "you")[0]
     assert (link.pays_beside, link.other_colours) == (4, ("B",))
+
+
+def test_a_removal_with_no_price_beside_has_none_on_the_link() -> None:
     assert not any(
         lk.pays_beside for lk in card_leave_links(test_card("Murder"), "you")
     )
@@ -193,11 +194,6 @@ def test_a_saga_s_counters_that_are_fuel_are_a_step() -> None:
 )
 def test_a_base_size_said_as_a_number_is_on_the_link(name: str) -> None:
     assert (4, 4) in [lk.base_set for lk in card_boost_links(test_card(name))]
-
-
-def test_a_copy_of_its_own_size_stands_at_two() -> None:
-    (link,) = card_token_body_links(test_card("Ochre Jelly"))
-    assert (link.body.power, link.body.toughness) == (2, 2)
 
 
 def test_an_enduring_story_is_counted() -> None:

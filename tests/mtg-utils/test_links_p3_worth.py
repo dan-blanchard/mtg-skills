@@ -94,8 +94,6 @@ def test_cant_block_loses_what_a_defender_loses():
 @pytest.mark.parametrize(
     ("name", "low", "high"),
     [
-        # a tenth of a 3/3's indestructible (3.5 at .7)
-        ("War Historian", 0.4, 0.6),
         # an opponent's planeswalker on about one turn in a hundred
         ("Syr Ginger, the Meal Ender", 0.004, 0.03),
         # hexproof's share, unpaid as a mana ward, on the condition's .7

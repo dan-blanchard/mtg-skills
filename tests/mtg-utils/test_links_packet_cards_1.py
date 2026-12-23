@@ -102,6 +102,9 @@ def test_that_many_cards_milled_are_one_a_use() -> None:
     assert lake.yours == pytest.approx(lake.theirs)
     pakku = cards_milled(test_card("Master Pakku"), LIMITED)
     assert 0.8 <= pakku.theirs <= 1.0
+
+
+def test_a_kicked_mill_is_no_that_many() -> None:
     # three for each time it was kicked is no "that many"
     assert cards_milled(test_card("Urborg Lhurgoyf"), LIMITED).left
 

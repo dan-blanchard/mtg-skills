@@ -15,8 +15,8 @@ it outright. Each is filled one way, and each way retires itself:
 * **A lane arm over a keyword parameter** — Tomik, Wielder of Law's affinity for
   planeswalkers (``ConceptTree.card_keyword_types``; the repo dropped it, not
   phase, so no canary).
-* **A row of** ``misread_abilities.json`` — Osteomancer Adept's dropped forage cost
-  (``test_misread_abilities`` holds its canary).
+* **Our parser's rule, still to be written** — Osteomancer Adept's dropped forage cost
+  and the other clauses listed in ``fixtures/waits_for_a_rule.tsv``.
 
 Every recovery and lane arm has a ``retirement_canary`` below: it reads the raw
 phase record and fails RETIRE-READY once phase parses the clause.
@@ -123,10 +123,10 @@ def test_mask_of_the_schemer_connives():
     } <= _idents("Mask of the Schemer")
 
 
-# invariant: CR 701.47a: the Army is made, typed by a recovery or by a row
+# invariant: CR 701.47a: the Army is made
 def test_fall_of_cair_andros_amasses():
     """CR 701.47a: amass creates a 0/0 Army when you control none and puts +1/+1
-    counters on it. A row of ``data/reworded_clauses.json`` types the clause."""
+    counters on it."""
     assert {
         c for t in _trees("Fall of Cair Andros") for c in keyword_token_creations(t)
     } == {("Amass", "Army")}
@@ -135,10 +135,9 @@ def test_fall_of_cair_andros_amasses():
     )
 
 
-# invariant: CR 701.16a: the Clue is made, typed by a recovery or by a row
+# invariant: CR 701.16a: the Clue is made
 def test_officious_interrogation_investigates():
-    """CR 701.16a: "Investigate" means "Create a Clue token". A row of
-    ``data/reworded_clauses.json`` types the clause."""
+    """CR 701.16a: "Investigate" means "Create a Clue token"."""
     assert [
         (c.concept, tag_of(c.node))
         for t in _trees("Officious Interrogation")
@@ -171,8 +170,7 @@ def test_a_binding_sentence_reads_the_verb_its_x_belongs_to():
 def test_a_binding_sentence_reads_no_verb_x_does_not_size():
     """The X of "Destroy all artifacts you don't control, then exile the top X
     cards of your library, where X is …" (Anzrag's Rampage) sizes the exile:
-    the sentence's first verb is not the binding's, and stays unread. The exile
-    is in the card's tree, typed by a row of ``data/reworded_clauses.json``."""
+    the sentence's first verb is not the binding's, and stays unread."""
     from mtg_utils._card_ir.recovery import _x_instruction
 
     anzrag = (
@@ -181,13 +179,6 @@ def test_a_binding_sentence_reads_no_verb_x_does_not_size():
         "graveyards from the battlefield this turn."
     )
     assert _x_instruction(anzrag, ALLOWLIST) == "exile the top X cards of your library"
-    assert [
-        tag_of(c.node)
-        for t in _trees("Anzrag's Rampage")
-        for unit in t.units
-        for c in unit.effects
-        if c.concept == "exile_top"
-    ] == ["ExileTop"]
     # A sentence whose first instruction names X is read without its binding,
     # from the verb its comma-joined item opens on, and one that names no X is
     # not read at all.
@@ -199,6 +190,17 @@ def test_a_binding_sentence_reads_no_verb_x_does_not_size():
     assert _x_instruction("Draw a card, where X is the number of Elves", ALLOWLIST) is (
         None
     )
+
+
+def test_anzrags_rampage_exiles_the_top_cards():
+    """The exile Anzrag's Rampage's X sizes is in the card's tree."""
+    assert [
+        tag_of(c.node)
+        for t in _trees("Anzrag's Rampage")
+        for unit in t.units
+        for c in unit.effects
+        if c.concept == "exile_top"
+    ] == ["ExileTop"]
 
 
 def test_a_bindings_own_words_are_no_detail_of_the_verb():
@@ -389,8 +391,8 @@ def test_affinity_for_planeswalkers_is_a_superfriends_payoff():
 
 def test_osteomancer_adept_forages_by_its_typed_cost():
     """CR 701.61a: to forage is to exile three cards from your graveyard or
-    sacrifice a Food — a Food payoff. phase drops the cost; the row of
-    ``misread_abilities.json`` puts it on the use, so no bridge serves it."""
+    sacrifice a Food — a Food payoff. phase drops the cost, so a read of it
+    belongs to our parser, not to a bridge."""
     assert "food_matters|you|" in _idents("Osteomancer Adept")
 
 
@@ -501,7 +503,6 @@ def test_where_x_leftover_canary(name, tokens, idents):
     assert idents <= _idents(name)
 
 
-# invariant: a row of data/reworded_clauses.json types the three verbs
 def test_niv_mizzet_guildpacts_three_verbs_are_read():
     assert [
         c.concept

@@ -128,9 +128,12 @@ def test_a_token_that_copies_another_creature_has_no_line_of_the_card_again() ->
     assert not _again("Raise the Alarm")
 
 
-def test_a_tokens_own_abilities_are_in_the_tree() -> None:
+def test_a_tokens_own_counter_is_in_the_tree() -> None:
     (counter,) = card_countering_links(testkit.test_card("Mage's Attendant"))
     assert (counter.delivery, counter.mana_in) == ("granted:token", 1)
+
+
+def test_a_named_tokens_own_trigger_is_in_the_tree() -> None:
     weird = tbi.token_bodies(testkit.test_card("Ral and the Implicit Maze"), LIMITED)
     # chapter III is .44 of copies; a 2/2 there two turns, 3.0 a turn, less the turns
     # not reached: 2.4; its counters on it by row R2T.S3
