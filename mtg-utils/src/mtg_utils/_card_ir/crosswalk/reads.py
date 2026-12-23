@@ -18974,6 +18974,12 @@ def deals_its_own_power(node: TypedMirrorNode, unit: AbilityUnit | None = None) 
         return ref.scope == "Anaphoric" or dealer in ("Target", "EachTarget")
     if ref.kind == "event":
         return dealer in (None, "TriggeringSource")
+    if ref.kind == "that":
+        # "that creature deals damage equal to its power" (Thorin, Mountain-king):
+        # the one an earlier step named deals it, never one that step sacrificed
+        return dealer == "Target" and (
+            ref.effect is None or ref.effect.concept != "sacrifice"
+        )
     return ref.kind == "batch"
 
 
@@ -19022,7 +19028,7 @@ def is_bite(
             filter_controller_side(watched) == "you"
             or (equipment and tag_of(watched) == "AttachedTo")
         )
-    if ref.kind != "target" or ref.effect is None:
+    if ref.kind not in ("target", "that") or ref.effect is None:
         return False
     if tag_of(damage_recipient(node)) == "ParentTarget":
         return False

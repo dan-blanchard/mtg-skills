@@ -77,6 +77,8 @@ from mtg_utils.testkit import test_signals
         ("Keen Duelist", "lifeloss_makers|opponents|"),
         # "it deals damage equal to its power to target creature an opponent controls"
         ("Vivien's Invocation", "damage_equal_power|you|bite"),
+        # "that creature deals damage equal to its power to up to one target creature"
+        ("Thorin, Mountain-king", "damage_equal_power|you|bite"),
     ],
 )
 def test_the_new_form_is_read(name, key):
