@@ -336,7 +336,7 @@ def _stops(_: Step, command: Command) -> str | None:
 
 
 def _uv(_: Step, command: Command) -> str | None:
-    if command.name != "uv":
+    if command.name != "uv" or _words_with(command, "--help", "-h"):
         return None
     words = [w for w in command.words[1:] if not w.startswith("-")]
     if words[:1] == ["cache"] and words[1:2] and words[1] in ("clean", "prune"):

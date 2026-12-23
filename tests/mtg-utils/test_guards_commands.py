@@ -155,6 +155,7 @@ def test_what_is_refused(world: World, command: str, why: str):
         "pgrep -f x",
         "pkill -TERM -P 4321",
         "uv cache dir",
+        "uv cache prune --help",
         "MTG_SKILLS_CACHE_DIR={temp}/c uv run deck-tune x.json",
         "deck-tune --help",
         "cat {main}/.claude/settings.local.json > /tmp/x",
