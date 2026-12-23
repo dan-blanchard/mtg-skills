@@ -183,7 +183,7 @@ def test_a_sweep_of_nonland_permanents_counts_brawls_artifacts():
     # return of all creatures at the share away (.54, .53 of 1.897, 0.887)
     [("Banisher Priest", 0.5295, 0.4367), ("Evacuation", 1.0273, 0.4657)],
 )
-# invariant: the plain kinds hold on the base
+# no leftover's reading moves the plain kinds: only the share of the turns away does
 def test_the_plain_sisters_do_not_move(name, limited, brawl):
     assert impact(test_card(name), LIMITED, "theirs")[0] == pytest.approx(
         limited, abs=1e-3

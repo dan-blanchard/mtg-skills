@@ -4207,7 +4207,9 @@ def paced(
         count = min(count, counter_bound(link.counter_uses, mana_value, board, stays))
     if any(kind.startswith(at_once.AT_ONCE) for kind, _each in link.spends):
         # a price of several, held to the turns they are all there at once
-        wait = 1 if not repeatable and getattr(link, "sick", False) else 0
+        # a creature's own {T} ability is not used the turn it arrives (CR 602.5a),
+        # whether it is used once or every turn
+        wait = 1 if getattr(link, "sick", False) else 0
         count = min(
             count,
             at_once.most(

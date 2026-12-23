@@ -46,8 +46,9 @@ def test_a_permanent_given_up_is_paid_once_a_use(name, limited, brawl):
         # three other creatures a use (held to the boards that have them)
         # by hand .184 uses x 3
         ("Akul the Unrepentant", 3, 0.553),
-        # two a use: by hand .289 uses x 2
-        ("Whisper, Blood Liturgist", 2, 0.579),
+        # two a use: by hand .289 uses with the arrival turn's boards, which pay for
+        # none ({T}: CR 602.5a): .284 x 2
+        ("Whisper, Blood Liturgist", 2, 0.568),
     ],
 )
 def test_a_price_of_n_creatures_is_n_creatures(name, creatures, want):

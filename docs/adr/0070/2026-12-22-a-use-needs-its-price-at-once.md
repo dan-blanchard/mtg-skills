@@ -33,8 +33,9 @@ A price of one permanent, of mana alone, and a tap of several are unmoved.
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
-- HIGH: what taps for a waterbend neither attacks nor blocks; an artifact creature helps twice; a creature kind is held
-  to all your creatures; the uses keep the family's own turns, though only later turns can pay. Teysa (white), Preston
+- HIGH: what taps for a waterbend neither attacks nor blocks; an artifact creature helps twice; a creature whose own
+  cost is {T} still counts among the helpers of its own waterbend (Yue, the Moon Spirit, North Pole Patrol: by 2 to 3%);
+  a creature kind is held to all your creatures; the uses keep the family's own turns, though only later turns can pay. Teysa (white), Preston
   (Illusion copies) and Sekki (Spirits by a replacement) make their own kind in a way ruling (A)'s test misses and stay
   in the row.
 - LOW: a price of plain creatures on a card that makes more of them (Westvale Abbey, Turntimber Sower, Grim Reaper's

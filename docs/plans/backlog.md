@@ -7926,6 +7926,15 @@ from Open)**
   one-turn boost, "paid at the ability's own rate: no number counts how often it is paid": outlets paid with a
   permanent at a step or an event (Gut, True Soul Zealot; Scavenger's Talent; Brood Astronomer; Cacophony Scamp;
   Daretti) and kin. A priced return's share (`data/returns.json` `trigger_paid`) is an upper end.
+- **Found by the reader of the tenth stack (2026-12-22; `drafts/read-stack-10.md` outside the repo).** (1) A creature that pays
+  {T} for its own waterbend is counted among its helpers (`at_once._helped`): Yue, the Moon Spirit reads .345 for about
+  .339 on limited, North Pole Patrol .436 for .436: HIGH by 2 to 3%, said in the amendment "a use needs its price at
+  once". (2) A sacrifice paid for an ability that needs a target is given up only where the target is there (CR 602.2b,
+  601.2c): Turntimber Sower's `yours: paid` reads .970 (three creatures for each of .323 uses) where about .21 is paid
+  (a land card in the graveyard .2143 of the time); the rule that holds a discard to the return's card (the ninth stack)
+  does not reach a sacrifice. (3) LATENT, no card: `arriving_bodies.link_arrived` would mark a one-turn put's counters
+  read (`ITS_COUNTERS`) though `_others` returns the one turn's rent before them; the mark wants `kind != ONE_TURN_PUT`.
+  The only played one-turn put with counters is Emperor of Bones, whose finality counter has no reading.
 - **Prices of several, what is left (slice use-costs, 2026-12-22).** (1) `own-supply`: a price the card's own other ability
   makes reads nothing (`at_once.OWN_MAKING`; Sai, Samwise Gamgee, Peregrin Took, both Magdas, The Gold Saucer): read the
   card's own making as its supply at its trigger's rate. Easy first: Tamiyo's Journal (a Clue each upkeep, three upkeeps a

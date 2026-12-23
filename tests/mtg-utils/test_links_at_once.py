@@ -50,6 +50,27 @@ def test_a_price_is_paid_on_the_turns_it_is_there(name, family, board, low, high
     assert low < _figures(name, family, board) < high
 
 
+@pytest.mark.parametrize(
+    ("name", "family", "board", "low", "high"),
+    [
+        # waterbend {5} and {T}: no use the turn she arrives; her uses, all laid on the
+        # turns after, are payable there (.345; .303 with a share of them held to the
+        # arrival turn's mana)
+        ("Yue, the Moon Spirit", "effect_events", im.LIMITED, 0.340, 0.350),
+        # {T} and two other creatures: the arrival turn's boards pay for no use
+        # (.251; .258 with them)
+        ("Priest of Forgotten Gods", "draw", im.LIMITED, 0.248, 0.254),
+    ],
+)
+def test_a_creatures_own_tap_ability_is_not_used_the_turn_it_arrives(
+    name, family, board, low, high
+):
+    """CR 602.5a: a creature's ability with {T} in its cost can't be activated unless
+    the creature has been under its controller's control since their most recent turn
+    began, whether the ability is used once or every turn."""
+    assert low < _figures(name, family, board) < high
+
+
 @pytest.mark.parametrize("board", [im.LIMITED, im.BRAWL])
 @pytest.mark.parametrize(
     ("name", "family"),

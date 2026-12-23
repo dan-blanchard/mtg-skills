@@ -221,8 +221,8 @@ def test_the_guard_starts_at_the_rows_own_sum():
 
 # invariant: the guard's own mechanics; the set sits at the floor on the base too
 def test_a_weak_interaction_add_frees_no_removal_slot_for_the_theme(monkeypatch):
-    """At the floor, a fill takes Shock (fewer removals than a kill spell; Path
-    to Exile is past the purse) for a do-nothing slot: by the card count the
+    """At the floor, a fill takes Shock (fewer removals than a kill spell; Doom
+    Blade is past the purse) for a do-nothing slot: by the card count the
     row is then full, so Murder's upgrade moves onto the theme (Evolution
     Sage) and the deck ends under the floor. The guard refuses that move, and
     with no affordable add of its own job Murder keeps its slot."""
@@ -230,7 +230,7 @@ def test_a_weak_interaction_add_frees_no_removal_slot_for_the_theme(monkeypatch)
     classes.append(_junk("Junk Slot"))
     search = _pages(
         theme=[_offer("Evolution Sage", 9000)],
-        job=[_offer("Path to Exile", 14, usd="30.00"), _offer("Shock", 20)],
+        job=[_offer("Doom Blade", 14, usd="30.00"), _offer("Shock", 20)],
     )
     run = {
         "classes": classes,
