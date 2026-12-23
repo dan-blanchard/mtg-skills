@@ -252,6 +252,9 @@ Shared machinery (each the ONE place):
 - Which attack a later counter reaches: `boost_impact._before_you_attack`, `_new_that_turn`, `_own_turns_attack`; a save's round, `save_impact._round_before`; tests `tests/mtg-utils/test_links_own_turns_2.py`.
 - Counted boosts (Q6a): `boost_impact.count_levels`, `_counted_part` (the hook at the top of `link_boosted`), the facts
   `BoostLink.counts` / `count_per` (`boosts._counted`), row Q6.1
+- WHAT HAPPENS IN A TURN, one count for every family: `links/turn_events.py` (`per_turn` for a trigger, `at_least` for a
+  condition on "this turn", `as_cast` for one looked at as its card is cast or enters; `data/turn_events.json`, in the average
+  deck of the sets that ask for the event, ruling G723); `test_links_turn_events.py`.
 - Counts by the turn (slice `counts-tail`): `links/having.py` (`counted`, `chance`, `chosen_share`) reads
   `data/graveyard_levels.json` (cards in a graveyard) and `data/kinds_of_land.json` (lands of a nonbasic type, the
   chosen creature type); tests `tests/mtg-utils/test_links_counts_tail.py`.
