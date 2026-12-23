@@ -8149,7 +8149,7 @@ from Open)**
 - "Discard unless": always charged where {2} excuses it (Waterbending Lesson, LOW).
 - A copy of a card cast for free (Shiko, Roving Actuator, Reenact the Crime); an extra turn or an emblem beside a counted effect
   (Emrakul, Tamiyo); "+1/+1 for each of its creature types" (Diligent Zookeeper).
-- Typed, read by no number: tokens another player gets (Soul of Emancipation), stun counters on a tapped target (Crashing Wave).
+- Typed, read by no number: stun counters on a tapped target (Crashing Wave).
 - No link: Death to Our Enemies' damage, Oblivion's discard. Parked beside a counted line: Unleash the Inferno, Nahiri's Wrath, Unstable Glyphbridge, Mikey & Don.
 
 - Read wrongly, LEFT by `misreads-2` (ADR-0070's amendment "read wrongly, second part"), each still counted and wrong,
@@ -8200,8 +8200,8 @@ from Open)**
 
 - **What `token-counts` left** (ADR-0070's amendment "how many tokens a card makes"). Read in points and the count
   unmoved: a number nothing counts as ONE (Glimpse the Impossible, Broodspinner, counters gained later: Chasm Skulker),
-  an uncounted repeating condition as one use. Unread: a price a trigger asks first (about 26 cards), the card's own
-  other copies (Hare Apparent). Count next: life gained by amount, a creature of any player's that died. A one-shot
+  an uncounted repeating condition as one use. Count next:
+  life gained by amount. A one-shot
   condition (Ishkanah, Grafwidow) keeps the one condition value.
   - A QUESTION FOR THE OWNER: should the COUNT the tuner reads also take one use for an uncounted repeating condition?
     105 cards would fall (55 on limited, .405% of play; none leaves a page): Georgiou 8.98 to 4.16, Griffin Aerie 2.18 to
@@ -8433,7 +8433,6 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
 ### From slice road-draws (2026-12-23): its second half
 
 - A search for a kind the composition does not hold: a named card (Gathering Throng, Tempest Hawk, Dragonstorm Forecaster), a creature with defender, with no abilities, of toughness 2 or less: each countable over the decks of `kinds_in_decks.json` (copies of the named card a deck that plays it holds; the share of creature cards with the keyword).
-- An ability that asks all five colours (Courier's Briefcase) reads as if a deck had them: the share of the decks that play the card whose lands make five colours.
 - A look or a surveil at a counted number of cards (Nael, Voda Sea Scavenger, Cerebral Download, Nahiri's Warcrafting, Slimefoot's Survey) selects nothing with no word.
 - "You and target opponent each draw": the opponent's half has no part (Love Song of Night and Day, Secret Rendezvous, Flumph, Loran, Gleaming Splendor, Scrawling Crawler).
 - A condition the card itself never breaks ("if this artifact is untapped" on Howling Mine, which has no {T}) is no condition: .414 a side for about 2. A trigger that asks for a second opponent (Karazikar, the Eye Tyrant; Breena, the Demagogue) does nothing on a two-player board: .64 and .56 for 0.
