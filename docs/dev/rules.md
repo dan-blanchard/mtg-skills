@@ -16,6 +16,10 @@ A launch prompt names its brief and nothing else; these hold for every agent.
 - Tests run under an empty HOME and cache. Never `git stash`, never `build-signals-index`,
   never `deck-tune` on the real cache.
 - Look cards and rules up, never from memory. Read no result of a judged set.
+- A rule of our own card-text parser is written by the guide `.claude/skills/parser-rules/`; anything
+  new (a parser file, a hand-made table, a status, a word) is looked for first by
+  `.claude/skills/new-method/`. A guide advises; what must happen is held by a guard
+  ([`guards.md`](guards.md), ADR-0075).
 - One heavy process at a time. No `pgrep -f` wait loops; leave nothing running.
 - Hand back ONCE. The report OPENS with a block "FOR THE COORDINATOR" of at most 25 lines:
   the verdict, the exact fixes, the figures, what is open.

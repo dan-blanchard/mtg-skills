@@ -55,10 +55,17 @@ Each is an instruction, why it stands, and where our code shows it.
 8. **One home for each kind of phrase** (section 3). WHY: two readers of one phrase drift apart, and a card is read one way in a
    trigger and another in a spell. HERE: a condition is read once by `oracle_condition.condition` and written for each layer by
    `oracle_condition.lower`.
-9. **What phase already types is never written over.** Look first whether phase reads the sentence (section 5, step 1). A rule for a
-   sentence whose part phase DROPPED adds that part, in the field phase keeps for it, and only where that field does not hold it.
-   HERE: `oracle_trigger._put_turn` does nothing when `oracle_trigger._names_a_turn` finds the turn there; `assembly._agrees` wants
-   phase's own neighbours to be what we read. Where a node of phase's is itself WRONG, stop and say so in the hand-back.
+9. **What phase reads RIGHT is never written over. What it reads wrong is, by the rule for the sentence's pattern.** Look first
+   whether phase reads the sentence (section 5, step 1). Then one of three:
+   - Phase DROPPED a part: the rule adds that part, in the field phase keeps for it, and only where that field does not hold it.
+     HERE: `oracle_trigger._put_turn` does nothing when `oracle_trigger._names_a_turn` finds the turn there; `assembly._agrees`
+     wants phase's own neighbours to be what we read.
+   - Phase typed the WRONG thing: our reading takes its place when our grammar reads the WHOLE printed sentence and the two agree in
+     everything but the one field the pattern is about. The rule names that field. Every card it changes is read, and a canary
+     fails when phase types one of them rightly. WHY: our parser is there to give the right structure (decision 238), and a
+     rule that wrote over more than its one field would lay our mistakes over phase's right readings.
+   - The two differ in MORE than that field: one of them is wrong and you cannot tell which. Write nothing, and name the card in
+     the hand-back.
 10. **A sentence pattern, never a card.** Name three cards the rule reads, or say why there is one. A card that is read wrongly
     narrows the grammar; it never becomes an exception by name. WHY: the owner's decision 238. HERE: the same test as in 6
     fails a file that asks a record its name.
