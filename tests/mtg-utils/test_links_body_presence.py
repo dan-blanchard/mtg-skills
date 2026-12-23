@@ -427,8 +427,6 @@ def test_nothing_reads_the_number():
         "_analysis/links/new_shape.py",
         "_analysis/links/protection_impact.py",
         "_analysis/links/save_impact.py",
-        # the cards buried by a turn, for the greatest value and the types among them
-        "_analysis/links/star_sizes.py",
         "_analysis/links/token_bodies.py",
         "_analysis/links/token_body_impact.py",
         # the card's front face alone, never the number (packet p3-bodies)

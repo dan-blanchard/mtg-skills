@@ -48,9 +48,10 @@ def _figure(card: dict, family: str, part: str) -> float:
         # .78 cast, two more artifacts beside its Clue on about a fifth of the turns, a
         # 4/4 flier worth about 20 (10.9 at the one condition value)
         ("Case of the Filched Falcon", "made body", "yours", 2.7, 3.6),
-        # three turns out, two turns and .7 twice for the levels, an artifact on .4 of
-        # them: about half a 3/3 of 4.8 a round over 2.3
-        ("Does Machines", "made body", "yours", 4.6, 5.7),
+        # its combats at level 3 (the counted curve of a Class's levels: a tenth of the
+        # copies after one own turn with the mana, two fifths after three), an artifact
+        # there on .4 of them: three quarters of the 5.1 the flat .7 twice gave
+        ("Does Machines", "made body", "yours", 3.6, 4.4),
         # two 3/3 tramplers, .594 x .95 of 5.25 a round over 2.3
         ("Gruff Triplets", "token body", "yours", 12.2, 15.0),
         # its copy as it dies: .59 x .95 x .5 of a 6/6 trample that comes late

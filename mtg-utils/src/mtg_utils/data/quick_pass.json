@@ -4601,23 +4601,6 @@
    "mark": "quick pass R2B.G9.o3: another body for good for mana, on the paid curve of cards turned over"
   },
   {
-   "id": "R2B.G8.o3",
-   "word": "new_shape.CHOSEN",
-   "family": "presence",
-   "formula": "a choice of bodies as it enters: the best one alone",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "none: the best of the bodies at its full rents, never a sum"
-   },
-   "status": "quick pass",
-   "direction": "low",
-   "why": "G8, a choice reads its best option alone (Corrupted Shapeshifter: 3/3 flying, 2/5 vigilance or 0/12 defender): the best by the average game is taken, the choice made for the board at hand is worth more: LOW. Words: 'keyword', 'presence: star or X size'",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Corrupted Shapeshifter",
-   "mark": "quick pass R2B.G8.o3: the best of the bodies it may enter as"
-  },
-  {
    "id": "R2B.G3.o3",
    "word": "rare_conditions.ADVENTURE",
    "family": "boost",

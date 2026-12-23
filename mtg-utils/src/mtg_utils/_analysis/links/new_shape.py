@@ -1,9 +1,9 @@
 """A card that is another creature for good once something has happened (the second
-round's leftovers, rows R2B.G2.o3, R2B.G9.o3 and R2B.G8.o3 of ``data/quick_pass.json``;
-QUICK PASS), and one that enters as its controller's choice of bodies. Read by the
-tree's typed shape alone, on the card's own BODY (``animated.presence`` calls this
-module): a base size set for good is no raise of the printed one (CR 613.4b), so the
-boost family leaves it.
+round's leftovers, rows R2B.G2.o3 and R2B.G9.o3 of ``data/quick_pass.json``; QUICK
+PASS). (One that enters as its controller's choice of bodies IS that body:
+``own_sizes.chosen``.) Read by the tree's typed shape alone, on the card's own BODY
+(``animated.presence`` calls this module): a base size set for good is no raise of the
+printed one (CR 613.4b), so the boost family leaves it.
 
 A STEP is one ability, trigger or static that sets the card's base power and toughness
 (or its keywords) with no end. Its share by own turn:
@@ -51,14 +51,12 @@ PAID = "paid"
 NO_SPELL = "no spell cast"
 SOLVED = "solved"
 HOST_DEAD = "its bearer died"
-CHOSEN = "chosen as it enters"
 #: The rows, by a step's kind.
 ROWS = {
     PAID: "R2B.G9.o3",
     NO_SPELL: "R2B.G2.o3",
     SOLVED: "R2B.G2.o3",
     HOST_DEAD: "R2B.G2.o3",
-    CHOSEN: "R2B.G8.o3",
 }
 _SET = {"SetPower": "power", "SetToughness": "toughness"}
 #: Modifications a body has no figure for, whose own effect is a name or a type.
@@ -208,10 +206,6 @@ def _solved(tree: ConceptTree, unit: AbilityUnit) -> bool:
     return (solves(tree) or ("",))[0] in qp.row(ROWS[SOLVED])["things"]
 
 
-def _chosen(unit: AbilityUnit) -> bool:
-    return tag_of(getattr(unit.node, "condition", None)) == "ChosenLabelIs"
-
-
 def steps(tree: ConceptTree) -> tuple[Step, ...]:
     """The changes of its own body ``tree``'s card makes for good, in their order."""
     # a card that is no creature till it pays keeps ``animated``'s reading (row BF.1)
@@ -222,8 +216,6 @@ def steps(tree: ConceptTree) -> tuple[Step, ...]:
             kind = (
                 NO_SPELL if _no_spell(unit) else HOST_DEAD if _host_died(unit) else ""
             )
-        elif unit.origin == "static":
-            mods, kind = _mods(unit.node), CHOSEN if _chosen(unit) else ""
         elif unit.origin == "ability" and tree.card_subtypes:
             mods, kind = _lasting(unit), SOLVED if _solved(tree, unit) else ""
         else:
@@ -336,15 +328,14 @@ def bodies(card: dict, tree: ConceptTree) -> list[tuple[Step, CreatureBody]]:
     base = card_body(card)
     out: list[tuple[Step, CreatureBody]] = []
     for step in steps(tree):
-        options = step.kind == CHOSEN
-        made = shaped(out[-1][1] if out and not options else base, step)
+        made = shaped(out[-1][1] if out else base, step)
         if made is None or bp.kind_of(made) is None:
             return []
         out.append((step, made))
     kinds = {step.kind for step, _body in out}
     if len(kinds) != 1 or (len(out) > 1 and kinds & {NO_SPELL, SOLVED, HOST_DEAD}):
         return []
-    if base.creature and base.unread and kinds != {CHOSEN}:
+    if base.creature and base.unread:
         return []
     return out
 
@@ -364,17 +355,6 @@ def points(card: dict, tree: ConceptTree, board: Board) -> float:
     chain = bodies(card, tree)
     if not chain:
         return 0
-    if chain[0][0].kind == CHOSEN:
-        # a body's rent is its size's: that of a wall with no power is read too high
-        # to be compared with one that attacks
-        chain = [(step, body) for step, body in chain if body.power] or chain
-        return max(
-            sum(
-                weight * bf._points(body, board, turn)  # noqa: SLF001
-                for turn, weight in bp.weights(card, board)
-            )
-            for _step, body in chain
-        )
     if card_body(card).creature:
         return _changed(chain, card, board)
     return sum(

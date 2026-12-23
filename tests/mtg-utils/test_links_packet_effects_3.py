@@ -116,9 +116,8 @@ def test_the_line_is_read(name, unit):
         ("Desperate Measures", 0),
         # five lands exiled for its other line to find: no card in your graveyard
         ("Omenpath Journey", 0),
-        # a card it exiled, chosen for the abilities its last line takes: nobody reads it
-        # (Trial of Agony is read now: test_links_p3_effects)
-        ("Koh, the Face Stealer", 0),
+        # (Koh, the Face Stealer's choice is its last line's now, a learned one: p3-worth;
+        # Trial of Agony is read: test_links_p3_effects)
         # a card of the hand it shows is taken, or a creature: never a hand seen alone
         ("Cloak and Dagger, Entwined", 0),
         # what would enter this turn, replaced: no untap of a creature it tapped
