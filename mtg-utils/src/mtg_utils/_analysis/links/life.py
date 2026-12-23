@@ -78,6 +78,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_wrapper_field,
     filter_core_types,
     filter_names_creatures,
+    filter_predicates,
     filter_subtypes,
     instruction_player,
     is_self_cast_trigger,
@@ -152,7 +153,7 @@ LIFE_TOKENS: dict[str, TokenRow] = {
     ),
     # 111.10q: a Wicked Role token has "When this token is put into a
     # graveyard from the battlefield, each opponent loses 1 life."
-    "Wicked": TokenRow(
+    "Wicked Role": TokenRow(
         rule="CR 111.10q",
         route="lose",
         amount=1,
@@ -801,7 +802,52 @@ def _whose(read: _Read, node: object, slot: object) -> str:
     """The player ``node`` acts on, by the shared read of an instruction's
     player (``reads.instruction_player``)."""
     side = instruction_player(read.unit, read.root, node, slot, read.tree).side
-    return _as_holder(WHOSE_OF_SIDE[side], read.holder)
+    whose = _as_holder(WHOSE_OF_SIDE[side], read.holder)
+    if whose not in ("each", "either"):
+        return whose
+    return _opposing(read, slot) or whose
+
+
+#: The combat a creature of yours is in against another (CR 509.1a: the defending
+#: player blocks with creatures of their own).
+_BLOCK_MODES: frozenset[str] = frozenset(
+    {"Blocks", "BecomesBlocked", "BlocksOrBecomesBlocked"}
+)
+
+
+def _opposing(read: _Read, slot: object) -> str:
+    """``theirs`` where a trigger's "that player" can only be an opponent though no
+    player slot of the trigger says so: the controller of the watched permanent of an
+    opponent ("Whenever an opponent sacrifices an artifact": Vengeful Tracker; "Whenever
+    a land an opponent controls enters": Polluted Bonds), the player your own creature
+    deals combat damage (CR 506.2: Krydle), the controller of the creature that blocks
+    or is blocked by it (Assembled Alphas), each player of a "for each opponent who
+    doesn't" (Braids), and the caster of "whenever a player casts a spell ... to them"
+    (Scytheclaw Raptor): a spell of your own is yours to hold, and a use its controller
+    chooses is worth no less than declining it, so the casts left are the opponents'
+    (HIGH where you cast into it all the same); ``""`` for any other."""
+    if read.unit.origin != "trigger":
+        return ""
+    node, tag = read.unit.node, tag_of(slot)
+    watched = getattr(node, "valid_card", None)
+    mine = tag_of(watched) == "SelfRef"
+    if tag == "TriggeringPlayer":
+        side = controller_side(str(getattr(watched, "controller", None) or ""))
+        dealt = tag_of(getattr(node, "valid_source", None)) == "SelfRef" and (
+            getattr(node, "damage_kind", None) == "CombatOnly"
+        )
+        cast = read.unit.trigger_event == "cast_spell"
+        return "theirs" if side == "opponents" or dealt or cast else ""
+    if tag == "ParentTargetController":
+        fought = str(getattr(node, "mode", None)) in _BLOCK_MODES
+        return "theirs" if mine and fought else ""
+    if tag == "ScopedPlayer":
+        scopes = {
+            tag_of(getattr(n, "player_scope", None))
+            for n in iter_typed_nodes(getattr(node, "execute", None))
+        } - {None}
+        return "theirs" if scopes == {"Opponent"} else ""
+    return ""
 
 
 def _dying_controller(read: _Read, slot: object) -> str | None:
@@ -1090,6 +1136,11 @@ def _step_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
         yield from _token_links(read, step)
 
 
+def link_dies(row: TokenRow) -> bool:
+    """Whether a token's own ability waits for the token to go (a Wicked Role)."""
+    return row.delivery == "triggered:dies"
+
+
 def _token_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
     """A predefined token whose own ability changes life (:data:`LIFE_TOKENS`,
     by its rule), one link a token row: who makes it is the shared read of
@@ -1102,6 +1153,8 @@ def _token_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
     maker = _whose(read, node, getattr(node, "owner", None))
     whose = maker if row.whose == "yours" else "theirs"
     link = _link(read, step, row.route, name, whose, row.amount)
+    # a Role made by a chapter leaves that much later
+    chapter = getattr(read.unit.node, "saga_chapter", 0) if link_dies(row) else 0
     made, made_kind, _ = count_amount(getattr(node, "count", None))
     yield replace(
         link,
@@ -1113,6 +1166,11 @@ def _token_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
         mana_in=row.mana_in,
         tap=row.tap,
         spends_itself=True,
+        # a Role leaves with the creature it is on (CR 704.5m): once, as that
+        # creature leaves
+        own_death=link_dies(row),
+        chapter=chapter if isinstance(chapter, int) else 0,
+        option=option_of(read.tree, read.unit, node=node),
     )
 
 
@@ -1365,6 +1423,20 @@ def granted_roots(tree: ConceptTree, unit: AbilityUnit) -> Iterator[Granted]:
             )
 
 
+def _hobbles(tree: ConceptTree) -> bool:
+    """Whether the card's own Aura takes its bearer out of the fight or takes its
+    abilities (``locks``): it goes on an opponent's creature, whose controller then
+    holds what the Aura hands out (CR 602.2: Compulsory Rest, Sugar Coat)."""
+    from mtg_utils._analysis.links.locks import lock_links
+
+    return any(
+        tag_of(getattr(sdef, "affected", None)) == "AttachedTo"
+        or "EnchantedBy" in filter_predicates(getattr(sdef, "affected", None))
+        for unit in tree.units
+        for sdef in iter_static_defs(unit.node)
+    ) and bool(lock_links(tree))
+
+
 def _granted_links(
     tree: ConceptTree, unit: AbilityUnit, mode: int | None, key: str
 ) -> Iterator[LifeLink]:
@@ -1372,6 +1444,8 @@ def _granted_links(
     for granted in granted_roots(tree, unit):
         ability = granted.ability
         holder = granted.holder
+        if holder == "chosen" and _hobbles(tree):
+            holder = "theirs"
         read = _Read(tree, unit, granted.root, granted.way, mode, holder)
         cost = ability_cost(getattr(ability, "cost", None)) if ability else None
         paid = _pays_life(getattr(ability, "cost", None)) if ability else None
@@ -1548,7 +1622,7 @@ def _tree_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
                     repeatable=repeatable,
                     ability=key,
                     unit=f"{tree.name}|{index}",
-                    option=option_of(tree, unit, mode=link.mode),
+                    option=link.option or option_of(tree, unit, mode=link.mode),
                     cast=unit.origin == "ability" and unit.kind == "Spell",
                     from_hand=link.from_hand or "|hand:" in key,
                     unpriced=tuple(dict.fromkeys(words)),

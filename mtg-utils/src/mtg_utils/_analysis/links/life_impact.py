@@ -130,7 +130,6 @@ from mtg_utils._card_ir.trees import trees_for
 #: Why a link counts 0 where the number does not size it.
 COMBAT = "combat: life that waits on combat damage (a later design)"
 UNSIZED = "unsized: another player's life total, or an exchange"
-TOKEN_TRIGGER = "unsized: a predefined token's own trigger (when the token dies)"
 NO_SIDE = "unsized: a player the parse names with no side"
 #: "If you would gain life, you gain that much life plus 1 instead": with no other gain
 #: nothing is gained (CR 119.10), and no card says how often a deck gains.
@@ -278,8 +277,6 @@ def link_status(link: LifeLink) -> str:
         return CHOICE
     if link.replaces == "GainLife":
         return MORE_LIFE
-    if link.verb in LIFE_TOKENS and not link.delivery.endswith(":activated"):
-        return TOKEN_TRIGGER
     if link.route == "exchange":
         return UNSIZED
     if link.route == "double" and _side(link) != "yours":
@@ -330,7 +327,8 @@ def _amount(link: LifeLink, turn: int, board: Board, card: dict, note: Note) -> 
     stated X, a count at the board's); an X; a count the board carries
     (``mana_impact.count_on``); any other by its key (:func:`_counted_amount`)."""
     if link.verb in LIFE_TOKENS:
-        return _token(link, note) * float(link.amount or 0)
+        # (one for each of a group: one, a floor, at its own amount)
+        return _token(link, note) * float(link.amount or link.each or 0)
     if link.amount is not None:
         return float(link.amount)
     times = 1.0
@@ -399,6 +397,9 @@ def _token(link: LifeLink, note: Note) -> float:
     made = float(link.made) if link.made is not None else UNCOUNTED
     if link.made is None:
         _note(note, "UNCOUNTED")
+    if link.own_death:
+        # nobody cracks it: it goes with its creature (a Wicked Role)
+        return made
     _note(note, "token_cracked")
     return made * float(_figure("token_cracked", "value"))
 
@@ -546,9 +547,9 @@ def uses(
         return at_once.on_turns(link, board, once)
     if on_its_leaving(link, stays):
         token = link.delivery.startswith("granted:")
-        gone = leave_turns(
-            mana_value, board, "creature" if token else stays, token=token
-        )
+        # a chapter's token comes that many turns after the card
+        made_at = mana_value + (max(0, link.chapter - 1) if token else 0)
+        gone = leave_turns(made_at, board, "creature" if token else stays, token=token)
         return at_once.on_turns(link, board, gone)
     repeatable = link.repeatable and not held_back(link, board)
     start = mana_value if link.hosted is None else max(mana_value, link.hosted)
@@ -794,9 +795,10 @@ def _others_on(card: dict, ability: str) -> bool:
 def _chosen_use(link: LifeLink) -> bool:
     """Whether a use is its controller's choice: an activated or loyalty
     ability, or one they may decline (``mana_impact.chooses``' reading)."""
-    return link.delivery in ("activated", "loyalty", "granted:activated") or (
-        link.optional
-    )
+    if link.delivery == "granted:activated":
+        # its holder's controller uses it: an opponent's choice where it is on theirs
+        return link.whose != "theirs"
+    return link.delivery in ("activated", "loyalty") or link.optional
 
 
 def _by_unit(

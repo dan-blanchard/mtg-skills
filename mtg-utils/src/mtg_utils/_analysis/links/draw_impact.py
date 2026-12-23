@@ -1437,7 +1437,20 @@ def draw_impact(
     if not links:
         return (0.0, None)
     scored = [(link_draws(link, card, board, deck=deck).worth, link) for link in links]
-    total = sum_by_ability(_by_unit(scored, board, card), event_rate=board.event_rate)
+    units = _by_unit(scored, board, card)
+    halves = {tree.name for tree in trees_for(card)}
+    if card.get("layout") == "adventure" and len(halves) > 1:
+        # one copy gives both: the Adventure resolves into exile and the creature is
+        # cast from there (CR 716.3d), so its two halves add
+        total = sum(
+            sum_by_ability(
+                [(got, link) for got, link in units if link.ability.startswith(half)],
+                event_rate=board.event_rate,
+            )
+            for half in sorted(halves)
+        )
+    else:
+        total = sum_by_ability(units, event_rate=board.event_rate)
     best = max(scored, key=lambda pair: pair[0])
     return (total, best[1]) if total > 0 else (0.0, None)
 

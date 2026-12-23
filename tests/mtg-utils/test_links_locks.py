@@ -209,6 +209,8 @@ def test_nothing_reads_the_number():
     ]
     assert readers("locks") == [
         "_analysis/links/families.py",
+        # whose creature an Aura that hobbles goes on (``life._hobbles``)
+        "_analysis/links/life.py",
         "_analysis/links/lock_impact.py",
         "_analysis/links/takes.py",
         "_analysis/links/wants.py",

@@ -1436,6 +1436,18 @@ def _type_rule(u: dict) -> bool:
     return name in (have or ())
 
 
+#: The keyword that lets a card be cast for another price and with another end than its
+#: printed cast (blitz, CR 702.152a): the printed cast carries every number; that the
+#: other cast is there is learned.
+_OTHER_CASTS: frozenset[str] = frozenset({"blitz"})
+
+
+def _other_cast_keyword(face: str, kw: str, rules: Rules) -> Ability | None:
+    if not rules.owner_list or norm(kw) not in _OTHER_CASTS:
+        return None
+    return _learned_line(face, -1, "another cast", keyword=kw)
+
+
 def _keyword_rule(u: dict, printed: set[str]) -> bool:
     """A counter keyword's own rule (:data:`KEYWORD_OWN_COUNTERS`): a unit carrying its
     "CR 702.N" marker that types only the counter's move (the upkeep removal, "enters
@@ -2270,6 +2282,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             _body_keyword(card, body, face, kw)
             or _ambush_keyword(card, face, kw, rules)
             or _second_cast_keyword(card, face, kw, rules)
+            or _other_cast_keyword(face, kw, rules)
         )
         if priced is not None:
             out.append(priced)

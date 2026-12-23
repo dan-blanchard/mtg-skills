@@ -941,6 +941,12 @@
    "group": "extra",
    "side": "benefit",
    "measure": "turns"
+  },
+  "another cast": {
+   "name": "another way to cast it, at its own price and with its own end (blitz)",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "a card"
   }
  },
  "statics": {

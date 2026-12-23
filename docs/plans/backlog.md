@@ -8478,6 +8478,7 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
   countered" today.
 - Opened, each needs a read: a natural 20's rate, "put there this turn", a cost cut for face-down spells alone, X of N or
   more by the X paid (`how_many.x_paid`), and whose a permanent is in a trigger handed to an attacking creature.
+### Left by "misread lines: whose life" (2026-12-23)
 
 ### What the thirteenth stack left (2026-12-23)
 
@@ -8500,3 +8501,5 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
 
 - `mark-owned`, `find-commanders` and `mtga-import` declare `--bulk-data` themselves and never look for the downloaded data. `mark-owned` is the one that matters: without the path it matches no Arena nickname and says nothing (a card owned as "Wild Rose Rebellion" is not found for Counterspell). The other two require the path. All three can take `deck_cli.bulk_data_option` and `resolve_bulk_path`, `mark-owned` with a line where there is no data; deck-wizard passes the path today.
 - `combo-discover` filters by format and platform after it asked Commander Spellbook for `--limit` combos, the obscure first: it says how many the filter left out, but does not ask for more by itself.
+- Blitz is LEARNED (`another cast`); a real way in `ways.py` (its own cost, turn, body and card) is open, for evoke and impending too, which are still misread.
+- The rest of the slice's list, line by line: `impact/misread-life-ways/open.tsv` (granted mana's side, the mana of a spell that does more, an additional cost's "or", what an opponent does instead, excess damage, a Phyrexian symbol).

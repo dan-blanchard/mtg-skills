@@ -246,10 +246,16 @@ def _either_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
                 for e in effects
                 if tag_of(e) == "SetTapState"
             )
-            if len(effects) != len(states) or states != ["Tap", "Untap"]:
+            tapping = len(effects) == len(states) and states == ["Tap", "Untap"]
+            # "create a Food token or a Treasure token" (Ant-Man's Army)
+            tokens = len(effects) > 1 and all(tag_of(e) == "Token" for e in effects)
+            if not (tapping or tokens):
                 continue
             for at, effect in enumerate(effects):
-                yield id(effect), Option(f"{tree.name}|{index}|either", at, 1, 2)
+                yield (
+                    id(effect),
+                    Option(f"{tree.name}|{index}|either", at, 1, len(effects)),
+                )
 
 
 def _entered_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
@@ -268,6 +274,21 @@ def _entered_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
             yield id(unit), Option(f"{tree.name}|entered", at, 1, len(labels))
 
 
+def _hand_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
+    """An ability used from the hand by discarding the card itself (channel, CR 207.2c;
+    reinforce, CR 702.77a): the other option of casting it, one copy never both. Not a
+    cycling (it draws or searches): the card draw number holds that as the cast's
+    alternative already."""
+    for unit in tree.units:
+        if tag_of(getattr(unit.node, "effect", None)) in ("Draw", "SearchLibrary"):
+            continue
+        if getattr(unit.node, "activation_zone", None) == "Hand" and any(
+            tag_of(leaf) == "Discard"
+            for leaf in iter_cost_leaves(getattr(unit.node, "cost", None))
+        ):
+            yield id(unit), Option(f"{tree.name}|hand", 1, 1, 2)
+
+
 def _options(tree: ConceptTree) -> dict[object, Option]:
     """Every option of one face, keyed by its unit, its unit and mode, its nodes. Walked
     once a tree (``reads.memo_on``)."""
@@ -276,6 +297,7 @@ def _options(tree: ConceptTree) -> dict[object, Option]:
         "_xw_options",
         lambda t: {
             **dict(_cast_options(t)),
+            **dict(_hand_options(t)),
             **dict(_ability_options(t)),
             **dict(_loyalty_options(t)),
             **dict(_spell_options(t)),
