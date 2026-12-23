@@ -1,0 +1,109 @@
+"""The unread words of the life, mana, cost and protection numbers, each read by one
+row (ADR-0070's amendment "the unread words of life, mana, cost and protection").
+A range is the hand figure of the work order, a tenth either way."""
+
+import pytest
+
+from mtg_utils._analysis.links.cost_changes import card_cost_links
+from mtg_utils._analysis.links.cost_impact import own_cut
+from mtg_utils._analysis.links.impact import LIMITED, cast_turns, stays_as
+from mtg_utils._analysis.links.life_impact import life_moved
+from mtg_utils._analysis.links.mana_use import mana_with_a_use
+from mtg_utils._analysis.links.protection_impact import protected
+from mtg_utils.testkit import test_card
+
+CONDITION = 0.7
+DELIVERED = 0.95
+
+
+def _arrives(card: dict, mv: int) -> float:
+    """The share of the copies seen that are cast, by mana value (``data/arrival.json``)."""
+    return sum(share for _turn, share in cast_turns(mv, LIMITED, stays_as(card)))
+
+
+def _near(value: float, hand: float) -> bool:
+    return 0.9 * hand <= value <= 1.1 * hand
+
+
+@pytest.mark.parametrize(
+    ("name", "saved", "mv", "values"),
+    [
+        ("Ghostfire Slice", 2, 3, 1),  # an opponent's multicolored permanent
+        ("Lashwhip Predator", 2, 6, 1),  # three creatures of the opponents'
+        ("Orysa, Tide Choreographer", 3, 5, 2),  # total toughness 10: a high bar
+        ("Mental Modulation", 1, 2, 1),  # on your turn: the tree drops it
+    ],
+)
+def test_a_cut_held_for_a_state_saves_its_mana_at_the_condition(
+    name: str, saved: int, mv: int, values: int
+) -> None:
+    card = test_card(name)
+    cuts = [own_cut(card, x, LIMITED) for x in card_cost_links(card)]
+    assert any(
+        _near(c.value, saved * _arrives(card, mv) * CONDITION**values) for c in cuts
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "side", "amount"),
+    [
+        ("Momentum Breaker", "yours", 1),  # your speed: ONE, once, as it is sacrificed
+        ("Rush of Dread", "theirs", 0),  # half their life: ONE does not stand for it
+        ("Cecil, Dark Knight // Cecil, Redeemed Paladin", "yours", 0),  # your loss
+    ],
+)
+def test_an_amount_of_life_nobody_holds_is_one(
+    name: str, side: str, amount: int
+) -> None:
+    card = test_card(name)
+    got = getattr(life_moved(card, LIMITED), side)
+    hand = amount * _arrives(card, 2) * DELIVERED
+    assert _near(got, hand) if amount else got == 0
+
+
+def test_an_attacks_count_of_its_own_counters_is_one_each_attack() -> None:
+    # about .45 attacks a seen copy at mana value 5, ONE life each, delivered .95
+    got = life_moved(test_card("Dai Li Agents"), LIMITED)
+    assert 0.3 <= got.yours <= 0.5
+    assert got.yours == pytest.approx(got.theirs)
+
+
+def test_mana_an_entering_creature_adds_under_a_condition() -> None:
+    # Flamecache Gecko's {B}{R} is Burning-Tree Emissary's {R}{G}, held for a condition
+    gecko = mana_with_a_use(test_card("Flamecache Gecko"), LIMITED).yours
+    emissary = mana_with_a_use(test_card("Burning-Tree Emissary"), LIMITED).yours
+    assert _near(gecko, CONDITION * emissary)
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        ("Conduit of Storms", 0.4, 0.8),  # one {R}, once a seen copy: # from the code
+        ("Muraganda Raceway", 0.1, 0.3),  # one more {C}, once: # from the code
+        ("Scaled Herbalist", 0.4, 0.6),  # .7 of a static land play: # from the code
+        ("Thranduil's Company", 0.15, 0.27),  # the same at 4 mana: # from the code
+        ("Sunken Citadel", 0.0, 0.0),  # mana for abilities of lands alone
+        ("Terrain Generator", 0.0, 0.0),  # it taps itself for the put
+        ("Branch of Vitu-Ghazi", 0.0, 0.0),  # {3} to turn it up for two mana
+    ],
+)
+def test_the_mana_words(name: str, low: float, high: float) -> None:
+    assert low <= mana_with_a_use(test_card(name), LIMITED).yours <= high
+
+
+def test_a_symmetric_source_keeps_the_opponents_half_apart() -> None:
+    got = mana_with_a_use(test_card("Mana Flare"), LIMITED)
+    assert got.yours > 0
+    assert got.theirs == pytest.approx(got.yours * LIMITED.opponents)
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        ("Ulrich's Kindred", 0.3, 0.5),  # an attacking Wolf: # from the code
+        ("Elenda, Saint of Dusk", 1.7, 2.4),  # from instants: # from the code
+        ("Drownyard Behemoth", 0.0, 0.0),  # its arrival turn alone: left
+    ],
+)
+def test_a_kind_or_a_quality_nobody_counts(name: str, low: float, high: float) -> None:
+    assert low <= protected(test_card(name), LIMITED).yours <= high

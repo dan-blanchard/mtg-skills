@@ -2777,7 +2777,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "protection or hexproof from a colour on the card's own creature (CR 702.16b, 702.11d): the keyword's own shares, times the share of the opponents' answers that have the quality and, for protection, of the creatures that kill it in combat, taken as the same fifth (CR 702.16e): one colour in five (stated: an even split of the five colours), two colours two in five, all five every answer; a creature type hardly any answer has: 0. LOW: harder to block is unread, and with one colour an answer of two colours makes a fifth low; HIGH: colourless answers under all five, and an answer of two colours counts once for each of two protections. Instants, abilities, multicoloured, everything else: no share, unsized",
+   "why": "protection or hexproof from a colour on the card's own creature (CR 702.16b, 702.11d): the keyword's own shares, times the share of the opponents' answers that have the quality and, for protection, of the creatures that kill it in combat, taken as the same fifth (CR 702.16e): one colour in five (stated: an even split of the five colours), two colours two in five, all five every answer; a creature type hardly any answer has: 0. LOW: harder to block is unread, and with one colour an answer of two colours makes a fifth low; HIGH: colourless answers under all five, and an answer of two colours counts once for each of two protections. Instants, abilities, multicoloured, everything else: no share, unsized; a quality the row counts no share for (Elenda's instants, Niv-Mizzet's multicolored): the one condition value (HIGH: about half of limited's kills are instants) (G690)",
    "decision": "decisions 37 to 40, 74, 80; G609",
    "example": "Breaker of Creation",
    "mark": "quick pass S2.1: a colour's share of the answers"
@@ -3311,6 +3311,158 @@
    "why": "one creature taken by damage or -N/-N whose size is a count (your creatures or Equipment plus a number, another creature's power, 'that much', the cards in your graveyard): read as a kill of any size, for its player waits until it is large enough (rulings G634 D1 and G691). HIGH: the count may never be. A count per CAST, PROVISIONAL and not per copy seen, has such spells within a tenth of a plain kill (Slash of Light .86, Triumphant Chomp .97, against .91); a count per copy seen is wanted (backlog)",
    "decision": "74, 75, 80; G634 D1; G691; slice road-removal",
    "example": "Cloud of Darkness"
+  },
+  {
+   "id": "WW.1",
+   "word": "mana_use.LAND_EXTRA",
+   "family": "mana",
+   "formula": "extra mana of a land",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the family's own reading"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a land's own mana past the one its drop is worth (Muraganda Raceway's second {C} at max speed, Phyrexian Tower's {B}{B}): the mana it makes beyond its drop on the turns it can, less what the use asks, at the use share any other extra mana reads by turn and amount; a condition at the one condition value, its mana then read once (LOW)",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Muraganda Raceway"
+  },
+  {
+   "id": "WW.2",
+   "word": "mana_use.SYMMETRIC",
+   "family": "mana",
+   "formula": "your half of a symmetric source",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the family's own reading"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "mana, a Treasure or a Lander every player gets (Edge Rover, Mana Flare): your half as the same line for you alone reads it; the opponents' half the same amount an opponent, a part of its own, never netted",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Edge Rover"
+  },
+  {
+   "id": "WW.3",
+   "word": "mana_use.PLAY_CONDITION",
+   "family": "mana",
+   "formula": "an extra land play while a condition holds",
+   "lift": null,
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "an extra land play each of your turns under a condition (another Elf, a Class's level): the static extra land play's own land lead, times the one condition value; the level's mana is not charged (HIGH for a Class)",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Thranduil's Company"
+  },
+  {
+   "id": "WW.4",
+   "word": "mana_use.PLAY_NO_CELL",
+   "family": "mana",
+   "formula": "a land put again and again",
+   "lift": null,
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a land put from the hand by a {T} ability, an event or a paid use (Scaled Herbalist, Nicanzil): the static extra land play's own land lead, a play each own turn the card is out, times the one condition value for the turn it waits or the price, an event at Board.event_rate besides",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Scaled Herbalist"
+  },
+  {
+   "id": "WW.5",
+   "word": "mana_use.ONE_SHOT",
+   "family": "mana",
+   "formula": "one-shot mana by an attack or under a condition",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the family's own reading"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "one-shot mana a permanent adds that row Q5.4 does not take (Conduit of Storms as it attacks, Flamecache Gecko if an opponent lost life): once a seen copy that arrives, at the ritual's share, its condition at the one condition value; an attack each turn is read once (LOW)",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Conduit of Storms"
+  },
+  {
+   "id": "WW.6",
+   "word": "mana_use.BESIDE_ANOTHER",
+   "family": "mana",
+   "formula": "a mana token beside another outcome",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the family's own reading"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a Treasure a use makes beside what the use is paid for (Spiked Pit Trap's roll): the token's own stock at the arm's chance, nothing asked, for the mana is charged where the other outcome is counted",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Spiked Pit Trap"
+  },
+  {
+   "id": "WW.7",
+   "word": "cost_impact.OWN_CUT_OPPONENT",
+   "family": "cost",
+   "formula": "a cut held for a state nobody counts",
+   "lift": null,
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a fixed cut of the card's own cost held for the opponents' board (Ghostfire Slice, Lashwhip Predator), for a high threshold of yours (Orysa's total toughness 10: the value once more) or for a condition the tree dropped (Mental Modulation, on your turn): the mana it saves its one cast, times the one condition value",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Lashwhip Predator"
+  },
+  {
+   "id": "WW.8",
+   "word": "save_impact.NARROWED",
+   "family": "protection",
+   "formula": "a save for a kind of creature",
+   "lift": null,
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a save an ability brings for one kind of creature (an attacking Wolf, an attacking creature token, creatures with counters): the save's own reading for any creature of its group, times the one condition value for the kind",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Ulrich's Kindred"
+  },
+  {
+   "id": "WW.9",
+   "word": "life_impact.ITS_OWN",
+   "family": "life",
+   "formula": "an amount nobody holds",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one: the least the text can mean"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "life gained or lost for a count no file holds or the card itself makes (Momentum Breaker's speed, Valley Rotcaller's other Squirrels, Dai Li Agents' creatures with counters): ONE each use, a floor (how_many.SOME); a loss of yours, each player's own count and a share of a life total stay unread",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Dai Li Agents"
   }
  ]
 }

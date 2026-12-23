@@ -822,6 +822,98 @@ def _plain_in_full(
     ]
 
 
+#: The words a row of the quick pass answers with the family's own reading of the link
+#: (:func:`_by_word`), each with its row.
+_BY_WORD: dict[str, str] = {
+    LAND_EXTRA: "WW.1",
+    SYMMETRIC: "WW.2",
+    PLAY_CONDITION: "WW.3",
+    PLAY_NO_CELL: "WW.4",
+    ONE_SHOT: "WW.5",
+    BESIDE_ANOTHER: "WW.6",
+}
+
+
+def _by_word(
+    link: ManaLink,
+    card: dict,
+    board: Board,
+    note: Callable[[str], None] | None,
+    word: str,
+) -> tuple[float, str]:
+    """A link its slice left at ``word``, read by the word's row (:data:`_BY_WORD`):
+    ``(0, word)`` where no row holds it, the link stands on another face, its mana is
+    gone with the combat, or it makes nothing. A land's own mana past its drop and
+    either half of a symmetric source at the use share of any other extra mana; an
+    extra land play under a condition, by an event or a paid use as the static one, a
+    play each own turn the card is out; one-shot mana at the ritual's share; a mana
+    token beside another outcome with nothing asked for it (the outcome's own family
+    is charged). A condition is read at the one condition value, an event at
+    ``Board.event_rate``. LEFT at its word: mana only abilities or an unread kind of
+    spell may spend, a land that taps itself for the put, a land turned face up (its
+    turning is paid), one-shot mana by an activated, granted or counted ability."""
+    row_id = _BY_WORD.get(word, "")
+    if (
+        not row_id
+        or link.back_face
+        or link.lasts == "combat"
+        or link.cast_elsewhere
+        or getattr(link, "parked", False)
+    ):
+        return 0.0, word
+    row = qp.row(row_id)
+    kinds, _abilities, no_row = spend(link)
+    paid_by_a_land = word == PLAY_NO_CELL and link.land_source
+    turned_up = word == LAND_EXTRA and link.delivery != "activated"
+    once = word == ONE_SHOT and (
+        link.counted or not link.delivery.startswith(("triggered", "delayed"))
+    )
+    if no_row or paid_by_a_land or turned_up or once:
+        return 0.0, word
+    comes = 1.0
+    shares: _Shares | _RitualShares = _Shares(board, kinds)
+    if word == SYMMETRIC:
+        link = replace(link, whose="yours")
+        if mi.is_lander(link):
+            got, _why = _as_a_land_put(link, card, board, note)
+            return got, "" if got else word
+    if word in (PLAY_CONDITION, PLAY_NO_CELL):
+        if link.delivery.startswith("triggered"):
+            comes = board.event_rate
+        link = replace(
+            link,
+            kind="land_play",
+            delivery="static",
+            repeatable=True,
+            tap=False,
+            sick=False,
+            mana_in=0,
+            conditional=False,
+            unpriced=(),
+        )
+    elif word == ONE_SHOT:
+        shares = _RitualShares(board, kinds)
+    elif word == BESIDE_ANOTHER:
+        link = replace(link, mana_in=0, net=link.amount)
+    elif link.repeatable and link.delivery.startswith("triggered"):
+        link = replace(link, unpriced=())
+    held = shares.held if isinstance(shares, _Shares) else None
+    got = mi.link_mana(link, card, board, share=shares, held=held)
+    got *= qp.factor(row) * comes
+    if got <= 0:
+        return 0.0, word
+    if note is not None:
+        note(qp.QUICK)
+    return got, ""
+
+
+def _beside_another(link: ManaLink) -> bool:
+    """Whether a mana token is made beside another outcome of a use that asks as much
+    or more (:data:`BESIDE_ANOTHER`)."""
+    asks = link.net is not None and link.net <= 0
+    return link.kind == "token" and shared(link) and asks and not no_net(link)
+
+
 def card_link_word(link: ManaLink, card: dict) -> str:
     """:func:`link_word`, and an early land on a card whose own text gives lands up
     (:data:`PLAY_LANDS_GIVEN`)."""
@@ -841,21 +933,29 @@ def link_used(
     (row Q5.4) the ritual's reading (:func:`_as_a_ritual`)."""
     word = card_link_word(link, card)
     if word:
+        if word in _BY_WORD:
+            if word == ONE_SHOT and qp.admits(link):
+                got, why = _as_a_ritual(link, card, board, note)
+                if got:
+                    return got, why
+            return _by_word(link, card, board, note, word)
         row = qp.row_for(qp.MANA, word, link)
+        if word == LANDER and not getattr(link, "parked", False):
+            # its condition, whatever it asks, is read at the one condition value
+            return _as_a_land_put(link, card, board, note)
         if row is None:
             return 0.0, word
-        if word == ONE_SHOT:
-            return _as_a_ritual(link, card, board, note)
         if word == NO_ROW:
             return _by_what_is_played(link, card, board, note)
-        if word == LANDER:
-            return _as_a_land_put(link, card, board, note)
         got, why = link_used(qp.lifted(link), card, board, note)
         if not got:
             return 0.0, word
         if note is not None:
             note(qp.QUICK)
         return got * qp.factor(row), why
+    if _beside_another(link):
+        got, _why = _by_word(link, card, board, note, BESIDE_ANOTHER)
+        return got, ""
     if any(one.kind == "instead" for one in link.branch):
         left = [other for other in mi.counted_links(card) if link_word(other)]
         (link,) = _plain_in_full([link], left)
@@ -910,10 +1010,13 @@ def mana_with_a_use(
         links = []
     read: list[ManaLink] = []
     unsized: list[ManaLink] = []
-    quick = 0.0
+    quick = theirs = 0.0
     for link in links:
         word = link_word(link)
-        got = link_used(link, card, board)[0] if word else 0.0
+        alone = word or _beside_another(link)
+        got = link_used(link, card, board)[0] if alone else 0.0
+        if got and word == SYMMETRIC:
+            theirs += got * board.opponents
         if got:
             # a quick-pass row's reading (decision 80), apart from the joint reading
             if word == NO_ROW and _beside_plain_mana(link, links):
@@ -985,7 +1088,7 @@ def mana_with_a_use(
         left += [(word, "") for word in _spend_words(read)]
     return ManaUsed(
         yours=yours,
-        theirs=0.0,
+        theirs=theirs,
         tapped_entry=price,
         made=made,
         status=_worst(statuses) or (shares.board if yours or price else ""),

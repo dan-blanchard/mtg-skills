@@ -1019,6 +1019,35 @@ def own_count(count: str, board: Board, turn: int, card: dict) -> float:
     return count_on(name, board, turn, card)
 
 
+#: The quick-pass row of a fixed cut whose condition no other row takes.
+_STATE_ROW = "WW.7"
+
+
+def _out_cut_word(link: CostLink, arrival: str) -> str:
+    """The word of a cut whose condition the quick pass's lifted row leaves out."""
+    word = qp.out_word("cost", arrival, _admitted(link))
+    if word != arrival:
+        return word
+    if any(name == COND_OPPONENT for name, _n in link.condition_reads):
+        return OWN_CUT_OPPONENT
+    return OWN_CUT_OUT
+
+
+def _state_read(link: CostLink) -> bool:
+    """Whether row WW.7 reads a fixed cut's condition: an opponent's state, or a high
+    threshold of yours."""
+    read = (OWN_CUT_OPPONENT, qp.HIGH_THRESHOLD)
+    word = _out_cut_word(link, OWN_ARRIVAL_UNPRICED)
+    return link.amount_kind == "fixed" and word in read
+
+
+def _state_factor(link: CostLink) -> float:
+    """The one condition value, once more where a high threshold is asked."""
+    value = qp.factor(qp.row(_STATE_ROW))
+    high = _out_cut_word(link, OWN_ARRIVAL_UNPRICED) == qp.HIGH_THRESHOLD
+    return value * value if high else value
+
+
 def own_cut_word(link: CostLink) -> str:
     """The word of the card's own cut, read off its facts: ``""`` for an
     UNPRICED cut the quick pass reads (:func:`own_cut`), else why it is unsized
@@ -1044,18 +1073,13 @@ def own_cut_word(link: CostLink) -> str:
         if _amount(link) is None:
             return NO_AMOUNT
         if not _held_for(link):
-            return OWN_CUT_UNTYPED
+            return ""
     elif not link.board_count or link.amount is None:
         return OWN_CUT_COUNT
     if _asked_share(link, LIMITED, 1) is not None:
         return ""
     if _held_for(link) and qp.row_for("cost", arrival, _admitted(link)) is None:
-        word = qp.out_word("cost", arrival, _admitted(link))
-        if word != arrival:
-            return word
-        if any(name == COND_OPPONENT for name, _n in link.condition_reads):
-            return OWN_CUT_OPPONENT
-        return OWN_CUT_OUT
+        return "" if _state_read(link) else _out_cut_word(link, arrival)
     return ""
 
 
@@ -1153,8 +1177,17 @@ def own_cut(
         return qp.marked(part, qp.row(ASKED_ROW))
     if _held_for(link):
         row = qp.row_for("cost", OWN_ARRIVAL_UNPRICED, _admitted(link))
-        value *= qp.factor(row) if row is not None else 0.0
         why = (*why, CONDITION_VALUE)
+        if row is None:
+            part = Part(value * _state_factor(link), QUICK, why)
+            return qp.marked(part, qp.row(_STATE_ROW))
+        value *= qp.factor(row)
+    elif link.amount_kind == "fixed" and by_share is None:
+        # a fixed cut is always held for something: a condition the tree dropped
+        part = Part(
+            value * qp.factor(qp.row(_STATE_ROW)), QUICK, (*why, CONDITION_VALUE)
+        )
+        return qp.marked(part, qp.row(_STATE_ROW))
     part = Part(value=value, status=QUICK, why=why)
     return qp.marked(part, by_share or qp.row(COUNTED_ROW if counted else FIXED_ROW))
 

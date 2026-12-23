@@ -536,7 +536,7 @@ def use_word(link: ProtectionLink, card: dict) -> str:
         if b is None or b.side == _THEIRS or b.who not in (*_ATTACK_ROWS, "bearer"):
             return WHOM
         if _narrow_cells(b)[1] if b.who == _GROUP else _narrow_pick(b):
-            return NARROWED
+            return "" if link.lasting == _ACTIVATED else NARROWED
     if any(name == COND_KEYWORD for name, _n in link.condition_reads):
         return ASKS_KEYWORD
     if link.lasting == _TRIGGERED and b is not None and _comes(b) is None:
@@ -588,6 +588,15 @@ def _comes(b: BoostLink) -> tuple[float, float, int] | None:
     return (0.0, -1.0, 0) if rule == abi.EVENT_RULE else None
 
 
+#: The quick-pass row of a save for one kind of creature (:func:`_of_a_kind`).
+_KIND_ROW = "WW.8"
+
+
+def _of_a_kind(b: BoostLink) -> bool:
+    """Whether the save is for a kind of creature no cell reads (:data:`NARROWED`)."""
+    return bool(_narrow_cells(b)[1] if b.who == _GROUP else _narrow_pick(b))
+
+
 def _covers(
     link: ProtectionLink, b: BoostLink | None, board: Board
 ) -> tuple[Callable[[int], float], Callable[[int], float], int]:
@@ -602,6 +611,8 @@ def _covers(
     half = abi.ability_boost_rates()["read"]["half_round"][_TURN]
     held = (link, b) if b is not None else (link,)
     given = board.conditional if any(x.conditional for x in held) else 1.0
+    if b is not None and _of_a_kind(b):
+        given *= qp.factor(qp.row(_KIND_ROW))
     if link.lasting == _ACTIVATED or b is None:
         asked = float(link.mana or 0)
         f = half[_OPP] * given

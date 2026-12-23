@@ -160,6 +160,7 @@ from mtg_utils._analysis.links.cost_impact import _measured as _cast_rates
 from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.impact import (
     Board,
+    _figure,
     stays_as,
 )
 from mtg_utils._analysis.links.life_impact import chance, input_status
@@ -611,14 +612,20 @@ def _by_share(link: ProtectionLink) -> bool:
     return link.quality.startswith(_SHARED)
 
 
+#: The one condition value (``data/general_inputs.json``): a quality no share counts.
+ONE_CONDITION = float(_figure("condition", "value"))
+
+
 def _quality_share(links: Sequence[ProtectionLink], row: Mapping[str, Any]) -> float:
     """The share of the answers that have one of the links' qualities (CR 702.16a,
-    702.11d), each quality once, never above all of them (every other row: all)."""
+    702.11d), each quality once, never above all of them (every other row: all); a
+    quality the row counts no share for (instants, a creature type) at the one
+    condition value."""
     if row["formula"] != _QUALITY_ROW:
         return 1.0
-    of = row["share_of"]
+    of, unread = row["share_of"], ONE_CONDITION
     found = {link.quality.removeprefix(_SHARED) for link in links}
-    return min(1.0, sum(float(of[q]) for q in found))
+    return min(1.0, sum(float(of.get(q, unread)) for q in found))
 
 
 def _on_a_creature(card: dict) -> bool:
@@ -1119,8 +1126,6 @@ def _quick_row(link: ProtectionLink, card: dict) -> Mapping[str, Any] | None:
         return None
     b = _paired(_static_of(link) if link.mirrors else link, card)
     row = qp.row_for(qp.PROTECTION, word, link, *([b] if b is not None else []))
-    if row is not None and link.quality not in row.get("share_of", {link.quality}):
-        return None
     return row if row is not None and row["formula"] in _READ_HERE else None
 
 

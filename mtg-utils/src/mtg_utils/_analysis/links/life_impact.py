@@ -143,6 +143,7 @@ YOUR_LOSS = "unsized: 'that much' life of yours, whose amount is not read"
 #: card or the board carries; "that much" as ONE.
 COUNTED_ROW = "LA.1"
 THAT_MUCH_ROW = "LA.2"
+ONE_ROW = "WW.9"
 CHOICE = "the payer's choice: the arm that loses no life"
 
 #: The payment surfaces paid as the ability is used or the spell cast, whether
@@ -364,13 +365,30 @@ def _counted_amount(
         _note(note, THAT_MUCH_ROW)
         return quick_pass.factor(quick_pass.row(THAT_MUCH_ROW))
     if not link.amount_key or how_many.makes_its_own(link.amount_key, card):
-        return 0.0
+        return _as_one(link, note)
     got = how_many.amount_on(link.amount_key, link, card, board, turn)
+    if got is None and not link.amount_made:
+        return _as_one(link, note)
     if not got and not link.amount_made:
         return 0.0
     _note(note, COUNTED_ROW)
     whole_amount = link.amount_times * ((got or 0.0) + link.amount_made)
     return whole_amount * quick_pass.factor(quick_pass.row(COUNTED_ROW))
+
+
+#: phase's tag of a share of a number ("half their life"): ONE does not stand for it.
+_A_SHARE_OF = frozenset({"DivideRounded"})
+
+
+def _as_one(link: LifeLink, note: Note) -> float:
+    """A counted amount no file holds, or one the card itself makes: ONE, a floor (row
+    WW.9), as "that much" is; nothing for a loss of yours, for each player's own
+    count, or for a share of a life total, which ONE does not stand for."""
+    yours = link.route != "gain" and _side(link) in ("yours", "everyone")
+    if yours or link.counts in _A_SHARE_OF:
+        return 0.0
+    _note(note, ONE_ROW)
+    return quick_pass.factor(quick_pass.row(ONE_ROW))
 
 
 def amount_word(link: LifeLink, card: dict, board: Board) -> str:
