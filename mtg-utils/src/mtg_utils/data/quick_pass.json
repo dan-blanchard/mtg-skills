@@ -37,6 +37,21 @@
   "combat_step": "G313.6: the source is attacking, blocking or blocked, on a lasting static: true on a combat step only, never a share of the stay",
   "other_subtype": "G336 F5: any other subtype in the condition's typed filter (an artifact's Vehicle, Equipment or Food, an enchantment's Aura, a planeswalker's): the deck's other cards, G291.6's kind (a type match; a later row reads it)"
  },
+ "ladder": {
+  "what": "how often a condition nobody counts holds, stated by hand in steps where the one condition value (general_inputs.json, .7) is plainly wrong for it (ruling G717): the step is that of the counted condition most like it, and the row's `why` names that neighbour; each step is within a factor two of the next, so a right pick errs by less than that",
+  "seldom": {
+   "value": 0.1,
+   "beside": "three or more attackers this turn .07 to .11, a card of yours discarded this turn .06, two opposing creatures dead in one turn, a creature of yours leaving this turn .13"
+  },
+  "sometimes": {
+   "value": 0.3,
+   "beside": "a creature died this turn .18 to .31, a second spell this turn .22 to .27, a legendary permanent of yours .32 to .38, two or more attackers .24 to .27, an artifact of yours that is no token .26 to .30"
+  },
+  "even": {
+   "value": 0.5,
+   "beside": "a creature of yours attacked this turn .51 to .59, an instant or sorcery in your graveyard .56 on turn 5, six lands on turn 7 .66 and seven .32"
+  }
+ },
  "rows": [
   {
    "id": "Q1.1",

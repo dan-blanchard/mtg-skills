@@ -29,7 +29,7 @@ from mtg_utils._analysis.links import noncreature_impact as ni
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links.impact import BOARDS, _figure
+from mtg_utils._analysis.links.impact import BOARDS, LIMITED, _figure
 from mtg_utils._card_ir.crosswalk import reads
 from mtg_utils._card_ir.mirror.runtime import MISSING, TypedMirrorNode
 from mtg_utils._proof_kit import coverage as cv
@@ -37,7 +37,7 @@ from mtg_utils._proof_kit import coverage as cv
 TABLE = Path(qp.__file__).parents[2] / "data" / "quick_pass.json"
 #: sha256 of data/quick_pass.json: batch 1's rows as fixed, then each later batch's rows
 #: and `out` keys appended by tools/box/merge_quick_pass_table.py (re-pinned at each batch)
-TABLE_SHA256 = "62d7d41991a5a27fc28646e4c64b0c3bbd39b09dc2f10d0a718c1e00883a70f7"
+TABLE_SHA256 = "36665f231bbe3c466820c6a8724c00f502441cff9d8ffbad6e135ed272c61996"
 BOARD_NAMES = ("limited", "brawl", "commander")
 
 #: (row, board) -> the hand value (hand.py's last column), its family's card entry
@@ -590,3 +590,21 @@ def test_a_lifted_row_shares_its_word_with_no_other():
         if r.get("lift") and keys.count(k) > 1
     ]
     assert not shared, shared
+
+
+def test_the_ladder_stands_in_steps_below_the_condition_value():
+    """A condition nobody counts, plainly rarer than the one condition value: stated in
+    steps, each with the counted conditions beside it (ruling G717)."""
+    steps = [qp.step(name) for name in ("seldom", "sometimes", "even")]
+    assert steps == sorted(steps)
+    assert steps[-1] < LIMITED.conditional
+    assert all(
+        qp.table()["ladder"][name]["beside"] for name in ("seldom", "sometimes", "even")
+    )
+
+
+def test_a_row_on_the_ladder_names_the_condition_it_is_like():
+    for row in qp.table()["rows"]:
+        if "step" in (row["factor"] or {}):
+            assert qp.factor(row) == qp.step(row["factor"]["step"])
+            assert "like" in row["why"], row["id"]

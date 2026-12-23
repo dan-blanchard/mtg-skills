@@ -149,10 +149,19 @@ def row(row_id: str) -> Mapping[str, Any]:
     return next(r for r in table()["rows"] if r["id"] == row_id)
 
 
+def step(name: str) -> float:
+    """A step of the table's ``ladder``: how often a condition nobody counts holds,
+    stated by the counted one most like it (``seldom``, ``sometimes``, ``even``),
+    where the one condition value is plainly wrong for it."""
+    return float(table()["ladder"][name]["value"])
+
+
 def factor(row: Mapping[str, Any]) -> float:
-    """The row's factor: the general input its ``ref`` names, or the stated
-    ``value`` the row itself holds (a find or hold share: the arrivals rows; a
-    reading by a family's stated formula, marked: batch Q3)."""
+    """The row's factor: a ``step`` of the ladder, the general input its ``ref``
+    names, or the stated ``value`` the row itself holds (a find or hold share: the
+    arrivals rows; a reading by a family's stated formula, marked: batch Q3)."""
+    if "step" in row["factor"]:
+        return step(row["factor"]["step"])
     if "value" in row["factor"]:
         return float(row["factor"]["value"])
     return float(_figure(*row["factor"]["ref"]))
