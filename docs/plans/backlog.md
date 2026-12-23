@@ -8259,12 +8259,12 @@ from Open)**
 - **Counted sizes: a count per copy SEEN is wanted before any reading by the board's count** (spells and enters triggers whose damage or shrink is a count keep "a kill of any size"). PROVISIONAL (one agent's count, not re-derived), per CAST on turns when the user cast only that card, opposing creatures lost beyond the control's: against a plain kill's .91, Triumphant Chomp .97, Cloud of Darkness .94, Gandalf's Sanction .92, Warmaker Gunship .91, Pyretic Rebirth .88, Thunder Salvo and Slash of Light .86, Collision Course .67 (the lowest).
   All 28 counted or X cards in it: .67 to .98; the average-board reading would have been too low by up to about ten times (Gandalf's Sanction). It does not say what a copy seen is worth: casts per copy seen, against plain kills of the same mana value in the same sets, is the count that would size it. Fixed 2 and 3 damage found no rows (the script's text pattern missed them); 1.0 is carried to activated abilities, which are not in it. The draft and the script: `impact/read-tenth-D/`.
 - **Expel the Unworthy's kicked half and Breya's second target** (dropped): the first errs by about 0; the second is on a boost that reads 0.
-- **Morgul-Knife Wound** (exile unless 2 life is paid): `avoidable` is on 889 of the 5,648 link rows of the played pool (1,940 over the whole pool), so it cannot be the key. Needs the line opened.
-- **Crowd of True Believers, Scientist Supreme**: the population was not read. Needs both lines opened.
-- **Fatal Grudge**, the opponents' sacrifice: still no link and no word. Needs the line opened.
-- **Thorin, "attached this way"** (one card): needs the line opened, or `having` for Equipment.
+- **Morgul-Knife Wound** (exile unless 2 life is paid): `avoidable` is on 889 of the 5,648 link rows of the played pool (1,940 over the whole pool), so it cannot be the key. The line is open since the opening (slice `open-tenth`).
+- **Crowd of True Believers, Scientist Supreme**: the population was not read. Both lines are open since the opening (slice `open-tenth`).
+- **Fatal Grudge**, the opponents' sacrifice: still no link and no word. The line is open since the opening (slice `open-tenth`).
+- **Thorin, "attached this way"** (one card): the line is open since the opening (slice `open-tenth`); to be read by `having` for Equipment.
 - **Vanishing Verse and kin, a colour count on a noncreature** (10 cards carry a `ColorCount` link, Ugin among them): needs a word in `noncreature_impact`.
-- **Split the Party, half of a group**: needs the line opened; its sister River's Rebuke must not move.
+- **Split the Party, half of a group**: the line is open since the opening (slice `open-tenth`); its sister River's Rebuke must not move.
 - **Righteous Fury, your own tapped creatures** (5 sweeps name tapped; Split Up, .070% of Brawl's pool, and Righteous Fury itself, .0016%, are the played ones): yours should read near 0 before combat.
 - **Retribution of the Ancients' sisters pay the same price and keep their number** (the review of `read-tenth-D`): Ion Storm (.518 on limited, in the removal row on all three boards; the one in the played pool, a precon, weight 0), Bolrac-Clan Crusher (.195, limited and Brawl), Korozda Gorgon (.141, Brawl): counters removed from your own creatures as the price. G634 names Retribution alone; opening the three is the coordinator's call.
 - **"Partner with" searches read a sure find** (Rory Williams's search for the one card named Amy Pond, .828): older than this slice, seen now because the investigate is added to it.
@@ -8285,3 +8285,18 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
   Synthesizer, where two triggers read both (Metalspinner's Puzzleknot, 1.55).
 - **HIGH, a back face that is sacrificed (same amendment):** Jecht's back and Crystal Fragments' back really are
   sacrificed after III, and their turned-over bodies still read as lasting.
+
+## From the eleventh stack (the read-through's first tenth and the opening, 2026-12-23)
+
+- **The opened lines are work, not an end**: 73 lines on 71 cards (and four sisters holding the same ability) do not count as read until fixed (the owner's decision 218; ADR-0070's amendment "the read-through's unfixed misreadings are opened"; the rows `open-tenth` wrote in `data/open_lines.json`, each with its word). A fix closes its rows in the same slice. The larger groups: sides read wrongly (Herd Heirloom, Back for More, Surgical Suite), amounts of life, a payable exile read as sure (Morgul-Knife Wound), half of a group (Split the Party), "attached this way" (Thorin).
+- **Twelve Sieges whose back is no creature read the back as if the Siege were always defeated** (found by the opening's review; no row could open them): Invasion of Kylem (15.4 points of token bodies on limited), Invasion of Tolvada (13.5), The Battle of Dragon Brothers, Invasion of Alara, Kaldheim, Arcavios, Vryn, Belenon, New Capenna, Innistrad. HIGH. Planned as the slice `open-shapes`: read at the counted share of defeats if that count covers them, else opened by the typed shape.
+- **Six judged lines no row can key**: Breya, Etherium Shaper, Wild Slash, Crumb and Get It, Epic Fight (phase gives the ability or mode no description), Cityscape Leveler (unearth is a keyword with no unit), Scheming Silvertongue // Sign in Blood (six more cards hold the same ability and read it rightly: a row is keyed on the ability alone). They count as read though judged misread. `open-shapes`: a row keyed by place, and a row scoped to one card.
+- **Coerced to Kill's taken body** reads the whole creature (4.10 points) though the Aura makes it a 1/1: HIGH; the figure sits on a line every such Aura holds, so no row could take it out alone. `open-shapes`.
+- **Vraska, Betrayal's Sting's -2 takes a creature out by turning it into a Treasure artifact** that is no longer a creature, and no
+  family reads it: neither the removal number nor the row counts it, nor is it said that its controller keeps the Treasure. One reading with the other
+  "becomes an artifact" answers.
+- **Rakdos Joins Up's legendary deaths** (.67 a copy on limited): the rate was judged by nobody (the judges' line was fixed earlier for another fault). Unknown direction.
+- **Six removal figures stand at the CEILING, not as floors** (ruling G634 D1: a spell's or an enters trigger's counted damage keeps "a kill of any size" until a count per copy seen exists): Master the Way among them. See "Counted sizes" under `read-tenth-D`: that count closes these rows.
+- **Curtains' Call as an upgrade for Chaos Warp** (Most Wanted, the fall-through's scoring): doubtful, and the card's own reading has not been judged.
+- **Gilded Ambusher's damage to the opponents is parsed as damage to a creature** (seen by the plan of the measurement "what an answer cannot take"): a removal it does not have. Not traced.
+- **The tools that write the opened rows live outside the repo** (`open_unfixed.py` from the judges' verdict files, `merge_open_lines.py` for the digest and the count): they do not compare a row with the judges' BASE (a line fixed since is opened again: Windcrag Siege), they pool conflicting verdicts silently, and a "missing" verdict always opens every family. To be fixed as they move into the kit.

@@ -416,6 +416,12 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-22: [the small families' open lines](0070/2026-12-22-the-small-families-open-lines.md)
 - 2026-12-22: [a quality, and a counter held in play](0070/2026-12-22-a-quality-and-a-counter-held-in-play.md)
 - 2026-12-22: [a return of what was chosen, and one card under a bound](0070/2026-12-22-a-return-of-what-was-chosen.md)
+- 2026-12-23: [searches, looks and returns that need their card](0070/2026-12-22-searches-looks-and-returns-that-need-their-card.md)
+- 2026-12-23: [that many, the event again, and one target's two halves](0070/2026-12-22-that-many-the-event-again-and-one-targets-two-halves.md)
+- 2026-12-23: [the counter an explore and a connive place](0070/2026-12-22-the-counter-an-explore-and-a-connive-place.md)
+- 2026-12-23: [what the tenth found on removal](0070/2026-12-22-what-the-tenth-found-on-removal.md)
+- 2026-12-23: [the card's own end and its losses](0070/2026-12-22-the-cards-own-end-and-its-losses.md)
+- 2026-12-23: [the read-through's unfixed misreadings are opened](0070/2026-12-22-the-read-throughs-unfixed-misreadings-are-opened.md)
 
 ## Consequences
 

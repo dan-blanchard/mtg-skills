@@ -36,6 +36,8 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
 - **NO-VALUE LIST**: the old name (until 2026-12-22) for the lines that are now counted elsewhere or wait for a learned worth;
   in the code class N is now COUNTED ELSEWHERE and class W LEARNED. No line is worth nothing by decree (ADR-0073's amendment of that name).
 - **SCORED SLICE**: a slice that changes what the tuner reads, so a scoring run is needed.
+- **FALL-THROUGH**: when the tuner's guard refuses a pick (the deck would fall under its removal floor), the next candidate for
+  the same place is tried, not the place left empty.
 - **DECLARATION**: the slice's small `slice.toml` outside the repo: its name, base, the
   families it moves, whether it is scored, its amendment and its token budgets.
 - **the quick pass's table**: `data/quick_pass.json`, one ROW a reading (a word its number gives now, a family, a formula, a lift, a factor's path, a direction, why), read by the DISPATCHER `links/quick_pass.py` (`reread`): the family's own reading of the link with its condition lifted, times the row's factor, status quick pass.
@@ -62,9 +64,20 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
 - **READ (strict)**: every effect of every line of the card is answered for: priced, learned, or counted elsewhere.
 - **SILENT**: an effect of a counted line that nobody reads; it makes the line, and so the card, not read.
 - **READ-THROUGH**: agents compare a card's own text, its rulings beside it, with what the code says the card does.
+- **MISREAD**: said of a line the code reads otherwise than the card says it, found by the read-through and confirmed by a judge
+  against the text, the rulings and the rules. A stated limit of a reading is no misreading.
+- **OPENED LINE**: a line known to be misread and not mended yet: its card does not count as READ, and a figure of it stands only
+  where it does not flatter the card. A mend closes it.
+- **CHECK-READ**: said of the share of play whose cards the read-through has compared with their own text; given beside the meter.
 - **LINKED**: a card that waits for something is linked when the cards that supply it are found from their parsed text.
 - **PAIRING**: two cards of a deck, one of which supplies what the other wants; a KIND of pairing (one theme, one
   wait) has one worth, learned from games.
+- **PAIR SIZE**: that worth: what one more linked pair of the kind adds to the chance to win when both are drawn, cut by how well
+  sizes learned from some sets foretell a set they have not seen.
+- **FIRST and FURTHER PARTNER**: the first card that completes a pairing for a card, and any beyond it; whether the first counts
+  more is a question put to the games.
+- **FEW-SET THEME**: a kind of pairing seen in one to three of the practice sets; it counts wherever its mechanic returns, at a
+  size cut for having been seen so seldom.
 - **CLASH**: a kind of pairing named, before any result is read, as one that may hurt (a board wipe beside your own token
   makers). It is measured like any other and lowers a value only where games show harm; one that cannot be proven is a note.
 - **DECK SHAPE**: how many of each thing a deck holds (lands, creatures, removal, each mana value), and so what one
