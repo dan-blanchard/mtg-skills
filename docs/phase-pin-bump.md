@@ -141,10 +141,10 @@ uv run bump-phase-pin <tag> --install-phase # also move the cargo clone (playtes
 
 ## Fixing what the report finds
 
-`data/reworded_clauses.json` holds typed nodes of one parser build
-(`test_the_table_is_the_pinned_parsers` fails until it is made again): build the new tag's
-`oracle-gen`, set `TAG` in `tools/box/reworded_rows.py` (beside the measurements), run it
-over `say.json`, and read each node beside its card again.
+`data/open_lines.json` keys each line phase misreads on phase's whole reading of it: a row whose reading
+changed finds nothing (its canary fails). Read the line again: right now, the row goes; still wrong, key it
+anew (`_card_ir/open_lines.reading`). The last move did it by `impact/phase-0148/open_at_bump.py` beside the
+measurements.
 
 Follow CLAUDE.md's working conventions: check rules claims with `/rules-lawyer`, extend
 the shared `_card_ir/crosswalk/` walks rather than copying them, and make every

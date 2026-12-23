@@ -319,9 +319,10 @@ def _minimal(card: dict) -> dict:
 # Every skill's tests: ADR-0056 applies to all of them, so a real card any test
 # names must be captured, not only deck-forge's and mtg-utils'.
 TEST_DIRS = ("tests",)
-# Source labels for the two name sources the AST scan cannot see.
+# Source labels for the three name sources the AST scan cannot see.
 PRESET_SOURCE = "theme_presets (fixture)"
 LEDGER_SOURCE = "bridge_ledger (pin)"
+LINES_SOURCE = "open_lines / parked_ledger (row)"
 
 
 def usage_scan_dirs(repo_root: Path) -> list[Path]:
@@ -350,7 +351,8 @@ def _test_file_usage(dirs: list[Path]) -> dict[str, set[Path]]:
 def scan_test_usage(repo_root: Path) -> dict[str, tuple[str, ...]]:
     """Every card name the snapshot is derived from → where it comes from: the
     test modules that name it (repo-relative paths), :data:`PRESET_SOURCE` for a
-    theme-preset fixture, :data:`LEDGER_SOURCE` for a bridge-ledger pin.
+    theme-preset fixture, :data:`LEDGER_SOURCE` for a bridge-ledger pin,
+    :data:`LINES_SOURCE` for a card with a line no rule of our parser reads yet.
     ``main`` snapshots exactly these names and ``bump-phase-pin`` reads their
     provenance — so "a test names this card" means one thing to both."""
     usage: dict[str, set[str]] = {
@@ -361,6 +363,8 @@ def scan_test_usage(repo_root: Path) -> dict[str, tuple[str, ...]]:
         usage.setdefault(name, set()).add(PRESET_SOURCE)
     for name in _bridge_pin_names():
         usage.setdefault(name, set()).add(LEDGER_SOURCE)
+    for name in _unread_line_names():
+        usage.setdefault(name, set()).add(LINES_SOURCE)
     return {name: tuple(sorted(srcs)) for name, srcs in usage.items()}
 
 
@@ -386,6 +390,16 @@ def _bridge_pin_names() -> set[str]:
     from mtg_utils._analysis.bridge_ledger import BRIDGES
 
     return {pin for bridge in BRIDGES.values() for pin in bridge.pins}
+
+
+def _unread_line_names() -> set[str]:
+    """The cards of our parser's work list (``open_lines.json``) and of the clauses
+    filed by hand (``parked_ledger.json``): ``test_no_words_said_otherwise`` asks each
+    row's record whether the line still stands, over the tables themselves."""
+    from mtg_utils._card_ir.open_lines import open_rows
+    from mtg_utils._card_ir.parked_ledger import ledger_rows
+
+    return {row["card"] for row in (*open_rows().values(), *ledger_rows())}
 
 
 def _existing_names(out_path: Path) -> set[str]:

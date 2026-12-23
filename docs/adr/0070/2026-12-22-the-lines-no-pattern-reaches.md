@@ -1,5 +1,9 @@
 ## The lines no pattern reaches (slice `parser-last`)
 
+**OVERTURNED 2026-12-23 by the owner** (the amendment "our parser reads the line, or nobody does"): the two tables
+of words said otherwise this section describes are deleted. What it says of a card's reading stands as a target for a
+rule; what it says of the tables is history.
+
 Census against `0ba1a4be5` (played pool; limited, Brawl in brackets): 14 cards' coverage rows differ, Arwen,
 Calamity, Exotic Pets, Fall of Cair Andros, Gríma Wormtongue, Hold for Ransom, Iron Fist, Kami of Jealous Thirst, Lethal
 Throwdown, Ms. Marvel, Nadu, Outlaws' Merriment, Say Its Name and Tom, Bert, and William. Figures: tokens, Outlaws'

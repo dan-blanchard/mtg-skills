@@ -1,5 +1,9 @@
 ## Amendment, 2026-12-22: clauses said in words phase knows
 
+**OVERTURNED 2026-12-23 by the owner** (the amendment "our parser reads the line, or nobody does"): the two tables
+of words said otherwise this section describes are deleted. What it says of a card's reading stands as a target for a
+rule; what it says of the tables is history.
+
 phase's parser parks a clause it cannot read ("that player loses 1 life and mills a card") and reads
 the same thing said plainly ("that player loses 1 life. That player mills a card."). For a card whose
 parked clause one of our numbers should price, `_card_ir/reworded_clauses.py` puts the ability phase

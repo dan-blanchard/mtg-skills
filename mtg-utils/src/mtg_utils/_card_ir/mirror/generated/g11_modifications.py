@@ -5,7 +5,7 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 
 Part of the generated typed-mirror package (see this directory's
 ``__init__.py``). This module holds content keys ``modifications`` ..
-``pile_source`` (27 keys).
+``pile_source`` (30 keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
 shape, ``U_<ckey>`` for the union of all tagged shapes at one content_key.
@@ -23,53 +23,57 @@ from mtg_utils._card_ir.mirror.runtime import (
 )
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.mirror.generated.g03_additional_cost import (
+    from mtg_utils._card_ir.mirror.generated.g03_activation_restricti import (
         U_alt_ability_cost,
-        U_cap,
     )
-    from mtg_utils._card_ir.mirror.generated.g04_card_filter import (
+    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
         S_cast_cost_modifier,
+        U_cap,
         U_card_filter,
         U_colors,
+    )
+    from mtg_utils._card_ir.mirror.generated.g05_condition import (
         U_condition,
     )
-    from mtg_utils._card_ir.mirror.generated.g05_conditional_enter_wi import (
+    from mtg_utils._card_ir.mirror.generated.g06_conditional_enter_wi import (
         U_cost,
     )
-    from mtg_utils._card_ir.mirror.generated.g06_costs import (
+    from mtg_utils._card_ir.mirror.generated.g07_costs import (
         S_data,
         S_definition,
         U_data,
         U_designation,
     )
-    from mtg_utils._card_ir.mirror.generated.g07_dynamic_count import (
+    from mtg_utils._card_ir.mirror.generated.g08_dynamic_count import (
         U_effect,
     )
-    from mtg_utils._card_ir.mirror.generated.g08_else_ability import (
+    from mtg_utils._card_ir.mirror.generated.g09_else_ability import (
         S_gap,
+        U_graveyard_replacement,
     )
-    from mtg_utils._card_ir.mirror.generated.g09_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_inner import (
         U_invalidation,
         U_lhs,
         U_max,
         U_min,
     )
-    from mtg_utils._card_ir.mirror.generated.g11_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_player import (
         U_player_scope,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_properties import (
+    from mtg_utils._card_ir.mirror.generated.g13_properties import (
         U_properties,
     )
-    from mtg_utils._card_ir.mirror.generated.g14_recipient_scope import (
+    from mtg_utils._card_ir.mirror.generated.g15_recipient import (
         S_replacement,
+        S_rows,
         U_rhs,
-        U_source,
     )
-    from mtg_utils._card_ir.mirror.generated.g15_sources import (
+    from mtg_utils._card_ir.mirror.generated.g16_separator import (
         S_sub_ability,
+        U_source,
         U_substitution,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_toughness import (
+    from mtg_utils._card_ir.mirror.generated.g17_target import (
         S_trigger,
         S_unit_span,
         U_valid_card,
@@ -135,6 +139,18 @@ class S_outcome_template(TypedMirrorNode):
     optional_targeting: bool
     sub_ability: None
     target_prompt: None
+
+
+@dataclass(frozen=True)
+class S_pawprint_block(TypedMirrorNode):
+    id: int
+    rows: list[S_rows]
+
+
+@dataclass(frozen=True)
+class S_pawprint_row(TypedMirrorNode):
+    block: int
+    line: int
 
 
 @dataclass(frozen=True)
@@ -264,8 +280,9 @@ class T_modifications__AssignDamageAsThoughUnblocked(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
-class T_modifications__AssignDamageFromToughness(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "AssignDamageFromToughness"
+class T_modifications__AssignDamageFrom(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "AssignDamageFrom"
+    basis: str
 
 
 @dataclass(frozen=True)
@@ -539,8 +556,18 @@ class T_optional_player__DefendingPlayer(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_optional_player__Opponent(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Opponent"
+
+
+@dataclass(frozen=True)
 class T_optional_player__ParentTargetController(TypedMirrorNode):
     _tag: ClassVar[str | None] = "ParentTargetController"
+
+
+@dataclass(frozen=True)
+class T_optional_player__ParentTargetOwner(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ParentTargetOwner"
 
 
 @dataclass(frozen=True)
@@ -642,6 +669,17 @@ class T_owner__Typed(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_pace__Quickly(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Quickly"
+    max_gap_ms: int
+
+
+@dataclass(frozen=True)
+class T_pace__Said(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Said"
+
+
+@dataclass(frozen=True)
 class T_parity__Fixed(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Fixed"
     value: str
@@ -671,9 +709,9 @@ class T_parse_warnings__SwallowedClause(TypedMirrorNode):
     description: str
     detector: str
     line_index: int
-    unit_span: S_unit_span
     gap: S_gap = MISSING
     items: list[object] = MISSING
+    unit_span: S_unit_span = MISSING
 
 
 @dataclass(frozen=True)
@@ -795,11 +833,6 @@ class T_permission__ExileWithAltCost(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
-class T_permission__ExileWithEnergyCost(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "ExileWithEnergyCost"
-
-
-@dataclass(frozen=True)
 class T_permission__Foretold(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Foretold"
     cost: U_cost
@@ -815,10 +848,13 @@ class T_permission__PlayFromExile(TypedMirrorNode):
     card_filter: U_card_filter = MISSING
     cast_cost_modifier: S_cast_cost_modifier = MISSING
     frequency: str = MISSING
+    graveyard_replacement: U_graveyard_replacement = MISSING
     invalidation: U_invalidation = MISSING
     land_enter_tapped: str = MISSING
     mana_spend_permission: str = MISSING
     mode: str = MISSING
+    play_window: MirrorVariant = MISSING
+    provenance: str = MISSING
     single_use: bool = MISSING
     without_paying_mana_cost: bool = MISSING
 
@@ -842,7 +878,7 @@ class T_pile_source__ExiledThisWay(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_pile_source__RevealedFromLibraryTop(TypedMirrorNode):
     _tag: ClassVar[str | None] = "RevealedFromLibraryTop"
-    data: MirrorVariant
+    data: S_data | MirrorVariant
 
 
 # --- discriminated-union aliases (one per tagged content_key) ---
@@ -866,7 +902,7 @@ type U_modifications = (
     | T_modifications__AddToughness
     | T_modifications__AddType
     | T_modifications__AssignDamageAsThoughUnblocked
-    | T_modifications__AssignDamageFromToughness
+    | T_modifications__AssignDamageFrom
     | T_modifications__AssignNoCombatDamage
     | T_modifications__ChangeController
     | T_modifications__ChangeControllerToDesignation
@@ -915,7 +951,9 @@ type U_op = T_op__LockOrUnlock | T_op__Unlock
 type U_optional_player = (
     T_optional_player__DeclaredPlayer
     | T_optional_player__DefendingPlayer
+    | T_optional_player__Opponent
     | T_optional_player__ParentTargetController
+    | T_optional_player__ParentTargetOwner
     | T_optional_player__ScopedPlayer
     | T_optional_player__TriggeringPlayer
 )
@@ -935,6 +973,7 @@ type U_owner = (
     | T_owner__TriggeringSource
     | T_owner__Typed
 )
+type U_pace = T_pace__Quickly | T_pace__Said
 type U_parity = T_parity__Fixed | T_parity__LastNamedChoice | T_parity__SourceChosen
 type U_parse_warnings = (
     T_parse_warnings__IgnoredRemainder
@@ -966,7 +1005,6 @@ type U_per_player_condition = (
 )
 type U_permission = (
     T_permission__ExileWithAltCost
-    | T_permission__ExileWithEnergyCost
     | T_permission__Foretold
     | T_permission__PlayFromExile
     | T_permission__Plotted

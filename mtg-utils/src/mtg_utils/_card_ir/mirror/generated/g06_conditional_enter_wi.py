@@ -23,50 +23,61 @@ from mtg_utils._card_ir.mirror.runtime import (
 )
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.mirror.generated.g03_additional_cost import (
+    from mtg_utils._card_ir.mirror.generated.g03_activation_restricti import (
         U_amount,
-        U_base,
     )
-    from mtg_utils._card_ir.mirror.generated.g04_card_filter import (
+    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
+        U_base,
         U_color,
+        U_colors,
+    )
+    from mtg_utils._card_ir.mirror.generated.g05_condition import (
         U_condition,
     )
-    from mtg_utils._card_ir.mirror.generated.g06_costs import (
+    from mtg_utils._card_ir.mirror.generated.g07_costs import (
         S_data,
         U_costs,
         U_count,
         U_counter_type,
         U_counters,
     )
-    from mtg_utils._card_ir.mirror.generated.g07_dynamic_count import (
+    from mtg_utils._card_ir.mirror.generated.g08_dynamic_count import (
         U_effect,
     )
-    from mtg_utils._card_ir.mirror.generated.g08_else_ability import (
+    from mtg_utils._card_ir.mirror.generated.g09_else_ability import (
         U_filter,
     )
-    from mtg_utils._card_ir.mirror.generated.g09_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_inner import (
         U_lhs,
         U_mana_cost,
     )
-    from mtg_utils._card_ir.mirror.generated.g11_player import (
+    from mtg_utils._card_ir.mirror.generated.g11_modifications import (
+        U_pace,
+    )
+    from mtg_utils._card_ir.mirror.generated.g12_player import (
         U_player,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_properties import (
+    from mtg_utils._card_ir.mirror.generated.g13_properties import (
         U_properties,
     )
-    from mtg_utils._card_ir.mirror.generated.g13_qty import (
+    from mtg_utils._card_ir.mirror.generated.g14_qty import (
         U_quality,
         U_quantity,
     )
-    from mtg_utils._card_ir.mirror.generated.g14_recipient_scope import (
+    from mtg_utils._card_ir.mirror.generated.g15_recipient import (
         S_requirement,
         U_reference,
         U_rhs,
         U_scaling,
+        U_selection,
     )
-    from mtg_utils._card_ir.mirror.generated.g15_sources import (
+    from mtg_utils._card_ir.mirror.generated.g16_separator import (
         U_subject,
+        U_tap_display,
+    )
+    from mtg_utils._card_ir.mirror.generated.g17_target import (
         U_target,
+        U_value,
     )
 
 
@@ -236,6 +247,11 @@ class T_conditions__IsPresent(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_conditions__IsRingBearer(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "IsRingBearer"
+
+
+@dataclass(frozen=True)
 class T_conditions__IsYourTurn(TypedMirrorNode):
     _tag: ClassVar[str | None] = "IsYourTurn"
 
@@ -339,6 +355,11 @@ class T_conditions__SourceIsAttacking(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_conditions__SourceIsBlocking(TypedMirrorNode):
     _tag: ClassVar[str | None] = "SourceIsBlocking"
+
+
+@dataclass(frozen=True)
+class T_conditions__SourceIsEnchanted(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "SourceIsEnchanted"
 
 
 @dataclass(frozen=True)
@@ -513,6 +534,13 @@ class T_constraint__OnlyDuringYourTurn(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_constraint__SharesQualities(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "SharesQualities"
+    qualities: list[object]
+    relation: str
+
+
+@dataclass(frozen=True)
 class T_constraint__TotalManaValue(TypedMirrorNode):
     _tag: ClassVar[str | None] = "TotalManaValue"
     comparator: str
@@ -525,6 +553,13 @@ class T_constraints__ConditionalMaxChoices(TypedMirrorNode):
     condition: U_condition
     max_choices: int
     otherwise_max_choices: int
+
+
+@dataclass(frozen=True)
+class T_constraints__ConditionalSelection(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ConditionalSelection"
+    condition: U_condition
+    selection: U_selection
 
 
 @dataclass(frozen=True)
@@ -554,9 +589,45 @@ class T_copy_modifications__AddKeyword(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_copy_modifications__AddSubtype(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "AddSubtype"
+    subtype: str
+
+
+@dataclass(frozen=True)
+class T_copy_modifications__RemoveAllSubtypes(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "RemoveAllSubtypes"
+    set: str
+
+
+@dataclass(frozen=True)
 class T_copy_modifications__RemoveSupertype(TypedMirrorNode):
     _tag: ClassVar[str | None] = "RemoveSupertype"
     supertype: str
+
+
+@dataclass(frozen=True)
+class T_copy_modifications__SetCardTypes(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "SetCardTypes"
+    core_types: list[object]
+
+
+@dataclass(frozen=True)
+class T_copy_modifications__SetColor(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "SetColor"
+    colors: list[U_colors]
+
+
+@dataclass(frozen=True)
+class T_copy_modifications__SetPowerDynamic(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "SetPowerDynamic"
+    value: U_value
+
+
+@dataclass(frozen=True)
+class T_copy_modifications__SetToughnessDynamic(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "SetToughnessDynamic"
+    value: U_value
 
 
 @dataclass(frozen=True)
@@ -611,7 +682,7 @@ class T_cost__EffectCost(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_cost__Exile(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Exile"
-    count: int
+    count: int | str
     filter: U_filter | None
     zone: str | None
 
@@ -725,7 +796,9 @@ class T_cost__Sacrifice(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_cost__SayPhrase(TypedMirrorNode):
     _tag: ClassVar[str | None] = "SayPhrase"
+    pace: U_pace
     phrase: str
+    repetitions: int
 
 
 @dataclass(frozen=True)
@@ -753,7 +826,8 @@ class T_cost__Tap(TypedMirrorNode):
 class T_cost__TapCreatures(TypedMirrorNode):
     _tag: ClassVar[str | None] = "TapCreatures"
     filter: U_filter
-    requirement: S_requirement
+    requirement: S_requirement | MirrorVariant
+    tap_display: U_tap_display = MISSING
 
 
 @dataclass(frozen=True)
@@ -797,6 +871,7 @@ type U_conditions = (
     | T_conditions__HasObjectTarget
     | T_conditions__IsOpponentsTurn
     | T_conditions__IsPresent
+    | T_conditions__IsRingBearer
     | T_conditions__IsYourTurn
     | T_conditions__ManaColorSpent
     | T_conditions__ManaSpentCondition
@@ -814,6 +889,7 @@ type U_conditions = (
     | T_conditions__SourceInZone
     | T_conditions__SourceIsAttacking
     | T_conditions__SourceIsBlocking
+    | T_conditions__SourceIsEnchanted
     | T_conditions__SourceIsEquipped
     | T_conditions__SourceIsTapped
     | T_conditions__SourceLacksKeyword
@@ -844,17 +920,26 @@ type U_constraint = (
     | T_constraint__OnlyDuringOpponentsTurn
     | T_constraint__OnlyDuringYourMainPhase
     | T_constraint__OnlyDuringYourTurn
+    | T_constraint__SharesQualities
     | T_constraint__TotalManaValue
 )
 type U_constraints = (
     T_constraints__ConditionalMaxChoices
+    | T_constraints__ConditionalSelection
     | T_constraints__DifferentTargetPlayers
     | T_constraints__NoRepeatThisGame
     | T_constraints__NoRepeatThisTurn
 )
 type U_contestant = T_contestant__ParentTargetController
 type U_copy_modifications = (
-    T_copy_modifications__AddKeyword | T_copy_modifications__RemoveSupertype
+    T_copy_modifications__AddKeyword
+    | T_copy_modifications__AddSubtype
+    | T_copy_modifications__RemoveAllSubtypes
+    | T_copy_modifications__RemoveSupertype
+    | T_copy_modifications__SetCardTypes
+    | T_copy_modifications__SetColor
+    | T_copy_modifications__SetPowerDynamic
+    | T_copy_modifications__SetToughnessDynamic
 )
 type U_cost = (
     T_cost__Behold

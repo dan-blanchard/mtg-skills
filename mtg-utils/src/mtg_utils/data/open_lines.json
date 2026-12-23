@@ -1,6 +1,6 @@
 {
- "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D, read-tenth-E, open-tenth, open-shapes, token-count-once-fix, road-boost-counts, road-boost-conditions, road-boost-keywords, road-removal, road-parser, road-parser-2",
- "phase": "v0.133.0",
+ "written_by": "by hand with open_lines.reading; the last keys at the pin's move to v0.148.0 (impact/phase-0148/open_at_bump.py)",
+ "phase": "v0.148.0",
  "rows": [
   {
    "card": "Nahiri's Wrath",
@@ -15,16 +15,6 @@
    "said": "When ~ enters, if you cast it, for each player, choose a creature with power 2 or less that player controls. Then destroy all creatures except creatures chosen this way.",
    "read": "10c044bb1d7b09ea0a150130ccc967943622b5c29e3171e54b9df7894257d746",
    "word": "spares one small creature a side"
-  },
-  {
-   "card": "Mikey & Don, Party Planners",
-   "field": "static_abilities",
-   "said": "You may play lands and cast Mutant, Ninja, or Turtle spells from the top of your library. If you cast a creature spell this way, that creature enters with an additional +1/+1 counter on it.",
-   "read": "c626a1293715e18380ca72e4c45dabca53332122e537b82f09b71402132808cf",
-   "word": "a counter on what is cast from the top",
-   "stands": [
-    "*"
-   ]
   },
   {
    "card": "Emrakul, the Promised End",
@@ -51,16 +41,6 @@
    "word": "the second half's discard"
   },
   {
-   "card": "Rosheen, Roaring Prophet",
-   "field": "triggers",
-   "said": "When ~ enters, mill six cards. You may put a card with {X} in its mana cost from among them into your hand.",
-   "read": "9e4da9ef80611880df4a5741c10adda2086ba92397d0d897fa5ea8582e8d8858",
-   "word": "any card taken where one with {X} in its cost is asked",
-   "stands": [
-    "mill"
-   ]
-  },
-  {
    "card": "Glorfindel, Dauntless Rescuer",
    "field": "triggers",
    "said": "Whenever you scry",
@@ -79,13 +59,6 @@
    "stands": [
     "*"
    ]
-  },
-  {
-   "card": "Frontline Medic",
-   "field": "abilities",
-   "said": "Sacrifice ~: Counter target spell with {X} in its mana cost unless its controller pays {3}.",
-   "read": "d58c3e0eb8ee93192d1e49534363a6174e8e293aea6ab98c47c1a5917c47b298",
-   "word": "only a spell with {X} in its cost"
   },
   {
    "card": "Mindreaver",
@@ -109,23 +82,6 @@
    "word": "swapped for an opponent's creature, kept if its mana value is paid in energy"
   },
   {
-   "card": "Choco, Seeker of Paradise",
-   "field": "triggers",
-   "said": "Whenever one or more Birds you control attack, look at that many cards from the top of your library. You may put one of them into your hand. Then put any number of land cards from among them onto the battlefield tapped and the rest into your graveyard.",
-   "read": "3340c30a09db2b1c274c767a34ba6319a2f3419e0793b0b51e6cbadaf21ead99",
-   "word": "a card kept from the cards looked at beside the lands put: the parse drops it",
-   "stands": [
-    "mana"
-   ]
-  },
-  {
-   "card": "Falco Spara, Pactweaver",
-   "field": "static_abilities",
-   "said": "You may cast spells from the top of your library by removing a counter from a creature you control in addition to paying their other costs.",
-   "read": "9fe47c62422420aa49d5ab5038431aeaa6aabf75a2d18cb66f333ab261794bb1",
-   "word": "a cast off your library that takes a counter off a creature each time: the counters are uncounted"
-  },
-  {
    "card": "Retribution of the Ancients",
    "field": "abilities",
    "said": "{B}, Remove X +1/+1 counters from among creatures you control: Target creature gets -X/-X until end of turn.",
@@ -138,26 +94,6 @@
    "said": "Pay 50 life: ~ deals 50 damage to any target.",
    "read": "a905375e3ca46d311c0e841260d2003173a897c0395ddfdf3e21389a14ba78fd",
    "word": "a payment of life it may not have"
-  },
-  {
-   "card": "Atris, Oracle of Half-Truths",
-   "field": "triggers",
-   "said": "When ~ enters, target opponent looks at the top three cards of your library and separates them into a face-down pile and a face-up pile. Put one pile into your hand and the other into your graveyard.",
-   "read": "06cb9f4e57c3d5d45c967aad1abf44afe9268d9bee8419f0ab9c6329ce661775",
-   "word": "the cards a look or a pile puts into your graveyard have no reading",
-   "stands": [
-    "*"
-   ]
-  },
-  {
-   "card": "Bolas's Citadel",
-   "field": "static_abilities",
-   "said": "You may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.",
-   "read": "5c12606cdefde4b6f8ce053aa6617c27c1b37ecc50c3d17152d32915eebe8860",
-   "word": "a counted life amount read as 1",
-   "stands": [
-    "*"
-   ]
   },
   {
    "card": "Borborygmos and Fblthp",
@@ -197,13 +133,6 @@
    ]
   },
   {
-   "card": "Expedited Inheritance",
-   "field": "triggers",
-   "said": "Whenever a creature is dealt damage, its controller may exile that many cards from the top of their library. They may play those cards until the end of their next turn.",
-   "read": "3884ccaf4560132da324cecd9ed11b447ca646fee2aac54e328d9512a12f19c6",
-   "word": "the opponents' half of a draw for everyone has no reading and no word"
-  },
-  {
    "card": "Fatal Grudge",
    "field": "abilities",
    "said": "Each opponent chooses a permanent they control that shares a card type with the sacrificed permanent and sacrifices it.\nDraw a card.",
@@ -222,13 +151,6 @@
    "stands": [
     "life"
    ]
-  },
-  {
-   "card": "Goldnight Castigator",
-   "field": "replacements",
-   "said": "If a source would deal damage to ~, it deals double that damage to ~ instead.",
-   "read": "240c4a8e6f9227bd0a221c3fdeb0e823f28a59e54f70709801d621e28fc5e8c3",
-   "word": "a learned line under the wrong name; a damage-doubling drawback filed without its recipient"
   },
   {
    "card": "Herd Heirloom",
@@ -288,16 +210,6 @@
    ]
   },
   {
-   "card": "Sauron's Ransom",
-   "field": "abilities",
-   "said": "Choose an opponent. They look at the top four cards of your library and separate them into a face-down pile and a face-up pile. Put one pile into your hand and the other into your graveyard. the ring tempts you.",
-   "read": "91f0db56b08b69c59f5035a18b930b266ec23177a04db5df5f8dcd4446ab64fb",
-   "word": "the cards a look or a pile puts into your graveyard have no reading",
-   "stands": [
-    "*"
-   ]
-  },
-  {
    "card": "Scientist Supreme of A.I.M.",
    "field": "abilities",
    "said": "Pay 2 life: Copy target activated or triggered ability you control from an artifact source. You may choose new targets for the copy. Activate only during your turn and only once each turn.",
@@ -344,44 +256,6 @@
    "said": "At the beginning of your end step, you draw X cards and lose X life, where X is your speed.",
    "read": "487b694b8a7dbddd9051201eac828bffb84e688f7625677b22e85c42e0fd5833",
    "word": "a counted life amount read as 1",
-   "stands": [
-    "*"
-   ]
-  },
-  {
-   "card": "Thorin, Mountain-king",
-   "field": "triggers",
-   "said": "When ~ enters, attach any number of target Equipment you control to target creature you control. When one or more Equipment become attached to that creature this way, that creature deals damage equal to its power to up to one target creature.",
-   "read": "686d839268da0dd66e390b37543e16a6182c3d4dbb744875c3744f0dc1eb3cac",
-   "word": "the damage is dealt only when an Equipment was attached: the condition is dropped",
-   "stands": [
-    "ambush",
-    "body",
-    "boost",
-    "cost",
-    "countering",
-    "draw",
-    "effect_events",
-    "enters",
-    "graveyard",
-    "life",
-    "locks",
-    "made body",
-    "mana",
-    "mill",
-    "protection",
-    "second cast",
-    "taken",
-    "taps",
-    "token body"
-   ]
-  },
-  {
-   "card": "Toph, Hardheaded Teacher",
-   "field": "triggers",
-   "said": "Whenever you cast a spell, earthbend 1. If that spell is a Lesson, put an additional +1/+1 counter on that land.",
-   "read": "6afbf181d4ada7d1b1d04227ad7a3c1790553ae463cdfc9fd1a661b6754cc2e7",
-   "word": "an extra counter for a kind of spell unread",
    "stands": [
     "*"
    ]
@@ -652,13 +526,6 @@
    ]
   },
   {
-   "card": "Gumdrop Poisoner",
-   "field": "triggers",
-   "said": "When ~ enters, up to one target creature gets -X/-X until end of turn, where X is the amount of life you gained this turn.",
-   "read": "137af5787aeb63afce8dbdadf3f39fc47e6458560d580acda718ba9fc8f95049",
-   "word": "a counted size that is mostly nothing: read as any size it is above a plain kill"
-  },
-  {
    "card": "Agent Maria Hill",
    "field": "triggers",
    "said": "Whenever ~ becomes tapped to pay a teamwork cost, put a +1/+1 counter on her and draw a card.",
@@ -671,34 +538,6 @@
    "said": "Whenever you give a gift, draw a card.",
    "read": "b029e75e75586932a5dbf8cd29e1be1c8ef9714593643805c0f66306264ca2ee",
    "word": "giving a gift: no count of gifts given"
-  },
-  {
-   "card": "Dragonhawk, Fate's Tempest",
-   "field": "triggers",
-   "said": "Whenever ~ enters or attacks, exile the top X cards of your library, where X is the number of creatures you control with power 4 or greater. You may play those cards until your next end step. At the beginning of your next end step, ~ deals 2 damage to each opponent for each of those cards that are still exiled.",
-   "read": "f7ef7f982b678c3ceb1823d239b3a121d899adfe619202c35c4ebc28277c51f1",
-   "word": "damage for each card still exiled: read once",
-   "stands": [
-    "ambush",
-    "body",
-    "boost",
-    "cost",
-    "countering",
-    "draw",
-    "effect_events",
-    "enters",
-    "graveyard",
-    "leave",
-    "locks",
-    "made body",
-    "mana",
-    "mill",
-    "protection",
-    "second cast",
-    "taken",
-    "taps",
-    "token body"
-   ]
   },
   {
    "card": "Dragonlord Kolaghan",
@@ -802,32 +641,6 @@
    ]
   },
   {
-   "card": "Abyssal Harvester",
-   "field": "abilities",
-   "said": "{T}: Exile target creature card from a graveyard that was put there this turn. Create a token that's a copy of it, except it's a Nightmare in addition to its other types. Then exile all other Nightmare tokens you control.",
-   "read": "c028f48586ae5a51625d6c02ec72579b1cb7299146a068a1c5f904a747ea2a0c",
-   "word": "only a creature card put there this turn: dropped by every number",
-   "stands": [
-    "ambush",
-    "boost",
-    "cost",
-    "countering",
-    "draw",
-    "effect_events",
-    "enters",
-    "leave",
-    "life",
-    "locks",
-    "made body",
-    "mana",
-    "mill",
-    "protection",
-    "second cast",
-    "taken",
-    "taps"
-   ]
-  },
-  {
    "card": "Goblin Maskmaker",
    "field": "triggers",
    "said": "Whenever ~ attacks, face-down spells you cast this turn cost {1} less to cast.",
@@ -922,13 +735,6 @@
    ]
   },
   {
-   "card": "Forge Anew",
-   "field": "abilities",
-   "said": "During your turn, you may activate equip abilities any time you could cast an instant.",
-   "read": "1ebfa51af11277590e591a25f4edf1c804d7543f230d8c71e6468c5249c42102",
-   "word": "during your turn only: dropped"
-  },
-  {
    "card": "Evolving Door",
    "field": "abilities",
    "said": "{1}, {T}, Sacrifice a creature: Count the colors of the sacrificed creature, then search your library for a creature card that's exactly that many colors plus one. Exile that card, then shuffle. You may cast the exiled card. Activate only as a sorcery.",
@@ -988,13 +794,6 @@
    ]
   },
   {
-   "card": "Break Out",
-   "field": "abilities",
-   "said": "Look at the top six cards of your library. You may reveal a creature card from among them. If that card has mana value 2 or less, you may put it onto the battlefield and it gains haste until end of turn. If you didn't put the revealed card onto the battlefield this way, put it into your hand. Put the rest on the bottom of your library in a random order.",
-   "read": "ff7c23adf233887a5a5baa5fb0ed512c76ada4ed60d75c8cda0e6130b9c78e79",
-   "word": "one card, to the hand or into play: counted in both places"
-  },
-  {
    "card": "Redshift, Rocketeer Chief",
    "field": "abilities",
    "said": "Exhaust — {10}{R}{G}: Put any number of permanent cards from your hand onto the battlefield.",
@@ -1009,21 +808,521 @@
    "word": "a colorless spell of seven mana cast, read at the rate of any event: far above what a deck does"
   },
   {
-   "card": "Desperate Measures",
-   "field": "abilities",
-   "said": "Target creature gets +1/-1 until end of turn. When it dies under your control this turn, draw two cards.",
-   "read": "bc600b6dce36636b1151038afcaa681148146b9822399e8d7014cb62de1d48eb",
-   "word": "draws only if the creature that dies is yours: its kill is aimed at theirs",
+   "card": "Mikey & Don, Party Planners",
+   "field": "static_abilities",
+   "said": "You may play lands and cast Mutant, Ninja, or Turtle spells from the top of your library. If you cast a creature spell this way, that creature enters with an additional +1/+1 counter on it.",
+   "read": "7f02fe80130aa009092c8765d2aa8fec481f6f342d4b322caf8728149c58beeb",
+   "word": "a counter on what is cast from the top",
    "stands": [
-    "leave"
+    "*"
    ]
   },
   {
-   "card": "Izzet Generatorium",
+   "card": "Falco Spara, Pactweaver",
+   "field": "static_abilities",
+   "said": "You may cast spells from the top of your library by removing a counter from a creature you control in addition to paying their other costs.",
+   "read": "c9af7d4d52b025efa4e6b73c4f8ae7cd3300afa3954118314f4c22faab712aa5",
+   "word": "a cast off your library that takes a counter off a creature each time: the counters are uncounted"
+  },
+  {
+   "card": "Bolas's Citadel",
+   "field": "static_abilities",
+   "said": "You may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.",
+   "read": "70fc17ed96c94640d01882feda407e83fd035281fb4b90f8d13bdb649b8b3417",
+   "word": "a counted life amount read as 1",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Expedited Inheritance",
+   "field": "triggers",
+   "said": "Whenever a creature is dealt damage, its controller may exile that many cards from the top of their library. They may play those cards until the end of their next turn.",
+   "read": "3df1ab6aab1afb2d770659e06fa6704d0fa905b860aace76a840c27cac05ad84",
+   "word": "the opponents' half of a draw for everyone has no reading and no word"
+  },
+  {
+   "card": "Goldnight Castigator",
+   "field": "replacements",
+   "said": "If a source would deal damage to ~, it deals double that damage to ~ instead.",
+   "read": "3eea32c54e02a1a1b985a40ba50edbcbb596bfd487795b8c7eaac67685721941",
+   "word": "a learned line under the wrong name; a damage-doubling drawback filed without its recipient"
+  },
+  {
+   "card": "Gumdrop Poisoner",
+   "field": "triggers",
+   "said": "When ~ enters, up to one target creature gets -X/-X until end of turn, where X is the amount of life you gained this turn.",
+   "read": "bfb82a2a007a920fe58f1a430defab364f002abac948e943fdb0e5ebf2588ac9",
+   "word": "a counted size that is mostly nothing: read as any size it is above a plain kill"
+  },
+  {
+   "card": "Dragonhawk, Fate's Tempest",
+   "field": "triggers",
+   "said": "Whenever ~ enters or attacks, exile the top X cards of your library, where X is the number of creatures you control with power 4 or greater. You may play those cards until your next end step. At the beginning of your next end step, ~ deals 2 damage to each opponent for each of those cards that are still exiled.",
+   "read": "6de8f1fc410dc668fe0f359d797c016c776c370c10b9bc79f10b841f5f7d057d",
+   "word": "damage for each card still exiled: read once",
+   "stands": [
+    "ambush",
+    "body",
+    "boost",
+    "cost",
+    "countering",
+    "draw",
+    "effect_events",
+    "enters",
+    "graveyard",
+    "leave",
+    "locks",
+    "made body",
+    "mana",
+    "mill",
+    "protection",
+    "second cast",
+    "taken",
+    "taps",
+    "token body"
+   ]
+  },
+  {
+   "card": "Abyssal Harvester",
    "field": "abilities",
-   "said": "{T}: Draw a card. Activate only if you've paid or lost four or more {E} this turn.",
-   "read": "90715c168fc2f133defbaafca8d03b20df673ecb6cc584dc9ec828b92eac385a",
-   "word": "a draw held to four energy paid or lost this turn, read as held to nothing"
+   "said": "{T}: Exile target creature card from a graveyard that was put there this turn. Create a token that's a copy of it, except it's a Nightmare in addition to its other types. Then exile all other Nightmare tokens you control.",
+   "read": "8c8b61facf1f189094b928a63304671584cfc637d3423696b2a34a9b594dadc6",
+   "word": "only a creature card put there this turn: dropped by every number",
+   "stands": [
+    "ambush",
+    "boost",
+    "cost",
+    "countering",
+    "draw",
+    "effect_events",
+    "enters",
+    "leave",
+    "life",
+    "locks",
+    "made body",
+    "mana",
+    "mill",
+    "protection",
+    "second cast",
+    "taken",
+    "taps"
+   ]
+  },
+  {
+   "card": "Break Out",
+   "field": "abilities",
+   "said": "Look at the top six cards of your library. You may reveal a creature card from among them. If that card has mana value 2 or less, you may put it onto the battlefield and it gains haste until end of turn. If you didn't put the revealed card onto the battlefield this way, put it into your hand. Put the rest on the bottom of your library in a random order.",
+   "read": "71f3352dcdc54fe4cfc5413896adb3db8a13ff20eb1726dcf1f4cca96ad15cef",
+   "word": "one card, to the hand or into play: counted in both places"
+  },
+  {
+   "card": "Aether Refinery",
+   "field": "abilities",
+   "said": "{T}: You get {E}, then you may pay one or more {E}. If you do, create an X/X black Aetherborn creature token, where X is the amount of {E} paid this way.",
+   "read": "5081d5d6655e4272a7d878b4360891af44f832d563d9af8194d1ebf37a6ab2a0",
+   "word": "the payment is parked, the X/X token is read unpaid"
+  },
+  {
+   "card": "Calamity, Galloping Inferno",
+   "field": "triggers",
+   "said": "Whenever ~ attacks while saddled, choose a nonlegendary creature that saddled it this turn and create a tapped and attacking token that's a copy of it. Sacrifice that token at the beginning of the next end step. Repeat this process once.",
+   "read": "02b231c1230d3b73d86fda65edac9cd25401024c441f22ae35a53d858a68a941",
+   "word": "the creature copied (one that saddled it) is parked beside the typed copy"
+  },
+  {
+   "card": "Delina, Wild Mage",
+   "field": "triggers",
+   "said": "Whenever ~ attacks, choose target creature you control, then roll a d20.",
+   "read": "46b7dee82f876dca48067a5e6daff294844bd1f5906566762a848457610900a2",
+   "word": "roll again, and the token exiled at end of combat, are not in the parse"
+  },
+  {
+   "card": "Iron Fist, Living Weapon",
+   "field": "abilities",
+   "said": "Whenever you cast a spell that targets a creature you control, ~ gains \"{T}: ~ deals damage equal to his power to any other target\" until end of turn.",
+   "read": "ca73a01edf26b79e7c441434587c4981092008c7fda36519d83e78fd80159678",
+   "word": "the ability it gains until end of turn is parked: read as its own at every such cast"
+  },
+  {
+   "card": "Nadu, Winged Wisdom",
+   "field": "static_abilities",
+   "said": "Creatures you control have \"Whenever ~ becomes the target of a spell or ability, reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put it into your hand. This ability triggers only twice each turn.\"",
+   "read": "5c1a067747214afd6a7e8f850d24ca50c0f43f5dca10b84ca75a904f6d2484a3",
+   "word": "the twice a turn is parked, the trigger is read unlimited"
+  },
+  {
+   "card": "Narset Transcendent",
+   "field": "abilities",
+   "said": "[+1]: Look at the top card of your library. If it's a noncreature, nonland card, you may reveal it and put it into your hand.",
+   "read": "03afa54a94ae02f6d034ac1c49ce01aec12f8b75464d8aa9ff836a6f1d8484a7",
+   "word": "the kinds of card that may be taken (noncreature, nonland) are parked"
+  },
+  {
+   "card": "Old Man Willow",
+   "field": "triggers",
+   "said": "Whenever ~ attacks, you may sacrifice another creature or a token. When you do, target creature an opponent controls gets -2/-2 until end of turn.",
+   "read": "58c1d8bcba779a83191754f3589d47b51d713cb9bc120e6c56744f0d2aae4059",
+   "word": "the creature or token given up is parked, the -2/-2 is read unpaid"
+  },
+  {
+   "card": "Pia Nalaar, Chief Mechanic",
+   "field": "triggers",
+   "said": "At the beginning of your end step, you may pay one or more {E}. If you do, create an X/X colorless Vehicle artifact token named Nalaar Aetherjet with flying and crew 2, where X is the amount of {E} paid this way.",
+   "read": "d24d859ae3018ee365158997f14fe2f27bc8b6051e995c16da2121d63de220c9",
+   "word": "the payment is parked, the X/X Vehicle is read unpaid"
+  },
+  {
+   "card": "Rampaging Aetherhood",
+   "field": "triggers",
+   "said": "At the beginning of your upkeep, you get an amount of {E}  equal to ~'s power. Then you may pay one or more {E}. If you do, put that many +1/+1 counters on ~.",
+   "read": "9afc8905938cbc6c4674b4c223b97ea7e56d2bee3870199afdc418dfc7d907d7",
+   "word": "the payment is parked"
+  },
+  {
+   "card": "Rise and Shine",
+   "field": "abilities",
+   "said": "Target noncreature artifact you control becomes a 0/0 artifact creature. Put four +1/+1 counters on each artifact that became a creature this way.",
+   "read": "b02237b44c768ac98bf69797f6107a0c0fbfe83953958a8eb87bbc0af6c6cad4",
+   "word": "the four counters are parked, the artifact is read a 0/0"
+  },
+  {
+   "card": "Sorcerer Class",
+   "field": "static_abilities",
+   "said": "Creatures you control have \"{T}: Add {U} or {R}. Spend this mana only to cast an instant or sorcery spell or to gain a Class level.\"",
+   "read": "10977a11acc4e5dcc10b866f1f2772f299b0f4e43e9d90a9900407933af86d33",
+   "word": "what the mana may be spent on is parked, the mana is read free"
+  },
+  {
+   "card": "Territorial Aetherkite",
+   "field": "triggers",
+   "said": "When ~ enters, you get {E}{E} . Then you may pay one or more {E}. When you do, ~ deals that much damage to each other creature.",
+   "read": "024dacbf683f05600b51b5eeade7f32df015747d4ec0f02c65c48e2b51684418",
+   "word": "the payment is parked"
+  },
+  {
+   "card": "Volshe Tideturner",
+   "field": "abilities",
+   "said": "{T}: Add {U}. Spend this mana only to cast an instant or sorcery spell or a kicked spell.",
+   "read": "c99137ed0b4c11a826491fe762e941e2008813aab8df4ae2cd31fca4999421c1",
+   "word": "what the mana may be spent on is a list of kinds: read free"
+  },
+  {
+   "card": "Aerith Rescue Mission",
+   "field": "abilities",
+   "said": null,
+   "read": "4b8b70ee74a71de9505f3e0b9886c45932706081a4ce9e371ad847ee6ff9637e",
+   "word": "the stun counter goes on ONE of the three tapped"
+  },
+  {
+   "card": "Anafenza, Unyielding Lineage",
+   "field": "triggers",
+   "said": "Whenever another nontoken creature you control dies, ~ endures 2.",
+   "read": "d16e531ef039f7a1bb809a3e5163317f4809235a8dc1715f02a261b49ec1a373",
+   "word": "the card itself endures, not the creature that died"
+  },
+  {
+   "card": "Arc Spitter",
+   "field": "static_abilities",
+   "said": "Equipped creature has \"{1}: ~ deals 1 damage to target creature that's blocking it.\"",
+   "read": "6366c487258a8efdd1c8df908b8a668114b5d419db4ed6f2e278a684d0afe8ee",
+   "word": "the creature must be blocking it"
+  },
+  {
+   "card": "Ares, God of War",
+   "field": "triggers",
+   "said": "Whenever an attacking creature you control dies, return that card to its owner's hand.",
+   "read": "03f8533decb8d478e46a189e1f94ebab2f5e5ff558ebd884c6e1ab784a2dbfbc",
+   "word": "the card goes from the graveyard to the hand; held as a bounce of a permanent"
+  },
+  {
+   "card": "Azure Beastbinder",
+   "field": "triggers",
+   "said": "Whenever ~ attacks, up to one target artifact, creature, or planeswalker an opponent controls loses all abilities until your next turn. If it's a creature, it also has base power and toughness 2/2 until your next turn.",
+   "read": "1dd2423ab19fb53abb16bcc8921a80ea17d27d558c451936d26a5bca04c198a0",
+   "word": "the 2/2 is under \"if it's a creature\"; dropped"
+  },
+  {
+   "card": "Bane of Bala Ged",
+   "field": "triggers",
+   "said": "Whenever ~ attacks, defending player exiles two permanents they control.",
+   "read": "64d6a354ad193fc48d31aae3e2a9011166ca565a8e226aca934788787e62a775",
+   "word": "two permanents; the number is dropped"
+  },
+  {
+   "card": "Burn Away",
+   "field": "abilities",
+   "said": "~ deals 6 damage to target creature. When that creature dies this turn, exile its controller's graveyard.",
+   "read": "a2569f19afa8754fac3e2a9a4fc9b5742da469999a35b16f614dcf982e564229",
+   "word": "its controller's graveyard is exiled, not the creature's card"
+  },
+  {
+   "card": "Case of the Crimson Pulse",
+   "field": "triggers",
+   "said": "At the beginning of your upkeep, discard your hand, then draw two cards.",
+   "read": "971089c12953e29d2fd8482ee262fd70d2599a6e42fcd1f2d4d70da8c3db334b",
+   "word": "only while the Case is solved"
+  },
+  {
+   "card": "Case of the Filched Falcon",
+   "field": "abilities",
+   "said": "Solved — {2}{U}, Sacrifice ~: Put four +1/+1 counters on target noncreature artifact. It becomes a 0/0 Bird creature with flying in addition to its other types.",
+   "read": "636df3ba0009468e5404654c767eda3d4a9f5af7b055479ac889d2949c2aa698",
+   "word": "only while the Case is solved"
+  },
+  {
+   "card": "Case of the Gateway Express",
+   "field": "static_abilities",
+   "said": "Solved — Creatures you control get +1/+0.",
+   "read": "f5840f5705eaf55087dac96d963bb8b3ee348706f1cc33058a2f47caa4856f45",
+   "word": "only while the Case is solved"
+  },
+  {
+   "card": "Case of the Locked Hothouse",
+   "field": "static_abilities",
+   "said": "You may look at the top card of your library any time, and you may play lands and cast creature and enchantment spells from the top of your library.",
+   "read": "db64353d356bbd2ca5f3f9d2d3e3d4f9e969a28b313d0d60309e42022a043cf0",
+   "word": "only while the Case is solved"
+  },
+  {
+   "card": "Case of the Ransacked Lab",
+   "field": "triggers",
+   "said": "Whenever you cast an instant or sorcery spell, draw a card.",
+   "read": "08721f0016c749a685e916bdf90fac5c90208dd5bf5fc1887942c32d9b8e4abd",
+   "word": "only while the Case is solved",
+   "only": "Case of the Ransacked Lab"
+  },
+  {
+   "card": "Crashing Wave",
+   "field": "abilities",
+   "said": "Tap up to X target creatures, then distribute three stun counters among any number of tapped creatures your opponents control.",
+   "read": "5c2a818f978a8b0942a99e54d888918ed230ad78352ed37a071d455178e633d7",
+   "word": "the three stun counters, distributed, are dropped"
+  },
+  {
+   "card": "Cut Short",
+   "field": "abilities",
+   "said": "Destroy target planeswalker that was activated this turn or tapped creature.",
+   "read": "15e5d89c8cc027a6b8c760f869356bea33be53a833923c6d2400349e1ce1f037",
+   "word": "the tapped creature is dropped, and \"activated this turn\""
+  },
+  {
+   "card": "Dark Salvation",
+   "field": "abilities",
+   "said": "Target player creates X 2/2 black Zombie creature tokens, then up to one target creature gets -1/-1 until end of turn for each Zombie that player controls.",
+   "read": "8b3bd98a63b8ab933af4d3424de0fe5a203047f2495b6a01c1e5ffc803783bcb",
+   "word": "the Zombies a target player makes are not in the parse, and the shrink's target is held as a player"
+  },
+  {
+   "card": "Desert Were-Worm",
+   "field": "triggers",
+   "said": "Whenever you attack with creatures with total power 12 or greater for the first time each turn, untap all attacking creatures. After this phase, there is an additional combat phase.",
+   "read": "263bf727e5532cdbb2a7a9f513784d10d508c076112cbdbb37b70019597b95b3",
+   "word": "attacking with total power 12 or greater, the first time each turn, is parked: the event is unread"
+  },
+  {
+   "card": "Dog Umbra",
+   "field": "static_abilities",
+   "said": "As long as another player controls enchanted creature, it can't attack or block. Otherwise, ~ has umbra armor.",
+   "read": "79c91c83e70de557545864f283676855b6ff37e89b12e8e2213fabaf3c5fa2c5",
+   "word": "umbra armor is held as WHILE another player controls the creature, which is the other way round"
+  },
+  {
+   "card": "Flourishing Bloom-Kin",
+   "field": "triggers",
+   "said": "When ~ is turned face up, search your library for up to two Forest cards and reveal them. Put one of them onto the battlefield tapped and the other into your hand, then shuffle.",
+   "read": "829ee782f060187dc5836b9359304ee471ebb991fc622939bc47a3d44e61c124",
+   "word": "one Forest to the battlefield, the other to the hand; held as both put"
+  },
+  {
+   "card": "Hide in Plain Sight",
+   "field": "abilities",
+   "said": "Look at the top five cards of your library, cloak two of them, and put the rest on the bottom of your library in a random order.",
+   "read": "e00c3a5f3e2835a5bcf7ed807ad57efcc452709662f5c3a9a76e8872eb39f6dc",
+   "word": "two of the five are cloaked; the cloak is dropped"
+  },
+  {
+   "card": "Interface Ace",
+   "field": "triggers",
+   "said": "Whenever ~ becomes tapped during your turn, untap it. This ability triggers only once each turn.",
+   "read": "06ffe0456599969121feb3f782a00e3f61aee9ba2215d8d6b1e565ea422869e6",
+   "word": "during your turn only"
+  },
+  {
+   "card": "Invasion of Pyrulea",
+   "field": "triggers",
+   "said": "When this Siege enters, scry 3, then reveal the top card of your library. If it's a land or double-faced card, draw a card.",
+   "read": "f004c90b19ac4cc7ea812a3aa5ea1288afcd6f604fa34f69eb50d24f699dfc1d",
+   "word": "the draw is under \"if it's a land or double-faced card\""
+  },
+  {
+   "card": "Invasion of Regatha",
+   "field": "triggers",
+   "said": "When this Siege enters, it deals 4 damage to another target battle or opponent and 1 damage to up to one target creature.",
+   "read": "22221dfa355619ceab421ae64fc9d2093c9f33bfeb28b03caef303a9d10b8a6c",
+   "word": "or opponent and the 1 damage to a creature are dropped"
+  },
+  {
+   "card": "Iron Man Armor",
+   "field": "abilities",
+   "said": "{2}: If ~ isn't a creature, it becomes a 0/0 Construct Hero artifact creature with flying and \"~ gets +1/+1 for each artifact you control\" until end of turn.",
+   "read": "bf0589bcde75c8160f6282f8f61c171cdb8dcaffb0141be50de508ff6d34f196",
+   "word": "flying is dropped, and its size is counted by your artifacts"
+  },
+  {
+   "card": "Koya, Death from Above",
+   "field": "triggers",
+   "said": "When ~ enters, exile up to one other target creature. At the beginning of the next end step, you may pay {3}{B}. If you don't, return that card to the battlefield under its owner's control.",
+   "read": "69c5946619af3e6e802ea3c89428ae58e653a23c6c5d00b73a4326528a1a43cd",
+   "word": "the return \"if you don't\" stands beside the end-step trigger, not in it: at once"
+  },
+  {
+   "card": "Lethal Throwdown",
+   "field": "abilities",
+   "said": "Destroy target creature or planeswalker. If the modified creature was sacrificed, draw a card.",
+   "read": "89fdbcb43b83e36ad2a8c02de89cad513dce7dc9f4a6890eb8b087ba5ea4ddde",
+   "word": "the draw is under \"if the modified creature was sacrificed\""
+  },
+  {
+   "card": "Mage's Attendant",
+   "field": "triggers",
+   "said": "When ~ enters, create a 1/1 blue Wizard creature token with \"{1}, Sacrifice ~: Counter target noncreature spell unless its controller pays {1}.\"",
+   "read": "cbfa4f03bbc52f7972e06fdd997da9710bb2295aca7f1271f251ae39d51dd665",
+   "word": "unless its controller pays {1} stands on the trigger, not on the token's ability"
+  },
+  {
+   "card": "Meathook Massacre II",
+   "field": "triggers",
+   "said": "Whenever a creature an opponent controls dies, they may pay 3 life. If they don't, return that card under your control with a finality counter on it.",
+   "read": "3e6a20f605ff26d48a0d0a4dc94fd4ea6ce7c257fd89f7597845cb80d1ba2a10",
+   "word": "to the battlefield under your control with a finality counter; held as a bounce"
+  },
+  {
+   "card": "Meathook Massacre II",
+   "field": "triggers",
+   "said": "Whenever a creature you control dies, you may pay 3 life. If you do, return that card under your control with a finality counter on it.",
+   "read": "0e628868353b724039869fb8ef1d2ea06767f153754d87e2b565c17c78cbfa57",
+   "word": "to the battlefield under your control with a finality counter; held as a bounce"
+  },
+  {
+   "card": "Medomai the Ageless",
+   "field": "static_abilities",
+   "said": "~ can't attack during extra turns.",
+   "read": "4d378d4f4a109935db08650ab8fd0471698e2471318580e0e724572f402f554a",
+   "word": "only during extra turns"
+  },
+  {
+   "card": "Merry, Esquire of Rohan",
+   "field": "triggers",
+   "said": "Whenever you attack with ~ and another legendary creature, draw a card.",
+   "read": "6fd5ea6272a000d15b7c44cdea13e5c552e4b98108f736c5dc6762fbc1ac8783",
+   "word": "attacking with Merry AND another legendary creature is parked: the event is unread"
+  },
+  {
+   "card": "North Wind Avatar",
+   "field": "triggers",
+   "said": "When ~ enters, if you cast it, you may put a card you own from outside the game into your hand.",
+   "read": "14e3583b7587546a01f7822c70390792b23707170cdde57713a866d779232acb",
+   "word": "a card from outside the game is held as one of yours"
+  },
+  {
+   "card": "Osteomancer Adept",
+   "field": "abilities",
+   "said": "{T}: Until end of turn, you may cast creature spells from your graveyard by foraging in addition to paying their other costs. If you cast a spell this way, that creature enters with a finality counter on it.",
+   "read": "a76a18708371901adf7d56b1466a1b76749f103556d9e57118866af6df34f436",
+   "word": "foraging is a cost of each cast; dropped"
+  },
+  {
+   "card": "Raffine's Guidance",
+   "field": "static_abilities",
+   "said": "You may cast this card from your graveyard by paying {2}{W} rather than paying its mana cost.",
+   "read": "cbdc785589cae394c1411a8f431cf2902b566f7b2cbbd153369ba195ad6ba80f",
+   "word": "cast from the graveyard; held as an alternative cost of your cards on the battlefield"
+  },
+  {
+   "card": "Ral and the Implicit Maze",
+   "field": "triggers",
+   "said": "Chapter 3",
+   "read": "bcba252876e52995683abbe7fa049b09cec4f98b30bb82df9bdd647d6c10932e",
+   "word": "the token's trigger in quotes is dropped"
+  },
+  {
+   "card": "Snaremaster Sprite",
+   "field": "triggers",
+   "said": "When ~ enters, you may pay {2}. When you do, tap target creature an opponent controls and put a stun counter on it.",
+   "read": "09ba4ae61bfa1f94d90c87665ca024bf69b793057daa00700fad15e97cfb53ee",
+   "word": "the target after \"When you do\" is a creature an opponent controls; held as the parent's"
+  },
+  {
+   "card": "Sonar Strike",
+   "field": "abilities",
+   "said": "~ deals 4 damage to target attacking, blocking, or tapped creature. You gain 3 life if you control a Bat.",
+   "read": "63be00c33cf10db1d019b26717257955db6f3c30d4dc57b6280b61728ca5220b",
+   "word": "attacking, blocking or tapped; held as any target"
+  },
+  {
+   "card": "Soul of Emancipation",
+   "field": "triggers",
+   "said": "When ~ enters, destroy up to three other target nonland permanents. For each of those permanents, its controller creates a 3/3 white Angel creature token with flying.",
+   "read": "99b0a91d4928116dbcb21f19c831d9212b50feea8310a0c6600252ce9836a4e2",
+   "word": "the Angels it gives each controller are parked: the destruction read alone"
+  },
+  {
+   "card": "Specter of Mortality",
+   "field": "triggers",
+   "said": "When ~ enters, you may exile one or more creature cards from your graveyard. When you do, each other creature gets -X/-X until end of turn, where X is the number of cards exiled this way.",
+   "read": "3f587de25a9df53e42effd6b860fc3e7323b327b1af1f778adb1a97e7a9d4ee0",
+   "word": "one or more creature cards of your graveyard; held as the card itself"
+  },
+  {
+   "card": "Trial of Agony",
+   "field": "abilities",
+   "said": "Choose two target creatures controlled by the same opponent. That player chooses one of those creatures. ~ deals 5 damage to that creature, and the other can't block this turn.",
+   "read": "b8976b4e7dc52027dd25c0de804d965920cc9895a1c58492d73fada599a2cdcc",
+   "word": "the opponent chooses which of the two is hit"
+  },
+  {
+   "card": "Unable to Scream",
+   "field": "static_abilities",
+   "said": "As long as enchanted creature is face down, it can't be turned face up.",
+   "read": "41d7e2d3cdd2e91f46828b61c1c258375b4eff7cb674a0be08ef1b42f4c2b379",
+   "word": "can't be turned face up; held as a static that does nothing"
+  },
+  {
+   "card": "Wargling",
+   "field": "triggers",
+   "said": "Whenever ~ attacks while you control a creature with power 4 or greater, until end of turn, ~ gets +1/+0 and creatures you control gain trample.",
+   "read": "61387401eaa4f052c5945c459c093f8cb1b0e28a6d51971d84d6b6e3189d19f5",
+   "word": "creatures you control gain trample is not on them"
+  },
+  {
+   "card": "Wicked Slumber",
+   "field": "abilities",
+   "said": "Tap up to two target creatures. Put a stun counter on either of them. Then put a stun counter on either of them.",
+   "read": "38efa106381c388984c17c15e2b3bfb5f5f50dfa433734e5c6a26efb6d38f828",
+   "word": "each counter goes on ONE of the two"
+  },
+  {
+   "card": "Wild Slash",
+   "field": "abilities",
+   "said": null,
+   "read": "110ab83bab6a4bdd77f4b6ff87b73c232778099c72829339eb4aab06f9a71309",
+   "word": "the first line's condition (a creature with power 4 or greater) is dropped",
+   "only": "Wild Slash"
+  },
+  {
+   "card": "Flywheel Racer",
+   "field": "abilities",
+   "said": "{T}: Add one mana of any color. Activate only if ~ is a creature.",
+   "read": "059c3a5ce5f071acd317eae266e374cbd63a521a9f04ccd8035b0ec374006edf",
+   "word": "only while it is a creature: the limit is parked, the mana read free"
+  },
+  {
+   "card": "Transmutation Font",
+   "field": "abilities",
+   "said": "{3}, {T}, Sacrifice three artifact tokens with different names: Search your library for an artifact card, put it onto the battlefield, then shuffle. Activate only as a sorcery.",
+   "read": "a00f3a2b19f03db6004e812d6fffbe37754ceff3de3b8e650fa84391426be015",
+   "word": "the price, three artifact tokens of different names, is parked: read unpaid"
   }
  ]
 }

@@ -5,7 +5,7 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 
 Part of the generated typed-mirror package (see this directory's
 ``__init__.py``). This module holds content keys ``else_ability`` ..
-``illegal_targets_disposition`` (32 keys).
+``illegal_targets_disposition`` (36 keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
 shape, ``U_<ckey>`` for the union of all tagged shapes at one content_key.
@@ -23,63 +23,66 @@ from mtg_utils._card_ir.mirror.runtime import (
 )
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.mirror.generated.g02_mayhem import (
+    from mtg_utils._card_ir.mirror.generated.g02_keywordabilityactiva import (
         U_ability_tag,
     )
-    from mtg_utils._card_ir.mirror.generated.g03_additional_cost import (
-        U_attr,
-    )
-    from mtg_utils._card_ir.mirror.generated.g04_card_filter import (
+    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
         S_characteristics,
+        U_attr,
+        U_cast_filter,
+    )
+    from mtg_utils._card_ir.mirror.generated.g05_condition import (
         U_condition,
     )
-    from mtg_utils._card_ir.mirror.generated.g05_conditional_enter_wi import (
+    from mtg_utils._card_ir.mirror.generated.g06_conditional_enter_wi import (
         U_cost,
     )
-    from mtg_utils._card_ir.mirror.generated.g06_costs import (
+    from mtg_utils._card_ir.mirror.generated.g07_costs import (
         S_definition,
         U_count,
         U_distribute,
     )
-    from mtg_utils._card_ir.mirror.generated.g07_dynamic_count import (
+    from mtg_utils._card_ir.mirror.generated.g08_dynamic_count import (
         U_effect,
     )
-    from mtg_utils._card_ir.mirror.generated.g09_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_inner import (
         S_modal,
         S_mode_abilities,
         U_inner,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_modifications import (
+    from mtg_utils._card_ir.mirror.generated.g11_modifications import (
         S_multi_target,
+        U_modifications,
         U_optional_player,
     )
-    from mtg_utils._card_ir.mirror.generated.g11_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_player import (
+        S_printed_clause,
         U_player,
         U_player_scope,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_properties import (
+    from mtg_utils._card_ir.mirror.generated.g13_properties import (
         U_properties,
     )
-    from mtg_utils._card_ir.mirror.generated.g13_qty import (
+    from mtg_utils._card_ir.mirror.generated.g14_qty import (
         U_qty,
     )
-    from mtg_utils._card_ir.mirror.generated.g14_recipient_scope import (
+    from mtg_utils._card_ir.mirror.generated.g15_recipient import (
         U_relation,
         U_repeat_for,
         U_repeat_until,
-        U_source,
     )
-    from mtg_utils._card_ir.mirror.generated.g15_sources import (
+    from mtg_utils._card_ir.mirror.generated.g16_separator import (
         S_static_abilities,
         S_sub_ability,
+        U_source,
         U_spell_cast_origin,
+    )
+    from mtg_utils._card_ir.mirror.generated.g17_target import (
+        S_unless_pay,
         U_target,
         U_target_chooser,
         U_target_constraints,
         U_target_selection_mode,
-    )
-    from mtg_utils._card_ir.mirror.generated.g16_toughness import (
-        S_unless_pay,
         U_valid_card,
         U_value,
     )
@@ -101,7 +104,6 @@ class S_else_ability(TypedMirrorNode):
     optional_targeting: bool
     sub_ability: S_sub_ability | None
     target_prompt: None
-    declares_chosen_group: int = MISSING
     multi_target: S_multi_target = MISSING
     optional_player: U_optional_player = MISSING
     player_scope: U_player_scope = MISSING
@@ -120,6 +122,13 @@ class S_ensure_token_specs(TypedMirrorNode):
     source_id: int
     static_abilities: list[S_static_abilities]
     tapped: bool
+
+
+@dataclass(frozen=True)
+class S_enters_modifications(TypedMirrorNode):
+    cast_filter: U_cast_filter
+    duration: str
+    modifications: list[U_modifications]
 
 
 @dataclass(frozen=True)
@@ -161,14 +170,17 @@ class S_execute(TypedMirrorNode):
     distribute: U_distribute = MISSING
     else_ability: S_else_ability = MISSING
     entry_onset: str = MISSING
+    face_down_in_exile: bool = MISSING
     illegal_targets_disposition: U_illegal_targets_disposition = MISSING
     is_mana_ability: bool = MISSING
+    linked_exile_role: str = MISSING
     modal: S_modal = MISSING
     mode_abilities: list[S_mode_abilities] = MISSING
     multi_target: S_multi_target = MISSING
     optional_for: str = MISSING
     optional_player: U_optional_player = MISSING
     player_scope: U_player_scope = MISSING
+    printed_clause: S_printed_clause = MISSING
     repeat_for: U_repeat_for = MISSING
     repeat_timing: str = MISSING
     repeat_until: U_repeat_until = MISSING
@@ -246,6 +258,24 @@ class T_enter_with_counters__Fixed(TypedMirrorNode):
 class T_enter_with_counters__Ref(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Ref"
     qty: U_qty
+
+
+@dataclass(frozen=True)
+class T_enters_blocking__ParentTarget(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ParentTarget"
+
+
+@dataclass(frozen=True)
+class T_enters_blocking__TriggeringSource(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "TriggeringSource"
+
+
+@dataclass(frozen=True)
+class T_enters_blocking__Typed(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Typed"
+    controller: None
+    properties: list[U_properties]
+    type_filters: list[MirrorVariant]
 
 
 @dataclass(frozen=True)
@@ -525,6 +555,17 @@ class T_filter__SelfRef(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_filter__StackAbility(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "StackAbility"
+    controller: str
+
+
+@dataclass(frozen=True)
+class T_filter__StackSpell(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "StackSpell"
+
+
+@dataclass(frozen=True)
 class T_filter__TrackedSet(TypedMirrorNode):
     _tag: ClassVar[str | None] = "TrackedSet"
     id: int
@@ -801,6 +842,17 @@ class T_graveyard_replacement__Exile(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_holder__Player(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Player"
+
+
+@dataclass(frozen=True)
+class T_holder__PlayerMatching(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "PlayerMatching"
+    player: U_player
+
+
+@dataclass(frozen=True)
 class T_host__TriggeringSource(TypedMirrorNode):
     _tag: ClassVar[str | None] = "TriggeringSource"
 
@@ -809,6 +861,14 @@ class T_host__TriggeringSource(TypedMirrorNode):
 class T_host__Typed(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Typed"
     controller: str | None
+    properties: list[U_properties]
+    type_filters: list[MirrorVariant]
+
+
+@dataclass(frozen=True)
+class T_host_restriction__Typed(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Typed"
+    controller: None
     properties: list[U_properties]
     type_filters: list[MirrorVariant]
 
@@ -826,6 +886,11 @@ type U_enter_with_counters = (
     T_enter_with_counters__ClampMin
     | T_enter_with_counters__Fixed
     | T_enter_with_counters__Ref
+)
+type U_enters_blocking = (
+    T_enters_blocking__ParentTarget
+    | T_enters_blocking__TriggeringSource
+    | T_enters_blocking__Typed
 )
 type U_enters_modified_if = T_enters_modified_if__Typed
 type U_entry = T_entry__Normal | T_entry__TappedAndAttacking
@@ -874,6 +939,8 @@ type U_filter = (
     | T_filter__Player
     | T_filter__PlayerAttribute
     | T_filter__SelfRef
+    | T_filter__StackAbility
+    | T_filter__StackSpell
     | T_filter__TrackedSet
     | T_filter__TrackedSetFiltered
     | T_filter__TrackedSetPossessor
@@ -928,5 +995,7 @@ type U_grants = (
     T_grants__GrantAbility | T_grants__GrantStaticAbility | T_grants__RemoveAllAbilities
 )
 type U_graveyard_replacement = T_graveyard_replacement__Exile
+type U_holder = T_holder__Player | T_holder__PlayerMatching
 type U_host = T_host__TriggeringSource | T_host__Typed
+type U_host_restriction = T_host_restriction__Typed
 type U_illegal_targets_disposition = T_illegal_targets_disposition__StillResolves

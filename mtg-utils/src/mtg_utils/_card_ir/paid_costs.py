@@ -76,8 +76,6 @@ _MARK = "#way:"
 #: Ends an id that names lines taken out of the card's trees, each ``<tree>.<unit>``
 #: (``links.opened.as_read``).
 HIDDEN = "#without:"
-#: Marks the id of a card read in words near its own (:func:`near_id`).
-NEAR = "#near"
 #: phase's count of a cost that takes any number (its u32 maximum).
 ANY_NUMBER = 0xFFFF_FFFF
 
@@ -108,18 +106,10 @@ def way_id(oid: str, way: str) -> str:
     return f"{own}{_MARK}{way}{mark}{taken}"
 
 
-def near_id(oid: str) -> str:
-    """The id the trees of ``oid`` answer to with the rows that only stand in for a
-    line's words (``reworded_clauses``: ``numbers``), which the numbers read and no
-    lane does."""
-    own, mark, rest = oid.partition("#")
-    return f"{own}{NEAR}{mark}{rest}"
-
-
 def split_id(oid: str) -> tuple[str, str]:
     """The card's own oracle id and the way, ``""`` for the card as printed."""
     own, _, way = oid.partition(HIDDEN)[0].partition(_MARK)
-    return own.removesuffix(NEAR), way
+    return own, way
 
 
 def cast_way(kind: str, picks: Iterable[int]) -> str:
@@ -548,7 +538,6 @@ __all__ = [
     "WAYS",
     "asks_the_yard",
     "cast_way",
-    "near_id",
     "on_each",
     "picks_of",
     "settled",

@@ -5,7 +5,7 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 
 Part of the generated typed-mirror package (see this directory's
 ``__init__.py``). This module holds content keys ``qty`` ..
-``recipient_object_filter`` (7 keys).
+``reads_return_result`` (6 keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
 shape, ``U_<ckey>`` for the union of all tagged shapes at one content_key.
@@ -23,46 +23,48 @@ from mtg_utils._card_ir.mirror.runtime import (
 )
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.mirror.generated.g04_card_filter import (
+    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
+        U_basis,
         U_colors,
     )
-    from mtg_utils._card_ir.mirror.generated.g06_costs import (
+    from mtg_utils._card_ir.mirror.generated.g07_costs import (
         U_counters,
-        U_data,
-        U_direction,
     )
-    from mtg_utils._card_ir.mirror.generated.g08_else_ability import (
+    from mtg_utils._card_ir.mirror.generated.g09_else_ability import (
         U_exclude,
         U_exprs,
         U_filter,
-        U_filters,
     )
-    from mtg_utils._card_ir.mirror.generated.g09_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_inner import (
         U_inner,
         U_letters,
         U_metric,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_modifications import (
+    from mtg_utils._card_ir.mirror.generated.g11_modifications import (
         U_noun,
     )
-    from mtg_utils._card_ir.mirror.generated.g11_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_player import (
         U_player,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_properties import (
-        U_properties,
-    )
-    from mtg_utils._card_ir.mirror.generated.g14_recipient_scope import (
+    from mtg_utils._card_ir.mirror.generated.g15_recipient import (
         U_relation,
         U_scope,
-        U_source,
     )
-    from mtg_utils._card_ir.mirror.generated.g15_sources import (
+    from mtg_utils._card_ir.mirror.generated.g16_separator import (
+        U_source,
         U_stickers,
+    )
+    from mtg_utils._card_ir.mirror.generated.g17_target import (
         U_target,
     )
 
 
 # --- struct shapes (untagged records, one per content_key) ---
+
+
+@dataclass(frozen=True)
+class S_reads_instruction_card_type(TypedMirrorNode):
+    pass
 
 
 @dataclass(frozen=True)
@@ -80,6 +82,7 @@ class T_qty__AdditionalCostPaymentCountFor(TypedMirrorNode):
     _tag: ClassVar[str | None] = "AdditionalCostPaymentCountFor"
     origin: str
     origin_ordinal: int
+    measure: str = MISSING
 
 
 @dataclass(frozen=True)
@@ -142,6 +145,7 @@ class T_qty__CardsDrawnThisTurn(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_qty__CardsExiledBySource(TypedMirrorNode):
     _tag: ClassVar[str | None] = "CardsExiledBySource"
+    card_types: list[MirrorVariant] = MISSING
 
 
 @dataclass(frozen=True)
@@ -163,6 +167,7 @@ class T_qty__CommanderCastFromCommandZoneCount(TypedMirrorNode):
 class T_qty__CommanderManaValue(TypedMirrorNode):
     _tag: ClassVar[str | None] = "CommanderManaValue"
     owner: str
+    zones: list[object]
 
 
 @dataclass(frozen=True)
@@ -219,6 +224,7 @@ class T_qty__DamageDealtThisTurn(TypedMirrorNode):
     channel: str = MISSING
     damage_kind: str = MISSING
     group_by: str = MISSING
+    window: str = MISSING
 
 
 @dataclass(frozen=True)
@@ -256,6 +262,11 @@ class T_qty__DistinctSubtypes(TypedMirrorNode):
     exclude: U_exclude
     source: U_source
     restrict: str = MISSING
+
+
+@dataclass(frozen=True)
+class T_qty__EnergyPaidOrLostThisTurn(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "EnergyPaidOrLostThisTurn"
 
 
 @dataclass(frozen=True)
@@ -312,6 +323,12 @@ class T_qty__HandSize(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_qty__InstructionResultAmount(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "InstructionResultAmount"
+    producer: int
+
+
+@dataclass(frozen=True)
 class T_qty__Intensity(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Intensity"
     scope: U_scope
@@ -335,9 +352,9 @@ class T_qty__LifeAboveStarting(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
-class T_qty__LifeGainedThisTurn(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "LifeGainedThisTurn"
-    player: U_player
+class T_qty__LifeGained(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "LifeGained"
+    basis: str | U_basis
 
 
 @dataclass(frozen=True)
@@ -472,6 +489,13 @@ class T_qty__PlayerCounter(TypedMirrorNode):
 class T_qty__Power(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Power"
     scope: U_scope
+    target_slot: MirrorVariant = MISSING
+
+
+@dataclass(frozen=True)
+class T_qty__PreventionDamageAmount(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "PreventionDamageAmount"
+    basis: str
 
 
 @dataclass(frozen=True)
@@ -492,6 +516,11 @@ class T_qty__PropertyAggregate(TypedMirrorNode):
     function: str
     property: str | MirrorVariant
     source: U_source
+
+
+@dataclass(frozen=True)
+class T_qty__RingTemptCount(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "RingTemptCount"
 
 
 @dataclass(frozen=True)
@@ -732,140 +761,6 @@ class T_quantity_modification__Times(TypedMirrorNode):
     factor: int
 
 
-@dataclass(frozen=True)
-class T_recipient__All(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "All"
-
-
-@dataclass(frozen=True)
-class T_recipient__ChoiceAssignment(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "ChoiceAssignment"
-    side: str
-
-
-@dataclass(frozen=True)
-class T_recipient__Controller(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Controller"
-
-
-@dataclass(frozen=True)
-class T_recipient__DefendingPlayer(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "DefendingPlayer"
-
-
-@dataclass(frozen=True)
-class T_recipient__EachController(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "EachController"
-
-
-@dataclass(frozen=True)
-class T_recipient__Neighbor(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Neighbor"
-    direction: U_direction
-
-
-@dataclass(frozen=True)
-class T_recipient__NoPlayer(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "NoPlayer"
-
-
-@dataclass(frozen=True)
-class T_recipient__OtherBatchSource(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "OtherBatchSource"
-    data: MirrorVariant
-
-
-@dataclass(frozen=True)
-class T_recipient__ParentTarget(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "ParentTarget"
-
-
-@dataclass(frozen=True)
-class T_recipient__ParentTargetController(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "ParentTargetController"
-
-
-@dataclass(frozen=True)
-class T_recipient__Player(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Player"
-
-
-@dataclass(frozen=True)
-class T_recipient__PlayerMatching(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "PlayerMatching"
-    player: U_player
-
-
-@dataclass(frozen=True)
-class T_recipient__ScopedPlayer(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "ScopedPlayer"
-
-
-@dataclass(frozen=True)
-class T_recipient__SelfRef(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "SelfRef"
-
-
-@dataclass(frozen=True)
-class T_recipient__Shared(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Shared"
-    data: U_data
-
-
-@dataclass(frozen=True)
-class T_recipient__Target(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Target"
-    filter: U_filter
-
-
-@dataclass(frozen=True)
-class T_recipient__TriggeringPlayer(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "TriggeringPlayer"
-
-
-@dataclass(frozen=True)
-class T_recipient__TriggeringSourceController(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "TriggeringSourceController"
-
-
-@dataclass(frozen=True)
-class T_recipient__TriggeringSpellController(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "TriggeringSpellController"
-
-
-@dataclass(frozen=True)
-class T_recipient__Typed(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Typed"
-    controller: str | MirrorVariant | None
-    properties: list[U_properties]
-    type_filters: list[MirrorVariant]
-
-
-@dataclass(frozen=True)
-class T_recipient__Untargeted(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Untargeted"
-    filter: U_filter
-
-
-@dataclass(frozen=True)
-class T_recipient_object_filter__Or(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Or"
-    filters: list[U_filters]
-
-
-@dataclass(frozen=True)
-class T_recipient_object_filter__SelfRef(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "SelfRef"
-
-
-@dataclass(frozen=True)
-class T_recipient_object_filter__Typed(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Typed"
-    controller: str | None
-    properties: list[U_properties]
-    type_filters: list[MirrorVariant]
-
-
 # --- discriminated-union aliases (one per tagged content_key) ---
 
 type U_qty = (
@@ -898,6 +793,7 @@ type U_qty = (
     | T_qty__DistinctColorsAmong
     | T_qty__DistinctCounterKindsAmong
     | T_qty__DistinctSubtypes
+    | T_qty__EnergyPaidOrLostThisTurn
     | T_qty__EnteredThisTurn
     | T_qty__EventContextAmount
     | T_qty__EventContextPlayerCount
@@ -907,11 +803,12 @@ type U_qty = (
     | T_qty__FilteredTrackedSetSize
     | T_qty__GraveyardSize
     | T_qty__HandSize
+    | T_qty__InstructionResultAmount
     | T_qty__Intensity
     | T_qty__KickerCount
     | T_qty__LandsPlayedThisTurn
     | T_qty__LifeAboveStarting
-    | T_qty__LifeGainedThisTurn
+    | T_qty__LifeGained
     | T_qty__LifeLost
     | T_qty__LifeTotal
     | T_qty__LoyaltyAbilitiesActivatedThisTurn
@@ -933,9 +830,11 @@ type U_qty = (
     | T_qty__PlayerCount
     | T_qty__PlayerCounter
     | T_qty__Power
+    | T_qty__PreventionDamageAmount
     | T_qty__PreviousEffectAmount
     | T_qty__PreviousEffectCount
     | T_qty__PropertyAggregate
+    | T_qty__RingTemptCount
     | T_qty__SacrificedThisTurn
     | T_qty__SelfManaValue
     | T_qty__Speed
@@ -978,32 +877,4 @@ type U_quantity_modification = (
     | T_quantity_modification__Plus
     | T_quantity_modification__Prevent
     | T_quantity_modification__Times
-)
-type U_recipient = (
-    T_recipient__All
-    | T_recipient__ChoiceAssignment
-    | T_recipient__Controller
-    | T_recipient__DefendingPlayer
-    | T_recipient__EachController
-    | T_recipient__Neighbor
-    | T_recipient__NoPlayer
-    | T_recipient__OtherBatchSource
-    | T_recipient__ParentTarget
-    | T_recipient__ParentTargetController
-    | T_recipient__Player
-    | T_recipient__PlayerMatching
-    | T_recipient__ScopedPlayer
-    | T_recipient__SelfRef
-    | T_recipient__Shared
-    | T_recipient__Target
-    | T_recipient__TriggeringPlayer
-    | T_recipient__TriggeringSourceController
-    | T_recipient__TriggeringSpellController
-    | T_recipient__Typed
-    | T_recipient__Untargeted
-)
-type U_recipient_object_filter = (
-    T_recipient_object_filter__Or
-    | T_recipient_object_filter__SelfRef
-    | T_recipient_object_filter__Typed
 )

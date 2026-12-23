@@ -56,12 +56,12 @@ from mtg_utils._card_ir.mirror.loader import (
 # the substrate fixtures and rewrites this block (step 4), so a bump never edits
 # them by hand; a drifted count between bumps still fails here.
 # BEGIN GENERATED ROSTER COUNTS
-# v0.133.0: written by bump-phase-pin (step 4); never edit by hand
-EFFECT_ROSTER_SIZE = 241
+# v0.148.0: written by bump-phase-pin (step 4); never edit by hand
+EFFECT_ROSTER_SIZE = 244
 ZERO_INSTANCE_SIZE = 22
-DISTINCT_VARIANTS_OBSERVED = 219
-MIRROR_TAGGED_CLASSES = 1908
-MIRROR_STRUCT_CLASSES = 135
+DISTINCT_VARIANTS_OBSERVED = 222
+MIRROR_TAGGED_CLASSES = 1996
+MIRROR_STRUCT_CLASSES = 151
 # END GENERATED ROSTER COUNTS
 
 # ---------------------------------------------------------------------------

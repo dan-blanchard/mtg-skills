@@ -38,7 +38,6 @@ from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links.answers import said
 from mtg_utils._analysis.links.face_down import turning
 from mtg_utils._analysis.links.impact import BOARDS, Board
-from mtg_utils._analysis.links.opened import near
 from mtg_utils._analysis.links.ways import (
     card_casts,
     card_ways,
@@ -157,7 +156,6 @@ def card_readout(
     deck's own lands, in this slice)."""
     errors: list[str] = []
     try:
-        card = near(card)
         ways = card_ways(card, board)
         # a card read as another card (an arm of mana's, a cost every cast pays) is
         # read on that way by the registry itself: its board alone is not enough
@@ -253,7 +251,6 @@ def option_readouts(
     A family's own figure for the whole card stays what it is (the best link of one
     ability, ``impact.sum_by_ability``), so a family's figure over the options is not
     the sum of theirs. A card with no choice has one group, its own figures."""
-    card = near(card)
     options = ch.card_options(card)
     if not options:
         return (_part_readout(card, card, None, board, deck),)
@@ -342,7 +339,6 @@ def way_readouts(
     nothing here adds or picks them. The registry's own figure is the second's, or the
     first for an arm of mana and for emerge (CR 702.119a), whose emerge way is only
     handed out here. ``()`` for a card with no such way."""
-    card = near(card)
     given = given_ways(card, board)
     if given is None:
         return ()

@@ -21,7 +21,6 @@ from mtg_utils._analysis.links import rare_conditions as rc
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.creature_body import _front_tree
 from mtg_utils._analysis.links.impact import LIMITED
-from mtg_utils._analysis.links.opened import near
 
 
 @pytest.mark.parametrize(
@@ -103,7 +102,7 @@ def test_a_craft_whose_back_is_no_creature_counts_once_crafted():
     ],
 )
 def test_a_conditional_boost_is_near_its_hand_figure(name, unit, field, low, high):
-    card = near(testkit.test_card(name))
+    card = testkit.test_card(name)
     parts = [
         bi.link_boosted(link, card, LIMITED)
         for link in bi.card_boost_links(card)
@@ -184,7 +183,7 @@ def test_the_raids_damage_goes_where_the_four_would():
 
 
 def _ability(name, unit):
-    card = near(testkit.test_card(name))
+    card = testkit.test_card(name)
     (link,) = (k for k in bi.card_boost_links(card) if k.unit == f"{name}|{unit}")
     return link, card
 

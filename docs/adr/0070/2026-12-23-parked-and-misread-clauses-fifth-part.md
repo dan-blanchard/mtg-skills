@@ -1,5 +1,9 @@
 # Parked and misread clauses, fifth part
 
+**OVERTURNED 2026-12-23 by the owner** (the amendment "our parser reads the line, or nobody does"): the two tables
+of words said otherwise this section describes are deleted. What it says of a card's reading stands as a target for a
+rule; what it says of the tables is history.
+
 ### The slice's own census
 
 Played cards that move, by family (limited): boosts 5, card draw 17, cost changes 1, counterspells 1, creature tokens' bodies 4, effect events 8, graveyard 3, life 7, mana 3, mill 1, protection 1, removal 9, silent 1, tokens 3.

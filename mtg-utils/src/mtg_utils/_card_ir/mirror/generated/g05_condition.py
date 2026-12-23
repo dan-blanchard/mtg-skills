@@ -4,8 +4,7 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 ``mtg_utils._card_ir.mirror.codegen`` (run via ``build-card-ir-substrate``).
 
 Part of the generated typed-mirror package (see this directory's
-``__init__.py``). This module holds content keys ``card_filter`` ..
-``condition`` (16 keys).
+``__init__.py``). This module holds content key ``condition``.
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
 shape, ``U_<ckey>`` for the union of all tagged shapes at one content_key.
@@ -23,346 +22,57 @@ from mtg_utils._card_ir.mirror.runtime import (
 )
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.mirror.generated.g02_mayhem import (
-        S_abilities,
-    )
-    from mtg_utils._card_ir.mirror.generated.g03_additional_cost import (
+    from mtg_utils._card_ir.mirror.generated.g03_activation_restricti import (
         U_additional_filter,
-        U_amount,
         U_attacker,
-        U_attr,
     )
-    from mtg_utils._card_ir.mirror.generated.g05_conditional_enter_wi import (
+    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
+        U_color,
+        U_colors,
+    )
+    from mtg_utils._card_ir.mirror.generated.g06_conditional_enter_wi import (
         U_conditions,
         U_cost,
     )
-    from mtg_utils._card_ir.mirror.generated.g06_costs import (
-        S_data,
-        U_count,
+    from mtg_utils._card_ir.mirror.generated.g07_costs import (
         U_counters,
         U_defender,
-        U_direction,
-        U_duplicate_of,
     )
-    from mtg_utils._card_ir.mirror.generated.g07_dynamic_count import (
-        U_effect,
-    )
-    from mtg_utils._card_ir.mirror.generated.g08_else_ability import (
+    from mtg_utils._card_ir.mirror.generated.g09_else_ability import (
         S_filter,
         U_filter,
-        U_filters,
     )
-    from mtg_utils._card_ir.mirror.generated.g09_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_inner import (
         U_inner,
         U_lhs,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_modifications import (
+    from mtg_utils._card_ir.mirror.generated.g11_modifications import (
         S_or_trigger,
         U_origin_constraint,
     )
-    from mtg_utils._card_ir.mirror.generated.g11_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_player import (
         U_player,
-        U_player_scope,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_properties import (
-        U_properties,
-    )
-    from mtg_utils._card_ir.mirror.generated.g14_recipient_scope import (
-        S_replacements,
+    from mtg_utils._card_ir.mirror.generated.g15_recipient import (
         U_reference,
-        U_relation,
         U_rhs,
         U_scaling,
         U_scope,
-        U_source,
     )
-    from mtg_utils._card_ir.mirror.generated.g15_sources import (
-        S_static_abilities,
+    from mtg_utils._card_ir.mirror.generated.g16_separator import (
+        U_source,
+        U_step_owner,
         U_subject,
         U_subtype_filter,
+        U_tag,
+    )
+    from mtg_utils._card_ir.mirror.generated.g17_target import (
+        S_trigger,
         U_target,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_toughness import (
-        S_trigger,
-        S_triggers,
-        S_value,
-        U_value,
-    )
-
-
-# --- struct shapes (untagged records, one per content_key) ---
-
-
-@dataclass(frozen=True)
-class S_card_type(TypedMirrorNode):
-    core_types: list[object]
-    subtypes: list[object]
-    supertypes: list[object]
-
-
-@dataclass(frozen=True)
-class S_cards(TypedMirrorNode):
-    count: U_count
-    duplicate_of: U_duplicate_of = MISSING
-    name: str = MISSING
-
-
-@dataclass(frozen=True)
-class S_cast_cost_modifier(TypedMirrorNode):
-    amount: U_amount
-    mode: str
-
-
-@dataclass(frozen=True)
-class S_casting_options(TypedMirrorNode):
-    kind: str
-    condition: U_condition = MISSING
-    cost: U_cost = MISSING
-
-
-@dataclass(frozen=True)
-class S_characteristics(TypedMirrorNode):
-    colors: list[U_colors]
-    core_types: list[object]
-    display_name: str
-    keywords: list[MirrorVariant]
-    power: int | None
-    subtypes: list[object]
-    supertypes: list[object]
-    toughness: int | None
-
-
-@dataclass(frozen=True)
-class S_chosen_pile_effect(TypedMirrorNode):
-    condition: None
-    cost: None
-    description: None
-    duration: None
-    effect: U_effect
-    forward_result: bool
-    kind: str
-    optional: bool
-    optional_targeting: bool
-    sub_ability: None
-    target_prompt: None
-    player_scope: U_player_scope = MISSING
-
-
-@dataclass(frozen=True)
-class S_cleave_variant(TypedMirrorNode):
-    abilities: list[S_abilities]
-    replacements: list[S_replacements]
-    static_abilities: list[S_static_abilities]
-    triggers: list[S_triggers]
 
 
 # --- tagged shapes (discriminated enum nodes) ---
-
-
-@dataclass(frozen=True)
-class T_card_filter__Any(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Any"
-
-
-@dataclass(frozen=True)
-class T_card_filter__None(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "None"
-
-
-@dataclass(frozen=True)
-class T_card_filter__Or(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Or"
-    filters: list[U_filters]
-
-
-@dataclass(frozen=True)
-class T_card_filter__ParentTarget(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "ParentTarget"
-
-
-@dataclass(frozen=True)
-class T_card_filter__Typed(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Typed"
-    controller: None
-    properties: list[U_properties]
-    type_filters: list[MirrorVariant]
-
-
-@dataclass(frozen=True)
-class T_cast_filter__Typed(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Typed"
-    controller: None
-    properties: list[U_properties]
-    type_filters: list[MirrorVariant]
-
-
-@dataclass(frozen=True)
-class T_casting_restrictions__AfterBlockersDeclared(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "AfterBlockersDeclared"
-
-
-@dataclass(frozen=True)
-class T_casting_restrictions__AfterCombat(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "AfterCombat"
-
-
-@dataclass(frozen=True)
-class T_casting_restrictions__BeforeAttackersDeclared(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "BeforeAttackersDeclared"
-
-
-@dataclass(frozen=True)
-class T_casting_restrictions__BeforeBlockersDeclared(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "BeforeBlockersDeclared"
-
-
-@dataclass(frozen=True)
-class T_casting_restrictions__BeforeCombatDamage(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "BeforeCombatDamage"
-
-
-@dataclass(frozen=True)
-class T_casting_restrictions__CantSpendMana(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "CantSpendMana"
-
-
-@dataclass(frozen=True)
-class T_casting_restrictions__DeclareAttackersStep(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "DeclareAttackersStep"
-
-
-@dataclass(frozen=True)
-class T_casting_restrictions__DeclareBlockersStep(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "DeclareBlockersStep"
-
-
-@dataclass(frozen=True)
-class T_casting_restrictions__DuringCombat(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "DuringCombat"
-
-
-@dataclass(frozen=True)
-class T_casting_restrictions__DuringOpponentsTurn(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "DuringOpponentsTurn"
-
-
-@dataclass(frozen=True)
-class T_casting_restrictions__DuringOpponentsUpkeep(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "DuringOpponentsUpkeep"
-
-
-@dataclass(frozen=True)
-class T_casting_restrictions__DuringYourEndStep(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "DuringYourEndStep"
-
-
-@dataclass(frozen=True)
-class T_casting_restrictions__DuringYourTurn(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "DuringYourTurn"
-
-
-@dataclass(frozen=True)
-class T_casting_restrictions__OnlyFromZones(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "OnlyFromZones"
-    data: S_data
-
-
-@dataclass(frozen=True)
-class T_casting_restrictions__RequiresCondition(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "RequiresCondition"
-    data: MirrorVariant
-
-
-@dataclass(frozen=True)
-class T_casting_restrictions__SpendOnlyOnX(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "SpendOnlyOnX"
-    data: MirrorVariant
-
-
-@dataclass(frozen=True)
-class T_choose_filter__Typed(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Typed"
-    controller: None
-    properties: list[U_properties]
-    type_filters: list[MirrorVariant]
-
-
-@dataclass(frozen=True)
-class T_choose_scope__Chooser(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Chooser"
-
-
-@dataclass(frozen=True)
-class T_choose_scope__Neighbor(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Neighbor"
-    direction: U_direction
-
-
-@dataclass(frozen=True)
-class T_chooser__ChosenPlayer(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "ChosenPlayer"
-    index: int
-
-
-@dataclass(frozen=True)
-class T_chooser__Controller(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Controller"
-
-
-@dataclass(frozen=True)
-class T_chooser__DefendingPlayer(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "DefendingPlayer"
-
-
-@dataclass(frozen=True)
-class T_chooser__Opponent(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Opponent"
-
-
-@dataclass(frozen=True)
-class T_chooser__ParentObjectTargetController(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "ParentObjectTargetController"
-
-
-@dataclass(frozen=True)
-class T_chooser__ParentObjectTargetOwner(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "ParentObjectTargetOwner"
-
-
-@dataclass(frozen=True)
-class T_chooser__PlayerAttribute(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "PlayerAttribute"
-    attr: U_attr
-    comparator: str
-    relation: U_relation
-    value: U_value
-
-
-@dataclass(frozen=True)
-class T_chooser__Random(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Random"
-
-
-@dataclass(frozen=True)
-class T_chooser__TriggeringPlayer(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "TriggeringPlayer"
-
-
-@dataclass(frozen=True)
-class T_color__ManaSymbol(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "ManaSymbol"
-    color: str
-
-
-@dataclass(frozen=True)
-class T_colors__ChosenColor(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "ChosenColor"
-
-
-@dataclass(frozen=True)
-class T_colors__Fixed(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Fixed"
-    value: list[U_value | S_value | MirrorVariant]
 
 
 @dataclass(frozen=True)
@@ -650,6 +360,11 @@ class T_condition__DiscardedCardMatchesFilter(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_condition__DuringOpponentsTurn(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "DuringOpponentsTurn"
+
+
+@dataclass(frozen=True)
 class T_condition__DuringPlayersTurn(TypedMirrorNode):
     _tag: ClassVar[str | None] = "DuringPlayersTurn"
     player: U_player
@@ -658,6 +373,7 @@ class T_condition__DuringPlayersTurn(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_condition__DuringUntapStep(TypedMirrorNode):
     _tag: ClassVar[str | None] = "DuringUntapStep"
+    step_owner: U_step_owner
 
 
 @dataclass(frozen=True)
@@ -805,6 +521,11 @@ class T_condition__IfControlsMatching(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_condition__IsDefendingPlayer(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "IsDefendingPlayer"
+
+
+@dataclass(frozen=True)
 class T_condition__IsInitiative(TypedMirrorNode):
     _tag: ClassVar[str | None] = "IsInitiative"
 
@@ -878,6 +599,7 @@ class T_condition__MinCoAttackers(TypedMirrorNode):
     _tag: ClassVar[str | None] = "MinCoAttackers"
     minimum: int
     filter: U_filter = MISSING
+    scope: str = MISSING
 
 
 @dataclass(frozen=True)
@@ -939,6 +661,12 @@ class T_condition__Or(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_condition__PlacedByAbilitySource(TypedMirrorNode):
     _tag: ClassVar[str | None] = "PlacedByAbilitySource"
+
+
+@dataclass(frozen=True)
+class T_condition__PlacementByTaggedAbility(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "PlacementByTaggedAbility"
+    tag: U_tag
 
 
 @dataclass(frozen=True)
@@ -1012,6 +740,12 @@ class T_condition__RevealedHasCardType(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_condition__ScopedPlayerMatches(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ScopedPlayerMatches"
+    filter: U_filter
+
+
+@dataclass(frozen=True)
 class T_condition__SharesColorWithMostCommonColorAmongPermanents(TypedMirrorNode):
     _tag: ClassVar[str | None] = "SharesColorWithMostCommonColorAmongPermanents"
 
@@ -1072,6 +806,7 @@ class T_condition__SourceInZone(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_condition__SourceIsAttacking(TypedMirrorNode):
     _tag: ClassVar[str | None] = "SourceIsAttacking"
+    player: U_player = MISSING
 
 
 @dataclass(frozen=True)
@@ -1328,6 +1063,7 @@ class T_condition__WasType(TypedMirrorNode):
 class T_condition__WhenDies(TypedMirrorNode):
     _tag: ClassVar[str | None] = "WhenDies"
     filter: U_filter
+    lifetime: str = MISSING
 
 
 @dataclass(frozen=True)
@@ -1346,6 +1082,7 @@ class T_condition__WhenEntersBattlefield(TypedMirrorNode):
 class T_condition__WhenLeavesPlayFiltered(TypedMirrorNode):
     _tag: ClassVar[str | None] = "WhenLeavesPlayFiltered"
     filter: U_filter
+    lifetime: str = MISSING
 
 
 @dataclass(frozen=True)
@@ -1365,7 +1102,7 @@ class T_condition__WhenYouDo(TypedMirrorNode):
 class T_condition__WheneverEvent(TypedMirrorNode):
     _tag: ClassVar[str | None] = "WheneverEvent"
     trigger: S_trigger
-    expiry: MirrorVariant = MISSING
+    expiry: str | MirrorVariant = MISSING
 
 
 @dataclass(frozen=True)
@@ -1390,6 +1127,7 @@ class T_condition__ZoneChangeObjectMatchesFilter(TypedMirrorNode):
 class T_condition__ZoneChangedThisWay(TypedMirrorNode):
     _tag: ClassVar[str | None] = "ZoneChangedThisWay"
     filter: U_filter
+    arrival_controller: str = MISSING
     destination: str = MISSING
 
 
@@ -1403,47 +1141,6 @@ class T_condition__ZoneCoreTypeCardCountAtLeast(TypedMirrorNode):
 
 # --- discriminated-union aliases (one per tagged content_key) ---
 
-type U_card_filter = (
-    T_card_filter__Any
-    | T_card_filter__None
-    | T_card_filter__Or
-    | T_card_filter__ParentTarget
-    | T_card_filter__Typed
-)
-type U_cast_filter = T_cast_filter__Typed
-type U_casting_restrictions = (
-    T_casting_restrictions__AfterBlockersDeclared
-    | T_casting_restrictions__AfterCombat
-    | T_casting_restrictions__BeforeAttackersDeclared
-    | T_casting_restrictions__BeforeBlockersDeclared
-    | T_casting_restrictions__BeforeCombatDamage
-    | T_casting_restrictions__CantSpendMana
-    | T_casting_restrictions__DeclareAttackersStep
-    | T_casting_restrictions__DeclareBlockersStep
-    | T_casting_restrictions__DuringCombat
-    | T_casting_restrictions__DuringOpponentsTurn
-    | T_casting_restrictions__DuringOpponentsUpkeep
-    | T_casting_restrictions__DuringYourEndStep
-    | T_casting_restrictions__DuringYourTurn
-    | T_casting_restrictions__OnlyFromZones
-    | T_casting_restrictions__RequiresCondition
-    | T_casting_restrictions__SpendOnlyOnX
-)
-type U_choose_filter = T_choose_filter__Typed
-type U_choose_scope = T_choose_scope__Chooser | T_choose_scope__Neighbor
-type U_chooser = (
-    T_chooser__ChosenPlayer
-    | T_chooser__Controller
-    | T_chooser__DefendingPlayer
-    | T_chooser__Opponent
-    | T_chooser__ParentObjectTargetController
-    | T_chooser__ParentObjectTargetOwner
-    | T_chooser__PlayerAttribute
-    | T_chooser__Random
-    | T_chooser__TriggeringPlayer
-)
-type U_color = T_color__ManaSymbol
-type U_colors = T_colors__ChosenColor | T_colors__Fixed
 type U_condition = (
     T_condition__AbilityUseCountThisTurn
     | T_condition__ActivatedAbilityIsNonMana
@@ -1492,6 +1189,7 @@ type U_condition = (
     | T_condition__DefendingPlayerControlsNone
     | T_condition__DevotionGE
     | T_condition__DiscardedCardMatchesFilter
+    | T_condition__DuringOpponentsTurn
     | T_condition__DuringPlayersTurn
     | T_condition__DuringUntapStep
     | T_condition__DuringYourTurn
@@ -1520,6 +1218,7 @@ type U_condition = (
     | T_condition__HasMaxSpeed
     | T_condition__HasObjectTarget
     | T_condition__IfControlsMatching
+    | T_condition__IsDefendingPlayer
     | T_condition__IsInitiative
     | T_condition__IsMonarch
     | T_condition__IsOpponentsTurn
@@ -1543,6 +1242,7 @@ type U_condition = (
     | T_condition__OpponentPoisonAtLeast
     | T_condition__Or
     | T_condition__PlacedByAbilitySource
+    | T_condition__PlacementByTaggedAbility
     | T_condition__PlayerAttackedPlayer
     | T_condition__PlayerIsPoisoned
     | T_condition__PostReplacementDamageSourceMatchesFilter
@@ -1553,6 +1253,7 @@ type U_condition = (
     | T_condition__RecipientHasCounters
     | T_condition__RecipientMatchesFilter
     | T_condition__RevealedHasCardType
+    | T_condition__ScopedPlayerMatches
     | T_condition__SharesColorWithMostCommonColorAmongPermanents
     | T_condition__SolveConditionMet
     | T_condition__SourceAttachedTo

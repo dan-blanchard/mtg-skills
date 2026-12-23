@@ -4,7 +4,7 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 ``mtg_utils._card_ir.mirror.codegen`` (run via ``build-card-ir-substrate``).
 
 Part of the generated typed-mirror package (see this directory's
-``__init__.py``). This module holds content keys ``player`` .. ``prop`` (11
+``__init__.py``). This module holds content keys ``player`` .. ``prop`` (14
 keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
@@ -23,45 +23,53 @@ from mtg_utils._card_ir.mirror.runtime import (
 )
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.mirror.generated.g03_additional_cost import (
+    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
         U_attr,
-    )
-    from mtg_utils._card_ir.mirror.generated.g04_card_filter import (
         U_colors,
     )
-    from mtg_utils._card_ir.mirror.generated.g06_costs import (
+    from mtg_utils._card_ir.mirror.generated.g07_costs import (
         U_count,
         U_depth,
     )
-    from mtg_utils._card_ir.mirror.generated.g08_else_ability import (
+    from mtg_utils._card_ir.mirror.generated.g09_else_ability import (
         U_exclude,
         U_filter,
         U_filters,
     )
-    from mtg_utils._card_ir.mirror.generated.g09_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_inner import (
         U_land_filter,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_modifications import (
+    from mtg_utils._card_ir.mirror.generated.g11_modifications import (
         U_parity,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_properties import (
+    from mtg_utils._card_ir.mirror.generated.g13_properties import (
         U_properties,
     )
-    from mtg_utils._card_ir.mirror.generated.g13_qty import (
+    from mtg_utils._card_ir.mirror.generated.g14_qty import (
         U_qty,
     )
-    from mtg_utils._card_ir.mirror.generated.g14_recipient_scope import (
+    from mtg_utils._card_ir.mirror.generated.g15_recipient import (
         U_reference,
         U_relation,
         U_scope,
+    )
+    from mtg_utils._card_ir.mirror.generated.g16_separator import (
         U_source,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_toughness import (
+    from mtg_utils._card_ir.mirror.generated.g17_target import (
         U_value,
     )
 
 
 # --- struct shapes (untagged records, one per content_key) ---
+
+
+@dataclass(frozen=True)
+class S_printed_clause(TypedMirrorNode):
+    depth: int
+    face_name: str
+    fragment: str
+    producer: MirrorVariant
 
 
 @dataclass(frozen=True)
@@ -127,11 +135,17 @@ class T_player__DeclaredPlayer(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_player__DefendingPlayer(TypedMirrorNode):
     _tag: ClassVar[str | None] = "DefendingPlayer"
+    reading: str = MISSING
 
 
 @dataclass(frozen=True)
 class T_player__GrantingObjectCaster(TypedMirrorNode):
     _tag: ClassVar[str | None] = "GrantingObjectCaster"
+
+
+@dataclass(frozen=True)
+class T_player__InstallTarget(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "InstallTarget"
 
 
 @dataclass(frozen=True)
@@ -231,6 +245,11 @@ class T_player__TriggeringPlayer(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_player__TriggeringSourceController(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "TriggeringSourceController"
+
+
+@dataclass(frozen=True)
 class T_player__Typed(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Typed"
     controller: str | MirrorVariant | None
@@ -270,7 +289,7 @@ class T_player_filter__All(TypedMirrorNode):
 class T_player_filter__AllExcept(TypedMirrorNode):
     _tag: ClassVar[str | None] = "AllExcept"
     exclude: U_exclude
-    relation: U_relation
+    relation: U_relation = MISSING
 
 
 @dataclass(frozen=True)
@@ -322,12 +341,23 @@ class T_player_scope__ChosenPlayer(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_player_scope__Controller(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Controller"
+
+
+@dataclass(frozen=True)
 class T_player_scope__ControlsCount(TypedMirrorNode):
     _tag: ClassVar[str | None] = "ControlsCount"
     comparator: str
     count: U_count
     filter: U_filter
     relation: U_relation
+
+
+@dataclass(frozen=True)
+class T_player_scope__DeclaredPlayers(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "DeclaredPlayers"
+    group: int
 
 
 @dataclass(frozen=True)
@@ -355,6 +385,14 @@ class T_player_scope__OpponentAttacked(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_player_scope__OpponentAttackingEnchantedPlayer(TypedMirrorNode):
     _tag: ClassVar[str | None] = "OpponentAttackingEnchantedPlayer"
+
+
+@dataclass(frozen=True)
+class T_player_scope__OpponentDealtDamage(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "OpponentDealtDamage"
+    kind: str
+    source: U_source
+    window: str
 
 
 @dataclass(frozen=True)
@@ -465,6 +503,19 @@ class T_power__Variable(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_pregame_color_choice__Colors(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Colors"
+    data: int
+
+
+@dataclass(frozen=True)
+class T_printed__Cost(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Cost"
+    generic: int
+    shards: list[object]
+
+
+@dataclass(frozen=True)
 class T_produced__AnyCombination(TypedMirrorNode):
     _tag: ClassVar[str | None] = "AnyCombination"
     color_options: list[object]
@@ -500,10 +551,11 @@ class T_produced__AnyOneColorAmongPermanents(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
-class T_produced__AnyTypeProduceableBy(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "AnyTypeProduceableBy"
+class T_produced__AnyProduceableBy(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "AnyProduceableBy"
     count: U_count
     land_filter: U_land_filter
+    measure: str
 
 
 @dataclass(frozen=True)
@@ -559,12 +611,6 @@ class T_produced__NotedType(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
-class T_produced__OpponentLandColors(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "OpponentLandColors"
-    count: U_count
-
-
-@dataclass(frozen=True)
 class T_produced__TriggerEventManaType(TypedMirrorNode):
     _tag: ClassVar[str | None] = "TriggerEventManaType"
 
@@ -577,6 +623,12 @@ class T_prop__Another(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_prop__AttackedThisTurn(TypedMirrorNode):
     _tag: ClassVar[str | None] = "AttackedThisTurn"
+
+
+@dataclass(frozen=True)
+class T_prop__CastFromZone(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "CastFromZone"
+    zone: str
 
 
 @dataclass(frozen=True)
@@ -601,6 +653,11 @@ class T_prop__HasAttachment(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_prop__HasNoAbilities(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "HasNoAbilities"
+
+
+@dataclass(frozen=True)
 class T_prop__InTrackedSet(TypedMirrorNode):
     _tag: ClassVar[str | None] = "InTrackedSet"
     id: int
@@ -613,6 +670,11 @@ class T_prop__InZone(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_prop__IsCommander(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "IsCommander"
+
+
+@dataclass(frozen=True)
 class T_prop__ManaValueParity(TypedMirrorNode):
     _tag: ClassVar[str | None] = "ManaValueParity"
     parity: U_parity
@@ -622,6 +684,12 @@ class T_prop__ManaValueParity(TypedMirrorNode):
 class T_prop__Named(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Named"
     name: str
+
+
+@dataclass(frozen=True)
+class T_prop__Owned(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Owned"
+    controller: str
 
 
 @dataclass(frozen=True)
@@ -661,6 +729,7 @@ type U_player = (
     | T_player__DeclaredPlayer
     | T_player__DefendingPlayer
     | T_player__GrantingObjectCaster
+    | T_player__InstallTarget
     | T_player__Opponent
     | T_player__OpponentDealtDamage
     | T_player__OpponentOfTriggeringPlayer
@@ -678,6 +747,7 @@ type U_player = (
     | T_player__SourceChosenPlayer
     | T_player__Target
     | T_player__TriggeringPlayer
+    | T_player__TriggeringSourceController
     | T_player__Typed
 )
 type U_player_a = T_player_a__Controller | T_player_a__Player
@@ -695,12 +765,15 @@ type U_player_scope = (
     | T_player_scope__AllExcept
     | T_player_scope__AnyOf
     | T_player_scope__ChosenPlayer
+    | T_player_scope__Controller
     | T_player_scope__ControlsCount
+    | T_player_scope__DeclaredPlayers
     | T_player_scope__DefendingPlayer
     | T_player_scope__HighestSpeed
     | T_player_scope__Opponent
     | T_player_scope__OpponentAttacked
     | T_player_scope__OpponentAttackingEnchantedPlayer
+    | T_player_scope__OpponentDealtDamage
     | T_player_scope__OpponentOfTriggeringPlayer
     | T_player_scope__OwnersOfCardsExiledBySource
     | T_player_scope__ParentObjectTargetController
@@ -718,13 +791,15 @@ type U_position = (
     | T_position__Top
 )
 type U_power = T_power__Fixed | T_power__Quantity | T_power__Ref | T_power__Variable
+type U_pregame_color_choice = T_pregame_color_choice__Colors
+type U_printed = T_printed__Cost
 type U_produced = (
     T_produced__AnyCombination
     | T_produced__AnyCombinationOfObjectColors
     | T_produced__AnyInCommandersColorIdentity
     | T_produced__AnyOneColor
     | T_produced__AnyOneColorAmongPermanents
-    | T_produced__AnyTypeProduceableBy
+    | T_produced__AnyProduceableBy
     | T_produced__ChoiceAmongCombinations
     | T_produced__ChoiceAmongExiledColors
     | T_produced__ChosenColor
@@ -733,20 +808,23 @@ type U_produced = (
     | T_produced__Fixed
     | T_produced__Mixed
     | T_produced__NotedType
-    | T_produced__OpponentLandColors
     | T_produced__TriggerEventManaType
 )
 type U_prop = (
     T_prop__Another
     | T_prop__AttackedThisTurn
+    | T_prop__CastFromZone
     | T_prop__EnchantedBy
     | T_prop__EnteredThisTurn
     | T_prop__FaceDown
     | T_prop__HasAttachment
+    | T_prop__HasNoAbilities
     | T_prop__InTrackedSet
     | T_prop__InZone
+    | T_prop__IsCommander
     | T_prop__ManaValueParity
     | T_prop__Named
+    | T_prop__Owned
     | T_prop__SameName
     | T_prop__SharesQuality
     | T_prop__WasPlayed

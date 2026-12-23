@@ -28,8 +28,7 @@ update this page in the commit that moves it.
 - The generic events family (2026-12-19): `links/effect_events.py` (`EffectEventLink`, `card_effect_event_links`, the table
   `data/effect_events.json`); its number `links/effect_events_impact.py` (`events`); the units it reads,
   whole or, beside a counted effect, for what nobody answers (`alongside`), are `families.effect_event_links`'s (class E without it, at call time).
-  A condition phase dropped from a line: `_card_ir/dropped_conditions.py` (and the table's `open` rows; an
-  ability a `reworded_clauses` or `misread_abilities` row types counts none, `mended_words`).
+  A condition phase dropped from a line: `_card_ir/dropped_conditions.py` (and the table's `open` rows).
 - The locks family (the quick pass, 2026-12-19): `links/locks.py` (`LockLink` :90,
   `card_lock_links` :272) reads a static's combat restriction or ability removal on an Aura's
   creature or a group by `taps._object_facts`; its number `links/lock_impact.py`
@@ -37,11 +36,10 @@ update this page in the commit that moves it.
 - RULE: link code reads the TREE, never a clause's text, `.raw` or `.description`. Guard:
   `tests/mtg-utils/test_links_read_the_tree_guard.py` (`test_the_links_read_no_clause_text`
   :187, `test_the_links_keep_the_rule` :195, `test_the_rest_only_shrinks` :229). A parse gap is
-  closed in `_card_ir/` (a `misparsed_shapes` row, `reworded_clauses` for a clause said in phase's words, or `parked_sentences` for a sentence parked
-  whole, + `retirement_canary`, else a recovery mark).
-- Lines read wrongly (`_card_ir/reworded_clauses.py`): `data/misread_abilities.json` types one
-  right (a row marked `numbers` only stands in for the card's words: the numbers read it through
-  `links/opened.py`'s `near`, no lane does; `tests/mtg-utils/test_every_row_is_read.py`); `data/open_lines.json` (`open_words`, keyed on phase's whole reading; `holds`: found by its place, `only`: on one card) leaves one open
+  closed in `_card_ir/` by a RULE for the sentence's pattern, read from the printed words and phase's parse
+  (`parked_sentences` for one parked whole, a `misparsed_shapes` row for a shape phase misreads, + `retirement_canary`,
+  else a recovery mark), or it stays unread: never the card's words said otherwise, never one card's structure.
+- Lines read wrongly (`_card_ir/open_lines.py`): `data/open_lines.json` (`open_words`, keyed on phase's whole reading; `holds`: found by its place, `only`: on one card) leaves one open
   with its word (`links/opened.py`: `open_lines`, by row or by shape; `as_read` takes them out of
   every number; `families._open_faces`); tests `tests/mtg-utils/test_misreads_third_part.py`.
 - Shared reads: `_card_ir/crosswalk/{reads,boosts,protection,core,perpetual}.py`. `reads.py` has

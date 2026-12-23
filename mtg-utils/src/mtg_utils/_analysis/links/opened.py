@@ -6,10 +6,7 @@ and the typed shape, and for a line other cards hold rightly the one card it is 
 on) or by the typed shape (:func:`_shape`, :func:`_uncounted_back`);
 :func:`as_read` hands a family's number the card with those lines taken out, so none of
 its links is built on them. The labels and lanes read the card itself: what a line is
-about stays known, how much it does is not said.
-
-:func:`near`, the other thing that is the numbers' alone: a line said in words that only
-stand in for its own."""
+about stays known, how much it does is not said."""
 
 from __future__ import annotations
 
@@ -32,9 +29,9 @@ from mtg_utils._card_ir.crosswalk.reads import (
     trigger_constraint_tag,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
-from mtg_utils._card_ir.paid_costs import HIDDEN, NEAR, near_id, split_id
-from mtg_utils._card_ir.reworded_clauses import FIELDS, open_rows, reaches, reading
-from mtg_utils._card_ir.trees import phase_records_for, stands_in, trees_for
+from mtg_utils._card_ir.open_lines import FIELDS, open_rows, reaches, reading
+from mtg_utils._card_ir.paid_costs import HIDDEN, split_id
+from mtg_utils._card_ir.trees import phase_records_for, trees_for
 
 #: "For each opponent who can't, ...", after a discard or a sacrifice each one makes.
 NOTHING_TO_GIVE = "an opponent with nothing to give up: how often is uncounted"
@@ -307,9 +304,7 @@ def open_lines(card: dict) -> dict[tuple[int, int], Opened]:
     card read on one way to cast it opens the lines a row opens on the card as
     printed: a way settles the words and the shape of a line, never its place
     (``paid_costs.settled``). A line opened by its shape is asked again on the way."""
-    oid = str(card.get("oracle_id") or "")
-    own, way = split_id(oid)
-    own = near_id(own) if NEAR in oid else own
+    own, way = split_id(str(card.get("oracle_id") or ""))
     printed = _as_printed({**card, "oracle_id": own} if way else card)
     out: dict[tuple[int, int], Opened] = {}
     for ti, tree in enumerate(trees_for(card)):
@@ -320,22 +315,10 @@ def open_lines(card: dict) -> dict[tuple[int, int], Opened]:
     return out
 
 
-def near(card: dict) -> dict:
-    """``card`` as every number reads it: with the rows whose words only stand in for a
-    line's own (``reworded_clauses``: ``numbers``), which no lane sees. Asked before a
-    number splits its card into ways or faces, so each part is cut from this one."""
-    oid = str(card.get("oracle_id") or "")
-    own = split_id(oid)[0]
-    if not own or NEAR in oid or "|" in own or not stands_in(own):
-        return card
-    return {**card, "oracle_id": near_id(oid)}
-
-
 def as_read(card: dict, *families: str) -> dict:
-    """``card`` as ``families`` read it (:func:`near`): without the opened lines one of
-    them does not stand on (a second cast reads a line for itself and for the family
-    whose number it reads again)."""
-    card = near(card)
+    """``card`` as ``families`` read it: without the opened lines one of them does not
+    stand on (a second cast reads a line for itself and for the family whose number it
+    reads again)."""
     oid = str(card.get("oracle_id") or "")
     if not oid or HIDDEN in oid:
         return card

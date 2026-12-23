@@ -14,7 +14,7 @@ from mtg_utils._analysis.links.families import CARD_FAMILIES, FAMILIES, figures_
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED, bodies, impact
 from mtg_utils._analysis.links.labels import takes_another_permanent
 from mtg_utils._analysis.roles import removals_a_game
-from mtg_utils._card_ir.reworded_clauses import open_rows, reading
+from mtg_utils._card_ir.open_lines import open_rows, reading
 from mtg_utils._card_ir.trees import phase_records_for, trees_for
 from mtg_utils.testkit import test_card
 

@@ -11,7 +11,7 @@ from mtg_utils._analysis.links import opened
 from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils._analysis.links.learned import learned_lines
 from mtg_utils._analysis.value_readout import card_readout
-from mtg_utils._card_ir.reworded_clauses import open_rows
+from mtg_utils._card_ir.open_lines import open_rows
 from mtg_utils.testkit import test_card, test_card_ir
 
 

@@ -5048,15 +5048,15 @@ def bodies(card: dict, board: Board) -> float:
     a Saga's chapters (:func:`ends_added`). ``legacy.BODY`` turns back
     to none each fact the token count does not read yet."""
     from mtg_utils._analysis.links import back_face, faces
-    from mtg_utils._analysis.links.opened import as_read, near
-    from mtg_utils._analysis.links.ways import best_ways
 
-    card = near(card)
     if back_face.siege_back(whole(card)) is not None:
         # its back's lines on the counted turns its Siege has fallen, not at every cast
         turned = faces.reads(card, board)
         if turned:
             return sum(bodies(one.card, one.board) for one in turned)
+    from mtg_utils._analysis.links.opened import as_read
+    from mtg_utils._analysis.links.ways import best_ways
+
     ways = best_ways(card, board, bodies)
     if len(ways) > 1:  # the ways to cast it share out one cast: they add
         return sum(bodies(way, read_on) for way, read_on in ways)
@@ -6289,10 +6289,7 @@ def whole_way(card: dict, board: Board) -> tuple[dict, Board] | None:
     then gives your own losses and every other part, never the best of each. ``None``:
     the ways share out the casts. :func:`impact` takes it here, and the removal
     family's figures (``families.figures_of``) from here."""
-    from mtg_utils._analysis.links.opened import near
     from mtg_utils._analysis.links.ways import alone_above, best_ways
-
-    card = near(card)
 
     def theirs(way: dict, on: Board) -> float:
         return impact(way, on, "theirs")[0]
@@ -6331,10 +6328,9 @@ def impact(
     turns it is away (:func:`kept_away`); a reader of events (``dies``, ``blinks``)
     counts it whole."""
     from mtg_utils._analysis.links import faces
-    from mtg_utils._analysis.links.opened import as_read, near
+    from mtg_utils._analysis.links.opened import as_read
     from mtg_utils._analysis.links.ways import best_ways
 
-    card = near(card)
     # a card that turns over by a counted turning: each face on its own turns
     turned = [
         impact(

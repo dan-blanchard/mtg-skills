@@ -5,7 +5,7 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 
 Part of the generated typed-mirror package (see this directory's
 ``__init__.py``). This module holds content keys ``inner`` .. ``modification``
-(40 keys).
+(42 keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
 shape, ``U_<ckey>`` for the union of all tagged shapes at one content_key.
@@ -23,61 +23,65 @@ from mtg_utils._card_ir.mirror.runtime import (
 )
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.mirror.generated.g03_additional_cost import (
+    from mtg_utils._card_ir.mirror.generated.g03_activation_restricti import (
         U_amount,
     )
-    from mtg_utils._card_ir.mirror.generated.g04_card_filter import (
+    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
         U_chooser,
+    )
+    from mtg_utils._card_ir.mirror.generated.g05_condition import (
         U_condition,
     )
-    from mtg_utils._card_ir.mirror.generated.g05_conditional_enter_wi import (
+    from mtg_utils._card_ir.mirror.generated.g06_conditional_enter_wi import (
         U_conditions,
         U_constraints,
         U_cost,
     )
-    from mtg_utils._card_ir.mirror.generated.g06_costs import (
+    from mtg_utils._card_ir.mirror.generated.g07_costs import (
         S_decline,
         U_count,
     )
-    from mtg_utils._card_ir.mirror.generated.g07_dynamic_count import (
+    from mtg_utils._card_ir.mirror.generated.g08_dynamic_count import (
         U_dynamic_max_choices,
         U_effect,
     )
-    from mtg_utils._card_ir.mirror.generated.g08_else_ability import (
+    from mtg_utils._card_ir.mirror.generated.g09_else_ability import (
         U_entwine_cost,
         U_exprs,
         U_filter,
         U_filters,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_modifications import (
+    from mtg_utils._card_ir.mirror.generated.g11_modifications import (
         S_multi_target,
+        S_pawprint_block,
+        S_pawprint_row,
         U_modifications,
         U_n,
     )
-    from mtg_utils._card_ir.mirror.generated.g11_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_player import (
         U_player_scope,
         U_power,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_properties import (
+    from mtg_utils._card_ir.mirror.generated.g13_properties import (
         U_properties,
     )
-    from mtg_utils._card_ir.mirror.generated.g13_qty import (
+    from mtg_utils._card_ir.mirror.generated.g14_qty import (
         U_qty,
     )
-    from mtg_utils._card_ir.mirror.generated.g14_recipient_scope import (
+    from mtg_utils._card_ir.mirror.generated.g15_recipient import (
         U_repeat_for,
         U_rhs,
         U_right,
         U_selection,
-        U_source_filter,
     )
-    from mtg_utils._card_ir.mirror.generated.g15_sources import (
+    from mtg_utils._card_ir.mirror.generated.g16_separator import (
         S_sub_ability,
+        U_source_filter,
         U_subtype_filter,
-        U_target_constraints,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_toughness import (
+    from mtg_utils._card_ir.mirror.generated.g17_target import (
         S_unless_pay,
+        U_target_constraints,
         U_toughness,
     )
 
@@ -128,6 +132,12 @@ class S_lose_effect(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class S_mana_spend_concession(TypedMirrorNode):
+    input_type: str
+    permission: str
+
+
+@dataclass(frozen=True)
 class S_metadata(TypedMirrorNode):
     confirmed_misparse: str = MISSING
     related_token_ids: list[object] = MISSING
@@ -148,6 +158,7 @@ class S_modal(TypedMirrorNode):
     entwine_cost: U_entwine_cost = MISSING
     mode_costs: list[U_mode_costs] = MISSING
     mode_pawprints: list[object] = MISSING
+    pawprint_block: S_pawprint_block = MISSING
     selection: U_selection = MISSING
 
 
@@ -168,6 +179,7 @@ class S_mode_abilities(TypedMirrorNode):
     entry_onset: str = MISSING
     is_mana_ability: bool = MISSING
     multi_target: S_multi_target = MISSING
+    pawprint_row: S_pawprint_row = MISSING
     player_scope: U_player_scope = MISSING
     repeat_for: U_repeat_for = MISSING
     target_choice_timing: str = MISSING
@@ -200,6 +212,7 @@ class T_inner__AbilityUseCountThisTurn(TypedMirrorNode):
 class T_inner__AdditionalCostPaid(TypedMirrorNode):
     _tag: ClassVar[str | None] = "AdditionalCostPaid"
     origin: str
+    origin_ordinal: int = MISSING
 
 
 @dataclass(frozen=True)
@@ -665,6 +678,12 @@ class T_max_ticket_cost__Ref(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_maximum__Ref(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Ref"
+    qty: U_qty
+
+
+@dataclass(frozen=True)
 class T_metric__DistinctColors(TypedMirrorNode):
     _tag: ClassVar[str | None] = "DistinctColors"
 
@@ -808,6 +827,7 @@ type U_matcher = T_matcher__OfType
 type U_materials = T_materials__Or
 type U_max = T_max__Difference | T_max__Fixed | T_max__Offset | T_max__Ref | T_max__Sum
 type U_max_ticket_cost = T_max_ticket_cost__Ref
+type U_maximum = T_maximum__Ref
 type U_metric = (
     T_metric__DistinctColors
     | T_metric__FromSource

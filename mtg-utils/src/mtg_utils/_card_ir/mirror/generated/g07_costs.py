@@ -23,63 +23,70 @@ from mtg_utils._card_ir.mirror.runtime import (
 )
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.mirror.generated.g02_mayhem import (
+    from mtg_utils._card_ir.mirror.generated.g02_keywordabilityactiva import (
         U_ability_tag,
-        U_activation_restrictions,
     )
-    from mtg_utils._card_ir.mirror.generated.g03_additional_cost import (
+    from mtg_utils._card_ir.mirror.generated.g03_activation_restricti import (
+        U_activation_restrictions,
         U_affected,
         U_amount,
+    )
+    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
         U_candidate_filter,
     )
-    from mtg_utils._card_ir.mirror.generated.g04_card_filter import (
+    from mtg_utils._card_ir.mirror.generated.g05_condition import (
         U_condition,
     )
-    from mtg_utils._card_ir.mirror.generated.g05_conditional_enter_wi import (
+    from mtg_utils._card_ir.mirror.generated.g06_conditional_enter_wi import (
         S_cost_reduction,
         U_cost,
     )
-    from mtg_utils._card_ir.mirror.generated.g07_dynamic_count import (
+    from mtg_utils._card_ir.mirror.generated.g08_dynamic_count import (
         U_effect,
     )
-    from mtg_utils._card_ir.mirror.generated.g08_else_ability import (
+    from mtg_utils._card_ir.mirror.generated.g09_else_ability import (
         U_exponent,
         U_exprs,
         U_filter,
         U_filters,
     )
-    from mtg_utils._card_ir.mirror.generated.g09_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_inner import (
         U_inner,
         U_left,
         U_materials,
         U_max,
+        U_maximum,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_modifications import (
+    from mtg_utils._card_ir.mirror.generated.g11_modifications import (
         S_multi_target,
         S_outcome_template,
         U_modifications,
+        U_pace,
     )
-    from mtg_utils._card_ir.mirror.generated.g11_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_player import (
         U_player_scope,
         U_position,
+        U_printed,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_properties import (
+    from mtg_utils._card_ir.mirror.generated.g13_properties import (
         U_properties,
     )
-    from mtg_utils._card_ir.mirror.generated.g13_qty import (
+    from mtg_utils._card_ir.mirror.generated.g14_qty import (
         U_qty,
+        U_quantity,
     )
-    from mtg_utils._card_ir.mirror.generated.g14_recipient_scope import (
+    from mtg_utils._card_ir.mirror.generated.g15_recipient import (
         S_requirement,
         U_right,
     )
-    from mtg_utils._card_ir.mirror.generated.g15_sources import (
+    from mtg_utils._card_ir.mirror.generated.g16_separator import (
         S_sub_ability,
-        U_target,
+        U_tap_display,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_toughness import (
+    from mtg_utils._card_ir.mirror.generated.g17_target import (
         S_unless_pay,
         S_value,
+        U_target,
         U_value,
     )
 
@@ -110,13 +117,15 @@ class S_data(TypedMirrorNode):
     count: int = MISSING
     counter_kind: str = MISSING
     counters: U_counters = MISSING
+    disclosure: str = MISSING
     filter: U_filter | None = MISSING
     max_iterations: int = MISSING
     maximum: int = MISSING
     minimum: int = MISSING
     outcome_template: S_outcome_template = MISSING
-    player: str = MISSING
+    player: MirrorVariant = MISSING
     pool: str = MISSING
+    printed_additional_cost_ordinal: int = MISSING
     repeatable: bool = MISSING
     scope: str = MISSING
     selection: str = MISSING
@@ -234,7 +243,7 @@ class T_costs__Exert(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_costs__Exile(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Exile"
-    count: int
+    count: int | str
     filter: U_filter | None
     zone: str | None
 
@@ -250,6 +259,13 @@ class T_costs__ExileMaterials(TypedMirrorNode):
 class T_costs__Mana(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Mana"
     cost: U_cost
+
+
+@dataclass(frozen=True)
+class T_costs__ManaDynamic(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ManaDynamic"
+    printed: U_printed
+    quantity: U_quantity
 
 
 @dataclass(frozen=True)
@@ -311,7 +327,9 @@ class T_costs__Sacrifice(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_costs__SayPhrase(TypedMirrorNode):
     _tag: ClassVar[str | None] = "SayPhrase"
+    pace: U_pace
     phrase: str
+    repetitions: int
 
 
 @dataclass(frozen=True)
@@ -323,7 +341,9 @@ class T_costs__Tap(TypedMirrorNode):
 class T_costs__TapCreatures(TypedMirrorNode):
     _tag: ClassVar[str | None] = "TapCreatures"
     filter: U_filter
-    requirement: S_requirement
+    requirement: S_requirement | MirrorVariant
+    direction: U_direction = MISSING
+    tap_display: U_tap_display = MISSING
 
 
 @dataclass(frozen=True)
@@ -353,6 +373,12 @@ class T_costs__Untap(TypedMirrorNode):
 class T_costs__Waterbend(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Waterbend"
     cost: U_cost
+
+
+@dataclass(frozen=True)
+class T_count__AnnouncedX(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "AnnouncedX"
+    maximum: U_maximum
 
 
 @dataclass(frozen=True)
@@ -605,7 +631,7 @@ class T_data__Behold(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_data__Blight(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Blight"
-    count: int
+    count: int | U_count
 
 
 @dataclass(frozen=True)
@@ -639,7 +665,7 @@ class T_data__EffectCost(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_data__Exile(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Exile"
-    count: int
+    count: int | str
     filter: U_filter | None
     zone: str | None
 
@@ -666,6 +692,12 @@ class T_data__Or(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_data__ParentTarget(TypedMirrorNode):
     _tag: ClassVar[str | None] = "ParentTarget"
+
+
+@dataclass(frozen=True)
+class T_data__ParentTargetSlot(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ParentTargetSlot"
+    index: int
 
 
 @dataclass(frozen=True)
@@ -707,6 +739,7 @@ class T_data__TapCreatures(TypedMirrorNode):
     _tag: ClassVar[str | None] = "TapCreatures"
     filter: U_filter
     requirement: S_requirement
+    tap_display: U_tap_display = MISSING
 
 
 @dataclass(frozen=True)
@@ -799,6 +832,11 @@ class T_direction__Right(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_direction__Untap(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Untap"
+
+
+@dataclass(frozen=True)
 class T_distribute__Counters(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Counters"
     data: str
@@ -864,6 +902,7 @@ type U_costs = (
     | T_costs__Exile
     | T_costs__ExileMaterials
     | T_costs__Mana
+    | T_costs__ManaDynamic
     | T_costs__Mill
     | T_costs__OneOf
     | T_costs__PayEnergy
@@ -882,7 +921,8 @@ type U_costs = (
     | T_costs__Waterbend
 )
 type U_count = (
-    T_count__AtLeast
+    T_count__AnnouncedX
+    | T_count__AtLeast
     | T_count__ClampMin
     | T_count__Difference
     | T_count__DivideRounded
@@ -938,6 +978,7 @@ type U_data = (
     | T_data__OneOf
     | T_data__Or
     | T_data__ParentTarget
+    | T_data__ParentTargetSlot
     | T_data__PayLife
     | T_data__ReturnToHand
     | T_data__Reveal
@@ -956,7 +997,9 @@ type U_designation = T_designation__Monarch
 type U_destination = T_destination__AnyDefender
 type U_destination_constraint = T_destination_constraint__NotEquals
 type U_die_ignore_rule = T_die_ignore_rule__Lowest
-type U_direction = T_direction__Decrease | T_direction__Left | T_direction__Right
+type U_direction = (
+    T_direction__Decrease | T_direction__Left | T_direction__Right | T_direction__Untap
+)
 type U_distribute = (
     T_distribute__Counters | T_distribute__Damage | T_distribute__EvenSplitDamage
 )

@@ -23,32 +23,28 @@ from mtg_utils._card_ir.mirror.runtime import (
 )
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.mirror.generated.g06_costs import (
+    from mtg_utils._card_ir.mirror.generated.g07_costs import (
         U_costs,
         U_count,
         U_counters,
     )
-    from mtg_utils._card_ir.mirror.generated.g08_else_ability import (
+    from mtg_utils._card_ir.mirror.generated.g09_else_ability import (
         U_filter,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_modifications import (
+    from mtg_utils._card_ir.mirror.generated.g11_modifications import (
         U_parity,
     )
-    from mtg_utils._card_ir.mirror.generated.g11_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_player import (
         U_player,
         U_prop,
     )
-    from mtg_utils._card_ir.mirror.generated.g13_qty import (
+    from mtg_utils._card_ir.mirror.generated.g15_recipient import (
         U_recipient,
-    )
-    from mtg_utils._card_ir.mirror.generated.g14_recipient_scope import (
         U_reference,
     )
-    from mtg_utils._card_ir.mirror.generated.g15_sources import (
+    from mtg_utils._card_ir.mirror.generated.g17_target import (
         U_target,
         U_to,
-    )
-    from mtg_utils._card_ir.mirror.generated.g16_toughness import (
         U_value,
     )
 
@@ -87,7 +83,8 @@ class T_properties__AttackedThisTurn(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_properties__Attacking(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Attacking"
-    defender: str = MISSING
+    defender: str | MirrorVariant = MISSING
+    scope: str = MISSING
 
 
 @dataclass(frozen=True)
@@ -127,6 +124,12 @@ class T_properties__CardTypeCount(TypedMirrorNode):
     _tag: ClassVar[str | None] = "CardTypeCount"
     comparator: str
     count: int
+
+
+@dataclass(frozen=True)
+class T_properties__CastFromZone(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "CastFromZone"
+    zone: str
 
 
 @dataclass(frozen=True)
@@ -347,11 +350,13 @@ class T_properties__IsChosenCardType(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_properties__IsChosenColor(TypedMirrorNode):
     _tag: ClassVar[str | None] = "IsChosenColor"
+    chosen_by: str = MISSING
 
 
 @dataclass(frozen=True)
 class T_properties__IsChosenCreatureType(TypedMirrorNode):
     _tag: ClassVar[str | None] = "IsChosenCreatureType"
+    chosen_by: str = MISSING
 
 
 @dataclass(frozen=True)
@@ -444,6 +449,11 @@ class T_properties__NotHistoric(TypedMirrorNode):
 class T_properties__NotSupertype(TypedMirrorNode):
     _tag: ClassVar[str | None] = "NotSupertype"
     value: str
+
+
+@dataclass(frozen=True)
+class T_properties__OtherThanEarlierTargets(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "OtherThanEarlierTargets"
 
 
 @dataclass(frozen=True)
@@ -646,6 +656,12 @@ class T_props__HasColor(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_props__Not(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Not"
+    prop: U_prop
+
+
+@dataclass(frozen=True)
 class T_props__PtComparison(TypedMirrorNode):
     _tag: ClassVar[str | None] = "PtComparison"
     comparator: str
@@ -675,6 +691,7 @@ type U_properties = (
     | T_properties__BlockingSource
     | T_properties__CanEnchant
     | T_properties__CardTypeCount
+    | T_properties__CastFromZone
     | T_properties__CastThisTurn
     | T_properties__Cmc
     | T_properties__ColorCount
@@ -730,6 +747,7 @@ type U_properties = (
     | T_properties__NotColor
     | T_properties__NotHistoric
     | T_properties__NotSupertype
+    | T_properties__OtherThanEarlierTargets
     | T_properties__OtherThanTriggerObject
     | T_properties__Owned
     | T_properties__PowerExceedsBase
@@ -768,6 +786,7 @@ type U_props = (
     | T_props__BlockingAlone
     | T_props__Cmc
     | T_props__HasColor
+    | T_props__Not
     | T_props__PtComparison
 )
 type U_protected_scope = T_protected_scope__ParentTargetedPlayer

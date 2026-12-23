@@ -4,8 +4,8 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 ``mtg_utils._card_ir.mirror.codegen`` (run via ``build-card-ir-substrate``).
 
 Part of the generated typed-mirror package (see this directory's
-``__init__.py``). This module holds content keys ``additional_cost`` .. ``cap``
-(31 keys).
+``__init__.py``). This module holds content keys ``activation_restrictions`` ..
+``attacker`` (25 keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
 shape, ``U_<ckey>`` for the union of all tagged shapes at one content_key.
@@ -23,56 +23,55 @@ from mtg_utils._card_ir.mirror.runtime import (
 )
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.mirror.generated.g04_card_filter import (
+    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
         S_characteristics,
         U_colors,
+    )
+    from mtg_utils._card_ir.mirror.generated.g05_condition import (
         U_condition,
     )
-    from mtg_utils._card_ir.mirror.generated.g05_conditional_enter_wi import (
-        U_cost,
-    )
-    from mtg_utils._card_ir.mirror.generated.g06_costs import (
+    from mtg_utils._card_ir.mirror.generated.g07_costs import (
         S_data,
         S_definition,
-        U_costs,
         U_count,
         U_data,
     )
-    from mtg_utils._card_ir.mirror.generated.g07_dynamic_count import (
-        U_effect,
-    )
-    from mtg_utils._card_ir.mirror.generated.g08_else_ability import (
+    from mtg_utils._card_ir.mirror.generated.g09_else_ability import (
         U_enter_with_counters,
         U_exprs,
         U_filter,
         U_filters,
     )
-    from mtg_utils._card_ir.mirror.generated.g09_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_inner import (
         U_inner,
-        U_iteration_kind_binding,
+        U_land_filter,
         U_left,
     )
-    from mtg_utils._card_ir.mirror.generated.g11_player import (
-        U_player,
-        U_player_scope,
+    from mtg_utils._card_ir.mirror.generated.g11_modifications import (
+        U_only_tag,
+        U_owner,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_properties import (
+    from mtg_utils._card_ir.mirror.generated.g12_player import (
+        U_power,
+    )
+    from mtg_utils._card_ir.mirror.generated.g13_properties import (
         U_properties,
+        U_protected_scope,
     )
-    from mtg_utils._card_ir.mirror.generated.g13_qty import (
+    from mtg_utils._card_ir.mirror.generated.g14_qty import (
         U_qty,
     )
-    from mtg_utils._card_ir.mirror.generated.g14_recipient_scope import (
+    from mtg_utils._card_ir.mirror.generated.g15_recipient import (
         U_reference,
         U_right,
     )
-    from mtg_utils._card_ir.mirror.generated.g15_sources import (
+    from mtg_utils._card_ir.mirror.generated.g16_separator import (
         S_static_abilities,
-        S_sub_ability,
-        U_target,
+        U_spell_filter,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_toughness import (
+    from mtg_utils._card_ir.mirror.generated.g17_target import (
         S_trigger,
+        U_toughness,
         U_value,
     )
 
@@ -84,6 +83,7 @@ if TYPE_CHECKING:
 class S_additional_token_spec(TypedMirrorNode):
     characteristics: S_characteristics
     controller: int
+    count: U_count
     enter_with_counters: list[U_enter_with_counters]
     enters_attacking: bool
     sacrifice_at: None
@@ -98,44 +98,169 @@ class S_at_resolution(TypedMirrorNode):
     pass
 
 
-@dataclass(frozen=True)
-class S_blocker_count(TypedMirrorNode):
-    blocker: U_blocker
-    minimum: int
-
-
-@dataclass(frozen=True)
-class S_bounds(TypedMirrorNode):
-    pass
-
-
-@dataclass(frozen=True)
-class S_bracket_signals(TypedMirrorNode):
-    efficient_tutor: bool
-    extra_turn: bool
-    game_changer: bool
-    mass_land_denial: bool
-
-
-@dataclass(frozen=True)
-class S_branches(TypedMirrorNode):
-    condition: None
-    cost: None
-    description: str | None
-    duration: str | None
-    effect: U_effect
-    forward_result: bool
-    kind: str
-    optional: bool
-    optional_targeting: bool
-    sub_ability: S_sub_ability | None
-    target_prompt: None
-    iteration_kind_binding: U_iteration_kind_binding = MISSING
-    player_scope: U_player_scope = MISSING
-    target_choice_timing: str = MISSING
-
-
 # --- tagged shapes (discriminated enum nodes) ---
+
+
+@dataclass(frozen=True)
+class T_activation_restrictions__AsInstant(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "AsInstant"
+
+
+@dataclass(frozen=True)
+class T_activation_restrictions__AsSorcery(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "AsSorcery"
+
+
+@dataclass(frozen=True)
+class T_activation_restrictions__BeforeAttackersDeclared(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "BeforeAttackersDeclared"
+
+
+@dataclass(frozen=True)
+class T_activation_restrictions__BeforeCombatDamage(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "BeforeCombatDamage"
+
+
+@dataclass(frozen=True)
+class T_activation_restrictions__ClassLevelIs(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ClassLevelIs"
+    data: MirrorVariant
+
+
+@dataclass(frozen=True)
+class T_activation_restrictions__CounterThreshold(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "CounterThreshold"
+    data: S_data
+
+
+@dataclass(frozen=True)
+class T_activation_restrictions__DuringCombat(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "DuringCombat"
+
+
+@dataclass(frozen=True)
+class T_activation_restrictions__DuringYourTurn(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "DuringYourTurn"
+
+
+@dataclass(frozen=True)
+class T_activation_restrictions__DuringYourUpkeep(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "DuringYourUpkeep"
+
+
+@dataclass(frozen=True)
+class T_activation_restrictions__IsSolved(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "IsSolved"
+
+
+@dataclass(frozen=True)
+class T_activation_restrictions__LevelCounterRange(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "LevelCounterRange"
+    data: S_data | MirrorVariant
+
+
+@dataclass(frozen=True)
+class T_activation_restrictions__MatchesCardCastTiming(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "MatchesCardCastTiming"
+
+
+@dataclass(frozen=True)
+class T_activation_restrictions__MaxTimesEachTurn(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "MaxTimesEachTurn"
+    data: MirrorVariant
+
+
+@dataclass(frozen=True)
+class T_activation_restrictions__OnlyOnce(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "OnlyOnce"
+
+
+@dataclass(frozen=True)
+class T_activation_restrictions__OnlyOnceEachTurn(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "OnlyOnceEachTurn"
+
+
+@dataclass(frozen=True)
+class T_activation_restrictions__RequiresCondition(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "RequiresCondition"
+    data: MirrorVariant
+
+
+@dataclass(frozen=True)
+class T_activation_source_filter__SelfRef(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "SelfRef"
+
+
+@dataclass(frozen=True)
+class T_activation_source_filter__Typed(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Typed"
+    controller: str
+    properties: list[U_properties]
+    type_filters: list[MirrorVariant]
+
+
+@dataclass(frozen=True)
+class T_activator__Controller(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Controller"
+
+
+@dataclass(frozen=True)
+class T_activator__Opponent(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Opponent"
+
+
+@dataclass(frozen=True)
+class T_activator_filter__All(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "All"
+
+
+@dataclass(frozen=True)
+class T_activator_filter__Opponent(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Opponent"
+
+
+@dataclass(frozen=True)
+class T_activity__ActivateAbilities(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ActivateAbilities"
+    exemption: str
+    only_tag: U_only_tag = MISSING
+
+
+@dataclass(frozen=True)
+class T_activity__Attack(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Attack"
+    defended: str | MirrorVariant
+    protected_scope: U_protected_scope = MISSING
+
+
+@dataclass(frozen=True)
+class T_activity__BlockWithMoreThan(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "BlockWithMoreThan"
+    max: int
+
+
+@dataclass(frozen=True)
+class T_activity__CastOnlyFromZones(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "CastOnlyFromZones"
+    allowed_zones: list[object]
+
+
+@dataclass(frozen=True)
+class T_activity__CastSpells(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "CastSpells"
+    spell_filter: U_spell_filter = MISSING
+
+
+@dataclass(frozen=True)
+class T_activity__PlayLands(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "PlayLands"
+    land_filter: U_land_filter
+
+
+@dataclass(frozen=True)
+class T_activity__ProhibitPlayFromZone(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ProhibitPlayFromZone"
+    zone: str
 
 
 @dataclass(frozen=True)
@@ -200,6 +325,24 @@ class T_additional_filter__SharesQuality(TypedMirrorNode):
     _tag: ClassVar[str | None] = "SharesQuality"
     quality: str
     reference: U_reference
+
+
+@dataclass(frozen=True)
+class T_additional_members__Token(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Token"
+    colors: list[U_colors]
+    count: U_count
+    enters_attacking: bool
+    keywords: list[MirrorVariant]
+    name: str
+    owner: U_owner
+    power: U_power
+    tapped: bool
+    toughness: U_toughness
+    types: list[object]
+    attach_to: U_attach_to = MISSING
+    host_choice_timing: str = MISSING
+    static_abilities: list[S_static_abilities] = MISSING
 
 
 @dataclass(frozen=True)
@@ -465,8 +608,9 @@ class T_affected_players__OpponentsOfSourceController(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
-class T_affected_players__ParentObjectTargetController(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "ParentObjectTargetController"
+class T_affected_players__ParentObjectTarget(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ParentObjectTarget"
+    data: MirrorVariant
 
 
 @dataclass(frozen=True)
@@ -519,6 +663,12 @@ class T_alt_ability_cost__Discard(TypedMirrorNode):
 class T_alt_ability_cost__KeywordCostOfCastSpell(TypedMirrorNode):
     _tag: ClassVar[str | None] = "KeywordCostOfCastSpell"
     keyword: str
+
+
+@dataclass(frozen=True)
+class T_alt_ability_cost__PayEnergy(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "PayEnergy"
+    amount: U_amount
 
 
 @dataclass(frozen=True)
@@ -720,171 +870,40 @@ class T_attacker__Target(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Target"
 
 
-@dataclass(frozen=True)
-class T_attacker_restriction__ParentTarget(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "ParentTarget"
-
-
-@dataclass(frozen=True)
-class T_attacker_restriction__Typed(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Typed"
-    controller: None
-    properties: list[U_properties]
-    type_filters: list[MirrorVariant]
-
-
-@dataclass(frozen=True)
-class T_attr__BattlefieldEntriesThisTurn(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "BattlefieldEntriesThisTurn"
-    filter: U_filter
-    player: U_player
-
-
-@dataclass(frozen=True)
-class T_attr__CardsDrawnThisTurn(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "CardsDrawnThisTurn"
-    player: U_player
-
-
-@dataclass(frozen=True)
-class T_attr__GraveyardSize(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "GraveyardSize"
-    player: U_player
-
-
-@dataclass(frozen=True)
-class T_attr__HandSize(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "HandSize"
-    player: U_player
-
-
-@dataclass(frozen=True)
-class T_attr__LifeLost(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "LifeLost"
-    player: U_player
-
-
-@dataclass(frozen=True)
-class T_attr__LifeTotal(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "LifeTotal"
-    player: U_player
-
-
-@dataclass(frozen=True)
-class T_attr__PlayerChosenNumber(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "PlayerChosenNumber"
-    player: U_player
-
-
-@dataclass(frozen=True)
-class T_attr__PlayerCounter(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "PlayerCounter"
-    kind: str
-    scope: str
-
-
-@dataclass(frozen=True)
-class T_attr__SpellsCast(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "SpellsCast"
-    scope: str
-    window: str
-
-
-@dataclass(frozen=True)
-class T_attr__ZoneCardCount(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "ZoneCardCount"
-    card_types: list[MirrorVariant]
-    scope: str
-    zone: str
-
-
-@dataclass(frozen=True)
-class T_base__Discard(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Discard"
-    count: U_count
-    filter: None
-    random: bool
-    self_ref: bool
-
-
-@dataclass(frozen=True)
-class T_base__EffectCost(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "EffectCost"
-    effect: U_effect
-
-
-@dataclass(frozen=True)
-class T_base__Exile(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Exile"
-    count: int
-    filter: None
-    zone: str
-
-
-@dataclass(frozen=True)
-class T_base__Mana(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Mana"
-    cost: U_cost
-
-
-@dataclass(frozen=True)
-class T_base__OneOf(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "OneOf"
-    costs: list[U_costs]
-
-
-@dataclass(frozen=True)
-class T_base__PayLife(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "PayLife"
-    amount: U_amount
-
-
-@dataclass(frozen=True)
-class T_base__Sacrifice(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Sacrifice"
-    count: int
-    target: U_target
-
-
-@dataclass(frozen=True)
-class T_blocker__Typed(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Typed"
-    controller: None
-    properties: list[U_properties]
-    type_filters: list[MirrorVariant]
-
-
-@dataclass(frozen=True)
-class T_blockers__Typed(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Typed"
-    controller: str | None
-    properties: list[U_properties]
-    type_filters: list[MirrorVariant]
-
-
-@dataclass(frozen=True)
-class T_by__Typed(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Typed"
-    controller: None
-    properties: list[U_properties]
-    type_filters: list[MirrorVariant]
-
-
-@dataclass(frozen=True)
-class T_candidate_filter__Typed(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Typed"
-    controller: str
-    properties: list[U_properties]
-    type_filters: list[MirrorVariant]
-
-
-@dataclass(frozen=True)
-class T_cap__OnlyOnceEachTurn(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "OnlyOnceEachTurn"
-
-
 # --- discriminated-union aliases (one per tagged content_key) ---
 
+type U_activation_restrictions = (
+    T_activation_restrictions__AsInstant
+    | T_activation_restrictions__AsSorcery
+    | T_activation_restrictions__BeforeAttackersDeclared
+    | T_activation_restrictions__BeforeCombatDamage
+    | T_activation_restrictions__ClassLevelIs
+    | T_activation_restrictions__CounterThreshold
+    | T_activation_restrictions__DuringCombat
+    | T_activation_restrictions__DuringYourTurn
+    | T_activation_restrictions__DuringYourUpkeep
+    | T_activation_restrictions__IsSolved
+    | T_activation_restrictions__LevelCounterRange
+    | T_activation_restrictions__MatchesCardCastTiming
+    | T_activation_restrictions__MaxTimesEachTurn
+    | T_activation_restrictions__OnlyOnce
+    | T_activation_restrictions__OnlyOnceEachTurn
+    | T_activation_restrictions__RequiresCondition
+)
+type U_activation_source_filter = (
+    T_activation_source_filter__SelfRef | T_activation_source_filter__Typed
+)
+type U_activator = T_activator__Controller | T_activator__Opponent
+type U_activator_filter = T_activator_filter__All | T_activator_filter__Opponent
+type U_activity = (
+    T_activity__ActivateAbilities
+    | T_activity__Attack
+    | T_activity__BlockWithMoreThan
+    | T_activity__CastOnlyFromZones
+    | T_activity__CastSpells
+    | T_activity__PlayLands
+    | T_activity__ProhibitPlayFromZone
+)
 type U_additional_cost = (
     T_additional_cost__Choice
     | T_additional_cost__Cost
@@ -899,6 +918,7 @@ type U_additional_filter = (
     | T_additional_filter__PtComparison
     | T_additional_filter__SharesQuality
 )
+type U_additional_members = T_additional_members__Token
 type U_additional_modifications = (
     T_additional_modifications__AddColor
     | T_additional_modifications__AddCounterOnEnter
@@ -950,7 +970,7 @@ type U_affected_players = (
     T_affected_players__AllPlayers
     | T_affected_players__DefendingPlayer
     | T_affected_players__OpponentsOfSourceController
-    | T_affected_players__ParentObjectTargetController
+    | T_affected_players__ParentObjectTarget
     | T_affected_players__ParentTargetedPlayer
     | T_affected_players__ScopedPlayer
     | T_affected_players__SourceController
@@ -960,6 +980,7 @@ type U_after = T_after__FirstOfTurn | T_after__ThisPhase | T_after__ThisStep
 type U_alt_ability_cost = (
     T_alt_ability_cost__Discard
     | T_alt_ability_cost__KeywordCostOfCastSpell
+    | T_alt_ability_cost__PayEnergy
     | T_alt_ability_cost__PayLife
 )
 type U_alt_cost = T_alt_cost__PayLife
@@ -995,32 +1016,3 @@ type U_attack_destination = (
     T_attack_destination__EachPlayer | T_attack_destination__Player
 )
 type U_attacker = T_attacker__EventSource | T_attacker__Source | T_attacker__Target
-type U_attacker_restriction = (
-    T_attacker_restriction__ParentTarget | T_attacker_restriction__Typed
-)
-type U_attr = (
-    T_attr__BattlefieldEntriesThisTurn
-    | T_attr__CardsDrawnThisTurn
-    | T_attr__GraveyardSize
-    | T_attr__HandSize
-    | T_attr__LifeLost
-    | T_attr__LifeTotal
-    | T_attr__PlayerChosenNumber
-    | T_attr__PlayerCounter
-    | T_attr__SpellsCast
-    | T_attr__ZoneCardCount
-)
-type U_base = (
-    T_base__Discard
-    | T_base__EffectCost
-    | T_base__Exile
-    | T_base__Mana
-    | T_base__OneOf
-    | T_base__PayLife
-    | T_base__Sacrifice
-)
-type U_blocker = T_blocker__Typed
-type U_blockers = T_blockers__Typed
-type U_by = T_by__Typed
-type U_candidate_filter = T_candidate_filter__Typed
-type U_cap = T_cap__OnlyOnceEachTurn

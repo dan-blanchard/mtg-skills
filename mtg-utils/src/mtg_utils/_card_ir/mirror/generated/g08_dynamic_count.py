@@ -23,12 +23,12 @@ from mtg_utils._card_ir.mirror.runtime import (
 )
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.mirror.generated.g02_mayhem import (
+    from mtg_utils._card_ir.mirror.generated.g02_keywordabilityactiva import (
         U_action,
     )
-    from mtg_utils._card_ir.mirror.generated.g03_additional_cost import (
-        S_branches,
+    from mtg_utils._card_ir.mirror.generated.g03_activation_restricti import (
         U_additional_cost,
+        U_additional_members,
         U_additional_modifications,
         U_after,
         U_alt_ability_cost,
@@ -39,39 +39,45 @@ if TYPE_CHECKING:
         U_attachment,
         U_attack_destination,
         U_attacker,
-        U_attacker_restriction,
     )
-    from mtg_utils._card_ir.mirror.generated.g04_card_filter import (
+    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
+        S_branches,
         S_cards,
         S_cast_cost_modifier,
         S_chosen_pile_effect,
+        U_attacker_restriction,
+        U_basis,
         U_card_filter,
+        U_choice_count,
         U_choose_filter,
         U_choose_scope,
         U_chooser,
         U_colors,
+    )
+    from mtg_utils._card_ir.mirror.generated.g05_condition import (
         U_condition,
     )
-    from mtg_utils._card_ir.mirror.generated.g05_conditional_enter_wi import (
+    from mtg_utils._card_ir.mirror.generated.g06_conditional_enter_wi import (
         U_conditional_enter_with_counters,
         U_constraint,
         U_contestant,
         U_copy_modifications,
         U_cost,
     )
-    from mtg_utils._card_ir.mirror.generated.g06_costs import (
+    from mtg_utils._card_ir.mirror.generated.g07_costs import (
         U_count,
         U_countered_spell_zone,
         U_damage_source_filter,
         U_direction,
         U_domain,
     )
-    from mtg_utils._card_ir.mirror.generated.g08_else_ability import (
+    from mtg_utils._card_ir.mirror.generated.g09_else_ability import (
         S_else_ability,
         S_face_down_profile,
         U_enchant_filter,
         U_end_cost,
         U_enter_with_counters,
+        U_enters_blocking,
         U_enters_modified_if,
         U_entry,
         U_excess,
@@ -84,11 +90,14 @@ if TYPE_CHECKING:
         U_grantee,
         U_grants,
         U_graveyard_replacement,
+        U_holder,
         U_host,
+        U_host_restriction,
     )
-    from mtg_utils._card_ir.mirror.generated.g09_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_inner import (
         S_keeper_counter,
         S_lose_effect,
+        S_mana_spend_concession,
         S_modal,
         S_mode_abilities,
         S_modification,
@@ -106,7 +115,7 @@ if TYPE_CHECKING:
         U_max_ticket_cost,
         U_modification,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_modifications import (
+    from mtg_utils._card_ir.mirror.generated.g11_modifications import (
         S_multi_target,
         S_on_decline,
         S_per_choice_effect,
@@ -122,7 +131,7 @@ if TYPE_CHECKING:
         U_permission,
         U_pile_source,
     )
-    from mtg_utils._card_ir.mirror.generated.g11_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_player import (
         S_profile,
         U_player,
         U_player_a,
@@ -134,17 +143,18 @@ if TYPE_CHECKING:
         U_power,
         U_produced,
     )
-    from mtg_utils._card_ir.mirror.generated.g13_qty import (
+    from mtg_utils._card_ir.mirror.generated.g14_qty import (
         U_qty,
-        U_recipient,
-        U_recipient_object_filter,
     )
-    from mtg_utils._card_ir.mirror.generated.g14_recipient_scope import (
+    from mtg_utils._card_ir.mirror.generated.g15_recipient import (
         S_replacement,
         S_replacement_effect,
         S_results,
         S_rider,
         S_scale,
+        S_second_keep,
+        U_recipient,
+        U_recipient_object_filter,
         U_recipient_scope,
         U_redirect_lifetime,
         U_redirect_object_filter,
@@ -156,30 +166,40 @@ if TYPE_CHECKING:
         U_rest_split_top_count,
         U_restriction,
         U_retarget,
+        U_retention,
         U_sacrifice_filter,
         U_scale,
         U_scope,
         U_segment,
         U_selection,
         U_selection_constraint,
-        U_source,
-        U_source_filter,
-        U_source_pool,
-        U_source_rider,
     )
-    from mtg_utils._card_ir.mirror.generated.g15_sources import (
+    from mtg_utils._card_ir.mirror.generated.g16_separator import (
         S_split,
         S_static_abilities,
         S_statics,
         S_sub_ability,
-        S_target,
-        S_target_condition,
+        U_separator,
+        U_source,
+        U_source_filter,
+        U_source_pool,
+        U_source_rider,
         U_sources,
         U_spell_filter,
         U_state,
         U_step,
         U_subject,
         U_tally_mode,
+    )
+    from mtg_utils._card_ir.mirror.generated.g17_target import (
+        S_target,
+        S_target_condition,
+        S_trigger,
+        S_triggers,
+        S_unchosen_pile_effect,
+        S_unless_pay,
+        S_win_effect,
+        S_winner_effect,
         U_target,
         U_target_a,
         U_target_b,
@@ -188,14 +208,6 @@ if TYPE_CHECKING:
         U_target_selection_mode,
         U_top_position,
         U_total_power_cap,
-    )
-    from mtg_utils._card_ir.mirror.generated.g16_toughness import (
-        S_trigger,
-        S_triggers,
-        S_unchosen_pile_effect,
-        S_unless_pay,
-        S_win_effect,
-        S_winner_effect,
         U_toughness,
         U_unless_filter,
         U_until,
@@ -322,9 +334,9 @@ class T_dynamic_count__FilteredTrackedSetSize(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
-class T_dynamic_count__LifeGainedThisTurn(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "LifeGainedThisTurn"
-    player: U_player
+class T_dynamic_count__LifeGained(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "LifeGained"
+    basis: U_basis
 
 
 @dataclass(frozen=True)
@@ -501,6 +513,13 @@ class T_effect__ApplyPerpetual(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_effect__ArrangeLibraryTop(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ArrangeLibraryTop"
+    count: U_count
+    holder: U_holder
+
+
+@dataclass(frozen=True)
 class T_effect__ArrangePlanarDeckTop(TypedMirrorNode):
     _tag: ClassVar[str | None] = "ArrangePlanarDeckTop"
     count: U_count
@@ -665,10 +684,12 @@ class T_effect__ChangeZoneAll(TypedMirrorNode):
     origin: str | None
     target: U_target
     actor: MirrorVariant = MISSING
+    conditional_enter_with_counters: list[U_conditional_enter_with_counters] = MISSING
     enter_tapped: bool = MISSING
     enter_with_counters: list[U_enter_with_counters] = MISSING
     enters_under: str = MISSING
     face_down_profile: S_face_down_profile = MISSING
+    host_restriction: U_host_restriction = MISSING
     library_position: U_library_position = MISSING
     library_shuffle: U_library_shuffle = MISSING
     random_order: bool = MISSING
@@ -757,7 +778,7 @@ class T_effect__ChooseObjectsIntoTrackedSet(TypedMirrorNode):
     filter: U_filter
     max: int | None
     min: int
-    cardinality: MirrorVariant = MISSING
+    cardinality: str | MirrorVariant = MISSING
     eligibility: MirrorVariant = MISSING
 
 
@@ -940,6 +961,7 @@ class T_effect__DamageEachPlayer(TypedMirrorNode):
     _tag: ClassVar[str | None] = "DamageEachPlayer"
     amount: U_amount
     player_filter: U_player_filter
+    damage_source: str = MISSING
 
 
 @dataclass(frozen=True)
@@ -947,7 +969,7 @@ class T_effect__DealDamage(TypedMirrorNode):
     _tag: ClassVar[str | None] = "DealDamage"
     amount: U_amount
     target: U_target
-    damage_source: str = MISSING
+    damage_source: str | MirrorVariant = MISSING
     excess: U_excess = MISSING
 
 
@@ -984,10 +1006,13 @@ class T_effect__Dig(TypedMirrorNode):
     rest_destination: str | None
     reveal: bool
     up_to: bool
+    constraint: U_constraint = MISSING
+    enter_with_counters: list[U_enter_with_counters] = MISSING
     keep_count_expr: U_keep_count_expr = MISSING
     rest_order: str = MISSING
     rest_remainder: str = MISSING
     rest_split_top_count: U_rest_split_top_count = MISSING
+    second_keep: S_second_keep = MISSING
     source: str = MISSING
 
 
@@ -997,6 +1022,7 @@ class T_effect__Discard(TypedMirrorNode):
     count: U_count
     target: U_target
     filter: U_filter = MISSING
+    min_count: int = MISSING
     random: bool = MISSING
     unless_filter: U_unless_filter = MISSING
 
@@ -1251,6 +1277,7 @@ class T_effect__GainActivatedAbilitiesOfTarget(TypedMirrorNode):
     recipient: U_recipient
     scope: str
     target: U_target
+    mana_spend_concession: S_mana_spend_concession = MISSING
 
 
 @dataclass(frozen=True)
@@ -1677,7 +1704,7 @@ class T_effect__RedistributeLifeTotals(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_effect__ReduceNextSpellCost(TypedMirrorNode):
     _tag: ClassVar[str | None] = "ReduceNextSpellCost"
-    amount: int
+    amount: U_amount
     spell_filter: U_spell_filter = MISSING
 
 
@@ -1697,6 +1724,7 @@ class T_effect__RegisterBending(TypedMirrorNode):
 class T_effect__RememberCard(TypedMirrorNode):
     _tag: ClassVar[str | None] = "RememberCard"
     target: U_target
+    retention: U_retention = MISSING
 
 
 @dataclass(frozen=True)
@@ -1734,6 +1762,12 @@ class T_effect__ReproduceEventCounters(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_effect__ReselectAttackTarget(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ReselectAttackTarget"
+    target: U_target
+
+
+@dataclass(frozen=True)
 class T_effect__ReturnAsAura(TypedMirrorNode):
     _tag: ClassVar[str | None] = "ReturnAsAura"
     enchant_filter: U_enchant_filter
@@ -1767,6 +1801,7 @@ class T_effect__RevealHand(TypedMirrorNode):
     reveal: bool
     target: U_target
     cardinality: str = MISSING
+    choice_count: U_choice_count = MISSING
     choice_optional: bool = MISSING
     random: bool = MISSING
 
@@ -1828,7 +1863,7 @@ class T_effect__RuntimeHandled(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_effect__Sacrifice(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Sacrifice"
-    count: U_count
+    count: str | U_count
     target: U_target
     min_count: int = MISSING
 
@@ -1881,6 +1916,9 @@ class T_effect__SeparateIntoPiles(TypedMirrorNode):
     partition_subject: U_partition_subject
     pile_source: U_pile_source
     unchosen_pile_effect: S_unchosen_pile_effect | None
+    pile_chooser: str = MISSING
+    pile_faces: str = MISSING
+    separator: U_separator = MISSING
 
 
 @dataclass(frozen=True)
@@ -1906,6 +1944,12 @@ class T_effect__SetLifeTotal(TypedMirrorNode):
 class T_effect__SetRoomDoorLock(TypedMirrorNode):
     _tag: ClassVar[str | None] = "SetRoomDoorLock"
     op: U_op
+    target: U_target
+
+
+@dataclass(frozen=True)
+class T_effect__SetSchemeInMotion(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "SetSchemeInMotion"
     target: U_target
 
 
@@ -2011,9 +2055,11 @@ class T_effect__Token(TypedMirrorNode):
     tapped: bool
     toughness: U_toughness
     types: list[object]
+    additional_members: list[U_additional_members] = MISSING
     attach_to: U_attach_to = MISSING
     attack_destination: U_attack_destination = MISSING
     enter_with_counters: list[U_enter_with_counters] = MISSING
+    enters_blocking: U_enters_blocking = MISSING
     static_abilities: list[S_static_abilities] = MISSING
     supertypes: list[object] = MISSING
 
@@ -2104,7 +2150,7 @@ type U_dynamic_count = (
     | T_dynamic_count__DistinctColorsAmong
     | T_dynamic_count__EnergyPaidOrLostThisTurn
     | T_dynamic_count__FilteredTrackedSetSize
-    | T_dynamic_count__LifeGainedThisTurn
+    | T_dynamic_count__LifeGained
     | T_dynamic_count__LifeLost
     | T_dynamic_count__ObjectCount
     | T_dynamic_count__ObjectCountDistinct
@@ -2132,6 +2178,7 @@ type U_effect = (
     | T_effect__Amass
     | T_effect__Animate
     | T_effect__ApplyPerpetual
+    | T_effect__ArrangeLibraryTop
     | T_effect__ArrangePlanarDeckTop
     | T_effect__AssembleContraptions
     | T_effect__Attach
@@ -2294,6 +2341,7 @@ type U_effect = (
     | T_effect__RemoveFromCombat
     | T_effect__Renown
     | T_effect__ReproduceEventCounters
+    | T_effect__ReselectAttackTarget
     | T_effect__ReturnAsAura
     | T_effect__Reveal
     | T_effect__RevealChosenNumbers
@@ -2316,6 +2364,7 @@ type U_effect = (
     | T_effect__SetDayNight
     | T_effect__SetLifeTotal
     | T_effect__SetRoomDoorLock
+    | T_effect__SetSchemeInMotion
     | T_effect__SetTapState
     | T_effect__Shuffle
     | T_effect__SkipNextStep

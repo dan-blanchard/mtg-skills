@@ -70,15 +70,9 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 - **A body that becomes a copy other than as it enters** (Taskmaster, Lazav, Silent Hallcreeper, Shuri): the phase triggers are opened by shape; an activated or combat one still gives only what else its line does.
 - **Which attack a later counter reaches: what is owed (ADR-0070's amendment "which attack a later counter reaches").** The arrival use rates pool cards that cannot attack the turn they come with cards that can (the plan: `drafts/plan-arrival-split.md`, counts A, then B and C for priced triggers). `BoostLink` holds no fact for a trigger's price, nor the return link for who attacks: an attack trigger naming its target (`attack_target_filter`) counts no attack of the turn, LOW for Breena, the Demagogue and dethrone.
 
-- **Reworded rows still to make** (`_card_ir/reworded_clauses.py`; `impact/reworded-clauses/`: `say.json`, the tries `t1` to `t4`). Read by
-  phase in other words but refused, each with its reason: Rogues' Gallery (five returns counted full, 3.6 cards), Ghostfire Blade
-  (every equip read at {1}), Suppression Ray (its kept-down figure lost), Titania, Rugged Rumbler (ward written out reads as a
-  counterspell in `counter_control` and `target_redirect`), Exotic Pets (`own_target_spell` with no target), Kami of Jealous Thirst (the
-  discount said of every ability), The Balrog, Durin's Bane (`SacrificedThisTurn` is not in the mirror schema where phase writes it), Say
-  Its Name (one other copy asked, not two), Nine-Lives Familiar and Aegar (a condition lost), Monstrous War-Leech ("as this creature
-  enters" is no trigger, CR 603.6d), Old Fat Spider Can't See Me (said as a granted ability it does not have). Phase drops conditions without a
-  word: "if that creature is equipped", "if it's attacking a battle". The tail under 0.005% of play each is untried.
-- **What the reworded rows show the families** (2026-12-22): a restriction of three kinds reads less mana with a use than two of them (Volshe Tideturner 0.10, Vodalian Arcanist 0.19, LOW);
+- **Clauses our parser has no rule for yet**: the plan `drafts/plan-own-parser.md` beside the measurements (43 rules by phase's
+  source files; `impact/own-parser/rules.tsv` sorts every line), and `data/open_lines.json` and `data/parked_ledger.json` here, which may only shrink.
+- **What a typed clause shows the families** (2026-12-22): a restriction of three kinds reads less mana with a use than two of them (Volshe Tideturner 0.10, Vodalian Arcanist 0.19, LOW);
   mana added at the next main phase is "not in the table" (Conduit of Storms).
 - **Glimpse the Impossible reads one Spawn a cast** (2026-12-22, LOW): the count of cards put into the graveyard is unread (0.76; about 1.14 by hand).
 - **Lord Skitter's Blessing reads one use** (2026-12-22, LOW): the draw family's rule for a conditional trigger (0.41; about 1.5 by hand).
@@ -132,7 +126,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Refusal) read no arrival, so their cut is unread.
 - **The ways to cast: counted, not priced** (2026-12-22; ADR-0070's amendment "the counted inputs of the ways to cast"). `data/ways_to_cast.json` has no reader: the slices that price the ways (less mana first, then more mana) are next, with what their check found (the sweeps' cast turn already moves the mana value; one split made twice; `Optional` + {0} + Gift is a free gift; buyback). The "printed" arrival rows of 6 or more mana are filled partly by cards cast early. Brawl and Commander have no counts.
 - **The ledger of parked clauses: what is left** (2026-12-22; ADR-0070's amendment "a ledger of parked clauses"). Clauses a number
-  prices wait for a typed row or a reworded one (list: `~/mtg/tuner-work/cause-graph/impact/parked-ledger/left-for-typed-rows.md`,
+  prices wait for a rule of our parser (list: `~/mtg/tuner-work/cause-graph/impact/parked-ledger/left-for-typed-rows.md`,
   made before the ledger: it still lists cards with rows). The typed sisters of the "mana of any color" rows (Vizier of the
   Menagerie, Chromatic Orrery) stay open while the parked ones are read.
 
@@ -985,7 +979,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 - **Ways to cast: what the second part left** (ADR-0070's amendment "a card with more ways than two"; modes at a
   cost, escalate and entwine in mana, two kickers, multikicker, squad and overload are built). Left: a cost that gives
-  something up (slice W-D); {C} and {X}; replicate's copies; cleave (reworded rows, G497); overload on a boost, a copy
+  something up (slice W-D); {C} and {X}; replicate's copies; cleave (a rule of our parser); overload on a boost, a copy
   or an animation (no "each" form of phase's: Mizzium Skin, Scale Up, March of Progress); two modes of one cast that
   move the same removal figure (Caught in the Crossfire reads the better); Everflowing Chalice's mana by its counters;
   the limit on modes under a kick (Inscription's kin, Depth Defiler), Monstrous War-Leech. The floor over a card's ways holds in the removal family alone; the refit reads figures
@@ -8226,7 +8220,7 @@ from Open)**
 
 - Shape 1 first: the card you may play from the mill or from exile still has no card number (twelve cards: Hama, Jetsam,
   Bruse Tarl, Kaervek, Saruman of Many Colors, Moonstone among them; `drafts/work-order-misreads-4.md` section 4). Needs a
-  `play` link with a counted share of casts by turn, Flotsam // Jetsam first a reworded row, the "priced or learned, never
+  `play` link with a counted share of casts by turn, Flotsam // Jetsam first a rule of our parser, the "priced or learned, never
   both" test, and Rabble Rousing's (ten creatures) and Cemetery Tampering's (twenty cards in your graveyard) conditions
   read: HIGH beside them (.78 and .94 cards).
 - Any player may lower it: Flailing Manticore, Ogre and Soldier read 0 of yours lost (wrong; CR 602.2):
@@ -8236,7 +8230,7 @@ from Open)**
 - Mobile Fort, Walking Wall, Wall of Wonder ("+3/-1"): their event goes to 0 with the removal link; Sin, Unending
   Cataclysm's moved counters go the same way.
 - Gilded Drake still loses .87 of yours with no body read.
-- Trial of Agony: a reworded row, then a kill of the lesser of two creatures, the other's "can't block" typed. Yarus: a
+- Trial of Agony: a rule of our parser (the opponent chooses), then a kill of the lesser of two creatures, the other's "can't block" typed. Yarus: a
   count of face-down creatures by turn (unsized with a word till then). Corrupted Shapeshifter: the body as the best of
   three. Starving Revenant: the share of cards kept. Walking Bulwark, The Kingpin of Crime, Bill the Pony: toughness less
   power among your creatures by turn. Undercover Operative: the shield counter in the tree. Not Dead After All: a link for
@@ -8331,7 +8325,7 @@ from Open)**
 - **Retribution of the Ancients' sisters pay the same price and keep their number** (the review of `read-tenth-D`): Ion Storm (.518 on limited, in the removal row on all three boards; the one in the played pool, a precon, weight 0), Bolrac-Clan Crusher (.195, limited and Brawl), Korozda Gorgon (.141, Brawl): counters removed from your own creatures as the price. G634 names Retribution alone; opening the three is the coordinator's call.
 - **"Partner with" searches read a sure find** (Rory Williams's search for the one card named Amy Pond, .828): older than this slice, seen now because the investigate is added to it.
 
-Opening a line needs a `data/open_lines.json` row with the `read` hash from `reworded_clauses.reading`.
+Opening a line needs a `data/open_lines.json` row with the `read` hash from `_card_ir/open_lines.reading`.
 - **The card's own end (ADR-0070's amendment "the card's own end and its losses"), left:** (a) Koya's paid exile,
   held until {3}{B} is there. (b) A dies trigger beside a TRIGGERED sacrifice of the card (the Ordeals, Cacophony
   Scamp, Slithermuse, blitz). (c) Carrot Cake's second Rabbit is counted at the cast (`BodyLink` has no own leaving
@@ -8385,7 +8379,7 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
   a learned kind of its own: the owner's), Unexpected Request (the unattach ends its own attach), Ob Nixilis
   Reignited (the emblem's holder: `LifeLink.whose`), Rubble Rouser (a mana ability's "when you do" at its mana's
   uses), Diligent Zookeeper ("for each of its creature types": no count is held), Runescale Stormbrood ("or a Dragon
-  spell": a `misread_abilities` row said "noncreature or Dragon spell").
+  spell": a row since deleted said "noncreature or Dragon spell").
 - **An option chosen as the card enters** (`ChosenLabelIs`: Windcrag Siege and 17 more) is no `option` on its links; its
   figure is right (each option at its full number, decisions 122 and 125). Mark it when `option_readouts` is read.
 - **An activation that asks X energy** (Chthonian Nightmare): what it spends is unread, its energy counted left over.
@@ -8542,6 +8536,6 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
 - **Counts still wanted**: cards of one colour in hand by turn (Force of Will and kin, 5 cards); a creature with its own
   death trigger, how often it leaves; casts from elsewhere than the hand; a pump's creature dying that turn (.21 counted,
   .7 read: Felonious Rage; `impact/pump-dies/`).
-- **Skeletal Swarming's group is named "Each Skeleton" by the parser**: a `misread_abilities` row.
+- **Skeletal Swarming's group is named "Each Skeleton" by the parser**: a rule of our parser.
 - **A card found by its own name behind a price** (Llanowar Sentinel): its link reads, the card's `arrivals` does not.
 

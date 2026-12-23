@@ -6,6 +6,7 @@ from unittest.mock import patch
 from mtg_utils._analysis.bridge_ledger import BRIDGES
 from mtg_utils.build_card_snapshot import (
     LEDGER_SOURCE,
+    LINES_SOURCE,
     PRESET_SOURCE,
     _existing_names,
     _index_by_name,
@@ -265,9 +266,13 @@ def test_main_prune_drops_names_the_scan_no_longer_supplies(tmp_path):
             "mtg_utils.build_card_snapshot._preset_fixture_names",
             return_value=set(),
         ),
-        # So is the bridge ledger's pin list.
+        # So are the bridge ledger's pin list and the parser's work list.
         patch(
             "mtg_utils.build_card_snapshot._bridge_pin_names",
+            return_value=set(),
+        ),
+        patch(
+            "mtg_utils.build_card_snapshot._unread_line_names",
             return_value=set(),
         ),
         patch(
@@ -305,6 +310,10 @@ def test_main_reads_every_bridge_ledger_pin(tmp_path):
             return_value=set(),
         ),
         patch(
+            "mtg_utils.build_card_snapshot._unread_line_names",
+            return_value=set(),
+        ),
+        patch(
             "mtg_utils.build_card_snapshot.build_snapshot",
             side_effect=fake_build_snapshot,
         ),
@@ -332,12 +341,17 @@ def test_scan_test_usage_names_every_source_of_a_card(tmp_path):
             "mtg_utils.build_card_snapshot._bridge_pin_names",
             return_value={"Test Pin"},
         ),
+        patch(
+            "mtg_utils.build_card_snapshot._unread_line_names",
+            return_value={"Test Line"},
+        ),
     ):
         usage = scan_test_usage(tmp_path)
     assert usage == {
         "Test Relic": ("tests/mtg-utils/test_a.py", PRESET_SOURCE),
         "Test Blade": ("tests/mtg-utils/conftest.py",),
         "Test Pin": (LEDGER_SOURCE,),
+        "Test Line": (LINES_SOURCE,),
     }
 
 

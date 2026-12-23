@@ -1,5 +1,9 @@
 ## Wordings that follow a pattern (slice `parser-patterns`; decision 199 d)
 
+**OVERTURNED 2026-12-23 by the owner** (the amendment "our parser reads the line, or nobody does"): the two tables
+of words said otherwise this section describes are deleted. What it says of a card's reading stands as a target for a
+rule; what it says of the tables is history.
+
 Twenty-two cards get rows in `data/reworded_clauses.json` (`_card_ir/reworded_clauses.py`): the clauses phase parked,
 said in words its own parser types, one rewording a pattern. Patterns: "and" joining two instructions said as two
 sentences ("draw a card and blight 1", "... each gain ...", "each have cascade", two costs less to cast, two counters);

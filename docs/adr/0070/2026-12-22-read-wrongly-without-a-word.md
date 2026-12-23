@@ -1,5 +1,9 @@
 ## Read wrongly without a word (slice forge-misreads, 2026-12-22)
 
+**OVERTURNED 2026-12-23 by the owner** (the amendment "our parser reads the line, or nobody does"): the two tables
+of words said otherwise this section describes are deleted. What it says of a card's reading stands as a target for a
+rule; what it says of the tables is history.
+
 A line we read wrongly counts as READ and teaches the refit a wrong worth. 61 limited cards were found so by hand from their
 oracle text; read again on `a49638d82`, 18 are right now. This slice mends 18 more (25 are left): by SHAPE where one mend
 serves every card that has it, and by the ability's own words where phase dropped or misread a clause.

@@ -29,7 +29,7 @@ from mtg_utils._http import cache_root, urllib_get
 # specifically rather than the package's general identity.
 _USER_AGENT = "mtg-skills/_phase"
 
-PHASE_TAG: str = "v0.133.0"  # rewritten by `bump-phase-pin` (ADR-0049)
+PHASE_TAG: str = "v0.148.0"  # rewritten by `bump-phase-pin` (ADR-0049)
 PHASE_REPO = "https://github.com/phase-rs/phase"
 
 # Since v0.32.0 releases ship no server tarball; instead a small manifest
