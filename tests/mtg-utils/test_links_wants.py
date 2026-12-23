@@ -13,7 +13,7 @@ from mtg_utils.testkit import test_card
 SRC = Path(w.__file__).parents[2]
 TABLE = SRC / "data" / "fit_kinds.json"
 #: sha256 of data/fit_kinds.json, written by hand (its ``written_by``)
-TABLE_SHA256 = "9b310d715e893b8b2bb7c44fdf7a1a6ab8345c72ceff008c94163078c2ab806e"
+TABLE_SHA256 = "0ee09062808e61abb3325c7c3cfba131c8a030e0a2ee25b7dc841ee0fc795bf1"
 
 
 def stands_in(name):
@@ -36,7 +36,7 @@ def stands_in(name):
         ("Outlaws' Merriment", "a creature kind", "Human", "supply"),
         ("Thraben Inspector", "artifacts", "", "supply"),
         ("Terrapact Intimidator", "artifacts", "", "supply"),
-        ("Óin the Brave", "artifacts", "", "want"),
+        ("Óin the Brave", "artifacts", "enduring story", "want"),
         ("Hand That Feeds", "graveyard counted", "cards", "want"),
         ("Gnarlwood Dryad", "graveyard counted", "cards", "want"),
         ("Huskburster Swarm", "graveyard counted", "creature cards", "want"),
@@ -53,13 +53,10 @@ def stands_in(name):
         ("Young Wolf", "sacrifice a creature", "", "supply"),
         ("Vengeful Bloodwitch", "its own death", "", "want"),
         ("Feign Death", "its own death", "", "supply"),
-        ("Badgermole Cub", "its own death", "", "supply"),
         ("Fireball", "mana for X", "", "want"),
         ("Starfighter Pilot", "tapped creatures", "", "want"),
         ("Monastery Swiftspear", "noncreature spells", "", "want"),
-        ("Lord Skitter's Blessing", "equipped or enchanted", "", "want"),
-        ("Dead Weight", "equipped or enchanted", "", "supply"),
-        ("Unable to Scream", "equipped or enchanted", "", "supply"),
+        ("Lord Skitter's Blessing", "equipped or enchanted", "one attached", "want"),
         ("Alpharael, Stonechosen", "the same legendary twice", "*", "want"),
         ("Alpharael, Stonechosen", "the same legendary twice", "*", "supply"),
         # mills its own library as it enters and as it dies
@@ -81,7 +78,7 @@ def stands_in(name):
         # draws by tapping a Wizard of yours
         ("Azami, Lady of Scrolls", "tapped creatures", "", "supply"),
         # an Equipment
-        ("Bonehoard", "equipped or enchanted", "", "supply"),
+        ("Bonehoard", "equipped or enchanted", "one attached", "supply"),
     ],
 )
 def test_a_card_stands_in_the_list(name, kind, listed, role):
@@ -111,8 +108,6 @@ def test_a_card_stands_in_the_list(name, kind, listed, role):
         # a copy of an ability is a copy of no spell
         ("Mirror-Shield Hoplite", "instants and sorceries", "want"),
         # an Aura that locks or removes
-        ("Pacifism", "equipped or enchanted", "supply"),
-        ("Sheltered by Ghosts", "equipped or enchanted", "supply"),
         # its own bearer's colour
         ("Ray of Frost", "equipped or enchanted", "want"),
         # the life goes to the exiled creature's controller
@@ -181,7 +176,7 @@ def test_a_creature_that_brings_itself_back_is_not_used_from_the_graveyard():
     wants = w.card_want_links(wolf)
     assert (w.DIES, w.ITSELF) in {(x.event, x.about) for x in wants}
     assert w.RETURNS not in {x.form for x in wants}
-    assert w.COMES_BACK not in {x.thing for x in w.card_supply_links(wolf)}
+    assert w.WORKS_THERE not in {x.thing for x in w.card_supply_links(wolf)}
 
 
 def test_a_land_stands_in_no_list():
@@ -214,9 +209,30 @@ def test_a_changeling_supplies_every_type():
     )
 
 
+#: phase's own type words the table names and the module hands on
+HANDED_THINGS = {
+    "Food",
+    "Treasure",
+    "Lander",
+    "Saga",
+    "Adventure",
+    "Clue",
+    "Role",
+    "Mount",
+    "Lesson",
+    "Room",
+    "Enchantment",
+    "Assassin",
+    "Mercenary",
+    "Pirate",
+    "Rogue",
+    "Warlock",
+}
+
+
 def test_every_row_of_the_table_names_what_the_module_knows():
     table = w.fit_kinds()
-    assert len({k["kind"] for k in table["kinds"]}) == 15
+    assert len({k["kind"] for k in table["kinds"]}) == 38
     literals = {
         node.value
         for node in ast.walk(ast.parse(Path(w.__file__).read_text(encoding="utf-8")))
@@ -224,6 +240,8 @@ def test_every_row_of_the_table_names_what_the_module_knows():
     }
     # the events ``reads.trigger_def_event`` spells and the module hands on
     handed_on = {"attacks", "deals_damage", "discarded", "becomes_target"}
+    handed_on |= {"fullyunlock", "turnfaceup", "becomes_blocked"}
+    handed_on |= {"tapsformana"}  # a tap of your artifact token for mana
     for kind in table["kinds"]:
         assert kind["supplies"]
         for row in kind["wants"]:
@@ -232,7 +250,7 @@ def test_every_row_of_the_table_names_what_the_module_knows():
             assert set(row["events"]) <= literals | handed_on
         for row in kind["supplies"]:
             assert row["how"] in w.HOWS
-            assert set(row.get("things", ())) <= literals | {"Food", "Treasure"}
+            assert set(row.get("things", ())) <= literals | HANDED_THINGS
 
 
 def test_the_table_is_pinned():
@@ -296,3 +314,479 @@ def test_nothing_reads_the_wants():
         if _reads_the_wants(path, path.read_text(encoding="utf-8"))
     }
     assert readers <= {"pairs.py"}
+
+
+#: The corrections of the lists (the amendment "the lists corrected, and twenty-three
+#: kinds more"), each on a card a lazy reading gets wrong: in, or not in.
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "listed", "role", "held"),
+    [
+        ("Bandit's Talent", "graveyard counted", "cards", "supply", False),
+        ("Bonebind Orator", "sacrifice a creature", "", "supply", True),
+        (
+            "Hearth Elemental // Stoke Genius",
+            "graveyard counted",
+            "cards",
+            "want",
+            False,
+        ),
+        (
+            "Hearth Elemental // Stoke Genius",
+            "graveyard counted",
+            "cards with an Adventure",
+            "want",
+            True,
+        ),
+        (
+            "Callous Sell-Sword // Burn Together",
+            "graveyard counted",
+            "cards with an Adventure",
+            "supply",
+            True,
+        ),
+        (
+            "Callous Sell-Sword // Burn Together",
+            "sacrifice a creature",
+            "",
+            "want",
+            True,
+        ),
+        (
+            "Sheltered by Ghosts",
+            "equipped or enchanted",
+            "one attached",
+            "supply",
+            False,
+        ),
+        ("Pacifism", "equipped or enchanted", "one attached", "supply", False),
+        ("Ledger Shredder", "graveyard counted", "cards", "supply", True),
+        ("Topiary Panther", "graveyard counted", "creature cards", "supply", True),
+        ("Burglar Rat", "graveyard counted", "cards", "supply", False),
+        ("Ruin-Lurker Bat", "graveyard counted", "cards", "want", True),
+        ("Tainted Indulgence", "graveyard counted", "cards", "want", True),
+        ("Caustic Exhale", "a creature kind", "Dragon", "want", True),
+        ("Yip Yip!", "a creature kind", "Ally", "want", True),
+        ("Veteran Cathar", "a creature kind", "Human", "want", True),
+        ("True-Faith Censer", "a creature kind", "Human", "want", True),
+        ("Temperamental Oozewagg", "creatures there", "", "want", False),
+        ("Tetsuko Umezawa, Fugitive", "creatures there", "", "want", False),
+        ("Laughing Jasper Flint", "creatures there", "", "want", False),
+        ("Beza, the Bounding Spring", "creatures there", "", "want", False),
+        ("Practiced Offense", "creatures there", "", "want", True),
+        ("Practiced Offense", "go wide", "", "want", True),
+        ("Contagion Engine", "creatures there", "", "want", False),
+        ("Rooftop Nuisance", "instants and sorceries", "", "want", False),
+        ("Rooftop Nuisance", "instants and sorceries", "", "supply", True),
+        ("Ertha Jo, Frontier Mentor", "instants and sorceries", "", "want", False),
+        ("Thalia, Guardian of Thraben", "noncreature spells", "", "want", False),
+        ("Paradise Druid", "tapped creatures", "", "want", False),
+        ("Anafenza, the Foremost", "tapped creatures", "", "want", True),
+        ("Survey Mechan", "life gained", "", "supply", True),
+        ("Case of the Uneaten Feast", "life gained", "", "want", True),
+        ("Fell Stinger", "sacrifice a creature", "", "want", True),
+        ("Famished Worldsire", "sacrifice a creature", "", "want", False),
+        ("Sheoldred, Whispering One", "sacrifice a creature", "", "want", False),
+        ("Galactic Wayfarer", "mana for X", "", "supply", True),
+        ("Skittering Surveyor", "mana for X", "", "supply", False),
+        ("Masked Bandits", "mana for X", "", "supply", False),
+        # lands that "have {T}: Add one mana of any color": the land drop's own mana
+        ("Wrenn and Realmbreaker", "mana for X", "", "supply", False),
+        ("Dead Weight", "equipped or enchanted", "Aura", "supply", True),
+        ("Dead Weight", "equipped or enchanted", "Equipment", "supply", False),
+        ("Tanglespan Lookout", "equipped or enchanted", "Aura", "want", True),
+        ("Óin the Brave", "artifacts", "", "want", False),
+    ],
+)
+def test_a_corrected_list(name, kind, listed, role, held):
+    assert ((kind, listed, role) in stands_in(name)) is held
+
+
+ANY_CREATURE = "any creature, by an instant or sorcery"
+MANA_SPENT = "mana spent on a spell"
+
+
+#: The twenty-three kinds more: in on a side, or not in.
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "listed", "role", "held"),
+    [
+        ("Emrakul's Messenger", "cards drawn", "", "want", True),
+        ("Force Away", "cards drawn", "", "supply", True),
+        ("Faerie Mastermind", "cards drawn", "", "want", False),
+        ("Llanowar Elves", "creature spells", "", "supply", True),
+        ("Murder", "creature spells", "", "supply", False),
+        ("Raise the Alarm", "tokens", "", "supply", True),
+        ("Llanowar Elves", "tokens", "", "supply", False),
+        ("Force Away", "big creatures", "", "want", True),
+        ("Trumpeting Carnosaur", "big creatures", "", "supply", True),
+        ("Llanowar Elves", "big creatures", "", "supply", False),
+        ("Hardened Scales", "+1/+1 counters", "", "want", True),
+        ("Trap Essence", "+1/+1 counters", "", "supply", True),
+        ("Down, Down to Goblin-town", "+1/+1 counters", "", "want", False),
+        ("Healer's Hawk", "a keyword", "Flying", "supply", True),
+        ("Llanowar Elves", "a keyword", "Flying", "supply", False),
+        ("Tanglespan Lookout", "enchantments", "", "supply", False),
+        ("Dead Weight", "enchantments", "", "supply", True),
+        ("Hopeless Nightmare", "bargain", "", "supply", True),
+        ("Murder", "bargain", "", "supply", False),
+        ("Take Out the Trash", "crimes", "", "supply", True),
+        ("District Guide", "crimes", "", "supply", False),
+        ("Throw from the Saddle", "Mounts", "Mount", "want", True),
+        ("Patchwork Banner", "Mounts", "Mount", "supply", False),
+        ("Gran-Gran", "Lessons", "", "want", True),
+        ("Hellspur Brute", "outlaws", "Outlaw", "want", True),
+        ("Gastal Raider", "outlaws", "Outlaw", "supply", True),
+        ("Llanowar Elves", "outlaws", "Outlaw", "supply", False),
+        ("Force Away", "cards discarded", "", "supply", True),
+        ("Burglar Rat", "cards discarded", "", "supply", False),
+        ("Emberheart Challenger", "targeted by you", "", "want", True),
+        ("Pawpatch Recruit", "targeted by you", "", "want", False),
+        ("Essence Scatter", "targeted by you", "", "supply", False),
+        ("Akroan Crusader", "targeted by you", "by a spell", "want", True),
+        ("Snakeskin Veil", "targeted by you", "by a spell", "supply", True),
+        ("Dog Walker", "face-down", "", "supply", True),
+        ("Paranormal Analyst", "face-down", "", "want", True),
+        ("Llanowar Elves", "face-down", "", "supply", False),
+        ("Bill the Pony", "Foods", "Food", "want", True),
+        ("Courier of Comestibles", "Foods", "Food", "supply", True),
+        ("Cyclops Superconductor", "multicoloured", "", "supply", True),
+        ("Eldrazi Repurposer", "multicoloured", "", "supply", False),
+        ("Brazen Dwarf", "dice", "", "want", True),
+        ("Barbarian Class", "dice", "", "want", True),
+        ("Undead Sprinter", "cards leave your graveyard", "", "supply", True),
+        ("Practiced Scrollsmith", "cards leave your graveyard", "", "supply", True),
+        ("Llanowar Elves", "cards leave your graveyard", "", "supply", False),
+        ("Blazing Bomb", "mana spent on a spell", "noncreature", "want", True),
+        ("Deem Inferior", "mana spent on a spell", "noncreature", "supply", True),
+        ("Smoky Lounge // Misty Salon", "rooms and eerie", "", "want", True),
+        ("Eldrazi Repurposer", "graveyard counted", "cards", "supply", False),
+        # an end, a rider and a target read anew (G680 and the names read in turn)
+        ("Horobi, Death's Wail", "targeted by you", "", "want", False),
+        ("Aim High", "targeted by you", "", "supply", True),
+        ("Enter the Enigma", "targeted by you", "", "supply", True),
+        ("Spontaneous Mutation", "targeted by you", "", "supply", False),
+        ("Inkling Mascot", "targeted by you", ANY_CREATURE, "want", True),
+        ("Inkling Mascot", "targeted by you", "by a spell", "want", False),
+        ("Murder", "targeted by you", ANY_CREATURE, "supply", True),
+        ("Essence Scatter", "targeted by you", ANY_CREATURE, "supply", False),
+        ("Cooped Up", "crimes", "", "supply", True),
+        ("Blade of the Swarm", "crimes", "", "supply", False),
+        ("Embereth Veteran", "graveyard counted", "cards", "supply", True),
+        ("Resonating Lute", "instants and sorceries", "", "want", True),
+        ("Magmablood Archaic", MANA_SPENT, "instants and sorceries", "want", False),
+        # a Siege's back is cast (CR 310.12b)
+        (
+            "Invasion of Lorwyn // Winnowing Forces",
+            "creature spells",
+            "",
+            "supply",
+            True,
+        ),
+    ],
+)
+def test_a_list_of_the_kinds_that_joined(name, kind, listed, role, held):
+    assert ((kind, listed, role) in stands_in(name)) is held
+
+
+# One card a mend: (name, kind, list, role, stands there).
+@pytest.mark.parametrize(
+    ("name", "kind", "listed", "role", "there"),
+    [
+        # a pump only helps: no crime; "target opponent sacrifices" is one (CR 700.13)
+        ("Turn Inside Out", "crimes", "", "supply", False),
+        ("Devour Flesh", "crimes", "", "supply", True),
+        ("Hunted Bonebrute", "crimes", "", "supply", True),
+        # a found card is no target
+        (
+            "Borough Backup",
+            "targeted by you",
+            "any creature, by an instant or sorcery",
+            "supply",
+            False,
+        ),
+        # a Role attached, a fighter of yours, a token's source are targets
+        ("Witch's Mark", "targeted by you", "by a spell", "supply", True),
+        ("Savage Punch", "targeted by you", "by a spell", "supply", True),
+        ("Self-Reflection", "targeted by you", "by a spell", "supply", True),
+        # as much mana as it asks
+        ("Mardu Devotee", "mana for X", "", "supply", False),
+        ("Temporal Cleansing", "a keyword", "Convoke", "supply", True),
+        ("Badgermole", "its own death", "", "supply", False),
+        # the split's other pile is buried from the library, not taken out of it
+        ("Codecracker Hound", "graveyard counted", "cards", "supply", True),
+        ("Codecracker Hound", "cards leave your graveyard", "", "supply", False),
+        ("Buried Alive", "graveyard counted", "creature cards", "supply", True),
+        ("Fortress Kin-Guard", "go wide", "", "supply", True),
+        ("Gravedig", "tokens", "", "supply", True),
+        ("Warbeast of Gorgoroth", "big creatures", "", "want", True),
+        ("Titans' Vanguard", "multicoloured", "", "want", False),
+        ("Bloodtithe Harvester", "tokens", "", "want", False),
+        ("Illicit Masquerade", "+1/+1 counters", "", "want", False),
+        ("Forced Fruition", "cards drawn", "", "supply", False),
+        ("Run Over", "Mounts", "Mount", "want", True),
+        ("Dragonstorm Globe", "a creature kind", "Dragon", "want", True),
+        ("Cache Grab", "a creature kind", "Squirrel", "want", True),
+        ("Spell Stutter", "a creature kind", "Faerie", "want", True),
+        ("Moonlight Hunt", "a creature kind", "Wolf", "want", True),
+        ("Turtle Van", "a creature kind", "Turtle", "want", True),
+        ("Pugnacious Hammerskull", "a creature kind", "Dinosaur", "want", True),
+        ("Fearless Swashbuckler", "a creature kind", "Pirate", "want", True),
+        (
+            "Saheeli's Lattice // Mastercraft Raptor",
+            "a creature kind",
+            "Dinosaur",
+            "want",
+            True,
+        ),
+        ("Tattered Ratter", "a creature kind", "Rat", "want", True),
+    ],
+)
+def test_the_lists_after_a_second_reading(name, kind, listed, role, there):
+    assert ((kind, listed, role) in stands_in(name)) is there
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "listed", "role", "there"),
+    [
+        ("Witch's Mark", "equipped or enchanted", "one attached", "supply", True),
+        ("Monstrous Rage", "equipped or enchanted", "one attached", "supply", True),
+        ("Spiteful Hexmage", "equipped or enchanted", "one attached", "supply", True),
+        ("Diminisher Witch", "equipped or enchanted", "one attached", "supply", False),
+        ("Witch's Mark", "equipped or enchanted", "Aura", "supply", True),
+        ("Monstrous Rage", "equipped or enchanted", "Aura", "supply", True),
+        ("Spiteful Hexmage", "equipped or enchanted", "Aura", "supply", True),
+        ("Diminisher Witch", "equipped or enchanted", "Aura", "supply", False),
+        ("Dáin Ironfoot", "equipped or enchanted", "Equipment", "supply", True),
+        (
+            "Iron Hills Blacksmith",
+            "equipped or enchanted",
+            "one attached",
+            "supply",
+            True,
+        ),
+        ("Dead Weight", "equipped or enchanted", "one attached", "supply", False),
+        ("Unable to Scream", "equipped or enchanted", "one attached", "supply", False),
+        ("Dead Weight", "equipped or enchanted", "Aura", "supply", True),
+        ("Watery Grasp", "tap your creatures: convoke", "", "want", False),
+        ("Waterbending Lesson", "tap your creatures: convoke", "", "want", False),
+        ("Valor's Flagship", "tap your creatures: convoke", "", "want", False),
+        ("Krumar Initiate", "mana for X", "", "want", True),
+        ("Halo Forager", "mana for X", "", "want", True),
+        ("Crashing Wave", "mana for X", "", "want", True),
+        ("Sphere of Safety", "mana for X", "", "want", False),
+        ("Mayhem Patrol", "its own death", "", "want", True),
+        ("Caldaia Strongarm", "its own death", "", "want", True),
+        ("Llanowar Elves", "its own death", "", "want", False),
+        ("Shire Shirriff", "tokens", "", "want", True),
+        ("Hardened Tactician", "tokens", "", "want", True),
+        ("Diminisher Witch", "tokens", "", "want", False),
+        ("Final Vengeance", "enchantments", "", "want", True),
+        ("Popular Egotist", "enchantments", "", "want", True),
+        ("Diminisher Witch", "enchantments", "", "want", False),
+        ("Kishla Skimmer", "cards leave your graveyard", "", "want", True),
+        ("Along the Crooked Way", "cards leave your graveyard", "", "want", True),
+        ("Dreadhound", "cards leave your graveyard", "", "want", False),
+        ("Hermitic Herbalist", "Lessons", "", "want", True),
+        ("Sparring Dummy", "Lessons", "", "want", True),
+        ("Serpent of the Pass", "Lessons", "", "want", True),
+        ("Master Piandao", "Lessons", "", "want", False),
+        ("Molten Note", "go wide", "", "want", True),
+        ("Unswerving Sloth", "go wide", "", "want", True),
+        ("Nature's Will", "go wide", "", "want", False),
+        ("Deep Analysis", "crimes", "", "supply", False),
+        ("Mathemagics", "crimes", "", "supply", False),
+        ("Sign in Blood", "crimes", "", "supply", True),
+        ("Take for a Ride", "crimes", "", "want", True),
+        ("Ragamuffin Raptor", "Foods", "Food", "want", False),
+        # each event of a trigger that names several; a base power of nothing is no gift
+        ("Dreadhound", "graveyard counted", "creature cards", "want", True),
+        ("Syr Konrad, the Grim", "graveyard counted", "creature cards", "want", True),
+        ("Metamorphic Blast", "crimes", "", "supply", True),
+        ("Metamorphic Blast", "targeted by you", "", "supply", False),
+    ],
+)
+def test_the_lists_after_a_blind_check(name, kind, listed, role, there):
+    assert ((kind, listed, role) in stands_in(name)) is there
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "listed", "role", "there"),
+    [
+        # mana spent over a turn (CR 700.14), and spells of mana value 6 or more
+        ("Bakersbane Duo", "mana spent on a spell", "any mv:GE:4", "want", True),
+        ("Roughshod Duo", "mana spent on a spell", "any mv:GE:4", "want", True),
+        (
+            "Imoti, Celebrant of Bounty",
+            "mana spent on a spell",
+            "any spell",
+            "want",
+            True,
+        ),
+        ("Llanowar Elves", "mana spent on a spell", "any spell", "want", False),
+        # big creatures: attacked with, the greatest power, "power 4 or greater"
+        ("Jolene, Plundering Pugilist", "big creatures", "", "want", True),
+        ("Éomer of the Riddermark", "big creatures", "", "want", True),
+        ("Ent's Fury", "big creatures", "", "want", True),
+        ("Grizzly Bears", "big creatures", "", "want", False),
+        # a modified creature (CR 700.9) is a want of counters and of attachments
+        ("Temperamental Oozewagg", "+1/+1 counters", "", "want", True),
+        (
+            "Temperamental Oozewagg",
+            "equipped or enchanted",
+            "one attached",
+            "want",
+            True,
+        ),
+        ("Signature Slam", "equipped or enchanted", "one attached", "want", True),
+        ("Murder", "equipped or enchanted", "one attached", "want", False),
+        # mana that may only be spent on a kind of spell
+        ("Oaken Siren", "artifacts", "", "want", True),
+        ("Creeping Peeper", "enchantments", "", "want", True),
+        ("Creeping Peeper", "face-down", "", "want", True),
+        ("Llanowar Elves", "artifacts", "", "want", False),
+        # tokens sacrificed, made, made more of, populated
+        ("Mirkwood Bats", "tokens", "", "want", True),
+        ("Rosie Cotton of South Lane", "tokens", "", "want", True),
+        ("Peregrin Took", "tokens", "", "want", True),
+        ("Growing Ranks", "tokens", "", "want", True),
+        ("Raise the Alarm", "tokens", "", "want", False),
+        # saddling a Mount
+        ("Canyon Vaulter", "Mounts", "Mount", "want", True),
+        ("Deathless Pilot", "Mounts", "Mount", "want", True),
+        ("Grizzly Bears", "Mounts", "Mount", "want", False),
+        ("Tin Street Gossip", "face-down", "", "want", True),
+        ("Yenna, Redtooth Regent", "enchantments", "", "want", True),
+        # a replacement of your life gain or your draw
+        ("Knight of Dawn's Light", "life gained", "", "want", True),
+        ("Leyline of Hope", "life gained", "", "want", True),
+        ("Blood Scrivener", "cards drawn", "", "want", True),
+        ("Quantum Riddler", "cards drawn", "", "want", True),
+        ("Murder", "cards drawn", "", "want", False),
+        # leaving the battlefield for your good is its own death too
+        ("Zoo Escapees", "its own death", "", "want", True),
+        ("Featherbrained Filcher", "its own death", "", "want", True),
+        ("Thought-Knot Seer", "its own death", "", "want", False),
+        ("Perigee Beckoner", "its own death", "", "want", False),
+        # a land found for the hand or the top is no extra mana
+        ("Old Thrush", "mana for X", "", "supply", False),
+        ("Compass Gnome", "mana for X", "", "supply", False),
+        ("Troop of Ponies", "mana for X", "", "supply", True),
+        ("Utopia Sprawl", "equipped or enchanted", "one attached", "supply", False),
+        ("Spreading Seas", "equipped or enchanted", "one attached", "supply", False),
+        # what an opponent gets or makes is no supply of yours
+        ("Unidentified Hovership", "face-down", "", "supply", False),
+        ("Fear of Impostors", "go wide", "", "supply", False),
+        ("Unwanted Remake", "sacrifice a creature", "", "supply", False),
+        # cast from exile is a cast; a target player's loot is yours
+        ("Party Thrasher", "noncreature spells", "", "want", True),
+        ("Ironheart, Clever Champion", "noncreature spells", "", "want", True),
+        ("Depth Defiler", "cards discarded", "", "supply", True),
+    ],
+)
+def test_the_lists_after_a_second_blind_check(name, kind, listed, role, there):
+    assert ((kind, listed, role) in stands_in(name)) is there
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "listed", "role", "there"),
+    [
+        # a cost that taps yours
+        ("Sunshot Militia", "artifacts", "", "want", True),
+        ("Sunshot Militia", "tap your creatures: convoke", "", "want", False),
+        ("Smuggler's Copter", "tap your creatures: convoke", "", "want", False),
+        # an artifact of yours targeted or copied, and no creature would do
+        ("Nobody", "artifacts", "", "want", True),
+        ("Donatello, Gadget Master", "artifacts", "", "want", True),
+        ("Scrollshift", "artifacts", "", "want", False),
+        ("Scrollshift", "enchantments", "", "want", False),
+        ("Get Out", "enchantments", "", "want", False),
+        # what you count sets the price, or a keyword's number
+        ("Swallowed by Leviathan", "graveyard counted", "cards", "want", True),
+        ("Protect the Negotiators", "go wide", "", "want", True),
+        ("Sun Warriors", "go wide", "", "want", True),
+        ("Mana Leak", "go wide", "", "want", False),
+        # an attack with several
+        ("Meddling Youths", "go wide", "", "want", True),
+        ("Seasoned Consultant", "creatures there", "", "want", True),
+        ("Raging Goblin", "go wide", "", "want", False),
+        # +1/+1 counters asked for, not those of what you destroy
+        ("Revelation of Power", "+1/+1 counters", "", "want", True),
+        ("Ray Fillet, Man Ray", "+1/+1 counters", "", "want", True),
+        ("Demon Wall", "+1/+1 counters", "", "want", True),
+        ("The Ooze", "+1/+1 counters", "", "want", True),
+        ("Obstinate Gargoyle", "+1/+1 counters", "", "want", True),
+        ("Lethal Throwdown", "equipped or enchanted", "one attached", "want", True),
+        ("Bring Low", "+1/+1 counters", "", "want", False),
+        # dice
+        ("Pixie Guide", "dice", "", "want", True),
+        ("Murder", "dice", "", "want", False),
+        # a permanent's leaving for your good
+        ("Gollum, Patient Plotter", "its own death", "", "want", True),
+        ("Momo, Playful Pet", "its own death", "", "want", True),
+        ("Fear of Abduction", "its own death", "", "want", False),
+        # big creatures, rooms, tokens
+        ("Triumphant Chomp", "big creatures", "", "want", True),
+        ("Wild Slash", "big creatures", "", "want", False),
+        ("Ghostly Keybearer", "rooms and eerie", "", "want", True),
+        ("The Mechanist, Aerial Artisan", "tokens", "", "want", True),
+        ("Zurgo, Thunder's Decree", "tokens", "", "want", False),
+    ],
+)
+def test_the_lists_after_a_sweep_of_what_they_leave_out(
+    name, kind, listed, role, there
+):
+    assert ((kind, listed, role) in stands_in(name)) is there
+
+
+#: Every kind on both its sides, in and out: the rows no other table held.
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "listed", "role", "there"),
+    [
+        ("Summon: Fenrir", "creature spells", "", "want", True),
+        ("Monastery Swiftspear", "creature spells", "", "want", False),
+        # a boost that places no counter
+        ("Fake Your Own Death", "+1/+1 counters", "", "supply", False),
+        # it asks for fliers; a flier that asks for nothing
+        ("Empyrean Eagle", "a keyword", "Flying", "want", True),
+        ("Serra Angel", "a keyword", "Flying", "want", False),
+        ("Temporal Cleansing", "tap your creatures: convoke", "", "want", True),
+        ("Frog Butler", "tap your creatures: convoke", "", "supply", True),
+        ("Banishing Light", "tap your creatures: convoke", "", "supply", False),
+        # it commits one and asks for none
+        ("Murder", "crimes", "", "want", False),
+        ("Bulwark Ox", "Mounts", "Mount", "supply", True),
+        ("Firebending Lesson", "Lessons", "", "supply", True),
+        ("Lightning Strike", "Lessons", "", "supply", False),
+        ("Torch the Tower", "bargain", "", "want", True),
+        # it sacrifices a creature, no bargain
+        ("Witch's Oven", "bargain", "", "want", False),
+        # an outlaw itself that asks for crimes
+        ("Nimble Brigand", "outlaws", "Outlaw", "want", False),
+        ("Fiery Temper", "cards discarded", "", "want", True),
+        # it discards one and gains nothing by the discard's being one
+        ("Raffine's Informant", "cards discarded", "", "want", False),
+        ("Cryptic Coat", "face-down", "", "want", False),
+        # tokens of another kind
+        ("Young Pyromancer", "Foods", "Food", "supply", False),
+        ("Grand Ball Guest", "two permanents a turn", "", "want", True),
+        ("Young Pyromancer", "two permanents a turn", "", "want", False),
+        ("Frog Butler", "two permanents a turn", "", "supply", True),
+        ("Tolarian Terror", "two permanents a turn", "", "supply", False),
+        ("Mage Tower Referee", "multicoloured", "", "want", True),
+        ("Swarming Goblins", "dice", "", "supply", True),
+        # it asks for dice and rolls none
+        ("Pixie Guide", "dice", "", "supply", False),
+        ("Banishing Light", "rooms and eerie", "", "want", False),
+        ("Ticket Booth // Tunnel of Hate", "rooms and eerie", "", "supply", True),
+        ("Murder", "rooms and eerie", "", "supply", False),
+        # mana value 2, and the list asks for 3
+        ("Frog Butler", "mana spent on a spell", "any mv:GE:3", "supply", False),
+    ],
+)
+def test_every_kind_on_both_its_sides(name, kind, listed, role, there):
+    assert ((kind, listed, role) in stands_in(name)) is there

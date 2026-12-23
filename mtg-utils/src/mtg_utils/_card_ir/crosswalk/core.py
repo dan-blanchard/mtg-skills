@@ -640,6 +640,8 @@ class ConceptTree:
     # stax residues, …) — those lanes strip reminder parens and re-run the
     # EXACT live constants; every structural lane stays a typed read.
     oracle: str = ""
+    # A Case's "To solve" (phase's own typed ``solve_condition``): no unit holds it.
+    solve_condition: object = None
     # ADR-0039 W8 (deepening-start-minimal, the b16 precedent): the CR 100.2a
     # deck copy-limit relaxation ("A deck can have any number of cards named
     # X" / "up to N cards named X" — Relentless Rats, Hare Apparent, Seven
@@ -779,6 +781,9 @@ class ConceptTree:
     # each [text] you control"); "Goblin offering" → ``("Offering",
     # ("Goblin",))``. ``card_keywords`` keeps only the name.
     card_keyword_types: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    # A keyword whose number is counted ("firebending X, where X is ..."): phase's
+    # own typed quantity.
+    card_keyword_quantities: tuple[tuple[str, object], ...] = ()
     # Each printed keyword whose parameter is a fixed number, as ``(keyword,
     # N)`` in ``root.keywords`` order: "Firebending 2" → ``("Firebending",
     # 2)`` (CR 702.189a: "add N {R}"); "Crew 3" → ``("Crew", 3)`` (CR 702.122a:
@@ -1926,6 +1931,11 @@ def _enchant_unread(oracle: object) -> bool:
     )
 
 
+def _typed_or_none(value: object) -> TypedMirrorNode | None:
+    """A typed node, ``None`` where phase leaves the field out."""
+    return value if isinstance(value, TypedMirrorNode) else None
+
+
 def build_concept_tree(
     root: TypedMirrorNode, *, name: str = "", oracle_id: str = ""
 ) -> ConceptTree:
@@ -2023,6 +2033,7 @@ def build_concept_tree(
     card_keyword_types: list[tuple[str, tuple[str, ...]]] = []
     card_keyword_amounts: list[tuple[str, int]] = []
     card_ward_costs: list[object] = []
+    card_keyword_quantities: list[tuple[str, object]] = []
     card_protections: list[tuple[str, object]] = []
     kw_list = kws_root if isinstance(kws_root, list) else []
     kw_keys = [kw.key for kw in kw_list if isinstance(kw, MirrorVariant)]
@@ -2039,6 +2050,8 @@ def build_concept_tree(
         if isinstance(kw, MirrorVariant) and kw.key in _QUALITY_KEYWORDS:
             card_protections.append((name, kw.inner))
         card_keywords.append(name)
+        if isinstance(kw, MirrorVariant) and tag_of(kw.inner) == "Ref":
+            card_keyword_quantities.append((name, kw.inner))
         if (
             isinstance(kw, MirrorVariant)
             and tag_of(kw.inner) == "Fixed"
@@ -2329,6 +2342,7 @@ def build_concept_tree(
         card_types=card_types,
         card_subtypes=card_subtypes,
         card_supertypes=card_supertypes,
+        solve_condition=_typed_or_none(getattr(root, "solve_condition", None)),
         cmc=cmc,
         power=power,
         toughness=toughness,
@@ -2353,6 +2367,7 @@ def build_concept_tree(
         card_alt_costs=tuple(card_alt_costs),
         card_keywords=tuple(card_keywords),
         card_keyword_types=tuple(card_keyword_types),
+        card_keyword_quantities=tuple(card_keyword_quantities),
         card_keyword_amounts=tuple(card_keyword_amounts),
         card_ward_costs=tuple(card_ward_costs),
         card_protections=tuple(card_protections),

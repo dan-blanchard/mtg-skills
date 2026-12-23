@@ -306,6 +306,8 @@ _READ_WITHOUT_A_LINK = frozenset(
         "R3.2",
         # an attached line's kind of bearer: read by id (``boost_impact``)
         "FM.2",
+        # "the chosen type": read by id (``boost_impact.CHOSEN_ROW``)
+        "CN.1",
     },
 )
 
