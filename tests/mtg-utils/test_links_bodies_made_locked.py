@@ -303,4 +303,7 @@ def test_incubating_twice_is_two_bodies():
 def test_incubating_x_times_is_a_counted_number():
     card = testkit.test_card("Progenitor Exarch")
     got = mb.made_bodies(card, BOARDS["limited"])
-    assert (got.value, got.left) == (0.0, (mb.COUNTED,))
+    # packet bodies-1: X incubators of 3 by the mana that turn (1.4 to 2.6), a 3/3 a
+    # turn later each: 12.98 by hand, the shared X reading a quarter above it (HIGH)
+    assert got.left == ()
+    assert 14.5 < got.value < 17.8

@@ -114,8 +114,9 @@ def test_a_tokens_body_is_no_second_effect_beside_a_pump():
 @pytest.mark.parametrize(
     ("name", "open_"),
     [
-        ("Miming Slime", True),
-        ("Dance of the Tumbleweeds", True),
+        # repinned (packet bodies-1): X as the board counts it on the turn it is made
+        ("Dance of the Tumbleweeds", False),
+        ("Severance Priest", True),
         ("Resolute Reinforcements", False),
     ],
 )

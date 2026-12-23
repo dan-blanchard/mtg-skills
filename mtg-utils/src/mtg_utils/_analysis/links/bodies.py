@@ -181,10 +181,14 @@ class BodyLink:
     #: a chapter at the Saga's arrival (held, as the backlog's question).
     chapter: int = 0
     read_ahead: bool = False
-    #: Never set: ``bodies`` reads no trigger on the card's own leaving apart,
-    #: and such a token maker counts at the cast (``impact.on_its_leaving``
-    #: reads the field every link family carries).
+    #: A trigger on the card's own leaving (``deaths.event_facts``' ``own_death``):
+    #: its tokens come on the turn the card leaves, in the games it does
+    #: (``impact.on_its_leaving``, ``impact.leave_turns``), as every other family
+    #: reads one.
     own_death: bool = False
+    #: Its trigger waits for the card to attack WHILE SADDLED (CR 702.171b), on the
+    #: counted share of a Mount's attacks (``token_counts.saddled_share``).
+    saddled: bool = False
     #: What the instruction that makes the tokens is subject to, the terms
     #: record's at its key (:func:`_record_facts`), each as the other families
     #: carry it: a condition gates it, every one the controller's own, one the
@@ -234,7 +238,7 @@ class BodyLink:
     hosted: int | None = None
     spends: tuple[tuple[str, int], ...] = ()
     #: What a number that is not printed counts, and how many tokens each
-    #: (:func:`_number_by`: ``how_many``'s and ``having``'s keys, an ``{X}`` paid
+    #: (:func:`number_by`: ``how_many``'s and ``having``'s keys, an ``{X}`` paid
     #: ``how_many.PAID_X``), ``""`` where nothing names it; what the condition of the
     #: tokens asks, as (the kind, at least how many, others than the card)
     #: (:func:`_gate_asks`), ``None`` for one no file could answer; the price its
@@ -569,7 +573,7 @@ def links_of(
                 "opponents",
             ) and _held_once_a_round(tree, unit, node, count_asks)
             fixed = has_fixed_count(node, "count")
-            counts, times = ("", 1) if fixed else _number_by(node, tree.name)
+            counts, times = ("", 1) if fixed else number_by(node, tree.name)
             conditional = bool(facts["conditional"])
             price = boosts.price_of(unit, node) if conditional else ""
             gated, on_turns = (
@@ -612,6 +616,9 @@ def links_of(
                     else str(event.get("use_kind", ""))
                 ),
                 graveyard=bool(event.get("graveyard", False)),
+                own_death=bool(event.get("own_death", False)),
+                saddled="IsSaddled"
+                in filter_predicates(getattr(unit.node, "valid_card", None)),
                 chapter=cast("int", event.get("chapter", 0)),
                 count_asks=count_asks,
                 read_ahead="ReadAhead" in tree.card_keywords,
@@ -641,7 +648,7 @@ def _own_copies(qty: object, name: str) -> bool:
     )
 
 
-def _number_by(node: object, name: str) -> tuple[str, int]:
+def number_by(node: object, name: str) -> tuple[str, int]:
     """(what a maker's counted number counts, how many times each): an ``{X}`` its
     cost asks (CR 107.3), each opponent, or what ``boosts._count_key`` names."""
     amount, times = getattr(node, "count", None), 1
@@ -788,6 +795,8 @@ REMOVES_OR_COUNTERS: frozenset[str] = frozenset(
     | set(COUNTER_EFFECTS)
 )
 
+#: The delivery of a trigger on a permanent entering the battlefield.
+ENTERS = "triggered:enters"
 #: The delivery of a trigger on a permanent leaving the battlefield.
 _LEAVES = "triggered:leaves"
 
@@ -833,6 +842,13 @@ class MadeBodyLink:
     #: each one of it is; ``""`` where N is printed or nothing names the count.
     counts: str = ""
     count_times: int = 1
+    #: What a counted number of bodies counts (:attr:`count` is ``None``): the ``{X}``
+    #: paid (``how_many.PAID_X``), ``""`` where nothing names it.
+    number_by: str = ""
+    #: Its trigger watches the card itself beside others narrower than it ("this
+    #: creature or another creature you control with power 4 or greater dies"), or as
+    #: one that enters: the card's own death, or arrival, fires it too.
+    itself_too: bool = False
     #: The instruction sits in a delayed trigger the use creates ("When it dies
     #: this turn, manifest dread": ``reads.effect_is_delayed``).
     delayed: bool = False
@@ -882,6 +898,9 @@ class MadeBodyLink:
     #: The power plus toughness of the creature token its attack makes (Den of the
     #: Bugbear), 0 for none.
     brings: int = 0
+    #: The +1/+1 counters it puts on itself as it attacks (Raging Ravine), 0 for none:
+    #: they stay on it, so its k-th attack is k of them larger (CR 122.1a).
+    grows: int = 0
     #: The ability exiles a land card from your graveyard at each use (Hostile
     #: Desert): the k-th use asks k of them there.
     buried: bool = False
@@ -988,8 +1007,19 @@ def made_body_links(
                     if has_fixed_count(node, "count")
                     else None
                 )
-            if x_spell and delivery == "spell":
+            by_x = x_spell and delivery == "spell"
+            if by_x:
                 count = None
+                # "then put X +1/+1 counters on each of those creatures"
+                counts = next(
+                    (
+                        number_by(other, "")[0]
+                        for _c, other in instructions(unit.effects)
+                        if tag_of(other) == "PutCounterAll"
+                        and tag_of(getattr(other, "target", None)) == "TrackedSet"
+                    ),
+                    "",
+                )
             out.append(
                 MadeBodyLink(
                     card=tree.name,
@@ -997,6 +1027,7 @@ def made_body_links(
                     option=option_of(tree, unit, node=node),
                     counts=counts,
                     count_times=times,
+                    number_by=how_many.PAID_X if by_x else "",
                     kind=kind,
                     count=count,
                     counters=counters,
@@ -1056,7 +1087,12 @@ def _use(
     )
     # one shared walk, as the tap and lock links take it
     (used,) = boosts._with_use_facts(tree, unit, [link])  # noqa: SLF001
-    return replace(used, back_face=back_face)
+    event = (
+        boosts._event_facts(tree, unit)  # noqa: SLF001
+        if unit.origin == "trigger"
+        else {}
+    )
+    return replace(used, back_face=back_face, **event)
 
 
 def unit_use(
@@ -1065,6 +1101,42 @@ def unit_use(
     """The use facts of the instruction ``node`` of a front face's unit, for a body's
     own reading (``animated``'s Vehicle woken another way)."""
     return _use(tree, index, unit, _record_facts(tree, unit, node), back_face=False)
+
+
+def _is_x(amount: object) -> bool:
+    """Whether an amount is the ``{X}`` a cost asks (CR 107.3)."""
+    if tag_of(amount) == "Quantity":
+        amount = getattr(amount, "value", None)
+    qty = getattr(amount, "qty", amount)
+    return tag_of(qty) == "CostXPaid" or (
+        tag_of(qty) == "Variable" and getattr(qty, "name", "") == "X"
+    )
+
+
+def _counters_by(node: object) -> tuple[str, int]:
+    """(what an amass's or incubate's counted N counts, how many times each): an
+    ``{X}`` paid, the mana value of the spell its trigger names, "that many" of an
+    event (one, a floor), or what :func:`number_by` names."""
+    amount = getattr(node, "count", None)
+    qty = getattr(amount, "qty", None)
+    if _is_x(amount):
+        return how_many.PAID_X, 1
+    if tag_of(qty) == "EventContextAmount":
+        return how_many.SOME, 1
+    if (
+        tag_of(qty) == "ObjectManaValue"
+        and tag_of(getattr(qty, "scope", None)) == "EventSource"
+    ):
+        return how_many.VALUE + how_many.SPELL, 1
+    return _counted_by(node)
+
+
+def _watches_itself(unit: AbilityUnit) -> bool:
+    """Whether a trigger's watched object is the card itself or another."""
+    watched = getattr(unit.node, "valid_card", None)
+    return tag_of(watched) == "Or" and any(
+        tag_of(arm) == "SelfRef" for arm in list_field(watched, "filters")
+    )
 
 
 def _own_power(node: object) -> bool:
@@ -1233,6 +1305,7 @@ def _animated_bodies(
             fly = FLIES[0]
         gate = _lands_gate(unit) if enters and not own else 0
         brings = _token_it_brings(mods) if itself else 0
+        grows = _counters_as_it_attacks(mods) if itself else 0
         out.append(
             MadeBodyLink(
                 card=tree.name,
@@ -1261,12 +1334,14 @@ def _animated_bodies(
                 lasts=lasts,
                 itself=bool(itself),
                 brings=brings,
+                grows=grows,
                 buried=bool(itself) and _asks_a_buried_land(unit),
                 body_effects=()
                 if attached
                 else (
                     *(f"GenericEffect/{tag_of(mod)}" for mod in mods),
                     *(("Token",) if brings else ()),
+                    *(("PutCounter/size",) if grows else ()),
                 ),
                 use=_use(tree, index, unit, facts, back_face=back_face),
             )
@@ -1305,6 +1380,20 @@ def _asks_a_buried_land(unit: AbilityUnit) -> bool:
         and getattr(node, "zone", None) == "Graveyard"
         and "Land" in _type_filters(node)
         for node in iter_typed_nodes(getattr(unit.node, "cost", None))
+    )
+
+
+def _counters_as_it_attacks(mods: Sequence[object]) -> int:
+    """The +1/+1 counters a trigger handed to it puts on it whenever it attacks."""
+    given = (getattr(m, "trigger", None) for m in mods if tag_of(m) == "GrantTrigger")
+    return sum(
+        fixed_count(getattr(node, "count", None)) or 0
+        for trigger in given
+        if getattr(trigger, "mode", None) == "Attacks"
+        for node in iter_typed_nodes(trigger)
+        if tag_of(node) == "PutCounter"
+        and getattr(node, "counter_type", None) == "P1P1"
+        and tag_of(getattr(node, "target", None)) == "SelfRef"
     )
 
 
@@ -1352,8 +1441,10 @@ def _counted_bodies(
         # "Incubate 2 twice" is two bodies; "3 X times" a counted number
         repeat = effect_wrapper_field(unit.node, node, "repeat_for")
         incubators = 1 if repeat is None or tag != "Incubate" else _fixed_repeat(repeat)
-        incubated = tag == "Incubate" and fixed is None
-        counts, times = _counted_by(node) if incubated else ("", 1)
+        counted = not token and fixed is None
+        counts, times = _counters_by(node) if counted else ("", 1)
+        use = _use(tree, index, unit, facts, back_face=back_face)
+        named = getattr(node, "count", None) if token else getattr(repeat, "qty", None)
         out.append(
             MadeBodyLink(
                 card=tree.name,
@@ -1361,6 +1452,9 @@ def _counted_bodies(
                 option=option_of(tree, unit, node=node),
                 counts=counts,
                 count_times=times,
+                number_by=how_many.PAID_X if _is_x(named) else "",
+                itself_too=_watches_itself(unit)
+                and (use.delivery == ENTERS or bool(use.watched and use.rate_event)),
                 kind=PLAYER_TOKEN if token else COUNTED_BODY_TAGS[tag],
                 count=fixed if token else incubators,
                 counters=0 if token else fixed,
@@ -1383,7 +1477,7 @@ def _counted_bodies(
                 cast_elsewhere=bool(facts["cast_elsewhere"]),
                 opponent_decides=bool(facts["opponent_decides"]),
                 branch=tuple(facts["branch"]),
-                use=_use(tree, index, unit, facts, back_face=back_face),
+                use=use,
             )
         )
     return out

@@ -4446,13 +4446,17 @@ def on_its_leaving(
     )
 
 
-def own_end(card: dict, link: DrawLink | LifeLink | ManaLink, board: Board) -> float:
+def own_end(
+    card: dict, link: DrawLink | LifeLink | ManaLink | BodyLink, board: Board
+) -> float:
     """The share of the copies cast that an activated ability of ``link``'s face
     sacrifices as its cost (key ``ends``), as often as the cost is read; no more often
     than the removal it buys finds something to take, where it buys one."""
     from mtg_utils._analysis.links import noncreature_impact as nc
 
-    key = f"{link.ability.partition('|')[0]}|ends"
+    # (a body link carries its face and no ability of its own)
+    face = getattr(link, "ability", "") or link.card
+    key = f"{face.partition('|')[0]}|ends"
     mine = [one for one in card_leave_links(card) if one.ability == key]
     cast = cast_by(printed_value(card), board, stays_as(card))
     ended = max(
@@ -4478,7 +4482,9 @@ def own_end(card: dict, link: DrawLink | LifeLink | ManaLink, board: Board) -> f
     return min(1.0, ended / cast) if cast else 0.0
 
 
-def as_it_ends(card: dict, link: DrawLink | LifeLink | ManaLink, board: Board) -> Board:
+def as_it_ends(
+    card: dict, link: DrawLink | LifeLink | ManaLink | BodyLink, board: Board
+) -> Board:
     """``board`` for a link on the card's own leaving: it goes off when the card
     sacrifices itself too (CR 700.4, 701.21a; ``Board.ends_itself``)."""
     if not link.own_death or link.delivery.startswith("granted:"):
@@ -4924,23 +4930,21 @@ def bodies(card: dict, board: Board) -> float:
     """How many creature tokens of yours the card is expected to make over a
     game (``links.bodies``): each one more creature of yours that can die. A
     count that is X or counted off the board is taken as one. An ability of a
-    permanent that works only from the graveyard makes its tokens once, in the
-    share of games in which the card leaves play (:func:`on_its_leaving`, as
-    the other numbers read it). A trigger on the card's own combat goes off at
-    the measured combat rate (:meth:`Board.combat_rate`), as in the other
-    numbers, by each of its routes at its weight (:func:`wait_routes`). A
-    step trigger of every player's turn (or each opponent's) goes off on each
-    of them, the arrival round less the step its cast has passed
-    (:func:`step_turns`, :func:`passed_step_share`: the owner's G46), save
-    one held at once a round (``BodyLink.once_a_round``); a Saga's later
-    chapter on its chapter's turn, in the games that reach it
-    (:func:`at_chapter`), a read-ahead Saga's held at its arrival. A cost in
-    a supply the board measures bounds a repeating maker's uses
-    (:func:`paced`, the owner's COST ruling). A token that waits for an X its
-    caster pays ("If X is 5 or more" —
-    ``BodyLink.x_needed``) comes with the cast of the card paid that much
-    more (the coordinator's G100: "the cast turn the X needs, as the removal
-    number reads the same words": a timed sweep's X read on the arrival at
+    permanent that works only from the graveyard, and a trigger on the card's own
+    leaving, makes its tokens once, on the turn the card leaves play in the games it
+    does (:func:`on_its_leaving`, :func:`leave_turns`, as the other numbers read it). A
+    trigger on the card's own combat goes off at the measured combat rate
+    (:meth:`Board.combat_rate`), as in the other numbers, by each of its routes at its
+    weight (:func:`wait_routes`). A step trigger of every player's turn (or each
+    opponent's) goes off on each of them, the arrival round less the step its cast has
+    passed (:func:`step_turns`, :func:`passed_step_share`: the owner's G46), save one
+    held at once a round (``BodyLink.once_a_round``); a Saga's later chapter on its
+    chapter's turn, in the games that reach it (:func:`at_chapter`), a read-ahead Saga's
+    held at its arrival. A cost in a supply the board measures bounds a repeating
+    maker's uses (:func:`paced`, the owner's COST ruling). A token that waits for an X
+    its caster pays ("If X is 5 or more" — ``BodyLink.x_needed``) comes with the cast of
+    the card paid that much more (the coordinator's G100: "the cast turn the X needs, as
+    the removal number reads the same words": a timed sweep's X read on the arrival at
     the mana value plus X, ``cast_turn.sweep_cast_turn``).
 
     What the instruction that makes the tokens is subject to (the link's
@@ -5095,6 +5099,7 @@ def _body_routes(
     mana_value = token_counts.cast_for(card, body)
     stays = stays_as(card)
     held = token_counts.holds(card, body, board)
+    often = token_counts.saddled_share(body)
     later = token_counts.later_event(card, body) is not None
     if held is not None:
         word = body.unpriced if body.hosted is not None else ()
@@ -5103,11 +5108,12 @@ def _body_routes(
     def on_its_turns(
         uses: Sequence[tuple[int, float]],
     ) -> tuple[tuple[int, float], ...]:
-        return tuple((t, n if held is None else n * held(t)) for t, n in uses)
+        return tuple((t, n * often * (1 if held is None else held(t))) for t, n in uses)
 
     def made(read: BodyLink) -> float:
         if on_its_leaving(read, stays):
-            left = on_its_turns(leave_turns(mana_value, board, stays))
+            ends = as_it_ends(card, read, board)
+            left = on_its_turns(leave_turns(mana_value, ends, stays))
             return sum(share for _turn, share in left) * _mean_price(left, price)
         wait, arrival_share = sick_wait(read, board)
         # a link read as it is repeats only with no word on it; one that

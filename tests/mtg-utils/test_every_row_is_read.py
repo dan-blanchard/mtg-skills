@@ -21,7 +21,6 @@ OLDER = frozenset(
         ("Dancing Sword", "triggers"),
         ("Discerning Financier", "abilities"),
         ("Emrakul, the World Anew", "abilities"),
-        ("Fall of Cair Andros", "triggers"),
         ("Gideon of the Trials", "abilities"),
         ("Gríma Wormtongue", "abilities"),
         ("Holy Frazzle-Cannon", "triggers"),

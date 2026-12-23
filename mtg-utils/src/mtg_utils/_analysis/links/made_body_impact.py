@@ -66,9 +66,15 @@ from mtg_utils._analysis.links.bodies import (
     MadeBodyLink,
     card_made_body_links,
 )
-from mtg_utils._analysis.links.boost_impact import is_named
+from mtg_utils._analysis.links.boost_impact import event_uses, is_named
+from mtg_utils._analysis.links.boosts import NO_ROW
 from mtg_utils._analysis.links.creature_body import card_body
-from mtg_utils._analysis.links.impact import printed_value, stays_as
+from mtg_utils._analysis.links.impact import (
+    arrival_profiles,
+    leave_turns,
+    printed_value,
+    stays_as,
+)
 from mtg_utils._analysis.links.life_impact import (
     chance,
     held_back,
@@ -204,6 +210,49 @@ def size(card: dict, link: MadeBodyLink) -> int | None:
     return link.base + put + put
 
 
+def x_on(
+    card: dict, link: MadeBodyLink, board: Board, turn: int
+) -> tuple[tuple[int, float], ...]:
+    """The ``{X}`` paid on own turn ``turn`` (``how_many.x_paid``): an ability's own,
+    past the mana of a land that taps for it (CR 107.5), else the card's."""
+    used = cast("BoostLink", link.use)
+    if link.delivery == "activated":
+        symbols = used.x
+        taps = used.ability.endswith("tap") and "Land" in str(card.get("type_line"))
+        other = (used.mana_in or 0) + (ITS_OWN_MANA if taps else 0)
+    else:
+        symbols, other = str(card.get("mana_cost") or "").count("{X}"), card["cmc"]
+    return how_many.x_paid(other, symbols, board, turn) if symbols else ()
+
+
+def made_on(
+    card: dict, link: MadeBodyLink, board: Board, turn: int
+) -> tuple[tuple[float, int, float], ...]:
+    """(bodies, their size, share) of a use on own turn ``turn``: a counted N each
+    level its own size; an X that counts the bodies and their counters both, one X."""
+    whole = size(card, link)
+    if link.number_by:
+        one = whole or 0
+        return tuple(
+            (n, one + (n + n if link.counts == link.number_by else 0), share)
+            for n, share in x_on(card, link, board, turn)
+        )
+    many = link.count or 0
+    if whole:
+        return ((many, whole, 1.0),)
+    base = link.base or 0
+    return tuple(
+        (many, base + n + n, share) for n, share in levels(card, link, board, turn)
+    )
+
+
+def _many(card: dict, link: MadeBodyLink, board: Board, turn: int) -> float:
+    """The mean number of bodies a use on own turn ``turn`` makes."""
+    if not link.number_by:
+        return link.count or 0
+    return sum(n * share for n, _size, share in made_on(card, link, board, turn))
+
+
 def levels(
     card: dict, link: MadeBodyLink, board: Board, turn: int
 ) -> tuple[tuple[int, float], ...]:
@@ -212,7 +261,14 @@ def levels(
     and of the kind; ``()`` where nothing answers."""
     if not link.counts or link.base is None:
         return ()
+    if link.counts == how_many.PAID_X:
+        return x_on(card, link, board, turn)
     used = link.use
+    if link.counts.startswith(how_many.VALUE):
+        mean = how_many.amount_on(
+            link.counts, cast("LifeLink", used), card, board, turn
+        )
+        return bp.split_levels(mean or 0)
     stands = not (link.own_death or link.graveyard or used is None or used.from_hand)
     out = stands and stays_as(card) == "creature" and not cast("Any", used).cast
     itself = False
@@ -240,7 +296,7 @@ def zero_word(card: dict, link: MadeBodyLink, board: Board) -> str:
         return NO_NEW_BODY
     if link.delayed:
         return LATER
-    if link.count is None or (
+    if (link.count is None and not link.number_by) or (
         not size(card, link) and not _answered(card, link, board)
     ):
         return COUNTED
@@ -265,12 +321,59 @@ def use_profile(
         return _past_the_gate(card, link.lands_gate, board), False
     if at_arrival(link) or link.use is None:
         return _with_what_it_asks(card, link, board, arrival_rows(card, board)), True
+    if _event_counted(link):
+        profile = _at_its_event(card, link.use, board)
+        return _with_its_own(card, link, board, profile), False
     read = reading(cast("LifeLink", _use_of(link)), card, board)
     profile = uses(read, printed_value(card), board, stays_as(card))
+    profile = _with_its_own(card, link, board, profile)
     return (
         _with_what_it_asks(card, link, board, profile),
         not read.repeatable or bool(held_back(read, board)),
     )
+
+
+def _with_its_own(
+    card: dict,
+    link: MadeBodyLink,
+    board: Board,
+    profile: tuple[tuple[int, float], ...],
+) -> tuple[tuple[int, float], ...]:
+    """``profile`` with the use the card's own arrival, or its own death, is beside
+    the others' (``MadeBodyLink.itself_too``)."""
+    if not link.itself_too:
+        return profile
+    both = dict(profile)
+    for turn, share in (
+        arrival_rows(card, board)
+        if link.delivery == bl.ENTERS
+        else leave_turns(printed_value(card), board, stays_as(card))
+    ):
+        both[turn] = both.get(turn, 0.0) + share
+    return tuple(sorted(both.items()))
+
+
+def _event_counted(link: MadeBodyLink) -> bool:
+    """Whether a file counts how often its repeating trigger's event happens."""
+    use = cast("BoostLink", link.use)
+    return use.repeatable and use.event_row not in ("", NO_ROW)
+
+
+def _at_its_event(
+    card: dict, use: BoostLink, board: Board
+) -> tuple[tuple[int, float], ...]:
+    """The uses by own turn of a trigger whose event a file counts
+    (``boost_impact.event_uses``): each round the card is out, your own turn's from the
+    turn after it arrives (what you cast before it, it did not see)."""
+    out: dict[int, float] = {}
+    for cast_on, weights in arrival_profiles(
+        printed_value(card), board, stays_as(card)
+    ):
+        for turn, weight in weights:
+            own, after = event_uses(use, board, turn, stacks=True)
+            seen = after + (own if turn > cast_on else 0.0)
+            out[turn] = out.get(turn, 0.0) + weight * seen
+    return tuple(sorted(out.items()))
 
 
 def _use_of(link: MadeBodyLink) -> BoostLink:
@@ -357,6 +460,8 @@ def _bodies_worth(card: dict, link: MadeBodyLink, board: Board) -> float:
         kind = kind_at(link, whole or 0)
         # a token its attack makes stands from that turn on
         token = kind_at(link, link.brings) if link.brings else ""
+        if link.grows:
+            return held * chance(cast("LifeLink", link)) * _grown(card, link, board)
 
         return (
             held
@@ -369,23 +474,36 @@ def _bodies_worth(card: dict, link: MadeBodyLink, board: Board) -> float:
         )
     worth = 0.0
     for turn, q in profile:
-        # a counted N: each level its own size, a body of 0/0 nothing (CR 704.5f)
-        sizes = (
-            [(whole, 1.0)]
-            if whole
-            else [
-                ((link.base or 0) + n + n, share)
-                for n, share in levels(card, link, board, turn)
-            ]
-        )
+        # a body of 0/0 is nothing (CR 704.5f)
         worth += (
             q
             * _reached(turn, lag, board)
             * sum(
-                share * stock(kind_at(link, s), turn + lag) for s, share in sizes if s
+                n * share * stock(kind_at(link, s), turn + lag)
+                for n, s, share in made_on(card, link, board, turn)
+                if s
             )
         )
-    return (link.count or 0) * chance(cast("LifeLink", link)) * worth
+    return chance(cast("LifeLink", link)) * worth
+
+
+def _grown(card: dict, link: MadeBodyLink, board: Board) -> float:
+    """The rents of a body that puts counters on itself as it attacks, each use at its
+    size with its own counters, put before blocks (CR 508.3a), and those of the uses
+    before (``MadeBodyLink.grows``)."""
+    profile, _once = use_profile(card, link, board)
+    seen = sum(share for _turn, share in arrival_rows(card, board))
+    whole, done, total = size(card, link) or 0, 0.0, 0.0
+    for turn, q in profile:
+        total += q * sum(
+            share
+            * bp.rent(
+                "yours", kind_at(link, whole + (link.grows + link.grows) * n), turn
+            )
+            for n, share in bp.split_levels(1 + done)
+        )
+        done += q / seen if seen else 0
+    return total
 
 
 def _army(card: dict, links: Sequence[MadeBodyLink], board: Board) -> tuple[float, ...]:
@@ -400,7 +518,6 @@ def _army(card: dict, links: Sequence[MadeBodyLink], board: Board) -> tuple[floa
         if zero_word(card, link, board) or not seen:
             out.append(0.0)
             continue
-        step = size(card, link) or 0
         share = chance(cast("LifeLink", link))
         profile, once = use_profile(card, link, board)
 
@@ -409,19 +526,28 @@ def _army(card: dict, links: Sequence[MadeBodyLink], board: Board) -> tuple[floa
 
         gained = 0.0
         for uses_of in [profile] if once else [(use,) for use in profile]:
-            happens = min(1.0, share * sum(q for _turn, q in uses_of) / seen)
+            many = sum(q for _turn, q in uses_of)
+            happens = min(1.0, share * many / seen)
+            # how large a step each use is: a printed N, or its levels that turn
+            steps = [
+                (turn, q, s, part)
+                for turn, q in uses_of
+                for _n, s, part in made_on(card, link, board, turn)
+            ]
             after: dict[int, float] = {}
             for at, weight in held.items():
                 gained += (
                     weight
                     * share
                     * sum(
-                        q * (worth(at + step, turn) - worth(at, turn))
-                        for turn, q in uses_of
+                        q * part * (worth(at + s, turn) - worth(at, turn))
+                        for turn, q, s, part in steps
                     )
                 )
                 after[at] = after.get(at, 0.0) + weight * (1 - happens)
-                after[at + step] = after.get(at + step, 0.0) + weight * happens
+                for _turn, q, s, part in steps if many else ():
+                    now = weight * happens * q * part / many
+                    after[at + s] = after.get(at + s, 0.0) + now
             held = after
         out.append(gained)
     return tuple(out)
@@ -464,10 +590,12 @@ def asked_mana(card: dict, link: MadeBodyLink, board: Board) -> float:
     profile, _once = use_profile(card, link, board)
     return (
         mana
-        * (link.count or 0)
         * chance(cast("LifeLink", link))
         * sum(
-            q * _reached(turn, lag, board) * tapped_price_on(turn + lag, "use")
+            q
+            * _many(card, link, board, turn)
+            * _reached(turn, lag, board)
+            * tapped_price_on(turn + lag, "use")
             for turn, q in profile
         )
     )

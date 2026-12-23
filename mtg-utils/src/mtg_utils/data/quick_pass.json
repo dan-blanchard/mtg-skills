@@ -2354,7 +2354,7 @@
    },
    "status": "quick pass",
    "direction": "high",
-   "why": "a creature token made on a turn is worth the rents of a card's body of its size, keywords and evasion over its own stay, at the turns and chances the count gives its uses. High: a 1/1 reads the small band, whose bodies are mostly 2/2; a token that can't block keeps its whole rent; several tokens at once each at a lone body's rent: high",
+   "why": "a creature token made on a turn is worth the rents of a card's body of its size, keywords and evasion over its own stay, at the turns and chances the count gives its uses. High: a 1/1 reads the small band, whose bodies are mostly 2/2; a token that can't block, or can block only creatures with flying, keeps its whole rent (as a card's own body does); several tokens at once each at a lone body's rent: high",
    "decision": "G576, 74, 75, 88",
    "example": "Resolute Reinforcements"
   },
@@ -3580,6 +3580,88 @@
    "why": "G1: 'if you would gain life, you gain that much life plus 1 (twice that much) instead' (Knight of Dawn's Light, Cleric Class, The Wind Crystal): on each turn it is out, the counted share of turns the average deck gains life, times what it adds to a gain of ONE (how_many.SOME); a condition of its own (Phial of Galadriel) at the one condition value. LOW for a doubler and in a deck of life gain",
    "decision": "74, 75, 80, 227; G690",
    "example": "Knight of Dawn's Light"
+  },
+  {
+   "id": "R2T.S1",
+   "word": "token_body_impact.COUNTED_SIZE",
+   "family": "token body",
+   "formula": "a token's counted size: what the board counts on the turn it is made",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'an X/X token, where X is the number of lands you control' (Dance of the Tumbleweeds): the count every family asks (how_many, having) on the turn the token is made, that size for as long as it stays; a size of 0 is no token. The greatest TOUGHNESS among your creatures is read by the greatest power (no file holds it: LOW), creatures that died at once by one creature's power (LOW), the unlocked doors among your Rooms by the Rooms (LOW, a Room can have two), an {X} by the mana that turn less the rest of the cost (HIGH). Counters the same ability puts on the 0/0 it makes are its size",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Dance of the Tumbleweeds"
+  },
+  {
+   "id": "R2T.G1",
+   "word": "token_body_impact.SOME_SIZE",
+   "family": "token body",
+   "formula": "G1: a size nobody counts is ONE",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "the counters on the card that makes the token (Unwilling Vessel's as it dies, Gutter Grime's, those Ambitious Augmenter leaves behind), and a kind of permanent no file of the board counts: a 1/1, the least the text makes a token of. LOW in a deck built for it",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Unwilling Vessel"
+  },
+  {
+   "id": "R2T.G9",
+   "word": "token_body_impact.PRICED",
+   "family": "token body",
+   "formula": "G9: the use at the condition value for a price its trigger asks first",
+   "lift": null,
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'you may pay {1}. If you do, create ...' (Death-Priest of Myrkul, Kavaron Harrier, Krenko, Goblinslide): each firing the count gives, at the one condition value for the price; the mana itself is not charged, as no token maker's is (HIGH); a price beside an uncounted condition is one firing in all",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Death-Priest of Myrkul"
+  },
+  {
+   "id": "R2T.S2",
+   "word": "token_body_impact.SADDLED",
+   "family": "token body",
+   "formula": "having",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a Mount's 'whenever this creature attacks while saddled, create ...': the attacks at the counted share made while saddled (data/turn_counts.json, .608, as row B8.3); the creatures tapped to saddle it are a cost it does not count (HIGH)",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Bridled Bighorn"
+  },
+  {
+   "id": "R2T.S3",
+   "word": "token_body_impact.GROWS",
+   "family": "token body",
+   "formula": "a token's own counters, each kept",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a token whose own trigger puts +1/+1 counters on it (Zabu's landfall, Ka-Zar of the Savage Land): from the turn after it is made, a land's entering at the counted land drops, any other event at its row's count, its body raised by all it has by then; the land played on the turn it is made is not counted (LOW)",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Ka-Zar of the Savage Land"
   }
  ]
 }

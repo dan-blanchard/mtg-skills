@@ -533,9 +533,10 @@ def test_a_draw_when_unblocked_waits(board, hand):
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 0.4927),
-        (BRAWL, 0.4949),  # repinned: hold's level (slice H)
-        (COMMANDER, 0.5052),  # repinned: hold's level (slice H)
+        # repinned (packet bodies-1): x .608, the counted share of saddled attacks
+        (LIMITED, 0.4927 * 0.608),
+        (BRAWL, 0.4949 * 0.608),
+        (COMMANDER, 0.5052 * 0.608),
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )

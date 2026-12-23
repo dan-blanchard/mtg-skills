@@ -612,7 +612,9 @@ def _quantity(value: object) -> tuple[int, int, str] | None:
     # what a body counts on every turn it is out ("that many", another creature's
     # power are an event's: no size)
     key, each = _count_key(value)
-    read = key.startswith((having.YOURS, *_ON_EVERY_TURN)) and each == 1
+    read = each == 1 and (
+        key in _SIZE_COUNTS or key.startswith((having.YOURS, *_ON_EVERY_TURN))
+    )
     return (1, 0, key) if read else None
 
 

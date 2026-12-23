@@ -57,11 +57,10 @@ NO_CONDITION = "a condition the parser could not read"
 #: count of tokens alone does not answer for it (G592 (2): the refit reads the points
 #: in place of the count, G587).
 NO_SIZE = "a token whose size no count of the board gives: unread"
-#: The same for a number of tokens, and for how often a repeating maker's condition
-#: holds, that nobody counts (``token_counts``): no points, the line open.
-NO_RATE = "a repeating token maker whose trigger asks a price nobody counts: unread"
+#: The same for a number of tokens that nobody counts (``token_counts``): no points,
+#: the line open.
 OWN_COPIES = "a number of the card's own other copies: the deck's to say"
-UNREAD_TOKENS = (NO_SIZE, NO_RATE, OWN_COPIES)
+UNREAD_TOKENS = (NO_SIZE, OWN_COPIES)
 TOKEN_BODY = "token body"
 #: The second half of an effect that does two things (an explore's or a connive's
 #: counter beside its card): a row of the table of its own, answered for by itself.
@@ -255,7 +254,6 @@ __all__ = [
     "MANA_RIDER",
     "NO_CONDITION",
     "NO_QUANTITY",
-    "NO_RATE",
     "NO_ROW",
     "NO_SIZE",
     "OWN_COPIES",

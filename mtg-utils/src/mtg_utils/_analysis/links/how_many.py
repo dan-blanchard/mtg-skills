@@ -184,7 +184,7 @@ def amount_key(
         dealt = getattr(before[-1], "amount", None) if before else None
         fixed = tag_of(dealt) == "Fixed"
         return (f"{EXCESS}{cast('Any', dealt).value}", 1) if fixed else ("", 0)
-    if tag == "PropertyAggregate" and _greatest_toughness(q):
+    if tag == "PropertyAggregate" and greatest_toughness(q):
         # the greatest among your creatures is never below the card's own (LOW)
         return having.OWN_TOUGHNESS, 1
     return "", 0
@@ -218,7 +218,8 @@ def _anyones(filt: object) -> str:
     return _SUBTYPE + str(word.inner)
 
 
-def _greatest_toughness(qty: object) -> bool:
+def greatest_toughness(qty: object) -> bool:
+    """Whether a quantity is the greatest toughness among your creatures."""
     q = cast("Any", qty)
     filt = getattr(q.source, "filter", None)
     return (

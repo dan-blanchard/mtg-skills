@@ -25,7 +25,6 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import having, how_many
-from mtg_utils._analysis.links.answers import NO_RATE
 from mtg_utils._analysis.links.answers import OWN_COPIES as OWN_COPIES_WORD
 from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.core import _iter_typed_nodes
@@ -94,7 +93,10 @@ def cast_for(card: dict, link: BodyLink) -> float:
     value (``impact.printed_value``: an X is paid), else its mana value."""
     from mtg_utils._analysis.links.impact import printed_value
 
-    paid = link.counts == how_many.PAID_X and link.delivery != "activated"
+    paid = link.delivery != "activated" and how_many.PAID_X in (
+        link.counts,
+        getattr(link, "sized_by", ""),
+    )
     return printed_value(card) if paid else float(card.get("cmc") or 0)
 
 
@@ -151,6 +153,22 @@ def _is_one(card: dict, link: BodyLink, kind: str) -> bool:
     return is_named(tokens, cast("BoostLink", link), card)
 
 
+def standing(card: dict, link: BodyLink, key: str) -> tuple[bool, bool]:
+    """(whether the card is a creature of yours out as the token is made, whether it is
+    itself one of what ``key`` counts), as ``how_many.levels_of`` asks them."""
+    itself = _present(card, link) and how_many.counts_itself(
+        key, lambda kind: _is_one(card, link, kind)
+    )
+    return _there(card, link), itself
+
+
+def x_on(card: dict, link: BodyLink, board: Board, turn: int) -> Spread:
+    """The ``{X}`` paid for the use on own turn ``turn`` (``how_many.x_paid``), ``()``
+    where no cost of the link asks one."""
+    symbols, other = _own_x(card, link)
+    return how_many.x_paid(other, symbols, board, turn) if symbols else ()
+
+
 def levels(card: dict, link: BodyLink, board: Board, turn: int) -> Spread:
     """How many tokens a use on own turn ``turn`` makes, as (number, share); ``()``
     where nothing answers."""
@@ -163,8 +181,7 @@ def levels(card: dict, link: BodyLink, board: Board, turn: int) -> Spread:
     if key == OPPONENTS:
         found: Spread = ((int(board.opponents), 1.0),)
     elif key == how_many.PAID_X:
-        symbols, other = _own_x(card, link)
-        found = how_many.x_paid(other, symbols, board, turn) if symbols else ()
+        found = x_on(card, link, board, turn)
     elif key.startswith(having.OWN):
         # an X of counters it enters with is no number the card states, and none at
         # all says that what it gains later is unread, never that it makes no token
@@ -177,9 +194,7 @@ def levels(card: dict, link: BodyLink, board: Board, turn: int) -> Spread:
     elif key in _CREATURES and not out:
         found = board.spread("yours", turn, out=False)
     else:
-        itself = _present(card, link) and how_many.counts_itself(
-            key, lambda kind: _is_one(card, link, kind)
-        )
+        _out, itself = standing(card, link, key)
         found = how_many.levels_of(key, card, board, turn, out=out, itself=itself)
     return tuple((n * link.count_times, share) for n, share in found)
 
@@ -290,6 +305,12 @@ def holds(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
     return None if there(1) is None else cast("OnTurn", there)
 
 
+def saddled_share(link: BodyLink) -> float:
+    """The counted share of a Mount's attacks made while saddled
+    (``turn_counts.json``), 1 for a trigger that does not ask it."""
+    return float(having.turn_counts()["saddled"]) if link.saddled else 1.0
+
+
 def _uncounted(card: dict, link: BodyLink, board: Board) -> bool:
     gated = link.gated or link.opponent_decides or bool(link.later_event)
     if link.branch or not (link.repeatable and gated):
@@ -320,10 +341,12 @@ def number_unread(card: dict, link: BodyLink, board: Board) -> bool:
     return link.count is None and not _counted(card, link, board)
 
 
+def asks_price(link: BodyLink) -> bool:
+    """Whether a repeating maker's trigger asks a price before it makes the token: its
+    uses at the condition value (row ``R2T.G9``)."""
+    return bool(link.price) and link.repeatable and not link.branch
+
+
 def unread(link: BodyLink) -> str:
-    """Why the tokens have no points: the card's own other copies, or a price the
-    trigger asks first."""
-    if link.counts == OWN_COPIES:
-        return OWN_COPIES_WORD
-    repeats = link.repeatable and not link.branch
-    return NO_RATE if link.price and repeats else ""
+    """Why the tokens have no points: the card's own other copies."""
+    return OWN_COPIES_WORD if link.counts == OWN_COPIES else ""

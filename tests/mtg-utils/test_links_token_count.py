@@ -66,8 +66,9 @@ def _bodies_without(
         # four 1/1 green Dog creature tokens." (Mongrel Pack, a creature of
         # mana value 4, 3.532 before): a one-shot, its four Dogs at the share
         # of seen copies cast (0.88310) and the one condition value:
-        # 4 x 0.88310 x 0.70
-        ("Mongrel Pack", 1.7553),  # repinned: hold's level (slice H)
+        # 4 x 0.88310 x 0.70; repinned (packet bodies-1): made as it dies, on the
+        # .4013 of copies seen that leave: 4 x .4013 x .70
+        ("Mongrel Pack", 1.1237),
         # the same row on a link whose record already holds a condition, read
         # once: "3+ | At the beginning of combat on your turn, create a 2/1
         # red Klingon Warrior creature token with haste." (D-7 Battle Cruiser,

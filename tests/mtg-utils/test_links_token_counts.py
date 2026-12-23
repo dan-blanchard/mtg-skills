@@ -12,7 +12,7 @@ import pytest
 
 from mtg_utils._analysis.links import bodies as body_module
 from mtg_utils._analysis.links import having, how_many, terms, token_counts
-from mtg_utils._analysis.links.answers import NO_RATE, OWN_COPIES
+from mtg_utils._analysis.links.answers import OWN_COPIES
 from mtg_utils._analysis.links.bodies import body_links as bodies_of
 from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.impact import (
@@ -153,10 +153,11 @@ def test_an_instead_reads_the_same_in_the_count_and_in_the_points():
 def test_a_number_nothing_counts_reads_one(name):
     card = test_card(name)
     got = token_bodies(card, LIMITED)
-    assert 7.7 < got.body < 9.4
+    # repinned (packet bodies-1): made as it dies, .44 to .46 of copies x 7.0
+    assert 2.8 < got.body < 3.5
     assert "TK.5" in got.rows
     assert not got.left
-    assert 0.8 < bodies(card, LIMITED) < 0.9
+    assert 0.36 < bodies(card, LIMITED) < 0.5
 
 
 def test_the_cards_own_other_copies_read_nothing():
@@ -168,9 +169,13 @@ def test_the_cards_own_other_copies_read_nothing():
 
 
 @pytest.mark.parametrize("name", ["Death-Priest of Myrkul", "Kavaron Harrier"])
-def test_a_price_nobody_counts_is_unread(name):
-    got = token_bodies(test_card(name), LIMITED)
-    assert (got.body, got.left) == (0.0, (NO_RATE,))
+def test_a_price_nobody_counts_is_the_condition_value(name):
+    """The count's own uses, the price at the one condition value (row R2T.G9)."""
+    card = test_card(name)
+    assert card_body_links(card)[0].price == "mana"
+    got = token_bodies(card, LIMITED)
+    assert "R2T.G9" in got.rows
+    assert got.left == ()
 
 
 @pytest.mark.parametrize(
@@ -344,7 +349,10 @@ def test_a_price_beside_a_condition_is_one_firing(name, limited, brawl):
     assert link.price
     assert limited[0] < bodies(card, LIMITED) < limited[1]
     assert brawl[0] < bodies(card, BRAWL) < brawl[1]
-    assert token_bodies(card, LIMITED).left  # the price is still uncounted
+    # repinned (packet bodies-1): the price at the condition value, in the points too,
+    # but for a token of a size nothing counts (Tivash: the life gained)
+    got = token_bodies(card, LIMITED)
+    assert ("R2T.G9" in got.rows) is not bool(got.left)
 
 
 def test_the_dearer_maker_reads_no_more_than_the_free_one():

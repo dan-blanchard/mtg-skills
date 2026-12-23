@@ -2495,7 +2495,14 @@ FAMILIES: tuple[Family, ...] = (
         why=tbi.zero_word,
         unit=lambda link: link.unit,
         read=_token_body_read,
-        folds=lambda link: ("Pump",) if any(map(tbi.reads_boost, link.boosts)) else (),
+        folds=lambda link: (
+            *(("Pump",) if any(map(tbi.reads_boost, link.boosts)) else ()),
+            *(
+                ("PutCounter/size",)
+                if link.laid or any(map(tbi.reads_growth, link.boosts))
+                else ()
+            ),
+        ),
     ),
     Family(
         "made body",

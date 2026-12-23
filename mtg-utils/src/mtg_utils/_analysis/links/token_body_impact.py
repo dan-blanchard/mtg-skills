@@ -27,9 +27,9 @@ from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import having, how_many, token_counts
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links import token_counts
 from mtg_utils._analysis.links.ability_boost_impact import (
     _cell,
     _gain,
@@ -37,9 +37,11 @@ from mtg_utils._analysis.links.ability_boost_impact import (
 )
 from mtg_utils._analysis.links.answers import NO_SIZE
 from mtg_utils._analysis.links.bodies import body_arms_read
+from mtg_utils._analysis.links.boosts import COUNTER
 from mtg_utils._analysis.links.protection_impact import _on_cell
 from mtg_utils._analysis.links.token_bodies import (
     AVERAGE,
+    GREATEST,
     PRINTED,
     TokenBodyLink,
     card_token_body_links,
@@ -49,15 +51,26 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.links.bodies import BodyLink
     from mtg_utils._analysis.links.boosts import BoostLink
     from mtg_utils._analysis.links.creature_body import CreatureBody
+    from mtg_utils._analysis.links.how_many import Spread
     from mtg_utils._analysis.links.impact import Board
 
 SIZE_ROW, COPY_ROW, ABILITY_ROW = "TK.1", "TK.2", "TK.3"
 #: One use for an uncounted repeating condition; one token for an uncounted number.
 ONCE_ROW, ONE_ROW = "TK.4", "TK.5"
+#: A size counted as the token is made; one nobody counts, ONE; a price a trigger asks
+#: first, the condition value; a Mount's attack while saddled, its counted share; the
+#: counters a token's own trigger puts on it.
+COUNTED_ROW, SOME_ROW, PRICE_ROW = "R2T.S1", "R2T.G1", "R2T.G9"
+SADDLED_ROW, GROWS_ROW = "R2T.S2", "R2T.S3"
 #: The words the rows read (``quick_pass.json``' ``word``).
 SIZED = "a creature token's body: the rents of a card's body of its size"
 COPIED = "a token copying a chosen permanent: an average creature of yours"
 OWN_BOOST = "a token's own one-turn boost"
+COUNTED_SIZE = "an X/X token: X as the board counts it on the turn it is made"
+SOME_SIZE = "an X/X token whose X nothing counts: 1/1"
+PRICED = "a repeating maker whose trigger asks a price first: the condition value"
+SADDLED = "a token made as a Mount attacks while saddled: the counted share"
+GROWS = "a token its own trigger puts +1/+1 counters on: each stays"
 ONE_USE = "a repeating maker under an uncounted condition: one use"
 ONE_TOKEN = "a number of tokens nothing counts: one"
 #: Why a token's body reads 0.
@@ -90,11 +103,47 @@ def _average_rent(turn: int) -> float:
 
 
 def _alive(link: TokenBodyLink) -> CreatureBody:
-    """The token's body; a 0/0 its maker puts counters on lives (CR 704.5f): the
-    counters are the boost number's, the body the lowest band's."""
-    if link.countered and link.body.toughness == 0:
+    """The token's body; a 0/0 its maker puts counters on, or raises by a static of
+    its own, lives (CR 704.5f): the counters and the raise are the boost number's, the
+    body the lowest band's."""
+    if (link.countered or link.raised) and link.body.toughness == 0:
         return replace(link.body, unread="", toughness=1)
     return link.body
+
+
+def _size_levels(card: dict, link: TokenBodyLink, board: Board, turn: int) -> Spread:
+    """The sizes a token counted as it is made (``TokenBodyLink.sized_by``) has on own
+    turn ``turn``, as (power and toughness, share); ONE where no file of the board
+    answers (row ``R2T.G1``). A creature that counts your graveyard's creature cards as
+    it dies is one more beside those already there (CR 608.2h: counted as the effect
+    is applied)."""
+    key, itself = link.sized_by, False
+    if key == how_many.PAID_X:
+        found = token_counts.x_on(card, link, board, turn)
+    elif key == GREATEST:
+        some = board.at_least("yours", 1, turn)
+        greatest = bp.split_levels(board.on_turn(board.your_greatest_power, turn))
+        found = tuple((n, share * some) for n, share in greatest)
+    elif key == having.BURIED and link.own_death:
+        found = tuple((n + 1, share) for n, share in having.buried(turn))
+    else:
+        out, itself = token_counts.standing(card, link, key)
+        found = how_many.levels_of(key, card, board, turn, out=out, itself=itself)
+    return tuple((n * link.size_times, s) for n, s in found) or ((1, 1.0),)
+
+
+def _bodies_on(
+    card: dict, link: TokenBodyLink, board: Board, turn: int
+) -> tuple[tuple[CreatureBody, float], ...]:
+    """The bodies a token made on own turn ``turn`` can have, with their shares: a 0/0
+    is none (CR 704.5f)."""
+    if not link.sized_by:
+        return ((_alive(link), 1.0),)
+    return tuple(
+        (replace(link.body, power=n, toughness=n, unread=""), share)
+        for n, share in _size_levels(card, link, board, turn)
+        if n
+    )
 
 
 def _on_bearer(card: dict, link: TokenBodyLink, board: Board) -> bool:
@@ -118,9 +167,17 @@ def zero_word(card: dict, link: TokenBodyLink, board: Board) -> str:
         return NEVER_MADE
     if word := token_counts.unread(link):
         return word
-    if link.source == AVERAGE or not bp.unread(_alive(link)):
+    if link.source == AVERAGE or link.sized_by or not bp.unread(_alive(link)):
         return ""
     return ON_BEARER if _on_bearer(card, link, board) else NO_SIZE
+
+
+def _uncounted_size(card: dict, link: TokenBodyLink, board: Board) -> bool:
+    """Whether the size is read as ONE because nothing counts it."""
+    return all(
+        _size_levels(card, link, board, turn) == ((1, 1.0),)
+        for turn in range(1, len(board.reaches))
+    )
 
 
 def _stay(turn: int, board: Board, *, one_turn: bool) -> tuple[tuple[int, float], ...]:
@@ -136,11 +193,17 @@ def _stay(turn: int, board: Board, *, one_turn: bool) -> tuple[tuple[int, float]
     return im.from_turn(turn, on, "creature", 0, None, 1 / on.reaches[turn])
 
 
-def _body_price(link: TokenBodyLink, board: Board, turn: int) -> float:
+def _body_price(card: dict, link: TokenBodyLink, board: Board, turn: int) -> float:
+    held = _bodies_on(card, link, board, turn)
+
     def rent(at: int) -> float:
         if link.source == AVERAGE:
             return _average_rent(at)
-        return sum(points for _s, _p, points in bp.rents_on(_alive(link), board, at))
+        return sum(
+            share * points
+            for body, share in held
+            for _s, _p, points in bp.rents_on(body, board, at)
+        )
 
     stay = _stay(turn, board, one_turn=link.one_turn)
     whole = sum(w * rent(at) for at, w in stay)
@@ -162,6 +225,41 @@ def reads_boost(boost: BoostLink) -> bool:
         and not boost.own_moment
         and (boost.landfall or bool(boost.event_row))
     )
+
+
+def reads_growth(boost: BoostLink) -> bool:
+    """A printed number of +1/+1 counters a trigger of the token's own puts on it at an
+    event of a turn, each of which stays (CR 122.1a)."""
+    return (
+        boost.held == COUNTER
+        and boost.who == "self"
+        and boost.amount == "fixed"
+        and (boost.toughness or 0) > 0
+        and not (boost.conditional or boost.own_moment or boost.own_death)
+        and boost.delivery.startswith("triggered")
+        and (boost.landfall or bool(boost.event_row))
+    )
+
+
+def _growth_price(
+    link: TokenBodyLink, boost: BoostLink, board: Board, turn: int
+) -> float:
+    """What the counters the token puts on itself add from own turn ``turn`` on: its
+    body raised by all it has by then, a land's entering at the counted land drops."""
+    total, grown = 0.0, 0.0
+    each = (boost.count or 1) * ((boost.power or 0) + (boost.toughness or 0))
+    for at, weight in _stay(turn, board, one_turn=link.one_turn):
+        own, after = bi.event_uses(boost, board, at, stacks=True)
+        if boost.landfall:
+            own, after = board.land_drop_on(at), 0.0
+        if at > turn:
+            grown += own
+        total += weight * sum(
+            share * bi.body_risen(link.body, each * n, "", at, _rent, lambda _kind: 0.0)
+            for n, share in bp.split_levels(grown)
+        )
+        grown += after
+    return total
 
 
 def _boost_price(
@@ -206,7 +304,7 @@ def _parts(
     boosts = [boost for boost in link.boosts if reads_boost(boost)]
     return (
         im.body_worth(
-            card, link, board, lambda t: _body_price(link, board, t), held=held
+            card, link, board, lambda t: _body_price(card, link, board, t), held=held
         ),
         sum(
             im.body_worth(
@@ -217,6 +315,17 @@ def _parts(
                 held=held,
             )
             for b in boosts
+        )
+        + sum(
+            im.body_worth(
+                card,
+                link,
+                board,
+                lambda t, b=b: _growth_price(link, b, board, t),
+                held=held,
+            )
+            for b in link.boosts
+            if reads_growth(b)
         ),
     )
 
@@ -268,8 +377,18 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
         [COPY_ROW if lk.source == AVERAGE else SIZE_ROW for lk in links] if body else []
     )
     if body:
+        rows += [
+            SOME_ROW if _uncounted_size(card, lk, board) else COUNTED_ROW
+            for lk in links
+            if lk.sized_by
+        ]
+        rows += [PRICE_ROW for lk in links if token_counts.asks_price(lk)]
+        rows += [SADDLED_ROW for lk in links if lk.saddled]
         rows += [ONCE_ROW] if token_counts.reads_once(card, links, board) else []
         one = any(token_counts.number_unread(card, lk, board) for lk in links)
         rows += [ONE_ROW] if one else []
-    rows += [ABILITY_ROW] if boost else []
+    if boost:
+        own = [b for lk in links for b in lk.boosts]
+        rows += [ABILITY_ROW] if any(map(reads_boost, own)) else []
+        rows += [GROWS_ROW] if any(map(reads_growth, own)) else []
     return TokenBodies(body, boost, tuple(dict.fromkeys(rows)), left)

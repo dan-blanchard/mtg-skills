@@ -44,6 +44,9 @@ def test_a_count_that_is_always_two_is_the_printed_two(board, monkeypatch):
 
 
 # invariant: no key reads a spell's mana value, so its X stays unread
-def test_a_spells_mana_value_is_counted_by_nothing():
+def test_a_spells_mana_value_is_the_mean_of_the_spells_played():
+    """Packet bodies-1: a noncreature spell cast .4 to .5 of a round, each a body of
+    its mean mana value (2 to 3) a turn later: about .8 uses x .95 x 9."""
     made = _made("Chrome Host Seedshark", LIMITED)
-    assert (made.value, made.left) == (0, (mb.COUNTED,))
+    assert made.left == ()
+    assert 6.1 < made.value < 7.6

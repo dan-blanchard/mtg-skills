@@ -88,7 +88,7 @@ def test_a_body_for_another_player_or_a_later_trigger_reads_zero(name, word):
     [
         ("Fear of Impostors", mb.RECIPIENT_UNREAD),
         ("Unwanted Remake", mb.RECIPIENT_UNREAD),
-        ("Valgavoth's Onslaught", mb.COUNTED),
+        ("Shagrat, Loot Bearer", mb.COUNTED),
         ("Expose the Culprit", mb.NO_NEW_BODY),
         ("Unidentified Hovership", mb.RECIPIENT_UNREAD),
     ],
