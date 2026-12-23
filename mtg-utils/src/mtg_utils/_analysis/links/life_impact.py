@@ -87,6 +87,7 @@ from mtg_utils._analysis.links.bodies import BodyLink, body_links, token_makers
 from mtg_utils._analysis.links.deaths import (
     EXERTED,
     ability_key,
+    card_leave_links,
 )
 from mtg_utils._analysis.links.impact import (
     Board,
@@ -95,6 +96,7 @@ from mtg_utils._analysis.links.impact import (
     as_it_ends,
     at_chapter,
     best_by_ability,
+    card_per_use,
     count_once_ceiling,
     inputs,
     leave_turns,
@@ -108,6 +110,7 @@ from mtg_utils._analysis.links.impact import (
     sick_wait,
     stays_as,
     transformed_once,
+    turn_weights,
     use_turns,
 )
 from mtg_utils._analysis.links.life import (
@@ -134,6 +137,9 @@ NO_SIDE = "unsized: a player the parse names with no side"
 #: "If you would gain life, you gain that much life plus 1 instead": with no other gain
 #: nothing is gained (CR 119.10), and no card says how often a deck gains.
 MORE_LIFE = "unsized: a replacement of life you would gain: nothing without a gain"
+#: The quick-pass row of one that gives YOU more ("you gain that much life plus 1
+#: instead").
+MORE_LIFE_ROW = "R2L.G1"
 #: A counted amount nothing answers, and "that much" life you lose, which ONE would
 #: read as a smaller loss than it is.
 UNREAD_AMOUNT = "unsized: an amount of life the card counts, which no file holds"
@@ -219,6 +225,7 @@ def _note(note: Note, name: str) -> None:
 #: ability's use rate (``Board.use_rate``, E28) and the card's own combat
 #: (``Board.combat_rate``, E20): measured on limited, carried to the others.
 _ELSEWHERE: dict[str, str] = {
+    MORE_LIFE_ROW: quick_pass.QUICK,
     "X_COST_VALUE": "stated",
     "UNCOUNTED": "stated",
     "Board.event_rate": "stated",
@@ -276,7 +283,7 @@ def link_status(link: LifeLink) -> str:
         return COMBAT
     if link.choice_arm:
         return CHOICE
-    if link.replaces == "GainLife":
+    if link.replaces == "GainLife" and not _adds_to_your_gains(link):
         return MORE_LIFE
     if link.route == "exchange":
         return UNSIZED
@@ -718,9 +725,65 @@ def link_moved(
     enter untapped by :func:`entry_payment`."""
     if link.surface == ENTRY_PAYMENT:
         return Life(yours=entry_payment(link, board, note=note))
-    return _over_a_game(
+    if _adds_to_your_gains(link):
+        return _more_life(link, card, board, note)
+    moved = _over_a_game(
         reading(link, card, board), card, board, amount=amount, note=note
     )
+    lives = _bearer_lives(link, card, board)
+    if lives == 1:
+        return moved
+    _note(note, "stated")
+    return moved.times(lives)
+
+
+def _adds_to_your_gains(link: LifeLink) -> bool:
+    """Whether it makes your own life gains larger ("If you would gain life, you gain
+    twice that much life instead")."""
+    return (
+        link.replaces == "GainLife"
+        and link.route == "gain"
+        and _side(link) == "yours"
+        and link.counts in ("Offset", "Multiply")
+    )
+
+
+def _more_life(link: LifeLink, card: dict, board: Board, note: Note) -> Life:
+    """What a larger gain adds (row R2L.G1): on each round it is out, the counted
+    gains of yours, on your turn and the opponent's after it (``having.GAINED``), times
+    what it adds to a gain of ONE ("that much", ``how_many.SOME``), a condition at the
+    one condition value."""
+    from mtg_utils._analysis.links import having
+
+    _note(note, MORE_LIFE_ROW)
+    some = quick_pass.factor(quick_pass.row(MORE_LIFE_ROW))
+    turns = turn_weights(printed_value(card), board, stays_as(card))
+
+    def adds(turn: int) -> float:
+        times = link.counts == "Multiply"
+        became = link.amount_times if times else _amount(link, turn, board, card, None)
+        return float(became or 0) - some
+
+    got = sum(
+        weight * adds(turn) * having.a_round(having.GAINED, turn)
+        for turn, weight in turns
+    )
+    return Life(yours=got).times(chance(link, note=note))
+
+
+def _bearer_lives(link: LifeLink, card: dict, board: Board) -> float:
+    """The share of an Aura's casts its bearer outlives, for a trigger that repeats
+    while the Aura is out: one whose own shrink kills the creature it is on goes to its
+    owner's graveyard with it (CR 704.5f, 704.5m) and triggers no more (Stab Wound).
+    The kills are the removal number's own, a use, on an opponent's creature."""
+    if not (link.repeatable and link.delivery.startswith("triggered")):
+        return 1.0
+    kills = [
+        card_per_use(card, shrink, board, "theirs")
+        for shrink in card_leave_links(card)
+        if shrink.on_host and shrink.role == "static" and shrink.route == "shrink"
+    ]
+    return max(0.0, 1.0 - max(kills)) if kills else 1.0
 
 
 def entry_payment(link: LifeLink, board: Board, *, note: Note = None) -> float:

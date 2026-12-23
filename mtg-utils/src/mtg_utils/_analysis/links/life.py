@@ -1065,6 +1065,24 @@ def _of_picked_players(read: _Read, step: _Step) -> bool:
     )
 
 
+def _excess_link(read: _Read, step: _Step) -> LifeLink:
+    """Damage past what the creature takes, dealt to its controller instead ("Excess
+    damage is dealt to that creature's controller instead", CR 120.4a): of a fixed
+    amount, less the toughness of what it kills (``how_many.EXCESS``); of a counted
+    one ONE, a floor. One only a source with a keyword deals ("if the creature you
+    control has trample": Ram Through) waits on that condition."""
+    from mtg_utils._analysis.links import how_many
+
+    amount, kind, _counts = count_amount(getattr(step.node, "amount", None))
+    link = _link(read, step, "damage", "DealDamage", "chosen", None)
+    key = f"{how_many.EXCESS}{amount}" if kind == "fixed" else how_many.SOME
+    keyword = getattr(getattr(step.node, "excess", None), "source_keyword", MISSING)
+    held = link.conditional or keyword not in (MISSING, None)
+    return replace(
+        link, amount_kind="counted", amount_key=key, conditional=held, counts="Excess"
+    )
+
+
 def _step_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
     """The links of one instruction."""
     node = step.node
@@ -1096,6 +1114,8 @@ def _step_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
                 and _can_be_a_creature(damage_recipient(node)),
                 per_player=not any_target and _per_player(read, node),
             )  # fmt: skip
+        elif tag_of(getattr(node, "excess", None)) == "TargetController":
+            yield _excess_link(read, step)
     elif route == "pay" and tag == "ChooseDrawnThisTurnPayOrTopdeck":
         # "For each of those cards, pay 4 life or put the card on top of your
         # library": for each card counted (``count``), a choice between a
@@ -1272,6 +1292,7 @@ def _cost_links(tree: ConceptTree, unit: AbilityUnit, way: _Way) -> Iterator[Lif
     """The life a unit's own costs pay (CR 119.4): an activation cost's, a
     spell's additional, alternative or keyword cost's (``unit.costs``)."""
     leaves: list[tuple[object, str]] = []
+    options: dict[int, Option | None] = {}
     if way.ability is not None:
         paid = _pays_life(getattr(way.ability, "cost", None))
         if paid is not None:
@@ -1283,6 +1304,7 @@ def _cost_links(tree: ConceptTree, unit: AbilityUnit, way: _Way) -> Iterator[Lif
         # (:func:`_unless_links`)
         if paid is not None and surface and all(paid is not p for p, _s in leaves):
             leaves.append((paid, surface))
+            options[id(paid)] = option_of(tree, unit, node=concept.node)
     for leaf, surface in leaves:
         amount, kind, counts = count_amount(getattr(leaf, "amount", None))
         yield LifeLink(
@@ -1297,6 +1319,7 @@ def _cost_links(tree: ConceptTree, unit: AbilityUnit, way: _Way) -> Iterator[Lif
             delivery=way.delivery,
             repeatable=way.repeatable,
             surface=surface,
+            option=options.get(id(leaf)),
             **_record_facts(tree, leaf, "PayLife", share="you"),
         )
 

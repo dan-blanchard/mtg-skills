@@ -247,6 +247,17 @@ def this_turn(event: str, turn: int, *, own: bool = False) -> float | None:
     return sum(s[min(turn, len(s)) - 1] for s in sides) / len(sides)
 
 
+def a_round(event: str, turn: int) -> float:
+    """How many times ``event`` happens to you in the round of own turn ``turn``: the
+    counted means of your own turn and of the opponent's after it (limited's counts,
+    carried elsewhere)."""
+    from mtg_utils._analysis.links.boost_impact import event_rates
+
+    row = event_rates()["events"][event]
+    sides = [row[side]["mean"] for side in ("own", "after")]
+    return sum(side[min(turn, len(side)) - 1] for side in sides)
+
+
 def attackers(turn: int) -> float:
     """How many of your creatures attack on own turn ``turn`` where any does."""
     row = cast("list[float]", _on(turn_counts()["attackers"], turn))

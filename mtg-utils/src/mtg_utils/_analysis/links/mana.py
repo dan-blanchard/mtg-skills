@@ -814,6 +814,9 @@ class ManaLink:
     #: ``boosts._condition_reads``): an opponent's state, a count at a bar, a
     #: subtype ...; ``()`` with none.
     condition_reads: tuple[tuple[str, int], ...] = ()
+    #: What that condition asks you to have, or an opponent to have lost, where one of
+    #: the counted files may answer it (``boosts.asked``); ``None`` otherwise.
+    asks: tuple[str, int, bool] | None = None
     #: Whether a condition gating it asks for a cast from another zone than
     #: the hand (``terms.cast_elsewhere``: a flashback cast), which the cast
     #: the number counts never is: the number reads none of it.
@@ -926,6 +929,10 @@ class ManaLink:
     #: (Dan's decision, 2026-11-30: "where the card's controller chooses the
     #: object a benefit lands on, it is their own").
     chosen: bool = False
+    #: Whether it is handed for one turn to a creature and comes only if that creature
+    #: dies that turn ("Until end of turn, target creature gains 'When this creature
+    #: dies, … you create a Treasure token'" — Fake Your Own Death).
+    host_dies: bool = False
     #: What a trigger's rate is read from where the rules give it, for the
     #: number (``links.mana_impact``): ``draws:opponents`` / ``draws:each`` /
     #: ``draws:you`` for a trigger on a player drawing a card (CR 504.1: the
@@ -949,8 +956,9 @@ class ManaLink:
     #: ``mana_impact.WEIGHED`` (``mana_impact.link_mana``,
     #: ``impact.outcomes_weighed``).
     branch: tuple[Branch, ...] = ()
-    #: Whether the ability that makes a token does something else too (Reckless
-    #: Lackey's "Draw a card and create a Treasure token"): what the use asks buys
+    #: Whether the ability that makes a token, or the spell that adds mana, does
+    #: something else too (Reckless Lackey's "Draw a card and create a Treasure
+    #: token", Narset's Rebuke's damage: :func:`_buys_more`): what the use asks buys
     #: both. ``False`` for every other kind.
     beside: bool = False
     #: The lands of yours the same use takes: its own ability's costs and its
@@ -2366,7 +2374,8 @@ def _unit_links(
         affected = getattr(sdef, "affected", None)
         effect = handed.get(id(sdef))
         lasting = getattr(effect, "duration", None) != "UntilEndOfTurn"
-        if effect is not None and tag_of(affected) not in ("Typed", "Or", "And"):
+        aimed = effect is not None and tag_of(affected) not in ("Typed", "Or", "And")
+        if aimed:
             affected = getattr(effect, "target", None) or affected
         yield from _granted_keyword_links(
             tree,
@@ -2389,6 +2398,7 @@ def _unit_links(
             claimed=claimed,
             condition=getattr(sdef, "condition", None) is not None,
             made=made,
+            aimed=aimed,
         )
         if _land_play_modes(sdef):
             yield _Built(_land_play_link(tree, sdef, way), sdef, root)
@@ -2423,6 +2433,7 @@ def _unit_links(
             replace(
                 _mana_link(tree, node, own, whose=whose, trigger=trigger),
                 chosen=chosen,
+                beside=own is way and way.delivery == "spell" and _buys_more(unit),
             ),
             node,
             ability,
@@ -2662,6 +2673,21 @@ def _replacement_token_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[_
         )
 
 
+#: What stands beside a spell's mana and is no outcome of its own: the mana, and a
+#: rider phase parks ("You can cast only one more spell this turn").
+_NO_OUTCOME = frozenset({"Mana", "Unimplemented"})
+
+
+def _buys_more(unit: AbilityUnit) -> bool:
+    """Whether a spell that adds mana does something else: an effect that is no mana,
+    no parked rider and no move of the card itself (Rousing Refrain's exile)."""
+    return any(
+        tag_of(c.node) not in _NO_OUTCOME
+        and tag_of(getattr(c.node, "target", None)) != "SelfRef"
+        for c in unit.effects
+    )
+
+
 def _grant_links(
     tree: ConceptTree,
     unit: AbilityUnit,
@@ -2673,6 +2699,7 @@ def _grant_links(
     claimed: set[int],
     condition: bool,
     made: TypedMirrorNode | None = None,
+    aimed: bool = False,
 ) -> Iterator[_Built]:
     """The mana links of the abilities ``granting`` (a static def, an Aura's
     returned grants) hands to ``holder``: "Creatures you control have '{T}: Add
@@ -2681,8 +2708,13 @@ def _grant_links(
     Fingers: the enchanted creature's controller creates it). Each says whose
     the holder is and what its own cost asks. A holder that is the token the
     unit just made (``LastCreated``: Grave Birthing's Eldrazi Scion "has
-    'Sacrifice this token: Add {C}'") makes the link that token's (``made``)."""
+    'Sacrifice this token: Add {C}'") makes the link that token's (``made``). A holder
+    the effect targets (``aimed``: "target land gains …" — Rakish Revelers) is the one
+    you choose, not every such permanent's (CR 115.1)."""
     holder_whose = _holder_whose(tree, unit, holder, lasting=lasting)
+    aimed = aimed and holder_whose == "each"
+    if aimed:
+        holder_whose = "either"
     last = tag_of(holder) == "LastCreated" and made is not None
     if last:
         holder_whose = _WHOSE[token_creator_side(unit, made)]
@@ -2701,10 +2733,14 @@ def _grant_links(
                 root=body,
                 outer=holder_whose,
             ):
-                if built.link.whose == "either" and _enchanted(tree, holder):
-                    # the creature an Aura's controller enchants makes it
+                if built.link.whose == "either" and (aimed or _enchanted(tree, holder)):
+                    # the creature you enchant or target makes it
                     built = built._replace(  # noqa: PLW2901
-                        link=replace(built.link, chosen=True)
+                        link=replace(
+                            built.link,
+                            chosen=True,
+                            host_dies=body_way.own_death and not lasting,
+                        )
                     )
                 yield built
         for node in iter_typed_nodes(body):
@@ -2726,7 +2762,7 @@ def _grant_links(
             link = replace(
                 link,
                 on_land=land and link.tap,
-                chosen=(enchanted and holder_whose == "either")
+                chosen=((enchanted or aimed) and holder_whose == "either")
                 if recipient == "yours"
                 else recipient_chosen,
                 rated_by="enchanted" if enchanted else "",
@@ -3497,6 +3533,7 @@ def _record_facts(
         facts.update(
             condition=_condition(unit, built.node),
             condition_reads=_condition_reads(unit, built.node),
+            asks=boosts._unit_asks(unit, built.node),  # noqa: SLF001
         )
     if built.decided_by is None:
         return facts

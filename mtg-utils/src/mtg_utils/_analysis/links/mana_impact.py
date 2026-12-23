@@ -79,6 +79,7 @@ from mtg_utils._analysis.links.impact import (
     printed_value,
     refill_of,
     repeat_reading,
+    returns_input,
     sick_wait,
     stays_as,
     sum_by_ability,
@@ -1402,6 +1403,9 @@ def _route_reads(
         chance *= outcomes_chance(
             read, board, WEIGHED, reads_its_own_doing=read.opponent_pays
         )
+        if read.host_dies:
+            # the counted share of such grants whose creature died that turn
+            chance *= float(returns_input()["kinds"]["granted"]["share"])
         if share is not None and held is not None and holds_itself(read):
             # a token that spends itself: every use of a cast held as one stock
             # (the design's 2.4), each use's chance on the tokens put in (G199)

@@ -43,7 +43,12 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import legacy, terms
-from mtg_utils._analysis.links.choices import Option, option_of, spell_modes
+from mtg_utils._analysis.links.choices import (
+    Option,
+    additional_cost,
+    option_of,
+    spell_modes,
+)
 from mtg_utils._analysis.links.deaths import (
     USE_FACTS,
     ability_blockers,
@@ -122,7 +127,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
 from mtg_utils._card_ir.recovery import parked_discard
-from mtg_utils._card_ir.trees import phase_records_for, trees_for
+from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
@@ -3882,7 +3887,7 @@ def _unit_links(
             for paid in controller_paid_cost_leaves(unit)
             if tag_of(paid.leaf) == "Discard"
         )
-        and not _one_of_its_costs(tree)
+        and additional_cost(tree).get("type") != "Optional"
     ):
         yield _price_in_cards(read, cost_discards, facts, random=cost_random)
     yield from _granted_links(tree, unit, mode)
@@ -3900,18 +3905,6 @@ def _where_none_was_discarded(read: _Read, at: int) -> bool:
         and tag_of(inner) == "EffectOutcome"
         and (tag_of(signal) or str(signal)) == "CurrentScopeSucceeded"
         and tag_of(read.steps[at - 1].node) == "Discard"
-    )
-
-
-def _one_of_its_costs(tree: ConceptTree) -> bool:
-    """Whether the spell's additional cost is a choice ("discard a card or pay 3 life")
-    or one you may leave unpaid: its discard is then not given up at every cast."""
-    name = tree.name.strip().casefold()
-    return any(
-        cost.get("type") != "Required"
-        for rec in phase_records_for(tree.oracle_id)
-        if str(rec.get("name") or "").strip().casefold() == name
-        and isinstance(cost := rec.get("additional_cost"), dict)
     )
 
 
@@ -3934,6 +3927,8 @@ def _price_in_cards(
         record_at=(read.unit, node),
     )
     base |= {"conditional": False, "optional": False, "branch": (), "mode": None}
+    paid = [c.node for c in read.unit.costs if tag_of(c.node) == "Discard"]
+    base["option"] = option_of(read.tree, read.unit, node=paid[0]) if paid else None
     return DrawLink(
         whose="yours",
         amount=amount,
@@ -4458,7 +4453,7 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
                     repeatable=repeatable,
                     ability=key,
                     unit=f"{tree.name}|{index}",
-                    option=option_of(tree, unit, mode=link.mode),
+                    option=link.option or option_of(tree, unit, mode=link.mode),
                     cast=spell,
                     from_hand=link.from_hand or "|hand:" in key,
                     cycling=cycles and link.from_hand and link.spends_itself,

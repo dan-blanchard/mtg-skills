@@ -489,6 +489,13 @@ def levels(key: str, board: Board, turn: int, *, out: bool, itself: bool) -> Spr
     return held
 
 
+def their_loss(least: int, board: Board, turn: int) -> float:
+    """The counted chance that an opponent has lost ``least`` life or more on your own
+    turn ``turn`` ("if an opponent lost life this turn": :data:`THEIR_LOSS`)."""
+    got = levels(THEIR_LOSS, board, turn, out=False, itself=False)
+    return sum(share for n, share in got if n >= least)
+
+
 def x_paid(other_mana: float, symbols: int, board: Board, turn: int) -> Spread:
     """How large an X you pay on own turn ``turn``: your mana that turn less the
     cost's other mana, over its ``{X}`` (HIGH for a turn whose mana other spells

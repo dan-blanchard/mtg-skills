@@ -197,6 +197,10 @@ QUALITY = "protection or hexproof from a quality: the answers' qualities unread"
 #: A creature type hardly any answer has (row S2.1's share 0): a chosen 0, quick pass.
 NO_SUCH_ANSWER = "protection from a kind of card hardly any answer is: none stopped"
 CONDITIONAL = "a conditional self-grant: its condition unread"
+#: "As long as it entered this turn" (Crew Captain): row :data:`ARRIVAL_ROW`.
+ARRIVAL_TURN = "a self-grant for the turn it entered alone"
+ARRIVAL_ROW = "R2P.G10"
+_ENTERED = "SourceEnteredThisTurn"
 BACK_FACE = "on a face other than the front: that face's body unread"
 SHIELD = "a shield counter on itself: one answer stopped, then gone (CR 122.1c)"
 NOT_READ = "a save on itself no measured cause share reads"
@@ -509,7 +513,7 @@ def unsized_word(link: ProtectionLink, card: dict) -> str:
     if link.back_face:
         return BACK_FACE
     if link.conditional:
-        return CONDITIONAL
+        return ARRIVAL_TURN if link.condition == _ENTERED else CONDITIONAL
     if link.verb in _WARDS and ward_word(link):
         return ward_word(link)
     if (link.quality or link.verb == "protection") and not _by_share(link):
@@ -1124,6 +1128,8 @@ def _quick_row(link: ProtectionLink, card: dict) -> Mapping[str, Any] | None:
     word = unsized_word(link, card)
     if not word:
         return None
+    if word == ARRIVAL_TURN:
+        return qp.row(ARRIVAL_ROW)
     b = _paired(_static_of(link) if link.mirrors else link, card)
     row = qp.row_for(qp.PROTECTION, word, link, *([b] if b is not None else []))
     return row if row is not None and row["formula"] in _READ_HERE else None
@@ -1431,10 +1437,17 @@ def _self_reading(
     kind = str(bp.kind_of(card_body(card)))
     status = bp.board_status(board)
     counters = sum(link.counters for link in links)
+    holds: dict[str, Any] = {}
+    if all(link.condition == _ENTERED for link in links):
+        # the rest of the turn it entered: half a round, as a save its arrival brings
+        from mtg_utils._analysis.links.ability_boost_impact import ability_boost_rates
+
+        half = ability_boost_rates()["read"]["half_round"]["turn"]["own"]
+        holds["holds"] = lambda cast, turn: half if turn == cast else 0.0
 
     def stay(reading: str, *, aimed: bool = False) -> _Stay:
         phi = [share * p for p in shares(links, kind, reading, aimed=aimed)]
-        return kept_stay(card, board, phi, counters=counters)
+        return kept_stay(card, board, phi, counters=counters, **holds)
 
     attributed = stay(_ATTRIBUTED)
     split = stay(_SPLIT)

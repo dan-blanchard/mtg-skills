@@ -1308,7 +1308,11 @@ def _ability_link(node: object, base: dict[str, Any]) -> CostLink:
         amount=amount,
         amount_kind="counted" if counted else "fixed",
         counts=count_token(count) if counted else "",
+        board_count=_board_count(count) if counted else "",
         condition=cond,
+        condition_reads=condition_reads(getattr(reduction, "condition", None))
+        if cond
+        else (),
         lasts="its_activations",
     )
 

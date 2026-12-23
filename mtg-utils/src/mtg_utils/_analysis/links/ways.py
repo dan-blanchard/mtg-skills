@@ -695,6 +695,11 @@ def _must(cost: dict) -> Must | None:
         return Must(graveyard=0 if many == ANY_NUMBER else many)
     if kind in ("Discard", "PayLife"):
         return Must()
+    if kind == "OneOf":
+        # forage (CR 701.61a): the arm of your graveyard; the Food it may take instead
+        # is not counted (low)
+        arms = [must for arm in cost.get("costs") or () if (must := _must(arm))]
+        return next((must for must in arms if must.graveyard), None)
     if kind in ("Sacrifice", "Exile", "ReturnToHand") and cost.get("count") == 1:
         if _asked_types(filt) == "Permanent":
             return Must()

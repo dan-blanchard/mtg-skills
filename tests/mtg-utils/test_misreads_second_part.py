@@ -127,11 +127,12 @@ def test_the_token_is_as_large_as_its_counters() -> None:
 
 @pytest.mark.parametrize("name", ["Knight of Dawn's Light", "Phial of Galadriel"])
 def test_more_life_than_you_would_gain_is_no_gain(name: str) -> None:
-    """CR 119.10: no life gain event, nothing to replace."""
+    """CR 119.10: no life gain event, nothing to replace: it is worth what it adds to
+    the gains the average deck makes (.1 a round, row R2L.G1), never a gain a turn."""
     card = test_card(name)
     (link,) = [lk for lk in card_life_links(card) if lk.replaces == "GainLife"]
-    assert li.link_status(link) == li.MORE_LIFE
-    assert li.link_moved(link, card, LIMITED).yours == 0
+    assert not li.link_status(link)
+    assert 0 < li.link_moved(link, card, LIMITED).yours < 0.4
 
 
 def _classed(name: str):

@@ -63,6 +63,7 @@ from typing import Any, NamedTuple, cast
 
 from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import cost_impact as ci
+from mtg_utils._analysis.links import how_many
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.impact import Board, mana_use_input
@@ -834,6 +835,15 @@ _BY_WORD: dict[str, str] = {
 }
 
 
+def _once_they_lost(
+    share: _RitualShares, least: int, board: Board
+) -> Callable[[int, float], float]:
+    """``share`` on the turns an opponent has lost ``least`` life or more."""
+    return lambda turn, extra: (
+        share(turn, extra) * how_many.their_loss(least, board, turn)
+    )
+
+
 def _by_word(
     link: ManaLink,
     card: dict,
@@ -848,7 +858,8 @@ def _by_word(
     extra land play under a condition, by an event or a paid use as the static one, a
     play each own turn the card is out; one-shot mana at the ritual's share; a mana
     token beside another outcome with nothing asked for it (the outcome's own family
-    is charged). A condition is read at the one condition value, an event at
+    is charged). A condition is read at the one condition value ("if an opponent lost
+    life this turn" at its counted chance, by turn), an event at
     ``Board.event_rate``. LEFT at its word: mana only abilities or an unread kind of
     spell may spend, a land that taps itself for the put, a land turned face up (its
     turning is paid), one-shot mana by an activated, granted or counted ability."""
@@ -871,7 +882,7 @@ def _by_word(
     if no_row or paid_by_a_land or turned_up or once:
         return 0.0, word
     comes = 1.0
-    shares: _Shares | _RitualShares = _Shares(board, kinds)
+    shares: Callable[[int, float], float] = _Shares(board, kinds)
     if word == SYMMETRIC:
         link = replace(link, whose="yours")
         if mi.is_lander(link):
@@ -893,6 +904,12 @@ def _by_word(
         )
     elif word == ONE_SHOT:
         shares = _RitualShares(board, kinds)
+        if link.asks is not None and link.asks[0] == how_many.THEIR_LOSS:
+            # "if an opponent lost life this turn": counted by turn, never the value
+            link, shares = (
+                replace(link, conditional=False),
+                _once_they_lost(shares, link.asks[1], board),
+            )
     elif word == BESIDE_ANOTHER:
         link = replace(link, mana_in=0, net=link.amount)
     elif link.repeatable and link.delivery.startswith("triggered"):
@@ -909,7 +926,10 @@ def _by_word(
 
 def _beside_another(link: ManaLink) -> bool:
     """Whether a mana token is made beside another outcome of a use that asks as much
-    or more (:data:`BESIDE_ANOTHER`)."""
+    or more, or a spell adds mana beside another effect (Narset's Rebuke; a mode is
+    alone in its cast) (:data:`BESIDE_ANOTHER`)."""
+    if link.kind == "mana":
+        return link.beside and link.option is None
     asks = link.net is not None and link.net <= 0
     return link.kind == "token" and shared(link) and asks and not no_net(link)
 

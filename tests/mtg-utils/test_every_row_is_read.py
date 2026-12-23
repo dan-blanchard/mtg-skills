@@ -25,7 +25,6 @@ OLDER = frozenset(
         ("Gideon of the Trials", "abilities"),
         ("Gríma Wormtongue", "abilities"),
         ("Holy Frazzle-Cannon", "triggers"),
-        ("Kami of Jealous Thirst", "abilities"),
         ("Lethal Throwdown", "abilities"),
         ("Nadu, Winged Wisdom", "static_abilities"),
         ("Outlaw Stitcher", "triggers"),

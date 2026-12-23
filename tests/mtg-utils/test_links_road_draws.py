@@ -130,15 +130,22 @@ def test_a_spells_discard_price_is_a_card_of_yours():
 @pytest.mark.parametrize(
     "name",
     [
-        "Bitter Triumph",  # a card or 3 life
-        "Lightning Axe",  # a card or {5}
         "Miasma Demon",  # any number of cards
         "Nahiri's Wrath",  # X cards
     ],
 )
-# invariant: the new price link stays off a price that is one of two, X or any number
+# invariant: the new price link stays off a price that is X or any number
 def test_a_price_you_choose_is_not_read_as_paid(name):
     assert _lost(name).yours == 0
+
+
+@pytest.mark.parametrize("name", ["Bitter Triumph", "Lightning Axe"])
+# "a card or 3 life", "a card or {5}": one of two payments is an option at its full
+# number, marked as one (decisions 122 and 125; packet worth-1): .782 cast x .95
+def test_a_price_that_is_one_of_two_is_an_option(name):
+    (link,) = [x for x in draws.card_draw_links(test_card(name)) if x.option]
+    assert link.option.printed == 2
+    assert 0.67 < _lost(name).yours < 0.82
 
 
 def test_a_granted_draw_is_its_targets_controllers():

@@ -69,10 +69,11 @@ def test_an_attacks_count_of_its_own_counters_is_one_each_attack() -> None:
 
 
 def test_mana_an_entering_creature_adds_under_a_condition() -> None:
-    # Flamecache Gecko's {B}{R} is Burning-Tree Emissary's {R}{G}, held for a condition
+    # Flamecache Gecko's {B}{R} is Burning-Tree Emissary's {R}{G}, on the turns an
+    # opponent lost life: counted by turn (.35 over a two-drop's), not the .7 (G698)
     gecko = mana_with_a_use(test_card("Flamecache Gecko"), LIMITED).yours
     emissary = mana_with_a_use(test_card("Burning-Tree Emissary"), LIMITED).yours
-    assert _near(gecko, CONDITION * emissary)
+    assert _near(gecko, 0.35 * emissary)
 
 
 @pytest.mark.parametrize(
@@ -102,7 +103,8 @@ def test_a_symmetric_source_keeps_the_opponents_half_apart() -> None:
     [
         ("Ulrich's Kindred", 0.3, 0.5),  # an attacking Wolf: # from the code
         ("Elenda, Saint of Dusk", 1.7, 2.4),  # from instants: # from the code
-        ("Drownyard Behemoth", 0.0, 0.0),  # its arrival turn alone: left
+        # its arrival turn alone: half a round of the lasting keyword (row R2P.G10)
+        ("Drownyard Behemoth", 0.3, 0.6),
     ],
 )
 def test_a_kind_or_a_quality_nobody_counts(name: str, low: float, high: float) -> None:

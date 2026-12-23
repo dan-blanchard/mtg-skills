@@ -2181,8 +2181,7 @@ def _at_max_speed(card: dict, board: Board, rises: int) -> When:
     (``how_many.THEIR_LOSS``). Another card's engines are not counted (low)."""
 
     def lost(turn: int) -> float:
-        got = how_many.levels(how_many.THEIR_LOSS, board, turn, out=False, itself=False)
-        return sum(share for n, share in got if n)
+        return how_many.their_loss(1, board, turn)
 
     @functools.cache
     def there(arrived: int, turn: int) -> float:

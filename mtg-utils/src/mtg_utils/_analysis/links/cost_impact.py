@@ -123,7 +123,7 @@ from mtg_utils._analysis.links.labels import (
 )
 from mtg_utils._analysis.links.life_impact import chance, reading, uses
 from mtg_utils._analysis.links.mana_impact import count_on
-from mtg_utils._card_ir.crosswalk.reads import COND_OPPONENT
+from mtg_utils._card_ir.crosswalk.reads import COND_OPPONENT, ability_cost
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_colours import card_colours
 
@@ -161,7 +161,11 @@ _ORDER: tuple[str, ...] = ("measured", "carried", "stated", QUICK)
 
 #: A gross part and its part in mana that had a use (the owner's decision 114): your
 #: spells' saving and the card's own cut; a tax and the opponents' saving have none.
-USED: dict[str, str] = {"yours": "yours_used", "own_arrival": "own_arrival_used"}
+USED: dict[str, str] = {
+    "yours": "yours_used",
+    "abilities": "abilities_used",
+    "own_arrival": "own_arrival_used",
+}
 #: The had-a-use part's word (decision 114): the saving read as extra mana held that
 #: turn, at the share made mana had a use (stated: borrowed from made mana on purpose).
 SAVED_AT_USE = (
@@ -319,8 +323,10 @@ class ManaSaved:
     tax_theirs: Part = field(default_factory=Part)
     tax_yours: Part = field(default_factory=Part)
     own_arrival: Part = field(default_factory=Part)
-    #: YOURS and OWN_ARRIVAL in mana that had a use (decision 114; never added to them)
+    #: YOURS, ABILITIES and OWN_ARRIVAL in mana that had a use (decision 114; never
+    #: added to them)
     yours_used: Part = field(default_factory=Part)
+    abilities_used: Part = field(default_factory=Part)
     own_arrival_used: Part = field(default_factory=Part)
 
 
@@ -848,6 +854,13 @@ def _vehicle(card: dict, link: CostLink) -> GraveyardLink:
             facts = {
                 k: v for k, v in unit_use_facts(tree, unit).items() if k in _USE_FIELDS
             }
+            if link.delivery == "activated":
+                paid = ability_cost(getattr(unit.node, "cost", None))
+                facts |= {
+                    "mana_in": paid.mana,
+                    "tap": paid.tap,
+                    "spends_itself": paid.spends_itself,
+                }
             words = list(ability_blockers(tree, unit))
     words += list(delivery_blockers(link.delivery, repeatable=link.repeatable))
     if link.conditional:
@@ -906,6 +919,65 @@ def _one_shot_value(
         status=_weakest(("carried" if status == "measured" else status, "stated")),
         why=_words(link, which),
     )
+
+
+#: What an ability's own cut counts where it is the card's mana cost: power-up's
+#: "Reduce the cost by its mana cost if it entered this turn" (CR 702.193a).
+_ITS_MANA_COST = "SelfManaValue"
+#: The quick-pass rows of an ability's own cut: a count no file holds is ONE, a bar of
+#: several things reads the one condition value once for each.
+ABILITY_COUNT_ROW, ABILITY_BAR_ROW = "R2C.G1", "R2C.G3"
+
+
+def _ability_cut(
+    card: dict, link: CostLink, board: Board, *, spent: Spent | None = None
+) -> Part:
+    """What the card's own ability costs less ("This ability costs {1} less to activate
+    for each creature card in your graveyard"): the cut on each turn it is used, at the
+    uses its printed mana gives (low: the cheaper ability is used more). A cut by the
+    card's own mana cost on the turn it entered: its cost, on the casts whose lands
+    pay card and ability on that turn. With ``spent``, that saving as mana that had a
+    use."""
+    word = _abilities_word(link)
+    if word:
+        return Part(status="unsized", why=(word,))
+    unit = cast("LifeLink", _vehicle(card, replace(link, conditional=False)))
+    if link.counts == _ITS_MANA_COST:
+        from mtg_utils._analysis.links.ways import lands_at_least
+
+        asked = float(unit.mana_in or 0)
+        profile = tuple(
+            (turn, share * lands_at_least(asked, board, turn))
+            for turn, share in cast_turns(printed_value(card), board, stays_as(card))
+        )
+        cut, status = (lambda _turn: printed_value(card)), "stated"
+    else:
+        read = reading(unit, card, board)
+        profile = uses(read, printed_value(card), board, stays_as(card))
+        cut, status = _cut_a_use(card, link, board)
+    value = sum(
+        count * (cut(turn) if spent is None else spent(turn, cut(turn)))
+        for turn, count in profile
+    )
+    return Part(value=value, status=status)
+
+
+def _cut_a_use(
+    card: dict, link: CostLink, board: Board
+) -> tuple[Callable[[int], float], str]:
+    """The mana an ability's own cut takes off one use, by turn, and how it stands: a
+    count at the board's, ONE where no file holds it; a fixed cut at the one condition
+    value, once for each thing its bar asks."""
+    amount = float(link.amount or 0)
+    if link.board_count:
+        return (
+            lambda turn: amount * own_count(link.board_count, board, turn, card)
+        ), "stated"
+    if link.amount_kind == "counted":
+        return (lambda _turn: amount * qp.factor(qp.row(ABILITY_COUNT_ROW))), qp.QUICK
+    several = max([1, *(n for _name, n in link.condition_reads)])
+    held = qp.factor(qp.row(ABILITY_BAR_ROW)) ** several if link.conditional else 1.0
+    return (lambda _turn: amount * held), qp.QUICK
 
 
 def _own_arrival(link: CostLink) -> Part:
@@ -1285,7 +1357,8 @@ def _abilities_word(link: CostLink) -> str:
     """The word of a change to what abilities cost, by whose they are and which
     way it goes."""
     if link.what == _OWN_ABILITY:
-        return ABILITIES_UNREAD
+        sized = link.direction == "reduce" and link.amount is not None
+        return "" if sized else ABILITIES_UNREAD
     if link.direction == "raise":
         return ABILITIES_TAXED
     return ABILITIES_CUT if link.whose == "yours" else ABILITIES_UNREAD
@@ -1395,6 +1468,12 @@ def _link_parts(
                 ),
             ),
         ]
+    if link.what == _OWN_ABILITY:
+        cut = _ability_cut(card, link, board)
+        used = _with_a_use(
+            cut, lambda spent: _ability_cut(card, link, board, spent=spent), board
+        )
+        return [("abilities", cut), (USED["abilities"], used)]
     if link.what.startswith(_ABILITIES):
         fact = _deck_abilities(link, deck)
         return [

@@ -49,7 +49,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     triggers_once_an_object,
     watches_itself,
 )
-from mtg_utils._card_ir.trees import trees_for
+from mtg_utils._card_ir.trees import phase_records_for, trees_for
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -289,6 +289,43 @@ def _hand_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
             yield id(unit), Option(f"{tree.name}|hand", 1, 1, 2)
 
 
+def additional_cost(tree: ConceptTree) -> dict[str, Any]:
+    """The additional cost of the spell ``tree`` is a face of, as phase's face record
+    holds it (``type``: ``Required``, ``Optional`` or ``Choice``, whose ``data`` are its
+    arms); ``{}`` with none."""
+    name = tree.name.strip().casefold()
+    for rec in phase_records_for(tree.oracle_id):
+        cost = rec.get("additional_cost")
+        if str(rec.get("name") or "").strip().casefold() == name and isinstance(
+            cost, dict
+        ):
+            return cost
+    return {}
+
+
+def _price_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
+    """An additional cost that names two ways to pay it ("discard a card or pay 3
+    life": the payer announces which, CR 601.2b): each payment is an option, in the
+    order printed. The tree merges the payments onto the spell's unit last arm first."""
+    cost = additional_cost(tree)
+    if cost.get("type") != "Choice":
+        return
+    arms = [
+        at
+        for at, arm in enumerate(cost["data"])
+        for _leaf in (arm.get("costs") or arm.get("data") or [arm])
+    ]
+    for unit in tree.units:
+        paid = [c for c in unit.costs if not c.cost_surface]
+        if len(paid) != len(arms):
+            continue
+        for at, concept in zip(reversed(arms), paid, strict=True):
+            yield (
+                id(concept.node),
+                Option(f"{tree.name}|price", at, 1, len(cost["data"])),
+            )
+
+
 def _options(tree: ConceptTree) -> dict[object, Option]:
     """Every option of one face, keyed by its unit, its unit and mode, its nodes. Walked
     once a tree (``reads.memo_on``)."""
@@ -303,6 +340,7 @@ def _options(tree: ConceptTree) -> dict[object, Option]:
             **dict(_spell_options(t)),
             **dict(_either_options(t)),
             **dict(_entered_options(t)),
+            **dict(_price_options(t)),
         },
     )
 

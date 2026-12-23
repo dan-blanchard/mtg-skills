@@ -3410,7 +3410,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "one-shot mana a permanent adds that row Q5.4 does not take (Conduit of Storms as it attacks, Flamecache Gecko if an opponent lost life): once a seen copy that arrives, at the ritual's share, its condition at the one condition value; an attack each turn is read once (LOW)",
+   "why": "one-shot mana a permanent adds that row Q5.4 does not take (Conduit of Storms as it attacks, Flamecache Gecko if an opponent lost life): once a seen copy that arrives, at the ritual's share, its condition at the one condition value, an opponent's loss of life this turn at its counted chance by turn (how_many.THEIR_LOSS); an attack each turn is read once (LOW)",
    "decision": "74, 75, 80, 227; G690",
    "example": "Conduit of Storms"
   },
@@ -3425,8 +3425,8 @@
     "what": "none: the family's own reading"
    },
    "status": "quick pass",
-   "direction": "low",
-   "why": "a Treasure a use makes beside what the use is paid for (Spiked Pit Trap's roll): the token's own stock at the arm's chance, nothing asked, for the mana is charged where the other outcome is counted",
+   "direction": "either",
+   "why": "a Treasure a use makes beside what the use is paid for (Spiked Pit Trap's roll): the token's own stock at the arm's chance, nothing asked, for the mana is charged where the other outcome is counted; mana a spell adds beside another effect (Narset's Rebuke) the same, at the use share of extra mana held that turn (HIGH where it is cast on the opponent's turn, LOW by a counted amount read as ONE)",
    "decision": "74, 75, 80, 227; G690",
    "example": "Spiked Pit Trap"
   },
@@ -3481,6 +3481,72 @@
    "why": "life gained or lost for a count no file holds or the card itself makes (Momentum Breaker's speed, Valley Rotcaller's other Squirrels, Dai Li Agents' creatures with counters): ONE each use, a floor (how_many.SOME); a loss of yours, each player's own count and a share of a life total stay unread",
    "decision": "74, 75, 80, 227; G690",
    "example": "Dai Li Agents"
+  },
+  {
+   "id": "R2C.G1",
+   "word": "cost_impact.ABILITY_COUNT_ROW",
+   "family": "cost",
+   "formula": "an ability's own cut by a count no file holds",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "G1: 'this ability costs {1} less for each other Town you control' (Balamb Garden): ONE of them each use, at the uses the printed mana gives; the cheaper ability is used more (LOW)",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Balamb Garden, SeeD Academy // Balamb Garden, Airborne"
+  },
+  {
+   "id": "R2C.G3",
+   "word": "cost_impact.ABILITY_BAR_ROW",
+   "family": "cost",
+   "formula": "an ability's own cut held for a condition or a bar",
+   "lift": null,
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G2 and G3: 'costs {3} less if there are five or more mana values among cards in your graveyard' (Sewer Crocodile): the cut each use, times the one condition value once for each thing the bar asks",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Sewer Crocodile"
+  },
+  {
+   "id": "R2P.G10",
+   "word": "protection_impact.ARRIVAL_ROW",
+   "family": "protection",
+   "formula": "a keyword of the card's own for the turn it entered",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G10: 'has indestructible (hexproof) as long as it entered this turn' (Crew Captain, Drownyard Behemoth, Zurgo and Ojutai): the lasting keyword's reading for half a round, the rest of the turn it entered, once, as a save its own arrival brings (row B9.1)",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Crew Captain"
+  },
+  {
+   "id": "R2L.G1",
+   "word": "life_impact.MORE_LIFE_ROW",
+   "family": "life",
+   "formula": "what a larger life gain adds",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one: the least a gain can be"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "G1: 'if you would gain life, you gain that much life plus 1 (twice that much) instead' (Knight of Dawn's Light, Cleric Class, The Wind Crystal): on each turn it is out, the counted share of turns the average deck gains life, times what it adds to a gain of ONE (how_many.SOME); a condition of its own (Phial of Galadriel) at the one condition value. LOW for a doubler and in a deck of life gain",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Knight of Dawn's Light"
   }
  ]
 }
