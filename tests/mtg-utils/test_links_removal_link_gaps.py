@@ -463,19 +463,11 @@ def test_an_it_after_another_instruction_is_no_trigger_object():
         # Wall of Tears ({1}{U}): the attacker it blocks returned, read once:
         # 0.8713 / 0.9034 / 0.9189 (before the hold's level; repinned after slice H) uses times the board's take of one of
         # their creatures, untimed (0.7010 / 0.5003 / 0.9304 (before the hold's level; repinned after slice H)). Was 0.
-        ("Wall of Tears", LIMITED, "theirs", 0.8713 * 0.7010),
-        (
-            "Wall of Tears",
-            BRAWL,
-            "theirs",
-            0.376701,  # repinned: hold's level (slice H)
-        ),  # repinned: Brawl length 8.225 (slice L)
-        (
-            "Wall of Tears",
-            COMMANDER,
-            "theirs",
-            0.719,
-        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
+        # a return to hand: the share away (.48, .47, .49); was 0.8713 * 0.7010
+        # (limited), 0.376701 (Brawl) and 0.719 (Commander)
+        ("Wall of Tears", LIMITED, "theirs", 0.2913),
+        ("Wall of Tears", BRAWL, "theirs", 0.1757),
+        ("Wall of Tears", COMMANDER, "theirs", 0.3504),
         # Crystallization ({G/U}{W} Aura): "When enchanted creature becomes
         # the target of a spell or ability, exile that creature." Once:
         # 0.8300 / 0.8533 / 0.8773 (before the hold's level; repinned after slice H) uses, the kill level on their side.

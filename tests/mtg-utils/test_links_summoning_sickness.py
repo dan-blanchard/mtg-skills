@@ -49,6 +49,7 @@ from mtg_utils._analysis.links.impact import (
     cast_by,
     counted_links,
     impact,
+    kept_away,
     once_after,
     per_use,
     repeat_reading,
@@ -149,10 +150,17 @@ def test_a_bounce_on_combat_damage_to_a_player_waits(board):
     It can't attack the turn it arrives (CR 302.6): 0.42 x 0.75 x 0.7201 =
     0.2268 uses on limited, not 0.42 x 0.75 x 1.2828 = 0.4041; each takes
     that turn's creatures of the colour: 0.2556 creatures on limited (0.4554
-    with no wait), 1.5185 in Commander (2.4150)."""
+    with no wait), 1.5185 in Commander (2.4150). Those count a creature whole;
+    a return to hand takes only the share of turns away (.54 limited, .53
+    Commander: 0.1386 and 0.5092)."""
     card = test_card("Dromar, the Banisher")
     hand = _swept_from(card, 6, board, wait=1)
-    assert impact(card, board, "theirs")[0] == pytest.approx(hand, rel=WITHIN)
+    (link,) = counted_links(card)
+    # a return to hand: only the share of the turns away
+    assert 0.5 < kept_away(card, link, board) < 0.6
+    assert impact(card, board, "theirs")[0] == pytest.approx(
+        hand * kept_away(card, link, board), rel=WITHIN
+    )
     assert hand < 0.75 * _swept_from(card, 6, board, wait=0)
 
 
@@ -352,8 +360,10 @@ HAND = [
     (
         "Dromar, the Banisher",
         "theirs",
-        (0.2556, 0.2217, 0.957),  # repinned: hold's level (slice H)
-    ),  # repinned: Brawl length 8.225 (slice L)
+        # a return to hand: the share away (.54, .53, .53); was
+        # 0.2556, 0.2217, 0.957
+        (0.1386, 0.1169, 0.5092),
+    ),
     (
         "Oros, the Avenger",
         "theirs",

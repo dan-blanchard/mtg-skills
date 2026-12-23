@@ -448,7 +448,8 @@ def test_a_free_decline_in_the_card_draw_number(name, want):
         # "At the beginning of each player's upkeep, that player may pay 2
         # life. If they don't, they return a permanent they control to its
         # owner's hand": 0.086 (before the hold's level; repinned after slice H), as main
-        ("Umbilicus", "theirs", 0.0665),  # repinned: hold's level (slice H)
+        # a return to hand: the share away (.51); was 0.0665
+        ("Umbilicus", "theirs", 0.034),
     ],
 )
 def test_an_each_turns_decision_keeps_mains_reading(name, side, want):

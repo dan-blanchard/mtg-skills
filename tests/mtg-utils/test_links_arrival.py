@@ -156,19 +156,22 @@ def test_a_ramp_sorcery_reads_the_instant_or_sorcery_row():
     assert 2.75 < mana_made(test_card("Rampant Growth"), LIMITED) < 3.05
 
 
+# invariant: a kill's arrival row does not move; a return to hand is pinned in
+# test_links_bounce_away.py
 def test_a_creature_and_a_rock_read_their_own_rows():
-    """Man-o'-War's bounce is a creature's arrival; Mind Stone's mana
+    """Ravenous Chupacabra's enters kill is a creature's arrival; Mind Stone's mana
     a rock's turns out from an other-permanent arrival, both well under on
-    curve (0.837 and 3.78 in limited); the creature's enters trigger times the
-    measured level a cast (``kill_level``, carried)."""
+    curve (0.789 and 3.78 in limited); the creature's enters trigger times the
+    measured level a cast (``kill_level``, carried). A kill, not Man-o'-War's
+    return to hand, which counts only the share of turns away."""
     from mtg_utils._analysis.links.impact import impact, on_curve
     from mtg_utils._analysis.links.mana_impact import mana_made
 
-    bounce = test_card("Man-o'-War")
-    assert 0.80 < impact(bounce, LIMITED, "theirs")[0] / LIMITED.kill_level < 0.87
+    kill = test_card("Ravenous Chupacabra")
+    assert 0.76 < impact(kill, LIMITED, "theirs")[0] / LIMITED.kill_level < 0.82
     assert (
-        impact(bounce, LIMITED, "theirs")[0]
-        < impact(bounce, on_curve(LIMITED), "theirs")[0]
+        impact(kill, LIMITED, "theirs")[0]
+        < impact(kill, on_curve(LIMITED), "theirs")[0]
     )
     stone = test_card("Mind Stone")
     assert 3.6 < mana_made(stone, LIMITED) < 3.95

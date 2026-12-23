@@ -1925,6 +1925,20 @@ the link gaps the census found", 2026-12-13; census
   Dweller's Journey, Trial of a Time Lord: HIGH, no play); mark an `until_leaves` on a Saga with its
   chapters left. (f) Palace Jailer (until an opponent becomes the monarch) still reads one whole
   removal: HIGH, no play.
+- **A return to hand, what is left (ADR-0070's amendment "a creature returned to its owner's
+  hand").** (a) A creature put into a library still reads one whole removal: counted
+  (`impact/bounce-away/sum2.txt`), it is away .77 of its turns from the top, .68 where its owner
+  picks top or bottom, 1 from the bottom, about .86 shuffled in; the link holds no position but the
+  verb `PutOnTopOrBottom`, and the card its owner does not draw is no part of this number. (b) The
+  count of opposing NONCREATURE permanents removed (`noncreature_impact`) still counts one returned
+  to hand whole: HIGH, not counted. (c) The mana of the second cast: a tax on the opponent, for
+  `cost_impact`'s opponents' part. (d) Unread: the opponent's "enters" abilities used again (the
+  reading errs HIGH); a flash or instant bounce in combat, which takes a blocker or an attacker out
+  of that fight (LOW); the Auras and counters it loses (LOW). (e) `DeathLink.recast` under a hand-back exile
+  (Fear of Abduction, row `EX.1`): the host's stay and then this curve. (f) Reflector Mage reads one whole removal: phase parks "That creature's
+  owner can't cast spells with the same name ... until your next turn" (`Unimplemented`,
+  `DeathLink.bar` `next_turn`). Type that sentence in the tree; then read the hand curve one round
+  later (Commander .627 to about .42, limited .766 to .51).
 - **A granted until-leaves exile reads `back ""`**: `deaths._comes_back` reads an ability
   with no unit (a granted one) for `blink` only, so Constricting Sliver's "Sliver creatures
   you control have 'When this creature enters, you may exile target creature an opponent

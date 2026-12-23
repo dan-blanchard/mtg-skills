@@ -59,7 +59,8 @@ def test_what_the_extra_cost_buys_comes_on_the_casts_that_pay_it(
 @pytest.mark.parametrize(
     ("name", "family", "part", "figure"),
     [
-        ("Tolarian Geyser", "removal", "theirs", 0.7247),
+        # a return to hand: the share away (.52); was 0.7247
+        ("Tolarian Geyser", "removal", "theirs", 0.3766),
         ("Tolarian Geyser", "card draw", "yours", 0.7246),
         ("Gnarlid Colony", "creature body", "yours", 8.8535),
         ("Thornplate Intimidator", "life", "theirs", 1.5731),

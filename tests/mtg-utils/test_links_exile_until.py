@@ -54,7 +54,8 @@ def test_an_exile_until_the_card_leaves_counts_the_turns_it_lasts(
     [
         ("Swords to Plowshares", 0.723, 0.579),
         ("Murder", 0.725, 0.547),
-        ("Man-o'-War", 0.766, 0.598),
+        # an enters kill; Man-o'-War's return to hand is not for good (.49)
+        ("Ravenous Chupacabra", 0.7215, 0.529),
     ],
 )
 def test_a_removal_for_good_does_not_move(

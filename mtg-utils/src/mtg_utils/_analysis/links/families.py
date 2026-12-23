@@ -79,7 +79,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 from typing import Any, NamedTuple, cast
 
@@ -943,16 +943,43 @@ def _leave_value(
         if _sided(side) != "theirs":
             return whole
         kept = im.kept_away(card, link, board)
+        if link.bar:
+            note("stated")
         if kept < 1:
             if link.handed_back:
                 note(str(qp.row(HANDED_BACK_ROW)["status"]))
+            elif link.recast and not link.recast_paid:
+                note("stated")
             elif board.name != im.LIMITED.name:
                 note("carried")
+            elif (
+                link.back != "until_leaves"
+                and link.delivery not in ("spell", "triggered:enters")
+            ) or (not link.targeted and link.reach == "one"):
+                note("stated")
         return whole * kept
     got = nc.link_removed(card, link, board, _sided(side))
     if got.status:
         note(got.status)
     return got.kinds.total + got.creatures.total
+
+
+#: What a return whose owner cannot cast it again at once reads (:attr:`DeathLink.bar`).
+BAR_WORDS: Mapping[str, str] = {
+    deaths.BAR_SOURCE: (
+        "stated: the card's own static keeps its owner from casting it again, read as"
+        " an exile until the card leaves"
+    ),
+    deaths.BAR_NEXT_TURN: (
+        "stated: its owner cannot cast it again until your next turn, in a clause phase"
+        " parks: read whole"
+    ),
+}
+
+
+def _leave_inputs(_card: dict, link: DeathLink, _board: Board) -> str:
+    """The word of a return its owner cannot take back at once, else ``""``."""
+    return BAR_WORDS.get(link.bar, "")
 
 
 def _arrivals_inputs(card: dict, link: EnterLink, board: Board) -> str:
@@ -2142,6 +2169,7 @@ FAMILIES: tuple[Family, ...] = (
         counted=_leave_counted,
         value=_leave_value,
         status=lambda name, _link, _board: name,
+        note=_leave_inputs,
         why=lambda _card, link, board: (
             bk.zero_word(link, board)
             if bk.is_blink(link) or bk.is_reuse(link)

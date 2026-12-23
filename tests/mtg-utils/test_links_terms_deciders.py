@@ -311,7 +311,9 @@ def test_no_share_changes_no_fact():
 #: :func:`test_a_decline_by_another_player_ends_the_stay`).
 AS_WRITTEN = {
     "Aether Barrier": (0.1168, 0.1168, True),  # repinned: hold's level (slice H)
-    "Crystal Shard": (0.4133, 0.4517, True),  # repinned: hold's level (slice H)
+    # a return to hand: theirs takes the share away (.50; was 0.4133), "any" counts
+    # it whole, and it leaves the removal row (was True)
+    "Crystal Shard": (0.2064, 0.4517, False),
     "Pillar Tombs of Aku": (0.266, 0.4729, False),  # repinned: hold's level (slice H)
 }
 
@@ -549,7 +551,8 @@ def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
         for before, after in zip(main, hand, strict=True):
             assert after - before > 4e-3, name
     shard = impact.impact(test_card("Crystal Shard"), impact.COMMANDER, "theirs")[0]
-    assert shard == pytest.approx(0.4133, abs=5e-4)  # repinned: hold's level (slice H)
+    # a return to hand: the share away (.50); was 0.4133
+    assert shard == pytest.approx(0.2064, abs=5e-4)
 
 
 #: Item 4: a permanent "of their choice" you sacrifice (or return) is yours to
@@ -729,7 +732,11 @@ def test_each_opponent_returns_a_permanent_they_control():
         assert impact.impact(card, board, "yours")[0] == 0.0
         theirs = impact.impact(card, board, "theirs")[0]
         assert theirs > 0.0
-        assert impact.impact(card, board, "any")[0] == theirs
+        # a return to hand: theirs takes the share away (.54, .54, .56); the "any"
+        # side counts it whole (was theirs: 0.3362, 0.1071, 0.1632)
+        whole = {"commander": 0.3362, "brawl": 0.107, "limited": 0.1632}[board.name]
+        assert impact.impact(card, board, "any")[0] == pytest.approx(whole, abs=2e-3)
+        assert 0.5 * whole < theirs < 0.6 * whole
     ambusher = {
         lk.whose
         for lk in deaths.card_leave_links(test_card("Gilded Ambusher"))

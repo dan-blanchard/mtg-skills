@@ -1,0 +1,118 @@
+{
+ "meta": {
+  "written_by": "impact/bounce-away/write_inputs.py",
+  "counted_by": "impact/bounce-away/count.py",
+  "plan": "impact/bounce-away/PLAN.md",
+  "source": "counts.SET.json, 25 sets (STX left out)",
+  "source_sha256": "ff294bd612058324fad34605d488c4e91cbc321f7e52123d04d89b99aee58ff9",
+  "population": "the user's only cast of the turn, after which one opposing creature had left with no death filed: hand, a spell or a creature's enters ability that returns one creature to its owner's hand; recast, one that exiles it and lets its owner cast it by paying {2} (airbend, CR 701.65a; Extraordinary Journey and Suspend Aggression, whose permission is at their own cost, are left out)",
+  "figure": "of those creatures whose game still runs in round k after the cast (0: the cast's), the share not back on the battlefield, less how often another copy of a killed creature comes (the share of plain kills whose creature's card is seen again); a token never comes back (CR 111.8); by the turn of the cast",
+  "casts": {
+   "hand": 1122610,
+   "recast": 75408
+  },
+  "tokens": {
+   "hand": 0.1162,
+   "recast": 0.0925
+  },
+  "cards": {
+   "hand": 59,
+   "recast": 5
+  },
+  "status": "measured"
+ },
+ "last_turn_of_band": [
+  4,
+  7
+ ],
+ "away": {
+  "hand": [
+   [
+    0.8046,
+    0.4559,
+    0.3075,
+    0.2322,
+    0.1926,
+    0.1698,
+    0.1568,
+    0.1485,
+    0.1446,
+    0.1412,
+    0.1391,
+    0.1359
+   ],
+   [
+    0.7993,
+    0.4846,
+    0.3598,
+    0.2973,
+    0.2658,
+    0.2491,
+    0.2393,
+    0.2324,
+    0.227,
+    0.2233,
+    0.2234,
+    0.2239
+   ],
+   [
+    0.7773,
+    0.4432,
+    0.3568,
+    0.3241,
+    0.3089,
+    0.3034,
+    0.3011,
+    0.3024,
+    0.3086,
+    0.3104,
+    0.309,
+    0.3076
+   ]
+  ],
+  "recast": [
+   [
+    0.7796,
+    0.3822,
+    0.2313,
+    0.1632,
+    0.1328,
+    0.1172,
+    0.1112,
+    0.108,
+    0.1091,
+    0.1074,
+    0.1119,
+    0.1004
+   ],
+   [
+    0.7225,
+    0.3037,
+    0.1962,
+    0.1595,
+    0.1461,
+    0.1429,
+    0.1475,
+    0.1537,
+    0.167,
+    0.1624,
+    0.1607,
+    0.1641
+   ],
+   [
+    0.7113,
+    0.2772,
+    0.213,
+    0.1937,
+    0.1962,
+    0.1977,
+    0.2029,
+    0.2118,
+    0.2108,
+    0.2102,
+    0.2377,
+    0.1472
+   ]
+  ]
+ }
+}

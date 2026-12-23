@@ -117,6 +117,14 @@ def test_your_own_target_creature_stays_either():
 #: item does not change. Before (Commander theirs): Olórin 0.7697, Curfew
 #: 0.7830, Zndrsplt's Judgment 0.7656, Dispersal 0.1888, Sothera 1.5846, Words
 #: of Wind 0.3310.
+#: "theirs" for a return to hand counted whole (before the share away).
+WHOLE_THEIRS = {
+    "Curfew": (0.7905, 0.6327, 1.5743),
+    "Zndrsplt's Judgment": (0.7465, 0.4653, 1.2338),
+    "Discovery // Dispersal": (0.1632, 0.107, 0.3362),
+}
+
+
 @pytest.mark.parametrize(
     ("name", "theirs", "yours"),
     [
@@ -127,17 +135,23 @@ def test_your_own_target_creature_stays_either():
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Curfew",
-            (0.7905, 0.6327, 1.5743),  # repinned: hold's level (slice H)
+            # a return to hand: the share away (.51, .50, .51); was
+            # 0.7905, 0.6327, 1.5743
+            (0.4033, 0.3148, 0.8064),
             (0.6441, 0.3786, 0.5233),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Zndrsplt's Judgment",
-            (0.7465, 0.4653, 1.2338),  # repinned: hold's level (slice H)
+            # a return to hand: the share away (.54, .53, .53); was
+            # 0.7465, 0.4653, 1.2338
+            (0.4042, 0.2443, 0.6561),
             (0.6082, 0.2784, 0.410),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Discovery // Dispersal",
-            (0.1632, 0.107, 0.3362),  # repinned: hold's level (slice H)
+            # a return to hand: the share away (.56, .54, .54); was
+            # 0.1632, 0.107, 0.3362
+            (0.0912, 0.0574, 0.1825),
             (0.0, 0.0, 0.0),
         ),  # repinned: Brawl length 8.225 (slice L)
         (
@@ -157,7 +171,13 @@ def test_every_player_a_move_names_gives_one_up(name, theirs, yours):
         got_y = impact.impact(card, board, "yours")[0]
         assert got_t == pytest.approx(them, abs=2e-3), (name, board.name)
         assert got_y == pytest.approx(mine, abs=2e-3), (name, board.name)
-        assert impact.impact(card, board, "any")[0] == pytest.approx(got_t + got_y)
+        # the "any" side counts a returned creature whole, as every reader of the
+        # event does: theirs as before the share away, plus yours
+        whole = WHOLE_THEIRS.get(name)
+        any_side = got_t if whole is None else whole[BOARDS.index(board)]
+        assert impact.impact(card, board, "any")[0] == pytest.approx(
+            any_side + got_y, abs=2e-3
+        )
 
 
 def test_a_repeated_move_by_each_player_counts_each_opponent():
@@ -170,9 +190,11 @@ def test_a_repeated_move_by_each_player_counts_each_opponent():
     card = test_card("Words of Wind")
     for board, them in zip(
         BOARDS,
-        (0.2113, 0.131, 0.6716),
-        strict=True,  # repinned: hold's level (slice H)
-    ):  # repinned: Brawl length 8.225 (slice L)
+        # a return to hand: the share away (.51, .49, .50); was
+        # 0.2113, 0.131, 0.6716
+        (0.1069, 0.0637, 0.3354),
+        strict=True,
+    ):
         assert impact.impact(card, board, "theirs")[0] == pytest.approx(them, abs=2e-3)
     assert impact.impact(card, impact.COMMANDER, "yours")[0] == pytest.approx(
         1.012,

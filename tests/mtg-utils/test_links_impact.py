@@ -26,6 +26,7 @@ from mtg_utils._analysis.links.impact import (
     counted_links,
     impact,
     inputs,
+    kept_away,
     link_impact,
     per_use,
     timed,
@@ -611,9 +612,13 @@ def test_the_x_a_player_picks_names_its_creature():
 
 def test_all_attacking_creatures_are_one_players():
     """Aetherize and Settle the Wreckage take one player's attackers (CR
-    506.2), the share of their creatures that attack."""
+    506.2), the share of their creatures that attack. Aetherize returns them
+    to hand, so it counts the share of turns away of Settle the Wreckage's
+    exile."""
     aetherize = _theirs("Aetherize", dies=False)
-    assert aetherize == pytest.approx(_theirs("Settle the Wreckage", dies=False))
+    settle = _theirs("Settle the Wreckage", dies=False)
+    # a return to hand: the share away (.45); was Settle's own 1.1305
+    assert aetherize == pytest.approx(0.454 * settle, abs=1e-3)
     assert 0.5 < aetherize < COMMANDER.creatures_on("theirs")
 
 
@@ -637,7 +642,11 @@ def test_priced_limits_make_repeatable_removal_repeat():
         # each turn out at E28's measured use rate, each on that turn's board
         # (Dan's rule, 2026-12-01: a repeatable use finds a target only when
         # one is there that turn)
-        assert value > 0.3, name
+        if name == "Tradewind Rider":
+            # it returns to hand: the share away (.45) of 0.326
+            assert 0.14 < value < 0.16
+        else:
+            assert value > 0.3, name
 
 
 def test_a_supply_caps_the_uses():
@@ -1299,6 +1308,8 @@ def test_links_of_separate_abilities_are_added():
     assert _theirs("Ashen Rider", dies=False) == pytest.approx(sum(best.values()))
 
 
+# invariant: one ability takes its best link whatever share a return to hand counts
+# (the share is 1 on the base, so the rule reads the same there)
 @pytest.mark.parametrize(
     "name",
     [
@@ -1316,7 +1327,12 @@ def test_links_of_separate_abilities_are_added():
     ],
 )
 def test_one_ability_or_one_choice_takes_its_best_link(name):
-    scored = _by_link(name)
+    card = test_card(name)
+    # a return to hand counts the share of turns away (Prismari Charm's and
+    # Nightscape Master's bounce): their other mode is now the best link
+    scored = [
+        (got * kept_away(card, link, COMMANDER), link) for got, link in _by_link(name)
+    ]
     assert len({link.ability for _got, link in scored}) == 1
     assert _theirs(name, dies=False) == pytest.approx(max(got for got, _link in scored))
 

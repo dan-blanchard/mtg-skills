@@ -176,7 +176,9 @@ def test_a_dies_mana_rows_are_added_at_their_faces(monkeypatch):
         # "1—9 | Return it to its owner's hand. 10—19 | Its owner puts it on
         # their choice of the top or bottom of their library. 20 | Gain control
         # of it": the two leaving rows each 0.790, 0.95 x 0.790 = 0.750 (before the hold's level; repinned after slice H).
-        ("Power of Persuasion", 0.597, 0.01),  # repinned: hold's level (slice H)
+        # row 1-9 returns it to hand (the share away), row 10-19 puts it in a library
+        # (whole, the work order's ruling B): 0.77 of 0.597
+        ("Power of Persuasion", 0.4601, 0.01),
     ],
 )
 def test_die_rows_in_the_removal_number(name, want, tol):

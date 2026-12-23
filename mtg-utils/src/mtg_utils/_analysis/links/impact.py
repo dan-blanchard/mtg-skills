@@ -41,6 +41,8 @@ from mtg_utils._analysis.links.bodies import (
 )
 from mtg_utils._analysis.links.deaths import (
     ARMS_READ_KINDS,
+    BAR_NEXT_TURN,
+    BAR_SOURCE,
     CHAPTERS,
     EXERTED,
     ROUTES,
@@ -416,6 +418,21 @@ def exile_until_input() -> Mapping[str, Any]:
     from importlib.resources import files
 
     path = files("mtg_utils").joinpath("data/exile_until.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@functools.cache
+def bounce_away_input() -> Mapping[str, Any]:
+    """How long a creature its owner may cast again stays away
+    (``data/bounce_away.json``, written by
+    ``~/mtg/tuner-work/cause-graph/impact/bounce-away/write_inputs.py`` from counts, no
+    result read): ``away`` by where it went (``hand``; ``recast``, exiled with leave to
+    cast it) and by the turn it left (bands ending at ``last_turn_of_band``), of the
+    creatures whose game still runs, the share not back each round after."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/bounce_away.json")
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -5730,29 +5747,61 @@ def _exiler(card: dict) -> tuple[str, bool]:
     return "", False
 
 
-def kept_away(card: dict, link: DeathLink, board: Board) -> float:
-    """The share of an exiled creature's turns that ``link`` keeps it away: 1 for a
-    removal for good. An exile until ``card`` leaves (``DeathLink.back``
-    ``until_leaves``: "exile target creature an opponent controls until this creature
-    leaves the battlefield") gives it back then (CR 610.3): over the rounds the creature
-    would have stayed (``Board.survives_creature``, while the game runs), the counted
-    share still away (:func:`exile_until_input`; an exiled token never returns, CR
-    111.8), the mean over the turns ``card`` is cast. The count is limited's; another
-    board moves it by its own stay of such a permanent over limited's."""
+def _away_until_it_leaves(card: dict, board: Board) -> Sequence[float] | None:
+    """Of the creatures ``card`` exiles until it leaves, the share still away each round
+    after (:func:`exile_until_input`), or ``None`` for a kind of permanent the file does
+    not count. The count is limited's; another board moves it by its own stay of such a
+    permanent over limited's."""
     kind, dies_as_one = _exiler(card)
     away = exile_until_input()["away"].get(kind)
-    if link.back != "until_leaves" or away is None:
-        return 1.0
+    if away is None:
+        return None
 
     def stay(on: Board) -> tuple[float, ...]:
         return on.survives_creature if dies_as_one else on.survives_other
 
-    still = [
+    return [
         min(1.0, share * here / counted)
         for share, here, counted in zip(away, stay(board), stay(LIMITED), strict=False)
     ]
+
+
+def _away_until_cast_again(link: DeathLink, turn: int) -> Sequence[float] | None:
+    """Of the creatures ``link`` puts where their owner may cast them again (their hand;
+    exile, by airbend: CR 701.65a), the share not back each round after, for one that
+    leaves on ``turn`` (:func:`bounce_away_input`), or ``None`` for any other link. An
+    exile the owner may play it from at its own cost reads the hand curve (stated)."""
+    kind = link.to
+    if link.recast:
+        kind = "recast" if link.recast_paid else "hand"
+    bands = bounce_away_input()["away"].get(kind)
+    if link.back or bands is None:
+        return None
+    return bands[sum(turn > last for last in bounce_away_input()["last_turn_of_band"])]
+
+
+def kept_away(card: dict, link: DeathLink, board: Board) -> float:
+    """The share of a creature's turns that ``link`` keeps it away: 1 for a removal for
+    good. Over the rounds the creature would have stayed (``Board.survives_creature``,
+    while the game runs), the counted share still away, the mean over the turns ``card``
+    is cast. An exile until ``card`` leaves (``DeathLink.back`` ``until_leaves``: "exile
+    target creature an opponent controls until this creature leaves the battlefield")
+    gives it back then (CR 610.3; :func:`_away_until_it_leaves`); a return to its
+    owner's hand, and an exile its owner may cast it from (``DeathLink.recast``), until
+    it is cast again (:func:`_away_until_cast_again`). A token never returns (CR 111.8)
+    and is counted as away in both. A creature put into a library is read as gone for
+    good. A return the card's own static keeps from being cast again
+    (:attr:`DeathLink.bar`) reads as an exile until the card leaves; one a parked clause
+    bars until your next turn is read whole."""
+    if link.bar == BAR_NEXT_TURN:
+        return 1.0
+    lasts = link.back == "until_leaves" or link.bar == BAR_SOURCE
+    until = _away_until_it_leaves(card, board) if lasts else None
     kept = cast = 0.0
     for turn, share in cast_turns(printed_value(card), board, stays_as(card)):
+        still = until if lasts else _away_until_cast_again(link, turn)
+        if still is None:
+            return 1.0
         if not share:
             continue
         left = [
@@ -5919,8 +5968,9 @@ def impact(
     ``counted``: what one link counts, of its own reading (one side only), a payment's
     by what it buys and what a use gives up (``paid.counted``: the readout's loss; the
     readers that want the permanent gone give none). An exile until the card leaves
-    counts on the opponents' side for the share of the creature's turns it lasts
-    (:func:`kept_away`); a reader of events (``dies``, ``blinks``) counts it whole."""
+    and a return to hand count on the opponents' side for the share of the creature's
+    turns it is away (:func:`kept_away`); a reader of events (``dies``, ``blinks``)
+    counts it whole."""
     from mtg_utils._analysis.links import faces
     from mtg_utils._analysis.links.opened import as_read
     from mtg_utils._analysis.links.ways import best_ways

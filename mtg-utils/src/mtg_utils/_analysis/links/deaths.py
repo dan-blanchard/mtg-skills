@@ -164,6 +164,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     sacrifices_every_match,
     set_off_by_its_cast,
     static_affected,
+    static_mode_field,
     static_mode_tag,
     step_player,
     sweep_rider,
@@ -844,6 +845,16 @@ class DeathLink:
     #: is kept, as by a return to hand, so whoever prices the removal prices it as one.
     #: Read by nothing in the repo yet.
     recast: bool = False
+    #: Whether that permission is airbend's (``ExileWithAltCost``: "by paying {2}
+    #: rather than paying its mana cost", CR 701.65a). A ``PlayFromExile`` ("its
+    #: owner may play it", at its own cost) is not; phase types no free cast on it
+    #: (Release to the Wind's "without paying its mana cost" is in no field).
+    recast_paid: bool = False
+    #: Why the owner of a permanent returned to their hand cannot cast it again at
+    #: once: :data:`BAR_SOURCE` (the card's own static bars the opponents from casting
+    #: what it returns), :data:`BAR_NEXT_TURN` (a clause phase parks, lasting until
+    #: your next turn, follows the return), else ``""``.
+    bar: str = ""
     #: Under whose control it comes back (``reads.return_control``): ``owner``
     #: (the return names its owner — CR 610.3c for an "until" return — or
     #: names no controller, which CR 110.2a puts under the ability's
@@ -1386,6 +1397,8 @@ def _death_link(
     back: str = "",
     returns: str = "",
     recast: bool = False,
+    recast_paid: bool = False,
+    bar: str = "",
     under: str = "",
     handed_back: bool = False,
     transformed: bool = False,
@@ -1453,6 +1466,8 @@ def _death_link(
         back=back,
         returns=returns,
         recast=recast,
+        recast_paid=recast_paid,
+        bar=bar,
         under=under,
         handed_back=handed_back,
         transformed=transformed,
@@ -2506,7 +2521,9 @@ def _link(
         types=types,
         to=to,
         **(_comes_back(tree, unit, node, root)._asdict() if to == "exile" else {}),
-        recast=to == "exile" and _owner_may_cast(unit, root),
+        recast=bool(permission := _owner_may_cast(unit, root) if to == "exile" else ""),
+        recast_paid=permission == "ExileWithAltCost",
+        bar=_cast_bar(tree, unit, node, root) if to == "hand" else "",
         creature=bool(hit),
         # a move of "a creature" by each player: one each
         amount=1 if moved_by_each and amount is None else amount,
@@ -5265,21 +5282,75 @@ def kept_by_you(link: DeathLink) -> bool:
     )
 
 
-def _owner_may_cast(unit: AbilityUnit | None, root: object) -> bool:
-    """Whether the ability lets the owner of what it exiled cast the card again
-    (:attr:`DeathLink.recast`): a ``GrantCastingPermission`` whose grantee is the
-    object's owner (CR 701.65a)."""
+def _owner_may_cast(unit: AbilityUnit | None, root: object) -> str:
+    """The form of the permission by which the ability lets the owner of what it
+    exiled cast the card again (:attr:`DeathLink.recast`), or ``""`` for none: a
+    ``GrantCastingPermission`` whose grantee is the object's owner. Airbend's is
+    ``ExileWithAltCost`` (CR 701.65a; :attr:`DeathLink.recast_paid`), "its owner may
+    play it" ``PlayFromExile``; airbend's where both are granted."""
     if unit is not None:
         effects: Iterable[ConceptNode] = unit.effects
     elif isinstance(root, TypedMirrorNode):
         effects = walk_effect_chain(root)
     else:
-        return False
-    return any(
-        tag_of(c.node) == "GrantCastingPermission"
-        and tag_of(getattr(c.node, "grantee", None)) == "ObjectOwner"
+        return ""
+    forms = [
+        tag_of(getattr(c.node, "permission", None)) or ""
         for c in effects
-    )
+        if tag_of(c.node) == "GrantCastingPermission"
+        and tag_of(getattr(c.node, "grantee", None)) == "ObjectOwner"
+    ]
+    if "ExileWithAltCost" in forms:
+        return "ExileWithAltCost"
+    return forms[0] if forms else ""
+
+
+#: :attr:`DeathLink.bar`'s values.
+BAR_SOURCE = "source"
+BAR_NEXT_TURN = "next_turn"
+
+
+def _cast_bar(
+    tree: ConceptTree,
+    unit: AbilityUnit | None,
+    node: TypedMirrorNode,
+    root: object,
+) -> str:
+    """:attr:`DeathLink.bar` of the return ``node``. The card's own static ("your
+    opponents can't cast blue creature spells": ``CantBeCast`` on ``Opponents``
+    whose filter names the types and properties the return takes) bars it while
+    the card is out. A clause phase leaves ``Unimplemented`` right after the
+    return and lasting ``UntilNextTurnOf`` you ("That creature's owner can't cast
+    spells with the same name ... until your next turn") bars it for one round; phase
+    parks what it says, so nothing reads it (the retirement canary in
+    ``test_links_bounce_away.py``)."""
+    if unit is None:
+        return ""
+    taken = getattr(node, "target", None)
+    for other in tree.units:
+        static = other.node
+        affected = getattr(static, "affected", None)
+        if (
+            static_mode_tag(static) == "CantBeCast"
+            and static_mode_field(static, "who") == "Opponents"
+            and all(
+                getattr(affected, field, None) == getattr(taken, field, MISSING)
+                for field in ("type_filters", "properties")
+            )
+        ):
+            return BAR_SOURCE
+    for definition in iter_typed_nodes(root):
+        if getattr(definition, "effect", None) is not node:
+            continue
+        after = getattr(definition, "sub_ability", None)
+        lasts = getattr(after, "duration", None)
+        if (
+            tag_of(getattr(after, "effect", None)) == UNPARSED
+            and isinstance(lasts, MirrorVariant)
+            and lasts.key == "UntilNextTurnOf"
+        ):
+            return BAR_NEXT_TURN
+    return ""
 
 
 #: ``DeathLink.back`` of what a Saga exiles and a later chapter of it returns.
