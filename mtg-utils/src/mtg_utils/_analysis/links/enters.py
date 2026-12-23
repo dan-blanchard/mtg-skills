@@ -716,6 +716,17 @@ def _finder_zones(node: object) -> tuple[str, ...]:
     return filter_named_zones(_finder_filter(node))
 
 
+def _of_the_set_aside(node: object) -> bool:
+    """Whether a step only sorts the cards an earlier instruction set aside: another
+    player's choice among them, or the put of the chosen ones ("An opponent chooses
+    two of those cards. Put the chosen cards into your graveyard and the rest onto
+    the battlefield tapped" — Elemental Teachings, whose land cards are its search's)."""
+    tag = tag_of(node)
+    if tag == "ChooseFromZone":
+        return getattr(node, "zone", None) == "Exile" and _finder_filter(node) is None
+    return tag == "ChangeZone" and tag_of(getattr(node, "target", None)) == "Any"
+
+
 def _finder_filter(node: object) -> object:
     for name in ("filter", "target"):
         filt = getattr(node, name, None)
@@ -785,6 +796,8 @@ def _found(read: _Read, steps: list[_Step], at: int, node: TypedMirrorNode) -> _
         etag = tag_of(earlier.node) or ""
         if etag not in _FINDERS:
             continue
+        if ftag == "Any" and _of_the_set_aside(earlier.node):
+            continue  # "the rest": of the cards an instruction before it found
         if _off_the_battlefield(earlier.node):
             return _Found("found", (), blink=True)
         if (
@@ -1057,6 +1070,11 @@ def _count(read: _Read, node: TypedMirrorNode, found: _Found) -> tuple[str, int 
         return "any_number", None
     if getattr(node, "up_to", None) is True:
         return "up_to", None
+    picked = found.finder if tag_of(found.finder) == "ChooseFromZone" else None
+    if int(getattr(picked, "count", 0) or 0) >= SEARCH_COUNT_CAP:
+        # "Return any number of permanent cards (...) from your graveyard" (Eerie
+        # Ultimatum: phase v0.148.0 writes the choice before the move)
+        return "any_number", None
     sought = found.finder if tag_of(found.finder) == "SearchLibrary" else None
     most = fixed_count(getattr(sought, "count", None))
     split = getattr(sought, "split", None)

@@ -90,12 +90,12 @@ def test_that_permanents_controller_may_sacrifice_is_its_controllers():
     of the object the spell names, who may be the spell's controller (CR
     701.21a: "A player can't sacrifice ... a permanent they don't
     control")."""
-    for name in ("Chain of Vapor", "Chain of Silence"):
-        # the player phase names beside the "may" since v0.148.0 (the
-        # instruction's own option before)
-        assert _whos(name, "Sacrifice") == [
-            (("target_controller", "may", "named_player"),)
-        ], name
+    # Chain of Vapor's player is named beside the "may" since phase v0.148.0
+    for name, how in (
+        ("Chain of Vapor", "named_player"),
+        ("Chain of Silence", "instruction"),
+    ):
+        assert _whos(name, "Sacrifice") == [(("target_controller", "may", how),)], name
 
 
 # ── B1-1 and B1-3: the alignment fact and the share ──────────────────────────────

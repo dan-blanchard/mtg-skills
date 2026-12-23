@@ -1019,12 +1019,25 @@ def _how_many(
     count, how_many = _count_of(unit, node)
     if id(node) in repeated:
         return None, COUNTED
-    if count is None:
+    if count is None or _copies_each_of_them(unit, node):
         return count, how_many
     amount, kind, _counts = repeated_amount(unit.node, node, count, "fixed", "")
     if kind == "fixed":
         return amount, how_many
     return None, X_AMOUNT if kind == "x" else COUNTED
+
+
+def _copies_each_of_them(unit: AbilityUnit, node: object) -> bool:
+    """Whether a copy is repeated once for each spell or ability it names: "Copy any
+    number of target instant and/or sorcery spells" (Display of Power), "copy all
+    spells you control" (Ulalek, Fused Atrocity): one instruction over a group, read
+    as a group's is, and no count of another thing."""
+    if tag_of(node) != "CopySpell":
+        return False
+    times = effect_wrapper_field(unit.node, node, "repeat_for")
+    of = getattr(getattr(times, "qty", None), "filter", None)
+    kinds = {tag_of(of), *(tag_of(f) for f in list_field(of, "filters"))}
+    return bool(kinds & {"ParentTarget", "StackSpell", "StackAbility"})
 
 
 def _below(node: object) -> Iterator[object]:

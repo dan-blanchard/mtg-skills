@@ -2725,10 +2725,11 @@ GOLDEN = [
                 what=(),
                 supply=(),
                 decider="target_controller",
-                # "If the player does, they may copy this spell": the payer
-                # copies ("The player putting the copy of the spell on the stack
-                # controls that copy."), named by phase since v0.148.0
-                aligned=True,
+                # not the copy's own player as the record reads the copy (its
+                # "you may"), though the ruling makes the payer the copier
+                # ("The player putting the copy of the spell on the stack
+                # controls that copy."): the backlog's
+                aligned=False,
             ),
         ),
         {},
