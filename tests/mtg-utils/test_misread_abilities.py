@@ -106,7 +106,7 @@ def test_the_table_is_the_pinned_parsers():
     digest = "4b81d6ccde19297158dd8bd802746ec3d37f976d03b900e04950192489e1083c"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.MISREAD_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
-    assert len(json.loads(raw)["rows"]) == 44
+    assert len(json.loads(raw)["rows"]) == 46
 
 
 def test_another_reading_finds_no_row():
