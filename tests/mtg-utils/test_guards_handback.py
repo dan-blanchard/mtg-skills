@@ -1,0 +1,185 @@
+"""Guard 3: an agent hands back what is committed, checked and looked up, or says NOT
+DONE. The file checks and the verdict reader are another module's: stood in for here."""
+
+from __future__ import annotations
+
+import sys
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from mtg_utils._guards import config, handback
+from mtg_utils._guards.selftest import HELD, World
+from mtg_utils._guards.state import State
+
+AGENT, KIND = "a1", "slice-builder"
+
+
+def _read(path: Path) -> SimpleNamespace:
+    word = path.read_text().strip()
+    if word != "MERGE":
+        raise ValueError(f"`{word}` is no verdict")
+    return SimpleNamespace(head="h" * 40, verdict=word)
+
+
+@pytest.fixture
+def world(tmp_path: Path, monkeypatch) -> World:
+    made = World(tmp_path)
+    Path(str(made.settings["names"])).write_text("Fauxlight Bat\nMock Ogre\n")
+    monkeypatch.setitem(
+        sys.modules,
+        "mtg_utils._guards.files",
+        SimpleNamespace(check_tree=lambda _: []),
+    )
+    monkeypatch.setitem(
+        sys.modules, "mtg_utils._guards.verdicts", SimpleNamespace(read=_read)
+    )
+    with State(made.home) as state:
+        state.started(AGENT, HELD, KIND, "")
+        state.record_commit(AGENT, str(made.tree))
+    return made
+
+
+def _hand(world: World, message: str = "Done.", kind: str = KIND) -> str:
+    """What is missing; "" where the hand-back goes through (and is written down)."""
+    event = {
+        "tool_name": "SubagentHandback",
+        "tool_input": {"message": message},
+        "session_id": HELD,
+        "agent_id": AGENT,
+        "agent_type": kind,
+    }
+    with State(world.home) as state:
+        settings = config.load(world.home)
+        said = handback.guard(event, state, settings)
+        if said is None:
+            handback.note(event, state, settings)
+    return said.why if said else ""
+
+
+def _look_up(world: World, cards=(), rules=(), agent: str = AGENT) -> None:
+    with State(world.home) as state:
+        state.record_lookup(HELD, agent, "card", list(cards), list(rules), "")
+
+
+def _commit(world: World, name: str, text: str, code: int | None = 0) -> str:
+    path = world.tree / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    head = world.commit(world.tree, name)
+    if code is not None:
+        with State(world.home) as state:
+            state.record_check("pre-review", head, head, code, clean=True)
+    return head
+
+
+def test_an_agent_without_a_commit_may_hand_back(world: World):
+    (world.tree / "left.py").write_text("another agent's\n")
+    assert _hand(world) == ""
+
+
+def test_the_tree_is_clean_and_the_pre_review_ran_on_this_very_commit(world: World):
+    head = _commit(world, "mtg-utils/b.py", "B = 1\n", code=None)
+    assert f"on {head[:9]}" in _hand(world)
+    _commit(world, "mtg-utils/b.py", "B = 2\n", code=0)
+    assert _hand(world) == ""
+    (world.tree / "left.py").write_text("C = 1\n")
+    assert "1 uncommitted change(s): left.py" in _hand(world)
+
+
+@pytest.mark.parametrize("code", [3, 1])
+def test_a_pre_review_that_sends_back_is_none(world: World, code: int):
+    head = _commit(world, "mtg-utils/b.py", "B = 1\n", code=code)
+    assert f"ended {code} on {head[:9]}" in _hand(world)
+
+
+def test_a_pre_review_of_a_tree_with_changes_does_not_count(world: World):
+    head = _commit(world, "mtg-utils/b.py", "B = 1\n", code=None)
+    with State(world.home) as state:
+        state.record_check("pre-review", head, head, 0, clean=False)
+    assert "run `slice-kit pre-review" in _hand(world)
+
+
+def test_documents_alone_need_no_pre_review(world: World):
+    _commit(world, "docs/a.md", "Plain words.\n", code=None)
+    assert _hand(world) == ""
+
+
+def test_the_file_checks_speak_too(world: World, monkeypatch):
+    bad = SimpleNamespace(path="a.py", line=3, why="a list of names", rule="r")
+    files = SimpleNamespace(check_tree=lambda _: [bad, bad])
+    monkeypatch.setitem(sys.modules, "mtg_utils._guards.files", files)
+    _commit(world, "mtg-utils/b.py", "B = 1\n")
+    assert "a.py: a list of names (and 1 more: `dev-guards check`)" in _hand(world)
+
+
+@pytest.mark.parametrize(
+    ("file", "text"),
+    [
+        ("tests/t.py", 'CARD = test_card("Mock Ogre")\n'),
+        ("tests/t.py", 'NAMES = ("Mock Ogre",)\n'),
+        ("docs/a.md", "It reads Mock Ogre wrongly.\n"),
+        ("mtg-utils/b.toml", 'why = "as Mock Ogre does"\n'),
+    ],
+)
+def test_a_card_new_to_the_repo_was_looked_up_by_this_agent(world: World, file, text):
+    _commit(world, file, text)
+    assert 'never looked up: read_cards.py "Mock Ogre"' in _hand(world)
+    _look_up(world, ["mock ogre"], agent="another")
+    assert "Mock Ogre" in _hand(world)
+    _look_up(world, ["mock ogre"])
+    assert _hand(world) == ""
+
+
+def test_a_card_the_repo_held_before_is_no_new_one(world: World):
+    (world.main / "old.py").write_text('OLD = "Mock Ogre"\n')
+    world.commit(world.main, "old")
+    world.git(world.tree, "merge", "-q", "--ff-only", "main")
+    _commit(world, "tests/t.py", 'CARD = test_card("Mock Ogre")\n')
+    assert _hand(world) == ""
+
+
+def test_a_rule_number_new_to_the_repo_was_looked_up(world: World):
+    _commit(world, "mtg-utils/b.py", "B = 1  # CR 702.19b, 603.2\n")
+    assert "--rule 603.2 --rule 702.19b" in _hand(world)
+    _look_up(world, rules=["702.19", "603.2"])
+    assert _hand(world) == ""
+
+
+def test_not_done_goes_through_and_is_written_down(world: World):
+    head = _commit(world, "mtg-utils/b.py", "B = 1\n", code=None)
+    assert _hand(world, "NOT DONE: the tests are left.") == ""
+    with State(world.home) as state:
+        assert [c.code for c in state.checks("hand-back", head)] == [1]
+    with State(world.home) as state:
+        state.record_check("pre-review", head, head, 0, clean=True)
+    assert _hand(world) == ""
+    with State(world.home) as state:
+        assert state.checks("hand-back", head)[0].code == 0
+
+
+def test_a_reviewer_leaves_a_verdict_of_its_own(world: World):
+    path = world.temp / "v.json"
+    with State(world.home) as state:
+        state.adopt(AGENT, "r", "", str(path), time.time())
+    assert f"write your verdict to {path}" in _hand(world, kind="slice-reviewer")
+    path.write_text("FINE")
+    assert "`FINE` is no verdict" in _hand(world, kind="slice-reviewer")
+    path.write_text("MERGE")
+    assert _hand(world, kind="slice-reviewer") == ""
+    with State(world.home) as state:
+        got = state.verdicts("h" * 40)
+    assert [(v.verdict, v.kind) for v in got] == [("MERGE", "slice-reviewer")]
+
+
+def test_the_hook_asks_every_agent_and_says_how_to_stop(world: World):
+    (world.tree / "b.py").write_text("B = 1\n")
+    world.commit(world.tree, "b")
+    got, said = world.say("SubagentHandback", {"message": "Done."}, agent=AGENT)
+    assert got == "refuse"
+    assert "slice-kit pre-review" in said
+    assert "NOT DONE:" in said
+    left = {"message": "NOT DONE: all of it."}
+    assert world.say("SubagentHandback", left, agent=AGENT)[0] == "pass"

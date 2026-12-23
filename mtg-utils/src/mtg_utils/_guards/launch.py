@@ -1,0 +1,215 @@
+"""Guard 1, the launch: an agent starts with what it needs, or it does not start.
+
+A launch names its slice, its tree and its order; its kind and effort are the ones the
+owner set; and there is room: no more than eight agents at once, his weekly usage under
+his line, the disk not nearly full, nobody else in the tree.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import sys
+
+from .config import Refuse
+from .state import Agent, State
+
+GUARD = "launch"
+
+SLICE = re.compile(r"SLICE: ([\w.-]*\w)(?=\s|$)")
+TREE = re.compile(r"(?:^|\s)TREE: (\S+)")
+VERDICT = re.compile(r"(?:^|\s)VERDICT: (\S+)")
+_MD = re.compile(r"[~/][^\s`'\"()<>]*?\.md\b")
+#: The header stands in the first lines; further down the words are the order's own.
+HEADER = 1000
+LEAVE = ("main", "team-lead", "parent")
+
+_LAUNCH = "SLICE: {name} TREE: none VERDICT: {temp}/v.json\nOrder: {order}"
+EXAMPLES = (
+    (
+        "refuse",
+        "Agent",
+        {"subagent_type": "slice-reviewer", "prompt": "Review the last slice."},
+    ),
+    ("pass", "Agent", {"subagent_type": "slice-reviewer", "prompt": _LAUNCH}),
+)
+
+
+def header(prompt: str) -> tuple[str, str, str]:
+    """The slice, the tree and the verdict's path of a launch, each "" where absent."""
+    top = prompt[:HEADER]
+    name = SLICE.match(top)
+    found = [name] + [p.search(top) for p in (TREE, VERDICT)]
+    slice_, tree, verdict = [m.group(1) if m else "" for m in found]
+    return slice_, tree.rstrip(".,;"), _full(verdict.rstrip(".,;"))
+
+
+def _full(path: str) -> str:
+    if not path:
+        return ""
+    return os.path.realpath(os.path.expanduser(path))  # noqa: PTH111
+
+
+def tree_of(path: str) -> str:
+    """The checkout a path lies in (itself, where it lies in none); "" for ``none``."""
+    if path in ("", "none"):
+        return ""
+    full = _full(path)
+    at = full
+    while at != "/":
+        if os.path.exists(f"{at}/.git"):  # noqa: PTH110
+            return at
+        at = os.path.dirname(at)  # noqa: PTH120
+    return full
+
+
+def _order(prompt: str, folder: str) -> bool:
+    """Whether the prompt names an order file that is there."""
+    home = _full(folder)
+    for path in _MD.findall(prompt):
+        full = _full(path)
+        if full.startswith(home + "/") and os.path.isfile(full):  # noqa: PTH113
+            return os.path.getsize(full) > 0  # noqa: PTH202
+    return False
+
+
+def _header_faults(event: dict, state: State, settings: dict) -> list[str]:
+    given = event["tool_input"]
+    prompt = str(given.get("prompt") or "")
+    kind = str(given.get("subagent_type") or "general-purpose")
+    rule = settings["kinds"].get(kind)
+    if rule is None:
+        known = ", ".join(settings["kinds"])
+        return [f"no agent of kind `{kind}` works on this repo; the kinds: {known}"]
+    wrong: list[str] = []
+    name, tree, verdict = header(prompt)
+    if not name:
+        wrong.append("the prompt must begin `SLICE: <name> `")
+    elif state.name_used(name):
+        wrong.append(f"the name `{name}` was used before: take a new one")
+    if not tree:
+        wrong.append("after the name, `TREE: <path of its checkout>` (or `TREE: none`)")
+    elif tree != "none" and not os.path.isdir(_full(tree)):  # noqa: PTH112
+        wrong.append(f"TREE: {tree} is no folder")
+    if kind == "slice-reviewer" and not verdict:
+        wrong.append("`VERDICT: <path of the verdict.json it writes>`")
+    if rule["order"] and not _order(prompt, settings["orders"]):
+        wrong.append(
+            f"the full path of its order, a file that exists in {settings['orders']}/"
+        )
+    if given.get("model"):
+        wrong.append("no `model` argument: the kind's own file sets the model")
+    effort = str(given.get("effort") or "")
+    if rule["effort"] is not None and effort not in rule["effort"]:
+        right = " or ".join(e or "none" for e in rule["effort"])
+        wrong.append(f"effort for a {kind} is {right}, not `{effort or 'none'}`")
+    return wrong
+
+
+def _place(event: dict, running: list[Agent], settings: dict) -> str | None:
+    """What is wrong with the tree the launch names."""
+    given = event["tool_input"]
+    top = tree_of(header(str(given.get("prompt") or ""))[1])
+    if not top:
+        return None
+    if top == tree_of(settings["gate"]):
+        return f"{top} is the merge gate's own folder: no agent works there"
+    kinds = settings["kinds"]
+    writes = kinds[str(given.get("subagent_type") or "general-purpose")]["writes"]
+    if writes and top == tree_of(settings["main"]):
+        return f"{top} is the main checkout: give a builder a worktree of its own"
+    for other in running:
+        if other.tree != top or (other.id and other.id == event.get("agent_id")):
+            continue
+        if writes or kinds.get(other.kind, {}).get("writes", True):
+            return f"`{other.name or other.id}` ({other.kind}) is at work in {top}"
+    return None
+
+
+def _room(running: list[Agent], state: State, settings: dict) -> str | None:
+    """Whether one more agent may run now."""
+    most = settings["most_running"]
+    if len(running) >= most:
+        names = ", ".join(a.name or a.id or a.kind for a in running)
+        return f"{len(running)} agents run ({names}); {most} is the most: wait for one"
+    disk = os.statvfs(settings["disk"])
+    free = disk.f_bavail * disk.f_frsize / 2**30
+    if free < settings["least_free_gb"]:
+        return (
+            f"{free:.1f} GB of disk is free, under {settings['least_free_gb']}: free"
+            " some first (tools/box/disk_report.py says where it went)"
+        )
+    return _usage(state, settings)
+
+
+def _usage(state: State, settings: dict) -> str | None:
+    """The owner's weekly line, read by his own program and kept for ten minutes."""
+    said = state.kept("usage", settings["usage_minutes"])
+    if said is None:
+        import subprocess
+
+        run = subprocess.run(
+            [sys.executable, "-I", settings["quota"]],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        if run.returncode not in (0, 3, 4):
+            return f"the usage could not be read: `python3 -I {settings['quota']}`"
+        last = (run.stdout.strip().splitlines() or [""])[0]
+        said = f"{run.returncode} {last}"
+        state.keep("usage", said)
+    code, _, text = said.partition(" ")
+    if code == "3":
+        return f"the owner's weekly usage is at his line ({text}): launch nothing"
+    return None
+
+
+def guard(event: dict, state: State, settings: dict) -> Refuse | None:
+    """``Agent``: the whole check. ``SendMessage`` to a stopped agent: the room."""
+    running = state.running(settings["silent_minutes"])
+    if event["tool_name"] == "SendMessage":
+        given = event["tool_input"]
+        to = str(given.get("to") or given.get("recipient") or "")
+        if not to or to in LEAVE or any(to in (a.id, a.name) for a in running):
+            return None
+        why = _room(running, state, settings)
+        return Refuse(f"a message starts `{to}` again, and {why}") if why else None
+    wrong = _header_faults(event, state, settings)
+    if wrong:
+        return Refuse("this launch lacks: " + "; ".join(wrong))
+    why = _place(event, running, settings) or _room(running, state, settings)
+    return Refuse(why) if why else None
+
+
+def from_transcript(path: str) -> tuple[str, str, str, float]:
+    """An agent's header and start, read off the first line of its transcript."""
+    import json
+    from datetime import datetime
+
+    try:
+        with open(path, encoding="utf-8") as f:  # noqa: PTH123
+            first = json.loads(f.readline())
+        content = first["message"]["content"]
+        if not isinstance(content, str):
+            content = " ".join(b.get("text", "") for b in content)
+        began = datetime.fromisoformat(first["timestamp"]).timestamp()
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return "", "", "", 0.0
+    name, tree, verdict = header(content)
+    return name, tree_of(tree), verdict, began
+
+
+def note(event: dict, state: State) -> None:
+    """Write a launch down as it goes through: it counts from now on."""
+    given = event["tool_input"]
+    name, tree, verdict = header(str(given.get("prompt") or ""))
+    state.record_launch(
+        str(event.get("tool_use_id") or ""),
+        str(event.get("session_id") or ""),
+        str(given.get("subagent_type") or "general-purpose"),
+        name,
+        tree_of(tree),
+        verdict,
+    )

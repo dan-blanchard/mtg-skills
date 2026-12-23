@@ -1,0 +1,127 @@
+"""``dev-guards install`` and ``status``, on a checkout and a home of their own."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from mtg_utils._guards import hook, install
+from mtg_utils._guards.selftest import World
+from mtg_utils._guards.state import FOLDER_VAR, State
+
+
+@pytest.fixture
+def world(tmp_path: Path, monkeypatch) -> World:
+    made = World(tmp_path)
+    (made.home / "config.json").unlink()
+    here = Path(hook.__file__).parent
+    there = made.main / install.GUARDS
+    shutil.copytree(here, there, ignore=shutil.ignore_patterns("__pycache__"))
+    (there / "githooks").mkdir(exist_ok=True)
+    (there / "githooks" / "pre-commit").write_text("#!/bin/sh\n")
+    (there / "githooks" / "pre-commit").chmod(0o755)
+    monkeypatch.setenv(FOLDER_VAR, str(made.home))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    return made
+
+
+def _run(world: World, *args: str) -> int:
+    return install.main([args[0], "--main", str(world.main), *args[1:]])
+
+
+def _settings(world: World) -> dict:
+    return json.loads((world.main / install.SETTINGS).read_text())
+
+
+def test_install_keeps_what_is_there_and_can_run_again(world: World):
+    path = world.main / install.SETTINGS
+    theirs = {"hooks": [{"type": "command", "command": "say done"}]}
+    kept = {"permissions": {"allow": ["Bash(ls:*)"]}, "hooks": {"Stop": [theirs]}}
+    kept["hooks"]["PreToolUse"] = [{"matcher": "Bash", **theirs}]
+    path.write_text(json.dumps(kept))
+    assert install.hooks_on(world.main) is not None
+    assert _run(world, "install") == 0
+    got = _settings(world)
+    assert got["permissions"] == kept["permissions"]
+    assert got["hooks"]["Stop"] == [theirs]
+    assert got["hooks"]["PreToolUse"][0] == kept["hooks"]["PreToolUse"][0]
+    assert set(hook.EVENTS) <= set(got["hooks"])
+    assert install.hooks_on(world.main) is None
+    assert _run(world, "status") == 0
+    before = path.read_text()
+    assert _run(world, "install") == 0
+    assert path.read_text() == before
+
+
+def test_every_hook_blocks_where_it_breaks_and_runs_no_shell(world: World):
+    _run(world, "install")
+    for event, tools in hook.EVENTS.items():
+        (entry,) = _settings(world)["hooks"][event]
+        assert entry.get("matcher", "") == tools
+        (held,) = entry["hooks"]
+        assert held["onFailure"] == "block"
+        assert Path(held["command"]).is_absolute()
+        assert ".venv" not in held["command"]
+        assert held["args"] == ["-I", str(world.main / install.GUARDS / "hook.py")]
+
+
+@pytest.mark.parametrize("what", ["timeout", "event", "off", "path", "commit", "all"])
+def test_status_says_what_is_not_as_it_was(world: World, what: str):
+    _run(world, "install")
+    got = _settings(world)
+    if what == "timeout":
+        got["hooks"]["PreToolUse"][0]["hooks"][0]["timeout"] = 1
+    elif what == "event":
+        del got["hooks"]["SubagentStart"]
+    elif what == "off":
+        got["disableAllHooks"] = True
+    elif what == "all":
+        del got["hooks"]
+    elif what == "path":
+        world.git(world.main, "config", "--unset", "core.hooksPath")
+    else:
+        (world.main / install.GUARDS / "githooks" / "pre-commit").unlink()
+    (world.main / install.SETTINGS).write_text(json.dumps(got))
+    said = install.hooks_on(world.main)
+    words = {"path": "core.hooksPath", "commit": "pre-commit", "event": "SubagentStart"}
+    words |= {"off": "disableAllHooks", "timeout": "PreToolUse", "all": "no guard"}
+    assert said is not None
+    assert words[what] in said
+    assert _run(world, "status") == 1
+
+
+def test_a_dry_run_changes_nothing(world: World, capsys):
+    assert _run(world, "install", "--dry-run") == 0
+    assert "would write" in capsys.readouterr().out
+    assert not (world.main / install.SETTINGS).exists()
+    assert not (world.home / "config.json").exists()
+
+
+def test_the_names_a_session_used_are_taken(world: World, tmp_path: Path):
+    folder = tmp_path / "home" / ".claude" / "projects" / "p" / "s1" / "subagents"
+    folder.mkdir(parents=True)
+    said = {"content": "SLICE: old-one  ROLE: build\nBuild."}
+    first = {"timestamp": "2026-12-20T00:00:00Z", "message": said}
+    (folder / "agent-a9.jsonl").write_text(json.dumps(first) + "\n{}\n")
+    assert _run(world, "install", "--session", "s1") == 0
+    with State(world.home) as state:
+        assert state.name_used("old-one")
+        assert not state.name_used("another")
+        assert state.running(90) == []
+    assert (world.home / "sessions" / "s1").exists()
+
+
+def test_a_worktree_or_a_checkout_without_the_guards_is_refused(world: World, capsys):
+    assert install.main(["install", "--main", str(world.tree)]) == 2
+    shutil.rmtree(world.main / install.GUARDS)
+    assert _run(world, "install") == 2
+    assert "merge first" in capsys.readouterr().err
+
+
+def test_a_settings_file_that_cannot_be_read_is_left_alone(world: World):
+    (world.main / install.SETTINGS).write_text("{ not json")
+    assert _run(world, "install") == 2
+    assert (world.main / install.SETTINGS).read_text() == "{ not json"
