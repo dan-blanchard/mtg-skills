@@ -14,6 +14,7 @@ from mtg_utils._analysis.links import ambush_impact as am
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import trick_impact as tr
@@ -142,6 +143,9 @@ def test_a_chosen_zero_is_a_quick_pass_reading(name):
             # row, or haste for a creature already out
             tr.RIDER_POOLED,
             tr.RIDER_HASTE,
+            # the returned land's own mana, and a price that buys less (G709.1, .2)
+            mu.RETURNED_LAND,
+            mu.ABOVE_ITS_PRICE,
         }
         == ac.QUICK_ZEROS
     )

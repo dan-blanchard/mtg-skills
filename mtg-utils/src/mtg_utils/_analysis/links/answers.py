@@ -55,6 +55,9 @@ NO_ROW = "a kind of effect no row of the table names"
 #: A clause phase left out of a line a number counts.
 NO_QUANTITY = "a count the parser could not read"
 NO_CONDITION = "a condition the parser could not read"
+#: The word of a link an opponent may choose in place of the line's counted half
+#: ("target opponent may have you ... If they don't, ..."): it answers for nothing.
+THEIR_CHOICE = "an opponent chooses between it and the line's other half: unread"
 #: A creature token whose size nobody reads, the words of its "token body" link: the
 #: count of tokens alone does not answer for it (G592 (2): the refit reads the points
 #: in place of the count, G587).
@@ -225,6 +228,7 @@ def _answered(name: str, links: Sequence[Mapping[str, Any]], *, spent: bool) -> 
         for lk in links
     ):
         return True
+    links = [lk for lk in links if lk.get("why") != THEIR_CHOICE]
     row = table()["answers"].get(name)
     if row is None and name in table()["in"]:
         return False  # the events family's own, and no link of that name
@@ -299,6 +303,7 @@ __all__ = [
     "NO_SIZE",
     "OWN_COPIES",
     "SPENT",
+    "THEIR_CHOICE",
     "TOKEN_BODY",
     "UNREAD_TOKENS",
     "beside_learned",

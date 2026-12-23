@@ -37,7 +37,7 @@ from mtg_utils._proof_kit import coverage as cv
 TABLE = Path(qp.__file__).parents[2] / "data" / "quick_pass.json"
 #: sha256 of data/quick_pass.json: batch 1's rows as fixed, then each later batch's rows
 #: and `out` keys appended by tools/box/merge_quick_pass_table.py (re-pinned at each batch)
-TABLE_SHA256 = "a6b2634a5f368a7f47bc5bbb045c3dde2ac87f40ba414920d948fbb84666b461"
+TABLE_SHA256 = "8b61f1c080400419ea967185062b63b2c1342357c2df7a5297ffbc2f7407953a"
 BOARD_NAMES = ("limited", "brawl", "commander")
 
 #: (row, board) -> the hand value (hand.py's last column), its family's card entry
@@ -199,8 +199,9 @@ def test_a_rows_example_is_covered_by_a_quick_pass_reading(row):
 OUT_CASES = [
     # which arm of a two-armed Aura applies depends on what it enchants
     ("Bonds of Faith", "boost", bi.CONDITIONAL_STATIC),
-    # another player decides
-    ("Terrapact Intimidator", "boost", bi.CONDITIONAL),
+    # another player decides: a word of its own, which answers for nothing (the review
+    # of the second round's base, finding 15)
+    ("Terrapact Intimidator", "boost", bi.THEIR_CHOICE),
     # met on the counted cast, never at the condition value
     ("Celes, Rune Knight", "boost", bi.CONDITIONAL),
     # never met on the counted cast

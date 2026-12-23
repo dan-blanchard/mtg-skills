@@ -199,6 +199,9 @@ class EffectEventLink:
     #: CR 603.7a), or for a target the board does not always hold (:func:`_picky`).
     waits: bool = False
     picky: bool = False
+    #: The key (``having.chance``) of the creature of yours such a target must be, where
+    #: that is all it asks (Escape Tunnel's "power 2 or less"): a counted chance.
+    picks: str = ""
     #: The mana those payments ask (``deaths.ability_mana``).
     asked: int = 0
     #: That condition's signature and typed reads (``boosts._condition``,
@@ -1036,6 +1039,18 @@ def _picky(unit: AbilityUnit, node: object, name: str) -> bool:
     return bool(set(_narrowing(target)) - _ANY_KIND)
 
 
+def _picks(node: object, name: str) -> str:
+    """The key of the creature of one size a "can't be blocked" for a turn asks for
+    (:attr:`EffectEventLink.picks`); ``""`` for any other target (a kind the card may
+    be itself: Walking Bulwark's defender)."""
+    target = getattr(node, "target", None)
+    if not name.startswith(GENERIC) or filter_core_types(target) != ("Creature",):
+        return ""
+    kinds = [kind for kind in _narrowing(target) if kind not in _ANY_KIND]
+    size = len(kinds) == 1 and kinds[0].startswith(("Power:", "Toughness:"))
+    return f"Creature & {kinds[0]}" if size else ""
+
+
 def _base(tree: ConceptTree, index: int, unit: AbilityUnit) -> EffectEventLink:
     way = _unit_way(tree, unit)
     paid = ability_cost(getattr(way.ability, "cost", None)) if way.ability else None
@@ -1137,8 +1152,11 @@ def _unit_links(
                 count=count,
                 how_many=how_many,
                 waits=name == "CopySpell" and in_delayed_trigger(unit, node),
-                picky=_picky(unit, node, name)
-                and not (name == TURNED and _brings_its_kind(tree)),
+                picky=(
+                    picky := _picky(unit, node, name)
+                    and not (name == TURNED and _brings_its_kind(tree))
+                ),
+                picks=_picks(node, name) if picky else "",
                 pays=bool(given) or any(tag_of(c.node) == PAID for c in unit.effects),
                 asked=sum(
                     ability_mana(getattr(c.node, "cost", None))

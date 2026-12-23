@@ -75,6 +75,9 @@ X = NEW + "x_life"
 YOUR_LIFE_OVER = NEW + "your_life/"
 #: The colours of a creature or planeswalker.
 COLOURS_OF = NEW + "colours_of"
+#: "For each time it was kicked": nothing on the plain cast (a way to cast that pays the
+#: kicker reads its own count, ``ways``; one it does not read is LOW).
+KICKED = NEW + "kicked"
 #: Your party (CR 700.8); your creatures with a creature type in common; the
 #: permanents of one subtype on every battlefield: this and the subtype's token.
 #: No file holds these: ONE where the card itself is one of them.
@@ -182,6 +185,11 @@ def amount_key(
         return key, times
     q = cast("Any", getattr(count, "qty", None) if tag_of(count) == "Ref" else None)
     tag = tag_of(q)
+    if tag == "ObjectCount" and "EquippedBy" in filter_predicates(q.filter):
+        # "equipped creatures you control": no more than your Equipment (HIGH: one that
+        # is attached to nothing)
+        mine = filter_controller(q.filter) == "You"
+        return (having.YOURS + "Subtype:Equipment", 1) if mine else ("", 0)
     if tag == "Toughness":
         return TOUGHNESS, 1
     if tag == "ObjectColorCount":
@@ -220,6 +228,8 @@ def _paid_or_halved(count: object) -> tuple[str, int] | None:
     if tag_of(node) == "DivideRounded":
         halved, node = (node.divisor, node.rounding), node.inner
     q = cast("Any", getattr(node, "qty", None) if tag_of(node) == "Ref" else None)
+    if tag_of(q) == "KickerCount" and not halved:
+        return KICKED, times
     paid = tag_of(q) == "CostXPaid" or (tag_of(q) == "Variable" and q.name == "X")
     if paid and times > 0:
         return (f"{X}:{halved[0]}:{halved[1]}" if halved else X), times
@@ -307,6 +317,8 @@ def amount_on(
             return None
         life = board.on_turn(board.your_life, turn)
         return life / int(key.removeprefix(YOUR_LIFE_OVER))
+    if key == KICKED:
+        return 0.0
     if key == COLOURS_OF:
         return 1 - board.colourless + board.multicoloured
     if key == having.YOURS + "ColorCount:EQ:0":

@@ -47,6 +47,7 @@ from mtg_utils._analysis.links.boosts import (
     BoostLink,
     _bearer_side,
     _condition,
+    _conditions,
     _object,
     _record_facts,
     _unit_asks,
@@ -76,6 +77,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     granted_target_taps,
     iter_static_defs,
     iter_typed_nodes,
+    list_field,
     memo_on,
     names_attached_object,
     node_duration,
@@ -87,6 +89,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     tag_of,
     trigger_turn_constraint,
 )
+from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -458,6 +461,33 @@ def _effect_of(node: object) -> object:
     return getattr(node, "effect", None)
 
 
+def _asks_whose(unit: AbilityUnit, node: object) -> bool:
+    """Whether all an instruction's condition asks is that an opponent controls the
+    chosen permanent (Fear of Immobility's "If an opponent controls that creature"): met
+    for every permanent of theirs, the side this number counts."""
+    asked = next(
+        (c for c in _conditions(unit, node) if c is not None and c is not MISSING), None
+    )
+    parts = list_field(asked, "conditions") if tag_of(asked) == "And" else [asked]
+    whose = [part for part in parts if tag_of(part) == "TargetMatchesFilter"]
+    others = {tag_of(part) for part in parts} - {"TargetMatchesFilter"}
+    return (
+        bool(whose)
+        and others <= {"HasObjectTarget"}
+        and all(map(_an_opponents, (getattr(part, "filter", None) for part in whose)))
+    )
+
+
+def _an_opponents(kind: object) -> bool:
+    """Whether a filter names a permanent an opponent controls, and nothing else."""
+    return (
+        tag_of(kind) == "Typed"
+        and getattr(kind, "controller", None) == "Opponent"
+        and not list_field(kind, "type_filters")
+        and not list_field(kind, "properties")
+    )
+
+
 def _riders(
     tree: ConceptTree, unit: AbilityUnit, tap: object
 ) -> tuple[tuple[Rider, ...], str, bool]:
@@ -498,7 +528,7 @@ def _riders(
         ):
             by.append(STUN)
             asked = _condition(unit, node)
-            own = bool(asked) and asked != shared
+            own = bool(asked) and asked != shared and not _asks_whose(unit, node)
             reads = _unit_asks(unit, node) if own else None
             some = _of_a_paid_few(unit)
             one = _one_of_several(unit, node)

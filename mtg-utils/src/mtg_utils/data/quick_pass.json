@@ -2783,6 +2783,9 @@
     "what": "none: the share is share_of's"
    },
    "share_of": {
+    "CardType:instants": 0.5,
+    "Quality:multicolored": 0.12,
+    "CardType:humans": 0,
     "White": 0.2,
     "Blue": 0.2,
     "Black": 0.2,
@@ -2792,7 +2795,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "protection or hexproof from a colour on the card's own creature (CR 702.16b, 702.11d): the keyword's own shares, times the share of the opponents' answers that have the quality and, for protection, of the creatures that kill it in combat, taken as the same fifth (CR 702.16e): one colour in five (stated: an even split of the five colours), two colours two in five, all five every answer; a creature type hardly any answer has: 0. LOW: harder to block is unread, and with one colour an answer of two colours makes a fifth low; HIGH: colourless answers under all five, and an answer of two colours counts once for each of two protections. Instants, abilities, multicoloured, everything else: no share, unsized; a quality the row counts no share for (Elenda's instants, Niv-Mizzet's multicolored): the one condition value (HIGH: about half of limited's kills are instants) (G690)",
+   "why": "protection or hexproof from a colour on the card's own creature (CR 702.16b, 702.11d): the keyword's own shares, times the share of the opponents' answers that have the quality and, for protection, of the creatures that kill it in combat, taken as the same fifth (CR 702.16e): one colour in five (stated: an even split of the five colours), two colours two in five, all five every answer; a creature type hardly any answer has: 0. LOW: harder to block is unread, and with one colour an answer of two colours makes a fifth low; HIGH: colourless answers under all five, and an answer of two colours counts once for each of two protections. Multicolored (Niv-Mizzet) .12, the counted share of casts (own_cast_rates.json: .13 of 1.07); instants (Elenda) .5, stated: about half of limited's kills; Humans (Yawgmoth) 0: hardly any answer is one (G709.4). Any other quality the row counts no share for: the one condition value (G690)",
    "decision": "decisions 37 to 40, 74, 80; G609",
    "example": "Breaker of Creation",
    "mark": "quick pass S2.1: a colour's share of the answers"
@@ -3373,7 +3376,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "an extra land play each of your turns under a condition (another Elf, a Class's level): the static extra land play's own land lead, times the one condition value; the level's mana is not charged (HIGH for a Class)",
+   "why": "an extra land play each of your turns under a condition (another Elf, a Class's level): the static extra land play's own land lead, times the counted chance you have another creature of the kind (Thranduil's Company), else the one condition value; the level's mana is not charged (HIGH for a Class)",
    "decision": "74, 75, 80, 227; G690",
    "example": "Thranduil's Company"
   },
@@ -3407,7 +3410,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "one-shot mana a permanent adds that row Q5.4 does not take (Conduit of Storms as it attacks, Flamecache Gecko if an opponent lost life): once a seen copy that arrives, at the ritual's share, its condition at the one condition value, an opponent's loss of life this turn at its counted chance by turn (how_many.THEIR_LOSS); an attack each turn is read once (LOW)",
+   "why": "one-shot mana a permanent adds that row Q5.4 does not take (Flamecache Gecko if an opponent lost life): once a seen copy that arrives, at the ritual's share, its condition at the one condition value, an opponent's loss of life this turn at its counted chance by turn (how_many.THEIR_LOSS); the mana of the creature's own attack (Conduit of Storms) each attack while it is out, at the use share of any extra mana",
    "decision": "74, 75, 80, 227; G690",
    "example": "Conduit of Storms"
   },
@@ -3423,7 +3426,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a Treasure a use makes beside what the use is paid for (Spiked Pit Trap's roll): the token's own stock at the arm's chance, nothing asked, for the mana is charged where the other outcome is counted; mana a spell adds beside another effect (Narset's Rebuke) the same, at the use share of extra mana held that turn (HIGH where it is cast on the opponent's turn, LOW by a counted amount read as ONE)",
+   "why": "a Treasure a use makes beside an answer to a permanent (Spiked Pit Trap's 5 damage and its roll): the token's own stock at the arm's chance, nothing asked, for the mana is that answer's price; beside anything else (a card, a loot, a counter, a coin flip's nothing: The Gold Saucer, Collector's Vault, Reckless Lackey) no family charges it, so the token that gives back less than the use asks reads 0, not used for the mana (LOW where the use is paid for the other outcome); mana a spell adds beside another effect (Narset's Rebuke) the same, at the use share of extra mana held that turn (HIGH where it is cast on the opponent's turn, LOW by a counted amount read as ONE)",
    "decision": "74, 75, 80, 227; G690",
    "example": "Spiked Pit Trap"
   },
@@ -3441,7 +3444,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a fixed cut of the card's own cost held for the opponents' board (Ghostfire Slice, Lashwhip Predator), for a high threshold of yours (Orysa's total toughness 10: the value once more) or for a condition the tree dropped (Mental Modulation, on your turn): the mana it saves its one cast, times the one condition value",
+   "why": "a fixed cut of the card's own cost held for the opponents' board (Lashwhip Predator's three creatures by Board.their_spread; Ghostfire Slice's multicolored permanent by your own count of such creatures, LOW: noncreatures too; Ertai's Scorn's second spell and Even the Score's four draws by their rows) or for your life (The End at 5 or less: life_at_most.json, limited alone), by turn, as counted; for a high threshold of yours (Orysa's total toughness 10: the value once more) or for a condition the tree dropped (Mental Modulation, on your turn): the mana it saves its one cast, times the one condition value",
    "decision": "74, 75, 80, 227; G690",
    "example": "Lashwhip Predator"
   },
@@ -3475,7 +3478,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "life gained or lost for a count no file holds or the card itself makes (Momentum Breaker's speed, Valley Rotcaller's other Squirrels, Dai Li Agents' creatures with counters): ONE each use, a floor (how_many.SOME); a loss of yours, each player's own count and a share of a life total stay unread",
+   "why": "life gained or lost for a count no file holds or the card itself makes (Momentum Breaker's speed, Dai Li Agents' creatures with counters): ONE each use, a floor (how_many.SOME); equipped creatures at your counted Equipment (Barret Wallace), a gain for each time it was kicked 0 on the plain cast (Stronghold Arena); a loss of yours, each player's own count and a share of a life total stay unread",
    "decision": "74, 75, 80, 227; G690",
    "example": "Dai Li Agents"
   },

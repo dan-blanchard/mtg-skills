@@ -2950,6 +2950,28 @@ def later_event_row(tree: ConceptTree, unit: AbilityUnit) -> str:
     return _event_facts(tree, unit)["event_row"] or NO_ROW
 
 
+#: What of yours entering a file counts, in the stated event rate's place.
+_ENTERED = {
+    "Artifact": "enters_artifact",
+    "Enchantment": "enters_enchantment",
+}
+
+
+def entered_row(unit: AbilityUnit) -> str:
+    """The row that counts "whenever an enchantment (an artifact) you control enters",
+    another or not and no narrower; a Room fully unlocked at the enchantments' (HIGH: it
+    is one enchantment, unlocked whole once at most); ``""`` for any other trigger."""
+    trig = cast("Any", unit.node)
+    if trigger_def_event(trig) == "fullyunlock":
+        return _ENTERED["Enchantment"]
+    watched = getattr(trig, "valid_card", None)
+    plain = not _watch_narrowed(unit) and filter_controller(watched) == "You"
+    types = tuple(filter_core_types(watched)) if watched is not None else ()
+    if trigger_def_event(trig) != "enters" or not plain or len(types) != 1:
+        return ""
+    return _ENTERED.get(types[0], "")
+
+
 #: The events of a player's, whose row counts yours.
 _PLAYER_EVENTS = frozenset({"life_gained", "drawn"})
 

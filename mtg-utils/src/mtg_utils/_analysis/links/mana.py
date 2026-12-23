@@ -218,9 +218,10 @@ CHOICE_WORD = "a cost that is no life skips its tapped entry: no mana lost, unre
 AS_PLAYED_WORD = (
     "as played: no measured row for its kind (the owner's decision 13): unsized"
 )
-#: The word of a tapped-entry link of a land whose own text takes a land as it
-#: enters (``mana.card_land_costs``' ``enters``: a bounce land's returned
-#: land, Arid Archway): its net with that land is slice A4's, unpriced here.
+#: The word of a tapped-entry link of a land whose own text sacrifices lands as it
+#: enters (``mana.card_land_costs``' ``enters``: Lotus Field's two): its net with
+#: them is slice A4's, unpriced here. A land that RETURNS one to the hand (Arid
+#: Archway) is priced as any land that enters tapped (G709.1).
 BOUNCE_WORD = "a land taken as it enters: its net is slice A4's"
 #: The word of the tapped-entry link of a land that taps for mana of its own until it
 #: is given up for a land that enters tapped (Bountiful Landscape, Shire Terrace):
@@ -972,6 +973,9 @@ class ManaLink:
     #: token", Narset's Rebuke's damage: :func:`_buys_more`): what the use asks buys
     #: both. ``False`` for every other kind.
     beside: bool = False
+    #: Whether that other thing answers a permanent (Spiked Pit Trap's 5 damage to a
+    #: creature): what the use asks is the answer's price, as a removal spell's is.
+    beside_answer: bool = False
     #: The lands of yours the same use takes: its own ability's costs and its
     #: instructions (Harrow's additional cost, Dreamscape Artist's "Sacrifice a
     #: land", Springbloom Druid's "you may sacrifice a land. If you do, …": a
@@ -2516,13 +2520,17 @@ def _unit_links(
 
     # Tokens it makes, and the tokens their abilities make.
     beside = any(tag_of(c.node) != "Token" for c in unit.effects)
+    answers = any(tag_of(c.node) in _ANSWERS for c in unit.effects)
     for token in tokens:
         if id(token) not in in_token and id(token) not in claimed:
             for built in _token_links(tree, unit, token, way, root=root):
                 # not a token its token's own ability makes (another use)
                 # a spell's own cost is its cast's, never a token's (G469)
                 own = built.link.delivery == way.delivery != "spell"
-                yield built._replace(link=replace(built.link, beside=own and beside))
+                made = replace(
+                    built.link, beside=own and beside, beside_answer=own and answers
+                )
+                yield built._replace(link=made)
     # A mana token a clause phase parks makes.
     for cnode in unit.effects:
         if id(cnode.node) in claimed:
@@ -2750,6 +2758,8 @@ def _replacement_token_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[_
 #: What stands beside a spell's mana and is no outcome of its own: the mana, and a
 #: rider phase parks ("You can cast only one more spell this turn").
 _NO_OUTCOME = frozenset({"Mana", "Unimplemented"})
+#: The instructions that answer a permanent (:attr:`ManaLink.beside_answer`).
+_ANSWERS = frozenset({"DealDamage", "DamageAll", "Destroy", "DestroyAll", "Fight"})
 
 
 def _buys_more(unit: AbilityUnit) -> bool:
@@ -3135,7 +3145,11 @@ def _chain_gate(
 
 
 def _lands_taken(
-    node: object, *, itself: bool = False, untapped: bool = False
+    node: object,
+    *,
+    itself: bool = False,
+    untapped: bool = False,
+    returned: bool = False,
 ) -> float:
     """The lands of yours one cost leaf or instruction takes off the
     battlefield for good: sacrificed ("Sacrifice a land"; "sacrifice two
@@ -3145,8 +3159,11 @@ def _lands_taken(
     spends itself is one ("{T}, Sacrifice this land: Add {C}{C}" — Crystal
     Vein; "When this land enters, sacrifice it" — Obscura Storefront). With
     ``untapped``, only lands the instruction asks to be untapped ("sacrifice
-    two untapped lands" — Lotus Vale), which give no mana the turn they go."""
+    two untapped lands" — Lotus Vale), which give no mana the turn they go. With
+    ``returned``, only lands that go to a hand (a bounce land's)."""
     tag = tag_of(node)
+    if returned and tag == "Sacrifice":
+        return 0.0
     target = getattr(node, "target", None)
     if target is None:
         target = getattr(node, "filter", None)
@@ -3214,6 +3231,7 @@ def unit_lands_lost(
     *,
     itself: bool = False,
     untapped: bool = False,
+    returned: bool = False,
 ) -> float:
     """The lands of yours one use of a unit takes: its cost leaves (a spell's
     additional cost among them) and its instructions, an optional one only
@@ -3223,9 +3241,9 @@ def unit_lands_lost(
     instruction a payment stands in for ("sacrifice it unless you return an
     untapped Island" — Coral Atoll) is not taken: the payment is
     (:func:`_land_costs`). With ``untapped``, only the lands asked to be
-    untapped (:func:`_lands_taken`)."""
+    untapped, with ``returned``, only those that go to a hand (:func:`_lands_taken`)."""
     total = sum(
-        _lands_taken(leaf, itself=itself, untapped=untapped)
+        _lands_taken(leaf, itself=itself, untapped=untapped, returned=returned)
         for c in unit.costs
         for leaf in iter_cost_leaves(c.node)
         # a keyword's cost phase also hangs on the spell (cycling's
@@ -3238,7 +3256,10 @@ def unit_lands_lost(
         if unless or isinstance(getattr(wrapper, "unless_pay", None), TypedMirrorNode):
             continue
         lost = _lands_taken(
-            getattr(wrapper, "effect", None), itself=itself, untapped=untapped
+            getattr(wrapper, "effect", None),
+            itself=itself,
+            untapped=untapped,
+            returned=returned,
         )
         if not lost:
             continue
@@ -3285,6 +3306,9 @@ class LandCost:
     #: Whether the lands must be untapped ("sacrifice two untapped lands
     #: instead" — Lotus Vale): they give no mana the turn they go.
     untapped: bool = False
+    #: Whether the card's own instruction returns every one of them to a hand ("return
+    #: a land you control to its owner's hand": a bounce land), so none is lost.
+    returned: bool = False
 
 
 def tree_land_costs(tree: ConceptTree) -> tuple[LandCost, ...]:
@@ -3318,7 +3342,8 @@ def _land_costs(tree: ConceptTree) -> tuple[LandCost, ...]:
         if not lands:
             continue
         if is_self_enters_trigger(unit):
-            out.append(LandCost("enters", lands))
+            back = unit_lands_lost(unit, returned=True) == lands
+            out.append(LandCost("enters", lands, returned=back))
         elif is_self_leaves_trigger(unit):
             out.append(LandCost("leaves", lands))
         elif unit.trigger_event == "phase" and tag_of(
@@ -3777,7 +3802,8 @@ def card_mana_links(card: dict) -> tuple[ManaLink, ...]:
     played = land_drop_faces(card)
     if not played:
         return made
-    word = BOUNCE_WORD if any(c.when == "enters" for c in card_land_costs(card)) else ""
+    taken = any(c.when == "enters" and not c.returned for c in card_land_costs(card))
+    word = BOUNCE_WORD if taken else ""
     return made + tuple(
         link
         for tree in played
@@ -3798,8 +3824,8 @@ def _tapped_entry_links(tree: ConceptTree, word: str = "") -> tuple[ManaLink, ..
     replacement's unit (``deaths.ability_key``): one mana less than its land
     drop (``amount`` and ``net`` -1) on the turn it is played, priced by
     ``mana_impact.tapped_entry_price``. A shock land's link carries
-    :data:`SHOCK_WORD` (another paid skip :data:`CHOICE_WORD`), a land a
-    card's own text takes a land with as it enters ``word``
+    :data:`SHOCK_WORD` (another paid skip :data:`CHOICE_WORD`), a land whose own
+    text sacrifices lands as it enters ``word``
     (:data:`BOUNCE_WORD`): each read at 0; a land whose tapped entry's kind
     has no measured as-played row carries :data:`AS_PLAYED_WORD`: 0 under the
     as-played read, the forced price still sizing it. A face reached only by

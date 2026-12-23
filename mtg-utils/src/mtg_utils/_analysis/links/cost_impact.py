@@ -94,7 +94,11 @@ from mtg_utils._analysis.links.cost_changes import (
     GRAVEYARD_SPELLS,
     NTH_SPELL,
     OTHER_COSTS,
+    THEIR_CREATURES,
+    THEIR_DRAWS,
+    THEIR_MULTICOLOURED,
     TYPE_TARGET,
+    YOUR_LIFE,
     CostLink,
     card_cost_links,
 )
@@ -608,6 +612,12 @@ def own_casts(which: str, turn: int) -> float:
     return _at(_series("yours", "own", which, "mean"), turn)
 
 
+def casts_on(side: str, whose: str, which: str, turn: int) -> float:
+    """``side``'s (``yours``, ``theirs``) mean casts of kind ``which`` on their
+    ``own`` turn or the ``other`` player's, by your own turn ``turn``."""
+    return _at(_series(side, whose, which, "mean"), turn)
+
+
 def their_casts(which: str, turn: int) -> float:
     """One opponent's mean casts of kind ``which`` on their own turn ``turn``, pooled
     play and draw (``theirs/own``), measured on limited; past the file's last turn
@@ -1110,13 +1120,55 @@ def _out_cut_word(link: CostLink, arrival: str) -> str:
 def _state_read(link: CostLink) -> bool:
     """Whether row WW.7 reads a fixed cut's condition: an opponent's state, or a high
     threshold of yours."""
+    if any(name == "life_at_most" for name, _n in link.condition_reads):
+        # your life at 5 or less is no .7: at its count, or not at all (G709.6)
+        return link.state is not None and link.amount_kind == "fixed"
     read = (OWN_CUT_OPPONENT, qp.HIGH_THRESHOLD)
     word = _out_cut_word(link, OWN_ARRIVAL_UNPRICED)
     return link.amount_kind == "fixed" and word in read
 
 
-def _state_factor(link: CostLink) -> float:
-    """The one condition value, once more where a high threshold is asked."""
+def _their_state(link: CostLink, board: Board, turn: int) -> float | None:
+    """The counted chance on own turn ``turn`` that an opponent has what the cut asks
+    (:attr:`CostLink.state`): creatures by ``Board.their_spread``; a multicolored
+    creature, and cards drawn this turn, by your own counts (symmetry); a second spell
+    by its own row; or that your life is at most so much (``having.life_at_most``).
+    ``None`` where nothing counts it."""
+    if link.state is None:
+        return None
+    what, least = link.state
+    if what == YOUR_LIFE:
+        # off limited 0, the number's own answer (LOW: twice the life at the start)
+        return having.life_at_most(least, board, turn) or 0.0
+    if what == THEIR_CREATURES:
+        spread = board.their_spread[min(turn, len(board.their_spread) - 1)]
+        return sum(spread[least:])
+    if what == THEIR_MULTICOLOURED:
+        key = "Creature & ColorCount:GE:2"
+        return having.chance(key, least, board, turn, out=False, itself=False)
+    if what == THEIR_DRAWS:
+        drawn = how_many.levels(how_many.DRAWN, board, turn, out=False, itself=False)
+        return None if drawn is None else sum(p for n, p in drawn if n >= least)
+    from mtg_utils._analysis.links.boost_impact import event_rates
+    from mtg_utils._analysis.links.boosts import _SECOND
+
+    if least > _SECOND:
+        return None  # a third spell of a turn: no row
+
+    share = event_rates()["events"]["second_spell"]["own"]["share"]
+    return float(share[min(turn, len(share)) - 1])
+
+
+def _state_factor(
+    link: CostLink, board: Board, turns: Iterable[tuple[int, float]]
+) -> float:
+    """The counted chance of an opponent's state over the turns the card is cast
+    (:func:`_their_state`), else the one condition value, once more where a high
+    threshold is asked."""
+    counted = [(share, _their_state(link, board, turn)) for turn, share in turns]
+    cast_at_all = sum(share for share, _chance in counted)
+    if cast_at_all and all(chance is not None for _share, chance in counted):
+        return sum(share * (chance or 0) for share, chance in counted) / cast_at_all
     value = qp.factor(qp.row(_STATE_ROW))
     high = _out_cut_word(link, OWN_ARRIVAL_UNPRICED) == qp.HIGH_THRESHOLD
     return value * value if high else value
@@ -1251,9 +1303,9 @@ def own_cut(
         return qp.marked(part, qp.row(ASKED_ROW))
     if _held_for(link):
         row = qp.row_for("cost", OWN_ARRIVAL_UNPRICED, _admitted(link))
-        why = (*why, CONDITION_VALUE)
+        why = (*why, CONDITION_VALUE if link.state is None else ASKED_COUNTED)
         if row is None:
-            part = Part(value * _state_factor(link), QUICK, why)
+            part = Part(value * _state_factor(link, board, turns), QUICK, why)
             return qp.marked(part, qp.row(_STATE_ROW))
         value *= qp.factor(row)
     elif link.amount_kind == "fixed" and by_share is None:

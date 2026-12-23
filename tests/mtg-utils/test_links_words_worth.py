@@ -12,7 +12,6 @@ from mtg_utils._analysis.links.mana_use import mana_with_a_use
 from mtg_utils._analysis.links.protection_impact import protected
 from mtg_utils.testkit import test_card
 
-CONDITION = 0.7
 DELIVERED = 0.95
 
 
@@ -26,22 +25,20 @@ def _near(value: float, hand: float) -> bool:
 
 
 @pytest.mark.parametrize(
-    ("name", "saved", "mv", "values"),
+    ("name", "saved", "mv", "chance"),
     [
-        ("Ghostfire Slice", 2, 3, 1),  # an opponent's multicolored permanent
-        ("Lashwhip Predator", 2, 6, 1),  # three creatures of the opponents'
-        ("Orysa, Tide Choreographer", 3, 5, 2),  # total toughness 10: a high bar
-        ("Mental Modulation", 1, 2, 1),  # on your turn: the tree drops it
+        ("Ghostfire Slice", 2, 3, 0.30),  # a creature of two colours: counted (G709)
+        ("Lashwhip Predator", 2, 6, 0.38),  # three creatures of theirs: their_spread
+        ("Orysa, Tide Choreographer", 3, 5, 0.49),  # total toughness 10: a high bar
+        ("Mental Modulation", 1, 2, 0.7),  # on your turn: the tree drops it
     ],
 )
 def test_a_cut_held_for_a_state_saves_its_mana_at_the_condition(
-    name: str, saved: int, mv: int, values: int
+    name: str, saved: int, mv: int, chance: float
 ) -> None:
     card = test_card(name)
     cuts = [own_cut(card, x, LIMITED) for x in card_cost_links(card)]
-    assert any(
-        _near(c.value, saved * _arrives(card, mv) * CONDITION**values) for c in cuts
-    )
+    assert any(_near(c.value, saved * _arrives(card, mv) * chance) for c in cuts)
 
 
 @pytest.mark.parametrize(
@@ -79,10 +76,14 @@ def test_mana_an_entering_creature_adds_under_a_condition() -> None:
 @pytest.mark.parametrize(
     ("name", "low", "high"),
     [
-        ("Conduit of Storms", 0.4, 0.8),  # one {R}, once a seen copy: # from the code
+        (
+            "Conduit of Storms",
+            0.177,
+            0.217,
+        ),  # .42 x 1.48 attacks x .34 with a use x .95
         ("Muraganda Raceway", 0.1, 0.3),  # one more {C}, once: # from the code
         ("Scaled Herbalist", 0.4, 0.6),  # .7 of a static land play: # from the code
-        ("Thranduil's Company", 0.15, 0.27),  # the same at 4 mana: # from the code
+        ("Thranduil's Company", 0.023, 0.028),  # .30 x .085: another Elf, counted
         ("Sunken Citadel", 0.0, 0.0),  # mana for abilities of lands alone
         ("Terrain Generator", 0.0, 0.0),  # it taps itself for the put
         ("Branch of Vitu-Ghazi", 0.0, 0.0),  # {3} to turn it up for two mana
@@ -102,7 +103,7 @@ def test_a_symmetric_source_keeps_the_opponents_half_apart() -> None:
     ("name", "low", "high"),
     [
         ("Ulrich's Kindred", 0.3, 0.5),  # an attacking Wolf: # from the code
-        ("Elenda, Saint of Dusk", 1.7, 2.4),  # from instants: # from the code
+        ("Elenda, Saint of Dusk", 1.35, 1.65),  # from instants: .5 of 3.0 (G709.4)
         # its arrival turn alone: half a round of the lasting keyword (row R2P.G10)
         ("Drownyard Behemoth", 0.3, 0.6),
     ],
@@ -114,21 +115,21 @@ def test_a_kind_or_a_quality_nobody_counts(name: str, low: float, high: float) -
 @pytest.mark.parametrize(
     ("name", "hand"),
     [
-        # {U} less, mana value 3, at the condition
-        ("Ertai's Scorn", (1, 3, 1)),
+        # {U} less, mana value 3, on a turn with a second spell (.22)
+        ("Ertai's Scorn", (1, 3, 0.22)),
         # {2} less, mana value 6, at the condition
-        ("Avenge", (2, 6, 1)),
+        ("Avenge", (2, 6, 0.7)),
         # {3} less, mana value 6, a high bar: the condition twice
-        ("Hour of Revelation", (3, 6, 2)),
-        # {2} less, mana value 4, a life total of 5 or less: twice
-        ("The End", (2, 4, 2)),
+        ("Hour of Revelation", (3, 6, 0.49)),
+        # {2} less at 5 life or less, as counted by turn (G709.6): never at .49
+        ("The End", (2, 4, 0.08)),
     ],
 )
 def test_an_own_cut_the_words_rows_now_read(name: str, hand: tuple) -> None:
-    saved, mv, values = hand
+    saved, mv, chance = hand
     card = test_card(name)
     got = mana_saved(card, LIMITED).own_arrival
-    assert _near(got.value, saved * _arrives(card, mv) * CONDITION**values)
+    assert _near(got.value, saved * _arrives(card, mv) * chance)
 
 
 def test_damage_the_card_counts_itself_is_one_each_attack() -> None:

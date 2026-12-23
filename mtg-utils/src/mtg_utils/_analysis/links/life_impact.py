@@ -93,6 +93,7 @@ from mtg_utils._analysis.links.impact import (
     Board,
     Stays,
     _figure,
+    arrival_profiles,
     as_it_ends,
     at_chapter,
     best_by_ability,
@@ -116,6 +117,7 @@ from mtg_utils._analysis.links.impact import (
 from mtg_utils._analysis.links.life import (
     ENTRY_PAYMENT,
     KEYWORD_ROUTES,
+    LAND_PLAYED,
     LIFE_TOKENS,
     LifeLink,
     card_life_links,
@@ -224,11 +226,15 @@ def _note(note: Note, name: str) -> None:
 #: Brawl and Commander, rough, survivors only past turn 10); an activated
 #: ability's use rate (``Board.use_rate``, E28) and the card's own combat
 #: (``Board.combat_rate``, E20): measured on limited, carried to the others.
+#: The casts "whenever a player casts" counts, by whose (``data/own_cast_rates.json``):
+#: measured casts, read as the uses of a card nobody measured: stated.
+OWN_CASTS = "casts of a kind, by whose and on whose turn (own_cast_rates.json)"
 _ELSEWHERE: dict[str, str] = {
     MORE_LIFE_ROW: quick_pass.QUICK,
     "X_COST_VALUE": "stated",
     "UNCOUNTED": "stated",
     "Board.event_rate": "stated",
+    OWN_CASTS: "stated",
     "Board.your_life": "measured",
     "the smaller outcome": "stated",
     # the land-drop share by own turn (``mana_impact.land_drop_turns``):
@@ -236,6 +242,7 @@ _ELSEWHERE: dict[str, str] = {
     "land drops by own turn": "stated",
     COUNTED_ROW: quick_pass.QUICK,
     THAT_MUCH_ROW: quick_pass.QUICK,
+    ONE_ROW: quick_pass.QUICK,
 }
 
 #: The board inputs measured on limited and carried to the other boards.
@@ -367,8 +374,9 @@ def _counted_amount(
     (row LA.2), but nothing where the life is yours to lose (a floor of a loss reads
     the card better than it is); 0 where nothing answers (:func:`amount_word`)."""
     if link.amount_key == how_many.SOME:
-        if link.route != "gain" and _side(link) in ("yours", "everyone"):
-            return 0.0
+        loss = link.route != "gain" and _side(link) in ("yours", "everyone")
+        if loss and not link.casts:
+            return 0.0  # (a cast counted among "that much" is the one itself)
         _note(note, THAT_MUCH_ROW)
         return quick_pass.factor(quick_pass.row(THAT_MUCH_ROW))
     if not link.amount_key or how_many.makes_its_own(link.amount_key, card):
@@ -570,6 +578,9 @@ def uses(
     if link.back_face:
         once = transformed_once(mana_value, board, link.loyalty_wait, link.loyalty)
         return at_once.on_turns(link, board, once)
+    if getattr(link, "casts", "") and not held_back(link, board):
+        _note(note, OWN_CASTS)
+        return as_they_cast(link, mana_value, board, stays)
     if on_its_leaving(link, stays):
         token = link.delivery.startswith("granted:")
         # a chapter's token comes that many turns after the card
@@ -652,6 +663,40 @@ def uses(
     return tuple((turn, count * paid) for turn, count in profile)
 
 
+def as_they_cast(
+    link: LifeLink, mana_value: float, board: Board, stays: Stays
+) -> tuple[tuple[int, float], ...]:
+    """The uses of one half of "whenever a player casts" (:attr:`LifeLink.casts`), or of
+    "whenever a land an opponent controls enters" (their land drops, one a turn): that
+    side's counted casts of the kind in each round the card is out
+    (``data/own_cast_rates.json``), those on your own turn from the turn after it
+    arrives (LOW: what is cast after it that turn), those on the turn after yours in
+    every round; with ``casts_off`` the casts on the other player's turn alone. Each
+    opponent casts at the counted rate."""
+    from mtg_utils._analysis.links.cost_impact import casts_on
+
+    def often(whose: str, which: str, kind: str, turn: int) -> float:
+        if kind == LAND_PLAYED:
+            # a land is played on its player's own turn, theirs as often as yours
+            return board.land_drop_on(turn) if which == "own" else 0.0
+        return casts_on(whose, which, kind, turn)
+
+    side, _, kind = link.casts.partition(":")
+    yours = side == "yours"
+    mine, after = ("own", "other") if yours else ("other", "own")
+    on_mine = 0.0 if link.casts_off and yours else 1.0
+    on_after = 0.0 if link.casts_off and not yours else 1.0
+    each = 1 if yours else board.opponents
+    out: dict[int, float] = {}
+    for arrived, weights in arrival_profiles(mana_value, board, stays):
+        for turn, weight in weights:
+            rate = on_after * often(side, after, kind, turn)
+            if turn > arrived:
+                rate += on_mine * often(side, mine, kind, turn)
+            out[turn] = out.get(turn, 0.0) + weight * rate * each
+    return tuple(sorted(out.items()))
+
+
 def _at_its_rate(link: LifeLink, board: Board, stays: Stays) -> LifeLink | None:
     """``link`` read repeating at its own rate (``impact.repeat_reading``),
     or ``None`` where there is no such reading or :func:`uses` still counts
@@ -664,7 +709,11 @@ def _at_its_rate(link: LifeLink, board: Board, stays: Stays) -> LifeLink | None:
         use_kind=link.use_kind,
         loyalty=link.loyalty is not None,
         event_rated=bool(
-            link.combat or link.landfall or link.rate_event or link.rated_by
+            link.combat
+            or link.landfall
+            or link.rate_event
+            or link.rated_by
+            or getattr(link, "casts", "")
         ),
     )
 

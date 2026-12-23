@@ -350,7 +350,7 @@ def test_a_tapped_land_that_puts_lands_keeps_two_parts():
         ("Lavinia, Foil to Conspiracy", mu.OPPONENT_TURN),
         ("Nissa, Worldwaker", mu.X_AMOUNT),
         ("Will Riker, First in the Field", mu.ONE_TURN),
-        ("Simic Growth Chamber", mu.LAND_TAKEN),
+        ("Simic Growth Chamber", mu.RETURNED_LAND),  # its 0 (G709.1)
         ("Lotus Field", mu.LAND_TAKEN),
         ("Crop Rotation", mu.SWAP),
         ("Knight of the Reliquary", mu.SWAP),

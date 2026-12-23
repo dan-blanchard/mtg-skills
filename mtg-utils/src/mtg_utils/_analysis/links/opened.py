@@ -17,13 +17,15 @@ from mtg_utils._analysis.links import back_face
 from mtg_utils._analysis.links.boosts import _SECOND
 from mtg_utils._analysis.links.card_kinds import subtype_counted
 from mtg_utils._card_ir import unit_text
-from mtg_utils._card_ir.crosswalk.core import AbilityUnit, tag_of
+from mtg_utils._card_ir.crosswalk.core import AbilityUnit, iter_cost_leaves, tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    cast_trigger_origin,
     effect_owner_duration,
     effect_wrapper_field,
     iter_typed_nodes,
     list_field,
     node_duration,
+    trigger_caster_scope,
     trigger_constraint_n,
     trigger_constraint_tag,
 )
@@ -57,6 +59,13 @@ COUNTED_BASE = "a base size set to a counted number: no link reads it"
 #: "Whenever you cast your third spell each turn, this creature becomes prepared":
 #: an event past the second of a turn, so the spell it prepares has no figure.
 RARE_NTH = "prepared past the second of an event a turn: no file counts it"
+
+#: "Whenever a player casts a spell from a graveyard" (Ash Zealot), "if the mana spent
+#: to cast it was less than its mana value" (Tokka & Rahzar): hardly any cast is one.
+RARE_CAST = "how seldom a player casts a spell that way is uncounted"
+#: G706.1: the reading at the full cost is HIGH, few decks making all five.
+FIVE_COLOURS = "a mana of each of the five colours: how seldom it is paid is uncounted"
+_COLOURS = frozenset({"White", "Blue", "Black", "Red", "Green"})
 
 #: Every family's figure stands: the line is right as far as it is read (a floor), and
 #: only what the word names is missing.
@@ -120,6 +129,35 @@ def _rider(unit: AbilityUnit, nodes: list) -> bool:
     return plain and asks
 
 
+def _rare_cast(unit: AbilityUnit) -> bool:
+    """Whether a trigger watches any player's casts from another zone than the hand, or
+    those that cost less mana than the spell's mana value."""
+    node = unit.node
+    if unit.trigger_event != "cast_spell" or trigger_caster_scope(node) is not None:
+        return False
+    asked = getattr(node, "condition", None)
+    spent = getattr(getattr(asked, "lhs", None), "qty", None)
+    worth = getattr(getattr(asked, "rhs", None), "qty", None)
+    cheaper = getattr(asked, "comparator", None) == "LT" and (
+        tag_of(spent) == "ManaSpentToCast" and tag_of(worth) == "ObjectManaValue"
+    )
+    origin = cast_trigger_origin(node)
+    return cheaper or origin not in (None, ("Equals", "Hand"))
+
+
+def _five_colours(unit: AbilityUnit) -> bool:
+    """Whether an activated ability asks a mana of each of the five colours."""
+    if unit.origin != "ability" or unit.kind != "Activated":
+        return False
+    asked = {
+        str(shard)
+        for cost in unit.costs
+        for leaf in iter_cost_leaves(cost.node)
+        for shard in list_field(getattr(leaf, "cost", None), "shards")
+    }
+    return asked >= _COLOURS
+
+
 def _shape(unit: AbilityUnit) -> Opened | None:
     """A line whose typed shape no family reads rightly."""
     nodes = list(unit.iter_typed())
@@ -137,6 +175,10 @@ def _shape(unit: AbilityUnit) -> Opened | None:
         # can't is read by nothing
         if "Draw" not in tags:
             return Opened(NOTHING_TO_GIVE, ("draw",))
+    if _rare_cast(unit):
+        return Opened(RARE_CAST)
+    if _five_colours(unit):
+        return Opened(FIVE_COLOURS)
     if "OpponentOfTriggeringPlayer" in tags and unit.trigger_event == "cast_spell":
         return Opened(WHO_CASTS)
     unless = any(getattr(n, "name", "") == "Unsupported unless clause" for n in nodes)

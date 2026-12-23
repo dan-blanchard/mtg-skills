@@ -129,6 +129,7 @@ from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import energy, having, how_many
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.answers import THEIR_CHOICE
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
 from mtg_utils._analysis.links.boosts import (
     ATTACHED,
@@ -532,6 +533,7 @@ WORDS: tuple[str, ...] = (
     THIN,
     UNREAD_GROUP,
     CONDITIONAL,
+    THEIR_CHOICE,
     UNREAD_BODY,
     NO_CREATURE,
     TOP_BAND,
@@ -1243,6 +1245,8 @@ def unsized_word(link: BoostLink, card: dict) -> str:
         word = WHOM_UNREAD
     elif link.enters_with and link.who != "self":
         word = _arriving_word(link)
+    elif link.opponent_decides and link.branch:
+        word = _zero_anyway(link, card) or THEIR_CHOICE
     elif link.conditional:
         word = _zero_anyway(link, card) or CONDITIONAL
     elif link.watch_narrowed and link.delivery == _ON_DAMAGE:

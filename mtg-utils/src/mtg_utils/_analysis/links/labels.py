@@ -95,8 +95,8 @@ from mtg_utils._analysis.links.deaths import (
     leave_links,
     returned_front_face_up,
 )
+from mtg_utils._analysis.links.draws import BATTLEFIELD, DrawLink, card_draw_links
 from mtg_utils._analysis.links.draws import YOURS as CARDS_YOURS
-from mtg_utils._analysis.links.draws import DrawLink, card_draw_links
 from mtg_utils._analysis.links.enters import EnterLink
 from mtg_utils._analysis.links.graveyard_moves import GraveyardLink
 from mtg_utils._analysis.links.impact import (
@@ -551,8 +551,14 @@ def own_target_gain_links(card: dict) -> tuple[DrawLink, ...]:
 
 
 def gain_links(card: dict) -> tuple[DrawLink, ...]:
-    """The card's links in the gaining label (:func:`gains_cards`)."""
-    return tuple(link for link in card_draw_links(card) if gains_cards(link))
+    """The card's links in the gaining label (:func:`gains_cards`), but the land a
+    land returns to the hand (Arid Archway): a card the number counts, no draw a row
+    or a lane asks for."""
+    return tuple(
+        link
+        for link in card_draw_links(card)
+        if gains_cards(link) and link.from_zone != BATTLEFIELD
+    )
 
 
 def selects_cards(link: DrawLink) -> bool:

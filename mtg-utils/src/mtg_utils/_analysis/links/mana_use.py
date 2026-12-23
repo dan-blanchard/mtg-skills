@@ -63,11 +63,11 @@ from typing import Any, NamedTuple, cast
 
 from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import cost_impact as ci
-from mtg_utils._analysis.links import how_many
+from mtg_utils._analysis.links import having, how_many
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
-from mtg_utils._analysis.links.impact import Board, mana_use_input
+from mtg_utils._analysis.links.impact import Board, _figure, mana_use_input
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink, card_land_costs
 from mtg_utils._card_ir.crosswalk.reads import SPEND_ABILITY, SPEND_SPELL
 
@@ -200,9 +200,15 @@ SYMMETRIC = "a symmetric source: slice M4's"
 #: A land's own mana past its land drop (Ancient Tomb, Gaea's Cradle, a bounce land,
 #: Lotus Field): slice M5's.
 LAND_EXTRA = "a land's own extra mana: slice M5's"
-#: A card whose own text takes lands (a bounce land's returned land, Lotus Field's
-#: two): its net is slice M5's (the coverage words' renamed ``BOUNCE_WORD``).
+#: A card whose own text takes lands (Lotus Field's two, The Gitrog Monster's): its net
+#: is slice M5's (the coverage words' renamed ``BOUNCE_WORD``).
 LAND_TAKEN = "a land taken as it enters: its net is slice M5's"
+#: The own mana of a land that returns as many lands to the hand as it makes mana past
+#: one (Arid Archway's {C}{C} for the land it returns, the bounce lands): on the turns
+#: after, N lands with it give what N + 1 lands would, so its second mana is the
+#: returned land's own and none is extra (the coordinator's G709.1). Its price is the
+#: tapped entry's; the land card back in the hand is the draw family's.
+RETURNED_LAND = "the returned land's own mana: no mana more than the two lands'"
 #: An X in the source, or an open count ("any number"): its amount is not read here,
 #: where the design's 2.10 offered a stated net (G196: no measured share fits an X).
 X_AMOUNT = "an X or open amount: not in this slice"
@@ -231,6 +237,11 @@ COUNTED_NOTHING = (
 BESIDE_ANOTHER = (
     "unsized: a mana token beside another outcome of a use that asks as much or more"
 )
+#: The same token where the other outcome is no answer to a permanent: a card, a coin
+#: flip's nothing, a counter (The Gold Saucer's {2} for half a Treasure, Collector's
+#: Vault's loot). No family charges that mana, and the token gives back less than it:
+#: the ability is not used for the mana, so 0 is the answer (the coordinator's G709.2).
+ABOVE_ITS_PRICE = "a price that buys less mana than it costs: not used for the mana"
 #: Lands there for one turn (Will Riker, First in the Field): the run counts out the
 #: lands that arrived that turn, so their mana is not in the table.
 ONE_TURN = "a land put for one turn: not in the table"
@@ -309,6 +320,8 @@ def link_word(link: ManaLink) -> str:
             return CREATURE_TOKEN
         if link.lands_lost:
             return TOKEN_LANDS
+        if _beside_another(link) and not link.beside_answer:
+            return ABOVE_ITS_PRICE
         return ""
     if link.kind == "mana" and not link.repeatable:
         # a ritual (the design's 2.5): a one-shot mana link a spell delivers, as
@@ -874,6 +887,25 @@ def _on_their_turn(board: Board) -> Callable[[int, float], float]:
     return used
 
 
+def _mean_chance(link: ManaLink, card: dict, board: Board) -> float | None:
+    """The counted chance that you have the other creature a land play waits for
+    ("another Elf": Thranduil's Company), over the turns ``card`` is out; ``None``
+    where it asks for none or no file answers."""
+    if link.asks is None:
+        return None
+    kind, least, _others = link.asks
+    out = [
+        (weight, having.chance(kind, least, board, turn, out=True, itself=False))
+        for turn, weight in mi.turn_weights(
+            mi.printed_value(card), board, mi.stays_as(card)
+        )
+    ]
+    whole = sum(weight for weight, _chance in out)
+    if not whole or any(chance is None for _weight, chance in out):
+        return None
+    return sum(weight * (chance or 0) for weight, chance in out) / whole
+
+
 def _by_word(
     link: ManaLink,
     card: dict,
@@ -887,10 +919,13 @@ def _by_word(
     either half of a symmetric source at the use share of any other extra mana; an
     extra land play under a condition, by an event or a paid use as the static one, a
     play each own turn the card is out; one-shot mana at the ritual's share; a mana
-    token beside another outcome with nothing asked for it (the outcome's own family
-    is charged). A condition is read at the one condition value ("if an opponent lost
-    life this turn" at its counted chance, by turn), an event at
-    ``Board.event_rate``. LEFT at its word: mana only abilities or an unread kind of
+    token beside an answer to a permanent with nothing asked for it (what the use asks
+    is the answer's price; any other :data:`ABOVE_ITS_PRICE`). A condition is read at
+    the one condition value ("if an opponent lost life this turn" at its counted
+    chance, by turn; another creature of a kind at the counted chance you have one),
+    an event at ``Board.event_rate``, the mana of the creature's own attack each attack
+    at the use share of any extra mana (Conduit of Storms). LEFT at its word: mana
+    only abilities or an unread kind of
     spell may spend, a land that taps itself for the put, a land turned face up (its
     turning is paid), one-shot mana by an activated, granted or counted ability, or
     by a delayed trigger that goes off each time this turn."""
@@ -907,10 +942,16 @@ def _by_word(
     kinds, _abilities, no_row = spend(link)
     paid_by_a_land = word == PLAY_NO_CELL and link.land_source
     turned_up = word == LAND_EXTRA and link.delivery != "activated"
-    uncounted = word == ONE_SHOT and (
-        link.counted
-        or _each_time(link)
-        or not link.delivery.startswith(("triggered", "delayed"))
+    # "whenever this creature attacks, add {R} at the beginning of your next main phase"
+    own_attack = word == ONE_SHOT and link.delivery == "delayed" and link.sick
+    uncounted = (
+        word == ONE_SHOT
+        and not own_attack
+        and (
+            link.counted
+            or _each_time(link)
+            or not link.delivery.startswith(("triggered", "delayed"))
+        )
     )
     if no_row or paid_by_a_land or turned_up or uncounted:
         return 0.0, word
@@ -924,6 +965,8 @@ def _by_word(
     if word in (PLAY_CONDITION, PLAY_NO_CELL):
         if link.delivery.startswith("triggered"):
             comes = board.event_rate
+        there = _mean_chance(link, card, board)
+        comes *= 1.0 if there is None else there / qp.factor(row)
         link = replace(
             link,
             kind="land_play",
@@ -935,6 +978,20 @@ def _by_word(
             conditional=False,
             unpriced=(),
         )
+    elif own_attack and link.amount:
+        got = (
+            link.amount
+            * float(_figure("delivered_share", "value"))
+            * sum(
+                weight * board.attack_rate * shares(turn, link.amount)
+                for turn, weight in mi.turn_weights(
+                    mi.printed_value(card), board, mi.stays_as(card), 1
+                )
+            )
+        )
+        if note is not None:
+            note(qp.QUICK)
+        return got * qp.factor(row), ""
     elif word == ONE_SHOT:
         shares = _RitualShares(board, kinds)
         if link.asks is not None and link.asks[0] == how_many.THEIR_LOSS:
@@ -969,13 +1026,30 @@ def _beside_another(link: ManaLink) -> bool:
     return link.kind == "token" and shared(link) and asks and not no_net(link)
 
 
-def card_link_word(link: ManaLink, card: dict) -> str:
-    """:func:`link_word`, and an early land on a card whose own text gives lands up
-    (:data:`PLAY_LANDS_GIVEN`)."""
-    word = link_word(link)
-    if not word and mi.lead_kind(link) and card_land_costs(card):
+def _land_cost_word(link: ManaLink, card: dict) -> str:
+    """The word of a link of a card whose own text takes lands of yours
+    (``mana.card_land_costs``), which no number counts; ``""`` on every other card."""
+    costs = card_land_costs(card)
+    if not costs or link.kind == TAPPED_ENTRY:
+        return ""
+    if mi.lead_kind(link):
         return PLAY_LANDS_GIVEN
-    return word
+    back = sum(cost.lands for cost in costs)
+    if (
+        all(cost.when == "enters" and cost.returned for cost in costs)
+        and link.kind == "mana"
+        and link.land_source
+        and link.amount is not None
+        and link.amount == link.net == mi.LAND_DROP + back
+    ):
+        return RETURNED_LAND
+    return LAND_TAKEN
+
+
+def card_link_word(link: ManaLink, card: dict) -> str:
+    """:func:`link_word`, and first the word of a card whose own text gives lands up
+    (:func:`_land_cost_word`)."""
+    return _land_cost_word(link, card) or link_word(link)
 
 
 def link_used(
@@ -1060,10 +1134,7 @@ def mana_with_a_use(
     left: list[tuple[str, str]] = []
     if links and card_land_costs(card):
         # its links stand on the lands it takes: the net is slice M5's
-        left += [
-            (PLAY_LANDS_GIVEN if mi.lead_kind(link) else LAND_TAKEN, link.verb)
-            for link in links
-        ]
+        left += [(_land_cost_word(link, card), link.verb) for link in links]
         links = []
     read: list[ManaLink] = []
     unsized: list[ManaLink] = []

@@ -70,6 +70,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
     filter_inzone_zones,
     filter_subtypes,
+    fixed_count,
     iter_typed_nodes,
     list_field,
     memo_on,
@@ -685,6 +686,47 @@ _HOST_WHOSE: dict[str, str] = {"yours": "yours", "theirs": "theirs"}
 _CONTROLLER_TAGS: frozenset[str] = frozenset({"Controller", "You"})
 
 
+#: What a cut's condition asks of an opponent (:attr:`CostLink.state`).
+THEIR_CREATURES, THEIR_MULTICOLOURED = "their creatures", "their multicoloured"
+THEIR_SPELLS, THEIR_DRAWS = "their spells this turn", "their draws this turn"
+YOUR_LIFE = "your life at most"
+
+
+def _theirs_asked(condition: object) -> tuple[str, int] | None:
+    """(what, at least how many) a condition asks of an opponent: creatures, a
+    multicolored permanent, spells or cards drawn this turn; or (:data:`YOUR_LIFE`, at
+    most how much) of your life total; ``None`` for any other."""
+    if tag_of(condition) == "IsPresent":
+        kind = getattr(condition, "filter", None)
+        asked = {tag_of(p): p for p in list_field(kind, "properties")}
+        two = getattr(asked.pop("ColorCount", None), "count", None)
+        theirs = getattr(kind, "controller", None) == "Opponent"
+        return (THEIR_MULTICOLOURED, 1) if theirs and two else None
+    qty = getattr(getattr(condition, "lhs", None), "qty", None)
+    least = fixed_count(getattr(condition, "rhs", None))
+    compared = getattr(condition, "comparator", None)
+    mine = tag_of(getattr(qty, "player", None)) == "Controller"
+    if tag_of(qty) == "LifeTotal" and compared == "LE" and least and mine:
+        return YOUR_LIFE, least
+    if compared != "GE" or not least:
+        return None
+    if tag_of(qty) == "SpellsCast" and getattr(qty, "scope", None) == "Opponents":
+        return THEIR_SPELLS, least
+    player = tag_of(getattr(qty, "player", None))
+    if tag_of(qty) == "CardsDrawnThisTurn" and player == "Opponent":
+        return THEIR_DRAWS, least
+    kind = getattr(qty, "filter", None)
+    plain = {tag_of(p) for p in list_field(kind, "properties")} <= {"InZone"}
+    if (
+        tag_of(qty) == "ObjectCount"
+        and getattr(kind, "controller", None) == "Opponent"
+        and list(list_field(kind, "type_filters")) == ["Creature"]
+        and plain
+    ):
+        return THEIR_CREATURES, least
+    return None
+
+
 @dataclass(frozen=True)
 class CostLink:
     """One way a card's own text changes what a spell or ability costs."""
@@ -771,6 +813,9 @@ class CostLink:
     #: What the condition of the card's own cut asks you to have, as (kind, at least,
     #: whether "another") (``boosts.asked``); ``None`` for any other condition.
     asks: tuple[str, int, bool] | None = None
+    #: What it asks of an opponent, or of your life, where a file counts it by turn
+    #: (:func:`_theirs_asked`): :data:`THEIR_CREATURES` or its kin, and how many.
+    state: tuple[str, int] | None = None
     #: Of the card's own cut by a count: the count as a board carries it, the
     #: read the mana, removal and life numbers share (``mana._counts``:
     #: ``power:yours``, ``colours``, ``devotion``, ``theirs:<types>``, ...);
@@ -1131,6 +1176,7 @@ def _static_link(tree: ConceptTree, carrier: object, lasts: str) -> CostLink | N
             base["condition_leaf"] = terms.condition_leaf(condition) if cond else ""
             base["condition_reads"] = condition_reads(condition) if cond else ()
             base["asks"] = _asked(condition) if cond else None
+            base["state"] = _theirs_asked(condition) if cond else None
             base["board_count"] = _board_count(counted) if counted is not None else ""
             base["total_of"] = _total_of(counted) if counted is not None else ""
             base["target_kind"] = _target_kind(

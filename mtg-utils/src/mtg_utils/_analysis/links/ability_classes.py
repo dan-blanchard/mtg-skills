@@ -636,6 +636,8 @@ ZERO_ANSWERS = frozenset(
         pi.NO_SUCH_ANSWER,
         mu.SWAP,
         mu.NO_NET,
+        mu.RETURNED_LAND,
+        mu.ABOVE_ITS_PRICE,
         OWN_TOKENS_CLEANED_UP,
         NOTHING_ON_THIS_SIDE,
         LOWERS_ITSELF,
@@ -653,6 +655,8 @@ QUICK_ZEROS = frozenset(
         pi.NO_SUCH_ANSWER,
         ab.KEEPS_ITS_SIZE,
         bi.GRANTER_SPENT,
+        mu.RETURNED_LAND,
+        mu.ABOVE_ITS_PRICE,
     }
 )
 ZERO = "A-zero"
@@ -685,6 +689,9 @@ OTHER_COST_PERMISSIONS = frozenset({"GrantCastingPermission", "MadnessCast"})
 #: exile to be cast (the "{2}, Exile this card from your hand: Target land gains"
 #: cycle: the card's own cast is its other lines')
 FILTER_MAKES = frozenset({"Token"})
+#: and a unit that flips or rolls for the token its price is too high for (The Gold
+#: Saucer: ``mana_use.ABOVE_ITS_PRICE``)
+FLIPPED_FOR = FILTER_MAKES | {"FlipCoins", "FlipCoin", "RollDie"}
 FILTER_GRANTS = frozenset({"GenericEffect", "GrantCastingPermission"})
 GRANTED_ABILITY = frozenset({"GrantAbility"})
 #: A search's own tail: the put of what it found (a link on the search reads it)
@@ -1096,6 +1103,8 @@ def _only_the_move(
         allowed |= FILTER_MAKES
         if set(statics) == GRANTED_ABILITY:
             allowed |= FILTER_GRANTS
+    if all(lk["why"] == mu.ABOVE_ITS_PRICE for lk in excused):
+        allowed |= FLIPPED_FOR
     if all(lk["why"] == tap_impact.STOLEN for lk in excused):
         allowed |= THE_TAP
     if all(lk["why"] == ar.ITSELF_NO_CREATURE for lk in excused):

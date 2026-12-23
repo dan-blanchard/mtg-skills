@@ -27,8 +27,8 @@ from mtg_utils.testkit import test_card
         ("Compulsory Rest", -1.58),
         # -3 life x .81 x .95
         ("Sugar Coat", -2.30),
-        # 4 damage x .09 of their off-turn casts a turn x 5.5 turns out x .95
-        ("Scytheclaw Raptor", 2.05),  # from the code
+        # 4 damage x .09 of their casts on your turn x 1.48 turns out x .95 (G709.3)
+        ("Scytheclaw Raptor", 0.51),
         # 2 damage once (.87) x .95
         ("Vengeful Tracker", 1.65),
     ],

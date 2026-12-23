@@ -215,6 +215,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/animated.py",
         # the step of the counters a creature arrives with
         "_analysis/links/arriving_bodies.py",
+        # a cut held for a second spell reads the event rates: no number of the file
+        "_analysis/links/cost_impact.py",
         # flying's share of the creatures that enter ("unless you discard a creature
         # card with flying")
         "_analysis/links/draw_impact.py",

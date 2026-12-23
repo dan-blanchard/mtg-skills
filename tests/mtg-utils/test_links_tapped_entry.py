@@ -434,14 +434,16 @@ def test_the_life_paid_is_read_from_the_tree():
     assert link.unpriced == (CHOICE_WORD,)
 
 
-def test_a_bounce_land_gives_its_word_and_no_price():
-    """A land whose own text takes a land as it enters (Arid Archway: a
-    returned land): its net is slice A4's; the tapped entry prices nothing, and
-    its mana number reads as before."""
+def test_a_land_that_returns_a_land_pays_the_tapped_price():
+    """Arid Archway's second mana is the returned land's own (G709.1), so it pays what
+    any tapped land pays; a land that gives lands up for good keeps the word."""
     (link,) = _tapped("Arid Archway")
-    assert link.unpriced == (BOUNCE_WORD,)
-    assert link_mana(link, test_card("Arid Archway"), BRAWL) == 0.0
-    assert mana_made(test_card("Arid Archway"), BRAWL) == 0.0
+    assert link.unpriced == ()
+    paid = link_mana(link, test_card("Arid Archway"), BRAWL)
+    assert paid == pytest.approx(AS_PLAYED, abs=1e-6)
+    (field,) = _tapped("Lotus Field")
+    assert field.unpriced == (BOUNCE_WORD,)
+    assert link_mana(field, test_card("Lotus Field"), BRAWL) == 0.0
 
 
 def test_the_price_is_added_past_the_floor():

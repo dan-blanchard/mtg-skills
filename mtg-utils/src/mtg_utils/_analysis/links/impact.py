@@ -5685,7 +5685,7 @@ def card_link_impact(
     link is that option's (:func:`as_chosen`), its facts the whole card's."""
     from mtg_utils._analysis.links.ways import price_share
 
-    paid = price_share(card, link)
+    paid = price_share(card, link) * _as_cycled(card, link)
     link, card = as_chosen(card, link), whole(card)
     return paid * card_value(
         card,
@@ -5703,6 +5703,17 @@ def card_link_impact(
             for weight, read in wait_routes(link, board, link.skip_wait)
         ),
     )
+
+
+def _as_cycled(card: dict, link: DeathLink) -> float:
+    """How often a seen copy is cycled, for "when you cycle this card, ..." (Gempalm
+    Incinerator; the coordinator's G707): a copy that is cast is not; 1 for any other
+    link ("whenever you cycle a card" watches every card's)."""
+    if link.delivery != "triggered:cycled" or not link.own_moment:
+        return 1.0
+    from mtg_utils._analysis.links.draw_impact import cycled_share
+
+    return cycled_share(card)
 
 
 #: The per-tree memo attribute :func:`card_value` keeps its values under

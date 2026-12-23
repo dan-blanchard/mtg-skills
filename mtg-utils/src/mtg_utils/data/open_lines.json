@@ -1076,6 +1076,13 @@
    "stands": [
     "leave"
    ]
+  },
+  {
+   "card": "Izzet Generatorium",
+   "field": "abilities",
+   "said": "{T}: Draw a card. Activate only if you've paid or lost four or more {E} this turn.",
+   "read": "90715c168fc2f133defbaafca8d03b20df673ecb6cc584dc9ec828b92eac385a",
+   "word": "a draw held to four energy paid or lost this turn, read as held to nothing"
   }
  ]
 }

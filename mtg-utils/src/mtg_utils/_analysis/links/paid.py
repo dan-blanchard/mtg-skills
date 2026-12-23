@@ -113,6 +113,10 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                     continue
                 what.append(fam.label or fam.name)
                 used = fa.times_used(fam, card, got, side, board)
+                if used is not None and _only_its_rider(link, got):
+                    # as often as the tap finds a creature, "if you do" once
+                    found = fam.value(card, got, side, board, lambda _status: None)
+                    used = min(used, found or 0.0) * board.conditional
                 known = known and used is not None
                 option = getattr(got, "option", None)
                 most[option] = max(most.get(option, 0.0), used or 0.0)
@@ -120,6 +124,14 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     beside = most.pop(None, 0.0)
     uses = max(beside, sum(most.values()))
     return Bought(uses if what and known else None, tuple(dict.fromkeys(what)))
+
+
+def _only_its_rider(link: Any, got: Any) -> bool:  # noqa: ANN401
+    """Whether what a payment made as the ability resolves buys of a tap is what keeps
+    the creature down ("Tap it, then you may sacrifice ... If you do, put a stun counter
+    on" it, Vengeful Villagers): the tap itself comes without it (CR 608.2c)."""
+    riders = getattr(got, "riders", ())
+    return getattr(link, "role", "") == "effect" and any(r.conditional for r in riders)
 
 
 def price(link: DeathLink) -> int:

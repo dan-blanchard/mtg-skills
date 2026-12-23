@@ -271,7 +271,8 @@ class BodyLink:
     #: later one, of its kind in a turn, or your attack with any creature
     #: (``boosts.later_event_row``: "whenever you draw
     #: your second card each turn"), ``""`` for any other: such an event is as much a
-    #: condition as an "if" is, and ``conditional`` does not say it.
+    #: condition as an "if" is, and ``conditional`` does not say it. An enchantment or
+    #: an artifact of yours entering has its row too (``boosts.entered_row``).
     later_event: str = ""
     #: Whether the maker's line carries a condition that is neither a timing word
     #: (:data:`TIMING_WORDS`: it says when the trigger can go off, not whether) nor a
@@ -570,6 +571,7 @@ def links_of(
                 use = unit_use_facts(tree, unit)
                 if delivery.startswith("triggered"):
                     later = boosts.later_event_row(tree, unit)
+                    later = later or boosts.entered_row(unit)
             facts = _record_facts(tree, unit, node)
             # an activation cost's creatures beside those the record says it
             # gives up as it resolves, as the removal and card-draw links

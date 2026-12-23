@@ -810,6 +810,8 @@ def _graveyard_parts(
 
 #: the cost part that is a tax on the opponents (``cost_impact.ManaSaved``)
 TAX_THEIRS = "tax_theirs"
+#: The opponents' half of a symmetric mana source.
+MANA_THEIRS = "theirs: had a use"
 
 
 def _cost_parts(
@@ -1943,7 +1945,8 @@ def _draw_read(
 def _mana_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
-    """Three figures, two units, never added (the owner's decision 3;
+    """Three figures (and the opponents' half of a symmetric source, where it has one),
+    two units, never added (the owner's decision 3;
     ``mana_use.mana_with_a_use``): the extra mana that had a use (its status the
     worst input read) and a land's tapped entry (its price, negative, with its own
     status), each in mana that had a use and two figures; and today's count of mana
@@ -1970,6 +1973,12 @@ def _mana_read(
     )
     return (
         Figure("had a use", got.yours, MANA_WITH_A_USE, got.status, card_words),
+        # a symmetric source's half for the opponents, in their mana, never netted
+        *(
+            (Figure(MANA_THEIRS, got.theirs, MANA_WITH_A_USE, qp.QUICK),)
+            if got.theirs
+            else ()
+        ),
         Figure("tapped entry", got.tapped_entry, MANA_WITH_A_USE, status),
         Figure("made", got.made, MANA_MADE, UNRECORDED, (MADE_INFO,)),
     )

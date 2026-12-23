@@ -76,6 +76,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_reaches_permanent,
     effect_reaches_player,
     effect_wrapper_field,
+    filter_controller,
     filter_core_types,
     filter_names_creatures,
     filter_predicates,
@@ -652,6 +653,13 @@ class LifeLink:
     hosted: int | None = None
     landfall: bool = False
     rate_event: str = ""
+    #: For "whenever a player casts ..., ... to that player": whose casts this half
+    #: counts and of which kind, ``yours:<kind>`` or ``theirs:<kind>`` of
+    #: ``data/own_cast_rates.json`` (:func:`_by_caster`); ``""`` for any other link.
+    casts: str = ""
+    #: Whether of those casts only the ones on another player's turn count ("if it's
+    #: not their turn").
+    casts_off: bool = False
     use_kind: str = ""
     sick: bool = False
     animation: tuple[int, str] | None = None
@@ -825,10 +833,8 @@ def _opposing(read: _Read, slot: object) -> str:
     a land an opponent controls enters": Polluted Bonds), the player your own creature
     deals combat damage (CR 506.2: Krydle), the controller of the creature that blocks
     or is blocked by it (Assembled Alphas), each player of a "for each opponent who
-    doesn't" (Braids), and the caster of "whenever a player casts a spell ... to them"
-    (Scytheclaw Raptor): a spell of your own is yours to hold, and a use its controller
-    chooses is worth no less than declining it, so the casts left are the opponents'
-    (HIGH where you cast into it all the same); ``""`` for any other."""
+    doesn't" (Braids); ``""`` for any other ("whenever a player casts" is both sides':
+    :func:`_by_caster`)."""
     if read.unit.origin != "trigger":
         return ""
     node, tag = read.unit.node, tag_of(slot)
@@ -839,8 +845,7 @@ def _opposing(read: _Read, slot: object) -> str:
         dealt = tag_of(getattr(node, "valid_source", None)) == "SelfRef" and (
             getattr(node, "damage_kind", None) == "CombatOnly"
         )
-        cast = read.unit.trigger_event == "cast_spell"
-        return "theirs" if side == "opponents" or dealt or cast else ""
+        return "theirs" if side == "opponents" or dealt else ""
     if tag == "ParentTargetController":
         fought = str(getattr(node, "mode", None)) in _BLOCK_MODES
         return "theirs" if mine and fought else ""
@@ -1570,6 +1575,68 @@ _COMBAT_DAMAGE_KIND = "Combat"
 _COMBAT_DAMAGE: frozenset[str] = frozenset({"damage_player", "damage_creature"})
 
 
+def _by_caster(
+    tree: ConceptTree, unit: AbilityUnit, link: LifeLink
+) -> tuple[LifeLink, ...]:
+    """``link`` of a "whenever a player casts ..., ... to that player" as its two
+    halves, your casts and the opponents' (:attr:`LifeLink.casts`; the coordinator's
+    G709.3), each a link of its own side; ``link`` alone for any other. "If it's not
+    their turn" (Scytheclaw Raptor) is the opponents' half alone, for your own spell on
+    their turn is yours to hold (G698). A kind no file counts reads every cast, held to
+    the one condition value; a cast from another zone stays as it is, unread (Ash
+    Zealot, opened)."""
+    from mtg_utils._analysis.links.cost_impact import kind_of
+    from mtg_utils._analysis.links.waits import unit_cast_waits
+
+    if link.delivery == "triggered:enters" and _their_land_enters(unit):
+        return (replace(link, casts=f"theirs:{LAND_PLAYED}"),)
+    if link.whose not in ("each", "either"):
+        return (link,)
+    waits = unit_cast_waits(tree, 0, unit)
+    if not waits:
+        return (link,)
+    wait = waits[0]
+    if wait.whose != "any" or wait.origin not in ("", "Equals:Hand") or wait.owner:
+        return (link,)
+    kinds = tuple(t for t in wait.types if t != "Card")
+    kind = kind_of(kinds, wait.narrowed)
+    known = bool(kind) and not kind.startswith("colour:")
+    asked = getattr(unit.node, "condition", None)
+    off = tag_of(asked) == "Not" and _on_their_turn(getattr(asked, "condition", None))
+    half = replace(
+        link,
+        casts_off=off,
+        conditional=not known or (link.conditional and not off),
+    )
+    kind = kind if known else (kind_of(kinds, ()) or "all")
+    theirs = replace(half, whose="theirs", casts=f"theirs:{kind}")
+    if off:
+        return (theirs,)
+    return (replace(half, whose="yours", casts=f"yours:{kind}"), theirs)
+
+
+#: The kind of :attr:`LifeLink.casts` that is a land played.
+LAND_PLAYED = "land played"
+
+
+def _their_land_enters(unit: AbilityUnit) -> bool:
+    """Whether the trigger waits for any land of an opponent's (Polluted Bonds)."""
+    watched = getattr(unit.node, "valid_card", None)
+    return (
+        filter_controller(watched) == "Opponent"
+        and tuple(filter_core_types(watched)) == ("Land",)
+        and not filter_predicates(watched)
+    )
+
+
+def _on_their_turn(condition: object) -> bool:
+    """Whether a condition is "it's their turn" of the player the trigger names."""
+    return (
+        tag_of(condition) == "DuringPlayersTurn"
+        and tag_of(getattr(condition, "player", None)) == "TriggeringPlayer"
+    )
+
+
 def _tree_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
     """Every unit's links and the keywords'; each own-unit link with its
     unit's use facts, its ability key and the conservative rule's words."""
@@ -1597,9 +1664,14 @@ def _tree_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
             k: v for k, v in unit_use_facts(tree, unit).items() if k in _USE_FIELDS
         }
         once = is_self_cast_trigger(unit)
-        for link in _unit_links(
-            tree, unit, modes.get(id(unit)), f"{tree.name}|{index}"
-        ):
+        made = (
+            half
+            for link in _unit_links(
+                tree, unit, modes.get(id(unit)), f"{tree.name}|{index}"
+            )
+            for half in _by_caster(tree, unit, link)
+        )
+        for link in made:
             delivery = "activated" if link.delivery == "loyalty" else link.delivery
             words = list(delivery_blockers(delivery, repeatable=link.repeatable))
             # a token the card's own attack makes while its ability has made it
@@ -1643,7 +1715,11 @@ def _tree_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
                 )
             elif late := ultimate_cost(tree, unit):
                 link = replace(link, **late)  # noqa: PLW2901
-            if link.conditional:
+            if link.casts:
+                # its event is counted, and what it asks is asked of each cast
+                counted = ("the event ", "a cond", "a watched object ")
+                words = [w for w in words if not w.startswith(counted)]
+            elif link.conditional:
                 words.append(legacy.A_CONDITION)
             repeatable = link.repeatable and not link.spends_itself
             if (once and link.delivery == own) or (

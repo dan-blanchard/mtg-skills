@@ -38,7 +38,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
-from mtg_utils._analysis.links import how_many, token_counts
+from mtg_utils._analysis.links import having, how_many, token_counts
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.answers import NO_CONDITION
 from mtg_utils._analysis.links.boost_impact import holding
@@ -91,6 +91,9 @@ NEXT_SPELL = (
 PICKY = "stated: a target the board does not always hold, at the condition value"
 OWN_X = "stated: X as the lands leave mana for that turn (HIGH: nothing else is cast)"
 PAID_FIRST = "stated: nothing on the turns its own energy pays for (LOW: other cards')"
+
+
+PICKED = "a target of yours of a kind, at the counted chance you have one, else .7"
 COUNTERPART = (
     "stated: needs the other card of its meld pair, as seldom seen as a second copy"
 )
@@ -195,7 +198,7 @@ def link_words(link: EffectEventLink) -> frozenset[str]:
     if link.waits:
         out.add(NEXT_SPELL)
     if link.picky:
-        out.add(PICKY)
+        out.add(PICKED if link.picks else PICKY)
     if link.verb == MELD:
         out.add(COUNTERPART)
     if link.count is None:
@@ -288,7 +291,9 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
     if not link.conditional and (arm := taken(link.branch)) is not None:
         # the arm an "instead" or an "if you don't" gives: the condition's value, once
         f = arm_value(arm, board.conditional)
-    if link.picky:
+    if link.picks and _held(link, card, board, 1) is not None:
+        got = tuple((t, n * cast("float", _held(link, card, board, t))) for t, n in got)
+    elif link.picky:
         f *= board.conditional
     if later is not None:
         got = tuple((t, n * later(t)) for t, n in got)
@@ -299,6 +304,24 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
         casts = own_cast_rates_input()["yours"]["own"]["instant_sorcery"]["mean"]
         got = tuple((t, n * casts[min(t, len(casts)) - 1]) for t, n in got)
     return tuple((turn, count * f) for turn, count in got)
+
+
+def _held(link: EffectEventLink, card: dict, board: Board, turn: int) -> float | None:
+    """The counted chance that you have the creature its target asks for on own turn
+    ``turn`` (``having.chance``); ``None`` where no file holds it. A use there is once
+    (Escape Tunnel's sacrifice) waits for its best turn: the best chance from ``turn``
+    on, in the games that last till then."""
+    out = "Creature" in str(card.get("type_line") or "")
+    there = having.chance(link.picks, 1, board, turn, out=out, itself=False)
+    if there is None or link.repeatable or link.delivery != "activated":
+        return there
+    later = range(turn, len(board.reaches))
+    return max(
+        cast("float", having.chance(link.picks, 1, board, t, out=out, itself=False))
+        * (board.reaches[t] / board.reaches[turn])
+        for t in later
+        if board.reaches[turn]
+    )
 
 
 def _used(link: EffectEventLink, card: dict, board: Board) -> float:
@@ -383,7 +406,7 @@ def events(
     parts = []
     for verb, side in keys:
         sized = [
-            (getattr(got, side), rated_by_its_stay(link))
+            (getattr(got, side), rated_by_its_stay(_as_a_line(link)))
             for link, got in read
             if link.verb == verb and getattr(got, side)
         ]
@@ -400,6 +423,15 @@ def events(
         left=tuple(dict.fromkeys(left)),
         asked=sum(asked.values()),
     )
+
+
+def _as_a_line(link: EffectEventLink) -> EffectEventLink:
+    """``link`` under its own line's key where a spell has several and no choice is
+    between them: the lines of one spell are each done as it resolves (CR 608.2c), so
+    the raid copy of Howl of the Horde is one more event, not the first again."""
+    if link.delivery != "spell" or link.option or link.branch:
+        return link
+    return replace(link, ability=link.unit)
 
 
 def outcome_chance(link: EffectEventLink, board: Board) -> float:

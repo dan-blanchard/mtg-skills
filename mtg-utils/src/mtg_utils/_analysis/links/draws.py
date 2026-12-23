@@ -104,6 +104,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     fixed_count,
     instruction_player,
     is_self_cast_trigger,
+    is_self_enters_trigger,
     iter_cost_leaves,
     iter_nested_granted_bodies,
     iter_static_defs,
@@ -134,6 +135,8 @@ from mtg_utils._card_ir.trees import trees_for
 if TYPE_CHECKING:
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
+#: Where the land a land returns to its player's hand comes from (:func:`_land_back`).
+BATTLEFIELD = "Battlefield"
 #: route -> the rule it rests on (each looked up with ``rules-lookup``).
 ROUTES: dict[str, str] = {
     # 121.1 above.
@@ -723,8 +726,8 @@ class DrawLink:
     keep_for_life: int | None = None
     #: Where the cards come from: Library, Graveyard, Exile, Outside (outside
     #: the game, CR 108.3b; a spellbook's cards, DD5.1), Created (a conjured
-    #: card, made by the instruction: DD2.1), Battlefield never; ``""`` where
-    #: the read can't say.
+    #: card, made by the instruction: DD2.1), :data:`BATTLEFIELD` only for the
+    #: land a land returns; ``""`` where the read can't say.
     from_zone: str = "Library"
     #: Whose library or graveyard the cards come from where it is another
     #: player's: ``theirs`` (Ragavan, Nimble Pilferer; Gonti, Lord of Luxury),
@@ -2592,7 +2595,7 @@ def _step_links(
             **facts,
         )
     elif tag == "Bounce":
-        link = _graveyard_bounce(read, at, hands)
+        link = _graveyard_bounce(read, at, hands) or _land_back(read, at, hands)
         if link is not None:
             yield link
     elif tag in ("ChangeZone", "ChangeZoneAll"):
@@ -3245,6 +3248,30 @@ def _graveyard_bounce(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
         counts=counts,
         up_to=kind == "up_to",
         **facts,
+    )
+
+
+def _land_back(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
+    """The land a LAND returns to its player's hand as it enters (Arid Archway, the
+    bounce lands: ``mana.LandCost.returned``): a card of its own there, for the land
+    makes the mana of both (the coordinator's G709.1). Any other permanent returned
+    to a hand is the leave family's."""
+    from mtg_utils._analysis.links.mana import tree_land_costs
+
+    if (
+        read.granted
+        or not read.tree.is_type("Land")
+        or not is_self_enters_trigger(read.unit)
+    ):
+        return None
+    back = sum(cost.lands for cost in tree_land_costs(read.tree) if cost.returned)
+    if not back:
+        return None
+    facts = _base(read, read.steps[at], "to_hand", "Bounce", ROUTES["to_hand"], "yours")
+    facts.update(_gain_facts(read, at, "yours", hands))
+    facts["from_zone"] = BATTLEFIELD
+    return DrawLink(
+        whose="yours", amount=int(back), amount_kind="fixed", counts="", **facts
     )
 
 

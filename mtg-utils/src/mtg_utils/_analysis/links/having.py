@@ -225,6 +225,20 @@ def turn_counts() -> Mapping[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+@functools.cache
+def _lives() -> Mapping[str, Any]:
+    path = files("mtg_utils").joinpath("data/life_at_most.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def life_at_most(most: int, board: Board, turn: int) -> float | None:
+    """The counted chance that your life is ``most`` or less as your own turn ``turn``
+    starts (``data/life_at_most.json``, the coordinator's G709.6); ``None`` off limited,
+    whose starting life is another, and past the table."""
+    row = cast("list[float]", _on(_lives()["at_most"], turn))
+    return row[most - 1] if _counts(board) and 0 < most <= len(row) else None
+
+
 def enters(row: str) -> Mapping[str, Any] | None:
     """How often a round a creature of the kind an event row names enters under your
     control (:data:`ENTERS`); ``None`` for any other row or a kind not counted."""
