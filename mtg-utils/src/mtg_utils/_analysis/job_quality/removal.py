@@ -169,8 +169,12 @@ def _sweeps(link: DeathLink) -> bool:
     up what the text leaves them no pick of ("Each player chooses ... then
     sacrifices the rest" — Global Ruin, phase's ``ChooseAndSacrificeRest``:
     ``each_player`` with no ``giver``). An edict on each player, who picks the
-    permanent, is an answer (Grave Pact: ``edict_each``)."""
-    return link.reach == "all" or (link.each_player and not link.giver)
+    permanent, is an answer (Grave Pact: ``edict_each``). A move each player
+    makes is one each of them picked (``DeathLink.each_player`` on a move), so
+    it is an answer with or without a named giver (Summon: Valefor)."""
+    return link.reach == "all" or (
+        link.each_player and not link.giver and link.route != "move"
+    )
 
 
 def _hands_out_its_own_sacrifice(link: DeathLink) -> bool:

@@ -162,6 +162,9 @@ _READ_WITHOUT_A_LINK = frozenset(
         "TK.3",
         "TK.4",
         "TK.5",
+        # a put asked in a way the supply holds no cell for: a condition the card does
+        # not bring is refused by the link's own field (``own_condition``)
+        "S3.1",
         # a put creature's body (``arriving_bodies``): each row read by id
         "AB.1",
         "CN.2",

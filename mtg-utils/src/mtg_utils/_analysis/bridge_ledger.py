@@ -7836,15 +7836,14 @@ BRIDGES.update(
                     "walk reads the set the choice made as the permanents it names"
                 ),
                 census=(
-                    "4 hits / every card the bulk holds, one a clause (Barrin's "
-                    "Spite, Run Away Together, Planar Overlay, Summon: Valefor), "
+                    "2 hits / every card the bulk holds, one a clause (Barrin's "
+                    "Spite, Planar Overlay; Run Away Together and Summon: Valefor "
+                    "left it when deaths._just_chosen read their set), "
                     f"{_REMOVAL_KEYS_CENSUS}"
                 ),
                 pins=(
                     "Barrin's Spite",
-                    "Run Away Together",
                     "Planar Overlay",
-                    "Summon: Valefor",
                 ),
                 gap=_no_bounce_link,
                 match=_oracle_match(_TRACKED_SET_BOUNCE_RX),

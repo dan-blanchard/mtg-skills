@@ -111,6 +111,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_owner_reads_chosen_group,
     effect_owner_targets_per_opponent,
     effect_takes_any_number,
+    effect_target_constraints,
     effect_target_count,
     effect_targets_object,
     effect_targets_optional,
@@ -2182,6 +2183,20 @@ def _link(
         # end of turn. Destroy those creatures." (Day of Black Sun): "those"
         # are every creature the effect before it applies to
         target = population
+    choice = (
+        _just_chosen(unit, node)
+        if route == "move" and unit is not None and tag_of(target) == "TrackedSet"
+        else None
+    )
+    choosers = tag_of(effect_wrapper_field(root, choice, "player_scope"))
+    if choice is not None and choosers in (None, "Opponent"):
+        # "Choose two target creatures controlled by different players. Return
+        # those creatures to their owners' hands." (Run Away Together): "those"
+        # are the objects the choice names, targets its player declares (CR
+        # 601.2c), or one each opponent picks of their own ("Each opponent
+        # chooses a creature …" — Summon: Valefor). Each player's own choice
+        # (Planar Overlay's lands, one of each type) stays unread
+        target, told = getattr(choice, "target", None), choosers is None
     target = _fought(unit, node, target)
     an_it = unit is not None and tag_of(target) in _IT
     if an_it:
@@ -2357,7 +2372,7 @@ def _link(
         root is not None
         and reach == "one"
         and effect_owner_targets_per_opponent(root, node)
-    )
+    ) or (choice is not None and choosers == "Opponent")
     if per_opponent and whose == "either":
         whose = "theirs"  # each target "that player controls", an opponent
     if whose == "either" and _fights_the_card(target):
@@ -2470,7 +2485,7 @@ def _link(
         and reach == "one"
         and not active
         and moved_by_each_scoped_player(root, node, target, unit)
-    )
+    ) or (choice is not None and choosers == "Opponent")
     # what a player choosing the permanent can give up instead: an edict's,
     # and any move each player makes of a permanent they pick ("each player
     # returns a permanent they control to its owner's hand" — Words of Wind)
@@ -2567,7 +2582,9 @@ def _link(
         else 1,
         arm=_arm_narrowed(target) if route == "sacrifice" else (),
         amount_x=_amount_is_x(node),
-        targets=effect_target_count(root, node)
+        targets=_chosen_a_side(root, choice)
+        if choice is not None
+        else effect_target_count(root, node)
         if root is not None and reach == "one" and tag != "EachDealsDamageEqualToPower"
         else 1,
         any_number=root is not None
@@ -2581,7 +2598,11 @@ def _link(
         targeted=not on_host
         and whose != "self"
         and root is not None
-        and (told or effect_targets_object(root, node, unit, target)),
+        and (
+            told
+            if choice is not None
+            else told or effect_targets_object(root, node, unit, target)
+        ),
         keeps=kept_each or kept_in_all,
         kept_in_all=bool(kept_in_all),
         keeps_power=_creature_power_kept(node),
@@ -3837,6 +3858,38 @@ def _chosen_before(
         if tag_of(cnode.node) == "TargetOnly" and tag_of(target) in tags:
             chosen = target
     return None
+
+
+def _just_chosen(unit: AbilityUnit, node: TypedMirrorNode) -> TypedMirrorNode | None:
+    """The choice (phase's ``TargetOnly`` over an object filter) the instruction
+    just before ``node`` makes, whose objects a "those" (``TrackedSet``) of
+    ``node`` names, or ``None``. A choice further back is not read: an
+    instruction between them may have split the set ("Their controller chooses
+    and sacrifices one of them. Return the other" — Barrin's Spite)."""
+    before = None
+    for cnode in unit.effects:
+        if cnode.node is node:
+            break
+        before = cnode.node
+    chosen = getattr(before, "target", None)
+    return (
+        before
+        if tag_of(before) == "TargetOnly" and tag_of(chosen) in _FILTERS
+        else None
+    )
+
+
+def _chosen_a_side(root: object, choice: TypedMirrorNode) -> int:
+    """How many objects a choice takes from one player: its count of targets, or
+    one where the rule over them says each has a different controller (phase's
+    ``DifferentObjectControllers``: Run Away Together's two are one of theirs
+    and one of yours in a game of two)."""
+    if any(
+        tag_of(rule) == "DifferentObjectControllers"
+        for rule in effect_target_constraints(root, choice)
+    ):
+        return 1
+    return effect_target_count(root, choice)
 
 
 def _chosen_into_the_set(unit: AbilityUnit, node: TypedMirrorNode) -> object | None:

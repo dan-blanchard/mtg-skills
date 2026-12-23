@@ -152,8 +152,6 @@ def test_a_rows_example_is_covered_by_a_quick_pass_reading(row):
         ("Glimpse the Core", ar.NONCREATURE_PUT, ar.NARROWING_UNREAD),
         # a mana value bound by X on named noncreature types: a narrowing too
         ("Dance of the Manse", ar.NONCREATURE_PUT, ar.NARROWING_UNREAD),
-        # a one-shot at another moment whose narrowing the supply does not read
-        ("Junji, the Midnight Sky", ar.NOT_AT_ARRIVAL, ar.NARROWING_UNREAD),
         # a delayed "when it dies this turn, return it": the watched card, no
         # supply reanimation (G292.4)
         ("Golden Guardian", ar.NOT_AT_ARRIVAL, ar.WATCHED),

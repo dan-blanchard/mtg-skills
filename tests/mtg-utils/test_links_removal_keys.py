@@ -317,9 +317,7 @@ def test_the_land_lane_and_its_view_agree_on_every_snapshot_card():
 _BOUNCE_LEDGER_PINS = frozenset(
     {
         "Barrin's Spite",
-        "Run Away Together",
         "Planar Overlay",
-        "Summon: Valefor",
         "Contempt",
         "Dissipation Field",
         "Decoy Gambit",

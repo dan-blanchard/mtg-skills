@@ -275,6 +275,8 @@ TIMED_BY_USES = "timed by uses"
 EVERY_GRAVEYARD = "every graveyard"
 OPENING_HAND = "opening hand"
 NONCREATURE_SUPPLY = "noncreature supply"
+#: One card under the narrowing the supply can read of a wider one.
+ONE_CARD = "one card"
 #: The registry's name of the family the rows read (``families.FAMILIES``).
 ENTERS = "enters"
 #: The words the uses formula reads a land put under: the mana family's.
@@ -332,6 +334,8 @@ _ZONE_SIDES: dict[str, str] = {
 #: graveyard" (phase's ``SameZoneOwner`` target constraint: Push // Pull) are
 #: what a count read in one graveyard's cell takes.
 _NO_NARROWING: frozenset[str] = frozenset({"Non:Land", "SameZoneOwner"})
+#: What "noncreature, nonland permanent card" asks beside its zone (Astelli Reclaimer).
+_NOT_A_CREATURE: frozenset[str] = frozenset({"Non:Creature", "Non:Land"})
 #: The mana value bound tokens (``deaths._narrowing``: ``Cmc:LE:3``).
 _MV = "Cmc"
 _AT_MOST, _BELOW = "LE", "LT"
@@ -770,7 +774,15 @@ def _repeating(links: list[EnterLink], card: dict, board: Board) -> list[_Repeat
                 caps[key] = _cap(card, board, on, plan.moment)
             there, out = caps[key](turn)
             left = max(0.0, there - taken.get(key, 0.0))
-            found = _read(link, on, turn, board, None, plan.moment)
+            bound = _bound(link)[0]
+            if bound is not None:
+                # the cap's cards the bound lets it take: by the share of graveyards
+                # that hold one, above the cards' own share (read high)
+                cell = supply_cell(
+                    _YOURS if on == _YOURS else _THEIRS, turn, plan.moment
+                )
+                left *= _share(cell, bound) / _share(cell, None) if left else 1.0
+            found = _read(link, on, turn, board, bound, plan.moment)
             got = (
                 min(min(found.held * found.count, left / out) * count, left)
                 if out > 0
@@ -1228,6 +1240,39 @@ def _noncreature(link: EnterLink, card: dict, board: Board) -> LinkArrived:
     return LinkArrived(_put(link, cards * share), "", "", (UNTIMED,), inputs)
 
 
+def _one_card(link: EnterLink, card: dict, board: Board) -> LinkArrived | None:
+    """The :data:`ONE_CARD` formula, ``None`` where the narrowing stays unread: a
+    put from a graveyard asked in a way the supply holds no cell for reads what the
+    supply does hold. A mana value bound by the card's own power is its printed
+    power's; "non-Bear" is every creature card; a bound beside a count above one is
+    one card under it (a floor); a noncreature, nonland permanent card reads that
+    supply, its bound unread. A condition the card's own text does not bring stays
+    unread (Barrowin's completed dungeon: nobody counts one)."""
+    if (link.conditional and not link.own_condition) or link.named_by in _WATCHED_BY:
+        return None
+    if not link.creature:
+        rest = {t for t in link.narrowed if not t.startswith(f"{_MV}:")}
+        whole = not link.types and rest == _NOT_A_CREATURE
+        held = whole and link.zone_whose == _YOURS and _at_arrival(link)
+        return _noncreature(link, card, board) if held else None
+    counted = f"{_MV}:{_AT_MOST}:counted"
+    kept = [
+        f"{_MV}:{_AT_MOST}:{link.own_bound}"
+        if token == counted and link.own_bound
+        else token
+        for token in link.narrowed
+        if token in _NO_NARROWING
+        or not token.startswith(f"{_NON}:")
+        or token.removeprefix(f"{_NON}:") in {*_NONCREATURE_TYPES, _CREATURE, _LAND}
+    ]
+    one = replace(link, narrowed=tuple(kept), count=_COUNT_ONE, amount=1)
+    if not one.types or _supply_word(one) not in ("", BOUND_CAP_UNREAD):
+        return None
+    if link_word(one) == "":
+        return _sized(one, card, board)
+    return _sized(one, card, board, repeat=_repeating([one], card, board)[0])
+
+
 def _noncreature_reads(link: EnterLink) -> bool:
     """Whether :data:`NONCREATURE_SUPPLY` reads ``link``: a one-shot from your
     own graveyard of named noncreature permanent types only (a land, an
@@ -1248,11 +1293,19 @@ def quick_reading(link: EnterLink, card: dict, board: Board) -> LinkArrived | No
     PASS (:func:`_as_quick`); ``None`` where no row reads the word or the
     row's formula does not read this link (the word kept)."""
     word = link_word(link)
-    row = qp.row_for(ENTERS, word) if word else None
+    asked = _supply_word(link) if word == NOT_AT_ARRIVAL else word
+    narrow = (
+        asked.startswith(NARROWING_UNREAD)
+        or word == BOUND_CAP_UNREAD
+        or (word == NONCREATURE_PUT and not link.types)
+    )
+    row = qp.row_for(ENTERS, NARROWING_UNREAD if narrow else word) if word else None
     if row is None:
         return None
     formula = row["formula"]
     got: LinkArrived | None = None
+    if formula == ONE_CARD:
+        got = _one_card(link, card, board)
     if formula == USES and _uses_reads(link, word):
         got = _by_uses(link, card, board, row)
     elif (

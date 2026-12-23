@@ -295,10 +295,18 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 - **Found by the review of the small families' first half** (2026-12-22): (1) Vanish into Eternity's creature kills are each the dearer cast (.60 on limited and .39 on Brawl by the arrival's rows at six mana, where the removal number reads a three-mana kill's .725 / .546): the fault is the removal number's own; the raise stays open until it reads the cast by its target. (2) Misfiled under the learned kind `CastFromZone` (none in limited's pool, about .004% of Brawl's play): Repeated Reverberation (a copy), Nahiri's Lithoforming (extra land plays), Arlinn, the Pack's Hope and Cherished Hatchling (other spells as though they had flash). (3) "Copy it, you may cast the copy" carries `CopySpell` AND `CastFromZone` on one line (Arcane Bombardment, .003% of limited's play): one effect learned twice; mend before the refit. (4) A modal flash creature whose one mode counters (Ertai Resurrected, Fangkeeper's Familiar, Wesley Crusher, Subcommander T'Pol) has no ambush reading: its flash serves the other modes too.
 - **The small families' lines still open** (2026-12-22, the amendment "the small families' open lines"): a card found by name
   (how many copies are left), Lander tokens and cuts under an opponent's state (both wait for a count: `drafts/plan-counts-small-families.md`), plans
-  at their Nth counter, bounds by a count, Run Away Together, a delayed or found mana, the else arm. Each reading by play is in the
+  at their Nth counter, a delayed or found mana, the else arm; since the amendment "a return of what was chosen, and one card under a bound": a put bounded by
+  the life gained this turn (Moseo) and one under a completed dungeon (Barrowin: nobody counts one), the second and later cards of a wide bounded return. Each reading by play is in the
   work order `drafts/work-order-small-families.md`, section 5 (outside the repo). Since the amendment "a quality, and a counter held in play":
   a quality with no share (instants, abilities, multicoloured, everything), a colour chosen for a turn (Cartel Aristocrat, Mondo Gecko, Pippin),
   a counter on a spell aimed at yours (Fugitive Droid, Siren Stormtamer), one that turning up brings (Kheru Spellsnatcher).
+- **Found by the review of "a return of what was chosen, and one card under a bound"** (2026-12-22; the figures are the review's):
+  - Surgical Suite // Hospital Room is read as a card of six mana, the combined cost a split card has outside the stack (CR 709.4), though its first half is cast for two: cast at two it reads .325 unheld and .630 held for a target, on limited.
+  - `arrivals(card, board)` called directly adds both arms of Dewdrop Cure's gift "instead" (.487 + .341); the registry's path reads .487.
+  - Run Away Together's and Aether Tradewinds' forced part of your own reads as a choice ("yours, if aimed at your own"), though it always comes with theirs.
+  - Alesha, Who Laughs at Fate is read LOW: her own attack puts a counter on her before the end step, so her first bound is 3 (.265 / .178 by hand against .206 / .138).
+  - Raise the Past is read LOW by about a third: one card under its bound, where a graveyard that holds one holds more (an estimate).
+  - Two mutations no card shows (no card of the pool moves under either, so no test): the repeat cap's bound share read from your graveyard for an opponent's, and `_own_bound` without its "Source" test.
 - **A quality, and a counter held in play: what the two readings leave** (2026-12-22, the review of that slice): (1) the answers' own
   colours are unread: row S2.1 reads one in five, where removal by play weight (limited's 300 most played; a two-coloured card in
   both) is black .28, red .27, white .19, blue .15, green .13, and the ladder's 150 are black .33, white .30, red .19, blue .12,
@@ -313,7 +321,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   "can't be countered" by the countered share; ward by the direct figure): ward's deterrence
   (unread, the number reads low); opposing counter supply on Brawl and Commander from Brawl
   lists (carried, decision 86); Swallowed by Leviathan and every counter phase types that
-  `card_countering_links` misses; Run Away Together's bounce, Reprieve's return of a spell and
+  `card_countering_links` misses; Reprieve's return of a spell and
   Time Stop's end of turn, read by no link; a quick-pass status switch for P5's input (one
   definition, `protection_impact.WARD_STATUS`, once main holds one); a back-face "can't be countered" and a colour group
   (Allosaurus Shepherd, Destiny Spinner); a creature whose body reads unread (Famished
@@ -1138,7 +1146,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   cards from your graveyard" (a creature put with no type) and Ghouls' Night Out's link
   that says no creature (enter-link misreads); the narrowings A1's fix round left unsized
   (a "this turn" window, a subtype, a name, an equality or a bound beside a count above
-  one: 67 cards, Faith's Reward, Haunting Voyage, Raise the Past), each needing a measure
+  one: 67 cards, Faith's Reward, Haunting Voyage; a bound alone beside a count reads one card, row S3.1), each needing a measure
   of its own population; "all" from every graveyard (Rise of the Dark Realms, Command the
   Dreadhorde: unsized, the design counts one graveyard), a sum over the players'
   graveyards to design; the 31 noncreature puts A1's fix round 2 left unsized (Argivian Restoration, Replenish:
@@ -1647,9 +1655,9 @@ labels, part three: the removal key", 2026-12-14; outputs
 **What the removal keys' part two left** (ADR-0070's amendment "the removal lanes become
 labels, part two", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/removal-keys-2/`)
 
-- **Ten cards keep `bounce_tempo` by five ledger rows** until the links read their return:
-  a `Bounce` of a `TrackedSet` a choice made (Barrin's Spite, Run Away Together, Planar
-  Overlay, Summon: Valefor; `deaths._names_a_permanent`); a trigger's own object on an
+- **Eight cards keep `bounce_tempo` by five ledger rows** until the links read their return:
+  a `Bounce` of a `TrackedSet` a choice made (Barrin's Spite, Planar
+  Overlay; `deaths._just_chosen` reads a choice just before the return); a trigger's own object on an
   attack or a damage event (Contempt, Dissipation Field; `_EVENTS_ON_THE_BATTLEFIELD`, as
   Hixus); Decoy Gambit's dropped per-opponent target (phase); an `And` with a `Not` arm
   (Raise the Palisade); a recovered return to a hand (Consuming Tide, Psychic Pickpocket:

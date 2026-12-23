@@ -244,10 +244,10 @@ def test_an_enter_link_this_slice_does_not_size_reads_0_with_its_word(name, word
         ("Brought Back", "ZoneChangedThisTurn"),
         # "X target outlaw creature cards": a subtype
         ("Back in Town", "Subtype:Assassin|Mercenary|Pirate|Rogue|Warlock"),
-        # "Return all creature cards with mana value 2 or less": a bound the
-        # file holds, beside a count above one (the count's distribution is
-        # every creature card's, not the bound's)
-        ("Raise the Past", "Cmc:LE:2"),
+        # "up to one creature card with mana value 3 or less ... if you've
+        # completed a dungeon": a bound the file holds, under a condition nobody
+        # counts (row S3.1 reads the bound alone)
+        ("Barrowin of Clan Undurr", "Cmc:LE:3"),
         # "up to two target creature cards with total mana value 3 or less":
         # a rule over the targets together (phase's target constraint)
         ("Patch Up", "TotalManaValue:LE:3"),

@@ -88,6 +88,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     list_field,
     memo_on,
     once_with_its_removal,
+    or_arms,
     puts_under_your_control,
     recursion_card_types,
     static_modes,
@@ -492,6 +493,10 @@ class EnterLink:
     #: for as long as you control ~"), as ``takes.TakeLink.fights`` reads it: such a
     #: creature arrives, and its body is no attacker or blocker of yours.
     fights: bool = True
+    #: The mana value a bound names by the card's OWN power ("mana value less than or
+    #: equal to this creature's power" — Fiendish Panda, Alesha): the power printed on
+    #: it (CR 208.1). ``None`` for every other bound (``narrowed`` says ``counted``).
+    own_bound: int | None = None
     #: What ends its stay when the card that put it leaves the battlefield ("When
     #: this Aura leaves the battlefield, that creature's controller sacrifices
     #: it" — Animate Dead: ``Sacrifice``), ``""`` otherwise.
@@ -1189,6 +1194,21 @@ def _narrowed(read: _Read, node: TypedMirrorNode, found: _Found) -> tuple[str, .
     return tuple(sorted({*_narrowing(found.filt), *together}))
 
 
+def _own_bound(read: _Read, found: _Found) -> int | None:
+    """:attr:`EnterLink.own_bound`: the printed power of the card where a mana value
+    bound on what it puts reads its own power (phase's ``Cmc LE Power{Source}``)."""
+    for arm in or_arms(found.filt):
+        for prop in list_field(arm, "properties"):
+            counted = getattr(getattr(prop, "value", None), "qty", None)
+            if (
+                (tag_of(prop), getattr(prop, "comparator", "")) == ("Cmc", "LE")
+                and tag_of(counted) == "Power"
+                and tag_of(getattr(counted, "scope", None)) == "Source"
+            ):
+                return read.tree.power
+    return None
+
+
 def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
     step = steps[at]
     node = step.node
@@ -1245,6 +1265,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         types=types,
         creature=_is_creature(read, node, found),
         narrowed=() if found.named_by == "self" else _narrowed(read, node, found),
+        own_bound=_own_bound(read, found),
         count=count,
         amount=amount,
         named_by=found.named_by,
