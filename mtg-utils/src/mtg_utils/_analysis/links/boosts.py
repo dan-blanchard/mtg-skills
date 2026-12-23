@@ -1671,7 +1671,7 @@ def _one_a_card(unit: AbilityUnit, count: object) -> bool:
     )
 
 
-def _entering_counters(node: object) -> object | None:
+def _entering_counters(node: object) -> TypedMirrorNode | None:
     """The counters the creature spell just cast enters with ("that creature enters
     with an additional +1/+1 counter on it" — Summon: Fenrir, Torgal, A Fine Hound), or
     ``None``: a replacement put on that one object as it moves to the battlefield."""

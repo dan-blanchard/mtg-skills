@@ -11,10 +11,10 @@ from mtg_utils._analysis.links import having, how_many, opened
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draw_impact import cycled_share
-from mtg_utils._analysis.links.token_bodies import card_token_body_links
 from mtg_utils._analysis.links.families import FAMILIES, card_row, figures_by_way
 from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils._analysis.links.life import card_life_links
+from mtg_utils._analysis.links.token_bodies import card_token_body_links
 from mtg_utils._analysis.links.ways import card_ways
 from mtg_utils.testkit import test_card
 
@@ -130,7 +130,7 @@ def test_a_type_chosen_as_it_resolves_and_a_count_of_energy_paid_are_open() -> N
         "Season of Gathering": {opened.TYPE_CHOSEN},
         "Izzet Generatorium": {opened.ENERGY_PAID},
     }
-    assert figure("Season of Gathering", "removal", "theirs") == 0
+    assert figure("Season of Gathering", "leave", "theirs") == 0
 
 
 def test_a_copy_of_a_card_picked_from_exile_is_a_creatures() -> None:

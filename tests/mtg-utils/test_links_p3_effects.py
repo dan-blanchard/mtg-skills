@@ -8,12 +8,11 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.links import ability_classes as ac
-from mtg_utils._analysis.links import animated
+from mtg_utils._analysis.links import animated, opened
 from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import lock_impact as lki
 from mtg_utils._analysis.links import made_body_impact as mb
-from mtg_utils._analysis.links import opened
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.effect_events import card_effect_event_links

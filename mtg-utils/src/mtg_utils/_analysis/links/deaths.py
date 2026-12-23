@@ -2920,7 +2920,7 @@ def _dealt_by_one_named(node: object) -> bool:
     """Whether a creature an earlier clause names deals the damage: the ability's
     target ("Target creature you control deals damage ..."), or one an earlier
     instruction acted on ("When you put a creature onto the battlefield this way, it
-    deals damage equal to its power ..." — Vivien's Invocation: phase's ``Referent``)."""
+    deals damage equal to its power ..." — Vivien's Invocation: ``Referent``)."""
     source = getattr(node, "damage_source", None)
     return source == "Target" or getattr(source, "key", None) == "Referent"
 
