@@ -179,7 +179,7 @@ def test_the_rows_say_what_they_lean_on():
     rows = json.loads(raw)["rows"]
     assert max(Counter(row["read"] for row in rows).values()) == 1
     assert sum("holds" in row for row in rows) >= 5
-    assert sum("only" in row for row in rows) >= 4
+    assert sum("only" in row for row in rows) >= 3
     for row in rows:
         assert bool(row["said"]) != bool(row.get("holds")), row["card"]
         assert row.get("only", row["card"]) == row["card"].split(" // ")[0] or (

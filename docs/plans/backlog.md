@@ -6649,7 +6649,9 @@ headroom and parked items.
   Prison's {E}, Mystic Remora's cumulative upkeep) has no price a turn; a land that gives only
   colourless mana, or asks {1} for a colour (Crystal Grotto), pays nothing for it.
 - **A price in an ACTIVATED ability reads as a condition** (Aether Refinery's token, slice `token-count-once`): `boosts.price_of` reads triggers alone. LOW; the one played card.
-- **Inalla's zone word** ("if Inalla is in the command zone or on the battlefield") is true whenever the ability can matter, and reads as a condition: one firing for a repeating maker, LOW; The Sibsig Ceremony's `WasCast` the same way.
+- **Inalla's zone word** ("if Inalla is in the command zone or on the battlefield") is true whenever the ability can matter, and reads as a condition: one firing for a repeating maker, LOW. The Sibsig Ceremony's `WasCast` is a real condition
+  ("if you cast it" is false for a token and for a creature put into play, its own Zombie among them): the share of your
+  creatures that arrive cast is what it wants, and no file holds it.
 
 ## From slice `life-amounts`
 
