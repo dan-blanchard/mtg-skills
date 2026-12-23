@@ -24,6 +24,7 @@ uv run proof-kit gate <head> <outputs> <baseline> [--score <run> <base run>]   #
 uv run proof-kit land <gated head> <outputs> [--remove <old baseline>]   # after the merge and push (was adopt.sh): the gate's dump becomes main's baseline; NEVER CI
 uv run precon-score quick|full <run> <commit> <base>   # the tuner on the precon decks, and an optional Brawl set on Arena wildcards (`brawl-set <lists folder>` builds it), vs a base run; diff = diffswaps.py; root $MTG_SKILLS_PRECON_SCORE_DIR; NEVER CI
 uv run slice-kit prove|card|sample|values|census|mutate|pre-review|repin|tune-diff|rebase|tokens|merge-text|merge|measure ...   # the everyday tools of a slice (ADR-0074, docs/slice-kit.md): `prove <proof.toml>` runs a work order's checks and build (exit 0 as expected, 3 differs, 1 a MUST failed); a scratch copy of a tree run with the network closed; `pre-review` exits 3 (`SEND BACK`) on a hard finding; work root $MTG_SKILLS_SLICE_KIT_DIR, pool $MTG_SKILLS_PLAYED_POOL (limited's own cards too: $MTG_SKILLS_LIMITED_POOL); NEVER CI on real data
+uv run dev-guards status|selftest|check   # the programs that refuse a wrong step of a development session (ADR-0075, docs/dev/guards.md): launches, files, hand-backs, rulings, merges, commands; the coordinator alone runs `install`, only the owner switches one off
 ```
 
 ### deck-wizard

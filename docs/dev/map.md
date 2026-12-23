@@ -364,6 +364,10 @@ Shared machinery (each the ONE place):
   `pre-review` (the coordinator's, before a review), `repin`, `tune-diff`, `rebase` (replay on
   main, keeping both sides of a backlog conflict), `tokens`, `merge-text`, `merge` (the guarded merge; `_slice_kit/candidate.py` asks GitHub), `measure`. The merge
   gate (`proof-kit gate`) and what follows a merge (`proof-kit land`) are the coordinator's.
+- The guards ([`guards.md`](guards.md), ADR-0075; `dev-guards`): `_guards/hook.py` is the one entry of every Claude Code
+  hook; `launch.py`, `handback.py`, `rulings.py`, `commands.py` each refuse their own steps, `lookups.py` says what
+  counts as a look-up, `passes.py` lets one refused step through once, `selftest.py` feeds each guard a step it must
+  refuse and one it must not, `install.py` puts them in place, `state.py` and `config.py` are their memory and limits.
 - The checks of files (`dev-guards check`): `_guards/files.py`; a new file under `_card_ir/` or `data/` needs a
   method note under `docs/dev/methods/` (its `README.md` says which), read by `_guards/methods.py`; a
   reviewer's verdict file is read by `_guards/verdicts.py`; git's commit hook is `_guards/githooks/pre-commit`.

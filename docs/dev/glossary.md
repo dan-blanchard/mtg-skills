@@ -119,3 +119,20 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
   (above), under one list of one KIND (`data/fit_kinds.json`: fourteen kinds and one clash). A list is one thing wanted
   (Elves, Bats), and a card that wants is no supplier of its list (in the fourteen kinds; in the clash every copy is
   both). The same two cards count once in each list they share; two copies of one legendary count twice.
+
+## Guards (ADR-0075)
+
+- **GUARD**: a program that refuses a wrong step and says what is missing ([`guards.md`](guards.md),
+  ADR-0075). Not a "check" (which reports) and not the MERGE GATE (which proves a commit).
+- **HOOK**: a place where Claude Code or git runs a guard by itself. Never a word for the guard.
+- **GUIDE**: a skill of this repo (`.claude/skills/`): know-how given to an agent when it starts;
+  nothing depends on its having been read.
+- **METHOD NOTE**: the half page a new parser file or hand-made table brings
+  ([`methods/`](methods/README.md)).
+- **METHOD CHECKER**: the agent that rules on method notes and may let one refused step through
+  once; never the author, never the coordinator.
+- **VERDICT**: a reviewer's or the method checker's closed word on ONE commit or note, in a file.
+- **PASS**: one refused step let through once; written down, reported to the owner.
+- **CANDIDATE BRANCH**: the temporary branch on GitHub a commit is checked on before `main` moves.
+- **SHORT PATH**: a small change's way (builder, one independent review, no planner); a program
+  decides what is small.
