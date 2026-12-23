@@ -77,6 +77,8 @@ class TokenBodyLink(bl.BodyLink):
     source: str = PRINTED
     #: The token's body (an :data:`AVERAGE` copy's has no size).
     body: CreatureBody = _NO_BODY
+    #: Its types and subtypes, as printed on it.
+    kinds: tuple[str, ...] = ()
     #: The boosts of the token's own abilities.
     boosts: tuple[BoostLink, ...] = ()
     #: The same ability puts counters on it (``BoostLink.on_made``), which the boost
@@ -404,6 +406,7 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
                 unit=unit,
                 source=source,
                 body=body,
+                kinds=tuple(str(name) for name in list_field(node, "types")),
                 boosts=boosts,
                 countered=unit in grown,
                 sized_by=key,

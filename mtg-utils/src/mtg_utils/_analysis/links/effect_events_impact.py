@@ -39,6 +39,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links import token_counts
 from mtg_utils._analysis.links.answers import NO_CONDITION
 from mtg_utils._analysis.links.boost_impact import holding
 from mtg_utils._analysis.links.boosts import BoostLink
@@ -118,6 +119,10 @@ _STATIC = "static"
 _TAPPED, _AT_A_STEP = "SourceIsTapped", "triggered:phase"
 
 
+_A_STEP = "triggered:phase"
+_UPKEEP = "Upkeep"
+
+
 @dataclass(frozen=True)
 class LinkEvents:
     """One link's events over a game on one board, per seen copy; ``word`` why it
@@ -167,6 +172,8 @@ def link_words(link: EffectEventLink) -> frozenset[str]:
     if link.verb == MELD:
         out.add(COUNTERPART)
     read = qp.lifted(link) if link.conditional else link
+    if token_counts.is_counted(link.later_event):
+        read = replace(read, unpriced=())  # at its event's own count
     out.update(f"{COUNTED_ONCE}: {why}" for why in read.unpriced)
     return frozenset(out)
 
@@ -189,6 +196,15 @@ def _held_chance(
     return holding(asker, card, board)
 
 
+def _later_event(card: dict, link: EffectEventLink) -> Callable[[int], float] | None:
+    """How often a round brings the second of an event in a turn the link's trigger
+    waits for ("whenever you draw your second card each turn"), where a file counts it
+    (``token_counts.later_event``, the token makers' own read)."""
+    return token_counts.second_in_a_turn(
+        card, link.later_event, theirs=link.anyones_event
+    )
+
+
 def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
     """``(turn, q)`` of the link's uses (its condition lifted where it states one),
     with the one condition value for that condition; none for a use gated on a cast
@@ -201,6 +217,10 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
     survived = link.condition == _TAPPED and link.delivery == _AT_A_STEP
     if survived:
         read = replace(read, sick=True)
+    later = _later_event(card, link)
+    if later is not None:
+        # once a turn out at most, as a step's trigger is, on the counted share of them
+        read = replace(read, delivery=_A_STEP, step=_UPKEEP, unpriced=())
     got = uses(
         reading(cast("LifeLink", read), card, board),
         printed_value(card),
@@ -225,6 +245,8 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
         f = arm_value(arm, board.conditional)
     if link.picky:
         f *= board.conditional
+    if later is not None:
+        got = tuple((t, n * later(t)) for t, n in got)
     if link.waits:
         casts = own_cast_rates_input()["yours"]["own"]["instant_sorcery"]["mean"]
         got = tuple((t, n * casts[min(t, len(casts)) - 1]) for t, n in got)

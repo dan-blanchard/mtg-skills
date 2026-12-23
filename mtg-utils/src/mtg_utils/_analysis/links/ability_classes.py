@@ -621,6 +621,7 @@ ZERO_ANSWERS = frozenset(
         ab.KEEPS_ITS_SIZE,
         bi.BESTOWED_NO_MORE,
         bi.HOST_REMOVED,
+        bi.ON_ITS_RETURN,
         tr.FIGHTS,
         tr.RIDER_POOLED,
         tr.RIDER_HASTE,

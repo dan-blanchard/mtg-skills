@@ -77,15 +77,25 @@ def _pays(link: Any) -> bool:  # noqa: ANN401 - any family's link
     return getattr(link, "route", "") == "discard" and link.whose == "yours"
 
 
+def _is_handed(link: Any) -> bool:  # noqa: ANN401
+    return str(getattr(link, "delivery", "")).startswith("granted")
+
+
 def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     """What the ability of ``link``, a payment, buys on ``board``, over the registry's
     families (:class:`Bought`): the links of the payment's own unit, or of its ability's
     key where a family's link names no unit."""
     from mtg_utils._analysis.links import families as fa
+    from mtg_utils._analysis.links.boosts import card_boost_links
 
     row = fa.by_name("leave" if hasattr(link, "role") else "draw")
     unit, known, what = row.unit(link), True, []
     most: dict[Any, float] = {}
+    # an ability an Aura or Equipment hands out buys what IT does, not the boost its
+    # line gives beside it (Lunarch Mantle's +2/+2)
+    handed = _is_handed(link) and any(
+        _is_handed(got) and got.unit == unit for got in card_boost_links(card)
+    )
     for fam in fa.FAMILIES:
         if fam.counted is None or fam.value is None:
             continue
@@ -94,6 +104,8 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                 at = fam.unit(got)
                 mine = at == unit if at else getattr(got, "ability", "") == link.ability
                 if not mine or fam.role(got) == "cost" or _pays(got):
+                    continue
+                if handed and not _is_handed(got):
                     continue
                 if getattr(got, "alongside", False):
                     continue  # an event beside: the payment is the counted effect's

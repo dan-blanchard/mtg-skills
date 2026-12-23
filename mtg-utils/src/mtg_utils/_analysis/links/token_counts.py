@@ -254,19 +254,32 @@ def later_event(card: dict, link: BodyLink) -> OnTurn | None:
     or your attack with any creature (your own turn's): that IS its use, no share of
     one. ``None`` for any other link, one a condition or a
     price gates besides, and an event no file counts for this card."""
+    gated = link.gated or link.price or link.opponent_decides or link.branch
+    if gated or not link.repeatable or link.on_turns == "other":
+        return None
+    if link.later_event == ATTACKED:
+        return _attacked
+    return second_in_a_turn(card, link.later_event, theirs=link.on_turns == "their")
+
+
+def is_counted(event: str) -> bool:
+    """Whether a file counts the event a later-of-its-kind trigger waits for."""
     from mtg_utils._analysis.links.boost_impact import event_rates
 
-    if link.later_event == ATTACKED:
-        plain = not (link.gated or link.price or link.opponent_decides or link.branch)
-        return _attacked if plain and link.repeatable else None
-    row = event_rates()["events"].get(link.later_event)
-    gated = link.gated or link.price or link.opponent_decides or link.branch
-    if row is None or gated or not link.repeatable or link.on_turns == "other":
-        return None
-    if link.later_event == SECOND_DRAW and _draws(card):
+    return event in event_rates()["events"]
+
+
+def second_in_a_turn(card: dict, event: str, *, theirs: bool = False) -> OnTurn | None:
+    """How often a round brings the later one of its kind in a turn that ``event`` names
+    (``boosts.later_event_row``), your turn's and the opponent's added; ``None`` for an
+    event no file counts for this card."""
+    from mtg_utils._analysis.links.boost_impact import event_rates
+
+    row = event_rates()["events"].get(event)
+    if row is None or (event == SECOND_DRAW and _draws(card)):
         return None
     # "during their turn": each player's own turns, the opponent's as your own
-    sides = ("own", "own") if link.on_turns == "their" else ("own", "after")
+    sides = ("own", "own") if theirs else ("own", "after")
     shares = [row[side]["share"] for side in sides if side in row]
     return lambda turn: sum(float(by[min(turn, len(by)) - 1]) for by in shares)
 

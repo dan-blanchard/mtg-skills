@@ -3938,6 +3938,92 @@
    "example": "Ka-Zar of the Savage Land"
   },
   {
+   "id": "R2B.untapped.p2",
+   "word": "boost_impact.ATTACKER_UNTAPPED",
+   "family": "boost",
+   "formula": "vigilance's measured rent on the creature that wears it",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "'whenever this creature attacks, untap target attacking creature' handed to an Equipment's or Aura's creature (Sage's Nouliths): it attacks and still stands untapped to block, as a creature with vigilance does (CR 702.20b), at vigilance's rent on that creature. LOW: its player may untap a better attacker of the same attack. An untap of lands (Bear Umbra) is not this. Words: 'SILENT Untap'.",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Sage's Nouliths"
+  },
+  {
+   "id": "R2B.G10.p2",
+   "word": "ability_boost_impact.PLOTTED",
+   "family": "boost",
+   "formula": "an enters trigger's one use x the counted share of casts plotted",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted share of a plot card's casts that were plotted first (cheaper_casts.json), read by the code"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G10: 'when this card becomes plotted, target creature gets +3/+2' (Aloe Alchemist): once, for a creature already there, on the turn the plot's mana is spent, read as the card's enters trigger at its cast's turn. HIGH: a plot on a turn with no creature or no attack is counted as one; LOW: a player plots it on the turn the boost is wanted. Words: 'a trigger on an event of the card itself off the battlefield'.",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Aloe Alchemist"
+  },
+  {
+   "id": "R2B.G3.p2",
+   "word": "boost_impact.IF_SOLVED",
+   "family": "boost",
+   "formula": "the ability as if the Case were solved x the condition value for each thing that solves it",
+   "lift": null,
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G2 and G3: a solved Case's trigger, whose face record says what solves it (things, stated): a total power of eight or greater is one condition (Case of the Trampled Garden), five colours among your permanents five (Case of the Shattered Pact), and never on the turn it comes, as it is solved at an end step (CR 720.3a). No file counts either. HIGH: a small board is long short of eight power; LOW: once solved it stays solved. Words: 'a solved Case's ability'.",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Case of the Trampled Garden",
+   "things": {
+    "PropertyAggregate": 1,
+    "DistinctColorsAmong": 5
+   }
+  },
+  {
+   "id": "R2B.G2.p2",
+   "word": "boost_impact.ONE_ARM",
+   "family": "boost",
+   "formula": "the placement at the uses that follow an earlier one",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: by turn, the uses made before it a copy that came, at most one, read by the code"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'{2}{B}: If this creature is suspected, put a +1/+1 counter on it. Otherwise, suspect it' (Repeat Offender): the first use suspects it, each later one places a counter, so the counter is read at the share of its turns with an earlier use. HIGH: two uses of one turn are not split; LOW: another card may suspect it. The other arm is an event beside. Words: 'a conditional placement: its condition unread'.",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Repeat Offender"
+  },
+  {
+   "id": "R2B.G4b.p2",
+   "word": "boost_impact.OWN_TOKENS",
+   "family": "boost",
+   "formula": "what the card's own tokens of the kind gain",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a static on a kind too few decks play ('Slivers you control have double strike and haste', Thrumming Hivepool), on a card that makes that kind: the keyword's stock on each token's body from the turn it is made, over the tokens the count gives. LOW: no other creature of the kind is counted, nor the attack haste gives a token's body on the turn it comes. Words: 'a narrowed group: thin'.",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Thrumming Hivepool"
+  },
+  {
    "id": "R2D.G1.c1",
    "word": "draw_impact.SEEN_COUNTED",
    "family": "draw",

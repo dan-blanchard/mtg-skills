@@ -114,6 +114,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     group_grant_statics,
     has_variable_target_count,
     iter_cost_leaves,
+    iter_granted_triggers,
     iter_static_defs,
     iter_typed_nodes,
     list_field,
@@ -123,6 +124,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     node_duration,
     normalised_keyword_name,
     permanents_given_up,
+    settap_state,
     tag_of,
     trigger_constraint_comparator,
     trigger_constraint_n,
@@ -135,7 +137,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.paid_costs import ANY_NUMBER
-from mtg_utils._card_ir.trees import trees_for
+from mtg_utils._card_ir.trees import phase_records_for, trees_for
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
@@ -148,6 +150,10 @@ if TYPE_CHECKING:
     from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
 
 #: The rules a link rests on (looked up with ``rules-lookup``).
+#: The triggers of a Case that need no solving: it enters, or is turned face up.
+UNSOLVED = ("triggered:enters", "triggered:turnfaceup")
+#: phase's tag for an effect that hands out a static.
+GENERIC = "GenericEffect"
 RULE_COUNTER = "CR 122.1a"
 RULE_KEYWORD_COUNTER = "CR 122.1b"
 RULE_PT = "CR 613.4c"
@@ -528,6 +534,9 @@ class BoostLink:
     #: Whether a ``SetTapState`` of the ability untaps: an ``Untap`` among the
     #: typed tags of the units holding the key, and no ``Tap``.
     untaps: bool = False
+    #: Whether the ability hands its creature "whenever this creature attacks, untap
+    #: target attacking creature" (or itself): the attacker stands untapped to block.
+    untaps_attacker: bool = False
     #: Whether a unit holding the ability key SETS a base power or toughness (a
     #: ``SetPower`` / ``SetToughness`` among its typed tags): an animation, not a
     #: boost (CR 613.4b sets a value; a boost modifies one, CR 613.4c).
@@ -551,6 +560,10 @@ class BoostLink:
     #: Its cost asks something past mana, {T} and loyalty (a sacrifice, a
     #: discard, life, tapping others, removing counters: the cost leaves' tags).
     other_cost: bool = False
+    #: What solves the Case it is the solved ability of (CR 720.3a, phase's
+    #: ``solve_condition`` on the face): what it counts and how many it asks; ``()``
+    #: anywhere else, ``None`` read as solved.
+    solved_by: tuple[str, int] | tuple[()] | None = ()
     #: The permanents its cost gives up (``reads.permanents_given_up``): "{T},
     #: Sacrifice four Foods" is four.
     permanents_given: int = 0
@@ -626,6 +639,10 @@ class BoostLink:
     #: Placed past the turn's combat by a delayed trigger its ability sets up
     #: (:func:`_past_combat`; CR 603.7: "at the beginning of the next end step")
     delayed: bool = False
+    #: Placed on a card the ability exiled until the card itself leaves, as that card
+    #: comes back under your control ("when an exiled card enters under your control
+    #: this way"): only a creature of your own you exiled does.
+    on_its_return: bool = False
     #: The own turns a token's raise comes after the token (a Young Hero Role's first
     #: counter, at its creature's next attack: CR 111.10r).
     turns_later: int = 0
@@ -1228,7 +1245,7 @@ def _granted_growth(mod: object) -> Iterator[TypedMirrorNode]:
     that has it (``SelfRef`` inside the grant is its holder; an explore names none)."""
     for n in iter_typed_nodes(mod):
         tag = tag_of(n)
-        if tag == "Explore":
+        if tag == "Explore" or (tag == GENERIC and _handed_keywords(mod, n)):
             yield n
             continue
         if tag_of(getattr(n, "target", None)) != "SelfRef":
@@ -1237,6 +1254,24 @@ def _granted_growth(mod: object) -> Iterator[TypedMirrorNode]:
             yield n
         if tag in _PUMPS or (tag == "PutCounter" and counter_raises(counter_kind(n))):
             yield n
+
+
+def _handed_keywords(mod: object, node: object) -> tuple[str, ...]:
+    """The keywords an activated ability ``mod`` hands out gives the creature that has
+    it ("{1}, Sacrifice a permanent: This creature gains flying until end of turn");
+    ``()`` for a trigger and for an effect that does anything else besides."""
+    if tag_of(mod) != "GrantAbility":
+        return ()
+    words: list[str] = []
+    for static in list_field(node, "static_abilities"):
+        if tag_of(getattr(static, "affected", None)) != "SelfRef":
+            return ()
+        for change in list_field(static, "modifications"):
+            word = normalised_keyword_name(str(getattr(change, "keyword", "")))
+            if tag_of(change) != "AddKeyword" or not word:
+                return ()
+            words.append(word)
+    return tuple(words)
 
 
 def _arms(filt: object) -> tuple[object, ...]:
@@ -1439,6 +1474,22 @@ def _granted_link(
     asked_of = getattr(getattr(mod, "definition", None), "cost", None)
     # a cost of mana alone: one with {T} or a sacrifice stays unread
     mana = ability_cost(asked_of).mana if tag_of(asked_of) == "Mana" else 0
+    if tag == GENERIC:
+        # a keyword's: its mana, and that it asks something besides
+        return replace(
+            base,
+            rule=RULE_KEYWORD,
+            verb=tag,
+            keywords=_handed_keywords(mod, n),
+            held=UNREAD if not duration else _held(duration),
+            duration=duration,
+            granted=True,
+            mana_in=ability_cost(asked_of).mana,
+            other_cost=tag_of(asked_of) != "Mana",
+            delivery=_granted_delivery(mod),
+            conditional=conditional,
+            **whom,
+        )
     return replace(
         base,
         rule=RULE_PT,
@@ -1571,6 +1622,7 @@ def _placement_link(
             held=COUNTER,
             enters_with=enters,
             delayed=_past_combat(unit, node),
+            on_its_return=_on_its_return(unit, node),
             conditional=_conditional(unit, node),
             condition=_condition(unit, node),
             price=price_of(unit, node),
@@ -3044,11 +3096,40 @@ def _with_use_facts(
                 cast=unit.origin == "ability" and unit.kind == "Spell",
                 from_hand="|hand:" in link.ability,
                 unpriced=tuple(dict.fromkeys(words)),
-                **own_facts,
+                **{
+                    **own_facts,
+                    "other_cost": own_facts["other_cost"] or link.other_cost,
+                },
                 **(paid if delivery == "activated" else {}),
             )
         )
     return out
+
+
+def _solved_by(tree: ConceptTree, unit: AbilityUnit) -> tuple[str, int] | tuple[()]:
+    """:attr:`BoostLink.solved_by`: phase drops "Solved" from a Case's trigger, whose
+    face record holds what solves it. Its enters trigger is not a solved one."""
+    delivery = _unit_way(tree, unit).delivery
+    if unit.origin != "trigger" or delivery in UNSOLVED:
+        return ()
+    name = tree.name.strip().casefold()
+    for rec in phase_records_for(tree.oracle_id):
+        asked = (rec.get("solve_condition") or {}).get("condition") or {}
+        if str(rec.get("name") or "").strip().casefold() == name and asked:
+            what = ((asked.get("lhs") or {}).get("qty") or {}).get("type") or ""
+            least = (asked.get("rhs") or {}).get("value")
+            return (str(what), least if isinstance(least, int) else 0)
+    return ()
+
+
+def _on_its_return(unit: AbilityUnit, node: object) -> bool:
+    """:attr:`BoostLink.on_its_return` (CR 603.7, 610.3)."""
+    if "UntilHostLeavesPlay" not in {
+        str(getattr(n, "duration", "")) for n in iter_typed_nodes(unit.node)
+    }:
+        return False
+    waits = delayed_trigger_conditions(unit.node).get(id(node))
+    return tag_of(waits) == "WhenEntersBattlefield"
 
 
 def _targets_of(unit: AbilityUnit, node: TypedMirrorNode) -> int:
@@ -3075,14 +3156,25 @@ def _each_of(unit: AbilityUnit, c: ConceptNode) -> int:
     return max(1, _targets_of(unit, c.node))
 
 
-def _unit_targets(unit: AbilityUnit, *, most: bool = False) -> int:
+def _unit_targets(tree: ConceptTree, unit: AbilityUnit, *, most: bool = False) -> int:
     """The creatures one unit targets (:attr:`BoostLink.targets`): its effects'
     target counts added, each at least two where its ability's count is
-    variable."""
+    variable. Of the options of one choice only as many count as are chosen
+    (CR 700.2a): "choose one" of two one-target modes targets one creature."""
     total = 0
+    modes: dict[Option, int] = {}
     for c in unit.effects:
         count = _targets_of(unit, c.node)
-        total = max(total, count) if most else total + count
+        option = option_of(tree, unit, node=c.node)
+        if most:
+            total = max(total, count)
+        elif option is None:
+            total += count
+        else:
+            modes[option] = modes.get(option, 0) + count
+    if modes:
+        chosen = max(option.chosen for option in modes)
+        total += sum(sorted(modes.values(), reverse=True)[:chosen])
     return total
 
 
@@ -3106,14 +3198,35 @@ def _paid_as_counted(link: BoostLink) -> BoostLink:
     return replace(link, conditional=False, condition="", counter_uses=paid)
 
 
+def _untaps_attacker(unit: AbilityUnit) -> bool:
+    """Whether a trigger ``unit`` grants untaps an attacking creature of the attack it
+    waits for, the creature that holds it among them (CR 508.1f, 701.26b)."""
+    for granted in iter_granted_triggers(unit):
+        trigger = cast("Any", granted.trigger)
+        effect = getattr(getattr(trigger, "execute", None), "effect", None)
+        if (
+            trigger_def_event(trigger) != "attacks"
+            or tag_of(getattr(trigger, "valid_card", None)) != "SelfRef"
+            or tag_of(effect) != "SetTapState"
+            or str(settap_state(cast("Any", effect))) != "Untap"
+        ):
+            continue
+        target = getattr(effect, "target", None)
+        if tag_of(target) == "SelfRef" or "Attacking" in filter_predicates(target):
+            return True
+    return False
+
+
 def _key_facts(tree: ConceptTree, keys: list[str], key: str) -> dict[str, Any]:
     """The facts of the units holding the ability key ``key``
     (:attr:`BoostLink.targets`, ``unit_effects``, ``key_units``, ``untaps``)."""
     held = [u for u, k in zip(tree.units, keys, strict=True) if k == key]
     tags = {t for u in held for n in u.iter_typed() if (t := tag_of(n))}
     return {
-        "targets": max((_unit_targets(u) for u in held), default=0),
-        "chosen_by_one": max((_unit_targets(u, most=True) for u in held), default=0),
+        "targets": max((_unit_targets(tree, u) for u in held), default=0),
+        "chosen_by_one": max(
+            (_unit_targets(tree, u, most=True) for u in held), default=0
+        ),
         "permanents_given": max(
             (sum(permanents_given_up(c.node) for c in u.costs) for u in held),
             default=0,
@@ -3123,6 +3236,7 @@ def _key_facts(tree: ConceptTree, keys: list[str], key: str) -> dict[str, Any]:
         ),
         "key_units": len(held),
         "untaps": "Untap" in tags and "Tap" not in tags,
+        "untaps_attacker": any(_untaps_attacker(u) for u in held),
         "sets_base": bool(tags & SETS_BASE),
         "loses_abilities": "RemoveAllAbilities" in tags,
         "pays_energy": "PayEnergy" in tags,
@@ -3169,6 +3283,8 @@ def _tree_read(tree: ConceptTree) -> tuple[tuple[BoostLink, ...], tuple[LeftOut,
             continue
         got, left = _unit_links(tree, index, unit)
         got = _with_use_facts(tree, unit, got)
+        if "Case" in tree.card_subtypes and (by := _solved_by(tree, unit)):
+            got = [replace(link, solved_by=by) for link in got]
         # the event's count is a boost link's alone: effect events, mill and taps
         # run their own link classes through the walk above
         if got and unit.origin == "trigger":

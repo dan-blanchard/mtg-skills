@@ -262,8 +262,11 @@ _ATTACKS = "triggered:attacks"
 _PHASE = "triggered:phase"
 _TRIGGERED = "triggered:"
 _ENTERS = "triggered:enters"
+_CAST = "triggered:cast_spell"
 #: The deliveries that are an event of the card itself OFF the battlefield (it is not
 #: on a turn out to be read): ``triggered:<event>``.
+PLOTTED_ROW = "R2B.G10.p2"
+PLOTTED = "becoming plotted: once, at the counted share of casts plotted"
 _OFF_BATTLEFIELD: frozenset[str] = frozenset({"triggered:becomesplotted"})
 #: Phase's one-of-several effect (a choice, "your choice of flying, vigilance, or
 #: lifelink").
@@ -341,6 +344,8 @@ _ATTACKING: tuple[str, ...] = ("Attacking",)
 _PAID = "PayCost"
 _MOMENTS: dict[str, str] = {
     "triggered:enters": ARRIVAL,
+    # "when you cast this spell": once, for the creatures already there
+    _CAST: ARRIVAL,
     "triggered:turnfaceup": FACE_UP,
     "triggered:entersorattacks": ENTERS_ATTACKS,
 }
@@ -460,9 +465,17 @@ def _held(
         if lk.unit == link.unit
         and tr.one_turn(lk)
         and (not alone or lk.who == link.who)
+        and _together(lk, link)
         and (not link.picked or link.picked in folded_keywords(lk))
     )
     return tuple(_lift(lk) for lk in held) if lifted else held
+
+
+def _together(one: BoostLink, other: BoostLink) -> bool:
+    """Whether one use of a modal ability does both (CR 700.2a): not two options of a
+    choice that takes one ("choose one": +2/+0, or menace and haste)."""
+    apart = one.option is not None and other.option is not None
+    return not apart or one.option == other.option or one.option.chosen > 1
 
 
 def _lift(link: BoostLink) -> BoostLink:
@@ -501,9 +514,15 @@ def use_rule(link: BoostLink) -> str:
         return CHAPTER
     if link.delivery == _PHASE:
         return STEP if link.turns in ("", _EACH) else ""
-    if link.own_moment:
+    if link.own_moment and not _casts_at_it(link):
         return _MOMENTS.get(link.delivery, "")
     return EVENT_RULE
+
+
+def _casts_at_it(link: BoostLink) -> bool:
+    """A trigger on each spell of yours that targets the creature itself (heroic, CR
+    207.2c): an event a count holds, and no moment of the card's own."""
+    return link.delivery == _CAST and link.repeatable and bool(link.event_row)
 
 
 def _rule_word(link: BoostLink) -> str:
@@ -1202,6 +1221,12 @@ def _unit_boost(
     when: bi.When | None = None,
 ) -> bi.Part:
     """:func:`link_ability_boost` before a rider's own word is asked."""
+    if (open_case := bi.solved(link)) is not None:
+        there = bi.both(when, bi.once_solved(card, board))
+        got = _unit_boost(
+            open_case, card, board, lifted=lifted, alone=alone, level=level, when=there
+        )
+        return bi.if_solved(got, link) if got.value else got
     if word := bi.uncounted_ask(link, card):
         return bi.Part(ABILITY, link.unit, link.ability, word=word)
     if level is None and (one := _one_count(link, whole(card))):
@@ -1222,7 +1247,7 @@ def _unit_boost(
     # a mode read for its own option keeps the word its ability has on the whole
     # card: the run rated no modal ability
     word = ability_word(link, whole(card), lifted=lifted, alone=alone, level=level)
-    if word == KEYWORD_CHOICE:
+    if word == KEYWORD_CHOICE and not link.picked:
         got = _best_keyword(
             link, card, board, lifted=lifted, alone=alone, level=level, when=when
         )
@@ -1258,6 +1283,24 @@ def _unit_boost(
         )
         if got.value:
             return qp.quick(got, qp.row(row))
+    if word == OFF_BATTLEFIELD_EVENT and link.key_units == 1:
+        # "when this card becomes plotted": once, on the turn its mana goes into the
+        # plot, for a creature already there; read as an enters trigger of the card,
+        # on the counted share of its casts that were plotted (CR 702.170a)
+        once = replace(
+            link,
+            delivery=_ENTERS,
+            own_moment=True,
+            repeatable=False,
+            handed=True,
+            unpriced=(),
+        )
+        got = _unit_boost(
+            once, card, board, lifted=lifted, alone=alone, level=level, when=when
+        )
+        if got.value or got.life:
+            plotted = ci.cheaper_casts_input()["keyword"]["Plot"]["share"]
+            return bi.having_part(got, plotted, PLOTTED_ROW)
     if (
         word == bi.GRANTED
         and link.delivery == "granted:ability"
@@ -1848,7 +1891,10 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
         # haste is asked for on the turn the card comes, a choice's other keywords on
         # the turns after it (Shifting Ceratops): each a use of its own
         key = (lk.unit, not p.value)
-        if (p.value or p.life) and key not in once and tr.RIDER_MARK not in p.marks:
+        if not (p.value or p.life) or tr.RIDER_MARK in p.marks:
+            continue
+        # of a choice's options the best alone, each read at its own full number
+        if key not in once or (lk.option and p.value > once[key][0].value):
             once[key] = (p, lk)
     for p in parts:
         # a second effect under a condition adds to its unit's own boost

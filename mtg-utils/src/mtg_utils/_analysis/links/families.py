@@ -2428,6 +2428,12 @@ FAMILIES: tuple[Family, ...] = (
         unit=_own_unit,
         read=_boost_read,
         used=_boost_used,
+        # an attacker its Equipment untaps is read as vigilance (row R2B.untapped.p2)
+        folds=lambda link: (
+            ("Untap", "SetTapState/Untap")
+            if link.untaps_attacker and link.held == bo.ATTACHED
+            else ()
+        ),
     ),
     Family(
         "graveyard",

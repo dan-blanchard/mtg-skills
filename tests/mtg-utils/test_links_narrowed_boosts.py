@@ -151,7 +151,6 @@ def test_a_pick_off_the_attack_waits_for_one():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Case of the Trampled Garden", bi.SOLVED_WORD),
         ("Deadly Complication", bi.SUSPECTED_WORD),
         ("Overclocked Electromancer", bi.ENERGY_ASKED),
     ],

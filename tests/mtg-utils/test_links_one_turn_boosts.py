@@ -104,7 +104,6 @@ def test_a_shrink_and_the_larger_one_under_a_condition_keep_their_words():
         # second boosted creature
         ("Appa, Loyal Sky Bison", "B6.11", 0.356376, 0.243405),  # own-turns
         # nor is its "tap target creature"
-        ("Graviton, Fundamental Force", "B6.7", 0.073456, 0.067088),  # own-turns
         # +2/+2 and trample on up to two creatures: the second where there is one
         ("The Huntsman's Redemption", "B6.7", 1.818292, 0.989728),  # own-turns
     ],
@@ -154,8 +153,6 @@ def test_the_turned_up_half_is_read_at_the_condition_value():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Ferocification", ab.MULTI_TARGET),
-        ("Anax and Cymede", ab.EVENT),
         ("Pippin, Warden of Isengard", ab.MANY_GIVEN),
     ],
 )

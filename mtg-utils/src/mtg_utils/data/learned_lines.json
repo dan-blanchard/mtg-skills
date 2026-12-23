@@ -1235,6 +1235,7 @@
   "RevealHand/seen": "hand-seen",
   "SearchLibrary/graveyard": "entomb",
   "ChangeSpeed/theirs": "ChangeSpeed/theirs",
-  "Transform/other": "turns-another"
+  "Transform/other": "turns-another",
+  "GenericEffect/RemoveKeyword/rules": "GenericEffect/AddStaticMode/rules"
  }
 }

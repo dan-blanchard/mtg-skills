@@ -332,9 +332,12 @@ def test_a_narrowed_trick_pick_is_out_of_the_trick_rows():
     assert tr.MODAL_ROW in _rows_of(near.parts)
 
 
-def test_a_trigger_on_the_cards_own_event_off_the_battlefield_is_out():
-    """F5: "When this card becomes plotted" fires once, from the hand: no turn out."""
-    _unsized("Aloe Alchemist", ab.OFF_BATTLEFIELD_EVENT)
+def test_a_trigger_on_the_cards_own_event_off_the_battlefield_is_one_use():
+    """F5: "When this card becomes plotted" fires once, from the hand, and no turn out
+    reads it: one use at the counted share of casts plotted (row R2B.G10.p2)."""
+    aloe = ab.ability_boosts(testkit.test_card("Aloe Alchemist"), BOARDS["limited"])
+    assert 0.32 < aloe.yours < 0.45
+    assert aloe.parts[0].status == qp.QUICK
 
 
 def test_a_creature_subtype_event_is_the_counted_kind():

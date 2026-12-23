@@ -151,6 +151,7 @@ from mtg_utils._analysis.links.boosts import (
     UNCOUNTED,
     UNLOCKS,
     UNNAMED,
+    UNSOLVED,
     BoostLink,
     card_boost_links,
     folded_keywords,
@@ -169,6 +170,7 @@ from mtg_utils._analysis.links.impact import (
     _face_colours,
     _figure,
     arrival_profiles,
+    body_worth,
     evasion_input,
     from_turn,
     printed_value,
@@ -618,6 +620,10 @@ HAVING_ROW = "B8.1"
 #: B4c): their rows in ``data/quick_pass.json``, and the two zero answers beside them.
 BESTOW_ROW, SHRINK_ROW = "B4.7", "B4.8"
 BESTOWED_NO_MORE = "bestowed it is worth no more than cast as a creature: 0 beside it"
+ON_ITS_RETURN = (
+    "counters on a creature of your own its exile takes: it is aimed at an "
+    "opponent's (0; its best option alone)"
+)
 HOST_REMOVED = "a shrink on the creature the removal number counts: counted there"
 _BESTOW, _SPELL = "bestow", "spell"
 _MANA_ALONE = r"(\{[^}]*\})+"
@@ -655,7 +661,6 @@ _SUSPECTED = ("Suspected",)
 _TRIGGERED = "triggered:"
 #: A Case's abilities that work unsolved: its enters one, and what turns face up.
 _ENTERING = "triggered:enters"
-_UNSOLVED = (_ENTERING, "triggered:turnfaceup")
 _ENTERED = "SourceEnteredThisTurn"
 #: A trigger's "while saddled", its "creature that saddled it".
 SADDLED, _SADDLER = ("IsSaddled",), ("SaddledSource",)
@@ -1160,8 +1165,42 @@ def uncounted_ask(link: BoostLink, card: dict) -> str:
     if link.narrowed == _SUSPECTED:
         return SUSPECTED_WORD
     case = "Case" in str(card.get("type_line") or "").split()
-    later = triggered and link.delivery not in _UNSOLVED
-    return SOLVED_WORD if case and later and not link.conditional else ""
+    later = triggered and link.delivery not in UNSOLVED
+    unread = case and later and not link.conditional and link.solved_by is not None
+    return SOLVED_WORD if unread else ""
+
+
+def solved(link: BoostLink) -> BoostLink | None:
+    """The solved ability of a Case as if the Case were solved, ``None`` for any other
+    link and for a Case solved by what the row (:data:`SOLVED_ROW`) does not name."""
+    if not link.solved_by or link.solved_by[0] not in qp.row(SOLVED_ROW)["things"]:
+        return None
+    return replace(link, solved_by=None)
+
+
+def once_solved(card: dict, board: Board) -> When:
+    """The share of the turns a Case is out, by own turn, on which it came on an earlier
+    one: it is solved at an end step (CR 720.3a), so never on the turn it comes."""
+    out: dict[int, float] = {}
+    later: dict[int, float] = {}
+    for arrived, weights in arrival_profiles(
+        printed_value(card), board, stays_as(card)
+    ):
+        for turn, weight in weights:
+            out[turn] = out.get(turn, 0.0) + weight
+            if turn > arrived:
+                later[turn] = later.get(turn, 0.0) + weight
+    return lambda turn: later.get(turn, 0.0) / out[turn] if out.get(turn) else 0.0
+
+
+def if_solved(read: Part, link: BoostLink) -> Part:
+    """``read``, a solved ability's as if its Case were solved, times the one condition
+    value once for each thing that solves it (row :data:`SOLVED_ROW`)."""
+    row = qp.row(SOLVED_ROW)
+    what = link.solved_by[0] if link.solved_by else ""
+    for _thing in range(row["things"].get(what, 1)):
+        read = qp.quick(read, row)
+    return read
 
 
 def unsized_word(link: BoostLink, card: dict) -> str:
@@ -2349,6 +2388,65 @@ def _part_of_them(
     if read is None or not (read.value or read.life):
         return None
     return qp.marked(read, qp.row(PART_ROW))
+
+
+def _after_the_other_arm(link: BoostLink) -> bool:
+    """A placement by one arm of a repeated ability's "if ... otherwise", which its
+    other arm opens: "If this creature is suspected, put a +1/+1 counter on it.
+    Otherwise, suspect it"."""
+    return (
+        link.delivery == "activated"
+        and link.repeatable
+        and link.condition == "SourceMatchesFilter"
+        and any(arm.kind == "otherwise" for arm in link.branch)
+    )
+
+
+def _used_before(link: BoostLink, card: dict, board: Board) -> When:
+    """The share of the card's turns out on which the ability has been used on an
+    earlier one: its uses before that turn, a copy that came, at most one."""
+    uses, _once = _profile(link, card, board, [])
+    came = sum(share for _turn, share in arrival_rows(card, board))
+    return lambda turn: min(1.0, sum(q for t, q in uses if t < turn) / came)
+
+
+def _on_own_tokens(link: BoostLink, card: dict, board: Board) -> Part | None:
+    """A static on a kind too few decks play, read on the tokens of that kind the card
+    makes itself ("Slivers you control have double strike", on a card that makes
+    Slivers): what each token's body is worth with it, less without (row
+    :data:`OWN_TOKENS_ROW`); ``None`` where it makes none, or the static does more than
+    a fixed boost or keyword."""
+    from mtg_utils._analysis.links.token_bodies import card_token_body_links
+
+    if link.amount not in ("", "fixed") or link.conditional or link.others:
+        return None
+    wanted = {token.removeprefix("Subtype:") for token in link.narrowed}
+    kept = replace(
+        link,
+        narrowed=(),
+        keywords=tuple(sorted(folded_keywords(link) - {bp.HASTE})),
+    )
+    value = 0.0
+    for made in card_token_body_links(card):
+        if not wanted <= set(made.kinds) or made.body.power is None:
+            continue
+        value += body_worth(
+            card,
+            made,
+            board,
+            lambda turn, body=made.body: _on_body(kept, body, turn, stocks=True),
+        )
+    if value <= 0:
+        return None
+    part = Part(
+        ANTHEM,
+        link.unit,
+        link.ability,
+        value=value,
+        status=STATED,
+        marks=tuple(_anthem_marks(link)),
+    )
+    return qp.marked(part, qp.row(OWN_TOKENS_ROW))
 
 
 def _first_of_many(
@@ -3638,6 +3736,9 @@ _NONE_OR_ONE = (
     how_many.ATTACHED_IT,
 )
 ONE_ROW = "R2B.G1"
+#: The row of "whenever this creature attacks, untap target attacking creature".
+ATTACKER_UNTAPPED_ROW = "R2B.untapped.p2"
+ATTACKER_UNTAPPED = "an attacking creature its Equipment or Aura untaps"
 COUNT_AS_ONE = "a counted boost: a count nobody holds, read as none or one"
 #: A count under a condition nobody counts, and a share of them on the one value.
 COUNT_IF_ROW = "R2B.G2"
@@ -3653,6 +3754,17 @@ CURSED_ROW = "R2B.cursed.p1"
 _SMALL_ONE = "Power:LE:2"
 #: The row of reach given to a creature for good.
 REACH_ROW = "R2B.reach.p1"
+
+
+#: The row of a static on the kind of the card's own tokens.
+OWN_TOKENS_ROW = "R2B.G4b.p2"
+OWN_TOKENS = "a static on a kind few decks play: on the card's own tokens of it"
+#: The row of a counter placed by one of the two arms of an "if ... otherwise".
+ARM_ROW = "R2B.G2.p2"
+ONE_ARM = "a placement its ability's other arm opens: from its second use on"
+#: The row of a solved Case's ability.
+SOLVED_ROW = "R2B.G3.p2"
+IF_SOLVED = "a solved Case's ability: at the condition value for what solves it"
 #: The row of a mana price on a trigger, its share of the firings paid.
 PRICED_ROW = "R2B.G9"
 MANA_PRICE = "a mana price on its trigger: paid at the condition value"
@@ -4367,6 +4479,17 @@ def link_boosted(
     one use of a repeating counter on its own body places (:func:`_walk`)."""
     if link.token:
         return _token_part(link, card, board)
+    if (open_case := solved(link)) is not None:
+        there = both(when, once_solved(card, board))
+        read = link_boosted(open_case, card, board, there, many)
+        return if_solved(read, link) if read.value else read
+    if link.untaps_attacker and link.held == ATTACHED and link.verb == _STATIC_VERB:
+        # it attacks and still stands untapped to block: vigilance (CR 702.20b)
+        awake = replace(
+            link, untaps_attacker=False, keywords=(*link.keywords, "vigilance")
+        )
+        read = link_boosted(awake, card, board, when, many)
+        return qp.quick(read, qp.row(ATTACKER_UNTAPPED_ROW)) if read.value else read
     if link.verb in BY_A_CARD and not link.granted:
         return _by_a_card(link, card, board, when)
     if link.on_made is not None:
@@ -4386,6 +4509,9 @@ def link_boosted(
         if read.value:
             return qp.quick(read, qp.row(DOUBLED_ROW))
         return read if read.word in _NOTHING else replace(read, word=DOUBLING)
+    if link.on_its_return:
+        kind = _kind_of_link(link, card)
+        return Part(kind, link.unit, link.ability, word=ON_ITS_RETURN)
     link = x_counters(link, card) or link
     if link.counts.startswith(how_many.MANA_FROM) and link.enters_with:
         return _by_its_own_mana(link, card, board, when)
@@ -4449,6 +4575,10 @@ def link_boosted(
             )
             if read.value:
                 return qp.quick(read, qp.row(ITSELF_ALONE_ROW))
+        if word == THIN and link.held == STATIC:
+            read = _on_own_tokens(link, card, board)
+            if read is not None:
+                return read
         state = _state_share(link, card, board)
         if word == NO_CELL and state is not None:
             read = link_boosted(
@@ -4527,6 +4657,13 @@ def link_boosted(
         got = qp.reread(qp.BOOST, word, link, recompute)
         if got is not None:
             return replace(got, word=CONDITIONAL_HASTE) if cut else got
+        if word == CONDITIONAL and _after_the_other_arm(link):
+            free = answered(link)
+            read = link_boosted(
+                free, card, board, both(when, _used_before(free, card, board))
+            )
+            if read.value:
+                return qp.quick(read, qp.row(ARM_ROW))
         return Part(
             kind,
             link.unit,

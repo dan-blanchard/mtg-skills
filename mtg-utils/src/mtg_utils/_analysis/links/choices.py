@@ -247,8 +247,10 @@ def _either_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
                 if tag_of(e) == "SetTapState"
             )
             tapping = len(effects) == len(states) and states == ["Tap", "Untap"]
-            # "create a Food token or a Treasure token" (Ant-Man's Army)
-            tokens = len(effects) > 1 and all(tag_of(e) == "Token" for e in effects)
+            # "create a Food token or a Treasure token" (Ant-Man's Army); a fabricate's
+            # +1/+1 counters or Servos (CR 702.123a)
+            kinds = {tag_of(e) for e in effects}
+            tokens = len(effects) > 1 and kinds in ({"Token"}, {"Token", "PutCounter"})
             if not (tapping or tokens):
                 continue
             for at, effect in enumerate(effects):

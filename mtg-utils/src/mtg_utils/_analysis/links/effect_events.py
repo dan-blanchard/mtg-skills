@@ -48,6 +48,7 @@ from mtg_utils._analysis.links.boosts import (
     _unit_asks,
     _with_use_facts,
     in_delayed_trigger,
+    later_event_row,
 )
 from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.deaths import (
@@ -241,6 +242,11 @@ class EffectEventLink:
     unpriced: tuple[str, ...] = ()
     step: str = ""
     turns: str = ""
+    #: The row that counts what its trigger waits for where that is the second, or a
+    #: later one, of its kind in a turn (``boosts.later_event_row``).
+    later_event: str = ""
+    #: That event is any player's ("whenever a player casts their second spell").
+    anyones_event: bool = False
     # ── the unit's own facts (``boosts._unit_facts``, set by name by the shared walk)
     sorcery_speed: bool = False
     once_a_turn: bool = False
@@ -536,6 +542,16 @@ def _as_though_flash(unit: AbilityUnit, node: object) -> bool:
         and bool(unit.effects)
         and unit.effects[0].node is node
         and len(unit.effects) > 1
+    )
+
+
+def _loses_defender(static: object) -> bool:
+    """A creature that loses defender (CR 702.3b): it may attack, as one that "can
+    attack as though it didn't have defender" may."""
+    return any(
+        tag_of(change) == "RemoveKeyword"
+        and str(getattr(change, "keyword", None)) == "Defender"
+        for change in getattr(static, "modifications", None) or ()
     )
 
 
@@ -855,7 +871,7 @@ def _variant(tree: ConceptTree, node: object, side: str) -> str:
             own = "Equipment" in tree.card_subtypes
             triggering = tag_of(getattr(static, "affected", None)) == "TriggeringSource"
             return "yours" if own and triggering else "untap"
-        if word in _RULES_MODES:
+        if word in _RULES_MODES or _loses_defender(static):
             return "rules"
         if word == "StepEndUnspentMana":
             return "spend"
@@ -983,6 +999,9 @@ def _base(tree: ConceptTree, index: int, unit: AbilityUnit) -> EffectEventLink:
         mana_in=paid.mana if paid else 0,
         unit=f"{tree.name}|{index}",
         ability=ability_key(tree, index, unit),
+        later_event=later_event_row(tree, unit) if unit.origin == "trigger" else "",
+        anyones_event=unit.origin == "trigger"
+        and getattr(unit.node, "valid_target", None) in (None, MISSING),
     )
 
 

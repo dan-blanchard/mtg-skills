@@ -2107,9 +2107,12 @@ def _others_search_link(
     if "Battlefield" not in landings:
         return None
     for node, colors in _land_searches(unit):
-        if effect_owner_player_scope(unit.node, node) in YOUR_ACTORS:
-            continue
         searcher = _searcher_whose(tree, unit, node)
+        # "target player searches their library" (Fertilid's Favor): a player you
+        # choose, and you choose yourself
+        picked = searcher == ("either", True)
+        if effect_owner_player_scope(unit.node, node) in YOUR_ACTORS and not picked:
+            continue
         return _node_search_link(tree, unit, way, node, colors, searcher)
     return None
 
