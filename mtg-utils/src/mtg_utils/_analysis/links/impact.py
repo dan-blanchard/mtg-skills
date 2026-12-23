@@ -6745,6 +6745,15 @@ _UNRATED_EVENT_WORDS: tuple[str, ...] = (
 def _unrated_trigger(link: object) -> bool:
     """Whether a link is a trigger on an event the board has no rate for."""
     delivery = str(getattr(link, "delivery", ""))
+    if delivery == "triggered:cast_spell" and getattr(link, "own_moment", False):
+        # "When you cast this spell": it goes off on every cast of the card, so it
+        # is an ability like an enters trigger, added to the card's others. The same
+        # two facts are true of heroic ("Whenever you cast a spell that targets
+        # this creature"), which does NOT go off on every cast of the card: no
+        # figure moves by it today (no such card has a second link in the same
+        # family); the fact that tells them apart is the backlog's heroic entry's
+        # (``deaths._targets_the_card``)
+        return False
     return delivery.startswith("triggered") and any(
         word.startswith(_UNRATED_EVENT_WORDS) for word in getattr(link, "unpriced", ())
     )

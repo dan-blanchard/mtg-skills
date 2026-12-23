@@ -1,5 +1,5 @@
 {
- "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A",
+ "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D",
  "phase": "v0.133.0",
  "rows": [
   {
@@ -131,6 +131,13 @@
    "said": "You may cast spells from the top of your library by removing a counter from a creature you control in addition to paying their other costs.",
    "read": "9fe47c62422420aa49d5ab5038431aeaa6aabf75a2d18cb66f333ab261794bb1",
    "word": "a cast off your library that takes a counter off a creature each time: the counters are uncounted"
+  },
+  {
+   "card": "Retribution of the Ancients",
+   "field": "abilities",
+   "said": "{B}, Remove X +1/+1 counters from among creatures you control: Target creature gets -X/-X until end of turn.",
+   "read": "46f3224b419e0a23f15fbc8e6efa712de20407f845f269036c32ad03e891a406",
+   "word": "counters it may not have"
   }
  ]
 }

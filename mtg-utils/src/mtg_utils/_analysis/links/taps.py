@@ -87,6 +87,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 # ── the verbs and their rules ─────────────────────────────────────────────────────
@@ -316,15 +318,24 @@ def _side(
     return side or "", one
 
 
+def _creatures_named(filt: object, arms: Sequence[object]) -> tuple[str, ...]:
+    """What the creatures a filter names have to be. Of creatures of one kind or
+    another ("red or green creature") the one ``Either:`` token the removal links
+    write, never both kinds at once; of a filter with an arm that names no creature
+    ("artifact or creature") the creature arm's own."""
+    named = [arm for arm in arms if _names_creatures(arm)]
+    if len(named) > 1 and len(named) == len(arms):
+        return _narrowing(filt)
+    return tuple(dict.fromkeys(token for arm in named for token in _narrowing(arm)))
+
+
 def _object_facts(
     tree: ConceptTree, unit: AbilityUnit, obj: object, *, group: bool
 ) -> dict[str, Any]:
     """who / side / one_player / types / creature / narrowed of a filter."""
     arms = or_arms(obj)
     creature_arms = [arm for arm in arms if _names_creatures(arm)]
-    narrowed = tuple(
-        dict.fromkeys(token for arm in creature_arms for token in _narrowing(arm))
-    )
+    narrowed = _creatures_named(obj, arms)
     types = tuple(dict.fromkeys(t for arm in arms for t in filter_core_types(arm)))
     if names_attached_object(obj):
         return {
@@ -520,9 +531,7 @@ def _entering_links(unit: AbilityUnit, base: TapLink) -> list[TapLink]:
                 dict.fromkeys(t for arm in arms for t in filter_core_types(arm))
             ),
             creature=bool(creature_arms),
-            narrowed=tuple(
-                dict.fromkeys(t for arm in creature_arms for t in _narrowing(arm))
-            ),
+            narrowed=_creatures_named(watched, arms),
         )
     ]
 

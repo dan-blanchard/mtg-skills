@@ -667,7 +667,10 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   standing for the turn a copy can first be cast; a copy past own turn 8 reads turn 8's
   held share; a heroic trigger (Triton Cavalry) waits on the battlefield but reads the
   held share measured: its link carries no fact telling it from the card's own cast
-  trigger (a `DeathLink` fact from `deaths._targets_the_card` would). Known wrong: the shared
+  trigger (a `DeathLink` fact from `deaths._targets_the_card` would). A SECOND READER of the
+  same missing fact since `read-tenth-D`: `impact._unrated_trigger` takes a heroic trigger for
+  "when you cast this spell" and would add it to the card's other abilities (56 card-and-family
+  rows over the whole pool; no figure moves today: none has a second link in the same family). Known wrong: the shared
   `deaths._narrowing` drops an `Or` arm's own narrowing (its fix moves 92 cards' links: a
   scored slice; the Or-arm hold, `DeathLink.arms_dropped`, keeps those kinds unsized
   here, a whole link where an arm names no core type: Cryoclasm, Sink into Stupor's
@@ -8251,3 +8254,19 @@ from Open)**
 - **An equipped creature that attacks** (Swordsman, Sharp Scoundrel's connive): phase types the condition (`EquippedBy` on the watched creature), the boost link does
   not carry it, so the counter is read as if any creature of yours asked: HIGH.
 - **Three explore counters read roughly** (from the review): HIGH: an explore on a crafted back (Lodestone Needle // Guidestone Compass, 1.18 points on limited): read as one use as the front arrives; the craft, its mana and its material are not asked (as the family reads any held-back counter of a back face). LOW: 'this or another creature enters' reads the board's entering creatures and not the card's own entering (Captain Kathryn Janeway, 1.09); 'each of X target creatures' reads one (Change of Plans, 0.94). EITHER: a trigger with no rate is one use at the card's arrival (Astrid Peth waits for a Clue or Food sacrificed: the same 2.06 as Merfolk Branchwalker).
+## From slice `read-tenth-D`
+
+- **Counted sizes: a count per copy SEEN is wanted before any reading by the board's count** (spells and enters triggers whose damage or shrink is a count keep "a kill of any size"). PROVISIONAL (one agent's count, not re-derived), per CAST on turns when the user cast only that card, opposing creatures lost beyond the control's: against a plain kill's .91, Triumphant Chomp .97, Cloud of Darkness .94, Gandalf's Sanction .92, Warmaker Gunship .91, Pyretic Rebirth .88, Thunder Salvo and Slash of Light .86, Collision Course .67 (the lowest).
+  All 28 counted or X cards in it: .67 to .98; the average-board reading would have been too low by up to about ten times (Gandalf's Sanction). It does not say what a copy seen is worth: casts per copy seen, against plain kills of the same mana value in the same sets, is the count that would size it. Fixed 2 and 3 damage found no rows (the script's text pattern missed them); 1.0 is carried to activated abilities, which are not in it. The draft and the script: `impact/read-tenth-D/`.
+- **Expel the Unworthy's kicked half and Breya's second target** (dropped): the first errs by about 0; the second is on a boost that reads 0.
+- **Morgul-Knife Wound** (exile unless 2 life is paid): `avoidable` is on 889 of the 5,648 link rows of the played pool (1,940 over the whole pool), so it cannot be the key. Needs the line opened.
+- **Crowd of True Believers, Scientist Supreme**: the population was not read. Needs both lines opened.
+- **Fatal Grudge**, the opponents' sacrifice: still no link and no word. Needs the line opened.
+- **Thorin, "attached this way"** (one card): needs the line opened, or `having` for Equipment.
+- **Vanishing Verse and kin, a colour count on a noncreature** (10 cards carry a `ColorCount` link, Ugin among them): needs a word in `noncreature_impact`.
+- **Split the Party, half of a group**: needs the line opened; its sister River's Rebuke must not move.
+- **Righteous Fury, your own tapped creatures** (5 sweeps name tapped; Split Up, .070% of Brawl's pool, and Righteous Fury itself, .0016%, are the played ones): yours should read near 0 before combat.
+- **Retribution of the Ancients' sisters pay the same price and keep their number** (the review of `read-tenth-D`): Ion Storm (.518 on limited, in the removal row on all three boards; the one in the played pool, a precon, weight 0), Bolrac-Clan Crusher (.195, limited and Brawl), Korozda Gorgon (.141, Brawl): counters removed from your own creatures as the price. G634 names Retribution alone; opening the three is the coordinator's call.
+- **"Partner with" searches read a sure find** (Rory Williams's search for the one card named Amy Pond, .828): older than this slice, seen now because the investigate is added to it.
+
+Opening a line needs a `data/open_lines.json` row with the `read` hash from `reworded_clauses.reading`.
