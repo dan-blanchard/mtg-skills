@@ -73,8 +73,9 @@ def test_a_bound_on_the_power_takes_part_of_the_creatures() -> None:
     assert whole == pytest.approx(0.343, abs=0.002)
     assert small == pytest.approx(0.796 * whole, rel=0.002)
     # 1 - (1 - 0.2734) ** 4 = 0.721, three cards seen beside it: by hand
+    # its price is there on .720 uses a seen copy by hand, 1.397 cards a use: 1.006
     rallier = test_card("Water Tribe Rallier")
-    assert di.cards_gained(rallier, LIMITED) == pytest.approx(1.218, abs=0.002)
+    assert di.cards_gained(rallier, LIMITED) == pytest.approx(1.006, abs=0.002)
 
 
 def test_a_mana_value_cuts_the_spells_of_a_kind_and_never_its_lands() -> None:

@@ -35,14 +35,19 @@ def _kinds(name, board):
         ("Zuran Orb", LAND, 0.796, 1.299),
         # as often as the Food's mana is made; its own token maker pays nothing
         ("Gilded Goose", TOKEN, 0.672, 0.645),
-        # two artifacts a use
-        ("The Gold Saucer", ARTIFACT, 1.195, 1.477),
         ("Fountainport", TOKEN, 0.065, 0.063),
     ],
 )
 def test_a_price_that_is_no_creature_has_its_kind(name, part, limited, brawl):
     for board, want in ((LIMITED, limited), (BRAWL, brawl)):
         assert _kinds(name, board)[part] == pytest.approx(want, abs=0.005)
+
+
+# by hand none: "sacrifice two artifacts" is paid by the Saucer's own Treasures, and
+# that supply is unread, so no use is paid and no artifact is given up
+def test_a_price_the_card_makes_itself_gives_up_no_kind():
+    for board in (LIMITED, BRAWL):
+        assert ARTIFACT not in _kinds("The Gold Saucer", board)
 
 
 # invariant: the mana number already takes the land off what the Druid brings
@@ -60,7 +65,8 @@ def test_a_token_given_up_for_its_own_ability_is_not_given_up_twice():
 
 # invariant: a price of three creatures was read already
 def test_a_price_of_creatures_alone_does_not_move():
-    for board, want in ((LIMITED, 1.973), (BRAWL, 1.800)):
+    # by hand .184 (Brawl .141) uses a seen copy, three creatures a use
+    for board, want in ((LIMITED, 0.553), (BRAWL, 0.424)):
         got = _figures("Akul the Unrepentant", board, CREATURES)[paid.PAID].value
         assert got == pytest.approx(want, abs=0.005)
 

@@ -38,7 +38,7 @@ from mtg_utils._analysis._subtypes import LAND_SUBTYPES, subtype_card_type
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.lanes._shared import sacrificing_side
-from mtg_utils._analysis.links import energy, legacy, terms
+from mtg_utils._analysis.links import at_once, energy, legacy, terms
 from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.outcomes import Branch, GroupKey, other_arm
 
@@ -6625,7 +6625,14 @@ def _makes_named(node: object, named: object) -> int:
         "Controller",
     ):
         return 0
-    words = [w for w in list_field(node, "types") if isinstance(w, str)]
+    if not _token_named(list_field(node, "types"), named):
+        return 0
+    return _fixed_amount(getattr(node, "count", None))
+
+
+def _token_named(types: Iterable[object], named: object) -> bool:
+    """Whether ``named`` (a sacrifice's filter) takes a token of yours of ``types``."""
+    words = [w for w in types if isinstance(w, str)]
     facts = ObjectFacts(
         types=frozenset(w for w in words if w in PERMANENT_TYPES),
         subtypes=frozenset(w for w in words if w not in PERMANENT_TYPES),
@@ -6635,9 +6642,7 @@ def _makes_named(node: object, named: object) -> int:
     token = LoggedObject(
         is_source=False, token=True, controller_side="you", owner_side="you"
     )
-    if filter_admits(named, facts, token) is not True:
-        return 0
-    return _fixed_amount(getattr(node, "count", None))
+    return filter_admits(named, facts, token) is True
 
 
 def _refill_event(tree: ConceptTree, unit: AbilityUnit) -> str | None:
@@ -6830,7 +6835,7 @@ def use_record_facts(
     if found is None:
         msg = f"{tree.name}: an activated ability with no terms record"
         raise LookupError(msg)
-    return legacy.use_facts(
+    facts = legacy.use_facts(
         legacy.DeathRead(
             site=found,
             via=legacy.VIA_USE,
@@ -6838,6 +6843,73 @@ def use_record_facts(
             root=unit.node,
             any_land_type=any_land_type,
         )
+    )
+    return {
+        **facts,
+        "cost_spends": add_spends(facts["cost_spends"], several(tree, unit)),
+    }
+
+
+def several(tree: ConceptTree, unit: AbilityUnit) -> tuple[tuple[str, int], ...]:
+    """What the ability's activation cost needs several of at once
+    (``at_once.spends``), a price the card's own text pays for left to its delay
+    (:func:`own_refill`) or there as the card comes (:func:`_comes_with`)."""
+    return at_once.spends(
+        getattr(unit.node, "cost", None),
+        lambda leaf: own_refill(tree, leaf) or _comes_with(tree, leaf),
+        lambda leaf: _made_beside(tree, unit, leaf),
+    )
+
+
+def _comes_with(tree: ConceptTree, leaf: object) -> bool | None:
+    """Whether the card's own entering makes a sacrifice's whole price, whatever it
+    names ("When Breya enters, create two 1/1 blue Thopter artifact creature tokens",
+    "Sacrifice two artifacts"; a cast from the hand is what the count reads: Feasting
+    Troll King's three Foods); ``None`` where it does not."""
+    each = _fixed_spend(getattr(leaf, "count", 1))
+    if tag_of(leaf) != "Sacrifice" or not each:
+        return None
+    made = sum(
+        max(0, _makes_named(c.node, getattr(leaf, "target", None)))
+        for unit in tree.units
+        if _refill_event(tree, unit) == ""
+        for c in unit.effects
+        if tag_of(getattr(unit.node, "condition", None)) == "WasCast"
+        or not effect_conditional(unit.node, c.node)
+    )
+    return True if made >= each else None
+
+
+def _made_beside(tree: ConceptTree, unit: AbilityUnit, leaf: object) -> bool:
+    """Whether another ability of the card makes the kind a sacrifice names: a token it
+    creates, a Clue it investigates for (CR 701.16a), a token it adds to those created
+    (Peregrin Took). A plain creature is priced by the creatures you have."""
+    named = getattr(leaf, "target", None)
+    if tag_of(leaf) != "Sacrifice" or plain_creatures(named):
+        return False
+    return any(
+        _makes_named(c.node, named) != 0
+        or (
+            tag_of(c.node) == "Investigate"
+            and _token_named(("Artifact", "Clue"), named)
+        )
+        for other in tree.units
+        if other is not unit
+        for c in other.effects
+    ) or any(
+        _token_named(
+            (*list_field(added, "core_types"), *list_field(added, "subtypes")), named
+        )
+        for other in tree.units
+        if other is not unit and other.origin == "replacement"
+        for added in (
+            getattr(
+                getattr(other.node, "additional_token_spec", None),
+                "characteristics",
+                None,
+            ),
+        )
+        if added is not None
     )
 
 

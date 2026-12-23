@@ -55,6 +55,7 @@ from mtg_utils._analysis.links.deaths import (
     keyword_trigger_sick,
     leave_links,
     plain_creatures,
+    several,
     unit_delivery,
     untapped_by,
 )
@@ -2841,7 +2842,9 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit, gate: str) -> dict[str, ob
             x=paid.x,
             attacked=paid.attacked,
             sacrifices=creatures_sacrificed(cost),
-            spends=cost_spends(cost, any_land_type=True),
+            spends=add_spends(
+                cost_spends(cost, any_land_type=True), several(tree, unit)
+            ),
             counter_uses=counter_uses(tree, unit),
             untapped_by=untapped_by(tree, unit),
             enters_tapped=enters_tapped_itself(tree),

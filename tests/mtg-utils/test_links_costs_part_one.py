@@ -240,7 +240,8 @@ def test_item_2_an_optional_creature_cost_on_any_unit(name, value, hand, board):
         (
             "Aang's Iceberg",
             "gained",
-            (0.3827, 0.3194, 0.3408),  # repinned: hold's level (slice H)
+            # by hand .742 (Brawl .614) uses a seen copy, about .475 cards a use
+            (0.3526, 0.2914, 0.3190),  # repinned: its price at once
         ),  # repinned: Brawl length 8.225 (slice L)
         # Flame-Kin War Scout: "When another creature enters, sacrifice this
         # creature. If you do, this creature deals 4 damage to that creature."

@@ -174,7 +174,7 @@ def _mean(spread: Iterable[tuple[int, float]]) -> float:
     return sum(n * share for n, share in spread)
 
 
-def _both(a: Spread, b: Spread) -> Spread:
+def both(a: Spread, b: Spread) -> Spread:
     """The spread of the sum of two counts, read apart."""
     out: dict[int, float] = {}
     for n, share in a:
@@ -235,10 +235,10 @@ def count_spread(count: str, board: Board, turn: int, card: dict) -> Spread:
     if count == EVERY_CREATURE:
         found = count_spread(CREATURES, board, turn, card)
         for _ in range(board.players("theirs")):
-            found = _both(found, _creatures("theirs", board, turn))
+            found = both(found, _creatures("theirs", board, turn))
         return found
     if count == HELPERS:
-        return _both(
+        return both(
             *(
                 count_spread(name, board, turn, card)
                 for name in (CREATURES, NONLAND_ARTIFACTS)
@@ -427,7 +427,7 @@ def _arrival(cuts: tuple[Cut, ...], card: dict, board: Board) -> AsCast:
         spread: Spread = ((0, 1.0),)
         for cut in cuts:
             each = count_spread(cut.count, board, turn, card)
-            spread = _both(spread, tuple((n * cut.unit, share) for n, share in each))
+            spread = both(spread, tuple((n * cut.unit, share) for n, share in each))
         off.append(spread)
     way = split_id(str(card.get("oracle_id") or ""))[1]
     paid = paid_shares(card, board) if way else ()

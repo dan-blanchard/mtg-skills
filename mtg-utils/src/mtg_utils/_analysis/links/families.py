@@ -88,7 +88,7 @@ from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import ambush_impact as am
 from mtg_utils._analysis.links import animated as an
-from mtg_utils._analysis.links import answers, deaths, energy
+from mtg_utils._analysis.links import answers, at_once, deaths, energy
 from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import arriving_bodies as arb
 from mtg_utils._analysis.links import back_face as bf
@@ -3161,7 +3161,11 @@ def link_rows(
                         if fam.note is not None:
                             row["inputs"] = fam.note(card, counted[i], board)
                     else:
-                        row.update(state="unsized", why=own or _unpaid(link) or "0")
+                        # what an effect's price reads nothing for goes first
+                        asked = at_once.unread(link, board)
+                        if row["role"] == "cost" or not asked:
+                            asked = own or _unpaid(link) or "0"
+                        row.update(state="unsized", why=asked)
                     if fam.status is not None and noted:
                         got_status = [fam.status(n, counted[i], board) for n in noted]
                         row["input"] = max(
@@ -3170,6 +3174,8 @@ def link_rows(
                         row["input"] = on_its_turn(row["input"], board)
                     if value and _one_event(card, link):
                         row["input"], row["once"] = QUICK, energy.ONE_EVENT
+                    elif value and at_once.narrower(link):
+                        row["input"], row["once"] = QUICK, at_once.NARROWER_KIND
             if getattr(link, "alongside", False):
                 row["alongside"] = True
             if fam.folds is not None and (held := fam.folds(link)):

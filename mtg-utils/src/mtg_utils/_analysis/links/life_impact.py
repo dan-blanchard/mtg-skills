@@ -81,6 +81,7 @@ from typing import Any, NamedTuple
 
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links import at_once
 from mtg_utils._analysis.links.bodies import BodyLink, body_links, token_makers
 from mtg_utils._analysis.links.deaths import (
     EXERTED,
@@ -474,12 +475,14 @@ def uses(
     the turn it leaves (``impact.leave_turns``); a Saga's chapter on its
     chapter's turn (``impact.at_chapter``)."""
     if link.back_face:
-        return transformed_once(mana_value, board, link.loyalty_wait, link.loyalty)
+        once = transformed_once(mana_value, board, link.loyalty_wait, link.loyalty)
+        return at_once.on_turns(link, board, once)
     if on_its_leaving(link, stays):
         token = link.delivery.startswith("granted:")
-        return leave_turns(
+        gone = leave_turns(
             mana_value, board, "creature" if token else stays, token=token
         )
+        return at_once.on_turns(link, board, gone)
     repeatable = link.repeatable and not held_back(link, board)
     start = mana_value if link.hosted is None else max(mana_value, link.hosted)
     activated = link.delivery in ("activated", "loyalty")

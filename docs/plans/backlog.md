@@ -7911,9 +7911,17 @@ from Open)**
   one-turn boost, "paid at the ability's own rate: no number counts how often it is paid": outlets paid with a
   permanent at a step or an event (Gut, True Soul Zealot; Scavenger's Talent; Brood Astronomer; Cacophony Scamp;
   Daretti) and kin. A priced return's share (`data/returns.json` `trigger_paid`) is an upper end.
-- **A waterbend cost is unread: BEFORE THE REFIT** (the review of `back-lines`; the slice `given-up`): Avatar Kuruk's "Exhaust, Waterbend {20}: take
-  an extra turn" reads 0.406 extra turns a seen copy: its cost is mana your untapped artifacts and creatures may pay, like convoke's cut: read it so,
-  or unsize the line.
+- **Prices of several, what is left (slice use-costs, 2026-12-22).** (1) `own-supply`: a price the card's own other ability
+  makes reads nothing (`at_once.OWN_MAKING`; Sai, Samwise Gamgee, Peregrin Took, both Magdas, The Gold Saucer): read the
+  card's own making as its supply at its trigger's rate. Easy first: Tamiyo's Journal (a Clue each upkeep, three upkeeps a
+  use). Teysa, Preston and Sekki make their own kind in a way the test misses and read the board's count (HIGH). An
+  ARTIFACT that asks for artifacts is not counted as one of them (Time Sieve, Kuldotha Forgemaster; unplayed, LOW).
+  Also not held to the price: a one-turn boost by an ability (Ruthless Waterbender) and a card that puts itself back
+  (`arriving_bodies.returns`: Sekki reads .995 on limited, 0 on Brawl); no played card is wrong by either.
+  (2) A tap of several artifacts or tokens
+  ("Tap two untapped artifacts": Sunshot Militia, Adaptive Gemguard) counts once with its word. (3) A waterbend counts once: the
+  measured use rate on helped mana. (4) Blood, tokens and enchantments have no count by number. (5) An additional cost of a spell
+  and a trigger's price of several (Izoni's kin) are read as paid.
 - **"Can't be countered" on a two-faced card reads the front alone** (Howlpack Piper 0.080, 0.138 whole; one card, 0.003% of limited's play; LOW): a
   countered spell loses its back too.
 - **Creatures put into play still owed a body: BEFORE THE REFIT** (the slice `arriving-bodies`, its amendment "a creature put into play has a body"):
@@ -7964,8 +7972,7 @@ from Open)**
   by an unread count or the opponent's state (0.13); a counter used from the battlefield
   (0.06: Diversion Unit); ambush beside a counter, a ward or a counted kill (0.13); monstrosity, awaken,
   dash (0.11); one colour's share of the opponents' casts, uncounted (Flashfreeze).
-- **Payments still unread (slice paid-uses, 2026-12-22).** `links/paid.py` holds a payment to the uses of what it buys. Left: (3) counters, tokens, arrivals, effect events and graveyard moves hand over no uses (`Family.used`), so their payments keep the ability's own rate; (4) a dozen effects are counted MORE often than their price can be paid (Warren Soultrader's Treasures 2.27 against 0.776 creatures; Mount Doom, Mortarpod, back faces drawn on once): the effect's own number does not read the supply it spends. (5) slug `use-costs`, before the refit, SCORED: a price of several CREATURES, TOKENS, ARTIFACTS or PERMANENTS, and WATERBEND. Waterbend {N} reads as free on every activated ability (your untapped artifacts and creatures may pay it). A price of several is not asked whether that many are there at once: an ability whose price is several creatures is used 1.4 to 3.3 times too often on limited (Akul the Unrepentant: the supply over the whole game divided by three is not three at once), and a mixed price reads a board with ONE artifact as all of them (Bolas's Citadel: 3.0 artifacts a use; also Mondrak, Glory Dominus, Scavenger's Talent, Izoni, Thousand-Eyed). Not to reach the refit: Glass-Cast Heart (10.47 tokens; about 0 by hand), Shilgengar, Sire of Famine (4.38), Magda, Brazen Outlaw (4.36), Samwise Gamgee and Magda, the Hoardmaster (2.61). (6) the refit's export must hold `yours: paid token` apart from permanents paid, and its row for `yours: paid land` must take artifact, enchantment and token too.
-- **Payments still unread (slice paid-uses, 2026-12-22).** `links/paid.py` holds a payment to the uses of what it buys. Left: (3) counters, tokens, arrivals, effect events and graveyard moves hand over no uses (`Family.used`), so their payments keep the ability's own rate; (4) a dozen effects are counted MORE often than their price can be paid (Warren Soultrader's Treasures 2.27 against 0.776 creatures; Mount Doom, Mortarpod, back faces drawn on once): the effect's own number does not read the supply it spends. (5) slug `use-costs`, before the refit, SCORED: WATERBEND {N} reads as free on every activated ability (your untapped artifacts and creatures may pay it); an ability whose price is several creatures is used 1.4 to 3.3 times too often on limited (Akul the Unrepentant: the supply over the whole game divided by three is not three at once). (6) the refit's export must hold `yours: paid token` apart from permanents paid, and its row for `yours: paid land` must take artifact, enchantment and token too.
+- **Payments still unread (slice paid-uses, 2026-12-22).** `links/paid.py` holds a payment to the uses of what it buys. Left: (1) counters, tokens, arrivals, effect events and graveyard moves hand over no uses (`Family.used`), so their payments keep the ability's own rate; (2) a dozen effects are counted MORE often than their price can be paid (Warren Soultrader's Treasures 2.27 against 0.776 creatures; Mount Doom, Mortarpod, back faces drawn on once): the effect's own number does not read the supply it spends. (3) the refit's export must hold `yours: paid token` apart from permanents paid, and its row for `yours: paid land` must take artifact, enchantment and token too.
 
 ### From batch CT's second part (2026-12-22)
 
@@ -8006,7 +8013,6 @@ from Open)**
   Kitesail Larcenist (no link); plays from a graveyard (one card a copy of what: undefined); blinks of
   itself; the chance a named copy is left (Magitek Infantry, Say Its Name); casts of creature cards
   from a graveyard. Skaab Ruinator's and Hogaak's own additional costs are not read by their return.
-- **Payments still unread (slice paid-uses, 2026-12-22).** `links/paid.py` holds a payment to the uses of what it buys. Left: (1) a land or a noncreature artifact or enchantment given up as a price has no figure at all (Springbloom Druid, Zuran Orb), so the refit's "permanents you pay" sees creatures alone; (2) "pay N life" reads the ability's own rate; (3) counters, tokens, arrivals, effect events and graveyard moves hand over no uses (`Family.used`), so their payments keep the ability's own rate; (4) a dozen effects are counted MORE often than their price can be paid (Warren Soultrader's Treasures 2.27 against 0.776 creatures; Mount Doom, Mortarpod, back faces drawn on once): the effect's own number does not read the supply it spends.
 - **Counts and conditions still unread (slice `counts-tail`, 2026-12-22; limited's play).** A count of counters on
   the card's own body read by level can pass the same counters always placed (Rubblebelt Raiders 1.64 against
   1.35: `boost_impact.by_level` adds levels each cut short on its own turns; HIGH, unmended, and other counted

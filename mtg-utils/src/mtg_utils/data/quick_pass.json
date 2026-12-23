@@ -2571,6 +2571,22 @@
    "why": "an exile until the card leaves that gives the card back to its owner's hand (Fear of Abduction: 'put each card exiled with it into its owner's hand'): the creature is away the share counted for the host's kind, where the creature came back to the battlefield; low: the turn and the mana a second cast costs the opponent are unread",
    "decision": "G610 (C); 74, 75",
    "example": "Fear of Abduction"
+  },
+  {
+   "id": "AO.1",
+   "word": "at_once.NARROWER_KIND",
+   "formula": "a price of several of a narrower kind",
+   "family": "leave",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "rule": "the wider kind's count by own turn (your creatures, your artifacts)"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "decision": "decisions 74, 75; G611 (C); slice use-costs",
+   "why": "an activation cost that sacrifices two or more of a kind no file counts (three Rats, two Eldrazi, three white creatures): held to all your creatures (or artifacts), of which the kind is a part: a bound, never above it",
+   "example": "Eldrazi Ravager"
   }
  ]
 }

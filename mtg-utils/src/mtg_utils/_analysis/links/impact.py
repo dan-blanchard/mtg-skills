@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple, Protocol
 
 from mtg_utils._analysis.card_reads import PART, whole
 from mtg_utils._analysis.costs import X_COST_VALUE
-from mtg_utils._analysis.links import energy, spreads
+from mtg_utils._analysis.links import at_once, energy, spreads
 from mtg_utils._analysis.links.bodies import (
     BodyLink,
     body_arms_read,
@@ -4203,6 +4203,21 @@ def paced(
     measured spread of creature counts by turn where a share depends on it."""
     if link.counter_uses is not None:
         count = min(count, counter_bound(link.counter_uses, mana_value, board, stays))
+    if any(kind.startswith(at_once.AT_ONCE) for kind, _each in link.spends):
+        # a price of several, held to the turns they are all there at once
+        wait = 1 if not repeatable and getattr(link, "sick", False) else 0
+        count = min(
+            count,
+            at_once.most(
+                link,
+                board,
+                arrival_profiles(start, board, stays, wait),
+                mana_value=mana_value,
+                stays=stays,
+                repeatable=repeatable,
+                profile=profile,
+            ),
+        )
     if not repeatable:
         return count
     count *= _share(link, board, profile)

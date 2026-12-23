@@ -1,0 +1,187 @@
+"""A use needs its price at once (ADR-0070's amendment "a use needs its price at once"):
+hand figures of ``impact/use-costs/hand.py``, from the pinned counts by own turn."""
+
+from __future__ import annotations
+
+import ast
+import inspect
+from dataclasses import replace
+from itertools import pairwise
+
+import pytest
+
+from mtg_utils._analysis.links import at_once, life_impact
+from mtg_utils._analysis.links import deaths as dl
+from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links.life import card_life_links
+from mtg_utils.testkit import test_card
+
+
+def _figures(name: str, family: str, board: im.Board, side: str | None = None) -> float:
+    """The family's figure over the card's links whose cost needs several at once, or
+    over all of them where none does."""
+    fam, card = fm.by_name(family), test_card(name)
+    side = side or fam.sides[0]
+    links = [k for k in fam.counted(card, side) if fam.role(k) != "cost"]
+    asked = [k for k in links if any("at once" in s for s, _n in k.spends)]
+    got = (fam.value(card, k, side, board, lambda _s: None) for k in asked or links)
+    return sum(v or 0.0 for v in got)
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "board", "low", "high"),
+    [
+        # three OTHERS beside Akul: .27 of the boards with Akul on turn 6; at most .196
+        # uses a seen copy, each worth 9.4 points (Brawl .148)
+        ("Akul the Unrepentant", "enters", im.LIMITED, 0.8, 1.85),
+        ("Akul the Unrepentant", "enters", im.BRAWL, 0.7, 1.42),
+        # waterbend {5}: once, by the turn lands and helpers reach five (by hand
+        # .67 to .70 uses, Brawl .67 to .68)
+        ("Watery Grasp", "leave", im.LIMITED, 0.61, 0.67),
+        ("Watery Grasp", "leave", im.BRAWL, 0.59, 0.65),
+        # waterbend {6}, Katara herself one of the helpers (by hand .59 to .62
+        # uses, Brawl .52 to .53; .95 delivered)
+        ("Katara, Bending Prodigy", "draw", im.LIMITED, 0.51, 0.57),
+        ("Katara, Bending Prodigy", "draw", im.BRAWL, 0.47, 0.53),
+    ],
+)
+def test_a_price_is_paid_on_the_turns_it_is_there(name, family, board, low, high):
+    assert low < _figures(name, family, board) < high
+
+
+@pytest.mark.parametrize("board", [im.LIMITED, im.BRAWL])
+@pytest.mark.parametrize(
+    ("name", "family"),
+    [("Glass-Cast Heart", "life"), ("Magda, Brazen Outlaw", "enters")],
+)
+def test_thirteen_blood_or_five_treasures_are_never_there(name, family, board):
+    assert _figures(name, family, board) < 0.005
+
+
+def _links(name: str, family: str, board: im.Board) -> list[dict]:
+    """The card row's links of one family that are no cost."""
+    return [
+        k
+        for unit in fm.card_row(test_card(name), board)["units"]
+        for k in unit["links"]
+        if k["family"] == family and k["role"] != "cost"
+    ]
+
+
+@pytest.mark.parametrize("board", [im.LIMITED, im.BRAWL])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Sai, Master Thopterist",
+        "The Gold Saucer",
+        "Samwise Gamgee",
+        "Peregrin Took",
+    ],
+)
+def test_a_kind_the_card_makes_itself_reads_nothing_with_its_word(name, board):
+    """By hand 0: the Thopters, Treasures and Foods the price asks for are the card's
+    own making, and the average deck's count is a figure for something else."""
+    got = [k for k in _links(name, "draw", board) if k["why"] == at_once.OWN_MAKING]
+    assert got
+    assert all(k["value"] == 0 for k in got)
+
+
+@pytest.mark.parametrize("board", [im.LIMITED, im.BRAWL])
+def test_a_price_no_file_counts_reads_nothing_with_its_word(board):
+    """ "Sacrifice four tokens" (Dutiful Griffin): no file counts tokens."""
+    (got,) = _links("Dutiful Griffin", "draw", board)
+    assert (got["value"], got["why"]) == (0, at_once.NO_COUNT)
+
+
+def test_a_return_from_the_graveyard_is_held_to_its_turn():
+    """Eldrazi Ravager's "Sacrifice two Eldrazi: return this card from your graveyard",
+    held to all your creatures (the quick pass, high); .251 without the price."""
+    (got,) = (
+        k
+        for k in _links("Eldrazi Ravager", "draw", im.LIMITED)
+        if k["input"] == "quick pass"
+    )
+    assert got["value"] == pytest.approx(0.203, abs=0.002)
+
+
+@pytest.mark.parametrize("board", [im.LIMITED, im.BRAWL])
+def test_a_back_faces_price_of_twenty_is_small_and_still_sized(board):
+    """Avatar Kuruk's "Exhaust -- Waterbend {20}: Take an extra turn" """
+    (got,) = _links("Avatar Kuruk", "effect_events", board)
+    assert got["state"] == "sized"
+    assert 0 < got["value"] < 0.02
+
+
+def test_the_mana_of_a_price_of_two_creatures():
+    """Priest of Forgotten Gods, "Sacrifice two other creatures": .250 without it."""
+    (got,) = _links("Priest of Forgotten Gods", "mana", im.LIMITED)
+    assert got["value"] == pytest.approx(0.185, abs=0.002)
+
+
+def test_a_card_that_brings_its_whole_price_keeps_its_figure():
+    """Breya's two Thopters pay her "Sacrifice two artifacts" as she enters."""
+    got = [
+        k["value"]
+        for k in _links("Breya, Etherium Shaper", "leave", im.LIMITED)
+        if k["side"] == "theirs" and k["state"] == "sized"
+    ]
+    assert got == [pytest.approx(0.365, abs=0.002)]
+
+
+def test_a_back_faces_life_use_is_held_to_its_price():
+    """Mechanics only: no card has a back face whose life use asks for several, so
+    the price is set on Accursed Witch's back-face link."""
+    card = test_card("Accursed Witch // Infectious Curse")
+    link = next(k for k in card_life_links(card) if k.back_face)
+    priced = replace(link, spends=(("at once:Artifact", 2),))
+    free = sum(q for _t, q in life_impact.uses(link, 4, im.LIMITED))
+    held = sum(q for _t, q in life_impact.uses(priced, 4, im.LIMITED))
+    assert 0 < held < free / 2
+
+
+# invariant: a price of ONE permanent is no price of several
+@pytest.mark.parametrize(
+    ("name", "family", "side", "value"),
+    [("Viscera Seer", "draw", None, 0.275), ("Attrition", "leave", "theirs", 0.784)],
+)
+def test_a_price_of_one_stays(name, family, side, value):
+    assert _figures(name, family, im.LIMITED, side) == pytest.approx(value, abs=6e-4)
+
+
+@pytest.mark.parametrize("repeatable", [True, False])
+@pytest.mark.parametrize("kind", ["Creature:others", "Artifact", "waterbend"])
+def test_a_dearer_price_is_never_paid_oftener(kind, repeatable):
+    card = test_card("Akul the Unrepentant")
+    link = next(k for k in dl.card_leave_links(card, 1.0) if k.role == "cost")
+    turns = im.use_turns("activated", 4, im.LIMITED, repeatable=True, stays="creature")
+
+    def paid(n: int) -> float:
+        spends = ((f"at once:{kind}", n),) if n else ()
+        one = replace(link, sacrifices=0, spends=spends, counter_uses=None)
+        return im.paced(
+            sum(q for _t, q in turns),
+            one,
+            4,
+            im.LIMITED,
+            repeatable=repeatable,
+            start=4,
+            stays="creature",
+            profile=turns,
+        )
+
+    got = [paid(n) for n in range(9)]
+    assert got[0] == pytest.approx(sum(q for _t, q in turns))  # nothing asked is free
+    assert all(a >= b for a, b in pairwise(got))
+    assert got[8] < got[2]
+
+
+def test_the_code_holds_no_input_number_of_its_own():
+    numbers = {
+        node.value
+        for node in ast.walk(ast.parse(inspect.getsource(at_once)))
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, (int, float))
+        and not isinstance(node.value, bool)
+    }
+    assert numbers <= {0, 1}

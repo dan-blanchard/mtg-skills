@@ -536,20 +536,22 @@ def test_an_activation_costs_creatures_are_capped_by_supply(monkeypatch):
     slice 5"): "Sacrifice two creatures: Create a 3/1 red Beast creature token
     named Carnivore." (Tooth and Claw). The cap binds on no measured board,
     so the on-curve Commander board with two creatures of yours and none
-    arriving (``your_creatures`` 2, ``arrivals`` 0) pays for one use: one
-    Carnivore. Mutation-proof: without the cap the test board reads more than
+    arriving (``your_creatures`` 2, ``arrivals`` 0) pays for one use at most: less
+    where its spread of counts has no two. Mutation-proof: without the cap the test board reads more than
     one (1.7553)."""
     card = test_card("Tooth and Claw")
     (link,) = bodies.card_body_links(card)
     assert (link.sacrifices, link.repeatable, link.unpriced) == (2, True, ())
+    # the review's figure .561: a use when two of yours are there, one Carnivore
     assert (
-        0.8989 < impact.bodies(card, impact.COMMANDER) < 0.9020
-    )  # repinned: hold's level (slice H)
+        0.5590 < impact.bodies(card, impact.COMMANDER) < 0.5630
+    )  # repinned: two at once
     two = dataclasses.replace(
         impact.on_curve(impact.COMMANDER), your_creatures=2.0, arrivals=0.0
     )
     capped = impact.bodies(card, two)
-    assert capped == pytest.approx(1.0)
+    # the review's figure .959: the share of this board's spread that holds two
+    assert capped == pytest.approx(0.959, abs=1e-3)
     monkeypatch.setattr(impact, "paced", lambda count, *_a, **_k: count)
     uncapped = impact.bodies(card, two)
     assert uncapped > 1.5
@@ -662,7 +664,8 @@ def test_the_measured_shares_of_a_carrier_and_others_to_tap(name, unread, before
         # "{2}{R}, Sacrifice two Goblins: Create three 1/1 red Goblin creature
         # tokens." (Goblin Warrens): a sacrifice naming a type, every use at
         # the use-rate table, not one use (2.6073)
-        ("Goblin Warrens", 2.5874),  # repinned: hold's level (slice H)
+        # the review's figure: each use needs two creatures of yours on the board
+        ("Goblin Warrens", 1.7074),  # repinned: its price at once
         # "{B}, Exile two creature cards from your graveyard: Create a 1/1
         # black Skeleton creature token. (...)" (Drudge Spell): a card of a
         # kind exiled from a graveyard, every use, not one use (0.8773)

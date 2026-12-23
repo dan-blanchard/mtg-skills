@@ -43,10 +43,11 @@ def test_a_permanent_given_up_is_paid_once_a_use(name, limited, brawl):
 @pytest.mark.parametrize(
     ("name", "creatures", "want"),
     [
-        # three other creatures a use, at 0.658 uses (held to the creatures you have)
-        ("Akul the Unrepentant", 3, 1.974),
-        # two a use
-        ("Whisper, Blood Liturgist", 2, 0.694),
+        # three other creatures a use (held to the boards that have them)
+        # by hand .184 uses x 3
+        ("Akul the Unrepentant", 3, 0.553),
+        # two a use: by hand .289 uses x 2
+        ("Whisper, Blood Liturgist", 2, 0.579),
     ],
 )
 def test_a_price_of_n_creatures_is_n_creatures(name, creatures, want):

@@ -34,9 +34,10 @@ import math
 
 import pytest
 
-from mtg_utils._analysis.links import labels
+from mtg_utils._analysis.links import at_once, labels
 from mtg_utils._analysis.links.deaths import EXERTED, _refill_event, card_leave_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
+from mtg_utils._analysis.links.families import card_row
 from mtg_utils._analysis.links.impact import (
     BOARDS,
     bodies,
@@ -422,9 +423,15 @@ def test_item_1_a_card_type_sacrificed_is_no_refill():
     Kiran Nalaar) carries no refill; "Sacrifice a Goblin" (Siege-Gang
     Commander) does."""
     sai = test_card("Sai, Master Thopterist")
-    assert cards_gained(sai, COMMANDER) == pytest.approx(
-        0.5079, abs=5e-4
-    )  # repinned: hold's level (slice H)
+    # by hand 0: its two artifacts are its own Thopters, whose supply is unread
+    assert cards_gained(sai, COMMANDER) == 0
+    (draw,) = (
+        k
+        for unit in card_row(sai, COMMANDER)["units"]
+        for k in unit["links"]
+        if k["family"] == "draw"
+    )
+    assert draw["why"] == at_once.OWN_MAKING
     pia = card_leave_links(test_card("Pia and Kiran Nalaar"))
     assert all(k.counter_uses is None for k in pia if k.delivery == "activated")
     gang = card_leave_links(test_card("Siege-Gang Commander"))

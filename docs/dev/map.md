@@ -196,6 +196,8 @@ Shared machinery (each the ONE place):
   `protection_impact.link_protected` (:810), its points added in `protected` (:846, `_with_saves`
   :885); the kept creature's worth `protection_impact.kept_worth` (:584); a board's casts by turn
   `impact.cast_turns` (impact.py:3162).
+- A price of several at once, and waterbend: `links/at_once.py` (`spends`, `held`, `most`, `on_turns`), read by `impact.paced`;
+  tests `tests/mtg-utils/test_links_at_once.py`.
 - What an ability gives up of yours, once a use (slice paid-uses): `links/paid.py` (`is_payment`, `bought`, `counted`), read by `families._leave_read` as the part `yours: paid` and by `draw_impact.cards_lost`; how often a family uses a link: `Family.used` / `families.times_used`. A land, token, artifact or enchantment given up (slice given-up): `paid.split` / `paid.given`, the parts `yours: paid <kind>`; life paid: `paid.of_a_life`, read by `life_impact.life_moved(paid=)`.
 - "Can't be countered" (slice P4) `links/uncounterable_impact.py`: `kept(card, board)`,
   `link_value`, `own_figures`, words `WORDS`; data `data/countered_share.json`; dispatched from

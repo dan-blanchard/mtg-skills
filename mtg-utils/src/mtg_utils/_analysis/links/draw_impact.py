@@ -60,9 +60,9 @@ from functools import cache
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links import at_once, having
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import card_kinds as ck
-from mtg_utils._analysis.links import having
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.creature_body import GRAVE, back_is_creature
 from mtg_utils._analysis.links.deaths import EXERTED, wait_skipped_by
@@ -706,14 +706,16 @@ def uses(
     leaving on the turn it leaves (``impact.leave_turns``); a Saga's chapter
     on its chapter's turn (``impact.at_chapter``, the removal number's)."""
     if link.back_face:
-        return transformed_once(mana_value, board, link.loyalty_wait, link.loyalty)
+        once = transformed_once(mana_value, board, link.loyalty_wait, link.loyalty)
+        return at_once.on_turns(link, board, once)
     if on_its_leaving(link, stays):
         # on the card's own leaving; an ability of a permanent that works
         # only from the graveyard, once, when it is there
         token = link.delivery.startswith("granted:")
-        return leave_turns(
+        gone = leave_turns(
             mana_value, board, "creature" if token else stays, token=token
         )
+        return at_once.on_turns(link, board, gone)
     repeatable = link.repeatable and not held_back(link, board)
     start = mana_value if link.hosted is None else max(mana_value, link.hosted)
     activated = link.delivery in ("activated", "loyalty")

@@ -12,6 +12,7 @@ from mtg_utils import testkit
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import arriving_bodies as arb
+from mtg_utils._analysis.links import at_once
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED, returns_input
@@ -239,7 +240,6 @@ def test_an_emblems_put_has_no_body_and_is_learned(card):
     ("card", "why"),
     [
         ("patrol", arb.NOBODY_COUNTS),
-        ("magda", arb.NOBODY_COUNTS),
         ("surprise", arb.MODE_WAITS),
     ],
 )
@@ -254,6 +254,15 @@ def test_a_put_nobody_counted_reads_no_points_and_is_learned(card, why):
     # that waits is not such a put
     learned = ac.MISSING_BODY if card == "surprise" else "put into play"
     assert FAMILY.learned(link, None) == learned
+
+
+def test_a_put_priced_by_the_cards_own_treasures_reads_nothing():
+    """Magda, Brazen Outlaw: "Sacrifice five Treasures" is paid by the Treasures her
+    own ability makes, whose supply is unread (use-costs, ruling (A))."""
+    (link,) = ar.counted_links(EXAMPLES["magda"])
+    got = arb.link_arrived(link, EXAMPLES["magda"], LIMITED)
+    assert (got.events.yours_creature, got.events.presence) == (0, 0)
+    assert at_once.unread(link, LIMITED) == at_once.OWN_MAKING
 
 
 @pytest.mark.parametrize("card", ["forebear", "troll_king", "limit_break", "akul"])
