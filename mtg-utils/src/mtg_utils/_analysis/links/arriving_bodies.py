@@ -180,6 +180,8 @@ def way(link: EnterLink, card: dict) -> str:
         if link.delivery == "activated":
             return CARDS if link.gives_up else PAID
         return TRIGGER
+    if link.names:
+        return ""  # what a printed name names is on no tree
     if link.named_by == "holder":
         front = _front_tree(card)
         return GRANTED if front and front.is_type("Instant") else ARRIVAL
@@ -276,11 +278,12 @@ def returns(
 
 
 def arrives_with(link: EnterLink) -> tuple[int, int]:
-    """(the +1/+1 counters less the -1/-1 ones, the stun counters) the put creature
-    enters with, where the tree fixes their number (CR 122.6)."""
+    """(the +1/+1 counters less the -1/-1 ones, a Role's +1/+1 as one; the stun
+    counters) the put creature enters with, where the tree fixes their number (CR
+    122.6)."""
     held = tuple(zip(link.counters, link.counter_amounts, strict=False))
     return (
-        sum(_SIZED.get(kind, 0) * n for kind, n in held),
+        link.role + sum(_SIZED.get(kind, 0) * n for kind, n in held),
         sum(n for kind, n in held if kind == _STUN),
     )
 

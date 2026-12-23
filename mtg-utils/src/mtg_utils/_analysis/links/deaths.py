@@ -7205,37 +7205,43 @@ def _comes_with(tree: ConceptTree, leaf: object) -> bool | None:
     return True if made >= each else None
 
 
-def _made_beside(tree: ConceptTree, unit: AbilityUnit, leaf: object) -> bool:
-    """Whether another ability of the card makes the kind a sacrifice names: a token it
-    creates, a Clue it investigates for (CR 701.16a), a token it adds to those created
-    (Peregrin Took). A plain creature is priced by the creatures you have."""
+def _made_beside(tree: ConceptTree, unit: AbilityUnit, leaf: object) -> str | None:
+    """How another ability of the card makes the kind a sacrifice names, as
+    ``at_once.maker`` says how often, times how many: a token it creates, a Clue it
+    investigates for (CR 701.16a), a token it adds to those created (Peregrin Took);
+    ``""`` where nobody rates one of them, ``None`` where none does. A plain creature is
+    priced by the creatures you have."""
     named = getattr(leaf, "target", None)
     if tag_of(leaf) != "Sacrifice" or plain_creatures(named):
-        return False
-    return any(
-        _makes_named(c.node, named) != 0
-        or (
-            tag_of(c.node) == "Investigate"
-            and _token_named(("Artifact", "Clue"), named)
-        )
-        for other in tree.units
-        if other is not unit
-        for c in other.effects
-    ) or any(
-        _token_named(
-            (*list_field(added, "core_types"), *list_field(added, "subtypes")), named
-        )
-        for other in tree.units
-        if other is not unit and other.origin == "replacement"
-        for added in (
-            getattr(
-                getattr(other.node, "additional_token_spec", None),
-                "characteristics",
-                None,
-            ),
-        )
-        if added is not None
-    )
+        return None
+    made: list[tuple[AbilityUnit, int]] = []
+    for other in tree.units:
+        if other is unit:
+            continue
+        for c in other.effects:
+            count = _makes_named(c.node, named)
+            clue = tag_of(c.node) == "Investigate" and _token_named(
+                ("Artifact", "Clue"), named
+            )
+            if count != 0 or clue:
+                made.append((other, count or 1))
+        spec = getattr(other.node, "additional_token_spec", None)
+        added = getattr(spec, "characteristics", None)
+        if (
+            other.origin == "replacement"
+            and added is not None
+            and _token_named(
+                (*list_field(added, "core_types"), *list_field(added, "subtypes")),
+                named,
+            )
+        ):
+            made.append((other, 1))
+    if not made:
+        return None
+    rated = [(at_once.maker(other), count) for other, count in made]
+    if not all(how for how, _count in rated):
+        return ""
+    return "+".join(f"{one}x{count}" for how, count in rated for one in how.split("+"))
 
 
 def _link_blockers(link: DeathLink) -> tuple[str, ...]:

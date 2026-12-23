@@ -3522,6 +3522,19 @@ def each_player_keeps(description: str) -> int | None:
     return int(word) if word.isdigit() else _NUMBER_WORDS[word]
 
 
+def namesakes_in_your_graveyard(description: str, name: str) -> int:
+    """How many other copies of the card ``name`` a cost asks from your graveyard ("two
+    other cards named Say Its Name from your graveyard"), 0 for any other text."""
+    m = re.fullmatch(
+        rf"(\w+) other cards? named {re.escape(name.lower())} from your graveyard",
+        description.strip().lower(),
+    )
+    if m is None:
+        return 0
+    word = m.group(1)
+    return int(word) if word.isdigit() else _NUMBER_WORDS.get(word, 0)
+
+
 def another_creature(description: str) -> bool:
     """Whether a parked clause is a bare "a … creature" object phrase."""
     return bool(_ANOTHER_CREATURE_RX.search(description))

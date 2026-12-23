@@ -3275,6 +3275,17 @@ def _land_back(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     )
 
 
+def _cost_exiled_yours(tree: ConceptTree) -> int:
+    """How many permanents of yours the card's additional cost exiles ("As an additional
+    cost to cast this spell, exile a creature you control": Fear of Abduction)."""
+    paid = additional_cost(tree)
+    data = paid.get("data") or {}
+    if paid.get("type") != "Required" or data.get("type") != "Exile":
+        return 0
+    yours = (data.get("filter") or {}).get("controller") == "You"
+    return int(data.get("count") or 0) if yours and not data.get("zone") else 0
+
+
 def _set_aside_owner(read: _Read, at: int) -> str:
     """Whose hand cards an earlier instruction set aside go to (CR 400.3: a
     card goes to its owner's hand): the player whose library, hand or
@@ -3517,6 +3528,12 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
         )
     elif tag_of(target) in _ASIDE_TARGETS:
         whose = _set_aside_owner(read, at)
+        if whose == "theirs" and _cost_exiled_yours(read.tree):
+            # "put each card exiled with it into its owner's hand", what its own cost
+            # exiled among them: yours comes back to you; theirs is the end of the
+            # removal, which the leave family reads
+            whose, amount = "yours", _cost_exiled_yours(read.tree)
+            kind, counts = "fixed", ""
     else:
         whose = _hand_owner(target)
     facts = _base(read, step, "to_hand", tag, ROUTES["to_hand"], whose)

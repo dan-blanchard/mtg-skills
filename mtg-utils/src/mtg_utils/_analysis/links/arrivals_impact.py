@@ -181,6 +181,12 @@ _NAMED = "Named"
 NAMED_COPY = "unsized: a card found by name (nobody counts whether a copy is left)"
 #: Row R2N.G4: another copy of the card itself, found by its name in your library.
 NAMED_ROW = "R2N.G4"
+#: A put of a card by a name that is not its own, by the quick pass's row.
+OTHER_NAME_ROW = "R2N.step.c3"
+#: The card itself, exiled and put back by one ability: with its other face up the other
+#: face's lines carry it; as it was, no card arrives.
+TURNS_OVER = "not counted: the card exiled and back with its other face up"
+BACK_AS_IT_WAS = "unsized: the card exiled and back as it was: no card arrives"
 ITS_DISCARD = "unsized: an opponent's discard of this card (nobody counts it)"
 #: "All" or "any number of" cards from any graveyard: every graveyard's cards,
 #: which the design's B2 gives no reading for (its count is one graveyard's).
@@ -851,6 +857,8 @@ def link_word(link: EnterLink) -> str:
     for a link it sizes: a reanimation or each-player put from a graveyard, a
     one-shot used as its card arrives (slice A1) or a repeating one (slice
     A2) that takes a card the supply holds (not the card a trigger watched)."""
+    if link.own_blink:
+        return TURNS_OVER if link.transformed else BACK_AS_IT_WAS
     if begins_in_play(link):
         return BEGINS
     if returns_its_exile(link):
@@ -1272,6 +1280,18 @@ def _another_copy(link: EnterLink, card: dict, board: Board) -> LinkArrived | No
     return got._replace(events=_put(link, there))
 
 
+def _other_name(link: EnterLink, card: dict, board: Board) -> LinkArrived:
+    """Row R2N.step.c3: a put of a card by a name that is not its own: the link's uses,
+    each name's one card in the deck as seldom as the row says, times the counted chance
+    of a second copy of the card once for each copy its cost exiles from your graveyard.
+    Which card a name names is on no tree: filed as no creature, its body unread."""
+    got = _by_uses(link, card, board, qp.row(OTHER_NAME_ROW))
+    there = link.names * board.second_copy() ** link.namesakes
+    return got._replace(
+        events=_put(replace(link, creature=False), sum(got.events) * there)
+    )
+
+
 def _opening_hand(link: EnterLink, board: Board) -> LinkArrived:
     """The :data:`OPENING_HAND` formula: a card that may begin the game on the
     battlefield (CR 103.6a) does so from the opening hand, which holds the
@@ -1363,6 +1383,9 @@ def quick_reading(link: EnterLink, card: dict, board: Board) -> LinkArrived | No
     if word and link.own_name:
         copy = _another_copy(link, card, board)
         return _as_quick(copy, qp.row(NAMED_ROW)) if copy else None
+    if word and link.names and link.zone_whose == _YOURS:
+        got = _other_name(link, card, board)
+        return _as_quick(got, qp.row(OTHER_NAME_ROW)) if any(got.events) else None
     asked = _supply_word(link) if word == NOT_AT_ARRIVAL else word
     narrow = (
         asked.startswith(NARROWING_UNREAD)

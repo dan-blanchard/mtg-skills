@@ -1563,6 +1563,33 @@ def for_everyone(link: DrawLink) -> bool:
     )
 
 
+#: The draw a promised gift gives the chosen opponent (``draws``' verb).
+_GIFT = "GiftDelivery"
+
+
+def theirs_alone(link: DrawLink) -> bool:
+    """Whether a line has an opponent draw, and you not ("target opponent draws a card":
+    Thought-Knot Seer), by the card's own instruction. A promised gift (CR 702.174e) is
+    not one: whether it is promised is the ways to cast's to say."""
+    return (
+        link.whose == "theirs"
+        and link.verb != _GIFT
+        and link.route == "draw"
+        and bool(link.amount)
+        and not link.delivery.startswith("granted")
+        and _comes(link)
+    )
+
+
+def theirs_drawn(link: DrawLink, card: dict, board: Board) -> float:
+    """The cards an opponent draws by such a line: as often as you would where it named
+    you (row R2D.theirs.c3), a part of its own, never netted."""
+    if not theirs_alone(link):
+        return 0.0
+    got = link_draws(replace(link, whose="yours"), card, board).gained
+    return got * qp.factor(qp.row(THEY_DRAW_ROW))
+
+
 def theirs_gained(
     card: dict, board: Board, *, accepts: Callable[[DrawLink], bool] | None = None
 ) -> float:
@@ -1592,6 +1619,9 @@ def theirs_gained(
     def with_you(link: DrawLink) -> bool:
         return for_everyone(link) and link.whose != "each"
 
+    for link in card_draw_links(card):
+        if (accepts is None or accepts(link)) and theirs_alone(link):
+            total += theirs_drawn(link, card, board)
     if any(accepts is None or accepts(one) for one in card_draw_links(card)):
         # "You and target opponent each draw": the one opponent's half
         total += draw_impact(
@@ -1655,6 +1685,10 @@ TOP_ROW = "R2D.G2.c1"
 ONE_OF_THE_LOOK = "the quick pass's reading of a card exiled from the cards looked at"
 _ELSEWHERE[ONE_OF_THE_LOOK] = QUICK
 ONE_SEEN_ROW = "R2D.G4.c1"
+#: Row R2D.theirs.c3: a line that has an opponent draw, and you not.
+THEY_DRAW = "the quick pass's reading of a line that has an opponent draw"
+_ELSEWHERE[THEY_DRAW] = QUICK
+THEY_DRAW_ROW = "R2D.theirs.c3"
 #: Row SL.1: a search for a kind of card, by what a deck holds of it.
 SOUGHT_TAKE = "the quick pass's reading of a search for a kind of card"
 _ELSEWHERE[SOUGHT_TAKE] = QUICK
@@ -1860,7 +1894,12 @@ def family_links(card: dict) -> list[DrawLink]:
         link
         for link in card_draw_links(card)
         if _comes(link)
-        and (gains_cards(link) or selects_cards(link) or link.route == "discard")
+        and (
+            gains_cards(link)
+            or selects_cards(link)
+            or link.route == "discard"
+            or theirs_alone(link)
+        )
     ]
 
 

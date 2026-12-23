@@ -696,6 +696,9 @@ def _draw_value(
         if di.price_only(card, link, board):
             return 0.0
         return max(lost.theirs, lost.yours)
+    if di.theirs_alone(link):
+        note(di.THEY_DRAW)
+        return di.theirs_drawn(link, card, board)
     got = di.link_draws(link, card, board, note=note)
     return max(abs(got.worth), got.gained)
 
@@ -748,6 +751,9 @@ def _draw_parts(
     """A discard's two parts, the cards an opponent's hand loses and the cards of
     yours given up, each in its own unit; any other link's cards, yours (the
     names :func:`_draw_read` gives them)."""
+    if di.theirs_alone(link):
+        theirs = di.theirs_drawn(link, card, board)
+        return ((DRAW_THEIRS_GAINED, CARDS, theirs),) if theirs else ()
     if link.route != "discard":
         yours = (YOURS, CARDS, _draw_value(card, link, None, board, _no_note))
         theirs = di.theirs_gained(card, board, accepts=lambda other: other == link)
@@ -1867,6 +1873,17 @@ def _effect_events_parts(
     )
 
 
+def _effect_events_used(
+    card: dict, link: EffectEventLink, side: str | None, board: Board
+) -> float | None:
+    """The uses of an effect whose line asks a counted condition ("Max speed — {1},
+    Sacrifice this creature: Copy target spell"): as many as its events, so its price is
+    paid no more often than the condition holds; no other effect's uses are held."""
+    if not link.conditional or link.asks is None or (link.amount or 1) != 1:
+        return None
+    return _effect_events_value(card, link, side, board, lambda _name: None)
+
+
 def _effect_events_value(
     card: dict, link: EffectEventLink, _side: str | None, board: Board, note: Note
 ) -> float:
@@ -1905,6 +1922,18 @@ def _effect_events_read(
     return figs
 
 
+def _they_gain_words(card: dict) -> tuple[str, ...]:
+    """Which rows read the cards your opponents gain: a draw for everyone's, a line's
+    that has them draw alone."""
+    links = di.card_draw_links(card)
+    both = any(di.for_everyone(link) for link in links)
+    alone = any(di.theirs_alone(link) for link in links)
+    words = (di.FOR_EVERYONE,) if both else ()
+    return (
+        (*words, f"quick pass {di.THEY_DRAW_ROW}: {di.THEY_DRAW}") if alone else words
+    )
+
+
 def _draw_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
@@ -1917,7 +1946,7 @@ def _draw_read(
             gained,
             CARDS,
             QUICK if gained else None,
-            (di.FOR_EVERYONE,) if gained else (),
+            _they_gain_words(card) if gained else (),
         ),
         Figure(
             DRAW_THEIRS_LOST,
@@ -2359,7 +2388,11 @@ FAMILIES: tuple[Family, ...] = (
         units=(ARRIVALS, WIN_POINTS),
         label="arrivals",
         # the put creature's own exile at the next end step: its stay is read so long
-        folds=lambda link: ("ChangeZone/Exile",) if link.lasts == "ChangeZone" else (),
+        folds=lambda link: (
+            *(("ChangeZone/Exile",) if link.lasts == "ChangeZone" else ()),
+            # a Role attached to what it puts is in that body's size
+            *(("Token",) if link.role else ()),
+        ),
         built=lambda card, _side: en.card_enter_links(card),
         # every link is counted, each read 0 with its word where the number does not
         # size it (slice A1 sizes one-shot reanimation and each-player puts from a
@@ -2634,6 +2667,7 @@ FAMILIES: tuple[Family, ...] = (
         # an experience counter is your own fuel (N10): priced by what spends it
         worth=lambda _card, link, _side, _board: link.variant == "fuel",
         value=_effect_events_value,
+        used=_effect_events_used,
         parts=_effect_events_parts,
         status=lambda name, _link, _board: name,
         why=ei.zero_word,
@@ -3284,6 +3318,8 @@ def link_rows(
                         row["input"] = on_its_turn(row["input"], board)
                     if value and _one_event(card, link):
                         row["input"], row["once"] = QUICK, energy.ONE_EVENT
+                    elif value and at_once.own_made(link):
+                        row["input"], row["once"] = QUICK, at_once.OWN_MADE
                     elif value and at_once.narrower(link):
                         row["input"], row["once"] = QUICK, at_once.NARROWER_KIND
             if getattr(link, "alongside", False):

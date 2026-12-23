@@ -4316,6 +4316,54 @@
    "why": "a source that untaps in each other player's untap step makes its mana once more a round: used as often as you cast a spell on a turn that is not yours (own_cast_rates.json, yours, other). LOW for a deck of instants and flash, and for abilities it pays; HIGH where the cast was paid by your lands anyway. Words: 'static:UntapsDuringEachOtherPlayersUntapStep'.",
    "decision": "74, 75, 80, 227; G690",
    "example": "Bender's Waterskin"
+  },
+  {
+   "id": "R2D.theirs.c3",
+   "word": "draw_impact.THEY_DRAW",
+   "family": "draw",
+   "formula": "your cards of the same line, had it named you",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a line that has an opponent draw and you not (\"target opponent draws a card\" as the card leaves: Thought-Knot Seer; \"whenever an opponent casts a spell, that player draws\": Forced Fruition): the opponents' cards, a part of its own, never netted against yours; as often as the same line would draw for you (LOW for an opponent's cast, read once or at your own rate)",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Thought-Knot Seer"
+  },
+  {
+   "id": "R2N.step.c3",
+   "word": "arrivals_impact.OTHER_NAME_ROW",
+   "family": "enters",
+   "formula": "a put of a card found by a name that is not its own",
+   "lift": null,
+   "factor": {
+    "step": "seldom"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a card with a printed name found in your graveyard, hand or library (Magnifying Glass, Thinking Cap, Altanak): whether the deck holds one is counted by nobody; seldom, like a second copy of an uncommon seen (.029) or a card discarded this turn (.06): LOW in a deck built for it, HIGH in any other; once a name; copies of the card itself that its cost exiles from your graveyard at the counted chance of a second copy, once each",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Agency Outfitter",
+   "mark": "quick pass R2N.step.c3: a card found by another card's name, seldom in the deck"
+  },
+  {
+   "id": "R2D.G9.c3",
+   "word": "at_once.OWN_MADE",
+   "family": "leave",
+   "formula": "a price of several that the card's own other ability makes",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "\"Sacrifice four tokens\", \"three Rats\", \"three Foods\", \"three Clues\" on a card that makes them itself: the price is there from the turn by which the maker has gone off often enough since the card came, a Poisson count at the counted rate of its event (a permanent of yours that left this turn, a nontoken creature of yours that enters, an opposing creature that leaves), the board's own attack or event rate where none is counted, .7 for a price or a condition in the maker's line; what other cards bring is left out (LOW in a token deck); a token made as another is created goes off as seldom as the ladder's sometimes (like a token of yours held, .19 to .38); a token given up elsewhere (a Clue cracked, a Food eaten) is still counted here (HIGH)",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Izoni, Center of the Web"
   }
  ]
 }

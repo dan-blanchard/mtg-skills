@@ -47,6 +47,7 @@ from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import trick_impact as tr
+from mtg_utils._analysis.links.deaths import CHAPTERS
 from mtg_utils._analysis.links.opened import RIDER
 from mtg_utils._card_ir.crosswalk.reads import PARKED_UNLESS
 from mtg_utils._card_ir.parked_marks import (
@@ -601,6 +602,8 @@ NO_VALUE_LINKS = {
     ar.ITSELF_NO_CREATURE: "back-no-creature",
     # an attack or a block the opponents may pay for
     lock_impact.TAX: "attacks-taxed",
+    # "exile it, then return it to the battlefield transformed"
+    ar.TURNS_OVER: "N7",
 }
 #: The key of the return of what the card's own exile took (:func:`_ends_its_exile`).
 EXILE_ENDS = "N23"
@@ -1735,6 +1738,15 @@ def _ends_its_exile(u: dict, eff: list[str], face_units: list[dict]) -> bool:
     """Whether a unit is the second half of an older exile effect ("When this leaves the
     battlefield, return the exiled card", Journey to Nowhere), whose first half the
     removal number reads until the card leaves, as the one-line form's (CR 610.3)."""
+    if u["mode"] == "CounterAdded":
+        # a Saga's later chapter returns it ("Return the exiled card")
+        return (
+            eff == ["ChangeZone"]
+            and "TrackedSet" in u["deep"]
+            and any(
+                lk.get("back") == CHAPTERS for one in face_units for lk in one["links"]
+            )
+        )
     return (
         u["origin"] == "trigger"
         and u["mode"] == "LeavesBattlefield"

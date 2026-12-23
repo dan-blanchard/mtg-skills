@@ -49,6 +49,7 @@ from mtg_utils._card_ir.clause_grammar import (
     names_one_players,
     names_the_population,
     names_your_own_target,
+    namesakes_in_your_graveyard,
     opens_on_an_event,
     parked_discard_count,
     parked_limit,
@@ -93,7 +94,11 @@ from mtg_utils._card_ir.crosswalk import (
     unit_zones,
     walk_effect_chain,
 )
-from mtg_utils._card_ir.crosswalk.core import GRANTED_RECOVERY_ATTR, UNPARSED_COST_ATTR
+from mtg_utils._card_ir.crosswalk.core import (
+    GRANTED_RECOVERY_ATTR,
+    NAMESAKES_ATTR,
+    UNPARSED_COST_ATTR,
+)
 from mtg_utils._card_ir.crosswalk.protection import TO_SELF
 from mtg_utils._card_ir.crosswalk.reads import (
     PARKED_UNLESS,
@@ -2596,6 +2601,15 @@ def mark_unparsed_costs(tree: ConceptTree) -> None:
             read = _unparsed_cost(node)
             if read is not None:
                 object.__setattr__(node, UNPARSED_COST_ATTR, read)
+            copies = (
+                namesakes_in_your_graveyard(
+                    str(getattr(node, "description", "")), tree.name
+                )
+                if tag_of(node) == "Unimplemented"
+                else 0
+            )
+            if copies:
+                object.__setattr__(node, NAMESAKES_ATTR, copies)
 
 
 def apply_unimplemented_recovery(

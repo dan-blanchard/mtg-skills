@@ -1098,6 +1098,18 @@ GRANTED_RECOVERY_ATTR = "_ir_granted_recovered"
 UNPARSED_COST_ATTR = "_ir_unparsed_cost"
 
 
+#: Set by ``recovery.mark_unparsed_costs`` on a cost phase could not parse that exiles
+#: other copies of the card itself from your graveyard ("Exile this card and two other
+#: cards named Say Its Name from your graveyard"): how many.
+NAMESAKES_ATTR = "_ir_namesakes"
+
+
+def namesakes_given(leaf: object) -> int:
+    """How many other copies of the card itself the cost ``leaf`` exiles from your
+    graveyard (:data:`NAMESAKES_ATTR`), 0 for any other cost."""
+    return int(getattr(leaf, "__dict__", {}).get(NAMESAKES_ATTR, 0))
+
+
 def unparsed_cost_reading(leaf: object) -> tuple[str, str] | None:
     """The recovery stage's reading of ``leaf``, a cost phase could not parse
     (:data:`UNPARSED_COST_ATTR`), or ``None``."""

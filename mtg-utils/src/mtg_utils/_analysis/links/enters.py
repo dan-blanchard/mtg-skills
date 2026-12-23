@@ -41,10 +41,11 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import legacy, terms
-from mtg_utils._analysis.links.boosts import asked
+from mtg_utils._analysis.links.boosts import asked, rule_tokens
 from mtg_utils._analysis.links.choices import Option, option_of, spell_modes
 from mtg_utils._analysis.links.deaths import (
     USE_FACTS,
+    _chapters_away,
     _made_by,
     _narrowing,
     _narrowing_token,
@@ -65,6 +66,7 @@ from mtg_utils._analysis.links.life import (
 )
 from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
+from mtg_utils._card_ir.crosswalk.core import namesakes_given
 from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_ACTOR_TAGS,
     SEARCH_COUNT_CAP,
@@ -512,6 +514,18 @@ class EnterLink:
     #: Whether the card it finds is asked by this card's OWN name ("a card named
     #: Magitek Infantry" on itself; CR 201.2a): another copy of the card.
     own_name: bool = False
+    #: How many cards it finds by a printed name that is not the card's own ("a card
+    #: named Magnifying Glass and/or a card named Thinking Cap": 2).
+    names: int = 0
+    #: How many other copies of the card itself its cost exiles from your graveyard
+    #: (``core.namesakes_given``).
+    namesakes: int = 0
+    #: Whether the same ability exiled the card itself from the battlefield before
+    #: ("exile it, then return it to the battlefield transformed"): no card arrives.
+    own_blink: bool = False
+    #: The +N/+N of a Role that an ability handed to a creature creates attached to
+    #: what it puts ("... then create a Wicked Role token attached to it": CR 111.10q).
+    role: int = 0
     #: The Class level its trigger waits for ("When this Class becomes level 3"; CR
     #: 717.2), 0 for none.
     class_level: int = 0
@@ -1287,6 +1301,68 @@ def _own_name(read: _Read, found: _Found) -> bool:
     )
 
 
+def _role(later: list[_Step]) -> int:
+    """:attr:`EnterLink.role`: of a Role a later instruction creates attached to it."""
+    for step in later:
+        row = rule_tokens().get(str(getattr(step.node, "name", "") or ""))
+        if (
+            row is not None
+            and tag_of(step.node) == "Token"
+            and tag_of(getattr(step.node, "attach_to", None)) in _BACK_REFS
+            and row.get("power") == row.get("toughness")
+        ):
+            return int(row.get("power") or 0)
+    return 0
+
+
+def _names(read: _Read, found: _Found) -> int:
+    """:attr:`EnterLink.names`: the arms of the filter that name another card."""
+    if _own_name(read, found):
+        return 0
+    return sum(
+        any(tag_of(prop) == "Named" for prop in list_field(arm, "properties"))
+        for arm in or_arms(found.filt)
+    )
+
+
+def _own_blink(read: _Read, node: TypedMirrorNode) -> bool:
+    """:attr:`EnterLink.own_blink`: the put names "it", and what its ability exiled is
+    the card itself, by name or as the subject of its own trigger ("Whenever Jecht deals
+    combat damage to a player, you may exile it, then return it")."""
+    if (
+        read.trigger is None  # a spell that exiles itself is no blink
+        or tag_of(getattr(node, "target", None)) not in _BACK_REFS
+    ):
+        return False
+    subjects = {
+        tag_of(getattr(read.trigger, field, None))
+        for field in ("valid_card", "valid_source")
+    }
+    own = {"SelfRef", *(("ParentTarget",) if "SelfRef" in subjects else ())}
+    exiled = [
+        tag_of(getattr(one, "target", None))
+        for one in read.unit.iter_typed()
+        if tag_of(one) == "ChangeZone" and getattr(one, "destination", None) == "Exile"
+    ]
+    return bool(exiled) and set(exiled) <= own
+
+
+def _ends_a_chapters_exile(read: _Read, node: TypedMirrorNode) -> bool:
+    """Whether a Saga's chapter puts back what an earlier chapter exiled from the
+    battlefield ("Return the exiled card to the battlefield": The Princess Takes
+    Flight): the leave family reads that creature away until this chapter."""
+    mine = getattr(read.unit.node, "saga_chapter", None)
+    return (
+        bool(mine)
+        and tag_of(getattr(node, "target", None)) in _BACK_REFS
+        and any(
+            (away := _chapters_away(read.tree, unit))
+            and getattr(unit.node, "saga_chapter", 0) + away == mine
+            for unit in read.tree.units
+        )
+    )
+
+
 def _beside(found: _Found) -> tuple[str, ...]:
     """:attr:`EnterLink.beside`: the arms of the filter that name one subtype alone
     ("creature or Vehicle card"), beside an arm that names card types."""
@@ -1319,6 +1395,8 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
     ):
         # "When this leaves the battlefield, return the exiled card" (an exile
         # of a permanent until the card leaves): the leave family's ``back``
+        return None
+    if found.named_by == "unread" and _ends_a_chapters_exile(read, node):
         return None
     types = _types(read, node, found)
     raw = (
@@ -1358,6 +1436,14 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         narrowed=() if found.named_by == "self" else _narrowed(read, node, found),
         own_bound=_own_bound(read, found),
         own_name=_own_name(read, found),
+        # a Role an ability of the card's own makes is the boosts family's
+        role=_role(steps[at + 1 :]) if read.granted else 0,
+        names=_names(read, found),
+        namesakes=sum(
+            namesakes_given(leaf)
+            for leaf in iter_cost_leaves(getattr(read.unit.node, "cost", None))
+        ),
+        own_blink=found.named_by in ("unread", "found") and _own_blink(read, node),
         class_level=int(
             getattr(getattr(read.trigger, "constraint", None), "level", None) or 0
         ),
