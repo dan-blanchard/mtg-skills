@@ -103,9 +103,12 @@ def test_foretell_serve_rides_the_lanes(key):
 
 
 def test_foretell_grant_is_a_maker_not_a_payoff():
-    # The grant reads as a maker only; Dream Devourer's foretell_matters is its
-    # own "Whenever you foretell a card" trigger (an Unknown mode phase leaves,
-    # served by the foretell_payoff_trigger_unknown_mode ledger row).
-    assert _events("Dream Devourer") == {("foretell", "makers")}
+    # The grant reads as a maker only; Dream Devourer's payoff is its own
+    # "Whenever you foretell a card" trigger, typed since phase v0.148.0.
+    assert _events("Bohn, Beguiling Balladeer") == {("foretell", "makers")}
+    assert _events("Dream Devourer") == {
+        ("foretell", "makers"),
+        ("foretell", "matters"),
+    }
     assert "foretell_makers" in _keys("Dream Devourer")
     assert _events("Doomskar") == {("foretell", "makers")}

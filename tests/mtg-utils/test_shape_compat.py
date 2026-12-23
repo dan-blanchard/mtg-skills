@@ -366,6 +366,13 @@ def _holding(rec: dict, wanted: object) -> int:
             "DefendingPlayer",
             id="bare_names_defending_player",
         ),
+        pytest.param(
+            # "That creature deals damage equal to its power to target creature …"
+            "Vivien's Invocation",
+            {"Referent": {"object": None}},
+            "Target",
+            id="the_dealer_an_earlier_step_named",
+        ),
     ],
 )
 def test_renamed_node_canary(name, new, old):

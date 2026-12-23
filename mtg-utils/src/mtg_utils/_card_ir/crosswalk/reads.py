@@ -5481,7 +5481,7 @@ def filter_inzone_zones(filt: object) -> tuple[str, ...]:
 def watches_its_own_put(trig: object) -> bool:
     """Whether a trigger watches only what its own card put onto the battlefield
     ("When the creature put onto the battlefield with ~ dies" — Diabolic
-    Servitude; a linked ability, CR 607.2a), never creatures at large."""
+    Servitude; a linked ability, CR 607.2c), never creatures at large."""
     return tag_of(getattr(trig, "condition", None)) == "PlacedByAbilitySource"
 
 

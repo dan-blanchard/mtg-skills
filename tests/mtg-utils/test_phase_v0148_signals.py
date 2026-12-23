@@ -98,6 +98,8 @@ def test_the_new_form_is_read(name, key):
         ("Tenuous Truce", "attack_matters|you|"),
         # "Destroy all creatures and planeswalkers except for commanders."
         ("Slash the Ranks", "commander_matters|you|"),
+        # "Each opponent chooses a creature card in their graveyard. Put those …"
+        ("Dredge the Mire", "graveyard_makers|you|"),
         # "that many" of an instruction's own cards is no count of an exile pile
         ("Scroll Rack", "exile_matters|you|"),
     ],

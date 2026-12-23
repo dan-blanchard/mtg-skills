@@ -160,6 +160,16 @@ _SELF_MILL_SCOPES: frozenset[str] = frozenset({"you", "any", "each"})
 _GY_RECOVERED_BOUNCE_RE = re.compile(r"\bgraveyard\b[\s\S]*?\bhand\b", re.IGNORECASE)
 
 
+def _chosen_from_opponents(node: object) -> bool:
+    """Whether an effect picks cards out of each opponent's own zone."""
+    owner = getattr(node, "zone_owner", None)
+    return (
+        tag_of(node) == "ChooseFromZone"
+        and isinstance(owner, MirrorVariant)
+        and (owner.key, owner.inner) == ("Each", "Opponents")
+    )
+
+
 def _graveyard_makers(tree: ConceptTree) -> list[Signal]:
     """graveyard_makers — the card PERFORMS a graveyard interaction (CR 404 /
     603.6e / 701.17a). Structural arms over the typed substrate:
@@ -230,6 +240,15 @@ def _graveyard_makers(tree: ConceptTree) -> list[Signal]:
             seen.add(scope)
             out.append(Signal("graveyard_makers", scope, "", raw, tree.name, "high"))
 
+    # "Each opponent chooses a creature card in their graveyard. Put those cards …"
+    # (Dredge the Mire): what a choice among the opponents' own cards gathered.
+    theirs = {
+        id(c)
+        for unit in tree.units
+        if any(_chosen_from_opponents(e.node) for e in unit.effects)
+        for c in unit.effect_concepts("change_zone")
+        if tag_of(getattr(c.node, "target", None)) == "TrackedSet"
+    }
     for c in tree.effect_concepts("change_zone"):
         origin, dest = change_zone_dirs(c.node)
         # A return out of an opponent's graveyard ("all creature cards in your
@@ -238,6 +257,7 @@ def _graveyard_makers(tree: ConceptTree) -> list[Signal]:
             origin == "Graveyard"
             and dest in ("Battlefield", "Hand")
             and filter_owned_controller(effect_filter(c.node)) != "Opponent"
+            and id(c) not in theirs
         )
         gy_recovered = (
             c.recovered_by == "bounce" and _GY_RECOVERED_BOUNCE_RE.search(c.raw or "")
