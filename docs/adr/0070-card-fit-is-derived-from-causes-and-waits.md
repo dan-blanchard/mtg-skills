@@ -407,6 +407,15 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-22: [the last owed numbers](0070/2026-12-22-the-last-owed-numbers.md)
 - 2026-12-22: [removals that end, and returns that need a card](0070/2026-12-22-removals-that-end-and-returns-that-need-a-card.md)
 - 2026-12-22: [a permanent becomes a creature for a while](0070/2026-12-22-a-permanent-becomes-a-creature-for-a-while.md)
+- 2026-12-22: [an exile until the card leaves](0070/2026-12-22-an-exile-until-the-card-leaves.md)
+- 2026-12-22: [a creature returned to its owner's hand](0070/2026-12-22-a-creature-returned-to-its-owners-hand.md)
+- 2026-12-22: [which creature a boost reaches, and when](0070/2026-12-22-which-creature-a-boost-reaches-and-when.md)
+- 2026-12-22: [read wrongly, fourth part](0070/2026-12-22-read-wrongly-fourth-part.md)
+- 2026-12-22: [a use needs its price at once](0070/2026-12-22-a-use-needs-its-price-at-once.md)
+- 2026-12-22: [how many tokens a card makes](0070/2026-12-22-how-many-tokens-a-card-makes.md)
+- 2026-12-22: [the small families' open lines](0070/2026-12-22-the-small-families-open-lines.md)
+- 2026-12-22: [a quality, and a counter held in play](0070/2026-12-22-a-quality-and-a-counter-held-in-play.md)
+- 2026-12-22: [a return of what was chosen, and one card under a bound](0070/2026-12-22-a-return-of-what-was-chosen.md)
 
 ## Consequences
 

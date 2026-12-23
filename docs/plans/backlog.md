@@ -8189,6 +8189,15 @@ from Open)**
 - Suppression Ray keeps creatures down 1.532 a copy seen on limited though the card gives no energy: the energy it asks
   is not held against it.
 
+## From stack 10's merge gate (2026-12-22)
+
+- **A pick the removal floor's guard refuses passes the cut over** (`_tuner/swaps.py`, "The cut is passed over, as a cut with no add is"): the page's next candidate is never tried. Deep Clue Sea, N228: Cyclonic Rift (3.18 creature removals on Commander since a return to hand counts its share of turns away) is still the wipe page's first candidate, is refused for Organic Extinction (5.30) and for Fumigate (4.40), and Wrath of God (4.52) is never reached. The owner's decision 224: a refused pick falls through to the next candidate; a scored slice of its own. Read from the code, not confirmed by a run.
+- **What the removal floor counts for a mass return to hand** (`roles.removals_a_game`: creature removals): Cyclonic Rift's artifacts and enchantments (1.99 and .47 on Commander, counted apart), that it spares your own board, and instant speed are not in it. Left open by the owner's decision 224 for the tuner-wiring work.
+- **The floor's "counts one" gives a return of any nonland permanent a whole removal** (Chain of Vapor 1.000) where a creature's return counts its share of turns away (Snap .319): a return should not count more than that share.
+- **What a destroy cannot take** (the owner's steer, decision 225): the links carry the fact (`deaths.PAST_INDESTRUCTIBLE`, CR 702.12b) and the removal number never sets it against the opposing board. A destroy or a damage kill reads HIGH on Commander and Brawl (the kill rate is carried from limited, where indestructible is rare); a return to hand, an exile, a sacrifice and a shrink get no credit for what they alone can take. A measurement slice of its own: per board, the share of opposing creatures a destroy cannot take (printed indestructible by play weight; the instant-speed grants, counted by the decks that hold one).
+- **Pest Infestation makes twice X and reads as X** (4.11 tokens a copy seen on Commander, the same as Secure the Wastes and Song of Totentanz): LOW by half. Seen at the gate, not traced.
+- **Chandra's Ignition as a board-wipe upgrade in a go-wide token deck** (Mardu Surge, N228, for Hour of Reckoning; neither card's number moved, a knock-on of other picks): the wipe job's gates do not read that it takes your own tokens. Older than this stack.
+
 ## From slice `boost-narrowings`
 
 - **What it left, by limited's nonland play** (the exact reading of each is in the slice's work order, section 5): a granted ability on its holder (Dragon Mantle .048, Red Mage's Rapier, Astrologian's Planisphere), a Room fully unlocked (.056), a Lesson cast (Aang .022), a reach grant (.064), mana from a Treasure (Jaded Sell-Sword .026), a completed dungeon (.030), a Class's level (.024), a boost that crosses no band (.046), a doubling (.048), bestow with X (Nyxborn Hydra .038).
