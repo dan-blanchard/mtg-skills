@@ -220,6 +220,16 @@ def test_a_surviving_mutation_and_an_unexpected_family_differ(kit):
     assert_at_base(kit)
 
 
+def test_a_mutation_may_name_several_tests(kit):
+    # each text has to be in some failed test; a list once stopped the run
+    proof = kit.plan / "proof.toml"
+    named = '["test_the_thing", "test_another"]'
+    proof.write_text(proof.read_text().replace('"test_the_thing"', named))
+    code, page = run(kit)
+    assert code == 3
+    assert "M1: expected among them test_another" in page
+
+
 # invariant: a new command
 def test_the_page_stays_short():
     rows = [{"n": 9, "step": "census", "ok": False, "got": "x", "diffs": ["d"] * 99}]

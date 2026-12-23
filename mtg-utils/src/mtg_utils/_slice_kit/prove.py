@@ -104,7 +104,7 @@ standing_base = ""  # the base's standing-checks output
 # file = "mtg-utils/src/mtg_utils/..."
 # sed = "s/.../.../"
 # fails = 1            # how many tests fail
-# among = "test_name"  # one of them holds this text
+# among = "test_name"  # one of them holds this text (a list: one for each text)
 # tests = []           # default: targeted
 
 [expect]
@@ -522,15 +522,17 @@ class Prove:
             said = self.h.mutation(self.root, self.w, spec, tests)
             r.text += f"== {spec['id']}\n" + "\n".join(said) + "\n"
             failed = [ln[8:] for ln in said if ln.startswith("FAILED: ")]
-            among = spec.get("among", "")
+            among = spec.get("among") or []
+            among = [among] if isinstance(among, str) else among
+            unnamed = [text for text in among if not any(text in f for f in failed)]
             if not failed:
                 got = next((ln for ln in said if ln.startswith("SURVIVED")), None)
                 got = got or " / ".join(said[:3])[:100]
                 r.differ(spec["id"], f"{spec['fails']} fail", got)
             elif len(failed) != spec["fails"]:
                 r.differ(spec["id"], f"{spec['fails']} fail", f"{len(failed)} fail")
-            elif among and not any(among in f for f in failed):
-                r.differ(spec["id"], f"among them {among}", failed[0])
+            elif unnamed:
+                r.differ(spec["id"], f"among them {', '.join(unnamed)}", failed[0])
             else:
                 caught += 1
         r.got = f"{caught} of {len(self.proof.mutations)} as expected"

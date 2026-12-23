@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["duckdb>=1.1", "polars>=1.20", "pyarrow>=18"]
+# dependencies = ["duckdb==2.0.1", "polars==2.2.0", "pyarrow==26.0.1"]
 # ///
 """TEMPLATE measurement (docs/slice-kit.md): copy (``slice-kit measure template OUT.py``), then change PLAN / per-set SQL / merge. As shipped its
 figure is the plain kill spell's rate by set and by timing (the data's standing answer, a test of the scaffold).

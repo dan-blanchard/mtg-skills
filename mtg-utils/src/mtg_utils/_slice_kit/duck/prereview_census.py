@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["duckdb>=1.1", "polars>=1.20", "pyarrow>=18"]
+# dependencies = ["duckdb==2.0.1", "polars==2.2.0", "pyarrow==26.0.1"]
 # ///
 """prereview_census.py A.parquet B.parquet FAMILY SEED: what moved between two values files, as
 JSON (``slice-kit pre-review``'s census: cells, a per-family-and-board table, top and random movers)."""

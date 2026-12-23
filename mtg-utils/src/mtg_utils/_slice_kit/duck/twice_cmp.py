@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["duckdb>=1.1", "polars>=1.20", "pyarrow>=18"]
+# dependencies = ["duckdb==2.0.1", "polars==2.2.0", "pyarrow==26.0.1"]
 # ///
 """twice_cmp.py F1.parquet F2.parquet: the rows of two parquet files compared both ways and by
 position (``slice-kit measure twice``). Prints ``<rows> <only in 1> <only in 2> <position mismatches>``

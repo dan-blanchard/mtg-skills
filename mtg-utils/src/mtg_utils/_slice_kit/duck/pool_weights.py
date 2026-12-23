@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["duckdb>=1.1", "polars>=1.20", "pyarrow>=18"]
+# dependencies = ["duckdb==2.0.1", "polars==2.2.0", "pyarrow==26.0.1"]
 # ///
 """pool_weights.py <pool.parquet|csv> <out.json>: the played pool as a JSON object name ->
 play weight (what the probes, which run without duckdb, read)."""

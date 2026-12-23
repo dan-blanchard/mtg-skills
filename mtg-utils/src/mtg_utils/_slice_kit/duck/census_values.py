@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["duckdb>=1.1", "polars>=1.20", "pyarrow>=18"]
+# dependencies = ["duckdb==2.0.1", "polars==2.2.0", "pyarrow==26.0.1"]
 # ///
 """census_values.py A.parquet B.parquet [--family F] [--board B] [--top N] [--seed S]: diff two values parquets
 (``slice-kit census``; run by ``uv run --script``: duckdb is not this package's dependency)."""

@@ -1451,6 +1451,23 @@ def test_no_production_module_imports_the_kit():
     assert users == []
 
 
+def test_a_script_names_its_packages_at_one_exact_version():
+    # they are downloaded without asking, so a version is fixed on purpose
+    pinned: dict[str, set[str]] = {}
+    for path in (REPO / "mtg-utils" / "src" / "mtg_utils").rglob("*.py"):
+        for line in path.read_text().splitlines()[:4]:
+            if line.startswith("# dependencies = "):
+                for wanted in json.loads(line.removeprefix("# dependencies = ")):
+                    name, _, version = wanted.partition("==")
+                    assert version, f"{path.name}: {wanted}"
+                    pinned.setdefault(name, set()).add(version)
+    assert {name: len(versions) for name, versions in pinned.items()} == {
+        "duckdb": 1,
+        "polars": 1,
+        "pyarrow": 1,
+    }
+
+
 def test_the_duckdb_scripts_are_not_on_the_import_path():
     for p in (REPO / "mtg-utils" / "src" / "mtg_utils" / "_proof_kit" / "duck").glob(
         "*.py"

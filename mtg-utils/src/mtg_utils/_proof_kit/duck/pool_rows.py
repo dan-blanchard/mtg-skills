@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["duckdb>=1.1"]
+# dependencies = ["duckdb==2.0.1"]
 # ///
 """pool_rows.py <pool.parquet> <out.jsonl>: the pool's rows as JSON lines
 (``proof-kit coverage`` where pyarrow is not importable)."""

@@ -887,7 +887,8 @@ hold ..." are queries over facts already dumped, not a new script that loads the
 pool. Built from the dump's own files ONLY: no repo import, no card pool, no cache,
 nothing re-derived. The scripts (`_proof_kit/duck/`) are PEP 723 scripts that `proof-kit`
 runs with `uv run --script`, so `duckdb`, `polars` and `pyarrow` stay out of this
-package's dependencies (ADR-0072).
+package's dependencies (ADR-0072). Each script names them at one exact version (a test holds all of them to it), since `uv`
+fetches them the first time without asking.
 
 ```
 uv run proof-kit duck-build <dump>              # -> <dump>/dump.duckdb (about 15 s, 2.5 GB peak, 61 MB)

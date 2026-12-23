@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["duckdb>=1.1", "polars>=1.20", "pyarrow>=18"]
+# dependencies = ["duckdb==2.0.1", "polars==2.2.0", "pyarrow==26.0.1"]
 # ///
 """duck_query.py <db> "SQL" ["SQL" ...]  |  duck_query.py a=<db> b=<db> "SQL" ...
 
