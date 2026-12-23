@@ -14,6 +14,9 @@
 # - ty: intentionally UNPINNED (`uvx ty`) — deck-forge ships a Python backend API,
 #   and new ty releases add checks worth catching. Resolves imports against
 #   mtg-utils/.venv, so run `uv sync` once after cloning.
+# - guards-files: `dev-guards check`, which CI runs as a test. A new parser file or data
+#   table needs a method note (docs/dev/methods/README.md), and our own parser reads a
+#   card's words by its grammar alone. It reads what is staged, whatever changed.
 # - prettier/eslint: the frontend's own toolchain via npx (run `npm install` in
 #   deck-forge/frontend once). svelte-check is CI-only (slower; boots the LS).
 #
@@ -26,6 +29,7 @@ hooks = [
   { id = "ruff-check", name = "ruff check", language = "system", entry = "bash -c 'cd mtg-utils && uv run ruff check --fix src/ ../tests/'", pass_filenames = false, types = ["python"] },
   { id = "ruff-format", name = "ruff format", language = "system", entry = "bash -c 'cd mtg-utils && uv run ruff format src/ ../tests/'", pass_filenames = false, types = ["python"] },
   { id = "ty", name = "ty check", language = "system", entry = "bash -c 'cd mtg-utils && uvx ty check src/'", pass_filenames = false, types = ["python"] },
+  { id = "guards-files", name = "new parser files and tables have a method note", language = "system", entry = "bash -c 'cd mtg-utils && uv run dev-guards check'", pass_filenames = false, always_run = true },
   { id = "prettier", name = "prettier (svelte/js/css)", language = "system", entry = "bash -c 'cd deck-forge/frontend && npx prettier --write src/'", pass_filenames = false, files = "^deck-forge/frontend/src/" },
   { id = "eslint", name = "eslint (svelte/js)", language = "system", entry = "bash -c 'cd deck-forge/frontend && npx eslint --fix src/'", pass_filenames = false, files = "^deck-forge/frontend/src/" },
 ]

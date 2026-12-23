@@ -90,6 +90,7 @@ where = ["src"]
 "mtg_utils.data.card_art" = ["*.txt"]
 "mtg_utils.data.twohg" = ["*.html"]
 "mtg_utils._proof_kit" = ["duck/*.py"]
+"mtg_utils._guards" = ["*.txt", "githooks/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["../tests/mtg-utils"]

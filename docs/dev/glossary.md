@@ -15,6 +15,12 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
 - **BASE RUN**: the scoring run a new one is compared with.
 - **LAND**: install the merge gate's dump as main's baseline after the merge
   (`proof-kit land`); "adopt" is only for an older kit's baseline.
+- **METHOD NOTE**: the half page a new parser file or data table needs before it may be committed
+  ([`methods/README.md`](methods/README.md)); a method checker allows or refuses it.
+- **VERDICT FILE**: a reviewer's `verdict.json`: one closed word on one commit; `slice-kit merge` asks for one
+  that says `MERGE`.
+- **CANDIDATE BRANCH**: `candidate/<slug>` on GitHub: the commit about to become main, there until its checks are
+  green or red.
 - **REPIN**: rewrite the expected values of tests after a board input moved, keeping each
   test's form (`slice-kit repin`).
 - **CENSUS**: what moved, family by family and board by board, between two trees or two dumps

@@ -88,10 +88,14 @@ themselves (the owner, 2026-12-17).
     reviewer reads its `pre-review.md` FIRST and does not redo what it shows. It can SEND
     THE SLICE BACK (exit 3) on its four hard findings, one of them files your tests read that
     git does not track.
-  - `merge <gated-head> <outputs-dir> <branch> [--remove <old baseline> ...]`: the ONLY way a
-    slice reaches main: merge only through `slice-kit merge`, which refuses unless the merge
-    gate passed for the gated head and the branch differs from it only in docs and
-    `CLAUDE.md`. The coordinator runs it.
+  - `merge <gated-head> <outputs-dir> <branch> --review <verdict.json> [--remove <old baseline> ...]`:
+    the ONLY way a slice reaches main. It refuses unless the merge gate passed for the gated head,
+    the branch differs from it only in docs and `CLAUDE.md`, an independent reviewer's verdict file
+    says `MERGE`, and GitHub's own checks are green on that commit. The coordinator runs it.
+  - `dev-guards check`: what the commit hook, the hand-back, the merge and the test suite all ask
+    of the files: a new file under `_card_ir/` or `data/` has a method note
+    ([`methods/README.md`](methods/README.md): write it FIRST), our parser searches in no words, no
+    table holds a card's structure.
 
 ## What git tracks
 

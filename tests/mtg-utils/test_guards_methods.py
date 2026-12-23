@@ -1,0 +1,141 @@
+"""Method notes (``_guards/methods.py``) and the ruling a method checker writes on one."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from mtg_utils._guards import cli, files, methods
+from mtg_utils._guards.state import State
+
+REPO = Path(__file__).resolve().parents[2]
+NEW = f"{files.PARSER}fictional_reader.py"
+PENDING = files._example_note(NEW, "parser", "pending")
+
+
+@pytest.fixture
+def note(tmp_path, monkeypatch) -> Path:
+    monkeypatch.setenv("MTG_SKILLS_GUARDS_DIR", str(tmp_path / "state"))
+    path = tmp_path / methods.FOLDER / "fictional.md"
+    path.parent.mkdir(parents=True)
+    path.write_text(PENDING)
+    return path
+
+
+def test_a_note_is_read_by_its_front_matter_and_its_four_parts(note):
+    said = methods.read(note)
+    assert (said.kind, said.verdict, said.files) == ("parser", "pending", (NEW,))
+    assert said.title == "A fictional file"
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "why"),
+    [
+        ("---\ntitle", "title", "front matter"),
+        ("title: A fictional file", "title:", "no title"),
+        (f"  - {NEW}\n", "", "names no file"),
+        ("kind: parser", "kind: rule", 'kind is "rule"'),
+        ("verdict: pending", "verdict: yes", 'verdict is "yes"'),
+        ("verdict: pending", "verdct: pending", 'holds "verdct: pending"'),
+        ("verdict: pending", "verdict: pending\nverdict: allowed", "twice"),
+        ("verdict: pending", "verdict: pending\n  - allowed", "under no list"),
+        ("## HOW IT ENDS\nSaid.", "## HOW IT ENDS\n", '"HOW IT ENDS" is missing'),
+        ("## WHAT IT DOES", "## What", '"WHAT IT DOES" is missing'),
+        ("kind: parser", "kind: measured", None),
+        ("script: tools/count_a_thing.py\n", "", None),
+    ],
+)
+def test_what_a_note_lacks_is_said_in_one_line(note, old, new, why):
+    assert old in PENDING
+    note.write_text(PENDING.replace(old, new))
+    if why is None:
+        methods.read(note)
+        return
+    with pytest.raises(ValueError) as said:  # noqa: PT011  # its line is read below
+        methods.read(note)
+    assert why in str(said.value)
+    assert "\n" not in str(said.value)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "why"),
+    [
+        ("script: tools/count_a_thing.py\n", "", "names the script"),
+        (f"  - {NEW}\n", f"  - {NEW}\n  - b.json\n", "2 file(s), 1 sum(s)"),
+        ("sha256: e3b0", "sha256: 12", "no sha256"),
+    ],
+)
+def test_a_measured_note_names_its_script_and_a_sum_a_file(note, old, new, why):
+    measured = files._example_note(NEW, "measured", "")
+    assert old in measured
+    note.write_text(measured.replace(old, new))
+    with pytest.raises(ValueError) as said:  # noqa: PT011  # its line is read below
+        methods.read(note)
+    assert why in str(said.value)
+
+
+def rule(note: Path, word: str, why: str = "it reads a pattern") -> int:
+    return cli.main(["verdict", str(note), word, why])
+
+
+def test_a_ruling_stands_in_the_note_and_in_the_state(note, capsys):
+    before = methods.read(note)
+    assert rule(note, "allowed", "it reads\n a pattern") == 0
+    assert "fictional.md: allowed" in capsys.readouterr().out
+    said = methods.read(note)
+    assert (said.verdict, said.by) == ("allowed", "method-checker")
+    assert said.why == "it reads a pattern"
+    assert len(said.date) == len("2026-12-23")
+    assert said.digest == before.digest  # the ruling is no part of what is ruled on
+    with State() as state:
+        (kept,) = state.verdicts(said.digest)
+    assert (kept.verdict, kept.kind) == ("allowed", "method-checker")
+    # a second ruling replaces the first, in the note and as the newest in the state
+    assert rule(note, "ask the owner", "nothing the owner said covers it") == 0
+    assert note.read_text().count("verdict:") == 1
+    with State() as state:
+        assert [k.verdict for k in state.verdicts(said.digest)] == [
+            "ask the owner",
+            "allowed",
+        ]
+
+
+def test_a_note_edited_after_its_ruling_is_another_note(note):
+    assert rule(note, "allowed") == 0
+    ruled = methods.read(note).digest
+    note.write_text(note.read_text().replace(NEW, f"{NEW}\n  - {files.PARSER}more.py"))
+    assert methods.read(note).digest != ruled
+
+
+def test_what_is_no_ruling_changes_nothing(note, capsys):
+    held = note.read_text()
+    assert rule(note, "pending") == 2
+    assert rule(note, "allowed", "  ") == 2
+    assert cli.main(["verdict", str(note), "allowed"]) == 2
+    assert "usage:" in capsys.readouterr().err
+    assert note.read_text() == held
+    elsewhere = note.parents[1] / "fictional.md"
+    elsewhere.write_text(held)
+    assert rule(elsewhere, "allowed") == 2
+    assert rule(note.with_name("none.md"), "allowed") == 2
+    measured = files._example_note(NEW, "measured", "")
+    note.write_text(measured)
+    assert rule(note, "allowed") == 2
+    assert note.read_text() == measured
+
+
+def test_a_state_that_cannot_be_written_leaves_the_note_unruled(note, monkeypatch):
+    monkeypatch.setenv("MTG_SKILLS_GUARDS_DIR", str(note / "no-folder"))
+    held = note.read_text()
+    assert rule(note, "allowed") == 2
+    assert note.read_text() == held
+
+
+def test_the_template_is_a_note_once_its_file_is_named():
+    said = methods.read(REPO / methods.FOLDER / "_template.md")
+    assert (said.kind, said.verdict) == ("parser", "pending")
+    assert not methods.is_note(f"{methods.FOLDER}_template.md")
+    assert not methods.is_note(f"{methods.FOLDER}README.md")
+    assert methods.is_note(f"{methods.FOLDER}a-method.md")
+    assert not methods.is_note("docs/dev/rules.md")

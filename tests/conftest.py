@@ -128,6 +128,14 @@ def _no_write_back_sidecars():
     detach()
 
 
+@pytest.fixture(autouse=True)
+def _guards_state_in_tmp(monkeypatch, tmp_path_factory):
+    """No test writes the guards' real state (``_guards.state``): a pre-review or a
+    verdict of a test would stand there as one that happened."""
+    folder = tmp_path_factory.getbasetemp() / "guards"
+    monkeypatch.setenv("MTG_SKILLS_GUARDS_DIR", str(folder))
+
+
 # The cache dir the run started with (CI points it at an empty dir; locally it is
 # usually unset, i.e. the user's real ~/.cache/mtg-skills).
 _OUTER_CACHE_DIR = os.environ.get("MTG_SKILLS_CACHE_DIR") or None
