@@ -6374,11 +6374,10 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   battlefield-zone trigger; Worldheart Phoenix's (and Raffine's Guidance's)
   graveyard alternative cost is a `CastWithAlternativeCost` static whose `affected`
   is your typed permanents, active on the battlefield. Read with a canary: "you may
-  cast it from your graveyard" (Skyclave Shade, Hildibrand Manderville, Mosswood
-  Dreadknight, Ichor Aberration) is a `PlayFromExile` permission on an empty
-  `TrackedSet` (`test_unbound_graveyard_cast_misparse_canary`); Forgeborn Phoenix's
-  granted "return this card from your graveyard to battlefield" parses as a
-  `Bounce` to hand (`test_perpetual_bounce_misparse_canary`).
+  cast it from your graveyard" (Skyclave Shade, Ichor Aberration) is a
+  `PlayFromExile` permission on an empty `TrackedSet`
+  (`test_unbound_graveyard_cast_misparse_canary`; phase v0.148.0 reads Hildibrand
+  Manderville, Mosswood Dreadknight and Forgeborn Phoenix's granted return right).
 
 **From the twohg-guide skill (2026-09-27)**
 

@@ -309,3 +309,35 @@ Each has a comment at the read that learned it.
   own lists (`reads._SUBTYPE_WORDS`, regenerated with `rules-lookup
   --creature-types` / `--card-subtypes`, spell types included): phase types
   stray words as subtypes (Hive Mind's `New`, Transgress the Mind's `A`).
+- **v0.148.0:** (from v0.133.0.) Written back on the raw records by
+  `shape_compat`, each with its canary: one instruction's several tokens
+  (`Token.additional_members`) as a chain of steps; a named creature's death as a
+  delayed `WheneverEvent` (`WhenDies`); "you don't own" as `Not{Owned{You}}`; the
+  event's own amount (`PreventionDamageAmount`, `LifeGained{TriggeringEvent}`); a
+  tapped X's `announced_x`; `SpellProperty` / `SpellWithColorCount`; an earlier
+  step's creature as the dealer, `Referent` (was `Target`: Thorin, Mountain-king);
+  and bare names that became variants (`Explored`, `DefendingPlayer`,
+  `MayLookAtTopOfLibrary`). Learned by a shared read, the old tag being gone from
+  the mirror (a tag the mirror lacks can't be written back: the strict load
+  refuses it and the face loses its tree): "each other player" is
+  `AllExcept{exclude: Controller}` (`reads.player_scope_tag`;
+  `acts_on_each_other_player` tells it from "each opponent"); life gained this turn
+  (`life_gained_by`), damage by toughness (`damage_from_toughness`), different
+  controllers (`of_different_controllers`), whose lands could produce it
+  (`could_produce`), "damage can't be prevented" as a static's mode
+  (`unpreventable`). A group of players narrowed by what they have or did
+  (`PlayerAttribute`, `PerformedActionThisWay{relation}`, `OpponentDealtDamage`) is
+  read as the group it narrows, in `player_scope_tag` and so in the owner walk;
+  the chosen player (`SourceChosenPlayer`, `ChosenPlayer`) and the declared one
+  (`DeclaredPlayer`) as a targeted opponent or player. Typed since this version, so
+  a workaround went: explore, foretell and "paid or lost {E}" triggers, a look's
+  counters (`Dig.enter_with_counters`), an energy price (`alt_ability_cost`), a play
+  window's condition, "enchant modified creature", wither as a static, a mill
+  doubler, "assimilate". A trigger that watches only what its own card put onto the
+  battlefield (`PlacedByAbilitySource`) is no payoff of deaths at large
+  (`watches_its_own_put`), and "gains all creature types" is a type change, not the
+  keyword changeling (CR 702.73a). `metadata.related_token_ids` is missing on 159
+  cards that had it, so a known token's text isn't joined there (Dyfed, the Guiding
+  Hand's Powerstone). One card a read in `test_phase_v0148_reads.py` and
+  `test_phase_v0148_signals.py`. New residues: `dig_rest_split_unsupported_shape`,
+  `dig_from_among_filter`, `chosen_recipient_gain_control`.
