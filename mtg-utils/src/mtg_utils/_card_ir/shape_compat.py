@@ -425,6 +425,11 @@ def _token_chain(node: dict) -> dict | None:
         # When a Role's creature is chosen is said on a member alone (The
         # Companion of the Wilds); a step's ``Token`` has no such field.
         made_so = {k: v for k, v in member.items() if k != "host_choice_timing"}
+        # One instruction has one maker (CR 111.2: "The player who creates a token
+        # is its owner"). Phase names them on the first token alone where they
+        # aren't you (Overencumbered's "enchanted opponent creates …").
+        if made.get("owner") and made_so.get("owner") == {"type": "Controller"}:
+            made_so["owner"] = made["owner"]
         rest = {
             "kind": node.get("kind"),
             "effect": made_so,

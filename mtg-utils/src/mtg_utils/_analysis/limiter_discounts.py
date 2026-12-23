@@ -38,7 +38,11 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.pair_reads import PairContext, PairRead
     from mtg_utils._card_ir.crosswalk import AbilityUnit
 
-from mtg_utils._card_ir.crosswalk import iter_cost_leaves, tag_of
+from mtg_utils._card_ir.crosswalk import (
+    iter_cost_leaves,
+    tag_of,
+    trigger_constraint_tag,
+)
 
 # The frozen coefficient table (2.6 freeze-by-mechanism: CI pins content
 # equality; changes are their own protocol event).
@@ -71,7 +75,7 @@ def _has_tap_cost(unit: AbilityUnit) -> bool:
 
 
 def _has_once_per_turn(unit: AbilityUnit) -> bool:
-    return tag_of(getattr(unit.node, "constraint", None)) == "OncePerTurn"
+    return trigger_constraint_tag(unit.node) == "OncePerTurn"
 
 
 def anchor_mana_yield(commander_records: list[dict]) -> int | None:

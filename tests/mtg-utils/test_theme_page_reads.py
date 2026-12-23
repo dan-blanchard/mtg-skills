@@ -480,21 +480,6 @@ def test_chosen_token_type_canary():
     assert "token_maker|you|Goblin" in _idents("Sarpadian Empires, Vol. VII")
 
 
-@pytest.mark.retirement_canary
-def test_stray_grant_subtype_canary():
-    """Retirement canary for ``crosswalk.reads._SUBTYPE_WORDS``' gate on a
-    granted subtype: phase v0.104.0 reads Will of the Temur's "except it's a 4/4
-    Dragon creature with flying" as the subtypes ``With`` and ``Flying``."""
-    subs = {n.get("subtype") for n in _effect_nodes("Will of the Temur", "AddSubtype")}
-    assert "Flying" in subs, (
-        "_SUBTYPE_WORDS: RETIRE-READY for Will of the Temur — phase no longer "
-        "reads its keyword as a subtype. Retire dropped_keywords."
-        "_misread_subtype_lists once no card is left, and check whether the gate "
-        "still guards a card."
-    )
-    assert "subtype_ref|any|Flying" not in _idents("Will of the Temur")
-
-
 @pytest.mark.parametrize(
     ("name", "words"),
     [

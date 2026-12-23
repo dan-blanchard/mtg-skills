@@ -431,8 +431,8 @@ def _residue_decoration(name: str, residue: str) -> tuple[str, ...] | None:
         (
             "Garruk, Wrath of the Wilds",
             (
-                'It perpetually gets +1/+1 and perpetually gains "This spell costs '
-                '{1} less to cast."'
+                'It perpetually gets +1/+1 and gains "This spell costs {1} less to '
+                'cast."'
             ),
             {"hand"},
         ),

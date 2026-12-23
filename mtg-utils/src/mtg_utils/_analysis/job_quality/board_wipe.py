@@ -733,13 +733,13 @@ def _death_chain(u: AbilityUnit) -> bool:
 
 def _dropped_choice(u: AbilityUnit, filt: object) -> str | None:
     """How a choice the unit makes limits a sweep whose filter never reads it
-    (no ``IsChosen…`` predicate, no chosen-number bound): phase keeps Harsh
-    Mercy's "each player chooses a creature type" and Sudden Demise's "choose a
-    colour" as a ``Choose`` node but drops the clause the choice limits. When
-    each player chooses, each keeps their pick (``"spares"``); otherwise the
-    sweep reaches only the chosen slice (``"narrow"``). ``None`` when the unit
-    chooses nothing or the filter reads the choice (Kindred Dominance's
-    ``Not IsChosenCreatureType``, Expel the Interlopers' chosen number)."""
+    (no ``IsChosen…`` predicate, no chosen-number bound): phase keeps Sudden
+    Demise's "choose a color" as a ``Choose`` node but drops the clause the choice
+    limits. When each player chooses, each keeps their pick (``"spares"``);
+    otherwise the sweep reaches only the chosen slice (``"narrow"``). ``None``
+    when the unit chooses nothing or the filter reads the choice (Kindred
+    Dominance's and Harsh Mercy's ``Not IsChosenCreatureType``, Expel the
+    Interlopers' chosen number)."""
     if not any(tag_of(n) == "Choose" for n in iter_typed_nodes(u.node)):
         return None
     reads_choice = any(

@@ -179,12 +179,15 @@ def _fixture_tree(name: str) -> ConceptTree:
     phase/network)."""
     from mtg_utils._card_ir.mirror.build import load_committed_schema
     from mtg_utils._card_ir.mirror.loader import strict_load_card
+    from mtg_utils._card_ir.shape_compat import restore_renamed_shapes
 
     records = test_phase_records(name)
     rec = next(
         (r for r in records if r["name"] == name),
         next(r for r in records if r["name"] == name.split(" // ", maxsplit=1)[0]),
     )
+    # the renames production's strict load never sees (``shape_compat``)
+    rec = restore_renamed_shapes(rec)
     root = strict_load_card(rec, load_committed_schema(), name=rec["name"])
     return build_tree(root, rec["name"])
 
@@ -1500,7 +1503,7 @@ def _untap_fires(name):
         "Twiddle",  # TargetOnly + ChooseOneOf carrier ("you may tap or untap")
         "Elder Druid",  # same Twiddle-family carrier, activated ability
         "Bear Umbra",  # GrantTrigger-nested Twiddle carrier (granted aura ability)
-        "Halo Fountain",  # EffectCost activation-cost carrier ("Untap a tapped…:")
+        "Halo Fountain",  # activation-cost carrier ("Untap a tapped…:")
         "Bender's Waterskin",  # SELF-scoped untap-during-each-step static
         # v0.23.0 bump (task #84): the counter-gated conditional static now
         # carries a typed SetTapState payload — moved up from bucket B (the
@@ -2140,21 +2143,22 @@ def test_creature_cast_trigger_nested_emblem_no_double():
     assert _creature_cast_trigger_fires("Garruk, Caller of Beasts") is True
 
 
-def test_creature_cast_trigger_nested_token_grant_no_double():
+@pytest.mark.parametrize("name", ["Blink", "Volo, Itinerant Scholar"])
+def test_creature_cast_trigger_nested_token_grant_no_double(name):
     """Blink's creature-cast trigger is nested inside the Alien Angel
     token's own GrantTrigger, itself inside the Chapter II/IV trigger's
-    Token effect -- the nested fallback still reaches it (a deep field
+    Token effect (Volo's Journal's inside his enters trigger's, since phase
+    v0.148.0) -- the nested fallback still reaches it (a deep field
     walk regardless of container depth), so the synthesis arm no-ops."""
-    tree = _fixture_tree("Blink")
+    tree = _fixture_tree(name)
     assert has_structural_creature_cast_trigger(tree) is True
     assert _arm_creature_cast_trigger(tree) is None
-    assert _creature_cast_trigger_fires("Blink") is True
+    assert _creature_cast_trigger_fires(name) is True
 
 
 @pytest.mark.parametrize(
     "name",
     [
-        "Volo, Itinerant Scholar",
         "Glimpse of Nature",
     ],
 )

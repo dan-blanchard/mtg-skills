@@ -449,7 +449,13 @@ def trigger_constraint_tag(trig: TypedMirrorNode) -> str | None:
     Cori-Steel Cutter; the qualifier the OLD lossy projection dropped, forcing
     the live path onto a byte word-mirror). The batch-10 second-spell lane reads
     this tag + :func:`trigger_constraint_n` — a pure typed read (CR 603.2).
+
+    "Attacks for the first time each turn" (Aurelia, the Warleader) is read
+    ``OncePerTurn``: since v0.148.0 phase counts the declaration
+    (``attack_declaration_ordinal`` 1) where it wrote that constraint before.
     """
+    if getattr(trig, "attack_declaration_ordinal", None) == 1:
+        return "OncePerTurn"
     return tag_of(getattr(trig, "constraint", None))
 
 
@@ -1278,6 +1284,20 @@ def filter_admits(
         ):
             return False  # "colorless" (CR 105.2c)
     return True
+
+
+def untapped_to_pay(leaf: object) -> object | None:
+    """The filter of the permanents a cost leaf untaps ("{W}, {T}, Untap a tapped
+    creature you control:" — Halo Fountain, Crackleburr; Benthic Explorers' land an
+    opponent controls), ``None`` for any other leaf. Phase writes it as
+    ``TapCreatures`` with a ``direction`` of ``Untap`` since v0.148.0, so a read of
+    what a cost TAPS asks this one first."""
+    if (
+        tag_of(leaf) == "TapCreatures"
+        and tag_of(getattr(leaf, "direction", None)) == "Untap"
+    ):
+        return getattr(leaf, "filter", None)
+    return None
 
 
 def filter_takes_in_card(filt: object, tree: ConceptTree) -> bool:
@@ -2152,6 +2172,13 @@ def filter_predicates(filt: object) -> tuple[str, ...]:
                 # its per-object name — ``AttachedTo`` + the ``to`` tag (new
                 # objects: ``Host``, ``DeclaredTarget``).
                 pt = "AttachedTo" + (tag_of(getattr(prop, "to", None)) or "")
+            elif (
+                pt == "DistinctFrom"
+                and tag_of(getattr(prop, "reference", None)) == "LastCreated"
+            ):
+                # "Destroy all other creatures" after the ability's own tokens
+                # (Martial Coup): every other one, ``Another`` before v0.148.0.
+                pt = "Another"
             if pt is not None:
                 out.append(pt)
     elif t in ("Or", "And"):

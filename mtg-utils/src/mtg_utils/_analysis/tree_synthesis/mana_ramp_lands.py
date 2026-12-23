@@ -44,6 +44,7 @@ from mtg_utils._card_ir.crosswalk import (
     tag_of,
     tutor_ability_body,
     unit_is_self_tutor,
+    untapped_to_pay,
 )
 from mtg_utils._card_ir.mirror.runtime import (
     MISSING,
@@ -60,7 +61,7 @@ from mtg_utils._card_ir.mirror.runtime import (
 # Captain of the Mists, Component Collector, Dee Kay), a GRANTED trigger (a
 # static's ``GrantTrigger`` wrapping the identical TargetOnly/ChooseOneOf
 # shape — Bear Umbra, Ghostly Touch), an activation-cost carrier (Halo
-# Fountain, Crackleburr — ``EffectCost``), or the untap-during-each-other-
+# Fountain, Crackleburr — ``untapped_to_pay``), or the untap-during-each-other-
 # player's-untap-step static mode (Seedborn Muse, Drumbellower, Unwinding
 # Clock, Ohabi Caleria, and the SELF-scoped form — Bender's Waterskin,
 # Endbringer). Vetoed (CR 701.26b): an OPPONENT-directed target (Provoke /
@@ -193,6 +194,9 @@ def _walk_engine_untap_surfaces(
         yield from _granted_untap_surfaces(unit)
         for cc in unit.costs:
             for leaf in iter_cost_leaves(cc.node):
+                paid = untapped_to_pay(leaf)
+                if paid is not None and _untap_target_ok(paid):
+                    yield unit, paid, False
                 if tag_of(leaf) != "EffectCost":
                     continue
                 eff = getattr(leaf, "effect", None)
@@ -312,8 +316,8 @@ def has_structural_untap_engine(tree: ConceptTree) -> bool:
     untap-during-each-step static mode (self or board-wide), every Untap
     ``SetTapState`` reachable via :func:`_iter_untap_targets` (mass ``scope
     == 'All'`` OR a real-type/subtype single target), and every activation-
-    cost ``EffectCost`` wrapping an Untap ``SetTapState`` (Halo Fountain,
-    Crackleburr). Surface enumeration lives in
+    cost that untaps (Halo Fountain, Crackleburr: ``untapped_to_pay``; an
+    ``EffectCost`` wrapping an Untap ``SetTapState``). Surface enumeration lives in
     :func:`_engine_untap_surfaces`; :func:`structural_untap_subject` and
     :func:`structural_untap_scope` fold the same surfaces into the ident
     subject / scope.

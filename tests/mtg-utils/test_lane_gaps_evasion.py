@@ -78,10 +78,10 @@ def test_gang_block_limit_is_not_evasion():
     assert not _subjects("Stalking Tiger", "evasion_self")
 
 
-def test_phase_dropped_evasion_keeps_the_unknown_kind():
-    # phase drops Dimir Keyrune's "can't be blocked this turn" from the
-    # animation, so only the text arm sees it: the kind is unknown ("").
-    assert _subjects("Dimir Keyrune", "evasion_self") == {""}
+def test_an_animation_that_cant_be_blocked_names_its_kind():
+    # "This artifact becomes a 2/2 … creature until end of turn and can't be
+    # blocked this turn": phase types the second half since v0.148.0.
+    assert _subjects("Dimir Keyrune", "evasion_self") == {"unblockable"}
 
 
 # ── island makers / matters ──────────────────────────────────────────────────

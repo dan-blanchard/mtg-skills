@@ -670,10 +670,6 @@ def _dies_recursion(tree: ConceptTree) -> list[Signal]:
 _DELAYED_RETURN_TARGETS: frozenset[str] = frozenset(
     {"TriggeringSource", "ParentTarget"}
 )
-#: Phase v0.94.0 binds the return in an earthbend that follows a token maker to the
-#: token (``LastCreated`` — Bumi's Feast Lecture's Food), not the land. Counted
-#: while phase does; ``test_earthbend_last_created_binding_canary`` retires it.
-EARTHBEND_LAST_CREATED_MISBIND = "LastCreated"
 
 
 def _sets_up_dies_return(unit: AbilityUnit) -> bool:
@@ -682,13 +678,6 @@ def _sets_up_dies_return(unit: AbilityUnit) -> bool:
     701.66a: Earth Village Ruffians, Fatal Fissure, Bumi's Feast Lecture), the same
     dies-recursion tech a granted undying is. ``is_dies_return_trigger`` (the
     object that died) rightly leaves it out."""
-    earthbends = any(
-        tag_of(n) == "RegisterBending" and getattr(n, "kind", None) == "Earth"
-        for n in unit.iter_typed()
-    )
-    targets = _DELAYED_RETURN_TARGETS | (
-        {EARTHBEND_LAST_CREATED_MISBIND} if earthbends else set()
-    )
     for n in unit.iter_typed():
         if tag_of(n) != "CreateDelayedTrigger":
             continue
@@ -697,7 +686,7 @@ def _sets_up_dies_return(unit: AbilityUnit) -> bool:
         if any(
             tag_of(x) == "ChangeZone"
             and getattr(x, "destination", None) == "Battlefield"
-            and tag_of(getattr(x, "target", None)) in targets
+            and tag_of(getattr(x, "target", None)) in _DELAYED_RETURN_TARGETS
             for x in iter_typed_nodes(getattr(n, "effect", None))
         ):
             return True
@@ -1029,7 +1018,8 @@ def _perpetual_graveyard_return(
     graveyard to battlefield tapped.'" The grant goes to the dying card
     (``TriggeringSource``), the card itself when it is what died — or to a target
     the card can be (:func:`filter_takes_in_card`): Kami of Mourning's enters
-    trigger gives "target creature you control" the return, and it can target itself."""
+    trigger gives "target creature you control or creature card in your graveyard"
+    the return, and it can target itself."""
     for node in nodes:
         if tag_of(node) not in ("ApplyPerpetual", "GenericEffect"):
             continue
@@ -1040,29 +1030,19 @@ def _perpetual_graveyard_return(
                 tag_of(target) == "TriggeringSource"
                 and watches_itself(unit.node, among_others=True)
             )
-            or (tag_of(target) == "Typed" and filter_takes_in_card(target, tree))
+            or (
+                tag_of(target) in ("Typed", "Or") and filter_takes_in_card(target, tree)
+            )
         ):
             continue
         for kind, body in iter_nested_granted_bodies(node):
-            if kind == "trigger" and "Graveyard" in ability_zones(body):
-                route = _holder_return_route(unit, body, _SELF_REF)
-                if route == "graveyard_to_hand" and _perpetual_bounce_misparse(body):
-                    return "graveyard_to_battlefield"
-                if route:
-                    return route
+            if (
+                kind == "trigger"
+                and "Graveyard" in ability_zones(body)
+                and (route := _holder_return_route(unit, body, _SELF_REF))
+            ):
+                return route
     return None
-
-
-def _perpetual_bounce_misparse(body: TypedMirrorNode) -> bool:
-    """Phase v0.104.0 reads Forgeborn Phoenix's perpetually granted "return this
-    card from your graveyard to battlefield tapped" (no "the") as a ``Bounce`` —
-    a return to hand. A perpetual graveyard grant whose return is a ``Bounce`` of
-    the card is that misparse; ``test_perpetual_bounce_misparse_canary`` retires
-    it once phase reads the battlefield."""
-    return any(
-        tag_of(n) == "Bounce" and tag_of(getattr(n, "target", None)) == "SelfRef"
-        for n in iter_typed_nodes(body)
-    )
 
 
 def _back_ref_names_self(unit: AbilityUnit) -> bool:
@@ -1160,8 +1140,9 @@ _CARD_FINDERS: frozenset[str] = frozenset(
 )
 #: Phase v0.104.0 binds "you may cast it from your graveyard" in an ability that
 #: works from the graveyard to an empty ``TrackedSet`` with a ``PlayFromExile``
-#: permission (Skyclave Shade, Hildibrand Manderville, Mosswood Dreadknight,
-#: Ichor Aberration). ``test_unbound_graveyard_cast_misparse_canary`` retires it.
+#: permission (Skyclave Shade). It names the card (``SelfRef``) on Mosswood
+#: Dreadknight since v0.148.0.
+#: ``test_unbound_graveyard_cast_misparse_canary`` retires it.
 UNBOUND_CAST_TARGET = "TrackedSet"
 
 

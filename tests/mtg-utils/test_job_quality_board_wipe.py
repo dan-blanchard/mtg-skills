@@ -196,31 +196,15 @@ def test_a_draw_each_player_may_get_is_no_rider():
 
 
 def test_a_choice_the_filter_never_reads_limits_the_sweep():
-    """Phase keeps Harsh Mercy's "each player chooses a creature type" and Sudden
-    Demise's "choose a color" as a Choose node but drops (Sudden Demise) or parks
-    (Harsh Mercy, read through the recovery stage) the clause the choice
-    limits: each player keeps their type (a spare), Sudden Demise reaches one
-    colour (narrow). Kindred Dominance's filter reads its choice."""
+    """Phase keeps Sudden Demise's "choose a color" as a Choose node but drops the
+    clause the choice limits: it reaches one colour (narrow). Harsh Mercy's "aren't
+    of a type chosen this way" (typed since v0.148.0: each player keeps their type,
+    a spare) and Kindred Dominance's filter read the choice themselves."""
     mercy = board_wipe.features(_real("Harsh Mercy"))
     assert mercy["spares"] == 1.0
     assert mercy["clean"] == 0.0
     assert board_wipe.features(_real("Sudden Demise"))["narrow"] == 1.0
     assert board_wipe.features(_real("Kindred Dominance"))["spares"] == 1.0
-
-
-@pytest.mark.retirement_canary
-def test_harsh_mercy_chosen_type_dropped_canary():
-    """Phase parks Harsh Mercy's "Destroy all creatures that aren't of a type
-    chosen this way" whole (v0.131.0; through v0.118.0 a ``DestroyAll`` whose
-    filter carried no predicate), so no filter reads the choice. RETIRE-READY
-    when this fails: ``board_wipe._dropped_choice`` then reads nothing for it
-    (the filter reads the choice) and pins nothing; keep it for the next drop or
-    delete it."""
-    (face,) = test_phase_records("Harsh Mercy")
-    (spell,) = face["abilities"]
-    assert spell["effect"]["type"] == "Choose"
-    sweep = spell["sub_ability"]["effect"]
-    assert sweep["type"] == "Unimplemented" or sweep["target"]["properties"] == []
 
 
 @pytest.mark.parametrize(

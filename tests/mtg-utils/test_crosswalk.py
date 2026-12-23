@@ -9936,6 +9936,13 @@ def test_cheat_into_play_reveal_until_you_enters_arm():
     assert _cheat_subjects_of("Telemin Performance") == {"Creature"}
 
 
+def test_an_aura_put_beside_each_token():
+    """ "For each of those tokens, you may put an Aura card from your hand and/or
+    graveyard onto the battlefield attached to it" (Liberated Livestock): phase types
+    the put since v0.148.0, so the kind is the Aura's own card type."""
+    assert _cheat_subjects_of("Liberated Livestock") == {"Enchantment"}
+
+
 @pytest.mark.parametrize(
     ("name", "subjects"),
     [
@@ -9956,10 +9963,6 @@ def test_cheat_into_play_reveal_until_you_enters_arm():
             {""},
         ),  # "who shuffled...reveals...then puts...battlefield"
         ("Guild Feud", {""}),  # "You do the same with the top three cards..."
-        (
-            "Liberated Livestock",
-            {""},
-        ),  # "For each of those tokens, you may put...battlefield"
     ],
 )
 def test_cheat_into_play_bridge_player_prefix(name, subjects):
@@ -18776,29 +18779,10 @@ def test_wylls_reversal_target_constraint_canary():
 )
 def test_earthbend_is_dies_recursion(name):
     """CR 701.66a: earthbend's land returns "when that land dies or is put into
-    exile" — dies-recursion set up on a land, like a granted undying."""
+    exile" — dies-recursion set up on a land, like a granted undying. Bumi's Feast
+    Lecture makes a Food first: its return names the land, not the token, since
+    phase v0.148.0."""
     assert ("dies_recursion", "you", "") in _idents(name)
-
-
-@pytest.mark.retirement_canary
-def test_earthbend_last_created_binding_canary():
-    """Phase v0.94.0 binds Bumi's Feast Lecture's earthbend return to ``LastCreated``
-    (the Food token it just made), not the land; ``lanes.card_advantage.
-    _sets_up_dies_return`` counts it (``EARTHBEND_LAST_CREATED_MISBIND``). When
-    the return names the land, drop that arm and this canary."""
-    from mtg_utils._card_ir.crosswalk import tag_of
-
-    targets = {
-        tag_of(getattr(n, "target", None))
-        for t in trees_for(test_card("Bumi's Feast Lecture"))
-        for n in t.iter_typed()
-        if tag_of(n) == "ChangeZone"
-        and getattr(n, "destination", None) == "Battlefield"
-    }
-    assert "LastCreated" in targets, (
-        "_sets_up_dies_return: RETIRE-READY — Bumi's Feast Lecture's earthbend "
-        "return no longer reads LastCreated; delete the misbind arm and this canary."
-    )
 
 
 @pytest.mark.parametrize(

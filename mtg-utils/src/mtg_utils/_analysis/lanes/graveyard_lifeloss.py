@@ -231,7 +231,13 @@ def _graveyard_makers(tree: ConceptTree) -> list[Signal]:
 
     for c in tree.effect_concepts("change_zone"):
         origin, dest = change_zone_dirs(c.node)
-        gy_direct = origin == "Graveyard" and dest in ("Battlefield", "Hand")
+        # A return out of an opponent's graveyard ("all creature cards in your
+        # opponents' graveyards …" — Supper for Spiders; Jailbreak) fills none.
+        gy_direct = (
+            origin == "Graveyard"
+            and dest in ("Battlefield", "Hand")
+            and filter_owned_controller(effect_filter(c.node)) != "Opponent"
+        )
         gy_recovered = (
             c.recovered_by == "bounce" and _GY_RECOVERED_BOUNCE_RE.search(c.raw or "")
         ) or (
@@ -240,9 +246,8 @@ def _graveyard_makers(tree: ConceptTree) -> list[Signal]:
             # Unimplemented residue the ``reanimate`` token recovers. The token
             # fires on any "put/return … onto the battlefield", so the seam
             # must read a graveyard in the clause; one that is only an
-            # opponent's ("your opponents' graveyards" — Supper for Spiders;
-            # "defending player's graveyard" — Bone Dancer) is no fill for your
-            # own, as the typed Ashen Powder doesn't fire either.
+            # opponent's ("defending player's graveyard" — Bone Dancer) is no fill
+            # for your own, as the typed Ashen Powder doesn't fire either.
             c.recovered_by == "reanimate"
             and "Graveyard" in c.zones
             and not is_theirs(c)

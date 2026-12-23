@@ -34,11 +34,10 @@ def test_saga_self_return_is_not_permanent_recast():
 def test_each_other_player_loses_is_not_you():
     # "its owner draws that many cards and each other player loses that much
     # life": ``AllExcept{exclude: ParentObjectTargetOwner}`` on the Goat's own
-    # dies trigger resolves to ``Others``.
-    # "each other player" includes a Two-Headed Giant teammate (CR 102.3), so
-    # the lane's symmetric "each" scope — never "you".
+    # dies trigger is each other player, whom every lane reads as the opponents
+    # (CR 102.2; the 2HG scan alone tells them apart) — never "you".
     idents = _idents("Oft-Nabbed Goat")
-    assert "lifeloss_makers|each|" in idents
+    assert "lifeloss_makers|opponents|" in idents
     assert "lifeloss_makers|you|" not in idents
 
 

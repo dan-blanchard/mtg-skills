@@ -1723,7 +1723,8 @@ def test_what_gates_a_trigger():
 
     assert gates("Port Inspector", "becomes_blocked") == ()
     assert gates("Angelic Sell-Sword", "attacks") == ("condition",)
-    assert gates("Aurelia, the Warleader", "attacks") == ("constraint",)
+    # "attacks for the first time each turn"
+    assert gates("Aurelia, the Warleader", "attacks") == ("attack_declaration_ordinal",)
 
 
 def test_enters_or_transforms_is_two_phase_triggers():
@@ -2968,7 +2969,7 @@ def test_strict_filter_properties():
 def test_strict_or_and_and():
     """One matching arm makes an ``Or`` match and one ruling out arm an
     ``And`` fail, whatever the others; otherwise an unknown arm is unknown."""
-    from mtg_utils._card_ir.mirror.generated.g16_toughness import (
+    from mtg_utils._card_ir.mirror.generated import (
         T_valid_card__And,
         T_valid_card__Or,
     )

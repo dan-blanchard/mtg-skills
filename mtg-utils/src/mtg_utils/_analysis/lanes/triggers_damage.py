@@ -63,6 +63,7 @@ from mtg_utils._card_ir.crosswalk import (
     filter_core_types,
     filter_inzone_zones,
     filter_names_creatures,
+    filter_owned_controller,
     filter_predicates,
     filter_subtypes,
     granted_next_spell_keyword,
@@ -1150,6 +1151,17 @@ def _second_spell_matters(tree: ConceptTree) -> list[Signal]:
     return []
 
 
+def _cards_helped(unit: AbilityUnit) -> Iterator[object]:
+    """The filters of the cards one unit finds for you in a library (a search, or a
+    look at its top cards) or gives something to where you own them."""
+    for n in unit.iter_typed():
+        if tag_of(n) in ("Dig", "SearchLibrary", "RevealUntil", "Seek"):
+            yield getattr(n, "filter", None)
+        group = getattr(n, "affected", None)
+        if filter_owned_controller(group) == "You":
+            yield group
+
+
 def _xspell_matters(tree: ConceptTree) -> list[Signal]:
     """xspell_matters — the {X}-spell payoff/enabler pair (CR 107.3 + 601.2b;
     checklist #4 — this IS the payoff lane, membership stays live): a
@@ -1164,8 +1176,10 @@ def _xspell_matters(tree: ConceptTree) -> list[Signal]:
     in its mana cost this turn" — Brass Infiniscope, Magus Lucea Kane), and mana
     whose spend criteria name {X} costs ("Spend this mana only to cast spells
     with mana value 5 or greater or spells with {X} in their mana costs" —
-    Troyan, Gutsy Explorer) fire too. A watcher another player's spell trips
-    (Frontline Medic's counter) or a lock (Gaddock Teeg) is no X payoff.
+    Troyan, Gutsy Explorer) fire too, and so does a card that finds {X} cards
+    (Paradox Surveyor) or makes yours cheaper (Scalar Scholar). A watcher another
+    player's spell trips (Frontline Medic's counter) or a lock (Gaddock Teeg) is no
+    X payoff.
     """
     for unit in tree.units:
         watchers = [unit.node] if unit.origin == "trigger" else []
@@ -1183,6 +1197,8 @@ def _xspell_matters(tree: ConceptTree) -> list[Signal]:
                 c.node
             ) or "HasXInCost" in mana_spend_criteria(c.node):
                 return [Signal("xspell_matters", "you", "", c.raw, tree.name, "high")]
+        if any("HasXInManaCost" in filter_predicates(f) for f in _cards_helped(unit)):
+            return [Signal("xspell_matters", "you", "", "", tree.name, "high")]
     return []
 
 

@@ -146,7 +146,9 @@ _LIBRARY_EFFECTS = frozenset({"Dig", "SearchLibrary"})
 #: The effects that stand on no gate of their own: the targeting step, a
 #: shuffle, an opaque residue, and anything acting on what an earlier effect
 #: chose (Ripples of Potential's phase-out of what it proliferated).
-_DEPENDENT_EFFECT_TAGS = frozenset({"TargetOnly", "Shuffle", "GenericEffect"})
+_DEPENDENT_EFFECT_TAGS = frozenset(
+    {"TargetOnly", "Shuffle", "GenericEffect", "ChooseObjectsIntoTrackedSet"}
+)
 
 
 _DEPENDENT_TARGET_TAGS = frozenset({"ParentTarget", "TrackedSet", "TrackedSetFiltered"})

@@ -288,8 +288,8 @@ def _routes(name: str) -> set[str]:
         # Its enters trigger can target itself (CR 115.5: only a spell or ability is
         # an illegal target for itself), which perpetually gains the return.
         ("Kami of Mourning", {"graveyard_to_battlefield"}),
-        # "return this card from your graveyard to battlefield tapped", read past
-        # phase's bounce (test_perpetual_bounce_misparse_canary).
+        # A perpetually gained "return this card from your graveyard to the
+        # battlefield tapped", on the card that died.
         ("Forgeborn Phoenix", {"graveyard_to_battlefield"}),
     ],
 )
@@ -314,9 +314,7 @@ def test_no_self_return_route(name):
 
 
 @pytest.mark.retirement_canary
-@pytest.mark.parametrize(
-    "name", ["Skyclave Shade", "Mosswood Dreadknight // Dread Whispers"]
-)
+@pytest.mark.parametrize("name", ["Skyclave Shade"])
 def test_unbound_graveyard_cast_misparse_canary(name):
     """Retirement canary for ``card_advantage._unbound_graveyard_cast``'s
     ``TrackedSet`` arm: phase v0.104.0 reads "you may cast it from your graveyard"
@@ -337,31 +335,6 @@ def test_unbound_graveyard_cast_misparse_canary(name):
         and "PlayFromExile" in repr(getattr(n, "permission", None))
         for n in grants
     ), f"{name}: RETIRE-READY — phase now binds the graveyard cast permission"
-
-
-@pytest.mark.retirement_canary
-def test_perpetual_bounce_misparse_canary():
-    """Retirement canary for ``card_advantage._perpetual_bounce_misparse``: phase
-    v0.104.0 reads Forgeborn Phoenix's perpetually granted "return this card from
-    your graveyard to battlefield tapped" as a ``Bounce`` (to hand). Once it reads
-    a ``ChangeZone`` to the battlefield, delete the workaround."""
-    from mtg_utils._card_ir.crosswalk import (
-        iter_nested_granted_bodies,
-        iter_typed_nodes,
-        tag_of,
-    )
-
-    tags = {
-        tag_of(n)
-        for t in trees_for(test_card("Forgeborn Phoenix"))
-        for node in t.iter_typed()
-        if tag_of(node) == "ApplyPerpetual"
-        for _kind, body in iter_nested_granted_bodies(node)
-        for n in iter_typed_nodes(body)
-    }
-    retire = "Forgeborn Phoenix: RETIRE-READY — phase now reads the battlefield"
-    assert "Bounce" in tags, retire
-    assert "ChangeZone" not in tags, retire
 
 
 class TestActivatedAbilities:

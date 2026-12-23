@@ -258,9 +258,7 @@ def test_defends_you_and_watches_attacks_on_you(name, defends, watches):
 
 
 @pytest.mark.retirement_canary
-@pytest.mark.parametrize(
-    "name", ["Blizzard Brawl", "Savage Order", "Promise of Loyalty"]
-)
+@pytest.mark.parametrize("name", ["Blizzard Brawl", "Promise of Loyalty"])
 def test_spell_selfref_misbinding_canary(name):
     """Retirement canary for ``crosswalk.protection._filter_recipient``'s
     instant/sorcery ``SelfRef`` arm: phase v0.94.0 binds these spells' "the
