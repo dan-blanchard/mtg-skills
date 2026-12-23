@@ -322,6 +322,8 @@ _READ_WITHOUT_A_LINK = frozenset(
         "EX.1",
         # a counted size, a fact of the leave link: read by id (``families._leave_value``)
         "R3.2",
+        # a Role that grows its creature: found by its word (``boost_impact``)
+        "R8.3",
         # an attached line's kind of bearer: read by id (``boost_impact``)
         "FM.2",
         # "the chosen type": read by id (``boost_impact.CHOSEN_ROW``)

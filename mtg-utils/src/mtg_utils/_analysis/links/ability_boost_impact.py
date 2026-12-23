@@ -1143,8 +1143,8 @@ def _rider_part(
     more mana was spent, it also gains double strike"): the ability read with every
     condition met less the ability without it, never below 0, on the turns the
     condition holds where a file counts them (``boost_impact.rider_holds``), else at the
-    one condition value (``data/quick_pass.json``, R2B.second); ``None`` where either has
-    no figure."""
+    one condition value (``data/quick_pass.json``, R2B.second); ``None`` where either
+    has no figure."""
     there = bi.rider_holds(link, card, board)
     first = next(lk for lk in _held(card, link) if not (lk.conditional or lk.parked))
     held = _unit_boost(link, card, board, lifted=True, alone=alone, when=there)

@@ -143,8 +143,8 @@ def test_another_copy_of_the_card_from_an_ability() -> None:
         ("Carrot Cake", 1.5, 1.8),
         # .837 as it enters + .440 of the games a 2/1's leaving is seen in = 1.277
         ("Sanguine Evangelist", 1.15, 1.4),
-        # one end alone: the count at the cast, as before
-        ("Doomed Traveler", 0.8, 1.0),
+        # its dying alone: .48 of the games it is seen in (packet bodies-1)
+        ("Doomed Traveler", 0.42, 0.55),
     ],
 )
 def test_the_two_ends_of_one_trigger_both_make_a_token(

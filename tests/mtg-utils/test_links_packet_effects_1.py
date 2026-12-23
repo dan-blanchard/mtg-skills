@@ -37,8 +37,9 @@ def _figure(name: str, family: str, part: str) -> float:
         ("Revelation of Power", "boost", "damage", 0.63, 0.77),
         # +3/+2 .662, with evasion .846, a legendary creature .32
         ("Gimli's Fury", "boost", "damage", 0.65, 0.79),
-        # +2/+0 .662 where a Treasure is there: .013 of the casts
-        ("Price of Loyalty", "boost", "damage", 0.007, 0.0105),
+        # +2/+0 .662 where a Treasure is there, tokens in: .073 to .080 of the games on
+        # turns 6 and 7, .051 to .065 on 3 to 5 (`board_counts.json`)
+        ("Price of Loyalty", "boost", "damage", 0.034, 0.056),
         # +1/+1 .569, and double strike (1.7 a round, half a round) on .58 uses, five
         # mana spent on .17 of them
         ("Expressive Firedancer", "boost", "yours", 0.59, 0.72),
