@@ -97,11 +97,14 @@ def test_the_figure_says_what_it_was_paid_for():
 
 def test_a_choice_is_paid_for_by_any_of_its_options():
     # Cankerbloom: "destroy target artifact" or "destroy target enchantment": as often as
-    # either is used, so no less than Cathar Commando's one use for both kinds
-    for board, want in ((LIMITED, 0.658), (BRAWL, 0.250)):
+    # either is there. Limited: .871 x (1 - (1 - .322 / .871)(1 - .335 / .871)); Brawl:
+    # .753 with .148 and .102. Cathar Commando's one use for both kinds (.540, .228) is
+    # the same question asked another way
+    for board, want in ((LIMITED, 0.533), (BRAWL, 0.230)):
         got = _figures("Cankerbloom", board, CREATURES)[paid.PAID].value
         assert got == pytest.approx(want, rel=0.01)
-        assert got >= _figures("Cathar Commando", board, CREATURES)[paid.PAID].value
+        both = _figures("Cathar Commando", board, CREATURES)[paid.PAID].value
+        assert got == pytest.approx(both, rel=0.03)
 
 
 def test_an_effect_that_hands_over_no_uses_keeps_the_abilitys_own_rate():

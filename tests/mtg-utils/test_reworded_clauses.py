@@ -287,8 +287,8 @@ def test_what_the_words_add_elsewhere():
         # condition would give about 1.5, so LOW
         ("Lord Skitter's Blessing", LIMITED, "card draw", "yours", 0.33, 0.50),
         ("Lord Skitter's Blessing", BRAWL, "card draw", "yours", 0.30, 0.47),
-        # a creature given up, as a price, on about half the copies seen
-        ("Old Man Willow", LIMITED, "removal", "yours: paid", 0.27, 0.42),
+        # a creature given up, as a price, when its -2/-2 kills (.17 a copy seen)
+        ("Old Man Willow", LIMITED, "removal", "yours: paid", 0.12, 0.18),
         # one damage drawn for in the artifact's life
         ("Requiem Monolith", LIMITED, "card draw", "yours", 0.60, 0.95),
         # Vodalian Arcanist's restricted mana reads 0.19; the free one 0.81

@@ -132,7 +132,7 @@ def test_other_sagas_still_add() -> None:
 @pytest.mark.parametrize(
     ("name", "low", "high"),
     [
-        # one of its two options a use, .871 uses at .7 (the "when you do" waits on it)
+        # an option that needs nothing takes every use: .871, at .7 ("when you do")
         ("Gorbag of Minas Morgul", 0.55, 0.67),
         # forage: a Food or three cards of your graveyard, never a creature
         ("Thornvault Forager", 0.0, 0.0),

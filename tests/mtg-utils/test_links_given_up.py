@@ -111,7 +111,8 @@ def test_the_pages_own_rate_does_not_move():
 
 @pytest.mark.parametrize(
     ("board", "creature", "token"),
-    [(LIMITED, 0.278, 0.0424), (BRAWL, 0.253, 0.0377)],
+    # as often as its -2/-2 kills (.1665, .1177), .868 of it a creature
+    [(LIMITED, 0.1444, 0.0220), (BRAWL, 0.1024, 0.0153)],
 )
 def test_another_creature_or_a_token_is_split(board, creature, token):
     name = "Old Man Willow"

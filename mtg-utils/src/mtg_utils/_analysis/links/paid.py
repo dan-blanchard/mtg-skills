@@ -33,6 +33,7 @@ and buys nothing."""
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 if TYPE_CHECKING:
@@ -102,7 +103,8 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     row = fa.by_name("leave" if hasattr(link, "role") else "draw")
     unit, known, what, waits = row.unit(link), True, [], []
     most: dict[Any, float] = {}
-    kills: list[float] = []
+    kills: dict[Any, float] = {}  # what each option kills
+    more: set[Any] = set()  # the options that buy something else too
     # an ability an Aura or Equipment hands out buys what IT does, not the boost its
     # line gives beside it (Lunarch Mantle's +2/+2)
     handed = _is_handed(link) and any(
@@ -130,8 +132,6 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                 if used is not None and _only_its_rider(link, got):
                     # as often as the tap finds a creature, "if you do" once
                     used = min(used, found) * board.conditional
-                if fam.name == "leave":
-                    kills.append(found)
                 if used is None and at_once.own_made(link):
                     # a number that hands over no uses: one thing a use (a card put)
                     parts = fam.parts(card, got, side, board) if fam.parts else ()
@@ -139,19 +139,35 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                 known = known and used is not None
                 option = getattr(got, "option", None)
                 most[option] = max(most.get(option, 0.0), used or 0.0)
-    # a use buys ONE of a choice's options, each read at its full number (the owner's
-    # decision 122): as many uses as the most used of them has, never their sum
-    uses = max(most.values(), default=0.0)
-    if kills and len(kills) == len(what) and getattr(link, "delivery", "") != "spell":
-        # an ability that only kills: nobody pays for a use that finds nothing to kill
-        # (a spell's price is paid with every cast)
-        uses = min(uses, max(kills))
+                if fam.name == "leave":
+                    kills[option] = max(kills.get(option, 0.0), found)
+                else:
+                    more.add(option)
     asked = waits and all(waits) and _on_resolution(link)
+    chance = board.conditional if asked else 1.0
+    for option in kills.keys() - more:
+        if getattr(link, "delivery", "") != "spell":
+            # what only kills: nobody pays for a use that finds nothing to kill (a
+            # spell's price is paid with every cast)
+            most[option] = min(most[option], kills[option] / chance)
+    rate = fa.times_used(row, card, link, "yours", board) if row.name == "leave" else 0
     return Bought(
-        uses if what and known else None,
+        _any_of(list(most.values()), rate or 0.0) if what and known else None,
         tuple(dict.fromkeys(what)),
-        board.conditional if asked else 1.0,
+        chance,
     )
+
+
+def _any_of(uses: list[float], rate: float) -> float:
+    """How often an ability that comes ``rate`` times is used, of the ``uses`` each of
+    its options would have alone (each at its full number, the owner's decision 122): as
+    often as one or another finds what it needs, so an option that needs nothing takes
+    every time it comes (Gorbag), and two narrow ones add up to what "artifact or
+    enchantment" finds (Cankerbloom beside Cathar Commando)."""
+    most = max(rate, *uses, 0.0)
+    if not most:
+        return 0.0
+    return most * (1.0 - math.prod(1.0 - used / most for used in uses))
 
 
 def _on_resolution(link: Any) -> bool:  # noqa: ANN401

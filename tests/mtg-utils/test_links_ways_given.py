@@ -137,10 +137,9 @@ def test_teamwork_is_taken_when_the_power_is_there() -> None:
 
 
 def test_that_creature_is_the_one_the_spell_aims_at() -> None:
-    # 4 damage for 2 on .71 of its casts (.531 alone, .388 plain), none of yours; an
-    # attacking or blocking creature is there as an attacking one is (mends-a): x 1.2
+    # 4 damage for 2 on .71 of its casts (.531 alone, .388 plain), none of yours
     got = _figures("Helicarrier Strike", "leave")
-    assert 0.53 < got["theirs"] < 0.65
+    assert 0.47 < got["theirs"] < 0.51
     assert "yours" not in got
 
 
