@@ -48,23 +48,19 @@ cd deck-forge && uv sync
 uv run download-mtgjson
 uv run deck-forge           # starts the hub on :8765 and opens the browser
 ```
-Leave the server running. **The moment the hub answers (`GET /api/snapshot` returns
-200), your very FIRST action is to attach the reasoning loop — Phase 1 below.** Do NOT
-inspect deck state, read oracle text, or run probe searches inline first: the loop is
-what makes the UI's buttons work, and the whole point of deck-forge is that nearly all
-interaction happens in the browser — so the loop goes up before anything else. Only
-once it's dispatched, tell the user the UI is open and to start by choosing a format
-and a commander (typed, parsed, or discovered); acquisition (Phase 2) then happens
-mostly in the browser while the loop answers.
+Leave the server running. When the hub answers (`GET /api/snapshot` returns 200), attach
+the reasoning loop (Phase 1 below) before you read deck state or cards: the UI's reasoning
+buttons work only while the loop runs, and nearly all interaction happens in the browser.
+Once Phase 1's check shows the loop attached, tell the user the UI is open and to start by
+choosing a format and a commander (typed, parsed, or discovered); acquisition (Phase 2)
+happens mostly in the browser while the loop answers.
 
-## Phase 1 — attach the reasoning loop (do this FIRST, before acquisition)
+## Phase 1 — attach the reasoning loop
 
-The loop is the engine of the whole UX: it answers the UI's buttons ("?", "Suggest
-next move", "Discover", per-avenue "novel synergies"). Get it running the instant the
-hub is up — before you touch deck state — so the browser is live and this session stays
-free to talk direction. This is the step the agent most often defers; don't.
+The loop answers the UI's reasoning buttons ("?" on a card, "Suggest next move") and the
+Export tab's two "Run in your session" buttons ("Strategy guide", "Source the cards").
 
-**Dispatch it as a background subagent** (the `Agent` tool, `run_in_background: true`)
+**Dispatch it as a background subagent** (the `Agent` tool; set `run_in_background` if it has that option)
 whose only job is the loop spec below, then keep this session free. One session can't
 both build *with* the user (answering in chat, editing code) and sit in a blocking poll
 loop — loop inline and the chat freezes; chat instead and the UI buttons queue
@@ -77,9 +73,15 @@ unanswered and the browser hangs. Give the subagent:
   before a commander is chosen, and adapts when the user switches builds. (Don't bake a
   specific commander into the subagent prompt.)
 
+Then check that it is up: `GET /api/agent/status` answers `{"attached": true}` once the
+loop has polled. If it still answers `false` after a minute, the loop did not start:
+dispatch it again. Check before you start the heartbeat below, which makes the hub answer
+`true` by itself; on a later re-dispatch, look for the loop's `GET /api/agent/next` in the
+hub's log instead.
+
 Re-dispatch it whenever it idles out. A lightweight heartbeat keeps the UI's "attached"
 indicator warm in the gaps (and stops the UI nagging the user to run the skill) — start
-one in the background right after dispatch:
+one in the background after that check:
 `while sleep 20; do curl -fsS -X POST http://127.0.0.1:8765/api/agent/heartbeat || break; done &`
 (Polling `/api/agent/next` and posting results also count as heartbeats.) If you are
 genuinely doing nothing else this session, you *may* run the loop inline instead — same
