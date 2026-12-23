@@ -18,7 +18,7 @@ from mtg_utils._analysis.links.card_kinds import subtype_counted
 from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, tag_of
 from mtg_utils._card_ir.crosswalk.reads import list_field
-from mtg_utils._card_ir.paid_costs import HIDDEN
+from mtg_utils._card_ir.paid_costs import HIDDEN, split_id
 from mtg_utils._card_ir.reworded_clauses import FIELDS, open_rows, reading
 from mtg_utils._card_ir.trees import phase_records_for, trees_for
 
@@ -161,20 +161,38 @@ def _by_row(card: dict) -> dict[tuple, tuple[tuple[str, ...] | None, Opened]]:
     return out
 
 
-def open_lines(card: dict) -> dict[tuple[int, int], Opened]:
-    """The opened lines of ``card``, by the place of their tree and of their unit."""
-    out: dict[tuple[int, int], Opened] = {}
+def _as_printed(card: dict) -> dict[tuple[str, str, int], Opened]:
+    """The lines of ``card`` a row or an uncounted turning opens, by their face and
+    their place in phase's list."""
+    out: dict[tuple[str, str, int], Opened] = {}
     rowed, behind = _by_row(card), _uncounted_back(card)
-    for ti, tree in enumerate(trees_for(card)):
-        for index, unit in enumerate(tree.units):
+    for tree in trees_for(card):
+        for unit in tree.units:
+            place = (tree.name, unit.origin, unit.index)
             words = unit_text.phase_description(unit.node)
-            key = (tree.name, words) if words else (tree.name, unit.origin, unit.index)
+            key = (tree.name, words) if words else place
             holds, got = rowed.get(key, (None, None))
             if holds is not None and holds != _holds(unit):
                 got = None  # another line stands at the place: no number is taken out
             if got is None and behind and tree.name == behind:
                 got = Opened(NO_TURNING)
-            if got := got or _shape(unit):
+            if got is not None:
+                out[place] = got
+    return out
+
+
+def open_lines(card: dict) -> dict[tuple[int, int], Opened]:
+    """The opened lines of ``card``, by the place of their tree and of their unit. A
+    card read on one way to cast it opens the lines the card as printed opens: a way
+    settles the words and the shape of a line, never its place
+    (``paid_costs.settled``)."""
+    own, way = split_id(str(card.get("oracle_id") or ""))
+    printed = _as_printed({**card, "oracle_id": own} if way else card)
+    out: dict[tuple[int, int], Opened] = {}
+    for ti, tree in enumerate(trees_for(card)):
+        for index, unit in enumerate(tree.units):
+            place = (tree.name, unit.origin, unit.index)
+            if got := printed.get(place) or _shape(unit):
                 out[ti, index] = got
     return out
 

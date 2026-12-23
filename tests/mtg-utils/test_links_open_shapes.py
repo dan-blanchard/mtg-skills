@@ -9,11 +9,13 @@ from importlib.resources import files
 import pytest
 
 from mtg_utils._analysis.links import opened as op
+from mtg_utils._analysis.links import ways
 from mtg_utils._analysis.links.families import CARD_FAMILIES, FAMILIES, figures_of
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED, bodies, impact
-from mtg_utils._analysis.roles import is_interaction
-from mtg_utils._card_ir.reworded_clauses import open_rows
-from mtg_utils._card_ir.trees import trees_for
+from mtg_utils._analysis.links.labels import takes_another_permanent
+from mtg_utils._analysis.roles import is_interaction, removals_a_game
+from mtg_utils._card_ir.reworded_clauses import open_rows, reading
+from mtg_utils._card_ir.trees import phase_records_for, trees_for
 from mtg_utils.testkit import test_card
 
 
@@ -121,6 +123,57 @@ def test_a_row_for_one_card_leaves_its_sisters_figures(name, sister, family):
     assert not _figures(name, family)
     assert _figures(sister, family)
     assert not op.open_lines(test_card(sister))
+
+
+def test_a_line_is_open_on_every_way_to_cast_its_card(monkeypatch):
+    """A way settles the words and the shape of a line, so the row was found on the card
+    as printed alone, and Burst Lightning kept the .6 creatures of a line taken out."""
+    gift = ways.card_ways(test_card("Crumb and Get It"), LIMITED)
+    assert [list(op.open_lines(way)) for way, _ in gift] == [[(0, 0)]] * 2
+    bolt = test_card("Burst Lightning")
+    assert len(ways.card_ways(bolt, LIMITED)) == 2
+    assert 0.4 < impact(bolt, LIMITED, "theirs")[0] < 0.8
+    (record,) = phase_records_for(bolt["oracle_id"])
+    row = {"word": "made up", "holds": ["DealDamage"]}
+    monkeypatch.setattr(op, "open_rows", lambda: {reading(record["abilities"][0]): row})
+    assert impact(bolt, LIMITED, "theirs")[0] == 0
+
+
+# invariant: the back of a modal card is cast on its own, so it reads
+def test_the_planeswalker_behind_a_modal_card_is_not_opened():
+    assert not op.open_lines(test_card("Valki, God of Lies // Tibalt, Cosmic Impostor"))
+
+
+# invariant: what a row by place leans on, whatever list the line stands in
+@pytest.mark.parametrize(
+    "name", ["Elvish Visionary", "Thalia, Guardian of Thraben", "Rest in Peace"]
+)
+def test_a_line_stands_at_its_place_in_phases_list(name):
+    card = test_card(name)
+    (record,), (tree,) = phase_records_for(card["oracle_id"]), trees_for(card)
+    printed = {
+        (op._ORIGINS[field], place)
+        for field in op.FIELDS
+        for place in range(len(record.get(field) or ()))
+    }
+    assert printed
+    assert printed <= {(unit.origin, unit.index) for unit in tree.units}
+
+
+@pytest.mark.parametrize("board", [LIMITED, BRAWL])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Invasion of Alara // Awaken the Maelstrom",
+        "Invasion of New Phyrexia // Teferi Akosa of Zhalfir",
+    ],
+)
+def test_the_removal_rows_count_leaves_an_opened_line_out(name, board):
+    """Each took one permanent a game there, on a back nobody counted turned; the label
+    still finds the card."""
+    card = test_card(name)
+    assert removals_a_game(card, board) == 0
+    assert takes_another_permanent(card, None, board.opponents)
 
 
 def test_the_rows_say_what_they_lean_on():

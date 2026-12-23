@@ -34,6 +34,7 @@ from mtg_utils._analysis.links.labels import (
     sweeps_for_a_row,
     takes_another_permanent,
 )
+from mtg_utils._analysis.links.opened import as_read
 from mtg_utils._analysis.tree_synthesis.mana_ramp_lands import known_token_mana
 from mtg_utils._analysis.tree_synthesis.mechanics_misc import OUTLAW_SUBTYPES
 from mtg_utils._card_ir.compat_lookup import ir_for
@@ -451,10 +452,11 @@ def removals_a_game(card: dict, board: Board) -> float:
     event, as it makes no card count toward the row (the owner's ruling of
     2026-12-13, "ultimates are out of the removal row too"), while the card's
     other removal links count; its removal number (``impact.impact``, which
-    the need pages read) keeps the ultimate."""
+    the need pages read) keeps the ultimate. A line known to be read wrongly
+    (``links.opened``) adds no event either, though its label still finds the card."""
     counted = creature_removals(card, board)
     if counted < 1 and (
-        takes_another_permanent(card, None, board.opponents)
+        takes_another_permanent(as_read(card, "leave"), None, board.opponents)
         or _matches_any(card, _HAND_WRITTEN_INTERACTION)
     ):
         return 1.0
