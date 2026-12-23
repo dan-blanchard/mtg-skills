@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 import time
-from collections.abc import Iterator
 
 import pytest
 
@@ -14,7 +13,7 @@ from mtg_utils._guards.state import FOLDER_VAR, State
 
 
 @pytest.fixture(scope="module")
-def world(tmp_path_factory) -> Iterator[World]:
+def world(tmp_path_factory) -> World:
     made = World(tmp_path_factory.mktemp("w"), temporary=["/private/tmp"])
     for folder in ("old/deep", "logs"):
         (made.temp / folder).mkdir(parents=True)
@@ -26,9 +25,13 @@ def world(tmp_path_factory) -> Iterator[World]:
     (made.temp / "own").mkdir()
     (made.temp / "kill.py").write_text("run(['pkill', '-f', name])\n")
     (made.temp / "push.sh").write_text("cd /w\ngit push origin main\n")
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setenv(FOLDER_VAR, str(made.home))
-        yield made
+    return made
+
+
+@pytest.fixture(autouse=True)
+def _its_own_folder(world, monkeypatch):
+    """After ``conftest``'s, which points every test at an empty one."""
+    monkeypatch.setenv(FOLDER_VAR, str(world.home))
 
 
 def _ask(world: World, command: str, kind: str = "slice-builder") -> str:

@@ -174,11 +174,21 @@ def _guards_are_on(main: Path) -> None:
         raise _refuse(f"the guards are not on: {missing}")
 
 
+def _finished(state: State, *heads: str) -> None:
+    """Refuse a commit an agent last handed back as ``NOT DONE:`` (the hook wrote it
+    down with exit 1)."""
+    for head in heads:
+        handed = state.checks("hand-back", head)
+        if handed and handed[0].code:
+            raise _refuse(f"{head[:9]} was handed back as NOT DONE")
+
+
 def _reviewed(
     main: Path, reviews: Sequence[str | Path], head: str, tip: str, state: State
 ) -> None:
     if not reviews:
         raise _refuse("no --review <verdict.json>: an independent review of this head")
+    _finished(state, _sha(main, head) or head, tip)
     for given in reviews:
         try:
             said = verdicts.read(Path(given))
@@ -195,6 +205,7 @@ def _reviewed(
                 f"no {REVIEWER} handed back {given} as {verdicts.MERGE} on "
                 f"{said.head[:9]}: the guards saw {how}"
             )
+        _finished(state, said.head)
         if said.head == _sha(main, head):
             continue
         if _sha(main, said.head) is None or not _before(main, said.head, tip):

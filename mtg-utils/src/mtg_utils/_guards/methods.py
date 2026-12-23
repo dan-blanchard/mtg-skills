@@ -185,7 +185,9 @@ def _unruled(front: Sequence[str]) -> list[str]:
 
 def rule(path: Path, word: str, why: str, *, today: str | None = None) -> Note:
     """Write a method checker's ``word`` on the note at ``path``: into the state first
-    (what the merge compares), then into the note."""
+    (what the merge compares), then into the note. Which kind of agent asks is not
+    something a program can see: the hook writes it down as the command begins, and
+    without that nothing is ruled."""
     from mtg_utils._guards.state import State
 
     if word not in WORDS:
@@ -199,6 +201,11 @@ def rule(path: Path, word: str, why: str, *, today: str | None = None) -> Note:
     if note.kind == "measured":
         raise ValueError("a measured note needs no ruling: its script and sum hold it")
     with State() as state:
+        seen = state.witnessed("verdict")
+        if seen is None or seen[1] != CHECKER:
+            raise ValueError(
+                f"only a {CHECKER} agent rules on a method, and the hook must see it"
+            )
         session = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
         state.record_verdict(note.digest, word, path.resolve(), session, CHECKER)
     ruling = {

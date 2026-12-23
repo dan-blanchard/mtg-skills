@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from pathlib import Path
 
 import pytest
@@ -75,7 +76,12 @@ def test_a_measured_note_names_its_script_and_a_sum_a_file(note, old, new, why):
     assert why in str(said.value)
 
 
-def rule(note: Path, word: str, why: str = "it reads a pattern") -> int:
+def rule(
+    note: Path, word: str, why: str = "it reads a pattern", kind: str = methods.CHECKER
+) -> int:
+    """The command as an agent of ``kind`` runs it: the hook has just seen it begin."""
+    with contextlib.suppress(OSError), State() as state:
+        state.witness("verdict", "agent-1", kind)
     return cli.main(["verdict", str(note), word, why])
 
 
@@ -99,6 +105,18 @@ def test_a_ruling_stands_in_the_note_and_in_the_state(note, capsys):
             "ask the owner",
             "allowed",
         ]
+
+
+def test_only_a_method_checker_the_hook_saw_rules(note, capsys):
+    held = note.read_text()
+    assert cli.main(["verdict", str(note), "allowed", "it reads a pattern"]) == 2
+    assert "only a method-checker agent" in capsys.readouterr().err
+    assert rule(note, "allowed", kind="slice-builder") == 2
+    assert rule(note, "allowed", kind="") == 2  # the coordinator's own session
+    assert note.read_text() == held
+    with State() as state:
+        assert not state.verdicts(methods.read(note).digest)
+    assert rule(note, "allowed") == 0
 
 
 def test_a_note_edited_after_its_ruling_is_another_note(note):

@@ -487,6 +487,16 @@ def test_a_merge_needs_a_review_that_says_merge_and_was_handed_back(tmp_path):
     refused(s, "the guards saw MEND FIRST by a slice-reviewer", reviews=[mend])
 
 
+def test_a_head_handed_back_as_not_done_is_no_merge(tmp_path):
+    s = Setup(tmp_path)
+    with State() as state:
+        state.record_check("hand-back", s.head, "", 1, clean=True)
+    refused(s, "was handed back as NOT DONE")
+    with State() as state:  # finished on the same commit after all
+        state.record_check("hand-back", s.head, "", 0, clean=True)
+    assert s.run() == 0
+
+
 def test_the_newest_hand_back_of_a_verdict_counts(tmp_path):
     s = Setup(tmp_path)
     s.reviewed(s.head, "SEND BACK")
