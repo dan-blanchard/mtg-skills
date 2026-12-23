@@ -1346,6 +1346,11 @@ guard: the tuner's own swaps never make it worse", 2026-12-13; outputs
   (`swaps.past_refused`); a cut whose first allowed card stands deeper is still passed over.
   The recheck's drop of an unfuelled add is never refused, so a deck can end under where
   later swaps were weighed with that add's removals counted.
+- **A refused pick leaves no word in the report** (2026-12-22, the fall-through slice). The swap's
+  reason names the card taken, never the one refused. A cut whose first allowed card stands past
+  the tenth stays (Eldrazi Confluence on Eldrazi Incursion, N228, read from the run's files: the
+  36th next). Whether a falling cut should weigh the page's order (a cheap creature for a
+  top-end one) is the page order's older question.
 - **Size cuts are not guarded.** `cuts.size_cuts` (a legality cut for an over-sized deck,
   before the loop) can take a removal card, and the loop's count starts from the deck before
   those cuts, as `job_room` does.

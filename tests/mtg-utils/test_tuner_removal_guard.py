@@ -271,6 +271,7 @@ def test_an_in_row_downgrade_that_takes_the_deck_under_is_refused(monkeypatch):
     assert _run(**run) == []
 
 
+# invariant: the guard's own mechanics, unchanged by the fall-through; holds on the base
 def test_a_deck_under_the_floor_ends_no_lower_than_it_started(monkeypatch):
     """Under the floor, Murder's upgrade to Path to Exile (a hair fewer
     removals) is refused on its own: the deck would end lower than it
@@ -308,6 +309,7 @@ def test_a_deck_under_the_floor_ends_no_lower_than_it_started(monkeypatch):
     assert {add for _cut, add in made} == {"Path to Exile", "Swords to Plowshares"}
 
 
+# invariant: the guard's own mechanics, unchanged by the fall-through; holds on the base
 def test_a_swap_that_keeps_the_deck_over_the_floor_is_made(monkeypatch):
     """Far over the floor (three sweepers and eleven other answers), the row
     is full by its card count and Murder's slot moves onto the theme, as
@@ -455,6 +457,7 @@ def test_a_format_with_no_events_row_makes_the_same_swaps(monkeypatch):
     assert ("Murder", "Evolution Sage") in guarded
 
 
+# invariant: the guard's own mechanics, unchanged by the fall-through; holds on the base
 def test_a_settle_up_takes_no_card_worth_fewer_removals_under_the_floor(monkeypatch):
     """Under the floor, Murder's upgrade takes Hero's Downfall ($1), Shock
     ($10, ranked ahead) past the even share. Settled up, the purse affords

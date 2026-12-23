@@ -37,9 +37,10 @@ guard refuses falls through to the next candidate instead of passing the cut ove
   decision.
 - The report says nothing of a refused pick, as before; the swap's reason names the card taken.
 
-### Merged (DATE)
+### The census
 
-<SCORE>
+No card's number moves (no file under `_analysis/`, `_card_ir/` or `data/` changes), so none was
+run.
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
