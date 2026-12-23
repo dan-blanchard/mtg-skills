@@ -233,10 +233,17 @@ def maker(unit: AbilityUnit) -> str:
     beside = ASKED if asked else beside
     if event == "phase":
         return STEP + beside
+    if event in _COUNTED_ELSEWHERE:
+        return ""
     if event == "enters":
         yours = filter_controller(valid) == "You"
         return CREATURE + beside if yours else EVENT + beside
     return EVENT + beside
+
+
+#: The makers' events another file counts by kind (your casts, your creatures' attacks),
+#: which this module does not read: the price keeps its word, no even rate for them.
+_COUNTED_ELSEWHERE = frozenset({"cast_spell", "taps", "becomes_tapped"})
 
 
 #: What a line gives up before it makes its token.

@@ -39,10 +39,11 @@ def test_another_copy_of_the_card_comes_with_its_own_body() -> None:
     assert got.yours_creature.status == "quick pass"
 
 
-def test_a_card_found_by_another_cards_name_stays_unsized() -> None:
+def test_a_card_found_by_another_cards_name_is_seldom_in_the_deck() -> None:
     got = arrivals(test_card("Agency Outfitter"), LIMITED)
     assert got.yours_creature.value == 0
-    assert got.left
+    # .594 x .95 x two names at the ladder's seldom, .1 (row R2N.step.c3)
+    assert 0.10 <= got.yours_noncreature.value <= 0.125
 
 
 @pytest.mark.parametrize(

@@ -91,21 +91,20 @@ def _links(name: str, family: str, board: im.Board) -> list[dict]:
 
 
 @pytest.mark.parametrize("board", [im.LIMITED, im.BRAWL])
-@pytest.mark.parametrize(
-    "name",
-    [
-        "Sai, Master Thopterist",
-        "The Gold Saucer",
-        "Samwise Gamgee",
-        "Peregrin Took",
-    ],
-)
-def test_a_kind_the_card_makes_itself_reads_nothing_with_its_word(name, board):
-    """By hand 0: the Thopters, Treasures and Foods the price asks for are the card's
-    own making, and the average deck's count is a figure for something else."""
-    got = [k for k in _links(name, "draw", board) if k["why"] == at_once.OWN_MAKING]
+@pytest.mark.parametrize("name", ["The Gold Saucer", "Samwise Gamgee", "Peregrin Took"])
+def test_a_kind_the_card_makes_itself_is_read_by_what_it_has_made(name, board):
+    """The Treasures and Foods the price asks for are the card's own making (row
+    R2D.G9.c3): a quick reading, below one card a copy seen."""
+    got = [k for k in _links(name, "draw", board) if k.get("once") == at_once.OWN_MADE]
     assert got
-    assert all(k["value"] == 0 for k in got)
+    assert all(0 < k["value"] < 1 and k["input"] == "quick pass" for k in got)
+
+
+@pytest.mark.parametrize("board", [im.LIMITED, im.BRAWL])
+def test_a_maker_whose_event_nobody_reads_here_keeps_its_word(board):
+    """Sai's Thopters come with your artifact casts, which this price does not read."""
+    got = _links("Sai, Master Thopterist", "draw", board)
+    assert [k["value"] for k in got if k["why"] == at_once.OWN_MAKING] == [0]
 
 
 @pytest.mark.parametrize("board", [im.LIMITED, im.BRAWL])

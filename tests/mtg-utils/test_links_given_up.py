@@ -45,9 +45,9 @@ def test_a_price_that_is_no_creature_has_its_kind(name, part, limited, brawl):
 
 # by hand none: "sacrifice two artifacts" is paid by the Saucer's own Treasures, and
 # that supply is unread, so no use is paid and no artifact is given up
-def test_a_price_the_card_makes_itself_gives_up_no_kind():
-    for board in (LIMITED, BRAWL):
-        assert ARTIFACT not in _kinds("The Gold Saucer", board)
+def test_a_price_the_card_makes_itself_is_given_up_as_often_as_it_buys():
+    # two artifacts for each card its draw counts (row R2D.G9.c3): .1 / .95 x 2
+    assert _kinds("The Gold Saucer", LIMITED)[ARTIFACT] == pytest.approx(0.21, abs=0.02)
 
 
 # invariant: the mana number already takes the land off what the Druid brings

@@ -99,11 +99,12 @@ def test_the_return_of_the_exiled_card_is_the_removals():
 
 
 # invariant: Fear of Abduction's removal does not read that the card comes back
-def test_a_return_the_removal_does_not_read_stays_open():
+def test_a_return_the_removal_does_not_read_is_no_end_of_its_exile():
     assert f"{ac.EXILE_ENDS} {ac.filed_name(ac.EXILE_ENDS)}" not in _subs(
         test_card("Fear of Abduction")
     )
-    assert _class(test_card("Fear of Abduction")) == "partly"
+    # the creature its own cost exiled comes back to your hand: a card, by the draws
+    assert _class(test_card("Fear of Abduction")) == "covered"
 
 
 # invariant: what the Geistcatcher exiles is what you sacrificed, so no removal's
