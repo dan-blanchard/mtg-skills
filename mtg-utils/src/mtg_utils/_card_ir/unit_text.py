@@ -9,7 +9,6 @@ the tree, never a clause's text"): the row records the strings, no number reads 
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import astuple
 from typing import Any
 
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, tag_of
@@ -18,7 +17,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     parked_otherwise_weighed,
     parked_unless_discard,
 )
-from mtg_utils._card_ir.parked_marks import READ_BESIDE, parked_line
+from mtg_utils._card_ir.parked_marks import READ_BESIDE
 
 
 def phase_description(node: object) -> str:
@@ -47,12 +46,10 @@ def _dropped_past_the_look(unit: AbilityUnit) -> str:
 
 def _weighed(unit: AbilityUnit) -> Iterator[int]:
     """The ids of ``unit``'s parked nodes a shared read already weighs
-    (``parked_marks.READ_BESIDE``); one the ledger files keeps its row alone."""
+    (``parked_marks.READ_BESIDE``)."""
     for n in unit.iter_typed():
         if is_parked_otherwise(n) and parked_otherwise_weighed(unit.node, n):
-            effect = getattr(n, "effect", None)
-            if parked_line(effect) is None:
-                yield id(effect)
+            yield id(getattr(n, "effect", None))
         elif parked_unless_discard(n) is not None:
             yield id(n)
 
@@ -62,15 +59,13 @@ def parked_clauses(unit: AbilityUnit, width: int = 120) -> list[list[Any]]:
     ``Unimplemented`` node under ``unit``, and a third entry, the node's
     ``ConceptNode.no_value`` mark, where the recovery stage set one (a rider on
     the owner's no-value list: ``parked_marks.PRISMATIC_RIDER``) or a shared read
-    weighs the clause (``parked_marks.READ_BESIDE``); or, as a list, the clause's
-    ledger row (``parked_marks.ParkedLine``, field by field)."""
+    weighs the clause (``parked_marks.READ_BESIDE``)."""
     marks = {id(c.node): c.no_value for c in unit.effects if c.no_value}
     marks |= dict.fromkeys(_weighed(unit), READ_BESIDE)
     more = _dropped_past_the_look(unit)
     return ([[LOOK_DROPPED, more[:width]]] if more else []) + [
         [str(getattr(n, "name", "") or ""), phase_description(n)[:width]]
         + ([marks[id(n)]] if id(n) in marks else [])
-        + ([list(astuple(line))] if (line := parked_line(n)) else [])
         for n in unit.iter_typed()
         if tag_of(n) == "Unimplemented"
     ]

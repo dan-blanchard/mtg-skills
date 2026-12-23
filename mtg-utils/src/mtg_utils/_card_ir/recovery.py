@@ -108,7 +108,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     parked_unless_discard,
 )
 from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
-from mtg_utils._card_ir.parked_ledger import mark_parked_lines
 from mtg_utils._card_ir.parked_marks import PRISMATIC_RIDER
 from mtg_utils._card_ir.perpetual_rules import EARLIER, EVERYWHERE, PERPETUAL_RESIDUES
 from mtg_utils._card_ir.text_idioms import _DICE_TRIG
@@ -2608,7 +2607,6 @@ def apply_unimplemented_recovery(
         return tree
 
     mark_unparsed_costs(tree)
-    mark_parked_lines(tree)
     before = l1_identity(tree)
     changed = False
     new_units = []

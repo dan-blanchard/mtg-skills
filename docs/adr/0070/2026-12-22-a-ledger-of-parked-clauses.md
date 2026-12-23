@@ -1,3 +1,5 @@
+**Ended by the amendment of 2026-12-23** ("our parser reads the line, or nobody does"): a row said one card's clause by hand in our words, which is no reading; the table and its module are deleted and its clauses are unread again.
+
 ## Merged (2026-12-22)
 
 - The merge gate on `5227e8f75` (on main `e6ebecc18`) passed: VERDICT: nothing the tuner reads moved (no scoring run needed).

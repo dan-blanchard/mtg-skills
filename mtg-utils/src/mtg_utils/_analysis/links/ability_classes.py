@@ -53,7 +53,6 @@ from mtg_utils._card_ir.crosswalk.reads import PARKED_UNLESS
 from mtg_utils._card_ir.parked_marks import (
     PRISMATIC_RIDER,
     READ_BESIDE,
-    ParkedLine,
 )
 
 # ── CR 702's section names (comprehensive-rules-20261106.txt, "702.N. <Name>") ─────
@@ -477,7 +476,6 @@ COUNTED_ELSEWHERE: dict[str, Elsewhere] = {
     "N20": Elsewhere(
         "an action another line waits on", "the line that waits on that action"
     ),
-    "N21": Elsewhere("a step or a limit of its own line", "the line it stands in"),
     "N27": Elsewhere(
         "an ability that untaps the creature an Aura locks",
         "the lock, which falls on the turns they pay for it",
@@ -486,9 +484,6 @@ COUNTED_ELSEWHERE: dict[str, Elsewhere] = {
 #: The words of the lines left open by their typed shape (``families.unit_row``), one
 #: a shape: a payoff at the Nth counter, and a copy of a card that may be cast.
 FREE_COPY = "a copy cast for free"
-#: The kind a parked clause's own line carries: read only where a number counts that
-#: line, or games price it (:func:`_with_ledger`).
-OWN_LINE = "N21"
 PARKED_CLAUSE = "D1 parked clause"
 
 
@@ -933,28 +928,7 @@ def _no_value_clause(parked: list[str], rules: Rules) -> bool:
     """A parked clause the owner's no-value list holds (:data:`NO_VALUE_CLAUSES`), or
     one a shared read already weighs (``parked_marks.READ_BESIDE``)."""
     mark = parked[2] if len(parked) > 2 else ""
-    if not isinstance(mark, str):  # the ledger's row
-        return False
     return mark == READ_BESIDE or (rules.owner_list and mark in NO_VALUE_CLAUSES)
-
-
-def _ledger_line(parked: list, rules: Rules) -> ParkedLine | None:
-    """The parked clause's row in the ledger (``parked_ledger``), read off the mark
-    its own row of the unit carries, or ``None``."""
-    if not rules.owner_list or not isinstance(parked[-1], list):
-        return None
-    return ParkedLine(*parked[-1])
-
-
-def ledger_kinds(card: dict, a: Ability) -> frozenset[str]:
-    """The kinds the ledger of parked clauses gives the ability ``a`` of ``card``."""
-    return frozenset(
-        line.kind
-        for u in card["units"]
-        if (u["face"], u["unit"]) == (a.face, a.unit)
-        for p in u["parked"]
-        if (line := _ledger_line(p, DEFAULT)) is not None
-    )
 
 
 #: The effects of a line that sets cards aside for a later line of its card ("search
@@ -1018,33 +992,6 @@ def _silent(
     if any(p[0] == "unparsed_quantity" and len(p) == 2 for p in u["parked"]):
         out += (answers.NO_QUANTITY,)
     return out + ((answers.NO_CONDITION,) if u["conditions"] else ())
-
-
-def _with_ledger(a: Ability, u: dict, lines: list[ParkedLine]) -> Ability:
-    """``a``, the unit's class read with its marked clauses set aside, with what the
-    ledger says they are: a counted (or learned) line takes their learned kinds; a
-    line that types nothing else, or that a row keyed on its whole text speaks for,
-    is filed by its marks: learned, or counted elsewhere where the carrier stands
-    outside the line. A step of its own line (:data:`OWN_LINE`) with nothing counted
-    beside it stays a parked clause."""
-    learned = tuple(dict.fromkeys(ln.kind for ln in lines if ln.kind in LEARNED))
-    if a.cls in (A, W):
-        kinds = tuple(dict.fromkeys((*a.kinds, *learned)))
-        when = a.conditional or any(ln.condition for ln in lines)
-        return replace(a, kinds=kinds, worth=False, conditional=when) if learned else a
-    typed = (set(u["effects"]) | set(u["statics"])) - GLUE - {"Unimplemented"}
-    if a.cls != E or (typed and not any(ln.whole for ln in lines)):
-        return a
-    if learned:
-        conditional = any(ln.condition for ln in lines) or bool(u.get("conditional"))
-        row = _learned_line(a.face, a.unit, learned[0], conditional=conditional)
-        return replace(row, kinds=learned)
-    outside = [ln.kind for ln in lines if ln.kind != OWN_LINE]
-    if outside:
-        return replace(_elsewhere(a.face, outside[0]), unit=a.unit)
-    return Ability(
-        a.face, a.unit, D, PARKED_CLAUSE, PARKED_CLAUSE, parked=True, reasons=a.reasons
-    )
 
 
 def _zero_answer(lk: dict) -> bool:
@@ -2234,7 +2181,6 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     # the body's units by the face they stand on (a turned card's back: ``back_face``)
     front_body = card.get("body") or {}
     bodies = {b["face"]: b for b in (front_body, front_body.get("back") or {}) if b}
-    marked: dict[tuple[str, int], tuple[dict, list[ParkedLine]]] = {}
     out += [
         Ability(face, -1, D, word, word) for face, word in card.get("open_faces") or ()
     ]
@@ -2257,14 +2203,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             kinds = _worth_of(*read[:2], links, u).get("kinds", ()) if read else ()
             out.append(Ability(u["face"], u["unit"], D, word, word, kinds=kinds))
             continue
-        lines = [ln for p in u["parked"] if (ln := _ledger_line(p, rules))]
-        parked = [
-            p
-            for p in u["parked"]
-            if not _no_value_clause(p, rules) and _ledger_line(p, rules) is None
-        ]
-        if lines:
-            marked[(u["face"], u["unit"])] = (u, lines)
+        parked = [p for p in u["parked"] if not _no_value_clause(p, rules)]
         parked_any = any(p[0] != "unparsed_quantity" for p in parked)
         links = placed[(u["face"], u["unit"])]
         if (
@@ -2439,10 +2378,6 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             else a
             for a in out
         ]
-    out = [
-        _with_ledger(a, *marked[(a.face, a.unit)]) if (a.face, a.unit) in marked else a
-        for a in out
-    ]
     if rules.owner_list:
         out = _with_the_tokens_own(out, face_units)
     if rules.owner_list:

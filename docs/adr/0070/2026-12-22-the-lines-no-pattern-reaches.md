@@ -24,7 +24,7 @@ type put in by a row; filed by its kind; left open with its word.
 - **A condition put back** (`data/misread_abilities.json`): Gríma Wormtongue's and Lethal Throwdown's "if". Phase's own
   warning that it dropped them is not counted once a row holds the ability (`reworded_clauses.mended_words`); Invasion of Pyrulea's, on the
   ability its own row types, goes with them. The reworded tokens retire the bridge `human_token_modes_parked`.
-- **By kind** (`data/parked_ledger.json`): Hold for Ransom may be ended by the creature's controller (a drawback, N1e);
+- **By kind** (the ledger of parked clauses, ended by the amendment of 2026-12-23: these clauses are unread again): Hold for Ransom may be ended by the creature's controller (a drawback, N1e);
   Exotic Pets' counter of each kind your creatures hold is a copy of counters, no proliferate (CR 701.34a); Say Its Name's two copies are its own search's cost.
 
 ### BEFORE ANYTHING READS THIS NUMBER

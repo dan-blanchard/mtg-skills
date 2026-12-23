@@ -73,9 +73,6 @@ def test_every_listed_test_exists():
 
 
 def test_every_listed_card_still_has_a_line_waiting():
-    ledger = json.loads(
-        (Path(testkit.__file__).parent / "data" / "parked_ledger.json").read_text()
-    )
-    marked = {row["card"] for row in [*open_rows().values(), *ledger["rows"]]}
+    marked = {row["card"] for row in open_rows().values()}
     cards = {card for rule, card, _test in waiting_rows() if rule != "learn"}
     assert [c for c in sorted(cards) if not _still_waits(c, marked)] == []

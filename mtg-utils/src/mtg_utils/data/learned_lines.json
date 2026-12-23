@@ -1,7 +1,7 @@
 {
  "meta": {
   "what": "the lines whose worth the refit learns (decisions 159 to 170, G465): each kind's name, group, side and measure; the statics and event kinds that fall in each; a kind/variant is the same class name binding another side (G476)",
-  "written_by": "impact/read-and-priced/build/gen.py from the planner's groups.py and page.py; then build/edit5.py (G480); impact/saves-2/build_fix/learned_row.py (G503); impact/energy-uses/write_learned.py; impact/silent-clauses (G568): the kinds' reads / hands_out, by hand (energy-left's too); impact/misreads-2/write_learned.py; impact/small-families/edit1.py; wave1-mends: on_its_host, by hand"
+  "written_by": "impact/read-and-priced/build/gen.py from the planner's groups.py and page.py; then build/edit5.py (G480); impact/saves-2/build_fix/learned_row.py (G503); impact/energy-uses/write_learned.py; impact/silent-clauses (G568): the kinds' reads / hands_out, by hand (energy-left's too); impact/misreads-2/write_learned.py; impact/small-families/edit1.py; wave1-mends: on_its_host, by hand; mend-bump-lines: the four kinds only the ledger of parked clauses reached, taken out"
  },
  "groups": {
   "taps": {
@@ -667,12 +667,6 @@
    "side": "benefit",
    "measure": "events"
   },
-  "theirs-put-into-play": {
-   "name": "an opponent may put a creature card onto the battlefield",
-   "group": "drawback",
-   "side": "drawback",
-   "measure": "events"
-  },
   "back-no-creature": {
    "name": "comes back as no creature: its other lines go on",
    "group": "extra",
@@ -840,24 +834,6 @@
    "group": "limits",
    "side": "benefit",
    "measure": "events"
-  },
-  "battle counters": {
-   "name": "moves a battle's defense counters",
-   "group": "extra",
-   "side": "benefit",
-   "measure": "events"
-  },
-  "AddCounter/turn": {
-   "name": "one more counter each time, for a turn",
-   "group": "extra",
-   "side": "benefit",
-   "measure": "events"
-  },
-  "spend any color": {
-   "name": "mana of any color for some of your spells or abilities",
-   "group": "rules",
-   "side": "benefit",
-   "measure": "turns"
   },
   "your-hexproof": {
    "name": "you have hexproof: opponents' spells and abilities can't target you",

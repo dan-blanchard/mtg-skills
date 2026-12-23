@@ -71,7 +71,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 - **Which attack a later counter reaches: what is owed (ADR-0070's amendment "which attack a later counter reaches").** The arrival use rates pool cards that cannot attack the turn they come with cards that can (the plan: `drafts/plan-arrival-split.md`, counts A, then B and C for priced triggers). `BoostLink` holds no fact for a trigger's price, nor the return link for who attacks: an attack trigger naming its target (`attack_target_filter`) counts no attack of the turn, LOW for Breena, the Demagogue and dethrone.
 
 - **Clauses our parser has no rule for yet**: the plan `drafts/plan-own-parser.md` beside the measurements (43 rules by phase's
-  source files; `impact/own-parser/rules.tsv` sorts every line), and `data/open_lines.json` and `data/parked_ledger.json` here, which may only shrink.
+  source files; `impact/own-parser/rules.tsv` sorts every line), and `data/open_lines.json` here, which may only shrink.
 - **What a typed clause shows the families** (2026-12-22): a restriction of three kinds reads less mana with a use than two of them (Volshe Tideturner 0.10, Vodalian Arcanist 0.19, LOW);
   mana added at the next main phase is "not in the table" (Conduit of Storms).
 - **Glimpse the Impossible reads one Spawn a cast** (2026-12-22, LOW): the count of cards put into the graveyard is unread (0.76; about 1.14 by hand).
@@ -125,10 +125,9 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   player's own artifacts (creatures and tokens in) and graveyard by own turn; counterspells (Metallic Rebuke, Artistic
   Refusal) read no arrival, so their cut is unread.
 - **The ways to cast: counted, not priced** (2026-12-22; ADR-0070's amendment "the counted inputs of the ways to cast"). `data/ways_to_cast.json` has no reader: the slices that price the ways (less mana first, then more mana) are next, with what their check found (the sweeps' cast turn already moves the mana value; one split made twice; `Optional` + {0} + Gift is a free gift; buyback). The "printed" arrival rows of 6 or more mana are filled partly by cards cast early. Brawl and Commander have no counts.
-- **The ledger of parked clauses: what is left** (2026-12-22; ADR-0070's amendment "a ledger of parked clauses"). Clauses a number
-  prices wait for a rule of our parser (list: `~/mtg/tuner-work/cause-graph/impact/parked-ledger/left-for-typed-rows.md`,
-  made before the ledger: it still lists cards with rows). The typed sisters of the "mana of any color" rows (Vizier of the
-  Menagerie, Chromatic Orrery) stay open while the parked ones are read.
+- **The clauses the ledger of parked clauses held are unread again** (2026-12-23; the amendment of 2026-12-23 ended the
+  ledger): 33 clauses of 28 cards, each waiting for a rule of our parser (all in `impact/own-parser/rules.tsv`). The typed
+  sisters of the "mana of any color" clauses (Vizier of the Menagerie, Chromatic Orrery) stay open.
 
 - **Batch B3 (bodies made, and bodies locked): what is left** (2026-12-21; ADR-0070's amendment "bodies made, and bodies
   locked"): a stun counter's or a "next untap step" tap's turns have events and no points (about 1.2% of limited's play:

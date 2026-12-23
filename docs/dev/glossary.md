@@ -101,9 +101,8 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
 - **PLAN VALUE**: what a deck's cards add to its payoffs' waits beyond the average deck, per
   seen copy, one part per family, side and unit; netted, so it can be negative (the owner's
   decision 104; `links/plan_value.py`).
-- **PARKED CLAUSE / LEDGER**: text phase leaves as `Unimplemented`; the ledger
-  (`_card_ir/parked_ledger.py`) says what such a clause is where no number of ours prices it,
-  one row a clause, found by equality.
+- **PARKED CLAUSE**: text phase leaves as `Unimplemented`. Our parser reads it by a rule
+  for its pattern, or it stays unread under phase's own word; no table says what it does.
 - **WAY / EARLIER CAST**: one way a card can be cast and the mana it asks for on a turn; a card whose own cost a
   count cuts (convoke, delve, affinity) has one way, whose mana falls with the count (`links/ways.py`).
   A card with one optional extra cost in mana (kicker, offspring) has TWO ways, paid and not, which

@@ -1358,8 +1358,8 @@ def effect_event_links(tree: ConceptTree) -> tuple[EffectEventLink, ...]:
 
 def plain_use(tree: ConceptTree, index: int) -> EffectEventLink:
     """A link that says nothing but when and how often the unit at ``index`` is used
-    (its trigger, its cost, its timing), for a line the ledger of parked clauses reads
-    (``learned._events``): no family lists it."""
+    (its trigger, its cost, its timing), for the energy a line's uses pay
+    (``effect_events_impact.unit_uses``): no family lists it."""
     unit = tree.units[index]
     link = replace(_base(tree, index, unit), side="yours")
     got = _with_use_facts(tree, unit, cast("list[BoostLink]", [link]))

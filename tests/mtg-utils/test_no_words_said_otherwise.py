@@ -25,9 +25,9 @@ from mtg_utils.testkit import test_card, test_phase_records
 _DATA = Path(str(files("mtg_utils").joinpath("data")))
 _CARD_IR = Path(mtg_utils.__file__).parent / "_card_ir"
 
-#: The lines read wrongly that no rule reads yet, and the clauses filed by hand. A rule
-#: that reads one takes it out: both may only shrink.
-OPEN_LINES, LEDGER = 137, 33
+#: The lines read wrongly that no rule reads yet. A rule that reads one takes it out:
+#: the list may only shrink.
+OPEN_LINES = 137
 
 
 def _nodes(value: object) -> Iterator[dict]:
@@ -107,10 +107,8 @@ def test_an_open_line_is_in_its_cards_own_words(row):
     assert any(said in words for words in held), row["card"]
 
 
-def test_the_open_lines_and_the_ledger_only_shrink():
-    ledger = json.loads((_DATA / "parked_ledger.json").read_bytes())["rows"]
+def test_the_open_lines_only_shrink():
     assert len(open_rows()) <= OPEN_LINES
-    assert len(ledger) <= LEDGER
 
 
 def _oracle_files() -> list[Path]:

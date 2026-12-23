@@ -276,7 +276,7 @@ def test_every_counted_event_kind_has_a_home():
 
 
 #: sha256 of data/learned_lines.json
-TABLE = "53e2d81e384a8a5d58979e26a710563f6bf8889d3ed11cfebbafa0d1034d0721"
+TABLE = "be824dbd316f3d68f13a20131a5cc9984232bd369fe9967450aa5f824a303887"
 
 
 def test_the_table_is_pinned():

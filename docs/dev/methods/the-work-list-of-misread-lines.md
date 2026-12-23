@@ -14,8 +14,8 @@ sentence of a card said in other words: it takes a wrong reading away and puts n
 
 ## WHY NOTHING WE HAVE CAN DO IT
 
-`parked_ledger.py` files clauses phase itself parks (it marks them); a line phase reads WRONGLY carries no mark, so nothing
-in the tree tells it from a right one. The bridge ledger and `misparsed_shapes.py` mend by a pattern: where one reads the
+A clause phase itself parks is marked by phase and is unread by itself; a line phase reads WRONGLY carries no mark, so
+nothing in the tree tells it from a right one. The bridge ledger and `misparsed_shapes.py` mend by a pattern: where one reads the
 line, the row goes. Until 2026-12-23 the rows were loaded by the module of the two tables of reworded lines, which are
 deleted; this module is what stays of it.
 

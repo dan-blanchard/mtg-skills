@@ -322,7 +322,7 @@ TEST_DIRS = ("tests",)
 # Source labels for the three name sources the AST scan cannot see.
 PRESET_SOURCE = "theme_presets (fixture)"
 LEDGER_SOURCE = "bridge_ledger (pin)"
-LINES_SOURCE = "open_lines / parked_ledger (row)"
+LINES_SOURCE = "open_lines (row)"
 
 
 def usage_scan_dirs(repo_root: Path) -> list[Path]:
@@ -393,13 +393,12 @@ def _bridge_pin_names() -> set[str]:
 
 
 def _unread_line_names() -> set[str]:
-    """The cards of our parser's work list (``open_lines.json``) and of the clauses
-    filed by hand (``parked_ledger.json``): ``test_no_words_said_otherwise`` asks each
-    row's record whether the line still stands, over the tables themselves."""
+    """The cards of our parser's work list (``open_lines.json``):
+    ``test_no_words_said_otherwise`` asks each row's record whether the line still
+    stands, over the table itself."""
     from mtg_utils._card_ir.open_lines import open_rows
-    from mtg_utils._card_ir.parked_ledger import ledger_rows
 
-    return {row["card"] for row in (*open_rows().values(), *ledger_rows())}
+    return {row["card"] for row in open_rows().values()}
 
 
 def _existing_names(out_path: Path) -> set[str]:
