@@ -68,23 +68,27 @@ def test_a_distinct_from_alone_keeps_its_stated_half(board):
 
 
 @pytest.mark.parametrize(
-    ("name", "low", "high"),
+    ("name", "low", "high", "lasts"),
     [
         # cast_by(3), an instant or sorcery, 0.8568 x 3 opponents x 1.64
         # creatures x 0.29 token share x 1.0 (a destroy) = 1.2225 (before the hold's level; repinned after slice H)
         # (hand-recomputation.txt); the second half kept read 0.611, under
         # the targeted half 0.790
-        ("Maelstrom Pulse", 0.949, 0.996),  # repinned: hold's level (slice H)
+        ("Maelstrom Pulse", 0.949, 0.996, 1.0),  # repinned: hold's level (slice H)
         # cast_by(3), another permanent, 0.8691 x 3 x 1.64 x 0.29 x 1.0
         # (an exile) = 1.2400; before 0.727, its targeted half (before the hold's level; repinned after slice H)
-        ("Detention Sphere", 0.999, 1.05),  # repinned: hold's level (slice H)
+        # the number counts the exile for the share the Sphere stays (an exile
+        # until the card leaves): 1.024 x 0.947 = 0.969 by hand
+        ("Detention Sphere", 0.999, 1.05, 0.947),  # repinned: hold's level (slice H)
     ],
 )
-def test_the_rider_is_the_number_on_commander(name, low, high):
+def test_the_rider_is_the_number_on_commander(name, low, high, lasts):
     card = test_card(name)
     rider = card_link_impact(card, _rider(name), COMMANDER, "theirs")
     assert low <= rider <= high
-    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(rider)
+    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(
+        rider * lasts, abs=1e-3
+    )
 
 
 def test_the_rider_reads_the_token_share_on_brawl():

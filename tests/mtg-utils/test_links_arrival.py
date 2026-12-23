@@ -157,18 +157,18 @@ def test_a_ramp_sorcery_reads_the_instant_or_sorcery_row():
 
 
 def test_a_creature_and_a_rock_read_their_own_rows():
-    """Banisher Priest's removal is a creature's arrival; Mind Stone's mana
+    """Man-o'-War's bounce is a creature's arrival; Mind Stone's mana
     a rock's turns out from an other-permanent arrival, both well under on
-    curve (0.837 and 3.78 in limited); the priest's enters trigger times the
+    curve (0.837 and 3.78 in limited); the creature's enters trigger times the
     measured level a cast (``kill_level``, carried)."""
     from mtg_utils._analysis.links.impact import impact, on_curve
     from mtg_utils._analysis.links.mana_impact import mana_made
 
-    priest = test_card("Banisher Priest")
-    assert 0.80 < impact(priest, LIMITED, "theirs")[0] / LIMITED.kill_level < 0.87
+    bounce = test_card("Man-o'-War")
+    assert 0.80 < impact(bounce, LIMITED, "theirs")[0] / LIMITED.kill_level < 0.87
     assert (
-        impact(priest, LIMITED, "theirs")[0]
-        < impact(priest, on_curve(LIMITED), "theirs")[0]
+        impact(bounce, LIMITED, "theirs")[0]
+        < impact(bounce, on_curve(LIMITED), "theirs")[0]
     )
     stone = test_card("Mind Stone")
     assert 3.6 < mana_made(stone, LIMITED) < 3.95

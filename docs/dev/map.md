@@ -160,6 +160,9 @@ Shared machinery (each the ONE place):
   (`bodies._counted_bodies`, `made_body_impact._army`, `use_profile`; the use facts on `MadeBodyLink.use`); an Aura's
   lock in points `links/lock_impact.py` `body_locked` (times the share of the turns its Aura stays,
   `data/lock_auras.json` by `lock_inputs`); tests `tests/mtg-utils/test_links_bodies_made_locked.py`.
+- An exile until the card leaves (Banisher Priest): `links/impact.py` `kept_away` (the share of the creature's turns it
+  lasts, `data/exile_until.json` by `exile_until_input`), read by `impact` on the opponents' side and by the registry's
+  link rows; tests `tests/mtg-utils/test_links_exile_until.py`.
 - Cast face down (batch B5): `links/face_down.py` (`presence(card, board)`, the registry's body: the better of a morph's two castings,
   `Presence.castings`; `turning`, `turned_up`), row B5.1; the castings as options `choices.CASTINGS`, `turning_cost`, `_cast_options`; a creature that
   enters tapped `body_presence._entered_tapped` (row B5.2); tests `tests/mtg-utils/test_links_face_down.py`.

@@ -1,0 +1,122 @@
+{
+ "meta": {
+  "written_by": "impact/exile-until/write_inputs.py",
+  "counted_by": "impact/exile-until/count.py",
+  "plan": "impact/exile-until/PLAN.md",
+  "source": "counts.SET.json, 25 sets (STX left out)",
+  "source_sha256": "cde94ad8d497499bcb4b0debed26486d8f91c0f34e8c69b44c4014120ea50eac",
+  "population": "the user's only cast of the turn, landed, attack or not, one opposing creature gone at its end with no death filed: that creature",
+  "figure": "of the exiled creatures whose game still runs in round k after the cast (0: the cast's), the share still away: the permanent is out, or a token was exiled (CR 111.8)",
+  "casts": {
+   "artifact": 79489,
+   "aura": 59566,
+   "aura on a creature": 30673,
+   "creature": 136322,
+   "enchantment": 623846,
+   "vehicle": 21807
+  },
+  "tokens": {
+   "artifact": 0.0812,
+   "aura": 0.0387,
+   "aura on a creature": 0.0452,
+   "creature": 0.0941,
+   "enchantment": 0.0342,
+   "vehicle": 0.0784
+  },
+  "cards": {
+   "artifact": 6,
+   "aura": 4,
+   "aura on a creature": 3,
+   "creature": 11,
+   "enchantment": 23,
+   "vehicle": 2
+  },
+  "status": "measured"
+ },
+ "away": {
+  "artifact": [
+   0.9789,
+   0.935,
+   0.9076,
+   0.8846,
+   0.8633,
+   0.8446,
+   0.8275,
+   0.8106,
+   0.7939,
+   0.7776,
+   0.7623,
+   0.7482
+  ],
+  "aura": [
+   0.9857,
+   0.9556,
+   0.9385,
+   0.9249,
+   0.9122,
+   0.9017,
+   0.8933,
+   0.8859,
+   0.8796,
+   0.8722,
+   0.8628,
+   0.8664
+  ],
+  "aura on a creature": [
+   0.9082,
+   0.6957,
+   0.5487,
+   0.4355,
+   0.3496,
+   0.2862,
+   0.2444,
+   0.2189,
+   0.202,
+   0.1942,
+   0.1974,
+   0.2016
+  ],
+  "creature": [
+   0.9072,
+   0.7121,
+   0.6003,
+   0.5169,
+   0.4576,
+   0.4113,
+   0.3782,
+   0.3565,
+   0.3414,
+   0.3327,
+   0.3237,
+   0.3185
+  ],
+  "enchantment": [
+   0.9869,
+   0.9532,
+   0.932,
+   0.9138,
+   0.899,
+   0.8852,
+   0.8727,
+   0.8611,
+   0.849,
+   0.8382,
+   0.8263,
+   0.8166
+  ],
+  "vehicle": [
+   0.9531,
+   0.8015,
+   0.693,
+   0.6061,
+   0.5369,
+   0.4881,
+   0.451,
+   0.4232,
+   0.3919,
+   0.3698,
+   0.3643,
+   0.3583
+  ]
+ }
+}

@@ -852,6 +852,10 @@ class DeathLink:
     #: 110.2a); ``""`` where it does not come back. Read by the blink views
     #: and by :func:`kept_by_you`.
     under: str = ""
+    #: Whether an exile until the card leaves gives what it took back to its owner's
+    #: hand, not to the battlefield (read off the linked return: Fear of Abduction),
+    #: so it has to be cast again. Read by the leave row's status.
+    handed_back: bool = False
     #: Whether what comes back is not the face that left (CR 712.11: a
     #: double-faced card put onto the battlefield enters front face up; CR
     #: 712.11a: "transformed", back face up): a return ``transformed``
@@ -1383,6 +1387,7 @@ def _death_link(
     returns: str = "",
     recast: bool = False,
     under: str = "",
+    handed_back: bool = False,
     transformed: bool = False,
     creature: bool = True,
     amount: int | None = None,
@@ -1449,6 +1454,7 @@ def _death_link(
         returns=returns,
         recast=recast,
         under=under,
+        handed_back=handed_back,
         transformed=transformed,
         creature=creature,
         amount=amount,
@@ -5234,6 +5240,7 @@ class _Return(NamedTuple):
     returns: str = ""
     under: str = ""
     transformed: bool = False
+    handed_back: bool = False
 
 
 #: Whose permanent a link can take that can be an opponent's.
@@ -5352,6 +5359,7 @@ def _comes_back(
             RETURNS_LEAVES,
             UNDER_OWNER if linked is None else return_control(linked),
             getattr(linked, "enter_transformed", None) is True,
+            getattr(linked, "destination", None) == "Hand",
         )
     away = _chapters_away(tree, unit)
     if away:

@@ -217,6 +217,9 @@ CR_MARK = re.compile(r"^CR (702\.\d+[a-z]?)")
 #: worst input): the quick pass's reading (G258) ranks below stated.
 QUICK = ac.QUICK
 RANK = {QUICK: 4, "stated": 3, "carried": 2, "measured": 1}
+#: The quick pass's row for an exile until the card leaves that gives the card back to
+#: its owner's hand (``impact.HANDED_BACK``).
+HANDED_BACK_ROW = "EX.1"
 
 # ── the units: one string a figure (ADR-0073's amendment "the value readout") ──────
 #: The removal number's unit (``impact.impact``): creatures that leave, per side.
@@ -936,7 +939,16 @@ def _leave_value(
             note(bk.link_status(link, board))
         return got
     if link.creature:
-        return abs(im.card_link_impact(card, link, board, _sided(side)))
+        whole = abs(im.card_link_impact(card, link, board, _sided(side)))
+        if _sided(side) != "theirs":
+            return whole
+        kept = im.kept_away(card, link, board)
+        if kept < 1:
+            if link.handed_back:
+                note(str(qp.row(HANDED_BACK_ROW)["status"]))
+            elif board.name != im.LIMITED.name:
+                note("carried")
+        return whole * kept
     got = nc.link_removed(card, link, board, _sided(side))
     if got.status:
         note(got.status)
@@ -1069,7 +1081,9 @@ def _leave_read(
             "theirs",
             im.impact(card, board, "theirs")[0],
             CREATURES_REMOVED,
-            UNRECORDED,
+            QUICK
+            if any(k.handed_back and im.kept_away(card, k, board) < 1 for k in own)
+            else UNRECORDED,
         ),
         *(
             Figure(

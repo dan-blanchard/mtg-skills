@@ -440,9 +440,10 @@ _HAND_WRITTEN_INTERACTION = ("counterspell", "pacify-aura")
 def removals_a_game(card: dict, board: Board) -> float:
     """What a card adds to a deck's expected removals over a game it is seen
     in, for the removal row's floor in events (Dan's decisions, 2026-11-28):
-    the opposing creatures it is expected to remove (``links.labels``), and
-    one for a card whose answer the number does not count yet, where it
-    counts less than one: removal of a permanent that is no creature (in no
+    the opposing creatures it is expected to remove (``links.labels``; an exile until
+    the card leaves counts for the share it lasts), and one for a card whose answer the
+    number does not count yet, where it counts less than one: removal of a permanent
+    that is no creature (in no
     outcome the either/or rulings read as never coming on ``board``, the
     shared ``outcomes.never``: the owner's ruling G64), a counterspell, an Aura
     that neutralizes a creature in place. Both by the removal links the rows

@@ -406,6 +406,20 @@ def returns_input() -> Mapping[str, Any]:
 
 
 @functools.cache
+def exile_until_input() -> Mapping[str, Any]:
+    """How long an exile "until this leaves the battlefield" lasts
+    (``data/exile_until.json``, written by
+    ``~/mtg/tuner-work/cause-graph/impact/exile-until/write_inputs.py`` from counts, no
+    result read): by the kind of the permanent that exiled it (:func:`_exiler`), of the
+    exiled creatures whose game still runs, the share still away each round after."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/exile_until.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@functools.cache
 def graveyard_supply_input() -> Mapping[str, Any]:
     """The measured graveyard supply (``data/graveyard_supply.json``, written by
     ``~/mtg/tuner-work/cause-graph/impact/graveyard-supply/arrivals_inputs.py``
@@ -5691,6 +5705,69 @@ def _face_colours(card: dict, face: str) -> tuple[str, ...] | None:
     return None if colours is None else tuple(colours)
 
 
+#: The word of the leave row's quick-pass reading (``data/quick_pass.json``): the
+#: share counted for a permanent that gives the card back to the battlefield, read for
+#: one that gives it back to its owner's hand.
+HANDED_BACK = "an exile until the card leaves that gives the card back to hand"
+
+
+def _exiler(card: dict) -> tuple[str, bool]:
+    """The kind of permanent ``card`` is, as ``data/exile_until.json`` counts how long
+    what it exiled stays away, and whether it leaves as a creature does: a creature, an
+    Aura on a creature (it goes with its bearer, CR 704.5m), a Vehicle (it attacks and
+    blocks, but only while it is crewed), another Aura, an artifact, an enchantment."""
+    front = str(card.get("type_line") or "").partition("//")[0]
+    if "Creature" in front:
+        return "creature", True
+    if "Aura" in front:
+        hosts = {
+            t for tree in trees_for(dict(card)) for t in tree.card_enchant_core_types
+        }
+        return ("aura on a creature", True) if "Creature" in hosts else ("aura", False)
+    for kind in ("Vehicle", "Artifact", "Enchantment"):
+        if kind in front:
+            return kind.lower(), False
+    return "", False
+
+
+def kept_away(card: dict, link: DeathLink, board: Board) -> float:
+    """The share of an exiled creature's turns that ``link`` keeps it away: 1 for a
+    removal for good. An exile until ``card`` leaves (``DeathLink.back``
+    ``until_leaves``: "exile target creature an opponent controls until this creature
+    leaves the battlefield") gives it back then (CR 610.3): over the rounds the creature
+    would have stayed (``Board.survives_creature``, while the game runs), the counted
+    share still away (:func:`exile_until_input`; an exiled token never returns, CR
+    111.8), the mean over the turns ``card`` is cast. The count is limited's; another
+    board moves it by its own stay of such a permanent over limited's."""
+    kind, dies_as_one = _exiler(card)
+    away = exile_until_input()["away"].get(kind)
+    if link.back != "until_leaves" or away is None:
+        return 1.0
+
+    def stay(on: Board) -> tuple[float, ...]:
+        return on.survives_creature if dies_as_one else on.survives_other
+
+    still = [
+        min(1.0, share * here / counted)
+        for share, here, counted in zip(away, stay(board), stay(LIMITED), strict=False)
+    ]
+    kept = cast = 0.0
+    for turn, share in cast_turns(printed_value(card), board, stays_as(card)):
+        if not share:
+            continue
+        left = [
+            there * runs
+            for there, runs in zip(
+                board.survives_creature, board.reaches[turn:], strict=False
+            )
+        ]
+        kept += (
+            share * sum(a * b for a, b in zip(still, left, strict=False)) / sum(left)
+        )
+        cast += share
+    return kept / cast if cast else 1.0
+
+
 def _at_instant_speed(card: dict, link: DeathLink) -> bool:
     """Whether a link can go off on an opponent's turn: an instant or a card
     with flash, an activated ability, or a trigger that is no step of your
@@ -5841,7 +5918,9 @@ def impact(
     one of them alone (:func:`whole_way`, on either side and for a trigger's).
     ``counted``: what one link counts, of its own reading (one side only), a payment's
     by what it buys and what a use gives up (``paid.counted``: the readout's loss; the
-    readers that want the permanent gone give none)."""
+    readers that want the permanent gone give none). An exile until the card leaves
+    counts on the opponents' side for the share of the creature's turns it lasts
+    (:func:`kept_away`); a reader of events (``dies``, ``blinks``) counts it whole."""
     from mtg_utils._analysis.links import faces
     from mtg_utils._analysis.links.opened import as_read
     from mtg_utils._analysis.links.ways import best_ways
@@ -5888,6 +5967,11 @@ def impact(
             (_side_value(card, link, board, side, blinks=blinks), link)
             for link in links
         ]
+        if side == "theirs" and not (dies or blinks):
+            # a reader of an event (a creature leaves) counts it whole
+            scored = [
+                (got * kept_away(card, link, board), link) for got, link in scored
+            ]
         if counted is not None:
             scored = [(counted(link, got), link) for got, link in scored]
     if not scored:

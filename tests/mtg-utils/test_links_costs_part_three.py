@@ -270,12 +270,14 @@ def test_item_2_a_return_of_the_card_itself_is_priced_and_goes_off_once():
         # from the turn after it arrives) read as p / (1 + p) (the owner's G88):
         # 0.3793 uses, at the worth of one repeating use taken flat from the first
         # build (0.2461 over its halved 0.2477 uses, 0.9934): 0.3769. Main 0.4922.
+        # Its exile lasts while the Angel stays: 0.267 x 0.666 = 0.178 by hand
+        # (``impact/exile-until/hand.fix.txt``).
         (
             "Angel of Condemnation",
             "theirs",
-            0.255,
-            0.280,
-        ),  # repinned: hold's level (slice H)
+            0.170,
+            0.186,
+        ),  # repinned: hold's level (slice H); an exile until the card leaves
         # "{T}, Exert this creature: It deals 1 damage to target creature." p is
         # the PLAIN tap ability's rate (a creature's tap, the exert left out of the
         # use kind: G88, which rate), p / (1 + p): 0.5271 uses x 0.7164 = 0.3776; (before the hold's level; repinned after slice H)
@@ -336,12 +338,14 @@ def test_item_2_held_kinds_keep_mains_reading(name: str, read: str, main: float)
 @pytest.mark.parametrize(
     ("name", "boards"),
     [
-        ("Angel of Condemnation", ("commander",)),
+        # limited: 0.200 x 0.704 = 0.141, under the row's line (an exile until
+        # the card leaves)
+        ("Angel of Condemnation", ("limited", "commander")),
     ],
 )
 def test_item_2_row_crossings(name, boards):
     """It leaves the removal row on these boards (main counted it there):
-    Angel of Condemnation stays in limited's and Brawl's, and Fervent
+    Angel of Condemnation stays in Brawl's, and Fervent
     Paincaster in every row it was in (the skipped untap on the plain tap's
     rate, G88)."""
     card = test_card(name)
@@ -399,7 +403,6 @@ def test_item_3_zombie_assassin_is_held():
 @pytest.mark.parametrize(
     ("name", "board"),
     [
-        ("Angel of Condemnation", "limited"),
         ("Angel of Condemnation", "brawl"),
         # 0.1741 / 0.2372 by hand (limited / Brawl; ``costs-3/hand3.py``) over the
         # line 0.16

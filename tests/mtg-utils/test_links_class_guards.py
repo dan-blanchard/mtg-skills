@@ -244,6 +244,8 @@ _READ_WITHOUT_A_LINK = frozenset(
         # a use that asks energy: the rule's row by id (``boost_impact``,
         # ``ability_boost_impact``), the one-event row by its word (``families``)
         *("EN1.1", "EN1.2", "EN1.3"),
+        # a fact of the leave link, no condition: read by id (``families._leave_value``)
+        "EX.1",
     },
 )
 

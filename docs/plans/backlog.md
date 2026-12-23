@@ -1914,6 +1914,17 @@ the link gaps the census found", 2026-12-13; census
   link reads `back ""`; the census's 13 own until-leaves exiles (the owner's boundary (2))
   miss it. A `misparsed_shapes` row; no number moves (the removal number counts an
   until-leaves exile as leaving).
+- **An exile until the card leaves, what is left (ADR-0070's amendment "an exile until the card
+  leaves").** (a) The count of opposing NONCREATURE permanents removed (`noncreature_impact`) still
+  counts an Oblivion Ring's artifact whole: about 5% HIGH. (b) A host that ends itself: Static
+  Prison's creature is away .835 of its turns where its kind reads .95; Parallax Wave (fading)
+  likewise. (c) Hostage Taker's card may be cast by its controller, and then never comes back: LOW.
+  (d) A Vehicle's curve rests on two cards (Detention Chariot and Mysterious
+  Limousine, 21,807 casts). (e) Four Sagas exile "until this leaves" and are sacrificed after their
+  last chapter, and read as if they stayed (Summon: Ixion, Battle at the Helvault, Vault 13:
+  Dweller's Journey, Trial of a Time Lord: HIGH, no play); mark an `until_leaves` on a Saga with its
+  chapters left. (f) Palace Jailer (until an opponent becomes the monarch) still reads one whole
+  removal: HIGH, no play.
 - **A granted until-leaves exile reads `back ""`**: `deaths._comes_back` reads an ability
   with no unit (a granted one) for `blink` only, so Constricting Sliver's "Sliver creatures
   you control have 'When this creature enters, you may exile target creature an opponent
