@@ -224,11 +224,8 @@ def test_a_keyword_its_own_unit_carries_is_counted_once():
     """Persist's unit (phase's "CR 702.79a") carries the keyword: no keyword row."""
     ab = _abilities("Glen Elendra Archmage")
     assert [a.keyword or a.group for a in _kw_rows(ab)] == ["Flying"]
-    # changeling: the static phase built for it is the one ability
-    assert (
-        _subs("Changeling Outcast").count("U3 changeling: needs a plan-value reading")
-        == 1
-    )
+    # changeling: the static phase built for it is the one ability (fit's, N12)
+    assert _subs("Changeling Outcast").count("N12 its own colour or type") == 1
     # kicker: its cost line is the one ability
     assert _subs("Aether Figment").count("N2 kicker or additional-cost line") == 1
 
@@ -254,17 +251,6 @@ def test_cant_be_countered_is_counted_by_the_protection_number():
 
 @pytest.mark.parametrize(
     ("name", "sub"),
-    [("Changeling Outcast", "U3 changeling: needs a plan-value reading")],
-)
-def test_a_line_that_needs_a_reading_is_uncovered_in_a_class_of_its_own(name, sub):
-    ab = _abilities(name)
-    assert sub in [a.sub for a in ab]
-    assert all(a.cls == cv.U for a in ab if a.sub == sub)
-    assert cv.card_class(ab) != "covered"
-
-
-@pytest.mark.parametrize(
-    ("name", "sub"),
     [
         ("Toski, Bearer of Secrets", "N1 restriction on the card itself"),
         ("Aether Figment", "N2 kicker or additional-cost line"),
@@ -272,6 +258,8 @@ def test_a_line_that_needs_a_reading_is_uncovered_in_a_class_of_its_own(name, su
         ("Fiery Temper", "N4 madness's discard replacement"),
         ("Pacifism", "N5 an Aura's Enchant line"),
         ("Cavern of Souls", "N6 as it enters, choose"),
+        # every creature type: fit's lists hold it (packet effects-3)
+        ("Changeling Outcast", "N12 its own colour or type"),
     ],
 )
 def test_a_no_value_line(name, sub):

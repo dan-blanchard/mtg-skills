@@ -49,10 +49,10 @@ from importlib.resources import files
 REWORDED_SHA256 = "c94ab3899e6854db7f5f30e32a51f0bb82e93e5e3f7ae16016131b00d65ecf66"
 
 #: The same for the abilities phase reads wrongly.
-MISREAD_SHA256 = "07c50620a5b505dc9e866dd7f6f64e16535aea244aabf7ac965a7385a05c4238"
+MISREAD_SHA256 = "e873712b15d83825b24426751a5d2babaea6206c7a0a564e99fc1ac8ac9ea212"
 
 #: The same for the lines read wrongly that are left open.
-OPEN_SHA256 = "94ec91314668513b7081fa587b849d7e37a68dbd93ad6ce25b2f1300f38daae3"
+OPEN_SHA256 = "89688a4345300036caf7b2f41e6922f1ee135821b80f240633528b5c3b7ed7bc"
 
 #: The lists of a face record that hold abilities.
 FIELDS = ("abilities", "triggers", "static_abilities", "replacements")

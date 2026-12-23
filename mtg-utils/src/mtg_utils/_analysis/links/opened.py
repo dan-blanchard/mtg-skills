@@ -52,8 +52,6 @@ COUNTERS_IF = "counters if what is put there is of a kind: its share is unread"
 #: "Put up to one land card discarded this way onto the battlefield" (Mind Roots).
 DISCARDED_KIND = "how often a card just discarded is of that kind is uncounted"
 
-#: "When that creature dies this turn, create a 2/2 Detective token" (CR 603.7a).
-DIES_THIS_TURN = "only if the chosen creature dies this turn: its share is uncounted"
 #: "Creatures you control have base power and toughness X/X until end of turn."
 COUNTED_BASE = "a base size set to a counted number: no link reads it"
 #: "At the beginning of your first main phase, ~ becomes a copy of ..." (CR 707.2).
@@ -158,16 +156,6 @@ def _shape(unit: AbilityUnit) -> Opened | None:
         for n in nodes
     ):
         return Opened(COUNTERS_IF, ("enters",))
-    # "that creature" the line named, or a spell's "it" (phase's ``SelfRef``)
-    named = {"ParentTarget"} | ({"SelfRef"} if unit.kind == "Spell" else set())
-    if "RollDie" not in tags and any(
-        tag_of(n) == "CreateDelayedTrigger"
-        and tag_of(when := getattr(n, "condition", None)) == "WhenDies"
-        and tag_of(getattr(when, "filter", None)) in named
-        for n in nodes
-    ):
-        # the instruction itself is read: the pump, the damage, the protection
-        return Opened(DIES_THIS_TURN, ("boost", "leave", "protection"))
     if any(_sets_a_counted_base(n) for n in nodes):
         return Opened(COUNTED_BASE, (ALL,))
     if unit.trigger_event == "phase" and "BecomeCopy" in tags:

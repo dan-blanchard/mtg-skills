@@ -2488,6 +2488,11 @@ FAMILIES: tuple[Family, ...] = (
                 if {tp.NEXT_UNTAP, tp.WHILE_CONTROLLED} & set(link.kept_by.split("+"))
                 else ()
             ),
+            *(
+                ("AddTargetReplacement",)
+                if tp.WHILE_CONTROLLED in link.kept_by.split("+")
+                else ()
+            ),
         ),
     ),
     Family(
@@ -2702,7 +2707,7 @@ def _body(card: dict, board: Board) -> dict | None:
 def _back_row(card: dict, face: str, body: bp.CreatureBody, got: bp.Presence) -> dict:
     """The body on a card's back face (``back_face``), in :func:`_body`'s fields: the
     number is the card's, one for both faces; its haste is left unread (whether it
-    attacks the turn it is there is not counted)."""
+    attacks the turn it is there is not counted) where it comes anew."""
     read = set(bp.keyword_columns(body))
     kinds = {k: evasion_keyword_kind(k) for k in body.keywords}
     names = {k for k in body.keywords if bp.KEYWORD_COLUMNS.get(k) in read}
@@ -2711,6 +2716,8 @@ def _back_row(card: dict, face: str, body: bp.CreatureBody, got: bp.Presence) ->
     }
     # crew is what a Vehicle's reading is net of (CR 702.122a)
     names |= {"crew"} if body.crew is not None else set()
+    # a card that turns over where it stands came earlier: its haste is worth 0
+    names |= {bp.HASTE} & body.keywords if bf.turns_where_it_stands(card) else set()
     haste = f"{PRESENCE}: {bp.HASTE_MARK}"
     # a craft whose material no file counts leaves the line open with its word
     word = bf.NO_MATERIAL if not got.value and bf.NO_MATERIAL in got.marks else ""
@@ -2734,7 +2741,7 @@ def _back_row(card: dict, face: str, body: bp.CreatureBody, got: bp.Presence) ->
         "stated_units": _evasion_units(body),
         "answer": "" if got.value or word else bp.NO_BETTER,
         "keywords": dict.fromkeys(sorted(names), got.status),
-        "keyword_reasons": {k: haste for k in body.keywords if k == bp.HASTE},
+        "keyword_reasons": {k: haste for k in body.keywords - names if k == bp.HASTE},
     }
 
 

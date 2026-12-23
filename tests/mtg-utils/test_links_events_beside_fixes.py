@@ -88,7 +88,8 @@ def test_tap_or_untap_is_two_options():
     ("name", "kind", "group"),
     [
         ("Airtight Alibi", "Unsuspect", "extra"),
-        ("Spikeshell Harrier", "ChangeSpeed", "extra"),
+        # THEIR speed lowered, not yours raised (packet effects-3)
+        ("Spikeshell Harrier", "ChangeSpeed/theirs", "limits"),
         ("Walking Bulwark", f"{_TOUGHNESS}/rules", "rules"),
     ],
 )

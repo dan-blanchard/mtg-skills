@@ -135,10 +135,12 @@ def test_a_mutate_return_is_made_at_the_cast(name):
 
 
 @pytest.mark.parametrize("name", ["Samwise the Stouthearted", "Salvager of Ruin"])
-def test_a_card_put_there_this_turn_is_unsized(name):
-    assert cards_gained(test_card(name), LIMITED) == 0
+def test_a_card_put_there_this_turn_waits_for_a_creature_to_go(name):
+    # read since packet effects-3 (row R2D.this-turn.e3): the share of rounds one goes
+    assert 0.1 < cards_gained(test_card(name), LIMITED) < 0.4
     link = next(k for k in card_draw_links(test_card(name)) if k.route == "to_hand")
-    assert milled_word(link) == PUT_THIS_TURN
+    assert link.this_turn == "round"
+    assert milled_word(link) != PUT_THIS_TURN
 
 
 @pytest.mark.parametrize(

@@ -36,7 +36,8 @@ share of creatures its narrowing names (``Board.names``):
   (:attr:`~taps.TapLink.kept`: one for "its controller's next untap step", N stun
   counters); an Aura's lock on the creature it taps, the Aura's own turns out after
   its cast (``impact.turns_out(..., wait=1)``, offer 2 (a)); a lock "for as long as
-  you control" the card, one step (:data:`ONE_STEP_FLOOR`).
+  you control" the card, the card's own turns out after the tap
+  (:data:`ITS_TURNS_OUT`), a Saga's one step (:data:`ONE_STEP_FLOOR`).
 * "tap X target creatures" (Lost in the Maze) is read as ONE target (:data:`X_TARGETS`,
   a floor; STATED).
 * ENTERED TAPPED: ``P x Board.arrivals x nm x turns_out``, the board's opposing
@@ -63,6 +64,7 @@ from typing import TYPE_CHECKING, cast
 from mtg_utils._analysis.links import energy, having, how_many, legacy
 from mtg_utils._analysis.links.impact import (
     LIMITED,
+    from_turn,
     printed_value,
     rated_by_its_stay,
     refill_of,
@@ -142,6 +144,8 @@ CREATURES_ALONE = "stated: read on creatures alone (a floor)"
 TARGET_PLAYER = "stated: a target player read as an opponent (one board)"
 #: A lock "for as long as you control" the card read as one untap step (a floor).
 ONE_STEP_FLOOR = "stated: a lock while you control the card read as one step"
+#: One read over the card's own turns out after the tap, as an Aura's lock is.
+ITS_TURNS_OUT = "stated: a lock while you control the card held for its turns out"
 #: Stun counters beside a tap, on creatures tapped already.
 STUN_ON_TAPPED = "unsized: stun counters on a creature already tapped: no number"
 #: The conservative rule's once; the word names its reason.
@@ -169,6 +173,7 @@ WORDS: tuple[str, ...] = (
     CREATURES_ALONE,
     TARGET_PLAYER,
     ONE_STEP_FLOOR,
+    ITS_TURNS_OUT,
     COUNTED_ONCE,
 )
 
@@ -300,7 +305,8 @@ def link_words(link: TapLink) -> frozenset[str]:
     if link.side == "target_player":
         out.add(TARGET_PLAYER)
     if WHILE_CONTROLLED in link.kept_by.split("+"):
-        out.add(ONE_STEP_FLOOR)
+        held = any(rider.while_out for rider in link.riders)
+        out.add(ITS_TURNS_OUT if held else ONE_STEP_FLOOR)
     if link.verb == TAP:
         # a replacement and a lock read their turns out, never the use machinery's
         # once
@@ -318,11 +324,15 @@ ONE_OF_THEM = (
 def _rider_on(rider: Rider, card: dict, board: Board, turn: int) -> float:
     """The untap steps one rider keeps a tapped permanent down for, on own turn
     ``turn``: its steps, times the X that turn's lands leave (``how_many.x_paid``) or
-    what it counts, times the chance of its own condition (what you must control at
-    ``having``'s count, any other at the board's one condition value)."""
+    what it counts, or the turns the card stays out after it, times the chance of its
+    own condition (what you must control at ``having``'s count, any other at the
+    board's one condition value)."""
     steps: float = rider.steps
     out = "Creature" in str(card.get("type_line"))
-    if rider.key == X_PAID:
+    if rider.while_out:
+        # the turns' own reach is in these weights, as in ``turns_out``'s
+        steps = sum(w for _at, w in from_turn(turn, board, stays_as(card), wait=1))
+    elif rider.key == X_PAID:
         spare = how_many.x_paid(printed_value(card), 1, board, turn)
         steps *= sum(n * share for n, share in spare)
     elif rider.key and rider.key != how_many.SOME:
@@ -543,6 +553,7 @@ __all__ = [
     "COUNTED_ONCE",
     "CREATURES_ALONE",
     "GRANTED",
+    "ITS_TURNS_OUT",
     "NARROWING_UNREAD",
     "NONCREATURE_TAP",
     "NO_ARRIVAL_INPUT",

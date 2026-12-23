@@ -567,9 +567,10 @@ def test_nothing_reads_the_number():
         "_analysis/links/ability_boost_impact.py",
         # the word of a card that comes back as no creature: a learned line
         "_analysis/links/ability_classes.py",
-        # a land that becomes a creature for good, on its kind's stock (row R8.2)
-        "_analysis/links/animated.py",
         "_analysis/links/arriving_bodies.py",
+        # a land that turns over or becomes a creature for good, on its kind's stock
+        # (rows R2T.G3.e3, R8.2)
+        "_analysis/links/back_face.py",
         "_analysis/links/boost_impact.py",
         "_analysis/links/cost_impact.py",
         "_analysis/links/families.py",

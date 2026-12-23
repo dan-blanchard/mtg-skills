@@ -113,14 +113,12 @@ def test_a_grant_after_two_kinds_of_token_is_neither_tokens_own():
 # invariant: a die's row that waits on a death is no "dies this turn"
 def test_a_rolled_rows_death_is_not_this_turns():
     lines = opened.open_lines(test_card("The Deck of Many Things")).values()
-    assert opened.DIES_THIS_TURN not in {line.word for line in lines}
+    assert not [line.word for line in lines if "dies" in line.word]
 
 
 @pytest.mark.parametrize(
     ("card", "word", "stands"),
     [
-        (test_card("Turn Inside Out"), opened.DIES_THIS_TURN, "boost"),
-        (test_card("Felonious Rage"), opened.DIES_THIS_TURN, "boost"),
         (test_card("Sita Varma, Masked Racer"), opened.COUNTED_BASE, opened.ALL),
         (test_card("Taskmaster, Mercenary Mimic"), opened.COPY_EACH_TURN, opened.ALL),
     ],
@@ -131,10 +129,10 @@ def test_a_line_no_family_reads_rightly_is_open_by_its_shape(card, word, stands)
     assert stands in line.stands
 
 
-def test_what_comes_when_the_creature_dies_this_turn_is_no_familys_number():
+def test_what_comes_when_the_creature_dies_this_turn_is_opened_no_more():
+    # one condition of every family since packet effects-3 (``terms.DIES_LATER``)
     card = test_card("Turn Inside Out")
-    assert opened.as_read(card, "boost") is card
-    assert opened.as_read(card, "made body") is not card
+    assert opened.as_read(card, "made body") is card
 
 
 # invariant: a card's own counted base size is its body's reading

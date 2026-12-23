@@ -8979,6 +8979,31 @@ def effect_is_delayed(root: object, effect_node: object) -> bool:
     )
 
 
+def _named_death_ids(root: object) -> frozenset[int]:
+    # "that creature" the ability named, or a spell's "it" (phase's ``SelfRef``)
+    named = {"ParentTarget"}
+    if getattr(root, "kind", None) == "Spell":
+        named.add("SelfRef")
+    return frozenset(
+        id(inner)
+        for delayed in iter_typed_nodes(root)
+        if tag_of(delayed) == "CreateDelayedTrigger"
+        and tag_of(when := getattr(delayed, "condition", None)) == "WhenDies"
+        and tag_of(getattr(when, "filter", None)) in named
+        for inner in iter_typed_nodes(delayed)
+        if inner is not delayed
+    )
+
+
+def waits_on_the_named_death(root: object, effect_node: object) -> bool:
+    """Whether ``effect_node`` belongs to a delayed trigger that waits for the creature
+    the ability named to die ("When that creature dies this turn, surveil 1", phase's
+    ``WhenDies`` on an "it"; CR 603.7a): a use may set it up and see nothing of it."""
+    if not isinstance(root, TypedMirrorNode):
+        return id(effect_node) in _named_death_ids(root)
+    return id(effect_node) in memo_on(root, "_xw_named_death_ids", _named_death_ids)
+
+
 def _owner_multi_target(root: object, effect_node: object) -> object:
     """The ``multi_target`` range of the wrapper that directly owns
     ``effect_node`` (phase's ``{min, max}`` of how many objects it takes), or

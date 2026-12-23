@@ -951,6 +951,9 @@ class DrawLink:
     #: For a return from your graveyard: how many cards the same ability mills into it
     #: first ("mill three cards, then return a land card"), 0 for none.
     mills_first: int = 0
+    #: For a return of ONE card that was put into your graveyard this turn: the turns
+    #: its use can follow (:data:`A_ROUND`, :data:`OWN_TURNS`), ``""`` for any other.
+    this_turn: str = ""
     #: Whether a search puts the cards it finds on top of its searcher's
     #: library (a ``PutAtLibraryPosition`` at ``Top`` of the found cards:
     #: Vampiric Tutor), not third from the top (Long-Term Plans) nor a put of
@@ -3087,7 +3090,7 @@ def _graveyard_bounce(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     if whose == "yours":
         facts.update(_returned(read, at, chose))
     if "ZoneChangedThisTurn" in filter_predicates(chose):
-        facts["unpriced"] = (PUT_THIS_TURN,)
+        facts.update(_put_this_turn(read, facts, whose, amount))
     return DrawLink(
         whose=whose,
         amount=amount,
@@ -3189,6 +3192,27 @@ SEEKS_AS_MANY = "a seek of as many cards as the same instruction discards"
 PUT_THIS_TURN = (
     "unsized: a card put there this turn: the graveyard's count is not its supply"
 )
+
+
+#: The turns a return of a card put there this turn can follow: every player's (an
+#: instant, a flash card, an ability used at any time), your own alone.
+A_ROUND = "round"
+OWN_TURNS = "own"
+
+
+def _put_this_turn(
+    read: _Read, facts: dict[str, Any], whose: str, amount: int | None
+) -> dict[str, Any]:
+    """A return of one card of yours put there this turn waits for a permanent of yours
+    to go (:attr:`DrawLink.this_turn`); any other number of them has no number."""
+    if whose != "yours" or amount != 1 or not facts.get("grave_kind"):
+        return {"unpriced": (PUT_THIS_TURN,)}
+    at_any_time = (
+        facts["delivery"] == "activated"
+        or read.tree.is_type("Instant")
+        or "Flash" in read.tree.card_keywords
+    )
+    return {"this_turn": A_ROUND if at_any_time else OWN_TURNS}
 
 
 def _seeks_what_was_discarded(read: _Read, at: int) -> bool:
@@ -3327,7 +3351,7 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     if zone == "Graveyard" and whose == "yours":
         facts.update(_returned(read, at, target))
     if "ZoneChangedThisTurn" in filter_predicates(target):
-        facts["unpriced"] = (PUT_THIS_TURN,)
+        facts.update(_put_this_turn(read, facts, whose, amount))
     if mill is not None:
         facts["milled"] = count_amount(getattr(mill, "count", None))[0]
         facts["takes"] = take_arms(getattr(target, "filter", None))

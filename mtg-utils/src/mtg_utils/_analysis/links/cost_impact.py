@@ -193,6 +193,8 @@ ABILITIES_UNREAD = (
 #: keeps :data:`ABILITIES_UNREAD`: the ability itself has to be read first.
 ABILITIES_CUT = "your other abilities cost less: learned"
 ABILITIES_TAXED = "abilities cost more: learned"
+#: A cut of the ability that turns the card over: ``back_face`` asks that much less.
+OWN_TURNING_CUT = "the ability that turns it over costs less: read in its turning"
 OWN_ARRIVAL_CAST_TURN = "its own arrival: read by links.cast_turn"
 #: A cut by a count the card's own arrival reads (``ways.link_cut``): the card is
 #: cast earlier, and every number of it is read on those casts.
@@ -1357,6 +1359,8 @@ def _abilities_word(link: CostLink) -> str:
     """The word of a change to what abilities cost, by whose they are and which
     way it goes."""
     if link.what == _OWN_ABILITY:
+        if link.of_its_turning:
+            return OWN_TURNING_CUT
         sized = link.direction == "reduce" and link.amount is not None
         return "" if sized else ABILITIES_UNREAD
     if link.direction == "raise":
@@ -1571,6 +1575,7 @@ __all__ = [
     "OWN_CUT_TARGET",
     "OWN_CUT_UNTYPED",
     "OWN_RAISE_TARGET",
+    "OWN_TURNING_CUT",
     "PAYS_INSTEAD_CURVE_CAP",
     "RATE_POPULATION",
     "SAVED_AT_USE",

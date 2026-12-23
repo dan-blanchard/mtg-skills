@@ -77,6 +77,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     triggers_once_an_object,
     unit_repeats,
     waits_for_a_nth_counter,
+    waits_on_the_named_death,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.trees import trees_for
@@ -267,7 +268,8 @@ class BodyLink:
     asks: tuple[str, int, bool] | None = None
     price: str = ""
     #: The row that counts what its trigger waits for where that is the second, or a
-    #: later one, of its kind in a turn (``boosts.later_event_row``: "whenever you draw
+    #: later one, of its kind in a turn, or your attack with any creature
+    #: (``boosts.later_event_row``: "whenever you draw
     #: your second card each turn"), ``""`` for any other: such an event is as much a
     #: condition as an "if" is, and ``conditional`` does not say it.
     later_event: str = ""
@@ -881,8 +883,8 @@ class MadeBodyLink:
     #: creature or another creature you control with power 4 or greater dies"), or as
     #: one that enters: the card's own death, or arrival, fires it too.
     itself_too: bool = False
-    #: The instruction sits in a delayed trigger the use creates ("When it dies
-    #: this turn, manifest dread": ``reads.effect_is_delayed``).
+    #: The instruction sits in a delayed trigger the use creates, and happens on a turn
+    #: nobody read ("at the beginning of the next end step": :func:`_later`).
     delayed: bool = False
     #: A face-down body put under another player's control or a target player's
     #: (phase's recipient: the ``target`` of the face-down instruction, neither
@@ -1078,7 +1080,7 @@ def made_body_links(
                     graveyard=bool(event.get("graveyard", False)),
                     own_death=bool(event.get("own_death", False)),
                     back_face=back_face,
-                    delayed=effect_is_delayed(unit.node, node),
+                    delayed=_later(unit, node),
                     other_player=whose == ELSEWHERE,
                     theirs=whose == THEIRS,
                     recipient_unread=kind == FACE_DOWN
@@ -1166,6 +1168,15 @@ def _turns_it(tree: ConceptTree, unit: AbilityUnit, node: object) -> bool:
         ):
             return True
     return False
+
+
+def _later(unit: AbilityUnit, node: TypedMirrorNode) -> bool:
+    """Whether a delayed trigger makes the body on another turn than the use. "When it
+    dies this turn, manifest dread" is the use's own turn, under a condition the terms
+    hold (``terms.DIES_LATER``)."""
+    return effect_is_delayed(unit.node, node) and not waits_on_the_named_death(
+        unit.node, node
+    )
 
 
 def _use(
@@ -1426,7 +1437,7 @@ def _animated_bodies(
                 graveyard=bool(event.get("graveyard", False)),
                 own_death=bool(event.get("own_death", False)),
                 back_face=back_face,
-                delayed=not attached and effect_is_delayed(unit.node, node),
+                delayed=not attached and _later(unit, node),
                 fly=fly,
                 asks="Artifact"
                 if "Artifact" in kinds and not _makes_artifacts(tree)
@@ -1578,7 +1589,7 @@ def _counted_bodies(
                 graveyard=bool(event.get("graveyard", False)),
                 own_death=bool(event.get("own_death", False)),
                 back_face=back_face,
-                delayed=effect_is_delayed(unit.node, node),
+                delayed=_later(unit, node),
                 other_player=whose == ELSEWHERE,
                 theirs=whose == THEIRS,
                 each=scope_of(unit, node) in ("Opponent", _EACH_PLAYER),

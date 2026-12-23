@@ -101,8 +101,9 @@ def test_a_siege_whose_back_creature_is_read_is_priced():
 
 
 def test_turning_another_card_is_not_the_card_turning():
-    abilities = _classed("Attentive Skywarden")
-    assert ac.card_class(abilities) == "partly"
+    # an Incubator of yours turned over: an event of its own (packet effects-3), no N7
+    (line,) = [a for a in _classed("Attentive Skywarden") if a.unit == 0]
+    assert (line.cls, line.kinds) == (ac.A, ("turns-another",))
 
 
 @pytest.mark.parametrize("name", ["Loan Shark", "Insatiable Gorgers"])
@@ -275,7 +276,7 @@ def test_every_counted_event_kind_has_a_home():
 
 
 #: sha256 of data/learned_lines.json
-TABLE = "868eb2f28821c1fbbfe22d0d629a7c95e8a1f80d1481cbc7a006e76eec2e4cc9"
+TABLE = "b97a7f692ffa1fd5b20a76122df648491c3a0d2cda5da0d3924143946b731d0a"
 
 
 def test_the_table_is_pinned():

@@ -34,7 +34,6 @@ from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links.arrivals_impact import stock
 from mtg_utils._analysis.links.creature_body import (
     SACRIFICES_ITSELF,
     CreatureBody,
@@ -498,25 +497,6 @@ def _copied(card: dict, how: Becomes, board: Board) -> float:
     return total
 
 
-def _land_for_good(card: dict, how: Becomes, body: CreatureBody, board: Board) -> float:
-    """A land's body from the turn its mana is paid: each new share of the copies that
-    have paid is one more creature from that turn on, with a creature's stay and not a
-    land's (it may die from then on), its keywords' rents in the same share."""
-    paid = bf.Turning(bf.PAID, how.mana, chosen=True)
-    plain = replace(body, keywords=frozenset(), flying=False, reach=False)
-    kind, total = str(bp.kind_of(body)), 0.0
-    for cast_on, profile in bp.profiles(card, board):
-        before = 0.0
-        for turn, weight in profile:
-            now = bf.turned(paid, board, cast_on, turn, printed_value(card))
-            new, before = max(0.0, now - before), now
-            bare = bf._points(plain, board, turn)  # noqa: SLF001
-            words = bf._points(body, board, turn) / bare if bare else 1  # noqa: SLF001
-            flies = body.flying or body.reach  # its kind's stock is its own already
-            total += weight * new * stock(kind, turn) * (1 if flies else words)
-    return total
-
-
 def asked(card: dict, board: Board) -> float:
     """The mana becoming a creature asks over a game: each new share paid, once."""
     how = becomes(card)
@@ -550,7 +530,9 @@ def presence(card: dict, board: Board) -> bp.Presence:
         points = (
             _woken(card, how, board)
             if how.body is None
-            else _land_for_good(card, how, how.body, board)
+            else bf.from_then_on(
+                card, bf.Turning(bf.PAID, how.mana, chosen=True), how.body, board
+            )
             if how.kind == LAND
             else _for_good(card, how, how.body, board)
         )

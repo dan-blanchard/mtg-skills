@@ -779,6 +779,8 @@ KEYWORD_NO_VALUE = {
         for k in ("Station", "Saddle", "StartYourEngines", "Storied", "Bestow")
     },
     norm("Devoid"): "N12",
+    # every creature type (702.73a): fit's list of the kind (``wants.CHANGELING``)
+    norm("Changeling"): "N12",
     **{norm(k): "N13" for k in ("Partner", "Companion")},
 }
 #: The units the no-value list holds by their one typed instruction (beside the
@@ -803,9 +805,6 @@ ONE_INSTRUCTION_NO_VALUE = {
     "SolveCase": "N11",
     "BecomePrepared": "N14",
     CHOOSE: "N16",
-}
-NEEDS_READING = {
-    "U3": "changeling: needs a plan-value reading",
 }
 # (U4, "can't be countered", is the protection family's link since slice P0: a link
 # no number counts, with its word)
@@ -1122,6 +1121,9 @@ def _a_class(
     reading = (
         [lk for lk in links if lk["role"] != "cost"] if rules.own_effect else links
     )
+    # a cut of the ability that turns the card over is read in its turning: the line is
+    # what it does
+    reading = [lk for lk in reading if lk["why"] != ci.OWN_TURNING_CUT]
     if not reading:
         return None
     reading = _sorted_out(reading, rules)
@@ -1655,7 +1657,7 @@ def _no_value(
     ):
         return _filed("N6")
     if self_static and u["statics"] == ["AddAllCreatureTypes"]:
-        return U, "U3 " + NEEDS_READING["U3"]
+        return _filed("N12")
     key = _no_value_kind(
         u, eff, face_units or [], self_static=self_static, day_night=day_night
     )
@@ -1697,7 +1699,14 @@ def _no_value_kind(
     (:data:`LOOK_AT_TOP`, N18)."""
     if (
         "Transform" in eff
-        and set(eff) <= {"Transform"} | MOVE_WRAPPERS
+        and (
+            set(eff) <= {"Transform"} | MOVE_WRAPPERS
+            # "transform this land, then untap it": it stands ready to attack
+            or (
+                set(eff) == {"Transform", "SetTapState"}
+                and "SetTapState/Untap" in u["typed"]
+            )
+        )
         and "SelfRef" in u["deep"]
         and u.get("turns_itself", True)
     ):
@@ -2084,8 +2093,8 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     """One card's abilities, each classed: the first that applies of A (a link with a
     number), L (a link of a family with no number yet), B (a payoff wait with no link),
     D (the parser: parked clause, unparsed quantity or condition, empty unit, no trees),
-    W (learned), N (counted elsewhere), U (needs a reading: changeling;
-    uncovered), E (the rest, by
+    W (learned), N (counted elsewhere), U (needs a reading; uncovered:
+    no line since changeling went to fit, N12), E (the rest, by
     phase's names); V a card with no ability at all; X a card the rows could not
     read."""
     if card.get("error"):
@@ -2372,16 +2381,6 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             out.append(_elsewhere(face, key, keyword=kw))
         elif rules.owner_list and _waits_for_a_body(card, face, n):
             out.append(_learned_line(face, -1, NO_BODY, keyword=kw))
-        elif rules.owner_list and n == "changeling":
-            out.append(
-                Ability(
-                    face,
-                    -1,
-                    U,
-                    "U3 " + NEEDS_READING["U3"],
-                    "U3 " + NEEDS_READING["U3"],
-                )
-            )
         else:
             out.append(Ability(face, -1, E, "E", f"keyword:{kw}"))
     if body is not None:

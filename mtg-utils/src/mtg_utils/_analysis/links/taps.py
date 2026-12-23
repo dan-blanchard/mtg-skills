@@ -173,6 +173,9 @@ def _of_a_paid_few(unit: AbilityUnit) -> bool:
         for node in iter_typed_nodes(unit.node)
         if (multi := getattr(node, "multi_target", None)) is not None
     )
+    #: It holds for as long as you control the card: its steps are the card's own turns
+    #: out after the tap (no Saga: it goes after its last chapter).
+    while_out: bool = False
 
 
 #: :attr:`Rider.key` of an X the spell pays for.
@@ -422,6 +425,28 @@ def _apart(one: tuple[Branch, ...], other: tuple[Branch, ...]) -> bool:
     )
 
 
+def _untap_replaced(unit: AbilityUnit, node: object) -> str:
+    """How long an effect's "that creature can't become untapped" keeps down what the
+    ability tapped (phase's plain replacement of an untap put on the target, its
+    duration on the instruction around it), ``""`` for any other effect."""
+    stopped = getattr(node, "replacement", None)
+    if (
+        tag_of(node) != "AddTargetReplacement"
+        or stopped is None
+        or replacement_event_tag(stopped) != _UNTAP_EVENT
+        or getattr(stopped, "execute", None) is not None
+        or getattr(stopped, "condition", None) is not None
+    ):
+        return ""
+    around = (n for n in iter_typed_nodes(unit.node) if _effect_of(n) is node)
+    lasts = next((node_duration(n) for n in around), None)
+    return _DURATIONS.get(lasts or "", "")
+
+
+def _effect_of(node: object) -> object:
+    return getattr(node, "effect", None)
+
+
 def _riders(
     tree: ConceptTree, unit: AbilityUnit, tap: object
 ) -> tuple[tuple[Rider, ...], str, bool]:
@@ -434,6 +459,7 @@ def _riders(
     unread = False
     arms = _record_facts(tree, tap).get("branch", ())
     shared = _condition(unit, tap)
+    stays = "Saga" not in tree.card_subtypes
     for node in iter_typed_nodes(unit.node):
         tag = tag_of(node)
         if _apart(arms, _record_facts(tree, node).get("branch", ())):
@@ -449,7 +475,11 @@ def _riders(
                     asked = _condition(unit, node, static)
                     own = bool(asked) and asked != shared
                     reads = _unit_asks(unit, node, static) if own else None
-                    out.append(Rider(1, "", own, reads))
+                    held = stays and how == WHILE_CONTROLLED
+                    out.append(Rider(1, "", own, reads, held))
+        elif how := _untap_replaced(unit, node):
+            by.append(how)
+            out.append(Rider(1, while_out=stays and how == WHILE_CONTROLLED))
         elif (
             tag in ("PutCounter", "PutCounterAll")
             and counter_kind(node) == _STUN_KIND

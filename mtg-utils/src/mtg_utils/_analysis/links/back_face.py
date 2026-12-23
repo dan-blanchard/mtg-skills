@@ -43,6 +43,7 @@ from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import face_down as fd
 from mtg_utils._analysis.links import having
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.arrivals_impact import stock
 from mtg_utils._analysis.links.creature_body import (
     CreatureBody,
     _back_tree,
@@ -81,7 +82,10 @@ SAGA_BACK = "saga_back"
 #: Turned over by crafting (CR 702.167a): a price of mana and materials, read on the
 #: paid kind's counted curve.
 CRAFT = "craft"
-_CURVES = {CRAFT: PAID}
+#: A land turned over by an ability that asks mana and creatures of yours given up
+#: (Westvale Abbey): the paid kind's curve, from the turn you have that many of them.
+GIVEN = "given"
+_CURVES = {CRAFT: PAID, GIVEN: PAID}
 #: Why a crafted back is unread: no file counts what it exiles beside itself.
 NO_MATERIAL = "how often you have its craft's materials is not counted"
 #: Each kind's row of the quick pass.
@@ -96,6 +100,7 @@ ROWS = {
 }
 #: Why a back that is a creature is still unread, where there is a word for it.
 ROWS[CRAFT] = "BC.4"
+ROWS[GIVEN] = "R2T.G3.e3"
 RETURNS = "returns"
 LAND_FRONT = "land front"
 #: The breakdown's key of what the back adds to the front's body.
@@ -108,11 +113,12 @@ _PHYREXIAN = "Phyrexian"
 class Material:
     """What a craft exiles beside the card (CR 702.167a): ``count`` or more of ``kind``
     (``having``'s name; ``""`` where the text names none it holds), for a card of
-    ``colours``."""
+    ``colours``; ``given``: a cost's creatures given up, on the battlefield alone."""
 
     kind: str
     count: int
     colours: tuple[str, ...] = ()
+    given: bool = False
 
 
 @dataclass(frozen=True)
@@ -179,7 +185,8 @@ def _cost_leaves(unit: AbilityUnit) -> list[object]:
 
 
 def _asks(unit: AbilityUnit) -> Turning:
-    """The mana, {T} and Phyrexian symbols an ability's cost holds (kind unset)."""
+    """The mana, {T} and Phyrexian symbols an ability's cost holds (kind unset), a cut
+    of it for each thing you have read at ONE (LOW)."""
     leaves = _cost_leaves(unit)
     mana = life = 0
     for cost in (getattr(leaf, "cost", None) for leaf in leaves):
@@ -193,6 +200,9 @@ def _asks(unit: AbilityUnit) -> Turning:
             else:
                 mana += 1
     taps = any(tag_of(leaf) == "Tap" for leaf in leaves)
+    cut = getattr(unit.node, "cost_reduction", None)
+    if cut is not None and tag_of(getattr(cut, "condition", None)) is None:
+        mana = max(0, mana - int(getattr(cut, "amount_per", 0)))
     return Turning(OWN, mana, taps, life)
 
 
@@ -220,6 +230,48 @@ def _paid(tree: ConceptTree, unit: AbilityUnit) -> bool:
     )
 
 
+def _gives_creatures(unit: AbilityUnit) -> Turning | None:
+    """The turning of a land whose cost is mana, its own {T}, life and a number of
+    creatures given up, under no other condition; the land's own mana, given up with
+    the {T}, is one of its price."""
+    leaves = {str(tag_of(leaf)): leaf for leaf in _cost_leaves(unit)}
+    given = getattr(leaves.get("Sacrifice"), "target", None)
+    count = getattr(leaves.get("Sacrifice"), "count", None)
+    if (
+        "Mana" not in leaves
+        or set(leaves) - {"Mana", "Tap", "PayLife", "Sacrifice"}
+        or list_field(given, "type_filters") != [having.CREATURE]
+        or not isinstance(count, int)
+        or _under_a_condition(unit)
+    ):
+        return None
+    asks = _asks(unit)
+    return replace(
+        asks,
+        kind=GIVEN,
+        mana=asks.mana + asks.taps,
+        chosen=True,
+        material=Material(having.CREATURE, count, given=True),
+    )
+
+
+def _for_mana(front: ConceptTree, unit: AbilityUnit) -> Turning | None:
+    """The turning of a land whose whole cost is mana and its own {T}, one more mana."""
+    asks = _asks(unit)
+    mana = asks.mana + asks.taps
+    paid = _paid(front, unit)
+    return replace(asks, kind=PAID, mana=mana, chosen=True) if paid else None
+
+
+def _given(front: ConceptTree) -> Turning | None:
+    found = (
+        _gives_creatures(unit) or _for_mana(front, unit)
+        for unit in front.units
+        if _turns_over(unit)
+    )
+    return next(filter(None, found), None)
+
+
 def _chosen(unit: AbilityUnit) -> bool:
     """An activated ability, or a trigger its controller may decline."""
     return unit.origin == "ability" or any(
@@ -232,7 +284,7 @@ def unread_back(card: dict) -> str:
     front = _front_tree(whole(card))
     if front is None:
         return ""
-    if front.is_type("Land"):
+    if front.is_type("Land") and _given(front) is None:
         return LAND_FRONT
     if any(
         unit_use_facts(front, unit).get("own_death")
@@ -270,6 +322,8 @@ def way(card: dict) -> Turning | None:
         return None
     if unread_back(card):
         return None
+    if front.is_type("Land"):
+        return _given(front)
     turns = [
         unit
         for unit in front.units
@@ -307,6 +361,22 @@ def way(card: dict) -> Turning | None:
     if not turns or front.is_type("Instant") or front.is_type("Sorcery"):
         return None
     return replace(asks, kind=CHAPTER if "Saga" in front.card_subtypes else PERMANENT)
+
+
+def turns_where_it_stands(card: dict) -> bool:
+    """Whether the card transforms on the battlefield, where it came a turn or more
+    before: a haste behind adds nothing to it (CR 302.6: the player has "controlled the
+    permanent continuously since their most recent turn began"). A card that leaves and
+    returns turned over (a craft, a Saga, a Siege) comes anew."""
+    front, how = _front_tree(whole(card)), way(card)
+    if front is None or how is None or how.kind not in (PAID, NIGHT, OWN, GIVEN):
+        return False
+    return not any(
+        getattr(c.node, "enter_transformed", None) is True
+        for unit in front.units
+        if _turns_over(unit)
+        for c in unit.effects
+    )
 
 
 def of_every_cast(how: Turning) -> bool:
@@ -355,6 +425,8 @@ def material_chance(material: Material, board: Board, turn: int) -> float | None
     graveyard, which none counts."""
     kind, least = material.kind, material.count
     turn = max(turn, 1)
+    if material.given:
+        return having.chance(kind, least, board, turn, out=False, itself=False)
     if kind == having.CREATURE:
         buried = having.counted(f"{having.GRAVEYARD}yours:creature", turn)
         return sum(
@@ -444,10 +516,30 @@ def _stock(card: dict, board: Board) -> list[tuple[int, list[tuple[int, float]]]
     ]
 
 
+def from_then_on(card: dict, how: Turning, body: CreatureBody, board: Board) -> float:
+    """A land's body from the turn its price is paid: each new share of the copies that
+    have paid is one more creature from that turn on, with a creature's stay and not a
+    land's (it may die from then on), its keywords' rents in the same share."""
+    plain = replace(body, keywords=frozenset(), flying=False, reach=False)
+    kind, total = str(bp.kind_of(body)), 0.0
+    for cast_on, profile in bp.profiles(card, board):
+        before = 0.0
+        for turn, weight in profile:
+            now = turned(how, board, cast_on, turn, printed_value(card))
+            new, before = max(0.0, now - before), now
+            bare = _points(plain, board, turn)
+            words = _points(body, board, turn) / bare if bare else 1
+            flies = body.flying or body.reach  # its kind's stock is its own already
+            total += weight * new * stock(kind, turn) * (1 if flies else words)
+    return total
+
+
 def _behind(card: dict, how: Turning, board: Board) -> float:
     """The back's rents alone, for a card whose front is no creature: its casts times
     the counted share of all casts with the back out."""
     behind = back_body(card)
+    if how.kind == GIVEN:
+        return from_then_on(card, how, behind, board)
     if not of_every_cast(how):
         return sum(
             weight

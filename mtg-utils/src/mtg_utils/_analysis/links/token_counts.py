@@ -242,13 +242,23 @@ def _draws(card: dict) -> bool:
     return any(d.route == "draw" and d.whose == "yours" for d in card_draw_links(card))
 
 
+def _attacked(turn: int) -> float:
+    """The share of own turns ``turn`` on which any creature of yours attacks."""
+    rows = having.turn_counts()["attackers"]
+    return rows[str(min(turn, len(rows)))][0]
+
+
 def later_event(card: dict, link: BodyLink) -> OnTurn | None:
     """How often a round brings the second of an event in a turn that a repeating
-    maker waits for (``BodyLink.later_event``), your turn's and the opponent's added:
-    that IS its use, no share of one. ``None`` for any other link, one a condition or a
+    maker waits for (``BodyLink.later_event``), your turn's and the opponent's added,
+    or your attack with any creature (your own turn's): that IS its use, no share of
+    one. ``None`` for any other link, one a condition or a
     price gates besides, and an event no file counts for this card."""
     from mtg_utils._analysis.links.boost_impact import event_rates
 
+    if link.later_event == ATTACKED:
+        plain = not (link.gated or link.price or link.opponent_decides or link.branch)
+        return _attacked if plain and link.repeatable else None
     row = event_rates()["events"].get(link.later_event)
     gated = link.gated or link.price or link.opponent_decides or link.branch
     if row is None or gated or not link.repeatable or link.on_turns == "other":
@@ -290,8 +300,7 @@ def holds(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
 
         return _in_a_round(link, side("own"), side("after")) if least == 1 else None
     if kind == ATTACKED:
-        rows = having.turn_counts()["attackers"]
-        return lambda turn: rows[str(min(turn, len(rows)))][0]
+        return _attacked
     if kind in COUNTED_AT_THE_END:
 
         def tail(turn: int) -> float:
@@ -333,7 +342,8 @@ def watched_share(link: BodyLink, board: Board) -> float:
 
 
 def _uncounted(card: dict, link: BodyLink, board: Board) -> bool:
-    gated = link.gated or link.opponent_decides or bool(link.later_event)
+    later = link.later_event not in ("", ATTACKED)
+    gated = link.gated or link.opponent_decides or later
     if link.branch or not (link.repeatable and gated):
         return False
     return holds(card, link, board) is None

@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import pytest
 
+from mtg_utils._analysis.links import having
 from mtg_utils._analysis.links.deaths import (
     RETURNS_AN_UNBLOCKED_ATTACKER,
     card_leave_links,
@@ -489,10 +490,11 @@ def test_mobilizes_tokens_wait_for_its_attack(board, hand):
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 0.9539),
-        (BRAWL, 0.8890),  # repinned: hold's level (slice H)
-        (COMMANDER, 2.6070),  # one for each of three opponents (G592)
-    ],  # repinned: Brawl length 8.225 (slice L)
+        # repinned: your attack at its counted share of turns (packet effects-3)
+        (LIMITED, 1.2300),
+        (BRAWL, 1.1235),
+        (COMMANDER, 3.2718),  # one for each of three opponents (G592)
+    ],
     ids=lambda x: getattr(x, "name", str(x)),
 )
 def test_whenever_you_attack_does_not_wait(board, hand):
@@ -500,13 +502,18 @@ def test_whenever_you_attack_does_not_wait(board, hand):
     each opponent, create a 1/1 white Human creature token that's tapped and
     attacking …". Any creature of yours attacking sets it off, so it asks
     nothing of Adeline's own attack and does not wait, though phase types its
-    trigger as it types mobilize's: 0.42 x T3(0) = 0.42 x 2.2711 = 0.9539 on
-    limited (Brawl 0.42 x 2.9915, Commander 0.42 x 2.7216, times its three
-    opponents), not 0.42 x T3(1) = 0.42 x 1.4751 = 0.6195."""
+    trigger as it types mobilize's: her turns out from the one she comes on, each at
+    the counted share of own turns on which any creature of yours attacks
+    (``data/turn_counts.json``: .39 on turn 3, .57 on turn 5), not one creature's
+    0.42 a turn (0.9539 on limited), nor her turns after the first."""
     assert bodies(test_card("Adeline, Resplendent Cathar"), board) == pytest.approx(
         hand, rel=WITHIN
     )
-    each = board.attack_rate * _turns(3, board)
+    any_attacks = having.turn_counts()["attackers"]
+    each = sum(
+        w * any_attacks[str(min(t, len(any_attacks)))][0]
+        for t, w in turn_weights(3, board, "creature")
+    )
     assert hand == pytest.approx(each * board.opponents, abs=1e-4)
 
 

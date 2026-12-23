@@ -57,6 +57,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from functools import cache
+from math import prod
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.costs import X_COST_VALUE
@@ -71,6 +72,7 @@ from mtg_utils._analysis.links.creature_body import (
 )
 from mtg_utils._analysis.links.deaths import EXERTED, wait_skipped_by
 from mtg_utils._analysis.links.draws import (
+    A_ROUND,
     DIGITAL_TO_HAND,
     LANDS_LOOKED,
     LEGENDARY,
@@ -1330,6 +1332,17 @@ def _found(link: DrawLink, board: Board, turn: int, *, note: Note = None) -> flo
     own cast rate); any other return reads the share of the cards it asks for that were
     there at the end of the turn before (LOW: it reads no waiting)."""
     asked = link.amount if isinstance(link.amount, int) and link.amount > 0 else 1
+    if link.this_turn:
+        # row R2D.this-turn.e3: a permanent of yours went that turn (or the turn
+        # before yours, for a use at any time)
+        _note(note, RETURNED_TAKE)
+        from mtg_utils._analysis.links.boost_impact import event_rates
+
+        went = event_rates()["events"]["leaves_creature"]
+        sides = ("own", "after") if link.this_turn == A_ROUND else ("own",)
+        shares = [went[side]["share"] for side in sides]
+        gone = [float(by[min(max(turn, 1), len(by)) - 1]) for by in shares]
+        return 1 - prod(1 - share for share in gone)
     if _of_no_kind(link) or link.mills_first:
         # row RK.1, the kind by what a deck plays; row RM.1, the ability's own mill
         # first: the card was there the turn before, or is among the cards milled
@@ -1578,8 +1591,8 @@ SOUGHT_ROW = "SL.1"
 SOUGHT_NARROWED = "the quick pass's reading of a search for a kind nobody counts"
 _ELSEWHERE[SOUGHT_NARROWED] = QUICK
 NARROWED_ROW = "R2D.G4"
-#: Rows RK.1 and RM.1: a return from your graveyard of a kind no file counts there, or
-#: after the same ability's own mill.
+#: Rows RK.1, RM.1 and R2D.this-turn.e3 (a card put there this turn): a return from
+#: your graveyard of a kind no file counts there, or after the same ability's own mill.
 RETURNED_TAKE = "the quick pass's reading of a return of a kind, or after its own mill"
 _ELSEWHERE[RETURNED_TAKE] = QUICK
 RETURNED_KIND = "unsized: a return of a kind of card no graveyard was counted by"

@@ -102,7 +102,7 @@ def test_a_turning_its_controller_chooses_never_takes_the_body_down(board):
     assert _body(card["name"], board).value >= bp.presence(card, board).value
 
 
-@pytest.mark.parametrize("name", ["Loyal Cathar", "Westvale Abbey", "Hostile Hostel"])
+@pytest.mark.parametrize("name", ["Loyal Cathar", "Hostile Hostel"])
 def test_a_second_body_and_a_back_behind_a_land_stay_owed(name):
     assert bf.turning(test_card(name)) is None
 

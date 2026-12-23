@@ -81,13 +81,6 @@
    ]
   },
   {
-   "card": "Night Nurse, Healer of Heroes",
-   "field": "triggers",
-   "said": "When ~ enters, choose target permanent card in your graveyard that was put there from anywhere this turn. Return it to your hand.",
-   "read": "2233900e43bb2a37325f53a05ea69299be90e59dcf0451633dd48526f7829388",
-   "word": "a card put there this turn: the graveyard's count is not its supply"
-  },
-  {
    "card": "Frontline Medic",
    "field": "abilities",
    "said": "Sacrifice ~: Counter target spell with {X} in its mana cost unless its controller pays {3}.",
@@ -363,16 +356,6 @@
    "said": "Sacrifice any number of permanents you control, then draw that many cards.",
    "read": "d38b5f6e59865ac62912e3f5fce6b0229048d4aee09106372a7d686967fb3013",
    "word": "counted draw read as 1",
-   "stands": [
-    "*"
-   ]
-  },
-  {
-   "card": "Razorkin Hordecaller",
-   "field": "triggers",
-   "said": "Whenever you attack, create a 1/1 red Gremlin creature token.",
-   "read": "bc0a821bc4470ef481b8299ae11d04b6b8222002e83e6836fab1cca4d901bf9c",
-   "word": "whenever you attack read at one creature's attack rate",
    "stands": [
     "*"
    ]
@@ -1210,6 +1193,16 @@
    "said": "{W}{U}{B}{R}{G}, {T}, Sacrifice ~: Draw three cards.",
    "read": "3d3893a200f3fc43d0b430612ee27833e71459a391c8f700eb4d9d3079410644",
    "word": "one mana of each of the five colours, read as five mana of any: a deck of two colours never pays it"
+  },
+  {
+   "card": "Desperate Measures",
+   "field": "abilities",
+   "said": "Target creature gets +1/-1 until end of turn. When it dies under your control this turn, draw two cards.",
+   "read": "bc600b6dce36636b1151038afcaa681148146b9822399e8d7014cb62de1d48eb",
+   "word": "draws only if the creature that dies is yours: its kill is aimed at theirs",
+   "stands": [
+    "leave"
+   ]
   }
  ]
 }

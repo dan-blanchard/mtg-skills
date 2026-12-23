@@ -72,16 +72,17 @@ def test_a_body_made_later_than_the_arrival_reads_its_uses(name):
     assert (got.left, got.rows) == ((), ("A5.2", mb.LATER_ROW))
 
 
-@pytest.mark.parametrize(
-    ("name", "word"),
-    # Reality Shift's 2/2 is read on the opponent's side since packet bodies-2
-    [("Turn Inside Out", mb.LATER)],
-)
-def test_a_body_of_a_later_trigger_reads_zero(name, word):
-    """Turn Inside Out: "When it dies this turn, manifest dread" (a delayed trigger,
-    CR 603.7)."""
-    got = mb.made_bodies(testkit.test_card(name), BOARDS["limited"])
-    assert (got.value, got.left) == (0, (word,))
+def test_a_body_an_opponent_gets_and_one_that_waits_for_a_death():
+    """Both read 0 before the road's second round: Reality Shift's 2/2 is the opponents'
+    ("Its controller manifests the top two cards"), a figure below 0 on their side alone
+    (packet bodies-2); Turn Inside Out's comes only if the creature it names dies this
+    turn (CR 603.7), read at the one condition value (packet effects-3)."""
+    shift = mb.made_bodies(testkit.test_card("Reality Shift"), BOARDS["limited"])
+    assert (shift.value, shift.left) == (0, ())
+    assert shift.theirs < 0
+    waits = mb.made_bodies(testkit.test_card("Turn Inside Out"), BOARDS["limited"])
+    assert waits.value > 0
+    assert (waits.theirs, waits.left) == (0, ())
 
 
 @pytest.mark.parametrize(

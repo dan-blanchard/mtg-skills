@@ -194,6 +194,8 @@ Placed = Literal[
     # a target only some games hold, chosen by an instruction of the ability
     # (CR 603.3d: an ability with no legal target is removed from the stack)
     "target",
+    # what the delayed trigger the instruction is in waits for (:data:`DIES_LATER`)
+    "delayed",
 ]
 Settled = Literal["always", "never", "open"]
 Relation = Literal["did", "did_not", "when_did", "otherwise_of"]
@@ -700,6 +702,12 @@ NOT_TERMS_CONDITIONS: Mapping[str, str] = {
         "a delayed trigger's when: how often and when, a use fact",
     ),
 }
+
+#: The one delayed "when" that is a condition too: "When that creature dies this turn,
+#: create a 2/2" (CR 603.7a: the creature the ability named), which a use that has set
+#: the trigger up can miss, where the next end step comes each time. The number reads
+#: it as any condition nobody counts (``Board.conditional``).
+DIES_LATER = "the named creature dies"
 
 #: The tags phase writes on a trigger's own ``condition`` that describe its
 #: EVENT, not a state the instruction is subject to: no intervening "if" (CR
@@ -3487,6 +3495,10 @@ class _Builder:
             # cannot place, on the arm it gives
             conditions.append(
                 Condition("unread", UNREAD_CONDITION, "game", "clause", "open")
+            )
+        if r.waits_on_the_named_death(root, node):
+            conditions.append(
+                Condition("action_this_turn", DIES_LATER, "game", "delayed", "open")
             )
         for mark in self.unread.get(id(node), ()):
             if mark == UNREAD_CONDITION and any(kind == "flip" for kind, _ in parked):

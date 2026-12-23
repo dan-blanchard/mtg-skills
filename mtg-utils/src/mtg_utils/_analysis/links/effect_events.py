@@ -328,6 +328,14 @@ def event_name(unit: AbilityUnit, node: object) -> str:
         return NAMED_SEARCH
     if _their_land(node):
         return THEIR_SEARCH
+    if tag == "SearchLibrary" and _buried(unit, node):
+        return ENTOMBED
+    if tag == "Transform" and _turns_another(unit, node):
+        return TURNED
+    if _slows(node):
+        return SLOWED
+    if tag == "RevealHand" and _only_seen(unit, node):
+        return HAND_SEEN
     if tag == "Bounce" and _returns_a_spell(node):
         return SPELL_RETURNED
     if tag == "ExileTop" and _their_cards_gone(unit, node):
@@ -359,6 +367,17 @@ def _their_cards_named(node: object) -> bool:
     )
 
 
+#: An opponent's hand looked at, and nothing taken from it.
+HAND_SEEN = "RevealHand/seen"
+
+
+def _only_seen(unit: AbilityUnit, node: object) -> bool:
+    """Whether a reveal of another player's hand is all its ability does (Dragon's Eye
+    Savants): a discard, an exile or a cast from that hand is what any other is for."""
+    ours = tag_of(getattr(node, "target", None)) == "Controller"
+    return not ours and all(c.node is node for c in unit.effects)
+
+
 def _returns_a_spell(node: object) -> bool:
     """Whether what the return names is a spell (on the stack, CR 112.1) and nothing
     else: "target spell or nonland permanent" (Press the Enemy) is a leave link's."""
@@ -380,6 +399,13 @@ THEIR_TOP = "ExileTop/theirs"
 TAPS_ITSELF = "SetTapState/itself"
 AT_INSTANT_SPEED = "CastFromZone/flash"
 _CASTS = frozenset({"CastFromZone", "GrantCastingPermission"})
+#: "Search your library for a card, put it into your graveyard" (CR 701.23a).
+ENTOMBED = "SearchLibrary/graveyard"
+#: "Transform target Incubator token you control" (CR 701.27a): not the card itself.
+TURNED = "Transform/other"
+#: "Reduce that opponent's speed by 1" (CR 702.179c counts a speed up; a card down).
+SLOWED = "ChangeSpeed/theirs"
+_MOVES = frozenset({"ChangeZone", "ChangeZoneAll"})
 #: "Target instant or sorcery card in your graveyard gains flashback until end of turn":
 #: no creature's keyword, a card you may cast once more this turn (CR 702.34a).
 GRAVEYARD_CAST = "GenericEffect/AddKeyword/graveyard"
@@ -415,6 +441,49 @@ def change_name(unit: AbilityUnit, change: object) -> str:
     ):
         return GRAVEYARD_CAST
     return name
+
+
+def _slows(node: object) -> bool:
+    """Whether a change of speed is down: an opponent's, whoever has a use for it."""
+    return (
+        tag_of(node) == "ChangeSpeed"
+        and tag_of(getattr(node, "direction", None)) == "Decrease"
+    )
+
+
+def _buries(node: object) -> bool:
+    """The put of a card a search found into the graveyard, or of the rest of them."""
+    return (
+        tag_of(node) in _MOVES
+        and getattr(node, "destination", None) == "Graveyard"
+        and (
+            getattr(node, "origin", None) == "Library"
+            or tag_of(getattr(node, "target", None)) == "TrackedSet"
+        )
+    )
+
+
+def _buried(unit: AbilityUnit, node: object) -> bool:
+    """Whether every card the search ``node`` finds goes to your graveyard ("Buried
+    Alive"): a line that puts some of them elsewhere (Gifts Ungiven) is the draws'."""
+    if tag_of(getattr(node, "target_player", None)) not in (None, "Controller"):
+        return False
+    moves = [c.node for c in unit.effects if tag_of(c.node) in _MOVES]
+    return bool(moves) and all(_buries(move) for move in moves)
+
+
+def _turns_another(unit: AbilityUnit, node: object) -> bool:
+    """Whether a "transform" names another permanent of yours: one its target asks you
+    to control, or the permanent a trigger on others watches."""
+    target = getattr(node, "target", None)
+    if tag_of(target) == "TriggeringSource":
+        target = getattr(unit.node, "valid_card", None)
+    return tag_of(target) == "Typed" and getattr(target, "controller", None) == "You"
+
+
+def _brings_its_kind(tree: ConceptTree) -> bool:
+    """Whether the card itself makes the Incubator token its line turns over."""
+    return any(tag_of(c.node) == "Incubate" for u in tree.units for c in u.effects)
 
 
 def _their_land(node: object) -> bool:
@@ -621,7 +690,11 @@ def _typed_player(unit: AbilityUnit, node: object) -> tuple[str, bool] | None:
     such slot (the record's docstring)."""
     if tag_of(node) == "GiftDelivery" or _their_land(node) or _their_cards_named(node):
         return "theirs", True  # the one opponent chosen (CR 702.174a); the finder
-    if unpreventable(node):
+    if _slows(node):
+        return "theirs", True  # the controller of what the line bounces
+    if tag_of(node) == "RevealHand" and _only_seen(unit, node):
+        return "theirs", True  # one player's hand, never yours
+    if _unpreventable(node):
         return "theirs", True  # what a preventer could have stopped (CR 615.12)
     if _hit_in_combat(unit, node):
         return "theirs", True  # the player your creature attacked (CR 510.1b)
@@ -775,14 +848,15 @@ def _count_of(unit: AbilityUnit, node: object) -> tuple[int | None, str]:
     if tag in table()["resolution"] or tag in COUNTER_TAGS:
         # its ``count`` is counters, not a number of events: one a resolution
         return 1, FIXED
-    if tag == "SetTapState":
+    if tag in ("SetTapState", "Transform"):
         if tag_of(getattr(node, "scope", None)) == _ALL:
             return 1, GROUP
         return effect_target_count(unit.node, node), FIXED
     count = getattr(node, "count", MISSING)
     if count is MISSING or count is None:
         return 1, FIXED
-    fixed = fixed_count(count, up_to=False)
+    # "up to three creature cards" of your own library: you find them
+    fixed = fixed_count(count, up_to=tag == "SearchLibrary")
     if fixed is not None:
         return fixed, FIXED
     typed = cast("Any", node)
@@ -835,7 +909,7 @@ def _flip_repeated(unit: AbilityUnit, nodes: Sequence[object]) -> frozenset[int]
 
 #: The effects whose one target is read here: a held spell's targets (a spell of an
 #: opponent's sent back) are chosen as the spell is.
-_PICKS = frozenset({"CopySpell", "SetRoomDoorLock", UNTAP})
+_PICKS = frozenset({"CopySpell", "SetRoomDoorLock", UNTAP, TURNED})
 _ON_THE_STACK = frozenset({"StackSpell", "StackAbility"})
 _ANY_KIND = frozenset({"Non:Land", "Another"})
 
@@ -901,6 +975,8 @@ def _unit_links(
     given = [node for node in nodes if given_up(tree, node)]
     if len(given) < len(nodes):
         nodes = [node for node in nodes if node not in given]
+    if any(event_name(unit, n) == ENTOMBED for n in nodes):
+        nodes = [n for n in nodes if not _buries(n)]  # the search's own tail
     # an Aura's or Equipment's "tap it" is its creature's, typed as the card's own
     # (Ray of Frost): whom it taps is unread
     unread = {
@@ -958,7 +1034,8 @@ def _unit_links(
                 count=count,
                 how_many=how_many,
                 waits=name == "CopySpell" and in_delayed_trigger(unit, node),
-                picky=_picky(unit, node, name),
+                picky=_picky(unit, node, name)
+                and not (name == TURNED and _brings_its_kind(tree)),
                 pays=bool(given) or any(tag_of(c.node) == PAID for c in unit.effects),
                 asked=sum(
                     ability_mana(getattr(c.node, "cost", None))

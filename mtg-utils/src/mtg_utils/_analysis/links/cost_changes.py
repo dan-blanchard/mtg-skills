@@ -745,6 +745,8 @@ class CostLink:
     #: ``ModifyCost.reach`` ``ColoredManaOnly``: "This effect reduces only the
     #: amount of colored mana you pay").
     coloured_only: bool = False
+    #: Whether the ability it makes cheaper turns the card itself over (CR 701.27a).
+    of_its_turning: bool = False
     #: The turns the change holds on where its condition only names whose turn
     #: it is: ``own`` (the card's controller's turns), ``other``, or ``""``.
     turns: str = ""
@@ -1314,6 +1316,7 @@ def _ability_link(node: object, base: dict[str, Any]) -> CostLink:
         if cond
         else (),
         lasts="its_activations",
+        of_its_turning=tag_of(getattr(node, "effect", None)) == "Transform",
     )
 
 

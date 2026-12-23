@@ -5171,7 +5171,8 @@ def _body_routes(
         # (:func:`paced`)
         refill = refill_of(read)
         profile = use_turns(
-            read.delivery,
+            # (an event read by its own row is no creature's attack rate)
+            "triggered" if later else read.delivery,
             paid,
             board,
             repeatable=repeatable,
@@ -5183,7 +5184,8 @@ def _body_routes(
             attacked=read.attacked,
             # the card's own combat at the measured combat rate, as the
             # removal and card-draw numbers read it
-            # (the second of an event in a turn: ``held`` is its whole rate)
+            # (the second of an event in a turn, your attack: ``held`` is its whole
+            # rate)
             rate=1.0
             if later
             else board.combat_rate(read.combat)

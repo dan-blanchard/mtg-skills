@@ -112,13 +112,11 @@ def test_a_repeating_tapper_counts_each_turn_a_creature_is_there(
         ("Floodpits Drowner", 1, ""),
         ("Sleep", 1, ta.TARGET_PLAYER),
         ("Kaito, Bane of Nightmares", 2, ""),
-        ("Dungeon Geists", 1, ta.ONE_STEP_FLOOR),
     ],
 )
 def test_a_tap_kept_down_counts_its_riders_steps(name, steps, word):
     """A "doesn't untap during its controller's next untap step" keeps it down one
-    step (CR 502.3), each stun counter one (CR 122.1d), a lock "for as long as you
-    control" the card one (a floor); KEPT DOWN is the tap's TAPPED times them,
+    step (CR 502.3), each stun counter one (CR 122.1d); KEPT DOWN is the tap's TAPPED times them,
     stated."""
     for board in BOARDS:
         got = _parts(name, board)
@@ -127,6 +125,18 @@ def test_a_tap_kept_down_counts_its_riders_steps(name, steps, word):
         assert got.kept_status == "stated"
         if word:
             assert word in got.words
+
+
+# invariant: a lock held while you control the card lasts its turns out, not one step
+@pytest.mark.parametrize("name", ["Dungeon Geists", "Spider-Woman, Secret Agent"])
+def test_a_lock_while_you_control_the_card_lasts_its_turns_out(name):
+    # a four-mana creature is out 1.17 own turns after the one it came (figures.md),
+    # and a target was there for .95 of its casts
+    got = _parts(name, LIMITED)
+    assert 1.00 < got.kept < 1.22
+    assert ta.ITS_TURNS_OUT in got.words
+    # a Saga is gone after its last chapter: one step, a floor
+    assert ta.ONE_STEP_FLOOR in _parts("Time of Ice", LIMITED).words
 
 
 def test_an_aura_lock_counts_its_own_turns_out():

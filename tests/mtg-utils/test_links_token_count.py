@@ -520,8 +520,8 @@ def test_a_creature_given_up_as_it_resolves_is_capped_by_supply(monkeypatch):
     (link,) = bodies.card_body_links(card)
     assert (link.sacrifices, link.repeatable, link.unpriced) == (1, True, ())
     assert (
-        1.5357 < impact.bodies(card, impact.COMMANDER) < 1.5385
-    )  # repinned: hold's level (slice H)
+        2.0165 < impact.bodies(card, impact.COMMANDER) < 2.0205
+    )  # repinned: your attack at its counted share, no creature's rate (effects-3)
     one = dataclasses.replace(
         impact.on_curve(impact.COMMANDER), your_creatures=1.0, arrivals=0.0
     )

@@ -2747,11 +2747,28 @@ _EVENT_ROWS: dict[tuple[str, tuple[str, ...]], str] = {
 }
 
 
+#: "Whenever you attack": your own turns on which any creature of yours attacks
+#: (``token_counts.ATTACKED``), never one creature's attack rate.
+YOU_ATTACK = "attacked"
+
+
+def _you_attack(trig: object) -> bool:
+    """Whether a trigger waits for you to attack with any creature at all: no kind of
+    creature, no number of them, no condition beside."""
+    asked = ("valid_card", "valid_source", "valid_target", "condition", "constraint")
+    return getattr(trig, "mode", None) == "YouAttack" and not any(
+        getattr(trig, name, None) is not None for name in asked
+    )
+
+
 def later_event_row(tree: ConceptTree, unit: AbilityUnit) -> str:
     """The row that counts what a trigger waits for where it is the SECOND, or a later
-    one, of its kind in a turn ("whenever you draw your second card each turn"):
+    one, of its kind in a turn ("whenever you draw your second card each turn"), or
+    your attack with any creature (:data:`YOU_ATTACK`):
     :data:`NO_ROW` where none does, ``""`` for any other trigger."""
     trig = cast("Any", unit.node)
+    if _you_attack(trig):
+        return YOU_ATTACK
     if not (trigger_constraint_tag(trig) or "").startswith("Nth"):
         return ""
     if (trigger_constraint_n(trig) or 0) < _SECOND:

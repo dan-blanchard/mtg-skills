@@ -35,7 +35,7 @@ them (``impact.sum_by_ability``).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import quick_pass as qp
@@ -112,6 +112,8 @@ THEIRS = "theirs"
 _YOURS: frozenset[str] = frozenset({YOURS, "each"})
 _THEIRS: frozenset[str] = frozenset({THEIRS, "each", "target_player"})
 _STATIC = "static"
+#: A survival trigger's condition and moment (``terms.condition_leaf``).
+_TAPPED, _AT_A_STEP = "SourceIsTapped", "triggered:phase"
 
 
 @dataclass(frozen=True)
@@ -174,6 +176,11 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
     if link.cast_elsewhere:
         return ()
     read = qp.lifted(link) if link.conditional else link
+    # "at your second main phase, if this creature is tapped" (survival): it attacked,
+    # so never on the turn it arrives (CR 302.6), as a boost of the kind is read
+    survived = link.condition == _TAPPED and link.delivery == _AT_A_STEP
+    if survived:
+        read = replace(read, sick=True)
     got = uses(
         reading(cast("LifeLink", read), card, board),
         printed_value(card),
@@ -188,6 +195,8 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
         times = sum(n for _t, n in got)
         most = cast_by(printed_value(card), board, stays_as(card))
         got = tuple((t, n * min(1, most / times)) for t, n in got) if times else got
+    if survived:
+        f = board.attack_rate
     if not link.conditional and (arm := taken(link.branch)) is not None:
         # the arm an "instead" or an "if you don't" gives: the condition's value, once
         f = arm_value(arm, board.conditional)
