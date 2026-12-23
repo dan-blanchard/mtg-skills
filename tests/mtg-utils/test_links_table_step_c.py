@@ -549,8 +549,10 @@ C9_WITHIN = 0.0005
         ("Dutiful Replicator", LIMITED, 0.0104),
         # brawl: 0.8760 x 0.0164 = 0.0144 (before the hold's level; repinned after slice H)
         ("Dutiful Replicator", BRAWL, 0.0107),  # repinned: hold's level (slice H)
-        # commander: 0.9013 x 0.0258 = 0.0233 (before the hold's level; repinned after slice H)
-        ("Dutiful Replicator", COMMANDER, 0.0177),  # repinned: hold's level (slice H)
+        # commander: 0.9013 x 0.0258 = 0.0233 (before the hold's level; repinned after
+        # slice H at 0.0177); the {1} beside its own three mana is there on 0.783 of its
+        # arrivals and no more read at 0.70: 0.0177 x 0.783 / 0.70 = 0.0198
+        ("Dutiful Replicator", COMMANDER, 0.0198),
         # Elvish Hydromancer: "When this creature enters, if it was kicked, create
         # a token that's a copy of target creature you control.": the copy waits
         # on the kicker, the controller's own condition. Was 0.1810 / 0.1820 /

@@ -27,6 +27,7 @@ from mtg_utils._analysis.links.impact import (
     LIMITED,
     arrival_profiles,
     cast_by,
+    cast_turns,
     counted_links,
     impact,
     once_after,
@@ -175,9 +176,15 @@ def test_a_reflexive_bite_reads_its_condition(board):
     may pay {2}. When you do, target Dinosaur you control deals damage equal
     to its power to another target creature." phase chains the damage after
     the reflexive's target, so the "when you do" reaches it: a bite by its
-    enters trigger, 1.0 a cast, times the value: 0.70 x 1.0 x 0.8713 =
-    0.6099 (it read 0.8713)."""
-    hand = COND * board.timed_bite * cast_by(2, board, "creature")
+    enters trigger, 1.0 a cast, times how often the {2} is there beside its own cost:
+    the share of its arrivals on a turn with four mana (a turn whose mean mana lies
+    between two amounts counts the part of the way), .58 on limited: 0.8713 x .58 =
+    0.505 (0.70, the one condition value, before slice p3-effects: 0.6099)."""
+    both = sum(
+        share * min(1.0, max(0.0, board.on_turn(board.your_mana, round(turn)) - 3))
+        for turn, share in cast_turns(2, board, "creature")
+    )
+    hand = board.timed_bite * both
     got = _theirs(test_card("Itzquinth, Firstborn of Gishath"), board)
     assert got == pytest.approx(hand, rel=WITHIN)
 

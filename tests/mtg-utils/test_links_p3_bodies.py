@@ -59,7 +59,7 @@ def test_no_other_vehicle_to_tap_no_waking() -> None:
     how = an.becomes(card)
     assert how is not None
     assert how.taps == ("Mount", "Vehicle")
-    shares = [an._awake_by(card, how, LIMITED, 5, turn) for turn in (5, 7, 9)]
+    shares = [an._standing(card, how, LIMITED, 5, turn) for turn in (5, 7, 9)]
     # 1 - (1 - .189)(1 - .183) on turn 5, and so on: never every copy
     assert shares == pytest.approx([0.337, 0.388, 0.417], abs=0.01)
 
