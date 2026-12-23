@@ -1712,7 +1712,7 @@ For Path B (freshly built skeleton), the self-grill debates the skeleton AS A WH
 
 The debate may conclude with zero changes needed. That is a valid outcome for a well-built skeleton.
 
-**Expect 2-3 rounds minimum.** If both agree immediately, the challenger isn't pushing hard enough.
+After the one revision round the gate asks for, go on only while a round brings a new objection backed by card text, numbers or metagame data.
 
 ---
 
