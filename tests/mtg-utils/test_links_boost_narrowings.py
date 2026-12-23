@@ -65,9 +65,10 @@ def test_an_anthem_of_enchanted_creatures_reaches_the_one_that_wears_an_aura():
         )
 
 
-@pytest.mark.parametrize("name", ["Syr Armont, the Redeemer", "Blacksmith's Talent"])
-def test_a_card_that_makes_its_own_attachment_is_left_unread(name):
-    card = test_card(name)
+# invariant: an Equipment the card makes is equipped at a turn no count gives
+def test_a_card_that_makes_its_own_equipment_is_left_unread():
+    # an Aura it makes is read (test_links_road_boost_counts.py)
+    card = test_card("Blacksmith's Talent")
     link = next(lk for lk in card_boost_links(card) if lk.held == "static")
     part = bi.link_boosted(link, card, LIMITED)
     assert (part.value, bool(part.word)) == (0.0, True)
@@ -77,7 +78,8 @@ def test_a_choice_of_kinds_that_entered_this_turn_keeps_the_kinds():
     card = test_card("Oakhollow Village")
     link = next(lk for lk in card_boost_links(card) if lk.held == "counter")
     assert link.narrowed[0].startswith("Either:Subtype:Frog")
-    assert bi.link_boosted(link, card, LIMITED).value == 0.0
+    part = bi.link_boosted(link, card, LIMITED)
+    assert part.status == "quick pass"  # each type's own entering (NB.3)
 
 
 def test_a_sieges_mode_is_marked_as_an_option():

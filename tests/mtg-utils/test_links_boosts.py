@@ -294,9 +294,11 @@ def test_doubling_power_and_toughness_is_a_one_turn_link():
     assert (lk.verb, lk.rule, lk.amount, lk.factor) == (
         "DoublePTAll",
         "CR 701.10b",
-        bo.MULTIPLIED,
+        "counted",
         2,
     )
+    # X is your average creature's power, for both stats
+    assert (lk.counts, lk.count_per) == ("n:power", (1, 1))
     assert (lk.power, lk.toughness) == (None, None)
     assert (lk.held, lk.who, lk.side) == ("turn", "group", "yours")
 

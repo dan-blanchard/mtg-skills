@@ -1,5 +1,5 @@
 {
- "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D, read-tenth-E, open-tenth, open-shapes, token-count-once-fix",
+ "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D, read-tenth-E, open-tenth, open-shapes, token-count-once-fix, road-boost-counts",
  "phase": "v0.133.0",
  "rows": [
   {
@@ -855,6 +855,27 @@
     "ambush",
     "second cast"
    ]
+  },
+  {
+   "card": "War-Trained Slasher",
+   "field": "triggers",
+   "said": "Whenever ~ attacks a battle, double its power until end of turn.",
+   "read": "dd3f31fa1effaef574033a7d7359faba6eb28175117438fcc2233b54b4a46600",
+   "word": "its attack on a battle, not on a player, is not read"
+  },
+  {
+   "card": "Aang, Swift Savior // Aang and La, Ocean's Fury",
+   "field": "triggers",
+   "said": "Whenever ~ attack, put a +1/+1 counter on each tapped creature you control.",
+   "read": "c81b970e66864871da681aa02c76242f60c10af70f97c6e2dbe95acf405feaa5",
+   "word": "the wait until it is turned over is not known to be in it"
+  },
+  {
+   "card": "Thrakkus the Butcher",
+   "field": "triggers",
+   "said": "Whenever ~ attacks, double the power of each Dragon you control until end of turn.",
+   "read": "0cb2d072aea9552c9e60d7ec5dac100f2878d25d14ada2dde467280519f0825e",
+   "word": "the card itself, a Dragon, is left out of its own group of Dragons"
   }
  ]
 }

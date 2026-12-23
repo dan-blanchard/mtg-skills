@@ -33,6 +33,8 @@ from importlib.resources import files
 from itertools import pairwise
 from typing import TYPE_CHECKING, Any, cast
 
+from mtg_utils._card_ir.creature_types import CREATURE_TYPES
+
 if TYPE_CHECKING:
     from collections.abc import Collection, Mapping
 
@@ -295,6 +297,9 @@ def creature_share(kind: str, turn: int, board: Board | None = None) -> float | 
         return 1.0
     named = boost_inputs()["names"].get(kind)
     if named is None:
+        if arms := type_arms(kind):
+            each = [creature_share(arm, turn, board) or 0.0 for arm in arms]
+            return min(1.0, sum(each))
         if not _is_creature_type(kind):
             return None
         named = ("type", kind.removeprefix(_SUBTYPE))
@@ -304,6 +309,18 @@ def creature_share(kind: str, turn: int, board: Board | None = None) -> float | 
     row = boost_inputs()["narrow"][group].get(name)
     cell = _on(row, turn) if row else None
     return cell["share"] if cell else 0.0
+
+
+def type_arms(kind: str) -> tuple[str, ...]:
+    """The creature types of a choice of types no file counts as one kind ("a Bear,
+    Spider, or Wolf"), each a kind of its own; ``()`` for any other kind."""
+    if not kind.startswith(EITHER) or AND in kind or kind in kinds_held()["held"]:
+        return ()
+    names = kind.removeprefix(EITHER).split(_OR)
+    arms = tuple(_SUBTYPE + name.removeprefix(_SUBTYPE) for name in names)
+    # "Food" and "Equipment" are kinds of permanent, no kind of creature
+    names = [arm.removeprefix(_SUBTYPE).lower() for arm in arms]
+    return arms if all(name in CREATURE_TYPES for name in names) else ()
 
 
 def _names_a_type(kind: str) -> bool:
@@ -425,7 +442,15 @@ def creatures(
     if needed <= 0:
         return 1.0
     if kind != CREATURE and _counts(board):
-        there = _counted("beside" if out else "held", kind, needed, turn)
+        view = "beside" if out else "held"
+        if arms := type_arms(kind):
+            # the types apart from each other; two or more of one type (LOW)
+            none = 1.0
+            for arm in arms:
+                none *= 1.0 - (_counted(view, arm, needed, turn) or 0.0)
+            there = 1.0 - none if needed <= kinds_held()["meta"]["most"] else None
+        else:
+            there = _counted(view, kind, needed, turn)
         some = board.at_least("yours", needed, turn)
         any_kind = board.untapped_others(needed, turn) if out else some
         return None if there is None else min(there, any_kind)
@@ -504,7 +529,7 @@ def chance(
     # "a Goblin or Orc" is counted as one kind of creature
     # (outlaws, CR 700.12: five types under one key)
     several = kind.startswith(EITHER) or _OR in kind
-    either = several and kind in kinds_held()["held"]
+    either = several and (kind in kinds_held()["held"] or bool(type_arms(kind)))
     if named == kind and not (kind == CREATURE or either or _is_creature_type(kind)):
         # "a Gate", "a red permanent": no share of your CREATURES answers it
         return None

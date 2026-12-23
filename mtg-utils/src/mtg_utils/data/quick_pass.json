@@ -3102,6 +3102,36 @@
    "decision": "decisions 14, 24, 74, 75, 79 and 88",
    "example": "Hostile Desert",
    "mark": "quick pass R6.4: a use that exiles a land card from your graveyard reads the counted share of turns that held one"
+  },
+  {
+   "id": "R7.1",
+   "word": "boost_impact.FULLY_UNLOCKED",
+   "family": "boost",
+   "formula": "the Rooms that came the turn before x the chance both doors are open",
+   "factor": {
+    "value": 0.5,
+    "what": "stated: the one condition value (as Q1.1)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'whenever you fully unlock a Room': no replay event says a door opened. Read on your own turn, at the growth of the counted Rooms in play (board_counts, the sets that play Rooms) times the one condition value: the second door is asked for as a sorcery (CR 709.5e) and paid when the mana is there",
+   "decision": "74, 75, 80",
+   "example": "Erratic Apparition"
+  },
+  {
+   "id": "R7.2",
+   "word": "boost_impact.ONE_COLOUR",
+   "family": "boost",
+   "formula": "the plain anthem x 1 / two colours",
+   "factor": {
+    "value": 2,
+    "what": "stated: the two colours a limited deck has (as BC's count row)"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "'creatures you control of the chosen color': you choose the colour, so the commoner of the deck's two; read as an even half of your creatures. LOW: the commoner colour is more than half, and a creature of both counts",
+   "decision": "74, 75, 80",
+   "example": "Heraldic Banner"
   }
  ]
 }

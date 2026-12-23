@@ -191,7 +191,6 @@ def test_an_anthem_and_counters_on_one_card_add_and_never_count_twice(board, ant
         ("Coat of Arms", bi.COUNTED_WORD),
         # a condition the quick pass leaves unread (an opponent's poison: OUT, G291.2)
         ("Skrelv's Hive", bi.CONDITIONAL_STATIC),
-        ("Heraldic Banner", bi.NO_CELL),
         ("Sentinel Sliver", bi.THIN),
         ("Virulent Plague", bi.LOWERS),
     ],

@@ -165,6 +165,11 @@ _READ_WITHOUT_A_LINK = frozenset(
         "NB.5",
         "NB.6",
         "NB.7",
+        # a Room's second door (an unlock rate) and the chosen colour's share: no
+        # `lift`; the number that reads them marks the part (`qp.marked`), as the
+        # NB rows are
+        "R7.1",
+        "R7.2",
         # a made token's body, copy and own boost: read by the token link
         "TK.1",
         "TK.2",

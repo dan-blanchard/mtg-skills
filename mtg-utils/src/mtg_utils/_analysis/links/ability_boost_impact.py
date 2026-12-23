@@ -109,6 +109,7 @@ from mtg_utils._analysis.links.boosts import (
     PARKED_WORD,
     PROTECTION_WORD,
     PROWESS,
+    UNLOCKS,
     BoostLink,
     card_boost_links,
     folded_keywords,
@@ -663,8 +664,12 @@ def _watch_read(link: BoostLink) -> bool:
     if use_rule(link) != EVENT_RULE:
         return False
     counted = having.enters(link.event_row) is not None
-    return counted or (
-        bool(link.event_row) and link.event_row != NO_ROW and not link.watch_subtype
+    return (
+        counted
+        or link.event_row == UNLOCKS
+        or (
+            bool(link.event_row) and link.event_row != NO_ROW and not link.watch_subtype
+        )
     )
 
 
@@ -844,7 +849,8 @@ def _quick_word(link: BoostLink, unit: BoostLink, rule: str) -> str:
             return EVENT
         if link.delivery in _OFF_BATTLEFIELD:
             return OFF_BATTLEFIELD_EVENT
-        if link.watch_subtype and having.enters(link.event_row) is None:
+        unread = having.enters(link.event_row) is None and link.event_row != UNLOCKS
+        if link.watch_subtype and unread:
             return qp.TYPE_MATCH
     return ""
 
@@ -1475,7 +1481,7 @@ def _by_rule(
     ]
     if stacked:
         inputs.append((STACK_SHARE, STATED))
-    if rule == EVENT_RULE:
+    if rule == EVENT_RULE and link.event_row != UNLOCKS:
         inputs.append(
             (bi.EVENT_COUNT, here) if link.event_row else (EVENT_RATE, STATED)
         )
@@ -1497,7 +1503,7 @@ def _by_rule(
     )
     if unit.side == _EITHER:
         marks.append(bi.EITHER)
-    return bi.Part(
+    part = bi.Part(
         ABILITY,
         link.unit,
         link.ability,
@@ -1507,6 +1513,7 @@ def _by_rule(
         marks=tuple(dict.fromkeys(marks)),
         uses=used,
     )
+    return qp.marked(part, qp.row(bi.UNLOCK_ROW)) if link.event_row == UNLOCKS else part
 
 
 def _casts_on(rows: list[float], turn: int) -> float:
@@ -1580,6 +1587,45 @@ def _marks(
     return tuple(dict.fromkeys(marks))
 
 
+def _doing(link: BoostLink) -> BoostLink:
+    """``link`` with every fact of the event that opens it blanked: what it does."""
+    return replace(
+        link,
+        unit="",
+        ability="",
+        delivery="",
+        unpriced=(),
+        gates=(),
+        watch_narrowed=(),
+        watch_subtype=False,
+        event_row="",
+        event_narrowed=False,
+    )
+
+
+def _events_added(
+    scored: list[tuple[float, BoostLink]],
+) -> list[tuple[float, BoostLink]]:
+    """``scored`` with the two events of one line added: "whenever an enchantment
+    you control enters and whenever you fully unlock a Room" is two triggers that do
+    the same thing, both read by rule, so their uses add (every other pair keeps
+    ``sum_by_ability``'s best of)."""
+    out: list[tuple[float, BoostLink]] = []
+    for value, link in scored:
+        for at, (had, first) in enumerate(out):
+            if (
+                UNLOCKS in (link.event_row, first.event_row)
+                and link.event_row != first.event_row
+                and use_rule(link) == use_rule(first) == EVENT_RULE
+                and _doing(link) == _doing(first)
+            ):
+                out[at] = (had + value, first)
+                break
+        else:
+            out.append((value, link))
+    return out
+
+
 def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
     """``card``'s one-turn boosts by abilities on ``board``: each ability unit
     counted once (its links read one worth), units sharing an ability key the best
@@ -1590,7 +1636,7 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
     for p, lk in zip(parts, links, strict=True):
         if (p.value or p.life) and lk.unit not in once:
             once[lk.unit] = (p, lk)
-    sized = [(p.value, lk) for p, lk in once.values()]
+    sized = _events_added([(p.value, lk) for p, lk in once.values()])
     return AbilityBoosts(
         yours=sum_by_ability(sized) if sized else 0.0,
         parts=parts,

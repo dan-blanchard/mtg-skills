@@ -144,6 +144,7 @@ from mtg_utils._analysis.links.boosts import (
     STATIC,
     TURN,
     UNCOUNTED,
+    UNLOCKS,
     UNNAMED,
     BoostLink,
     card_boost_links,
@@ -283,10 +284,18 @@ ANOTHER_ROW, ONE_ARM_ROW, STATE_SHARE_ROW = "NB.1", "NB.2", "NB.3"
 CHOSEN_MODE_ROW, ITSELF_ALONE_ROW, FIRST_ROW = "NB.4", "NB.5", "NB.6"
 _NOT_THAT_ONE = frozenset({("Not",), ("DistinctFrom",)})
 _NEW = ("EnteredThisTurn",)
+#: "tapped creatures you control": your attackers of the turn; "of the chosen color":
+#: one of the row's two colours of a deck (:data:`COLOUR_ROW`).
+_TAPPED_ONES, _OF_THE_COLOUR = ("Tapped",), ("IsChosenColor",)
+COLOUR_ROW, UNLOCK_ROW = "R7.2", "R7.1"
+#: The rows' own words (no link is left with them).
+ONE_COLOUR = "creatures of the chosen colour: one of a deck's two colours"
+FULLY_UNLOCKED = "a Room fully unlocked: a turn after it came, at one chance"
 _WORN = {
     ("HasAttachment:Aura",): "Subtype:Aura",
     ("HasAttachment:Equipment",): "Subtype:Equipment",
 }
+_WORN_AURA = _WORN[("HasAttachment:Aura",)]
 #: The row's own word (no link is left with it): the plain condition word stays the
 #: one row's that lifts it.
 MODE_CHOSEN = "a mode chosen as the card enters: read at its full number"
@@ -1553,6 +1562,19 @@ def event_uses(
     return own, after
 
 
+def _unlocks(turn: int) -> float:
+    """How often you fully unlock a Room on own turn ``turn``: the Rooms that came the
+    turn before (what the counted Rooms in play grew by), each unlocked whole at the
+    row's one condition value (:data:`UNLOCK_ROW`)."""
+    rooms = how_many.board_counts()["permanents"]["Subtype:Room"]
+    came = turn - 1
+    before, now = (
+        sum(n * share for n, share in having.or_more(rooms, max(1, t)))
+        for t in (came - 1, came)
+    )
+    return max(0.0, now - before) * qp.factor(qp.row(UNLOCK_ROW))
+
+
 def _rate_in(
     link: BoostLink,
     board: Board,
@@ -1592,6 +1614,8 @@ def _rate_in(
     row = link.event_row
     if not row:
         rate = board.event_rate if _OWN_TURN in parts else 0.0
+    elif row == UNLOCKS:
+        rate = _unlocks(turn) if _OWN_TURN in parts else 0.0
     elif who in _CASTERS:
         rate = cast_of(cast_kind)
     else:
@@ -1635,7 +1659,9 @@ def _growth_part(
         return Part(ITSELF, link.unit, link.ability, word=word)
     here = MEASURED if _measured(board) else CARRIED
     how = (
-        (EVENT_COUNT, here)
+        (UNLOCK_ROW, qp.QUICK)
+        if link.event_row == UNLOCKS
+        else (EVENT_COUNT, here)
         if link.delivery == _EVOLVES
         else (EVENT_CASTS, here)
         if row["id"] == OUTGROWN_ROW or link.event_row.partition(":")[0] in _CASTERS
@@ -1991,6 +2017,17 @@ def _one_arm(tokens: tuple[str, ...]) -> str | None:
     return known[0] if len(known) == 1 else None
 
 
+def _new_kinds(tokens: tuple[str, ...]) -> tuple[str, ...]:
+    """The creature types of "each Frog, Rabbit, Raccoon, or Squirrel you control that
+    entered this turn", each one's entering counted (``turn_counts``); else ``()``."""
+    if len(tokens) != len(_NEW) + 1 or tokens[1:] != _NEW:
+        return ()
+    names = tokens[0].removeprefix(having.EITHER).split("|")
+    arms = tuple(f"Subtype:{name.removeprefix('Subtype:')}" for name in names)
+    counted = having.turn_counts()["enters"]
+    return arms if all(arm in counted for arm in arms) else ()
+
+
 def _state_share(link: BoostLink, card: dict, board: Board) -> When | None:
     """The share of your creatures, by turn, in a state a count answers: ENCHANTED or
     EQUIPPED (one of them wears the Aura, or the Equipment, you have out: that kind's
@@ -2004,11 +2041,26 @@ def _state_share(link: BoostLink, card: dict, board: Board) -> When | None:
         one.held == ATTACHED and one.verb != _ATTACH_VERB and one.unit != link.unit
         for one in card_boost_links(card)
     )
-    if tokens != _NEW and (not worn or makes):
+    # an Equipment it makes is equipped by its own cost: when, no count says
+    makes, brings = makes and worn != _WORN_AURA, makes and worn == _WORN_AURA
+    news = _new_kinds(tokens)
+    if tokens == _OF_THE_COLOUR:
+        return lambda _turn: 1 / qp.factor(qp.row(COLOUR_ROW))
+    if tokens not in (_NEW, _TAPPED_ONES) and not news and (not worn or makes):
         return None
 
     def share(turn: int) -> float:
         n = _count(board, turn)["e_n_given_1"]
+        if tokens == _TAPPED_ONES:
+            return min(1.0, having.attackers(turn) / n)
+        if news:
+            rows = [having.turn_counts()["enters"][arm]["own"]["mean"] for arm in news]
+            return min(1.0, sum(r[min(turn, len(r)) - 1] for r in rows) / n)
+        if brings:
+            # beside the average deck's own, the one the card itself brings (HIGH:
+            # it goes with its creature)
+            others = having.chance(worn, 1, board, turn, out=out, itself=False) or 0.0
+            return min(1.0, (1 + others) / n)
         if tokens == _NEW:
             mean = having.turn_counts()["enters"][having.CREATURE]["own"]["mean"]
             return min(1.0, mean[min(turn, len(mean)) - 1] / n)
@@ -3671,6 +3723,9 @@ def link_boosted(
                 replace(link, narrowed=()), card, board, both(when, state)
             )
             if read.value:
+                if link.narrowed == _OF_THE_COLOUR:
+                    # the share is the colour row's own, already applied
+                    return qp.marked(read, qp.row(COLOUR_ROW))
                 return qp.quick(read, qp.row(STATE_SHARE_ROW))
         if word in _CONDITIONS and link.condition == _CHOSEN_MODE:
             # met by the choice made as it enters: each choice at its full number

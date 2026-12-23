@@ -8405,3 +8405,18 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
 - A land that fights with an X size (Lair of the Hydra), and the boosts such a land carries or gives while it fights (Great Hall of the Biblioplex, Lavaclaw Reaches, Wandering Fumarole, Raging Ravine; Restless Prairie's, Ridgeline's and Vinestalk's attack triggers), have no number: the trigger's rate is the animation's own uses.
 - A land's own extra mana (Arid Archway, Sunken Citadel, Fire Nation Palace, Evendo, Three Tree City, Muraganda Raceway) has no number (slice M5's word).
 - The rest of the list, by card: `impact/road-lands-mana/faults.tsv`, outcome X.
+
+## Left by `road-boost-counts` (2026-12-23)
+
+- A card that has the creature type its own group names (no "other": Cordial Vampire, Kinsbaile Cavalier, Thrakkus
+  the Butcher) is not counted as always there: `boost_impact.group_reach` asks `_counts_itself` for printed
+  narrowings only. Counting it moves 35 cards (`impact/road-boost-counts/fix/itself.txt`), most of them lords, far up;
+  a doubling of "each Dragon" would also need the card read on its own body. Thrakkus's line is opened until then.
+- The best-of rule for two triggers with no rate on one card may hold down other cards than the eerie ones.
+- An Aura that lowers POWER alone (-3/-0, -X/-0 by a graveyard) has no reading on the creature it is attached to
+  (`SHRINK_WORD`): Spontaneous Mutation, Disturbing Conversion, Song of Stupefaction. `boost_impact._shrunk` reads the
+  same loss held by a static or a turn; the graveyard's levels are in `graveyard_levels.json`.
+- "Whenever this creature attacks a battle" (`attack_target_filter`) is a condition `ability_boost_impact` does not
+  see: War-Trained Slasher is opened. Give the gate a word before its count.
+- "A completed dungeon", the share of creatures that are face down, and mana from a Treasure spent on the cast are
+  counted by no file: Cloister Gargoyle, Gloom Stalker, Nadaar, Secret Plans, Jaded Sell-Sword, Kalain.

@@ -1,0 +1,150 @@
+"""Boosts by a count and by a narrowing, read from counts already held (ADR-0070's
+amendment 'boosts by a count and a narrowing'): real cards through the public entry."""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils._analysis.links import ability_boost_impact as ab
+from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import boosts, having, opened
+from mtg_utils._analysis.links.impact import BRAWL, LIMITED
+from mtg_utils.testkit import test_card
+
+BEAR_SPIDER_WOLF = "Either:Subtype:Bear|Subtype:Spider|Subtype:Wolf"
+
+
+def _part(name: str, unit: int, board=LIMITED) -> bi.Part:
+    parts = bi.boosted(test_card(name), board).parts
+    return next(p for p in parts if p.unit.endswith(f"|{unit}"))
+
+
+def _use(name: str, unit: int, board=LIMITED) -> bi.Part:
+    parts = ab.ability_boosts(test_card(name), board).parts
+    return next(p for p in parts if p.unit.endswith(f"|{unit}"))
+
+
+def test_a_choice_of_types_is_its_types_apart() -> None:
+    # by hand, turn 6: 1 - (1 - .035861)(1 - .027038)(1 - .083151) = .1399
+    there = having.creatures(BEAR_SPIDER_WOLF, 1, LIMITED, 6, out=False, itself=False)
+    assert there == pytest.approx(0.1399, abs=0.0005)
+    # a choice a file counts as one kind keeps its own count
+    assert having.type_arms("Either:Subtype:Goblin|Subtype:Orc") == ()
+    assert having.type_arms("Either:Subtype:Equipment|Subtype:Wolf") == ()
+
+
+def test_a_pick_among_types_is_read_where_one_is_there() -> None:
+    got = _part("Mirkwood", 1)
+    assert got.status == "quick pass"
+    # below a pick of any creature: one of the three is seldom there (# from the code)
+    assert got.events == pytest.approx(0.184, rel=0.1)
+
+
+def test_a_share_of_a_choice_of_types_is_their_sum() -> None:
+    # by hand, turn 6: .003831 + .005283 + .006723 = .015837
+    got = having.creature_share(BEAR_SPIDER_WOLF, 6, LIMITED)
+    assert got == pytest.approx(0.015837, abs=0.00001)
+
+
+def test_each_new_creature_of_four_types_is_counted_by_its_entering() -> None:
+    got = _part("Oakhollow Village", 2)
+    assert got.status == "quick pass"
+    # # from the code
+    assert got.events == pytest.approx(0.363, rel=0.1)
+
+
+def test_the_chosen_colour_is_half_of_your_creatures() -> None:
+    card = test_card("Heraldic Banner")
+    link = next(lk for lk in boosts.card_boost_links(card) if lk.narrowed)
+    whole = bi.link_boosted(bi.replace(link, narrowed=()), card, LIMITED)
+    assert _part("Heraldic Banner", 1).value == pytest.approx(whole.value / 2)
+
+
+def test_a_card_that_brings_its_own_aura_counts_it() -> None:
+    # Syr Armont's Role is there beside the average deck's Auras: the anthem over one
+    # creature at the least, never over all of them (1.95 # from the code; 1.45 on
+    # its Role alone)
+    card = test_card("Syr Armont, the Redeemer")
+    link = next(lk for lk in boosts.card_boost_links(card) if lk.narrowed)
+    whole = bi.link_boosted(bi.replace(link, narrowed=()), card, LIMITED)
+    got = _part("Syr Armont, the Redeemer", 1).value
+    assert got == pytest.approx(1.95, abs=0.1)
+    assert got < whole.value
+
+
+def test_tapped_creatures_are_your_attackers_of_the_turn() -> None:
+    # by review's hand reading: Augusta 1.32 (# from the code)
+    got = bi.boosted(
+        test_card("Plargg, Dean of Chaos // Augusta, Dean of Order"), LIMITED
+    ).yours
+    assert got == pytest.approx(1.32, abs=0.1)
+
+
+def test_attacking_and_tapped_narrowings_read_the_attackers() -> None:
+    got = bi.boosted(test_card("Saryth, the Viper's Fang"), LIMITED).yours
+    assert got == pytest.approx(1.94, abs=0.1)
+
+
+def test_the_rows_of_an_unlock_and_a_chosen_colour_are_on_their_parts() -> None:
+    for card in (test_card("Heraldic Banner"), test_card("Caged Sun")):
+        parts = bi.boosted(card, LIMITED).parts
+        assert any(("R7.2", "quick pass") in p.inputs for p in parts)
+    parts = ab.ability_boosts(test_card("Erratic Apparition"), LIMITED).parts
+    assert any(("R7.1", "quick pass") in p.inputs for p in parts)
+
+
+def test_a_doubled_power_is_a_pump_by_its_own_power() -> None:
+    # Tifa Lockhart, a 1/2: "double Tifa Lockhart's power" is +1/+0 (CR 701.10b)
+    link = next(
+        lk for lk in boosts.card_boost_links(test_card("Tifa Lockhart")) if lk.factor
+    )
+    assert (link.amount, link.counts, link.count_per) == (
+        "counted",
+        having.OWN_POWER,
+        (1, 0),
+    )
+
+
+def test_a_team_doubled_reads_your_average_creatures_power() -> None:
+    got = _use("Unnatural Growth", 0)
+    assert got.status == "quick pass"
+    assert got.value > 0
+
+
+@pytest.mark.parametrize("board", [LIMITED, BRAWL])
+def test_an_eerie_card_is_read_at_its_room_half_too(board) -> None:
+    # "whenever you fully unlock a Room": a turn after a counted Room came (row R7.1);
+    # ranges # from the code (.064 limited, .060 Brawl)
+    card = test_card("Erratic Apparition")
+    links = [lk for lk in boosts.card_boost_links(card) if lk.event_row]
+    assert boosts.UNLOCKS in {lk.event_row for lk in links}
+    parts = [
+        p
+        for p in ab.ability_boosts(card, board).parts
+        if p.status == "quick pass" and p.value > 0
+    ]
+    assert len(parts) == 2
+    assert 0.02 < min(p.value for p in parts) < 0.1
+
+
+def test_the_two_events_of_an_eerie_line_add() -> None:
+    # an enchantment entering and a Room unlocked are two events: .132 + .064,
+    # .023 + .011, .148 + .072
+    for card, want in (
+        (test_card("Erratic Apparition"), 0.196),
+        (test_card("Cult Healer"), 0.034),
+        (test_card("Dashing Bloodsucker"), 0.220),
+    ):
+        got = ab.ability_boosts(card, LIMITED).yours
+        assert got == pytest.approx(want, abs=0.005)
+
+
+def test_a_line_the_condition_reader_cannot_answer_is_opened() -> None:
+    # an attack on a BATTLE, and a face not known to wait until it is turned over
+    for card in (
+        test_card("War-Trained Slasher"),
+        test_card("Aang, Swift Savior // Aang and La, Ocean's Fury"),
+        # a doubling of every Dragon, himself one of them: read without him
+        test_card("Thrakkus the Butcher"),
+    ):
+        assert opened.open_lines(card)

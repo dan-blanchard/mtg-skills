@@ -2027,6 +2027,7 @@ def _double_link(
     tag = tag_of(node) or ""
     recipient = _recipient(unit, c)
     kind = keyword = ""
+    doubled: dict[str, Any] = {"amount": MULTIPLIED}
     if tag == _MULTIPLY_COUNTER:
         kind = counter_kind(node)
         keyword = counter_keyword(kind) or ""
@@ -2049,6 +2050,19 @@ def _double_link(
         duration = effect_owner_duration(unit.node, node) or node_duration(node) or ""
         held = _held_of(unit, node, duration, perpetual=c.perpetual, timed=True)
         rule = RULE_DOUBLE_PT
+        if held == TURN and isinstance(factor, int) and factor > 1:
+            # "+X/+0, where X is that creature's power" (CR 701.10b): a pump counted
+            # by the creature's own power, its printed one on itself, your average
+            # creature's on another (LOW: what it gained is unread)
+            of_itself = recipient == "self"
+            doubled = {
+                "amount": "counted",
+                "counts": having.OWN_POWER if of_itself else how_many.POWER,
+                "count_per": (
+                    (factor - 1) * (power is None),
+                    (factor - 1) * (toughness is None),
+                ),
+            }
     whom = _whom(
         tree,
         unit,
@@ -2067,7 +2081,6 @@ def _double_link(
             verb=tag,
             power=power,
             toughness=toughness,
-            amount=MULTIPLIED,
             factor=factor if isinstance(factor, int) else 0,
             counter=kind,
             keywords=(normalised_keyword_name(keyword),) if keyword else (),
@@ -2079,6 +2092,7 @@ def _double_link(
             price_kind=price_kind_of(unit),
             condition_reads=_condition_reads(unit, node),
             asks=_unit_asks(unit, node),
+            **doubled,
             **whom,
         )
     )
@@ -2500,6 +2514,8 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
     else:
         kinds_named = _watch_narrowed(unit)
     kind = having.ENTERS + " & ".join(kinds_named)
+    if event == _FULLY_UNLOCK:
+        row, narrowed = UNLOCKS, False  # the event names its one kind, a Room
     if (
         event == "enters"
         and types in ((), ("Creature",))
@@ -2519,6 +2535,10 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
         "event_narrowed": narrowed,
         "event_after": limit == "OnlyDuringOpponentsTurn",
     }
+
+
+#: "Whenever you fully unlock a Room" (CR 709.5i): the event's row of its own.
+_FULLY_UNLOCK, UNLOCKS = "fullyunlock", "unlocks"
 
 
 def _colour_count(token: str) -> int:

@@ -219,7 +219,7 @@ def test_a_cell_is_named_by_every_token_of_the_narrowing():
 # colour is outside the printed grammar, the Myr cell is thin past own turn 2
 @pytest.mark.parametrize(
     ("name", "word"),
-    [("Heraldic Banner", bi.NO_CELL), ("Myr Galvanizer", bi.THIN)],
+    [("Myr Galvanizer", bi.THIN)],
 )
 def test_a_narrowing_the_re_cut_leaves_out_keeps_its_word(name, word):
     got = bi.boosted(testkit.test_card(name), LIMITED)
