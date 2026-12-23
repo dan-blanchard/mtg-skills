@@ -8233,3 +8233,21 @@ from Open)**
 - **Oakhollow Village's counter** (each Frog, Rabbit, Raccoon or Squirrel that entered this turn): the four kinds' counted entering (`turn_counts.json`, about .55 of all creatures entering in their sets) over your creatures, times the counter on each.
 - **`deaths._narrowing` drops what each arm of a choice asks beside a token they share**: `boosts._narrowed` puts it back for boosts; the other families are not censused.
 - **A counter on each creature every turn has no ceiling** (Barrensteppe Siege 12.2 points on limited): the band steps are added turn by turn, past the top band.
+
+## From slice `read-tenth-C`
+
+- **An explore's land** reads 0 where no `DrawDeck` is given (24 cards of limited with a Map's, 0.29% of its play): about 0.4 of a card an explore, more than
+  its counter. Answered yes by the coordinator (rulings digest G634 C): the stated land share of the deck (0.425, the complement of
+  `Board.hand_land_share`, as the looks of row LK.1 read it with no deck), QUICK PASS, a slice of its own.
+- **Manifest dread's other card** goes to your graveyard (CR 701.62a; 27 cards, 0.30% of limited's play, Defiant Survivor): no link and no word; events with no
+  worth, as the rest of every look that goes to the graveyard is (a dig's, an explore's nonland): one slice over all of them, one unit.
+- **Toph, Hardheaded Teacher's extra counter for a Lesson** (one card, 0.002%): dropped with the land's own counters; the share of Lessons in the decks that play
+  them (`data/kinds_in_decks.json`) would size it. Its earthbend reads right, so the line is not opened.
+- **Left with a word by the explore's counter**: the creature that crewed (Subterranean Schooner) or convoked (Lethal Scheme), connive X by the creatures that
+  died this turn (Spymaster's Vault), "explores X times" (Jadelight Spelunker, whose draw reads X as 1), a granted one on its holder (Glowcap Lantern,
+  Security Bypass; Copycrook's, inside a copy, has no link: silent).
+- **Silent, so open on the meter** (the replacement's explore or connive has no counter link): Leader, Super-Genius, Twists and Turns, Topography Tracker
+  (0.012% of limited). Hakbal of the Surging Soul and Seasoned Dungeoneer are silent too: `ExploreAll` has no row in `data/effect_events.json`'s `answers`.
+- **An equipped creature that attacks** (Swordsman, Sharp Scoundrel's connive): phase types the condition (`EquippedBy` on the watched creature), the boost link does
+  not carry it, so the counter is read as if any creature of yours asked: HIGH.
+- **Three explore counters read roughly** (from the review): HIGH: an explore on a crafted back (Lodestone Needle // Guidestone Compass, 1.18 points on limited): read as one use as the front arrives; the craft, its mana and its material are not asked (as the family reads any held-back counter of a back face). LOW: 'this or another creature enters' reads the board's entering creatures and not the card's own entering (Captain Kathryn Janeway, 1.09); 'each of X target creatures' reads one (Change of Plans, 0.94). EITHER: a trigger with no rate is one use at the card's arrival (Astrid Peth waits for a Clue or Food sacrificed: the same 2.06 as Merfolk Branchwalker).

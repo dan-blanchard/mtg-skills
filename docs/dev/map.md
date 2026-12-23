@@ -250,6 +250,9 @@ Shared machinery (each the ONE place):
   lands, attackers, kinds entering and saddled attacks `data/turn_counts.json`; what stands beside a creature that asks, a lord's
   share of a type (`group_share`), a one-coloured card's own lands (`own_basics`) `data/kinds_beside.json`; `test_links_having.py`,
   `test_links_own_kinds.py`.
+- An explore's, a connive's and a Map's counter (`boosts.BY_A_CARD`, `_by_a_card_link`; `boost_impact._by_a_card`, `nonland_share`; row KC.1;
+  `data/connive.json`); `answers.COUNTER_HALF`: an effect's second half, a row of its own in the `answers` table; tests
+  `tests/mtg-utils/test_links_by_a_card.py`.
 - The quick pass (batch Q1) `links/quick_pass.py`: `reread` (`grep -n "^def reread"`), `admits`,
   `lifted`, `quick`, `row`, `marked` (a row of another formula: batch Q2), the table
   `data/quick_pass.json` (rows, `out`); called from

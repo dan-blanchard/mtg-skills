@@ -275,6 +275,24 @@ ADAPT = "Adapt"
 #: Monstrosity's verb: once a permanent is monstrous a second use does nothing (CR
 #: 701.37a).
 MONSTROSITY = "Monstrosity"
+#: The keyword actions that put one +1/+1 counter where the card they show or discard is
+#: no land, each with its rule: explore (CR 701.44a: a land card revealed goes into the
+#: hand, "Otherwise, that player puts a +1/+1 counter on the exploring permanent") and
+#: connive (CR 701.50a: "If a nonland card is discarded this way, that player puts a
+#: +1/+1 counter on the conniving permanent"). The share is the number's
+#: alone (how often such a card is no land), never a condition on the link.
+BY_A_CARD: dict[str, str] = {
+    "Explore": "CR 701.44a",
+    "ExploreAll": "CR 701.44a",
+    "Connive": "CR 701.50a",
+}
+#: What names the creature an explore is told of: phase's ``Explore`` carries no object
+#: of its own; the step before it does ("target creature you control explores").
+_NAMED_BEFORE = "TargetOnly"
+#: "If a creature you control would explore, instead you scry 1, then that creature
+#: explores" (Twists and Turns; Leader, Super-Genius's connive): the counter is the
+#: explore's that was coming anyway.
+HANDED_ON = "an explore or a connive a replacement hands on: no counter of its own"
 #: The +1/+1 counter, in phase's spelling.
 P1P1 = "P1P1"
 #: Prowess (CR 702.108a: "Whenever you cast a noncreature spell, this creature gets
@@ -1052,11 +1070,16 @@ def _has_mana(node: object) -> bool:
 
 def _granted_growth(mod: object) -> Iterator[TypedMirrorNode]:
     """A granted ability's own P/T-raising counter placement or pump on the creature
-    that has it (``SelfRef`` inside the grant is its holder)."""
+    that has it (``SelfRef`` inside the grant is its holder; an explore names none)."""
     for n in iter_typed_nodes(mod):
+        tag = tag_of(n)
+        if tag == "Explore":
+            yield n
+            continue
         if tag_of(getattr(n, "target", None)) != "SelfRef":
             continue
-        tag = tag_of(n)
+        if tag == "Connive":
+            yield n
         if tag in _PUMPS or (tag == "PutCounter" and counter_raises(counter_kind(n))):
             yield n
 
@@ -1206,13 +1229,15 @@ def _granted_link(
     base: BoostLink, mod: object, n: TypedMirrorNode, whom: dict, *, conditional: bool
 ) -> BoostLink:
     """A growth an ability the card hands out makes on its holder."""
-    if tag_of(n) == "PutCounter":
-        kind = counter_kind(n)
-        count, how = _quantity(getattr(n, "count", MISSING))
+    tag = tag_of(n) or ""
+    if tag == "PutCounter" or tag in BY_A_CARD:
+        kind = P1P1 if tag in BY_A_CARD else counter_kind(n)
+        given = getattr(n, "count", MISSING)
+        count, how = (1, "fixed") if tag == "Explore" else _quantity(given)
         power, toughness = counter_pt(kind)
         return replace(
             base,
-            rule=RULE_COUNTER,
+            rule=BY_A_CARD.get(tag, RULE_COUNTER),
             verb=tag_of(n) or "",
             power=power,
             toughness=toughness,
@@ -1898,6 +1923,8 @@ def _token_link(
         "keywords": tuple(row["keywords"]),
     }
     if row["held"] == COUNTER:
+        if tag_of(getattr(node, "owner", None)) not in (None, "Controller"):
+            return None  # another player's: their creature explores (Get Lost)
         return replace(made, **known, held=COUNTER, who="one", side="yours")
     onto = getattr(node, "attach_to", None)
     itself = tag_of(onto) == "SelfRef" or (
@@ -2104,6 +2131,8 @@ def _unit_links(
                 _double_link(tree, unit, c, base, out, gone)
         elif tag in SELF_COUNTER_ACTIONS and not c.recovered_by:
             _action_link(unit, c, base, out, gone)
+        elif tag in BY_A_CARD and not c.recovered_by:
+            _by_a_card_link(tree, unit, c, base, out, gone)
     _generic_links(tree, unit, base, out, gone)
     return out, gone
 
@@ -2148,6 +2177,101 @@ def _action_link(
             price_kind=price_kind_of(unit),
             condition_reads=_condition_reads(unit, node),
             asks=_unit_asks(unit, node),
+        )
+    )
+
+
+def _explorer(unit: AbilityUnit, c: ConceptNode) -> ConceptNode | None:
+    """The step that says which creature explores or connives: a connive's own, an
+    explore's by the last step before it that names a creature (:data:`_NAMED_BEFORE`)
+    or puts one onto the battlefield ("That creature explores": Defossilize); ``None``:
+    the card itself."""
+    if tag_of(c.node) == "Connive":
+        return c
+    before = list(unit.effects)[: next(i for i, e in enumerate(unit.effects) if e is c)]
+    return next(
+        (
+            e
+            for e in reversed(before)
+            if tag_of(e.node) == _NAMED_BEFORE
+            or getattr(e.node, "destination", None) == "Battlefield"
+        ),
+        None,
+    )
+
+
+def _by_a_card_whom(
+    tree: ConceptTree, unit: AbilityUnit, c: ConceptNode
+) -> dict | None:
+    """who / side / narrowed / targeted of the creature that explores or connives
+    (:func:`_whom`); ``None`` where it is no creature."""
+    if tag_of(c.node) == "ExploreAll":
+        who = getattr(c.node, "filter", None)
+        return _whom(tree, unit, c.node, who, "yours", group=True)
+    step = _explorer(unit, c)
+    itself = step is None or tag_of(getattr(step.node, "target", None)) == "SelfRef"
+    if itself or step is None:
+        body = "Creature" in tree.card_types or "Vehicle" in tree.card_subtypes
+        return {"who": "self", "side": "yours"} if body else None
+    if tag_of(step.node) not in (_NAMED_BEFORE, "Connive"):
+        return {"who": "one", "side": "yours"}  # the creature the step before returned
+    obj = _object(unit, step.node)
+    group = acts_on_a_group(step.node, unit)
+    return _whom(tree, unit, step.node, obj, _recipient(unit, step), group=group)
+
+
+def _by_a_card_link(
+    tree: ConceptTree,
+    unit: AbilityUnit,
+    c: ConceptNode,
+    base: BoostLink,
+    out: list,
+    gone: list,
+) -> None:
+    """The +1/+1 counter an explore or a connive puts on its creature where the card it
+    shows or discards is no land (:data:`BY_A_CARD`), as a placed counter's link;
+    ``count``: how many cards one use looks at or discards for it (connive N; "it
+    explores, then it explores again" is one link of two), each its own chance."""
+    node = c.node
+    tag = tag_of(node) or ""
+    if unit.origin == "replacement":
+        gone.append(LeftOut(base.card, base.unit, tag, HANDED_ON))
+        return
+    whom = _by_a_card_whom(tree, unit, c)
+    if whom is None:
+        gone.append(LeftOut(base.card, base.unit, tag, NO_CREATURE))
+        return
+    last = out[-1] if out else None
+    if last and last.verb == tag == "Explore" and last.count and last.either == "":
+        out[-1] = replace(last, count=last.count + 1)
+        return
+    many = getattr(node, "count", MISSING)
+    if tag != "Connive":
+        many = effect_wrapper_field(unit.node, node, "repeat_for")
+    count, how = _quantity(many) if many not in (None, MISSING) else (1, "fixed")
+    counts, times = _count_key(many) if how == "counted" else ("", 0)
+    power, toughness = counter_pt(P1P1)
+    out.append(
+        replace(
+            base,
+            rule=BY_A_CARD[tag],
+            verb=tag,
+            power=power,
+            toughness=toughness,
+            amount=how,
+            counter=P1P1,
+            count=count,
+            counts=counts,
+            count_per=(power * times, toughness * times),
+            held=COUNTER,
+            conditional=_conditional(unit, node),
+            condition=_condition(unit, node),
+            price=price_of(unit, node),
+            price_kind=price_kind_of(unit),
+            condition_reads=_condition_reads(unit, node),
+            asks=_unit_asks(unit, node),
+            each_of=_each_of(unit, c),
+            **whom,
         )
     )
 

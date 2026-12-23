@@ -61,6 +61,14 @@
    "toughness": 1,
    "keywords": [],
    "also": "{1}, {T}, sacrifice, sorcery speed: a cost, read in its cracked share"
+  },
+  "Map": {
+   "rule": "CR 111.10s",
+   "held": "counter",
+   "power": 1,
+   "toughness": 1,
+   "keywords": [],
+   "also": "{1}, {T}, sacrifice, sorcery speed: a cost, read in its cracked share; the creature explores (CR 701.44a): the counter where the card revealed is no land"
   }
  }
 }

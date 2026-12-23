@@ -62,6 +62,9 @@ NO_RATE = "a repeating token maker whose trigger asks a price nobody counts: unr
 OWN_COPIES = "a number of the card's own other copies: the deck's to say"
 UNREAD_TOKENS = (NO_SIZE, NO_RATE, OWN_COPIES)
 TOKEN_BODY = "token body"
+#: The second half of an effect that does two things (an explore's or a connive's
+#: counter beside its card): a row of the table of its own, answered for by itself.
+COUNTER_HALF = "/counter"
 _TOKENS = frozenset({"Token", "CopyTokenOf"})
 _CITES = re.compile(r"\s*\((?:CR|G\d|digital)[^)]*\)")
 
@@ -141,7 +144,10 @@ def typed(unit: AbilityUnit) -> tuple[str, ...]:
         and not (handed and mod in _HANDED)
         and id(c.node) not in own
     ]
-    return tuple(dict.fromkeys(name for name in (*out, *handed) if name))
+    every = [name for name in (*out, *handed) if name]
+    rows = table()["answers"]
+    every += [half for name in every if (half := name + COUNTER_HALF) in rows]
+    return tuple(dict.fromkeys(every))
 
 
 def _row(name: str) -> Mapping[str, Any] | None:

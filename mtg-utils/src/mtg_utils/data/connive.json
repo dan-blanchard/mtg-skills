@@ -1,0 +1,76 @@
+{
+ "meta": {
+  "what": "how often the card a connive discards is a nonland card, which is when it puts its +1/+1 counter (CR 701.50a; ADR-0070's amendment 'the counter an explore and a connive place')",
+  "unit": "a share of the discards of one connive, 0 to 1",
+  "per": "the one card discarded on the user's own turns that log exactly one connive, whatever else was cast, every delivery but connive X",
+  "population": "SNC, MH3 and MSH (limited, strict games): 650,925 discards",
+  "weighting": "each set the same; pooled: every discard the same",
+  "boards": {
+   "limited": "measured",
+   "brawl": "carried",
+   "commander": "carried"
+  },
+  "carried": "connive N and a connive on the opponent's turn",
+  "errs": "LOW for an enters trigger (0.632); HIGH for an attack trigger (a hair, 0.610), for an activated or other trigger (0.541) and for own turns 8 on (0.509); own turns 1 to 4 read 0.701",
+  "discards": 650925,
+  "sets": [
+   "MH3",
+   "MSH",
+   "SNC"
+  ],
+  "sources": [
+   {
+    "path": "~/mtg/tuner-work/cause-graph/17lands-tidy/cards.SNC.parquet",
+    "sha256": "e573b043f703bcb60903ba0e52ef7c820996887a9e09b224181d7d8d8aaa00d7"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/17lands-tidy/turns.SNC.parquet",
+    "sha256": "5db051b583e5553da034b93f743fbc10203f8a17bdc97a307d939e0bb7bc394f"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/17lands-tidy/cards.MH3.parquet",
+    "sha256": "916f3f48d5b45b9bfa778bbccce9e7318e872267b1d48d238f549ac9aab2bf2e"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/17lands-tidy/turns.MH3.parquet",
+    "sha256": "19edd5ec3e991dde5ab2ebea2133ceb93343d6f022d22a7b706155ebebfe7774"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/17lands-tidy/cards.MSH.parquet",
+    "sha256": "72542c497d1f2acbf9e7adc6c85e105ee796b1fa937016843dac30235df53194"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/17lands-tidy/turns.MSH.parquet",
+    "sha256": "1cb6cb018662bb41c85ac750172796911ae531184624c815b0a75d03bc5243ad"
+   }
+  ],
+  "sources_hashed": "by written_by at the write; mine.json records no sources' sha256",
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/read-tenth-C/rederive/write_input.py",
+  "output_of": [
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/read-tenth-C/rederive/mine.json",
+    "sha256": "68474d28409fb076ba41544ff5eca61a020a8c268090013ba2b39c2d6b0332ea"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/read-tenth-C/rederive/out.SNC.json",
+    "sha256": "af1c5659818b79ba1b90f6e9f1e328b47e1215c1a19c7b6447caabf4245b9b3b"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/read-tenth-C/rederive/out.MH3.json",
+    "sha256": "22c8b7e805bcf467884627efe1c48b158eca2767ae202f4991d8a5e937d3065c"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/read-tenth-C/rederive/out.MSH.json",
+    "sha256": "11cbf4c787e48b699c1914123536f6ab1f5f8c6a14e0ad2769a8d1ff2b93d3d0"
+   }
+  ],
+  "rederived": "ruling G636; impact/read-tenth-C/rederive/coordinator_check.py: MSH, one enters-conniver cast and one discard: .5627 against this count's .5622"
+ },
+ "nonland": 0.616713653,
+ "by_set": {
+  "MH3": 0.653510058,
+  "MSH": 0.555699524,
+  "SNC": 0.640931375
+ },
+ "pooled": 0.626282598
+}

@@ -2914,6 +2914,22 @@
    "why": "\"put the rest into your graveyard\" after a look at the top of your library (Gurmag Nightwatch, Malevolent Rumble): the cards looked at less those kept, a kind by LK.1's chance; the mill's learned line. LOW: a player may keep none; HIGH: a second instruction's put (a land onto the battlefield) is not taken off, nor a kept card of a kind nothing reads",
    "decision": "74, 75, 77, 88",
    "example": "Gurmag Nightwatch"
+  },
+  {
+   "id": "KC.1",
+   "word": "boost_impact.NONLAND",
+   "family": "boost",
+   "formula": "a counter where the card is no land",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the share of nonland cards"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "an explore's or a connive's +1/+1 counter (CR 701.44a, 701.50a): the same counter placed outright, on the share of the cards that are no land: an explore's reveal the nonland share of a deck (stated), a connive's discard as counted on limited (0.617; three sets 0.556 to 0.654; fewer nonland cards are discarded late)",
+   "decision": "29, 30, 74, 75; G576",
+   "example": "River Herald Scout"
   }
  ]
 }

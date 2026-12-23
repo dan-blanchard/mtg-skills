@@ -132,6 +132,7 @@ from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
 from mtg_utils._analysis.links.boosts import (
     ATTACHED,
+    BY_A_CARD,
     COUNTER,
     KICKED,
     MULTIPLIED,
@@ -397,6 +398,16 @@ LOWERS = "lowers creatures yours among them: read by nothing yet"
 #: The quick pass's batch Q3 (``data/quick_pass.json`` row Q3.1 reads it): a static
 #: of the card's own on its own body as long as a typed condition holds.
 CONDITIONAL_SELF = "a conditional static on itself: its condition unread"
+#: The counter an explore, a connive or a Map puts where a card is no land
+#: (``boosts.BY_A_CARD``), read at the share of such cards (``data/quick_pass.json`` row
+#: KC.1).
+BY_A_CARD_ROW = "KC.1"
+NONLAND = "a counter where the card shown or discarded is no land: the share unread"
+NONLAND_SHARE = "the share of nonland cards"
+#: A Map's token name (CR 111.10s: its target creature explores).
+_MAP = "Map"
+#: The verb a counter placed outright has (``boosts._PLACEMENTS``).
+_PLACED = "PutCounter"
 #: The quick pass's batch A1 (``data/quick_pass.json`` row A1.2 reads it): endure
 #: on itself (``boosts.SELF_COUNTER_ACTIONS``, CR 701.63a), its counter arm read, its
 #: Spirit token arm unread (the player picks the better: it reads low).
@@ -1370,7 +1381,11 @@ def _itself(
             q * _own_step(body, t, d, link, stock, _keyword_stock) for t, q in profile
         )
     if once:
-        return sum(q * stock_gain(body, t, 0, 1, d) for t, q in profile)
+        # (how many ``d`` one use places, its share): one, unless ``many`` says
+        lots = {t: ((1, 1.0),) if many is None else many(t) for t, _q in profile}
+        return sum(
+            q * p * stock_gain(body, t, 0, n, d) for t, q in profile for n, p in lots[t]
+        )
     out = dict(turn_weights(printed_value(card), board, stays_as(card)))
     rate = {t: q / out[t] for t, q in profile if out.get(t)}
     return _walk(
@@ -2909,6 +2924,10 @@ def _token_part(link: BoostLink, card: dict, board: Board) -> Part:
         worth, reached = _on_others(replace(link, count=1), card, board, later)
         value, events = worth * cracked, reached * cracked
         inputs.append((CRACKED, STATED))
+        if link.token == _MAP:
+            found = nonland_share("Explore", board)
+            value, events = value * found, events * found
+            inputs.append((NONLAND_SHARE, STATED))
     share = chance(_as_life(link), note=noted.append)
     if not value * share:
         return Part(
@@ -3495,6 +3514,62 @@ def _held_count(link: BoostLink) -> bool:
     return link.counts.startswith((having.YOURS, how_many.NEW, *_ANSWERED))
 
 
+@functools.cache
+def connive_input() -> Mapping[str, Any]:
+    """The counted discards of a connive (``data/connive.json``)."""
+    path = files("mtg_utils").joinpath("data/connive.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def nonland_share(verb: str, board: Board) -> float:
+    """How often the card is no land: a connive's discard, which you choose, as
+    counted (``data/connive.json``); an explore's reveal, a Map's too, the nonland share
+    of a deck the looks read (``Board.hand_land_share``, stated on every board)."""
+    if verb == "Connive":
+        return float(connive_input()["nonland"])
+    return 1 - board.hand_land_share
+
+
+def _by_a_card(
+    link: BoostLink, card: dict, board: Board, when: When | None = None
+) -> Part:
+    """An explore's or a connive's counters: the same counters placed outright, each
+    where its card is no land (:func:`nonland_share`): of N cards the chance of each
+    number of counters, a counted N at the share of its counters."""
+    share = nonland_share(link.verb, board)
+    placed = replace(link, verb=_PLACED)
+    if link.amount != "fixed" or not link.count:
+        read = link_boosted(placed, card, board, when)
+        read = replace(read, value=read.value * share, events=read.events * share)
+    else:
+        n = link.count
+        odds = tuple(
+            (k, having.tail(n, share, k) - having.tail(n, share, k + 1))
+            for k in range(n + 1)
+        )
+        one = replace(placed, count=1)
+        if link.who == "self":
+            read = link_boosted(one, card, board, when, lambda _turn: odds)
+        else:
+            each = [
+                (p, link_boosted(replace(one, count=k), card, board, when))
+                for k, p in odds
+                if k
+            ]
+            read = replace(
+                each[0][1],
+                value=sum(p * r.value for p, r in each),
+                events=sum(p * r.events for p, r in each),
+            )
+    if not read.value:
+        return read
+    status = MEASURED if link.verb == "Connive" else STATED
+    if link.verb == "Connive" and board.name != LIMITED.name:
+        status = CARRIED
+    read = replace(read, inputs=(*read.inputs, (NONLAND_SHARE, status)))
+    return qp.marked(read, qp.row(BY_A_CARD_ROW))
+
+
 def link_boosted(
     link: BoostLink,
     card: dict,
@@ -3509,6 +3584,8 @@ def link_boosted(
     one use of a repeating counter on its own body places (:func:`_walk`)."""
     if link.token:
         return _token_part(link, card, board)
+    if link.verb in BY_A_CARD and not link.granted:
+        return _by_a_card(link, card, board, when)
     if link.on_made is not None:
         return _on_token(link, card, board)
     if word := uncounted_ask(link, card):
