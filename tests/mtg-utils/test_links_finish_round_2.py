@@ -63,16 +63,16 @@ def test_another_card_of_its_own_name_is_no_price() -> None:
 
 
 def test_only_the_craft_itself_is_held_by_the_turned_body() -> None:
-    # the back's attack puts ANOTHER card onto the battlefield, which no number holds
-    row = families.card_row(test_card("Throne of the Grim Captain // The Grim Captain"))
-    (put,) = [
-        link
-        for unit in row["units"]
-        for link in unit["links"]
-        if link["family"] == "enters" and link["verb"] == "ChangeZone"
-    ]
-    assert put["state"] == "unsized"
-    assert not put.get("worth")
+    # a craft's own return is the turned body, whatever else the card puts anywhere is
+    # not (no played card has both, so the second line is made here)
+    card = test_card("Spring-Loaded Sawblades")
+
+    def line(*deep: str) -> dict:
+        return {"deep": deep, "links": [{"verb": "ChangeZone"}]}
+
+    craft, other = families._held_by_a_number(card, [line("ExileMaterials"), line()])
+    assert craft["links"][0]["worth"]
+    assert "worth" not in other["links"][0]
 
 
 def test_a_card_in_a_graveyard_deals_no_bite() -> None:

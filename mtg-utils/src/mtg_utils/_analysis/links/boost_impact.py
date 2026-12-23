@@ -1194,8 +1194,8 @@ def uncounted_ask(link: BoostLink, card: dict) -> str:
 
 def solved(link: BoostLink) -> BoostLink | None:
     """The solved ability of a Case as if the Case were solved, ``None`` for any other
-    link and for a Case solved by what the row (:data:`SOLVED_ROW`) does not name."""
-    if not link.solved_by or link.solved_by[0] not in qp.row(SOLVED_ROW)["things"]:
+    link and for a Case solved by what the row (:data:`FURTHER_ROW`) does not name."""
+    if not link.solved_by or not _solving(link):
         return None
     return replace(link, solved_by=None)
 
@@ -1217,12 +1217,17 @@ def once_solved(card: dict, board: Board) -> When:
 
 def if_solved(read: Part, link: BoostLink) -> Part:
     """``read``, a solved ability's as if its Case were solved, times the one condition
-    value once for each thing that solves it (row :data:`SOLVED_ROW`)."""
-    row = qp.row(SOLVED_ROW)
-    what = link.solved_by[0] if link.solved_by else ""
-    for _thing in range(row["things"].get(what, 1)):
-        read = qp.quick(read, row)
+    value once for each thing that solves it (row :data:`FURTHER_ROW`)."""
+    for _thing in range(_solving(link) or 1):
+        read = qp.quick(read, qp.row(FURTHER_ROW))
     return read
+
+
+def _solving(link: BoostLink) -> int:
+    """How many things solving its Case asks (the row's `things`); 0 for one it does
+    not name."""
+    what = link.solved_by[0] if link.solved_by else ""
+    return int(qp.row(FURTHER_ROW)["things"].get(_A_CASE + what, 0))
 
 
 def unsized_word(link: BoostLink, card: dict) -> str:
@@ -3899,8 +3904,8 @@ OWN_TOKENS = "a static on a kind few decks play: on the card's own tokens of it"
 #: The row of a counter placed by one of the two arms of an "if ... otherwise".
 ARM_ROW = "R2B.G2.p2"
 ONE_ARM = "a placement its ability's other arm opens: from its second use on"
-#: The row of a solved Case's ability.
-SOLVED_ROW = "R2B.G3.p2"
+#: What solves a Case, in the `things` of :data:`FURTHER_ROW`.
+_A_CASE = "a Case: "
 IF_SOLVED = "a solved Case's ability: at the condition value for what solves it"
 #: The row of a mana price on a trigger, its share of the firings paid.
 PRICED_ROW = "R2B.G9"

@@ -140,4 +140,4 @@ def test_the_case_reads_what_solves_it():
     free = ab.link_ability_boost(replace(link, solved_by=None), card, LIMITED).value
     asked = ab.link_ability_boost(link, card, LIMITED).value
     # once a colour, and never on the turn it comes (it is solved at an end step)
-    assert 0.7 * free < asked / qp.factor(qp.row(bi.SOLVED_ROW)) ** 5 < 0.95 * free
+    assert 0.7 * free < asked / qp.factor(qp.row(bi.FURTHER_ROW)) ** 5 < 0.95 * free

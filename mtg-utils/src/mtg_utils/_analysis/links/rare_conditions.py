@@ -13,7 +13,7 @@ condition alone.
   times the row's step for the first.
 - AN ADVENTURE: "you own a card in exile that has an Adventure": the row's step.
 - AN OFFER NOT TAKEN UP: "you may put a noncreature, nonland card from among them into
-  your hand. If you don't, put a +1/+1 counter on it": the step of row R2B.step.m2.
+  your hand. If you don't, put a +1/+1 counter on it": the step of row R2B.G3.o3.
 
 This module holds no number but 0 and 1.
 """
@@ -42,8 +42,6 @@ MUCH_LIFE = "your life high, an opponent's at most"
 ADVENTURE = "a card with an Adventure in exile"
 DECLINED = "an offer of the same ability not taken up"
 KEYS = frozenset({BOTH_SPELLS, THEIR_LIFE, MUCH_LIFE, ADVENTURE, DECLINED})
-#: The row of :data:`DECLINED`.
-OFFER_ROW = "R2B.step.m2"
 _SPELLS = having.GRAVEYARD + "yours:spells"
 _KINDS = frozenset({"Instant", "Sorcery"})
 
@@ -113,7 +111,7 @@ def chance(key: str, number: int, board: Board) -> Callable[[int], float] | None
     # the links import this module, and the quick pass imports them
     from mtg_utils._analysis.links import quick_pass as qp
 
-    step = qp.row(OFFER_ROW if key == DECLINED else ROW)["things"].get(key)
+    step = qp.row(ROW)["things"].get(key)
     rest = qp.step(step) if step else 1
     if key == BOTH_SPELLS:
         return lambda turn: (

@@ -3696,7 +3696,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "G3: conditions nobody counts by how many things they ask (``things``, stated: a completed dungeon is four rooms, the shortest way through most of them), the condition value once for each: a completed dungeon .7 four times; that the card has become a type its own ability gives it, that they control none of a rare kind (LOW), that a revealed or chosen card is of a type (HIGH), once. And a counted boost whose condition asks several of a thing (\"if you control four or more Mountains\"): the one condition value (row R2B.G2) and once more for each thing past the first. Rough: the count itself is still read at its mean, below the threshold too. Words: 'a counted boost under a condition', 'a type match in the condition'.",
+   "why": "G3: conditions nobody counts by how many things they ask (``things``, stated: a completed dungeon is four rooms, the shortest way through most of them), the condition value once for each: a completed dungeon .7 four times; that the card has become a type its own ability gives it, that they control none of a rare kind (LOW), that a revealed or chosen card is of a type (HIGH), once. And a counted boost whose condition asks several of a thing (\"if you control four or more Mountains\"): the one condition value (row R2B.G2) and once more for each thing past the first. Rough: the count itself is still read at its mean, below the threshold too. Words: 'a counted boost under a condition', 'a type match in the condition'. A solved Case's ability (CR 702.169a) is the same reading, by what solves it ('a Case: ...' in `things`): as if the Case were solved, times the condition value once for each thing its solving asks: a total power of eight one, five colours among your permanents five; never on the turn it comes (either).",
    "decision": "74, 75, 80, 227; G690",
    "example": "Sardian Cliffstomper",
    "things": {
@@ -3704,7 +3704,9 @@
     "SourceMatchesFilter": 1,
     "DefendingPlayerControlsNone": 1,
     "RevealedHasCardType": 1,
-    "And(ClassLevelGE,DuringYourTurn)": 3
+    "And(ClassLevelGE,DuringYourTurn)": 3,
+    "a Case: PropertyAggregate": 1,
+    "a Case: DistinctColorsAmong": 5
    }
   },
   {
@@ -3987,28 +3989,6 @@
    "why": "G10: 'when this card becomes plotted, target creature gets +3/+2' (Aloe Alchemist): once, for a creature already there, on the turn the plot's mana is spent, read as the card's enters trigger at its cast's turn. HIGH: a plot on a turn with no creature or no attack is counted as one; LOW: a player plots it on the turn the boost is wanted. Words: 'a trigger on an event of the card itself off the battlefield'.",
    "decision": "74, 75, 80, 227; G690",
    "example": "Aloe Alchemist"
-  },
-  {
-   "id": "R2B.G3.p2",
-   "word": "boost_impact.IF_SOLVED",
-   "family": "boost",
-   "formula": "the ability as if the Case were solved x the condition value for each thing that solves it",
-   "lift": null,
-   "factor": {
-    "ref": [
-     "condition",
-     "value"
-    ]
-   },
-   "status": "quick pass",
-   "direction": "either",
-   "why": "G2 and G3: a solved Case's trigger, whose face record says what solves it (things, stated): a total power of eight or greater is one condition (Case of the Trampled Garden), five colours among your permanents five (Case of the Shattered Pact), and never on the turn it comes, as it is solved at an end step (CR 720.3a). No file counts either. HIGH: a small board is long short of eight power; LOW: once solved it stays solved. Words: 'a solved Case's ability'.",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Case of the Trampled Garden",
-   "things": {
-    "PropertyAggregate": 1,
-    "DistinctColorsAmong": 5
-   }
   },
   {
    "id": "R2B.G2.p2",
@@ -4614,12 +4594,13 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "G3 and the ladder of G717. AN ADVENTURE CARD OF YOURS IN EXILE (Howling Galefang): sometimes, like an artifact of yours that is no token (.26 to .30): a few such cards a deck, in exile from the adventure to the creature's cast; LOW in a deck built on them. 30 LIFE AND A PLAYER AT 10 (Blood Baron of Vizkopa): their life counted as yours is (.01 on turn 4, about .5 on turn 9), 30 of yours seldom, like three or more attackers: HIGH. AN INSTANT AND A SORCERY IN YOUR GRAVEYARD (Bloodfire Enforcers): two or more of them counted (.20 on turn 5, .47 on turn 7) x .7 that both kinds are there: HIGH with exactly two (about .5), LOW with more. AN OPPONENT AT 10 LIFE OR LESS (Bloodghast): counted. Words: 'a conditional static on itself: its condition unread'",
+   "why": "G3 and the ladder of G717. AN ADVENTURE CARD OF YOURS IN EXILE (Howling Galefang): sometimes, like an artifact of yours that is no token (.26 to .30): a few such cards a deck, in exile from the adventure to the creature's cast; LOW in a deck built on them. 30 LIFE AND A PLAYER AT 10 (Blood Baron of Vizkopa): their life counted as yours is (.01 on turn 4, about .5 on turn 9), 30 of yours seldom, like three or more attackers: HIGH. AN INSTANT AND A SORCERY IN YOUR GRAVEYARD (Bloodfire Enforcers): two or more of them counted (.20 on turn 5, .47 on turn 7) x .7 that both kinds are there: HIGH with exactly two (about .5), LOW with more. AN OPPONENT AT 10 LIFE OR LESS (Bloodghast): counted. Words: 'a conditional static on itself: its condition unread' An offer its own ability puts first ('you may put a card from among them into your hand. If you don't, ...'): what comes only where that is not taken up, at the step its `things` names (either).",
    "decision": "74, 75, 80, 227; G690",
    "example": "Howling Galefang",
    "things": {
     "a card with an Adventure in exile": "sometimes",
-    "your life high, an opponent's at most": "seldom"
+    "your life high, an opponent's at most": "seldom",
+    "an offer of the same ability not taken up": "sometimes"
    },
    "mark": "quick pass R2B.G3.o3: its condition at its counted part, times a step of the ladder for the part nobody counts"
   },
@@ -4858,26 +4839,6 @@
    "decision": "74, 75, 80, 227; G690, G698",
    "example": "Chainsaw",
    "mark": "quick pass R2B.G1.w3: the counters each death has put on the card since it came"
-  },
-  {
-   "id": "R2B.step.m2",
-   "word": "rare_conditions.DECLINED",
-   "family": "boost",
-   "formula": "what comes only where an offer of the same ability is not taken up x a step of the ladder",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "none: the step is read by the code (`things`)"
-   },
-   "status": "quick pass",
-   "direction": "either",
-   "why": "the ladder of G717. 'Mill three cards. You may put a noncreature, nonland card from among them into your hand. If you don't, put a +1/+1 counter on this creature' (Fallaji Archaeologist): sometimes, beside the .3 that is left of the one condition value: three cards hold none of that third of a deck .34 of the time, no land (Ostrich-Horse) .19; LOW where the offer seldom stands (Trade Route Envoy asks a creature with a counter, .38 to .42; Pulsar Squadron Ace a Spacecraft among five). Words: 'a conditional placement'",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Fallaji Archaeologist",
-   "things": {
-    "an offer of the same ability not taken up": "sometimes"
-   },
-   "mark": "quick pass R2B.step.m2: only where the offer beside it is not taken up, a step of the ladder"
   }
  ]
 }
