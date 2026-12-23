@@ -67,6 +67,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_subtypes,
     fixed_count,
     has_fixed_count,
+    iter_cost_leaves,
     iter_typed_nodes,
     list_field,
     opponents_carry_out,
@@ -941,6 +942,8 @@ class MadeBodyLink:
     #: The card itself, no creature till this ability makes it one for a turn (a land
     #: that fights, CR 613.1d): it taps as it attacks, so it makes no mana that turn.
     itself: bool = False
+    #: Such a permanent that taps for no mana: its attack gives up none.
+    idle: bool = False
     #: The power plus toughness of the creature token its attack makes (Den of the
     #: Bugbear), 0 for none.
     brings: int = 0
@@ -959,6 +962,11 @@ class MadeBodyLink:
     #: boost family's record (``boosts._with_use_facts``, one shared walk), read by
     #: ``life_impact.uses`` by name.
     use: boosts.BoostLink | None = None
+    #: The level of its Class the body's trigger asks (CR 717.2), 0 for none.
+    class_level: int = 0
+    #: A text of the card makes an artifact token, one of the artifacts its own
+    #: condition asks for (``use.asks``).
+    makes_artifact: bool = False
 
 
 def card_made_body_links(card: dict) -> tuple[MadeBodyLink, ...]:
@@ -1313,13 +1321,13 @@ def _lasts(duration: object) -> str:
 def _yours_and_no_creature(target: object) -> bool:
     """Whether an animated permanent is another one, yours, and no creature yet: a
     noncreature artifact, an artifact token, a land."""
+    return getattr(target, "controller", None) == "You" and _no_creature(target)
+
+
+def _no_creature(target: object) -> bool:
+    """Whether a target is of kinds that name no creature."""
     kinds = list_field(target, "type_filters")
-    return (
-        tag_of(target) == "Typed"
-        and getattr(target, "controller", None) == "You"
-        and bool(kinds)
-        and "Creature" not in kinds
-    )
+    return tag_of(target) == "Typed" and bool(kinds) and "Creature" not in kinds
 
 
 def _makes_artifacts(tree: ConceptTree) -> bool:
@@ -1402,6 +1410,7 @@ def _animated_bodies(
                     (node, static, lasts, getattr(node, "target", None))
                     for static in list_field(node, "static_abilities")
                 ]
+        found += _with_counters_put(unit)
     either = counters_or_body(unit)
     if either is not None:
         # the artifact half of "target artifact or creature": the counters of the same
@@ -1428,6 +1437,7 @@ def _animated_bodies(
         }
         # an Aura's bearer is a creature from the Aura's own cast
         attached = unit.origin == "static"
+        level = _class_level(unit)
         kinds = list_field(target, "type_filters")
         own = event.get("own_moment", False)
         enters = not attached and unit_delivery(unit, tree) == "triggered:enters"
@@ -1444,7 +1454,7 @@ def _animated_bodies(
                 option=option_of(tree, unit, node=node),
                 kind=ANIMATED,
                 count=1,
-                counters=0,
+                counters=_put_on(unit, node),
                 base=(size or 0) + (either[2] if either is not None else 0),
                 counts=how_many.PAID_X if by_x else "",
                 delivery="spell" if attached else unit_delivery(unit, tree),
@@ -1459,12 +1469,13 @@ def _animated_bodies(
                 else "",
                 lands_gate=gate,
                 # the gate's lands are counted by the uses, never charged twice
-                conditional=bool(facts["conditional"]) and not gate,
+                conditional=bool(facts["conditional"]) and not gate and not level,
                 cast_elsewhere=bool(facts["cast_elsewhere"]),
                 opponent_decides=bool(facts["opponent_decides"]),
                 branch=tuple(facts["branch"]),
                 lasts=lasts,
                 itself=bool(itself),
+                idle=bool(itself) and not _taps_for_mana(tree),
                 brings=brings,
                 grows=grows,
                 buried=bool(itself) and _asks_a_buried_land(unit),
@@ -1473,11 +1484,19 @@ def _animated_bodies(
                 else (
                     *(f"GenericEffect/{tag_of(mod)}" for mod in mods),
                     *(("Token",) if brings else ()),
-                    *(("PutCounter/size",) if grows else ()),
+                    *(("PutCounter/size",) if grows or _put_on(unit, node) else ()),
                 ),
-                use=_once(tree, index, unit, facts, back_face=back_face)
-                if either is not None
-                else _use(tree, index, unit, facts, back_face=back_face),
+                class_level=level,
+                makes_artifact=_makes_artifacts(tree),
+                use=_at_its_level(
+                    replace(
+                        (_use if either is None else _once)(
+                            tree, index, unit, facts, back_face=back_face
+                        ),
+                        asks=boosts._unit_asks(unit, node),  # noqa: SLF001
+                    ),
+                    level,
+                ),
             )
         )
     return out
@@ -1496,6 +1515,75 @@ def _once(
     return replace(use, repeatable=False)
 
 
+def _counters_first(unit: AbilityUnit, node: object) -> TypedMirrorNode | None:
+    """The instruction that put +1/+1 counters on the noncreature permanent of yours
+    that ``node`` makes a creature ("put four +1/+1 counters on target noncreature
+    artifact. It becomes a 0/0 Bird creature"): ``None`` where none did."""
+    if tag_of(getattr(node, "target", None)) != "ParentTarget":
+        return None
+    before = None
+    for _cnode, other in instructions(unit.effects):
+        if other is node:
+            return before
+        if tag_of(other) == "PutCounter":
+            on = getattr(other, "target", None)
+            before = (
+                other
+                if getattr(other, "counter_type", None) == "P1P1"
+                and has_fixed_count(other, "count")
+                # whoever's it may be, the counters go on yours
+                and getattr(on, "controller", None) in ("You", None)
+                and _no_creature(on)
+                else None
+            )
+    return None
+
+
+def _aim(node: object) -> object:
+    return getattr(node, "target", None)
+
+
+def _put_on(unit: AbilityUnit, node: object) -> int:
+    """The counters of :func:`_counters_first`, 0 where there are none."""
+    put = _counters_first(unit, node)
+    return (amount_factor(put, "count") or 0) if put is not None else 0
+
+
+def _with_counters_put(
+    unit: AbilityUnit,
+) -> list[tuple[TypedMirrorNode, object, str, object]]:
+    """(instruction, static, how long, target) of each permanent of yours that gets
+    its counters first and is made a creature by the next instruction."""
+    return [
+        (node, static, _lasts(getattr(node, "duration", None)), _aim(put))
+        for _cnode, node in instructions(unit.effects)
+        if tag_of(node) == "GenericEffect"
+        and (put := _counters_first(unit, node)) is not None
+        for static in list_field(node, "static_abilities")
+    ]
+
+
+def _at_its_level(use: boosts.BoostLink, level: int) -> boosts.BoostLink:
+    """A Class's use facts without its level's condition: the level is a turn and a
+    price of its own (read as an arrival's), no condition beside it."""
+    if not level:
+        return use
+    return replace(
+        use,
+        conditional=False,
+        gates=tuple(g for g in use.gates if g != "condition"),
+        unpriced=tuple(w for w in use.unpriced if w != "a condition"),
+    )
+
+
+def _class_level(unit: AbilityUnit) -> int:
+    """The level of its Class a trigger asks (CR 717.2), 0 where it asks none."""
+    held = getattr(unit.node, "condition", None)
+    if tag_of(held) != "ClassLevelGE":
+        return 0
+    return int(getattr(held, "level", None) or 0)
+
+
 def _sized_by_x(mods: Sequence[object]) -> bool:
     """Whether the changes set both base power and toughness to the X paid for them
     ("becomes an X/X Hydra creature")."""
@@ -1507,13 +1595,29 @@ def _sized_by_x(mods: Sequence[object]) -> bool:
     return by == {"SetPowerDynamic", "SetToughnessDynamic"}
 
 
+def _taps_for_mana(tree: ConceptTree) -> bool:
+    """A land, or an artifact with a mana ability that leaves it where it is."""
+    return "Land" in tree.card_types or any(
+        any(tag_of(c.node) == "Mana" for c in unit.effects)
+        and not any(
+            tag_of(leaf) == "Sacrifice"
+            for leaf in iter_cost_leaves(getattr(unit.node, "cost", None))
+        )
+        for unit in tree.units
+        if unit.origin == "ability"
+    )
+
+
 def _animates_itself(
     tree: ConceptTree, unit: AbilityUnit
 ) -> list[tuple[TypedMirrorNode, object]]:
-    """The statics by which a land's own activated ability makes that land a creature
-    until end of turn ("{3}{R}: Until end of turn, this land becomes a 3/2"), each with
-    its effect. A land that is a creature already has its own body."""
-    if "Land" not in tree.card_types or "Creature" in tree.card_types:
+    """The statics by which a land's or an artifact's own activated ability makes that
+    permanent a creature until end of turn ("{3}{R}: Until end of turn, this land
+    becomes a 3/2"), each with its effect. A creature already has its own body, and a
+    Vehicle its crew's (``animated.WOKEN``)."""
+    if "Creature" in tree.card_types or "Vehicle" in tree.card_subtypes:
+        return []
+    if not {"Land", "Artifact"} & set(tree.card_types):
         return []
     if unit.origin != "ability":
         return []

@@ -235,9 +235,9 @@ def test_timber_paladin_arms_are_left_as_they_were():
 
 @pytest.mark.parametrize("board", ["limited", "brawl", "commander"])
 def test_a_repeated_keyword_counter_on_itself_keeps_its_word(board):
-    """Evolved Sleeper puts a keyword counter on itself again and again: a second one
-    adds nothing (CR 702.9c for flying), the first one's turn is unread."""
-    got = bi.boosted(testkit.test_card("Evolved Sleeper"), BOARDS[board])
+    """Super-Adaptoid puts a keyword counter on itself again and again (Evolved
+    Sleeper's steps are read once each: test_links_p3_effects): a second one adds nothing (CR 702.9c for flying), the first one's turn is unread."""
+    got = bi.boosted(testkit.test_card("Super-Adaptoid"), BOARDS[board])
     assert bi.REPEATED_KEYWORD in got.words
 
 

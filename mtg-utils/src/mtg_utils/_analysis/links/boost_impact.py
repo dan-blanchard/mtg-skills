@@ -147,6 +147,7 @@ from mtg_utils._analysis.links.boosts import (
     SHRINK_WORD,
     SPENT_ON_IT,
     STATIC,
+    STORIED,
     TOKEN_WORD,
     TURN,
     UNCOUNTED,
@@ -154,6 +155,7 @@ from mtg_utils._analysis.links.boosts import (
     UNNAMED,
     UNSOLVED,
     BoostLink,
+    _turn_asks,
     card_boost_links,
     folded_keywords,
     link_word,
@@ -194,6 +196,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     PROTECTIVE_KEYWORDS,
     filter_core_types,
     iter_typed_nodes,
+    list_field,
 )
 from mtg_utils._card_ir.trees import trees_for
 
@@ -2571,6 +2574,55 @@ def _entered_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part
     return qp.marked(part, qp.row(ENTERED_ROW))
 
 
+def _with_a_story(card: dict, board: Board, least: int) -> When:
+    """The chance on each own turn that ``least`` artifacts, legendaries and Sagas
+    (CR 702.195a) stand on your side: ``card``'s own body is one where it is of them,
+    the rest are the counted artifacts and legendary creatures beside it, taken as
+    independent. Sagas and other legendaries are not counted (LOW)."""
+    line = str(card.get("type_line") or "")
+    least -= any(kind in line for kind in ("Artifact", "Legendary", "Saga"))
+    out = "Creature" in line
+
+    def of(kind: str, least: int, turn: int) -> float:
+        if least <= 0:
+            return 1.0
+        if kind == _ARTIFACT:
+            got = having.chance(kind, least, board, turn, out=out, itself=False)
+        else:
+            got = having.creatures(kind, least, board, turn, out=out, itself=False)
+        return got or 0.0
+
+    def at(turn: int) -> float:
+        return sum(
+            (of(_ARTIFACT, n, turn) - (of(_ARTIFACT, n + 1, turn) if n < least else 0))
+            * of(_LEGENDARY, least - n, turn)
+            for n in range(least + 1)
+        )
+
+    return cast("When", at)
+
+
+#: The kinds an enduring story counts that a file holds (``having``'s keys).
+_ARTIFACT = "Type:Artifact"
+_LEGENDARY = "HasSupertype:Legendary"
+
+
+def story_share(card: dict, board: Board, node: object) -> float | None:
+    """The share of the card's turns out on which the enduring story ``node``'s static
+    asks for is there; ``None`` where it asks another thing."""
+    held = getattr(node, "condition", None)
+    arms = list_field(held, "conditions") or [held]  # beside a tax's "unless you pay"
+    asks = next(
+        (got for c in arms if (got := _turn_asks(c)) and got[0] == STORIED), None
+    )
+    if asks is None:
+        return None
+    there = _with_a_story(card, board, asks[1])
+    rows = bp.weights(card, board)
+    turns = sum(weight for _turn, weight in rows)
+    return sum(w * there(turn) for turn, w in rows) / turns if turns else 0.0
+
+
 def _at_max_speed(card: dict, board: Board, rises: int) -> When:
     """The share of the turns the card is out on which your speed has risen
     ``rises`` times since it arrived (CR 702.179d): one rise on a turn of yours an
@@ -2616,6 +2668,8 @@ def holding(link: BoostLink, card: dict, board: Board) -> When | None:
         return _at_max_speed(card, board, least)
     if kind in rare_conditions.KEYS:
         return rare_conditions.chance(kind, least, board)
+    if kind == STORIED:
+        return _with_a_story(card, board, least)
     if kind == CAST_THIS_TURN:
         casts = ci.own_cast_rates_input()["yours"]["own"]["instant_sorcery"]["mean"]
         return cast("When", lambda turn: min(casts[min(turn, len(casts)) - 1], 1))

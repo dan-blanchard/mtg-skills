@@ -82,7 +82,7 @@ MOVES_NO_FIGURE = {
         "Niv-Mizzet Reborn",
         "triggers",
     ): "the cards taken are a link, unsized with its word",
-    ("Ochre Jelly", "triggers"): "the delayed copy is typed; no family reads it",
+    ("Evolved Sleeper", "abilities"): "a counter from 1/1 to 2/2 crosses no band: 0",
     ("Rogue Class", "triggers"): "the exiled card is typed; no family reads it",
     (
         "Sphinx's Tutelage",

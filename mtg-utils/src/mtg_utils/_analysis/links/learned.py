@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import deaths, energy, token_learned
 from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import faces as fc
@@ -197,6 +198,17 @@ def _as_it_is_cast(card: dict, board: Board, a: ac.Ability) -> float | None:
     )
 
 
+def _condition_met(card: dict, board: Board, row: dict, a: ac.Ability) -> float:
+    """The share of a line's turns on which its condition holds: an enduring story as
+    counted (``boost_impact.story_share``), any other the row's one value."""
+    if not a.conditional:
+        return 1.0
+    units = next((t.units for t in trees_for(card) if t.name == a.face), ())
+    node = units[a.unit].node if 0 <= a.unit < len(units) else None
+    share = bi.story_share(card, board, node)
+    return float(row["condition"]) if share is None else share
+
+
 def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
     """One line per (ability, kind), and one per unit of measure within it."""
     board = as_cast(card, board)
@@ -219,7 +231,7 @@ def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
             elif key in token_learned.kinds_at(its_card, a.unit):
                 amounts = (token_learned.amount(its_card, its_board, a.unit, key),)
             elif kind.measure == "turns":
-                amounts = (in_force * (row["condition"] if a.conditional else 1.0),)
+                amounts = (in_force * _condition_met(its_card, its_board, row, a),)
             elif kind.measure == "a card":
                 held = _as_it_is_cast(its_card, its_board, a) if a.conditional else 1.0
                 amounts = (row["condition"] if held is None else held,)

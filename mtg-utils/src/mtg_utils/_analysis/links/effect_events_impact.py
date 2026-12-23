@@ -35,6 +35,7 @@ them (``impact.sum_by_ability``).
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
@@ -45,12 +46,16 @@ from mtg_utils._analysis.links.boost_impact import holding
 from mtg_utils._analysis.links.boosts import BoostLink
 from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
 from mtg_utils._analysis.links.effect_events import (
+    AIMED_RARELY,
+    ANY_OF,
     GROUP,
     LOSES,
+    OF_A_KIND,
     X_AMOUNT,
     EffectEventLink,
     plain_use,
 )
+from mtg_utils._analysis.links.how_many import PERMANENT, answered, board_counts, levels
 from mtg_utils._analysis.links.impact import (
     arrival_profiles,
     cast_by,
@@ -291,7 +296,10 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
     if not link.conditional and (arm := taken(link.branch)) is not None:
         # the arm an "instead" or an "if you don't" gives: the condition's value, once
         f = arm_value(arm, board.conditional)
-    if link.picks and _held(link, card, board, 1) is not None:
+    if link.picks == AIMED_RARELY:
+        # its neighbour on the ladder: a card of yours discarded this turn, .06
+        f *= qp.step("seldom")
+    elif link.picks and _held(link, card, board, 1) is not None:
         got = tuple((t, n * cast("float", _held(link, card, board, t))) for t, n in got)
     elif link.picky:
         f *= board.conditional
@@ -306,12 +314,27 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
     return tuple((turn, count * f) for turn, count in got)
 
 
+def _one_of(picks: str, board: Board, turn: int) -> float | None:
+    """The counted chance that you have a permanent of one of the subtypes on own turn
+    ``turn`` (``board_counts.json``), a kind no file counts read as none (LOW);
+    ``None`` where none is counted."""
+    held = [
+        1 - dict(levels(key, board, turn, out=False, itself=False)).get(0, 0)
+        for kind in picks.split(ANY_OF)
+        if kind in board_counts()["permanents"]
+        and answered(key := PERMANENT + kind, board)
+    ]
+    return 1 - math.prod(1 - share for share in held) if held else None
+
+
 def _held(link: EffectEventLink, card: dict, board: Board, turn: int) -> float | None:
     """The counted chance that you have the creature its target asks for on own turn
     ``turn`` (``having.chance``); ``None`` where no file holds it. A use there is once
     (Escape Tunnel's sacrifice) waits for its best turn: the best chance from ``turn``
     on, in the games that last till then."""
     out = "Creature" in str(card.get("type_line") or "")
+    if link.verb in OF_A_KIND:
+        return _one_of(link.picks, board, turn)
     there = having.chance(link.picks, 1, board, turn, out=out, itself=False)
     if there is None or link.repeatable or link.delivery != "activated":
         return there

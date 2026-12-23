@@ -476,6 +476,10 @@ COUNTED_ELSEWHERE: dict[str, Elsewhere] = {
         "an action another line waits on", "the line that waits on that action"
     ),
     "N21": Elsewhere("a step or a limit of its own line", "the line it stands in"),
+    "N27": Elsewhere(
+        "an ability that untaps the creature an Aura locks",
+        "the lock, which falls on the turns they pay for it",
+    ),
 }
 #: The words of the lines left open by their typed shape (``families.unit_row``), one
 #: a shape: a payoff at the Nth counter, and a copy of a card that may be cast.
@@ -1676,6 +1680,8 @@ def _no_value(
         if rules.owner_list:
             return _filed("N2")
         return "C", "C3 cost only"
+    if u.get("variant") == "freed" and rules.owner_list:
+        return _filed("N27")
     self_static = u["origin"] == "static" and u["affected"] == "SelfRef"
     # a restriction on the card itself is a permanent's: an instant's or sorcery's
     # "can't attack" static is a rule it sets for the game, never the card's own

@@ -46,13 +46,13 @@ from importlib.resources import files
 
 #: The table's digest. The tree store's key hashes this module and not the table, so a
 #: changed table must change this line: :func:`reworded_rows` refuses any other.
-REWORDED_SHA256 = "c94e93be96bb35c759648944fe7b4d9977374c787f711180d693d23df8dd1531"
+REWORDED_SHA256 = "ead9c9e2a1b30d7f71eed5c5725a29db5de232c74220ee637672b5aa5f8ae607"
 
 #: The same for the abilities phase reads wrongly.
-MISREAD_SHA256 = "e151674187a8adb531e953050e638e0cfd8b65fc208fd34ed7a6ad5ebac6c3ec"
+MISREAD_SHA256 = "b203e24fd3ba5f394ebc7849d54d88b1171b2e17c2b9e3a51f5283ac4455c53b"
 
 #: The same for the lines read wrongly that are left open.
-OPEN_SHA256 = "e46be0542b5a40f89feb103da38cb2648b2573b2cac516be409ae525dbf88894"
+OPEN_SHA256 = "95a28ca636435cdd255e9b2aab96b4c3c2bab10bebe27d75e62a04dbdc2d7685"
 
 #: The lists of a face record that hold abilities.
 FIELDS = ("abilities", "triggers", "static_abilities", "replacements")

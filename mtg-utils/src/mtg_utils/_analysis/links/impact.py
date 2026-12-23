@@ -5349,7 +5349,38 @@ def link_impact(
         total = once * count * _away_share(link, board, by_turn)
         if sides == ("yours",):
             total *= _token_of_yours(link, board, by_turn)
+        total *= _paid_beside(link, mana_value, board, by_turn)
     return min(total, ever)
+
+
+#: The quick pass's row of a price in a colour its card does not ask.
+OTHER_COLOUR_ROW = "R2K.G9.e7"
+OTHER_COLOUR = "a price in a colour its card does not ask, paid as it arrives"
+
+
+def _paid_beside(
+    link: DeathLink,
+    mana_value: float,
+    board: Board,
+    by_turn: tuple[tuple[float, float], ...],
+) -> float:
+    """What the mana a card's arrival asks beside its cast
+    (:attr:`DeathLink.pays_beside`) leaves of the effect: in place of the one
+    condition value, the share of its arrivals on a turn with the mana of both, times
+    the stated step for a colour the card itself does not ask."""
+    if not link.pays_beside:
+        return 1.0
+    from mtg_utils._analysis.links import how_many
+    from mtg_utils._analysis.links import quick_pass as qp
+
+    uses = sum(share for _turn, share in by_turn)
+    other = mana_value + link.pays_beside - 1
+    both = sum(
+        share * sum(p for n, p in how_many.x_paid(other, 1, board, round(turn)) if n)
+        for turn, share in by_turn
+    )
+    colour = qp.factor(qp.row(OTHER_COLOUR_ROW)) if link.other_colours else 1.0
+    return both / uses * colour / board.conditional if uses else 1.0
 
 
 def _token_of_yours(

@@ -30,6 +30,7 @@ from mtg_utils._card_ir.crosswalk.boosts import named_object
 from mtg_utils._card_ir.crosswalk.core import (
     AbilityUnit,
     ConceptTree,
+    iter_typed_nodes,
     trigger_def_unit,
     walk_effect_chain,
 )
@@ -50,6 +51,8 @@ from mtg_utils._card_ir.trees import trees_for
 #: or an average creature of yours (a copy of a permanent chosen on the battlefield).
 PRINTED, ITSELF, AVERAGE = "printed", "itself", "average"
 _COPY = "CopyTokenOf"
+#: "A card exiled with this Saga": what another ability of the card exiled.
+_EXILED_WITH_IT = "ExiledBySource"
 _SETS = {"SetPower": "power", "SetToughness": "toughness"}
 #: ``DeathLink.delivery`` of a clean-up a use sets for later the same turn ("at the
 #: beginning of the next end step", "at end of combat").
@@ -191,11 +194,14 @@ def token_face(
 def _of_itself(unit: AbilityUnit, node: TypedMirrorNode) -> bool:
     """Whether a copy is of the card, named by an "it" of the card's own attack
     ("Whenever this creature attacks, create a ... token that's a copy of it"), with no
-    object named before."""
-    return (
-        tag_of(getattr(node, "target", None)) == "ParentTarget"
+    object named before, or by its own event ("when this creature dies")."""
+    if tag_of(getattr(unit.node, "valid_card", None)) != "SelfRef":
+        return False
+    named = tag_of(getattr(node, "target", None))
+    # "when this creature dies, create a token that's a copy of it": the event's card
+    return named == "TriggeringSource" or (
+        named == "ParentTarget"
         and unit.trigger_event == "attacks"
-        and tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
         and named_object(unit, node) is None
     )
 
@@ -215,7 +221,9 @@ def _arms(tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode) -> list[o
     """What a copy names, its ``Or``'s arms apart (``deaths.copied_object``); of "the
     exiled card" of another ability of the card, what that ability exiled."""
     copied = copied_object(tree, node, unit=unit)
-    if tag_of(copied) == "TrackedSet":
+    if tag_of(copied) == "TrackedSet" or any(
+        tag_of(arm) == _EXILED_WITH_IT for arm in iter_typed_nodes(copied)
+    ):
         copied = next(
             (
                 getattr(cnode.node, "target", None)
@@ -373,6 +381,19 @@ def _may_be_a_creature(
     )
 
 
+def _is_the_card(unit: AbilityUnit) -> bool:
+    """Whether a trigger's one condition is that the card itself is no token ("when this
+    creature enters, if it isn't a token"): the card always meets it."""
+    held = getattr(unit.node, "condition", None)
+    asked = getattr(held, "filter", None)
+    return (
+        tag_of(held) == "ZoneChangeObjectMatchesFilter"
+        and tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
+        and filter_predicates(asked) == ("NonToken",)
+        and list(list_field(asked, "type_filters")) == ["Permanent"]
+    )
+
+
 def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
     """The token makers of one face with their tokens."""
     out: list[TokenBodyLink] = []
@@ -400,6 +421,9 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
             times = times if key else 1
         elif source == PRINTED and body.size is None and body.counted is None:
             key, times = _size_of(node)
+        if _is_the_card(tree.units[index]):
+            words = tuple(w for w in made.unpriced if w != "a condition")
+            made = replace(made, conditional=False, gated=False, unpriced=words)  # noqa: PLW2901
         out.append(
             TokenBodyLink(
                 **{f.name: getattr(made, f.name) for f in fields(bl.BodyLink)},

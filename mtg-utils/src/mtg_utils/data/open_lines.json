@@ -133,13 +133,6 @@
    "word": "counters it may not have"
   },
   {
-   "card": "Koya, Death from Above",
-   "field": "triggers",
-   "said": "When ~ enters, exile up to one other target creature. At the beginning of the next end step, you may pay {3}{B}. If you don't, return that card to the battlefield under its owner's control.",
-   "read": "69c5946619af3e6e802ea3c89428ae58e653a23c6c5d00b73a4326528a1a43cd",
-   "word": "an exile that is for good if mana is paid at the next end step"
-  },
-  {
    "card": "Aetherflux Reservoir",
    "field": "abilities",
    "said": "Pay 50 life: ~ deals 50 damage to any target.",
@@ -619,16 +612,6 @@
    "said": "Whenever ~ attacks, double the power of each Dragon you control until end of turn.",
    "read": "0cb2d072aea9552c9e60d7ec5dac100f2878d25d14ada2dde467280519f0825e",
    "word": "the card itself, a Dragon, is left out of its own group of Dragons"
-  },
-  {
-   "card": "Wargling",
-   "field": "triggers",
-   "said": "Whenever ~ attacks while you control a creature with power 4 or greater, until end of turn, ~ gets +1/+0 and creatures you control gain trample.",
-   "read": "61387401eaa4f052c5945c459c093f8cb1b0e28a6d51971d84d6b6e3189d19f5",
-   "word": "the trample is your creatures', read on the Wolf alone",
-   "stands": [
-    "boost"
-   ]
   },
   {
    "card": "Mardu Charm",

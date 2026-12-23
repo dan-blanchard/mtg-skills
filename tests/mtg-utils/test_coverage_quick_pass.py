@@ -428,7 +428,7 @@ def test_a_new_no_value_kind_is_in(name, key, where, card_class):
         ),  # one-shot mana, not combat-only
         ("Gatewatch Beacon", "Gatewatch Beacon", 2, cv.E),  # loyalty: CR 122.1e
         ("Shield Broker", "Shield Broker", None, cv.Z),  # a take, unsized
-        ("Nissa, Who Shakes the World", "Nissa, Who Shakes the World", None, cv.E),
+        ("Omo, Queen of Vesuva", "Omo, Queen of Vesuva", 0, cv.E),
         ("Guidelight Matrix", "Guidelight Matrix", None, cv.E),  # saddles another
         ("Painter's Servant", "Painter's Servant", 0, cv.E),  # every card's colour
         # one more counter each time: learned, never on the old list

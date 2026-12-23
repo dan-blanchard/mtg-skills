@@ -66,14 +66,16 @@ from __future__ import annotations
 
 import functools
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import how_many
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import tap_impact as ta
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows
 from mtg_utils._analysis.links.bodies import NEITHER
 from mtg_utils._analysis.links.boost_impact import _turn_key, boost_inputs
+from mtg_utils._analysis.links.deaths import ability_mana
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     arrival_class,
@@ -100,10 +102,11 @@ from mtg_utils._analysis.links.locks import (
 from mtg_utils._analysis.links.protection_impact import _kinds, _on_cell
 from mtg_utils._analysis.links.taps import ATTACHED as KEPT_BY_ATTACHED
 from mtg_utils._analysis.links.taps import KEEPS_DOWN, card_tap_links
+from mtg_utils._card_ir.crosswalk.reads import list_field, settap_state, tag_of
+from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
-    from typing import Any
 
     from mtg_utils._analysis.links.impact import Board
 
@@ -354,7 +357,44 @@ def body_locked(card: dict, board: Board) -> BodyLocked:
     share = max(0.0, 1 - removed / cast) if cast else 0.0
     if not share:
         return BodyLocked(word=ALREADY_REMOVED)
+    share *= 1 - _freed(card, board)
     return BodyLocked(points * share * lock_inputs()["held_share"]["value"], qp.QUICK)
+
+
+def freed_for(node: object) -> int:
+    """The mana an ability asks that an Aura's static hands the creature it is on and
+    that untaps it ("Enchanted creature has '{6}: Untap this creature'"), 0 for none."""
+    held = list_field(getattr(node, "affected", None), "properties")
+    if not any(tag_of(p) == "EnchantedBy" for p in held):
+        return 0
+    for change in list_field(node, "modifications"):
+        made = getattr(change, "definition", None)
+        effect = getattr(made, "effect", None)
+        if (
+            tag_of(change) == "GrantAbility"
+            and tag_of(effect) == "SetTapState"
+            and settap_state(cast("Any", effect)) == "Untap"
+        ):
+            return ability_mana(getattr(made, "cost", None))
+    return 0
+
+
+def _freed(card: dict, board: Board) -> float:
+    """The share of the Aura's turns on which its creature's controller pays to untap
+    it (:func:`freed_for`): the turns with that much mana (counted, yours for theirs),
+    at the share of the time mana is spare (``Board.spare_mana``)."""
+    price = max(
+        (freed_for(unit.node) for tree in trees_for(card) for unit in tree.units),
+        default=0,
+    )
+    if not price:
+        return 0.0
+    rows = bp.weights(card, board)
+    paid = sum(
+        weight * sum(p for n, p in how_many.x_paid(price - 1, 1, board, turn) if n)
+        for turn, weight in rows
+    )
+    return board.spare_mana * paid / sum(weight for _turn, weight in rows)
 
 
 def link_locked(card: dict, link: LockLink, board: Board) -> LinkLocked:

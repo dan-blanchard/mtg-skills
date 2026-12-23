@@ -90,8 +90,9 @@ def test_the_line_is_read(name, unit):
     [
         # "the second time this ability has resolved this turn": far below .7, uncounted
         ("Venom Connoisseur", 0),
-        # two copies of ITSELF, a creature: bodies, no copy of a noncreature permanent
-        ("Gruff Triplets", 0),
+        # a copy of ITSELF, a Vehicle: neither a creature's body nor a learned copy
+        # (Gruff Triplets, a creature, is read now: test_links_p3_effects)
+        ("Phoenix Fleet Airship", 0),
     ],
 )
 # invariant: a near miss stays open

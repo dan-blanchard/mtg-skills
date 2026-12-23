@@ -1090,6 +1090,24 @@
    "group": "limits",
    "side": "benefit",
    "measure": "events"
+  },
+  "saga-chapter": {
+   "name": "a chapter of a Saga of yours comes at once, or once more",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "charges-another": {
+   "name": "charge counters on a Spacecraft or Planet of yours",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "static:Continuous/AddType/land": {
+   "name": "is a land too, or your artifacts are (no mana of it)",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "turns"
   }
  },
  "statics": {
@@ -1145,7 +1163,8 @@
   "static:Continuous/AddKeyword/graveyard": "static:GraveyardCastPermission",
   "static:Continuous/AddKeyword/dredge": "static:Continuous/AddKeyword/dredge",
   "static:Continuous/AddKeyword/vehicles": "static:Continuous/AddKeyword/vehicles",
-  "static:Continuous/AddKeyword/hand": "static:Continuous/AddKeyword/hand"
+  "static:Continuous/AddKeyword/hand": "static:Continuous/AddKeyword/hand",
+  "static:Continuous/AddType/land": "static:Continuous/AddType/land"
  },
  "events": {
   "GenericEffect/AddKeyword/graveyard": "graveyard-cast",
@@ -1254,6 +1273,11 @@
   "GenericEffect/RemoveKeyword/rules": "GenericEffect/AddStaticMode/rules",
   "GenericEffect/RemoveAllAbilities/while-it-stays": "locks",
   "GenericEffect/GrantTrigger/loses": "GenericEffect/GrantTrigger/loses",
-  "GenericEffect/AddStaticMode/life": "GenericEffect/AddStaticMode/life"
+  "GenericEffect/AddStaticMode/life": "GenericEffect/AddStaticMode/life",
+  "PutCounter/lore": "saga-chapter",
+  "RemoveCounter/lore": "saga-chapter",
+  "PutCounter/charge": "charges-another",
+  "CopyTokenOf/self": "copies-noncreature",
+  "GenericEffect/RemoveAllAbilities/a-round": "GenericEffect/AddStaticMode"
  }
 }

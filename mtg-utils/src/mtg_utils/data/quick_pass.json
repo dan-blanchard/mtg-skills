@@ -4689,6 +4689,22 @@
    "why": "G4: an ability's one-turn boost of the equipped or enchanted creature. On an Aura or an Equipment of its own it is a boost of one creature of yours on the turns the card is out, as the attachment's own static is read (the equip on the turn it comes is not waited for: HIGH); on another card, times the counted chance by turn that an Equipment of yours is out (kinds_held.json; that its wearer is the one that attacks is not counted: HIGH), or 1 where the card brings its own on a creature.",
    "decision": "74, 75, 80, 227",
    "example": "Adventuring Gear"
+  },
+  {
+   "id": "R2K.G9.e7",
+   "family": "leave",
+   "word": "impact.OTHER_COLOUR",
+   "why": "G9 with the ladder's step (G717): a white card's {B} is there where the deck's second colour is black, like a colour of two at the ladder's middle step; the mana is counted by turn",
+   "direction": "either: low where the player holds the card for the turn, high for a deck that plays the card for its body",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Koya, Death from Above",
+   "factor": {
+    "step": "even",
+    "what": "the ladder's middle step for a colour the card itself does not ask"
+   },
+   "formula": "the share of its arrivals on a turn with both, in place of the one condition value",
+   "lift": null,
+   "status": "quick pass"
   }
  ]
 }

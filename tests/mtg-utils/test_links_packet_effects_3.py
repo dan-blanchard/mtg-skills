@@ -52,8 +52,9 @@ def _line(name: str, unit: int, keyword: str = "") -> ac.Ability:
         ("Cynical Loner", "effect_events", "graveyard", 0.73, 0.90),
         # a five-mana creature enters .730, three cards
         ("Lotuslight Dancers", "effect_events", "graveyard", 1.97, 2.41),
-        # once, .837 cast, an Incubator there .7
-        ("Attentive Skywarden", "effect_events", "Transform/other", 0.53, 0.64),
+        # once, .837 cast, an Incubator there on about .18 of the turns: counted, where
+        # .7 stood until the review of wave 1 (item 2)
+        ("Attentive Skywarden", "effect_events", "Transform/other", 0.135, 0.187),
         # a five-mana creature enters .730, the condition value
         ("Spikeshell Harrier", "effect_events", "ChangeSpeed", 0.46, 0.56),
         # four mana: 1.17 own turns out after the turn it came, delivered .95
@@ -115,8 +116,9 @@ def test_the_line_is_read(name, unit):
         ("Desperate Measures", 0),
         # five lands exiled for its other line to find: no card in your graveyard
         ("Omenpath Journey", 0),
-        # five damage to the creature THEY choose of two: no line of ours reads it
-        ("Trial of Agony", 0),
+        # a card it exiled, chosen for the abilities its last line takes: nobody reads it
+        # (Trial of Agony is read now: test_links_p3_effects)
+        ("Koh, the Face Stealer", 0),
         # a card of the hand it shows is taken, or a creature: never a hand seen alone
         ("Cloak and Dagger, Entwined", 0),
         # what would enter this turn, replaced: no untap of a creature it tapped
@@ -150,8 +152,9 @@ def test_the_lands_back_arrives_when_you_have_five_creatures():
 def test_haste_behind_a_card_that_turns_where_it_stands_is_worth_nothing():
     assert _line("Harried Artisan", -1, "Haste").cls in READ
     assert _line("Westvale Abbey", -1, "Haste").cls in READ
-    # a Siege's back is cast anew: its haste is an attack nobody counts
-    assert _line("Invasion of Zendikar", -1, "Haste").cls not in READ
+    # a Siege's back is cast anew: its haste is the attack of the turn it comes
+    # (families._back_attack; its figure in test_links_p3_effects)
+    assert _line("Invasion of Zendikar", -1, "Haste").cls in READ
 
 
 # invariant: "whenever you attack" is your attack with any creature; a creature's own

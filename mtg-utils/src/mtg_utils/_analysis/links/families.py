@@ -2727,9 +2727,13 @@ def _body(card: dict, board: Board) -> dict | None:
     face, _, other = str(card.get("name") or "").partition(" // ")
     behind = bf.back(card)
     if behind is not None and not body.creature:
-        return _back_row(card, other, behind, got)
+        return _back_row(card, other, behind, got, board)
     return {
-        **({"back": _back_row(card, other, behind, got)} if behind is not None else {}),
+        **(
+            {"back": _back_row(card, other, behind, got, board)}
+            if behind is not None
+            else {}
+        ),
         "face": face,
         "value": got.value,
         "status": got.status,
@@ -2767,11 +2771,26 @@ def _body(card: dict, board: Board) -> dict | None:
     }
 
 
-def _back_row(card: dict, face: str, body: bp.CreatureBody, got: bp.Presence) -> dict:
+def _back_attack(card: dict, board: Board) -> bp.ArrivalAttack | None:
+    """The arrival-turn attack of a printed haste on the back face of a card that comes
+    back turned over (a Siege, a craft: a new object, CR 302.6), on the turns the back
+    comes (``faces.reads``); ``None`` for none and where it turns where it stands."""
+    if bf.turns_where_it_stands(card):
+        return None
+    faces = (f for f in fc.reads(card, board) if f.part == fc.TURNED_PART)
+    turned = next((f for f in faces if f.back), None)
+    got = None if turned is None else bp.arrival_attack(turned.card, turned.board)
+    return got if got is not None and got.life > 0 else None
+
+
+def _back_row(
+    card: dict, face: str, body: bp.CreatureBody, got: bp.Presence, board: Board
+) -> dict:
     """The body on a card's back face (``back_face``), in :func:`_body`'s fields: the
     number is the card's, one for both faces. Its haste is worth nothing on a card that
     turns over where it stands (CR 701.27c: no new object, so it attacks if it came on
-    an earlier turn, CR 302.6), and is left unread on one that comes back turned."""
+    an earlier turn, CR 302.6), and is its arrival attack on one that comes back turned
+    (:func:`_back_attack`), left unread where that has none."""
     read = set(bp.keyword_columns(body))
     kinds = {k: evasion_keyword_kind(k) for k in body.keywords}
     names = {k for k in body.keywords if bp.KEYWORD_COLUMNS.get(k) in read}
@@ -2783,6 +2802,9 @@ def _back_row(card: dict, face: str, body: bp.CreatureBody, got: bp.Presence) ->
     haste = f"{PRESENCE}: {bp.HASTE_MARK}"
     stays = bf.turns_where_it_stands(card)
     hasty = [k for k in body.keywords if k == bp.HASTE]
+    if hasty and _back_attack(card, board) is not None:
+        names |= set(hasty)
+        hasty = []
     # a craft whose material no file counts leaves the line open with its word
     word = bf.NO_MATERIAL if not got.value and bf.NO_MATERIAL in got.marks else ""
     return {
@@ -2928,6 +2950,16 @@ def _presence_read(
                 LIFE_POINTS,
                 attack.status if attack.status in RANK else None,
                 (f"haste: {attack.reason}",) if attack.reason else (),
+            )
+        )
+    behind = _back_attack(card, board)
+    if behind is not None:
+        out.append(
+            Figure(
+                "turned over: arrival attack (one opponent)",
+                behind.life,
+                LIFE_POINTS,
+                qp.QUICK,
             )
         )
     waking = an.asked(card, board)
@@ -3528,10 +3560,16 @@ def _handed_keyword(node: object) -> str:
     that is no creature: ``graveyard`` or ``hand``, your cards there given another way
     to be cast (flashback, sneak, retrace, escape; miracle, warp), ``dredge``;
     ``abilities``, another price for your equips or crews; ``vehicles``, a combat
-    keyword on your Vehicles, which are no creatures until crewed (CR 301.7a)."""
+    keyword on your Vehicles, which are no creatures until crewed (CR 301.7a);
+    ``land``, the land type; ``freed``, the untap an Aura hands the creature it locks
+    (the lock reads it: ``lock_impact._freed``)."""
     changes = list_field(node, "modifications")
+    if [getattr(c, "core_type", None) for c in changes] == ["Land"]:
+        return "land"  # "it's a land in addition to its other types": no mana of it
     if len(changes) != 1 or tag_of(changes[0]) not in ("AddKeyword", "GrantAbility"):
         return ""
+    if lki.freed_for(node):
+        return "freed"
     keyword = getattr(changes[0], "keyword", None)
     name = str(getattr(keyword, "key", keyword or ""))
     made = getattr(getattr(changes[0], "definition", None), "ability_tag", None)

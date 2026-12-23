@@ -2038,6 +2038,8 @@ def _turn_asks(cond: object) -> tuple[str, int, bool] | None:
         cond = getattr(cond, field_of, None)
     if rare := rare_conditions.asks(cond):
         return rare
+    if tag_of(cond) == "HasEnduringStory":
+        return (STORIED, _STORY, False)
     if tag_of(cond) == "HasMaxSpeed":
         return (MAX_SPEED, _SPEED_RAISES, False)
     qty = getattr(getattr(cond, "lhs", None), "qty", None)
@@ -3139,6 +3141,10 @@ _SECOND = 2
 #: (CR 702.179d, 702.179e): three rises.
 MAX_SPEED = "turns:max speed"
 CAST_THIS_TURN = "turns:cast instant or sorcery"
+#: You have an enduring story: three artifacts, legendaries and Sagas at once give it
+#: for the rest of the game (CR 702.195a).
+STORIED = "turns:enduring story"
+_STORY = 3
 _SPEED_RAISES = 3
 #: A watched attacker's predicates the attack rows already hold.
 _WATCH_PLAIN = frozenset({"Attacking", "Another"})

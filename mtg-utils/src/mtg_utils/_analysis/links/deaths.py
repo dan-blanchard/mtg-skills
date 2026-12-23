@@ -196,6 +196,7 @@ from mtg_utils._card_ir.recovery import (
     YOUR_TARGET,
 )
 from mtg_utils._card_ir.trees import phase_face_names, phase_records_for, trees_for
+from mtg_utils.card_classify import _MANA_LETTER
 
 if TYPE_CHECKING:
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptNode, ConceptTree
@@ -900,6 +901,11 @@ class DeathLink:
     #: option), as ``conditional`` reads it: a fact, read for no value
     #: (``impact`` prices every condition at the one ``Board.conditional``).
     own_condition: bool = False
+    #: The mana a trigger on the card's own arrival asks beside the cast for this
+    #: effect ("you may pay {3}{B}. If you do, exile ..."), on the turn it comes; and
+    #: the colours of that price the card's own mana cost does not ask.
+    pays_beside: int = 0
+    other_colours: tuple[str, ...] = ()
     #: Whether its controller may leave it undone in a use the numbers count
     #: (:func:`_avoidable`: ``terms.avoidable``'s "you may", optional, alternative or
     #: either-or cost and "unless you pay"; "up to one"; an additional cost with
@@ -1444,6 +1450,8 @@ def _death_link(
     mana: int | None = None,
     conditional: bool = False,
     own_condition: bool = False,
+    pays_beside: int = 0,
+    other_colours: tuple[str, ...] = (),
     avoidable: bool = False,
     paid_on_resolution: bool = False,
     condition: str = "",
@@ -1518,6 +1526,8 @@ def _death_link(
         mana=mana,
         conditional=conditional,
         own_condition=conditional and own_condition,
+        pays_beside=pays_beside,
+        other_colours=other_colours,
         avoidable=avoidable,
         paid_on_resolution=paid_on_resolution,
         condition=condition if conditional else "",
@@ -1657,6 +1667,7 @@ def _record_facts(
     return {
         "conditional": facts["conditional"],
         "own_condition": facts["own_condition"],
+        **(_beside_the_cast(unit, node) if known else {}),
         "avoidable": _avoidable(found, read, share),
         "paid_on_resolution": terms.paid_on_resolution(found, share=share),
         # what the condition is, for the quick pass's OUT kinds (no value reads it)
@@ -1950,6 +1961,34 @@ def _static_amount(sdef: object) -> int | None:
     ]
     fixed = [value for value in values if isinstance(value, int)]
     return abs(sum(fixed)) if values and len(fixed) == len(values) else None
+
+
+def _beside_the_cast(unit: AbilityUnit, node: object) -> dict[str, Any]:
+    """:attr:`DeathLink.pays_beside` and :attr:`DeathLink.other_colours`: what a trigger
+    on its card's own entering pays, in mana, before the instruction ``node``."""
+    if unit.trigger_event != "enters" or (
+        tag_of(getattr(unit.node, "valid_card", None)) != "SelfRef"
+    ):
+        return {}
+    paid = None
+    for _cnode, other in instructions(unit.effects):
+        if other is node:
+            break
+        if (
+            tag_of(other) == "PayCost"
+            and tag_of(getattr(other, "payer", None)) == "Controller"
+        ):
+            paid = getattr(other, "cost", None)
+    mana = ability_mana(paid) if paid is not None else 0
+    if not mana:
+        return {}
+    asked = {
+        _MANA_LETTER[str(shard)]
+        for held in iter_typed_nodes(paid)
+        for shard in list_field(held, "shards")
+        if str(shard) in _MANA_LETTER
+    }
+    return {"pays_beside": mana, "other_colours": tuple(sorted(asked))}
 
 
 def ability_mana(cost: object) -> int:
@@ -9062,7 +9101,16 @@ def card_leave_links(
     with none, the record as written). Each share's build is a card read of
     its own (write-back namespaces ``leave_links``, ``leave_links:you``,
     ``leave_links:another``)."""
-    return _LEAVE_LINKS[_card_share(card, share)](card)
+    links = _LEAVE_LINKS[_card_share(card, share)](card)
+    own = set(str(card.get("mana_cost") or ""))
+    if not any(own & set(link.other_colours) for link in links):
+        return links
+    return tuple(
+        replace(
+            link, other_colours=tuple(c for c in link.other_colours if c not in own)
+        )
+        for link in links
+    )
 
 
 def _leaves_nothing(link: DeathLink, tree: ConceptTree) -> bool:

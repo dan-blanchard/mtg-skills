@@ -230,6 +230,8 @@ def test_nothing_reads_the_number():
         # the amount a life link counts: its levels, the graveyard's mean card
         "_analysis/links/how_many.py",
         # the locked body is read on the same mix of a board's creatures (batch B3)
+        # an enduring story counted for a line learned by its turns
+        "_analysis/links/learned.py",
         "_analysis/links/lock_impact.py",
         "_analysis/links/made_body_impact.py",
         # reads the one-turn module's price WORD: what an uncounted price gives up

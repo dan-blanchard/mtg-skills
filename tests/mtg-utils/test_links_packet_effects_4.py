@@ -108,12 +108,12 @@ def test_a_modal_lines_two_effects_are_both_read():
 
 
 # a card that turns where it stands came on an earlier turn (CR 302.6, 701.27c); one
-# cast turned over arrives, and its haste stays unread
+# cast turned over arrives, and its haste is its attack on the turn it comes
 @pytest.mark.parametrize(
     ("name", "face", "cls"),
     [
         ("Harried Artisan // Phyrexian Skyflayer", "Phyrexian Skyflayer", ac.A),
-        ("Invasion of Zendikar // Awakened Skyclave", "Awakened Skyclave", ac.Z),
+        ("Invasion of Zendikar // Awakened Skyclave", "Awakened Skyclave", ac.A),
     ],
 )
 def test_haste_on_a_back_is_worth_nothing_where_the_card_turns(name, face, cls):

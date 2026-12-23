@@ -85,7 +85,7 @@ from importlib.resources import files
 from typing import Any
 
 from mtg_utils._analysis.costs import X_COST_VALUE
-from mtg_utils._analysis.links import having, how_many
+from mtg_utils._analysis.links import having, how_many, star_sizes
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.creature_body import (
     GRAVE,
@@ -466,6 +466,8 @@ def _size_levels(
         return ((int(count.key.removeprefix(LAID)), 1),)
     if count.key.startswith(GRAVE):
         return split_levels(buried(count.key, board, turn))
+    if count.key.startswith(star_sizes.STAR):
+        return split_levels(star_sizes.mean(count.key, board, turn))
     if count.key == _COLOURS:
         return split_levels(qp.factor(qp.row(COUNTED_ROW)))
     if count.key.startswith(how_many.NEW):

@@ -177,7 +177,7 @@ def test_the_table_is_the_pinned_parsers():
     """The typed nodes are one parser's: at a pin bump the table is made again."""
     raw = files("mtg_utils").joinpath("data/reworded_clauses.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "c94e93be96bb35c759648944fe7b4d9977374c787f711180d693d23df8dd1531"
+        "ead9c9e2a1b30d7f71eed5c5725a29db5de232c74220ee637672b5aa5f8ae607"
     )
     assert json.loads(raw)["phase"] == PHASE_TAG, (
         "reworded_clauses.json was written by another phase build: set TAG in "

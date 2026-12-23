@@ -302,18 +302,27 @@ class EffectEventLink:
 COUNTER_TAGS = frozenset({"PutCounter", "RemoveCounter"})
 _ON_ITSELF = frozenset({"stun", "loyalty"})
 _ON_ANOTHER = "shield"
+#: A lore counter put on a Saga of yours (CR 715.3b), charge counters put on a
+#: Spacecraft or Planet of yours (its station's own, CR 721.2a).
+_ON_YOURS = frozenset({"lore", "charge"})
+#: "Remove a lore counter from target Saga you control": its last chapter comes again.
+SAGA_BACK = "RemoveCounter/lore"
 
 
-def _counter_name(tag: str, node: object) -> str:
+def _counter_name(tag: str, node: object, *, alone: bool) -> str:
     """A counter's instruction by the counter and whose permanent it is on: the
     names the table takes in, else the bare tag (its ``out`` row)."""
     target = getattr(node, "target", None)
     itself = tag_of(target) == _SELF
     if tag == "RemoveCounter":
+        if alone and not itself and getattr(node, "counter_type", None) == "lore":
+            return SAGA_BACK
         yours = getattr(target, "controller", None) == "You"
         typed = tag_of(target) == "Typed"
         return f"{tag}/theirs" if typed and not yours else tag
     kind = getattr(node, "counter_type", None)
+    if alone and not itself and kind in _ON_YOURS:
+        return f"{tag}/{kind}"
     if (itself and kind in _ON_ITSELF) or (not itself and kind == _ON_ANOTHER):
         return f"{tag}/{kind}"
     return tag
@@ -322,7 +331,26 @@ def _counter_name(tag: str, node: object) -> str:
 #: "It loses all abilities for as long as this creature remains on the battlefield", of
 #: a creature the ability names (CR 613.1f), and nothing else of it changed.
 BLANKED = "GenericEffect/RemoveAllAbilities/while-it-stays"
+#: "Up to one target creature an opponent controls loses all abilities and has base
+#: power and toughness 2/2 until your next turn": one of theirs weak on their next turn.
+BLANKED_A_ROUND = "GenericEffect/RemoveAllAbilities/a-round"
 _BLANKS = "RemoveAllAbilities"
+
+
+def _blanks_a_round(unit: AbilityUnit, node: object) -> bool:
+    """Whether the effect takes the abilities of an opposing creature until your next
+    turn, whatever size it is given with them."""
+    lasts = effect_wrapper_field(unit.node, node, "duration")
+    target = getattr(node, "target", None)
+    return (
+        "UntilNextTurnOf" in (tag_of(lasts), getattr(lasts, "key", None))
+        and getattr(target, "controller", None) == "Opponent"
+        and any(
+            tag_of(mod) == _BLANKS
+            for sdef in list_field(node, "static_abilities")
+            for mod in list_field(sdef, "modifications")
+        )
+    )
 
 
 def _blanks_while_it_stays(unit: AbilityUnit, node: object) -> bool:
@@ -349,10 +377,14 @@ def event_name(unit: AbilityUnit, node: object) -> str:
         return change_name(unit, statics[0]) if statics and tag_of(statics[0]) else tag
     if tag == "CopyTokenOf" and _copies_no_creature(node):
         return COPY_OF_NO_CREATURE
+    if tag == "CopyTokenOf" and tag_of(getattr(node, "target", None)) == _SELF:
+        return COPY_OF_ITSELF
     if tag in _OWN_COUNTERS and tag_of(getattr(node, "target", None)) == _SELF:
         return f"{tag}/self"
     if tag in COUNTER_TAGS:
-        return _counter_name(tag, node)
+        # beside another effect ("remove a lore counter from each of any number of
+        # Sagas. Put a +1/+1 counter on it for each") the counters are that one's fuel
+        return _counter_name(tag, node, alone=len(unit.effects) == 1)
     if tag == "SetTapState":
         state = settap_state(cast("Any", node))
         if tag_of(getattr(node, "target", None)) == _SELF:
@@ -449,6 +481,9 @@ _MOVES = frozenset({"ChangeZone", "ChangeZoneAll"})
 GRAVEYARD_CAST = "GenericEffect/AddKeyword/graveyard"
 #: "Create a token that's a copy of target artifact you control": no body.
 COPY_OF_NO_CREATURE = "CopyTokenOf/noncreature"
+#: "Create a token that's a copy of this Equipment": the card's own copy, an event
+#: where the card is no body (a creature's or a Vehicle's is the token body's).
+COPY_OF_ITSELF = "CopyTokenOf/self"
 _KEYWORD_ADDED = f"{GENERIC}/AddKeyword"
 
 
@@ -482,6 +517,10 @@ def change_name(unit: AbilityUnit, change: object) -> str:
         _blanks_while_it_stays(unit, c.node) for c in unit.effects
     ):
         return BLANKED
+    if name == f"{GENERIC}/{_BLANKS}" and any(
+        _blanks_a_round(unit, c.node) for c in unit.effects
+    ):
+        return BLANKED_A_ROUND
     return name
 
 
@@ -1006,9 +1045,43 @@ def _flip_repeated(unit: AbilityUnit, nodes: Sequence[object]) -> frozenset[int]
 
 #: The effects whose one target is read here: a held spell's targets (a spell of an
 #: opponent's sent back) are chosen as the spell is.
-_PICKS = frozenset({"CopySpell", "SetRoomDoorLock", UNTAP, TURNED})
+#: A permanent of yours of one kind, counted as the board holds it.
+OF_A_KIND = frozenset({TURNED, SAGA_BACK, *(f"PutCounter/{c}" for c in _ON_YOURS)})
+_PICKS = frozenset({"CopySpell", "SetRoomDoorLock", UNTAP}) | OF_A_KIND
 _ON_THE_STACK = frozenset({"StackSpell", "StackAbility"})
 _ANY_KIND = frozenset({"Non:Land", "Another"})
+#: Between the subtypes one target may be of (:func:`_picks`).
+ANY_OF = "|"
+
+
+#: The kinds of permanent of which a spell that targets nothing else is hardly in any
+#: deck ("whenever you cast an instant or sorcery spell that targets an artifact or
+#: land").
+_RARELY_AIMED = frozenset({"Artifact", "Land", "Enchantment", "Planeswalker", "Battle"})
+#: The mark of a trigger on such a spell in :attr:`EffectEventLink.picks`: the ladder's
+#: ``seldom``.
+AIMED_RARELY = "a spell aimed at a kind hardly any is"
+
+
+def _every_arm(filt: object) -> list[object]:
+    return list_field(filt, "filters") or [filt]
+
+
+def _aims_rarely(unit: AbilityUnit) -> bool:
+    """Whether the ability waits for a spell that targets permanents of the kinds hardly
+    any spell of a deck targets (:data:`_RARELY_AIMED`)."""
+    if unit.trigger_event != "cast_spell":
+        return False
+    aims = [
+        getattr(prop, "filter", None)
+        for arm in _every_arm(getattr(unit.node, "valid_card", None))
+        for prop in list_field(arm, "properties")
+        if tag_of(prop) == "Targets"
+    ]
+    kinds = {
+        kind for f in aims for arm in _every_arm(f) for kind in filter_core_types(arm)
+    }
+    return bool(kinds) and kinds <= _RARELY_AIMED
 
 
 def _picky(unit: AbilityUnit, node: object, name: str) -> bool:
@@ -1018,6 +1091,8 @@ def _picky(unit: AbilityUnit, node: object, name: str) -> bool:
     its own beside the card's mana (CR 601.2b)."""
     if name == GRAVEYARD_CAST:
         return True  # a card of the kind to cast again
+    if _aims_rarely(unit):
+        return True
     target = getattr(node, "target", None)
     if name == "CastFromZone":
         return "Graveyard" in filter_inzone_zones(target) or any(
@@ -1040,10 +1115,15 @@ def _picky(unit: AbilityUnit, node: object, name: str) -> bool:
 
 
 def _picks(node: object, name: str) -> str:
-    """The key of the creature of one size a "can't be blocked" for a turn asks for
+    """The subtypes of the one permanent of yours the effect names, or the key of the
+    creature of one size a "can't be blocked" for a turn asks for
     (:attr:`EffectEventLink.picks`); ``""`` for any other target (a kind the card may
     be itself: Walking Bulwark's defender)."""
     target = getattr(node, "target", None)
+    if name in OF_A_KIND:
+        arms = list_field(target, "filters") or (target,)
+        kinds = [k for arm in arms for k in _narrowing(arm)]
+        return ANY_OF.join(k for k in kinds if k.startswith("Subtype:"))
     if not name.startswith(GENERIC) or filter_core_types(target) != ("Creature",):
         return ""
     kinds = [kind for kind in _narrowing(target) if kind not in _ANY_KIND]
@@ -1119,6 +1199,8 @@ def _unit_links(
             for inner in _below(node)
         )
     )
+    if tree.is_type("Creature") or "Vehicle" in tree.card_subtypes:
+        nodes = [n for n in nodes if event_name(unit, n) != COPY_OF_ITSELF]
     named = [
         (node, name)
         for node in nodes
@@ -1156,7 +1238,13 @@ def _unit_links(
                     picky := _picky(unit, node, name)
                     and not (name == TURNED and _brings_its_kind(tree))
                 ),
-                picks=_picks(node, name) if picky else "",
+                picks=(
+                    AIMED_RARELY
+                    if _aims_rarely(unit)
+                    else _picks(node, name)
+                    if picky
+                    else ""
+                ),
                 pays=bool(given) or any(tag_of(c.node) == PAID for c in unit.effects),
                 asked=sum(
                     ability_mana(getattr(c.node, "cost", None))

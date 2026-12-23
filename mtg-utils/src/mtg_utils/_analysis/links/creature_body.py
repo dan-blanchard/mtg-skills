@@ -48,7 +48,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import having, how_many
+from mtg_utils._analysis.links import having, how_many, star_sizes
 from mtg_utils._analysis.links.boosts import buried_kind
 from mtg_utils._analysis.links.deaths import DeathLink, leave_links, needs_its_attack
 from mtg_utils._analysis.links.mana import _counts
@@ -609,6 +609,8 @@ def _quantity(value: object) -> tuple[int, int, str] | None:
         return each * factor, fixed * factor, key
     if tag_of(getattr(value, "qty", None)) == "CostXPaid":
         return 1, 0, X_PAID
+    if star := star_sizes.key_of(value):
+        return 1, 0, star
     key = _buried(getattr(value, "qty", None)) or _counts(value, others=True)
     if key in _SIZE_COUNTS or key.startswith((_BASIC, GRAVE)):
         return 1, 0, key

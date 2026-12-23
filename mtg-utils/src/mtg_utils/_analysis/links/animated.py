@@ -33,10 +33,11 @@ from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import cast_when, five_colours, waking
+from mtg_utils._analysis.links import cast_when, five_colours, having, waking
 from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import new_shape as ns
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.boosts import asked as what_it_asks
 from mtg_utils._analysis.links.creature_body import (
     SACRIFICES_ITSELF,
     CreatureBody,
@@ -387,15 +388,18 @@ def _woken_units(tree: ConceptTree) -> tuple[int, ...]:
     return tuple(
         index
         for index, unit in enumerate(tree.units)
-        if unit.origin in ("ability", "trigger")
-        and len(unit.effects) == 1
-        and tag_of(node := unit.effects[0].node) == "GenericEffect"
-        and getattr(node, "duration", None) == "UntilEndOfTurn"
-        and (statics := list_field(node, "static_abilities"))
-        and all(
-            _makes_creature(static)
-            and all(tag_of(mod) == "AddType" for mod in _mods(static))
-            for static in statics
+        if _kind_that_wakes(unit)
+        or (
+            unit.origin in ("ability", "trigger")
+            and len(unit.effects) == 1
+            and tag_of(node := unit.effects[0].node) == "GenericEffect"
+            and getattr(node, "duration", None) == "UntilEndOfTurn"
+            and (statics := list_field(node, "static_abilities"))
+            and all(
+                _makes_creature(static)
+                and all(tag_of(mod) == "AddType" for mod in _mods(static))
+                for static in statics
+            )
         )
     )
 
@@ -422,6 +426,24 @@ def _grown(tree: ConceptTree) -> Becomes | None:
         ):
             return Becomes(GROWN, body=body, units=(index,), counters=laid[0])
     return None
+
+
+def _kind_that_wakes(unit: AbilityUnit) -> str:
+    """The kind of creature you must have for a static to make the Vehicle a creature on
+    your own turns ("as long as it's your turn and you control an Army, this is an
+    artifact creature"), ``""`` for any other static."""
+    node = unit.node
+    held = getattr(node, "condition", None)
+    if unit.origin != "static" or tag_of(held) != "And" or not _makes_creature(node):
+        return ""
+    if any(tag_of(mod) != "AddType" for mod in _mods(node)):
+        return ""
+    parts = list_field(held, "conditions")
+    there = [p for p in parts if tag_of(p) != "DuringYourTurn"]
+    if len(there) != 1 or there == parts or tag_of(there[0]) != "IsPresent":
+        return ""
+    asks = what_it_asks(there[0])
+    return asks[0] if asks is not None and asks[1] == 1 else ""
 
 
 def woken_behind(card: dict) -> tuple[int, ...]:
@@ -593,6 +615,11 @@ def _woken(card: dict, how: Becomes, board: Board) -> float:
     used: dict[int, float] = {}
     for index in how.units:
         unit = tree.units[index]
+        if kind := _kind_that_wakes(unit):
+            for turn, weight in bp.weights(card, board):
+                there = having.chance(kind, 1, board, turn, out=False, itself=False)
+                used[turn] = used.get(turn, 0.0) + weight * (there or 0.0)
+            continue
         link = cast("LifeLink", bl.unit_use(tree, index, unit, unit.effects[0].node))
         read = lim.reading(link, card, board)
         for turn, q in lim.uses(read, printed_value(card), board, stays_as(card)):

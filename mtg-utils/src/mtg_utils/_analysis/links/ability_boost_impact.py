@@ -1914,6 +1914,19 @@ def _events_added(
     return out
 
 
+def _group_beside_itself(first: BoostLink, link: BoostLink) -> bool:
+    """Whether ``link`` is the keyword a line hands your creatures beside the power or
+    toughness it gives the card itself (``first``)."""
+    return (
+        first.who == "self"
+        and bool(first.power or first.toughness)
+        and not first.option
+        and link.who == "group"
+        and bool(link.keywords)
+        and not (link.power or link.toughness)
+    )
+
+
 def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
     """``card``'s one-turn boosts by abilities on ``board``: each ability unit
     counted once (its links read one worth), units sharing an ability key the best
@@ -1937,6 +1950,14 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
             first, lk = once[at]
             both = replace(first, value=first.value + p.value, life=first.life + p.life)
             once[at] = (qp.marked(both, qp.row(tr.RIDER_ID)), lk)
+    for p, lk in zip(parts, links, strict=True):
+        # "this creature gets +1/+0 and creatures you control gain trample": two
+        # effects on two recipients, both of them each time
+        key = (lk.unit, not p.value)
+        if key in once and _group_beside_itself(once[key][1], lk):
+            first, own = once[key]
+            both = replace(first, value=first.value + p.value, life=first.life + p.life)
+            once[key] = (both, own)
     sized = _events_added([(p.value, lk) for p, lk in once.values()])
     return AbilityBoosts(
         yours=sum_by_ability(sized) if sized else 0.0,

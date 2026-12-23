@@ -119,7 +119,11 @@ def test_a_rolled_rows_death_is_not_this_turns():
 @pytest.mark.parametrize(
     ("card", "word", "stands"),
     [
-        (test_card("Sita Varma, Masked Racer"), opened.COUNTED_BASE, opened.ALL),
+        (
+            test_card("Dollmaker's Shop // Porcelain Gallery"),
+            opened.COUNTED_BASE,
+            opened.ALL,
+        ),
     ],
     ids=lambda x: x["name"] if isinstance(x, dict) else "",
 )

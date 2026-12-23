@@ -55,7 +55,7 @@ from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import having, how_many
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
+from mtg_utils._analysis.links.arrivals_impact import _by_level, arrival_rows, stock
 from mtg_utils._analysis.links.bodies import (
     AMASS,
     ANIMATED,
@@ -66,7 +66,7 @@ from mtg_utils._analysis.links.bodies import (
     MadeBodyLink,
     card_made_body_links,
 )
-from mtg_utils._analysis.links.boost_impact import event_uses, is_named
+from mtg_utils._analysis.links.boost_impact import event_uses, holding, is_named
 from mtg_utils._analysis.links.boosts import NO_ROW
 from mtg_utils._analysis.links.counter_impact import share_that_counters
 from mtg_utils._analysis.links.creature_body import card_body
@@ -87,9 +87,14 @@ from mtg_utils._analysis.links.mana_impact import tapped_price_on
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from mtg_utils._analysis.links.boost_impact import When
     from mtg_utils._analysis.links.boosts import BoostLink
+    from mtg_utils._analysis.links.enters import EnterLink
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
+
+#: What a condition on your artifacts asks (``having``' key).
+ARTIFACTS = "Type:Artifact"
 
 #: The words the rows read (``quick_pass.json``' ``word``): a made body read as one
 #: more creature of its kind.
@@ -135,7 +140,8 @@ ROWS: dict[str, str] = {
 }
 #: The row of a body that is a creature for one turn.
 TURN_ROW = "BC.2"
-#: A land that makes itself a creature for a turn, and the token its attack makes.
+#: A land, or an artifact read as one, that makes itself a creature for a turn, and the
+#: token its attack makes.
 ITSELF_ROW = "R6.3"
 #: A land whose use exiles a land card from your graveyard (:attr:`MadeBodyLink.
 #: buried`).
@@ -343,6 +349,9 @@ def use_profile(
         return _with_its_own(card, link, board, profile), False
     read = reading(cast("LifeLink", _use_of(link)), card, board)
     profile = uses(read, printed_value(card), board, stays_as(card))
+    if link.class_level:
+        # the one reading of a level (``arrivals_impact._by_level``)
+        profile = _by_level(cast("EnterLink", link), profile, board)
     profile = _with_its_own(card, link, board, profile)
     return (
         _with_what_it_asks(card, link, board, profile),
@@ -393,6 +402,39 @@ def _at_its_event(
     return tuple(sorted(out.items()))
 
 
+def _condition_on(card: dict, link: MadeBodyLink, board: Board) -> When | None:
+    """The counted chance, by own turn, of what an animated body's own condition asks
+    (``boost_impact.holding``), the artifact its card makes among the artifacts:
+    ``None`` where nothing counts it (the one condition value: :func:`_chance`)."""
+    used = link.use
+    if link.kind != ANIMATED or not link.conditional or used is None or not used.asks:
+        return None
+    kind, least, others = used.asks
+    if link.makes_artifact and kind == ARTIFACTS:
+        used = replace(used, asks=(kind, least - 1, others))
+    return holding(used, card, board)
+
+
+def _chance(card: dict, link: MadeBodyLink, board: Board) -> float:
+    """``life_impact.chance`` without the one condition value where the condition is
+    counted turn by turn."""
+    if _condition_on(card, link, board) is not None:
+        link = replace(link, conditional=False)
+    return chance(cast("LifeLink", link))
+
+
+def _used_on(
+    card: dict, link: MadeBodyLink, board: Board
+) -> tuple[tuple[int, float], ...]:
+    """The uses by own turn (:func:`use_profile`), each at the counted chance of its
+    condition where one is counted."""
+    profile, _once = use_profile(card, link, board)
+    share = _condition_on(card, link, board)
+    if share is None:
+        return profile
+    return tuple((turn, q * share(turn)) for turn, q in profile)
+
+
 def _use_of(link: MadeBodyLink) -> BoostLink:
     """The link's use facts; a land that fights itself asks its own mana beside its
     ability's, from a turn that has both."""
@@ -400,7 +442,8 @@ def _use_of(link: MadeBodyLink) -> BoostLink:
     if not link.itself:
         return use
     # CR 302.6, 508.1a: a land can't attack on the turn it arrives
-    return replace(use, mana_in=(use.mana_in or 0) + ITS_OWN_MANA, sick=True)
+    own = 0 if link.idle else ITS_OWN_MANA
+    return replace(use, mana_in=(use.mana_in or 0) + own, sick=True)
 
 
 def _with_what_it_asks(
@@ -501,7 +544,7 @@ def _bodies_worth(card: dict, link: MadeBodyLink, board: Board) -> float:
     """Each use a body of its own: ``n * chance * sum_t q(t) r_k(t + lag)``."""
     link = at_its_best_x(card, link, board)
     lag, whole = _lag(link), size(card, link)
-    profile, _once = use_profile(card, link, board)
+    profile = _used_on(card, link, board)
     if link.lasts:
         # until end of turn half a round (it attacks, or it blocks), else a whole one
         turn_row = ITSELF_ROW if link.itself else TURN_ROW
@@ -510,11 +553,11 @@ def _bodies_worth(card: dict, link: MadeBodyLink, board: Board) -> float:
         # a token its attack makes stands from that turn on
         token = kind_at(link, link.brings) if link.brings else ""
         if link.grows:
-            return held * chance(cast("LifeLink", link)) * _grown(card, link, board)
+            return held * _chance(card, link, board) * _grown(card, link, board)
 
         return (
             held
-            * chance(cast("LifeLink", link))
+            * _chance(card, link, board)
             * sum(
                 q
                 * (bp.rent("yours", kind, turn) + (stock(token, turn) if token else 0))
@@ -534,7 +577,7 @@ def _bodies_worth(card: dict, link: MadeBodyLink, board: Board) -> float:
             )
         )
     many = board.opponents if link.each else 1
-    return chance(cast("LifeLink", link)) * worth * many
+    return _chance(card, link, board) * worth * many
 
 
 def _grown(card: dict, link: MadeBodyLink, board: Board) -> float:
@@ -638,10 +681,10 @@ def asked_mana(card: dict, link: MadeBodyLink, board: Board) -> float:
     if not mana or link.turned or link.theirs or zero_word(card, link, board):
         return 0.0
     lag = _lag(link)
-    profile, _once = use_profile(card, link, board)
+    profile = _used_on(card, link, board)
     return (
         mana
-        * chance(cast("LifeLink", link))
+        * _chance(card, link, board)
         * sum(
             q
             * _many(card, link, board, turn)
