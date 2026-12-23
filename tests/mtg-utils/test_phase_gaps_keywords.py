@@ -171,11 +171,11 @@ def test_copy_grant_restored(name, kw):
     assert f"keyword_bodies|you|{kw}" in _idents(name)
 
 
-# ── a keyword misread as a subtype ───────────────────────────────────────────
-# (its canary is test_theme_page_reads.test_stray_grant_subtype_canary)
+# ── a copy's keyword phase types itself ───────────────────────────────────────
 
 
-def test_keyword_subtype_read_as_the_keyword():
+def test_a_copys_keyword_is_no_subtype():
+    # "except it's a 4/4 Dragon creature with flying"
     idents = _idents("Will of the Temur")
     assert "keyword_bodies|you|flying" in idents
     assert "subtype_ref|any|Flying" not in idents

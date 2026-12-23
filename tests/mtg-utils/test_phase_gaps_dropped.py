@@ -46,9 +46,9 @@ def _tree(name: str):
     ("name", "ident"),
     [
         # "Whenever a creature you control explores a land / nonland card"
-        # (CR 701.44a), an Unknown mode.
+        # (CR 701.44a): the ``Explored`` mode.
         ("Nicanzil, Current Conductor", "explore_matters|you|"),
-        # "Whenever you foretell a card" (CR 702.143a), an Unknown mode.
+        # "Whenever you foretell a card" (CR 702.143a): the ``Foretell`` mode.
         ("Dream Devourer", "foretell_matters|you|"),
         # The reflexive "When you do, create a Food token" (CR 603.12): an
         # Unknown "when you do" mode with no execute.

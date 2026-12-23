@@ -1,7 +1,7 @@
 """Keywords phase drops from a node it otherwise types, restored on the raw face
 records before strict load.
 
-Four shapes of phase's parse leave a creature's keyword out of the node that
+Three shapes of phase's parse leave a creature's keyword out of the node that
 should carry it, while the node itself (or phase's own known-tokens entry) keeps
 the words (backlog (o), the keyword tribe):
 
@@ -17,9 +17,6 @@ the words (backlog (o), the keyword tribe):
   ``AddKeyword`` among the copy's ``additional_modifications`` (Irenicus's Vile
   Duplication), or the rider after it ("… becomes a copy of target creature you
   control until end of turn and gains haste" — March from Velis Vel);
-* **a keyword misread as a subtype** — a copy's "except it's a 4/4 Dragon
-  creature with flying" typed as the subtypes ``With`` and ``Flying`` (Will of the
-  Temur);
 * **a Role token's own ability** — "Create a Monster Role token attached to it"
   typed as a ``Token`` with no static, where the Role is "Enchanted creature gets
   +1/+1 and has trample" (CR 111.10k; Royal's "has ward {1}", 111.10m).
@@ -44,7 +41,6 @@ Pure functions over plain dicts (and, for a Role, phase's known-tokens index —
 from __future__ import annotations
 
 import copy
-import itertools
 from collections.abc import Iterator
 
 from mtg_utils._card_ir.clause_grammar import (
@@ -239,61 +235,11 @@ def _role_static(adds: list[dict]) -> dict:
     return static_def({"type": "SelfRef"}, [grant], "The token has its ability")
 
 
-def _subtype_keyword(mod: object) -> str | None:
-    """The phase keyword spelling an ``AddSubtype`` names, or ``None``."""
-    if isinstance(mod, dict) and mod.get("type") == "AddSubtype":
-        sub = mod.get("subtype")
-        if isinstance(sub, str) and sub in _BY_PHASE_SPELLING and sub != "Ward":
-            return sub
-    return None
-
-
-def _is_with(mod: object) -> bool:
-    return (
-        isinstance(mod, dict)
-        and mod.get("type") == "AddSubtype"
-        and mod.get("subtype") == "With"
-    )
-
-
-def _misread_subtype_lists(rec: dict) -> list[list]:
-    """Each modification list holding an ``AddSubtype("With")`` followed by an
-    ``AddSubtype`` that names a keyword."""
-    return [
-        mods
-        for d in _dicts(rec)
-        for field in ("modifications", "additional_modifications")
-        if isinstance(mods := d.get(field), list)
-        and any(
-            _is_with(a) and _subtype_keyword(b) is not None
-            for a, b in itertools.pairwise(mods)
-        )
-    ]
-
-
-def _keywords_for_subtypes(mods: list) -> list:
-    """``mods`` with each ``With`` + keyword-subtype run read as ``AddKeyword``\\ s."""
-    out: list = []
-    run = False
-    for m in mods:
-        if _is_with(m):
-            run = True
-            continue
-        kw = _subtype_keyword(m) if run else None
-        if kw is not None:
-            out.append({"type": "AddKeyword", "keyword": kw})
-            continue
-        run = False
-        out.append(m)
-    return out
-
-
 def restore_dropped_keywords(rec: dict) -> dict:
     """``rec`` with the keywords phase dropped restored (a copy when any are)."""
     grants = _dropped_grants(rec)
-    subtype_lists = _misread_subtype_lists(rec)
     roles = _role_grants(rec)
-    if not grants and not subtype_lists and not roles:
+    if not grants and not roles:
         return rec
     memo: dict[int, object] = {}
     out = copy.deepcopy(rec, memo)
@@ -301,10 +247,6 @@ def restore_dropped_keywords(rec: dict) -> dict:
         target = memo[id(node)]
         assert isinstance(target, dict)
         target[field] = [*(target.get(field) or ()), *adds]
-    for mods in subtype_lists:
-        target = memo[id(mods)]
-        assert isinstance(target, list)
-        target[:] = _keywords_for_subtypes(target)
     for token, adds in roles:
         target = memo[id(token)]
         assert isinstance(target, dict)
