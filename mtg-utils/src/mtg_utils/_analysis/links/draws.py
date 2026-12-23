@@ -347,6 +347,10 @@ UNREAD_DRAW_EFFECTS: dict[str, str] = {
     "CreateBoon": "a boon's one-time trigger",
     "OpenBoosterPack": "cards from a booster pack (digital-only)",
     "RuntimeHandled": "an instruction phase's engine runs by name",
+    # "Look at the top five cards of target player's library. Put any number of
+    # them on the bottom (...) and the rest on top" (Ransack, Inzerva's -2: phase
+    # v0.148.0 types it; a Dig that kept nothing before).
+    "ArrangeLibraryTop": "a player's top cards arranged, with no scry",
     # A dungeon room's own text (CR 309.4: the dungeon card's rooms), not the
     # card's: rooms scry and draw.
     "VentureInto": "a dungeon room that draws or scries",
@@ -531,6 +535,7 @@ NO_DRAW_EFFECTS: frozenset[str] = frozenset(
         "RemoveFromCombat",
         "Renown",
         "ReproduceEventCounters",
+        "ReselectAttackTarget",
         "ResumeDamageBatch",
         "ReturnAsAura",
         "Reveal",
@@ -546,6 +551,7 @@ NO_DRAW_EFFECTS: frozenset[str] = frozenset(
         "SetDayNight",
         "SetLifeTotal",
         "SetRoomDoorLock",
+        "SetSchemeInMotion",
         "SetTapState",
         "Shuffle",
         "SkipNextStep",

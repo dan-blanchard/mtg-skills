@@ -532,6 +532,9 @@ CONDITION_GROUPS: Mapping[str, str] = {
             # Ring tempted them (CR 701.54a), in the trigger's event
             "ChoseRingBearer",
             "ChoseOtherRingBearer",
+            # whose instruction puts the counters the replaced event would put:
+            # "If a modular triggered ability would put (...)" (Zabaz)
+            "PlacementByTaggedAbility",
         ),
         "target_or_event",
     ),
@@ -649,12 +652,16 @@ CONDITION_GROUPS: Mapping[str, str] = {
             "AnyPlayerAttackedYouLastTurn",
             "BeenAttackedThisStep",
             "PlayerAttackedPlayer",
+            # "if you're the defending player" (Kazuul; CR 508.5: the player the
+            # creature is attacking): what an opponent's attack is aimed at
+            "IsDefendingPlayer",
         ),
         "opponents",
     ),
     **dict.fromkeys(
         (
             "DuringYourTurn",
+            "DuringOpponentsTurn",
             "IsYourTurn",
             "IsOpponentsTurn",
             "DuringPlayersTurn",
@@ -808,6 +815,8 @@ QUANTITY_GROUPS: Mapping[str, str] = {
             "CommanderManaValue",
             "ColorsInCommandersColorIdentity",
             "TurnsTaken",
+            # "the Ring has tempted you two or more times this game" (Frodo)
+            "RingTemptCount",
         ),
         "your_resources",
     ),
@@ -817,6 +826,7 @@ QUANTITY_GROUPS: Mapping[str, str] = {
             "SpellsCast",
             "SpellsCastThisGame",
             "LifeGained",
+            "EnergyPaidOrLostThisTurn",
             "ZoneChangeCountThisTurn",
             "ZoneChangeAggregateThisTurn",
             "BattlefieldEntriesThisTurn",
@@ -849,6 +859,8 @@ QUANTITY_GROUPS: Mapping[str, str] = {
             "BasePower",
             "TargetControllerCounter",
             "EventContextAmount",
+            # "that much" of a prevention: the damage it prevents (CR 615.5)
+            "PreventionDamageAmount",
             "EventContextPlayerCount",
             "EventContextSourceModesChosen",
             "TargetObjectManaValue",
@@ -874,6 +886,7 @@ QUANTITY_GROUPS: Mapping[str, str] = {
             "PreviousEffectCount",
             "TrackedSetSize",
             "FilteredTrackedSetSize",
+            "InstructionResultAmount",
             "ExiledFromHandThisResolution",
             "TimesCostPaidThisResolution",
         ),
@@ -1261,6 +1274,7 @@ WRAPPER_FIELDS: Mapping[str, str] = {
     "attack_defended": "not terms: an attack's defender",
     "cant_be_copied": "not terms: a copy rule",
     "characteristic_defining": "not terms: a characteristic-defining ability",
+    "linked_exile_role": "not terms: which of two linked abilities it is (CR 607.2a)",
     "consumes_source": "use fact: the ability uses up its card (ability_cost)",
     "cost_reduction": "use fact: mana",
     "declares_chosen_group": "not terms: a group the chain names",
@@ -1280,9 +1294,12 @@ WRAPPER_FIELDS: Mapping[str, str] = {
     "min_x_value": "use fact: an X",
     "mode": "not terms: a static's mode",
     "multi_target": "excluded: how many targets (up to N, change 6)",
+    "pawprint_row": "not terms: which printed row the mode stands on",
+    "printed_clause": "not terms: where its words stand on the card",
     "optional_targeting": "excluded: an optional target (change 6)",
     "origin": "not terms: a zone",
     "reads_chosen_group": "not terms: a group the chain names",
+    "reads_instruction_card_type": "not terms: a card type the chain names",
     "reads_return_result": "not terms: a result the chain names",
     "repeat_for": "use fact: how many times",
     "repeat_timing": "use fact: when it repeats",
@@ -1305,6 +1322,8 @@ TRIGGER_FIELDS: Mapping[str, str] = {
     **dict.fromkeys(
         (
             "attack_cost_condition",
+            # which attack of the turn it watches (Aurelia: the first)
+            "attack_declaration_ordinal",
             "attack_target_filter",
             "batched",
             "blocker_count",
@@ -1313,6 +1332,7 @@ TRIGGER_FIELDS: Mapping[str, str] = {
             "counter_filter",
             "damage_amount",
             "damage_kind",
+            "damage_received_grouping",
             "destination",
             "destination_constraint",
             "die_result",
@@ -1325,6 +1345,7 @@ TRIGGER_FIELDS: Mapping[str, str] = {
             "origin",
             "origin_zones",
             "phase",
+            "play_origin_qualifier",
             "player_actions",
             "saga_chapter",
             "scry_bottom_count",
@@ -1371,6 +1392,7 @@ REPLACEMENT_FIELDS: Mapping[str, str] = {
             "expiry",
             "mana_modification",
             "mana_replacement_scope",
+            "prevention_application_scope",
             "quantity_modification",
             "redirect_target",
             "shield_kind",
@@ -1404,6 +1426,7 @@ _VOTERS: Mapping[str, Voters] = {
 OUTCOME_SELECTORS: Mapping[str, str] = {
     "Random": "outcome: random (a mode chosen at random)",
     "TopVotes": "outcome: vote (the choice with the most votes)",
+    "Chosen": "choice: a mode picked, not random, on a condition (Typhoid Mary)",
     "PerVote": "no arms: every vote has its effect",
     **{tag: f"Outcome.tie_rule {rule}" for tag, rule in _TIES.items()},
     **{tag: f"Outcome.voters {who}" for tag, who in _VOTERS.items()},
