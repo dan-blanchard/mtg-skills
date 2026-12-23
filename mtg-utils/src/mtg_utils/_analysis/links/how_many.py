@@ -591,10 +591,13 @@ def levels_of(
     of the kind the key names (read only where the key does not say "other"). The one
     place every family takes a count's levels from."""
     from mtg_utils._analysis.links import body_presence as bp
+    from mtg_utils._analysis.links import grown
     from mtg_utils._analysis.links import quick_pass as qp
     from mtg_utils._analysis.links.impact import LIMITED
     from mtg_utils._analysis.links.mana_impact import count_on
 
+    if key == grown.KEY:
+        return grown.levels(card, board, turn)
     if key == having.BURIED:
         return having.buried(turn)
     if key.startswith((having.GRAVEYARD, having.ATTACKING)):

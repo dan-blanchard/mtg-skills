@@ -1000,8 +1000,9 @@ def delivered_share(link: DrawLink, *, note: Note = None) -> float:
         _note(note, "delivered_share")
         share = float(_figure("delivered_share", "value"))
     gated = link.conditional and not link.spent_least and not link.top_is
-    if link.their_hand_empty:
-        # read at how often a hand is empty (row R2.3), its only condition
+    if link.their_hand_empty or link.their_board_empty:
+        # read at how often a hand is empty (row R2.3), or their side holds no creature
+        # (row R2D.S1.w3), its only condition
         return share
     if link.threshold and (taken(link.branch) is not None or not link.branch):
         # read a turn at a time (:func:`_met`), its one condition
@@ -1906,6 +1907,8 @@ def family_links(card: dict) -> list[DrawLink]:
 #: Quick pass: a discard the text counts, and an opponent's empty hand.
 COUNTED_LOSS_ROW = "R2.1"
 EMPTY_HAND_ROW = "R2.3"
+#: "Each opponent who can't (sacrifice a creature) discards a card".
+NO_CREATURE_ROW = "R2D.S1.w3"
 SEVERAL_ROW = "R2.4"
 #: The counts of a discard row R2.1 reads: half a hand, a whole hand, the colours of
 #: mana spent.
@@ -1966,7 +1969,7 @@ def lost_word(card: dict, link: DrawLink, board: Board) -> str:
         return MADE_GOOD
     if link.amount is None and _counted_loss(link) is None:
         return X_OR_COUNTED
-    if link.avoided or _arm_share_of(link) is None:
+    if not link.their_board_empty and (link.avoided or _arm_share_of(link) is None):
         return AN_OUTCOME
     if link.owner_plays:
         return OWNER_MAY_PLAY
@@ -2062,10 +2065,16 @@ def link_lost(
     _note(note, LOST_READING)
     theirs, yours = _players(link, board)
     profile = _given_profile(link, card, board)
+    if link.their_board_empty:
+        f = qp.factor(qp.row(NO_CREATURE_ROW))
+        profile = tuple(
+            (turn, count * f * (1 - board.at_least("theirs", 1, turn)))
+            for turn, count in profile
+        )
     share = delivered_share(
         replace(link, branch=(), conditional=link.conditional and not link.branch),
         note=note,
-    ) * (_arm_share_of(link) or 0.0)
+    ) * (1.0 if link.their_board_empty else _arm_share_of(link) or 0.0)
     if link.chooser and link.takes_filter:
         _note(note, LAND_SHARE)
         if any(word != "nonland" for word in link.takes_filter):

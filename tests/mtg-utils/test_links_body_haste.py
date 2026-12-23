@@ -194,7 +194,7 @@ def test_an_unread_body_leaves_its_attack_unread(name, reason):
 def test_a_body_that_sacrifices_itself_still_attacks(name, hand):
     """The coordinator's G190: a body whose only drawback is that it sacrifices
     itself makes its arrival-turn attack before the end step (CR 500.1, 512.1,
-    603.2b); its presence stays unread."""
+    603.2b); its presence is no turn out (the packet p3-worth)."""
     card = test_card(name)
     assert card_body(card).drawbacks == ("sacrifices itself",)
     attack = arrival_attack(card, LIMITED)
@@ -205,7 +205,7 @@ def test_a_body_that_sacrifices_itself_still_attacks(name, hand):
     if hand is not None:
         assert hand - _NEAR < attack.life < hand + _NEAR
     reading = presence(card, LIMITED)
-    assert (reading.unread, reading.value) == ("sacrifices itself", 0)
+    assert (reading.unread, reading.value) == ("", 0)
 
 
 def test_infect_is_no_life():

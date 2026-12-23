@@ -134,6 +134,13 @@ def turning_cost(tree: ConceptTree) -> tuple[str, str] | None:
     )
 
 
+def whose_creature(tree: ConceptTree) -> Option:
+    """The mark of what an Aura does on a creature of yours where its other use is on
+    an opponent's ("as long as another player controls enchanted creature ...
+    Otherwise, ..."): one cast is one of the two."""
+    return Option(f"{tree.name}|whose", 1, 1, 2)
+
+
 def is_casting(option: object) -> bool:
     """Whether ``option`` is one of a card's two castings (:data:`CASTINGS`)."""
     return isinstance(option, Option) and option.choice.endswith(f"|{_CAST}")

@@ -140,7 +140,7 @@ def test_the_size_line_is_the_bodys_but_a_bestow_line_is_not():
 
 # invariant: a count no file holds (card types there) keeps its word on both
 def test_a_count_no_file_holds_keeps_its_word():
-    assert bp.presence(test_card("Tarmogoyf"), LIMITED).unread == STAR_SIZE
+    assert bp.presence(test_card("Serra Avatar"), LIMITED).unread == STAR_SIZE
 
 
 def test_a_morph_that_shows_a_card_asks_no_mana():

@@ -79,13 +79,19 @@ from __future__ import annotations
 import functools
 import json
 import math
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from importlib.resources import files
 from typing import Any
 
 from mtg_utils._analysis.costs import X_COST_VALUE
-from mtg_utils._analysis.links import having, how_many, star_sizes
+from mtg_utils._analysis.links import (
+    having,
+    how_many,
+    own_limits,
+    own_sizes,
+    star_sizes,
+)
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.creature_body import (
     GRAVE,
@@ -105,6 +111,7 @@ from mtg_utils._analysis.links.creature_body import (
 from mtg_utils._analysis.links.impact import (
     BOARDS,
     LIMITED,
+    Again,
     Board,
     Face,
     arrival_class,
@@ -134,8 +141,10 @@ _REACH = "reach"
 SIDES = ("yours", "theirs")
 #: The inputs file's status of a board whose bodies it measured.
 _MEASURED = "measured"
-#: The mark of a body that can't block and keeps its presence (fix round 2).
-CANT_BLOCK_MARK = "can't block: its blocking loss unread"
+#: The row of a body that can't block, and its breakdown's key: it loses what a
+#: defender loses (the owner's words of 2026-12-15, ruling G710).
+NO_BLOCK_ROW = "R2T.S2.w3"
+NO_BLOCK_SOURCE = "it can't block"
 #: The mark of a body read on a board this number does not measure (the
 #: owner's decision 94, "own timing, carried worth"; :func:`profiles`).
 CARRIED_WORTH_MARK = (
@@ -226,6 +235,14 @@ _PLAIN = "plain"
 #: A Vehicle's or Spacecraft's answer of 0: its body is worth no more than the
 #: creatures that would have to be tapped for it, so they are not.
 NO_BETTER = "its body is worth no more than the creatures tapped for it"
+
+
+def nothing(body: CreatureBody) -> str:
+    """Why a read body is worth 0: no better than the creatures tapped for it, or ended
+    by its own text before a turn of its stay has passed."""
+    return own_limits.NO_TURN if body.ends is not None else NO_BETTER
+
+
 #: The restriction that leaves a body its block.
 _CANT_ATTACK = "CantAttack"
 _YOUR_CREATURES = frozenset({"creatures", "creatures:others"})
@@ -267,7 +284,11 @@ def unread(body: CreatureBody) -> str:
     """Why the body has no presence, ``""`` where it has one: its own word
     (``CreatureBody.unread``), but for a combat restriction of its own under a
     condition the quick pass reads (row B1.5, ``quick_pass.admits``)."""
-    if body.unless is not None and qp.admits(body.unless):
+    if body.unless is not None and (
+        body.unless.lifts is not None or qp.admits(body.unless)
+    ):
+        return ""
+    if body.ends is not None:
         return ""
     if body.unread or body.size is not None:
         return body.unread
@@ -286,11 +307,19 @@ def quick_rows(body: CreatureBody) -> tuple[str, ...]:
             ),
             (CREW_ROW, body.crew is not None),
             (STATION_ROW, body.station is not None),
-            (UNLESS_ROW, body.unless is not None),
+            (UNLESS_ROW, body.unless is not None and body.unless.lifts is None),
             (EVASION_ROW, evasion_share(body, 1) > 0),
             (UNTAP_ROW, bool(body.untap_units)),
             (EACH_STEP_ROW, _extra_vigilance(body)),
             (FLIERS_ROW, bool(body.only_fliers)),
+            (NO_BLOCK_ROW, body.cant_block),
+            (own_limits.ENDS_ROW, body.ends is not None),
+            (own_sizes.CHOICE_ROW, body.chosen),
+            *(
+                (own_limits.row_of(body.unless.lifts), True)
+                for _once in (0,)
+                if body.unless is not None and body.unless.lifts is not None
+            ),
         )
         if reads
     )
@@ -301,6 +330,8 @@ def _counted_row(count: SizeCount | None) -> str:
     key = "" if count is None else count.key
     if key.startswith(LAID):
         return LAID_ROW
+    if key.startswith(own_sizes.OWN):
+        return own_sizes.ROW
     return GRAVE_ROW if key.startswith(GRAVE) else COUNTED_ROW
 
 
@@ -468,6 +499,8 @@ def _size_levels(
         return split_levels(buried(count.key, board, turn))
     if count.key.startswith(star_sizes.STAR):
         return split_levels(star_sizes.mean(count.key, board, turn))
+    if count.key.startswith(own_sizes.OWN):
+        return own_sizes.levels(count.key, count.mana_value, board, turn)
     if count.key == _COLOURS:
         return split_levels(qp.factor(qp.row(COUNTED_ROW)))
     if count.key.startswith(how_many.NEW):
@@ -1046,13 +1079,14 @@ def _arrival_attack(
         marks.append(MENACE_MARK)
     if pooled:
         marks.append(POOLED_MARK)
-    if unread(body):
+    if body.drawbacks == (SACRIFICES_ITSELF,):
         marks.append(SACRIFICED_MARK)
     if _TRAMPLE in body.keywords:
         marks.append(TRAMPLE_MARK)
     return ArrivalAttack(
         life=sum(s * a * (1 - b) for _t, s, a, b in by_turn) * power * strikes,
-        status=quick_status(card_body(card), status),
+        # the attack is made before its own sacrifice: no quick reading of the stay
+        status=quick_status(replace(card_body(card), ends=None), status),
         arrived=share,
         attack_rate=sum(s * a for _t, s, a, _b in by_turn) / share if share else 0,
         attack_status=board_status(board),
@@ -1072,6 +1106,16 @@ def last_chapter(card: dict) -> int:
     if front is None or not front.is_type("Creature"):
         return 0
     return final_chapter(front) if "Saga" in front.card_subtypes else 0
+
+
+def _own_end(card: dict, board: Board) -> int:
+    """The turn of its own stay a body its own text ends is gone on, as
+    :func:`_until` counts them (one past the ends of turns it sees), 0 for one that
+    stays or a cast that escapes it (``impact.Again``)."""
+    ends = card_body(card).ends
+    if ends is None or (ends[1] and isinstance(board.arrival, Again)):
+        return 0
+    return ends[0] + 1
 
 
 def _until(last: int, board: Board) -> Face:
@@ -1097,7 +1141,7 @@ def profiles(
     turns on (``impact.from_turn`` on that board). A cast turn the measured
     board's games never reach is read as nothing. A Vehicle or a Spacecraft arrives
     and stays as another permanent (``impact.stays_as``)."""
-    if board.face is None and (last := last_chapter(card)):
+    if board.face is None and (last := last_chapter(card) or _own_end(card, board)):
         board = replace(board, face=_until(last, board))
     on = read_on(board)
     mana_value = printed_value(card)
@@ -1157,14 +1201,49 @@ def _held_back(body: CreatureBody, board: Board) -> tuple[float, float]:
     return 0.0, board.conditional * untaps
 
 
-def _blocks_lost(body: CreatureBody) -> float:
-    """The share of a round's rents a body loses by blocking only creatures with
-    flying (row ``R2T.G4.b2``): its blocking half, but for the counted share of the
-    opposing creatures that fly (none where it couldn't block a flier, CR 702.9b)."""
+def _held_on(
+    card: dict, body: CreatureBody, board: Board
+) -> Callable[[int], tuple[float, float]]:
+    """:func:`_held_back` on each own turn: where the board answers what lifts the
+    card's own restriction (``own_limits``), the counted chance it holds on the turn of
+    the attack and, for one on blocking too, of the block before it, half each."""
+    held = _held_back(body, read_on(board))
+    if body.unless is None or body.unless.lifts is None:
+        return lambda _turn: held
+    ages: dict[int, dict[int, float]] = {}
+    for cast, profile in profiles(card, board):
+        for turn, weight in profile:
+            at = ages.setdefault(turn, {})
+            at[turn - cast] = at.get(turn - cast, 0.0) + weight
+
+    def of(turn: int) -> list[tuple[int, float]]:
+        rows = ages.get(turn) or {0: 1.0}
+        whole = sum(rows.values())
+        return [(age, weight / whole) for age, weight in rows.items() if whole]
+
+    lets = own_limits.free(body.unless.lifts, board, of)
+    alone = body.unless.mode == _CANT_ATTACK
+
+    def on(turn: int) -> tuple[float, float]:
+        fights = lets(turn)
+        if alone:
+            return 1 - fights[0], held[1]
+        return 0.0, sum(fights) / len(fights)
+
+    return on
+
+
+def _blocks_lost(body: CreatureBody, condition: float) -> tuple[str, float]:
+    """(the breakdown's key, the share of its blocks a body never makes): all of them
+    where it can't block (row ``R2T.S2.w3``; at ``condition`` where that stands under
+    one), and all but the counted share it keeps where it can block only creatures with
+    flying (row ``R2T.G4.b2``; none kept where it couldn't block one, CR 702.9b)."""
+    if body.cant_block:
+        return NO_BLOCK_SOURCE, condition if body.cant_block_when else 1.0
     if not body.only_fliers:
-        return 0.0
-    blocked = measured_board().flying if body.flying or body.reach else 0.0
-    return qp.factor(qp.row(FLIERS_ROW)) * (1 - blocked)
+        return "", 0.0
+    keeps = float(evasion_input()["blocks_only_fliers"]["blocks"])
+    return FLIERS_SOURCE, 1 - (keeps if body.flying or body.reach else 0.0)
 
 
 def _rents(
@@ -1199,10 +1278,12 @@ def _rents(
             side, defender, other, turn
         )
         rows.append((OWN_TURN_SOURCE, STATED, attacks * (1 - held_back)))
-    lost = _blocks_lost(body)
+    why, lost = _blocks_lost(body, condition)
     if lost:
+        # not blocking costs what not attacking does, and never more than there is
         whole = sum(points for _source, _part, points in rows)
-        rows.append((FLIERS_SOURCE, STATED, -lost * whole))
+        gone = min(-keyword_rent(side, defender, kind, turn), whole)
+        rows.append((why, STATED, -lost * max(0.0, gone)))
     return rows
 
 
@@ -1337,7 +1418,7 @@ def _bodies(
     return tuple(
         (at, share)
         for at, share in ((_at(body, level), share) for level, share in levels)
-        if share and at.toughness
+        if share and (at.toughness or 0) > 0
     )
 
 
@@ -1416,7 +1497,7 @@ def presence(
     if why:
         return Presence(0, UNREAD, unread=why)
     on = read_on(board)
-    held_back, able = _held_back(body, on)
+    held = _held_on(card, body, board)
     if body.station is not None:
         rows = _charged(side, card, body, body.station, board)
     else:
@@ -1425,6 +1506,7 @@ def presence(
             for turn, weight in (
                 weights(card, board) if turns_out is None else turns_out
             )
+            for held_back, able in (held(turn),)
             for at, share in _bodies(body, board, turn)
             for source, part, points in (
                 _rents(side, at, turn, held_back, board.conditional)
@@ -1434,7 +1516,7 @@ def presence(
         ]
     tapped = turns_out is None and waits_untapped(body)
     if tapped:
-        rows += _entered_tapped(side, card, body, board, held_back)
+        rows += _entered_tapped(side, card, body, board, _held_back(body, on)[0])
     parts, sources = tally(rows)
     columns = keyword_columns(body)
     marks = [str(body_presence_input()["meta"]["label"]), "gross"]
@@ -1453,8 +1535,6 @@ def presence(
         marks.append("carried size")
     if on is not board:
         marks.append(CARRIED_WORTH_MARK)
-    if body.cant_block:
-        marks.append(CANT_BLOCK_MARK)
     marks += [str(qp.row(row)["mark"]) for row in quick_rows(body)]
     status = status_on(body, board)
     if tapped:

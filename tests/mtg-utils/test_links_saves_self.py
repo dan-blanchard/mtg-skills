@@ -47,7 +47,9 @@ def test_a_shield_stops_what_it_prevents(name, stops, others):
     assert link.others is others
 
 
-# invariant: what stays unread here is unread on the base too
-def test_armor_under_a_condition_no_tree_types_stays_unread():
-    # invariant: Dog Umbra's "otherwise this Aura has umbra armor"
-    assert pi.protected(test_card("Dog Umbra"), LIMITED).yours == 0
+def test_armor_an_aura_has_on_your_creature_alone_is_an_option_beside_its_lock():
+    # "Otherwise, this Aura has umbra armor" (typed since the packet p3-worth)
+    got = pi.protected(test_card("Dog Umbra"), LIMITED)
+    assert got.yours > 0
+    (link,) = pr.card_protection_links(test_card("Dog Umbra"))
+    assert link.option is not None

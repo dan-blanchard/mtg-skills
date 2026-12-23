@@ -724,13 +724,16 @@ def test_haste_priced_at_nothing_says_why(name, word):
 
 
 def test_a_keyword_on_an_unread_body_is_not_covered():
-    """Ball Lightning sacrifices itself at the end step: a drawback body the
-    number leaves unread, so its Trample row is Z with the body's reason word;
+    """Karmic Guide goes unless its echo is paid: a drawback body the number leaves
+    unread, so its body's row is Z with its reason word. Ball Lightning's is
+    read at no turn out (ruling G717's packet p3-worth), its Trample with it;
     its Haste row is covered by the arrival-turn attack, made before the
     sacrifice (the fix round's G190), and says so."""
     rows = _kw("Ball Lightning")
-    assert rows["Trample"].cls == cv.Z
-    assert rows["Trample"].reasons == ("presence: sacrifices itself",)
+    assert rows["Trample"].cls != cv.Z
+    unpaid = next(a for a in _abilities("Karmic Guide") if a.keyword == ac.BODY)
+    assert unpaid.cls == cv.Z
+    assert unpaid.reasons == ("presence: sacrifices itself",)
     haste = rows["Haste"]
     assert (haste.cls, haste.families, haste.input) == (cv.A, ac.PRESENCE, "carried")
     assert haste.sub == ac.ARRIVAL_ON_UNREAD_BODY
@@ -763,11 +766,11 @@ def test_a_haste_on_a_body_that_attacks_under_a_condition_is_a_quick_reading():
 
 
 def test_an_unread_body_is_a_link_no_number_counts():
-    """Tarmogoyf's star size: the body number has no reading, Z with its reason word;
+    """Serra Avatar's star size: the body number has no reading, Z with its reason word;
     Smuggler's Copter's body and crew are read, net of the creature that crews it."""
-    goyf = [a for a in _abilities("Tarmogoyf") if a.keyword == ac.BODY]
-    assert [a.cls for a in goyf] == [cv.Z]
-    assert goyf[0].reasons[0].startswith("presence: ")
+    avatar = [a for a in _abilities("Serra Avatar") if a.keyword == ac.BODY]
+    assert [a.cls for a in avatar] == [cv.Z]
+    assert avatar[0].reasons[0].startswith("presence: ")
     copter = {a.keyword: a for a in _abilities("Smuggler's Copter")}
     for row in (copter[ac.BODY], copter["Crew"]):
         assert (row.cls, row.families, row.input) == (cv.A, "presence", "quick pass")

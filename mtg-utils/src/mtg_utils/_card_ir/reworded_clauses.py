@@ -49,7 +49,7 @@ from importlib.resources import files
 REWORDED_SHA256 = "ead9c9e2a1b30d7f71eed5c5725a29db5de232c74220ee637672b5aa5f8ae607"
 
 #: The same for the abilities phase reads wrongly.
-MISREAD_SHA256 = "b203e24fd3ba5f394ebc7849d54d88b1171b2e17c2b9e3a51f5283ac4455c53b"
+MISREAD_SHA256 = "a26bdda06ea9b69c896f0cafcce832d2b27050424e89bd063bd38845f3608ee9"
 
 #: The same for the lines read wrongly that are left open.
 OPEN_SHA256 = "95a28ca636435cdd255e9b2aab96b4c3c2bab10bebe27d75e62a04dbdc2d7685"

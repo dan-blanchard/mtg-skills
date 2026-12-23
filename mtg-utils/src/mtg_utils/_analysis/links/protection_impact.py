@@ -119,6 +119,7 @@ from typing import Any
 
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import having, own_limits
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import uncounterable_impact as uk
@@ -198,6 +199,8 @@ QUALITY = "protection or hexproof from a quality: the answers' qualities unread"
 #: A creature type hardly any answer has (row S2.1's share 0): a chosen 0, quick pass.
 NO_SUCH_ANSWER = "protection from a kind of card hardly any answer is: none stopped"
 CONDITIONAL = "a conditional self-grant: its condition unread"
+#: Row R2P.G2.w3: one whose condition few games meet, at a step of the ladder.
+SELDOM_HOLDS = "a conditional self-grant: its condition seldom holds"
 #: "As long as it entered this turn" (Crew Captain): row :data:`ARRIVAL_ROW`.
 ARRIVAL_TURN = "a self-grant for the turn it entered alone"
 ARRIVAL_ROW = "R2P.G10"
@@ -232,6 +235,7 @@ WORDS: tuple[str, ...] = (
     QUALITY,
     NO_SUCH_ANSWER,
     CONDITIONAL,
+    SELDOM_HOLDS,
     BACK_FACE,
     NOT_READ,
     NONCREATURE,
@@ -341,6 +345,7 @@ _MANA_TAX = "Mana"
 _PREVENT = "prevent_damage"
 _UMBRA = "umbra armor"
 _PRINTED_ON = "keyword"
+SELDOM_ROW = "R2P.G2.w3"
 _WARDS: frozenset[str] = frozenset({"ward", "counter_on_target"})
 _TOKEN_OUT = {"attributed": "token_left_out", "split": "token_left_out_split"}
 _GROUP_WHO = "group"
@@ -516,6 +521,8 @@ def unsized_word(link: ProtectionLink, card: dict) -> str:
     if link.back_face:
         return BACK_FACE
     if link.conditional:
+        if link.seldom:
+            return SELDOM_HOLDS
         return ARRIVAL_TURN if link.condition == _ENTERED else CONDITIONAL
     if link.verb in _WARDS and ward_word(link):
         return ward_word(link)
@@ -597,6 +604,19 @@ def _paired(
         ),
         None,
     )
+    if b is None and _armor(link):
+        # an Aura that gives its creature nothing but its armor
+        b = BoostLink(
+            card=link.card,
+            rule=link.rule,
+            verb=_STATIC_VERB,
+            held=ATTACHED,
+            who=_BEARER_WHO,
+            side="yours",
+            delivery="static",
+            repeatable=True,
+            unit=link.unit,
+        )
     if b is None and link.protects == _GROUP_WHO and _sizes(link) and link.shield:
         # a shield is no boost: whom it reaches is its own filter's (your others)
         b = BoostLink(
@@ -1141,6 +1161,21 @@ def _quick_row(link: ProtectionLink, card: dict) -> Mapping[str, Any] | None:
         return None
     if word == ARRIVAL_TURN:
         return qp.row(ARRIVAL_ROW)
+    if word == SELDOM_HOLDS:
+        # the step is said for the very conditions the table's ``out`` keeps from .7
+        row = qp.row(SELDOM_ROW)
+        if link.seldom == own_limits.UNCOUNTED:
+            return row
+        turns = bp.weights(card, LIMITED)
+        held = sum(
+            w
+            * (having.chance(link.seldom, 1, LIMITED, t, out=False, itself=False) or 0)
+            for t, w in turns
+        )
+        return {**row, "factor": {"value": held / sum(w for _t, w in turns)}}
+    if word == CONDITIONAL and ward_word(link) == WARD_ABOVE:
+        # its ward is a row's own too: the condition's row, the ward as that row says
+        return qp.row_for(qp.PROTECTION, word, link)
     b = _paired(_static_of(link) if link.mirrors else link, card)
     row = qp.row_for(qp.PROTECTION, word, link, *([b] if b is not None else []))
     return row if row is not None and row["formula"] in _READ_HERE else None
@@ -1157,7 +1192,11 @@ def _as_the_row_reads(link: ProtectionLink, row: Mapping[str, Any]) -> Protectio
         return replace(link, once=False)
     if row["formula"] == _QUALITY_ROW:
         return replace(link, quality=f"{_SHARED}{link.quality}")
-    return qp.lifted(link)
+    lifted = qp.lifted(link)
+    if lifted.verb in _WARDS and ward_word(lifted) == WARD_ABOVE:
+        above = qp.row_for(qp.PROTECTION, WARD_ABOVE, lifted)
+        return _as_the_row_reads(lifted, above) if above is not None else lifted
+    return lifted
 
 
 def _lifted_part(

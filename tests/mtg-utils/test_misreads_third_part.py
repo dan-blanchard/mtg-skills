@@ -71,7 +71,6 @@ def test_what_the_line_is_about_stays_known() -> None:
         ("Tamiyo, Field Researcher", "draw"),
         ("Zuko, Conflicted", "draw"),
         ("Town Greeter", "draw"),
-        ("Momentum Breaker", "leave"),
         ("Spelunking", "draw"),
         ("Murder", "leave"),
     ],
@@ -83,7 +82,6 @@ def test_a_floor_stands(name: str, family: str) -> None:
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Momentum Breaker", op.NOTHING_TO_GIVE),
         ("Standstill", op.WHO_CASTS),
         (RAL, op.NO_TURNING),
         ("Oviya, Automech Artisan", op.COUNTERS_IF),

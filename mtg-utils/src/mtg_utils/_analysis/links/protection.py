@@ -66,10 +66,10 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import terms
+from mtg_utils._analysis.links import own_limits, terms
 from mtg_utils._analysis.links.boost_impact import _moves_on
 from mtg_utils._analysis.links.boosts import boost_links
-from mtg_utils._analysis.links.choices import Option, option_of
+from mtg_utils._analysis.links.choices import Option, option_of, whose_creature
 from mtg_utils._analysis.links.cost_changes import _spell_filter_facts
 from mtg_utils._analysis.links.countering import (
     WARD,
@@ -336,6 +336,8 @@ class ProtectionLink:
     #: walker's loyalty abilities, CR 606.3), ``None`` for a part that happens
     #: whatever is chosen: a mark, which no number reads.
     option: Option | None = None
+    #: What its condition asks where few games meet it (``own_limits.seldom``).
+    seldom: str = ""
     #: printed on a face other than the card's front face
     #: a static's prevention of ALL damage to what it watches: ``all``, ``combat`` or
     #: ``noncombat`` (``whole_shield``), ``""`` for none
@@ -462,7 +464,12 @@ def _base(
     """The facts every link of one unit shares."""
     way = _unit_way(tree, unit)
     conditional, condition = _condition(tree, unit, node)
+    own = getattr(node, "condition", None) or getattr(unit.node, "condition", None)
+    if tag_of(own) == "WasCast" and unit.origin == "static":
+        # "as long as you cast it": every copy a hand casts
+        conditional, condition = False, ""
     facts: dict[str, Any] = {
+        "seldom": own_limits.seldom(own) if conditional else "",
         "card": tree.name,
         "delivery": way.delivery,
         "lasting": _lasting(way.delivery),
@@ -594,6 +601,16 @@ def _grant_links(tree: ConceptTree) -> list[ProtectionLink]:
                 facts.update(conditional=True, condition="unless")
         elif isinstance(kw := getattr(site.mod, "keyword", None), MirrorVariant):
             q = quality(kw)  # protection from, hexproof from
+        if (
+            site.keyword == "umbra armor"
+            and "Aura" in tree.card_subtypes
+            and tag_of(site.affected) == "SelfRef"
+        ):
+            # an Aura's own armor, "as long as you control" the creature it is on (its
+            # other use is on theirs): as a printed one on a creature of yours
+            protects = "attached"
+            facts.update(delivery="keyword", conditional=False, condition="")
+            facts.update(condition_reads=(), option=whose_creature(tree))
         link = _link(
             site.keyword,
             protects,

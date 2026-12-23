@@ -150,12 +150,14 @@ def _shape(unit: AbilityUnit) -> Opened | None:
     if "Not" in tags and "CurrentScopeSucceeded" in signals:
         # the usual arm happens: a sacrifice each opponent makes is the removal
         # family's, a discard the draw family's
-        if "Sacrifice" in tags:
+        # (a discard by who has no creature to sacrifice is the draw family's, read at
+        # how often they have none: row R2D.S1.w3)
+        if "Sacrifice" in tags and "Discard" not in tags:
             return Opened(NOTHING_TO_GIVE, ("leave",))
         # "you draw a card" for who can't discard is the draw family's too, read at how
         # often a hand is empty (row R2.3): not opened. Life lost, or counters, for who
         # can't is read by nothing
-        if "Draw" not in tags:
+        if "Draw" not in tags and "Sacrifice" not in tags:
             return Opened(NOTHING_TO_GIVE, ("draw",))
     if _rare_cast(unit):
         return Opened(RARE_CAST)

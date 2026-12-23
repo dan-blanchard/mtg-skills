@@ -781,6 +781,9 @@ class DrawLink:
     #: discards a card. For each opponent who can't, you draw a card"): it asks that
     #: their hand is empty.
     their_hand_empty: bool = False
+    #: For a loss in place of a creature an opponent could not sacrifice ("each opponent
+    #: who can't discards a card"): it asks that they have none.
+    their_board_empty: bool = False
     #: Whether a stated condition gates it (an "if", an "Activate only if").
     #: Not an explore's land (CR 701.44a: the explore's own rule, read at the
     #: deck's land share) nor a coin flip's outcome the rules fix a chance for
@@ -4168,6 +4171,12 @@ def _unit_links(
             out = replace(out, repeats_event=True)
         if _where_none_was_discarded(read, at):
             out = replace(out, their_hand_empty=True)
+        # ("each player who can't": your own creature is there to give, the card itself
+        # among them, so only the opponents' arm is read)
+        if out.whose == "theirs" and _where_none_was_discarded(
+            read, at, "Sacrifice", "Creature"
+        ):
+            out = replace(out, their_board_empty=True, avoided="")
         yield out
     if (
         way.delivery == "spell"
@@ -4184,10 +4193,16 @@ def _unit_links(
     yield from _granted_links(tree, unit, mode)
 
 
-def _where_none_was_discarded(read: _Read, at: int) -> bool:
+def _where_none_was_discarded(
+    read: _Read, at: int, before: str = "Discard", kind: str = ""
+) -> bool:
     """Whether the instruction at ``at`` is done for each opponent who could not make
-    the discard just before it (:attr:`DrawLink.their_hand_empty`)."""
+    the discard just before it (:attr:`DrawLink.their_hand_empty`), or the sacrifice of
+    a permanent of core type ``kind`` (:attr:`DrawLink.their_board_empty`)."""
     asked = effect_owner_condition(read.root, read.steps[at].node)
+    if tag_of(asked) == "And":  # beside "each opponent": whom it is done for
+        arms = list_field(asked, "conditions")
+        asked = next((arm for arm in arms if tag_of(arm) == "Not"), None)
     inner = getattr(asked, "condition", None)
     signal = getattr(inner, "signal", None)
     return (
@@ -4195,7 +4210,14 @@ def _where_none_was_discarded(read: _Read, at: int) -> bool:
         and tag_of(asked) == "Not"
         and tag_of(inner) == "EffectOutcome"
         and (tag_of(signal) or str(signal)) == "CurrentScopeSucceeded"
-        and tag_of(read.steps[at - 1].node) == "Discard"
+        and tag_of(read.steps[at - 1].node) == before
+        and (
+            not kind
+            or any(
+                kind in list_field(n, "type_filters")
+                for n in iter_typed_nodes(read.steps[at - 1].node)
+            )
+        )
     )
 
 

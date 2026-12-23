@@ -143,9 +143,9 @@ def test_hexproof_for_you_is_learned():
 
 
 # invariant: what stays unread here is unread on the base too
-def test_a_shield_stays_unread():
-    # invariant: Dog Umbra's armor under a condition is protection's, on both
-    assert ac.card_class(_classed("Dog Umbra")) == "partly"
+def test_an_auras_armor_beside_its_lock_is_read():
+    # protection's, on a creature of yours (the packet p3-worth)
+    assert ac.card_class(_classed("Dog Umbra")) == "covered"
 
 
 def test_firebending_is_a_learned_benefit_of_events():
@@ -182,10 +182,10 @@ def test_a_back_creature_nothing_reads_is_owed():
 
 # invariant: an unread body is owed and stands in no group
 def test_a_creature_put_into_play_is_owed_its_body_and_stands_in_no_group():
-    name = "Ichorid"
-    abilities = _classed(name)
+    card = test_card("Torrent Elemental")
+    abilities = _classed("Torrent Elemental")
     assert ac.MISSING_BODY in [a.owed for a in abilities]
-    kinds = [x.kind for x in learned.learned_lines(test_card(name), im.LIMITED)]
+    kinds = [x.kind for x in learned.learned_lines(card, im.LIMITED)]
     assert "put into play" not in kinds
 
 

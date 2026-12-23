@@ -1569,6 +1569,12 @@ def _keyword_rule(u: dict, printed: set[str]) -> bool:
 _TAKES_EXILED = frozenset({"draw", "enters"})
 
 
+#: What an instruction types that chooses among the cards the card itself exiled.
+CHOOSE_EXILED = frozenset({"ChooseFromZone", "ExiledBySource"})
+#: The same instruction whole: it chooses one of them and the card remembers which.
+_CHOOSES_ONE = ["ChooseFromZone", "RememberCard"]
+
+
 def _fuel(u: dict, face_units: list[dict]) -> bool:
     """Fuel for its own ability (decision 84; N10): a unit typing only counters put on
     the card itself, of a kind with no rule of its own (:data:`RULED_COUNTERS`), that
@@ -1587,6 +1593,9 @@ def _fuel(u: dict, face_units: list[dict]) -> bool:
             and any(lk["family"] in _TAKES_EXILED for lk in o["links"])
             for o in others
         )
+    if u.get("typed") == ["ChangeZone/Exile"] and "TriggeringSource" in u["deep"]:
+        # the card that died, exiled for the line that chooses one of those
+        return any(CHOOSE_EXILED.issubset(o["deep"]) for o in others)
     counters = u.get("counters") or ()
     if eff != ["PutCounter"] or "SelfRef" not in u["deep"] or not counters:
         return False
@@ -1824,6 +1833,8 @@ def _no_value_kind(
         return ONE_INSTRUCTION_NO_VALUE[eff[0]]
     if _fuel(u, face_units):
         return "N10"
+    if eff == _CHOOSES_ONE and any("ChosenCard" in o["deep"] for o in face_units):
+        return ONE_INSTRUCTION_NO_VALUE[CHOOSE]
     if (
         len(eff) == 1
         and eff[0] in PLAYER_ACTIONS
@@ -2321,7 +2332,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
                 )
             )
             continue
-        if own_waits and not _turns_over(u):
+        if own_waits and not _turns_over(u) and not _fuel(u, face_units):
             ev = "/".join(sorted({w[0] for w in own_waits}))
             out.append(
                 Ability(

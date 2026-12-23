@@ -21,7 +21,6 @@ from mtg_utils._analysis.links.cost_impact import (
     COLOUR_STAND_IN,
     COLOURED_ONLY,
     CONDITION_VALUE,
-    COUNTED,
     DECK_COLOUR,
     EARLIER_CAST,
     KIND_MIX,
@@ -285,9 +284,10 @@ def test_a_turn_window_reads_whose_turn_not_the_condition_value():
 
 
 def test_a_counted_amount_and_an_unplaced_narrowing_are_unsized():
+    # (a count nobody holds is ONE since the packet p3-worth, row R2C.G1.w3)
     got = mana_saved(test_card("Animar, Soul of Elements"), COMMANDER).yours
-    assert got.status == "unsized"
-    assert got.why == (COUNTED,)
+    assert got.status == "quick pass"
+    assert "R2C.G1.w3" in got.why
     (tax,) = card_cost_links(test_card("Terror of the Peaks"))
     assert group(tax) == ""
     assert NO_GROUP.startswith("unsized")
@@ -319,7 +319,7 @@ def test_the_module_holds_no_number_but_zero_and_one():
         ("Disruptor Flute", NAMED_CARD),
         ("Curse of Silence", ON_A_PLAYER),
         ("Kaervek's Torch", ON_A_SPELL),
-        ("Animar, Soul of Elements", COUNTED),
+        ("Animar, Soul of Elements", ""),  # read at ONE (row R2C.G1.w3)
     ],
 )
 def test_a_links_status_word_is_read_off_its_facts(name, word):
@@ -593,13 +593,13 @@ def test_a_static_line_of_an_instant_or_sorcery_is_unsized(name):
 
 def test_a_permanent_face_is_never_held_as_a_spell():
     # a permanent face whose other face is a spell keeps its link as before: an
-    # equipment's counted reduction (unsized for its count), a creature's sized
+    # equipment's counted reduction (by its bearer's power), a creature's sized
     # reduction (its adventure is the spell face)
     glamdring = test_card("Glamdring, Foe-hammer")
     (link,) = [x for x in card_cost_links(glamdring) if x.what == "spells"]
     assert not link.on_a_spell
     got = mana_saved(glamdring, COMMANDER).yours
-    assert got.why == (COUNTED,)
+    assert got.value > 0
     beluna = test_card("Beluna Grandsquall")
     links = [x for x in card_cost_links(beluna) if x.what == "spells"]
     assert links

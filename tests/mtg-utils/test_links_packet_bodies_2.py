@@ -23,11 +23,11 @@ def _around(value: float) -> tuple[float, float]:
 @pytest.mark.parametrize(
     ("name", "hand"),
     [
-        # a 3/1 flier's 7.67 less its blocking half but for the 15% that fly:
-        # 7.67 x (1 - .5 x .85)
-        ("Brazen Borrower", 4.41),
-        # a 3/3 with reach, the same share of 10.19
-        ("Gloomwidow", 5.86),
+        # a 3/1 flier's 7.67 less the .79 of what a defender loses (ruling G710: no
+        # longer half of its rents): 1.25 x .79 off
+        ("Brazen Borrower", 6.68),
+        # a 3/3 with reach, the same of 10.19: 1.29 x .79 off
+        ("Gloomwidow", 9.17),
     ],
 )
 def test_a_body_that_blocks_only_fliers(name: str, hand: float) -> None:
@@ -38,9 +38,9 @@ def test_a_body_that_blocks_only_fliers(name: str, hand: float) -> None:
 
 
 def test_a_token_that_blocks_only_fliers() -> None:
-    # the Faerie's 5.49 x .575
+    # the Faerie's 5.49 less .57 x .79 (ruling G710)
     got = tb.token_bodies(testkit.test_card("Into the Fae Court"), LIMITED)
-    low, high = _around(3.16)
+    low, high = _around(5.04)
     assert low < got.body < high
     assert bp.FLIERS_ROW in got.rows
 

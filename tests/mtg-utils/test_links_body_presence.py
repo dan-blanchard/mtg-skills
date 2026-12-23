@@ -91,7 +91,7 @@ def test_a_creature_cards_body_is_its_printed_front_face(
     ("name", "unread"),
     [
         # "*/1+*": a characteristic-defining size, no presence, counted unread
-        ("Tarmogoyf", STAR_SIZE),
+        ("Serra Avatar", STAR_SIZE),
         # a printed 0/0 that enters as a copy: no counters of its own
         ("Clone", TOUGHNESS_ZERO),
         ("Plummet", NOT_A_CREATURE),
@@ -251,8 +251,6 @@ def test_a_size_past_the_size_line_reads_large_marked_carried():
         # "When this creature enters, sacrifice it unless you discard a card
         # at random."
         ("Balduvian Horde", SACRIFICES_ITSELF),
-        # "At the beginning of the end step, sacrifice this creature."
-        ("Ball Lightning", SACRIFICES_ITSELF),
         # cumulative upkeep: "If you don't, sacrifice it" (CR 702.24a)
         ("Vexing Sphinx", SACRIFICES_ITSELF),
         # "Cumulative upkeep—Gain control of a land you don't control": no
@@ -318,21 +316,18 @@ def test_no_drawback_of_its_own_keeps_its_presence(name):
 
 @pytest.mark.parametrize("name", ["Bloodghast", "Gravecrawler"])
 def test_a_creature_that_only_cant_block_keeps_its_presence_marked(name):
-    """The owner's decision of 2026-12-15, "Keep its value, marked": "This
-    creature can't block." alone is an aggressive body that attacks normally;
-    its blocking loss is unread, marked."""
+    """The owner's decision of 2026-12-15 keeps the value and names the later slice
+    that "subtracts the blocking part, mirroring defender's measured loss" (G710)."""
     card = test_card(name)
     body = card_body(card)
     assert body.cant_block
     assert not body.unread
     reading = presence(card, LIMITED)
     assert reading.value > 0
-    assert reading.status == "measured"
-    assert body_presence.CANT_BLOCK_MARK in reading.marks
-    assert (
-        body_presence.CANT_BLOCK_MARK
-        not in presence(test_card("Grizzly Bears"), LIMITED).marks
-    )
+    assert reading.status == "quick pass"
+    assert reading.sources[body_presence.NO_BLOCK_SOURCE] < 0
+    bears = presence(test_card("Grizzly Bears"), LIMITED)
+    assert body_presence.NO_BLOCK_SOURCE not in bears.sources
 
 
 @pytest.mark.parametrize(

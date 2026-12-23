@@ -26,7 +26,8 @@ def _family():
     [
         ("Argivian Cavalier", 6.814, 5.852),  # one 1/1, with the card
         ("Hellspur Posse Boss", 11.427, 9.068),  # two 1/1s, a turn later
-        ("Redcap Gutter-Dweller", 11.427, 9.068),  # two 1/1s that can't block
+        # two 1/1s that can't block: less what a defender loses (G710)
+        ("Redcap Gutter-Dweller", 9.84, 7.63),
     ],
 )
 def test_a_token_is_worth_its_body(name, limited, brawl):

@@ -4196,15 +4196,15 @@
    "formula": "G4: a block narrowed to creatures with flying",
    "lift": null,
    "factor": {
-    "value": 0.5,
-    "what": "half a round: its block on the opponent's turn (as row B5.2), kept at the counted share of opposing creatures with flying (impact.Board.flying, .15)"
+    "value": 1,
+    "what": "none here: the counted share of its blocks it keeps (data/evasion.json, blocks_only_fliers: .209)"
    },
    "status": "quick pass",
-   "direction": "low",
-   "why": "'this creature can block only creatures with flying', on a card and on a creature token alike: half of each round's rents is its block, and of that half the share of the opposing creatures that fly stays; nothing stays on a body that could not block a flier (CR 702.9b). LOW: a flier blocks less often than it attacks, so its block is worth less than half. A body that can't block at all still keeps its whole rent (a decision of 2026-12-15), so the two do not yet agree",
-   "decision": "74, 75, 80, 227; G690, G704 (2)",
+   "direction": "either",
+   "why": "'this creature can block only creatures with flying', on a card and on a creature token alike: what a body that can't block loses (R2T.S2.w3) times the share of its blocks it never makes, so it always reads above one that can't block; none kept on a body that could not block a flier (CR 702.9b)",
+   "decision": "74, 75, 80, 227; G690, G704 (2), G710",
    "example": "Brazen Borrower",
-   "mark": "quick pass R2T.G4.b2: it can block only creatures with flying: the blocking half of its rents at the share of opposing creatures that fly"
+   "mark": "quick pass R2T.G4.b2: G4: a block narrowed to creatures with flying"
   },
   {
    "id": "R2T.S4.b2",
@@ -4705,6 +4705,174 @@
    "formula": "the share of its arrivals on a turn with both, in place of the one condition value",
    "lift": null,
    "status": "quick pass"
+  },
+  {
+   "id": "R2T.S2.w3",
+   "word": "body_presence.NO_BLOCK_SOURCE",
+   "family": "presence",
+   "formula": "a creature that can't block loses what a defender loses",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none here: defender's own measured rent (body_presence.keyword_rent)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "\"this creature can't block\" (CR 509.1b), on a card and on a creature token alike: not blocking is taken to cost what not attacking costs a defender of its kind on that turn, never more than the body brings (the owner's words of 2026-12-15); under a condition (unleash's counter) at the condition value. Stated: nobody measured a body that can't block",
+   "decision": "74, 75, 80, 227; G710",
+   "example": "Bloodghast",
+   "mark": "quick pass R2T.S2.w3: a creature that can't block loses what a defender loses"
+  },
+  {
+   "id": "R2T.G10.w3",
+   "word": "own_limits.ENDS",
+   "family": "presence",
+   "formula": "G10: a body its own text ends, out for the turns it stays",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none here: the turns the text gives it"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a sacrifice of itself its own text forces, at the turn that comes: as it enters (Phlage and Kroxa cast from the hand: no turn; the escaped cast keeps its body), at the end of the turn it came (no turn: its haste attack is read apart), by its first attack or block (decayed, Mardu Blazebringer: the one round until your next attack), vanishing N (N ends of your turns, CR 702.63a). A sacrifice its controller chooses (a fourth use of its own pump, a spell of eight mana, \"you may\") ends no body. LOW: a body held back lives longer, and time counters added by its own proliferate are not counted",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Dreamtide Whale",
+   "mark": "quick pass R2T.G10.w3: G10: a body its own text ends, out for the turns it stays"
+  },
+  {
+   "id": "R2T.S1.w3",
+   "word": "own_limits.LIFTED",
+   "family": "presence",
+   "formula": "\"can't attack (or block) unless ...\" at the counted chance of what it asks, by turn",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none here: the counted chance (having, how_many)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a restriction of its own whose condition a file counts: lands (with the one it brings), a kind of permanent or creature, the 2/2 Wolves it makes at each upkeep at a token's own stay, cards in hand or in a graveyard, every other turn for an even number of its own counters. On attacking alone: defender's rent on the share of turns it fails; on both: the body at the mean of the block's and the next attack's chance. A deck built for it meets it sooner: LOW there",
+   "decision": "74, 75, 80, 227; G690, G698, G717",
+   "example": "Chief Warg's Company",
+   "mark": "quick pass R2T.S1.w3: \"can't attack (or block) unless ...\" at the counted chance of what it asks, by turn"
+  },
+  {
+   "id": "R2T.G3.w3",
+   "word": "own_limits.SELDOM",
+   "family": "presence",
+   "formula": "G3: a restriction seldom lifted, at a step of the ladder",
+   "lift": null,
+   "factor": {
+    "step": "seldom"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "what no file counts and few games reach: its own power grown to six by artifacts it spends (Technodrome), seven cards in exile (Ketramose), and, turned round, a restriction that holds only during extra turns. like three artifacts of yours out at once (.02 to .05) and eight permanent cards in a graveyard (.00 to .10 by turn 11): HIGH",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Technodrome",
+   "mark": "quick pass R2T.G3.w3: G3: a restriction seldom lifted, at a step of the ladder"
+  },
+  {
+   "id": "R2P.G2.w3",
+   "word": "protection_impact.SELDOM_HOLDS",
+   "family": "protection",
+   "formula": "a save under a condition few games meet",
+   "lift": null,
+   "factor": {
+    "step": "seldom"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G2 at a step of the ladder: a keyword on the card itself under a condition few games meet: it attacked a battle this turn (War Historian; like three or more attackers, .07 to .11: battles were played in one set, and it shields its own attack best, LOW there), an opponent controls a planeswalker (Syr Ginger: no step but the counted share of turns you control one, .002 to .012, theirs being the same decks), four lore counters among your Sagas (Tom Bombadil)",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "War Historian",
+   "mark": "quick pass R2P.G2.w3: a condition that seldom holds, at a step of the ladder"
+  },
+  {
+   "id": "R2D.S1.w3",
+   "word": "draw_impact.NO_CREATURE_ROW",
+   "family": "draw",
+   "formula": "a loss for an opponent who has no creature to sacrifice",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none here: the counted share of turns an opponent has no creature (impact.Board.their_spread)"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "'each opponent sacrifices a creature. Each opponent who can't discards a card': the card their hand loses at the counted share of the turns it resolves on that they have none. LOW: it is cast when it does most, and a Vehicle they could give up is seldom there",
+   "decision": "74, 75, 80, 227; G690, G698",
+   "example": "Momentum Breaker",
+   "mark": "quick pass R2D.S1.w3: a loss for an opponent who has no creature to sacrifice"
+  },
+  {
+   "id": "R2C.G1.w3",
+   "word": "cost_impact.COUNTED",
+   "family": "cost",
+   "formula": "a cut of your spells by a count: the fixed cut of each level the count stands at",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none here: the count's own levels by turn (counted_cuts)"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "'spells you cast cost {1} less for each ...' or '{X} less, where X is ...', a static or for a turn: a power as printed, your speed by the counted turns an opponent lost life, your creatures of power 4 or more, the bearer's mean power where you have a creature, a gain of life on your own turn at its counted rate, a loss of life of yours seldom (like a gain, .06 to .12), the card an opponent draws on their own turn at the condition value (its player waits for it), and ONE for any other. LOW: a count past four, and one that grows, read at the least",
+   "decision": "74, 75, 80, 227; G690, G698",
+   "example": "Samut, the Driving Force",
+   "mark": "quick pass R2C.G1.w3: a cut of your spells by a count: the fixed cut of each level the count stands at"
+  },
+  {
+   "id": "R2T.G1.w3",
+   "word": "own_sizes.OWN",
+   "family": "presence",
+   "formula": "G1: a size by what the cards in a graveyard are, or by a count nobody holds",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none here: the counted cards in graveyards by turn (data/graveyard_counts.json) and your casts by mana value (own_cast_rates.json)"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a characteristic-defining size on every turn it is out: the greatest mana value among the cards in your graveyard, the card types among them, the cards the card itself exiled (so many a round it is out, never more than the graveyards hold), and ONE for the greatest mana value of your artifacts, the cards you own in exile, and a kind of creature the card itself is one of. LOW: what a deck built for it holds more of, a token of its own kind it makes",
+   "decision": "74, 75, 80, 227; G690, G698",
+   "example": "Monstrous War-Leech",
+   "mark": "quick pass R2T.G1.w3: G1: a size by what the cards in a graveyard are, or by a count nobody holds"
+  },
+  {
+   "id": "R2T.S3.w3",
+   "word": "own_sizes.CHOICE_ROW",
+   "family": "presence",
+   "formula": "a body chosen as it enters: the best one",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none here: the chosen body's own rents"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "'as this creature enters, it becomes your choice of ...': one that attacks, the greatest power among those, on every turn it is out. LOW: the turns another choice is better",
+   "decision": "74, 75, 80, 122, 156",
+   "example": "Corrupted Shapeshifter",
+   "mark": "quick pass R2T.S3.w3: a body chosen as it enters: the best one"
+  },
+  {
+   "id": "R2B.G1.w3",
+   "word": "grown.KEY",
+   "family": "boost",
+   "formula": "the counters each death has put on the card since it came",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none here: the counted share of turns a creature dies (data/event_rates.json, leaves_creature, both players)"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "'whenever one or more creatures die, put a ... counter on this' and a line that counts them: one for each of the two turns of a round a creature of either player leaves on, since the turn it came, and the creatures its own arrival kills. LOW: two deaths apart in one turn; HIGH: a creature that leaves without dying",
+   "decision": "74, 75, 80, 227; G690, G698",
+   "example": "Chainsaw",
+   "mark": "quick pass R2B.G1.w3: the counters each death has put on the card since it came"
   }
  ]
 }

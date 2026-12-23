@@ -52,6 +52,8 @@ DISCARDED = "discarded"
 ANY_DISCARDED = "discarded:anyone"
 #: You attacked this turn (raid): ``data/turn_counts.json``'s ``attackers``.
 ATTACKED = "attacked"
+#: "Whenever you gain life": the row of ``event_rates.json`` that counts it.
+GAINED = "gained"
 #: One token for each opponent.
 OPPONENTS = "opponents"
 #: One token for each other permanent with the card's own name.
@@ -271,7 +273,46 @@ def later_event(card: dict, link: BodyLink) -> OnTurn | None:
         return None
     if link.later_event == ATTACKED:
         return _attacked
+    if link.later_event == GAINED:
+        return _gains(card, link)
     return second_in_a_turn(card, link.later_event, theirs=link.on_turns == "their")
+
+
+def _gains(card: dict, link: BodyLink) -> OnTurn | None:
+    """How often a round you gain life while the card is out, your turn's alone where it
+    asks that, and the gains the card itself brings with its arrival (the Food it makes,
+    eaten at the counted share of tokens used), spread over the turns it is out: its
+    maker's "whenever you gain life"."""
+    from mtg_utils._analysis.links.boost_impact import event_rates
+    from mtg_utils._analysis.links.impact import (
+        LIMITED,
+        _figure,
+        cast_by,
+        printed_value,
+        turn_weights,
+    )
+    from mtg_utils._analysis.links.life import card_life_links
+
+    rows = event_rates()["events"][GAINED]
+    sides = ("own",) if link.on_turns == "own" else ("own", "after")
+    turns = turn_weights(printed_value(card), LIMITED, "creature")
+    cast = cast_by(printed_value(card), LIMITED, "creature")
+    rounds = sum(weight for _turn, weight in turns) / cast
+    cracked = float(_figure("token_cracked", "value"))
+    brought = sum(
+        (got.made or 0) * cracked
+        for got in card_life_links(card)
+        if got.route == "gain"
+        and got.whose == "yours"
+        and got.delivery.startswith("granted:token")
+    )
+    return lambda turn: (
+        brought / rounds
+        + sum(
+            float(rows[side]["mean"][min(turn, len(rows[side]["mean"])) - 1])
+            for side in sides
+        )
+    )
 
 
 def is_counted(event: str) -> bool:

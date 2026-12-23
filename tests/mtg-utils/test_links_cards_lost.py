@@ -188,7 +188,8 @@ def _unsized(name: str, word: str, boards=("limited", "brawl", "commander")) -> 
         assert word in got.left, (name, board)
 
 
-@pytest.mark.parametrize("name", ["Plaguecrafter", "Momentum Breaker"])
+# (Momentum Breaker's, an opponent's alone, is read since the packet p3-worth)
+@pytest.mark.parametrize("name", ["Plaguecrafter"])
 def test_the_arm_for_the_players_who_cant_is_an_exclusive_outcome(name):
     """G293.1: "Each player (opponent) who can't discards a card" is the arm of a
     player who could not do the instruction before it: both parts 0, the

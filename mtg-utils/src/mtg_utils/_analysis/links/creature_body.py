@@ -49,6 +49,7 @@ from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import having, how_many, star_sizes
+from mtg_utils._analysis.links import having, how_many, own_limits, own_sizes
 from mtg_utils._analysis.links.boosts import buried_kind
 from mtg_utils._analysis.links.deaths import DeathLink, leave_links, needs_its_attack
 from mtg_utils._analysis.links.mana import _counts
@@ -83,6 +84,8 @@ from mtg_utils._card_ir.mirror.runtime import MirrorVariant
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from mtg_utils._card_ir.crosswalk import ConceptTree
 
 #: The printed keywords that choose a kind (the measurement's evasion classes).
@@ -145,7 +148,7 @@ class SizeCount:
     adds ``power`` / ``toughness`` ("twice the number of basic land types": 2 / 2)."""
 
     #: One of :data:`_SIZE_COUNTS`, ``basic:Island`` and kin, :data:`X_PAID`, or a key
-    #: that starts with :data:`GRAVE` or :data:`LAID`.
+    #: that starts with :data:`GRAVE`, :data:`LAID` or ``own_sizes.OWN``.
     key: str
     power: int
     toughness: int
@@ -172,6 +175,8 @@ class Unless:
     condition: str
     condition_reads: tuple[tuple[str, int], ...] = ()
     held: str = "static"
+    #: What it asks, where the board answers it by turn (``own_limits``).
+    lifts: own_limits.Lifts | None = None
 
 
 @dataclass(frozen=True)
@@ -193,7 +198,7 @@ class CreatureBody:
     counters: int = 0
     #: It can't block, and nothing else holds its combat back (a "can't block"
     #: alone: the owner's decision of 2026-12-15, "Keep its value, marked"):
-    #: it keeps its presence, its blocking loss unread.
+    #: it keeps its presence, less what a defender loses (``body_presence``).
     cant_block: bool = False
     #: Its front face's printed keywords, folded
     #: (``reads.normalised_keyword_name``): the body slices read the measured
@@ -260,6 +265,14 @@ class CreatureBody:
     #: The base power and toughness its own text sets on your turn alone ("During
     #: your turn, this creature has base power and toughness 5/2", CR 613.4b).
     own_turn: tuple[int, int] | None = None
+    #: (the ends of your own turns it sees before its own text sacrifices it, whether a
+    #: cast from elsewhere escapes that), where that is its one drawback and the tree
+    #: says when (``own_limits.rounds_out``).
+    ends: tuple[int, bool] | None = None
+    #: Its "can't block" stands under a condition.
+    cant_block_when: bool = False
+    #: The best of the bodies its controller chooses among as it enters.
+    chosen: bool = False
 
     @property
     def size(self) -> int | None:
@@ -364,6 +377,11 @@ def body_of(card: dict, tree: ConceptTree | None) -> CreatureBody:
         )
     keywords = {normalised_keyword_name(k) for k in (*tree.card_keywords, *tier)}
     size = _own_size(card, tree)
+    if (choice := own_sizes.chosen(tree)) is not None:
+        size = replace(
+            size, power=choice[0][0], toughness=choice[0][1], units=choice[-1]
+        )
+        keywords |= choice[1]
     own_turn, turn_units = _own_turn(tree)
     tapped_entry, tapped_units = _tapped_entry(tree)
     body = CreatureBody(
@@ -382,6 +400,7 @@ def body_of(card: dict, tree: ConceptTree | None) -> CreatureBody:
         enters_tapped=enters_tapped_itself(tree),
         read_units=(*size.units, *tier_units, *turn_units),
         own_turn=own_turn,
+        chosen=choice is not None,
         tapped_units=tapped_units,
         tapped_entry=tapped_entry,
         attack_units=lone_attack_grants(tree),
@@ -405,9 +424,13 @@ def body_of(card: dict, tree: ConceptTree | None) -> CreatureBody:
         body,
         counters=counters,
         cant_block=_blocks_never(tree),
+        cant_block_when=any(h.conditional for h in _held_back(tree)),
         read_units=(*body.read_units, *(_counter_units(tree) if counters else ())),
     )
     drawbacks = own_drawbacks(tree)
+    if size.shrinks and drawbacks == (SHRINKS_ITSELF,):
+        # "-1/-1 for each card in your hand": its size counts it
+        drawbacks = ()
     if drawbacks:
         return replace(
             body,
@@ -415,6 +438,11 @@ def body_of(card: dict, tree: ConceptTree | None) -> CreatureBody:
             drawbacks=drawbacks,
             sacrificed_when=own_sacrifice_moments(tree),
             unless=_lifted_by(tree) if drawbacks == (CANT_ATTACK,) else None,
+            ends=own_limits.rounds_out(
+                tree, [k for k in leave_links(tree) if _forced_on_itself(tree, k)]
+            )
+            if drawbacks == (SACRIFICES_ITSELF,)
+            else None,
         )
     return body
 
@@ -536,6 +564,8 @@ class _Size:
     counted: SizeCount | None = None
     from_counters: bool = False
     units: tuple[int, ...] = ()
+    #: Its own static lowers it by a count ("-1/-1 for each card in your hand").
+    shrinks: bool = False
 
 
 def back_is_creature(card: dict) -> bool:
@@ -611,7 +641,15 @@ def _quantity(value: object) -> tuple[int, int, str] | None:
         return 1, 0, X_PAID
     if star := star_sizes.key_of(value):
         return 1, 0, star
-    key = _buried(getattr(value, "qty", None)) or _counts(value, others=True)
+    qty = getattr(value, "qty", None)
+    if (
+        tag_of(qty) == "ZoneCardCount"
+        and (getattr(qty, "zone", None), getattr(qty, "scope", None))
+        == ("Hand", "Controller")
+        and not list_field(qty, "card_types")
+    ):
+        return 1, 0, how_many.HAND
+    key = _buried(qty) or _counts(value, others=True)
     if key in _SIZE_COUNTS or key.startswith((_BASIC, GRAVE)):
         return 1, 0, key
     from mtg_utils._analysis.links.boosts import _count_key
@@ -659,6 +697,7 @@ def _own_size(card: dict, tree: ConceptTree) -> _Size:
     stats = {**_SETS, **_RAISES} if bare else _SETS
     kinds: set[tuple[str, bool]] = set()
     units: list[int] = []
+    shrinks = False
     for index, unit in enumerate(tree.units):
         node = unit.node
         affected = getattr(node, "affected", None)
@@ -675,15 +714,21 @@ def _own_size(card: dict, tree: ConceptTree) -> _Size:
         ):
             continue
         mods = list_field(node, "modifications")
-        if not mods or not all(tag_of(mod) in stats for mod in mods):
+        lowers = alone and _lowers(mods)
+        if not mods or not all(
+            tag_of(mod) in (_RAISES if lowers else stats) for mod in mods
+        ):
             continue
+        shrinks = shrinks or lowers
         for mod in mods:
             value = getattr(mod, "value", None)
-            read = _quantity(value) or _laid(tree, value)
+            read = (
+                _quantity(value) or _laid(tree, value) or own_sizes.key_of(tree, value)
+            )
             if read is None:
                 return printed
             per_one, part, key = read
-            stat = stats[str(tag_of(mod))]
+            stat = {**_SETS, **_RAISES}[str(tag_of(mod))]
             fixed[stat] = (0 if tag_of(mod) in _SETS else fixed[stat] or 0) + part
             each[stat] += per_one
             kinds.add((key, False))
@@ -729,7 +774,23 @@ def _own_size(card: dict, tree: ConceptTree) -> _Size:
             itself,
         )
     return _Size(
-        fixed["power"], fixed["toughness"], counted, from_counters, tuple(units)
+        fixed["power"],
+        fixed["toughness"],
+        counted,
+        from_counters,
+        tuple(units),
+        shrinks=shrinks,
+    )
+
+
+def _lowers(mods: Iterable[object]) -> bool:
+    """Whether a static on the card itself lowers both its stats by a count this body
+    can read each turn ("gets -1/-1 for each card in your hand")."""
+    reads = [
+        _quantity(getattr(mod, "value", None)) for mod in mods if tag_of(mod) in _RAISES
+    ]
+    return len(reads) == len(_RAISES) and all(
+        read is not None and min(read[:1]) < 0 and read[-1] for read in reads
     )
 
 
@@ -779,9 +840,16 @@ def _lifted_by(tree: ConceptTree) -> Unless | None:
     another ability's), or asks the opponent's board ("unless defending player
     controls an Island")."""
     held = [h for h in _held_back(tree) if h.mode != _CANT_BLOCK]
-    if len(held) != 1 or held[0].unless is None:
+    if len(held) != 1 or not held[0].conditional:
         return None
     lifts = held[0].unless
+    if lifts is None:
+        only = own_limits.Lifts(own_limits.ONLY_WHILE)
+        return Unless(held[0].mode, "", lifts=only)
+    counted = own_limits.lifts(tree, lifts)
+    if counted is not None:
+        tags = ",".join(str(tag_of(n)) for n in iter_typed_nodes(lifts))
+        return Unless(held[0].mode, tags, condition_reads(lifts), lifts=counted)
     if any(
         tag_of(n) in (_HAS_COUNTERS, _THEIR_BOARD)
         or (tag_of(n) in _OWN_STATE and tag_of(getattr(n, "scope", None)) == "Source")
@@ -844,6 +912,10 @@ def _forced_on_itself(tree: ConceptTree, link: DeathLink) -> bool:
         getattr(units[link.unit_index].node, "optional", False) is True
     ):
         return False
+    if 0 <= link.unit_index < len(units) and link.route == "sacrifice":
+        unit = units[link.unit_index]
+        if own_limits.chosen_sacrifice(unit.node, unit.trigger_event or ""):
+            return False
     cast_ways = {normalised_keyword_name(alt.kind) for alt in tree.card_alt_costs}
     return normalised_keyword_name(link.verb) not in cast_ways
 

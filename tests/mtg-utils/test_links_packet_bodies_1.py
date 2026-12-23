@@ -38,7 +38,8 @@ def _tenth(value: float) -> tuple[float, float]:
         ("Pretending Poxbearers", "count", 0.463),
         ("Pretending Poxbearers", "body", 3.25),
         ("Harried Spearguard", "count", 0.482),
-        ("Harried Spearguard", "body", 3.53),
+        # a Rat that can't block loses what a defender does (G710)
+        ("Harried Spearguard", "body", 2.95),
         # .4927 attacks x .608 of them saddled; 2.937 points x .608
         ("Bridled Bighorn", "count", 0.2996),
         ("Bridled Bighorn", "body", 1.79),

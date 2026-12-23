@@ -39,12 +39,14 @@ from mtg_utils.testkit import test_card
         # 3+: a 6/5 flier once charged, less the creature tapped
         ("Galvanizing Sawship", "limited", 8.0964, "B1.4"),
         ("Galvanizing Sawship", "brawl", 5.8914, "B1.4"),
-        # a 2/3 that can't attack three times in ten
-        ("Mouser Mark III", "limited", 12.170660, "B1.5"),
-        ("Mouser Mark III", "brawl", 10.731609, "B1.5"),
-        # "can't attack or block unless": the whole 3/6 double striker at 0.7
-        ("Oketra the True", "limited", 11.5646, "B1.5"),
-        ("Oketra the True", "brawl", 8.8248, "B1.5"),
+        # a 2/3 that can't attack without another artifact (the counted chance
+        # by turn since the packet p3-worth, .7 before)
+        ("Mouser Mark III", "limited", 11.5802, "R2T.S1.w3"),
+        ("Mouser Mark III", "brawl", 10.3466, "R2T.S1.w3"),
+        # "can't attack or block unless": the whole 3/6 double striker on the turns
+        # three other creatures are there (counted by turn; .7 before)
+        ("Oketra the True", "limited", 5.5379, "R2T.S1.w3"),
+        ("Oketra the True", "brawl", 3.4083, "R2T.S1.w3"),
         # a counter a colour of mana spent: a 2/2, not the five of its identity
         ("Chamber Sentry", "limited", 6.5258, "B1.1"),
         ("Chamber Sentry", "brawl", 5.5266, "B1.1"),
@@ -118,7 +120,7 @@ def test_an_x_paid_is_its_size():
     ("name", "word"),
     [
         ("Clone", TOUGHNESS_ZERO),
-        ("Tarmogoyf", STAR_SIZE),
+        ("Serra Avatar", STAR_SIZE),
         # a printed -1/-1: the sunburst counters do not make it a body to read
         ("Spinal Parasite", SIZE),
         # "unless it has five or more +1/+1 counters": the body's own growth

@@ -75,6 +75,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     scope_of,
     tag_of,
     token_creator_side,
+    trigger_constraint_tag,
     triggers_once_an_object,
     unit_repeats,
     waits_for_a_nth_counter,
@@ -568,13 +569,14 @@ def links_of(
             unit, tree, attacks_again=True
         ) and not triggers_once_an_object(unit)
         use: dict[str, Any] | None = None
-        later = ""
+        later = gains = ""
         for node in makers(tree, unit):
             if use is None:
                 use = unit_use_facts(tree, unit)
                 if delivery.startswith("triggered"):
                     later = boosts.later_event_row(tree, unit)
-                    later = later or boosts.entered_row(unit)
+                    gains = "" if later else boosts.gained_row(unit)
+                    later = later or boosts.entered_row(unit) or gains
             facts = _record_facts(tree, unit, node)
             # an activation cost's creatures beside those the record says it
             # gives up as it resolves, as the removal and card-draw links
@@ -610,6 +612,8 @@ def links_of(
             gated, on_turns = (
                 _timing_words(tree, unit, node, price) if conditional else (False, "")
             )
+            if gains and trigger_constraint_tag(unit.node) == "OnlyDuringYourTurn":
+                on_turns = "own"
             link = BodyLink(
                 card=tree.name,
                 count=(

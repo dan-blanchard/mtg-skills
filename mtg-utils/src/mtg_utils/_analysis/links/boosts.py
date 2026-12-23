@@ -44,6 +44,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import (
+    grown,
     having,
     how_many,
     legacy,
@@ -2995,6 +2996,15 @@ _ENTERED = {
 }
 
 
+def gained_row(unit: AbilityUnit) -> str:
+    """The row that counts "whenever you gain life", with no other condition (the first
+    gain of a turn too: two in one are seldom); ``""`` for any other trigger."""
+    trig = cast("Any", unit.node)
+    yours = tag_of(getattr(trig, "valid_target", None)) == "Controller"
+    plain = getattr(trig, "condition", MISSING) in (None, MISSING)
+    return "gained" if unit.trigger_event == "life_gained" and yours and plain else ""
+
+
 def entered_row(unit: AbilityUnit) -> str:
     """The row that counts "whenever an enchantment (an artifact) you control enters",
     another or not and no narrower; a Room fully unlocked at the enchantments' (HIGH: it
@@ -3489,7 +3499,12 @@ def _read(tree: ConceptTree) -> tuple[tuple[BoostLink, ...], tuple[LeftOut, ...]
 
 def boost_links(tree: ConceptTree) -> tuple[BoostLink, ...]:
     """Every boost one tree's text makes. Walked once a tree (``reads.memo_on``)."""
-    return _read(tree)[0]
+    return tuple(
+        replace(link, counts=grown.counted(tree, link.unit, link.counts))
+        if link.counts == how_many.SOME
+        else link
+        for link in _read(tree)[0]
+    )
 
 
 def left_out(tree: ConceptTree) -> tuple[LeftOut, ...]:

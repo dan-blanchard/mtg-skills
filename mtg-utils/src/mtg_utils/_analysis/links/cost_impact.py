@@ -83,7 +83,7 @@ from importlib.resources import files
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.costs import SELF_PAYING_KEYWORDS
-from mtg_utils._analysis.links import having, how_many
+from mtg_utils._analysis.links import counted_cuts, having, how_many
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cast_turn import second_cast
 from mtg_utils._analysis.links.cost_changes import (
@@ -1318,6 +1318,26 @@ def own_cut(
     return qp.marked(part, by_share or qp.row(COUNTED_ROW if counted else FIXED_ROW))
 
 
+def _by_count(
+    card: dict, link: CostLink, board: Board, read: Callable[[CostLink], Part]
+) -> Part:
+    """A cut of your spells by a count: ``read`` on the fixed cut of each level the
+    count stands at while the card is out (:mod:`counted_cuts`)."""
+    parts = [
+        (share, read(counted_cuts.at(link, level)))
+        for level, share in counted_cuts.levels(card, link, board).items()
+        if level
+    ]
+    unread = [part for _share, part in parts if part.status == "unsized"]
+    if unread:
+        return unread[0]
+    words = dict.fromkeys(word for _share, part in parts for word in part.why)
+    value = sum(share * part.value for share, part in parts)
+    return qp.marked(
+        Part(value, QUICK, (*words, counted_cuts.ROW)), qp.row(counted_cuts.ROW)
+    )
+
+
 def _held_in_full(_turn: int, held: float) -> float:
     """The gross reading: every mana saved counted."""
     return held
@@ -1433,6 +1453,8 @@ def link_status(link: CostLink) -> str:
         return MINIMUM
     if link.direction == "reduce" and link.whose not in ("yours", "each"):
         return NO_GROUP
+    if counted_cuts.is_read(link):
+        link = counted_cuts.at(link, 1)
     if _amount(link) is None:
         return COUNTED if link.counts else NO_AMOUNT
     if link.coloured_only:
@@ -1546,10 +1568,15 @@ def _link_parts(
         link.direction == "reduce" and link.whose == "yours" and one_shot
     ):
 
-        def yours(spent: Spent | None = None) -> Part:
+        def fixed(one: CostLink, spent: Spent | None) -> Part:
             if one_shot:
-                return _one_shot_value(card, link, board, spent=spent)
-            return _yours(card, link, board, deck, spent=spent)
+                return _one_shot_value(card, one, board, spent=spent)
+            return _yours(card, one, board, deck, spent=spent)
+
+        def yours(spent: Spent | None = None) -> Part:
+            if not counted_cuts.is_read(link):
+                return fixed(link, spent)
+            return _by_count(card, link, board, lambda one: fixed(one, spent))
 
         value = yours()
         return [("yours", value), (USED["yours"], _with_a_use(value, yours, board))]

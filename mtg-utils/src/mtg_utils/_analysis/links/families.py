@@ -2766,7 +2766,7 @@ def _body(card: dict, board: Board) -> dict | None:
         )
         # an evasion that reads 0 is a stated answer: the body's own status stays
         + _evasion_units(body),
-        "answer": bp.NO_BETTER if got.status != bp.UNREAD and not got.value else "",
+        "answer": bp.nothing(body) if got.status != bp.UNREAD and not got.value else "",
         **_body_keywords(card, body, got, board),
     }
 
@@ -2923,6 +2923,8 @@ def _body_keywords(
     if turns is not None:
         # the keyword is the body's second casting (``face_down``, row B5.1)
         inputs[turns[0]] = str(qp.row(fd.ROW)["status"])
+    if not got.value:  # ended by its own text on the turn it comes: that attack alone
+        return {"keywords": inputs, "keyword_reasons": reasons, "arrival": haste}
     return {"keywords": {**inputs, **haste}, "keyword_reasons": reasons}
 
 
@@ -2936,7 +2938,7 @@ def _presence_read(
         return ()
     words = (f"unread: {got.unread}",) if got.unread else ()
     if not got.unread and not got.value:
-        words = (bp.NO_BETTER,)
+        words = (bp.nothing(bp.card_body(card)),)
     status = got.status if got.status != bp.UNREAD else None
     out = [Figure("yours", got.value, WIN_POINTS, status, words)]
     # cast face down it has no haste as it arrives (CR 708.2a)

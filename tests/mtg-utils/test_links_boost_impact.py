@@ -217,6 +217,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/arriving_bodies.py",
         # a cut held for a second spell reads the event rates: no number of the file
         "_analysis/links/cost_impact.py",
+        # a life gain's counted rate and a death's (the packet p3-worth)
+        "_analysis/links/counted_cuts.py",
         # flying's share of the creatures that enter ("unless you discard a creature
         # card with flying")
         "_analysis/links/draw_impact.py",
@@ -226,6 +228,7 @@ def test_nothing_reads_the_number():
         "_analysis/links/faces.py",
         "_analysis/links/families.py",
         # the chance of a kind reads its input file (batch B8)
+        "_analysis/links/grown.py",
         "_analysis/links/having.py",
         # the amount a life link counts: its levels, the graveyard's mean card
         "_analysis/links/how_many.py",
