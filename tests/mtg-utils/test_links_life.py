@@ -47,6 +47,15 @@ def test_every_phase_effect_is_classified():
     assert set(EFFECT_READS.values()) <= {*ROUTES, "token"}
 
 
+def test_an_ability_on_what_you_put_into_play_is_yours():
+    """ "Put onto the battlefield under your control all creature cards in your
+    opponents' graveyards that were put there ... this turn. They are Food artifacts
+    with "{2}, {T}, Sacrifice this artifact: You gain 3 life"" (Supper for Spiders):
+    "they" are permanents you control, so the life is yours, not everyone's."""
+    (link,) = card_life_links(test_card("Supper for Spiders"))
+    assert (link.route, link.whose, link.amount) == ("gain", "yours", 3)
+
+
 def test_every_rule_row_cites_its_defining_subrule():
     """A token's row cites its 111.10 subrule and a keyword's its 702
     subrule, so each can be checked against ``rules-lookup``."""

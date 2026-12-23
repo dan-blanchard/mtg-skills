@@ -1499,7 +1499,7 @@ def granted_roots(tree: ConceptTree, unit: AbilityUnit) -> Iterator[Granted]:
         elif tag_of(node) == "CreateEmblem":
             holders.append((node, "yours", "emblem", node))
     holders += [
-        (sdef, holder_whose(tree, affected), "granted", affected)
+        (sdef, holder_whose(tree, affected, unit), "granted", affected)
         for sdef in iter_static_defs(unit.node)
         for affected in (getattr(sdef, "affected", None),)
     ]

@@ -4402,10 +4402,22 @@ def _cost_discard(
 _GAIN_ROUTES: frozenset[str] = frozenset({"draw", "to_hand", "play"})
 
 
-def holder_whose(tree: ConceptTree, holder: object) -> str:
-    """Whose the object a granted ability sits on is (its "you")."""
+def holder_whose(
+    tree: ConceptTree, holder: object, unit: AbilityUnit | None = None
+) -> str:
+    """Whose the object a granted ability sits on is (its "you"): "they" of what the
+    same ability put onto the battlefield under your control are yours ("Put onto the
+    battlefield under your control all creature cards in your opponents' graveyards
+    that were put there ... this turn. They are Food artifacts with ..." — Supper for
+    Spiders)."""
     tag = tag_of(holder)
     if tag in (None, "SelfRef"):
+        return "yours"
+    if (
+        tag == "ParentTarget"
+        and unit is not None
+        and any(getattr(c.node, "enters_under", None) == "You" for c in unit.effects)
+    ):
         return "yours"
     host = host_side(tree, holder)
     if host is not None:
