@@ -62,6 +62,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     trigger_watched,
     trigger_zone_changes,
     unit_copied_ability_kind,
+    unpreventable,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant, TypedMirrorNode
 from mtg_utils._card_ir.trees import phase_face_names, trees_for
@@ -1328,6 +1329,13 @@ class _Reader:
             return DIES if to == "Graveyard" else LEAVES
         return ENTERS if to == "Battlefield" else GRAVEYARD
 
+    def _gates_nothing(self) -> bool:
+        """Whether all the unit does is "damage can't be prevented" (CR 615.12): nobody
+        builds a deck for that, so its condition ("if you control a creature with power
+        4 or greater": Wild Slash's first line) wants nothing."""
+        effects = self.unit.effects if self.unit is not None else ()
+        return bool(effects) and all(unpreventable(e.node) for e in effects)
+
     def condition(self, node: TypedMirrorNode, at: _At) -> None:
         tag = tag_of(node)
         if tag in _ASKS_FOR_ONE:
@@ -1505,7 +1513,8 @@ class _Reader:
                 else:
                     self.walk(one, at)
         elif name in _CONDITIONS:
-            self.walk(value, replace(at, form=IF))
+            if not self._gates_nothing():
+                self.walk(value, replace(at, form=IF))
         elif name == "affected":
             if any(
                 leaf.whose == YOURS and leaf.about == OTHERS for leaf in _leaves(value)

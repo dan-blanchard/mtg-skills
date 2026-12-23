@@ -558,6 +558,11 @@ def trigger_damage_kind(trig: TypedMirrorNode) -> str:
     return dk if isinstance(dk, str) else ""
 
 
+def unpreventable(node: object) -> bool:
+    """ "Damage can't be prevented this turn" (CR 615.12), an effect's restriction."""
+    return tag_of(getattr(node, "restriction", None)) == "DamagePreventionDisabled"
+
+
 def mana_restrictions(node: TypedMirrorNode) -> tuple[str, ...]:
     """The spend-restriction strings of a ``Mana`` effect (CR 106.4 / 106.6).
 

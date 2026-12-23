@@ -73,6 +73,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     settap_state,
     tag_of,
     triggering_player_side,
+    unpreventable,
 )
 from mtg_utils._card_ir.dropped_conditions import dropped_condition_units
 from mtg_utils._card_ir.mirror.runtime import MISSING
@@ -476,11 +477,6 @@ def _wrapper(node: object) -> bool:
     return tag == "ChangeZone" and tag_of(getattr(node, "target", None)) == _SELF
 
 
-def _unpreventable(node: object) -> bool:
-    """ "Damage can't be prevented this turn" (CR 615.12)."""
-    return tag_of(getattr(node, "restriction", None)) == "DamagePreventionDisabled"
-
-
 def _hit_in_combat(unit: AbilityUnit, node: object) -> bool:
     """ "That player" of a creature of yours dealing combat damage to a player."""
     trigger = unit.node
@@ -522,7 +518,7 @@ def _typed_player(unit: AbilityUnit, node: object) -> tuple[str, bool] | None:
     such slot (the record's docstring)."""
     if tag_of(node) == "GiftDelivery" or _their_land(node):
         return "theirs", True  # the one opponent chosen (CR 702.174a); the finder
-    if _unpreventable(node):
+    if unpreventable(node):
         return "theirs", True  # what a preventer could have stopped (CR 615.12)
     if _hit_in_combat(unit, node):
         return "theirs", True  # the player your creature attacked (CR 510.1b)
@@ -641,7 +637,7 @@ def _variant(tree: ConceptTree, node: object, side: str) -> str:
     if tag == "GivePlayerCounter":
         kind = str(getattr(node, "counter_kind", ""))
         return "fuel" if side == "yours" and kind == "Experience" else ""
-    if _unpreventable(node):
+    if unpreventable(node):
         return "prevent"
     if tag != "GenericEffect":
         return ""
