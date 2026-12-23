@@ -44,6 +44,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import (
+    fed,
     gates,
     grown,
     having,
@@ -2998,6 +2999,8 @@ def later_event_row(tree: ConceptTree, unit: AbilityUnit) -> str:
     trig = cast("Any", unit.node)
     if _you_attack(trig):
         return YOU_ATTACK
+    if gave := fed.answered(tree, unit):
+        return gave
     if not (trigger_constraint_tag(trig) or "").startswith("Nth"):
         return ""
     if (trigger_constraint_n(trig) or 0) < _SECOND:

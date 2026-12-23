@@ -862,6 +862,10 @@ def test_the_link_families_read_the_record():
             "taps",
             # what a line waits for, asked by every number (wave1-mends)
             "gates",
+            # the event a card's own lines feed, asked by every number (shapes-2)
+            "fed",
+            # a card's own return, asked by the price it is bought with (shapes-2)
+            "arriving_bodies",
         )
     }
 

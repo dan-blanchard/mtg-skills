@@ -1,0 +1,9 @@
+{
+  "meta": {
+    "what": "what a player pays for {2/C} symbols (CR 107.4e), mana beyond the symbols' mana value taken off: own casts on own turns with that single cast and no ability",
+    "script": "impact/two-way-hybrid/paid.py (17Lands FDN-era replay data, TDM: 24,420 casts of eight cards of three such symbols)",
+    "colours": "three different ones; a card whose symbols are all one colour is read at one mana a symbol, stated",
+    "boards": {"limited": "measured", "brawl": "carried", "commander": "carried"}
+  },
+  "mana_off": {"3": {"3": 0.63, "2": 0.32, "1": 0.05}}
+}

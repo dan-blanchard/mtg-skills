@@ -222,6 +222,7 @@ def test_nothing_reads_the_number():
     # learned.py: the uses alone of an ability whose parked clause the ledger reads
     assert readers("effect_events_impact") == [
         "_analysis/links/families.py",
+        "_analysis/links/fed.py",  # a card's own makers' uses
         "_analysis/links/learned.py",
     ]
     # answers.py: the table alone (who answers for an effect: the meter's)

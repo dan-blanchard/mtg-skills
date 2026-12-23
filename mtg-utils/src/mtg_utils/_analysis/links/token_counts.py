@@ -24,7 +24,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING, cast
 
-from mtg_utils._analysis.links import gates, having, how_many
+from mtg_utils._analysis.links import fed, gates, having, how_many
 from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.core import _iter_typed_nodes
 from mtg_utils._card_ir.crosswalk.reads import list_field
@@ -384,7 +384,7 @@ def is_counted(event: str) -> bool:
     """Whether a file counts the event a later-of-its-kind trigger waits for."""
     from mtg_utils._analysis.links.boost_impact import event_rates
 
-    return event in event_rates()["events"]
+    return event.startswith(fed.GAVE) or event in event_rates()["events"]
 
 
 def second_in_a_turn(card: dict, event: str, *, theirs: bool = False) -> OnTurn | None:
@@ -393,6 +393,10 @@ def second_in_a_turn(card: dict, event: str, *, theirs: bool = False) -> OnTurn 
     bring it, and for an event no file counts."""
     if event == SECOND_DRAW and _draws(card):
         return None
+    if event.startswith(fed.GAVE):
+        from mtg_utils._analysis.links.impact import LIMITED
+
+        return fed.rate(card, event, LIMITED)
     return counted_second(event, "their" if theirs else "")
 
 

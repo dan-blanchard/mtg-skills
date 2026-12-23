@@ -3255,14 +3255,20 @@ def per_use(
             return min(picks * hit(takes), there * takes)
 
         count = takes_for(picks, takes)
-        if link.divided and link.targets > 1 and link.amount:
-            # damage divided among its targets (CR 601.2d): all of it to one,
-            # or an even share to each, whichever takes more
-            whole = _big_enough(replace(link, targets=1), board)
-            share = _big_enough(
-                replace(link, amount=max(1, link.amount // link.targets)), board
+        if link.divided and link.amount:
+            # damage divided among its targets (CR 601.2d): an even share to each of
+            # as many of them as takes most; one that may have X targets (its link
+            # says one) has the X it is read as paid with
+            most = link.targets if link.targets > 1 else int(X_COST_VALUE)
+            count = max(
+                takes_for(
+                    link.mode_times * at,
+                    _big_enough(
+                        replace(link, targets=at, amount=link.amount // at), board
+                    ),
+                )
+                for at in range(1, min(most, link.amount) + 1)
             )
-            count = max(takes_for(link.mode_times, whole), takes_for(picks, share))
     if link.combat and _COMBAT_STATES & set(link.narrowed):
         # the attacking or blocking creatures of the card's own combat (a
         # trigger on it being blocked — Goblin Swine-Rider): one combat's,
@@ -4127,6 +4133,10 @@ def use_turns(
         pass
     elif delivery == "triggered:attacks":
         factor *= board.attack_rate
+    elif kind == "triggered" and callable(event) and rate is None:
+        # an event the card's own lines feed (``fed.rate``): that rate by turn
+        often: Any = event
+        return tuple((t, w * min(factor * often(t), cap)) for t, w in weights)
     elif kind == "triggered" and event and rate is None:
         # a creature of yours dying or leaving: the measured rate by turn
         return tuple(
@@ -5054,7 +5064,18 @@ def ends_added[L: BodyLink](
     """``scored`` with the leaving arm of one trigger on the card's own entering and its
     own leaving added to the entering one (``BodyLink.comes_and_goes``): one ability
     that goes off twice, no second ability. A Saga's chapters come once each,
-    one after another (CR 715.3c): the best link of each added on its first one's."""
+    one after another (CR 715.3c): the best link of each added on its first one's. And
+    the tokens one resolution makes by several instructions (``BodyLink.together``: "a
+    3/3 with reach and a 3/3 with lifelink") are all made: added on the first."""
+    made: dict[tuple[str, str], float] = {}
+    for got, link in scored:
+        if link.together:
+            key = (link.card, link.together)
+            made[key] = made.get(key, 0.0) + got
+    scored = [
+        (made.pop((link.card, link.together), 0.0) if link.together else got, link)
+        for got, link in scored
+    ]
     went = sum(got for got, link in scored if link.comes_and_goes and link.own_death)
     chapters: dict[int, float] = {}
     for got, link in scored:

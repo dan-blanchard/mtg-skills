@@ -54,14 +54,14 @@ and an optional trigger count once. Nothing reads this number yet: the
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cache
 from math import prod
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.costs import X_COST_VALUE
-from mtg_utils._analysis.links import at_once, gates, having, how_many
+from mtg_utils._analysis.links import at_once, fed, gates, having, how_many
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import quick_pass as qp
@@ -1320,7 +1320,7 @@ def _ceilinged(
 ) -> Cards:
     """:func:`link_draws` for one route of the link: counting once a ceiling
     on what it reads repeating at its own rate."""
-    link = gates.on(link, card)
+    link = fed.on(gates.on(link, card), card, board)
     once = _over_a_game(link, card, board, deck=deck, note=note)
     repeating = _at_its_rate(link, board, stays_as(card))
     # counting once is a ceiling (the owner's ruling of 2026-12-02): the
@@ -1462,7 +1462,7 @@ def card_use_turns(
     """When the number uses ``link`` over a game, ``(own turn, uses)`` per seen copy, on
     the reading the count-once ceiling takes (:func:`_ceilinged`), before the wait a
     summoning-sick use takes (``impact.wait_routes``)."""
-    link = gates.on(link, card)
+    link = fed.on(gates.on(link, card), card, board)
     read = count_once_ceiling(
         link,
         _at_its_rate(link, board, stays_as(card)),
@@ -2073,6 +2073,12 @@ def _given_profile(
     return tuple((turn, min(count, cap.get(turn, 0.0))) for turn, count in own)
 
 
+def is_price(link: DrawLink) -> bool:
+    """Whether a discard link is what an ability's own cost takes (CR 602.1a)."""
+    at = (link.route, link.discard_when, link.delivery)
+    return at == ("discard", "cost", "activated")
+
+
 def price_only(card: dict, link: DrawLink, board: Board) -> bool:
     """Whether a discard link's only figure is a price: an optional discard of
     yours ("you may discard a card. If you do …") with no part of an opponent's,
@@ -2131,7 +2137,27 @@ def link_lost(
     if yours and link.declinable and paid is not None:
         # a card given up for what an "if you do" waits on: one use, one payment
         lost_yours *= paid(link, sum(n for _t, n in profile))
+    if yours and is_price(link):
+        lost_yours *= _as_often_as_it_returns(card, link, board, profile)
     return Lost(theirs * lost_theirs * share, yours * lost_yours * share)
+
+
+def _as_often_as_it_returns(
+    card: dict, link: DrawLink, board: Board, profile: Sequence[tuple[int, float]]
+) -> float:
+    """The share of an ability's uses whose price is paid where what it buys is the
+    card's own return ("Discard two cards: Return this card from your graveyard to the
+    battlefield"): as often as it returns (``arriving_bodies``), 1 for any other."""
+    from mtg_utils._analysis.links.arriving_bodies import link_arrived
+    from mtg_utils._analysis.links.enters import card_enter_links
+
+    back = [
+        link_arrived(one, card, board).events.yours_creature
+        for one in card_enter_links(card)
+        if one.unit == link.unit and one.from_zone == "graveyard"
+    ]
+    uses_ = sum(n for _turn, n in profile)
+    return min(1.0, max(back) / uses_) if back and uses_ else 1.0
 
 
 @dataclass(frozen=True)

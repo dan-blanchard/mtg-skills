@@ -1,0 +1,125 @@
+"""Slice shapes-2: seven readings mended once each in the function every card of the shape
+asks. The figures are worked by hand from the pinned inputs (a cast's share by mana value,
+.95 of what is said delivered, a rent a round out), a tenth either way."""
+
+import hashlib
+from importlib import resources
+
+import pytest
+
+from mtg_utils._analysis import value_readout as vr
+from mtg_utils._analysis.links import choices, fed
+from mtg_utils._analysis.links.impact import LIMITED, impact
+from mtg_utils._analysis.links.learned import learned_lines
+from mtg_utils._analysis.links.token_body_impact import token_bodies
+from mtg_utils._analysis.links.ways import as_cast
+from mtg_utils.testkit import test_card
+
+
+def _figure(name: str, family: str, part: str) -> float:
+    read = vr.card_readout(test_card(name), LIMITED)
+    assert not read.errors, read.errors
+    return sum(
+        figure.value
+        for one in read.families
+        for figure in one.figures
+        if one.family == family and figure.part == part
+    )
+
+
+def test_the_two_way_symbols_file_is_the_counted_one() -> None:
+    # invariant: the pinned digest of the counted file, its shares one whole
+    raw = resources.files("mtg_utils.data").joinpath("two_way_hybrid.json").read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == (
+        "3d33be6ab0a7a9e353a8d4b552814bbd4968476a0d3bb67e28042b67a7048d1e"
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "part", "low", "high"),
+    [
+        # a 4/4 at three mana on .63 of its casts, four on .32, five on .05:
+        # .63 x 10.28 + .32 x 8.61 + .05 x 7.3 = 9.6 (at six mana 5.63)
+        ("Temur Tawnyback", "creature body", "yours", 8.6, 10.5),
+        # .7 of the .91 Clues its first line makes are cracked: .64 Soldiers
+        ("Ulvenwald Mysteries", "tokens", "yours", 0.58, 0.72),
+        # three cards for the one Clue it brings: 3 x .74 cast x .70 = 1.6
+        ("Fleeting Memories", "mill", "theirs", 1.45, 1.8),
+        # an opponent's artifact given up: 2 life x about .05 a round x 2 rounds
+        ("Vengeful Tracker", "life", "theirs", 0.12, 0.28),
+        # aimed at your own permanent it draws at every cast: .78 x .95
+        ("Boomerang Basics", "card draw", "yours", 0.67, 0.82),
+        # one of each: three tokens on .67 of its copies
+        ("A Killer Among Us", "tokens", "yours", 1.8, 2.2),
+        # two 3/3s where one stood: twice .225
+        ("Polukranos Reborn", "tokens", "turned over: yours", 0.4, 0.5),
+        # the bite spell's reading, as Rocky Rebuke's: .69
+        ("Monstrous Emergence", "removal", "theirs", 0.62, 0.76),
+        # a card for each of the .7 to .8 uses
+        ("Olivia's Dragoon", "card draw", "yours: cards given up", 0.65, 0.9),
+        # two cards for each of its .175 returns
+        ("Haunted Dead", "card draw", "yours: cards given up", 0.3, 0.38),
+        # 8 among three of the X it is paid with, or 4 to each of two:
+        # .66 cast x 2 x about .7
+        ("Meteor Swarm", "removal", "theirs", 0.85, 1.05),
+    ],
+)
+def test_the_mended_shapes(
+    name: str, family: str, part: str, low: float, high: float
+) -> None:
+    got = _figure(name, family, part)
+    assert low <= got <= high, got
+
+
+def test_its_mana_value_stays_what_the_symbols_say() -> None:
+    # CR 202.3f: the largest component; only what its casts pay is less
+    card = test_card("Temur Tawnyback")
+    arrival = as_cast(card, LIMITED).arrival
+    assert card["cmc"] == 6
+    assert dict(arrival.asks(6, 5)) == pytest.approx({3: 0.63, 4: 0.32, 5: 0.05})
+    # one colour alone: one mana a symbol
+    alone = as_cast(test_card("Wildgrowth Archaic"), LIMITED).arrival
+    assert dict(alone.asks(4, 5)) == {2: 1.0}
+
+
+def test_an_event_nothing_feeds_keeps_the_one_rate() -> None:
+    # it makes no Clue: nothing of its own to count
+    assert fed.rate(test_card("Graf Mole"), "gave:Clue", LIMITED) is None
+    assert fed.rate(test_card("Ulvenwald Mysteries"), "gave:Clue", LIMITED) is not None
+
+
+def test_the_two_ways_to_aim_are_options() -> None:
+    card = test_card("Boomerang Basics")
+    aimed = {
+        o.option for o in choices.card_options(card) if o.choice.endswith("|target")
+    }
+    assert aimed == {0, 1}
+    by = {
+        read.option.option: {one.family for one in read.families}
+        for read in vr.option_readouts(card, LIMITED)
+        if read.option is not None
+    }
+    assert by[0] == {"removal"}
+    assert by[1] == {"card draw"}
+
+
+def test_tokens_under_different_conditions_do_not_add() -> None:
+    # the second asks the city's blessing too: the better of the two, not their sum
+    # (a 1/1 first striker's Cat on the rounds you gain life: 7.9 points, 15.8 if both)
+    assert 6 < token_bodies(test_card("Ocelot Pride"), LIMITED).body < 10
+
+
+def test_a_split_reaches_no_further_than_the_damage() -> None:
+    # 2 among two: one creature of toughness 2 or two of toughness 1, below 4 among two
+    small = impact(test_card("Twin Bolt"), LIMITED, "theirs")
+    assert small < impact(test_card("Meteor Swarm"), LIMITED, "theirs")
+
+
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [("Rooftop Nuisance", "CopySpell"), ("Spring-Loaded Sawblades", "put into play")],
+)
+def test_nothing_is_learned_of_what_a_number_holds(name: str, kind: str) -> None:
+    lines = [line.kind for line in learned_lines(test_card(name), LIMITED)]
+    assert kind not in lines
+    assert lines

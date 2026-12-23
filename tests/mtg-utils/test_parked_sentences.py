@@ -366,7 +366,8 @@ def test_an_upgrade_never_reads_under_the_spell_it_replaces(board):
     away (0.455 before the floor)."""
     plain = _removed("Lightning Strike", board)
     assert plain > 0.4
-    assert _removed("Dragon's Fire", board) == pytest.approx(plain)
+    # the Dragon's power read as a bite spell's damage (shapes-2): a little above
+    assert plain <= _removed("Dragon's Fire", board) < 1.05 * plain
 
 
 def test_an_upgrade_reads_between_its_two_arms():

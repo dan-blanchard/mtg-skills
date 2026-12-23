@@ -2612,7 +2612,7 @@ def _link(
     if route in ("damage", "shrink") and amount is None and not counted and not floor:
         if _power_of_yours(node, reach):
             # as Nibelheim Aflame's, whose creature phase names another way
-            counted = "power:yours"
+            counted = POWER_YOURS
         elif reach == "one" and granted is not None and _its_own_power(node):
             # "enchanted creature has '{T}: This creature deals damage equal to its
             # power ...'" (Burning Anger): the bearer's, a creature's mean power
@@ -2914,6 +2914,20 @@ def _bites(tag: str, node: object) -> bool:
         and getattr(node, "damage_source", None) == "Target"
         and tag_of(getattr(node, "target", None)) != "ParentTarget"
     )
+
+
+def _as_a_bite(link: DeathLink) -> DeathLink:
+    """A spell that deals one creature damage equal to the power of a creature of yours,
+    whichever words name it ("the creature you chose or the card you revealed", "that
+    card's power", "the greatest power among creatures you control"), is the bite spell
+    whose creature deals it: measured as one, no count of its own."""
+    bites = (
+        (link.route, link.reach, link.delivery) == ("damage", "one", "spell")
+        and link.counts == POWER_YOURS
+        and link.targets == 1
+        and not (link.branch or link.conditional)
+    )
+    return replace(link, bite=True, counts="") if bites else link
 
 
 def _asks_colourless(tree: ConceptTree, unit: AbilityUnit) -> bool:
@@ -3245,6 +3259,8 @@ def _target_check(root: object, node: object) -> object | None:
     return own if own is not None else delayed_object_check(root, node)
 
 
+#: Damage counted by the greatest power among your creatures.
+POWER_YOURS = "power:yours"
 #: The counts an amount can be that the board reads: the X its player picks.
 _READ_COUNTS = frozenset({"Variable", "CostXPaid"})
 
@@ -3303,9 +3319,7 @@ def _amount_count(
             # Manticore): a creature's mean power (``Board.power_at_most``;
             # the fifth and sixth reviews)
             return (
-                "power:mean"
-                if _gives_up_a_creature(unit, root, node)
-                else "power:yours"
+                "power:mean" if _gives_up_a_creature(unit, root, node) else POWER_YOURS
             )
         if kind == "Toughness" and scope in ("CostPaidObject", "Demonstrative"):
             # a sacrificed creature's toughness (Tip the Scales): a
@@ -8374,7 +8388,7 @@ def death_links(
         # goes with its removal, as a conditional link does
         unit_links = [
             replace(
-                link,
+                _as_a_bite(link),
                 repeatable=link.repeatable
                 and not goes_once_with_its_card(
                     tree, unit, source, tied=link.conditional or link.whose == "self"

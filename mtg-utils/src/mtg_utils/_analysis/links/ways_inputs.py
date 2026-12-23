@@ -23,6 +23,14 @@ def table() -> Mapping[str, Any]:
 
 
 @cache
+def two_way() -> Mapping[str, Mapping[str, float]]:
+    """By how many {2/C} symbols a cost has, the shares of its casts that paid so much
+    less than two mana a symbol (``data/two_way_hybrid.json``)."""
+    path = resources.files("mtg_utils.data").joinpath("two_way_hybrid.json")
+    return json.loads(path.read_text(encoding="utf-8"))["mana_off"]
+
+
+@cache
 def _given_file() -> Mapping[str, Any]:
     path = resources.files("mtg_utils.data").joinpath("ways_given.json")
     return json.loads(path.read_text(encoding="utf-8"))

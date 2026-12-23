@@ -83,7 +83,7 @@ from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import cost_impact as ci
-from mtg_utils._analysis.links import energy, having
+from mtg_utils._analysis.links import energy, fed, having
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows
@@ -1727,6 +1727,7 @@ def _by_rule(
             marks.append(EACH_STEP)
         turns = turn_weights(printed_value(card), board, stays_as(card))
         worth = {u: _turn_worth(unit, card, board, u, _ONCE) for u, _w in turns}
+        fed_at = fed.of(link, card, board)
 
         def uses_on(came: int, u: int) -> tuple[float, float]:
             """The uses of own turn ``u`` and of the opponent's after it: a step's one;
@@ -1736,6 +1737,8 @@ def _by_rule(
                 return energy.uses_on(link.energy, u - came), 0.0
             if rule == STEP:
                 return 1.0, 0.0
+            if fed_at is not None:
+                return (fed_at(u) if u > came else 0.0), 0.0
             own, after = bi.event_uses(link, board, u, stacks=_pt(unit))
             return (own if u > came else 0.0), after
 

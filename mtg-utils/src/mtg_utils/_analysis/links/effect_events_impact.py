@@ -39,7 +39,7 @@ import math
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
-from mtg_utils._analysis.links import having, how_many, token_counts
+from mtg_utils._analysis.links import fed, having, how_many, token_counts
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.answers import NO_CONDITION
 from mtg_utils._analysis.links.boost_impact import holding
@@ -243,7 +243,10 @@ def _held_chance(
 def _later_event(card: dict, link: EffectEventLink) -> Callable[[int], float] | None:
     """How often a round brings the second of an event in a turn the link's trigger
     waits for ("whenever you draw your second card each turn"), where a file counts it
-    (``token_counts.later_event``, the token makers' own read)."""
+    (``token_counts.later_event``, the token makers' own read); what the card's own
+    lines feed is read in the uses themselves (``fed.on``)."""
+    if link.later_event.startswith(fed.GAVE):
+        return None
     return token_counts.second_in_a_turn(
         card, link.later_event, theirs=link.anyones_event
     )

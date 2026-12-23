@@ -46,6 +46,7 @@ from mtg_utils._analysis.links import legacy, terms
 from mtg_utils._analysis.links.choices import (
     Option,
     additional_cost,
+    aimed_at_yours,
     option_of,
     spell_modes,
 )
@@ -1668,6 +1669,8 @@ def _base(
         if record_at is None
         else (record_at[0], record_at[0].node, record_at[1])
     )
+    aimed = option_of(read.tree, unit, node=node) if unit is not None else None
+    chosen = {"conditional": False, "option": aimed} if aimed_at_yours(aimed) else {}
     return {
         "card": read.tree.name,
         "route": route,
@@ -1701,6 +1704,7 @@ def _base(
         "branch": step.branch,
         "threshold": _the_one_threshold(read, node),
         **_off_the_top(read, node, route),
+        **chosen,
     }
 
 
@@ -4194,11 +4198,17 @@ def _unit_links(
             out = replace(out, their_board_empty=True, avoided="")
         yield out
     if (
-        way.delivery == "spell"
+        way.delivery in ("spell", "activated")
         and cost_discards
         and read.steps
         and all(
             count_amount(getattr(paid.leaf, "count", None))[1] == "fixed"
+            for paid in controller_paid_cost_leaves(unit)
+            if tag_of(paid.leaf) == "Discard"
+        )
+        # another card of its own name (grandeur) is hardly ever there to give
+        and not any(
+            "Named" in filter_predicates(getattr(paid.leaf, "filter", None))
             for paid in controller_paid_cost_leaves(unit)
             if tag_of(paid.leaf) == "Discard"
         )
@@ -4239,9 +4249,10 @@ def _where_none_was_discarded(
 def _price_in_cards(
     read: _Read, amount: int, facts: dict[str, Any], *, random: bool
 ) -> DrawLink:
-    """The cards of your hand a spell's additional cost discards (CR 601.2b, 701.9a)
-    where no gain of the spell carries them ("As an additional cost to cast this spell,
-    discard a card", on a removal spell): your cards given up at every cast."""
+    """The cards of your hand a spell's additional cost (CR 601.2b, 701.9a) or an
+    ability's cost (CR 602.1a) discards where no gain of it carries them ("As an
+    additional cost to cast this spell, discard a card", on a removal spell; "Discard a
+    card: This creature gains flying"): your cards given up at every cast or use."""
     # no instruction of its own: its record facts are the spell's first instruction's
     step = read.steps[0]
     node = step.node

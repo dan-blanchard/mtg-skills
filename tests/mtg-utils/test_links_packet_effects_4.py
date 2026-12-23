@@ -43,8 +43,9 @@ def _figure(name, family, part):
             "Persuasive Interrogators",
             "effect_events",
             "GivePlayerCounter: theirs",
-            0.535,
-            0.655,
+            # the one Clue it brings: .67 cast x .70 cracked x .9 (shapes-2)
+            0.37,
+            0.46,
         ),
         # a copy each of its own turns out: 1.17 at 4 mana, 1.48 at 3; at combat its
         # first turn too (1.93)

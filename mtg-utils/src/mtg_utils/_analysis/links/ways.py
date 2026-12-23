@@ -19,7 +19,9 @@ What counts (:func:`link_cut`), read off the cost links' facts and never the tex
   mana" alone; improvise (CR 702.126a): your artifacts that are no lands, generic alone;
 - affinity (CR 702.41a: "This spell costs {1} less to cast for each [text] you control")
   for artifacts or creatures, and a printed "costs {1} less for each ..." whose count a
-  board carries (``CostLink.board_count``): generic alone (CR 118.7a).
+  board carries (``CostLink.board_count``): generic alone (CR 118.7a);
+- a {2/C} symbol (CR 107.4e): the mana its casts were counted to pay
+  (``data/two_way_hybrid.json``); its mana value stays two a symbol (CR 202.3f).
 
 On limited the counts are ``data/ways_to_cast.json``'s; elsewhere your creatures are the
 board's own spread, artifacts its own mean with limited's spread at the turn of the same
@@ -32,6 +34,7 @@ from __future__ import annotations
 
 import functools
 import math
+import re
 from dataclasses import dataclass, replace
 from itertools import combinations, pairwise
 from typing import TYPE_CHECKING, NamedTuple
@@ -58,6 +61,7 @@ from mtg_utils._analysis.links.ways_inputs import (
     emerge_given,
     given,
     table,
+    two_way,
 )
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.core import tag_of
@@ -99,6 +103,9 @@ NONLAND_ARTIFACTS = "artifacts_nonland"
 #: counted twice (reads high).
 HELPERS = "creatures and artifacts"
 SPELLS = "graveyard_instants_sorceries"
+#: The {2/C} symbols of the card's own cost, each paid with one mana or two.
+TWO_WAY = "two-way symbols"
+_TWO_WAY_SYMBOL = re.compile(r"\{2/([WUBRG])\}")
 _LANDS = "lands"
 #: Every creature on the battlefield (Blasphemous Act), yours and each opponent's.
 EVERY_CREATURE = "every creature"
@@ -206,9 +213,19 @@ def link_cut(link: CostLink) -> Cut | None:
     return Cut(count, link.amount) if count else None
 
 
+def _two_way_symbols(card: dict) -> list[str]:
+    """The colours of the {2/C} symbols in the card's own cost (CR 107.4e: each paid
+    with one mana of its colour or with two of any)."""
+    from mtg_utils._analysis.links.cast_turn import printed_cost
+
+    return _TWO_WAY_SYMBOL.findall(printed_cost(card))
+
+
 def card_cuts(card: dict) -> tuple[Cut, ...]:
     """The cuts by a count on ``card``'s own cost."""
-    found = (link_cut(link) for link in card_cost_links(card))
+    found = [link_cut(link) for link in card_cost_links(card)]
+    if _two_way_symbols(card):
+        found.append(Cut(TWO_WAY, 1))
     return tuple(cut for cut in found if cut is not None)
 
 
@@ -270,6 +287,16 @@ def _creatures(side: str, board: Board, turn: int) -> Spread:
     return board.spread(side, turn - 1) if turn > 1 else ((0, 1.0),)
 
 
+def _two_way_off(symbols: Sequence[str]) -> Spread:
+    """The mana {2/C} ``symbols`` are paid with below two each: as counted for as many
+    of different colours, all of it where one colour is all they ask (stated, HIGH: a
+    deck of that colour)."""
+    if len(set(symbols)) == 1:
+        return ((len(symbols), 1.0),)
+    counted = two_way().get(str(len(symbols))) or {}
+    return tuple((int(n), share) for n, share in counted.items()) or ((0, 1.0),)
+
+
 def count_spread(count: str, board: Board, turn: int, card: dict) -> Spread:
     """The chances of each number of ``count`` as own turn ``turn`` starts."""
     from mtg_utils._analysis.links.cost_impact import own_count
@@ -279,6 +306,8 @@ def count_spread(count: str, board: Board, turn: int, card: dict) -> Spread:
         for _ in range(board.players("theirs")):
             found = both(found, _creatures("theirs", board, turn))
         return found
+    if count == TWO_WAY:
+        return _two_way_off(_two_way_symbols(card))
     if count.startswith(TOTAL):
         return _summed(count.removeprefix(TOTAL), board, turn, card)
     if count == HELPERS:

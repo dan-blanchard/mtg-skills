@@ -30,7 +30,8 @@ from mtg_utils.testkit import test_card
         # 4 damage x .09 of their casts on your turn x 1.48 turns out x .95 (G709.3)
         ("Scytheclaw Raptor", 0.51),
         # 2 damage once (.87) x .95
-        ("Vengeful Tracker", 1.65),
+        # an opponent's artifact given up at its counted rate, .5 no more (shapes-2)
+        ("Vengeful Tracker", 0.204),
     ],
 )
 def test_whose_life_it_is(name: str, theirs: float) -> None:

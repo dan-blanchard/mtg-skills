@@ -381,6 +381,63 @@ def _target_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
                 )
 
 
+#: The choice of whose permanent a target is, where a rider asks that it was yours:
+#: ``<face>|<unit>|target``, 0 an opponent's, 1 yours.
+_WHOSE = "target"
+
+
+def _asks_yours(condition: object) -> bool:
+    """Whether all a condition asks is that the chosen permanent is (was) yours."""
+    if tag_of(condition) == "And":
+        parts = list_field(condition, "conditions")
+    else:
+        parts = [condition]
+    asked = [part for part in parts if tag_of(part) != "HasObjectTarget"]
+    filt = getattr(asked[0], "filter", None) if len(asked) == 1 else None
+    return (
+        tag_of(asked[0] if asked else None) == "TargetMatchesFilter"
+        and getattr(filt, "controller", None) == "You"
+        and not list_field(filt, "properties")
+    )
+
+
+def _whose_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
+    """ "Return target permanent to its owner's hand. If you controlled that permanent,
+    draw a card": one use takes an opponent's permanent, or one of yours and what the
+    rider gives. The two exclude each other: the instructions that aim at a permanent
+    whoever's it is are the first option, what the rider gives the second."""
+    for index, unit in enumerate(tree.units):
+        nodes = list(iter_typed_nodes(unit.node))
+        riders = {
+            id(getattr(node, "effect", None))
+            for node in nodes
+            if getattr(node, "effect", None) is not None
+            and _asks_yours(getattr(node, "condition", None))
+        }
+        if not riders:
+            continue
+        choice = f"{tree.name}|{index}|{_WHOSE}"
+        for concept in unit.effects:
+            target = getattr(concept.node, "target", None)
+            if id(concept.node) in riders:
+                yield id(concept.node), Option(choice, 1, 1, 2)
+            elif (
+                tag_of(target) == "Typed"
+                and getattr(target, "controller", None) is None
+            ) or tag_of(target) == "ParentTarget":
+                yield id(concept.node), Option(choice, 0, 1, 2)
+
+
+def aimed_at_yours(option: object) -> bool:
+    """Whether what a link does asks its target to be yours (:func:`_whose_options`):
+    the choice of the target, no condition."""
+    return (
+        isinstance(option, Option)
+        and option.choice.endswith(f"|{_WHOSE}")
+        and option.option == 1
+    )
+
+
 def _options(tree: ConceptTree) -> dict[object, Option]:
     """Every option of one face, keyed by its unit, its unit and mode, its nodes. Walked
     once a tree (``reads.memo_on``)."""
@@ -388,6 +445,7 @@ def _options(tree: ConceptTree) -> dict[object, Option]:
         tree,
         "_xw_options",
         lambda t: {
+            **dict(_whose_options(t)),
             **dict(_cast_options(t)),
             **dict(_hand_options(t)),
             **dict(_ability_options(t)),

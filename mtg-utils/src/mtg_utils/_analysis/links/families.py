@@ -2323,6 +2323,8 @@ FAMILIES: tuple[Family, ...] = (
         label="card draw",
         built=lambda card, _side: di.card_draw_links(card),
         counted=lambda card, _side: di.family_links(card),
+        # what an ability's own cost discards is its price, no reading of its line
+        role=lambda link: "cost" if di.is_price(link) else "effect",
         value=_draw_value,
         parts=_draw_parts,
         why=_draw_why,
@@ -4044,6 +4046,24 @@ def _read_way(
     return figures
 
 
+def _held_by_a_number(card: dict, units: list[dict]) -> list[dict]:
+    """``units`` with nothing left to learn of what another number of the card holds:
+    casualty's copy, in the paid way's own figures (``ways.other_payment``), and a
+    craft's return as a creature, which is the turned body (``back_face``: its counted
+    chance, the material it asks with it)."""
+    price = other_payment(card)
+    turned = bf.turning(card)
+    held = {_COPY} if price is not None and price.copies else set()
+    if turned is not None and turned.kind == bf.CRAFT:
+        held.add("ChangeZone")
+    for unit in units if held else ():
+        crafts = "ExileMaterials" in unit["deep"]
+        for link in unit["links"]:
+            if link.get("verb") in held and (link["verb"] == _COPY or crafts):
+                link |= {"worth": True, "learned": []}
+    return units
+
+
 #: phase's effect of a spell's copy.
 _COPY = "CopySpell"
 #: The unit of what a way gives up, by phase's cost type. A gift is none of yours
@@ -4397,7 +4417,7 @@ def card_row(
         ),
         "back_unread": bf.unread_back(card),
         "trees": face_trees,
-        "units": units,
+        "units": _held_by_a_number(card, units),
         "keywords": keywords,
         "unplaced": unplaced,
         "conditions_unplaced": unplaced_conditions,

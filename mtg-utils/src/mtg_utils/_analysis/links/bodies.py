@@ -11,7 +11,7 @@ the token count does not read yet back to none). Facts, never a verdict.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
@@ -298,6 +298,10 @@ class BodyLink:
     #: where it asks that the event's own player have the turn ("casts their second
     #: spell during their turn"), ``"other"`` for any other, ``""`` for none.
     on_turns: str = ""
+    #: The use's own mark where it makes tokens by several instructions that all happen
+    #: ("a Human, a Merfolk and a Goblin"): they add (``impact.ends_added``), "" for one
+    #: maker alone, an arm of an outcome or an option of a choice.
+    together: str = ""
     #: The one word the token count marks a link with, "a condition", where a
     #: condition or another player's decision gates the link, or it is an
     #: Equipment's trigger on its carrier (G51, G73)
@@ -715,7 +719,27 @@ def links_of(
                 **facts,
             )
             out.append((index, node, link))
-    return tuple(out)
+    return tuple(_made_together(out))
+
+
+def _made_together(
+    found: list[tuple[int, TypedMirrorNode, BodyLink]],
+) -> Iterator[tuple[int, TypedMirrorNode, BodyLink]]:
+    """``found`` with the links of one use that all happen (no arm of an outcome, no
+    option of a choice, the same condition on each) marked as made together
+    (:attr:`BodyLink.together`)."""
+
+    def use(index: int, link: BodyLink) -> tuple[object, ...]:
+        return (index, link.conditional, link.asks)
+
+    plain = [
+        use(index, link)
+        for index, _node, link in found
+        if not (link.branch or link.option)
+    ]
+    for index, node, link in found:
+        several = plain.count(use(index, link)) > 1 and not (link.branch or link.option)
+        yield index, node, replace(link, together=str(index)) if several else link
 
 
 def _asked_arms(

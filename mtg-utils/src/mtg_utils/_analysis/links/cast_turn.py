@@ -67,11 +67,16 @@ def _pips(cost: str) -> int:
     return colored_pips(cost)
 
 
-def card_pips(card: dict) -> int:
-    """The coloured symbols of the card's own printed cost (its front face's)."""
+def printed_cost(card: dict) -> str:
+    """The card's own printed mana cost (its front face's)."""
     faces = card.get("card_faces") or ()
     cost = card.get("mana_cost") or (faces[0].get("mana_cost") if faces else "")
-    return _pips(str(cost or "").split("//")[0])
+    return str(cost or "").split("//")[0]
+
+
+def card_pips(card: dict) -> int:
+    """The coloured symbols of the card's own printed cost (its front face's)."""
+    return _pips(printed_cost(card))
 
 
 def _kicker_value(card: dict) -> float | None:

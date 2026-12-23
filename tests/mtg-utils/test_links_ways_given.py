@@ -195,10 +195,10 @@ def test_a_card_with_no_such_payment_has_no_ways() -> None:
 
 
 def test_a_payment_never_takes_a_spell_below_its_plain_way() -> None:
-    # damage equal to a Dragon's power is no fixed amount: the plain 3 stands
-    assert _figures("Dragon's Fire", "leave")["theirs"] == pytest.approx(
-        _figures("Lightning Strike", "leave")["theirs"], abs=0.01
-    )
+    # the plain 3 stands, and on the casts that name a Dragon its power is a bite
+    # spell's damage (shapes-2): .651 to .663
+    plain = _figures("Lightning Strike", "leave")["theirs"]
+    assert plain <= _figures("Dragon's Fire", "leave")["theirs"] < 1.05 * plain
     assert ways.other_payment(test_card("Dragon's Fire")) is not None
 
 

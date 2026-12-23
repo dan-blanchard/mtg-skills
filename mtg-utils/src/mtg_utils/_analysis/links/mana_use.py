@@ -63,7 +63,7 @@ from typing import Any, NamedTuple, cast
 
 from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import cost_impact as ci
-from mtg_utils._analysis.links import having, how_many
+from mtg_utils._analysis.links import fed, having, how_many
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
@@ -1060,6 +1060,7 @@ def link_used(
     quick-pass row reads (``quick_pass``: decision 80) reads the lifted link's mana
     times the row's factor, its status quick pass; one-shot mana a permanent adds
     (row Q5.4) the ritual's reading (:func:`_as_a_ritual`)."""
+    link = fed.on(link, card, board)
     word = card_link_word(link, card)
     if word:
         if word in _BY_WORD:
