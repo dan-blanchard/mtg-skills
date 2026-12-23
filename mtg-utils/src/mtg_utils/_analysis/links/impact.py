@@ -4957,7 +4957,8 @@ def bodies(card: dict, board: Board) -> float:
     (:func:`upgrade_worths`), a group whose arm makes tokens with no counted
     link held (:func:`arms_held`), and the arms of a weighed outcome added
     (:func:`use_value`). The token count's own rule stays: the best of the
-    card's links, never a sum over its abilities. ``legacy.BODY`` turns back
+    card's links, never a sum over its abilities, but for the two ends of one trigger
+    (:func:`ends_added`). ``legacy.BODY`` turns back
     to none each fact the token count does not read yet."""
     from mtg_utils._analysis.links.opened import as_read
     from mtg_utils._analysis.links.ways import best_ways
@@ -4975,7 +4976,21 @@ def bodies(card: dict, board: Board) -> float:
         lambda body: body_worth(card, body, board),
         lambda body: body_readings(card, body, board),
     )
-    return use_value(read, board)
+    return use_value(ends_added(read), board)
+
+
+def ends_added[L: BodyLink](
+    scored: Sequence[tuple[float, L]],
+) -> list[tuple[float, L]]:
+    """``scored`` with the leaving arm of one trigger on the card's own entering and its
+    own leaving added to the entering one (``BodyLink.comes_and_goes``): one ability
+    that goes off twice, no second ability of the card."""
+    went = sum(got for got, link in scored if link.comes_and_goes and link.own_death)
+    return [
+        (got + went if link.comes_and_goes else got, link)
+        for got, link in scored
+        if not (link.comes_and_goes and link.own_death)
+    ]
 
 
 def body_chance(body: BodyLink, board: Board) -> float:
@@ -5022,6 +5037,7 @@ def body_worth(
     )
 
     body = once_if_uncounted(card, body, board) if held else body
+    board = as_it_ends(card, body, board)
     number = number_on(card, body, board)
     if number is not None:
         each = price or (lambda _turn: 1.0)

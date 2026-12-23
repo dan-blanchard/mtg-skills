@@ -26,7 +26,7 @@ def test_a_card_taken_from_the_milled_ones_is_answered_by_the_draw():
 
 
 def test_a_found_card_put_into_a_hand_beside_the_battlefield_is_silent():
-    assert _silent(test_card("Archdruid's Charm")) == {"ChangeZone/Hand"}
+    assert _silent(test_card("Ripples of Undeath")) == {"ChangeZone/Hand"}
 
 
 def test_an_untap_beside_a_counted_boost_is_answered():
@@ -35,7 +35,7 @@ def test_an_untap_beside_a_counted_boost_is_answered():
 
 # invariant: true on the base on purpose, the slice must not break it
 def test_an_effect_silent_beside_a_counted_one_opens_the_card():
-    row = card_row(test_card("Archdruid's Charm"), LIMITED)
+    row = card_row(test_card("Ripples of Undeath"), LIMITED)
     got = ac.classify(row)
     assert ac.card_class(got) == "partly"
     heard = [ac.replace(a, silent=()) for a in got]
@@ -45,7 +45,7 @@ def test_an_effect_silent_beside_a_counted_one_opens_the_card():
 # invariant: true on the base on purpose, the slice must not break it
 def test_the_readout_says_it_in_plain_words():
     why = {
-        n.why for n in card_readout(test_card("Archdruid's Charm"), LIMITED).not_read
+        n.why for n in card_readout(test_card("Ripples of Undeath"), LIMITED).not_read
     }
     assert "silent: a card put into a hand" in why
 
@@ -133,8 +133,11 @@ def test_counters_their_own_line_tallies_are_spent():
     assert "PutCounter/own" not in _silent(test_card("Assemble the Legion"))
 
 
-def test_a_card_taken_from_an_opponents_hand_does_not_answer_for_its_cast():
-    assert "GrantCastingPermission" in _silent(test_card("Cruelclaw's Heist"))
+def test_a_play_permission_is_answered_by_its_own_link_alone():
+    # the card taken from their hand has a play link of its own since packet-cards-1; a
+    # hand exiled and drawn again has the draw's alone
+    assert "GrantCastingPermission" not in _silent(test_card("Cruelclaw's Heist"))
+    assert "GrantCastingPermission" in _silent(test_card("Hex Magic"))
 
 
 def test_a_rider_the_tap_link_keeps_down_is_read():

@@ -96,11 +96,12 @@ def test_a_narrow_kind_is_seldom_found(
     assert low < di.cards_gained(test_card(name), board) < high
 
 
-def test_a_search_for_a_kind_no_file_holds_is_unsized() -> None:
+def test_a_search_for_a_kind_no_file_holds_reads_at_the_condition_value() -> None:
+    # row R2D.G4: sized since 2026-12-23 (its cast share x .95 x .7)
     card = test_card("Fang-Druid Summoner")
     (link,) = card_draw_links(card)
-    assert di.milled_word(link) == di.SOUGHT_KIND
-    assert di.cards_gained(card, LIMITED) == 0
+    assert di.milled_word(link) == ""
+    assert 0.47 < di.cards_gained(card, LIMITED) < 0.58
 
 
 def test_up_to_two_creatures_are_two() -> None:

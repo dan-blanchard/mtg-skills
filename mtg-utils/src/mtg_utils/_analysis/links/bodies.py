@@ -41,6 +41,7 @@ from mtg_utils._analysis.links.deaths import (
     waits_for_its_carrier,
     x_needed_of,
 )
+from mtg_utils._analysis.links.draws import both_ends
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.supplies import add_spends, fewer_uses
 from mtg_utils._analysis.links.token_counts import (
@@ -184,11 +185,16 @@ class BodyLink:
     #: A trigger on the card's own leaving (``deaths.event_facts``' ``own_death``):
     #: its tokens come on the turn the card leaves, in the games it does
     #: (``impact.on_its_leaving``, ``impact.leave_turns``), as every other family
-    #: reads one.
+    #: reads one; the leaving arm of a trigger on both ends too
+    #: (:attr:`comes_and_goes`).
     own_death: bool = False
     #: Its trigger waits for the card to attack WHILE SADDLED (CR 702.171b), on the
     #: counted share of a Mount's attacks (``token_counts.saddled_share``).
     saddled: bool = False
+    #: One arm of such a trigger ("When this artifact enters and when you sacrifice
+    #: it", Carrot Cake; ``draws.both_ends``): one permanent does both, so the token
+    #: count adds the two (``impact.ends_added``).
+    comes_and_goes: bool = False
     #: What the instruction that makes the tokens is subject to, the terms
     #: record's at its key (:func:`_record_facts`), each as the other families
     #: carry it: a condition gates it, every one the controller's own, one the
@@ -526,6 +532,7 @@ def links_of(
     names in one face: the token count's (:func:`token_makers`), or another reading's
     of the same facts (``token_bodies``)."""
     out: list[tuple[int, TypedMirrorNode, BodyLink]] = []
+    both = both_ends(tree)
     for index, unit in enumerate(tree.units):
         delivery = unit_delivery(unit, tree)
         paid = ability_cost(tree, unit) if delivery == "activated" else AbilityCost()
@@ -616,9 +623,11 @@ def links_of(
                     else str(event.get("use_kind", ""))
                 ),
                 graveyard=bool(event.get("graveyard", False)),
-                own_death=bool(event.get("own_death", False)),
+                own_death=bool(event.get("own_death", False))
+                or (index in both and delivery != "triggered:enters"),
                 saddled="IsSaddled"
                 in filter_predicates(getattr(unit.node, "valid_card", None)),
+                comes_and_goes=index in both,
                 chapter=cast("int", event.get("chapter", 0)),
                 count_asks=count_asks,
                 read_ahead="ReadAhead" in tree.card_keywords,

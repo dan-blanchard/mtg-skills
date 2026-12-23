@@ -51,6 +51,22 @@ def played(where: Callable[[frozenset[str], int], bool]) -> float:
     )
 
 
+@cache
+def _land_share() -> float:
+    path = resources.files("mtg_utils.data").joinpath("general_inputs.json")
+    inputs = json.loads(path.read_text(encoding="utf-8"))
+    return float(inputs["entries"]["stated"]["hand_land_share"]["value"])
+
+
+def off_the_top(types: tuple[str, ...]) -> float:
+    """The chance that a card looked at off a library is of one of ``types`` ("If it's
+    a land card"): a deck's land share, and its nonland cards' by :func:`played`."""
+    wanted = frozenset(types)
+    land = _land_share()
+    spells = (1 - land) * played(lambda kinds, _value: bool(kinds & wanted))
+    return spells + (land if LAND in wanted else 0.0)
+
+
 def mean_value(where: Callable[[frozenset[str], int], bool]) -> float:
     """The mean mana value of the nonland cards ``where`` takes (:func:`played`), 0 for
     none."""

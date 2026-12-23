@@ -53,7 +53,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
-from mtg_utils._analysis.links import quick_pass
+from mtg_utils._analysis.links import how_many, quick_pass
 from mtg_utils._analysis.links.body_presence import buried
 from mtg_utils._analysis.links.cost_impact import own_count
 from mtg_utils._analysis.links.creature_body import GRAVE
@@ -195,6 +195,9 @@ def _amount(link: MillLink, card: dict, board: Board, turn: int) -> float:
         many = buried(THEIRS_ALL, board, turn) / board.opponents
     elif link.counts.startswith(GRAVE):
         many = buried(link.counts, board, turn)
+    elif link.counts.startswith(how_many.NEW):
+        spread = how_many.levels(link.counts, board, turn, out=False, itself=False)
+        many = sum(n * share for n, share in spread)
     else:
         many = own_count(link.counts, board, turn, card)
     return many * quick_pass.factor(row)

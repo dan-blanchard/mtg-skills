@@ -292,9 +292,10 @@ def test_a_repeating_reanimations_mana_value_bound_is_unsized():
         BOUND_CAP_UNREAD
     ]
     for board in (LIMITED, COMMANDER):
+        # "a permanent card" has a type now, so row S3.1 reads one creature card of the
+        # bound, as it did for a creature card
         got = arrivals(card, board)
-        assert got.events() == Events()
-        assert BOUND_CAP_UNREAD in {w for w, _unit in got.left}
+        assert got.yours_creature.status == "quick pass"
     assert arrivals(test_card("Feed the Bog"), COMMANDER).yours_creature.value > 0
 
 
@@ -376,17 +377,15 @@ def test_any_graveyard_pools_yours_and_each_opponents():
         "Chorale of the Void",
     ],
 )
-def test_a_graveyard_whose_owner_is_unread_is_unsized(name):
-    """G205: "that player's", "defending player's" and a chosen card's "your"
-    graveyard were read as any graveyard; the fix that reads the owner moved
-    the commanders' need lists (a scored slice of its own), so until then the
-    link is 0 with its word, never every graveyard pooled."""
-    card = test_card(name)
-    assert OWNER_UNREAD in {link_word(lk) for lk in card_enter_links(card)}
-    for board in (LIMITED, COMMANDER):
-        got = arrivals(card, board)
-        assert got.events() == Events()
-        assert OWNER_UNREAD in {w for w, _unit in got.left}
+def test_a_graveyard_is_read_as_its_owners(name):
+    """G205's word is gone (2026-12-23): "that player's" and "defending player's"
+    graveyard are one opponent's, a chosen card's "your" graveyard yours, never every
+    graveyard pooled; no lane reads an enter link."""
+    whose = "yours" if name == "Spirit-Sister's Call" else "theirs"
+    assert whose in {lk.zone_whose for lk in card_enter_links(test_card(name))}
+    assert OWNER_UNREAD not in {
+        link_word(lk) for lk in card_enter_links(test_card(name))
+    }
 
 
 def _lifted(monkeypatch):

@@ -363,12 +363,10 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
             return _parts(card, cast("TokenBodyLink", link), board, held=held)[part]
 
         scored: list[tuple[float, BodyLink]] = [(read(link), link) for link in links]
-        return im.use_value(
-            im.upgrade_worths(
-                scored, read, lambda link: (read(link, held=False), None)
-            ),
-            board,
+        read_on = im.upgrade_worths(
+            scored, read, lambda link: (read(link, held=False), None)
         )
+        return im.use_value(im.ends_added(read_on), board)
 
     if not links:
         return TokenBodies()

@@ -86,6 +86,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     counter_threshold,
     drawing_players,
     effect_decided_by_another,
+    effect_owner_condition,
     effect_owner_player_scope,
     enters_tapped_itself,
     filter_controller,
@@ -119,6 +120,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     replacement_event_tag,
     replacement_token_owner_scope,
     replacement_token_specs,
+    revealed_card_types,
     root_target_filter,
     search_count,
     search_count_is_counted,
@@ -827,6 +829,11 @@ class ManaLink:
     #: Whether what it puts onto the battlefield enters tapped: the land, or
     #: the token made (a tapped Powerstone).
     tapped: bool = False
+    #: For a ``land``: whether it is put only if the card just looked at off a library
+    #: is one ("reveal the top card of your library. If it's a land card, put it onto
+    #: the battlefield": Coiling Oracle): the number reads a deck's share of lands in
+    #: place of a condition's value.
+    if_it_is_one: bool = False
     #: For a ``land``: whether it can find only a basic land (or a land of a
     #: basic land type).
     basic: bool = False
@@ -1918,6 +1925,8 @@ def _land_put(
     filt = getattr(node, "filter" if tag == "Dig" else "target", None)
     if tag_of(filt) == "TrackedSetFiltered":
         filt = getattr(filt, "filter", None)
+    if tag == "ChangeZone" and tag_of(filt) == "ParentTarget" and not searched:
+        return _looked_at_land(tree, unit, node, way, root=root)
     if set(filter_core_types(filt)) != {"Land"}:
         return None
     origin = "Library" if tag == "Dig" else getattr(node, "origin", None)
@@ -1942,6 +1951,44 @@ def _land_put(
         tapped=getattr(node, "enter_tapped", False) is True,
         basic="HasSupertype" in filter_predicates(filt),
     )
+
+
+#: The instructions that look at cards of a library and move none.
+_LOOKS: frozenset[str] = frozenset({"Dig", "RevealTop"})
+
+
+def _looked_at_land(
+    tree: ConceptTree,
+    unit: AbilityUnit,
+    node: TypedMirrorNode,
+    way: _Way,
+    *,
+    root: object,
+) -> ManaLink | None:
+    """The link of the card just looked at off a library, put onto the battlefield if
+    it is a land card (Coiling Oracle, Mobile Homestead: CR 305.4)."""
+    if revealed_card_types(effect_owner_condition(root, node)) != ("Land",):
+        return None
+    look = next((c.node for c in unit.effects if tag_of(c.node) in _LOOKS), None)
+    if look is None:
+        return None
+    whose, chosen = _player_whose(
+        tree, unit, unit.node, look, getattr(look, "player", None)
+    )
+    link = _land_link(
+        tree,
+        way,
+        rule=KINDS["land"],
+        whose="yours" if _enters_under_you(node) else whose,
+        chosen=chosen,
+        amount=1,
+        counted=False,
+        verb="ChangeZone",
+        from_zone="Library",
+        tapped=getattr(node, "enter_tapped", False) is True,
+        basic=False,
+    )
+    return replace(link, if_it_is_one=True)
 
 
 def _revealed_land(
@@ -3492,6 +3539,10 @@ def counted_share(link: ManaLink) -> terms.Share:
     return "you" if counts_as_yours(link) else "another"
 
 
+#: A condition on what the card just looked at is, as its leaf writes it.
+_REVEALED = "RevealedHasCardType"
+
+
 def _record_facts(
     tree: ConceptTree,
     unit: AbilityUnit,
@@ -3541,6 +3592,10 @@ def _record_facts(
             condition=_condition(unit, built.node),
             condition_reads=_condition_reads(unit, built.node),
             asks=boosts._unit_asks(unit, built.node),  # noqa: SLF001
+        )
+    if built.link.if_it_is_one and facts["condition"].startswith(_REVEALED):
+        facts.update(
+            conditional=False, own_condition=False, condition="", condition_reads=()
         )
     if built.decided_by is None:
         return facts

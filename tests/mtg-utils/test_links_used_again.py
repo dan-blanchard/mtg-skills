@@ -84,9 +84,9 @@ def test_a_counted_mill_reads_the_count_carried(name, side, low, high):
     assert getattr(got, f"{side}_status") == families.QUICK
 
 
-# invariant: Lessons in a graveyard are counted by no file
+# invariant: a life total is no "that many" (row CM.1 reads Lessons as ONE)
 def test_a_count_nobody_carries_stays_unsized():
-    got = cards_milled(test_card("Master Pakku"), LIMITED)
+    got = cards_milled(test_card("Space-Time Anomaly"), LIMITED)
     assert got.theirs == 0
     assert COUNTED_AMOUNT in {word for word, _side in got.left}
 
@@ -170,7 +170,7 @@ def test_an_uncounted_cast_from_the_graveyard_is_no_return(name):
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Magitek Infantry", arrivals_impact.NAMED_COPY),
+        ("Agency Outfitter", arrivals_impact.NAMED_COPY),
         ("Say Its Name", arrivals_impact.NAMED_COPY),
         ("Loxodon Smiter", arrivals_impact.ITS_DISCARD),
     ],

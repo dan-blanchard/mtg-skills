@@ -104,9 +104,11 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links import card_kinds as ck
+from mtg_utils._analysis.links import having
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.enters import OWNER_UNREAD as UNREAD_OWNER
-from mtg_utils._analysis.links.enters import EnterLink, card_enter_links
+from mtg_utils._analysis.links.enters import PERMANENT, EnterLink, card_enter_links
 from mtg_utils._analysis.links.graveyard_impact import _held
 from mtg_utils._analysis.links.impact import (
     Board,
@@ -176,6 +178,8 @@ NO_VIEW = "unsized: in no enters view"
 #: The narrowing the parser gives a card found by name.
 _NAMED = "Named"
 NAMED_COPY = "unsized: a card found by name (nobody counts whether a copy is left)"
+#: Row R2N.G4: another copy of the card itself, found by its name in your library.
+NAMED_ROW = "R2N.G4"
 ITS_DISCARD = "unsized: an opponent's discard of this card (nobody counts it)"
 #: "All" or "any number of" cards from any graveyard: every graveyard's cards,
 #: which the design's B2 gives no reading for (its count is one graveyard's).
@@ -1099,7 +1103,7 @@ def _uses_decline(link: EnterLink, word: str) -> str:
         return BATTLEFIELD_ARM
     if word not in (LIBRARY, HAND):
         return "" if link.types else UNTYPED_PUT
-    if _LAND in link.types:
+    if set(link.types) == {_LAND}:
         return LAND_PUT
     unread = _find_unread(link)
     if unread:
@@ -1181,8 +1185,25 @@ def _put(link: EnterLink, cards: float) -> Events:
     """``cards`` put under your control, a creature's or a noncreature's part
     by the link's own fact (:attr:`EnterLink.creature`)."""
     if link.creature:
-        return Events(yours_creature=cards)
+        body = _creature_part(link)
+        return Events(yours_creature=cards * body, yours_noncreature=cards * (1 - body))
     return Events(yours_noncreature=cards)
+
+
+def _creature_part(link: EnterLink) -> float:
+    """How much of a put is a creature's: all of it, but of "a permanent card" the
+    share of a deck's nonland permanent cards, under the put's mana value bound, that
+    are creatures (``data/card_kinds.json``)."""
+    if link.types != (PERMANENT,):
+        return 1.0
+    most = _bound(link)[0]
+
+    def share(kinds: frozenset[str]) -> float:
+        return ck.played(
+            lambda has, value: bool(has & kinds) and (most is None or value <= most)
+        )
+
+    return share(frozenset({_CREATURE})) / share(_NONCREATURE_TYPES | {_CREATURE})
 
 
 def _by_uses(
@@ -1198,6 +1219,8 @@ def _by_uses(
     share = chance(_as_life(plan.read), note=used.append)
     if row.get("factor"):
         share *= qp.factor(row)
+    if link.saddled:
+        share *= having.turn_counts()["saddled"]
     used.extend(plan.noted)
     cards = sum(count for _turn, count in plan.profile) * _per_use(link) * share
     marks = [EVENTS_ONLY]
@@ -1207,6 +1230,23 @@ def _by_uses(
         marks.append(ONCE)
     inputs = _chance_inputs(link, board, used)
     return LinkArrived(_put(link, cards), "", "", tuple(marks), inputs)
+
+
+def _another_copy(link: EnterLink, card: dict, board: Board) -> LinkArrived | None:
+    """Row R2N.G4: a put of another copy of the card itself from your library, by its
+    name: the link's uses as :func:`_by_uses` reads them, the first times the condition
+    value (is a copy left?) and each further one times it once more, for it asks for one
+    copy more. ``None`` for a zone beside the library or a price no use reads."""
+    row = qp.row(NAMED_ROW)
+    if link.from_zone != "library" or link.unpriced or link.zone_whose != _YOURS:
+        return None
+    got = _by_uses(link, card, board, row)
+    uses = sum(got.events)
+    value = board.conditional
+    whole = int(uses)
+    there = sum(value ** (n + 1) for n in range(whole))
+    there += (uses - whole) * value ** (whole + 1)
+    return got._replace(events=_put(link, there))
 
 
 def _opening_hand(link: EnterLink, board: Board) -> LinkArrived:
@@ -1297,6 +1337,9 @@ def quick_reading(link: EnterLink, card: dict, board: Board) -> LinkArrived | No
     PASS (:func:`_as_quick`); ``None`` where no row reads the word or the
     row's formula does not read this link (the word kept)."""
     word = link_word(link)
+    if word and link.own_name:
+        copy = _another_copy(link, card, board)
+        return _as_quick(copy, qp.row(NAMED_ROW)) if copy else None
     asked = _supply_word(link) if word == NOT_AT_ARRIVAL else word
     narrow = (
         asked.startswith(NARROWING_UNREAD)

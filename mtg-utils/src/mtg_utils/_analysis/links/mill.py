@@ -42,6 +42,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
+from mtg_utils._analysis.links import how_many
 from mtg_utils._analysis.links.boosts import (
     BoostLink,
     _count_key,
@@ -250,6 +251,14 @@ def _side(unit: AbilityUnit, node: TypedMirrorNode) -> tuple[str, bool]:
     them = mill_reaches_opponent(unit, node)
     reach = effect_player_reach(unit.node, node)
     one = reach not in _EVERY_OPPONENT
+    if (
+        tag_of(getattr(node, "target", None)) == "TriggeringPlayer"
+        and tag_of(getattr(unit.node, "valid_target", None)) == "Player"
+        and getattr(unit.node, "mode", None) == "LifeLost"
+    ):
+        # "Whenever a player loses life, that player mills that many cards" (The
+        # Master of Lake-town): you when it is you, an opponent when it is one
+        return "each", True
     if you and them:
         return ("each", False) if reach == "each" else ("target_player", True)
     if them:
@@ -294,6 +303,10 @@ THEIR_GRAVE = "grave:target:all"
 _ON_THE_BOARD = frozenset({"lands", "creatures"})
 
 
+#: The counts of :mod:`how_many` a mill reads: "that many", your hand, a power.
+_HOW_MANY = frozenset({how_many.SOME, how_many.HAND, how_many.POWER})
+
+
 def _counts_what(tree: ConceptTree, node: TypedMirrorNode) -> str:
     """What a counted mill counts, ``""`` where nothing carries it."""
     count = getattr(node, "count", None)
@@ -308,7 +321,14 @@ def _counts_what(tree: ConceptTree, node: TypedMirrorNode) -> str:
     if buried := _buried(qty):
         return buried
     key, times = _count_key(count)
-    return key if times == 1 and key in _ON_THE_BOARD else ""
+    if times == 1 and key in _ON_THE_BOARD:
+        return key
+    if (asked := how_many.key_of(qty)) in _HOW_MANY:
+        return asked
+    # "the number of Lesson cards in your graveyard": a kind no file counts there
+    named = tag == "ZoneCardCount" and getattr(qty, "scope", None) == "Controller"
+    zone = getattr(qty, "zone", None)
+    return how_many.SOME if named and zone == _GRAVEYARD else ""
 
 
 def _counts_itself(tree: ConceptTree, filt: object) -> bool:

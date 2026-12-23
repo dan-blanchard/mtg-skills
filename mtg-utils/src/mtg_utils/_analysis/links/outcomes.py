@@ -43,6 +43,8 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Sequence
 from typing import NamedTuple, Protocol
 
+from mtg_utils._analysis.links import card_kinds as ck
+
 #: A group's name: the terms record's key (``terms.TermsKey``, a named tuple
 #: of these: the face, the unit's origin and index, the field path).
 GroupKey = tuple[str, str, int, tuple[str | int, ...]]
@@ -98,6 +100,10 @@ class Branch(NamedTuple):
     #: For an ``instead``: what its condition asks the target to be, as narrowing
     #: tokens (``deaths._narrowing``), where it asks about the target.
     narrows: tuple[str, ...] = ()
+    #: For the ``rest`` of an ``otherwise``: the card types its condition asks of the
+    #: card just looked at off a library ("If it's a land card, ... Otherwise, put it
+    #: into your hand"), whose chance is a deck's own (:func:`arm_value`).
+    asks: tuple[str, ...] = ()
 
 
 def other_arm(one: Sequence[Branch], two: Sequence[Branch]) -> bool:
@@ -156,7 +162,10 @@ def arm_value(branch: Branch, value: float) -> float:
     on every use counted (:attr:`Branch.held`: a condition on the zone the
     card was cast from, which the cast counted, from the hand, meets always or
     never; an "if you don't" that is the controller's free choice of
-    outcome) 1 or 0."""
+    outcome) 1 or 0. One that asks what the card looked at is (:attr:`Branch.asks`)
+    has the share of a deck's cards that are."""
+    if branch.asks:
+        return ck.off_the_top(branch.asks)
     if branch.held is None:
         return value
     return 1.0 if branch.held else 0.0

@@ -56,6 +56,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import having
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.deaths import EXERTED, ability_key
@@ -827,6 +828,8 @@ def _lander_put(
 #: amendment "extra land plays: the land lead"): one play or put made once, as a
 #: spell resolves or as the card enters; and a static extra land play each turn.
 LEAD_ONCE = "once"
+#: Row R2M.G4: a land put only if the card looked at off a library is one.
+LOOKED_LAND_ROW = "R2M.G4"
 LEAD_STATIC = "static"
 
 
@@ -1393,6 +1396,8 @@ def _route_reads(
         # a second copy of the card to discard, as often as a game sees one
         copy = board.second_copy() if read.needs_copy else 1.0
         chance = 1.0
+        if link.if_it_is_one:
+            chance *= ck.off_the_top((ck.LAND,)) * qp.factor(qp.row(LOOKED_LAND_ROW))
         if read.conditional or read.opponent_pays:
             # a condition, or another player's decision, at the one value
             # (the owner's ruling "one value for every condition": "another

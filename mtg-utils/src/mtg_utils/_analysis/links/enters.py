@@ -73,6 +73,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
     bars_the_fight,
     combat_damage_hits_opponent,
+    effect_owner_condition,
     effect_owner_player_scope,
     effect_target_constraints,
     effect_targets,
@@ -82,7 +83,9 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_controller,
     filter_core_types,
     filter_named_zones,
+    filter_non_types,
     filter_owners,
+    filter_predicates,
     filter_subtypes,
     fixed_count,
     graveyard_recursion,
@@ -94,6 +97,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     or_arms,
     puts_under_your_control,
     recursion_card_types,
+    revealed_card_types,
     static_modes,
     tag_of,
     triggering_actor_side,
@@ -505,6 +509,12 @@ class EnterLink:
     #: equal to this creature's power" — Fiendish Panda, Alesha): the power printed on
     #: it (CR 208.1). ``None`` for every other bound (``narrowed`` says ``counted``).
     own_bound: int | None = None
+    #: Whether the card it finds is asked by this card's OWN name ("a card named
+    #: Magitek Infantry" on itself; CR 201.2a): another copy of the card.
+    own_name: bool = False
+    #: Whether its attack trigger asks that the Mount is saddled ("attacks while
+    #: saddled", CR 702.171b): the counted share of a Mount's attacks that are.
+    saddled: bool = False
     #: What ends its stay when the card that put it leaves the battlefield ("When
     #: this Aura leaves the battlefield, that creature's controller sacrifices
     #: it" — Animate Dead: ``Sacrifice``), ``""`` otherwise.
@@ -944,7 +954,13 @@ def _zone_whose(read: _Read, node: TypedMirrorNode, found: _Found) -> str:
     hit = graveyard_recursion(node, whoever=True)
     if hit is not None and hit.whose:
         if hit.whose == "any" and _owner_unread(read, hit.filter):
-            return OWNER_UNREAD
+            # a chosen card "in your graveyard" is yours; "that player's" and
+            # "defending player's" graveyard an opponent's (CR 506.2, 510.1b), as is
+            # one phase leaves unnamed on your combat damage: LOW for "a graveyard"
+            owned = set(filter_owners(hit.filter)) - {None}
+            if owned <= {"DefendingPlayer", "TriggeringPlayer", "ScopedPlayer"}:
+                return "theirs"
+            return "yours" if owned == {"You"} else OWNER_UNREAD
         return hit.whose
     if found.named_by == "trigger" and read.trigger is read.unit.node:
         # the card a trigger watched, by the shared read of the trigger's player
@@ -1178,6 +1194,10 @@ _NEXT_STEP = "AtNextPhase"
 _LEAVES_PLAY = "WhenLeavesPlay"
 
 
+#: The type of "a permanent card": any a permanent has (CR 110.4a).
+PERMANENT = "Permanent"
+
+
 def _types(read: _Read, node: TypedMirrorNode, found: _Found) -> tuple[str, ...]:
     if found.named_by == "self":
         return tuple(read.tree.card_types)
@@ -1185,7 +1205,25 @@ def _types(read: _Read, node: TypedMirrorNode, found: _Found) -> tuple[str, ...]
         types = filter_core_types(found.filt)
         return tuple(dict.fromkeys(t for t in types if t not in ("Card", "Permanent")))
     types = recursion_card_types(read.tree, node, found.filt, read.unit)
-    return tuple(dict.fromkeys(t for t in types if t not in ("Card", "Permanent")))
+    named = tuple(dict.fromkeys(t for t in types if t not in ("Card", "Permanent")))
+    if found.named_by == "found":
+        # "reveal the top card of your library. If it's a land card, put it ...", and
+        # of "a creature or land card" found, the land alone (Archdruid's Charm)
+        asked = revealed_card_types(effect_owner_condition(read.root, node))
+        if asked and (not named or set(asked) <= set(named)):
+            return asked
+        # "put all land cards revealed this way ..." (Zimone's Experiment)
+        own = getattr(node, "target", None)
+        if tag_of(own) == "TrackedSetFiltered":
+            kept = filter_core_types(getattr(own, "filter", None))
+            if kept:
+                return tuple(kept)
+    if named:
+        return named
+    # "a permanent card", with no type of its own that rules a creature out
+    whole = "Permanent" in list_field(found.filt, "type_filters")
+    out = {"Creature", "Land"} <= set(filter_non_types(found.filt))
+    return (PERMANENT,) if whole and not out else ()
 
 
 def _is_creature(read: _Read, node: TypedMirrorNode, found: _Found) -> bool:
@@ -1223,6 +1261,22 @@ def _own_bound(read: _Read, found: _Found) -> int | None:
             ):
                 return read.tree.power
     return None
+
+
+_SADDLED = "IsSaddled"
+
+
+def _own_name(read: _Read, found: _Found) -> bool:
+    """:attr:`EnterLink.own_name`: every arm of the filter names this card."""
+    arms = or_arms(found.filt)
+    return bool(arms) and all(
+        any(
+            tag_of(prop) == "Named"
+            and str(getattr(prop, "name", "")).casefold() == read.tree.name.casefold()
+            for prop in list_field(arm, "properties")
+        )
+        for arm in arms
+    )
 
 
 def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
@@ -1284,6 +1338,9 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         creature=_is_creature(read, node, found),
         narrowed=() if found.named_by == "self" else _narrowed(read, node, found),
         own_bound=_own_bound(read, found),
+        own_name=_own_name(read, found),
+        saddled=_SADDLED
+        in filter_predicates(getattr(read.trigger, "valid_card", None)),
         count=count,
         amount=amount,
         named_by=found.named_by,
@@ -1312,6 +1369,27 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
     )
 
 
+def _priced_in_energy(steps: list[_Step], at: int, link: EnterLink) -> EnterLink:
+    """``link``, bounded by the energy its own ability gives where it asks as much
+    energy as the card's mana value ("You get {E}{E}. Then you may pay an amount of {E}
+    equal to that card's mana value. If you do, return it": Jolted Awake): a card of
+    mana value 2 or less, the "if you do" met by it (LOW: other energy unread)."""
+    before = [step.node for step in steps[:at]]
+    costs = [getattr(n, "cost", None) for n in before if tag_of(n) == "PayCost"]
+    asked = [
+        tag_of(getattr(getattr(cost, "amount", None), "qty", None))
+        for cost in costs
+        if tag_of(cost) == "PayEnergy"
+    ]
+    if asked != ["ObjectManaValue"]:
+        return link
+    given = [getattr(n, "amount", None) for n in before if tag_of(n) == "GainEnergy"]
+    if not given or any(tag_of(one) != "Fixed" for one in given):
+        return link
+    most = sum(int(getattr(one, "value", 0)) for one in given)
+    return replace(link, narrowed=(*link.narrowed, f"Cmc:LE:{most}"), conditional=False)
+
+
 def _root_links(read: _Read) -> list[EnterLink]:
     steps = _steps(read.root)
     out = []
@@ -1319,7 +1397,7 @@ def _root_links(read: _Read) -> list[EnterLink]:
         if tag_of(step.node) in EFFECT_READS:
             link = _link(read, steps, at)
             if link is not None:
-                out.append(link)
+                out.append(_priced_in_energy(steps, at, link))
     return out
 
 

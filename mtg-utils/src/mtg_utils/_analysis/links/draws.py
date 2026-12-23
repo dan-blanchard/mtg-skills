@@ -116,6 +116,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     power_threshold_preds,
     replacement_event_tag,
     restricting_conditions,
+    revealed_card_types,
     static_mode_tag,
     tag_of,
     token_creator_side,
@@ -1099,6 +1100,10 @@ def _window(duration: object) -> str:
 # ── the ability bodies ─────────────────────────────────────────────────────────
 
 
+#: The arm of an "otherwise" its condition does not give.
+_REST = ("otherwise", "rest")
+
+
 @dataclass(frozen=True)
 class _Step:
     """One instruction of an ability, with the body it resolves in: the
@@ -1111,6 +1116,9 @@ class _Step:
     delayed: bool
     #: The exclusive outcomes it sits in (:class:`Branch`).
     branch: tuple[Branch, ...] = ()
+    #: For an "otherwise" body: the body whose instructions its condition follows (the
+    #: look before "If it's a land card, ..."), which resolved with it.
+    outer: int | None = None
 
 
 def _steps(
@@ -1131,12 +1139,25 @@ def _steps(
         bodies[0] += 1
         return bodies[0]
 
-    def branch(node: object) -> tuple[Branch, ...]:
+    def branch(node: object, asks: tuple[str, ...]) -> tuple[Branch, ...]:
         found = terms.site(tree, node)
-        return legacy.draw_outcomes(found, root, node) if found is not None else ()
+        if found is None:
+            return ()
+        arms = legacy.draw_outcomes(found, root, node)
+        return tuple(
+            arm._replace(asks=asks) if (arm.kind, arm.arm) == _REST else arm
+            for arm in arms
+        )
 
     def walk(
-        node: object, body: int, mode: int | None, *, delayed: bool, depth: int
+        node: object,
+        body: int,
+        mode: int | None,
+        *,
+        delayed: bool,
+        depth: int,
+        outer: int | None = None,
+        asks: tuple[str, ...] = (),
     ) -> None:
         if depth > 40:
             return
@@ -1144,6 +1165,7 @@ def _steps(
             if not isinstance(child, TypedMirrorNode):
                 continue
             b, m, d = body, mode, delayed
+            o, asked = outer, asks
             continuation = field == "else_ability" and any(
                 a.kind == "instead"
                 for a in exclusive_arms(
@@ -1151,19 +1173,22 @@ def _steps(
                 )
             )
             if field == "mode_abilities":
-                b, m = new_body(), index
+                b, m, o, asked = new_body(), index, None, ()
             elif (index is not None or field in _ALTERNATIVE_FIELDS) and not (
                 continuation
             ):
-                b = new_body()
+                b, o, asked = new_body(), None, ()
+                if field == "else_ability":
+                    o = body
+                    asked = revealed_card_types(getattr(node, "condition", None))
             elif tag_of(node) == "CreateDelayedTrigger" and field == "effect":
-                b, d = new_body(), True
+                b, d, o, asked = new_body(), True, None, ()
             tag = tag_of(child)
             if field == "effect" and tag in _EFFECT_TAGS:
-                out.append(_Step(child, b, m, d, branch(child)))
+                out.append(_Step(child, b, m, d, branch(child, asked), o))
                 if tag == "CreateDrawReplacement":
                     continue
-            walk(child, b, m, delayed=d, depth=depth + 1)
+            walk(child, b, m, delayed=d, depth=depth + 1, outer=o, asks=asked)
 
     walk(root, 0, None, delayed=False, depth=0)
     return out
@@ -1173,6 +1198,14 @@ def _together(step: _Step, other: _Step) -> bool:
     """Whether two instructions resolve together: the same body, and no
     exclusive outcome apart (``outcomes.other_arm``)."""
     return step.body == other.body and not other_arm(step.branch, other.branch)
+
+
+def _resolved_before(earlier: _Step, later: _Step) -> bool:
+    """:func:`_together`, and an "otherwise" body with the instructions its condition
+    follows ("look at the top card ... Otherwise, put it into your hand")."""
+    return _together(earlier, later) or (
+        later.outer == earlier.body and not other_arm(earlier.branch, later.branch)
+    )
 
 
 @dataclass(frozen=True)
@@ -1818,7 +1851,7 @@ def _search_puts(steps: list[_Step], at: int) -> list[TypedMirrorNode]:
     and/or graveyard … and put it into your hand" carries one put a zone)."""
     out: list[TypedMirrorNode] = []
     for step in steps[at + 1 :]:
-        if not _together(step, steps[at]):
+        if not _resolved_before(steps[at], step):
             continue
         tag = tag_of(step.node)
         if tag == "SearchLibrary":
@@ -1832,7 +1865,7 @@ def _from_library_before(steps: list[_Step], at: int) -> TypedMirrorNode | None:
     """The instruction earlier in the body that took cards off the top of a
     library (an exile of the top, a dig, a reveal), else ``None``."""
     for step in reversed(steps[:at]):
-        if not _together(step, steps[at]):
+        if not _resolved_before(step, steps[at]):
             continue
         tag = tag_of(step.node)
         if tag in ("ExileTop", "ExileFromTopUntil", "Dig", "RevealUntil", "RevealTop"):
@@ -1841,6 +1874,17 @@ def _from_library_before(steps: list[_Step], at: int) -> TypedMirrorNode | None:
             step.node, "origin", None
         ) == ("Library"):
             return step.node
+    return None
+
+
+def _chosen_before(steps: list[_Step], at: int) -> object:
+    """The graveyard filter of the card an "otherwise" arm's condition asks about, a
+    target chosen before it (phase's ``TargetOnly``), ``None`` with none."""
+    here = steps[at]
+    for step in reversed(steps[:at]):
+        if step.body == here.outer and tag_of(step.node) == "TargetOnly":
+            target = getattr(step.node, "target", None)
+            return target if _zone_of(target) == "Graveyard" else None
     return None
 
 
@@ -3243,13 +3287,16 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
         if tag_of(target) == "SelfRef":
             return None
         earlier = _from_library_before(read.steps, at)
-        if tag_of(target) in ("Typed", "Or", "And") or earlier is None:
+        chosen = _chosen_before(read.steps, at)
+        if tag_of(target) == "ParentTarget" and chosen is not None:
+            # "choose target creature card in your graveyard. ... Otherwise, put it
+            # into your hand" (Bortuk Bonerattle)
+            target, zone = chosen, "Graveyard"
+        elif tag_of(target) in ("Typed", "Or", "And") or earlier is None:
             return None
-        zone = (
-            "Exile"
-            if tag_of(earlier) in ("ExileTop", "ExileFromTopUntil")
-            else "Library"
-        )
+        else:
+            aside = tag_of(earlier) in ("ExileTop", "ExileFromTopUntil")
+            zone = "Exile" if aside else "Library"
     if tag == "ChangeZoneAll":
         amount, kind, counts = None, "counted", "All"
     else:
@@ -3568,7 +3615,8 @@ def _just_set_aside(read: _Read, at: int) -> tuple[str, int, str, str] | None:
     next turn, you may cast that card": Practiced Scrollsmith) or the cards just milled
     ("mill a card. You may play that card this turn": Tablet of Discovery; CR 701.17c),
     as its zone, how many, whose graveyard and which of its cards (:func:`_grave_kind`);
-    ``None`` for any other card, an opponent's and a permanent's among them."""
+    or one card that is there to take (:func:`_one_there`), as exile's. ``None`` for any
+    other card: one of an opponent's graveyard, a hand's all."""
     node = read.steps[at].node
     before = read.steps[at - 1] if at else None
     if (
@@ -3589,7 +3637,34 @@ def _just_set_aside(read: _Read, at: int) -> tuple[str, int, str, str] | None:
         and _graveyard_of(target) == "yours"
     ):
         return ("Graveyard", 1, "yours", _grave_kind(target) or "spells")
+    if (
+        tag_of(before.node) == "ChangeZone"
+        and getattr(before.node, "destination", None) == "Exile"
+        and _one_there(read, at - 1)
+        and tag_of(getattr(node, "grantee", None)) != "ObjectOwner"
+    ):
+        return ("Exile", 1, "", "")
     return None
+
+
+def _one_there(read: _Read, at: int) -> bool:
+    """Whether what the exile at ``at`` takes is one card that is there to take and was
+    not on your battlefield: a permanent it targets ("Exile target nonland permanent.
+    You may cast that card": Abstruse Appropriation), the card its trigger watched come
+    to your graveyard ("Whenever you discard a card, you may exile that card":
+    Moonstone) or the one chosen from a hand just shown. A creature of yours that
+    leaves and may be cast again (Norin) is no card gained."""
+    node = read.steps[at].node
+    target = getattr(node, "target", None)
+    if tag_of(target) == "TriggeringSource":
+        return getattr(node, "origin", None) == "Graveyard"
+    if tag_of(target) == "ParentTarget":
+        return any(tag_of(step.node) == "RevealHand" for step in read.steps[:at])
+    kinds = list_field(target, "type_filters")
+    yours = filter_controller(target) == "You"
+    return (
+        tag_of(target) == "Typed" and bool(kinds) and not yours and not _zone_of(target)
+    )
 
 
 def _mana_spent(gate: object, comparator: str = "GE") -> int:
@@ -4212,13 +4287,14 @@ def _arm_shape(unit: AbilityUnit) -> tuple[str, ...] | None:
 
 
 #: The card's own leaving, by the event a trigger names it.
-_GOES: frozenset[str] = frozenset({"leaves", "dies"})
+_GOES: frozenset[str] = frozenset({"leaves", "dies", "sacrificed"})
 
 
 def _comes_and_goes(first: AbilityUnit, second: AbilityUnit) -> bool:
     """Whether two arms of one trigger are the card's own entering and its own leaving
-    ("When this artifact enters or leaves the battlefield, draw a card"): one permanent
-    does both, so neither is an alternative to the other."""
+    ("When this artifact enters or leaves the battlefield, draw a card"; "When this
+    artifact enters and when you sacrifice it", Carrot Cake): one permanent does both,
+    so neither is an alternative to the other."""
     own = all(
         tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
         for unit in (first, second)
@@ -4226,7 +4302,7 @@ def _comes_and_goes(first: AbilityUnit, second: AbilityUnit) -> bool:
     return own and first.trigger_event == "enters" and second.trigger_event in _GOES
 
 
-def _both_ends(tree: ConceptTree) -> frozenset[int]:
+def both_ends(tree: ConceptTree) -> frozenset[int]:
     """The units that are the two arms of :func:`_comes_and_goes`, by their index."""
     units = tree.units
     pairs = [
@@ -4361,7 +4437,7 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
     cycles = any(kw.lower().endswith("cycling") for kw in tree.card_keywords)
     keys = [ability_key(tree, i, unit) for i, unit in enumerate(tree.units)]
     arms = _arm_keys(tree, keys)
-    both = _both_ends(tree)
+    both = both_ends(tree)
     out: list[DrawLink] = []
     for index, unit in enumerate(tree.units):
         # a payoff at an Nth counter keeps its links, marked: no number counts them

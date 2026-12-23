@@ -68,6 +68,8 @@ ATTACHED = "attached"
 #: The unpriced word of an Aura's or Equipment's event (``deaths``' own).
 ATTACHED_EVENT = "an enchanted or equipped object's event"
 AVERAGE = "average"
+#: Another copy of the card itself, found by its name: its own printed body.
+COPY = "copy"
 ANIMATED = "animated"
 #: Its stay ends with the turn: the card itself (unearth, CR 702.84a), another creature.
 UNEARTH = "unearth"
@@ -99,6 +101,7 @@ _ROWS = {
     WATCHED: "AB.6",
     ATTACHED: "AB.6",
     AVERAGE: "AB.7",
+    COPY: ar.NAMED_ROW,
     ANIMATED: "AB.7",
     UNEARTH: "AB.8",
     ONE_TURN_PUT: "AB.9",
@@ -182,7 +185,7 @@ def way(link: EnterLink, card: dict) -> str:
         return GRANTED if front and front.is_type("Instant") else ARRIVAL
     if link.named_by == "trigger":
         return ATTACHED if ATTACHED_EVENT in link.unpriced else WATCHED
-    return AVERAGE
+    return COPY if link.own_name else AVERAGE
 
 
 def _cost(kind: str, link: EnterLink) -> int:
@@ -419,6 +422,10 @@ def _by_profile(
                 if body in bp.body_presence_input()["kinds"]["yours"]
             )
         more = _grown_by(turn, grown) if grown else 0.0
+        if kind == COPY:
+            own = cb.card_body(card)
+            tapped = link.tapped
+            return body_worth(bp.usual(own), card, board, turn, tapped=tapped)
         if kind in (AVERAGE, ANIMATED):
             mix = _mix(ar.supply_cell("yours", turn), bound)
             after = _after_its_card(card, board, turn) if link.fights_after else 1.0

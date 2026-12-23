@@ -20,7 +20,7 @@ from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links.enters import card_enter_links
+from mtg_utils._analysis.links.enters import PERMANENT, card_enter_links
 from mtg_utils._analysis.links.impact import BOARDS, COMMANDER, LIMITED
 from mtg_utils._analysis.links.life_impact import chance
 from mtg_utils._proof_kit import coverage as cv
@@ -156,12 +156,8 @@ def test_a_rows_example_is_covered_by_a_quick_pass_reading(row):
         # supply reanimation (G292.4)
         ("Golden Guardian", ar.NOT_AT_ARRIVAL, ar.WATCHED),
         ("Beifong's Bounty Hunters", ar.NOT_AT_ARRIVAL, ar.WATCHED),
-        # a land the tree leaves untyped ("if it's a land card"), a permanent card
-        ("Risen Reef", ar.LIBRARY, ar.UNTYPED_PUT),
-        ("Commander Spock", ar.LIBRARY, ar.UNTYPED_PUT),
-        ("Deep Space 9", ar.LIBRARY, ar.UNTYPED_PUT),
-        # a name, a creature subtype, an Equipment search: share 1 stands for none
-        ("Elvish Clancaller", ar.LIBRARY, ar.NAMED_COPY),
+        # a creature subtype, an Equipment search: share 1 stands for none (another copy
+        # of the card itself, Elvish Clancaller, is read by row R2N.G4)
         ("Gishath, Sun's Avatar", ar.LIBRARY, ar.NARROWING_UNREAD),
         ("Stoneforge Mystic", ar.HAND, ar.NARROWING_UNREAD),
     ],
@@ -216,7 +212,7 @@ def test_every_graveyard_is_taken_as_independent():
     assert commander.yours_creature.value > 2 * limited.yours_creature.value
 
 
-@pytest.mark.parametrize("name", ["Risen Reef", "Deep Space 9", "Elvish Clancaller"])
+@pytest.mark.parametrize("name", ["Risen Reef"])
 def test_an_untyped_or_narrowed_put_holds_no_quick_part(name):
     """G292.1, G292.3: a library put whose card the tree leaves untyped, or
     whose narrowing a share of 1 does not stand for, is read by no quick row."""
@@ -263,22 +259,19 @@ def test_an_unrecognised_narrowing_token_fails_closed():
     [
         ("Tergrid, God of Fright // Tergrid's Lantern", ar.WATCHED),
         ("The Restoration of Eiganjo // Architect of Restoration", ar.NOT_AT_ARRIVAL),
+        ("Deep Space 9", ar.LIBRARY),
     ],
 )
-def test_an_untyped_put_from_any_zone_holds_no_quick_part(name, word):
-    """G299.3: a put whose card is untyped on the link ("permanent card") is no
-    creature in any row, the graveyard rows too."""
+def test_a_permanent_card_put_from_a_graveyard_reads_its_creature_part(name, word):
+    """G299.3 held an untyped put out of every row; "a permanent card" is typed since
+    packet-cards-1 (CR 110.4a) and its creature part is read, as a quick pass."""
     card = test_card(name)
     links = [lk for lk in card_enter_links(card) if ar.link_word(lk) == word]
     assert links, (name, word)
-    for link in links:
-        if link.types:
-            continue
-        assert ar.quick_reading(link, card, LIMITED) is None
-        assert ar.left_word(link) == ar.UNTYPED_PUT
+    assert {lk.types for lk in links} == {(PERMANENT,)}
     got = ar.arrivals(card, LIMITED)
-    assert not got.yours_creature.value
-    assert got.yours_creature.status != qp.QUICK
+    assert got.yours_creature.value > 0
+    assert got.yours_creature.status == qp.QUICK
 
 
 def test_a_typed_graveyard_reanimation_stays_read():

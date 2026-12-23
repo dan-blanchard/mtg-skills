@@ -299,14 +299,9 @@ def test_a_yours_only_mandatory_discard_unit_is_covered():
     assert cv.covered_input([unit]) == fm.QUICK
 
 
-# invariant: these two cards' price is read and their effect is not, on the base too
-@pytest.mark.parametrize(
-    "name",
-    [
-        "The Restoration of Eiganjo",
-        "Ghitu Embercoiler",
-    ],
-)
+# invariant: this card's price is read and its effect is not, on the base too (The
+# Restoration of Eiganjo's return is counted since packet-cards-1: "a permanent card")
+@pytest.mark.parametrize("name", ["Ghitu Embercoiler"])
 def test_an_optional_price_alone_does_not_cover_its_unit(name):
     """G293.4: "you may discard a card. If you do …" with no number for what it pays
     for is a price read and an effect not: its unit is Z (not covered), the draw

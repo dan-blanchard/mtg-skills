@@ -2209,8 +2209,8 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "a mill of as many cards as something counts, at the count the card or the board carries on the turn it is used: your creatures with a keyword the card itself has: itself, one (Coral Colony); its printed power (Veteran Ice Climber); your lands (Lasyd Prowler); a graveyard's mean cards (Riverchurn Monument). Low: other creatures with the keyword, a raised power and the card's own earlier mills unread",
-   "decision": "61, 74, 75, 88",
+   "why": "a mill of as many cards as something counts, at the count the card or the board carries on the turn it is used: your creatures with a keyword the card itself has: itself, one (Coral Colony); its printed power (Veteran Ice Climber); your lands (Lasyd Prowler); a graveyard's mean cards (Riverchurn Monument). Low: other creatures with the keyword, a raised power and the card's own earlier mills unread. 'That many' of an event (The Master of Lake-town) and a kind of card in your graveyard no file counts (Master Pakku's Lessons) are ONE a use (G1): LOW; the cards in your hand (The Water Crystal) the counted mean of the turn, a creature's power (Avatar Destiny) the average creature's",
+   "decision": "61, 74, 75, 88, 227; G690",
    "example": "Coral Colony"
   },
   {
@@ -2814,6 +2814,23 @@
    "mark": "quick pass S3.1: one card under the narrowing the supply holds"
   },
   {
+   "id": "R2N.G4",
+   "word": "arrivals_impact.NAMED_COPY",
+   "family": "enters",
+   "formula": "another copy",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands; the condition value (Board.conditional) once for each copy"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G4: a search of your library for another copy of the card itself, put onto the battlefield (Magitek Infantry): its uses by the shared use machinery, the first times the condition value .7 (is a copy left?), each further one .7 once more (G3); the copy's own printed body from the turn it comes, tapped where the text says so. LOW in a deck of four copies, HIGH in one with a single copy. A card found by ANOTHER card's name (Agency Outfitter's two artifacts), or for a price that asks for copies in the graveyard (Say Its Name), stays unsized",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Magitek Infantry",
+   "mark": "quick pass R2N.G4: another copy of the card, found by its name, at the condition value a copy"
+  },
+  {
    "id": "FM.1",
    "word": "ability_boost_impact.KEEPS_ITS_SIZE",
    "family": "boost",
@@ -2964,6 +2981,22 @@
    "example": "Command Bridge"
   },
   {
+   "id": "R2M.G4",
+   "word": "mana_use.IF_A_LAND",
+   "family": "mana",
+   "formula": "a land put onto the battlefield if the card looked at is one",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands: a land put, times a deck's share of land cards (general_inputs.json, hand_land_share)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'look at the top card of your library. If it's a land card, put it onto the battlefield' (Mobile Homestead, Fecund Greenshell, Nadu, Galadriel of Lothlórien; Coiling Oracle): the family's own reading of a land put, as often as the ability is used, times the share of a deck's cards that are lands, .425, in place of a condition's value. LOW after a scry that keeps a land on top (Galadriel); HIGH late, when the lands are drawn or a land has no use left. The card put into the hand otherwise is the draws family's, at the rest of the share",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Mobile Homestead"
+  },
+  {
    "id": "LA.1",
    "word": "life_impact.UNREAD_AMOUNT",
    "family": "life",
@@ -3061,6 +3094,22 @@
    "why": "'If there are three or more Lesson cards in your graveyard, put each of those cards into your hand instead' (Accumulate Wisdom): no file counts Lessons, so three things asked read the value cubed, .343, not .7. Where a file counts the kind (creature cards or all the cards in your graveyard, lands, artifacts, differently named lands) its chance is read turn by turn: LOW in a deck built for it, HIGH where the card asks more than the file's kind. A card that makes the kind it asks for (Beorn the Fierce turns a creature into a Bear each turn, and is one) is asked for the others at the value each, no count. A condition beside another is read once, as before",
    "decision": "74, 75, 80, 227",
    "example": "Accumulate Wisdom"
+  },
+  {
+   "id": "R2D.G4",
+   "word": "draw_impact.SOUGHT_NARROWED",
+   "family": "draw",
+   "formula": "a search for a kind of card nobody counts: the kind without that term, times the condition value",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands; the condition value (general_inputs.json) once for each card of the kind"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G4: a search for a card by its name (Gathering Throng, Tempest Hawk, Dragonstorm Forecaster, Grand Master of Flowers), by a keyword (Shield-Wall Sentinel's defender), by no abilities (Fang-Druid Summoner), by a shared colour (Ringsight), by toughness (Recruiter of the Guard), a Room or a Dragon of another name (Central Elevator, Tiamat): row SL.1's chance for what is left of the kind, any card where nothing is, times the condition value .7, and once more for each card of the kind an earlier search or the same one took (G3): a third copy is .343. 'Any number of cards named' is one card a use (G1): LOW in a deck with four copies, HIGH in one with a single copy",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Gathering Throng"
   },
   {
    "id": "R8.1",

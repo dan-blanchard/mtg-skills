@@ -134,6 +134,8 @@ TOKEN_LANDS = "unsized: a mana token that gives lands up: not in this slice"
 #: A part of a sized link: a ritual's mana read at its measured share, pooled over
 #: adjacent turns to 2,000 turns (the owner's decision 21 of 2026-12-16).
 POOLED = "measured, pooled over turns"
+#: Row R2M.G4: a land put only if the card looked at off a library is one.
+IF_A_LAND = "quick pass: a land put as often as the card looked at is one"
 #: A part of a sized link: a ritual's net mana past the net the pooled share was
 #: measured on (``rituals.read_to_net`` in the inputs file: 3,318 of its 3,447 turns
 #: were net 2; the coordinator's G202 of 2026-12-16), unmeasured; the link is still
@@ -787,6 +789,8 @@ def _lead_status(link: ManaLink) -> set[str]:
     """An early land read off the land lead (``mana_impact.lead_kind``): stated,
     every cell past the play's own turn and the static's every cell being stated
     (the owner's decision 25; the coordinator's G261: QUICK PASS readings)."""
+    if link.if_it_is_one:
+        return {qp.QUICK}
     return {STATED} if mi.lead_kind(link) else set()
 
 
@@ -1009,6 +1013,8 @@ def link_used(
         return got, FOURTH
     if isinstance(shares, _RitualShares) and shares.beyond and got:
         return got, RITUAL_BEYOND
+    if got and link.if_it_is_one:
+        return got, IF_A_LAND
     if got and is_ritual(link):
         return got, POOLED
     if got and isinstance(shares, _Shares) and shares.stock:

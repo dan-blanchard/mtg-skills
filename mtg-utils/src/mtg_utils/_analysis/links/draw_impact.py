@@ -619,8 +619,6 @@ def milled_word(link: DrawLink) -> str:
         return MILLED_X
     if link.milled:
         return MILLED_KIND if take_share(link) is None else ""
-    if _seeks(link) and _sought(link, 0.0, 0) is None:
-        return SOUGHT_KIND
     if link.from_zone == "Graveyard":
         unread = _of_no_kind(link) and _buried_mean(link, None, 0) is None
         return RETURNED_KIND if unread else ""
@@ -677,6 +675,30 @@ def _sought(link: DrawLink, before: float, n: int) -> float | None:
             nth = [before * many + j + 1 for j in range(many)]
             got.append(sum(_there(n, share, one) for one in nth))
     return sum(got) / asks if got else None
+
+
+def _sought_apart(link: DrawLink) -> bool:
+    """Whether a search asks for a kind no arm of which the composition reads (a card
+    by name, "with defender", "with no abilities"): row R2D.G4's."""
+    return _seeks(link) and _sought(link, 0.0, 0) is None
+
+
+def _sought_unread(link: DrawLink, before: float, n: int) -> float:
+    """Row R2D.G4: of the cards one such search asks for, the share it finds: its kind
+    without the term nothing reads (:func:`_there`; a card by its name alone, any
+    card), times the condition value once for that card and once more for each card of
+    the kind found before it (the searches before took ``before`` times as many)."""
+    asks = link.amount if isinstance(link.amount, int) and link.amount > 0 else 1
+    rest = tuple(
+        tuple(w for w in arm if w != UNREAD and not w.startswith(TAKES_KEYWORD))
+        for arm in link.takes
+    )
+    share = take_share(replace(link, takes=rest)) if all(rest) else None
+    value = float(_figure("condition", "value"))
+    nth = [before * asks + j + 1 for j in range(asks)]
+    there = [1.0 if share is None else _there(n, share, one) for one in nth]
+    got = sum(value**one * found for one, found in zip(nth, there, strict=True))
+    return got / asks * qp.factor(qp.row(NARROWED_ROW))
 
 
 def _library(board: Board, turn: int) -> int:
@@ -1276,9 +1298,11 @@ def _over_a_game(
         got = link_cards(link, turn, deck=deck, note=note, lost=lost)
         if _seeks(link):
             # its costs are paid whatever the library holds
+            apart = _sought_apart(link)
             if not all(map(_takes_lands, link.takes)):
-                _note(note, SOUGHT_TAKE)
-            found = _sought(link, before, _library(board, turn)) or 0.0
+                _note(note, SOUGHT_NARROWED if apart else SOUGHT_TAKE)
+            size = _sought_unread if apart else _sought
+            found = size(link, before, _library(board, turn)) or 0.0
             if again:
                 before += count
             part = got._replace(
@@ -1550,9 +1574,10 @@ LOOKED_ROW = "LK.1"
 SOUGHT_TAKE = "the quick pass's reading of a search for a kind of card"
 _ELSEWHERE[SOUGHT_TAKE] = QUICK
 SOUGHT_ROW = "SL.1"
-SOUGHT_KIND = (
-    "unsized: a search for a kind of card the deck's composition does not hold"
-)
+#: Row R2D.G4: a search for a card by its name or by a term the composition lacks.
+SOUGHT_NARROWED = "the quick pass's reading of a search for a kind nobody counts"
+_ELSEWHERE[SOUGHT_NARROWED] = QUICK
+NARROWED_ROW = "R2D.G4"
 #: Rows RK.1 and RM.1: a return from your graveyard of a kind no file counts there, or
 #: after the same ability's own mill.
 RETURNED_TAKE = "the quick pass's reading of a return of a kind, or after its own mill"

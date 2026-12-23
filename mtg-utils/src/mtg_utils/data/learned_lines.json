@@ -1036,6 +1036,12 @@
    "reads": [
     "GenericEffect/AddKeyword"
    ]
+  },
+  "GiveControl": {
+   "name": "gives an opponent control of a permanent of yours",
+   "group": "drawback",
+   "side": "drawback",
+   "measure": "events"
   }
  },
  "statics": {
@@ -1191,6 +1197,7 @@
   "Meld": "Meld",
   "AddTargetReplacement/damage": "CreateDamageReplacement",
   "GenericEffect/SetChosenBasicLandType": "GenericEffect/SetChosenBasicLandType",
-  "SearchLibrary/named": "SearchLibrary/named"
+  "SearchLibrary/named": "SearchLibrary/named",
+  "GiveControl": "GiveControl"
  }
 }

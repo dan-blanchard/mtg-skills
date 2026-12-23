@@ -196,8 +196,8 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Sanctum of Ugin",
             "gained",
-            (0.0, 0.0, 0.0),
-        ),  # read-tenth-A (SL.1): a colorless creature card is a kind nothing reads
+            (0.5290, 0.5751, 0.5922),
+        ),  # packet-cards-1 (R2D.G4): 0.7557 x .7 for "colorless"; the line is opened
         # Eden, Seat of the Sanctum: "{5}, {T}: Mill two cards. Then you may
         # sacrifice this land. When you do, return another target permanent card
         # from your graveyard to your hand." main: 0.2061, 0.3742, 0.4940 (0.70

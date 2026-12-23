@@ -9071,6 +9071,15 @@ def effect_owner_condition(root: object, effect_node: object) -> object:
     return None if found is MISSING else found
 
 
+def revealed_card_types(condition: object) -> tuple[str, ...]:
+    """The card types a condition asks of the card just revealed or looked at ("If it's
+    a land card, ..." after a reveal of the top card: phase's ``RevealedHasCardType``),
+    ``()`` for any other condition."""
+    if tag_of(condition) != "RevealedHasCardType":
+        return ()
+    return tuple(str(t) for t in list_field(condition, "card_types"))
+
+
 def effect_owner_otherwise(root: object, effect_node: object) -> object:
     """The ``else_ability`` beside ``effect_node`` on its owning wrapper ("If you've
     committed a crime this turn, discard a card. Otherwise, discard two cards"),
