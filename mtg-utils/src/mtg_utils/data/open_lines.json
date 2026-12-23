@@ -815,16 +815,6 @@
    "word": "the card itself, a Dragon, is left out of its own group of Dragons"
   },
   {
-   "card": "Thought Shucker",
-   "field": "abilities",
-   "said": "Threshold — {1}{U}: Put a +1/+1 counter on ~ and draw a card. Activate only if there are seven or more cards in your graveyard and only once.",
-   "read": "aee536ac88e05b7c1431980e5d1b4a7081b57bddf7a15a3b2e0ae9e056fea688",
-   "word": "a draw asked under a threshold the draw reading does not ask",
-   "stands": [
-    "boost"
-   ]
-  },
-  {
    "card": "Wargling",
    "field": "triggers",
    "said": "Whenever ~ attacks while you control a creature with power 4 or greater, until end of turn, ~ gets +1/+0 and creatures you control gain trample.",

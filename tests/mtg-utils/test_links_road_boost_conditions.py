@@ -9,7 +9,7 @@ from mtg_utils import testkit
 from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
-from mtg_utils._analysis.links import how_many, opened
+from mtg_utils._analysis.links import draws, how_many, opened
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED
 
 
@@ -76,7 +76,7 @@ def test_each_cast_after_the_first_reads_the_counted_second_spell():
     second spell (.27 a turn at most), not the stated .5: by hand 1.30 points and
     .34 counters."""
     name = "Arcbound Tracker"
-    links = bo.card_boost_links(testkit.test_card(name))
+    links = bo.card_boost_links(testkit.test_card("Arcbound Tracker"))
     (link,) = (lk for lk in links if lk.delivery == "triggered:cast_spell")
     assert link.event_row == "second_spell"
     read = _part(link, name)
@@ -89,7 +89,7 @@ def test_an_event_the_link_marks_as_in_no_file_is_read():
     """A link whose row is ``none`` reads the stated event rate (R1.3); it raised a
     ``KeyError``."""
     name = "Arcbound Tracker"
-    links = bo.card_boost_links(testkit.test_card(name))
+    links = bo.card_boost_links(testkit.test_card("Arcbound Tracker"))
     (link,) = (lk for lk in links if lk.delivery == "triggered:cast_spell")
     read = _part(replace(link, event_row=bo.NO_ROW), name)
     assert 0.5 < read.events < 0.9  # from the code
@@ -188,12 +188,13 @@ def test_a_set_base_is_never_a_zero_answer(name):
     )
 
 
-def test_thought_shuckers_draw_is_opened_and_its_boost_stands():
-    """The same ability draws under the same threshold, which no draw reading asks:
-    its line is open for the draw alone."""
+def test_thought_shuckers_draw_asks_its_threshold_beside_its_boost():
+    """The same ability draws under the same threshold: read (the draw family's row
+    R2.4), so its line stands open no more."""
     card = testkit.test_card("Thought Shucker")
-    (line,) = opened.open_lines(card).values()
-    assert line.stands == ("boost",)
+    assert not opened.open_lines(card)
+    (draw,) = (lk for lk in draws.card_draw_links(card) if lk.amount)
+    assert draw.threshold == ("graveyard:yours:all", 7)
 
 
 @pytest.mark.parametrize(
