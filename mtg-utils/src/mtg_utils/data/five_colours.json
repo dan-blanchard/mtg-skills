@@ -1,0 +1,16 @@
+{
+  "meta": {
+    "what": "of the casts of a card with an activated ability that asks {W}{U}{B}{R}{G} (and more), the share whose ability has been used by the end of own turn t",
+    "at": "own turns so far, this one in, with the lands for the ability's whole price in mana (less the card's own cost on the turn it is cast); [0]: none yet; the last cell for every later turn",
+    "population": "strict Premier Draft games with exactly one cast of the card by the user (125,477 casts of eight cards); the card's own stay is inside (a copy that left is a copy that does not use it); no result read",
+    "sets": ["DFT", "FIN", "MSH", "PIO", "SNC", "TDM", "TLA", "TMT"],
+    "known_error": "first uses only: the log holds up to 8% of them twice or taken back, so a share is at most 8% of itself too high",
+    "boards": {"limited": "measured", "brawl": "not read: any price of that mana (CR 903.5c)", "commander": "not read: any price of that mana (CR 903.5c)"},
+    "written_by": "impact/five-colours/count.py",
+    "sources": [{"path": "impact/five-colours/plan.md", "sha256": "8901017ac10e660acc940af40283d423806c5b9ddf2dbaeca2e569702e7d4a3c"}]
+  },
+  "used_by": {
+    "found": [0.076, 0.336, 0.439, 0.493, 0.529, 0.557, 0.576, 0.586, 0.609],
+    "any": [0.007, 0.055, 0.093, 0.119, 0.141, 0.157, 0.173, 0.183, 0.193]
+  }
+}
