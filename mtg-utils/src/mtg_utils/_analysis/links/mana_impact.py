@@ -56,6 +56,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links import having
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.deaths import EXERTED, ability_key
 from mtg_utils._analysis.links.impact import WEIGHED as REMOVAL_WEIGHED
@@ -93,6 +94,7 @@ from mtg_utils._analysis.links.mana import (
     NO_PRICE_WORDS,
     OWN_ENTRY,
     TAPPED_ENTRY,
+    UNTAPS_WORD,
     WAITS_WORD,
     ManaLink,
     card_land_costs,
@@ -1540,6 +1542,9 @@ TAPPED_PRICE_READ: str = "as_played"
 #: next, and a permanent tapped to keep the land (``data/quick_pass.json``).
 WAITS_ROW = "LP.1"
 TAPS_ROW = "LP.2"
+#: A land found tapped that the same use untaps: with a number of lands of yours, and
+#: under anything else (``data/quick_pass.json``).
+UNTAPS_ROW, UNTAPS_IF_ROW = "R6.1", "R6.2"
 
 
 def _read(read: str | None) -> str:
@@ -1685,6 +1690,9 @@ def _played_price(
     the next: ``sum_t q(t) x as_played(t) x use(t + 1)``, once for its own mana and
     once for each mana the crack asks, never more than the whole price.
 
+    A LAND FOUND TAPPED THAT THE SAME USE UNTAPS (``mana.UNTAPS_WORD``): the whole
+    price on the turns it stays tapped (:func:`_stays_tapped`).
+
     A PAYMENT (``mana.KEPT``): the mana paid (a tapped permanent as one land's,
     ``mana.TAPS_WORD``, row LP.2) times the chance the last mana the other lands
     made had a use, which is what as_played(t) counts."""
@@ -1693,6 +1701,11 @@ def _played_price(
     if link.verb == KEPT:
         paid = (link.mana_in or 0) * whole
         return paid * qp.factor(qp.row(TAPS_ROW)) if link.unpriced else paid
+    if UNTAPS_WORD in link.unpriced:
+        return sum(
+            share * tapped_price_on(turn, read) * _stays_tapped(link, board, turn)
+            for turn, share in turns
+        )
     if WAITS_WORD not in link.unpriced:
         return whole
     waited = sum(
@@ -1701,6 +1714,19 @@ def _played_price(
     )
     asked = 1 + (link.mana_in or 0)
     return min(whole, asked * waited) * qp.factor(qp.row(WAITS_ROW))
+
+
+def _stays_tapped(link: ManaLink, board: Board, turn: int) -> float:
+    """The chance that the land ``link`` finds tapped on own turn ``turn`` stays so:
+    its use untaps it with ``untaps_with`` lands of yours, at the counted share of own
+    turns that end with as many (``having``; row R6.1), or under a condition no file
+    counts, at the one condition value (row R6.2)."""
+    if not link.untaps_with:
+        return 1 - qp.factor(qp.row(UNTAPS_IF_ROW))
+    met = having.chance(
+        having.LANDS, link.untaps_with, board, turn, out=False, itself=False
+    )
+    return 1 - (met or 0.0) * qp.factor(qp.row(UNTAPS_ROW))
 
 
 def _own_entries_price(

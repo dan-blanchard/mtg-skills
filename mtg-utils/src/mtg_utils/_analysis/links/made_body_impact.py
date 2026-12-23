@@ -47,7 +47,7 @@ permanents already on the battlefield, or made by a spell with {X} in its cost) 
 from __future__ import annotations
 
 import functools
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import back_face as bf
@@ -125,6 +125,16 @@ ROWS: dict[str, str] = {
 }
 #: The row of a body that is a creature for one turn.
 TURN_ROW = "BC.2"
+#: A land that makes itself a creature for a turn, and the token its attack makes.
+ITSELF_ROW = "R6.3"
+#: A land whose use exiles a land card from your graveyard (:attr:`MadeBodyLink.
+#: buried`).
+BURIED_ROW = "R6.4"
+#: The count of those land cards, by own turn (``graveyard_levels.json``).
+BURIED_LANDS = having.GRAVEYARD + "yours:land"
+#: The land's own mana, given up on the turn it fights (CR 508.1f: it taps as it
+#: attacks; 107.5: then it can't be tapped for mana).
+ITS_OWN_MANA = 1
 #: The row of a body made at another moment than the card's arrival, whatever its kind.
 LATER_ROW = "B3.4"
 
@@ -255,12 +265,22 @@ def use_profile(
         return _past_the_gate(card, link.lands_gate, board), False
     if at_arrival(link) or link.use is None:
         return _with_what_it_asks(card, link, board, arrival_rows(card, board)), True
-    read = reading(cast("LifeLink", link.use), card, board)
+    read = reading(cast("LifeLink", _use_of(link)), card, board)
     profile = uses(read, printed_value(card), board, stays_as(card))
     return (
         _with_what_it_asks(card, link, board, profile),
         not read.repeatable or bool(held_back(read, board)),
     )
+
+
+def _use_of(link: MadeBodyLink) -> BoostLink:
+    """The link's use facts; a land that fights itself asks its own mana beside its
+    ability's, from a turn that has both."""
+    use = cast("BoostLink", link.use)
+    if not link.itself:
+        return use
+    # CR 302.6, 508.1a: a land can't attack on the turn it arrives
+    return replace(use, mana_in=(use.mana_in or 0) + ITS_OWN_MANA, sick=True)
 
 
 def _with_what_it_asks(
@@ -270,17 +290,23 @@ def _with_what_it_asks(
     profile: tuple[tuple[int, float], ...],
 ) -> tuple[tuple[int, float], ...]:
     """``profile`` times the counted chance that you hold what the link asks, on each
-    turn: the k-th use of a copy that was cast asks for k of them."""
+    turn: the k-th use of a copy that was cast asks for k of them (a material, or
+    land cards in your graveyard)."""
     seen = sum(share for _turn, share in arrival_rows(card, board))
-    if not link.asks or not seen:
+    if not (link.asks or link.buried) or not seen:
         return profile
+
+    def held_of(k: int, turn: int) -> float | None:
+        if link.buried:
+            return having.buried_at_least(BURIED_LANDS, k, max(turn, 1))
+        return bf.material_chance(bf.Material(link.asks, k), board, turn)
+
     out, done = [], 0.0
     for turn, q in profile:
         end, held, k = done + q / seen, 0.0, int(done) + 1
         while done < end:
             upto = min(end, k)
-            chance_of = bf.material_chance(bf.Material(link.asks, k), board, turn)
-            held += (upto - done) * (chance_of or 0.0)
+            held += (upto - done) * (held_of(k, turn) or 0.0)
             done, k = upto, k + 1
         out.append((turn, held * seen))
     return tuple(out)
@@ -326,12 +352,20 @@ def _bodies_worth(card: dict, link: MadeBodyLink, board: Board) -> float:
     profile, _once = use_profile(card, link, board)
     if link.lasts:
         # until end of turn half a round (it attacks, or it blocks), else a whole one
-        held = qp.factor(_row(TURN_ROW)) if link.lasts == bl.FOR_A_TURN else 1
+        turn_row = ITSELF_ROW if link.itself else TURN_ROW
+        held = qp.factor(_row(turn_row)) if link.lasts == bl.FOR_A_TURN else 1
         kind = kind_at(link, whole or 0)
+        # a token its attack makes stands from that turn on
+        token = kind_at(link, link.brings) if link.brings else ""
+
         return (
             held
             * chance(cast("LifeLink", link))
-            * sum(q * bp.rent("yours", kind, turn) for turn, q in profile)
+            * sum(
+                q
+                * (bp.rent("yours", kind, turn) + (stock(token, turn) if token else 0))
+                for turn, q in profile
+            )
         )
     worth = 0.0
     for turn, q in profile:
@@ -423,7 +457,7 @@ def asked_mana(card: dict, link: MadeBodyLink, board: Board) -> float:
     tapped_price_on``, as an equip's is: decision 24)."""
     mana = row_of(link)["body"].get("mana", 0)
     if link.kind == ANIMATED and link.use is not None and not at_arrival(link):
-        mana = link.use.mana_in
+        mana = _use_of(link).mana_in
     if not mana or zero_word(card, link, board):
         return 0.0
     lag = _lag(link)
@@ -442,7 +476,13 @@ def asked_mana(card: dict, link: MadeBodyLink, board: Board) -> float:
 def _row_read(link: MadeBodyLink) -> tuple[str, ...]:
     """The rows a sized link reads: its kind's, and the later uses' where it is one."""
     kind = TURN_ROW if link.lasts else ROWS[link.kind]
-    return (kind, *(() if at_arrival(link) else (LATER_ROW,)))
+    if link.itself:
+        kind = ITSELF_ROW
+    return (
+        kind,
+        *((BURIED_ROW,) if link.buried else ()),
+        *(() if at_arrival(link) else (LATER_ROW,)),
+    )
 
 
 def _best_options(scored: Sequence[tuple[MadeBodyLink, float]]) -> float:

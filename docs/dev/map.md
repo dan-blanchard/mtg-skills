@@ -188,6 +188,8 @@ Shared machinery (each the ONE place):
 - A permanent that becomes a creature for a while (slice `becomes`): `bodies._animated_bodies` (kind `ANIMATED`, how long `lasts`), read by
   `made_body_impact._bodies_worth`; a Vehicle woken without its crew `animated._woken`; craft and a Vehicle on the back `back_face.way`
   (`CRAFT`); another size on your turn `creature_body._own_turn`; rows BC.1 to BC.5; tests `tests/mtg-utils/test_links_becomes.py`.
+- A land that fights for a turn: `bodies._animates_itself` (`MadeBodyLink.itself`, `brings`), row R6.3; a land found tapped that its use untaps:
+  `mana.UNTAPS_WORD`, `mana_impact._stays_tapped`, rows R6.1, R6.2; tests `tests/mtg-utils/test_links_road_lands_mana.py`.
 - The creature on the back face (batch BB): `links/back_face.py` (`presence(card, board)`, the registry's body: the card's two faces as one
   permanent; `turning` what turns it, `turned` the share of copies turned over, `back`), rows BB.1 to BB.7, the counted shares `data/back_faces.json`;
   its size `creature_body.back_body`; tests `tests/mtg-utils/test_links_back_face.py`.

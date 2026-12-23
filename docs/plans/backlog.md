@@ -8399,3 +8399,9 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
   figure is right (each option at its full number, decisions 122 and 125). Mark it when `option_readouts` is read.
 - **An activation that asks X energy** (Chthonian Nightmare): what it spends is unread, its energy counted left over.
 
+
+### Lands and mana, the road's first part (2026-12-23)
+
+- A land that fights with an X size (Lair of the Hydra), and the boosts such a land carries or gives while it fights (Great Hall of the Biblioplex, Lavaclaw Reaches, Wandering Fumarole, Raging Ravine; Restless Prairie's, Ridgeline's and Vinestalk's attack triggers), have no number: the trigger's rate is the animation's own uses.
+- A land's own extra mana (Arid Archway, Sunken Citadel, Fire Nation Palace, Evendo, Three Tree City, Muraganda Raceway) has no number (slice M5's word).
+- The rest of the list, by card: `impact/road-lands-mana/faults.tsv`, outcome X.

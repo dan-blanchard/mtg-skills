@@ -935,6 +935,12 @@
    "group": "extra",
    "side": "benefit",
    "measure": "a card"
+  },
+  "N26": {
+   "name": "a creature's word on a land that is no creature",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "turns"
   }
  },
  "statics": {

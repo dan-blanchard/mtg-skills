@@ -37,7 +37,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis._subtypes import LAND_SUBTYPES
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import legacy, terms
+from mtg_utils._analysis.links import boosts, having, legacy, terms
 from mtg_utils._analysis.links.boosts import _condition, _condition_reads
 from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.deaths import (
@@ -220,6 +220,11 @@ BOUNCE_WORD = "a land taken as it enters: its net is slice A4's"
 #: is given up for a land that enters tapped (Bountiful Landscape, Shire Terrace):
 #: the turn it is cracked is its player's, so the quick pass's row LP.1 reads it.
 WAITS_WORD = "a land that taps for mana till it is cracked for a tapped land"
+#: The land a use finds tapped, which the same use untaps under a condition (Fabled
+#: Passage: "Then if you control four or more lands, untap that land"; Elven Passage):
+#: the price of a land found tapped times the chance the condition fails, ``ManaLink.
+#: untaps_with`` lands of yours the count where it is one (rows R6.1 and R6.2).
+UNTAPS_WORD = "a land found tapped that the same use may untap"
 #: The word of the payment that keeps a land by tapping another permanent (Command
 #: Bridge's "sacrifice it unless you tap an untapped permanent you control"): read
 #: as a land of yours tapped, by the quick pass's row LP.2.
@@ -895,6 +900,9 @@ class ManaLink:
     #: artifact enters tapped" — Worn Powerstone; ``reads.enters_tapped_itself``),
     #: so its own activated abilities wait a turn.
     enters_tapped: bool = False
+    #: A land found tapped that the same use untaps with this many lands of yours, the
+    #: land found among them (0: it asks something else, or nothing).
+    untaps_with: int = 0
     #: Whether the link is on a face the card reaches only by transforming: a
     #: nonmodal double-faced card is cast with its front face up (CR 712.8)
     #: and enters with it up when put onto the battlefield otherwise (CR
@@ -3686,6 +3694,7 @@ def _entry_link(
     mana_in: int = 0,
     enters_tapped: bool = False,
     unpriced: tuple[str, ...] = (),
+    untaps_with: int = 0,
 ) -> ManaLink:
     """One :data:`TAPPED_ENTRY` link: a mana less than the land drop on the turn the
     land is played, by the unit ``ability`` names."""
@@ -3710,6 +3719,7 @@ def _entry_link(
         enters_tapped=enters_tapped,
         unpriced=unpriced,
         ability=ability,
+        untaps_with=untaps_with,
     )
 
 
@@ -3725,13 +3735,14 @@ def _fetched_entry_links(
     502.3): the land drop gives no mana the turn it is made, as one that enters
     tapped. A face with a mana ability of its own gives that mana until it is
     cracked (:data:`WAITS_WORD`), ``mana_in`` what the crack asks beside. A land the
-    same use untaps under a condition (Fabled Passage: four or more lands) has no
-    link here: neither price is its."""
+    same use untaps under a condition (Fabled Passage: four or more lands; Elven
+    Passage: an Elf beheld) says so (:data:`UNTAPS_WORD`)."""
     mine = [link for link in made if link.card == tree.name]
     untapped = {
-        ability_key(tree, index, unit)
+        ability_key(tree, index, unit): _untapping_lands(unit, concept.node)
         for index, unit in enumerate(tree.units)
-        if any(settap_state(concept.node) == "Untap" for concept in unit.effects)
+        for concept in unit.effects
+        if settap_state(concept.node) == "Untap"
     }
     swaps = [
         link
@@ -3742,7 +3753,8 @@ def _fetched_entry_links(
         and (link.spends_itself or link.delivery == "triggered:enters")
         and link.amount is not None
         and link.lands_lost >= link.amount
-        and link.ability not in untapped
+        # untapped whatever holds: neither price is its
+        and untapped.get(link.ability, 0) is not None
     ]
     if not swaps:
         return ()
@@ -3756,9 +3768,22 @@ def _fetched_entry_links(
             verb=swap.verb,
             delivery=swap.delivery,
             mana_in=swap.mana_in or 0,
-            unpriced=(WAITS_WORD,) if taps else (),
+            unpriced=(
+                *((WAITS_WORD,) if taps else ()),
+                *((UNTAPS_WORD,) if swap.ability in untapped else ()),
+            ),
+            untaps_with=untapped.get(swap.ability) or 0,
         ),
     )
+
+
+def _untapping_lands(unit: AbilityUnit, node: object) -> int | None:
+    """How many lands of yours the untap ``node`` of ``unit`` asks for (the land found
+    among them), 0 where it asks something else, ``None`` where it asks nothing."""
+    asked = boosts._unit_asks(unit, node)  # noqa: SLF001
+    if asked is not None and asked[0] == having.LANDS:
+        return asked[1]
+    return 0 if any(boosts._conditions(unit, node)) else None  # noqa: SLF001
 
 
 def _kept_entry_links(tree: ConceptTree) -> tuple[ManaLink, ...]:

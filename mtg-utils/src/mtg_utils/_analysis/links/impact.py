@@ -2236,6 +2236,7 @@ class Board:
         attack = self.attack_rate if attacking else 0.0
         blocked, blocks = self.blocked, self.blocks
         return {
+            "attacks": attack,
             "becomes_blocked": attack * blocked,
             "blocks": blocks,
             "blocksorbecomesblocked": blocks + attack * blocked,

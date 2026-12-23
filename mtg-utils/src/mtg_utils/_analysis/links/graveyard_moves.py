@@ -54,6 +54,7 @@ from mtg_utils._analysis.links.deaths import (
     ability_key,
     card_blockers,
     delivery_blockers,
+    handed_attack_facts,
     unit_use_facts,
 )
 from mtg_utils._analysis.links.life import (
@@ -810,6 +811,7 @@ def _unit_links(
                 mana_in=cost.mana if cost is not None else 0,
                 tap=cost.tap if cost is not None else False,
                 spends_itself=cost.spends_itself if cost is not None else False,
+                **handed_attack_facts(tree, unit, granted.trigger),
             )
             for link in _root_links(sub)
         ]

@@ -3027,6 +3027,81 @@
    "decision": "decisions 74, 75, 79, 83, 88 and 220; the plan of 2026-12-23 (read-tenth-G)",
    "example": "Scathing Shadelock // Venomous Words",
    "mark": "quick pass PS.1: a prepare spell on the turns its card's line prepares it"
+  },
+  {
+   "id": "R6.1",
+   "word": "mana.UNTAPS_WORD",
+   "family": "mana",
+   "formula": "a land found tapped, untapped with enough lands",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the family's own price by turn and the counted share of own turns that end with as many lands (data/turn_counts.json, lands)"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a land given up for a basic found tapped, untapped by the same use with four or more lands (Fabled Passage): the price of a land found tapped (Evolving Wilds) on the turns fewer lands are there. The share is over all own turns: one a land is played on holds more, so the cost is read a little too great, LOW for the card",
+   "decision": "1, 74, 75",
+   "example": "Fabled Passage",
+   "mark": "quick pass R6.1: a land found tapped costs its mana only on the turns fewer lands are there (the counted lands by turn)"
+  },
+  {
+   "id": "R6.2",
+   "word": "mana_impact.UNTAPS_IF_ROW",
+   "family": "mana",
+   "formula": "a land found tapped, untapped under a condition",
+   "lift": null,
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "the same untapped where something no file counts holds (Elven Passage: an Elf beheld): the price of a land found tapped times the chance the one condition value fails. LOW in a deck of the kind it asks, HIGH in one with none",
+   "decision": "1, 74, 75",
+   "example": "Elven Passage",
+   "mark": "quick pass R6.2: the untap of the land found is read at the one condition value"
+  },
+  {
+   "id": "R6.3",
+   "word": "made_body_impact.ITSELF_ROW",
+   "family": "made body",
+   "formula": "a land that fights for a turn",
+   "lift": null,
+   "factor": {
+    "value": 0.5,
+    "what": "half a round: until end of turn it attacks or it blocks, not both (as row B5.2 and the boosts an ability delivers)"
+   },
+   "body": {
+    "kind": "neither",
+    "rule": "the size its own text sets"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a land whose own ability makes it a creature until end of turn (CR 613.1d, 613.4b; Restless Cottage, Den of the Bugbear): each use the shared machinery expects brings half of that turn's rent of a creature of its band, as row BC.2, from a turn that has the ability's mana and the land's own (it taps as it attacks: CR 508.1f), and both are its negative figure; a token its attack makes stands from that turn, on the same half. HIGH: a turn's mana is often wanted for a spell, and a land that dies fighting is not charged. LOW: a sorcery does not answer it, a ward or hexproof it has while it fights is not read, nor lifelink, deathtouch, first and double strike, trample, \"can't be blocked\" or infect it has while it fights, and the counters that stay on it; one with vigilance keeps its own mana (charged here all the same). HIGH: an activation condition is read at the one condition value (Cavernous Maw's three Caves: as much as a 4/4 without one); a 1/1 flier reads the average small flier's rent",
+   "decision": "decisions 14, 24, 74, 75, 79 and 88",
+   "example": "Restless Cottage",
+   "mark": "quick pass R6.3: a land its own ability makes a creature reads half a round of its rent a use, its own mana asked beside"
+  },
+  {
+   "id": "R6.4",
+   "word": "made_body_impact.BURIED_ROW",
+   "family": "made body",
+   "formula": "a use that exiles a land card from your graveyard",
+   "lift": null,
+   "body": {
+    "kind": "neither",
+    "rule": "the size its own text sets"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a land that fights for a turn and exiles a land card from your graveyard at each use (Hostile Desert): each use the shared machinery expects is read at the counted share of own turns whose graveyard held as many land cards as uses so far. HIGH: the count is taken at the end of the turn and other cards that take land cards out are not read. LOW: a deck built to put lands there is read at the average deck",
+   "factor": null,
+   "decision": "decisions 14, 24, 74, 75, 79 and 88",
+   "example": "Hostile Desert",
+   "mark": "quick pass R6.4: a use that exiles a land card from your graveyard reads the counted share of turns that held one"
   }
  ]
 }

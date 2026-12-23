@@ -876,6 +876,15 @@ class MadeBodyLink:
     #: What an animated body asks you to hold to be made: ``"Artifact"`` where its
     #: target or bearer is an artifact of yours and no text of the card makes one.
     asks: str = ""
+    #: The card itself, no creature till this ability makes it one for a turn (a land
+    #: that fights, CR 613.1d): it taps as it attacks, so it makes no mana that turn.
+    itself: bool = False
+    #: The power plus toughness of the creature token its attack makes (Den of the
+    #: Bugbear), 0 for none.
+    brings: int = 0
+    #: The ability exiles a land card from your graveyard at each use (Hostile
+    #: Desert): the k-th use asks k of them there.
+    buried: bool = False
     #: An animation a land of yours entering sets off only with this many lands or
     #: more (0 for none).
     lands_gate: int = 0
@@ -1199,6 +1208,8 @@ def _animated_bodies(
                     (node, static, lasts, getattr(node, "target", None))
                     for static in list_field(node, "static_abilities")
                 ]
+    itself = _animates_itself(tree, unit)
+    found += [(node, static, FOR_A_TURN, None) for node, static in itself]
     out: list[MadeBodyLink] = []
     for node, static, lasts, target in found:
         mods = list_field(static, "modifications")
@@ -1221,6 +1232,7 @@ def _animated_bodies(
         if fly == NEITHER and "Land" in kinds and _lands_fly(tree):
             fly = FLIES[0]
         gate = _lands_gate(unit) if enters and not own else 0
+        brings = _token_it_brings(mods) if itself else 0
         out.append(
             MadeBodyLink(
                 card=tree.name,
@@ -1247,13 +1259,71 @@ def _animated_bodies(
                 opponent_decides=bool(facts["opponent_decides"]),
                 branch=tuple(facts["branch"]),
                 lasts=lasts,
+                itself=bool(itself),
+                brings=brings,
+                buried=bool(itself) and _asks_a_buried_land(unit),
                 body_effects=()
                 if attached
-                else tuple(f"GenericEffect/{tag_of(mod)}" for mod in mods),
+                else (
+                    *(f"GenericEffect/{tag_of(mod)}" for mod in mods),
+                    *(("Token",) if brings else ()),
+                ),
                 use=_use(tree, index, unit, facts, back_face=back_face),
             )
         )
     return out
+
+
+def _animates_itself(
+    tree: ConceptTree, unit: AbilityUnit
+) -> list[tuple[TypedMirrorNode, object]]:
+    """The statics by which a land's own activated ability makes that land a creature
+    until end of turn ("{3}{R}: Until end of turn, this land becomes a 3/2"), each with
+    its effect. A land that is a creature already has its own body."""
+    if "Land" not in tree.card_types or "Creature" in tree.card_types:
+        return []
+    if unit.origin != "ability":
+        return []
+    return [
+        (node, static)
+        for _cnode, node in instructions(unit.effects)
+        if tag_of(node) == "GenericEffect"
+        and _lasts(getattr(node, "duration", None)) == FOR_A_TURN
+        for static in list_field(node, "static_abilities")
+        if tag_of(getattr(static, "affected", None)) == "SelfRef"
+    ]
+
+
+def _type_filters(node: object) -> Sequence[str]:
+    return getattr(getattr(node, "filter", None), "type_filters", None) or ()
+
+
+def _asks_a_buried_land(unit: AbilityUnit) -> bool:
+    """Whether ``unit``'s cost exiles a land card from your graveyard."""
+    return any(
+        tag_of(node) == "Exile"
+        and getattr(node, "zone", None) == "Graveyard"
+        and "Land" in _type_filters(node)
+        for node in iter_typed_nodes(getattr(unit.node, "cost", None))
+    )
+
+
+def _token_it_brings(mods: Sequence[object]) -> int:
+    """The power plus toughness of the one creature token the animated body's own attack
+    makes, 0 where it makes none of a printed size."""
+    for mod in mods:
+        trigger = getattr(mod, "trigger", None)
+        if getattr(trigger, "mode", None) != "Attacks":
+            continue
+        made = getattr(getattr(trigger, "execute", None), "effect", None)
+        sides = [
+            getattr(getattr(made, side, None), "value", None)
+            for side in ("power", "toughness", "count")
+        ]
+        if tag_of(made) == "Token" and all(isinstance(n, int) for n in sides):
+            power, toughness, count = cast("list[int]", sides)
+            return power + toughness if count == 1 else 0
+    return 0
 
 
 def _counted_bodies(

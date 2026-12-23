@@ -1492,6 +1492,20 @@ def _tree_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
         ):
             delivery = "activated" if link.delivery == "loyalty" else link.delivery
             words = list(delivery_blockers(delivery, repeatable=link.repeatable))
+            # a token the card's own attack makes while its ability has made it
+            # a creature: one each time that trigger goes off
+            attacked = link.delivery.startswith("granted:token") and (
+                "animation" in facts
+            )
+            if attacked:
+                link = replace(  # noqa: PLW2901
+                    link,
+                    animation=facts["animation"],
+                    sick=bool(facts.get("sick")),
+                    combat="attacks",
+                    spends_itself=False,
+                )
+                words = []
             if link.delivery == own:
                 words = [*blockers, *words]
                 used = facts
@@ -1526,6 +1540,8 @@ def _tree_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
                 repeatable and held - {"it asks an upkeep cost", "it needs crew"}
             ):
                 repeatable = False
+            if attacked:
+                repeatable = True
             out.append(
                 replace(
                     link,

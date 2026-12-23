@@ -1306,6 +1306,37 @@ def _learned_line(
     )
 
 
+#: The learned kind of a combat keyword or "can't be blocked" on a land that nothing of
+#: its own card makes a creature (CR 508.1a, 509.1a: creatures attack and block).
+NO_BODY = "N26"
+COMBAT_KEYWORDS = frozenset(
+    norm(k)
+    for k in (
+        "Vigilance",
+        "Flying",
+        "Reach",
+        "Menace",
+        "Trample",
+        "Haste",
+        "Lifelink",
+        "Deathtouch",
+        "First Strike",
+        "Double Strike",
+    )
+)
+
+
+def _waits_for_a_body(card: dict, face: str, keyword: str) -> bool:
+    """Whether ``keyword`` stands on a front face that is a land no ability of the card
+    makes a creature (Rumble Arena's vigilance)."""
+    return (
+        keyword in COMBAT_KEYWORDS
+        and bool(card.get("land"))
+        and face == card["name"].partition(" // ")[0]
+        and not any(u.get("animates") for u in card["units"])
+    )
+
+
 def _learned_static(u: dict) -> str:
     """The learned kind of a static or a replacement that changes the rules while
     in play (``learned_lines.json``' ``statics``), or ``""``. Read ahead is a
@@ -1317,7 +1348,8 @@ def _learned_static(u: dict) -> str:
     if u.get("variant") == "unread":
         return ""
     if group == "static:CantBeBlocked" and u["affected"] == "SelfRef":
-        return ""  # its own body's
+        types = set(u.get("types") or ())
+        return NO_BODY if types == {"Land"} else ""  # its own body's
     if group == "static:GraveyardCastPermission" and u["affected"] == "SelfRef":
         return f"{group}/self"  # the card itself again, from a graveyard or exile
     if u.get("variant") == TAPPED and {"Creature", "Land"} & set(u.get("types") or ()):
@@ -2281,6 +2313,8 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             named = n == "waterbend" and card.get("waterbends") is False
             key = "N2w" if named else KEYWORD_NO_VALUE[n]
             out.append(_elsewhere(face, key, keyword=kw))
+        elif rules.owner_list and _waits_for_a_body(card, face, n):
+            out.append(_learned_line(face, -1, NO_BODY, keyword=kw))
         elif rules.owner_list and n == "changeling":
             out.append(
                 Ability(

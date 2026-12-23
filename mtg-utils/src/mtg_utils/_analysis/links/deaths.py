@@ -174,6 +174,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     target_check,
     targets_a_player,
     total_power_kept,
+    trigger_def_event,
     trigger_watched,
     trigger_zone_changes,
     unit_repeats,
@@ -7551,6 +7552,27 @@ def animated_by(tree: ConceptTree, unit: AbilityUnit) -> tuple[int, str] | None:
         for u in _self_animations(tree)
     ]
     return min(uses) if uses else None
+
+
+def handed_attack_facts(
+    tree: ConceptTree, unit: AbilityUnit, trigger: object
+) -> dict[str, object]:
+    """The use facts of an attack trigger the card's own animation hands it
+    ("becomes a 3/3 creature with … 'Whenever this creature attacks, …'"):
+    the trigger goes off on the turns that ability is used
+    (:func:`animated_by`'s reading) and waits out summoning sickness (CR
+    302.6). Empty for any other handed-out ability."""
+    if not isinstance(trigger, TypedMirrorNode) or unit not in _self_animations(tree):
+        return {}
+    watched = tag_of(trigger_watched(trigger))
+    if trigger_def_event(trigger) != "attacks" or watched not in (None, "SelfRef"):
+        return {}
+    cost = ability_mana(getattr(unit.node, "cost", None))
+    return {
+        "animation": (cost, ability_use_kind(tree, unit)),
+        "sick": _can_be_sick(tree),
+        "delivery": "triggered:attacks",
+    }
 
 
 def keyword_trigger_sick(tree: ConceptTree, delivery: str) -> bool:

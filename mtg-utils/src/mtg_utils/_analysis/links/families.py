@@ -150,7 +150,13 @@ from mtg_utils._analysis.links.enters import EnterLink
 from mtg_utils._analysis.links.graveyard_moves import GraveyardLink
 from mtg_utils._analysis.links.life import LifeLink
 from mtg_utils._analysis.links.locks import LockLink
-from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink, counts_as_yours
+from mtg_utils._analysis.links.mana import (
+    MANA_TOKENS,
+    TAPPED_ENTRY,
+    UNTAPS_WORD,
+    ManaLink,
+    counts_as_yours,
+)
 from mtg_utils._analysis.links.mill import MillLink
 from mtg_utils._analysis.links.opened import as_read, open_lines
 from mtg_utils._analysis.links.protection import ProtectionLink
@@ -2005,7 +2011,7 @@ def _made_body_read(
 ) -> tuple[Figure, ...]:
     """The bodies made that are no token, in points of win chance (quick pass)."""
     got = mb.made_bodies(card, board)
-    animates = bool({mb.ROWS[bl.ANIMATED], mb.TURN_ROW} & set(got.rows))
+    animates = bool({mb.ROWS[bl.ANIMATED], mb.TURN_ROW, mb.ITSELF_ROW} & set(got.rows))
     return (
         Figure(
             "yours", got.value, WIN_POINTS, got.status or None, (*got.rows, *got.left)
@@ -2276,6 +2282,8 @@ FAMILIES: tuple[Family, ...] = (
         turns=lambda card, link, _side, board: tuple(
             UseTurn(*use) for use in mi.card_use_turns(link, card, board)
         ),
+        # the untap of the land found is in its price (rows R6.1 and R6.2)
+        folds=lambda link: ("Untap",) if UNTAPS_WORD in link.unpriced else (),
     ),
     Family(
         "body",
@@ -3506,6 +3514,14 @@ def unit_row(
         "energy": deaths.energy_given(unit),
         "deep": sorted({t for n in unit.iter_typed() if (t := tag_of(n))}),
         "typed": list(answers.typed(unit)),
+        "mana_tokens": sorted(
+            {
+                name
+                for c in unit.effects
+                if tag_of(c.node) == "Token"
+                and (name := str(getattr(c.node, "name", ""))) in MANA_TOKENS
+            }
+        ),
         "affected": str(tag_of(aff) or "") if aff is not None else "",
         "types": list(tree.card_types),
         "subtypes": list(tree.card_subtypes),
@@ -3555,7 +3571,14 @@ def _mana_units(
     mine = [u for u in units if u["ability"] == f"{face}|{key}"]
     if not mine:
         return ""
-    typed = [u for u in mine if row["verb"] and row["verb"] in u["deep"]] or mine
+    verb = "Token" if link.kind == "token" else row["verb"]
+    # the unit that DOES it, before one that only names it (a cost's "Mana")
+    typed = (
+        [u for u in mine if row["verb"] in u.get("mana_tokens", ())]
+        or [u for u in mine if verb and verb in u["effects"]]
+        or [u for u in mine if row["verb"] and row["verb"] in u["deep"]]
+        or mine
+    )
     seen = rows_by_key.setdefault(f"{ability}/{row['verb']}", {"n": -1})
     seen["n"] += 1
     u = typed[min(seen["n"], len(typed) - 1)]

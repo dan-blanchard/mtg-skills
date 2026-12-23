@@ -102,7 +102,7 @@ def test_a_permanent_tapped_to_keep_a_land_reads_as_one_mana():
         ("Forest", 0.0),
         ("Breeding Pool", 0.0),  # pays its life instead
         ("Polluted Delta", 0.0),  # the land found enters untapped
-        ("Fabled Passage", 0.0),  # untaps the land it finds from four lands on
+        ("Fabled Passage", 0.119),  # R6.1: tapped on the turns under four lands
         ("Azorius Guildgate", WHOLE),
         ("Thawing Glaciers", WHOLE),  # its own entry alone: it goes back to the hand
     ],
