@@ -29,8 +29,10 @@ def test_a_role_you_may_pay_for_is_no_free_role(name, board):
     }[name]
     (role,) = [lk for lk in boosts.card_boost_links(card) if lk.token]
     assert role.price == "mana"
-    (part,) = boost_impact.boosted(card, board).parts
-    assert (part.value, part.word) == (0, boost_impact.PRICE_WORD)
+    got = boost_impact.boosted(card, board)
+    # packet-boosts-1 reads the price: paid at the condition value, its mana charged
+    assert "R2B.G9" in {row for row, _status in got.parts[0].inputs}
+    assert got.asked > 0
 
 
 def test_a_damage_trigger_watches_the_damage_source():

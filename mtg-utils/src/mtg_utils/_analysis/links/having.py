@@ -292,7 +292,8 @@ def _on[T](row: Mapping[str, T], turn: int) -> T | None:
 _OR = "|"
 
 
-def _is_creature_type(kind: str) -> bool:
+def is_creature_type(kind: str) -> bool:
+    """Whether ``kind`` ("Subtype:Rat") names a creature type a file counts."""
     name = kind.removeprefix(_SUBTYPE)
     return name != kind and name in kinds_held()["creature_types"]
 
@@ -311,7 +312,7 @@ def creature_share(kind: str, turn: int, board: Board | None = None) -> float | 
         if arms := type_arms(kind):
             each = [creature_share(arm, turn, board) or 0.0 for arm in arms]
             return min(1.0, sum(each))
-        if not _is_creature_type(kind):
+        if not is_creature_type(kind):
             return None
         named = ("type", kind.removeprefix(_SUBTYPE))
     if board is not None and not _counts(board):
@@ -339,7 +340,7 @@ def _names_a_type(kind: str) -> bool:
     choice of types ("a Goblin or Orc"; an outlaw, CR 700.12, is one token of five)."""
     return any(
         all(
-            _is_creature_type(_SUBTYPE + arm.removeprefix(_SUBTYPE))
+            is_creature_type(_SUBTYPE + arm.removeprefix(_SUBTYPE))
             for arm in token.removeprefix("Either:").split("|")
         )
         for token in kind.split(AND)
@@ -541,7 +542,7 @@ def chance(
     # (outlaws, CR 700.12: five types under one key)
     several = kind.startswith(EITHER) or _OR in kind
     either = several and (kind in kinds_held()["held"] or bool(type_arms(kind)))
-    if named == kind and not (kind == CREATURE or either or _is_creature_type(kind)):
+    if named == kind and not (kind == CREATURE or either or is_creature_type(kind)):
         # "a Gate", "a red permanent": no share of your CREATURES answers it
         return None
     return creatures(named, least, board, turn, out=out, itself=itself)

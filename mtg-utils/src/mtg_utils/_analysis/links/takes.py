@@ -30,10 +30,12 @@ from mtg_utils._analysis.links.life import _unit_way
 from mtg_utils._analysis.links.locks import _leaves
 from mtg_utils._analysis.links.mill import MillLink
 from mtg_utils._analysis.links.taps import _object_facts, _stated_condition
+from mtg_utils._card_ir.crosswalk.boosts import named_object
 from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
     bars_the_fight,
     effect_wrapper_field,
+    filter_predicates,
     iter_static_defs,
     iter_typed_nodes,
     list_field,
@@ -138,7 +140,14 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[TakeLi
             continue
         target = getattr(node, "target", None)
         held = effect_wrapper_field(unit.node, node, "duration")
+        if tag_of(target) == "ParentTarget":
+            target = named_object(unit, node) or target
         facts = _object_facts(tree, unit, target, group=False)
+        # "target artifact or creature", "target permanent": the creature is the better
+        # take of what it may name (a choice at its best option)
+        # (not "permanent you own but don't control": yours, back again)
+        any_kind = facts["creature"] or facts["types"] == ("Permanent",)
+        any_kind = any_kind and "Owned" not in filter_predicates(target)
         out.append(
             replace(
                 base,
@@ -148,7 +157,7 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[TakeLi
                 else _LASTS.get(tag_of(held) or str(held), UNREAD),
                 fights=not _barred(_modes(unit.node)),
                 hasty=_gives_haste(unit),
-                creature=tag_of(target) == "Typed" and facts["types"] == ("Creature",),
+                creature=tag_of(target) in ("Typed", "Or") and any_kind,
                 narrowed=tuple(facts["narrowed"]),
                 conditional=_stated_condition(tree, node),
                 **_record_facts(tree, node),

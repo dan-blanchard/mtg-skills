@@ -128,12 +128,13 @@ def test_a_token_made_under_a_condition_carries_it():
 
 # invariant: the stack's base already leaves a priced trigger unsized
 def test_a_price_on_a_role_is_on_its_link():
-    """Unassuming Sage's {2}: a priced trigger is left unsized, the stack's reading of a
-    price (how often it is paid is not counted), ahead of the planned .7 of 3.58."""
+    """Unassuming Sage's {2}: paid at the condition value, .7 of the free Role's 3.58
+    (packet-boosts-1, row R2B.G9)."""
     (link,) = (lk for lk in _links("Unassuming Sage") if lk.token)
     assert link.price == "mana"
     part = _part(link, "Unassuming Sage")
-    assert (part.value, part.word) == (0, bi.PRICE_WORD)
+    assert part.value == pytest.approx(0.7 * 3.58, abs=0.05)
+    assert not part.word
 
 
 def test_those_creatures_are_the_group_just_pumped():

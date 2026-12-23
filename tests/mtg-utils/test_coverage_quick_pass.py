@@ -391,7 +391,8 @@ def test_explore_of_the_opponent_s_maps_takes_that_link_s_word():
         ("Bloodline Recollector // Ancestral Craving", "N14", 0, "covered"),
         ("Variable Chaser // Arc of Fortune", "N14", 0, "covered"),
         ("Niv-Mizzet, Visionary", "N15", 1, "covered"),
-        ("Proft's Eidetic Memory", "N15", 2, "partly"),
+        # its counters by the cards drawn this turn are read (packet-boosts-1)
+        ("Proft's Eidetic Memory", "N15", 2, "covered"),
         ("Stalking Leonin", "N16", 1, "partly"),
         ("Medomai's Prophecy", "N16", 1, "partly"),
         # casting the found card free is silent (``answers``)

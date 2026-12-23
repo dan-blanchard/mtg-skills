@@ -59,7 +59,6 @@ def test_a_creature_taken_for_a_turn_is_one_attack(board, life):
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Agent of Treachery", takes_impact.NO_CREATURE),
         # "Enchant permanent": the Aura takes a land or an artifact as well
         ("Confiscate", takes_impact.NO_CREATURE),
         ("Vodalian Mindsinger", takes_impact.A_NARROWING),

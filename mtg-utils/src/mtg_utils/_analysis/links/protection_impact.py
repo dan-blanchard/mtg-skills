@@ -159,6 +159,7 @@ from mtg_utils._analysis.links.cost_impact import (
 from mtg_utils._analysis.links.cost_impact import _measured as _cast_rates
 from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.impact import (
+    LIMITED,
     Board,
     _figure,
     stays_as,
@@ -314,6 +315,8 @@ _READ_HERE: frozenset[str] = frozenset({"lifted", _WARD_ROW, _SHIELD_ROW, _GRANT
 #: Protection or hexproof from a quality the row's ``share_of`` holds (row S2.1).
 _QUALITY_ROW = "a quality's share of the answers"
 _READ_HERE |= {_QUALITY_ROW}
+#: A grant to a narrowed group no cell holds, at the share it names (row R2P.G4).
+_READ_HERE |= {"the share the narrowing names"}
 #: What :func:`_as_the_row_reads` puts before a quality the row reads.
 _SHARED = "its share: "
 
@@ -671,7 +674,9 @@ def grant_word(link: ProtectionLink, card: dict, *, lifted: bool = False) -> str
     if b.token_unread:
         return boost_word(b)
     narrowed = _narrow_cells(b)[1]
-    if narrowed:
+    if narrowed and not (
+        lifted and narrowed == bi.NO_CELL and bi.share_there(b, card, LIMITED)
+    ):
         return narrowed
     if b.conditional:
         return CONDITIONAL_GRANT
@@ -1000,6 +1005,11 @@ def _grant(
     b = _paired(links[0], card, lifted=lifted)
     if b is None:  # never: a sized grant has its static (:func:`grant_word`)
         return _Grant(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, (), ())
+    # a narrowing no cell holds: the whole group's reading at the share it names
+    there = None
+    if lifted and b.narrowed and _narrow_cells(b)[1] == bi.NO_CELL:
+        there = bi.share_there(b, card, board)
+        b = replace(b, narrowed=())
     noted: list[str] = []
     here = bp.board_status(board)
     mix = MEASURED if _measured(board) else CARRIED
@@ -1052,6 +1062,7 @@ def _grant(
             rows = []
             for turn, w in profile:
                 n, cell = group_reach(b, card, board, turn)
+                n *= there(turn) if there else 1.0
                 rows.append((turn, w * n * _goes_on(board, turn), cell, 0.0))
             marks += [CREATURES_ONLY, GROUP_REDIRECT]
             inputs += bi.narrowed_rows(b, board)

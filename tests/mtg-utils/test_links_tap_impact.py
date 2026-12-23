@@ -285,6 +285,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/lock_impact.py",
     ]
     assert readers("taps") == [
+        # an Aura's shrink on a creature it takes is no gain (``taps._stolen``)
+        "_analysis/links/boost_impact.py",
         # the generic event links read the same two record reads
         "_analysis/links/effect_events.py",
         # faces.py: when a line prepares its card, no figure of this number

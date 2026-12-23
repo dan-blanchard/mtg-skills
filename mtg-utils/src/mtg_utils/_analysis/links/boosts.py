@@ -502,6 +502,10 @@ class BoostLink:
     #: control"), its filter's narrowing joined as ``narrowed`` tokens are; ``""``
     #: for any other price or a kind the filter does not name.
     price_kind: str = ""
+    #: The mana such a price asks ("you may pay {2}"); 0 for any other price.
+    price_mana: int = 0
+    #: A granted activated ability read as its holder's own (a number's rereading).
+    handed: bool = False
     #: Its event is the card's OWN entering too ("Whenever this creature or another
     #: Human you control enters"): one use as it arrives, beside the counted others.
     event_itself: bool = False
@@ -691,14 +695,127 @@ def _counted(stats: list[tuple[str, object]]) -> tuple[str, tuple[int, int]]:
     for stat, q in stats:
         _value, how = _quantity(q)
         if how == "counted":
-            key, times = _count_key(q)
+            key, times = _boost_count(q)
             keys.add(key)
             per[stat] += times
         elif how == "x":
             return "", (0, 0)
-    if len(keys) != 1 or "" in keys:
+    # a loss of toughness is the removal number's, never a boost of less
+    if len(keys) != 1 or "" in keys or per["toughness"] < 0:
         return "", (0, 0)
     return keys.pop(), (per["power"], per["toughness"])
+
+
+#: The counts only the card's own play keeps (counters it gathers, what the same
+#: instruction has just tapped, removed or looked at, your speed): ONE, the least the
+#: text can mean once it counts anything (``how_many.SOME``).
+_ITS_OWN_RECORD = frozenset(
+    {
+        "TrackedSetSize",
+        "FilteredTrackedSetSize",
+        "PreviousEffectAmount",
+        "PreviousEffectCount",
+        "CountersOnObjects",
+        "PropertyAggregate",
+        "PlayerCounter",
+        "Speed",
+        "ConvokedCreatureCount",
+        "LifeGainedThisTurn",
+    }
+)
+
+
+def _boost_count(q: object) -> tuple[str, int]:
+    """:func:`_count_key`, and the counts a boost alone reads: a loss ("-X/-0") as a
+    negative multiple, the count less a printed number, the first count of a sum (a
+    floor) and :func:`_record_key`'s."""
+    key, times = _count_key(q)
+    node = cast("Any", q)
+    tag = tag_of(q)
+    if key:
+        return key, times
+    if tag == "Quantity":
+        return _boost_count(node.value)
+    if tag == "UpTo":
+        return _boost_count(node.max)
+    if tag == "Difference":
+        sides = (tag_of(side.qty) == "Power" for side in (node.left, node.right))
+        scopes = [
+            _scope(getattr(side, "qty", None)) for side in (node.left, node.right)
+        ]
+        over = all(sides) and scopes == ["EventSource", "Source"]
+        return (how_many.POWER_OVER, 1) if over else ("", 0)
+    if tag == "Multiply":
+        key, each = _boost_count(node.inner)
+        return key, node.factor * each if key else 0
+    if tag == "Offset":
+        key, each = _boost_count(node.inner)
+        read = key.startswith(how_many.NEW) and each == 1
+        return (f"{how_many.PLUS}{node.offset}:{key}", 1) if read else ("", 0)
+    if tag == "Sum":
+        return _boost_count(node.exprs[0])
+    key = _record_key(node.qty) if tag == "Ref" else ""
+    return key, 1 if key else 0
+
+
+def _taken_from(unit: AbilityUnit, counts: str) -> str:
+    """``counts``, or ONE only where you have the kind of permanent the unit takes its
+    counters from ("a counter for each lore counter removed": a Saga)."""
+    for node in iter_typed_nodes(unit.node) if counts == how_many.SOME else ():
+        if tag_of(node) == "RemoveCounter":
+            words = list_field(getattr(node, "target", None), "type_filters")
+            named = [f"Subtype:{w.inner}" for w in words if getattr(w, "inner", None)]
+            if len(named) == 1 and named[0] in how_many.board_counts()["permanents"]:
+                return how_many.ANY_OF + named[0]
+    return counts
+
+
+def _record_key(qty: object) -> str:
+    """The key of a count this turn, this cast or the card itself holds, ``""`` for
+    any other."""
+    q = cast("Any", qty)
+    tag = tag_of(q)
+    if tag in _ITS_OWN_RECORD:
+        return how_many.SOME
+    if tag == "CountersOn":
+        return {"Source": how_many.SOME, "Recipient": how_many.ON_IT}.get(_scope(q), "")
+    if tag == "ManaSpentToCast":
+        spell = "" if q.scope == "SelfObject" else how_many.VALUE + how_many.SPELL
+        if tag_of(q.metric) == "Total":
+            return spell or how_many.SPENT
+        kinds = list_field(getattr(q.metric, "source_filter", None), "type_filters")
+        named = [str(k.inner) for k in kinds if getattr(k, "key", "") == "Subtype"]
+        return f"{how_many.MANA_FROM}Subtype:{named[0]}" if named and not spell else ""
+    if tag == "ObjectManaValue":
+        event = _scope(q) == "EventSource"
+        return how_many.VALUE + how_many.SPELL if event else ""
+    if tag == "PlayerCount":
+        return how_many.LOST_LIFE if tag_of(q.filter) == "OpponentLostLife" else ""
+    if tag == "DistinctColorsAmong":
+        filt = getattr(q.source, "filter", None)
+        yours = filter_controller(filt) == "You" and not filter_predicates(filt)
+        return "colours" if yours else ""
+    if tag == "BattlefieldEntriesThisTurn":
+        plain = filter_core_types(q.filter) == ("Land",)
+        plain = plain and not filter_predicates(q.filter)
+        yours = tag_of(q.player) == "Controller"
+        return how_many.LAND_CAME if plain and yours else ""
+    if tag == "ObjectCount":
+        said = set(filter_predicates(q.filter))
+        if {"Another", "Attacking"} <= said:
+            return how_many.SOME
+        where = {
+            frozenset({"AttachedToSource"}): how_many.ANY_OF,
+            frozenset({"AttachedToRecipient"}): how_many.ATTACHED_IT,
+        }.get(frozenset(said))
+        if where:
+            kinds = [getattr(k, "inner", ()) for k in q.filter.type_filters]
+            kinds = kinds[0] if kinds and isinstance(kinds[0], list) else kinds
+            named = [f"Subtype:{getattr(k, 'inner', k)}" for k in kinds]
+            held = how_many.board_counts()["permanents"]
+            if named and all(k in held for k in named):
+                return where + how_many.ARMS.join(named)
+    return ""
 
 
 def _count_key(q: object) -> tuple[str, int]:
@@ -1316,6 +1433,9 @@ def _granted_link(
         (w for w in iter_typed_nodes(mod) if getattr(w, "effect", None) is n), None
     )
     duration = node_duration(n) or node_duration(owner) or ""
+    asked_of = getattr(getattr(mod, "definition", None), "cost", None)
+    # a cost of mana alone: one with {T} or a sacrifice stays unread
+    mana = ability_cost(asked_of).mana if tag_of(asked_of) == "Mana" else 0
     return replace(
         base,
         rule=RULE_PT,
@@ -1327,6 +1447,7 @@ def _granted_link(
         held=UNREAD if not duration else _held(duration),
         duration=duration,
         granted=True,
+        mana_in=mana,
         delivery=_granted_delivery(mod),
         conditional=conditional,
         **whom,
@@ -1417,7 +1538,8 @@ def _placement_link(
     counts = ""
     times = 0
     if how == "counted":
-        counts, times = _count_key(getattr(node, "count", MISSING))
+        counts, times = _boost_count(getattr(node, "count", MISSING))
+        counts = _taken_from(unit, counts)
         if _one_a_card(unit, getattr(node, "count", MISSING)):
             count, how, counts, times = 1, "fixed", "", 0
     enters = unit.origin == "replacement"
@@ -1539,6 +1661,14 @@ def price_of(unit: AbilityUnit, node: object) -> str:
             kinds.append(_PRICE_KINDS[tag])
     found = tuple(dict.fromkeys(kinds))
     return found[0] if len(found) == 1 else "compound" if found else ""
+
+
+def price_mana_of(unit: AbilityUnit) -> int:
+    """:attr:`BoostLink.price_mana`: the mana of a trigger's own payment."""
+    paid = [n for n in iter_typed_nodes(unit.node) if tag_of(n) == "PayCost"]
+    if unit.origin != "trigger" or len(paid) != 1:
+        return 0
+    return ability_cost(getattr(paid[0], "cost", None)).mana
 
 
 def price_kind_of(unit: AbilityUnit) -> str:
@@ -1750,6 +1880,20 @@ def _turn_asks(cond: object) -> tuple[str, int, bool] | None:
         return (MAX_SPEED, _SPEED_RAISES, False)
     qty = getattr(getattr(cond, "lhs", None), "qty", None)
     filt = getattr(qty, "filter", None)
+    if (metric := getattr(qty, "metric", None)) is not None:
+        # "if mana from a Treasure was spent to cast it": a Treasure of yours was there
+        made_by = filter_subtypes(getattr(metric, "source_filter", None))
+        if len(made_by) == 1 and tag_of(qty) == "ManaSpentToCast":
+            return (f"{how_many.PERMANENT}Subtype:{next(iter(made_by))}", 1, False)
+    if (
+        "AttachedToRecipient" in filter_predicates(filt)
+        and tag_of(qty) == "ObjectCount"
+    ):
+        # "as long as two or more Equipment are attached to it": others beside this one
+        least = fixed_count(getattr(cond, "rhs", None)) or 0
+        kinds_on = filter_subtypes(filt)
+        if getattr(cond, "comparator", "") == "GE" and least > 1 and len(kinds_on) == 1:
+            return (f"Subtype:{next(iter(kinds_on))}", least - 1, True)
     kinds = {t for arm in _arms(filt) for t in filter_core_types(arm)}
     if (
         tag_of(qty) == "SpellsCast"
@@ -2097,6 +2241,7 @@ def _token_link(
         condition=_condition(unit, node),
         condition_reads=_condition_reads(unit, node),
         price=price_of(unit, node),
+        price_mana=price_mana_of(unit),
         held=ATTACHED,
         who="bearer",
         token_unread=True,

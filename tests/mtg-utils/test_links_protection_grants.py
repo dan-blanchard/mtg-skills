@@ -223,7 +223,6 @@ def test_an_either_side_aura_is_read_on_yours_and_marked():
         ("Chance for Glory", pi.SPELL_GRANT),
         ("Sterling Grove", pi.NONCREATURE_GRANT),
         ("Avabruck Caretaker // Hollowhenge Huntmaster", pi.BACK_FACE),
-        ("Kid Loki", bi.NO_CELL),
     ],
 )
 # invariant: every case stands on the base; batch Q1 (the quick pass) moved its

@@ -33,7 +33,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable, Iterable, Mapping
 
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
@@ -108,6 +108,27 @@ _SUBTYPE = "Subtype:"
 _COUNTER = "Counters"
 #: phase's own word for a creature counted as it left, where it was.
 _ON_THE_BATTLEFIELD = "InZone"
+
+
+#: The mana spent to cast the card itself: its printed mana value and the X paid.
+SPENT = "n:mana_spent"
+#: Whether an opponent has lost life this turn (one opponent: none or one).
+LOST_LIFE = "n:lost_life"
+#: The lands that came in under your control this turn: your land drop.
+LAND_CAME = "n:land_came"
+#: The counters of any kind on the creature asked about: one, where it has any.
+ON_IT = "n:counters_on_it"
+#: The mana of one kind of permanent spent on a cast ("mana from a Treasure").
+MANA_FROM = "n:mana_from:"
+#: The permanents of a kind attached to the card itself, or those an instruction has
+#: just taken a counter from; (:data:`ATTACHED_IT`) those attached to the creature each
+#: boost reaches: one, where you have any.
+ANY_OF = "n:any_of:"
+ATTACHED_IT = "n:attached_to_it:"
+#: How far the power of the creature that died is over the card's own.
+POWER_OVER = "n:power_over"
+#: Between the kinds of an :data:`ANY_OF` key ("Aura and Equipment").
+ARMS = "|"
 
 
 @functools.cache
@@ -456,7 +477,9 @@ def answered(key: str, board: Board) -> bool:
     type, G471 (2)); every other count is carried (stated)."""
     if key.startswith(PLUS):
         return answered(key.removeprefix(PLUS).partition(":")[2], board)
-    if key.startswith(PERMANENT):
+    if key == SPENT or key.startswith(MANA_FROM):
+        return False  # the card's own cost, or its own Treasure, answers
+    if key.startswith((PERMANENT, ANY_OF, ATTACHED_IT)):
         return board_counts()["meta"]["boards"].get(board.name) == having.MEASURED
     return key.startswith(NEW)
 
@@ -468,13 +491,17 @@ def levels(key: str, board: Board, turn: int, *, out: bool, itself: bool) -> Spr
     if key.startswith(PLUS):
         more, _, rest = key.removeprefix(PLUS).partition(":")
         inner = levels(rest, board, turn, out=out, itself=itself)
-        return tuple((n + int(more), share) for n, share in inner)
+        return _merged((max(0, n + int(more)), share) for n, share in inner)
     if not answered(key, board):
         return ()
     if key == SOME:
         return ((1, 1.0),)
     if key == POWER:
         return _around(board.mean_power())
+    if key.startswith(VALUE):
+        return _around(_mean_value(key.removeprefix(VALUE), board, turn))
+    if (one := _there_or_not(key, board, turn)) is not None:
+        return ((0, 1 - one), (1, one))
     if key in (WITH_COUNTER, OTHERS_WITH_COUNTER):
         return _some_of(board, turn, out=out, less=int(key != WITH_COUNTER))
     row = (
@@ -495,6 +522,39 @@ def their_loss(least: int, board: Board, turn: int) -> float:
     turn ``turn`` ("if an opponent lost life this turn": :data:`THEIR_LOSS`)."""
     got = levels(THEIR_LOSS, board, turn, out=False, itself=False)
     return sum(share for n, share in got if n >= least)
+
+
+def power_over(own: int, board: Board) -> Spread:
+    """:data:`POWER_OVER`'s levels for a card of power ``own``: a creature of the
+    board's sizes, 0 where it is no larger (what a condition on it asks too)."""
+    sizes = enumerate(_shares(board.power_at_most))
+    return _merged((max(0, size - own), share) for size, share in sizes)
+
+
+def _merged(rows: Iterable[tuple[int, float]]) -> Spread:
+    found: dict[int, float] = {}
+    for n, share in rows:
+        found[n] = found.get(n, 0.0) + share
+    return tuple(sorted(found.items()))
+
+
+def _there_or_not(key: str, board: Board, turn: int) -> float | None:
+    """The chance by own turn that a count read as none or ONE is one; ``None`` for any
+    other key."""
+    if key == LOST_LIFE:
+        spread = levels(THEIR_LOSS, board, turn, out=False, itself=False)
+        return sum(share for n, share in spread if n)
+    if key == LAND_CAME:
+        return board.land_drop_on(turn)
+    if key == ON_IT:
+        return board.with_counter
+    if key.startswith((ANY_OF, ATTACHED_IT)):
+        none = 1.0
+        for kind in key.removeprefix(ANY_OF).removeprefix(ATTACHED_IT).split(ARMS):
+            held = having.or_more(board_counts()["permanents"][kind], turn)
+            none *= sum(share for n, share in held if not n)
+        return 1 - none
+    return None
 
 
 def x_paid(other_mana: float, symbols: int, board: Board, turn: int) -> Spread:

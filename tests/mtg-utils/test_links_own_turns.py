@@ -245,8 +245,9 @@ def test_a_role_token_counts_the_attack_of_the_turn_it_comes():
         ("Docent of Perfection // Final Iteration", 0.5496, 0.3579),
         # its back face's "Other Vampire creatures you control get +2/+2."
         ("Bloodline Keeper // Lord of Lineage", 0.1684, 0.1406),
-        # the Class's level 3: "Creatures you control get +1/+1."
-        ("Paladin Class", 4.1107, 3.2639),
+        # the Class's level 2: "Creatures you control get +1/+1." (4.1107, 3.2639); with
+        # its level 3's pump, a count of attackers now read (packet-boosts-1)
+        ("Paladin Class", 5.0803, 4.0653),
         # an anthem that asks counters on its own card (station)
         ("Lumen-Class Frigate", 4.7494, 3.1803),
     ],

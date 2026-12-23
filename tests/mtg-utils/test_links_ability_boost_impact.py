@@ -234,7 +234,10 @@ def test_a_units_links_read_one_worth_and_one_mana():
     assert len(sized) == 2
     assert sized[0].value == sized[1].value
     assert got.yours == pytest.approx(sized[0].value, rel=1e-12)
-    assert got.asked == pytest.approx(sized[0].asked, rel=1e-12)
+    # packet-boosts-1: its haste mode is read, an arrival turn's use paid apart
+    (hasty,) = (p for p in got.parts if p.life)
+    assert got.life == pytest.approx(hasty.life, rel=1e-12)
+    assert got.asked == pytest.approx(sized[0].asked + hasty.asked, rel=1e-12)
 
 
 def test_the_readout_adds_the_ability_part_to_the_counters_and_keeps_its_mana_apart():
@@ -274,7 +277,6 @@ def test_the_registry_counts_an_ability_link_and_says_its_inputs():
     ("name", "word"),
     [
         ("Agonasaur Rex", ab.EVENT),
-        ("Captain Lannery Storm", bi.NARROWED_PICK),
         ("Odric, Lunarch Marshal", bo.PROTECTION_WORD),
         ("Myr Battlesphere", bi.X_WORD),
         ("Undulating Witness", ab.KEEPS_ITS_SIZE),
@@ -285,7 +287,6 @@ def test_the_registry_counts_an_ability_link_and_says_its_inputs():
         ("Inferno of the Star Mounts", bi.TOP_BAND),
         ("Turtle-Duck", ab.ANIMATION),
         ("Duskana, the Rage Mother", bi.NARROWED_PICK),
-        ("Reyav, Master Smith", bi.NARROWED_PICK),
     ],
 )
 # invariant: Diamond Faerie's Snow narrowing has no cell on the base or after slice B7a;

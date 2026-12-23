@@ -116,11 +116,12 @@ def test_a_one_turn_counted_boost_reads_no_figure() -> None:
     assert bo.ONE_TURN_WORD in {p.word for p in got.parts}
 
 
-def test_a_counted_boost_under_a_condition_reads_no_figure() -> None:
-    # Sardian Cliffstomper: its count sits under a condition; without the guard 3.16
+def test_a_counted_boost_under_a_condition_is_never_read_without_it() -> None:
+    # Sardian Cliffstomper asks four Mountains: 4.55 read without the condition, x .7
+    # four times (packet-boosts-1, rows R2B.G2 and R2B.G3) = 1.09
     got = bi.boosted(testkit.test_card("Sardian Cliffstomper"), BOARDS["limited"])
-    assert got.yours == 0.0
-    assert bi.COUNT_CONDITION in {p.word for p in got.parts}
+    assert 0.98 <= got.yours <= 1.20
+    assert got.status == "quick pass"
 
 
 def test_a_count_of_one_creature_type_reads_the_kinds_own_count() -> None:

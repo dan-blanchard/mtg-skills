@@ -188,11 +188,10 @@ def test_a_keyword_counter_beside_a_loss_of_all_abilities_reads_nothing():
         # G313.2: an opponent's state
         ("Rankle, Pitiless Trickster", bi.CONDITIONAL_SELF),
         ("Knight of Grace", bi.CONDITIONAL_SELF),
-        # G313.3: the city's blessing is a high bar; a dungeon and a land subtype match
+        # G313.3: the city's blessing is a high bar; a completed dungeon is read since
+        # packet-boosts-1 (row R2B.G3, four rooms)
         ("Snubhorn Sentry", qp.HIGH_THRESHOLD),
-        ("Cloister Gargoyle", qp.TYPE_MATCH),
         # G317: batch 1's anthems under the same conditions, one rule a condition
-        ("Nadaar, Selfless Paladin", qp.TYPE_MATCH),
         ("Tendershoot Dryad", qp.HIGH_THRESHOLD),
     ],
 )

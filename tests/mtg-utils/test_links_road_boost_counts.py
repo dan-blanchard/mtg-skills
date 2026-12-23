@@ -76,8 +76,13 @@ def test_tapped_creatures_are_your_attackers_of_the_turn() -> None:
     # by review's hand reading: Augusta 1.32 (# from the code)
     got = bi.boosted(
         test_card("Plargg, Dean of Chaos // Augusta, Dean of Order"), LIMITED
-    ).yours
-    assert got == pytest.approx(1.32, abs=0.1)
+    )
+    tapped, untapped = (p.value for p in got.parts if p.value)
+    assert tapped == pytest.approx(1.32, abs=0.1)
+    # her other line, "untapped creatures ... +0/+1", at the rest of them: read since
+    # packet-boosts-1 (row R2B.G4)
+    assert got.yours == pytest.approx(tapped + untapped, rel=1e-9)
+    assert 0 < untapped < tapped
 
 
 def test_attacking_and_tapped_narrowings_read_the_attackers() -> None:

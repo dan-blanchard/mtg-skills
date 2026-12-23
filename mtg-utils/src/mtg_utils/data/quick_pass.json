@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/cards-later/write_rows.py + impact/owed-last/write_rows.py + impact/becomes/rows.py + impact/exile-until/quick_row.py + impact/token-counts/rows.py + ~/mtg/tuner-work/cause-graph/impact/small-families/review/fixes.py + impact/small-families-2/rows_s2.py + impact/small-families-3/rows_s3.py + impact/misreads-4/fix/write_rows.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/cards-later/write_rows.py + impact/owed-last/write_rows.py + impact/becomes/rows.py + impact/exile-until/quick_row.py + impact/token-counts/rows.py + ~/mtg/tuner-work/cause-graph/impact/small-families/review/fixes.py + impact/small-families-2/rows_s2.py + impact/small-families-3/rows_s3.py + impact/misreads-4/fix/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/packet-boosts-1/rows_table.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -3465,6 +3465,148 @@
    "example": "Dai Li Agents"
   },
   {
+   "id": "R2B.G1",
+   "word": "boost_impact.COUNT_AS_ONE",
+   "family": "boost",
+   "formula": "an amount nobody holds",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one: the least the text can mean once it counts anything"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "G1: a boost by a count no file holds: ONE where the card's own play keeps the count (counters it gathers, creatures it has just tapped, cards it has just looked at, your speed), and where a file holds the chance of any at all, ONE on that chance by turn (an opponent has lost life, your land drop, an Aura or an Equipment attached, a counter on the creature: Board.with_counter); as many Mutagens as a creature had counters: one. Words: 'a counted boost: its count unread'.",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Bruenor Battlehammer"
+  },
+  {
+   "id": "R2B.G2",
+   "word": "boost_impact.COUNT_CONDITION",
+   "family": "boost",
+   "formula": "the condition value on a counted boost",
+   "lift": null,
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G2: a boost under a condition nobody counts, read as if it were met, times the one condition value (general_inputs.json `condition`): a counted boost ('attacks alone', a Class's level), the one Treasure a card makes paying for a creature. Words: 'a counted boost under a condition: unread'.",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Team Avatar"
+  },
+  {
+   "id": "R2B.G10",
+   "word": "boost_impact.GIVEN_ONCE",
+   "family": "boost",
+   "formula": "an arriving creature's one attack",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one attack of its own, on the turn it comes"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "G10: haste that an ability gives once, to a creature arriving this turn (CR 302.6, 702.10b): one attack of an average arriving creature, as row B6b.2 reads it. A creature the ability itself puts into play for the turn alone (Swift Warkite, Emperor of Bones; Chrome Dome's copy, on the chance you have another artifact creature): the attack is all it does. A sacrificed source: the creatures that enter that turn. A creature that buys haste for itself: its own arrival-turn attack where the mana of that turn pays for both. HIGH: a small creature card or a copied artifact attacks for less than the average. Words: 'haste (the arrival attack)'.",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Swift Warkite"
+  },
+  {
+   "id": "R2B.G3",
+   "word": "boost_impact.FURTHER",
+   "family": "boost",
+   "formula": "the condition value once more a further thing",
+   "lift": null,
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G3: conditions nobody counts by how many things they ask (``things``, stated: a completed dungeon is four rooms, the shortest way through most of them), the condition value once for each: a completed dungeon .7 four times; that the card has become a type its own ability gives it, that they control none of a rare kind (LOW), that a revealed or chosen card is of a type (HIGH), once. And a counted boost whose condition asks several of a thing (\"if you control four or more Mountains\"): the one condition value (row R2B.G2) and once more for each thing past the first. Rough: the count itself is still read at its mean, below the threshold too. Words: 'a counted boost under a condition', 'a type match in the condition'.",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Sardian Cliffstomper",
+   "things": {
+    "CompletedADungeon": 4,
+    "SourceMatchesFilter": 1,
+    "DefendingPlayerControlsNone": 1,
+    "RevealedHasCardType": 1
+   }
+  },
+  {
+   "id": "R2B.G4",
+   "word": "boost_impact.PART_OF_THEM",
+   "family": "boost",
+   "formula": "the share the narrowing names, else the condition value",
+   "lift": null,
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G4: a narrowing no measured cell holds. Where a file or the board holds the share it names, that share by turn: a creature type's share of your creatures, the counted attackers for \"tapped\", one Aura or Equipment out over your creatures, the board's share with a +1/+1 counter. Else the reading without the narrowing x the condition value (a toughness under a count; the creatures that convoked it, HIGH; those of its own name). An event narrowed to a kind (a Detective turned face up, a Rat blocked, a Lesson cast): the stated event rate on the counted chance you have one, or x the condition value; a Lesson at the casts of instants and sorceries. Words: 'a narrowing the mix has no cell for', 'a narrowed pick'.",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Zar Ojanen, Scion of Efrava"
+  },
+  {
+   "id": "R2B.G9",
+   "word": "boost_impact.MANA_PRICE",
+   "family": "boost",
+   "formula": "the condition value, the mana paid with it",
+   "lift": null,
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G9: a trigger that asks mana for its token (\"you may pay {1}. When you do\"): paid on .7 of its firings, its mana charged on those at the price of a mana held that turn. HIGH where the card comes on curve with no mana over. Words: 'a price on its trigger'.",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Merry Bards"
+  },
+  {
+   "id": "R2B.G9b",
+   "word": "boost_impact.HANDED",
+   "family": "boost",
+   "formula": "the holder's own ability, while the Aura stays",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the uses are the measured rate of a creature's own ability of that cost"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "An activated ability an Aura gives its creature (\"{R}: this creature gets +1/+0\"): one creature's ability at the measured uses of a pump of that cost, on the turns that creature stays; its mana with it. HIGH: the creature may be sick or tapped. Words: 'a granted ability's: its holder unread'.",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Dragon Mantle"
+  },
+  {
+   "id": "R2P.G4",
+   "word": "boost_impact.NO_CELL",
+   "family": "protection",
+   "formula": "the share the narrowing names",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the share itself is read by turn"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G4: a lasting protective grant to a narrowed group no measured cell holds (tapped creatures, untapped Dragons, the chosen type, enchanted creatures, those with a counter put on them): the grant's own reading on the counted or stated share of your creatures the narrowing names, by turn. A threat's timing is unread: a creature tapped by its attack is so on their turn too. Words: 'a narrowing the mix has no cell for'.",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Lost in the Maze"
+  },
+  {
    "id": "R2T.tapped",
    "word": "body_presence.UNTAPS_NEXT",
    "family": "presence",
@@ -3496,24 +3638,6 @@
    "why": "a one-turn pump beside hexproof, indestructible or another protective keyword: the opposing creatures killed and the damage of the pump alone through the trick run's rows (M-T measured pumps with no such keyword); the creature kept is the protection number's save, never counted here. HIGH for a card held for a removal spell in place of a fight",
    "decision": "74, 75, 80, 227; G690",
    "example": "Crumb and Get It"
-  },
-  {
-   "id": "R2B.G2",
-   "word": "trick_impact.RIDER_ROW",
-   "family": "boost",
-   "formula": "the row of the two effects together less the first's own, never below 0, times the condition value",
-   "lift": null,
-   "factor": {
-    "ref": [
-     "condition",
-     "value"
-    ]
-   },
-   "status": "quick pass",
-   "direction": "either",
-   "why": "G2, a condition nobody counts: a second one-turn effect under a condition of its own ('if that creature is an Ally, it also gains flying'), beside a first one with none. It adds what the two together do beyond the first alone, at the one condition value (general_inputs.json `condition`); the first keeps its own figure. Low where the caster waits for the condition or picks a target that meets it, high where the deck seldom has it. Serves the word 'a second one-turn effect under a condition: its share is unread'",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Yip Yip!"
   },
   {
    "id": "R2C.G1",

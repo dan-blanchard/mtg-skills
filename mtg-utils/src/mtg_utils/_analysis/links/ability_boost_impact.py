@@ -451,6 +451,9 @@ def _held(
     each with its condition lifted where ``lifted`` (:func:`_lift`); with ``alone``,
     only those that reach the same creatures as ``link`` (:data:`MIXED_ROW`); a
     counted one fixed at ``level`` of its count (``boost_impact.at_level``)."""
+    if link.handed:
+        # an Aura's gift read as its creature's own ability: this link alone
+        return (_lift(link) if lifted else link,)
     held = tuple(
         bi.at_level(lk, level) if level is not None and lk.counts else lk
         for lk in card_boost_links(card)
@@ -699,6 +702,35 @@ def _watch_read(link: BoostLink) -> bool:
     )
 
 
+#: The spell types: only instants and sorceries have them (CR 205.3k).
+_SPELL_TYPES = frozenset(
+    f"Subtype:{name}" for name in ("Adventure", "Arcane", "Lesson", "Omen", "Trap")
+)
+
+
+#: The narrowings of an event read as one kind: a type, a colour, "noncreature", an
+#: enchanted or equipped creature.
+_ONE_KIND = ("Subtype:", "HasColor:", "Non:Creature", "HasAnyAttachmentOf")
+
+
+def _event_of_a_kind(
+    link: BoostLink, card: dict, board: Board
+) -> tuple[BoostLink, bi.When | None] | None:
+    """An event narrowed to a kind no row counts, as (the plain event, the chance by
+    turn that you have one of the kind): a spell type cast among the counted instants
+    and sorceries; ``None`` for the chance where no file holds it (the one condition
+    value then, row ``boost_impact.PART_ROW``); ``None`` for any other narrowing."""
+    kinds = [t for t in link.watch_narrowed if t != "NonToken"]
+    if len(kinds) != 1 or not kinds[0].startswith(_ONE_KIND):
+        # two things at once, or a size: far rarer than one condition value
+        return None
+    kind = kinds[0]
+    easy = replace(link, watch_narrowed=(), watch_subtype=False, event_narrowed=False)
+    if kind in _SPELL_TYPES:
+        return replace(easy, event_row="cast:instant_sorcery"), None
+    return easy, bi.one_there(kind, link, card, board)
+
+
 def _key(link: BoostLink, live: tuple[BoostLink, ...]) -> tuple[str, str]:
     """(the cell key the unit reads, its fallback over the mana bands)."""
     read = ability_boost_rates()["read"]
@@ -709,7 +741,8 @@ def _key(link: BoostLink, live: tuple[BoostLink, ...]) -> tuple[str, str]:
     if link.delivery == _LOYALTY or link.loyalty_ability:
         key = f"{_LOYALTY_ROW}|{_WHOLE}"
         return key, key
-    row = _ROWS[link.who] if pt else _KEYWORD_ROW
+    # an Aura's gift is used as a creature uses its own ability
+    row = _ROWS[_SELF if link.handed else link.who] if pt else _KEYWORD_ROW
     band = str(min(link.mana_in, int(read["top_band"])))
     if link.other_cost:
         return f"{_COST_ROW}|{row}|{band}", f"{_COST_ROW}|{row}|{_WHOLE}"
@@ -1225,6 +1258,63 @@ def _unit_boost(
         )
         if got.value:
             return qp.quick(got, qp.row(row))
+    if (
+        word == bi.GRANTED
+        and link.delivery == "granted:ability"
+        and link.who == "bearer"
+        and link.mana_in
+        and bi._attached_kind(card) == bi.AURA  # noqa: SLF001
+    ):
+        # "Enchanted creature has '{R}: ...'": its creature's own ability, while the
+        # Aura stays on it
+        own = replace(
+            link, handed=True, granted=False, delivery=_ACTIVATED, who=_ONE, unpriced=()
+        )
+        on = bi.on_its_creature(card, board)
+        got = _unit_boost(
+            own,
+            card,
+            board,
+            lifted=lifted,
+            alone=alone,
+            level=level,
+            when=bi.both(when, on),
+        )
+        if got.value:
+            return qp.marked(got, qp.row(bi.HANDED_ROW))
+    of_a_kind = (
+        _event_of_a_kind(link, card, board)
+        if word == bi.NARROWED_PICK and link.watch_narrowed
+        else None
+    )
+    if of_a_kind is not None:
+        easy, on = of_a_kind
+        got = _unit_boost(
+            easy,
+            card,
+            board,
+            lifted=lifted,
+            alone=alone,
+            level=level,
+            when=bi.both(when, on),
+        )
+        if got.value:
+            row = qp.row(bi.PART_ROW)
+            return (qp.quick if on is None else qp.marked)(got, row)
+        if _is_zero(got, link):
+            return got
+    if word == bi.NO_CELL and (share := bi.share_there(link, card, board)) is not None:
+        got = _unit_boost(
+            replace(link, narrowed=()),
+            card,
+            board,
+            lifted=lifted,
+            alone=alone,
+            level=level,
+            when=bi.both(when, share),
+        )
+        if got.value:
+            return qp.marked(got, qp.row(bi.PART_ROW))
     if word in _ALONE_ROWS and not alone:
         got = _unit_boost(
             link, card, board, lifted=lifted, alone=True, level=level, when=when
@@ -1251,6 +1341,8 @@ def _unit_boost(
         )
         if _is_zero(read, link):
             return read
+        if read.value and not read.word and (things := bi.things_asked(link)):
+            return bi.at_things(read, things)
     if word and word != THIN:
         got = (
             None
@@ -1311,6 +1403,17 @@ def _unit_boost(
                 return qp.marked(part, qp.row(STACK_ROW))
             fallback = PROWESS_STACKS
         return bi.Part(ABILITY, link.unit, link.ability, word=word or fallback)
+    if (
+        rule == ARRIVAL
+        and unit.who == _SELF
+        and bp.HASTE in folded_keywords(unit)
+        and not link.conditional
+    ):
+        # haste as it comes: its own arrival turn's attack, on the arrivals it has it
+        came = arrival_rows(card, board)
+        there = sum(w for _t, w in bi.weighed(came, when))
+        life, _how = bi.own_haste(link, card, board)
+        part = replace(part, life=life * there / (sum(w for _t, w in came) or 1.0))
     if bi.pick_kind(unit):
         # whoever may pick any creature may pick one of the kind: never above it
         anyone = _unit_boost(
@@ -1740,15 +1843,20 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
     of them (``impact.sum_by_ability``), their uses' mana beside."""
     links = [lk for lk in card_boost_links(card) if ability_link(lk, card)]
     parts = tuple(link_ability_boost(lk, card, board) for lk in links)
-    once: dict[str, tuple[bi.Part, BoostLink]] = {}
+    once: dict[tuple[str, bool], tuple[bi.Part, BoostLink]] = {}
     for p, lk in zip(parts, links, strict=True):
-        if (p.value or p.life) and lk.unit not in once and tr.RIDER_MARK not in p.marks:
-            once[lk.unit] = (p, lk)
+        # haste is asked for on the turn the card comes, a choice's other keywords on
+        # the turns after it (Shifting Ceratops): each a use of its own
+        key = (lk.unit, not p.value)
+        if (p.value or p.life) and key not in once and tr.RIDER_MARK not in p.marks:
+            once[key] = (p, lk)
     for p in parts:
-        if tr.RIDER_MARK in p.marks and p.unit in once:
-            first, lk = once[p.unit]
+        # a second effect under a condition adds to its unit's own boost
+        at = next((k for k in ((p.unit, False), (p.unit, True)) if k in once), None)
+        if tr.RIDER_MARK in p.marks and at is not None:
+            first, lk = once[at]
             both = replace(first, value=first.value + p.value, life=first.life + p.life)
-            once[p.unit] = (qp.marked(both, qp.row(tr.RIDER_ID)), lk)
+            once[at] = (qp.marked(both, qp.row(tr.RIDER_ID)), lk)
     sized = _events_added([(p.value, lk) for p, lk in once.values()])
     return AbilityBoosts(
         yours=sum_by_ability(sized) if sized else 0.0,
