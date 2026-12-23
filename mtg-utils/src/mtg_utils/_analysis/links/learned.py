@@ -35,6 +35,8 @@ from mtg_utils._card_ir.crosswalk.reads import iter_cost_leaves
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from mtg_utils._analysis.links.life import LifeLink
     from mtg_utils._analysis.links.mana import ManaLink
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
@@ -223,6 +225,27 @@ def _on_its_host(row: dict, a: ac.Ability) -> bool:
     )
 
 
+def _permission_said_twice(
+    row: dict, read: Sequence[ac.Ability], a: ac.Ability, key: str
+) -> bool:
+    """Whether the line hands cards in your graveyard a way to be cast that another line
+    of its face lets you use ("have sneak", then "you may cast creature spells from your
+    graveyard using their sneak abilities"): one effect is one learned line, the
+    permission's (G703)."""
+    if key != _PERMISSION:
+        return False
+    deep = {u["unit"]: u["deep"] for u in row["units"] if u["face"] == a.face}
+    alike = [one.unit for one in read if one.face == a.face and key in one.kinds]
+    hands = {unit for unit in alike if _HANDED in deep.get(unit, ())}
+    return a.unit in hands and len(hands) < len(alike)
+
+
+#: phase's change that hands a keyword.
+_HANDED = "AddKeyword"
+#: The learned kind of a permission to cast cards from your graveyard.
+_PERMISSION = "static:GraveyardCastPermission"
+
+
 def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
     """One line per (ability, kind), and one per unit of measure within it."""
     board = as_cast(card, board)
@@ -233,12 +256,15 @@ def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
         for face in fc.reads(card, board)
     }
     out = []
-    for a in ac.classify(row):
+    read = ac.classify(row)
+    for a in read:
         its_card, its_board = faces.get(
             (a.face, a.unit), faces.get((a.face, None), (card, board))
         )
         in_force = row["in_force_by_face"].get(a.face, row["in_force"])
         for key in a.kinds:
+            if _permission_said_twice(row, read, a, key):
+                continue
             kind = ac.LEARNED[key]
             if key == ac.ENERGY_LEFT:
                 amounts = (energy_left(its_card, its_board, a.face, a.unit),)

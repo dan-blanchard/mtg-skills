@@ -24,6 +24,7 @@ from mtg_utils._analysis.links.draw_impact import card_draw_links, is_price
 from mtg_utils._analysis.links.effect_events import card_effect_event_links
 from mtg_utils._analysis.links.enters import card_enter_links
 from mtg_utils._analysis.links.impact import COMMANDER, LIMITED, impact
+from mtg_utils._analysis.links.learned import learned_lines
 from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils._proof_kit import coverage
@@ -174,3 +175,12 @@ def test_a_deck_of_one_colour_spends_one_colour() -> None:
     assert mana_impact.count_on("colours", LIMITED, 5, card, one) == 1
     # no deck in hand: the two a deck plays (row B1.2)
     assert mana_impact.count_on("colours", LIMITED, 5, card) == 2
+
+
+def test_one_effect_is_one_learned_line() -> None:
+    # G703: a sneak handed to the cards of your graveyard, and the leave to use it, are
+    # one permission; two lines that hand different cards a flashback are two effects
+    kind = "static:GraveyardCastPermission"
+    for name, lines in (("Ninja Teen", 1), ("Iroh, Grand Lotus", 2)):
+        read = learned_lines(test_card(name), LIMITED)
+        assert [one.kind for one in read].count(kind) == lines, name
