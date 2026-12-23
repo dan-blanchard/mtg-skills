@@ -30,6 +30,11 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   (flavour names, faces) holds equal rows, kept once with the pool name's weight; two rows
   of one key that differ are refused by name (`duck/one_row.py`, which `census` and
   `pre-review` read through too, so an older cached file works).
+  The table's name carries the pool's digest (names and weights). `--limited FILE` (or
+  `$MTG_SKILLS_LIMITED_POOL`; JSON lines of `name`, `play_weight`), taken by `values`,
+  `census` and `pre-review`'s census, adds limited's own cards (in the played pool under
+  neither name nor front face; play weight 0) and a column `limited_weight`, which
+  `census` prints beside the played weight. `census --dumps` does not read it.
 - `census <A> <B> [--family F] [--board B] [--played|--all]`: what moved between two trees (or
   values parquets): per family and board, cells compared and differing, cards, median and
   largest change, gained / lost / status / word changes; `--family` adds the top movers and a
@@ -120,6 +125,7 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
 |---|---|---|
 | the work root: values caches, scratch copies, pre-review outputs, the private cache | `--root` | `$MTG_SKILLS_SLICE_KIT_DIR` |
 | the played pool (parquet or CSV with `name`, `play_weight`) | `--pool` | `$MTG_SKILLS_PLAYED_POOL` |
+| limited's own pool (JSON lines), optional | `--limited` | `$MTG_SKILLS_LIMITED_POOL` |
 | the replay fact tables | | `$MTG_SKILLS_REPLAY_FACTS` |
 | the folder holding the module that opens them (`replay_tidy.py`) | | `$MTG_SKILLS_REPLAY_TIDY` |
 | the scoring root, for `tune-diff` | `--scoring-root` | `$MTG_SKILLS_PRECON_SCORE_DIR` |

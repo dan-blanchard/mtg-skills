@@ -17,7 +17,9 @@ THE GATE (``gate <head> <outputs> <baseline> [--score RUN BASE] [--review-copy D
 5. COVERAGE ROWS with the slice's own kit (its worktree's ``proof-kit``) and COVERAGE
    against the baseline (``coverage-<head>.txt``).
 6. CI on the frozen copy (``score.ci_checks``: ruff, ty and every suite under an empty
-   HOME and cache).
+   HOME and cache). It STARTS WITH THE DUMP, once the copy is made ready
+   (``score.ready``), and is waited for here; ``--ci-after`` runs it here instead.
+   ``--suite-file`` takes the mtg-utils suite's result instead of running it.
 7. Optionally a quick SCORING run (``precon-score quick``).
 
 Every step's output lands in ``coordinator-gate-<head>.txt`` (ending ``## done``) and in
@@ -43,12 +45,14 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TextIO
 
+from mtg_utils._proof_kit import lock as kit_lock
 from mtg_utils._proof_kit import score as kit_score
 from mtg_utils._proof_kit.dump import empty_srchash, kithash, srchash, stamp
 from mtg_utils._proof_kit.lock import LockTimeout
@@ -138,8 +142,11 @@ class Hooks:
     dump: Callable[[str, Path], int] = lambda _head, _out: FAILED
     #: ``cmd`` in ``cwd`` with its output to ``log`` (the slice's own kit's commands)
     run: Callable[..., int] = run_logged
-    #: CI's checks on the frozen copy, the tails to the log
-    ci: Callable[[Path, Path], None] = kit_score.ci_checks
+    #: CI's checks on the frozen copy, the tails to the log (``suite_file=`` only
+    #: where ``--suite-file`` was given)
+    ci: Callable[..., None] = kit_score.ci_checks
+    #: the frozen copy made ready before the dump and CI run side by side
+    ready: Callable[[Path], object] = kit_score.ready
     sleep: Callable[[float], None] = time.sleep
     now: Callable[[], str] = lambda: time.strftime("%a %b %d %H:%M:%S %Y")
     free: Callable[[], str] = free_space
@@ -163,6 +170,45 @@ class Plan:
     score: tuple[str, str] | None = None  # (run, base run)
     tries: int = TRIES
     retry_sleep: float = RETRY_SLEEP
+    suite_file: Path | None = None  # the mtg-utils suite's result, already run
+    ci_after: bool = False  # CI after the coverage, not beside the dump
+
+
+class _CI:
+    """CI's run: in a thread beside the dump, or in place when waited for."""
+
+    def __init__(self, plan: Plan, hooks: Hooks) -> None:
+        self.log = plan.outputs / f"ci-{plan.head}.log"
+        more = {"suite_file": plan.suite_file} if plan.suite_file else {}
+        self.run = lambda: hooks.ci(plan.review_copy, self.log, **more)
+        self.thread: threading.Thread | None = None
+        self.raised: BaseException | None = None
+
+    def start(self) -> None:
+        self.log.unlink(missing_ok=True)  # an earlier gate's log is not this one's
+        fds = kit_lock.pass_fds()  # before the dump takes its lock
+
+        def work() -> None:
+            try:
+                with kit_lock.passing(fds):
+                    self.run()
+            except BaseException as exc:  # noqa: BLE001 - raised again by ``wait``
+                self.raised = exc
+
+        self.thread = threading.Thread(target=work, name="gate-ci")
+        self.thread.start()
+
+    def join(self) -> None:
+        if self.thread:
+            self.thread.join()
+
+    def wait(self) -> None:
+        if not self.thread:
+            self.run()
+            return
+        self.join()
+        if self.raised:
+            raise self.raised
 
 
 class _Gate:
@@ -172,6 +218,7 @@ class _Gate:
         self.steps: list[dict] = []
         self.fields: dict = {}
         self.failed: str | None = None
+        self.ci = _CI(plan, hooks)
         self.dump_dir = plan.outputs / f"gate-dump-{plan.head}"
         # read at once after the freeze: the gated head, and the reflog's length
         self.head, self.reflog, _ = hooks.frozen_state(plan.review_copy)
@@ -223,6 +270,7 @@ class _Gate:
 
     def write(self, exit_code: int) -> None:
         h = self.p.head
+        self.ci.join()  # a stopped gate still waits for CI to end
         if self.failed:
             self.line(f"## FAILED at step {self.failed}: the gate stopped")
         self.line(f"free {self.h.free()}")
@@ -353,6 +401,11 @@ def gate(
         return REFUSED
     out.mkdir(parents=True, exist_ok=True)
     g = _Gate(plan, hooks, say)
+    if plan.suite_file:
+        why = kit_score.suite_file_refusal(plan.suite_file, g.head)
+        if why:
+            say(f"REFUSED: --suite-file: {why}")
+            return REFUSED
     g.line(
         f"# coordinator's merge gate for {h} on main "
         f"{hooks.main_short(plan.repo)} ({hooks.now()})"
@@ -379,6 +432,9 @@ def gate(
                 hooks.sleep(plan.retry_sleep)
         return rc, [*notes, f"dump rc={rc} (tries {tries})"]
 
+    if not plan.ci_after:
+        hooks.ready(w)
+        g.ci.start()
     g.step("dump", dump_step)
     if g.stopped:
         g.write(FAILED)
@@ -484,8 +540,8 @@ def gate(
 
     # 6. CI on the frozen copy
     def ci_step() -> tuple[int, list[str]]:
-        log = out / f"ci-{h}.log"
-        hooks.ci(w, log)
+        g.ci.wait()
+        log = g.ci.log
         clines = log.read_text(errors="replace").splitlines() if log.exists() else []
         fields = ci_fields(clines)
         g.fields["ci"] = fields

@@ -44,7 +44,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from mtg_utils._slice_kit import card as card_mod
-from mtg_utils._slice_kit import duckrun, gitutil, isolation, values
+from mtg_utils._slice_kit import duckrun, gitutil, isolation, roots, values
 from mtg_utils._slice_kit.roots import KitError
 
 SEND_BACK_CODE = 3
@@ -495,15 +495,15 @@ def sec2(base, head, files, out, args):
 
 
 def values_parquet(root, rev, pool_file):
-    values.build(
+    return values.build(
         root,
         REPO,
         rev,
         kind="played",
         pool_file=pool_file,
+        limited_file=roots.limited_pool(),
         say=lambda m: (OUTD / f"values-{rev[:9]}.log").open("a").write(m + "\n"),
     )
-    return values.cached_path(root, gitutil.src_tree_hash(REPO, rev), "played")
 
 
 def fmt(v):

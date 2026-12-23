@@ -32,7 +32,7 @@ uv run proof-kit verdict <base dump> <head dump>   # what moved; the VERDICT lin
 uv run proof-kit quick <source> <out> <baseline> [--tree <tree>]   # a QUICK dump
 uv run proof-kit quick-verdict <baseline> <quick dump>
 uv run proof-kit cmp pool|facts|lanes|needs <a file> <b file>   # detail, file against file
-uv run proof-kit gate <head> <outputs> <baseline> [--score <run> <base run>] [--review-copy DIR]  # the merge gate
+uv run proof-kit gate <head> <outputs> <baseline> [--score <run> <base run>] [--review-copy DIR] [--suite-file F] [--ci-after]  # the merge gate
 uv run proof-kit land <gated head> <outputs> [--remove <old baseline>]...   # after the merge and the push
 uv run proof-kit duck-build <dump> | duck-diff <a> <b> | duck-query <db> "SQL" | duck-proof <dump>
 uv run proof-kit adopt --prove <old kit's dump> <this kit's dump of the same tree>
@@ -295,7 +295,17 @@ The gate, in order (a failed step stops it, says which and exits 1):
    `proof-kit` (its registry rows), saved as `coverage-rows-<head>.log` and
    `coverage-<head>.txt`.
 6. CI on the frozen copy (`score.ci_checks`: ruff, ty, every suite under an empty HOME and
-   cache), `ci-<head>.log`; a command that exits non-zero is written
+   cache). It STARTS WITH THE DUMP, after `uv sync` in each skill folder, one after another
+   (`score.ready`), and is waited for here; a gate stopped earlier still waits for it.
+   `--ci-after` runs it here instead. The checks run side by side, at most `CI_WORKERS` (4)
+   processes (`MTG_SKILLS_CI_WORKERS`), the mtg-utils suite in 4 parts of whole `test_*.py`
+   files balanced by size; a part with no `passed`/`failed` line is a failure.
+   `--suite-file F` takes the mtg-utils suite's result (`tools/box/suite_locked.py`) instead
+   of running it: the name holds the head's first nine characters and the last line says
+   `N passed` with no `failed`, `error` or `only` subset, else the gate is REFUSED.
+   A copy that moves while CI runs is named at the step that noticed it, which may be
+   an earlier one than `ci`. The log, `ci-<head>.log`, is written in the old order when
+   all are done; a command that exits non-zero is written
    `!! <command> FAILED (exit N)` with its last lines (ruff's "Found N errors."), and
    fails the step (`ci.failed` lists them, `ci.tests_failed` the suites' own counts); a
    line that says a check did not pass fails it too.

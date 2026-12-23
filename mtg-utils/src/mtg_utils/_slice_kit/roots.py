@@ -19,6 +19,7 @@ from mtg_utils._proof_kit.workers._kit_guard import real_cache_refusal
 
 ROOT_ENV = "MTG_SKILLS_SLICE_KIT_DIR"
 POOL_ENV = "MTG_SKILLS_PLAYED_POOL"
+LIMITED_ENV = "MTG_SKILLS_LIMITED_POOL"
 FACTS_ENV = "MTG_SKILLS_REPLAY_FACTS"
 TIDY_ENV = "MTG_SKILLS_REPLAY_TIDY"
 
@@ -67,6 +68,19 @@ def played_pool(given: str | Path | None = None) -> Path:
     if not p.is_file():
         raise KitError(
             f"REFUSED: the played pool {p} is not a file (--pool / ${POOL_ENV})"
+        )
+    return p
+
+
+def limited_pool(given: str | Path | None = None) -> Path | None:
+    """Limited's own pool, where given or set; ``None`` where neither."""
+    raw = given or os.environ.get(LIMITED_ENV)
+    if not raw:
+        return None
+    p = Path(raw).expanduser()
+    if not p.is_file():
+        raise KitError(
+            f"REFUSED: the limited pool {p} is not a file (--limited / ${LIMITED_ENV})"
         )
     return p
 

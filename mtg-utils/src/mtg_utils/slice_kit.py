@@ -134,6 +134,7 @@ def cmd_values(a: argparse.Namespace) -> int:
         out=Path(a.out).expanduser() if a.out else None,
         limit=a.limit,
         pool_file=_pool(a),
+        limited_file=roots.limited_pool(a.limited),
     )
     return 0
 
@@ -157,8 +158,8 @@ def cmd_census(a: argparse.Namespace) -> int:
     kind = "all" if a.all else "played"
     pool_file = _pool(a) if not (Path(a.a).is_file() and Path(a.b).is_file()) else None
     try:
-        pa = census_mod.side(root, repo, a.a, kind, pool_file, print)
-        pb = census_mod.side(root, repo, a.b, kind, pool_file, print)
+        pa = census_mod.side(root, repo, a.a, kind, pool_file, print, a.limited)
+        pb = census_mod.side(root, repo, a.b, kind, pool_file, print, a.limited)
     except KitError as exc:
         print(exc, file=sys.stderr)
         return 2
@@ -337,6 +338,9 @@ def _common(p: argparse.ArgumentParser, *, pool: bool = False) -> None:
         p.add_argument("--pool", help="the played pool (else $MTG_SKILLS_PLAYED_POOL)")
 
 
+LIMITED_HELP = "limited's pool, its own cards added (else $MTG_SKILLS_LIMITED_POOL)"
+
+
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="slice-kit", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="command", required=True)
@@ -399,6 +403,7 @@ def parser() -> argparse.ArgumentParser:
     g.add_argument("--all", action="store_true")
     p.add_argument("--out")
     p.add_argument("--limit", type=int)
+    p.add_argument("--limited", help=LIMITED_HELP)
     _common(p, pool=True)
     p.set_defaults(func=cmd_values)
 
@@ -413,6 +418,7 @@ def parser() -> argparse.ArgumentParser:
     g.add_argument("--all", action="store_true")
     p.add_argument("--top", type=int)
     p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--limited", help=LIMITED_HELP)
     _common(p, pool=True)
     p.set_defaults(func=cmd_census)
 

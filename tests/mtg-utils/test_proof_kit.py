@@ -2721,19 +2721,20 @@ def test_the_gate_runs_every_step_in_order_and_saves_text_and_json(tmp_path):
     m = FakeMachine(tmp_path, plan={"score": ("N1", "N0")})
     said: list[str] = []
     assert kit_gate.gate(m.plan, m.hooks, said.append) == 0
-    assert [c[:2] for c in m.calls] == [
+    assert m.calls.count(("ci", "review")) == 1  # beside the dump
+    calls = [c for c in m.calls if c[0] != "ci"]
+    assert [c[:2] for c in calls] == [
         ("freeze", "review"),
         ("dump", "abc123"),
         ("run", "coverage-rows"),
         ("run", "coverage-rows"),
         ("run", "coverage"),
         ("run", "coverage"),  # limited's meter
-        ("ci", "review"),
         ("run", "precon-score"),
     ]
     # the slice's own kit, in the frozen copy's mtg-utils, for the coverage steps
-    assert m.calls[2][2] == ("review", "mtg-utils")
-    assert m.calls[4][3] == m.calls[5][3] == "0"  # PYTHONHASHSEED, as the script ran it
+    assert calls[2][2] == ("review", "mtg-utils")
+    assert calls[4][3] == calls[5][3] == "0"  # PYTHONHASHSEED, as the script ran it
     out = tmp_path / "out"
     text = (out / "coordinator-gate-abc123.txt").read_text().splitlines()
     assert text[0].startswith("# coordinator's merge gate for abc123 on main deadbee")
@@ -2830,7 +2831,7 @@ def test_the_gate_fails_its_ci_step_on_a_non_zero_exit_and_names_it(
     assert "would be reformatted" not in text
     # ruff format's own failure line reads as bad too
     assert kit_gate.CI_BAD.search("1 file would be reformatted")
-    assert [c[0] for c in m.calls][-1] == "ci"  # nothing ran after it
+    assert doc["steps"][-1]["name"] == "ci"  # nothing ran after it
 
 
 def test_the_gate_refuses_a_copy_it_cannot_freeze_and_a_missing_baseline(tmp_path):
@@ -2869,7 +2870,8 @@ def test_the_gate_gives_up_after_its_tries(tmp_path):
     doc = json.loads((tmp_path / "out" / "gate-abc123.json").read_text())
     assert doc["failed_step"] == "dump"
     assert doc["ok"] is False
-    assert [c[0] for c in m.calls] == ["freeze", "dump", "dump", "dump"]
+    assert [c[0] for c in m.calls if c[0] != "ci"] == ["freeze", *["dump"] * 3]
+    assert m.calls.count(("ci", "review")) == 1  # waited for, though the dump failed
 
 
 def test_a_dump_that_failed_after_stamping_is_not_retried_and_stops_the_gate(tmp_path):
@@ -2885,7 +2887,8 @@ def test_a_dump_that_failed_after_stamping_is_not_retried_and_stops_the_gate(tmp
     assert "## FAILED at step dump: the gate stopped" in text
     assert text[-1] == "## done NOW"  # the file still ends as a finished gate's does
     assert not (out / "verdict-abc123.txt").exists()  # no later step ran
-    assert [c[0] for c in m.calls] == ["freeze", "dump"]
+    assert [c[0] for c in m.calls if c[0] != "ci"] == ["freeze", "dump"]
+    assert m.calls.count(("ci", "review")) == 1
 
 
 @pytest.mark.parametrize(
@@ -3121,7 +3124,8 @@ def test_the_cli_takes_the_gate_and_the_land():
 def test_the_gate_fails_when_its_frozen_copy_moves(tmp_path, kw, step, what):
     from mtg_utils._proof_kit import gate as kit_gate
 
-    m = FakeMachine(tmp_path, **kw)
+    # ``--ci-after``: the step that names the move is then the one that did it
+    m = FakeMachine(tmp_path, plan={"ci_after": True}, **kw)
     assert kit_gate.gate(m.plan, m.hooks, lambda _s: None) == kit_dump.FAILED
     out = tmp_path / "out"
     text = (out / "coordinator-gate-abc123.txt").read_text()

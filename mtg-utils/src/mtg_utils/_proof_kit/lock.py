@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import fcntl
 import os
+import threading
 import time
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
@@ -51,9 +52,25 @@ def lock_path(name: str) -> Path:
     return (Path(where) if where else account_cache_root()) / f"{name}.lock"
 
 
+# a thread told which descriptors to hand on (``passing``)
+_LOCAL = threading.local()
+
+
 def pass_fds() -> tuple[int, ...]:
     """The lock descriptors this process holds, for ``subprocess``'s ``pass_fds``."""
-    return tuple(_HELD)
+    fds = getattr(_LOCAL, "fds", None)
+    return tuple(_HELD) if fds is None else fds
+
+
+@contextmanager
+def passing(fds: tuple[int, ...]) -> Generator[None]:
+    """This thread's subprocesses get ``fds`` and no others: a thread that runs beside
+    another run's lock must not hand that lock on, nor a descriptor closed meanwhile."""
+    _LOCAL.fds = fds
+    try:
+        yield
+    finally:
+        _LOCAL.fds = None
 
 
 class LockTimeout(Exception):  # noqa: N818 - a timeout, not an error of the caller's

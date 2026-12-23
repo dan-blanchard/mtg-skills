@@ -36,6 +36,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import IO
 
@@ -81,59 +82,160 @@ def _tail(p: Path, n: int) -> str:
 FAIL_TAIL = 12
 
 
-def ci_checks(tree: Path, log: Path) -> None:
-    """CI's Python checks the way CI sees the machine (the installed ``tools/ci.sh``):
-    ruff check and format, ty, then every suite under an empty HOME and cache, the real
-    uv cache kept. The tails go to ``log``."""
+#: CI's processes side by side, at most (``$MTG_SKILLS_CI_WORKERS`` changes it)
+CI_WORKERS = 4
+CI_WORKERS_ENV = "MTG_SKILLS_CI_WORKERS"
+#: the parts the long suite is split into, each of whole files
+SPLIT_SUITE, SPLIT_PARTS = "mtg-utils", 4
+SUMMARY = re.compile(r"\b\d+ (?:passed|failed)\b")
+
+
+def ci_workers() -> int:
+    raw = os.environ.get(CI_WORKERS_ENV)
+    if not raw:
+        return CI_WORKERS
+    if not raw.isdigit() or int(raw) < 1:
+        raise ValueError(f"${CI_WORKERS_ENV} is not a whole number above 0: {raw!r}")
+    return int(raw)
+
+
+def split_tests(folder: Path, parts: int = SPLIT_PARTS) -> list[list[Path]]:
+    """Every ``test_*.py`` under ``folder`` in exactly one of at most ``parts`` parts,
+    balanced by file size: the largest first, each to the lightest part."""
+    files = sorted(folder.rglob("test_*.py"), key=lambda p: (-p.stat().st_size, p))
+    if other := sorted(folder.rglob("*_test.py")):  # pytest would collect these too
+        raise ValueError(f"a test file the split does not take: {other[0]}")
+    out: list[list[Path]] = [[] for _ in range(min(parts, len(files)))]
+    sizes = [0] * len(out)
+    for f in files:
+        i = sizes.index(min(sizes))
+        out[i].append(f)
+        sizes[i] += f.stat().st_size
+    if sorted(f for part in out for f in part) != sorted(files):
+        raise ValueError(f"the split of {folder} lost a file")
+    return out
+
+
+def _ci_env() -> dict[str, str]:
     env = {
         k: v
         for k, v in os.environ.items()
         if k not in ("MTG_SKILLS_CACHE_DIR", "VIRTUAL_ENV")
     }
     env.setdefault("UV_CACHE_DIR", str(Path.home() / ".cache" / "uv"))
-    with tempfile.TemporaryDirectory() as empty, log.open("w") as fh:
+    return env
 
-        def run(
-            cmd: list[str], cwd: Path, extra: dict[str, str] | None = None, n: int = 1
-        ) -> None:
+
+def ready(tree: Path) -> list[str]:
+    """``uv sync`` in each skill folder, one after the other, so that no two of the
+    ``uv run`` started later sync one folder at once. The log lines of any that fail."""
+    env, bad = _ci_env(), []
+    for suite in SUITES:
+        if not (tree / suite / "pyproject.toml").is_file():
+            continue
+        out = subprocess.run(
+            ["uv", "sync", "-q"],
+            cwd=tree / suite,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if out.returncode != 0:
+            bad += (out.stdout + out.stderr).splitlines()[-FAIL_TAIL:]
+            bad.append(f"!! uv sync in {suite} FAILED (exit {out.returncode})")
+    return bad
+
+
+def ci_checks(tree: Path, log: Path, suite_file: Path | None = None) -> None:
+    """CI's Python checks the way CI sees the machine (the installed ``tools/ci.sh``):
+    ruff check and format, ty, then every suite under an empty HOME and cache, the real
+    uv cache kept, side by side (``CI_WORKERS`` at once, the mtg-utils suite in
+    ``SPLIT_PARTS`` parts). The tails go to ``log`` in that order once all are done.
+    ``suite_file``: the mtg-utils suite's result already in hand, taken as it is."""
+    env, fds = _ci_env(), kit_lock.pass_fds()
+    synced = ready(tree)
+
+    def run(
+        cmd: list[str], cwd: Path, n: int = 1, label: str | None = None
+    ) -> list[str]:
+        """One check's lines of the log. A ``pytest`` one gets its own empty HOME."""
+        with tempfile.TemporaryDirectory() as empty:
+            extra = (
+                {"HOME": empty, "MTG_SKILLS_CACHE_DIR": f"{empty}/cache"}
+                if "pytest" in cmd
+                else {}
+            )
             out = subprocess.run(
                 cmd,
                 cwd=cwd,
-                env={**env, **(extra or {})},
-                pass_fds=kit_lock.pass_fds(),
+                env={**env, **extra},
+                pass_fds=fds,
                 capture_output=True,
                 text=True,
                 check=False,
             )
-            lines = (out.stdout + out.stderr).splitlines()
-            if out.returncode == 0:
-                fh.write("\n".join(lines[-n:]) + "\n")
-            else:  # a failing command is said so, with more of its own last lines
-                fh.write("\n".join(lines[-max(n, FAIL_TAIL) :]) + "\n")
-                fh.write(f"!! {' '.join(cmd)} FAILED (exit {out.returncode})\n")
-            fh.flush()
+        lines = (out.stdout + out.stderr).splitlines()
+        name = label or " ".join(cmd)
+        kept = lines[-max(n, FAIL_TAIL) :]
+        if out.returncode != 0:  # said so, with more of its own last lines
+            return [*kept, f"!! {name} FAILED (exit {out.returncode})"]
+        if "pytest" in cmd and not any(SUMMARY.search(x) for x in lines[-n:]):
+            return [*kept, f"!! {name} FAILED (no passed or failed line)"]
+        return lines[-n:]
 
-        mu = tree / "mtg-utils"
-        run(["uv", "run", "ruff", "check", "src/", "../tests/"], mu)
-        run(["uv", "run", "ruff", "format", "--check", "src/", "../tests/"], mu)
-        run(["uvx", "ty", "check", "src/"], mu, n=2)
+    def pytest(paths: list[str]) -> list[str]:
+        return ["uv", "run", "pytest", *paths, "-q", "-x", "-p", "no:cacheprovider"]
+
+    mu = tree / "mtg-utils"
+    checks = [
+        (["uv", "run", "ruff", "check", "src/", "../tests/"], 1),
+        (["uv", "run", "ruff", "format", "--check", "src/", "../tests/"], 1),
+        (["uvx", "ty", "check", "src/"], 2),
+    ]
+    with ThreadPoolExecutor(ci_workers()) as pool:
+        parts, suites = [], {}
+        if suite_file is None:  # the longest first
+            split = split_tests(tree / "tests" / SPLIT_SUITE)
+            for i, files in enumerate(split, 1):
+                cmd = pytest([str(f.relative_to(mu, walk_up=True)) for f in files])
+                label = f"uv run pytest ({SPLIT_SUITE} part {i} of {len(split)})"
+                parts.append(pool.submit(run, cmd, mu, 3, label))
         for suite in SUITES:
-            run(
-                [
-                    "uv",
-                    "run",
-                    "pytest",
-                    f"../tests/{suite}/",
-                    "-q",
-                    "-x",
-                    "-p",
-                    "no:cacheprovider",
-                ],
-                tree / suite,
-                {"HOME": empty, "MTG_SKILLS_CACHE_DIR": f"{empty}/cache"},
-                n=3,
-            )
-            fh.write(f"== {suite} done\n")
+            if suite != SPLIT_SUITE or (suite_file is None and not parts):
+                cmd = pytest([f"../tests/{suite}/"])
+                suites[suite] = pool.submit(run, cmd, tree / suite, 3)
+        first = [pool.submit(run, cmd, mu, n) for cmd, n in checks]
+
+    lines = [*synced, *(x for f in first for x in f.result())]
+    for suite in SUITES:
+        if suite == SPLIT_SUITE and suite_file is not None:
+            said = suite_file.read_text(errors="replace").splitlines()[-1]
+            lines += [said, f"{suite}: taken from {suite_file}"]
+        elif suite in suites:
+            lines += suites[suite].result()
+        else:
+            lines += [x for f in parts for x in f.result()]
+        lines.append(f"== {suite} done")
+    log.write_text("".join(f"{x}\n" for x in lines))
+
+
+def suite_file_refusal(path: Path, head: str) -> str | None:
+    """Why ``path`` is not the whole mtg-utils suite's passing result on ``head``."""
+    if head[:9] not in path.name:
+        return f"{path.name} does not hold the head's {head[:9]}"
+    try:
+        lines = path.read_text(errors="replace").splitlines()
+    except OSError as exc:
+        return f"{path} cannot be read: {exc}"
+    last = lines[-1] if lines else ""
+    if not re.search(r"\b[1-9]\d* passed\b", last):
+        return f"{path.name}'s last line says no `N passed`: {last[:120]!r}"
+    if re.search(r"failed|error", last, re.IGNORECASE):
+        return f"{path.name}'s last line says failed or error: {last[:120]!r}"
+    if "(only " in last:  # suite_locked.py --only
+        return f"{path.name} is of part of the suite: {last[:120]!r}"
+    return None
 
 
 class Run:

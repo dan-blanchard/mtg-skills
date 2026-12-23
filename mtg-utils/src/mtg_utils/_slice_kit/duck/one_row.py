@@ -16,9 +16,11 @@ SAME = "name, oracle_id, board, family, part, unit, side, value, status, words" 
 
 def one_row(con, source: str, table: str, label: str) -> None:
     """Make ``table`` on ``con`` from ``source`` (a table or ``read_parquet``)."""
+    cols = [c[0] for c in con.execute(f"SELECT * FROM {source} LIMIT 0").description]
+    weights = ["play_weight", *(["limited_weight"] if "limited_weight" in cols else [])]
+    kept = ", ".join(f"max({w}) AS {w}" for w in weights)
     con.execute(
-        f"CREATE TABLE {table} AS SELECT {SAME}, max(play_weight) AS play_weight "
-        f"FROM {source} GROUP BY {SAME}"
+        f"CREATE TABLE {table} AS SELECT {SAME}, {kept} FROM {source} GROUP BY {SAME}"
     )
     bad = con.execute(
         f"SELECT name FROM {table} GROUP BY {KEY} HAVING count(*) > 1"

@@ -2,8 +2,11 @@
 code (it imports only that tree's ``mtg_utils``). One row per figure of every family for
 every card on every board (value_readout.card_readout), as a tsv.gz the CLI packs into
 parquet; errors beside it.
-Args: --out FILE --weights FILE (--all) [--limit N] [--workers W<=4]
-FILE is a JSON object name -> play weight (the played pool, written by the CLI)."""
+Args: --out FILE --weights FILE [--limited FILE] (--all) [--limit N] [--workers W<=4]
+FILE is a JSON object name -> play weight (the played pool, written by the CLI).
+--limited: limited's pool in the same form: its cards in neither their name nor their
+front face's name in the played pool are read too (play weight 0), and every row carries
+a column limited_weight."""
 
 import argparse
 import csv
@@ -36,9 +39,23 @@ POOL = None
 RECS = []
 
 
+def front(name):
+    return name.split(" // ")[0]
+
+
+def pools(played, limited):
+    """(names to read, name -> limited's weight): the played pool's names, then limited's
+    own cards; a name's limited weight is found by it or by its front face."""
+    have = set(played) | {front(n) for n in played}
+    own = [n for n in limited if n not in have and front(n) not in have]
+    by = {**{front(n): x for n, x in limited.items()}, **limited}
+    return sorted({*played, *own}), lambda n: by.get(n, by.get(front(n), 0.0))
+
+
 def work(i):
     out, errs = [], []
-    for rec, w in RECS[i[0] : i[1]]:
+    for rec, w, lw in RECS[i[0] : i[1]]:
+        start = len(out)
         for bn, board in BOARDS.items():
             try:
                 r = vr.card_readout(rec, board)
@@ -100,6 +117,8 @@ def work(i):
                 for n in r.not_read
                 if n.why.startswith("silent: ")
             ]
+        if lw is not None:
+            out[start:] = [(*row, lw) for row in out[start:]]
     return out, errs
 
 
@@ -120,6 +139,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--weights", required=True)
+    ap.add_argument("--limited")
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--workers", type=int, default=4)
@@ -128,12 +148,19 @@ def main():
     POOL = CardPool.load(None)
     with open(a.weights) as fh:
         w = json.load(fh)
+    limited = {}
+    if a.limited:
+        with open(a.limited) as fh:
+            limited = json.load(fh)
+    names, lim = pools(w, limited)
     if a.all:
         names = sorted(n for n, rec in POOL.by_name.items() if legal_somewhere(rec))
-    else:
-        names = sorted(w)
     missing = [n for n in names if n not in POOL.by_name]
-    RECS = [(POOL.by_name[n], w.get(n, 0.0)) for n in names if n in POOL.by_name]
+    RECS = [
+        (POOL.by_name[n], w.get(n, 0.0), lim(n) if a.limited else None)
+        for n in names
+        if n in POOL.by_name
+    ]
     if a.limit:
         RECS = RECS[: a.limit]
     print(
@@ -153,7 +180,7 @@ def main():
                 )
     with gzip.open(a.out.removesuffix(".parquet") + ".tsv.gz", "wt", newline="") as fh:
         wr = csv.writer(fh, delimiter="\t", quoting=csv.QUOTE_ALL)
-        wr.writerow(COLS)
+        wr.writerow(COLS + (["limited_weight"] if a.limited else []))
         for r in rows:
             wr.writerow(["" if x is None else x for x in r])
     with open(a.out.removesuffix(".parquet") + ".errors.txt", "w") as fh:
@@ -170,4 +197,5 @@ def main():
     )
 
 
-main()
+if __name__ == "__main__":
+    main()

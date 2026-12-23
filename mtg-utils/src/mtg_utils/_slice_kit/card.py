@@ -63,7 +63,7 @@ def sample(
         args += ["--word", word]
     if family:
         args += ["--family", family]
-    with pool.weights_file(root, pool_file) as w:
+    with pool.weights_file(root, pool.weights(pool_file)) as w:
         return isolation.run_probe(
             root, repo, src, "card_probe.py", [*args, "--weights", str(w)]
         ).returncode

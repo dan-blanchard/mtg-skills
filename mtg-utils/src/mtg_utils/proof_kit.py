@@ -273,6 +273,10 @@ def cmd_gate(args: argparse.Namespace, root: Path) -> int:
         ).expanduser(),
         pool=Path(args.pool).expanduser(),
         score=tuple(args.score) if args.score else None,  # type: ignore[arg-type]
+        suite_file=Path(args.suite_file).expanduser().resolve()
+        if args.suite_file
+        else None,
+        ci_after=args.ci_after,
     )
     return kit_gate.gate(plan, kit_gate.Hooks(dump=dump_head))
 
@@ -426,6 +430,16 @@ def parser() -> argparse.ArgumentParser:
         "~/repos/mtg-skills-review-b)",
     )
     s.add_argument("--pool", default=str(kit_gate.DEFAULT_POOL), help="the played pool")
+    s.add_argument(
+        "--suite-file",
+        help="the whole mtg-utils suite's result on <head> (its name holds the first "
+        "nine characters), taken instead of a second run",
+    )
+    s.add_argument(
+        "--ci-after",
+        action="store_true",
+        help="CI after the coverage, not beside the dump",
+    )
     s.set_defaults(func=cmd_gate)
     s = sub.add_parser(
         "land",

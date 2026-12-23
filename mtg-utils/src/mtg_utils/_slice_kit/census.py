@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from mtg_utils._slice_kit import duckrun, gitutil, values
+from mtg_utils._slice_kit import duckrun, roots, values
 from mtg_utils._slice_kit.roots import KitError
 
 
@@ -24,6 +24,7 @@ def side(
     kind: str,
     pool_file: Path | None,
     say: Callable[[str], object],
+    limited_file: Path | None = None,
 ) -> Path:
     """A values parquet: ``x`` itself, or the cached/built one of the worktree or commit."""
     if Path(x).is_file():
@@ -32,8 +33,15 @@ def side(
         raise KitError(
             "REFUSED: no played pool: give --pool or set $MTG_SKILLS_PLAYED_POOL"
         )
-    values.build(root, repo, x, kind=kind, pool_file=pool_file, say=say)
-    return values.cached_path(root, gitutil.src_tree_hash(repo, x), kind)
+    return values.build(
+        root,
+        repo,
+        x,
+        kind=kind,
+        pool_file=pool_file,
+        limited_file=roots.limited_pool(limited_file),
+        say=say,
+    )
 
 
 def values_census(

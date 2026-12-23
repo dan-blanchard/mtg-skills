@@ -23,9 +23,11 @@ from mtg_utils._slice_kit.roots import KitError
 PROGRESS = re.compile(r"^  [0-9]*/")
 
 
-def cached_path(root: Path, tree_hash: str, kind: str) -> Path:
+def cached_path(root: Path, tree_hash: str, kind: str, pools: str) -> Path:
+    """``pools`` is ``pool.digest``: another pool's weights are another table."""
     probe = hashlib.sha256((isolation.PROBES / "values_probe.py").read_bytes())
-    return root / "values" / f"{tree_hash}-{probe.hexdigest()[:8]}-{kind}.parquet"
+    name = f"{tree_hash}-{probe.hexdigest()[:8]}-{pools}-{kind}.parquet"
+    return root / "values" / name
 
 
 def build(
@@ -37,6 +39,7 @@ def build(
     out: Path | None = None,
     limit: int | None = None,
     pool_file: Path,
+    limited_file: Path | None = None,
     say: Callable[[str], object] = print,
 ) -> Path:
     """The values parquet of ``src`` (a worktree or a commit); built if not cached."""
@@ -47,7 +50,9 @@ def build(
     h = gitutil.src_tree_hash(repo, src)
     d = root / "values"
     d.mkdir(parents=True, exist_ok=True)
-    default = cached_path(root, h, kind)
+    played = pool.weights(pool_file)
+    limited = None if limited_file is None else pool.limited_weights(limited_file)
+    default = cached_path(root, h, kind, pool.digest(played, limited))
     if out is None:
         out = d / "limit.parquet" if limit else default
     out = out.resolve()
@@ -63,13 +68,17 @@ def build(
         args.append("--all")
     if limit:
         args += ["--limit", str(limit)]
-    with pool.weights_file(root, pool_file) as w:
+    with (
+        pool.weights_file(root, played) as w,
+        pool.weights_file(root, limited or {}) as lw,
+    ):
+        more = ["--limited", str(lw)] if limited is not None else []
         r = isolation.run_probe(
             root,
             repo,
             src,
             "values_probe.py",
-            [*args, "--weights", str(w)],
+            [*args, "--weights", str(w), *more],
             capture=True,
         )
     for line in (r.stdout + r.stderr).splitlines():

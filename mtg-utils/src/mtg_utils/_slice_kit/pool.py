@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import csv
+import hashlib
 import json
 import tempfile
 from collections.abc import Generator
@@ -26,13 +27,30 @@ def weights(pool: Path) -> dict[str, float]:
         return json.loads(out.read_text())
 
 
+def limited_weights(pool: Path) -> dict[str, float]:
+    """Limited's pool (JSON lines with ``name`` and ``play_weight``): name -> weight."""
+    try:
+        rows = [json.loads(x) for x in pool.read_text().splitlines() if x.strip()]
+        return {r["name"]: float(r["play_weight"]) for r in rows}
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise KitError(f"cannot read the limited pool {pool}: {exc!r}") from None
+
+
+def digest(played: dict[str, float], limited: dict[str, float] | None) -> str:
+    """Eight characters of the pools' content (names and weights)."""
+    said = json.dumps(
+        [sorted(played.items()), None if limited is None else sorted(limited.items())]
+    )
+    return hashlib.sha256(said.encode()).hexdigest()[:8]
+
+
 @contextlib.contextmanager
-def weights_file(root: Path, pool: Path) -> Generator[Path]:
+def weights_file(root: Path, weights: dict[str, float]) -> Generator[Path]:
     """A JSON file of the weights under ``<root>/scratch``, removed after."""
     d = Path(tempfile.mkdtemp(prefix="weights.", dir=isolation.scratch_dir(root)))
     try:
         p = d / "weights.json"
-        p.write_text(json.dumps(weights(pool)))
+        p.write_text(json.dumps(weights))
         yield p
     finally:
         for f in d.iterdir():
