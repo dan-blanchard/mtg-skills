@@ -440,6 +440,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-23: [a hand's losses under their conditions, an explore's land, both ends of one trigger](0070/2026-12-23-a-hands-losses-under-their-conditions.md)
 - 2026-12-23: [a counted size is a kill of any size, and an 'or' of targets reads its creatures](0070/2026-12-23-a-counted-size-is-a-kill-of-any-size.md)
 - 2026-12-23: [parked and misread clauses, fifth part](0070/2026-12-23-parked-and-misread-clauses-fifth-part.md)
+- 2026-12-23: [our parser reads the line, or nobody does](0070/2026-12-23-our-parser-reads-the-line-or-nobody-does.md)
 
 ## Consequences
 

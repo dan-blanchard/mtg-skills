@@ -8531,3 +8531,23 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
 - **Skeletal Swarming's group is named "Each Skeleton" by the parser**: a rule of our parser.
 - **A card found by its own name behind a price** (Llanowar Sentinel): its link reads, the card's `arrivals` does not.
 
+
+## Left by the move to phase v0.148.0 (2026-12-23)
+
+- **The numbers must learn what phase now writes right** (no parser rule needed): a card of your hand exiled as a card given up
+  (Chrome Mox, Ugin's Labyrinth); a card plotted by an effect (Jace Reawakened, Kellan Joins Up); a choice among cards of
+  three zones or by an opponent (Crabomination, Tasigur, the Golden Fang); a look's second keep (`Dig.second_keep`: Choco,
+  Seeker of Paradise, Wakanda Forever!); a base size set to X or to another's (Katara, Water Tribe's Hope, Minsc, Beloved
+  Ranger, Galion, Elvenking's Butler, Sita Varma, Masked Racer, Evolved Sleeper); a creature until end of turn sized by a count
+  (Iron Man Armor); tokens a target player makes (Dark Salvation); a solved Case on another family's line (Case of the Filched
+  Falcon); a gift's delivery on a permanent (Scrapshooter, Kitnap); the cards a look or a pile leaves in your graveyard (Atris,
+  Oracle of Half-Truths, Sauron's Ransom); a replaced mill (The Water Crystal, Bruvac); a card from outside the game (North
+  Wind Avatar); equipping at instant speed (Forge Anew); two spend limits in one list (Volshe Tideturner); a card "with {X} in
+  its mana cost" (Rosheen, Roaring Prophet); energy paid or lost this turn (Izzet Generatorium).
+- **Sentences phase leaves out or writes short** (rules of our parser): what a look may take (Overgrown Pest, You Meet in a
+  Tavern, Rip, Spawn Hunter, Getaway Barrel); a second look under "if you don't" (Planar Genesis); a cast per graveyard
+  (Flotsam // Jetsam); unlocked doors as a count (Smoky Lounge // Misty Salon); the gift of Octomancer; Cat Collector's
+  "for the first time each turn"; Arrow Storm's "instead".
+- **Lanes that read low on purpose**: a put "from your hand or graveyard" gives no graveyard signal (Liberated Livestock and 21
+  others); the counters a spell just cast enters with are phase's `AddTargetReplacement`, which no lane reads (four cards);
+  "draw two instead" beside the draw it replaces counts both (Lukka, Wayward Bonder).
