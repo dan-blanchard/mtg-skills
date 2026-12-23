@@ -117,7 +117,7 @@ def check(text: str, state: State, session: str, settings: dict) -> str | None:
     ]
     wrong += [
         f"cited in the text, not in `Rules looked up`: CR {n}"
-        for n in sorted(lookups.cited(body))
+        for n in sorted(lookups.cited(body, bare=True))
         if not lookups.rule_known(n, listed)
     ]
     if not wrong:

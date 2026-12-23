@@ -425,12 +425,15 @@ class State:
         )
 
     def witnessed(self, what: str, within: float = 120.0) -> tuple[str, str] | None:
-        """The agent and its kind that the hook saw begin ``what`` just now."""
-        return self.db.execute(
+        """The agent and its kind that the hook saw begin ``what`` just now. It is told
+        once: what the hook saw lets one command through, not the next minutes'."""
+        found = self.db.execute(
             "select agent, kind from witnessed where what = ? and at > ?"
             " order by at desc limit 1",
             (what, time.time() - within),
         ).fetchone()
+        self.db.execute("delete from witnessed where what = ?", (what,))
+        return found
 
     def keep(self, what: str, value: str) -> None:
         self.db.execute(

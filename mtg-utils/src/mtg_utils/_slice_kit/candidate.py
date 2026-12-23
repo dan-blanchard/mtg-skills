@@ -133,6 +133,13 @@ def wait(
         time.sleep(every)
 
 
+def standing(main: Path) -> list[str]:
+    """Every candidate branch on origin."""
+    r = gitutil.run(main, "ls-remote", "--heads", "origin", "refs/heads/candidate/*")
+    refs = [line.partition("\t")[2] for line in r.stdout.splitlines()]
+    return [ref.removeprefix("refs/heads/") for ref in refs if ref]
+
+
 def delete(main: Path, branch: str) -> str | None:
     """Take the candidate branch off origin; why not, in a line, where it stayed."""
     r = gitutil.run(main, "push", "-q", "origin", "--delete", f"refs/heads/{branch}")

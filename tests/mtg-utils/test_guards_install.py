@@ -56,16 +56,17 @@ def test_install_keeps_what_is_there_and_can_run_again(world: World):
     assert path.read_text() == before
 
 
-def test_every_hook_blocks_where_it_breaks_and_runs_no_shell(world: World):
+def test_every_hook_blocks_where_it_breaks_and_names_whole_paths(world: World):
     _run(world, "install")
     for event, tools in hook.EVENTS.items():
         (entry,) = _settings(world)["hooks"][event]
         assert entry.get("matcher", "") == tools
         (held,) = entry["hooks"]
         assert held["onFailure"] == "block"
-        assert Path(held["command"]).is_absolute()
-        assert ".venv" not in held["command"]
-        assert held["args"] == ["-I", str(world.main / install.GUARDS / "hook.py")]
+        *_, program, there = held["args"]
+        assert Path(program).is_absolute()
+        assert ".venv" not in program
+        assert there == str(world.main / install.GUARDS / "hook.py")
 
 
 @pytest.mark.parametrize("what", ["timeout", "event", "off", "path", "commit", "all"])

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import shutil
 import sqlite3
 import subprocess
@@ -25,6 +26,8 @@ SETTINGS = Path(".claude") / "settings.local.json"
 GUARDS = Path("mtg-utils") / "src" / "mtg_utils" / "_guards"
 OLDEST = (3, 12)
 SECONDS = 20
+#: The settings, and git's ``core.hooksPath`` where it had one, without our hooks.
+BEFORE, BEFORE_GIT = "settings-before.json", "hooks-path-before.txt"
 
 
 class CannotInstallError(Exception):
@@ -53,19 +56,54 @@ def python() -> str:
     )
 
 
-def hooks(program: str, main: Path) -> dict[str, list[dict]]:
-    """The hooks as they stand in the settings file, an entry an event."""
-    handler = {
+#: What the settings run: ``sh -c LAUNCH <python> <hook.py>``. The owner may check out a
+#: commit that holds no guards, or a broken one, and his own chats run on: without the
+#: file every step goes through with a line. A hook that ends neither 0 nor 2 did not
+#: judge: refused in a development session (its file under ``sessions/``), let go with a
+#: line in any other.
+LAUNCH = """\
+event=$(cat)
+say() {
+  case $event in *\\"PreToolUse\\"* | *\\"SessionStart\\"*)
+    printf '{"systemMessage": "%s"}' "$1" ;;
+  esac
+  exit 0
+}
+[ -f "$1" ] || say "The guards of mtg-skills are not in the checkout ($1): no step is \
+judged. To bring them back: git -C ${1%/mtg-utils/src/*} checkout main"
+printf %s "$event" | "$0" -I "$1"
+code=$?
+case $code in 0 | 2) exit $code ;; esac
+name=${event#*\\"session_id\\":}
+name=${name#*\\"}
+name=${name%%\\"*}
+if [ -e "${MTG_SKILLS_GUARDS_DIR:-$HOME/mtg-skills-work/guards}/sessions/$name" ]; then
+  case $event in *\\"PreToolUse\\"*)
+    echo "THE GUARDS OF mtg-skills BROKE (exit $code of $1): no step goes through \
+until it is mended." >&2
+    exit 2 ;;
+  esac
+fi
+say "The guards of mtg-skills broke (exit $code of $1). The step goes on."
+"""
+
+
+def handler(program: str, hook: Path) -> dict:
+    """The one command every hook runs."""
+    return {
         "type": "command",
-        "command": program,
-        "args": ["-I", str(main / GUARDS / "hook.py")],
+        "command": "/bin/sh",
+        "args": ["-c", LAUNCH, program, str(hook)],
         "timeout": SECONDS,
         "onFailure": "block",
     }
+
+
+def hooks(program: str, main: Path) -> dict[str, list[dict]]:
+    """The hooks as they stand in the settings file, an entry an event."""
+    one = handler(program, main / GUARDS / "hook.py")
     return {
-        event: [
-            {"matcher": tools, "hooks": [handler]} if tools else {"hooks": [handler]}
-        ]
+        event: [{"matcher": tools, "hooks": [one]} if tools else {"hooks": [one]}]
         for event, tools in EVENTS.items()
     }
 
@@ -98,7 +136,9 @@ def with_hooks(settings: dict, ours: dict[str, list[dict]]) -> dict:
     }
     for event, entries in ours.items():
         held[event] = [*held.get(event, []), *entries]
-    return {**settings, "hooks": {k: v for k, v in held.items() if v}}
+    held = {k: v for k, v in held.items() if v}
+    rest = {k: v for k, v in settings.items() if k != "hooks"}
+    return {**rest, "hooks": held} if held or settings.get("hooks") == {} else rest
 
 
 def _git(main: Path, *args: str) -> str:
@@ -124,7 +164,7 @@ def hooks_on(main: Path) -> str | None:
     ours = [e for entries in held.values() for e in entries if _is_ours(e)]
     if not ours:
         return f"no guard stands in {path}: `dev-guards install`"
-    program = str(ours[0]["hooks"][0].get("command"))
+    program = str(ours[0]["hooks"][0]["args"][-2])
     if not (program.startswith("/") and os.access(program, os.X_OK)):
         return f"the hooks' python is gone ({program}): `dev-guards install`"
     for event, entries in hooks(program, main).items():
@@ -156,6 +196,17 @@ def seed(session: str, state: State) -> int:
     return found
 
 
+def undo(main: Path, home: Path) -> str:
+    """The line that switches every guard off, for a plain terminal: neither ``uv`` nor
+    this package has to work. The owner alone runs it."""
+    copy, held = shlex.quote(str(home / BEFORE)), shlex.quote(str(main / SETTINGS))
+    git = f"git -C {shlex.quote(str(main))} config"
+    was = home / BEFORE_GIT
+    old = was.read_text(encoding="utf-8").strip() if was.is_file() else ""
+    back = f"core.hooksPath {shlex.quote(old)}" if old else "--unset core.hooksPath"
+    return f"cp {copy} {held}; {git} {back}"
+
+
 def _checkout(given: str | None) -> Path:
     main = Path(os.path.realpath(given or config.main_checkout()))
     if not (main / ".git").is_dir():
@@ -174,12 +225,18 @@ def install(main: Path, session: str | None, *, dry: bool) -> list[str]:
     del settings["kinds"]  # the table stands in the code; the file may set its own
     done = [f"hooks in {path}" if after != before else f"{path}: nothing to change"]
     want = str(main / GUARDS / "githooks")
-    if _git(main, "config", "core.hooksPath") != want:
+    hooks_path = _git(main, "config", "core.hooksPath")
+    if hooks_path != want:
         done.append(f"git's core.hooksPath: {want}")
     if not (home / config.FILE).exists():
         done.append(f"limits and paths in {home / config.FILE}")
     if dry:
         return [f"would write: {line}" for line in done] + [json.dumps(after, indent=2)]
+    home.mkdir(parents=True, exist_ok=True)
+    kept = json.dumps(with_hooks(before, {}), indent=2) + "\n"
+    (home / BEFORE).write_text(kept, encoding="utf-8")
+    if hooks_path != want:
+        (home / BEFORE_GIT).write_text(f"{hooks_path}\n", encoding="utf-8")
     if after != before:
         path.parent.mkdir(parents=True, exist_ok=True)
         fresh = path.with_suffix(".new")
@@ -195,6 +252,8 @@ def install(main: Path, session: str | None, *, dry: bool) -> list[str]:
         if session:
             mark(home, session)
             done.append(f"{seed(session, state)} names of session {session} are taken")
+    done.append("TO SWITCH THEM OFF, the owner alone, in a plain terminal:")
+    done.append(undo(main, home))
     return done
 
 

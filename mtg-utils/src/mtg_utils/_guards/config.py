@@ -91,13 +91,18 @@ def defaults(main: str, folder: str) -> dict:
 
 
 def load(folder: Path | str) -> dict:
-    """The settings: ``config.json`` over the defaults. A broken file is an error."""
+    """The settings: ``config.json`` over the defaults. A broken file is an error that
+    names it."""
     settings = defaults(main_checkout(), str(folder))
+    path = f"{folder}/{FILE}"
     try:
-        with open(f"{folder}/{FILE}", encoding="utf-8") as f:  # noqa: PTH123
+        with open(path, encoding="utf-8") as f:  # noqa: PTH123
             settings.update(json.load(f))
     except FileNotFoundError:
         pass
+    except (ValueError, TypeError) as e:
+        why = f"{path} is no JSON of settings ({e}): mend it, or move it away (then the"
+        raise ValueError(f"{why} defaults hold)") from None
     return settings
 
 

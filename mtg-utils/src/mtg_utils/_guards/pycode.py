@@ -1,0 +1,480 @@
+"""What a piece of Python deletes, writes and starts, read off its syntax tree.
+
+``read(code, cwd, argv, sets)`` gives the folders it deletes whole (``rmtree``), the
+files it writes and the programs it starts, each as the text settles it: a name is what
+it was given last above its use, ``ROOT / "a"`` is joined, a loop over written paths or
+over ``ROOT.glob("x*")`` gives each of them (a pattern stays one), a function's argument
+is what the calls in the text hand it, and ``tempfile`` makes a folder of its own. A
+piece nothing settles stays a word that begins with ``$``, as ``shell.py`` writes one.
+Nothing here ever runs anything.
+"""
+
+from __future__ import annotations
+
+import ast
+import os
+import warnings
+
+from .shell import MADE, MOST, expand
+
+Words = tuple[str, ...]
+
+_SAME = frozenset(
+    "resolve absolute expanduser as_posix strip rstrip lstrip encode".split()  # noqa: SIM905
+)
+_TEMPORARY = frozenset(["mkdtemp", "TemporaryDirectory"])
+_LISTS = frozenset(["sorted", "list", "set", "tuple", "reversed", "iter", "frozenset"])
+_STARTS = frozenset(["run", "call", "Popen", "check_call", "check_output"])
+_SHELL = frozenset(["system", "popen", "getoutput", "getstatusoutput"])
+_WRITES = frozenset(["write_text", "write_bytes", "unlink", "touch"])
+_MOVES = frozenset(["replace", "rename", "move", "copy", "copy2", "copyfile"])
+_DEEPEST = 24
+
+
+class Read:
+    """What was found: each delete and write a word with its spellings, each program a
+    list of words and the folder it is given, each text what a shell is handed."""
+
+    __slots__ = ("deletes", "programs", "texts", "writes")
+
+    def __init__(self) -> None:
+        self.deletes: list[Words] = []
+        self.writes: list[Words] = []
+        self.programs: list[tuple[list[Words], Words | None]] = []
+        self.texts: list[tuple[str, Words | None]] = []
+
+
+def read(
+    code: str, cwd: str | None, argv: list[str], sets: dict[str, Words] | None = None
+) -> Read:
+    """See the module's docstring. Text that is no Python gives nothing."""
+    got = Read()
+    try:
+        with warnings.catch_warnings():  # a `"\d"` of theirs is not our business
+            warnings.simplefilter("ignore")
+            tree = ast.parse(code)
+    except (SyntaxError, ValueError, RecursionError):
+        return got
+    names = _Names(tree, cwd, argv, sets or {})
+    for node in names.nodes:
+        if isinstance(node, ast.Call):
+            _call(node, names, got)
+    return got
+
+
+def _name(func: ast.expr) -> str:
+    if isinstance(func, ast.Attribute):
+        return func.attr
+    return func.id if isinstance(func, ast.Name) else ""
+
+
+def _base(func: ast.expr) -> str:
+    """The module or the object a method is asked of, where that is a plain name."""
+    held = func.value if isinstance(func, ast.Attribute) else None
+    if isinstance(held, ast.Attribute):
+        return held.attr
+    return held.id if isinstance(held, ast.Name) else ""
+
+
+def _call(node: ast.Call, names: _Names, got: Read) -> None:
+    name, args = _name(node.func), node.args
+    keys = {k.arg: k.value for k in node.keywords}
+    if name == "rmtree":
+        path = args[0] if args else keys.get("path")
+        if path is not None:
+            got.deletes.append(names.value(path))
+        return
+    for k, arg in enumerate(args[:-1]):  # `pool.map(shutil.rmtree, folders)`
+        if isinstance(arg, ast.Attribute | ast.Name) and _name(arg) == "rmtree":
+            got.deletes.append(names.items(args[k + 1]))
+    if not args:
+        if name in _WRITES and isinstance(node.func, ast.Attribute):
+            got.writes.append(names.value(node.func.value))
+        return
+    if name in _STARTS or name in _SHELL:
+        _start(node, name, keys, names, got)
+    elif name == "open":
+        method = isinstance(node.func, ast.Attribute) and _base(node.func) != "os"
+        modes = [*args[0 if method else 1 :][:1], *filter(None, [keys.get("mode")])]
+        mode = "".join(_text(m) for m in modes)
+        if set(mode) & set("wax+"):
+            path = _asked(node.func) if method else args[0]
+            got.writes.append(names.value(path))
+    elif name in _WRITES and isinstance(node.func, ast.Attribute):
+        path = args[0] if _base(node.func) == "os" else node.func.value
+        got.writes.append(names.value(path))
+    elif name == "remove" and _base(node.func) == "os":
+        got.writes.append(names.value(args[0]))
+    elif name in _MOVES and _base(node.func) in ("os", "shutil") and len(args) > 1:
+        moved = args[:2] if name in ("replace", "rename", "move") else args[1:2]
+        got.writes += [names.value(a) for a in moved]
+
+
+def _text(node: ast.expr | None) -> str:
+    """A text written out in the code; "" for anything else."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    return ""
+
+
+def _asked(func: ast.expr) -> ast.expr:
+    """What a method is asked of."""
+    return func.value if isinstance(func, ast.Attribute) else func
+
+
+def _start(node: ast.Call, name: str, keys: dict, names: _Names, got: Read) -> None:
+    """``run(["git", "stash"])``, ``run("git stash".split())``, ``os.system("...")``."""
+    what = node.args[0]
+    where = names.value(keys["cwd"]) if "cwd" in keys else None
+    if isinstance(what, ast.Call) and _name(what.func) == "split":
+        method = isinstance(what.func, ast.Attribute) and _base(what.func) != "shlex"
+        said = _asked(what.func) if method else what.args[0]
+        got.texts += [(text, where) for text in names.value(said)]
+        return
+    shell = keys.get("shell")
+    if name in _SHELL or (isinstance(shell, ast.Constant) and shell.value is True):
+        got.texts += [(text, where) for text in names.value(what)]
+        return
+    if isinstance(what, ast.Name):
+        what = names.given(what) or what
+    if isinstance(what, ast.List | ast.Tuple) and what.elts:
+        words = [
+            names.items(e.value) if isinstance(e, ast.Starred) else names.value(e)
+            for e in what.elts
+        ]
+        if words[0][0].rsplit("/", 1)[-1] in ("sh", "bash", "zsh") and len(words) > 2:
+            got.texts += [(text, where) for text in words[2]]
+        else:
+            got.programs.append((words, where))
+
+
+type _Place = tuple[int, int]
+
+
+class _Names:
+    """The names of one text and what each was given, in the text's order."""
+
+    def __init__(
+        self, tree: ast.Module, cwd: str | None, argv: list[str], sets: dict[str, Words]
+    ) -> None:
+        self.nodes = list(ast.walk(tree))
+        self.cwd, self.argv, self.sets = cwd, argv, sets
+        self.deep = 0
+        #: name -> (where it is given, how, by what); the last above a use counts.
+        self.held: dict[str, list[tuple[_Place, str, ast.expr | None]]] = {}
+        #: function -> the calls of it
+        self.calls: dict[str, list[ast.Call]] = {}
+        for node in self.nodes:
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+                self.calls.setdefault(node.func.id, []).append(node)
+        for node in self.nodes:
+            self._gives(node)
+        for given in self.held.values():
+            given.sort(key=lambda g: g[0])
+
+    def _gives(self, node: ast.AST) -> None:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                self._bind(target, "is", node.value, _end(node))
+        elif isinstance(node, ast.AnnAssign | ast.NamedExpr) and node.value:
+            self._bind(node.target, "is", node.value, _end(node))
+        elif isinstance(node, ast.AugAssign):
+            self._bind(node.target, "is", None, _end(node))
+        elif isinstance(node, ast.For):
+            self._bind(node.target, "in", node.iter, _end(node.iter))
+        elif isinstance(node, ast.With):
+            for item in node.items:
+                if item.optional_vars is not None:
+                    at = _end(item.context_expr)
+                    self._bind(item.optional_vars, "is", item.context_expr, at)
+        elif isinstance(
+            node, ast.ListComp | ast.SetComp | ast.GeneratorExp | ast.DictComp
+        ):
+            for one in node.generators:
+                at = (node.lineno, node.col_offset)
+                self._bind(one.target, "in", one.iter, at)
+        elif isinstance(node, ast.FunctionDef):
+            at = (node.lineno, node.col_offset)
+            for arg in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs):
+                self.held.setdefault(arg.arg, []).append((at, node.name, None))
+
+    def _bind(
+        self, target: ast.expr, how: str, value: ast.expr | None, at: _Place
+    ) -> None:
+        if isinstance(target, ast.Name):
+            self.held.setdefault(target.id, []).append((at, how, value))
+        if not isinstance(target, ast.Tuple | ast.List):
+            return
+        rows = value.elts if isinstance(value, ast.List | ast.Tuple) else []
+        if how == "is":
+            rows = [value] if value is not None else []
+        wide = len(target.elts)
+        for k, one in enumerate(target.elts):
+            got = [
+                row.elts[k]
+                for row in rows
+                if isinstance(row, ast.Tuple | ast.List) and len(row.elts) == wide
+            ]
+            if (
+                isinstance(value, ast.Call)
+                and _name(value.func) == "enumerate"
+                and k == 1
+            ):
+                self._bind(one, "in", value.args[0], at)
+            elif got and len(got) == len(rows):
+                self._bind(one, "in", ast.Tuple(elts=got, ctx=ast.Load()), at)
+            else:
+                self._bind(one, "is", None, at)
+
+    def _given(self, node: ast.Name) -> tuple[str, ast.expr | None] | None:
+        at = (node.lineno, node.col_offset)
+        found = None
+        for place, how, value in self.held.get(node.id, ()):
+            if place <= at or found is None:
+                found = how, value
+        return found
+
+    def given(self, node: ast.Name) -> ast.expr | None:
+        """The very expression a name was given, if it was given one."""
+        found = self._given(node)
+        return found[1] if found and found[0] == "is" else None
+
+    def _argument(self, function: str, name: str) -> Words:
+        """What the calls in the text hand a function's argument."""
+        got: list[str] = []
+        for node in self.nodes:
+            if not (isinstance(node, ast.FunctionDef) and node.name == function):
+                continue
+            names = [a.arg for a in (*node.args.posonlyargs, *node.args.args)]
+            at = names.index(name) if name in names else len(names)
+            for call in self.calls.get(function, ()):
+                by_key = [k.value for k in call.keywords if k.arg == name]
+                for said in by_key or call.args[at : at + 1]:
+                    got += self.value(said)
+        return tuple(dict.fromkeys(got))[:MOST] or (f"${name}",)
+
+    # -- one word ----------------------------------------------------------------
+
+    def value(self, node: ast.expr) -> Words:
+        """The spellings of an expression that stands for a text or a path."""
+        self.deep += 1
+        try:
+            got = self._value(node) if self.deep < _DEEPEST else ()
+        finally:
+            self.deep -= 1
+        return got[:MOST] or (_lost(node),)
+
+    def _value(self, node: ast.expr) -> Words:
+        match node:
+            case ast.Constant(value=str(text)):
+                return (text,)
+            case ast.Constant(value=int(number)):
+                return (str(number),)
+            case ast.JoinedStr(values=parts):
+                return _product([self.value(p) for p in parts], "")
+            case ast.FormattedValue(value=inner):
+                return self.value(inner)
+            case ast.Name(id="__file__"):
+                return ()
+            case ast.Name():
+                return self._of_name(node, items=False)
+            case ast.BinOp(op=ast.Add(), left=left, right=right):
+                return _product([self.value(left), self.value(right)], "")
+            case ast.BinOp(op=ast.Div(), left=left, right=right):
+                return _product([self.value(left), self.value(right)], "/")
+            case ast.IfExp(body=body, orelse=orelse):
+                return self.value(body) + self.value(orelse)
+            case ast.BoolOp(values=values):
+                return tuple([w for v in values for w in self.value(v)])
+            case ast.Attribute():
+                return self._attribute(node)
+            case ast.Subscript():
+                return self._subscript(node)
+            case ast.Call():
+                return self._called(node)
+        return ()
+
+    def _of_name(self, node: ast.Name, *, items: bool) -> Words:
+        found = self._given(node)
+        if found is None:
+            return ()
+        how, value = found
+        if how not in ("is", "in"):
+            return self._argument(how, node.id)
+        if value is None:
+            return ()
+        return self.items(value) if items or how == "in" else self.value(value)
+
+    def _attribute(self, node: ast.Attribute) -> Words:
+        held = self.value(node.value)
+        if node.attr == "parent":
+            return tuple([_up(h) for h in held])
+        if node.attr == "name":
+            return tuple(
+                [h if h.endswith(MADE) else h.rsplit("/", 1)[-1] for h in held]
+            )
+        return ()
+
+    def _subscript(self, node: ast.Subscript) -> Words:
+        match node:
+            case ast.Subscript(
+                value=ast.Attribute(attr="argv"), slice=ast.Constant(value=int(k))
+            ):
+                return tuple(self.argv[k - 1 : k]) if k > 0 else ()
+            case ast.Subscript(
+                value=ast.Attribute(attr="environ"), slice=ast.Constant(value=str(key))
+            ):
+                return self._variable(key)
+            case ast.Subscript(
+                value=ast.Attribute(attr="parents", value=path),
+                slice=ast.Constant(value=int(k)),
+            ):
+                held = self.value(path)
+                for _ in range(k + 1):
+                    held = tuple([_up(h) for h in held])
+                return held
+            case ast.Subscript(value=ast.Name() | ast.List() | ast.Tuple()):
+                return self.items(node.value)
+        return ()
+
+    def _variable(self, key: str) -> Words:
+        got = expand(key)
+        return self.sets.get(key) or ((got,) if got else ())
+
+    def _called(self, node: ast.Call) -> Words:
+        name, base, args = _name(node.func), _base(node.func), node.args
+        if name in _TEMPORARY:
+            return (f"/tmp/{MADE}",)
+        if name == "gettempdir":
+            return (expand("TMPDIR") or "/tmp",)
+        if name in ("cwd", "getcwd"):
+            return (self.cwd,) if self.cwd else ()
+        if name == "home" or (name == "expanduser" and args and base == "path"):
+            home = expand("HOME") or "~"
+            held = self.value(args[0]) if args else (home,)
+            return tuple([home + h[1:] if h[:1] == "~" else h for h in held])
+        if name in ("Path", "PurePath", "PosixPath", "join") and args:
+            if name == "join" and base != "path":
+                return ()
+            parts = [
+                self.items(a.value) if isinstance(a, ast.Starred) else self.value(a)
+                for a in args
+            ]
+            return _product(parts, "/")
+        if name == "Path":
+            return (self.cwd,) if self.cwd else ()
+        if name in ("str", "fspath", "realpath", "abspath", "normpath", "quote"):
+            return self.value(args[0]) if args else ()
+        if name == "dirname" and args:
+            return tuple([_up(h) for h in self.value(args[0])])
+        if name in ("get", "getenv") and args and _text(args[0]):
+            if name == "getenv" or base == "environ":
+                got = self._variable(_text(args[0]))
+                return got or (self.value(args[1]) if len(args) > 1 else ())
+            return ()
+        if not isinstance(node.func, ast.Attribute):
+            return ()
+        held = self.value(node.func.value)
+        if name in _SAME:
+            home = expand("HOME") or "~"
+            whole = name == "expanduser"
+            return tuple([home + h[1:] if whole and h[:1] == "~" else h for h in held])
+        if name == "joinpath":
+            return _product([held, *(self.value(a) for a in args)], "/")
+        if name == "with_name" and args:
+            return _product([tuple([_up(h) for h in held]), self.value(args[0])], "/")
+        if name == "with_suffix" and args:
+            roots = tuple([os.path.splitext(h)[0] for h in held])  # noqa: PTH122
+            return _product([roots, self.value(args[0])], "")
+        return ()
+
+    # -- the things a loop goes over ---------------------------------------------
+
+    def items(self, node: ast.expr) -> Words:
+        """The spellings of each thing an expression holds."""
+        self.deep += 1
+        try:
+            got = self._items(node) if self.deep < _DEEPEST else ()
+        finally:
+            self.deep -= 1
+        return tuple(dict.fromkeys(got))[:MOST] or (_lost(node),)
+
+    def _items(self, node: ast.expr) -> Words:
+        match node:
+            case ast.List(elts=held) | ast.Tuple(elts=held) | ast.Set(elts=held):
+                parts = [
+                    self.items(e.value) if isinstance(e, ast.Starred) else self.value(e)
+                    for e in held
+                ]
+                return tuple([w for part in parts for w in part])
+            case ast.Name():
+                return self._of_name(node, items=True)
+            case (
+                ast.ListComp(elt=elt) | ast.SetComp(elt=elt) | ast.GeneratorExp(elt=elt)
+            ):
+                return self.value(elt)
+            case ast.Dict(keys=keys):
+                return tuple([w for k in keys if k for w in self.value(k)])
+            case ast.BinOp(op=ast.Add(), left=left, right=right):
+                return self.items(left) + self.items(right)
+            case ast.Subscript(value=ast.Attribute(attr="argv"), slice=ast.Slice()):
+                return tuple(self.argv)
+            case ast.Subscript(value=held, slice=ast.Slice()):
+                return self.items(held)
+            case ast.Call():
+                return self._listed(node)
+        return self.value(node)
+
+    def _listed(self, node: ast.Call) -> Words:
+        name, args = _name(node.func), node.args
+        if name in _LISTS and args:
+            return self.items(args[0])
+        if name == "listdir":
+            return ("*",)
+        if name == "scandir" and args:
+            return _product([self.value(args[0]), ("*",)], "/")
+        if not isinstance(node.func, ast.Attribute):
+            return self.value(node)
+        if name in ("glob", "iglob") and _base(node.func) == "glob" and args:
+            return self.value(args[0])
+        if name in ("glob", "rglob") and args:
+            root, pattern = self.value(node.func.value), self.value(args[0])
+            deep = _product([root, ("*",), pattern], "/") if name == "rglob" else ()
+            return _product([root, pattern], "/") + deep
+        if name == "iterdir":
+            return _product([self.value(node.func.value), ("*",)], "/")
+        if name in ("split", "splitlines") and not args:
+            return tuple([w for h in self.value(node.func.value) for w in h.split()])
+        return self.value(node)
+
+
+def _end(node: ast.expr | ast.stmt) -> _Place:
+    return (node.end_lineno or node.lineno, node.end_col_offset or 0)
+
+
+def _up(path: str) -> str:
+    return path if path.startswith("$") else os.path.dirname(path)  # noqa: PTH120
+
+
+def _lost(node: ast.expr) -> str:
+    """A piece the text does not settle, as it stands there."""
+    text = ast.unparse(node) if not isinstance(node, ast.Tuple) else "..."
+    return "$" + " ".join(text.split())[:60].replace("/", "|")
+
+
+def _product(parts: list[Words], between: str) -> Words:
+    """Every piece joined to every next one, as ``/`` joins paths or as text."""
+    got: Words = ("",)
+    for k, part in enumerate(parts):
+        if between and k:
+            got = tuple(
+                [
+                    m if m[:1] in ("/", "~") else f"{g.rstrip('/')}/{m}"
+                    for g in got
+                    for m in part
+                ]
+            )
+        else:
+            got = tuple([g + m for g in got for m in part])
+        got = got[:MOST]
+    return got

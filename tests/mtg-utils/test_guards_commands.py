@@ -89,8 +89,8 @@ def _ask(world: World, command: str, kind: str = "slice-builder") -> str:
         ("git -C {main} stash pop", "shared by every worktree"),
         ("true && (cd {tree}; git gc)", "store all worktrees share"),
         ("git fsck --lost-found", "store all worktrees share"),
-        ("git -C {main} reset --hard HEAD~1", "in the main checkout"),
-        ("git -C {main} clean -fd", "in the main checkout"),
+        ("git -C {main} reset --hard HEAD~1", "by the merge alone"),
+        ("git -C {main} clean -fd", "by the merge alone"),
         ("cd $W && git reset --hard", "does not settle"),
         ("git commit --no-verify -m x", "not skipped"),
         ("git commit -qnm x", "not skipped"),
@@ -122,7 +122,7 @@ def _ask(world: World, command: str, kind: str = "slice-builder") -> str:
         ),
         (
             "python3 -c \"open('{main}/.claude/settings.json', 'w')\"",
-            "ASK: this code writes near",
+            "ASK: this writes Claude",
         ),
     ],
 )

@@ -1,4 +1,4 @@
-"""``dev-guards check``: the files that stand in a tree, held to three rules.
+"""``dev-guards check``: the files that stand in a tree, held to four rules.
 
 (a) NOTE: a parser file (under ``_card_ir/``) or a table (under ``data/``) that did
     not stand on main on 2026-12-23 (``before-2026-12-23.txt``, beside this file) is
@@ -9,6 +9,10 @@
     literal, no card's name.
 (c) STRUCTURE: no data file holds a typed node of phase's: a card's structure is written
     by a rule over its printed words, never kept in a table.
+(d) ROWS: the three tables of cards said otherwise that main still holds (``ROWS``) may
+    only shrink: no more rows than on 2026-12-23, nor than stand in the checkout this
+    file is run from (main's, for the hooks, git and the merge). One that is gone there
+    does not come back.
 
 It asks what stands in the tree and nothing else: no base, no history. Git's commit hook
 runs this file by its path with the main checkout's copy, so a branch cannot change the
@@ -46,6 +50,16 @@ EXCUSED = {
     f"{TABLES}card_art/": "drawings, one a card type: nothing about what a card does",
 }
 FROZEN = Path(__file__).resolve().parent / "before-2026-12-23.txt"
+#: The tables that say a card otherwise by hand (the owner had such tables taken out
+#: three times), and how many rows each held on 2026-12-23. The numbers only go down.
+ROWS = {
+    f"{TABLES}misread_abilities.json": 37,
+    f"{TABLES}reworded_clauses.json": 93,
+    f"{TABLES}parked_ledger.json": 33,
+}
+#: The checkout this file stands in, and how its commands are run from anywhere.
+HERE = Path(__file__).resolve().parents[4]
+KIT = f"cd {HERE / 'mtg-utils'} && uv run --offline"
 
 
 @dataclass(frozen=True)
@@ -81,6 +95,7 @@ def check_tree(tree: Path) -> list[Finding]:
         *_unnoted(tree, standing, before),
         *(f for path in standing for f in _words(tree, path)),
         *_structures(tree, standing, before),
+        *_more_rows(tree, standing),
     ]
     return sorted(found, key=lambda f: (f.path, f.line, f.why))
 
@@ -144,7 +159,7 @@ def _uncounted(tree: Path, path: str, note: methods.Note) -> str | None:
             return None
         return (
             f'its note {note.path.name} says "{note.verdict}", not "allowed": a method '
-            f"checker rules by `dev-guards verdict {methods.FOLDER}{note.path.name}`"
+            f"checker rules by `{KIT} dev-guards verdict {note.path}`"
         )
     if not path.startswith(TABLES):
         return f"{note.path.name} calls it measured: only a data file is measured"
@@ -411,6 +426,41 @@ def _is_typed(node: dict) -> bool:
     return isinstance(tag, str) and tag[:1].isupper() and len(node) > 1
 
 
+# ── (d) the tables of cards said otherwise only shrink ───────────────────────
+
+
+def rows_of(path: Path) -> int | None:
+    """The rows of one of the tables; ``None`` where they cannot be counted."""
+    try:
+        rows = json.loads(path.read_text(encoding="utf-8"))["rows"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    return len(rows) if isinstance(rows, list | dict) else None
+
+
+def rows_allowed(path: str) -> int:
+    """How many rows a table may hold: the pinned number, and what main holds now."""
+    main = HERE / path
+    held = rows_of(main) if main.is_file() else 0
+    return min(ROWS[path], ROWS[path] if held is None else held)
+
+
+def _more_rows(tree: Path, standing: Iterable[str]) -> Iterator[Finding]:
+    for path in standing:
+        if path not in ROWS or not (tree / path).is_file():
+            continue
+        held, most = rows_of(tree / path), rows_allowed(path)
+        if held is None:
+            yield Finding("rows", path, 1, "its `rows` cannot be counted")
+        elif held > most:
+            why = (
+                f"{held} rows, and it may hold {most}: no card is said otherwise in a "
+                "table any more. Write a rule of our parser over the card's printed "
+                "words (the guide `parser-rules`); these tables only shrink"
+            )
+            yield Finding("rows", path, 1, why)
+
+
 # ── the examples each rule is tried on ───────────────────────────────────────
 
 _NOTE = """---
@@ -453,6 +503,10 @@ def _examples() -> Iterator[tuple[str, dict[str, str], str | None]]:
     yield "a measured table", {table: counted, note: measured}, None
     yield "a measured table edited by hand", {table: "{}", note: measured}, "note"
     yield "a drawing", {f"{TABLES}card_art/fictional.txt": "o"}, None
+    for old in ROWS:
+        rows = [{"card": "Fictional"}] * (rows_allowed(old) + 1)
+        yield f"a row more in {old}", {old: json.dumps({"rows": rows})}, "rows"
+        yield f"a row less in {old}", {old: json.dumps({"rows": rows[2:]})}, None
     said = _example_note(table, "table", "allowed")
     yield "a table of structures", {table: typed, note: said}, "structure"
     for source in (

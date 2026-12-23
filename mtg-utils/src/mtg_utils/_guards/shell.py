@@ -42,6 +42,7 @@ _OPENERS = frozenset(
 )
 _SHELLS = frozenset(["sh", "bash", "zsh", "dash", "ksh"])
 _SETTERS = frozenset(["export", "declare", "typeset", "local", "readonly"])
+_VARIABLE = re.compile(r"(?<!\\)\$(?:(\w+)|\{(\w+)\})")
 _EXEC = re.compile(r"\bexec\b.*@ARGV")
 
 #: A wrapper's options that take a value; its other options stand alone.
@@ -216,6 +217,8 @@ class _Reader:
                     stop = begins
                     break
             body = self.s[start:stop]
+            if not quoted and "$" in body:
+                body = _VARIABLE.sub(self.spelled, body)
             command.here = body
             for word in command.writes:
                 path = command.path(word)
@@ -226,6 +229,11 @@ class _Reader:
             if command.name in _SHELLS and not _script(command.words):
                 self.nested(body)
         self.waiting = []
+
+    def spelled(self, found: re.Match[str]) -> str:
+        """``$X`` in an unquoted heredoc, by what the text gave it."""
+        got = self.known(found.group(1) or found.group(2))
+        return got[0] if got else found.group()
 
     def substitutions(self, body: str) -> None:
         if self.depth < DEEPEST:
@@ -392,7 +400,7 @@ class _Reader:
         name = command.name
         if name in ("cd", "pushd"):
             goes = [w for w in words[1:] if not w.startswith("-") or w == "-"]
-            self.dir = command.path(goes[0]) if goes else _expand("HOME")
+            self.dir = command.path(goes[0]) if goes else expand("HOME")
             if goes and goes[0] == "-":
                 self.dir = None
         elif name in _SHELLS:
@@ -407,8 +415,14 @@ class _Reader:
             self.sourced(command.path(words[1]))
         elif words and words[0].endswith(".sh"):
             self.script(command, words[0])
-        elif name.startswith("python") and len(words) > 1:
+        elif name.endswith(".py") or (name.startswith("python") and len(words) > 1):
             self.python(command)
+        elif words and "/" in words[0]:
+            self.program(command)
+        elif name == "read" and command.fed is not None:
+            listed = _lists_programs(command.fed)
+            for w in words[1:] if listed else ():
+                self.vars[w] = (f"$({listed})",)
         elif name == "eval":
             self.nested(" ".join(words[1:]), command.sets)
         elif name == "find":
@@ -422,10 +436,23 @@ class _Reader:
 
     def python(self, command: Command) -> None:
         """The text of the program python is given to run, where it is a small file."""
-        given = (w for w in command.words[1:] if not w.startswith("-"))
-        path = command.path(next(given, "-"))
-        if path and path.endswith(".py"):
+        what, at = python_runs(command.words)
+        path = command.path(command.words[at]) if what == "file" else None
+        if path:
             command.code = self.made.get(path) or _small(path)
+
+    def program(self, command: Command) -> None:
+        """A file run by its path: a script of the shell's or of Python's by its first
+        line, where it is a small one."""
+        path = command.path(command.words[0])
+        text = self.made.get(path or "") or _small(path) or ""
+        first = text[:80].partition("\n")[0]
+        if not first.startswith("#!"):
+            return
+        if "python" in first:
+            command.code = text
+        elif first.rstrip().endswith("sh"):
+            self.nested(text, command.sets, path)
 
     def found(self, command: Command) -> None:
         """``find <roots> -exec cmd {} +``: ``cmd`` with each root's files."""
@@ -604,7 +631,7 @@ class _Reader:
             return self.vars[name]
         if name == "PWD":
             return (self.dir,) if self.dir else None
-        got = _expand(name)
+        got = expand(name)
         return (got,) if got else None
 
     def inner(self) -> tuple[str, ...]:
@@ -684,7 +711,7 @@ def _small(path: str | None) -> str | None:
 
 def _made(words: list[str]) -> str:
     """Where ``mktemp`` puts what it makes: its template, else ``$TMPDIR``."""
-    place = _expand("TMPDIR") or "/tmp"
+    place = expand("TMPDIR") or "/tmp"
     free: list[str] = []
     skip = False
     for w in words:
@@ -699,7 +726,7 @@ def _made(words: list[str]) -> str:
     return f"{place.rstrip('/')}/{MADE}"
 
 
-def _expand(name: str) -> str | None:
+def expand(name: str) -> str | None:
     """The few names whose value the hook shares with the shell it speaks for."""
     if name in ("HOME", "TMPDIR", "USER", "CLAUDE_JOB_DIR"):
         return os.environ.get(name)
@@ -708,8 +735,40 @@ def _expand(name: str) -> str | None:
 
 def _home(text: str) -> str:
     if text == "~" or text.startswith("~/"):
-        return (_expand("HOME") or "~") + text[1:]
+        return (expand("HOME") or "~") + text[1:]
     return text
+
+
+def python_runs(words: list[str]) -> tuple[str, int]:
+    """What a Python command runs, ``file``, ``module``, ``code`` or ``stdin``, and
+    which of its words says so."""
+    if words and words[0].endswith(".py"):
+        return "file", 0
+    at = 1
+    while at < len(words):
+        w = words[at]
+        if w == "-":
+            break
+        if not w.startswith("-"):
+            return "file", at
+        if not w.startswith("--"):
+            if w.endswith("c"):
+                return "code", at + 1
+            if w.endswith("m"):
+                return "module", at + 1
+            at += w in ("-X", "-W")
+        at += 1
+    return "stdin", min(at, len(words) - 1)
+
+
+def _lists_programs(command: Command) -> str:
+    """The program in a pipe that lists running ones: ``pgrep``, or ``ps |``."""
+    fed: Command | None = command
+    while fed is not None:
+        if fed.name in ("pgrep", "ps"):
+            return "pgrep" if fed.name == "pgrep" else "ps |"
+        fed = fed.fed
+    return ""
 
 
 def _script(words: list[str]) -> str | None:

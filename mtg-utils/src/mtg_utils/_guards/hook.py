@@ -1,9 +1,11 @@
 """The one program every Claude Code hook of this repo runs: the event on stdin.
 
 ``<python> -I <main checkout>/mtg-utils/src/mtg_utils/_guards/hook.py``. Exit 2 refuses
-the step, the reason on stderr; exit 0 with a JSON ``ask`` sends it to the owner; a
-crash refuses too (``"onFailure": "block"`` in the settings). It runs before every shell
-command of every agent, so each guard is loaded only for the tools it judges.
+the step, the reason on stderr; exit 0 with a JSON ``ask`` sends it to the owner. A
+guard that breaks refuses in a development session and lets the step go, with a line, in
+any other (``run``); where this very file cannot run, the shell line that starts it
+(``install.LAUNCH``) does the same. It runs before every shell command of every agent,
+so each guard is loaded only for the tools it judges.
 
 Only development sessions are held: one that launched a slice agent or ran one of the
 kits. Every other session passes at once.
@@ -324,5 +326,35 @@ def _listed(where: os.PathLike[str]) -> list[str]:
         return []
 
 
+def _held(event: dict) -> bool:
+    """Whether a development session is asked for, with nothing of the package loaded:
+    a module of it may be what broke."""
+    import re
+
+    home = os.path.expanduser("~/mtg-skills-work/guards")  # noqa: PTH111
+    where = os.environ.get("MTG_SKILLS_GUARDS_DIR") or home
+    name = re.sub(r"[^\w-]", "_", str(event.get("session_id") or ""))
+    return bool(name) and os.path.exists(f"{where}/sessions/{name}")  # noqa: PTH110
+
+
+def run(event: dict) -> int:
+    """``handle``, and what a guard that breaks does: in a development session the step
+    is refused, in any other it goes through with a line for the owner."""
+    try:
+        return handle(event)
+    except Exception as broke:  # noqa: BLE001
+        at = broke.__traceback__
+        while at is not None and at.tb_next is not None:
+            at = at.tb_next
+        where = f"{at.tb_frame.f_code.co_filename}:{at.tb_lineno}" if at else "?"
+        what = " ".join(f"{type(broke).__name__}: {broke}".split())
+        said = f"THE GUARDS OF mtg-skills BROKE ({what}; {where})"
+        if _held(event) and event.get("hook_event_name") == "PreToolUse":
+            sys.stderr.write(f"{said}: no step goes through until it is mended.\n")
+            return 2
+        sys.stdout.write(json.dumps({"systemMessage": f"{said}. The step goes on."}))
+        return 0
+
+
 if __name__ == "__main__":
-    sys.exit(handle(json.load(sys.stdin)))
+    sys.exit(run(json.load(sys.stdin)))

@@ -6,28 +6,34 @@ and each thing that is not so is REFUSED: exit 2, one line, main as it was.
 
 1. The merge gate passed: ``<outputs-dir>/gate-<gated-head>.json`` exists, names the same
    commit in its own ``head`` and says so (``ok`` true, ``exit`` 0, no ``failed_step``).
-2. Main's checkout is on ``main`` and clean; ``<branch>`` (read to one sha, once: the TIP)
-   contains the gated head and differs from it ONLY in ``CLAUDE.md`` and in ``*.md`` files
-   under ``docs/`` (the merge text; a rename counts as a delete and an add); main and
+2. Main's checkout is on ``main`` and clean, and holds no commit that origin's main lacks
+   (but the tip itself, after a merge cut short): one made there by hand would ride in under
+   this slice's review, so the STRANGER is named. ``<branch>`` (read to one sha, once: the
+   TIP) contains the gated head and differs from it ONLY in ``CLAUDE.md`` and in ``*.md``
+   files under ``docs/`` (the merge text; a rename counts as a delete and an add); main and
    origin's main fast-forward to it. The kit that merges is main's own, never the slice's.
 3. The guards refuse what they should (``dev-guards selftest``) and are on in main's
    checkout (``_guards.install.hooks_on``).
 4. Every ``--review`` is a verdict file (``_guards/verdicts.py``) that says MERGE, that the
    guards' state saw a ``slice-reviewer`` hand back, on the gated head or on a commit before
-   the tip that differs from it only in text (``docs/``, ``AGENTS.md``, ``CLAUDE.md``) and the
-   card snapshot. At least one is needed.
+   the tip that differs from it only in text (``docs/**/*.md``, ``AGENTS.md``,
+   ``CLAUDE.md``) and the card snapshot. At least one is needed; and no other reviewer's LAST
+   word on any of these commits, in the state or in ``<outputs-dir>``, is anything but MERGE
+   or STANDS.
 5. Main's own file checks find nothing in the tip; its list of files that need no method note
-   did not grow; each method note that is new in it was ruled ``allowed`` by a method checker,
+   and the rows of its tables of cards said otherwise (``files.ROWS``) did not grow; what the
+   tip changes of the guards, the agents and GitHub's jobs is printed; each method note that is new in it was ruled ``allowed`` by a method checker,
    as the state kept it (or is ``measured``). The new notes are printed, a line each.
-6. GitHub is green on that very commit: the tip is pushed to ``candidate/<the outputs folder's
+6. GitHub is green on that very commit: every ``candidate/*`` a killed run left is taken off
+   origin, the tip is pushed to ``candidate/<the outputs folder's
    name>`` and its check runs are asked for every 30 seconds, 45 minutes at most
    (``candidate.py``). Red, or out of time: the job and its address are named.
 
 Then main moves: fast-forward to the tip, push ``origin main``, delete the candidate branch,
 ``sync``, ``proof-kit land`` with the ``--remove`` list; each step's last line is printed. A
 step that fails AFTER the merge began raises ``StepFailed``: exit 1, naming the step and the
-state main is left in. Nothing is ever forced, no branch but the candidate's own is deleted,
-and that one is deleted however the command ends (one left by a killed run goes at the next).
+state main is left in. Nothing is ever forced, no branch but a candidate is deleted, and this
+one's is deleted however the command ends (one left by a killed run goes at the next).
 Exit 0: done; 1: failed after main changed; 2: refused. It takes as long as GitHub does: run
 it in the background.
 """
@@ -47,7 +53,7 @@ from collections.abc import Callable, Generator, Sequence
 from pathlib import Path
 
 from mtg_utils._guards import files, methods, verdicts
-from mtg_utils._guards.state import State
+from mtg_utils._guards.state import Handed, State
 from mtg_utils._slice_kit import candidate, gitutil
 from mtg_utils._slice_kit.roots import KitError, StepFailed
 
@@ -56,8 +62,15 @@ SYNC = ("uv", "sync", "-q")
 GUARDS = "mtg-utils/src/mtg_utils/_guards"
 FROZEN = f"{GUARDS}/{files.FROZEN.name}"
 REVIEWER = "slice-reviewer"
-#: What may change after a review without another: text, and the snapshot the merge remakes.
-_AFTER_A_REVIEW = ("AGENTS.md", "CLAUDE.md", "tests/fixtures/card_snapshot.json")
+#: What may change after a review without another, beside the merge text: the snapshot the
+#: merge remakes. (A program under ``docs/`` is none: the gate runs some.)
+_AFTER_A_REVIEW = ("AGENTS.md", "tests/fixtures/card_snapshot.json")
+#: A review's word that holds no merge up.
+_FINE = (verdicts.MERGE, "STANDS")
+#: A verdict file is a page; an outputs folder holds dumps too.
+_VERDICT_IS_SMALL = 64_000
+#: What a tip changes here changes what holds everybody: a reviewer's eye belongs on it.
+_LOOK_AT = (f"{GUARDS}/", ".claude/agents/", ".claude/skills/", ".github/", "prek.toml")
 
 
 def merge_text_only(path: str) -> bool:
@@ -141,6 +154,16 @@ def _main_can_move(main: Path, branch: str, tip: str) -> None:
         raise _refuse(
             f"origin's main ({sha[:9]}) has commits {branch} lacks: fetch them"
         )
+    here = gitutil.out(main, "rev-parse", "HEAD").strip()
+    if sha and here != tip:
+        only = gitutil.out(main, "log", "--format=%h %s", f"{sha}..HEAD").splitlines()
+        if only:
+            more = f" (and {len(only) - 1} more)" * (len(only) > 1)
+            raise _refuse(
+                f"main's checkout holds a commit made by hand that origin's main lacks: "
+                f"{only[-1][:90]}{more}. Bring it by a branch of its own, reviewed; the "
+                f"owner takes it off main (git -C {main} reset --keep {sha[:9]})"
+            )
 
 
 def _only_merge_text_since_the_gate(
@@ -184,11 +207,17 @@ def _finished(state: State, *heads: str) -> None:
 
 
 def _reviewed(
-    main: Path, reviews: Sequence[str | Path], head: str, tip: str, state: State
+    main: Path,
+    reviews: Sequence[str | Path],
+    head: str,
+    tip: str,
+    state: State,
+    outputs: Path,
 ) -> None:
     if not reviews:
         raise _refuse("no --review <verdict.json>: an independent review of this head")
-    _finished(state, _sha(main, head) or head, tip)
+    heads = {_sha(main, head) or head, tip}
+    _finished(state, *heads)
     for given in reviews:
         try:
             said = verdicts.read(Path(given))
@@ -206,6 +235,7 @@ def _reviewed(
                 f"{said.head[:9]}: the guards saw {how}"
             )
         _finished(state, said.head)
+        heads.add(said.head)
         if said.head == _sha(main, head):
             continue
         if _sha(main, said.head) is None or not _before(main, said.head, tip):
@@ -215,13 +245,45 @@ def _reviewed(
         other = [
             path
             for path in _changed(main, said.head, tip)
-            if not path.startswith("docs/") and path not in _AFTER_A_REVIEW
+            if not merge_text_only(path) and path not in _AFTER_A_REVIEW
         ]
         if other:
             raise _refuse(
                 f"{given} is on {said.head[:9]}, and since then more than text changed: "
                 f"{', '.join(other[:5])}"
             )
+    _nobody_objects(state, outputs, heads)
+
+
+def _nobody_objects(state: State, outputs: Path, heads: set[str]) -> None:
+    """Refuse where another reviewer's last word on one of these commits is not fine: as
+    the state kept it, or in a verdict file of the outputs folder no hook ever saw."""
+    known: set[Path] = set()
+    for head in sorted(heads):
+        last: dict[str, Handed] = {}
+        for handed in state.verdicts(head):
+            known.add(Path(handed.path).resolve())
+            if handed.kind == REVIEWER:
+                last.setdefault(handed.agent, handed)
+        for agent, handed in last.items():
+            if handed.verdict not in _FINE:
+                name = state.agent(agent).name or agent
+                raise _refuse(
+                    f"{name} said {handed.verdict} on {head[:9]} ({handed.path}): mend it, "
+                    "or have that reviewer hand back a new verdict"
+                )
+    for path in sorted([*outputs.glob("*.json"), *outputs.glob("*/*.json")]):
+        if path.resolve() in known or path.stat().st_size > _VERDICT_IS_SMALL:
+            continue
+        try:
+            held = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(held, dict) or held.get("head") not in heads:
+            continue
+        word = held.get("verdict")
+        if word in verdicts.WORDS and word not in _FINE:
+            raise _refuse(f"{path} says {word} on {str(held['head'])[:9]}: mend it")
 
 
 @contextlib.contextmanager
@@ -250,6 +312,21 @@ def _exported(main: Path, tip: str) -> Generator[Path]:
         yield Path(folder)
 
 
+def _rows_only_shrink(main: Path, tree: Path) -> None:
+    """The tables of cards said otherwise, against what stands on main now."""
+    for path in files.ROWS:
+        held = gitutil.show(main, "HEAD", path)
+        if held is None or not (tree / path).is_file():
+            continue
+        try:
+            most = len(json.loads(held)["rows"])
+        except (ValueError, KeyError, TypeError):
+            continue  # the file checks ask it
+        rows = files.rows_of(tree / path)
+        if rows is None or rows > most:
+            raise _refuse(f"{path} may only shrink: {rows} rows, main holds {most}")
+
+
 def _files_may_stand(
     main: Path, tip: str, state: State, say: Callable[[str], None]
 ) -> None:
@@ -261,8 +338,12 @@ def _files_may_stand(
         if grown:
             first = min(grown).decode(errors="replace")
             raise _refuse(f"{FROZEN} may only shrink; the tip adds {first}")
+    for path in _changed(main, "HEAD", tip):
+        if path.startswith(_LOOK_AT):
+            say(f"LOOK, it holds everybody: {path}")
     new = [p for p in _changed(main, "HEAD", tip, methods.FOLDER) if methods.is_note(p)]
     with _exported(main, tip) as tree:
+        _rows_only_shrink(main, tree)
         found = files.check_tree(tree)
         if found:
             more = f" (and {len(found) - 1} more: dev-guards check)" * (len(found) > 1)
@@ -346,7 +427,7 @@ def merge(
         _guards_are_on(main)
         try:
             with State() as state:
-                _reviewed(main, reviews, head, tip, state)
+                _reviewed(main, reviews, head, tip, state, outputs)
                 _files_may_stand(main, tip, state, say)
         except (OSError, sqlite3.Error) as e:
             raise _refuse(f"the guards' state cannot be read: {e}") from None
@@ -367,12 +448,13 @@ def _candidate(
     main: Path, name: str, tip: str, say: Callable[[str], None]
 ) -> Generator[frozenset[int]]:
     """``tip`` on origin as ``name`` for as long as the block runs; gives the check runs the
-    commit had before. A branch of that name is a killed run's: this one holds the lock."""
+    commit had before."""
     try:
         before = frozenset(run.id for run in candidate.runs(main, tip))
     except KitError as e:
         raise _refuse(str(e)) from None
-    candidate.delete(main, name)
+    for left in candidate.standing(main):  # a killed run's: this one holds the lock
+        candidate.delete(main, left)
     try:
         pushed = gitutil.run(main, "push", "-q", "origin", f"{tip}:refs/heads/{name}")
         if pushed.returncode:

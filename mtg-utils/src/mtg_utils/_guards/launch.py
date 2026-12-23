@@ -123,20 +123,20 @@ def _header_faults(event: dict, state: State, settings: dict) -> list[str]:
     return wrong
 
 
-def _place(event: dict, running: list[Agent], settings: dict) -> str | None:
-    """What is wrong with the tree the launch names."""
-    given = event["tool_input"]
-    top = tree_of(header(str(given.get("prompt") or ""))[1])
+def _place(
+    top: str, kind: str, me: str, running: list[Agent], settings: dict
+) -> str | None:
+    """What is wrong with an agent of this kind at work in the tree ``top``."""
     if not top:
         return None
     if top == tree_of(settings["gate"]):
         return f"{top} is the merge gate's own folder: no agent works there"
     kinds = settings["kinds"]
-    writes = kinds[str(given.get("subagent_type") or "general-purpose")]["writes"]
+    writes = kinds.get(kind, {}).get("writes", True)
     if writes and top == tree_of(settings["main"]):
         return f"{top} is the main checkout: give a builder a worktree of its own"
     for other in running:
-        if other.tree != top or (other.id and other.id == event.get("agent_id")):
+        if other.tree != top or (other.id and other.id == me):
             continue
         if writes or kinds.get(other.kind, {}).get("writes", True):
             return f"`{other.name or other.id}` ({other.kind}) is at work in {top}"
@@ -196,12 +196,19 @@ def guard(event: dict, state: State, settings: dict) -> Refuse | None:
         to = str(given.get("to") or given.get("recipient") or "")
         if not to or to in LEAVE or any(to in (a.id, a.name) for a in running):
             return None
-        why = _room(running, state, settings)
+        old = state.agent(to)
+        why = _place(old.tree, old.kind, old.id, running, settings) or _room(
+            running, state, settings
+        )
         return Refuse(f"a message starts `{to}` again, and {why}") if why else None
     wrong = _header_faults(event, state, settings)
     if wrong:
         return Refuse("this launch lacks: " + "; ".join(wrong))
-    why = _place(event, running, settings) or _room(running, state, settings)
+    given = event["tool_input"]
+    top = tree_of(header(str(given.get("prompt") or ""))[1])
+    kind = str(given.get("subagent_type") or "general-purpose")
+    why = _place(top, kind, str(event.get("agent_id") or ""), running, settings)
+    why = why or _room(running, state, settings)
     return Refuse(why) if why else None
 
 

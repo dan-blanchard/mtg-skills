@@ -184,7 +184,12 @@ def _anew(work: Work, settings: dict) -> tuple[list[str], list[str]]:
     return new, sorted(rules - before)
 
 
-def _files(work: Work) -> str | None:
+def _kit(settings: dict) -> str:
+    """How main's own kit is run: a branch's may be older than what is asked."""
+    return f"cd {settings['main']}/mtg-utils && uv run --offline"
+
+
+def _files(work: Work, settings: dict) -> str | None:
     """What the file checks say of the tree (``files.py``)."""
     try:
         files = importlib.import_module("mtg_utils._guards.files")
@@ -194,11 +199,12 @@ def _files(work: Work) -> str | None:
     if not found:
         return None
     first = found[0]
-    more = f" (and {len(found) - 1} more: `dev-guards check`)" if found[1:] else ""
+    every = f"{_kit(settings)} dev-guards check --tree {work.tree}"
+    more = f" (and {len(found) - 1} more: `{every}`)" if found[1:] else ""
     return f"{first.path}: {first.why}{more}"
 
 
-def _reviewed(work: Work, state: State) -> str | None:
+def _reviewed(work: Work, state: State, settings: dict) -> str | None:
     """Whether the pre-review ended clean on this very commit."""
     if all(_DOCS.search(f) for f in work.files):
         return None
@@ -208,7 +214,11 @@ def _reviewed(work: Work, state: State) -> str | None:
     short = work.head[:9]
     if runs:
         return f"`slice-kit pre-review` ended {runs[0].code} on {short}: mend it"
-    return f"run `slice-kit pre-review {work.tree} {work.base[:9]}` on {short}"
+    return (
+        f"no pre-review of {short} is written down. Main's kit writes it (a branch's"
+        f" may be too old): `{_kit(settings)} slice-kit pre-review {work.tree}"
+        f" {work.base[:9]}`"
+    )
 
 
 def _commits(
@@ -218,10 +228,10 @@ def _commits(
     dirty = work.dirty
     if dirty:
         yield f"{work.tree} holds {len(dirty)} uncommitted change(s): {dirty[0][3:]}"
-    bad = _files(work)
+    bad = _files(work, settings)
     if bad:
         yield bad
-    why = _reviewed(work, state)
+    why = _reviewed(work, state, settings)
     if why:
         yield why
     cards, rules = _anew(work, settings)

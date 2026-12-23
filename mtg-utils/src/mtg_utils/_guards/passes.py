@@ -18,9 +18,8 @@ CHECKER = "method-checker"
 SHORTEST = 20
 
 
-def refused(n: str, why: str, state: State) -> str | None:
-    """Why this pass is not given, or ``None``."""
-    seen = state.witnessed("pass")
+def refused(n: str, why: str, state: State, seen: tuple[str, str] | None) -> str | None:
+    """Why this pass is not given, or ``None``. ``seen``: who the hook saw begin it."""
     if seen is None or seen[1] != CHECKER:
         return "only a method-checker agent passes a step, and the hook must see it"
     if not n.isdigit():
@@ -42,12 +41,12 @@ def main(argv: Sequence[str]) -> int:
         return 2
     _, n, why = argv
     with State() as state:
-        bad = refused(n, why, state)
+        seen = state.witnessed("pass")
+        bad = refused(n, why, state, seen)
         if bad:
             sys.stderr.write(f"REFUSED: {bad}\n")
             return 2
-        agent = (state.witnessed("pass") or ("", ""))[0]
-        if not state.record_pass(int(n), agent, why):
+        if not state.record_pass(int(n), seen[0] if seen else "", why):
             sys.stderr.write(f"REFUSED: no. {n} was passed before, and only once\n")
             return 2
         found = state.refusal(int(n))

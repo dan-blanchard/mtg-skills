@@ -33,6 +33,7 @@ _CITED = re.compile(
     r"\b(?:CR|[Rr]ules?)\s+((?:[1-9]\d\d\.\d+[a-z]*(?:\s*(?:,|/|and|or|to|-|;)\s*)?)+)"
 )
 _EXACT_RULE = re.compile(r"[1-9]\d\d\.\d+[a-z]?(?![a-z])")
+_BARE = re.compile(r"(?<![\w.])[1-9]\d\d\.\d+[a-jm-np-rt-w](?![\w.]*\w)")
 _RULES_FILE = re.compile(r"comprehensive-rules-\d+\.txt$")
 
 
@@ -122,8 +123,10 @@ def read(event: dict) -> list[tuple[str, list[str], list[str], str]]:
         if not text.strip():
             continue
         cards, rules = _asked(command, kind)
-        flat = key(text)
         bad = _FAILED.search(text)
+        # the lines that say so name the card too: only the others show one
+        text = "\n".join(ln for ln in text.split("\n") if not _FAILED.search(ln))
+        flat = key(text)
         cards = [c for c in cards if not bad or key(c.split(" // ")[0]) in flat]
         rules = [r for r in rules if not bad or r in text]
         if kind == "rules_db":
@@ -150,9 +153,12 @@ def _comes_from(command: Command, first: Command) -> bool:
     return False
 
 
-def cited(text: str) -> set[str]:
-    """The rule numbers a text cites: ``CR 702.19b``, and those in a row after it."""
-    return {n for run in _CITED.findall(text) for n in _EXACT_RULE.findall(run)}
+def cited(text: str, *, bare: bool = False) -> set[str]:
+    """The rule numbers a text cites: ``CR 702.19b``, and those in a row after it.
+    ``bare``: those with a letter too where no ``CR`` stands before them, as a ruling
+    writes them (a unit's letter, ``125.5s`` or ``300.4k``, is none)."""
+    got = {n for run in _CITED.findall(text) for n in _EXACT_RULE.findall(run)}
+    return got | set(_BARE.findall(text)) if bare else got
 
 
 def numbers(text: str) -> list[str]:

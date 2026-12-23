@@ -16,7 +16,8 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from .config import FILE
-from .hook import TESTING, develops
+from .hook import EVENTS, GUARDS, TESTING, develops
+from .install import handler
 from .state import FOLDER_VAR
 
 MODULES = ("launch", "handback", "rulings", "commands")
@@ -33,6 +34,7 @@ class World:
         self.main, self.tree = self.temp / "main", self.temp / "tree"
         self.home, self.orders = self.temp / "guards", self.temp / "orders"
         self.uses = 0
+        self.hook = HOOK
         for folder in (self.main / ".claude", self.main / "mtg-utils"):
             folder.mkdir(parents=True)
         self.home.mkdir()
@@ -108,8 +110,9 @@ class World:
             **({"agent_id": agent, "agent_type": kind} if agent else {}),
             **more,
         }
+        run = handler(sys.executable, self.hook)  # as the settings run it
         ran = subprocess.run(
-            [sys.executable, "-I", str(HOOK)],
+            [run["command"], *run["args"]],
             input=json.dumps(told),
             capture_output=True,
             text=True,
@@ -141,7 +144,8 @@ class World:
 
 def run() -> list[str]:
     """What does not work, a line each; empty where all is well."""
-    wrong: list[str] = []
+    held = EVENTS["PreToolUse"].split("|")
+    wrong = [f"hook: no hook runs for {t}" for t in GUARDS if t not in held]
     with tempfile.TemporaryDirectory(prefix="guards.") as made:
         world = World(Path(made))
         # the hand-back's example: a commit of the agent's own, and a change left lying
