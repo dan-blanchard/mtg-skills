@@ -1,5 +1,5 @@
 {
- "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D, read-tenth-E, open-tenth",
+ "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D, read-tenth-E, open-tenth, open-shapes",
  "phase": "v0.133.0",
  "rows": [
   {
@@ -844,6 +844,95 @@
    "stands": [
     "*"
    ]
+  },
+  {
+   "card": "Breya, Etherium Shaper",
+   "field": "abilities",
+   "said": "",
+   "read": "c5b03c753e251775454986df61cbf32aad320f52cdd4598fc1e84f911bca88d6",
+   "word": "the -4/-4 is read as two targets",
+   "holds": [
+    "GenericEffect",
+    "DealDamage",
+    "Pump",
+    "GainLife"
+   ],
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Wild Slash",
+   "field": "abilities",
+   "said": "",
+   "read": "110ab83bab6a4bdd77f4b6ff87b73c232778099c72829339eb4aab06f9a71309",
+   "word": "ferocious: the condition is dropped, read as always on",
+   "holds": [
+    "AddRestriction"
+   ],
+   "only": "Wild Slash"
+  },
+  {
+   "card": "Crumb and Get It",
+   "field": "abilities",
+   "said": "",
+   "read": "97b1042ca2ef460fe49f672e833d95e6ef2b72090afa35570ca9df65e14c0a8a",
+   "word": "the +2/+2 has no figure",
+   "holds": [
+    "GiftDelivery",
+    "Pump",
+    "GenericEffect"
+   ],
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Epic Fight",
+   "field": "abilities",
+   "said": "",
+   "read": "f438ee2aaa62d5e6667ac12671a4b79992febc0569ba15ca5e8f0eb60a5ecc03",
+   "word": "a fight with an opponent's creature read as aimed at your own too",
+   "holds": [
+    "Fight"
+   ],
+   "only": "Epic Fight",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Cityscape Leveler",
+   "field": "abilities",
+   "said": "",
+   "read": "188cf3f7e791d9e3bb2da6247ff8e68930c8828ae66aa3ea441a184352b97265",
+   "word": "unearth's own exile read as a creature of yours lost",
+   "holds": [
+    "ChangeZone",
+    "GenericEffect",
+    "CreateDelayedTrigger",
+    "ChangeZone",
+    "AddTargetReplacement"
+   ],
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Scheming Silvertongue // Sign in Blood",
+   "field": "abilities",
+   "said": "Target player draws two cards and loses 2 life.",
+   "read": "d66c33d0d81b37aadc848712f727c9839fea44751b18ece0e276e42abb675c19",
+   "word": "the prepared spell read as cast with its card",
+   "only": "Scheming Silvertongue"
+  },
+  {
+   "card": "Coerced to Kill",
+   "field": "static_abilities",
+   "said": "You control enchanted creature.",
+   "read": "c11f6932f72933e9091f3305d0095055c4d3aa6d5a85a45f2eb279e5d92a54a5",
+   "word": "the creature taken is made a 1/1: its body is read whole",
+   "only": "Coerced to Kill"
   }
  ]
 }

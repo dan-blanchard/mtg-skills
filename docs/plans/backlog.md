@@ -8310,3 +8310,28 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
 - **Curtains' Call as an upgrade for Chaos Warp** (Most Wanted, the fall-through's scoring): doubtful, and the card's own reading has not been judged.
 - **Gilded Ambusher's damage to the opponents is parsed as damage to a creature** (seen by the plan of the measurement "what an answer cannot take"): a removal it does not have. Not traced.
 - **The tools that write the opened rows live outside the repo** (`open_unfixed.py` from the judges' verdict files, `merge_open_lines.py` for the digest and the count): they do not compare a row with the judges' BASE (a line fixed since is opened again: Windcrag Siege), they pool conflicting verdicts silently, and a "missing" verdict always opens every family. To be fixed as they move into the kit.
+- **The Sieges whose back is no creature: a count of their own (2026-12-23; ADR-0070's amendment "lines read
+  wrongly that no row could open").** Twelve cards, open: the count in `data/back_faces.json` is of creatures
+  standing. The measurement, as its own slice: `impact/back-faces/count_turns.py` again over MOM with the twelve's
+  Arena ids added to `work/ids.json` (its `cards.py` takes them from the owed creature backs alone): the share
+  standing with the back up for the ten permanent backs (their stay is in the stints); for the two sorcery backs
+  (Alara, Kylem), which are in no battlefield list, one more column, the first own turn with a cast listed under the
+  back's id AFTER the front arrived (`17lands-tidy/TRAPS.md`: that id lists both casts). Then `back_face.way` reads them.
+- **The other backs that are no creature and read as if always turned (same amendment):** 66 two-faced cards beside
+  the Sieges and the planeswalkers give figures on such a back (23 artifact fronts, most of them crafts; 22 creatures,
+  Sheoldred's and Vorinclex's Sagas among them; 15 enchantments; 6 others), `impact/open-shapes/survey.txt`. Not judged, not opened.
+- **A fight with "a creature an opponent controls" reads a part "yours, if aimed at your own" (same amendment):**
+  `deaths.py` makes the side of every fight `either`, since the one it fights may be yours; the target's side is then
+  lost to the readout. Epic Fight is open for it; every other such fight reads the same. A fact on the link, not rows.
+- **Unearth's own exile reads as a creature of yours lost (same amendment):** Cityscape Leveler (.61 a copy seen)
+  is open for it, its figures stand; Yotian Frontliner (.90), Hellspark Elemental (.87), Platoon Dispenser (.73) read the same.
+- **The removal row counts an opened line as one removal a game (same amendment; the coordinator's ruling of
+  2026-12-23: the count leaves opened lines out, the label keeps the card findable):** `roles.removals_a_game` asks
+  `labels.takes_another_permanent` of the card itself: Invasion of Alara, Invasion of New Phyrexia, Grist.
+- **A row of `open_lines.json` does not hold on a card read on a way to cast it (same amendment):** `opened._by_row`
+  takes `phase_records_for` the way's own settled records; the row is to be found on the card's records
+  (`split_id`) and its place looked up on the way's. Before any row takes a figure out of a card with a kicker.
+- **Untested in `opened.py` (same amendment):** a row by place on a trigger or a static; a modal card with a planeswalker
+  behind it; `only` on Epic Fight. `only` holds one name a reading.
+- **A taken creature an Aura makes small (same amendment):** Coerced to Kill's family `taken` is out whole; the half
+  "theirs: the body gone" (5.78) was right. A row takes out a family, never one part of it.

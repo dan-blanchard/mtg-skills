@@ -1,7 +1,9 @@
 """A line known to be read wrongly gives no number: which lines, and the word of each.
 
 One place for every family: :func:`open_lines` names the lines, by ``open_lines.json``
-(phase's whole reading of the line) or by the typed shape (:func:`_shape`);
+(phase's whole reading of the line; beside it, where phase prints no words, the place
+and the typed shape, and for a line other cards hold rightly the one card it is opened
+on) or by the typed shape (:func:`_shape`, :func:`_uncounted_back`);
 :func:`as_read` hands a family's number the card with those lines taken out, so none of
 its links is built on them. The labels and lanes read the card itself: what a line is
 about stays known, how much it does is not said."""
@@ -10,6 +12,8 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+from mtg_utils._analysis.card_reads import whole
+from mtg_utils._analysis.links import back_face
 from mtg_utils._analysis.links.card_kinds import subtype_counted
 from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, tag_of
@@ -24,8 +28,9 @@ NOTHING_TO_GIVE = "an opponent with nothing to give up: how often is uncounted"
 UNLESS = "a discard unless a condition: unread"
 #: "Each of that player's opponents", on a trigger any player's cast sets off.
 WHO_CASTS = "which player casts first is unread"
-#: A back face that is a planeswalker, reached by a turning nobody counted (the draw
-#: family's ``draw_impact.NO_TURNING``, the owner's side of it G527 (3)).
+#: A back face reached by a turning nobody counted: a planeswalker (the draw family's
+#: ``draw_impact.NO_TURNING``, the owner's side of it G527 (3)), a Siege's back that is
+#: no creature (:func:`_uncounted_back`).
 NO_TURNING = "a back that is no creature: no turning of it is counted"
 #: "If you put a Town card into your hand this way", "a Cave onto the battlefield": a
 #: kind no deck's share is held of.
@@ -100,35 +105,74 @@ def _shape(unit: AbilityUnit) -> Opened | None:
     return None
 
 
-def _uncounted_walker(card: dict) -> str:
-    """The back face that is a planeswalker of a card that turns over (a modal card's
-    is cast), else ``""``."""
+def _uncounted_back(card: dict) -> str:
+    """The back face, by a turning nobody counted, that would read as if the
+    card always stood turned over, else ``""`` (a modal card's back is cast): a
+    planeswalker, whatever turns it, and the back of a Siege that is no creature. The
+    count of a Siege is how often a CREATURE stands on its back
+    (``data/back_faces.json``: that creature's own stay is inside), not how often it is
+    defeated (CR 310.12b): it says nothing of a sorcery, which never stands, nor of an
+    enchantment, which stays longer. A back ``back_face.way`` reads (a creature, a
+    Vehicle) is not opened."""
     faces = card.get("card_faces") or ()
     if len(faces) < 2 or card.get("layout") == "modal_dfc":
         return ""
-    back = faces[1]
-    walks = "Planeswalker" in str(back.get("type_line") or "")
-    front = "Planeswalker" in str(faces[0].get("type_line") or "")
-    return str(back.get("name") or "") if walks and not front else ""
+    front, back = (str(face.get("type_line") or "") for face in faces[:2])
+    walks = "Planeswalker" in back and "Planeswalker" not in front
+    if walks or ("Siege" in front and back_face.way(whole(card)) is None):
+        return str(faces[1].get("name") or "")
+    return ""
+
+
+#: What a unit's ``origin`` calls each list of a face record.
+_ORIGINS = dict(
+    zip(FIELDS, ("ability", "trigger", "static", "replacement"), strict=True)
+)
+
+
+def _holds(unit: AbilityUnit) -> tuple[str, ...]:
+    """The shape a row keyed by place expects: the tag of each effect, in order."""
+    return tuple(str(tag_of(effect.node)) for effect in unit.effects)
+
+
+def _by_row(card: dict) -> dict[tuple, tuple[tuple[str, ...] | None, Opened]]:
+    """The lines of ``card`` a row of ``open_lines.json`` opens: by their face and
+    words, or, for an ability phase prints without words, by their face and place in
+    phase's list, with the typed shape the row expects there (``holds``). A row with
+    ``only`` opens its line on the card that has a face of that name, and on no other
+    card that holds the same ability."""
+    out: dict[tuple, tuple[tuple[str, ...] | None, Opened]] = {}
+    rows = open_rows()
+    records = phase_records_for(str(card.get("oracle_id") or ""))
+    names = {str(rec.get("name") or "") for rec in records}
+    for rec in records:
+        name = str(rec.get("name") or "")
+        for field in FIELDS:
+            for place, ability in enumerate(rec.get(field) or ()):
+                row = rows.get(reading(ability))
+                if row is None or row.get("only", name) not in names:
+                    continue
+                line = Opened(row["word"], tuple(row.get("stands") or ()))
+                if words := ability.get("description"):
+                    out[name, str(words)] = None, line
+                else:
+                    key = name, _ORIGINS[field], place
+                    out[key] = tuple(row.get("holds") or ()), line
+    return out
 
 
 def open_lines(card: dict) -> dict[tuple[int, int], Opened]:
     """The opened lines of ``card``, by the place of their tree and of their unit."""
     out: dict[tuple[int, int], Opened] = {}
-    oid = str(card.get("oracle_id") or "")
-    rows = open_rows()
-    said: dict[tuple[str, str], Opened] = {}
-    for rec in phase_records_for(oid):
-        for field in FIELDS:
-            for ability in rec.get(field) or ():
-                if row := rows.get(reading(ability)):
-                    key = str(rec.get("name") or ""), str(ability.get("description"))
-                    said[key] = Opened(row["word"], tuple(row.get("stands") or ()))
-    walker = _uncounted_walker(card)
+    rowed, behind = _by_row(card), _uncounted_back(card)
     for ti, tree in enumerate(trees_for(card)):
         for index, unit in enumerate(tree.units):
-            got = said.get((tree.name, unit_text.phase_description(unit.node)))
-            if got is None and walker and tree.name == walker:
+            words = unit_text.phase_description(unit.node)
+            key = (tree.name, words) if words else (tree.name, unit.origin, unit.index)
+            holds, got = rowed.get(key, (None, None))
+            if holds is not None and holds != _holds(unit):
+                got = None  # another line stands at the place: no number is taken out
+            if got is None and behind and tree.name == behind:
                 got = Opened(NO_TURNING)
             if got := got or _shape(unit):
                 out[ti, index] = got

@@ -1,0 +1,136 @@
+"""What no row of ``open_lines.json`` could reach (slice open-shapes; ADR-0070's amendment
+"lines read wrongly that no row could open"): the back of a Siege that is no creature, a
+line phase prints without words, a line other cards hold and read rightly."""
+
+import json
+from collections import Counter
+from importlib.resources import files
+
+import pytest
+
+from mtg_utils._analysis.links import opened as op
+from mtg_utils._analysis.links.families import CARD_FAMILIES, FAMILIES, figures_of
+from mtg_utils._analysis.links.impact import BRAWL, LIMITED, bodies, impact
+from mtg_utils._analysis.roles import is_interaction
+from mtg_utils._card_ir.reworded_clauses import open_rows
+from mtg_utils._card_ir.trees import trees_for
+from mtg_utils.testkit import test_card
+
+
+def _figures(name: str, family: str, board=LIMITED) -> dict[str, float]:
+    fam = next(f for f in (*FAMILIES, *CARD_FAMILIES) if f.name == family)
+    got = figures_of(fam, test_card(name), board, None)
+    return {f.part: f.value for f in got if f.value}
+
+
+def _faces_opened(name: str) -> set[tuple[str, str]]:
+    card = test_card(name)
+    trees = trees_for(card)
+    return {
+        (trees[ti].name, line.word) for (ti, _), line in op.open_lines(card).items()
+    }
+
+
+@pytest.mark.parametrize("board", [LIMITED, BRAWL])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Invasion of Innistrad // Deluge of the Dead",
+        "Invasion of Kylem // Valor's Reach Tag Team",
+        "Invasion of Tolvada // The Broken Sky",
+    ],
+)
+def test_the_tokens_of_a_sieges_back_are_not_made_at_every_cast(name, board):
+    """Two Warriors or two Zombies at each of the Siege's casts, 2 x .689 = 1.38 of them
+    and 15.4 points on limited: as if every Siege were defeated (CR 310.12b)."""
+    assert bodies(test_card(name), board) == 0
+    assert not _figures(name, "token body", board)
+
+
+@pytest.mark.parametrize(
+    ("board", "low", "high"), [(LIMITED, 0.55, 0.7), (BRAWL, 0.45, 0.6)]
+)
+def test_the_front_keeps_its_removal(board, low, high):
+    """-13/-13 to an opponent's creature as it enters: the front's own, .63 and .53."""
+    assert _faces_opened("Invasion of Innistrad // Deluge of the Dead") == {
+        ("Deluge of the Dead", op.NO_TURNING)
+    }
+    assert (
+        low
+        < impact(
+            test_card("Invasion of Innistrad // Deluge of the Dead"), board, "theirs"
+        )[0]
+        < high
+    )
+
+
+@pytest.mark.parametrize("board", [LIMITED, BRAWL])
+def test_a_siege_whose_back_alone_deals_damage_is_no_removal(board):
+    """Pyre of the World Tree discards lands to deal 2 damage; the front only trades a
+    hand."""
+    card = test_card("Invasion of Kaldheim // Pyre of the World Tree")
+    assert impact(card, board, "any")[0] == 0
+    assert not is_interaction(card, board=board)
+
+
+# invariant: a creature's back is read by the counted share, a planeswalker's was open
+def test_the_backs_that_do_not_move():
+    assert not _faces_opened("Invasion of Amonkhet // Lazotep Convert")
+    assert _faces_opened("Invasion of New Phyrexia // Teferi Akosa of Zhalfir") == {
+        ("Teferi Akosa of Zhalfir", op.NO_TURNING)
+    }
+    # two 2/2 Zombies in the words of Innistrad's back, on a card that is cast
+    assert not op.open_lines(test_card("Liliana's Mastery"))
+
+
+@pytest.mark.parametrize(
+    ("name", "place", "stands"),
+    [
+        ("Breya, Etherium Shaper", 0, ("*",)),
+        ("Wild Slash", 0, ()),
+        ("Crumb and Get It", 0, ("*",)),
+        ("Epic Fight", 1, ("*",)),
+        ("Cityscape Leveler", 0, ("*",)),
+    ],
+)
+def test_a_line_phase_prints_without_words_is_opened_by_its_place(name, place, stands):
+    """It fails when a pin bump moves the line or types it otherwise: the row is then
+    made again, or goes."""
+    got = {at: line.stands for at, line in op.open_lines(test_card(name)).items()}
+    assert got == {(0, place): stands}
+
+
+def test_a_row_by_place_opens_no_other_line(monkeypatch):
+    """The typed shape the row expects is not the line's: nothing is opened."""
+    rows = {read: {**row, "holds": ["Draw"]} for read, row in open_rows().items()}
+    assert op.open_lines(test_card("Epic Fight"))
+    monkeypatch.setattr(op, "open_rows", lambda: rows)
+    assert not op.open_lines(test_card("Epic Fight"))
+
+
+@pytest.mark.parametrize(
+    ("name", "sister", "family"),
+    [
+        ("Scheming Silvertongue // Sign in Blood", "Sign in Blood", "draw"),
+        ("Scheming Silvertongue // Sign in Blood", "Sign in Blood", "life"),
+        ("Coerced to Kill", "Control Magic", "taken"),
+        ("Wild Slash", "Flaring Pain", "effect_events"),
+    ],
+)
+def test_a_row_for_one_card_leaves_its_sisters_figures(name, sister, family):
+    assert not _figures(name, family)
+    assert _figures(sister, family)
+    assert not op.open_lines(test_card(sister))
+
+
+def test_the_rows_say_what_they_lean_on():
+    raw = files("mtg_utils").joinpath("data/open_lines.json").read_text()
+    rows = json.loads(raw)["rows"]
+    assert max(Counter(row["read"] for row in rows).values()) == 1
+    assert sum("holds" in row for row in rows) >= 5
+    assert sum("only" in row for row in rows) >= 4
+    for row in rows:
+        assert bool(row["said"]) != bool(row.get("holds")), row["card"]
+        assert row.get("only", row["card"]) == row["card"].split(" // ")[0] or (
+            "only" not in row
+        )

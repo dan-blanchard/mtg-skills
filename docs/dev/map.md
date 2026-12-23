@@ -39,7 +39,7 @@ update this page in the commit that moves it.
   closed in `_card_ir/` (a `misparsed_shapes` row, `reworded_clauses` for a clause said in phase's words, or `parked_sentences` for a sentence parked
   whole, + `retirement_canary`, else a recovery mark).
 - Lines read wrongly (`_card_ir/reworded_clauses.py`): `data/misread_abilities.json` types one
-  right; `data/open_lines.json` (`open_words`, keyed on phase's whole reading) leaves one open
+  right; `data/open_lines.json` (`open_words`, keyed on phase's whole reading; `holds`: found by its place, `only`: on one card) leaves one open
   with its word (`links/opened.py`: `open_lines`, by row or by shape; `as_read` takes them out of
   every number; `families._open_faces`); tests `tests/mtg-utils/test_misreads_third_part.py`.
 - Shared reads: `_card_ir/crosswalk/{reads,boosts,protection,core,perpetual}.py`. `reads.py` has
