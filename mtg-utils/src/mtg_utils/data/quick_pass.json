@@ -3012,6 +3012,54 @@
    "example": "Scrawling Crawler"
   },
   {
+   "id": "R1.1",
+   "word": "ability_boost_impact.LAND",
+   "family": "boost",
+   "formula": "alone",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the boost at the nonland permanents' rate"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a one-turn boost a land's own ability gives (Rockface Village): the measured rate per round out of a nonland permanent's ability of the same mana (data/ability_boost_rates.json), over the turns the land is out. Carried from another kind of card on purpose. HIGH: the land's own tap costs a mana of its own that the mana band does not hold, and a land is out from the first turns, before there is a creature to pump",
+   "decision": "29, 30, 74, 75, 79, 88; slice road-boost-conditions",
+   "example": "Fire Nation Palace"
+  },
+  {
+   "id": "R1.2",
+   "word": "boost_impact.DOUBLING",
+   "family": "boost",
+   "formula": "one more counter",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one counter a use: what the card itself has put or brings"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "the number of +1/+1 counters on a creature is doubled (CR 701.10e): as many again as are there. The cards that print it put or bring one themselves, so a use is read as ONE more counter. LOW once the creature has grown past one; on a card whose doubling no rate or best link reaches, it adds nothing to the card's points",
+   "decision": "29, 30, 74, 75, 79, 88; slice road-boost-conditions",
+   "example": "Ornery Tumblewagg"
+  },
+  {
+   "id": "R1.3",
+   "word": "boost_impact.UNCOUNTED_GROWTH",
+   "family": "boost",
+   "formula": "growth",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the board's stated rate of an uncounted event, a turn"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a repeating trigger's +1/+1 counters on its own body whose event no file counts (another Squirrel enters: Honored Dreyleader): the board's stated rate of a trigger on any other event (Board.event_rate, decision 79's rule for a one-turn boost), walked over the turns as row B4.5 walks a counted event; under a narrowing it is .35 a turn (.5 times .7). HIGH in a deck without the kind, LOW in one built on it",
+   "decision": "29, 30, 74, 75, 79, 88; slice road-boost-conditions",
+   "example": "Honored Dreyleader"
+  },
+  {
    "id": "PS.1",
    "word": "faces.PREPARED",
    "family": "presence",

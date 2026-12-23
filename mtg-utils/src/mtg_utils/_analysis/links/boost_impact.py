@@ -133,8 +133,10 @@ from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
 from mtg_utils._analysis.links.boosts import (
     ATTACHED,
     BY_A_CARD,
+    CAST_THIS_TURN,
     COUNTER,
     KICKED,
+    MAX_SPEED,
     MULTIPLIED,
     NEXT_TURN,
     NO_ROW,
@@ -345,6 +347,15 @@ CHOSEN_UNCOUNTED = (
 #: read the count itself, which the levels do not (fail-closed, decision 13).
 COUNT_CONDITION = "a counted boost under a condition: unread"
 DOUBLING = "a doubling: the counters already there unread"
+#: The rows of slice road-boost-conditions: a doubling at one counter a use, counters on
+#: its own body at an event no file counts, a boost its own granted ability ends.
+DOUBLED_ROW = "R1.2"
+UNCOUNTED_GROWTH = (
+    "a repeating trigger's counters on its own body, its event in no file"
+)
+GRANTER_SPENT = (
+    "an attachment its own granted ability sacrifices: its boost ends with the use"
+)
 KEYWORD_COUNTER = "a keyword counter: the keyword grants' slice"
 SHRINK = "a counter on an opponent's creature or a -1/-1 counter: the shrinks' slice"
 MOVE = "a move of counters: what it takes from unread"
@@ -493,6 +504,8 @@ WORDS: tuple[str, ...] = (
     CHOSEN_UNCOUNTED,
     COUNT_CONDITION,
     DOUBLING,
+    UNCOUNTED_GROWTH,
+    GRANTER_SPENT,
     KEYWORD_COUNTER,
     SHRINK,
     MOVE,
@@ -1503,8 +1516,8 @@ def _grows(link: BoostLink, card: dict, board: Board) -> Mapping[str, Any] | Non
     if link.delivery == _EVOLVES or _INCREMENTS in link.condition:
         counted = replace(link, conditional=False, condition="")
         return qp.row_for("boost", OUTGROWN, counted)
-    if link.watch_subtype or link.event_row == NO_ROW:
-        return None
+    # an event a file counts reads that row, whatever kind of creature it watches
+    uncounted = link.event_row == NO_ROW or (link.watch_subtype and not link.event_row)
     if link.conditional and not qp.admits(link):
         return None
     plain = replace(
@@ -1514,7 +1527,8 @@ def _grows(link: BoostLink, card: dict, board: Board) -> Mapping[str, Any] | Non
     )
     if not repeats_unread(plain, card, board):
         return None
-    return qp.row_for("boost", REPEATS_UNREAD, link)
+    word = UNCOUNTED_GROWTH if uncounted else REPEATS_UNREAD
+    return qp.row_for("boost", word, link)
 
 
 def _most_gained(card: dict, board: Board, d: tuple[int, int]) -> float:
@@ -1612,7 +1626,8 @@ def _rate_in(
         bands = [k for k in kinds if k.startswith("mv") and "_" not in k]
         return sum(cast_of(k) for k in bands[max(min(p, t) + 1, 0) :])
     row = link.event_row
-    if not row:
+    # ``NO_ROW`` is the link's own word for an event no file counts (row R1.3)
+    if row in ("", NO_ROW):
         rate = board.event_rate if _OWN_TURN in parts else 0.0
     elif row == UNLOCKS:
         rate = _unlocks(turn) if _OWN_TURN in parts else 0.0
@@ -2151,6 +2166,40 @@ def _entered_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part
     return qp.marked(part, qp.row(ENTERED_ROW))
 
 
+def _at_max_speed(card: dict, board: Board, rises: int) -> When:
+    """The share of the turns the card is out on which your speed has risen
+    ``rises`` times since it arrived (CR 702.179d): one rise on a turn of yours an
+    opponent loses life, at the counted share of such turns
+    (``how_many.THEIR_LOSS``). Another card's engines are not counted (low)."""
+
+    def lost(turn: int) -> float:
+        got = how_many.levels(how_many.THEIR_LOSS, board, turn, out=False, itself=False)
+        return sum(share for n, share in got if n)
+
+    @functools.cache
+    def there(arrived: int, turn: int) -> float:
+        chances = [1.0] + [0.0] * rises
+        for u in range(arrived, turn):
+            p = lost(u)
+            for k in reversed(range(rises)):
+                chances[k + 1] += chances[k] * p
+                chances[k] *= 1 - p
+        return chances[rises]
+
+    def at(turn: int) -> float:
+        held = all_of = 0.0
+        for arrived, weights in arrival_profiles(
+            printed_value(card), board, stays_as(card)
+        ):
+            for out_on, weight in weights:
+                if out_on == turn:
+                    all_of += weight
+                    held += weight * there(arrived, turn) if turn > arrived else 0
+        return held / all_of if all_of else 0.0
+
+    return cast("When", at)
+
+
 def holding(link: BoostLink, card: dict, board: Board) -> When | None:
     """The chance on each own turn that you have what a conditional link asks
     (``link.asks``, :func:`having.chance`); ``None`` where it asks another thing or
@@ -2159,12 +2208,28 @@ def holding(link: BoostLink, card: dict, board: Board) -> When | None:
         return None
     kind, least, others = link.asks
     out = _own_creature(link, card)
+    if kind == MAX_SPEED:
+        return _at_max_speed(card, board, least)
+    if kind == CAST_THIS_TURN:
+        casts = ci.own_cast_rates_input()["yours"]["own"]["instant_sorcery"]["mean"]
+        return cast("When", lambda turn: min(casts[min(turn, len(casts)) - 1], 1))
     if kind == having.GAINED or kind.startswith(having.ENTERS):
         # an attack, and haste, ask it on your own turn alone
         mine = link.delivery == _ON_ATTACK or folded_keywords(link) == {bp.HASTE}
         if least != 1 or having.this_turn(kind, 1, own=mine) is None:
             return None
         return cast("When", lambda turn: having.this_turn(kind, turn, own=mine))
+    if kind == how_many.THEIR_LOSS:
+        return cast(
+            "When",
+            lambda turn: sum(
+                share
+                for n, share in how_many.levels(
+                    kind, board, turn, out=out, itself=False
+                )
+                if n >= least
+            ),
+        )
     tokens = tuple(t for t in kind.split(_AND) if t != having.CREATURE)
     itself = not others and _is_one(tokens, link, card)
 
@@ -2945,6 +3010,10 @@ def _token_part(link: BoostLink, card: dict, board: Board) -> Part:
         word = CONDITIONAL
     elif link.narrowed:
         word = NARROWED_PICK
+    if word == CONDITIONAL:
+        got = qp.reread(qp.BOOST, word, link, lambda lk: _token_part(lk, card, board))
+        if got is not None:
+            return got
     row = qp.row_for(qp.BOOST, word, link)
     if row is None or row["formula"] != "a token's":
         return Part(kind, link.unit, link.ability, word=word)
@@ -3641,6 +3710,15 @@ def _by_a_card(
     return qp.marked(read, qp.row(BY_A_CARD_ROW))
 
 
+def _spent(link: BoostLink, card: dict) -> bool:
+    """Whether the link is the boost of an attachment its own granted ability
+    sacrifices, or the attaching that brings it."""
+    return link.spent or (
+        link.verb == _ATTACH_VERB
+        and any(lk.spent for lk in card_boost_links(card) if lk.card == link.card)
+    )
+
+
 def link_boosted(
     link: BoostLink,
     card: dict,
@@ -3663,6 +3741,17 @@ def link_boosted(
         return Part(_kind_of_link(link, card), link.unit, link.ability, word=word)
     if link.held == COUNTER and (word := UNCOUNTED_ROWS.get(link.event_row)):
         return Part(_kind_of_link(link, card), link.unit, link.ability, word=word)
+    if _spent(link, card):
+        return Part(
+            _kind_of_link(link, card), link.unit, link.ability, word=GRANTER_SPENT
+        )
+    if link.held == COUNTER and link.amount == MULTIPLIED and link.counter == "P1P1":
+        # as many again as are there: one, what the card itself has put or brings (LOW)
+        once = replace(link, amount="fixed", count=1, power=1, toughness=1)
+        read = link_boosted(once, card, board, when)
+        if read.value:
+            return qp.quick(read, qp.row(DOUBLED_ROW))
+        return read if read.word in _NOTHING else replace(read, word=DOUBLING)
     link = x_counters(link, card) or link
     counted = link.amount == "counted" and link.counts and not link.parked
     if counted and not _its_body(link, card):
@@ -3705,6 +3794,11 @@ def link_boosted(
                 part = replace(part, life=0.0, inputs=inputs)
             return part
 
+        if word in _CONDITIONS and link.conditional and not link.opponent_decides:
+            # what gains nothing while its condition holds gains nothing at all
+            read = link_boosted(answered(link), card, board, when)
+            if read.word in _NOTHING:
+                return read
         if word == REPEATED_KEYWORD and link.delivery == _AT_A_STEP:
             read = _first_of_many(link, card, board, when)
             if read.value:
@@ -3777,6 +3871,11 @@ def link_boosted(
             held = holding(link, card, board)
             if held is not None and (read.value or read.life) and not read.word:
                 now = link_boosted(answered(link), card, board, both(when, held))
+                if link.asks[0] == MAX_SPEED and kind == ON_ITSELF and read.life:
+                    # your speed is 1 as the card arrives, so its own haste is
+                    # worth nothing: that part goes, with its word
+                    now = on_its_turns(replace(read, life=0.0), replace(now, life=0.0))
+                    return replace(now, word=CONDITIONAL_HASTE)
                 return on_its_turns(read, now)
         got = qp.reread(qp.BOOST, word, link, recompute)
         if got is not None:

@@ -122,10 +122,10 @@ def test_a_zero_whatever_its_condition(name, word) -> None:
     assert (part.value, part.word) == (0, word)
 
 
-# invariant: what stays unread, or takes no event count, is so on the base too
-def test_a_creature_type_watched_stays_unread() -> None:
+def test_a_creature_type_watched_reads_the_stated_event_rate() -> None:
+    # road-boost-conditions, row R1.3: no file counts the event; Board.event_rate
     part = _own("Valley Mightcaller")
-    assert (part.value, part.word) == (0, bi.REPEATS_UNREAD)
+    assert 1.2 < part.value < 1.6  # from the code (1.397)
 
 
 @pytest.mark.parametrize(

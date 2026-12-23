@@ -123,10 +123,10 @@ def test_a_conditional_haste_on_itself_reads_no_arrival_attack(name, board):
 
 
 def test_a_conditional_haste_keeps_the_rest_of_its_static_and_names_the_word():
-    """Gastal Thrillseeker's deathtouch part stays read (measured by hand: 1.0928); only
-    its haste goes, with the word."""
+    """Gastal Thrillseeker's deathtouch part stays read, on the turns max speed is had
+    (counted: ``how_many.THEIR_LOSS``); only its haste goes, with the word."""
     got = bi.boosted(testkit.test_card("Gastal Thrillseeker"), BOARDS["limited"])
-    assert _within(got.yours, 1.311697)
+    assert _within(got.yours, 0.234082)
     assert got.status == qp.QUICK
     assert bi.CONDITIONAL_HASTE in got.words
     alone = bi.boosted(testkit.test_card("Fireblade Charger"), BOARDS["limited"])
@@ -187,7 +187,6 @@ def test_a_keyword_counter_beside_a_loss_of_all_abilities_reads_nothing():
     [
         # G313.2: an opponent's state
         ("Rankle, Pitiless Trickster", bi.CONDITIONAL_SELF),
-        ("Vampire Socialite", bi.CONDITIONAL),
         ("Knight of Grace", bi.CONDITIONAL_SELF),
         # G313.3: the city's blessing is a high bar; a dungeon and a land subtype match
         ("Snubhorn Sentry", qp.HIGH_THRESHOLD),

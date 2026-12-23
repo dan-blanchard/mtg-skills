@@ -8420,3 +8420,12 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
   see: War-Trained Slasher is opened. Give the gate a word before its count.
 - "A completed dungeon", the share of creatures that are face down, and mana from a Treasure spent on the cast are
   counted by no file: Cloister Gargoyle, Gloom Stalker, Nadaar, Secret Plans, Jaded Sell-Sword, Kalain.
+
+### From slice road-boost-conditions
+
+- A one-turn boost aimed at one of SEVERAL creature types (Rockface Village: Lizard, Mouse, Otter or Raccoon; .28% of limited's land play) reads nothing: no file counts several types together outside `kinds_held.json`'s keys. Wanted: the share of the decks of the sets that play the card, as `kinds_in_decks.json` has it for one type.
+- A conditional rider beside a one-turn boost is opened (`opened.RIDER`): its share of the uses is counted for no condition.
+- A granted keyword action with a number (Fire Nation Palace's firebending 4) and Blinkmoth Nexus's narrowed pump stay unread by row R1.1.
+- Not reached: the misread and unread lines listed in the slice's `after.txt`.
+- The MISREAD rows with outcome X in the slice's `faults.tsv` (27 cards) have no `data/open_lines.json` row and still count as read.
+- An activation's restriction takes Chitinous Crawler's and Timestream Navigator's effect events out: the quick pass reads no such condition there.

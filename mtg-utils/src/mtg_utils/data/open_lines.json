@@ -1,5 +1,5 @@
 {
- "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D, read-tenth-E, open-tenth, open-shapes, token-count-once-fix, road-boost-counts",
+ "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D, read-tenth-E, open-tenth, open-shapes, token-count-once-fix, road-boost-counts, road-boost-conditions",
  "phase": "v0.133.0",
  "rows": [
   {
@@ -492,16 +492,6 @@
    ]
   },
   {
-   "card": "Surgical Suite // Hospital Room",
-   "field": "triggers",
-   "said": "Whenever you attack, put a +1/+1 counter on target attacking creature.",
-   "read": "9e7b9620ec3865d2f1c060f65933e0e1d804050eafc52719f3c4fd0d279ce530",
-   "word": "an attacker of yours read as either side",
-   "stands": [
-    "*"
-   ]
-  },
-  {
    "card": "The Speed Demon",
    "field": "triggers",
    "said": "At the beginning of your end step, you draw X cards and lose X life, where X is your speed.",
@@ -876,6 +866,16 @@
    "said": "Whenever ~ attacks, double the power of each Dragon you control until end of turn.",
    "read": "0cb2d072aea9552c9e60d7ec5dac100f2878d25d14ada2dde467280519f0825e",
    "word": "the card itself, a Dragon, is left out of its own group of Dragons"
+  },
+  {
+   "card": "Thought Shucker",
+   "field": "abilities",
+   "said": "Threshold — {1}{U}: Put a +1/+1 counter on ~ and draw a card. Activate only if there are seven or more cards in your graveyard and only once.",
+   "read": "aee536ac88e05b7c1431980e5d1b4a7081b57bddf7a15a3b2e0ae9e056fea688",
+   "word": "a draw asked under a threshold the draw reading does not ask",
+   "stands": [
+    "boost"
+   ]
   }
  ]
 }

@@ -298,6 +298,18 @@ PROWESS_RULE = "A1.1"
 MIXED_ROW = "B6.6"
 TARGETS_ROW = "B6.7"
 NONCREATURE_ROW = "B6.8"
+#: A land's own ability at the run's rate of a nonland permanent's ability.
+LAND_ROW = "R1.1"
+#: The zero answers no lifted condition and no reading alone can change.
+_ZEROS = frozenset({bi.NO_CROSSING, bi.TOP_BAND, bi.REACH})
+
+
+def _is_zero(part: bi.Part, link: BoostLink) -> bool:
+    """Whether the part's zero is the link's answer: never a set base's, whose
+    printed rise is 0 whatever it does to the creature."""
+    return part.word in _ZEROS and not link.base_set
+
+
 ATTACKING_ROW = "B6.9"
 FACE_UP = "B6.10"
 ENTERS_ATTACKS = "B6.11"
@@ -315,6 +327,7 @@ _ALONE_ROWS: dict[str, str] = {
     MIXED: MIXED_ROW,
     MULTI_TARGET: TARGETS_ROW,
     NONCREATURE: NONCREATURE_ROW,
+    LAND: LAND_ROW,
     bi.NARROWED_PICK: ATTACKING_ROW,
 }
 _ATTACKING: tuple[str, ...] = ("Attacking",)
@@ -648,8 +661,10 @@ def _condition_word(
         return NONCREATURE
     if link.watch_narrowed and not _watch_read(link):
         return bi.NARROWED_PICK
-    if link.delivery in (_ACTIVATED, _LOYALTY) and _LAND in tr.face_types(
-        card, link.card
+    if (
+        link.delivery in (_ACTIVATED, _LOYALTY)
+        and not alone
+        and _LAND in tr.face_types(card, link.card)
     ):
         return LAND
     return ""
@@ -1137,6 +1152,8 @@ def _unit_boost(
         )
         if got.value:
             return qp.marked(got, qp.row(_ALONE_ROWS[word]))
+        if _is_zero(got, link):
+            return got
     if word == CONDITIONAL and link.asks and not lifted:
         # a condition that asks you to have a kind is answered, never assumed (B8)
         def lifted_on(on: bi.When | None) -> bi.Part:
@@ -1145,10 +1162,16 @@ def _unit_boost(
             )
 
         read, there = lifted_on(None), bi.holding(link, card, board)
-        if there is not None and read.word == bi.NO_CROSSING:
+        if there is not None and read.word == bi.NO_CROSSING and not link.base_set:
             return read
         if there is not None and read.value:
             return bi.on_its_turns(read, lifted_on(there))
+    if word == CONDITIONAL and not lifted:
+        read = link_ability_boost(
+            link, card, board, lifted=True, alone=alone, level=level, when=when
+        )
+        if _is_zero(read, link):
+            return read
     if word and word != THIN:
         got = (
             None

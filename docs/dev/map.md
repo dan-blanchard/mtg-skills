@@ -246,6 +246,7 @@ Shared machinery (each the ONE place):
 - What grows (B4b): `boost_impact._grows`, `_growth_part`, `_walk` (a repeating trigger's +1/+1 counters on its own body, at its event's count), the facts `BoostLink.event_row` / `event_once` / `event_narrowed` (`boosts._event_facts`), `data/event_rates.json` (written by `impact/growth/event_rates.py`); tests `tests/mtg-utils/test_links_growth.py`.
 - A boost by a choice of types, a state or a doubling (rows R7.1, R7.2): `having.type_arms`, `boost_impact._state_share`, `_unlocks`, `boosts._double_link`; tests
   `tests/mtg-utils/test_links_road_boost_counts.py`.
+- Conditions on boosts (road-boost-conditions): an attachment its own ability sacrifices `boost_impact._spent`, a conditional rider beside a one-turn boost `opened._rider`; tests `tests/mtg-utils/test_links_road_boost_conditions.py`.
 - Which attack a later counter reaches: `boost_impact._before_you_attack`, `_new_that_turn`, `_own_turns_attack`; a save's round, `save_impact._round_before`; tests `tests/mtg-utils/test_links_own_turns_2.py`.
 - Counted boosts (Q6a): `boost_impact.count_levels`, `_counted_part` (the hook at the top of `link_boosted`), the facts
   `BoostLink.counts` / `count_per` (`boosts._counted`), row Q6.1

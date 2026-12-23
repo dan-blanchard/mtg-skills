@@ -616,6 +616,7 @@ ZERO_ANSWERS = frozenset(
         tr.FIGHTS,
         bi.TOP_BAND,
         bi.REACH,
+        bi.GRANTER_SPENT,
         am.CAST_ON_A_SPELL,
         ci.OWN_ARRIVAL_CAST_TURN,
         ci.OWN_RAISE_TARGET,
@@ -632,7 +633,13 @@ ZERO_ANSWERS = frozenset(
 #: answer that is a quick reading, not a stated one (G614 (A): LOW, it wins fights):
 #: counted quick pass, never stated.
 QUICK_ZEROS = frozenset(
-    {am.CAST_ON_A_SPELL, ci.OWN_RAISE_TARGET, pi.NO_SUCH_ANSWER, ab.KEEPS_ITS_SIZE}
+    {
+        am.CAST_ON_A_SPELL,
+        ci.OWN_RAISE_TARGET,
+        pi.NO_SUCH_ANSWER,
+        ab.KEEPS_ITS_SIZE,
+        bi.GRANTER_SPENT,
+    }
 )
 ZERO = "A-zero"
 #: THE DOUBLE LISTINGS (the Z design's (e) rows): a family's word for a link whose

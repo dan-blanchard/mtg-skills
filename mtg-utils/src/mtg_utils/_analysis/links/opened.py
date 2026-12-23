@@ -19,10 +19,15 @@ from mtg_utils._analysis.links.card_kinds import subtype_counted
 from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    effect_owner_duration,
+    effect_wrapper_field,
+    iter_typed_nodes,
     list_field,
+    node_duration,
     trigger_constraint_n,
     trigger_constraint_tag,
 )
+from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.paid_costs import HIDDEN, split_id
 from mtg_utils._card_ir.reworded_clauses import FIELDS, open_rows, reading
 from mtg_utils._card_ir.trees import phase_records_for, trees_for
@@ -82,9 +87,50 @@ def _sets_a_counted_base(static: object) -> bool:
     )
 
 
+#: A second one-turn effect under a condition of its own beside one with none ("+1/+1;
+#: if five or more mana was spent, it also gains double strike"): the pump's figure
+#: stands, the rider's share is read by nothing (G687).
+RIDER = "a second one-turn effect under a condition: its share is unread"
+_ONE_TURN = frozenset({"Pump", "PumpAll", "GenericEffect"})
+#: A condition read elsewhere: a paid additional cost (the ways to cast).
+_READ_ELSEWHERE = frozenset({"AdditionalCostPaid"})
+
+
+def _rider(unit: AbilityUnit, nodes: list) -> bool:
+    """Whether the unit's one-turn effects are one or more with no condition and one
+    or more under a condition nothing else reads."""
+    plain = asks = False
+    # an "otherwise" arm is the other outcome of the condition, never a plain effect
+    otherwise = {
+        id(x)
+        for n in nodes
+        if (arm := getattr(n, "else_ability", None)) is not None and arm is not MISSING
+        for x in iter_typed_nodes(arm)
+    }
+    for n in nodes:
+        span = effect_owner_duration(unit.node, n) or node_duration(n)
+        if tag_of(n) not in _ONE_TURN or span != "UntilEndOfTurn":
+            continue
+        own = (getattr(s, "condition", None) for s in list_field(n, "static_abilities"))
+        conds = [
+            {tag_of(x) for x in iter_typed_nodes(c)}
+            for c in (effect_wrapper_field(unit.node, n, "condition"), *own)
+            if tag_of(c)
+        ]
+        plain = plain or (not conds and id(n) not in otherwise)
+        # an "instead" is the other outcome of one effect, never a second one
+        asks = asks or any(
+            not tags & _READ_ELSEWHERE and not any("Instead" in str(t) for t in tags)
+            for tags in conds
+        )
+    return plain and asks
+
+
 def _shape(unit: AbilityUnit) -> Opened | None:
     """A line whose typed shape no family reads rightly."""
     nodes = list(unit.iter_typed())
+    if _rider(unit, nodes):
+        return Opened(RIDER, (ALL,))
     tags = {tag_of(n) for n in nodes}
     signals = {str(getattr(n, "signal", "")) for n in nodes}
     if "Not" in tags and "CurrentScopeSucceeded" in signals:

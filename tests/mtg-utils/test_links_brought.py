@@ -179,10 +179,13 @@ def test_an_equipment_token_that_raises_nothing_stays_a_tokens_text():
     assert bi.NO_CROSSING not in got.words
 
 
-def test_a_conditional_maker_of_a_token_is_left_unread():
+def test_a_conditional_maker_of_a_token_reads_the_condition_value():
     # no played card makes one of these tokens under a condition: the mechanics on
     # U.S.Agent's own link
     card = testkit.test_card("U.S.Agent, John Walker")
     (token,) = [lk for lk in bo.card_boost_links(card) if lk.token]
     part = bi.link_boosted(replace(token, conditional=True), card, LIMITED)
-    assert (part.value, part.word) == (0, bi.CONDITIONAL)
+    # road-boost-conditions: a token made under a condition reads .7 of the token made
+    whole = bi.link_boosted(replace(token, conditional=False), card, LIMITED)
+    assert part.value == pytest.approx(0.7 * whole.value)
+    assert part.status == "quick pass"

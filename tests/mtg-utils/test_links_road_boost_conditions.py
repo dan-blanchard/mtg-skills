@@ -1,0 +1,231 @@
+"""Slice road-boost-conditions: conditions, prices, sides and repeats on the boost links
+(ADR-0070's amendment "conditions on boosts, a doubling and a land's own boost")."""
+
+from dataclasses import replace
+
+import pytest
+
+from mtg_utils import testkit
+from mtg_utils._analysis.links import ability_boost_impact as ab
+from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import boosts as bo
+from mtg_utils._analysis.links import how_many, opened
+from mtg_utils._analysis.links.impact import BRAWL, LIMITED
+
+
+def _links(name: str) -> list[bo.BoostLink]:
+    return list(bo.card_boost_links(testkit.test_card(name)))
+
+
+def _part(link: bo.BoostLink, name: str, board=LIMITED) -> bi.Part:
+    return bi.link_boosted(link, testkit.test_card(name), board)
+
+
+def _rows(part: bi.Part) -> set[str]:
+    return {name for name, _status in part.inputs}
+
+
+@pytest.mark.parametrize(
+    "name", ["Surgical Suite // Hospital Room", "Guide of Souls", "Hollowmurk Siege"]
+)
+def test_an_attacker_picked_on_your_own_attack_is_yours(name):
+    """Only the active player's creatures attack (CR 508.1a)."""
+    sides = {lk.side for lk in _links(name) if "Attacking" in lk.narrowed}
+    assert sides == {"yours"}
+
+
+@pytest.mark.parametrize("name", ["Hired Claw", "Stromkirk Bloodthief"])
+def test_an_opponents_lost_life_is_counted_by_turn(name):
+    """ "Activate only if an opponent lost life this turn" (CR 602.5b) and a trigger's
+    "if" ask the one counted thing; the reading is below the same link unasked."""
+    (link,) = (lk for lk in _links(name) if lk.verb == "PutCounter")
+    assert link.asks == (how_many.THEIR_LOSS, 1, False)
+    read, whole = _part(link, name), _part(bi.answered(link), name)
+    assert 0 < read.value < whole.value
+    assert read.status == "quick pass"
+
+
+@pytest.mark.parametrize("name", ["Sunfire Torch", "Spare Dagger"])
+def test_an_attachment_its_own_ability_sacrifices_rents_nothing(name):
+    parts = [_part(lk, name) for lk in _links(name)]
+    assert {p.word for p in parts} == {bi.GRANTER_SPENT}
+    assert not any(p.value for p in parts)
+
+
+@pytest.mark.parametrize("board", [LIMITED, BRAWL])
+def test_a_doubling_reads_one_more_counter_a_use(board):
+    (link,) = (lk for lk in _links("Mossborn Hydra") if lk.amount == bo.MULTIPLIED)
+    one = replace(link, amount="fixed", count=1, power=1, toughness=1)
+    read = _part(link, "Mossborn Hydra", board)
+    assert read.value == _part(one, "Mossborn Hydra", board).value > 0
+    assert bi.DOUBLED_ROW in _rows(read)
+
+
+def test_counters_at_an_event_no_file_counts():
+    """Another Squirrel or Food enters: the stated rate of any other event a turn; .49
+    counters a seen copy on limited, under one a cast."""
+    name = "Honored Dreyleader"
+    (link,) = (lk for lk in _links(name) if lk.watch_subtype)
+    read = _part(link, name)
+    assert 0.4 < read.events < 0.6
+    assert "R1.3" in _rows(read)
+
+
+def test_each_cast_after_the_first_reads_the_counted_second_spell():
+    """Arcbound Tracker's "other than your first spell each turn" is the counted
+    second spell (.27 a turn at most), not the stated .5: by hand 1.30 points and
+    .34 counters."""
+    name = "Arcbound Tracker"
+    links = bo.card_boost_links(testkit.test_card(name))
+    (link,) = (lk for lk in links if lk.delivery == "triggered:cast_spell")
+    assert link.event_row == "second_spell"
+    read = _part(link, name)
+    assert 1.15 < read.value < 1.45
+    assert 0.3 < read.events < 0.38
+    assert "B4.5" in _rows(read)
+
+
+def test_an_event_the_link_marks_as_in_no_file_is_read():
+    """A link whose row is ``none`` reads the stated event rate (R1.3); it raised a
+    ``KeyError``."""
+    name = "Arcbound Tracker"
+    links = bo.card_boost_links(testkit.test_card(name))
+    (link,) = (lk for lk in links if lk.delivery == "triggered:cast_spell")
+    read = _part(replace(link, event_row=bo.NO_ROW), name)
+    assert 0.5 < read.events < 0.9  # from the code
+    assert "R1.3" in _rows(read)
+
+
+def test_what_crosses_no_band_does_so_under_any_condition():
+    """Wax-Wane Witness, a 2/4 flier's +1/+0 on your turn."""
+    name = "Wax-Wane Witness"
+    (link,) = (lk for lk in _links(name) if lk.verb == "Pump")
+    assert ab.link_ability_boost(link, testkit.test_card(name), LIMITED).word == (
+        bi.NO_CROSSING
+    )
+
+
+def test_a_lands_own_boost_reads_the_nonland_rate():
+    name = "Castle Embereth"
+    (link,) = (lk for lk in _links(name) if lk.verb == "PumpAll")
+    read = ab.link_ability_boost(link, testkit.test_card(name), LIMITED)
+    assert read.value > 0
+    assert ab.LAND_ROW in _rows(read)
+
+
+def test_a_base_size_set_on_what_may_be_a_creature_is_kept():
+    (link,) = _links("Majestic Metamorphosis")
+    assert link.base_set == (4, 4)
+
+
+def test_a_token_made_under_a_condition_carries_it():
+    """Brackish Blunder's Map, made only if the creature was tapped: .7 of the Map made
+    each time (.59 by .7 = .41 points)."""
+    (link,) = (lk for lk in _links("Brackish Blunder") if lk.token)
+    assert link.conditional
+    assert 0.35 < _part(link, "Brackish Blunder").value < 0.48
+
+
+# invariant: the stack's base already leaves a priced trigger unsized
+def test_a_price_on_a_role_is_on_its_link():
+    """Unassuming Sage's {2}: a priced trigger is left unsized, the stack's reading of a
+    price (how often it is paid is not counted), ahead of the planned .7 of 3.58."""
+    (link,) = (lk for lk in _links("Unassuming Sage") if lk.token)
+    assert link.price == "mana"
+    part = _part(link, "Unassuming Sage")
+    assert (part.value, part.word) == (0, bi.PRICE_WORD)
+
+
+def test_those_creatures_are_the_group_just_pumped():
+    (trample,) = (lk for lk in _links("Heroic Charge") if lk.keywords)
+    assert trample.who == "group"
+
+
+def test_seven_cards_in_a_graveyard_are_counted_for_an_activation():
+    """Thought Shucker's threshold: .07 counters a seen copy, not .83."""
+    (link,) = _links("Thought Shucker")
+    assert link.asks is not None
+    assert 0.03 < _part(link, "Thought Shucker").events < 0.3
+
+
+@pytest.mark.parametrize("name", ["Expressive Firedancer"])
+def test_a_second_one_turn_effect_under_a_condition_opens_its_line(name):
+    """The pump's figure stands, the line does not count as read (G687)."""
+    words = opened.open_lines(testkit.test_card(name)).values()
+    assert [w for w in words if w.word == opened.RIDER and w.stands == (opened.ALL,)]
+
+
+# invariant: a rider the ways to cast read (its additional cost paid) opens nothing
+def test_a_kicked_rider_opens_nothing():
+    words = opened.open_lines(testkit.test_card("Heroic Charge")).values()
+    assert not [w for w in words if w.word == getattr(opened, "RIDER", "")]
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        ("Citizen's Crowbar", 2.2, 2.7),
+        ("Deconstruction Hammer", 2.1, 2.55),
+        ("Trickster's Talisman", 2.1, 2.55),
+    ],
+)
+def test_an_attachment_given_up_by_choice_keeps_its_boost(name, low, high):
+    """An activated ability, or a trigger on combat damage, is used when you choose:
+    the boost stays until then (G688 zeroes the bearer's own attack alone)."""
+    (link,) = (lk for lk in _links(name) if lk.verb == "Continuous")
+    assert not link.spent
+    assert low < _part(link, name).value < high
+
+
+@pytest.mark.parametrize("name", ["Atomic Microsizer", "Eccentric Apprentice"])
+def test_a_set_base_is_never_a_zero_answer(name):
+    """A base of 1/1 rises by nothing and still does something: the word stays."""
+    (link,) = (lk for lk in _links(name) if lk.base_set)
+    assert ab.link_ability_boost(link, testkit.test_card(name), LIMITED).word not in (
+        bi.NO_CROSSING,
+        bi.TOP_BAND,
+        bi.REACH,
+    )
+
+
+def test_thought_shuckers_draw_is_opened_and_its_boost_stands():
+    """The same ability draws under the same threshold, which no draw reading asks:
+    its line is open for the draw alone."""
+    card = testkit.test_card("Thought Shucker")
+    (line,) = opened.open_lines(card).values()
+    assert line.stands == ("boost",)
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "low", "high"),
+    [
+        ("Perilous Snare", bo.MAX_SPEED, 0.35, 0.9),
+        ("Hall of Oracles", bo.CAST_THIS_TURN, 1.2, 1.8),
+    ],
+)
+def test_max_speed_and_a_cast_this_turn_are_counted(name, kind, low, high):
+    """By hand: max speed on .19 of the Snare's turns (three rises at the counted
+    turns an opponent loses life), about .7 points scaled from the .7 reading (the
+    walk puts them on late turns, where a counter rents less: under that); an
+    instant or sorcery cast on .25 of Hall's turns, about 1.5."""
+    (link,) = (lk for lk in _links(name) if lk.verb == "PutCounter")
+    assert (link.asks or ("",))[0] == kind
+    card = testkit.test_card(name)
+    read = (
+        ab.link_ability_boost(link, card, LIMITED)
+        if ab.ability_link(link, card)
+        else _part(link, name)
+    )
+    assert low < read.value < high
+
+
+@pytest.mark.parametrize("name", ["Wake the Past", "Storm of Souls"])
+def test_cards_returned_from_a_graveyard_are_no_group_just_pumped(name):
+    """ "They gain haste" of cards returned to the battlefield keeps its link."""
+    assert any(lk.keywords for lk in _links(name))
+
+
+def test_the_two_outcomes_of_one_effect_open_nothing():
+    """Pippin's Bravery: "if you do ... Otherwise" is one effect."""
+    words = opened.open_lines(testkit.test_card("Pippin's Bravery")).values()
+    assert not [w for w in words if w.word == opened.RIDER]

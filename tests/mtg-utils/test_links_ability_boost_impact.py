@@ -280,14 +280,12 @@ def test_the_registry_counts_an_ability_link_and_says_its_inputs():
         ("Undulating Witness", ab.KEEPS_ITS_SIZE),
         ("Legion Warboss", bo.HASTE_WORD),
         ("Massacre Wurm", bo.SHRINK_WORD),
-        ("Hero of Bladehold", ab.OPPONENTS),
         ("Diamond Faerie", bi.NO_CELL),
         ("Dreadhorde Invasion", ab.NONCREATURE),
-        ("Inferno of the Star Mounts", ab.MIXED),
+        ("Inferno of the Star Mounts", bi.TOP_BAND),
         ("Turtle-Duck", ab.ANIMATION),
         ("Duskana, the Rage Mother", bi.NARROWED_PICK),
         ("Reyav, Master Smith", bi.NARROWED_PICK),
-        ("Castle Embereth", ab.LAND),
     ],
 )
 # invariant: Diamond Faerie's Snow narrowing has no cell on the base or after slice B7a;

@@ -427,6 +427,13 @@ def trigger_constraint_n(trig: TypedMirrorNode) -> int | None:
     return n if isinstance(n, int) else None
 
 
+def trigger_constraint_comparator(trig: TypedMirrorNode) -> str:
+    """The comparison of a trigger's constraint ("other than your first spell":
+    ``GT`` 1), ``""`` with none."""
+    got = getattr(getattr(trig, "constraint", None), "comparator", None)
+    return got if isinstance(got, str) else ""
+
+
 def trigger_turn_constraint(trig: TypedMirrorNode) -> str | None:
     """The turn-restriction tag of a trigger's ``constraint`` (``OnlyDuringYourTurn``
     / ``OnlyDuringOpponentsTurn`` / ``None``).

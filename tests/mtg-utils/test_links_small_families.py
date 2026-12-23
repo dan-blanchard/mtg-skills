@@ -11,6 +11,7 @@ from mtg_utils import testkit
 from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import ambush_impact as am
+from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import protection_impact as pi
@@ -130,7 +131,15 @@ def test_a_chosen_zero_is_a_quick_pass_reading(name):
     assert row.input == "quick pass"
     words = {qp.word_of(qp.row(i)) for i in ("SF.1", "SF.2")}
     # and the fourth part's chosen zero (G614 (A)): the set is one set
-    assert words | {pi.NO_SUCH_ANSWER, ab.KEEPS_ITS_SIZE} == ac.QUICK_ZEROS
+    assert (
+        words
+        | {
+            pi.NO_SUCH_ANSWER,
+            ab.KEEPS_ITS_SIZE,
+            bi.GRANTER_SPENT,
+        }
+        == ac.QUICK_ZEROS
+    )
 
 
 def test_a_ward_only_body_keeps_life_beside_its_counted_kill():

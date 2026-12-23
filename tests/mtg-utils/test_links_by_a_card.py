@@ -88,7 +88,8 @@ def test_two_explores_are_two_chances() -> None:
     [
         ("Merfolk Branchwalker", "self", "yours"),
         ("Unstable Experiment", "one", "yours"),
-        ("Raffine, Scheming Seer", "one", "either"),  # the attacker, no controller said
+        # only your creatures attack on your attack (CR 508.1a, road-boost-conditions)
+        ("Raffine, Scheming Seer", "one", "yours"),
         ("Glowcap Lantern", "bearer", "yours"),
         ("Hakbal of the Surging Soul", "group", "yours"),
         ("Defossilize", "one", "yours"),  # the creature it returned

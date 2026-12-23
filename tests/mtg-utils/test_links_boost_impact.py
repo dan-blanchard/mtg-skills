@@ -92,12 +92,11 @@ def test_a_narrowed_group_reads_its_own_cells_share_and_mix(board, hand, events)
     cell's own mix (``hand2.py``). Its second link (a counter on itself, a 1/1:
     P+T 2 -> 4) crosses no band."""
     got = bi.boosted(testkit.test_card("Thalia's Lieutenant"), board)
-    part = _sized("Thalia's Lieutenant", board)
-    assert part.kind == bi.GROUP
+    (part,) = (p for p in got.parts if p.value and p.kind == bi.GROUP)
     assert _between(part.value, hand)
     assert _between(part.events, events)
-    # (a repeating trigger with no rate: the one use crosses no band, the repeats unread)
-    assert bi.REPEATS_UNREAD in got.words
+    # its own counters at each Human that enters: the uncounted event's rate (row R1.3)
+    assert bi.REPEATS_UNREAD not in got.words
 
 
 @pytest.mark.parametrize(
@@ -162,10 +161,10 @@ def test_a_repeating_self_grower_crosses_each_band_once(board, hand):
     assert bi.PAST_TOP in part.marks
 
 
+# invariant: the cases the slice re-pinned stand on the stack's base too
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Kalonian Hydra", bi.DOUBLING),
         ("Kalonian Hydra", bi.ITS_BODY),
         ("Korvold, Fae-Cursed King", bi.TOP_BAND),
         ("Experiment One", bi.CONDITIONAL),
@@ -241,11 +240,9 @@ def test_nothing_reads_the_number():
 
 
 # invariant: what stays unread, or takes no event count, is so on the base too
-def test_a_repeating_trigger_with_no_rate_says_its_repeats_are_unread():
-    """The one use crosses no band (value 0, as before); the word says the repeats
-    are unread, apart from a one-shot's own "crosses no band" (a one-shot's pin is
-    ``test_coverage_quick_pass``'s Blazing Rootwalla)."""
-    # Valley Mightcaller: a life gain is counted now (row B4.5), a creature type is not
+def test_a_repeating_trigger_with_no_rate_reads_an_uncounted_event():
+    """A creature type no file counts is read at the board's stated rate of any other
+    event (row R1.3), no longer left with the repeats' word."""
     caller = bi.boosted(testkit.test_card("Valley Mightcaller"), LIMITED)
-    assert [p.word for p in caller.parts if not p.value] == [bi.REPEATS_UNREAD]
-    assert not [p for p in caller.parts if p.value]
+    assert not [p for p in caller.parts if p.word == bi.REPEATS_UNREAD]
+    assert [p.status for p in caller.parts if p.value] == ["quick pass"]

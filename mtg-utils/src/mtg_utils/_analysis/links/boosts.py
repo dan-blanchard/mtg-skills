@@ -118,6 +118,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     normalised_keyword_name,
     permanents_given_up,
     tag_of,
+    trigger_constraint_comparator,
     trigger_constraint_n,
     trigger_constraint_tag,
     trigger_def_event,
@@ -460,6 +461,9 @@ class BoostLink:
     #: this creature: ..."): the same counters are spent and kept, so no number
     #: sizes their stay (G210).
     spends_own_counters: bool = False
+    #: An attachment's own boost whose granted ability sacrifices the attachment
+    #: (Sunfire Torch): it ends with the one use.
+    spent: bool = False
     # ── the ability's own facts (slice B4): what the units holding the link's
     # ability key say, the same on every link of that ability ─────────────────────
     #: The most creatures the ability targets: over each unit's effects whose
@@ -918,12 +922,20 @@ def _whom(
         side = {"yours": "yours", "opponents": "theirs"}.get(recipient, "")
         return {"who": "unknown" if recipient == "unknown" else "one", "side": side}
     target = getattr(node, "target", None)
+    mine = attacking_player_side(unit) == "you"
+    narrowed = _narrowed(obj)
+    side = _side_of(obj, group=group, attacking=mine)
+    # "whenever you attack" names no player of its own (phase's YouAttack)
+    yours = mine or (
+        getattr(unit.node, "mode", None) == "YouAttack"
+        and attacking_player_side(unit) is None
+    )
+    if yours and side in ("either", "each") and "Attacking" in narrowed:
+        side = "yours"  # only the active player's creatures attack (CR 508.1a)
     return {
         "who": "group" if group else "one",
-        "side": _side_of(
-            obj, group=group, attacking=attacking_player_side(unit) == "you"
-        ),
-        "narrowed": _narrowed(obj),
+        "side": side,
+        "narrowed": narrowed,
         "others": "Another" in filter_predicates(obj),
         "targeted": not group and _targeted(unit, node, target),
     }
@@ -1041,11 +1053,20 @@ def _pt_of_mods(mods: list) -> tuple[int | None, int | None, str, tuple[int, int
     )
 
 
-def _base_of_mods(mods: list) -> tuple[int, int] | None:
+def _names_creatures(filt: object) -> bool:
+    """Whether a filter's own words name a creature ("target artifact or creature")."""
+    return any(
+        "Creature" in (getattr(arm, "type_filters", None) or ()) for arm in _arms(filt)
+    )
+
+
+def _base_of_mods(mods: list, *, creature: bool = False) -> tuple[int, int] | None:
     """The (power, toughness) a creature's base becomes, both printed numbers;
-    ``None`` where one is unset or counted, or where it makes a creature."""
+    ``None`` where one is unset or counted, or where it makes a creature (but of a
+    target that may be one already, ``creature``: the type adds nothing to it)."""
     got = {tag_of(m): _quantity(getattr(m, "value", MISSING)) for m in mods}
-    if any(getattr(m, "core_type", None) == "Creature" for m in mods):
+    makes = any(getattr(m, "core_type", None) == "Creature" for m in mods)
+    if makes and not creature:
         return None
     power, how_p = got.get("SetPower", (None, ""))
     toughness, how_t = got.get("SetToughness", (None, ""))
@@ -1118,7 +1139,7 @@ def _static_links(
             if conditional
             else ()
         )
-        asks = asked(getattr(sdef, "condition", None)) if conditional else None
+        asks = _turn_asks(getattr(sdef, "condition", None)) if conditional else None
         affected = getattr(sdef, "affected", None)
         for mod in mods:
             if tag_of(mod) in ABILITY_GRANT_MOD_TAGS and _has_mana(mod):
@@ -1151,6 +1172,7 @@ def _static_links(
                         condition_reads=reads,
                         asks=asks,
                         line_kind=line,
+                        spent=held == ATTACHED and _spends_granter(mods),
                         **whom,
                     )
                 )
@@ -1223,6 +1245,29 @@ def _arm_whom(tree: ConceptTree, arm: object) -> dict | None:
             "others": "Another" in filter_predicates(arm),
         }
     return {"who": "unknown", "side": ""}
+
+
+def _spends_granter(mods: list) -> bool:
+    """Whether a trigger the static grants, on the bearer's own attack, sacrifices
+    the permanent that grants it (Sunfire Torch's "whenever this creature attacks,
+    you may sacrifice Sunfire Torch"). An activated ability, or a trigger on
+    another event, is used when it pays (G688)."""
+    return any(
+        tag_of(n) == "Sacrifice"
+        and tag_of(getattr(n, "target", None)) == "GrantingObject"
+        for mod in mods
+        if tag_of(mod) in ABILITY_GRANT_MOD_TAGS and _on_own_attack(mod)
+        for n in iter_typed_nodes(mod)
+    )
+
+
+def _on_own_attack(mod: object) -> bool:
+    """Whether a granted trigger is the bearer's own attack."""
+    trig = getattr(mod, "trigger", None)
+    return (
+        getattr(trig, "mode", None) == "Attacks"
+        and tag_of(getattr(trig, "valid_card", None)) == "SelfRef"
+    )
 
 
 def _granted_link(
@@ -1554,7 +1599,18 @@ def _conditions(
         effect_wrapper_field(unit.node, node, "condition"),
         getattr(unit.node, "condition", None),
         effect_reflexive_condition(unit.node, node),
+        _restriction(unit),
     )
+
+
+def _restriction(unit: AbilityUnit) -> object | None:
+    """The condition an activated ability's "Activate only if ..." states (CR 602.5:
+    phase's ``RequiresCondition``), ``None`` with none."""
+    for r in list_field(unit.node, "activation_restrictions"):
+        if tag_of(r) == "RequiresCondition":
+            data = getattr(r, "data", None)
+            return getattr(data, "inner", data)
+    return None
 
 
 def _condition_reads(
@@ -1612,6 +1668,10 @@ def asked(cond: object) -> tuple[str, int, bool] | None:
         if tag_of(qty) in _THIS_TURN and getattr(leaf, "comparator", "") == "GE":
             return _this_turn(qty, number)
         at_least = number if getattr(leaf, "comparator", "") == "GE" else None
+        if at_least and tag_of(qty) == "LifeLost":
+            key = how_many.key_of(qty)
+            # "if an opponent lost life this turn": counted by turn (board_counts)
+            return (key, at_least, False) if key == how_many.THEIR_LOSS else None
         if at_least and (buried := buried_kind(qty)):
             return (buried, at_least, False)
         if tag_of(qty) != "ObjectCount" or getattr(leaf, "comparator", "") != "GE":
@@ -1660,13 +1720,37 @@ def _kind_held(filt: object, *, anyones: bool = False) -> tuple[str, bool] | Non
     return (kind, "Another" in filter_predicates(filt)) if kind else None
 
 
+def _turn_asks(cond: object) -> tuple[str, int, bool] | None:
+    """:func:`asked`, and the two conditions on your turns that only a boost link's
+    reading counts: you have max speed (CR 702.179e), you cast an instant or a
+    sorcery spell this turn."""
+    if got := asked(cond):
+        return got
+    while (field_of := _WRAPS.get(tag_of(cond) or "")) is not None:
+        cond = getattr(cond, field_of, None)
+    if tag_of(cond) == "HasMaxSpeed":
+        return (MAX_SPEED, _SPEED_RAISES, False)
+    qty = getattr(getattr(cond, "lhs", None), "qty", None)
+    filt = getattr(qty, "filter", None)
+    kinds = {t for arm in _arms(filt) for t in filter_core_types(arm)}
+    if (
+        tag_of(qty) == "SpellsCast"
+        and getattr(qty, "scope", None) == "Controller"
+        and kinds == {"Instant", "Sorcery"}
+        and getattr(cond, "comparator", "") == "GE"
+        and fixed_count(getattr(cond, "rhs", None)) == 1
+    ):
+        return (CAST_THIS_TURN, 1, False)
+    return None
+
+
 def _unit_asks(
     unit: AbilityUnit, node: object, static: object = None
 ) -> tuple[str, int, bool] | None:
     """What the same condition asks you to have (:func:`asked`)."""
     for cond in _conditions(unit, node, static):
         if cond is not None and cond is not MISSING:
-            return asked(cond)
+            return _turn_asks(cond)
     return None
 
 
@@ -1738,6 +1822,25 @@ def _pump_link(
     )
 
 
+def _group_before(unit: AbilityUnit, node: object) -> object | None:
+    """The filter of the effect just before ``node`` where it acted on every creature
+    of it on the battlefield ("creatures you control get +2/+1; those creatures also
+    gain trample"), ``None`` where it acted on one, on cards of another zone
+    ("return all artifact cards from your graveyard ... they gain haste") or names
+    none."""
+    before = None
+    for c in unit.effects:
+        if c.node is node:
+            break
+        target = getattr(c.node, "target", None)
+        if tag_of(target) in OBJECT_FILTER_TAGS:
+            origin = getattr(c.node, "origin", None)
+            there = origin in (None, MISSING, "Battlefield")
+            all_of = (tag_of(c.node) or "").endswith("All")
+            before = target if all_of and there else None
+    return before
+
+
 def _generic_links(
     tree: ConceptTree, unit: AbilityUnit, base: BoostLink, out: list, gone: list
 ) -> None:
@@ -1750,14 +1853,18 @@ def _generic_links(
         keywords = _keywords_of_mods(mods)
         duration = node_duration(node) or ""
         held = _held_of(unit, node, duration)
-        base_set = _base_of_mods(mods) if held == TURN else None
+        own = getattr(node, "target", None)
+        base_set = (
+            _base_of_mods(mods, creature=_names_creatures(own))
+            if held == TURN
+            else None
+        )
         if not (power or toughness or how in ("x", "counted") or keywords or base_set):
             continue
         if id(node) in _animated_land(unit):
             gone.append(LeftOut(base.card, base.unit, "GenericEffect", EARTHBEND))
             continue
         affected = getattr(st, "affected", None)
-        own = getattr(node, "target", None)
         tracked = group_grant_statics(unit.node, unit).get(id(st))
         reach = recipient
         if tag_of(tracked) in OBJECT_FILTER_TAGS:
@@ -1767,7 +1874,8 @@ def _generic_links(
         elif tag_of(affected) in _IT:
             obj = own if own is not None and tag_of(own) not in _IT else None
             obj = obj if obj is not None else named_object(unit, node)
-            group = False
+            pumped = _group_before(unit, node) if obj is None else None
+            obj, group = pumped or obj, pumped is not None
         else:
             obj, group = affected, tag_of(affected) != "SelfRef"
         whom = _whom(tree, unit, node, obj, reach, group=group)
@@ -1911,10 +2019,13 @@ def _token_link(
         base,
         rule=RULE_TOKEN,
         verb="Token",
+        conditional=_conditional(unit, node),
+        condition=_condition(unit, node),
+        condition_reads=_condition_reads(unit, node),
+        price=price_of(unit, node),
         held=ATTACHED,
         who="bearer",
         token_unread=True,
-        price=price_of(unit, node),
     )
     count, how = _quantity(getattr(node, "count", None))
     if "Equipment" in types:
@@ -2471,10 +2582,13 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
         if wait.origin or wait.owner:
             row = NO_ROW
         if limit.startswith("Nth"):
-            plain = nth == _SECOND and not (kinds or wait.narrowed)
+            # "your second spell", or each one after your first (counted as the
+            # turns with a second spell: a floor)
+            later = nth == 1 and trigger_constraint_comparator(trig) == "GT"
+            plain = (nth == _SECOND or later) and not (kinds or wait.narrowed)
             # "your first instant or sorcery spell each turn": a turn with a cast of
             # the kind, once: the event is that first cast
-            first = nth == 1 and bool(kinds) and row and not narrowed
+            first = nth == 1 and not later and bool(kinds) and row and not narrowed
             once = once or bool(first)
             row = row if first else "second_spell" if plain else NO_ROW
             narrowed = False
@@ -2550,6 +2664,13 @@ def _colour_count(token: str) -> int:
 
 #: "your second card / spell each turn".
 _SECOND = 2
+
+#: The two counted conditions of :func:`_turn_asks`. Speed starts at 1 (CR
+#: 702.179a) and rises once on a turn of yours an opponent loses life, up to 4
+#: (CR 702.179d, 702.179e): three rises.
+MAX_SPEED = "turns:max speed"
+CAST_THIS_TURN = "turns:cast instant or sorcery"
+_SPEED_RAISES = 3
 #: A watched attacker's predicates the attack rows already hold.
 _WATCH_PLAIN = frozenset({"Attacking", "Another"})
 
