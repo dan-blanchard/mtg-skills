@@ -174,8 +174,10 @@ def test_fix_1_movers_enter_the_removal_row(name, board):
         # 0.6453 / 0.4768 / 0.6248.
         (
             "Commando Raid",
-            (0.5552, 0.2988, 0.6388),  # repinned: hold's level (slice H)
-        ),  # repinned: Brawl length 8.225 (slice L)
+            # its damage is the bearer's power, a mean creature's, no longer a kill of
+            # any size (p2-effects-2: Burning Anger's reading)
+            (0.4361, 0.2480, 0.5397),
+        ),
     ],
 )
 def test_fix_2_the_damaged_player_is_another_player(name, theirs, board):

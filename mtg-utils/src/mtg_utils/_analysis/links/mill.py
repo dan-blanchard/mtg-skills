@@ -59,10 +59,8 @@ from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import Uses
 from mtg_utils._analysis.links.taps import _decided, _stated_condition
 from mtg_utils._card_ir.crosswalk.reads import (
-    OPPONENT_WRAPPER_ACTORS,
     ability_cost,
     chosen_x_sign,
-    effect_owner_player_scope,
     effect_player_reach,
     effect_wrapper_field,
     fixed_count,
@@ -73,6 +71,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     mill_reaches_opponent,
     mill_reaches_you,
     milled_set,
+    opponents_carry_out,
     recipient_tag,
     ref_qty_tag,
     tag_of,
@@ -364,12 +363,13 @@ def _base(tree: ConceptTree, index: int, unit: AbilityUnit) -> MillLink:
     )
 
 
-def _manifests(unit: AbilityUnit, node: object) -> dict[str, Any]:
+def _manifests(tree: ConceptTree, unit: AbilityUnit, node: object) -> dict[str, Any]:
     """Who manifests dread and how often: the library is the manifesting player's
     (the wrapper's ``player_scope``: "the exiled card's owner manifests dread" is an
-    opponent's), one card a time, X or a count where the wrapper repeats it
+    opponent's, as is the removed permanent's or countered spell's controller), one
+    card a time, X or a count where the wrapper repeats it
     ("Manifest dread X times")."""
-    theirs = effect_owner_player_scope(unit.node, node) in OPPONENT_WRAPPER_ACTORS
+    theirs = opponents_carry_out(tree, unit, node)
     times = effect_wrapper_field(unit.node, node, "repeat_for")
     once = times in (None, MISSING)
     qty = getattr(times, "qty", None)
@@ -430,7 +430,7 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLi
             verb=DREAD,
             rule=RULE_DREAD,
             option=option_of(tree, unit, node=node),
-            **_manifests(unit, node),
+            **_manifests(tree, unit, node),
             replacement=unit.origin == "replacement",
             conditional=_stated_condition(tree, node),
             **{

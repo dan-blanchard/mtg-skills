@@ -56,6 +56,7 @@ from typing import TYPE_CHECKING, cast
 from mtg_utils._analysis.links import how_many, quick_pass
 from mtg_utils._analysis.links.body_presence import buried
 from mtg_utils._analysis.links.cost_impact import own_count
+from mtg_utils._analysis.links.counter_impact import share_that_counters
 from mtg_utils._analysis.links.creature_body import GRAVE
 from mtg_utils._analysis.links.draw_impact import _arm_share
 from mtg_utils._analysis.links.having import tail
@@ -67,6 +68,7 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils._analysis.links.life_impact import input_status, reading, uses
 from mtg_utils._analysis.links.mill import (
+    DREAD,
     HALF,
     ITSELF,
     POWER,
@@ -284,6 +286,9 @@ def link_milled(card: dict, link: MillLink, board: Board) -> LinkMilled:
         for turn, count in _profile(link, card, board)
     )
     each = used * _chance(link, board)
+    if link.verb == DREAD and link.side in _THEIRS:
+        # the countered spell's controller's: only where one is countered
+        each *= share_that_counters(card, link.unit, board)
     players = 1 if link.one_player else board.opponents
     return LinkMilled(
         yours=each if link.side in _YOURS else 0.0,

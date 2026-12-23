@@ -184,16 +184,6 @@
    "word": "a voluntary self-tuck counted as a loss"
   },
   {
-   "card": "Burning Anger",
-   "field": "static_abilities",
-   "said": "Enchanted creature has \"{T}: ~ deals damage equal to its power to any target.\"",
-   "read": "21902bd9d8fc9089bcf29d388fd7eb9ee0a682ce7f2b87cc67002ba95a1dbf9f",
-   "word": "counted life read as 1",
-   "stands": [
-    "life"
-   ]
-  },
-  {
    "card": "Coerced to Kill",
    "field": "static_abilities",
    "said": "Enchanted creature has base power and toughness 1/1, has deathtouch, and is an Assassin in addition to its other types.",
@@ -290,16 +280,6 @@
    "word": "X explores read as one explore",
    "stands": [
     "*"
-   ]
-  },
-  {
-   "card": "Morgul-Knife Wound",
-   "field": "static_abilities",
-   "said": "Enchanted creature gets -3/-0 and has \"At the beginning of your upkeep, exile ~ unless you pay 2 life.\"",
-   "read": "8cd951b7381441fea4e6601fcda00e452767e16f38ee5137d64b89e85a1f0c04",
-   "word": "payable exile read as sure",
-   "stands": [
-    "boost"
    ]
   },
   {
@@ -436,16 +416,6 @@
     "taken",
     "taps",
     "token body"
-   ]
-  },
-  {
-   "card": "Together as One",
-   "field": "abilities",
-   "said": "Converge — Target player draws X cards, ~ deals X damage to any target, and you gain X life, where X is the number of colors of mana spent to cast this spell.",
-   "read": "137baf9adff9c3a77fcbfea9df56d69d2db95dc71e37184e150dcb43e68b411f",
-   "word": "counted life read as 1",
-   "stands": [
-    "*"
    ]
   },
   {
@@ -661,62 +631,6 @@
     "locks",
     "taken",
     "effect_events",
-    "second cast"
-   ]
-  },
-  {
-   "card": "Fear of Impostors",
-   "field": "triggers",
-   "said": "When ~ enters, counter target spell. Its controller manifests dread.",
-   "read": "49236f0e211036669273d3c022f22f1730aafc8487647cd9244c3d126944a568",
-   "word": "its controller manifests dread: whose library is dropped",
-   "stands": [
-    "draw",
-    "mana",
-    "body",
-    "life",
-    "countering",
-    "enters",
-    "cost",
-    "boost",
-    "graveyard",
-    "protection",
-    "taps",
-    "token body",
-    "made body",
-    "leave",
-    "locks",
-    "taken",
-    "effect_events",
-    "ambush",
-    "second cast"
-   ]
-  },
-  {
-   "card": "Unwanted Remake",
-   "field": "abilities",
-   "said": "Destroy target creature. Its controller manifests dread.",
-   "read": "605d88bc18b8f02d0d190b99bfb671a61696df0f675cce7aaf97f8a134d9d6c5",
-   "word": "its controller manifests dread: whose library is dropped",
-   "stands": [
-    "draw",
-    "mana",
-    "body",
-    "life",
-    "countering",
-    "enters",
-    "cost",
-    "boost",
-    "graveyard",
-    "protection",
-    "taps",
-    "token body",
-    "made body",
-    "leave",
-    "locks",
-    "taken",
-    "effect_events",
-    "ambush",
     "second cast"
    ]
   },

@@ -594,7 +594,8 @@ def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
         # 9 of 20 rolls since either/or outcomes' S4 weighs the rows, 0.45 x
         # 0.8264 = 0.3719 (before the hold's level; repinned after slice H)
         ("Earth-Cult Elemental", 0.2066, 0.2344),  # repinned: hold's level (slice H)
-        ("Essence Leak", 0.1149, 0.4365),  # repinned: hold's level (slice H)
+        # its holder's controller may pay the mana cost: x .7 (p2-effects-2)
+        ("Essence Leak", 0.1149, 0.3056),
         ("Hit // Run", 0.1366, 0.447),  # repinned: hold's level (slice H)
         ("Misguided Rage", 0.1562, 0.4969),  # repinned: hold's level (slice H)
         ("Nature's Wrath", 0.0765, 0.2246),  # repinned: hold's level (slice H)

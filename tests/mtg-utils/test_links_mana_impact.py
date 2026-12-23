@@ -1153,7 +1153,7 @@ def test_raid_mana_reads_the_one_condition_value():
         ("Selvala, Heart of the Wilds", "power:yours"),
         ("Cabal Coffers", "basic:Swamp"),
         ("Nykthos, Shrine to Nyx", "devotion"),
-        ("Bloom Tender", "colours"),
+        ("Bloom Tender", "colours:out"),
     ],
 )
 def test_a_count_the_board_carries_by_turn_is_read(name, counts):
@@ -1182,7 +1182,7 @@ def test_a_count_the_board_carries_by_turn_is_read(name, counts):
         "devotion": COMMANDER.devotion_per_land
         * COMMANDER.on_turn(COMMANDER.your_lands, turn)
         * colour_share(card),
-        "colours": float(max(1, len(card.get("color_identity") or ()))),
+        "colours:out": float(max(1, len(card.get("color_identity") or ()))),
     }[counts]
     assert _amount(link, COMMANDER, turn, card) == pytest.approx(expected)
     assert _made(name, COMMANDER) > 0

@@ -305,11 +305,15 @@ def test_nothing_reads_the_number():
     )
     # what a payment buys: a counter held in play stops as often as it is given up
     # (``paid``: the readout's loss, never the swap loop's); the
-    # coverage classes read this module's WORDS, never a figure (the quick pass's Q0)
+    # coverage classes read this module's WORDS, never a figure (the quick pass's Q0);
+    # what the countered spell's controller does beside ("manifests dread"): as often as
+    # a spell is countered (``share_that_counters``)
     assert readers == [
         "_analysis/links/ability_classes.py",
         "_analysis/links/draw_impact.py",
         "_analysis/links/families.py",
         "_analysis/links/impact.py",
+        "_analysis/links/made_body_impact.py",
+        "_analysis/links/mill_impact.py",
         "_analysis/links/paid.py",
     ]

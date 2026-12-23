@@ -68,6 +68,7 @@ from mtg_utils._analysis.links.bodies import (
 )
 from mtg_utils._analysis.links.boost_impact import event_uses, is_named
 from mtg_utils._analysis.links.boosts import NO_ROW
+from mtg_utils._analysis.links.counter_impact import share_that_counters
 from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.impact import (
     arrival_profiles,
@@ -331,7 +332,12 @@ def use_profile(
     if link.lands_gate:
         return _past_the_gate(card, link.lands_gate, board), False
     if at_arrival(link) or link.use is None:
-        return _with_what_it_asks(card, link, board, arrival_rows(card, board)), True
+        came = arrival_rows(card, board)
+        if link.theirs:
+            # the countered spell's controller's: only where one is countered
+            hit = share_that_counters(card, link.unit, board)
+            came = tuple((turn, q * hit) for turn, q in came)
+        return _with_what_it_asks(card, link, board, came), True
     if _event_counted(link):
         profile = _at_its_event(card, link.use, board)
         return _with_its_own(card, link, board, profile), False

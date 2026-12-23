@@ -1239,12 +1239,16 @@ def _mana_link(
     )
 
 
+#: The colours among the permanents you have out: early on fewer than the deck's.
+COLOURS_OUT = "colours:out"
+
+
 def _produced_counts(produced: object) -> str:
     """:func:`_counts` of a ``Mana`` effect's produced amount, and the colours
     among your permanents ("For each color among permanents you control, add
-    one mana of that color" — Bloom Tender: ``colours``)."""
+    one mana of that color" — Bloom Tender: :data:`COLOURS_OUT`)."""
     if tag_of(produced) == "DistinctColorsAmongPermanents":
-        return "colours"
+        return COLOURS_OUT
     return _counts(getattr(produced, "count", None))
 
 

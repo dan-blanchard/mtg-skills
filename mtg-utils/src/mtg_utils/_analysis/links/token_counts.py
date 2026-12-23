@@ -80,12 +80,18 @@ _CREATURES = ("creatures", "creatures:others")
 def _own_x(card: dict, link: BodyLink) -> tuple[int, float]:
     """(the ``{X}`` symbols, the other mana) of the cost whose X the number is: the
     ability's own, else the link's face's; ``(0, 0)`` with none."""
-    from mtg_utils._analysis.links.cast_turn import _cost_value
-
     if link.delivery == "activated":
         return link.x, float(link.mana or 0)
+    return face_x(card, link.card)
+
+
+def face_x(card: dict, name: str) -> tuple[int, float]:
+    """(the ``{X}`` symbols, the other mana) of the cost of ``card``'s face ``name``;
+    ``(0, 0)`` with none."""
+    from mtg_utils._analysis.links.cast_turn import _cost_value
+
     faces = card.get("card_faces") or (card,)
-    face = next((f for f in faces if f.get("name") == link.card), card)
+    face = next((f for f in faces if f.get("name") == name), card)
     cost = str(face.get("mana_cost") or card.get("mana_cost") or "")
     symbols = cost.count("{X}")
     return symbols, float(_cost_value(cost)) if symbols else 0.0

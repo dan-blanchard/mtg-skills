@@ -229,7 +229,8 @@ def test_an_enters_trigger_another_number_counts_stays_beside():
     [
         ("Tishana's Tidebinder", am.CAST_ON_A_SPELL),
         ("Transcendent Dragon", am.CAST_ON_A_SPELL),
-        ("Ertai Resurrected", am.COUNTED_KILL),  # its counter is one mode of two
+        # (Ertai Resurrected left the list: its counter is one mode of two, so another
+        # mode ambushes, row K's life kept: test_links_p2_effects_2.py)
         ("Mithril Coat", am.NONCREATURE),
         ("The Wandering Emperor", am.NONCREATURE),
         ("Dog Umbra", am.NONCREATURE),

@@ -283,6 +283,7 @@ SELF_COUNTER_ACTIONS: dict[str, tuple[str, str]] = {
     "Adapt": ("CR 701.46a", "count"),
     "Endure": ("CR 701.63a", "amount"),
     "Monstrosity": ("CR 701.37a", "count"),
+    "Renown": ("CR 702.112a", "count"),
 }
 #: Adapt's verb: its counters go on only while the permanent has none (CR 701.46a), so
 #: a second use does nothing while they stay: one use a game (:func:`_action_link`).
@@ -290,6 +291,8 @@ ADAPT = "Adapt"
 #: Monstrosity's verb: once a permanent is monstrous a second use does nothing (CR
 #: 701.37a).
 MONSTROSITY = "Monstrosity"
+#: Renown's: once the creature is renowned its trigger's condition fails (CR 702.112a).
+RENOWN = "Renown"
 #: The keyword actions that put one +1/+1 counter where the card they show or discard is
 #: no land, each with its rule: explore (CR 701.44a: a land card revealed goes into the
 #: hand, "Otherwise, that player puts a +1/+1 counter on the exploring permanent") and
@@ -2696,7 +2699,7 @@ def _action_link(
             held=COUNTER,
             who="self",
             side="yours",
-            repeatable=base.repeatable and tag not in (ADAPT, MONSTROSITY),
+            repeatable=base.repeatable and tag not in (ADAPT, MONSTROSITY, RENOWN),
             conditional=_conditional(unit, node),
             condition=_condition(unit, node),
             price=price_of(unit, node),

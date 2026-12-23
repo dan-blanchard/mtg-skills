@@ -323,6 +323,9 @@ def _amount(link: DrawLink, turn: int, note: Note) -> float:
         # "discard up to two cards, then draw that many": as many as the same use
         # discards, read at the same most
         return float(link.discards)
+    if link.counts == SPENT:
+        # converge: the two colours a deck plays (row R2.1's, stated)
+        return float(qp.row(COUNTED_LOSS_ROW)["colours"])
     _note(note, "UNCOUNTED")
     return UNCOUNTED
 

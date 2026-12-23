@@ -375,10 +375,12 @@ def _tapped(
     def kept(turn: int) -> float:
         if riders is None:
             return 1.0
-        # one of the tapped, where a payment nobody counts chooses how many
+        # one of the tapped, where the text says one, or a payment nobody counts
+        # chooses how many
         few = 1 / max(1.0, per(turn))
         return sum(
-            _rider_on(rider, card, board, turn) * (few if rider.some else 1)
+            _rider_on(rider, card, board, turn)
+            * (few if rider.some or rider.one else 1)
             for rider in riders
         )
 

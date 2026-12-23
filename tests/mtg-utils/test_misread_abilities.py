@@ -103,7 +103,7 @@ def test_misread_canary(name, count):
 
 def test_the_table_is_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/misread_abilities.json").read_bytes()
-    digest = "471d0736590ee667de126548019e36655a3889932318547a4725ed188c82294e"
+    digest = "4b81d6ccde19297158dd8bd802746ec3d37f976d03b900e04950192489e1083c"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.MISREAD_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
     assert len(json.loads(raw)["rows"]) == 44
@@ -122,10 +122,10 @@ def test_another_reading_finds_no_row():
 
 def test_the_open_lines_are_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/open_lines.json").read_bytes()
-    digest = "534e97ce67384a8e5c547cc1a132584fd668915889af9fc0a92a9f4a9ad1b636"
+    digest = "bc3a3f9d5c7839dfe63470878749862b5e6beed90e6e472ae31cdd6cf8788f9a"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.OPEN_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
-    assert len(json.loads(raw)["rows"]) == 92
+    assert len(json.loads(raw)["rows"]) == 87
 
 
 @pytest.mark.retirement_canary
@@ -228,17 +228,14 @@ def test_every_family_reads_a_card_of_tokens_instead_of_tokens(name):
 
 def test_the_payment_another_player_is_asked():
     """The enchanted creature's controller pays 2 life each upkeep or loses it, and that
-    player chooses: the exile is no sure kill. It read a plain kill's .76 until the
-    read-through's judges called that too high (2026-12-22): the line is OPEN, no
-    creature removed and no life read, until the payments are counted. The exile is
-    still in the tree, marked as one its payer can avoid: no figure is not no link."""
+    player chooses: the exile is no sure kill. It read a plain kill's .76, which the
+    read-through's judges called too high (2026-12-22); it reads that at the condition
+    value (packet p2-effects-2, G9), the life they pay in the other case unread."""
     card = test_card("Morgul-Knife Wound")
     exile = [link for link in card_leave_links(card, 0) if link.route == "move"]
     assert [link.avoidable for link in exile] == [True]
-    assert [(o.word, o.stands) for o in open_lines(card).values()] == [
-        ("payable exile read as sure", ("boost",))
-    ]
-    assert not any(_figures("Morgul-Knife Wound", LIMITED, "removal").values())
+    assert not open_lines(card)
+    assert 0.48 <= _figures("Morgul-Knife Wound", LIMITED, "removal")["theirs"] <= 0.585
     assert not any(_figures("Morgul-Knife Wound", LIMITED, "life").values())
 
 

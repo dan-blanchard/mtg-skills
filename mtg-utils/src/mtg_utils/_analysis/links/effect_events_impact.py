@@ -38,6 +38,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
+from mtg_utils._analysis.links import how_many
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import token_counts
 from mtg_utils._analysis.links.answers import NO_CONDITION
@@ -46,11 +47,13 @@ from mtg_utils._analysis.links.boosts import BoostLink
 from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
 from mtg_utils._analysis.links.effect_events import (
     GROUP,
+    LOSES,
     X_AMOUNT,
     EffectEventLink,
     plain_use,
 )
 from mtg_utils._analysis.links.impact import (
+    arrival_profiles,
     cast_by,
     printed_value,
     rated_by_its_stay,
@@ -60,6 +63,7 @@ from mtg_utils._analysis.links.impact import (
 from mtg_utils._analysis.links.life_impact import as_it_ends, reading, uses
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._analysis.links.outcomes import arm_chance, arm_value, taken
+from mtg_utils._analysis.links.token_counts import face_x
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -86,6 +90,8 @@ NEXT_SPELL = (
     "stated: waits for your next instant or sorcery that turn, at your counted casts"
 )
 PICKY = "stated: a target the board does not always hold, at the condition value"
+OWN_X = "stated: X as the lands leave mana for that turn (HIGH: nothing else is cast)"
+PAID_FIRST = "stated: nothing on the turns its own energy pays for (LOW: other cards')"
 COUNTERPART = (
     "stated: needs the other card of its meld pair, as seldom seen as a second copy"
 )
@@ -106,6 +112,8 @@ WORDS: tuple[str, ...] = (
     GROUP_AS_ONE,
     COUNTED_ONCE,
     PAID_EACH_TIME,
+    OWN_X,
+    PAID_FIRST,
 )
 
 #: Every sized part's status (``quick_pass.QUICK``).
@@ -138,7 +146,27 @@ def _admitted(link: EffectEventLink) -> bool:
     return not link.conditional or qp.admits(link)
 
 
-def zero_word(_card: dict, link: EffectEventLink, _board: Board) -> str:
+def _own_x(card: dict, link: EffectEventLink) -> tuple[int, float]:
+    """(the ``{X}`` symbols, the other mana) of the cost the link's X is paid in: the
+    ability's own (its mana counts each symbol one), else its face's."""
+    if link.how_many != X_AMOUNT:
+        return 0, 0.0
+    if link.delivery == "activated":
+        return link.x, float(link.mana_in - link.x)
+    paid = link.delivery == "spell" or link.own_moment
+    return face_x(card, link.card) if paid else (0, 0.0)
+
+
+def _each(card: dict, link: EffectEventLink, board: Board, turn: int) -> float:
+    """The events of one use on own turn ``turn``: its printed number, or the X that
+    turn's lands leave mana for (``how_many.x_paid``)."""
+    if link.count is not None:
+        return link.count
+    symbols, other = _own_x(card, link)
+    return sum(n * share for n, share in how_many.x_paid(other, symbols, board, turn))
+
+
+def zero_word(card: dict, link: EffectEventLink, _board: Board) -> str:
     """Why this number counts ``link`` 0 by its own facts, or ``""``."""
     if link.delivery == _STATIC:
         return GRANTED
@@ -149,7 +177,7 @@ def zero_word(_card: dict, link: EffectEventLink, _board: Board) -> str:
         return UNREAD_SIDE
     if link.opponent_decides:
         return OPPONENT_DECIDES
-    if link.count is None:
+    if link.count is None and not _own_x(card, link)[0]:
         return X_COUNT if link.how_many == X_AMOUNT else COUNTED_AMOUNT
     if not _admitted(link):
         return CONDITION_OUT
@@ -171,6 +199,10 @@ def link_words(link: EffectEventLink) -> frozenset[str]:
         out.add(PICKY)
     if link.verb == MELD:
         out.add(COUNTERPART)
+    if link.count is None:
+        out.add(OWN_X)
+    if link.paid_first is not None:
+        out.add(PAID_FIRST)
     read = qp.lifted(link) if link.conditional else link
     if token_counts.is_counted(link.later_event):
         read = replace(read, unpriced=())  # at its event's own count
@@ -205,6 +237,18 @@ def _later_event(card: dict, link: EffectEventLink) -> Callable[[int], float] | 
     )
 
 
+def _once_unpaid(card: dict, paid: int, board: Board) -> tuple[tuple[int, float], ...]:
+    """The firings of a step of your turn past the ``paid`` first ones: a copy's own
+    turns out later than that (its arrival turn has passed the step)."""
+    mana_value, stays = printed_value(card), stays_as(card)
+    return tuple(
+        (turn, weight)
+        for came, weights in arrival_profiles(mana_value, board, stays)
+        for turn, weight in weights
+        if turn - came > paid
+    )
+
+
 def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
     """``(turn, q)`` of the link's uses (its condition lifted where it states one),
     with the one condition value for that condition; none for a use gated on a cast
@@ -227,6 +271,8 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
         as_it_ends(card, cast("LifeLink", link), board),
         stays_as(card),
     )
+    if link.paid_first is not None:
+        got = _once_unpaid(card, link.paid_first, board)
     f = board.conditional if link.conditional else 1.0
     if link.conditional and (held := _held_chance(link, card, board)) is not None:
         # what the condition asks is counted by turn: that share, not the one value
@@ -247,6 +293,9 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
         f *= board.conditional
     if later is not None:
         got = tuple((t, n * later(t)) for t, n in got)
+    if link.variant == LOSES:
+        # the turn it is given is one attack: "when it deals combat damage to a player"
+        f *= board.combat_rate("damage_player")
     if link.waits:
         casts = own_cast_rates_input()["yours"]["own"]["instant_sorcery"]["mean"]
         got = tuple((t, n * casts[min(t, len(casts)) - 1]) for t, n in got)
@@ -287,7 +336,9 @@ def link_events(card: dict, link: EffectEventLink, board: Board) -> LinkEvents:
     word = zero_word(card, link, board)
     if word:
         return LinkEvents(word=word)
-    each = _used(link, card, board) * cast("int", link.count)
+    each = sum(
+        q * _each(card, link, board, turn) for turn, q in _uses(link, card, board)
+    )
     players = 1 if link.one_player else board.opponents
     return LinkEvents(
         yours=each if link.side in _YOURS else 0.0,

@@ -256,7 +256,8 @@ def _word(name: str, verb: str) -> str:
         # F1 (G322.1): a repeat by a count, by X, by each heads reads unsized
         ("Shattering Spree", "CopySpell", ev.COUNTED, ei.COUNTED_AMOUNT),
         ("Echo Storm", "CopySpell", ev.COUNTED, ei.COUNTED_AMOUNT),
-        ("Expansion Algorithm", "Proliferate", ev.X_AMOUNT, ei.X_COUNT),
+        # the X its own cost asks is read (p2-effects-2): no word
+        ("Expansion Algorithm", "Proliferate", ev.X_AMOUNT, ""),
         ("Ral Zarek", "ExtraTurn", ev.COUNTED, ei.COUNTED_AMOUNT),
     ],
 )

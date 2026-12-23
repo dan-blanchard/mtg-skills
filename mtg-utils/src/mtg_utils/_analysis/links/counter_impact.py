@@ -102,6 +102,7 @@ from mtg_utils._analysis.links.countering import (
 )
 from mtg_utils._analysis.links.impact import (
     LIMITED,
+    cast_by,
     counter_input,
     printed_value,
     stays_as,
@@ -981,6 +982,21 @@ def spells_stopped(card: dict, board: Board) -> CounterStopped:
         left=tuple(left),
         marks=curve.marks,
     )
+
+
+def share_that_counters(card: dict, unit: str, board: Board) -> float:
+    """The share of a seen copy's arrivals on which the counter its own arrival brings
+    stops a spell, for what else ability ``unit`` does to that spell's controller ("Its
+    controller manifests dread"); 1 where the ability holds no such counter."""
+    if not any(
+        link.unit == unit and link.delivery == "triggered:enters"
+        for link in card_countering_links(card)
+    ):
+        return 1.0
+    got = spells_stopped(card, board)
+    stops = got.measured.value + got.inferred.value + got.stated.value
+    came = cast_by(printed_value(card), board, stays_as(card))
+    return min(1.0, stops / came) if came else 0.0
 
 
 def link_measured(card: dict, link: CounteringLink, board: Board) -> Part:

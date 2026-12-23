@@ -2568,6 +2568,10 @@ def _link(
         if _power_of_yours(node, reach):
             # as Nibelheim Aflame's, whose creature phase names another way
             counted = "power:yours"
+        elif reach == "one" and granted is not None and _its_own_power(node):
+            # "enchanted creature has '{T}: This creature deals damage equal to its
+            # power ...'" (Burning Anger): the bearer's, a creature's mean power
+            counted = "power:mean"
         else:
             size = _counted_size(node)
             if reach == "one":
@@ -3292,6 +3296,19 @@ def _power_of_yours(node: object, reach: str) -> bool:
             for prop in list_field(getattr(node, "target", None), "properties")
         )
     )
+
+
+#: The word of a granted ability whose loss its holder's controller may pay off
+#: ("exile this creature unless you pay 2 life").
+HOLDER_MAY_PAY = "an opponent's choice"
+
+
+def _its_own_power(node: object) -> bool:
+    """Whether an instruction deals damage equal to the power of the permanent whose
+    ability it is (phase's ``Power`` of the ``Source``)."""
+    qty = getattr(getattr(node, "amount", None), "qty", None)
+    scope = tag_of(getattr(qty, "scope", None))
+    return (tag_of(node), tag_of(qty), scope) == ("DealDamage", "Power", "Source")
 
 
 def _counted_size(node: object) -> object:
@@ -5371,7 +5388,7 @@ def _granted_links(
         # "All creatures have 'At the beginning of your upkeep, sacrifice this
         # creature unless you pay 1 life'" (Vile Consumption): each holder's
         # controller decides
-        words += ("an opponent's choice",)
+        words += (HOLDER_MAY_PAY,)
     made: _Made | None = None
     granted_use = _granted_use(tree, definition, kind, holder)
     # a granted trigger's own unit, for which player its instructions name

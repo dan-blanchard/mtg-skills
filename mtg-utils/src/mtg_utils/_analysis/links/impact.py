@@ -45,6 +45,7 @@ from mtg_utils._analysis.links.deaths import (
     BAR_SOURCE,
     CHAPTERS,
     EXERTED,
+    HOLDER_MAY_PAY,
     ROUTES,
     CounterPlacement,
     DeathLink,
@@ -2819,8 +2820,11 @@ def _chance(link: DeathLink, board: Board) -> float:
     # creature is dealt damage this turn, it deals that much damage to each
     # other creature" — Arcbond): that event is another's condition
     later = link.delivery == "delayed" and link.counted_amount
+    # "exile this creature unless you pay 2 life" on their creature: they may pay, at
+    # that value too (the life they then pay is unread: LOW)
+    paid_off = link.on_host and HOLDER_MAY_PAY in link.unpriced
     chance = 1.0
-    if declined or later or link.conditional:
+    if declined or later or paid_off or link.conditional:
         chance = _asked(link.branch, board)
     if link.colourless:
         from mtg_utils._analysis.links.ways import colourless_share

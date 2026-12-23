@@ -92,6 +92,7 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils._analysis.links.labels import makes_mana
 from mtg_utils._analysis.links.mana import (
+    COLOURS_OUT,
     KEPT,
     NO_PRICE_WORDS,
     OWN_ENTRY,
@@ -535,6 +536,10 @@ def _amount(
     return count_on(link.counts, board, turn, card, deck)
 
 
+#: The quick pass's row that states the two colours a deck plays (a body's own count's).
+TWO_COLOURS = "B1.2"
+
+
 def count_on(
     counts: str,
     board: Board,
@@ -600,10 +605,16 @@ def count_on(
         return lands * BASIC_LAND_SHARE * share
     if counts == "devotion":
         return board.devotion_per_land * lands * share
-    if counts == "colours":
-        # the colours among your permanents: the deck's, else the card's own
-        # (stated)
+    if counts == COLOURS_OUT:
+        # the colours among your permanents: the deck's, else the card's own (stated)
         return float(max(1, colours))
+    if counts == "colours":
+        # the colours of the mana spent, your basic land types: the deck's, else the
+        # two a deck plays, or the card's own where it has more (stated)
+        from mtg_utils._analysis.links import quick_pass as qp
+
+        two = qp.factor(qp.row(TWO_COLOURS))
+        return float(max(1 if deck is not None else two, colours))
     return UNCOUNTED
 
 

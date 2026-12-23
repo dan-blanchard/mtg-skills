@@ -68,6 +68,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_target_count,
     effect_targets_object,
     effect_targets_x,
+    effect_wrapper_field,
     filter_can_name_creature,
     filter_controller,
     filter_core_types,
@@ -165,6 +166,16 @@ class Rider(NamedTuple):
     #: It holds for as long as you control the card: its steps are the card's own turns
     #: out after the tap (no Saga: it goes after its last chapter).
     while_out: bool = False
+    #: It is on ONE of the several its ability taps, whichever you choose ("put a stun
+    #: counter on one of them": the instruction's own ``multi_target`` of one).
+    one: bool = False
+
+
+def _one_of_several(unit: AbilityUnit, node: object) -> bool:
+    """Whether the instruction ``node`` names its own number of the tapped, one."""
+    several = effect_wrapper_field(unit.node, node, "multi_target")
+    most = getattr(several, "max", None)
+    return tag_of(most) == "Fixed" and getattr(most, "value", None) == 1
 
 
 def _of_a_paid_few(unit: AbilityUnit) -> bool:
@@ -490,7 +501,8 @@ def _riders(
             own = bool(asked) and asked != shared
             reads = _unit_asks(unit, node) if own else None
             some = _of_a_paid_few(unit)
-            out.append(Rider(*_how_far(node), own or some, reads, some=some))
+            one = _one_of_several(unit, node)
+            out.append(Rider(*_how_far(node), own or some, reads, some=some, one=one))
     return tuple(out), "+".join(dict.fromkeys(by)), unread
 
 

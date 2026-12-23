@@ -1358,20 +1358,19 @@ def _chosen_card_type_sweep(body: dict) -> list[str] | None:
 _CONTROLLER_MANIFESTS_RX = re.compile(r"\bIts controller manifests dread\b")
 
 
-def _bare_target_manifest(body: dict) -> bool:
+def _bare_target_manifest(body: dict, said: object) -> bool:
     """An ability whose ``sub_ability`` is a bare ``ManifestDread`` with no
-    ``player_scope``, where the ability's own description says "Its controller
-    manifests dread". The structure alone over-matches: five cards carry a
-    scopeless ``ManifestDread`` sub, and four of them (Fear of Impostors,
-    Glitch Interpreter, Stay Hidden, Stay Silent, Unnerving Grasp) have you
-    manifest — only Unwanted Remake names the target's controller (census
-    2026-11-02, v0.118.0)."""
+    ``player_scope``, where the ability's own description (a trigger's, for the body
+    it executes: ``said``) says "Its controller manifests dread". The structure alone
+    over-matches: six cards carry a scopeless ``ManifestDread`` sub, and four of them
+    (Glitch Interpreter, Stay Hidden, Stay Silent, Unnerving Grasp) have you manifest;
+    Unwanted Remake and Fear of Impostors name the target's controller."""
     sub = body.get("sub_ability")
     return (
         isinstance(sub, dict)
         and (sub.get("effect") or {}).get("type") == "ManifestDread"
         and not sub.get("player_scope")
-        and bool(_CONTROLLER_MANIFESTS_RX.search(str(body.get("description") or "")))
+        and bool(_CONTROLLER_MANIFESTS_RX.search(str(said or "")))
     )
 
 
@@ -4339,7 +4338,18 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         for body in bodies
         if (types := _chosen_card_type_sweep(body)) is not None
     ]
-    manifests = [body for body in bodies if _bare_target_manifest(body)]
+    manifests = [
+        body
+        for body, said in [
+            *((body, body.get("description")) for body in bodies),
+            *(
+                (trig["execute"], trig.get("description"))
+                for trig in rec.get("triggers") or ()
+                if isinstance(trig.get("execute"), dict)
+            ),
+        ]
+        if _bare_target_manifest(body, said)
+    ]
     attacks = [
         (trig, kind)
         for trig in rec.get("triggers") or ()

@@ -1075,6 +1075,21 @@
    "group": "limits",
    "side": "benefit",
    "measure": "turns"
+  },
+  "GenericEffect/GrantTrigger/loses": {
+   "name": "the player its combat damage hits loses the game",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events",
+   "reads": [
+    "LoseTheGame"
+   ]
+  },
+  "GenericEffect/AddStaticMode/life": {
+   "name": "players can't gain life for a turn",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
   }
  },
  "statics": {
@@ -1237,6 +1252,8 @@
   "ChangeSpeed/theirs": "ChangeSpeed/theirs",
   "Transform/other": "turns-another",
   "GenericEffect/RemoveKeyword/rules": "GenericEffect/AddStaticMode/rules",
-  "GenericEffect/RemoveAllAbilities/while-it-stays": "locks"
+  "GenericEffect/RemoveAllAbilities/while-it-stays": "locks",
+  "GenericEffect/GrantTrigger/loses": "GenericEffect/GrantTrigger/loses",
+  "GenericEffect/AddStaticMode/life": "GenericEffect/AddStaticMode/life"
  }
 }

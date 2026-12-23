@@ -1279,11 +1279,13 @@ def _add(total: int | None, more: int | None) -> int | None:
 def _gated_loss(root: object, node: object, gain: _Step) -> bool:
     """Whether a condition on the game, which the gaining instruction is not under,
     gates a loss from the hand (:attr:`DrawLink.loss_if`); not one about what the same
-    ability just did ("if you do")."""
+    ability just did ("if you do", "if you draw one or more cards this way")."""
     asked = effect_owner_condition(root, node)
     other = effect_owner_otherwise(root, node)
+    held = getattr(getattr(asked, "lhs", None), "qty", None)
     return (
         tag_of(asked) == "QuantityCheck"
+        and tag_of(held) != "PreviousEffectAmount"
         and other is None
         and effect_owner_condition(root, gain.node) is None
     )

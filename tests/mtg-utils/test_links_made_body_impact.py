@@ -88,7 +88,8 @@ def test_a_body_an_opponent_gets_and_one_that_waits_for_a_death():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Fear of Impostors", mb.RECIPIENT_UNREAD),
+        # (Fear of Impostors' is the countered spell's controller's since p2-effects-2)
+        ("Glitch Interpreter", mb.RECIPIENT_UNREAD),
         ("Shagrat, Loot Bearer", mb.COUNTED),
         ("Expose the Culprit", mb.NO_NEW_BODY),
     ],

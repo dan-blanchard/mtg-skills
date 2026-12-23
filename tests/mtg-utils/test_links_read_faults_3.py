@@ -109,10 +109,12 @@ def test_the_owner_of_the_exiled_card_manifests_from_their_own_library():
     assert (link.verb, link.side) == (mill.DREAD, "theirs")
 
 
-def test_a_dropped_controller_leaves_the_mill_unread():
+def test_its_controller_who_manifests_is_the_opponent():
+    """The library and the body are the countered or removed one's controller's
+    (``misparsed_shapes``: the scope written on the manifest, p2-effects-2)."""
     for card in (load_card("Fear of Impostors"), load_card("Unwanted Remake")):
-        assert opened.as_read(card, "mill") is not card
-        assert opened.as_read(card, "made body") is card
+        assert opened.as_read(card, "mill") is card
+        assert [link.side for link in mill.card_mill_links(card)] == ["theirs"]
 
 
 def test_manifest_dread_x_times_reads_no_fixed_count():

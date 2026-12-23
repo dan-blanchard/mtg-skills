@@ -55,6 +55,8 @@ from mtg_utils._analysis.links.deaths import (
     _narrowing,
     ability_key,
     ability_mana,
+    energy_asked,
+    energy_given,
     given_up,
 )
 from mtg_utils._analysis.links.draws import repeated_amount
@@ -284,6 +286,10 @@ class EffectEventLink:
     needs_copy: bool = False
     random_modes: int = 0
     chapter: int = 0
+    #: "... unless you pay {E}", at each step of your turn: how many of its first
+    #: firings the energy the card itself gives as it enters pays (CR 107.14), so that
+    #: nothing happens; ``None`` where the line states no such price.
+    paid_first: int | None = None
 
 
 #: The instructions that put or remove counters, and the counters read only where the
@@ -874,6 +880,20 @@ def _handed_rule(node: object) -> str:
     return ""
 
 
+#: The variant of a trigger handed out by which the player its bearer's combat damage
+#: hits loses the game (CR 104.3e): it happens only as often as such a hit.
+LOSES = "loses"
+
+
+def _hits_a_player(trigger: object) -> bool:
+    """Whether a trigger is of a creature's combat damage to a player."""
+    return (
+        getattr(trigger, "mode", None) == "DamageDone"
+        and getattr(trigger, "damage_kind", None) == "CombatOnly"
+        and tag_of(getattr(trigger, "valid_target", None)) == "Player"
+    )
+
+
 def _variant(tree: ConceptTree, node: object, side: str) -> str:
     """Whom a handed-out static or trigger, a player counter or a blight binds."""
     tag = tag_of(node)
@@ -899,9 +919,13 @@ def _variant(tree: ConceptTree, node: object, side: str) -> str:
             return "rules"
         if word == "StepEndUnspentMana":
             return "spend"
+        if word == "CantGainLife":
+            return "life"
         for mod in getattr(static, "modifications", None) or ():
             trigger = getattr(mod, "trigger", None)
             effect = getattr(getattr(trigger, "execute", None), "effect", None)
+            if tag_of(effect) == "LoseTheGame" and _hits_a_player(trigger):
+                return LOSES
             if (
                 tag_of(effect) == "ChangeZone"
                 and str(getattr(effect, "destination", "")) == "Exile"
@@ -1121,6 +1145,7 @@ def _unit_links(
                     for c in unit.effects
                     if tag_of(c.node) == PAID
                 ),
+                paid_first=_paid_first(tree, unit),
                 conditional=_stated_condition(tree, node) or _may_pay(tree, node),
                 condition=_condition(unit, node),
                 condition_reads=_condition_reads(unit, node),
@@ -1133,6 +1158,19 @@ def _unit_links(
             )
         )
     return out
+
+
+def _paid_first(tree: ConceptTree, unit: AbilityUnit) -> int | None:
+    """The firings of a step's "unless you pay {E}" that the card's own entering pays
+    (:attr:`EffectEventLink.paid_first`); energy other cards give is in none (decision
+    77)."""
+    unless = getattr(unit.node, "unless_pay", None)
+    ours = tag_of(getattr(unless, "payer", None)) == "Controller"
+    if not ours or tag_of(getattr(unless, "cost", None)) != "PayEnergy":
+        return None
+    asked = energy_asked(unit)
+    given = sum(energy_given(u) for u in tree.units if u.trigger_event == "enters")
+    return given // asked if asked else None
 
 
 def _tree_links(tree: ConceptTree) -> tuple[EffectEventLink, ...]:

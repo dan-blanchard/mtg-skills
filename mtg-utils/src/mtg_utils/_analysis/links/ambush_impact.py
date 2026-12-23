@@ -204,10 +204,15 @@ def _kill_counted(card: dict) -> bool:
     )
 
 
-def _counters(card: dict, face: str) -> bool:
-    """Whether the face holds a countering link that is no ward (:data:`_WARD`)."""
+def _counters(card: dict, face: str, *, chosen: bool = True) -> bool:
+    """Whether the face holds a countering link that is no ward (:data:`_WARD`); one
+    that is an option of a choice only where ``chosen``."""
     links = card_countering_links(card)
-    return any(link.verb != _WARD for link in links if link.card == face)
+    return any(
+        link.verb != _WARD and (chosen or link.option is None)
+        for link in links
+        if link.card == face
+    )
 
 
 def ambush_row(card: dict) -> tuple[str, str, frozenset[str]]:
@@ -272,9 +277,16 @@ def _counted_kill(card: dict, board: Board, face: str) -> Ambush | None:
     the control's error. A card with a life number of its own reads it too (Rooftop
     Assassin's lifelink, Orcish Bowmasters' damage): the run left such cards out for
     its count alone, a life total that mixes the two, and the life a block keeps is no
-    part of theirs. ``None`` for a countering link or a star body."""
+    part of theirs. A counter that is one option of the arrival's choice (Fangkeeper's
+    Familiar) leaves the reading to the others (decision 122: an option at its full
+    number; HIGH, the copy that counters ambushes nothing). ``None`` for any other
+    countering link or a star body."""
     body = card_body(card)
-    if _counters(card, face) or body.power is None or body.toughness is None:
+    if (
+        _counters(card, face, chosen=False)
+        or body.power is None
+        or body.toughness is None
+    ):
         return None
     row = ambush_inputs()[_INFO_ROWS][_KILL_ROW]
     life = row["per_seen"][_LIFE]
