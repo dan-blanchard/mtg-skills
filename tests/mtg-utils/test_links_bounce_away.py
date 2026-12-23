@@ -156,10 +156,8 @@ def test_the_cards_own_static_keeps_what_it_returns_from_being_cast() -> None:
     assert notes == ["stated"]
 
 
-# phase parks "can't cast spells with the same name ... until your next turn"; once it
-# types the ban, the hand curve one round later is the reading
-@pytest.mark.retirement_canary
-def test_a_ban_phase_parks_leaves_the_return_read_whole() -> None:
+# "can't cast spells with the same name ... until your next turn"
+def test_a_ban_on_its_name_leaves_the_return_read_whole() -> None:
     card = test_card("Reflector Mage")
     link = next(x for x in card_leave_links(card) if x.to == "hand")
     assert link.bar == BAR_NEXT_TURN

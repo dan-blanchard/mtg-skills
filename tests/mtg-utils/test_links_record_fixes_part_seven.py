@@ -303,7 +303,9 @@ def test_a_back_reference_to_a_waiting_clause_still_carries(name):
 )
 def test_another_players_may_is_aligned_by_whose_gain(name, aligned):
     (tree,) = trees_for(test_card(name))
-    (decider,) = [
+    # (phase v0.148.0 writes Bane's "target opponent" as an instruction of its own,
+    # before the draw)
+    *_, decider = [
         d
         for rec in tm.terms(tree).values()
         for d in rec.decides

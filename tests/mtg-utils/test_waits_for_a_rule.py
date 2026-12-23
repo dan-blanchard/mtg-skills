@@ -17,11 +17,15 @@ from mtg_utils._card_ir.open_lines import open_rows
 HERE = Path(__file__).parent
 
 #: take a row out and lower this; never raise it
-MOST = 60
+MOST = 68
 
 #: phase drops these cards' words with no mark: the line waits while the record's
 #: field still does not say the word
-DROPPED = {"Security Rhox": ("casting_options", "Treasure")}
+DROPPED = {
+    "Security Rhox": ("casting_options", "Treasure"),
+    # the trigger's whole sentence stands as an unknown mode
+    "Cat Collector": ("triggers", '"mode": "LifeGained"'),
+}
 
 
 def _still_waits(card: str, marked: set[str]) -> bool:

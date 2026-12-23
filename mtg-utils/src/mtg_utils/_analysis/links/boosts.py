@@ -106,6 +106,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     condition_reads,
     counter_keyword,
     counter_kind,
+    damage_from_toughness,
     delayed_trigger_conditions,
     earthbend_effects,
     effect_owner_duration,
@@ -705,6 +706,16 @@ class LeftOut:
 
 
 # ── the facts ──────────────────────────────────────────────────────────────────────
+
+
+def change_name(change: object) -> str:
+    """The name a kind of continuous change has in the tables of kinds
+    (``learned_lines.json``, ``effect_events.json``): phase's tag, and combat damage
+    assigned by toughness (CR 510.1a) by the one name the tables hold, whichever way
+    phase writes it (``reads.damage_from_toughness``)."""
+    if damage_from_toughness(change):
+        return "AssignDamageFromToughness"
+    return tag_of(change) or ""
 
 
 def _quantity(q: object) -> tuple[int | None, str]:

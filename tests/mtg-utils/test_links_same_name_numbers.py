@@ -1,13 +1,11 @@
-"""A parked same-name rider is narrowed and sized as the typed one is
+"""A same-name rider of damage is narrowed and sized as one of -3/-3 is
 (ADR-0070's amendment of that name; the coordinator's G147), on real cards
 (ADR-0056).
 
 "deals N damage to target creature and each other creature with the same
-name as that creature" (Homing Lightning, Izzet Staticaster): phase parks the
-clause, and the link recovered from it carries what the link of phase's typed
-form carries (Bile Blight's ``SameNameAsParentTarget``): the same-name
-narrowing on the swept creatures (CR 201.2a) and the amount the clause
-states."""
+name as that creature" (Homing Lightning, Izzet Staticaster; typed since phase
+v0.148.0): its link carries what Bile Blight's does (``SameNameAsParentTarget``):
+the same-name narrowing on the swept creatures (CR 201.2a) and the amount."""
 
 from __future__ import annotations
 
@@ -43,13 +41,13 @@ def _halves(name: str, route: str):
 @pytest.mark.parametrize(
     ("name", "amount"), [("Homing Lightning", 4), ("Izzet Staticaster", 1)]
 )
-def test_a_parked_same_name_rider_carries_the_narrowing_and_the_amount(name, amount):
+def test_a_same_name_rider_of_damage_carries_the_narrowing_and_the_amount(name, amount):
     """The "each other creature with the same name" link: narrowed to the
     creatures with the target's name, of the amount the clause states; the
     targeted creature's own link carries neither the rider nor the
     narrowing."""
     swept, one = _halves(name, "damage")
-    assert swept.narrowed == (SAME_NAME_PREDICATE,)
+    assert set(swept.narrowed) == {"DistinctFrom", SAME_NAME_PREDICATE}
     assert swept.rider == RIDER_SAME_NAME
     assert swept.amount == amount
     assert not swept.targeted
@@ -60,13 +58,13 @@ def test_a_parked_same_name_rider_carries_the_narrowing_and_the_amount(name, amo
 
 
 @pytest.mark.parametrize("name", ["Homing Lightning", "Izzet Staticaster"])
-def test_the_recovered_rider_reads_as_the_typed_one(name):
-    """The parked rider's swept link and Bile Blight's typed one agree on
-    every fact the rider is: its reach, rider, narrowing and target."""
-    parked, _ = _halves(name, "damage")
+def test_the_rider_reads_as_bile_blight_s(name):
+    """The damage rider's swept link and Bile Blight's agree on every fact the rider
+    is: its reach, rider and target."""
+    swept, _ = _halves(name, "damage")
     typed, _ = _halves("Bile Blight", "shrink")
-    fields = ("reach", "rider", "narrowed", "targeted", "whose", "types")
-    assert {f: getattr(parked, f) for f in fields} == {
+    fields = ("reach", "rider", "targeted", "whose", "types")
+    assert {f: getattr(swept, f) for f in fields} == {
         f: getattr(typed, f) for f in fields
     }
 
@@ -106,9 +104,10 @@ def test_a_parked_damage_sweep_with_no_same_name_is_unchanged():
         ("Homing Lightning", "all", 0.680, 0.724),  # repinned: hold's level (slice H)
         # Bile Blight by the same arithmetic: 0.86717 x 4.92 x 0.29 x 0.62
         ("Bile Blight", "all", 0.585, 0.625),  # repinned: hold's level (slice H)
-        # Izzet Staticaster: its 1-damage rider (0.296) is under its targeted
-        # half (0.522), which the number takes
-        ("Izzet Staticaster", "one", 0.378, 0.416),  # repinned: hold's level (slice H)
+        # Izzet Staticaster: its 1-damage rider (0.225) is under its targeted half,
+        # which the number takes: 1.53 uses of the {T} ability x 0.36 creatures of
+        # toughness 1, Cunning Sparkmage's own (a clause phase parked was one use)
+        ("Izzet Staticaster", "one", 0.53, 0.58),
     ],
 )
 def test_the_number_counts_the_built_links(name, reach, low, high):

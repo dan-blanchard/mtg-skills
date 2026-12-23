@@ -115,13 +115,13 @@ def test_fix_1_another_players_payment_in_another_sentence_decides_nothing(
         "Blooming Blast",
         # a permanent's: "When this permanent enters, if its gift cost was paid"
         # (CR 702.174b)
-        "Octomancer",
+        "Scrapshooter",
     ],
 )
 def test_fix_2_a_gift_delivery_holds_the_gift_cost_as_the_controllers_option(name):
     """The delivery's record holds the keyword's own option and payment, the
     keyword record's: the controller's "may", taken, and gift's payment; no
-    condition and no wait."""
+    wait, and no condition but the enters trigger's own "if its gift cost was paid"."""
     found = []
     for tree in trees_for(test_card(name)):
         keyword = tm.terms(tree)[tm.keyword_key(tree, "Gift")]
@@ -135,7 +135,10 @@ def test_fix_2_a_gift_delivery_holds_the_gift_cost_as_the_controllers_option(nam
         for rec in found:
             assert set(keyword.decides) <= set(rec.decides)
             assert set(keyword.gives_up) <= set(rec.gives_up)
-            assert (rec.conditions, rec.after) == ((), None)
+            assert rec.after is None
+            assert {(c.asks, c.placed) for c in rec.conditions} <= {
+                ("paid_or_cast", "intervening")
+            }
     assert found
 
 

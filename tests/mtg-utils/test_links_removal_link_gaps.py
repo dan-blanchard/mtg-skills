@@ -99,11 +99,14 @@ def test_a_recovered_mass_destroy_of_lands_is_read_and_of_auras_held():
         assert not sweeps_for_a_row(test_card("Gauntlets of Chaos"), board)
 
 
-def test_the_targeted_half_of_a_recovered_mass_damage():
+def test_the_targeted_half_of_a_same_name_damage():
     # Homing Lightning: "deals 4 damage to target creature and each other
     # creature with the same name as that creature." The target creature is
-    # one link beside the reach-all one.
-    assert _recovered("Homing Lightning") == [
+    # one link beside the reach-all one (typed since phase v0.148.0).
+    assert sorted(
+        (link.route, link.whose, link.reach, link.types, link.creature)
+        for link in card_leave_links(test_card("Homing Lightning"))
+    ) == [
         ("damage", "either", "all", ("Creature",), True),
         ("damage", "either", "one", ("Creature",), True),
     ]

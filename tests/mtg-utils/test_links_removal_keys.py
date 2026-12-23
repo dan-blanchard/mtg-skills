@@ -162,7 +162,6 @@ def test_a_blink_a_graveyard_exile_and_an_ultimate_are_not_exile_removal(name):
 
 def test_exile_removal_rows_fire_on_their_pins():
     assert {pin for row in bridges_for("exile_removal") for pin in row.pins} == {
-        "Krond the Dawn-Clad",
         "O-Kagachi, Vengeful Kami",
         "Stalking Leonin",
         "Time to Reflect",

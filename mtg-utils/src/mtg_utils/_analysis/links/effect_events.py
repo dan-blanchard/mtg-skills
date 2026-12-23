@@ -40,7 +40,7 @@ from importlib.resources import files
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import having, terms
+from mtg_utils._analysis.links import boosts, having
 from mtg_utils._analysis.links.boosts import (
     CARD_WORDS,
     BoostLink,
@@ -515,7 +515,7 @@ def _copies_no_creature(node: object) -> bool:
 def change_name(unit: AbilityUnit, change: object) -> str:
     """One change of a static a one-shot of ``unit`` hands out, by its name in the
     table: a keyword given to a card in a graveyard is :data:`GRAVEYARD_CAST`."""
-    name = f"{GENERIC}/{terms.change_name(change)}"
+    name = f"{GENERIC}/{boosts.change_name(change)}"
     if name == _KEYWORD_ADDED and any(
         tag_of(c.node) == GENERIC
         and any(change is inner for inner in _changes(c.node))

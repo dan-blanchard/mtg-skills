@@ -1708,7 +1708,7 @@ def _chain_effects(ability: dict):
         ("Balefire Dragon", "damage", "an amount counted off the board"),
         ("Livio, Oathsworn Sentinel", "move", "an opponent's choice"),
         ("Vile Consumption", "sacrifice", "an opponent's choice"),
-        ("Izzet Staticaster", "damage", "a recovered reading"),
+        ("Blazing Torch", "damage", "a recovered reading"),
         (
             "Asmoranomardicadaistinaculdacar",
             "damage",

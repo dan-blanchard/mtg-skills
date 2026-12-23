@@ -46,7 +46,7 @@ def _effect_tags(name: str) -> set[str]:
 
 
 @pytest.mark.parametrize("name", ["Homing Lightning", "Izzet Staticaster"])
-def test_a_parked_same_name_rider_is_a_rider(name):
+def test_a_same_name_rider_of_damage_is_a_rider(name):
     """ "deals N damage to target creature and each other creature with the
     same name as that creature": the "each other" link rides on the target
     (``rider`` ``same_name``, as phase's typed ``SameNameAsParentTarget`` is),
@@ -67,18 +67,6 @@ def test_a_parked_sweep_with_no_same_name_is_no_rider():
     swept = [link for link in _links("Incite Rebellion") if sweeps(link)]
     assert swept
     assert not any(link.rider for link in swept)
-
-
-@pytest.mark.retirement_canary
-@pytest.mark.parametrize("name", ["Homing Lightning", "Izzet Staticaster"])
-def test_same_name_rider_is_still_parked_canary(name):
-    """Retirement canary for ``recovery.SAME_NAME_AS_TARGET``: phase parks
-    "and each other creature with the same name as that creature" as an
-    ``Unimplemented`` residue. Fails once phase types it (a typed filter with
-    ``SameNameAsParentTarget``, which ``reads.sweep_rider`` reads): then drop
-    the mark and its use in ``deaths._recovered_link``."""
-    assert "Unimplemented" in _effect_tags(name)
-    assert "SameNameAsParentTarget" not in _effect_tags(name)
 
 
 def test_up_to_one_equipment_attached_is_one_attached_equipment():

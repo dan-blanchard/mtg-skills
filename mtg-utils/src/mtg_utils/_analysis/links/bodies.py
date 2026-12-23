@@ -1629,7 +1629,7 @@ def _animated_bodies(
                 body_effects=()
                 if attached
                 else (
-                    *(f"GenericEffect/{terms.change_name(mod)}" for mod in mods),
+                    *(f"GenericEffect/{boosts.change_name(mod)}" for mod in mods),
                     *(("Token",) if brings else ()),
                     *(("PutCounter/size",) if grows or _put_on(unit, node) else ()),
                 ),

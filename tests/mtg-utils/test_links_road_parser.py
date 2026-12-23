@@ -55,9 +55,8 @@ def test_what_is_left_wrong_is_open(name):
     assert test_card(name)["name"] in {row["card"] for row in open_rows().values()}
 
 
-def test_a_line_said_again_is_closed():
-    """Wild Slash's ferocious line is typed, so the card reads its 2 damage."""
-    assert "Wild Slash" not in {row["card"] for row in open_rows().values()}
+def test_wild_slash_reads_its_two_damage():
+    """While its ferocious line's condition is dropped, the line is open."""
     # from the code: under a plain kill's .72, toughness 2 or less
     assert 0.35 <= _figure("Wild Slash", "removal", "theirs") <= 0.7
 

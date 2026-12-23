@@ -70,6 +70,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
     filter_owned_controller,
     filter_subtypes,
+    list_field,
     memo_on,
     normalised_keyword_name,
     tag_of,
@@ -216,9 +217,23 @@ def unit_cast_waits(
             # attached to (CR 303.4), no caster scope of its own
             carrier=tag_of(getattr(trig, "valid_target", None)) == "AttachedTo",
             conditional=bool(_condition_blockers(unit)),
-            owner=filter_owned_controller(valid) or "",
+            owner=_spells_owner(valid),
         )
     ]
+
+
+def _spells_owner(valid: object) -> str:
+    """The owner a cast trigger asks its spell to have: phase's ``Owned`` (CR 108.3),
+    and "a spell they don't own" (Gonti, Night Minister: the ``Not`` of one its caster
+    owns) an opponent of theirs."""
+    for prop in list_field(valid, "properties"):
+        owned = getattr(prop, "prop", None) if tag_of(prop) == "Not" else None
+        if (
+            tag_of(owned) == "Owned"
+            and getattr(owned, "controller", None) == "TriggeringPlayer"
+        ):
+            return "Opponent"
+    return filter_owned_controller(valid) or ""
 
 
 def unit_death_wait_links(

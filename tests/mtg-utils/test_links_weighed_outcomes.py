@@ -153,10 +153,10 @@ def test_a_dies_mana_rows_are_added_at_their_faces(monkeypatch):
         # 10—19 | You may choose a creature. Thunderwave deals 3 damage to each
         # creature not chosen this way. 20 | Thunderwave deals 6 damage to each
         # creature your opponents control." Each row's own reading on the
-        # Commander board (the number before S4 took the best, row 20's
-        # 5.817): 3.837, 1.284 and 5.817; 0.45 x 3.837 + 0.5 x 1.284 + 0.05 x
-        # 5.817 = 1.727 + 0.642 + 0.291 = 2.659 (before the hold's level; repinned after slice H).
-        ("Thunderwave", 1.944, 0.01),  # repinned: hold's level (slice H)
+        # Commander board: 2.805, 2.805 (the creature not harmed is yours; typed
+        # since phase v0.148.0, one creature's before) and 4.252; 0.45 x 2.805 +
+        # 0.5 x 2.805 + 0.05 x 4.252 = 1.262 + 1.403 + 0.213 = 2.877.
+        ("Thunderwave", 2.877, 0.01),
         # "[0]: Roll a six-sided die. (...) 4 or 5 — Comet deals damage equal to
         # the number of loyalty counters on him to a creature or player": two
         # faces of six, its one removal row's reading 0.763: 0.763 / 3 = 0.254 (before the hold's level; repinned after slice H).

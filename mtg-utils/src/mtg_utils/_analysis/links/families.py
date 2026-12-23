@@ -96,7 +96,6 @@ from mtg_utils._analysis.links import (
     energy,
     five_colours,
     nth_event,
-    terms,
     token_learned,
 )
 from mtg_utils._analysis.links import arrivals_impact as ar
@@ -3746,7 +3745,7 @@ def unit_row(
         "zone": str(getattr(node, "activation_zone", "") or ""),
         "open": _open_shape(tree, unit),
         "effects": [tag_of(c.node) or "" for c in unit.effects],
-        "statics": [terms.change_name(c.node) for c in unit.statics],
+        "statics": [bo.change_name(c.node) for c in unit.statics],
         "costs": [tag_of(c.node) or "" for c in unit.costs],
         "energy": deaths.energy_given(unit),
         "deep": sorted({t for n in unit.iter_typed() if (t := tag_of(n))}),

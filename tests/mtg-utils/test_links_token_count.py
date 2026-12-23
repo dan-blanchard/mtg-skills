@@ -480,32 +480,15 @@ def test_an_instead_whose_check_l1z_reads_as_none_is_held(monkeypatch):
     )  # repinned: hold's level (slice H): range tightened to exclude the value before
 
 
-def test_a_group_whose_arm_holds_an_unparsed_clause_is_held(monkeypatch):
-    """``impact.arms_held`` over ``bodies.body_arms_read``: a group whose arm
-    holds a verb the token family reads, a clause phase left unparsed among
-    them, and no counted link is read as before either/or outcomes' S8, the
-    ability's best link at its own condition. "Whenever a nontoken artifact
-    you control enters, put a quest counter on this enchantment. Create a 1/1
-    colorless Borg artifact creature token. If this enchantment has six or
-    more quest counters on it, create two of those tokens instead." (Conquest
-    Mission, an enchantment of mana value 3): phase leaves the "create two of
-    those tokens instead" unparsed, so the "instead" arm the condition gives
-    holds no body link. With L1l deleted (the token count's slice 3) the
-    group is held and the plain Borg reads whole, as before (G57: never below
-    what it does with no condition met), not at the rest of the condition's
-    value (0.30 x 1.9004 = 0.5701): the coordinator's G103, held by its shape.
-    Mutation-proof: with the group not held its plain Borg reads the rest
-    alone."""
-    card = test_card("Conquest Mission")
-    got = impact.bodies(card, impact.COMMANDER)
-    assert (
-        1.5691 - TOLERANCE < got < 1.5691 + TOLERANCE
-    )  # repinned: hold's level (slice H): range tightened to exclude the value before
-    monkeypatch.setattr(impact, "arms_held", lambda links, _arms: links)
-    loose = impact.bodies(card, impact.COMMANDER)
-    assert (
-        0.4707 - TOLERANCE < loose < 0.4707 + TOLERANCE
-    )  # repinned: hold's level (slice H): range tightened to exclude the value before
+def test_an_instead_of_two_tokens_weighs_both_arms():
+    """ "Whenever a nontoken artifact you control enters, put a quest counter on this
+    enchantment. Create a 1/1 colorless Borg artifact creature token. If this
+    enchantment has six or more quest counters on it, create two of those tokens
+    instead." (Conquest Mission, an enchantment of mana value 3; the "instead" typed
+    since phase v0.148.0): 1.5691 goings-off a card, one Borg at 0.30 and two at the
+    condition value 0.70 (no count of its counters): 1.5691 x 1.7 = 2.667."""
+    got = impact.bodies(test_card("Conquest Mission"), impact.COMMANDER)
+    assert 2.667 - TOLERANCE < got < 2.667 + TOLERANCE
 
 
 def test_a_creature_given_up_as_it_resolves_is_capped_by_supply(monkeypatch):

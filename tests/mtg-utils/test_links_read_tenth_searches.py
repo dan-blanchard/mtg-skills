@@ -112,14 +112,13 @@ def test_up_to_two_creatures_are_two() -> None:
 
 @pytest.mark.parametrize(
     "name",
-    ["Mind Roots", "Choco, Seeker of Paradise", "Falco Spara, Pactweaver"],
+    ["Mind Roots", "Falco Spara, Pactweaver"],
 )
 def test_a_line_read_wrongly_is_open(name: str) -> None:
     words = {line.word for line in op.open_lines(test_card(name)).values()}
     assert len(words) == 1
     assert next(iter(words)) in {
         op.DISCARDED_KIND,
-        "a card kept from the cards looked at beside the lands put: the parse drops it",
         (
             "a cast off your library that takes a counter off a creature each time: "
             "the counters are uncounted"

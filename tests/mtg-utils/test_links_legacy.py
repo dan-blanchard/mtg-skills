@@ -153,8 +153,16 @@ def test_an_empty_table_reads_the_record_alone():
         # cards exiled with it, you may play one of them without paying its mana
         # cost.": a hideaway whose play the record does not link (Smuggler's
         # Buggy's linked play reads its trigger's event since record fixes,
-        # part six, fix 3)
-        ("L19b", "Evercoat Ursine", "HideawayConceal", "conditional", True, False),
+        # part six, fix 3,
+        # and Evercoat Ursine's names its exiles since phase v0.148.0)
+        (
+            "L19b",
+            "The Dragon-Kami Reborn // Dragon-Kami's Egg",
+            "HideawayConceal",
+            "conditional",
+            True,
+            False,
+        ),
     ],
 )
 def test_each_row_turns_a_real_card(flag, name, verb, field, with_row, without):

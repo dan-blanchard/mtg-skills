@@ -1865,23 +1865,22 @@ DRAW: tuple[Departure, ...] = (
     Departure(
         "L19b",
         ("conditional",),
-        "a hideaway's link with no linked play the record reads (Evercoat"
-        " Ursine; The Dragon-Kami Reborn's conceal) is conditional by its verb."
+        "a hideaway's link with no linked play the record reads (The"
+        " Dragon-Kami Reborn's conceal) is conditional by its verb."
         " A linked play in a triggered ability reads its trigger's event as a"
         " condition since record fixes, part six, fix 3"
         " (terms.gated_by_its_trigger: Smuggler's Buggy's combat damage,"
         " Watcher for Tomorrow's leaving)",
-        # 4 before record fixes, part six, fix 3
-        2,
+        # 4 before record fixes, part six, fix 3; 2 before phase v0.148.0 named
+        # Evercoat Ursine's exiles (ExiledBySource)
+        1,
         _hideaway_unread_gate,
         sets=True,
-        blocked_by="the record links no play to these exiles (Evercoat Ursine's"
-        " 'you may play one of them' and Dragon-Kami's Egg's 'cast a creature"
-        " spell from among cards you own in exile with hatching counters on"
-        " them' name no ExiledBySource, reads.linked_exile_uses): with L19b"
-        " deleted they would read as plays certain as the hideaway goes off,"
-        " Evercoat Ursine 1.430 to 2.042 cards on Commander, The Dragon-Kami"
-        " Reborn 1.387 to 1.982",
+        blocked_by="the record links no play to these exiles (Dragon-Kami's Egg's"
+        " 'cast a creature spell from among cards you own in exile with hatching"
+        " counters on them' names no ExiledBySource, reads.linked_exile_uses):"
+        " with L19b deleted they would read as plays certain as the hideaway"
+        " goes off, The Dragon-Kami Reborn 1.387 to 1.982 cards on Commander",
     ),
     Departure(
         "L65",

@@ -117,26 +117,37 @@ def test_the_crimes_page_reads_the_key(name, on_the_page):
         # the removal key's rows' twins: "destroy target nonland permanent an
         # opponent controls" parked in a reflexive trigger
         "Argentum Masticore",
-        # an exile_removal row's twin: "Whenever Krond attacks, if it's enchanted,
-        # exile target permanent."
-        "Krond the Dawn-Clad",
         # a fight row's twin: "Target creature you control fights target creature
         # an opponent controls." on an aftermath face phase does not emit
         "Prepare // Fight",
         # the crimes rows: "Destroy two target nonblack creatures unless ...",
-        # parked; "If that creature is black or red, destroy it" after a target;
-        # "III — Target opponent may sacrifice ..." with the target dropped
+        # parked; "If that creature is black or red, destroy it" after a target
         "Dead Ringers",
         "Inquisitor's Snare",
-        "Braids's Frightful Return",
-        # "target opponent may sacrifice two nonland, nontoken permanents of their
-        # choice", the target dropped
-        "Rakdos, Patron of Chaos",
     ],
 )
 def test_a_targeted_removal_the_links_cannot_read_keeps_the_key_by_a_row(name):
     assert _crime(name) == {("you", "")}
     assert any(
+        bridge_fires(row.bridge_id, tree)
+        for row in bridges_for(signal_keys.CRIME_MAKERS)
+        for tree in trees_for(test_card(name), bulk=test_card(name))
+    )
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # typed since phase v0.148.0: "exile target permanent" as it attacks;
+        # "target opponent may sacrifice ..."
+        "Krond the Dawn-Clad",
+        "Braids's Frightful Return",
+        "Rakdos, Patron of Chaos",
+    ],
+)
+def test_a_targeted_removal_the_links_read_needs_no_row(name):
+    assert _crime(name) == {("you", "")}
+    assert not any(
         bridge_fires(row.bridge_id, tree)
         for row in bridges_for(signal_keys.CRIME_MAKERS)
         for tree in trees_for(test_card(name), bulk=test_card(name))

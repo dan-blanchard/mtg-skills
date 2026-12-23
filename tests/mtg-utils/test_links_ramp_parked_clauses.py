@@ -48,21 +48,22 @@ def _cast_once(mana_value: float, board, stays: str) -> float:
 
 def test_a_parked_add_of_one_mana_is_a_link():
     """Benthic Explorers: "{T}, Untap a tapped land an opponent controls: Add
-    one mana of any type that land could produce." Phase parks the add
-    (``unparsed_verb_arguments``); the clause grammar reads one mana, so the
-    card has one mana link, its tap ability's, which it lacked."""
+    one mana of any type that land could produce." The card has one mana link,
+    its tap ability's (typed since phase v0.148.0; read by the clause grammar
+    while phase parked the add)."""
     (link,) = card_mana_links(test_card("Benthic Explorers"))
     assert (link.kind, link.verb, link.whose, link.amount, link.counted) == (
         "mana",
-        "Unimplemented",
+        "Mana",
         "yours",
         1,
         False,
     )
+    # any colour, as Exotic Orchard's "a land an opponent controls could produce"
     assert (link.tap, link.repeatable, link.colors, link.restricted) == (
         True,
         True,
-        None,
+        5,
         "",
     )
 
@@ -204,9 +205,6 @@ def test_a_parked_treasure_another_player_creates_is_theirs():
 @pytest.mark.parametrize(
     "name",
     [
-        # "If you rolled 6 or higher, instead create that token and a Treasure
-        # token": an outcome of the typed Robot creation, not read here
-        "Mr. House, President and CEO",
         # "They perpetually gain 'When you cast this spell, create a Treasure
         # token …'": the creation is the granted ability's
         "Racketeer Boss",
@@ -215,6 +213,8 @@ def test_a_parked_treasure_another_player_creates_is_theirs():
     ],
 )
 def test_parked_treasure_shapes_left_gain_no_token_link(name):
+    # (Mr. House's "instead create that token and a Treasure token" is typed since
+    # phase v0.148.0)
     assert not [
         link for link in card_mana_links(test_card(name)) if link.verb == "Treasure"
     ]

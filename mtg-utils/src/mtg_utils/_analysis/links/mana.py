@@ -92,6 +92,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_decided_by_another,
     effect_owner_condition,
     effect_owner_player_scope,
+    effect_wrapper_field,
     enters_tapped_itself,
     filter_controller,
     filter_controller_side,
@@ -1266,6 +1267,17 @@ def _produced_counts(produced: object) -> str:
 _BOARD_TYPES: frozenset[str] = frozenset(
     {"Artifact", "Enchantment", "Land", "Creature"}
 )
+
+
+def _for_each(root: object, node: object, link: ManaLink) -> ManaLink:
+    """``link`` of an add its ability repeats for each of some objects ("For each
+    artifact or creature card in target opponent's graveyard, add {C}" — Spoils of
+    Evil): a counted amount. An add for each of what an earlier instruction did (a
+    creature sacrificed this way, a card revealed) keeps the one it makes each time."""
+    times = effect_wrapper_field(root, node, "repeat_for")
+    if tag_of(getattr(times, "qty", None)) != "ObjectCount":
+        return link
+    return replace(link, amount=None, counted=True, net=None, counts=_counts(times))
 
 
 def _counts(count: object, *, bare: bool = False, others: bool = False) -> str:
@@ -2514,7 +2526,11 @@ def _unit_links(
         trigger = root if own is way and unit.origin == "trigger" else None
         yield _Built(
             replace(
-                _mana_link(tree, node, own, whose=whose, trigger=trigger),
+                _for_each(
+                    root,
+                    node,
+                    _mana_link(tree, node, own, whose=whose, trigger=trigger),
+                ),
                 chosen=chosen,
                 beside=own is way and way.delivery == "spell" and _buys_more(unit),
             ),

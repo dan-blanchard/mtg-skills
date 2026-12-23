@@ -33,7 +33,6 @@ _TEXT_ATTRS = frozenset({"raw", "description"})
 #: What a link module may import from ``recovery``: constants and readers of a mark
 #: the stage left on the node, never a reader of text. A new name fails the guard.
 LINKS_RECOVERY_NAMES: dict[str, str] = {
-    "SAME_NAME_AS_TARGET": "a constant: a mark in a recovered node's ``subject``",
     "TARGET_OBJECT": "a constant: a mark in a recovered node's ``subject``",
     "TARGETED": "a constant: a mark in a recovered node's ``subject``",
     "YOUR_TARGET": "a constant: a mark in a recovered node's ``subject``",
@@ -48,7 +47,7 @@ _MARK_IT = "put the reading into the tree as a mark and read the mark"
 
 #: (file under ``mtg_utils``, site kind) -> sites. May only shrink.
 ALLOWED: dict[tuple[str, str], int] = {
-    ("_analysis/bridge_ledger.py", ".description"): 8,
+    ("_analysis/bridge_ledger.py", ".description"): 5,
     ("_analysis/bridge_ledger.py", ".raw"): 4,
     ("_analysis/commander_need.py", ".description"): 1,
     ("_analysis/ident_provenance.py", ".description"): 1,

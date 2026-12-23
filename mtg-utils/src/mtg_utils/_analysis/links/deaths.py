@@ -87,8 +87,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     GIVER_OPPONENTS,
     MISSING,
     RETURNS_LEAVES,
-    RIDER_SAME_NAME,
-    SAME_NAME_PREDICATE,
     UNDER_OPPONENT,
     UNDER_OWNER,
     UNDER_YOU,
@@ -201,7 +199,6 @@ from mtg_utils._card_ir.paid_costs import (
     turns_from_the_yard,
 )
 from mtg_utils._card_ir.recovery import (
-    SAME_NAME_AS_TARGET,
     TARGET_OBJECT,
     TARGETED,
     YOUR_TARGET,
@@ -2605,6 +2602,8 @@ def _link(
             tag_of(node) == "DealDamage"
             and getattr(node, "damage_source", None) == "Target"
         )
+        # each creature's own power is no count of anything (Solar Blaze)
+        and tag_of(getattr(node, "recipient", None)) != "Itself"
         else None
     )
     if reach == "one" and _one_damage_each(node):
@@ -2621,6 +2620,8 @@ def _link(
             counted = "power:mean"
         else:
             size = _counted_size(node)
+            if tag_of(getattr(node, "recipient", None)) == "Itself":
+                size = None
             if reach == "one":
                 any_size = size is not None
             elif tag_of(size) in ("Sum", "Offset"):
@@ -4203,12 +4204,20 @@ def _chosen_into_the_set(unit: AbilityUnit, node: TypedMirrorNode) -> object | N
     """The filter of the last choice into a tracked set (phase's
     ``ChooseObjectsIntoTrackedSet``) before ``node`` in the ability, whose set
     a ``TrackedSet`` target of ``node`` names ("Destroy up to one Equipment
-    attached to that creature" — Light of Judgment), or ``None``."""
+    attached to that creature" — Light of Judgment), or that each player makes
+    ("each player chooses up to one permanent with mana value 3 or greater from
+    among permanents your opponents control. Exile those permanents." — The Legend of
+    Yangchen: read at the one you choose), or ``None``."""
     chosen = None
     for cnode in unit.effects:
         if cnode.node is node:
             return chosen
-        if tag_of(cnode.node) == "ChooseObjectsIntoTrackedSet":
+        each_chooses = (
+            tag_of(cnode.node) == "ChooseFromZone"
+            and getattr(cnode.node, "zone", None) == "Battlefield"
+            and getattr(getattr(cnode.node, "chooser", None), "key", None) == "Each"
+        )
+        if each_chooses or tag_of(cnode.node) == "ChooseObjectsIntoTrackedSet":
             filt = getattr(cnode.node, "filter", None)
             chosen = filt if tag_of(filt) in _FILTERS else None
     return None
@@ -4756,13 +4765,6 @@ def _recovered_link(
     # (their decision: the record's, ``terms``)
     picked = picked_by_an_opponent(unit, cnode)
     swept = mass and not edict and not picked
-    # "and each other creature with the same name as that creature" (Homing
-    # Lightning): a rider on the one creature it targets, as phase's typed
-    # ``SameNameAsParentTarget`` is (``reads.sweep_rider``), and read as the
-    # typed form's link is: narrowed to the creatures with that name (CR
-    # 201.2a), and of the amount its clause states (``_recovered_amount``:
-    # Homing Lightning's 4), so its number is the typed form's (Bile Blight)
-    same_name = swept and SAME_NAME_AS_TARGET in reading
     return _death_link(
         tree,
         route,
@@ -4778,9 +4780,6 @@ def _recovered_link(
         # not "each creature that player controls" beside it (Bonfire of the
         # Damned: the player or planeswalker is the target)
         targeted=TARGET_OBJECT in reading and not mass,
-        rider=RIDER_SAME_NAME if same_name else "",
-        narrowed=(SAME_NAME_PREDICATE,) if same_name else (),
-        amount=_recovered_amount(cnode) if same_name and route == "damage" else None,
         **_record_facts(found, read, share=share),
         # "each creature that player … controls" after a target player
         # (Angrath, Minotaur Pirate's +2): one player's
@@ -5713,11 +5712,10 @@ def _cast_bar(
     """:attr:`DeathLink.bar` of the return ``node``. The card's own static ("your
     opponents can't cast blue creature spells": ``CantBeCast`` on ``Opponents``
     whose filter names the types and properties the return takes) bars it while
-    the card is out. A clause phase leaves ``Unimplemented`` right after the
-    return and lasting ``UntilNextTurnOf`` you ("That creature's owner can't cast
-    spells with the same name ... until your next turn") bars it for one round; phase
-    parks what it says, so nothing reads it (the retirement canary in
-    ``test_links_bounce_away.py``)."""
+    the card is out. A ban on casting spells of its name right after the return,
+    lasting ``UntilNextTurnOf`` you ("That creature's owner can't cast spells with
+    the same name ... until your next turn" — Reflector Mage), bars it for one
+    round (typed since phase v0.148.0, parked before)."""
     if unit is None:
         return ""
     taken = getattr(node, "target", None)
@@ -5739,12 +5737,26 @@ def _cast_bar(
         after = getattr(definition, "sub_ability", None)
         lasts = getattr(after, "duration", None)
         if (
-            tag_of(getattr(after, "effect", None)) == UNPARSED
+            _bars_its_name(getattr(after, "effect", None))
             and isinstance(lasts, MirrorVariant)
             and lasts.key == "UntilNextTurnOf"
         ):
             return BAR_NEXT_TURN
     return ""
+
+
+def _bars_its_name(effect: object) -> bool:
+    """Whether an instruction keeps the owner of what was just returned from casting
+    spells of its name."""
+    ban = getattr(effect, "restriction", None)
+    activity = getattr(ban, "activity", None)
+    return (
+        tag_of(effect) == "AddRestriction"
+        and tag_of(ban) == "ProhibitActivity"
+        and tag_of(activity) == "CastSpells"
+        and "SameNameAsParentTarget"
+        in filter_predicates(getattr(activity, "spell_filter", None))
+    )
 
 
 #: ``DeathLink.back`` of what a Saga exiles and a later chapter of it returns.

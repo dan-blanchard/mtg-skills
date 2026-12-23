@@ -1860,6 +1860,13 @@ def _done_part(cond: object) -> tuple[Relation, object] | None:
     if _guessed(cond):
         return None
     tag = tag_of(cond)
+    if (
+        tag == "ScopedPlayerMatches"
+        and tag_of(done := getattr(cond, "filter", None)) == "PerformedActionThisWay"
+        and tag_of(getattr(done, "relation", None)) == "Controller"
+    ):
+        # "If you search your library this way" (Unlucky Cabbage Merchant)
+        return "did", cond
     if tag in r.DONE_CONDITIONS:
         return ("when_did" if tag == "WhenYouDo" else "did"), cond
     if tag == "Not" and tag_of(getattr(cond, "condition", None)) in r.DONE_CONDITIONS:
@@ -1881,16 +1888,6 @@ def _done_part(cond: object) -> tuple[Relation, object] | None:
     return None
 
 
-def change_name(change: object) -> str:
-    """The name a kind of continuous change has in the tables of kinds
-    (``learned_lines.json``, ``effect_events.json``): phase's tag, and combat damage
-    assigned by toughness (CR 510.1a) by the one name the tables hold, whichever way
-    phase writes it (``reads.damage_from_toughness``)."""
-    if r.damage_from_toughness(change):
-        return "AssignDamageFromToughness"
-    return tag_of(change) or ""
-
-
 def _made_nothing(cond: object) -> bool:
     """Whether a condition asks that no token was made just before it."""
     counted = getattr(getattr(cond, "lhs", None), "qty", None)
@@ -1910,8 +1907,34 @@ def _is_mode_as_entered(cond: object) -> bool:
     return any(tag_of(leaf) in MODE_AS_ENTERED for leaf in condition_leaves(cond))
 
 
+def _cast_for_another_price(node: object) -> bool:
+    """Whether an instruction offers a cast as it resolves for a price of its own
+    ("You may cast that card by paying an amount of {E} equal to its mana value
+    rather than paying its mana cost" — Amped Raptor): its player's option, which
+    phase v0.148.0 writes with no ``optional`` (CR 118.9)."""
+    return (
+        tag_of(node) == "CastFromZone"
+        and getattr(node, "driver", None) == "DuringResolution"
+        and r.present(getattr(node, "alt_ability_cost", MISSING))
+    )
+
+
 def _is_not_terms(cond: object) -> bool:
-    return tag_of(cond) in NOT_TERMS_CONDITIONS
+    return tag_of(cond) in NOT_TERMS_CONDITIONS or _asks_only_for_some(cond)
+
+
+def _asks_only_for_some(cond: object) -> bool:
+    """Whether a condition asks no more than that the amount its instruction counts is
+    not none: "When damage is prevented this way, (it) deals that much damage" (New
+    Way Forward, Deflecting Palm: phase v0.148.0 writes ``EventContextAmount`` above
+    0). At none the instruction does nothing with or without it."""
+    asked = getattr(getattr(cond, "lhs", None), "qty", None)
+    least = getattr(getattr(cond, "rhs", None), "value", None)
+    return (
+        tag_of(cond) in ("QuantityCheck", "QuantityComparison")
+        and tag_of(asked) == "EventContextAmount"
+        and (getattr(cond, "comparator", None), least) == ("GT", 0)
+    )
 
 
 def trigger_event(cond: object) -> bool:
@@ -2537,6 +2560,9 @@ def _player_slot(node: object) -> object:
     "target opponent"), else its ``player`` (a dig's, a search's), else
     ``None`` (the clause's actor)."""
     target = getattr(node, "target", None)
+    if tag_of(node) == "Mana":
+        # "they add {C}": the recipient its target slot names
+        target = getattr(target, "recipient", None)
     if isinstance(target, TypedMirrorNode) and not _names_an_object(target):
         return target
     player = getattr(node, "player", None)
@@ -3475,8 +3501,10 @@ class _Builder:
             decides.extend(kw_decides)
             gives_up.extend(kw_gives)
         if wrapper is not None:
-            if getattr(wrapper, "optional", None) is True or isinstance(
-                getattr(wrapper, "optional_for", None), str
+            if (
+                getattr(wrapper, "optional", None) is True
+                or isinstance(getattr(wrapper, "optional_for", None), str)
+                or _cast_for_another_price(node)
             ):
                 decides.append(self._option_decider(ctx, wrapper))
             tax = getattr(wrapper, "unless_pay", None)
