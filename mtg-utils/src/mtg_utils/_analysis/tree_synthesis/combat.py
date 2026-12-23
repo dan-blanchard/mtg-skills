@@ -42,6 +42,7 @@ from mtg_utils._card_ir.crosswalk import (
     memo_on,
     mod_keyword_name,
     node_duration,
+    only_gives_itself_up,
     picked_by_caster,
     pump_is_negative,
     quantity_referent,
@@ -180,6 +181,8 @@ def _pays_nothing(unit: AbilityUnit) -> bool:
     (``crosswalk.reads.drawback_outcome_node_ids``, the outcomes the effect walk
     leaves out) and no effect beside it but the delayed trigger and the flip
     that frame it."""
+    if only_gives_itself_up(unit):
+        return True
     if not drawback_outcome_node_ids(unit.node):
         return False
     return all(tag_of(c.node) in _FRAMING_EFFECT_TAGS for c in unit.effects)

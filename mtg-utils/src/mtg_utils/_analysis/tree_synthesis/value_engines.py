@@ -1333,8 +1333,16 @@ def _theft_dig_effect(unit: AbilityUnit) -> ConceptNode | None:
     # none of them, and was Grand Larceny's theft upgrade under Gonti
     # (2026-11-02). A clause phase left unparsed may hold the permission
     # (Wand of Wonder), so it keeps the card.
+    # A card found there and put onto the battlefield under your control is
+    # stolen as surely (The Borg Queen).
     permitted = any(
-        tag_of(n) in _PLAY_PERMISSION_TAGS for n in iter_typed_nodes(unit.node)
+        tag_of(n) in _PLAY_PERMISSION_TAGS
+        or (
+            tag_of(n) == "ChangeZone"
+            and getattr(n, "destination", None) == "Battlefield"
+            and getattr(n, "enters_under", None) == "You"
+        )
+        for n in iter_typed_nodes(unit.node)
     )
     return _opponent_dig(unit) if permitted else None
 

@@ -1819,7 +1819,9 @@ def _commander_matters(tree: ConceptTree) -> list[Signal]:
     CommanderManaValue / commander-cast trigger tail stays LOGGED, unported.
     Scope "you".
     """
-    if any(has_filter_property(u.node, "IsCommander") for u in tree.units):
+    if any(
+        has_filter_property(u.node, "IsCommander", negated=False) for u in tree.units
+    ):
         return [Signal("commander_matters", "you", "", "", tree.name, "high")]
     return []
 
@@ -2137,9 +2139,14 @@ def _opp_top_peek(tree: ConceptTree) -> list[Signal]:
             ):
                 return peek
         for c in unit.effects:
-            if tag_of(c.node) != "Dig":
+            # "Look at the top five cards of target player's library. Put any number
+            # of them on the bottom … and the rest on top" (Ransack): one node
+            holder = {"Dig": "player", "ArrangeLibraryTop": "holder"}.get(
+                tag_of(c.node) or ""
+            )
+            if holder is None:
                 continue
-            player = getattr(c.node, "player", None)
+            player = getattr(c.node, holder, None)
             ptag = tag_of(player)
             if ptag in _PEEK_PLAYER_TAGS or (
                 ptag == "Typed" and filter_controller(player) == "Opponent"

@@ -111,6 +111,7 @@ EFFECT_CONCEPTS: dict[str, str] = {
     # "any"/"opponents", never you/each — CR 701.9), so neither over-fires.
     "DiscardCard": "discard",
     "Token": "make_token",
+    "EachPlayerCopyChosen": "copy_token",  # Benthic Anomaly's copy of a chosen one
     "CopySpell": "copy_spell",
     "WinTheGame": "win_game",
     "LoseTheGame": "lose_game",
@@ -1394,6 +1395,11 @@ def _additional_cost_leaves(ac: TypedMirrorNode) -> Iterator[TypedMirrorNode]:
     data = getattr(ac, "data", MISSING)
     if isinstance(data, MirrorVariant):  # the untagged holder
         data = data.inner
+    elif isinstance(data, TypedMirrorNode) and tag_of(data) is None:
+        # the same holder saying one thing more: ``repeatable`` (Reiterating Bolt),
+        # ``printed_additional_cost_ordinal`` (Territorial Strike, since v0.148.0)
+        held = [getattr(data, f, MISSING) for f in ("cost", "costs")]
+        data = next((h for h in held if h is not MISSING), MISSING)
     for item in data if isinstance(data, list) else (data,):
         cost = item.inner if isinstance(item, MirrorVariant) else item
         for leaf in iter_cost_leaves(cost):

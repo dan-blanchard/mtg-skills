@@ -121,6 +121,7 @@ from mtg_utils._card_ir.crosswalk import (
     trigger_subject_scope,
     unit_copied_ability_kind,
     walk_effect_chain,
+    watches_its_own_put,
     watches_itself,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -1069,7 +1070,7 @@ def _death_matters(tree: ConceptTree) -> list[Signal]:
     for unit in tree.units:
         if any(_grants_death_payoff(g) for g in iter_granted_triggers(unit)):
             out.append(Signal("death_matters", "you", "", "", tree.name, "high"))
-        if unit.trigger_event != "dies":
+        if unit.trigger_event != "dies" or watches_its_own_put(unit.node):
             continue
         # CR 700.4: "dies" is put into a graveyard FROM THE BATTLEFIELD. A
         # "put into a graveyard from anywhere" trigger (origin unset — Planar Void,

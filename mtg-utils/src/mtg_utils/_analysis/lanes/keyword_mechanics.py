@@ -5,6 +5,7 @@ lanes, opponent discard, and cost reduction (split from crosswalk_signals.py).""
 from __future__ import annotations
 
 import re
+from itertools import chain
 
 from mtg_utils._analysis.lanes._shared import (
     _CAST_FROM_EXILE_PERMS,
@@ -72,10 +73,12 @@ from mtg_utils._card_ir.crosswalk import (
     iter_condition_sites,
     iter_cost_leaves,
     iter_delayed_trigger_condition_defs,
+    iter_nested_granted_effect_concepts,
     iter_static_defs,
     iter_typed_nodes,
     iter_unit_trigger_defs,
     ki_counter_kind_refs,
+    list_field,
     mana_restricted_to_multicolored,
     manifests_for_you,
     modify_cost_mode,
@@ -149,7 +152,12 @@ def _ring(tree: ConceptTree) -> list[Signal]:
     Both scope "you".
     """
     out: list[Signal] = []
-    out += _whole_card_maker(tree, "ring_tempt", "ring_tempters", "you")
+    # "It becomes a Halfling Rogue with '… Otherwise, the Ring tempts you'"
+    # (Frodo, Sauron's Bane): an ability the card gives counts as its own.
+    for unit in tree.units:
+        for c in chain(unit.effects, iter_nested_granted_effect_concepts(unit.node)):
+            if c.concept == "ring_tempt" and not out:
+                out.append(Signal("ring_tempters", "you", "", c.raw, tree.name, "high"))
     matters = (
         bool(condition_tags(tree) & _RING_CONDITIONS)
         or any(unit.trigger_event == "ringtemptsyou" for unit in tree.units)
@@ -655,6 +663,10 @@ def _cast_from_exile(tree: ConceptTree) -> list[Signal]:
         out.append(Signal("cast_from_exile", "you", "paradox", "", tree.name, "high"))
     if grant is not None:
         sources = set().union(*(_cast_from_exile_unit_sources(u) for u in tree.units))
+        if getattr(getattr(grant.node, "target", None), "caused_by", None) == "Exiled":
+            # "You may play the exiled card this turn" (Florian, Voldaren Scion),
+            # the step that exiles it parked
+            sources = sources or {"other"}
         if sources:
             subject = "impulse" if sources == {"top"} else ""
             out.append(
@@ -892,6 +904,13 @@ def _counter_kind_lanes(tree: ConceptTree) -> list[Signal]:
         key = _PLACE_COUNTER_MAKER_KINDS.get(counter_kind(c.node).upper())
         if key:
             fire(key, "you", c.raw)
+    # "You may put one of them onto the battlefield with a shield counter on it"
+    # (Elspeth Resplendent): a look's own put.
+    for c in (c for unit in tree.units for c in unit.effects):
+        if tag_of(c.node) == "Dig":
+            for kind, *_n in list_field(c.node, "enter_with_counters"):
+                if key := _PLACE_COUNTER_MAKER_KINDS.get(str(kind).upper()):
+                    fire(key, "you", c.raw)
     for c in tree.iter_concepts():
         if c.role == "cost":
             continue
@@ -1100,9 +1119,11 @@ def _modified_matters(tree: ConceptTree) -> list[Signal]:
     """modified_matters — a payoff of your modified creatures (CR 700.9), read by
     :func:`~mtg_utils._card_ir.crosswalk.reads.references_modified`. Scope ``you``.
     """
-    for unit in tree.units:
-        if references_modified(unit):
-            return [Signal("modified_matters", "you", "", "", tree.name, "high")]
+    if any(references_modified(unit) for unit in tree.units) or (
+        # "Enchant modified creature" (Lion Umbra)
+        "Modified" in filter_predicates(tree.card_enchant_filter)
+    ):
+        return [Signal("modified_matters", "you", "", "", tree.name, "high")]
     return []
 
 

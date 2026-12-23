@@ -1645,6 +1645,7 @@ def _damage_target_reaches(
     if tt in _CHOSEN_PLAYER_TARGETS or tt in (
         "ScopedPlayer",
         "ParentTargetController",
+        "ParentTargetOwner",
         "EventTargetController",
         "DefendingPlayer",
     ):
@@ -1910,6 +1911,8 @@ def trigger_def_event(trig: TypedMirrorNode) -> str:
     the overloaded ``ChangesZone`` mode — never oracle text.
     """
     mode = getattr(trig, "mode", None)
+    if isinstance(mode, MirrorVariant) and mode.key == "Explored":
+        mode = mode.key  # what was revealed rides it (Nicanzil, Current Conductor)
     mode = mode if isinstance(mode, str) else tag_of(mode) or "other"
     # ``ChangesZoneAll`` is the mass form of the same watcher ("whenever one
     # or more … are put into …" — The Gitrog Monster's land watcher);
@@ -2197,7 +2200,7 @@ def filter_keywords(filt: object) -> tuple[str, ...]:
     t = tag_of(filt)
     if t == "Typed":
         for prop in getattr(filt, "properties", ()) or ():
-            if tag_of(prop) == "WithKeyword":
+            if tag_of(prop) in ("WithKeyword", "HasKeywordKind"):
                 v = getattr(prop, "value", None)
                 if isinstance(v, str):
                     out.append(v)
@@ -2284,7 +2287,9 @@ def filter_controller(filt: object, unit: AbilityUnit | None = None) -> str | No
         fc = unit.correction(filt, "controller") if unit is not None else None
         c = fc.value if fc is not None else getattr(filt, "controller", None)
         if isinstance(c, MirrorVariant):
-            return c.key
+            # the player an earlier step targeted ("Tap all untapped permanents of
+            # the chosen type target player controls" — Turnabout)
+            return "TargetPlayer" if c.key == "DeclaredPlayer" else c.key
         return c if isinstance(c, str) else None
     if t in ("Or", "And"):
         for sub in getattr(filt, "filters", ()) or ():
@@ -2987,7 +2992,7 @@ def recipient_tag(node: TypedMirrorNode) -> str | None:
     return None
 
 
-def _typed_player_recipient(node: TypedMirrorNode) -> str | None:
+def typed_player_recipient(node: TypedMirrorNode) -> str | None:
     """The controller tag of an effect's first present recipient when that
     recipient is a ``Typed`` filter naming no types — phase's shape for "target
     opponent" / "target player" written as a filter rather than a player tag
@@ -3002,6 +3007,8 @@ def _typed_player_recipient(node: TypedMirrorNode) -> str | None:
         if getattr(sub, "type_filters", None) or getattr(sub, "properties", None):
             return None
         ctrl = getattr(sub, "controller", None)
+        if isinstance(ctrl, MirrorVariant):
+            return ctrl.key
         return str(ctrl) if ctrl is not None else None
     return None
 
@@ -5179,6 +5186,24 @@ _OBJECT_ANSWER_TAGS: frozenset[str] = frozenset(
 )
 
 
+def only_gives_itself_up(unit: AbilityUnit) -> bool:
+    """Whether a trigger on what players do does nothing but give its own card up
+    ("When you attack enchanted opponent …, sacrifice this Aura" — Tenuous Truce;
+    "When the chosen player is attacked …, abandon this scheme" — Imprison This
+    Insolent Wretch): a price on the event, never a payoff of it. One that
+    watches an object (``valid_card``: Phantasmal Bear) is each lane's own call."""
+    if _present(getattr(unit.node, "valid_card", MISSING)):
+        return False
+    done = [c.node for c in unit.effects]
+    return bool(done) and all(
+        tag_of(n) == "AbandonScheme"
+        or (
+            tag_of(n) == "Sacrifice" and tag_of(getattr(n, "target", None)) == "SelfRef"
+        )
+        for n in done
+    )
+
+
 def is_own_drawback(
     ability_like: object, flip: object = None, *, cast_by_you: bool = False
 ) -> bool:
@@ -5211,7 +5236,13 @@ def is_own_drawback(
     tag = tag_of(eff)
     target = getattr(eff, "target", None)
     if tag in _SELF_DRAWBACK_TAGS and tag_of(target) == "SelfRef":
-        return True
+        # "If you win the flip, sacrifice this artifact and draw three cards"
+        # (Sorcerer's Strongbox) buys the cards with itself.
+        then = getattr(getattr(ability_like, "sub_ability", None), "effect", None)
+        return not (
+            tag_of(then) == "Draw"
+            and tag_of(getattr(then, "target", None)) == "Controller"
+        )
     # "If you lose the flip, sacrifice that creature" (Goblin Kites): a player
     # sacrifices only a permanent they control (CR 701.21a), so the chosen
     # creature the outcome sacrifices with no player named is yours.
@@ -5445,6 +5476,13 @@ def filter_inzone_zones(filt: object) -> tuple[str, ...]:
         for sub in getattr(filt, "filters", ()) or ():
             out.extend(filter_inzone_zones(sub))
     return tuple(out)
+
+
+def watches_its_own_put(trig: object) -> bool:
+    """Whether a trigger watches only what its own card put onto the battlefield
+    ("When the creature put onto the battlefield with ~ dies" — Diabolic
+    Servitude; a linked ability, CR 607.2a), never creatures at large."""
+    return tag_of(getattr(trig, "condition", None)) == "PlacedByAbilitySource"
 
 
 def filter_named_zones(filt: object) -> tuple[str, ...]:
@@ -6556,7 +6594,9 @@ def is_opponent_cast_trigger_def(trig: object) -> bool:
     if trigger_def_event(trig) not in ("cast_spell", "spellcastorcopy"):
         return False
     vt = getattr(trig, "valid_target", None)
-    return tag_of(vt) in OPPONENT_ACTOR_TAGS or (
+    # "Whenever the chosen player casts a spell" (Sewer Nemesis): the card's own
+    # choice, an opponent as :data:`CHOSEN_PLAYER_SCOPE` reads it
+    return tag_of(vt) in OPPONENT_ACTOR_TAGS | {"SourceChosenPlayer"} or (
         tag_of(vt) == "Typed" and filter_controller(vt) == "Opponent"
     )
 
@@ -7349,11 +7389,29 @@ def is_each_other_player(ps: object) -> bool:
     )
 
 
+#: The ``player_scope`` forms that narrow a group of players by what they have or
+#: did, the group in ``relation`` ("each opponent with more than two cards in
+#: hand" — Kozilek, Compleated; "each player who discarded a card this way" —
+#: Mog, Moogle Warrior).
+_NARROWED_SCOPE_TAGS: frozenset[str] = frozenset(
+    {"PlayerAttribute", "PerformedActionThisWay"}
+)
+
+
 def player_scope_tag(ps: object) -> str | None:
     """The actor tag of a ``player_scope`` / ``player_filter`` value, "each other
     player" read as ``"Opponent"`` (:func:`is_each_other_player`): outside a
-    team game they are the same players (CR 102.2 for two players)."""
-    return "Opponent" if is_each_other_player(ps) else _player_scope_tag(ps)
+    team game they are the same players (CR 102.2 for two players). Players
+    narrowed by what they have or did (:data:`_NARROWED_SCOPE_TAGS`; "each
+    opponent dealt combat damage this game by …" — Gollum, Obsessed Stalker)
+    read as the group they are narrowed from."""
+    if is_each_other_player(ps):
+        return "Opponent"
+    tag = _player_scope_tag(ps)
+    if tag == "OpponentDealtDamage":
+        return "Opponent"
+    group = tag_of(getattr(ps, "relation", None)) if tag in _NARROWED_SCOPE_TAGS else ""
+    return group or tag
 
 
 #: "You and that player each …": a ``player_scope`` naming you and one other
@@ -7419,7 +7477,7 @@ def _owner_scope_tag(ps: object, root: object) -> str | None:
         # the players who chose a vote's outcome, outside friend-or-foe (whose
         # side the owner walk reads off its label).
         return CHOSEN_PLAYER_SCOPE
-    return "Opponent" if _is_others(ps, root) else tag
+    return "Opponent" if _is_others(ps, root) else player_scope_tag(ps)
 
 
 def _is_others(ps: object, root: object) -> bool:
@@ -9458,7 +9516,7 @@ def effect_player_reach(root: object, effect_node: TypedMirrorNode) -> str | Non
         return "target"
     if rt == "ScopedPlayer":
         return "scoped"
-    if rt == "Typed" and _typed_player_recipient(effect_node) in OPPONENT_ACTOR_TAGS:
+    if rt == "Typed" and typed_player_recipient(effect_node) in OPPONENT_ACTOR_TAGS:
         # "target opponent draws a card" (Ms. Bumbleflower): phase writes the
         # player as a typeless ``Typed`` filter controlled by an opponent — a
         # player the caster chooses, like a ``Player`` recipient.
@@ -9555,7 +9613,7 @@ def targets_one_opponent(root: object, effect_node: TypedMirrorNode) -> bool:
       also says "each opponent". ``test_target_opponent_may_canary`` fails once
       phase types the target.
     """
-    if _typed_player_recipient(effect_node) in OPPONENT_ACTOR_TAGS:
+    if typed_player_recipient(effect_node) in OPPONENT_ACTOR_TAGS:
         return True
     if effect_owner_player_scope(root, effect_node) != "Opponent":
         return False
@@ -9599,16 +9657,26 @@ def filter_non_types(filt: object) -> tuple[str, ...]:
     return tuple(out)
 
 
-def has_filter_property(root: object, tag: str, value: str | None = None) -> bool:
+def has_filter_property(
+    root: object, tag: str, value: str | None = None, *, negated: bool = True
+) -> bool:
     """Whether ANY typed node under ``root`` carries the property ``tag``
     (optionally with ``value``) — the whole-card predicate scan behind the
     legends_matter / historic_matters build-arounds (``HasSupertype:
     Legendary`` — Reki; ``Historic`` — Jhoira). The property tags are unique
     to filter ``properties`` entries, so the deep scan is precise. CR 205.4d
     / 700.6.
-    """
+
+    ``negated=False`` leaves out a property a ``Not`` denies ("each noncommander
+    creature" names no commander)."""
+    left_out = {
+        id(m)
+        for n in _iter_typed_nodes(root)
+        if not negated and tag_of(n) == "Not"
+        for m in _iter_typed_nodes(getattr(n, "prop", None))
+    }
     for n in _iter_typed_nodes(root):
-        if tag_of(n) != tag:
+        if tag_of(n) != tag or id(n) in left_out:
             continue
         if value is None or getattr(n, "value", None) == value:
             return True
@@ -9808,6 +9876,11 @@ def iter_condition_sites(root: object) -> Iterator[TypedMirrorNode]:
         cond = getattr(n, "condition", MISSING)
         if isinstance(cond, TypedMirrorNode):
             yield cond
+        # "During any turn you attacked with a Wolf or Werewolf, you may cast that
+        # card" (Rahilda, Wanted Cutthroat): when a permission lets you play
+        window = getattr(n, "play_window", None)
+        if isinstance(window, MirrorVariant) and window.key == "condition":
+            yield window.inner
         ars = getattr(n, "activation_restrictions", MISSING)
         if _present(ars) and isinstance(ars, list):
             for ar in ars:
@@ -13577,6 +13650,8 @@ class ResourceEvent(NamedTuple):
 _RESOURCE_NODE_TAGS: dict[str, tuple[str, str]] = {
     "GainEnergy": ("energy", "makers"),
     "ExileWithEnergyCost": ("energy", "matters"),
+    # "Activate only if you've paid or lost four or more {E} this turn"
+    "EnergyPaidOrLostThisTurn": ("energy", "matters"),
     "VentureIntoDungeon": ("venture", "makers"),
     "TakeTheInitiative": ("venture", "makers"),
     "Foretold": ("foretell", "matters"),
@@ -13586,6 +13661,7 @@ _RESOURCE_NODE_TAGS: dict[str, tuple[str, str]] = {
 #: dungeon" (CR 309.7).
 _RESOURCE_TRIGGER_MODES: dict[str, tuple[str, str]] = {
     "DungeonCompleted": ("venture", "matters"),
+    "Foretell": ("foretell", "matters"),  # "Whenever you foretell a card"
 }
 #: The counter kinds a ``CounterPlayerAddedAll`` trigger ("whenever you get one
 #: or more {E}" — Territorial Gorger) watches that are a resource. Phase drops the
@@ -13652,6 +13728,12 @@ def _keyword_resource_events(tree: ConceptTree) -> tuple[ResourceEvent, ...]:
         if any(
             tag_of(leaf) == "PayEnergy"
             for leaf, _how in controller_paid_cost_leaves(unit)
+        ) or any(
+            # "cast that card by paying an amount of {E} equal to its mana value"
+            # (Amped Raptor)
+            tag_of(leaf) == "PayEnergy"
+            for n in unit.iter_typed()
+            for leaf in iter_cost_leaves(getattr(n, "alt_ability_cost", None))
         ):
             out.append(ResourceEvent("energy", "matters", unit))
         if _VENTURE_CONDITION_TAGS.intersection(
@@ -13792,6 +13874,8 @@ def triggering_player_side(unit: AbilityUnit) -> ControllerSide | None:
         getattr(unit.node, "valid_target", MISSING)
     ):
         return None
+    if tag_of(getattr(unit.node, "valid_target", None)) == "SourceChosenPlayer":
+        return "opponents"  # "the chosen player" (Sewer Nemesis)
     scope = trigger_scope(unit.node)
     return scope if scope in ("you", "opponents") else None
 
@@ -21644,7 +21728,9 @@ def _keyword_body_node(unit: AbilityUnit, n: TypedMirrorNode) -> set[str]:
     if tag == "ChooseCounterKind":
         domain = getattr(n, "domain", None)
         return {counter_keyword(k) for k in list_field(domain, "kinds")}
-    if tag in ("ChangeZone", "ChangeZoneAll"):
+    # "You may put a permanent card from among them onto the battlefield with an
+    # indestructible counter on it" (Wakanda Forever!): a look's own put.
+    if tag in ("ChangeZone", "ChangeZoneAll", "Dig"):
         if getattr(n, "destination", None) != "Battlefield":
             return set()
         return {

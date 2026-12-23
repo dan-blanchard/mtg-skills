@@ -69,6 +69,7 @@ from mtg_utils._card_ir.crosswalk import (
     mod_keyword_name,
     modify_cost_mode,
     names_subtype_payoff,
+    only_gives_itself_up,
     parked_targeting_payoffs,
     protective_grant_recipients,
     protective_saves,
@@ -2083,7 +2084,7 @@ def _becomes_target_lanes(tree: ConceptTree) -> list[Signal]:
             continue
         sources.add(targeting_trigger_source(unit.node) or "")
         owner = _sweep_watched_owner_scope(unit.node)
-        if owner in ("you", "any"):
+        if owner in ("you", "any") and not only_gives_itself_up(unit):
             if _sweep_source_is_opp(unit.node) or src_opp_residue:
                 add("target_redirect", "you")
             else:

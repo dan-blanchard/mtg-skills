@@ -34,6 +34,7 @@ from mtg_utils._analysis.text_reads import (
 from mtg_utils._card_ir.crosswalk import (
     ANY_PLAYER_SCOPE,
     EFFECT_CONCEPTS,
+    YOU_AND_OPPONENT_SCOPE,
     AbilityUnit,
     ConceptNode,
     ConceptTree,
@@ -254,6 +255,22 @@ def _graveyard_makers(tree: ConceptTree) -> list[Signal]:
         )
         if gy_direct or gy_recovered:
             fire(_gy_scope(c.scope), c.raw)
+    # "An opponent chooses one of them. Put that card into your graveyard and the
+    # rest into your hand" (Murmurs from Beyond, Intuition): what a choice among
+    # your own library's cards leaves for your graveyard.
+    for unit in tree.units:
+        if not any(
+            tag_of(c.node) == "ChooseFromZone"
+            and getattr(c.node, "zone_owner", None) == "Controller"
+            for c in unit.effects
+        ):
+            continue
+        for c in unit.effect_concepts("change_zone"):
+            if (
+                change_zone_dirs(c.node) == (None, "Graveyard")
+                and tag_of(getattr(c.node, "target", None)) == "Any"
+            ):
+                fire("you", c.raw)
     # PILE-TO-GRAVEYARD maker (task #84): phase v0.23.0 restructured the
     # Fact or Fiction family ("reveal the top five…, an opponent separates
     # …, put one pile into your hand and the other into your graveyard" —
@@ -1869,6 +1886,8 @@ def _lifeloss_makers(tree: ConceptTree) -> list[Signal]:
         scope, _used_text = _lifeloss_scope(unit, node, tree, text_skip)
         text_skip += 1
         fire(scope, raw)
+        if effect_owner_player_scope(unit.node, node) == YOU_AND_OPPONENT_SCOPE:
+            fire("you", raw)  # "You each lose life" (Keen Duelist)
 
     for unit in tree.units:
         bled_ids = _token_attach_opponent_bleed_ids(unit)

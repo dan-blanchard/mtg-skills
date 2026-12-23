@@ -73,6 +73,7 @@ from mtg_utils._card_ir.crosswalk import (
     ref_count_filter,
     replacement_added_token_subtypes,
     replacement_event_tag,
+    replacement_qty_mod,
     replacement_token_owner_scope,
     replacement_token_types,
     requires_condition_inner,
@@ -215,6 +216,16 @@ def _minus_counters_matter(tree: ConceptTree) -> list[Signal]:
             granted_keyword_names(unit.node) & _MINUS_COUNTER_KEYWORDS
         ):
             return [Signal("minus_counters_matter", "you", "", "", tree.name, "high")]
+    # "All damage is dealt as though its source had wither" (Everlasting Torment):
+    # every player's damage to creatures is -1/-1 counters (CR 702.80a).
+    for sdef in (s for unit in tree.units for s in unit.static_defs()):
+        mode = getattr(sdef, "mode", None)
+        if (
+            isinstance(mode, MirrorVariant)
+            and mode.key == "DamageAsThoughSourceHad"
+            and getattr(mode.inner, "inner", None) == "Wither"
+        ):
+            return [Signal("minus_counters_matter", "each", "", "", tree.name, "high")]
     if _MINUS_COUNTER_KEPT_RX.search(_kept(tree)):
         return [Signal("minus_counters_matter", "you", "", "", tree.name, "high")]
     return []
@@ -351,7 +362,10 @@ def _free_cast(tree: ConceptTree) -> list[Signal]:
         # the shared effect walk reads into ``unit.effects``.
         has_cast_from_zone = any(tag_of(c.node) == "CastFromZone" for c in unit.effects)
         has_owner_recipient = any(
-            recipient_tag(c.node) == "ParentTargetOwner" for c in unit.effects
+            recipient_tag(c.node) == "ParentTargetOwner"
+            # not what a cast costs the card's owner (Kefka, Dancing Mad)
+            and c.concept != "lose_life"
+            for c in unit.effects
         )
         if has_cast_from_zone and has_owner_recipient:
             override = _target_owner_beneficiary_scope(unit)
@@ -1580,8 +1594,15 @@ def _mill_opponents(tree: ConceptTree) -> list[Signal]:
     keyword lookup above can't tell this from a
     self-mill; the opponents' graveyard avenues read this scope. A mill phase
     parks as a residue (Sanity Grinding's "target opponent mills") keeps its
-    recovered reading: an opponent scope or a targeted player."""
+    recovered reading: an opponent scope or a targeted player. A replacement that
+    raises an opponent's mill (Bruvac the Grandiloquent) mills them too."""
     for unit in tree.units:
+        if (
+            getattr(unit.node, "event", None) == "Mill"
+            and replacement_qty_mod(unit.node) is not None
+            and getattr(unit.node, "valid_player", None) == "Opponent"
+        ):
+            return [Signal("mill_makers", "opponents", "", "", tree.name, "high")]
         granted = (
             c
             for c in iter_nested_granted_effect_concepts(unit.node)

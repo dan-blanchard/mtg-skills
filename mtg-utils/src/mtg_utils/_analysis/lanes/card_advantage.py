@@ -76,6 +76,7 @@ from mtg_utils._card_ir.crosswalk import (
     iter_typed_nodes,
     keyword_resource_events,
     lets_you_play_exiled,
+    list_field,
     milled_set,
     mod_keyword_name,
     modal_mode_description,
@@ -3139,7 +3140,17 @@ def _exile_matters(tree: ConceptTree) -> list[Signal]:
             for fld in ("amount", "count", "value"):
                 sub = getattr(c.node, fld, None)
                 if sub is not None and any(
-                    tag_of(n) == "ZoneCardCount" and getattr(n, "zone", None) == "Exile"
+                    (
+                        tag_of(n) == "ZoneCardCount"
+                        and getattr(n, "zone", None) == "Exile"
+                    )
+                    # "the number of creature cards exiled with this creature"
+                    # (Creeping Inn); with no type named it is the "that many" of
+                    # an instruction's own cards (Scroll Rack)
+                    or (
+                        tag_of(n) == "CardsExiledBySource"
+                        and list_field(n, "card_types")
+                    )
                     for n in iter_typed_nodes(sub)
                 ):
                     return [

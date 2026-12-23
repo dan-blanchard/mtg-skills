@@ -124,6 +124,7 @@ from mtg_utils._card_ir.crosswalk import (
     trigger_def_event,
     trigger_subject_scope,
     unit_keyword_grants,
+    watches_its_own_put,
     watches_itself,
     zone_change_count_reads,
 )
@@ -835,7 +836,7 @@ def _ltb_matters(tree: ConceptTree) -> list[Signal]:
         if unit.origin != "trigger":
             continue
         vc = getattr(unit.node, "valid_card", None)
-        if vc is None or tag_of(vc) == "AttachedTo":
+        if vc is None or tag_of(vc) == "AttachedTo" or watches_its_own_put(unit.node):
             continue
         origin, dest = change_zone_dirs(unit.node)
         is_ltb = unit.trigger_event == "leaves" or (

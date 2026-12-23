@@ -104,6 +104,7 @@ from mtg_utils._card_ir.crosswalk import (
     tag_of,
     team_boost_or_grant_sites,
     token_creator_side,
+    typed_player_recipient,
     watches_each_players_land_taps,
     zone_change_origins,
 )
@@ -471,7 +472,11 @@ def _group_mana(tree: ConceptTree) -> list[Signal]:
     """
     out: list[Signal] = []
     for c in tree.effect_concepts("ramp"):
-        if recipient_tag(c.node) in _GROUP_MANA_RECIPIENTS:
+        if (
+            recipient_tag(c.node) in _GROUP_MANA_RECIPIENTS
+            # "A player of your choice adds {C}" (Victory Chimes)
+            or typed_player_recipient(c.node) == "ChosenPlayer"
+        ):
             out.append(Signal("group_mana", "each", "", c.raw, tree.name, "high"))
             break
     if any(watches_each_players_land_taps(unit) for unit in tree.units):

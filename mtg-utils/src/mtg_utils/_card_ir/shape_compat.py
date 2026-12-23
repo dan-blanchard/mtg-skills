@@ -362,6 +362,9 @@ _FIXED_FORMS: tuple[tuple[dict, object], ...] = (
     ({"MayLookAtTopOfLibrary": {"library": "You"}}, "MayLookAtTopOfLibrary"),
     ({"Explored": {"revealed": None}}, "Explored"),
     ({"DefendingPlayer": {"reading": "AsDeclared"}}, "DefendingPlayer"),
+    # "that creature deals damage" (Thorin, Mountain-king): the dealer an earlier
+    # step named, which phase writes ``Target`` on every other card
+    ({"Referent": {"object": None}}, "Target"),
     ({"SpellProperty": "Noncreature"}, {"SpellType": "Noncreature"}),
     ({"SpellProperty": "Kicked"}, {"SpellType": "Kicked"}),
     (

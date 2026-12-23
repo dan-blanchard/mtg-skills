@@ -602,6 +602,19 @@ def _protective_grants(
 
 # ── Saves ───────────────────────────────────────────────────────────────────────
 
+
+def _chosen_into_the_set(unit: AbilityUnit) -> object | None:
+    """What an earlier step of ``unit`` chose for "those permanents": the filter of
+    its choice into the tracked set ("choose any number of permanents you control
+    that had a counter put on them this way. Those permanents phase out" — Ripples
+    of Potential), ``None`` when no step chooses."""
+    for n in iter_typed_nodes(unit.node):
+        if tag_of(n) == "ChooseObjectsIntoTrackedSet":
+            held = getattr(n, "filter", None)
+            return getattr(held, "filter", None) or held
+    return None
+
+
 #: The save effects (CR 701.19a regeneration, 702.26b phasing out, 615.1
 #: prevention) by their typed tag.
 _SAVE_TAGS: dict[str, str] = {
@@ -906,6 +919,8 @@ def protective_save_sites(
                 )
             kind = _SAVE_TAGS.get(tag_of(n) or "")
             target = getattr(n, "target", MISSING)
+            if kind == "phase_out" and tag_of(target) == "TrackedSet":
+                target = _chosen_into_the_set(unit) or target
             if kind is None or not _present(target):
                 continue
             if kind == "phase_out":

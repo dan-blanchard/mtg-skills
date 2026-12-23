@@ -32,6 +32,7 @@ from mtg_utils._card_ir.crosswalk import (
     counter_kind_any,
     distribute_counter_kind,
     filter_controller,
+    filter_controller_side,
     is_spell_card,
     keyword_counter_placements,
     memo_on,
@@ -177,7 +178,11 @@ def has_structural_counter_distribute(tree: ConceptTree) -> bool:
     for c in tree.effect_concepts("place_counter"):
         kind = counter_kind(c.node).upper()
         if tag_of(c.node) == "PutCounterAll" and kind == "P1P1":
-            return True
+            # "on each creature each opponent controls" (Aku Djinn) is a price
+            side = filter_controller_side(getattr(c.node, "target", None))
+            if side != "opponents":
+                return True
+            continue
         if distribute_counter_kind(c.node) == "P1P1":
             tgt = getattr(c.node, "target", None)
             if filter_controller(tgt) == "You":
