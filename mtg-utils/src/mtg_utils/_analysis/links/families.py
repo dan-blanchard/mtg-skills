@@ -3244,10 +3244,25 @@ def link_rows(
                         row["input"], row["once"] = QUICK, at_once.NARROWER_KIND
             if getattr(link, "alongside", False):
                 row["alongside"] = True
+            if _second_effect(link, card):
+                row["rider"] = True
             if fam.folds is not None and (held := fam.folds(link)):
                 row["folds"] = list(held)
             out.append((link, row))
     return out
+
+
+def _second_effect(link: object, card: dict) -> bool:
+    """Whether ``link`` reads a second one-turn effect under a condition of its own, beside
+    one with none: a pump's or a keyword's by the boost family, a shrink's by the removal
+    family, whose number it is."""
+    if isinstance(link, BoostLink):
+        if (link.power or 0) < 0 or (link.toughness or 0) < 0:
+            return False
+        return tr.one_turn(link) and tr.rider(link, card)
+    return (
+        isinstance(link, DeathLink) and link.verb in ("Pump", "PumpAll") and link.conditional
+    )
 
 
 #: A figure of a back face, and the part it names.

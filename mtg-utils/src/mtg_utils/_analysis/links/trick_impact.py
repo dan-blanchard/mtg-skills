@@ -171,6 +171,14 @@ CONDITIONAL = (
     "a conditional one-turn boost (an intervening if, an attack's target):"
     " its condition unread"
 )
+#: The word of the row (R2B.G2) that reads such a second effect beside the first.
+RIDER_ROW = "a second one-turn effect under a condition, beside the first"
+RIDER_ID = "R2B.G2"
+#: The two chosen zeros of such an effect: its spell's row pools every size and keyword
+#: (the run's cantrips), and haste for a creature that is out already (CR 702.10b).
+RIDER_POOLED = "a second effect its spell's pooled row already holds (M-T)"
+RIDER_HASTE = "haste beside a pump, for a creature that is out already: worth nothing"
+RIDER_MARK = "a second effect under a condition: what it adds, at the condition value"
 
 _SPELL = "spell"
 _ONE = "one"
@@ -383,7 +391,9 @@ def _fights(card: dict, face: str) -> bool:
     )
 
 
-def trick_row(link: BoostLink, card: dict, *, alone: bool = False) -> tuple[str, str]:
+def trick_row(
+    link: BoostLink, card: dict, *, alone: bool = False, met: bool = False
+) -> tuple[str, str]:
     """(the inputs row a one-turn link reads, ``""`` with the word where it
     reads none): the run's population rules on the link's face. A link the
     family words by kind before its duration (parked, a token's, a shrink of
@@ -391,7 +401,8 @@ def trick_row(link: BoostLink, card: dict, *, alone: bool = False) -> tuple[str,
     word. With ``alone`` (the quick pass), the rules on the link's own ability
     unit's links only: its other links and effects, its spell's other modes and
     units are left to their own readings, and a pump-all of your creatures with
-    no narrowing passes."""
+    no narrowing passes. With ``met``, a second effect under a condition is part of
+    the pump, as if its condition held (:func:`_rider_part`)."""
     kind = link_word(link)
     if kind != ONE_TURN_WORD:
         return "", kind
@@ -435,7 +446,8 @@ def trick_row(link: BoostLink, card: dict, *, alone: bool = False) -> tuple[str,
             PROTECTIVE_KEYWORDS & folded_keywords(lk) for lk in held
         )
         return "", PROTECTIVE_RIDER if rider else KEYWORD_ONLY
-    kws = frozenset(k for lk in held if not lk.conditional for k in folded_keywords(lk))
+    given = held if met else [lk for lk in held if not lk.conditional]
+    kws = frozenset(k for lk in given for k in folded_keywords(lk))
     if kws & PROTECTIVE_KEYWORDS:
         return "", PROTECTIVE_RIDER
     if kws == {"haste"}:
@@ -451,9 +463,7 @@ def trick_row(link: BoostLink, card: dict, *, alone: bool = False) -> tuple[str,
             pop["cantrip_family"]
         }
         return ("R3", "") if cantrip else ("", NOT_ALONE)
-    band = _band(
-        sum((lk.power or 0) + (lk.toughness or 0) for lk in held if not lk.conditional)
-    )
+    band = _band(sum((lk.power or 0) + (lk.toughness or 0) for lk in given))
     if not band:
         return "", NO_BAND
     read = trick_inputs()["read"]
@@ -504,16 +514,87 @@ def link_trick(link: BoostLink, card: dict, board: Board) -> Trick:
     """One one-turn link's :class:`Trick` on ``board``: 0 with its word where the
     run's population leaves it out (:func:`trick_row`), the pump part alone where a
     quick-pass row reads the word (:func:`_alone`)."""
-    got = _unit_trick(link, card, board)
-    if got.row and rider(link, card):
-        return Trick("", link.unit, link.ability, word=CONDITIONAL)
-    return got
+    if rider(link, card):
+        got = _rider_part(link, card, board)
+        return got or Trick("", link.unit, link.ability, word=_rider_word(link, card))
+    return _unit_trick(link, card, board)
 
 
-def _unit_trick(link: BoostLink, card: dict, board: Board) -> Trick:
-    row, word = trick_row(link, card)
+def _rider_word(link: BoostLink, card: dict) -> str:
+    """Why a second effect under a condition adds no figure: the two zeros chosen, else
+    :data:`CONDITIONAL`."""
+    if _haste_only(link):
+        return RIDER_HASTE
+    row, both = (trick_row(link, card, met=met)[0] for met in (False, True))
+    return RIDER_POOLED if row and row == both else CONDITIONAL
+
+
+def _haste_only(link: BoostLink) -> bool:
+    return folded_keywords(link) == {"haste"} and not (link.power or link.toughness)
+
+
+def _rider_share(
+    link: BoostLink, card: dict, board: Board, unread: float
+) -> float:
+    """How often the condition of a second effect holds: the counted chance on the
+    turns the card is cast (``boost_impact.rider_holds``), else ``unread``."""
+    there = bi.rider_holds(link, card, board)
+    if there is None:
+        return unread
+    read = cast("BoostLink", reading(_as_life(qp.lifted(link)), card, board))
+    casts = uses(_as_life(read), printed_value(card), board, stays_as(card))
+    every = sum(q for _t, q in casts)
+    return sum(q * there(t) for t, q in casts) / every if every else unread
+
+
+def _rider_part(link: BoostLink, card: dict, board: Board) -> Trick | None:
+    """What a second effect under a condition adds to the pump it rides on: the row of
+    the two together less the pump's own, never below 0, at the board's one condition
+    value (``data/quick_pass.json``, R2B.G2); ``None`` where one of the two has no
+    row."""
+    first = next(
+        (
+            lk
+            for lk in card_boost_links(card)
+            if lk.unit == link.unit
+            and one_turn(lk)
+            and not (lk.conditional or lk.parked)
+        ),
+        None,
+    )
+    if first is None or link.who != first.who or link.narrowed:
+        return None
+    held = _unit_trick(first, card, board, met=True)
+    plain = _unit_trick(first, card, board)
+    if not plain.row and _haste_only(first):
+        # haste alone is the arrival attack's: the P/T beside it reads its own row (as
+        # row B6b.6 reads a pump whose only keyword is haste)
+        band = _band((link.power or 0) + (link.toughness or 0))
+        if not band:
+            return None
+        held = _read(link, card, board, trick_inputs()["read"]["R1"][band])
+    elif not (held.row and plain.row) or held.row == plain.row:
+        return None
+    row = qp.row(RIDER_ID)
+    share = _rider_share(link, card, board, qp.factor(row))
+    part = replace(
+        held,
+        unit=link.unit,
+        ability=link.ability,
+        kills=max(held.kills - plain.kills, 0) * share,
+        kept=max(held.kept - plain.kept, 0) * share,
+        damage=max(held.damage - plain.damage, 0) * share,
+        marks=(*held.marks, RIDER_MARK),
+    )
+    return qp.marked(part, row)
+
+
+def _unit_trick(
+    link: BoostLink, card: dict, board: Board, *, met: bool = False
+) -> Trick:
+    row, word = trick_row(link, card, met=met)
     if not row:
-        got = _alone(link, card, board) if word in _ALONE else None
+        got = _alone(link, card, board, met=met) if word in _ALONE else None
         if got is None and word in _WIDE:
             got = _wide(link, card, board, word)
         if got is not None:
@@ -593,15 +674,17 @@ def _taken(card: dict) -> bool:
     return card.get(PART) is not None or picks_of(way)[0] == MODES
 
 
-def _alone(link: BoostLink, card: dict, board: Board) -> Trick | None:
+def _alone(
+    link: BoostLink, card: dict, board: Board, *, met: bool = False
+) -> Trick | None:
     """The quick pass's reading of a modal or chained spell's pump, a pump-all
     or a pump beside another effect: its pump part alone (:func:`trick_row` with
     ``alone``) times its mode share and, for a pump-all, the creatures it reaches
     that attack; ``None`` where the part alone is still outside the run."""
-    row, _word = trick_row(link, card, alone=True)
+    row, _word = trick_row(link, card, alone=True, met=met)
     if not row:
         return None
-    word = trick_row(link, card)[1]
+    word = trick_row(link, card, met=met)[1]
     # read for its own option (``card_reads.part_of``), the mode is the one each cast
     # takes: no share
     one_of = link.key_units > 1 and not _taken(card)
@@ -788,7 +871,9 @@ def tricks(card: dict, board: Board) -> Tricks:
 def _once_key(part: Trick) -> str:
     """What a part is counted once under: its ability (its links read the same
     cast), or for a mode read at its mode share its unit (each mode its share)."""
-    return part.unit if (MODE_SHARE, STATED) in part.inputs else part.ability
+    key = part.unit if (MODE_SHARE, STATED) in part.inputs else part.ability
+    # what a second effect under a condition adds is its own part, beside the first's
+    return f"{key}|{RIDER_MARK}" if RIDER_MARK in part.marks else key
 
 
 #: The words a reader may meet, the family's kind words a one-turn link keeps
@@ -801,6 +886,8 @@ ALL_WORDS: tuple[str, ...] = (
     PROTECTION_WORD,
     HASTE_WORD,
     bi.NARROWED_PICK,
+    RIDER_POOLED,
+    RIDER_HASTE,
 )
 
 __all__ = [

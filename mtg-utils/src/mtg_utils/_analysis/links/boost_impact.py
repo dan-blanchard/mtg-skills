@@ -134,6 +134,7 @@ from mtg_utils._analysis.links.boosts import (
     ATTACHED,
     BY_A_CARD,
     CAST_THIS_TURN,
+    SPENT_ON_IT,
     COUNTER,
     KICKED,
     MAX_SPEED,
@@ -2220,6 +2221,18 @@ def holding(link: BoostLink, card: dict, board: Board) -> When | None:
     if kind == CAST_THIS_TURN:
         casts = ci.own_cast_rates_input()["yours"]["own"]["instant_sorcery"]["mean"]
         return cast("When", lambda turn: min(casts[min(turn, len(casts)) - 1], 1))
+    if kind == SPENT_ON_IT:
+        # the share of your casts of a turn whose mana value is that high
+        rates = ci.own_cast_rates_input()["yours"]["own"]
+        if (high := rates.get(f"mv_ge{least}")) is None:
+            return None
+        some, every = high["mean"], rates["all"]["mean"]
+        return cast(
+            "When",
+            lambda turn: some[at] / every[at]
+            if every[at := min(turn, len(every)) - 1]
+            else 0,
+        )
     if kind == having.GAINED or kind.startswith(having.ENTERS):
         # an attack, and haste, ask it on your own turn alone
         mine = link.delivery == _ON_ATTACK or folded_keywords(link) == {bp.HASTE}
@@ -2245,6 +2258,18 @@ def holding(link: BoostLink, card: dict, board: Board) -> When | None:
 
     # whether a file answers is the kind's and the number's, on no turn in particular
     return None if at(1) is None else cast("When", at)
+
+
+def rider_holds(link: BoostLink, card: dict, board: Board) -> When | None:
+    """:func:`holding` for a second effect beside a first ("if that creature is an Ally,
+    it also gains flying"): a kind its TARGET must be is read as having one of it, as you
+    pick the target."""
+    if link.asks and link.asks[0].startswith(having.TARGET):
+        kind = link.asks[0].removeprefix(having.TARGET)
+        if having.CREATURE not in kind.split(_AND):
+            kind = f"{having.CREATURE}{_AND}{kind}"
+        link = replace(link, asks=(kind, *link.asks[1:]))
+    return holding(link, card, board)
 
 
 def on_its_turns(whole: Part, held: Part, row: str = HAVING_ROW) -> Part:

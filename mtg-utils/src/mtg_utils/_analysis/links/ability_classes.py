@@ -46,6 +46,7 @@ from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import trick_impact as tr
+from mtg_utils._analysis.links.opened import RIDER
 from mtg_utils._card_ir.crosswalk.reads import PARKED_UNLESS
 from mtg_utils._card_ir.parked_marks import (
     PRISMATIC_RIDER,
@@ -614,6 +615,8 @@ ZERO_ANSWERS = frozenset(
         bi.BESTOWED_NO_MORE,
         bi.HOST_REMOVED,
         tr.FIGHTS,
+        tr.RIDER_POOLED,
+        tr.RIDER_HASTE,
         bi.TOP_BAND,
         bi.REACH,
         bi.GRANTER_SPENT,
@@ -635,6 +638,8 @@ ZERO_ANSWERS = frozenset(
 QUICK_ZEROS = frozenset(
     {
         am.CAST_ON_A_SPELL,
+        tr.RIDER_POOLED,
+        tr.RIDER_HASTE,
         ci.OWN_RAISE_TARGET,
         pi.NO_SUCH_ANSWER,
         ab.KEEPS_ITS_SIZE,
@@ -2044,6 +2049,18 @@ def _with_energy(a: Ability) -> Ability:
     return a
 
 
+def _rider_read(word: str, links: list[dict]) -> bool:
+    """Whether a line opened for a second one-turn effect under a condition
+    (``opened.RIDER``) is read after all: a figure on every such effect of it (the row
+    R2B.G2)."""
+    riders = [lk for lk in links if lk.get("rider")]
+    return (
+        word == RIDER
+        and bool(riders)
+        and all(lk["state"] == "sized" or _zero_answer(lk) for lk in riders)
+    )
+
+
 def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     """One card's abilities, each classed: the first that applies of A (a link with a
     number), L (a link of a family with no number yet), B (a payoff wait with no link),
@@ -2073,7 +2090,8 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     ]
     whole: set[tuple[str, int]] = set()  # the units the body reads, whole
     for u in face_units:
-        if word := u.get("open"):
+        word = u.get("open")
+        if word and not _rider_read(word, placed[(u["face"], u["unit"])]):
             # a line read wrongly, whatever its links say; what stands on it (a mill)
             # is learned still
             links = placed[(u["face"], u["unit"])]

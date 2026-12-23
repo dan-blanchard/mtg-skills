@@ -1734,6 +1734,10 @@ def _kind_held(filt: object, *, anyones: bool = False) -> tuple[str, bool] | Non
     return (kind, "Another" in filter_predicates(filt)) if kind else None
 
 
+#: The kind of an ask "if N or more mana was spent to cast that spell".
+SPENT_ON_IT = "spent on the spell"
+
+
 def _turn_asks(cond: object) -> tuple[str, int, bool] | None:
     """:func:`asked`, and the two conditions on your turns that only a boost link's
     reading counts: you have max speed (CR 702.179e), you cast an instant or a
@@ -1755,6 +1759,27 @@ def _turn_asks(cond: object) -> tuple[str, int, bool] | None:
         and fixed_count(getattr(cond, "rhs", None)) == 1
     ):
         return (CAST_THIS_TURN, 1, False)
+    return _mana_spent_asks(cond, qty)
+
+
+def _mana_spent_asks(cond: object, qty: object) -> tuple[str, int, bool] | None:
+    """What a condition on the mana a spell was cast with asks: "if five or more mana
+    was spent to cast that spell" (:data:`SPENT_ON_IT`, the number) of the spell the
+    trigger watches, "if mana from a Treasure was spent to cast this spell" a permanent
+    of that kind; ``None`` for any other."""
+    if tag_of(qty) != "ManaSpentToCast":
+        return None
+    metric = getattr(qty, "metric", None)
+    least = getattr(getattr(cond, "rhs", None), "value", None)
+    how = getattr(cond, "comparator", "")
+    if tag_of(metric) == "Total" and str(getattr(qty, "scope", "")).endswith(
+        "TriggeringSpell"
+    ):
+        return (SPENT_ON_IT, least, False) if how == "GE" and least else None
+    if tag_of(metric) == "FromSource" and (how, least) == ("GT", 0):
+        kinds = filter_subtypes(getattr(metric, "source_filter", None))
+        if len(kinds) == 1:
+            return (f"Subtype:{next(iter(kinds))}", 1, False)
     return None
 
 

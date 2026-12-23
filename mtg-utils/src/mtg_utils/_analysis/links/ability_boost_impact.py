@@ -1091,9 +1091,38 @@ def link_ability_boost(
     got = _unit_boost(
         link, card, board, lifted=lifted, alone=alone, level=level, when=when
     )
-    if (got.value or got.life) and not lifted and tr.rider(link, card):
-        return bi.Part(ABILITY, link.unit, link.ability, word=CONDITIONAL)
+    if not lifted and level is None and when is None and tr.rider(link, card):
+        return _rider_part(link, card, board, alone=alone) or bi.Part(
+            ABILITY, link.unit, link.ability, word=CONDITIONAL
+        )
     return got
+
+
+#: "If this is the second time this ability has resolved this turn": far rarer than
+#: the one condition value, and no file counts it.
+_RARE = frozenset({"AbilityUseCountThisTurn"})
+
+
+def _rider_part(
+    link: BoostLink, card: dict, board: Board, *, alone: bool
+) -> bi.Part | None:
+    """What a second effect under a condition adds to the one it rides on ("if five or
+    more mana was spent, it also gains double strike"): the ability read with every
+    condition met less the ability without it, never below 0, on the turns the
+    condition holds where a file counts them (``boost_impact.rider_holds``), else at the
+    one condition value (``data/quick_pass.json``, R2B.G2); ``None`` where either has
+    no figure."""
+    there = bi.rider_holds(link, card, board)
+    first = next(lk for lk in _held(card, link) if not (lk.conditional or lk.parked))
+    held = _unit_boost(link, card, board, lifted=True, alone=alone, when=there)
+    plain = _unit_boost(first, card, board, alone=alone, when=there)
+    value, life = held.value - plain.value, held.life - plain.life
+    if link.condition in _RARE or not plain.value or (value <= 0 and life <= 0):
+        return None
+    row = qp.row(tr.RIDER_ID)
+    share = 1 if there is not None else qp.factor(row)
+    part = replace(held, value=max(value, 0) * share, life=max(life, 0) * share, asked=0)
+    return qp.marked(replace(part, marks=(*part.marks, tr.RIDER_MARK)), row)
 
 
 def _best_keyword(
@@ -1711,8 +1740,17 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
     parts = tuple(link_ability_boost(lk, card, board) for lk in links)
     once: dict[str, tuple[bi.Part, BoostLink]] = {}
     for p, lk in zip(parts, links, strict=True):
-        if (p.value or p.life) and lk.unit not in once:
+        if (
+            (p.value or p.life)
+            and lk.unit not in once
+            and tr.RIDER_MARK not in p.marks
+        ):
             once[lk.unit] = (p, lk)
+    for p in parts:
+        if tr.RIDER_MARK in p.marks and p.unit in once:
+            first, lk = once[p.unit]
+            both = replace(first, value=first.value + p.value, life=first.life + p.life)
+            once[p.unit] = (qp.marked(both, qp.row(tr.RIDER_ID)), lk)
     sized = _events_added([(p.value, lk) for p, lk in once.values()])
     return AbilityBoosts(
         yours=sum_by_ability(sized) if sized else 0.0,
