@@ -211,4 +211,5 @@ def test_nothing_reads_the_number():
         "_analysis/links/families.py",
         "_analysis/links/lock_impact.py",
         "_analysis/links/takes.py",
+        "_analysis/links/wants.py",
     ]

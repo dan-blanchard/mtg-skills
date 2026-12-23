@@ -431,4 +431,5 @@ def test_nothing_reads_the_number():
         "_analysis/links/token_bodies.py",
         "_analysis/links/token_body_impact.py",
         "_analysis/links/waits.py",
+        "_analysis/links/wants.py",
     ]

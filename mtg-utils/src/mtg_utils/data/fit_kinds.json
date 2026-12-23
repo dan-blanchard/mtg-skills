@@ -1,0 +1,644 @@
+{
+ "comment": "The fifteen kinds of pairing (ADR-0073's amendment 'the wants and the supplies'): a kind's wants and supplies as rows over links/wants.py's facts; a list a kind, a type or a name.",
+ "groups": {
+  "Outlaw": [
+   "Assassin",
+   "Mercenary",
+   "Pirate",
+   "Rogue",
+   "Warlock"
+  ],
+  "Party": [
+   "Cleric",
+   "Rogue",
+   "Warrior",
+   "Wizard"
+  ]
+ },
+ "kinds": [
+  {
+   "kind": "life gained",
+   "wants": [
+    {
+     "events": [
+      "life gained"
+     ]
+    }
+   ],
+   "supplies": [
+    {
+     "how": "does",
+     "things": [
+      "life"
+     ]
+    },
+    {
+     "how": "is",
+     "things": [
+      "Food"
+     ]
+    },
+    {
+     "how": "makes",
+     "things": [
+      "Food"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "graveyard counted",
+   "list": "cards",
+   "wants": [
+    {
+     "events": [
+      "graveyard"
+     ],
+     "forms": [
+      "count",
+      "if",
+      "helps",
+      "watch"
+     ],
+     "things": [
+      "Card",
+      "Permanent",
+      "any"
+     ],
+     "unmarked": [
+      "Named"
+     ]
+    }
+   ],
+   "supplies": [
+    {
+     "how": "puts",
+     "things": [
+      "a graveyard card",
+      "a discarded card",
+      "itself in the graveyard"
+     ]
+    },
+    {
+     "how": "is",
+     "things": [
+      "instant or sorcery"
+     ],
+     "front": true,
+     "mana_value_at_most": 2
+    }
+   ]
+  },
+  {
+   "kind": "graveyard counted",
+   "list": "creature cards",
+   "wants": [
+    {
+     "events": [
+      "graveyard"
+     ],
+     "forms": [
+      "count",
+      "if",
+      "helps",
+      "watch"
+     ],
+     "things": [
+      "Creature"
+     ],
+     "unmarked": [
+      "Named"
+     ]
+    }
+   ],
+   "supplies": [
+    {
+     "how": "puts",
+     "things": [
+      "a graveyard card",
+      "a discarded card"
+     ]
+    },
+    {
+     "how": "puts",
+     "things": [
+      "itself in the graveyard"
+     ],
+     "also": [
+      "Creature"
+     ]
+    },
+    {
+     "how": "does",
+     "things": [
+      "a creature sacrificed"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "graveyard counted",
+   "list": "instants and sorceries",
+   "wants": [
+    {
+     "events": [
+      "graveyard"
+     ],
+     "forms": [
+      "count",
+      "if",
+      "helps",
+      "watch"
+     ],
+     "things": [
+      "instant or sorcery"
+     ],
+     "unmarked": [
+      "Named"
+     ]
+    }
+   ],
+   "supplies": [
+    {
+     "how": "is",
+     "things": [
+      "instant or sorcery"
+     ],
+     "front": true
+    },
+    {
+     "how": "puts",
+     "things": [
+      "a graveyard card"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "a creature kind",
+   "lists": "creature type",
+   "wants": [
+    {
+     "events": [
+      "have",
+      "enters",
+      "cast",
+      "attacks",
+      "dies",
+      "deals_damage",
+      "graveyard",
+      "sacrifice",
+      "tap",
+      "sacrificed",
+      "becomes tapped",
+      "leaves",
+      "target",
+      "becomes_target",
+      "leaves graveyard",
+      "discarded",
+      "power",
+      "exile"
+     ]
+    }
+   ],
+   "supplies": [
+    {
+     "how": "is"
+    },
+    {
+     "how": "makes"
+    }
+   ],
+   "apart": [
+    "Adventure",
+    "Aura",
+    "Blood",
+    "Case",
+    "Cave",
+    "Class",
+    "Clue",
+    "Curse",
+    "Desert",
+    "Equipment",
+    "Food",
+    "Forest",
+    "Gate",
+    "Incubator",
+    "Island",
+    "Lander",
+    "Lesson",
+    "Map",
+    "Mount",
+    "Mountain",
+    "Omen",
+    "Plains",
+    "Role",
+    "Room",
+    "Saga",
+    "Shrine",
+    "Spacecraft",
+    "Swamp",
+    "Town",
+    "Treasure",
+    "Vehicle"
+   ]
+  },
+  {
+   "kind": "artifacts",
+   "wants": [
+    {
+     "events": [
+      "have",
+      "enters",
+      "cast",
+      "leaves",
+      "dies",
+      "sacrificed",
+      "attacks"
+     ],
+     "things": [
+      "Artifact"
+     ]
+    }
+   ],
+   "supplies": [
+    {
+     "how": "is",
+     "things": [
+      "Artifact"
+     ]
+    },
+    {
+     "how": "makes",
+     "things": [
+      "Artifact"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "instants and sorceries",
+   "wants": [
+    {
+     "events": [
+      "cast",
+      "have",
+      "deals_damage",
+      "copied"
+     ],
+     "things": [
+      "instant or sorcery"
+     ]
+    }
+   ],
+   "supplies": [
+    {
+     "how": "is",
+     "things": [
+      "instant or sorcery"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "noncreature spells",
+   "wants": [
+    {
+     "events": [
+      "cast"
+     ],
+     "marked": [
+      "Non:Creature"
+     ]
+    }
+   ],
+   "supplies": [
+    {
+     "how": "is",
+     "things": [
+      "noncreature"
+     ],
+     "front": true
+    },
+    {
+     "how": "is",
+     "things": [
+      "instant or sorcery"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "creatures there",
+   "wants": [
+    {
+     "events": [
+      "have"
+     ],
+     "things": [
+      "Creature"
+     ],
+     "unmarked": [
+      "Power:",
+      "WithKeyword",
+      "HasColor",
+      "Tapped",
+      "HasSupertype",
+      "Token",
+      "Counters",
+      "HasAttachment",
+      "HasAnyAttachmentOf",
+      "FaceDown",
+      "Attacking",
+      "ColorCount",
+      "IsChosenCreatureType",
+      "Named",
+      "Cmc",
+      "Transformed",
+      "IsSaddled",
+      "Toughness:",
+      "SharesQuality"
+     ]
+    }
+   ],
+   "supplies": [
+    {
+     "how": "is",
+     "things": [
+      "Creature"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "go wide",
+   "wants": [
+    {
+     "events": [
+      "have"
+     ],
+     "things": [
+      "Creature"
+     ],
+     "unmarked": [
+      "Power:",
+      "WithKeyword",
+      "HasColor",
+      "Tapped",
+      "HasSupertype",
+      "Token",
+      "Counters",
+      "HasAttachment",
+      "HasAnyAttachmentOf",
+      "FaceDown",
+      "Attacking",
+      "ColorCount",
+      "IsChosenCreatureType",
+      "Named",
+      "Cmc",
+      "Transformed",
+      "IsSaddled",
+      "Toughness:",
+      "SharesQuality"
+     ]
+    }
+   ],
+   "supplies": [
+    {
+     "how": "makes",
+     "things": [
+      "Creature"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "sacrifice a creature",
+   "wants": [
+    {
+     "events": [
+      "sacrifice"
+     ],
+     "things": [
+      "Creature",
+      "Permanent"
+     ],
+     "unmarked": [
+      "Bargain"
+     ]
+    }
+   ],
+   "supplies": [
+    {
+     "how": "makes",
+     "things": [
+      "Creature"
+     ]
+    },
+    {
+     "how": "is",
+     "things": [
+      "paid for its own death",
+      "comes back"
+     ],
+     "also": [
+      "Creature"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "sacrifice an artifact",
+   "wants": [
+    {
+     "events": [
+      "sacrifice"
+     ],
+     "things": [
+      "Artifact"
+     ],
+     "unmarked": [
+      "Bargain"
+     ]
+    }
+   ],
+   "supplies": [
+    {
+     "how": "is",
+     "things": [
+      "Artifact"
+     ]
+    },
+    {
+     "how": "makes",
+     "things": [
+      "Artifact"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "its own death",
+   "want_is": "Creature",
+   "wants": [
+    {
+     "events": [
+      "dies"
+     ],
+     "about": "itself"
+    }
+   ],
+   "supplies": [
+    {
+     "how": "does",
+     "things": [
+      "a creature sacrificed",
+      "the dead returned"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "mana for X",
+   "wants": [
+    {
+     "events": [
+      "mana"
+     ],
+     "things": [
+      "X"
+     ]
+    }
+   ],
+   "supplies": [
+    {
+     "how": "does",
+     "things": [
+      "mana",
+      "Land"
+     ]
+    },
+    {
+     "how": "makes",
+     "things": [
+      "Treasure"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "tapped creatures",
+   "wants": [
+    {
+     "events": [
+      "is tapped"
+     ],
+     "about": "itself"
+    },
+    {
+     "events": [
+      "becomes tapped"
+     ],
+     "about": "itself"
+    },
+    {
+     "events": [
+      "becomes tapped"
+     ]
+    },
+    {
+     "events": [
+      "have"
+     ],
+     "marked": [
+      "Tapped"
+     ]
+    }
+   ],
+   "supplies": [
+    {
+     "how": "does",
+     "things": [
+      "a permanent tapped"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "equipped or enchanted",
+   "wants": [
+    {
+     "events": [
+      "have"
+     ],
+     "things": [
+      "Creature",
+      "Permanent"
+     ],
+     "marked": [
+      "HasAttachment",
+      "HasAnyAttachmentOf"
+     ]
+    },
+    {
+     "events": [
+      "have"
+     ],
+     "about": "bearer",
+     "things": [
+      "Equipment"
+     ]
+    },
+    {
+     "events": [
+      "have",
+      "cast",
+      "enters"
+     ],
+     "things": [
+      "Equipment",
+      "Aura"
+     ]
+    }
+   ],
+   "supplies": [
+    {
+     "how": "is",
+     "things": [
+      "Equipment"
+     ]
+    },
+    {
+     "how": "is",
+     "things": [
+      "Aura"
+     ],
+     "unmarked": [
+      "keeps down",
+      "removes:ChangeZone",
+      "removes:Destroy",
+      "removes:Fight",
+      "removes:DealDamage",
+      "removes:Sacrifice"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "the same legendary twice",
+   "clash": true,
+   "lists": "name",
+   "wants": [],
+   "supplies": [
+    {
+     "how": "is",
+     "things": [
+      "Legendary"
+     ],
+     "front": true
+    }
+   ]
+  }
+ ],
+ "written_by": "by hand, work order drafts/work-order-fit-wants.md; compared with the pairing test's frozen lists kinds.frozen.parquet (sha256 cf1f60b4ebe151d41c945ecda24acc05838d056c0d173bcd7f3f0d6cd62663a7)"
+}

@@ -2,9 +2,12 @@
 attached to a bulk persists each read's value per card, and the next one serves it
 without building the card's trees — real cards (ADR-0056)."""
 
+import ast
+from pathlib import Path
+
 import pytest
 
-from mtg_utils._analysis import card_reads, roles, signals
+from mtg_utils._analysis import card_reads, roles, signals, signals_index
 from mtg_utils._analysis.lanes import card_advantage
 from mtg_utils._analysis.write_back import MISSING
 from mtg_utils._card_ir import trees
@@ -175,3 +178,28 @@ def test_makes_tokens_repeatedly(name, repeatedly):
 )
 def test_plays_extra_lands(name, repeatable):
     assert card_reads.plays_extra_lands(test_card(name)) is repeatable
+
+
+def _persists(decorator: ast.expr) -> bool:
+    """``@card_read(...)`` naming no sidecar of its own, so ``CARD_READS``."""
+    return (
+        isinstance(decorator, ast.Call)
+        and getattr(decorator.func, "id", "") == "card_read"
+        and not any(k.arg == "sidecar" for k in decorator.keywords)
+    )
+
+
+def test_the_key_sees_every_module_with_a_persisted_read():
+    """A module the key does not hash would go on being served its old values
+    after an edit."""
+    package = Path(card_reads.__file__).parents[1]
+    defining = {
+        path.resolve()
+        for path in package.rglob("*.py")
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.FunctionDef)
+        and any(map(_persists, node.decorator_list))
+    }
+    seen = signals_index.signal_source_files(*card_reads._READERS)
+    assert Path(card_reads.__file__).resolve() in defining
+    assert defining <= {p.resolve() for p in seen}

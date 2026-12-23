@@ -106,3 +106,7 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
   spell's or ability's modes, a walker's plus and zero loyalty abilities); each is an OPTION, at
   its full number, marked on its links and never added to the others (`links/choices.py`; the
   owner's decisions 122 and 125).
+- **WANT / SUPPLY / LINKED PAIR** (fit, `links/wants.py`): a want is a place where a card's own text pays when
+  a thing happens, is there or is counted; a supply is a way a card is, makes, puts or does that thing. A
+  linked pair is one copy of a card that wants and one copy of a card that supplies, under one list of one
+  KIND (`data/fit_kinds.json`: fourteen kinds and one clash); a card that wants is no supplier of its list.

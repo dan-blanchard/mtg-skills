@@ -272,6 +272,10 @@ Shared machinery (each the ONE place):
   kinds and costs `cast_turn.second_cast` :342; a body's timing (a second cast's
   included) through `body_presence.profiles`: the board's own arrival, the worth board
   `body_presence.read_on`'s (decision 94, "own timing, carried worth").
+- FIT, the wants and the supplies (ADR-0073's amendment "the wants and the supplies"; facts, no
+  number, no registry entry): `links/wants.py` (`WantLink`, `SupplyLink`, `card_want_links`,
+  `card_supply_links`, `kind_lists(card)`, `fit_kinds()`), the fifteen kinds' rows
+  `data/fit_kinds.json`; read by nothing yet; tests `tests/mtg-utils/test_links_wants.py`.
 - Plan value, the payoff waits (ADR-0073's amendment "the payoff waits: casts"): the
   facts `links/waits.py` (`WaitLink`, `card_wait_links`, `CastSupply`, `card_cast_supply`,
   `feeds_cast`, `FEEDS`); the number `links/plan_value.py` (`plan_value(card, deck, board,

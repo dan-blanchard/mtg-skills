@@ -57,6 +57,7 @@ _READERS = (
     "mtg_utils._analysis.links.deaths",
     "mtg_utils._analysis.links.mana",
     "mtg_utils._analysis.links.creature_body",
+    "mtg_utils._analysis.links.wants",
 )
 
 #: ``<bulk>.card-reads.pkl``: one namespace per read.
