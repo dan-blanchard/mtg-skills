@@ -74,7 +74,8 @@ def test_a_two_target_pump_reaches_no_more_than_a_pump_all():
         # firebending and lifelink alone: no part of the run is theirs
         ("Sozin's Comet", tr.GROUP_PUMP),
         ("Azorius Charm", tr.MODAL),
-        ("Return of the Wildspeaker", tr.MODAL),
+        # Return of the Wildspeaker's group pump is read at the share of creatures
+        # that are not Human since p3-boosts-1 (test_links_p3_boosts_1.py)
         ("Rapid Fire", ""),
         # Shore Up's pump is read alone since packet effects-2 (row R2B.rider)
     ],

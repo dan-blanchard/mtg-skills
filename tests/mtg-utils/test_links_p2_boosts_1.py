@@ -40,7 +40,8 @@ def test_a_boost_is_near_its_hand_figure(name, low, high):
         ("Longshot Squad", 1, 0.17, 0.28),
         ("Diminisher Witch", 0, 1.10, 1.84),
         ("Gadwick's First Duel", 0, 1.35, 2.25),
-        ("Spiteful Hexmage", 0, -3.10, -1.90),
+        # on another small creature of yours where one is there (.41 to .70 of turns)
+        ("Spiteful Hexmage", 0, -1.20, -0.60),
     ],
 )
 def test_one_line_is_near_its_hand_figure(name, at, low, high):

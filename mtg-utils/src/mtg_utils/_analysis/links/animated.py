@@ -36,6 +36,7 @@ from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import cast_when, waking
 from mtg_utils._analysis.links import five_colours
 from mtg_utils._analysis.links import life_impact as lim
+from mtg_utils._analysis.links import new_shape as ns
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.creature_body import (
     SACRIFICES_ITSELF,
@@ -70,6 +71,11 @@ LAND = "a land for good"
 FOR_ANOTHER = "for good, for another permanent tapped"
 #: A Vehicle a line of its own wakes and lays a counter on.
 GROWN = "woken, with a counter"
+
+
+#: Another body for good, by its own ability or trigger, or chosen as it enters
+#: (``new_shape``).
+SHAPED = "another body for good"
 ROWS = {
     LAND: "R8.2",
     FOR_GOOD: "BF.1",
@@ -88,6 +94,7 @@ SOURCES = {
     WOKEN: "a creature without its crew",
     FOR_ANOTHER: "once it has become a creature",
     GROWN: "a creature without its crew",
+    SHAPED: "once its body is another",
 }
 #: Why a permanent that becomes a creature is still unread.
 MANY_COLOURS = "its cost asks more than two colours"
@@ -482,6 +489,14 @@ def _a_copy(tree: ConceptTree) -> Becomes | None:
     return None
 
 
+def _shaped(card: dict, tree: ConceptTree) -> Becomes | None:
+    """Another body for good (``new_shape``), with the units it reads whole."""
+    chain = ns.bodies(card, tree)
+    if not chain:
+        return None
+    return Becomes(SHAPED, units=ns.whole(chain))
+
+
 @card_read("becomes_creature")
 def becomes(card: dict) -> Becomes | None:
     """How ``card``, a card of one face, is a creature it is not printed as,
@@ -495,6 +510,8 @@ def becomes(card: dict) -> Becomes | None:
         lone = not tree.is_type("Creature") and not own_drawbacks(tree)
         how = _by_ability(tree) if lone else None
         return None if how is None or how.unread else replace(how, kind=LAND)
+    if (shaped := _shaped(card, tree)) is not None:
+        return shaped
     if tree.is_type("Creature"):
         copy = _a_copy(tree)
         if copy is not None and "{X}" in (card.get("mana_cost") or ""):
@@ -635,6 +652,8 @@ def _copied(card: dict, how: Becomes, board: Board) -> float:
 def asked(card: dict, board: Board) -> float:
     """The mana becoming a creature asks over a game: each new share paid, once."""
     how = becomes(card)
+    if how is not None and how.kind == SHAPED:
+        return ns.asked(card, cast("ConceptTree", _front_tree(card)), board)
     if how is None or not how.mana:
         return 0
     used = 0.0
@@ -645,6 +664,32 @@ def asked(card: dict, board: Board) -> float:
             used += weight * max(0.0, now - before) * tapped_price_on(turn, "use")
             before = now
     return how.mana * used
+
+
+def _in_its_shape(card: dict, board: Board, got: bp.Presence) -> bp.Presence:
+    """The card's body with what its other bodies bring (``new_shape``): added to the
+    one it is printed with, or all of it where the card has none till then."""
+    tree = cast("ConceptTree", _front_tree(card))
+    points, chain = ns.points(card, tree, board), ns.bodies(card, tree)
+    row = qp.row(ns.ROWS[chain[0][0].kind])
+    marks = [
+        *got.marks,
+        str(row["mark"]),
+        str(bp.body_presence_input()["meta"]["label"]),
+    ]
+    if bp.read_on(board) is not board:
+        marks.append(bp.CARRIED_WORTH_MARK)
+    return bp.Presence(
+        value=got.value + points,
+        status=str(row["status"]),
+        kind=got.kind or bp.kind_of(chain[-1][1]),
+        parts={
+            **(got.parts or {}),
+            bp.STATED: (got.parts or {}).get(bp.STATED, 0) + points,
+        },
+        sources={**(got.sources or {}), SOURCES[SHAPED]: points},
+        marks=tuple(dict.fromkeys(marks)),
+    )
 
 
 def presence(card: dict, board: Board) -> bp.Presence:
@@ -662,6 +707,8 @@ def presence(card: dict, board: Board) -> bp.Presence:
         return replace(got, unread=how.unread)
     if how.unread:
         return replace(got, marks=(*got.marks, how.unread))
+    if how.kind == SHAPED:
+        return _in_its_shape(card, board, got)
     row = qp.row(ROWS[how.kind])
     kind = got.kind
     if how.kind in (WOKEN, GROWN) or how.body is not None:

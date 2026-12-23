@@ -3703,7 +3703,8 @@
     "CompletedADungeon": 4,
     "SourceMatchesFilter": 1,
     "DefendingPlayerControlsNone": 1,
-    "RevealedHasCardType": 1
+    "RevealedHasCardType": 1,
+    "And(ClassLevelGE,DuringYourTurn)": 3
    }
   },
   {
@@ -4561,6 +4562,133 @@
    "decision": "66, 74, 75, 80, 227; G690, G717",
    "example": "Bard's Company",
    "mark": "quick pass R2A.flash.s3: a flash that asks for something, on the casts where it is there"
+  },
+  {
+   "id": "R2B.G2.o3",
+   "word": "new_shape.NO_SPELL",
+   "family": "presence",
+   "formula": "another body for good once a condition or an event has come: the share of copies on which it has by each own turn x what the body brings",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the shares are read by the code (the counted turns without a spell of yours; the bearers that have left, stay.json; the ladder's seldom step an end step for a Case)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a card that is another creature for good after something nobody pays for. NO SPELL (Emergent Haunting): each own turn after the cast's, 1 less the mean casts less the counted second spells (.15 to .19 a turn); its casts from elsewhere count as from the hand, and its player can hold a spell for their turn to have it: LOW. HOST DEAD (Dancing Sword): the first bearer's departures by a creature's stay, any departure as a death: HIGH; the second bearers and the bonus the Equipment no longer gives are not read. SOLVED by three creature cards put into graveyards in one turn (Case of the Gorgon's Kiss): the step seldom an end step, like two opposing creatures dead in one turn. From then on it is one more creature with a creature's stay. Words: 'keyword'",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Emergent Haunting",
+   "things": {
+    "ZoneChangeCountThisTurn": 1
+   },
+   "mark": "quick pass R2B.G2.o3: another body for good, from the turn its condition has come"
+  },
+  {
+   "id": "R2B.G9.o3",
+   "word": "new_shape.PAID",
+   "family": "presence",
+   "formula": "another body for good for mana: the paid curve at all the mana its steps take x what the body brings over the one before",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the paid curve (data/back_faces.json) and the body presence's own rents; the condition value once for each price nobody counts (evidence)"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a creature whose own ability gives it another base size or keywords for good (Tenth District Hero 4/4 vigilance then 5/5, Kellan 3/2 double strike, Frodo 2/3 lifelink, Corrupted Conscience's kin): the paid curve is that of double-faced cards, carried, and a second step waits only for its mana's sum, never for two turns: HIGH. Evidence 2 and 4 read .7 each (evidence 6 is counted, .36 on turn 6): HIGH early, LOW late. Counters and boosts already on it are kept and not weighed. The mana is its own negative figure. Words: 'keyword'",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Tenth District Hero",
+   "mark": "quick pass R2B.G9.o3: another body for good for mana, on the paid curve of cards turned over"
+  },
+  {
+   "id": "R2B.G8.o3",
+   "word": "new_shape.CHOSEN",
+   "family": "presence",
+   "formula": "a choice of bodies as it enters: the best one alone",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the best of the bodies at its full rents, never a sum"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "G8, a choice reads its best option alone (Corrupted Shapeshifter: 3/3 flying, 2/5 vigilance or 0/12 defender): the best by the average game is taken, the choice made for the board at hand is worth more: LOW. Words: 'keyword', 'presence: star or X size'",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Corrupted Shapeshifter",
+   "mark": "quick pass R2B.G8.o3: the best of the bodies it may enter as"
+  },
+  {
+   "id": "R2B.G3.o3",
+   "word": "rare_conditions.ADVENTURE",
+   "family": "boost",
+   "formula": "a condition of two parts, or one nobody counts: its counted part by turn x a step of the ladder for the rest",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted part and the step are read by the code (`things`: the ladder step of each condition)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G3 and the ladder of G717. AN ADVENTURE CARD OF YOURS IN EXILE (Howling Galefang): sometimes, like an artifact of yours that is no token (.26 to .30): a few such cards a deck, in exile from the adventure to the creature's cast; LOW in a deck built on them. 30 LIFE AND A PLAYER AT 10 (Blood Baron of Vizkopa): their life counted as yours is (.01 on turn 4, about .5 on turn 9), 30 of yours seldom, like three or more attackers: HIGH. AN INSTANT AND A SORCERY IN YOUR GRAVEYARD (Bloodfire Enforcers): two or more of them counted (.20 on turn 5, .47 on turn 7) x .7 that both kinds are there: HIGH with exactly two (about .5), LOW with more. AN OPPONENT AT 10 LIFE OR LESS (Bloodghast): counted. Words: 'a conditional static on itself: its condition unread'",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Howling Galefang",
+   "things": {
+    "a card with an Adventure in exile": "sometimes",
+    "your life high, an opponent's at most": "seldom"
+   },
+   "mark": "quick pass R2B.G3.o3: its condition at its counted part, times a step of the ladder for the part nobody counts"
+  },
+  {
+   "id": "R2B.G8.t.o3",
+   "word": "trick_impact.CHAINED",
+   "family": "boost",
+   "formula": "a mode that sets an opposing creature a small base size: the fight won of a pump by the difference; a later double strike under a condition: its damage x a ladder step",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the measured rows of the trick runs, and the step (`things`) are read by the code"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G8, a mode at its full number, never divided. A BASE 0/1 on a creature an opponent controls (Metamorphic Blast): in combat with one of yours it loses by what the average creature is above it, read as the measured pump of that size on yours (creatures removed and yours kept): LOW, the loss of its abilities and its use on a creature nobody blocks are unread; HIGH, a pump also saves a creature that is burnt. DELIRIUM (Violent Urge): four card types in your graveyard, sometimes, like a second spell this turn or an artifact of yours that is no token (.26 to .30); the kills of double strike are the first strike's, already read. Words: 'a modal or chained spell's pump: M-T left it out'",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Metamorphic Blast",
+   "things": {
+    "QuantityComparison[DistinctCardTypes]": "sometimes"
+   },
+   "mark": "quick pass R2B.G8.t.o3: a mode or a later keyword read in a measured trick's form"
+  },
+  {
+   "id": "R2B.crew.o3",
+   "word": "boost_impact.CREWED_HASTE",
+   "family": "boost",
+   "formula": "the arrival attack of the Vehicle's body x the share of its casts with its crew's power there x the counted chance of what the haste asks",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the measured arrival attacks, Board.power_at_most and kinds_held.json are read by the code"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "G10: a Vehicle whose own haste asks something (Mobile Homestead: a Mount of yours, counted by turn) attacks the turn it comes where a crew is there (CR 302.6 lets a creature that came this turn crew). The crew's own attack that turn is not charged: HIGH; a land its attack trigger brings that turn is unread: LOW. Words: 'haste (the arrival attack)'",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Mobile Homestead",
+   "mark": "quick pass R2B.crew.o3: a Vehicle's haste reads its arrival attack, where a crew is there"
+  },
+  {
+   "id": "R2B.G4.w.o3",
+   "word": "ability_boost_impact.WORN",
+   "family": "boost",
+   "formula": "the boost read on a creature of yours, on the turns an attachment is worn",
+   "lift": null,
+   "factor": {
+    "value": 1
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "G4: an ability's one-turn boost of the equipped or enchanted creature. On an Aura or an Equipment of its own it is a boost of one creature of yours on the turns the card is out, as the attachment's own static is read (the equip on the turn it comes is not waited for: HIGH); on another card, times the counted chance by turn that an Equipment of yours is out (kinds_held.json; that its wearer is the one that attacks is not counted: HIGH), or 1 where the card brings its own on a creature.",
+   "decision": "74, 75, 80, 227",
+   "example": "Adventuring Gear"
   }
  ]
 }

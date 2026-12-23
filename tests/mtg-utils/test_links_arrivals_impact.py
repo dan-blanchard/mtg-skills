@@ -582,6 +582,8 @@ def test_nothing_reads_the_number():
         # the locked body, on their kinds' stocks (batch B3)
         "_analysis/links/lock_impact.py",
         "_analysis/links/made_body_impact.py",
+        # p3-boosts-1: a body's other shape for good and its stock (new_shape)
+        "_analysis/links/new_shape.py",
         "_analysis/links/protection_impact.py",
         # a save's first turn: the arrival rows alone (batch B9)
         "_analysis/links/save_impact.py",

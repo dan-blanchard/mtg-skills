@@ -127,7 +127,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import cost_impact as ci
-from mtg_utils._analysis.links import energy, having, how_many
+from mtg_utils._analysis.links import energy, having, how_many, rare_conditions
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.answers import THEIR_CHOICE
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
@@ -396,6 +396,14 @@ PRICE_WORD = "a price on its trigger: how often it is paid is not counted"
 UNREAD_BODY = "an unread body (0/0, */* or none): the body family's unread kind"
 NO_CREATURE = "no creature body of its own (a counter on a noncreature)"
 TOP_BAND = "a body in the top band: a counter gains it nothing more"
+#: G12: counters a card holds and is no creature with, where another of its lines puts
+#: them on a creature (modular's, a card that moves them): that line reads their worth.
+HANDED_ON = (
+    "a noncreature holds them: the line that hands them on is what they are worth"
+)
+#: A Vehicle's own haste: its arrival turn's attack, where a crew is there for it.
+CREWED_HASTE = "a Vehicle's haste: crewed the turn it comes"
+CREWED_HASTE_ROW = "R2B.crew.o3"
 REACH = "a reach body: one kind across sizes, a counter gains it nothing"
 NO_USE = "no use over a game"
 NO_CROSSING = "crosses no band: the band reading gains it nothing (a step)"
@@ -2279,8 +2287,17 @@ def _state_share(link: BoostLink, card: dict, board: Board) -> When | None:
         one.held == ATTACHED and one.verb != _ATTACH_VERB and one.unit != link.unit
         for one in card_boost_links(card)
     )
-    # an Equipment it makes is equipped by its own cost: when, no count says
-    makes, brings = makes and worn != _WORN_AURA, makes and worn == _WORN_AURA
+    # an Equipment it makes is equipped by its own cost: when, no count says; but where
+    # the card's own trigger puts it on for nothing each turn, one creature wears it
+    carried = any(
+        one.verb == _ATTACH_VERB
+        and one.moves == "another"
+        and one.repeatable
+        and one.delivery.startswith("triggered")
+        for one in card_boost_links(card)
+    )
+    brings = makes and (worn == _WORN_AURA or carried)
+    makes = makes and not brings
     news = _new_kinds(tokens)
     if tokens == _OF_THE_COLOUR:
         return lambda _turn: 1 / qp.factor(qp.row(COLOUR_ROW))
@@ -2597,6 +2614,8 @@ def holding(link: BoostLink, card: dict, board: Board) -> When | None:
     out = _own_creature(link, card)
     if kind == MAX_SPEED:
         return _at_max_speed(card, board, least)
+    if kind in rare_conditions.KEYS:
+        return rare_conditions.chance(kind, least, board)
     if kind == CAST_THIS_TURN:
         casts = ci.own_cast_rates_input()["yours"]["own"]["instant_sorcery"]["mean"]
         return cast("When", lambda turn: min(casts[min(turn, len(casts)) - 1], 1))
@@ -2641,7 +2660,29 @@ def holding(link: BoostLink, card: dict, board: Board) -> When | None:
         return having.chance(kind, least, board, turn, out=out, itself=itself)
 
     # whether a file answers is the kind's and the number's, on no turn in particular
-    return None if at(1) is None else cast("When", at)
+    if at(1) is None:
+        return _enough_permanents(tokens, least, board, out=out)
+    return cast("When", at)
+
+
+def _enough_permanents(
+    tokens: tuple[str, ...], least: int, board: Board, *, out: bool
+) -> When | None:
+    """The counted share of own turns with ``least`` or more permanents of one subtype
+    that is no creature's ("two or more Rooms"), where the count is held by number
+    alone; ``None`` for any other kind."""
+    kind = f"{how_many.PERMANENT}{tokens[0]}" if len(tokens) == 1 else ""
+    counted = kind and tokens[0] in how_many.board_counts()["permanents"]
+    if not counted or not how_many.answered(kind, board):
+        return None
+    return cast(
+        "When",
+        lambda turn: sum(
+            share
+            for n, share in how_many.levels(kind, board, turn, out=out, itself=False)
+            if n >= least
+        ),
+    )
 
 
 def rider_holds(link: BoostLink, card: dict, board: Board) -> When | None:
@@ -3774,7 +3815,7 @@ X_TOKENS_ROW = "R2B.G7.p1"
 #: The row of a token that makes its creature a 1/1.
 CURSED_ROW = "R2B.cursed.p1"
 #: The creature you give up least with, where you must make one of yours smaller.
-_SMALL_ONE = "Power:LE:2"
+_SMALL_ONE = "Creature & Power:LE:2"
 #: The row of reach given to a creature for good.
 REACH_ROW = "R2B.reach.p1"
 
@@ -3986,6 +4027,23 @@ def on_its_creature(card: dict, board: Board) -> When:
         return kept / out if out else 0.0
 
     return there
+
+
+def on_the_wearer(link: BoostLink, card: dict) -> tuple[BoostLink, str] | None:
+    """An ability's one-turn boost of the creature that wears an attachment, read as one
+    on a creature of yours, and the kind of permanent that must be out for one to wear
+    it (:func:`having.chance`): none for an Aura's or an Equipment's own ability, or
+    where the card brings the attachment on a creature; ``None`` for a boost held
+    longer."""
+    if link.held != TURN or link.granted:
+        return None
+    easy = replace(
+        link, who="one", side="yours", bearer_is=(), narrowed=(), handed=True
+    )
+    links = card_boost_links(card)
+    if any(_attached(lk) for lk in links) or any(lk.token_attached for lk in links):
+        return easy, ""
+    return easy, _WORN[("HasAttachment:Equipment",)] if link.bearer_is else ""
 
 
 def things_asked(link: BoostLink) -> int:
@@ -4488,6 +4546,49 @@ def _spent(link: BoostLink, card: dict) -> bool:
     )
 
 
+def _handed_on(link: BoostLink, card: dict) -> bool:
+    """Whether counters on this card, no creature, go on to a creature by another of its
+    lines: its death's (modular, CR 702.43a), or an ability that moves them."""
+    if link.who != "self" or link.counter != "P1P1":
+        return False
+    return any(
+        other.unit != link.unit
+        and other.who != "self"
+        and (other.counts == "own:counters" or other.verb == "MoveCounters")
+        for other in card_boost_links(card)
+    )
+
+
+def _crewed_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part | None:
+    """The attack a Vehicle's own haste gives it on the turn it comes (CR 302.6,
+    702.122a): its body's measured arrival attack, on the share of its casts with a
+    crew's power there and what a condition asks."""
+    body = card_body(card)
+    if link.who != "self" or body.crew is None or folded_keywords(link) != {bp.HASTE}:
+        return None
+    held = holding(link, card, board) if link.conditional else None
+    if link.conditional and held is None:
+        return None
+    awake = replace(body, creature=True, crew=None, keywords=body.keywords | {bp.HASTE})
+    attack = bp.arrival_attack(card, board, body=awake)
+    rows = arrival_rows(card, board)
+    came = sum(w for _t, w in rows)
+    if attack is None or not came:
+        return None
+    able = sum(
+        w * bp.crewable(body.crew, board, t) * (held(t) if held else 1) for t, w in rows
+    )
+    part = Part(
+        kind,
+        link.unit,
+        link.ability,
+        status=STATED,
+        inputs=((OWN_HASTE, attack.status),),
+        life=attack.life * able / came,
+    )
+    return qp.quick(part, qp.row(CREWED_HASTE_ROW))
+
+
 def link_boosted(
     link: BoostLink,
     card: dict,
@@ -4554,6 +4655,12 @@ def link_boosted(
     if (aimed := aimed_at(link)) is not None and not link.parked:
         return link_boosted(aimed, card, board, when)
     word = unsized_word(link, card)
+    if word == NO_CREATURE and _handed_on(link, card):
+        return Part(kind, link.unit, link.ability, word=HANDED_ON)
+    if word == HASTE_WORD and when is None:
+        crewed = _crewed_haste(link, card, board, kind)
+        if crewed is not None:
+            return crewed
     if word == SHRINK_WORD and not link.toughness and _host_leaves(link, card):
         return Part(kind, link.unit, link.ability, word=HOST_REMOVED)
     if word == CREATURE_OR_ATTACHED and link.verb == _STATIC_VERB:

@@ -428,6 +428,8 @@ def test_nothing_reads_the_number():
         # a counted mill: the cards in a graveyard (row CM.1)
         "_analysis/links/mill.py",
         "_analysis/links/mill_impact.py",
+        # p3-boosts-1: a body's other shape for good and its stock (new_shape)
+        "_analysis/links/new_shape.py",
         "_analysis/links/protection_impact.py",
         "_analysis/links/save_impact.py",
         "_analysis/links/token_bodies.py",

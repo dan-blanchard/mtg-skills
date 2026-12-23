@@ -267,6 +267,10 @@ _CAST = "triggered:cast_spell"
 #: The deliveries that are an event of the card itself OFF the battlefield (it is not
 #: on a turn out to be read): ``triggered:<event>``.
 PLOTTED_ROW = "R2B.G10.p2"
+#: The row of an ability's boost of the creature that wears an attachment, and its word
+#: (no link is left with it).
+WEARER_ROW = "R2B.G4.w.o3"
+WORN = "the creature that wears an attachment, read as a creature of yours"
 PLOTTED = "becoming plotted: once, at the counted share of casts plotted"
 _OFF_BATTLEFIELD: frozenset[str] = frozenset({"triggered:becomesplotted"})
 #: Phase's one-of-several effect (a choice, "your choice of flying, vigilance, or
@@ -459,6 +463,7 @@ def _held(
     counted one fixed at ``level`` of its count (``boost_impact.at_level``)."""
     if link.handed:
         # an Aura's gift read as its creature's own ability: this link alone
+        link = bi.at_level(link, level) if level is not None and link.counts else link
         return (_lift(link) if lifted else link,)
     held = tuple(
         bi.at_level(lk, level) if level is not None and lk.counts else lk
@@ -913,6 +918,14 @@ def ability_word(
     return _reach_word(unit, card, alone=alone)
 
 
+def having_of(kind: str, card: dict, board: Board) -> bi.When:
+    """The counted chance, by turn, that a permanent of ``kind`` of yours is out."""
+    own = card_body(card) is not None
+    return lambda turn: (
+        having.chance(kind, 1, board, turn, out=own, itself=False) or 0.0
+    )
+
+
 def _quick_word(link: BoostLink, unit: BoostLink, rule: str) -> str:
     """The word of a link the quick pass's own rows (:data:`THIN_ROW` and the uses by
     rule) do not read: a face the card reaches only by transforming
@@ -1330,6 +1343,22 @@ def _unit_boost(
         )
         if got.value:
             return qp.marked(got, qp.row(bi.HANDED_ROW))
+    if word == bi.BEARER and (worn := bi.on_the_wearer(link, whole(card))) is not None:
+        easy, kind_on = worn
+        there = having_of(kind_on, card, board) if kind_on else None
+        got = _unit_boost(
+            easy,
+            card,
+            board,
+            lifted=lifted,
+            alone=alone,
+            level=level,
+            when=bi.both(when, there) if there else when,
+        )
+        if got.value:
+            return qp.quick(got, qp.row(WEARER_ROW))
+        if _is_zero(got, link):
+            return got
     of_a_kind = (
         _event_of_a_kind(link, card, board)
         if word == bi.NARROWED_PICK and link.watch_narrowed

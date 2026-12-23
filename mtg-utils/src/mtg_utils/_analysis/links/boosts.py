@@ -43,7 +43,13 @@ from itertools import pairwise
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import having, how_many, legacy, terms
+from mtg_utils._analysis.links import (
+    having,
+    how_many,
+    legacy,
+    rare_conditions,
+    terms,
+)
 from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.deaths import (
     USE_FACTS,
@@ -321,6 +327,7 @@ PROWESS = "Prowess"
 RULE_PROWESS = "CR 702.108a"
 #: Prowess's trigger event, as ``deaths.unit_delivery`` names a typed cast trigger's.
 PROWESS_DELIVERY = "triggered:cast_spell"
+_PROWESS = "prowess"
 
 
 @dataclass(frozen=True)
@@ -1415,6 +1422,10 @@ def _static_links(
             if whom is None:
                 gone.append(LeftOut(base.card, base.unit, "Continuous", NO_CREATURE))
                 continue
+            if whom["who"] == "self" and keywords == (_PROWESS,) and _a_creature(sdef):
+                # "as long as this permanent is a creature, it has prowess"
+                out.append(_prowess_link(tree, base.unit))
+                continue
             if power or toughness or how in ("x", "counted") or keywords:
                 held = ATTACHED if whom["who"] == "bearer" else STATIC
                 out.append(
@@ -2025,6 +2036,8 @@ def _turn_asks(cond: object) -> tuple[str, int, bool] | None:
         return got
     while (field_of := _WRAPS.get(tag_of(cond) or "")) is not None:
         cond = getattr(cond, field_of, None)
+    if rare := rare_conditions.asks(cond):
+        return rare
     if tag_of(cond) == "HasMaxSpeed":
         return (MAX_SPEED, _SPEED_RAISES, False)
     qty = getattr(getattr(cond, "lhs", None), "qty", None)
@@ -2824,25 +2837,37 @@ def _keyword_links(tree: ConceptTree) -> list[BoostLink]:
     for kw in dict.fromkeys(tree.card_keywords):
         if normalised_keyword_name(kw) != normalised_keyword_name(PROWESS):
             continue
-        key = f"{tree.name}|kw:{kw}"
-        out.append(
-            BoostLink(
-                card=tree.name,
-                rule=RULE_PROWESS,
-                verb=PROWESS,
-                power=1,
-                toughness=1,
-                amount="fixed",
-                held=TURN,
-                who="self",
-                side="yours",
-                delivery=PROWESS_DELIVERY,
-                repeatable=True,
-                unit=key,
-                ability=key,
-            )
-        )
+        out.append(_prowess_link(tree, f"{tree.name}|kw:{kw}"))
     return out
+
+
+def _prowess_link(tree: ConceptTree, key: str) -> BoostLink:
+    return BoostLink(
+        card=tree.name,
+        rule=RULE_PROWESS,
+        verb=PROWESS,
+        power=1,
+        toughness=1,
+        amount="fixed",
+        held=TURN,
+        who="self",
+        side="yours",
+        delivery=PROWESS_DELIVERY,
+        repeatable=True,
+        unit=key,
+        ability=key,
+    )
+
+
+def _a_creature(sdef: object) -> bool:
+    """Whether a static's condition asks only that its source is a creature."""
+    cond = getattr(sdef, "condition", None)
+    filt = getattr(cond, "filter", None)
+    return (
+        tag_of(cond) == "SourceMatchesFilter"
+        and set(filter_core_types(filt)) == {"Creature"}
+        and not filter_predicates(filt)
+    )
 
 
 def _bearer_copy(links: list[BoostLink]) -> list[BoostLink]:
@@ -3230,6 +3255,12 @@ def _solved_by(tree: ConceptTree, unit: AbilityUnit) -> tuple[str, int] | tuple[
     delivery = _unit_way(tree, unit).delivery
     if unit.origin != "trigger" or delivery in UNSOLVED:
         return ()
+    return solves(tree)
+
+
+def solves(tree: ConceptTree) -> tuple[str, int] | tuple[()]:
+    """What solves a Case, by its face record: (what it counts, how many); ``()`` for a
+    card that has none."""
     name = tree.name.strip().casefold()
     for rec in phase_records_for(tree.oracle_id):
         asked = (rec.get("solve_condition") or {}).get("condition") or {}

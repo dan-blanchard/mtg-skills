@@ -97,11 +97,15 @@ def test_a_kind_left_out_reads_nothing_and_keeps_its_word(name, word):
 
 
 def test_an_opponents_state_keeps_the_conditional_self_word():
-    """Bloodghast's haste (an opponent's life: G291.2) stays OUT with its word."""
+    """Bloodghast's haste (an opponent's life: G291.2) reads the counted share of life
+    totals at 10 or less on limited (G717, row R2B.G3.o3: 1.6 life x about .07) and
+    stays OUT with its word where no file counts one (40 and 25 life at the start)."""
     got = bi.boosted(testkit.test_card("Bloodghast"), BOARDS["limited"])
     assert got.yours == 0
-    assert got.life == 0
-    assert bi.CONDITIONAL_SELF in got.words
+    assert 0.08 <= got.life <= 0.15
+    away = bi.boosted(testkit.test_card("Bloodghast"), BOARDS["commander"])
+    assert away.life == 0
+    assert bi.CONDITIONAL_SELF in away.words
 
 
 @pytest.mark.parametrize("board", ["limited", "brawl", "commander"])

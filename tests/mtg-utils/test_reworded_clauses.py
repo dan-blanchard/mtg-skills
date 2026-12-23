@@ -122,6 +122,7 @@ def _figure(name: str, board: Board, family: str, part: str) -> float:
         ("Outlaws' Merriment", 1),
         ("Pia Nalaar, Chief Mechanic", 1),
         ("Rampaging Aetherhood", 1),
+        ("Rampaging Geoderm", 1),
         ("Repulsive Mutation", 1),
         ("Requiem Monolith", 1),
         ("Rescue from the Underworld", 1),
@@ -176,7 +177,7 @@ def test_the_table_is_the_pinned_parsers():
     """The typed nodes are one parser's: at a pin bump the table is made again."""
     raw = files("mtg_utils").joinpath("data/reworded_clauses.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "48e248c67c0151db8904be40319104c52de5ef95c97269d2b398acda7f89fac0"
+        "c94e93be96bb35c759648944fe7b4d9977374c787f711180d693d23df8dd1531"
     )
     assert json.loads(raw)["phase"] == PHASE_TAG, (
         "reworded_clauses.json was written by another phase build: set TAG in "

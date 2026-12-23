@@ -621,6 +621,7 @@ ATTACH_CARRIED = "N19"
 ZERO_ANSWERS = frozenset(
     {
         bi.NO_CROSSING,
+        bi.HANDED_ON,
         ab.KEEPS_ITS_SIZE,
         bi.BESTOWED_NO_MORE,
         bi.HOST_REMOVED,

@@ -66,10 +66,16 @@ def test_an_anthem_of_enchanted_creatures_reaches_the_one_that_wears_an_aura():
 
 
 # invariant: an Equipment the card makes is equipped at a turn no count gives
-def test_a_card_that_makes_its_own_equipment_is_left_unread():
-    # an Aura it makes is read (test_links_road_boost_counts.py)
+def test_a_card_that_makes_its_own_equipment_is_left_unread(monkeypatch):
+    # an Aura it makes is read (test_links_road_boost_counts.py); so is the Talent's
+    # Sword since p3-boosts-1: its second level puts it on each turn for nothing.
+    # Without that trigger only the paid equip is left, and no count says when.
     card = test_card("Blacksmith's Talent")
-    link = next(lk for lk in card_boost_links(card) if lk.held == "static")
+    links = card_boost_links(card)
+    link = next(lk for lk in links if lk.held == "static")
+    assert bi.link_boosted(link, card, LIMITED).value > 0
+    paid = tuple(lk for lk in links if lk.moves != "another")
+    monkeypatch.setattr(bi, "card_boost_links", lambda _card: paid)
     part = bi.link_boosted(link, card, LIMITED)
     assert (part.value, bool(part.word)) == (0.0, True)
 

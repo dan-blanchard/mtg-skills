@@ -496,7 +496,10 @@ def reads(card: dict, board: Board) -> tuple[FaceRead, ...]:
         return ()
     if card.get("layout") == PREPARE:
         return _prepared(card, board)
-    how = bf.way(whole(card)) or bf.siege_back(whole(card))
+    whole_card = whole(card)
+    how = (
+        bf.way(whole_card) or bf.siege_back(whole_card) or bf.crafted_thing(whole_card)
+    )
     if how is None or _front_tree(whole(card)) is None:
         return ()
     front, back = _boards(

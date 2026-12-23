@@ -235,6 +235,8 @@ def test_nothing_reads_the_number():
         # reads the one-turn module's price WORD: what an uncounted price gives up
         # the rate of the event an Nth counter waits for
         "_analysis/links/nth_event.py",
+        # p3-boosts-1: a body's other shape for good and its stock (new_shape)
+        "_analysis/links/new_shape.py",
         "_analysis/links/paid.py",
         "_analysis/links/protection.py",
         "_analysis/links/protection_impact.py",

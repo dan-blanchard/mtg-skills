@@ -59,6 +59,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import PART, whole
 from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import having
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boosts import (
     HASTE_WORD,
@@ -209,6 +210,10 @@ SORCERY_ROW = "B6.1"
 #: Batch B6b's: a base power and toughness set for the turn, a pump that also gives
 #: haste.
 BASE_ROW = "B6b.5"
+#: A mode or a later instruction read in another form (:func:`_of_a_chain`).
+CHAIN_ROW = "R2B.G8.t.o3"
+#: Its word.
+CHAINED = "a mode's base size below the average, or a later keyword under a condition"
 HASTE_ROW = "B6b.6"
 #: A unit that takes the creature it pumps: no row reads a theft.
 _THEFT = "GainControl"
@@ -614,6 +619,13 @@ def _unit_trick(
         got = _alone(link, card, board, met=met) if word in _ALONE else None
         if got is None and word in _WIDE:
             got = _wide(link, card, board, word)
+        if got is None and word == HASTE_WORD and link.base_set:
+            # "becomes a 4/4 with haste": a raise of a creature already there
+            got = _wide(link, card, board, HASTE_RIDER)
+        if got is None and word == MODAL:
+            got = _of_a_chain(link, card, board)
+            if got is None and _no_band_beside(link):
+                return Trick("", link.unit, link.ability, word=bi.NO_CROSSING)
         if got is not None:
             word = _alone_word(link)
         return (
@@ -622,6 +634,44 @@ def _unit_trick(
             else Trick("", link.unit, link.ability, word=word)
         )
     return _read(link, card, board, row)
+
+
+def _no_band_beside(link: BoostLink) -> bool:
+    """A mode's pump under the run's smallest band, beside another effect of the mode
+    that is read by itself ("+1/+0 and can't be blocked"): its zero answer (G714)."""
+    size = (link.power or 0) + (link.toughness or 0)
+    return (
+        link.option is not None
+        and link.amount == _FIXED
+        and not link.keywords
+        and size > 0
+        and not _band(size)
+        and len(set(link.unit_effects)) > 1
+    )
+
+
+def _of_a_chain(link: BoostLink, card: dict, board: Board) -> Trick | None:
+    """The quick pass's two readings of a mode or a later instruction that the run's
+    rows hold in another form (row :data:`CHAIN_ROW`): a base size set BELOW your
+    average creature's, on a creature an opponent may control, is a fight won as by a
+    pump of the difference; a second keyword the spell's own creature gets under a
+    condition ("Delirium -- that creature gains double strike") adds its opponent's
+    life alone, on the row's ladder step (the kills are the first keyword's, one
+    measured group)."""
+    row = qp.row(CHAIN_ROW)
+    if link.base_set and link.who == _ONE and link.side in ("either", "theirs"):
+        low = -(_raised(link, card, board, down=True).power or 0)
+        band = _band(low) if low > 0 else ""
+        if not band:
+            return None
+        got = _read(link, card, board, trick_inputs()["read"]["R1"][band])
+        return qp.marked(replace(got, damage=0.0), row)
+    step = row["things"].get(link.condition)
+    if not step or folded_keywords(link) != {"doublestrike"}:
+        return None
+    got = _read(link, card, board, trick_inputs()["read"]["R2"]["strike"])
+    share = qp.step(step)
+    return qp.marked(replace(got, kills=0.0, kept=0.0, damage=got.damage * share), row)
 
 
 def _alone_word(link: BoostLink) -> str:
@@ -729,9 +779,17 @@ def _alone(
 def _reaches(link: BoostLink) -> bool:
     """Whether a pump-all's link reaches your creatures as the count of attackers
     reads them: yours (or everyone's that attack: on your turn, yours), with no
-    narrowing but :data:`_REACHED`'s."""
+    narrowing but :data:`_REACHED`'s, or every one but a kind (:func:`_all_but`)."""
     yours = link.side == _YOURS or _ATTACKING in link.narrowed
-    return link.who == _GROUP and yours and link.narrowed in _REACHED
+    known = link.narrowed in _REACHED or _all_but(link) is not None
+    return link.who == _GROUP and yours and known
+
+
+def _all_but(link: BoostLink) -> float | None:
+    """The share of the creatures decks play that are not of the one kind a pump-all
+    leaves out ("non-Human creatures you control"), ``None`` for any other narrowing."""
+    left_out = len(link.narrowed) == 1 and link.narrowed[0].startswith("Non:")
+    return having.creature_share(link.narrowed[0], 1) if left_out else None
 
 
 def _wide_pump(link: BoostLink, card: dict) -> tuple[BoostLink, ...]:
@@ -768,9 +826,11 @@ def _wide_pump(link: BoostLink, card: dict) -> tuple[BoostLink, ...]:
     )
 
 
-def _raised(link: BoostLink, card: dict, board: Board) -> BoostLink:
+def _raised(
+    link: BoostLink, card: dict, board: Board, *, down: bool = False
+) -> BoostLink:
     """A link that sets a base power and toughness as the raise it is on your average
-    creature of its cast turns (none where that is as large)."""
+    creature of its cast turns (none where that is as large; ``down``: below 0)."""
     if not link.base_set:
         return link
     cells = bi.boost_inputs()["mix"]["board"]
@@ -782,7 +842,8 @@ def _raised(link: BoostLink, card: dict, board: Board) -> BoostLink:
                 seen += a * share
                 total += a * share * bi.size_in(key)
     rise = round(sum(link.base_set) - total / seen) if seen else 0
-    return replace(link, power=max(0, rise), toughness=0, amount=_FIXED)
+    power = rise if down else max(0, rise)
+    return replace(link, power=power, toughness=0, amount=_FIXED)
 
 
 def _wide_row(pump: tuple[BoostLink, ...], targets: int) -> tuple[str, str]:
@@ -838,6 +899,9 @@ def _wide(link: BoostLink, card: dict, board: Board, word: str) -> Trick | None:
     if pump[0].who == _GROUP:
         factor *= attackers
         inputs.append((ATTACKERS, STATED))
+        if (others := _all_but(pump[0])) is not None:
+            factor *= others
+            rows.append(bi.PART_ROW)
     elif targets > 1:
         factor *= min(float(targets), attackers)
         inputs.append((TARGETS_REACHED, STATED))

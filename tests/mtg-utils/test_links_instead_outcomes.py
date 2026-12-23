@@ -232,9 +232,9 @@ def test_an_instead_in_the_removal_number(name, side, want, tol):
         # "Arrow Storm deals 4 damage to any target. Raid — If you attacked
         # this turn, instead Arrow Storm deals 5 damage to that permanent or
         # player and the damage can't be prevented." phase types the 5 damage
-        # under a ChooseOneOf, no link built: held, main's 0.723 (before the hold's level; repinned after slice H) (weighed, the
-        # 4 damage alone at the rest would read 0.217 and leave the row).
-        ("Arrow Storm", 0.490),  # repinned: hold's level (slice H)
+        # under a ChooseOneOf; its row in misread_abilities.json types it in place of
+        # the 4 (p3-boosts-1): the raid's share kills with 5, a little over main's 0.490.
+        ("Arrow Storm", 0.496),
         # "Twinstrike deals 2 damage to each of two target creatures. Hellbent
         # — Destroy those creatures instead if you have no cards in hand." The
         # destroy's link names no creature: held, 1.007 (before the hold's level; repinned after slice H) (weighed 0.302).

@@ -321,6 +321,36 @@ def turning(card: dict) -> Turning | None:
     return how
 
 
+def _craft_of(card: dict, front: ConceptTree) -> Turning | None:
+    """The craft of ``front`` (CR 702.167a), its mana and its material's chance."""
+    crafts = next(
+        (
+            unit
+            for unit in front.units
+            if _turns_over(unit) and not _from_the_graveyard(unit) and _asks(unit).mana
+        ),
+        None,
+    )
+    if crafts is None:
+        return None
+    return replace(
+        _asks(crafts), kind=CRAFT, chosen=True, material=_material(card, crafts)
+    )
+
+
+def crafted_thing(card: dict) -> Turning | None:
+    """The craft of a card whose back is NO creature (:func:`way` reads none): its
+    back's lines count from the turn it is crafted (``faces.reads``) as a creature's do;
+    a creature in front and an unread back keep their own answers."""
+    front, behind = _front_tree(card), _back_tree(card)
+    if front is None or behind is None or "Craft" not in front.card_keywords:
+        return None
+    creature = behind.is_type("Creature") or front.is_type("Creature")
+    if creature or back_body(card).crew is not None:
+        return None
+    return _craft_of(card, front)
+
+
 @card_read("back_face_way")
 def way(card: dict) -> Turning | None:
     """What turns ``card`` to a creature on its back, whether or not a body is read:
@@ -359,17 +389,7 @@ def way(card: dict) -> Turning | None:
                 return replace(asks, kind=NTH, nth=nth)
         return asks
     if "Craft" in front.card_keywords:
-        crafts = next((unit for unit in turns if _asks(unit).mana), None)
-        return (
-            replace(
-                _asks(crafts),
-                kind=CRAFT,
-                chosen=True,
-                material=_material(card, crafts),
-            )
-            if crafts is not None
-            else None
-        )
+        return _craft_of(card, front)
     if "Siege" in front.card_subtypes:
         return replace(asks, kind=SIEGE)
     if not turns or front.is_type("Instant") or front.is_type("Sorcery"):
