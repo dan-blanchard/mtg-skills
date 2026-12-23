@@ -1637,8 +1637,10 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         # (drawn_escaped_discard: no G57 path in card draw); 7 since the quick
         # pass's draws batch reads a discard as a link of this family: three
         # optional repeating discards whose ability holds a parked clause
-        # (Amber Gristle O'Maul, Azula, Ruthless Firebender, Mog, Moogle Warrior)
-        7,
+        # (Amber Gristle O'Maul, Azula, Ruthless Firebender, Mog, Moogle Warrior);
+        # 6 since Shanna, Purifying Blade's line is opened (the bound on its X is
+        # dropped by the parse: ``data/open_lines.json``)
+        6,
         _held_optional(_W4, _W1, _W2, _W3),
         words=_r6,
         blocked_by="the parked clause read (phase, or the recovery grammar)."
@@ -1659,8 +1661,7 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " cast', a tax no ruling prices"
         " (0.610 to 1.829 with the row deleted); Intet, the Dreamer's parked"
         " 'look at that card' (its play 0.220 cards on Commander, G111);"
-        " Shanna, Purifying Blade's parked 'X can't be greater than the amount"
-        " of life you gained this turn' (a limit on its X); Elfhame"
+        " Elfhame"
         " Sanctuary's 'you skip your draw step this turn' takes the step's"
         " card (CR 614.10, 504.1), which no link fact carries (held by L2c"
         " too)",
