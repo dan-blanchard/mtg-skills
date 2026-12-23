@@ -70,6 +70,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_predicates,
     fixed_count,
 )
+from mtg_utils._card_ir.open_lines import open_cast
 from mtg_utils._card_ir.paid_costs import (
     ANY_NUMBER,
     ARMS,
@@ -1319,7 +1320,7 @@ def alternative_price(card: dict) -> Price | None:
     options = [
         option
         for option in front.get("casting_options") or ()
-        if option.get("kind") == "AlternativeCost"
+        if option.get("kind") == "AlternativeCost" and not open_cast(front, option)
     ]
     if len(options) != 1 or front.get("additional_cost") or front.get("modal"):
         return None

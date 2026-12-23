@@ -23,10 +23,13 @@ from importlib.resources import files
 
 #: The table's digest. The tree store's key hashes this module and not the table, so a
 #: changed table must change this line: :func:`open_rows` refuses any other.
-OPEN_SHA256 = "1340d93cf65057bb26c7bb8b8f5b14ac8b4599609fe2adbf2cd7130726b515b6"
+OPEN_SHA256 = "3777484ab9b7e8abfe4dc70b8aa88751fceb5b8c7115ca34eb7eb32ff7962f78"
 
 #: The lists of a face record that hold abilities.
 FIELDS = ("abilities", "triggers", "static_abilities", "replacements")
+
+#: The list of a face record that holds the other ways to cast it.
+CASTS = "casting_options"
 
 
 @cache
@@ -65,3 +68,11 @@ def reaches(row: dict, names: Container[str]) -> bool:
     card that has a face of that name, and for no other card that holds the same
     ability."""
     return "only" not in row or row["only"] in names
+
+
+def open_cast(record: dict, option: dict) -> bool:
+    """Whether a row opens ``option``, one of the other ways to cast the face of
+    ``record``: a part of its price is dropped ("Spend only mana produced by Treasures
+    to cast it this way": Security Rhox), so no number reads it."""
+    row = open_rows().get(reading(option))
+    return row is not None and reaches(row, {str(record.get("name") or "")})

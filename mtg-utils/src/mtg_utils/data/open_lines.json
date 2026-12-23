@@ -1188,13 +1188,6 @@
    "word": "the draw is under \"if the modified creature was sacrificed\""
   },
   {
-   "card": "Mage's Attendant",
-   "field": "triggers",
-   "said": "When ~ enters, create a 1/1 blue Wizard creature token with \"{1}, Sacrifice ~: Counter target noncreature spell unless its controller pays {1}.\"",
-   "read": "cbfa4f03bbc52f7972e06fdd997da9710bb2295aca7f1271f251ae39d51dd665",
-   "word": "unless its controller pays {1} stands on the trigger, not on the token's ability"
-  },
-  {
    "card": "Meathook Massacre II",
    "field": "triggers",
    "said": "Whenever a creature an opponent controls dies, they may pay 3 life. If they don't, return that card under your control with a finality counter on it.",
@@ -1383,6 +1376,17 @@
    "said": "Whenever you cast a spell during an opponent's turn, draft a card from ~'s spellbook, then discard a card. This ability triggers only once each turn.",
    "read": "8e4f0132b62ddfb201bf3391c80ab654748c992a1ebf5ad67cc56d19872b8367",
    "word": "during an opponent's turn only: read on every turn"
+  },
+  {
+   "card": "Security Rhox",
+   "field": "casting_options",
+   "said": "",
+   "read": "6fa7aa26108b4bd75c2b5e5135bad31b0026b79a92d9d551c83b397f1e54aa91",
+   "word": "the other cost may be paid with Treasure mana alone: read at any mana",
+   "holds": [
+    "AlternativeCost"
+   ],
+   "only": "Security Rhox"
   }
  ]
 }

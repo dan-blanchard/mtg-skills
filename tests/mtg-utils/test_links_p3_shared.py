@@ -238,6 +238,14 @@ def test_a_creature_for_the_mana_is_handed_out_beside() -> None:
     assert ways.alternative_price(test_card("Force of Will")) is None
 
 
+def test_another_cost_with_a_part_dropped_is_no_way_to_cast() -> None:
+    """Security Rhox: "You may pay {R}{G} rather than pay this spell's mana cost. Spend
+    only mana produced by Treasures to cast it this way": phase drops the second
+    sentence, so the cheaper cast would read at any mana: the row is open, and the card
+    is one of its printed cost."""
+    assert ways.alternative_price(test_card("Security Rhox")) is None
+
+
 def test_a_flash_that_asks_for_a_human() -> None:
     """Half the casts of a four-drop have a Human there (.38 to .53): .5 of what a
     creature of its size with flash kills, .11."""

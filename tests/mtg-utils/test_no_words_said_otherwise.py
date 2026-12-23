@@ -13,7 +13,13 @@ from pathlib import Path
 import pytest
 
 import mtg_utils
-from mtg_utils._card_ir.open_lines import FIELDS, open_rows, reading, text_reading
+from mtg_utils._card_ir.open_lines import (
+    CASTS,
+    FIELDS,
+    open_rows,
+    reading,
+    text_reading,
+)
 from mtg_utils.testkit import test_card, test_phase_records
 
 _DATA = Path(str(files("mtg_utils").joinpath("data")))
@@ -69,7 +75,7 @@ def test_an_open_line_still_stands_in_its_card(row):
     held = {
         reading(ability)
         for record in _records(row["card"])
-        for field in FIELDS
+        for field in (*FIELDS, CASTS)
         for ability in record.get(field) or ()
     }
     held |= {text_reading(test_card(row["card"]).get("oracle_text") or "")}
