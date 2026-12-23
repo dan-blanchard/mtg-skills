@@ -16,11 +16,13 @@ from mtg_utils._analysis.links.impact import COMMANDER
 from mtg_utils._analysis.roles import DeckMana, role_of
 from mtg_utils._analysis.signal_specs import spec_for
 from mtg_utils._analysis.signals import Signal
+from mtg_utils._tuner import TuneParams, tune
 from mtg_utils._tuner import swaps as swaps_mod
 from mtg_utils._tuner.classify import CardClass
 from mtg_utils._tuner.issues import Sourcing
 from mtg_utils._tuner.removal_guard import RemovalGuard
 from mtg_utils._tuner.swaps import SwapContext, propose_swaps
+from mtg_utils.hydrated_deck import HydratedDeck
 from mtg_utils.testkit import test_card
 
 ON_BOARD = DeckMana.of([], board=COMMANDER)
@@ -388,6 +390,11 @@ def test_an_over_full_wipe_row_trims_no_sweeper_under_the_floor(monkeypatch):
     }
     assert _run(guard=False, **run) == [("Damn", "Evolution Sage")]
     assert _run(**run) == []
+    # A trim falls through too: the next theme card that keeps the deck at the floor
+    # (one removal, 3.545 less Damn's 0.851 and with 0.188 back: 2.88).
+    theme = [_offer("Evolution Sage", 9000), _offer("Assassin's Trophy", 9100)]
+    run["search"] = _pages(theme=theme, job=[])
+    assert _run(**run) == [("Damn", "Assassin's Trophy")]
 
 
 # invariant: the guard's own mechanics; the set sits at the floor on the base too
@@ -469,3 +476,204 @@ def test_a_settle_up_takes_no_card_worth_fewer_removals_under_the_floor(monkeypa
     assert _run(guard=False, settle_up=False, **run) == [("Murder", "Hero's Downfall")]
     assert _run(guard=False, **run) == [("Murder", "Shock")]
     assert _run(**run) == [("Murder", "Hero's Downfall")]
+
+
+# The Sultai Arisen precon (Teval, the Balanced Scale) as printed, but for its eleven
+# nonbasic lands the snapshot lacks: basics in their place. On Commander's board it
+# starts at the floor (2.876 events to 2.87), so any fewer removals fall under it.
+SULTAI_ARISEN = (
+    "Kotis, Sibsig Champion",
+    "Diviner of Mist",
+    "Afterlife from the Loam",
+    "Teval's Judgment",
+    "Welcome the Dead",
+    "Floral Evoker",
+    "Steward of the Harvest",
+    "Will of the Sultai",
+    "Colossal Grave-Reaver",
+    "Gravecrawler",
+    "Life from the Loam",
+    "Casualties of War",
+    "Amphin Mutineer",
+    "River Kelpie",
+    "Dauthi Voidwalker",
+    "Disciple of Bolas",
+    "Junji, the Midnight Sky",
+    "Lethal Scheme",
+    "Living Death",
+    "Lord of the Forsaken",
+    "Necromantic Selection",
+    "Necropolis Fiend",
+    "Noxious Gearhulk",
+    "Ob Nixilis, the Fallen",
+    "Tasigur, the Golden Fang",
+    "Woe Strider",
+    "Avenger of Zendikar",
+    "Conduit of Worlds",
+    "Multani, Yavimaya's Avatar",
+    "Shigeki, Jukai Visionary",
+    "Consuming Aberration",
+    "Jarad, Golgari Lich Lord",
+    "Lord of Extinction",
+    "Meren of Clan Nel Toth",
+    "Command Beacon",
+    "Crypt of Agadeem",
+    "Exotic Orchard",
+    "Hinterland Harbor",
+    "Llanowar Wastes",
+    "Sunken Hollow",
+    "Woodland Cemetery",
+    "Essence Anchor",
+    "Arcane Signet",
+    "Sol Ring",
+    "Command Tower",
+    "Forbidden Alchemy",
+    "Hedron Crab",
+    "Treasure Cruise",
+    "Wonder",
+    "Phyrexian Reclamation",
+    "Reassembling Skeleton",
+    "Stitcher's Supplier",
+    "Victimize",
+    "Kishla Skimmer",
+    "Crawling Sensation",
+    "Cultivate",
+    "Farseek",
+    "Grapple with the Past",
+    "Harrow",
+    "Rampant Growth",
+    "Sakura-Tribe Elder",
+    "Satyr Wayfinder",
+    "Springbloom Druid",
+    "Tear Asunder",
+    "Timeless Witness",
+    "Grisly Salvage",
+    "Nyx Weaver",
+    "Putrefy",
+    "Skull Prophet",
+    "Millikin",
+    "Haunted Mire",
+    "Memorial to Folly",
+    "Terramorphic Expanse",
+)
+SULTAI_BASICS = {"Island": 8, "Swamp": 9, "Forest": 9}
+SULTAI_CARDS = [test_card(n) for n in SULTAI_ARISEN]
+SULTAI_LANDS = [test_card(n) for n in ("Island", "Swamp", "Forest")]
+
+
+def _tune_sultai(**wipes):
+    """The (cut, add, reason) of ``tune`` on the whole deck: the board-wipe page is
+    ``wipes`` (their prices) and every other page is empty. The deck's short wipe row
+    is filled first, by Spectral Deluge ($1): the dearer wipes are past an even share
+    of $50 over five swaps ($10), not of what is left over four. Then Living Death's
+    upgrade reads the page (4.40 creature removals; the fill's 0.75 leave the deck
+    0.15 events over the floor, 0.78 removals). The settle-up spends the rest."""
+    records = [test_card("Teval, the Balanced Scale"), *SULTAI_CARDS, *SULTAI_LANDS]
+    counts = {**dict.fromkeys(SULTAI_ARISEN, 1), **SULTAI_BASICS}
+    deck = {
+        "format": "commander",
+        "deck_size": 100,
+        "commanders": [{"name": "Teval, the Balanced Scale", "quantity": 1}],
+        "cards": [{"name": n, "quantity": q} for n, q in counts.items()],
+    }
+    names = {
+        "rift": "Cyclonic Rift",
+        "toxic": "Toxic Deluge",
+        "rebuke": "River's Rebuke",
+    }
+    page = [
+        _offer(names[key], 10 * (i + 1), usd=usd)
+        for i, (key, usd) in enumerate(wipes.items())
+    ]
+    page.append(_offer("Spectral Deluge", 90))
+
+    def search(**kw):
+        asked = {*(kw.get("preset_names") or ()), *(kw.get("any_preset_names") or ())}
+        return list(page) if "board-wipe" in asked else []
+
+    hydrated = HydratedDeck.from_parsed(deck, by_name={r["name"]: r for r in records})
+    out = tune(hydrated, search_fn=search, params=TuneParams(max_swaps=5, budget=50.0))
+    row = out["scorecard"]["template"]["budgets"]["interaction"]
+    assert row["events_floor"] <= row["events_exact"] < row["events_floor"] + 0.02
+    return {s["cut"]["name"]: (s["add"]["name"], s["reason"]) for s in out["swaps"]}
+
+
+def test_a_refused_pick_falls_through_to_the_pages_next_candidate():
+    """Living Death's first pick, Cyclonic Rift (3.18), would take the deck under the
+    floor. The cut takes the next wipe on the page, Toxic Deluge (4.63), and the
+    reason names the card it took."""
+    swaps = _tune_sultai(rift="12.00", toxic="11.00")
+    add, reason = swaps["Living Death"]
+    assert add == "Toxic Deluge"
+    assert reason.startswith("upgrade board wipe: Toxic Deluge")
+
+
+# invariant: a pick the guard allows is taken as before, whatever stands behind it
+def test_an_allowed_first_pick_is_the_add():
+    """With no Cyclonic Rift, Toxic Deluge fills the short row and raises the deck by
+    0.87 events, so Living Death's own first pick is allowed: it is the add."""
+    swaps = _tune_sultai(toxic="11.00", rebuke="11.00")
+    assert {cut: add for cut, (add, _why) in swaps.items()} == {
+        "Dauthi Voidwalker": "Toxic Deluge",
+        "Living Death": "Spectral Deluge",
+    }
+
+
+# invariant: with no candidate the guard allows, the cut is passed over as before
+def test_a_cut_whose_every_candidate_is_refused_is_passed_over():
+    """Cyclonic Rift (3.18) and River's Rebuke (1.00) are both refused."""
+    swaps = _tune_sultai(rift="12.00", rebuke="11.00")
+    assert [add for add, _why in swaps.values()] == ["Cyclonic Rift"]
+    assert "Living Death" not in swaps
+
+
+WEAKER = ("Shock", "Disfigure", "Magma Jet")
+
+
+@pytest.mark.parametrize(("window", "add"), [(None, "Skred"), (3, "Skred"), (2, None)])
+def test_the_fall_stops_at_the_near_ties_window(monkeypatch, window, add):
+    """At the floor, Murder's page holds three weaker cards the guard refuses, then
+    Skred, which removes more. The first is the pick and Skred the third next
+    candidate: taken with the loop's window (ten) or one of three, not with one of
+    two. The refused cards are refused for Murder alone: the fill after it takes
+    Shock."""
+    classes, budgets = _at_floor()
+    classes.append(_junk("Junk Slot"))
+    if window is not None:
+        monkeypatch.setattr(swaps_mod, "_CHEAPER_WINDOW", window)
+    page = [_offer(n, 10 * (i + 1)) for i, n in enumerate((*WEAKER, "Skred"))]
+    made = _run(
+        classes,
+        [
+            {"kind": "upgrade", "count": 1},
+            {"kind": "role_short", "role": "interaction", "message": "interaction"},
+        ],
+        budgets,
+        _pages(theme=[], job=page),
+        monkeypatch=monkeypatch,
+        upgrade_cards=["Murder"],
+    )
+    upgraded = [("Murder", add)] if add else []
+    assert made == [*upgraded, ("Junk Slot", "Shock")]
+
+
+def test_a_dropped_adds_cut_falls_through_too(monkeypatch):
+    """Murder's upgrade to Doom Blade is dropped by the recheck (its fuel read is
+    patched: Doom Blade asks none). The cut's next add, Shock, would take the deck
+    under the floor, so it takes the one behind it."""
+    classes, budgets = _at_floor()
+
+    def unfueled(committed, *_deck):
+        return [i for i, c in enumerate(committed) if c[1]["name"] == "Doom Blade"]
+
+    monkeypatch.setattr(swaps_mod, "_unfueled_adds", unfueled)
+    page = [_offer("Doom Blade", 10), _offer("Shock", 20), _offer("Skred", 30)]
+    made = _run(
+        classes,
+        [{"kind": "upgrade", "count": 1}],
+        budgets,
+        _pages(theme=[], job=page),
+        monkeypatch=monkeypatch,
+        upgrade_cards=["Murder"],
+    )
+    assert made == [("Murder", "Skred")]

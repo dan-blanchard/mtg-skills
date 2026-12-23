@@ -11,6 +11,8 @@ expect fewer removals than before AND either it would fall under the floor from
 at or over it, or, for a deck that started under the floor, it would end lower
 than it started. A swap that raises or keeps the count is never refused, and
 nothing here adds removal to a deck that is short (the owner refused that).
+The cut of a refused swap takes the next add its search finds that the guard
+allows (``swaps.past_refused``; the owner's decision of 2026-12-22).
 
 Every other format, and a deck whose rows were read with no board, has no guard
 (:meth:`RemovalGuard.of` returns ``None``): its swaps are made as before.

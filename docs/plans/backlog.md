@@ -1342,6 +1342,8 @@ guard: the tuner's own swaps never make it worse", 2026-12-13; outputs
 - **Order effects.** The guard is checked as swaps land, so an early cut can be refused that
   a later add would have allowed; the upgrade drain and a trim do not revisit a cut they
   passed over (a cut passed over for an add already found is put back for the next issue).
+  Since 2026-12-22 a refused pick falls through to its page's next ten candidates first
+  (`swaps.past_refused`); a cut whose first allowed card stands deeper is still passed over.
   The recheck's drop of an unfuelled add is never refused, so a deck can end under where
   later swaps were weighed with that add's removals counted.
 - **Size cuts are not guarded.** `cuts.size_cuts` (a legality cut for an over-sized deck,
@@ -8222,7 +8224,6 @@ from Open)**
 
 ## From stack 10's merge gate (2026-12-22)
 
-- **A pick the removal floor's guard refuses passes the cut over** (`_tuner/swaps.py`, "The cut is passed over, as a cut with no add is"): the page's next candidate is never tried. Deep Clue Sea, N228: Cyclonic Rift (3.18 creature removals on Commander since a return to hand counts its share of turns away) is still the wipe page's first candidate, is refused for Organic Extinction (5.30) and for Fumigate (4.40), and Wrath of God (4.52) is never reached. The owner's decision 224: a refused pick falls through to the next candidate; a scored slice of its own. Read from the code, not confirmed by a run.
 - **What the removal floor counts for a mass return to hand** (`roles.removals_a_game`: creature removals): Cyclonic Rift's artifacts and enchantments (1.99 and .47 on Commander, counted apart), that it spares your own board, and instant speed are not in it. Left open by the owner's decision 224 for the tuner-wiring work.
 - **The floor's "counts one" gives a return of any nonland permanent a whole removal** (Chain of Vapor 1.000) where a creature's return counts its share of turns away (Snap .319): a return should not count more than that share.
 - **What a destroy cannot take** (the owner's steer, decision 225): the links carry the fact (`deaths.PAST_INDESTRUCTIBLE`, CR 702.12b) and the removal number never sets it against the opposing board. A destroy or a damage kill reads HIGH on Commander and Brawl (the kill rate is carried from limited, where indestructible is rare); a return to hand, an exile, a sacrifice and a shrink get no credit for what they alone can take. A measurement slice of its own: per board, the share of opposing creatures a destroy cannot take (printed indestructible by play weight; the instant-speed grants, counted by the decks that hold one).

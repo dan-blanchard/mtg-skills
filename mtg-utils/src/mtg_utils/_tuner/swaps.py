@@ -752,10 +752,13 @@ def propose_swaps(
     # Every add a swap holds or held once the main loop ended (the settle-up's):
     # no settle-up takes one, a freed one included, so nothing chains.
     settle_held: set[str] = set()
+    # The picks the removal floor's guard refused for the cut in hand
+    # (``past_refused``): its searches pass them over. Empty between cuts.
+    floor_refused: set[str] = set()
 
     def addable(card: dict) -> bool:
         name = card.get("name", "")
-        if name in unfueled or name in settle_held:
+        if name in unfueled or name in settle_held or name in floor_refused:
             return False
         if name in ctx.exclude:
             rejected_hits.append(name)
@@ -2002,6 +2005,35 @@ def propose_swaps(
                 return picked, label
         return None, None
 
+    def past_refused(
+        cut: CardClass,
+        refused: dict,
+        search: Callable[[], tuple[tuple[dict, float, bool] | None, str | None]],
+    ) -> tuple[tuple[dict, float, bool] | None, str | None]:
+        """The add ``cut`` takes when the removal floor's guard refuses
+        ``refused``, the pick ``search`` found for it (``lowers_removal``): the
+        same search asked again past that pick, and past each next one the
+        guard refuses too, in the order the search ranks them. It falls at most
+        ``_CHEAPER_WINDOW`` candidates, as far as the near tie looks down a page
+        for another add in a pick's place; past that, or when the search runs
+        dry, ``(None, None)``: the cut is passed over. Every other gate holds
+        for each of them, so an upgrade's is still an upgrade of the cut
+        (``_upgrades``). Deep Clue Sea kept Fumigate because Cyclonic Rift,
+        first on the board-wipe page, was refused, with Wrath of God behind it
+        (2026-12-22)."""
+        floor_refused.add(refused.get("name", ""))
+        found = None, None
+        for _ in range(_CHEAPER_WINDOW):
+            picked, avenue = search()
+            if picked is None:
+                break
+            if not lowers_removal(cut.record, cut.roles, picked[0]):
+                found = picked, avenue
+                break
+            floor_refused.add(picked[0].get("name", ""))
+        floor_refused.clear()
+        return found
+
     def commit(
         kind: str,
         message: str,
@@ -2331,15 +2363,21 @@ def propose_swaps(
                 # weighed): such a swap is never settled up.
                 full_job = False
                 if remedy.spec_for_cut is None:
-                    picked, avenue = find_theme_add(
-                        remedy.spec, synergy_first=True, nonland_only=True, trim_of=cut
+                    search = partial(
+                        find_theme_add,
+                        remedy.spec,
+                        synergy_first=True,
+                        nonland_only=True,
+                        trim_of=cut,
                     )
+                    picked, avenue = search()
                 else:
                     source = remedy.spec_for_cut(cut)
                     if source is None:
                         continue
                     job_read = read_for(source.job)
-                    picked, avenue = find_theme_add(
+                    search = partial(
+                        find_theme_add,
                         source.spec,
                         synergy_first=True,
                         nonland_only=True,
@@ -2350,6 +2388,7 @@ def propose_swaps(
                         # reaches past popularity.
                         limit=_JOB_READ_PAGE if job_read else _PAGE,
                     )
+                    picked, avenue = search()
                     if (
                         picked is None
                         and source.job is None
@@ -2375,13 +2414,15 @@ def propose_swaps(
                         for spec in fallbacks:
                             if not spec:
                                 continue
-                            picked, avenue = find_theme_add(
+                            search = partial(
+                                find_theme_add,
                                 spec,
                                 synergy_first=True,
                                 nonland_only=True,
                                 upgrade_of=cut,
                                 job=None,
                             )
+                            picked, avenue = search()
                             if picked is not None:
                                 source = UpgradeSource(spec, None)
                                 break
@@ -2435,9 +2476,17 @@ def propose_swaps(
                 ):
                     # The removal floor's guard: an upgrade's add (the
                     # job's, the theme's or a tribe's) or a trim's that
-                    # would make the deck's removal worse. The cut is passed
-                    # over, as a cut with no add is; a trim tries its next.
-                    continue
+                    # would make the deck's removal worse. The cut takes the
+                    # next candidate the guard allows (``past_refused``); with
+                    # none it is passed over, as a cut with no add is, and a
+                    # trim tries its next cut.
+                    refused = picked[0]
+                    picked, avenue = past_refused(cut, refused, search)
+                    if picked is None:
+                        continue
+                    message = message.replace(
+                        refused.get("name", ""), picked[0].get("name", "")
+                    )
                 if picked is None and trim:
                     if rejected_hits and not trims:
                         names = ", ".join(dict.fromkeys(rejected_hits))
@@ -2598,6 +2647,16 @@ def propose_swaps(
     # deck the proposal leaves, and dropped when the same proposal's cuts took
     # its fuel — Sephara, Sky's Blade's flyers went to six other swaps
     # (Silverquill Influence, 2026-11-02).
+    def next_fueled(
+        search: tuple[dict, dict] | None, cut: CardClass, avenue: str | None
+    ) -> tuple[tuple[dict, float, bool] | None, str | None]:
+        """A dropped add's cut's next add (``_next_fueled_add``), on the
+        dropped one's avenue."""
+        picked = _next_fueled_add(
+            search, cut, find_add, committed, deck_records, ctx.commanders, unfueled
+        )
+        return picked, avenue
+
     for i in reversed(_unfueled_adds(committed, deck_records, ctx.commanders)):
         cut, add_card, cost, charged = committed.pop(i)
         dropped = swaps.pop(i)
@@ -2624,12 +2683,13 @@ def propose_swaps(
         # deck the proposal leaves: four guide cuts fell with their unfuelled
         # adds before (Thought Monitor, Narci, Eureka Moment, Treasure Cruise,
         # 2026-11-02).
-        repick = _next_fueled_add(
-            search, cut, find_add, committed, deck_records, ctx.commanders, unfueled
-        )
-        if repick is None or lowers_removal(cut.record, cut.roles, repick[0]):
-            # No fuelled add, or one the removal floor's guard refuses on the
-            # deck the drop leaves: the cut stays in the deck.
+        again = partial(next_fueled, search, cut, avenue)
+        repick, _ = again()
+        if repick is not None and lowers_removal(cut.record, cut.roles, repick[0]):
+            # The removal floor's guard, on the deck the drop leaves.
+            repick, _ = past_refused(cut, repick[0], again)
+        if repick is None:
+            # No fuelled add the guard allows: the cut stays in the deck.
             continue
         new_card, new_cost, off_avenue = repick
         commit(
