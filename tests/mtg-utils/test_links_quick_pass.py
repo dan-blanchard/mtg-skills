@@ -37,7 +37,7 @@ from mtg_utils._proof_kit import coverage as cv
 TABLE = Path(qp.__file__).parents[2] / "data" / "quick_pass.json"
 #: sha256 of data/quick_pass.json: batch 1's rows as fixed, then each later batch's rows
 #: and `out` keys appended by tools/box/merge_quick_pass_table.py (re-pinned at each batch)
-TABLE_SHA256 = "cb2b7dc7d518e636796e5f7a11e23f889b55d4527e6b6de6a09e79b714614fb8"
+TABLE_SHA256 = "43f710fcb647e24ff251f5eca5af9f52e2c3d3f9be4c745a3374d279c709ed6f"
 BOARD_NAMES = ("limited", "brawl", "commander")
 
 #: (row, board) -> the hand value (hand.py's last column), its family's card entry
@@ -578,3 +578,16 @@ def test_a_row_is_found_by_its_word_or_by_its_id_and_only_a_lifted_row_is_reread
             continue
         family, word = str(r["family"]), qp.word_of(r)
         assert qp.reread(family, word, object(), lambda link: link) is None, r["id"]
+
+
+def test_a_lifted_row_shares_its_word_with_no_other():
+    # invariant: `_by_word` finds neither of two rows under one word, so a new row
+    # under a lifted row's word would switch the lifted one off without a sound
+    rows = qp.table()["rows"]
+    keys = [(r["family"], qp.word_of(r)) for r in rows]
+    shared = [
+        r["id"]
+        for r, k in zip(rows, keys, strict=True)
+        if r.get("lift") and keys.count(k) > 1
+    ]
+    assert not shared, shared

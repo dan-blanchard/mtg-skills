@@ -8143,3 +8143,11 @@ from Open)**
   .65 life points for .50.
 - Suppression Ray keeps creatures down 1.532 a copy seen on limited though the card gives no energy: the energy it asks
   is not held against it.
+
+## From slice `boost-narrowings`
+
+- **What it left, by limited's nonland play** (the exact reading of each is in the slice's work order, section 5): a granted ability on its holder (Dragon Mantle .048, Red Mage's Rapier, Astrologian's Planisphere), a Room fully unlocked (.056), a Lesson cast (Aang .022), a reach grant (.064), mana from a Treasure (Jaded Sell-Sword .026), a completed dungeon (.030), a Class's level (.024), a boost that crosses no band (.046), a doubling (.048), bestow with X (Nyxborn Hydra .038).
+- **An attachment the card's own other ability makes** (Syr Armont's Role, Blacksmith's Talent's Sword): the line asks for it, the average deck's count does not answer it; waits for `own-supply`.
+- **Oakhollow Village's counter** (each Frog, Rabbit, Raccoon or Squirrel that entered this turn): the four kinds' counted entering (`turn_counts.json`, about .55 of all creatures entering in their sets) over your creatures, times the counter on each.
+- **`deaths._narrowing` drops what each arm of a choice asks beside a token they share**: `boosts._narrowed` puts it back for boosts; the other families are not censused.
+- **A counter on each creature every turn has no ceiling** (Barrensteppe Siege 12.2 points on limited): the band steps are added turn by turn, past the top band.

@@ -199,6 +199,8 @@ OFF_BATTLEFIELD_EVENT = (
     "a trigger on an event of the card itself off the battlefield (becoming plotted):"
     " no turn out reads it"
 )
+#: Slice `boost-narrowings`: a trigger paid by tapping another creature of a kind.
+_TAP_PRICE, TAP_ROW = "tap", "NB.7"
 WORDS: tuple[str, ...] = (
     EVENT,
     PHASE,
@@ -737,6 +739,17 @@ def price_word(link: BoostLink) -> str:
     return "" if link.price in ("", _ENERGY_PRICE, *counted) else PRICE_WORD
 
 
+def _another_to_tap(link: BoostLink, board: Board) -> bi.When | None:
+    """The chance by turn that you have another creature of the kind a trigger's tap
+    price names; ``None`` for any other price or a kind no file counts."""
+    kind = link.price_kind if link.price == _TAP_PRICE else ""
+    if not kind or having.creature_share(kind, 1) is None:
+        return None
+    return lambda turn: (
+        having.creatures(kind, 1, board, turn, out=True, itself=False) or 0.0
+    )
+
+
 def _paid_share(part: bi.Part, price: str) -> bi.Part:
     """``part`` times the share of firings on which the trigger's price is paid: its
     worth, its uses and their mana by the one share (one use, one payment)."""
@@ -1056,6 +1069,18 @@ def link_ability_boost(
     if folded_keywords(link) == {bp.HASTE} and not _pt(link):
         given = bi.haste_part(link, card, board, ABILITY)
         return given or bi.Part(ABILITY, link.unit, link.ability, word=word)
+    if word == PRICE_WORD and (there := _another_to_tap(link, board)) is not None:
+        got = link_ability_boost(
+            replace(link, price=""),
+            card,
+            board,
+            lifted=True,
+            alone=alone,
+            level=level,
+            when=bi.both(when, there),
+        )
+        if got.value:
+            return qp.quick(got, qp.row(TAP_ROW))
     met = link.delivery == _ATTACKS and link.narrowed == _ATTACKING
     loose = None if met else bi.loose_pick(link, card, board)
     if word == bi.NARROWED_PICK and loose is not None:
@@ -1321,6 +1346,18 @@ def _by_rule(
         attack = _own_attack(link, card)
         one = replace(_own_attack(unit, card), verb=ENLIST_ROW)
         return _rated(attack, card, board, one, (one,), thin=True, when=when)
+    if rule == EVENT_RULE and link.event_itself:
+        # "this creature or another Human": its own entering, then the others'
+        came = _by_rule(link, card, board, unit, ARRIVAL, when=when)
+        alone = replace(link, event_itself=False)
+        rest = _by_rule(alone, card, board, unit, rule, stacked=stacked, when=when)
+        return replace(
+            rest,
+            value=came.value + rest.value,
+            uses=came.uses + rest.uses,
+            inputs=tuple(dict.fromkeys((*came.inputs, *rest.inputs))),
+            marks=tuple(dict.fromkeys((*came.marks, *rest.marks))),
+        )
     f = ability_boost_rates()["read"]["half_round"][link.held]
     used = 0.0
     marks = [CASTS_EACH if rule == PROWESS_RULE else ONE_A_TURN]

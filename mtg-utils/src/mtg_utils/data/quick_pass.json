@@ -2621,6 +2621,111 @@
    "why": "a number of tokens no count of the board gives reads ONE. LOW where the number is large; HIGH where it is often none",
    "decision": "G576, G613, G616, 74, 75, 88",
    "example": "Hangarback Walker"
+  },
+  {
+   "id": "NB.1",
+   "word": "boost_impact.NARROWED_PICK",
+   "family": "boost",
+   "formula": "counted",
+   "factor": {
+    "value": 1,
+    "what": "the chance is the number's own (links/having.py)"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a creature 'other than' the enchanted one or the one the event names: another creature of yours, there where a second one is out",
+   "decision": "80, 77, 146",
+   "example": "Due Diligence"
+  },
+  {
+   "id": "NB.2",
+   "word": "boost_impact.NARROWED_PICK",
+   "family": "boost",
+   "formula": "counted",
+   "factor": {
+    "value": 1,
+    "what": "the chance is the number's own (links/having.py)"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a pick among two kinds of which one is a counted kind of creature ('target Mount or Vehicle'): that arm alone",
+   "decision": "80, 77, 146",
+   "example": "Daring Mechanic"
+  },
+  {
+   "id": "NB.3",
+   "word": "boost_impact.NO_CELL",
+   "family": "boost",
+   "formula": "counted",
+   "factor": {
+    "value": 1,
+    "what": "the chance is the number's own (links/having.py)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "your creatures in a state a count answers: one of them wears the Aura (enchanted) or the Equipment (equipped) you have out, by that kind's own count; a card whose other ability makes the attachment itself is left unread, or it entered this turn (counted)",
+   "decision": "80, 77, 146",
+   "example": "Raucous Entertainer"
+  },
+  {
+   "id": "NB.4",
+   "word": "boost_impact.MODE_CHOSEN",
+   "family": "boost",
+   "formula": "counted",
+   "factor": {
+    "value": 1,
+    "what": "the choice is made: 1"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a Siege's mode, chosen as it enters: each choice at its full number (decisions 122 and 125), never the condition value; HIGH where the other choice is taken",
+   "decision": "80, 77, 146",
+   "example": "Barrensteppe Siege"
+  },
+  {
+   "id": "NB.5",
+   "word": "boost_impact.THIN",
+   "family": "boost",
+   "formula": "counted",
+   "factor": {
+    "value": 1,
+    "what": "the card itself"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a group of a kind too few decks play, on a card that is one of them itself: its own body alone, the others unread",
+   "decision": "80, 77, 146",
+   "example": "Nazgûl"
+  },
+  {
+   "id": "NB.6",
+   "word": "boost_impact.REPEATED_KEYWORD",
+   "family": "boost",
+   "formula": "counted",
+   "factor": {
+    "value": 1,
+    "what": "none: the first turn is the reading's own"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a keyword counter a step's trigger puts on the card's own body: the keyword from the first turn it happens on, at the attack share where the creature must be tapped, else the one condition value",
+   "decision": "80, 77, 146",
+   "example": "Acrobatic Cheerleader"
+  },
+  {
+   "id": "NB.7",
+   "word": "ability_boost_impact.PRICE_WORD",
+   "family": "boost",
+   "formula": "counted",
+   "factor": {
+    "value": 1,
+    "what": "the chance is the number's own (links/having.py)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a trigger paid by tapping another creature of a named kind: paid where you have one (HIGH: it may have attacked or be tapped; LOW: the deck of such a card plays more of the kind)",
+   "decision": "80, 77, 146",
+   "example": "Civil Servant"
   }
  ]
 }

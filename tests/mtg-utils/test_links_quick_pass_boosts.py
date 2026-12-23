@@ -322,11 +322,15 @@ def test_a_trigger_on_the_cards_own_event_off_the_battlefield_is_out():
     _unsized("Aloe Alchemist", ab.OFF_BATTLEFIELD_EVENT)
 
 
-def test_a_creature_subtype_event_is_the_type_match():
-    """K1 (G291.6's kind): "another Human you control enters" reads a narrowed share of
-    the deck's creatures; the flat event rate is not it. Ogre Battledriver's "another
+def test_a_creature_subtype_event_is_the_counted_kind():
+    """K1 (G291.6's kind): "another Human you control enters" reads the counted Humans
+    entering (slice `boost-narrowings`), never the flat event rate. Ogre Battledriver's "another
     creature" stays read (also in POINTS)."""
-    _unsized("Théoden, King of Rohan", qp.TYPE_MATCH)
+    king = ab.ability_boosts(
+        testkit.test_card("Théoden, King of Rohan"), BOARDS["limited"]
+    )
+    assert 0.55 < king.yours < 0.85
+    assert king.parts[0].status == qp.QUICK
     ogre = ab.ability_boosts(testkit.test_card("Ogre Battledriver"), BOARDS["limited"])
     assert ogre.yours > 0.0
     assert ogre.status == qp.QUICK

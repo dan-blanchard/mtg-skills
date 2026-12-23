@@ -275,6 +275,21 @@ CHOSEN_ROW = "CN.1"
 #: "with a +1/+1 counter on it", on a card that puts none on a creature (row CN.3).
 _WITH_COUNTER = ("Counters:GE:1:P1P1",)
 WITH_COUNTER_ROW = "CN.3"
+#: Slice `boost-narrowings`: a pick "other than" a named creature, the one counted arm
+#: of a choice of two kinds, a state a count answers, a Siege's choice, a kind too few
+#: decks play on a card that is one itself, a keyword counter from its first turn.
+ANOTHER_ROW, ONE_ARM_ROW, STATE_SHARE_ROW = "NB.1", "NB.2", "NB.3"
+CHOSEN_MODE_ROW, ITSELF_ALONE_ROW, FIRST_ROW = "NB.4", "NB.5", "NB.6"
+_NOT_THAT_ONE = frozenset({("Not",), ("DistinctFrom",)})
+_NEW = ("EnteredThisTurn",)
+_WORN = {
+    ("HasAttachment:Aura",): "Subtype:Aura",
+    ("HasAttachment:Equipment",): "Subtype:Equipment",
+}
+#: The row's own word (no link is left with it): the plain condition word stays the
+#: one row's that lifts it.
+MODE_CHOSEN = "a mode chosen as the card enters: read at its full number"
+_CHOSEN_MODE, _TAPPED, _AT_A_STEP = "ChosenLabelIs", "SourceIsTapped", "triggered:phase"
 #: A boost of the card's own that IS its body's size (the counters a printed 0/0
 #: enters with, an X paid, "gets +1/+1 for each …" on a printed toughness of 0) or
 #: the keywords of the station tier that makes it a creature: the body presence
@@ -1911,6 +1926,15 @@ def loose_pick(
         return replace(link, narrowed=()), one_has, HAS_COUNTER_ROW
     if link.narrowed in _STATES:
         return replace(link, narrowed=()), None, STATE_ROW
+    if link.narrowed in _NOT_THAT_ONE:
+        # "other than enchanted creature", "other than that creature": another of yours
+        def second(turn: int) -> float:
+            return _count(board, turn)["p_others_given_1"]
+
+        easy = replace(link, narrowed=(), others=True)
+        return easy, None if _own_creature(link, card) else second, ANOTHER_ROW
+    if (arm := _one_arm(link.narrowed)) is not None:
+        return replace(link, narrowed=(arm,)), None, ONE_ARM_ROW
     if _ATTACKING not in link.narrowed:
         return None
     rest = tuple(t for t in link.narrowed if t not in (_ATTACKING, _GROUNDED))
@@ -1929,6 +1953,74 @@ def loose_pick(
         return None
     there = cast("When", lambda turn: having.beside(kind, turn))
     return replace(link, narrowed=()), there, ATTACK_PICK_ROW
+
+
+def _one_arm(tokens: tuple[str, ...]) -> str | None:
+    """Of a pick among two kinds ("target Mount or Vehicle"), the one arm that is a kind
+    of creature a file counts, where the other arm names no such kind."""
+    kind = tokens[0] if len(tokens) == 1 else ""
+    if not kind.startswith("Either:") or having.creature_share(kind, 1) is not None:
+        return None
+    arms = kind.removeprefix("Either:").split("|")
+    known = [a for a in arms if having.creature_share(a, 1) is not None]
+    return known[0] if len(known) == 1 else None
+
+
+def _state_share(link: BoostLink, card: dict, board: Board) -> When | None:
+    """The share of your creatures, by turn, in a state a count answers: ENCHANTED or
+    EQUIPPED (one of them wears the Aura, or the Equipment, you have out: that kind's
+    own count, :func:`having.chance`) or ENTERED THIS TURN (the creatures counted as
+    entering on your own turn); ``None`` for any other state, and on a card whose other
+    ability makes the attachment itself (the average deck's count is not its own; one
+    that moves an attachment already out makes none: Kemba, Kha Enduring)."""
+    tokens, out = link.narrowed, _own_creature(link, card)
+    worn = _WORN.get(tokens, "")
+    makes = any(
+        one.held == ATTACHED and one.verb != _ATTACH_VERB and one.unit != link.unit
+        for one in card_boost_links(card)
+    )
+    if tokens != _NEW and (not worn or makes):
+        return None
+
+    def share(turn: int) -> float:
+        n = _count(board, turn)["e_n_given_1"]
+        if tokens == _NEW:
+            mean = having.turn_counts()["enters"][having.CREATURE]["own"]["mean"]
+            return min(1.0, mean[min(turn, len(mean)) - 1] / n)
+        return (having.chance(worn, 1, board, turn, out=out, itself=False) or 0.0) / n
+
+    return share
+
+
+def _first_of_many(
+    link: BoostLink, card: dict, board: Board, when: When | None
+) -> Part:
+    """A keyword counter a step's trigger puts on the card's own body: worth the
+    keyword from the FIRST turn it happens on: a second adds nothing (CR 702.9c). A
+    turn's chance is the board's attack share where the trigger asks that the creature
+    is tapped, else the one condition value; none on the turn
+    the card arrives."""
+    tapped = link.condition == _TAPPED
+    q = board.attack_rate if tapped else qp.factor(qp.row("Q1.1"))
+    firsts: dict[int, float] = {}
+    for came, out in arrival_profiles(printed_value(card), board, stays_as(card)):
+        for turn, w in weighed(out, when):
+            if turn > came:
+                first = q * (1 - q) ** (turn - came - 1)
+                firsts[turn] = firsts.get(turn, 0.0) + w * first
+    rows = tuple(sorted(firsts.items()))
+    value = _itself(link, card, board, rows, once=True)
+    part = Part(
+        ITSELF,
+        link.unit,
+        link.ability,
+        value=value,
+        events=sum(firsts.values()),
+        status=STATED,
+        inputs=_inputs(board, ITSELF, rows, [], link, once=True),
+        marks=(GROSS,),
+    )
+    return qp.quick(part, qp.row(FIRST_ROW))
 
 
 def answered(link: BoostLink) -> BoostLink:
@@ -3436,6 +3528,29 @@ def link_boosted(
                 part = replace(part, life=0.0, inputs=inputs)
             return part
 
+        if word == REPEATED_KEYWORD and link.delivery == _AT_A_STEP:
+            read = _first_of_many(link, card, board, when)
+            if read.value:
+                return read
+        own = link.held == COUNTER and _own_creature(link, card) and not link.others
+        if word == THIN and own and is_named(link.narrowed, link, card):
+            # of a kind too few decks play: the card itself is one of them (LOW)
+            read = link_boosted(
+                replace(link, who="self", narrowed=()), card, board, when
+            )
+            if read.value:
+                return qp.quick(read, qp.row(ITSELF_ALONE_ROW))
+        state = _state_share(link, card, board)
+        if word == NO_CELL and state is not None:
+            read = link_boosted(
+                replace(link, narrowed=()), card, board, both(when, state)
+            )
+            if read.value:
+                return qp.quick(read, qp.row(STATE_SHARE_ROW))
+        if word in _CONDITIONS and link.condition == _CHOSEN_MODE:
+            # met by the choice made as it enters: each choice at its full number
+            read = link_boosted(answered(link), card, board, when)
+            return qp.quick(read, qp.row(CHOSEN_MODE_ROW)) if read.value else read
         if word == NO_CELL and link.held == STATIC and link.narrowed in _COUNTERED:
             read = _on_countered(link, card, board)
             if read is not None:

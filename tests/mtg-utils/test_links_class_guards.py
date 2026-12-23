@@ -146,6 +146,16 @@ def test_every_class_built_from_the_shared_facts_holds_every_key(monkeypatch):
 #: table did not list them. B10.1 (a counted-kill ambush's life kept) is read by id.
 _READ_WITHOUT_A_LINK = frozenset(
     {
+        # slice `boost-narrowings`: their own calls read the narrowing, the choice or
+        # the price, and no condition value
+        "B8.2",
+        "NB.1",
+        "NB.2",
+        "NB.3",
+        "NB.4",
+        "NB.5",
+        "NB.6",
+        "NB.7",
         # a made token's body, copy and own boost: read by the token link
         "TK.1",
         "TK.2",

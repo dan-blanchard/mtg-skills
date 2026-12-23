@@ -252,6 +252,22 @@ def _either_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
                 yield id(effect), Option(f"{tree.name}|{index}|either", at, 1, 2)
 
 
+def _entered_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
+    """A choice made as the permanent enters ("choose Abzan or Mardu"): each ability its
+    label opens (phase's ``ChosenLabelIs``) is one option."""
+    named = [
+        (unit, str(getattr(node, "label", "")))
+        for unit in tree.units
+        for node in iter_typed_nodes(unit.node)
+        if tag_of(node) == "ChosenLabelIs"
+    ]
+    labels = tuple(dict.fromkeys(label for _unit, label in named))
+    if len(labels) > 1:
+        for unit, label in named:
+            at = labels.index(label)
+            yield id(unit), Option(f"{tree.name}|entered", at, 1, len(labels))
+
+
 def _options(tree: ConceptTree) -> dict[object, Option]:
     """Every option of one face, keyed by its unit, its unit and mode, its nodes. Walked
     once a tree (``reads.memo_on``)."""
@@ -264,6 +280,7 @@ def _options(tree: ConceptTree) -> dict[object, Option]:
             **dict(_loyalty_options(t)),
             **dict(_spell_options(t)),
             **dict(_either_options(t)),
+            **dict(_entered_options(t)),
         },
     )
 

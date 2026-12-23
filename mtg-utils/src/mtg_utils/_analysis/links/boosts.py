@@ -83,6 +83,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
     acts_on_a_group,
     at_instant_speed,
+    attachment_kinds,
     attacking_player_side,
     chosen_x_sign,
     condition_reads,
@@ -466,6 +467,13 @@ class BoostLink:
     #: 603.12): ``mana``, ``card``, ``permanent``, ``life``, ``tap``, ``energy``,
     #: ``compound`` for two kinds, another cost's own tag; ``""`` for none.
     price: str = ""
+    #: The kind of creature a ``tap`` price taps ("tap another untapped Citizen you
+    #: control"), its filter's narrowing joined as ``narrowed`` tokens are; ``""``
+    #: for any other price or a kind the filter does not name.
+    price_kind: str = ""
+    #: Its event is the card's OWN entering too ("Whenever this creature or another
+    #: Human you control enters"): one use as it arrives, beside the counted others.
+    event_itself: bool = False
     #: The counted curve of a trigger that asks energy (``deaths.energy_curve``): how
     #: often its own energy pays a use, by turn out; ``""`` where none is counted.
     energy: str = ""
@@ -890,7 +898,7 @@ def _whom(
         "side": _side_of(
             obj, group=group, attacking=attacking_player_side(unit) == "you"
         ),
-        "narrowed": tuple(_narrowing(obj)),
+        "narrowed": _narrowed(obj),
         "others": "Another" in filter_predicates(obj),
         "targeted": not group and _targeted(unit, node, target),
     }
@@ -1173,7 +1181,7 @@ def _arm_whom(tree: ConceptTree, arm: object) -> dict | None:
         return {
             "who": "group",
             "side": _side_of(arm, group=True),
-            "narrowed": tuple(_narrowing(arm)),
+            "narrowed": _narrowed(arm),
             "others": "Another" in filter_predicates(arm),
         }
     return {"who": "unknown", "side": ""}
@@ -1342,6 +1350,7 @@ def _placement_link(
             conditional=_conditional(unit, node),
             condition=_condition(unit, node),
             price=price_of(unit, node),
+            price_kind=price_kind_of(unit),
             condition_reads=_condition_reads(unit, node),
             asks=_unit_asks(unit, node),
             on_made=made,
@@ -1431,6 +1440,58 @@ def price_of(unit: AbilityUnit, node: object) -> str:
             kinds.append(_PRICE_KINDS[tag])
     found = tuple(dict.fromkeys(kinds))
     return found[0] if len(found) == 1 else "compound" if found else ""
+
+
+def price_kind_of(unit: AbilityUnit) -> str:
+    """:attr:`BoostLink.price_kind`: the one kind of ANOTHER creature of yours a
+    trigger's tap price names, one of them; ``""`` for any other payment."""
+    if unit.origin != "trigger":
+        return ""
+    found = [
+        filt
+        for made in iter_typed_nodes(unit.node)
+        if tag_of(made) == "PayCost"
+        for leaf in iter_cost_leaves(getattr(made, "cost", None))
+        if tag_of(leaf) == "TapCreatures"
+        and getattr(getattr(leaf, "requirement", None), "count", None) == 1
+        and (filt := getattr(leaf, "filter", None)) is not None
+        and _side_of(filt, group=True) == "yours"
+        and _is_other(filt)
+    ]
+    kinds = {tuple(t for t in _narrowing(f) if t != "Untapped") for f in found}
+    return " & ".join(kinds.pop()) if len(kinds) == 1 else ""
+
+
+#: "enchanted" and "equipped" are one tag whose ``kind`` tells them apart.
+_WEARS = "HasAttachment"
+
+
+def _narrowed(filt: object) -> tuple[str, ...]:
+    """``deaths._narrowing``'s tokens with two facts it drops: the KIND of attachment
+    ("enchanted": ``HasAttachment:Aura``; "equipped": ``HasAttachment:Equipment``), and
+    of a choice whose arms share a token the one each arm adds ("each Frog, Rabbit,
+    Raccoon, or Squirrel you control that entered this turn": Oakhollow Village)."""
+    tokens = _narrowing(filt)
+    if _WEARS in tokens and len(kinds := attachment_kinds(filt)) == 1:
+        tokens = tuple(f"{t}:{min(kinds)}" if t == _WEARS else t for t in tokens)
+    if tag_of(filt) == "Or" and tokens and not tokens[0].startswith("Either:"):
+        rest = [set(_narrowing(a)) - set(tokens) for a in list_field(filt, "filters")]
+        if all(rest) and len(own := sorted({min(arm) for arm in rest})) > 1:
+            tokens = (f"Either:{'|'.join(own)}", *tokens)
+    return tokens
+
+
+def _is_other(filt: object) -> bool:
+    return any(tag_of(p) == "Another" for p in getattr(filt, "properties", ()) or ())
+
+
+def _beside_itself(watched: object) -> object | None:
+    """The other arm of "this creature or another Human you control" (phase's ``Or`` of
+    the source and one typed "another"); ``None`` for any other watched object."""
+    arms = getattr(watched, "filters", None) if tag_of(watched) == "Or" else None
+    others = [a for a in arms or () if tag_of(a) != "SelfRef"]
+    one = len(others) == 1 and len(arms or ()) == 1 + len(others)
+    return others[0] if one and _is_other(others[0]) else None
 
 
 def _conditional(unit: AbilityUnit, node: object) -> bool:
@@ -1620,6 +1681,7 @@ def _pump_link(
             conditional=_conditional(unit, node),
             condition=_condition(unit, node),
             price=price_of(unit, node),
+            price_kind=price_kind_of(unit),
             condition_reads=_condition_reads(unit, node),
             asks=_unit_asks(unit, node),
             **whom,
@@ -1681,6 +1743,7 @@ def _generic_links(
                 conditional=_conditional(unit, node),
                 condition=_condition(unit, node),
                 price=price_of(unit, node),
+                price_kind=price_kind_of(unit),
                 condition_reads=_condition_reads(unit, node),
                 asks=_unit_asks(unit, node),
                 option=option_of(tree, unit, node=node),
@@ -1961,6 +2024,7 @@ def _double_link(
             conditional=_conditional(unit, node),
             condition=_condition(unit, node),
             price=price_of(unit, node),
+            price_kind=price_kind_of(unit),
             condition_reads=_condition_reads(unit, node),
             asks=_unit_asks(unit, node),
             **whom,
@@ -1994,6 +2058,7 @@ def _unit_links(
     out: list[BoostLink] = []
     gone: list[LeftOut] = []
     if unit.origin == "static":
+        base = replace(base, option=option_of(tree, unit))
         _static_links(tree, unit, base, out, gone)
         return out, gone
     for c in unit.effects:
@@ -2065,6 +2130,7 @@ def _action_link(
             conditional=_conditional(unit, node),
             condition=_condition(unit, node),
             price=price_of(unit, node),
+            price_kind=price_kind_of(unit),
             condition_reads=_condition_reads(unit, node),
             asks=_unit_asks(unit, node),
         )
@@ -2229,7 +2295,12 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
             row = NO_ROW
         if limit.startswith("Nth"):
             plain = nth == _SECOND and not (kinds or wait.narrowed)
-            row, narrowed = "second_spell" if plain else NO_ROW, False
+            # "your first instant or sorcery spell each turn": a turn with a cast of
+            # the kind, once: the event is that first cast
+            first = nth == 1 and bool(kinds) and row and not narrowed
+            once = once or bool(first)
+            row = row if first else "second_spell" if plain else NO_ROW
+            narrowed = False
         given = any(
             tag_of(effect.node) in _PERMISSIONS
             for one in tree.units
@@ -2258,7 +2329,14 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
         row = "leaves_any"
     elif row and _side_of(watched, group=True) != "yours":
         row = ""
-    kind = having.ENTERS + " & ".join(_watch_narrowed(unit))
+    if event == "enters" and (other := _beside_itself(watched)) is not None:
+        # "Whenever this creature or another Human you control enters": the others'
+        # entering, counted by kind, beside its own arrival (``event_itself``)
+        watched, types = other, ()
+        kinds_named = tuple(t for t in _narrowing(other) if t not in _WATCH_PLAIN)
+    else:
+        kinds_named = _watch_narrowed(unit)
+    kind = having.ENTERS + " & ".join(kinds_named)
     if (
         event == "enters"
         and types in ((), ("Creature",))
@@ -2269,6 +2347,9 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
         row, narrowed = kind, False
     return {
         "event_row": row,
+        "event_itself": event == "enters"
+        and row == kind
+        and _beside_itself(getattr(trig, "valid_card", None)) is not None,
         "event_colours": colours,
         "event_own": limit == "OnlyDuringYourTurn",
         "event_once": once,
