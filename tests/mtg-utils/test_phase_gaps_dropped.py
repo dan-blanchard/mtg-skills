@@ -84,7 +84,6 @@ def test_attraction_unknown_modes_were_already_served(name):
 
 _PARKED_ATTACK_RECIPIENTS = [
     "Vengeful Pharaoh",  # an Unknown trigger mode
-    "Tenuous Truce",  # an Unknown trigger mode
     "Trove of Temptation",  # an effect_structure residue
     "Ever-Watching Threshold",  # an unparsed_condition residue
     "Sivitri, Dragon Master",  # an unparsed_quantity residue
@@ -93,7 +92,9 @@ _PARKED_ATTACK_RECIPIENTS = [
 ]
 
 
-@pytest.mark.parametrize("name", _PARKED_ATTACK_RECIPIENTS)
+# Tenuous Truce: "a planeswalker they control ... a planeswalker you control", which
+# phase types as its triggers' ``attack_target_filter`` since v0.148.0
+@pytest.mark.parametrize("name", [*_PARKED_ATTACK_RECIPIENTS, "Tenuous Truce"])
 def test_protective_cards_are_not_superfriends_payoffs(name):
     # Each names "you or planeswalkers you control" together: CR 506.2 makes
     # that pair what an attack can reach, so an attack restriction or watcher

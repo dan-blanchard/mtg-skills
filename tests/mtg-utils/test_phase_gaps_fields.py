@@ -368,7 +368,6 @@ _DROPPED_OWNERS = {
     "Grime Gorger": "opponents",  # "from defending player's graveyard"
     "Skullsnatcher": "opponents",  # "from that player's graveyard"
     "Zombie Cannibal": "opponents",
-    "Savior of Ollenbock": "any",  # "creature card from a graveyard"
 }
 
 

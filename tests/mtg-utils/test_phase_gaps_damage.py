@@ -162,7 +162,7 @@ def test_a_replacement_idiom_is_its_own_sentences_reading(raw, tokens):
 
 
 @pytest.mark.retirement_canary
-@pytest.mark.parametrize("name", ["Prairie Dog", "Zabaz, the Glimmerwasp"])
+@pytest.mark.parametrize("name", ["Prairie Dog"])
 def test_counter_bonus_is_still_a_residue_canary(name):
     assert _parked(name, "that many plus one"), (
         f"{name}: RETIRE-READY — phase now types the AddCounter replacement. Drop "
@@ -172,9 +172,17 @@ def test_counter_bonus_is_still_a_residue_canary(name):
     )
 
 
-@pytest.mark.parametrize("name", ["Prairie Dog", "Zabaz, the Glimmerwasp"])
-def test_counter_bonus_serves_counter_replace_bonus(name):
-    assert _recovered(name, "counter_bonus")
+@pytest.mark.parametrize(
+    ("name", "recovered"),
+    [
+        ("Prairie Dog", True),
+        # "that many plus one +1/+1 counters are put on it instead": phase's own
+        # ``AddCounter`` replacement since v0.148.0
+        ("Zabaz, the Glimmerwasp", False),
+    ],
+)
+def test_a_counter_bonus_serves_counter_replace_bonus(name, recovered):
+    assert bool(_recovered(name, "counter_bonus")) is recovered
     assert {"counter_replace_bonus|you|", "counter_doubling|you|"} <= _idents(name)
 
 
@@ -189,7 +197,6 @@ def test_a_players_counter_bonus_is_not_a_counter_placement(name):
 
 _DEBUFF_STATICS = [
     "Death's Approach",
-    "Disturbing Conversion",
     "Nuclear Fallout",
     "Sewer Plague",  # "perpetually gets -2/-2" (off-format; its ledger row retired)
 ]
@@ -206,11 +213,12 @@ def test_shrink_is_still_a_residue_canary(name):
     )
 
 
-#: The residues the recovery stage still reads; Death's Approach's and Disturbing
-#: Conversion's parked line is rewritten first by ``misparsed_shapes``' parked
-#: static pump row (``_parked_static_pump``), so no ``debuff`` concept is left.
+#: The residues the recovery stage still reads; Death's Approach's parked line is
+#: rewritten first by ``misparsed_shapes``' parked static pump row
+#: (``_parked_static_pump``), and phase types Disturbing Conversion's itself, so no
+#: ``debuff`` concept is left on either.
 _RECOVERED_DEBUFFS = ["Nuclear Fallout", "Sewer Plague"]
-_REWRITTEN_DEBUFFS = ["Death's Approach", "Disturbing Conversion"]
+_TYPED_DEBUFFS = ["Death's Approach", "Disturbing Conversion"]
 
 
 @pytest.mark.parametrize("name", _RECOVERED_DEBUFFS)
@@ -219,8 +227,8 @@ def test_recovered_shrink_serves_debuff_makers(name):
     assert "debuff_makers|any|" in _idents(name)
 
 
-@pytest.mark.parametrize("name", _REWRITTEN_DEBUFFS)
-def test_rewritten_static_shrink_serves_debuff_makers(name):
+@pytest.mark.parametrize("name", _TYPED_DEBUFFS)
+def test_typed_static_shrink_serves_debuff_makers(name):
     """The typed static the parked static pump row writes (its negative
     ``AddDynamicPower``) serves the static-shrink read, not the residue."""
     assert not _recovered(name, "debuff")

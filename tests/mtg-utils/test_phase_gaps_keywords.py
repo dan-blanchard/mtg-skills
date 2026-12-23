@@ -189,7 +189,6 @@ _RESIDUES = [
         "flying",
     ),  # "Create X 1/1 … Faerie Rogue … tokens with flying"
     ("Reaper of Night // Harvest Fear", "flying"),  # "it gains flying until …"
-    ("Genku, Future Shaper", "vigilance"),  # "• 2/2 white Fox with vigilance"
     ("Inventive Wingsmith", "flying"),  # "put a flying counter on it"
     ("Mardu Thunderkite", "lifelink"),  # "your choice of menace, lifelink, or haste"
     ("Rushblade Commander", "haste"),  # a failed static "… have haste"

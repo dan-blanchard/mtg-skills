@@ -157,6 +157,12 @@ def test_an_exile_with_counters_is_no_such_drawback() -> None:  # invariant:
     assert not learned_lines(test_card("Darigaaz Reincarnated"), LIMITED)
 
 
-def test_a_take_that_drops_what_it_asks_for_is_open() -> None:
-    """phase reads "a card with {X} in its mana cost" as any card."""
-    assert [a for a in _classed("Rosheen, Roaring Prophet") if "{X}" in a.sub]
+def test_a_take_asks_for_what_the_card_asks_for() -> None:
+    """ "a card with {X} in its mana cost from among them": phase types the {X}
+    since v0.148.0, so the line is not opened; the take is of a kind no count
+    answers, never of any card."""
+    rosheen = test_card("Rosheen, Roaring Prophet")
+    (link,) = card_draw_links(rosheen)
+    assert link.takes == (("unread",),)
+    assert di.cards_gained(rosheen, LIMITED) == 0
+    assert not [a for a in _classed("Rosheen, Roaring Prophet") if a.cls == "D"]

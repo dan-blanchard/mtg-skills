@@ -40,11 +40,10 @@ def _classes(name: str) -> dict[int, tuple[str, tuple[str, ...], bool]]:
         ("Drana and Linvala", 0, (W, (HAS_ABILITIES,), False)),
         # a clause beside a counted effect: the line stays counted, and learned too
         ("Goldberry, River-Daughter", 1, (A, ("MoveCounters",), False)),
-        # its own line's limit: the counted line carries it
-        ("Flywheel Racer", 0, (A, (), False)),
-        # carried outside the line: the choice two other lines read; fit
+        # its own line's rider: the counted line carries it
+        ("Malicious Eclipse", 0, (A, (), False)),
+        # carried outside the line: the choice two other lines read
         ("Scheming Fence", 0, (N, ("N6",), False)),
-        ("Kaheera, the Orphanguard", 0, (N, ("N13",), False)),
         # one word, two abilities: each keyed on its whole text
         ("Portent Tracker", 1, (W, ("battle counters",), False)),
     ],
@@ -153,6 +152,7 @@ def test_nothing_reads_the_mark_but_the_coverage_classes():
         "_card_ir/unit_text.py",  # the coverage row carries it
         "_analysis/links/learned.py",  # asks which kinds a line carries
         "_analysis/links/ability_classes.py",  # files the ability by it
+        "build_card_snapshot.py",  # its rows' cards go into the test snapshot
         "_guards/files.py",  # counts the table's rows: they may only shrink
     }
 

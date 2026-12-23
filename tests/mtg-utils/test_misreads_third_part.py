@@ -130,11 +130,11 @@ def test_one_fewer_than_discarded_is_no_card(name: str) -> None:
     assert all(link.amount is None for link in card_draw_links(test_card(name)))
 
 
-# invariant: the refit read the take's mill before the line was opened
-@pytest.mark.parametrize("name", ["Rosheen, Roaring Prophet"])
+# invariant: the line is opened for its tokens' condition; its exile was learned
+@pytest.mark.parametrize("name", ["Summoner's Sending"])
 def test_what_stands_on_an_opened_line_is_still_learned(name: str) -> None:
     got = ac.classify(fm.card_row(test_card(name), LIMITED))
-    assert [a.kinds for a in got if a.cls == "D"] == [("mill",)]
+    assert [a.kinds for a in got if a.cls == "D"] == [("graveyard theirs",)]
 
 
 # invariant: the discard every opponent makes was read before the line was opened

@@ -307,20 +307,32 @@ def test_getting_energy_is_an_energy_maker(name):
 @pytest.mark.parametrize(
     ("name", "residue"),
     [
-        ("Reiterating Bolt", "unrecognized_clause_head"),
         ("Salvation Colossus", "unknown"),
-        ("Izzet Generatorium", "unparsed_condition"),
     ],
 )
 def test_paying_energy_is_energy_matters(name, residue):
     """CR 107.14: "To pay {E}, a player removes one energy counter from
-    themselves" — a cost paid in {E} wants the makers (replicate CR 702.56a,
-    unearth 702.84a, Izzet Generatorium's paid-{E} activation condition)."""
+    themselves" — a cost paid in {E} wants the makers (unearth, CR 702.84a)."""
     assert static_token(_residue_text(name, residue)) == "energy_payment"
     assert [c.concept for c in _recovered(name)["energy_payment"]] == ["pay_energy"]
     assert ("energy", "matters") in {
         (e.resource, e.side) for t in _trees(name) for e in keyword_resource_events(t)
     }
+    assert "energy_matters|you|" in _idents(name)
+
+
+@pytest.mark.parametrize(
+    ("name", "typed"),
+    [
+        # "Replicate—Pay {E}{E}{E}" (CR 702.56a)
+        ("Reiterating Bolt", "PayEnergy"),
+        # "Activate only if you've paid or lost four or more {E} this turn"
+        ("Izzet Generatorium", "EnergyPaidOrLostThisTurn"),
+    ],
+)
+def test_energy_paid_in_phases_own_nodes_is_energy_matters(name, typed):
+    """The same payment (CR 107.14) phase types itself since v0.148.0."""
+    assert typed in _raw_tags(name)
     assert "energy_matters|you|" in _idents(name)
 
 
@@ -432,21 +444,7 @@ _PARKED = [
         "GainEnergy",
         "gain_energy",
     ),
-    (
-        "Reiterating Bolt",
-        "unrecognized_clause_head",
-        "energy_payment",
-        "PayEnergy",
-        "energy_payment",
-    ),
     ("Salvation Colossus", "unknown", "energy_payment", "PayEnergy", "energy_payment"),
-    (
-        "Izzet Generatorium",
-        "unparsed_condition",
-        "energy_payment",
-        None,
-        "energy_payment",
-    ),
     ("Ethereal Valkyrie", "unrecognized_clause_head", "foretell", None, "foretell"),
     ("Karfell Harbinger", "unparsed_verb_arguments", "foretell", None, "foretell"),
     ("Ranar the Ever-Watchful", "static_structure", "foretell", None, "foretell"),
