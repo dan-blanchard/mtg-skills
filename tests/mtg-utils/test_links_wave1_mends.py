@@ -53,7 +53,7 @@ def test_the_class_curve_is_the_scripts_byte_for_byte():
     raw = files("mtg_utils").joinpath("data/class_levels.json").read_bytes()
     assert (
         hashlib.sha256(raw).hexdigest()
-        == "de14f4127aeb18d705769aa0f5567bd18775e94979c4d408c7c385875e6a7d24"
+        == "8112943ece32605629eff27569b5c26d2fea76bbe017bf96383683c37855ba6a"
     )
 
 
@@ -78,9 +78,10 @@ def test_the_class_curve_is_the_scripts_byte_for_byte():
         ("Faramir, Field Commander", "card draw", "yours", 0.23, 0.29),
         # level 3 at {5}: 3.0 turns x .14 standing there x .42 attacks x .95 x 1.8 points
         # (+2.4/+2.4 on one creature for half a round)
-        ("Party Dude", "boosts", "yours", 0.24, 0.38),
+        # (a Class stays as counted for a Class: mends-a, x 1.3 to 1.7)
+        ("Party Dude", "boosts", "yours", 0.42, 0.62),
         # two cards x .52 of the seen copies come to level 2 x .95
-        ("Wizard Class", "card draw", "yours", 0.9, 1.15),
+        ("Wizard Class", "card draw", "yours", 1.14, 1.4),
         # an activated haste once: the number before it was read in two places
         ("Raccoon Rallier", "boosts", HASTE, 1.2, 1.4),
         ("Hanweir Battlements", "boosts", HASTE, 1.2, 1.4),
@@ -298,9 +299,10 @@ def test_a_counter_put_this_turn_is_not_a_counter_held():
     ("name", "low", "high"),
     [
         # exiled only where it is black: .72 of a plain removal's worth x .22
-        ("Divine Smite", 0.143, 0.175),
+        # .42 of a plain kill, as Execute finds its one colour (mends-a)
+        ("Divine Smite", 0.26, 0.32),
         # -4/-1 kills .338 a copy seen, -4/-4 .706: .338 x .78 + .706 x .22
-        ("Ray of Enfeeblement", 0.375, 0.46),
+        ("Ray of Enfeeblement", 0.44, 0.54),
     ],
 )
 def test_if_that_creature_is_a_colour_reads_the_colours_share(name, low, high):

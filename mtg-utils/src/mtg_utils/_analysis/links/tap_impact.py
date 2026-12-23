@@ -61,7 +61,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
-from mtg_utils._analysis.links import energy, having, how_many, legacy
+from mtg_utils._analysis.links import energy, gates, having, how_many, legacy
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     from_turn,
@@ -392,6 +392,7 @@ def _tapped(
 def link_tapped(card: dict, link: TapLink, board: Board) -> LinkTapped:
     """``link``'s three events over a game on ``board``, per seen copy: 0 with its
     word where the number leaves it unsized (:func:`zero_word`)."""
+    link = gates.beside(link, card)
     word = zero_word(card, link, board)
     if word:
         return LinkTapped(word=word)

@@ -157,12 +157,11 @@ def test_what_is_taken_whatever_you_choose_stays_a_loss(name):
         ("Heart-Piercer Manticore", BRAWL, 0.5785, 0.4838),
         # both ways to pay give up a creature: "sacrifice a creature or sacrifice a
         # modified creature"
-        ("Lethal Throwdown", LIMITED, 0.7808, 0.7905),
+        # (a named price as often as its kill: mends-a)
+        ("Lethal Throwdown", LIMITED, 0.7905, 0.7905),
         # "sacrifice it unless it escaped": the card, on a 3-mana creature's casts
         # (0.8372 / 0.6539) x 1; its 3 damage aimed at your own is the rest of what
         # was charged before (1.6120 / 1.2420)
-        ("Phlage, Titan of Fire's Fury", LIMITED, 0.8372, 0.7747),
-        ("Phlage, Titan of Fire's Fury", BRAWL, 0.6539, 0.5882),
         # exploit's creature is charged; "destroy target non-Demon creature" aimed at
         # your own is apart
         ("Silumgar Butcher", LIMITED, 0.7298, 0.6753),
@@ -235,13 +234,15 @@ def test_an_option_of_a_choice_reads_the_same_rule():
 
 
 def test_a_second_cast_reads_the_same_rule():
-    """Phlage cast again by its escape: both parts, apart."""
+    """Phlage cast again by its escape: its own end is its body's to say (mends-a), its
+    damage yours only if aimed at your own."""
     card = testkit.test_card("Phlage, Titan of Fire's Fury")
     read = vr.card_readout(card, LIMITED)
     again = next(f.figures for f in read.families if f.family == "second cast")
     head = "second cast (escape): removal: "
     own = {f.part.removeprefix(head) for f in again if f.part.startswith(head)}
-    assert {"yours", AIMED} <= own
+    assert AIMED in own
+    assert "yours" not in own
 
 
 def test_a_plan_part_names_your_side_by_the_same_rule():

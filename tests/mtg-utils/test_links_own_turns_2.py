@@ -39,7 +39,7 @@ def _value(name: str, board) -> float:
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
-        ("Innkeeper's Talent", 6.910, 4.975),  # the beginning of combat
+        ("Innkeeper's Talent", 8.7361, 6.2315),  # the beginning of combat
         ("Ajani, Adversary of Tyrants", 7.941, 3.801),  # a walker's plus
         ("Ajani Steadfast", 5.532, 3.355),  # a walker's, on each creature
         ("Alesha, Who Laughs at Fate", 2.499, 2.434),  # your attack, its own body

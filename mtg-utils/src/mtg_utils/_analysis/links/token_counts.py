@@ -422,6 +422,10 @@ def holds(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
 
     if (later := later_event(card, link)) is not None:
         return later
+    if (counted := gates.counted_condition(link, card)) is not None:
+        # "you may pay {1}. When you do", as the card itself arrives; the death this
+        # turn of the creature the same card pumps
+        return gates.when(counted, cast_for(card, link), board, "")
     if link.conditional and link.asks and link.asks[0] == having.BURIED:
         # "if there are two or more creature cards in your graveyard": counted by turn,
         # for a maker that goes off once too
@@ -505,6 +509,10 @@ def _uncounted(card: dict, link: BodyLink, board: Board) -> bool:
     later = link.later_event not in ("", ATTACKED)
     gated = link.gated or link.opponent_decides or later
     if link.branch or not (link.repeatable and gated):
+        return False
+    if link.own_condition and link.asks is None and not (link.price or later):
+        # "you may have an opponent gain control of ... When you do": your own act, made
+        # anew each time the trigger comes (Iroh, Tea Master), at the condition value
         return False
     return holds(card, link, board) is None
 

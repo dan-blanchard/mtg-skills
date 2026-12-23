@@ -46,5 +46,56 @@
    0.826,
    0.888
   ]
+ },
+ "stay": {
+  "by_turns": [
+   1.0,
+   0.9645,
+   0.9363,
+   0.9116,
+   0.8881,
+   0.8634,
+   0.8377,
+   0.811,
+   0.7839,
+   0.753,
+   0.7207,
+   0.6889,
+   0.6583
+  ],
+  "meta": {
+   "what": "of the user's cast copies of a Class whose game lasts that many own turns more, the share still on the battlefield that many own turns after the cast; [0]: the turn it is cast",
+   "copies": [
+    230777,
+    201233,
+    170433,
+    139069,
+    108731,
+    80575,
+    56689,
+    37842,
+    24414,
+    15326,
+    9422,
+    5859
+   ],
+   "sets": [
+    "AFR",
+    "BLB",
+    "TMT"
+   ],
+   "boards": {
+    "limited": "measured",
+    "brawl": "carried",
+    "commander": "carried"
+   },
+   "written_by": "impact/mends-a/stay.py",
+   "sources": [
+    {
+     "path": "impact/mends-a/stay.json",
+     "sha256": "bf65f71c3f3064f06c202501bf45d6a4ae6a0324a72a9500bf5b391b8919e1a8"
+    }
+   ]
+  }
  }
 }

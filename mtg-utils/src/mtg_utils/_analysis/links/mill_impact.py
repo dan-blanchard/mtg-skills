@@ -53,7 +53,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
-from mtg_utils._analysis.links import how_many, quick_pass
+from mtg_utils._analysis.links import gates, how_many, quick_pass
 from mtg_utils._analysis.links.body_presence import buried
 from mtg_utils._analysis.links.cost_impact import own_count
 from mtg_utils._analysis.links.counter_impact import share_that_counters
@@ -302,6 +302,9 @@ def link_milled(card: dict, link: MillLink, board: Board) -> LinkMilled:
         count * _amount(link, card, board, turn) * _the_rest(link, card, board, turn)
         for turn, count in _profile(link, card, board)
     )
+    if (counted := gates.pumped_dies(link, card)) is not None:
+        met = gates.when(counted, printed_value(card), board, stays_as(card))
+        used, link = used * met(1), replace(link, conditional=False)
     each = used * _chance(link, board)
     if link.verb == DREAD and link.side in _THEIRS:
         # the countered spell's controller's: only where one is countered

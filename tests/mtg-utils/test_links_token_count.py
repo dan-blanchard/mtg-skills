@@ -128,7 +128,7 @@ def _bodies_without(
         # (Aether Refinery, an artifact of mana value 6, 1.628 before): every
         # turn by the use-rate table at the value, 0.70 x 1.6283 (the cap read
         # 0.5498)
-        ("Aether Refinery", 0.4036),  # one firing (decision 220)
+        ("Aether Refinery", 0.8367),  # its own act anew each time (mends-a)
         # another player's sacrifice, a state of the game (ONE-VALUE; L1w),
         # on an Equipment's trigger on its carrier (G73): the condition and
         # the carrier's word, the value once: "Whenever equipped creature

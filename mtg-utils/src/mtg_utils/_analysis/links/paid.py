@@ -93,6 +93,7 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     """What the ability of ``link``, a payment, buys on ``board``, over the registry's
     families (:class:`Bought`): the links of the payment's own unit, or of its ability's
     key where a family's link names no unit."""
+    from mtg_utils._analysis.links import at_once
     from mtg_utils._analysis.links import families as fa
     from mtg_utils._analysis.links.boosts import card_boost_links
 
@@ -126,6 +127,10 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                     # as often as the tap finds a creature, "if you do" once
                     found = fam.value(card, got, side, board, lambda _status: None)
                     used = min(used, found or 0.0) * board.conditional
+                if used is None and at_once.own_made(link):
+                    # a number that hands over no uses: one thing a use (a card put)
+                    parts = fam.parts(card, got, side, board) if fam.parts else ()
+                    used = next((n for _p, u, n in parts if u == fam.units[0]), None)
                 known = known and used is not None
                 option = getattr(got, "option", None)
                 most[option] = max(most.get(option, 0.0), used or 0.0)
@@ -173,19 +178,55 @@ def counted(card: dict, board: Board) -> Callable[[DeathLink, float], float]:
         if link.delivery == "state" and link.whose == "self":
             return 0.0  # a Saga creature's own end: its body's stay stops there
         if not is_payment(link):
-            return own
+            return 0.0 if own and _said_by_its_body(card, link) else own
         buys = bought(card, link, board)
         uses = buys.uses
         if uses is None and _uncounted(card, link, board):
             return 0.0
         most = _NOTHING if uses is None else uses * (link.amount or 1)
-        got = min(own, most) * buys.chance
+        # a price names what is given up and finds it as often as it is paid: a
+        # narrowing's weight ("two Saprolings", .1 of a creature) is a removal's
+        # alone. A price it can do without (a Flare's other cost) and "you may sacrifice
+        # a token" (its counted share: ``impact.asks_a_token``) keep their own reading
+        named = bool(link.narrowed) and link.whose != "self"
+        named = named and not (link.avoidable and link.delivery == "spell")
+        named = named and not (link.role == "effect" and "Token" in link.narrowed)
+        named = named and most != _NOTHING
+        got = (most if named else min(own, most)) * buys.chance
         parts = split(card, link, board)
         if parts:
             got = min(got, parts.get(CREATURE, 0.0))
         return got * price(link)
 
     return read
+
+
+def _said_by_its_body(card: dict, link: DeathLink) -> bool:
+    """Whether the body number already says that the card itself leaves: a sacrifice its
+    own text forces, whose turn ends the body's stay (``CreatureBody.ends``: decayed,
+    vanishing), one its controller brings on by what they choose to do
+    (``own_limits.chosen_sacrifice``: a fourth pump, eight mana spent), and a shrink of
+    itself by a count, whose size it reads by turn (nothing at 0; a 7/7 less a card in
+    hand is no death). Said once: what is left is your OTHER creatures."""
+    from mtg_utils._analysis.links import own_limits
+    from mtg_utils._analysis.links.creature_body import card_body
+    from mtg_utils._analysis.links.families import by_name
+    from mtg_utils._analysis.links.gates import unit_named
+
+    body = card_body(card) if link.whose == "self" else None
+    if body is None or link.avoidable:
+        # an option of its controller's is no loss of theirs: the line's own part
+        return False
+    if link.route == "shrink":
+        return link.delivery == "static" and link.amount is None
+    if link.route != "sacrifice":
+        return False
+    if body.ends is not None:
+        return True
+    unit = unit_named(card, by_name("leave").unit(link))
+    if unit is None:
+        return False
+    return own_limits.chosen_sacrifice(unit.node, unit.trigger_event or "")
 
 
 class Kinds(NamedTuple):

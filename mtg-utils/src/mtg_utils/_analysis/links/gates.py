@@ -5,7 +5,11 @@ family asks: that a creature DIED this turn (``board_counts.json``' ``died`` and
 
 A :class:`Gate` is a fact read off the tree (:func:`unit_gates`); :func:`when` is its
 chance on each own turn of a card that is out; :func:`gained` the turns a Class becomes
-that level, once a copy. Limited's counts, carried elsewhere."""
+that level, once a copy. Limited's counts, carried elsewhere.
+
+MANA ASKED BESIDE THE CAST is a gate too ("when this enters, you may pay {2}. When you
+do ...": :data:`BESIDE`, :func:`paid_beside`): it holds on the arrivals that have the
+mana of both (:func:`beside_share`). LOW for a card its player holds for that turn."""
 
 from __future__ import annotations
 
@@ -17,8 +21,15 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import having, how_many, terms
 from mtg_utils._card_ir.crosswalk import tag_of
-from mtg_utils._card_ir.crosswalk.reads import cost_mana_asked, fixed_count
+from mtg_utils._card_ir.crosswalk.reads import (
+    cost_mana_asked,
+    fixed_count,
+    iter_typed_nodes,
+    list_field,
+    waits_on_the_named_death,
+)
 from mtg_utils._card_ir.trees import trees_for
+from mtg_utils.card_classify import _MANA_LETTER
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -38,17 +49,28 @@ DIED = (how_many.DIED, how_many.DIED_ANY)
 #: may be used on any; at each player's end step.
 OWN_TURN, AS_CAST, EITHER_TURN, EACH_TURN = "own", "cast", "either", "each"
 _A_CONDITION = "a condition"
+#: The kind of a gate on mana a card's own arrival asks beside its cast; the conditions
+#: phase gives what that payment buys ("If you do", "When you do").
+BESIDE = "mana beside the cast"
+PAID_THEN = frozenset({"EffectOutcome[OptionalEffectPerformed]", "WhenYouDo"})
+#: The kind of a gate on the death this turn of a creature of yours the same ability
+#: pumps ("when that creature dies this turn": ``turn_counts.json``' ``pumped_dies``).
+PUMPED_DIES = "the creature it pumps dies"
+#: The quick pass's row of such a price in a colour its card does not ask.
+OTHER_COLOUR_ROW = "R2K.G9.e7"
 
 
 @dataclass(frozen=True)
 class Gate:
     """One thing a line waits for: its ``kind``, how many (or which level), the ``mana``
-    that level asks, and ``when`` it is looked at."""
+    that level asks, and ``when`` it is looked at; the ``colours`` a price beside the
+    cast asks that the card's own cost does not."""
 
     kind: str
     least: int = 1
     mana: int = 0
     when: str = OWN_TURN
+    colours: tuple[str, ...] = ()
 
 
 @functools.cache
@@ -56,6 +78,16 @@ def class_levels() -> Mapping[str, Any]:
     """The pinned curves (``data/class_levels.json``)."""
     path = files("mtg_utils").joinpath("data/class_levels.json")
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def class_stay(later: int) -> float:
+    """The counted share of a Class's cast copies still out ``later`` own turns after
+    the cast, past the last cell falling by its last step a turn (few answers take
+    one). Limited's count."""
+    curve = class_levels()["stay"]["by_turns"]
+    if later < len(curve):
+        return float(curve[later])
+    return float(curve[-1] * (curve[-1] / curve[-2]) ** (later - len(curve) + 1))
 
 
 def moment(link: object) -> str:
@@ -138,8 +170,58 @@ def gained(gate: Gate, mana_value: float, board: Board, stays: Stays) -> Profile
     return _levelled(gate, mana_value, board, stays, once=True)
 
 
+def paid_beside(unit: AbilityUnit, before: object = None) -> Gate | None:
+    """The mana a trigger on its card's own entering asks as it resolves (an X: one at
+    least), of the payments made before the instruction ``before`` where one is given;
+    ``None`` for no such trigger, and for a price payable another way ("discard a card
+    or pay {2}")."""
+    from mtg_utils._analysis.links.deaths import ability_mana, instructions
+
+    if unit.trigger_event != "enters" or (
+        tag_of(getattr(unit.node, "valid_card", None)) != "SelfRef"
+    ):
+        return None
+    paid = None
+    for _cnode, other in instructions(unit.effects):
+        if other is before:
+            break
+        if (
+            tag_of(other) == "PayCost"
+            and tag_of(getattr(other, "payer", None)) == "Controller"
+        ):
+            paid = cast("Any", other).cost
+            if before is None:
+                break
+    if tag_of(paid) != "Mana":
+        return None
+    shards = [
+        str(shard)
+        for held in iter_typed_nodes(paid)
+        for shard in list_field(held, "shards")
+    ]
+    mana = ability_mana(paid) or int("X" in shards)
+    asked = {_MANA_LETTER[one] for one in shards if one in _MANA_LETTER}
+    return Gate(BESIDE, mana=mana, colours=tuple(sorted(asked))) if mana else None
+
+
+def beside_share(gate: Gate, mana_value: float, board: Board, turn: int) -> float:
+    """The share of the cards of ``mana_value`` that come on own turn ``turn`` with the
+    mana of the price as well, times the stated step for a colour the card itself does
+    not ask."""
+    from mtg_utils._analysis.links import quick_pass as qp
+
+    other = mana_value + gate.mana - 1
+    both = sum(share for n, share in how_many.x_paid(other, 1, board, turn) if n)
+    return both * (qp.factor(qp.row(OTHER_COLOUR_ROW)) if gate.colours else 1.0)
+
+
 def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When:
     """The chance of ``gate`` on each own turn of a card that is out."""
+    if gate.kind == PUMPED_DIES:
+        share = float(having.turn_counts()["pumped_dies"][gate.when])
+        return lambda _turn: share
+    if gate.kind == BESIDE:
+        return lambda turn: beside_share(gate, mana_value, board, turn)
     if gate.kind in DIED:
         return lambda turn: died(gate.kind, gate.least, turn, gate.when)
     if gate.kind != LEVEL:
@@ -196,29 +278,117 @@ def unit_gates(card: dict, unit: AbilityUnit, at: str) -> tuple[tuple[Gate, ...]
     return tuple(g for g in found if g is not None), None not in found
 
 
+def unit_named(card: dict, name: str) -> AbilityUnit | None:
+    """The ability unit a family's link names (``<face>|<index>``)."""
+    face, _, index = name.rpartition("|")
+    tree = next((t for t in trees_for(dict(card)) if t.name == face), None)
+    if tree is None or not index.isdigit() or int(index) >= len(tree.units):
+        return None
+    return tree.units[int(index)]
+
+
+def _line(link: object) -> str:
+    """The ability unit a link names, a token maker's by its own field."""
+    return str(getattr(link, "unit", "") or getattr(link, "line", ""))
+
+
+def beside_the_cast(
+    link: Any,  # noqa: ANN401 - any family's link
+    card: dict,
+) -> Gate | None:
+    """The price beside the cast that ``link``'s own condition waits for, the colours
+    the card's cost asks left out; none for an amount of the X paid (its levels hold
+    the turns nothing is left)."""
+    if not link.conditional or link.delivery != "triggered:enters":
+        return None
+    if getattr(link, "condition", "") not in ("", *PAID_THEN):
+        return None
+    unit = unit_named(card, _line(link))
+    if unit is None:
+        return None
+    if "x" in (getattr(link, "amount_kind", ""), getattr(link, "amount", "")):
+        return None
+    gate = paid_beside(unit)
+    own = set(str(card.get("mana_cost") or ""))
+    return gate and replace(
+        gate, colours=tuple(one for one in gate.colours if one not in own)
+    )
+
+
+def pumped_dies(
+    link: Any,  # noqa: ANN401 - any family's link
+    card: dict,
+) -> Gate | None:
+    """The death this turn that ``link``'s own condition waits for, of a creature the
+    same ability pumps (its player's own, then: Felonious Rage), looked at on your own
+    turn alone for an attack's trigger and a sorcery."""
+    from mtg_utils._analysis.links.boosts import card_boost_links
+    from mtg_utils._analysis.links.deaths import instructions
+
+    unit = unit_named(card, _line(link)) if link.conditional else None
+    if unit is None or not any(
+        waits_on_the_named_death(unit.node, node)
+        for _cnode, node in instructions(unit.effects)
+    ):
+        return None
+    pumps = [
+        one
+        for one in card_boost_links(card)
+        if one.unit == _line(link) and one.held == "turn" and (one.power or 0) > 0
+    ]
+    if not pumps or not all(one.side in ("yours", "either") for one in pumps):
+        return None
+    slow = "Sorcery" in str(card.get("type_line"))
+    own = slow or pumps[0].delivery == "triggered:attacks"
+    return Gate(PUMPED_DIES, when=OWN_TURN if own else EITHER_TURN)
+
+
+def counted_condition(link: object, card: dict) -> Gate | None:
+    """The gate that answers ``link``'s own condition past its line's, if one does."""
+    return beside_the_cast(link, card) or pumped_dies(link, card)
+
+
+def beside[L](link: L, card: dict) -> L:
+    """``link`` read past the condition a price beside its card's cast answers
+    (:func:`beside_the_cast`), that gate on it: for a family whose own number reads what
+    a whole line waits for."""
+    gate = beside_the_cast(link, card)
+    if gate is None:
+        return link
+    one = cast("Any", link)
+    unpriced = tuple(w for w in one.unpriced if w != _A_CONDITION)
+    return replace(one, beside_cast=(gate,), conditional=False, unpriced=unpriced)
+
+
 def on[L](link: L, card: dict) -> L:
     """``link`` read past the condition its gates (its family's ``waits_for`` field)
     answer, the gates on it: what else the line asks stays the link's condition. A
     trigger on a Class becoming a level waits for that level once."""
     one = cast("Any", link)
-    if getattr(one, "waits_for", None) != () or "|" not in str(one.unit):
+    if getattr(one, "waits_for", None) != ():
         return link
-    face, _, index = str(one.unit).rpartition("|")
-    tree = next((t for t in trees_for(dict(card)) if t.name == face), None)
-    if tree is None or not index.isdigit() or int(index) >= len(tree.units):
+    unit = unit_named(card, str(one.unit))
+    if unit is None:
         return link
-    unit = tree.units[int(index)]
     if one.delivery == "triggered:classlevelgained":
         level = getattr(getattr(unit.node, "constraint", None), "level", None)
         return replace(one, waits_for=(level_gate(card, level),)) if level else link
     if not one.conditional:
         return link
     found, whole = unit_gates(card, unit, moment(link))
+    paid = counted_condition(one, card)
+    if paid is not None:
+        whole = whole if found else getattr(unit.node, "condition", None) is None
+        found = (*found, paid)
     if not found:
         return link
     left = () if whole else (_A_CONDITION,)
     unpriced = tuple(w for w in one.unpriced if w != _A_CONDITION) + left
     return replace(one, waits_for=found, conditional=not whole, unpriced=unpriced)
+
+
+def _asked_of(link: object) -> tuple[Gate, ...]:
+    return (*getattr(link, "waits_for", ()), *getattr(link, "beside_cast", ()))
 
 
 def cut(
@@ -232,7 +402,7 @@ def cut(
 ) -> Profile:
     """``profile`` at the chance of the link's gates on each of its turns; what a level
     brings ``once`` comes on the turn the Class becomes it."""
-    for gate in getattr(link, "waits_for", ()):
+    for gate in _asked_of(link):
         if gate.kind == LEVEL and once:
             profile = gained(gate, mana_value, board, stays)
             continue
@@ -257,7 +427,7 @@ def gated(
             **kw: Any,  # noqa: ANN401 - the family's own
         ) -> Profile:
             profile = uses(link, mana_value, board, stays, **kw)
-            if not getattr(link, "waits_for", ()):
+            if not _asked_of(link):
                 return profile
             once = not link.repeatable or bool(held_back(link, board))
             return cut(link, profile, mana_value, board, stays, once=once)

@@ -99,6 +99,7 @@ from mtg_utils._card_ir.trees import trees_for
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping, Sequence
 
+    from mtg_utils._analysis.links.gates import Gate
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 # ── the table ─────────────────────────────────────────────────────────────────────
@@ -298,6 +299,9 @@ class EffectEventLink:
     #: The count of the cards of a kind in your graveyard its one target is picked from
     #: (``having.GRAVEYARD``), ``""`` for a kind narrowed or no file counts.
     picked_from: str = ""
+    #: The mana its card's own arrival asks beside the cast (``gates.beside``: set by
+    #: the number).
+    beside_cast: tuple[Gate, ...] = ()
 
 
 #: The instructions that put or remove counters, and the counters read only where the
@@ -307,8 +311,8 @@ class EffectEventLink:
 COUNTER_TAGS = frozenset({"PutCounter", "RemoveCounter"})
 _ON_ITSELF = frozenset({"stun", "loyalty"})
 _ON_ANOTHER = "shield"
-#: A lore counter put on a Saga of yours (CR 715.3b), charge counters put on a
-#: Spacecraft or Planet of yours (its station's own, CR 721.2a).
+#: A lore counter put on a Saga of yours (CR 715.2b), charge counters put on a
+#: Spacecraft or Planet of yours (its station's own, CR 702.184a).
 _ON_YOURS = frozenset({"lore", "charge"})
 #: "Remove a lore counter from target Saga you control": its last chapter comes again.
 SAGA_BACK = "RemoveCounter/lore"

@@ -43,6 +43,7 @@ from mtg_utils._analysis.links import (
     at_once,
     energy,
     five_colours,
+    gates,
     legacy,
     terms,
 )
@@ -204,7 +205,6 @@ from mtg_utils._card_ir.recovery import (
     YOUR_TARGET,
 )
 from mtg_utils._card_ir.trees import phase_face_names, phase_records_for, trees_for
-from mtg_utils.card_classify import _MANA_LETTER
 
 if TYPE_CHECKING:
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptNode, ConceptTree
@@ -1977,31 +1977,14 @@ def _static_amount(sdef: object) -> int | None:
 
 
 def _beside_the_cast(unit: AbilityUnit, node: object) -> dict[str, Any]:
-    """:attr:`DeathLink.pays_beside` and :attr:`DeathLink.other_colours`: what a trigger
-    on its card's own entering pays, in mana, before the instruction ``node``."""
-    if unit.trigger_event != "enters" or (
-        tag_of(getattr(unit.node, "valid_card", None)) != "SelfRef"
-    ):
-        return {}
-    paid = None
-    for _cnode, other in instructions(unit.effects):
-        if other is node:
-            break
-        if (
-            tag_of(other) == "PayCost"
-            and tag_of(getattr(other, "payer", None)) == "Controller"
-        ):
-            paid = getattr(other, "cost", None)
-    mana = ability_mana(paid) if paid is not None else 0
-    if not mana:
-        return {}
-    asked = {
-        _MANA_LETTER[str(shard)]
-        for held in iter_typed_nodes(paid)
-        for shard in list_field(held, "shards")
-        if str(shard) in _MANA_LETTER
-    }
-    return {"pays_beside": mana, "other_colours": tuple(sorted(asked))}
+    """:attr:`DeathLink.pays_beside` and :attr:`DeathLink.other_colours`, of the price
+    paid before the instruction ``node`` (``gates.paid_beside``)."""
+    paid = gates.paid_beside(unit, node)
+    return (
+        {}
+        if paid is None
+        else {"pays_beside": paid.mana, "other_colours": paid.colours}
+    )
 
 
 def ability_mana(cost: object) -> int:

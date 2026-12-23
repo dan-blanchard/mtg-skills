@@ -40,10 +40,11 @@ def _line(name: str, unit: int, keyword: str = "") -> ac.Ability:
     ("name", "family", "part", "low", "high"),
     [
         # a one-mana spell cast .782, the creature it pumps dies .7
-        ("Turn Inside Out", "mill", "yours", 0.49, 0.60),
+        # its creature dies on .206 of such casts, counted (mends-a), not .7
+        ("Turn Inside Out", "mill", "yours", 0.145, 0.18),
         # that, times a small body's 3.2 rounds at about 2.9 points
-        ("Turn Inside Out", "made body", "yours", 4.3, 5.2),
-        ("Felonious Rage", "body", "yours", 0.49, 0.60),
+        ("Turn Inside Out", "made body", "yours", 1.25, 1.5),
+        ("Felonious Rage", "body", "yours", 0.145, 0.18),
         # 3 x .782 x .7, delivered .95
         ("Searing Blood", "life", "theirs", 1.40, 1.72),
         # a five-mana spell .674 x .7 x .95

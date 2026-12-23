@@ -51,7 +51,8 @@ def _figure(card: dict, family: str, part: str) -> float:
         # its combats at level 3 (the counted curve of a Class's levels: a tenth of the
         # copies after one own turn with the mana, two fifths after three), an artifact
         # there on .4 of them: three quarters of the 5.1 the flat .7 twice gave
-        ("Does Machines", "made body", "yours", 3.6, 4.4),
+        # (a Class stays as counted for a Class: mends-a, x 1.3 to 1.7)
+        ("Does Machines", "made body", "yours", 4.9, 5.9),
         # two 3/3 tramplers, .594 x .95 of 5.25 a round over 2.3
         ("Gruff Triplets", "token body", "yours", 12.2, 15.0),
         # its copy as it dies: .59 x .95 x .5 of a 6/6 trample that comes late

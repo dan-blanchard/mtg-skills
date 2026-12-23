@@ -95,6 +95,7 @@ from mtg_utils._card_ir.trees import trees_for
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from mtg_utils._analysis.links.gates import Gate
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 # ── the verbs and their rules ─────────────────────────────────────────────────────
@@ -343,6 +344,9 @@ class TapLink:
     needs_copy: bool = False
     random_modes: int = 0
     chapter: int = 0
+    #: The mana its card's own arrival asks beside the cast (``gates.beside``: set by
+    #: the number).
+    beside_cast: tuple[Gate, ...] = ()
 
 
 # ── the object a tap or a replacement names ──────────────────────────────────────

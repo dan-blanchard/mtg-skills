@@ -14221,5 +14221,6 @@
 ]
 }
 }
-}
+},
+ "pumped_dies": {"either": 0.206, "own": 0.08, "what": "when that creature dies this turn, on a creature of the user's that the same instant pumps: the share of single casts, on turns the user holds exactly one creature, on which a creature of the user's is lost that turn; either player's turn, and the user's own", "casts": 135943, "sets": ["AFR", "DMU", "FDN", "LTR", "MKM", "SNC", "WOE"], "written_by": "impact/pump-dies/count.py"}
 }

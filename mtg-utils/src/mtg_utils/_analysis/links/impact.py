@@ -839,7 +839,7 @@ def arrival_class(stays: str) -> str:
         return "creature"
     if stays == "other_land":
         return "land"
-    if stays in ("other", "rock", "planeswalker"):
+    if stays in ("other", "class", "rock", "planeswalker"):
         return "other permanent"
     if stays in ("", "spell"):
         return "instant or sorcery"
@@ -3043,8 +3043,9 @@ def per_use(
     # rate (``combat_rate``, ``attacking_in_an_attack``); so is an opposing
     # creature when the card's own combat is with one (it blocks, is
     # blocked, deals combat damage to a creature)
+    # (an attacking or blocking one is there no less often than an attacking one alone)
     combatant = "CombatRelation" in link.narrowed or bool(
-        _ATTACKED & set(link.narrowed)
+        _held_for_combat(board) & set(link.narrowed)
     )
     combatant = combatant or bool(link.combat and _COMBAT_STATES & set(link.narrowed))
     met = link.combat in _MEETS_A_CREATURE
@@ -3394,11 +3395,19 @@ _MEETS_A_CREATURE: frozenset[str] = frozenset(
 #: the battlefield attacking, which "never 'attacked'"; the board has no
 #: share for it).
 _ATTACKED: frozenset[str] = frozenset({"Attacking", "AttackedThisTurn"})
+#: "Target attacking or blocking creature".
+_IN_COMBAT = "Either:Attacking|Blocking"
+
+
+def _held_for_combat(board: Board) -> frozenset[str]:
+    """The narrowings whose creature is there once there is an attack: with one opponent
+    an attacking or blocking one too, never less often than an attacking one alone; over
+    several boards the group's own count of them reads more, and stands."""
+    return _ATTACKED | {_IN_COMBAT} if board.opponents == 1 else _ATTACKED
+
 
 #: The narrowing tokens of a combat state.
-_COMBAT_STATES: frozenset[str] = frozenset(
-    {*_ATTACKED, "Blocking", "Either:Attacking|Blocking"}
-)
+_COMBAT_STATES: frozenset[str] = frozenset({*_ATTACKED, "Blocking", _IN_COMBAT})
 
 #: Narrowings that name a creature by what it did in combat, whose kills the
 #: replay data files as combat kills (``end-turn-check.txt``): the creature
@@ -3460,7 +3469,12 @@ Stays = Literal[
     "land",
     "adventure",
     "",
+    "class",
 ]
+
+
+#: The enchantment subtype whose stay is counted apart (CR 717.1).
+CLASS = "\N{EM DASH} Class"
 
 
 def stays_as(card: dict) -> Stays:
@@ -3483,6 +3497,9 @@ def stays_as(card: dict) -> Stays:
         # a land is read as another permanent, but it is not in the stay per
         # copy's population (lands keep theirs: Dan's ruling of 2026-12-01)
         return "other_land"
+    if CLASS in str(card.get("type_line") or "").partition("//")[0]:
+        # a Class has its own counted stay (``gates.class_stay``)
+        return "class"
     return "other"
 
 
@@ -3530,6 +3547,10 @@ def _own_stay(
         return 1.0
     if stays in ("removal_spell", "sweep_spell"):
         stays = "spell"
+    if stays == "class":
+        from mtg_utils._analysis.links.gates import class_stay
+
+        return class_stay(later)
     if stays == "other_land":
         stays, mana_value = "other", None
     if stays in ("creature", "other"):
@@ -4877,7 +4898,10 @@ def _timed_sweep(link: DeathLink, board: Board) -> bool:
         and _sweeps_creatures(link)
         and link.whose in ("theirs", "either")
         and not link.combat
-        and not ({*_ATTACKED, "Blocking", "CombatRelation"} & set(link.narrowed))
+        and not (
+            {*_held_for_combat(board), "Blocking", "CombatRelation"}
+            & set(link.narrowed)
+        )
         and board.reads(link.narrowed)
         and sized
         and not link.faces
@@ -5067,9 +5091,11 @@ def ends_added[L: BodyLink](
     """``scored`` with the leaving arm of one trigger on the card's own entering and its
     own leaving added to the entering one (``BodyLink.comes_and_goes``): one ability
     that goes off twice, no second ability. A Saga's chapters come once each,
-    one after another (CR 715.3c): the best link of each added on its first one's. And
-    the tokens one resolution makes by several instructions (``BodyLink.together``: "a
-    3/3 with reach and a 3/3 with lifelink") are all made: added on the first."""
+    one after another (CR 715.3c): the best link of each added on its first one's; one
+    that gives up its own Saga (``BodyLink.last_act``) is the last there is, so of
+    such chapters the best counts, once. And the tokens one resolution makes by several
+    instructions (``BodyLink.together``: "a 3/3 with reach and a 3/3 with lifelink") are
+    all made: added on the first."""
     made: dict[tuple[str, str], float] = {}
     for got, link in scored:
         if link.together:
@@ -5091,7 +5117,11 @@ def ends_added[L: BodyLink](
             continue
         if link.chapter and (link.chapter != first or got < chapters[first]):
             continue
-        whole = sum(chapters.values()) if link.chapter else got
+        whole = got
+        if link.chapter:
+            last = {one.chapter for _got, one in scored if one.last_act}
+            whole = sum(n for at, n in chapters.items() if at not in last)
+            whole += max((chapters[at] for at in last if at in chapters), default=0.0)
         out.append((whole + went if link.comes_and_goes else whole, link))
     return out
 
@@ -5438,8 +5468,8 @@ def link_impact(
     return min(total, ever)
 
 
-#: The quick pass's row of a price in a colour its card does not ask.
-OTHER_COLOUR_ROW = "R2K.G9.e7"
+#: The quick pass's word of a price in a colour its card does not ask
+#: (``gates.OTHER_COLOUR_ROW``).
 OTHER_COLOUR = "a price in a colour its card does not ask, paid as it arrives"
 
 
@@ -5451,21 +5481,19 @@ def _paid_beside(
 ) -> float:
     """What the mana a card's arrival asks beside its cast
     (:attr:`DeathLink.pays_beside`) leaves of the effect: in place of the one
-    condition value, the share of its arrivals on a turn with the mana of both, times
-    the stated step for a colour the card itself does not ask."""
+    condition value, the share of its arrivals that have the mana of both
+    (``gates.beside_share``, the one reading every family asks)."""
     if not link.pays_beside:
         return 1.0
-    from mtg_utils._analysis.links import how_many
-    from mtg_utils._analysis.links import quick_pass as qp
+    from mtg_utils._analysis.links import gates
 
+    gate = gates.Gate(gates.BESIDE, mana=link.pays_beside, colours=link.other_colours)
     uses = sum(share for _turn, share in by_turn)
-    other = mana_value + link.pays_beside - 1
     both = sum(
-        share * sum(p for n, p in how_many.x_paid(other, 1, board, round(turn)) if n)
+        share * gates.beside_share(gate, mana_value, board, round(turn))
         for turn, share in by_turn
     )
-    colour = qp.factor(qp.row(OTHER_COLOUR_ROW)) if link.other_colours else 1.0
-    return both / uses * colour / board.conditional if uses else 1.0
+    return both / uses / board.conditional if uses else 1.0
 
 
 def _token_of_yours(
@@ -6651,12 +6679,18 @@ def outcomes_chance(
 def _asked(branches: Iterable[Branch], board: Board) -> float:
     """The chance the condition of an outcome among ``branches`` holds: the board's
     count of the kind an "instead" asks its target to be where it has one (a +1/+1
-    counter: ``Board.with_counter``; a colour, "if that creature is white":
-    ``Board.one_colour``), else the one condition value."""
+    counter: ``Board.with_counter``), a colour ("if that creature is white") at the
+    share a kill of that colour alone finds of a plain kill's, for its caster holds the
+    card for such a target (:meth:`Board.timed_takes`, as Execute and Slay are read),
+    else the one condition value."""
     for one in branches:
         counted = tuple(
             t for t in one.narrows if t.startswith(("Counters:", "HasColor:"))
         )
+        if any(t.startswith("HasColor:") for t in counted):
+            theirs = (("theirs", 1),)
+            plain = board.timed_takes(theirs, 1.0, 1)
+            return board.timed_takes(theirs, board.names(counted), 1) / plain
         if counted:
             return board.names(counted)
     return board.conditional

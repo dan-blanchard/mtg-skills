@@ -1237,7 +1237,7 @@ def test_p1_a_state_of_the_granting_card_draws_at_the_condition_value(
             "Freewind Equenaut",
             BRAWL,
             "theirs",
-            0.2298,  # repinned: hold's level (slice H)
+            0.2722,  # repinned: in combat as an attacker is (mends-a)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Freewind Equenaut",

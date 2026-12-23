@@ -213,7 +213,7 @@ def test_a_mana_instead_weighs_its_arms(monkeypatch):
         # (L8e), at the value: 0.554 (before the hold's level; repinned after slice H).
         # At a colour's share of the targets, not the value (wave1-mends): .437 / .7
         # x .22 = .137.
-        ("Divine Smite", "theirs", 0.137, 0.01),
+        ("Divine Smite", "theirs", 0.264, 0.01),
         # "Kicker {W}{W}. When this creature enters, destroy all other creatures
         # you control. If it was kicked, destroy all other creatures instead."
         # Your others die kicked or not, so the kicked arm never reads under the plain

@@ -121,7 +121,7 @@ def test_another_of_its_kind_stands_beside_it():
         ),
         (
             "turn_counts.json",
-            "dabfc045b3aa73253758c0909daf9881f4a45ca3292f6cd923f7b2fbce968b21",
+            "f31f035985761c708ce01df1869376750e324d2b5e5122cd68ebc4605f3ea392",
         ),
     ],
 )

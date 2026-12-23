@@ -154,6 +154,7 @@ from mtg_utils._card_ir.trees import phase_records_for, trees_for
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
 
+    from mtg_utils._analysis.links.gates import Gate
     from mtg_utils._card_ir.crosswalk.core import (
         AbilityUnit,
         ConceptNode,
@@ -687,6 +688,9 @@ class BoostLink:
     #: A group that names your Vehicles beside its creatures ("Mounts and Vehicles you
     #: control"): ``narrowed`` keeps the creature arm, the number adds the Vehicles.
     vehicles: bool = False
+    #: The mana its card's own arrival asks beside the cast (``gates.beside``: set by
+    #: the number).
+    beside_cast: tuple[Gate, ...] = ()
 
 
 @dataclass(frozen=True)

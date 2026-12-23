@@ -54,8 +54,9 @@ def _figure(name, family, part):
         # .782 cast x .95 x the 2.4 mana value of what it takes, kicked or not
         ("Expel the Unworthy", "life", "theirs", -1.96, -1.6),
         # .902 cast x .7 that pay {2}: one opposing creature tapped, one step kept down
-        ("Snaremaster Sprite", "taps", "theirs: tapped", 0.57, 0.695),
-        ("Snaremaster Sprite", "taps", "theirs: kept down", 0.57, 0.695),
+        # on the arrivals with the mana of both (gates.BESIDE, mends-a)
+        ("Snaremaster Sprite", "taps", "theirs: tapped", 0.48, 0.58),
+        ("Snaremaster Sprite", "taps", "theirs: kept down", 0.48, 0.58),
         # 1.94 turns out and .4 of the turn it comes x .17 second draws a round
         ("Emrakul's Messenger", "mana", "made", 0.355, 0.435),
     ],

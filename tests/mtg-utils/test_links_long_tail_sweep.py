@@ -166,7 +166,7 @@ def test_a_lands_tapped_entry_is_no_drawback(name):
 
 @pytest.mark.parametrize(
     ("name", "tax"),
-    [("Thalia, Guardian of Thraben", 1.175), ("Paladin Class", 0.186)],
+    [("Thalia, Guardian of Thraben", 1.175), ("Paladin Class", 0.314)],
 )
 def test_a_tax_on_the_opponents_limits_them(name, tax):
     (got,) = [
@@ -202,8 +202,9 @@ def test_going_back_into_your_library_is_your_graveyards():
         ("Mendicant Core, Guidelight", 0.347),
         ("Ulalek, Fused Atrocity", 0.444),
         ("Balthier and Fran", 0.924),
-        ("Venomous Brutalizer", 0.526),
-        ("Ezuri, Stalker of Spheres", 0.789),
+        # paid on the arrivals with the mana of both (gates.BESIDE)
+        ("Venomous Brutalizer", 0.259),
+        ("Ezuri, Stalker of Spheres", 0.179),
         ("Chandra's Regulator", 0.310),
     ],
 )

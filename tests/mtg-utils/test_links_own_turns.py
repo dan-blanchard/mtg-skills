@@ -248,7 +248,7 @@ def test_a_role_token_counts_the_attack_of_the_turn_it_comes():
         # the Class's level 2: "Creatures you control get +1/+1." (4.1107, 3.2639); with
         # its level 3's pump, a count of attackers now read (packet-boosts-1); each at
         # the counted share that stands at its level (wave1-mends): 4.375 + .446
-        ("Paladin Class", 4.8206, 3.889),
+        ("Paladin Class", 8.1362, 5.2289),
         # an anthem that asks counters on its own card (station)
         ("Lumen-Class Frigate", 4.7494, 3.1803),
     ],

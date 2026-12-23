@@ -146,6 +146,7 @@ from mtg_utils._analysis.links.impact import (
     _chance,
     _its_own_victim,
     _levelled,
+    _paid_beside,
     _readings,
     _spell_face,
     _turn_known,
@@ -1154,6 +1155,7 @@ def _reading(
                 one.words,
             )
         chance = _chance(read, board) * players
+        chance *= _paid_beside(read, cast_value(card, read), board, by_turn)
         take = take._replace(
             kinds=take.kinds.times(chance), creatures=take.creatures.times(chance)
         )

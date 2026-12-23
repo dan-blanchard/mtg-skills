@@ -567,7 +567,7 @@ def test_a_class_level_is_not_there_as_the_class_comes():
     from mtg_utils.testkit import test_card
 
     card = test_card("Hunter's Talent")
-    for board, want in ((LIMITED, 0.5752), (BRAWL, 0.4027)):
+    for board, want in ((LIMITED, 0.7403), (BRAWL, 0.5173)):
         got = sum(p.value for p in ab.ability_boosts(card, board).parts)
         assert got == pytest.approx(want, rel=0.01)
 

@@ -3552,16 +3552,18 @@ def _token_part(link: BoostLink, card: dict, board: Board) -> Part:
         whole = replace(one, value=one.value * many, events=one.events * many)
         return qp.marked(whole, qp.row(X_TOKENS_ROW))
     if link.price == "mana" and link.price_mana:
-        # "you may pay {2}. If you do": paid at the condition value, its mana too
+        # "you may pay {2}. If you do": paid at the condition value (beside the card's
+        # own cast, at the arrivals with both: ``gates.BESIDE``), its mana too
         free = replace(link, price="", conditional=False)
         read = _token_part(free, card, board)
         if not read.value:
             return read
         uses_of = _profile(free, card, board, [])[0]
         mana = sum(q * tapped_price_on(t, "use") for t, q in uses_of)
-        return qp.quick(
-            replace(read, asked=read.asked + link.price_mana * mana), qp.row(PRICED_ROW)
-        )
+        paid = replace(read, asked=read.asked + link.price_mana * mana)
+        if link.beside_cast:
+            return qp.marked(paid, qp.row(PRICED_ROW))
+        return qp.quick(paid, qp.row(PRICED_ROW))
     equipment = link.token == _EQUIPMENT_TOKEN
     kind = EQUIPMENT if equipment else AURA if link.held == ATTACHED else ANOTHER
     word = TOKEN_EQUIPMENT if equipment else _TOKEN_WORDS[link.held]
@@ -4672,6 +4674,7 @@ def link_boosted(
     count a key names at the levels of that count (:func:`_counted_part`); ``when``:
     read on that share of each own turn alone (:func:`weighed`); ``many``: the counters
     one use of a repeating counter on its own body places (:func:`_walk`)."""
+    link = gates.beside(link, card)
     if link.token:
         return _token_part(link, card, board)
     if (open_case := solved(link)) is not None:

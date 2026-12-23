@@ -143,7 +143,7 @@ def test_a_search_arm_reads_on_commander(name, expected):
             "Ray of Enfeeblement",
             "commander",
             "theirs",
-            0.4676,
+            0.5122,
         ),  # repinned: hold's level (slice H)
         # "target creature an opponent controls gets -1/-1 ... If a creature
         # died this turn, that creature gets -13/-13 ... instead": 0.498,

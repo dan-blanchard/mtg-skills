@@ -428,6 +428,9 @@ def _chance(card: dict, link: MadeBodyLink, board: Board) -> float:
     counted turn by turn."""
     if _condition_on(card, link, board) is not None:
         link = replace(link, conditional=False)
+    if (counted := gates.pumped_dies(link, card)) is not None:
+        met = gates.when(counted, printed_value(card), board, stays_as(card))
+        return met(1) * chance(cast("LifeLink", replace(link, conditional=False)))
     return chance(cast("LifeLink", link))
 
 

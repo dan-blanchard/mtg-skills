@@ -39,7 +39,7 @@ import math
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
-from mtg_utils._analysis.links import fed, having, how_many, token_counts
+from mtg_utils._analysis.links import fed, gates, having, how_many, token_counts
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.answers import NO_CONDITION
 from mtg_utils._analysis.links.boost_impact import holding
@@ -276,6 +276,7 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
     from another zone than the hand."""
     if link.cast_elsewhere:
         return ()
+    link = gates.beside(link, card)
     read = qp.lifted(link) if link.conditional else link
     # "at your second main phase, if this creature is tapped" (survival): it attacked,
     # so never on the turn it arrives (CR 302.6), as a boost of the kind is read

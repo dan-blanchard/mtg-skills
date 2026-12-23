@@ -111,6 +111,7 @@ from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirro
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.gates import Gate
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 #: The rule a link rests on (looked up with ``rules-lookup``).
@@ -623,6 +624,9 @@ class EnterLink:
     asks: tuple[str, int, bool] | None = None
     #: The body it brings is sacrificed at the end of the turn (blitz, CR 702.152a).
     one_turn: bool = False
+    #: The mana its card's own arrival asks beside the cast (``gates.beside``: set by
+    #: the number).
+    beside_cast: tuple[Gate, ...] = ()
 
 
 # ── the record facts ───────────────────────────────────────────────────────────

@@ -969,6 +969,7 @@ def link_arrivals(
     of the card's links read together (:func:`arrivals`); ``timed`` is a
     one-shot's. A link the number words is read by the quick pass's row for its
     word where one reads it (:func:`quick_reading`), else 0."""
+    link = gates.beside(link, card)
     if link_word(link):
         got = quick_reading(link, card, board) or LinkArrived(Events())
     else:
@@ -1028,7 +1029,14 @@ def _sized(
     if repeat is not None:
         cards, points, theirs = repeat.cards, repeat.points, repeat.theirs
     else:
-        rows = arrival_rows(card, board)
+        rows = gates.cut(
+            link,
+            arrival_rows(card, board),
+            printed_value(card),
+            board,
+            stays_as(card),
+            once=True,
+        )
 
         def read(on: str):  # noqa: ANN202 — own turn -> _Graveyard
             return lambda turn: _read(link, on, turn, board, bound)

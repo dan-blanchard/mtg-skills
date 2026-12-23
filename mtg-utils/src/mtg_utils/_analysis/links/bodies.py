@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import card_read, of_part
@@ -222,6 +222,12 @@ class BodyLink:
     #: a creature of yours (``token_counts.watched_share``).
     watched: tuple[str, ...] = ()
     puts_counters: bool = False
+    #: Its line gives up the card itself first (a Saga's "sacrifice this Saga. If you
+    #: do, create ..."): it comes once, whichever chapter it is.
+    last_act: bool = False
+    #: The ability unit it is built from (``<face>|<index>``), for the gates that read a
+    #: line's own condition (``gates.unit_named``); no part of what makes two the same.
+    line: str = field(default="", compare=False)
     #: Its own death fires it too, whatever the others have to be ("this creature or
     #: another creature you control with mana value 4 or greater dies").
     itself_too: bool = False
@@ -601,6 +607,11 @@ def links_of(
     for index, unit in enumerate(tree.units):
         delivery = unit_delivery(unit, tree)
         paid = ability_cost(tree, unit) if delivery == "activated" else AbilityCost()
+        last_act = any(
+            tag_of(done) == "Sacrifice"
+            and tag_of(getattr(done, "target", None)) == "SelfRef"
+            for _cnode, done in instructions(unit.effects)
+        )
         event = event_facts(tree, unit)
         # a trigger on an event of the card's own that the rules let happen
         # to one object once (its cast, its turning face up, its own door
@@ -699,6 +710,8 @@ def links_of(
                 if event.get("rate_event")
                 else (),
                 puts_counters=puts_counters,
+                last_act=last_act,
+                line=f"{tree.name}|{index}",
                 itself_too=bool(event.get("rate_event") and event.get("watched"))
                 and _watches_itself(unit),
                 saddled="IsSaddled"
