@@ -85,6 +85,7 @@ from mtg_utils._analysis.links.impact import (
     Board,
     Stays,
     _figure,
+    as_it_ends,
     at_chapter,
     count_once_ceiling,
     counter_input,
@@ -1094,6 +1095,7 @@ def _use_profile(
 ) -> tuple[tuple[int, float], ...]:
     """When one reading of a link is used over a game, ``(turn, uses)``
     (:func:`uses`, at the card's printed mana value and arrival class)."""
+    board = as_it_ends(card, link, board)
     return uses(link, printed_value(card), board, stays_as(card), note=note)
 
 

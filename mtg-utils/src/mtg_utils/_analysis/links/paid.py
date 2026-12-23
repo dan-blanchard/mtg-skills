@@ -125,6 +125,8 @@ def counted(card: dict, board: Board) -> Callable[[DeathLink, float], float]:
     permanents as one use gives up (:func:`price`); any other link's as it is."""
 
     def read(link: DeathLink, own: float) -> float:
+        if link.delivery == "state" and link.whose == "self":
+            return 0.0  # a Saga creature's own end: its body's stay stops there
         if not is_payment(link):
             return own
         uses = bought(card, link, board).uses

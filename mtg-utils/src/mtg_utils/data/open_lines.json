@@ -1,5 +1,5 @@
 {
- "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D",
+ "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D, read-tenth-E",
  "phase": "v0.133.0",
  "rows": [
   {
@@ -138,6 +138,20 @@
    "said": "{B}, Remove X +1/+1 counters from among creatures you control: Target creature gets -X/-X until end of turn.",
    "read": "46f3224b419e0a23f15fbc8e6efa712de20407f845f269036c32ad03e891a406",
    "word": "counters it may not have"
+  },
+  {
+   "card": "Koya, Death from Above",
+   "field": "triggers",
+   "said": "When ~ enters, exile up to one other target creature. At the beginning of the next end step, you may pay {3}{B}. If you don't, return that card to the battlefield under its owner's control.",
+   "read": "69c5946619af3e6e802ea3c89428ae58e653a23c6c5d00b73a4326528a1a43cd",
+   "word": "an exile that is for good if mana is paid at the next end step"
+  },
+  {
+   "card": "Aetherflux Reservoir",
+   "field": "abilities",
+   "said": "Pay 50 life: ~ deals 50 damage to any target.",
+   "read": "a905375e3ca46d311c0e841260d2003173a897c0395ddfdf3e21389a14ba78fd",
+   "word": "a payment of life it may not have"
   }
  ]
 }

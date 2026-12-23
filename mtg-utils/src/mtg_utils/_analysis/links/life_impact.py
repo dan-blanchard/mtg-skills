@@ -91,6 +91,7 @@ from mtg_utils._analysis.links.impact import (
     Board,
     Stays,
     _figure,
+    as_it_ends,
     at_chapter,
     best_by_ability,
     count_once_ceiling,
@@ -584,6 +585,7 @@ def _over_a_game(
     (:func:`uses`) at what it moves on its turn (:func:`link_life`), times
     :func:`chance`."""
     total = Life()
+    board = as_it_ends(card, link, board)
     for turn, count in uses(
         link, printed_value(card), board, stays_as(card), note=note
     ):
@@ -595,6 +597,7 @@ def _over_a_game(
 def _uses_over_a_game(link: LifeLink, card: dict, board: Board) -> float:
     """How many times one reading of a link is expected to move life over a
     game: the count-once ceiling's measure (``impact.count_once_ceiling``)."""
+    board = as_it_ends(card, link, board)
     profile = uses(link, printed_value(card), board, stays_as(card))
     return sum(count for _turn, count in profile) * chance(link)
 
@@ -872,6 +875,7 @@ def life_moved(
         times=Life.times,
         worth=_worth,
         floor=False,
+        losses_stay=True,
     )
     counted = [link for link in links if not link_status(link)]
     return LifeMoved(

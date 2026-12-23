@@ -95,10 +95,10 @@ def test_another_reading_finds_no_row():
 
 def test_the_open_lines_are_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/open_lines.json").read_bytes()
-    digest = "8013c26ce4007cc95636998343b2f03c444ada8aff08d8e095311a21bd323b3b"
+    digest = "3d424a6eda0a215bf7eca45814b27925ccca33b9f68d1507e23bbaae4217224a"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.OPEN_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
-    assert len(json.loads(raw)["rows"]) == 17
+    assert len(json.loads(raw)["rows"]) == 19
 
 
 @pytest.mark.retirement_canary
@@ -233,6 +233,7 @@ def test_the_second_cast_is_from_the_graveyard(name, part, least):
         ),
         ("Mikey & Don, Party Planners", "a counter on what is cast from the top"),
         ("Emrakul, the Promised End", "the opponent's extra turn"),
+        ("Aetherflux Reservoir", "a payment of life it may not have"),
     ],
 )
 def test_a_line_read_wrongly_is_left_open_with_its_word(name, word):

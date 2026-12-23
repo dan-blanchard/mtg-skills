@@ -8270,3 +8270,18 @@ from Open)**
 - **"Partner with" searches read a sure find** (Rory Williams's search for the one card named Amy Pond, .828): older than this slice, seen now because the investigate is added to it.
 
 Opening a line needs a `data/open_lines.json` row with the `read` hash from `reworded_clauses.reading`.
+- **The card's own end (ADR-0070's amendment "the card's own end and its losses"), left:** (a) Koya's paid exile,
+  held until {3}{B} is there. (b) A dies trigger beside a TRIGGERED sacrifice of the card (the Ordeals, Cacophony
+  Scamp, Slithermuse, blitz). (c) Carrot Cake's second Rabbit is counted at the cast (`BodyLink` has no own leaving
+  there). (d) Vraska's Final Mercy's two losses stand in one unit and one is read.
+- **A permanent of yours returned to your hand (ADR-0070's amendment "the card's own end and its losses"):** 75 cards
+  (Spectral Shepherd, Nobody, Mirkwood Nurturer: .45% of limited's play; counted as read today, with no worth and no
+  word) are to be LEARNED under the existing kind "back in hand" ("a card comes back to your hand to use again", group "Gives
+  you extra effects", events), no new kind; a slice of its own.
+- **The two-faced Sagas that come back transformed (same amendment):** Clive, Crystal Fragments, Dion, Jecht, Jill,
+  Joshua, Terra. Five of them exile themselves at the last chapter and never leave for good, so their loss is false;
+  the slice only lowers it.
+- **"Enters or leaves" in ONE trigger is read once (same amendment):** Cryogen Relic (.79 cards) and Experimental
+  Synthesizer, where two triggers read both (Metalspinner's Puzzleknot, 1.55).
+- **HIGH, a back face that is sacrificed (same amendment):** Jecht's back and Crystal Fragments' back really are
+  sacrificed after III, and their turned-over bodies still read as lasting.

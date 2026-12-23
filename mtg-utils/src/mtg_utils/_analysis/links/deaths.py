@@ -128,6 +128,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_predicates,
     filter_subtypes,
     filter_takes_in_card,
+    final_chapter,
     has_fixed_count,
     has_structural_legend_rule_off,
     is_self_enters_trigger,
@@ -8134,7 +8135,10 @@ def death_links(
                 ),
             )
         )
-        links[-1] = replace(links[-1], ability=f"{tree.name}|saga")
+        # it comes with the last chapter, on that chapter's turn (CR 715.4)
+        links[-1] = replace(
+            links[-1], ability=f"{tree.name}|saga", chapter=final_chapter(tree)
+        )
     return _of_its_own_kind(tree, _chained_to_placements(tree, links))
 
 

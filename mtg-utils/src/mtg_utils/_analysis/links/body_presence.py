@@ -97,12 +97,14 @@ from mtg_utils._analysis.links.creature_body import (
     X_PAID,
     CreatureBody,
     SizeCount,
+    _front_tree,
     card_body,
 )
 from mtg_utils._analysis.links.impact import (
     BOARDS,
     LIMITED,
     Board,
+    Face,
     arrival_class,
     arrival_profiles,
     body_presence_input,
@@ -116,6 +118,7 @@ from mtg_utils._analysis.links.mana_impact import count_on
 from mtg_utils._card_ir.crosswalk.reads import (
     ATTACKS_ALWAYS,
     ATTACKS_CONDITIONALLY,
+    final_chapter,
 )
 from mtg_utils.formats import FORMATS
 
@@ -1050,6 +1053,24 @@ def _arrival_attack(
     )
 
 
+def last_chapter(card: dict) -> int:
+    """The final chapter of a card whose front face is a Saga creature, else 0."""
+    front = _front_tree(card)
+    if front is None or not front.is_type("Creature"):
+        return 0
+    return final_chapter(front) if "Saga" in front.card_subtypes else 0
+
+
+def _until(last: int, board: Board) -> Face:
+    """The stay of a Saga creature, which its controller sacrifices once chapter
+    ``last`` has left the stack (CR 715.4, 704.5s), in the first main phase of its own
+    turn ``last - 1`` turns after it came (CR 715.3c): there at the end of the turns
+    before that one, so it never attacks on it."""
+    turns = range(max(len(board.reaches), len(read_on(board).reaches)))
+    row = tuple(1.0 if later >= last - 1 else 0.0 for later in turns)
+    return Face(turned=tuple(row for _arrived in turns))
+
+
 def profiles(
     card: dict, board: Board
 ) -> tuple[tuple[int, tuple[tuple[int, float], ...]], ...]:
@@ -1063,6 +1084,8 @@ def profiles(
     turns on (``impact.from_turn`` on that board). A cast turn the measured
     board's games never reach is read as nothing. A Vehicle or a Spacecraft arrives
     and stays as another permanent (``impact.stays_as``)."""
+    if board.face is None and (last := last_chapter(card)):
+        board = replace(board, face=_until(last, board))
     on = read_on(board)
     mana_value = printed_value(card)
     stays = stays_as(card)

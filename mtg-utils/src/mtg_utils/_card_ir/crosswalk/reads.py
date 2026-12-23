@@ -10301,6 +10301,14 @@ def is_self_leaves_trigger(unit: AbilityUnit) -> bool:
     return tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
 
 
+def final_chapter(tree: ConceptTree) -> int:
+    """A Saga's final chapter number (CR 715.2d: the greatest among its chapter
+    abilities), 0 for a card with none."""
+    numbers = (getattr(unit.node, "saga_chapter", None) for unit in tree.units)
+    # phase's MISSING mark is truthy: only an int is a chapter's number
+    return max((n for n in numbers if isinstance(n, int)), default=0)
+
+
 def works_only_from_graveyard(unit: AbilityUnit) -> bool:
     """Whether an ability works only while its card is in a graveyard (its
     zones, :func:`unit_zones`, are the graveyard alone; CR 113.6b: "An

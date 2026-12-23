@@ -65,6 +65,7 @@ from mtg_utils._analysis.links.impact import (
     arms_held,
     arrival_class,
     arrival_profiles,
+    as_it_ends,
     cast_by,
     from_turn,
     land_lead_input,
@@ -1262,6 +1263,7 @@ def card_use_turns(
     """When the mana number uses ``link`` over a game, ``(own turn, uses)`` per seen
     copy (:func:`uses`), on the link's own reading: before the count-once ceiling, the
     wait a summoning-sick use takes and the chances of a use."""
+    board = as_it_ends(card, link, board)
     return uses(link, printed_value(card), board, stays_as(card))
 
 
@@ -1400,7 +1402,7 @@ def _route_reads(
             return copy * _held_by_cast(
                 read, card, board, when, stays, held, deck, chance
             )
-        profile = uses(read, when, board, stays)
+        profile = uses(read, when, as_it_ends(card, read, board), stays)
         if share is not None:
             # in mana that had a use, a turn of no use reads nothing (and notes
             # no input of the share's)

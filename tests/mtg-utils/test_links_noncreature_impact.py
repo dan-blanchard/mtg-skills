@@ -526,6 +526,7 @@ def test_nothing_reads_the_number():
     )
     assert readers == [
         "_analysis/links/families.py",
+        "_analysis/links/impact.py",  # how often a card sacrifices itself (own_end)
         "_analysis/links/paid.py",
     ]
 

@@ -1056,6 +1056,10 @@ class Board:
     #: whole card, or a card that never turns over. A made token's stay (no mana value)
     #: never reads it.
     face: Face | None = field(default=None, kw_only=True)
+    #: The share of the copies cast that the card's own ability sacrifices
+    #: (:func:`as_it_ends`), which :func:`leave_turns` reads where it is more than the
+    #: share that leaves; 0 for every other reading.
+    ends_itself: float = field(default=0.0, kw_only=True)
     #: Index N: the share of games that last at least N of your own turns
     #: (limited's from ``~/mtg/tuner-work/cause-graph/impact/board_counts.py``,
     #: ``board-counts.txt``, the phantom last turn dropped; Commander's from
@@ -4436,6 +4440,47 @@ def on_its_leaving(
     )
 
 
+def own_end(card: dict, link: DrawLink | LifeLink | ManaLink, board: Board) -> float:
+    """The share of the copies cast that an activated ability of ``link``'s face
+    sacrifices as its cost (key ``ends``), as often as the cost is read; no more often
+    than the removal it buys finds something to take, where it buys one."""
+    from mtg_utils._analysis.links import noncreature_impact as nc
+
+    key = f"{link.ability.partition('|')[0]}|ends"
+    mine = [one for one in card_leave_links(card) if one.ability == key]
+    cast = cast_by(printed_value(card), board, stays_as(card))
+    ended = max(
+        (
+            sum(
+                used
+                for _turn, used, _takes in nc.card_use_turns(card, one, board, "yours")
+            )
+            for one in mine
+            if one.whose == "self" and one.role == "cost" and one.route == "sacrifice"
+        ),
+        default=0.0,
+    )
+    buys = [one for one in mine if one.role == "effect"]
+    if ended and buys:
+        taken = max(
+            abs(card_link_impact(card, one, board, "theirs"))
+            if one.creature
+            else nc.link_removed(card, one, board, "theirs").kinds.total
+            for one in buys
+        )
+        ended = min(ended, taken)
+    return min(1.0, ended / cast) if cast else 0.0
+
+
+def as_it_ends(card: dict, link: DrawLink | LifeLink | ManaLink, board: Board) -> Board:
+    """``board`` for a link on the card's own leaving: it goes off when the card
+    sacrifices itself too (CR 700.4, 701.21a; ``Board.ends_itself``)."""
+    if not link.own_death or link.delivery.startswith("granted:"):
+        return board
+    ended = own_end(card, link, board)
+    return replace(board, ends_itself=ended) if ended else board
+
+
 def leave_turns(
     mana_value: float, board: Board, stays: Stays, *, token: bool = False
 ) -> tuple[tuple[int, float], ...]:
@@ -4463,6 +4508,13 @@ def leave_turns(
                 gone = board.face.left(gone, cast, later)
             if gone > 0 and board.reaches[turn] > 0:
                 out[turn] = out.get(turn, 0.0) + share * board.reaches[turn] * gone
+    left = sum(out.values())
+    if board.ends_itself and left and not token:
+        # its own sacrifice is a leaving too (Terrarion): the more of the two, on the
+        # turns the card leaves
+        due = board.ends_itself * cast_by(mana_value, board, stays)
+        if due > left:
+            out = {turn: gone * due / left for turn, gone in out.items()}
     return tuple(sorted(out.items()))
 
 
@@ -6626,6 +6678,7 @@ def best_by_ability[V](
     times: Callable[[V, float], V],
     worth: Callable[[V], float],
     floor: bool,
+    losses_stay: bool = False,
 ) -> V:
     """:func:`sum_by_ability`'s rule over values of any kind: two added
     with ``plus``, many with ``total`` (for floats Python's ``sum``, whose
@@ -6638,21 +6691,45 @@ def best_by_ability[V](
     does not have is no alternative, and a trigger with no rate whose value
     is below zero is added to the face as a drawback, never weighed as an
     alternative (the life number's: a drawback is worth less than
-    nothing)."""
+    nothing).
+
+    An ability that ends the card is the alternative to what repeats over its stay
+    alone: what has already gone off then, or goes off with it, is added beside
+    (:func:`beside_its_end`). ``losses_stay`` (the life number's, with no floor): a
+    choice's loss is the price of what another number counts, no worse arm to pass
+    over, so a choice reads its best gain and its heaviest loss."""
     faces: dict[str, dict[str, V]] = {}
+    lost: dict[tuple[str, str], V] = {}
+    apart: dict[tuple[str, str], bool] = {}
     for got, link in scored:
         face, ability = sum_key(link)
+        apart[face, ability] = apart.get((face, ability), True) and beside_its_end(link)
         mine = faces.setdefault(face, {})
+        if losses_stay and worth(got) < 0:
+            was = lost.get((face, ability))
+            lost[face, ability] = got if was is None or worth(got) < worth(was) else was
+            continue
         if ability in mine:
             mine[ability] = _better(mine[ability], got, worth)
         else:
             mine[ability] = _better(zero, got, worth) if floor else got
 
+    for (face, ability), loss in lost.items():
+        mine = faces[face]
+        mine[ability] = plus(mine[ability], loss) if ability in mine else loss
+
     def best(values: Iterable[V]) -> V | None:
         found = _first_best(values, worth)
         return zero if found is None and floor else found
 
-    def face_value(values: dict[str, V]) -> V:
+    def chosen(first: V, second: V) -> V:
+        if losses_stay and worth(first) * worth(second) < 0:
+            return plus(first, second)
+        if losses_stay and worth(first) < 0 and worth(second) < 0:
+            return first if worth(first) < worth(second) else second
+        return _better(first, second, worth)
+
+    def face_value(face: str, values: dict[str, V]) -> V:
         alone = ("hand:", "alt:", "graveyard:")
         cast = total(
             v
@@ -6664,8 +6741,20 @@ def best_by_ability[V](
         # (Festering Evil's sacrifice and its upkeep trigger); an ability that
         # works only from the graveyard comes after the stay, however it
         # ended: added (Soul of Innistrad)
-        if "ends" in values or floor:
-            cast = _better(cast, values.get("ends", zero), worth)
+        if "ends" in values:
+            stay = {
+                key: v
+                for key, v in values.items()
+                if not key.startswith(alone) and key != "ends"
+            }
+            repeats = [v for key, v in stay.items() if not apart[face, key]]
+            ends = values["ends"]
+            cast = plus(
+                total(v for key, v in stay.items() if apart[face, key]),
+                chosen(total(repeats), ends) if repeats else ends,
+            )
+        elif floor:
+            cast = _better(cast, zero, worth)
         cast = plus(
             cast, total(v for key, v in values.items() if key.startswith("graveyard:"))
         )
@@ -6686,13 +6775,28 @@ def best_by_ability[V](
         if alt is not None and worth(cast) > 0:
             scaled = times(alt, event_rate)
             alt = cast if worth(cast) < worth(scaled) else scaled
+        if losses_stay and alt is not None and worth(cast) < 0 < worth(alt):
+            cast, alt = plus(cast, alt), None
         for other in (hand, alt):
             if other is not None:
                 cast = _better(cast, other, worth)
         return cast
 
-    found = best(face_value(values) for values in faces.values())
+    found = best(face_value(face, values) for face, values in faces.items())
     return zero if found is None else found
+
+
+def beside_its_end(link: object) -> bool:
+    """Whether what ``link`` does stands beside an ability that ends the card: the
+    card's own entering has resolved by then (Futurist Forge), its own leaving comes
+    with the end (Yavimaya Elder), and a token it made is a permanent of its own
+    (Tough Cookie's Food; HIGH where the card makes one a turn)."""
+    delivery = str(getattr(link, "delivery", ""))
+    return (
+        bool(getattr(link, "own_death", False))
+        or delivery.startswith("granted:token:")
+        or (delivery == "triggered:enters" and not getattr(link, "repeatable", False))
+    )
 
 
 def sum_key(link: object) -> tuple[str, str]:
