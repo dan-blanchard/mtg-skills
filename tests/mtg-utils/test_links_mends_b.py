@@ -1,0 +1,183 @@
+"""The mends of the honest look's second list (bodies, boosts, draws, arrivals, events):
+each figure beside the hand figure of its card, a tenth either way, on limited."""
+
+from __future__ import annotations
+
+import hashlib
+from dataclasses import replace
+from importlib.resources import files
+
+import pytest
+
+from mtg_utils._analysis import value_readout
+from mtg_utils._analysis.links import (
+    aimed,
+    body_presence,
+    boost_impact,
+    cast_when,
+    gates,
+    how_many,
+    learned,
+)
+from mtg_utils._analysis.links.boosts import OWN_LEVEL, card_boost_links
+from mtg_utils._analysis.links.creature_body import CreatureBody
+from mtg_utils._analysis.links.enters import card_enter_links
+from mtg_utils._analysis.links.impact import LIMITED
+from mtg_utils.testkit import test_card
+
+
+def _figure(name: str, family: str, part: str) -> float:
+    for one in value_readout.card_readout(test_card(name), LIMITED).families:
+        if one.family == family:
+            for figure in one.figures:
+                if figure.part == part:
+                    return figure.value
+    return 0.0
+
+
+@pytest.mark.parametrize(
+    ("name", "digest"),
+    [
+        (
+            "aimed_casts.json",
+            "0428c63b7a110b2f7d75881decbded416c78a86f37d5876ec6338801753e9438",
+        ),
+        (
+            "enduring_story.json",
+            "47a4abb257efbe0bd37abb30ae24ad6456747270d3012e25b958d4f4a5abb465",
+        ),
+    ],
+)
+def test_the_counts_are_the_pinned_ones(name, digest):
+    held = files("mtg_utils").joinpath("data", name).read_bytes()
+    assert hashlib.sha256(held).hexdigest() == digest
+
+
+#: own turn 5: .254 of your instants and sorceries on your turn and .096 on theirs, x .19
+#: of them and of the Auras beside them (1.093) = .073; at any creature x .778 = .272
+def test_a_spell_aimed_at_a_creature_is_counted_by_turn():
+    assert aimed.a_round(aimed.AT_YOURS, 5) == pytest.approx(0.073, abs=0.002)
+    assert aimed.a_round(aimed.AT_ANY, 5) == pytest.approx(0.272, abs=0.004)
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "part", "low", "high"),
+    [
+        # a round out's spells aimed at it (.058 a round over a one-drop's 3.40 turns)
+        ("Akroan Crusader", "tokens", "yours", 0.17, 0.22),
+        # 1.93 turns of a four-drop x .076 x .95
+        ("Gnarlback Rhino", "card draw", "yours", 0.12, 0.155),
+        # 2.77 turns x .064 x .95 counters
+        ("Hero of Iroas", "boosts", "counters placed", 0.15, 0.19),
+        # ... on each of its 2.1 creatures and itself
+        ("Phalanx Leader", "boosts", "counters placed", 0.40, 0.55),
+        # a spell at ANY creature: 2.77 x .24 x .95
+        ("Melancholic Poet", "life", "theirs", 0.57, 0.70),
+        # .1 of what a use of 2 damage at will takes (.536 a cast), and its 2 life
+        ("Labyrinth Champion", "removal", "theirs", 0.085, 0.11),
+        # valiant: a spell or ability of yours, the spells counted
+        ("Nettle Guard", "boosts", "yours", 0.10, 0.135),
+        # an opponent's spell aimed at it is another event, unmoved
+        ("Cactarantula", "card draw", "yours", 0.50, 0.62),
+        # Pacifism's lock on a creature another player controls (.83 casts held)
+        ("Dog Umbra", "locks", "theirs: kept from attacking", 0.80, 0.86),
+        ("Dog Umbra", "locks", "theirs: the body locked", 5.8, 7.0),
+        ("Dog Umbra", "protection", "yours", 1.8, 2.2),
+        # .674 cast x .95 x (.7 x 5 + .3 x 4) to a player; it had read the 4 alone
+        ("Arrow Storm", "life", "aimed", 2.7, 3.3),
+        ("Lightning Strike", "life", "aimed", 2.0, 2.45),
+        # 2.77 rounds x .47 attacks x the .34 with a Mount or a Vehicle, .19 and .18
+        ("Miriam, Herd Whisperer", "boosts", "counters placed", 0.24, 0.32),
+        # .871 cast x .95 x the .3 that the offer is not taken up
+        ("Fallaji Archaeologist", "boosts", "counters placed", 0.22, 0.28),
+        # .871 cast x .286 others out as one is cast
+        ("Hare Apparent", "tokens", "yours", 0.22, 0.28),
+        # .594 cast x .95 x the .9 of eight milled cards that hold an even creature
+        ("Gyruda, Doom of Depths", "arrivals", "yours creature", 0.45, 0.57),
+    ],
+)
+def test_a_figure_is_the_hand_figure(name, family, part, low, high):
+    assert low < _figure(name, family, part) < high
+
+
+#: a two-drop's turns out by own turn (.28 on turn 2, .36 on turn 5, .25 on turn 8) x the
+#: counted story: 1.59 rounds of the 2.77; the story was read as standing NOW (.69)
+def test_an_enduring_story_stays_once_three_have_stood():
+    curve = [boost_impact._with_a_story(turn) for turn in (2, 4, 6, 9, 20)]
+    assert curve == sorted(curve)
+    assert curve[2] == pytest.approx(0.706, abs=0.01)
+    assert 2.3 < _figure("Óin the Brave", "boosts", "yours") < 2.85
+
+
+#: level 3 stands on .004 .09 .18 .24 of your turns 3, 5, 7, 9 (two levels bought, one a
+#: turn, half of each round): double strike and haste on the bearer, .8 to 1.0 points
+def test_a_class_level_on_your_own_turn_is_counted_not_guessed():
+    card = test_card("Blacksmith's Talent")
+    (level,) = (one for one in card_boost_links(card) if one.keywords)
+    assert level.asks == (OWN_LEVEL, 3, False)
+    held = boost_impact.holding(level, card, LIMITED)
+    assert held is not None
+    assert held(3) < 0.02
+    assert 0.15 < held(7) < 0.22
+    assert 0.75 < boost_impact.link_boosted(level, card, LIMITED).value < 1.0
+
+
+#: "a Hero, Equipment, or Vehicle card from among them" is one card of the seven,
+#: Gilgamesh's "any number" is all that fit
+def test_a_look_takes_no_more_than_it_may():
+    (one,) = (
+        x
+        for x in card_enter_links(test_card("Nick Fury, Agent of S.H.I.E.L.D."))
+        if x.looks
+    )
+    (many,) = (
+        x for x in card_enter_links(test_card("Gilgamesh, Master-at-Arms")) if x.looks
+    )
+    assert (one.keeps, many.keeps) == (1, 0)
+    assert (
+        0.07
+        < _figure("Nick Fury, Agent of S.H.I.E.L.D.", "arrivals", "yours creature")
+        < 0.11
+    )
+
+
+#: the kinds a pair names, each its own count: at most 1 - (1 - .189)(1 - .183) on turn
+#: 5, fewer beside a creature that takes one of your places
+def test_a_pair_of_kinds_is_either_of_them():
+    card = test_card("Miriam, Herd Whisperer")
+    (put,) = (one for one in card_boost_links(card) if one.held == "counter")
+    held = boost_impact.holding(put, card, LIMITED)
+    assert held is not None
+    assert 0.189 < held(5) < 0.338
+
+
+#: "cast this spell only if a creature died this turn": counted by turn, with flash
+#: either turn of the round
+def test_a_cast_that_waits_for_a_death_reads_the_counted_turns():
+    shares = cast_when.shares(test_card("Grim Wanderer"), LIMITED)
+    assert shares[3] < shares[5] < shares[7]
+    died = gates.died(how_many.DIED_ANY, 1, 5, gates.OWN_TURN)
+    assert died < shares[5] < 1
+
+
+#: every copy a hand casts was cast: its haste is one attack of its own
+def test_haste_as_long_as_it_was_cast_is_read():
+    part = "theirs, its own haste's arrival attack"
+    assert _figure("The Tarrasque", "boosts", part) > 1
+
+
+#: "your life total can't change" binds you; "players can't gain life" the opponent too
+def test_a_life_lock_asks_whom_it_binds():
+    yours = learned.learned_lines(test_card("Teferi's Protection"), LIMITED)
+    theirs = learned.learned_lines(test_card("Skullcrack"), LIMITED)
+    assert not any(line.kind.endswith("/life") for line in yours)
+    assert any(line.kind.endswith("/life") for line in theirs)
+
+
+#: a "can't block" under a condition loses the blocks at the condition value alone
+def test_cant_block_under_a_condition_keeps_the_rest():
+    always = CreatureBody(creature=True, power=2, toughness=2, cant_block=True)
+    held = replace(always, cant_block_when=True)
+    lost = body_presence._blocks_lost
+    assert lost(always, 0.7)[1] == 1
+    assert lost(held, 0.7)[1] == pytest.approx(0.7)

@@ -1,0 +1,20 @@
+{
+ "what": "an enduring story (CR 702.195a: three or more artifacts, Sagas and legendary permanents at once give it for the rest of the game): the share of a copy's own turns out, the arrival turn included, by whose end three had stood, the card itself one of them; tokens counted. COUNTS over HOB's strict games, the one set that prints it (ruling G723.4 and .6).",
+ "script": "impact/mends-b/counts/story.py: one row a copy of a card that asks and own turn; the same turns counted once however many of the six are out read .13 .43 .59 .68 .74 .78 on turns 3 to 8 (impact/rederive-turn-events/hob_types_mended.py agrees)",
+ "turns": "by own turn 1..12, later ones in 12; 1 not reached (0)",
+ "by_turn": [
+  0.0,
+  0.0,
+  0.125,
+  0.461,
+  0.621,
+  0.706,
+  0.764,
+  0.801,
+  0.828,
+  0.855,
+  0.871,
+  0.906
+ ],
+ "direction": "LOW where three stood within one turn alone"
+}

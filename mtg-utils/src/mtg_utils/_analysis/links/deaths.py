@@ -38,7 +38,14 @@ from mtg_utils._analysis._subtypes import LAND_SUBTYPES, subtype_card_type
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.lanes._shared import sacrificing_side
-from mtg_utils._analysis.links import at_once, energy, five_colours, legacy, terms
+from mtg_utils._analysis.links import (
+    aimed,
+    at_once,
+    energy,
+    five_colours,
+    legacy,
+    terms,
+)
 from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.outcomes import Branch, GroupKey, other_arm
 
@@ -6218,8 +6225,9 @@ def _event_blockers(
     if event == "leaves" and _your_creatures(watched, tree):
         # a creature of yours leaving: the measured leave rate
         return ()
-    if event in rated:
-        # the asking number rates the event with what it watches
+    if event in rated or aimed.event_of(unit):
+        # the asking number rates the event with what it watches; a spell of yours
+        # aimed at a creature is counted for every number (:mod:`aimed`)
         return ()
     if event not in _RATED_EVENTS:
         return (f"the event {event}",)
@@ -6380,20 +6388,6 @@ _OWN_MOMENTS: frozenset[str] = frozenset(
 )
 
 
-#: The trigger events of a spell being cast.
-_CAST_EVENTS: frozenset[str] = frozenset({"cast_spell", "spellcastorcopy"})
-
-
-def _targets_the_card(trigger: object) -> bool:
-    """Whether a cast trigger watches a spell that targets the card itself
-    (phase's ``Targets`` property over ``SelfRef``)."""
-    watched = getattr(trigger, "valid_card", None)
-    return any(
-        tag_of(prop) == "Targets" and tag_of(getattr(prop, "filter", None)) == "SelfRef"
-        for prop in list_field(watched, "properties")
-    )
-
-
 def _at_its_own_moment(unit: AbilityUnit) -> bool:
     """Whether a trigger goes off at a moment the card's controller picks
     (``DeathLink.own_moment``)."""
@@ -6401,10 +6395,11 @@ def _at_its_own_moment(unit: AbilityUnit) -> bool:
         return True
     if unit.origin != "trigger":
         return False
-    if unit.trigger_event in _CAST_EVENTS and _targets_the_card(unit.node):
+    if aimed.event_of(unit):
         # "Whenever you cast a spell that targets ~" (heroic, an ability word:
-        # CR 207.2c, so read from its trigger): its controller's own cast
-        return tag_of(getattr(unit.node, "valid_target", None)) == "Controller"
+        # CR 207.2c, so read from its trigger): as often as such a spell comes
+        # (``rate_event``), never once with the card's own cast
+        return False
     if unit.trigger_event == "exploited":
         # "When ~ exploits a creature" (CR 702.110b: it exploits as its own
         # exploit ability resolves): the card is the source, the watched card
@@ -6493,6 +6488,9 @@ def event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
             out["watched"] = tokens
         if _watches_its_tokens(tree, watched):
             out["watched_made"] = True
+    if at := aimed.event_of(unit):
+        # a spell of yours aimed at a creature: counted (:mod:`aimed`)
+        out["rate_event"] = at
     if tag_of(watched) == "AttachedTo" and "Equipment" in tree.card_subtypes:
         out["hosted"] = _equip_mana(tree)
     return out

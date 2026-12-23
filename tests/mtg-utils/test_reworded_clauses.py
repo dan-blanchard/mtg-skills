@@ -269,7 +269,7 @@ def test_what_the_words_add_elsewhere():
         # one use (its own counter is the price): four counters at 0.43 uses
         ("Arwen, Mortal Queen", LIMITED, "boosts", "counters placed", 1.40, 2.10),
         # one card a turn it watches, a conditional trigger's one use
-        ("Ms. Marvel, Kamala Khan", LIMITED, "card draw", "yours", 0.45, 0.70),
+        ("Ms. Marvel, Kamala Khan", LIMITED, "card draw", "yours", 0.13, 0.18),
         # words the shared patterns added: a sweep of one player's creatures
         # her -7 is an ultimate, seldom used (the reading is mostly her -3)
         ("Chandra, Bold Pyromancer", LIMITED, "removal", "theirs", 0.45, 0.60),

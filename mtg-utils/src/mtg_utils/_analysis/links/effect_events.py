@@ -962,7 +962,9 @@ def _variant(tree: ConceptTree, node: object, side: str) -> str:
         if word == "StepEndUnspentMana":
             return "spend"
         if word == "CantGainLife":
-            return "life"
+            # "your life total can't change" binds you, no opponent (Flare of Fortitude)
+            bound = getattr(getattr(static, "affected", None), "controller", None)
+            return "" if bound == "You" else "life"
         for mod in getattr(static, "modifications", None) or ():
             trigger = getattr(mod, "trigger", None)
             effect = getattr(getattr(trigger, "execute", None), "effect", None)

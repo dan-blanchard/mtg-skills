@@ -1506,7 +1506,9 @@ def _of_a_kind(link: EnterLink, card: dict, board: Board) -> LinkArrived | None:
                 each = min(_per_use(link), there)
             cards += min(count * each, max(0.0, there - cards))
         elif link.looks:
-            cards += count * link.looks * a_card
+            # "a card from among them" is one, however many of the look fit
+            held = (having.tail(link.looks, a_card, n + 1) for n in range(link.keeps))
+            cards += count * (sum(held) if link.keeps else link.looks * a_card)
         elif link.from_zone == "library":
             n = di._library(board, turn)  # noqa: SLF001
             left = having.tail(n, a_card, int(cards) + 1)

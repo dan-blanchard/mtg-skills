@@ -531,6 +531,9 @@ class EnterLink:
     class_level: int = 0
     #: For a look at the top cards of a library, how many it looks at; 0 for none.
     looks: int = 0
+    #: ... and how many of them it may take ("put a Hero, Equipment, or Vehicle card
+    #: from among them onto the battlefield": one); 0 for any number.
+    keeps: int = 0
     #: What else it may take beside its card types, as narrowing tokens ("target
     #: creature or Vehicle card": ``Subtype:Vehicle``).
     beside: tuple[str, ...] = ()
@@ -1374,6 +1377,15 @@ def _beside(found: _Found) -> tuple[str, ...]:
     return tuple(f"Subtype:{kind[0]}" for kind in kinds)
 
 
+def _keeps(node: object) -> int:
+    """How many cards of a look it may take, 0 for any number (phase writes the greatest
+    number it holds)."""
+    most, looks = getattr(node, "keep_count", None), getattr(node, "count", None)
+    if not isinstance(most, int) or most > (_fixed_count(looks) or 0):
+        return 0
+    return most
+
+
 def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
     step = steps[at]
     node = step.node
@@ -1432,7 +1444,15 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         under=_under(read, node, found),
         itself=found.named_by == "self",
         types=types,
-        creature=_is_creature(read, node, found),
+        # "put a creature card from among them onto the battlefield": the leave family
+        # knows no object there, the types it names do; one of EACH player's graveyard
+        # (Breach the Multiverse) is no count of them all, and stays unread
+        creature=_is_creature(read, node, found)
+        or (
+            found.named_by == "found"
+            and "Creature" in types
+            and _zone_whose(read, node, found) == "yours"
+        ),
         narrowed=() if found.named_by == "self" else _narrowed(read, node, found),
         own_bound=_own_bound(read, found),
         own_name=_own_name(read, found),
@@ -1448,6 +1468,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
             getattr(getattr(read.trigger, "constraint", None), "level", None) or 0
         ),
         looks=(_fixed_count(getattr(node, "count", None)) or 0) if tag == "Dig" else 0,
+        keeps=_keeps(node) if tag == "Dig" else 0,
         beside=_beside(found) if types else (),
         saddled=_SADDLED
         in filter_predicates(getattr(read.trigger, "valid_card", None)),

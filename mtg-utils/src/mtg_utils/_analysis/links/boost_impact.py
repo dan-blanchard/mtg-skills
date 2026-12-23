@@ -125,9 +125,16 @@ from dataclasses import dataclass, replace
 from importlib.resources import files
 from typing import TYPE_CHECKING, Any, cast
 
+from mtg_utils._analysis.links import (
+    aimed,
+    energy,
+    gates,
+    having,
+    how_many,
+    rare_conditions,
+)
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import cost_impact as ci
-from mtg_utils._analysis.links import energy, gates, having, how_many, rare_conditions
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.answers import THEIR_CHOICE
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
@@ -143,6 +150,7 @@ from mtg_utils._analysis.links.boosts import (
     NEXT_TURN,
     NO_ROW,
     ONE_TURN_WORD,
+    OWN_LEVEL,
     PARKED_WORD,
     PROTECTION_WORD,
     SHRINK_WORD,
@@ -1731,6 +1739,8 @@ def _rate_in(
         rate = _unlocks(turn) if _OWN_TURN in parts else 0.0
     elif who in _CASTERS:
         rate = cast_of(cast_kind)
+    elif row in aimed.EVENTS:
+        rate = aimed.a_round(row, turn, parts)
     else:
         which = "share" if link.event_once else "mean"
         counted = having.enters(row) or data["events"][row]
@@ -2574,37 +2584,20 @@ def _entered_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part
     return qp.marked(part, qp.row(ENTERED_ROW))
 
 
-def _with_a_story(card: dict, board: Board, least: int) -> When:
-    """The chance on each own turn that ``least`` artifacts, legendaries and Sagas
-    (CR 702.195a) stand on your side: ``card``'s own body is one where it is of them,
-    the rest are the counted artifacts and legendary creatures beside it, taken as
-    independent. Sagas and other legendaries are not counted (LOW)."""
-    line = str(card.get("type_line") or "")
-    least -= any(kind in line for kind in ("Artifact", "Legendary", "Saga"))
-    out = "Creature" in line
-
-    def of(kind: str, least: int, turn: int) -> float:
-        if least <= 0:
-            return 1.0
-        if kind == _ARTIFACT:
-            got = having.chance(kind, least, board, turn, out=out, itself=False)
-        else:
-            got = having.creatures(kind, least, board, turn, out=out, itself=False)
-        return got or 0.0
-
-    def at(turn: int) -> float:
-        return sum(
-            (of(_ARTIFACT, n, turn) - (of(_ARTIFACT, n + 1, turn) if n < least else 0))
-            * of(_LEGENDARY, least - n, turn)
-            for n in range(least + 1)
-        )
-
-    return cast("When", at)
+@functools.cache
+def enduring_story() -> Mapping[str, Any]:
+    """The pinned curve (``data/enduring_story.json``)."""
+    path = files("mtg_utils").joinpath("data/enduring_story.json")
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
-#: The kinds an enduring story counts that a file holds (``having``'s keys).
-_ARTIFACT = "Type:Artifact"
-_LEGENDARY = "HasSupertype:Legendary"
+def _with_a_story(turn: int) -> float:
+    """The chance that three artifacts, legendary permanents and Sagas have stood at
+    once on your side by own turn ``turn``: the enduring story stays for the rest of the
+    game (CR 702.195a), counted on the very cards that ask for it, each of them one of
+    the three."""
+    by = enduring_story()["by_turn"]
+    return by[min(max(turn, 1), len(by)) - 1]
 
 
 def story_share(card: dict, board: Board, node: object) -> float | None:
@@ -2617,7 +2610,7 @@ def story_share(card: dict, board: Board, node: object) -> float | None:
     )
     if asks is None:
         return None
-    there = _with_a_story(card, board, asks[1])
+    there = _with_a_story
     rows = bp.weights(card, board)
     turns = sum(weight for _turn, weight in rows)
     return sum(w * there(turn) for turn, w in rows) / turns if turns else 0.0
@@ -2669,12 +2662,25 @@ def holding(link: BoostLink, card: dict, board: Board) -> When | None:
     if kind in rare_conditions.KEYS:
         return rare_conditions.chance(kind, least, board)
     if kind == STORIED:
-        return _with_a_story(card, board, least)
-    if kind == gates.LEVEL:
+        return _with_a_story
+    if kind in (gates.LEVEL, OWN_LEVEL):
         stands = gates.level_gate(card, least)
-        return gates.when(stands, printed_value(card), board, stays_as(card))
+        at_level = gates.when(stands, printed_value(card), board, stays_as(card))
+        if kind == gates.LEVEL:
+            return at_level
+        # your own turn, of the two of a round
+        return lambda turn: at_level(turn) / (1 + 1)
     if kind == how_many.ON_IT:
         return lambda _turn: board.with_counter
+    if least == 1 and (arms := how_many.counted_arms(kind, board)):
+        # "a Mount or Vehicle": each its own count, taken as independent
+        return lambda turn: (
+            1
+            - math.prod(
+                1 - (having.chance(arm, 1, board, turn, out=out, itself=False) or 0.0)
+                for arm in arms
+            )
+        )
     if kind in gates.DIED:
         looked = gates.moment(link)
         return lambda turn: gates.died(kind, least, turn, looked)

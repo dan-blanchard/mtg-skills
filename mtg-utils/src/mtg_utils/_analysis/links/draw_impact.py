@@ -1155,7 +1155,7 @@ def uses(
         rate = board.combat_rate(link.combat)
     elif link.rated_by:
         rate = rules_rate(link, board)
-    elif link.spells and repeatable:
+    elif link.spells and repeatable and not link.rate_event:
         _note(note, f"cast_trigger/{link.spells}")
         group = _figure("cast_trigger", link.spells)
         rate = float(group["per_turn_out"]["value"])

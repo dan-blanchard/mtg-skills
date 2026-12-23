@@ -177,7 +177,7 @@ def test_a_counter_on_any_players_cast_reads_both_sides() -> None:
     [
         ("Ishai, Ojutai Dragonspeaker", "theirs:all", False, False, 3.84),
         ("Brineborn Cutthroat", "cast:all", True, False, 0.95),
-        ("Hero of Iroas", "cast:instant_sorcery", False, True, 1.80),
+        ("Hero of Iroas", "aimed:yours", False, False, 0.70),
         ("Mage Tower Referee", "cast:multicoloured", False, False, 0.86),
         ("K'rrik, Son of Yawgmoth", "cast:all", False, False, 0.663),
         ("Quandrix Pledgemage", "cast:instant_sorcery", False, False, 2.06),

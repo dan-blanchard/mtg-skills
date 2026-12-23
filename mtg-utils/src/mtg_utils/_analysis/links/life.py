@@ -883,6 +883,21 @@ def _per_player(read: _Read, node: TypedMirrorNode) -> bool:
     return effect_player_reach(read.root, node) in _EVERY
 
 
+def _recipient(read: _Read, node: TypedMirrorNode) -> object:
+    """What damage is dealt to (``reads.damage_recipient``); "that permanent or player"
+    of a second instruction is the any target the spell or ability has already taken
+    (Arrow Storm's raid, Brimstone Volley's morbid)."""
+    recipient = damage_recipient(node)
+    if tag_of(recipient) != "ParentTarget":
+        return recipient
+    for effect in read.unit.effects:
+        if effect.node is node:
+            break
+        if tag_of(earlier := getattr(effect.node, "target", None)) in _ANY_TARGET_TAGS:
+            return earlier
+    return recipient
+
+
 def _damage_player(read: _Read, node: TypedMirrorNode) -> tuple[str, bool] | None:
     """``(whose, any_target)`` of damage that can reach a player (CR 120.1,
     ``reads.effect_reaches_player``), ``None`` for damage that cannot, or
@@ -903,7 +918,7 @@ def _damage_player(read: _Read, node: TypedMirrorNode) -> tuple[str, bool] | Non
         node, "player_filter", MISSING
     ) not in (MISSING, None):
         return _whose(read, node, getattr(node, "player_filter", None)), False
-    recipient = damage_recipient(node)
+    recipient = _recipient(read, node)
     permanent = effect_reaches_permanent(node, read.root)
     tag = tag_of(recipient)
     if tag == "AttackedPlayerOrPlaneswalker" and attacking_player_side(read.unit) == (
@@ -1131,7 +1146,7 @@ def _step_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
                 read, step, "damage", tag, whose, getattr(node, "amount", None),
                 any_target=any_target,
                 creature_target=any_target
-                and _can_be_a_creature(damage_recipient(node)),
+                and _can_be_a_creature(_recipient(read, node)),
                 per_player=not any_target and _per_player(read, node),
             )  # fmt: skip
         elif tag_of(getattr(node, "excess", None)) == "TargetController":

@@ -161,13 +161,13 @@ def test_a_number_nothing_counts_reads_one(name):
     assert 0.36 < bodies(card, LIMITED) < 0.5
 
 
-def test_the_cards_own_other_copies_read_one_on_half_of_the_casts():
-    # row R2T.S6.b3 (packet p3-bodies): no file counts how many copies a deck runs
+def test_the_cards_own_other_copies_read_as_counted():
+    # row R2T.S6.b3: .286 others out as one is cast, counted on FDN
     card = test_card("Hare Apparent")
     (link,) = card_body_links(card)
     assert link.counts == token_counts.OWN_COPIES
-    # .871 cast x one Rabbit x .5
-    assert 0.39 < bodies(card, LIMITED) < 0.48
+    # .871 cast x .286 Rabbits
+    assert 0.22 < bodies(card, LIMITED) < 0.28
     assert not token_bodies(card, LIMITED).left
 
 

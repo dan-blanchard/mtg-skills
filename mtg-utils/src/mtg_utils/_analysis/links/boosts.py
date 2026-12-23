@@ -44,6 +44,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import (
+    aimed,
     fed,
     gates,
     grown,
@@ -1395,7 +1396,9 @@ def _static_links(
         power, toughness, how, x_signs = _pt_of_mods(mods)
         counts, count_per = _counted(_mod_stats(mods))
         keywords = _keywords_of_mods(mods) or _vigilant(tree, sdef)
-        conditional = getattr(sdef, "condition", None) not in (None, MISSING)
+        given = getattr(sdef, "condition", None)
+        # "as long as it was cast" (The Tarrasque): every copy a hand casts
+        conditional = given not in (None, MISSING) and tag_of(given) != "WasCast"
         condition = (
             terms.condition_leaf(getattr(sdef, "condition", None))
             if conditional
@@ -1447,7 +1450,7 @@ def _static_links(
                         keywords=keywords,
                         held=held,
                         conditional=conditional,
-                        condition=condition,
+                        condition=condition if conditional else "",
                         condition_reads=reads,
                         asks=asks,
                         line_kind=line,
@@ -2050,6 +2053,13 @@ def _turn_asks(cond: object) -> tuple[str, int, bool] | None:
         return (STORIED, _STORY, False)
     if tag_of(cond) == gates.LEVEL_LEAF:
         return (gates.LEVEL, cast("Any", cond).level, False)
+    if tag_of(cond) == "And":
+        # "during your turn, ..." of a Class's level: the level, half a round
+        parts = list_field(cond, "conditions")
+        level = [one for one in parts if tag_of(one) == gates.LEVEL_LEAF]
+        mine = [one for one in parts if tag_of(one) == _YOUR_TURN]
+        if len(level) == len(mine) == 1 and len(parts) == len(level) + len(mine):
+            return (OWN_LEVEL, level[0].level, False)
     if tag_of(cond) == "HasMaxSpeed":
         return (MAX_SPEED, _SPEED_RAISES, False)
     qty = getattr(getattr(cond, "lhs", None), "qty", None)
@@ -3128,6 +3138,9 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
     else:
         kinds_named = _watch_narrowed(unit)
     kind = having.ENTERS + " & ".join(kinds_named)
+    if at := aimed.event_of(unit):
+        # a spell of yours aimed at a creature: its own count, never a share of .7
+        row, narrowed = at, False
     if event == _FULLY_UNLOCK:
         row, narrowed = UNLOCKS, False  # the event names its one kind, a Room
     if (
@@ -3173,6 +3186,9 @@ CAST_THIS_TURN = "turns:cast instant or sorcery"
 #: You have an enduring story: three artifacts, legendaries and Sagas at once give it
 #: for the rest of the game (CR 702.195a).
 STORIED = "turns:enduring story"
+#: A Class stands at a level, asked on your own turn alone.
+OWN_LEVEL = "class level, on your own turn"
+_YOUR_TURN = "DuringYourTurn"
 _STORY = 3
 _SPEED_RAISES = 3
 #: A watched attacker's predicates the attack rows already hold.
@@ -3519,10 +3535,31 @@ def _read(tree: ConceptTree) -> tuple[tuple[BoostLink, ...], tuple[LeftOut, ...]
 def boost_links(tree: ConceptTree) -> tuple[BoostLink, ...]:
     """Every boost one tree's text makes. Walked once a tree (``reads.memo_on``)."""
     return tuple(
-        replace(link, counts=grown.counted(tree, link.unit, link.counts))
-        if link.counts == how_many.SOME
-        else link
+        _held_kind(
+            replace(link, counts=grown.counted(tree, link.unit, link.counts))
+            if link.counts == how_many.SOME
+            else link,
+            tree,
+        )
         for link in _read(tree)[0]
+    )
+
+
+def _held_kind(link: BoostLink, tree: ConceptTree) -> BoostLink:
+    """ "Whenever a Mount or Vehicle you control attacks, put a counter on it" on a card
+    that is neither: it asks that you have one, at the counted chance of each own turn
+    (:func:`having.chance`), beside the attack's own rate."""
+    kind = link.watch_narrowed[0] if len(link.watch_narrowed) == 1 else ""
+    own = {f"Subtype:{one}" for one in tree.card_subtypes}
+    if (
+        not link.watch_subtype
+        or (link.held, link.who, link.delivery) != (COUNTER, "one", "triggered:attacks")
+        or link.conditional
+        or own & set(kind.removeprefix("Either:").split("|"))
+    ):
+        return link
+    return replace(
+        link, conditional=True, asks=(kind, 1, False), unpriced=("a condition",)
     )
 
 

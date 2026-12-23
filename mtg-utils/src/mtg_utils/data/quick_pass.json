@@ -4423,11 +4423,12 @@
    "formula": "the arrival waits for a turn the card may be cast",
    "lift": null,
    "factor": {
-    "step": "sometimes"
+    "value": 1,
+    "what": "none: the counted chance that a creature died that turn (board_counts.json, died_any; with flash either turn of the round), read by the code"
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "\"Cast this spell only if a creature died this turn\" (Grim Wanderer): the copy in hand is cast on the first turn it could be that is such a turn, own turns and, with flash, each opponent's. Nobody has counted ANY creature's death by turn yet: like \"a creature died this turn\", .18 to .31 (the ladder's own neighbour, provisional); LOW for a player who trades or kills to let it come",
+   "why": "\"Cast this spell only if a creature died this turn\" (Grim Wanderer): the copy in hand is cast on the first turn it could be that is such a turn, own turns and, with flash, each opponent's, at the counted share of such turns; LOW for a player who trades or kills to let it come",
    "decision": "74, 75, 80, 227; G690, G717",
    "example": "Grim Wanderer"
   },
@@ -4435,14 +4436,15 @@
    "id": "R2T.S6.b3",
    "word": "token_counts.OWN_COPIES",
    "family": "bodies",
-   "formula": "one other copy of the card, on the step's share of turns",
+   "formula": "the other copies of the card counted out as one is cast",
    "lift": null,
    "factor": {
-    "step": "even"
+    "value": 0.286,
+    "what": "other copies of it out as one is cast, counted on FDN (24,097 casts, impact/hare/count.py; .22 of them have one or more)"
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "\"the number of other creatures you control named Hare Apparent\": how many copies its decks run, and have out, is counted by nothing. A deck that plays it plays several (the second-copy share of any card, .029, is far too LOW) and has more than one out late, fewer than one as the first comes (ONE is two to three times HIGH): one other on half of the casts, like the ladder's even events",
+   "why": "\"the number of other creatures you control named Hare Apparent\": .286 others are out as one is cast, over every limited deck that casts it (impact/hare/count.py; .278 as one arrives); more in a deck of eight, which is fit's",
    "decision": "74, 75, 80, 227; G690, G717",
    "example": "Hare Apparent"
   },
@@ -4856,6 +4858,26 @@
    "decision": "74, 75, 80, 227; G690, G698",
    "example": "Chainsaw",
    "mark": "quick pass R2B.G1.w3: the counters each death has put on the card since it came"
+  },
+  {
+   "id": "R2B.step.m2",
+   "word": "rare_conditions.DECLINED",
+   "family": "boost",
+   "formula": "what comes only where an offer of the same ability is not taken up x a step of the ladder",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the step is read by the code (`things`)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "the ladder of G717. 'Mill three cards. You may put a noncreature, nonland card from among them into your hand. If you don't, put a +1/+1 counter on this creature' (Fallaji Archaeologist): sometimes, beside the .3 that is left of the one condition value: three cards hold none of that third of a deck .34 of the time, no land (Ostrich-Horse) .19; LOW where the offer seldom stands (Trade Route Envoy asks a creature with a counter, .38 to .42; Pulsar Squadron Ace a Spacecraft among five). Words: 'a conditional placement'",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Fallaji Archaeologist",
+   "things": {
+    "an offer of the same ability not taken up": "sometimes"
+   },
+   "mark": "quick pass R2B.step.m2: only where the offer beside it is not taken up, a step of the ladder"
   }
  ]
 }

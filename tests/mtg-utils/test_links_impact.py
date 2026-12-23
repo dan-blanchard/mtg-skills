@@ -2108,13 +2108,18 @@ def test_a_one_face_saga_that_makes_a_token_sweeps_the_board_it_waits_for():
 
 
 def test_the_players_own_cast_triggers_are_timed_and_a_back_face_is_not():
-    """Heroic's "whenever you cast a spell that targets ~" (Agent of the
-    Fates) and mutate's "whenever this creature mutates" (CR 702.140d:
-    Chittering Harvester) are the controller's own moments; a chapter on the
+    """Mutate's "whenever this creature mutates" (CR 702.140d: Chittering
+    Harvester) is its controller's own moment; heroic's "whenever you cast a
+    spell that targets ~" (Agent of the Fates) repeats at the counted rate of
+    such spells (``aimed``), and is no one timed use; a chapter on the
     back face of a card that transforms (CR 712.2: Sheoldred // The True
     Scriptures) is reached only when it transforms, at the stated rate."""
-    for name in ("Agent of the Fates", "Chittering Harvester"):
-        assert any(timed(lk, COMMANDER) for lk in counted_links(test_card(name))), name
+    assert any(
+        timed(lk, COMMANDER) for lk in counted_links(test_card("Chittering Harvester"))
+    )
+    heroic = counted_links(test_card("Agent of the Fates"))
+    assert {lk.rate_event for lk in heroic} == {"aimed:yours"}
+    assert not any(timed(lk, COMMANDER) for lk in heroic)
     back = [
         lk
         for lk in counted_links(test_card("Sheoldred // The True Scriptures"))

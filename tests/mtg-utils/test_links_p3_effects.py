@@ -200,12 +200,10 @@ def test_a_copy_of_its_own_size_stands_at_two() -> None:
 
 
 def test_an_enduring_story_is_counted() -> None:
-    # Dáin is one of the three: two more beside him are two artifacts (.05 .17 .24 on
-    # turns 3, 5, 7), one of each (.23 x .15, .28 x .28, .28 x .33) or two legendary
-    # creatures (.03 to .05): .10 .28 .37, so about a quarter of his 2.77 turns out (a
-    # legendary that is no creature is not counted: LOW)
+    # counted on HOB, where three have stood by turns 3 to 8 on .13 .46 .62 .71 .76 .80
+    # and the story stays (CR 702.195a): 1.59 of Dáin's 2.77 rounds
     (line,) = learned_lines(test_card("Dáin, Lord of the Iron Hills"), LIMITED)
-    assert 0.6 <= (line.amount or 0) <= 0.85
+    assert 1.43 <= (line.amount or 0) <= 1.75
 
 
 def test_a_spell_aimed_at_a_kind_hardly_any_is() -> None:

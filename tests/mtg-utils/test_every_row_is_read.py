@@ -43,6 +43,10 @@ OLDER = frozenset(
 #: The rows since, each with what it does to a line whose figures stand.
 MOVES_NO_FIGURE = {
     (
+        "Dog Umbra",
+        "static_abilities",
+    ): "the lock is read from the parked words too; the row types whom each half binds",
+    (
         "Mage's Attendant",
         "triggers",
     ): "the Wizard's counter is on a link; a counter used later waits for its number",

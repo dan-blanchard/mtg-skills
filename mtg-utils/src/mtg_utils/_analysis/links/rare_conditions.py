@@ -12,6 +12,8 @@ condition alone.
 - MUCH LIFE: "you have N or more life and an opponent M or less": the counted second,
   times the row's step for the first.
 - AN ADVENTURE: "you own a card in exile that has an Adventure": the row's step.
+- AN OFFER NOT TAKEN UP: "you may put a noncreature, nonland card from among them into
+  your hand. If you don't, put a +1/+1 counter on it": the step of row R2B.step.m2.
 
 This module holds no number but 0 and 1.
 """
@@ -38,7 +40,10 @@ BOTH_SPELLS = "an instant and a sorcery in your graveyard"
 THEIR_LIFE = "an opponent's life at most"
 MUCH_LIFE = "your life high, an opponent's at most"
 ADVENTURE = "a card with an Adventure in exile"
-KEYS = frozenset({BOTH_SPELLS, THEIR_LIFE, MUCH_LIFE, ADVENTURE})
+DECLINED = "an offer of the same ability not taken up"
+KEYS = frozenset({BOTH_SPELLS, THEIR_LIFE, MUCH_LIFE, ADVENTURE, DECLINED})
+#: The row of :data:`DECLINED`.
+OFFER_ROW = "R2B.step.m2"
 _SPELLS = having.GRAVEYARD + "yours:spells"
 _KINDS = frozenset({"Instant", "Sorcery"})
 
@@ -81,6 +86,10 @@ def asks(cond: object) -> tuple[str, int, bool] | None:
     other."""
     if _life(cond) == ("Opponent", "LE"):
         return (THEIR_LIFE, _number(cond), False)
+    if tag_of(cond) == "Not":
+        done = getattr(cond, "condition", None)
+        taken = getattr(done, "signal", None) == "OptionalEffectPerformed"
+        return (DECLINED, 1, False) if taken else None
     if tag_of(cond) == "And":
         both = list_field(cond, "conditions")
         if {_buried(one) for one in both} == _KINDS:
@@ -104,13 +113,13 @@ def chance(key: str, number: int, board: Board) -> Callable[[int], float] | None
     # the links import this module, and the quick pass imports them
     from mtg_utils._analysis.links import quick_pass as qp
 
-    step = qp.row(ROW)["things"].get(key)
+    step = qp.row(OFFER_ROW if key == DECLINED else ROW)["things"].get(key)
     rest = qp.step(step) if step else 1
     if key == BOTH_SPELLS:
         return lambda turn: (
             board.conditional * (having.buried_at_least(_SPELLS, number, turn) or 0.0)
         )
-    if key == ADVENTURE:
+    if key in (ADVENTURE, DECLINED):
         return lambda _turn: rest
     if having.life_at_most(number, board, 1) is None:
         return None

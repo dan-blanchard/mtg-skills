@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple, Protocol
 
 from mtg_utils._analysis.card_reads import PART, whole
 from mtg_utils._analysis.costs import X_COST_VALUE
-from mtg_utils._analysis.links import at_once, energy, five_colours, spreads
+from mtg_utils._analysis.links import aimed, at_once, energy, five_colours, spreads
 from mtg_utils._analysis.links.bodies import (
     BodyLink,
     body_arms_read,
@@ -1619,7 +1619,10 @@ class Board:
     def your_creatures_leaving(self, event: str, turn: int) -> float:
         """How many of your creatures die (``event`` ``"dies"``) or leave the
         battlefield (``"leaves"``) in the round that ends with your turn
-        ``turn`` (:attr:`your_deaths`, :attr:`your_leaves`)."""
+        ``turn`` (:attr:`your_deaths`, :attr:`your_leaves`); how many spells of
+        yours are aimed at a creature in it (``aimed.EVENTS``)."""
+        if event in aimed.EVENTS:
+            return aimed.a_round(event, max(turn, 1))
         table = self.your_deaths if event == "dies" else self.your_leaves
         return table[min(max(turn, 0), len(table) - 1)]
 

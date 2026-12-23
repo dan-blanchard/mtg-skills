@@ -159,15 +159,16 @@ def test_a_tokens_own_line_is_learned_at_its_own_turns(
 def test_a_cast_only_on_a_turn_a_creature_died_waits_for_one() -> None:
     card = testkit.test_card("Grim Wanderer")
     board = as_cast(card, LIMITED)
-    # either turn of a round at the step .3: 1 - .7 x .7
-    assert board.arrival.there[5] == pytest.approx(0.51)
-    # .871 cast on a curve; waiting for such a turn about .63
+    # either turn of a round as counted (``gates.died``), .26 on your own turn 5
+    assert 0.3 < board.arrival.there[5] < 0.5
+    # .871 cast on a curve; waiting for a round that has one (.06 .21 .33 .43 .49 .52 on
+    # turns 2 to 7) about .55
     assert bp.arrived(card, LIMITED) == pytest.approx(0.871, abs=0.01)
-    assert 0.57 < bp.arrived(card, board) < 0.69
+    assert 0.49 < bp.arrived(card, board) < 0.61
     got = an.presence(card, board)
     assert got.status == "quick pass"
-    # a 5/3's 15.0 on its own curve, .72 of the casts and a turn later
-    assert 9.4 < got.value < 11.4
+    # a 5/3's 15.0 on its own curve, .62 of the casts and a turn later
+    assert 7.5 < got.value < 9.3
     # a flash creature with no such line waits for nothing
     plain = testkit.test_card("Brazen Borrower")
     assert as_cast(plain, LIMITED) is LIMITED

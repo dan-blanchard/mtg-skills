@@ -230,8 +230,9 @@ def test_the_third_level_asks_two_levels_and_your_turn():
     always = replace(link, conditional=False, condition="", unpriced=())
     full = bi.link_boosted(always, card, LIMITED)
     got = bi.link_boosted(link, card, LIMITED)
-    assert 1.40 <= got.value <= 2.20
-    assert got.value == pytest.approx(0.7**3 * full.value)
+    # level 3 as counted (.004 .09 .18 .24 on turns 3, 5, 7, 9), half of each round
+    assert 0.75 <= got.value <= 1.0
+    assert got.value < 0.25 * full.value
     # one of your creatures wears the Sword, not all of them
     every = replace(always, narrowed=())
     assert full.value < 0.8 * bi.link_boosted(every, card, LIMITED).value

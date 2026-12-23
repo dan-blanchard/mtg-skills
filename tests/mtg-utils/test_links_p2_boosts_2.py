@@ -47,7 +47,7 @@ def _links(name: str) -> tuple[BoostLink, ...]:
         # one use of (4.85 -> 7.05 and trample) for half a round, x .871 x .95 x .483
         ("Aloe Alchemist", BOOSTS, "yours", 0.32, 0.45),
         # 2.3 turns x (.2 + .08) casts that target it x 2.3 creatures x 1.2 x half
-        ("Anax and Cymede", BOOSTS, "yours", 0.7, 0.9),
+        ("Anax and Cymede", BOOSTS, "yours", 0.22, 0.28),
         # two creatures and a half, +2/+2 and trample, half a round, once
         ("Decimator of the Provinces", BOOSTS, "yours", 1.95, 2.6),
         # 3.86 for its own two counters; 2.12 turns after its first x .42 x .7 x .95 =
