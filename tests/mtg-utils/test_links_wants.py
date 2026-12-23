@@ -287,11 +287,12 @@ def test_every_form_of_import_is_seen(source):
 
 
 def test_nothing_reads_the_wants():
-    """Facts only: no number, lane, label, row or coverage meter imports them."""
+    """Facts only: no number, lane, label, row or coverage meter imports them; the
+    linked pairs' count alone does (``links/pairs.py``, itself read by nothing)."""
     # invariant: true on a base without the module
     readers = {
         path.name
         for path in SRC.rglob("*.py")
         if _reads_the_wants(path, path.read_text(encoding="utf-8"))
     }
-    assert not readers
+    assert readers <= {"pairs.py"}

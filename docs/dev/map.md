@@ -275,7 +275,10 @@ Shared machinery (each the ONE place):
 - FIT, the wants and the supplies (ADR-0073's amendment "the wants and the supplies"; facts, no
   number, no registry entry): `links/wants.py` (`WantLink`, `SupplyLink`, `card_want_links`,
   `card_supply_links`, `kind_lists(card)`, `fit_kinds()`), the fifteen kinds' rows
-  `data/fit_kinds.json`; read by nothing yet; tests `tests/mtg-utils/test_links_wants.py`.
+  `data/fit_kinds.json`; read by `links/pairs.py` alone; tests `tests/mtg-utils/test_links_wants.py`.
+- FIT, the linked pairs a deck holds (ADR-0073's amendment "the linked pairs a deck holds"; counts,
+  no worth): `links/pairs.py` (`linked_pairs(deck)`, `LinkedPairs`; one record a copy); read by
+  nothing yet; tests `tests/mtg-utils/test_links_pairs.py`.
 - Plan value, the payoff waits (ADR-0073's amendment "the payoff waits: casts"): the
   facts `links/waits.py` (`WaitLink`, `card_wait_links`, `CastSupply`, `card_cast_supply`,
   `feeds_cast`, `FEEDS`); the number `links/plan_value.py` (`plan_value(card, deck, board,

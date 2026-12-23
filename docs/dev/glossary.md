@@ -78,6 +78,8 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
   more is a question put to the games.
 - **FEW-SET THEME**: a kind of pairing seen in one to three of the practice sets; it counts wherever its mechanic returns, at a
   size cut for having been seen so seldom.
+- **LINKED PAIR**: one copy that wants and another copy that supplies it, in one list of a kind of pairing, both in one
+  deck; a copy never pairs with itself. A deck's count is by kind, summed over the kind's lists.
 - **CLASH**: a kind of pairing named, before any result is read, as one that may hurt (a board wipe beside your own token
   makers). It is measured like any other and lowers a value only where games show harm; one that cannot be proven is a note.
 - **DECK SHAPE**: how many of each thing a deck holds (lands, creatures, removal, each mana value), and so what one
@@ -109,4 +111,6 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
 - **WANT / SUPPLY / LINKED PAIR** (fit, `links/wants.py`): a want is a place where a card's own text pays when
   a thing happens, is there or is counted; a supply is a way a card is, makes, puts or does that thing. A
   linked pair is one copy of a card that wants and one copy of a card that supplies, under one list of one
-  KIND (`data/fit_kinds.json`: fourteen kinds and one clash); a card that wants is no supplier of its list.
+  KIND (`data/fit_kinds.json`: fourteen kinds and one clash); a list is one thing wanted (Elves, Bats), and a
+  card that wants is no supplier of its list. The same two cards count once in each list they share; two copies
+  of one legendary count twice.
