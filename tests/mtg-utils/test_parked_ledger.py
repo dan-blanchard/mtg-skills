@@ -19,7 +19,7 @@ from mtg_utils.testkit import test_card
 
 W, A, N, D = "W", "A", "N", "D"
 #: sha256 of data/parked_ledger.json
-TABLE = "d74d04838ebf4cff79073dd8b86cc67a75d91b97b56e0db0db596b2af2ccfd32"
+TABLE = "e5a6c6ce9b091925743c4d45ff044e53611c1e6e1317b4797ab9e69ff934fcb2"
 HAS_ABILITIES = "static:Continuous/GrantAllActivatedAbilitiesOf"
 
 
