@@ -118,21 +118,20 @@ def test_a_cast_hardly_anyone_makes_is_open(name: str) -> None:
     }
 
 
-def test_a_type_chosen_as_it_resolves_and_a_count_of_energy_paid_are_open() -> None:
+def test_a_count_of_energy_paid_is_open() -> None:
+    """Izzet Generatorium: "Activate only if you've paid or lost four or more {E} this
+    turn"; a cost that counts the same energy (Blaster Hulk) is a cost cut's to read, no
+    condition."""
+    lines = opened.open_lines(test_card("Izzet Generatorium")).values()
+    assert {line.word for line in lines} == {opened.ENERGY_PAID}
+
+
+def test_a_type_chosen_as_it_resolves_sweeps_no_creature() -> None:
     """Season of Gathering: "Choose artifact or enchantment. Destroy all permanents of
-    the chosen type": no creature sweep (.530 of theirs and .691 of yours, had the type
-    gone unread). Izzet Generatorium: "Activate only if you've paid or lost four or
-    more {E} this turn"; a cost that counts the same energy (Blaster Hulk) is a cost
-    cut's to read, no condition."""
-    words = {
-        name: {o.word for o in opened.open_lines(test_card(name)).values()}
-        for name in ("Season of Gathering", "Izzet Generatorium")
-    }
-    assert words == {
-        "Season of Gathering": {opened.TYPE_CHOSEN},
-        "Izzet Generatorium": {opened.ENERGY_PAID},
-    }
+    the chosen type" (the options stand on the filter: ``misparsed_shapes``): .530 of
+    theirs and .691 of yours, had the type gone unread."""
     assert figure("Season of Gathering", "leave", "theirs") == 0
+    assert figure("Season of Gathering", "leave", "yours") == 0
 
 
 def test_a_copy_of_a_card_picked_from_exile_is_a_creatures() -> None:

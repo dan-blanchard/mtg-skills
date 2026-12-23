@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Sequence
+from itertools import chain
 
 from mtg_utils._analysis.signal_base import Signal, _clauses
 from mtg_utils._card_ir.crosswalk import (
@@ -22,6 +23,7 @@ from mtg_utils._card_ir.crosswalk import (
     filter_owned_controller,
     filter_predicates,
     filter_subtypes,
+    iter_nested_granted_effect_concepts,
     root_target_filter,
     tag_of,
     trigger_scope,
@@ -584,14 +586,22 @@ _CAST_FROM_EXILE_PERMS: frozenset[str] = frozenset({"PlayFromExile", "Plotted"})
 
 
 def _whole_card_maker(
-    tree: ConceptTree, concept: str, key: str, scope: str
+    tree: ConceptTree, concept: str, key: str, scope: str, *, granted: bool = False
 ) -> list[Signal]:
     """A whole-card presence maker (granularity c): the first ``concept`` effect →
     one ``Signal(key, scope)``. The shared shape for the batch-5 phase-native
     makers (discover / venture / amass / incubate / dice / facedown / day-night /
     phasing) — each a clean structural read off a first-class effect node.
+    ``granted``: an ability the card gives counts as its own ("It becomes a Halfling
+    Rogue with '… Otherwise, the Ring tempts you'": Frodo, Sauron's Bane).
     """
-    for c in tree.effect_concepts(concept):
+    given = (
+        c
+        for unit in (tree.units if granted else ())
+        for c in iter_nested_granted_effect_concepts(unit.node)
+        if c.concept == concept
+    )
+    for c in chain(tree.effect_concepts(concept), given):
         return [Signal(key, scope, "", c.raw, tree.name, "high")]
     return []
 

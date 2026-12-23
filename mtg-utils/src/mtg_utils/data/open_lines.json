@@ -1358,6 +1358,31 @@
    "stands": [
     "leave"
    ]
+  },
+  {
+   "card": "Thorin, Mountain-king",
+   "field": "triggers",
+   "said": "When ~ enters, attach any number of target Equipment you control to target creature you control. When one or more Equipment become attached to that creature this way, that creature deals damage equal to its power to up to one target creature.",
+   "read": "7ee7ad4e3482f59045fe17ccfe8c991b758449caa817f2cd12f02266f17a5fea",
+   "word": "the damage comes only when an Equipment was attached: read free"
+  },
+  {
+   "card": "Desperate Measures",
+   "field": "abilities",
+   "said": "Target creature gets +1/-1 until end of turn. When it dies under your control this turn, draw two cards.",
+   "read": "1ad1764d757840e33b24ff49462802f4dda8aacdf20119f6d25067f255954c86",
+   "word": "the two cards come only when the creature that dies is yours",
+   "stands": [
+    "leave",
+    "boost"
+   ]
+  },
+  {
+   "card": "Thoughtsteal Sprites",
+   "field": "triggers",
+   "said": "Whenever you cast a spell during an opponent's turn, draft a card from ~'s spellbook, then discard a card. This ability triggers only once each turn.",
+   "read": "8e4f0132b62ddfb201bf3391c80ab654748c992a1ebf5ad67cc56d19872b8367",
+   "word": "during an opponent's turn only: read on every turn"
   }
  ]
 }

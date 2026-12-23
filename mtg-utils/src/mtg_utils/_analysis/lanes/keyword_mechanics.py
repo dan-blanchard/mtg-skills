@@ -5,7 +5,7 @@ lanes, opponent discard, and cost reduction (split from crosswalk_signals.py).""
 from __future__ import annotations
 
 import re
-from itertools import chain
+from collections.abc import Iterator
 
 from mtg_utils._analysis.lanes._shared import (
     _CAST_FROM_EXILE_PERMS,
@@ -73,7 +73,6 @@ from mtg_utils._card_ir.crosswalk import (
     iter_condition_sites,
     iter_cost_leaves,
     iter_delayed_trigger_condition_defs,
-    iter_nested_granted_effect_concepts,
     iter_static_defs,
     iter_typed_nodes,
     iter_unit_trigger_defs,
@@ -152,12 +151,7 @@ def _ring(tree: ConceptTree) -> list[Signal]:
     Both scope "you".
     """
     out: list[Signal] = []
-    # "It becomes a Halfling Rogue with '… Otherwise, the Ring tempts you'"
-    # (Frodo, Sauron's Bane): an ability the card gives counts as its own.
-    for unit in tree.units:
-        for c in chain(unit.effects, iter_nested_granted_effect_concepts(unit.node)):
-            if c.concept == "ring_tempt" and not out:
-                out.append(Signal("ring_tempters", "you", "", c.raw, tree.name, "high"))
+    out += _whole_card_maker(tree, "ring_tempt", "ring_tempters", "you", granted=True)
     matters = (
         bool(condition_tags(tree) & _RING_CONDITIONS)
         or any(unit.trigger_event == "ringtemptsyou" for unit in tree.units)
@@ -865,6 +859,18 @@ _PLAYER_COUNTER_MAKER: dict[str, tuple[str, str]] = {
 _OPP_PLAYER_TAGS: frozenset[str] = frozenset({"Opponent", "Opponents", "EachOpponent"})
 
 
+def _counters_put(tree: ConceptTree) -> Iterator[tuple[ConceptNode, str]]:
+    """Each instruction of the card that puts counters, with their kind: a placement's
+    own, and a look's ("You may put one of them onto the battlefield with a shield
+    counter on it": Elspeth Resplendent)."""
+    for c in tree.effect_concepts("place_counter"):
+        yield c, counter_kind(c.node)
+    for c in (c for unit in tree.units for c in unit.effects):
+        if tag_of(c.node) == "Dig":
+            for kind, *_n in list_field(c.node, "enter_with_counters"):
+                yield c, str(kind)
+
+
 def _counter_kind_lanes(tree: ConceptTree) -> list[Signal]:
     """oil / ki / shield counter lanes (CR 122.1). Three structural arms:
 
@@ -900,17 +906,10 @@ def _counter_kind_lanes(tree: ConceptTree) -> list[Signal]:
             seen.add((key, scope))
             out.append(Signal(key, scope, "", raw, tree.name, "high"))
 
-    for c in tree.effect_concepts("place_counter"):
-        key = _PLACE_COUNTER_MAKER_KINDS.get(counter_kind(c.node).upper())
+    for c, kind in _counters_put(tree):
+        key = _PLACE_COUNTER_MAKER_KINDS.get(kind.upper())
         if key:
             fire(key, "you", c.raw)
-    # "You may put one of them onto the battlefield with a shield counter on it"
-    # (Elspeth Resplendent): a look's own put.
-    for c in (c for unit in tree.units for c in unit.effects):
-        if tag_of(c.node) == "Dig":
-            for kind, *_n in list_field(c.node, "enter_with_counters"):
-                if key := _PLACE_COUNTER_MAKER_KINDS.get(str(kind).upper()):
-                    fire(key, "you", c.raw)
     for c in tree.iter_concepts():
         if c.role == "cost":
             continue

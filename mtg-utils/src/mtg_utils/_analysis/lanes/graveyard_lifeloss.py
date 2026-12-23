@@ -249,6 +249,21 @@ def _graveyard_makers(tree: ConceptTree) -> list[Signal]:
         for c in unit.effect_concepts("change_zone")
         if tag_of(getattr(c.node, "target", None)) == "TrackedSet"
     }
+    # "An opponent chooses one of them. Put that card into your graveyard and the
+    # rest into your hand" (Murmurs from Beyond, Intuition): what a choice among
+    # your own library's cards leaves for your graveyard.
+    left_yours = {
+        id(c)
+        for unit in tree.units
+        if any(
+            tag_of(e.node) == "ChooseFromZone"
+            and getattr(e.node, "zone_owner", None) == "Controller"
+            for e in unit.effects
+        )
+        for c in unit.effect_concepts("change_zone")
+        if change_zone_dirs(c.node) == (None, "Graveyard")
+        and tag_of(getattr(c.node, "target", None)) == "Any"
+    }
     for c in tree.effect_concepts("change_zone"):
         origin, dest = change_zone_dirs(c.node)
         # A return out of an opponent's graveyard ("all creature cards in your
@@ -273,24 +288,8 @@ def _graveyard_makers(tree: ConceptTree) -> list[Signal]:
             and "Graveyard" in c.zones
             and not is_theirs(c)
         )
-        if gy_direct or gy_recovered:
-            fire(_gy_scope(c.scope), c.raw)
-    # "An opponent chooses one of them. Put that card into your graveyard and the
-    # rest into your hand" (Murmurs from Beyond, Intuition): what a choice among
-    # your own library's cards leaves for your graveyard.
-    for unit in tree.units:
-        if not any(
-            tag_of(c.node) == "ChooseFromZone"
-            and getattr(c.node, "zone_owner", None) == "Controller"
-            for c in unit.effects
-        ):
-            continue
-        for c in unit.effect_concepts("change_zone"):
-            if (
-                change_zone_dirs(c.node) == (None, "Graveyard")
-                and tag_of(getattr(c.node, "target", None)) == "Any"
-            ):
-                fire("you", c.raw)
+        if gy_direct or gy_recovered or id(c) in left_yours:
+            fire("you" if id(c) in left_yours else _gy_scope(c.scope), c.raw)
     # PILE-TO-GRAVEYARD maker (task #84): phase v0.23.0 restructured the
     # Fact or Fiction family ("reveal the top five…, an opponent separates
     # …, put one pile into your hand and the other into your graveyard" —

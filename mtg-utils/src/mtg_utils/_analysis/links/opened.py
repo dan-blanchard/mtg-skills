@@ -21,7 +21,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     cast_trigger_origin,
     effect_owner_duration,
     effect_wrapper_field,
-    filter_predicates,
     iter_typed_nodes,
     list_field,
     node_duration,
@@ -56,9 +55,6 @@ DISCARDED_KIND = "how often a card just discarded is of that kind is uncounted"
 #: "Activate only if you've paid or lost four or more {E} this turn" (Izzet
 #: Generatorium).
 ENERGY_PAID = "how often that much energy was paid in a turn is uncounted"
-#: "Choose artifact or enchantment. Destroy all permanents of the chosen type."
-#: (Season of Gathering)
-TYPE_CHOSEN = "all permanents of a type chosen as it resolves: which is unread"
 #: "Creatures you control have base power and toughness X/X until end of turn."
 COUNTED_BASE = "a base size set to a counted number: no link reads it"
 #: "Whenever you cast your third spell each turn, this creature becomes prepared":
@@ -191,12 +187,6 @@ def _shape(unit: AbilityUnit) -> Opened | None:
         for n in nodes
     ):
         return Opened(COUNTERS_IF, ("enters",))
-    if any(
-        tag_of(n) == "DestroyAll"
-        and "IsChosenCardType" in filter_predicates(getattr(n, "target", None))
-        for n in nodes
-    ):
-        return Opened(TYPE_CHOSEN)
     if any(_sets_a_counted_base(n) for n in nodes):
         return Opened(COUNTED_BASE, (ALL,))
     for n in nodes:

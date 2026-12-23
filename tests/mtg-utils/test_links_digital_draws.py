@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from mtg_utils._analysis.links import draw_impact, draws, families
+from mtg_utils._analysis.links import draw_impact, draws, families, opened
 from mtg_utils._analysis.links.draw_impact import (
     cards_gained,
     counted_links,
@@ -339,12 +339,14 @@ def test_a_parked_conjure_or_draft_typed_in_the_tree_is_read(name, verb, discard
     ]
 
 
-def test_a_draft_in_an_opponent_s_turn_stays_parked_at_main_s_figure():
+def test_a_draft_in_an_opponent_s_turn_is_an_open_line():
     """Thoughtsteal Sprites, "Whenever you cast a spell during an opponent's
     turn, draft a card from ~'s spellbook, then discard a card": phase drops
-    the turn (condition null, constraint ``OncePerTurn`` only), so a typed
-    draft would read at the rate of any cast of yours, a figure for another
-    kind of card (decision 13): the clause stays parked, its figure main's."""
+    the turn (condition null, constraint ``OncePerTurn`` only), so the draft
+    would read at the rate of any cast of yours, a figure for another
+    kind of card (decision 13): the line is open, what stays is double team's."""
     card = test_card("Thoughtsteal Sprites")
-    assert not [lk for lk in counted_links(card) if lk.verb == "DraftFromSpellbook"]
-    assert cards_gained(card, LIMITED) == pytest.approx(0.5625, abs=5e-5)
+    (line,) = opened.open_lines(card).values()
+    assert "opponent's turn" in line.word
+    figure = cards_gained(opened.as_read(card, "draw"), LIMITED)
+    assert figure == pytest.approx(0.5625, abs=5e-5)

@@ -8592,6 +8592,7 @@ def gating_reads(
             # "if this card is in your graveyard" on an ability that works
             # only from there: the zone fact, no condition
             and not ((node is root or node is head) and is_zone_fact(root, cond))
+            and not _own_search_made(root, cond)
             # "If you don't" after a free option of the controller's own: their
             # choice of outcome, no condition (the links' read only)
             and not (
@@ -8612,6 +8613,28 @@ def gating_reads(
         ):
             out.append((subject, scope, None))
     return out
+
+
+def _own_search_made(root: object, cond: object) -> bool:
+    """Whether a condition asks only that you searched your library this way, in an
+    ability that searches nothing else ("you may search your library for a basic land
+    card and put it onto the battlefield tapped. If you search your library this way,
+    put this creature on the bottom of its owner's library": Unlucky Cabbage Merchant):
+    every use that does anything makes that search, so it is no condition. A search of
+    "your library and/or graveyard" (Arachnus Spinner) may leave the library out."""
+    done = getattr(cond, "filter", None)
+    if (
+        tag_of(cond) != "ScopedPlayerMatches"
+        or tag_of(done) != "PerformedActionThisWay"
+        or getattr(done, "action", None) != "SearchedLibrary"
+        or tag_of(getattr(done, "relation", None)) != "Controller"
+    ):
+        return False
+    searches = [n for n in iter_typed_nodes(root) if tag_of(n) == "SearchLibrary"]
+    return bool(searches) and not any(
+        list_field(n, "source_zones") or _present(getattr(n, "target_player", MISSING))
+        for n in searches
+    )
 
 
 #: The old name, kept (:func:`gating_reads`).
