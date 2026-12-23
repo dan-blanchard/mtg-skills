@@ -244,7 +244,7 @@
    "read": "21902bd9d8fc9089bcf29d388fd7eb9ee0a682ce7f2b87cc67002ba95a1dbf9f",
    "word": "counted life read as 1",
    "stands": [
-    "*"
+    "life"
    ]
   },
   {
@@ -312,11 +312,7 @@
    "field": "triggers",
    "said": "Whenever you draw your second card each turn, create a 0/1 colorless Eldrazi Spawn creature token with \"Sacrifice ~: Add {C}.\"",
    "read": "786c5db2b509ef7fb73eafb72cad9832f4a839a5f25e37067937e0fa96dff81f",
-   "word": "tokens on an Nth event of a turn",
-   "stands": [
-    "mana",
-    "token body"
-   ]
+   "word": "tokens on an Nth event of a turn"
   },
   {
    "card": "Expedited Inheritance",
@@ -369,7 +365,7 @@
    "read": "b4ef2cc44aec8b30c4695b140ce5709fae4757493fd49e40196052dd034d3ce1",
    "word": "counted life read as 1",
    "stands": [
-    "*"
+    "life"
    ]
   },
   {
@@ -430,6 +426,16 @@
    ]
   },
   {
+   "card": "Jadelight Spelunker",
+   "field": "triggers",
+   "said": "When ~ enters, it explores X times.",
+   "read": "809d43c9ff0ce80c75826e28c5d096dd7edea3ea973a59d3ee1d81fddac82671",
+   "word": "X explores read as one explore",
+   "stands": [
+    "*"
+   ]
+  },
+  {
    "card": "Lluwen, Exchange Student // Pest Friend",
    "field": "abilities",
    "said": "Exile a creature card from your graveyard: ~ becomes prepared. Activate only as a sorcery.",
@@ -444,7 +450,7 @@
    "field": "abilities",
    "said": "Draw a card. ~ deals damage to any target equal to the number of cards in your hand.",
    "read": "72a2a0f1986da88289f7e61f0369697ef58fe549ec455bc122ad0c99bb1d7bd4",
-   "word": "a counted life amount is read as one",
+   "word": "a counted size read as a kill of any size: a count per copy seen is wanted",
    "stands": [
     "*"
    ]
@@ -464,10 +470,7 @@
    "field": "triggers",
    "said": "Whenever you draw your second card each turn, create a 1/1 blue Faerie creature token with flying.",
    "read": "6d989eff2929bae1ca8bcc6489163b6673c1428f506a4c703b9d57bd6fb71991",
-   "word": "tokens on an Nth event of a turn",
-   "stands": [
-    "token body"
-   ]
+   "word": "tokens on an Nth event of a turn"
   },
   {
    "card": "Morgul-Knife Wound",
@@ -521,7 +524,10 @@
    "field": "triggers",
    "said": "Whenever ~ or another creature you control is turned face up, that creature deals damage equal to its power to each opponent.",
    "read": "1da16cb788cce635bb0b1b0e6455585fe17274283f1e070ad73cde2f35cb8a0f",
-   "word": "a counted life amount read as 1"
+   "word": "a counted life amount read as 1",
+   "stands": [
+    "*"
+   ]
   },
   {
    "card": "Rakdos Joins Up",
@@ -548,7 +554,10 @@
    "field": "abilities",
    "said": "Destroy all tapped creatures. You gain 2 life for each creature destroyed this way.",
    "read": "e7828a2395ff5e247543b24e6a0ef95828092eb9051c5904527993e51ea1d8c7",
-   "word": "own tapped creatures at the attack rate; a counted life amount read as 1"
+   "word": "own tapped creatures at the attack rate; a counted life amount read as 1",
+   "stands": [
+    "*"
+   ]
   },
   {
    "card": "Rubble Rouser",
@@ -706,7 +715,10 @@
    "field": "triggers",
    "said": "Whenever ~ attacks, it deals X damage to each opponent, where X is the number of noncreature, nonland cards in your graveyard.",
    "read": "ec6c16ace236c312394d5c84865ea61e811cd38bdb908ac202106b428032cc1c",
-   "word": "a counted life amount read as 1"
+   "word": "a counted life amount read as 1",
+   "stands": [
+    "*"
+   ]
   },
   {
    "card": "The Speed Demon",
@@ -829,16 +841,6 @@
    "said": "Until end of turn, target creature you control has base power and toughness 4/4 and gains flying and hexproof.",
    "read": "60f55d995857cd2460c7dad77d6b919cd246e940a8d3a38c65974435f47a145c",
    "word": "a set base with a keyword gets the no-P/T word",
-   "stands": [
-    "*"
-   ]
-  },
-  {
-   "card": "Windcrag Siege",
-   "field": "triggers",
-   "said": "At the beginning of your upkeep, create a 1/1 red Goblin creature token. It gains lifelink and haste until end of turn.",
-   "read": "d4c160ec0fc4fbdd21fa805ace2463787beb4ba3031e06f25dce49c66d407fd1",
-   "word": "a choice made as it enters is no option on the link",
    "stands": [
     "*"
    ]

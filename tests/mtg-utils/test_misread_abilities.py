@@ -16,6 +16,7 @@ from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.families import card_row
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED, Board
+from mtg_utils._analysis.links.opened import open_lines
 from mtg_utils._analysis.links.tap_impact import STUN_ON_TAPPED, permanents_tapped
 from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils._card_ir import reworded_clauses as rc
@@ -95,7 +96,7 @@ def test_another_reading_finds_no_row():
 
 def test_the_open_lines_are_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/open_lines.json").read_bytes()
-    digest = "8ea9c6c707603d39ff91f0b5b71cbd587a75ffa4426398af2a2684ca73892a84"
+    digest = "475209c781ddb32691f7dac20e8a2a6b9566e2881f17b9078842afbb868d087c"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.OPEN_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
     assert len(json.loads(raw)["rows"]) == 92
@@ -203,7 +204,14 @@ def test_the_payment_another_player_is_asked():
     """The enchanted creature's controller pays 2 life each upkeep or loses it, and that
     player chooses: the exile is no sure kill. It read a plain kill's .76 until the
     read-through's judges called that too high (2026-12-22): the line is OPEN, no
-    creature removed and no life read, until the payments are counted."""
+    creature removed and no life read, until the payments are counted. The exile is
+    still in the tree, marked as one its payer can avoid: no figure is not no link."""
+    card = test_card("Morgul-Knife Wound")
+    exile = [link for link in card_leave_links(card, 0) if link.route == "move"]
+    assert [link.avoidable for link in exile] == [True]
+    assert [(o.word, o.stands) for o in open_lines(card).values()] == [
+        ("payable exile read as sure", ("boost",))
+    ]
     assert not any(_figures("Morgul-Knife Wound", LIMITED, "removal").values())
     assert not any(_figures("Morgul-Knife Wound", LIMITED, "life").values())
 
