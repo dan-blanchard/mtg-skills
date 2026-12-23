@@ -862,7 +862,8 @@ def _by_word(
     life this turn" at its counted chance, by turn), an event at
     ``Board.event_rate``. LEFT at its word: mana only abilities or an unread kind of
     spell may spend, a land that taps itself for the put, a land turned face up (its
-    turning is paid), one-shot mana by an activated, granted or counted ability."""
+    turning is paid), one-shot mana by an activated, granted or counted ability, or
+    by a delayed trigger that goes off each time this turn."""
     row_id = _BY_WORD.get(word, "")
     if (
         not row_id
@@ -876,10 +877,15 @@ def _by_word(
     kinds, _abilities, no_row = spend(link)
     paid_by_a_land = word == PLAY_NO_CELL and link.land_source
     turned_up = word == LAND_EXTRA and link.delivery != "activated"
-    once = word == ONE_SHOT and (
-        link.counted or not link.delivery.startswith(("triggered", "delayed"))
+    # a delayed trigger that goes off each time this turn is no one shot, and its
+    # spell's own mana is not on the link (Molten Tide)
+    again = link.delivery == "delayed" and link.repeatable
+    uncounted = word == ONE_SHOT and (
+        link.counted
+        or again
+        or not link.delivery.startswith(("triggered", "delayed"))
     )
-    if no_row or paid_by_a_land or turned_up or once:
+    if no_row or paid_by_a_land or turned_up or uncounted:
         return 0.0, word
     comes = 1.0
     shares: Callable[[int, float], float] = _Shares(board, kinds)

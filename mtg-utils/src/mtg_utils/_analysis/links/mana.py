@@ -2339,7 +2339,7 @@ def _unit_links(
     tokens = [n for n in every if tag_of(n) == "Token"]
     in_token = _under(tokens)
     delayed = {
-        key: getattr(getattr(top, "condition", None), "trigger", None)
+        key: getattr(top, "condition", None)
         for key, top in _under(
             [n for n in every if tag_of(n) == "CreateDelayedTrigger"]
         ).items()
@@ -2423,7 +2423,14 @@ def _unit_links(
         if ability is not root:
             own = _Way("activated", repeatable=True, ability=ability)
         elif id(node) in delayed:
-            own = _Way("delayed", repeatable=False, watch=delayed[id(node)])
+            # "until end of turn, whenever ..." goes off each time (Molten Tide);
+            # one at a step, or at the next event, once
+            condition = delayed[id(node)]
+            own = _Way(
+                "delayed",
+                repeatable=tag_of(condition) == "WheneverEvent",
+                watch=getattr(condition, "trigger", None),
+            )
         else:
             own = way
         whose, chosen = _recipient(tree, unit, node, own.watch)
