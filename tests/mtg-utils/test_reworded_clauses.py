@@ -177,7 +177,7 @@ def test_the_table_is_the_pinned_parsers():
     """The typed nodes are one parser's: at a pin bump the table is made again."""
     raw = files("mtg_utils").joinpath("data/reworded_clauses.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "ead9c9e2a1b30d7f71eed5c5725a29db5de232c74220ee637672b5aa5f8ae607"
+        "8e7a58d333cc7af52de91b89684723595cd223a07fce1dd2e6fea8118756b8fe"
     )
     assert json.loads(raw)["phase"] == PHASE_TAG, (
         "reworded_clauses.json was written by another phase build: set TAG in "
@@ -202,7 +202,7 @@ def test_the_typed_ability_stands_under_the_printed_words(name, _count):
     loads against the mirror schema."""
     for rec in test_phase_records(name):
         before = json.dumps(rec)
-        after = rc.correct_reworded_clauses(rec)
+        after = rc.correct_reworded_clauses(rec, near=True)
         assert json.dumps(rec) == before  # the input is untouched
         for field in rc.FIELDS:
             for ability in rec.get(field) or ():
@@ -248,9 +248,11 @@ def test_no_row_no_change(name):
 
 
 def test_what_the_words_add_elsewhere():
-    """Squee's permission is escape: a keyword, and no ability is left of the line."""
+    """Squee's permission is read as escape: a keyword, and no ability is left of the
+    line; to the lanes it stays the permission it is (CR 702.138b)."""
     (rec,) = [r for r in test_phase_records("Squee, Dubious Monarch") if r["triggers"]]
-    out = corrected_record(rec)
+    assert len(corrected_record(rec)["abilities"]) == len(rec["abilities"])
+    out = corrected_record(rec, near=True)
     (escape,) = [k for k in out["keywords"] if isinstance(k, dict) and "Escape" in k]
     assert '"count": 4' in json.dumps(escape)
     assert len(out["abilities"]) == len(rec["abilities"]) - 1

@@ -16,6 +16,11 @@ parked clauses alone; the tool refuses a key two different abilities of the pool
 Cards that print the same ability share its row; a row that is right for one of them
 alone names it (``only``: :func:`reaches`).
 
+**A row whose words only stand in for the card's** ("a 2/2" for "a 0/0 that gets +1/+1
+for each artifact you control", a discard for "exile a card from your hand") is marked
+``numbers``: the numbers read the card with it (``links.opened.near``), and the lanes,
+which ask what a card says, read phase's own ability.
+
 **The typed ability stands in the parked one's place** and keeps the card's printed
 words, in its descriptions and in its mode texts (the printed modes', else the ability's
 words once a mode): our words are shown nowhere. What the new words put in another
@@ -46,10 +51,10 @@ from importlib.resources import files
 
 #: The table's digest. The tree store's key hashes this module and not the table, so a
 #: changed table must change this line: :func:`reworded_rows` refuses any other.
-REWORDED_SHA256 = "ead9c9e2a1b30d7f71eed5c5725a29db5de232c74220ee637672b5aa5f8ae607"
+REWORDED_SHA256 = "8e7a58d333cc7af52de91b89684723595cd223a07fce1dd2e6fea8118756b8fe"
 
 #: The same for the abilities phase reads wrongly.
-MISREAD_SHA256 = "cb8cb0aee5e81ec54e298d4cd8e0c8e96717e5996b21b948f1d162c91fb4d416"
+MISREAD_SHA256 = "c101253309425511650d511072558e738df1330d2fc4fc0dd58f25f80a3dc9df"
 
 #: The same for the lines read wrongly that are left open.
 OPEN_SHA256 = "95a28ca636435cdd255e9b2aab96b4c3c2bab10bebe27d75e62a04dbdc2d7685"
@@ -175,6 +180,18 @@ def _row_of(field: str, ability: object) -> dict | None:
     return same.get(tuple(parked_clauses(ability))) if same else None
 
 
+def stands_in(rec: dict) -> bool:
+    """Whether a row the numbers alone read (``numbers``) types an ability of
+    ``rec``."""
+    names = (str(rec.get("name") or ""),)
+    return any(
+        row.get("numbers")
+        for field in _MENDED
+        for ability in rec.get(field) or ()
+        if (row := reworded_row(field, ability, names)) is not None
+    )
+
+
 def mended_words(rec: dict) -> frozenset[str]:
     """The words of each ability of ``rec``, as phase wrote it, a row types: what
     phase warns of there (a condition it dropped) the row has put back."""
@@ -188,14 +205,16 @@ def mended_words(rec: dict) -> frozenset[str]:
     )
 
 
-def correct_reworded_clauses(rec: dict) -> dict:
-    """``rec`` with each ability a row holds in its typed form (a copy when any)."""
+def correct_reworded_clauses(rec: dict, *, near: bool = False) -> dict:
+    """``rec`` with each ability a row holds in its typed form (a copy when any); a row
+    for the numbers alone only where ``near``."""
     names = (str(rec.get("name") or ""),)
     found = [
         (field, at, row)
         for field in _MENDED
         for at, ability in enumerate(rec.get(field) or ())
         if (row := reworded_row(field, ability, names)) is not None
+        and (near or not row.get("numbers"))
     ]
     if not found:
         return rec

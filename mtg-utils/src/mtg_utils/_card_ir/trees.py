@@ -36,7 +36,8 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from mtg_utils._card_ir.paid_costs import HIDDEN, settled, split_id
+from mtg_utils._card_ir import reworded_clauses
+from mtg_utils._card_ir.paid_costs import HIDDEN, NEAR, settled, split_id
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Sequence
@@ -203,6 +204,8 @@ _BULK_FACES_MEMO: dict[str, bool] = {}
 # oracle_id -> the casefolded names of its phase face records (empty: it has none),
 # as :func:`trees_for` read them off its records or its stored row.
 _FACE_NAMES: dict[str, frozenset[str]] = {}
+# oracle_id -> :func:`stands_in`'s answer, for a card with records.
+_STANDS_IN: dict[str, bool] = {}
 
 
 def clear_caches() -> None:
@@ -225,6 +228,7 @@ def clear_caches() -> None:
     _BULK_TREES_MEMO.clear()
     _BULK_FACES_MEMO.clear()
     _FACE_NAMES.clear()
+    _STANDS_IN.clear()
 
 
 # ── ADR-0038 W2c — text-only face trees ────────────────────────────────────
@@ -898,7 +902,7 @@ def face_tree(rec: dict, schema: MirrorSchema, *, oracle_id: str) -> ConceptTree
 
     nm = rec.get("name") or ""
     way = split_id(oracle_id)[1]
-    rec = corrected_record(rec)
+    rec = corrected_record(rec, near=NEAR in oracle_id)
     try:
         root = strict_load_card(settled(rec, way) if way else rec, schema, name=nm)
     except MirrorDriftError:
@@ -910,8 +914,9 @@ def face_tree(rec: dict, schema: MirrorSchema, *, oracle_id: str) -> ConceptTree
     )
 
 
-def corrected_record(rec: dict) -> dict:
-    """ONE phase face record with the record-level corrections applied, in the
+def corrected_record(rec: dict, *, near: bool = False) -> dict:
+    """ONE phase face record with the record-level corrections applied (``near``: the
+    rows that only stand in for its words too, as the numbers read it), in the
     order :func:`face_tree` strict-loads it: put in the abilities phase reads once
     their parked clause is said in its words, drop the branches phase misreads, put
     back the keywords it drops, write renamed shapes back in their old form, type the
@@ -920,10 +925,10 @@ def corrected_record(rec: dict) -> dict:
     from mtg_utils._card_ir.dropped_keywords import restore_dropped_keywords
     from mtg_utils._card_ir.misparsed_shapes import correct_misparsed_shapes
     from mtg_utils._card_ir.parked_sentences import correct_parked_sentences
-    from mtg_utils._card_ir.reworded_clauses import correct_reworded_clauses
     from mtg_utils._card_ir.shape_compat import restore_renamed_shapes
 
-    rec = correct_reworded_clauses(rec)  # clauses phase parks, said in its words
+    # clauses phase parks or misreads, said in its words
+    rec = reworded_clauses.correct_reworded_clauses(rec, near=near)
     rec = apply_misreads(rec)  # drop the branches phase misparses (registry rows)
     rec = restore_dropped_keywords(rec)  # the keywords phase drops (shape rows)
     rec = restore_renamed_shapes(rec)  # shapes phase renamed, in their old form
@@ -947,8 +952,12 @@ def drifted_faces(recs: Sequence[dict], schema: MirrorSchema) -> tuple[str, ...]
     drifted = []
     for rec in recs:
         nm = rec.get("name") or ""
+        read = [corrected_record(rec)]
+        if reworded_clauses.stands_in(rec):
+            read.append(corrected_record(rec, near=True))
         try:
-            strict_load_card(corrected_record(rec), schema, name=nm, build=False)
+            for one in read:
+                strict_load_card(one, schema, name=nm, build=False)
         except MirrorDriftError:
             drifted.append(nm)
     return tuple(drifted)
@@ -1023,6 +1032,7 @@ def seed_records(oid: str, recs: Sequence[dict]) -> None:
     """Pre-populate the phase records :func:`phase_records_for` serves
     (testkit only — production reads ``_phase_record_index``)."""
     _RECORDS_MEMO[oid] = tuple(recs)
+    _STANDS_IN.pop(oid, None)
     _BULK_FACES_MEMO.pop(oid, None)
     _BULK_TREES_MEMO.pop(oid, None)
 
@@ -1040,6 +1050,18 @@ def phase_records_for(oid: str) -> tuple[dict, ...]:
         index = _phase_record_index()
         recs = index.get(oid) if index is not None else None
     return tuple(recs or ())
+
+
+def stands_in(oid: str) -> bool:
+    """Whether the numbers read a line of ``oid``'s card in words that only stand in
+    for its own (``reworded_clauses.stands_in``)."""
+    held = _STANDS_IN.get(oid)
+    if held is None:
+        recs = phase_records_for(oid)
+        held = any(map(reworded_clauses.stands_in, recs))
+        if recs:
+            _STANDS_IN[oid] = held
+    return held
 
 
 def memoized_trees(oid: str) -> tuple[ConceptTree, ...] | None:
@@ -1117,8 +1139,9 @@ def has_phase_records(oid: str) -> bool:
     """Whether :func:`phase_records_for` has records for ``oid``, without decoding
     them: the gate a persisted per-card read keeps, so a process with no phase
     data never stores its empty answers (``_analysis.card_reads``). A card read on one
-    way to cast it is not stored: its trees are its own card's, settled."""
-    if split_id(oid)[1]:
+    way to cast it, or as the numbers read it, is not stored: its trees are its own
+    card's, settled."""
+    if split_id(oid)[1] or NEAR in oid:
         return False
     names = _known_face_names(oid)
     if names is not None:
@@ -1240,9 +1263,10 @@ def trees_for(
             held = _TREES_MEMO[oid] = _without(whole, taken)
         return held
     own, way = split_id(oid)
-    if way:
-        # one way to cast the card: its own records, settled as each tree is built
-        # (:func:`face_tree`), beside its own trees and in no store
+    if way or NEAR in oid:
+        # one way to cast the card, or the card as the numbers read it: its own records,
+        # settled as each tree is built (:func:`face_tree`), beside its own trees and in
+        # no store
         held = _TREES_MEMO.get(oid)
         if held is None:
             held = _TREES_MEMO[oid] = build_trees(oid, phase_records_for(own))

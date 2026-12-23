@@ -29,6 +29,7 @@ from mtg_utils._analysis.links.impact import (
     stays_as,
 )
 from mtg_utils._analysis.links.life_impact import reading, uses
+from mtg_utils._analysis.links.opened import near
 from mtg_utils._analysis.links.ways import as_cast, at_its_casts, counted_ask
 from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import iter_cost_leaves
@@ -248,6 +249,7 @@ _PERMISSION = "static:GraveyardCastPermission"
 
 def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
     """One line per (ability, kind), and one per unit of measure within it."""
+    card = near(card)
     board = as_cast(card, board)
     row = fm.card_row(card, board)
     # a card that turns over: each line on its own face's turns (``faces.reads``)

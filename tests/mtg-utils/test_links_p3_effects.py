@@ -18,6 +18,7 @@ from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.effect_events import card_effect_event_links
 from mtg_utils._analysis.links.impact import LIMITED, impact
 from mtg_utils._analysis.links.learned import learned_lines
+from mtg_utils._analysis.links.opened import near
 from mtg_utils._analysis.links.token_bodies import card_token_body_links
 from mtg_utils.testkit import test_card
 
@@ -28,6 +29,7 @@ ARRIVAL = "turned over: arrival attack (one opponent)"
 
 
 def _figure(card: dict, family: str, part: str) -> float:
+    card = near(card)  # as the registry hands it to a number
     every = (*fm.CARD_FAMILIES, *fm.FAMILIES)
     entry = next(f for f in every if f.name == family)
     assert entry.read is not None
@@ -127,7 +129,7 @@ def test_creatures_removed(name: str, low: float, high: float) -> None:
 
 
 def test_a_price_beside_the_cast_is_on_the_link() -> None:
-    link = card_leave_links(test_card("Koya, Death from Above"), "you")[0]
+    link = card_leave_links(near(test_card("Koya, Death from Above")), "you")[0]
     assert (link.pays_beside, link.other_colours) == (4, ("B",))
     assert not any(
         lk.pays_beside for lk in card_leave_links(test_card("Murder"), "you")

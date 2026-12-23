@@ -31,6 +31,10 @@ All seven are limited's; Brawl and Commander carry them.
 
 A line stays opened where the tree cannot say it: a clause the parser drops, a condition with no typed form, two faces that are options of one another, or a price no number holds (other permanents tapped, counters removed). `data/open_lines.json` names each with its word. An ability that asks five colours of a card nobody counted is opened by its shape.
 
+## A line said in other words is the numbers' alone
+
+A row of `reworded_clauses.json` or `misread_abilities.json` changes the tree every reader sees. Iron Man Armor, said as "a 2/2" for a size it counts by your artifacts, was no card for a deck of artifacts any more. So a row whose words only stand in for the card's is marked `numbers`: the numbers read the card with it (`opened.near`), and the lanes, which ask what a card says, read the parser's own ability. Sixteen rows are marked (fifteen of this round, and Squee, Dubious Monarch, whose permission had been said as escape: CR 702.138b). Every other row keeps each signal its card had, or stands in `test_every_row_is_read.py` with why the card is better read without it (seven cards).
+
 ## BEFORE ANYTHING READS THIS NUMBER
 
 - The honest look has NOT been repeated: 27 wrong of 225 is the last measured figure. What it named has been mended or opened, and the reviews found further faults of the same kinds, so no share is claimed now.

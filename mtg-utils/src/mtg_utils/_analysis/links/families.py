@@ -167,7 +167,7 @@ from mtg_utils._analysis.links.mana import (
     counts_as_yours,
 )
 from mtg_utils._analysis.links.mill import MillLink
-from mtg_utils._analysis.links.opened import as_read, open_lines
+from mtg_utils._analysis.links.opened import as_read, near, open_lines
 from mtg_utils._analysis.links.protection import ProtectionLink
 from mtg_utils._analysis.links.supplies import Refill
 from mtg_utils._analysis.links.taps import TapLink
@@ -3438,6 +3438,7 @@ def rows_by_face(
     """:func:`link_rows`, a card that turns over read a face at a time by the counted
     turning (``faces.reads``): a value that differs from the card's read whole rests on
     the counted share, QUICK."""
+    card = near(card)
     faces = fc.reads(card, board)
     if not faces:
         return link_rows(fam, card, board, parts=parts)
@@ -4130,6 +4131,7 @@ def figures_of(
     removed reads every part on one way alone where ``impact.whole_way`` takes it (the
     floor); the coverage rows (:func:`rows_of`) say which lines are read, so they keep
     every way's."""
+    card = near(card)
     removes = isinstance(fam, Family) and fam.units[0] == CREATURES_REMOVED
     if removes and (whole := im.whole_way(card, board)) is not None:
         return _read_way(fam, *whole, deck)
@@ -4228,6 +4230,7 @@ def card_row(
     ``board``; ``families`` (the registry's :data:`FAMILIES` where ``None``) the link
     families read, the card families read only with the whole registry; ``parts``:
     each sized link's ``parts`` (:func:`link_rows`)."""
+    card = near(card)
     ways, printed_on, must = card_ways(card, board), board, must_pay(card)
     casts = card_casts(card)
     if casts:  # more ways than two: the dearest's record says whether it is read

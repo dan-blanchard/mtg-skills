@@ -98,12 +98,14 @@ def test_misread_canary(name, count):
     for row in held:
         assert not list(rc.parked_clauses(row["typed"]))
         assert rc.reading(next(iter(row["typed"].values()))[0]) != row["read"]
-    assert not drifted_faces([corrected_record(r) for r in recs], _committed_schema())
+    for near in (False, True):
+        read = [corrected_record(r, near=near) for r in recs]
+        assert not drifted_faces(read, _committed_schema())
 
 
 def test_the_table_is_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/misread_abilities.json").read_bytes()
-    digest = "cb8cb0aee5e81ec54e298d4cd8e0c8e96717e5996b21b948f1d162c91fb4d416"
+    digest = "c101253309425511650d511072558e738df1330d2fc4fc0dd58f25f80a3dc9df"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.MISREAD_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
     assert len(json.loads(raw)["rows"]) == 81
