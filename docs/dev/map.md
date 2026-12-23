@@ -213,6 +213,7 @@ Shared machinery (each the ONE place):
   `mana_use._by_what_is_played` (row B7.2) and `draw_impact._types_share`; an artifact token's own count
   `noncreature_impact._TOKEN_COLUMN`; tests `tests/mtg-utils/test_links_answers_of_a_kind.py`.
 - The last owed numbers: `ways.must_pay` (a cost every cast pays), `ways.emerge_price` (read beside the plain card, by `given_ways` only), `having.spread` / `counted_kind` (a cut by one kind), `links/arriving_bodies.py` rows AB.8 to AB.10 (`reads_the_back`), a {C} kicker's own count (`ways.paid_shares`, `data/ways_to_cast.json` `colourless_kicker`); tests `tests/mtg-utils/test_links_owed_last.py`, `test_links_owed_last_review.py`.
+- Limited's owed lines: `ways.any_number_price` / `beside_price` (read beside the plain card, as emerge), `cost_changes.CostLink.total_of` with `ways._summed` (a cut by your creatures' total power or toughness), `links/arriving_bodies.py` (a return face down, a body barred from the fight while its card stays); test `tests/mtg-utils/test_links_owed_limited.py`.
 - The ways to cast: `links/ways.py` (`as_cast(card, board)`: the board with the arrival of a card cast for less, `AsCast`;
   `link_cut`, `card_cuts`, `count_spread`, `printed_mana`), its counted inputs `links/ways_inputs.py` (`table`), data
   `data/ways_to_cast.json`; tests `tests/mtg-utils/test_links_ways.py`, `tests/mtg-utils/test_links_ways_inputs.py`.

@@ -433,6 +433,9 @@ COUNTED_ELSEWHERE: dict[str, Elsewhere] = {
         "kicker or additional-cost line, its mana read",
         "every other line, read on the casts that pay it and on those that do not",
     ),
+    "N2w": Elsewhere(
+        "waterbend, a cost another line of the card asks", "the line whose cost it is"
+    ),
     "N3": Elsewhere("a spell's own exile line", "the spell's own lines, for one cast"),
     "N4": Elsewhere("madness's discard replacement", "the madness cast"),
     "N5": Elsewhere("an Aura's Enchant line", "the Aura's other lines"),
@@ -2274,7 +2277,10 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
         elif rules.owner_list and n == "enchant":
             out.append(_elsewhere(face, "N5"))
         elif rules.owner_list and n in KEYWORD_NO_VALUE:
-            out.append(_elsewhere(face, KEYWORD_NO_VALUE[n], keyword=kw))
+            # an ability's cost, a ward's or an instruction's: no cost of the spell
+            named = n == "waterbend" and card.get("waterbends") is False
+            key = "N2w" if named else KEYWORD_NO_VALUE[n]
+            out.append(_elsewhere(face, key, keyword=kw))
         elif rules.owner_list and n == "changeling":
             out.append(
                 Ability(

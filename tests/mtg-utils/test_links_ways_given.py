@@ -301,10 +301,14 @@ def test_a_bargain_and_an_arm_of_mana_give_nothing_on_the_plain_way():
     assert not _sacrifices(eaten, LIMITED)
 
 
-def test_a_permanent_copy_is_no_counted_price():
-    """Ob Nixilis, the Adversary: casualty X, which phase writes as casualty 1."""
+def test_a_permanent_copy_is_paid_once():
+    """Ob Nixilis, the Adversary: casualty X, which phase writes as casualty 1. The
+    creature is given up on the pooled casualty share; the copy is no second reading."""
     card = test_card("Ob Nixilis, the Adversary")
-    assert ways.other_payment(card) is None
+    price = ways.other_payment(card)
+    assert price is not None
+    assert (price.gives, price.copies) == (True, False)
+    assert price.taken == pytest.approx(0.4217, rel=0.01)
     assert 0.259 < im.impact(card, LIMITED, "theirs")[0] < 0.269
     assert 0.19 < im.impact(card, im.BRAWL, "theirs")[0] < 0.2
 

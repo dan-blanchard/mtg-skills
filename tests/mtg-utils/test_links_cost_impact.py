@@ -34,7 +34,6 @@ from mtg_utils._analysis.links.cost_impact import (
     ON_A_SPELL,
     ONE_OPPONENT_TURN,
     OPPONENTS_CARRIED,
-    OWN_ARRIVAL_COMMANDER,
     OWN_ARRIVAL_UNPRICED,
     RATE_POPULATION,
     SAVED_AT_USE,
@@ -241,7 +240,8 @@ def test_an_ability_reducer_is_unsized_and_counts_the_decks_abilities():
     ("name", "why"),
     [
         ("Blasphemous Act", EARLIER_CAST),
-        ("Ghalta, Primal Hunger", OWN_ARRIVAL_COMMANDER),
+        # its cut by your creatures' total power is read: the earlier cast
+        ("Ghalta, Primal Hunger", EARLIER_CAST),
         ("Frogmite", EARLIER_CAST),
         ("Stoke the Flames", EARLIER_CAST),
         ("Treasure Cruise", EARLIER_CAST),
@@ -310,7 +310,7 @@ def test_the_module_holds_no_number_but_zero_and_one():
     [
         ("Ruby Medallion", ""),
         ("Blasphemous Act", EARLIER_CAST),
-        ("Ghalta, Primal Hunger", OWN_ARRIVAL_COMMANDER),
+        ("Ghalta, Primal Hunger", EARLIER_CAST),
         ("Frogmite", EARLIER_CAST),
         ("Training Grounds", ABILITIES_CUT),
         ("Aura of Silence", NO_OPPOSING_CASTS),

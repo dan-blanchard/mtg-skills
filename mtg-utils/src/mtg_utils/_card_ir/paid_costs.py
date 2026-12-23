@@ -400,6 +400,18 @@ def _only_modes(rec: dict, taken: tuple[int, ...]) -> dict:
     return out
 
 
+def _granted_to_each(effect: dict) -> dict | None:
+    """A grant to its target ("target creature you control gains hexproof") as one to
+    each such permanent, ``None`` for another instruction."""
+    statics = effect.get("static_abilities") or ()
+    if effect.get("type") != "GenericEffect" or not statics:
+        return None
+    if any((s.get("affected") or {}).get("type") != "ParentTarget" for s in statics):
+        return None
+    each = [{**s, "affected": effect["target"]} for s in statics]
+    return {**effect, "target": None, "static_abilities": each}
+
+
 def on_each(rec: dict) -> dict | None:
     """``rec`` with "target" in its text read "each" (CR 702.96a), ``None`` where an
     instruction it aims has no such form of phase's (:data:`_ON_EACH`)."""
@@ -409,14 +421,15 @@ def on_each(rec: dict) -> dict | None:
         aimed = (effect.get("target") or {}).get("type") in ("Typed", "Or", "And")
         out = dict(node)
         if aimed:
+            granted = _granted_to_each(effect)
             form = _ON_EACH.get(str(effect.get("type")))
-            if form is None:
+            if granted is None and form is None:
                 return None
-            name, kept = form
-            out["effect"] = {
-                "type": name,
-                **{k: v for k, v in effect.items() if k in kept},
-            }
+            if form is not None:
+                name, kept = form
+                granted = {k: v for k, v in effect.items() if k in kept}
+                granted = {"type": name, **granted}
+            out["effect"] = granted
         elif _unread(node) or effect.get("type") == "TargetOnly":
             return None
         if isinstance(node.get("sub_ability"), dict):
@@ -441,6 +454,31 @@ def _no_overload(rec: dict) -> dict:
     return {**rec, "keywords": kept}
 
 
+def _limits(node: Any, way: str) -> Any:  # noqa: ANN401 - a raw phase record
+    """``node`` with each limit on its modes that asks about the payment answered
+    ("choose one. If this spell was kicked, choose both instead", CR 700.2d)."""
+    if isinstance(node, list):
+        return [_limits(item, way) for item in node]
+    if not isinstance(node, dict):
+        return node
+    out = {k: _limits(v, way) for k, v in node.items()}
+    kept = []
+    for limit in out.get("constraints") or ():
+        asked = isinstance(limit, dict) and limit.get("type") == "ConditionalMaxChoices"
+        met = _paid(limit.get("condition") or {}, way) if asked else None
+        if met is None:
+            kept.append(limit)
+        else:
+            most = limit["max_choices" if met else "otherwise_max_choices"]
+            out["max_choices"] = most
+            # "both instead": the paid way takes them all
+            every = met and most == out.get("mode_count")
+            out["min_choices"] = most if every else out.get("min_choices", 1)
+    if "constraints" in out:
+        out["constraints"] = kept
+    return out
+
+
 def settled(rec: dict, way: str) -> dict:
     """The face record ``rec`` of a card cast on ``way`` (the module docstring)."""
     kind, taken = picks_of(way)
@@ -461,11 +499,14 @@ def settled(rec: dict, way: str) -> dict:
     out = dict(rec)
     if rec.get("abilities"):
         out["abilities"] = [
-            _unsaid(a, _ability(a, way) or _idle(a)) for a in rec["abilities"]
+            _unsaid(a, _limits(_ability(a, way), way) or _idle(a))
+            for a in rec["abilities"]
         ]
     for name in ("triggers", "replacements"):
         if rec.get(name):
-            out[name] = [_unsaid(item, _event(item, way)) for item in rec[name]]
+            out[name] = [
+                _unsaid(item, _limits(_event(item, way), way)) for item in rec[name]
+            ]
     return out
 
 

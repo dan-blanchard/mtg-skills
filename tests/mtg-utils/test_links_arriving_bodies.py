@@ -208,10 +208,11 @@ def test_a_return_as_no_creature_has_no_body_and_is_not_owed(card):
     assert {FAMILY.learned(x, None) for x in links} == {"put into play"}
 
 
-def test_a_face_down_return_has_no_body_and_is_owed():
+def test_a_face_down_return_is_a_two_two_until_it_turns():
     links = [x for x in ar.counted_links(EXAMPLES["ashcloud"]) if x.returns_as]
     assert {x.returns_as for x in links} == {"face down"}
-    assert _read("ashcloud")[POINTS] == 0
+    # returns x (a 2/2's rent, the printed body's where the morph cost fits), by turn
+    assert 3.28 < _read("ashcloud")[POINTS] < 5.46  # by hand 4.37; the band is 25%
     assert FAMILY.learned is not None
     assert {FAMILY.learned(x, None) for x in links} == {ac.MISSING_BODY}
 

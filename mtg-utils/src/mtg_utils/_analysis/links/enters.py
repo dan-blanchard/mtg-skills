@@ -498,6 +498,9 @@ class EnterLink:
     #: for as long as you control ~"), as ``takes.TakeLink.fights`` reads it: such a
     #: creature arrives, and its body is no attacker or blocker of yours.
     fights: bool = True
+    #: Whether what bars it from the fight ends when the card that put it there leaves
+    #: ("for as long as you control ~", Extraction Specialist).
+    fights_after: bool = False
     #: The mana value a bound names by the card's OWN power ("mana value less than or
     #: equal to this creature's power" — Fiendish Panda, Alesha): the power printed on
     #: it (CR 208.1). ``None`` for every other bound (``narrowed`` says ``counted``).
@@ -1478,7 +1481,11 @@ def _tree_links(tree: ConceptTree) -> tuple[EnterLink, ...]:
             if link.conditional:
                 words.append(legacy.A_CONDITION)
             if link.creature and bars_the_fight(static_modes(unit.node)):
-                link = replace(link, fights=False)  # noqa: PLW2901
+                after = any(
+                    str(getattr(n, "duration", "")) == "WhileControllingHost"
+                    for n in unit.iter_typed()
+                )
+                link = replace(link, fights=False, fights_after=after)  # noqa: PLW2901
             repeatable = link.repeatable and not link.spends_itself
             if (once and link.delivery == own) or (
                 repeatable and held - {"it asks an upkeep cost", "it needs crew"}

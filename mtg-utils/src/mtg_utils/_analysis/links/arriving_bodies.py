@@ -72,10 +72,15 @@ ANIMATED = "animated"
 #: Its stay ends with the turn: the card itself (unearth, CR 702.84a), another creature.
 UNEARTH = "unearth"
 ONE_TURN_PUT = "one turn"
+#: It dies and comes back face down, a 2/2 (CR 708.2a) until its morph cost is paid.
+DOWN = "face down"
+FACE_DOWN = "face down"
+#: Barred from the fight while the card that put it there stays.
+AFTER_ITS_CARD = "worth only the turns after the card that returned it has left"
 #: It comes back from the graveyard as its other face (Garland, Knight of Cornelia).
 OTHER_FACE = "other face"
 #: The readings that put the card itself back: its own body, once a copy.
-_ITSELF = (DIES, PAID, CARDS, TRIGGER, CRAFT, UNEARTH, OTHER_FACE)
+_ITSELF = (DIES, DOWN, PAID, CARDS, TRIGGER, CRAFT, UNEARTH, OTHER_FACE)
 #: Of them, those the back face's body comes back in, and those whose share is that
 #: of a return for mana (carried: nobody counted theirs apart).
 _AS_THE_BACK = (CRAFT, OTHER_FACE)
@@ -84,6 +89,7 @@ _AS_PAID = (UNEARTH, OTHER_FACE)
 _GIVEN = (GRANTED, ARRIVAL, ATTACHED)
 _ROWS = {
     DIES: "AB.1",
+    DOWN: "AB.1",
     PAID: "AB.2",
     CARDS: "AB.3",
     TRIGGER: "AB.4",
@@ -146,13 +152,16 @@ def way(link: EnterLink, card: dict) -> str:
     """The reading of a quick put's body, ``""`` for none."""
     # a creature that may neither attack nor block is no body of yours, for a turn or
     # for good
-    put = link.creature and link.fights and link.delivery != "emblem"
+    fights = link.fights or link.fights_after
+    put = link.creature and fights and link.delivery != "emblem"
     if put and not waits(link, card):
         if link.lasts and not link.returns_as:
             return UNEARTH if returns_itself(link) else ONE_TURN_PUT
+        if link.returns_as == FACE_DOWN and link.own_death:
+            return DOWN
         if link.returns_as == OTHER_FACE and link.graveyard and returns_itself(link):
             return OTHER_FACE if link.delivery == "activated" else ""
-    if link.lasts or link.returns_as or not link.creature or not link.fights:
+    if link.lasts or link.returns_as or not link.creature or not fights:
         still = link.animated and link.fights and not link.lasts
         return ANIMATED if still else ""
     # an emblem waits for its ultimate, which nothing counts; a card that begins the
@@ -178,7 +187,7 @@ def way(link: EnterLink, card: dict) -> str:
 
 def _cost(kind: str, link: EnterLink) -> int:
     """The mana one return asks: the ability's, or the trigger's payment."""
-    if kind == DIES:
+    if kind in (DIES, DOWN):
         return 0
     return link.pays if kind == TRIGGER else link.mana_in
 
@@ -186,6 +195,8 @@ def _cost(kind: str, link: EnterLink) -> int:
 def _share_row(kind: str, link: EnterLink | None) -> str:
     """The file's kind that answers how often ``kind`` comes back: a return trigger
     that asks a price has its own, an upper end (G578)."""
+    if kind == DOWN:
+        return DIES
     if kind in _AS_PAID:
         return PAID
     return TRIGGER_PAID if kind == TRIGGER and link and link.pays else kind
@@ -319,11 +330,43 @@ def body_worth(
     return total
 
 
+def _down_worth(card: dict, board: Board, turn: int) -> float:
+    """What ``card``, back face down on own turn ``turn``, is worth: a 2/2's rent (CR
+    708.2a) and, on the share of turns its morph cost fits the mana, its printed body's
+    (HIGH: the mana is not charged; the one body in both)."""
+    from mtg_utils._analysis.links import face_down as fd
+
+    turned = fd.turning(card)
+    down, body = fd._down()  # noqa: SLF001
+    worth = body_worth(body, down, board, turn)
+    if turned is None or not worth:
+        return worth
+    up = fd.turned_up(turned[1], board, turn, arrives=False)
+    return worth * (1 - up) + up * body_worth(cb.card_body(card), card, board, turn)
+
+
+def _after_its_card(card: dict, board: Board, turn: int) -> float:
+    """Of an average creature's rents from own turn ``turn`` on, the share that falls
+    after ``card``, out since that turn, has left; the two leave independently."""
+    on = bp.read_on(board)
+    if turn >= len(on.reaches) or on.reaches[turn] <= 0:
+        return 0.0
+    start = 1 / on.reaches[turn]
+    stay = from_turn(turn, on, "creature", 0, printed_value(card), start)
+    whole = sum(weight for _at, weight in stay)
+    both = sum(w * w * on.reaches[turn] / on.reaches[at] for at, w in stay)
+    return 1 - both / whole if whole else 0.0
+
+
 def _own_returns(
     kind: str, link: EnterLink, card: dict, board: Board
 ) -> tuple[float, float] | None:
     """(returns, points) of the card itself coming back; ``None`` where its body is
     unread."""
+    if kind == DOWN:
+        turns = returns(DIES, 0, card, board, link)
+        points = sum(x * _down_worth(card, board, t) for t, x in turns)
+        return sum(x for _t, x in turns), points
     body = cb.back_body(card) if kind in _AS_THE_BACK else cb.card_body(card)
     brief = link.one_turn or bool(link.lasts)
     if bp.unread(body):
@@ -378,7 +421,8 @@ def _by_profile(
         more = _grown_by(turn, grown) if grown else 0.0
         if kind in (AVERAGE, ANIMATED):
             mix = _mix(ar.supply_cell("yours", turn), bound)
-            return ar.average_worth(mix, turn) + more
+            after = _after_its_card(card, board, turn) if link.fights_after else 1.0
+            return (ar.average_worth(mix, turn) + more) * after
         return kept_worth(board, turn) + more
 
     return events * sum(x * worth(t) for t, x in profile) / total
@@ -416,7 +460,7 @@ def link_arrived(
     pass read the link as events alone; every other reading unchanged."""
     got = ar.link_arrivals(link, card, board, timed=timed, repeat=repeat)
     read = not got.status or bool(got.events.presence)
-    if read or (got.status != qp.QUICK and not link.lasts):
+    if read or (got.status != qp.QUICK and not (link.lasts or link.fights_after)):
         return _with_counters(got, link, card, board)
     kind = way(link, card)
     if not kind:
@@ -429,6 +473,7 @@ def link_arrived(
             return got
         events, points = own
         marks += [REPEATS] if kind == PAID else []
+        marks += [link.returns_as] if kind == DOWN else []
         marks += [PRICED_RETURN] if _share_row(kind, link) == TRIGGER_PAID else []
         marks += [ONE_TURN] if link.one_turn else []
         marks += [MATERIALS] if kind == CRAFT else []
@@ -439,6 +484,7 @@ def link_arrived(
         points = _by_profile(kind, link, card, board, events)
     if not events:
         return got
+    marks += [AFTER_ITS_CARD] if link.fights_after else []
     row = qp.row(_ROWS[kind])
     if link.counters:
         # a -1/-1 counter is read on the card's own body alone

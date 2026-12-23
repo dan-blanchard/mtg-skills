@@ -367,7 +367,8 @@ def test_explore_of_the_opponent_s_maps_takes_that_link_s_word():
     [
         ("Treasure Cruise", "N8e", "Delve", "covered"),
         ("Dig Through Time", "N8e", "Delve", "covered"),
-        ("Ghalta, Primal Hunger", "N8", 0, "covered"),
+        # its cut by your creatures' total power is read: the earlier cast
+        ("Ghalta, Primal Hunger", "N8e", 0, "covered"),
         ("Azula, On the Hunt", "N9", "Firebending", "covered"),
         # its copy trigger is read by the generic events family (decision 82)
         ("Fire Lord Azula", "N9", "Firebending", "covered"),

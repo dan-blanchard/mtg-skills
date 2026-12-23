@@ -774,6 +774,10 @@ class CostLink:
     #: ``power:yours``, ``colours``, ``devotion``, ``theirs:<types>``, ...);
     #: ``""`` where no board read answers it, and on every other link.
     board_count: str = ""
+    #: "The total power of creatures you control (with flying)": the property its cut of
+    #: the card's own cost sums, with what the creatures must be (``Power``,
+    #: ``Power:WithKeyword:Flying``), ``""`` for any other count.
+    total_of: str = ""
     #: Of the card's own cut held for its spell's TARGET ("if it targets a tapped
     #: creature"): the target's kind (:func:`_target_kind`), ``""`` where it is none
     #: of :data:`TARGET_KINDS`, and on every other link.
@@ -861,6 +865,21 @@ def _board_count(qty: object) -> str:
     from mtg_utils._analysis.links.mana import _counts
 
     return _counts(qty, bare=True) or _deck_count(qty) or _kind_count(qty)
+
+
+def _total_of(qty: object) -> str:
+    """:attr:`CostLink.total_of` of a static's bare quantity."""
+    ref = getattr(qty, "qty", qty)
+    filt = getattr(getattr(ref, "source", None), "filter", None)
+    if (
+        tag_of(ref) != "PropertyAggregate"
+        or getattr(ref, "function", "") != "Sum"
+        or filter_controller(filt) != "You"
+        or filter_core_types(filt) != ("Creature",)
+    ):
+        return ""
+    asked = [t for t in _narrowing(filt) if not t.startswith("InZone")]
+    return ":".join((str(getattr(ref, "property", "")), *asked))
 
 
 def _kind_count(qty: object) -> str:
@@ -1111,6 +1130,7 @@ def _static_link(tree: ConceptTree, carrier: object, lasts: str) -> CostLink | N
             base["condition_reads"] = condition_reads(condition) if cond else ()
             base["asks"] = _asked(condition) if cond else None
             base["board_count"] = _board_count(counted) if counted is not None else ""
+            base["total_of"] = _total_of(counted) if counted is not None else ""
             base["target_kind"] = _target_kind(
                 static_mode_field(carrier, "spell_filter")
             )

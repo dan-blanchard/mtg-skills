@@ -87,9 +87,9 @@ def test_a_sweep_cut_by_the_creatures_is_cut_once(board, low, high):
     assert low < im.impact(act, board, "theirs")[0] < high
 
 
+# invariant: an unread count moves nothing (a sum of mana values)
 def test_a_sum_nothing_carries_stays_at_the_printed_row():
-    # invariant: an unread count moves nothing (Ghalta's cut is a sum of powers)
-    assert not ways.card_cuts(test_card("Ghalta, Primal Hunger"))
+    assert not ways.card_cuts(test_card("Earthquake Dragon"))
 
 
 def test_the_saving_counts_on_the_casts_with_the_printed_mana():

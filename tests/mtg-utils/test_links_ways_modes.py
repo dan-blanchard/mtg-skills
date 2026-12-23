@@ -122,12 +122,47 @@ def test_an_option_is_read_at_its_own_modes_mana() -> None:
     assert got[1] < flame
 
 
-@pytest.mark.parametrize(
-    "name", ["Consign to Memory", "Mizzium Skin", "Collective Brutality"]
-)
+# invariant: a card with no record of a second way has none
+@pytest.mark.parametrize("name", ["Consign to Memory", "Collective Brutality"])
 def test_what_no_record_holds_has_no_way(name: str) -> None:
     """A copied spell, an "each" phase has no form for, a cost that gives up a card."""
     assert ways.card_casts(_card(name)) == ()
+
+
+def test_an_overload_on_a_grant_is_read_as_each() -> None:
+    """Mizzium Skin: the plain grant for {U}, the grant to each creature for one more.
+    Each way reads ONE creature's grant (LOW), so overloading adds nothing."""
+    casts = ways.card_casts(_card("Mizzium Skin"))
+    assert [(c.way, c.extra.mana) for c in casts] == [("each:0", 0), ("each:1", 1)]
+    for name, family, part, low, high in (
+        ("Mizzium Skin", "protection", "yours", 0.3, 0.55),
+        ("Bail Out", "enters", "yours, the arrivals' presence", 3.7, 6.1),
+    ):
+        card = _card(name)
+        first, over = ways.card_casts(card)
+        plain, each = (
+            sum(
+                figure.value
+                for fam in (*fm.FAMILIES, *fm.CARD_FAMILIES)
+                if fam.name == family
+                for figure in fm.figures_of(
+                    fam, *ways.cast_on(card, im.LIMITED, first, cast), None
+                )
+                if (figure.part, figure.unit) == (part, "points of win chance")
+            )
+            for cast in (first, over)
+        )
+        assert low < each < high
+        assert each == pytest.approx(plain, abs=0.01)
+        assert not _owed(card)
+    # an overloaded way no family reads: its extra mana stays owed
+    for name in ("Eldritch Immunity", "Scale Up"):
+        for board in (im.LIMITED, im.BRAWL):
+            assert _owed(_card(name), board)
+
+
+def _owed(card: dict, board: im.Board = im.LIMITED) -> list:
+    return [a.owed for a in ac.classify(fm.card_row(card, board)) if a.owed]
 
 
 def test_a_dearer_way_that_does_less_is_not_taken() -> None:

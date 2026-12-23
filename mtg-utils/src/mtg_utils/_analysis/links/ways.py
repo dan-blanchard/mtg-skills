@@ -93,6 +93,9 @@ SPELLS = "graveyard_instants_sorceries"
 _LANDS = "lands"
 #: Every creature on the battlefield (Blasphemous Act), yours and each opponent's.
 EVERY_CREATURE = "every creature"
+#: The total power or toughness of your creatures ("total:Power"), and of those with a
+#: keyword ("total:Power:WithKeyword:Flying").
+TOTAL = "total:"
 #: What a "rather than pay that mana" keyword counts.
 _PAID_BY: dict[str, str] = {
     "Convoke": CREATURES,
@@ -148,6 +151,33 @@ def _of_a_kind(counts: str) -> str:
     return kind if having.counted_kind(kind) else ""
 
 
+def _total(total_of: str) -> str:
+    """The count of a cut by a total, ``""`` where the board holds no such property or
+    nobody counted that kind of creature."""
+    name, _, kind = total_of.partition(":")
+    held = name in ("Power", "Toughness") and (not kind or having.counted_kind(kind))
+    return TOTAL + total_of if held else ""
+
+
+def _summed(total_of: str, board: Board, turn: int, card: dict) -> Spread:
+    """The chances of each total of a property over your creatures: their number times
+    a creature's mean printed one (counters unseen, LOW; one mean for every creature:
+    a flier's own is lower, HIGH for it)."""
+    name, _, kind = total_of.partition(":")
+    mean = board.mean_power(None if name == "Power" else board.toughness_at_most)
+    many = count_spread(CREATURES, board, turn, card)
+    if kind:
+        # each of them is of the kind by the counted share of your creatures that are
+        each = having.creature_share(kind, turn, board) or 0.0
+        some: dict[int, float] = {}
+        for n, share in many:
+            for k in range(n + 1):
+                least = [having.tail(n, each, m) if m else 1.0 for m in (k, k + 1)]
+                some[k] = some.get(k, 0.0) + share * (least[0] - least[1])
+        many = tuple(some.items())
+    return tuple((n * mean, share) for n, share in many)  # ty: ignore
+
+
 def link_cut(link: CostLink) -> Cut | None:
     """The cut by a count ``link`` makes on its card's own cost, or ``None``: another
     link, a cut held for a condition or a turn, or a count nothing carries."""
@@ -159,7 +189,10 @@ def link_cut(link: CostLink) -> Cut | None:
     if link.direction != "reduce" or link.amount_kind != "counted" or not link.amount:
         return None
     count = (
-        _OBJECTS.get(link.counts) or link.board_count or _of_a_kind(link.counts or "")
+        _total(link.total_of)
+        or _OBJECTS.get(link.counts)
+        or link.board_count
+        or _of_a_kind(link.counts or "")
     )
     return Cut(count, link.amount) if count else None
 
@@ -237,6 +270,8 @@ def count_spread(count: str, board: Board, turn: int, card: dict) -> Spread:
         for _ in range(board.players("theirs")):
             found = both(found, _creatures("theirs", board, turn))
         return found
+    if count.startswith(TOTAL):
+        return _summed(count.removeprefix(TOTAL), board, turn, card)
     if count == HELPERS:
         return both(
             *(
@@ -1090,6 +1125,35 @@ def emerge_price(card: dict) -> Price | None:
     return Price(row, gives=True, cut=cut, beside=True)
 
 
+def any_number_price(card: dict) -> Price | None:
+    """An optional sacrifice of ANY NUMBER of permanents, each of which takes mana off
+    the card's own cost, as ONE of them given up (STATED, LOW: a turn with more to
+    spare gives more), handed out beside the plain card as emerge is: how many are
+    given nobody has counted. ``None``: no such cost."""
+    oid = split_id(str(card.get("oracle_id") or ""))[0]
+    # the front face's record: a back face's cost is no cost of the front's price
+    front = next((r for r in phase_records_for(oid) if not r.get("face_index")), {})
+    root = front.get("additional_cost") or {}
+    cost = (root.get("data") or {}).get("cost") if root.get("type") == "Optional" else 0
+    if not cost or (cost.get("type"), cost.get("count")) != ("Sacrifice", ANY_NUMBER):
+        return None
+    cut = sum(
+        link.amount or 0
+        for link in card_cost_links(card)
+        if (link.what, link.direction) == ("itself", "reduce")
+        and link.condition == "AdditionalCostPaid"
+    )
+    # a creature serves for "nonland permanent" and "creature" alike: its counted row
+    return (
+        Price("Sacrifice:Creature", gives=True, cut=cut, beside=True) if cut else None
+    )
+
+
+def beside_price(card: dict) -> Price | None:
+    """The price of a way handed out beside the plain card (:attr:`Price.beside`)."""
+    return emerge_price(card) or any_number_price(card)
+
+
 def other_payment(card: dict) -> Price | None:
     """The one optional payment of ``card`` that is no mana, off its front face's typed
     record: a permanent (bargain, CR 702.166a; casualty, CR 702.153a; a kicker), a gift
@@ -1098,12 +1162,15 @@ def other_payment(card: dict) -> Price | None:
     oid = split_id(str(card.get("oracle_id") or ""))[0]
     front = next(iter(phase_records_for(oid)), {})
     root = front.get("additional_cost") or {}
-    data = root.get("data")
+    data, names = root.get("data"), front.get("keywords") or ()
+    if root.get("type") == "Required" and _GIFT in _names(names):
+        # a card in hand to discard is never missing: the gift is the one choice left
+        return Price(_GIFT, gives=True) if _must(data or {}) == Must() else None
     if root.get("type") not in ("Kicker", "Optional") or not isinstance(data, dict):
         return None
     if front.get("modal") or data.get("repeatable"):
         return None
-    costs, names = data.get("costs") or [data.get("cost")], front.get("keywords") or ()
+    costs = data.get("costs") or [data.get("cost")]
     if _GIFT in _names(names):
         price: Price | None = Price(_GIFT, gives=True)
     else:
@@ -1119,11 +1186,11 @@ def other_payment(card: dict) -> Price | None:
         and link.condition == "AdditionalCostPaid"
     )
     copies = _CASUALTY in _names(names)
-    # a permanent's copy is a token with terms of its own ("starting loyalty X", X the
-    # creature's power, which phase writes as casualty 1): nobody has counted it
-    if copies and arrival_class(stays_as(card)) != "instant or sorcery":
-        return None
     taken = casualty_taken(oid, price.row) if copies else 1.0
+    # a permanent's copy is a token with terms of its own ("starting loyalty X", X the
+    # creature's power): the copy stays the paid way's own event, learned, and that way
+    # is read once
+    copies = copies and arrival_class(stays_as(card)) == "instant or sorcery"
     return price._replace(cut=cut, copies=copies, taken=taken)
 
 
@@ -1272,7 +1339,7 @@ def given_ways(card: dict, board: Board) -> Given | None:
     oid = str(card.get("oracle_id") or "")
     if not board.arrival.rows or split_id(oid)[1] or is_read(board.arrival):
         return None
-    price = other_payment(card) or emerge_price(card)
+    price = other_payment(card) or beside_price(card)
     if price is not None:
         if not price.gives:
             return None
@@ -1313,6 +1380,7 @@ __all__ = [
     "Price",
     "alone_above",
     "as_cast",
+    "beside_price",
     "best_ways",
     "card_casts",
     "card_cuts",

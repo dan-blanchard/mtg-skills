@@ -181,7 +181,7 @@ def test_a_back_creature_nothing_reads_is_owed():
 
 # invariant: an unread body is owed and stands in no group
 def test_a_creature_put_into_play_is_owed_its_body_and_stands_in_no_group():
-    name = "Ashcloud Phoenix"
+    name = "Ichorid"
     abilities = _classed(name)
     assert ac.MISSING_BODY in [a.owed for a in abilities]
     kinds = [x.kind for x in learned.learned_lines(test_card(name), im.LIMITED)]

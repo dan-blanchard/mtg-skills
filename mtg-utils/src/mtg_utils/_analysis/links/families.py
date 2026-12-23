@@ -161,11 +161,11 @@ from mtg_utils._analysis.links.ways import (
     Given,
     Price,
     as_cast,
+    beside_price,
     best_ways,
     card_casts,
     card_ways,
     cast_on,
-    emerge_price,
     given_ways,
     is_price,
     is_read,
@@ -188,9 +188,11 @@ from mtg_utils._card_ir.crosswalk.reads import (
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.paid_costs import (
+    EACH,
     FROM_THE_YARD,
     PAID,
     asks_the_yard,
+    picks_of,
     split_id,
     still_asks,
     way_id,
@@ -3853,6 +3855,21 @@ def _row_by_way(
     return {**best, "value": sum(r.get("value") or 0 for r in got)}
 
 
+def _overload_unread(ways: Sequence[tuple[dict, Board]]) -> bool:
+    """A card's overloaded way (CR 702.96a) that no family reads a figure on: its cost
+    buys nothing anybody counts, so the extra mana stays owed."""
+    return any(
+        picks_of(split_id(str(way["oracle_id"]))[1]) == (EACH, (1,))
+        and not any(
+            figure.value
+            for fam in (*FAMILIES, *CARD_FAMILIES)
+            if fam.read is not None
+            for figure in figures_of(fam, way, on, None)
+        )
+        for way, on in ways
+    )
+
+
 def card_row(
     card: dict,
     board: Board = COVERAGE_BOARD,
@@ -4037,12 +4054,18 @@ def card_row(
             or other_payment(card)
             or mana_arm(card)
             or must is not None
-            or emerge_price(card) is not None
+            or beside_price(card) is not None
         )
-        and not any(map(still_asks, phase_records_for(str(ways[-1][0]["oracle_id"])))),
+        and not any(map(still_asks, phase_records_for(str(ways[-1][0]["oracle_id"]))))
+        and not _overload_unread(ways),
         # "costs {2} less if it's bargained": the mana of the way that pays
         "cut_paid": bool((price := other_payment(card)) and price.cut)
-        or emerge_price(card) is not None,
+        or beside_price(card) is not None,
+        # waterbend as a cost of the spell itself, not of another line of the card
+        "waterbends": any(
+            rec.get("additional_cost") and not rec.get("face_index")
+            for rec in phase_records_for(str(card.get("oracle_id")))
+        ),
         "back_unread": bf.unread_back(card),
         "trees": face_trees,
         "units": units,

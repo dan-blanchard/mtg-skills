@@ -34,14 +34,19 @@ def _presence(name: str, board) -> tuple[float, float]:
 
 
 @pytest.mark.parametrize(
-    ("board", "low", "high"), [(LIMITED, 0.47, 0.57), (BRAWL, 0.33, 0.42)]
+    ("board", "low", "high", "body"),
+    # the body by hand: 1.54 on limited, 1.23 on Brawl; a return's band is 25%
+    [(LIMITED, 0.47, 0.57, (1.16, 1.92)), (BRAWL, 0.33, 0.42, (0.92, 1.54))],
 )
-def test_a_creature_that_may_not_fight_arrives_and_gains_no_body(board, low, high):
+def test_a_creature_that_may_not_fight_gains_a_body_after_its_card(
+    board, low, high, body
+):
     """Extraction Specialist's creature "can't attack or block for as long as you control
-    this creature": the arrival stays, its body's points go (G612)."""
+    this creature": the arrival stays; its body is an average creature's rents on the
+    turns after this card has left (arrivals x rent x the share after it)."""
     cards, points = _presence("Extraction Specialist", board)
     assert low < cards < high
-    assert points == 0
+    assert body[0] < points < body[1]
 
 
 @pytest.mark.parametrize("board", [LIMITED, BRAWL])
