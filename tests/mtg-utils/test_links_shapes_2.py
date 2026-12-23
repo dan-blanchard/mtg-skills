@@ -9,6 +9,7 @@ import pytest
 
 from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import choices, fed
+from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.impact import LIMITED, impact
 from mtg_utils._analysis.links.learned import learned_lines
 from mtg_utils._analysis.links.token_body_impact import token_bodies
@@ -123,3 +124,29 @@ def test_nothing_is_learned_of_what_a_number_holds(name: str, kind: str) -> None
     lines = [line.kind for line in learned_lines(test_card(name), LIMITED)]
     assert kind not in lines
     assert lines
+
+
+@pytest.mark.parametrize(
+    ("name", "together"),
+    [
+        # one resolution makes them all
+        ("Bestial Menace", 3),
+        ("Specimen Collector", 2),
+        ("Wurmcoil Larva", 2),
+        # "if X is 10 or more, also create": not of every cast
+        ("Finale of Glory", 0),
+        # the first, the second and the third time this turn: one of the three
+        ("Saint Traft and Rem Karolus", 0),
+        # "each opponent attacking that player does the same"
+        ("Curse of Disturbance", 0),
+        # "each opponent may", then "for each opponent who does, you"
+        ("Tempt with Bunnies", 0),
+        ("Tempt with Vengeance", 0),
+        ("Tempt with Reflections", 0),
+    ],
+)
+def test_only_tokens_of_one_and_the_same_terms_are_made_together(name, together):
+    # invariant: instructions of one ability are added up only where whatever lets one
+    # happen lets them all
+    links = card_body_links(test_card(name))
+    assert sum(bool(one.together) for one in links) == together

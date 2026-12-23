@@ -68,6 +68,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_predicates,
     filter_subtypes,
     fixed_count,
+    gating_wrappers,
     has_fixed_count,
     iter_cost_leaves,
     iter_typed_nodes,
@@ -732,27 +733,43 @@ def links_of(
                 **facts,
             )
             out.append((index, node, link))
-    return tuple(_made_together(out))
+    return tuple(_made_together(tree, out))
+
+
+#: what the clauses of an instruction's sentence say of whether, by whom and how often
+#: it is followed: "if X is 10 or more, also create", "each opponent may", "for each
+#: opponent who does"
+_FOLLOWED = ("condition", "optional", "player_scope", "repeat_for")
 
 
 def _made_together(
-    found: list[tuple[int, TypedMirrorNode, BodyLink]],
+    tree: ConceptTree, found: list[tuple[int, TypedMirrorNode, BodyLink]]
 ) -> Iterator[tuple[int, TypedMirrorNode, BodyLink]]:
     """``found`` with the links of one use that all happen (no arm of an outcome, no
-    option of a choice, the same condition on each) marked as made together
-    (:attr:`BodyLink.together`)."""
+    option of a choice, the same condition, players and times on each:
+    :data:`_FOLLOWED`) marked as made together (:attr:`BodyLink.together`)."""
 
-    def use(index: int, link: BodyLink) -> tuple[object, ...]:
-        return (index, link.conditional, link.asks)
+    def use(index: int, node: object, link: BodyLink) -> tuple[object, ...]:
+        chain = gating_wrappers(tree.units[index].node, node)
+        said = tuple(
+            (one, value, id(wrapper) in chain.otherwise_of)
+            for wrapper in chain.wrappers
+            for one in _FOLLOWED
+            if (value := getattr(wrapper, one, None)) not in (None, MISSING, False)
+        )
+        return (index, link.conditional, link.asks, said)
 
     plain = [
-        use(index, link)
-        for index, _node, link in found
+        use(index, node, link)
+        for index, node, link in found
         if not (link.branch or link.option)
     ]
     for index, node, link in found:
-        several = plain.count(use(index, link)) > 1 and not (link.branch or link.option)
-        yield index, node, replace(link, together=str(index)) if several else link
+        at = use(index, node, link)
+        if link.branch or link.option or plain.count(at) < 2:
+            yield index, node, link
+        else:
+            yield index, node, replace(link, together=f"{index}|{plain.index(at)}")
 
 
 def _asked_arms(
