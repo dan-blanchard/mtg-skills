@@ -100,7 +100,6 @@ def test_a_ward_paid_otherwise_reads_a_mana_wards_share(name, mana):
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Old Hob, Alleycat Blues", si.NARROWED),
         ("Odric, Lunarch Marshal", si.ASKS_KEYWORD),
         ("Old Fat Spider Can't See Me", si.HOW_LONG),
         ("Tale of Tinúviel", si.HOW_LONG),

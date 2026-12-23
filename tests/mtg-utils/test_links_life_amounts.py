@@ -98,7 +98,7 @@ def test_more_amounts_by_hand(name, part, by_hand):
 
 
 def test_what_the_card_makes_itself_is_not_an_average_decks():
-    card = test_card("Smaug the Magnificent")
+    card = test_card("Black Market Tycoon")
     link = next(x for x in card_life_links(card) if x.route == "damage")
     assert li.link_moved(link, card, LIMITED) == li.Life()
     assert li.amount_word(link, card, LIMITED) == li.ITS_OWN

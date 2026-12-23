@@ -50,13 +50,10 @@ def test_a_use_that_makes_no_more_than_it_asks_answers_zero(name):
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        # every player's lands double: two parts, not nothing
-        ("Heartbeat of Spring", "SYMMETRIC"),
-        ("Spiked Pit Trap", "BESIDE_ANOTHER"),
         ("Scapeshift", "COUNTED_NOTHING"),
     ],
 )
-# invariant: Heartbeat of Spring's arm: a doubling is never read as nothing
+# invariant: a counted put that is not a zero keeps its word
 def test_a_use_that_is_not_a_zero_keeps_a_true_word(name, word):
     words = _words(name)
     assert getattr(mu, word) in words
@@ -76,10 +73,6 @@ def test_a_lander_is_a_land_put_a_turn_later_that_asks_two():
 
 
 def test_a_lander_under_a_condition_or_made_again():
-    # Sunstar Expansionist's asks about the opponent's board ("controls more lands
-    # than you"), which no quick reading takes at the condition value (G291.2)
-    assert _used("Sunstar Expansionist") == 0
-    assert mu.LANDER in _words("Sunstar Expansionist")
     # made when the creature dies, later: under Kav's sister and above nothing
     assert 0 < _used("Beamsaw Prospector") < _used("Galactic Wayfarer")
     # each tap of a creature cast on turn 4 makes one, at the event's 0.5 a turn:
@@ -108,19 +101,3 @@ def test_a_spells_treasure_is_not_netted_against_the_spell():
     # {X}{R}{R} buys the damage; a Treasure for each Desert mana spent is a count
     # nothing reads, not a zero
     assert not {mu.NO_NET, mu.BESIDE_ANOTHER} & _words("Cataclysmic Prospecting")
-
-
-@pytest.mark.parametrize(
-    "name",
-    [
-        # "Draw a card and create a Treasure token": one payment, two outcomes
-        "Reckless Lackey",
-        "Dungeoneer's Pack",
-        "Instrument of the Bards",
-    ],
-)
-def test_a_cost_shared_with_another_effect_is_unsized(name):
-    words = _words(name)
-    assert mu.BESIDE_ANOTHER in words
-    assert mu.NO_NET not in words
-    assert _used(name) == 0

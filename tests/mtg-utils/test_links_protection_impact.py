@@ -181,7 +181,7 @@ def test_an_answer_is_stopped_only_when_every_kind_it_can_be_is():
     [
         # Emrakul's quality left this list in slice P4: its "can't be countered"
         # is read
-        ("Elenda, Saint of Dusk", pi.QUALITY),
+        ("Cartel Aristocrat", pi.QUALITY),
         # lifted, a noncreature's stay: the quick pass keeps the condition's word
         ("Gideon Blackblade", pi.CONDITIONAL),
         ("Etali, Primal Conqueror // Etali, Primal Sickness", pi.BACK_FACE),

@@ -194,9 +194,11 @@ def test_going_back_into_your_library_is_your_graveyards():
     [
         ("Frenzied Goblin", 0.375),
         ("Krydle of Baldur's Gate", 0.804),
-        ("Najal, the Storm Runner", 0.190),
+        # 0.190 x about .27, your instants and sorceries a turn (it copies the next)
+        ("Najal, the Storm Runner", 0.052),
         ("Ty Lee, Artful Acrobat", 0.180),
-        ("Speed, Young Avenger", 0.347),
+        # 0.347 x .7, a creature with haste the board does not always hold
+        ("Speed, Young Avenger", 0.243),
         ("Mendicant Core, Guidelight", 0.347),
         ("Ulalek, Fused Atrocity", 0.444),
         ("Balthier and Fran", 0.924),

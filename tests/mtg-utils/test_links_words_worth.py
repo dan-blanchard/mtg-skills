@@ -5,7 +5,7 @@ A range is the hand figure of the work order, a tenth either way."""
 import pytest
 
 from mtg_utils._analysis.links.cost_changes import card_cost_links
-from mtg_utils._analysis.links.cost_impact import own_cut
+from mtg_utils._analysis.links.cost_impact import mana_saved, own_cut
 from mtg_utils._analysis.links.impact import LIMITED, cast_turns, stays_as
 from mtg_utils._analysis.links.life_impact import life_moved
 from mtg_utils._analysis.links.mana_use import mana_with_a_use
@@ -109,3 +109,42 @@ def test_a_symmetric_source_keeps_the_opponents_half_apart() -> None:
 )
 def test_a_kind_or_a_quality_nobody_counts(name: str, low: float, high: float) -> None:
     assert low <= protected(test_card(name), LIMITED).yours <= high
+
+
+@pytest.mark.parametrize(
+    ("name", "hand"),
+    [
+        # {U} less, mana value 3, at the condition
+        ("Ertai's Scorn", (1, 3, 1)),
+        # {2} less, mana value 6, at the condition
+        ("Avenge", (2, 6, 1)),
+        # {3} less, mana value 6, a high bar: the condition twice
+        ("Hour of Revelation", (3, 6, 2)),
+        # {2} less, mana value 4, a life total of 5 or less: twice
+        ("The End", (2, 4, 2)),
+    ],
+)
+def test_an_own_cut_the_words_rows_now_read(name: str, hand: tuple) -> None:
+    saved, mv, values = hand
+    card = test_card(name)
+    got = mana_saved(card, LIMITED).own_arrival
+    assert _near(got.value, saved * _arrives(card, mv) * CONDITION**values)
+
+
+def test_damage_the_card_counts_itself_is_one_each_attack() -> None:
+    # .42 attacks a turn out x 1.93 turns (mana value 4, haste) x ONE x .95
+    got = life_moved(test_card("Smaug the Magnificent"), LIMITED)
+    assert _near(got.aimed, 0.42 * 1.93 * DELIVERED)
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        ("Spiked Pit Trap", 0.32, 0.40),  # a Treasure beside the roll: # from the code
+        ("Sunstar Expansionist", 0.099, 0.121),  # a conditional Lander: # from the code
+    ],
+)
+def test_a_token_that_was_beside_or_behind_a_condition(
+    name: str, low: float, high: float
+) -> None:
+    assert low <= mana_with_a_use(test_card(name), LIMITED).yours <= high

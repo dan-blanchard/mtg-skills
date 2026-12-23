@@ -668,11 +668,8 @@ def test_a_cut_by_a_count_reads_the_count_the_board_carries():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Ertai's Scorn", cost_impact.OWN_CUT_OPPONENT),
-        ("Avenge", cost_impact.OWN_CUT_OPPONENT),
         ("Emrakul, the Promised End", cost_impact.OWN_CUT_COUNT),
         ("March of Otherworldly Light", cost_impact.OWN_CUT_PAID),
-        ("Hour of Revelation", "a high threshold: unread"),
     ],
 )
 # invariant: an unread cut keeps its word on the base too
@@ -772,21 +769,6 @@ def test_a_cut_the_spell_makes_before_it_is_countered_is_never_kept():
 
 
 # invariant: a bar that keeps life down reads nothing
-@pytest.mark.parametrize(
-    ("name", "word"),
-    [
-        ("The End", "a high threshold: unread"),
-    ],
-)
-def test_a_downward_life_bar_is_read_by_the_shared_read(name, word):
-    """F4 (G336): a life total kept at 5 or less reads no figure in the cost family,
-    with the quick pass's own word. (A Vehicle you control is counted since row
-    CN.2: ``test_links_counts_tail.py``.)"""
-    got = mana_saved(test_card(name), LIMITED).own_arrival
-    assert got.value == 0
-    assert got.why == (word,)
-
-
 def test_an_upward_life_bar_the_base_admits_still_reads_its_figure():
     """F4: only a bar that keeps your life DOWN at a printed number is out. Elenda's
     "life total greater than your starting life total" reaches up and names no

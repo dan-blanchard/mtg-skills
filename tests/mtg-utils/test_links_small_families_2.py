@@ -48,8 +48,8 @@ def test_a_kind_hardly_any_answer_is_stops_none_and_says_quick():
 
 # invariant: a quality no row holds keeps its word, and plain hexproof its own number
 def test_the_other_qualities_and_plain_hexproof_stand():
-    elenda = pi.protected(testkit.test_card("Elenda, Saint of Dusk"), BOARDS["limited"])
-    assert (elenda.yours, elenda.words) == (0.0, (pi.QUALITY,))
+    ruler = pi.protected(testkit.test_card("Cartel Aristocrat"), BOARDS["limited"])
+    assert (ruler.yours, ruler.words) == (0.0, (pi.QUALITY,))
     tyrant = pi.protected(testkit.test_card("Carnage Tyrant"), BOARDS["limited"])
     assert _near(tyrant.yours, 1.988)
     assert tyrant.status == "measured"

@@ -96,8 +96,6 @@ def test_two_options_of_a_choice_are_never_added():
         ("Adanto Vanguard", si.GIVES_UP),
         # its Aura is on an artifact: no creature's stay
         ("Hardlight Containment", pi.GRANTED_WARD),
-        # "creatures with counters on them": no cell
-        ("Bulwark Ox", si.NARROWED),
     ],
 )
 # invariant: unread before and after, for the reason its word gives

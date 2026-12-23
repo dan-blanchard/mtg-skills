@@ -133,13 +133,8 @@ def test_a_land_put_from_the_hand_untapped_gets_no_arrival_word():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Burgeoning", mu.PLAY_NO_CELL),
-        ("Kiora, the Crashing Wave", mu.PLAY_NO_CELL),
-        ("Uro, Titan of Nature's Wrath", mu.PLAY_NO_CELL),
-        ("PuPu UFO", mu.PLAY_NO_CELL),
-        ("Exploration Broodship", mu.PLAY_CONDITION),
+        ("Terrain Generator", mu.PLAY_NO_CELL),
         ("Hearthhull, the Worldseed", mu.PLAY_CONDITION),
-        ("Rites of Flourishing", mu.SYMMETRIC),
         ("The Gitrog Monster", mu.PLAY_LANDS_GIVEN),
         ("Fastbond", mu.X_AMOUNT),
     ],

@@ -181,6 +181,18 @@ _READ_WITHOUT_A_LINK = frozenset(
         "KC.1",
         # a made token's body, copy and own boost: read by the token link
         "TK.1",
+        # the words rows (ADR-0070, "the unread words of life, mana, cost and
+        # protection"): each is the family's own reading of a word, which takes the
+        # condition itself (the one condition value in the row or in that reading)
+        "WW.1",
+        "WW.2",
+        "WW.3",
+        "WW.4",
+        "WW.5",
+        "WW.6",
+        "WW.7",
+        "WW.8",
+        "WW.9",
         "TK.2",
         "TK.3",
         "TK.4",

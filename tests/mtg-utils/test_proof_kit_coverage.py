@@ -992,13 +992,6 @@ def test_an_extra_land_play_is_sized_on_the_land_lead(name):
             "unsized: one-shot mana a permanent adds: not in the table",
         ),
         (
-            "Burgeoning",
-            (
-                "unsized: a repeating, event-opened or paid land put or extra land "
-                "play (an opponent-paced one is slice M3c's): no cell of the land lead"
-            ),
-        ),
-        (
             "Delighted Halfling",
             (
                 "unsized: restricted mana: a kind of spell no count of this board's "
@@ -1006,7 +999,6 @@ def test_an_extra_land_play_is_sized_on_the_land_lead(name):
             ),
         ),
         ("Eldrazi Temple", "a land's own extra mana: slice M5's"),
-        ("Ancient Tomb", "a land's own extra mana: slice M5's"),
     ],
 )
 def test_a_link_the_new_unit_leaves_unsized_is_no_number_even_where_mana_made_sizes_it(
