@@ -8475,6 +8475,24 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
   countered" today.
 - Opened, each needs a read: a natural 20's rate, "put there this turn", a cost cut for face-down spells alone, X of N or
   more by the X paid (`how_many.x_paid`), and whose a permanent is in a trigger handed to an attacking creature.
+
+### What the thirteenth stack left (2026-12-23)
+
+
+- **What the thirteenth stack's reviews left** (2026-12-23; the seven first parts of the road, ADR-0070's amendments of that day).
+  (a) Officious Interrogation: the row that types its clause reads a plain investigate; the payoff for each target its text prices (`per_target_payoff`)
+  is no longer signalled for it, and it was right. (b) `test_every_row_is_read.py` pins the rows a reader never asks by (card, field): a second
+  empty row of the same card and field hides behind the first, and no test asks whether a row's FACT is true of the card: a review read them.
+  (c) Two mutations survive: `opened.as_read(..., SECOND_CAST)` without the second cast's own family, and `if moved_by_each and amount is None`
+  in the draws. (d) A price that is a choice ("discard a card or pay ..."): Lightning Axe's extra cost stands in no
+  number, neither the card nor the mana; Titania, Rugged Rumbler's ward reads its mana alone (HIGH: the cheaper of the two is paid).
+  (e) A line opened because one of its figures is wrong takes its right figures along (rulings G659, G660): the opened rows of this
+  stack say in `why` which figure each waits for.
+- **The pairing lists, what they still miss** (slice `fit-lists`): "mana for X" has no supply in Weirding Wood, Find the Path,
+  Resonating Lute and Great Divide Guide (a land that taps for more, or for any colour, handed out by another card). A card that
+  wants a kind is never read as its supplier too (a lifelinker that pays off life gained: Shanna, Purifying Blade), as the pairing
+  test measured it.
+
 ### Left by "misread lines: whose life" (2026-12-23)
 
 ### What the thirteenth stack left (2026-12-23)

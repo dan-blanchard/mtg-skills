@@ -763,11 +763,6 @@ def _step(unit: AbilityUnit, node: object) -> bool:
     )
 
 
-def _unpreventable(node: object) -> bool:
-    """ "Damage can't be prevented this turn" (CR 615.12)."""
-    return tag_of(getattr(node, "restriction", None)) == "DamagePreventionDisabled"
-
-
 def _hit_in_combat(unit: AbilityUnit, node: object) -> bool:
     """ "That player" of a creature of yours dealing combat damage to a player."""
     trigger = unit.node
@@ -817,7 +812,7 @@ def _typed_player(unit: AbilityUnit, node: object) -> tuple[str, bool] | None:
         return "theirs", True  # the controller of what the line bounces
     if tag_of(node) == "RevealHand" and _only_seen(unit, node):
         return "theirs", True  # one player's hand, never yours
-    if _unpreventable(node):
+    if unpreventable(node):
         return "theirs", True  # what a preventer could have stopped (CR 615.12)
     if _hit_in_combat(unit, node):
         return "theirs", True  # the player your creature attacked (CR 510.1b)
