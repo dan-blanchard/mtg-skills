@@ -11,7 +11,7 @@ import pytest
 from mtg_utils._analysis.links import turn_events as te
 
 #: The measured file as ``impact/turn-events/make.py`` wrote it (2026-12-23).
-_DIGEST = "b1576dc2beb802712de621fe1710c5e982a77c30a7c72dba7f35e9cf5b066241"
+_DIGEST = "41e6b235c30695587105d9a9e088368b549deab5619c0eebf8f3944d2c68ad5b"
 
 
 def test_the_file_is_the_counted_one():
@@ -75,3 +75,11 @@ def test_an_attack_before_the_cast_is_waited_for():
 def test_late_turns_read_the_last_counted_one():
     assert te.per_turn("spells", 30) == te.per_turn("spells", 12)
     assert te.per_turn("spells", 0) == 0
+
+
+def test_void_as_cast_leaves_out_the_cards_own_kill():
+    """Void is looked at before the card's own effect, so a removal spell's own kill is
+    taken out: .80 of those casts with it, under a half without."""
+    share = [te.as_cast("nonland_leaves_any", 1, t) for t in range(1, 13)]
+    assert max(share) < 0.7
+    assert share[5] == pytest.approx(0.5955, abs=0.001)
