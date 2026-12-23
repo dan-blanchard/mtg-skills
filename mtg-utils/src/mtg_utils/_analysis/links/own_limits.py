@@ -191,7 +191,9 @@ def lifts(tree: ConceptTree, condition: object) -> Lifts | None:
 
 def _even(condition: object) -> bool:
     """Whether a condition asks an even number of counters on the card itself: as many
-    as twice the half of them rounded down (``data/misread_abilities.json``)."""
+    as twice the half of them rounded down, the form our parser's rule for "an even
+    number of" is to write (Sab-Sunen, Luxa Embodied: phase has none, so no line reads
+    so today: ``waits_for_a_rule.tsv``)."""
     parts = list_field(getattr(condition, "lhs", None), "exprs")
     twice = parts[0] if len(parts) == 1 else None
     half = getattr(twice, "inner", None)

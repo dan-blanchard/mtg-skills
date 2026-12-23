@@ -24,6 +24,8 @@ MOST = 74
 #: field still does not say the word
 DROPPED = {
     "Security Rhox": ("casting_options", "Treasure"),
+    # the Wizard token's own "{1}, Sacrifice this token: Counter ..." is not typed
+    "Mage's Attendant": ("triggers", '"type": "Counter"'),
     # the trigger's whole sentence stands as an unknown mode
     "Cat Collector": ("triggers", '"mode": "LifeGained"'),
 }

@@ -430,11 +430,10 @@ def test_the_share_moves_nothing_through_a_link_wrong_by_its_text():
 
     Mind Whip: "At the beginning of the upkeep of enchanted creature's
     controller, that player may pay {3}. If they don't, this Aura deals 2
-    damage to that player and you tap that creature." phase wrote the damage
-    on the enchanted creature; a misparsed_shapes row writes it on that
-    player (``_attached_controllers_damaged``: ADR-0070's amendment "before
-    the removal key switches"), so the damage instruction acts on the player
-    who declines (its wait aligned) and it makes no leave link.
+    damage to that player and you tap that creature." phase writes the damage
+    on that player (since v0.148.0; on the enchanted creature before), so the
+    damage instruction acts on the player who declines (its wait aligned) and
+    it makes no leave link.
 
     Soul Tithe: "At the beginning of the upkeep of enchanted permanent's
     controller, that player sacrifices it unless they pay {X}, where X is its

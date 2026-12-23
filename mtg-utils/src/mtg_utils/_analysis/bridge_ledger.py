@@ -4158,7 +4158,7 @@ BRIDGES.update(
                     "Wargling; Optimus Prime, Inspiring Leader too, legal "
                     "nowhere), MTGJSON 2026-10-17 @ phase v0.104.0"
                 ),
-                pins=("Moku, Meandering Drummer",),  # Wargling: misread_abilities.json
+                pins=("Moku, Meandering Drummer",),  # Wargling: open_lines.json
                 gap=_team_grant_on_self,
                 match=_oracle_match(_TEAM_GAIN_KEYWORD_RX),
             ),
