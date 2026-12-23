@@ -35,9 +35,7 @@ from mtg_utils.testkit import test_card
         ("Feral Encounter", 0.29, 0.36),  # .782 x .95 x .44 = .326
     ],
 )
-def test_cards_from_a_look(
-    name: str, low: float, high: float
-) -> None:
+def test_cards_from_a_look(name: str, low: float, high: float) -> None:
     assert low <= cards_gained(test_card(name), LIMITED) <= high
 
 
