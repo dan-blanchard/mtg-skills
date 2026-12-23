@@ -11,6 +11,7 @@ from mtg_utils._analysis.links import having, how_many, opened
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draw_impact import cycled_share
+from mtg_utils._analysis.links.token_bodies import card_token_body_links
 from mtg_utils._analysis.links.families import FAMILIES, card_row, figures_by_way
 from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils._analysis.links.life import card_life_links
@@ -113,6 +114,33 @@ def test_a_cast_hardly_anyone_makes_is_open(name: str) -> None:
     assert {o.word for o in opened.open_lines(test_card(name)).values()} == {
         opened.RARE_CAST
     }
+
+
+def test_a_type_chosen_as_it_resolves_and_a_count_of_energy_paid_are_open() -> None:
+    """Season of Gathering: "Choose artifact or enchantment. Destroy all permanents of
+    the chosen type": no creature sweep (.530 of theirs and .691 of yours, had the type
+    gone unread). Izzet Generatorium: "Activate only if you've paid or lost four or
+    more {E} this turn"; a cost that counts the same energy (Blaster Hulk) is a cost
+    cut's to read, no condition."""
+    words = {
+        name: {o.word for o in opened.open_lines(test_card(name)).values()}
+        for name in ("Season of Gathering", "Izzet Generatorium")
+    }
+    assert words == {
+        "Season of Gathering": {opened.TYPE_CHOSEN},
+        "Izzet Generatorium": {opened.ENERGY_PAID},
+    }
+    assert figure("Season of Gathering", "removal", "theirs") == 0
+
+
+def test_a_copy_of_a_card_picked_from_exile_is_a_creatures() -> None:
+    """The Cloning of Shredder: chapter I exiles a creature card, "II, III — Create a
+    token that's a copy of a card exiled with this Saga": each chapter's copy is of
+    that creature card, an average creature."""
+    links = card_token_body_links(test_card("The Cloning of Shredder"))
+    assert [(link.chapter, link.source) for link in links] == [
+        (chapter, "average") for chapter in (1, 2, 3)
+    ]
 
 
 def test_your_life_at_five_or_less_is_the_scripts_count() -> None:

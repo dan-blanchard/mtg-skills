@@ -21,6 +21,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     cast_trigger_origin,
     effect_owner_duration,
     effect_wrapper_field,
+    filter_predicates,
     iter_typed_nodes,
     list_field,
     node_duration,
@@ -52,6 +53,12 @@ COUNTERS_IF = "counters if what is put there is of a kind: its share is unread"
 #: "Put up to one land card discarded this way onto the battlefield" (Mind Roots).
 DISCARDED_KIND = "how often a card just discarded is of that kind is uncounted"
 
+#: "Activate only if you've paid or lost four or more {E} this turn" (Izzet
+#: Generatorium).
+ENERGY_PAID = "how often that much energy was paid in a turn is uncounted"
+#: "Choose artifact or enchantment. Destroy all permanents of the chosen type."
+#: (Season of Gathering)
+TYPE_CHOSEN = "all permanents of a type chosen as it resolves: which is unread"
 #: "Creatures you control have base power and toughness X/X until end of turn."
 COUNTED_BASE = "a base size set to a counted number: no link reads it"
 #: "Whenever you cast your third spell each turn, this creature becomes prepared":
@@ -161,6 +168,12 @@ def _shape(unit: AbilityUnit) -> Opened | None:
             return Opened(NOTHING_TO_GIVE, ("draw",))
     if _rare_cast(unit):
         return Opened(RARE_CAST)
+    if any(
+        tag_of(getattr(getattr(n, "lhs", None), "qty", None))
+        == "EnergyPaidOrLostThisTurn"
+        for n in nodes
+    ):
+        return Opened(ENERGY_PAID)
     if "OpponentOfTriggeringPlayer" in tags and unit.trigger_event == "cast_spell":
         return Opened(WHO_CASTS)
     unless = any(getattr(n, "name", "") == "Unsupported unless clause" for n in nodes)
@@ -178,6 +191,12 @@ def _shape(unit: AbilityUnit) -> Opened | None:
         for n in nodes
     ):
         return Opened(COUNTERS_IF, ("enters",))
+    if any(
+        tag_of(n) == "DestroyAll"
+        and "IsChosenCardType" in filter_predicates(getattr(n, "target", None))
+        for n in nodes
+    ):
+        return Opened(TYPE_CHOSEN)
     if any(_sets_a_counted_base(n) for n in nodes):
         return Opened(COUNTED_BASE, (ALL,))
     for n in nodes:

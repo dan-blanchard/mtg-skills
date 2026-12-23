@@ -2598,10 +2598,7 @@ def _link(
         _amount_count(node, unit, root)
         if route in ("damage", "shrink")
         and amount is None
-        and not (
-            tag_of(node) == "DealDamage"
-            and getattr(node, "damage_source", None) == "Target"
-        )
+        and not (tag_of(node) == "DealDamage" and _dealt_by_one_named(node))
         # each creature's own power is no count of anything (Solar Blaze)
         and tag_of(getattr(node, "recipient", None)) != "Itself"
         else None
@@ -2914,9 +2911,18 @@ def _bites(tag: str, node: object) -> bool:
         return _your_sources(node)
     return (
         tag == "DealDamage"
-        and getattr(node, "damage_source", None) == "Target"
+        and _dealt_by_one_named(node)
         and tag_of(getattr(node, "target", None)) != "ParentTarget"
     )
+
+
+def _dealt_by_one_named(node: object) -> bool:
+    """Whether a creature an earlier clause names deals the damage: the ability's
+    target ("Target creature you control deals damage ..."), or one an earlier
+    instruction acted on ("When you put a creature onto the battlefield this way, it
+    deals damage equal to its power ..." — Vivien's Invocation: phase's ``Referent``)."""
+    source = getattr(node, "damage_source", None)
+    return source == "Target" or getattr(source, "key", None) == "Referent"
 
 
 def _as_a_bite(link: DeathLink) -> DeathLink:
@@ -3872,6 +3878,10 @@ def _what_it_names(
             if cnode.node is node:
                 break
             named = getattr(cnode.node, "target", None)
+            if tag_of(cnode.node) == "ChooseFromZone" and tag_of(node) == "CopyTokenOf":
+                # "a copy of a card exiled with this Saga" (The Cloning of
+                # Shredder): the one picked as the ability resolves
+                named = getattr(cnode.node, "filter", None)
             if tag_of(named) in _FILTERS or tag_of(named) == "TriggeringSource":
                 earlier = named
         if tag_of(earlier) in _FILTERS:

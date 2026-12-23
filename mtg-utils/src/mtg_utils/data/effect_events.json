@@ -225,7 +225,7 @@
     "ChooseAndSacrificeRest": {"by": ["leave:Sacrifice", "leave:ChooseAndSacrificeRest"], "said": "a sacrifice"},
     "ChooseCounterAdjustment": {"by": [], "said": "a step of its own line"},
     "ChooseCounterKind": {"by": [], "said": "a step of its own line"},
-    "ChooseFromZone": {"by": ["draw", "enters", "mana", "graveyard:ChangeZone", "mill", "leave:DestroyAll", "leave:ChangeZoneAll"], "said": "cards looked at, one taken"},
+    "ChooseFromZone": {"by": ["draw", "enters", "mana", "graveyard:ChangeZone", "mill", "leave:DestroyAll", "leave:ChangeZoneAll", "token body"], "said": "cards looked at, one taken"},
     "ChooseObjectsIntoTrackedSet": {"by": [], "said": "a step of its own line"},
     "ChooseOneOf": {"by": [], "said": "a step of its own line"},
     "Cloak": {"by": ["made body"], "said": "a face-down creature made"},
