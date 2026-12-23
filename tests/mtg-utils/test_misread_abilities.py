@@ -95,10 +95,10 @@ def test_another_reading_finds_no_row():
 
 def test_the_open_lines_are_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/open_lines.json").read_bytes()
-    digest = "3d424a6eda0a215bf7eca45814b27925ccca33b9f68d1507e23bbaae4217224a"
+    digest = "8ea9c6c707603d39ff91f0b5b71cbd587a75ffa4426398af2a2684ca73892a84"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.OPEN_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
-    assert len(json.loads(raw)["rows"]) == 19
+    assert len(json.loads(raw)["rows"]) == 92
 
 
 @pytest.mark.retirement_canary
@@ -200,8 +200,11 @@ def test_every_family_reads_a_card_of_tokens_instead_of_tokens(name):
 
 
 def test_the_payment_another_player_is_asked():
-    """The enchanted creature's controller pays or loses it: the exile is counted."""
-    assert _figures("Morgul-Knife Wound", LIMITED, "removal")["theirs"] > 0.7
+    """The enchanted creature's controller pays 2 life each upkeep or loses it, and that
+    player chooses: the exile is no sure kill. It read a plain kill's .76 until the
+    read-through's judges called that too high (2026-12-22): the line is OPEN, no
+    creature removed and no life read, until the payments are counted."""
+    assert not any(_figures("Morgul-Knife Wound", LIMITED, "removal").values())
     assert not any(_figures("Morgul-Knife Wound", LIMITED, "life").values())
 
 

@@ -1,5 +1,5 @@
 {
- "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D, read-tenth-E",
+ "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D, read-tenth-E, open-tenth",
  "phase": "v0.133.0",
  "rows": [
   {
@@ -152,6 +152,696 @@
    "said": "Pay 50 life: ~ deals 50 damage to any target.",
    "read": "a905375e3ca46d311c0e841260d2003173a897c0395ddfdf3e21389a14ba78fd",
    "word": "a payment of life it may not have"
+  },
+  {
+   "card": "Aether Spike",
+   "field": "abilities",
+   "said": "Choose target spell. You get {E}{E} , then you may pay any amount of {E}. Counter that spell unless its controller pays {1} for each {E} paid this way.",
+   "read": "e9cc2109d46e49b652437302099c8ddd54f71e7ac9b0c3446859374a9ed2971c",
+   "word": "energy a card spends on itself by choice is all left over; energy a card's own resolution pays is counted as left over",
+   "stands": [
+    "countering"
+   ]
+  },
+  {
+   "card": "Arabella, Abandoned Doll",
+   "field": "triggers",
+   "said": "Whenever ~ attacks, it deals X damage to each opponent and you gain X life, where X is the number of creatures you control with power 2 or less.",
+   "read": "e9bf84517d40f7f7c611ee2ad8060a68cbabd5deebc82825922950a34168ec24",
+   "word": "a counted life amount read as 1",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Atris, Oracle of Half-Truths",
+   "field": "triggers",
+   "said": "When ~ enters, target opponent looks at the top three cards of your library and separates them into a face-down pile and a face-up pile. Put one pile into your hand and the other into your graveyard.",
+   "read": "06cb9f4e57c3d5d45c967aad1abf44afe9268d9bee8419f0ab9c6329ce661775",
+   "word": "the cards a look or a pile puts into your graveyard have no reading",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Ayara, Widow of the Realm // Ayara, Furnace Queen",
+   "field": "abilities",
+   "said": "{T}, Sacrifice another creature or artifact: ~ deals X damage to target opponent or battle and you gain X life, where X is the sacrificed permanent's mana value.",
+   "read": "da1a22c84cca9ee5e091ac8f3d4b753700d837171b8818676b119a6cce42cffb",
+   "word": "counted life read as 1"
+  },
+  {
+   "card": "Back for More",
+   "field": "abilities",
+   "said": "Return target creature card from your graveyard to the battlefield. When you do, it fights up to one target creature you don't control.",
+   "read": "ea8d8f1b3fc4c15dbeb77858cc6c55d2968808a32e71e431865bd72b3cb21b6e",
+   "word": "fight side dropped",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Bard's Bow",
+   "field": "static_abilities",
+   "said": "Equipped creature gets +2/+2, has reach, and is a Bard in addition to its other types.",
+   "read": "60e971e439eed5b7f41c303bb0cfb0e6ff8933f8686c2352b17a18d9aefc4ef8",
+   "word": "a type added to the bearer has no reading",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Bolas's Citadel",
+   "field": "static_abilities",
+   "said": "You may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.",
+   "read": "5c12606cdefde4b6f8ce053aa6617c27c1b37ecc50c3d17152d32915eebe8860",
+   "word": "a counted life amount read as 1",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Borborygmos and Fblthp",
+   "field": "triggers",
+   "said": "Whenever ~ enters or attacks, draw a card, then you may discard any number of land cards. When you discard one or more cards this way, ~ deals twice that much damage to target creature.",
+   "read": "24cef833596fa60cc648b7e393aaca76fce607a2c97e0b65bb12bfa7023a2f05",
+   "word": "optional discard netted in full; an optional discard charged whole on every use",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Borborygmos and Fblthp",
+   "field": "abilities",
+   "said": "{1}{U}: Put ~ into its owner's library third from the top.",
+   "read": "1e926e33c48981e463203db3980b653adc99ccfbc4fad8e1b6a613ee1fe73b56",
+   "word": "a voluntary self-tuck counted as a loss"
+  },
+  {
+   "card": "Burning Anger",
+   "field": "static_abilities",
+   "said": "Enchanted creature has \"{T}: ~ deals damage equal to its power to any target.\"",
+   "read": "21902bd9d8fc9089bcf29d388fd7eb9ee0a682ce7f2b87cc67002ba95a1dbf9f",
+   "word": "counted life read as 1",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Coerced to Kill",
+   "field": "static_abilities",
+   "said": "Enchanted creature has base power and toughness 1/1, has deathtouch, and is an Assassin in addition to its other types.",
+   "read": "7dff93082c496923c1875e4f043c8d6f59c8b996eaa37c0e426f56733841f767",
+   "word": "a base size set by an Aura is a flag nobody reads",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Crowd of True Believers",
+   "field": "abilities",
+   "said": "{T}: Target creature you control that's attacking alone gets +1/+0 until end of turn. You gain 1 life.",
+   "read": "870b4e5aca340651ff8294b3db03d0fa4f7a05b442d3018f0741f211038c0415",
+   "word": "a use that needs a narrowed target counted without it",
+   "stands": [
+    "boost"
+   ]
+  },
+  {
+   "card": "Defiant Survivor",
+   "field": "triggers",
+   "said": "At the beginning of your second main phase, if ~ is tapped, manifest dread.",
+   "read": "40ef1fec5fb6e0040e5612cfccc77327769c84f33186b5c1e1680139f5a8dd3a",
+   "word": "a manifest dread's other card unread",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Delighted Halfling",
+   "field": "abilities",
+   "said": "{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered.",
+   "read": "be6a3663f4ecdacde75dadedc59e4485d0856a181db364d6622e509775e493f5",
+   "word": "a rider on the mana's spell is unread",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Diligent Zookeeper",
+   "field": "static_abilities",
+   "said": "Each non-Human creature you control gets +1/+1 for each of its creature types, to a maximum of 10.",
+   "read": "67436df007fbaca75e4750659365269b456d4d600363b84bd0337c717d431eea",
+   "word": "'for each of its creature types' dropped by the parser",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Dragonbroods' Relic",
+   "field": "abilities",
+   "said": "{3}{W}{U}{B}{R}{G}, Sacrifice ~: Create a 4/4 Dragon creature token named Reliquary Dragon that's all colors. It has flying, lifelink, and \"When ~ enters, it deals 3 damage to any target.\" Activate only as a sorcery.",
+   "read": "a8d3bb8c965d99fab05e4ee2c528c778e20b7716dac3d4a5ea87ccbfe79795b0",
+   "word": "token keywords granted beside unread",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Emrakul's Messenger",
+   "field": "triggers",
+   "said": "Whenever you draw your second card each turn, create a 0/1 colorless Eldrazi Spawn creature token with \"Sacrifice ~: Add {C}.\"",
+   "read": "786c5db2b509ef7fb73eafb72cad9832f4a839a5f25e37067937e0fa96dff81f",
+   "word": "tokens on an Nth event of a turn",
+   "stands": [
+    "mana",
+    "token body"
+   ]
+  },
+  {
+   "card": "Expedited Inheritance",
+   "field": "triggers",
+   "said": "Whenever a creature is dealt damage, its controller may exile that many cards from the top of their library. They may play those cards until the end of their next turn.",
+   "read": "3884ccaf4560132da324cecd9ed11b447ca646fee2aac54e328d9512a12f19c6",
+   "word": "the opponents' half of a draw for everyone has no reading and no word"
+  },
+  {
+   "card": "Expel the Unworthy",
+   "field": "abilities",
+   "said": "Choose target creature with mana value 3 or less. If this spell was kicked, instead choose target creature. Exile the chosen creature, then its controller gains life equal to its mana value.",
+   "read": "64fe261a6a1b093e3fc0b19af66bbbb09145cc330cc3b46990421a05e28258ed",
+   "word": "kicked wider target unread; a counted life amount read as 1",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Expressive Firedancer",
+   "field": "triggers",
+   "said": "Whenever you cast an instant or sorcery spell, ~ gets +1/+1 until end of turn. If five or more mana was spent to cast that spell, ~ also gains double strike until end of turn.",
+   "read": "6b27d33a64be90a968a661e2eeadce621ed46ef4e3e44b9844ef9e94a178c736",
+   "word": "a condition inside a one-turn grant's static is on no link"
+  },
+  {
+   "card": "Fatal Grudge",
+   "field": "abilities",
+   "said": "Each opponent chooses a permanent they control that shares a card type with the sacrificed permanent and sacrifices it.\nDraw a card.",
+   "read": "e110ac0468650efbda37a5637d183f34236cf5ed570dece481f9765b3d7d9b0e",
+   "word": "an edict that shares a card type with the cost has no link",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Felonious Rage",
+   "field": "abilities",
+   "said": "Target creature you control gets +2/+0 and gains haste until end of turn. When that creature dies this turn, create a 2/2 white and blue Detective creature token.",
+   "read": "7f5b6911957a04310df3a11906e2e4f53a259e7a33e1ae695cd8d4f34482ee42",
+   "word": "a token made only if the creature dies this turn",
+   "stands": [
+    "boost"
+   ]
+  },
+  {
+   "card": "Food Fight",
+   "field": "static_abilities",
+   "said": "Artifacts you control have \"{2}, Sacrifice ~: It deals damage to any target equal to 1 plus the number of permanents named Food Fight you control.\"",
+   "read": "b4ef2cc44aec8b30c4695b140ce5709fae4757493fd49e40196052dd034d3ce1",
+   "word": "counted life read as 1",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Full Steam Ahead",
+   "field": "abilities",
+   "said": "Until end of turn, each creature you control gets +2/+2 and gains trample and \"~ can't be blocked by more than one creature.\"",
+   "read": "30300ee989e823b4598276cc257da17689838e8b6008b009d8c6ede35c77624d",
+   "word": "a learned line under the wrong name; granted static misnamed as a cast permission",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Gnaw to the Bone",
+   "field": "abilities",
+   "said": "You gain 2 life for each creature card in your graveyard.",
+   "read": "2346da0263c234107de1f555c2aa35389b887c95b17281e8a4c2899b04c90d0f",
+   "word": "a counted life amount read as 1",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Goldnight Castigator",
+   "field": "replacements",
+   "said": "If a source would deal damage to ~, it deals double that damage to ~ instead.",
+   "read": "240c4a8e6f9227bd0a221c3fdeb0e823f28a59e54f70709801d621e28fc5e8c3",
+   "word": "a learned line under the wrong name; a damage-doubling drawback filed without its recipient"
+  },
+  {
+   "card": "Grim Javelineer",
+   "field": "triggers",
+   "said": "Whenever you attack, target attacking creature gets +1/+0 until end of turn. When that creature dies this turn, surveil 1.",
+   "read": "68a483630ab672869a569df2665a26117209d23889da53788bb813f8e53d631a",
+   "word": "a delayed trigger counted without its event",
+   "stands": [
+    "boost"
+   ]
+  },
+  {
+   "card": "Herd Heirloom",
+   "field": "abilities",
+   "said": "{T}: Until end of turn, target creature you control with power 4 or greater gains trample and \"Whenever ~ deals combat damage to a player, draw a card.\"",
+   "read": "63c2b24025ea35b3aa2283684b937e2976909bd73897e32965c47367b356bc34",
+   "word": "a granted draw is read as each player's",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Horn of Greed",
+   "field": "triggers",
+   "said": "Whenever a player plays a land, that player draws a card.",
+   "read": "ae14ce3b79e69a437f9fa70c9d7170f93d4736d7b50e2ed94e8985a1ade5ad96",
+   "word": "the opponents' half of a draw for everyone has no reading and no word",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Lluwen, Exchange Student // Pest Friend",
+   "field": "abilities",
+   "said": "Exile a creature card from your graveyard: ~ becomes prepared. Activate only as a sorcery.",
+   "read": "49248131f4e98be98a97b048bcc504409b3b3a654df4a65d1b56230d22707b23",
+   "word": "prepared again: the carrier counts one cast",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Master the Way",
+   "field": "abilities",
+   "said": "Draw a card. ~ deals damage to any target equal to the number of cards in your hand.",
+   "read": "72a2a0f1986da88289f7e61f0369697ef58fe549ec455bc122ad0c99bb1d7bd4",
+   "word": "a counted life amount is read as one",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Miriam, Herd Whisperer",
+   "field": "static_abilities",
+   "said": "During your turn, Mounts and Vehicles you control have hexproof.",
+   "read": "27b6ff55dc6e2fe757a3b0ad37840cc1113aedde52e1fe1b574506702d287674",
+   "word": "a group's Vehicle arm dropped from its links",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Mischievous Mystic",
+   "field": "triggers",
+   "said": "Whenever you draw your second card each turn, create a 1/1 blue Faerie creature token with flying.",
+   "read": "6d989eff2929bae1ca8bcc6489163b6673c1428f506a4c703b9d57bd6fb71991",
+   "word": "tokens on an Nth event of a turn",
+   "stands": [
+    "token body"
+   ]
+  },
+  {
+   "card": "Morgul-Knife Wound",
+   "field": "static_abilities",
+   "said": "Enchanted creature gets -3/-0 and has \"At the beginning of your upkeep, exile ~ unless you pay 2 life.\"",
+   "read": "8cd951b7381441fea4e6601fcda00e452767e16f38ee5137d64b89e85a1f0c04",
+   "word": "payable exile read as sure",
+   "stands": [
+    "boost"
+   ]
+  },
+  {
+   "card": "Ob Nixilis Reignited",
+   "field": "abilities",
+   "said": "[−8]: Target opponent gets an emblem with \"Whenever a player draws a card, you lose 2 life.\"",
+   "read": "d38ada685b1ca1eef867e7235ce0bcb19c7a870d939f959c40270c57567d0636",
+   "word": "an opponent's emblem read by the wrong holder"
+  },
+  {
+   "card": "Ob Nixilis's Cruelty",
+   "field": "abilities",
+   "said": "Target creature gets -5/-5 until end of turn. If that creature would die this turn, exile it instead.",
+   "read": "3e48a50dac0502bff6c6922fabd1b2506cf31cb600a2f0261979e2cb9920c4bf",
+   "word": "a die-to-exile replacement has no reading",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Pitiless Carnage",
+   "field": "abilities",
+   "said": "Sacrifice any number of permanents you control, then draw that many cards.",
+   "read": "d38b5f6e59865ac62912e3f5fce6b0229048d4aee09106372a7d686967fb3013",
+   "word": "counted draw read as 1",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Pyretic Rebirth",
+   "field": "abilities",
+   "said": "Return target artifact or creature card from your graveyard to your hand. ~ deals damage equal to that card's mana value to up to one target creature or planeswalker.",
+   "read": "455e04299979c695d26cbc98ecf645344a9228c55c901c78e2c77571bafe9af5",
+   "word": "a counted size read as a kill of any size: a count per copy seen is wanted",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Pyrotechnic Performer",
+   "field": "triggers",
+   "said": "Whenever ~ or another creature you control is turned face up, that creature deals damage equal to its power to each opponent.",
+   "read": "1da16cb788cce635bb0b1b0e6455585fe17274283f1e070ad73cde2f35cb8a0f",
+   "word": "a counted life amount read as 1"
+  },
+  {
+   "card": "Rakdos Joins Up",
+   "field": "triggers",
+   "said": "Whenever a legendary creature you control dies, ~ deals damage equal to that creature's power to target opponent.",
+   "read": "53798cffc00e14bd9db6d1713581c5907812f20fff813decb802226725aaeec5",
+   "word": "a counted life amount read as 1",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Razorkin Hordecaller",
+   "field": "triggers",
+   "said": "Whenever you attack, create a 1/1 red Gremlin creature token.",
+   "read": "bc0a821bc4470ef481b8299ae11d04b6b8222002e83e6836fab1cca4d901bf9c",
+   "word": "whenever you attack read at one creature's attack rate",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Righteous Fury",
+   "field": "abilities",
+   "said": "Destroy all tapped creatures. You gain 2 life for each creature destroyed this way.",
+   "read": "e7828a2395ff5e247543b24e6a0ef95828092eb9051c5904527993e51ea1d8c7",
+   "word": "own tapped creatures at the attack rate; a counted life amount read as 1"
+  },
+  {
+   "card": "Rubble Rouser",
+   "field": "abilities",
+   "said": "{T}, Exile a card from your graveyard: Add {R}. When you do, ~ deals 1 damage to each opponent.",
+   "read": "adfbbc83436f67fc57bdb0b5bcc8f87590ec556c9ced9a644a67a186fd58e9f0",
+   "word": "the damage of a mana ability is used less often than its mana; a mana ability's rider counted at another use rate",
+   "stands": [
+    "life"
+   ]
+  },
+  {
+   "card": "Runescale Stormbrood // Chilling Screech",
+   "field": "triggers",
+   "said": "Whenever you cast a noncreature spell or a Dragon spell, ~ gets +2/+0 until end of turn.",
+   "read": "1d967fcc8029305639115ad303dfb9fbf011211d2637137f50b571721cee7ffb",
+   "word": "'or a Dragon spell' dropped by the parser; an arm of a trigger's filter dropped",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Salvation Swan",
+   "field": "triggers",
+   "said": "Whenever ~ or another Bird you control enters, exile up to one target creature you control without flying. Return it to the battlefield under its owner's control with a flying counter on it at the beginning of the next end step.",
+   "read": "c981f1c1d63d0608c2bc6b5bf57533c1ba8601a3209373619a7de4d8a258e37f",
+   "word": "keyword counter on a returned creature",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Sauron's Ransom",
+   "field": "abilities",
+   "said": "Choose an opponent. They look at the top four cards of your library and separate them into a face-down pile and a face-up pile. Put one pile into your hand and the other into your graveyard. the ring tempts you.",
+   "read": "91f0db56b08b69c59f5035a18b930b266ec23177a04db5df5f8dcd4446ab64fb",
+   "word": "the cards a look or a pile puts into your graveyard have no reading",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Scientist Supreme of A.I.M.",
+   "field": "abilities",
+   "said": "Pay 2 life: Copy target activated or triggered ability you control from an artifact source. You may choose new targets for the copy. Activate only during your turn and only once each turn.",
+   "read": "595f9c973e6fe6fe61fd458fb30d86b2b7c4711132dbd6924f4d5fc0c1f692d0",
+   "word": "a use that needs a narrowed target counted without it; a copy's need for something to copy is unread"
+  },
+  {
+   "card": "Scrawling Crawler",
+   "field": "triggers",
+   "said": "At the beginning of your upkeep, each player draws a card.",
+   "read": "c9dab363103eacd2d19a9cc38cbae2010e5d91f30a9a86f5ad829dca3359ec4a",
+   "word": "the opponents' half of a draw for everyone has no reading and no word",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Scrawling Crawler",
+   "field": "triggers",
+   "said": "Whenever an opponent draws a card, that player loses 1 life.",
+   "read": "129476ca73348947cc4fd2204a6a54e9e8df9a23444242fecd1dd6e77a6ef719",
+   "word": "a card's own draws for the opponent do not feed its trigger",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Sita Varma, Masked Racer",
+   "field": "abilities",
+   "said": "Exhaust — {X}{G}{G}{U}: Put X +1/+1 counters on ~. Then you may have the base power and toughness of each other creature you control become equal to ~'s power until end of turn.",
+   "read": "ea1c9073c346a666221cbd18f7357a9bd8b810ed90608aaa6d27696dcb7a56ee",
+   "word": "a group's base size set to a counted number has no link",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Spectral Shepherd",
+   "field": "abilities",
+   "said": "{1}{U}: Return target Spirit you control to its owner's hand.",
+   "read": "25b6d7f0f774462e99537b440e25c479afeb7efa2a618abd559dcf14bd4a19b4",
+   "word": "own return worth unread",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Split the Party",
+   "field": "abilities",
+   "said": "Choose target player. Return half the creatures they control to their owner's hand, rounded up.",
+   "read": "40bd02dc6ebfc0df2b3bfcb466395aa0fa4ac22f9192c4f92990c35faf204942",
+   "word": "half of a group read as all; half a group read as all of it"
+  },
+  {
+   "card": "Stalactite Stalker",
+   "field": "abilities",
+   "said": "{2}{B}, Sacrifice ~: Target creature gets -X/-X until end of turn, where X is ~'s power.",
+   "read": "41bef562a9d5297397dfce42bf0ef406b8888245f8f30f40375151c2c70d6bbd",
+   "word": "a counted size read as a kill of any size: a count per copy seen is wanted",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Static Prison",
+   "field": "triggers",
+   "said": "When ~ enters, exile target nonland permanent an opponent controls until ~ leaves the battlefield. You get {E}{E} .",
+   "read": "224e743dfe71c3312e81167c30388bec2e0489e1b98f613c89e95fcc3cd5e7ea",
+   "word": "upkeep energy learned as left over",
+   "stands": [
+    "leave"
+   ]
+  },
+  {
+   "card": "Stensia Masquerade",
+   "field": "triggers",
+   "said": "Whenever a Vampire you control deals combat damage to a player, put a +1/+1 counter on it.",
+   "read": "afc4f42d4e4fc5e372dfc51e7eb90b6ce0b7ddb9645dbe8ee1f281ace4294268",
+   "word": "a damage trigger's source type is on no link"
+  },
+  {
+   "card": "Step Between Worlds",
+   "field": "abilities",
+   "said": "Each player may shuffle their hand and graveyard into their library. Each player who does draws seven cards. Exile ~.",
+   "read": "cff6c3c52d748e9571b937632dcbab41044f7a048608aaf1022996e52156eb12",
+   "word": "the opponents' half of a draw for everyone has no reading and no word",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Surgical Suite // Hospital Room",
+   "field": "triggers",
+   "said": "Whenever you attack, put a +1/+1 counter on target attacking creature.",
+   "read": "9e7b9620ec3865d2f1c060f65933e0e1d804050eafc52719f3c4fd0d279ce530",
+   "word": "an attacker of yours read as either side",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Taskmaster, Mercenary Mimic",
+   "field": "triggers",
+   "said": "At the beginning of your first main phase, until your next turn, ~ becomes a copy of up to one target creature on the battlefield or creature card in a graveyard, except his name is ~ and he's a legendary Human Mercenary Villain creature.",
+   "read": "4f9a9f12288521eef5097ae6ef36d317515711bf6eb8bf880146eaf87cf4a2ef",
+   "word": "becoming a copy unread",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "The Emperor of Palamecia // The Lord Master of Hell",
+   "field": "triggers",
+   "said": "Whenever ~ attacks, it deals X damage to each opponent, where X is the number of noncreature, nonland cards in your graveyard.",
+   "read": "ec6c16ace236c312394d5c84865ea61e811cd38bdb908ac202106b428032cc1c",
+   "word": "a counted life amount read as 1"
+  },
+  {
+   "card": "The Speed Demon",
+   "field": "triggers",
+   "said": "At the beginning of your end step, you draw X cards and lose X life, where X is your speed.",
+   "read": "487b694b8a7dbddd9051201eac828bffb84e688f7625677b22e85c42e0fd5833",
+   "word": "a counted life amount read as 1",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Thor, God of Thunder",
+   "field": "triggers",
+   "said": "Whenever you cast a noncreature spell, ~ deals damage equal to that spell's mana value to any target.",
+   "read": "5b1b547a2a00e00104f9537299cc5ad9502b8f26f3658cf72212aa2bc4c97771",
+   "word": "a counted life amount read as 1",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Thorin, Mountain-king",
+   "field": "triggers",
+   "said": "When ~ enters, attach any number of target Equipment you control to target creature you control. When one or more Equipment become attached to that creature this way, that creature deals damage equal to its power to up to one target creature.",
+   "read": "686d839268da0dd66e390b37543e16a6182c3d4dbb744875c3744f0dc1eb3cac",
+   "word": "this way condition dropped; a condition on what was attached this way is lost"
+  },
+  {
+   "card": "Thunder Salvo",
+   "field": "abilities",
+   "said": "~ deals X damage to target creature, where X is 2 plus the number of other spells you've cast this turn.",
+   "read": "3e1a74ca30836cb5424ea7fb4b94c82753a6857feb9e8ed8f3d4210076abdf22",
+   "word": "a counted size read as a kill of any size: a count per copy seen is wanted",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Together as One",
+   "field": "abilities",
+   "said": "Converge — Target player draws X cards, ~ deals X damage to any target, and you gain X life, where X is the number of colors of mana spent to cast this spell.",
+   "read": "137baf9adff9c3a77fcbfea9df56d69d2db95dc71e37184e150dcb43e68b411f",
+   "word": "counted life read as 1",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Toph, Hardheaded Teacher",
+   "field": "triggers",
+   "said": "Whenever you cast a spell, earthbend 1. If that spell is a Lesson, put an additional +1/+1 counter on that land.",
+   "read": "6afbf181d4ada7d1b1d04227ad7a3c1790553ae463cdfc9fd1a661b6754cc2e7",
+   "word": "an extra counter for a kind of spell unread",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Triumphant Chomp",
+   "field": "abilities",
+   "said": "~ deals damage to target creature equal to 2 or the greatest power among Dinosaurs you control, whichever is greater.",
+   "read": "fa2a9923375109ca82233672cb47dda705bd69cb6a584a220dc8933fff90bfa5",
+   "word": "a counted size read as a kill of any size: a count per copy seen is wanted",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Unassuming Sage",
+   "field": "triggers",
+   "said": "When ~ enters, you may pay {2}. If you do, create a Sorcerer Role token attached to it.",
+   "read": "15d3cb49940199a29c246d5567041b8f55a4ba9b8cda9c963a40d5522907908d",
+   "word": "a price paid on resolution is not on a Role's link"
+  },
+  {
+   "card": "Unexpected Request",
+   "field": "abilities",
+   "said": "Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn. You may attach an Equipment you control to that creature. If you do, unattach it at the beginning of the next end step.",
+   "read": "ec25b4356bcd4251bf8ed26087490504da9c239401a8faf9fece3c0333451cb2",
+   "word": "a learned line under the wrong name",
+   "stands": [
+    "boost",
+    "taken"
+   ]
+  },
+  {
+   "card": "Vanishing Verse",
+   "field": "abilities",
+   "said": "Exile target monocolored permanent.",
+   "read": "1a52be75ed0fd1c32aa4e3c96c7811510fa88e6dfce4eb142a5e4e347cd8e565",
+   "word": "noncreature kill under an unread narrowing has no word; a noncreature removal narrowed by colour has no figure and no word",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Warmaker Gunship",
+   "field": "triggers",
+   "said": "When ~ enters, it deals damage equal to the number of artifacts you control to target creature an opponent controls.",
+   "read": "3a765d6bcfd6fbcdc56551479b045e6af0ee64cd78e2aa626bccba079f27820c",
+   "word": "a counted size read as a kill of any size: a count per copy seen is wanted",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Warstorm Surge",
+   "field": "triggers",
+   "said": "Whenever a creature you control enters, it deals damage equal to its power to any target.",
+   "read": "a4ef11f839e2ac66144a12b410d5cc86e4ec16f0f02c4eb97ddbbb7971b4f636",
+   "word": "counted life read as 1",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Water Wings",
+   "field": "abilities",
+   "said": "Until end of turn, target creature you control has base power and toughness 4/4 and gains flying and hexproof.",
+   "read": "60f55d995857cd2460c7dad77d6b919cd246e940a8d3a38c65974435f47a145c",
+   "word": "a set base with a keyword gets the no-P/T word",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Windcrag Siege",
+   "field": "triggers",
+   "said": "At the beginning of your upkeep, create a 1/1 red Goblin creature token. It gains lifelink and haste until end of turn.",
+   "read": "d4c160ec0fc4fbdd21fa805ace2463787beb4ba3031e06f25dce49c66d407fd1",
+   "word": "a choice made as it enters is no option on the link",
+   "stands": [
+    "*"
+   ]
   }
  ]
 }

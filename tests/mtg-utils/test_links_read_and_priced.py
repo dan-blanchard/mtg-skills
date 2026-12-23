@@ -314,8 +314,10 @@ def test_a_damage_line_takes_its_side_from_the_tree_and_stays_open_without_one()
     for name in ("City on Fire", "Obosh, the Preypiercer"):  # a source you control
         assert _kinds(name).count(raised) == 1, name
         assert taken not in _kinds(name), name
-    # dealt to you, and dealt to the card itself
-    assert _kinds("Goldnight Castigator").count(taken) == 2
+    # dealt to you. The line that doubles damage dealt to the card itself was filed
+    # under the same name; the read-through's judges called that a line under the
+    # wrong name (2026-12-22), so it is OPEN, learned as nothing, until it has its own
+    assert _kinds("Goldnight Castigator").count(taken) == 1
     # any source, anyone: no side is guessed
     assert _subs("Furnace of Rath").count(ac.SIDE_UNREAD) == 1
 
