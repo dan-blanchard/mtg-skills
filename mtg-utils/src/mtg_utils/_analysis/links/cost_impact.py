@@ -94,6 +94,7 @@ from mtg_utils._analysis.links.cost_changes import (
     GRAVEYARD_SPELLS,
     NTH_SPELL,
     OTHER_COSTS,
+    TYPE_TARGET,
     CostLink,
     card_cost_links,
 )
@@ -197,6 +198,11 @@ OWN_CUT_LEFT = (
 )
 OWN_ARRIVAL_COMMANDER = "its own arrival: priced by commander_cost"
 OWN_ARRIVAL_UNPRICED = "its own arrival: unpriced"
+#: A raise only a target of a named kind brings ("costs {2} more to cast if it targets
+#: a Dragon": the target is chosen, CR 601.2c, before the cost is added up, 601.2f). A
+#: zero answer: the plain cast is the card's number, and the dearer one a cast you
+#: choose. HIGH by the share of the casts that must take such a creature.
+OWN_RAISE_TARGET = "its own cost raised for a kind of target alone: the plain cast's"
 #: A keyword the tuner's curve cap prices per deck (``_analysis.costs.
 #: cast_costs``: what THIS deck pays for a self-paying card, undaunted at its
 #: pod's opponents), no number of this family.
@@ -925,6 +931,12 @@ def _own_arrival(link: CostLink) -> Part:
     elif link.self_read.startswith(("count:", "sum:")):
         read = link_cut(link) is not None
         why = EARLIER_CAST if read else OWN_ARRIVAL_COMMANDER
+    elif (
+        link.direction == "raise"
+        and link.narrowed == (_TARGETS,)
+        and link.target_kind != TYPE_TARGET
+    ):
+        why = OWN_RAISE_TARGET
     else:
         why = OWN_ARRIVAL_UNPRICED
     return Part(status="unsized", why=(why,))
@@ -1446,6 +1458,7 @@ __all__ = [
     "OWN_CUT_SECOND_CAST",
     "OWN_CUT_TARGET",
     "OWN_CUT_UNTYPED",
+    "OWN_RAISE_TARGET",
     "PAYS_INSTEAD_CURVE_CAP",
     "RATE_POPULATION",
     "SAVED_AT_USE",

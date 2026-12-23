@@ -307,6 +307,8 @@ def event_name(unit: AbilityUnit, node: object) -> str:
         return UNTAP if state == UNTAP else tag
     if _their_land(node):
         return THEIR_SEARCH
+    if tag == "Bounce" and _returns_a_spell(node):
+        return SPELL_RETURNED
     if tag == "ExileTop" and _their_cards_gone(unit, node):
         return THEIR_TOP
     if tag == "CastFromZone" and _as_though_flash(unit, node):
@@ -314,10 +316,19 @@ def event_name(unit: AbilityUnit, node: object) -> str:
     return tag
 
 
+def _returns_a_spell(node: object) -> bool:
+    """Whether what the return names is a spell (on the stack, CR 112.1) and nothing
+    else: "target spell or nonland permanent" (Press the Enemy) is a leave link's."""
+    target = getattr(node, "target", None)
+    arms = getattr(target, "filters", None) if tag_of(target) == "And" else [target]
+    return any(tag_of(arm) == "StackSpell" for arm in arms or ())
+
+
 #: "Its controller may search their library": the controller of what the line removes.
 _ITS_CONTROLLER = "ParentTargetController"
 _PARENT = "ParentTarget"
 THEIR_SEARCH = "SearchLibrary/theirs"
+SPELL_RETURNED = "Bounce/spell"
 THEIR_TOP = "ExileTop/theirs"
 TAPS_ITSELF = "SetTapState/itself"
 AT_INSTANT_SPEED = "CastFromZone/flash"

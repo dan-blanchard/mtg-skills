@@ -12,8 +12,6 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   (Crimestopper Sprite, Stall for Time): the paid way's.
   Lobelia, Defender of Bag End and The Madcap Jester: an opponent's top cards exiled for you to play: open. Arcum Dagsson: the artifact "that
   player" finds is yours: no enters view. Mind Spiral's tap and stun: the taps' word alone ("the object tapped is not read").
-  Extraction Specialist's arrival counts 4.23 points for a creature that can neither attack nor block while the Specialist lives: a line known to be
-  wrong does not stand (G555, G612), so the arrival is to gain no body there, as the takes read it: `small-families`, before the refit.
 - **A counter put by one trigger and spent by the next (ADR-0070's amendment "which attack a later counter reaches").** The shape is `ChooseCounterAdjustment` on the use's unit (Immard, the Stormcleaver; Guile, Sonic Soldier): the save can happen only every second time, and is read every time, marked HIGH.
 
 - **Boosts still open after `boosts-tail`**: base power and toughness set (0.14% of limited's play), "for each" counts of attackers, Equipment, mana from Treasures, a doubling, shrinks by a graveyard, a first instant or sorcery each turn, keyword Flying on a card with no sized body; the list by play: `impact/boosts-tail/cards.txt`. Love on the Battlefield: one creature's hit a turn at the combat rate times 0.7, not two attackers' hits. "Each of up to X target creatures" reads one, X unread (`boosts._each_of`: Thrive, Elrond, Master of Healing; low).
@@ -294,11 +292,11 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   about 37 cards; a slice of its own (a census with `_at_instant_speed`'s flash arm and
   `CounteringLink.flash` forced off, on limited and Brawl; TS1's placement on the Flash row). Until
   then their Flash rows read the ambush's `NONCREATURE` / `COUNTED_KILL` / `COUNTER_LINK` words.
-- **Ward-only flash creatures are left out of the ambush** (2026-12-18, the review's fault 1). The
-  Unagi of Kyoshi Island and Aboleth Spawn hold only ward (a countering link in the tree, CR
-  702.21a; protection to the counter number) and read `COUNTER_LINK`, though M-F measured the Unagi
-  in MAIN|large. A small slice: `ambush_row` skips a countering link the counter number reads as
-  protection; they then read MAIN|large and MAIN|small.
+- **Found by the review of the small families' first half** (2026-12-22): (1) Vanish into Eternity's creature kills are each the dearer cast (.60 on limited and .39 on Brawl by the arrival's rows at six mana, where the removal number reads a three-mana kill's .725 / .546): the fault is the removal number's own; the raise stays open until it reads the cast by its target. (2) Misfiled under the learned kind `CastFromZone` (none in limited's pool, about .004% of Brawl's play): Repeated Reverberation (a copy), Nahiri's Lithoforming (extra land plays), Arlinn, the Pack's Hope and Cherished Hatchling (other spells as though they had flash). (3) "Copy it, you may cast the copy" carries `CopySpell` AND `CastFromZone` on one line (Arcane Bombardment, .003% of limited's play): one effect learned twice; mend before the refit. (4) A modal flash creature whose one mode counters (Ertai Resurrected, Fangkeeper's Familiar, Wesley Crusher, Subcommander T'Pol) has no ambush reading: its flash serves the other modes too.
+- **The small families' lines still open** (2026-12-22, the amendment "the small families' open lines"): a card found by name
+  (how many copies are left), the bodies that hold a counter in play, Lander tokens and cuts under an opponent's state, plans
+  at their Nth counter, protection from a quality, bounds by a count, Run Away Together. Each reading by play is in the work
+  order `drafts/work-order-small-families.md`, section 5 (outside the repo).
 - **The ambush's life kept overlaps a future one-shot protection or ability one-turn boost number**
   (M-F check change 7: 13 / 30 MAIN card-sets): when either lands, read those cards' parts apart.
   (Slice P3a sizes instants only: no flash creature is in its row; the overlap waits for the

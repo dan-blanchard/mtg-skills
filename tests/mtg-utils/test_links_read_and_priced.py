@@ -50,6 +50,7 @@ def _lines(name: str) -> list[tuple[str, str, str, float]]:
             [
                 ("graveyard theirs", "limits", "benefit", 0.68),
                 ("mill theirs", "limits", "benefit", 2.19),
+                ("CastFromZone", "extra", "benefit", 0.73),
             ],
         ),
     ],
@@ -274,7 +275,7 @@ def test_every_counted_event_kind_has_a_home():
 
 
 #: sha256 of data/learned_lines.json
-TABLE = "0a8b52ba5acebd6e83323060fb55ee0d206f479819ef5cc3fcaee2310debd2e9"
+TABLE = "4a1018e2fb89778ffac552bdca70a07d7bbdd57bd9022c37cd25784bba5d1083"
 
 
 def test_the_table_is_pinned():

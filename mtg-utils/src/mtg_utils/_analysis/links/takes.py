@@ -32,12 +32,13 @@ from mtg_utils._analysis.links.mill import MillLink
 from mtg_utils._analysis.links.taps import _object_facts, _stated_condition
 from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
+    bars_the_fight,
     effect_wrapper_field,
     iter_static_defs,
     iter_typed_nodes,
     list_field,
     memo_on,
-    static_mode_tag,
+    static_modes,
     tag_of,
 )
 from mtg_utils._card_ir.trees import trees_for
@@ -83,11 +84,11 @@ class TakeLink(MillLink):
 
 def _modes(node: object) -> set[str]:
     """The static modes the statics under ``node`` set."""
-    return {static_mode_tag(static) or "" for static in iter_static_defs(node)}
+    return set(static_modes(node))
 
 
 def _barred(modes: set[str]) -> bool:
-    return "CantUntap" in modes or {"CantAttack", "CantBlock"} <= modes
+    return bars_the_fight(modes)
 
 
 def _enchants_a_creature(tree: ConceptTree, unit: AbilityUnit) -> bool:

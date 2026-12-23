@@ -134,13 +134,17 @@ def waits(link: EnterLink, card: dict) -> str:
 
 def way(link: EnterLink, card: dict) -> str:
     """The reading of a quick put's body, ``""`` for none."""
-    if link.creature and not waits(link, card) and link.delivery != "emblem":
+    # a creature that may neither attack nor block is no body of yours, for a turn or
+    # for good
+    put = link.creature and link.fights and link.delivery != "emblem"
+    if put and not waits(link, card):
         if link.lasts and not link.returns_as:
             return UNEARTH if returns_itself(link) else ONE_TURN_PUT
         if link.returns_as == OTHER_FACE and link.graveyard and returns_itself(link):
             return OTHER_FACE if link.delivery == "activated" else ""
-    if link.lasts or link.returns_as or not link.creature:
-        return ANIMATED if link.animated and not link.lasts else ""
+    if link.lasts or link.returns_as or not link.creature or not link.fights:
+        still = link.animated and link.fights and not link.lasts
+        return ANIMATED if still else ""
     # an emblem waits for its ultimate, which nothing counts; a card that begins the
     # game in play is its own body, the body number's
     if link.delivery in ("emblem", "begin_game") or waits(link, card):

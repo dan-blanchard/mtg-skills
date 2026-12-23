@@ -609,7 +609,9 @@ ZERO_ANSWERS = frozenset(
         tr.FIGHTS,
         bi.TOP_BAND,
         bi.REACH,
+        am.CAST_ON_A_SPELL,
         ci.OWN_ARRIVAL_CAST_TURN,
+        ci.OWN_RAISE_TARGET,
         ci.NOT_CHEAPER,
         mu.SWAP,
         mu.NO_NET,
@@ -617,6 +619,8 @@ ZERO_ANSWERS = frozenset(
         NOTHING_ON_THIS_SIDE,
     }
 )
+#: Of them, the readings a quick-pass row chose (SF.1, SF.2): input quick pass.
+QUICK_ZEROS = frozenset({am.CAST_ON_A_SPELL, ci.OWN_RAISE_TARGET})
 ZERO = "A-zero"
 #: THE DOUBLE LISTINGS (the Z design's (e) rows): a family's word for a link whose
 #: unit another family's link reads (a ward or "becomes the target" counter: the
@@ -975,6 +979,11 @@ def _zero_answer(lk: dict) -> bool:
     return lk["state"] == "unsized" and lk["why"] in ZERO_ANSWERS
 
 
+def _zero_input(lk: dict) -> str:
+    """A zero answer's input: a reading a quick-pass row chose is QUICK, else stated."""
+    return QUICK if lk["why"] in QUICK_ZEROS else STATED
+
+
 def _sorted_out(reading: list[dict], rules: Rules) -> list[dict]:
     """``reading`` less the links no class or reason reads (the quick pass's Q0): a
     link listed elsewhere (:data:`LISTED_ELSEWHERE`) beside a link of another family
@@ -1090,7 +1099,7 @@ def _a_class(
         # role) type every effect it has: counted (the Q0 batch)
         fams = ",".join(sorted({lk["family"] for lk in reading}))
         why = min(lk["why"] for lk in reading)
-        return A, f"{ZERO}: {why}", fams, 0.0, STATED
+        return A, f"{ZERO}: {why}", fams, 0.0, _worst(map(_zero_input, reading))
     excused = [lk for lk in reading if _no_value_link(lk, rules)]
     rest = [lk for lk in reading if not _no_value_link(lk, rules)]
     if excused and rest:
@@ -1257,6 +1266,10 @@ def _ambush_keyword(card: dict, face: str, kw: str, rules: Rules) -> Ability | N
     )
     if rules.owner_list and a["word"] == am.NONCREATURE and not creature_back:
         return _learned_line(face, -1, "flash", keyword=kw)
+    if rules.owner_list and a["word"] in ZERO_ANSWERS:
+        sub = f"{ZERO}: {a['word']}"
+        status = _zero_input({"why": a["word"]})
+        return Ability(face, -1, A, sub, sub, AMBUSH, 0.0, status, keyword=kw)
     why = f"{AMBUSH}: {a['word'] or '0'}"
     sub = f"Z its number does not count it: {why}"
     return Ability(face, -1, Z, sub, sub, AMBUSH, 0.0, "", keyword=kw, reasons=(why,))
@@ -1292,6 +1305,8 @@ def _learned_static(u: dict) -> str:
         return ""
     if group == "static:CantBeBlocked" and u["affected"] == "SelfRef":
         return ""  # its own body's
+    if group == "static:GraveyardCastPermission" and u["affected"] == "SelfRef":
+        return f"{group}/self"  # the card itself again, from a graveyard or exile
     if u.get("variant") == TAPPED and {"Creature", "Land"} & set(u.get("types") or ()):
         return ""  # its body's to read; a land's is the mana number's
     if group == "replacement:Choose" and "Saga" not in (u.get("subtypes") or ()):
@@ -1380,6 +1395,8 @@ def _keyword_rule(u: dict, printed: set[str]) -> bool:
     if marked is not None and norm(marked) in KEYWORD_OWN_COUNTERS:
         if eff and set(eff) <= KEYWORD_COUNTERS:
             return True
+        if norm(marked) == norm("Suspend") and eff == ["CastFromZone"]:
+            return "SelfRef" in u["deep"]  # the last counter gone: its own cast
         return u["origin"] == "static" and u["statics"] == ["RemoveType"]
     kinds = [str(c).lower() for c in u.get("counters") or ()]
     return (

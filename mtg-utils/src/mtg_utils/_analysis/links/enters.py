@@ -69,6 +69,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_ACTOR_TAGS,
     SELF_LEAVE_EVENTS,
     ability_cost,
+    bars_the_fight,
     combat_damage_hits_opponent,
     effect_owner_player_scope,
     effect_target_constraints,
@@ -89,6 +90,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     once_with_its_removal,
     puts_under_your_control,
     recursion_card_types,
+    static_modes,
     tag_of,
     triggering_actor_side,
     triggers_once_an_object,
@@ -485,6 +487,11 @@ class EnterLink:
     #: next end step", Sneak Attack), ``""`` otherwise (the sacrifice itself is
     #: a leave link).
     lasts: str = ""
+    #: False where the same ability keeps what it puts from both attacking and blocking,
+    #: or from untapping (Extraction Specialist's "That creature can't attack or block
+    #: for as long as you control ~"), as ``takes.TakeLink.fights`` reads it: such a
+    #: creature arrives, and its body is no attacker or blocker of yours.
+    fights: bool = True
     #: What ends its stay when the card that put it leaves the battlefield ("When
     #: this Aura leaves the battlefield, that creature's controller sacrifices
     #: it" — Animate Dead: ``Sacrifice``), ``""`` otherwise.
@@ -1433,6 +1440,8 @@ def _tree_links(tree: ConceptTree) -> tuple[EnterLink, ...]:
                 link = replace(link, **late)  # noqa: PLW2901
             if link.conditional:
                 words.append(legacy.A_CONDITION)
+            if link.creature and bars_the_fight(static_modes(unit.node)):
+                link = replace(link, fights=False)  # noqa: PLW2901
             repeatable = link.repeatable and not link.spends_itself
             if (once and link.delivery == own) or (
                 repeatable and held - {"it asks an upkeep cost", "it needs crew"}

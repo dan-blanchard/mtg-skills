@@ -53,6 +53,7 @@ from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.body_presence import band, usual
+from mtg_utils._analysis.links.countering import card_countering_links
 from mtg_utils._analysis.links.creature_body import _front_tree, card_body
 from mtg_utils._analysis.links.impact import (
     LIMITED,
@@ -103,7 +104,18 @@ COUNTER_LINK = (
     " row C held the stops; a ward-only card waits for its own slice)"
 )
 STAR_BODY = "a star or X body: M-F measured none"
-WORDS: tuple[str, ...] = (NONCREATURE, COUNTED_KILL, COUNTER_LINK, STAR_BODY)
+#: A ZERO ANSWER (``ability_classes.ZERO_ANSWERS``: 0 is the number's own answer).
+#: A creature whose own arrival or cast counters a spell is cast when that spell is, and
+#: not as a blocker: its stops are the countering family's. LOW: a spell cast inside a
+#: combat, and a body cast for the block with no spell to stop.
+CAST_ON_A_SPELL = "cast on what it counters: it ambushes nothing more"
+WORDS: tuple[str, ...] = (
+    NONCREATURE,
+    COUNTED_KILL,
+    COUNTER_LINK,
+    STAR_BODY,
+    CAST_ON_A_SPELL,
+)
 KEPT_IN_ERROR = (
     "your creatures kept: inside the control's error (about +-0.05 an arrival, M-F's"
     " ruling on KA4): not read"
@@ -116,7 +128,12 @@ AS_PLAYED = "as played, less matched quiet turns: the user chose the moment (M-F
 POOLED = "its band's cell is thin: the pooled row's events, the band's own share (M-F)"
 
 _FLASH = "flash"
+#: How a counter comes with the creature's own cast (a ward's is its keyword).
+_OWN_CAST = frozenset({"triggered:enters", "triggered:cast_spell"})
 _MAIN = "MAIN"
+#: A countering link that is the protection family's (CR 702.21a): it stops an answer to
+#: the body, never a spell the body is cast on.
+_WARD = "Ward"
 _POOLED_ROW = "MAIN|ALL"
 _SHARE = "share"
 _SHARE_NOLINK = "share_nolink"
@@ -125,7 +142,6 @@ _LIFE = "life_kept"
 _THEIRS = "theirs"
 _LEAVE = "leave"
 _LIFE_FAMILY = "life"
-_COUNTERING = "countering"
 _INFO_ROWS = "info"
 _KILL_ROW = "K|ALL"
 _KILL_QUICK = "B10.1"
@@ -201,6 +217,12 @@ def _kill_counted(card: dict) -> bool:
     )
 
 
+def _counters(card: dict, face: str) -> bool:
+    """Whether the face holds a countering link that is no ward (:data:`_WARD`)."""
+    links = card_countering_links(card)
+    return any(link.verb != _WARD for link in links if link.card == face)
+
+
 def ambush_row(card: dict) -> tuple[str, str, frozenset[str]]:
     """(the inputs row the card reads, ``""`` with the word where it reads none,
     the other families with a link on its face): M-F's population rules."""
@@ -212,7 +234,7 @@ def ambush_row(card: dict) -> tuple[str, str, frozenset[str]]:
     if _kill_counted(card):
         return "", COUNTED_KILL, frozenset()
     others = other_families(card, frozenset({face}))
-    if _COUNTERING in others:
+    if _counters(card, face):
         return "", COUNTER_LINK, others
     if body.power is None or body.toughness is None:
         return "", STAR_BODY, others
@@ -258,16 +280,12 @@ def _counted_kill(card: dict, board: Board, face: str) -> Ambush | None:
     row K, the run's INFO row, never re-derived): the life it keeps you, row K's own
     per-seen-copy figure (the MAIN rows' formula, over its ids with no life link).
     Its kills stay 0 with the word (never counted twice), your creatures kept inside
-    the control's error. ``None`` where MAIN's other rules leave the card out, or life
-    is its own number's."""
+    the control's error. A card with a life number of its own reads it too (Rooftop
+    Assassin's lifelink, Orcish Bowmasters' damage): the run left such cards out for
+    its count alone, a life total that mixes the two, and the life a block keeps is no
+    part of theirs. ``None`` for a countering link or a star body."""
     body = card_body(card)
-    others = other_families(card, frozenset({face}))
-    if (
-        _COUNTERING in others
-        or _LIFE_FAMILY in others
-        or body.power is None
-        or body.toughness is None
-    ):
+    if _counters(card, face) or body.power is None or body.toughness is None:
         return None
     row = ambush_inputs()[_INFO_ROWS][_KILL_ROW]
     life = row["per_seen"][_LIFE]
@@ -283,6 +301,17 @@ def _counted_kill(card: dict, board: Board, face: str) -> Ambush | None:
     )
 
 
+def _zero_word(card: dict, face: str, word: str) -> str:
+    """``word``, or the zero answer that takes its place: a counter its own cast or
+    arrival brings."""
+    if word not in (COUNTED_KILL, COUNTER_LINK):
+        return word
+    own = [link for link in card_countering_links(card) if link.card == face]
+    if any(link.delivery in _OWN_CAST and link.option is None for link in own):
+        return CAST_ON_A_SPELL
+    return word
+
+
 def ambush(card: dict, board: Board) -> Ambush:
     """``card``'s ambush number on ``board`` (:class:`Ambush`): 0 with its word
     where M-F's population leaves it out; ``Ambush("")`` for a card printing no
@@ -293,7 +322,7 @@ def ambush(card: dict, board: Board) -> Ambush:
     row, word, others = ambush_row(card)
     if not row:
         counted = _counted_kill(card, board, face) if word == COUNTED_KILL else None
-        return counted or Ambush(face, word=word)
+        return counted or Ambush(face, word=_zero_word(card, face, word))
     kills, pooled = _per_seen(row, _KILLS, _SHARE)
     words = [KEPT_IN_ERROR]
     if _LIFE_FAMILY in others:

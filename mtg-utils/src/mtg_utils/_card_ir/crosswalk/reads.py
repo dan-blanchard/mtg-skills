@@ -17,7 +17,7 @@ three classes are inert strings under ``from __future__ import annotations``
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from dataclasses import fields
 from functools import cache, partial
 from types import MappingProxyType
@@ -13455,6 +13455,17 @@ _OPPONENT_SIDE_TAGS: frozenset[str] = (
 _CHOSEN_SIDE_TAGS: frozenset[str] = frozenset(
     {"TargetPlayer", "SourceChosenPlayer"}
 ) | {tag for tag, side in _CHOOSER_ACTORS.items() if side == CHOSEN_PLAYER_SCOPE}
+
+
+def static_modes(node: object) -> frozenset[str]:
+    """The static modes the statics under ``node`` set."""
+    return frozenset(static_mode_tag(static) or "" for static in iter_static_defs(node))
+
+
+def bars_the_fight(modes: Collection[str]) -> bool:
+    """Whether static ``modes`` keep a creature from both attacking and blocking, or
+    from untapping (CR 508.1c, 509.1b, 502.3)."""
+    return "CantUntap" in modes or {"CantAttack", "CantBlock"} <= set(modes)
 
 
 def controller_side(tag: str | None) -> ControllerSide | None:

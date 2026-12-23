@@ -194,9 +194,9 @@ def test_a_mana_ability_with_no_net_mana_says_so():
 
 
 def test_an_ambush_whose_kill_another_number_counts_is_not_a_zero_answer():
-    """G281.1: M-F's row K keeps a life-kept part no number reads: Z with its word."""
+    """G281.1: M-F's row K keeps a life-kept part of its own: read, as a quick pass."""
     (got,) = _keyword("Orcish Bowmasters", "Flash")
-    assert got.cls == cv.Z
+    assert (got.cls, got.input) == (cv.A, "quick pass")
     assert not got.sub.startswith(ac.ZERO)
 
 

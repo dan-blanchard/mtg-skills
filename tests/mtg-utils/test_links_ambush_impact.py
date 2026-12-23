@@ -227,10 +227,9 @@ def test_an_enters_trigger_another_number_counts_stays_beside():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Tishana's Tidebinder", am.COUNTER_LINK),
-        ("Transcendent Dragon", am.COUNTER_LINK),
-        ("Orcish Bowmasters", am.COUNTED_KILL),
-        ("Horned Loch-Whale // Lagoon Breach", am.COUNTED_KILL),
+        ("Tishana's Tidebinder", am.CAST_ON_A_SPELL),
+        ("Transcendent Dragon", am.CAST_ON_A_SPELL),
+        ("Ertai Resurrected", am.COUNTED_KILL),  # its counter is one mode of two
         ("Mithril Coat", am.NONCREATURE),
         ("The Wandering Emperor", am.NONCREATURE),
         ("Dog Umbra", am.NONCREATURE),
@@ -288,12 +287,11 @@ def test_a_flash_row_on_a_card_that_is_no_creature_is_learned():
 
 def test_a_flash_row_whose_kill_another_number_counts_is_a_quick_reading():
     """Row K's life kept is a number (quick pass); the kill stays another number's.
-    A card with a life link of its own (Orcish Bowmasters' damage) reads none."""
+    A card with a life link of its own (Orcish Bowmasters' damage) reads it too."""
     (row,) = _flash_rows("Brazen Borrower // Petty Theft")
     assert (row.cls, row.families, row.input) == (ac.A, ac.AMBUSH, "quick pass")
     (row,) = _flash_rows("Orcish Bowmasters")
-    assert row.cls == ac.Z
-    assert row.reasons == (f"{ac.AMBUSH}: {am.COUNTED_KILL}",)
+    assert (row.cls, row.families, row.input) == (ac.A, ac.AMBUSH, "quick pass")
 
 
 def test_the_census_rules_keep_their_own_reading_of_flash():

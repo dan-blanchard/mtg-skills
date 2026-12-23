@@ -1000,7 +1000,7 @@ def _sized(
         # theirs: the same one-shot on one opponent's own graveyard (B2.6)
         theirs = _over_a_game(read(_ONE), rows, board, timed=timed)[0] if each else 0.0
     cards, points = cards * share, points * share
-    if link.lasts:
+    if link.lasts or not link.fights:
         points = 0.0
     # a sized link can be a creature (:func:`link_word`): its noncreature
     # parts stay 0 until a noncreature supply is measured

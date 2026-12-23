@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.links.effect_events import (
     GENERIC,
+    SPELL_RETURNED,
     THEIR_SEARCH,
     event_name,
     own_changes,
@@ -86,6 +87,8 @@ def _name(unit: AbilityUnit, node: object) -> str:
         if kind in ("stun", "shield"):
             return f"PutCounter/{kind}"
         return "PutCounter/own" if target == _SELF else "PutCounter/other"
+    if tag == "Bounce" and event_name(unit, node) == SPELL_RETURNED:
+        return SPELL_RETURNED
     if tag == "Sacrifice" and target in (_SELF, _HANDED_BY):
         return f"{tag}/self"  # what the line spends of its own card
     if tag == "RevealHand" and target == "Controller":

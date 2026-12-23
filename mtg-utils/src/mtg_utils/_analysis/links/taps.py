@@ -82,6 +82,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     skipped_step,
     static_mode_tag,
     tag_of,
+    trigger_turn_constraint,
 )
 from mtg_utils._card_ir.trees import trees_for
 
@@ -303,11 +304,16 @@ def _side(
     ``""``; no controller at all is either side's one permanent or each side's
     group."""
     tags = [filter_controller(arm, unit) for arm in arms]
+    one = any(t in _ONE_PLAYER for t in tags)
+    if trigger_turn_constraint(unit.node) == "OnlyDuringOpponentsTurn":
+        # "that player" of "each opponent's upkeep" is an opponent, that one alone
+        one = one or "ScopedPlayer" in tags
+        tags = ["Opponent" if t == "ScopedPlayer" else t for t in tags]
     if all(t is None for t in tags):
         return ("each" if group else "either"), False
     sides = {_SIDES.get(controller_side(t)) if t else None for t in tags}
     side = next(iter(sides)) if len(sides) == 1 else None
-    return side or "", any(t in _ONE_PLAYER for t in tags)
+    return side or "", one
 
 
 def _object_facts(
