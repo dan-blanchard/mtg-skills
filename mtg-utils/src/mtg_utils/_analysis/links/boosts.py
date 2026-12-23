@@ -1671,6 +1671,20 @@ def _one_a_card(unit: AbilityUnit, count: object) -> bool:
     )
 
 
+def _entering_counters(node: object) -> object | None:
+    """The counters the creature spell just cast enters with ("that creature enters
+    with an additional +1/+1 counter on it" — Summon: Fenrir, Torgal, A Fine Hound), or
+    ``None``: a replacement put on that one object as it moves to the battlefield."""
+    replaced = getattr(node, "replacement", None)
+    put = getattr(getattr(replaced, "execute", None), "effect", None)
+    entering = (
+        tag_of(node) == "AddTargetReplacement"
+        and tag_of(getattr(replaced, "valid_card", None)) == "SpecificObject"
+        and getattr(replaced, "destination_zone", None) == "Battlefield"
+    )
+    return put if entering and tag_of(put) == "PutCounter" else None
+
+
 def _placement_link(
     tree: ConceptTree,
     unit: AbilityUnit,
@@ -1681,7 +1695,9 @@ def _placement_link(
 ) -> None:
     node = c.node
     tag = tag_of(node) or ""
-    kind = counter_kind(node)
+    entering = _entering_counters(node)
+    put = node if entering is None else entering
+    kind = counter_kind(put)
 
     def leave(reason: str) -> None:
         gone.append(LeftOut(base.card, base.unit, tag, reason))
@@ -1703,7 +1719,7 @@ def _placement_link(
             leave(TOKEN_COUNTERS)
             return
         made = (*size, many)
-    recipient = _recipient(unit, c)
+    recipient = _recipient(unit, c) if entering is None else "yours"
     if not (power > 0 or toughness > 0 or keyword):
         if power < 0 or toughness < 0:
             if recipient != "opponents":
@@ -1717,16 +1733,16 @@ def _placement_link(
             return
             # a counter its own static turns into P/T (Rose Tyler): a body change
             # through that static, read as the counter it is
-    count, how = _quantity(getattr(node, "count", MISSING))
+    count, how = _quantity(getattr(put, "count", MISSING))
     counts = ""
     times = 0
     if how == "counted":
-        counts, times = _boost_count(getattr(node, "count", MISSING))
+        counts, times = _boost_count(getattr(put, "count", MISSING))
         counts = _taken_from(unit, counts)
-        if _one_a_card(unit, getattr(node, "count", MISSING)):
+        if _one_a_card(unit, getattr(put, "count", MISSING)):
             count, how, counts, times = 1, "fixed", "", 0
     enters = unit.origin == "replacement"
-    obj = _object(unit, node)
+    obj = _object(unit, node) if entering is None else None
     if enters and recipient != "self":
         # "each other creature you control enters with an additional +1/+1
         # counter" (Metallic Mimic): each entering creature the replacement watches
@@ -2714,6 +2730,8 @@ def _unit_links(
                 out.append(_parked_link(base, c))
             elif tag in _PLACEMENTS:
                 _placement_link(tree, unit, c, base, out, gone)
+        elif _entering_counters(c.node) is not None:
+            _placement_link(tree, unit, c, base, out, gone)
         elif c.concept == "pump" and tag in _PUMPS | {"ApplyPerpetual"}:
             if c.recovered_by:
                 out.append(_parked_link(base, c))

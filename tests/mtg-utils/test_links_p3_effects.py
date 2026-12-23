@@ -13,6 +13,7 @@ from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import lock_impact as lki
 from mtg_utils._analysis.links import made_body_impact as mb
+from mtg_utils._analysis.links import opened
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.effect_events import card_effect_event_links
@@ -84,8 +85,8 @@ def _figure(card: dict, family: str, part: str) -> float:
         ("Improvised Arsenal", "effect_events", "CopyTokenOf/self: yours", 0.25, 0.31),
         # .83 creatures a turn over 1.94 turns, one of a kind at .7, a counter 2.4
         ("Torgal, A Fine Hound", "boost", "yours", 2.1, 2.8),
-        # .9 creatures after it x two counters, a small body made a medium one
-        ("Wildgrowth Archaic", "boost", "yours", 3.6, 4.6),
+        # .9 creatures after it x the 1.9 colours each is paid with, 2.1 a counter
+        ("Wildgrowth Archaic", "boost", "yours", 3.2, 4.0),
         # its three triggers of 1.94 turns out, attacking .42 of them
         ("Azure Beastbinder", "effect_events", ROUND, 0.73, 0.90),
         # .594 x .95: one of three cards cast free, one card of a hand gone
@@ -187,13 +188,18 @@ def test_a_saga_s_counters_that_are_fuel_are_a_step() -> None:
 @pytest.mark.parametrize(
     "name",
     [
+        # "become equal to Galion's power and toughness": his own size, not read yet
         "Galion, Elvenking's Butler",
+        # "X/X", X the mana paid
         "Katara, Water Tribe's Hope",
+        # her power with the X counters just put
         "Sita Varma, Masked Racer",
     ],
 )
-def test_a_base_size_said_as_a_number_is_on_the_link(name: str) -> None:
-    assert (4, 4) in [lk.base_set for lk in card_boost_links(test_card(name))]
+def test_a_base_size_counted_is_no_size_on_the_link(name: str) -> None:
+    assert not any(lk.base_set for lk in card_boost_links(test_card(name)))
+    words = {line.word for line in opened.open_lines(test_card(name)).values()}
+    assert opened.COUNTED_BASE in words
 
 
 def test_an_enduring_story_is_counted() -> None:

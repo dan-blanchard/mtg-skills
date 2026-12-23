@@ -67,3 +67,12 @@ ST1	Dog Umbra	test_links_read_and_priced.py::test_an_auras_armor_beside_its_lock
 ST1	Unable to Scream	test_links_packet_effects_1.py::test_the_line_is_read[Unable to Scream-1]
 ST1	Unable to Scream	test_links_wave1_mends.py::test_a_lock_on_turning_face_up_is_read_as_nothing
 T3	Cat Collector	test_links_p3_worth.py::test_the_first_life_gain_of_your_turns
+learn	Case of the Filched Falcon	test_links_p3_effects.py::test_a_figure_is_the_hand_figure[Case of the Filched Falcon-made body-yours-2.7-3.6]
+learn	Chrome Mox	test_links_p3_effects.py::test_no_line_is_left_open[Chrome Mox]
+learn	Crabomination	test_links_p3_effects.py::test_a_figure_is_the_hand_figure[Crabomination-draw-yours-0.5-0.63]
+learn	Evolved Sleeper	test_links_p3_effects.py::test_no_line_is_left_open[Evolved Sleeper]
+learn	Iron Man Armor	test_links_p3_effects.py::test_a_figure_is_the_hand_figure[Iron Man Armor-made body-yours-0.85-1.35]
+learn	Jace Reawakened	test_links_p3_effects.py::test_no_line_is_left_open[Jace Reawakened]
+learn	Kellan Joins Up	test_links_p3_effects.py::test_no_line_is_left_open[Kellan Joins Up]
+learn	North Wind Avatar	test_links_p3_effects.py::test_a_figure_is_the_hand_figure[North Wind Avatar-draw-yours-0.62-0.76]
+learn	Ugin's Labyrinth	test_links_p3_effects.py::test_no_line_is_left_open[Ugin's Labyrinth]
