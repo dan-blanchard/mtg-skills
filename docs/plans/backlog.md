@@ -1202,7 +1202,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   - the untyped "under its owner's control" (Open the Vaults, Abduction, Gift of
     Immortality): phase's own form exists (`enters_under` `ParentTargetOwner`), but a
     `misparsed_shapes` row writing it would move the recursion lanes (a scored slice);
-  - ten parse gaps (Necromancy, Can't Stay Away, Custodi Soulcaller, Legion's Chant,
+  - eight parse gaps (Necromancy, Legion's Chant,
     Perennial Gravewarden, Nether Shadow, Patriarch's Bidding, Necromantic Selection,
     Krovikan Vampire, Revival Experiment);
   - Gemstone Caverns: a land-only put, the mana family's;
@@ -1530,12 +1530,10 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   sample of 20 cards, each false before the round too): abilities a static grants
   (Bladeback Sliver, Sorcerer's Wand, Cautery Sliver: `targets_a_player` walks the static's
   unit, which holds no instructions), clauses phase parks (Flame Wave, Lavalanche, Do or
-  Die: the recovered links carry no `targets_player`), and Braids's Frightful Return's
-  chapter III (phase drops "target opponent"). The crimes page (ADR-0070's amendment "the
+  Die: the recovered links carry no `targets_player`). The crimes page (ADR-0070's amendment "the
   crimes page reads targeting, by the rule") holds the Slivers, Sorcerer's Wand and Flame
-  Wave by their `targeted` planeswalker-damage link, and Lavalanche, Do or Die, Braids's
-  Frightful Return and Rakdos, Patron of Chaos by ledger rows (`crime_target_opponent_dropped`,
-  `crime_parked_target_removal_unread`); the fact itself is still missing on them, and
+  Wave by their `targeted` planeswalker-damage link, and Lavalanche, Do or Die and
+  Rakdos, Patron of Chaos by a ledger row (`crime_parked_target_removal_unread`); the fact itself is still missing on them, and
   Comet stays on the page by its misread `targets_player`.
 - **Divine Reckoning's `keep_n_wrath|each|` comes from a bridge row's oracle match** (fix
   round 1's verification), not from structure, since the slice's row wrote the card in
@@ -2897,8 +2895,8 @@ labels: the link gaps the census found", 2026-12-13; census
   amendment "before the ramp lanes become labels: the parked mana and land clauses"; the
   census, scripts and outputs in `~/mtg/tuner-work/cause-graph/impact/ramp-parked-clauses/`).
   Nothing reads the mana links yet. Built (fix round 1: in the tree): a parked add phase types
-  elsewhere written as phase's `Mana` (`misparsed_shapes._parked_typed_adds`: Victory Chimes,
-  Desert Cenote), every other parked add and parked mana token marked by the recovery stage
+  elsewhere written as phase's `Mana` (`misparsed_shapes._parked_typed_adds`: Desert Cenote;
+  Victory Chimes too until phase v0.148.0 typed its own), every other parked add and parked mana token marked by the recovery stage
   (`ConceptNode.parked_mana` / `parked_tokens`, `recovery.mark_parked_adds`), 22 legal cards. LEFT, each with both readings or the stop in the amendment:
   the parked land puts (Averna, the Chaos Bloom; Gate to the Aether; Travel Through
   Caradhras: each a typed put or search every lane would read, a scored slice); Smoke Spirits'
@@ -6064,9 +6062,6 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   comma-joined list were ours, read since the backlog reads block of
   2026-11-27. The twenty "can't be the target of [some] spells" statics
   that park as `mode: {Other: text}` are read now: the v0.133.0 reads block.)
-- **Phase now leaves "When you attack enchanted opponent" an `Unknown` trigger
-  mode**: Tenuous Truce lost `attack_matters` (upstream draft 30; no read can
-  recover it without matching phase's text).
 - **Thought Dissector's `cheat_into_play|Artifact` waits on phase** (upstream
   draft 34): its reveal parks as `compound_reveal_until`, and the `dig_until`
   recovery token reads only "your library".
@@ -6231,7 +6226,7 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   Shadow of Doubt, Pale Moon, Cephalid Shrine, Hallowed Moonlight, Mistcaller,
   Juxtapose, Cultural Exchange, Legerdemain, Desolation,
   Cleanse, Crusade, Artificial Evolution, Tomik; Champion of Stray Souls'
-  graveyard zone; Sinister Gnarlbark's blight; Become Brutes' Role; Gemcutter
+  graveyard zone; Become Brutes' Role; Gemcutter
   Buccaneer's Equipment subtype; Krydle's mill; One Ring to Rule Them All's mill
   reach; where-X scry / surveil (Desmond Miles); Platinum Angel Avatar's "If you
   control an artifact, a creature, an enchantment, and a land" condition (a
@@ -6242,8 +6237,7 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   Invocation's copy, Mortarion, fourteen damage clauses left Unimplemented
   (Power Surge, Urborg Stalker …), Curse of the Pierced Heart's controller,
   Masako, Lander / Map token abilities, Collision Course's AnyOf, the optional
-  wheel's draw scope (Snort — a canary), Can't Stay Away, Custodi
-  Soulcaller, Lich-Knights' Conquest, Balthor, Omen Machine, Blightwing Bandit,
+  wheel's draw scope (Snort — a canary), Lich-Knights' Conquest, Balthor, Omen Machine, Blightwing Bandit,
   Abduction's ChangeController, "as though it had flash" dropped (Rootwater
   Shaman, Arlinn), Radagast, Aluren, Jin Sakai, Nether Void's unless-pay, Mana
   Breach's controller, Dimir Keyrune, Hive of the Eye Tyrant, Corpse Cobble,
@@ -6263,12 +6257,12 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   2026-11-25), and `misparsed_shapes` rewrote the ten pumps among them, which
   are residues no more); energy residues (`gain_energy` / `energy_payment`
   tokens: Overclocked Electromancer, Robobrain War Mind, The Motherlode,
-  Reiterating Bolt, Salvation Colossus, Izzet Generatorium's condition);
+  Salvation Colossus);
   foretell residues (Ethereal Valkyrie, Karfell Harbinger, Ranar); Osteomancer
   Adept's forage cost (a ledger row); Jetmir's Fixer (a lane arm over the
   recovered counter); the nine "all damage dealt to X is dealt to Y instead"
   replacements (`damage_redirect` token, Treacherous Link and Megatron kept
-  out as opponent-side); Prairie Dog and Zabaz (`counter_bonus` token);
+  out as opponent-side); Prairie Dog (`counter_bonus` token);
   Death's Approach and kin (`debuff` static token — the Sewer Plague ledger row
   retired by it); Attempted Murder; Ian the Reckless and Volcano Hellion ("to
   you and …" burn); Stunning Shot and three more fresh tap targets; ledger rows
@@ -6872,12 +6866,10 @@ from Open)**
   `combat_trigger_boost`.
 - **Three `misparsed_shapes` rows keep checking phase's ability text** (Dan,
   2026-11-09; the third 2026-11-25): Unwanted Remake's "Its controller manifests
-  dread", Mirko's "power less than ~'s", and the flattened boon (Flaming Fist
-  Duskguard, Valiant Farewell; Dark Salvation is the look-alike). Each fixes a
+  dread" and Mirko's "power less than ~'s". Each fixes a
   typed node, there is no parked clause for the recovery grammar, and the text
   only tells the misread from look-alikes (each row's docstring has the census).
-  If one is redone, parse the description with `clause_grammar` as
-  `subtype_keyword_grant` reads Umbra Mystic.
+  If one is redone, parse the description with `clause_grammar`.
 - **Investigator's Journal's LOW `proliferate_matters` is no false positive**
   (2026-10-31): its suspect counters are counters (CR 122.1, not the suspected
   designation of CR 701.60a), proliferate adds one of each kind already there
@@ -7837,7 +7829,7 @@ from Open)**
   `own_moment`, `reads.unit_repeats`, `mana`, `job_quality.ramp`, `_tuner.metrics`) still take
   "When this creature enters from a graveyard" (5 cards) or "from your hand" (1) as set off by
   the cast: to measure. (f) The slice's quality review (no behaviour): `_PLAIN_BODY` and the
-  escape trigger's fields repeat `_sub_body` / `_creature_spell_boon`'s dicts; the
+  escape trigger's fields repeat `_sub_body`'s dicts; the
   "AttachedTo on an Equipment" test is written four times in `deaths`; the literal "a
   condition" beside `legacy.A_CONDITION` there; the parked-ability drop repeats the `grants`
   block in `correct_misparsed_shapes`.
@@ -8169,7 +8161,8 @@ from Open)**
   - Fractal Tender: its counters are read on 0.49 tokens (one use, held back) where the token count says 1.13 are made: the
     counters LOW by about 2.3 times.
 - From the same slice: phase drops the number of "up to two" cards taken from the milled ones (Silvan Rally, Rickety Gazebo,
-  Smuggler's Surprise: one read) and Rosheen's "with {X} in its mana cost" (any card read); the
+  Smuggler's Surprise: one read); Rosheen's card "with {X} in its mana cost" is typed since phase v0.148.0 and
+  reads nothing, no count holding how often one is milled; the
   life, counters or token of an "if you can't / if you don't" beside a take read the one condition value, not the rest of that chance (cards drawn there read the rest since `cards-later`) (Patient Naturalist).
 - A face phase has no record for (every aftermath second half; 12 in the played pool) is unread with no word; only Consign //
   Oblivion has one. A card-level word by that shape would open the other 11.

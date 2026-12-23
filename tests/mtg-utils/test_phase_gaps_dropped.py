@@ -3,8 +3,7 @@
 missed, and four repo-side reads.
 
 Each gap is pinned on the real card (``mtg_utils.testkit``). A phase workaround
-retires itself: the four new ledger rows (``explore_payoff_trigger_unknown_mode``,
-``foretell_payoff_trigger_unknown_mode``, ``reflexive_food_trigger_dropped``,
+retires itself: the ledger rows (``reflexive_food_trigger_dropped``,
 ``modal_venture_dropped``) through ``test_bridge_ledger``'s convergence check, the
 superfriends parked-text veto and the missing aftermath faces through the
 ``retirement_canary`` tests below.
