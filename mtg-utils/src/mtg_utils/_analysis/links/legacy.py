@@ -843,6 +843,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     present,
     punisher_choice,
     tag_of,
+    trigger_def_event,
     trigger_watched,
     unit_repeats,
 )
@@ -1940,6 +1941,28 @@ def draw_facts(d: DrawRead, *, share: tm.Share | None = None) -> dict[str, Any]:
         if dep.sets is not UNSET:
             facts.update(dict.fromkeys(dep.facts, dep.sets))
     return facts
+
+
+def is_its_own_arrival(trigger: object) -> bool:
+    """Whether an ability a made token has goes off as that token enters ("When this
+    token enters, it deals 1 damage to any target"): once a token made, with the
+    ability that makes it."""
+    return (
+        isinstance(trigger, TypedMirrorNode)
+        and trigger_def_event(trigger) == "enters"
+        and tag_of(getattr(trigger, "valid_card", None)) == "SelfRef"
+    )
+
+
+def chosen_at_random(tree: ConceptTree, token: object) -> tuple[Branch, ...]:
+    """The mode chosen at random that makes ``token``, for what the token's own
+    ability does: "choose one at random. Create a (...) creature token with those
+    characteristics. (...) 1/2 Human Rogue with (...) 'When this token enters, it
+    deals 1 damage to any target.'" (Outlaws' Merriment: one upkeep in three)."""
+    found = tm.site(tree, token) if token is not None else None
+    if found is None:
+        return ()
+    return tuple(b for b in branches(found) if b.kind == "random")
 
 
 def branches(s: tm.Site) -> tuple[Branch, ...]:

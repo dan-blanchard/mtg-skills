@@ -2242,6 +2242,10 @@ def _link(
         if unit is not None and tag_of(target) in _IT:
             target = named_object(unit, node) or target
             told = True
+    elif tag == "EachSourceDealsDamage" and tag_of(recipient) == "Itself":
+        # "Each creature deals damage to itself equal to its power" (Solar Blaze): a
+        # sweep of the sources
+        target = getattr(node, "sources", None)
     elif tag == "EachDealsDamageEqualToPower":
         # "Up to two target creatures you control each deal damage equal to their power
         # to target creature" (Allies at Last): the targets it counts are the sources
@@ -5414,11 +5418,13 @@ def _granted_links(
     repeatable: bool | None = None,
     trigger: object = None,
     share: terms.Share | None = None,
+    made_by: str = "",
 ) -> Iterator[DeathLink]:
     """The links of an ability granted to ``holder`` (the filter it is granted
     to, or the node of the token that has it): each of its effects and its
     cost. It repeats as :func:`_granted_repeats` says, unless ``repeatable``
-    says."""
+    says. ``made_by`` is the delivery of the ability that makes the token, for the
+    token's trigger on its own arrival: it goes off as the token is made."""
     again = (
         _granted_repeats(kind, trigger, holder) if repeatable is None else repeatable
     )
@@ -5430,7 +5436,7 @@ def _granted_links(
         # "Equipped creature has '{W}, {T}, Sacrifice Citizen's Crowbar: ...'": the card
         # that hands the ability out goes with its first use
         again = False
-    how = f"granted:{kind.lower()}"
+    how = made_by or f"granted:{kind.lower()}"
     mana = (
         ability_mana(getattr(definition, "cost", None)) if kind == "Activated" else None
     )
@@ -5604,8 +5610,10 @@ def _conferred_links(
                     share=share,
                 ),
             )
+        made = legacy.chosen_at_random(tree, node) if token else ()
         for definition, kind, trigger in _grants(list_field(sdef, "modifications")):
-            yield from _granted_links(
+            arrives = token and legacy.is_its_own_arrival(trigger)
+            for link in _granted_links(
                 tree,
                 definition,
                 kind,
@@ -5613,10 +5621,12 @@ def _conferred_links(
                 leaves=leaves,
                 # a token's own ability goes off again as a granted one does
                 repeatable=repeatable
-                or (token and _granted_repeats(kind, trigger, node)),
+                or (token and not arrives and _granted_repeats(kind, trigger, node)),
+                made_by=delivery if arrives else "",
                 trigger=trigger,
                 share=share,
-            )
+            ):
+                yield replace(link, branch=made + link.branch) if made else link
 
 
 def _sets_toughness_to_nothing(sdef: object) -> bool:

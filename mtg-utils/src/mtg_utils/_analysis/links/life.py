@@ -1478,6 +1478,8 @@ class Granted:
     #: It goes off as the token just made that has it leaves
     #: (``reads.is_made_tokens_end``).
     own_death: bool = False
+    #: The instruction that makes the token that has it, else ``None``.
+    token: object = None
 
 
 def granted_roots(tree: ConceptTree, unit: AbilityUnit) -> Iterator[Granted]:
@@ -1520,14 +1522,19 @@ def granted_roots(tree: ConceptTree, unit: AbilityUnit) -> Iterator[Granted]:
                 delivery = f"granted:{'token' if kind == 'token' else own}"
             if not isinstance(root, TypedMirrorNode):
                 continue
+            way = _Way(delivery, repeatable=True, ability=ability)
+            if kind == "token" and legacy.is_its_own_arrival(body):
+                # "When this token enters, ...": as often as the token is made
+                way = _unit_way(tree, unit)
             yield Granted(
                 root,
-                _Way(delivery, repeatable=True, ability=ability),
+                way,
                 holder,
                 ability,
                 len(seen),
                 body if body_kind == "trigger" else None,
                 is_made_tokens_end(body, given_to),
+                given_to if kind == "token" else None,
             )
 
 
@@ -1557,6 +1564,7 @@ def _granted_links(
         read = _Read(tree, unit, granted.root, granted.way, mode, holder)
         cost = ability_cost(getattr(ability, "cost", None)) if ability else None
         paid = _pays_life(getattr(ability, "cost", None)) if ability else None
+        made = legacy.chosen_at_random(tree, granted.token)
         if paid is not None:
             # a handed-out ability's own cost of life ("All Slivers have
             # 'Pay 2 life: …'"), paid by the holder's controller
@@ -1572,6 +1580,7 @@ def _granted_links(
                 tap=cost.tap if cost is not None else False,
                 spends_itself=cost.spends_itself if cost is not None else False,
                 own_death=granted.own_death or link.own_death,
+                branch=made + link.branch,
             )
 
 

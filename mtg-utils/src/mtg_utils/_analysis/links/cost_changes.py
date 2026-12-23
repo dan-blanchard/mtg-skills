@@ -1423,7 +1423,7 @@ def _unit_links(tree: ConceptTree, unit: AbilityUnit) -> list[CostLink]:
                     what="spells",
                     whose="yours",
                     direction="reduce",
-                    amount=amount if isinstance(amount, int) else None,
+                    amount=fixed_count(amount),
                     narrowed=narrowed,
                     types=types,
                     lasts="next_spell",
@@ -1619,13 +1619,29 @@ def _other_cost_link(card: dict, record: dict, key: str, data: object) -> CostLi
 _SACRIFICED: frozenset[str] = frozenset({"Offering", "Emerge"})
 
 
+def _kind_word(word: str | dict) -> str:
+    """One type or subtype of a phase record's filter."""
+    return word if isinstance(word, str) else str(next(iter(word.values())))
+
+
+#: The creature types of an outlaw (CR 700.12).
+OUTLAWS: frozenset[str] = frozenset(
+    {"Assassin", "Mercenary", "Pirate", "Rogue", "Warlock"}
+)
+
+
 def _record_kinds(data: dict) -> str:
-    """A phase record's keyword filter's card types and subtypes, joined."""
-    words = [
-        w if isinstance(w, str) else str(next(iter(w.values())))
-        for w in data.get("type_filters") or ()
-        if isinstance(w, str | dict) and w
-    ]
+    """A phase record's keyword filter's card types and subtypes, joined; an outlaw
+    as the one kind it is, though phase lists its five types (CR 700.12: "an
+    object that has the Assassin, Mercenary, Pirate, Rogue, and/or Warlock creature
+    types"), any other list of kinds by its members."""
+    words = []
+    for word in data.get("type_filters") or ():
+        if isinstance(word, dict) and isinstance(word.get("AnyOf"), list):
+            some = {_kind_word(w) for w in word["AnyOf"]}
+            words.append("Outlaw" if some == OUTLAWS else "|".join(sorted(some)))
+        elif isinstance(word, str | dict) and word:
+            words.append(_kind_word(word))
     return "+".join(words) or "any"
 
 

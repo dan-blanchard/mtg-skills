@@ -224,6 +224,7 @@ def _awake(
             keywords.add(normalised_keyword_name(str(getattr(word, "key", word))))
         elif tag not in (
             "AddType",
+            "AddAllCreatureTypes",
             "AddSubtype",
             "RemoveAllSubtypes",
             "GrantStaticAbility",

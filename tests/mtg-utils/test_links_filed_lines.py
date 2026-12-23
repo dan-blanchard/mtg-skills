@@ -65,7 +65,8 @@ def test_a_look_whose_sentence_says_more_is_not_filed(name):
 def test_phase_still_types_only_the_look_where_the_sentence_also_lets_you_play():
     (face,) = testkit.test_phase_records("Radha, Heart of Keld")
     statics = face["static_abilities"]
-    modes = [s["mode"] for s in statics]
+    # a mode that says whose library (since phase v0.148.0) is a one-key record
+    modes = [m if isinstance(m := s["mode"], str) else next(iter(m)) for s in statics]
     assert "MayLookAtTopOfLibrary" in modes
     assert "TopOfLibraryCastPermission" not in modes
 

@@ -1869,7 +1869,41 @@ def _done_part(cond: object) -> tuple[Relation, object] | None:
             found = _done_part(part)
             if found is not None:
                 return found
+    if tag == "Or":
+        # "If you didn't create a token this way" (Springheart Nantuko, phase
+        # v0.148.0): the option declined, or taken with nothing made
+        others = [
+            part for part in r.list_field(cond, "conditions") if not _made_nothing(part)
+        ]
+        found = _done_part(others[0]) if len(others) == 1 else None
+        if found is not None and found[0] == "did_not":
+            return found
     return None
+
+
+def change_name(change: object) -> str:
+    """The name a kind of continuous change has in the tables of kinds
+    (``learned_lines.json``, ``effect_events.json``): phase's tag, and combat damage
+    assigned by toughness (CR 510.1a) by the one name the tables hold, whichever way
+    phase writes it (``reads.damage_from_toughness``)."""
+    if r.damage_from_toughness(change):
+        return "AssignDamageFromToughness"
+    return tag_of(change) or ""
+
+
+def _made_nothing(cond: object) -> bool:
+    """Whether a condition asks that no token was made just before it."""
+    counted = getattr(getattr(cond, "lhs", None), "qty", None)
+    return (
+        tag_of(cond) == "QuantityCheck"
+        and getattr(cond, "comparator", None) == "EQ"
+        and getattr(getattr(cond, "rhs", None), "value", None) == 0
+        and tag_of(counted) == "ObjectCount"
+        and any(
+            tag_of(n) == "LastCreated"
+            for n in r.iter_typed_nodes(getattr(counted, "filter", None))
+        )
+    )
 
 
 def _is_mode_as_entered(cond: object) -> bool:

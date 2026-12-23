@@ -305,7 +305,7 @@
     "GrantCastingPermission": {"by": ["draw:GrantCastingPermission", "draw:CastFromZone", "draw:ExileCastPermission", "cost", "mana:Mana"], "said": "a card you may cast later"},
     "Harness": {"by": [], "said": "a step of its own line"},
     "Heist": {"by": ["draw"], "said": "a card gained"},
-    "HideawayConceal": {"by": ["draw:HideawayConceal"], "said": "a card hidden away"},
+    "HideawayConceal": {"by": ["draw:HideawayConceal", "draw:CastFromZone", "draw:GrantCastingPermission"], "said": "a card hidden away"},
     "Incubate": {"by": ["made body"], "said": "an Incubator made"},
     "Intensify": {"by": [], "said": "a step of its own line"},
     "Investigate": {"by": ["draw:Clue"], "said": "a Clue made"},

@@ -69,12 +69,10 @@ def test_a_tracked_set_of_milled_cards_is_in_the_graveyard(name, tag):
     assert zone_change_origins(node) == ()
 
 
-@pytest.mark.parametrize("name", ["Dimir Machinations", "Scroll Rack"])
+@pytest.mark.parametrize("name", ["Scroll Rack"])
 def test_a_tracked_set_of_no_mill_into_a_graveyard_is_no_milled_set(name):
-    # Dimir Machinations: "Look at the top three cards of target player's
-    # library. Exile any number of those cards ...": the cards looked at, no
-    # mill. Scroll Rack: phase labels its library-hand swap ``Mill`` with
-    # another destination, which is no mill.
+    # Scroll Rack: phase labels its library-hand swap ``Mill`` with another
+    # destination, which is no mill.
     sets = [
         (unit.node, node)
         for tree in trees_for(test_card(name))

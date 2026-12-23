@@ -28,7 +28,6 @@ def _verbs(name: str) -> set[str]:
     "name",
     [
         "Central Elevator // Promising Stairs",
-        "Lost Isle Calling",
         "Howlpack Piper // Wildsong Howler",
     ],
 )

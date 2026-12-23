@@ -993,7 +993,8 @@ def test_no_link_of_the_snapshot_is_loose():
         # "At the beginning of combat on your turn, choose one at random —"
         # three modes
         ("Umaro, Raging Yeti", 3),
-        # "At the beginning of your upkeep, choose one at random." three tokens
+        # "At the beginning of your upkeep, choose one at random." three tokens,
+        # one of them with "When this token enters, it deals 1 damage to any target"
         ("Outlaws' Merriment", 3),
         # "I, II, III — Choose one at random —" three modes
         ("Summon: Magus Sisters", 3),

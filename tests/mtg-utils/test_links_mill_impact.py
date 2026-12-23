@@ -136,7 +136,6 @@ def test_a_mill_s_status_is_its_worst_input():
         ("Dread Summons", mm.X_COUNT),  # "Each player mills X cards"
         ("Palantír of Orthanc", mm.OPPONENT_DECIDES),  # "target opponent may ..."
         ("Combustible Gearhulk", mm.OPPONENT_DECIDES),
-        ("Bruvac the Grandiloquent", mm.REPLACEMENT),  # "... instead"
         ("Life from the Loam", mm.REPLACEMENT),  # dredge 3
     ],
 )

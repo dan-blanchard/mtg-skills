@@ -184,7 +184,10 @@ def test_the_rows_say_what_they_lean_on():
     assert sum("holds" in row for row in rows) >= 1
     assert sum("only" in row for row in rows) >= 1
     for row in rows:
-        assert bool(row["said"]) != bool(row.get("holds")), row["card"]
+        # (a row with neither names a line phase gives no text of its own: its
+        # digest and its word alone)
+        assert not (row["said"] and row.get("holds")), row["card"]
+        assert row["said"] or row.get("holds") or row["word"], row["card"]
         assert row.get("only", row["card"]) == row["card"].split(" // ")[0] or (
             "only" not in row
         )

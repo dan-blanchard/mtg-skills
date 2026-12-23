@@ -59,9 +59,9 @@ def _returns(name: str) -> set[tuple[str, str, str, str, bool]]:
         # chooses one of the exiled cards and puts it onto the battlefield
         # tapped under their control."
         ("Thieves' Auction", {("either", "blink", "now", "redistributed", False)}),
-        # "At the beginning of your next end step, put it onto the battlefield
+        # "At the beginning of the next end step, put it onto the battlefield
         # under your control."
-        ("Housemeld", {("either", "blink", "yours:End", "you", False)}),
+        ("Housemeld", {("either", "blink", "next:End", "you", False)}),
         # "Exile Sol'Kanar, then return it to the battlefield under an
         # opponent's control." — no blink (G124), its return kept
         ("Sol'Kanar the Tainted", {("self", "", "now", "opponent", False)}),

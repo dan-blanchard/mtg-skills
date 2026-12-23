@@ -720,7 +720,7 @@ def _of_the_set_aside(node: object) -> bool:
     """Whether a step only sorts the cards an earlier instruction set aside: another
     player's choice among them, or the put of the chosen ones ("An opponent chooses
     two of those cards. Put the chosen cards into your graveyard and the rest onto
-    the battlefield tapped" — Elemental Teachings, whose land cards are its search's)."""
+    the battlefield tapped" — Elemental Teachings: its search's land cards)."""
     tag = tag_of(node)
     if tag == "ChooseFromZone":
         return getattr(node, "zone", None) == "Exile" and _finder_filter(node) is None
