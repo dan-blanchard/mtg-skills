@@ -491,6 +491,8 @@ def counts_itself(key: str, is_a: Callable[[str], bool]) -> bool:
         return counts_itself(key.removeprefix(PLUS).partition(":")[2], is_a)
     if key == NONLAND:
         return not is_a("Type:Land")
+    if key == PARTY:
+        return any(is_a(_SUBTYPE + t) for t in _PARTY_TYPES)
     if key.startswith(having.OTHERS) or not key.startswith((having.YOURS, PERMANENT)):
         return False
     return is_a(key.removeprefix(having.YOURS).removeprefix(PERMANENT))
@@ -517,6 +519,8 @@ def levels(key: str, board: Board, turn: int, *, out: bool, itself: bool) -> Spr
         more, _, rest = key.removeprefix(PLUS).partition(":")
         inner = levels(rest, board, turn, out=out, itself=itself)
         return _merged((max(0, n + int(more)), share) for n, share in inner)
+    if key in (PARTY, IN_COMMON) or key.startswith(ANYONES):
+        return ((1, 1.0),) if itself else ()  # no file holds these: itself, a floor
     if not answered(key, board):
         return ()
     if key == SOME:
@@ -532,8 +536,10 @@ def levels(key: str, board: Board, turn: int, *, out: bool, itself: bool) -> Spr
     row = (
         board_counts()["permanents"][key.removeprefix(PERMANENT)]
         if key.startswith(PERMANENT)
-        else board_counts()[_POOLED[key]]
+        else board_counts().get(_POOLED.get(key, ""))
     )
+    if row is None:
+        return ()  # a count :func:`amount_on` alone answers
     held = having.or_more(row, turn)
     if itself:
         held = tuple((n, share) for n, share in held if n)

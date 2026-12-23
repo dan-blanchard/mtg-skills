@@ -33,6 +33,8 @@ from mtg_utils.testkit import test_card
         ("Make Your Own Luck", 1.55, 1.90),  # .674 x .95 x 2.69 = 1.725
         # one creature among five .88, played this turn at .5
         ("Feral Encounter", 0.29, 0.36),  # .782 x .95 x .44 = .326
+        # your party is held by no file: itself, a Wizard, one card looked at
+        ("Cascade Seer", 0.16, 0.20),  # .752 x .95 x .25 = .179
     ],
 )
 def test_cards_from_a_look(name: str, low: float, high: float) -> None:
