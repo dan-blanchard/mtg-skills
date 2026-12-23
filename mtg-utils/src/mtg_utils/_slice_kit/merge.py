@@ -1,32 +1,63 @@
-"""``slice-kit merge``: the guarded merge of a gated slice onto main.
+"""``slice-kit merge``: a reviewed, gated slice onto main, through GitHub's own checks.
 
-``merge <gated-head> <outputs-dir> <branch> [--remove <old baseline> ...] [--main <checkout>]``
-REFUSES (exit 2, one line, nothing changed) unless ``<outputs-dir>/gate-<gated-head>.json``
-exists, names the same commit in its own ``head`` and says the merge gate passed (``ok``
-true, ``exit`` 0, no ``failed_step``); main's checkout is on ``main`` and clean;
-``<branch>`` (read to one sha, once) contains the gated head; the tip differs from the
-gated head ONLY in the file ``CLAUDE.md`` and in ``*.md`` files under ``docs/`` (the
-merge text; a rename counts as a delete and an add); and main fast-forwards to it. Then,
-in order: fast-forward main to that sha, push ``origin main`` (never forced), ``sync``,
-``proof-kit land`` with the ``--remove`` list. Each step's last line is printed. A step
-that fails AFTER the merge began raises ``StepFailed``: exit 1, naming the step and the
-state main is left in. Exit 0: done; 1: failed after main changed; 2: refused. It never
-deletes a branch.
-(2026-12-18: a slice whose gate had failed was pushed; this is the guard.)
+``merge <gated-head> <outputs-dir> <branch> --review <verdict.json> [--review ...]
+[--remove <old baseline> ...] [--main <checkout>]``. Everything below is asked in this order,
+and each thing that is not so is REFUSED: exit 2, one line, main as it was.
+
+1. The merge gate passed: ``<outputs-dir>/gate-<gated-head>.json`` exists, names the same
+   commit in its own ``head`` and says so (``ok`` true, ``exit`` 0, no ``failed_step``).
+2. Main's checkout is on ``main`` and clean; ``<branch>`` (read to one sha, once: the TIP)
+   contains the gated head and differs from it ONLY in ``CLAUDE.md`` and in ``*.md`` files
+   under ``docs/`` (the merge text; a rename counts as a delete and an add); main and
+   origin's main fast-forward to it. The kit that merges is main's own, never the slice's.
+3. The guards refuse what they should (``dev-guards selftest``) and are on in main's
+   checkout (``_guards.install.hooks_on``).
+4. Every ``--review`` is a verdict file (``_guards/verdicts.py``) that says MERGE, that the
+   guards' state saw a ``slice-reviewer`` hand back, on the gated head or on a commit before
+   the tip that differs from it only in text (``docs/``, ``AGENTS.md``, ``CLAUDE.md``) and the
+   card snapshot. At least one is needed.
+5. Main's own file checks find nothing in the tip; its list of files that need no method note
+   did not grow; each method note that is new in it was ruled ``allowed`` by a method checker,
+   as the state kept it (or is ``measured``). The new notes are printed, a line each.
+6. GitHub is green on that very commit: the tip is pushed to ``candidate/<the outputs folder's
+   name>`` and its check runs are asked for every 30 seconds, 45 minutes at most
+   (``candidate.py``). Red, or out of time: the job and its address are named.
+
+Then main moves: fast-forward to the tip, push ``origin main``, delete the candidate branch,
+``sync``, ``proof-kit land`` with the ``--remove`` list; each step's last line is printed. A
+step that fails AFTER the merge began raises ``StepFailed``: exit 1, naming the step and the
+state main is left in. Nothing is ever forced, no branch but the candidate's own is deleted,
+and that one is deleted however the command ends (one left by a killed run goes at the next).
+Exit 0: done; 1: failed after main changed; 2: refused. It takes as long as GitHub does: run
+it in the background.
 """
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
+import importlib
+import io
 import json
+import sqlite3
 import subprocess
-from collections.abc import Callable, Sequence
+import tarfile
+import tempfile
+from collections.abc import Callable, Generator, Sequence
 from pathlib import Path
 
-from mtg_utils._slice_kit import gitutil
+from mtg_utils._guards import files, methods, verdicts
+from mtg_utils._guards.state import State
+from mtg_utils._slice_kit import candidate, gitutil
 from mtg_utils._slice_kit.roots import KitError, StepFailed
 
 LAND = ("uv", "run", "proof-kit", "land")
 SYNC = ("uv", "sync", "-q")
+GUARDS = "mtg-utils/src/mtg_utils/_guards"
+FROZEN = f"{GUARDS}/{files.FROZEN.name}"
+REVIEWER = "slice-reviewer"
+#: What may change after a review without another: text, and the snapshot the merge remakes.
+_AFTER_A_REVIEW = ("AGENTS.md", "CLAUDE.md", "tests/fixtures/card_snapshot.json")
 
 
 def merge_text_only(path: str) -> bool:
@@ -39,10 +70,15 @@ def merge_text_only(path: str) -> bool:
 
 def main_checkout(start: Path) -> Path:
     """The primary checkout of the repository ``start`` is in (never a linked worktree)."""
-    common = gitutil.out(
-        start, "rev-parse", "--path-format=absolute", "--git-common-dir"
+    return _git_folder(start).parent
+
+
+def _git_folder(start: Path) -> Path:
+    return Path(
+        gitutil.out(
+            start, "rev-parse", "--path-format=absolute", "--git-common-dir"
+        ).strip()
     )
-    return Path(common.strip()).parent
 
 
 def _refuse(why: str) -> KitError:
@@ -53,6 +89,18 @@ def _sha(main: Path, rev: str) -> str | None:
     """The full sha of ``rev`` as a commit in main's checkout, or ``None``."""
     r = gitutil.run(main, "rev-parse", "--verify", "-q", f"{rev}^{{commit}}")
     return r.stdout.strip() if r.returncode == 0 else None
+
+
+def _before(main: Path, old: str, new: str) -> bool:
+    """Whether ``old`` is ``new`` or a commit before it."""
+    return gitutil.run(main, "merge-base", "--is-ancestor", old, new).returncode == 0
+
+
+def _changed(main: Path, old: str, new: str, *paths: str) -> list[str]:
+    told = gitutil.out(
+        main, "diff", "--name-only", "--no-renames", "-z", old, new, "--", *paths
+    )
+    return [path for path in told.split("\0") if path]
 
 
 def _passed(path: Path, head: str, main: Path) -> None:
@@ -76,6 +124,179 @@ def _passed(path: Path, head: str, main: Path) -> None:
         raise _refuse(f"{path} is for {said!r}, not for {head}")
 
 
+def _main_can_move(main: Path, branch: str, tip: str) -> None:
+    """Asked twice: before anything is pushed, and once GitHub has answered."""
+    cur = gitutil.run(main, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+    if cur != "main":
+        raise _refuse(f"main's checkout is on {cur or 'no branch'}, not main")
+    if gitutil.out(main, "status", "--short").strip():
+        raise _refuse("main's checkout is not clean")
+    if not _before(main, "HEAD", tip):
+        raise _refuse(f"{branch} is not a fast-forward of main")
+    theirs = gitutil.run(main, "ls-remote", "origin", "refs/heads/main")
+    if theirs.returncode:
+        raise _refuse(f"origin does not answer: {_last_line(theirs.stderr)}")
+    sha = theirs.stdout.partition("\t")[0].strip()
+    if sha and not _before(main, sha, tip):
+        raise _refuse(
+            f"origin's main ({sha[:9]}) has commits {branch} lacks: fetch them"
+        )
+
+
+def _only_merge_text_since_the_gate(
+    main: Path, branch: str, head: str, tip: str
+) -> None:
+    if not _before(main, head, tip):
+        raise _refuse(f"{branch} does not contain the gated head {head}")
+    other = [p for p in _changed(main, head, tip) if not merge_text_only(p)]
+    if other:
+        first = ", ".join(other[:5])
+        raise _refuse(
+            f"{branch} differs from the gated head outside docs and CLAUDE.md: {first}"
+        )
+
+
+def _guards_are_on(main: Path) -> None:
+    """The guards' own examples, then main's hooks. Loaded here: the hooks' half of the
+    package is not needed to read this module."""
+    told = io.StringIO()
+    try:
+        selftest = importlib.import_module("mtg_utils._guards.selftest")
+        install = importlib.import_module("mtg_utils._guards.install")
+        with contextlib.redirect_stdout(told), contextlib.redirect_stderr(told):
+            code = selftest.main(["selftest"])
+        missing = install.hooks_on(main)
+    except Exception as e:  # noqa: BLE001  # one that cannot be asked is off
+        raise _refuse(f"the guards cannot be asked: {type(e).__name__}: {e}") from None
+    if code:
+        raise _refuse(f"the guards fail their self-test: {_last_line(told.getvalue())}")
+    if missing:
+        raise _refuse(f"the guards are not on: {missing}")
+
+
+def _reviewed(
+    main: Path, reviews: Sequence[str | Path], head: str, tip: str, state: State
+) -> None:
+    if not reviews:
+        raise _refuse("no --review <verdict.json>: an independent review of this head")
+    for given in reviews:
+        try:
+            said = verdicts.read(Path(given))
+        except ValueError as fault:
+            raise _refuse(str(fault)) from None
+        if said.verdict != verdicts.MERGE:
+            raise _refuse(f"{given} says {said.verdict}, not {verdicts.MERGE}")
+        seen = [
+            h for h in state.verdicts(said.head) if Path(h.path).resolve() == said.path
+        ]
+        if not seen or (seen[0].kind, seen[0].verdict) != (REVIEWER, verdicts.MERGE):
+            how = f"{seen[0].verdict} by a {seen[0].kind or '?'}" if seen else "nothing"
+            raise _refuse(
+                f"no {REVIEWER} handed back {given} as {verdicts.MERGE} on "
+                f"{said.head[:9]}: the guards saw {how}"
+            )
+        if said.head == _sha(main, head):
+            continue
+        if _sha(main, said.head) is None or not _before(main, said.head, tip):
+            raise _refuse(
+                f"{given} is on {said.head[:9]}, which the tip does not contain"
+            )
+        other = [
+            path
+            for path in _changed(main, said.head, tip)
+            if not path.startswith("docs/") and path not in _AFTER_A_REVIEW
+        ]
+        if other:
+            raise _refuse(
+                f"{given} is on {said.head[:9]}, and since then more than text changed: "
+                f"{', '.join(other[:5])}"
+            )
+
+
+@contextlib.contextmanager
+def _exported(main: Path, tip: str) -> Generator[Path]:
+    """The folders the file checks read, as they stand in ``tip``."""
+    wanted = [files.PARSER, files.TABLES, methods.FOLDER]
+    held = gitutil.out(
+        main, "ls-tree", "--name-only", "-z", tip, *(w[:-1] for w in wanted)
+    )
+    with tempfile.TemporaryDirectory() as folder:
+        if held:
+            packed = subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(main),
+                    "archive",
+                    tip,
+                    *held.rstrip("\0").split("\0"),
+                ],
+                capture_output=True,
+                check=True,
+            )
+            with tarfile.open(fileobj=io.BytesIO(packed.stdout)) as tar:
+                tar.extractall(folder, filter="data")
+        yield Path(folder)
+
+
+def _files_may_stand(
+    main: Path, tip: str, state: State, say: Callable[[str], None]
+) -> None:
+    """The tip by the checks of the kit that merges, and each note new in it by the ruling
+    the state kept: a ``verdict:`` anyone typed is no ruling."""
+    ours, theirs = (gitutil.show(main, rev, FROZEN) for rev in ("HEAD", tip))
+    if ours is not None:
+        grown = set((theirs or b"").splitlines()) - set(ours.splitlines())
+        if grown:
+            first = min(grown).decode(errors="replace")
+            raise _refuse(f"{FROZEN} may only shrink; the tip adds {first}")
+    new = [p for p in _changed(main, "HEAD", tip, methods.FOLDER) if methods.is_note(p)]
+    with _exported(main, tip) as tree:
+        found = files.check_tree(tree)
+        if found:
+            more = f" (and {len(found) - 1} more: dev-guards check)" * (len(found) > 1)
+            raise _refuse(f"the file checks: {found[0]}{more}")
+        for path in new:
+            if not (tree / path).is_file():
+                continue  # the note went, and what it named with it: the checks passed
+            try:
+                note = methods.read(tree / path)
+            except ValueError as fault:
+                raise _refuse(f"{path}: {fault}") from None
+            held = ", ".join(Path(file).name for file in note.files)
+            if note.kind == "measured":
+                say(f"note: {path}: measured by {note.script}: {held}")
+                continue
+            if note.verdict != "allowed":
+                raise _refuse(f'{path} says "{note.verdict}", not "allowed"')
+            ruled = state.verdicts(note.digest)
+            if not ruled or (ruled[0].kind, ruled[0].verdict) != (
+                methods.CHECKER,
+                "allowed",
+            ):
+                raise _refuse(
+                    f"{path} says allowed, and no {methods.CHECKER} ruled so on its text "
+                    "as it stands: one rules by `dev-guards verdict`"
+                )
+            say(f"note: {path}: allowed: {held}: {note.why}")
+
+
+@contextlib.contextmanager
+def _alone(main: Path) -> Generator[None]:
+    """One merge at a time: it may wait 45 minutes for GitHub."""
+    with (_git_folder(main) / "slice-kit-merge.lock").open("w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise _refuse("another `slice-kit merge` is running") from None
+        yield
+
+
+def _say(line: str) -> None:
+    """At once: whoever waits for a run in the background reads its file."""
+    print(line, flush=True)
+
+
 def _last_line(text: str) -> str:
     lines = [ln for ln in text.strip().splitlines() if ln.strip()]
     return lines[-1][:160] if lines else ""
@@ -88,67 +309,114 @@ def merge(
     remove: Sequence[str] = (),
     *,
     main: Path,
+    reviews: Sequence[str | Path] = (),
     land_cmd: Sequence[str] = LAND,
     sync_cmd: Sequence[str] = SYNC,
-    say: Callable[[str], None] = print,
+    every: float = candidate.EVERY,
+    limit: float = candidate.LIMIT,
+    say: Callable[[str], None] = _say,
 ) -> int:
+    """Ask everything the module's docstring lists, then move main. ``every`` and
+    ``limit``: how often GitHub is asked and for how long, in seconds."""
     # the branch is read ONCE: every check below and the merge use this sha, so a commit
     # made while the command runs cannot ride in
     tip = _sha(main, branch)
     if tip is None:
         raise _refuse(f"{branch} is not a branch or commit")
-    _passed(outputs / f"gate-{head}.json", head, main)
-    cur = gitutil.run(main, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
-    if cur != "main":
-        raise _refuse(f"main's checkout is on {cur or 'no branch'}, not main")
-    if gitutil.out(main, "status", "--short").strip():
-        raise _refuse("main's checkout is not clean")
-    if gitutil.run(main, "merge-base", "--is-ancestor", head, tip).returncode:
-        raise _refuse(f"{branch} does not contain the gated head {head}")
-    changed = gitutil.out(
-        main, "diff", "--name-only", "--no-renames", "-z", head, tip
-    ).split("\0")
-    other = [p for p in changed if p and not merge_text_only(p)]
-    if other:
-        first = ", ".join(other[:5])
+    kit = gitutil.checkout()
+    if (main / GUARDS).is_dir() and kit != main.resolve():
         raise _refuse(
-            f"{branch} differs from the gated head outside docs and CLAUDE.md: {first}"
+            f"this kit is {kit}'s: run the one of {main}, whose checks are main's"
         )
-    if gitutil.run(main, "merge-base", "--is-ancestor", "HEAD", tip).returncode:
-        raise _refuse(f"{branch} is not a fast-forward of main")
+    _passed(outputs / f"gate-{head}.json", head, main)
+    with _alone(main):
+        _main_can_move(main, branch, tip)
+        _only_merge_text_since_the_gate(main, branch, head, tip)
+        _guards_are_on(main)
+        try:
+            with State() as state:
+                _reviewed(main, reviews, head, tip, state)
+                _files_may_stand(main, tip, state, say)
+        except (OSError, sqlite3.Error) as e:
+            raise _refuse(f"the guards' state cannot be read: {e}") from None
+        name = candidate.branch_of(outputs)
+        with _candidate(main, name, tip, say) as before:
+            why = candidate.wait(main, tip, before, every=every, limit=limit, say=say)
+            if why:
+                raise _refuse(f"{why}; main is unmoved")
+            _main_can_move(main, branch, tip)
+            say(f"GitHub is green on {tip[:9]}: {', '.join(candidate.REQUIRED)}")
+            _move_main(main, tip, say)
+        _settle(main, head, outputs, remove, land_cmd, sync_cmd, say)
+    return 0
 
-    def step(name: str, argv: Sequence[str], cwd: Path, state: str) -> None:
-        r = subprocess.run(
-            list(argv), cwd=cwd, capture_output=True, text=True, check=False
-        )
-        say(f"{name}: {_last_line(r.stdout + chr(10) + r.stderr)}")
-        if r.returncode:
-            raise StepFailed(f"FAILED at {name} (exit {r.returncode}): {state}")
 
-    step(
-        "merge",
-        ["git", "merge", "--ff-only", tip],
-        main,
-        "main is unchanged",
-    )
+@contextlib.contextmanager
+def _candidate(
+    main: Path, name: str, tip: str, say: Callable[[str], None]
+) -> Generator[frozenset[int]]:
+    """``tip`` on origin as ``name`` for as long as the block runs; gives the check runs the
+    commit had before. A branch of that name is a killed run's: this one holds the lock."""
+    try:
+        before = frozenset(run.id for run in candidate.runs(main, tip))
+    except KitError as e:
+        raise _refuse(str(e)) from None
+    candidate.delete(main, name)
+    try:
+        pushed = gitutil.run(main, "push", "-q", "origin", f"{tip}:refs/heads/{name}")
+        if pushed.returncode:
+            raise _refuse(f"{name} cannot be pushed: {_last_line(pushed.stderr)}")
+        say(f"pushed {tip[:9]} to {name}")
+        yield before
+    finally:
+        left = candidate.delete(main, name)
+        if left:
+            say(f"{name} is still on origin ({left}): the next merge takes it off")
+
+
+def _step(
+    name: str, argv: Sequence[str], cwd: Path, state: str, say: Callable[[str], None]
+) -> None:
+    r = subprocess.run(list(argv), cwd=cwd, capture_output=True, text=True, check=False)
+    say(f"{name}: {_last_line(r.stdout + chr(10) + r.stderr)}")
+    if r.returncode:
+        raise StepFailed(f"FAILED at {name} (exit {r.returncode}): {state}")
+
+
+def _move_main(main: Path, tip: str, say: Callable[[str], None]) -> None:
+    _step("merge", ["git", "merge", "--ff-only", tip], main, "main is unchanged", say)
     say(gitutil.out(main, "log", "--oneline", "-1").strip()[:90])
-    step(
+    _step(
         "push",
         ["git", "push", "origin", "main"],
         main,
-        "main IS merged locally but NOT pushed; push it by hand once the cause is fixed",
+        "main IS merged locally but NOT pushed; mend the cause and run this same command "
+        "again",
+        say,
     )
+
+
+def _settle(
+    main: Path,
+    head: str,
+    outputs: Path,
+    remove: Sequence[str],
+    land_cmd: Sequence[str],
+    sync_cmd: Sequence[str],
+    say: Callable[[str], None],
+) -> None:
     if sync_cmd:
-        step(
+        _step(
             "sync",
             sync_cmd,
             main / "mtg-utils",
             "main is merged and pushed; sync failed, so `proof-kit land` did not run",
+            say,
         )
-    step(
+    _step(
         "land",
         [*land_cmd, head, str(outputs), *(a for r in remove for a in ("--remove", r))],
         main / "mtg-utils",
         "main is merged and pushed; `proof-kit land` did not finish, run it by hand",
+        say,
     )
-    return 0

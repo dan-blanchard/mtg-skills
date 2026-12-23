@@ -25,6 +25,9 @@ reads first:
 It runs no tuner, no signals index and no dump, and changes nothing in any worktree. The
 head's tests run on the base's source in a scratch copy (an empty HOME and cache, the
 network closed, one pytest per file, 4 at a time).
+
+At its end it writes the run into the guards' state (the head, the base, the exit code, and
+whether the head was a worktree with no change of its own), which the hand-back guard reads.
 """
 
 from __future__ import annotations
@@ -37,12 +40,14 @@ import json
 import random
 import re
 import shutil
+import sqlite3
 import subprocess
 import tempfile
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from mtg_utils._guards import state as guards_state
 from mtg_utils._slice_kit import card as card_mod
 from mtg_utils._slice_kit import duckrun, gitutil, isolation, roots, values
 from mtg_utils._slice_kit.roots import KitError
@@ -1042,6 +1047,15 @@ def sec7(base, head, files, out, wt):
 
 
 # ---------------------------------------------------------------- main
+def written_down(head, base, code, *, clean, say):
+    """Tell the guards' state how the run ended; a state that cannot be written is a line."""
+    try:
+        with guards_state.State() as state:
+            state.record_check("pre-review", head, base, code, clean=clean)
+    except (OSError, sqlite3.Error) as e:
+        say(f"WARNING: the guards' state was not written ({e}): a hand-back is refused")
+
+
 def run(
     repo,
     root,
@@ -1071,6 +1085,7 @@ def run(
         raise KitError(f"only {free:.1f} GB free: stop")
     dirty = ""
     wt = Path(head).resolve() if Path(head).is_dir() else None
+    clean = wt is not None and not gitutil.dirty(wt)
     if Path(head).is_dir():
         h = gitutil.out(Path(head), "rev-parse", "HEAD").strip()
         if gitutil.dirty(head, "mtg-utils/src", "tests"):
@@ -1137,6 +1152,6 @@ def run(
     (OUTD / "pre-review.md").write_text(txt)
     wrote = f"wrote {OUTD / 'pre-review.md'} ({txt.count(chr(10))} lines, {time.time() - T0:.0f}s)"
     say("\n".join(hdr) + "\n" + wrote if HARD else wrote + "\n" + "\n".join(hdr[1:]))
-    if HARD:
-        return SEND_BACK_CODE
-    return CENSUS_FAILED_CODE if CENSUS_FAILED else 0
+    code = SEND_BACK_CODE if HARD else CENSUS_FAILED_CODE if CENSUS_FAILED else 0
+    written_down(head, base, code, clean=clean, say=say)
+    return code

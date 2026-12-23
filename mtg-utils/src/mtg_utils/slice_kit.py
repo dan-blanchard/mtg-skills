@@ -18,7 +18,8 @@ merge proof. It reads private data and never runs in CI on real data.
     slice-kit tokens <tasks dir> (--slice NAME | --match RE) [--log TSV] [--declaration F]
     slice-kit merge-text <gate json> <slice.toml> [--write --worktree W [--note T]]  # prints, or writes
     slice-kit wait (--pid P | --file F [--contains T] | --gone F) [--timeout S] [--every S]
-    slice-kit merge <gated-head> <outputs-dir> <branch> [--remove OLD ...] [--main CHECKOUT]
+    slice-kit merge <gated-head> <outputs-dir> <branch> --review <verdict.json> [--review ...]
+                    [--remove OLD ...] [--main CHECKOUT]    # through GitHub's own checks
     slice-kit measure template OUT | twice SCRIPT --sets A,B | compare OLD NEW | lint-sql SCRIPT
 
 The work root is ``--root`` or ``$MTG_SKILLS_SLICE_KIT_DIR`` (never defaulted; refused
@@ -304,7 +305,12 @@ def cmd_merge(a: argparse.Namespace) -> int:
         else merge.main_checkout(gitutil.checkout())
     )
     return merge.merge(
-        a.head, Path(a.outputs).expanduser(), a.branch, a.remove, main=main
+        a.head,
+        Path(a.outputs).expanduser().resolve(),
+        a.branch,
+        a.remove,
+        main=main,
+        reviews=a.review,
     )
 
 
@@ -537,14 +543,21 @@ def parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "merge",
-        help="the guarded merge: fast-forward main, push, land (only a passed gate); "
+        help="the guarded merge: a passed gate, an independent review and GitHub's green "
+        "checks on this very commit, then fast-forward main, push, land; up to 45 minutes; "
         "exit 0 done, 1 a step failed once the merge began (main is unchanged only "
         "if the merge step itself failed, and the message says so), 2 refused "
-        "(nothing changed)",
+        "(main unmoved)",
     )
     p.add_argument("head", help="the gated head")
     p.add_argument("outputs", help="the folder holding gate-<head>.json")
     p.add_argument("branch")
+    p.add_argument(
+        "--review",
+        action="append",
+        default=[],
+        help="a slice-reviewer's verdict.json that says MERGE (one is needed)",
+    )
     p.add_argument("--remove", action="append", default=[], help="an old baseline")
     p.add_argument("--main", help="main's checkout (default: the repository's primary)")
     p.set_defaults(func=cmd_merge)

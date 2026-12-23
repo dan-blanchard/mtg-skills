@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from mtg_utils._guards import state
 from mtg_utils._slice_kit import declaration, duckrun, isolation, prereview
 
 SRC = "mtg-utils/src/fakepkg.py"
@@ -542,3 +543,57 @@ def test_finding_c_a_path_a_new_test_names_is_hard_even_when_old(tmp_path):
     )
     assert code == 3
     assert "data/z.json (named in tests/mtg-utils/test_fake.py)" in report
+
+
+# ── what the hand-back guard reads ───────────────────────────────────────────
+
+FAILS_ON_BASE = {
+    SRC: "def double(x):\n    return 0 if x is None else x + x\n",
+    TEST: BASE_TEST + "\n\ndef test_none():\n    assert double(None) == 0\n",
+}
+
+
+def written(tmp_path) -> list[tuple[int, bool]]:
+    """What the guards' state holds of the scenario's head: how each run ended, and
+    whether it saw the head's own worktree with nothing uncommitted in it."""
+    repo = tmp_path / "repo"
+    base, head = git(repo, "rev-parse", "HEAD~1"), git(repo, "rev-parse", "HEAD")
+    with state.State() as held:
+        runs = held.checks("pre-review", head)
+    assert all(run.base == base for run in runs)
+    return [(run.code, run.clean) for run in runs]
+
+
+@pytest.fixture
+def _own_state(tmp_path, monkeypatch):
+    monkeypatch.setenv(state.FOLDER_VAR, str(tmp_path / "guards"))
+
+
+@pytest.mark.usefixtures("_own_state")
+@pytest.mark.parametrize(
+    ("files", "kw", "held"),
+    [
+        (FAILS_ON_BASE, {"worktree": True}, (0, True)),
+        (FAILS_ON_BASE, {}, (0, False)),  # a bare commit: no disk was looked at
+        (FAILS_ON_BASE, {"worktree": True, "disk": {"notes.md": "x\n"}}, (0, False)),
+        (
+            {TEST: BASE_TEST + "\n\ndef test_b():\n    assert double(3) == 6\n"},
+            {},
+            (3, False),
+        ),
+    ],
+)
+def test_how_a_run_ended_is_written_down_with_its_commit(tmp_path, files, kw, held):
+    code, _first, _report, said = scenario(tmp_path, files, **kw)
+    assert code == held[0]
+    assert written(tmp_path) == [held]
+    assert not any("WARNING" in line for line in said)
+
+
+def test_a_state_that_cannot_be_written_is_a_line_and_no_failure(tmp_path, monkeypatch):
+    (tmp_path / "a-file").write_text("")
+    monkeypatch.setenv(state.FOLDER_VAR, str(tmp_path / "a-file" / "guards"))
+    code, _first, _report, said = scenario(tmp_path, FAILS_ON_BASE)
+    assert code == 0
+    (line,) = [line for line in said if "WARNING" in line]
+    assert "the guards' state was not written" in line

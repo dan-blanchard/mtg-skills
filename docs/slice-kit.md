@@ -73,19 +73,37 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   LISTED, "another assert on this value was not checked". `--rounds N` does not change that: a round
   decides each row on what it evaluated, so only a sibling reached in the same round counts (a
   value behind a failure on ANOTHER literal is reached in the next round, after that one is rewritten).
-- `merge <gated-head> <outputs-dir> <branch> [--remove <old baseline> ...] [--main <checkout>]`:
-  the guarded merge (it replaces `merge_guarded.sh`). It REFUSES (exit 2, one line,
-  nothing changed) unless `<outputs-dir>/gate-<gated-head>.json` exists and says the merge
-  gate passed (`ok` true, `exit` 0, no `failed_step`); main's checkout is on `main` and
-  clean; `<branch>` contains the gated head; `<branch>`'s tip differs from the gated head
-  only in the file `CLAUDE.md` and in `*.md` files under `docs/` (anything else is refused:
-  the scoring step runs `docs/plans/precon-audit/*.py`; a rename counts as a delete and an
-  add); and main fast-forwards to it. The branch is read to one sha at the start and every check
-  and the merge use that sha; the gate JSON's own `head` must be the `<gated-head>` commit. Then, each step's
-  last line printed: `git merge --ff-only`, `git push origin main` (never forced), `uv sync`,
-  `proof-kit land <head> <outputs-dir> --remove ...`. A step that fails after the merge began (the push, `sync`, `land`) exits
-  1 naming the step and the state main is left in (merged locally and not pushed; or merged
-  and pushed with `land` to run by hand). It never deletes a branch. Exit codes: 0 done, 1 a step failed once the merge began (main is unchanged only if the merge step itself failed, and the message says so), 2 refused (nothing changed). `--main` defaults to the repository's primary checkout.
+- `merge <gated-head> <outputs-dir> <branch> --review <verdict.json> [--review ...] [--remove <old baseline> ...] [--main <checkout>]`:
+  the guarded merge, the ONLY way to main (nobody types `git push`). It takes as long as GitHub's checks
+  do, up to 45 minutes: run it in the background. It asks the following in this order, and REFUSES
+  (exit 2, one line, main as it was) at the first that is not so:
+  1. THE GATE: `<outputs-dir>/gate-<gated-head>.json` exists, its own `head` is that commit, and it says the
+     merge gate passed (`ok` true, `exit` 0, no `failed_step`).
+  2. THE BRANCH: main's checkout is on `main` and clean; `<branch>` (read to one sha at the start, which every
+     check and the merge use) contains the gated head and differs from it only in the file `CLAUDE.md` and in
+     `*.md` files under `docs/` (the scoring step runs `docs/plans/precon-audit/*.py`; a rename counts as a
+     delete and an add); main and origin's main fast-forward to it. The kit that merges is main's own: run
+     it from main's checkout, not from the slice's.
+  3. THE GUARDS: `dev-guards selftest` passes and the hooks are on in main's checkout.
+  4. THE REVIEW: every `--review` (one is needed) is a verdict file that says `MERGE`, that the guards saw a
+     `slice-reviewer` hand back, on the gated head, or on a commit before the tip that differs from it only in
+     `docs/`, `AGENTS.md`, `CLAUDE.md` and `tests/fixtures/card_snapshot.json`.
+  5. THE FILES: main's own `dev-guards check` finds nothing in the tip, the list of old files did not grow, and
+     each method note new in the tip is `measured`, or was allowed by a method checker on its text as it
+     stands ([`dev/methods/README.md`](dev/methods/README.md)). Each new note is printed, a line each.
+  6. GITHUB: the tip is pushed to `candidate/<the outputs folder's name>` and the check runs of that very commit
+     are asked for every 30 seconds. Every job must be green, and both jobs of `ci.yml` must have run. A
+     red job is named with its address; so is a job still running when the time is up. Of two runs of one job
+     that this push started, one red is red. A red run of an earlier push of the same commit (a flaky
+     test, a merge cut short) is waited past, never counted green: the same command again is how to retry.
+
+  Then main moves, each step's last line printed: `git merge --ff-only`, `git push origin main` (never forced), the
+  candidate branch deleted, `uv sync`, `proof-kit land <head> <outputs-dir> --remove ...`. The candidate branch is
+  deleted however the command ends; one left by a killed run goes at the next. No other branch is ever deleted. A
+  step that fails after the merge began (the push, `sync`, `land`) exits 1 naming the step and the state main is left in
+  (merged locally and not pushed: mend the cause and run the same command again; or merged and pushed with `land` to run by
+  hand). One merge runs at a time. Exit codes: 0 done, 1 a step failed once the merge began (main is unchanged only if the
+  merge step itself failed, and the message says so), 2 refused. `--main` defaults to the repository's primary checkout.
 - `tune-diff <A> <B> <deck.json>`: the tuner's swaps on one deck at two commits, by the
   scoring kit's machinery (its lock, its private cache); about five minutes; never run in a test.
 - `rebase <worktree> [pattern] [--slice slice.toml]`: replays a slice on main, keeping both sides
