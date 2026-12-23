@@ -7,18 +7,18 @@ never on a card's name). The words are read once, here, by
 ``clause_grammar.parked_*``; every read after it sees a typed node. Each row names
 the canary that fails once phase types the sentence itself.
 
-* **An "instead" phase parks.** "Draw two cards. If the sacrificed creature was
-  legendary, draw three cards instead" (Nasty End) is the first instruction, then an
-  ``Unimplemented`` ``instead_condition``. An effect that uses "instead" is a
-  replacement effect (CR 614.1a): one of the two happens. Written as phase writes
-  every other (Burning Hands: ``ConditionInstead`` over the instruction that replaces
-  it), for the guards and instructions ``clause_grammar.parked_instead`` reads; the
-  arm an optional additional cost buys (Dragon's Fire's behold) as phase writes
-  Voltage Surge's, ``AdditionalCostPaidInstead``. ``test_parked_instead_canary``.
-* **"That creature", chosen before.** "Choose target creature you don't control. Each
-  creature you control that's a Wolf or a Werewolf deals damage equal to its power to
-  that creature" (Moonlight Hunt) names a trigger's object where there is none: the
-  recipient is the target chosen, phase's ``ParentTarget`` (Missy).
+* **An "instead" phase parks.** "~ deals 1 damage to target creature or planeswalker.
+  It deals 5 damage instead if that target is white and/or blue" (Lithomantic Barrage)
+  is the first instruction, then an ``Unimplemented`` ``instead_condition``. An effect
+  that uses "instead" is a replacement effect (CR 614.1a): one of the two happens.
+  Written as phase writes every other (Burning Hands: ``ConditionInstead`` over the
+  instruction that replaces it), for the two guards on the damage's target
+  ``clause_grammar.parked_instead`` reads: its colors, a +1/+1 counter on it (Bring
+  Low). ``test_parked_instead_canary``.
+* **"That creature", chosen before.** "Choose up to one target creature an
+  opponent controls. Each creature you control with a +1/+1 counter on it deals damage
+  equal to its power to that creature" (Nissa's Judgment) names a trigger's object where
+  there is none: the recipient is the target chosen, phase's ``ParentTarget`` (Missy).
   ``test_a_chosen_recipient_canary``.
 * **A parked line that sizes one creature.** "During your turn, ~ is a Bear with base
   power and toughness 4/2" (Circle of the Moon Druid) is Snowmelt Stag's static;
@@ -163,69 +163,17 @@ def _typed(types: list, properties: list, controller: str | None = None) -> dict
 
 
 def _guard(read: ParkedInstead) -> dict:
-    """The condition phase types for the guard ``read`` names."""
-    kind, value = read.guard
-    if kind == "sacrificed":
-        return {
-            "type": "CostPaidObjectMatchesFilter",
-            "filter": _typed([value], [{"type": "HasSupertype", "value": "Legendary"}]),
-        }
-    if kind == "target_colors":
-        colors = [_typed([], [{"type": "HasColor", "color": c}]) for c in value.split()]
+    """The condition phase types for what ``read`` asks of the target."""
+    if read.colors:
+        colors = [
+            _typed([], [{"type": "HasColor", "color": color}]) for color in read.colors
+        ]
         match = colors[0] if len(colors) == 1 else {"type": "Or", "filters": colors}
-    elif kind == "target_counter":
-        held = {"type": "OfType", "data": value}
+    else:
+        held = {"type": "OfType", "data": "P1P1"}
         counted = {"type": "Counters", "counters": held, "comparator": "GE"}
         match = _typed(["Creature"], [{**counted, "count": _fixed(1)}])
-    else:
-        return _mana_spent(kind, value)
     return {"type": "TargetMatchesFilter", "filter": match, "use_lki": False}
-
-
-def _mana_spent(kind: str, value: str) -> dict:
-    """How the mana an activation spent was made up: from a source of a subtype, or
-    of exactly so many colors."""
-    treasure = kind == "mana_from"
-    metric = (
-        {
-            "type": "FromSource",
-            "source_filter": _typed([{"Subtype": value}], []),
-        }
-        if treasure
-        else {"type": "DistinctColors"}
-    )
-    qty = {"type": "ManaSpentToCast", "scope": "ResolvingActivation", "metric": metric}
-    return {
-        "type": "QuantityCheck",
-        "lhs": {"type": "Ref", "qty": qty},
-        "comparator": "GT" if treasure else "EQ",
-        "rhs": _fixed(0 if treasure else int(value)),
-    }
-
-
-def _replacing(read: ParkedInstead, replaced: dict) -> dict:
-    """The instruction ``read`` names, on the object ``replaced`` acts on."""
-    if read.verb == "draw":
-        return {
-            "type": "Draw",
-            "count": _fixed(read.count),
-            "target": {"type": "Controller"},
-        }
-    if read.verb == "counters":
-        own = (replaced.get("target") or {}).get("type") == "SelfRef"
-        return {
-            "type": "PutCounter",
-            "counter_type": "P1P1",
-            "count": _fixed(read.count),
-            "target": {"type": "SelfRef" if own else "ParentTarget"},
-        }
-    power = {"type": "Power", "scope": {"type": "CostPaidObject"}}
-    beheld = {"type": "Ref", "qty": power}
-    return {
-        "type": "DealDamage",
-        "amount": beheld if read.verb == "beheld_power" else _fixed(read.count),
-        "target": {"type": "ParentTarget"},
-    }
 
 
 def _type_insteads(head: dict) -> bool:
@@ -239,13 +187,13 @@ def _type_insteads(head: dict) -> bool:
         if read is None or not isinstance(body.get("effect"), dict):
             continue
         body["sub_ability"] = _body(
-            _replacing(read, body["effect"]),
+            {
+                "type": "DealDamage",
+                "amount": _fixed(read.damage),
+                "target": {"type": "ParentTarget"},
+            },
             kind=sub.get("kind") or "Spell",
-            condition=(
-                {"type": "AdditionalCostPaidInstead"}
-                if read.guard[0] == "beheld"
-                else {"type": "ConditionInstead", "inner": _guard(read)}
-            ),
+            condition={"type": "ConditionInstead", "inner": _guard(read)},
         )
         done = True
     return done

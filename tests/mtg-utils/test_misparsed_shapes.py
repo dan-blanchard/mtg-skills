@@ -2567,17 +2567,16 @@ def test_the_sacrificed_guard_reads_as_its_sibling_phase_types():
 @pytest.mark.parametrize(
     ("text", "read"),
     [
-        ("the sacrificed creature was legendary", ("Creature", "Legendary")),
-        ("the modified creature was sacrificed", ("Creature", "Modified")),
-        ("the sacrificed artifact was legendary", ("Artifact", "Legendary")),
+        ("the sacrificed creature was legendary", None),
+        ("the modified creature was sacrificed", "Creature"),
+        ("the modified artifact was sacrificed", "Artifact"),
         ("that land was legendary", None),
         ("it has mana value less than the sacrificed permanent's mana value", None),
-        ("the sacrificed creature was legendary and red", None),
+        ("the modified creature was sacrificed this turn", None),
     ],
 )
 def test_sacrificed_guard_grammar(text, read):
-    got = sacrificed_guard(text)
-    assert (None if got is None else (got.card_type, got.quality[1])) == read
+    assert sacrificed_guard(text) == read
 
 
 @pytest.mark.parametrize("board", [LIMITED, BRAWL, COMMANDER], ids=lambda b: b.name)

@@ -121,33 +121,6 @@ def _retire(name: str, row: str) -> str:
     ("name", "effect", "inner"),
     [
         (
-            "Nasty End",
-            {"type": "Draw", "count": _fixed(3), "target": {"type": "Controller"}},
-            {
-                "type": "CostPaidObjectMatchesFilter",
-                "filter": _typed(
-                    ["Creature"], [{"type": "HasSupertype", "value": "Legendary"}]
-                ),
-            },
-        ),
-        (
-            "Jetmir's Fixer",
-            _counters(1),
-            _spent(
-                {
-                    "type": "FromSource",
-                    "source_filter": _typed([{"Subtype": "Treasure"}], []),
-                },
-                "GT",
-                0,
-            ),
-        ),
-        (
-            "Paragon of Modernity",
-            _counters(1),
-            _spent({"type": "DistinctColors"}, "EQ", 3),
-        ),
-        (
             "Lithomantic Barrage",
             {
                 "type": "DealDamage",
@@ -315,18 +288,65 @@ def _instead(name: str, label: str) -> dict:
     return upgrade
 
 
-@pytest.mark.retirement_canary
-def test_a_beheld_power_canary():
-    """What an optional additional cost buys (Voltage Surge), its damage the power of
-    the Dragon revealed or chosen."""
-    upgrade = _instead("Dragon's Fire", "instead_condition")
-    assert upgrade["condition"] == {"type": "AdditionalCostPaidInstead"}
-    power = {"type": "Power", "scope": {"type": "CostPaidObject"}}
-    assert upgrade["effect"] == {
-        "type": "DealDamage",
-        "amount": {"type": "Ref", "qty": power},
-        "target": {"type": "ParentTarget"},
+def _spent_from(metric: dict, comparator: str, count: int) -> dict:
+    qty = {"type": "ManaSpentToCast", "scope": "ResolvingActivation", "metric": metric}
+    return {
+        "type": "QuantityCheck",
+        "lhs": {"type": "Ref", "qty": qty},
+        "comparator": comparator,
+        "rhs": _fixed(count),
     }
+
+
+# invariant: phase's own record, whose sentence a row of ours typed until v0.148.0
+@pytest.mark.parametrize(
+    ("name", "asked"),
+    [
+        # "If the sacrificed creature was legendary, draw three cards instead."
+        (
+            "Nasty End",
+            {
+                "type": "CostPaidObjectMatchesFilter",
+                "filter": _typed(
+                    ["Creature"], [{"type": "HasSupertype", "value": "Legendary"}]
+                ),
+            },
+        ),
+        # "If mana from a Treasure was spent to activate this ability, ..."
+        (
+            "Jetmir's Fixer",
+            _spent_from(
+                {
+                    "type": "FromSource",
+                    "source_filter": _typed([{"Subtype": "Treasure"}], []),
+                },
+                "GT",
+                0,
+            ),
+        ),
+        # "If exactly three colors of mana were spent to activate this ability, ..."
+        ("Paragon of Modernity", _spent_from({"type": "DistinctColors"}, "EQ", 3)),
+        # "If you revealed a Dragon card or chose a Dragon as you cast this spell, ..."
+        (
+            "Dragon's Fire",
+            {"type": "AdditionalCostPaid", "origin": "Printed"},
+        ),
+    ],
+)
+def test_an_instead_phase_types_itself_now(name, asked):
+    """The "instead" arm hangs on the guard its sentence names."""
+    (rec,) = test_phase_records(name)
+    (upgrade,) = _nodes(correct_parked_sentences(rec), "ConditionInstead")
+    assert asked.items() <= upgrade["inner"].items()
+
+
+# invariant: phase's own record ("to that creature": the target chosen before)
+@pytest.mark.parametrize("name", ["Moonlight Hunt", "Case of the Gateway Express"])
+def test_a_chosen_recipient_phase_types_itself_now(name):
+    (rec,) = test_phase_records(name)
+    (hit,) = _nodes(correct_parked_sentences(rec), "EachSourceDealsDamage")
+    slot = {"type": "ParentTargetSlot", "index": 0}
+    assert hit["recipient"] == {"type": "Shared", "data": slot}
 
 
 @pytest.mark.retirement_canary
@@ -378,7 +398,7 @@ def test_an_upgrade_reads_between_its_two_arms():
 
 
 @pytest.mark.retirement_canary
-@pytest.mark.parametrize("name", ["Moonlight Hunt", "Case of the Gateway Express"])
+@pytest.mark.parametrize("name", ["Kamahl's Will", "Nissa's Judgment"])
 def test_a_chosen_recipient_canary(name):
     (rec,) = test_phase_records(name)
     (before,) = _nodes(rec, "EachSourceDealsDamage")

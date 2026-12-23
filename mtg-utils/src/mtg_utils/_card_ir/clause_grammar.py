@@ -3909,49 +3909,23 @@ def saga_chapter_text(description: str, oracle: str) -> str:
 # ── A condition on the object a cost sacrificed ───────────────────────────────
 
 
-@dataclass(frozen=True)
-class SacrificedGuard:
-    """What a dropped "if the sacrificed X was Y" asks of the object a cost
-    sacrificed: its card type (``"Creature"`` / ``"Artifact"`` /
-    ``"Permanent"``) and the quality it must have (``("supertype",
-    "Legendary")``, ``("property", "Modified")``)."""
-
-    card_type: str
-    quality: tuple[str, str]
-
-
-_SACRIFICED_NOUN = comb.alt(
-    comb.value("Creature", comb.keyword({"creature"})),
-    comb.value("Artifact", comb.keyword({"artifact"})),
-    comb.value("Permanent", comb.keyword({"permanent"})),
-)
-_SACRIFICED_QUALITY = comb.alt(
-    comb.value(("supertype", "Legendary"), comb.keyword({"legendary"})),
-    comb.value(("property", "Modified"), comb.keyword({"modified"})),
-)
-_SACRIFICED_GUARD = comb.alt(
-    comb.seq(
-        comb.phrase({"the"}, {"sacrificed"}),
-        _SACRIFICED_NOUN,
-        comb.keyword({"was"}),
-        _SACRIFICED_QUALITY,
-    ).map(lambda r: SacrificedGuard(card_type=r[1], quality=r[3])),
-    comb.seq(
-        comb.keyword({"the"}),
-        _SACRIFICED_QUALITY,
-        _SACRIFICED_NOUN,
-        comb.phrase({"was"}, {"sacrificed"}),
-    ).map(lambda r: SacrificedGuard(card_type=r[2], quality=r[1])),
+_SACRIFICED_GUARD = comb.seq(
+    comb.phrase({"the"}, {"modified"}),
+    comb.alt(
+        comb.value("Creature", comb.keyword({"creature"})),
+        comb.value("Artifact", comb.keyword({"artifact"})),
+        comb.value("Permanent", comb.keyword({"permanent"})),
+    ),
+    comb.phrase({"was"}, {"sacrificed"}),
 )
 
 
-def sacrificed_guard(text: str) -> SacrificedGuard | None:
-    """What a condition phase could not parse asks of the object a cost
-    sacrificed, and nothing more: "the sacrificed creature was legendary"
-    (Gríma Wormtongue), "the modified creature was sacrificed" (Lethal
-    Throwdown). ``None`` for anything else."""
+def sacrificed_guard(text: str) -> str | None:
+    """The card type of "the modified creature was sacrificed" (Lethal Throwdown): a
+    condition phase could not parse that asks the object a cost sacrificed to have
+    been modified (CR 700.9), and nothing more. ``None`` for anything else."""
     read = _SACRIFICED_GUARD.run(text)
-    return read[0] if read is not None and not read[1].strip(" .") else None
+    return read[0][1] if read is not None and not read[1].strip(" .") else None
 
 
 def guard_sentence(description: str, guard: str) -> int | None:
@@ -4229,80 +4203,43 @@ _INSTEAD_FORM_RXS = (
 )
 _COLOR_NAMES = ("white", "blue", "black", "red", "green")
 _ONE_COLOR = "|".join(_COLOR_NAMES)
-_MANA_FROM_RX = re.compile(r"mana from an? (\w+) was spent to activate this ability")
-_MANA_COLORS_RX = re.compile(
-    r"exactly (\w+) colors of mana were spent to activate this ability"
-)
 _TARGET_COLORS_RX = re.compile(
     rf"that target is ({_ONE_COLOR})(?: and/or ({_ONE_COLOR}))?"
 )
-_BEHELD_RX = re.compile(
-    r"you revealed an? (\w+) card or chose an? \1 as you cast this spell"
-)
 _COUNTED_TARGET_RX = re.compile(r"that creature has a \+1/\+1 counter on it")
 _DAMAGE_RX = re.compile(r"(?:~|it) deals (\d+) damage(?: to it)?")
-_POWER_DAMAGE_RX = re.compile(
-    r"~ deals damage equal to the power of that card or creature"
-)
-_DRAW_RX = re.compile(r"draw (\w+) cards?")
-_COUNTERS_RX = re.compile(r"put (\w+) \+1/\+1 counters? on (?:~|it)")
-_InsteadVerb = Literal["damage", "draw", "counters", "beheld_power"]
-_INSTEAD_VERBS: tuple[tuple[_InsteadVerb, re.Pattern[str]], ...] = (
-    ("damage", _DAMAGE_RX),
-    ("draw", _DRAW_RX),
-    ("counters", _COUNTERS_RX),
-)
 
 
 @dataclass(frozen=True)
 class ParkedInstead:
-    """An "instead" sentence phase parks: the guard it hangs on, as its kind and
-    what the kind asks (``("target_colors", "White Blue")``), and the instruction
-    that replaces the one before it (``damage`` / ``draw`` / ``counters``) with its
-    count."""
+    """An "instead" sentence phase parks: what it asks of the target of the damage
+    before it (one of ``colors``, or a +1/+1 counter on it where there are none), and
+    the ``damage`` dealt instead."""
 
-    guard: tuple[str, str]
-    verb: _InsteadVerb
-    count: int
+    colors: tuple[str, ...]
+    damage: int
 
 
 def _count_word(word: str) -> int | None:
     return int(word) if word.isdigit() else _NUMBER_WORDS.get(word)
 
 
-def _instead_guard(guard: str) -> tuple[str, str] | None:
-    if (sacrificed := sacrificed_guard(guard)) is not None:
-        named = sacrificed.quality == ("supertype", "Legendary")
-        return ("sacrificed", sacrificed.card_type) if named else None
-    if found := _MANA_FROM_RX.fullmatch(guard):
-        return "mana_from", found[1].capitalize()
-    if found := _MANA_COLORS_RX.fullmatch(guard):
-        count = _count_word(found[1])
-        return ("mana_colors", str(count)) if count else None
-    if found := _TARGET_COLORS_RX.fullmatch(guard):
-        return "target_colors", " ".join(c.capitalize() for c in found.groups() if c)
-    if found := _BEHELD_RX.fullmatch(guard):
-        return "beheld", found[1].capitalize()
-    if _COUNTED_TARGET_RX.fullmatch(guard):
-        return "target_counter", "P1P1"
-    return None
-
-
 def parked_instead(clause: str) -> ParkedInstead | None:
-    """An "instead" clause phase parks (CR 614.1a), where both its guard and the
-    instruction that replaces the one before it read: "If the sacrificed creature
-    was legendary, draw three cards instead" (Nasty End). ``None`` for a guard or an
+    """An "instead" clause phase parks (CR 614.1a) that changes how much damage the
+    instruction before it deals: "~ deals 5 damage instead if that target is white
+    and/or blue" (Lithomantic Barrage), "If that creature has a +1/+1 counter on it,
+    ~ deals 5 damage to it instead" (Bring Low). ``None`` for a guard or an
     instruction not read."""
     text = clause.strip(" .").lower()
     found = next((m for rx in _INSTEAD_FORM_RXS if (m := rx.fullmatch(text))), None)
-    guard = _instead_guard(found["guard"]) if found else None
-    if found is None or guard is None:
+    does = _DAMAGE_RX.fullmatch(found["does"]) if found else None
+    if found is None or does is None:
         return None
-    for verb, rx in _INSTEAD_VERBS:
-        if (read := rx.fullmatch(found["does"])) and (count := _count_word(read[1])):
-            return ParkedInstead(guard, verb, count)
-    if guard[0] == "beheld" and _POWER_DAMAGE_RX.fullmatch(found["does"]):
-        return ParkedInstead(guard, "beheld_power", 0)
+    if colors := _TARGET_COLORS_RX.fullmatch(found["guard"]):
+        named = tuple(c.capitalize() for c in colors.groups() if c)
+        return ParkedInstead(named, int(does[1]))
+    if _COUNTED_TARGET_RX.fullmatch(found["guard"]):
+        return ParkedInstead((), int(does[1]))
     return None
 
 

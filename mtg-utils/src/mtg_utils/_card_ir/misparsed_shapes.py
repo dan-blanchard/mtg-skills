@@ -61,16 +61,14 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   draw a card" on the object the cost was paid with (Hellish Sideswipe:
   ``CostPaidObjectMatchesFilter`` over the cost's type and the quality;
   Falkenrath Aristocrat's "If the sacrificed creature was a Human"). Where
-  the shared clause grammar reads a guard as a quality of the sacrificed
-  object (``clause_grammar.sacrificed_guard``: "the sacrificed creature was
-  legendary", "the modified creature was sacrificed") on an ability whose
+  the shared clause grammar reads the guard as "the modified <card type> was
+  sacrificed" (``clause_grammar.sacrificed_guard``; CR 700.9) on an ability whose
   cost or the face's additional cost sacrifices, that condition is written on
   the body that begins the sentence opening "If <guard>,"
   (``clause_grammar.guard_sentence``; a sentence is a ``SequentialSibling``
-  body), with the guard's card type and its supertype (``HasSupertype``) or
-  ``Modified`` property. One card at v0.148.0, Lethal Throwdown: phase types
-  "if the sacrificed creature / artifact was legendary" itself now (Gríma
-  Wormtongue, Splitting the Powerstone), in the same form.
+  body), with the guard's card type and the ``Modified`` property. One card at v0.148.0,
+  Lethal Throwdown: phase types "if the sacrificed creature / artifact was legendary"
+  itself now (Gríma Wormtongue, Splitting the Powerstone), in the same form.
   ``test_sacrificed_guard_canary`` fails once phase types the condition.
 
 * **A chosen card type whose options stand only on the choice.** "Choose
@@ -938,7 +936,6 @@ from mtg_utils._card_ir.clause_grammar import (
     PerpetualSubject,
     PowerDamageTarget,
     PumpSubject,
-    SacrificedGuard,
     SelfTransform,
     SplitPump,
     basic_type_choice,
@@ -1148,22 +1145,16 @@ def _sacrificed_guards(rec: dict) -> list[tuple[dict, dict]]:
     return out
 
 
-def _cost_paid_condition(read: SacrificedGuard) -> dict:
-    """Hellish Sideswipe's condition over the sacrificed object's type and
-    quality."""
-    kind, value = read.quality
-    prop = (
-        {"type": "HasSupertype", "value": value}
-        if kind == "supertype"
-        else {"type": value}
-    )
+def _cost_paid_condition(card_type: str) -> dict:
+    """Hellish Sideswipe's condition over the sacrificed object, asked to have been
+    modified (CR 700.9)."""
     return {
         "type": "CostPaidObjectMatchesFilter",
         "filter": {
             "type": "Typed",
-            "type_filters": [read.card_type],
+            "type_filters": [card_type],
             "controller": None,
-            "properties": [prop],
+            "properties": [{"type": "Modified"}],
         },
     }
 
