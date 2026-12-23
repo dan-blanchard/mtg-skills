@@ -67,14 +67,12 @@ from mtg_utils._card_ir.crosswalk import (
     aggregate_filter,
     chosen_type_payoffs,
     counter_kind,
-    damage_recipient,
     effect_filter,
     effect_owner_player_scope,
     effect_reaches_player,
     filter_controller,
     filter_core_types,
     filter_inzone_zones,
-    filter_predicates,
     filter_subtypes,
     graveyard_recursion,
     is_power_damage,
@@ -85,8 +83,6 @@ from mtg_utils._card_ir.crosswalk import (
     mana_spell_type_restriction,
     mod_keyword_name,
     named_permanent_refs,
-    normalised_keyword,
-    normalised_keyword_name,
     protective_keyword,
     pt_mod_signs,
     pump_is_negative,
@@ -314,39 +310,10 @@ def _keyword_dropped_match(tree: ConceptTree) -> bool:
 
 # ── sacrifice_outlets: the label's two gaps (ADR-0070) ─────────────────────
 # The key is the sacrifice-outlet label over the derived links
-# (``links.labels.makes_you_sacrifice``). Two cards the label cannot read keep
-# their serving here, each until phase types what is missing. CR 701.21a.
+# (``links.labels.makes_you_sacrifice``). A card the label cannot read keeps its
+# serving here until phase types what is missing. CR 701.21a. (Plumb the
+# Forbidden's sacrificed creatures are typed since phase v0.148.0.)
 _REMINDER_RX = re.compile(r"\([^)]*\)")
-
-
-def _untyped_sacrifice(concept: object) -> bool:
-    """A ``sacrifice`` concept whose sacrificed filter phase typed with no type
-    and no property: the subject is dropped."""
-    target = getattr(getattr(concept, "node", None), "target", None)
-    return (
-        tag_of(target) == "Typed"
-        and not filter_core_types(target)
-        and not filter_subtypes(target)
-        and not filter_predicates(target)
-    )
-
-
-def _untyped_sacrifice_gap(tree: ConceptTree) -> bool:
-    """A sacrifice phase typed with an empty filter ("you may sacrifice one or
-    more creatures" — Plumb the Forbidden): goes False once phase types the
-    subject, and the label reads the card from then on."""
-    return any(
-        c.concept == "sacrifice" and _untyped_sacrifice(c) for c in tree.iter_concepts()
-    )
-
-
-#: Plumb the Forbidden's additional cost (CR 601.2f: the total cost includes
-#: "sacrificing permanents").
-_SACRIFICE_CREATURES_COST_RX = re.compile(
-    r"\bas an additional cost to cast this spell, you may sacrifice one or more "
-    r"creatures\b",
-    re.IGNORECASE,
-)
 
 
 def _missing_face_gap(tree: ConceptTree) -> bool:
@@ -391,9 +358,7 @@ _SACRIFICE_A_CREATURE_COST_RX = re.compile(
 # put a creature card...onto the battlefield" survives only as the
 # CONSEQUENCE replacement [+1/+1 counters if mv<=3], Game Preserve's
 # symmetric "if all cards revealed are creature cards, put them onto the
-# battlefield" has NO node past the bare ``RevealTop``, Wakanda Forever!'s
-# ``Dig`` collapses the "onto the battlefield WITH a counter" OR "into your
-# hand" modal choice to a single ``destination: Hand``, and Green Sun's
+# battlefield" has NO node past the bare ``RevealTop``, and Green Sun's
 # Twilight's X-gated modal destination swallows into an Unimplemented
 # 'choose' with the ACTUAL destination logic nowhere reachable). Gap is an
 # ABSENCE proof over the SAME core/subtype helpers the structural arms use
@@ -477,32 +442,6 @@ def _cheat_kept_dest_misparse_match(tree: ConceptTree) -> bool:
     return bool(tree.oracle and _CHEAT_KEPT_DEST_MISPARSE_RX.search(tree.oracle))
 
 
-# (5) Ao, the Dawn Sky's own MODAL parser diagnostic, named exactly
-# ``modal_mode_unsupported_qualifier`` (phase's modal grammar can't
-# structure a "total mana value N or less" qualifier on a "put any number
-# of nonland permanent cards... onto the battlefield" mode) — anchored to
-# that literal diagnostic name, corpus-verified sole hit.
-def _cheat_modal_unsupported_gap(tree: ConceptTree) -> bool:
-    return any(
-        True
-        for n in tree.iter_typed()
-        if tag_of(n) == "Unimplemented"
-        and getattr(n, "name", None) == "modal_mode_unsupported_qualifier"
-    )
-
-
-def _cheat_modal_unsupported_match(tree: ConceptTree) -> bool:
-    for n in tree.iter_typed():
-        if tag_of(n) != "Unimplemented":
-            continue
-        if getattr(n, "name", None) != "modal_mode_unsupported_qualifier":
-            continue
-        desc = (getattr(n, "description", "") or "").lower()
-        if "onto the battlefield" in desc:
-            return True
-    return False
-
-
 # ── direct_damage — shared gap for the whole dropped-clause/upstream-parse-
 # failure residual (ADR-0039 W7 endgame) ─────────────────────────────────────
 # No ``DealDamage``/``DamageAll``/``DamageEachPlayer`` node ANYWHERE in the
@@ -557,23 +496,6 @@ _CURSE_SHAKEN_FAITH_RX = re.compile(
 
 def _curse_shaken_faith_match(tree: ConceptTree) -> bool:
     return bool(_CURSE_SHAKEN_FAITH_RX.search(tree.oracle or ""))
-
-
-# (4) Flames of the Blood Hand's HEADLINE sentence — "~ deals 4 damage to
-# target player or planeswalker." — is dropped WHOLESALE; the only surviving
-# unit is the THIRD sentence's "gains no life instead" replacement effect
-# (an ``Unimplemented`` under an ``S_replacements`` wrapper). Unlike the
-# trailing-clause idioms below, the missing clause here is the FIRST
-# sentence, not a tail.
-_FLAMES_BLOOD_HAND_RX = re.compile(
-    r"deals \d+ damage to target player or planeswalker\. the damage "
-    r"can't be prevented",
-    re.IGNORECASE,
-)
-
-
-def _flames_blood_hand_match(tree: ConceptTree) -> bool:
-    return bool(_FLAMES_BLOOD_HAND_RX.search(tree.oracle or ""))
 
 
 # (7) Insult // Injury's Aftermath back face ("Injury deals 2 damage to
@@ -813,45 +735,6 @@ def _donate_superlative_match(tree: ConceptTree) -> bool:
 # opponent-owned "this emblem deals 1 damage to you" emblem is the one member the
 # lane does not read (the recipient is the emblem's own controller — the opponent
 # — which the player-reaching read files as self-damage); logged, not bridged.
-
-
-# ── phase v0.66.0 pin bump: the "each <source> … deals damage equal to its
-# power" rider ───────────────────────────────────────────────────────────────
-# v0.53.0 (#7322, "resolve per-source power in each-X-deals-damage clauses")
-# fails the per-source rider CLOSED as ``Unimplemented(name="each_source_
-# unrepresentable_rider")``: Master of the Wild Hunt's "Each Wolf tapped this
-# way deals damage equal to its power to target creature" was a typed
-# ``DealDamage{amount: Ref(Power, Anaphoric), target: Typed(Creature)}`` at
-# v0.45.0 (the one commander-legal member; Season's Beatings is not legal).
-# The clause is single-target creature burn scaled on each source's own
-# power (CR 120.3 — damage dealt to a creature by a creature source; the
-# ``creature_ping`` doer shape) — served for both keys off the residue's own
-# text, gated on there being NO typed creature-reaching damage node left.
-_EACH_SOURCE_RIDER_RX = re.compile(
-    r"\bdeals damage equal to its power to (?:target|another target|each) creature\b",
-    re.IGNORECASE,
-)
-
-
-def _each_source_rider_descs(tree: ConceptTree) -> Iterator[str]:
-    for n in tree.iter_typed():
-        if tag_of(n) == "Unimplemented" and (
-            getattr(n, "name", None) == "each_source_unrepresentable_rider"
-        ):
-            yield getattr(n, "description", "") or ""
-
-
-def _no_creature_reaching_damage_node(tree: ConceptTree) -> bool:
-    for n in tree.iter_typed():
-        if tag_of(n) in DAMAGE_EFFECT_TAGS and "Creature" in (
-            filter_core_types(damage_recipient(n))
-        ):
-            return False
-    return True
-
-
-def _each_source_rider_match(tree: ConceptTree) -> bool:
-    return _says(_EACH_SOURCE_RIDER_RX, _each_source_rider_descs(tree))
 
 
 # ── The scaling/restricted/note-type "Add mana" residue class → ramp ────────
@@ -1893,29 +1776,18 @@ def _enters_and_gains_protection_match(tree: ConceptTree) -> bool:
 
 # Sokrates, Athenian Teacher: "{T}: Until end of turn, target creature gains 'If
 # this creature would deal combat damage to a player, prevent that damage. …'" —
-# a granted prevention shield that neutralises an attacker (CR 615.1), which phase
-# v0.94.0 misparses as a ``CreateToken`` replacement with a ``Half`` quantity
-# modification. The gap is that wrong node; the match its own description.
+# a granted prevention shield that neutralises an attacker (CR 615.1). Phase
+# v0.148.0 types the grant (a ``GrantAbility`` on the target creature) and parks
+# the granted replacement in it; through v0.133.0 it wrote a ``CreateToken``
+# replacement instead.
 _GRANTED_COMBAT_PREVENTION_RX = re.compile(
-    r"gains \"if ~ would deal combat damage to a player, prevent that damage",
+    r"\bif ~ would deal combat damage to a player, prevent that damage\b",
     re.IGNORECASE,
 )
 
 
-def _create_token_prevention_nodes(tree: ConceptTree) -> list[str]:
-    return [
-        getattr(n, "description", "") or ""
-        for n in tree.iter_typed()
-        if getattr(n, "event", None) == "CreateToken"
-    ]
-
-
-def _misparsed_granted_prevention_gap(tree: ConceptTree) -> bool:
-    return _says(_GRANTED_COMBAT_PREVENTION_RX, _create_token_prevention_nodes(tree))
-
-
-def _misparsed_granted_prevention_match(tree: ConceptTree) -> bool:
-    return _says(_GRANTED_COMBAT_PREVENTION_RX, _create_token_prevention_nodes(tree))
+def _parked_granted_prevention(tree: ConceptTree) -> bool:
+    return _says(_GRANTED_COMBAT_PREVENTION_RX, tree.residues("unparsed_replacement"))
 
 
 # ── Akiri, Fearless Voyager / Dauntless Bodyguard → board_protection ─────────────
@@ -2190,24 +2062,6 @@ def _copy_spell_condition_gap(tree: ConceptTree) -> bool:
     ) and _says(_COPY_SPELL_CONDITION_RX, tree.residues("unparsed_condition"))
 
 
-# Wakka, Devoted Guardian's go-wide counter spread → type_matters (Warrior).
-# Through v0.94.0 the PutCounterAll over "each other creature you control" fired
-# creatures_matter, which opens the CLASS tribe Warrior behind the go-wide gate
-# (lanes._type_matters_go_wide). Subject-fixed, so the match also needs the card
-# to be a Warrior.
-_GO_WIDE_COUNTERS_RX = re.compile(
-    r"\bput a \+1/\+1 counter on each other creature you control\b", re.IGNORECASE
-)
-
-
-def _go_wide_counters_gap(tree: ConceptTree) -> bool:
-    return _says(_GO_WIDE_COUNTERS_RX, tree.residues("unparsed_condition"))
-
-
-def _go_wide_counters_warrior_match(tree: ConceptTree) -> bool:
-    return "Warrior" in tree.card_subtypes and _oracle_says(tree, _GO_WIDE_COUNTERS_RX)
-
-
 # A conditional alt-win / alt-loss → win_lose_game: Ramses "if they were attacked
 # this turn by an Assassin you controlled, you win the game"; Vessel of the
 # All-Consuming "if it has dealt 10 or more damage to that player this turn, they
@@ -2337,33 +2191,18 @@ def _exile_from_hand_gap(tree: ConceptTree) -> bool:
     return _says(_EXILE_FROM_HAND_RX, tree.unknown_trigger_modes())
 
 
-# ── Unknown trigger modes and dropped modes ──────────────────────────────────
-# Phase v0.104.0 reads three payoff events as ``Unknown`` modes, the event only
-# in the mode's own text: Nicanzil, Current Conductor's "Whenever a creature you
-# control explores a land card / a nonland card" (explore_matters, CR 701.44a),
-# Dream Devourer's "Whenever you foretell a card" (foretell_matters, CR
-# 702.143a), and The Fourth Doctor's reflexive "When you do, create a Food
-# token" (CR 603.12), whose ``Unknown`` mode keeps only "when you do" and no
-# ``execute`` at all, so the Food (CR 111.10b) is gone (food_makers). You Find a
-# Cursed Idol's third mode keeps its Treasure and drops "and venture into the
-# dungeon" (CR 701.49a) without a trace — venture_makers.
-_EXPLORES_RX = re.compile(
-    r"\bwhenever a creature you control explores\b", re.IGNORECASE
-)
-_FORETELL_EVENT_RX = re.compile(r"\bwhenever you foretell\b", re.IGNORECASE)
+# ── Dropped reflexive and venture clauses ────────────────────────────────────
+# The Fourth Doctor's reflexive "When you do, create a Food token" (CR 603.12) is
+# an ``Unknown`` mode that keeps only "when you do" and no ``execute`` at all, so
+# the Food (CR 111.10b) is gone (food_makers). You Find a Cursed Idol's third mode
+# keeps its Treasure and drops "and venture into the dungeon" (CR 701.49a)
+# without a trace — venture_makers. (Nicanzil's explores and Dream Devourer's
+# foretell triggers are typed since phase v0.148.0; their rows retired.)
 _WHEN_YOU_DO_RX = re.compile(r"^when you do$", re.IGNORECASE)
 _REFLEXIVE_FOOD_RX = re.compile(r"\bwhen you do, create a food token\b", re.IGNORECASE)
 _TREASURE_AND_VENTURE_RX = re.compile(
     r"\bcreate a treasure token and venture into the dungeon\b", re.IGNORECASE
 )
-
-
-def _explore_event_gap(tree: ConceptTree) -> bool:
-    return _says(_EXPLORES_RX, tree.unknown_trigger_modes())
-
-
-def _foretell_event_gap(tree: ConceptTree) -> bool:
-    return _says(_FORETELL_EVENT_RX, tree.unknown_trigger_modes())
 
 
 def _reflexive_food_gap(tree: ConceptTree) -> bool:
@@ -2494,13 +2333,13 @@ BRIDGES: dict[str, Bridge] = {
             todo=(
                 "upstream phase-rs report candidate (Dan posts): 'can't attack "
                 "you' / 'no more than one creature can attack you' parks as a "
-                "residue or a hollow static def (Teferi's Moat, Sivitri, Web of "
-                "Inertia, Mirri) — retires per card as phase emits a CantAttack "
-                "with the defended player, or MaxAttackersEachCombat"
+                "residue or a hollow static def (Teferi's Moat, Sivitri, "
+                "Varchild) — retires per card as phase emits a CantAttack with "
+                "the defended player"
             ),
             census=(
-                "9 hits / 1,944 residues + hollow static defs of the legal corpus "
-                "(the 9 pins), MTGJSON 2026-09-22 @ phase v0.94.0, 2026-10-08"
+                "6 hits / every card the bulk holds (the 5 pins and Agyrem, legal "
+                "nowhere), phase v0.148.0, 2026-12-23"
             ),
             pins=(
                 "Teferi's Moat",
@@ -2510,8 +2349,8 @@ BRIDGES: dict[str, Bridge] = {
                 # v0.131.0: an AddRestriction ProhibitActivity (Attack) on the
                 # opponent's turn. Immortal Obligation graduated at v0.133.0: its
                 # duty-counter clause is typed (phase #11303), a CantAttack
-                # granted to the returned creature.
-                "Mirri, Weatherlight Duelist",
+                # granted to the returned creature. Mirri, Weatherlight Duelist
+                # graduated at v0.148.0: a MaxAttackersEachCombat on you.
                 "Varchild, Betrayer of Kjeldor",
                 "Illusionist's Gambit",
             ),
@@ -2596,24 +2435,23 @@ BRIDGES: dict[str, Bridge] = {
             match=_enters_and_gains_protection_match,
         ),
         Bridge(
-            bridge_id="sokrates_granted_prevention_misparse",
+            bridge_id="granted_combat_prevention_parked",
             key="board_protection",
             kind="upstream_parse_failure",
             todo=(
                 "upstream phase-rs report candidate (Dan posts): a granted 'If "
                 "this creature would deal combat damage to a player, prevent that "
-                "damage' parses as an AddTargetReplacement with event CreateToken "
-                "and a Half quantity modification — retires on the phase bump that "
-                "emits a granted DamageDone prevention replacement"
+                "damage' is parked as an unparsed_replacement inside the typed "
+                "GrantAbility — retires on the phase bump that emits a granted "
+                "DamageDone prevention replacement"
             ),
             census=(
-                "1 hit / the legal corpus's CreateToken replacements whose "
-                "description says 'prevent' (Sokrates, Athenian Teacher), MTGJSON "
-                "2026-09-22 @ phase v0.94.0, 2026-10-08"
+                "1 hit / every card the bulk holds (Sokrates, Athenian Teacher), "
+                "phase v0.148.0, 2026-12-23"
             ),
             pins=("Sokrates, Athenian Teacher",),
-            gap=_misparsed_granted_prevention_gap,
-            match=_misparsed_granted_prevention_match,
+            gap=_parked_granted_prevention,
+            match=_parked_granted_prevention,
         ),
         Bridge(
             bridge_id="akiri_unattach_selfref_grant",
@@ -2919,29 +2757,6 @@ BRIDGES: dict[str, Bridge] = {
             match=_keyword_dropped_match,
         ),
         Bridge(
-            bridge_id="sacrifice_cost_subject_dropped",
-            key="sacrifice_outlets",
-            # phase types the Sacrifice and drops its subject: a wrong typed
-            # node, no residue.
-            kind="upstream_parse_failure",
-            todo=(
-                "upstream phase-rs report candidate (Dan posts): 'you may "
-                "sacrifice one or more creatures' as an additional cost parses "
-                "as a Sacrifice whose filter names no type — retires on the "
-                "phase bump that types the subject (the outlet link then reads "
-                "it)"
-            ),
-            census=(
-                "1 hit / 32,573 commander-legal (Plumb the Forbidden); the "
-                "empty-filter Sacrifice shape holds 3 (Choice of Damnations' "
-                "and Tectonic Split's are another player's or lands), phase "
-                "v0.133.0, 2026-11-29"
-            ),
-            pins=("Plumb the Forbidden",),
-            gap=_untyped_sacrifice_gap,
-            match=_oracle_match(_SACRIFICE_CREATURES_COST_RX),
-        ),
-        Bridge(
             bridge_id="sacrifice_cost_aftermath_face_missing",
             key="sacrifice_outlets",
             kind="missing_face",
@@ -2973,17 +2788,16 @@ BRIDGES: dict[str, Bridge] = {
                 "ZERO residue (Matter Reshaper's 'mana value 3 or less', "
                 "Eladamri's 'if you reveal a creature card'), or the "
                 "reveal/put mechanism itself never becoming a node "
-                "(Turntimber Symbiosis, Game Preserve, Wakanda Forever!'s "
-                "modal-to-Hand collapse, Green Sun's Twilight's X-gated "
+                "(Turntimber Symbiosis, Game Preserve, Green Sun's Twilight's X-gated "
                 "destination) — retires PER-NODE as each filter/count/"
                 "destination lands real evidence (the existing structural "
                 "arms fire on their own, no edit needed here)"
             ),
             census=(
-                "8 hits / 31,622 commander-legal, matched against each "
-                "card's own verbatim dropped-clause phrasing (a card-name-"
+                "5 hits (the pins) / every card the bulk holds, matched against "
+                "each card's own verbatim dropped-clause phrasing (a card-name-"
                 "keyed enumeration, not a generic substring — GLOSSARY.md's "
-                "third residue class), phase v0.20.0, 2026-07-11"
+                "third residue class), phase v0.148.0, 2026-12-23"
             ),
             pins=(
                 "Matter Reshaper",
@@ -2991,7 +2805,8 @@ BRIDGES: dict[str, Bridge] = {
                 # Curse of Misfortunes graduated at phase v0.131.0: its
                 # SearchLibrary filter is a typed Enchantment — Curse.
                 "Empty the Laboratory",
-                "Wakanda Forever!",
+                # Wakanda Forever! graduated at phase v0.148.0: its Dig puts one
+                # card onto the battlefield and keeps a second (``second_keep``).
                 "Game Preserve",
                 "Green Sun's Twilight",
             ),
@@ -3024,30 +2839,6 @@ BRIDGES: dict[str, Bridge] = {
             pins=("Chaos Mutation", "Chaotic Transformation"),
             gap=_cheat_no_battlefield_type_evidence,
             match=_cheat_kept_dest_misparse_match,
-        ),
-        Bridge(
-            bridge_id="cheat_modal_mode_unsupported_qualifier",
-            key="cheat_into_play",
-            kind="upstream_parse_failure",
-            todo=(
-                "upstream phase-rs report candidate (Dan posts): the "
-                "modal parser can't structure a 'total mana value N or "
-                "less' qualifier on a mode's 'put any number of nonland "
-                "permanent cards... onto the battlefield' effect, parking "
-                "the WHOLE mode as Unimplemented(name="
-                "'modal_mode_unsupported_qualifier') — retires on a phase "
-                "bump that structures the qualifier"
-            ),
-            census=(
-                "1 hit / 31,622 commander-legal Unimplemented nodes named "
-                "'modal_mode_unsupported_qualifier' mentioning 'onto the "
-                "battlefield', phase v0.20.0, 2026-07-11 (Ao, the Dawn "
-                "Sky is the SOLE hit — the diagnostic name itself is rare "
-                "corpus-wide)"
-            ),
-            pins=("Ao, the Dawn Sky",),
-            gap=_cheat_modal_unsupported_gap,
-            match=_cheat_modal_unsupported_match,
         ),
         Bridge(
             bridge_id="vexing_arcanix_reveal_misread_damage_drop",
@@ -3100,27 +2891,6 @@ BRIDGES: dict[str, Bridge] = {
             pins=("Curse of Shaken Faith",),
             gap=_no_player_reaching_damage_node,
             match=_curse_shaken_faith_match,
-        ),
-        Bridge(
-            bridge_id="flames_blood_hand_headline_clause_drop",
-            key="direct_damage",
-            kind="dropped_clause",
-            todo=(
-                "upstream phase-rs report candidate (Dan posts): Flames of "
-                "the Blood Hand's HEADLINE sentence ('~ deals 4 damage to "
-                "target player or planeswalker.') is dropped wholesale — "
-                "only the third sentence's 'gains no life instead' "
-                "replacement survives as a unit. Retires on a phase bump "
-                "that structures the first sentence alongside the "
-                "replacement it currently emits alone"
-            ),
-            census=(
-                "1 hit / 31,622 commander-legal (Flames of the Blood Hand, "
-                "a singleton idiom), phase v0.20.0, 2026-07-11"
-            ),
-            pins=("Flames of the Blood Hand",),
-            gap=_no_player_reaching_damage_node,
-            match=_flames_blood_hand_match,
         ),
         Bridge(
             bridge_id="insult_injury_aftermath_face_unparsed",
@@ -4049,42 +3819,6 @@ BRIDGES: dict[str, Bridge] = {
             match=_oracle_match(_EXILE_FROM_HAND_RX),
         ),
         Bridge(
-            bridge_id="explore_payoff_trigger_unknown_mode",
-            key="explore_matters",
-            kind="upstream_parse_failure",
-            todo=(
-                "upstream phase-rs report candidate (Dan posts): 'Whenever a "
-                "creature you control explores a land card / a nonland card' is "
-                "an Unknown trigger mode at v0.104.0 — retires on the phase bump "
-                "that types it as an Explored watcher (the land / nonland split "
-                "as its filter)"
-            ),
-            census=(
-                "1 hit / 307 Unknown trigger modes of the corpus (Nicanzil, "
-                "Current Conductor, both of its triggers), phase v0.104.0"
-            ),
-            pins=("Nicanzil, Current Conductor",),
-            gap=_explore_event_gap,
-            match=_oracle_match(_EXPLORES_RX),
-        ),
-        Bridge(
-            bridge_id="foretell_payoff_trigger_unknown_mode",
-            key="foretell_matters",
-            kind="upstream_parse_failure",
-            todo=(
-                "upstream phase-rs report candidate (Dan posts): 'Whenever you "
-                "foretell a card' is an Unknown trigger mode at v0.104.0 — "
-                "retires on the phase bump that types the foretell event"
-            ),
-            census=(
-                "1 hit / 307 Unknown trigger modes of the corpus (Dream "
-                "Devourer), phase v0.104.0"
-            ),
-            pins=("Dream Devourer",),
-            gap=_foretell_event_gap,
-            match=_oracle_match(_FORETELL_EVENT_RX),
-        ),
-        Bridge(
             bridge_id="reflexive_food_trigger_dropped",
             key="food_makers",
             kind="dropped_clause",
@@ -4211,28 +3945,12 @@ def _no_shield_counter_node(tree: ConceptTree) -> bool:
 _ONE_SIDED_SWEEP_RX = re.compile(
     r"\bdeals \d+ damage to each creature that doesn't have\b", re.IGNORECASE
 )
+
+
 # A shrink phase drops with no node: Decimator Beetle's attack trigger keeps only
 # its "remove a -1/-1 counter" half; Zealous Persecution keeps only its anthem
 # half. A row emits one key, so Zealous Persecution's one-sided sweep reaches
 # ``debuff_makers`` here and never ``mass_removal``.
-# A wither grant phase fails to parse: Everlasting Torment's "All damage is
-# dealt as though its source had wither" survives only as a parser residue.
-_DROPPED_WITHER_RX = re.compile(
-    r"\bas though (?:its|their) sources? had wither\b", re.IGNORECASE
-)
-
-
-def _no_wither_node(tree: ConceptTree) -> bool:
-    """No wither on the card's tree: no printed keyword and no ``AddKeyword``
-    granting it (CR 702.80a)."""
-    if any(normalised_keyword_name(k) == "wither" for k in tree.card_keywords):
-        return False
-    return not any(
-        tag_of(n) == "AddKeyword" and normalised_keyword(n) == "wither"
-        for n in tree.iter_typed()
-    )
-
-
 _DROPPED_SHRINK_RX = re.compile(
     r"\bput a -1/-1 counter on up to one target creature defending player "
     r"controls\b|\bcreatures your opponents control get -\d+/-\d+\b",
@@ -4274,22 +3992,6 @@ _SPELL_REDIRECT_RX = re.compile(
 
 def _redirect_parked(tree: ConceptTree) -> bool:
     return _says(_SPELL_REDIRECT_RX, tree.residues())
-
-
-# ── xspell_matters: an {X}-spell payoff whose {X} qualifier phase loses ─────
-# The payoff ``lanes.triggers_damage._xspell_matters`` reads is a cast watcher
-# or a card filter carrying ``HasXInManaCost`` (CR 107.3). Paradox Surveyor's
-# dig and Scalar Scholar's perpetual grant drop the {X} card filter with no
-# trace. (Unbound Flourishing's parked "contains {X}" clause parses since phase
-# v0.118.0; its row retired.)
-_X_CARD_RX = re.compile(
-    r"\bcards? (?:you own )?with \{X\} in (?:its|their) mana costs?", re.IGNORECASE
-)
-
-
-def _no_x_cost_filter(tree: ConceptTree) -> bool:
-    """No node names a card with {X} in its mana cost."""
-    return all(tag_of(n) != "HasXInManaCost" for n in tree.iter_typed())
 
 
 # ── team_boost_or_grant: a team keyword grant phase loses ─────────────────────────────
@@ -4373,29 +4075,6 @@ BRIDGES.update(
                 match=_oracle_match(_DROPPED_SHRINK_RX),
             ),
             Bridge(
-                bridge_id="wither_grant_unparsed",
-                key="minus_counters_matter",
-                scope="each",
-                kind="upstream_parse_failure",
-                todo=(
-                    "upstream phase-rs report candidate (Dan posts): a wither "
-                    "grant phase fails to parse (an effect-parser residue) — "
-                    "Everlasting Torment's 'All "
-                    "damage is dealt as though its source had wither' (damage "
-                    "to a creature is -1/-1 counters, CR 702.80a): Auntie Ool's "
-                    "-1/-1 counter need never saw it, and Blight Curse cut it "
-                    "as dead weight (2026-11-02). Retires on the bump that "
-                    "types the grant"
-                ),
-                census=(
-                    "1 hit / 32,046 commander-legal (Everlasting Torment), "
-                    "MTGJSON 2026-10-17 @ phase v0.118.0"
-                ),
-                pins=("Everlasting Torment",),
-                gap=_no_wither_node,
-                match=_oracle_match(_DROPPED_WITHER_RX),
-            ),
-            Bridge(
                 bridge_id="modified_reference_dropped",
                 key="modified_matters",
                 kind="dropped_clause",
@@ -4463,25 +4142,6 @@ BRIDGES.update(
                 pins=("Emissary of Grudges", "Meddle", "Quicksilver Dragon"),
                 gap=_redirect_parked,
                 match=_oracle_match(_SPELL_REDIRECT_RX),
-            ),
-            Bridge(
-                bridge_id="xspell_card_filter_dropped",
-                key="xspell_matters",
-                kind="dropped_clause",
-                todo=(
-                    "upstream phase-rs report candidate (Dan posts): 'a card with "
-                    "{X} in its mana cost' dropped from a card filter with no node "
-                    "— Paradox Surveyor's dig keeps only 'a land card', Scalar "
-                    "Scholar's perpetual grant reads every card you own. Retires "
-                    "on the bump that carries HasXInManaCost there"
-                ),
-                census=(
-                    "2 hits / 32,046 commander-legal (Paradox Surveyor, Scalar "
-                    "Scholar), MTGJSON 2026-10-17 @ phase v0.104.0"
-                ),
-                pins=("Paradox Surveyor", "Scalar Scholar"),
-                gap=_no_x_cost_filter,
-                match=_oracle_match(_X_CARD_RX),
             ),
             Bridge(
                 bridge_id="team_keyword_grant_misscoped_selfref",
@@ -4787,14 +4447,6 @@ BRIDGES.update(
 # clauses phase parks, mistypes or drops.
 
 
-def _no_graveyard_reanimation(tree: ConceptTree) -> bool:
-    """No node puts a card from a graveyard onto the battlefield."""
-    return not any(
-        (hit := graveyard_recursion(n)) is not None and hit.dest == "battlefield"
-        for n in tree.iter_typed()
-    )
-
-
 def _typeless_reanimation(tree: ConceptTree) -> bool:
     """A reanimation whose moved filter names no card type or subtype (the
     "creature cards" phase drops)."""
@@ -4807,21 +4459,11 @@ def _typeless_reanimation(tree: ConceptTree) -> bool:
     )
 
 
-# Custodi Soulcaller and Venerable Warsinger park the reanimation as an
-# Unimplemented node carrying only its "where X is …" clause; Can't Stay Away,
-# Vigor Mortis and Aberrant Return type the whole spell as a replacement.
-_CREATURE_REANIMATION_RX = re.compile(
-    r"\breturn target creature card (?:with mana value \S+ or less )?from your "
-    r"graveyard to the battlefield\b"
-    r"|\bput one, two, or three target creature cards from graveyards onto the "
-    r"battlefield\b",
-    re.IGNORECASE,
-)
-# Agadeem's Awakening's and Lich-Knights' Conquest's "creature cards", and
-# Balthor's "black and all red creature cards", drop from the filter.
+# Lich-Knights' Conquest's "creature cards" and Balthor's "black and all red
+# creature cards" drop from the filter (Agadeem's Awakening's are typed since
+# phase v0.148.0).
 _TYPELESS_REANIMATION_RX = re.compile(
-    r"\bcreature cards? from (?:your|their) graveyards? to the battlefield\b"
-    r"|\bfrom your graveyard to the battlefield any number of target creature cards\b",
+    r"\bcreature cards? from (?:your|their) graveyards? to the battlefield\b",
     re.IGNORECASE,
 )
 
@@ -4877,45 +4519,21 @@ BRIDGES.update(
         b.bridge_id: b
         for b in (
             Bridge(
-                bridge_id="creature_reanimation_misparse",
-                key="permanent_recast",
-                kind="upstream_parse_failure",
-                todo=(
-                    "upstream phase-rs report candidate (Dan posts): a creature "
-                    "reanimation leaves no graveyard-to-battlefield node — Can't "
-                    "Stay Away types the spell as a replacement (Aberrant Return "
-                    "and Vigor Mortis did too, typed since v0.118.0; Custodi "
-                    "Soulcaller's and Venerable Warsinger's 'mana value X or "
-                    "less' returns, parked as where_x_binding residues, are read "
-                    "by the recovery stage since 2026-11-25). Retires as phase "
-                    "types the ChangeZone"
-                ),
-                census=(
-                    "1 hit / the legal corpus (Can't Stay Away), MTGJSON "
-                    "2026-11-24 @ phase v0.131.0, 2026-11-25"
-                ),
-                pins=("Can't Stay Away",),
-                gap=_no_graveyard_reanimation,
-                match=_oracle_match(_CREATURE_REANIMATION_RX),
-                subject="reanimate",
-            ),
-            Bridge(
                 bridge_id="reanimation_card_type_dropped",
                 key="permanent_recast",
                 kind="dropped_clause",
                 todo=(
                     "upstream phase-rs report candidate (Dan posts): 'creature "
-                    "cards' drops from a reanimation's filter — Agadeem's "
-                    "Awakening, Lich-Knights' Conquest, Balthor the Defiled (its "
+                    "cards' drops from a reanimation's filter — "
+                    "Lich-Knights' Conquest, Balthor the Defiled (its "
                     "'and all red' too). Retires per card as the type lands"
                 ),
                 census=(
-                    "3 hits / the legal corpus (Agadeem's Awakening, Balthor the "
-                    "Defiled, Lich-Knights' Conquest), MTGJSON 2026-10-17 @ phase "
-                    "v0.104.0, 2026-10-25"
+                    "7 hits / every card the bulk holds (Balthor the Defiled, "
+                    "Lich-Knights' Conquest, Priest of Fell Rites, Slimefoot and "
+                    "Squee; three legal nowhere), phase v0.148.0, 2026-12-23"
                 ),
                 pins=(
-                    "Agadeem's Awakening // Agadeem, the Undercrypt",
                     "Balthor the Defiled",
                     "Lich-Knights' Conquest",
                 ),
@@ -5893,19 +5511,13 @@ def _orphan_untap_back_reference(tree: ConceptTree) -> bool:
     )
 
 
-# Single-target grants phase parks or misreads: Barbarian Guides's "gains snow
-# landwalk of the chosen type" (parked), Phyrexian Splicer's "another target
-# creature gains it" (parked beside its keyword choice), and Sokrates, Athenian
-# Teacher's quoted "If this creature would deal combat damage to a player,
-# prevent that damage …" (read as a token replacement).
+# Single-target grants phase parks: Barbarian Guides's "gains snow
+# landwalk of the chosen type" (parked) and Phyrexian Splicer's "another target
+# creature gains it" (parked beside its keyword choice).
 _PARKED_LANDWALK_GRANT_RX = re.compile(
     r"\bgains? snow landwalk of the chosen type\b", re.IGNORECASE
 )
 _SPLICE_GRANT_RX = re.compile(r"\banother target creature gains it\b", re.IGNORECASE)
-_QUOTED_PREVENT_GRANT_RX = re.compile(
-    r"\btarget creature gains \"if this creature would deal combat damage\b",
-    re.IGNORECASE,
-)
 
 
 def _landwalk_grant_parked(tree: ConceptTree) -> bool:
@@ -5914,14 +5526,6 @@ def _landwalk_grant_parked(tree: ConceptTree) -> bool:
 
 def _splice_grant_parked(tree: ConceptTree) -> bool:
     return _parked_says(tree, _SPLICE_GRANT_RX)
-
-
-def _quoted_grant_read_as_token_replacement(tree: ConceptTree) -> bool:
-    return any(
-        tag_of(n) == "AddTargetReplacement"
-        and tag_of(getattr(n, "target", None)) == "None"
-        for n in tree.iter_typed()
-    )
 
 
 def _item_o_census(*hits: str) -> str:
@@ -6235,21 +5839,6 @@ BRIDGES.update(
                 gap=_splice_grant_parked,
                 match=_splice_grant_parked,
             ),
-            Bridge(
-                bridge_id="quoted_grant_read_as_token_replacement",
-                key="keyword_grant_target",
-                subject="ability",
-                kind="upstream_parse_failure",
-                todo=_upstream(
-                    "Sokrates, Athenian Teacher's quoted damage-prevention grant to "
-                    "a target creature reads as a token-creation replacement with no "
-                    "target. Retires on the bump that types the grant"
-                ),
-                census=_item_o_census("Sokrates, Athenian Teacher"),
-                pins=("Sokrates, Athenian Teacher",),
-                gap=_quoted_grant_read_as_token_replacement,
-                match=_oracle_match(_QUOTED_PREVENT_GRANT_RX),
-            ),
         )
     }
 )
@@ -6269,9 +5858,6 @@ _GOBLINS_DEVOURED_RX = re.compile(r"\bnumber of Goblins it devoured\b", re.IGNOR
 _ELF_CARD_TO_HAND_RX = re.compile(
     r"\bup to one Elf card from among them into your hand\b", re.IGNORECASE
 )
-_ZOMBIE_GRANT_PARKED_RX = re.compile(
-    r"\bthey're (?:black )?Zombies in addition to their other\b", re.IGNORECASE
-)
 _ZOMBIE_REFERENCE_PARKED_RX = re.compile(r"\bZombies you control gain\b", re.IGNORECASE)
 _ZOMBIE_GRANT_DROPPED_RX = re.compile(r"\band is a black Zombie\b", re.IGNORECASE)
 _BLOCKED_BY_ZOMBIE_RX = re.compile(
@@ -6286,7 +5872,6 @@ _PERPETUAL_DRAGON_RX = re.compile(
 _SHARES_A_TYPE_WITH_TAPPED_RX = re.compile(
     r"\bshares a creature type with each creature tapped this way\b", re.IGNORECASE
 )
-_WIZARD_COUNT_RX = re.compile(r"\bthe number of Wizards you control\b", re.IGNORECASE)
 _WIZARD_ENTERING_RX = re.compile(
     r"\bIf a Wizard you control entering causes\b", re.IGNORECASE
 )
@@ -6316,10 +5901,6 @@ def _no_elf_reference(tree: ConceptTree) -> bool:
     return not _names_yours(tree, "Elf")
 
 
-def _zombie_grant_parked(tree: ConceptTree) -> bool:
-    return _parked_says(tree, _ZOMBIE_GRANT_PARKED_RX)
-
-
 def _zombie_reference_parked(tree: ConceptTree) -> bool:
     return _parked_says(tree, _ZOMBIE_REFERENCE_PARKED_RX)
 
@@ -6338,10 +5919,6 @@ def _perpetual_dragon_parked(tree: ConceptTree) -> bool:
 
 def _no_shares_a_type_filter(tree: ConceptTree) -> bool:
     return not subtype_refs(tree).shares_type
-
-
-def _wizard_count_parked(tree: ConceptTree) -> bool:
-    return _parked_says(tree, _WIZARD_COUNT_RX)
 
 
 def _no_wizard_reference(tree: ConceptTree) -> bool:
@@ -6416,23 +5993,7 @@ BRIDGES.update(
                 _no_elf_reference,
                 _oracle_match(_ELF_CARD_TO_HAND_RX),
             ),
-            # A reanimation that makes its creatures Zombies (a grant), and a
-            # grant to the Zombies you control.
-            _reference_row(
-                "zombie_grant_parked",
-                "Zombie",
-                "upstream_parse_failure",
-                "'They're (black) Zombies in addition to their other types' after "
-                "a mass reanimation",
-                (
-                    "Afterlife from the Loam",
-                    "Ghouls' Night Out",
-                    "Grimoire of the Dead",
-                ),
-                _zombie_grant_parked,
-                _oracle_match(_ZOMBIE_GRANT_PARKED_RX),
-                scope="any",
-            ),
+            # A grant to the Zombies you control.
             _reference_row(
                 "zombie_reference_parked",
                 "Zombie",
@@ -6495,15 +6056,6 @@ BRIDGES.update(
                 ("Cryptic Gateway",),
                 _no_shares_a_type_filter,
                 _oracle_match(_SHARES_A_TYPE_WITH_TAPPED_RX),
-            ),
-            _reference_row(
-                "wizard_count_parked",
-                "Wizard",
-                "upstream_parse_failure",
-                "Kaza, Roil Chaser's 'where X is the number of Wizards you control'",
-                ("Kaza, Roil Chaser",),
-                _wizard_count_parked,
-                _oracle_match(_WIZARD_COUNT_RX),
             ),
             _reference_row(
                 "wizard_entering_dropped",
@@ -6686,12 +6238,6 @@ def _cast_this_way_haste_parked(tree: ConceptTree) -> bool:
     )
 
 
-def _cast_this_way_haste_dropped(tree: ConceptTree) -> bool:
-    return _oracle_says(tree, _CAST_THIS_WAY_HASTE_RX) and not _parked_says(
-        tree, _CAST_THIS_WAY_HASTE_RX
-    )
-
-
 def _keyword_tribe_subjects(tree: ConceptTree) -> frozenset[str]:
     """The keywords the ``keyword_tribe`` lane reads a payoff of: the structural
     ``WithKeyword`` filters and the synthesis stage's keyword-tribe nodes."""
@@ -6750,17 +6296,6 @@ _KEYWORD_BODY_ROWS: tuple[tuple[str, str, str, str, tuple[str, ...], str], ...] 
         r"\bElemental creature tokens with flying that attack\b",
     ),
     (
-        "welcome_the_darkness_token_flying",
-        "flying",
-        "upstream_parse_failure",
-        (
-            "Welcome the Darkness's 'Create an X/X black Demon creature token with "
-            "flying', parked in a CantGainLife static's description"
-        ),
-        ("Welcome the Darkness",),
-        r"\bCreate an X/X black Demon creature token with flying\b",
-    ),
-    (
         "skeleton_token_suspected_dropped",
         "menace",
         "dropped_clause",
@@ -6782,17 +6317,6 @@ _KEYWORD_BODY_ROWS: tuple[tuple[str, str, str, str, tuple[str, ...], str], ...] 
         ),
         ("Burn Down the House",),
         r"\bDevil creature tokens\b[^.]*\.\"?\s*They gain haste\b",
-    ),
-    (
-        "stolen_creature_gains_haste_dropped",
-        "haste",
-        "dropped_clause",
-        (
-            "Yasova Dragonclaw's 'untap that creature, and it gains haste until end of "
-            "turn' after its gain control"
-        ),
-        ("Yasova Dragonclaw",),
-        r"\buntap that creature, and it gains haste\b",
     ),
     (
         "encore_grant_parked",
@@ -6953,15 +6477,6 @@ BRIDGES.update(
                     bid, subject, kind, what, pins, _oracle_match(re.compile(rx))
                 )
                 for bid, subject, kind, what, pins, rx in _KEYWORD_BODY_ROWS
-            ),
-            _keyword_body_row(
-                "cast_this_way_gains_haste_dropped",
-                "haste",
-                "dropped_clause",
-                "Thundermane Dragon's 'If you cast a creature spell this way, it "
-                "gains haste until end of turn' after its cast from the library top",
-                ("Thundermane Dragon",),
-                _cast_this_way_haste_dropped,
             ),
             _keyword_body_row(
                 "cast_this_way_gains_haste_parked",
@@ -7346,6 +6861,7 @@ BRIDGES.update(
 # key's view, so a row stands down once the links read its clause.
 
 _REMOVAL_KEYS_CENSUS = "MTGJSON + phase v0.133.0 card-data, 2026-12-14"
+_CENSUS_V148 = "MTGJSON + phase v0.148.0 card-data, 2026-12-23"
 
 
 def _no_view_link(tree: ConceptTree, key: str) -> bool:
@@ -7395,11 +6911,10 @@ def _no_exile_removal_link(tree: ConceptTree) -> bool:
     return _no_view_link(tree, "exile_removal")
 
 
-# Five single-target exiles phase v0.133.0 parks whole as a residue the recovery
+# Four single-target exiles phase v0.148.0 parks whole as a residue the recovery
 # grammar reads as an exile (``recovered_by`` "exile") and the leave walk holds,
 # reading no recovered exile (ADR-0070, "link gaps before the removal labels"):
-# Krond the Dawn-Clad's "if it's enchanted, exile target permanent", O-Kagachi,
-# Vengeful Kami's "if that player attacked you during their last turn, exile
+# O-Kagachi, Vengeful Kami's "if that player attacked you during their last turn, exile
 # target nonland permanent that player controls", Stalking Leonin's "Exile target
 # creature that's attacking you if it's controlled by the chosen player", Time to
 # Reflect's "Exile target creature that blocked or was blocked by a Zombie this
@@ -7407,8 +6922,7 @@ def _no_exile_removal_link(tree: ConceptTree) -> bool:
 # creature that player controls" (her own creature's exile, the clause before it,
 # is a link, and only of yours).
 _PARKED_TARGET_EXILE_RX = re.compile(
-    r"\b(?:if it's enchanted, exile target permanent"
-    r"|if that player attacked you during their last turn, exile target nonland "
+    r"\b(?:if that player attacked you during their last turn, exile target nonland "
     r"permanent that player controls"
     r"|exile target creature that's attacking you if it's controlled by the chosen "
     r"player"
@@ -7539,19 +7053,18 @@ BRIDGES.update(
                     kind="upstream_parse_failure",
                     todo=_upstream(
                         "four single-target exiles parked whole (unparsed conditions, "
-                        "a secret choice, a per-player target): Krond the Dawn-Clad, "
-                        "O-Kagachi, Vengeful Kami, Stalking Leonin, Time to Reflect. "
-                        "Retires card by card on the bump that "
+                        "a secret choice, a per-player target): Kaya, Spirits' "
+                        "Justice, O-Kagachi, Vengeful Kami, Stalking Leonin, Time to "
+                        "Reflect. Retires card by card on the bump that "
                         "types each exile, or once the leave walk reads a recovered "
                         "exile of a target permanent (the link then carries it)"
                     ),
                     census=(
-                        "4 hits / every card the bulk holds, one a clause (Krond the "
-                        "Dawn-Clad, O-Kagachi, Vengeful Kami, Stalking Leonin, Time to "
-                        f"Reflect), {_REMOVAL_KEYS_CENSUS}"
+                        "4 hits / every card the bulk holds, one a clause (Kaya, "
+                        "Spirits' Justice, O-Kagachi, Vengeful Kami, Stalking "
+                        f"Leonin, Time to Reflect), {_CENSUS_V148}"
                     ),
                     pins=(
-                        "Krond the Dawn-Clad",
                         "O-Kagachi, Vengeful Kami",
                         "Stalking Leonin",
                         "Time to Reflect",
@@ -7958,15 +7471,16 @@ BRIDGES.update(
 # (and its ``creature`` subject on ``kills_en_masse``). Two shapes of mass exile
 # the links cannot read keep the key, each gap-gated on the card having no link in
 # the key's view: a typed mass exile of "all other" creatures, whose ``And``
-# filter holds a ``Not`` arm (Avatar's Wrath's "airbend all other creatures":
+# filter holds a ``Not`` arm (Avatar's Wrath's "airbend all other creatures",
+# Selective Obliteration's "each permanent unless it's colorless or it's only the
+# color its controller chose", typed since phase v0.148.0:
 # ``deaths._names_a_permanent`` reads a ``Not`` arm as naming no permanent, as for
 # Raise the Palisade's return), and a parked mass exile the recovery grammar reads
 # as every permanent of a swept type (Sculpted Sunburst's "exile each creature not
-# chosen by any player this way", Selective Obliteration's "exile each permanent
-# unless it's colorless or it's only the color its controller chose"), which the
-# leave walk's recovered routes (``deaths.RECOVERED_ROUTES``) do not read. Path of
-# Mettle's and Catastrophe's older rows above keep their keys as before. Neither
-# shape's creatures die, so neither row serves the ``creature`` subject.
+# chosen by any player this way"), which the leave walk's recovered routes
+# (``deaths.RECOVERED_ROUTES``) do not read. Path of Mettle's and Catastrophe's
+# older rows above keep their keys as before. Neither shape's creatures die, so
+# neither row serves the ``creature`` subject.
 
 
 def _no_mass_removal_link(tree: ConceptTree) -> bool:
@@ -8029,13 +7543,13 @@ BRIDGES.update(
                     "the links' frontier (ADR-0070): a mass exile whose filter "
                     "holds a Not arm names no permanent to "
                     "deaths._names_a_permanent (Avatar's Wrath's 'airbend all "
-                    "other creatures'); retires once the leave walk reads the arm"
+                    "other creatures', Selective Obliteration's 'each permanent "
+                    "unless …'); retires once the leave walk reads the arm"
                 ),
                 census=(
-                    "1 hit / every card the bulk holds (Avatar's Wrath), "
-                    f"{_REMOVAL_KEYS_CENSUS}"
+                    f"2 hits / every card the bulk holds (the pins), {_CENSUS_V148}"
                 ),
-                pins=("Avatar's Wrath",),
+                pins=("Avatar's Wrath", "Selective Obliteration"),
                 gap=_negated_arm_mass_exile_unlinked,
                 match=_negated_arm_mass_exile,
             ),
@@ -8046,16 +7560,15 @@ BRIDGES.update(
                 todo=(
                     "the links' frontier (ADR-0070): the recovery grammar reads a "
                     "parked mass exile as every permanent of a swept type "
-                    "(Sculpted Sunburst, Selective Obliteration) and the leave "
+                    "(Sculpted Sunburst) and the leave "
                     "walk reads no recovered exile (deaths.RECOVERED_ROUTES); "
                     "retires once it does, or on the bump that types the exile"
                 ),
                 census=(
-                    "3 hits / every card the bulk holds (Sculpted Sunburst, "
-                    "Selective Obliteration; Sunimret, legal nowhere), "
-                    f"{_REMOVAL_KEYS_CENSUS}"
+                    "2 hits / every card the bulk holds (Sculpted Sunburst; "
+                    f"Sunimret, legal nowhere), {_CENSUS_V148}"
                 ),
-                pins=("Sculpted Sunburst", "Selective Obliteration"),
+                pins=("Sculpted Sunburst",),
                 gap=_parked_mass_exile_unlinked,
                 match=_parked_mass_exile,
             ),
@@ -8763,8 +8276,8 @@ def _no_crime_link(tree: ConceptTree) -> bool:
     return not crime_links(tree)
 
 
-# Eight removals aimed by a target whose leave link carries no target fact: a
-# clause phase v0.133.0 parks and the recovery stage reads with none (verb
+# Six removals aimed by a target whose leave link carries no target fact: a
+# clause phase v0.148.0 parks and the recovery stage reads with none (verb
 # ``Unimplemented``), or a player target the link does not carry
 # (``targets_player``): Dead Ringers ("Destroy two target nonblack
 # creatures unless either one is a color the other isn't"), Friendly Fire
@@ -8772,9 +8285,8 @@ def _no_crime_link(tree: ConceptTree) -> bool:
 # deals damage to that creature and that player"), Impact Resonance ("X damage
 # divided as you choose among any number of target creatures"), Arcum's Whistle
 # ("Choose target non-Wall creature the active player has controlled ... destroy
-# it if it didn't attack this turn"), Lavalanche ("X damage to target player or
-# planeswalker and each creature that player ... controls", as Bonfire of the
-# Damned and Heart of Bogardan say too) and Do or Die
+# it if it didn't attack this turn"), Heart of Bogardan ("X damage to target
+# player or planeswalker and each creature that player ... controls") and Do or Die
 # ("Separate all creatures target player controls into two piles. Destroy all
 # creatures in the pile of that player's choice").
 _PARKED_TARGET_REMOVAL_RX = re.compile(
@@ -8810,20 +8322,6 @@ _TARGET_BACK_REFERENCE_REMOVAL_RX = re.compile(
     re.IGNORECASE,
 )
 
-# Two punishers whose opponent is a target: Braids's Frightful Return's chapter
-# III ("Target opponent may sacrifice a nonland, nontoken permanent of their
-# choice") and Rakdos, Patron of Chaos ("target opponent may sacrifice two
-# nonland, nontoken permanents of their choice"). Phase v0.133.0 writes each with
-# the wrapper's ``player_scope: Opponent`` and no ``TargetOnly``, so the
-# punisher's link carries no ``targets_player``.
-_TARGET_OPPONENT_PUNISHER_RX = re.compile(
-    r"\b(?:iii — target opponent may sacrifice a nonland, nontoken permanent of "
-    r"their choice"
-    r"|target opponent may sacrifice two nonland, nontoken permanents of their "
-    r"choice)\b",
-    re.IGNORECASE,
-)
-
 
 BRIDGES.update(
     {
@@ -8834,26 +8332,24 @@ BRIDGES.update(
                 key=signal_keys.CRIME_MAKERS,
                 kind="grammar_straggler",
                 todo=(
-                    "the links' frontier (ADR-0070): eight removals aimed by a "
+                    "the links' frontier (ADR-0070): six removals aimed by a "
                     "target whose recovered or typed link carries neither "
                     "``targeted`` nor ``targets_player`` (Dead Ringers, Friendly "
-                    "Fire, Impact Resonance, Arcum's Whistle, Lavalanche, Bonfire of "
-                    "the Damned, Heart of Bogardan, Do or Die); retires "
+                    "Fire, Impact Resonance, Arcum's Whistle, Heart of Bogardan, "
+                    "Do or Die); retires "
                     "card by card once the leave walk carries the target fact of "
                     "such a clause"
                 ),
                 census=(
-                    "8 hits / every card the bulk holds (Dead Ringers, Friendly "
-                    "Fire, Impact Resonance, Arcum's Whistle, Lavalanche, Bonfire "
-                    "of the Damned, Heart of Bogardan, Do or Die; the last four "
-                    f"by their player target), {_CRIMES_CENSUS}"
+                    "6 hits / every card the bulk holds (Dead Ringers, Friendly "
+                    "Fire, Impact Resonance, Arcum's Whistle, Heart of Bogardan, "
+                    f"Do or Die; the last two by their player target), {_CENSUS_V148}"
                 ),
                 pins=(
                     "Dead Ringers",
                     "Friendly Fire",
                     "Impact Resonance",
                     "Arcum's Whistle",
-                    "Lavalanche",
                     "Do or Die",
                 ),
                 gap=_no_crime_link,
@@ -8876,25 +8372,6 @@ BRIDGES.update(
                 pins=("Inquisitor's Snare", "Alpha Brawl"),
                 gap=_no_crime_link,
                 match=_oracle_match(_TARGET_BACK_REFERENCE_REMOVAL_RX),
-            ),
-            Bridge(
-                bridge_id="crime_target_opponent_dropped",
-                key=signal_keys.CRIME_MAKERS,
-                kind="upstream_parse_failure",
-                todo=_upstream(
-                    "two punishers whose 'target opponent may sacrifice' is written "
-                    "with the wrapper's player_scope Opponent and no TargetOnly "
-                    "(Braids's Frightful Return's chapter III; Rakdos, Patron of "
-                    "Chaos). Retires on the bump that types the targeted opponent "
-                    "(the link then carries ``targets_player``)"
-                ),
-                census=(
-                    "2 hits / every card the bulk holds (Braids's Frightful Return, "
-                    f"Rakdos, Patron of Chaos), {_CRIMES_CENSUS}"
-                ),
-                pins=("Braids's Frightful Return", "Rakdos, Patron of Chaos"),
-                gap=_no_crime_link,
-                match=_oracle_match(_TARGET_OPPONENT_PUNISHER_RX),
             ),
         )
     }

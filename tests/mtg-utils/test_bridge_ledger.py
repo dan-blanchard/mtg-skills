@@ -286,18 +286,9 @@ _MISPARSE_ROWS = {
     "aura_untap_back_reference_unbound": (
         "the untap parsed onto a back-reference with no target"
     ),
-    "quoted_grant_read_as_token_replacement": (
-        "the quoted grant parsed as a token replacement with no target"
-    ),
-    "creature_reanimation_misparse": (
-        "the reanimation parsed as an X-clause residue or as a replacement"
-    ),
     "treasure_empty_effect": "the Treasure clause parked with no text",
     "artifact_cast_permission_empty_effect": (
         "the cast permission parsed as an empty Unimplemented effect"
-    ),
-    "sokrates_granted_prevention_misparse": (
-        "the granted prevention parsed as a CreateToken replacement"
     ),
     "cheat_kept_destination_hand_misparse": (
         "RevealUntil.kept_destination parsed as 'Hand' when the revealer and "
@@ -319,9 +310,6 @@ _MISPARSE_ROWS = {
         "a team indestructible grant parsed onto the player (Controller) or with "
         "its 'you control' dropped"
     ),
-    "welcome_the_darkness_token_flying": (
-        "the spell's Demon token parsed into a CantGainLife static's description"
-    ),
     "chosen_keyword_moved_flying": (
         "the keyword choice parsed as an activation cost, its grant dropped"
     ),
@@ -333,9 +321,6 @@ _MISPARSE_ROWS = {
     ),
     "chosen_keyword_moved_shadow": (
         "the keyword choice parsed as an activation cost, its grant dropped"
-    ),
-    "sacrifice_cost_subject_dropped": (
-        "the additional cost's sacrifice parsed with a filter naming no type"
     ),
     "all_but_that_many_sacrifice_misparse": (
         "the keep-N parsed as a Sacrifice of one permanent of no type"
@@ -365,9 +350,6 @@ _MISPARSE_ROWS = {
     "per_opponent_target_damage_dropped_crime": (
         "the per-opponent targets parsed as a DamageAll of a Typed naming no type"
     ),
-    "crime_target_opponent_dropped": (
-        "the punisher's opponent written as the wrapper's player_scope, no target"
-    ),
 }
 
 # Rows whose match reads structure, not the clause's words: text can't locate
@@ -376,7 +358,6 @@ _MISPARSE_ROWS = {
 # kind allows (see the test). A listed row whose clause text CAN be located is
 # stale; an unlisted row whose clause text can't fails the kind test.
 _STRUCTURE_MATCHED_ROWS = {
-    "sokrates_granted_prevention_misparse": "a misparse (see _MISPARSE_ROWS)",
     "kaya_emblem_cast_from_exile_drop": (
         "the emblem's CastFromZone lost its in-exile filter"
     ),
