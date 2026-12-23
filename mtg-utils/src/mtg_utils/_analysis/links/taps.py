@@ -476,7 +476,7 @@ def _riders(
                     own = bool(asked) and asked != shared
                     reads = _unit_asks(unit, node, static) if own else None
                     held = stays and how == WHILE_CONTROLLED
-                    out.append(Rider(1, "", own, reads, held))
+                    out.append(Rider(1, "", own, reads, while_out=held))
         elif how := _untap_replaced(unit, node):
             by.append(how)
             out.append(Rider(1, while_out=stays and how == WHILE_CONTROLLED))
@@ -490,7 +490,7 @@ def _riders(
             own = bool(asked) and asked != shared
             reads = _unit_asks(unit, node) if own else None
             some = _of_a_paid_few(unit)
-            out.append(Rider(*_how_far(node), own or some, reads, some))
+            out.append(Rider(*_how_far(node), own or some, reads, some=some))
     return tuple(out), "+".join(dict.fromkeys(by)), unread
 
 
