@@ -615,10 +615,12 @@ def test_an_if_you_donts_chained_surveil_is_in_its_arm(board):
     """Tell Me What You See's enters trigger: "target opponent may have you
     draw a card. If they don't, they lose 4 life and you surveil 1": the
     draw another player decides, at the delivered share times the condition
-    value (not weighed twice); the surveil chained after the life loss in the
-    "if you don't" arm (fix 1), one filtered card at the same:
-    (0.95 x 0.70 x 1 + 0.95 x 0.70 x 0.25) x 0.83 = 0.6899."""
-    hand = DELIVERED * COND * (1 + QUARTER) * _cast(2, board, "other")
+    value (not weighed twice). The surveil chained after the life loss is the
+    other arm of the same choice (fix 1): never both, so the number reads the
+    larger arm alone, 0.95 x 0.70 x 1 against 0.95 x 0.70 x 0.25. x 0.83 = 0.5519
+    (phase v0.148.0 writes the option on the choice of the opponent, before the
+    draw; it stood on the draw, and the two arms were added)."""
+    hand = DELIVERED * COND * max(1, QUARTER) * _cast(2, board, "other")
     assert _gained("Tell Me What You See", board) == pytest.approx(hand, rel=WITHIN)
 
 

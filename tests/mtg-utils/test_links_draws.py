@@ -1031,26 +1031,31 @@ def test_a_split_search_whose_rest_does_not_go_to_hand_gains_no_card_to_hand(nam
     assert [link for link in _links(name) if link.route == "to_hand"] == []
 
 
-def test_the_chooser_is_as_phase_types_it():
-    """Intuition's text says "Target opponent chooses one"; phase types the
-    choice's chooser as the controller, read as typed and listed in the
-    backlog. A pick by you keeps the count of the pick."""
+def test_the_chooser_is_the_opponent_the_choice_named():
+    """Intuition: "Target opponent chooses one. Put that card into your hand":
+    phase v0.148.0 names the player the target clause chose (``DeclaredPlayer``),
+    an opponent; the controller before."""
     link = _one("Intuition")
-    assert (link.chooser, link.amount, link.looked, link.filters) == ("you", 1, 3, 2)
+    assert (link.chooser, link.amount, link.looked, link.filters) == (
+        "opponent",
+        1,
+        3,
+        2,
+    )
 
 
 def test_an_opponents_split_with_one_put_reads_the_smaller_half():
-    """Murmurs from Beyond ("An opponent chooses one of them. Put that card into
-    your graveyard and the rest into your hand") and Steam Augury (a pile into
-    your hand) are typed alike: a choice by an opponent, one put to a hand. The
-    count (``draws._own_count``) is the smaller half, a floor for Murmurs."""
-    for name, half in (("Murmurs from Beyond", 1), ("Steam Augury", 2)):
+    """Steam Augury ("An opponent chooses one of those piles. Put that pile into your
+    hand") reads the smaller half of its five cards, 2. Murmurs from Beyond ("An
+    opponent chooses one of them. Put that card into your graveyard and the rest into
+    your hand") keeps 3 - 1 = 2 of its three: phase v0.148.0 writes both puts."""
+    for name, kept, filtered in (("Murmurs from Beyond", 2, 1), ("Steam Augury", 2, 0)):
         link = _one(name)
         assert (link.route, link.chooser, link.amount, link.filters) == (
             "to_hand",
             "opponent",
-            half,
-            0,
+            kept,
+            filtered,
         )
 
 
@@ -1092,7 +1097,6 @@ def test_reveal_until_three_keeps_three():
 #: ``UNREAD_SHAPES`` row -> the test that pins its reading on its named cards.
 _PINNED_SHAPES = {
     "a reveal-until with nothing after it": "test_unread_reveal_until_default_pin",
-    "a choice by another player with one put after it": "test_unread_split_pin",
     "a chooser typed as the controller": "test_unread_chooser_pin",
 }
 
@@ -1121,21 +1125,10 @@ def test_unread_reveal_until_default_pin(name):
 
 
 @pytest.mark.retirement_canary
-def test_unread_split_pin():
-    """Murmurs from Beyond is really 2 to hand and 1 filtered; typed like Steam
-    Augury's pile, it reads the smaller half: one, a floor."""
-    link = _one("Murmurs from Beyond")
-    assert link.amount == 1, (
-        "UNREAD_SHAPES split: RETIRE-READY — Murmurs from Beyond reads a count; "
-        "check it is 2 kept, 1 filtered, and update or delete the row."
-    )
-
-
-@pytest.mark.retirement_canary
-@pytest.mark.parametrize("name", ["Intuition", "The Celestial Toymaker"])
+@pytest.mark.parametrize("name", ["The Celestial Toymaker"])
 def test_unread_chooser_pin(name):
-    """ "Target opponent chooses" / "Defending player chooses" carry phase's
-    chooser ``Controller``: read as ``you``."""
+    """ "Defending player chooses" carries phase's chooser ``Controller``: read as
+    ``you``."""
     (link,) = [link for link in _links(name) if link.chooser]
     assert link.chooser == "you", (
         f"UNREAD_SHAPES chooser: RETIRE-READY — {name}'s chooser now reads "

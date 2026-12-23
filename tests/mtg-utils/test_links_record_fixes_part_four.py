@@ -368,7 +368,9 @@ def test_fix_6_its_controller_is_the_opponent():
     rec = tm.terms(tree)[
         tm.TermsKey(tree.name, "ability", 0, ("sub_ability", "effect"))
     ]
-    assert [(d.who, d.how) for d in rec.decides] == [("another", "may")]
+    # "its controller may exile it": the controller of a target that is an
+    # opponent's (phase names the player since v0.148.0)
+    assert [(d.who, d.how) for d in rec.decides] == [("target_controller", "may")]
     (link,) = card_leave_links(test_card("Disorienting Choice"))
     assert (link.whose, link.certain) == ("theirs", False)
 

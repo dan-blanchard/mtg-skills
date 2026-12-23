@@ -1230,7 +1230,8 @@ GOLDEN = [
     ),
     (
         "Tell Me What You See",
-        K("trigger", 0, ("execute", "sub_ability", "effect")),
+        # the life loss (and the surveil after it), the other arm of the draw's
+        K("trigger", 0, ("execute", "sub_ability", "sub_ability", "effect")),
         Terms(
             role="instruction",
             ability=K("trigger", 0, ()),
@@ -1244,14 +1245,14 @@ GOLDEN = [
             ),
             outcome=(
                 Outcome(
-                    group=K("trigger", 0, ("execute", "sub_ability")),
+                    group=K("trigger", 0, ("execute", "sub_ability", "sub_ability")),
                     kind="if_not",
                     arm="taken",
                     arms=2,
                     share=None,
                     times=1,
                     own=False,
-                    held=None,
+                    held=True,
                     voters="",
                     tie_rule="",
                     tie_arm=None,
@@ -2709,11 +2710,12 @@ GOLDEN = [
             ability=K("ability", 0, ()),
             decides=(
                 Decider(
-                    who="you",
+                    who="target_controller",
                     how="may",
                     arm="taken",
                     carried=False,
-                    written="instruction",
+                    written="named_player",
+                    aligned=True,
                 ),
             ),
             after=After(
@@ -2723,11 +2725,10 @@ GOLDEN = [
                 what=(),
                 supply=(),
                 decider="target_controller",
-                # not the copy's own player as the record reads the copy (its
-                # "you may"), though the ruling makes the payer the copier
-                # ("The player putting the copy of the spell on the stack
-                # controls that copy."): the backlog's
-                aligned=False,
+                # "If the player does, they may copy this spell": the payer
+                # copies ("The player putting the copy of the spell on the stack
+                # controls that copy."), named by phase since v0.148.0
+                aligned=True,
             ),
         ),
         {},

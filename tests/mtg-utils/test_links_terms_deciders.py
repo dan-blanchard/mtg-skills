@@ -91,8 +91,10 @@ def test_that_permanents_controller_may_sacrifice_is_its_controllers():
     701.21a: "A player can't sacrifice ... a permanent they don't
     control")."""
     for name in ("Chain of Vapor", "Chain of Silence"):
+        # the player phase names beside the "may" since v0.148.0 (the
+        # instruction's own option before)
         assert _whos(name, "Sacrifice") == [
-            (("target_controller", "may", "instruction"),)
+            (("target_controller", "may", "named_player"),)
         ], name
 
 

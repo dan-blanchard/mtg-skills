@@ -370,15 +370,9 @@ UNREAD_SHAPES: dict[str, str] = {
         "(Kaboom!, Chaos Mutation, Chaotic Transformation) reads as the one "
         "put into a hand (Hermit Druid): read as a move to hand"
     ),
-    "a choice by another player with one put after it": (
-        "a pile into your hand (Steam Augury) and the chosen card to the "
-        "graveyard, the rest to your hand (Murmurs from Beyond) are typed "
-        "alike: the smaller half, a floor for Murmurs (draws._own_count)"
-    ),
     "a chooser typed as the controller": (
-        '"Target opponent chooses" (Intuition) and "Defending player '
-        'chooses" (The Celestial Toymaker) carry chooser Controller: read '
-        "as typed"
+        '"Defending player chooses" (The Celestial Toymaker) carries chooser '
+        "Controller: read as typed"
     ),
 }
 
@@ -1812,10 +1806,17 @@ def _buried_if_not(read: _Read) -> bool:
 
 def _taken_from_the_look(nodes: Sequence[object]) -> object:
     """The filter of the one card exiled "from among" the cards an earlier instruction
-    looked at ("You may exile a nonland card from among them": phase's
-    ``TrackedSetFiltered``), among ``nodes``; ``None`` for none."""
+    looked at ("You may exile a nonland card from among them": the look's own kept
+    card, its destination exile, or phase's ``TrackedSetFiltered`` of a move after
+    it), among ``nodes``; ``None`` for none."""
     looked = False
     for node in nodes:
+        if (
+            tag_of(node) == "Dig"
+            and getattr(node, "destination", None) == "Exile"
+            and getattr(node, "keep_count", None) == 1
+        ):
+            return getattr(node, "filter", None)
         looked = looked or tag_of(node) == "Dig"
         target = getattr(node, "target", None)
         if (
@@ -2045,9 +2046,13 @@ def _from_library_before(steps: list[_Step], at: int) -> TypedMirrorNode | None:
         tag = tag_of(step.node)
         if tag in ("ExileTop", "ExileFromTopUntil", "Dig", "RevealUntil", "RevealTop"):
             return step.node
-        if tag in ("ChangeZone", "ChangeZoneAll") and getattr(
-            step.node, "origin", None
-        ) == ("Library"):
+        if (
+            tag in ("ChangeZone", "ChangeZoneAll")
+            and getattr(step.node, "origin", None) == "Library"
+            # "exile one of them" (Expressive Iteration: phase v0.148.0 writes the
+            # zone on the move of a card chosen off an earlier look): the look's
+            and tag_of(getattr(step.node, "target", None)) != "ParentTarget"
+        ):
             return step.node
     return None
 
@@ -2678,13 +2683,15 @@ def _step_links(
     elif tag == "SeparateIntoPiles":
         pile = getattr(node, "pile_source", None)
         data = getattr(pile, "data", None)
+        # the count alone (Fact or Fiction), or beside who looks at the cards
+        # (Curator of Destinies: "Look at the top five cards of your library")
         looked = (
             data.inner
-            if tag_of(pile) == "RevealedFromLibraryTop"
-            and isinstance(data, MirrorVariant)
-            and data.key == "count"
-            else None
+            if isinstance(data, MirrorVariant) and data.key == "count"
+            else getattr(data, "count", None)
         )
+        if tag_of(pile) != "RevealedFromLibraryTop":
+            looked = None
         chosen = getattr(node, "chosen_pile_effect", None)
         for inner in iter_typed_nodes(chosen):
             used.add(id(inner))
@@ -2784,9 +2791,20 @@ _COUNTS_WHAT_LEFT: frozenset[str] = frozenset(
 )
 
 
-def _chooser(node: object) -> str:
+def _chooser(node: object, before: Sequence[object] = ()) -> str:
     """Who chooses, as phase's ``chooser`` says it (``reads.chooser_tag``):
-    ``you`` or ``opponent``."""
+    ``you`` or ``opponent``. A pile the opponent an ability elects picks ("An
+    opponent chooses one of those piles" — Curator of Destinies) is phase's
+    ``pile_chooser``; a player named before it ("Target opponent chooses one" —
+    Intuition: ``DeclaredPlayer``) is the one the choice of a target among
+    ``before`` names."""
+    if getattr(node, "pile_chooser", None) == "ElectedOpponent":
+        return "opponent"
+    named = getattr(node, "chooser", None)
+    if isinstance(named, MirrorVariant) and named.key == "DeclaredPlayer":
+        asked = [n for n in before if tag_of(n) == "TargetOnly"][-1:]
+        whose = {getattr(getattr(n, "target", None), "controller", None) for n in asked}
+        return "opponent" if whose == {"Opponent"} else ""
     tag = chooser_tag(node)
     if tag in OPPONENT_CHOOSERS:
         return "opponent"
@@ -2862,7 +2880,7 @@ def _split(
     if choice is None:
         return None
     nodes = (id(choice), *(id(p) for p in puts))
-    chooser = _chooser(choice)
+    chooser = _chooser(choice, [s.node for s in steps])
     dests = [getattr(p, "destination", None) for p in puts]
     if "Hand" not in dests:
         return _Split(
@@ -3676,6 +3694,18 @@ def _dig_link(read: _Read, at: int, hands: _Hands, used: set[int]) -> DrawLink |
             up_to=getattr(node, "up_to", False) is True,
             **facts,
         )
+    if dest == "Exile" and rest == "Hand" and looked is not None:
+        # "Put the rest into your hand" (Make Your Own Luck): all but the one the
+        # look exiles, which the play permission after it reads
+        facts = _base(read, step, "to_hand", "Dig", ROUTES["to_hand"], whose)
+        facts.update(_gain_facts(read, at, whose, hands))
+        return DrawLink(
+            whose=whose,
+            amount=looked - (keep if isinstance(keep, int) else 0),
+            amount_kind="fixed",
+            counts="",
+            **facts,
+        )
     if dest in ("Battlefield", "Exile"):
         return None
     choice = _split(read.steps, at, looked, pile=True) if not keep else None
@@ -3755,17 +3785,55 @@ def _library_put(read: _Read, at: int) -> DrawLink | None:
     )
 
 
-def _exiled_this_way(target: object) -> bool:
+def _exiled_this_way(target: object, earlier: object) -> bool:
     """Whether a play permission's target is every card the same instruction
     exiled, unfiltered ("exile the top card of your library. Until end of turn,
     you may play that card" — Urza, Lord High Artificer: phase's
     ``TrackedSetFiltered`` caused by the exile, its filter ``Any``): an impulse.
-    A filtered one ("you may cast an instant or sorcery spell from among them")
-    is not read."""
+    A filter that only says again what the exile stopped at ("exile cards (...)
+    until they exile a nonland card (...) you may cast that card" — Black Widow,
+    Super Spy) names that card. Another ("you may cast an instant or sorcery spell
+    from among them") is not read."""
+    filt = getattr(target, "filter", None)
+    until = getattr(getattr(earlier, "until", None), "filter", None)
     return (
         tag_of(target) == "TrackedSetFiltered"
         and getattr(target, "caused_by", None) == "Exiled"
-        and tag_of(getattr(target, "filter", None)) == "Any"
+        and (
+            tag_of(filt) == "Any"
+            or (until is not None and _kinds_said(filt) == _kinds_said(until))
+        )
+    )
+
+
+def _kinds_said(filt: object) -> tuple[object, ...]:
+    """What a filter asks of a card, "a card" itself left out ("a nonland card" and
+    "nonland" are one kind)."""
+    return (
+        tuple(k for k in list_field(filt, "type_filters") if k != "Card"),
+        tuple(list_field(filt, "properties")),
+    )
+
+
+def _exiles_from_the_top(steps: list[_Step], at: int, earlier: object) -> bool:
+    """Whether ``earlier`` took its cards off the top of a library into exile: an
+    exile of the top, one until a card comes, a look whose kept card is exiled
+    ("Look at the top five cards of your library. You may exile a creature card
+    from among them" — Feral Encounter), or a look with the exile of a card of it
+    after it (Expressive Iteration)."""
+    tag = tag_of(earlier)
+    return tag in ("ExileTop", "ExileFromTopUntil") or (
+        tag == "Dig"
+        and (
+            getattr(earlier, "destination", None) == "Exile"
+            or any(
+                _resolved_before(step, steps[at])
+                and tag_of(step.node) == "ChangeZone"
+                and getattr(step.node, "destination", None) == "Exile"
+                and tag_of(getattr(step.node, "target", None)) == "ParentTarget"
+                for step in steps[:at]
+            )
+        )
     )
 
 
@@ -3951,8 +4019,8 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
         or _taken_from_the_look([one.node for one in read.steps[:at]]) is not None
         or zone == "Exile"
         or (
-            tag_of(earlier) == "ExileTop"
-            and _exiled_this_way(target)
+            _exiles_from_the_top(read.steps, at, earlier)
+            and _exiled_this_way(target, earlier)
             and not _permission_after(read.steps, at)
         )
     ):
@@ -4050,7 +4118,14 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
     facts = _base(read, step, "play", tag, ROUTES["play"], "yours", record_at=record_at)
     facts["from_zone"] = zone
     gate = effect_owner_condition(read.root, earlier) if earlier is not None else None
-    if tag_of(gate) == "QuantityCheck":
+    if tag_of(gate) == "QuantityCheck" or (
+        # "Look at the top X cards of your library, where X is the excess damage
+        # dealt this way" (Nahiri's Warcrafting): only where there was any
+        tag_of(earlier) == "Dig"
+        and getattr(earlier, "destination", None) == "Exile"
+        and tag_of(getattr(getattr(earlier, "count", None), "qty", None))
+        == "PreviousEffectAmount"
+    ):
         # "if you control an outlaw, exile the top card of your library. … you may
         # play that card": the condition stands on the exile, the play is under it
         facts["conditional"] = True

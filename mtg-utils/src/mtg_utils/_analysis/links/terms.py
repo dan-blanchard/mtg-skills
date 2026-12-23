@@ -2575,6 +2575,21 @@ def casts_from_a_pool(node: object) -> bool:
     )
 
 
+def _taken_off(option: object, wrapper: object) -> bool:
+    """Whether an "if you do" on the card a look let you exile acts on that card
+    ("You may exile a nonland card from among them. If you do, it becomes plotted" —
+    Make Your Own Luck: phase's ``Dig`` into exile, "up to" one): your own free
+    choice. Whether the look holds such a card is the instruction's own fact (the
+    draw family's ``takes``), so it is asked once."""
+    return (
+        tag_of(option) == "Dig"
+        and getattr(option, "destination", None) == "Exile"
+        and getattr(option, "up_to", None) is True
+        and tag_of(getattr(getattr(wrapper, "effect", None), "target", None))
+        in ("ParentTarget", "TrackedSet", "TrackedSetFiltered")
+    )
+
+
 class _Builder:
     def __init__(self, tree: ConceptTree) -> None:
         self.tree = tree
@@ -4036,6 +4051,8 @@ class _Builder:
             waits, decider = "unknown", None
         okey = self.index.get(id(option)) if option is not None else None
         payment = None
+        if waits == "mandatory" and relation == "did" and _taken_off(option, wrapper):
+            waits, decider = "free_option", "you"
         if waits == "mandatory" and option is not None:
             waits, decider, payment = self._mandatory_referent(ctx, option)
         if (

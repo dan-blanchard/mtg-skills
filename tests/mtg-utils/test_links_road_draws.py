@@ -46,7 +46,9 @@ def _lost(name: str, board=LIMITED) -> di.CardsLost:
         # three cards at .7 ** 3, else one and two filtered: .743 x 2.01
         ("Accumulate Wisdom", LIMITED, 1.3, 1.65),
         # cast from the hand it keeps one of three; "any number" at 3 life a card is one
-        ("See the Truth", LIMITED, 0.64, 0.84),
+        # one of three kept, two filtered: (1 + 2 x 0.25) x 0.95 x 0.78 = 1.115 (the
+        # "put each of them" arm is a cast from elsewhere, none of the counted ones)
+        ("See the Truth", LIMITED, 1.05, 1.18),
         ("Blex, Vexing Pest // Search for Blex", LIMITED, 0.7, 0.9),
         # the spell's five mana once: .95 x .75 x 1.40 x .108
         ("Elemental Mascot", LIMITED, 0.09, 0.125),
