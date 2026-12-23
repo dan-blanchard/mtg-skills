@@ -216,7 +216,8 @@ def test_a_no_value_link_beside_another_is_no_reason():
         # fading's fade counter (702.32a); its return the exile's own (N23)
         ("Parallax Wave", 2, "covered"),
         ("Necromancy", 1, "partly"),  # the cleanup sacrifice, a delayed trigger
-        ("Gateway Plaza", 1, "covered (the land drop)"),  # sacrifice unless you pay
+        # Gateway Plaza ("sacrifice it unless you pay {1}") is no end since "lands as
+        # played": its player pays, the mana number's price
     ],
 )
 def test_the_card_s_own_end_is_a_restriction_on_itself(name, unit, card_class):

@@ -446,8 +446,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   (The Great Work, The Great Synthesis's parked clause, Shiva's tap).
 - **A card ending its own stay: its other numbers assume a full stay** (the owner's decision
   63): the card's own end is N1, a restriction on the card itself (Static Prison, Mystic
-  Remora, Parallax Wave, Necromancy, Underworld Breach, the disturb backs, three "sacrifice
-  it unless you pay" lands), but its other units' numbers read the whole stay the board
+  Remora, Parallax Wave, Necromancy, Underworld Breach, the disturb backs), but its other units' numbers read the whole stay the board
   gives; they should read the shortened one. Three keep the word because their unit's
   payoff, beside the sacrifice, has no link (Death to Our Enemies' damage, Construct a
   Cosmic Cube's turn, Ominous Lockbox's copy; Preponderant Pearl's conjure is read since
@@ -6604,6 +6603,13 @@ headroom and parked items.
   game" row at every use; Jaded Analyst and Chandra, Flame's Catalyst sit under "limits" and belong with the rules bent.
   (3) A coin flip with no branch reads 1 (Invert Polarity). (4) Tests survive dropping the payment left off an event
   beside (`pays=False, asked=0`) and `learned._events`' order.
+
+- **Lands as played, what is left** (slice `lands-as-played`, 2026-12-23): how many turns a land
+  that taps for mana (a Landscape, Shire Terrace) stays before it is cracked is countable from
+  the replay `stints` and would replace row LP.1's two-turn reading; Fabled Passage and Elven
+  Passage (a found land untapped under a condition) are unread; an upkeep payment (Static
+  Prison's {E}, Mystic Remora's cumulative upkeep) has no price a turn; a land that gives only
+  colourless mana, or asks {1} for a colour (Crystal Grotto), pays nothing for it.
 
 ## Settled: don't re-suggest
 

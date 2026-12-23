@@ -31,7 +31,7 @@ Nothing here rules a card in or out (ADR-0070): the label over these links is
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
@@ -81,9 +81,11 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
     activation_restriction_conditions,
     control_of_its_target,
+    cost_mana_asked,
     counted_read,
     counter_threshold,
     drawing_players,
+    effect_decided_by_another,
     effect_owner_player_scope,
     enters_tapped_itself,
     filter_controller,
@@ -120,6 +122,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     root_target_filter,
     search_count,
     search_count_is_counted,
+    settap_state,
     static_mode_tag,
     tag_of,
     target_some_games_hold,
@@ -129,6 +132,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     unit_land_search,
     unit_own_mana,
     unit_repeats,
+    unless_pay_of,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
 from mtg_utils._card_ir.parked_marks import ParkedMana
@@ -177,6 +181,14 @@ KINDS: dict[str, str] = {
 #: a use (``mana_impact.tapped_entry_price``). Not in the mana family's label
 #: (``labels.makes_mana``): it makes no mana; the mana number reads it.
 TAPPED_ENTRY = "tapped_entry"
+#: The delivery of a :data:`TAPPED_ENTRY` link the land's own text states ("this land
+#: enters tapped"); one of another delivery is a land fetched tapped
+#: (:func:`_fetched_entry_links`) or a payment (:func:`_kept_entry_links`).
+OWN_ENTRY = "replacement"
+#: The verb of the payment that keeps a land as it enters.
+KEPT = "unless you pay"
+#: The card types of a filter that a land of yours can be tapped for.
+_LAND_TYPES: frozenset[str] = frozenset({"Land", "Permanent"})
 #: The word of a tapped-entry link the player may skip by paying life (a shock
 #: land's "you may pay 2 life. If you don't, it enters tapped"; CR 119.4: a
 #: player pays life only with the life to pay): it loses no mana. The owner's
@@ -204,6 +216,14 @@ AS_PLAYED_WORD = (
 #: enters (``mana.card_land_costs``' ``enters``: a bounce land's returned
 #: land, Arid Archway): its net with that land is slice A4's, unpriced here.
 BOUNCE_WORD = "a land taken as it enters: its net is slice A4's"
+#: The word of the tapped-entry link of a land that taps for mana of its own until it
+#: is given up for a land that enters tapped (Bountiful Landscape, Shire Terrace):
+#: the turn it is cracked is its player's, so the quick pass's row LP.1 reads it.
+WAITS_WORD = "a land that taps for mana till it is cracked for a tapped land"
+#: The word of the payment that keeps a land by tapping another permanent (Command
+#: Bridge's "sacrifice it unless you tap an untapped permanent you control"): read
+#: as a land of yours tapped, by the quick pass's row LP.2.
+TAPS_WORD = "a permanent tapped to keep the land as it enters"
 #: The words under which neither price, forced or as played, prices a link.
 NO_PRICE_WORDS: frozenset[str] = frozenset({SHOCK_WORD, CHOICE_WORD, BOUNCE_WORD})
 
@@ -3605,7 +3625,13 @@ def card_mana_links(card: dict) -> tuple[ManaLink, ...]:
         return made
     word = BOUNCE_WORD if any(c.when == "enters" for c in card_land_costs(card)) else ""
     return made + tuple(
-        link for tree in played for link in _tapped_entry_links(tree, word)
+        link
+        for tree in played
+        for link in (
+            *_tapped_entry_links(tree, word),
+            *_fetched_entry_links(tree, made),
+            *_kept_entry_links(tree),
+        )
     )
 
 
@@ -3640,27 +3666,138 @@ def _tapped_entry_links(tree: ConceptTree, word: str = "") -> tuple[ManaLink, ..
         else:
             words = ()
         out.append(
-            ManaLink(
-                card=tree.name,
-                kind=TAPPED_ENTRY,
-                rule=KINDS[TAPPED_ENTRY],
-                whose="yours",
-                amount=-1,
-                counted=False,
-                mana_in=0,
-                net=-1,
-                delivery="replacement",
-                repeatable=False,
-                tap=False,
-                spends_itself=False,
-                restricted="",
-                lasts="",
-                colors=None,
+            _entry_link(
+                tree,
+                ability_key(tree, entry.index, entry.unit),
                 verb=entry.kind,
-                land_source=True,
                 enters_tapped=key == ALWAYS,
                 unpriced=words,
-                ability=ability_key(tree, entry.index, entry.unit),
             )
         )
+    return tuple(out)
+
+
+def _entry_link(
+    tree: ConceptTree,
+    ability: str,
+    *,
+    verb: str,
+    delivery: str = OWN_ENTRY,
+    mana_in: int = 0,
+    enters_tapped: bool = False,
+    unpriced: tuple[str, ...] = (),
+) -> ManaLink:
+    """One :data:`TAPPED_ENTRY` link: a mana less than the land drop on the turn the
+    land is played, by the unit ``ability`` names."""
+    return ManaLink(
+        card=tree.name,
+        kind=TAPPED_ENTRY,
+        rule=KINDS[TAPPED_ENTRY],
+        whose="yours",
+        amount=-1,
+        counted=False,
+        mana_in=mana_in,
+        net=-1,
+        delivery=delivery,
+        repeatable=False,
+        tap=False,
+        spends_itself=False,
+        restricted="",
+        lasts="",
+        colors=None,
+        verb=verb,
+        land_source=True,
+        enters_tapped=enters_tapped,
+        unpriced=unpriced,
+        ability=ability,
+    )
+
+
+def _fetched_entry_links(
+    tree: ConceptTree, made: Sequence[ManaLink]
+) -> tuple[ManaLink, ...]:
+    """The tapped entry of the land a land drop is given up for: one
+    :data:`TAPPED_ENTRY` link for an ability of the face that puts a land onto the
+    battlefield TAPPED for the land itself, no land more ("{T}, Sacrifice this land:
+    Search your library for a basic land card, put it onto the battlefield tapped"
+    — Evolving Wilds; the same as it enters, Maestros Theater). The land taps to pay
+    (CR 107.5) and the land found untaps in its controller's next untap step (CR
+    502.3): the land drop gives no mana the turn it is made, as one that enters
+    tapped. A face with a mana ability of its own gives that mana until it is
+    cracked (:data:`WAITS_WORD`), ``mana_in`` what the crack asks beside. A land the
+    same use untaps under a condition (Fabled Passage: four or more lands) has no
+    link here: neither price is its."""
+    mine = [link for link in made if link.card == tree.name]
+    untapped = {
+        ability_key(tree, index, unit)
+        for index, unit in enumerate(tree.units)
+        if any(settap_state(concept.node) == "Untap" for concept in unit.effects)
+    }
+    swaps = [
+        link
+        for link in mine
+        if link.kind == "land"
+        and link.tapped
+        # sacrificed, not returned to hand to be played again (Thawing Glaciers)
+        and (link.spends_itself or link.delivery == "triggered:enters")
+        and link.amount is not None
+        and link.lands_lost >= link.amount
+        and link.ability not in untapped
+    ]
+    if not swaps:
+        return ()
+    # a land is given up once: the ability that asks the least
+    swap = min(swaps, key=lambda link: link.mana_in or 0)
+    taps = any(link.kind == "mana" and link.land_source for link in mine)
+    return (
+        _entry_link(
+            tree,
+            swap.ability,
+            verb=swap.verb,
+            delivery=swap.delivery,
+            mana_in=swap.mana_in or 0,
+            unpriced=(WAITS_WORD,) if taps else (),
+        ),
+    )
+
+
+def _kept_entry_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
+    """The payment that keeps a land as it enters: one :data:`TAPPED_ENTRY` link per
+    trigger of the face's own arrival that sacrifices it "unless you" pay mana
+    (Gateway Plaza) or tap a permanent that may be a land of yours (Command Bridge;
+    :data:`TAPS_WORD`). "[Do something] unless [a player does something else]" is
+    "[A player may do something else]. If [that player doesn't], [do something]"
+    (CR 118.12a): a player who plays the land pays, so the price is the ``mana_in``
+    paid, or the one land tapped, and never the land. Any other payment keeps its
+    own reading (a land returned or given up: :func:`card_land_costs`)."""
+    out = []
+    for index, unit in enumerate(tree.units):
+        if unit.trigger_event != "enters":
+            continue
+        for concept in unit.effects:
+            node = concept.node
+            unless = unless_pay_of(unit.node, node)
+            if (
+                unless is None
+                or tag_of(node) != "Sacrifice"
+                or tag_of(getattr(node, "target", None)) != "SelfRef"
+                or effect_decided_by_another(unit.node, node)
+            ):
+                continue
+            cost = getattr(unless, "cost", None)
+            asked = cost_mana_asked(cost) if tag_of(cost) == "Mana" else 0
+            taps = tag_of(cost) == "TapCreatures" and _LAND_TYPES & set(
+                filter_core_types(getattr(cost, "filter", None))
+            )
+            if asked or taps:
+                out.append(
+                    _entry_link(
+                        tree,
+                        ability_key(tree, index, unit),
+                        verb=KEPT,
+                        delivery="triggered:enters",
+                        mana_in=asked or 1,
+                        unpriced=(TAPS_WORD,) if taps else (),
+                    )
+                )
     return tuple(out)

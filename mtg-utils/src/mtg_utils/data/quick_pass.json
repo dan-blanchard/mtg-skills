@@ -2930,6 +2930,38 @@
    "why": "an explore's or a connive's +1/+1 counter (CR 701.44a, 701.50a): the same counter placed outright, on the share of the cards that are no land: an explore's reveal the nonland share of a deck (stated), a connive's discard as counted on limited (0.617; three sets 0.556 to 0.654; fewer nonland cards are discarded late)",
    "decision": "29, 30, 74, 75; G576",
    "example": "River Herald Scout"
+  },
+  {
+   "id": "LP.1",
+   "word": "mana.WAITS_WORD",
+   "family": "mana",
+   "formula": "cracked on the turn it is played or the next, whichever leaves its mana over",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the family's own prices by turn"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a land that taps for mana of its own till it is given up for a land that enters tapped (Bountiful Landscape): the turn is its player's. Free where the turn it is played leaves its mana over (one less the as-played share), else cracked on the next at that turn's use share, once more for each mana the crack asks, never more than a fetch land's whole price (Evolving Wilds). HIGH as a price for a player who waits longer; LOW for one who cracks at once for the colour; how long players wait is not counted",
+   "decision": "1, 74, 75, 80",
+   "example": "Bountiful Landscape"
+  },
+  {
+   "id": "LP.2",
+   "word": "mana.TAPS_WORD",
+   "family": "mana",
+   "formula": "a land tapped: one mana paid",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the family's own prices by turn"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "\"sacrifice it unless you tap an untapped permanent you control\" (Command Bridge; CR 118.12a: the player may): read as one of your lands tapped, which gives no mana that turn (CR 107.5), as {1} is. An UPPER END: a creature that stays home, an artifact or a land with nothing to pay for is tapped for less",
+   "decision": "1, 74, 75",
+   "example": "Command Bridge"
   }
  ]
 }

@@ -925,7 +925,7 @@ def test_a_land_that_spends_itself_takes_its_own_mana_with_it(name):
     assert all(link.lands_lost == 1.0 for link in sacrificing)
     # its tapped entry apart (``test_links_tapped_entry``)
     assert _made(name, COMMANDER, accepts=_plain) == 0.0
-    assert _made("Evolving Wilds", COMMANDER) == 0.0
+    assert _made("Evolving Wilds", COMMANDER, accepts=_plain) == 0.0
 
 
 @pytest.mark.parametrize("board", BOARDS, ids=lambda b: b.name)
@@ -1012,7 +1012,8 @@ def test_a_cost_two_abilities_share_is_still_each_ones_own():
         ln for ln in counted_links(test_card("Escape Tunnel")) if ln.kind == "land"
     )
     assert link.lands_lost == 1.0
-    assert _made("Escape Tunnel", COMMANDER) == 0.0
+    # the found land's tapped entry apart ("lands as played")
+    assert _made("Escape Tunnel", COMMANDER, accepts=_plain) == 0.0
 
 
 @pytest.mark.parametrize(

@@ -56,6 +56,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.deaths import EXERTED, ability_key
 from mtg_utils._analysis.links.impact import WEIGHED as REMOVAL_WEIGHED
 from mtg_utils._analysis.links.impact import (
@@ -88,8 +89,11 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils._analysis.links.labels import makes_mana
 from mtg_utils._analysis.links.mana import (
+    KEPT,
     NO_PRICE_WORDS,
+    OWN_ENTRY,
     TAPPED_ENTRY,
+    WAITS_WORD,
     ManaLink,
     card_land_costs,
     card_mana_links,
@@ -1532,6 +1536,10 @@ def mana_made(
 #: alike (:func:`land_drop_turns`): the ceiling, printed beside. Read when a
 #: price is computed (a ``read`` of ``None``), not bound at import.
 TAPPED_PRICE_READ: str = "as_played"
+#: The quick pass's rows of a land drop's mana: the land cracked on this turn or the
+#: next, and a permanent tapped to keep the land (``data/quick_pass.json``).
+WAITS_ROW = "LP.1"
+TAPS_ROW = "LP.2"
 
 
 def _read(read: str | None) -> str:
@@ -1624,7 +1632,81 @@ def tapped_entries_price(
 
     A link with a word of ``mana.NO_PRICE_WORDS`` (a shock land's, another
     paid skip, a land a card's own text takes a land with) prices nothing
-    under either read."""
+    under either read.
+
+    Beside the land's own entry, never joined with it, a land it fetches tapped and
+    what it pays to be kept (:func:`_played_price`)."""
+    late = _paid_to_keep(card)
+    own = [link for link in links if link.delivery == OWN_ENTRY]
+    return _own_entries_price(own, card, board, read, late=late) - sum(
+        _played_price(link, board, read, late=late)
+        for link in links
+        if link.delivery != OWN_ENTRY
+    )
+
+
+def _paid_to_keep(card: dict) -> bool:
+    """Whether ``card`` is a land its player pays for as it enters: on own turn 1
+    nothing is there to pay with (it enters tapped itself, CR 107.5), so it is
+    played from own turn 2 on."""
+    return any(
+        link.kind == TAPPED_ENTRY and link.verb == KEPT
+        for link in card_mana_links(card)
+    )
+
+
+def _played_on(
+    board: Board, read: str | None, *, late: bool
+) -> tuple[tuple[int, float], ...]:
+    """``(turn, share)``: the own turns the priced land is played on, as the read
+    weighs them (:func:`tapped_drop_turns`, or every land drop's:
+    :func:`land_drop_turns`); ``late``, over own turns 2 on alone."""
+    as_played = _read(read) == "as_played"
+    turns = tapped_drop_turns() if as_played else land_drop_turns(board)
+    if not late:
+        return turns
+    after = [(turn, share) for turn, share in turns if turn > 1]
+    total = sum(share for _turn, share in after)
+    return tuple((turn, share / total) for turn, share in after)
+
+
+def _played_price(
+    link: ManaLink, board: Board, read: str | None, *, late: bool
+) -> float:
+    """The mana that had a use a land drop costs on its turn by ``link``, a
+    :data:`~links.mana.TAPPED_ENTRY` that is not its own text's entry, positive.
+
+    A LAND FETCHED TAPPED (Evolving Wilds, Maestros Theater): the price of a land
+    that always enters tapped, whole: neither gives mana the turn it is played and
+    both do from the next untap step on.
+
+    A LAND THAT TAPS FOR MANA TILL IT IS CRACKED (``mana.WAITS_WORD``, row LP.1):
+    cracked on the turn it is played where that turn leaves its mana over, else on
+    the next: ``sum_t q(t) x as_played(t) x use(t + 1)``, once for its own mana and
+    once for each mana the crack asks, never more than the whole price.
+
+    A PAYMENT (``mana.KEPT``): the mana paid (a tapped permanent as one land's,
+    ``mana.TAPS_WORD``, row LP.2) times the chance the last mana the other lands
+    made had a use, which is what as_played(t) counts."""
+    turns = _played_on(board, read, late=late)
+    whole = sum(share * tapped_price_on(turn, read) for turn, share in turns)
+    if link.verb == KEPT:
+        paid = (link.mana_in or 0) * whole
+        return paid * qp.factor(qp.row(TAPS_ROW)) if link.unpriced else paid
+    if WAITS_WORD not in link.unpriced:
+        return whole
+    waited = sum(
+        share * tapped_price_on(turn, read) * tapped_price_on(turn + 1, "use")
+        for turn, share in turns
+    )
+    asked = 1 + (link.mana_in or 0)
+    return min(whole, asked * waited) * qp.factor(qp.row(WAITS_ROW))
+
+
+def _own_entries_price(
+    links: list[ManaLink], card: dict, board: Board, read: str | None, *, late: bool
+) -> float:
+    """:func:`tapped_entries_price` of the entries the land's own text states."""
     keys = _entry_keys(card)
     if _read(read) == "as_played":
         sized = [keys.get(link.ability, "") for link in links if not link.unpriced]
@@ -1633,7 +1715,7 @@ def tapped_entries_price(
         if ALWAYS in sized:
             return -sum(
                 q * tapped_price_on(turn, "as_played")
-                for turn, q in tapped_drop_turns()
+                for turn, q in _played_on(board, read, late=late)
             )
         # a conditional kind's own measured rows (the land's one entry: no card
         # of the bulk has two)
@@ -1716,7 +1798,13 @@ def tapped_entry_status(
     (``card_classify.untapped_status``: measured, carried, stated, or a
     rule's, which adds none)."""
     price = str(tapped_land_price()["boards"][board.name])
-    key = _entry_keys(card).get(link.ability, "")
+    if link.delivery != OWN_ENTRY and link.unpriced:
+        return QUICK
+    if link.verb == KEPT:
+        # that the player pays is this number's own choice (CR 118.12a: may)
+        return "stated"
+    own = link.delivery == OWN_ENTRY
+    key = _entry_keys(card).get(link.ability, "") if own else ALWAYS
     if _read(read) == "as_played":
         # the as-played price reads no chance: q(t) and as_played(t) are the
         # file's, measured on limited and carried to the other boards; its

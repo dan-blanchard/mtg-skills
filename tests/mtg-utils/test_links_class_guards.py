@@ -151,6 +151,8 @@ _READ_WITHOUT_A_LINK = frozenset(
         "SL.1",
         "RK.1",
         "RM.1",
+        "LP.1",
+        "LP.2",
         "LR.1",
         # slice `boost-narrowings`: their own calls read the narrowing, the choice or
         # the price, and no condition value
