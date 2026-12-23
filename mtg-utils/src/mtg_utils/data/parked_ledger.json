@@ -43,26 +43,6 @@
    "measure": "events"
   },
   {
-   "card": "Reiterating Bolt",
-   "name": "unrecognized_clause_head",
-   "clause": "Replicate—Pay {E}{E}{E}",
-   "ability": "Replicate—Pay {E}{E}{E}. ~ deals 3 damage to target creature or planeswalker.",
-   "what": "replicate paid in energy: copies the spell",
-   "kind": "CopySpell",
-   "side": "benefit",
-   "measure": "events"
-  },
-  {
-   "card": "Flywheel Racer",
-   "name": "unrecognized_clause_head",
-   "clause": "Activate only",
-   "ability": "{T}: Add one mana of any color. Activate only if ~ is a creature.",
-   "what": "the limit of its own mana ability (while it is a creature)",
-   "kind": "N21",
-   "carrier": "the mana ability, counted once for its limit",
-   "condition": true
-  },
-  {
    "card": "Dúnedain Rangers",
    "name": "unrecognized_clause_head",
    "clause": "if you don't control a Ring-bearer, the ring tempts you",
@@ -186,14 +166,6 @@
    "what": "three artifact tokens given up for its own search",
    "kind": "N21",
    "carrier": "the artifact its own ability puts into play"
-  },
-  {
-   "card": "Kaheera, the Orphanguard",
-   "name": "unknown",
-   "clause": "Companion — Each creature card in your starting deck is a Cat, Elemental, Nightmare, Dinosaur, or Beast card.",
-   "what": "companion's deck condition",
-   "kind": "N13",
-   "carrier": "fit"
   },
   {
    "card": "Aurelia's Fury",

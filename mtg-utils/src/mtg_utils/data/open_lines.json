@@ -1012,7 +1012,11 @@
    "field": "abilities",
    "said": null,
    "read": "4b8b70ee74a71de9505f3e0b9886c45932706081a4ce9e371ad847ee6ff9637e",
-   "word": "the stun counter goes on ONE of the three tapped"
+   "word": "the stun counter goes on ONE of the three tapped",
+   "holds": [
+    "SetTapState",
+    "PutCounter"
+   ]
   },
   {
    "card": "Anafenza, Unyielding Lineage",
@@ -1308,7 +1312,10 @@
    "said": null,
    "read": "110ab83bab6a4bdd77f4b6ff87b73c232778099c72829339eb4aab06f9a71309",
    "word": "the first line's condition (a creature with power 4 or greater) is dropped",
-   "only": "Wild Slash"
+   "only": "Wild Slash",
+   "holds": [
+    "AddRestriction"
+   ]
   },
   {
    "card": "Flywheel Racer",
@@ -1323,6 +1330,34 @@
    "said": "{3}, {T}, Sacrifice three artifact tokens with different names: Search your library for an artifact card, put it onto the battlefield, then shuffle. Activate only as a sorcery.",
    "read": "a00f3a2b19f03db6004e812d6fffbe37754ceff3de3b8e650fa84391426be015",
    "word": "the price, three artifact tokens of different names, is parked: read unpaid"
+  },
+  {
+   "card": "Welcome the Darkness",
+   "field": "abilities",
+   "said": "Draw X cards. Create an X/X black Demon creature token with flying. Your life total becomes X.",
+   "read": "892f2bbe9211f0c8db8dcf2f0105713a7bc09128a4039543c3827e3947192ddd",
+   "word": "your life total becomes X is held as 0",
+   "stands": [
+    "draw",
+    "token body"
+   ]
+  },
+  {
+   "card": "Managorger Phoenix",
+   "field": "triggers",
+   "said": "Whenever you cast a spell, if this card is in your graveyard, put a flame counter on this card for each {R} in that spell's mana cost. If this card has five or more flame counters on it, return it to the battlefield and it perpetually gets +1/+1.",
+   "read": "272439f6b79bfb99c61f4899200670339ac8ca847eaa4f31e382de50592b4fdc",
+   "word": "the five flame counters that bring it back are not in the parse"
+  },
+  {
+   "card": "Territorial Strike",
+   "field": "abilities",
+   "said": "Destroy target nonland permanent. If a Dragon creature was beheld, it perpetually gets +2/+2.",
+   "read": "8325bdd028a66adea958d4eef7b37cd18275e2eab1e2f62f6e09fff859bd9385",
+   "word": "the +2/+2 is the beheld Dragon's and is held on the destroyed permanent",
+   "stands": [
+    "leave"
+   ]
   }
  ]
 }

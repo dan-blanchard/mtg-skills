@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 
 #: The table's digest. The tree store's key hashes this module and not the table, so a
 #: changed table must change this line: :func:`ledger_rows` refuses any other.
-LEDGER_SHA256 = "240b1409a3d75375e5aceca79fae713c8ff46ec4a513c5cc428f46963c84eb3e"
+LEDGER_SHA256 = "051b1788ad0a6401e7ca91f8b79d9a2289e47d80e609e083b3320ba2aa8e9691"
 
 #: A clause of fewer words says nothing alone: its row states its ability's text.
 WORDS_ALONE = 4

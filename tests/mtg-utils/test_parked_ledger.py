@@ -19,7 +19,7 @@ from mtg_utils.testkit import test_card
 
 W, A, N, D = "W", "A", "N", "D"
 #: sha256 of data/parked_ledger.json
-TABLE = "240b1409a3d75375e5aceca79fae713c8ff46ec4a513c5cc428f46963c84eb3e"
+TABLE = "051b1788ad0a6401e7ca91f8b79d9a2289e47d80e609e083b3320ba2aa8e9691"
 HAS_ABILITIES = "static:Continuous/GrantAllActivatedAbilitiesOf"
 
 
@@ -167,8 +167,6 @@ def test_nothing_reads_the_mark_but_the_coverage_classes():
         "Suppression Ray",
         "Elvish Refueler",
         "Prairie Dog",
-        "Reiterating Bolt",
-        "Flywheel Racer",
         "Dúnedain Rangers",
         "Case File Auditor",
         "Goldberry, River-Daughter",
@@ -180,7 +178,6 @@ def test_nothing_reads_the_mark_but_the_coverage_classes():
         "Oath of Nissa",
         "Triskaidekaphobia",
         "Transmutation Font",
-        "Kaheera, the Orphanguard",
         "Aurelia's Fury",
         "Public Enemy",
         "Scout's Warning",
