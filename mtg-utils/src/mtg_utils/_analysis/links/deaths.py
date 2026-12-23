@@ -1823,6 +1823,11 @@ def _narrowing(filt: object) -> tuple[str, ...]:
         _narrowing_token(prop)
         for prop in list_field(filt, "properties")
         if tag_of(prop) not in _NOT_NARROWING
+        # "destroy all OTHER creatures", than the tokens it just made (Martial Coup)
+        and not (
+            tag_of(prop) == "DistinctFrom"
+            and tag_of(getattr(prop, "reference", None)) == "LastCreated"
+        )
     }
     words = getattr(filt, "type_filters", None) or ()
     for word in words:

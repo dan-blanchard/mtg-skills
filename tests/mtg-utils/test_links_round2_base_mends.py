@@ -9,8 +9,10 @@ import pytest
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import having, how_many, opened
 from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draw_impact import cycled_share
+from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.families import FAMILIES, card_row, figures_by_way
 from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils._analysis.links.life import card_life_links
@@ -219,3 +221,27 @@ def test_an_arm_the_opponent_chooses_answers_for_nothing() -> None:
     # 15: the Landers are counted, the two counters "if they don't" are not
     rows = ac.classify(card_row(test_card("Terrapact Intimidator"), LIMITED))
     assert ac.card_class(rows) == "partly"
+
+
+def test_all_other_creatures_than_the_tokens_just_made_are_all_of_theirs() -> None:
+    """Martial Coup: "Create X 1/1 white Soldier creature tokens. If X is 5 or more,
+    destroy all other creatures": "other" spares the Soldiers and none of theirs."""
+    (sweep,) = [
+        k for k in card_leave_links(test_card("Martial Coup")) if k.verb == "DestroyAll"
+    ]
+    assert (sweep.reach, sweep.whose, sweep.narrowed) == ("all", "either", ())
+
+
+def test_a_card_exiled_face_down_is_played_once() -> None:
+    """Lobelia, Defender of Bag End exiles the top card of each opponent's library as
+    she enters; "you may play a card exiled with Lobelia" is her other ability's, one
+    link and not two."""
+    links = card_draw_links(test_card("Lobelia, Defender of Bag End"))
+    assert [(k.verb, k.delivery) for k in links] == [("CastFromZone", "activated")]
+
+
+def test_counters_unless_it_escaped_are_the_body_cast_from_the_hand() -> None:
+    """Polukranos, Unchained (0/0) "enters with six +1/+1 counters on it. It escapes
+    with twelve +1/+1 counters on it instead": a 6/6 from the hand (CR 702.138b)."""
+    body = card_body(test_card("Polukranos, Unchained"))
+    assert (body.power, body.toughness, body.unread) == (6, 6, "")

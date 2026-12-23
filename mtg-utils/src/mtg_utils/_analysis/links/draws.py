@@ -3991,6 +3991,21 @@ def _mana_spent(gate: object, comparator: str = "GE") -> int:
     return int(least) if asks and least else 0
 
 
+def _plays_what_it_exiled(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether another ability of the card lets you play "a card exiled with" it by a
+    narrowed target (a bare one: ``reads.linked_exile_uses``; CR 607.2a)."""
+    return any(
+        tag_of(c.node) in ("CastFromZone", "GrantCastingPermission")
+        and any(
+            tag_of(n) == "ExiledBySource"
+            for n in iter_typed_nodes(getattr(c.node, "target", None))
+        )
+        for other in tree.units
+        if other is not unit
+        for c in other.effects
+    )
+
+
 def _play_link(read: _Read, at: int) -> DrawLink | None:
     """A permission to play cards an earlier instruction of the same body took
     off the top of a library (impulse: ``ExileTop`` then ``PlayFromExile`` or
@@ -4105,6 +4120,9 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
         # control have total power 10 or greater." — Mosswort Bridge)
         linked = linked_exile_uses(read.tree, read.unit)
         record_at = linked[0] if linked else None
+        if not linked and _plays_what_it_exiled(read.tree, read.unit):
+            # "you may play a card exiled with Lobelia" is a play of its own
+            return None
     elif tag == "FreeCastFromZones":
         window, free, mode = "resolving", True, "cast"
         n = getattr(node, "count", None)

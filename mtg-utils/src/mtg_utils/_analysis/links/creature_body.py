@@ -743,8 +743,9 @@ def _own_size(card: dict, tree: ConceptTree) -> _Size:
     x_symbols = front_cost(card).count("{X}")
     for index, put in entering_puts(tree, _PLUS_COUNTER):
         node = tree.units[index].node
-        if getattr(node, "destination_zone", None) != "Battlefield" or present(
-            getattr(node, "condition", MISSING)
+        condition = getattr(node, "condition", MISSING)
+        if getattr(node, "destination_zone", None) != "Battlefield" or (
+            present(condition) and not _unless_it_escaped(condition)
         ):
             continue
         read = _quantity(getattr(put, "count", None))
@@ -785,6 +786,17 @@ def _own_size(card: dict, tree: ConceptTree) -> _Size:
         from_counters,
         tuple(units),
         shrinks=shrinks,
+    )
+
+
+def _unless_it_escaped(condition: object) -> bool:
+    """Whether a condition holds for the card cast from the hand: "enters with six +1/+1
+    counters on it. It escapes with twelve ... instead" (Polukranos, Unchained): phase's
+    ``Not{CastViaEscape}`` (CR 702.138b: a spell escaped if its escape cast it from a
+    graveyard)."""
+    return (
+        tag_of(condition) == "Not"
+        and tag_of(getattr(condition, "condition", None)) == "CastViaEscape"
     )
 
 
