@@ -1639,9 +1639,8 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         # optional repeating discards whose ability holds a parked clause
         # (Amber Gristle O'Maul, Azula, Ruthless Firebender, Mog, Moogle Warrior);
         # 6 since Shanna, Purifying Blade's line is opened (the bound on its X is
-        # dropped by the parse: ``data/open_lines.json``); 5 since the second round reads
-        # Oblivious Bookworm's whole line (its loot each turn, the discard's "unless" at
-        # the condition value: ``data/misread_abilities.json``)
+        # dropped by the parse: ``data/open_lines.json``); 5 since the second round
+        # reads Oblivious Bookworm's whole line (``data/reworded_clauses.json``)
         5,
         _held_optional(_W4, _W1, _W2, _W3),
         words=_r6,

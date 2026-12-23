@@ -5,6 +5,8 @@ the counted inputs; two caps no card reaches are tested on their own arithmetic.
 from __future__ import annotations
 
 import dataclasses
+import hashlib
+from importlib.resources import files
 
 import pytest
 
@@ -184,3 +186,11 @@ def test_one_effect_is_one_learned_line() -> None:
     for name, lines in (("Ninja Teen", 1), ("Iroh, Grand Lotus", 2)):
         read = learned_lines(test_card(name), LIMITED)
         assert [one.kind for one in read].count(kind) == lines, name
+
+
+def test_the_fit_words_file_is_the_reviewed_one() -> None:
+    # invariant: the digest of the fit number's words
+    held = files("mtg_utils").joinpath("data", "fit_words.json").read_bytes()
+    assert hashlib.sha256(held).hexdigest() == (
+        "783ade8505e9cbba09efc65c8d6fc1ba0592ce1c1d73b7abc2dd72fa67369ab6"
+    )
