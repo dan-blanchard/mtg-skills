@@ -881,9 +881,7 @@ def _by_word(
     # spell's own mana is not on the link (Molten Tide)
     again = link.delivery == "delayed" and link.repeatable
     uncounted = word == ONE_SHOT and (
-        link.counted
-        or again
-        or not link.delivery.startswith(("triggered", "delayed"))
+        link.counted or again or not link.delivery.startswith(("triggered", "delayed"))
     )
     if no_row or paid_by_a_land or turned_up or uncounted:
         return 0.0, word
