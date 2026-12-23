@@ -33,7 +33,6 @@ OLDER = frozenset(
         ("Rise and Shine", "abilities"),
         ("Shatterskull Charger", "triggers"),
         ("Shivan Sand-Mage", "triggers"),
-        ("Soul of Emancipation", "triggers"),
         ("The Lord of Pain", "triggers"),
         ("Urborg Lhurgoyf", "abilities"),
         ("Venerable Warsinger", "triggers"),

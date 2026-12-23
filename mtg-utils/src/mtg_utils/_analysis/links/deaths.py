@@ -151,6 +151,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     negative_pt_field,
     once_with_its_removal,
     opponent_chose_before,
+    opponents_carry_out,
     or_arms,
     picked_by_an_opponent,
     picked_on_resolution,
@@ -3723,12 +3724,14 @@ def makes_creature_tokens(
     Replication; "an artifact or creature" — Vesuvan Duplimancy; "target token
     you control") and one whose card types are set without ``Creature``
     (Shelob, Child of Ungoliant's Food) are not; nor are tokens another player
-    creates."""
+    creates ("each opponent creates": ``reads.opponents_carry_out``)."""
     tag = tag_of(node)
     if tag not in TOKEN_MAKERS or tag_of(getattr(node, "owner", None)) not in (
         None,
         "Controller",
     ):
+        return False
+    if opponents_carry_out(tree, unit, node):
         return False
     if tag == "Token":
         return "Creature" in list_field(node, "types")

@@ -84,10 +84,11 @@ def test_the_enters_arm_beside_a_saddled_attack_keeps_its_uses() -> None:
     assert 0.55 < _figure(test_card("Autarch Mammoth"), "count") < 0.65
 
 
-def test_a_size_nobody_names_keeps_its_word() -> None:
-    """The mana value of a card exiled: no count, and the token an opponent's."""
+def test_an_opponents_token_is_no_token_of_yours() -> None:
+    """The exiled card's owner makes it (repinned, packet bodies-2: read on their side,
+    ``test_links_packet_bodies_2``)."""
     got = token_bodies(test_card("Severance Priest"), LIMITED)
-    assert (got.body, len(got.left)) == (0.0, 1)
+    assert (got.body, got.left) == (0.0, ())
 
 
 def test_a_size_that_goes_on_counting_is_the_bodys_own() -> None:

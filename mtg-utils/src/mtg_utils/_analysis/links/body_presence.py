@@ -213,6 +213,10 @@ EVASION_ROW = "B5b.1"
 UNTAP_ROW = "B5b.2"
 EACH_STEP_ROW = "B5b.3"
 #: The words those rows read, and the breakdown's key for the evasion premium.
+#: A body that can block only creatures with flying: what its other blocks were worth.
+FLIERS_ROW = "R2T.G4.b2"
+FLIERS_SOURCE = "it can block only creatures with flying"
+
 EVASION_SOURCE = "evasion"
 SLOW_UNTAP = "it doesn't untap during its untap step"
 EACH_STEP_UNTAP = "it untaps during each other player's untap step"
@@ -286,6 +290,7 @@ def quick_rows(body: CreatureBody) -> tuple[str, ...]:
             (EVASION_ROW, evasion_share(body, 1) > 0),
             (UNTAP_ROW, bool(body.untap_units)),
             (EACH_STEP_ROW, _extra_vigilance(body)),
+            (FLIERS_ROW, bool(body.only_fliers)),
         )
         if reads
     )
@@ -1150,6 +1155,16 @@ def _held_back(body: CreatureBody, board: Board) -> tuple[float, float]:
     return 0.0, board.conditional * untaps
 
 
+def _blocks_lost(body: CreatureBody) -> float:
+    """The share of a round's rents a body loses by blocking only creatures with
+    flying (row ``R2T.G4.b2``): its blocking half, but for the counted share of the
+    opposing creatures that fly (none where it couldn't block a flier, CR 702.9b)."""
+    if not body.only_fliers:
+        return 0.0
+    blocked = measured_board().flying if body.flying or body.reach else 0.0
+    return qp.factor(qp.row(FLIERS_ROW)) * (1 - blocked)
+
+
 def _rents(
     side: str, body: CreatureBody, turn: int, held_back: float, condition: float
 ) -> list[tuple[str, str, float]]:
@@ -1182,6 +1197,10 @@ def _rents(
             side, defender, other, turn
         )
         rows.append((OWN_TURN_SOURCE, STATED, attacks * (1 - held_back)))
+    lost = _blocks_lost(body)
+    if lost:
+        whole = sum(points for _source, _part, points in rows)
+        rows.append((FLIERS_SOURCE, STATED, -lost * whole))
     return rows
 
 

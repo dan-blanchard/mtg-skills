@@ -99,11 +99,14 @@ INCUBATED_BODY = "an incubate's Phyrexian: an N/N body once its {2} is paid"
 PLAYER_TOKEN_BODY = "a creature token a target player creates: a body of its size"
 ANIMATED_BODY = "a permanent of yours made a creature: one more creature of its band"
 FOR_A_TURN = "a permanent of yours a creature for one turn: half a round of its rent"
+THEIR_BODY = "a creature an opponent gets: what one more of theirs costs you"
+TURNED_BODY = "an Incubator the same ability transforms: a body at once, no {2}"
 LATER_BODY = (
     "a body made at another moment than the card's arrival: each use's own turn"
 )
 
-#: Why a made-body link reads 0 (unsized, not covered).
+#: Why a made-body link reads 0 (unsized, not covered): :data:`OTHER_PLAYER` where the
+#: player is neither you nor an opponent for sure.
 LATER = "a body made by a delayed trigger the use creates: its turns unread"
 COUNTED = "an X or counted number of bodies or counters: unread"
 OTHER_PLAYER = (
@@ -144,6 +147,11 @@ ITS_OWN_MANA = 1
 #: The row of a body made at another moment than the card's arrival, whatever its kind.
 LATER_ROW = "B3.4"
 
+#: The row of a body an opponent gets, whatever its kind.
+THEIRS_ROW = "R2T.S4.b2"
+#: The row of an Incubator transformed by the ability that makes it.
+TURNED_ROW = "R2T.S5.b2"
+
 #: The status of every reading here.
 QUICK = qp.QUICK
 
@@ -161,6 +169,9 @@ class Made:
     #: The mana its incubators ask that had a use (:func:`asked_mana`), beside the
     #: points and never added to them.
     asked: float = 0.0
+    #: What the bodies the opponents get cost you, below 0: a part of its own, never
+    #: added to ``value``.
+    theirs: float = 0.0
 
 
 @functools.cache
@@ -436,8 +447,20 @@ def _past_the_gate(
     )
 
 
+def _stock(link: MadeBodyLink, kind: str, turn: int) -> float:
+    """One more creature of ``kind`` at the end of own turn ``turn``: yours, or below 0
+    what one more of theirs costs you (``body_presence.json``' ``kinds.theirs``)."""
+    if not link.theirs:
+        return stock(kind, turn)
+    cells = bp.body_presence_input()["kinds"][bl.THEIRS][kind]
+    return -float(cells[str(min(turn, bp.rated_turns()))]["r"])
+
+
 def _lag(link: MadeBodyLink) -> int:
-    """The own turns the body stands after its use (an incubate's {2})."""
+    """The own turns the body stands after its use (an incubate's {2}, but for one its
+    own ability transforms)."""
+    if link.turned:
+        return 0
     return int(row_of(link)["body"].get("turns_later", 0))
 
 
@@ -479,12 +502,13 @@ def _bodies_worth(card: dict, link: MadeBodyLink, board: Board) -> float:
             q
             * _reached(turn, lag, board)
             * sum(
-                n * share * stock(kind_at(link, s), turn + lag)
+                n * share * _stock(link, kind_at(link, s), turn + lag)
                 for n, s, share in made_on(card, link, board, turn)
                 if s
             )
         )
-    return chance(cast("LifeLink", link)) * worth
+    many = board.opponents if link.each else 1
+    return chance(cast("LifeLink", link)) * worth * many
 
 
 def _grown(card: dict, link: MadeBodyLink, board: Board) -> float:
@@ -584,7 +608,7 @@ def asked_mana(card: dict, link: MadeBodyLink, board: Board) -> float:
     mana = row_of(link)["body"].get("mana", 0)
     if link.kind == ANIMATED and link.use is not None and not at_arrival(link):
         mana = _use_of(link).mana_in
-    if not mana or zero_word(card, link, board):
+    if not mana or link.turned or link.theirs or zero_word(card, link, board):
         return 0.0
     lag = _lag(link)
     profile, _once = use_profile(card, link, board)
@@ -608,6 +632,8 @@ def _row_read(link: MadeBodyLink) -> tuple[str, ...]:
         kind = ITSELF_ROW
     return (
         kind,
+        *((THEIRS_ROW,) if link.theirs else ()),
+        *((TURNED_ROW,) if link.turned else ()),
         *((BURIED_ROW,) if link.buried else ()),
         *(() if at_arrival(link) else (LATER_ROW,)),
     )
@@ -639,8 +665,10 @@ def made_bodies(card: dict, board: Board) -> Made:
         scored.append((link, value))
         rows += _row_read(link)
     asked = _best_options([(lk, asked_mana(card, lk, board)) for lk, _v in scored])
+    theirs = [(lk, -value) for lk, value in scored if lk.theirs]
     return Made(
-        value=_best_options(scored),
+        value=_best_options([(lk, value) for lk, value in scored if not lk.theirs]),
+        theirs=0 - _best_options(theirs),
         asked=asked,
         status=QUICK if rows else "",
         rows=tuple(dict.fromkeys(rows)),

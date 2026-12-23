@@ -156,16 +156,16 @@ def test_the_exile_before_the_return_is_the_cards_own_payment():
         # main's readings (the Zombie and Riders' Soldiers, no condition from
         # the "if you do"; Riders keeps its intervening "if this creature
         # attacked this turn" at the one condition value)
-        ("Liliana, Heretical Healer", "limited", 0.8422),
+        ("Liliana, Heretical Healer", "limited", 0.6906),
         (
             "Liliana, Heretical Healer",
             "brawl",
-            0.4275,  # repinned: hold's level (slice H)
+            0.3164,  # repinned: nontoken deaths alone (packet bodies-2)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Liliana, Heretical Healer",
             "commander",
-            0.9786,
+            0.6948,
         ),  # repinned: hold's level (slice H)
         ("Riders of the Mark", "limited", 0.4526),  # affinity for Humans
         (
@@ -319,9 +319,10 @@ def test_the_dying_creatures_card_is_the_events_object():
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        ("limited", 0.6985),
-        ("brawl", 0.2965),  # repinned: hold's level (slice H)
-        ("commander", 0.7726),  # repinned: hold's level (slice H)
+        # repinned (packet bodies-2): "another nontoken creature": that kind's share
+        ("limited", 0.5728),
+        ("brawl", 0.2194),
+        ("commander", 0.5486),
     ],  # repinned: Brawl length 8.225 (slice L)
 )
 def test_hofri_keeps_its_token_count(board, hand):

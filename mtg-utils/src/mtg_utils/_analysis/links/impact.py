@@ -5051,9 +5051,14 @@ def body_worth(
         def price(turn: int) -> float:
             return number(turn) * each(turn)
 
-    return (body.count or 1) * sum(
-        weight * worth for weight, worth in _body_routes(card, body, board, price)
-    )
+    routes = _body_routes(card, body, board, price)
+    if body.itself_too:
+        # its own death beside the others' of the kind it watches
+        own = replace(
+            body, itself_too=False, own_death=True, watched=(), repeatable=False
+        )
+        routes += _body_routes(card, own, board, price)
+    return (body.count or 1) * sum(weight * worth for weight, worth in routes)
 
 
 def _mean_price(
@@ -5121,7 +5126,7 @@ def _body_routes(
     mana_value = token_counts.cast_for(card, body)
     stays = stays_as(card)
     held = token_counts.holds(card, body, board)
-    often = token_counts.saddled_share(body)
+    often = token_counts.saddled_share(body) * token_counts.watched_share(body, board)
     later = token_counts.later_event(card, body) is not None
     if held is not None:
         word = body.unpriced if body.hosted is not None else ()

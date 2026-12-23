@@ -107,7 +107,9 @@ def test_a_token_of_yours_is_the_token_counts_alone():
 
 def test_a_target_opponents_token_is_no_body_of_yours():
     got = mb.made_bodies(testkit.test_card("Hunted Bonebrute"), BOARDS["limited"])
-    assert (got.value, got.left) == (0, (mb.OTHER_PLAYER,))
+    # repinned (packet bodies-2): the opponent's side is read, a part of its own
+    assert (got.value, got.left) == (0, ())
+    assert got.theirs < 0
 
 
 def test_a_later_amass_grows_the_army_and_makes_no_second_body():
@@ -213,7 +215,8 @@ def test_an_aura_that_taps_nothing_holds_a_creature_already_tapped():
 
 def test_the_exiled_cards_owners_body_is_not_yours():
     (link,) = bl.card_made_body_links(testkit.test_card("Unidentified Hovership"))
-    assert link.recipient_unread
+    # repinned (packet bodies-2): the tree says whose, the exiled card's owner
+    assert (link.theirs, link.recipient_unread) == (True, False)
 
 
 #: ``impact/bodies-made-locked/counts/lock_cards.txt``: the played lock Auras.

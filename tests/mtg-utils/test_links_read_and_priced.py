@@ -328,7 +328,7 @@ def test_a_damage_line_takes_its_side_from_the_tree_and_stays_open_without_one()
         ("Fear of Being Hunted", "static:MustBeBlocked", "limits"),
         ("Lure", "static:MustBeBlockedByAll", "limits"),
         ("Alpha Authority", "static:CantBeBlockedByMoreThan", "limits"),
-        ("Tattered Haunter", "static:BlockRestriction/self", "drawback"),
+        # Tattered Haunter left (packet bodies-2): its body reads what it can't block
     ],
 )
 def test_the_block_statics_are_learned_by_the_turns_out(name, kind, group):

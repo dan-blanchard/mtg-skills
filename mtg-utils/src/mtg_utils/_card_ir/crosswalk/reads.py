@@ -15568,6 +15568,50 @@ _TARGET_OWNER_REFS: frozenset[str] = PLAYER_BACK_REFERENCES | {
 BLOCK_EVENTS: frozenset[str] = frozenset({"becomes_blocked", "blocks"})
 
 
+#: The players an instruction names who are opponents of the card's controller: each
+#: opponent; the owner of the card this one exiled (an opponent's, from a hand or the
+#: battlefield); the controller of the permanent the spell removed.
+_THEIR_SCOPES = frozenset(
+    {"Opponent", "OwnersOfCardsExiledBySource", "ParentObjectTargetController"}
+)
+
+
+def scope_of(unit: AbilityUnit, node: object) -> str:
+    """The players who each carry out the instruction ``node`` ("each opponent creates",
+    "each player creates"), ``""`` for its controller alone."""
+    scope = effect_wrapper_field(unit.node, node, "player_scope")
+    return str(tag_of(scope) or scope or "")
+
+
+def _an_opponent_has_it(tree: ConceptTree) -> bool:
+    """Whether the card is an opponent's from its arrival on: it enters under their
+    control (Captive Audience), or its own enters trigger gives it to them (Akroan
+    Horse). Its "each opponent" then names you."""
+    return any(
+        (
+            replacement_event_tag(unit.node) == "Moved"
+            and getattr(unit.node, "enters_under", None) == "Opponent"
+        )
+        or (
+            is_self_enters_trigger(unit)
+            and any(
+                tag_of(n) in ("GainControl", "GiveControl")
+                and tag_of(getattr(n, "target", None)) == "SelfRef"
+                for n in iter_typed_nodes(unit.node)
+            )
+        )
+        for unit in tree.units
+    )
+
+
+def opponents_carry_out(tree: ConceptTree, unit: AbilityUnit, node: object) -> bool:
+    """Whether opponents of the card's controller, and they alone, carry out the
+    instruction ``node``: phase hangs them on the wrapper and leaves the effect's own
+    owner the controller (Skyclave Apparition, Severance Priest, Slaughter
+    Specialist)."""
+    return scope_of(unit, node) in _THEIR_SCOPES and not _an_opponent_has_it(tree)
+
+
 def token_creator_side(unit: AbilityUnit, node: object) -> TokenCreatorSide | None:
     """The side of the player who creates the token a ``Token`` /
     ``CopyTokenOf`` effect ``node`` of ``unit`` makes — its owner and
@@ -17338,6 +17382,24 @@ def own_evasions(tree: ConceptTree) -> tuple[OwnEvasion, ...]:
             gated = found != "condition" and _gating_condition(sdef)
             out.append(OwnEvasion(index, found, conditional=gated))
     return tuple(out)
+
+
+def blocks_only_fliers(tree: ConceptTree) -> tuple[int, ...]:
+    """The statics of a card that "can block only creatures with flying" (CR 509.1b),
+    with no condition."""
+    return tuple(
+        index
+        for index, sdef, node in _own_static_modes(tree)
+        if static_mode_tag(node) == "BlockRestriction"
+        and not _gating_condition(sdef)
+        and (blocked := static_mode_field(node, "filter")) is not None
+        and filter_core_types(blocked) == ("Creature",)
+        and [
+            (tag_of(p), getattr(p, "value", None))
+            for p in list_field(blocked, "properties")
+        ]
+        == [("WithKeyword", "Flying")]
+    )
 
 
 def _only_untaps_itself(unit: AbilityUnit) -> bool:

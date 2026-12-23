@@ -57,6 +57,9 @@ ATTACKED = "attacked"
 OPPONENTS = "opponents"
 #: One token for each other permanent with the card's own name.
 OWN_COPIES = "own_copies"
+#: The narrowing "with a +1/+1 counter on it" and the counter, as the links write them.
+PLUS_COUNTER = "P1P1"
+PLUS_COUNTED = f"Counters:GE:1:{PLUS_COUNTER}"
 #: A noncreature permanent of a type entered under your control, by its row.
 ENTERED = {"Artifact": "enters_artifact", "Enchantment": "enters_enchantment"}
 _EVENTS = {having.GAINED, LEFT, SECOND_SPELL, *ENTERED.values()}
@@ -309,6 +312,24 @@ def saddled_share(link: BodyLink) -> float:
     """The counted share of a Mount's attacks made while saddled
     (``turn_counts.json``), 1 for a trigger that does not ask it."""
     return float(having.turn_counts()["saddled"]) if link.saddled else 1.0
+
+
+def watched_share(link: BodyLink, board: Board) -> float:
+    """The share of your creatures' deaths a maker's trigger waits for (row
+    ``R2T.G4.watched.b2``), as the removal number reads its own (``Board.names``): "a
+    nontoken creature", "a legendary creature", one with a +1/+1 counter on it. Where
+    the card puts such a counter on a creature of yours itself, at least one of them has
+    one."""
+    if not link.repeatable:
+        # one firing in all: some death of that kind comes (Bridge from Below)
+        return 1.0
+    share = 1.0
+    for token in link.watched:
+        named = board.names((token,))
+        if token == PLUS_COUNTED and link.puts_counters:
+            named = max(named, 1 / board.your_creatures)
+        share *= named
+    return share
 
 
 def _uncounted(card: dict, link: BodyLink, board: Board) -> bool:

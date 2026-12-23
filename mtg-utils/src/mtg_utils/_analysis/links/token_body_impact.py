@@ -87,6 +87,8 @@ NEVER_MADE = "a token never made from the hand"
 #: A printed 0/0 its maker attaches itself to as it is made (living weapon, CR
 #: 702.92a): 0 is the token's own answer (G601).
 ON_BEARER = "a 0/0 its maker is attached to: the Equipment's number holds its body"
+WATCHED = "a token made as a creature of yours of one kind dies: that kind's share"
+WATCHED_ROW = "R2T.G4.watched.b2"
 _TURN = "turn"
 _ACTIVATED = "activated"
 
@@ -410,6 +412,8 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
         ]
         rows += [PRICE_ROW for lk in links if token_counts.asks_price(lk)]
         rows += [SADDLED_ROW for lk in links if lk.saddled]
+        rows += [WATCHED_ROW for lk in links if lk.watched]
+        rows += [bp.FLIERS_ROW for lk in links if lk.body.only_fliers]
         rows += [ONCE_ROW] if token_counts.reads_once(card, links, board) else []
         one = any(token_counts.number_unread(card, lk, board) for lk in links)
         rows += [ONE_ROW] if one else []

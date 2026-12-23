@@ -116,7 +116,8 @@ def test_a_tokens_body_is_no_second_effect_beside_a_pump():
     [
         # repinned (packet bodies-1): X as the board counts it on the turn it is made
         ("Dance of the Tumbleweeds", False),
-        ("Severance Priest", True),
+        # an opponent's token, read on their side (packet bodies-2)
+        ("Severance Priest", False),
         ("Resolute Reinforcements", False),
     ],
 )

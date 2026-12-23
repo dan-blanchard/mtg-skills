@@ -74,11 +74,12 @@ def test_a_body_made_later_than_the_arrival_reads_its_uses(name):
 
 @pytest.mark.parametrize(
     ("name", "word"),
-    [("Reality Shift", mb.OTHER_PLAYER), ("Turn Inside Out", mb.LATER)],
+    # Reality Shift's 2/2 is read on the opponent's side since packet bodies-2
+    [("Turn Inside Out", mb.LATER)],
 )
-def test_a_body_for_another_player_or_a_later_trigger_reads_zero(name, word):
-    """Reality Shift: "Its controller manifests the top two cards"; Turn Inside Out:
-    "When it dies this turn, manifest dread" (a delayed trigger, CR 603.7)."""
+def test_a_body_of_a_later_trigger_reads_zero(name, word):
+    """Turn Inside Out: "When it dies this turn, manifest dread" (a delayed trigger,
+    CR 603.7)."""
     got = mb.made_bodies(testkit.test_card(name), BOARDS["limited"])
     assert (got.value, got.left) == (0, (word,))
 
@@ -87,17 +88,15 @@ def test_a_body_for_another_player_or_a_later_trigger_reads_zero(name, word):
     ("name", "word"),
     [
         ("Fear of Impostors", mb.RECIPIENT_UNREAD),
-        ("Unwanted Remake", mb.RECIPIENT_UNREAD),
         ("Shagrat, Loot Bearer", mb.COUNTED),
         ("Expose the Culprit", mb.NO_NEW_BODY),
-        ("Unidentified Hovership", mb.RECIPIENT_UNREAD),
     ],
 )
 def test_the_kinds_the_review_took_out_read_zero_with_their_word(name, word):
     """The review's F1 (the counter's or removal's "its controller manifests dread":
-    phase writes no recipient), F2 ("X times": phase drops the X; the spell's cost
-    holds {X}), F3 (cloak of creatures already on the battlefield); the exiled
-    card's owner as the card leaves (batch B3)."""
+    phase writes no recipient; where it hangs the player on the wrapper, Unwanted Remake
+    and Unidentified Hovership, the body is theirs, packet bodies-2), F2 ("X times": phase drops the X; the spell's cost
+    holds {X}), F3 (cloak of creatures already on the battlefield)."""
     for board in BOARDS.values():
         got = mb.made_bodies(testkit.test_card(name), board)
         assert (got.value, got.status, got.left) == (0, "", (word,)), board

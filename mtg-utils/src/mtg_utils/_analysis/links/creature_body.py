@@ -59,6 +59,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     UPKEEP_COST_KEYWORDS,
     OwnEvasion,
     OwnHandicap,
+    blocks_only_fliers,
     condition_reads,
     earthbend_effects,
     entering_puts,
@@ -252,6 +253,9 @@ class CreatureBody:
     #: The units of one that untaps during each other player's untap step
     #: (``reads.untaps_each_step``).
     each_step_units: tuple[int, ...] = ()
+    #: The units that say it can block only creatures with flying
+    #: (``reads.blocks_only_fliers``).
+    only_fliers: tuple[int, ...] = ()
 
     #: The base power and toughness its own text sets on your turn alone ("During
     #: your turn, this creature has base power and toughness 5/2", CR 613.4b).
@@ -385,6 +389,7 @@ def body_of(card: dict, tree: ConceptTree | None) -> CreatureBody:
         evasion_levels=_evasion_levels(tree),
         untap_units=own_untap_units(tree),
         each_step_units=untaps_each_step(tree),
+        only_fliers=blocks_only_fliers(tree),
     )
     if body.size is None:
         return replace(body, unread=STAR_SIZE)

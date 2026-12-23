@@ -2031,6 +2031,12 @@ def _made_body_read(
             got.status if got.asked else None,
             (ANIMATED_INFO if animates else INCUBATORS_INFO,),
         ),
+        # what an opponent gets: a part of its own (the owner's decision 11)
+        *(
+            (Figure(THEIRS, got.theirs, WIN_POINTS, got.status or None),)
+            if got.theirs
+            else ()
+        ),
     )
 
 
@@ -2736,11 +2742,11 @@ _MENACE = "menace"
 
 
 def _evasion_units(body: bp.CreatureBody) -> list[int]:
-    """The units the body's evasion and untap readings read whole (a printed
+    """The units the body's evasion, block and untap readings read whole (a printed
     keyword has none)."""
     uncounted = {unit for unit, key, _least in body.evasion_levels if not key}
     units = [e.unit for e in body.evasions if e.unit >= 0 and e.unit not in uncounted]
-    return sorted({*units, *body.untap_units, *body.each_step_units})
+    return sorted({*units, *body.untap_units, *body.each_step_units, *body.only_fliers})
 
 
 def _body_keywords(

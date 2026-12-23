@@ -144,7 +144,7 @@ def _bodies_without(
         # a nontoken creature of yours at the measured rate (held behind L1eg
         # until the blocked rows' slice priced the card that died as the
         # trigger's own object)
-        ("Hofri Ghostforge", 0.7726),  # repinned: hold's level (slice H)
+        ("Hofri Ghostforge", 0.5486),  # repinned: nontoken deaths (packet bodies-2)
         # the condition rows, deleted in the token count's slice 2 (ONE-VALUE,
         # COST): a plain condition on a one-shot, the one value (L1c):
         # "Then if you control three or more Deserts, create two 2/2 black

@@ -53,6 +53,7 @@ from mtg_utils._analysis.links.token_counts import (
     LEFT,
     OPPONENTS,
     OWN_COPIES,
+    PLUS_COUNTER,
     SECOND_SPELL,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -63,11 +64,14 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_controller,
     filter_named_zones,
     filter_predicates,
+    filter_subtypes,
     fixed_count,
     has_fixed_count,
     iter_typed_nodes,
     list_field,
+    opponents_carry_out,
     replacement_event_tag,
+    scope_of,
     tag_of,
     token_creator_side,
     triggers_once_an_object,
@@ -195,6 +199,15 @@ class BodyLink:
     #: it", Carrot Cake; ``draws.both_ends``): one permanent does both, so the token
     #: count adds the two (``impact.ends_added``).
     comes_and_goes: bool = False
+    #: What the creature of yours whose death it waits for has to be, as the removal
+    #: links' narrowing tokens (``DeathLink.watched``: "a nontoken creature you control
+    #: with a +1/+1 counter on it"), and whether the card itself puts a +1/+1 counter on
+    #: a creature of yours (``token_counts.watched_share``).
+    watched: tuple[str, ...] = ()
+    puts_counters: bool = False
+    #: Its own death fires it too, whatever the others have to be ("this creature or
+    #: another creature you control with mana value 4 or greater dies").
+    itself_too: bool = False
     #: What the instruction that makes the tokens is subject to, the terms
     #: record's at its key (:func:`_record_facts`), each as the other families
     #: carry it: a condition gates it, every one the controller's own, one the
@@ -533,6 +546,10 @@ def links_of(
     of the same facts (``token_bodies``)."""
     out: list[tuple[int, TypedMirrorNode, BodyLink]] = []
     both = both_ends(tree)
+    puts_counters = any(
+        link.counter == PLUS_COUNTER and link.side == "yours" and link.who != "self"
+        for link in boosts.boost_links(tree)
+    )
     for index, unit in enumerate(tree.units):
         delivery = unit_delivery(unit, tree)
         paid = ability_cost(tree, unit) if delivery == "activated" else AbilityCost()
@@ -625,6 +642,12 @@ def links_of(
                 graveyard=bool(event.get("graveyard", False)),
                 own_death=bool(event.get("own_death", False))
                 or (index in both and delivery != "triggered:enters"),
+                watched=cast("tuple[str, ...]", event.get("watched", ()))
+                if event.get("rate_event")
+                else (),
+                puts_counters=puts_counters,
+                itself_too=bool(event.get("rate_event") and event.get("watched"))
+                and _watches_itself(unit),
                 saddled="IsSaddled"
                 in filter_predicates(getattr(unit.node, "valid_card", None)),
                 comes_and_goes=index in both,
@@ -868,6 +891,14 @@ class MadeBodyLink:
     #: "the top card of that player's library ... under your control", Etrata,
     #: Cybership: the target is whose library, not whose body).
     other_player: bool = False
+    #: An opponent's body: a target or each opponent's token, the exiled card's owner's,
+    #: the removed permanent's controller's ("Its controller creates a 3/3").
+    theirs: bool = False
+    #: Each opponent gets one ("each opponent creates", "each player creates").
+    each: bool = False
+    #: The same ability transforms the Incubator it makes: a body at once, its {2} not
+    #: asked.
+    turned: bool = False
     #: A face-down body made in a unit that also counters a spell or removes a
     #: permanent, with no recipient on the tree ("Its controller manifests dread"):
     #: whose it is is not read (:data:`REMOVES_OR_COUNTERS`); so too one made as the
@@ -1016,6 +1047,7 @@ def made_body_links(
                     if has_fixed_count(node, "count")
                     else None
                 )
+            whose = _face_down_whose(tree, unit, node) if kind == FACE_DOWN else YOURS
             by_x = x_spell and delivery == "spell"
             if by_x:
                 count = None
@@ -1047,11 +1079,10 @@ def made_body_links(
                     own_death=bool(event.get("own_death", False)),
                     back_face=back_face,
                     delayed=effect_is_delayed(unit.node, node),
-                    other_player=kind == FACE_DOWN
-                    and tag_of(getattr(node, "target", None))
-                    not in (None, "Controller")
-                    and getattr(node, "enters_under", None) != "You",
+                    other_player=whose == ELSEWHERE,
+                    theirs=whose == THEIRS,
                     recipient_unread=kind == FACE_DOWN
+                    and whose == YOURS
                     and (removes or (delivery == _LEAVES and removes_elsewhere))
                     and getattr(node, "target", None) is None,
                     from_battlefield=kind == FACE_DOWN
@@ -1069,6 +1100,72 @@ def made_body_links(
                 )
             )
     return tuple(out)
+
+
+#: Whose a made body is: yours, an opponent's, or another player's nobody reads.
+YOURS, THEIRS, ELSEWHERE = "yours", "theirs", "elsewhere"
+_REMOVED_ONES = frozenset({"ParentTargetController", "ParentTargetOwner"})
+#: "Each player creates" (the token count reads your own of them).
+_EACH_PLAYER = "All"
+
+
+def _face_down_whose(tree: ConceptTree, unit: AbilityUnit, node: object) -> str:
+    """Whose a face-down card is."""
+    if opponents_carry_out(tree, unit, node):
+        return THEIRS
+    target = tag_of(getattr(node, "target", None))
+    if target in (None, "Controller") or getattr(node, "enters_under", None) == "You":
+        return YOURS
+    return THEIRS if target in _REMOVED_ONES else ELSEWHERE
+
+
+def _token_whose(tree: ConceptTree, unit: AbilityUnit, node: object) -> str:
+    """Whose a creature token the count does not read is: a target player's is yours
+    (you name yourself); a removed permanent's controller is an opponent (you aim at
+    theirs); "its controller" of anything else that happens is nobody's side."""
+    if opponents_carry_out(tree, unit, node) or scope_of(unit, node) == _EACH_PLAYER:
+        return THEIRS
+    side = token_creator_side(unit, node)
+    removed = tag_of(getattr(node, "owner", None)) in _REMOVED_ONES
+    if side == "chosen" or (side == "you" and not removed):
+        return YOURS
+    return THEIRS if side == "opponents" or (side == "any" and removed) else ELSEWHERE
+
+
+def _keyword_whose(tree: ConceptTree, unit: AbilityUnit, node: object) -> str:
+    """Whose Army or Incubator it is."""
+    if opponents_carry_out(tree, unit, node):
+        return THEIRS
+    player = tag_of(getattr(node, "player", None))
+    return YOURS if player in (None, "Controller") else ELSEWHERE
+
+
+def _sum_of_values(amount: object) -> bool:
+    """Whether a token's size is the mana value of the card this one exiled."""
+    qty = getattr(getattr(amount, "value", None), "qty", None)
+    return (
+        tag_of(qty) == "PropertyAggregate"
+        and getattr(qty, "property", "") == "ManaValue"
+        and any(tag_of(n) == "ExiledBySource" for n in iter_typed_nodes(qty))
+    )
+
+
+def _turns_it(tree: ConceptTree, unit: AbilityUnit, node: object) -> bool:
+    """Whether the instructions after an incubate, in its own mode, transform the
+    Incubator (one of yours for the one it makes, or all of them)."""
+    option = option_of(tree, unit, node=node)
+    after = False
+    for _cnode, other in instructions(unit.effects):
+        if other is node:
+            after = True
+        elif (
+            after
+            and tag_of(other) in ("Transform", "TransformAll")
+            and option_of(tree, unit, node=other) == option
+            and "Incubator" in filter_subtypes(getattr(other, "target", None))
+        ):
+            return True
+    return False
 
 
 def _use(
@@ -1438,7 +1535,10 @@ def _counted_bodies(
         token = (
             tag == "Token"
             and "Creature" in list_field(node, "types")
-            and not makes_creature_tokens(tree, unit, node)
+            and (
+                not makes_creature_tokens(tree, unit, node)
+                or scope_of(unit, node) == _EACH_PLAYER
+            )
         )
         if tag not in COUNTED_BODY_TAGS and not token:
             continue
@@ -1454,6 +1554,11 @@ def _counted_bodies(
         counts, times = _counters_by(node) if counted else ("", 1)
         use = _use(tree, index, unit, facts, back_face=back_face)
         named = getattr(node, "count", None) if token else getattr(repeat, "qty", None)
+        whose = (_token_whose if token else _keyword_whose)(tree, unit, node)
+        base = None if None in size else sum(cast("tuple[int, ...]", size))
+        if token and base is None and _sum_of_values(getattr(node, "power", None)):
+            # an X/X of the exiled card's mana value: a spell's mean one
+            base, counts = 0, how_many.VALUE + how_many.SPELL
         out.append(
             MadeBodyLink(
                 card=tree.name,
@@ -1466,20 +1571,18 @@ def _counted_bodies(
                 and (use.delivery == ENTERS or bool(use.watched and use.rate_event)),
                 kind=PLAYER_TOKEN if token else COUNTED_BODY_TAGS[tag],
                 count=fixed if token else incubators,
-                counters=0 if token else fixed,
-                base=None if None in size else sum(cast("tuple[int, ...]", size)),
+                counters=None if token and counts else 0 if token else fixed,
+                base=base,
                 delivery=unit_delivery(unit, tree),
                 own_moment=bool(event.get("own_moment", False)),
                 graveyard=bool(event.get("graveyard", False)),
                 own_death=bool(event.get("own_death", False)),
                 back_face=back_face,
                 delayed=effect_is_delayed(unit.node, node),
-                other_player=(
-                    token_creator_side(unit, node) != "chosen"
-                    if token
-                    else tag_of(getattr(node, "player", None))
-                    not in (None, "Controller")
-                ),
+                other_player=whose == ELSEWHERE,
+                theirs=whose == THEIRS,
+                each=scope_of(unit, node) in ("Opponent", _EACH_PLAYER),
+                turned=tag == "Incubate" and _turns_it(tree, unit, node),
                 own_power=not token and _own_power(node),
                 fly=next((f for f in FLIES if f in words), NEITHER),
                 conditional=bool(facts["conditional"]),
