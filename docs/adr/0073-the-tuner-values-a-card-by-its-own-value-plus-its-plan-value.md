@@ -68,6 +68,8 @@ amendment is a new file there, named `YYYY-MM-DD-<title>.md` and opening with it
 - 2026-12-22: [no line is worth nothing by decree](0073/2026-12-22-no-line-is-worth-nothing-by-decree.md)
 - 2026-12-22: [read and priced](0073/2026-12-22-read-and-priced.md) (the meter's states: priced, learned, counted elsewhere, owed; the learned groups)
 - 2026-12-22: [fit is learned from games, and whole decks decide](0073/2026-12-22-fit-is-learned-from-games-and-whole-decks-decide.md)
+- 2026-12-23: [the wants and the supplies](0073/2026-12-23-the-wants-and-the-supplies.md)
+- 2026-12-23: [the linked pairs a deck holds](0073/2026-12-23-the-linked-pairs-a-deck-holds.md)
 
 **Consequences.** The remaining ADR-0070 work is ordered by coverage, not by lane family. The
 parser pin bump is reconsidered when the census shows how much of the gap is the parser's.

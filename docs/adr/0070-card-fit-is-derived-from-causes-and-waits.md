@@ -423,6 +423,13 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-23: [the card's own end and its losses](0070/2026-12-22-the-cards-own-end-and-its-losses.md)
 - 2026-12-23: [the read-through's unfixed misreadings are opened](0070/2026-12-22-the-read-throughs-unfixed-misreadings-are-opened.md)
 - 2026-12-23: [a pick the removal guard refuses falls through to the next candidate](0070/2026-12-22-a-pick-the-removal-guard-refuses-falls-through.md)
+- 2026-12-23: [limited's owed lines are read](0070/2026-12-22-limiteds-owed-lines-are-read.md)
+- 2026-12-23: [lines read wrongly that no row could open](0070/2026-12-23-lines-read-wrongly-that-no-row-could-open.md)
+- 2026-12-23: [lands as played](0070/2026-12-23-lands-as-played.md)
+- 2026-12-23: [a conditional token maker fires once, in the count too](0070/2026-12-23-a-conditional-token-maker-fires-once.md)
+- 2026-12-23: [bodies, bases, copies and tokens the read-through found misread](0070/2026-12-23-bodies-bases-copies-and-tokens-misread.md)
+- 2026-12-23: [a fight's own creature, a put creature gone again, dread's other card, and everyone's draw](0070/2026-12-23-a-fights-own-creature-dread-and-everyones-draw.md)
+- 2026-12-23: [prepared spells on their own turns, energy paid as it resolves, a quoted rule by its own mode](0070/2026-12-23-prepared-spells-and-energy-paid-as-it-resolves.md)
 - 2026-12-23: [the life a card counts](0070/2026-12-23-the-life-a-card-counts.md)
 
 ## Consequences
