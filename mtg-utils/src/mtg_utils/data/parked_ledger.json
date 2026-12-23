@@ -277,15 +277,6 @@
    "carrier": "the copy its own line makes"
   },
   {
-   "card": "Narset Transcendent",
-   "name": "unrecognized_clause_head",
-   "clause": "When you next cast an instant or sorcery spell from your hand this turn, it gains rebound",
-   "what": "your next instant or sorcery has rebound",
-   "kind": "GrantNextSpellAbility",
-   "side": "benefit",
-   "measure": "events"
-  },
-  {
    "card": "Hold for Ransom",
    "name": "granter_reference_unreached",
    "clause": "\"{7}: ~'s controller sacrifices it and draws a card. Activate only as a sorcery.\"",

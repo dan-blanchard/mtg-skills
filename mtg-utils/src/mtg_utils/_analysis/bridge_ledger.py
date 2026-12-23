@@ -2086,22 +2086,17 @@ def _tetsuo_gap(tree: ConceptTree) -> bool:
 
 
 # Ochre Jelly's Split "if it had two or more +1/+1 counters on it, create a token
-# that's a copy of it" (plus_one_matters), and with Fyndhorn Druid's "if it was
+# that's a copy of it", and with Fyndhorn Druid's "if it was
 # blocked this turn, you gain 4 life" a dies trigger's payload
 # (self_death_payoff).
 _SPLIT_COPY = (
     r"if it had two or more \+1/\+1 counters on it, create a token that's a "
     r"copy of it"
 )
-_SPLIT_COPY_RX = re.compile(rf"\b{_SPLIT_COPY}\b", re.IGNORECASE)
 _DIES_PAYLOAD_RX = re.compile(
     rf"\b(?:{_SPLIT_COPY}|if it was blocked this turn, you gain \d+ life)\b",
     re.IGNORECASE,
 )
-
-
-def _split_copy_gap(tree: ConceptTree) -> bool:
-    return _says(_SPLIT_COPY_RX, tree.residues("unparsed_condition"))
 
 
 def _dies_payload_gap(tree: ConceptTree) -> bool:
@@ -3513,7 +3508,7 @@ BRIDGES: dict[str, Bridge] = {
                 "more of the existing attach-housekeeping shed class), "
                 "all correctly excluded by this tighter anchor"
             ),
-            pins=("Sage's Reverie",),
+            pins=("Animal Friend",),
             gap=_voltron_scaling_gap,
             match=_voltron_scaling_match,
         ),
@@ -3831,16 +3826,6 @@ BRIDGES: dict[str, Bridge] = {
             ("Tetsuo, Imperial Champion",),
             _tetsuo_gap,
             _oracle_match(_TETSUO_RX),
-            hits=1,
-        ),
-        _residue_row(
-            "ochre_jelly_counter_condition_parked",
-            "plus_one_matters",
-            "unparsed_condition",
-            "the Split copy's +1/+1-counter condition",
-            ("Ochre Jelly",),
-            _split_copy_gap,
-            _oracle_match(_SPLIT_COPY_RX),
             hits=1,
         ),
         _residue_row(

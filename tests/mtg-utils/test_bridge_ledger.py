@@ -354,12 +354,6 @@ _MISPARSE_ROWS = {
     "per_opponent_target_damage_dropped_target": (
         "the per-opponent targets parsed as a DamageAll of a Typed naming no type"
     ),
-    "combat_state_target_damage_dropped": (
-        "the target parsed as a Typed naming no type and no property"
-    ),
-    "combat_state_target_damage_dropped_target": (
-        "the target parsed as a Typed naming no type and no property"
-    ),
     # the ``crime_makers`` twins of the rows above (``_with_crime_twin``)
     "all_but_that_many_sacrifice_misparse_crime": (
         "the keep-N parsed as a Sacrifice of one permanent of no type"
@@ -370,9 +364,6 @@ _MISPARSE_ROWS = {
     ),
     "per_opponent_target_damage_dropped_crime": (
         "the per-opponent targets parsed as a DamageAll of a Typed naming no type"
-    ),
-    "combat_state_target_damage_dropped_crime": (
-        "the target parsed as a Typed naming no type and no property"
     ),
     "crime_target_opponent_dropped": (
         "the punisher's opponent written as the wrapper's player_scope, no target"

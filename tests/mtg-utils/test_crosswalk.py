@@ -72,7 +72,12 @@ from mtg_utils._card_ir.trees import (
     face_tree,
     trees_for,
 )
-from mtg_utils.testkit import snapshot_records, test_card, test_phase_records
+from mtg_utils.testkit import (
+    snapshot_records,
+    test_card,
+    test_phase_records,
+    test_signals,
+)
 
 
 def _record(name: str, face: str | None = None) -> dict:
@@ -4738,7 +4743,10 @@ def test_had_counter_scaled_reward_np_counters():
       that many +1/+1 counters"; the typed condition slot carries only the
       delayed-trigger AtNextPhase timing)."""
     assert ("plus_one_matters", "you", "") in _idents("Reyhan, Last of the Abzan")
-    assert ("plus_one_matters", "you", "") in _idents("Ochre Jelly")
+    # production's tree: a row of data/reworded_clauses.json types the copy
+    assert ("plus_one_matters", "you", "") in {
+        (sig.key, sig.scope, sig.subject) for sig in test_signals("Ochre Jelly")
+    }
 
 
 def test_had_counter_scaled_reward_excludes_other_lookbacks_np_counters():

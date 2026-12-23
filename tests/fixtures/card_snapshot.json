@@ -95271,6 +95271,180 @@
     "type_line": "Creature — Eldrazi"
    }
   },
+  "Antique Collector": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Human",
+       "Rogue"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Green"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "historic": "legal",
+      "timeless": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "Green"
+      ],
+      "type": "Cost"
+     },
+     "name": "Antique Collector",
+     "non_ability_text": null,
+     "oracle_text": "This creature can't be blocked by creatures with power 2 or less.\nWhen this creature enters, creatures you control perpetually gain \"When this creature dies, you may shuffle it into its owner's library if it's in your graveyard. If you do, investigate.\" (Create a colorless Clue artifact token with \"{2}, Sacrifice this artifact: Draw a card.\")",
+     "power": {
+      "type": "Fixed",
+      "value": 2
+     },
+     "printings": [
+      "YMID"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "f002dd34-a58d-4bd2-a914-39042f7f264a",
+     "static_abilities": [
+      {
+       "active_zones": [],
+       "affected": {
+        "type": "SelfRef"
+       },
+       "affected_zone": null,
+       "characteristic_defining": false,
+       "condition": null,
+       "description": "~ can't be blocked by creatures with power 2 or less.",
+       "effect_zone": null,
+       "mode": {
+        "CantBeBlockedBy": {
+         "filter": {
+          "controller": null,
+          "properties": [
+           {
+            "comparator": "LE",
+            "scope": "Current",
+            "stat": "Power",
+            "type": "PtComparison",
+            "value": {
+             "type": "Fixed",
+             "value": 2
+            }
+           }
+          ],
+          "type": "Typed",
+          "type_filters": [
+           "Creature"
+          ]
+         }
+        }
+       },
+       "modifications": []
+      }
+     ],
+     "toughness": {
+      "type": "Fixed",
+      "value": 2
+     },
+     "triggers": [
+      {
+       "batched": false,
+       "condition": null,
+       "constraint": null,
+       "damage_kind": "Any",
+       "description": "When ~ enters, creatures you control perpetually gain \"When ~ dies, you may shuffle it into its owner's library if it's in your graveyard. If you do, investigate.\"",
+       "destination": "Battlefield",
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "description": "creatures you control perpetually gain \"When ~ dies, you may shuffle it into its owner's library if it's in your graveyard. If you do, investigate.\"",
+         "name": "unparsed_condition",
+         "type": "Unimplemented"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": "ChangesZone",
+       "optional": false,
+       "origin": null,
+       "phase": null,
+       "secondary": false,
+       "trigger_zones": [
+        "Battlefield"
+       ],
+       "valid_card": {
+        "type": "SelfRef"
+       },
+       "valid_source": null,
+       "valid_target": null
+      }
+     ]
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 2.0,
+    "color_identity": [
+     "G"
+    ],
+    "colors": [
+     "G"
+    ],
+    "keywords": [
+     "Investigate"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "not_legal",
+     "competitivebrawl": "legal",
+     "duel": "not_legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "not_legal",
+     "modern": "not_legal",
+     "oathbreaker": "not_legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "not_legal"
+    },
+    "mana_cost": "{1}{G}",
+    "name": "Antique Collector",
+    "oracle_id": "f002dd34-a58d-4bd2-a914-39042f7f264a",
+    "oracle_text": "This creature can't be blocked by creatures with power 2 or less.\nWhen this creature enters, creatures you control perpetually gain \"When this creature dies, you may shuffle it into its owner's library if it's in your graveyard. If you do, investigate.\" (Create a colorless Clue artifact token with \"{2}, Sacrifice this artifact: Draw a card.\")",
+    "power": "2",
+    "toughness": "2",
+    "type_line": "Creature — Human Rogue"
+   }
+  },
   "Antler Skulkin": {
    "phase_records": [
     {

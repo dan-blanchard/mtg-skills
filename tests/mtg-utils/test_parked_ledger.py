@@ -19,7 +19,7 @@ from mtg_utils.testkit import test_card
 
 W, A, N, D = "W", "A", "N", "D"
 #: sha256 of data/parked_ledger.json
-TABLE = "6df54b8de6b683c4cf41ded7c79020e75635aada4339bd3a61692ff3e299fd1f"
+TABLE = "37179e8359adb8e9a329881b4e224447d0832e55c188efc7211de8e2fd27ec7e"
 HAS_ABILITIES = "static:Continuous/GrantAllActivatedAbilitiesOf"
 
 
@@ -189,7 +189,6 @@ def test_nothing_reads_the_mark_but_the_coverage_classes():
         "Hold for Ransom",
         "Say Its Name",
         "Pit Automaton",
-        "Narset Transcendent",
     ],
 )
 def test_phase_still_parks_the_clause_canary(name):

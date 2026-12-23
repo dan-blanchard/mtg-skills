@@ -673,8 +673,8 @@ ALLOWLIST.update(
     {
         # CR 701.50a connive / 701.47a amass / 701.16a investigate (a Clue), each
         # the verb of a ``where_x_binding`` residue: Mask of the Schemer's "it
-        # connives X", Fall of Cair Andros's "amass Orcs X", Officious
-        # Interrogation's "Investigate X times".
+        # connives X", Fall of Cair Andros's "amass Orcs X". Investigate is also
+        # the verb of a residue in a quoted grant (Antique Collector).
         "connive": TokenRule(concept="connive", category="connive"),
         # Seek (DD3, the digital supplement) phase parks (Discover the Formula,
         # Herald's Reveille): the native ``Seek`` concept seek_matters reads.

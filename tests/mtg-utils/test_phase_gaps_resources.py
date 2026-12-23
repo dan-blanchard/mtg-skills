@@ -137,11 +137,24 @@ def test_fall_of_cair_andros_amasses():
     )
 
 
+# invariant: CR 701.16a: the Clue is made, typed by a recovery or by a row
 def test_officious_interrogation_investigates():
-    """CR 701.16a: "Investigate" means "Create a Clue token"."""
-    (c,) = _recovered("Officious Interrogation")["investigate"]
-    assert c.concept == "investigate"
+    """CR 701.16a: "Investigate" means "Create a Clue token". A row of
+    ``data/reworded_clauses.json`` types the clause."""
+    assert [
+        (c.concept, tag_of(c.node))
+        for t in _trees("Officious Interrogation")
+        for unit in t.units
+        for c in unit.effects
+    ] == [("investigate", "Investigate")]
     assert "clue_makers|you|" in _idents("Officious Interrogation")
+
+
+# invariant: holds on the base; the card that keeps the investigate allowlist row
+def test_antique_collectors_granted_investigate_is_recovered():
+    """CR 701.16a: the Clue a quoted grant makes, parked by phase."""
+    (c,) = _recovered("Antique Collector")["investigate"]
+    assert c.concept == "investigate"
 
 
 def test_a_binding_sentence_reads_the_verb_its_x_belongs_to():
@@ -161,8 +174,7 @@ def test_a_binding_sentence_reads_no_verb_x_does_not_size():
     """The X of "Destroy all artifacts you don't control, then exile the top X
     cards of your library, where X is …" (Anzrag's Rampage) sizes the exile:
     the sentence's first verb is not the binding's, and stays unread. The exile
-    is read, though phase typed another move beside it ("put a creature card
-    exiled this way onto the battlefield"): that one goes somewhere else."""
+    is in the card's tree, typed by a row of ``data/reworded_clauses.json``."""
     from mtg_utils._card_ir.recovery import _x_instruction
 
     anzrag = (
@@ -171,7 +183,13 @@ def test_a_binding_sentence_reads_no_verb_x_does_not_size():
         "graveyards from the battlefield this turn."
     )
     assert _x_instruction(anzrag, ALLOWLIST) == "exile the top X cards of your library"
-    assert list(_recovered("Anzrag's Rampage")) == ["exile"]
+    assert [
+        tag_of(c.node)
+        for t in _trees("Anzrag's Rampage")
+        for unit in t.units
+        for c in unit.effects
+        if c.concept == "exile_top"
+    ] == ["ExileTop"]
     # A sentence whose first instruction names X is read without its binding,
     # from the verb its comma-joined item opens on, and one that names no X is
     # not read at all.
@@ -389,8 +407,8 @@ _PARKED = [
     #  evidence — and what to delete once phase parses it)
     ("Mask of the Schemer", "where_x_binding", "connive", "Connive", "connive"),
     (
-        "Officious Interrogation",
-        "where_x_binding",
+        "Antique Collector",
+        "unparsed_condition",
         "investigate",
         "Investigate",
         "investigate",
@@ -464,14 +482,6 @@ def test_resource_clause_still_parked_canary(name, residue, token, tag, workarou
 @pytest.mark.parametrize(
     ("name", "tokens", "idents"),
     [
-        # "Whenever ~ deals combat damage to a player, it deals X damage to any
-        # target, target player draws X cards, and you gain X life, where X is
-        # …": one residue per verb, the gain parked whole
-        (
-            "Niv-Mizzet, Guildpact",
-            {"damage": 1, "draw": 1},
-            {"direct_damage|you|", "card_draw_engine|you|", "lifegain_makers|you|"},
-        ),
         # "When ~ enters or is turned face up, it deals X damage to target
         # opponent": phase types both triggers, the face-up one ``TurnFaceUp``
         ("Concert Kaboomist", {"damage": 2}, {"direct_damage|you|"}),
@@ -494,6 +504,19 @@ def test_where_x_leftover_canary(name, tokens, idents):
     recovered = _recovered(name)
     assert {t: len(recovered.get(t, ())) for t in tokens} == tokens
     assert idents <= _idents(name)
+
+
+# invariant: a row of data/reworded_clauses.json types the three verbs
+def test_niv_mizzet_guildpacts_three_verbs_are_read():
+    assert [
+        c.concept
+        for t in _trees("Niv-Mizzet, Guildpact")
+        for unit in t.units
+        for c in unit.effects
+    ] == ["deal_damage", "draw", "gain_life"]
+    assert {"direct_damage|you|", "card_draw_engine|you|", "lifegain_makers|you|"} <= (
+        _idents("Niv-Mizzet, Guildpact")
+    )
 
 
 def test_a_typed_triggers_condition_is_no_part_of_its_effect():
