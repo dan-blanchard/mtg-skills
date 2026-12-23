@@ -285,9 +285,24 @@
    "field": "abilities",
    "said": "{3}{W}{U}{B}{R}{G}, Sacrifice ~: Create a 4/4 Dragon creature token named Reliquary Dragon that's all colors. It has flying, lifelink, and \"When ~ enters, it deals 3 damage to any target.\" Activate only as a sorcery.",
    "read": "a8d3bb8c965d99fab05e4ee2c528c778e20b7716dac3d4a5ea87ccbfe79795b0",
-   "word": "token keywords granted beside unread",
+   "word": "all five colours asked: its uses read high",
    "stands": [
-    "*"
+    "draw",
+    "mana",
+    "countering",
+    "enters",
+    "cost",
+    "boost",
+    "graveyard",
+    "protection",
+    "taps",
+    "made body",
+    "mill",
+    "locks",
+    "taken",
+    "effect_events",
+    "ambush",
+    "second cast"
    ]
   },
   {
@@ -319,13 +334,6 @@
    ]
   },
   {
-   "card": "Expressive Firedancer",
-   "field": "triggers",
-   "said": "Whenever you cast an instant or sorcery spell, ~ gets +1/+1 until end of turn. If five or more mana was spent to cast that spell, ~ also gains double strike until end of turn.",
-   "read": "6b27d33a64be90a968a661e2eeadce621ed46ef4e3e44b9844ef9e94a178c736",
-   "word": "a condition inside a one-turn grant's static is on no link"
-  },
-  {
    "card": "Fatal Grudge",
    "field": "abilities",
    "said": "Each opponent chooses a permanent they control that shares a card type with the sacrificed permanent and sacrifices it.\nDraw a card.",
@@ -333,16 +341,6 @@
    "word": "an edict that shares a card type with the cost has no link",
    "stands": [
     "*"
-   ]
-  },
-  {
-   "card": "Felonious Rage",
-   "field": "abilities",
-   "said": "Target creature you control gets +2/+0 and gains haste until end of turn. When that creature dies this turn, create a 2/2 white and blue Detective creature token.",
-   "read": "7f5b6911957a04310df3a11906e2e4f53a259e7a33e1ae695cd8d4f34482ee42",
-   "word": "a token made only if the creature dies this turn",
-   "stands": [
-    "boost"
    ]
   },
   {
@@ -371,16 +369,6 @@
    "said": "If a source would deal damage to ~, it deals double that damage to ~ instead.",
    "read": "240c4a8e6f9227bd0a221c3fdeb0e823f28a59e54f70709801d621e28fc5e8c3",
    "word": "a learned line under the wrong name; a damage-doubling drawback filed without its recipient"
-  },
-  {
-   "card": "Grim Javelineer",
-   "field": "triggers",
-   "said": "Whenever you attack, target attacking creature gets +1/+0 until end of turn. When that creature dies this turn, surveil 1.",
-   "read": "68a483630ab672869a569df2665a26117209d23889da53788bb813f8e53d631a",
-   "word": "a delayed trigger counted without its event",
-   "stands": [
-    "boost"
-   ]
   },
   {
    "card": "Herd Heirloom",
@@ -577,16 +565,6 @@
    ]
   },
   {
-   "card": "Sita Varma, Masked Racer",
-   "field": "abilities",
-   "said": "Exhaust — {X}{G}{G}{U}: Put X +1/+1 counters on ~. Then you may have the base power and toughness of each other creature you control become equal to ~'s power until end of turn.",
-   "read": "ea1c9073c346a666221cbd18f7357a9bd8b810ed90608aaa6d27696dcb7a56ee",
-   "word": "a group's base size set to a counted number has no link",
-   "stands": [
-    "*"
-   ]
-  },
-  {
    "card": "Spectral Shepherd",
    "field": "abilities",
    "said": "{1}{U}: Return target Spirit you control to its owner's hand.",
@@ -624,13 +602,6 @@
    ]
   },
   {
-   "card": "Stensia Masquerade",
-   "field": "triggers",
-   "said": "Whenever a Vampire you control deals combat damage to a player, put a +1/+1 counter on it.",
-   "read": "afc4f42d4e4fc5e372dfc51e7eb90b6ce0b7ddb9645dbe8ee1f281ace4294268",
-   "word": "a damage trigger's source type is on no link"
-  },
-  {
    "card": "Step Between Worlds",
    "field": "abilities",
    "said": "Each player may shuffle their hand and graveyard into their library. Each player who does draws seven cards. Exile ~.",
@@ -646,16 +617,6 @@
    "said": "Whenever you attack, put a +1/+1 counter on target attacking creature.",
    "read": "9e7b9620ec3865d2f1c060f65933e0e1d804050eafc52719f3c4fd0d279ce530",
    "word": "an attacker of yours read as either side",
-   "stands": [
-    "*"
-   ]
-  },
-  {
-   "card": "Taskmaster, Mercenary Mimic",
-   "field": "triggers",
-   "said": "At the beginning of your first main phase, until your next turn, ~ becomes a copy of up to one target creature on the battlefield or creature card in a graveyard, except his name is ~ and he's a legendary Human Mercenary Villain creature.",
-   "read": "4f9a9f12288521eef5097ae6ef36d317515711bf6eb8bf880146eaf87cf4a2ef",
-   "word": "becoming a copy unread",
    "stands": [
     "*"
    ]
@@ -718,13 +679,6 @@
    ]
   },
   {
-   "card": "Unassuming Sage",
-   "field": "triggers",
-   "said": "When ~ enters, you may pay {2}. If you do, create a Sorcerer Role token attached to it.",
-   "read": "15d3cb49940199a29c246d5567041b8f55a4ba9b8cda9c963a40d5522907908d",
-   "word": "a price paid on resolution is not on a Role's link"
-  },
-  {
    "card": "Unexpected Request",
    "field": "abilities",
    "said": "Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn. You may attach an Equipment you control to that creature. If you do, unattach it at the beginning of the next end step.",
@@ -751,16 +705,6 @@
    "said": "When ~ enters, it deals damage equal to the number of artifacts you control to target creature an opponent controls.",
    "read": "3a765d6bcfd6fbcdc56551479b045e6af0ee64cd78e2aa626bccba079f27820c",
    "word": "a counted size read as a kill of any size: a count per copy seen is wanted",
-   "stands": [
-    "*"
-   ]
-  },
-  {
-   "card": "Water Wings",
-   "field": "abilities",
-   "said": "Until end of turn, target creature you control has base power and toughness 4/4 and gains flying and hexproof.",
-   "read": "60f55d995857cd2460c7dad77d6b919cd246e940a8d3a38c65974435f47a145c",
-   "word": "a set base with a keyword gets the no-P/T word",
    "stands": [
     "*"
    ]

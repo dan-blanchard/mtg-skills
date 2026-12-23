@@ -165,6 +165,12 @@ KEPT_UNPRICED = "your creatures kept: events, their worth unread"
 EITHER = "either side's: read as aimed at your own"
 POOLED = "its band or group is thin: its row pooled (M-T)"
 CONDITIONAL_RIDER = "a conditional part: in no band or group (M-T)"
+#: "If five or more mana was spent ..., it also gains double strike": the second
+#: effect's own link, which must not show the first effect's figure.
+CONDITIONAL = (
+    "a conditional one-turn boost (an intervening if, an attack's target):"
+    " its condition unread"
+)
 
 _SPELL = "spell"
 _ONE = "one"
@@ -423,7 +429,12 @@ def trick_row(link: BoostLink, card: dict, *, alone: bool = False) -> tuple[str,
     if any(lk.amount != _FIXED for lk in pts):
         return "", UNREAD_AMOUNT
     if not pts or not sum((lk.power or 0) + (lk.toughness or 0) for lk in held) > 0:
-        return "", KEYWORD_ONLY
+        # a base size set beside a protective keyword raises the creature: what is
+        # unread is the rider, not a P/T that is not there (Water Wings)
+        rider = any(lk.base_set for lk in held) and any(
+            PROTECTIVE_KEYWORDS & folded_keywords(lk) for lk in held
+        )
+        return "", PROTECTIVE_RIDER if rider else KEYWORD_ONLY
     kws = frozenset(k for lk in held if not lk.conditional for k in folded_keywords(lk))
     if kws & PROTECTIVE_KEYWORDS:
         return "", PROTECTIVE_RIDER
@@ -479,10 +490,27 @@ def _casts(link: BoostLink, card: dict, board: Board, noted: list[str]) -> float
     return sum(q for _t, q in profile)
 
 
+def rider(link: BoostLink, card: dict) -> bool:
+    """Whether ``link`` is a second effect under a condition of its own, beside an
+    unconditional one of the same unit that the numbers read: nobody sizes it, so it
+    takes :data:`CONDITIONAL` and never the first effect's figure."""
+    return link.conditional and any(
+        lk.unit == link.unit and one_turn(lk) and not (lk.conditional or lk.parked)
+        for lk in card_boost_links(card)
+    )
+
+
 def link_trick(link: BoostLink, card: dict, board: Board) -> Trick:
     """One one-turn link's :class:`Trick` on ``board``: 0 with its word where the
     run's population leaves it out (:func:`trick_row`), the pump part alone where a
     quick-pass row reads the word (:func:`_alone`)."""
+    got = _unit_trick(link, card, board)
+    if got.row and rider(link, card):
+        return Trick("", link.unit, link.ability, word=CONDITIONAL)
+    return got
+
+
+def _unit_trick(link: BoostLink, card: dict, board: Board) -> Trick:
     row, word = trick_row(link, card)
     if not row:
         got = _alone(link, card, board) if word in _ALONE else None

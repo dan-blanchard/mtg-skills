@@ -140,7 +140,7 @@ STATED = "stated"
 USE_RATE = "the ability's use-turns per round out, by row, mana band and speed (M-T2)"
 K_SHARES = "the share of use-turns with k uses (M-T2)"
 ARRIVAL_RATE = "uses on the arrival turn per arrival, by row and class (M-T2)"
-PRICE_WORD = "a price on its trigger: how often it is paid is not counted"
+PRICE_WORD = bi.PRICE_WORD
 PRICE_PAID = "paid as often as a discard was: one card's count, an upper end (thin)"
 PRICE_SHARE = "the share of firings on which a trigger's price is paid"
 HALF_ROUND = "a one-turn use read as half a round of the lasting reading (G223.1)"
@@ -160,10 +160,7 @@ MANY_GIVEN = (
     "its cost gives up two or more permanents: M-T2's use rate is of costs"
     " that give up one"
 )
-CONDITIONAL = (
-    "a conditional one-turn boost (an intervening if, an attack's target):"
-    " its condition unread"
-)
+CONDITIONAL = tr.CONDITIONAL
 NONCREATURE = "an attack trigger on a noncreature card: the state it needs unread"
 OTHER_ZONE = "an ability used from another zone: M-T2 measured the battlefield's"
 ANIMATION = "an animation: not a boost (M-T2)"
@@ -1059,6 +1056,25 @@ def link_ability_boost(
     :data:`_ALONE_ROWS` (slice B6), each under its row; a unit that counts read at
     each ``level`` of its count, on that level's share of each turn (``when``:
     ``boost_impact.weighed``)."""
+    got = _unit_boost(
+        link, card, board, lifted=lifted, alone=alone, level=level, when=when
+    )
+    if (got.value or got.life) and not lifted and tr.rider(link, card):
+        return bi.Part(ABILITY, link.unit, link.ability, word=CONDITIONAL)
+    return got
+
+
+def _unit_boost(
+    link: BoostLink,
+    card: dict,
+    board: Board,
+    *,
+    lifted: bool = False,
+    alone: bool = False,
+    level: int | None = None,
+    when: bi.When | None = None,
+) -> bi.Part:
+    """:func:`link_ability_boost` before a rider's own word is asked."""
     if word := bi.uncounted_ask(link, card):
         return bi.Part(ABILITY, link.unit, link.ability, word=word)
     if level is None and (one := _one_count(link, whole(card))):
@@ -1066,7 +1082,7 @@ def link_ability_boost(
             one,
             card,
             board,
-            lambda n, on: link_ability_boost(
+            lambda n, on: _unit_boost(
                 link, card, board, lifted=lifted, alone=alone, level=n, when=on
             ),
             when,
@@ -1083,7 +1099,7 @@ def link_ability_boost(
         given = bi.haste_part(link, card, board, ABILITY)
         return given or bi.Part(ABILITY, link.unit, link.ability, word=word)
     if word == PRICE_WORD and (there := _another_to_tap(link, board)) is not None:
-        got = link_ability_boost(
+        got = _unit_boost(
             replace(link, price=""),
             card,
             board,
@@ -1098,7 +1114,7 @@ def link_ability_boost(
     loose = None if met else bi.loose_pick(link, card, board)
     if word == bi.NARROWED_PICK and loose is not None:
         easy, on, row = loose
-        got = link_ability_boost(
+        got = _unit_boost(
             easy,
             card,
             board,
@@ -1110,7 +1126,7 @@ def link_ability_boost(
         if got.value:
             return qp.quick(got, qp.row(row))
     if word in _ALONE_ROWS and not alone:
-        got = link_ability_boost(
+        got = _unit_boost(
             link, card, board, lifted=lifted, alone=True, level=level, when=when
         )
         if got.value:
@@ -1118,7 +1134,7 @@ def link_ability_boost(
     if word == CONDITIONAL and link.asks and not lifted:
         # a condition that asks you to have a kind is answered, never assumed (B8)
         def lifted_on(on: bi.When | None) -> bi.Part:
-            return link_ability_boost(
+            return _unit_boost(
                 link, card, board, lifted=True, alone=alone, level=level, when=on
             )
 
@@ -1135,7 +1151,7 @@ def link_ability_boost(
                 qp.BOOST,
                 word,
                 link,
-                lambda lk: link_ability_boost(
+                lambda lk: _unit_boost(
                     lk,
                     card,
                     board,
@@ -1189,7 +1205,7 @@ def link_ability_boost(
         return bi.Part(ABILITY, link.unit, link.ability, word=word or fallback)
     if bi.pick_kind(unit):
         # whoever may pick any creature may pick one of the kind: never above it
-        anyone = link_ability_boost(
+        anyone = _unit_boost(
             replace(link, narrowed=()),
             card,
             board,

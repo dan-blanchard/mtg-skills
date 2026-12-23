@@ -1534,27 +1534,34 @@ def _beside_itself(watched: object) -> object | None:
     return others[0] if one and _is_other(others[0]) else None
 
 
-def _conditional(unit: AbilityUnit, node: object) -> bool:
+def _conditional(unit: AbilityUnit, node: object, static: object = None) -> bool:
     """Whether the wrapper that owns ``node``, the trigger or the reflexive clause it
-    sits inside states a condition."""
-    return any(cond not in (None, MISSING) for cond in _conditions(unit, node))
+    sits inside states a condition, or the ``static`` it confers its own."""
+    return any(cond not in (None, MISSING) for cond in _conditions(unit, node, static))
 
 
-def _conditions(unit: AbilityUnit, node: object) -> tuple[object, ...]:
-    """The conditions that gate ``node``, nearest first: its owning wrapper's, the
+def _conditions(
+    unit: AbilityUnit, node: object, static: object = None
+) -> tuple[object, ...]:
+    """The conditions that gate ``node``, nearest first: that of the ``static`` an
+    effect confers ("If five or more mana was spent to cast that spell, it also gains
+    double strike": phase writes it on the static), its owning wrapper's, the
     trigger's, the reflexive clause it sits inside (``reads.
     effect_reflexive_condition``: a later sentence of "When you do, if ...");
     ``None`` for each that is unset."""
     return (
+        getattr(static, "condition", None),
         effect_wrapper_field(unit.node, node, "condition"),
         getattr(unit.node, "condition", None),
         effect_reflexive_condition(unit.node, node),
     )
 
 
-def _condition_reads(unit: AbilityUnit, node: object) -> tuple[tuple[str, int], ...]:
+def _condition_reads(
+    unit: AbilityUnit, node: object, static: object = None
+) -> tuple[tuple[str, int], ...]:
     """What the same condition reads (``reads.condition_reads``), ``()`` with none."""
-    for cond in _conditions(unit, node):
+    for cond in _conditions(unit, node, static):
         if cond is not None and cond is not MISSING:
             return condition_reads(cond)
     return ()
@@ -1653,18 +1660,20 @@ def _kind_held(filt: object, *, anyones: bool = False) -> tuple[str, bool] | Non
     return (kind, "Another" in filter_predicates(filt)) if kind else None
 
 
-def _unit_asks(unit: AbilityUnit, node: object) -> tuple[str, int, bool] | None:
+def _unit_asks(
+    unit: AbilityUnit, node: object, static: object = None
+) -> tuple[str, int, bool] | None:
     """What the same condition asks you to have (:func:`asked`)."""
-    for cond in _conditions(unit, node):
+    for cond in _conditions(unit, node, static):
         if cond is not None and cond is not MISSING:
             return asked(cond)
     return None
 
 
-def _condition(unit: AbilityUnit, node: object) -> str:
+def _condition(unit: AbilityUnit, node: object, static: object = None) -> str:
     """The signature (``terms.condition_leaf``) of the condition
-    :func:`_conditional` finds, the wrapper's first; ``""`` with none."""
-    for cond in _conditions(unit, node):
+    :func:`_conditional` finds, the nearest first; ``""`` with none."""
+    for cond in _conditions(unit, node, static):
         if cond is not None and cond is not MISSING:
             return terms.condition_leaf(cond)
     return ""
@@ -1780,12 +1789,12 @@ def _generic_links(
                 held=held,
                 duration=duration,
                 base_set=base_set,
-                conditional=_conditional(unit, node),
-                condition=_condition(unit, node),
+                conditional=_conditional(unit, node, st),
+                condition=_condition(unit, node, st),
                 price=price_of(unit, node),
                 price_kind=price_kind_of(unit),
-                condition_reads=_condition_reads(unit, node),
-                asks=_unit_asks(unit, node),
+                condition_reads=_condition_reads(unit, node, st),
+                asks=_unit_asks(unit, node, st),
                 option=option_of(tree, unit, node=node),
                 **whom,
             )
@@ -1905,6 +1914,7 @@ def _token_link(
         held=ATTACHED,
         who="bearer",
         token_unread=True,
+        price=price_of(unit, node),
     )
     count, how = _quantity(getattr(node, "count", None))
     if "Equipment" in types:
@@ -2525,8 +2535,12 @@ _WATCH_PLAIN = frozenset({"Attacking", "Another"})
 
 
 def _watch_narrowed(unit: AbilityUnit) -> tuple[str, ...]:
-    """The trigger's watched object's narrowing (:attr:`BoostLink.watch_narrowed`)."""
+    """The trigger's watched object's narrowing (:attr:`BoostLink.watch_narrowed`): a
+    damage trigger watches the damage's source ("a Vampire you control deals combat
+    damage to a player")."""
     watched = getattr(unit.node, "valid_card", None)
+    if watched in (None, MISSING):
+        watched = getattr(unit.node, "valid_source", None)
     if watched is None:
         return ()
     return tuple(t for t in _narrowing(watched) if t not in _WATCH_PLAIN)

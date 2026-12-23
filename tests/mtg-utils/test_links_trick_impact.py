@@ -203,11 +203,12 @@ def test_a_cantrip_pump_reads_r3(board, hand):
 
 
 def test_one_ability_is_counted_once():
-    """Stolen Vitality's pump and trample are two links of one cast: the card reads
-    R2's evasion figure once."""
+    """Stolen Vitality's pump and trample are two links of one cast: the card reads the
+    pump's figure once (the trample asks that it is your turn: a rider, unread,
+    which carries its own word and no figure)."""
     got = _read("Stolen Vitality", LIMITED)
-    assert len([p for p in got.parts if p.row]) == 2
-    assert _all_between(got, (0.096527, 0.231030, 0.845866))
+    assert [p.word for p in got.parts] == ["", tr.CONDITIONAL]
+    assert _all_between(got, (0.087841, 0.182015, 0.352259))
 
 
 def test_a_sized_part_is_stated_and_names_its_inputs():

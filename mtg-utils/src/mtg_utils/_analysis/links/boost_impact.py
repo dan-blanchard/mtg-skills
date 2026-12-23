@@ -355,6 +355,9 @@ UNREAD_GROUP = (
     "a narrowed group whose size is unread (its creatures' printed bodies are not read)"
 )
 CONDITIONAL = "a conditional placement: its condition unread"
+SOURCE_KIND = "damage by a creature of a kind: how often one deals it is uncounted"
+#: "You may pay {2}. If you do, create a Sorcerer Role token attached to it."
+PRICE_WORD = "a price on its trigger: how often it is paid is not counted"
 UNREAD_BODY = "an unread body (0/0, */* or none): the body family's unread kind"
 NO_CREATURE = "no creature body of its own (a counter on a noncreature)"
 TOP_BAND = "a body in the top band: a counter gains it nothing more"
@@ -1138,6 +1141,8 @@ def unsized_word(link: BoostLink, card: dict) -> str:
         word = _arriving_word(link)
     elif link.conditional:
         word = _zero_anyway(link, card) or CONDITIONAL
+    elif link.watch_narrowed and link.delivery == _ON_DAMAGE:
+        word = _zero_anyway(link, card) or SOURCE_KIND
     elif (
         link.who == "one"
         and link.narrowed
@@ -2673,6 +2678,10 @@ def _own_turns_attack(
     return total
 
 
+#: "Whenever a Vampire you control deals combat damage to a player".
+_ON_DAMAGE = "triggered:deals_damage"
+
+
 def _comes_with_the_card(link: BoostLink) -> bool:
     """Whether a counter is put on as the card itself comes, on your own turn: by the
     spell, by its entering, or by a Saga's chapter (CR 715.3c)."""
@@ -2878,6 +2887,8 @@ def _token_part(link: BoostLink, card: dict, board: Board) -> Part:
     word = TOKEN_EQUIPMENT if equipment else _TOKEN_WORDS[link.held]
     if link.amount != "fixed" or not link.count:
         word = X_WORD if link.amount == "x" else COUNTED_WORD
+    elif link.price:
+        word = PRICE_WORD
     elif link.conditional:
         word = CONDITIONAL
     elif link.narrowed:

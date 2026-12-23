@@ -29,7 +29,7 @@ from mtg_utils._card_ir.crosswalk.core import (
     trigger_def_unit,
     walk_effect_chain,
 )
-from mtg_utils._card_ir.crosswalk.reads import list_field, tag_of
+from mtg_utils._card_ir.crosswalk.reads import list_field, node_duration, tag_of
 from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
 from mtg_utils._card_ir.trees import trees_for
 
@@ -71,8 +71,30 @@ class TokenBodyLink(bl.BodyLink):
     tapped: bool = False
 
 
-def token_face(tree: ConceptTree, node: TypedMirrorNode) -> ConceptTree:
-    """The token a ``Token`` instruction makes, as a face: its types, size and keywords,
+def _given_for_good(unit: AbilityUnit) -> tuple[str, ...]:
+    """The keywords the sentence after a unit's one token maker gives the token for good
+    ("It has flying, lifelink, and ...": phase's ``Permanent`` grant to the object just
+    made); none where it makes several kinds, a turn's grant left to the boosts."""
+    nodes = list(unit.iter_typed())
+    if sum(tag_of(n) == "Token" for n in nodes) != 1:
+        return ()
+    return tuple(
+        str(getattr(mod, "keyword", ""))
+        for grant in nodes
+        if tag_of(grant) == "GenericEffect"
+        and node_duration(grant) == "Permanent"
+        and tag_of(getattr(grant, "target", None)) == "LastCreated"
+        for static in list_field(grant, "static_abilities")
+        for mod in list_field(static, "modifications")
+        if tag_of(mod) == "AddKeyword" and isinstance(getattr(mod, "keyword", 0), str)
+    )
+
+
+def token_face(
+    tree: ConceptTree, node: TypedMirrorNode, for_good: tuple[str, ...] = ()
+) -> ConceptTree:
+    """The token a ``Token`` instruction makes, as a face: its types, size and keywords
+    (its own and those the next sentence gives it ``for_good``),
     each ability it is given a unit of its own (CR 111.3), its statics as they stand."""
     units: list[AbilityUnit] = []
     for static in list_field(node, "static_abilities"):
@@ -115,7 +137,7 @@ def token_face(tree: ConceptTree, node: TypedMirrorNode) -> ConceptTree:
         toughness=_fixed(getattr(node, "toughness", None)),
         card_keywords=tuple(
             k if isinstance(k, str) else str(tag_of(k))
-            for k in list_field(node, "keywords")
+            for k in (*list_field(node, "keywords"), *for_good)
         ),
     )
 
@@ -183,7 +205,7 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
         if tag_of(node) == _COPY:
             source, body = _copied_body(card, tree, node)
         else:
-            face = token_face(tree, node)
+            face = token_face(tree, node, _given_for_good(tree.units[index]))
             source, body = PRINTED, body_of({}, face)
             boosts = boost_links(face)
         out.append(

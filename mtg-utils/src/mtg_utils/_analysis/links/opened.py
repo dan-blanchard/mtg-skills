@@ -44,6 +44,13 @@ COUNTERS_IF = "counters if what is put there is of a kind: its share is unread"
 #: "Put up to one land card discarded this way onto the battlefield" (Mind Roots).
 DISCARDED_KIND = "how often a card just discarded is of that kind is uncounted"
 
+#: "When that creature dies this turn, create a 2/2 Detective token" (CR 603.7a).
+DIES_THIS_TURN = "only if the chosen creature dies this turn: its share is uncounted"
+#: "Creatures you control have base power and toughness X/X until end of turn."
+COUNTED_BASE = "a base size set to a counted number: no link reads it"
+#: "At the beginning of your first main phase, ~ becomes a copy of ..." (CR 707.2).
+COPY_EACH_TURN = "a body becomes a copy each turn: what it gains is unread"
+
 #: Every family's figure stands: the line is right as far as it is read (a floor), and
 #: only what the word names is missing.
 ALL = "*"
@@ -54,6 +61,17 @@ class Opened(NamedTuple):
 
     word: str
     stands: tuple[str, ...] = ()
+
+
+def _sets_a_counted_base(static: object) -> bool:
+    """Whether ``static`` sets another creature's base size to a counted number: not
+    the card's own (its body's), nor one that makes a creature (a made body's)."""
+    mods = list_field(static, "modifications")
+    return (
+        any(tag_of(m) == "SetPowerDynamic" for m in mods)
+        and not any(getattr(m, "core_type", None) == "Creature" for m in mods)
+        and tag_of(getattr(static, "affected", None)) not in (None, "SelfRef")
+    )
 
 
 def _shape(unit: AbilityUnit) -> Opened | None:
@@ -93,6 +111,20 @@ def _shape(unit: AbilityUnit) -> Opened | None:
         for n in nodes
     ):
         return Opened(NO_CREATURE)
+    # "that creature" the line named, or a spell's "it" (phase's ``SelfRef``)
+    named = {"ParentTarget"} | ({"SelfRef"} if unit.kind == "Spell" else set())
+    if "RollDie" not in tags and any(
+        tag_of(n) == "CreateDelayedTrigger"
+        and tag_of(when := getattr(n, "condition", None)) == "WhenDies"
+        and tag_of(getattr(when, "filter", None)) in named
+        for n in nodes
+    ):
+        # the instruction itself is read: the pump, the damage, the protection
+        return Opened(DIES_THIS_TURN, ("boost", "leave", "protection"))
+    if any(_sets_a_counted_base(n) for n in nodes):
+        return Opened(COUNTED_BASE, (ALL,))
+    if unit.trigger_event == "phase" and "BecomeCopy" in tags:
+        return Opened(COPY_EACH_TURN, (ALL,))
     for n in nodes:
         if tag_of(n) == "ZoneChangedThisWay" and getattr(n, "destination", None) in (
             "Hand",
