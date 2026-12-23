@@ -903,7 +903,7 @@ KICK_SHARE_UNREAD = (
 )
 A_BLINK = "not counted: a blink (no number yet)"
 BACK_TO_HAND = "not counted: the card returned to its owner's hand"
-YOURS_GIVEN_UP = "not counted: a permanent of yours given up"
+YOURS_GIVEN_UP = ac.YOURS_GIVEN_UP
 NOTHING_ON_THIS_SIDE = ac.NOTHING_ON_THIS_SIDE
 
 
@@ -1301,6 +1301,8 @@ def _leave_parts(
 #: The part a link the removal number counts reads of the noncreature supply:
 #: an alternative to its creature, never added to it (``Removed.alternative``).
 ALTERNATIVE = "alternative to its creature"
+#: A counter that changes a size, as the table of answers names its placement.
+_SIZE_COUNTERS = "PutCounter/size"
 
 
 def _noncreature_figures(card: dict, board: Board) -> tuple[Figure, ...]:
@@ -2498,8 +2500,10 @@ FAMILIES: tuple[Family, ...] = (
         folds=lambda link: (
             *(("Pump",) if any(map(tbi.reads_boost, link.boosts)) else ()),
             *(
-                ("PutCounter/size",)
-                if link.laid or any(map(tbi.reads_growth, link.boosts))
+                (_SIZE_COUNTERS,)
+                if link.laid
+                or link.own_counters
+                or any(map(tbi.reads_growth, link.boosts))
                 else ()
             ),
         ),

@@ -349,6 +349,16 @@ def other_families(card: dict, faces: frozenset[str], unit: str = "") -> frozens
     )
 
 
+def _only_given_up(card: dict) -> bool:
+    """Whether all that leaves is a permanent of yours given up for more as the spell
+    resolves ("You may sacrifice a Food. If you do, ... +4/+4": no removal beside)."""
+    from mtg_utils._analysis.links import families
+
+    fam = families.by_name(_LEAVE)
+    left = [lk for side in fam.sides for lk in fam.built(whole(card), side)]
+    return all(lk.whose == "yours" and lk.paid_on_resolution for lk in left)
+
+
 def _keyword_only(link: BoostLink) -> bool:
     return (
         not (link.power or 0)
@@ -429,7 +439,7 @@ def trick_row(
             return "", FIGHTS
         return "", MODAL
     others = other_families(card, faces, link.unit if alone else "")
-    if _LEAVE in others:
+    if _LEAVE in others and not _only_given_up(card):
         return "", WITH_REMOVAL
     if any((lk.power or 0) < 0 or (lk.toughness or 0) < 0 for lk in held):
         return "", SHRINK

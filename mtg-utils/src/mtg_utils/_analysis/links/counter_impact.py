@@ -100,7 +100,13 @@ from mtg_utils._analysis.links.countering import (
     CounteringLink,
     card_countering_links,
 )
-from mtg_utils._analysis.links.impact import LIMITED, counter_input, printed_value
+from mtg_utils._analysis.links.impact import (
+    LIMITED,
+    counter_input,
+    printed_value,
+    stays_as,
+    turn_weights,
+)
 from mtg_utils._analysis.links.labels import counters_a_spell, counters_hard
 from mtg_utils._card_ir.paid_costs import MODES, picks_of, split_id
 from mtg_utils._card_ir.trees import trees_for
@@ -816,6 +822,48 @@ def arm_shares(link: CounteringLink) -> tuple[float, float] | None:
     return min(1.0, perm / (every - spells)), min(1.0, spell / spells)
 
 
+#: The rows of a counter that asks what the spell targets (Fugitive Droid, Keep Safe),
+#: and of one on spells no mana was spent on (Boromir, Warden of the Tower).
+AIMED_ROW, FREE_ROW = "R2K.G4c.k1", "R2K.G5c.k1"
+#: The words those rows read (``quick_pass.json``' ``word``).
+AIMED = "a counter of a spell that targets a permanent of yours"
+FREE = "a counter of each spell no mana was spent on"
+_TARGETS = "Targets"
+_NO_MANA = "ManaSpentCondition"
+#: The counted casts of spells of mana value 0 (``own_cast_rates.json``).
+_COSTS_NOTHING = "mv0"
+
+
+def _names_its_target(link: CounteringLink) -> bool:
+    """Whether the counter takes any spell with a target of a kind ("that targets an
+    artifact or creature you control") and asks nothing else of it."""
+    arms = link.arms or (CounterArm(link.what, link.types, link.narrowed),)
+    return all((arm.types, arm.narrowed) == ((), (_TARGETS,)) for arm in arms)
+
+
+def _for_no_mana(link: CounteringLink) -> bool:
+    """Whether a permanent's own trigger counters each spell of a kind of player's that
+    no mana was spent to cast."""
+    return (link.delivery, link.condition) == ("triggered:cast_spell", _NO_MANA)
+
+
+def _free_spells_stopped(
+    card: dict, link: CounteringLink, board: Board
+) -> tuple[Part, Part, Curve] | None:
+    """The opponents' spells of mana value 0 cast over the turns the permanent is out,
+    as counted by turn (``theirs/own``): what else is cast for no mana is in no count
+    (LOW), so none on a board nobody counted."""
+    if not _measured_board(board):
+        return None
+    rows = ci.own_cast_rates_input()["theirs"]["own"][_COSTS_NOTHING]["mean"]
+    out = turn_weights(face_value(card, link), board, stays_as(card))
+    stops = sum(
+        weight * rows[min(turn, len(rows)) - 1] for turn, weight in out if turn > 0
+    )
+    curve = curve_of(card, HARD, face_value(card, link), own_curve=False)
+    return Part(stops, QUICK, (FREE_ROW,)), Part(0.0, QUICK), curve
+
+
 def held_in_play(link: CounteringLink) -> bool:
     """Whether ``link`` is a counter its permanent holds up and gives itself for
     ("{U}, Sacrifice this creature: Counter target ..."): one stop at most."""
@@ -855,7 +903,14 @@ def plain_parts(
     ):
         # not lifted where its first castable turn is not its mana value (A2.1d)
         return None
+    if word == LATER and _for_no_mana(link):
+        return _free_spells_stopped(card, link, board)
     shares = (1.0, 1.0) if word == RETURNING else arm_shares(link)
+    aimed = _names_its_target(link)
+    if shares is None and aimed:
+        # what an opponent aims at your permanents is an instant or a sorcery (an Aura
+        # reads nothing: LOW), at the one condition value: how many are nobody counts
+        shares = (0.0, board.conditional)
     if shares is None:
         return None
     group, value = HARD, face_value(card, link)
@@ -869,6 +924,7 @@ def plain_parts(
     curve = lift_curve(card, link, group, curve, board)
     measured, inferred = link_parts(link, curve, group, board)
     beside = (RETURNS_BESIDE,) if word == RETURNING else ()
+    beside += (AIMED_ROW,) if aimed else ()
 
     def quick(part: Part, share: float) -> Part:
         return Part(

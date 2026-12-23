@@ -300,6 +300,10 @@ LAND_WORTH = "land: its worth in mana is a later decision (the design's A.2)"
 
 #: The quick pass's status (the owner's decisions 74 and 75): ranked worst of all.
 QUICK = "quick pass"
+UNCOUNTED = (
+    "quick pass: a narrowing nobody counts (a mana value of X, a subtype), at the"
+    " condition value"
+)
 NARROWED_QUICK = (
     "quick pass: read without its mana value, times the share of the played cards of "
     "the kind that have it"
@@ -369,10 +373,19 @@ class Admitted(NamedTuple):
     dropped: tuple[str, ...] = ()
     #: The mana value it asks for, ``(comparator, N)`` (:func:`_narrow_share`).
     mana_value: tuple[tuple[str, int], ...] = ()
+    #: How many of its narrowings nobody counts ("with mana value X", "target Room"):
+    #: each reads at the one condition value (row R2K.G4.k1, :func:`_narrowed`).
+    uncounted: int = 0
 
 
 #: A fixed mana value a narrowing asks for ("Cmc:LE:3"; an X is not read).
 _CMC = re.compile(r"Cmc:(LE|GE|EQ):(\d+)")
+#: "With mana value X", X what you pay: one target you pay for; of a sweep the ceiling
+#: alone ("each artifact with mana value X" takes one value of the many: UNREAD).
+_AT_X = (frozenset({"Cmc:EQ:X", "Cmc:LE:X"}), frozenset({"Cmc:LE:X"}))
+#: "Room", "Vehicle": not a land's basic type (which lands an opponent plays is a
+#: colour's share, and a sweep of them no one target: UNREAD).
+_A_SUBTYPE = "Subtype:"
 _COMPARE: dict[str, Callable[[int, int], bool]] = {
     "LE": operator.le,
     "GE": operator.ge,
@@ -405,7 +418,22 @@ def _narrowed(take: _Take, got: Admitted, link: DeathLink, board: Board) -> _Tak
     """``take``, the reading of a link without its mana value, kind by kind times
     the share of that kind's played cards the mana value takes: QUICK PASS; nothing
     off limited, where no composition was counted (:data:`UNREAD`)."""
-    if not got.mana_value or not take.kinds.total + take.creatures.total:
+    if not take.kinds.total + take.creatures.total:
+        return take
+    if got.uncounted:
+        # limited alone: how often the kind stands on another board is as uncounted
+        if not ck.stands(board) or qp.row_for(_FAMILY, UNCOUNTED, link) is None:
+            return _Take(Kinds(), Kinds(), "", frozenset({UNREAD}))
+        share = board.conditional**got.uncounted
+        take = take._replace(
+            kinds=Kinds(*(value * share for value in take.kinds)),
+            creatures=Kinds(*(value * share for value in take.creatures)),
+            status=QUICK,
+            kstatus=QUICK,
+            cstatus=QUICK,
+            words=take.words | {UNCOUNTED},
+        )
+    if not got.mana_value:
         return take
     if not ck.stands(board) or qp.row_for(_FAMILY, UNREAD, link) is None:
         return _Take(Kinds(), Kinds(), "", frozenset({UNREAD}))
@@ -450,6 +478,7 @@ def admitted(link: DeathLink) -> Admitted | str:
     creature = not link.creature
     narrowed_to: str | None = None
     mana_value: list[tuple[str, int]] = []
+    uncounted = 0
     for token in link.narrowed:
         if token in _NO_CHANGE:
             continue
@@ -469,6 +498,10 @@ def admitted(link: DeathLink) -> Admitted | str:
             narrowed_to, column = _SUBTYPES[token]
             columns[narrowed_to] = column
             creature = False
+        elif token in _AT_X[link.reach == "all"] or (
+            token.startswith(_A_SUBTYPE) and kinds != ["land"]
+        ):
+            uncounted += 1
         else:
             return UNREAD
     if narrowed_to is not None:
@@ -497,6 +530,7 @@ def admitted(link: DeathLink) -> Admitted | str:
         ),
         tuple(dropped),
         tuple(mana_value),
+        uncounted,
     )
 
 
@@ -550,7 +584,11 @@ def zero_word(link: DeathLink, board: Board) -> str:
     alone where battles carry nothing (:data:`NO_BATTLE`), else ``""`` (the
     coverage row's word for a 0)."""
     got = admitted(link)
-    if isinstance(got, Admitted) and got.mana_value and not ck.stands(board):
+    if (
+        isinstance(got, Admitted)
+        and (got.mana_value or got.uncounted)
+        and not ck.stands(board)
+    ):
         return UNREAD
     if isinstance(got, Admitted) and _board_status(board) != "measured":
         if link.reach == "all":
@@ -1211,6 +1249,13 @@ def link_removed(card: dict, link: DeathLink, board: Board, side: Side) -> _Take
     if kinds.land:
         words |= {LAND_WORTH}
     got = admitted(link)
+    if link.delivery == "triggered:cycled":
+        # "When you cycle this card" (Webstrike Elite): a copy that is cast is not
+        # cycled, so the counted cycled share of the copies seen
+        from mtg_utils._analysis.links.draw_impact import cycled_share
+
+        share = cycled_share(card)
+        kinds, creatures = kinds.times(share), creatures.times(share)
     take = _Take(kinds, creatures, status, words, kstatus, cstatus)
     return _narrowed(take, got, link, board) if isinstance(got, Admitted) else take
 

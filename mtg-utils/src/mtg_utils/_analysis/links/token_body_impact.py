@@ -40,8 +40,11 @@ from mtg_utils._analysis.links.bodies import body_arms_read
 from mtg_utils._analysis.links.boosts import COUNTER
 from mtg_utils._analysis.links.protection_impact import _on_cell
 from mtg_utils._analysis.links.token_bodies import (
+    A_CARD,
+    A_TOKEN,
     AVERAGE,
     GREATEST,
+    OWN_TOKEN,
     PRINTED,
     TokenBodyLink,
     card_token_body_links,
@@ -62,8 +65,14 @@ ONCE_ROW, ONE_ROW = "TK.4", "TK.5"
 #: counters a token's own trigger puts on it.
 COUNTED_ROW, SOME_ROW, PRICE_ROW = "R2T.S1", "R2T.G1", "R2T.G9"
 SADDLED_ROW, GROWS_ROW = "R2T.S2", "R2T.S3"
+
+
+#: A copy of a token of yours, a 1/1; a copy of a card that must be in your graveyard.
+TOKEN_ROW, CARD_ROW = "R2T.G6.k1", "R2T.G2.k1"
 #: The words the rows read (``quick_pass.json``' ``word``).
 SIZED = "a creature token's body: the rents of a card's body of its size"
+OF_A_TOKEN = "a token copying a token of yours: a 1/1"
+OF_A_CARD = "a token copying a card of your graveyard: the condition value"
 COPIED = "a token copying a chosen permanent: an average creature of yours"
 OWN_BOOST = "a token's own one-turn boost"
 COUNTED_SIZE = "an X/X token: X as the board counts it on the turn it is made"
@@ -193,6 +202,17 @@ def _stay(turn: int, board: Board, *, one_turn: bool) -> tuple[tuple[int, float]
     return im.from_turn(turn, on, "creature", 0, None, 1 / on.reaches[turn])
 
 
+def _there(link: TokenBodyLink, board: Board, turn: int) -> float:
+    """The chance that what the token copies is there (:attr:`TokenBodyLink.needs`): a
+    token of yours as counted (``having``; no token is counted off limited, a 0 there),
+    a card of your graveyard at the one condition value."""
+    if link.needs == A_TOKEN:
+        kind = having.CREATURE + having.AND + having.TOKEN
+        held = having.chance(kind, 1, board, turn, out=False, itself=False)
+        return held or board.conditional
+    return board.conditional if link.needs == A_CARD else 1
+
+
 def _body_price(card: dict, link: TokenBodyLink, board: Board, turn: int) -> float:
     held = _bodies_on(card, link, board, turn)
 
@@ -206,11 +226,13 @@ def _body_price(card: dict, link: TokenBodyLink, board: Board, turn: int) -> flo
         )
 
     stay = _stay(turn, board, one_turn=link.one_turn)
-    whole = sum(w * rent(at) for at, w in stay)
+    there = _there(link, board, turn)
+    whole = there * sum(w * rent(at) for at, w in stay)
     if not link.tapped or link.one_turn or link.body.cant_block or not stay:
         return whole
     # it enters tapped: its first block is lost, as a card's (row B5.2)
-    return whole - qp.factor(qp.row(bp.TAPPED_ROW)) * stay[0][1] * rent(stay[0][0])
+    first = there * stay[0][1] * rent(stay[0][0])
+    return whole - qp.factor(qp.row(bp.TAPPED_ROW)) * first
 
 
 def reads_boost(boost: BoostLink) -> bool:
@@ -335,6 +357,14 @@ def link_value(card: dict, link: TokenBodyLink, board: Board) -> float:
     return sum(_parts(card, link, board))
 
 
+def _rows_of(link: TokenBodyLink) -> tuple[str, ...]:
+    """The rows a link's body reads."""
+    if link.needs in (A_TOKEN, OWN_TOKEN):
+        return (TOKEN_ROW,)
+    own = COPY_ROW if link.source == AVERAGE else SIZE_ROW
+    return (own, CARD_ROW) if link.needs == A_CARD else (own,)
+
+
 def token_bodies(card: dict, board: Board) -> TokenBodies:
     """The card's creature tokens over a game, per seen copy: the count's best link
     (``impact.use_value``), its boost part the share of that link's points."""
@@ -371,9 +401,7 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
     if not links:
         return TokenBodies()
     body, boost = over(0), over(1)
-    rows = (
-        [COPY_ROW if lk.source == AVERAGE else SIZE_ROW for lk in links] if body else []
-    )
+    rows = [row for lk in links for row in _rows_of(lk)] if body else []
     if body:
         rows += [
             SOME_ROW if _uncounted_size(card, lk, board) else COUNTED_ROW

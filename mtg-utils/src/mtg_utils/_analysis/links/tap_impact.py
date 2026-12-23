@@ -308,6 +308,13 @@ def link_words(link: TapLink) -> frozenset[str]:
     return frozenset(out)
 
 
+#: The word of a rider on a chosen few of the tapped (:attr:`Rider.some`).
+ONE_OF_THEM = (
+    "stated: ONE of the tapped kept down, at the condition value (LOW: how much energy"
+    " pays for is uncounted)"
+)
+
+
 def _rider_on(rider: Rider, card: dict, board: Board, turn: int) -> float:
     """The untap steps one rider keeps a tapped permanent down for, on own turn
     ``turn``: its steps, times the X that turn's lands leave (``how_many.x_paid``) or
@@ -358,7 +365,12 @@ def _tapped(
     def kept(turn: int) -> float:
         if riders is None:
             return 1.0
-        return sum(_rider_on(rider, card, board, turn) for rider in riders)
+        # one of the tapped, where a payment nobody counts chooses how many
+        few = 1 / max(1.0, per(turn))
+        return sum(
+            _rider_on(rider, card, board, turn) * (few if rider.some else 1)
+            for rider in riders
+        )
 
     gone = as_it_ends(card, cast("LifeLink", link), board)
     total = sum(q * per(turn) * kept(turn) for turn, q in _profile(link, card, gone))
@@ -395,6 +407,8 @@ def link_tapped(card: dict, link: TapLink, board: Board) -> LinkTapped:
     if loyal or (link.kept is None and not link.riders):
         return LinkTapped(tapped=tapped, kept_word=X_COUNT, words=words)
     kept = _tapped(link, card, board, link.riders)
+    if any(rider.some for rider in link.riders):
+        words = words | {ONE_OF_THEM}
     return LinkTapped(tapped=tapped, kept=kept, words=words)
 
 

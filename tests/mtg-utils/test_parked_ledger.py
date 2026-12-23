@@ -19,7 +19,7 @@ from mtg_utils.testkit import test_card
 
 W, A, N, D = "W", "A", "N", "D"
 #: sha256 of data/parked_ledger.json
-TABLE = "e5a6c6ce9b091925743c4d45ff044e53611c1e6e1317b4797ab9e69ff934fcb2"
+TABLE = "240b1409a3d75375e5aceca79fae713c8ff46ec4a513c5cc428f46963c84eb3e"
 HAS_ABILITIES = "static:Continuous/GrantAllActivatedAbilitiesOf"
 
 
@@ -164,6 +164,7 @@ def test_nothing_reads_the_mark_but_the_coverage_classes():
     [
         "Portent Tracker",
         "Smoke Teller",
+        "Suppression Ray",
         "Elvish Refueler",
         "Prairie Dog",
         "Reiterating Bolt",

@@ -103,7 +103,8 @@ def test_the_parts_are_never_added():
         # row Q5.2 since batch Q5: test_links_quick_pass_counters.py)
         # "Whenever an opponent casts a spell, if no mana was spent to cast it,
         # counter that spell.": a repeating trigger, C3
-        ("Boromir, Warden of the Tower", LATER),
+        # turned face up at its own cost (Boromir reads the counted free casts, R2K.G5c.k1)
+        ("Kheru Spellsnatcher", LATER),
     ],
 )
 def test_a_link_this_slice_does_not_size_reads_nothing_with_its_word(name, word):

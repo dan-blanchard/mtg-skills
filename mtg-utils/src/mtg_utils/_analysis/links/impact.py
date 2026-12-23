@@ -2822,6 +2822,10 @@ def _chance(link: DeathLink, board: Board) -> float:
     chance = 1.0
     if declined or later or link.conditional:
         chance = _asked(link.branch, board)
+    if link.colourless:
+        from mtg_utils._analysis.links.ways import colourless_share
+
+        chance *= colourless_share(link.mana or 0, board)
     # each exclusive outcome the number weighs (:data:`WEIGHED`): this arm
     # its chance of the use (a mode at random one of N, a die's row the faces
     # it covers of N, a coin flip's side a half, an "otherwise", "instead" or
@@ -3072,7 +3076,9 @@ def per_use(
     own_share = 1.0
     if is_timed and fights:
         if link.delivery == "spell":
-            own_share = board.spell_fight_share
+            # a bite of twice the power misses no creature for its size: a plain kill's
+            # (HIGH: the share holds the casts with no creature of yours too)
+            own_share = 1.0 if link.over_power else board.spell_fight_share
         else:
             own_share = board.timed_fight if link.route == "fight" else board.timed_bite
     # a timed single-target kill of an opposing creature takes the measured
@@ -5315,7 +5321,37 @@ def link_impact(
         total = once * min(1.0, count) + later
     else:
         total = once * count * _away_share(link, board, by_turn)
+        if sides == ("yours",):
+            total *= _token_of_yours(link, board, by_turn)
     return min(total, ever)
+
+
+def _token_of_yours(
+    link: DeathLink, board: Board, by_turn: tuple[tuple[float, float], ...]
+) -> float:
+    """How often you have the token an effect asks YOU to sacrifice: a creature token
+    ("each player sacrifices a creature token" — Gaius van Baelsar) as counted by turn
+    (``having``), any token ("you may sacrifice a token" — Shire Shirriff) or on a board
+    no token is counted on at the one condition value, as what it buys is read."""
+    if (
+        link.role != "effect"
+        or link.verb != "Sacrifice"
+        or link.reach != "one"
+        or link.narrowed != ("Token",)
+    ):
+        return 1.0
+    from mtg_utils._analysis.links import having
+
+    if link.types != (having.CREATURE,):
+        return board.conditional
+    kind = having.CREATURE + having.AND + having.TOKEN
+    uses = sum(share for _turn, share in by_turn)
+    held = sum(
+        share
+        * (having.chance(kind, 1, board, round(turn), out=False, itself=False) or 0.0)
+        for turn, share in by_turn
+    )
+    return held / uses if held else board.conditional
 
 
 def _away_share(

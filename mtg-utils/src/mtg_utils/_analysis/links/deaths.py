@@ -177,6 +177,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     trigger_def_event,
     trigger_watched,
     trigger_zone_changes,
+    triggering_player_side,
     unit_repeats,
     works_only_from_graveyard,
     x_paid_needed,
@@ -1362,6 +1363,21 @@ class DeathLink:
     #: and takes damage in it and may die, not because it may be aimed at your own.
     fights_theirs: bool = False
 
+    #: A bite of more than the creature's power ("deals twice that much damage
+    #: instead" — Chocobo Kick, kicked): of no fixed size as any bite is, and it
+    #: misses no creature for its size.
+    over_power: bool = False
+
+    #: One of TWO targets whose controllers differ ("two target creatures controlled by
+    #: different players" — Run Away Together): with one opponent, one of yours goes
+    #: whatever you choose. Read by ``labels.taken_from_you`` alone.
+    one_each: bool = False
+
+    #: Its ability's cost asks {C} (CR 107.4c: colourless mana alone pays it) and the
+    #: card brings no source of it: used as often as such a cost was paid
+    #: (``ways.colourless_share``).
+    colourless: bool = False
+
     @property
     def past_indestructible(self) -> bool:
         """Whether the route still kills an indestructible creature
@@ -1402,6 +1418,8 @@ def _death_link(
     *,
     whose: str,
     fights_theirs: bool = False,
+    over_power: bool = False,
+    one_each: bool = False,
     reach: str,
     role: str,
     delivery: str,
@@ -1476,6 +1494,8 @@ def _death_link(
         certain=route_certain and certain,
         whose=whose,
         fights_theirs=fights_theirs,
+        over_power=over_power,
+        one_each=one_each,
         reach=reach,
         role=role,
         delivery=delivery,
@@ -2436,6 +2456,17 @@ def _link(
         # this creature" — Wall of Nets) are another player's (CR 509.1a: the
         # defending player's creatures block the creatures attacking them)
         whose = "theirs"
+    if whose == "either" and _met_by_yours(unit, node, target):
+        whose = "theirs"
+    if (
+        whose == "either"
+        and unit is not None
+        and filter_controller(target, unit) == "TriggeringPlayer"
+        and triggering_player_side(unit) == "opponents"
+    ):
+        # "deals noncombat damage to an opponent, ... target creature that player
+        # controls" (Fear of Burning Alive): the opponent the trigger watched
+        whose = "theirs"
     if whose == "either" and _your_creatures_by_what_they_did(unit, node, target):
         whose = "yours"
     if whose == "either" and _the_damaged_players(unit or granted, target):
@@ -2592,6 +2623,8 @@ def _link(
         route,
         whose=whose,
         fights_theirs=fights_theirs,
+        over_power=_bites(tag, node) and _over_its_power(node),
+        one_each=whose == "either" and _of_different_players(root),
         reach=reach,
         role=role,
         delivery=delivery,
@@ -2830,6 +2863,79 @@ def _bites(tag: str, node: object) -> bool:
         tag == "DealDamage"
         and getattr(node, "damage_source", None) == "Target"
         and tag_of(getattr(node, "target", None)) != "ParentTarget"
+    )
+
+
+def _asks_colourless(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether an ability's cost asks {C} ("{2}{C}: Exile enchanted creature" — Utter
+    Insignificance) of a card that makes none itself, a token of its own included
+    (Spawn-Gang Commander's Eldrazi Spawn)."""
+    asked = any(
+        tag_of(leaf) == "Mana"
+        and _COLOURLESS in list_field(getattr(leaf, "cost", None), "shards")
+        for cnode in unit.costs
+        for leaf in iter_cost_leaves(cnode.node)
+    )
+    return asked and not any(
+        tag_of(node) == "Mana"
+        and tag_of(getattr(node, "produced", None)) == _COLOURLESS
+        for other in tree.units
+        for node in iter_typed_nodes(other.node)
+    )
+
+
+#: Colourless mana, as phase names it in a cost and in what an ability makes.
+_COLOURLESS = "Colorless"
+
+
+def _over_its_power(node: object) -> bool:
+    """Whether a bite deals more than the creature's power: phase's ``Multiply`` of it,
+    or of "that much" (the unkicked clause's own damage), by more than 1."""
+    amount = getattr(node, "amount", None)
+    return tag_of(amount) == "Multiply" and int(getattr(amount, "factor", 0) or 0) > 1
+
+
+def _of_different_players(root: object) -> bool:
+    """Whether an ability takes exactly two targets controlled by different players
+    (phase's ``DifferentObjectControllers`` over a ``multi_target`` of two)."""
+    multi = getattr(root, "multi_target", None)
+    most = getattr(getattr(multi, "max", None), "value", None)
+    return (getattr(multi, "min", None), most) == (_BOTH, _BOTH) and any(
+        tag_of(rule) == "DifferentObjectControllers"
+        or rule == "DifferentObjectControllers"
+        for rule in list_field(root, "target_constraints")
+    )
+
+
+#: The two targets of "two target creatures controlled by different players".
+_BOTH = 2
+
+
+def _met_by_yours(
+    unit: AbilityUnit | None, node: TypedMirrorNode, target: object
+) -> bool:
+    """Whether what a trigger acts on is the creature its own event met: the one the
+    card (or a creature of yours) dealt damage to ("Whenever this creature deals damage
+    to a Goblin or Orc, destroy that creature" — East-Mark Cavalier), or the one
+    blocking it or blocked by it, which phase types as the pump's ``Any`` ("the blocking
+    creature gets -1/-1" — Order of the Alabaster Host). In combat another player
+    controls it (CR 509.1a, 510.1c, 510.1d); out of combat it is yours only where you
+    aim the damage there, so it is no loss."""
+    if unit is None or unit.origin != "trigger":
+        return False
+    trig = unit.node
+    if unit.trigger_event == "deals_damage":
+        source = getattr(trig, "valid_source", None)
+        return tag_of(target) == "EventTarget" and (
+            tag_of(source) == "SelfRef" or filter_controller(source, unit) == "You"
+        )
+    if unit.trigger_event not in ("blocks", "becomes_blocked"):
+        return False
+    return (
+        tag_of(node) == "Pump"
+        and tag_of(target) == "Any"
+        and tag_of(getattr(trig, "valid_card", None)) == "SelfRef"
+        and tag_of(getattr(trig, "valid_target", None)) == "Typed"
     )
 
 
@@ -3529,7 +3635,7 @@ def _made_by(
                 kind for kind in list_field(node, "types") if kind in PERMANENT_TYPES
             )
             return _Made(types, "Creature" in types, tokens=True)
-        copied = _copied(tree, node, holder, unit)
+        copied = copied_object(tree, node, holder, unit)
         named = _named_types(tree, node, copied, None)
         added = tuple(
             kind
@@ -3568,7 +3674,15 @@ def _made_by(
     return None
 
 
-def _copied(
+def given_up(tree: ConceptTree, node: object) -> bool:
+    """A sacrifice that is the price of what follows (``terms.paid_on_resolution``)."""
+    if tag_of(node) != "Sacrifice":
+        return False
+    at = terms.site(tree, node)
+    return at is not None and terms.paid_on_resolution(at)
+
+
+def copied_object(
     tree: ConceptTree,
     node: TypedMirrorNode,
     holder: object = _THE_CARD,
@@ -3629,7 +3743,7 @@ def makes_creature_tokens(
         for mod in mods
     ):
         return True
-    copied = _copied(tree, node, unit=unit)
+    copied = copied_object(tree, node, unit=unit)
     if tag_of(copied) == "SelfRef":
         return tree.is_type("Creature")
     return tag_of(copied) in _FILTERS and all(
@@ -4129,7 +4243,12 @@ def _counter_damage_links(
     tag = tag_of(node) or ""
     if EFFECT_ROUTES.get(tag, ("", ""))[0] != "damage":
         return
-    target = _the_permanent_or_player(unit, node, getattr(node, "target", None))
+    target = getattr(node, "target", None)
+    if unit is not None and tag_of(target) in _IT:
+        # "Choose target creature or planeswalker ... deals that much damage to that
+        # permanent" (Galvanic Discharge): what the "it" names, as :func:`_link` reads
+        target = named_object(unit, node) or target
+    target = _the_permanent_or_player(unit, node, target)
     by_tag = _DAMAGE_TARGET_TAGS.get(tag_of(target) or "", ())
     reach = "all" if acts_on_a_group(node, unit) else EFFECT_ROUTES[tag][1]
     # the ability is the one handed out where there is one (``root``)
@@ -4976,7 +5095,18 @@ def _retype_link(
     *,
     share: terms.Share | None = None,
 ) -> DeathLink:
-    """The one creature such an Aura takes off the board (:data:`RETYPE`)."""
+    """The one creature such an Aura takes off the board (:data:`RETYPE`), or another
+    kind its enchant ability names ("Enchant creature, land, or planeswalker" —
+    Imprisoned in the Moon) that is not what it becomes: a planeswalker that is a land
+    with no abilities is one no more (CR 205.1a), a land stays a land."""
+    made = {
+        kind
+        for mod in list_field(sdef, "modifications")
+        if tag_of(mod) == "SetCardTypes"
+        for kind in list_field(mod, "core_types")
+    }
+    named = tuple(tree.card_enchant_core_types or ())
+    others = tuple(kind for kind in named if kind not in {"Creature", *made})
     return _death_link(
         tree,
         RETYPE,
@@ -4986,6 +5116,7 @@ def _retype_link(
         delivery="static",
         repeatable=False,
         verb="SetCardTypes",
+        types=("Permanent",) if "Permanent" in others else ("Creature", *others),
         to="",
         creature=True,
         targeted=True,
@@ -5215,6 +5346,14 @@ def _granted_links(
     again = (
         _granted_repeats(kind, trigger, holder) if repeatable is None else repeatable
     )
+    if any(
+        tag_of(leaf) == "Sacrifice"
+        and tag_of(getattr(leaf, "target", None)) == "GrantingObject"
+        for leaf in iter_cost_leaves(getattr(definition, "cost", None))
+    ):
+        # "Equipped creature has '{W}, {T}, Sacrifice Citizen's Crowbar: ...'": the card
+        # that hands the ability out goes with its first use
+        again = False
     how = f"granted:{kind.lower()}"
     mana = (
         ability_mana(getattr(definition, "cost", None)) if kind == "Activated" else None
@@ -8053,9 +8192,10 @@ def death_links(
                             )
                         )
                 node_links.extend(extras)
-                if leaves and not again:
+                if leaves:
                     node_links.extend(
-                        _counter_damage_links(
+                        struck
+                        for struck in _counter_damage_links(
                             tree,
                             node,
                             role,
@@ -8065,6 +8205,7 @@ def death_links(
                             mana=mana,
                             share=share,
                         )
+                        if not (again and _restates(struck, [*links, *unit_links]))
                     )
                 if role == "effect" and tag_of(node) in _CONFERRING:
                     node_links.extend(
@@ -8134,6 +8275,11 @@ def death_links(
                 replace(link, **paid._asdict())
                 if "activated" in (link.delivery, link.via)
                 else link
+                for link in unit_links
+            ]
+        if delivery == "activated" and _asks_colourless(tree, unit):
+            unit_links = [
+                replace(link, colourless=True) if link.delivery == delivery else link
                 for link in unit_links
             ]
         if delivery == "activated":

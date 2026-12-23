@@ -1152,7 +1152,7 @@ def _rides_on_cycling(link: DrawLink, card: dict) -> bool:
     )
 
 
-def _cycled_share(card: dict, note: Note) -> float:
+def cycled_share(card: dict, note: Note = None) -> float:
     """A cycling card's cycled share (``cycled``): the one pooled figure for a
     nonland card, plain cycling (CR 702.29a) and typecycling (CR 702.29e)
     alike, measured at {2} and carried to every other cost; a land with
@@ -1196,7 +1196,7 @@ def link_draws(
         ):
             _note(note, "the smaller outcome")
     if _rides_on_cycling(link, card):
-        share = _cycled_share(card, note)
+        share = cycled_share(card, note)
         if link.cycling:
             return Cards(gained=share)
         return link_cards(link, deck=deck, note=note).times(

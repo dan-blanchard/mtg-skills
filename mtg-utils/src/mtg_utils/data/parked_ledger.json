@@ -321,6 +321,14 @@
    "side": "drawback",
    "measure": "events",
    "condition": true
+  },
+  {
+   "card": "Suppression Ray",
+   "name": "unparsed_verb_arguments",
+   "clause": "choose creatures tapped this way",
+   "what": "which of the tapped creatures get the stun counters",
+   "kind": "N21",
+   "carrier": "the taps number's rider (ONE of them, at the condition value)"
   }
  ]
 }

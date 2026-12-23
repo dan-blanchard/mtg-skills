@@ -224,8 +224,8 @@ def test_a_narrowed_counterspell_is_unsized_with_its_word():
 def test_an_ability_no_number_sizes_is_listed():
     """Glen Elendra Archmage: persist's return is read by the quick pass (a card
     returning itself, row Q4.2, its body row AB.1, status quick pass, no word); its
-    counter, held in play, by row S2.2: covered. Fugitive Droid's counter, on a spell
-    aimed at yours, is unsized: the one ability no number sizes, partly read."""
+    counter, held in play, by row S2.2: covered. Kheru Spellsnatcher's, as it
+    is turned face up, is unsized: the one ability no number sizes, partly read."""
     r = _read("Glen Elendra Archmage")
     got = _family(r, "arrivals")
     assert got.left == ()
@@ -234,9 +234,9 @@ def test_an_ability_no_number_sizes_is_listed():
         ("yours, the arrivals' presence", "quick pass"),
     ]
     assert (r.coverage, r.not_read) == ("covered", ())
-    droid = _read("Fugitive Droid")
-    assert droid.coverage == "partly"
-    assert ["used after its permanent" in n.why for n in droid.not_read] == [True]
+    snatcher = _read("Kheru Spellsnatcher")
+    assert snatcher.coverage == "partly"
+    assert ["used after its permanent" in n.why for n in snatcher.not_read] == [True]
 
 
 # invariant: an unsized boost shows no figure

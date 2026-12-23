@@ -1210,7 +1210,10 @@ def taken_from_you(card: dict) -> Callable[[DeathLink], bool]:
         if link.whose == "theirs":
             return False
         if link.whose == "either":
-            return not _picked(link, auras=auras, shots=shots)
+            # two targets of different players ("Choose two target creatures controlled
+            # by different players") take one of yours with theirs; with several
+            # opponents both may be theirs (the part's name alone: HIGH there)
+            return link.one_each or not _picked(link, auras=auras, shots=shots)
         return not _need_not(link)
 
     return taken

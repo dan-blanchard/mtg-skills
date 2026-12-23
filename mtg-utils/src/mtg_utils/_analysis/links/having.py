@@ -47,7 +47,7 @@ CREATURE = "Creature"
 #: How a kind's tokens are joined (``boost_inputs.json``'s ``names``).
 AND = " & "
 _SUBTYPE = "Subtype:"
-_TOKEN = "Token"
+TOKEN = "Token"
 _LEGENDARY = "HasSupertype:Legendary"
 #: The noncreature kinds both files hold.
 PERMANENTS = frozenset(
@@ -360,7 +360,7 @@ def group_share(kind: str, pooled: float, turn: int, board: Board) -> float:
     if not _names_a_type(kind):
         return pooled
     if not _counts(board):
-        if _TOKEN in kind.split(AND):
+        if TOKEN in kind.split(AND):
             return pooled  # that file reads the cards played, no tokens
         return kinds_played()[board.name]["share"].get(kind, pooled)
     here = kinds_beside()["share"].get(kind)

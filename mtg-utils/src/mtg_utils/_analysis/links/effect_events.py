@@ -49,7 +49,12 @@ from mtg_utils._analysis.links.boosts import (
     in_delayed_trigger,
 )
 from mtg_utils._analysis.links.choices import Option, option_of
-from mtg_utils._analysis.links.deaths import _narrowing, ability_key, ability_mana
+from mtg_utils._analysis.links.deaths import (
+    _narrowing,
+    ability_key,
+    ability_mana,
+    given_up,
+)
 from mtg_utils._analysis.links.draws import repeated_amount
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
@@ -891,6 +896,11 @@ def _unit_links(
         for c in unit.effects
         if not (_wrapper(c.node) or _own_only(unit, c.node) or _step(unit, c.node))
     ]
+    # a permanent of yours given up for the rest as it resolves ("you may sacrifice an
+    # artifact. If you do, copy that spell"): a price, its own leave link's
+    given = [node for node in nodes if given_up(tree, node)]
+    if len(given) < len(nodes):
+        nodes = [node for node in nodes if node not in given]
     # an Aura's or Equipment's "tap it" is its creature's, typed as the card's own
     # (Ray of Frost): whom it taps is unread
     unread = {
@@ -949,7 +959,7 @@ def _unit_links(
                 how_many=how_many,
                 waits=name == "CopySpell" and in_delayed_trigger(unit, node),
                 picky=_picky(unit, node, name),
-                pays=any(tag_of(c.node) == PAID for c in unit.effects),
+                pays=bool(given) or any(tag_of(c.node) == PAID for c in unit.effects),
                 asked=sum(
                     ability_mana(getattr(c.node, "cost", None))
                     for c in unit.effects

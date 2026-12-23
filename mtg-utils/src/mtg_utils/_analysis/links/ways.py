@@ -601,6 +601,20 @@ def paid_shares(card: dict, board: Board) -> tuple[float, ...]:
     return _paid(card, extra, board)
 
 
+def colourless_share(mana: int, board: Board) -> float:
+    """How often a cost that asks {C} (CR 107.4c) can be paid of an ability on a card in
+    its colours' decks: limited's {C} kickers' own count (G617: the casts that were
+    kicked, by turn), pooled over the casts from the turn the ability's own ``mana`` is
+    there (carried from a kicker to an ability; LOW: a kicker asks its mana beside the
+    card's). 1 on a board nobody has counted (HIGH)."""
+    if not measured(board):
+        return 1.0
+    cell = table()["colourless_kicker"]
+    counted = list(zip(cell["by_turn"], cell["turn_casts"], strict=True))[mana:]
+    casts = sum(many for _share, many in counted)
+    return sum(share * many for share, many in counted) / casts if casts else 1.0
+
+
 def _paid(card: dict, extra: Extra, board: Board) -> tuple[float, ...]:
     """By own turn, the share of the casts of ``card`` that pay ``extra``."""
     value = float(card.get("cmc") or 0)

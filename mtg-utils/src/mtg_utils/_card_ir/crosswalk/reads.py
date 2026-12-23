@@ -10147,7 +10147,13 @@ def is_self_cast_trigger(unit: AbilityUnit) -> bool:
 #: rules let happen to one object once (:func:`triggers_once_an_object`):
 #: it is turned face up, cycled, discarded, or the creature it haunts dies.
 _ONCE_AN_OBJECT_EVENTS: frozenset[str] = frozenset(
-    {"turnfaceup", "cycled", "discarded", "hauntedcreaturedies"}
+    {
+        "turnfaceup",
+        "cycled",
+        "discarded",
+        "hauntedcreaturedies",
+        "classlevelgained",
+    }
 )
 
 
@@ -10163,7 +10169,8 @@ def triggers_once_an_object(unit: AbilityUnit, *, own_moves: bool = False) -> bo
     unlock cost of a locked half; 709.5d: the cast half unlocks as it
     enters); its cycling (CR 702.29a: "Discard this card"); its discard (CR
     701.9a: moved from its owner's hand to their graveyard); the creature it
-    haunts dying (CR 702.55b: the object its haunt ability targeted). Only
+    haunts dying (CR 702.55b: the object its haunt ability targeted); a Class
+    becoming a level (CR 717.2a: level N only from level N-1, never back). Only
     another card's effect makes such an event happen to it again (a card
     turned face down again, a door locked again, CR 709.5g; a card back in a
     hand is a new object, CR 400.7), as a blink makes its enters trigger go

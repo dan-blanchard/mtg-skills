@@ -544,6 +544,8 @@ def _filed(key: str) -> tuple[str, str]:
 #: (:func:`_only_the_move`), is N; beside other links they are no reason of a Z.
 TURNS_TO_ITS_OTHER_FACE = "not counted: the card turning to its other face"
 ITS_OWN_END = "not counted: the card's own end"
+#: The word of a permanent of yours given up: no number counts it beside what it buys.
+YOURS_GIVEN_UP = "not counted: a permanent of yours given up"
 #: The leave family's words (``families._leave_left``) for the cleanup of the card's
 #: own tokens (``tokens_only``: the token count's) and for a link that takes only the
 #: opponents' on the yours side: zero answers (:data:`ZERO_ANSWERS`).
@@ -1146,6 +1148,15 @@ def _a_class(
         fams = ",".join(sorted({lk["family"] for lk in excused}))
         cls, sub = _filed(key)
         return cls, sub, fams, 0.0, ""
+    if (
+        effects
+        and all(lk["why"] == YOURS_GIVEN_UP for lk in reading)
+        and not set(effects) <= {lk["verb"] for lk in reading} | MOVE_WRAPPERS
+    ):
+        # what is given up is read, what it is given up for is not ("you may sacrifice
+        # an artifact. If you do, copy that spell" — Mica, Reader of Ruins): the unit
+        # is its unread effect's, as a cost's is
+        return None
     numbered = (
         [lk for lk in reading if lk["state"] != "no number"]
         if rules.numbers

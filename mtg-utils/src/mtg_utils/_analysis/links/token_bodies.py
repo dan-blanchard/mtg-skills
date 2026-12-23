@@ -22,8 +22,11 @@ from mtg_utils._analysis.links.creature_body import CreatureBody, body_of
 from mtg_utils._analysis.links.deaths import (
     ability_key,
     card_leave_links,
+    copied_object,
     instructions,
+    makes_creature_tokens,
 )
+from mtg_utils._card_ir.crosswalk.boosts import named_object
 from mtg_utils._card_ir.crosswalk.core import (
     AbilityUnit,
     ConceptTree,
@@ -31,10 +34,13 @@ from mtg_utils._card_ir.crosswalk.core import (
     walk_effect_chain,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
+    filter_inzone_zones,
+    filter_predicates,
     fixed_count,
     has_fixed_count,
     list_field,
     node_duration,
+    or_arms,
     tag_of,
 )
 from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
@@ -94,6 +100,19 @@ class TokenBodyLink(bl.BodyLink):
     #: It enters tapped and not attacking: no block on the opponent's next turn (CR
     #: 509.1a), as a card that enters tapped (row B5.2).
     tapped: bool = False
+    #: What must be there to copy: a token of yours the card does not make itself
+    #: (:data:`A_TOKEN`) or makes (:data:`OWN_TOKEN`), a card in your graveyard
+    #: (:data:`A_CARD`); ``""``: a creature on the battlefield, or the card.
+    needs: str = ""
+    #: The next sentence gives a copy of the card the +1/+1 counters the card has ("Put
+    #: a +1/+1 counter on that token for each +1/+1 counter on this creature"): the copy
+    #: is the card as it stands, which every reading takes with none (LOW).
+    own_counters: bool = False
+
+
+#: The kinds of :attr:`TokenBodyLink.needs`.
+A_TOKEN, OWN_TOKEN, A_CARD = "a token", "a token of its own", "a card"
+_TOKENS_OF_YOURS = frozenset({A_TOKEN, OWN_TOKEN})
 
 
 def _given_for_good(unit: AbilityUnit) -> tuple[str, ...]:
@@ -167,12 +186,80 @@ def token_face(
     )
 
 
+def _of_itself(unit: AbilityUnit, node: TypedMirrorNode) -> bool:
+    """Whether a copy is of the card, named by an "it" of the card's own attack
+    ("Whenever this creature attacks, create a ... token that's a copy of it"), with no
+    object named before."""
+    return (
+        tag_of(getattr(node, "target", None)) == "ParentTarget"
+        and unit.trigger_event == "attacks"
+        and tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
+        and named_object(unit, node) is None
+    )
+
+
+def _with_its_counters(unit: AbilityUnit) -> bool:
+    return any(
+        tag_of(cnode.node) == "PutCounter"
+        and tag_of(getattr(cnode.node, "target", None)) == "LastCreated"
+        and tag_of(qty := getattr(getattr(cnode.node, "count", None), "qty", None))
+        == "CountersOn"
+        and tag_of(getattr(qty, "scope", None)) == "Source"
+        for cnode in unit.effects
+    )
+
+
+def _arms(tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode) -> list[object]:
+    """What a copy names, its ``Or``'s arms apart (``deaths.copied_object``); of "the
+    exiled card" of another ability of the card, what that ability exiled."""
+    copied = copied_object(tree, node, unit=unit)
+    if tag_of(copied) == "TrackedSet":
+        copied = next(
+            (
+                getattr(cnode.node, "target", None)
+                for other in tree.units
+                if other is not unit
+                for cnode in other.effects
+                if tag_of(cnode.node) == "ChangeZone"
+                and getattr(cnode.node, "destination", None) == "Exile"
+            ),
+            copied,
+        )
+    return list(or_arms(copied))
+
+
+def _needs(tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode) -> str:
+    """What must be there to copy that no count of the copies asks
+    (:attr:`TokenBodyLink.needs`)."""
+    arms = _arms(tree, unit, node)
+    if any("Graveyard" in filter_inzone_zones(arm) for arm in arms):
+        # a copy the count reads keeps the count's own terms
+        return "" if makes_creature_tokens(tree, unit, node) else A_CARD
+    if not any(
+        "Token" in filter_predicates(arm) and not list_field(arm, "type_filters")
+        for arm in arms
+    ):
+        return ""
+    # a card that makes its own (Three Blind Mice's first chapter) brings it
+    brought = any(
+        tag_of(made) == "Token"
+        for other in tree.units
+        for made in bl.token_makers(tree, other)
+    )
+    return OWN_TOKEN if brought else A_TOKEN
+
+
 def _copied_body(
-    card: dict, tree: ConceptTree, node: TypedMirrorNode
+    card: dict, tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode
 ) -> tuple[str, CreatureBody]:
     """A copy's body: the size its "except" sets (CR 707.9b), else the card's own
     where it copies itself, else an average creature's."""
-    itself = tag_of(getattr(node, "target", None)) == "SelfRef"
+    itself = tag_of(getattr(node, "target", None)) == "SelfRef" or _of_itself(
+        unit, node
+    )
+    if _needs(tree, unit, node) in _TOKENS_OF_YOURS:
+        # "a copy of target token you control": what a text that gives no size makes
+        return PRINTED, CreatureBody(creature=True, power=1, toughness=1)
     body = body_of(card, tree) if itself else CreatureBody()
     sets = {
         _SETS[str(tag_of(mod))]: getattr(mod, "value", None)
@@ -259,23 +346,28 @@ def _token_nodes(tree: ConceptTree, unit: AbilityUnit) -> tuple[TypedMirrorNode,
         if any(node is one for one in counted)
         or (
             tag_of(node) == _COPY
-            and tag_of(getattr(node, "owner", None)) in (None, "Controller")
-            and _may_be_a_creature(node)
+            # "target player creates a token" (Echocasting Symposium): you
+            and tag_of(getattr(node, "owner", None)) in (None, "Controller", "Player")
+            and _may_be_a_creature(tree, unit, node)
         )
     )
 
 
-def _may_be_a_creature(node: TypedMirrorNode) -> bool:
+def _may_be_a_creature(
+    tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode
+) -> bool:
     if any(
         tag_of(mod) == "SetCardTypes"
         for mod in list_field(node, "additional_modifications")
     ):
         return False
-    copied = getattr(node, "target", None)
-    arms = list_field(copied, "filters") or (copied,)
+    if _of_itself(unit, node):
+        return tree.is_type("Creature")
+    if _needs(tree, unit, node) in _TOKENS_OF_YOURS:
+        return True
     return any(
         {"Creature", "Permanent"} & {str(t) for t in list_field(arm, "type_filters")}
-        for arm in arms
+        for arm in _arms(tree, unit, node)
     )
 
 
@@ -292,7 +384,7 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
         unit = f"{tree.name}|{index}"
         boosts: tuple[BoostLink, ...] = ()
         if tag_of(node) == _COPY:
-            source, body = _copied_body(card, tree, node)
+            source, body = _copied_body(card, tree, tree.units[index], node)
         else:
             face = token_face(tree, node, _given_for_good(tree.units[index]))
             source, body = PRINTED, body_of({}, face)
@@ -318,6 +410,10 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
                 size_times=times,
                 laid=laid,
                 raised=body.toughness == 0 and _raised(tree, node),
+                own_counters=source == ITSELF and _with_its_counters(tree.units[index]),
+                needs=_needs(tree, tree.units[index], node)
+                if tag_of(node) == _COPY
+                else "",
                 one_turn=ability_key(tree, index, tree.units[index]) in cleaned,
                 tapped=getattr(node, "tapped", False) is True
                 and getattr(node, "enters_attacking", False) is not True,

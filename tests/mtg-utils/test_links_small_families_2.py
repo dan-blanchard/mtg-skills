@@ -75,7 +75,7 @@ def test_a_counter_held_in_play_stops_and_costs_as_often(board, hand):
 
 
 @pytest.mark.parametrize(
-    ("name", "word"), [("Fugitive Droid", "LATER"), ("Ouphe Vandals", "ABILITIES")]
+    ("name", "word"), [("Unyaro Griffin", "LATER"), ("Ouphe Vandals", "ABILITIES")]
 )
 def test_a_counter_no_stop_is_counted_for_gives_nothing_up(name, word):
     card = testkit.test_card(name)

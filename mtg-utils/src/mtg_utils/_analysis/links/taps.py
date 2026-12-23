@@ -158,6 +158,21 @@ class Rider(NamedTuple):
     #: (``boosts._unit_asks``).
     conditional: bool = False
     asks: tuple[str, int, bool] | None = None
+    #: It is on a chosen few of the group its ability taps, as many as a payment nobody
+    #: counts buys ("pay any amount of {E}. If you do, choose up to that many creatures
+    #: tapped this way" — Suppression Ray): ONE, at the condition value.
+    some: bool = False
+
+
+def _of_a_paid_few(unit: AbilityUnit) -> bool:
+    """Whether an optional payment of any amount sets how many of the tapped are chosen
+    (phase's ``multi_target`` of the event's own amount)."""
+    return any(
+        tag_of(getattr(getattr(multi, "max", None), "qty", None))
+        == "EventContextAmount"
+        for node in iter_typed_nodes(unit.node)
+        if (multi := getattr(node, "multi_target", None)) is not None
+    )
 
 
 #: :attr:`Rider.key` of an X the spell pays for.
@@ -444,7 +459,8 @@ def _riders(
             asked = _condition(unit, node)
             own = bool(asked) and asked != shared
             reads = _unit_asks(unit, node) if own else None
-            out.append(Rider(*_how_far(node), own, reads))
+            some = _of_a_paid_few(unit)
+            out.append(Rider(*_how_far(node), own or some, reads, some))
     return tuple(out), "+".join(dict.fromkeys(by)), unread
 
 
