@@ -1121,7 +1121,9 @@ def _rider_part(
         return None
     row = qp.row(tr.RIDER_ID)
     share = 1 if there is not None else qp.factor(row)
-    part = replace(held, value=max(value, 0) * share, life=max(life, 0) * share, asked=0)
+    part = replace(
+        held, value=max(value, 0) * share, life=max(life, 0) * share, asked=0
+    )
     return qp.marked(replace(part, marks=(*part.marks, tr.RIDER_MARK)), row)
 
 
@@ -1740,11 +1742,7 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
     parts = tuple(link_ability_boost(lk, card, board) for lk in links)
     once: dict[str, tuple[bi.Part, BoostLink]] = {}
     for p, lk in zip(parts, links, strict=True):
-        if (
-            (p.value or p.life)
-            and lk.unit not in once
-            and tr.RIDER_MARK not in p.marks
-        ):
+        if (p.value or p.life) and lk.unit not in once and tr.RIDER_MARK not in p.marks:
             once[lk.unit] = (p, lk)
     for p in parts:
         if tr.RIDER_MARK in p.marks and p.unit in once:

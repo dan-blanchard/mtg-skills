@@ -48,7 +48,12 @@ from mtg_utils._analysis.links.effect_events import (
     plain_use,
     table,
 )
-from mtg_utils._analysis.links.impact import printed_value, rated_by_its_stay, stays_as, sum_by_ability
+from mtg_utils._analysis.links.impact import (
+    printed_value,
+    rated_by_its_stay,
+    stays_as,
+    sum_by_ability,
+)
 from mtg_utils._analysis.links.life_impact import as_it_ends, reading, uses
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._analysis.links.outcomes import arm_chance, arm_value, taken

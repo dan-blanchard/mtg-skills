@@ -533,9 +533,7 @@ def _haste_only(link: BoostLink) -> bool:
     return folded_keywords(link) == {"haste"} and not (link.power or link.toughness)
 
 
-def _rider_share(
-    link: BoostLink, card: dict, board: Board, unread: float
-) -> float:
+def _rider_share(link: BoostLink, card: dict, board: Board, unread: float) -> float:
     """How often the condition of a second effect holds: the counted chance on the
     turns the card is cast (``boost_impact.rider_holds``), else ``unread``."""
     there = bi.rider_holds(link, card, board)

@@ -6822,7 +6822,7 @@ def best_by_ability[V](
     return zero if found is None else found
 
 
-def rated_by_its_stay(link: Any) -> Any:
+def rated_by_its_stay[P](link: P) -> P:
     """A link of a trigger on the card's own leaving with no word that the board has no
     rate for the event: each number that reads its own stay for it
     (``life_impact.as_it_ends``) counts it, so it is added to the card's other
@@ -6830,7 +6830,7 @@ def rated_by_its_stay(link: Any) -> Any:
     if not getattr(link, "own_death", False):
         return link
     words = tuple(w for w in getattr(link, "unpriced", ()) if w != "the event leaves")
-    return replace(link, unpriced=words)
+    return replace(link, unpriced=words)  # ty: ignore[invalid-argument-type]
 
 
 def beside_its_end(link: object) -> bool:

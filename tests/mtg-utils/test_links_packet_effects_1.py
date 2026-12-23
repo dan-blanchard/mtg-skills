@@ -1,69 +1,125 @@
-"""A second one-turn effect under a condition, beside a first one with none (row R2B.G2)."""
+"""Packet effects-1: a second one-turn effect under a condition beside a first one with
+none (row R2B.G2), a card in a graveyard cast once more, a copy of a noncreature
+permanent, a card that comes back as no creature, the stun counter only the casts that
+pay put on, and a card's own leaving added to its entering."""
 
 from __future__ import annotations
 
 import pytest
 
-from mtg_utils._analysis.links import trick_impact as tr
+from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links.answers import typed
 from mtg_utils._analysis.links.impact import LIMITED
+from mtg_utils._analysis.links.learned import learned_lines
+from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
+#: The classes of a line somebody reads: priced, learned, counted elsewhere, a zero.
+READ = {"A", "W", "N", "G"}
+
+
+def _figure(name: str, family: str, part: str) -> float:
+    fam = next(f for f in fm.FAMILIES if f.name == family)
+    got = fm.read_by_face(fam, test_card(name), LIMITED, None)
+    return next((g.value for g in got if part in g.part), 0.0)
+
+
+# the hand figure a tenth either way; each from the pinned rows of figures.md
 @pytest.mark.parametrize(
-    "name",
+    ("name", "family", "part", "low", "high"),
     [
-        "Yip Yip!",
-        "Revelation of Power",
-        "Might of the Meek",
-        "Faerie Fencing",
-        "Venom Connoisseur",
-        "Hazardroot Herbalist",
-        "Gimli's Fury",
-        "Strider, Ranger of the North",
-        "Full Bore",
-        "Rush the Room",
-        "Expressive Firedancer",
-        "Price of Loyalty",
-        "Turn Inside Out",
-        "Felonious Rage",
-        "Grim Javelineer",
-        "Burn Away",
-        "Desperate Measures",
-        "Fatal Fissure",
-        "Searing Blood",
-        "Wumpus Aberration",
-        "Ghostfire Blade",
-        "Bewitching Leechcraft",
-        "Axebane Ferox",
-        "Weftwalking",
-        "Sewer-veillance Cam",
-        "Unable to Scream",
-        "Crimestopper Sprite",
-        "Stall for Time",
-        "Town Greeter",
-        "Spelunking",
-        "Rubble Rouser",
-        "Political Triumph",
-        "Claim the Kingdom",
-        "Robot Domination",
-        "Doom Reigns Supreme",
-        "Slickshot Lockpicker",
-        "Cursecloth Wrappings",
-        "Songcrafter Mage",
-        "Flashback",
-        "Snapcaster Mage",
-        "Enduring Curiosity",
-        "Tom, Bert, and William",
-        "Adagia, Windswept Bastion",
-        "Donatello, Gadget Master",
-        "Improvised Arsenal",
-        "Gruff Triplets",
-        "Invasion of Belenon // Belenon War Anthem",
-        "Invasion of Vryn // Overloaded Mage-Ring",
-        "Tendril of the Mycotyrant",
-        "Case of the Filched Falcon",
-        "Does Machines",
-        "Clash of the Eikons",
+        # trick rows: +2/+2 .352, with evasion .846, you have an Ally .69 of its casts
+        ("Yip Yip!", "boost", "damage", 0.62, 0.76),
+        # kept: .182, with evasion .231
+        ("Yip Yip!", "boost", "kept", 0.19, 0.24),
+        # "has a counter on it": counted nowhere, the condition value .7
+        ("Revelation of Power", "boost", "damage", 0.63, 0.77),
+        # +3/+2 .662, with evasion .846, a legendary creature .32
+        ("Gimli's Fury", "boost", "damage", 0.65, 0.79),
+        # +2/+0 .662 where a Treasure is there: .013 of the casts
+        ("Price of Loyalty", "boost", "damage", 0.007, 0.0105),
+        # +1/+1 .569, and double strike (1.7 a round, half a round) on .58 uses, five
+        # mana spent on .17 of them
+        ("Expressive Firedancer", "boost", "yours", 0.59, 0.72),
+        # enters .88 (cast, delivered); leaves .69 (its own {3}{U} sacrifice) with a
+        # creature to tap
+        ("Sewer-veillance Cam", "taps", "tapped", 1.32, 1.61),
+        ("Sewer-veillance Cam", "effect_events", "Untap", 1.41, 1.73),
+        # a three-mana creature enters .837, a card of the kind to cast again .7
+        ("Slickshot Lockpicker", "effect_events", "graveyard", 0.53, 0.64),
+        # a one-mana spell cast .781
+        ("Flashback", "effect_events", "graveyard", 0.49, 0.60),
     ],
 )
-def test_placeholder(name):
-    assert tr.tricks(test_card(name), LIMITED)
+def test_a_figure_is_the_hand_figure(name, family, part, low, high):
+    assert low <= _figure(name, family, part) <= high
+
+
+@pytest.mark.parametrize(
+    ("name", "unit"),
+    [
+        ("Yip Yip!", 0),
+        ("Price of Loyalty", 0),
+        ("Might of the Meek", 0),
+        ("Faerie Fencing", 0),
+        ("Hazardroot Herbalist", 0),
+        ("Strider, Ranger of the North", 0),
+        ("Full Bore", 0),
+        ("Rush the Room", 0),
+        ("Crimestopper Sprite", 1),
+        ("Stall for Time", 0),
+        ("Unable to Scream", 1),
+        ("Ghostfire Blade", 1),
+        ("Adagia, Windswept Bastion", 1),
+        ("Donatello, Gadget Master", 0),
+        ("Tom, Bert, and William", 1),
+        ("Cursecloth Wrappings", 0),
+    ],
+)
+def test_the_line_is_read(name, unit):
+    lines = ac.classify(fm.card_row(test_card(name), LIMITED))
+    mine = next(a for a in lines if a.unit == unit)
+    assert mine.cls in READ
+    assert not mine.silent
+
+
+@pytest.mark.parametrize(
+    ("name", "unit"),
+    [
+        # "the second time this ability has resolved this turn": far below .7, uncounted
+        ("Venom Connoisseur", 0),
+        # two copies of ITSELF, a creature: bodies, no copy of a noncreature permanent
+        ("Gruff Triplets", 0),
+    ],
+)
+# invariant: a near miss stays open
+def test_a_near_miss_stays_open(name, unit):
+    lines = ac.classify(fm.card_row(test_card(name), LIMITED))
+    assert next(a for a in lines if a.unit == unit).cls not in READ
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "side", "low", "high"),
+    [
+        # a creature card that dies and comes back: one a card, at the one condition value
+        ("Enduring Curiosity", "back-no-creature", "benefit", 0.63, 0.77),
+        # a four-mana creature cast .789, {C} not spent: the condition value
+        ("Wumpus Aberration", "theirs-put-into-play", "drawback", 0.50, 0.61),
+    ],
+)
+def test_a_learned_line_has_its_amount(name, kind, side, low, high):
+    got = [
+        line for line in learned_lines(test_card(name), LIMITED) if line.kind == kind
+    ]
+    assert [line.side for line in got] == [side]
+    assert low <= got[0].amount <= high
+
+
+def test_a_keyword_for_a_creature_is_no_graveyard_cast():
+    names = {
+        name: typed(trees_for(test_card(name))[0].units[at])
+        for name, at in (("Songcrafter Mage", 0), ("Yip Yip!", 0))
+    }
+    assert "GenericEffect/AddKeyword/graveyard" in names["Songcrafter Mage"]
+    assert "GenericEffect/AddKeyword/graveyard" not in names["Yip Yip!"]

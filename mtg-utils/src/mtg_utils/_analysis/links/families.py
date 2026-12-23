@@ -3253,15 +3253,17 @@ def link_rows(
 
 
 def _second_effect(link: object, card: dict) -> bool:
-    """Whether ``link`` reads a second one-turn effect under a condition of its own, beside
-    one with none: a pump's or a keyword's by the boost family, a shrink's by the removal
-    family, whose number it is."""
+    """Whether ``link`` reads a second one-turn effect under a condition of its own,
+    beside one with none: a pump's or a keyword's by the boost family, a shrink's by the
+    removal family, whose number it is."""
     if isinstance(link, BoostLink):
         if (link.power or 0) < 0 or (link.toughness or 0) < 0:
             return False
         return tr.one_turn(link) and tr.rider(link, card)
     return (
-        isinstance(link, DeathLink) and link.verb in ("Pump", "PumpAll") and link.conditional
+        isinstance(link, DeathLink)
+        and link.verb in ("Pump", "PumpAll")
+        and link.conditional
     )
 
 

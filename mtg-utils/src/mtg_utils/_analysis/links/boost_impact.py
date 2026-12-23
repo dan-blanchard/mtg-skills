@@ -134,7 +134,6 @@ from mtg_utils._analysis.links.boosts import (
     ATTACHED,
     BY_A_CARD,
     CAST_THIS_TURN,
-    SPENT_ON_IT,
     COUNTER,
     KICKED,
     MAX_SPEED,
@@ -144,6 +143,7 @@ from mtg_utils._analysis.links.boosts import (
     PARKED_WORD,
     PROTECTION_WORD,
     SHRINK_WORD,
+    SPENT_ON_IT,
     STATIC,
     TURN,
     UNCOUNTED,
@@ -2229,9 +2229,9 @@ def holding(link: BoostLink, card: dict, board: Board) -> When | None:
         some, every = high["mean"], rates["all"]["mean"]
         return cast(
             "When",
-            lambda turn: some[at] / every[at]
-            if every[at := min(turn, len(every)) - 1]
-            else 0,
+            lambda turn: (
+                some[at] / every[at] if every[at := min(turn, len(every)) - 1] else 0
+            ),
         )
     if kind == having.GAINED or kind.startswith(having.ENTERS):
         # an attack, and haste, ask it on your own turn alone
@@ -2261,9 +2261,9 @@ def holding(link: BoostLink, card: dict, board: Board) -> When | None:
 
 
 def rider_holds(link: BoostLink, card: dict, board: Board) -> When | None:
-    """:func:`holding` for a second effect beside a first ("if that creature is an Ally,
-    it also gains flying"): a kind its TARGET must be is read as having one of it, as you
-    pick the target."""
+    """:func:`holding` for a second effect beside a first ("if that creature is an
+    Ally, it also gains flying"): a kind its TARGET must be is read as having one of it,
+    as you pick the target."""
     if link.asks and link.asks[0].startswith(having.TARGET):
         kind = link.asks[0].removeprefix(having.TARGET)
         if having.CREATURE not in kind.split(_AND):
