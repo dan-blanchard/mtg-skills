@@ -261,6 +261,8 @@ def link_word(link: ManaLink) -> str:
     own plain mana, the land drop, which reads 0 by the definition)."""
     if link.kind == TAPPED_ENTRY:
         return ""
+    if _each_time(link):
+        return ONE_SHOT
     if mi.is_early_land(link):
         # the land lead (slice M3): a symmetric play M4's, an X or open count, a
         # condition, and a kind the run has no cell for each keep a word
@@ -324,6 +326,14 @@ def link_word(link: ManaLink) -> str:
     ):
         return SWAP
     return ""
+
+
+def _each_time(link: ManaLink) -> bool:
+    """Whether a delayed trigger adds the mana each time its event comes this turn
+    ("until end of turn, whenever you tap a Mountain for mana, add an additional {R}":
+    Molten Tide, High Tide): no one shot and no source that stays, and what its spell
+    asks is not on the link, so no number reads it."""
+    return link.kind == "mana" and link.delivery == "delayed" and link.repeatable
 
 
 def net_word(link: ManaLink) -> str:
@@ -877,11 +887,10 @@ def _by_word(
     kinds, _abilities, no_row = spend(link)
     paid_by_a_land = word == PLAY_NO_CELL and link.land_source
     turned_up = word == LAND_EXTRA and link.delivery != "activated"
-    # a delayed trigger that goes off each time this turn is no one shot, and its
-    # spell's own mana is not on the link (Molten Tide)
-    again = link.delivery == "delayed" and link.repeatable
     uncounted = word == ONE_SHOT and (
-        link.counted or again or not link.delivery.startswith(("triggered", "delayed"))
+        link.counted
+        or _each_time(link)
+        or not link.delivery.startswith(("triggered", "delayed"))
     )
     if no_row or paid_by_a_land or turned_up or uncounted:
         return 0.0, word

@@ -106,6 +106,7 @@ def test_the_kinds_left_out_keep_the_word(name):
         # a spell's delayed "whenever you tap a Mountain, add" repeats (F1): a
         # delayed trigger is no once-trigger
         "Pyre Rhymer // Molten Tide",
+        "High Tide",
     ],
 )
 def test_a_counted_or_repeating_one_shot_keeps_the_word(name):

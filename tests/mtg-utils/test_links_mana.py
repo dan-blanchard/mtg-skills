@@ -173,9 +173,16 @@ def test_a_mana_ability_handed_to_your_permanents_is_yours():
     assert (link.delivery, link.whose, link.tap) == ("granted:activated", "yours", True)
 
 
-def test_a_delayed_trigger_adds_mana_once():
-    link = _one("High Tide")
-    assert (link.delivery, link.repeatable, link.whose) == ("delayed", False, "each")
+def test_a_delayed_trigger_repeats_only_on_an_event_of_the_turn():
+    """High Tide's goes off each time an Island is tapped this turn; Mana Drain's
+    waits for one step (CR 603.7b: once, unless it has a stated duration)."""
+    tide, drain = _one("High Tide"), _one("Mana Drain")
+    assert (tide.delivery, tide.repeatable, tide.whose) == ("delayed", True, "each")
+    assert (drain.delivery, drain.repeatable, drain.whose) == (
+        "delayed",
+        False,
+        "yours",
+    )
 
 
 def test_a_multiplier_names_no_amount():
