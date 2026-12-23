@@ -132,13 +132,13 @@ def test_what_no_record_holds_has_no_way(name: str) -> None:
 def test_an_overload_on_a_grant_is_read_as_each() -> None:
     """Mizzium Skin: the plain grant for {U}, the grant to each creature for one more.
     Each way reads ONE creature's grant (LOW), so overloading adds nothing."""
-    casts = ways.card_casts(_card("Mizzium Skin"))
+    skin, bail = _card("Mizzium Skin"), _card("Bail Out")
+    casts = ways.card_casts(skin)
     assert [(c.way, c.extra.mana) for c in casts] == [("each:0", 0), ("each:1", 1)]
-    for name, family, part, low, high in (
-        ("Mizzium Skin", "protection", "yours", 0.3, 0.55),
-        ("Bail Out", "enters", "yours, the arrivals' presence", 3.7, 6.1),
+    for card, family, part, low, high in (
+        (skin, "protection", "yours", 0.3, 0.55),
+        (bail, "enters", "yours, the arrivals' presence", 3.7, 6.1),
     ):
-        card = _card(name)
         first, over = ways.card_casts(card)
         plain, each = (
             sum(

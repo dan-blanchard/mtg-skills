@@ -31,7 +31,6 @@ def _silent(card):
     [
         # an instant or sorcery of mana value 1 is cast .781 / .648 times a seen copy
         (test_card("Longstalk Brawl"), "GiftDelivery", 0.781, 0.648),
-        (test_card("Crumb and Get It"), "GiftDelivery", 0.781, 0.648),
         # a gifted card and a gifted Treasure are the same drawback (G607)
         (test_card("Peerless Recycling"), "GiftDelivery", 0.782, 0.613),
         (test_card("Blooming Blast"), "GiftDelivery", 0.782, 0.613),

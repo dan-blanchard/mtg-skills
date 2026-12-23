@@ -2330,7 +2330,9 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     if (
         rules.attach_carried
         and any(a.key == ATTACH_CARRIED for a in out)
-        and any(a.key != ATTACH_CARRIED and (a.parked or a.cls in (E, Z)) for a in out)
+        and any(
+            a.key != ATTACH_CARRIED and (a.parked or a.cls in (D, E, Z)) for a in out
+        )
     ):
         # a carrier must count: a line of the card nobody reads leaves the attach open
         return classify(card, replace(rules, attach_carried=False))

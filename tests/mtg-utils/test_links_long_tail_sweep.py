@@ -65,7 +65,7 @@ def test_a_line_another_line_carries_names_it(name, unit, key):
         ("Spelunking", "replacement:SetTapState/untapped", 2.0, 3.5),
         # events: a cast's once, a trigger's at its rate, an ability's uses
         ("Lyev Skyknight", "Detain", 0.6, 1.0),
-        ("Wild Slash", "AddRestriction/prevent", 0.6, 1.0),
+        ("Bonecrusher Giant", "AddRestriction/prevent", 0.6, 1.0),
         ("Fynn, the Fangbearer", "GivePlayerCounter", 0.6, 1.0),
         ("Thermo-Alchemist", "Untap", 0.6, 1.0),
         ("Electrozoa", "SetTapState/Tap", 1.0, 2.5),
