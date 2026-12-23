@@ -311,9 +311,8 @@ def test_a_blood_crack_gains_none_and_filters_one():
 
 def test_a_map_explores_at_the_decks_land_share():
     """Waterwind Scout's Map: a land to hand at the deck's land share, the rest
-    a filtered card; with no deck, the revealed card is one filtered card:
-    0.95 x 0.6983 x 0.8372 x (0.4 + 0.25 x 0.6) = 0.3055, and with no deck
-    0.95 x 0.6983 x 0.8372 x 0.25 = 0.1389."""
+    a filtered card, 0.95 x 0.6983 x 0.8372 x (0.4 + 0.25 x 0.6) = 0.3055; with no
+    deck, at the stated land share of a hand, 0.425 for the 0.4: 0.3159."""
     share = 0.4
     cracks = TOKEN * _cast(3, LIMITED, "creature")
     deck = DrawDeck(land_share=share)
@@ -321,9 +320,9 @@ def test_a_map_explores_at_the_decks_land_share():
     assert _gained("Waterwind Scout", LIMITED, deck=deck) == pytest.approx(
         hand, rel=WITHIN
     )
-    assert _gained("Waterwind Scout", LIMITED) == pytest.approx(
-        DELIVERED * cracks * QUARTER, rel=WITHIN
-    )
+    stated = 0.425
+    hand = DELIVERED * cracks * (stated + QUARTER * (1 - stated))
+    assert _gained("Waterwind Scout", LIMITED) == pytest.approx(hand, rel=WITHIN)
 
 
 # ── cycling, against casting ───────────────────────────────────────────────────

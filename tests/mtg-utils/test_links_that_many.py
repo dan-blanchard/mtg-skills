@@ -32,7 +32,7 @@ def _drawn(name: str, board) -> float:
         # "draw two cards instead": one of the two was coming anyway
         ("Phial of Galadriel", 0.536, 0.447),
         # "it explores, then it explores again": one explore, beside its Map token
-        ("Topography Tracker", 0.338, 0.264),
+        ("Topography Tracker", 0.769, 0.601),
         # the discard paid is yours whoever is aimed at: 2 - 1 + a quarter
         ("Sazacap's Brew", 0.929, 0.728),
     ],

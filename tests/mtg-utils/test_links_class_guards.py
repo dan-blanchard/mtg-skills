@@ -170,6 +170,15 @@ _READ_WITHOUT_A_LINK = frozenset(
         # NB rows are
         "R7.1",
         "R7.2",
+        # slice `road-draws`: a count, an arm or an empty hand of a draw link already
+        # held (a DrawLink has no `condition_reads`: `delivered_share` reads its
+        # condition, the arm at the one condition value)
+        "R2.1",
+        "R2.3",
+        "R2.4",
+        # KC.1: the share of nonland cards for an explore's or a connive's counter, on
+        # a boost link already held (seen once the snapshot holds River Herald Scout)
+        "KC.1",
         # a made token's body, copy and own boost: read by the token link
         "TK.1",
         "TK.2",

@@ -135,11 +135,14 @@ def _shape(unit: AbilityUnit) -> Opened | None:
     signals = {str(getattr(n, "signal", "")) for n in nodes}
     if "Not" in tags and "CurrentScopeSucceeded" in signals:
         # the usual arm happens: a sacrifice each opponent makes is the removal
-        # family's, a discard the draw family's (a "you draw a card" for who can't is
-        # that family's too: it goes with it)
+        # family's, a discard the draw family's
         if "Sacrifice" in tags:
             return Opened(NOTHING_TO_GIVE, ("leave",))
-        return Opened(NOTHING_TO_GIVE, () if "Draw" in tags else ("draw",))
+        # "you draw a card" for who can't discard is the draw family's too, read at how
+        # often a hand is empty (row R2.3): not opened. Life lost, or counters, for who
+        # can't is read by nothing
+        if "Draw" not in tags:
+            return Opened(NOTHING_TO_GIVE, ("draw",))
     if "OpponentOfTriggeringPlayer" in tags and unit.trigger_event == "cast_spell":
         return Opened(WHO_CASTS)
     unless = any(getattr(n, "name", "") == "Unsupported unless clause" for n in nodes)

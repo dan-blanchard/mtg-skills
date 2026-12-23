@@ -974,13 +974,9 @@ def test_c11_a_parked_clause_reads_its_condition(name, board, side, hand):
         # taken, the two filtered at the stated quarter: 1.5 cards. Was 1.1237 /
         # 1.2017 / 1.2584.
         # commander: 0.8831 x 1.5 x 0.95 x 0.70 = 0.8809 (before the hold's level; repinned after slice H)
-        ("Cephalid Sage", LIMITED, 0.7866),
-        (
-            "Cephalid Sage",
-            BRAWL,
-            0.5771,
-        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        ("Cephalid Sage", COMMANDER, 0.6253),  # repinned: hold's level (slice H)
+        ("Cephalid Sage", LIMITED, 0.1381),  # seven cards buried, counted (R2.4)
+        ("Cephalid Sage", BRAWL, 0.0744),  # seven cards buried, counted (R2.4)
+        ("Cephalid Sage", COMMANDER, 0.1296),  # seven cards buried, counted (R2.4)
         # Darkblade Agent ({1}{U}{B}): "As long as you've surveilled this turn,
         # this creature has deathtouch and "Whenever this creature deals combat
         # damage to a player, you draw a card."" Once as it arrives

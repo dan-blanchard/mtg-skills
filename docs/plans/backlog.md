@@ -2172,17 +2172,15 @@ labels: the link gaps the census found", 2026-12-13; census
   `e35b1v2-draw-oneshots.md`, `drafts/review-e35b2.md`; every card below was read against its
   text there). Nothing reads the links yet, so no tune is affected; each group is one cause to
   fix in `links/draws.py` or the correction layer, with a real-card test. (a) *An optional or
-  conditional discard read as mandatory*: Thirst for Knowledge, Rush of Inspiration, Tainted
-  Indulgence, Hypothesizzle, Shoreline Looter (threshold). (b) *A typed "you may reveal an X
+  conditional discard read as mandatory*: Rush of Inspiration, Hypothesizzle. (b) *A typed "you may reveal an X
   card" dig read as unconditional*: Astor, Pulsar Squadron Ace, Squad Rallier, Bucolic Ranch
   and about eight more.
-  (d) *Alternatives read as both, or not carried*: The Deck of Many Things (its subtracted
-  d20 now read at the smaller row), World Map's two abilities, door alternatives (Ghostly
+  (d) *Alternatives read as both, or not carried*: World Map's two abilities, door alternatives (Ghostly
   Dancers), casualty (Rooftop Nuisance, A Little Chat). (d20 tables, kicker and Mount
   "instead"s — Arcane Investigator, Aberrant Mind Sorcerer, Zuko's Conviction, Shepherd of
   the Clouds — are weighed since slice B's fix round 1, the owner's ruling R13.) (e) *An unmarked mode, chance or condition*: Gollum Riddle Master, Silent
   Hallcreeper, Kastral, Insidious Fungus, Farideh, Nibelheim Aflame ("if cast from a
-  graveyard"), Errand-Rider, Depopulate, In the Presence of Ages, Planar
+  graveyard"), Depopulate, In the Presence of Ages, Planar
   Genesis, Sazacap's Brew, Vision of Love, Part in Friendship, Thrasios. (f) *Rooms*: a door's
   draw holds only once the door is unlocked, and the door amounts (Meat Locker, Defiled
   Crypt) read wrong; Meat Locker // Drowned Diner's ability id sits on the wrong door. (g) *Abilities that work from the graveyard* filed with
@@ -2446,7 +2444,7 @@ labels: the link gaps the census found", 2026-12-13; census
   the first instruction's condition stops at the new sentence (0.336 to 0.481 on limited),
   though "it" is the card the gated exile took. The review's structural probe finds 26 cards of
   the shape (a play or cast permission in a later sentence after a gated exile: Amped Raptor,
-  Burning Curiosity, Doom Reigns Supreme, Outlaws' Fury, Ral and the Implicit Maze, Outpost
+  Burning Curiosity, Doom Reigns Supreme, Ral and the Implicit Maze, Outpost
   Siege, Strongbox Raider …; `review-slice-2b/probe4.json`, B); only Impossible Inferno moved.
   Not all would rightly be gated (Burning Curiosity plays from either arm of its kicker): the
   fix reads the play's source with its arm, not a blanket carry. Its play link also carries
@@ -2478,10 +2476,9 @@ labels: the link gaps the census found", 2026-12-13; census
   stands", lists every down-mover with its values.
   (f) *A commander cast from the command zone never meets "if you cast it from your
   hand"* (the Myojin cycle, Dread Cacodemon, Wakening Sun's Avatar): the numbers rate a card
-  for the 99, so no reader is affected today; a limit. (g) *Three misreads seen and not the
+  for the 99, so no reader is affected today; a limit. (g) *Two misreads seen and not the
   slice's*: Invoke Despair's "Then repeat this process for an enchantment and a planeswalker"
-  allows up to three draws and is read as one; Accumulate Wisdom's "instead" arm "Put each of
-  those cards into your hand" reads one card (amount `None`), the text says three; Apex of
+  allows up to three draws and is read as one; Apex of
   Power's "If this spell was cast from your hand, add ten mana" reads 0 mana (a gap in the
   mana link; its condition is read as met). (h) *The free decline's edges* (the fix round,
   `reads.free_decline`): only phase's `PayCost` is read as a payment, so an option that is a
@@ -5930,8 +5927,7 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
     players may choose new targets for their copy" is a `TargetOnly` of a
     `Typed` filter with the subtype `New` (new at v0.133.0). Read past by the
     CR subtype check (`reads._SUBTYPE_WORDS` over a filter's subtypes), which
-    also drops stray words phase types as subtypes on older cards: `A`
-    (Transgress the Mind, Appetite for Brains, Pelakka Predation), `If` (Syr
+    also drops stray words phase types as subtypes on older cards: `If` (Syr
     Joshua and Syr Saxon), `Any` (Quest for Pure Flame), `Instant` (Cast
     Through Time, Pestilent Spirit, Soulfire Grand Master and three more),
     `Historic`, `Colorless`, `Multicolored`, `Face-down`, lowercase
@@ -7873,7 +7869,7 @@ from Open)**
   part of a quick-pass figure would take the share's better status): the quick pass's batch 1 adds it
   with a test (G289); ward's own status becomes quick pass in the "quick-pass switch".
 - The quick pass's discard: Or filters, subtypes and "instant or sorcery" read no hit share (18 played cards); several chosen cards from a revealed hand; X / counted discards (Mind Twist); every player's step triggers (Bottomless Pit); ExileTop with an And/Or-target permission (Narset, Triple Triad) left out.
-- The quick pass's draws batch, after its review (G293; ADR-0070's amendment "the quick pass: an opponent's cards lost"): (a) Refurbished Familiar's unconditional discard ("each opponent discards a card. For each opponent who can't, you draw") is left unsized as an exclusive outcome though the discard itself always happens (LOW; not covered). (b) Tidehollow Sculler's "return the exiled card to its owner's hand" reads as YOUR card gained (0.44 on limited, in the base's values too) beside the opponent's card lost for the same card (pre-existing). (c) A card exiled from a hand that its owner may still play (Elite Spellbinder, Zero, Incorporeal Sensate, Invasion of Gobakhan: 3 cards, 0.090%) has no reading of its own: the tax and the share of copies the owner pays it. (d) An optional payment's unit waits for its effect's number (Inti, Furyblade Vampire, Olivia, The Restoration of Eiganjo's chapter II, Ghitu Embercoiler: 5 cards, 0.066%): the unit stays not covered until the pump, the counter, the return or the seek is read.
+- The quick pass's draws batch, after its review (G293; ADR-0070's amendment "the quick pass: an opponent's cards lost"): (c) A card exiled from a hand that its owner may still play (Elite Spellbinder, Zero, Incorporeal Sensate, Invasion of Gobakhan: 3 cards, 0.090%) has no reading of its own: the tax and the share of copies the owner pays it. (d) An optional payment's unit waits for its effect's number (Inti, Furyblade Vampire, Olivia, The Restoration of Eiganjo's chapter II, Ghitu Embercoiler: 5 cards, 0.066%): the unit stays not covered until the pump, the counter, the return or the seek is read.
 - The arrivals words the quick pass leaves (batch Q4): `OWN_EXILE` (the card's own exile holds another family's events of mixed kinds, and no input reads their creature share) and `NO_VIEW` (the zones the tree leaves unread: a delayed "return it", Chaos Warp's owner; no defensible supply).
 - An each-player put from a hand or library has no snapshot card without lands, so the `_uses_reads` each-player rule in `arrivals_impact.py` has no failing test (mutation M6 survived and was dropped).
 - Repeating noncreature puts (Goblin Engineer) and the repeating every-graveyard ultimate (Liliana Vess) stay unsized in the arrivals number.
@@ -8350,8 +8346,6 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
 - **The two-faced Sagas that come back transformed (same amendment):** Clive, Crystal Fragments, Dion, Jecht, Jill,
   Joshua, Terra. Five of them exile themselves at the last chapter and never leave for good, so their loss is false;
   the slice only lowers it.
-- **"Enters or leaves" in ONE trigger is read once (same amendment):** Cryogen Relic (.79 cards) and Experimental
-  Synthesizer, where two triggers read both (Metalspinner's Puzzleknot, 1.55).
 - **HIGH, a back face that is sacrificed (same amendment):** Jecht's back and Crystal Fragments' back really are
   sacrificed after III, and their turned-over bodies still read as lasting.
 
@@ -8438,3 +8432,13 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
 - A payment asked as a card enters ("you may pay {1}. When you do": Merry Bards) has a word and no share.
 - A Cursed Role (base 1/1) on your own creature or an opponent's has no reading (Diminisher Witch, Cursed Courtier, Spiteful Hexmage).
 - The rest of the list, by card: `impact/road-boost-keywords/faults.tsv`, outcome X.
+
+### From slice road-draws (2026-12-23): its second half
+
+- A search for a kind the composition does not hold: a named card (Gathering Throng, Tempest Hawk, Dragonstorm Forecaster), a creature with defender, with no abilities, of toughness 2 or less: each countable over the decks of `kinds_in_decks.json` (copies of the named card a deck that plays it holds; the share of creature cards with the keyword).
+- An ability that asks all five colours (Courier's Briefcase) reads as if a deck had them: the share of the decks that play the card whose lands make five colours.
+- A look or a surveil at a counted number of cards (Nael, Voda Sea Scavenger, Cerebral Download, Nahiri's Warcrafting, Slimefoot's Survey) selects nothing with no word.
+- "You and target opponent each draw": the opponent's half has no part (Love Song of Night and Day, Secret Rendezvous, Flumph, Loran, Gleaming Splendor, Scrawling Crawler).
+- A condition the card itself never breaks ("if this artifact is untapped" on Howling Mine, which has no {T}) is no condition: .414 a side for about 2. A trigger that asks for a second opponent (Karazikar, the Eye Tyrant; Breena, the Demagogue) does nothing on a two-player board: .64 and .56 for 0.
+- "Each opponent discards a card. Each opponent who can't loses 3 life" (Liliana, Waker of the Dead, Entropic Battlecruiser; Cruel Grimnarch's life gained, Skullslither Worm's counters): the discard is read, the other arm stays opened: it could read the same empty hand (row R2.3) in the life and boost families.
+- A condition on the cards in a hand ("seven or more cards in hand"), on several counters or on creatures that died this turn still reads the one condition value; `n:hand` and `n:died` are counted (`board_counts.json`). A loss "unless" its kind is one no file counts reads it too.

@@ -391,7 +391,7 @@ def _named_lands(qty: object) -> bool:
         list(q.qualities) == ["Name"]
         and filter_core_types(filt) == ("Land",)
         and filter_controller(filt) == "You"
-        and not filter_predicates(filt)
+        and not set(filter_predicates(filt)) - {_ON_THE_BATTLEFIELD}
     )
 
 

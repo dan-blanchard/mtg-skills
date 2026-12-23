@@ -913,6 +913,17 @@
    "stands": [
     "boost"
    ]
+  },
+  {
+   "card": "The Deck of Many Things",
+   "field": "abilities",
+   "said": "{2}, {T}: Roll a d20 and subtract the number of cards in your hand. If the result is 0 or less, discard your hand.",
+   "read": "14e268c433f1840fcf6174198c3db38bcb6108d43c476c728efa6a4e9a9d7a3a",
+   "word": "a die less the cards in your hand decides: no reading",
+   "stands": [
+    "enters",
+    "effect_events"
+   ]
   }
  ]
 }

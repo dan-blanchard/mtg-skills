@@ -9058,6 +9058,22 @@ def sacrifice_names_no_player(root: object, node: TypedMirrorNode) -> bool:
     )
 
 
+def effect_owner_condition(root: object, effect_node: object) -> object:
+    """The condition on the wrapper that owns ``effect_node`` ("Then discard a card
+    unless you control another creature with power 2 or less": phase's
+    ``sub_ability.condition``), ``None`` where it has none."""
+    found = getattr(_find_owner_wrapper(root, effect_node), "condition", None)
+    return None if found is MISSING else found
+
+
+def effect_owner_otherwise(root: object, effect_node: object) -> object:
+    """The ``else_ability`` beside ``effect_node`` on its owning wrapper ("If you've
+    committed a crime this turn, discard a card. Otherwise, discard two cards"),
+    ``None`` where it has none."""
+    found = getattr(_find_owner_wrapper(root, effect_node), "else_ability", None)
+    return None if found is MISSING else found
+
+
 def effect_owner_raw(root: object, effect_node: object) -> str:
     """The ``description`` grounding clause on the wrapper that DIRECTLY owns
     ``effect_node`` (mirrors :func:`effect_owner_duration`'s walk, but reads

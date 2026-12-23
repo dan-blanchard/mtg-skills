@@ -135,7 +135,9 @@ def test_a_free_option_is_no_count_once_reason():
         # the battlefield. If you don't, draw a card." The free decline at its
         # better arm: the draw, 0.7118 uses x 0.95 = 0.6762, plus its explores (before the hold's level; repinned after slice H)
         # (unchanged) 0.8390 filtered x 0.25 = 0.2097: 0.8859 (main: 0.7868) (before the hold's level; repinned after slice H)
-        ("Hakbal of the Surging Soul", 0.6289),  # repinned: hold's level (slice H)
+        # slice road-draws: its .5955 explores find a land at .425, not never:
+        # .480 + .5955 x (.425 + .575 x .25) = .8187
+        ("Hakbal of the Surging Soul", 0.8187),
     ],
 )
 def test_a_free_option_reads_at_its_rate(name, value):
