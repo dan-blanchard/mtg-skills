@@ -71,6 +71,7 @@ class World:
         sets = [a for one in own.split() for a in ("-c", one)]
         return subprocess.run(
             ["git", "-C", str(where), *sets, *args],
+            env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
             check=True,
             capture_output=True,
             text=True,

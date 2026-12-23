@@ -36,7 +36,8 @@ _STRING = re.compile(r"\"((?:[^\"\\\n]|\\.)*)\"|'((?:[^'\\\n]|\\.)*)'")
 _DOCS = re.compile(r"^docs/|\.md$")
 #: What is read for names and numbers: what an agent writes, not what a program wrote.
 _READ = ("*.py", "*.md", "*.toml", "*.svelte", "*.ts")
-_MANY = 400
+#: The card snapshot is 57 MB; the largest file of code is 1 MB.
+_LARGE = 4_000_000
 
 
 def not_done(message: str) -> bool:
@@ -50,22 +51,35 @@ def git(tree: str, *args: str) -> str:
     return run.stdout if run.returncode == 0 else ""
 
 
+def _stands_in(text: bytes, word: bytes) -> bool:
+    """As a whole word. (``find``, not a pattern: the text is 40 MB.)"""
+    at = text.find(word)
+    while at >= 0:
+        end = at + len(word)
+        if not (text[at - 1 : at].isalnum() or text[end : end + 1].isalnum()):
+            return True
+        at = text.find(word, end)
+    return False
+
+
 class Work:
     """An agent's own commits in one tree."""
 
-    __slots__ = ("base", "files", "head", "tree")
+    __slots__ = ("base", "files", "head", "tree", "wrote")
 
     def __init__(self, tree: str, since: float) -> None:
         self.tree = tree
         self.head = git(tree, "rev-parse", "HEAD").strip()
         self.base = ""
         self.files: list[str] = []
-        args = ["log", "--format=%H", f"--since=@{int(since)}", "HEAD"]
+        args = ["log", "--format=%H %at %P", f"--since=@{int(since)}", "HEAD"]
         if git(tree, "rev-parse", "-q", "--verify", "refs/heads/main"):
             args += ["--not", "refs/heads/main"]
-        own = git(tree, *args).split()
+        own = [line.split() for line in git(tree, *args).splitlines()]
+        #: What it wrote itself, not what it brought over from another's branch.
+        self.wrote = [c[0] for c in own if int(c[1]) >= int(since) and len(c) < 4]
         if own:
-            self.base = git(tree, "rev-parse", f"{own[-1]}^").strip()
+            self.base = git(tree, "rev-parse", f"{own[-1][0]}^").strip()
             names = git(tree, "diff", "--name-only", f"{self.base}..HEAD")
             self.files = names.splitlines()
 
@@ -75,7 +89,9 @@ class Work:
 
     def added(self) -> dict[str, list[str]]:
         """The added lines of what people write, a list a file."""
-        text = git(self.tree, "diff", "-U0", f"{self.base}..HEAD", "--", *_READ)
+        if not self.wrote:
+            return {}
+        text = git(self.tree, "show", "-U0", "--format=", *self.wrote, "--", *_READ)
         got: dict[str, list[str]] = {}
         lines: list[str] = []
         for line in text.splitlines():
@@ -86,13 +102,39 @@ class Work:
         return got
 
     def there_before(self, words: list[str]) -> set[str]:
-        """Which of these the repo already held at the base."""
-        held: set[str] = set()
-        for at in range(0, len(words), _MANY):
-            some = [a for w in words[at : at + _MANY] for a in ("-e", w)]
-            out = git(self.tree, "grep", "-hoIF", *some, self.base, "--", ".")
-            held.update(out.splitlines())
-        return held
+        """Which of these the repo already held at the base, as whole words.
+
+        The test snapshot is left out: a card stands there because a test names it.
+        """
+        text = self._at_the_base()
+        return {word for word in words if _stands_in(text, word.encode())}
+
+    def _at_the_base(self) -> bytes:
+        """The text of every file of the base but the few that are very large."""
+        listed = git(self.tree, "ls-tree", "-r", "-l", "--full-tree", self.base)
+        blobs = []
+        for line in listed.splitlines():
+            _, kind, sha, size = line.split("\t")[0].split()
+            if kind == "blob" and int(size) < _LARGE:
+                blobs.append(sha)
+        asked = "\n".join(blobs).encode()
+        return subprocess.run(
+            ["git", "-C", self.tree, "cat-file", "--batch"],
+            input=asked,
+            capture_output=True,
+            check=False,
+        ).stdout
+
+
+def _left_lying(agent: Agent, kind: str, settings: dict) -> str | None:
+    """What a writer changed in its own tree and committed nowhere."""
+    if not agent.tree or not settings["kinds"].get(kind, {}).get("writes", True):
+        return None
+    for line in git(agent.tree, "status", "--porcelain", "-uall").splitlines():
+        path = Path(agent.tree, line[3:].split(" -> ")[-1].strip('"'))
+        if not path.exists() or path.stat().st_mtime >= agent.started:
+            return f"{agent.tree} holds uncommitted changes: {line[3:]}"
+    return None
 
 
 def own_work(agent: Agent, kind: str, state: State, settings: dict) -> list[Work]:
@@ -124,6 +166,7 @@ def _anew(work: Work, settings: dict) -> tuple[list[str], list[str]]:
     cards: set[str] = set()
     rules: set[str] = set()
     names = lookups.pool(settings["names"]) or []
+    pool = set(names)
     for path, lines in added.items():
         text = "\n".join(lines)
         cards.update(_TESTKIT.findall(text))
@@ -132,8 +175,8 @@ def _anew(work: Work, settings: dict) -> tuple[list[str], list[str]]:
             cards.update(lookups.names_in(text, names))
             continue
         strings = [a or b for a, b in _STRING.findall(text)]
-        single = {s for s in strings if s in set(names)} if names else set()
-        cards |= {s for s in single if s.casefold() not in lookups.BASICS}
+        whole = pool & set(strings)
+        cards |= {s for s in whole if s.casefold() not in lookups.BASICS}
         cards.update(n for n in lookups.names_in("\n".join(strings), names) if " " in n)
     faces = {f for c in cards for f in lookups.faces(c)}
     before = work.there_before(sorted(faces | rules)) if faces | rules else set()
@@ -222,7 +265,11 @@ def guard(event: dict, state: State, settings: dict) -> Refuse | None:
         why = _verdict(agent)
         wrong += [why] if why else []
     looked = state.looked_up(str(event.get("session_id") or ""), name)
-    for work in own_work(agent, kind, state, settings):
+    works = own_work(agent, kind, state, settings)
+    if agent.tree not in [w.tree for w in works]:
+        why = _left_lying(agent, kind, settings)
+        wrong += [why] if why else []
+    for work in works:
         wrong += _commits(work, looked, state, settings)
     if not wrong:
         return None

@@ -171,6 +171,7 @@ def rule_known(number: str, looked: Iterable[str]) -> bool:
     )
 
 
+_FIRST = re.compile(r"\w+")
 _WORD = re.compile(r"[A-Z][\w'-]+")
 #: Before a word that begins a sentence, a heading, a list item or a quoted phrase a
 #: capital says nothing.
@@ -194,7 +195,9 @@ def names_in(text: str, names: Iterable[str]) -> list[str]:
     held = flat
     found: list[str] = []
     singles: set[str] = set()
-    for name in sorted(names, key=len, reverse=True):
+    there = set(_FIRST.findall(flat))
+    likely = [n for n in names if (m := _FIRST.search(n)) and m.group() in there]
+    for name in sorted(likely, key=len, reverse=True):
         if " " not in name:
             singles.add(name)
         elif name in held:

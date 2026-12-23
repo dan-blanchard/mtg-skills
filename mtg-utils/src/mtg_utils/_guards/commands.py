@@ -41,8 +41,14 @@ _SESSIONS = re.compile(
     r"/private/tmp/claude-\d+"
     r"(?:/-[^/]+(?:/(?P<session>[^/]+)(?:/(?P<area>[^/]+)(?P<rest>/.+)?)?)?)?$"
 )
+_LISTS_PROGRAMS = re.compile(r"\$\(\s*(?:pgrep\b|ps\b.*\|)", re.DOTALL)
 #: The template a command hands ``mktemp``: what it makes is its own.
 _TEMPLATE = re.compile(r"X{3,}(?:/|$)")
+_CODE_RUNS = re.compile(
+    r"\b(?:run|call|Popen|check_call|check_output)\(\s*\[(\s*['\"]"
+    r"(?:git|rm|pkill|killall|uv|find)['\"][^\[\]]*)\]"
+)
+_CODE_DELETES_NAME = re.compile(r"rmtree\(\s*([A-Za-z_]\w*)\s*[,)]")
 _CODE_DELETES = re.compile(r"rmtree\(\s*(?:\w+\.)*(?:Path\()?\s*f?['\"]([/~][^'\"]+)")
 
 
@@ -129,6 +135,8 @@ def _deletes(command: Command) -> list[tuple[str, ...]] | None:
         words = command.alts[1:]
         cut = next((k for k, a in enumerate(words) if a[0] == "--"), len(words))
         return [a for a in words[:cut] if not a[0].startswith("-")] + words[cut + 1 :]
+    if command.name == "rsync" and any(w.startswith("--del") for w in command.words):
+        return command.alts[-1:]
     if (
         command.name == "find"
         and _words_with(command, "-delete")
@@ -304,14 +312,20 @@ def _sets_hooks(args: list[str]) -> bool:
 # -- the rest ------------------------------------------------------------------------
 
 
+def _of_a_parent(args: list[str]) -> bool:
+    """``pkill -P <number>`` alone: the children of one program, no name in it."""
+    rest = [a for a in args if not re.fullmatch(r"-(?:9|15|KILL|TERM|INT|HUP)", a)]
+    return len(rest) == 2 and rest[0] == "-P"
+
+
 def _stops(_: Step, command: Command) -> str | None:
     name = command.name
-    by_name = name in ("pkill", "killall")
+    by_name = name in ("pkill", "killall") and not _of_a_parent(command.words[1:])
     if name == "kill" and not _words_with(command, "-0"):
-        by_name = any("$(pgrep" in w for w in command.words)
+        by_name = any(_LISTS_PROGRAMS.search(w) for w in command.words)
         fed = command.fed
         while fed is not None and "xargs" in command.wraps:
-            by_name = by_name or fed.name == "pgrep"
+            by_name = by_name or fed.name in ("pgrep", "ps")
             fed = fed.fed
     if by_name:
         return (
@@ -374,11 +388,40 @@ def _guards(step: Step, command: Command) -> str | None:
     return None
 
 
+def _python(command: Command) -> str:
+    """The Python a command runs, as far as it can be seen; "" for another program."""
+    if not command.name.startswith("python"):
+        return ""
+    return command.code or command.here or " ".join(command.words[1:])
+
+
+def _started_by(command: Command) -> list[Command]:
+    """The programs a piece of Python starts by a written list: ``["git", "stash"]``."""
+    import ast
+
+    got: list[Command] = []
+    for found in _CODE_RUNS.finditer(_python(command)):
+        inner = Command()
+        inner.dir, inner.file = command.dir, command.file or "python"
+        for piece in found.group(1).split(","):
+            try:
+                word = ast.literal_eval(piece.strip())
+            except (SyntaxError, ValueError):
+                word = "$" + piece.strip()
+            inner.alts.append((str(word),))
+        got.append(inner)
+    return got
+
+
 def _code(step: Step, command: Command) -> str | None:
     """A folder that a line of Python deletes whole, written out in the code."""
-    if not command.name.startswith("python"):
-        return None
-    for path in _CODE_DELETES.findall(command.here or " ".join(command.words[1:])):
+    code = _python(command)
+    named = [
+        path
+        for name in _CODE_DELETES_NAME.findall(code)
+        for path in re.findall(rf"\b{name}\s*=\s*(?:Path\()?['\"]([/~][^'\"]+)", code)
+    ]
+    for path in [*_CODE_DELETES.findall(code), *named]:
         flat = command.path(path)
         since = _since(step)
         why = not_own(flat, step, since) if flat else None
@@ -472,9 +515,10 @@ def guard(event: dict, state: State, settings: dict) -> Refuse | None:
     asks: str | None = None
     step = Step(event, state, settings)
     for command in parsed(event):
-        for rule in RULES:
-            why = rule(step, command)
-            if why:
-                return Refuse(why)
+        for one in [command, *_started_by(command)]:
+            for rule in RULES:
+                why = rule(step, one)
+                if why:
+                    return Refuse(why)
         asks = asks or _asks(settings, command)
     return Ask(asks) if asks else None

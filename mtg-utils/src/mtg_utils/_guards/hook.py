@@ -34,6 +34,7 @@ GUARDS = {
     "NotebookEdit": ("commands",),
     "Agent": ("launch",),
     "SendMessage": ("launch",),
+    "Workflow": ("launch",),
     "SubagentHandback": ("handback",),
 }
 #: The hooks to install: the event, and the tools it is wanted for ("" for no matcher).
@@ -277,31 +278,38 @@ def handle(event: dict) -> int:
         state.mark(where, session)
     settings = config.load(where)
     try:
-        held = state.State(where)
+        with state.State(where) as held:
+            return dispatch(event, held, settings)
     except sqlite3.Error:
         if name != "PreToolUse" or event["tool_name"] not in ("Bash", "Write", "Edit"):
             raise
-        held = state.State(where, forgetful=True)  # a full disk must be cleared yet
-    with held:
-        if name == "SubagentStart":
-            kind = str(event.get("agent_type") or "")
-            agent = str(event["agent_id"])
-            held.started(agent, session, kind, _transcript(event))
-            return 0
-        if name == "SubagentStop":
-            held.stopped(str(event.get("agent_id") or ""))
-            return 0
-        known(event, held)
+    # The memory cannot be written. A full disk must still be cleared, so a command is
+    # judged by what it says; nothing is launched or handed back until it can.
+    with state.State(where, forgetful=True) as held:
+        return dispatch(event, held, settings)
+
+
+def dispatch(event: dict, state: State, settings: dict) -> int:
+    """One event of a held session."""
+    name, session = event.get("hook_event_name"), str(event["session_id"])
+    agent = str(event.get("agent_id") or "")
+    if name == "SubagentStart":
+        kind = str(event.get("agent_type") or "")
+        state.started(agent, session, kind, _transcript(event))
+    elif name == "SubagentStop":
+        state.stopped(agent)
+    elif name == "SessionStart":
+        session_starts(state)
+    elif name == "SessionEnd":
+        state.session_over(session)
+    elif name in ("PostToolUseFailure", "PermissionDenied"):
+        state.forget_launch(str(event.get("tool_use_id") or "-"))
+    else:
+        known(event, state)
         if name == "PreToolUse":
-            return before(event, held, settings)
+            return before(event, state, settings)
         if name == "PostToolUse":
-            after(event, held)
-        elif name in ("PostToolUseFailure", "PermissionDenied"):
-            held.forget_launch(str(event.get("tool_use_id") or "-"))
-        elif name == "SessionStart":
-            session_starts(held)
-        elif name == "SessionEnd":
-            held.session_over(session)
+            after(event, state)
     return 0
 
 

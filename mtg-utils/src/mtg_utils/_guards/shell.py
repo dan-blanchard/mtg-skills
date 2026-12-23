@@ -80,11 +80,13 @@ class Command:
     variables it runs with that the text set; ``writes`` the files it redirects into;
     ``reads`` the file on its stdin and ``here`` the text there; ``dir`` the folder it
     stands in (``None``: not known); ``fed`` the command whose output it reads;
-    ``wraps`` the wrappers taken off; ``file`` the script it stands in, if it does.
+    ``wraps`` the wrappers taken off; ``file`` the script it stands in, if it does;
+    ``code`` the small program file python runs.
     """
 
     __slots__ = (
         "alts",
+        "code",
         "dir",
         "fed",
         "file",
@@ -105,6 +107,7 @@ class Command:
         self.fed: Command | None = None
         self.wraps: list[str] = []
         self.file: str | None = None
+        self.code: str | None = None
 
     @property
     def words(self) -> list[str]:
@@ -165,6 +168,8 @@ class _Reader:
         self.out = out
         self.depth = depth
         self.cases = 0
+        #: Files this very text writes by a heredoc, for a script it runs further on.
+        self.made: dict[str, str] = {}
         self.file: str | None = None
         self.waiting: list[tuple[Command, str, bool, bool]] = []
 
@@ -212,6 +217,10 @@ class _Reader:
                     break
             body = self.s[start:stop]
             command.here = body
+            for word in command.writes:
+                path = command.path(word)
+                if path and command.name in ("cat", ""):
+                    self.made[path] = body
             if not quoted and ("$(" in body or "`" in body):
                 self.substitutions(body)
             if command.name in _SHELLS and not _script(command.words):
@@ -221,7 +230,7 @@ class _Reader:
     def substitutions(self, body: str) -> None:
         if self.depth < DEEPEST:
             inner = _Reader(body, self.dir, self.vars, self.out, self.depth + 1)
-            inner.file = self.file
+            inner.file, inner.made = self.file, self.made
             inner.quoted(_Word(0), end="")
 
     def nested(
@@ -233,15 +242,15 @@ class _Reader:
         if self.depth < DEEPEST:
             held = dict(known or self.vars)
             inner = _Reader(text, self.dir, held, self.out, self.depth + 1)
-            inner.file = file or self.file
+            inner.file, inner.made = file or self.file, self.made
             inner.run()
 
     def sourced(self, path: str | None) -> None:
         """``. file``: its commands run here, and its variables and ``cd`` stay."""
-        text = _small(path)
+        text = self.made.get(path or "") or _small(path)
         if text and self.depth < DEEPEST:
             inner = _Reader(text, self.dir, self.vars, self.out, self.depth + 1)
-            inner.file = path
+            inner.file, inner.made = path, self.made
             inner.run()
             self.dir = inner.dir
 
@@ -398,6 +407,8 @@ class _Reader:
             self.sourced(command.path(words[1]))
         elif words and words[0].endswith(".sh"):
             self.script(command, words[0])
+        elif name.startswith("python") and len(words) > 1:
+            self.python(command)
         elif name == "eval":
             self.nested(" ".join(words[1:]), command.sets)
         elif name == "find":
@@ -405,9 +416,16 @@ class _Reader:
 
     def script(self, command: Command, word: str) -> None:
         path = command.path(word)
-        text = _small(path)
+        text = self.made.get(path or "") or _small(path)
         if text:
             self.nested(text, command.sets, path)
+
+    def python(self, command: Command) -> None:
+        """The text of the program python is given to run, where it is a small file."""
+        given = (w for w in command.words[1:] if not w.startswith("-"))
+        path = command.path(next(given, "-"))
+        if path and path.endswith(".py"):
+            command.code = self.made.get(path) or _small(path)
 
     def found(self, command: Command) -> None:
         """``find <roots> -exec cmd {} +``: ``cmd`` with each root's files."""
@@ -597,7 +615,7 @@ class _Reader:
             return ("$(...)",)
         first = len(self.out)
         inner = _Reader(self.s, self.dir, dict(self.vars), self.out, self.depth + 1)
-        inner.i, inner.file = start, self.file
+        inner.i, inner.file, inner.made = start, self.file, self.made
         inner.run(inside=True)
         self.i = inner.i
         return self.worth(first, self.s[start : inner.i - 1])
@@ -719,9 +737,13 @@ def roots_of(command: Command) -> list[str]:
 def _finds(command: Command) -> tuple[str, ...]:
     """What a ``find`` hands on: what lies in its folders, by the name it asks for."""
     words = command.words
-    name = words[words.index("-name") + 1] if "-name" in words[:-1] else ""
-    end = f"*/{name}" if name else "*"
-    return tuple([f"{r}/{end}" for r in roots_of(command)])
+
+    def option(name: str) -> str:
+        return words[words.index(name) + 1] if name in words[:-1] else ""
+
+    name = option("-name") or ("a-file" if option("-type") == "f" else "")
+    ends = [f"/*/{name}"] if name else ["/*"] if "-mindepth" in words else ["", "/*"]
+    return tuple([r + end for r in roots_of(command) for end in ends])
 
 
 def unwrap(command: Command) -> None:

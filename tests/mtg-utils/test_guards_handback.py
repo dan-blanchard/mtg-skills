@@ -3,6 +3,7 @@ DONE. The file checks and the verdict reader are another module's: stood in for 
 
 from __future__ import annotations
 
+import os
 import sys
 import time
 from pathlib import Path
@@ -78,6 +79,29 @@ def _commit(world: World, name: str, text: str, code: int | None = 0) -> str:
 def test_an_agent_without_a_commit_may_hand_back(world: World):
     (world.tree / "left.py").write_text("another agent's\n")
     assert _hand(world) == ""
+
+
+def test_a_writer_that_forgot_to_commit_is_told(world: World):
+    (world.tree / "old.py").write_text("left by the one before\n")
+    os.utime(world.tree / "old.py", (1, 1))
+    with State(world.home) as state:
+        state.adopt(AGENT, "x", str(world.tree), "", time.time() - 5)
+    assert _hand(world) == ""
+    (world.tree / "new.py").write_text("B = 1\n")
+    assert f"{world.tree} holds uncommitted changes: new.py" in _hand(world)
+
+
+def test_what_was_brought_over_is_its_writers_to_look_up(world: World):
+    date = "2026-12-01T00:00:00Z"
+    (world.tree / "docs").mkdir()
+    (world.tree / "docs" / "a.md").write_text("It reads Mock Ogre.\n")
+    world.git(world.tree, "add", "-A")
+    world.git(world.tree, "commit", "-qm", "another's", f"--date={date}")
+    assert _hand(world) == ""
+    _commit(world, "docs/b.md", "It reads Fauxlight Bat.\n", code=None)
+    said = _hand(world)
+    assert "Fauxlight Bat" in said
+    assert "Mock Ogre" not in said
 
 
 def test_the_tree_is_clean_and_the_pre_review_ran_on_this_very_commit(world: World):

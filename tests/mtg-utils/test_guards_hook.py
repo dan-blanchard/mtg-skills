@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from mtg_utils._guards import hook, selftest, shell
+from mtg_utils._guards import hook, passes, selftest, shell
 from mtg_utils._guards.selftest import HELD, World
-from mtg_utils._guards.state import State
+from mtg_utils._guards.state import FOLDER_VAR, State
 
 STASH = {"command": "git stash"}
 
@@ -91,6 +91,14 @@ def test_a_broken_guard_lets_nothing_through_in_a_held_session(world: World):
     assert world.say("Bash", {"command": "ls"})[0] == "crash"
 
 
+def test_without_its_memory_the_commands_are_still_judged(world: World):
+    (world.home / "state.sqlite").write_bytes(b"no database at all" * 100)
+    assert world.say("Bash", {"command": "ls"})[0] == "pass"
+    assert world.say("Bash", STASH, agent="a1")[0] == "refuse"
+    launch = {"subagent_type": "Explore", "prompt": "SLICE: a TREE: none"}
+    assert world.say("Agent", launch)[0] == "crash"
+
+
 def test_a_checker_passes_one_step_once(world: World):
     launch = {"subagent_type": "slice-reviewer", "prompt": "SLICE: a TREE: none"}
     assert "no. 1)" in world.say("Agent", launch)[1]
@@ -108,6 +116,23 @@ def test_a_checker_passes_one_step_once(world: World):
     )
     assert world.say("Agent", launch)[0] == "pass"
     assert world.say("Agent", launch)[0] == "refuse"
+
+
+def test_a_pass_the_hook_did_not_see_passes_nothing(world: World, monkeypatch, capsys):
+    monkeypatch.setenv(FOLDER_VAR, str(world.home))
+    world.say("Agent", {"subagent_type": "slice-builder", "prompt": "Build."})
+    world.say("Bash", STASH)
+    why = "the guard is wrong here, truly"
+    assert passes.main(["pass", "1", why]) == 2
+    assert "only a method-checker" in capsys.readouterr().err
+    allow = f"dev-guards pass 1 '{why}'"
+    world.say("Bash", {"command": allow}, agent="c", kind="method-checker")
+    assert passes.main(["pass", "2", why]) == 2
+    assert "waits for the owner" in capsys.readouterr().err
+    assert passes.main(["pass", "9", why]) == 2
+    assert passes.main(["pass", "1", "no"]) == 2
+    assert passes.main(["pass", "1", why]) == 0
+    assert passes.main(["pass", "1", why]) == 2
 
 
 def test_an_agent_that_ran_before_the_hooks_says_who_it_is(world: World):
@@ -145,7 +170,7 @@ def test_an_agent_that_ran_before_the_hooks_says_who_it_is(world: World):
 def test_the_shell_is_read_as_the_shell_reads_it(text, words):
     got = [c.words for c in shell.commands(text, "/w")]
     if words is None:
-        assert ["rm", "-r", "/a/*"] in got
+        assert ["rm", "-r", "/a"] in got
     else:
         assert got == words
 

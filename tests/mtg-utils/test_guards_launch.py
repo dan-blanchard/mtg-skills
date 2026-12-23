@@ -123,6 +123,22 @@ def test_a_usage_that_cannot_be_read_launches_nothing(world: World):
     assert "usage could not be read" in _launch(world, "a")[1]
 
 
+def test_the_order_says_where_and_nothing_else_makes_a_tree(world: World):
+    world.order.write_text(f"# Order\nYOUR TREE: {world.tree}, branch x.\n")
+    got, said = _launch(world, "a")
+    assert got == "refuse"
+    assert f"its order says TREE: {world.tree}, the launch TREE: none" in said
+    assert "no `isolation`" in _launch(world, "a", world.tree, isolation="worktree")[1]
+    assert _launch(world, "a", world.tree)[0] == "pass"
+
+
+def test_a_workflow_needs_room_as_a_launch_does(world: World):
+    world.set(most_running=1)
+    assert world.say("Workflow", {"script": "x"})[0] == "pass"
+    _launch(world, "a")
+    assert "a workflow starts agents of its own" in world.say("Workflow", {})[1]
+
+
 def test_two_launches_at_once_count_each_other(world: World):
     from concurrent.futures import ThreadPoolExecutor
 

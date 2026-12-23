@@ -20,6 +20,7 @@ SLICE = re.compile(r"SLICE: ([\w.-]*\w)(?=\s|$)")
 TREE = re.compile(r"(?:^|\s)TREE: (\S+)")
 VERDICT = re.compile(r"(?:^|\s)VERDICT: (\S+)")
 _MD = re.compile(r"[~/][^\s`'\"()<>]*?\.md\b")
+_ORDERS_TREE = re.compile(r"\bTREE(?:, READ ONLY)?: (/[^\s,;`)]*[^\s,;`).])")
 #: The header stands in the first lines; further down the words are the order's own.
 HEADER = 1000
 LEAVE = ("main", "team-lead", "parent")
@@ -63,14 +64,23 @@ def tree_of(path: str) -> str:
     return full
 
 
-def _order(prompt: str, folder: str) -> bool:
-    """Whether the prompt names an order file that is there."""
+def _order(prompt: str, folder: str) -> str:
+    """The start of the order file the prompt names; "" where there is none."""
     home = _full(folder)
     for path in _MD.findall(prompt):
         full = _full(path)
         if full.startswith(home + "/") and os.path.isfile(full):  # noqa: PTH113
-            return os.path.getsize(full) > 0  # noqa: PTH202
-    return False
+            with open(full, encoding="utf-8", errors="replace") as f:  # noqa: PTH123
+                return f.read(HEADER * 4)
+    return ""
+
+
+def _other_tree(order: str, tree: str) -> str | None:
+    """The tree an order names, where the launch names another or none."""
+    named = _ORDERS_TREE.search(order)
+    if not named or tree_of(named.group(1)) == tree_of(tree):
+        return None
+    return f"its order says TREE: {named.group(1)}, the launch TREE: {tree}"
 
 
 def _header_faults(event: dict, state: State, settings: dict) -> list[str]:
@@ -93,10 +103,17 @@ def _header_faults(event: dict, state: State, settings: dict) -> list[str]:
         wrong.append(f"TREE: {tree} is no folder")
     if kind == "slice-reviewer" and not verdict:
         wrong.append("`VERDICT: <path of the verdict.json it writes>`")
-    if rule["order"] and not _order(prompt, settings["orders"]):
-        wrong.append(
-            f"the full path of its order, a file that exists in {settings['orders']}/"
-        )
+    if rule["order"]:
+        order = _order(prompt, settings["orders"])
+        if not order.strip():
+            wrong.append(
+                "the full path of its order, a file that exists in"
+                f" {settings['orders']}/"
+            )
+        elif tree and _other_tree(order, tree):
+            wrong.append(str(_other_tree(order, tree)))
+        if given.get("isolation"):
+            wrong.append("no `isolation`: it works in the tree the launch names")
     if given.get("model"):
         wrong.append("no `model` argument: the kind's own file sets the model")
     effort = str(given.get("effort") or "")
@@ -167,8 +184,13 @@ def _usage(state: State, settings: dict) -> str | None:
 
 
 def guard(event: dict, state: State, settings: dict) -> Refuse | None:
-    """``Agent``: the whole check. ``SendMessage`` to a stopped agent: the room."""
+    """``Agent``: the whole check. A message to a stopped agent, a workflow: room."""
     running = state.running(settings["silent_minutes"])
+    if event["tool_name"] == "Workflow":
+        why = _room(running, state, settings)
+        return (
+            Refuse(f"a workflow starts agents of its own, and {why}") if why else None
+        )
     if event["tool_name"] == "SendMessage":
         given = event["tool_input"]
         to = str(given.get("to") or given.get("recipient") or "")

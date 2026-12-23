@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fcntl
 import os
 import re
 import sqlite3
@@ -122,8 +123,29 @@ class State:
         file = ":memory:" if forgetful else str(self.where / "state.sqlite")
         self.db = sqlite3.connect(file, timeout=BUSY_SECONDS, isolation_level=None)
         self.db.execute("pragma synchronous=normal")
-        if self.db.execute("pragma user_version").fetchone()[0] != SCHEMA_VERSION:
-            self.db.execute("pragma journal_mode=wal")
+        if forgetful:
+            self.db.executescript(SCHEMA)
+        elif self._version() != SCHEMA_VERSION:
+            self._create()
+
+    def _version(self) -> int:
+        return self.db.execute("pragma user_version").fetchone()[0]
+
+    def _create(self) -> None:
+        """Make the tables, one process at a time: five launches may come at once, and
+        SQLite does not wait its turn for the change of journal."""
+        with (self.where / "state.lock").open("w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            if self._version() == SCHEMA_VERSION:
+                return
+            for left in reversed(range(100)):
+                try:
+                    self.db.execute("pragma journal_mode=wal")
+                    break
+                except sqlite3.OperationalError:
+                    if not left:
+                        raise
+                    time.sleep(0.02)
             self.db.executescript(SCHEMA)
             self.db.execute(f"pragma user_version={SCHEMA_VERSION}")
 
