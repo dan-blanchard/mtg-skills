@@ -88,7 +88,14 @@ from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import ambush_impact as am
 from mtg_utils._analysis.links import animated as an
-from mtg_utils._analysis.links import answers, at_once, deaths, energy
+from mtg_utils._analysis.links import (
+    answers,
+    at_once,
+    copy_again,
+    deaths,
+    energy,
+    token_learned,
+)
 from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import arriving_bodies as arb
 from mtg_utils._analysis.links import back_face as bf
@@ -2712,6 +2719,8 @@ def _body(card: dict, board: Board) -> dict | None:
         return None
     woken = an.becomes(card)
     body = bp.card_body(card)
+    if woken is not None and woken.body is not None and not body.size:
+        body = woken.body  # a Vehicle with no crew: the body its own line wakes
     face, _, other = str(card.get("name") or "").partition(" // ")
     behind = bf.back(card)
     if behind is not None and not body.creature:
@@ -2999,6 +3008,8 @@ def _ambush_read(
 #: The second cast's family (the owner's decision 83): the card row's key, the
 #: readout's label and the head of each of its parts.
 SECOND_CAST = "second cast"
+#: The families that read the tokens a card makes: a copy makes none of its own.
+_OF_THE_TOKENS = frozenset({"token body"})
 #: The word of a second cast whose card's spell no family's number reads.
 NOTHING_AGAIN = "no family's number reads the card"
 _INFO = "INFO:"
@@ -3033,7 +3044,7 @@ def _second_cast_read(
     ``NO_COST``) or no family's number reads the card."""
     got = ct.second_cast(card, im.printed_value(card))
     if got is None:
-        return ()
+        return _copy_read(card, board, deck)
     head = f"{SECOND_CAST} ({got.kind})"
     if got.cost is None:
         return (Figure(head, 0, "", None, (got.word,)),)
@@ -3057,16 +3068,42 @@ def _second_cast_read(
     return tuple(out)
 
 
+def _copy_read(
+    card: dict, board: Board, deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """The lines a token copy of the card itself has again (``copy_again.lines``): every
+    family's figures for each line alone, at the copies a cast makes, QUICK, each in its
+    own family's unit and part, never added to the card's own."""
+    figures: dict[tuple[str, str], Figure] = {}
+    for alone, on, share in copy_again.lines(card, board):
+        for fam in FAMILIES:
+            if fam.read is None or fam.name in _OF_THE_TOKENS:
+                continue
+            for fig in fam.read(alone, on, deck):
+                if not fig.value or _info(fig):
+                    continue
+                part = f"{copy_again.HEAD}: {fam.label or fam.name}: {fig.part}"
+                old = figures.get((part, fig.unit))
+                value = fig.value * share + (old.value if old else 0)
+                figures[part, fig.unit] = replace(
+                    fig, part=part, value=value, status=QUICK
+                )
+    return tuple(figures.values())
+
+
 def _second_cast(card: dict, board: Board) -> dict | None:
     """The second cast's row (:func:`_second_cast_read`): the face printing the
     keyword, the keyword, the value the row reads (the largest figure not INFO,
     never a sum), the status (QUICK, or ``unread`` with the word); ``None`` for a
     card with no second cast."""
     got = ct.second_cast(card, im.printed_value(card))
-    if got is None:
-        return None
     figs = [f for f in _second_cast_read(card, board, None) if not _info(f)]
     value = max((abs(f.value) for f in figs), default=0)
+    if got is None:
+        # a token copy of the card has its lines again: no keyword's row
+        name = str(card.get("name") or "").partition(" // ")[0]
+        row = {"face": name, "keyword": "", "value": value, "status": QUICK, "word": ""}
+        return row if value else None
     word = next((w for f in figs if not f.value for w in f.words), "")
     return {
         "face": got.face,
@@ -3663,6 +3700,7 @@ def unit_row(
         "energy": deaths.energy_given(unit),
         "deep": sorted({t for n in unit.iter_typed() if (t := tag_of(n))}),
         "typed": list(answers.typed(unit)),
+        "token_kinds": list(token_learned.kinds(unit)),
         "mana_tokens": sorted(
             {
                 name

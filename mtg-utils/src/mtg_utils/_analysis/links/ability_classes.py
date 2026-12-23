@@ -2118,6 +2118,22 @@ def _with_beside(a: Ability, links: list[dict]) -> Ability:
     )
 
 
+def _with_the_tokens_own(out: list[Ability], units: list[dict]) -> list[Ability]:
+    """``out`` with what the tokens a counted line makes have of their own to learn
+    (``token_learned.kinds``) beside the line's number."""
+    own = {
+        (u["face"], u["unit"]): keys
+        for u in units
+        if (keys := tuple(u.get("token_kinds") or ()))
+    }
+    return [
+        replace(a, kinds=tuple(dict.fromkeys((*a.kinds, *keys))), worth=False)
+        if a.cls == A and (keys := own.get((a.face, a.unit)))
+        else a
+        for a in out
+    ]
+
+
 def _front(card: dict) -> str:
     return str(card.get("name") or "").split(" // ")[0]
 
@@ -2402,6 +2418,8 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
         _with_ledger(a, *marked[(a.face, a.unit)]) if (a.face, a.unit) in marked else a
         for a in out
     ]
+    if rules.owner_list:
+        out = _with_the_tokens_own(out, face_units)
     if rules.owner_list:
         given = {(u["face"], u["unit"]) for u in face_units if u.get("energy")}
         out = [_with_energy(a) if (a.face, a.unit) in given else a for a in out]

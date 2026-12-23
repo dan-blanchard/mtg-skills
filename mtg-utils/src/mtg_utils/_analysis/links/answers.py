@@ -62,10 +62,7 @@ THEIR_CHOICE = "an opponent chooses between it and the line's other half: unread
 #: count of tokens alone does not answer for it (G592 (2): the refit reads the points
 #: in place of the count, G587).
 NO_SIZE = "a token whose size no count of the board gives: unread"
-#: The same for a number of tokens that nobody counts (``token_counts``): no points,
-#: the line open.
-OWN_COPIES = "a number of the card's own other copies: the deck's to say"
-UNREAD_TOKENS = (NO_SIZE, OWN_COPIES)
+UNREAD_TOKENS = (NO_SIZE,)
 TOKEN_BODY = "token body"
 #: The second half of an effect that does two things (an explore's or a connive's
 #: counter beside its card): a row of the table of its own, answered for by itself.
@@ -78,6 +75,21 @@ MANA_RIDER = "Mana/grants"
 COPY_AS_IT_ENTERS = "BecomeCopy/enters"
 
 
+#: A permanent made a creature with no size said (a Vehicle's printed one).
+WAKES = "GenericEffect/AddType/creature"
+_SIZED_BY = frozenset(
+    {
+        "SetPower",
+        "SetToughness",
+        "SetDynamicPower",
+        "SetDynamicToughness",
+        "SetPowerDynamic",
+        "AddPower",
+        "AddToughness",
+        "AddDynamicPower",
+        "AddDynamicToughness",
+    }
+)
 #: The end of a spell cast by the line itself, a step of it.
 CAST_ENDS = "ExileResolvingSpellInsteadOfGraveyard"
 _TOKENS = frozenset({"Token", "CopyTokenOf"})
@@ -161,9 +173,28 @@ def _found_by_them(unit: AbilityUnit, node: object) -> bool:
     )
 
 
+def _wakes(unit: AbilityUnit) -> frozenset[int]:
+    """The changes that make a permanent a creature and say no size: nothing else of
+    the line stands for the creature it is then, so a body must answer for it."""
+    out: set[int] = set()
+    for node in unit.iter_typed():
+        mods = list_field(node, "modifications")
+        if {str(tag_of(mod)) for mod in mods} & _SIZED_BY:
+            continue
+        out |= {
+            id(mod)
+            for mod in mods
+            if tag_of(mod) == "AddType"
+            and getattr(mod, "core_type", None) == "Creature"
+        }
+    return frozenset(out)
+
+
 def _change(unit: AbilityUnit, change: object) -> str:
     """One change of a static handed out, by its name in the table: an extra land play
-    is the mana family's own kind."""
+    is the mana family's own kind, a creature made with no size a body's."""
+    if id(change) in _wakes(unit):
+        return WAKES
     mode = getattr(change, "mode", None)
     if str(getattr(mode, "key", mode)) == "MayPlayAdditionalLand":
         return "AdditionalLandDrop"
@@ -301,11 +332,11 @@ __all__ = [
     "NO_QUANTITY",
     "NO_ROW",
     "NO_SIZE",
-    "OWN_COPIES",
     "SPENT",
     "THEIR_CHOICE",
     "TOKEN_BODY",
     "UNREAD_TOKENS",
+    "WAKES",
     "beside_learned",
     "said",
     "typed",

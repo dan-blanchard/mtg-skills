@@ -25,7 +25,6 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import having, how_many
-from mtg_utils._analysis.links.answers import OWN_COPIES as OWN_COPIES_WORD
 from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.core import _iter_typed_nodes
 from mtg_utils._card_ir.crosswalk.reads import list_field
@@ -57,6 +56,8 @@ ATTACKED = "attacked"
 OPPONENTS = "opponents"
 #: One token for each other permanent with the card's own name.
 OWN_COPIES = "own_copies"
+#: How often one of them is out: stated (no file counts how many copies a deck runs).
+OWN_COPIES_ROW = "R2T.S6.b3"
 #: The narrowing "with a +1/+1 counter on it" and the counter, as the links write them.
 PLUS_COUNTER = "P1P1"
 PLUS_COUNTED = f"Counters:GE:1:{PLUS_COUNTER}"
@@ -185,7 +186,12 @@ def levels(card: dict, link: BodyLink, board: Board, turn: int) -> Spread:
     from mtg_utils._analysis.links.boosts import card_boost_links
 
     key, out = link.counts, _there(card, link)
-    if not key or key == OWN_COPIES or _own_supply(card, link):
+    if key == OWN_COPIES:
+        from mtg_utils._analysis.links import quick_pass as qp  # it reads impact
+
+        there = qp.factor(qp.row(OWN_COPIES_ROW))
+        return ((link.count_times, there), (0, 1 - there))
+    if not key or _own_supply(card, link):
         return ()
     if key == OPPONENTS:
         found: Spread = ((int(board.opponents), 1.0),)
@@ -415,8 +421,3 @@ def asks_price(link: BodyLink) -> bool:
     """Whether a repeating maker's trigger asks a price before it makes the token: its
     uses at the condition value (row ``R2T.G9``)."""
     return bool(link.price) and link.repeatable and not link.branch
-
-
-def unread(link: BodyLink) -> str:
-    """Why the tokens have no points: the card's own other copies."""
-    return OWN_COPIES_WORD if link.counts == OWN_COPIES else ""

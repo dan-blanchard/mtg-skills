@@ -55,6 +55,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from mtg_utils._card_ir.crosswalk import AbilityUnit, ConceptTree
+    from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
 
 
 class Option(NamedTuple):
@@ -328,6 +329,51 @@ def _price_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
             )
 
 
+def counters_or_body(
+    unit: AbilityUnit,
+) -> tuple[TypedMirrorNode, TypedMirrorNode, int] | None:
+    """The two halves of "put three +1/+1 counters on target artifact or creature. If
+    it isn't a creature, it becomes a 0/0 creature": the counters' node, the making's
+    node, and the size (power plus toughness) the counters give it; ``None`` for any
+    other line. Which of the two happens is the choice of the target."""
+    nodes = [c.node for c in unit.effects]
+    if len(nodes) != 2 or tag_of(nodes[0]) != "PutCounter":
+        return None
+    laid, made = nodes
+    kinds = {
+        str(kind)
+        for one in list_field(getattr(laid, "target", None), "filters")
+        for kind in list_field(one, "type_filters")
+    }
+    count = getattr(getattr(laid, "count", None), "value", None)
+    if (
+        kinds != {"Artifact", "Creature"}
+        or getattr(laid, "counter_type", None) != "P1P1"
+        or not isinstance(count, int)
+        or tag_of(getattr(made, "target", None)) != "ParentTarget"
+        or not any(
+            getattr(mod, "core_type", None) == "Creature"
+            for static in list_field(made, "static_abilities")
+            for mod in list_field(static, "modifications")
+        )
+    ):
+        return None
+    return laid, made, count + count
+
+
+def _target_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
+    """The two halves of :func:`counters_or_body`, an option each."""
+    for index, unit in enumerate(tree.units):
+        found = counters_or_body(unit)
+        if found is not None:
+            halves = found[:2]
+            for at, node in enumerate(halves):
+                yield (
+                    id(node),
+                    Option(f"{tree.name}|{index}", at, 1, len(halves)),
+                )
+
+
 def _options(tree: ConceptTree) -> dict[object, Option]:
     """Every option of one face, keyed by its unit, its unit and mode, its nodes. Walked
     once a tree (``reads.memo_on``)."""
@@ -343,6 +389,7 @@ def _options(tree: ConceptTree) -> dict[object, Option]:
             **dict(_either_options(t)),
             **dict(_entered_options(t)),
             **dict(_price_options(t)),
+            **dict(_target_options(t)),
         },
     )
 

@@ -56,6 +56,11 @@ ROW_CLASSES: dict[str, type | None] = {
     # a counted amount: a factor of 1 on the life link's own reading, no ``admits``
     "life": None,
     "ambush": None,
+    # packet p3-bodies: a copy's own lines, a count of the card's own copies and a wait
+    # for the turn a card may be cast on read no link's condition
+    "second cast": None,
+    "bodies": None,
+    "every family": None,
 }
 #: The facts ``quick_pass._out_kinds`` reads.
 FACTS = frozenset({"condition", "condition_reads"})

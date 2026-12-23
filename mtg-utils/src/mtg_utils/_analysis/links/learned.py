@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import ability_classes as ac
-from mtg_utils._analysis.links import deaths, energy
+from mtg_utils._analysis.links import deaths, energy, token_learned
 from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import faces as fc
 from mtg_utils._analysis.links import families as fm
@@ -189,6 +189,8 @@ def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
             kind = ac.LEARNED[key]
             if key == ac.ENERGY_LEFT:
                 amounts = (energy_left(its_card, its_board, a.face, a.unit),)
+            elif key in token_learned.kinds_at(its_card, a.unit):
+                amounts = (token_learned.amount(its_card, its_board, a.unit, key),)
             elif kind.measure == "turns":
                 amounts = (in_force * (row["condition"] if a.conditional else 1.0),)
             elif kind.measure == "a card":

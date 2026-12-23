@@ -278,6 +278,7 @@
     "GenericEffect/AddSupertype": {"by": [], "said": "a permanent's type, colour or name changed"},
     "GenericEffect/AddToughness": {"by": ["boost", "leave:AddToughness"], "said": "a creature's size changed"},
     "GenericEffect/AddType": {"by": [], "said": "a permanent's type, colour or name changed"},
+    "GenericEffect/AddType/creature": {"by": ["made body", "enters"], "said": "a permanent made a creature, no size said"},
     "GenericEffect/AssignDamageFromToughness": {"by": ["effect_events"], "said": "damage dealt by toughness"},
     "GenericEffect/ChangeController": {"by": ["taken"], "said": "a permanent taken"},
     "GenericEffect/GrantAllActivatedAbilitiesOf": {"by": ["effect_events"], "said": "another card's abilities handed out"},

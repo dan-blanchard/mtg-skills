@@ -36,7 +36,7 @@ from dataclasses import dataclass, replace
 from itertools import combinations, pairwise
 from typing import TYPE_CHECKING, NamedTuple
 
-from mtg_utils._analysis.links import having, how_many
+from mtg_utils._analysis.links import cast_when, having, how_many
 from mtg_utils._analysis.links.cost_changes import (
     GRAVEYARD_SPELLS,
     CostLink,
@@ -446,7 +446,8 @@ def as_cast(card: dict, board: Board) -> Board:
     if not arrival.rows or is_read(arrival):
         return board
     cuts = card_cuts(card)
-    if not cuts and not split_id(str(card.get("oracle_id") or ""))[1]:
+    way = split_id(str(card.get("oracle_id") or ""))[1]
+    if not cuts and not way and not cast_when.shares(card, board):
         return board
     if isinstance(arrival, Again):
         first = as_cast(card, replace(board, arrival=arrival.first_cast)).arrival
@@ -474,6 +475,8 @@ def _arrival(cuts: tuple[Cut, ...], card: dict, board: Board) -> AsCast:
         floor=0 if any(cut.coloured for cut in cuts) else card_pips(card),
         off=tuple(off),
         share=paid if way == PAID else tuple(1 - share for share in paid),
+        # a turn its own "cast this spell only if" lets it be cast on
+        there=cast_when.shares(card, board),
     )
 
 

@@ -410,6 +410,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/arriving_bodies.py",
         "_analysis/links/back_face.py",
         "_analysis/links/boost_impact.py",
+        # the share of copies cast, for a token copy's own lines (packet p3-bodies)
+        "_analysis/links/copy_again.py",
         # a cast from a graveyard reads the graveyard counts and the back face's
         # type alone, never the number (row CG.1)
         "_analysis/links/draw_impact.py",
@@ -430,6 +432,10 @@ def test_nothing_reads_the_number():
         "_analysis/links/save_impact.py",
         "_analysis/links/token_bodies.py",
         "_analysis/links/token_body_impact.py",
+        # the card's front face alone, never the number (packet p3-bodies)
+        "_analysis/links/token_learned.py",
         "_analysis/links/waits.py",
+        # what a Vehicle awake brings, for ``animated`` alone (packet p3-bodies)
+        "_analysis/links/waking.py",
         "_analysis/links/wants.py",
     ]

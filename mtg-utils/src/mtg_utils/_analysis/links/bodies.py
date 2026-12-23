@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read, of_part
 from mtg_utils._analysis.links import boosts, how_many, legacy, terms
-from mtg_utils._analysis.links.choices import Option, option_of
+from mtg_utils._analysis.links.choices import Option, counters_or_body, option_of
 from mtg_utils._analysis.links.countering import EFFECT_READS as COUNTER_EFFECTS
 from mtg_utils._analysis.links.deaths import (
     EFFECT_ROUTES,
@@ -1399,6 +1399,14 @@ def _animated_bodies(
                     (node, static, lasts, getattr(node, "target", None))
                     for static in list_field(node, "static_abilities")
                 ]
+    either = counters_or_body(unit)
+    if either is not None:
+        # the artifact half of "target artifact or creature": the counters of the same
+        # line are its size, and one artifact is made a creature once
+        _laid, node, _size = either
+        found += [
+            (node, static, "", None) for static in list_field(node, "static_abilities")
+        ]
     itself = _animates_itself(tree, unit)
     found += [(node, static, FOR_A_TURN, None) for node, static in itself]
     out: list[MadeBodyLink] = []
@@ -1434,7 +1442,7 @@ def _animated_bodies(
                 kind=ANIMATED,
                 count=1,
                 counters=0,
-                base=size or 0,
+                base=(size or 0) + (either[2] if either is not None else 0),
                 counts=how_many.PAID_X if by_x else "",
                 delivery="spell" if attached else unit_delivery(unit, tree),
                 own_moment=bool(event.get("own_moment", False)),
@@ -1464,10 +1472,25 @@ def _animated_bodies(
                     *(("Token",) if brings else ()),
                     *(("PutCounter/size",) if grows else ()),
                 ),
-                use=_use(tree, index, unit, facts, back_face=back_face),
+                use=_once(tree, index, unit, facts, back_face=back_face)
+                if either is not None
+                else _use(tree, index, unit, facts, back_face=back_face),
             )
         )
     return out
+
+
+def _once(
+    tree: ConceptTree,
+    index: int,
+    unit: AbilityUnit,
+    facts: dict[str, Any],
+    *,
+    back_face: bool,
+) -> boosts.BoostLink:
+    """The use of a line whose body is made once, however often the line goes off."""
+    use = _use(tree, index, unit, facts, back_face=back_face)
+    return replace(use, repeatable=False)
 
 
 def _sized_by_x(mods: Sequence[object]) -> bool:

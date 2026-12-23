@@ -4216,8 +4216,8 @@
     "what": "the tokens a use makes, for each opponent where the text says each"
    },
    "status": "quick pass",
-   "direction": "either",
-   "why": "a creature an OPPONENT gets (Hunted Bonebrute's Dogs, The Sentry's Void, Beast Within's 3/3, Severance Priest's Spirit): what one more creature of theirs of its size and flying class costs you (data/body_presence.json kinds.theirs, the worth of one fewer), below 0 and a part of its own, never netted. 'Its controller creates' after a removal is read as an opponent's (HIGH: you may aim at your own); an X/X of the exiled card's mana value is a spell's mean one, made each time the card leaves (HIGH: nothing may have been exiled); its other keywords (indestructible, 'attacks each combat') unread",
+   "direction": "high",
+   "why": "a creature an OPPONENT gets (Hunted Bonebrute's Dogs, The Sentry's Void, Beast Within's 3/3, Severance Priest's Spirit): what one more creature of theirs of its size and flying class costs you (data/body_presence.json kinds.theirs, the worth of one fewer), below 0 and a part of its own, never netted. HIGH for a 1/1, as TK.1: it reads the small band, whose bodies are mostly 2/2. 'Its controller creates' after a removal is read as an opponent's (HIGH: you may aim at your own); an X/X of the exiled card's mana value is a spell's mean one, made each time the card leaves (HIGH: nothing may have been exiled); its other keywords (indestructible, 'attacks each combat') unread",
    "decision": "11, 74, 75, 80, 227; G690, G704 (3)",
    "example": "Hunted Bonebrute"
   },
@@ -4364,6 +4364,86 @@
    "why": "\"Sacrifice four tokens\", \"three Rats\", \"three Foods\", \"three Clues\" on a card that makes them itself: the price is there from the turn by which the maker has gone off often enough since the card came, a Poisson count at the counted rate of its event (a permanent of yours that left this turn, a nontoken creature of yours that enters, an opposing creature that leaves), the board's own attack or event rate where none is counted, .7 for a price or a condition in the maker's line; what other cards bring is left out (LOW in a token deck); a token made as another is created goes off as seldom as the ladder's sometimes (like a token of yours held, .19 to .38); a token given up elsewhere (a Clue cracked, a Food eaten) is still counted here (HIGH)",
    "decision": "74, 75, 80, 227; G690",
    "example": "Izoni, Center of the Web"
+  },
+  {
+   "id": "R2T.S2.b3",
+   "word": "waking.ANOTHER",
+   "family": "presence",
+   "formula": "awake for good, for another permanent tapped",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a Vehicle that becomes a creature for good as you tap ANOTHER Mount or Vehicle: from the turn there is one (data/kinds_held.json, each kind's own chance taken apart), its printed body over what it is worth crewed; a counted number of counters on a body in the top band raises nothing. The other one's attack that turn is not charged: HIGH by a turn of it, once",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Spire Mechcycle",
+   "mark": "quick pass R2T.S2.b3: awake for good once there is another Mount or Vehicle to tap"
+  },
+  {
+   "id": "R2T.S3.b3",
+   "word": "waking.GROWN",
+   "family": "presence",
+   "formula": "woken with a counter",
+   "lift": null,
+   "factor": {
+    "value": 0.5,
+    "what": "half a round a use: it attacks or it blocks, as row BC.3"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a Vehicle an ability of its own wakes until end of turn and lays a +1/+1 counter on: each use (the shared uses of its price) half a round of its body, with the counters of earlier uses, over what it is worth crewed that turn, less the creatures the use taps, never below 0: three creatures tapped cost more than flying for a turn brings, so Voyager Glidecar reads its crewed body alone. LOW: a creature that came this turn taps for nothing, and a counter raises a later crewed turn too; what a sacrifice gives up is the removal family's",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Phantom Train",
+   "mark": "quick pass R2T.S3.b3: a Vehicle woken with a counter reads half a round of its body a use"
+  },
+  {
+   "id": "R2T.S4.b3",
+   "word": "copy_again.ROW",
+   "family": "second cast",
+   "formula": "a copy's own lines",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a token that is a copy of the card itself (offspring, embalm, eternalize) has the card's own triggers and statics again: each such line's figure in its own family, times the copies a cast of the card makes; a line that asks a price as it resolves (Bushy Bodyguard's forage) asks it a second time where the copy comes in with the card: the condition value once more. A kill's best target is gone the second time: HIGH; the copy's other size on its own boosts, and an activated ability with its mana shared: unread, LOW",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Bushy Bodyguard"
+  },
+  {
+   "id": "R2T.S5.b3",
+   "word": "cast_when.ROW",
+   "family": "every family",
+   "formula": "the arrival waits for a turn the card may be cast",
+   "lift": null,
+   "factor": {
+    "step": "sometimes"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "\"Cast this spell only if a creature died this turn\" (Grim Wanderer): the copy in hand is cast on the first turn it could be that is such a turn, own turns and, with flash, each opponent's. Nobody has counted ANY creature's death by turn yet: like \"a creature died this turn\", .18 to .31 (the ladder's own neighbour, provisional); LOW for a player who trades or kills to let it come",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Grim Wanderer"
+  },
+  {
+   "id": "R2T.S6.b3",
+   "word": "token_counts.OWN_COPIES",
+   "family": "bodies",
+   "formula": "one other copy of the card, on the step's share of turns",
+   "lift": null,
+   "factor": {
+    "step": "even"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "\"the number of other creatures you control named Hare Apparent\": how many copies its decks run, and have out, is counted by nothing. A deck that plays it plays several (the second-copy share of any card, .029, is far too LOW) and has more than one out late, fewer than one as the first comes (ONE is two to three times HIGH): one other on half of the casts, like the ladder's even events",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Hare Apparent"
   }
  ]
 }

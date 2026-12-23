@@ -33,6 +33,7 @@ from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import cast_when, waking
 from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.creature_body import (
@@ -64,12 +65,18 @@ OTHERS_TURNS = "on others' turns"
 COPY = "a copy"
 WOKEN = "woken another way"
 LAND = "a land for good"
+#: A Vehicle woken for good at another price than mana (:mod:`waking`).
+FOR_ANOTHER = "for good, for another permanent tapped"
+#: A Vehicle a line of its own wakes and lays a counter on.
+GROWN = "woken, with a counter"
 ROWS = {
     LAND: "R8.2",
     FOR_GOOD: "BF.1",
     OTHERS_TURNS: "BF.2",
     COPY: "BF.3",
     WOKEN: "BC.3",
+    FOR_ANOTHER: waking.ANOTHER,
+    GROWN: waking.GROWN,
 }
 #: The breakdown's keys.
 SOURCES = {
@@ -78,6 +85,8 @@ SOURCES = {
     OTHERS_TURNS: "a creature on others' turns",
     COPY: "the creature it copies",
     WOKEN: "a creature without its crew",
+    FOR_ANOTHER: "once it has become a creature",
+    GROWN: "a creature without its crew",
 }
 #: Why a permanent that becomes a creature is still unread.
 MANY_COLOURS = "its cost asks more than two colours"
@@ -115,6 +124,10 @@ class Becomes:
     units: tuple[int, ...] = ()
     open_units: tuple[int, ...] = ()
     unread: str = ""
+    #: the kinds of the one other permanent its waking taps (:data:`FOR_ANOTHER`)
+    taps: tuple[str, ...] = ()
+    #: the counters each waking lays on it (:data:`GROWN`)
+    counters: int = 0
 
 
 def _self(node: object) -> bool:
@@ -155,6 +168,19 @@ def _counters(node: object, kind: str) -> int | None:
         return None
     count = getattr(node, "count", None)
     return int(getattr(count, "value", 0)) if tag_of(count) == "Fixed" else None
+
+
+def _more_is_no_more(node: object, body: CreatureBody) -> bool:
+    """Whether a counted number of +1/+1 counters laid on the card raises nothing: the
+    body is in the top band before them."""
+    size = bp.band((body.power or 0) + (body.toughness or 0))
+    top = bp.body_presence_input()["meta"]["bands"][size]["hi"] is None
+    return (
+        top
+        and tag_of(node) == "PutCounter"
+        and getattr(node, "counter_type", None) == _PLUS
+        and _self(getattr(node, "target", None))
+    )
 
 
 def _awake(
@@ -277,12 +303,13 @@ def _by_ability(tree: ConceptTree) -> Becomes | None:
             None,
         )
         cost = _cost(unit) if static is not None else None
-        if cost is None or (
+        taps = waking.tapped_kinds(unit) if static is not None else ()
+        if (cost is None and not taps) or (
             bf._under_a_condition(unit)  # noqa: SLF001
             and not _is_no_creature_yet(unit)
         ):
             continue
-        mana, colours = cost
+        mana, colours = cost or (0, 0)
         if colours > len(_SIZED):
             return Becomes(FOR_GOOD, unread=MANY_COLOURS)
         laid = [_counters(node, _PLUS) for node in nodes]
@@ -290,10 +317,14 @@ def _by_ability(tree: ConceptTree) -> Becomes | None:
         if body is None:
             return None
         whole = all(
-            tag_of(node) == "GenericEffect" or n is not None
+            tag_of(node) == "GenericEffect"
+            or n is not None
+            or _more_is_no_more(node, body)
             for node, n in zip(nodes, laid, strict=True)
         )
-        return Becomes(FOR_GOOD, mana, body, units=(index,) if whole else ())
+        kind = FOR_ANOTHER if taps else FOR_GOOD
+        units = (index,) if whole else ()
+        return Becomes(kind, mana, body, units=units, taps=taps)
     return None
 
 
@@ -357,6 +388,30 @@ def _woken_units(tree: ConceptTree) -> tuple[int, ...]:
             for static in statics
         )
     )
+
+
+def _grown(tree: ConceptTree) -> Becomes | None:
+    """A Vehicle's ability that makes it a creature until end of turn and lays a fixed
+    number of +1/+1 counters on it, whether or not it has a crew."""
+    for index, unit in enumerate(tree.units):
+        nodes = [c.node for c in unit.effects]
+        laid = [n for node in nodes if (n := _counters(node, _PLUS))]
+        wakes = [
+            static
+            for node in nodes
+            if tag_of(node) == "GenericEffect"
+            and getattr(node, "duration", None) == "UntilEndOfTurn"
+            for static in list_field(node, "static_abilities")
+            if _makes_creature(static)
+        ]
+        if (
+            unit.origin == "ability"
+            and len(laid) == len(wakes) == 1
+            and len(nodes) == len(laid) + len(wakes)
+            and (body := _awake(tree, wakes[0], 0)) is not None
+        ):
+            return Becomes(GROWN, body=body, units=(index,), counters=laid[0])
+    return None
 
 
 def woken_behind(card: dict) -> tuple[int, ...]:
@@ -451,6 +506,8 @@ def becomes(card: dict) -> Becomes | None:
         woken = _woken_units(tree)
         if woken:
             return Becomes(WOKEN, units=woken)
+    if "Vehicle" in tree.card_subtypes and (grown := _grown(tree)) is not None:
+        return grown
     return _by_ability(tree) or _by_counters(tree)
 
 
@@ -462,15 +519,23 @@ def _crewed(body: CreatureBody, board: Board, turn: int) -> float:
     return sum(points for _source, _part, points in rows)
 
 
+def _awake_by(card: dict, how: Becomes, board: Board, cast_on: int, turn: int) -> float:
+    """The share of the copies cast on own turn ``cast_on`` that have paid to wake for
+    good by the end of own turn ``turn``."""
+    if how.taps:
+        return waking.another_share(how.taps, board, turn)
+    paid = bf.Turning(bf.PAID, how.mana, chosen=True)
+    return bf.turned(paid, board, cast_on, turn, printed_value(card))
+
+
 def _for_good(card: dict, how: Becomes, body: CreatureBody, board: Board) -> float:
     """What the creature's rents bring over the card's as it stands."""
     base = card_body(card)
-    paid = bf.Turning(bf.PAID, how.mana, chosen=True)
     total = 0.0
     for cast_on, profile in bp.profiles(card, board):
         for turn, weight in profile:
             gain = bf._points(body, board, turn) - _crewed(base, board, turn)  # noqa: SLF001
-            share = bf.turned(paid, board, cast_on, turn, printed_value(card))
+            share = _awake_by(card, how, board, cast_on, turn)
             total += weight * share * max(0.0, gain)
     return total
 
@@ -507,6 +572,13 @@ def _woken(card: dict, how: Becomes, board: Board) -> float:
         read = lim.reading(link, card, board)
         for turn, q in lim.uses(read, printed_value(card), board, stays_as(card)):
             used[turn] = used.get(turn, 0.0) + q * lim.chance(link)
+    if how.body is not None:
+        weights = bp.weights(card, board)
+        crewed = {turn: _crewed(base, board, turn) for turn, _weight in weights}
+        unit = tree.units[how.units[0]]
+        return waking.brought(
+            how.body, unit, used, weights, crewed, how.counters, board
+        )
     total = 0.0
     for turn, weight in bp.weights(card, board):
         whole = sum(
@@ -556,12 +628,11 @@ def asked(card: dict, board: Board) -> float:
     how = becomes(card)
     if how is None or not how.mana:
         return 0
-    paid = bf.Turning(bf.PAID, how.mana, chosen=True)
     used = 0.0
     for cast_on, profile in bp.profiles(card, board):
         before = 0.0
         for turn, weight in profile:
-            now = bf.turned(paid, board, cast_on, turn, printed_value(card))
+            now = _awake_by(card, how, board, cast_on, turn)
             used += weight * max(0.0, now - before) * tapped_price_on(turn, "use")
             before = now
     return how.mana * used
@@ -571,6 +642,10 @@ def presence(card: dict, board: Board) -> bp.Presence:
     """The body of ``card``: what it becomes where this module reads it, else as
     ``back_face.presence`` reads it."""
     got = bf.presence(card, board)
+    if got.value and cast_when.shares(card, board):
+        # its cast waits for a turn its own text allows (``ways.as_cast``)
+        row = qp.row(cast_when.ROW)
+        got = replace(got, status=str(row["status"]), marks=(*got.marks, cast_when.ROW))
     how = becomes(card)
     if how is None:
         return got
@@ -580,10 +655,10 @@ def presence(card: dict, board: Board) -> bp.Presence:
         return replace(got, marks=(*got.marks, how.unread))
     row = qp.row(ROWS[how.kind])
     kind = got.kind
-    if how.kind == WOKEN or how.body is not None:
+    if how.kind in (WOKEN, GROWN) or how.body is not None:
         points = (
             _woken(card, how, board)
-            if how.body is None
+            if how.kind in (WOKEN, GROWN) or how.body is None
             else bf.from_then_on(
                 card, bf.Turning(bf.PAID, how.mana, chosen=True), how.body, board
             )

@@ -43,6 +43,10 @@ OLDER = frozenset(
 #: The rows since, each with what it does to a line whose figures stand.
 MOVES_NO_FIGURE = {
     (
+        "Mage's Attendant",
+        "triggers",
+    ): "the Wizard's counter is on a link; a counter used later waits for its number",
+    (
         "Abstruse Appropriation",
         "abilities",
     ): "the mana that casts the exiled card: the permission stays silent",

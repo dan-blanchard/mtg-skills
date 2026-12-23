@@ -12,7 +12,6 @@ import pytest
 
 from mtg_utils._analysis.links import bodies as body_module
 from mtg_utils._analysis.links import having, how_many, terms, token_counts
-from mtg_utils._analysis.links.answers import OWN_COPIES
 from mtg_utils._analysis.links.bodies import body_links as bodies_of
 from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.impact import (
@@ -160,12 +159,14 @@ def test_a_number_nothing_counts_reads_one(name):
     assert 0.36 < bodies(card, LIMITED) < 0.5
 
 
-def test_the_cards_own_other_copies_read_nothing():
+def test_the_cards_own_other_copies_read_one_on_half_of_the_casts():
+    # row R2T.S6.b3 (packet p3-bodies): no file counts how many copies a deck runs
     card = test_card("Hare Apparent")
     (link,) = card_body_links(card)
     assert link.counts == token_counts.OWN_COPIES
-    got = token_bodies(card, LIMITED)
-    assert (got.body, got.left) == (0.0, (OWN_COPIES,))
+    # .871 cast x one Rabbit x .5
+    assert 0.39 < bodies(card, LIMITED) < 0.48
+    assert not token_bodies(card, LIMITED).left
 
 
 @pytest.mark.parametrize("name", ["Death-Priest of Myrkul", "Kavaron Harrier"])
