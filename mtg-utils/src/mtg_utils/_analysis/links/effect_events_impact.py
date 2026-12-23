@@ -38,9 +38,8 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
-from mtg_utils._analysis.links import how_many
+from mtg_utils._analysis.links import how_many, token_counts
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links import token_counts
 from mtg_utils._analysis.links.answers import NO_CONDITION
 from mtg_utils._analysis.links.boost_impact import holding
 from mtg_utils._analysis.links.boosts import BoostLink
