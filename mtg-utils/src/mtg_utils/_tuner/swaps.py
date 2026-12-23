@@ -2014,10 +2014,11 @@ def propose_swaps(
         ``refused``, the pick ``search`` found for it (``lowers_removal``): the
         same search asked again past that pick, and past each next one the
         guard refuses too, in the order the search ranks them. It falls at most
-        ``_CHEAPER_WINDOW`` candidates, as far as the near tie looks down a page
-        for another add in a pick's place; past that, or when the search runs
-        dry, ``(None, None)``: the cut is passed over. Every other gate holds
-        for each of them, so an upgrade's is still an upgrade of the cut
+        ``_CHEAPER_WINDOW`` candidates, each one that passes every other gate,
+        wherever it stands on its page: the near tie's own stop by position
+        (``_WINDOW_REACH``) is not applied to a fall. Past the ten, or when the
+        search runs dry, ``(None, None)``: the cut is passed over. Every other gate
+        holds for each of them, so an upgrade's is still an upgrade of the cut
         (``_upgrades``). Deep Clue Sea kept Fumigate because Cyclonic Rift,
         first on the board-wipe page, was refused, with Wrath of God behind it
         (2026-12-22)."""
@@ -2642,11 +2643,6 @@ def propose_swaps(
             msg="fill open slots with in-identity cards",
         )
 
-    # The proposal read whole: an add whose job runs on the deck (a draw
-    # engine's fuel, a narrow team's protection) is read again against the
-    # deck the proposal leaves, and dropped when the same proposal's cuts took
-    # its fuel — Sephara, Sky's Blade's flyers went to six other swaps
-    # (Silverquill Influence, 2026-11-02).
     def next_fueled(
         search: tuple[dict, dict] | None, cut: CardClass, avenue: str | None
     ) -> tuple[tuple[dict, float, bool] | None, str | None]:
@@ -2657,6 +2653,11 @@ def propose_swaps(
         )
         return picked, avenue
 
+    # The proposal read whole: an add whose job runs on the deck (a draw
+    # engine's fuel, a narrow team's protection) is read again against the
+    # deck the proposal leaves, and dropped when the same proposal's cuts took
+    # its fuel — Sephara, Sky's Blade's flyers went to six other swaps
+    # (Silverquill Influence, 2026-11-02).
     for i in reversed(_unfueled_adds(committed, deck_records, ctx.commanders)):
         cut, add_card, cost, charged = committed.pop(i)
         dropped = swaps.pop(i)
