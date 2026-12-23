@@ -472,8 +472,28 @@ def _reached(turn: int, lag: int, board: Board) -> float:
     return board.reaches[last] / board.reaches[turn]
 
 
+def at_its_best_x(card: dict, link: MadeBodyLink, board: Board) -> MadeBodyLink:
+    """A land that wakes itself at a size of the X paid ("{X}{G}: ... an X/X Hydra"),
+    read as the printed land of its best single X (G7, G8: LOW, a later use pays
+    more): a body of that size at that whole price. Any other link as it is."""
+    used = link.use
+    if not link.itself or link.counts != how_many.PAID_X or used is None:
+        return link
+    fixed = [
+        replace(
+            link,
+            base=x + x,
+            counts="",
+            use=replace(used, mana_in=(used.mana_in or 0) + x * used.x, x=0),
+        )
+        for x in range(1, len(board.reaches))
+    ]
+    return max(fixed, key=lambda one: _bodies_worth(card, one, board))
+
+
 def _bodies_worth(card: dict, link: MadeBodyLink, board: Board) -> float:
     """Each use a body of its own: ``n * chance * sum_t q(t) r_k(t + lag)``."""
+    link = at_its_best_x(card, link, board)
     lag, whole = _lag(link), size(card, link)
     profile, _once = use_profile(card, link, board)
     if link.lasts:
@@ -606,6 +626,7 @@ def asked_mana(card: dict, link: MadeBodyLink, board: Board) -> float:
     {2} on the own turn it is paid, at the measured share (``mana_impact.
     tapped_price_on``, as an equip's is: decision 24)."""
     mana = row_of(link)["body"].get("mana", 0)
+    link = at_its_best_x(card, link, board)
     if link.kind == ANIMATED and link.use is not None and not at_arrival(link):
         mana = _use_of(link).mana_in
     if not mana or link.turned or link.theirs or zero_word(card, link, board):

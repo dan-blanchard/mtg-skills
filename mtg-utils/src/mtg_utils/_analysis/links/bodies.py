@@ -1403,7 +1403,8 @@ def _animated_bodies(
     for node, static, lasts, target in found:
         mods = list_field(static, "modifications")
         size = _set_size(mods)
-        if size is None:
+        by_x = size is None and bool(itself) and _sized_by_x(mods)
+        if size is None and not by_x:
             continue
         event = event_facts(tree, unit)
         facts = _record_facts(tree, unit, node)
@@ -1431,7 +1432,8 @@ def _animated_bodies(
                 kind=ANIMATED,
                 count=1,
                 counters=0,
-                base=size,
+                base=size or 0,
+                counts=how_many.PAID_X if by_x else "",
                 delivery="spell" if attached else unit_delivery(unit, tree),
                 own_moment=bool(event.get("own_moment", False)),
                 graveyard=bool(event.get("graveyard", False)),
@@ -1464,6 +1466,17 @@ def _animated_bodies(
             )
         )
     return out
+
+
+def _sized_by_x(mods: Sequence[object]) -> bool:
+    """Whether the changes set both base power and toughness to the X paid for them
+    ("becomes an X/X Hydra creature")."""
+    by = {
+        tag_of(mod)
+        for mod in mods
+        if tag_of(getattr(getattr(mod, "value", None), "qty", None)) == "CostXPaid"
+    }
+    return by == {"SetPowerDynamic", "SetToughnessDynamic"}
 
 
 def _animates_itself(

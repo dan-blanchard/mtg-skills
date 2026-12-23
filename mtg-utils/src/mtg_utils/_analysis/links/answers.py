@@ -23,6 +23,7 @@ from mtg_utils._analysis.links.effect_events import (
     GENERIC,
     SPELL_RETURNED,
     THEIR_SEARCH,
+    cast_rider,
     change_name,
     event_name,
     own_changes,
@@ -69,6 +70,8 @@ COUNTER_HALF = "/counter"
 #: spell, it gains haste": what a line's mana gives the spell it pays for (phase's
 #: ``grants``), a second effect beside the mana itself.
 MANA_RIDER = "Mana/grants"
+#: A creature that enters as a copy (CR 707.5): the leave family's own copies.
+COPY_AS_IT_ENTERS = "BecomeCopy/enters"
 _TOKENS = frozenset({"Token", "CopyTokenOf"})
 _CITES = re.compile(r"\s*\((?:CR|G\d|digital)[^)]*\)")
 
@@ -94,6 +97,8 @@ def _name(unit: AbilityUnit, node: object) -> str:
         if kind in ("stun", "shield"):
             return f"PutCounter/{kind}"
         return "PutCounter/own" if target == _SELF else "PutCounter/other"
+    if tag == "BecomeCopy" and unit.origin == "replacement":
+        return COPY_AS_IT_ENTERS
     if tag == "Bounce" and event_name(unit, node) == SPELL_RETURNED:
         return SPELL_RETURNED
     if tag == "Sacrifice" and target in (_SELF, _HANDED_BY):
@@ -138,7 +143,9 @@ def typed(unit: AbilityUnit) -> tuple[str, ...]:
     out = [
         _name(unit, c.node)
         for c in unit.effects
-        if tag_of(c.node) != GENERIC and not (handed and tag_of(c.node) == EMBLEM)
+        if tag_of(c.node) != GENERIC
+        and not (handed and tag_of(c.node) == EMBLEM)
+        and not cast_rider(unit, c.node)
     ]
     own = own_changes(unit)
     out += [

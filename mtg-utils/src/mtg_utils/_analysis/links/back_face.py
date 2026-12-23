@@ -86,6 +86,9 @@ CRAFT = "craft"
 #: (Westvale Abbey): the paid kind's curve, from the turn you have that many of them.
 GIVEN = "given"
 _CURVES = {CRAFT: PAID, GIVEN: PAID}
+#: The zero answer of haste on a back the card turns to where it stands
+#: (:func:`turns_where_it_stands`).
+HASTE_TURNED = "haste on a card turned over where it stands: it came on an earlier turn"
 #: Why a crafted back is unread: no file counts what it exiles beside itself.
 NO_MATERIAL = "how often you have its craft's materials is not counted"
 #: Each kind's row of the quick pass.

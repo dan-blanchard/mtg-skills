@@ -120,7 +120,6 @@ def test_a_rolled_rows_death_is_not_this_turns():
     ("card", "word", "stands"),
     [
         (test_card("Sita Varma, Masked Racer"), opened.COUNTED_BASE, opened.ALL),
-        (test_card("Taskmaster, Mercenary Mimic"), opened.COPY_EACH_TURN, opened.ALL),
     ],
     ids=lambda x: x["name"] if isinstance(x, dict) else "",
 )

@@ -4261,23 +4261,6 @@ _DROPPED_MODIFIED_RX = re.compile(
 _DROPPED_SHIELD_RX = re.compile(r"\bwith a shield counter on it\b", re.IGNORECASE)
 
 
-# Osteomancer Adept: "{T}: Until end of turn, you may cast creature spells from
-# your graveyard by foraging in addition to paying their other costs." Phase
-# v0.104.0 types the cast permission (``CastFromZone``) and drops its forage cost
-# entirely — no residue, no ``Forage`` node, no Food sacrifice. CR 701.61a: "To
-# forage means 'Exile three cards from your graveyard or sacrifice a Food'", so
-# the card is a Food payoff (``food_matters``, beside ``forages``' reads).
-_BY_FORAGING_RX = re.compile(r"\bby foraging\b", re.IGNORECASE)
-
-
-def _no_forage_cost_gap(tree: ConceptTree) -> bool:
-    """No forage on the card: no ``Forage`` action and no filter naming a Food
-    (phase writes most forage costs as a Food sacrifice)."""
-    return not any(
-        tag_of(n) == "Forage" or "Food" in filter_subtypes(n) for n in tree.iter_typed()
-    )
-
-
 # ── spell_redirect: a redirect of a spell's target parked as a residue ──────
 # "change that spell's target to another creature" (Meddle, Quicksilver Dragon),
 # "Choose new targets for target spell or ability" (Emissary of Grudges): CR
@@ -4348,26 +4331,6 @@ BRIDGES.update(
     {
         b.bridge_id: b
         for b in (
-            Bridge(
-                bridge_id="forage_cast_permission_cost_dropped",
-                key="food_matters",
-                kind="dropped_clause",
-                todo=(
-                    "upstream phase-rs report candidate (Dan posts): Osteomancer "
-                    "Adept's 'cast creature spells from your graveyard by foraging "
-                    "in addition to paying their other costs' keeps the "
-                    "CastFromZone and drops the forage cost (no node, no residue) "
-                    "— retires on the phase bump that types the cost"
-                ),
-                census=(
-                    "1 hit / the legal corpus's 'by foraging' cards (Osteomancer "
-                    "Adept; the other seven forage cards parse), MTGJSON "
-                    "2026-09-22 @ phase v0.104.0"
-                ),
-                pins=("Osteomancer Adept",),
-                gap=_no_forage_cost_gap,
-                match=_oracle_match(_BY_FORAGING_RX),
-            ),
             Bridge(
                 bridge_id="one_sided_sweep_creature_half_dropped",
                 key="mass_removal",

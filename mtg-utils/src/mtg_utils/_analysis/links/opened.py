@@ -54,8 +54,6 @@ DISCARDED_KIND = "how often a card just discarded is of that kind is uncounted"
 
 #: "Creatures you control have base power and toughness X/X until end of turn."
 COUNTED_BASE = "a base size set to a counted number: no link reads it"
-#: "At the beginning of your first main phase, ~ becomes a copy of ..." (CR 707.2).
-COPY_EACH_TURN = "a body becomes a copy each turn: what it gains is unread"
 #: "Whenever you cast your third spell each turn, this creature becomes prepared":
 #: an event past the second of a turn, so the spell it prepares has no figure.
 RARE_NTH = "prepared past the second of an event a turn: no file counts it"
@@ -158,8 +156,6 @@ def _shape(unit: AbilityUnit) -> Opened | None:
         return Opened(COUNTERS_IF, ("enters",))
     if any(_sets_a_counted_base(n) for n in nodes):
         return Opened(COUNTED_BASE, (ALL,))
-    if unit.trigger_event == "phase" and "BecomeCopy" in tags:
-        return Opened(COPY_EACH_TURN, (ALL,))
     for n in nodes:
         if tag_of(n) == "ZoneChangedThisWay" and getattr(n, "destination", None) in (
             "Hand",

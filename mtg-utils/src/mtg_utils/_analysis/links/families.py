@@ -1817,12 +1817,12 @@ def effect_event_links(card: dict) -> tuple[EffectEventLink, ...]:
     unread = {f"{a.face}|{a.unit}" for a in left if a.cls == ac.E}
     unread -= _reconfigure_unattach(row)
     # a payoff wait no family links ("whenever a creature you control dies, ..."): its
-    # own effect, unless what it waits for is narrowed (no rate of ours says how often)
+    # own effect, a narrowed wait at the board's own share of its kind
     waits = {f"{a.face}|{a.unit}" for a in left if a.cls == ac.B}
     silent = {f"{a.face}|{a.unit}": a.silent for a in left if a.silent}
     out = []
     for link in links:
-        alone = link.unit in unread or (link.unit in waits and not link.watch_narrowed)
+        alone = link.unit in unread or link.unit in waits
         if link.whole and alone:
             out.append(link)
         elif link.verb in silent.get(link.unit, ()) and not link.misnamed:
@@ -2706,8 +2706,9 @@ def _body(card: dict, board: Board) -> dict | None:
 
 def _back_row(card: dict, face: str, body: bp.CreatureBody, got: bp.Presence) -> dict:
     """The body on a card's back face (``back_face``), in :func:`_body`'s fields: the
-    number is the card's, one for both faces; its haste is left unread (whether it
-    attacks the turn it is there is not counted) where it comes anew."""
+    number is the card's, one for both faces. Its haste is worth nothing on a card that
+    turns over where it stands (CR 701.27c: no new object, so it attacks if it came on
+    an earlier turn, CR 302.6), and is left unread on one that comes back turned."""
     read = set(bp.keyword_columns(body))
     kinds = {k: evasion_keyword_kind(k) for k in body.keywords}
     names = {k for k in body.keywords if bp.KEYWORD_COLUMNS.get(k) in read}
@@ -2716,9 +2717,9 @@ def _back_row(card: dict, face: str, body: bp.CreatureBody, got: bp.Presence) ->
     }
     # crew is what a Vehicle's reading is net of (CR 702.122a)
     names |= {"crew"} if body.crew is not None else set()
-    # a card that turns over where it stands came earlier: its haste is worth 0
-    names |= {bp.HASTE} & body.keywords if bf.turns_where_it_stands(card) else set()
     haste = f"{PRESENCE}: {bp.HASTE_MARK}"
+    stays = bf.turns_where_it_stands(card)
+    hasty = [k for k in body.keywords if k == bp.HASTE]
     # a craft whose material no file counts leaves the line open with its word
     word = bf.NO_MATERIAL if not got.value and bf.NO_MATERIAL in got.marks else ""
     return {
@@ -2741,7 +2742,8 @@ def _back_row(card: dict, face: str, body: bp.CreatureBody, got: bp.Presence) ->
         "stated_units": _evasion_units(body),
         "answer": "" if got.value or word else bp.NO_BETTER,
         "keywords": dict.fromkeys(sorted(names), got.status),
-        "keyword_reasons": {k: haste for k in body.keywords - names if k == bp.HASTE},
+        "keyword_reasons": {} if stays else dict.fromkeys(hasty, haste),
+        "keyword_zeros": dict.fromkeys(hasty, bf.HASTE_TURNED) if stays else {},
     }
 
 

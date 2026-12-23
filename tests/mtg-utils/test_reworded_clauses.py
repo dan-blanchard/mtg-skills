@@ -64,6 +64,7 @@ def _figure(name: str, board: Board, family: str, part: str) -> float:
 @pytest.mark.parametrize(
     ("name", "count"),
     [
+        ("Oblivious Bookworm", 1),
         ("Smoky Lounge", 1),
         ("Invasion of New Capenna", 1),
         ("Flotsam", 1),
@@ -175,7 +176,7 @@ def test_the_table_is_the_pinned_parsers():
     """The typed nodes are one parser's: at a pin bump the table is made again."""
     raw = files("mtg_utils").joinpath("data/reworded_clauses.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "c94ab3899e6854db7f5f30e32a51f0bb82e93e5e3f7ae16016131b00d65ecf66"
+        "48e248c67c0151db8904be40319104c52de5ef95c97269d2b398acda7f89fac0"
     )
     assert json.loads(raw)["phase"] == PHASE_TAG, (
         "reworded_clauses.json was written by another phase build: set TAG in "

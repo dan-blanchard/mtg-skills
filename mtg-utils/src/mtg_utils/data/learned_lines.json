@@ -101,7 +101,10 @@
    "name": "flash on a card that is no creature",
    "group": "rules",
    "side": "benefit",
-   "measure": "a card"
+   "measure": "a card",
+   "reads": [
+    "CastFromZone"
+   ]
   },
   "CopySpell": {
    "name": "copies a spell",
@@ -1066,6 +1069,12 @@
    "group": "extra",
    "side": "benefit",
    "measure": "events"
+  },
+  "attacks-taxed": {
+   "name": "opposing creatures can't attack you, or can't block, unless their controller pays",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "turns"
   }
  },
  "statics": {

@@ -40,7 +40,10 @@ def _figures(name: str, board: Board, family: str) -> dict[str, float]:
     ("name", "count"),
     [
         ("Abyssal Harvester", 1),
+        ("Anafenza, Unyielding Lineage", 1),
         ("Arc Spitter", 1),
+        ("Ares, God of War", 1),
+        ("Osteomancer Adept", 1),
         ("Bane of Bala Ged", 1),
         ("Bitter Work", 1),
         ("Bounding Felidar", 1),
@@ -100,10 +103,10 @@ def test_misread_canary(name, count):
 
 def test_the_table_is_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/misread_abilities.json").read_bytes()
-    digest = "e873712b15d83825b24426751a5d2babaea6206c7a0a564e99fc1ac8ac9ea212"
+    digest = "5a76de7b194a8bf46d20cfa5368ebd640657fe4ffe4040678dea3872b4a1d520"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.MISREAD_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
-    assert len(json.loads(raw)["rows"]) == 39
+    assert len(json.loads(raw)["rows"]) == 42
 
 
 def test_another_reading_finds_no_row():

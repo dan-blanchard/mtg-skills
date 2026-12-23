@@ -35,7 +35,7 @@ from typing import Any
 
 from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ambush_impact as am
-from mtg_utils._analysis.links import answers, tap_impact
+from mtg_utils._analysis.links import answers, lock_impact, tap_impact
 from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
@@ -599,6 +599,8 @@ NO_VALUE_LINKS = {
     mu.NO_ROW: "narrow-mana",
     # an Enduring card that dies and comes back without its body
     ar.ITSELF_NO_CREATURE: "back-no-creature",
+    # an attack or a block the opponents may pay for
+    lock_impact.TAX: "attacks-taxed",
 }
 #: The key of the return of what the card's own exile took (:func:`_ends_its_exile`).
 EXILE_ENDS = "N23"
@@ -1272,6 +1274,10 @@ def _body_keyword(
             status,
             keyword=kw,
         )
+    zero = (b.get("keyword_zeros") or {}).get(n)
+    if zero:
+        sub = f"{ZERO}: {zero}"
+        return Ability(face, -1, A, sub, A, PRESENCE, 0.0, STATED, keyword=kw)
     why = (b.get("keyword_reasons") or {}).get(n)
     if why:
         sub = f"Z its number does not count it: {why}"
@@ -1367,6 +1373,19 @@ def _waits_for_a_body(card: dict, face: str, keyword: str) -> bool:
         and bool(card.get("land"))
         and face == card["name"].partition(" // ")[0]
         and not any(u.get("animates") for u in card["units"])
+    )
+
+
+def _own_flash(u: dict) -> bool:
+    """A line of a card that is no creature, instant or sorcery that lets the card
+    itself be cast at instant speed under a condition (Dragon Grip): phase types a cast
+    with no card named."""
+    return (
+        u["origin"] == "ability"
+        and u["kind"] == "Spell"
+        and [t for t in u["effects"] if t not in GLUE] == ["CastFromZone"]
+        and "Any" in u["deep"]
+        and not {"Creature", "Instant", "Sorcery"} & set(u.get("types") or ())
     )
 
 
@@ -1499,15 +1518,28 @@ def _keyword_rule(u: dict, printed: set[str]) -> bool:
     )
 
 
+#: The families that count a card taken from among those a card exiled.
+_TAKES_EXILED = frozenset({"draw", "enters"})
+
+
 def _fuel(u: dict, face_units: list[dict]) -> bool:
     """Fuel for its own ability (decision 84; N10): a unit typing only counters put on
     the card itself, of a kind with no rule of its own (:data:`RULED_COUNTERS`), that
     another unit of its face reads (:data:`COUNTER_READS`, :data:`COUNTER_MODES`); or
-    only energy given (CR 107.14) that another unit of the card pays."""
+    only energy given (CR 107.14) that another unit of the card pays; or only cards
+    exiled from a library that another unit of the card takes from."""
     eff = [t for t in u["effects"] if t not in GLUE]
     others = [o for o in face_units if (o["face"], o["unit"]) != (u["face"], u["unit"])]
     if eff == ["GainEnergy"]:
         return any(PAY_ENERGY in o["deep"] or PAY_ENERGY in o["costs"] for o in others)
+    if eff == ["ExileTop"]:
+        # cards exiled "with ~" for another line of the card to play or take (CR
+        # 607.2a): that line counts them
+        return any(
+            ("ExiledBySource" in o["deep"] or o["mode"] == "ExileCastPermission")
+            and any(lk["family"] in _TAKES_EXILED for lk in o["links"])
+            for o in others
+        )
     counters = u.get("counters") or ()
     if eff != ["PutCounter"] or "SelfRef" not in u["deep"] or not counters:
         return False
@@ -1681,6 +1713,20 @@ def _ends_its_exile(u: dict, eff: list[str], face_units: list[dict]) -> bool:
     )
 
 
+def _turns_over(u: dict) -> bool:
+    """Whether a unit only turns the card to its other face, now or at a later step
+    (CR 701.27a), whatever it waits on: the other face's lines carry it."""
+    eff = {t for t in u["effects"] if t not in GLUE}
+    # "transform this land, then untap it": it stands ready to attack
+    readied = eff == {"Transform", "SetTapState"} and "SetTapState/Untap" in u["typed"]
+    return (
+        "Transform" in eff
+        and (eff <= {"Transform"} | MOVE_WRAPPERS or readied)
+        and "SelfRef" in u["deep"]
+        and bool(u.get("turns_itself", True))
+    )
+
+
 def _no_value_kind(
     u: dict,
     eff: list[str],
@@ -1697,19 +1743,7 @@ def _no_value_kind(
     (:func:`_fuel`, N10), its own subtype or colour (:data:`OWN_KIND_STATICS`, N12),
     no maximum hand size (CR 402.2, N15), a look at your library's top card
     (:data:`LOOK_AT_TOP`, N18)."""
-    if (
-        "Transform" in eff
-        and (
-            set(eff) <= {"Transform"} | MOVE_WRAPPERS
-            # "transform this land, then untap it": it stands ready to attack
-            or (
-                set(eff) == {"Transform", "SetTapState"}
-                and "SetTapState/Untap" in u["typed"]
-            )
-        )
-        and "SelfRef" in u["deep"]
-        and u.get("turns_itself", True)
-    ):
+    if _turns_over(u):
         return "N7"
     if _ends_its_exile(u, eff, face_units):
         return EXILE_ENDS
@@ -2213,7 +2247,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
                 )
             )
             continue
-        if own_waits:
+        if own_waits and not _turns_over(u):
             ev = "/".join(sorted({w[0] for w in own_waits}))
             out.append(
                 Ability(
@@ -2279,6 +2313,8 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             )
             continue
         learned = _learned_static(u) if rules.owner_list else ""
+        if rules.owner_list and _own_flash(u):
+            learned = _FLASH
         if learned == "static:CantBeBlocked" and any(
             lk["why"] == bi.BESTOWED_NO_MORE for o in face_units for lk in o["links"]
         ):

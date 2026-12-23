@@ -24,6 +24,7 @@ and a copy of anything but a creature. This module holds no number but 0 and 1.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
@@ -185,7 +186,13 @@ def _awake(
         elif tag == "AddKeyword":
             word = getattr(mod, "keyword", "")
             keywords.add(normalised_keyword_name(str(getattr(word, "key", word))))
-        elif tag not in ("AddType", "AddSubtype", "GrantStaticAbility"):
+        elif tag not in (
+            "AddType",
+            "AddSubtype",
+            "RemoveAllSubtypes",
+            "GrantStaticAbility",
+            "GrantTrigger",
+        ):
             return None
     keys.discard("")
     power, toughness = fixed["power"], fixed["toughness"]
@@ -197,7 +204,7 @@ def _awake(
         counted = SizeCount(
             key, each["power"], each["toughness"], itself=_counts_itself(key, tree)
         )
-    return CreatureBody(
+    body = CreatureBody(
         creature=True,
         power=power + counters,
         toughness=toughness + counters,
@@ -206,6 +213,50 @@ def _awake(
         reach=_REACH in keywords,
         keywords=frozenset(keywords),
     )
+    return body if _pumps_in_its_band(body, mods) else None
+
+
+def _is_no_creature_yet(unit: AbilityUnit) -> bool:
+    """Whether the ability's one condition is that the card is no creature ("If this
+    land isn't a creature, it becomes ..."): met the one time it wakes the card."""
+    condition = getattr(unit.node, "condition", None)
+    inner = getattr(condition, "condition", None)
+    return (
+        tag_of(condition) == "Not"
+        and tag_of(inner) == "SourceMatchesFilter"
+        and list_field(getattr(inner, "filter", None), "type_filters") == ["Creature"]
+    )
+
+
+def _pumps_in_its_band(body: CreatureBody, mods: Sequence[object]) -> bool:
+    """Whether every trigger the waking hands the card only makes it bigger until end of
+    turn, inside the band its rent is read at (a band's rent is one: G12)."""
+    for mod in mods:
+        if tag_of(mod) != "GrantTrigger":
+            continue
+        run = getattr(getattr(mod, "trigger", None), "execute", None)
+        pump = getattr(run, "effect", None)
+        sides = [
+            getattr(getattr(pump, side, None), "value", None)
+            for side in ("power", "toughness")
+        ]
+        alone = tag_of(getattr(run, "sub_ability", None)) is None
+        if (
+            tag_of(pump) != "Pump"
+            or tag_of(getattr(pump, "target", None)) != "SelfRef"
+            or not all(isinstance(n, int) for n in sides)
+            or not alone
+        ):
+            return False
+        power, toughness = cast("list[int]", sides)
+        bigger = replace(
+            body,
+            power=(body.power or 0) + power,
+            toughness=(body.toughness or 0) + toughness,
+        )
+        if bp.kind_of(bigger) != bp.kind_of(body):
+            return False
+    return True
 
 
 def _by_ability(tree: ConceptTree) -> Becomes | None:
@@ -226,7 +277,10 @@ def _by_ability(tree: ConceptTree) -> Becomes | None:
             None,
         )
         cost = _cost(unit) if static is not None else None
-        if cost is None or bf._under_a_condition(unit):  # noqa: SLF001
+        if cost is None or (
+            bf._under_a_condition(unit)  # noqa: SLF001
+            and not _is_no_creature_yet(unit)
+        ):
             continue
         mana, colours = cost
         if colours > len(_SIZED):

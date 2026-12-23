@@ -15,9 +15,8 @@ it outright. Each is filled one way, and each way retires itself:
 * **A lane arm over a keyword parameter** — Tomik, Wielder of Law's affinity for
   planeswalkers (``ConceptTree.card_keyword_types``; the repo dropped it, not
   phase, so no canary).
-* **A bridge row** (ADR-0048) — Osteomancer Adept's dropped forage cost
-  (``forage_cast_permission_cost_dropped``; ``test_bridge_ledger`` runs its
-  convergence check).
+* **A row of** ``misread_abilities.json`` — Osteomancer Adept's dropped forage cost
+  (``test_misread_abilities`` holds its canary).
 
 Every recovery and lane arm has a ``retirement_canary`` below: it reads the raw
 phase record and fails RETIRE-READY once phase parses the clause.
@@ -27,7 +26,6 @@ from __future__ import annotations
 
 import pytest
 
-from mtg_utils._analysis.bridge_ledger import BRIDGES
 from mtg_utils._card_ir.clause_grammar import parse_clause, scan_clause, static_token
 from mtg_utils._card_ir.crosswalk import (
     keyword_action_events,
@@ -389,13 +387,10 @@ def test_affinity_for_planeswalkers_is_a_superfriends_payoff():
 # ── Food: Osteomancer Adept (a bridge row) ────────────────────────────────────
 
 
-def test_osteomancer_adept_forages_via_its_bridge():
+def test_osteomancer_adept_forages_by_its_typed_cost():
     """CR 701.61a: to forage is to exile three cards from your graveyard or
-    sacrifice a Food — a Food payoff. phase drops the cost; the bridge serves it,
-    and stands down on a card whose forage parses (a Food sacrifice)."""
-    bridge = BRIDGES["forage_cast_permission_cost_dropped"]
-    assert any(bridge.fires(t) for t in _trees("Osteomancer Adept"))
-    assert not any(bridge.gap(t) for t in _trees("Treetop Sentries"))
+    sacrifice a Food — a Food payoff. phase drops the cost; the row of
+    ``misread_abilities.json`` puts it on the use, so no bridge serves it."""
     assert "food_matters|you|" in _idents("Osteomancer Adept")
 
 

@@ -26,9 +26,8 @@ own pick of what the ability's cost gives up is met: no discard.
 Fix round 2 (G110 as revised): an escape that is the controller's own payment as the
 ability resolves ("unless you waterbend {2}") is the controller's option, declined (the
 owner's G58): the discard is read in full, no outcome. A condition's escape on a
-repeating ability (Oblivious Bookworm) is held at main's reading: the owner's G57 reads
-it as the plain part in full and the ceiling on what the escape adds, and card draw has
-no path that gives that, so the twins are only ever on a one-shot.
+repeating ability gets no twins; Oblivious Bookworm's is typed by its row of
+``reworded_clauses.json`` and read as a loss under the one condition value.
 """
 
 from __future__ import annotations
@@ -396,10 +395,6 @@ def test_the_grammar_reads_an_unless_discard(clause, read):
         # "draw a card, then discard a card unless her additional cost was
         # paid"
         ("Katara, Seeking Revenge", True),
-        # "you may draw a card. If you do, discard a card unless a permanent
-        # entered the battlefield face down under your control this turn or you
-        # turned a permanent face up this turn": a state of the turn
-        ("Oblivious Bookworm", False),
     ],
 )
 def test_the_discard_is_the_escapes_otherwise(name, own):
@@ -423,18 +418,17 @@ def test_the_gain_is_read_in_each_arm(name):
         assert legacy.A_CONDITION in link.unpriced
 
 
-def test_a_conditions_escape_on_a_repeating_trigger_is_held():
+def test_a_conditions_escape_on_a_repeating_trigger_is_a_loss_under_it():
     # "At the beginning of your end step, you may draw a card. If you do,
     # discard a card unless a permanent entered the battlefield face down
     # under your control this turn or you turned a permanent face up this
-    # turn.": card draw has no path for the owner's G57 (the loot in full,
-    # the ceiling on what the escape adds), so the discard is not read and
-    # DRAW L2d holds the trigger to one use, main's reading
+    # turn.": typed by its row of ``reworded_clauses.json``, the loot is read
+    # in full (the owner's G57) with its discard at the one condition value
     (link,) = [
         k for k in card_draw_links(test_card("Oblivious Bookworm")) if k.route == "draw"
     ]
-    assert (link.repeatable, link.discards, link.branch) == (True, 0, ())
-    assert legacy.R6 in link.unpriced
+    assert (link.repeatable, link.discards, link.branch) == (True, 1, ())
+    assert link.loss_if
 
 
 def test_an_escape_the_controller_declines_is_no_outcome():
@@ -508,16 +502,12 @@ _ESCAPED = 1 - 0.30 * 0.75
             "commander",
             0.4615,
         ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
-        # held (fix round 2): main's reading, one use with no discard read
-        # (DRAW L2d), never below the loot with the escape never met
-        # (0.6581 / 0.7698 / 0.6756)
-        ("Oblivious Bookworm", "limited", 0.8277),
-        (
-            "Oblivious Bookworm",
-            "brawl",
-            0.7153,  # repinned: hold's level (slice H)
-        ),  # repinned: Brawl length 8.225 (slice L)
-        ("Oblivious Bookworm", "commander", 0.7342),  # repinned: hold's level (slice H)
+        # its loot typed (row of ``reworded_clauses.json``): 2.77 end steps x .95 x
+        # (1 - .7 x .75: a chosen discard at the one condition value); the other
+        # boards at their own end steps
+        ("Oblivious Bookworm", "limited", 1.2503),
+        ("Oblivious Bookworm", "brawl", 1.1672),
+        ("Oblivious Bookworm", "commander", 1.0795),
         # met: main's reading (0.5447 / 0.6536 / 0.5409)
         ("Wonderscape Sage", "limited", 0.5447),
         ("Wonderscape Sage", "commander", 0.4549),  # repinned: hold's level (slice H)

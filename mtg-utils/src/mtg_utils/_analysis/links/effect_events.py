@@ -619,12 +619,37 @@ def _misnamed(unit: AbilityUnit, node: object) -> bool:
 
 
 def _wrapper(node: object) -> bool:
-    """A wrapper (:data:`WRAPPERS`) or a move of the card itself (a ``ChangeZone``
+    """A wrapper (:data:`WRAPPERS`), the empty head phase gives a modal line (its modes
+    are instructions of their own), or a move of the card itself (a ``ChangeZone``
     whose target is the card: a spell's own "exile it")."""
     tag = tag_of(node) or ""
-    if tag in WRAPPERS:
+    if tag in WRAPPERS or (tag == GENERIC and not any(iter_static_defs(node))):
         return True
     return tag == "ChangeZone" and tag_of(getattr(node, "target", None)) == _SELF
+
+
+#: A finality counter (CR 122.1h: "if it would die, exile it instead").
+_FINALITY = "finality"
+
+
+def cast_rider(unit: AbilityUnit, node: object) -> bool:
+    """Whether ``node`` only says where the card the line lets you cast goes afterwards:
+    "if that spell would be put into a graveyard, exile it instead" (or put it on the
+    bottom of a library), or the finality counter it enters with."""
+    before = []
+    for c in unit.effects:
+        if c.node is node:
+            break
+        before.append(tag_of(c.node))
+    if "CastFromZone" not in before:
+        return False
+    tag = tag_of(node)
+    if tag == "AddPendingETBCounters":
+        return str(getattr(node, "counter_type", "")).lower() == _FINALITY
+    return tag_of(getattr(node, "target", None)) == _PARENT and (
+        tag == "PutAtLibraryPosition"
+        or (tag == "ChangeZone" and getattr(node, "destination", None) == "Exile")
+    )
 
 
 def _step(unit: AbilityUnit, node: object) -> bool:
@@ -633,6 +658,8 @@ def _step(unit: AbilityUnit, node: object) -> bool:
     tag = tag_of(node)
     if tag == "Choose":
         return len(unit.effects) > 1
+    if cast_rider(unit, node):
+        return True
     return (
         tag == "ChangeZone"
         and tag_of(getattr(node, "target", None)) == "Any"
@@ -917,10 +944,16 @@ _ANY_KIND = frozenset({"Non:Land", "Another"})
 def _picky(unit: AbilityUnit, node: object, name: str) -> bool:
     """Whether the effect's own target is one the board does not always hold: a spell
     or an ability on the stack to copy, a spell of one target, a Room, a creature of
-    a kind or a size, a card in your graveyard to cast."""
+    a kind or a size, a card in your graveyard to cast, or a cast that asks a price of
+    its own beside the card's mana (CR 601.2b)."""
     if name == GRAVEYARD_CAST:
         return True  # a card of the kind to cast again
     target = getattr(node, "target", None)
+    if name == "CastFromZone":
+        return "Graveyard" in filter_inzone_zones(target) or any(
+            getattr(node, asked, None) not in (None, MISSING)
+            for asked in ("additional_cost", "alt_ability_cost")
+        )
     if name.startswith(GENERIC):
         bound = [getattr(d, "affected", None) for d in iter_static_defs(node)]
         if tag_of(target) not in ("Typed", "Or", "And"):

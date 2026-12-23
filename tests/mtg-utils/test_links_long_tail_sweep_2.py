@@ -96,10 +96,11 @@ def test_a_bestowed_line_is_worth_no_more_than_the_creature() -> None:
     assert lines[1].sub == lines[2].sub == f"{ac.ZERO}: {bi.BESTOWED_NO_MORE}"
 
 
-# invariant: a mode's pump is its own option, a narrowed wait has no counted rate
-def test_a_modal_pump_and_a_narrowed_wait_stay_as_they_were() -> None:
+# invariant: a mode's pump is its own option; a narrowed wait is read by its effect, at
+# the deaths of that kind the board counts (G4, G5)
+def test_a_modal_pump_stays_as_it_was_and_a_narrowed_wait_is_read() -> None:
     assert not any(tr.FIGHTS in a.sub for a in _classed("Epic Fight"))
-    assert any(a.cls == ac.B for a in _classed("Éomer, Marshal of Rohan"))
+    assert not any(a.cls == ac.B for a in _classed("Éomer, Marshal of Rohan"))
 
 
 # invariant: on a board whose decks nobody counted by kind, the line stays open (G520)

@@ -36,7 +36,6 @@ def _words(name: str) -> set[str]:
         ("Rosheen, Roaring Prophet", "draw"),
         ("Nahiri's Wrath", "leave"),
         (GLYPHBRIDGE, "leave"),
-        ("Oblivious Bookworm", "draw"),
         ("Standstill", "draw"),
         (RAL, "leave"),
         ("Town Greeter", "life"),
@@ -87,7 +86,6 @@ def test_a_floor_stands(name: str, family: str) -> None:
     ("name", "word"),
     [
         ("Momentum Breaker", op.NOTHING_TO_GIVE),
-        ("Oblivious Bookworm", op.UNLESS),
         ("Standstill", op.WHO_CASTS),
         (RAL, op.NO_TURNING),
         ("Town Greeter", op.KIND_THIS_WAY),

@@ -2540,23 +2540,6 @@
    "mark": "quick pass BC.4: a crafted card's back reads on the counted curve of cards turned over for mana"
   },
   {
-   "id": "R2T.G3.e3",
-   "word": "back_face.GIVEN",
-   "family": "presence",
-   "formula": "turned over for creatures",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "none: the paid turning's counted curve, the counted chance of that many creatures of yours, and the body presence's own rents"
-   },
-   "status": "quick pass",
-   "direction": "either",
-   "why": "G3, a threshold that is counted: a land that turns over for mana, its own {T} (one more mana) and a number of your creatures given up (CR 701.27a: \"Transform this land, then untap it\"): by own turns since your lands pay it AND you have that many creatures (data/board_counts.json), on the counted share of cards turned over for mana (data/back_faces.json, paid), CARRIED; then one more creature of its size from that turn on. The creatures and the life are their own figures. HIGH where you would keep the five; LOW: a deck that plays it makes more creatures than the average one",
-   "decision": "decisions 74, 75, 80, 227; G690",
-   "example": "Westvale Abbey // Ormendahl, Profane Prince",
-   "mark": "quick pass R2T.G3.e3: a land turned over for creatures given up reads on the counted curve of cards turned over for mana, on the turns you have that many"
-  },
-  {
    "id": "BC.5",
    "word": "body_presence.OWN_TURN_SOURCE",
    "family": "presence",
@@ -2917,22 +2900,6 @@
    "example": "Pothole Mole"
   },
   {
-   "id": "R2D.this-turn.e3",
-   "word": "draw_impact.RETURNED_TAKE",
-   "family": "draw",
-   "formula": "a return of a card put into your graveyard this turn",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "none: the counted share of turns on which a creature of yours leaves the battlefield"
-   },
-   "status": "quick pass",
-   "direction": "low",
-   "why": "\"a permanent card in your graveyard that was put there this turn\" (Night Nurse, Samwise the Stouthearted, Salvager of Ruin): the counted share of turns, by own turn, on which a creature of yours left the battlefield (data/event_rates.json, leaves_creature): your turn's and the opponent's for a card with flash, an instant or an ability used at any time, your own turn's alone for any other. LOW: she waits in your hand for such a turn, and a land, an artifact or a discarded card counts too; HIGH: a creature returned to a hand or exiled left as well. More than one card, or no kind the graveyard is counted by: no number",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Night Nurse, Healer of Heroes"
-  },
-  {
    "id": "LR.1",
    "word": "mill_impact.REST_OF_A_LOOK",
    "family": "mill",
@@ -3043,24 +3010,6 @@
    "why": "\"each player draws a card\", \"that player draws a card\" on every player's step or land (Scrawling Crawler, Horn of Greed): the opponents draw what you draw, a part of its own, never netted. HIGH: a trigger that only an attacker of another opponent sets off (Breena); LOW: a spell cast when your hand is the emptier",
    "decision": "74, 75, 77",
    "example": "Scrawling Crawler"
-  },
-  {
-   "id": "R2B.G2",
-   "word": "boost_impact.COUNT_CONDITION",
-   "family": "boost",
-   "formula": "the condition value on a counted boost",
-   "lift": null,
-   "factor": {
-    "ref": [
-     "condition",
-     "value"
-    ]
-   },
-   "status": "quick pass",
-   "direction": "either",
-   "why": "G2: a boost under a condition nobody counts, read as if it were met, times the one condition value (general_inputs.json `condition`): a counted boost ('attacks alone', a Class's level), the one Treasure a card makes paying for a creature. Words: 'a counted boost under a condition: unread'.",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Team Avatar"
   },
   {
    "id": "R2.1",
@@ -3549,6 +3498,24 @@
    "example": "Crumb and Get It"
   },
   {
+   "id": "R2B.G2",
+   "word": "boost_impact.COUNT_CONDITION",
+   "family": "boost",
+   "formula": "the condition value on a counted boost",
+   "lift": null,
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G2: a boost under a condition nobody counts, read as if it were met, times the one condition value (general_inputs.json `condition`): a counted boost ('attacks alone', a Class's level), the one Treasure a card makes paying for a creature. Words: 'a counted boost under a condition: unread'.",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Team Avatar"
+  },
+  {
    "id": "R2C.G1",
    "word": "cost_impact.ABILITY_COUNT_ROW",
    "family": "cost",
@@ -3695,6 +3662,39 @@
    "why": "a token whose own trigger puts +1/+1 counters on it (Zabu's landfall, Ka-Zar of the Savage Land): from the turn after it is made, a land's entering at the counted land drops, any other event at its row's count, its body raised by all it has by then; the land played on the turn it is made is not counted (LOW)",
    "decision": "74, 75, 80, 227; G690",
    "example": "Ka-Zar of the Savage Land"
+  },
+  {
+   "id": "R2T.G3.e3",
+   "word": "back_face.GIVEN",
+   "family": "presence",
+   "formula": "turned over for creatures",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the paid turning's counted curve, the counted chance of that many creatures of yours, and the body presence's own rents"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G3, a threshold that is counted: a land that turns over for mana, its own {T} (one more mana) and a number of your creatures given up (CR 701.27a: \"Transform this land, then untap it\"): by own turns since your lands pay it AND you have that many creatures (data/board_counts.json), on the counted share of cards turned over for mana (data/back_faces.json, paid), CARRIED; then one more creature of its size from that turn on. The creatures and the life are their own figures. HIGH where you would keep the five; LOW: a deck that plays it makes more creatures than the average one",
+   "decision": "decisions 74, 75, 80, 227; G690",
+   "example": "Westvale Abbey // Ormendahl, Profane Prince",
+   "mark": "quick pass R2T.G3.e3: a land turned over for creatures given up reads on the counted curve of cards turned over for mana, on the turns you have that many"
+  },
+  {
+   "id": "R2D.this-turn.e3",
+   "word": "draw_impact.RETURNED_TAKE",
+   "family": "draw",
+   "formula": "a return of a card put into your graveyard this turn",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted share of turns on which a creature of yours leaves the battlefield"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "\"a permanent card in your graveyard that was put there this turn\" (Night Nurse, Samwise the Stouthearted, Salvager of Ruin): the counted share of turns, by own turn, on which a creature of yours left the battlefield (data/event_rates.json, leaves_creature): your turn's and the opponent's for a card with flash, an instant or an ability used at any time, your own turn's alone for any other. LOW: she waits in your hand for such a turn, and a land, an artifact or a discarded card counts too; HIGH: a creature returned to a hand or exiled left as well. More than one card, or no kind the graveyard is counted by: no number",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Night Nurse, Healer of Heroes"
   },
   {
    "id": "R2T.G4.b2",
