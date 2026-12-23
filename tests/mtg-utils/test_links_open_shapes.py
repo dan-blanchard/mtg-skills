@@ -13,7 +13,7 @@ from mtg_utils._analysis.links import ways
 from mtg_utils._analysis.links.families import CARD_FAMILIES, FAMILIES, figures_of
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED, bodies, impact
 from mtg_utils._analysis.links.labels import takes_another_permanent
-from mtg_utils._analysis.roles import is_interaction, removals_a_game
+from mtg_utils._analysis.roles import removals_a_game
 from mtg_utils._card_ir.reworded_clauses import open_rows, reading
 from mtg_utils._card_ir.trees import phase_records_for, trees_for
 from mtg_utils.testkit import test_card
@@ -35,18 +35,19 @@ def _faces_opened(name: str) -> set[tuple[str, str]]:
 
 @pytest.mark.parametrize("board", [LIMITED, BRAWL])
 @pytest.mark.parametrize(
-    "name",
+    ("name", "low", "high"),
     [
-        "Invasion of Innistrad // Deluge of the Dead",
-        "Invasion of Kylem // Valor's Reach Tag Team",
-        "Invasion of Tolvada // The Broken Sky",
+        ("Invasion of Innistrad // Deluge of the Dead", 0.45, 0.7),
+        ("Invasion of Kylem // Valor's Reach Tag Team", 0.5, 0.75),
+        ("Invasion of Tolvada // The Broken Sky", 0.7, 1.05),
     ],
 )
-def test_the_tokens_of_a_sieges_back_are_not_made_at_every_cast(name, board):
-    """Two Warriors or two Zombies at each of the Siege's casts, 2 x .689 = 1.38 of them
-    and 15.4 points on limited: as if every Siege were defeated (CR 310.12b)."""
-    assert bodies(test_card(name), board) == 0
-    assert not _figures(name, "token body", board)
+def test_the_tokens_of_a_sieges_back_are_not_made_at_every_cast(name, low, high, board):
+    """Two Warriors or two Zombies at each of the Siege's casts were 1.38 of them, as if
+    every Siege were defeated (CR 310.12b): by the counted share of casts whose back has
+    come (.29 a turn after, .43 two after), in the games that last, .4 x .74 x 2 = .6; a
+    Spirit at each end step the back stands, .67 x 1.3."""
+    assert low <= bodies(test_card(name), board) <= high
 
 
 @pytest.mark.parametrize(
@@ -54,9 +55,7 @@ def test_the_tokens_of_a_sieges_back_are_not_made_at_every_cast(name, board):
 )
 def test_the_front_keeps_its_removal(board, low, high):
     """-13/-13 to an opponent's creature as it enters: the front's own, .63 and .53."""
-    assert _faces_opened("Invasion of Innistrad // Deluge of the Dead") == {
-        ("Deluge of the Dead", op.NO_TURNING)
-    }
+    assert not _faces_opened("Invasion of Innistrad // Deluge of the Dead")
     assert (
         low
         < impact(
@@ -67,12 +66,11 @@ def test_the_front_keeps_its_removal(board, low, high):
 
 
 @pytest.mark.parametrize("board", [LIMITED, BRAWL])
-def test_a_siege_whose_back_alone_deals_damage_is_no_removal(board):
-    """Pyre of the World Tree discards lands to deal 2 damage; the front only trades a
-    hand."""
+def test_a_siege_whose_back_alone_deals_damage_is_little_removal(board):
+    """Pyre of the World Tree discards lands to deal 2 damage, on the counted share of
+    casts whose Siege has fallen; the front only trades a hand."""
     card = test_card("Invasion of Kaldheim // Pyre of the World Tree")
-    assert impact(card, board, "any")[0] == 0
-    assert not is_interaction(card, board=board)
+    assert 0.1 <= impact(card, board, "theirs")[0] <= 0.3
 
 
 # invariant: a creature's back is read by the counted share, a planeswalker's was open
@@ -162,17 +160,18 @@ def test_a_line_stands_at_its_place_in_phases_list(name):
 
 @pytest.mark.parametrize("board", [LIMITED, BRAWL])
 @pytest.mark.parametrize(
-    "name",
+    ("name", "most"),
     [
-        "Invasion of Alara // Awaken the Maelstrom",
-        "Invasion of New Phyrexia // Teferi Akosa of Zhalfir",
+        # its back at the counted share its Siege falls, .43 of the casts
+        ("Invasion of Alara // Awaken the Maelstrom", 0.45),
+        ("Invasion of New Phyrexia // Teferi Akosa of Zhalfir", 0),
     ],
 )
-def test_the_removal_rows_count_leaves_an_opened_line_out(name, board):
+def test_the_removal_rows_count_leaves_an_opened_line_out(name, most, board):
     """Each took one permanent a game there, on a back nobody counted turned; the label
     still finds the card."""
     card = test_card(name)
-    assert removals_a_game(card, board) == 0
+    assert removals_a_game(card, board) <= most
     assert takes_another_permanent(card, None, board.opponents)
 
 

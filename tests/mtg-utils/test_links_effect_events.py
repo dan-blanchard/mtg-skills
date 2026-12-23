@@ -231,6 +231,8 @@ def test_nothing_reads_the_number():
         # faces.py: when a line prepares its card, no figure of this number
         "_analysis/links/faces.py",
         "_analysis/links/families.py",
+        # how often a step puts its counter on (``plain_use``), no figure of this number
+        "_analysis/links/nth_event.py",
     ]
 
 

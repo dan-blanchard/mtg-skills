@@ -38,7 +38,7 @@ from typing import TYPE_CHECKING, Any
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import effect_events as ee
-from mtg_utils._analysis.links import having
+from mtg_utils._analysis.links import having, nth_event
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.bodies import _event_asked
 from mtg_utils._analysis.links.boost_impact import event_uses
@@ -72,6 +72,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     tag_of,
 )
 from mtg_utils._card_ir.trees import (
+    _without,
+    build_trees,
     phase_records_for,
     seed_records,
     seed_trees,
@@ -89,6 +91,7 @@ FRONT, BACK = "front", "back"
 #: What the parts of a face beside the front are called.
 TURNED_PART = "turned over"
 PREPARED_PART = "the prepared spell"
+NTH_PART = "at its Nth counter"
 #: The layout of a preparation card, and the quick pass's row of its spell.
 PREPARE = "prepare"
 PREPARED = "PS.1"
@@ -108,6 +111,8 @@ class FaceRead:
     back: bool
     #: what the back's parts are called
     part: str = TURNED_PART
+    #: the place of the one line this is, where it is no face
+    line: int | None = None
 
 
 @dataclass(frozen=True)
@@ -415,16 +420,83 @@ def _prepared(card: dict, board: Board) -> tuple[FaceRead, ...]:
     )
 
 
+#: Each card's two parts at an Nth counter, by oracle id, with the trees they were cut
+#: from.
+_NTHS: dict[str, tuple[tuple[ConceptTree, ...], tuple[dict, dict]]] = {}
+
+
+def _nth_views(card: dict, ti: int, index: int) -> tuple[dict, dict]:
+    """``card`` without the line at the place ``index`` of its tree ``ti``, and the line
+    alone, each a card: the line as a trigger on its card entering, for the turn the Nth
+    counter comes is the turn it arrives (:func:`_nth`)."""
+    oid = str(card.get("oracle_id") or "")
+    trees = trees_for(dict(card))
+    held = _NTHS.get(oid)
+    if held is None or held[0] is not trees:
+        line = trees[ti].units[index]
+        records = [dict(rec) for rec in phase_records_for(oid)]
+        for rec in records:
+            if rec.get("name") == trees[ti].name:
+                enters = dict(rec["triggers"][line.index])
+                enters.pop("counter_filter", None)
+                enters.update(mode="ChangesZone", destination="Battlefield")
+                rec["triggers"] = [
+                    enters if n == line.index else t
+                    for n, t in enumerate(rec["triggers"])
+                ]
+        places = [(i, n) for i, t in enumerate(trees) for n, _u in enumerate(t.units)]
+        taken = ",".join(f"{i}.{n}" for i, n in places if (i, n) != (ti, index))
+        alone = build_trees(oid, records)
+        cut = {
+            FRONT: _without(trees, f"{ti}.{index}"),
+            BACK: _without(alone, taken) if taken else alone,
+        }
+        out = []
+        for side in (FRONT, BACK):
+            key = f"{oid}|nth {side}"
+            seed_trees(key, cut[side])
+            seed_records(
+                key, tuple(records) if side == BACK else phase_records_for(oid)
+            )
+            out.append({**card, "oracle_id": key})
+        held = _NTHS[oid] = (trees, (out[0], out[1]))
+    return {**card, **held[1][0]}, {**card, **held[1][1]}
+
+
+def _nth(card: dict, board: Board) -> tuple[FaceRead, ...]:
+    """A card with a line that waits for the Nth counter on it, as two: what it does
+    besides, while the line has not sacrificed it, and the line, once, on the turns the
+    counter comes (``nth_event``; QUICK PASS); empty for any other card."""
+    for ti, tree in enumerate(trees_for(card)):
+        found = nth_event.counter_line(tree)
+        if found is None:
+            continue
+        index, nth = found
+        front, back = _nth_views(card, ti, index)
+        how = bf.Turning(bf.NTH, nth=nth)
+        until, then = _boards(
+            how, board, printed_value(card), stays_as(card), of_casts=False
+        )
+        gone = nth_event.ends_itself(tree.units[index])
+        return (
+            FaceRead(front, until if gone else board, tree.name, back=False),
+            FaceRead(back, then, tree.name, back=True, part=NTH_PART, line=index),
+        )
+    return ()
+
+
 def reads(card: dict, board: Board) -> tuple[FaceRead, ...]:
     """The faces of ``card`` by the counted turning, front first; empty for a card the
     turning is not counted for, and on a board with no arrival table (on curve)."""
     if not board.arrival.rows or board.arrival is ON_CURVE:
         return ()
-    if not (card.get("card_faces") or ())[1:] or card.get("layout") == "modal_dfc":
+    if not (card.get("card_faces") or ())[1:]:
+        return _nth(card, board)
+    if card.get("layout") == "modal_dfc":
         return ()
     if card.get("layout") == PREPARE:
         return _prepared(card, board)
-    how = bf.way(whole(card))
+    how = bf.way(whole(card)) or bf.siege_back(whole(card))
     if how is None or _front_tree(whole(card)) is None:
         return ()
     front, back = _boards(

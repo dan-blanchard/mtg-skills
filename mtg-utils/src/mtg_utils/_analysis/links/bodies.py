@@ -518,15 +518,17 @@ def card_body_links(card: dict) -> tuple[BodyLink, ...]:
     return tuple(link for tree in trees_for(dict(card)) for link in body_links(tree))
 
 
-def token_makers(tree: ConceptTree, unit: AbilityUnit) -> tuple[TypedMirrorNode, ...]:
+def token_makers(
+    tree: ConceptTree, unit: AbilityUnit, *, at_its_nth: bool = False
+) -> tuple[TypedMirrorNode, ...]:
     """The unit's instructions that make creature tokens of yours, in the built order:
     one body link each (:func:`body_links`; the coverage rows and the life number line
     their units up by it). None in a replacement of tokens: "you may instead create that
     many" makes the tokens that would have been made (CR 614.1a, 614.6), counted where
-    the card that makes them is. None in a payoff at an Nth counter."""
-    if replacement_event_tag(unit.node) == "CreateToken" or waits_for_a_nth_counter(
-        unit
-    ):
+    the card that makes them is. None in a payoff at an Nth counter, but for the reader
+    that reads one there (``at_its_nth``)."""
+    waits = waits_for_a_nth_counter(unit) and not at_its_nth
+    if replacement_event_tag(unit.node) == "CreateToken" or waits:
         return ()
     return tuple(
         node
@@ -987,7 +989,8 @@ def made_body_links(
     for index, unit in enumerate(tree.units):
         out += _counted_bodies(tree, index, unit, back_face=back_face)
         out += _animated_bodies(tree, index, unit, back_face=back_face)
-        bend = earthbend_effects(unit)
+        # an awaken's land is an earthbend's without its return
+        bend = earthbend_effects(unit) or boosts.animated_land(unit)
         found = [
             node
             for _cnode, node in instructions(unit.effects)

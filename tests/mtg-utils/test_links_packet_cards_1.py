@@ -156,7 +156,8 @@ def test_the_two_ends_of_one_trigger_both_make_a_token(
 
 def test_five_colours_are_no_five_mana() -> None:
     card = test_card("Courier's Briefcase")
-    assert cards_gained(as_read(card, "draw"), LIMITED) == 0
+    # .13 uses a seen copy at the counted share (five_colours.json), three cards each
+    assert 0.2 <= cards_gained(as_read(card, "draw"), LIMITED) <= 0.42
     assert mana_with_a_use(as_read(card, "mana"), LIMITED).yours > 0
 
 

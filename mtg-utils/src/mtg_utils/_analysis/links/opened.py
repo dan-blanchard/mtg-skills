@@ -12,12 +12,11 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from mtg_utils._analysis.card_reads import whole
-from mtg_utils._analysis.links import back_face
 from mtg_utils._analysis.links.boosts import _SECOND
 from mtg_utils._analysis.links.card_kinds import subtype_counted
+from mtg_utils._analysis.links.having import land_kind
 from mtg_utils._card_ir import unit_text
-from mtg_utils._card_ir.crosswalk.core import AbilityUnit, iter_cost_leaves, tag_of
+from mtg_utils._card_ir.crosswalk.core import AbilityUnit, tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
     cast_trigger_origin,
     effect_owner_duration,
@@ -41,8 +40,7 @@ UNLESS = "a discard unless a condition: unread"
 #: "Each of that player's opponents", on a trigger any player's cast sets off.
 WHO_CASTS = "which player casts first is unread"
 #: A back face reached by a turning nobody counted: a planeswalker (the draw family's
-#: ``draw_impact.NO_TURNING``, the owner's side of it G527 (3)), a Siege's back that is
-#: no creature (:func:`_uncounted_back`).
+#: ``draw_impact.NO_TURNING``, G527 (3)): :func:`_uncounted_back`.
 NO_TURNING = "a back that is no creature: no turning of it is counted"
 #: "If you put a Town card into your hand this way", "a Cave onto the battlefield": a
 #: kind no deck's share is held of.
@@ -63,9 +61,6 @@ RARE_NTH = "prepared past the second of an event a turn: no file counts it"
 #: "Whenever a player casts a spell from a graveyard" (Ash Zealot), "if the mana spent
 #: to cast it was less than its mana value" (Tokka & Rahzar): hardly any cast is one.
 RARE_CAST = "how seldom a player casts a spell that way is uncounted"
-#: G706.1: the reading at the full cost is HIGH, few decks making all five.
-FIVE_COLOURS = "a mana of each of the five colours: how seldom it is paid is uncounted"
-_COLOURS = frozenset({"White", "Blue", "Black", "Red", "Green"})
 
 #: Every family's figure stands: the line is right as far as it is read (a floor), and
 #: only what the word names is missing.
@@ -145,19 +140,6 @@ def _rare_cast(unit: AbilityUnit) -> bool:
     return cheaper or origin not in (None, ("Equals", "Hand"))
 
 
-def _five_colours(unit: AbilityUnit) -> bool:
-    """Whether an activated ability asks a mana of each of the five colours."""
-    if unit.origin != "ability" or unit.kind != "Activated":
-        return False
-    asked = {
-        str(shard)
-        for cost in unit.costs
-        for leaf in iter_cost_leaves(cost.node)
-        for shard in list_field(getattr(leaf, "cost", None), "shards")
-    }
-    return asked >= _COLOURS
-
-
 def _shape(unit: AbilityUnit) -> Opened | None:
     """A line whose typed shape no family reads rightly."""
     nodes = list(unit.iter_typed())
@@ -177,8 +159,6 @@ def _shape(unit: AbilityUnit) -> Opened | None:
             return Opened(NOTHING_TO_GIVE, ("draw",))
     if _rare_cast(unit):
         return Opened(RARE_CAST)
-    if _five_colours(unit):
-        return Opened(FIVE_COLOURS)
     if "OpponentOfTriggeringPlayer" in tags and unit.trigger_event == "cast_spell":
         return Opened(WHO_CASTS)
     unless = any(getattr(n, "name", "") == "Unsupported unless clause" for n in nodes)
@@ -205,7 +185,7 @@ def _shape(unit: AbilityUnit) -> Opened | None:
         ):
             kinds = getattr(getattr(n, "filter", None), "type_filters", None) or ()
             named = [k.inner for k in kinds if getattr(k, "key", None) == "Subtype"]
-            if any(not subtype_counted(str(k)) for k in named):
+            if any(not (subtype_counted(str(k)) or land_kind(str(k))) for k in named):
                 return Opened(KIND_THIS_WAY, ("draw", "mill", "enters", "mana"))
     return None
 
@@ -213,18 +193,14 @@ def _shape(unit: AbilityUnit) -> Opened | None:
 def _uncounted_back(card: dict) -> str:
     """The back face, by a turning nobody counted, that would read as if the
     card always stood turned over, else ``""`` (a modal card's back is cast): a
-    planeswalker, whatever turns it, and the back of a Siege that is no creature. The
-    count of a Siege is how often a CREATURE stands on its back
-    (``data/back_faces.json``: that creature's own stay is inside), not how often it is
-    defeated (CR 310.12b): it says nothing of a sorcery, which never stands, nor of an
-    enchantment, which stays longer. A back ``back_face.way`` reads (a creature, a
-    Vehicle) is not opened."""
+    planeswalker, whatever turns it. A creature behind is read by ``back_face.way``,
+    a Siege's back that is none by ``back_face.siege_back``."""
     faces = card.get("card_faces") or ()
     if len(faces) < 2 or card.get("layout") == "modal_dfc":
         return ""
     front, back = (str(face.get("type_line") or "") for face in faces[:2])
     walks = "Planeswalker" in back and "Planeswalker" not in front
-    if walks or ("Siege" in front and back_face.way(whole(card)) is None):
+    if walks:
         return str(faces[1].get("name") or "")
     return ""
 

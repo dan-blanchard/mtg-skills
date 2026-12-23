@@ -49,13 +49,16 @@ from importlib.resources import files
 REWORDED_SHA256 = "48e248c67c0151db8904be40319104c52de5ef95c97269d2b398acda7f89fac0"
 
 #: The same for the abilities phase reads wrongly.
-MISREAD_SHA256 = "466c29c1a678d4c4864ab958084b27dc4d3d546c6cdf4eb3fe2d334322594083"
+MISREAD_SHA256 = "585e69dde9787b07f039170281be7a3aea2750f4807aab5f29bd908282f77d08"
 
 #: The same for the lines read wrongly that are left open.
-OPEN_SHA256 = "2361cfbce5ad59d866e66c13f596d344cf45f97e37cd3fbf12dbecab551eb347"
+OPEN_SHA256 = "e46be0542b5a40f89feb103da38cb2648b2573b2cac516be409ae525dbf88894"
 
 #: The lists of a face record that hold abilities.
 FIELDS = ("abilities", "triggers", "static_abilities", "replacements")
+#: The other ways to cast a face, of which phase keeps no words (``said`` empty): what a
+#: misread row may type beside the abilities.
+_MENDED = (*FIELDS, "casting_options")
 
 Key = tuple[str, str, tuple[str, ...]]
 
@@ -190,13 +193,14 @@ def correct_reworded_clauses(rec: dict) -> dict:
     names = (str(rec.get("name") or ""),)
     found = [
         (field, at, row)
-        for field in FIELDS
+        for field in _MENDED
         for at, ability in enumerate(rec.get(field) or ())
         if (row := reworded_row(field, ability, names)) is not None
     ]
     if not found:
         return rec
-    out = {**rec, **{f: list(rec.get(f) or ()) for f in (*FIELDS, "keywords")}}
+    held = [f for f in (*_MENDED, "keywords") if f in rec or f != _MENDED[-1]]
+    out = {**rec, **{f: list(rec.get(f) or ()) for f in held}}
     for field, at, row in reversed(found):  # from the end: each place still stands
         typed = copy.deepcopy(row["typed"])
         out[field][at : at + 1] = typed.pop(field, [])

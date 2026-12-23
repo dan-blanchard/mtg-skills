@@ -126,6 +126,8 @@ PART_WORDS: tuple[str, ...] = (KEPT_IN_ERROR, OWN_LIFE_LINK)
 
 # ── the marks: what a sized part states ────────────────────────────────────────────
 AS_PLAYED = "as played, less matched quiet turns: the user chose the moment (M-F; G215)"
+_ASKED_ROW = "R2A.flash.s3"
+ASKED_FLASH = "flash where the card asks for something: the counted share of its casts"
 POOLED = "its band's cell is thin: the pooled row's events, the band's own share (M-F)"
 
 _FLASH = "flash"
@@ -173,6 +175,16 @@ class Ambush:
         return max(self.kills, self.life)
 
 
+def asked_flash(card: dict) -> tuple[str, int] | None:
+    """What the front face asks to be there to be cast as though it had flash (CR
+    702.8a; phase's casting option), ``None`` for none or one nobody counts."""
+    from mtg_utils._analysis.links.ways import ask
+
+    front = _front_tree(card)
+    options = front.card_flash_options if front is not None else ()
+    return ask(options[0]) if len(options) == 1 and options[0] is not None else None
+
+
 def flash_face(card: dict) -> str:
     """The name of the face whose printed keywords hold flash, the front face
     first (``creature_body._front_tree``), else the first other; ``""`` for
@@ -185,7 +197,7 @@ def flash_face(card: dict) -> str:
             for t in trees
             if _FLASH in {normalised_keyword_name(k) for k in t.card_keywords}
         ),
-        "",
+        front.name if front is not None and asked_flash(card) else "",
     )
 
 
@@ -220,7 +232,8 @@ def ambush_row(card: dict) -> tuple[str, str, frozenset[str]]:
     the other families with a link on its face): M-F's population rules."""
     body = usual(card_body(card))
     front = _front_tree(card)
-    if front is None or not body.creature or _FLASH not in body.keywords:
+    flash = _FLASH in body.keywords or asked_flash(card) is not None
+    if front is None or not body.creature or not flash:
         return "", NONCREATURE, frozenset()
     face = front.name
     if body.tapped_entry.on_theirs:
@@ -333,14 +346,21 @@ def ambush(card: dict, board: Board) -> Ambush:
         life, thin = _per_seen(row, _LIFE, _SHARE_NOLINK)
         pooled = pooled or thin
     ratio, inputs = _on_board(card, board)
+    marks = (AS_PLAYED, POOLED) if pooled else (AS_PLAYED,)
+    status = STATED
+    if (asks := asked_flash(card)) is not None:
+        from mtg_utils._analysis.links.ways import at_its_casts
+
+        ratio *= at_its_casts(asks, card, board)
+        marks, status = (*marks, ASKED_FLASH), qp.row(_ASKED_ROW)["status"]
     return Ambush(
         face,
         row,
         kills=kills * ratio,
         life=life * ratio,
-        status=STATED,
+        status=status,
         inputs=inputs,
-        marks=(AS_PLAYED, POOLED) if pooled else (AS_PLAYED,),
+        marks=marks,
         words=tuple(words),
     )
 

@@ -139,8 +139,7 @@ def test_a_cards_own_counted_base_size_is_not_opened():
     assert not opened.open_lines(test_card("PuPu UFO"))
 
 
-def test_the_relics_uses_are_no_number_while_its_colours_are_unread():
+def test_the_relics_uses_are_read_at_the_counted_share_of_five_colours():
     card = test_card("Dragonbroods' Relic")
-    for family in ("token body", "body", "leave", "life"):
-        assert opened.as_read(card, family) is not card
+    assert not opened.open_lines(card)
     assert opened.as_read(card, "mana") is card

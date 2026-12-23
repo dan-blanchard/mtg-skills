@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple, Protocol
 
 from mtg_utils._analysis.card_reads import PART, whole
 from mtg_utils._analysis.costs import X_COST_VALUE
-from mtg_utils._analysis.links import at_once, energy, spreads
+from mtg_utils._analysis.links import at_once, energy, five_colours, spreads
 from mtg_utils._analysis.links.bodies import (
     BodyLink,
     body_arms_read,
@@ -1647,6 +1647,7 @@ class Board:
         the grid's cell for its ``cost`` and the mana ``left`` after paying
         it, read between two cells where ``left`` falls between them, none
         when the mana is short; else the kind's rate."""
+        kind = five_colours.plain(kind)
         if kind not in ("mana", "mana_tap"):
             # another cost with a {T}: the other-cost rate
             return dict(self.use_free).get(kind.removesuffix("_tap"), 0.0)
@@ -1662,6 +1663,7 @@ class Board:
         """The uses on a turn with a use (:attr:`uses_when_used`); one where
         the cost taps the permanent ({T}: "a permanent that's already tapped
         can't be tapped again to pay the cost", CR 107.5)."""
+        kind = five_colours.plain(kind)
         if kind.startswith("tap_") or kind.endswith("_tap"):
             return 1.0
         key = kind if kind != "mana" else ("4+" if cost >= 4 else str(max(cost, 1)))
@@ -3973,6 +3975,10 @@ def use_turns(
 
     if refill is not None and refill.counted:
         return energy_turns(refill.counted, mana_value, board, stays)
+    if five_colours.counted(use_kind, board):
+        return five_colours.uses(
+            use_kind, mana_value, board, stays, repeatable=repeatable
+        )
     cls = arrival_class(stays)
 
     def once(value: float) -> tuple[tuple[int, float], ...]:
@@ -4818,6 +4824,8 @@ def _timed_sweep(link: DeathLink, board: Board) -> bool:
         and board.reads(link.narrowed)
         and sized
         and not link.faces
+        # one that asks all five colours comes when they are there
+        and not five_colours.counted(link.use_kind, board)
         and not (link.delivery == "delayed" and link.counted_amount)
         and timed(link, board)
     )
@@ -4970,6 +4978,13 @@ def bodies(card: dict, board: Board) -> float:
     card's links, never a sum over its abilities, but for the two ends of one trigger
     (:func:`ends_added`). ``legacy.BODY`` turns back
     to none each fact the token count does not read yet."""
+    from mtg_utils._analysis.links import back_face, faces
+
+    if back_face.siege_back(whole(card)) is not None:
+        # its back's lines on the counted turns its Siege has fallen, not at every cast
+        turned = faces.reads(card, board)
+        if turned:
+            return sum(bodies(one.card, one.board) for one in turned)
     from mtg_utils._analysis.links.opened import as_read
     from mtg_utils._analysis.links.ways import best_ways
 

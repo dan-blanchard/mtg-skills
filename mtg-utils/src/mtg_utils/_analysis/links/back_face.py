@@ -41,7 +41,7 @@ from typing import TYPE_CHECKING, Any
 from mtg_utils._analysis.card_reads import card_read, whole
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import face_down as fd
-from mtg_utils._analysis.links import having
+from mtg_utils._analysis.links import having, nth_event
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import stock
 from mtg_utils._analysis.links.creature_body import (
@@ -86,6 +86,12 @@ CRAFT = "craft"
 #: (Westvale Abbey): the paid kind's curve, from the turn you have that many of them.
 GIVEN = "given"
 _CURVES = {CRAFT: PAID, GIVEN: PAID}
+#: Turned over by the Nth of an event (``nth_event``): by the event's rate, or its own
+#: counted curve where the file holds one for as many of that event.
+NTH = "nth"
+#: A Siege's back that is no creature (:func:`siege_back`): one that stays, and one that
+#: does what it does once (a sorcery, a permanent that spends itself).
+SIEGE_STAYS, SIEGE_ONCE = "siege_stays", "siege_once"
 #: The zero answer of haste on a back the card turns to where it stands
 #: (:func:`turns_where_it_stands`).
 HASTE_TURNED = "haste on a card turned over where it stands: it came on an earlier turn"
@@ -104,6 +110,8 @@ ROWS = {
 #: Why a back that is a creature is still unread, where there is a word for it.
 ROWS[CRAFT] = "BC.4"
 ROWS[GIVEN] = "R2T.G3.e3"
+ROWS[NTH] = nth_event.ROW
+ROWS[SIEGE_STAYS] = ROWS[SIEGE_ONCE] = "R2E.siege.s3"
 RETURNS = "returns"
 LAND_FRONT = "land front"
 #: The breakdown's key of what the back adds to the front's body.
@@ -136,6 +144,7 @@ class Turning:
     life: int = 0
     chosen: bool = False
     material: Material | None = None
+    nth: nth_event.Nth | None = None
 
 
 @dataclass(frozen=True)
@@ -346,6 +355,8 @@ def way(card: dict) -> Turning | None:
         for unit in turns:
             if _paid(front, unit):
                 return replace(_asks(unit), kind=PAID, chosen=True)
+            if (nth := nth_event.turning(front, unit)) is not None:
+                return replace(asks, kind=NTH, nth=nth)
         return asks
     if "Craft" in front.card_keywords:
         crafts = next((unit for unit in turns if _asks(unit).mana), None)
@@ -366,13 +377,36 @@ def way(card: dict) -> Turning | None:
     return replace(asks, kind=CHAPTER if "Saga" in front.card_subtypes else PERMANENT)
 
 
+def siege_back(card: dict) -> Turning | None:
+    """The turning of a Siege whose back is no creature: defeated, exiled and cast
+    transformed (CR 310.12b), by the counted share of ALL its casts whose back stands,
+    or, for a back that does its part once, whose back has been cast by then. ``None``
+    for any other card, and for a planeswalker behind (its loyalty uses are its own)."""
+    front, behind = _front_tree(card), _back_tree(card)
+    if front is None or behind is None or "Siege" not in front.card_subtypes:
+        return None
+    if way(card) is not None or behind.is_type("Planeswalker"):
+        return None
+    once = (
+        behind.is_type("Instant")
+        or behind.is_type("Sorcery")
+        or any(
+            tag_of(leaf) == "Sacrifice"
+            and tag_of(getattr(leaf, "target", None)) == "SelfRef"
+            for unit in behind.units
+            for leaf in _cost_leaves(unit)
+        )
+    )
+    return Turning(SIEGE_ONCE if once else SIEGE_STAYS)
+
+
 def turns_where_it_stands(card: dict) -> bool:
     """Whether the card transforms on the battlefield, where it came a turn or more
     before: a haste behind adds nothing to it (CR 302.6: the player has "controlled the
     permanent continuously since their most recent turn began"). A card that leaves and
     returns turned over (a craft, a Saga, a Siege) comes anew."""
     front, how = _front_tree(whole(card)), way(card)
-    if front is None or how is None or how.kind not in (PAID, NIGHT, OWN, GIVEN):
+    if front is None or how is None or how.kind not in (PAID, NIGHT, OWN, GIVEN, NTH):
         return False
     return not any(
         getattr(c.node, "enter_transformed", None) is True
@@ -384,6 +418,8 @@ def turns_where_it_stands(card: dict) -> bool:
 
 def of_every_cast(how: Turning) -> bool:
     """Whether the kind's share is of all casts, the back's own stay inside it."""
+    if how.kind == NTH:
+        return False
     kind = _CURVES.get(how.kind, how.kind)
     return back_faces_input()["kinds"][kind]["of"] == "every cast"
 
@@ -462,6 +498,11 @@ def turned(
     first fits the cost (``Board.your_mana``, split between the two whole amounts around
     its mean), less the card's own on the turn it is cast; a cost with {T} waits a turn
     (CR 302.6)."""
+    if how.nth is not None:
+        row = back_faces_input()["kinds"][NTH]
+        if (how.nth.least, how.nth.event) == (row["least"], row["event"]):
+            return _share(NTH, turn - cast)
+        return how.nth.by(board, cast, turn)
     if _CURVES.get(how.kind, how.kind) != PAID:
         return _share(how.kind, turn - cast)
     out = before = 0.0

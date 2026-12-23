@@ -47,7 +47,7 @@ def _line(name: str, unit: int, keyword: str = "") -> ac.Ability:
         # 3 x .782 x .7, delivered .95
         ("Searing Blood", "life", "theirs", 1.40, 1.72),
         # a five-mana spell .674 x .7 x .95
-        ("Burn Away", "graveyard", "theirs", 0.40, 0.49),
+        ("Burn Away", "graveyard", "theirs", 1.2, 2.1),
         # 1.94 own turns out after the turn it came, tapped at its attack rate .42
         ("Cynical Loner", "effect_events", "graveyard", 0.73, 0.90),
         # a five-mana creature enters .730, three cards

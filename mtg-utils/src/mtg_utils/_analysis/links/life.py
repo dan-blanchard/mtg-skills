@@ -41,7 +41,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import legacy, terms
+from mtg_utils._analysis.links import five_colours, having, legacy, terms
 from mtg_utils._analysis.links.choices import Option, option_of, spell_modes
 from mtg_utils._analysis.links.deaths import (
     USE_FACTS,
@@ -68,6 +68,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
     attacking_player_side,
     controller_side,
+    cost_mana_asked,
     damage_recipient,
     damage_target_names_a_player,
     drawing_players,
@@ -81,6 +82,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_names_creatures,
     filter_predicates,
     filter_subtypes,
+    fixed_count,
     instruction_player,
     is_self_cast_trigger,
     iter_nested_granted_bodies,
@@ -660,6 +662,9 @@ class LifeLink:
     #: Whether of those casts only the ones on another player's turn count ("if it's
     #: not their turn").
     casts_off: bool = False
+    #: "If you put a Town card into your hand this way": the kind of land, and how many
+    #: cards of the library it was picked from (0: from the hand; ``having.moved_is``).
+    this_way: tuple[str, int] | None = None
     use_kind: str = ""
     sick: bool = False
     animation: tuple[int, str] | None = None
@@ -1229,6 +1234,47 @@ def _pairs(links: list[tuple[_Step, LifeLink]], key: str) -> list[LifeLink]:
     return out
 
 
+#: The word of a loss read beside its ability's mana (:func:`_rides_on_mana`).
+RIDES_ON_MANA = "a mana ability's rider"
+
+
+def _rides_on_mana(link: LifeLink, unit: AbilityUnit) -> bool:
+    """Whether ``link`` is the opponents' loss beside the mana of one ability ("Add {R}.
+    When you do, this creature deals 1 damage to each opponent"): it asks no use for the
+    mana, so it is taken on every turn the ability can be paid for, never at the use
+    rate of an ability of that cost (row R2L.rider.s3)."""
+    return (
+        link.whose == "theirs"
+        and unit.origin == "ability"
+        and unit.kind == "Activated"
+        and not cost_mana_asked(getattr(unit.node, "cost", None))
+        and any(tag_of(effect.node) == "Mana" for effect in unit.effects)
+    )
+
+
+def _this_way(link: LifeLink, unit: AbilityUnit) -> tuple[str, int] | None:
+    """The kind of land ``link`` asks the card its line just moved to be, and how many
+    cards of the library that one was picked from (:attr:`LifeLink.this_way`), where
+    that kind is counted and is all it asks."""
+    asked = [
+        effect_wrapper_field(unit.node, effect.node, "condition")
+        for effect in unit.effects
+        if tag_of(effect.node) == link.verb
+    ]
+    if not link.conditional or [tag_of(c) for c in asked] != ["ZoneChangedThisWay"]:
+        return None
+    kinds = getattr(getattr(asked[0], "filter", None), "type_filters", None) or ()
+    named = [str(k.inner) for k in kinds if getattr(k, "key", None) == "Subtype"]
+    if len(named) != 1 or not having.land_kind(named[0]):
+        return None
+    milled = (
+        fixed_count(getattr(n, "count", None)) or 0
+        for n in unit.iter_typed()
+        if tag_of(n) == "Mill"
+    )
+    return named[0], next(milled, 0)
+
+
 def _unless_links(read: _Read) -> Iterator[LifeLink]:
     """The life an "unless [a player] pays N life" asks (phase's ``unless_pay``
     on an ability or an instruction: cumulative upkeep's payment, CR 702.24a:
@@ -1728,16 +1774,25 @@ def _tree_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
                 repeatable = False
             if attacked:
                 repeatable = True
+            five = five_colours.handed(link, tree, unit)
+            moved = _this_way(link, unit)
             out.append(
                 replace(
-                    link,
-                    repeatable=repeatable,
+                    five,
+                    repeatable=repeatable and five is link,
                     ability=key,
                     unit=f"{tree.name}|{index}",
                     option=link.option or option_of(tree, unit, mode=link.mode),
                     cast=unit.origin == "ability" and unit.kind == "Spell",
                     from_hand=link.from_hand or "|hand:" in key,
-                    unpriced=tuple(dict.fromkeys(words)),
+                    this_way=moved,
+                    use_kind="" if _rides_on_mana(link, unit) else five.use_kind,
+                    conditional=link.conditional and moved is None,
+                    unpriced=tuple(
+                        w
+                        for w in dict.fromkeys(words)
+                        if moved is None or w != "a condition"
+                    ),
                 )
             )
     out.extend(_keyword_links(tree))

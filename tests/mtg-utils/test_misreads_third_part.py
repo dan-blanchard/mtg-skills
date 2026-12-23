@@ -38,8 +38,6 @@ def _words(name: str) -> set[str]:
         (GLYPHBRIDGE, "leave"),
         ("Standstill", "draw"),
         (RAL, "leave"),
-        ("Town Greeter", "life"),
-        ("Spelunking", "life"),
         ("Enduring Tenacity", "enters"),
     ],
 )
@@ -88,8 +86,6 @@ def test_a_floor_stands(name: str, family: str) -> None:
         ("Momentum Breaker", op.NOTHING_TO_GIVE),
         ("Standstill", op.WHO_CASTS),
         (RAL, op.NO_TURNING),
-        ("Town Greeter", op.KIND_THIS_WAY),
-        ("Spelunking", op.KIND_THIS_WAY),
         ("Oviya, Automech Artisan", op.COUNTERS_IF),
         ("Glorfindel, Dauntless Rescuer", "the +1/+1 beside its choice"),
         ("Zuko, Conflicted", "the 2 life lost beside its choice"),
@@ -137,7 +133,7 @@ def test_one_fewer_than_discarded_is_no_card(name: str) -> None:
 
 
 # invariant: the refit read the take's mill before the line was opened
-@pytest.mark.parametrize("name", ["Town Greeter", "Rosheen, Roaring Prophet"])
+@pytest.mark.parametrize("name", ["Rosheen, Roaring Prophet"])
 def test_what_stands_on_an_opened_line_is_still_learned(name: str) -> None:
     got = ac.classify(fm.card_row(test_card(name), LIMITED))
     assert [a.kinds for a in got if a.cls == "D"] == [("mill",)]

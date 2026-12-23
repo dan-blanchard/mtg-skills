@@ -37,17 +37,20 @@ from itertools import combinations, pairwise
 from typing import TYPE_CHECKING, NamedTuple
 
 from mtg_utils._analysis.links import cast_when, having, how_many
+from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cost_changes import (
     GRAVEYARD_SPELLS,
     CostLink,
     card_cost_links,
 )
 from mtg_utils._analysis.links.impact import (
+    LIMITED,
     ON_CURVE,
     Again,
     Arrival,
     Board,
     arrival_class,
+    cast_turns,
     stays_as,
 )
 from mtg_utils._analysis.links.ways_inputs import (
@@ -57,6 +60,12 @@ from mtg_utils._analysis.links.ways_inputs import (
     table,
 )
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
+from mtg_utils._card_ir.crosswalk.core import tag_of
+from mtg_utils._card_ir.crosswalk.reads import (
+    filter_core_types,
+    filter_predicates,
+    fixed_count,
+)
 from mtg_utils._card_ir.paid_costs import (
     ANY_NUMBER,
     ARMS,
@@ -73,7 +82,7 @@ from mtg_utils._card_ir.paid_costs import (
     split_id,
     way_id,
 )
-from mtg_utils._card_ir.trees import phase_records_for
+from mtg_utils._card_ir.trees import phase_records_for, trees_for
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -505,6 +514,7 @@ _LETTERS = {
 #: The shard that is no fixed amount: such a cost is owed.
 _UNCOUNTED = frozenset({"X"})
 _WATERBEND = "Waterbend"
+_AWAKEN = "Awaken"
 #: The costs that buy a second cast (``cast_turn.SECOND_CAST_COSTS``'s own family) or a
 #: gift to an opponent: no bigger way of this cast (the check's changes 6 and 7).
 _NO_WAY = frozenset({"Buyback", "Gift"})
@@ -523,6 +533,11 @@ def extra_cost(card: dict) -> Extra | None:
     front = next(iter(phase_records_for(oid)), {})
     root = front.get("additional_cost") or {}
     data = root.get("data")
+    if not root and (whole := _keyword(front, _AWAKEN)) is not None:
+        # paid in place of the card's own cost (CR 702.113a): what it asks beyond it
+        dearer = _extra(card, whole.get("cost"))
+        more = dearer.mana - int(card.get("cmc") or 0) if dearer else 0
+        return dearer._replace(mana=more) if dearer and more > 0 else None
     if not isinstance(data, dict) or data.get("repeatable"):
         return None
     if _names(front.get("keywords") or ()) & _NO_WAY:
@@ -1056,6 +1071,11 @@ class Price(NamedTuple):
     #: Whether the registry reads the plain card and this way is handed out beside it
     #: (emerge, G611 (e)): ``card_ways`` never reads it and nothing is paid there.
     beside: bool = False
+    #: What another cost asks to be there (:func:`ask`), ``None`` for nothing.
+    asks: tuple[str, int] | None = None
+    #: The mana another cost asks for, whatever the card's own symbols are; ``None``
+    #: for a payment that takes mana off the card's own cost.
+    whole: float | None = None
 
     def chance(self, turn: int) -> float:
         """The share of own turns ``turn`` on which it can be paid."""
@@ -1067,7 +1087,9 @@ class Price(NamedTuple):
 #: A land of yours is there on every turn a spell is cast; a gift costs you nothing on
 #: the board (CR 702.174a).
 _GIFT = "Gift"
-_ALWAYS = frozenset({_GIFT, "ReturnToHand:Land"})
+_A_LAND = "ReturnToHand:Land"
+_FOR_MANA = "Mana"
+_ALWAYS = frozenset({_GIFT, _A_LAND, _FOR_MANA})
 _CASUALTY = "Casualty"
 _GIVES = frozenset({"Sacrifice", "ReturnToHand"})
 
@@ -1171,9 +1193,133 @@ def any_number_price(card: dict) -> Price | None:
     )
 
 
+#: The word of a cost paid in place of the card's own (CR 118.9).
+OTHER_COST = "another cost in place of the card's own, on the casts that can pay it"
+#: What another player did this turn, which no file counts by turn: a step of the
+#: ladder (the row ``R2W.other.s3``).
+_SELDOM = "seldom"
+
+
+def ask(cond: object) -> tuple[str, int] | None:
+    """What another cost asks to be there, a key :func:`_holds` answers and how many:
+    a kind you control, the creatures on the whole battlefield, or something an
+    opponent did this turn. ``None`` where nothing answers."""
+    from mtg_utils._analysis.links.boosts import asked
+
+    qty = getattr(getattr(cond, "lhs", None), "qty", None)
+    least = fixed_count(getattr(cond, "rhs", None))
+    if getattr(cond, "comparator", "") == "GE" and least:
+        player, scope = getattr(qty, "player", None), getattr(qty, "scope", None)
+        if tag_of(qty) in ("PlayerActionsThisTurn", "SpellsCast"):
+            theirs = tag_of(player) == "Opponent" or scope == "Opponents"
+            return (_SELDOM, least) if theirs else None
+        filt = getattr(qty, "filter", None)
+        if (
+            tag_of(qty) == "ObjectCount"
+            and getattr(filt, "controller", None) is None
+            and filter_core_types(filt) == ("Creature",)
+            and set(filter_predicates(filt)) <= {"InZone"}
+        ):
+            return EVERY_CREATURE, least
+        if key := how_many.key_of(qty):
+            return key, least
+    if (got := asked(cond)) is None:
+        many = tag_of(qty) == "ZoneCardCount" and scope_is_yours(qty)
+        # three cards of a kind in your graveyard: no file counts the kind there
+        return (_SELDOM, least) if many and least and least > 1 else None
+    kind, number, _others = got
+    return (kind, number) if counted_ask(kind, number) else None
+
+
+def scope_is_yours(qty: object) -> bool:
+    """Whether a count of a zone's cards is of its controller's own graveyard."""
+    return (getattr(qty, "scope", None), getattr(qty, "zone", None)) == (
+        "Controller",
+        "Graveyard",
+    )
+
+
+def counted_ask(kind: str, least: int) -> bool:
+    """Whether a file counts how often you have ``least`` of ``kind``."""
+    return having.chance(kind, least, LIMITED, 1, out=False, itself=False) is not None
+
+
+def at_its_casts(asks: tuple[str, int], card: dict, board: Board) -> float:
+    """PER CAST: the chance that what a line of ``card``'s own cast asks to be there
+    ("you may cast this as though it had flash if you control a Human") is there on the
+    turn it is cast, over its casts by turn."""
+    casts = cast_turns(float(card.get("cmc") or 0), board, stays_as(card))
+    whole = sum(n for _turn, n in casts)
+    held = sum(n * _holds(asks, card, board, turn) for turn, n in casts)
+    return held / whole if whole else 0.0
+
+
+def _holds(asks: tuple[str, int] | None, card: dict, board: Board, turn: int) -> float:
+    """The chance, on own turn ``turn``, that what another cost asks is there."""
+    if asks is None:
+        return 1.0
+    key, least = asks
+    if key == _SELDOM:
+        return qp.step(_SELDOM)
+    if key == EVERY_CREATURE or key.startswith(how_many.NEW):
+        spread = count_spread(key, board, turn, card)
+        return sum(share for many, share in spread if many >= least)
+    return having.chance(key, least, board, turn, out=False, itself=False) or 0.0
+
+
+def alternative_price(card: dict) -> Price | None:
+    """The cost ``card`` may be cast for in place of its own (CR 118.9), off its front
+    face's one typed casting option: LESS MANA where what it asks is there (one cast,
+    for less on those turns), or a creature sacrificed or a land returned for no mana,
+    handed out beside the plain card as emerge is (any creature's count for one of a
+    colour: HIGH). ``None``: no such option or no cheaper, a card of the hand given up
+    or a condition nobody counts."""
+    oid = split_id(str(card.get("oracle_id") or ""))[0]
+    front = next(iter(phase_records_for(oid)), {})
+    options = [
+        option
+        for option in front.get("casting_options") or ()
+        if option.get("kind") == "AlternativeCost"
+    ]
+    if len(options) != 1 or front.get("additional_cost") or front.get("modal"):
+        return None
+    tree = next(iter(trees_for({**card, "oracle_id": oid})), None)
+    conditions = tree.card_alt_cost_conditions if tree else ()
+    asks = ask(conditions[0]) if conditions else None
+    if options[0].get("condition") and asks is None:
+        return None
+    cost = options[0].get("cost") or {}
+    mana, row = _extra(card, _in_mana(cost)), _FOR_MANA
+    if mana is None:
+        filt = cost.get("target") or cost.get("filter") or {}
+        named = {
+            kind if isinstance(kind, str) else str(kind.get("Subtype"))
+            for kind in filt.get("type_filters") or ()
+        }
+        if cost.get("type") == "ReturnToHand" and all(map(having.is_basic, named)):
+            row = _A_LAND
+        else:
+            row = f"{cost.get('type')}:{'+'.join(sorted(named))}"
+        if cost.get("type") not in _GIVES or cost.get("count") != 1:
+            return None
+        if row not in _ALWAYS and row not in given():
+            return None
+    asked = float(mana.mana) if mana else 0.0
+    cut = int(float(card.get("cmc") or 0) - asked)
+    if cut <= 0:
+        return None
+    gives = mana is None
+    return Price(row, gives=gives, cut=cut, beside=gives, asks=asks, whole=asked)
+
+
 def beside_price(card: dict) -> Price | None:
     """The price of a way handed out beside the plain card (:attr:`Price.beside`)."""
-    return emerge_price(card) or any_number_price(card)
+    other = alternative_price(card)
+    return (
+        emerge_price(card)
+        or any_number_price(card)
+        or (other if other and other.beside else None)
+    )
 
 
 def other_payment(card: dict) -> Price | None:
@@ -1185,6 +1331,9 @@ def other_payment(card: dict) -> Price | None:
     front = next(iter(phase_records_for(oid)), {})
     root = front.get("additional_cost") or {}
     data, names = root.get("data"), front.get("keywords") or ()
+    if not root:
+        other = alternative_price(card)
+        return other if other and not other.beside else None
     if root.get("type") == "Required" and _GIFT in _names(names):
         # a card in hand to discard is never missing: the gift is the one choice left
         return Price(_GIFT, gives=True) if _must(data or {}) == Must() else None
@@ -1241,17 +1390,14 @@ def mana_arm(card: dict) -> Cast | None:
 
 
 def _took_the_cut(
-    card: dict, board: Board, value: float, less: float, there: tuple[float, ...]
+    card: dict, board: Board, value: float, low: float, there: tuple[float, ...]
 ) -> tuple[float, ...]:
     """By own turn, of the casts of a card whose payment takes mana off, the share made
     with the thing there: it is cast on more of those turns than on the others."""
-    from mtg_utils._analysis.links.cast_turn import card_pips
-
     cls = arrival_class(stays_as(card))
     full = board.arrival._row(value, cls)  # noqa: SLF001
     if full is None:
         return there
-    low = max(card_pips(card), less)
     cut = board.arrival._row(low, cls) or full  # noqa: SLF001
     out = [0.0]
     for turn, share in enumerate(there[1:], 1):
@@ -1276,13 +1422,20 @@ def _two_ways(
     oid = str(card["oracle_id"])
     value = float(card.get("cmc") or 0)
     turns = range(1, len(board.reaches))
-    paid = (0.0, *(price.chance(turn) * price.taken for turn in turns))
+    paid = (
+        0.0,
+        *(
+            price.chance(turn) * price.taken * _holds(price.asks, card, board, turn)
+            for turn in turns
+        ),
+    )
+    floor = card_pips(card) if price.whole is None else price.whole
     off: tuple[Spread, ...] = ()
     less = max(0.0, value - price.cut)
     if price.cut:
         off = tuple(((0, 1 - s), (price.cut, s)) for s in paid)
         less = value
-        paid = _took_the_cut(card, board, value, less - price.cut, paid)
+        paid = _took_the_cut(card, board, value, max(floor, less - price.cut), paid)
     twice = 1 + int(price.copies)
     plain = tuple(1 - s for s in paid)
     out = []
@@ -1293,7 +1446,7 @@ def _two_ways(
             rows=board.arrival.rows,
             first_cast=board.arrival,
             printed=asked,
-            floor=card_pips(card),
+            floor=floor,
             off=off,
             share=share,
         )

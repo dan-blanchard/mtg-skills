@@ -233,6 +233,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/lock_impact.py",
         "_analysis/links/made_body_impact.py",
         # reads the one-turn module's price WORD: what an uncounted price gives up
+        # the rate of the event an Nth counter waits for
+        "_analysis/links/nth_event.py",
         "_analysis/links/paid.py",
         "_analysis/links/protection.py",
         "_analysis/links/protection_impact.py",

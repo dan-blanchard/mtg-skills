@@ -4326,8 +4326,71 @@ def _energy_paid_damage(rec: dict) -> list[tuple[dict, int]]:
     return found
 
 
+#: The parts of an ability phase writes empty where it holds none.
+_BARE_BODY: dict = {
+    "kind": "Spell",
+    "cost": None,
+    "sub_ability": None,
+    "duration": None,
+    "description": None,
+    "target_prompt": None,
+    "condition": None,
+    "optional_targeting": False,
+    "optional": False,
+    "forward_result": False,
+}
+
+
+def _with_awaken(rec: dict) -> dict:
+    """``rec`` with the spell ability awaken stands for (CR 702.113a: "If this spell's
+    awaken cost was paid, put N +1/+1 counters on target land you control. That land
+    becomes a 0/0 Elemental creature with haste. It's still a land."), which phase
+    leaves in the keyword: in the form phase gives earthbend's same two instructions,
+    under its own condition of a cost that was paid. ``rec`` itself for a face without
+    awaken, or once phase types an ability under that condition there."""
+    count = next(
+        (
+            held["Awaken"].get("count")
+            for held in rec.get("keywords") or ()
+            if isinstance(held, dict) and isinstance(held.get("Awaken"), dict)
+        ),
+        None,
+    )
+    if not count or "AdditionalCostPaid" in json.dumps(rec.get("abilities") or ()):
+        return rec
+    zero = {"type": "Fixed", "value": 0}
+    land = {
+        "type": "Typed",
+        "type_filters": ["Land"],
+        "controller": "You",
+        "properties": [],
+    }
+    counters = {
+        "type": "PutCounter",
+        "counter_type": "P1P1",
+        "count": {"type": "Fixed", "value": count},
+        "target": {"type": "ParentTarget"},
+    }
+    body = {
+        **_BARE_BODY,
+        "effect": {
+            "type": "Animate",
+            "power": zero,
+            "toughness": dict(zero),
+            "types": ["Creature"],
+            "target": land,
+            "keywords": ["Haste"],
+        },
+        "sub_ability": {**_BARE_BODY, "effect": counters},
+        "duration": "Permanent",
+        "condition": {"type": "AdditionalCostPaid"},
+    }
+    return {**rec, "abilities": [*(rec.get("abilities") or ()), body]}
+
+
 def correct_misparsed_shapes(rec: dict) -> dict:
     """``rec`` with each misparsed shape rewritten (a copy when any)."""
+    rec = _with_awaken(rec)
     sweeps = [
         body for body in _head_bodies(rec) if _is_self_damage_sweep(body.get("effect"))
     ]

@@ -656,6 +656,8 @@ def uses(
         profile=profile,
     )
     paid = bounded / total
+    if (moved := getattr(link, "this_way", None)) is not None:
+        profile = tuple((t, n * having.moved_is(*moved, t)) for t, n in profile)
     if getattr(link, "lone_attacker", False):
         # its target is there on a turn exactly one creature attacks
         alone = having.attacks_alone

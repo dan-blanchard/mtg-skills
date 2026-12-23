@@ -204,31 +204,6 @@
    ]
   },
   {
-   "card": "Dragonbroods' Relic",
-   "field": "abilities",
-   "said": "{3}{W}{U}{B}{R}{G}, Sacrifice ~: Create a 4/4 Dragon creature token named Reliquary Dragon that's all colors. It has flying, lifelink, and \"When ~ enters, it deals 3 damage to any target.\" Activate only as a sorcery.",
-   "read": "a8d3bb8c965d99fab05e4ee2c528c778e20b7716dac3d4a5ea87ccbfe79795b0",
-   "word": "all five colours asked: its uses read high",
-   "stands": [
-    "draw",
-    "mana",
-    "countering",
-    "enters",
-    "cost",
-    "boost",
-    "graveyard",
-    "protection",
-    "taps",
-    "made body",
-    "mill",
-    "locks",
-    "taken",
-    "effect_events",
-    "ambush",
-    "second cast"
-   ]
-  },
-  {
    "card": "Expedited Inheritance",
    "field": "triggers",
    "said": "Whenever a creature is dealt damage, its controller may exile that many cards from the top of their library. They may play those cards until the end of their next turn.",
@@ -307,16 +282,6 @@
    "word": "own tapped creatures at the attack rate; a counted life amount read as 1",
    "stands": [
     "*"
-   ]
-  },
-  {
-   "card": "Rubble Rouser",
-   "field": "abilities",
-   "said": "{T}, Exile a card from your graveyard: Add {R}. When you do, ~ deals 1 damage to each opponent.",
-   "read": "adfbbc83436f67fc57bdb0b5bcc8f87590ec556c9ced9a644a67a186fd58e9f0",
-   "word": "the damage of a mana ability is used less often than its mana; a mana ability's rider counted at another use rate",
-   "stands": [
-    "life"
    ]
   },
   {
@@ -1059,13 +1024,6 @@
    "said": "Whenever you cast a colorless spell with mana value 7 or greater, you may sacrifice ~. If you do, search your library for a colorless creature card, reveal it, put it into your hand, then shuffle.",
    "read": "c462837dcb1661a4339ce47d630cd59a71414683ff24fdf5e0348c4fa770a6c4",
    "word": "a colorless spell of seven mana cast, read at the rate of any event: far above what a deck does"
-  },
-  {
-   "card": "Courier's Briefcase",
-   "field": "abilities",
-   "said": "{W}{U}{B}{R}{G}, {T}, Sacrifice ~: Draw three cards.",
-   "read": "3d3893a200f3fc43d0b430612ee27833e71459a391c8f700eb4d9d3079410644",
-   "word": "one mana of each of the five colours, read as five mana of any: a deck of two colours never pays it"
   },
   {
    "card": "Desperate Measures",

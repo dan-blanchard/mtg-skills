@@ -38,7 +38,7 @@ from mtg_utils._analysis._subtypes import LAND_SUBTYPES, subtype_card_type
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.lanes._shared import sacrificing_side
-from mtg_utils._analysis.links import at_once, energy, legacy, terms
+from mtg_utils._analysis.links import at_once, energy, five_colours, legacy, terms
 from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.outcomes import Branch, GroupKey, other_arm
 
@@ -7690,8 +7690,10 @@ def ability_use_kind(
     if ability_cost(tree, unit).x:
         return ""
     if ability_mana(cost):
-        # a mana cost with {T}: the grid, at most one use a turn (CR 107.5)
-        return "mana_tap" if _taps_itself(unit) else "mana"
+        # a mana cost with {T}: the grid, at most one use a turn (CR 107.5); one that
+        # asks all five colours under its own counted curve
+        plain = "mana_tap" if _taps_itself(unit) else "mana"
+        return five_colours.kind(tree, unit, plain)
     leaves = [
         tag_of(leaf) for cnode in unit.costs for leaf in iter_cost_leaves(cnode.node)
     ]
@@ -8370,7 +8372,7 @@ def death_links(
         aimed = targets_a_player(unit)
         links[mark:] = [
             replace(
-                link,
+                five_colours.handed(link, tree, unit),
                 ability=key,
                 unit_index=index,
                 ultimate=ultimate,

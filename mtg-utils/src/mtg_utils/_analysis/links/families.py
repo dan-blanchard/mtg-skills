@@ -94,6 +94,8 @@ from mtg_utils._analysis.links import (
     copy_again,
     deaths,
     energy,
+    five_colours,
+    nth_event,
     token_learned,
 )
 from mtg_utils._analysis.links import arrivals_impact as ar
@@ -173,6 +175,7 @@ from mtg_utils._analysis.links.token_bodies import TokenBodyLink
 from mtg_utils._analysis.links.ways import (
     Given,
     Price,
+    alternative_price,
     as_cast,
     beside_price,
     best_ways,
@@ -3445,7 +3448,10 @@ def read_by_face(
 
 def _one_event(card: dict, link: object) -> bool:
     """Whether a link's cost is energy one happening of an unrated event pays
-    (``deaths.one_event_energy``): its figures are the quick pass's."""
+    (``deaths.one_event_energy``), or asks all five colours (``five_colours``): its
+    figures are the quick pass's."""
+    if five_colours.counted(str(getattr(link, "use_kind", "")), COVERAGE_BOARD):
+        return True
     return "energy" in getattr(link, "unpriced", ()) and any(
         deaths.one_event_energy(tree) for tree in trees_for(dict(card))
     )
@@ -3630,9 +3636,10 @@ def _turns_itself(unit: AbilityUnit) -> bool:
     )
 
 
-def _open_shape(unit: AbilityUnit) -> str:
-    """The word of a line whose typed shape says it is read wrongly, else ``""``."""
-    if waits_for_a_nth_counter(unit):
+def _open_shape(tree: ConceptTree, unit: AbilityUnit) -> str:
+    """The word of a line whose typed shape says it is read wrongly, else ``""``: one
+    at its Nth counter is read where the card's own lines count it (``nth_event``)."""
+    if waits_for_a_nth_counter(unit) and nth_event.counter_line(tree) is None:
         return WAITS_NTH
     if any(tag_of(n) == "CastCopyOfCard" for n in unit.iter_typed()):
         return ac.FREE_COPY
@@ -3693,7 +3700,7 @@ def unit_row(
         else "",
         "ability": deaths.ability_key(tree, idx, unit),
         "zone": str(getattr(node, "activation_zone", "") or ""),
-        "open": _open_shape(unit),
+        "open": _open_shape(tree, unit),
         "effects": [tag_of(c.node) or "" for c in unit.effects],
         "statics": [tag_of(c.node) or "" for c in unit.statics],
         "costs": [tag_of(c.node) or "" for c in unit.costs],
@@ -3811,12 +3818,18 @@ def _guarded(
 
 
 def _body_slots(tree: ConceptTree) -> list[str]:
-    """The unit of each body link of ``tree``, in the built order."""
-    return [
+    """The unit of each body link of ``tree``, in the built order; a line read at its
+    Nth counter (``faces.reads``) after the rest of its card."""
+    slots = [
         f"{tree.name}|{idx}"
         for idx, unit in enumerate(tree.units)
         for _node in bl.token_makers(tree, unit)
     ]
+    if (found := nth_event.counter_line(tree)) is not None:
+        idx = found[0]
+        late = bl.token_makers(tree, tree.units[idx], at_its_nth=True)
+        slots += [f"{tree.name}|{idx}" for _node in late]
+    return slots
 
 
 def _both_ways(one: dict, other: dict) -> dict:
@@ -4320,6 +4333,8 @@ def card_row(
         and not any(map(still_asks, phase_records_for(str(ways[-1][0]["oracle_id"]))))
         and not _overload_unread(ways),
         # "costs {2} less if it's bargained": the mana of the way that pays
+        # a cost paid in place of its own that no keyword names (CR 118.9)
+        "other_cost_read": alternative_price(card) is not None,
         "cut_paid": bool((price := other_payment(card)) and price.cut)
         or beside_price(card) is not None,
         # waterbend as a cost of the spell itself, not of another line of the card

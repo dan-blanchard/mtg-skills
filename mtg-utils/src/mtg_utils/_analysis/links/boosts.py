@@ -39,6 +39,7 @@ import dataclasses
 import functools
 import json
 from dataclasses import dataclass, replace
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
@@ -251,7 +252,7 @@ MINUS_COUNTER = "a -1/-1 counter that can land on yours: the leave family's"
 #: 2026-11-27), and the same shape written out (Nissa, Who Shakes the World's "Put
 #: three +1/+1 counters on up to one target noncreature land you control … It
 #: becomes a 0/0 Elemental creature"): the land's body is the counters
-#: (:func:`_animated_land`).
+#: (:func:`animated_land`).
 EARTHBEND = "counters on a land the same ability animates (earthbend's included)"
 #: A counter on a noncreature card that its own static counts or is conditioned on
 #: (Comforting Counsel's growth counters, Banner of Kinship's fellowship counters):
@@ -1177,11 +1178,21 @@ def _targeted(unit: AbilityUnit, node: object, target: object) -> bool:
     )
 
 
-def _animated_land(unit: AbilityUnit) -> frozenset[int]:
+def animated_land(unit: AbilityUnit) -> frozenset[int]:
     """The ids of a unit's counter placements on a land and its effects that make
     a land a creature, when it has both: the counters are the animated land's
     body (:data:`EARTHBEND`; ``reads.earthbend_effects`` is the keyword action's
-    own shape)."""
+    own shape). An awaken's (CR 702.113a) is phase's earthbend without its return:
+    the land made a creature first, its counters next."""
+    nodes = [c.node for c in unit.effects]
+    for land, put in pairwise(nodes):
+        if (
+            tag_of(land) == "Animate"
+            and "Land" in filter_core_types(getattr(land, "target", None))
+            and tag_of(put) == "PutCounter"
+            and tag_of(getattr(put, "target", None)) == "ParentTarget"
+        ):
+            return frozenset({id(land), id(put)})
     placed = [
         c.node
         for c in unit.effects
@@ -1640,7 +1651,7 @@ def _placement_link(
     def leave(reason: str) -> None:
         gone.append(LeftOut(base.card, base.unit, tag, reason))
 
-    if id(node) in earthbend_effects(unit) | _animated_land(unit):
+    if id(node) in earthbend_effects(unit) | animated_land(unit):
         leave(EARTHBEND)
         return
     if tag != "MoveCounters" and effect_owner_rebinds_kind(unit.node, node):
@@ -2216,7 +2227,7 @@ def _generic_links(
         )
         if not (power or toughness or how in ("x", "counted") or keywords or base_set):
             continue
-        if id(node) in _animated_land(unit):
+        if id(node) in animated_land(unit):
             gone.append(LeftOut(base.card, base.unit, "GenericEffect", EARTHBEND))
             continue
         affected = getattr(st, "affected", None)

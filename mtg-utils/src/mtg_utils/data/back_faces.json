@@ -42,6 +42,14 @@
    {
     "path": "impact/back-faces/cells.TLA.json",
     "sha256": "a44cebdfd2ac66c496a7e3dbaee12689794135cc67a6cf06056954cf62a68ca6"
+   },
+   {
+    "path": "impact/siege-backs/README.md",
+    "sha256": "f2d72b71426cede597caae7e181dd0291c8b02591f4ed520eb37015d6c2d636b"
+   },
+   {
+    "path": "impact/nth-counter/README.md",
+    "sha256": "e22fe146e28608337500c3bcf05760cc3d26e3a184999363bd66f0ba5e05e9f4"
    }
   ]
  },
@@ -238,6 +246,61 @@
     13005
    ],
    "cards": 4
+  },
+  "siege_stays": {
+   "share": [
+    0.1197,
+    0.2888,
+    0.4135,
+    0.4941,
+    0.5209,
+    0.5961,
+    0.6177,
+    0.6352,
+    0.6516
+   ],
+   "of": "every cast",
+   "at": "own turns after the turn it is cast",
+   "what": "a Siege's back that is no creature and stays on the battlefield",
+   "casts": 68536,
+   "cards": 7
+  },
+  "siege_once": {
+   "share": [
+    0.1227,
+    0.2905,
+    0.4293,
+    0.5264,
+    0.6005,
+    0.6506,
+    0.6823,
+    0.7063,
+    0.7295
+   ],
+   "of": "every cast",
+   "at": "own turns after the turn it is cast",
+   "what": "a Siege's back cast by then: for a sorcery, or a back that spends itself",
+   "casts": 145089,
+   "cards": 13
+  },
+  "nth": {
+   "share": [
+    0.0,
+    0.013,
+    0.06,
+    0.142,
+    0.237,
+    0.356,
+    0.416,
+    0.499
+   ],
+   "of": "the copies still out",
+   "at": "own turns after the turn it is cast",
+   "what": "turned over by the fourth instant or sorcery its controller casts (Thing in the Ice, SIR)",
+   "least": 4,
+   "event": "cast:instant_sorcery",
+   "casts": 4860,
+   "cards": 1
   }
  }
 }

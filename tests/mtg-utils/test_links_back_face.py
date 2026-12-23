@@ -18,7 +18,7 @@ from mtg_utils._analysis.links import families
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED
 from mtg_utils.testkit import test_card
 
-DIGEST = "af6494888190a75374edb1695e2988422ea9b729da1d650db5b5f818edb9f8af"
+DIGEST = "e60f4ac31e85bec66527b6a3c4c64569d21eb2d6f07d58cb7d26a13bfc551710"
 
 KINDS = [
     ("Blightreaper Thallid", bf.PAID),

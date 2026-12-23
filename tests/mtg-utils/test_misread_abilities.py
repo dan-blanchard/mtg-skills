@@ -103,10 +103,10 @@ def test_misread_canary(name, count):
 
 def test_the_table_is_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/misread_abilities.json").read_bytes()
-    digest = "466c29c1a678d4c4864ab958084b27dc4d3d546c6cdf4eb3fe2d334322594083"
+    digest = "585e69dde9787b07f039170281be7a3aea2750f4807aab5f29bd908282f77d08"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.MISREAD_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
-    assert len(json.loads(raw)["rows"]) == 48
+    assert len(json.loads(raw)["rows"]) == 50
 
 
 def test_another_reading_finds_no_row():
@@ -122,10 +122,10 @@ def test_another_reading_finds_no_row():
 
 def test_the_open_lines_are_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/open_lines.json").read_bytes()
-    digest = "2361cfbce5ad59d866e66c13f596d344cf45f97e37cd3fbf12dbecab551eb347"
+    digest = "e46be0542b5a40f89feb103da38cb2648b2573b2cac516be409ae525dbf88894"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.OPEN_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
-    assert len(json.loads(raw)["rows"]) == 88
+    assert len(json.loads(raw)["rows"]) == 85
 
 
 @pytest.mark.retirement_canary
@@ -295,7 +295,6 @@ def test_the_second_cast_is_from_the_graveyard(name, part, least):
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Doom Reigns Supreme", "waits for the Nth counter"),
         ("Shiko, Paragon of the Way", "a copy cast for free"),
         ("Nahiri's Wrath", "X cards discarded, damage by their mana value"),
         ("Tamiyo, Field Researcher", "an emblem"),
@@ -314,8 +313,10 @@ def test_a_line_read_wrongly_is_left_open_with_its_word(name, word):
     assert word in {a.sub for a in classify(card_row(test_card(name), LIMITED))}
 
 
-def test_a_payoff_at_the_nth_counter_has_no_number():
-    assert not _figures("Doom Reigns Supreme", LIMITED, "card draw")
+def test_a_payoff_at_the_nth_counter_comes_when_its_counters_have():
+    """Five Villains at the average deck's .3 a round: .02 of the copies, two casts."""
+    (got,) = _figures("Doom Reigns Supreme", LIMITED, "card draw").values()
+    assert 0.01 <= got <= 0.07
 
 
 def test_a_chapter_is_no_nth_counter():

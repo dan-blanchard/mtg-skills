@@ -74,15 +74,15 @@ def test_counters_that_wake_it_ask_the_mana_to_lay_them():
     )
 
 
-def test_a_cost_of_five_colours_keeps_a_word():
+def test_a_cost_of_five_colours_has_its_own_curve():
     card = test_card("Marshals' Pathcruiser")
     how = an.becomes(card)
     assert how is not None
-    assert how.unread == an.MANY_COLOURS
+    assert (how.unread, how.five) == ("", "five_colours:any:5:mana")
     got = an.presence(card, im.LIMITED)
-    assert an.MANY_COLOURS in got.marks
-    assert got.value == an.bf.presence(card, im.LIMITED).value
-    assert an.asked(card, im.LIMITED) == 0
+    # an 8/7 of about 7 points a round on .05 to .15 of the turns it is out, less a crew
+    assert 0.6 <= got.value <= 2.2
+    assert 0 < an.asked(card, im.LIMITED) <= 0.3
 
 
 @pytest.mark.parametrize(("board", "figure"), [(0, 12.24), (1, 12.68)])

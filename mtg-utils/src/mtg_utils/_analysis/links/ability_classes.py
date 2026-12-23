@@ -784,6 +784,8 @@ KEYWORD_NO_VALUE = {
             "Teamwork",
             # paid in place of the card's own cost (702.96a), read on its casts
             "Overload",
+            # the same (702.113a), its land a body of the paid way's
+            "Awaken",
         )
     },
     **{norm(k): "N7" for k in ("Daybound", "Nightbound")},
@@ -1460,6 +1462,8 @@ EXILED = "exiled"
 #: The other way to cast a face that gives it flash on a condition or at a price
 #: (phase's casting option).
 FLASH_OPTION = "AsThoughHadFlash"
+#: The other cost a face may be cast for (CR 118.9; phase's casting option).
+OTHER_COST = "AlternativeCost"
 
 
 #: The second cast's family (``families.CARD_FAMILIES``, the owner's decision 83):
@@ -2502,6 +2506,15 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
                 out.append(
                     _learned_line(face, -1, _FLASH, keyword=group, conditional=True)
                 )
+                continue
+            if kind == FLASH_OPTION and (
+                answered := _ambush_keyword(card, face, _FLASH, rules)
+            ):
+                # a creature's: the ambush, at the share of its casts that may
+                out.append(replace(answered, keyword=group))
+                continue
+            if rules.owner_list and kind == OTHER_COST and card.get("other_cost_read"):
+                out.append(_elsewhere(face, "N2", keyword=group))
                 continue
             out.append(Ability(face, -1, E, "E", group, keyword=group))
     if (

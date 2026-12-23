@@ -21,9 +21,14 @@ from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links.impact import Board, printed_value, stays_as
+from mtg_utils._analysis.links.boosts import _unit_asks
+from mtg_utils._analysis.links.impact import (
+    Board,
+    printed_value,
+    stays_as,
+)
 from mtg_utils._analysis.links.life_impact import reading, uses
-from mtg_utils._analysis.links.ways import as_cast
+from mtg_utils._analysis.links.ways import as_cast, at_its_casts, counted_ask
 from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import iter_cost_leaves
 from mtg_utils._card_ir.trees import trees_for
@@ -175,15 +180,37 @@ def energy_left(card: dict, board: Board, face: str, index: int) -> float:
     return max(total - spent, 0.0) * given.get((face, index), 0.0) / total
 
 
+def _as_it_is_cast(card: dict, board: Board, a: ac.Ability) -> float | None:
+    """PER CAST: the counted chance that what a line of the card's own cast asks you to
+    have ("if you control a creature with power 4 or greater, you may cast this as if
+    it had flash") is there on the turn it is cast; ``None`` where none is counted."""
+    tree = next((t for t in trees_for(dict(card)) if t.name == a.face), None)
+    if tree is None or not 0 <= a.unit < len(tree.units):
+        return None
+    unit = tree.units[a.unit]
+    asked = _unit_asks(unit, unit.effects[0].node) if unit.effects else None
+    if asked is None:
+        return None
+    kind, least, _others = asked
+    return (
+        at_its_casts((kind, least), card, board) if counted_ask(kind, least) else None
+    )
+
+
 def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
     """One line per (ability, kind), and one per unit of measure within it."""
     board = as_cast(card, board)
     row = fm.card_row(card, board)
     # a card that turns over: each line on its own face's turns (``faces.reads``)
-    faces = {face.name: (face.card, face.board) for face in fc.reads(card, board)}
+    faces = {
+        (face.name, face.line): (face.card, face.board)
+        for face in fc.reads(card, board)
+    }
     out = []
     for a in ac.classify(row):
-        its_card, its_board = faces.get(a.face, (card, board))
+        its_card, its_board = faces.get(
+            (a.face, a.unit), faces.get((a.face, None), (card, board))
+        )
         in_force = row["in_force_by_face"].get(a.face, row["in_force"])
         for key in a.kinds:
             kind = ac.LEARNED[key]
@@ -194,7 +221,8 @@ def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
             elif kind.measure == "turns":
                 amounts = (in_force * (row["condition"] if a.conditional else 1.0),)
             elif kind.measure == "a card":
-                amounts = (row["condition"] if a.conditional else 1.0,)
+                held = _as_it_is_cast(its_card, its_board, a) if a.conditional else 1.0
+                amounts = (row["condition"] if held is None else held,)
             else:
                 amounts = _events(its_card, its_board, row, a, key)
             out += [

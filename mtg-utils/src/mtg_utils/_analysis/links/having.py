@@ -134,6 +134,31 @@ def kinds_of_land() -> Mapping[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def land_kind(kind: str) -> bool:
+    """Whether the lands of the subtype ``kind`` (a Town, a Cave) were counted."""
+    return f"{_SUBTYPE}{kind}" in kinds_of_land()["lands"]
+
+
+def of_your_lands(kind: str, turn: int) -> float:
+    """PER LAND of yours: the share that are of the nonbasic subtype ``kind`` in the
+    decks of the sets that play it, by own turn: how many you control over how many
+    lands you control (``data/kinds_of_land.json`` over ``data/turn_counts.json``)."""
+    held = cast("list[float]", _on(kinds_of_land()["lands"][f"{_SUBTYPE}{kind}"], turn))
+    return sum(held) / sum(n * share for n, share in lands_out(turn))
+
+
+def moved_is(kind: str, looks: int, turn: int) -> float:
+    """PER USE: how often the land a card just moved is of ``kind`` ("if you put a Town
+    card into your hand this way"): its player picks one where the ``looks`` cards of
+    the library hold one; with no look (0), the one land put from the hand is one."""
+    from mtg_utils._analysis.links.card_kinds import LAND, off_the_top
+
+    share = of_your_lands(kind, turn)
+    if not looks:
+        return share
+    return 1 - (1 - off_the_top((LAND,)) * share) ** looks
+
+
 def _or_more(kind: str, turn: int, board: Board | None = None) -> list[float] | None:
     """The share of own turns ``turn`` with one, two, ... or more of what a graveyard
     or your lands of a nonbasic type hold; ``None`` for any other kind, and for a land

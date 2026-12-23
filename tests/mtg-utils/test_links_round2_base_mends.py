@@ -99,7 +99,8 @@ def _near(value: float, hand: float) -> bool:
         ("Polluted Bonds", "life", "theirs", 1.77),
         ("Polluted Bonds", "life", "yours", 1.77),
         # the five-colour line opened, as Courier's Briefcase's is; its land stays
-        ("Everything Pizza", "life", "aimed", 0),
+        # .2 uses a seen copy at the counted share of five colours, 3 life each
+        ("Everything Pizza", "life", "aimed", 0.6),
         ("Izzet Generatorium", "draw", "yours", 0),  # its condition is unread
     ],
 )

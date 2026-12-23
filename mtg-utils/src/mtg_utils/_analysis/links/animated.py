@@ -34,6 +34,7 @@ from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import cast_when, waking
+from mtg_utils._analysis.links import five_colours
 from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.creature_body import (
@@ -128,6 +129,8 @@ class Becomes:
     taps: tuple[str, ...] = ()
     #: the counters each waking lays on it (:data:`GROWN`)
     counters: int = 0
+    #: the use kind of an ability that asks all five colours (``five_colours``)
+    five: str = ""
 
 
 def _self(node: object) -> bool:
@@ -310,7 +313,8 @@ def _by_ability(tree: ConceptTree) -> Becomes | None:
         ):
             continue
         mana, colours = cost or (0, 0)
-        if colours > len(_SIZED):
+        five = five_colours.kind(tree, unit, "mana") if colours > len(_SIZED) else ""
+        if colours > len(_SIZED) and not five_colours.asks_all(unit):
             return Becomes(FOR_GOOD, unread=MANY_COLOURS)
         laid = [_counters(node, _PLUS) for node in nodes]
         body = _awake(tree, static, sum(n for n in laid if n))
@@ -324,7 +328,7 @@ def _by_ability(tree: ConceptTree) -> Becomes | None:
         )
         kind = FOR_ANOTHER if taps else FOR_GOOD
         units = (index,) if whole else ()
-        return Becomes(kind, mana, body, units=units, taps=taps)
+        return Becomes(kind, mana, body, units=units, taps=taps, five=five)
     return None
 
 
@@ -519,13 +523,18 @@ def _crewed(body: CreatureBody, board: Board, turn: int) -> float:
     return sum(points for _source, _part, points in rows)
 
 
-def _awake_by(card: dict, how: Becomes, board: Board, cast_on: int, turn: int) -> float:
-    """The share of the copies cast on own turn ``cast_on`` that have paid to wake for
-    good by the end of own turn ``turn``."""
+def _standing(card: dict, how: Becomes, board: Board, cast_on: int, turn: int) -> float:
+    """The share of the copies cast on ``cast_on`` that have become the creature by the
+    end of own turn ``turn``: the paid curve, or the five colours' own (a copy that left
+    is one that did not: LOW beside the stay), or another of a kind there to tap."""
+    value = printed_value(card)
     if how.taps:
         return waking.another_share(how.taps, board, turn)
-    paid = bf.Turning(bf.PAID, how.mana, chosen=True)
-    return bf.turned(paid, board, cast_on, turn, printed_value(card))
+    if five_colours.counted(how.five, board):
+        return five_colours.used_by(how.five, cast_on, turn, value)
+    return bf.turned(
+        bf.Turning(bf.PAID, how.mana, chosen=True), board, cast_on, turn, value
+    )
 
 
 def _for_good(card: dict, how: Becomes, body: CreatureBody, board: Board) -> float:
@@ -535,7 +544,7 @@ def _for_good(card: dict, how: Becomes, body: CreatureBody, board: Board) -> flo
     for cast_on, profile in bp.profiles(card, board):
         for turn, weight in profile:
             gain = bf._points(body, board, turn) - _crewed(base, board, turn)  # noqa: SLF001
-            share = _awake_by(card, how, board, cast_on, turn)
+            share = _standing(card, how, board, cast_on, turn)
             total += weight * share * max(0.0, gain)
     return total
 
@@ -632,7 +641,7 @@ def asked(card: dict, board: Board) -> float:
     for cast_on, profile in bp.profiles(card, board):
         before = 0.0
         for turn, weight in profile:
-            now = _awake_by(card, how, board, cast_on, turn)
+            now = _standing(card, how, board, cast_on, turn)
             used += weight * max(0.0, now - before) * tapped_price_on(turn, "use")
             before = now
     return how.mana * used

@@ -4444,6 +4444,123 @@
    "why": "\"the number of other creatures you control named Hare Apparent\": how many copies its decks run, and have out, is counted by nothing. A deck that plays it plays several (the second-copy share of any card, .029, is far too LOW) and has more than one out late, fewer than one as the first comes (ONE is two to three times HIGH): one other on half of the casts, like the ladder's even events",
    "decision": "74, 75, 80, 227; G690, G717",
    "example": "Hare Apparent"
+  },
+  {
+   "id": "R2E.nth.s3",
+   "word": "back_face.NTH",
+   "family": "presence",
+   "formula": "at the Nth of an event",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted curve itself"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a line that waits for the Nth counter on its permanent, or a card that turns over once N events have come: once, on the own turn by which they have, by a Poisson count at the AVERAGE deck's counted rate of the event (event_rates.json, own_cast_rates.json; no file counts it: the board's one event rate). The form was checked against real games (impact/nth-counter: an error of .02 to .03); a deck that plays such a card does it oftener (.7 to 1 a turn), which is fit's. Thing in the Ice turns by its own counted curve",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Political Triumph",
+   "mark": "quick pass R2E.nth.s3: at the Nth of an event"
+  },
+  {
+   "id": "R2E.siege.s3",
+   "word": "back_face.SIEGE_STAYS",
+   "family": "presence",
+   "formula": "a Siege's back that is no creature",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted curve itself"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a Siege defeated is exiled and cast transformed (CR 310.12b): the counted share of its casts whose back stands at the end of each own turn (145,089 casts, MOM: impact/siege-backs), or, for a sorcery and for a back that spends itself, the rise of the share cast by then; one curve for every such Siege, whatever its defense",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Invasion of Vryn // Overloaded Mage-Ring",
+   "mark": "quick pass R2E.siege.s3: a Siege's back that is no creature"
+  },
+  {
+   "id": "R2M.five.s3",
+   "word": "five_colours.ANY",
+   "family": "mana",
+   "formula": "an ability that asks all five colours",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted curve itself"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "the counted share of casts whose ability has been used, by own turns with the lands for it (impact/five-colours, 125,477 casts), once for a card that spends itself, an exhaust or a power-up, else once a turn after its first use; two kinds of card, one that finds or makes any colour and has no body, and every other. LOW: the lands are the average deck's, and these decks play more; first uses are up to 8% high in the log",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Everything Pizza",
+   "mark": "quick pass R2M.five.s3: an ability that asks all five colours"
+  },
+  {
+   "id": "R2L.kind.s3",
+   "word": "opened.KIND_THIS_WAY",
+   "family": "life",
+   "formula": "how often the land just moved is of the kind it asks",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted share of your lands that are of the kind"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "\"If you put a Town card into your hand this way\", \"a Cave onto the battlefield\": the kind's counted share of the lands you control in the sets that play it (kinds_of_land.json over turn_counts.json), its player picking one where the milled cards hold one; HIGH for a deck with one or two of the kind that is no deck of it, LOW for a hand that holds several lands to pick from",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Town Greeter",
+   "mark": "quick pass R2L.kind.s3: how often the land just moved is of the kind it asks"
+  },
+  {
+   "id": "R2L.rider.s3",
+   "word": "life.RIDES_ON_MANA",
+   "family": "life",
+   "formula": "the opponents' loss beside a mana ability's mana, each turn it can be paid",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: once a turn it is out, as often as the card's own price is there"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "\"{T}, Exile a card from your graveyard: Add {R}. When you do, this creature deals 1 damage to each opponent\": the damage asks no use for the mana, so the ability is used on every turn it can be paid (the turn after its creature arrives, a card in the graveyard for each), and the mana of the same uses is the mana family's; HIGH where the creature is kept back to block",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Rubble Rouser",
+   "mark": "quick pass R2L.rider.s3: the damage beside a mana ability's mana, each turn"
+  },
+  {
+   "id": "R2W.other.s3",
+   "word": "ways.OTHER_COST",
+   "family": "cost",
+   "formula": "the card's casts moved earlier on the share of its casts whose other cost is there: the kind asked by turn, or the ladder's step where an opponent has to have done it this turn",
+   "lift": null,
+   "factor": {
+    "step": "seldom"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "\"you may pay {B} rather than pay this spell's mana cost if there are thirteen or more creatures on the battlefield\" (CR 118.9): one cast, for less on the turns what it asks is counted there (creatures on both sides, your Treasures); an opponent's search or third spell this turn nobody counts by turn: seldom, like two opposing creatures dead in one turn or a card of yours discarded this turn (.06 to .13). A creature sacrificed or a land returned in place of the mana is a matter of worth: the card is read as cast for its mana and the other way is handed out beside it, as emerge's is (LOW), any creature's count for one of a colour",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Archive Trap",
+   "mark": "quick pass R2W.other.s3: cast for its other cost where that can be paid"
+  },
+  {
+   "id": "R2A.flash.s3",
+   "word": "ambush_impact.ASKED_FLASH",
+   "family": "ambush",
+   "formula": "the flash ambush of a creature of its size x the counted share of its casts on which what it asks is there",
+   "lift": null,
+   "factor": {
+    "step": "seldom"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "\"you may cast this spell as though it had flash if you control a Human\": a creature with flash on the casts where a Human of yours is counted there (.38 to .53 by turn); three Lesson cards in your graveyard nobody counts: seldom, like three or more attackers this turn (.07 to .11), LOW for a deck of Lessons",
+   "decision": "66, 74, 75, 80, 227; G690, G717",
+   "example": "Bard's Company",
+   "mark": "quick pass R2A.flash.s3: a flash that asks for something, on the casts where it is there"
   }
  ]
 }
