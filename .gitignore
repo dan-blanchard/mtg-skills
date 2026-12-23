@@ -65,9 +65,11 @@ mtg-utils/src/mtg_utils/data/card_art/*.jpeg
 .deck-wizard-work/
 # Claude Code's local state is ignored; the repo's own agent definitions are kept
 # (.claude/agents/: the narrow slice-builder / slice-reviewer / slice-planner types,
-# ADR-0074; the owner's decision of 2026-12-18).
+# ADR-0074; the owner's decision of 2026-12-18), and so are its guides (.claude/skills/,
+# which .agents/skills links to for agents that read that folder; decision 243).
 .claude/*
 !.claude/agents/
+!.claude/skills/
 
 # Playwright MCP scratch (snapshots/screenshots from live UI testing)
 .playwright-mcp/
