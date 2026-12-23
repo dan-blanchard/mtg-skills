@@ -96,10 +96,10 @@ _Avoid_: "fit", "rating".
 ### Workflow concepts
 
 **Tuning pipeline**:
-The 10-step cube tuning workflow defined in cube-wizard SKILL.md:
+The nine-step cube tuning workflow defined in cube-wizard SKILL.md:
 baseline metrics → designer intent → balance dashboard → archetype
 audit → power-level review → self-grill → propose changes → pack
-simulation → export → optional empirical playtest.
+simulation → export, then an optional empirical playtest and proxies.
 _Avoid_: "process" (too vague).
 
 **Hydrated cube**:

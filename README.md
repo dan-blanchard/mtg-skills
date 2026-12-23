@@ -12,7 +12,7 @@ npx skills add dan-blanchard/mtg-skills
 
 ### deck-wizard
 
-Build MTG decks from scratch or tune existing ones across all formats — Commander/EDH, Brawl, Historic Brawl, Standard, Alchemy, Historic, Pioneer, Timeless, Modern, PreModern, Legacy, and Vintage. Two-phase workflow: Phase 1 acquires a deck (parse an existing list or build from scratch via interview + research + skeleton generation), Phase 2 runs a 12-step tuning pipeline with mana auditing, combo detection, archetype coherence analysis, a two-agent debate, and impact verification.
+Build MTG decks from scratch or tune existing ones across all formats — Commander/EDH, Brawl, Historic Brawl, Competitive Brawl, Standard, Alchemy, Historic, Pioneer, Timeless, Modern, PreModern, Legacy, and Vintage. Two-phase workflow: Phase 1 acquires a deck (parse an existing list or build from scratch via interview + research + skeleton generation), Phase 2 runs a 12-step tuning pipeline with mana auditing, combo detection, archetype coherence analysis, a two-agent debate, and impact verification.
 
 ### cube-wizard
 
@@ -24,11 +24,11 @@ Search The Gathering Place + Atomic Empire (LGS) and TCGPlayer + Mana Pool (onli
 
 ### rules-lawyer
 
-Answer MTG rules questions by citing the actual Comprehensive Rules and Scryfall per-card rulings — the project's legal database (CR = statute, Scryfall rulings = case law). Resolves keyword interactions, trigger timing, replacement-effect layer issues, and stack-order questions with authoritative citations. Usable standalone or invoked by deck-wizard / cube-wizard / deck-strat via the Skill tool. Iron Rule: every answer cites at least one specific CR rule number from CLI output, never paraphrased from training data.
+Answer MTG rules questions by citing the actual Comprehensive Rules and official per-card rulings — the project's legal database (CR = statute, card rulings = case law). Resolves keyword interactions, trigger timing, replacement-effect layer issues, and stack-order questions with authoritative citations. Usable standalone or invoked by deck-wizard / cube-wizard / deck-strat via the Skill tool. Iron Rule: every answer cites at least one specific CR rule number from CLI output, never paraphrased from training data.
 
 ### deck-strat
 
-Generate a **Strategy Guide** for a finished Commander, Brawl, or Historic Brawl deck — a markdown document that explains how to pilot the deck, organized into a fixed core spine plus archetype-conditional sections (politics, voltron, combo execution, aristocrats, token doubling). Every rules-adjacent claim is verified against the Comprehensive Rules via a parallel Rules Audit pass. Read-only on the deck (no cuts/adds); for tuning, run `/deck-wizard` first, then `/deck-strat` on the finished list.
+Generate a **Strategy Guide** for a finished Commander, Brawl, Historic Brawl, or Competitive Brawl deck — a markdown document that explains how to pilot the deck, organized into a fixed core spine plus archetype-conditional sections (politics, voltron, combo execution, aristocrats, token doubling). Every rules-adjacent claim is verified against the Comprehensive Rules via a parallel Rules Audit pass. Read-only on the deck (no cuts/adds); for tuning, run `/deck-wizard` first, then `/deck-strat` on the finished list.
 
 ### proxy-printer
 
@@ -45,7 +45,7 @@ All skills share CLI scripts via the `mtg_utils` package (`mtg-utils/`).
 ### Deck tooling
 
 - **parse-deck** — Multi-format deck list parser with sideboard support
-- **scryfall-lookup** — Card lookup against local Scryfall bulk data with API fallback
+- **scryfall-lookup** — Card lookup against the local MTGJSON card data, with Scryfall's API as fallback
 - **card-search** — Search bulk data with filters: format legality, oracle text, type, CMC, price
 - **combo-search / combo-discover** — Commander Spellbook API for combo detection and discovery
 - **legality-audit** — Format legality, copy limits (singleton or 4-of), sideboard size, Vintage restricted
@@ -87,6 +87,7 @@ All skills share CLI scripts via the `mtg_utils` package (`mtg-utils/`).
 | Commander/EDH | 100 | Singleton | No | Paper |
 | Brawl (Standard Brawl on Arena) | 60 | Singleton | No | Arena + Paper |
 | Historic Brawl (Brawl on Arena) | 60 or 100 | Singleton | No | Arena + Paper |
+| Competitive Brawl | 100 | Singleton | No | Arena |
 | Standard | 60 | 4-of | 15 | Arena + Paper |
 | Alchemy | 60 | 4-of | 15 | Arena |
 | Historic | 60 | 4-of | 15 | Arena |
@@ -116,7 +117,7 @@ All skills share CLI scripts via the `mtg_utils` package (`mtg-utils/`).
 - Python 3.12+
 - [uv](https://docs.astral.sh/uv/)
 
-On first use, the skill runs `uv sync` to install Python dependencies and downloads Scryfall bulk data (~500MB).
+On first use, the skill runs `uv sync` to install Python dependencies and downloads MTGJSON's card data, prices included (about 700MB on disk).
 
 ## License
 
