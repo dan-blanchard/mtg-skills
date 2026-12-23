@@ -58,6 +58,16 @@ def _no_network(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _own_locks(monkeypatch, tmp_path_factory):
+    """No test waits on this machine's real dump and scoring locks
+    (``_proof_kit.lock``: one file a user account, whatever ``HOME`` says): a scoring
+    run going on beside the suite held a test up for as long as it ran. The lock's own
+    tests set the folder, or take it away, themselves."""
+    where = tmp_path_factory.getbasetemp() / "locks"
+    monkeypatch.setenv("MTG_SKILLS_PROOF_KIT_LOCK_DIR", str(where))
+
+
+@pytest.fixture(autouse=True)
 def _no_arena_log(monkeypatch, tmp_path_factory):
     """No test reads this machine's real MTG Arena ``Player.log`` (the wildcard
     counts deck-forge seeds its budget from, the collection ``mtga-import``
