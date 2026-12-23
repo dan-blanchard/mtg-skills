@@ -28,7 +28,7 @@ The slice is in the scored stack: the tuner reads `impact.bodies`, and the token
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
-- HIGH: the Relic is opened, so its removal, token and life figures are gone (LOW) until its colours are read.
+- LOW: the Relic is opened, so its removal, token and life figures are gone until its colours are read.
 - LOW: the keyword a condition gives beside a pump, a base size beside hexproof, a counter placed on a kind's damage, a Role behind a price, and what follows a creature's death this turn all read NOTHING.
 - A priced trigger that puts a COUNTER (Oreplate Pangolin, Descendant of Storms, Bushy Bodyguard) is still read as paid every time: HIGH, the slice `use-costs`.
 - Miriam, Herd Whisperer's Vehicles stay out of her group and "whenever you attack" stays at one creature's attack rate (Razorkin Hordecaller): both rows stay open (the backlog).

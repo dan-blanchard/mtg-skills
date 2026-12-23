@@ -34,6 +34,5 @@ creature type added to a bearer (Bard's Bow; 31): `effect_events.json` holds it 
 ### BEFORE ANYTHING READS THIS NUMBER
 By which way the CARD reads:
 - HIGH, every fight spell (Savage Punch, Tail Swipe): the loss of your own creature is a word, not a figure. The count wanted: per cast of a fight spell on limited, how often a creature of the caster's dies that turn in excess of a quiet turn (`casts` and the kills rule's `control` macro).
-- HIGH, a draw for everyone cast with the emptier hand on your side (Vision Skeins, Memory Jar), which is when it is cast: the opponents' half is understated.
-- LOW, Commander's multiple of three on the opponents' half where an opponent's gift rarely reaches all three.
+- LOW, a hand replaced for everyone (Wheel of Fortune, Step Between Worlds, Memory Jar), which is used with the emptier hand on your side: the player with the fuller hand nets fewer cards, so the opponents' half is overstated.
 - NOTHING reads the milled card's worth.
