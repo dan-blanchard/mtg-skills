@@ -73,11 +73,13 @@ from mtg_utils._analysis.links.creature_body import (
 from mtg_utils._analysis.links.deaths import EXERTED, wait_skipped_by
 from mtg_utils._analysis.links.draws import (
     A_ROUND,
+    COLOURLESS,
     DIGITAL_TO_HAND,
     LANDS_LOOKED,
     LEGENDARY,
     LOOK_VERBS,
     MANA_VALUES,
+    NONARTIFACT,
     PUT_THIS_TURN,
     SEARCH,
     SEEKS_AS_MANY,
@@ -562,7 +564,7 @@ def _deck_share(words: tuple[str, ...]) -> float | None:
     named = [set(w[len(TAKES_TYPES) :].split("|")) for w in words if TAKES_TYPES in w]
     if (
         set(words)
-        - {*limits, "creature", "noncreature", "nonland", "permanent"}
+        - {*limits, "creature", "noncreature", "nonland", "permanent", NONARTIFACT}
         - {word for word in words if TAKES_TYPES in word}
     ):
         return None
@@ -574,6 +576,7 @@ def _deck_share(words: tuple[str, ...]) -> float | None:
             and ("nonland" not in words or ck.LAND not in kinds)
             and ("creature" not in words or ck.CREATURE in kinds)
             and ("noncreature" not in words or ck.CREATURE not in kinds)
+            and (NONARTIFACT not in words or "Artifact" not in kinds)
             and ("permanent" not in words or not kinds & {"Instant", "Sorcery"})
         )
 
@@ -591,7 +594,7 @@ def _arm_share(words: tuple[str, ...]) -> float | None:
     kinds = [w for w in words if w.startswith(TAKES_KINDS)]
     powers = [w for w in words if w.startswith(TAKES_POWER)]
     asked = [w for w in words if w.startswith(TAKES_KEYWORD)]
-    apart = {*kinds, *powers, *asked, UNREAD, LEGENDARY}
+    apart = {*kinds, *powers, *asked, UNREAD, LEGENDARY, COLOURLESS}
     rest = tuple(w for w in words if w not in apart)
     legendary = LEGENDARY in words
     if not kinds and not powers and not rest and not legendary:
@@ -610,7 +613,46 @@ def _arm_share(words: tuple[str, ...]) -> float | None:
         share *= ck.of_power(word)
     if legendary:
         share *= ck.spell_share(ck.LEGENDARY) or 0.0
+    if COLOURLESS in words:
+        share *= _colourless_share()
     return share
+
+
+@cache
+def _colourless_share() -> float:
+    """The share of the spells you cast on your own turns that have no colour
+    (``data/own_cast_rates.json``): what an average deck holds of them."""
+    from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
+
+    rates = own_cast_rates_input()["yours"]["own"]
+    return sum(rates["colourless"]["mean"]) / sum(rates["all"]["mean"])
+
+
+def takes_share(takes: tuple[tuple[str, ...], ...]) -> float | None:
+    """The share of a deck's cards a filter's arms take (``draws.take_arms``), every
+    term read; ``None`` where one is not."""
+    read = [None if UNREAD in arm else _arm_share(arm) for arm in takes]
+    known = [one for one in read if one is not None]
+    return min(1.0, sum(known)) if len(known) == len(read) else None
+
+
+def _one_held(takes: tuple[tuple[str, ...], ...], hand: float) -> float:
+    """The chance a hand of ``hand`` cards holds one the arms take (IN_HAND_ROW)."""
+    return qp.factor(qp.row(IN_HAND_ROW)) * (
+        1 - (1 - (takes_share(takes) or 0.0)) ** hand
+    )
+
+
+def in_your_hand(
+    takes: tuple[tuple[str, ...], ...], turn: int, delivery: str = ""
+) -> float:
+    """:func:`_one_held` of your own hand on your own turn ``turn``, less the card
+    itself where it left that hand for this (its own arrival, or a spell)."""
+    return _one_held(takes, max(0.0, _hand_at(turn) - (delivery in _CAST_NOW)))
+
+
+#: The deliveries of a card cast from the hand that very turn.
+_CAST_NOW = frozenset({"spell", "triggered:enters"})
 
 
 def take_share(link: DrawLink) -> float | None:
@@ -1285,13 +1327,19 @@ def link_draws(
     routes = wait_routes(link, board, _skip_wait(link, card))
     if len(routes) > 1:
         _note(note, "condition")
-    return sum(
+    got = sum(
         (
             _ceilinged(read, card, board, deck=deck, note=note).times(weight)
             for weight, read in routes
         ),
         Cards(),
     )
+    if link.own_exile and got.gained:
+        # the card of your hand it exiled comes back: never more than it exiled
+        gone = sum(link_lost(card, x, board).yours for x in lost_links(card))
+        _note(note, LOST_READING)
+        got = got.times(min(1.0, gone / got.gained))
+    return got
 
 
 def _skip_wait(link: DrawLink, card: dict) -> str:
@@ -1710,6 +1758,10 @@ _ELSEWHERE[LOST_READING] = QUICK
 MILLED_TAKE = "the quick pass's reading of a card taken from the cards just milled"
 _ELSEWHERE[MILLED_TAKE] = QUICK
 MILLED_ROW = "MT.1"
+#: Row R2D.hand.l0148: a card of a kind exiled from your own hand, given up or plotted.
+IN_YOUR_HAND = "the quick pass's reading of a card of a kind in your hand"
+_ELSEWHERE[IN_YOUR_HAND] = QUICK
+IN_HAND_ROW = "R2D.hand.l0148"
 #: Row LK.1: a card kept from the cards looked at, by the kind it has to be (G576).
 LOOKED_TAKE = "the quick pass's reading of a card kept from the cards looked at"
 _ELSEWHERE[LOOKED_TAKE] = QUICK
@@ -2013,6 +2065,8 @@ def lost_word(card: dict, link: DrawLink, board: Board) -> str:
         return AN_OUTCOME
     if link.owner_plays:
         return OWNER_MAY_PLAY
+    if link.takes and takes_share(link.takes) is None:
+        return UNREAD_FILTER
     if link.whose in ("controller_of", "either") and not link.one_player:
         return UNREAD_PLAYER
     if link.whose == "each" and link.delivery == "triggered:phase":
@@ -2038,6 +2092,9 @@ def _taken(link: DrawLink, hand: float, board: Board, turn: int) -> float:
     if link.chooser:
         share = hit_share(link.takes_filter, board, turn) or 0.0
         return 1 - (1 - share) ** hand
+    if link.takes:
+        # a card of a kind from your own hand: one, where the hand holds it
+        return in_your_hand(link.takes, turn, link.delivery)
     if link.amount is None:
         part = _counted_loss(link) or 0.0
         return qp.factor(qp.row(COUNTED_LOSS_ROW)) * (
@@ -2084,8 +2141,9 @@ def price_only(card: dict, link: DrawLink, board: Board) -> bool:
     yours ("you may discard a card. If you do …") with no part of an opponent's,
     which pays for an effect this number does not read (G293.4): the coverage row
     does not count its unit by itself (:data:`PRICE_ONLY`). A discard you must
-    make (a drawback) covers its unit."""
-    if not link.declinable or lost_word(card, link, board):
+    make (a drawback) covers its unit, and so does a card exiled for another ability
+    of the card (:attr:`DrawLink.whole_line`): nothing of its own line is unread."""
+    if link.whole_line or not link.declinable or lost_word(card, link, board):
         return False
     got = link_lost(card, link, board)
     return got.yours > 0 and not got.theirs
@@ -2140,6 +2198,18 @@ def link_lost(
     if yours and is_price(link):
         lost_yours *= _as_often_as_it_returns(card, link, board, profile)
     return Lost(theirs * lost_theirs * share, yours * lost_yours * share)
+
+
+def exiled_with_it(card: dict, board: Board) -> float | None:
+    """The chance that a copy that came exiled a card of your hand with its own ability
+    (Chrome Mox, Ugin's Labyrinth): how often the hand holds one of the kind when it
+    may; ``None`` for a card with no such exile."""
+    own = [link for link in lost_links(card) if link.whole_line]
+    if not own:
+        return None
+    met = sum(link_lost(card, link, board).yours for link in own)
+    whole = sum(link_lost(card, replace(link, takes=()), board).yours for link in own)
+    return met / whole if whole else 0.0
 
 
 def _as_often_as_it_returns(

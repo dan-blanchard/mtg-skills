@@ -45,6 +45,12 @@ from mtg_utils._analysis.links.answers import NO_CONDITION
 from mtg_utils._analysis.links.boost_impact import holding
 from mtg_utils._analysis.links.boosts import BoostLink
 from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
+from mtg_utils._analysis.links.draw_impact import (
+    IN_YOUR_HAND,
+    UNREAD_FILTER,
+    in_your_hand,
+    takes_share,
+)
 from mtg_utils._analysis.links.effect_events import (
     AIMED_RARELY,
     ANY_OF,
@@ -189,6 +195,8 @@ def zero_word(card: dict, link: EffectEventLink, _board: Board) -> str:
         return X_COUNT if link.how_many == X_AMOUNT else COUNTED_AMOUNT
     if not _admitted(link):
         return CONDITION_OUT
+    if link.takes and takes_share(link.takes) is None:
+        return UNREAD_FILTER
     return ""
 
 
@@ -203,6 +211,8 @@ def link_words(link: EffectEventLink) -> frozenset[str]:
         out.add(PAID_EACH_TIME)
     if link.waits:
         out.add(NEXT_SPELL)
+    if link.takes:
+        out.add(IN_YOUR_HAND)
     if link.picked_from:
         out.add(PICKED_FROM)
     elif link.picky:
@@ -311,6 +321,8 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
     if not link.conditional and (arm := taken(link.branch)) is not None:
         # the arm an "instead" or an "if you don't" gives: the condition's value, once
         f = arm_value(arm, board.conditional)
+    if link.takes:
+        got = tuple((t, n * in_your_hand(link.takes, t, link.delivery)) for t, n in got)
     if link.picked_from:
         got = tuple((t, n * _some_there(link.picked_from, t)) for t, n in got)
     elif link.picks == AIMED_RARELY:

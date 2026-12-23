@@ -18,7 +18,7 @@ from mtg_utils._card_ir.open_lines import open_rows
 HERE = Path(__file__).parent
 
 #: take a row out and lower this; never raise it
-MOST = 74
+MOST = 69
 
 #: phase drops these cards' words with no mark: the line waits while the record's
 #: field still does not say the word

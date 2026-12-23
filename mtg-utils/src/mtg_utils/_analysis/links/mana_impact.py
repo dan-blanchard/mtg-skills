@@ -1005,6 +1005,20 @@ def holds_itself(link: ManaLink) -> bool:
     return (link.kind == "token" and link.spends_itself) or spent_as_a_treasure(link)
 
 
+#: What phase calls the count of the cards a permanent exiled (CR 607.2a).
+_EXILED_WITH_IT = "CardsExiledBySource"
+
+
+def _exiled_with_it(link: ManaLink, card: dict, board: Board) -> float | None:
+    """The chance the card exiled a card of your hand with its other ability, where that
+    is what the mana's condition asks (Ugin's Labyrinth); ``None`` for any other."""
+    if _EXILED_WITH_IT not in link.condition:
+        return None
+    from mtg_utils._analysis.links.draw_impact import exiled_with_it
+
+    return exiled_with_it(card, board)
+
+
 def spent_as_a_treasure(link: ManaLink) -> bool:
     """A permanent's own ability of a Treasure's structure (the coordinator's
     G200 of 2026-12-16; CR 111.10a: "{T}, Sacrifice this token: Add one mana of
@@ -1429,7 +1443,8 @@ def _route_reads(
             # a condition, or another player's decision, at the one value
             # (the owner's ruling "one value for every condition": "another
             # player's choice"; record fixes, part five, fix 8)
-            chance *= board.conditional
+            exiled = _exiled_with_it(read, card, board)
+            chance *= board.conditional if exiled is None else exiled
         # each exclusive outcome the number weighs: this arm its chance (the
         # removal number's reading, ``impact.outcomes_chance``)
         chance *= outcomes_chance(

@@ -4839,6 +4839,22 @@
    "decision": "74, 75, 80, 227; G690, G698",
    "example": "Chainsaw",
    "mark": "quick pass R2B.G1.w3: the counters each death has put on the card since it came"
+  },
+  {
+   "id": "R2D.hand.l0148",
+   "word": "draw_impact.IN_YOUR_HAND",
+   "family": "draw",
+   "formula": "a card of a kind exiled from your own hand: the chance the hand holds one",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "'you may exile a nonartifact, nonland card from your hand' (Chrome Mox), 'a colorless card with mana value 7 or greater' (Ugin's Labyrinth), 'a nonland card with mana value 3 or less ... becomes plotted' (Kellan Joins Up): one card at 1 - (1 - s) ** h, h the hand that turn (hand_by_turn), s a deck's share of the kind (data/card_kinds.json; no colour by your own casts, data/own_cast_rates.json), carried on Brawl and Commander. Given up it is a card lost; plotted it is one card cast later without its cost (CR 702.170d). What the card's other ability does with the exiled card (CR 607.2a) happens as often. Low: a deck built for the kind holds more of it. High for a plot every turn: the cards already plotted have left the hand, and a game may end first",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Chrome Mox"
   }
  ]
 }

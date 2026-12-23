@@ -61,7 +61,11 @@ from mtg_utils._analysis.links.deaths import (
     energy_given,
     given_up,
 )
-from mtg_utils._analysis.links.draws import repeated_amount
+from mtg_utils._analysis.links.draws import (
+    exiles_your_own,
+    repeated_amount,
+    take_arms,
+)
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import Uses
@@ -300,6 +304,10 @@ class EffectEventLink:
     #: The count of the cards of a kind in your graveyard its one target is picked from
     #: (``having.GRAVEYARD``), ``""`` for a kind narrowed or no file counts.
     picked_from: str = ""
+    #: What the card it makes castable has to be, where that is a card exiled from your
+    #: own hand (``draws.take_arms``: "a nonland card with mana value 3 or less"): the
+    #: number asks how often the hand holds one.
+    takes: tuple[tuple[str, ...], ...] = ()
     #: The mana its card's own arrival asks beside the cast (``gates.beside``: set by
     #: the number).
     beside_cast: tuple[Gate, ...] = ()
@@ -422,7 +430,22 @@ def event_name(unit: AbilityUnit, node: object) -> str:
         return THEIR_TOP
     if tag == "CastFromZone" and _as_though_flash(unit, node):
         return AT_INSTANT_SPEED
+    if _plotted_from_hand(unit, node) is not None:
+        return "CastFromZone"
     return tag
+
+
+def _plotted_from_hand(unit: AbilityUnit, node: object) -> object | None:
+    """The exile of a card of your own hand that ``node`` makes plotted ("you may exile
+    a nonland card with mana value 3 or less from your hand. If you do, it becomes
+    plotted"): its owner casts it on a later turn without paying its mana cost (CR
+    702.170d), one card cast free; ``None`` for any other instruction."""
+    permission = getattr(node, "permission", None)
+    if tag_of(node) != "GrantCastingPermission" or tag_of(permission) != "Plotted":
+        return None
+    before = [c.node for c in unit.effects]
+    at = next((i for i, one in enumerate(before) if one is node), 0)
+    return next((n for n in reversed(before[:at]) if exiles_your_own(n)), None)
 
 
 def _damage_changed(node: object) -> bool:
@@ -760,6 +783,8 @@ def _step(unit: AbilityUnit, node: object) -> bool:
     if tag == "Choose":
         return len(unit.effects) > 1
     if cast_rider(unit, node):
+        return True
+    if any(_plotted_from_hand(unit, c.node) is node for c in unit.effects):
         return True
     return (
         tag == "ChangeZone"
@@ -1282,6 +1307,9 @@ def _unit_links(
                     if tag_of(c.node) == PAID
                 ),
                 paid_first=_paid_first(tree, unit),
+                takes=take_arms(
+                    getattr(_plotted_from_hand(unit, node), "target", None)
+                ),
                 conditional=_stated_condition(tree, node) or _may_pay(tree, node),
                 condition=_condition(unit, node),
                 condition_reads=_condition_reads(unit, node),

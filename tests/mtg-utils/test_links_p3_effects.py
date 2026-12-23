@@ -88,8 +88,9 @@ def _figure(card: dict, family: str, part: str) -> float:
         ("Wildgrowth Archaic", "boost", "yours", 3.2, 4.0),
         # its three triggers of 1.94 turns out, attacking .42 of them
         ("Azure Beastbinder", "effect_events", ROUND, 0.73, 0.90),
-        # .594 x .95: one of three cards cast free, one card of a hand gone
-        ("Crabomination", "draw", "yours", 0.50, 0.63),
+        # .594 x .95: one of three cards cast free, at the stated .75 of every free
+        # cast from outside the hand (the owner's ruling 5: .564 stood without it)
+        ("Crabomination", "draw", "yours", 0.38, 0.47),
         # .216 backs a seen copy, an attack .73, four power, .68 unblocked
         ("Invasion of Zendikar", "body", ARRIVAL, 0.37, 0.50),
         # a use on .6 of 2.2 turns out, half a round of a 3/3 (2.1)

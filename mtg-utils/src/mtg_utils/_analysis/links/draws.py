@@ -1011,6 +1011,13 @@ class DrawLink:
     #: ("For as long as that card remains exiled, its owner may play it": a
     #: ``GrantCastingPermission`` to the ``ObjectOwner``): taxed, not lost.
     owner_plays: bool = False
+    #: For a ``discard`` link that exiles a card of your own hand: the exile is all its
+    #: ability does, what it is for being another ability of the card (CR 607.2a:
+    #: Chrome Mox's mana).
+    whole_line: bool = False
+    #: What a ``to_hand`` link puts back is the card of your hand the card itself
+    #: exiled (Ugin's Labyrinth's "return the exiled card to its owner's hand").
+    own_exile: bool = False
     #: What its whole line waits for, by own turn (``gates.on``: set by the number).
     waits_for: tuple[Gate, ...] = ()
     #: Goes off once for each card you discard, whatever it is, on a card that has you
@@ -2128,6 +2135,60 @@ def _named_player_before(steps: list[_Step], at: int) -> _Step | None:
     return None
 
 
+def exiles_your_own(node: object) -> bool:
+    """Whether an instruction exiles a card of your own hand, one of a kind you pick
+    ("you may exile a nonartifact, nonland card from your hand"): phase's ``ChangeZone``
+    from the hand to exile, its target a card you control."""
+    target = getattr(node, "target", None)
+    return (
+        tag_of(node) == "ChangeZone"
+        and getattr(node, "origin", None) == "Hand"
+        and getattr(node, "destination", None) == "Exile"
+        and tag_of(target) == "Typed"
+        and getattr(target, "controller", None) == "You"
+        and effect_doer(node) in (None, "", "Controller")
+    )
+
+
+def _gathered(steps: list[_Step], at: int) -> list[_Step]:
+    """The choices of one card each that the instruction at ``at`` gathers in exile
+    (phase's ``ChooseFromZone`` with a ``gather_role``, then a move of the set: "exiles
+    the top card of their library, a card at random from their graveyard, and a card at
+    random from their hand"), ``[]`` for any other instruction."""
+    node = steps[at].node
+    if (
+        tag_of(node) != "ChangeZoneAll"
+        or getattr(node, "destination", None) != "Exile"
+        or tag_of(getattr(node, "target", None)) != "TrackedSet"
+    ):
+        return []
+    return [
+        step
+        for step in steps[:at]
+        if _together(step, steps[at])
+        and tag_of(step.node) == "ChooseFromZone"
+        and getattr(step.node, "gather_role", None) not in (None, MISSING)
+    ]
+
+
+def _gathered_from_a_hand(steps: list[_Step], at: int) -> _Step | None:
+    """The instruction that targets the player from whose hand the choice at ``at``
+    gathers a card at random (:func:`_gathered`), else ``None``."""
+    node = steps[at].node
+    taken = any(
+        steps[at] in _gathered(steps, later) for later in range(at + 1, len(steps))
+    )
+    if (
+        not taken
+        or getattr(node, "zone", None) != "Hand"
+        or getattr(node, "zone_owner", None) != "TargetedPlayer"
+        or getattr(node, "random", False) is not True
+    ):
+        return None
+    before = [s for s in steps[:at] if tag_of(s.node) == "TargetOnly"]
+    return before[-1] if before else None
+
+
 def _hand_take(read: _Read, at: int) -> tuple[object, object, str, object] | None:
     """``(the node whose player slot names the player, that slot, who chooses,
     the filter of the card chosen)`` of an instruction that takes cards from a
@@ -2142,6 +2203,11 @@ def _hand_take(read: _Read, at: int) -> tuple[object, object, str, object] | Non
     tag = tag_of(node)
     if tag == "Discard":
         return node, getattr(node, "target", None), "", None
+    if tag == "ChooseFromZone":
+        named = _gathered_from_a_hand(read.steps, at)
+        if named is None:
+            return None
+        return named.node, getattr(named.node, "target", None), "", None
     target = tag_of(getattr(node, "target", None))
     # an exile of the revealed card: phase leaves its origin unset (the card a
     # ``ParentTarget`` names is in the revealed hand)
@@ -2159,6 +2225,13 @@ def _hand_take(read: _Read, at: int) -> tuple[object, object, str, object] | Non
         named = _named_player_before(read.steps, at)
         if named is not None:
             return named.node, getattr(named.node, "target", None), "", None
+        if exiles_your_own(node):
+            return (
+                node,
+                getattr(node, "target", None),
+                "",
+                getattr(node, "target", None),
+            )
     reveal = _revealed_before(read.steps, at)
     if reveal is None:
         return None
@@ -2174,6 +2247,10 @@ def _hand_take(read: _Read, at: int) -> tuple[object, object, str, object] | Non
 #: opposing cast mix: ``draw_impact.hit_share``).
 _TAKES_TYPES: dict[str, str] = {"Creature": "creature", "Permanent": "permanent"}
 _TAKES_NON: dict[str, str] = {"Land": "nonland", "Creature": "noncreature"}
+#: An arm's word for a card that is no artifact, and for one of no colour.
+NONARTIFACT = "nonartifact"
+COLOURLESS = "colourless"
+_ARM_NON: dict[str, str] = {**_TAKES_NON, "Artifact": NONARTIFACT}
 
 
 #: The word of a revealed hand's filter that is an ``Or`` of core types.
@@ -2231,6 +2308,15 @@ def _type_word(entry: object) -> str:
     return UNREAD
 
 
+def _no_colour(prop: object) -> bool:
+    """Phase's "colorless": no colours at all (``ColorCount`` at 0)."""
+    return (
+        tag_of(prop) == "ColorCount"
+        and getattr(prop, "comparator", None) == "EQ"
+        and not getattr(prop, "count", 0)
+    )
+
+
 def _arm_words(filt: object) -> tuple[str, ...]:
     """What one arm of a card filter asks of a card, every word together ("an artifact
     creature card": both): :func:`takes_filter`'s words, subtypes and a bound on the
@@ -2241,7 +2327,7 @@ def _arm_words(filt: object) -> tuple[str, ...]:
     names = [one for one in entries if getattr(one, "key", "") != "Non"]
     non = filter_non_types(filt)
     out = [_type_word(one) for one in names]
-    out += [_TAKES_NON.get(word, UNREAD) for word in non]
+    out += [_ARM_NON.get(word, UNREAD) for word in non]
     ceiling = filter_mana_value_ceiling(filt)
     powers = [
         f"{TAKES_POWER}{comparator}:{value}"
@@ -2260,6 +2346,7 @@ def _arm_words(filt: object) -> tuple[str, ...]:
         *([f"mv>={floor}"] if floor is not None else []),
         *(["mv=" + "|".join(map(str, exact))] if exact else []),
         *([LEGENDARY] if legendary else []),
+        *([COLOURLESS] if any(map(_no_colour, props)) else []),
     ]
     out += bounds
     unread = len(props) - len(powers) - len(bounds)
@@ -2382,7 +2469,10 @@ def _discard_links(read: _Read, hands: _Hands) -> Iterator[tuple[int, DrawLink]]
         if found is None:
             continue
         holder, slot, chooser, filt = found
-        whose = _whose(read.tree, read.unit, read.root, holder, slot)
+        own = not chooser and exiles_your_own(step.node)
+        whose = (
+            "yours" if own else _whose(read.tree, read.unit, read.root, holder, slot)
+        )
         avoided = _avoided(read, step.node)
         if avoided == "scope_failed" and (
             effect_scope_failed(read.root, step.node) == "Opponent"
@@ -2394,10 +2484,14 @@ def _discard_links(read: _Read, hands: _Hands) -> Iterator[tuple[int, DrawLink]]
             for body, branch, who in hands
         ):
             continue
+        if own and (read.unit.kind == "BeginGame" or _owner_may_play_after(steps, at)):
+            # from the opening hand of a player who does not start (the enters links'
+            # word); or plotted: no card lost, one cast later (``effect_events``)
+            continue
         node = step.node
         if tag_of(node) == "Discard" and _discards_hand(node):
             amount, kind, counts = None, "counted", "HandSize"
-        elif tag_of(node) == "ChangeZone":
+        elif tag_of(node) in ("ChangeZone", "ChooseFromZone"):
             # the one card chosen from the revealed hand
             amount, kind, counts = 1, "fixed", ""
         else:
@@ -2423,6 +2517,8 @@ def _discard_links(read: _Read, hands: _Hands) -> Iterator[tuple[int, DrawLink]]
                 discard_random=getattr(node, "random", False) is True,
                 chooser=chooser,
                 takes_filter=takes_filter(filt) if chooser else (),
+                takes=take_arms(filt) if own else (),
+                whole_line=own and len(steps) == 1,
                 one_player=effect_owner_player_scope(read.root, holder) is None
                 and whose not in ("yours", "each"),
                 avoided=avoided,
@@ -3211,6 +3307,22 @@ def _any_creature(arm: object) -> bool:
     )
 
 
+def _picked_in_your_graveyard(steps: list[_Step], at: int) -> object | None:
+    """The filter of the one card of your graveyard the instruction right before the one
+    at ``at`` chose (phase's ``ChooseFromZone``, whoever chooses: Tasigur's "a nonland
+    card of an opponent's choice"), which that one moves; ``None`` where none did."""
+    node = steps[at - 1].node if at and _together(steps[at - 1], steps[at]) else None
+    if (
+        tag_of(node) != "ChooseFromZone"
+        or getattr(node, "zone", None) != "Graveyard"
+        or getattr(node, "zone_owner", None) != "Controller"
+        or getattr(node, "count", None) != 1
+    ):
+        return None
+    filt = getattr(node, "filter", None)
+    return filt if tag_of(filt) == "Typed" else None
+
+
 def _returned(read: _Read, at: int, target: object) -> dict[str, Any]:
     """Which cards of your graveyard a return to your hand is one of: the counted kind
     (:attr:`DrawLink.grave_kind`), every arm of the filter (:attr:`DrawLink.takes`), and
@@ -3532,6 +3644,10 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     dest = getattr(node, "destination", None)
     target = getattr(node, "target", None)
     zone = origin if isinstance(origin, str) else _zone_of(target)
+    picked = _picked_in_your_graveyard(read.steps, at)
+    if picked is not None:
+        # "return a nonland card of an opponent's choice from your graveyard"
+        target, zone = picked, "Graveyard"
     # a card from among the cards just milled is in the graveyard (CR 701.17c)
     mill = None if zone else milled_set(read.root, node)
     if mill is not None:
@@ -3583,6 +3699,12 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     else:
         whose = _hand_owner(target)
     facts = _base(read, step, "to_hand", tag, ROUTES["to_hand"], whose)
+    facts["own_exile"] = tag_of(target) == "ExiledBySource" and any(
+        exiles_your_own(c.node)
+        for unit in read.tree.units
+        if unit is not read.unit
+        for c in unit.effects
+    )
     facts.update(_gain_facts(read, at, whose, hands))
     facts["from_zone"] = zone
     if zone == "Graveyard" and whose == "yours":
@@ -3930,6 +4052,16 @@ def _just_set_aside(read: _Read, at: int) -> tuple[str, int, str, str] | None:
     other card: one of an opponent's graveyard, a hand's all."""
     node = read.steps[at].node
     before = read.steps[at - 1] if at else None
+    if (
+        before is not None
+        and tag_of(node) == "CastFromZone"
+        and tag_of(getattr(node, "target", None)) == "ExiledBySource"
+        and _together(before, read.steps[at])
+        and _gathered(read.steps, at - 1)
+    ):
+        # "you may cast a spell from among cards exiled this way"
+        most = permission_play_limit(node)
+        return ("Exile", most, "", "") if most else None
     if (
         before is None
         or before.body != read.steps[at].body
