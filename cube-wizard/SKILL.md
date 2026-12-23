@@ -12,13 +12,14 @@ customizing) or tune existing ones. A cube is a curated card pool designed
 for drafting, typically 360–720 cards. Unlike a deck, balance lives at the
 *collection* level — archetype draftability, per-color-pair signal density,
 fixing density, curve shape across the whole pool. Every recommendation MUST
-be grounded in actual card oracle text from Scryfall — never from training
-data.
+be grounded in the card's actual oracle text (MTGJSON's data, read with the
+scripts below) — never from training data.
 
 The skill has two phases. **Phase 1 (Cube Acquisition)** determines how the
 user gets a cube: parse an existing list (Path A) or clone a reference cube
 (Path B). Both paths produce a cube JSON + hydrated cache. **Phase 2
-(Tuning)** runs the same 10-step pipeline on that cube regardless of origin.
+(Tuning)** runs the same pipeline on that cube regardless of origin: Steps 1 to 9,
+then two optional ones (10 Empirical Playtest, 11 Print Proxies).
 
 ## The Iron Rule
 
@@ -30,7 +31,7 @@ text.
 customization-intent interview, when the user is brainstorming archetypes
 and themes, you may use training data to suggest theme names (tokens,
 sacrifice, +1/+1 counters, etc.). But every card you propose for the cube
-MUST be verified against Scryfall oracle text before the user accepts it —
+MUST be verified against the card's oracle text before the user accepts it —
 write all candidate names to a JSON list and batch-lookup in one call:
 
 ```bash
@@ -62,8 +63,8 @@ in the cube JSON captures the user's specific goals.
 
 ## Progress Tracking
 
-**Before starting, create a `TaskCreate` list.** The first question
-determines the path; create tasks accordingly.
+The first question determines the path. These are the steps of each, in order; if
+the session has a task-list tool, keep them in it so the user can follow along.
 
 ### Phase 1: Path A (Parse Existing Cube)
 
@@ -90,9 +91,7 @@ determines the path; create tasks accordingly.
 8. Pack Simulation
 9. Finalize / Export
 10. Empirical Playtest (optional)
-
-Mark each item `in_progress` the moment you begin it and `completed` the
-moment it finishes — do not batch updates.
+11. Print Proxies (optional)
 
 ---
 
@@ -131,14 +130,10 @@ re-prompts every time.
 
 ### Scratch File Paths
 
-Reuse these stable paths within a session: `/tmp/cube-cuts.json`,
-`/tmp/cube-adds.json`, `/tmp/cube-candidates.json`, `/tmp/cube-themes.json`.
-
-`/tmp` files persist across sessions. At session start, `Read` each scratch
-path you plan to reuse before the first `Write`, OR run `Write` sequentially
-and verify success before the dependent Bash call. Never batch
-`Write(/tmp/foo.json)` + `Bash(tool reading /tmp/foo.json)` in a single
-message.
+Write these to the working directory: `<wd>/cube-cuts.json`, `<wd>/cube-adds.json`,
+`<wd>/cube-candidates.json`, `<wd>/cube-themes.json`. Write a file in one message and
+run the tool that reads it in the next: sent together, the tool can read the file's
+old contents.
 
 ### Path Requirements
 
@@ -308,7 +303,7 @@ or do you want to build a new cube starting from a well-known reference?"
    otherwise.
 3. **Hydrate card data.**
    ```bash
-   scryfall-lookup --batch <wd>/cube.json --bulk-data <wd>/default-cards.json --cache-dir <wd>/.cache
+   scryfall-lookup --batch <wd>/cube.json --cache-dir <wd>/.cache
    ```
 4. **Confirm scope.** Read `cube.json.designer_intent.description` and
    `tags` — these provide the context the Phase 2 pipeline needs. If the
@@ -343,8 +338,8 @@ or do you want to build a new cube starting from a well-known reference?"
 
 ## Phase 2: Tuning Pipeline
 
-The same 9 steps apply whether the cube came from Path A (existing) or Path
-B (cloned reference). Use `TaskCreate` to track progress through them.
+The same steps apply whether the cube came from Path A (existing) or Path B
+(cloned reference).
 
 ### Step 1: Baseline Metrics
 
@@ -490,7 +485,7 @@ Brief both agents with:
 
 ### Step 7: Propose Changes
 
-Write cuts/adds to `/tmp/cube-cuts.json` and `/tmp/cube-adds.json` via
+Write cuts/adds to `<wd>/cube-cuts.json` and `<wd>/cube-adds.json` via
 `Write` tool. Regenerate the cube JSON (by applying cuts/adds), re-hydrate,
 and re-run the Phase 2 metrics:
 
@@ -587,7 +582,7 @@ Three precedence levels for which archetypes the gauntlet tests:
    ```json
    {
        "name": "Aristocrats",
-       "members": ["sacrifice", "death-trigger"],
+       "members": ["sacrifice-outlet", "sacrifice-payoff"],
        "gauntlet": {"colors": ["B", "W"], "shape": "midrange",
                     "curve_target": {"2": 5, "3": 7, "4": 6}}
    }

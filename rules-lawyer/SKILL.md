@@ -1,6 +1,6 @@
 ---
 name: rules-lawyer
-description: Answer MTG rules questions by citing the Comprehensive Rules and Scryfall per-card rulings. Resolves keyword interactions, trigger timing, replacement-effect layer issues, and other card-rules questions with authoritative citations.
+description: Answer MTG rules questions by citing the Comprehensive Rules and official per-card rulings. Resolves keyword interactions, trigger timing, replacement-effect layer issues, and other card-rules questions with authoritative citations.
 compatibility: Requires Python 3.12+ and uv. Shares mtg_utils package via symlink.
 license: 0BSD
 ---
@@ -8,13 +8,13 @@ license: 0BSD
 # Rules Lawyer
 
 Answer Magic: The Gathering rules questions by citing the actual
-Comprehensive Rules (CR) and Scryfall per-card rulings. Usable
+Comprehensive Rules (CR) and official per-card rulings. Usable
 standalone ("does prowess trigger off my own spells?") or invoked by
 deck-wizard / cube-wizard via the Skill tool whenever they hit a
 trigger-interaction or timing question during deck tuning.
 
 Think of this as the project's legal research department: the CR is
-statute, the Scryfall rulings are case law. Always quote chapter and
+statute, the official card rulings are case law. Always quote chapter and
 verse — never paraphrase from memory.
 
 ## The Iron Rule
@@ -64,7 +64,7 @@ glossary definition AND the rule number in one round-trip.
 
 ### Phase 2: Look Up
 
-Run exactly one `rules-lookup` invocation for the classified question.
+Start with the one lookup the table gives for the question.
 The CLI writes a JSON sidecar and prints a human-readable summary. If
 the summary answers the question, stop — don't escalate for its own
 sake.
@@ -105,8 +105,8 @@ If `rules-lookup` returns no match or the match is clearly wrong for
 the question, do ONE of:
 
 1. **Widen the search.** Try a `--term` lookup with a synonym, or a
-   broader `--grep` pattern. The CR glossary is large (~670 terms in
-   the 2024 CR) — a missed term usually means a bad query.
+   broader `--grep` pattern. The CR glossary is large — a missed term
+   usually means a bad query.
 2. **Read a section slice.** For complex multi-rule reasoning (layer
    interactions, replacement effects applying simultaneously, stack
    ordering across triggered and activated abilities), `Read` the
@@ -154,7 +154,7 @@ Then read lines `3108-3250` (typical category size) to see every
 subrule:
 
 ```
-Read <wd>/comprehensive-rules-20260417.txt offset=3108 limit=140
+Read <wd>/comprehensive-rules-YYYYMMDD.txt offset=3108 limit=140
 ```
 
 Most rules-lawyer questions resolve inside Phase 2 — this escalation
@@ -179,16 +179,9 @@ Every answer has three required parts:
 > only needs to assign 1 damage per blocker to consider it "lethal,"
 > then trample over the rest.
 >
-> **CR 702.19b:** "…the attacking creature's controller need not
-> assign lethal damage to all those blocking creatures but in any
-> case may not assign combat damage to a player or planeswalker or
-> battle unless every blocking creature is assigned at least lethal
-> damage."
+> **CR 702.19b:** "<the sentence `rules-lookup --rule 702.19b` returned>"
 >
-> **CR 702.2b:** "A creature with toughness greater than 0 that's
-> been dealt damage by a source with deathtouch since the last time
-> state-based actions were checked is destroyed as a state-based
-> action."
+> **CR 702.2c:** "<the sentence `rules-lookup --rule 702.2c` returned>"
 >
 > **Edge case.** This requires the source to have deathtouch at the
 > moment damage is assigned; removing deathtouch mid-combat
@@ -205,10 +198,10 @@ Every answer has three required parts:
 | Search for rules mentioning a phrase | `rules-lookup --grep "<regex>"` |
 | A card with its rulings and keyword rules (start here) | `rulings-lookup --with-rules --card "<name>" --rules-file <path>` |
 | Search every card's rulings | `rulings-lookup --grep "<regex>"` |
-| Per-card rulings (Scryfall "case law") | `rulings-lookup --card "<name>" --bulk-data <path>` |
+| Per-card rulings ("case law") | `rulings-lookup --card "<name>" --bulk-data <path>` |
 | Batch rulings for a deck | `rulings-lookup --batch <deck.json> --bulk-data <path>` |
 | Download/refresh CR locally | `download-rules --output-dir <wd>` |
-| Download MTGJSON card data | `download-mtgjson |
+| Download MTGJSON card data | `download-mtgjson` |
 | Resolve card name → oracle text | `scryfall-lookup "<name>" --bulk-data <path>` |
 
 All CLIs emit a human-readable summary to stdout plus a full JSON
@@ -225,22 +218,12 @@ output. That flag covers the common case; for anything more nuanced
 (the agent is unsure why a cut was flagged, or a user asks "why did
 the auditor complain?"), invoke this skill.
 
-## Scratch File Paths
-
-Reuse these stable paths within a session:
-`/tmp/rules-scratch.json`, `/tmp/rulings-scratch.json`.
-
-`/tmp` files persist across sessions. At session start, `Read` each
-scratch path you plan to reuse before the first `Write`, OR run
-`Write` sequentially and verify success before the dependent `Bash`
-call.
-
 ## Path Requirements
 
 - **Absolute paths only.** `uv` rebases the working directory to the
   skill install; relative paths resolve against the wrong root.
 - **Rules file:** Store under the calling skill's working directory
-  (e.g., `<wd>/comprehensive-rules-20260417.txt`), NOT the skill
+  (e.g., `<wd>/comprehensive-rules-YYYYMMDD.txt`), NOT the skill
   install directory.
 - **Cache directory for rulings:** `~/.cache/mtg-skills/scryfall/rulings/`
   (or under `$MTG_SKILLS_CACHE_DIR`) is used automatically; callers don't

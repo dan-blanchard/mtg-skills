@@ -1,15 +1,15 @@
 ---
 name: deck-wizard
-description: Build and tune MTG decks across all formats — Commander/EDH, Brawl, Historic Brawl, Standard, Alchemy, Historic, Pioneer, Timeless, Modern, PreModern, Legacy, and Vintage, plus Sealed and Draft from an opened pool.
+description: Build and tune MTG decks across all formats — Commander/EDH, Brawl, Historic Brawl, Competitive Brawl, Standard, Alchemy, Historic, Pioneer, Timeless, Modern, PreModern, Legacy, and Vintage, plus Sealed and Draft from an opened pool.
 compatibility: Requires Python 3.12+ and uv. Shares mtg_utils package via symlink.
 license: 0BSD
 ---
 
 # Deck Wizard
 
-Build MTG decks from scratch or tune existing ones, across every supported format: Commander/EDH, Brawl, Historic Brawl (singleton formats with commanders) and Standard, Alchemy, Historic, Pioneer, Timeless, Modern, PreModern, Legacy, Vintage (60-card constructed formats with sideboards). Every recommendation MUST be grounded in actual card oracle text from Scryfall — never from training data.
+Build MTG decks from scratch or tune existing ones, across every supported format: Commander/EDH, Brawl, Historic Brawl, Competitive Brawl (singleton formats with commanders) and Standard, Alchemy, Historic, Pioneer, Timeless, Modern, PreModern, Legacy, Vintage (60-card constructed formats with sideboards). Every recommendation MUST be grounded in the card's actual oracle text, read with the scripts below (they use MTGJSON's data) — never from training data.
 
-The skill has two phases. **Phase 1 (Deck Acquisition)** determines how the user gets a deck: either by parsing an existing list (Path A) or building from scratch (Path B). Both paths produce a deck JSON, hydrated on demand through its own sidecar. **Phase 2 (Tuning)** runs the same 13-step pipeline on that deck regardless of origin.
+The skill has two phases. **Phase 1 (Deck Acquisition)** determines how the user gets a deck: either by parsing an existing list (Path A) or building from scratch (Path B). Both paths produce a deck JSON, hydrated on demand through its own sidecar. **Phase 2 (Tuning)** runs the same pipeline on that deck regardless of origin: Steps 1 to 12, then two optional ones (13 Empirical Playtest, 14 Print Proxies).
 
 ## The Iron Rule
 
@@ -41,11 +41,13 @@ For 60-card constructed: discovery (brainstorming candidates) may use training d
 | sealed | 40 (minimum) | none (as opened) | the unused pool | Arena + Paper | pool containment | Built from the opened pool + basics (CR 100.2b) |
 | draft | 40 (minimum) | none (as opened) | the unused pool | Arena + Paper | pool containment | Same rules as sealed; the pool is what you drafted |
 
+Below, a heading or step marked Commander/Brawl or Commander/Brawl/Historic Brawl covers Competitive Brawl too.
+
 ---
 
 ## Progress Tracking
 
-**Before starting, create a `TodoWrite` list.** The first question determines the path; create todos accordingly.
+The first question determines the path. These are the steps of each, in order; if the session has a task-list tool, keep them in it so the user can follow along.
 
 ### Phase 1: Path A (Tune Existing Deck)
 
@@ -61,7 +63,7 @@ For 60-card constructed: discovery (brainstorming candidates) may use training d
 - Skeleton Generation
 - Structural Verification
 
-**Skeleton Generation expansion:** When starting, expand into sub-todos:
+**Skeleton Generation, in parts:**
 - Fill Creatures/Threats
 - Fill Removal/Interaction
 - Fill Card Advantage
@@ -81,7 +83,7 @@ For 60-card constructed: discovery (brainstorming candidates) may use training d
 - Skeleton Generation
 - Structural Verification
 
-**Skeleton Generation expansion:** When starting, expand into sub-todos:
+**Skeleton Generation, in parts:**
 1. Fill Lands
 2. Fill Ramp
 3. Fill Card Draw
@@ -91,11 +93,7 @@ For 60-card constructed: discovery (brainstorming candidates) may use training d
 7. Fill Win Conditions
 8. Structural Verification (deck-stats, mana-audit, price-check)
 
-If you draft the whole skeleton in a single batch instead of walking the fill order category-by-category, you still must not batch the sub-todo completions. Either (a) skip creating the fill-order sub-todos entirely for that session (mark only the top-level Skeleton Generation as it starts and completes) or (b) close each sub-todo individually at draft time as you mentally finish that category.
-
-**If the user takes the "Outside the Box" workflow**, add or swap todos as you reach each alt step, leaving any already-completed standard steps in place.
-
-Do NOT create per-card sub-todos inside any fill step — that's execution detail and would flood the list.
+**If the user takes the "Outside the Box" workflow**, follow its alternative steps in place of the standard ones you have not done yet.
 
 ### Phase 2: Tuning (Both Paths)
 
@@ -111,15 +109,13 @@ Do NOT create per-card sub-todos inside any fill step — that's execution detai
 10. Step 10: Impact Verification
 11. Step 11: Close Calls
 12. Step 12: Finalize
+13. Step 13: Empirical Playtest *(optional)*
+14. Step 14: Print Proxies *(optional)*
 
-Mark each item `in_progress` the moment you begin it and `completed` the moment it finishes — **do not batch updates**.
+Steps 6 and 8 have parts of their own:
 
-**Step 6 and Step 8 are long enough that the top-level item alone leaves the user staring at an unchanging list.** When you reach them, expand each into sub-todos *at that moment* (not up front):
-
-- **Step 6** sub-todos: 6a Mana Base & Curve Audit, 6b Interaction & Threat Audit, 6c Archetype Coherence, 6d Draft Cuts, 6e Draft Additions, 6f Sideboard Evaluation (60-card only), 6g Swap Balance Check.
-- **Step 8** sub-todos: Dispatch Proposer + Challenger Subagents, Process Challenger Report, Revise Proposal.
-
-Do NOT create per-card sub-todos for the Cut Checklist inside Step 6 — that's execution detail and would flood the list.
+- **Step 6**: 6a Mana Base & Curve Audit, 6b Interaction & Threat Audit, 6c Archetype Coherence, 6d Draft Cuts, 6e Draft Additions, 6f Sideboard Evaluation (60-card only), 6g Swap Balance Check.
+- **Step 8**: Dispatch Proposer + Challenger Subagents, Process Challenger Report, Revise Proposal.
 
 **Path B adaptations:** Steps 9-11 may produce zero changes if the skeleton is sound. If no changes are needed, skip to Step 12.
 
@@ -142,23 +138,23 @@ Subsequent runs skip if `.venv` exists and bulk data is fresh (24h).
 
 **Use the Write tool** for any JSON file containing card names. Apostrophes in names (e.g., "Ashnod's Altar") break shell quoting in heredocs and inline Python. Write tool permissions are cacheable across the session; `python3 -c "..."` re-prompts every time.
 
-Do NOT write JSON via Bash heredocs (`cat > /tmp/foo.json << 'JSONEOF' ... JSONEOF`). Heredocs are functionally fine but they produce un-cacheable Bash permission patterns: Claude Code's permission engine bakes the heredoc body into the allow pattern, so every invocation with different content re-prompts the user. The Write tool generates a single `Write(/tmp/**)` permission that can be granted once and reused.
+Do NOT write JSON via Bash heredocs (`cat > <working-dir>/foo.json << 'JSONEOF' ... JSONEOF`). Heredocs are functionally fine but they produce un-cacheable Bash permission patterns: Claude Code's permission engine bakes the heredoc body into the allow pattern, so every invocation with different content re-prompts the user. The Write tool generates a single `Write(<working-dir>/**)` permission that can be granted once and reused.
 
 **The same caching trap applies to `python3 -c "..."`, `awk '...'`, `jq '...'`, and any other Bash pattern where the code body varies between invocations.** Each unique body is a fresh permission pattern. If you need to extract one field from a JSON file, prefer: (a) passing the file directly to a script that already knows how to parse it, (b) `Read` with `offset`/`limit` on the JSON file, or (c) `Grep` on the file. Reach for `python3 -c` only when those options genuinely don't cover the case, and accept the re-prompt cost when you do.
 
 ### Scratch File Paths
 
-Reuse these stable paths within a session: `/tmp/cuts.json`, `/tmp/adds.json`, `/tmp/sideboard-cuts.json`, `/tmp/sideboard-adds.json`, `/tmp/candidates.json`, `/tmp/pet-cards.json`.
+Write these lists to the working directory: `<working-dir>/cuts.json`, `adds.json`, `sideboard-cuts.json`, `sideboard-adds.json`, `candidates.json`, `pet-cards.json`.
 
-**Warning — `/tmp` files persist across sessions.** The Write tool requires a prior `Read` for any existing file, so the first `Write` to a reused `/tmp/*.json` path in a new session fails with *"File has not been read yet"*. If you batched that `Write` in parallel with a Bash call that reads the same file, **the Bash silently consumes the stale prior-session content** — the parallel Write error doesn't block the Bash, so `cut-check` / `scryfall-lookup --batch` / `price-check` / `build-deck` will happily run against the wrong data. Symptom: tool results list cards you never proposed. **Rule:** (a) at session start, `Read` each scratch path you plan to reuse before the first `Write`, OR (b) run `Write` sequentially (not parallel) and verify success before the dependent Bash call. Never batch `Write(/tmp/foo.json)` + `Bash(tool reading /tmp/foo.json)` in a single message. If a tool result lists cards that don't match your intended input, suspect stale-file consumption before suspecting a tool bug.
+Write a list in one message and run the tool that reads it in the next: sent together, the tool can read the file's old contents. If a result lists cards you did not propose, suspect that first.
 
 ### Alchemy Card Warning
 
-Alchemy adds **digital-only originals** beyond the Standard pool, with mechanics that only work on Arena (conjure, seek, perpetually, etc.). Verify their oracle text like any other card. Arena reverted every **rebalanced** (`A-`) card to its paper version on 2026-09-22 and the card data no longer carries rebalanced `A-` records, so look up the plain card name. If Arena ever rebalances a card again, the `A-` name is the one with the live oracle text.
+Alchemy adds **digital-only originals** beyond the Standard pool, with mechanics that only work on Arena (conjure, seek, perpetually, etc.). Verify their oracle text like any other card. Look up the plain card name: the card data holds no rebalanced `A-` records. If Arena rebalances a card again, the `A-` name is the one with the live oracle text.
 
 ### AskUserQuestion Cap
 
-**AskUserQuestion caps at 4 options — never silently drop the rest.** The tool's schema rejects more than 4 options per question. When presenting a longer list (5+ close-call swaps, 5 alternative commanders, etc.), do NOT pick 4 and hide the rest. List **every** option in the preceding text message with enough detail to decide on, then use AskUserQuestion only as a lightweight picker — either (a) put the top 3 on buttons plus a 4th "Other (specify in notes)" so the user can name any option from the text list, or (b) skip AskUserQuestion entirely for that decision and let the user reply in plain text. The failure mode to avoid is 4 option chips that look like the complete set when the text above mentioned 5+.
+**AskUserQuestion caps at 4 options — never silently drop the rest.** The tool's schema rejects more than 4 options per question. When presenting a longer list (5+ close-call swaps, 5 alternative commanders, etc.), do NOT pick 4 and hide the rest. List **every** option in the preceding text message with enough detail to decide on, then use AskUserQuestion only as a lightweight picker — either (a) put the top 4 on buttons (the picker adds its own "Other", where the user can name any option from the text list), or (b) skip AskUserQuestion entirely for that decision and let the user reply in plain text. The failure mode to avoid is 4 option chips that look like the complete set when the text above mentioned 5+.
 
 ### Path Requirements
 
@@ -195,24 +191,22 @@ Two things to know about its card pool:
    fails one in the command zone (`commander_zone`: `banned_as_commander`). A card bulk
    downloaded before 2026-10-10 lacks the key, so every card reads `not_legal`; the
    loader warns when it builds the index from such a bulk. Run `download-mtgjson`.
-2. **Rebalanced cards were reverted on 2026-09-22.** Arena turned every Alchemy `A-`
-   rebalance back into the paper printing, in every format, and the card data has caught
-   up: the `A-` records are gone and the paper cards carry the real legality (paper
-   Nadu is banned as a commander under `competitivebrawl`; Harald, King of Skemfar
-   is legal). Treat any leftover `A-` result as stale data.
+2. **There are no rebalanced (`A-`) cards.** The paper card carries the real legality
+   (paper Nadu is banned as a commander under `competitivebrawl`; Harald, King of Skemfar
+   is legal). Treat an `A-` result as stale data, unless Arena has rebalanced a card
+   since (Alchemy Card Warning above).
 
 **Determining Arena availability generally:** a card is craftable iff its MTGJSON record
 has `arena` in `games`. Checking the legality key alone is not sufficient — `banned` and
 `not_legal` both mean "not legal in ordinary Brawl" but only the latter means "not on
 Arena."
 
-Source of truth for the ban lists: Wizards' MTG Arena announcements
-(https://magic.wizards.com/en/news/mtg-arena/announcements-october-12-2026 for the
-2026-10-12 update), as captured in MTGJSON's `competitivebrawl` key.
+Source of truth for the ban lists: Wizards' MTG Arena announcements, as captured in
+MTGJSON's `competitivebrawl` key.
 
 ### Arena Rarity Warning
 
-The `rarity` field in the deck's hydrated sidecar is the **default Scryfall printing's rarity**, which drifts from Arena's actual wildcard cost. Always use `price-check --format <fmt> --medium digital --bulk-data <path>` for Arena wildcard budgeting. The medium, not the format, picks wildcards vs USD: Arena-only formats (Brawl, Historic Brawl, Alchemy, Historic, Timeless) are digital anyway, but Standard and Pioneer default to paper, so an Arena build of those needs `--medium digital` (or `"medium": "digital"` in the deck JSON). When Arena is installed it reads the rarity straight from Arena's own card database (ADR-0057), the lowest rarity among the card's craftable printings, so it matches what Arena charges. Without Arena it falls back to MTGJSON's printings, which are wrong for about 35 cards, mostly Special Guests reprints that MTGJSON lists as mythic.
+The `rarity` field in the deck's hydrated sidecar is the **default Scryfall printing's rarity**, which drifts from Arena's actual wildcard cost. Always use `price-check --format <fmt> --medium digital --bulk-data <path>` for Arena wildcard budgeting. The medium, not the format, picks wildcards vs USD: Arena-only formats (Brawl, Historic Brawl, Competitive Brawl, Alchemy, Historic, Timeless) are digital anyway, but Standard and Pioneer default to paper, so an Arena build of those needs `--medium digital` (or `"medium": "digital"` in the deck JSON). When Arena is installed it reads the rarity straight from Arena's own card database (ADR-0057), the lowest rarity among the card's craftable printings, so it matches what Arena charges. Without Arena it falls back to MTGJSON's printings, which are wrong for about 35 cards, mostly Special Guests reprints that MTGJSON lists as mythic.
 
 ### Licensed IP Card Warning
 
@@ -253,7 +247,7 @@ Constructed formats always have `"commanders": []`. The `sideboard` field holds 
 
 All card lists (`commanders`, `cards`, `sideboard`, `owned_cards`) share the `[{name, quantity}]` shape. `owned_cards` starts empty from `parse-deck` and is populated by `mark-owned`. `price-check` reads it to subtract owned copies from the budget; entries with `quantity < 1` are treated as "not owned."
 
-**Parsed deck JSON is the only input every deck tool takes.** Once you have a parsed deck JSON from `parse-deck`, pass it **directly** to every deck CLI — `deck-hydrate`, `price-check`, `deck-stats`, `mana-audit`, `legality-audit`, `combo-search`, `card-summary`, `deck-signals`, `slot-budgets`, `deck-tune`, and the rest all take `<deck.json>` (plus the shared optional `--bulk-data <path>`) and hydrate themselves through their own sidecar — never a separately-tracked hydrated path. Do NOT extract card names into a separate `/tmp/*.json` via `python3 -c` or similar. (The exception is scripts whose input is a *subset* of the deck — `cut-check --cuts <path>` and `build-deck --cuts <path> --adds <path>` expect JSON lists of name strings, not parsed deck JSON, because the caller is specifying which cards to act on. Writing a small `/tmp/cuts.json` via the Write tool is correct in those cases.)
+**Parsed deck JSON is the only input every deck tool takes.** Once you have a parsed deck JSON from `parse-deck`, pass it **directly** to every deck CLI — `deck-hydrate`, `price-check`, `deck-stats`, `mana-audit`, `legality-audit`, `combo-search`, `card-summary`, `deck-signals`, `slot-budgets`, `deck-tune`, and the rest all take `<deck.json>` (plus the shared optional `--bulk-data <path>`) and hydrate themselves through their own sidecar — never a separately-tracked hydrated path. The one exception is `archetype-audit`, which takes the sidecar as its second argument. Do NOT extract card names into a separate `<working-dir>/*.json` via `python3 -c` or similar. (The exception is scripts whose input is a *subset* of the deck — `cut-check --cuts <path>` and `build-deck --cuts <path> --adds <path>` expect JSON lists of name strings, not parsed deck JSON, because the caller is specifying which cards to act on. Writing a small `<working-dir>/cuts.json` via the Write tool is correct in those cases.)
 
 ### Script Invocation
 
@@ -353,7 +347,7 @@ parse-deck <path> --format <format> --output <working-dir>/deck.json
 
 **Always pass `--format <format>` explicitly.** Without it, `parse-deck` defaults to `commander` and every downstream tool (legality-audit, price-check) sees the wrong format.
 
-Supported formats: `commander` (100 cards), `brawl` (60 cards, Standard card pool), `historic_brawl` (100 cards, Historic/Arena card pool), `standard`, `alchemy`, `historic`, `pioneer`, `timeless`, `modern`, `legacy`, `vintage` (all 60 cards with 15-card sideboard), `sealed` / `draft` (40-card minimum from an opened pool — Path C). Use `--deck-size` to override the default deck size.
+`--format` takes the names in the Supported Formats table above (`sealed` / `draft`: Path C). Use `--deck-size` to override the default deck size.
 
 If the format is not obvious from context, ask the user.
 
@@ -383,7 +377,7 @@ Returns an envelope with `sidecar_path`, `card_count`, `missing`, `digest`. This
 
 **Do NOT Read the sidecar directly** — it's large and floods context. Use `card-summary` or `scryfall-lookup "<Name>"` for targeted reads; `Grep '<regex>' <working-dir>/deck.hydrated.json` is fine for oracle-text pattern scans.
 
-**There is no cache path to track.** Every deck CLI takes only `<deck.json>` (plus optional `--bulk-data`) and hydrates itself through this same sidecar. Edit the deck and re-run any tool — it just works. `deck-hydrate` itself is just the explicit warm/verification step right after acquisition, so you see `missing` before running analyses.
+**There is no cache path to track.** Every deck CLI but `archetype-audit` (which also takes the sidecar) takes only `<deck.json>` (plus optional `--bulk-data`) and hydrates itself through this same sidecar. Edit the deck and re-run any tool — it just works. `deck-hydrate` itself is just the explicit warm/verification step right after acquisition, so you see `missing` before running analyses.
 
 After hydration, proceed to **Phase 2: Tuning**.
 
@@ -416,7 +410,7 @@ Step 8's Self-Grill for a limited build asks the Proposer and Challenger to **ra
 
 Start by determining the format. Ask: "What format do you want to build for?"
 
-If the user says Commander, Brawl, or Historic Brawl, follow the **Commander/Brawl Interview** below. If they name a 60-card constructed format (Standard, Pioneer, Modern, etc.), follow the **60-Card Constructed Interview**.
+If the user says Commander, Brawl, Historic Brawl, or Competitive Brawl, follow the **Commander/Brawl Interview** below. If they name a 60-card constructed format (Standard, Pioneer, Modern, etc.), follow the **60-Card Constructed Interview**.
 
 If the user mentions Arena without specifying a format, clarify:
 - Standard, Alchemy, Historic, Timeless are Arena formats (60-card constructed)
@@ -462,8 +456,8 @@ Ask: "Do you know what commander you want to build a deck for?"
 **If yes:**
 - Take the commander name.
 - Look up via `scryfall-lookup` to validate it exists.
-- Verify it's a legal commander using Scryfall's `is:commander` filter (the source of truth for commander legality — don't try to reimplement the rules).
-- For Brawl and Historic Brawl, also check that the card is legal in the deck's format using the Scryfall `legalities` field (key `standardbrawl` for Brawl, `brawl` for Historic Brawl).
+- Verify it's a legal commander in the deck's format with `card-search --name "<Name>" --is-commander --format <fmt> --bulk-data <path>` (don't try to reimplement the rules). Always pass `--format`: without it the command reads Commander's rules, which turn away a planeswalker that can lead a Brawl deck (CR 903.12c) and a card banned only in Commander.
+- For a Brawl format, also check that the card is legal in the deck's format using its `legalities` field (key `standardbrawl` for Brawl, `brawl` for Historic Brawl, `competitivebrawl` for Competitive Brawl, where `restricted` means banned as a commander).
 - Check the commander's oracle text for partner, friends forever, or choose a background. If present, ask: "This commander supports a pairing — do you have a partner/background in mind, or would you like a recommendation?" Look up and validate the second commander the same way.
 - For partner/background pairs, the deck's color identity is the combined identity of both commanders. Use the combined identity for all subsequent steps.
 - Ask: "Want a standard build or go outside the box with unusual combos?"
@@ -508,6 +502,7 @@ Ask: "What format are you building for?"
 - **Commander/EDH** (default) — 100 cards, 40 life
 - **Brawl** — 60 cards, Standard card pool, 25/30 life, no commander damage
 - **Historic Brawl** — 100 cards (or 60 in paper), Arena/paper card pool, 25/30 life, no commander damage
+- **Competitive Brawl** — 100 cards, Arena only, always 1v1, 25 life, no commander damage, no free mulligan
 
 **Arena naming confusion:** On MTG Arena, "Brawl" (the queue name) actually refers to Historic Brawl, and "Standard Brawl" refers to what we call Brawl. If a user says "I play Brawl on Arena," they almost certainly mean Historic Brawl. Clarify which they mean.
 
@@ -541,7 +536,7 @@ If Brawl: any legendary planeswalker can be your commander (not just those with 
 
 5. **Play group dynamics** — "How does your play group typically play? (casual/competitive, combo-heavy, creature-heavy, lots of interaction)"
 
-6. **Bracket** — "What power bracket are you targeting? (1-4, or casual/mid/high/max)"
+6. **Bracket** — "What power bracket are you targeting? (1-5, or exhibition/core/upgraded/optimized/cEDH)"
 
 7. **Budget** — "What's your total budget for the deck? (dollar amount, or wildcard counts for Arena)"
 
@@ -561,7 +556,7 @@ Let the user pick.
 
 Ask all of these (skipping any already answered during the guided interview):
 
-- **Bracket:** "What power bracket are you targeting? (1-4, or casual/mid/high/max)"
+- **Bracket:** "What power bracket are you targeting? (1-5, or exhibition/core/upgraded/optimized/cEDH)"
 - **Budget:** "What's your total budget for the deck? (dollar amount, or wildcard counts for Arena)"
 - **Experience level:** "What's your Commander experience level? (beginner/intermediate/advanced)"
 - **Pet cards:** "Any cards you definitely want included?" (pet cards, combos they want to build around)
@@ -605,12 +600,12 @@ If the user provides pet cards:
 
 ##### Proven Archetype Path
 
-1. **WebSearch** for `"<format> metagame 2026"` or `"<format> tier list"` to find current top archetypes
+1. **WebSearch** for `"<format> metagame <current year>"` or `"<format> tier list"` to find current top archetypes
 2. **WebFetch** (or `web-fetch` for bot-blocked sites) the top result to get archetype names and metagame share percentages
 3. Present the top 5-8 archetypes with approximate metagame share
 4. If user has color/playstyle preference, highlight matching archetypes
 5. Let user pick an archetype
-6. **WebSearch** for `"<archetype name> <format> decklist 2026"` to find a sample list
+6. **WebSearch** for `"<archetype name> <format> decklist <current year>"` to find a sample list
 7. **WebFetch** the sample list — this becomes the skeleton foundation. Use `web-fetch` script as fallback if WebFetch is blocked (browser headers + curl fallback).
 8. If the sample list is found, parse it: `parse-deck --format <fmt> <path> --output <working-dir>/deck.json`
 9. Hydrate: `deck-hydrate <working-dir>/deck.json [--bulk-data <path>]`
@@ -847,7 +842,7 @@ The category counts above are defaults — adjust them after strategy validation
 - **Control:** Increase interaction across the board, reduce engine pieces
 - **Group hug/politics:** Reduce targeted removal, add political tools to utility
 
-**Hard constraints that don't flex:** Lands and ramp stay at Burgess formula minimums regardless of strategy. Total card count must match the deck's expected size (100 for Commander/Historic Brawl, 60 for Brawl, or the user's specified size).
+**Hard constraints that don't flex:** Lands and ramp stay at Burgess formula minimums regardless of strategy. Total card count must match the deck's expected size (100 for Commander/Historic Brawl/Competitive Brawl, 60 for Brawl, or the user's specified size).
 
 ##### Land Base Composition (Commander/Brawl)
 
@@ -1104,13 +1099,14 @@ Ask via AskUserQuestion:
 
 #### Commander/Brawl/Historic Brawl
 
-5. **Power bracket** — 1-5, or casual/core/upgraded/optimized/cEDH
+5. **Power bracket** — 1-5, or exhibition/core/upgraded/optimized/cEDH
 6. **Arena vs. paper?** — For Brawl/Historic Brawl, ask if playing on Arena or paper if unclear.
 
 **Format-specific context to mention when relevant:**
 - **Brawl/Historic Brawl:** No commander damage (Voltron strategies are weaker), starting life is 25 (2-player) or 30 (multiplayer) instead of 40, free first mulligan
 - **Brawl:** Standard card pool — many Commander staples are not legal. Colorless commanders can include any number of basics of one chosen type.
 - **Historic Brawl:** Arena Brawl card pool — broader than Standard but different ban list from Commander
+- **Competitive Brawl:** Arena only, 25 life, no commander damage, no free first mulligan
 - **Arena Brawl queues are always 1v1.** Prioritize speed and tempo over politics, evaluate cards for 1v1 combat (not multiplayer table dynamics), expect more counterspells and targeted removal, fewer board wipes. Paper Brawl can be multiplayer — use standard scaling.
 
 #### Arena Wildcard Budgets
@@ -1168,7 +1164,7 @@ show.
 
 ##### Metagame Context
 
-1. **WebSearch** for `"<format> metagame 2026"` or `"<format> tier list"`
+1. **WebSearch** for `"<format> metagame <current year>"` or `"<format> tier list"`
 2. **WebFetch** top results to understand the current metagame landscape
 3. Identify: What are the top 5 archetypes? Where does this deck fit? What are its expected good/bad matchups?
 
@@ -1255,7 +1251,7 @@ Ask the user to validate or correct. This alignment prevents wasted analysis on 
 
 ## Step 5: Commander Interaction Audit (Commander/Brawl/Historic Brawl Only)
 
-**Skip this step entirely for 60-card constructed formats.** Mark it `completed` immediately and proceed to Step 6.
+**Skip this step entirely for 60-card constructed formats** and go on to Step 6.
 
 Before evaluating individual cards, systematically check for mechanical interactions between the commander and every card in the deck. This step catches synergies that are invisible when reading cards in isolation.
 
@@ -1317,7 +1313,7 @@ Check the commander's oracle text for this pattern *before drafting any cuts*. I
 
 ### Combo Detection
 
-Run: `combo-search <parsed-deck-json> --output /tmp/combo-search.json`
+Run: `combo-search <parsed-deck-json> --output <working-dir>/combo-search.json`
 
 Review existing combos and near-misses. Distinguish:
 - **Game-winning combos** (result contains "infinite" or "win the game"): flag prominently, critical to protect during analysis.
@@ -1327,7 +1323,7 @@ Review existing combos and near-misses. Distinguish:
 
 ## Step 6: Analysis
 
-**Every format — run the deterministic spine first.** One `deck-tune` call replaces the mechanical counting and drafting this step used to do by hand. It runs the same deterministic tuner deck-forge uses (ADR-0023/0029/0054) and returns a **scorecard** + **candidate swaps**; the template and every floor are the deck's family's (the Command Zone bands for a Commander deck; interaction / card draw / an advisory creature count for 60-card), and the Commander-only axes (`commander_fit`, `bracket`) are `null` for a 60-card deck:
+**Every format — run the deterministic spine first.** One `deck-tune` call does this step's counting and drafting. It runs the same deterministic tuner deck-forge uses (ADR-0023/0029/0054) and returns a **scorecard** + **candidate swaps**; the template and every floor are the deck's family's (the Command Zone bands for a Commander deck; interaction / card draw / an advisory creature count for 60-card), and the Commander-only axes (`commander_fit`, `bracket`) are `null` for a 60-card deck:
 
 ```
 deck-tune <deck.json> [--bulk-data <path>] \
@@ -1337,23 +1333,23 @@ deck-tune <deck.json> [--bulk-data <path>] \
 
 The medium picks the currency: a **paper** build spends `--budget` USD; a **digital** (Arena) build spends `--wildcards` (per-rarity, e.g. `mythic=1,rare=4,uncommon=8,common=8`) and ignores `--budget`. Omit both for an owned-only pass. Pass `--collection` (the same file `mark-owned` and `proposal-check` take: parsed JSON, or an Untapped / Moxfield CSV) whenever the user has one: a candidate add they own then costs nothing, as in deck-forge with a Collection loaded. Without it every add is priced as a buy, owned or not. The medium also picks the candidate pool — paper printings for a paper table, Arena's for a digital build.
 
-Scorecard sections and what each subsumes:
+Scorecard sections and what each covers:
 - **`shape` / `efficiency`** — deck speed + curve/tempo health (the 6a curve read). Each card is read at the cost the deck pays on curve: an unconditional cheaper alternative cost (warp, evoke, dash, blitz, prototype, impending) replaces its printed mana value (`_analysis.costs.effective_mana_value`, read off phase's keywords; the scorecard's `curve` and average both read it, while `deck-stats` keeps reporting printed mana value and lists the alternative costs beside it). Suspend and plot keep the printed value: they pay now and cast turns later, so judge those by hand (the alternative-cost check below).
-- **`template`** — role density vs the family's bands (Commander: lands / ramp / draw / interaction / wipes; 60-card: lands / interaction incl. sweepers / draw, plus an advisory creature count — the old `slot-budgets` pass; 6a + 6b counts). An `advisory` row is a fact beside the verdict, never a deviation. Ramp is judged under the deck's commander (ADR-0051 amendment): a rock whose mana is dead for it fills no ramp slot and is never suggested — Arcane Signet, Mox Amber and Chrome Mox under a colorless commander; The Mightstone and Weakstone's artifact-only mana under a creature commander.
-- **`focus`** — the commander's signal lanes and whether the deck concentrates on them (the old `deck-signals` pass; 6c).
+- **`template`** — role density vs the family's bands (Commander: lands / ramp / draw / interaction / wipes; 60-card: lands / interaction incl. sweepers / draw, plus an advisory creature count; 6a + 6b counts). An `advisory` row is a fact beside the verdict, never a deviation. Ramp is judged under the deck's commander (ADR-0051 amendment): a rock whose mana is dead for it fills no ramp slot and is never suggested — Arcane Signet, Mox Amber and Chrome Mox under a colorless commander; The Mightstone and Weakstone's artifact-only mana under a creature commander.
+- **`focus`** — the commander's signal lanes and whether the deck concentrates on them (6c).
 - **`mana`** — the full mana audit: color balance, Burgess land target, untapped quality.
 - **`curve`** — the per-CMC histogram.
 - **`combos`** — combos + near-misses; combo pieces are auto-protected from the proposed cuts. A near-miss one named card short becomes a `near_miss_combo` issue whose swap adds that card (a game-winning line ranks above dead weight; below target bracket 3 a game-winning near-miss is never suggested).
 - **`commander_multipliers`** — the cards that copy the commander, make an ability it actually has trigger additional times or copy it (CR 603.2d, 707.10 — read off phase's trees, so Panharmonicon counts only for a commander with a matching enters trigger), or lend it activated abilities from another zone, with the reason. A card that ends the turn at instant speed, again each turn, counts too under a commander whose tokens a one-shot trigger sacrifices at the next end step (Sundial of the Infinite under Saheeli, Radiant Creator: CR 725.1b exiles that trigger). They're protected from the proposed cuts like combo pieces. A commander like that also raises a `commander_keeps` issue whose swap adds one.
 - **`meta`** (a digital build of an Arena queue with an `arena-meta` cache; otherwise `null`). It holds the deck's meta archetype on Untapped's ladder, its record and its `core`, the `missing_core` cards (lands included), and the `low_share` cards almost none of its lists run. Those replace EDHREC play rate in the cut ranking. The top missing nonland core cards also appear as `meta_core_missing` issues (ADR-0059). `--meta off` skips it; `--meta "<name>"` picks the archetype.
 - **`bracket`** — the constraint gate when you pass `--bracket` (Game Changers / mass land denial / extra turns / two-card combos vs the target bracket's official allowances; ADR-0030). For a one-on-one game (every Arena build, Competitive Brawl) it passes with a `not_applicable` reason — the brackets are a multiplayer-Commander system.
-- **`swaps`** — budgeted (cut, add) candidate pairs, synergy-ranked (the old `deck-rank` pass). In a one-on-one game (every Arena build) EDHREC play rate never marks a card low-value — EDHREC is multiplayer paper Commander — though it still breaks ties between equal adds.
+- **`swaps`** — budgeted (cut, add) candidate pairs, synergy-ranked. In a one-on-one game (every Arena build) EDHREC play rate never marks a card low-value — EDHREC is multiplayer paper Commander — though it still breaks ties between equal adds.
 
 **Your job is judgment, not counting.** Read the scorecard's `top_issues`, then run the per-card Cut Checklist (6d) on the *candidate swaps* `deck-tune` surfaced — verify oracle text, commander interaction, multiplied trigger values (Step 7 `cut-check`), and combo lines before accepting any swap. The Self-Grill (Step 8) still gates the final proposal, and **you and the user make every final call** (the user drives card choices).
 
 **What deliberately stays OUTSIDE the spine:**
 - `mana-audit <deck.json> --compare <new-deck.json>` for the before/after check in 6g / Step 10 (the scorecard carries the *current* mana read; the comparison is its own call).
-- `archetype-audit` is now **optional** — `focus` answers the commander-coherence question. Reach for `archetype-audit` only to test a specific *named* theme's density or to find bridge cards (capabilities `focus` doesn't provide).
+- `archetype-audit` is **optional** — `focus` answers the commander-coherence question. Reach for `archetype-audit` only to test a specific *named* theme's density or to find bridge cards (capabilities `focus` doesn't provide).
 
 **60-card constructed:** `deck-tune` runs the same spine (its `size` reports a `shortfall` toward 60, never an overflow; a swap's `add` carries `copy` — "go to four" is a swap like any other; the sideboard is never counted and never proposed). The agent-driven analysis below — metagame archetypes, build-around evaluation, the sideboard — stays the judgment layer on top of it.
 
@@ -1392,7 +1388,7 @@ Read the scorecard's `template` rows for `interaction` and `board_wipe`: the cou
 
 **Commander-signal pass (Commander/Brawl/Historic Brawl — deterministic).** The spine's scorecard `focus` section already extracts what the commander's ORACLE TEXT cares about (tribes, tokens, sacrifice, graveyard, +1/+1 counters, ETB, etc.) as labeled avenues, and reports whether the deck's engine cards concentrate on them. Read `focus` for the deck's actual lanes — it reads the commander itself (commander-aware), so it's a deterministic starting point for the role grouping below and a partial answer to the commander-shift blind spot noted next. (The standalone `deck-signals <deck.json> [--bulk-data <path>]` CLI surfaces the same lanes for ad-hoc use.)
 
-**Mechanical archetype pass (optional — applies to all formats).** `focus` answers the commander-coherence question for the Commander family. Reach for `archetype-audit` only when you need a capability `focus` doesn't provide: testing a specific *named* theme's density against your own regex, or finding **bridge cards** (cards matching ≥2 themes). When you do run it, counts are in card copies, so 4x Lightning Bolt contributes 4 to `burn`, not 1 — non-singleton formats register larger numbers. For 60-card constructed (no spine), this remains the primary mechanical density baseline.
+**Mechanical archetype pass (optional — applies to all formats).** `focus` answers the commander-coherence question for the Commander family. Reach for `archetype-audit` only when you need a capability `focus` doesn't provide: testing a specific *named* theme's density against your own regex, or finding **bridge cards** (cards matching ≥2 themes). When you do run it, counts are in card copies, so 4x Lightning Bolt contributes 4 to `burn`, not 1 — non-singleton formats register larger numbers. For 60-card constructed it is Step 4 of the 60-card section below.
 
 **Known blind spot.** `archetype-audit` evaluates cards in isolation. It does NOT see commander-induced archetype shifts — a vanilla elf is not creature-removal to the tool even if your commander blights opponents when elves enter. "Whenever an X enters, do Y" / "creatures you control have Z" / cost-reduction and payoff commanders all create emergent categorizations the mechanical pass will miss. Capture those re-categorizations in the per-card analysis that follows. (Step 5 Commander Interaction Audit is the designated place for commander-lens reasoning.)
 
@@ -1575,7 +1571,7 @@ If the swaps would damage the mana base, revise before presenting. It is better 
 Before the self-grill, verify mechanically. **`proposal-check` runs every gate below in one call** — it builds the preview deck and reports cuts found, size, legality, the land band, budget, combos lost / near-misses closed (WARN when Commander Spellbook is unreachable), and a cut that copies or multiplies the commander (WARN), each PASS / WARN / FAIL, with `cut-check`'s full readout for every commander alongside:
 
 ```
-proposal-check <deck.json> --cuts /tmp/cuts.json --adds /tmp/adds.json [--budget <usd> | --wildcards <rarity=N,…>] [--medium digital] [--collection <collection>] --output-dir <wd>
+proposal-check <deck.json> --cuts <wd>/cuts.json --adds <wd>/adds.json [--budget <usd> | --wildcards <rarity=N,…>] [--medium digital] [--collection <collection>] --output-dir <wd>
 ```
 
 Pass `--collection` on Arena (or any time the adds may already be owned): the deck's `owned_cards` only covers its current cards. A lost game-winning combo FAILs; pass `--allow-combo-loss` only once the cut's justification is written down. Hand its `proposal-check.json` to the Step 8 agents as the mechanical record. The sections below describe each gate and what to do when it fails.
@@ -1587,20 +1583,18 @@ Pass `--collection` on Arena (or any time the adds may already be owned): the de
 Build a preview deck from the current proposal and audit it:
 
 ```
-build-deck <deck.json> --cuts /tmp/cuts.json --adds /tmp/adds.json --bulk-data <path> --output-dir <wd>
+build-deck <deck.json> --cuts <wd>/cuts.json --adds <wd>/adds.json --bulk-data <path> --output-dir <wd>
 legality-audit <wd>/new-deck.json --bulk-data <path>
 ```
 
 `legality-audit` runs with `--cite-rules` on by default, so if a CR file is present in `<wd>` each violation carries a CR rule citation in the JSON.
 
-If the audit is **FAIL**, revise `/tmp/adds.json` or `/tmp/cuts.json` and re-preview before entering Step 8. The Self-Grill subagents must NEVER assert legality from training data — if a Proposer/Challenger thinks a card is legal, the *only* valid proof is a preceding `legality-audit` run whose JSON they can cite.
-
-Concrete miss this gate exists to prevent (session 0a340f10): the Proposer recommended Dockside Extortionist. The Challenger flagged it as a Bracket-policy concern. Neither ran `legality-audit`; both asserted it was Commander-legal. Dockside was in fact banned. Only the post-build audit caught it, wasting a build cycle. Running this gate before Step 8 would have caught it in the right place.
+If the audit is **FAIL**, revise `<wd>/adds.json` or `<wd>/cuts.json` and re-preview before entering Step 8. The Self-Grill subagents must NEVER assert legality from training data — if a Proposer/Challenger thinks a card is legal, the *only* valid proof is a preceding `legality-audit` run whose JSON they can cite.
 
 ### Price Check on Additions
 
 ```
-price-check /tmp/adds.json --bulk-data <path> [--format <fmt>] [--medium digital] [--budget <budget>]
+price-check <wd>/adds.json --bulk-data <path> [--format <fmt>] [--medium digital] [--budget <budget>]
 ```
 
 For Arena formats, use `--format <fmt>` to get wildcard costs. If any single card or the total exceeds budget, find cheaper alternatives before proceeding. Do not send cards to the self-grill that the user cannot afford.
@@ -1704,7 +1698,7 @@ The challenger must verify:
 - [ ] Calculate multiplied value of any triggers being cut
 - [ ] `Read` the cut-check JSON and verify every flag was addressed by the proposer
 - [ ] Check `color_balance_flags` and per-color metrics
-- [ ] For Brawl formats, scrutinize Voltron strategies extra hard (no commander damage). Account for lower life totals and free mulligan.
+- [ ] For Brawl formats, scrutinize Voltron strategies extra hard (no commander damage). Account for lower life totals and, except in Competitive Brawl, the free mulligan.
 - [ ] **Commander fitness check** — apply the *commander identity test:* "If this deck's commander were hidden, could you guess what it is from the cards?" If the commander may be underperforming, shortlist 1-2 alternatives and surface as a close call in Step 11.
 
 #### Path B Adaptation: Skeleton Review
@@ -1962,16 +1956,16 @@ not 5. So token ramp is captured **roughly, not precisely** (timing and
 conditionality aren't modeled). Tell the user the curve/casts are an
 approximation for token-heavy decks.
 
-**Land-search effects ARE modeled** (they were not before — the omission inverted
-color-screw, reporting *more* screw the more fixing a deck ran). A fetch land
+**Land-search effects ARE modeled.** A fetch land
 produces the colors of the deck's own basics instead of nothing, and an
-*enters*-triggered fetcher (Wood Elves, Sakura-Tribe Elder) moves a land from
+*enters*-triggered fetcher (Wood Elves) moves a land from
 library to battlefield; both honor an "enters tapped" clause by delaying a turn.
-Fetches behind an activation cost — Knight of the Reliquary's `{T}, Sacrifice a
-Forest`, Burnished Hart's `{3}, {T}, Sacrifice` — are deliberately **not** credited,
-because that cost isn't modeled and free mana would be the worse error. (The cost is
-the reason, not summoning sickness: CR 302.6 scopes that rule to *creatures*, so an
-artifact fetcher could legally tap the turn it enters.)
+Fetches behind an activation cost — Sakura-Tribe Elder's sacrifice, Knight of the
+Reliquary's `{T}, Sacrifice a Forest or Plains`, Burnished Hart's `{3}` and sacrifice —
+are deliberately **not** credited, because that cost isn't modeled and free mana would
+be the worse error. (The cost is the reason, not summoning sickness: CR 302.6 scopes
+that rule to *creatures*, so a noncreature artifact could legally tap the turn it
+enters.)
 A "search … put it into your hand" effect yields no mana now, only a future land drop.
 
 **Reporting back to the user:** present the markdown report from stdout
@@ -2036,7 +2030,7 @@ See `proxy-printer/SKILL.md` for layout details and catalog setup.
 | "I'll bundle the Step 9 proposal and the Step 11 AskUserQuestion in one message" | No. `AskUserQuestion` renders option chips before the surrounding markdown commits, so bundling means the user approves blind. Write Step 9's proposal FIRST as its own turn. |
 | "I'll trust the `rarity` field from the deck's hydrated sidecar for Arena budgeting" | No. That field is the Scryfall "default" printing's rarity. Use `price-check --format <fmt> --medium digital` for Arena rarity. |
 | "I'll check combos in the deck but skip the near-miss partner scan when proposing cuts" | No. A near-miss combo is `<missing> + <partner1> + <partner2> = <result>`. Your cut list may silently target a `partner`. Check every proposed cut against Step 5 near-miss partner slots. |
-| "I'll just Write over `/tmp/cuts.json` and run cut-check in the same message" | No. The first `Write` to an existing `/tmp` path from a prior session fails, but the parallel Bash call runs against stale content. |
+| "I'll just Write over `<working-dir>/cuts.json` and run cut-check in the same message" | No. Sent together, the Bash call can read the file's old contents. |
 | "I'll write a quick `python3 -c` to count / filter / extract" | Check the decision table first. Almost every common task is covered by an existing script. |
 | "Skip impact verification, the swaps look clean" | Emergent cross-swap effects only visible post-build. Run the checks. |
 | "This card is too expensive to cut" | Sunk cost. Evaluate on merit, not price. |
@@ -2092,7 +2086,7 @@ See `proxy-printer/SKILL.md` for layout details and catalog setup.
 - `deck-diff <old.json> <new.json> [--bulk-data <path>]` — Compare deck versions
 - `export-deck <deck.json> [--style auto|moxfield|arena]` — Export import text with sideboard/companion sections. `auto` (default) emits Arena's `Commander` / `Deck` section headers for Arena formats and bare Moxfield lines otherwise.
 - `mark-owned <deck.json> <collection.csv> [--bulk-data <path>] [--output PATH]` — Mark owned cards. Always pass `--bulk-data` for Arena.
-- `download-mtgjson — Download MTGJSON card data
+- `download-mtgjson` — Download MTGJSON card data
 - `cut-check <deck.json> --cuts <path> --multiplier-low N --multiplier-high N [--commander "<Name>"] [--trigger-type TYPE ...] [--opponents N] [--bulk-data <path>] [--output PATH]` — Mechanical pre-grill analysis (commander formats only). Commander is read from the deck's `commanders` zone by default; `--commander` overrides.
 - `edhrec-lookup "<Commander Name>" ["<Partner>"]` — EDHREC recommendations (commander formats only)
 - `web-fetch "<url>" --max-length 10000` — Fetch web page with browser headers and curl fallback

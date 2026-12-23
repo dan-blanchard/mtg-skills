@@ -47,10 +47,10 @@ firing on an unlogged-in store, or a cart-pollution prompt without
 uv sync --directory <skill-install-dir>
 uv run --directory <skill-install-dir> playwright install chromium
 
-# One-time login per store (saves to ~/.cache/mtg-skills/lgs-profiles/<store>/):
+# One-time login per store (saves to ~/.cache/mtg-skills/lgs-profiles/<store>/).
+# None for TCGPlayer: its captcha blocks the login (see Failure modes).
 lgs-search login --store tgp
 lgs-search login --store atomic_empire
-lgs-search login --store tcgplayer
 lgs-search login --store manapool
 ```
 
@@ -207,7 +207,7 @@ basic lands count as owned, so they drop off the list — unless you pass
 lgs-search \
   --input <deck.json | cards.txt> \
   [--collection <collection.json>]
-  [--bulk-data <default-cards.json>]
+  [--bulk-data <path>]
   [--condition {nm,lp,mp,hp,any}]   # default: lp (worst condition allowed)
   [--allow-foil]
   [--prefer-set <SET>]
@@ -235,9 +235,7 @@ lgs-search \
   the first such error per store (`[tgp] search failed (...)`) and
   counts that store out of stock for every card whose search failed.
   If you see it, the store's results are incomplete: say so in the
-  report rather than treating its misses as real stock-outs. (TGP's
-  move to a client-side search page, 2026-11, broke every TGP search
-  silently before this was printed.)
+  report rather than treating its misses as real stock-outs.
 - **Login expired.** Detected per-store via `is_logged_in`. At cart
   build the store's window opens on its sign-in page and the run waits
   until the page shows the user signed in (up to 10 minutes; leave the

@@ -1,6 +1,6 @@
 ---
 name: deck-strat
-description: Generate a Strategy Guide for a finished Commander, Brawl, or Historic Brawl deck — explains how to pilot it, with rules-cited stack/timing/interaction notes. Read-only on the deck; for tuning, run /deck-wizard first.
+description: Generate a Strategy Guide for a finished Commander, Brawl, Historic Brawl, or Competitive Brawl deck — explains how to pilot it, with rules-cited stack/timing/interaction notes. Read-only on the deck; for tuning, run /deck-wizard first.
 compatibility: Requires Python 3.12+ and uv. Shares mtg_utils package via symlink.
 license: 0BSD
 ---
@@ -39,8 +39,8 @@ before it gets there.
 
 ## Scope
 
-deck-strat supports **Commander, Brawl, and Historic Brawl** (singleton
-multiplayer formats with commanders). 60-card constructed formats are
+deck-strat supports **Commander, Brawl, Historic Brawl, and Competitive Brawl**
+(singleton formats with commanders). 60-card constructed formats are
 out of scope in v1 — their strategy artifact is a sideboard plan + matchup
 matrix, which is a different shape and is already produced by
 `/deck-wizard` Step 12.
@@ -50,7 +50,7 @@ matrix, which is a different shape and is already produced by
 | commander | 100 | Full eternal | Yes (4P typical) | 40 life, commander damage rule |
 | brawl | 60 | Standard | 1v1 on Arena, multiplayer in paper | 25/30 life, no commander damage |
 | historic_brawl | 100 | Arena (broader than Standard) | 1v1 on Arena, multiplayer in paper | 25/30 life, no commander damage |
-| competitive_brawl | 100 | Arena, minus 1 banned card (12 more can't be the commander) | Always 1v1 | 25 life, no commander damage, **no free mulligan** |
+| competitive_brawl | 100 | Arena, minus its own ban lists (`legality-audit` reads them) | Always 1v1 | 25 life, no commander damage, **no free mulligan** |
 
 **Competitive Brawl** (`competitive_brawl`) is supported and is its own format —
 not a variant to audit as `historic_brawl`. It is always 1v1, 25 life, and has
@@ -63,15 +63,14 @@ commander, never a one-copy limit. Guides for this format should skip
 multiplayer/politics sections entirely.
 
 If the user invokes deck-strat on a 60-card constructed deck, decline
-and redirect: "This skill produces multiplayer strategy guides for
-singleton commander formats. For Standard/Modern/Pioneer/etc., run
+and redirect: "This skill produces strategy guides for singleton
+formats with a commander. For Standard/Modern/Pioneer/etc., run
 `/deck-wizard` — its Step 12 finalize includes a sideboard guide."
 
 ## Progress Tracking
 
-**Before starting, create a `TodoWrite` list** with these 10 items.
-Mark each `in_progress` when you begin and `completed` the moment it
-finishes — never batch.
+Work through these steps in order. If the session has a task-list tool, keep
+them in it so the user can follow along.
 
 1. Parse deck + set commander(s)
 2. Hydrate via deck-hydrate
@@ -83,14 +82,13 @@ finishes — never batch.
 8. Rules verification pass
 9. Draft Strategy Guide
 10. Rules Audit subagent + revise
+11. Present + iterate
 
-Step 4 is long enough that you should expand it inline when you start
-it (sub-todos: keyword combos, trigger multiplication, feedback loops,
-recurring cards, commander multiplication, combo detection). Step 10
-is also long enough to expand (dispatch audit, process report, revise
-draft).
+Step 4 has parts of its own (keyword combos, trigger multiplication, feedback
+loops, recurring cards, commander multiplication, combo detection), and so has
+Step 10 (dispatch audit, process report, revise draft).
 
-Iteration after step 10 (user-requested edits) is not a fresh pipeline
+Iteration in step 11 (user-requested edits) is not a fresh pipeline
 run — handle each user request as an `Edit` to the existing guide.
 
 ## Setup (First Run)
@@ -117,7 +115,7 @@ look there.
   cache directory to manage; every deck CLI reads the deck JSON and
   hydrates itself through the same sidecar.
 - **CR file:** `<working-dir>/comprehensive-rules-YYYYMMDD.txt`.
-- **Bulk data:** `<skill-install-dir>/default-cards.json`.
+- **Card data:** `download-mtgjson` keeps it in the shared cache, where every CLI finds it by itself but two: `card-search` needs `--bulk-data ~/.cache/mtg-skills/mtgjson/AllPrintings.json` (under `$MTG_SKILLS_CACHE_DIR` when that is set), and `combo-discover` ignores `--arena-only` and `--paper-only` without it.
 - **Output:** `<working-dir>/STRATEGY-GUIDE.md`.
 
 ### Reused CLIs
@@ -132,7 +130,7 @@ from `mtg_utils` in `deck-strat/pyproject.toml`. Invoke via
 | Acquisition | `set-commander` | Move commanders into the commanders list (idempotent) |
 | Acquisition | `deck-hydrate` | Build/verify the deck's hydrated sidecar; reports card count + missing names |
 | Acquisition | `scryfall-lookup "<name>"` | Single-card lookup when verifying a specific card |
-| Acquisition | `download-mtgjson` | Refresh Scryfall bulk data (24h freshness check) |
+| Acquisition | `download-mtgjson` | Refresh the card data (MTGJSON; 24h freshness check) |
 | Acquisition | `download-rules` | Refresh CR text (24h freshness check) |
 | Diagnostics | `legality-audit` | Format legality, copy limits, color identity |
 | Diagnostics | `deck-stats` | Land/ramp/creature counts, curve, color sources, GC count |
@@ -146,7 +144,7 @@ from `mtg_utils` in `deck-strat/pyproject.toml`. Invoke via
 | Analysis | `card-search` | Fallback card discovery when EDHREC is empty |
 | Analysis | `web-fetch` | Strategy articles when WebFetch is blocked |
 | Verification | `rules-lookup` | CR lookups by `--rule`, `--term`, `--grep` |
-| Verification | `rulings-lookup` | Scryfall per-card rulings |
+| Verification | `rulings-lookup` | Official per-card rulings (MTGJSON; the Scryfall API when there is no local copy) |
 
 ### JSON file writing
 
@@ -156,14 +154,9 @@ cache cleanly across the session.
 
 ### Scratch file paths
 
-Reuse these stable paths within a session: `/tmp/audit-claims.json`
-(used by the Rules Audit subagent), `/tmp/combo-search.json` (combo
-detection output if `--output` not specified).
-
-**Warning:** `/tmp` files persist across sessions. At session start,
-`Read` each scratch path you plan to reuse before the first `Write`,
-or run `Write` sequentially and verify success before the dependent
-Bash call.
+The Rules Audit subagent writes `<working-dir>/audit-claims.json`; combo detection
+takes `--output <working-dir>/combo-search.json`. Write a file in one message and
+run the tool that reads it in the next.
 
 ### Hybrid rules-lawyer integration
 
@@ -208,12 +201,12 @@ Accept either a raw deck list (`.txt`, Moxfield export, MTGO format,
 pasted) or an already-parsed deck JSON. If raw:
 
 ```bash
-parse-deck <path> --format <commander|brawl|historic_brawl> \
+parse-deck <path> --format <commander|brawl|historic_brawl|competitive_brawl> \
     --output <working-dir>/deck.json
 ```
 
 If the input is already a parsed deck JSON, accept it as-is and verify
-its `format` field matches one of the three supported formats.
+its `format` field matches one of the four supported formats.
 
 **Always pass `--format` explicitly** when parsing. Without it,
 `parse-deck` defaults to `commander` and downstream tools see the wrong
@@ -235,15 +228,15 @@ when the deck file already had a commander header.
 
 After parsing, ask the user:
 
-> "What power bracket are you piloting this at? (1-5 / casual / upgraded /
-> optimized / cEDH, or `auto`.) This determines how the guide weights
+> "What power bracket are you piloting this at? (1-5 / exhibition / core /
+> upgraded / optimized / cEDH, or `auto`.) This determines how the guide weights
 > politics, combo prominence, and threat assessment."
 
 Default to `auto`: count Game Changers (from `deck-stats`), count
 game-winning combos (from `combo-search`, run later), assess curve.
 The mapping:
 
-- 0 GC, 0 infinite combos, curve ≥ 3.5 → Bracket 2 (casual)
+- 0 GC, 0 infinite combos, curve ≥ 3.5 → Bracket 2 (core)
 - 1-2 GC, 0-1 combos, curve 3.0-3.5 → Bracket 3 (upgraded)
 - 3+ GC, 2+ combos, curve ≤ 3.0 → Bracket 4 (optimized)
 - All fast tutors + free interaction → cEDH (Bracket 5)
@@ -255,14 +248,14 @@ downstream step uses it.
 ### Step 2: Hydrate
 
 ```bash
-deck-hydrate <working-dir>/deck.json \
-    --bulk-data <skill-install-dir>/default-cards.json
+deck-hydrate <working-dir>/deck.json
 ```
 
 Stdout is a JSON envelope with `sidecar_path`, `card_count`, `missing`,
 and a `digest` containing counts + curve. The sidecar lands beside the
 deck JSON (`deck.json` → `deck.hydrated.json`); every downstream tool
-call below takes only `deck.json` and hydrates itself through it. **Do
+call below takes `deck.json` and hydrates itself through it (`archetype-audit`
+takes the sidecar as well). **Do
 NOT `Read` the sidecar directly** — it's large and floods context. Use
 `card-summary`, `Grep '<regex>' <working-dir>/deck.hydrated.json`, or
 targeted `scryfall-lookup "<Name>"` calls for inspection.
@@ -309,15 +302,16 @@ card-summary <deck.json> --lands-only
 
 This step is the highest-leverage analysis in the pipeline — it
 surfaces the synergies that are invisible when reading cards in
-isolation. **Inherited verbatim from deck-wizard Step 5; the
-dimensions are the same.**
+isolation. It follows deck-wizard Step 5, which has one more dimension,
+Zone-Granted Abilities: read it there when the commander has the activated
+abilities of cards in another zone (a graveyard, exile).
 
 For each commander (and for partner/background pairs, both), and for
 the deck as a whole, work through these six dimensions and write down
 what you find. The Strategy Guide's "core loop", "synergies", and
 "common lines" sections derive from these notes.
 
-**Sub-todos (expand into TodoWrite when starting Step 4):**
+The parts of Step 4:
 
 #### 4a. Keyword combinations
 
@@ -571,7 +565,8 @@ a fixed core spine + the conditional sections triggered in Step 5.
    Each plan gets 2-4 sentences naming the cards involved.
 
 4. **Mulligan guide.** What a keepable hand looks like. Reference the
-   free first mulligan rule (CR 800.6) once. Common shapes to mulligan
+   free first mulligan once (CR 800.6 in a multiplayer game, CR 903.12g in
+   Brawl; Competitive Brawl has none). Common shapes to mulligan
    into. Common shapes to mulligan away from.
 
 5. **Turn-by-turn pacing.** T1-T8+ sketch. What to deploy each turn
@@ -676,7 +671,7 @@ purpose Agent with this exact charter:
 >    the Skill tool — the rules-lawyer skill's own escalation rules
 >    apply.
 >
-> Return a JSON report at `/tmp/audit-claims.json` with this shape:
+> Return a JSON report at `<working-dir>/audit-claims.json` with this shape:
 >
 > ```
 > {
@@ -882,7 +877,7 @@ These thoughts mean STOP — you're rationalizing:
 | CR rule by number | `rules-lookup --rule <n> --rules-file <wd>/comprehensive-rules-*.txt` |
 | CR keyword / glossary term | `rules-lookup --term <keyword> --rules-file <wd>/comprehensive-rules-*.txt` |
 | CR regex search | `rules-lookup --grep "<pattern>" --rules-file <wd>/comprehensive-rules-*.txt --limit 5` |
-| Per-card Scryfall rulings | `rulings-lookup --card "<Name>" --bulk-data <path>` |
+| Official per-card rulings | `rulings-lookup --card "<Name>" --bulk-data <path>` |
 | Multi-rule timing / layer / stack | `Skill(rules-lawyer, ...)` |
 | Strategy article fallback | `web-fetch "<url>" --max-length 10000` |
 | Write/edit the guide | `Write` (first draft), `Edit` (iteration) |

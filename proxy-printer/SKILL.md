@@ -1,6 +1,6 @@
 ---
 name: proxy-printer
-description: Render printable PDF proxies for an MTG deck — one PDF for the deck's cards, one for every token kind those cards produce. Cards and tokens both use a layout that mirrors a real MTG card frame (name banner / ASCII art / type banner / oracle text / P/T) with all data pulled live from Scryfall.
+description: Render printable PDF proxies for an MTG deck — one PDF for the deck's cards, one for every token kind those cards produce. Cards and tokens both use a layout that mirrors a real MTG card frame (name banner / ASCII art / type banner / oracle text / P/T) with all card data read from the local MTGJSON card file.
 compatibility: Requires Python 3.12+, uv, and reportlab. Shares mtg_utils package via symlink.
 license: 0BSD
 ---
@@ -21,7 +21,7 @@ parsed-deck JSON schema this skill consumes.
 
 **NEVER render a proxy from training-data oracle text.** Every name, mana
 cost, type line, oracle text, P/T, and token-side stat on a generated PDF
-MUST come from a Scryfall lookup performed by `proxy-print`. The CLI is
+MUST come from the card data `proxy-print` reads. The CLI is
 the authoritative renderer; the agent is not allowed to "fix up" any
 printed content.
 
@@ -45,15 +45,16 @@ printed content.
 If the user supplies anything other than a parsed deck JSON, run
 `parse-deck` first to produce the canonical schema. `parse-deck` already
 handles Moxfield, MTGO, plain text, and CSV (including the
-TCGPlayer-order-CSV shape).
+TCGPlayer-order-CSV shape). `<wd>` below is the working directory for
+this deck's files, as an absolute path.
 
 ```bash
-parse-deck input.txt > /tmp/deck.json
+parse-deck input.txt > <wd>/deck.json
 ```
 
 ### Step 2 — Refresh bulk data if needed
 
-`proxy-print` reads from the Scryfall bulk JSON. If the cached file is
+`proxy-print` finds the MTGJSON card file in the shared cache. If it is
 older than 7 days the CLI exits with code 1 and a message pointing here.
 Run:
 
@@ -70,18 +71,16 @@ download-mtgjson
 
 ```bash
 proxy-print --kind cards \
-    --deck /tmp/deck.json \
-    --bulk-data /tmp/scryfall-bulk/default-cards.json \
-    --out /tmp/cards.pdf
+    --deck <wd>/deck.json \
+    --out <wd>/cards.pdf
 ```
 
 ### Step 4 — Render tokens
 
 ```bash
 proxy-print --kind tokens \
-    --deck /tmp/deck.json \
-    --bulk-data /tmp/scryfall-bulk/default-cards.json \
-    --out /tmp/tokens.pdf
+    --deck <wd>/deck.json \
+    --out <wd>/tokens.pdf
 ```
 
 The two render passes are intentionally separate so the user can re-print
@@ -98,7 +97,7 @@ proxy-print --kind {cards,tokens} --deck DECK.json --out OUT.pdf [options]
 | `--kind`                       | yes | —      | `cards` or `tokens` |
 | `--deck PATH`                  | yes | —      | parsed deck JSON |
 | `--out PATH`                   | yes | —      | output PDF path |
-| `--bulk-data PATH`             | no  | auto   | Scryfall bulk JSON; auto-resolves the cached default |
+| `--bulk-data PATH`             | no  | auto   | card-data file; found in the shared cache by default |
 | `--page-size letter\|a4`       | no  | letter | page size |
 | `--copies N`                   | no  | 1      | extra copies of every card / token |
 | `--include-sideboard`          | no  | on     | cards mode; flip with `--no-sideboard` |
@@ -193,7 +192,7 @@ narrow the fetch to subtypes the deck actually uses (plus the subtypes
 of every token the deck generates via Scryfall's `all_parts`):
 
 ```bash
-fetch-art --from-deck /tmp/deck.json
+fetch-art --from-deck <wd>/deck.json
 ```
 
 A typical Commander deck has ~30 unique subtypes → ~30 tag fetches at
@@ -207,7 +206,7 @@ distinct-name cards sharing one subtype's art each get their own
 piece when one is available):
 
 ```bash
-fetch-art --from-deck /tmp/deck.json --by-name
+fetch-art --from-deck <wd>/deck.json --by-name
 ```
 
 The name-keyed pass tries two sources in order:
@@ -225,10 +224,6 @@ The name-keyed pass tries two sources in order:
 
 Cards whose name doesn't yield any in-budget hit fall back to
 type-keyed art at render time.
-
-```bash
-fetch-art
-```
 
 HTTP responses are cached on disk for 7 days under
 `$MTG_SKILLS_CACHE_DIR/ascii-art-fetcher/`, so re-running is cheap. Add
@@ -263,8 +258,7 @@ the named cards. You're filling a catalog gap. Procedure:
 2. **Draw a small ASCII piece per card**, ≤30 chars wide × ≤18 lines
    tall. The same size budget as the fetcher uses; the renderer
    auto-scales font to fit the fixed art region. Stay visual — depict the thing
-   with shapes and lines, not letters substituting for shapes (the
-   `feedback_ascii_art_no_labels.md` memory entry).
+   with shapes and lines, not letters substituting for shapes.
 3. **Write each file** to
    `$MTG_SKILLS_CACHE_DIR/attributed-art/<name-slug>.txt` (default
    `~/.cache/mtg-skills/attributed-art/<name-slug>.txt`) with the
@@ -313,8 +307,8 @@ oracle text fills everything below the banner. Short oracle text
 leaves whitespace below itself rather than the banner shifting (also
 matches real MTG cards).
 
-Tokens keep the legacy dynamic layout — they rarely have oracle text,
-so the banner-near-the-bottom-just-above-P/T look reads closer to a
+Tokens use a dynamic layout: they rarely have oracle text, so a banner
+near the bottom, just above the P/T, reads closer to a
 real MTG token frame.
 
 ## Interpreting `WARN:` output
@@ -322,7 +316,7 @@ real MTG token frame.
 `proxy-print` writes warnings to stderr but exits 0. Two patterns to
 recognize:
 
-- `WARN: missing from bulk: <name>` — Scryfall's cached bulk doesn't
+- `WARN: missing from bulk: <name>` — the card data doesn't
   know this card. Most common cause: a flavor name like
   "Paradise Chocobo" (which is the FIC printing of "Birds of Paradise").
   The user should check the source list and fix the name, or refresh
@@ -341,7 +335,7 @@ were skipped and continue.
 - **Don't add tokens manually.** If a card "should" make a token but
   doesn't show up in the rendered tokens.pdf, that's because Scryfall's
   `all_parts` doesn't link it. Custom / homebrew tokens are out of scope.
-- **Don't run `download-mtgjson` reflexively.** It downloads ~500MB. Only
+- **Don't run `download-mtgjson` reflexively.** It downloads hundreds of megabytes. Only
   refresh when `proxy-print` exits with code 1 telling you to.
 - **Don't merge the two PDFs.** They're separate by design — tokens stay
   off to the side during play, cards go in the deck. The user almost

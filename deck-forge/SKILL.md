@@ -1,6 +1,6 @@
 ---
 name: deck-forge
-description: Collaboratively build or tune an MTG deck in a live browser UI — the assistant surfaces signal-driven synergy packages, exploration avenues, and ranked candidates (with "why it fits" + honest cost) plus live curve/mana guidance, while you make every decision. Every format — the Commander family (Commander/Brawl/Historic Brawl), 60-card constructed (Standard through Vintage), and limited (Sealed/Draft from an opened pool), paper + Arena. Reasoning runs in your interactive Claude Code session (no API key, covered by your subscription).
+description: Collaboratively build or tune an MTG deck in a live browser UI — the assistant surfaces signal-driven synergy packages, exploration avenues, and ranked candidates (with "why it fits" + honest cost) plus live curve/mana guidance, while you make every decision. Every format — the Commander family (Commander/Brawl/Historic Brawl/Competitive Brawl), 60-card constructed (Standard through Vintage), and limited (Sealed/Draft from an opened pool), paper + Arena. Reasoning runs in your interactive Claude Code session (no API key, covered by your subscription).
 compatibility: Requires Python 3.12+, uv, a modern browser. First run needs MTGJSON card data (`download-mtgjson`).
 license: 0BSD
 ---
@@ -101,7 +101,7 @@ Handle each `kind`:
   free to ignore it — hybrid loop, D2.)
 - **`explain`** — `payload.card`. Read the card's full oracle (`scryfall-lookup`),
   and for any timing/stack/layer/interaction question invoke the **rules-lawyer**
-  Skill (CR + Scryfall rulings). Answer with a verdict and at least one CR citation.
+  Skill (CR + official rulings). Answer with a verdict and at least one CR citation.
 - **`novel_synergies`** — `payload.signal` (a scoped signal) or the whole deck.
   Dream up synergy *patterns* the deterministic registry might miss (e.g. "this
   ETB commander also wants flicker and bounce-your-own"), then **run `card-search`
