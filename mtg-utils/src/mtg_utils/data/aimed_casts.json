@@ -2,7 +2,8 @@
  "what": "how often a round a spell of yours is aimed at a creature: the share of your instant and sorcery casts (own_cast_rates.json, by own turn) that are. COUNTS over limited's nonland play, no games opened.",
  "scripts": [
   "impact/heroic-rate/good.py (at_your_own, by_kind)",
-  "impact/mends-b/counts/aimed_share.py (at_any, auras)"
+  "impact/mends-b/counts/aimed_share.py (auras)",
+  "impact/verify-mends-b/aimed2.py (at_any)"
  ],
  "at_your_own": {
   "value": 0.19,
@@ -13,9 +14,9 @@
   "what": "Auras cast for each instant or sorcery cast (.0257 of nonland play beside .2753)"
  },
  "at_any": {
-  "named": 0.675,
-  "any_target": 0.103,
-  "what": "of your instants and sorceries, those that name a creature among their targets, and those that may take any target or permanent"
+  "named": 0.641,
+  "any_target": 0.076,
+  "what": "of your instants and sorceries, those that name a creature in play among their targets, and those that may take any target or permanent. A creature card in a graveyard, a pump of every creature, an edict and a land search aim at none (CR 109.2, 115.1a)"
  },
  "direction": "HIGH for at_your_own (all on this creature) and for at_any (an any-target spell sent at a player); LOW for a deck of tricks, which is fit's"
 }

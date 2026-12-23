@@ -40,7 +40,7 @@ def _figure(name: str, family: str, part: str) -> float:
     [
         (
             "aimed_casts.json",
-            "0428c63b7a110b2f7d75881decbded416c78a86f37d5876ec6338801753e9438",
+            "daec2f8336ef758ff07f0f5dcc3829f691c3768fa54b69f22bc8f6d93fd23e29",
         ),
         (
             "enduring_story.json",
@@ -54,10 +54,10 @@ def test_the_counts_are_the_pinned_ones(name, digest):
 
 
 #: own turn 5: .254 of your instants and sorceries on your turn and .096 on theirs, x .19
-#: of them and of the Auras beside them (1.093) = .073; at any creature x .778 = .272
+#: of them and of the Auras beside them (1.093) = .073; at any creature x .717 = .251
 def test_a_spell_aimed_at_a_creature_is_counted_by_turn():
     assert aimed.a_round(aimed.AT_YOURS, 5) == pytest.approx(0.073, abs=0.002)
-    assert aimed.a_round(aimed.AT_ANY, 5) == pytest.approx(0.272, abs=0.004)
+    assert aimed.a_round(aimed.AT_ANY, 5) == pytest.approx(0.251, abs=0.004)
 
 
 @pytest.mark.parametrize(
