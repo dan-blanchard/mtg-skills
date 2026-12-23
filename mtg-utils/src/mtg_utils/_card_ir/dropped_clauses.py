@@ -44,21 +44,18 @@ carries the structure) has CONVERGED and is retire-ready. Every arm in
 six other (c) arms are deferred off this seam (:data:`_DEFERRED_TRIGGER_ARMS` +
 :data:`_DEFERRED_RAW_ARMS`).
 
-**Per-card convergence GATES (the SUPERSET guarantee).** A handful of arm guards
+**Per-card convergence GATES (the SUPERSET guarantee).** An arm's guard may
 read a discriminator phase parsed onto the record — a trigger subject's
-``controller``, a sacrifice COST's typed target — that survives on the strict L1
-mirror but is UNDER-derived by the lossy compat Card (``compat._trigger`` drops
-the controller; ``compat._ability`` drops costs). Reading only the compat Card,
+``controller`` — that survives on the strict L1 mirror but is UNDER-derived by the
+lossy compat Card (``compat._trigger`` drops the controller). Reading only that Card,
 such a guard misfires and the arm OVER-fires on the seam, moving a card
 agree→disagree in a consumer (a per-card regression, which "correctness over
 card-count" forbids even under a net gain). :func:`convergence_gated_arms` reads
 the SAME strict mirror the compat Card was built from and returns the arms to SKIP
 because the mirror ALREADY carries the discriminator — a per-card convergence that
-makes the whole stage a strict SUPERSET (no consumer moves agree→disagree). Two
-arms are gated at v0.15.0: ``land_sacrifice`` (a you-side land-to-graveyard payoff
-trigger the old IR suppresses on) and ``gy_recursion`` (an activated self-recursion
-whose sacrifice cost the old IR promotes to a real-answer veto). Both still fire on
-every non-converged corpus card, so both stay LIVE.
+makes the whole stage a strict SUPERSET (no consumer moves agree→disagree). One
+arm is gated: ``land_sacrifice`` (a you-side land-to-graveyard payoff trigger the
+old IR suppresses on), which still fires on every non-converged corpus card.
 """
 
 from __future__ import annotations
@@ -67,11 +64,9 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from mtg_utils._card_ir.crosswalk import (
-    ARTIFACT_TOKEN_SUBTYPES,
     trigger_subject_scope,
 )
 from mtg_utils._card_ir.supplement import (
-    _is_gy_recursion_ability,
     _recover_base_power_ref,
     _recover_base_pt_set,
     _recover_cast_from_exile_zone,
@@ -87,7 +82,6 @@ from mtg_utils._card_ir.supplement import (
     _recover_exile_zone_ref,
     _recover_extra_land_drop,
     _recover_facedown,
-    _recover_gy_recursion,
     _recover_hand_disruption,
     _recover_historic_subject,
     _recover_keyword_grant_target,
@@ -98,7 +92,7 @@ from mtg_utils._card_ir.supplement import (
 )
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.crosswalk import AbilityUnit, ConceptTree
+    from mtg_utils._card_ir.crosswalk import ConceptTree
     from mtg_utils.card_ir import Card
 
 # Each arm's uniform (card, oracle) -> Card shape (every applied arm reads the
@@ -148,7 +142,6 @@ SYNTHESIS_ARMS: tuple[tuple[str, _CardArm], ...] = (
     ("historic_subject", _recover_historic_subject),
     ("base_power_ref", _recover_base_power_ref),
     ("scaling_pump", _recover_scaling_pump),
-    ("gy_recursion", _recover_gy_recursion),
     ("facedown", _recover_facedown),
     ("hand_disruption", _recover_hand_disruption),
     ("keyword_grant_target", _recover_keyword_grant_target),
@@ -179,11 +172,10 @@ ARM_NAMES: tuple[str, ...] = tuple(name for name, _ in SYNTHESIS_ARMS)
 # ── per-card convergence gates (ADR-0035 Stage-3b c) ──────────────────────────
 #
 # An arm's supplement guard decided IDEMPOTENCE for the legacy ``project.py``
-# card by reading discriminators phase parsed onto the RECORD. A few of those
-# discriminators — a trigger subject's controller, a sacrifice COST's typed
-# target — survive on the strict Layer-1 MIRROR but are UNDER-derived by the
-# lossy Layer-2 compat Card (``compat._trigger`` drops the controller;
-# ``compat._ability`` drops costs entirely). Reading only the compat Card, the
+# card by reading discriminators phase parsed onto the RECORD. One of those
+# discriminators — a trigger subject's controller — survives on the strict
+# Layer-1 MIRROR but is UNDER-derived by the lossy Layer-2 compat Card
+# (``compat._trigger`` drops the controller). Reading only the compat Card, the
 # arm's guard misfires and the arm OVER-fires on the seam, moving a card
 # agree→disagree in a consumer (a per-card regression, which "correctness over
 # card-count" forbids even under a net gain).
@@ -194,7 +186,7 @@ ARM_NAMES: tuple[str, ...] = tuple(name for name, _ in SYNTHESIS_ARMS)
 # discriminator that makes the arm's synthesis a double-count / mis-categorization
 # (phase converged on the clause). A gated card is a no-op for that arm ONLY; the
 # arm still fires on every non-converged corpus card, so its firing count stays
-# >0 (still LIVE — the convergence corpus test holds). Both regressions are
+# >0 (still LIVE — the convergence corpus test holds). The regression is
 # mirror-grounded, so the gate reads the tree, not a fresh oracle regex.
 
 
@@ -225,86 +217,10 @@ def _land_sacrifice_converged(tree: ConceptTree, card: Card) -> bool:
     return False
 
 
-# The sacrifice-COST target types the old projection PROMOTES to a real-answer
-# ``sacrifice`` Effect: a core Land (``_land_sacrifice_cost_markers``), a core
-# Artifact/Enchantment (``_typed_sacrifice_cost_markers``), or a predefined
-# ARTIFACT-token subtype (native token-sacrifice projection — Unshakable Tail's
-# Clue). A core Creature (Gollum), a creature subtype, and — critically — a LAND
-# SUBTYPE (Jarad's "Sacrifice a Swamp and a Forest": ``type_filters`` carry
-# ``Swamp``/``Forest``, NOT the core ``Land``) are NOT promoted: the old IR
-# carries no veto sibling for them, so their gy-recursion stamp is a genuine
-# improvement and must stay OUT of the gate.
-_PROMOTED_CORE_SAC_TYPES = frozenset({"Land", "Artifact", "Enchantment"})
-
-
-def _sac_cost_target_is_promoted(cost: object) -> bool:
-    """True iff a Sacrifice COST anywhere under ``cost`` (a mirror cost node's
-    ``to_dict``) sacrifices an object the old projection PROMOTES to a real-answer
-    ``sacrifice`` Effect — a core Land / Artifact / Enchantment, or a predefined
-    ARTIFACT-token subtype (Clue / Treasure / …). Reproduces the old IR's
-    ``_land_sacrifice_cost_markers`` / ``_typed_sacrifice_cost_markers`` / native
-    token-sacrifice promotion so the gy_recursion gate matches ``old_real_answer``
-    exactly; a creature or a LAND-SUBTYPE sacrifice (which the old IR does NOT
-    promote) returns False.
-    """
-    if isinstance(cost, list):
-        return any(_sac_cost_target_is_promoted(x) for x in cost)
-    if not isinstance(cost, dict):
-        return False
-    if str(cost.get("type", "")).lower() == "sacrifice":
-        target = cost.get("target")
-        filters = target.get("type_filters") if isinstance(target, dict) else None
-        for tf in filters if isinstance(filters, list) else ():
-            if isinstance(tf, str) and tf in _PROMOTED_CORE_SAC_TYPES:
-                return True
-            if (
-                isinstance(tf, dict)
-                and isinstance((sub := tf.get("Subtype")), str)
-                and sub.lower() in ARTIFACT_TOKEN_SUBTYPES
-            ):
-                return True
-    return any(_sac_cost_target_is_promoted(v) for v in cost.values())
-
-
-def _unit_has_promoted_sac_cost(unit: AbilityUnit) -> bool:
-    """A unit's activation COST sacrifices a promoted (non-creature) object."""
-    return any(_sac_cost_target_is_promoted(c.node.to_dict()) for c in unit.costs)
-
-
-def _gy_recursion_converged(tree: ConceptTree, card: Card) -> bool:
-    """Compat-seam over-fire gate for ``gy_recursion``: the recursion is an
-    ACTIVATED self-recursion whose sacrifice COST the old IR promotes to a veto.
-
-    ``_recover_gy_recursion`` re-stamps ``in:graveyard`` onto the CONTENTLESS
-    bounce a collapsed GY-recursion TRIGGER left, discriminated in the flag-OFF
-    card by the bounce's EMPTY ``raw``. Every compat effect's ``raw`` is empty, so
-    that discriminator is vacuous and the arm also fires on an ACTIVATED-ability
-    self-recursion ("Sacrifice X: Return this card from your graveyard" —
-    Unshakable Tail's Clue, Whiteout's snow land). For those, the old IR carries
-    the ability's sacrifice COST as a sibling ``sacrifice`` Effect (a real answer,
-    so not recursion only); ``compat._ability`` drops costs, so the
-    bare stamp mis-flips the card to recursion-only — a per-card budgets
-    regression. We read the dropped COST from the MIRROR: skip when the recursion
-    ability's sacrifice cost is a promoted (non-creature) type, matching the old
-    IR. A creature-cost self-recursion (Gollum, Jarad) carries NO old-IR veto, so
-    the stamp is a genuine improvement there and is NOT gated.
-    """
-    abilities = card.faces[0].abilities if card.faces else ()
-    for unit, ab in zip(tree.units, abilities, strict=False):
-        if (
-            ab.kind == "activated"
-            and _is_gy_recursion_ability(ab)
-            and _unit_has_promoted_sac_cost(unit)
-        ):
-            return True
-    return False
-
-
 # tree-grounded convergence gates, keyed by the arm they gate. Each reads the L1
 # mirror for the discriminator the compat Card under-derives.
 _CONVERGENCE_GATES: dict[str, Callable[[ConceptTree, Card], bool]] = {
     "land_sacrifice": _land_sacrifice_converged,
-    "gy_recursion": _gy_recursion_converged,
 }
 
 
