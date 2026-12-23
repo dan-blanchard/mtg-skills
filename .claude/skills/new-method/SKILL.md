@@ -11,9 +11,8 @@ Most new things turned out to be old things under another name, or things the ow
 looked for first, then asked for, then built. Adapted, in our own words, from the phase-rs project's guide for a new engine form
 (MIT or Apache-2.0).
 
-Paths outside the repo, on the working machine: `$WORK` is `~/mtg/tuner-work/cause-graph`, `$PHASE` is the newest copy of phase's
-source under `~/mtg/tuner-work/engines/`, `$MEMORY` is the coordinator's memory folder
-(`~/.claude/projects/-Users-danblanchard-repos-mtg-skills/memory`). Commands run from the repo's root.
+Commands run from the repo's root. Outside the repo, on the working machine, they read the newest copy of phase's source, the
+digest of rulings and the coordinator's memory folder; without those, say that steps 1.5 and 4 were not done, and by whom they are.
 
 ## What needs what
 
@@ -33,6 +32,7 @@ Write down three words for the thing first: ours, phase's, and the one a player 
 search that finds nothing proves nothing: the thing usually stands there under another word.
 
 ```
+PHASE=$(ls -dt ~/mtg/tuner-work/engines/phase-main-* | head -1)
 # 1. by its name, in the code
 git grep -niE '<word>|<word>' -- mtg-utils/src/mtg_utils ':!*/generated/*' | cut -c1-160 | head -40
 # 2. by its meaning, in our own pages
@@ -95,13 +95,14 @@ The name is not looked at. A thing refused under one name is refused under the n
 ## Step 4. Has the owner spoken on it?
 
 ```
-D=$WORK/drafts/rulings-digest.md
+D=~/mtg/tuner-work/cause-graph/drafts/rulings-digest.md
+MEMORY=~/.claude/projects/-Users-danblanchard-repos-mtg-skills/memory
 grep -nE '^## .*(DECISION|OWNER)' $D | grep -iE '<word>|<word>' | cut -c1-200     # his decisions, by their headings
 grep -niE '<word>|<word>' $D | cut -c1-220 | tail -40                             # everywhere; then read the whole section
 grep -rniE '<word>|<word>' $MEMORY --include='*.md' | cut -c1-260 | head -40      # what was written down of his wishes
 ```
 
-- **Search in HIS words.** He speaks plainly and not in the repo's vocabulary: "rewriting card text", not "reworded clause".
+- **Search in HIS words.** He speaks plainly and not in the repo's vocabulary: "card text", "parser", "guess", not "reworded clause".
 - **Only his words are his.** A heading `DECISION n (the owner, ...)` and a passage in quotes with his name or "his words" are. A
   heading `G<n> (the coordinator's, ...)` is the coordinator's own call, and so is the reading a note gives of what he said. A
   coordinator's call never stands against his word: the two tables he had taken out rested on two such calls.
