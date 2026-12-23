@@ -28,7 +28,7 @@ from mtg_utils._analysis.links.effect_events import (
     table,
 )
 from mtg_utils._card_ir.crosswalk.core import iter_nested_granted_effect_concepts
-from mtg_utils._card_ir.crosswalk.reads import tag_of
+from mtg_utils._card_ir.crosswalk.reads import list_field, tag_of
 
 if TYPE_CHECKING:
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit
@@ -65,6 +65,10 @@ TOKEN_BODY = "token body"
 #: The second half of an effect that does two things (an explore's or a connive's
 #: counter beside its card): a row of the table of its own, answered for by itself.
 COUNTER_HALF = "/counter"
+#: "... and that spell can't be countered", "if that mana is spent on a creature
+#: spell, it gains haste": what a line's mana gives the spell it pays for (phase's
+#: ``grants``), a second effect beside the mana itself.
+MANA_RIDER = "Mana/grants"
 _TOKENS = frozenset({"Token", "CopyTokenOf"})
 _CITES = re.compile(r"\s*\((?:CR|G\d|digital)[^)]*\)")
 
@@ -145,6 +149,8 @@ def typed(unit: AbilityUnit) -> tuple[str, ...]:
         and id(c.node) not in own
     ]
     every = [name for name in (*out, *handed) if name]
+    if any(tag_of(n) == "Mana" and list_field(n, "grants") for n in unit.iter_typed()):
+        every.append(MANA_RIDER)
     rows = table()["answers"]
     every += [half for name in every if (half := name + COUNTER_HALF) in rows]
     return tuple(dict.fromkeys(every))
@@ -245,6 +251,7 @@ def beside_learned(
 
 
 __all__ = [
+    "MANA_RIDER",
     "NO_CONDITION",
     "NO_QUANTITY",
     "NO_RATE",

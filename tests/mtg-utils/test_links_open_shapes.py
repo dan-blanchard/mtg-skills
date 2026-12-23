@@ -113,8 +113,6 @@ def test_a_row_by_place_opens_no_other_line(monkeypatch):
 @pytest.mark.parametrize(
     ("name", "sister", "family"),
     [
-        ("Scheming Silvertongue // Sign in Blood", "Sign in Blood", "draw"),
-        ("Scheming Silvertongue // Sign in Blood", "Sign in Blood", "life"),
         ("Coerced to Kill", "Control Magic", "taken"),
         ("Wild Slash", "Flaring Pain", "effect_events"),
     ],

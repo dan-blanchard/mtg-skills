@@ -22,16 +22,31 @@ in front, a card that turns only by dying (``back_face.unread_back``); a modal
 double-faced card (CR 712.3: each face is its own cast). A craft is read, on the counted
 chance of its material (``back_face.material_chance``). This module holds no number but
 0 and 1.
-"""
+
+A PREPARATION CARD (CR 723) has no back: its inset "prepare spell" is a copy its
+controller may cast while the permanent is prepared (CR 723.3a, 723.3c). A card that
+only enters prepared is read whole, the spell cast with it. One that a LINE prepares is
+read as two faces: the permanent as it is, and the spell on the turns that line prepares
+it (:func:`_prepared`; QUICK PASS, the row :data:`PREPARED`)."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from functools import cache
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import back_face as bf
+from mtg_utils._analysis.links import effect_events as ee
+from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.boost_impact import event_uses
+from mtg_utils._analysis.links.boosts import (
+    NO_ROW,
+    UNCOUNTED,
+    BoostLink,
+    _event_facts,
+)
+from mtg_utils._analysis.links.cast_turn import _cost_value
 from mtg_utils._analysis.links.creature_body import _back_tree, _front_tree
 from mtg_utils._analysis.links.deaths import turning_counted
 from mtg_utils._analysis.links.impact import (
@@ -42,9 +57,14 @@ from mtg_utils._analysis.links.impact import (
     Stays,
     _own_stay,
     arrival_class,
+    arrival_profiles,
     printed_value,
     stays_as,
 )
+from mtg_utils._analysis.links.life_impact import reading, uses
+from mtg_utils._analysis.links.opened import prepares, rare_prepare
+from mtg_utils._analysis.links.taps import _stated_condition
+from mtg_utils._card_ir.crosswalk.reads import says_not_prepared
 from mtg_utils._card_ir.trees import (
     phase_records_for,
     seed_records,
@@ -53,10 +73,18 @@ from mtg_utils._card_ir.trees import (
 )
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.crosswalk.core import ConceptTree
+    from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 Table = tuple[tuple[float, ...], ...]
 FRONT, BACK = "front", "back"
+
+#: What the parts of a face beside the front are called.
+TURNED_PART = "turned over"
+PREPARED_PART = "the prepared spell"
+#: The layout of a preparation card, and the quick pass's row of its spell.
+PREPARE = "prepare"
+PREPARED = "PS.1"
+#: ``boosts._event_facts``' row of a second card drawn in a turn.
 
 
 @dataclass(frozen=True)
@@ -68,6 +96,8 @@ class FaceRead:
     board: Board
     name: str
     back: bool
+    #: what the back's parts are called
+    part: str = TURNED_PART
 
 
 @dataclass(frozen=True)
@@ -183,6 +213,143 @@ def _boards(
     )
 
 
+@dataclass(frozen=True)
+class Prepared(Again):
+    """When the copy of a card's prepare spell is cast (CR 723.3c): the casts by turn,
+    counted before (``cast``), as shares of the games that reach the turn; past one
+    where a line prepares the card again."""
+
+    cast: tuple[tuple[int, float], ...] = ()
+
+    def first(self, mana_value: float) -> int:
+        return self.cast[0][0] if self.cast else self.first_cast.first(mana_value)
+
+    def turns(
+        self, mana_value: float, reaches: tuple[float, ...], cls: str = ""
+    ) -> tuple[tuple[int, float], ...]:
+        del (
+            mana_value,
+            reaches,
+            cls,
+        )  # counted already, by the permanent it is cast from
+        return self.cast
+
+
+def _counted_event(tree: ConceptTree, unit: AbilityUnit) -> BoostLink | None:
+    """The trigger of ``unit`` on an event ``event_rates.json`` counts, as the boost
+    family reads it (``boosts._event_facts``: its row), ``None`` for any other line."""
+    if unit.origin != "trigger":
+        return None
+    facts = _event_facts(tree, unit)
+    if facts["event_row"] in ("", NO_ROW, UNCOUNTED):
+        return None
+    return BoostLink(card=tree.name, rule="", verb="", **facts)
+
+
+def _at_each_event(
+    link: BoostLink, value: float, board: Board, stays: Stays
+) -> tuple[tuple[int, float], ...]:
+    """The counted events of ``link`` over the turns the card is out, as
+    ``(turn, events)`` per seen copy: on the turn it arrives the opponent's turn
+    alone (``boost_impact``'s rule)."""
+    out: dict[int, float] = {}
+    for arrived, weights in arrival_profiles(value, board, stays):
+        for turn, weight in weights:
+            own, after = event_uses(link, board, turn, stacks=True)
+            out[turn] = out.get(turn, 0) + weight * (
+                after + (own if turn > arrived else 0)
+            )
+    return tuple(sorted(out.items()))
+
+
+def _prepared(card: dict, board: Board) -> tuple[FaceRead, ...]:
+    """A preparation card a line of its own prepares: the permanent, and its spell on
+    the turns the line prepares it, once your lands pay for both; empty for one that
+    only enters prepared. A line under a condition prepares it once at most, at the
+    board's one condition value, but the card not being prepared is no condition
+    (``reads.says_not_prepared``); an event a file counts goes off at its counted
+    rate; a line past the second of a turn leaves the spell out. What waits for the
+    lands is one spell: no more casts on that turn than copies cast (CR 723.3a).
+    The cast with its own arrival is kept as it was."""
+    tree, spell = _front_tree(whole(card)), card["card_faces"][1]
+    if tree is None or _back_tree(card) is None:
+        return ()
+    lines = [
+        (i, node, unit.origin == "replacement")
+        for i, unit in enumerate(tree.units)
+        if (node := prepares(unit)) is not None
+    ]
+    if all(entering for _i, _node, entering in lines):
+        return ()
+    value, stays = printed_value(card), stays_as(card)
+    arrives = board.arrival.turns(value, board.reaches, arrival_class(stays))
+    # an arrival's share is of the games that reach its turn (``impact.Again``); the
+    # uses of a line are of every seen copy
+    seen = sum(share * board.reaches[turn] for turn, share in arrives)
+    both = board.arrival.first(value + _cost_value(str(spell.get("mana_cost") or "")))
+    front, back = _views(card)
+    if rare_prepare(card):
+        return (FaceRead(front, board, str(front["name"]), back=False),)
+    casts: dict[int, float] = {}
+    #: per seen copy, what the line's uses leave on the first turn the lands pay
+    waiting = 0.0
+    for index, node, entering in lines:
+        if entering:
+            for turn, share in arrives:
+                casts[turn] = casts.get(turn, 0) + share
+            continue
+        unit = tree.units[index]
+        plain: Any = ee.plain_use(tree, index)
+        designation = says_not_prepared(getattr(unit.node, "condition", None))
+        gated = not designation and _stated_condition(tree, node)
+        if gated or designation:
+            # the condition is applied here, once
+            plain = replace(
+                plain,
+                unpriced=tuple(w for w in plain.unpriced if w != "a condition"),
+            )
+        event = _counted_event(tree, unit)
+        used = (
+            uses(reading(plain, card, board), value, board, stays)
+            if event is None
+            else _at_each_event(event, value, board, stays)
+        )
+        held = 1.0
+        if gated:
+            total = sum(count for _turn, count in used)
+            held = board.conditional * (min(1, seen / total) if total else 0)
+        for turn, count in used:
+            at = max(turn, both)
+            if at < len(board.reaches) and board.reaches[turn]:
+                share = count * held / board.reaches[turn]
+                if at == both:
+                    waiting += share * board.reaches[at]
+                else:
+                    casts[at] = casts.get(at, 0) + share
+    if waiting:
+        casts[both] = casts.get(both, 0) + min(waiting, seen) / board.reaches[both]
+    held = qp.factor(qp.row(PREPARED))
+    told = tuple((t, n * held) for t, n in sorted(casts.items()) if n)
+    arrival = Prepared(
+        name=f"prepared: {board.arrival.name}",
+        rows=board.arrival.rows,
+        first_cast=board.arrival,
+        cost=value,
+        cast=told,
+    )
+    back = {**back, "keywords": []}
+    return (
+        FaceRead(front, board, str(front["name"]), back=False),
+        FaceRead(
+            back,
+            replace(board, arrival=arrival),
+            str(back["name"]),
+            back=True,
+            part=PREPARED_PART,
+        ),
+    )
+
+
 def reads(card: dict, board: Board) -> tuple[FaceRead, ...]:
     """The faces of ``card`` by the counted turning, front first; empty for a card the
     turning is not counted for, and on a board with no arrival table (on curve)."""
@@ -190,6 +357,8 @@ def reads(card: dict, board: Board) -> tuple[FaceRead, ...]:
         return ()
     if not (card.get("card_faces") or ())[1:] or card.get("layout") == "modal_dfc":
         return ()
+    if card.get("layout") == PREPARE:
+        return _prepared(card, board)
     how = bf.way(whole(card))
     if how is None or _front_tree(whole(card)) is None:
         return ()

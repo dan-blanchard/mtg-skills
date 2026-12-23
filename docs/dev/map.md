@@ -194,6 +194,8 @@ Shared machinery (each the ONE place):
 - A two-faced card's lines (slice `back-lines`): `links/faces.py` (`reads(card, board)`: each face a card of its own with its board, `TurnedOver`),
   `impact.Face` on the board (`Board.face`, read by `_still_out`, `once_after`, `leave_turns`), `back_face.way`, `deaths.turning_counted`; the registry
   reads by it in `families.rows_by_face`, `read_by_face`, `learned.learned_lines` and `impact.impact` (a face at a time); tests `tests/mtg-utils/test_links_faces.py`.
+- A prepare spell on the turns its card's line prepares it (row PS.1): `faces._prepared`, `faces.Prepared`; tests
+  `tests/mtg-utils/test_links_prepared_spells.py`.
 - Hard to block, slow to untap (batch B5b): facts `reads.own_evasions`, `own_untap_units`, `untaps_each_step`; readings
   `body_presence.evasion_share`, `_premium`, `_held_back` (rows B5b.1 to B5b.3); inputs `impact.evasion_input`
   (`data/evasion.json`); tests `tests/mtg-utils/test_links_evasion.py`.

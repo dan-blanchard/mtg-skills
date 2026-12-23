@@ -208,10 +208,9 @@ def test_a_no_value_link_beside_another_is_no_reason():
 @pytest.mark.parametrize(
     ("name", "unit", "card_class"),
     [
-        # upkeep: sacrifice unless you pay {E}. Its other line is OPEN since the
-        # read-through (2026-12-22): both {E} learned as left over, though this
-        # upkeep spends them; the card is partly read until that is fixed
-        ("Static Prison", 1, "partly"),
+        # upkeep: sacrifice unless you pay {E}; both {E} its other line gives are what
+        # this upkeep spends (``learned._to_stay``)
+        ("Static Prison", 1, "covered"),
         ("Mystic Remora", 1, "covered"),  # cumulative upkeep's age counter, 702.24a
         # fading's fade counter (702.32a); its return the exile's own (N23)
         ("Parallax Wave", 2, "covered"),

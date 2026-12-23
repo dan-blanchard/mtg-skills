@@ -24,6 +24,7 @@ from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.impact import Board, printed_value, stays_as
 from mtg_utils._analysis.links.life_impact import reading, uses
 from mtg_utils._analysis.links.ways import as_cast
+from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import iter_cost_leaves
 from mtg_utils._card_ir.trees import trees_for
 
@@ -117,10 +118,30 @@ def _events(
     return tuple(apart.values())
 
 
+def _open_price(unit: AbilityUnit) -> bool:
+    """Whether the ability asks energy as it resolves in an amount it does not print
+    ("you may pay any amount of {E}", "unless you pay energy equal to ...")."""
+    return not deaths.energy_asked(unit) and any(
+        tag_of(node) == "PayEnergy" for node in unit.iter_typed()
+    )
+
+
+def _to_stay(unit: AbilityUnit) -> bool:
+    """Whether the ability is a step's own price ("sacrifice it unless you pay {E}")."""
+    price = getattr(getattr(unit.node, "unless_pay", None), "cost", None)
+    return unit.origin == "trigger" and tag_of(price) == "PayEnergy"
+
+
 def _spent(card: dict, board: Board, tree: ConceptTree, unit: AbilityUnit) -> float:
     """The energy a seen copy's own uses of one ability pay: the counted curve's uses
-    where one reads it, else the ability's own uses; none where nothing pays it."""
+    where one reads it, else the ability's own uses; none where nothing pays it. An
+    ability that gives energy and asks an open amount of it as it resolves spends what
+    it gives (Aether Spike: the counter is worth what is paid; CR 107.14); an "unless
+    you pay {E}" is paid each time it asks (Static Prison)."""
     asked = deaths.energy_asked(unit)
+    if _open_price(unit) or _to_stay(unit):
+        each = asked or deaths.energy_given(unit)
+        return each * ei.unit_uses(card, tree.name, tree.units.index(unit), board)
     if not asked:
         return 0.0
     mana_value, stays = printed_value(card), stays_as(card)

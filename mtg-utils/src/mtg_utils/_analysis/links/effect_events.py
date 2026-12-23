@@ -599,6 +599,39 @@ def _modes(node: object) -> list[str]:
 _RULES_MODES = frozenset({"CanAttackWithDefender", "MayLookAtFaceDown"})
 
 
+#: A rule in quotes handed out ("gains 'this creature can't be blocked'"), and the modes
+#: of it that say how a creature may fight.
+HANDED_RULE = "GenericEffect/GrantStaticAbility"
+_FIGHT_MODES = frozenset(
+    {
+        "BlockRestriction",
+        "CantAttack",
+        "CantAttackOrBlock",
+        "CantBeBlocked",
+        "CantBeBlockedBy",
+        "CantBeBlockedByMoreThan",
+        "CantBlock",
+    }
+)
+
+
+def _handed_rule(node: object) -> str:
+    """What a rule handed out in quotes says, by its own mode: ``limits`` (how a
+    creature may fight), ``toughness`` (damage dealt by toughness), ``""`` for a
+    permission to cast and anything else."""
+    for static in iter_static_defs(node):
+        for mod in getattr(static, "modifications", None) or ():
+            if tag_of(mod) != "GrantStaticAbility":
+                continue
+            mode = getattr(mod.definition, "mode", None)
+            if str(getattr(mode, "key", mode)) in _FIGHT_MODES:
+                return "limits"
+            changes = getattr(mod.definition, "modifications", None) or ()
+            if any(tag_of(c) == "AssignDamageFromToughness" for c in changes):
+                return "toughness"
+    return ""
+
+
 def _variant(tree: ConceptTree, node: object, side: str) -> str:
     """Whom a handed-out static or trigger, a player counter or a blight binds."""
     tag = tag_of(node)
@@ -780,7 +813,9 @@ def _unit_links(
                 verb=name,
                 whole=whole,
                 misnamed=tag_of(node) == GENERIC and _misnamed(unit, node),
-                variant="yours"
+                variant=_handed_rule(node)
+                if name == HANDED_RULE
+                else "yours"
                 if _on_yours(unit, node)
                 and tag_of(node) == GENERIC
                 and set(_modes(node)) & _DRAWBACK_MODES

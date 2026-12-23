@@ -3237,7 +3237,7 @@ def link_rows(
 
 
 #: A figure of a back face, and the part it names.
-TURNED_PART = "turned over"
+TURNED_PART = fc.TURNED_PART
 
 
 def rows_by_face(
@@ -3289,7 +3289,7 @@ def read_by_face(
             if face.back and not fig.value:
                 continue
             same = not face.back and fig in whole
-            part = f"{TURNED_PART}: {fig.part}" if face.back else fig.part
+            part = f"{face.part}: {fig.part}" if face.back else fig.part
             status = fig.status if same or _info(fig) or not fig.value else QUICK
             out.append(replace(fig, part=part, status=status))
     return tuple(out)

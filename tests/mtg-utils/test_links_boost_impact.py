@@ -216,6 +216,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/animated.py",
         # the step of the counters a creature arrives with
         "_analysis/links/arriving_bodies.py",
+        # how often a prepared spell's second-of-an-event line goes off (row PS.1)
+        "_analysis/links/faces.py",
         "_analysis/links/families.py",
         # the chance of a kind reads its input file (batch B8)
         "_analysis/links/having.py",

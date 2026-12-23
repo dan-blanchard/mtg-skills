@@ -25,10 +25,9 @@ that name alone. The key is still phase's whole reading. Seven rows:
 | Crumb and Get It | the pump | all | the +2/+2 has no figure: LOW |
 | Epic Fight | the fight | all | a part "yours, if aimed at your own" that cannot happen: LOW (HIGH where the tuner counts your own deaths) |
 | Cityscape Leveler | unearth | all | its own exile read as a creature of yours lost (.61): LOW |
-| Scheming Silvertongue // Sign in Blood | the prepared spell | none | read at every cast, with no 2 life gained: HIGH |
 | Coerced to Kill | "you control enchanted creature" | none | the body gained is a 1/1 and read whole (4.10): HIGH |
 
-`Flaring Pain`, `Sign in Blood`, `Control Magic` and the other cards that hold the same abilities read as before.
+`Flaring Pain`, `Control Magic` and the other cards that hold the same abilities read as before.
 
 ### Merged (DATE)
 
@@ -39,12 +38,10 @@ that name alone. The key is still phase's whole reading. Seven rows:
 - LOW: the twelve Sieges read their front alone. A back that comes up in some games is worth more than nothing.
 - LOW: Coerced to Kill's opposing creature gone (5.78, right) goes out with the body gained: a row takes a family out whole.
 - HIGH: nothing this slice adds. Still high and not opened: 66 other two-faced cards whose back is no creature
-  (backlog), and on this slice's own code the prepared spells of the other creatures that become prepared by an event or
-  a condition (about fifteen beside Scheming Silvertongue: Emeritus of Conflict, Emeritus of Truce, Joined Researchers),
-  each read at every cast.
+  (backlog). The prepared spells read at every cast are read at their own line's uses since the slice "prepared
+  spells, energy paid as it resolves" (Scheming Silvertongue's row went with it).
 - A row holds on every way to cast its card (a kicker, a gift, a spree): the line is found by its place on the card as
   printed. A line opened by its SHAPE is asked again on the way, whose words may settle the shape.
-- NOTHING: Scheming Silvertongue's prepared spell; how often 2 life is gained in a turn is not counted.
 - Invasion of Kaldheim is no longer in the removal row: its damage was on the back. Invasion of Alara keeps its place there
   on its opened back alone: the count of removals a game leaves an opened line out (0 for it, for Invasion of New Phyrexia
   and for Grist, Voracious Larva), and the label "takes another permanent", which reads the card itself, still finds the three.

@@ -1074,6 +1074,8 @@
   "BlightEffect/yours": "BlightEffect/yours",
   "ChangeSpeed": "ChangeSpeed",
   "GenericEffect/AssignDamageFromToughness": "GenericEffect/AssignDamageFromToughness",
+  "GenericEffect/GrantStaticAbility/limits": "GenericEffect/AddStaticMode",
+  "GenericEffect/GrantStaticAbility/toughness": "GenericEffect/AssignDamageFromToughness",
   "Bounce/spell": "Bounce/spell",
   "CastFromZone": "CastFromZone"
  }

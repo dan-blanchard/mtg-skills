@@ -184,7 +184,7 @@ def test_the_table_names_each_kind_once_with_a_why():
 
 #: sha256 of data/effect_events.json (the review's T1: the table is pinned as the
 #: other inputs are; a change to a kind is a deliberate edit of this line)
-TABLE_SHA256 = "fa2710c4722c64f7f4191eb0f2cfbb3d568de658a0c86e72c812c21573f48c6e"
+TABLE_SHA256 = "265f76c4adc19a940cd5e7ea4449e578274693a40b481bdf97010d7f7b4a46b2"
 
 
 def test_the_table_is_pinned():
@@ -228,6 +228,8 @@ def test_nothing_reads_the_number():
     assert readers("effect_events") == [
         "_analysis/links/answers.py",
         "_analysis/links/effect_events_impact.py",
+        # faces.py: when a line prepares its card, no figure of this number
+        "_analysis/links/faces.py",
         "_analysis/links/families.py",
     ]
 

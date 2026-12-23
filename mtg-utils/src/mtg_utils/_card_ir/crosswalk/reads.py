@@ -12536,6 +12536,24 @@ def names_whose_turn_only(condition: object) -> bool:
     return tag_of(condition) in WHOSE_TURN
 
 
+def says_not_prepared(condition: object) -> bool:
+    """Whether a condition asks only that the card itself not be prepared (phase's
+    ``Not`` of a ``SourceMatchesFilter`` for the ``Prepared`` property): "if this
+    creature isn't prepared, it becomes prepared". A prepared permanent cannot
+    become prepared again (CR 723.3a) and loses the designation as its spell's copy
+    is cast (CR 723.3c): the card's own designation, no condition of the game."""
+    inner = getattr(condition, "condition", None)
+    if tag_of(condition) != "Not" or tag_of(inner) != "SourceMatchesFilter":
+        return False
+    wanted = getattr(inner, "filter", None)
+    props = list_field(wanted, "properties")
+    return (
+        getattr(wanted, "controller", None) is None
+        and not list_field(wanted, "type_filters")
+        and [tag_of(p) for p in props] == ["Prepared"]
+    )
+
+
 def met_by_its_printed_type(tree: ConceptTree, condition: object) -> bool:
     """Whether a condition on the card itself asks only for types its printed
     type line has (phase's ``SourceMatchesFilter`` of a ``Typed`` filter with

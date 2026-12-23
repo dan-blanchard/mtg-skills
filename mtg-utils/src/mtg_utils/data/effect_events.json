@@ -295,6 +295,7 @@
     "GenericEffect/GrantStaticAbility": {"by": ["cost:ModifyCost"], "said": "a rule or a cost change handed out"},
     "MadnessCast": {"by": ["cost:Madness"], "said": "its madness cast"},
     "Mana": {"by": ["mana"], "said": "mana made"},
+    "Mana/grants": {"by": ["mana:grants"], "said": "what its mana gives the spell it pays for"},
     "Manifest": {"by": ["made body"], "said": "a face-down creature made"},
     "ManifestDread": {"by": ["made body"], "said": "a face-down creature made"},
     "Mill": {"by": ["mill"], "said": "a mill"},

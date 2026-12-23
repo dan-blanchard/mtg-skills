@@ -14,10 +14,15 @@ from typing import NamedTuple
 
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import back_face
+from mtg_utils._analysis.links.boosts import _SECOND
 from mtg_utils._analysis.links.card_kinds import subtype_counted
 from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, tag_of
-from mtg_utils._card_ir.crosswalk.reads import list_field
+from mtg_utils._card_ir.crosswalk.reads import (
+    list_field,
+    trigger_constraint_n,
+    trigger_constraint_tag,
+)
 from mtg_utils._card_ir.paid_costs import HIDDEN, split_id
 from mtg_utils._card_ir.reworded_clauses import FIELDS, open_rows, reading
 from mtg_utils._card_ir.trees import phase_records_for, trees_for
@@ -50,6 +55,9 @@ DIES_THIS_TURN = "only if the chosen creature dies this turn: its share is uncou
 COUNTED_BASE = "a base size set to a counted number: no link reads it"
 #: "At the beginning of your first main phase, ~ becomes a copy of ..." (CR 707.2).
 COPY_EACH_TURN = "a body becomes a copy each turn: what it gains is unread"
+#: "Whenever you cast your third spell each turn, this creature becomes prepared":
+#: an event past the second of a turn, so the spell it prepares has no figure.
+RARE_NTH = "prepared past the second of an event a turn: no file counts it"
 
 #: Every family's figure stands: the line is right as far as it is read (a floor), and
 #: only what the word names is missing.
@@ -156,6 +164,38 @@ def _uncounted_back(card: dict) -> str:
     return ""
 
 
+def prepares(unit: AbilityUnit) -> object | None:
+    """The instruction of ``unit`` that prepares the card itself, else ``None``."""
+    return next(
+        (
+            c.node
+            for c in unit.effects
+            if tag_of(c.node) == "BecomePrepared"
+            and tag_of(getattr(c.node, "target", None)) == "SelfRef"
+        ),
+        None,
+    )
+
+
+def rare_prepare(card: dict) -> str:
+    """The prepare spell's face of a card that a trigger past the second of an event
+    a turn prepares (your third spell), else ``""``: how often is counted nowhere,
+    and one cast a copy is many times too many."""
+    faces = card.get("card_faces") or ()
+    if card.get("layout") != "prepare" or len(faces) < 2:
+        return ""
+    for tree in trees_for(card):
+        for unit in tree.units:
+            if unit.origin != "trigger" or prepares(unit) is None:
+                continue
+            limit = trigger_constraint_tag(unit.node) or ""
+            if limit.startswith("Nth") and (
+                (trigger_constraint_n(unit.node) or 0) > _SECOND
+            ):
+                return str(faces[1].get("name") or "")
+    return ""
+
+
 #: What a unit's ``origin`` calls each list of a face record.
 _ORIGINS = dict(
     zip(FIELDS, ("ability", "trigger", "static", "replacement"), strict=True)
@@ -198,6 +238,7 @@ def _as_printed(card: dict) -> dict[tuple[str, str, int], Opened]:
     their place in phase's list."""
     out: dict[tuple[str, str, int], Opened] = {}
     rowed, behind = _by_row(card), _uncounted_back(card)
+    rare = rare_prepare(card)
     for tree in trees_for(card):
         for unit in tree.units:
             place = (tree.name, unit.origin, unit.index)
@@ -208,6 +249,8 @@ def _as_printed(card: dict) -> dict[tuple[str, str, int], Opened]:
                 got = None  # another line stands at the place: no number is taken out
             if got is None and behind and tree.name == behind:
                 got = Opened(NO_TURNING)
+            if got is None and rare and tree.name == rare:
+                got = Opened(RARE_NTH)
             if got is not None:
                 out[place] = got
     return out

@@ -154,16 +154,6 @@
    "word": "a payment of life it may not have"
   },
   {
-   "card": "Aether Spike",
-   "field": "abilities",
-   "said": "Choose target spell. You get {E}{E} , then you may pay any amount of {E}. Counter that spell unless its controller pays {1} for each {E} paid this way.",
-   "read": "e9cc2109d46e49b652437302099c8ddd54f71e7ac9b0c3446859374a9ed2971c",
-   "word": "energy a card spends on itself by choice is all left over; energy a card's own resolution pays is counted as left over",
-   "stands": [
-    "countering"
-   ]
-  },
-  {
    "card": "Atris, Oracle of Half-Truths",
    "field": "triggers",
    "said": "When ~ enters, target opponent looks at the top three cards of your library and separates them into a face-down pile and a face-up pile. Put one pile into your hand and the other into your graveyard.",
@@ -228,16 +218,6 @@
    "word": "a use that needs a narrowed target counted without it",
    "stands": [
     "boost"
-   ]
-  },
-  {
-   "card": "Delighted Halfling",
-   "field": "abilities",
-   "said": "{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered.",
-   "read": "be6a3663f4ecdacde75dadedc59e4485d0856a181db364d6622e509775e493f5",
-   "word": "a rider on the mana's spell is unread",
-   "stands": [
-    "*"
    ]
   },
   {
@@ -324,16 +304,6 @@
    ]
   },
   {
-   "card": "Full Steam Ahead",
-   "field": "abilities",
-   "said": "Until end of turn, each creature you control gets +2/+2 and gains trample and \"~ can't be blocked by more than one creature.\"",
-   "read": "30300ee989e823b4598276cc257da17689838e8b6008b009d8c6ede35c77624d",
-   "word": "a learned line under the wrong name; granted static misnamed as a cast permission",
-   "stands": [
-    "*"
-   ]
-  },
-  {
    "card": "Goldnight Castigator",
    "field": "replacements",
    "said": "If a source would deal damage to ~, it deals double that damage to ~ instead.",
@@ -356,16 +326,6 @@
    "said": "When ~ enters, it explores X times.",
    "read": "809d43c9ff0ce80c75826e28c5d096dd7edea3ea973a59d3ee1d81fddac82671",
    "word": "X explores read as one explore",
-   "stands": [
-    "*"
-   ]
-  },
-  {
-   "card": "Lluwen, Exchange Student // Pest Friend",
-   "field": "abilities",
-   "said": "Exile a creature card from your graveyard: ~ becomes prepared. Activate only as a sorcery.",
-   "read": "49248131f4e98be98a97b048bcc504409b3b3a654df4a65d1b56230d22707b23",
-   "word": "prepared again: the carrier counts one cast",
    "stands": [
     "*"
    ]
@@ -529,16 +489,6 @@
    "word": "a counted size read as a kill of any size: a count per copy seen is wanted",
    "stands": [
     "*"
-   ]
-  },
-  {
-   "card": "Static Prison",
-   "field": "triggers",
-   "said": "When ~ enters, exile target nonland permanent an opponent controls until ~ leaves the battlefield. You get {E}{E} .",
-   "read": "224e743dfe71c3312e81167c30388bec2e0489e1b98f613c89e95fcc3cd5e7ea",
-   "word": "upkeep energy learned as left over",
-   "stands": [
-    "leave"
    ]
   },
   {
@@ -711,14 +661,6 @@
    "stands": [
     "*"
    ]
-  },
-  {
-   "card": "Scheming Silvertongue // Sign in Blood",
-   "field": "abilities",
-   "said": "Target player draws two cards and loses 2 life.",
-   "read": "d66c33d0d81b37aadc848712f727c9839fea44751b18ece0e276e42abb675c19",
-   "word": "the prepared spell read as cast with its card",
-   "only": "Scheming Silvertongue"
   },
   {
    "card": "Coerced to Kill",

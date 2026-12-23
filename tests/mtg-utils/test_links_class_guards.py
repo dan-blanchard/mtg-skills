@@ -213,6 +213,8 @@ _READ_WITHOUT_A_LINK = frozenset(
         "BB.5",
         "BB.6",
         "BB.7",
+        # a prepared spell (``faces``): the spell's own links on their own turns
+        "PS.1",
         # what a permanent becomes (``animated``): the body presence reads no link
         # bodies: a permanent made a creature, a Vehicle woken another way, a crafted
         # back, another size on your turn (read by the kind of body, no condition)

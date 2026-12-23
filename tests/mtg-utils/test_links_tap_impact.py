@@ -287,6 +287,8 @@ def test_nothing_reads_the_number():
     assert readers("taps") == [
         # the generic event links read the same two record reads
         "_analysis/links/effect_events.py",
+        # faces.py: when a line prepares its card, no figure of this number
+        "_analysis/links/faces.py",
         "_analysis/links/families.py",
         # an Aura that keeps its creature tapped is a lock (batch B3)
         "_analysis/links/lock_impact.py",

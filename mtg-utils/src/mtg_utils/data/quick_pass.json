@@ -3010,6 +3010,23 @@
    "why": "\"each player draws a card\", \"that player draws a card\" on every player's step or land (Scrawling Crawler, Horn of Greed): the opponents draw what you draw, a part of its own, never netted. HIGH: a trigger that only an attacker of another opponent sets off (Breena); LOW: a spell cast when your hand is the emptier",
    "decision": "74, 75, 77",
    "example": "Scrawling Crawler"
+  },
+  {
+   "id": "PS.1",
+   "word": "faces.PREPARED",
+   "family": "presence",
+   "formula": "prepared",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the preparing line's own uses by turn, a line under a condition once at most at the board's one condition value"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a prepare spell a line of its card prepares (CR 723.3a, 723.3c; Scathing Shadelock, Kirol, History Buff, Lluwen, Exchange Student): its copy is cast each time the line prepares the card, from the turn your lands pay for the permanent and the spell together, one spell waiting for that turn (CR 723.3a); the card not being prepared is no condition (CR 723.3c); an event a file counts goes off at its counted rate, a line past the second of a turn gives the spell no figure. HIGH: its mana is not charged and it is cast every time; a line that waits for an event no file rates is read once a seen copy, as before (Dirgur Focusmage, Kirol, History Buff); the creature must live until the spell is cast. LOW for a line under a condition that holds turn after turn (one cast counted), and in time: a line that fires at a later upkeep needs the spell's mana alone",
+   "decision": "decisions 74, 75, 79, 83, 88 and 220; the plan of 2026-12-23 (read-tenth-G)",
+   "example": "Scathing Shadelock // Venomous Words",
+   "mark": "quick pass PS.1: a prepare spell on the turns its card's line prepares it"
   }
  ]
 }

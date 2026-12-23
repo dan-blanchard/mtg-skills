@@ -8382,3 +8382,18 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
 - **Untested in `opened.py` (same amendment):** `only` on Epic Fight. `only` holds one name a reading.
 - **A taken creature an Aura makes small (same amendment):** Coerced to Kill's family `taken` is out whole; the half
   "theirs: the body gone" (5.78) was right. A row takes out a family, never one part of it.
+### After slice read-tenth-G (2026-12-23)
+
+- **What a line's mana gives the spell it pays for** (`answers.MANA_RIDER`, 18 cards; the meter loses about 1.3% of the
+  played pool's weight by it, most of it Cavern of Souls): silent, no family answers. A reading for "can't be
+  countered" would take `uncounterable_impact`'s countered share over the casts the mana pays for: the count of those
+  casts is missing.
+- **Still opened, one card each, all under .003% of limited's play**: Goldnight Castigator (its own doubled damage needs
+  a learned kind of its own: the owner's), Unexpected Request (the unattach ends its own attach), Ob Nixilis
+  Reignited (the emblem's holder: `LifeLink.whose`), Rubble Rouser (a mana ability's "when you do" at its mana's
+  uses), Diligent Zookeeper ("for each of its creature types": no count is held), Runescale Stormbrood ("or a Dragon
+  spell": a `misread_abilities` row said "noncreature or Dragon spell").
+- **An option chosen as the card enters** (`ChosenLabelIs`: Windcrag Siege and 17 more) is no `option` on its links; its
+  figure is right (each option at its full number, decisions 122 and 125). Mark it when `option_readouts` is read.
+- **An activation that asks X energy** (Chthonian Nightmare): what it spends is unread, its energy counted left over.
+
