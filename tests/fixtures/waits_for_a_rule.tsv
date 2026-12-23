@@ -29,9 +29,6 @@ E4	Monstrous War-Leech	test_links_p3_effects.py::test_a_size_the_graveyard_gives
 E4	Urborg Lhurgoyf	test_links_packet_cards_1.py::test_a_kicked_mill_is_no_that_many
 E5	Ares, God of War	test_links_packet_effects_4.py::test_what_a_line_nobody_answered_for_reads[Ares, God of War-draw-yours-0.5-0.615]
 E5	Flourishing Bloom-Kin	test_links_road_parser.py::test_the_figures_of_mended_clauses[Flourishing Bloom-Kin-card draw-yours-0.6-1.0]
-E6	Mage's Attendant	test_links_body_rows.py::test_mages_attendant_keeps_its_token_count[brawl-0.654]
-E6	Mage's Attendant	test_links_body_rows.py::test_mages_attendant_keeps_its_token_count[commander-0.6852]
-E6	Mage's Attendant	test_links_body_rows.py::test_mages_attendant_keeps_its_token_count[limited-0.8372]
 E6	Mage's Attendant	test_links_p3_bodies.py::test_a_tokens_own_counter_is_in_the_tree
 E6	Ochre Jelly	test_crosswalk.py::test_had_counter_threshold_copy_counters
 E6	Ral and the Implicit Maze	test_links_p3_bodies.py::test_a_named_tokens_own_trigger_is_in_the_tree
