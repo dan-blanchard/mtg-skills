@@ -465,7 +465,7 @@ Each card was read by its words against phase's own record; the rows and the cor
 | Will of the Temur, Dino DNA, Kaya, Leonardo da Vinci, Sauron | "with flying" as a keyword, no longer the subtypes `With` and `Flying` | `dropped_keywords`' subtype reading |
 | Zabaz, Disturbing Conversion, Genku, Tenuous Truce, Savior of Ollenbock, Sinister Gnarlbark, Reiterating Bolt, Izzet Generatorium, Rosheen | the parked clause typed | their canaries |
 
-Read worse than at v0.133.0 (not drafted): Dark Salvation's token clause, the conditions of Managorger Phoenix and of Thoughtsteal Sprites ("during an opponent's turn"), Welcome the Darkness ("your life total becomes X" as 0), Osteomancer Adept's "by foraging", Niv-Mizzet, Guildpact and Officious Interrogation ("where X is" around a verb), Blighted Nightmare (its whole ability parked).
+Read worse than at v0.133.0 (not drafted): Managorger Phoenix ("five or more flame counters on it" dropped from its return), Osteomancer Adept ("by foraging" dropped), Niv-Mizzet, Guildpact and Officious Interrogation (a "where X is" residue where the verb stood), Blighted Nightmare (its whole ability parked). Still wrong, now on a typed node: Thoughtsteal Sprites ("during an opponent's turn" dropped from the trigger), Welcome the Darkness ("your life total becomes X" as 0), Dark Salvation (its token clause dropped, as before).
 
 ## Fixed at v0.133.0 (pin bump of 2026-11-25)
 
