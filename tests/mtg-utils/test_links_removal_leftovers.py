@@ -28,8 +28,9 @@ def _near(value: float, hand: float) -> bool:
     [
         # a Saga's exile it returns two chapters later: two turns of the creature's stay
         ("The Princess Takes Flight", (0.433, 0.344)),
-        # the overload alone at seven mana, as Evacuation there
-        ("Cyclonic Rift", (1.383, 0.984)),
+        # the overload alone at seven mana, as Evacuation there (1.383, 0.984), and a
+        # return to hand: the share of the turns away (.56, .54) of it
+        ("Cyclonic Rift", (0.773, 0.528)),
         # the back's sweep from the turn it turns, not from the cast
         ("Voldaren Pariah // Abolisher of Bloodlines", (0.165, 0.105)),
     ],
@@ -142,9 +143,11 @@ def test_a_card_put_there_this_turn_is_unsized(name):
 @pytest.mark.parametrize(
     ("name", "limited"),
     [
-        # both faces' kills added: front .611, back .258 on the turns it is up
-        ("The Legend of Yangchen // Avatar Yangchen", 0.868),
-        ("Renet, Temporal Apprentice", 0.409),
+        # both faces' kills added: front .611, back .258 on the turns it is up, the
+        # back's airbend at its own share away (.44): .115
+        ("The Legend of Yangchen // Avatar Yangchen", 0.726),
+        # a return to hand: the share away (.53) of .409
+        ("Renet, Temporal Apprentice", 0.218),
     ],
 )
 def test_more_creatures_removed_by_hand(name, limited):
@@ -176,7 +179,9 @@ def test_a_sweep_of_nonland_permanents_counts_brawls_artifacts():
 
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
-    [("Banisher Priest", 0.766, 0.598), ("Evacuation", 1.897, 0.887)],
+    # an exile until its host leaves at the host's share (.69, .73 of 0.766, 0.598); a
+    # return of all creatures at the share away (.54, .53 of 1.897, 0.887)
+    [("Banisher Priest", 0.5295, 0.4367), ("Evacuation", 1.0273, 0.4657)],
 )
 # invariant: the plain kinds hold on the base
 def test_the_plain_sisters_do_not_move(name, limited, brawl):
