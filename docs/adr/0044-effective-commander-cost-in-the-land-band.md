@@ -10,7 +10,7 @@ them structurally (a `ModifyCost{Reduce}` static over `SelfRef` with a typed
 cost reductions because they are not the build-around `cost_reduction` lane.
 
 **Decision.** The Burgess term becomes the **effective commander cost** (see
-`deck-forge/CONTEXT.md`): the earliest turn T at which printed mana value minus the
+`deck-forge/GLOSSARY.md`): the earliest turn T at which printed mana value minus the
 floored expected value of the commander's own cost-reduction operand, never below the
 colored pips, is at most T. The expectation is closed-form — hypergeometric draws over
 7 + (T−1) cards on the play, no mulligan, one land per turn, matching cards cast

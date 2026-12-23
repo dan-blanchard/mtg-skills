@@ -479,7 +479,7 @@ def test_wants_cloning_opens_for_recurring_value_legendary():
     assert "wants_cloning" not in _keys_real("Isamaru, Hound of Konda")  # vanilla
     # Lane-level emission regardless of include_membership is RATIFIED behavior
     # (2026-07-25): LOW emissions never read as payoffs downstream, so the old
-    # commander-only gating stays retired. See deck-forge/CONTEXT.md "Signal".
+    # commander-only gating stays retired. See deck-forge/GLOSSARY.md "Signal".
 
 
 def test_clone_engine_fires_for_legendary_with_intervening_card_type():

@@ -30,4 +30,4 @@ Iron Rule (ADR-0009) does not require — or benefit from — agent involvement.
 **What this stops re-suggesting.** Don't add an "agent imports the deck" path because
 parsing "feels like reasoning" — it isn't; it's `parse_deck`. The hub running
 `parse_deck` / `mark_owned` / `find_commanders` is squarely inside the ADR-0016 boundary,
-not a violation of it. See the **Import** glossary term in `deck-forge/CONTEXT.md`.
+not a violation of it. See the **Import** glossary term in `deck-forge/GLOSSARY.md`.

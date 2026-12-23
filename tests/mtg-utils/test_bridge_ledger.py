@@ -185,7 +185,7 @@ def test_bridge_signals_emits_the_row_for_every_pin():
 
 
 # ── Preventive invariants: kind ↔ evidence, gap purity, clause-keyed gaps ────────
-# (mtg-utils/CONTEXT.md "Dropped clause" / "Gap predicate" / "Ledgered bridge").
+# (mtg-utils/GLOSSARY.md "Dropped clause" / "Gap predicate" / "Ledgered bridge").
 # Each reads the pins' real trees; each was added after a review caught a row
 # filed under the wrong kind, a gap re-walking the tree, and a gap keyed on a
 # residue CLASS rather than the residue carrying the row's own clause.
@@ -391,7 +391,7 @@ _STRUCTURE_MATCHED_ROWS = {
 @pytest.mark.parametrize("bridge", list(BRIDGES.values()), ids=list(BRIDGES))
 def test_kind_matches_the_pins_evidence(bridge):
     """A row's ``kind`` is a claim about what phase left for its clause, checked
-    against every pin (CONTEXT.md "Dropped clause", BRIDGE_KINDS):
+    against every pin (GLOSSARY.md "Dropped clause", BRIDGE_KINDS):
 
     * ``missing_face`` — the pin's tree is text-only (phase emitted no record);
       no other kind's pin is.
@@ -478,7 +478,7 @@ def test_structure_matched_entries_are_live(bridge_id):
         )
 
 
-# CONTEXT.md "Gap predicate": a gate composes the ConceptTree presence reads
+# GLOSSARY.md "Gap predicate": a gate composes the ConceptTree presence reads
 # (``has_typed`` / ``has_concept`` / ``has_static_mode`` / ``has_trigger`` /
 # ``has_residue`` / ``is_text_only`` over ``iter_typed``; ``residues``,
 # ``effect_residues``, ``hollow_statics``; ``iter_concepts`` / ``effect_concepts`` / ``has_effect`` /
@@ -551,7 +551,7 @@ def test_gap_composes_presence_reads(gap):
     assert not walks, (
         f"{gap} re-walks the tree ({sorted(walks)}) — compose the ConceptTree "
         f"presence reads instead, adding one if the context isn't exposed "
-        f"(CONTEXT.md 'Gap predicate')"
+        f"(GLOSSARY.md 'Gap predicate')"
     )
 
 
@@ -570,7 +570,7 @@ def test_match_composes_presence_reads(match):
     walks = _ledger_hits(match, _raw_walk)
     assert not walks, (
         f"{match} re-walks the tree ({sorted(walks)}) — compose the presence reads "
-        f"or a shared crosswalk walk instead (CONTEXT.md 'Gap predicate')"
+        f"or a shared crosswalk walk instead (GLOSSARY.md 'Gap predicate')"
     )
 
 
@@ -589,7 +589,7 @@ _RESIDUE_KEYED = [
 )
 def test_residue_keyed_gap_retires_on_its_own_clause(bridge, pin):
     """A gap that reads residue text keys on the residue carrying ITS clause
-    (CONTEXT.md "Gap predicate"): once phase fixes that clause the gap must go
+    (GLOSSARY.md "Gap predicate"): once phase fixes that clause the gap must go
     False — even with an unrelated line of the same residue class still parked —
     so the convergence check reads RETIRE-READY, never pattern rot."""
     tree = _tree(pin)

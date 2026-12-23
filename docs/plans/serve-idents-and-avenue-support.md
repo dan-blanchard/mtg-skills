@@ -39,7 +39,7 @@ three kinds, each a different job:
 - **The regex is archetype adjacency, not the key.** `cost_reduction`'s serve is
   `\bstorm\b`; `has_dash`'s is `equip {`; `nonhuman_attackers`' is "gains flying".
   These are SubAvenues in a main spec's clothing. They move to `extras` (a
-  `SubAvenue` is the sanctioned home for prose adjacency, CONTEXT.md) or get a
+  `SubAvenue` is the sanctioned home for prose adjacency, GLOSSARY.md) or get a
   real lane; a regex serve on the main spec is the wrong shape either way.
 - **The lane is right and the regex was the noise.** `cheat_into_play` (done:
   credited reanimation, missed "creature or planeswalker card"), `graveyard_matters`

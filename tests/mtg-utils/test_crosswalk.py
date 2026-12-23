@@ -3811,7 +3811,7 @@ def test_lifeloss_makers_scriv_token_attach_opponent_bleed_excluded():
     303.4c/702.5a) — but phase's own parse flattens the quoted clause onto
     Scriv's OWN trigger as a target-less ``LoseLife`` SequentialSibling of
     the Token-creation effect (the SequentialSibling raw-bleed family,
-    mtg-utils/CONTEXT.md). The ordinary self-loss default would
+    mtg-utils/GLOSSARY.md). The ordinary self-loss default would
     misattribute this to Scriv's controller; ``_token_attach_opponent_
     bleed_ids`` distrusts this exact shape (Token + target-less-LoseLife-
     sibling + ``attach_to.controller == "Opponent"``, corpus-verified
@@ -9989,7 +9989,7 @@ def test_cheat_into_play_bridge_player_prefix(name, subjects):
     ],
 )
 def test_cheat_into_play_bridge_dropped_clause(name, subjects):
-    """``cheat_dropped_clause_zero_residue`` (bridge_ledger.py): CONTEXT.md's
+    """``cheat_dropped_clause_zero_residue`` (bridge_ledger.py): GLOSSARY.md's
     third residue class — the tree HAS nodes, just degraded (an emptied
     filter/count, a swallowed condition with zero residue, or the reveal/
     put mechanism itself never becoming a node). CR 601.2/400.7."""

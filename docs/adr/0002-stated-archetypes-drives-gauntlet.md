@@ -21,7 +21,7 @@ unknown shape contributes nothing instead of pretending to score.
 `cube.gauntlet_archetypes` was hard-deleted (no migration) on user
 direction: the field had no real consumers yet. Bundled per-format files
 are kept as fallbacks for stock cubes that haven't filled in
-`stated_archetypes`. See `cube-wizard/CONTEXT.md` for the resulting
+`stated_archetypes`. See `cube-wizard/GLOSSARY.md` for the resulting
 language ("theme preset" vs "stated archetype" vs "gauntlet archetype"
 vs "shape").
 

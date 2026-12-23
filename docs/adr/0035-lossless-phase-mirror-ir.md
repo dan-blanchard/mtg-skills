@@ -160,7 +160,7 @@ written by `overlay_corrections` arms under the same substrate-purity guard (the
 mirror node is kept by identity; the value is a node of the same tree or a tag).
 The shared reads take the unit so the correction is not opt-in site by site; a
 node that does carry a `ConceptNode` keeps using re-decoration. Each arm has a
-`retirement_canary`. See `mtg-utils/CONTEXT.md` "Field correction".
+`retirement_canary`. See `mtg-utils/GLOSSARY.md` "Field correction".
 
 ## Consequences
 

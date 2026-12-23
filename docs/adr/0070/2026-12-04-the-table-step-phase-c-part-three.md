@@ -352,7 +352,7 @@ Hellkite: "Riot (This creature enters with your choice of a +1/+1 counter or has
 only if this creature has a +1/+1 counter on it." CR 702.136a: "Riot is a static ability.
 "Riot" means "You may have this permanent enter with an additional +1/+1 counter on it. If you
 don't, it gains haste."" By the ruling on a mode chosen as the card enters (a free choice,
-`CONTEXT.md`: "The number reads the outcome that is best for the thing it counts") the
+`GLOSSARY.md`: "The number reads the outcome that is best for the thing it counts") the
 restriction is met by that choice. The record holds such a part met (`terms.met_as_it_enters`:
 a `QuantityComparison` of `CountersOn` the card, reached by the counters of that kind its own
 entering replacement places at its controller's option, `supplies.entering_counters` with

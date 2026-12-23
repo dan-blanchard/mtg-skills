@@ -11,7 +11,7 @@ digital-only card (EDHREC has no Arena population) auto-read as barely-played.
 
 **Decision.** Card value in the tuner becomes granter-aware, in five parts:
 
-1. **Grant-covered roles** (see `deck-forge/CONTEXT.md`): Slot bands stay literal card
+1. **Grant-covered roles** (see `deck-forge/GLOSSARY.md`): Slot bands stay literal card
    counts — a mass grant never moves the number. Coverage is surfaced alongside the
    count and *downgrades* the role's shortfall to advisory; it never suppresses it.
    Capacity-counting (fractional per-body credit) was rejected as an unfalsifiable

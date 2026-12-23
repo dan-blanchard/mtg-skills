@@ -34,7 +34,7 @@ so; the order of work is at the end.
   refactor that reproduces today's numbers exactly on every Commander-legal card; step 2
   applies the rulings as changes to one table from the terms' kinds to values. The remaining
   read slices on conditions, choices and outcomes fold into it. The vocabulary is in
-  `mtg-utils/CONTEXT.md`, "Derived links and per-card numbers".
+  `mtg-utils/GLOSSARY.md`, "Derived links and per-card numbers".
 
 **What the table will say (rulings on values).**
 

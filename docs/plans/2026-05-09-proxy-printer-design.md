@@ -73,10 +73,10 @@ tests/proxy-printer/
   test_cli.py
 
 CLAUDE.md                 # add proxy-printer to Architecture + Commands
-CONTEXT-MAP.md            # one-bullet entry for proxy-printer
+GLOSSARY-MAP.md            # one-bullet entry for proxy-printer
 ```
 
-`CONTEXT.md` for the new skill is deliberately omitted — the existing
+`GLOSSARY.md` for the new skill is deliberately omitted — the existing
 CONTEXT-MAP convention is "add lazily when an architecture conversation
 surfaces a term that the skill's prose doesn't already pin down."
 proxy-printer's vocabulary is small.

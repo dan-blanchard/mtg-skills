@@ -32,7 +32,7 @@ EDHREC — ADR-0009's actual line):
    findable *because it is good*, deterministically). Add-side only in v1: cut
    selection keeps today's readouts (no cut-quality measurement harness exists).
    The Efficiency gloss's "no card-quality model" line is superseded; the term
-   "Efficiency" stays with the curve panel (CONTEXT.md defines both).
+   "Efficiency" stays with the curve panel (GLOSSARY.md defines both).
 
 2. **Pair reads** — a central curated ledger (`pair_reads.py`, the bridge-ledger
    discipline: pins, hygiene test, CR-grounded rationale per row) of candidate

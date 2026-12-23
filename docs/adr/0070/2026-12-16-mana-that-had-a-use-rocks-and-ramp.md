@@ -22,7 +22,7 @@ MORE DECISIONS" (2026-12-16):
   available; rocks and ramp are then scaled by it; carried to Brawl and Commander,
   marked."
 
-The glossary (`deck-forge/CONTEXT.md`): "Mana that had a use: the mana family's unit:
+The glossary (`deck-forge/GLOSSARY.md`): "Mana that had a use: the mana family's unit:
 mana a player would have spent."
 
 ### The measurement, and its re-derivation

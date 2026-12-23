@@ -32,7 +32,7 @@ own player reads as written, another player's decision on every share. It rests 
   triggered ability resolves."; Slow Motion, "You choose whether to pay or not on resolution.
   If not, then you sacrifice the creature."; Excise, "The creature's controller gets the option
   to pay when this spell resolves."
-- the glossary's "Free choice" (`mtg-utils/CONTEXT.md`): "a mode, a mode chosen as the card
+- the glossary's "Free choice" (`mtg-utils/GLOSSARY.md`): "a mode, a mode chosen as the card
   enters, declining an option. The number reads the outcome that is best for the thing it
   counts." (item 4).
 

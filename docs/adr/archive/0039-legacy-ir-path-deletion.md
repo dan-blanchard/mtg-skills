@@ -69,7 +69,7 @@ rejected:
 3. **Bridge, delete, then grammar-sprint.** Stragglers and dropped clauses
    that the grammar cannot express yet get **ledgered bridges** — gap-gated,
    corpus-bounded, self-retiring text reads, each tied to a named grammar
-   TODO or upstream report (see `mtg-utils/CONTEXT.md` for the term). The
+   TODO or upstream report (see `mtg-utils/GLOSSARY.md` for the term). The
    deletion proceeds on schedule serving every card legacy served. A
    post-deletion **grammar sprint** then lands verbs cheaply — the double
    ceremony dies with the old builder — and each landing verb auto-retires

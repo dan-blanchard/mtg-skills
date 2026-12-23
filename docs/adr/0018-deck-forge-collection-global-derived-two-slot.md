@@ -41,6 +41,6 @@ partitions paper vs. Arena, so the slot auto-picks with zero extra choice at rea
 same active-slot derivation. Discovery ranking is intent-driven (**Support depth** /
 **Novelty**), never EDHREC popularity — an application of ADR-0009, not a new decision.
 See the **Collection**, **Owned**, **Commander discovery**, **Support depth**, and
-**Novelty** glossary terms in `deck-forge/CONTEXT.md`.
+**Novelty** glossary terms in `deck-forge/GLOSSARY.md`.
 
 *Amended; original decision revised in place.*

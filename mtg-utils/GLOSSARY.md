@@ -1,7 +1,7 @@
 # mtg-utils Context
 
 The bounded context for the shared `mtg_utils` package. Created lazily (per
-CONTEXT-MAP.md) when the ADR-0038 architecture conversation surfaced Card IR
+GLOSSARY-MAP.md) when the ADR-0038 architecture conversation surfaced Card IR
 terms no prose pinned down; other term clusters join as conversations resolve
 them.
 

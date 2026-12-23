@@ -12,7 +12,7 @@ produces a **2HG Cheat Sheet**: a short, two-column page they read on the way to
 and at the build table. The Hobbit (Aug 2026) and Reality Fracture (Sept 2026) sheets are
 the style model: list the user's artifacts to find them, and read one before drafting.
 
-Vocabulary (head, ×2 card, partner hit, step trigger, bomb, pile) is in `CONTEXT.md`.
+Vocabulary (head, ×2 card, partner hit, step trigger, bomb, pile) is in `GLOSSARY.md`.
 
 ## Iron Rules
 

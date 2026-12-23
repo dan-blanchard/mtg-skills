@@ -33,4 +33,4 @@ tier.
 **What this stops re-suggesting.** Don't "fix" the partner sort back to synergy-primary
 because a no-synergy five-color partner topping a high-synergy two-color one *looks*
 wrong — that ordering is deliberate. Don't reintroduce synergy-unlocked widening; it was
-weighed and dropped. See the **Color widening** glossary term in `deck-forge/CONTEXT.md`.
+weighed and dropped. See the **Color widening** glossary term in `deck-forge/GLOSSARY.md`.

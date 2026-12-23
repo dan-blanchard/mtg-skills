@@ -101,7 +101,7 @@ export function wildcardTotals(cards) {
 // pass-through of the backend's ONE `land_band` (ADR-0041): floor (the gate), top
 // (the target), flood (top + 2, the soft FLOOD line — never gates finalize, because an
 // all-lands combo deck is a legitimate build) and status PASS | WARN | FAIL | FLOOD.
-// Nothing about the band is derived here. See deck-forge CONTEXT.md › "Land band".
+// Nothing about the band is derived here. See deck-forge GLOSSARY.md › "Land band".
 export function landState(mana) {
   const band = mana?.land_band;
   if (!band) return null;

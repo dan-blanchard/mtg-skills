@@ -201,5 +201,5 @@ honestly. Then export (deck JSON / Moxfield / Arena) and offer handoffs to
 **lgs-search** (buy), **proxy-printer** (print), **deck-strat** (strategy guide), or
 **playtest** (goldfish/match) — all already speak the exported deck JSON.
 
-See `deck-forge/CONTEXT.md` for vocabulary and `docs/adr/0009`–`0011` for the
+See `deck-forge/GLOSSARY.md` for vocabulary and `docs/adr/0009`–`0011` for the
 load-bearing decisions.

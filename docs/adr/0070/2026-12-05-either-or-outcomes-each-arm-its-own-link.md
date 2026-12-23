@@ -63,7 +63,7 @@ Commander: its ruled value there, 0.394 (G57), is under that board's line, 0.43.
   onto the battlefield tapped if it's a land card. Otherwise, put it into your hand." Its
   controller is the searcher and picks which card to find (CR 701.23a: "look at all cards in
   that zone … and find a card that matches the given description"), so whether the found card
-  is a land is the controller's own pick. The glossary's free choice (`mtg-utils/CONTEXT.md`):
+  is a land is the controller's own pick. The glossary's free choice (`mtg-utils/GLOSSARY.md`):
   "The controller picks between outcomes at no cost: a mode, a mode chosen as the card enters,
   declining an option. The number reads the outcome that is best for the thing it counts."
   For the mana number the land is the pick, and "if it's a land card" is met by the

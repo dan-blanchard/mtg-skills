@@ -326,7 +326,7 @@ AS_WRITTEN = {
 #: something else]" means "[A player may do something else]. If [that player
 #: doesn't], [do something]"), your own option, no condition: the use the link
 #: counts once is worth main's divided by 0.70. Since item 4, a permanent "of
-#: their choice" you sacrifice is yours to pick (``CONTEXT.md``, "Free
+#: their choice" you sacrifice is yours to pick (``GLOSSARY.md``, "Free
 #: choice": the outcome best for the thing counted, a creature), so the share
 #: a victim gives up a creature at (``Board.victim_creature``, 0.25) is read
 #: as 1 on your side: Aether Barrier's and Possessed Portal's values are times
@@ -557,7 +557,7 @@ def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
 
 #: Item 4: a permanent "of their choice" you sacrifice (or return) is yours to
 #: pick on your side, and the free choice reads the outcome best for what the
-#: number counts, a creature (``CONTEXT.md``, "Free choice"): the share a
+#: number counts, a creature (``GLOSSARY.md``, "Free choice"): the share a
 #: victim gives up a creature at (``Board.victim_creature``, 0.25) is read as
 #: 1, and the number on your side is item 3's times 4 (1 / 0.25). Commander:
 #: (card, item 3's value, the value expected). The expected value is item 3's

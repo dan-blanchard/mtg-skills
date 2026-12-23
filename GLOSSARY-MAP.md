@@ -1,4 +1,4 @@
-# Context Map
+# Glossary Map
 
 This monorepo hosts eight MTG skills plus the shared mtg-utils
 package; each is its own bounded context with its own vocabulary.
@@ -7,30 +7,30 @@ edit terms inside it.
 
 ## Contexts
 
-- [lgs-search](./lgs-search/CONTEXT.md) — sourcing a card list across
+- [lgs-search](./lgs-search/GLOSSARY.md) — sourcing a card list across
   local game stores and online marketplaces, allocating to minimize
   cost, populating checkout carts.
-- [cube-wizard](./cube-wizard/CONTEXT.md) — designing, balancing, and
+- [cube-wizard](./cube-wizard/GLOSSARY.md) — designing, balancing, and
   stress-testing MTG cubes. Owns the theme preset / stated archetype
   / gauntlet archetype / shape vocabulary.
-- [proxy-printer](./proxy-printer/CONTEXT.md) — rendering printable
+- [proxy-printer](./proxy-printer/GLOSSARY.md) — rendering printable
   PDF proxies. Owns the local catalog / attributed catalog / lookup
   chain / artist credit / signature vocabulary.
-- [deck-strat](./deck-strat/CONTEXT.md) — producing Strategy Guides
+- [deck-strat](./deck-strat/GLOSSARY.md) — producing Strategy Guides
   for finished Commander / Brawl / Historic Brawl decks. Read-only
   on the deck. Owns the strategy guide / core spine / conditional
   section / role grouping / Rules Audit vocabulary.
-- [deck-forge](./deck-forge/CONTEXT.md) — collaborative, visual
+- [deck-forge](./deck-forge/GLOSSARY.md) — collaborative, visual
   deckbuilding (human + assistant build together in a browser). Owns
   the Signal / Synergy package / Candidate / Slot / Template / Curve
   gate / HydratedDeck vocabulary, plus the deterministic Tune
   vocabulary (Spine / Engine card / Filler / Shape / Efficiency /
   Focus / Template deviation / Commander fit).
-- [twohg-guide](./twohg-guide/CONTEXT.md) — Two-Headed Giant
+- [twohg-guide](./twohg-guide/GLOSSARY.md) — Two-Headed Giant
   prerelease cheat sheets for one set. Owns the head / ×2 card /
   partner hit / step trigger / bomb / pile vocabulary; reads cards
   through mtg-utils' Card IR and checks rules through rules-lawyer.
-- [mtg-utils](./mtg-utils/CONTEXT.md) — the shared `mtg_utils`
+- [mtg-utils](./mtg-utils/GLOSSARY.md) — the shared `mtg_utils`
   package. Owns the Card IR vocabulary (Concept overlay / Substrate
   purity / Recovery stage / Re-decoration / Clause grammar / Token
   allowlist / Reference arm), and the derived-number vocabulary of
@@ -50,7 +50,7 @@ rules-lawyer integration model in deck-strat) are recorded there.
 ## Pending
 
 The other skills (deck-wizard, rules-lawyer) don't yet have
-CONTEXT.md files. Add them lazily when an architecture conversation
+GLOSSARY.md files. Add them lazily when an architecture conversation
 surfaces a term that the skill's prose doesn't already pin down.
 
 ## Cross-context relationships

@@ -76,7 +76,7 @@ mandatory CR citations on every Hook (most genuine synergy hooks are strategic,
 not rules-boundary claims — CR grounding stays mandatory where a rules boundary
 is actually claimed).
 
-**Consequences.** CONTEXT.md gains **Hook** and **Adjudicated precision**.
+**Consequences.** GLOSSARY.md gains **Hook** and **Adjudicated precision**.
 ADR-0042's 10%/15% bar is superseded; its named pins (Empty the Warrens >
 Fires of Mount Doom; Mana Reflection top-250 movement) remain as CI mechanism
 tests, not gates. The precision panel's refuted hooks become a standing data

@@ -17,5 +17,5 @@ grand-total reporting) all use only the StoreSession surface, so the
 shared base earns its keep with real leverage rather than being a
 boilerplate-only inheritance.
 
-See `lgs-search/CONTEXT.md` for the LGS / Marketplace / StoreSession
+See `lgs-search/GLOSSARY.md` for the LGS / Marketplace / StoreSession
 domain language.

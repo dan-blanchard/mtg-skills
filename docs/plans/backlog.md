@@ -3843,7 +3843,7 @@ labels: the link gaps the census found", 2026-12-13; census
   (-1.1430 / -1.2946 / -1.3686, its card 0, which a decline also gives), and a per-turn floor
   would raise Snort and Will of the Jeskai by 0.0057 / 0.0081 / 0.0104 (`handwork-fix1.txt`,
   "declined-floor"); Knollspine Dragon's and Oath of Scholars's links read below nothing too.
-  The principle is already ruled (`mtg-utils/CONTEXT.md`, "Free choice": "declining an option.
+  The principle is already ruled (`mtg-utils/GLOSSARY.md`, "Free choice": "declining an option.
   The number reads the outcome that is best for the thing it counts"; the mana number's "a use
   its controller chooses ... worth no less on any turn than declining it leaves"); what is
   left is to build the floor in the card-draw number, and it needs the controller's own share

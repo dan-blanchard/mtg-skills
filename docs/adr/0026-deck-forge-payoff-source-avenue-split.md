@@ -11,7 +11,7 @@ static-membership analogue of what `_subject_spec` already does for tribes (a
 `type_matters:Goblin` signal already fans into "Goblin tribal" bodies / "Goblin
 payoffs" / "Goblin enablers"); ~46 fused non-subject specs (voltron, artifacts_matter,
 spellcast_matters, …) are brought into line with that established split. See the
-**Payoff avenue / Source avenue** entry in `deck-forge/CONTEXT.md`.
+**Payoff avenue / Source avenue** entry in `deck-forge/GLOSSARY.md`.
 
 ## Considered options
 

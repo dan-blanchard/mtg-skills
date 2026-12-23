@@ -24,7 +24,7 @@ integration models existed:
    Host?"). Mirrors how deck-wizard already integrates rules-lawyer
    (`cut-check --cite-rules` for routine keyword citations; Skill-tool
    invocation reserved for nuance) and matches cube-wizard's
-   documented pattern in `CONTEXT-MAP.md`.
+   documented pattern in `GLOSSARY-MAP.md`.
 
 We chose hybrid (option 3). The trade-off is real: hybrid means two
 callers must know when to escalate. We accept that cost because:
@@ -66,6 +66,6 @@ deck-strat depends on this choice. Switching to CLI-only or Skill-only
 later would mean rewriting both the verification pass and the audit
 subagent charter — not a one-line change.
 
-See `deck-strat/CONTEXT.md` for the Rules verification pass / Rules
-Audit vocabulary. See `CONTEXT-MAP.md` for the cross-skill relationship
+See `deck-strat/GLOSSARY.md` for the Rules verification pass / Rules
+Audit vocabulary. See `GLOSSARY-MAP.md` for the cross-skill relationship
 listing.
