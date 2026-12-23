@@ -842,7 +842,7 @@ The category counts above are defaults — adjust them after strategy validation
 - **Control:** Increase interaction across the board, reduce engine pieces
 - **Group hug/politics:** Reduce targeted removal, add political tools to utility
 
-**Hard constraints that don't flex:** Lands and ramp stay at Burgess formula minimums regardless of strategy. Total card count must match the deck's expected size (100 for Commander/Historic Brawl/Competitive Brawl, 60 for Brawl, or the user's specified size).
+**Hard constraints that don't flex:** Lands and ramp stay at Burgess formula minimums regardless of strategy (fewer lands only when the user explicitly says so for this deck). Total card count must match the deck's expected size (100 for Commander/Historic Brawl/Competitive Brawl, 60 for Brawl, or the user's specified size).
 
 ##### Land Base Composition (Commander/Brawl)
 
@@ -942,9 +942,9 @@ Verify: total card count matches expected size, land count matches formula targe
 mana-audit <deck.json> [--bulk-data <path>]
 ```
 
-Uses the Burgess/Karsten formula for Commander/Brawl, constructed land formula for 60-card formats. Checks land count and color balance. FAIL means the mana base needs fixing before proceeding.
+Uses the Burgess/Karsten formula for Commander/Brawl, constructed land formula for 60-card formats. Checks land count and color balance. FAIL means the mana base needs fixing before proceeding; the one exception is a land count the user explicitly chose below the floor for this deck.
 
-**This is a gate — do not present a skeleton that fails any of these checks.** If any check fails and you edit the deck to fix it, re-parse and re-run ALL checks from the top — each tool re-hydrates itself against the edited deck automatically, so there's no separate cache to refresh.
+**This is a gate — do not present a skeleton that fails any of these checks** (a land count the user explicitly chose below the floor excepted). If any check fails and you edit the deck to fix it, re-parse and re-run ALL checks from the top — each tool re-hydrates itself against the edited deck automatically, so there's no separate cache to refresh.
 
 ---
 
@@ -1367,9 +1367,9 @@ Scorecard sections and what each covers:
 
 **Role-density budgets (deterministic).** *Commander family:* the spine's scorecard `template` section already has the count of each role (lands / ramp / card_draw / interaction / board_wipe) against the Command-Zone band — read it there, don't re-run a separate pass. A role showing `(under)`/`(over)` is a falsifiable signal of where to add or cut. (The standalone `slot-budgets <deck.json> [--bulk-data <path>] [--shape ...]` CLI remains for ad-hoc use, e.g. 60-card constructed — deck size comes from the deck JSON, not a flag — but it's the same budgeter the scorecard runs.)
 
-**Commander formats:** Land count is a hard constraint. Read the band from `mana-audit` (`land_band.floor` / `land_band.top` / `land_band.flood` / `land_band.status`, ADR-0041) and treat the top as the target; never compute Burgess by hand. `status` is `PASS`, `FAIL` (below the floor — the only gating value) or `FLOOD` (above `top + 2`, advisory: over-landed, consider trimming). The `commander_cmc` term is the **effective commander cost** (ADR-0044): for a commander whose own clause reduces its cost by a board quantity (The Lord of the Eagles, Ghalta) it is the earliest turn the deck expects to afford the commander, computed from the deck's own cards on an uninteracted curve, and the JSON's `commander_cost` block shows the per-turn table and a `status` — `modelled`, `none`, or `unmodelled (<why>)` when the clause shape (graveyard counts, conditionals) or a missing IR forced the printed value. If it returns FAIL, you must add lands or cut fewer lands. Proposing a land count below the floor requires `mana-audit` to return PASS or WARN (not FAIL). Proposing a land count below 36 is almost always a FAIL for a commander without a modelled discount.
+**Commander formats:** Land count is a hard constraint. Read the band from `mana-audit` (`land_band.floor` / `land_band.top` / `land_band.flood` / `land_band.status`, ADR-0041) and treat the top as the target; never compute Burgess by hand. `status` is `PASS`, `FAIL` (below the floor — the only gating value) or `FLOOD` (above `top + 2`, advisory: over-landed, consider trimming). The `commander_cmc` term is the **effective commander cost** (ADR-0044): for a commander whose own clause reduces its cost by a board quantity (The Lord of the Eagles, Ghalta) it is the earliest turn the deck expects to afford the commander, computed from the deck's own cards on an uninteracted curve, and the JSON's `commander_cost` block shows the per-turn table and a `status` — `modelled`, `none`, or `unmodelled (<why>)` when the clause shape (graveyard counts, conditionals) or a missing IR forced the printed value. If it returns FAIL, add lands or cut fewer. Go below the floor only when the user explicitly says so for this deck; their word then stands in every check of the land count. Proposing a land count below 36 is almost always a FAIL for a commander without a modelled discount.
 
-**60-card constructed:** Uses the constructed land formula. Compare against format-specific expectations.
+**60-card constructed:** Uses the constructed land formula. Compare against format-specific expectations. Its floor holds in the same way: below it only when the user explicitly says so for this deck.
 
 ### 6b: Interaction & Threat Audit
 
@@ -1679,7 +1679,7 @@ The challenger must verify:
 - [ ] **Size every anti-synergy claim** (yours and the proposer's): name the affected cards and count them. An effect that hits one or two of our cards is a play note, not a reason to cut or reject (Step 6d item 8). Also weigh what the same clause does to the opponent.
 - [ ] Check that no critical matchup coverage is lost
 - [ ] **Verify `legality-audit` was run on the proposal (not just the current deck)** — cite the JSON output path. Training-data ban-list claims are never acceptable.
-- [ ] Verify mana-audit is PASS
+- [ ] Verify mana-audit is PASS (or that its only FAIL is a land count below the floor, which the user explicitly chose for this deck)
 - [ ] Verify price-check within budget
 - [ ] Verify no combo lines broken without justification
 - [ ] Verify swap balance (land count, curve, total counts)
@@ -2038,7 +2038,7 @@ See `proxy-printer/SKILL.md` for layout details and catalog setup.
 | "Propose changes and ask for approval in one message" | Step 9 is its own turn. AskUserQuestion comes in Step 11. |
 | "The mana base is close enough" | Run mana-audit. "Close enough" is how you lose to color screw. |
 | "Cutting this land for a nonland is fine, the deck has enough" | Count the lands. Count the ramp. Do the math. Don't eyeball mana bases. |
-| "I can cut one more land, the ramp covers it" | Run `mana-audit`. If it says FAIL, you cannot. Ramp does not replace lands. |
+| "I can cut one more land, the ramp covers it" | Run `mana-audit`. If it says FAIL, you cannot, unless the user explicitly says so for this deck. Ramp does not replace lands. |
 | "I understand what this commander wants" | Present your strategic read and ask the user. They play the deck — you don't. |
 | "This card only works with N other cards in the deck" | Check whether the card creates its own enablers. |
 | "This trigger is too small to matter" | Multiply by expected extra triggers AND by number of opponents. Do the math. |
