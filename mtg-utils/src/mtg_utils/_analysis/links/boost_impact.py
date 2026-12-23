@@ -390,6 +390,9 @@ UNCOUNTED_ROWS = {
     UNNAMED: UNNAMED_CAST,
 }
 CONDITIONAL_STATIC = "a conditional static: its condition unread"
+#: The mark of an attached line that asks what its creature is.
+_COLOUR = "HasColor"
+BEARER_KIND = "read on the share of your creatures that are what the line asks"
 LOWERS = "lowers creatures yours among them: read by nothing yet"
 #: The quick pass's batch Q3 (``data/quick_pass.json`` row Q3.1 reads it): a static
 #: of the card's own on its own body as long as a typed condition holds.
@@ -576,6 +579,8 @@ HOST_REMOVED = "a shrink on the creature the removal number counts: counted ther
 _BESTOW, _SPELL = "bestow", "spell"
 _MANA_ALONE = r"(\{[^}]*\})+"
 PICK_ROW = "B8.2"
+#: The row of a bearer's kind (``data/quick_pass.json``, G614 (B)).
+BEARER_ROW = "FM.2"
 #: A Mount's attack trigger "while saddled", on the share of its attacks that are.
 SADDLED_ROW = "B8.3"
 #: A keyword your creatures with a counter have, on the ones the card counters.
@@ -2549,9 +2554,33 @@ def _attached_word(link: BoostLink, card: dict) -> str:
         return word
     if link.verb == _ATTACH_VERB:
         return ""
+    if any(_COLOUR in t for t in link.bearer_is):
+        # the pooled share is every deck's: an Aura of that colour is played beside
+        # creatures of it (the owner, 2026-12-16)
+        return NO_CELL
+    if link.bearer_is and (word := _narrow_cells(_asked_of_bearer(link))[1]):
+        return word
     if _lowers(link) or _DEFENDER in folded_keywords(link):
         return LOWERS if link.side == "yours" else SHRINK_WORD
     return _static_word(link)
+
+
+def _asked_of_bearer(link: BoostLink) -> BoostLink:
+    """``link`` as the group of your creatures that are what its bearer has to be."""
+    return replace(link, who=GROUP, narrowed=link.bearer_is, bearer_is=())
+
+
+def bearer_fits(link: BoostLink, board: Board, turn: int) -> float:
+    """The share of your creatures on own turn ``turn`` that are what the attached
+    creature has to be ("as long as equipped creature is a Human", CR 611.3a): 1 where
+    the line asks nothing. The bearer is your average creature, as in the rest of the
+    attached number: choosing the Human for it is not read (low)."""
+    if not link.bearer_is:
+        return 1.0
+    asked = _asked_of_bearer(link)
+    cells, _word = _narrow_cells(asked)
+    cell = cells.get(_turn_key(turn)) if cells else None
+    return _kind_share(asked, cell, board, turn) if cell else 0.0
 
 
 def _on_creature(
@@ -3635,6 +3664,11 @@ def link_boosted(
             profile, once = _profile(link, card, board, noted, when)
         else:
             profile = weighed(arrival_rows(card, board), when)
+        arrived = weighed(arrival_rows(card, board), when)
+        if link.bearer_is:
+            profile = tuple((t, x * bearer_fits(link, board, t)) for t, x in profile)
+            arrived = tuple((t, x * bearer_fits(link, board, t)) for t, x in arrived)
+            marks.append(BEARER_KIND)
         brought = _first_bearer(card) if kind == EQUIPMENT else None
         if brought:
             stays = _bearer_share(
@@ -3648,7 +3682,7 @@ def link_boosted(
                 share
                 * (1.0 if kind == AURA else _on_at_once(card, board, turn))
                 * _the_turn_it_comes(link, turn, board)
-                for turn, share in weighed(arrival_rows(card, board), when)
+                for turn, share in arrived
             )
             noted.append(CAME_TURN)
         value *= chance(_as_life(link), note=noted.append)
@@ -3746,6 +3780,8 @@ def link_boosted(
         part = qp.marked(part, qp.row(PICK_ROW))
     if attackers_read(link):
         part = qp.marked(part, qp.row(ATTACKERS_ROW))
+    if link.bearer_is:
+        part = qp.marked(part, qp.row(BEARER_ROW))
     if link.held == COUNTER and energy.is_event(link.energy):
         # counters bought at its event's curve, not its own card's (nobody counted it)
         part = qp.marked(part, qp.row(ENERGY_ROW))

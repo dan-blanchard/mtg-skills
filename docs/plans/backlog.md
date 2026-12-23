@@ -921,7 +921,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Picked, but not typed as a pick: Cruel Reality 1.31 (a Curse: you choose whom it enchants), Comet,
   Stellar Pup 0.23, Multiple Choice 0.75, The Fall of Kroog 0.38, Vraska, Betrayal's Sting 0.55 (the
   Treasure she makes), The Eagles Are Coming! 0.78. (a) and (b): 0.011% of nonland play on limited,
-  0.183% on Commander and Brawl. (c) Already dead: Flitting Guerrilla 0.84, Cavalier of Gales 0.73
+  0.183% on Commander and Brawl. (c) Already dead: mended by `misreads-4`
   (0.016% / 0.008%). (d) is closed (Hold for Ransom, `_card_ir/parked_sentences.py`). (e) Clive, Dion, Jill, Joshua and Terra's Sagas exile themselves
   on the last chapter and return, so the sacrifice of CR 715.4 never comes (0.028% / 0.029%).
 
@@ -8119,6 +8119,27 @@ from Open)**
   saves (CG.2) is information, not yet mana that had a use; a kind no share says (a colour, "historic", a chosen type) or that phase loses (You Meet in a Tavern: `SelfRef` for
   "any number of creature cards") has no number (Explore the Vastlands, whose look phase types as keeping none and its kind as `ParentTarget`, is still certain); a split look's own `select` link counts one filtered card more than the same look in one instruction;
   "a creature card and/or a land card" keeps one where the text keeps two (In the Presence of Ages); the filtered cards of a look that misses count one too few.
+### Left by `misreads-4` (2026-12-22)
+
+- Shape 1 first: the card you may play from the mill or from exile still has no card number (twelve cards: Hama, Jetsam,
+  Bruse Tarl, Kaervek, Saruman of Many Colors, Moonstone among them; `drafts/work-order-misreads-4.md` section 4). Needs a
+  `play` link with a counted share of casts by turn, Flotsam // Jetsam first a reworded row, the "priced or learned, never
+  both" test, and Rabble Rousing's (ten creatures) and Cemetery Tampering's (twenty cards in your graveyard) conditions
+  read: HIGH beside them (.78 and .94 cards).
+- Any player may lower it: Flailing Manticore, Ogre and Soldier read 0 of yours lost (wrong; CR 602.2):
+  `deaths.lowers_itself_by_choice` needs who may activate (phase's `activator_filter`).
+- The counter on a KEPT creature is read a turn early (Feign Death, Valkyrie's Call): HIGH by about 13% of the counter.
+- Valkyrie's Call: the flying the creature comes back with is not read (LOW).
+- Mobile Fort, Walking Wall, Wall of Wonder ("+3/-1"): their event goes to 0 with the removal link; Sin, Unending
+  Cataclysm's moved counters go the same way.
+- Gilded Drake still loses .87 of yours with no body read.
+- Trial of Agony: a reworded row, then a kill of the lesser of two creatures, the other's "can't block" typed. Yarus: a
+  count of face-down creatures by turn (unsized with a word till then). Corrupted Shapeshifter: the body as the best of
+  three. Starving Revenant: the share of cards kept. Walking Bulwark, The Kingpin of Crime, Bill the Pony: toughness less
+  power among your creatures by turn. Undercover Operative: the shield counter in the tree. Not Dead After All: a link for
+  the Wicked Role. Hide in Plain Sight: the best two of five (slight).
+- The bearer's kind in the protection and life families (Combat Research's ward).
+
 ### Left by `misreads-3` (2026-12-22)
 
 - Airbend (10 cards, 0.075% of limited: Airbending Lesson, Aang the Last Airbender, Glider Staff, Airbender's Reversal,

@@ -275,8 +275,16 @@ CANT_ATTACK = "can't attack"
 #: A drawback body: a static of its own takes its creature type ("As long as
 #: …, this isn't a creature").
 LOSES_CREATURE_TYPE = "not a creature"
+#: A drawback body: its own arrival exchanges it for another creature.
+CHANGES_HANDS = "changes hands as it enters"
 #: The drawback reasons, in the order a card is tested for them.
-DRAWBACKS = (SACRIFICES_ITSELF, SHRINKS_ITSELF, LOSES_CREATURE_TYPE, CANT_ATTACK)
+DRAWBACKS = (
+    SACRIFICES_ITSELF,
+    SHRINKS_ITSELF,
+    LOSES_CREATURE_TYPE,
+    CANT_ATTACK,
+    CHANGES_HANDS,
+)
 #: A body whose size its own text leaves unknown: -1/-1 counters it enters
 #: with in a number the tree does not fix, or as many as its toughness.
 SIZE = "size"
@@ -813,6 +821,24 @@ def own_sacrifice_moments(tree: ConceptTree) -> tuple[str, ...]:
     return tuple(dict.fromkeys(words))
 
 
+def _changes_hands(tree: ConceptTree) -> bool:
+    """Whether the card's own arrival exchanges control of it and another permanent
+    (Gilded Drake; CR 701.12b): from then on the body is another player's."""
+    return any(
+        tag_of(node) == "ExchangeControl"
+        and "SelfRef"
+        in (
+            tag_of(getattr(node, "target_a", None)),
+            tag_of(getattr(node, "target_b", None)),
+        )
+        for unit in tree.units
+        if unit.origin == "trigger"
+        and unit.trigger_event == "enters"
+        and tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
+        for node in iter_typed_nodes(unit.node)
+    )
+
+
 def own_drawbacks(tree: ConceptTree) -> tuple[str, ...]:
     """The drawbacks the card's front face puts on its own body, in
     :data:`DRAWBACKS`' order, ``()`` with none: a sacrifice of itself its own text
@@ -836,5 +862,6 @@ def own_drawbacks(tree: ConceptTree) -> tuple[str, ...]:
             h.kind == LOSES_CREATURE_TYPE and not h.chosen for h in handicaps
         ),
         CANT_ATTACK: any(h.mode != _CANT_BLOCK for h in _held_back(tree)),
+        CHANGES_HANDS: _changes_hands(tree),
     }
     return tuple(word for word in DRAWBACKS if found[word])

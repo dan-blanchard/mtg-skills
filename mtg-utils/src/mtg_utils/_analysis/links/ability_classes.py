@@ -33,6 +33,7 @@ from functools import cache
 from importlib.resources import files
 from typing import Any
 
+from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ambush_impact as am
 from mtg_utils._analysis.links import answers, tap_impact
 from mtg_utils._analysis.links import boost_impact as bi
@@ -544,6 +545,8 @@ ITS_OWN_END = "not counted: the card's own end"
 OWN_TOKENS_CLEANED_UP = (
     "not counted: the cleanup of the card's own tokens (the token count's)"
 )
+#: A card that lowers its own toughness when you choose: you stop before it dies.
+LOWERS_ITSELF = "not counted: it lowers itself when you choose, never to its death"
 NOTHING_ON_THIS_SIDE = "not counted: takes nothing on this side"
 #: The mana ability an Aura leaves on the permanent it ends as a creature: the removal
 #: number counts that permanent gone (``families._mana_left``).
@@ -604,6 +607,7 @@ ATTACH_CARRIED = "N19"
 ZERO_ANSWERS = frozenset(
     {
         bi.NO_CROSSING,
+        ab.KEEPS_ITS_SIZE,
         bi.BESTOWED_NO_MORE,
         bi.HOST_REMOVED,
         tr.FIGHTS,
@@ -618,11 +622,15 @@ ZERO_ANSWERS = frozenset(
         mu.NO_NET,
         OWN_TOKENS_CLEANED_UP,
         NOTHING_ON_THIS_SIDE,
+        LOWERS_ITSELF,
     }
 )
-#: Of them, the readings a quick-pass ROW chose (SF.1, SF.2, S2.1; G609): counted
-#: quick pass, never stated.
-QUICK_ZEROS = frozenset({am.CAST_ON_A_SPELL, ci.OWN_RAISE_TARGET, pi.NO_SUCH_ANSWER})
+#: Of them, the readings a quick-pass ROW chose (SF.1, SF.2, S2.1; G609), and the zero
+#: answer that is a quick reading, not a stated one (G614 (A): LOW, it wins fights):
+#: counted quick pass, never stated.
+QUICK_ZEROS = frozenset(
+    {am.CAST_ON_A_SPELL, ci.OWN_RAISE_TARGET, pi.NO_SUCH_ANSWER, ab.KEEPS_ITS_SIZE}
+)
 ZERO = "A-zero"
 #: THE DOUBLE LISTINGS (the Z design's (e) rows): a family's word for a link whose
 #: unit another family's link reads (a ward or "becomes the target" counter: the

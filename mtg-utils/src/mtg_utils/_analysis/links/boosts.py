@@ -352,6 +352,9 @@ class BoostLink:
     #: What else the filter asks (``deaths._narrowing``'s tokens: ``Another``,
     #: ``Subtype:Human``, ``Token`` ...), as the tree gives it.
     narrowed: tuple[str, ...] = ()
+    #: What the creature the card is attached to has to be ("as long as equipped
+    #: creature is a Human"): the same tokens, on a ``bearer``'s line only.
+    bearer_is: tuple[str, ...] = ()
     #: Whether the group leaves the card itself out ("Other creatures you control":
     #: phase's ``Another``; ``deaths._narrowing`` drops it).
     others: bool = False
@@ -888,7 +891,11 @@ def _whom(
     if recipient == "self":
         return {"who": "self", "side": "yours"}
     if names_attached_object(obj):
-        return {"who": "bearer", "side": _bearer_side(tree, obj)}
+        return {
+            "who": "bearer",
+            "side": _bearer_side(tree, obj),
+            "bearer_is": tuple(t for t in _narrowing(obj) if t not in _ATTACHED_BY),
+        }
     if recipient == "unknown" or tag_of(obj) not in OBJECT_FILTER_TAGS:
         side = {"yours": "yours", "opponents": "theirs"}.get(recipient, "")
         return {"who": "unknown" if recipient == "unknown" else "one", "side": side}
@@ -1170,13 +1177,21 @@ def _exclusive_arms(tree: ConceptTree) -> frozenset[str]:
     )
 
 
+#: The filter's own words for "the creature this is attached to": no narrowing.
+_ATTACHED_BY = frozenset({"EquippedBy", "EnchantedBy", "AttachedTo", "HasAttachment"})
+
+
 def _arm_whom(tree: ConceptTree, arm: object) -> dict | None:
     if _no_creature(arm):
         return None
     if tag_of(arm) == "SelfRef":
         return {"who": "self", "side": "yours"}
     if names_attached_object(arm) or tag_of(arm) == "AttachedTo":
-        return {"who": "bearer", "side": _bearer_side(tree, arm)}
+        return {
+            "who": "bearer",
+            "side": _bearer_side(tree, arm),
+            "bearer_is": tuple(t for t in _narrowing(arm) if t not in _ATTACHED_BY),
+        }
     if tag_of(arm) in OBJECT_FILTER_TAGS:
         return {
             "who": "group",

@@ -46,6 +46,7 @@ CREATURE = "Creature"
 AND = " & "
 _SUBTYPE = "Subtype:"
 _TOKEN = "Token"
+_LEGENDARY = "HasSupertype:Legendary"
 #: The noncreature kinds both files hold.
 PERMANENTS = frozenset(
     {
@@ -322,7 +323,11 @@ def group_share(kind: str, pooled: float, turn: int, board: Board) -> float:
     ``turn``, where ``pooled`` is its share over limited's 24 sets as one. A creature
     type is read where its cards are played (G466 (2), G471 (2)): on limited in the
     sets that play it, elsewhere among that board's played creature cards. Any other
-    kind (a colour, a token, a power band) keeps ``pooled``: every set prints it."""
+    kind (a colour, a token, a power band) keeps ``pooled``: every set prints it;
+    but "legendary" is read on Brawl and Commander among that board's played creature
+    cards, like a type."""
+    if not _counts(board) and _LEGENDARY in kind.split(AND):
+        return kinds_played()[board.name]["share"].get(kind, pooled)
     if not _names_a_type(kind):
         return pooled
     if not _counts(board):

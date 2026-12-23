@@ -917,6 +917,8 @@ def _leave_left(_card: dict, link: DeathLink, side: str | None) -> str:
         return KICK_SHARE_UNREAD
     if link.whose == "self" and link.to == "hand":
         return BACK_TO_HAND
+    if deaths.lowers_itself_by_choice(link):
+        return ac.LOWERS_ITSELF
     if link.whose == "self":
         return ac.ITS_OWN_END
     if link.whose == "yours":

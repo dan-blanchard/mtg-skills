@@ -277,7 +277,7 @@ def test_the_registry_counts_an_ability_link_and_says_its_inputs():
         ("Captain Lannery Storm", bi.NARROWED_PICK),
         ("Odric, Lunarch Marshal", bo.PROTECTION_WORD),
         ("Myr Battlesphere", bi.X_WORD),
-        ("Undulating Witness", ab.LOWERS),
+        ("Undulating Witness", ab.KEEPS_ITS_SIZE),
         ("Legion Warboss", bo.HASTE_WORD),
         ("Massacre Wurm", bo.SHRINK_WORD),
         ("Hero of Bladehold", ab.OPPONENTS),

@@ -8695,6 +8695,27 @@ def waits_on_an_unpaid_cost(card: dict, link: DeathLink) -> bool:
     )
 
 
+def already_left(link: DeathLink) -> bool:
+    """Whether a line takes the card itself after the event it waits on has: "when this
+    creature dies, you may exile it" moves the CARD from the graveyard (CR 700.4,
+    400.7): no creature leaves the battlefield by it."""
+    return link.own_death and link.whose == "self"
+
+
+def lowers_itself_by_choice(link: DeathLink) -> bool:
+    """Whether the link is an activated change that lowers the card's OWN toughness
+    ("{1}: this creature gets +1/-1 until end of turn"): its controller decides each
+    activation (CR 602.2) and stops short of the last one (CR 704.5f). A counter another
+    player may put on it (Oft-Nabbed Goat) is no such change."""
+    return (
+        link.route == "shrink"
+        and link.verb == "Pump"
+        and link.whose == "self"
+        and link.role == "effect"
+        and link.delivery == "activated"
+    )
+
+
 def card_leave_links(
     card: dict, share: terms.Share | None = None
 ) -> tuple[DeathLink, ...]:

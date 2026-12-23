@@ -48,11 +48,13 @@ from mtg_utils._analysis.links.deaths import (
     ROUTES,
     CounterPlacement,
     DeathLink,
+    already_left,
     card_counter_placements,
     card_leave_links,
     card_meets_narrowing,
     kept_by_you,
     leave_arms_read,
+    lowers_itself_by_choice,
     names_its_own_tokens,
     sacrificer_unread,
     waits_on_an_unpaid_cost,
@@ -5441,6 +5443,8 @@ def counted_links(
         and (blinks or link.back != "blink" or kept_by_you(link))
         and not link.tokens_only
         and not waits_on_an_unpaid_cost(card, link)
+        and not already_left(link)
+        and not lowers_itself_by_choice(link)
     ]
     from mtg_utils._analysis.links.ways import price_share
 

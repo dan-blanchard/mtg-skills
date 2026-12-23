@@ -214,6 +214,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/ability_classes.py",
         # a copy reads the board's mix of creatures (row BF.3)
         "_analysis/links/animated.py",
+        # the step of the counters a creature arrives with
+        "_analysis/links/arriving_bodies.py",
         "_analysis/links/families.py",
         # the chance of a kind reads its input file (batch B8)
         "_analysis/links/having.py",

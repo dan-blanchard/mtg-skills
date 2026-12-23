@@ -85,8 +85,6 @@ def _removal(name: str, board=LIMITED) -> tuple:
         # "you may have ~ enter as a copy of a creature card in a graveyard. When
         # you do, exile that card": the option gives up nothing of yours
         "Superior Spider-Man",
-        # "{1}: This creature gets +1/-1"
-        "Aetherling",
         # "you may have Gogo become a copy of another target creature you control
         # ... If you do": the option gives up nothing
         "Gogo, Mysterious Mime",

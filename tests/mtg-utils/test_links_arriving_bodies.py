@@ -74,10 +74,10 @@ HAND = {
     ("haunt", "brawl"): (0.325, 1.91, -0.45, 0),
     ("skeleton", "limited"): (0.328, 1.67, -0.27, 0),
     ("skeleton", "brawl"): (0.261, 1.38, -0.22, 0),
-    ("hellcat", "limited"): (0.454, 3.23, 0, 0),
-    ("hellcat", "brawl"): (0.368, 2.71, 0, 0),
-    ("vessel", "limited"): (0.432, 2.76, 0, 0),
-    ("vessel", "brawl"): (0.294, 1.90, 0, 0),
+    ("hellcat", "limited"): (0.454, 5.15, 0, 0),
+    ("hellcat", "brawl"): (0.368, 4.30, 0, 0),
+    ("vessel", "limited"): (0.432, 4.43, 0, 0),
+    ("vessel", "brawl"): (0.294, 3.05, 0, 0),
     ("fake", "limited"): (0.558, 4.83, 0, 0),
     ("fake", "brawl"): (0.437, 3.82, 0, 0),
     ("stamina", "limited"): (0.557, 4.88, 0, 0),
@@ -359,3 +359,16 @@ def test_persistent_marshstalkers_priced_return_in_events():
     for board, want in ((LIMITED, 0.203), (BRAWL, 0.159)):
         got = arb.link_arrived(link, card, board).events.yours_creature
         assert got == pytest.approx(want, rel=0.01)
+
+
+# invariant: the code's figures; the review's blind hand figures were 8.47 for Evil
+# Reawakened (the creature and its two counters) and 4.13 for Infernal Vessel's
+# return as a 4/3
+@pytest.mark.parametrize(
+    ("name", "points"), [("Evil Reawakened", 8.13), ("Infernal Vessel", 4.43)]
+)
+def test_the_grown_body_is_pinned(name, points):
+    card = testkit.test_card(name)
+    figures = fm.figures_of(FAMILY, card, LIMITED, None)
+    got = {f.part: f.value for f in figures}
+    assert got[POINTS] == pytest.approx(points, abs=0.02)

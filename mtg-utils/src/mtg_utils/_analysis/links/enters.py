@@ -36,7 +36,7 @@ the views over them are ``links.labels.reanimates``, ``returns_itself`` and
 from __future__ import annotations
 
 import dataclasses
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import card_read
@@ -68,6 +68,7 @@ from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_ACTOR_TAGS,
     SELF_LEAVE_EVENTS,
+    _fixed_count,
     ability_cost,
     bars_the_fight,
     combat_damage_hits_opponent,
@@ -466,6 +467,8 @@ class EnterLink:
     animated: bool = False
     #: The counters it enters with (phase's kinds), ``()`` for none.
     counters: tuple[str, ...] = ()
+    #: How many of each it enters with, 0 where the tree fixes no number.
+    counter_amounts: tuple[int, ...] = field(default=(), compare=False)
     #: The ability's cost holds a discard or a sacrifice (Haunted Dead).
     gives_up: bool = False
     #: A count of your own sacrifices above one gates the put, and nobody counts
@@ -1243,11 +1246,13 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         return None
     later = _later_on_it(steps, at, itself=found.named_by == "self")
     count, amount = _count(read, node, found)
-    counters = tuple(
-        str(c[0])
+    held = [
+        c
         for c in list_field(node, "enter_with_counters")
         if isinstance(c, (list, tuple)) and c
-    )
+    ]
+    counters = tuple(str(c[0]) for c in held)
+    counter_amounts = tuple(_fixed_count(c[1]) or 0 for c in held if len(c) > 1)
     repeatable = (
         read.way.repeatable
         and not step.delayed
@@ -1275,6 +1280,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         transformed=getattr(node, "enter_transformed", None) is True,
         animated=later.animated and not _is_creature(read, node, found),
         counters=counters,
+        counter_amounts=counter_amounts,
         gives_up=_gives_up(read.unit),
         nobody_counts=_nobody_counts(read.unit),
         pays=_pays(steps),

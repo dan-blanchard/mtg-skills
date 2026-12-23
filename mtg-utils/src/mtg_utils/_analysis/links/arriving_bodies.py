@@ -29,10 +29,12 @@ from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import creature_body as cb
 from mtg_utils._analysis.links import having
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import _bound, _mix
+from mtg_utils._analysis.links.boosts import P1P1
 from mtg_utils._analysis.links.cast_turn import mode_cost
 from mtg_utils._analysis.links.creature_body import _front_tree
 from mtg_utils._analysis.links.impact import (
@@ -46,6 +48,7 @@ from mtg_utils._analysis.links.impact import (
 from mtg_utils._analysis.links.labels import returns_itself
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._analysis.links.protection_impact import kept_worth
+from mtg_utils._card_ir.crosswalk.boosts import counter_pt
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.enters import EnterLink
@@ -110,6 +113,13 @@ ONE_TURN = "its body one turn's; the card it draws when it dies is unread (low)"
 RETURN_MANA = "INFO: the mana the returns ask, its own negative figure, never added"
 FROM_HAND = "INFO: the cards put from your hand, their own negative figure, never added"
 MATERIALS = "the materials a craft exiles are not charged (reads high)"
+#: The counters it arrives with, read in its size, and the turns stun counters hold it.
+ITS_COUNTERS = "the counters it arrives with are in its size"
+HELD_DOWN = "tapped until its stun counters are gone: those turns read nothing"
+_SIZED = {"P1P1": 1, "M1M1": -1}
+#: What one +1/+1 counter adds, (power, toughness).
+_PLUS_ONE = counter_pt(P1P1)
+_STUN = "stun"
 _PUT_FROM_HAND = "hand"
 NOBODY_COUNTS = "no points: its condition is counted by nobody"
 MODE_WAITS = "no points: a creature mode of a spree card waits for its own cost"
@@ -251,6 +261,31 @@ def returns(
     return tuple(sorted(out.items()))
 
 
+def arrives_with(link: EnterLink) -> tuple[int, int]:
+    """(the +1/+1 counters less the -1/-1 ones, the stun counters) the put creature
+    enters with, where the tree fixes their number (CR 122.6)."""
+    held = tuple(zip(link.counters, link.counter_amounts, strict=False))
+    return (
+        sum(_SIZED.get(kind, 0) * n for kind, n in held),
+        sum(n for kind, n in held if kind == _STUN),
+    )
+
+
+def _all_read(link: EnterLink) -> bool:
+    return all(
+        n and (kind in _SIZED or kind == _STUN)
+        for kind, n in zip(link.counters, link.counter_amounts, strict=False)
+    )
+
+
+def _grown_by(turn: int, counters: int) -> float:
+    """What ``counters`` +1/+1 counters add, from own turn ``turn`` on, to the average
+    creature you have (``boost_impact.average_gain``: the counter number's own step)."""
+    mix = bi.boost_inputs()["mix"]["board"]
+    at = str(min(max(turn, 1), max(int(t) for t in mix)))
+    return bi.average_gain(mix[at], int(at), counters * sum(_PLUS_ONE))
+
+
 def body_worth(
     body: cb.CreatureBody,
     card: dict,
@@ -259,10 +294,13 @@ def body_worth(
     *,
     tapped: bool = False,
     one_turn: bool = False,
+    held_down: int = 0,
 ) -> float:
     """``W(t)``: what ``body``, arriving on own turn ``turn``, is worth over the rest
     of the game; ``tapped`` takes row B5.2's share of its first turn's rent off (it is
-    untapped unless the text says so, CR 110.5b)."""
+    untapped unless the text says so, CR 110.5b); ``held_down`` stun counters each
+    take one untap step (CR 122.1d), so it neither attacks nor blocks on as many own
+    turns after that one."""
     on = bp.read_on(board)
     if turn >= len(on.reaches) or on.reaches[turn] <= 0:
         return 0.0
@@ -273,7 +311,9 @@ def body_worth(
     if one_turn:
         return rent(turn)  # it leaves at the end of the turn (CR 702.152a)
     stay = from_turn(turn, on, "creature", 0, printed_value(card), 1 / on.reaches[turn])
-    total = sum(weight * rent(at) for at, weight in stay)
+    total = sum(
+        weight * rent(at) for at, weight in stay if not turn < at <= turn + held_down
+    )
     if tapped:
         total -= qp.factor(qp.row(bp.TAPPED_ROW)) * rent(turn)
     return total
@@ -288,12 +328,26 @@ def _own_returns(
     brief = link.one_turn or bool(link.lasts)
     if bp.unread(body):
         return None
+    grown, stunned = arrives_with(link)
+    if grown:
+        body = bi.grown_body(bp.usual(body), grown, _PLUS_ONE)
+        if (body.toughness or 0) <= 0:
+            return None
     held = _uncounted(link, board)
     turns = [
         (t, x * held) for t, x in returns(kind, _cost(kind, link), card, board, link)
     ]
     points = sum(
-        x * body_worth(body, card, board, t, tapped=link.tapped, one_turn=brief)
+        x
+        * body_worth(
+            body,
+            card,
+            board,
+            t,
+            tapped=link.tapped,
+            one_turn=brief,
+            held_down=stunned,
+        )
         for t, x in turns
     )
     return sum(x for _t, x in turns), points
@@ -309,21 +363,45 @@ def _by_profile(
     if total <= 0:
         return 0.0
     bound = _bound(link)[0]
+    grown = max(arrives_with(link)[0], 0)
 
     def worth(turn: int) -> float:
         if kind == ONE_TURN_PUT:
+            # one turn's rent; the counters it arrives with are unread on a body that
+            # leaves at the end of the turn (low)
             mix = _mix(ar.supply_cell("yours", turn), bound)
             return sum(
                 share * bp.rent("yours", body, turn)
                 for body, share in mix.items()
                 if body in bp.body_presence_input()["kinds"]["yours"]
             )
+        more = _grown_by(turn, grown) if grown else 0.0
         if kind in (AVERAGE, ANIMATED):
             mix = _mix(ar.supply_cell("yours", turn), bound)
-            return ar.average_worth(mix, turn)
-        return kept_worth(board, turn)
+            return ar.average_worth(mix, turn) + more
+        return kept_worth(board, turn) + more
 
     return events * sum(x * worth(t) for t, x in profile) / total
+
+
+def _with_counters(
+    got: ar.LinkArrived, link: EnterLink, card: dict, board: Board
+) -> ar.LinkArrived:
+    """A sized put with the +1/+1 counters it brings, on each arriving creature."""
+    grown = arrives_with(link)[0]
+    if not got.events.presence or not got.events.yours_creature or grown <= 0:
+        return got
+    profile = ar.use_plan(link, card, board).profile
+    total = sum(x for _t, x in profile)
+    if total <= 0:
+        return got
+    more = sum(x * _grown_by(t, grown) for t, x in profile) / total
+    points = got.events.presence + got.events.yours_creature * more
+    marks = tuple(
+        ITS_COUNTERS if m == ar.ENTERS_WITH and _all_read(link) else m
+        for m in got.marks
+    )
+    return got._replace(events=got.events._replace(presence=points), marks=marks)
 
 
 def link_arrived(
@@ -337,10 +415,9 @@ def link_arrived(
     """``arrivals_impact.link_arrivals`` with the put creature's body where the quick
     pass read the link as events alone; every other reading unchanged."""
     got = ar.link_arrivals(link, card, board, timed=timed, repeat=repeat)
-    if not got.status or got.events.presence:
-        return got
-    if got.status != qp.QUICK and not link.lasts:
-        return got
+    read = not got.status or bool(got.events.presence)
+    if read or (got.status != qp.QUICK and not link.lasts):
+        return _with_counters(got, link, card, board)
     kind = way(link, card)
     if not kind:
         why = waits(link, card) if link.creature else ""
@@ -363,7 +440,11 @@ def link_arrived(
     if not events:
         return got
     row = qp.row(_ROWS[kind])
-    marks += [ar.ENTERS_WITH] if link.counters else []
+    if link.counters:
+        # a -1/-1 counter is read on the card's own body alone
+        read = _all_read(link) and (kind in _ITSELF or arrives_with(link)[0] > 0)
+        marks += [ITS_COUNTERS if read else ar.ENTERS_WITH]
+        marks += [HELD_DOWN] if read and arrives_with(link)[1] else []
     inputs = (*got.inputs, (str(row["id"]), qp.QUICK))
     # the first mark is the events-only row's: the body's row takes its place
     return got._replace(

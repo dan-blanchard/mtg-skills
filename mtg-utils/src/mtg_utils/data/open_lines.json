@@ -1,5 +1,5 @@
 {
- "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix",
+ "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4",
  "phase": "v0.133.0",
  "rows": [
   {
@@ -107,6 +107,13 @@
    "said": "{U}, Sacrifice ~: Turn all cards exiled with ~ face up. Counter all spells with those names.",
    "read": "b6f3d8d79a85f857b31b299481b5f6925004951511185ee1417af39e8823e4a1",
    "word": "only a spell with the same name as a card exiled with it"
+  },
+  {
+   "card": "Volatile Stormdrake",
+   "field": "triggers",
+   "said": "When ~ enters, exchange control of ~ and target creature an opponent controls. If you do, you get {E}{E}{E}{E}, then sacrifice that creature unless you pay an amount of {E} equal to its mana value.",
+   "read": "87eb6e23eade92e19044ca1d2f9a571335530ba16d513602d0bd8cbee234c814",
+   "word": "swapped for an opponent's creature, kept if its mana value is paid in energy"
   }
  ]
 }

@@ -8,6 +8,7 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils import testkit
+from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import ambush_impact as am
 from mtg_utils._analysis.links import cost_impact as ci
@@ -123,7 +124,8 @@ def test_a_chosen_zero_is_a_quick_pass_reading(name):
     (row,) = [a for a in _classed(name) if a.sub.startswith(ac.ZERO)]
     assert row.input == "quick pass"
     words = {qp.word_of(qp.row(i)) for i in ("SF.1", "SF.2")}
-    assert words | {pi.NO_SUCH_ANSWER} == ac.QUICK_ZEROS
+    # and the fourth part's chosen zero (G614 (A)): the set is one set
+    assert words | {pi.NO_SUCH_ANSWER, ab.KEEPS_ITS_SIZE} == ac.QUICK_ZEROS
 
 
 def test_a_ward_only_body_keeps_life_beside_its_counted_kill():

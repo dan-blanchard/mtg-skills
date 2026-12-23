@@ -125,7 +125,7 @@ from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable, Collection, Iterable, Mapping
 
     from mtg_utils._analysis.links.impact import Board
 
@@ -168,6 +168,9 @@ NONCREATURE = "an attack trigger on a noncreature card: the state it needs unrea
 OTHER_ZONE = "an ability used from another zone: M-T2 measured the battlefield's"
 ANIMATION = "an animation: not a boost (M-T2)"
 LOWERS = "a one-turn change that lowers: read by nothing yet"
+#: "{1}: this creature gets +1/-1": the bands read power and toughness TOGETHER, and the
+#: two together stay (the number's own answer).
+KEEPS_ITS_SIZE = "0: power for toughness, its size the two together as before"
 OPPONENTS = "an opponent's or both sides' creatures: read by nothing yet"
 MODAL = "a modal ability's one-turn boost: M-T2 left it out"
 MULTI_TARGET = "two or more target creatures: M-T2 measured one"
@@ -209,6 +212,7 @@ WORDS: tuple[str, ...] = (
     OTHER_ZONE,
     ANIMATION,
     LOWERS,
+    KEEPS_ITS_SIZE,
     OPPONENTS,
     MODAL,
     MULTI_TARGET,
@@ -553,6 +557,15 @@ def _lowers(link: BoostLink) -> bool:
     return (link.power or 0) < 0 or (link.toughness or 0) < 0 or min(link.x_signs) < 0
 
 
+def _keeps_its_size(held: Iterable[BoostLink], kws: Collection[str]) -> bool:
+    """Whether the change is on the card's own body, gives no keyword and takes from
+    toughness what it gives to power, or the other way round (CR 613.4c)."""
+    own = [lk for lk in held if _pt(lk)]
+    return not kws and all(
+        lk.who == "self" and (lk.power or 0) + (lk.toughness or 0) == 0 for lk in own
+    )
+
+
 def _out_word(
     link: BoostLink, card: dict, held: tuple[BoostLink, ...], *, alone: bool = False
 ) -> str:
@@ -604,7 +617,7 @@ def _out_word(
     ):
         word = bi.X_WORD if any(lk.amount == "x" for lk in held) else bi.COUNTED_WORD
     elif any(_lowers(lk) for lk in held if _pt(lk)) or _DEFENDER in kws:
-        word = LOWERS
+        word = KEEPS_ITS_SIZE if _keeps_its_size(held, kws) else LOWERS
     elif not any(_pt(lk) for lk in held) and kws == {bp.HASTE}:
         word = HASTE_WORD
     elif (link.key_units > 1 and not link.ability.endswith(_SHARED_KEYS)) or len(
