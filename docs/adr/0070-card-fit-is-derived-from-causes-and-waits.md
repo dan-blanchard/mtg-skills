@@ -396,6 +396,17 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-22: [what a trigger asks before it is a use](0070/2026-12-22-what-a-trigger-asks-before-it-is-a-use.md)
 - 2026-12-22: [wordings that follow a pattern](0070/2026-12-22-wordings-that-follow-a-pattern.md)
 - 2026-12-22: [events beside a counted effect](0070/2026-12-22-events-beside-a-counted-effect.md)
+- 2026-12-22: [a made token has a size, and what it can do](0070/2026-12-22-a-made-token-has-a-size.md)
+- 2026-12-22: [cards for later](0070/2026-12-22-cards-for-later.md)
+- 2026-12-22: [a counter on each target, and a walker's own uses](0070/2026-12-22-a-counter-on-each-target-and-a-walkers-own-uses.md)
+- 2026-12-22: [read wrongly, third part](0070/2026-12-22-read-wrongly-third-part.md)
+- 2026-12-22: [a walker's ultimate, at its own turn](0070/2026-12-22-a-walkers-ultimate-at-its-own-turn.md)
+- 2026-12-22: [how many of a kind you have](0070/2026-12-22-how-many-of-a-kind-you-have.md)
+- 2026-12-22: [the last second effects](0070/2026-12-22-the-last-second-effects.md)
+- 2026-12-22: [the lines no pattern reaches](0070/2026-12-22-the-lines-no-pattern-reaches.md)
+- 2026-12-22: [the last owed numbers](0070/2026-12-22-the-last-owed-numbers.md)
+- 2026-12-22: [removals that end, and returns that need a card](0070/2026-12-22-removals-that-end-and-returns-that-need-a-card.md)
+- 2026-12-22: [a permanent becomes a creature for a while](0070/2026-12-22-a-permanent-becomes-a-creature-for-a-while.md)
 
 ## Consequences
 
