@@ -431,6 +431,15 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-23: [a fight's own creature, a put creature gone again, dread's other card, and everyone's draw](0070/2026-12-23-a-fights-own-creature-dread-and-everyones-draw.md)
 - 2026-12-23: [prepared spells on their own turns, energy paid as it resolves, a quoted rule by its own mode](0070/2026-12-23-prepared-spells-and-energy-paid-as-it-resolves.md)
 - 2026-12-23: [the life a card counts](0070/2026-12-23-the-life-a-card-counts.md)
+- 2026-12-23: [the pairing lists after a blind check](0070/2026-12-23-the-pairing-lists-after-a-blind-check.md)
+- 2026-12-23: [the pairing lists after a second reading](0070/2026-12-23-the-pairing-lists-after-a-second-reading.md)
+- 2026-12-23: [lands that fight, and lands found tapped](0070/2026-12-23-lands-that-fight-and-lands-found-tapped.md)
+- 2026-12-23: [boosts by a count and a narrowing](0070/2026-12-23-boosts-by-a-count-and-a-narrowing.md)
+- 2026-12-23: [conditions on boosts, a doubling and a land's own boost](0070/2026-12-23-conditions-on-boosts-a-doubling-and-a-lands-own-boost.md)
+- 2026-12-23: [keywords given, a Role that grows, and lands that stay creatures](0070/2026-12-23-keywords-given-and-lands-that-fight-on.md)
+- 2026-12-23: [a hand's losses under their conditions, an explore's land, both ends of one trigger](0070/2026-12-23-a-hands-losses-under-their-conditions.md)
+- 2026-12-23: [a counted size is a kill of any size, and an 'or' of targets reads its creatures](0070/2026-12-23-a-counted-size-is-a-kill-of-any-size.md)
+- 2026-12-23: [parked and misread clauses, fifth part](0070/2026-12-23-parked-and-misread-clauses-fifth-part.md)
 
 ## Consequences
 

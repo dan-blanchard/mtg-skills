@@ -7,9 +7,6 @@ What a card wants or supplies changed for: connive, cycling and a card that disc
 ### BEFORE ANYTHING READS THIS NUMBER
 There is no number. The lists read HIGH: a target "of any player's" counts as yours when the effect does it good; a spell that may copy or lower counts by its first effect. LOW: a clause phase drops (Suspicious Detonation's "if you've sacrificed an artifact"), an Equipment that sacrifices itself through its bearer, "for each card in your graveyard" in a price an opponent pays, harmonize's tap. NOTHING: a chosen type, how much a payoff pays, a Siege's back face as a creature spell. The sizes learned under the old lists are about the old lists.
 
-### Merged (DATE)
-<CENSUS>
-
 ## The names read, and what they mended
 
 - **"Works from the graveyard"** (was "comes back"): a creature card with an ability of its own used from the graveyard, whether it returns the card or exiles it for an effect (scavenge, CR 702.97a; encore, CR 702.141a; Renew), or that returns itself by a trigger, supplies "sacrifice a creature". Read from the typed zone of the ability, printed out or by keyword. 27 names joined.
