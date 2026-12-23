@@ -599,7 +599,32 @@ def levels_of(
     others = key.startswith(having.OTHERS)
     kind = key.removeprefix(having.OTHERS if others else having.YOURS)
     itself = itself and not others and (out or kind in having.PERMANENTS)
+    if arms := counted_arms(kind, board):
+        each = [having.levels(a, board, turn, out=out, itself=False) for a in arms]
+        return functools.reduce(_added, each, ((0, 1.0),))
     return having.levels(kind, board, turn, out=out, itself=itself)
+
+
+def counted_arms(kind: str, board: Board) -> tuple[str, ...]:
+    """The arms of "for each Squirrel and/or Food": two kinds no file counts as ONE,
+    each of them counted alone; ``()`` for any other kind."""
+    if not kind.startswith("Either:") or having.AND in kind:
+        return ()
+
+    def known(one: str) -> bool:
+        return having.chance(one, 1, board, 1, out=False, itself=False) is not None
+
+    arms = tuple(kind.removeprefix("Either:").split("|"))
+    return arms if not known(kind) and all(map(known, arms)) else ()
+
+
+def _added(one: Spread, other: Spread) -> Spread:
+    """How many of two kinds together, each one's number its own (independent)."""
+    out: dict[int, float] = {}
+    for n, p in one:
+        for m, q in other:
+            out[n + m] = out.get(n + m, 0.0) + p * q
+    return tuple(sorted(out.items()))
 
 
 def _some_of(board: Board, turn: int, *, out: bool, less: int) -> Spread:

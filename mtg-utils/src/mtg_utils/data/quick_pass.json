@@ -4034,6 +4034,54 @@
    "why": "G4: a lasting protective grant to a narrowed group no measured cell holds (tapped creatures, untapped Dragons, the chosen type, enchanted creatures, those with a counter put on them): the grant's own reading on the counted or stated share of your creatures the narrowing names, by turn. A threat's timing is unread: a creature tapped by its attack is so on their turn too. Words: 'a narrowing the mix has no cell for'.",
    "decision": "74, 75, 80, 227; G690",
    "example": "Lost in the Maze"
+  },
+  {
+   "id": "R2B.reach.p1",
+   "word": "boost_impact.REACH_GIVEN",
+   "family": "boost",
+   "formula": "the blocks reach adds",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the half round and the counted share are read by the code"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "reach given for good (a static, an attachment, a counter): the creature blocks fliers too (CR 702.17b), so half a round of its own rent times the share of a creature's blocks that are blocks of fliers, counted on the creatures that can block nothing else (evasion.json `blocks_only_fliers`, .21). Nothing on a flier or a creature that has reach. LOW: a group named by a kind the card itself makes (Tangled Skyline's Incubator) is read at the average deck's share of that kind. Words: 'a reach grant'.",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Longshot Squad"
+  },
+  {
+   "id": "R2B.cursed.p1",
+   "word": "boost_impact.MADE_SMALL",
+   "family": "boost",
+   "formula": "the body it was less the body it becomes",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the bands' own stocks and rents"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a Role that makes its creature a 1/1 (CR 111.10j): on the card itself its own stock at that size less its own, a loss; on a creature of yours of your choice, the card's own loss on the turns you hold no other creature of power 2 or less (counted); on an opponent's, what a round of their average creature is worth less while it stays (LOW: you pick the best one); on each of theirs, times how many they have. Its other keywords stay as they are (LOW as a loss). Words: 'a token's, unread'.",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Diminisher Witch"
+  },
+  {
+   "id": "R2B.G7.p1",
+   "word": "boost_impact.X_TOKENS",
+   "family": "boost",
+   "formula": "as many tokens as the X paid",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the X your lands leave over on the turn it comes is read by the code"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "G7: a card cast for {X} that makes X Mutagen tokens as it enters: one token's reading times the X paid by the turn it comes (`how_many.x_paid`: your mana that turn less the cost's other mana; HIGH, as for every X, LOW as such a card is held longer than its mana value says). Words: 'an X amount: X unread'.",
+   "decision": "74, 75, 80, 227; G690",
+   "example": "Mutagen Man, Living Ooze"
   }
  ]
 }

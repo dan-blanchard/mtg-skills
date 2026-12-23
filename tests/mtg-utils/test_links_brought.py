@@ -20,7 +20,7 @@ from mtg_utils._analysis.links.impact import BOARDS
 
 LIMITED, BRAWL = BOARDS["limited"], BOARDS["brawl"]
 RULE_TOKENS = Path(qp.__file__).parents[2] / "data" / "rule_tokens.json"
-RULE_TOKENS_SHA256 = "145ad17d5fe195181a085974068d780ccbb92b7d8753599ddfe778c27d2ee61c"
+RULE_TOKENS_SHA256 = "93f02c402557fdd5bbdb221be8e0f3a860ea6315a9a476eb3a080b7aa42882e5"
 
 
 def _near(value: float, hand: float) -> bool:
@@ -77,17 +77,6 @@ def test_the_facts_of_a_made_bearer_and_of_a_token():
 
 
 # invariant: Cursed Courtier's Cursed Role (CR 111.10j) is the shrinks' half
-def test_a_role_that_makes_smaller_and_an_x_of_mutagens_stay_unread():
-    for name, word in (
-        ("Cursed Courtier", bo.TOKEN_WORD),
-        ("Mutagen Man, Living Ooze", bi.X_WORD),
-    ):
-        got = bi.boosted(testkit.test_card(name), LIMITED)
-        assert got.yours == 0
-        if name == "Cursed Courtier":
-            assert word in got.words
-
-
 def test_the_protection_grants_still_leave_a_brought_bearer():
     # invariant: the protection family's test of the bearer is unchanged
     card = testkit.test_card("Batterskull")
@@ -126,7 +115,9 @@ def test_the_rule_tokens_file_is_pinned():
             4.235,
             2.998,
         ),  # its Monk comes at a flurry, not on arrival
-        ("Elven Bow", 3.857, 3.085),  # its Elf is paid for: a plain Equipment
+        # its Elf is paid for: a plain Equipment; its reach .455 a turn on the body +1/+2
+        # leaves x 3.01 turns x .95 = 1.3 beside the boost (row R2B.reach.p1)
+        ("Elven Bow", 5.058, 4.054),
         ("Valkyrie's Sword", 4.317, 3.009),  # its Angel is paid for
         ("U.S.Agent, John Walker", 4.53, 3.36),  # a Shield token on its maker
     ],
@@ -148,20 +139,6 @@ def test_the_reviewed_cards_read_their_hand_figure(name, limited, brawl):
 def test_the_equips_mana_beside(name, asked):
     got = bi.boosted(testkit.test_card(name), LIMITED)
     assert asked * 0.98 < abs(got.asked) < asked * 1.02, got.asked
-
-
-# invariant: both read unsized on the base too; the review's fix keeps them so
-@pytest.mark.parametrize(
-    "name",
-    [
-        "Cryptic Coat",  # no equip: not read as an Equipment
-        "Goblin Morningstar",  # a die decides the attach
-    ],
-)
-def test_a_brought_creature_still_unread_keeps_its_word(name):
-    got = bi.boosted(testkit.test_card(name), LIMITED)
-    assert got.yours == 0
-    assert bi.OWN_BEARER in got.words
 
 
 # invariant: the Witch reads no Role on itself, as on the base

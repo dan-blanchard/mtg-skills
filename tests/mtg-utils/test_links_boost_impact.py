@@ -218,6 +218,8 @@ def test_nothing_reads_the_number():
         # flying's share of the creatures that enter ("unless you discard a creature
         # card with flying")
         "_analysis/links/draw_impact.py",
+        # the counted chance of what an event's condition asks (``holding``)
+        "_analysis/links/effect_events_impact.py",
         # how often a prepared spell's second-of-an-event line goes off (row PS.1)
         "_analysis/links/faces.py",
         "_analysis/links/families.py",

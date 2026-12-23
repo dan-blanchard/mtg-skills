@@ -2,13 +2,17 @@
  "meta": {
   "what": "the tokens the Comprehensive Rules define (CR 111.10) that change a creature, by phase's token name: what each does, as facts; one row a token",
   "rules": "comprehensive-rules-20261106.txt",
-  "fields": "held: attached (an Aura Role) or counter (a Mutagen's one counter); power / toughness / keywords: what the creature gets; also: the rest of its text, read by nothing here; a row with no power: nothing here sizes it"
+  "fields": "held: attached (an Aura Role) or counter (a Mutagen's one counter); power / toughness / keywords: what the creature gets; also: the rest of its text, read by nothing here; base: the base power and toughness it sets; a row with neither: nothing here sizes it"
  },
  "tokens": {
   "Cursed Role": {
    "rule": "CR 111.10j",
    "held": "attached",
-   "also": "base power and toughness 1/1: a creature made smaller, the shrinks' half of batch B4"
+   "base": [
+    1,
+    1
+   ],
+   "also": ""
   },
   "Monster Role": {
    "rule": "CR 111.10k",

@@ -211,14 +211,17 @@ def test_a_static_group_link_the_number_does_not_size_reads_nothing_with_its_wor
 
 
 @pytest.mark.parametrize("board", [LIMITED, BRAWL, COMMANDER])
-def test_a_lasting_reach_grant_reads_no_figure_and_its_word(board):
+def test_a_lasting_reach_grant_reads_the_blocks_it_adds_never_a_size(board):
     """Assemble the Entmoot ("Creatures you control have reach."): the reach kind's
     rent pools every size, so a figure reads size, not reach (G212.1; the review's
-    F1 read 6.72 on limited, about Glorious Anthem's 6.79): unsized with its word."""
+    F1 read 6.72 on limited, about Glorious Anthem's 6.79). It reads half a round of
+    each body at the counted share of blocks that are of fliers (row R2B.reach.p1): on
+    limited .315 x 2.9 creatures x 2.23 turns out = 2.04."""
     parts = _anthems("Assemble the Entmoot", board)
-    assert all(not p.value for p in parts)
-    assert [p.word for p in parts] == [bi.REACH_GRANT]
-    assert bi.REACH_GRANT in bi.ALL_WORDS
+    anthem = _anthems("Glorious Anthem", board)
+    assert 0 < sum(p.value for p in parts) < sum(p.value for p in anthem) * 0.7
+    if board is LIMITED:
+        assert 1.6 <= sum(p.value for p in parts) <= 2.6
 
 
 @pytest.mark.parametrize("board", [LIMITED, COMMANDER])

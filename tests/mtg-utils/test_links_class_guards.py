@@ -164,6 +164,7 @@ _READ_WITHOUT_A_LINK = frozenset(
         # slice `boost-narrowings`: their own calls read the narrowing, the choice or
         # the price, and no condition value
         "B8.2",
+        "B8.4",  # a share of your creatures (a counter on them): no condition of a link
         "NB.1",
         "NB.2",
         "NB.3",

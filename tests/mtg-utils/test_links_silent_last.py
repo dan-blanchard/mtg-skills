@@ -86,7 +86,9 @@ def test_a_price_on_your_own_creature_is_a_drawback(card, kind):
 
 def test_a_spell_with_flash_under_a_condition_reads_the_condition():
     got = _learned(test_card("Swift Reckoning"), LIMITED)["CastFromZone/flash"]
-    assert 0.4 < got < 0.7
+    # two instants or sorceries in your graveyard, counted by turn (p2-boosts-1): .35
+    # where the one condition value read .7 of the cast
+    assert 0.18 < got < 0.4
 
 
 # invariant: a plain kill has no second effect

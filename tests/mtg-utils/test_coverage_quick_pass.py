@@ -479,13 +479,24 @@ def test_a_one_shot_that_crosses_no_band_is_still_a_zero_answer():
     assert got
 
 
+def test_a_zero_answer_needs_every_effect_of_the_unit_typed_by_its_links():
+    """G281.3: Gwenna's untap: a unit typing an effect no link types is not A-zero."""
+    lines = _abilities("Gwenna, Eyes of Gaea")
+    assert not [a for a in lines if a.sub.startswith(ac.ZERO)]
+
+
 @pytest.mark.parametrize(
-    "name", ["Gwenna, Eyes of Gaea", "Fin Fang Foom", "Kappa Cannoneer"]
+    ("name", "beside"),
+    [
+        ("Fin Fang Foom", "CopySpell"),
+        ("Kappa Cannoneer", "GenericEffect/AddStaticMode"),
+    ],
 )
-def test_a_zero_answer_needs_every_effect_of_the_unit_typed_by_its_links(name):
-    """G281.3: Gwenna's untap, Kappa Cannoneer's grant: a unit typing an effect no link
-    types is not A-zero."""
-    assert not [a for a in _abilities(name) if a.sub.startswith(ac.ZERO)]
+def test_a_raise_of_no_band_leaves_the_effect_beside_it_to_be_learned(name, beside):
+    """A counter past the top band is its number's own 0, as alone (p2-boosts-1): the
+    copy, or "can't be blocked", is asked for by name and learned beside it."""
+    zero = [a for a in _abilities(name) if a.sub.startswith(ac.ZERO)]
+    assert [beside in a.kinds and not a.silent for a in zero] == [True]
 
 
 def test_the_classes_read_only_the_numbers_words():

@@ -1132,10 +1132,18 @@ def _a_class(
     if (
         rules.owner_list
         and all(_zero_answer(lk) for lk in reading)
-        and _only_the_move(links, effects, cr=cr, parked=parked, statics=statics)
+        and (
+            _only_the_move(links, effects, cr=cr, parked=parked, statics=statics)
+            or (
+                not parked
+                and {lk["why"] for lk in reading} <= {bi.NO_CROSSING, bi.TOP_BAND}
+            )
+        )
     ):
         # every link reads 0 as its number's own answer and the unit's links (of any
-        # role) type every effect it has: counted (the Q0 batch)
+        # role) type every effect it has: counted (the Q0 batch). A raise of no band
+        # beside another effect is counted as a raise of one is, and the other effect
+        # is asked for by name (:func:`_silent`)
         fams = ",".join(sorted({lk["family"] for lk in reading}))
         why = min(lk["why"] for lk in reading)
         return A, f"{ZERO}: {why}", fams, 0.0, _worst(map(_zero_input, reading))

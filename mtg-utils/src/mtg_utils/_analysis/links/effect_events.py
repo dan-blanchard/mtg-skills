@@ -45,6 +45,7 @@ from mtg_utils._analysis.links.boosts import (
     _condition,
     _condition_reads,
     _record_facts,
+    _unit_asks,
     _with_use_facts,
     in_delayed_trigger,
 )
@@ -200,6 +201,8 @@ class EffectEventLink:
     #: ``boosts._condition_reads``): what ``quick_pass.admits`` reads.
     condition: str = ""
     condition_reads: tuple[tuple[str, int], ...] = ()
+    #: What it asks you to have, where a file counts it (``boosts._unit_asks``).
+    asks: tuple[str, int, bool] | None = None
     #: The ability unit (``<tree name>|<index>``) and its ability key.
     unit: str = ""
     ability: str = ""
@@ -1078,6 +1081,7 @@ def _unit_links(
                 conditional=_stated_condition(tree, node) or _may_pay(tree, node),
                 condition=_condition(unit, node),
                 condition_reads=_condition_reads(unit, node),
+                asks=_unit_asks(unit, node),
                 **{
                     **_record_facts(tree, node),
                     # a land found is the finder's gain: they say yes

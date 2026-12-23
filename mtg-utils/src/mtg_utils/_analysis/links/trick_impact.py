@@ -351,12 +351,17 @@ def other_families(card: dict, faces: frozenset[str], unit: str = "") -> frozens
 
 def _only_given_up(card: dict) -> bool:
     """Whether all that leaves is a permanent of yours given up for more as the spell
-    resolves ("You may sacrifice a Food. If you do, ... +4/+4": no removal beside)."""
+    resolves ("You may sacrifice a Food. If you do, ... +4/+4") or as an optional cost
+    of its cast (bargain, CR 702.166a): no removal beside."""
     from mtg_utils._analysis.links import families
 
     fam = families.by_name(_LEAVE)
     left = [lk for side in fam.sides for lk in fam.built(whole(card), side)]
-    return all(lk.whose == "yours" and lk.paid_on_resolution for lk in left)
+    return all(
+        lk.whose == "yours"
+        and (lk.paid_on_resolution or (lk.role == "cost" and lk.avoidable))
+        for lk in left
+    )
 
 
 def _keyword_only(link: BoostLink) -> bool:

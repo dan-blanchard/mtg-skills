@@ -134,6 +134,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     waits_for_a_nth_counter,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
+from mtg_utils._card_ir.paid_costs import ANY_NUMBER
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -455,6 +456,8 @@ class BoostLink:
     #: select's 1/1, CR 702.182a; For Mirrodin!'s 2/2, CR 702.163a; an Army's counters,
     #: CR 701.47a; a face-down 2/2, CR 708.2a).
     first_bearer: tuple[int, int] | None = None
+    #: The share of a die's rows that attach the card to it (CR 706.2); 1 with no die.
+    bearer_chance: float = 1.0
     #: On +1/+1 counters put on the tokens the same ability just made (phase's
     #: ``LastCreated``): their printed power and toughness, and how many were made
     #: ("create a 0/0 ... Fractal creature token. Put three +1/+1 counters on it").
@@ -2155,6 +2158,7 @@ def _attach_link(
             held=ATTACHED,
             moves="itself" if itself else "another",
             first_bearer=_made_bearer(unit, node, target) if itself else None,
+            bearer_chance=_die_share(unit, node) if itself else 1.0,
             bearer_paid=itself and _made_for_a_cost(unit, node, target),
             **whom,
         )
@@ -2178,8 +2182,8 @@ def _made_bearer(
         return None
     nodes = [c.node for c in unit.effects]
     at = next((i for i, n in enumerate(nodes) if n is node), 0)
-    if any(tag_of(n) == "RollDie" for n in nodes):
-        return None
+    if any(tag_of(n) == "RollDie" for n in nodes) and _die_share(unit, node) == 1:
+        return None  # the die decides something else of it
     for made in reversed(nodes[:at]):
         tag = tag_of(made)
         if tag == "Amass":
@@ -2191,6 +2195,23 @@ def _made_bearer(
             p, t = (_fixed(getattr(made, k, None)) for k in ("power", "toughness"))
             return None if p is None or t is None else (p, t)
     return None
+
+
+def _die_share(unit: AbilityUnit, node: object) -> float:
+    """The share of a die's results that do ``node`` (its row's numbers over its
+    sides), 1.0 where no die's row holds it."""
+    for c in unit.effects:
+        if tag_of(c.node) != "RollDie":
+            continue
+        rows = [
+            r
+            for r in getattr(c.node, "results", None) or ()
+            if any(n is node for n in iter_typed_nodes(r))
+        ]
+        if rows:
+            sides = getattr(c.node, "sides", None) or 1
+            return sum(r.max - r.min + 1 for r in rows) / sides
+    return 1.0
 
 
 def _made_number(unit: AbilityUnit, node: object) -> int | None:
@@ -2251,16 +2272,20 @@ def _token_link(
         return (
             _equipment_token(unit, node, made) if (count, how) == (1, "fixed") else made
         )
-    if row is None or "power" not in row:
+    sets = (row or {}).get("base")
+    small = cast("tuple[int, int]", tuple(sets)) if sets else None
+    if row is None or ("power" not in row and small is None):
         return made  # its text sets or grants what no reading here sizes
     known = {
         "rule": row["rule"],
         "token": str(getattr(node, "name", "")),
-        "power": row["power"],
-        "toughness": row["toughness"],
+        "power": row.get("power", 0),
+        "toughness": row.get("toughness", 0),
+        "sets_base": small is not None,
+        "base_set": small,
         "amount": how,
         "count": count,
-        "keywords": tuple(row["keywords"]),
+        "keywords": tuple(row.get("keywords", ())),
         "turns_later": int(row.get("turns_later", 0)),
     }
     if row["held"] == COUNTER:
@@ -2279,10 +2304,22 @@ def _token_link(
         )
     )
     recipient = "self" if itself else "yours"
+    each = _done_for_each(unit) if tag_of(onto) == "ParentTarget" else None
+    if each is not None:
+        onto = each  # "for each creature your opponents control, ... that creature"
     if not itself and tag_of(onto) not in OBJECT_FILTER_TAGS:
         return made
-    whom = _whom(tree, unit, node, onto, recipient, group=False)
+    whom = _whom(tree, unit, node, onto, recipient, group=each is not None)
     return None if whom is None else replace(made, **{**known, **whom})
+
+
+def _done_for_each(unit: AbilityUnit) -> object | None:
+    """The objects an ability is done once for each of (phase's ``repeat_for`` of an
+    ``ObjectCount``), as their filter; ``None`` where it is done once."""
+    counted = getattr(getattr(unit.node, "repeat_for", None), "qty", None)
+    return (
+        getattr(counted, "filter", None) if tag_of(counted) == "ObjectCount" else None
+    )
 
 
 def _equipment_token(unit: AbilityUnit, node: object, made: BoostLink) -> BoostLink:
@@ -2924,6 +2961,30 @@ def _watch_narrowed(unit: AbilityUnit) -> tuple[str, ...]:
     return tuple(t for t in _narrowing(watched) if t not in _WATCH_PLAIN)
 
 
+def _by_what_it_taps(unit: AbilityUnit, link: BoostLink) -> BoostLink:
+    """A one-turn "+X/+0" whose X is how many untapped artifacts of yours its cost taps
+    ("Tap X untapped artifacts you control"), as a count of your artifacts: tapping all
+    of them is free but for what they would do untapped (HIGH)."""
+    if link.amount != "x" or link.held != TURN:
+        return link
+    cost = getattr(unit.node, "cost", None)
+    for part in list_field(cost, "costs") or [cost]:
+        asked = getattr(part, "requirement", None)
+        filt = getattr(part, "filter", None)
+        if tag_of(part) != "TapCreatures" or getattr(asked, "count", 0) != ANY_NUMBER:
+            continue
+        if list(getattr(filt, "type_filters", None) or ()) != ["Artifact"]:
+            continue
+        return replace(
+            link,
+            amount="counted",
+            counts=f"{having.YOURS}Type:Artifact",
+            count_per=link.x_signs,
+            x_signs=(0, 0),
+        )
+    return link
+
+
 def _with_use_facts(
     tree: ConceptTree, unit: AbilityUnit, links: list[BoostLink]
 ) -> list[BoostLink]:
@@ -2964,6 +3025,7 @@ def _with_use_facts(
                     ),
                 }
             link = replace(link, **used)  # type: ignore[arg-type]  # noqa: PLW2901
+            link = _by_what_it_taps(unit, link)  # noqa: PLW2901
             if (given := _removed_to_do_it(tree, unit)) is not None:
                 link = replace(  # noqa: PLW2901
                     link, counter_uses=fewer_uses(link.counter_uses, given)

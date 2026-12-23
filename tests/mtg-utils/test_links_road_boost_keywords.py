@@ -65,8 +65,9 @@ def test_a_young_hero_role_is_its_first_counter(name, limited, brawl):
 
 
 # invariant: a Cursed Role (its bearer a 1/1) is still read by nothing
-def test_a_cursed_role_stays_unread():
-    assert not bi.boosted(test_card("Cursed Courtier"), LIMITED).yours
+def test_a_cursed_role_on_its_own_card_is_a_loss():
+    # a 3/3 made a 1/1 (row R2B.cursed.p1): 1.9 a round x 1.5 to 2.3 rounds
+    assert -4.4 < bi.boosted(test_card("Cursed Courtier"), LIMITED).yours < -2.6
 
 
 @pytest.mark.parametrize(

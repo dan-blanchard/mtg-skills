@@ -40,6 +40,8 @@ from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.answers import NO_CONDITION
+from mtg_utils._analysis.links.boost_impact import holding
+from mtg_utils._analysis.links.boosts import BoostLink
 from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
 from mtg_utils._analysis.links.effect_events import (
     GROUP,
@@ -60,7 +62,7 @@ from mtg_utils._analysis.links.outcomes import arm_chance, arm_value, taken
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
@@ -169,6 +171,24 @@ def link_words(link: EffectEventLink) -> frozenset[str]:
     return frozenset(out)
 
 
+def _held_chance(
+    link: EffectEventLink, card: dict, board: Board
+) -> Callable[[int], float] | None:
+    """The counted chance, by own turn, that you have what the link's condition asks
+    (``boost_impact.holding``); ``None`` where no file answers."""
+    if link.asks is None:
+        return None
+    asker = BoostLink(
+        card=link.card,
+        rule="",
+        verb=link.verb,
+        unit=link.unit,
+        delivery=link.delivery,
+        asks=link.asks,
+    )
+    return holding(asker, card, board)
+
+
 def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
     """``(turn, q)`` of the link's uses (its condition lifted where it states one),
     with the one condition value for that condition; none for a use gated on a cast
@@ -188,6 +208,9 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
         stays_as(card),
     )
     f = board.conditional if link.conditional else 1.0
+    if link.conditional and (held := _held_chance(link, card, board)) is not None:
+        # what the condition asks is counted by turn: that share, not the one value
+        got, f = tuple((t, n * held(t)) for t, n in got), 1.0
     if link.verb == MELD:
         # its condition is the other card itself, seen as seldom as a second copy of a
         # card; and the two become one once, not on every turn

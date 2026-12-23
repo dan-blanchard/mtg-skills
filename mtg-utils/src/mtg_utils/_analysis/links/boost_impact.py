@@ -146,6 +146,7 @@ from mtg_utils._analysis.links.boosts import (
     SHRINK_WORD,
     SPENT_ON_IT,
     STATIC,
+    TOKEN_WORD,
     TURN,
     UNCOUNTED,
     UNLOCKS,
@@ -168,6 +169,7 @@ from mtg_utils._analysis.links.impact import (
     _face_colours,
     _figure,
     arrival_profiles,
+    evasion_input,
     from_turn,
     printed_value,
     refill_of,
@@ -480,11 +482,7 @@ MOVES_ITSELF = "an Aura moved to another creature by its own ability: learned"
 #: an attach of the card onto a player (an Aura that enchants one): no creature's boost
 PLAYER_BEARER = "attaches to a player: no creature's boost"
 TRIGGER_KEYWORDS = frozenset(
-    {"exalted", "battle cry", "evolve", "prowess", "fabricate"}
-)
-REACH_GRANT = (
-    "a reach grant: the reach kind's rent pools every size, so a figure would read"
-    " size, not reach (unsized)"
+    {"exalted", "battle cry", "battlecry", "evolve", "prowess", "fabricate"}
 )
 MOVES_ANOTHER = "moves another Aura or Equipment: its boost is that card's"
 OWN_BEARER = (
@@ -552,7 +550,6 @@ WORDS: tuple[str, ...] = (
     CONDITIONAL_HASTE,
     LOSES_ABILITIES,
     HASTE_GRANT,
-    REACH_GRANT,
     NO_COLUMN,
     TURN_REACH,
     TRIGGER_KEYWORD,
@@ -903,11 +900,35 @@ def body_risen(
 
 
 def keyword_rent(column: str, kind: str, turn: int) -> float:
+    if column == _REACH:
+        return _reach_worth(kind, turn, _rent)
     return bp.keyword_rent(SIDE, column, kind, turn)
 
 
-def _keyword_stock(column: str, _kind: str, turn: int) -> float:
+def _keyword_stock(column: str, kind: str, turn: int) -> float:
+    if column == _REACH:
+        return _reach_worth(kind, turn, stock)
     return bp.keyword_stock(SIDE, column, turn)
+
+
+def _reach_worth(kind: str, turn: int, worth: Callable[[str, int], float]) -> float:
+    """What reach adds to a body (row :data:`REACH_ROW`): it blocks fliers too (CR
+    702.17b), so the blocking half of its own ``worth`` at the counted share of blocks
+    that are blocks of fliers. A flier and a creature with reach block them already."""
+    if not kind.startswith(_NEITHER):
+        return 0.0
+    half = ability_boost_rates()["read"]["half_round"][TURN]["own"]
+    fliers = evasion_input()["blocks_only_fliers"]["blocks"]
+    return worth(kind, turn) * half * fliers
+
+
+def _columns(link: BoostLink) -> tuple[str, ...]:
+    """The keywords a grant's reading sizes: the measured columns, and reach where it
+    lasts and the grant is not flying too."""
+    kws = folded_keywords(link)
+    lasts = link.held not in (TURN, NEXT_TURN) and _FLYING not in kws
+    reach = (_REACH,) if _REACH in kws and lasts else ()
+    return (*bp.columns_of(kws), *reach)
 
 
 def keyword_step(
@@ -970,7 +991,11 @@ def cell_gain(
     def granted(before: str) -> Callable[[str], float]:
         def at(kind: str) -> float:
             return sum(
-                (cast("Mapping", without)[column][before] or 0)
+                (
+                    1
+                    if column == _REACH
+                    else cast("Mapping", without)[column][before] or 0
+                )
                 * keyword_step(keyword, holds, column, kind, turn)
                 for column in columns
             )
@@ -1089,7 +1114,10 @@ def _counts_itself(link: BoostLink, card: dict) -> bool | None:
 
 def _body_word(body: CreatureBody, gain_p: int, gain_t: int) -> str:
     if not body.creature:
-        return NO_CREATURE
+        # a Vehicle fights at its printed size: past the top band a counter is nothing
+        printed = (body.power, body.toughness)
+        size = 0 if None in printed else sum(cast("tuple[int, int]", printed))
+        return TOP_BAND if size and bp.band(size) == _top_band() else NO_CREATURE
     kind = bp.kind_of(body)
     if kind is None:
         return UNREAD_BODY
@@ -1209,7 +1237,7 @@ def _own_sizable(link: BoostLink) -> bool:
     kws = folded_keywords(link)
     return (
         (link.power or 0) + (link.toughness or 0) > 0
-        or bool(bp.columns_of(kws))
+        or bool(_columns(link))
         or bool(_to_kind(link))
         or bp.HASTE in kws
     )
@@ -1260,8 +1288,8 @@ def _keyword_counter_word(link: BoostLink, card: dict) -> str:
         return KEYWORD_COUNTER
     if kws <= PROTECTIVE_KEYWORDS:
         return PROTECTION_WORD
-    if not (bp.columns_of(kws) or _to_kind(link)):
-        return REACH_GRANT if _REACH in kws else no_column(link)
+    if not (_columns(link) or _to_kind(link)):
+        return no_column(link)
     if link.loses_abilities:
         return LOSES_ABILITIES
     if link.who == "self":
@@ -1758,7 +1786,7 @@ def _own_step(
         for k in folded_keywords(link)
         if bp.INCLUDES.get(k) in body.keywords
     }
-    granted = tuple(c for c in bp.columns_of(folded_keywords(link)) if c not in printed)
+    granted = tuple(c for c in _columns(link) if c not in printed)
 
     def keywords(kind: str) -> float:
         return sum(keyword_step(keyword, held, c, kind, turn) for c in granted)
@@ -2310,7 +2338,7 @@ def _part_of_them(
     its narrowing gains nothing with it; ``None`` where nothing reads it."""
     plain = replace(link, narrowed=())
     whole_group = link_boosted(plain, card, board, when)
-    if whole_group.word in (*_NOTHING, REACH_GRANT):
+    if whole_group.word in _NOTHING:
         return whole_group
     if (share := share_there(link, card, board)) is None:
         return None
@@ -2452,15 +2480,20 @@ def holding(link: BoostLink, card: dict, board: Board) -> When | None:
         casts = ci.own_cast_rates_input()["yours"]["own"]["instant_sorcery"]["mean"]
         return cast("When", lambda turn: min(casts[min(turn, len(casts)) - 1], 1))
     if kind == SPENT_ON_IT:
-        # the share of your casts of a turn whose mana value is that high
+        # the share of your casts of a turn whose mana value is that high; past the
+        # highest counted, the condition value once for each mana more
         rates = ci.own_cast_rates_input()["yours"]["own"]
-        if (high := rates.get(f"mv_ge{least}")) is None:
+        counted = [n for n in range(least, 0, -1) if f"mv_ge{n}" in rates]
+        if not counted:
             return None
-        some, every = high["mean"], rates["all"]["mean"]
+        more = board.conditional ** (least - counted[0])
+        some, every = rates[f"mv_ge{counted[0]}"]["mean"], rates["all"]["mean"]
         return cast(
             "When",
             lambda turn: (
-                some[at] / every[at] if every[at := min(turn, len(every)) - 1] else 0
+                more * some[at] / every[at]
+                if every[at := min(turn, len(every)) - 1]
+                else 0
             ),
         )
     if kind == having.GAINED or kind.startswith(having.ENTERS):
@@ -2696,7 +2729,7 @@ def _on_others(
     gain = ((link.power or 0) + (link.toughness or 0)) * cast("int", link.count)
     reach = group_reach if link.who == GROUP else pick_reach
     worth = reached = 0.0
-    columns = bp.columns_of(folded_keywords(link))
+    columns = _columns(link)
     for turn, q in profile:
         n, cell = reach(link, card, board, turn)
         step = (
@@ -2728,8 +2761,8 @@ def _protective(keyword: str) -> bool:
 def _to_kind(link: BoostLink) -> str:
     """The kind a grant moves a body to: ``flying`` (a kind, not a column),
     ``""`` for none. Reach is never one: its kind pools every size, so a move
-    to it would read size, not reach (G212.1); a reach grant is a keyword no
-    number reads (:data:`REACH_GRANT`, or a mark beside P/T it sizes)."""
+    to it would read size, not reach (G212.1); a reach grant is the blocks it adds
+    (:func:`_reach_worth`)."""
     return _FLYING if _FLYING in folded_keywords(link) else ""
 
 
@@ -2737,9 +2770,7 @@ def _sizable(link: BoostLink) -> bool:
     """Whether the number reads anything of a static group link: a P/T gain,
     a measured keyword column, or a kind it moves a body to."""
     gain = (link.power or 0) + (link.toughness or 0)
-    return (
-        gain > 0 or bool(bp.columns_of(folded_keywords(link))) or bool(_to_kind(link))
-    )
+    return gain > 0 or bool(_columns(link)) or bool(_to_kind(link))
 
 
 def _anthem_word(link: BoostLink) -> str:
@@ -2778,8 +2809,6 @@ def _static_word(link: BoostLink) -> str:
         return PROTECTION_WORD
     if bp.HASTE in kws and all(_protective(k) for k in kws - {bp.HASTE}):
         return HASTE_GRANT
-    if _REACH in kws and all(_protective(k) for k in kws - {_REACH, bp.HASTE}):
-        return REACH_GRANT
     return no_column(link)
 
 
@@ -2794,7 +2823,7 @@ def _anthem_marks(link: BoostLink) -> tuple[str, ...]:
         marks.append(UNREAD_PROTECTION)
     if bp.HASTE in kws:
         marks.append(UNREAD_HASTE)
-    read = {*bp.KEYWORD_COLUMNS, _FLYING, bp.HASTE}
+    read = {*bp.KEYWORD_COLUMNS, _FLYING, _REACH, bp.HASTE}
     if any(not _protective(k) and k not in read for k in kws):
         marks.append(UNREAD_NO_COLUMN)
     if link.side == "each":
@@ -2816,7 +2845,7 @@ def _anthem(
     rents: a static applies while its source stays, CR 604.2, to whatever its
     text indicates at each moment, CR 611.3a)."""
     gain = (link.power or 0) + (link.toughness or 0)
-    columns = bp.columns_of(folded_keywords(link))
+    columns = _columns(link)
     to_kind = _to_kind(link)
     total = 0.0
     for turn, w in profile:
@@ -2902,6 +2931,12 @@ def _first_bearer(card: dict) -> tuple[int, int] | None:
     )
 
 
+def _bearer_chance(card: dict) -> float:
+    """The chance its arrival attaches the card to the creature it brings
+    (``BoostLink.bearer_chance``: a die's)."""
+    return min((lk.bearer_chance for lk in card_boost_links(card)), default=1.0)
+
+
 def _attached_kind(card: dict) -> str:
     """:data:`EQUIPMENT` for a card that moves itself onto a creature of yours
     (it stays when its creature leaves and moves on, CR 301.5c, 704.5n), else
@@ -2934,7 +2969,11 @@ def bearer_word(link: BoostLink, card: dict, *, first: bool = False) -> str:
         return MOVES_ANOTHER
     if _own_bearer(card):
         read = first and (_first_bearer(card) or _bearer_paid(card))
-        return "" if read and _attached_kind(card) == EQUIPMENT else OWN_BEARER
+        if read and _attached_kind(card) == EQUIPMENT:
+            return ""
+        # an Equipment with no equip ability stays on the creature it brings, as an
+        # Aura does
+        return "" if first and _first_bearer(card) else OWN_BEARER
     if stays_as(card) == "creature":
         # its printed body is the body family's for every turn it is out
         return CREATURE_OR_ATTACHED
@@ -3049,7 +3088,7 @@ def _own_turns_attack(
                 gain,
                 _rent,
                 to_kind=_to_kind(link),
-                columns=bp.columns_of(folded_keywords(link)),
+                columns=_columns(link),
                 without=boost_inputs()["kw"][_turn_key(before)],
                 held=_held_columns(link),
             )
@@ -3134,7 +3173,7 @@ def _average(link: BoostLink, turn: int, *, stocks: bool) -> float:
         (link.power or 0) + (link.toughness or 0),
         stock if stocks else _rent,
         to_kind=_to_kind(link),
-        columns=bp.columns_of(folded_keywords(link)),
+        columns=_columns(link),
         without=boost_inputs()["kw"][key],
         keyword=_keyword_stock if stocks else keyword_rent,
     )
@@ -3149,7 +3188,7 @@ def _on_body(link: BoostLink, body: CreatureBody, turn: int, *, stocks: bool) ->
     d = (link.power or 0, link.toughness or 0)
     printed = bp.keyword_columns(body)
     keyword = _keyword_stock if stocks else keyword_rent
-    granted = tuple(c for c in bp.columns_of(folded_keywords(link)) if c not in printed)
+    granted = tuple(c for c in _columns(link) if c not in printed)
 
     def keywords(after: str) -> float:
         return sum(keyword_step(keyword, {}, c, after, turn) for c in granted)
@@ -3265,6 +3304,20 @@ def _token_part(link: BoostLink, card: dict, board: Board) -> Part:
         # as many tokens as something counts that no file holds: ONE (LOW)
         one = _token_part(replace(link, amount="fixed", count=1), card, board)
         return qp.quick(one, qp.row(ONE_ROW)) if one.value else one
+    if link.amount == "x" and link.own_moment and "{X}" in _face_cost(link, card):
+        # as many tokens as the X its card was cast for, by the turn it comes
+        cost = _face_cost(link, card)
+        other, symbols = int(_cost_value(cost)), cost.count("{X}")
+        rows = arrival_rows(card, board)
+        many = sum(
+            q * sum(n * p for n, p in how_many.x_paid(other, symbols, board, t))
+            for t, q in rows
+        ) / (sum(q for _t, q in rows) or 1.0)
+        one = _token_part(replace(link, amount="fixed", count=1), card, board)
+        if not one.value:
+            return one
+        whole = replace(one, value=one.value * many, events=one.events * many)
+        return qp.marked(whole, qp.row(X_TOKENS_ROW))
     if link.price == "mana" and link.price_mana:
         # "you may pay {2}. If you do": paid at the condition value, its mana too
         free = replace(link, price="", conditional=False)
@@ -3291,6 +3344,8 @@ def _token_part(link: BoostLink, card: dict, board: Board) -> Part:
         got = qp.reread(qp.BOOST, word, link, lambda lk: _token_part(lk, card, board))
         if got is not None:
             return got
+    if word == TOKEN_ROLE and link.base_set:
+        return _made_small(link, card, board)
     row = qp.row_for(qp.BOOST, word, link)
     if row is None or row["formula"] != "a token's":
         return Part(kind, link.unit, link.ability, word=word)
@@ -3357,6 +3412,61 @@ def _token_part(link: BoostLink, card: dict, board: Board) -> Part:
         asked=asked * share,
     )
     return qp.quick(part, row)
+
+
+def _made_small(link: BoostLink, card: dict, board: Board) -> Part:
+    """What a Role that sets its creature's base power and toughness (a Cursed Role, CR
+    111.10j) does, for as long as the creature stays (row :data:`CURSED_ROW`). On the
+    card itself: its own body's stock at that size less its own, a loss. On a creature
+    of yours of your choice, the card itself on the turns you have no other of the
+    small band. On one of theirs (or one of either side's: aimed at theirs), or on each
+    of theirs, what a round of the average creature of theirs is worth less."""
+    noted: list[str] = []
+    profile, once = _profile(link, card, board, noted)
+    size = cast("tuple[int, int]", link.base_set)
+    body = card_body(card)
+    if link.who == "self" or (link.side == "yours" and _own_creature(link, card)):
+        was = bp.kind_of(body)
+        now = bp.kind_of(replace(body, power=size[0], toughness=size[1]))
+        kind = ON_ITSELF
+
+        def alone(turn: int) -> float:
+            if link.who == "self":
+                return 1.0
+            small = having.chance(_SMALL_ONE, 1, board, turn, out=True, itself=False)
+            return 1 - (small or 0.0)
+
+        value = (
+            sum(q * alone(t) * (stock(now, t) - stock(was, t)) for t, q in profile)
+            if was and now
+            else 0.0
+        )
+    elif link.side == "yours":
+        return Part(AURA, link.unit, link.ability, word=TOKEN_WORD)
+    else:
+        kind = AURA
+        less = functools.partial(_smaller, after_of=lambda s: min(s, sum(size)))
+        value = _while_theirs_stays(profile, board, less)
+        if link.who == GROUP:
+            each = dict.fromkeys((t for t, _q in profile), 0.0)
+            for t in each:
+                each[t] = sum(n * p for n, p in board.spread("theirs", t, out=True))
+            rows = tuple((t, q * each[t]) for t, q in profile)
+            value = board.opponents * _while_theirs_stays(rows, board, less)
+    value *= chance(_as_life(link), note=noted.append)
+    if not value:
+        word = NO_CROSSING if profile else NO_USE
+        return Part(kind, link.unit, link.ability, word=word)
+    part = Part(
+        kind,
+        link.unit,
+        link.ability,
+        value=value,
+        status=STATED,
+        inputs=_inputs(board, kind, profile, noted, link, once=once),
+        marks=(REACH_SHARE,),
+    )
+    return qp.marked(part, qp.row(CURSED_ROW))
 
 
 def _equips(
@@ -3493,7 +3603,7 @@ def _static_rows(
     rents or stocks (stated, decision 30) and your creatures' shares without
     them."""
     rows: list[tuple[str, str]] = []
-    columns = bp.columns_of(folded_keywords(link))
+    columns = _columns(link)
     if (link.power or 0) + (link.toughness or 0) > 0 or _to_kind(link):
         rows += (
             [(BAND, STATED), (STOCKS, here)]
@@ -3512,6 +3622,7 @@ def _static_rows(
             bp.keyword_status(SIDE, column, turn) == STATED
             for turn, _w in profile
             for column in columns
+            if column != _REACH
         ):
             rows.append((CAUTIOUS, STATED))
     return rows
@@ -3534,6 +3645,14 @@ COUNT_IF_ROW = "R2B.G2"
 FURTHER_ROW = "R2B.G3"
 #: The row of a narrowing no measured cell holds, and what it reads.
 PART_ROW = "R2B.G4"
+#: The row of as many tokens as the X paid for the card.
+X_TOKENS_ROW = "R2B.G7.p1"
+#: The row of a token that makes its creature a 1/1.
+CURSED_ROW = "R2B.cursed.p1"
+#: The creature you give up least with, where you must make one of yours smaller.
+_SMALL_ONE = "Power:LE:2"
+#: The row of reach given to a creature for good.
+REACH_ROW = "R2B.reach.p1"
 #: The row of a mana price on a trigger, its share of the firings paid.
 PRICED_ROW = "R2B.G9"
 MANA_PRICE = "a mana price on its trigger: paid at the condition value"
@@ -3541,6 +3660,9 @@ MANA_PRICE = "a mana price on its trigger: paid at the condition value"
 HANDED_ROW = "R2B.G9b"
 HANDED = "an activated ability an Aura hands its creature: used as its own"
 PART_OF_THEM = "a narrowing no cell holds: at the share it names"
+REACH_GIVEN = "reach given for good: the blocks of fliers it adds"
+MADE_SMALL = "a Role that makes its creature a 1/1"
+X_TOKENS = "as many tokens as the X its card was cast for"
 FURTHER = "a condition that asks several of a thing, once more a further one"
 
 
@@ -3557,7 +3679,8 @@ def count_word(link: BoostLink) -> str:
     if key.startswith(having.YOURS):
         kind = _kind_counted(key)[0]
         there = having.chance(kind, 1, LIMITED, 1, out=False, itself=False)
-        return COUNT_KIND if there is None else ""
+        known = there is not None or how_many.counted_arms(kind, LIMITED)
+        return "" if known else COUNT_KIND
     if key in _THEIRS_COUNTS or key.startswith("theirs:"):
         return COUNT_THEIRS
     return COUNT_TYPE
@@ -3612,6 +3735,8 @@ def held_levels(
     """:func:`_levels_on` for a count's ``key`` on any family's link (its record and use
     facts read by name)."""
     link = cast("BoostLink", link)
+    if key == having.OWN_COUNTERS and link.own_death and not stated_amount(key, card):
+        return _grown_by(card, board)
     if key.startswith(having.OWN):
         return ((stated_amount(key, card), 1.0),)
     there = not (link.own_death or link.graveyard or link.from_hand)
@@ -3625,6 +3750,20 @@ def held_levels(
         # "the number of Shrines you control" on a Shrine: never none of them
         itself = is_named((key.removeprefix(how_many.PERMANENT),), link, card)
     return how_many.levels_of(key, card, board, turn, out=out, itself=itself)
+
+
+def _grown_by(card: dict, board: Board) -> tuple[tuple[int, float], ...]:
+    """How many +1/+1 counters a creature that enters with none has as it dies: those
+    its own abilities place on it a stay (row :data:`COUNT_ROW`; either: a stay cut
+    short has fewer, one that lasts more), between the two whole numbers around it."""
+    placed = sum(
+        link_boosted(lk, card, board).events
+        for lk in card_boost_links(card)
+        if (lk.held, lk.counter, lk.who) == (COUNTER, "P1P1", "self")
+    )
+    came = sum(share for _turn, share in arrival_rows(card, board))
+    each = placed / came if came else 0.0
+    return ((int(each), 1 - each % 1), (int(each) + 1, each % 1))
 
 
 def stated_amount(key: str, card: dict) -> int:
@@ -3764,11 +3903,19 @@ def _counted_part(
     carries or every level reads 0 (the word of the likeliest level)."""
     kind = _kind_of_link(link, card)
     word = count_word(link)
+    if link.counts == having.OWN_COUNTERS and _attached(link) and bestow_cost(card):
+        # the counters come alike to the Aura and to the creature the card is when
+        # cast so, which brings its own body beside them
+        return Part(kind, link.unit, link.ability, word=BESTOWED_NO_MORE)
     if not word and link.counts.startswith(having.YOURS):
         # the board's own composition, never limited's (G471 (2))
         yours = _kind_counted(link.counts)[0]
-        if having.chance(yours, 1, board, 1, out=False, itself=False) is None:
+        there = having.chance(yours, 1, board, 1, out=False, itself=False)
+        if there is None and not how_many.counted_arms(yours, board):
             word = COUNT_KIND
+    elif word == COUNT_KIND and link.counts.startswith(having.YOURS):
+        # no file holds the kind on any board: ONE of it (row :data:`ONE_ROW`)
+        return _counted_part(replace(link, counts=how_many.SOME), card, board, when)
     if (
         not word
         and link.counts.startswith(how_many.NEW)
@@ -4019,28 +4166,46 @@ def _on_their_creature(link: BoostLink, card: dict, board: Board, when: When) ->
     """The worth of an Aura's loss of power: from each turn it is cast with a creature
     of theirs to enchant, a round of that creature's lesser size (:func:`_weaker`) for
     as long as it stays, as a creature of yours does."""
+    lost = -(link.power or 0)
+    return _while_theirs_stays(
+        arrival_rows(card, board), board, lambda t: when(t) * _weaker(t, lost)
+    )
+
+
+def _while_theirs_stays(
+    rows: tuple[tuple[int, float], ...], board: Board, worth: Callable[[int], float]
+) -> float:
+    """``worth`` a round on a creature of theirs, from each turn of ``rows`` with one of
+    theirs there to put it on, for as long as that creature stays."""
     on, total = bp.read_on(board), 0.0
-    for came, share in arrival_rows(card, board):
+    for came, share in rows:
         turns = from_turn(came, on, "creature", 0, None, 1 / on.reaches[came])
         total += (
             share
             * board.at_least("theirs", 1, came)
-            * sum(w * when(t) * _weaker(t, -(link.power or 0)) for t, w in turns if w)
+            * sum(w * worth(t) for t, w in turns if w)
         )
     return total
 
 
 def _weaker(turn: int, lost: int) -> float:
     """What a round of own turn ``turn`` is worth to its controller less for a creature
-    of theirs that has ``lost`` less power: the band step of the measured rent of a body
-    on their side, over the average creature's sizes. More than its power is no
+    of theirs that has ``lost`` less power (:func:`_smaller`). More than its power is no
     matter (CR 510.1a: it deals none): the lowest band is the floor."""
+    return _smaller(turn, lambda size: size - lost)
+
+
+def _smaller(turn: int, after_of: Callable[[int], int]) -> float:
+    """What a round of own turn ``turn`` is worth to its controller less for a creature
+    of theirs whose power and toughness ``after_of`` gives from what they were: the band
+    step of the measured rent of a body on their side, over the average creature's
+    sizes."""
     cell = boost_inputs()["mix"]["board"][_turn_key(turn)]
     total = 0.0
     for fly in (_FLYING, _NEITHER):
         for key, share in cell[fly].items():
             size = _size_of(key)
-            after = size - lost
+            after = after_of(size)
             step = bp.rent("theirs", _kind(size, fly), turn) - bp.rent(
                 "theirs", _kind(after, fly), turn
             )
@@ -4402,7 +4567,22 @@ def link_boosted(
             arrived = tuple((t, x * bearer_fits(link, board, t)) for t, x in arrived)
             marks.append(BEARER_KIND)
         brought = _first_bearer(card) if kind == EQUIPMENT else None
-        if brought:
+        chance_of = _bearer_chance(card)
+        if kind == AURA and (stays_on := _first_bearer(card)):
+            made = _made_body(stays_on)
+            value = sum(q * _on_body(link, made, t, stocks=True) for t, q in arrived)
+            noted.append(FIRST_BEARER)
+        elif brought and chance_of < 1:
+            # a die attaches it to the creature it brings, or leaves both apart
+            stays = _bearer_share(
+                arrival_rows(card, board), board, printed_value(card), None
+            )
+            alive = {t: b for t, _w, b in stays}
+            on_it = _with_first(link, board, profile, alive, _made_body(brought))
+            apart = _on_creature(link, board, profile, stocks=False)
+            value = chance_of * on_it + (1 - chance_of) * apart
+            noted.append(FIRST_BEARER)
+        elif brought:
             stays = _bearer_share(
                 arrival_rows(card, board), board, printed_value(card), None
             )
@@ -4510,6 +4690,8 @@ def link_boosted(
         if not anyone.word:
             part = replace(part, value=min(part.value, anyone.value))
         part = qp.marked(part, qp.row(PICK_ROW))
+    if _REACH in _columns(link):
+        part = qp.marked(part, qp.row(REACH_ROW))
     if attackers_read(link):
         part = qp.marked(part, qp.row(ATTACKERS_ROW))
     if link.bearer_is:
@@ -4533,7 +4715,7 @@ def _quick_word(link: BoostLink, kind: str, card: dict) -> str:
     for every other (a static on itself is read through its condition's row)."""
     if kind == ARRIVING_KIND:
         return ARRIVING
-    if kind == EQUIPMENT and _own_bearer(card):
+    if kind in (EQUIPMENT, AURA) and _own_bearer(card):
         return OWN_BEARER
     if link.verb == _ENDURE:
         return ENDURE_ARM
@@ -4576,18 +4758,32 @@ def _placed(parts: tuple[Part, ...], links: tuple[BoostLink, ...]) -> float:
     return total + sum(max(branches.values()) for branches in choices.values())
 
 
+def _rated(link: BoostLink) -> BoostLink:
+    """``link`` without the word that its event has no rate: its number read one."""
+    unrated = ("the event ", "a watched object")
+    words = tuple(w for w in link.unpriced if not w.startswith(unrated))
+    return replace(link, unpriced=words)
+
+
 def boosted(card: dict, board: Board) -> Boosted:
     """``card``'s boost number for +1/+1 counters on ``board``: every boost
     link's :class:`Part`, the sized ones' points added over separate abilities
     (the best within one), the counters placed beside (INFO)."""
     links = counter_links(card)
     parts = tuple(link_boosted(link, card, board) for link in links)
+    # a growth read at its event's own rate waits on nothing the sum need cap it for
+    links = tuple(_rated(lk) if _grows(lk, card, board) else lk for lk in links)
     sized: list[tuple[float, BoostLink]] = []
     own: list[tuple[float, BoostLink]] = []
     statics: dict[str, int] = {}
+    lost = 0.0
     for p, link in zip(parts, links, strict=True):
         if not p.value or (p.kind in (AURA, EQUIPMENT) and link.verb == _ATTACH_VERB):
             # an attach of the card itself mirrors its statics: counted on them
+            continue
+        if p.value < 0:
+            # a loss on your own side is no use you may leave out: taken off the rest
+            lost += p.value
             continue
         if p.kind == ANTHEM and link.unit in statics:
             # one static unit's links (its filter's arms, its definitions) all
@@ -4607,11 +4803,16 @@ def boosted(card: dict, board: Board) -> Boosted:
     own = [pair for pair in own if pair[1].ability not in shared]
     return Boosted(
         yours=(sum_by_ability(sized) if sized else 0.0)
-        + (sum_by_ability(own) if own else 0.0),
+        + (sum_by_ability(own) if own else 0.0)
+        + lost,
         parts=parts,
         events=_placed(parts, links),
         words=tuple(dict.fromkeys(p.word for p in parts if p.word)),
-        status=(status_of(parts) if sized or own or any(p.life for p in parts) else ""),
+        status=(
+            status_of(parts)
+            if sized or own or lost or any(p.life for p in parts)
+            else ""
+        ),
         asked=min((p.asked for p in parts if p.asked), default=0.0),
         life=sum(p.life for p in parts),
     )
