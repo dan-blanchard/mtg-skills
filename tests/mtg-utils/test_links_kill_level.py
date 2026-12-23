@@ -100,7 +100,7 @@ def _link(name: str):
         # value 0.70
         ("Agatha's Champion", 0.867 * 0.70, 0.867 * 0.70, False),
         # an enters trigger's bite (E31's enters-fight class): timed_bite 1.0
-        ("Thorin, Mountain-king", 1.0, 1.0, False),
+        ("Hunter's Talent", 1.0, 1.0, False),
         # "Destroy all creatures.": timed_sweep 1.233 x the opponents' pooled
         # mean, L 1 x 1.6017, C 3 x 1.5146
         ("Wrath of God", 1.233 * 1.6017, 3 * 1.233 * 1.5146, False),

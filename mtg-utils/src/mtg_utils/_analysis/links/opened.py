@@ -29,7 +29,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.paid_costs import HIDDEN, split_id
-from mtg_utils._card_ir.reworded_clauses import FIELDS, open_rows, reading
+from mtg_utils._card_ir.reworded_clauses import FIELDS, open_rows, reaches, reading
 from mtg_utils._card_ir.trees import phase_records_for, trees_for
 
 #: "For each opponent who can't, ...", after a discard or a sacrifice each one makes.
@@ -271,7 +271,7 @@ def _by_row(card: dict) -> dict[tuple, tuple[tuple[str, ...] | None, Opened]]:
         for field in FIELDS:
             for place, ability in enumerate(rec.get(field) or ()):
                 row = rows.get(reading(ability))
-                if row is None or row.get("only", name) not in names:
+                if row is None or not reaches(row, names):
                     continue
                 line = Opened(row["word"], tuple(row.get("stands") or ()))
                 if words := ability.get("description"):
@@ -321,15 +321,17 @@ def open_lines(card: dict) -> dict[tuple[int, int], Opened]:
     return out
 
 
-def as_read(card: dict, family: str) -> dict:
-    """``card`` as ``family``'s number reads it: without its opened lines."""
+def as_read(card: dict, *families: str) -> dict:
+    """``card`` as ``families`` read it: without the opened lines one of them does not
+    stand on (a second cast reads a line for itself and for the family whose number it
+    reads again)."""
     oid = str(card.get("oracle_id") or "")
     if not oid or HIDDEN in oid:
         return card
     taken = [
         f"{ti}.{index}"
         for (ti, index), line in open_lines(card).items()
-        if not {ALL, family} & set(line.stands)
+        if ALL not in line.stands and not set(families) <= set(line.stands)
     ]
     if not taken:
         return card

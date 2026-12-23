@@ -39,20 +39,43 @@ def _figures(name: str, board: Board, family: str) -> dict[str, float]:
 @pytest.mark.parametrize(
     ("name", "count"),
     [
+        ("Abyssal Harvester", 1),
+        ("Arc Spitter", 1),
+        ("Bane of Bala Ged", 1),
+        ("Bitter Work", 1),
         ("Bounding Felidar", 1),
+        ("Case of the Crimson Pulse", 1),
+        ("Case of the Gateway Express", 1),
+        ("Case of the Locked Hothouse", 1),
+        ("Case of the Ransacked Lab", 1),
         ("Crashing Wave", 1),
+        ("Critical Hit", 1),
+        ("Cut Short", 1),
         ("Dark Salvation", 1),
+        ("Desert Were-Worm", 1),
+        ("Dreadmaw's Ire", 1),
+        ("Flourishing Bloom-Kin", 1),
+        ("Goblin Maskmaker", 1),
+        ("Gríma Wormtongue", 1),
         ("Hide in Plain Sight", 1),
         ("Hollow Marauder", 1),
+        ("Interface Ace", 1),
         ("Invasion of Pyrulea", 1),
         ("Invasion of Regatha", 1),
-        ("Meathook Massacre II", 2),
-        ("Phelia, Exuberant Shepherd", 1),
-        ("Soul of Emancipation", 1),
-        ("Starving Revenant", 1),
-        ("Tasigur, the Golden Fang", 1),
-        ("Gríma Wormtongue", 1),
         ("Lethal Throwdown", 1),
+        ("Meathook Massacre II", 2),
+        ("Merry, Esquire of Rohan", 1),
+        ("Phelia, Exuberant Shepherd", 1),
+        ("Radiant Strike", 1),
+        ("Runescale Stormbrood // Chilling Screech", 1),
+        ("Sonar Strike", 1),
+        ("Soul of Emancipation", 1),
+        ("Specter of Mortality", 1),
+        ("Starving Revenant", 1),
+        ("Surge of Salvation", 1),
+        ("Tasigur, the Golden Fang", 1),
+        ("Thunder of Unity", 1),
+        ("Wild Slash", 1),
     ],
 )
 def test_misread_canary(name, count):
@@ -63,7 +86,7 @@ def test_misread_canary(name, count):
         for rec in recs
         for field in rc.FIELDS
         for ability in rec.get(field) or ()
-        if (row := rc.reworded_row(field, ability)) in rc.misread_rows()
+        if (row := rc.reworded_row(field, ability, (rec["name"],))) in rc.misread_rows()
     ]
     assert len(held) == count, (
         f"misread_abilities {name}: RETIRE-READY or CHANGED. phase reads the ability "
@@ -77,10 +100,10 @@ def test_misread_canary(name, count):
 
 def test_the_table_is_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/misread_abilities.json").read_bytes()
-    digest = "1052ad15586dca289f6202a2999223b09ea2e21560b21d6e6e250bce7f5a83b8"
+    digest = "b023b070135cf1244685316ad1ab00415e15e63a8f4a3fac0f2f91f3771d3c3e"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.MISREAD_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
-    assert len(json.loads(raw)["rows"]) == 15
+    assert len(json.loads(raw)["rows"]) == 38
 
 
 def test_another_reading_finds_no_row():
@@ -90,16 +113,16 @@ def test_another_reading_finds_no_row():
         for rec in test_phase_records("Phelia, Exuberant Shepherd")
         for t in rec["triggers"]
     )
-    assert rc.reworded_row("triggers", trigger) is not None
-    assert rc.reworded_row("triggers", {**trigger, "optional": True}) is None
+    assert rc.reworded_row("triggers", trigger, ()) is not None
+    assert rc.reworded_row("triggers", {**trigger, "optional": True}, ()) is None
 
 
 def test_the_open_lines_are_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/open_lines.json").read_bytes()
-    digest = "50072094d0f87b3181cf38671ff8294c1bada492270b430bb1e392f510e66c28"
+    digest = "eacfff191b02e963f966560bbd686116c97e47ba601c58a0cd8d539c3efb0c08"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.OPEN_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
-    assert len(json.loads(raw)["rows"]) == 79
+    assert len(json.loads(raw)["rows"]) == 94
 
 
 @pytest.mark.retirement_canary

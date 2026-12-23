@@ -198,6 +198,7 @@ def test_a_parked_treasure_another_player_creates_is_theirs():
     assert [link.whose for link in links] == ["theirs"]
 
 
+# invariant: road-parser took a closed line's case out; the rest holds on the base
 @pytest.mark.parametrize(
     "name",
     [
@@ -208,8 +209,7 @@ def test_a_parked_treasure_another_player_creates_is_theirs():
         # token …'": the creation is the granted ability's
         "Racketeer Boss",
         # "Whenever ~ attacks, create a Treasure token for each creature that
-        # crewed it this turn": a clause opening on an event of its own
-        "Luxurious Locomotive",
+        # crewed it this turn": Luxurious Locomotive, typed now (road-parser)
     ],
 )
 def test_parked_treasure_shapes_left_gain_no_token_link(name):
@@ -337,15 +337,14 @@ def test_runaway_growth_and_wild_growth_differ_by_phases_parked_text():
     assert mana.counts_as_yours(runaway)
 
 
+# invariant: road-parser took a closed line's case out; the rest holds on the base
 @pytest.mark.parametrize(
     ("name", "opens", "tokens"),
     [
         # "if you didn't play a card from exile this turn, create a tapped
         # Powerstone token"
         ("Visions of Phyrexia", False, ParkedTokens(1, tapped=True)),
-        # "Whenever ~ attacks, create a Treasure token for each creature that
-        # crewed it this turn": opens on its own event, so no token mark
-        ("Luxurious Locomotive", True, None),
+        # Luxurious Locomotive is no longer parked: its line is typed (road-parser)
     ],
 )
 def test_a_parked_creation_carries_both_recovery_passes_marks(name, opens, tokens):

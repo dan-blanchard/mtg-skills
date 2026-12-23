@@ -13,6 +13,8 @@ words (``said``) and the parked clauses inside it (``parked``), spaces normalise
 the list of the record it stands in (``field``). The ``card`` a row prints is for its
 reader and its canary. A row whose ability phase prints without words is keyed on its
 parked clauses alone; the tool refuses a key two different abilities of the pool share.
+Cards that print the same ability share its row; a row that is right for one of them
+alone names it (``only``: :func:`reaches`).
 
 **The typed ability stands in the parked one's place** and keeps the card's printed
 words, in its descriptions and in its mode texts (the printed modes', else the ability's
@@ -38,19 +40,19 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
-from collections.abc import Iterator
+from collections.abc import Container, Iterator
 from functools import cache
 from importlib.resources import files
 
 #: The table's digest. The tree store's key hashes this module and not the table, so a
 #: changed table must change this line: :func:`reworded_rows` refuses any other.
-REWORDED_SHA256 = "368b9f01826ca8e2e32394f0d1f4d7cc1cce9606bebc2f3a165f78fd0511ab0c"
+REWORDED_SHA256 = "fa75e87b6a3b5277994346909019b757204655cf6ad0b5d2911291a9a5f00f27"
 
 #: The same for the abilities phase reads wrongly.
-MISREAD_SHA256 = "1052ad15586dca289f6202a2999223b09ea2e21560b21d6e6e250bce7f5a83b8"
+MISREAD_SHA256 = "b023b070135cf1244685316ad1ab00415e15e63a8f4a3fac0f2f91f3771d3c3e"
 
 #: The same for the lines read wrongly that are left open.
-OPEN_SHA256 = "50072094d0f87b3181cf38671ff8294c1bada492270b430bb1e392f510e66c28"
+OPEN_SHA256 = "eacfff191b02e963f966560bbd686116c97e47ba601c58a0cd8d539c3efb0c08"
 
 #: The lists of a face record that hold abilities.
 FIELDS = ("abilities", "triggers", "static_abilities", "replacements")
@@ -146,8 +148,21 @@ def _by_words() -> dict[tuple[str, str], dict[tuple[str, ...], dict]]:
     return out
 
 
-def reworded_row(field: str, ability: object) -> dict | None:
-    """The row of ``ability`` as phase writes it in the list ``field``."""
+def reaches(row: dict, names: Container[str]) -> bool:
+    """Whether ``row`` is for a card with faces ``names``: one with ``only`` is for the
+    card that has a face of that name, and for no other card that holds the same
+    ability. The one reading of ``only``, for every table of this module."""
+    return "only" not in row or row["only"] in names
+
+
+def reworded_row(field: str, ability: object, names: Container[str]) -> dict | None:
+    """The row of ``ability`` as phase writes it in the list ``field`` of a card with
+    faces ``names``."""
+    row = _row_of(field, ability)
+    return row if row is not None and reaches(row, names) else None
+
+
+def _row_of(field: str, ability: object) -> dict | None:
     if not isinstance(ability, dict):
         return None
     key = (field, _spaced(ability.get("description")))
@@ -160,21 +175,24 @@ def reworded_row(field: str, ability: object) -> dict | None:
 def mended_words(rec: dict) -> frozenset[str]:
     """The words of each ability of ``rec``, as phase wrote it, a row types: what
     phase warns of there (a condition it dropped) the row has put back."""
+    names = (str(rec.get("name") or ""),)
     return frozenset(
         str(ability.get("description"))
         for field in FIELDS
         for ability in rec.get(field) or ()
-        if reworded_row(field, ability) is not None and ability.get("description")
+        if reworded_row(field, ability, names) is not None
+        and ability.get("description")
     )
 
 
 def correct_reworded_clauses(rec: dict) -> dict:
     """``rec`` with each ability a row holds in its typed form (a copy when any)."""
+    names = (str(rec.get("name") or ""),)
     found = [
         (field, at, row)
         for field in FIELDS
         for at, ability in enumerate(rec.get(field) or ())
-        if (row := reworded_row(field, ability)) is not None
+        if (row := reworded_row(field, ability, names)) is not None
     ]
     if not found:
         return rec

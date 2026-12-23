@@ -934,7 +934,7 @@ class DeathLink:
     #: ("target opponent sacrifices" — Cruel Edict); and a move every player it
     #: names makes of a permanent they pick, whatever the verb ("Each player
     #: returns a creature they control to its owner's hand" — Curfew:
-    #: ``reads.moved_by_each_scoped_player``), with ``amount`` one.
+    #: ``reads.moved_by_each_scoped_player``), with ``amount`` how many each gives.
     each_player: bool = False
     #: Who has to give the permanent up where that player picks it or the
     #: text names it only by what it is (``reads.edict_giver``; CR 701.21a,
@@ -2608,8 +2608,11 @@ def _link(
         recast_paid=permission == "ExileWithAltCost",
         bar=_cast_bar(tree, unit, node, root) if to == "hand" else "",
         creature=bool(hit),
-        # a move of "a creature" by each player: one each
-        amount=1 if moved_by_each and amount is None else amount,
+        # a move by each player: one each, or as many as the sentence names
+        # ("defending player exiles two permanents they control")
+        amount=effect_target_count(root, node)
+        if moved_by_each and amount is None
+        else amount,
         mana=mana,
         **_record_facts(
             terms.site(tree, node),

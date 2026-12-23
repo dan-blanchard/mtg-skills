@@ -33,7 +33,7 @@ def _held(name: str) -> list[tuple[dict, dict]]:
         for rec in test_phase_records(name)
         for field in rc.FIELDS
         for ability in rec.get(field) or ()
-        if (row := rc.reworded_row(field, ability)) is not None
+        if (row := rc.reworded_row(field, ability, (rec["name"],))) is not None
     ]
 
 
@@ -64,59 +64,101 @@ def _figure(name: str, board: Board, family: str, part: str) -> float:
 @pytest.mark.parametrize(
     ("name", "count"),
     [
+        ("Smoky Lounge", 1),
+        ("Invasion of New Capenna", 1),
+        ("Flotsam", 1),
+        ("Abstruse Appropriation", 1),
+        ("Aegar, the Freezing Flame", 1),
+        ("Aether Refinery", 1),
+        ("Anzrag's Rampage", 1),
+        ("Arwen, Mortal Queen", 1),
+        ("Ashiok, Wicked Manipulator", 1),
         ("Ballroom Brawlers", 1),
         ("Botanical Brawler", 1),
+        ("Calamity, Galloping Inferno", 1),
+        ("Chandra, Bold Pyromancer", 1),
+        ("Chandra, Flame's Fury", 1),
         ("Conduit of Storms", 2),
+        ("Coram, the Undertaker", 1),
         ("Dancing Sword", 1),
+        ("Daxos the Returned", 1),
+        ("Delina, Wild Mage", 1),
         ("Discerning Financier", 1),
-        ("Flotsam", 1),
+        ("Emrakul, the World Anew", 1),
+        ("Ephara, God of the Polis", 1),
+        ("Etched Host Doombringer", 1),
+        ("Evolving Door", 1),
+        ("Fall of Cair Andros", 1),
+        ("Forge Anew", 1),
         ("Genku, Future Shaper", 1),
+        ("Ghostfire Blade", 1),
+        ("Gideon of the Trials", 1),
         ("Glimpse the Impossible", 1),
-        ("Invasion of New Capenna", 1),
+        ("Havengul Lich", 1),
+        ("Invasion of Arcavios // Invocation of the Founders", 1),
+        ("Invasion of Tarkir // Defiant Thundermaw", 1),
         ("Inventive Wingsmith", 1),
+        ("Iron Fist, Living Weapon", 1),
+        ("Ivy, Gleeful Spellthief", 1),
+        ("Kami of Jealous Thirst", 1),
+        ("Kaya, Spirits' Justice", 2),
         ("Lord Skitter's Blessing", 1),
+        ("Luxurious Locomotive", 1),
+        ("Monstrous War-Leech", 1),
+        ("Mordenkainen", 1),
+        ("Ms. Marvel, Kamala Khan", 1),
+        ("Nadu, Winged Wisdom", 1),
+        ("Narset Transcendent", 2),
+        ("Nethergoyf", 1),
+        ("Ninja Teen", 1),
+        ("Nissa's Pilgrimage", 1),
+        ("Nita, Forum Conciliator", 1),
+        ("Niv-Mizzet Reborn", 1),
+        ("Niv-Mizzet, Guildpact", 1),
+        ("Ochre Jelly", 1),
+        ("Officious Interrogation", 1),
         ("Old Man Willow", 1),
+        ("One Ring to Rule Them All", 1),
         ("Outlaw Stitcher", 1),
+        ("Outlaws' Merriment", 1),
+        ("Pia Nalaar, Chief Mechanic", 1),
+        ("Plague of Vermin", 1),
+        ("Rampaging Aetherhood", 1),
         ("Repulsive Mutation", 1),
         ("Requiem Monolith", 1),
         ("Rescue from the Underworld", 1),
-        ("Smoky Lounge", 1),
-        ("Squee, Dubious Monarch", 1),
-        ("The Legend of Yangchen", 1),
-        ("Trail of Mystery", 1),
-        ("Volshe Tideturner", 1),
-        ("Éowyn, Lady of Rohan", 1),
-        ("Aether Refinery", 1),
-        ("Chandra, Bold Pyromancer", 1),
-        ("Chandra, Flame's Fury", 1),
-        ("Daxos the Returned", 1),
-        ("Emrakul, the World Anew", 1),
-        ("Gideon of the Trials", 1),
-        ("Monstrous War-Leech", 1),
-        ("Pia Nalaar, Chief Mechanic", 1),
-        ("Rampaging Aetherhood", 1),
         ("Rise and Shine", 1),
+        ("Rogue Class", 1),
+        ("Rogues' Gallery", 1),
+        ("Sage's Reverie", 1),
+        ("Saruman of Many Colors", 1),
+        ("Serra Paragon", 1),
         ("Shaile, Dean of Radiance", 1),
+        ("Shanna, Purifying Blade", 1),
         ("Shatterskull Charger", 1),
         ("Shivan Sand-Mage", 1),
         ("Simian Sling", 1),
         ("Smoldering Stagecoach", 1),
+        ("Sorcerer Class", 1),
+        ("Sphinx's Tutelage", 1),
+        ("Squee, Dubious Monarch", 1),
+        ("Tangled Colony", 1),
         ("Territorial Aetherkite", 1),
+        ("The Legend of Yangchen", 1),
         ("The Lord of Pain", 1),
+        ("Thran Portal", 1),
+        ("Titania, Rugged Rumbler", 1),
+        ("Tom, Bert, and William", 1),
         ("Tormentor's Helm", 1),
+        ("Trail of Mystery", 1),
         ("Unstable Experiment", 1),
+        ("Urabrask, Heretic Praetor", 1),
         ("Urborg Lhurgoyf", 1),
         ("Ursine Monstrosity", 1),
         ("Venerable Warsinger", 1),
-        ("Arwen, Mortal Queen", 1),
-        ("Calamity, Galloping Inferno", 1),
-        ("Fall of Cair Andros", 1),
-        ("Iron Fist, Living Weapon", 1),
-        ("Kami of Jealous Thirst", 1),
-        ("Ms. Marvel, Kamala Khan", 1),
-        ("Nadu, Winged Wisdom", 1),
-        ("Outlaws' Merriment", 1),
-        ("Tom, Bert, and William", 1),
+        ("Volshe Tideturner", 1),
+        ("Zero Point Ballad", 1),
+        ("Éowyn, Lady of Rohan", 1),
     ],
 )
 def test_reworded_canary(name, count):
@@ -137,7 +179,7 @@ def test_the_table_is_the_pinned_parsers():
     """The typed nodes are one parser's: at a pin bump the table is made again."""
     raw = files("mtg_utils").joinpath("data/reworded_clauses.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "368b9f01826ca8e2e32394f0d1f4d7cc1cce9606bebc2f3a165f78fd0511ab0c"
+        "fa75e87b6a3b5277994346909019b757204655cf6ad0b5d2911291a9a5f00f27"
     )
     assert json.loads(raw)["phase"] == PHASE_TAG, (
         "reworded_clauses.json was written by another phase build: set TAG in "
@@ -166,7 +208,7 @@ def test_the_typed_ability_stands_under_the_printed_words(name, _count):
         assert json.dumps(rec) == before  # the input is untouched
         for field in rc.FIELDS:
             for ability in rec.get(field) or ():
-                row = rc.reworded_row(field, ability)
+                row = rc.reworded_row(field, ability, (rec["name"],))
                 if row is None:
                     assert ability in after[field]
                     continue
@@ -188,13 +230,13 @@ def test_the_key_is_equality():
     it; the card's name is no part of the key."""
     (ability, row), *_ = _held("Repulsive Mutation")
     field = row["field"]
-    assert rc.reworded_row(field, ability) is row
+    assert rc.reworded_row(field, ability, (row["card"],)) is row
     off = {**ability, "description": ability["description"].replace("greatest", "")}
-    assert rc.reworded_row(field, off) is None
+    assert rc.reworded_row(field, off, ()) is None
     parked = json.loads(json.dumps(ability).replace("greatest", "least"))
     parked["description"] = ability["description"]
-    assert rc.reworded_row(field, parked) is None
-    assert rc.reworded_row("triggers", ability) is None
+    assert rc.reworded_row(field, parked, ()) is None
+    assert rc.reworded_row("triggers", ability, ()) is None
     named = {"name": "Fictional Mutation", "abilities": [ability]}
     typed = rc.correct_reworded_clauses(named)["abilities"]
     assert typed == row["typed"]["abilities"]

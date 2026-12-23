@@ -8455,3 +8455,26 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
   Verdict and eleven other limited cards, LOW; the second round has it.
 - **A bound on the mana value that is a count** (Quag Feast, Drown in the Loch: `Cmc:LE:counted`) moves nothing: .72, HIGH.
 - **The bundle's shapes not planned**, by play, are in the work order's section "Left".
+
+### What `road-parser` left (2026-12-23)
+
+- A tapped, attacking or blocking target is read as a plain kill in an Or of targets (Sonar Strike, Radiant Strike, Cut
+  Short): the chance that such a target is there needs a count.
+- No count: gifts given (Jolly Gerbils), teamwork paid (Agent Maria Hill), {E} paid in a turn (Izzet Generatorium:
+  phase's `EnergyPaidOrLostThisTurn` as an activation condition gives no trees), permanents sacrificed in a turn (The
+  Balrog: `SacrificedThisTurn` in a cost change gives no trees).
+- Bloomvine Regent's front face stands twice in phase's data, the two records not equal: its trigger is read twice.
+- Minimus Containment's Enchant keyword (nonland permanent), Undercover Operative's shield counter, Diligent
+  Zookeeper's count of creature types, Primal Prayers, Wild Shape and Bewitching Leechcraft: no row (the canary asks a
+  changed ability; a lock a counter lifts is not said as a full one).
+- Parked still: Wumpus Aberration, Axebane Ferox's ward, Marchesa's condition, Weftwalking, Aether Revolt, piles, the
+  emblem of Ajani Steadfast, Shadow of Mortality, Supper for Spiders, two crafts by material.
+- Parked or misread as before, no row (the old reading was the better one): Karn, Living Legacy's emblem, Combustion Man,
+  Gimli's third time, Suppression Ray's {E}, Arrow Storm, Break Out, Turtles Forever, The Great Work, Timeline Culler.
+- City of Brass (-.76) and Mana Confluence (-.84) lose their life once a game; a painland's damage is read at each tap
+  (-2.70), and theirs costs more.
+- "Tapped" and "attacking" do not lower an instant's kill on any card (Kill Shot reads as Murder).
+- `uncounterable_impact.py:186` reads each family without `opened.as_read`: no played card is both opened and "can't be
+  countered" today.
+- Opened, each needs a read: a natural 20's rate, "put there this turn", a cost cut for face-down spells alone, X of N or
+  more by the X paid (`how_many.x_paid`), and whose a permanent is in a trigger handed to an attacking creature.

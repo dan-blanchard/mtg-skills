@@ -132,7 +132,6 @@ def test_the_until_leaves_key_is_its_view_or_a_ledger_row():
         "Krond the Dawn-Clad",
         # kept by a ledger row: a parked "For each other player, exile up to one
         # target creature that player controls"
-        "Kaya, Spirits' Justice",
         # kept by a ledger row: "Metalcraft — If you control three or more
         # artifacts, exile that creature" (an ability of its own)
         "Dispatch",
@@ -167,7 +166,6 @@ def test_exile_removal_rows_fire_on_their_pins():
         "O-Kagachi, Vengeful Kami",
         "Stalking Leonin",
         "Time to Reflect",
-        "Kaya, Spirits' Justice",
         "Dispatch",
         "Six-Sided Die",
     }
@@ -412,7 +410,6 @@ _REMOVAL_LEDGER_PINS = frozenset(
         "Ian the Reckless",
         "Morgue Burst",
         "Mount Velus Manticore",
-        "Niv-Mizzet, Guildpact",
         "Porcuparrot",
         "Rumbling Aftershocks",
         "Sentinel Tower",
@@ -424,7 +421,6 @@ _REMOVAL_LEDGER_PINS = frozenset(
         "Evil Twin",
         "Grim Contest",
         "Mega Flare",
-        "Sonar Strike",
         "Insult // Injury",
         "Tetsuo, Imperial Champion",
     }

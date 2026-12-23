@@ -7590,24 +7590,23 @@ BRIDGES.update(
                     key="exile_removal",
                     kind="upstream_parse_failure",
                     todo=_upstream(
-                        "five single-target exiles parked whole (unparsed conditions, "
+                        "four single-target exiles parked whole (unparsed conditions, "
                         "a secret choice, a per-player target): Krond the Dawn-Clad, "
-                        "O-Kagachi, Vengeful Kami, Stalking Leonin, Time to Reflect, "
-                        "Kaya, Spirits' Justice. Retires card by card on the bump that "
+                        "O-Kagachi, Vengeful Kami, Stalking Leonin, Time to Reflect. "
+                        "Retires card by card on the bump that "
                         "types each exile, or once the leave walk reads a recovered "
                         "exile of a target permanent (the link then carries it)"
                     ),
                     census=(
-                        "5 hits / every card the bulk holds, one a clause (Krond the "
+                        "4 hits / every card the bulk holds, one a clause (Krond the "
                         "Dawn-Clad, O-Kagachi, Vengeful Kami, Stalking Leonin, Time to "
-                        f"Reflect, Kaya, Spirits' Justice), {_REMOVAL_KEYS_CENSUS}"
+                        f"Reflect), {_REMOVAL_KEYS_CENSUS}"
                     ),
                     pins=(
                         "Krond the Dawn-Clad",
                         "O-Kagachi, Vengeful Kami",
                         "Stalking Leonin",
                         "Time to Reflect",
-                        "Kaya, Spirits' Justice",
                     ),
                     gap=_parked_target_exile_unlinked,
                     match=_parked_target_exile,
@@ -8363,13 +8362,6 @@ _PER_OPPONENT_TARGET_DAMAGE_RX = re.compile(
     re.IGNORECASE,
 )
 
-# Sonar Strike: "Sonar Strike deals 4 damage to target attacking, blocking, or
-# tapped creature." Phase v0.133.0 writes the target as a ``Typed`` naming no type
-# and no property: the creature is lost, so the damage names no permanent.
-_COMBAT_STATE_TARGET_DAMAGE_RX = re.compile(
-    r"\bdeals \d+ damage to target attacking, blocking, or tapped creature\b",
-    re.IGNORECASE,
-)
 
 # Injury (Insult // Injury's Aftermath face): "Injury deals 2 damage to target
 # creature and 2 damage to target player or planeswalker." Phase gives the face no
@@ -8643,9 +8635,9 @@ BRIDGES.update(
                         "_recovered_amount``)"
                     ),
                     census=(
-                        "9 hits / every card the bulk holds, one a clause (Ian the "
-                        "Reckless, Morgue Burst, Mount Velus Manticore, Niv-Mizzet, "
-                        "Guildpact, Porcuparrot, Rumbling Aftershocks, Sentinel "
+                        "8 hits / every card the bulk holds, one a clause (Ian the "
+                        "Reckless, Morgue Burst, Mount Velus Manticore, Porcuparrot, "
+                        "Rumbling Aftershocks, Sentinel "
                         "Tower, Voracious Dragon, Zenith Flare), "
                         f"{_REMOVAL_KEYS_CENSUS}"
                     ),
@@ -8653,7 +8645,6 @@ BRIDGES.update(
                         "Ian the Reckless",
                         "Morgue Burst",
                         "Mount Velus Manticore",
-                        "Niv-Mizzet, Guildpact",
                         "Porcuparrot",
                         "Rumbling Aftershocks",
                         "Sentinel Tower",
@@ -8763,25 +8754,6 @@ BRIDGES.update(
                     pins=("Mega Flare",),
                     gap=_no_removal_link,
                     match=_oracle_match(_PER_OPPONENT_TARGET_DAMAGE_RX),
-                ),
-            ),
-            *_removal_rows(
-                Bridge(
-                    bridge_id="combat_state_target_damage_dropped",
-                    key="removal",
-                    kind="upstream_parse_failure",
-                    todo=_upstream(
-                        "Sonar Strike's 'target attacking, blocking, or tapped "
-                        "creature' is written as a Typed naming no type and no "
-                        "property. Retires on the bump that types the target"
-                    ),
-                    census=(
-                        "1 hit / every card the bulk holds (Sonar Strike), "
-                        f"{_REMOVAL_KEYS_CENSUS}"
-                    ),
-                    pins=("Sonar Strike",),
-                    gap=_no_removal_link,
-                    match=_oracle_match(_COMBAT_STATE_TARGET_DAMAGE_RX),
                 ),
             ),
             *_removal_rows(

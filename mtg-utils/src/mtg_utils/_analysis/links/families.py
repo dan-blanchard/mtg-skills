@@ -2962,13 +2962,14 @@ def _second_cast_read(
     again = im.cast_again(board, got.cost)
     card = _from_the_yard(card)
     out: list[Figure] = []
-    reads = [(fam.label or fam.name, fam.read) for fam in FAMILIES if fam.read]
+    reads = [(f.name, f.label or f.name, f.read) for f in FAMILIES if f.read]
     if card.get(PART) is None:
         # its body comes with the card, not with one option of a choice it prints
         body = next(c for c in CARD_FAMILIES if c.read is _presence_read)
-        reads.append((body.label, _presence_read))
-    for label, read in reads:
-        for fig in read(card, again, deck):
+        reads.append((body.name, body.label, _presence_read))
+    for name, label, read in reads:
+        # an opened line gives no number at the second cast either
+        for fig in read(as_read(card, name, SECOND_CAST), again, deck):
             if fig.value:
                 part = f"{head}: {label}: {fig.part}"
                 status = fig.status if _info(fig) else QUICK

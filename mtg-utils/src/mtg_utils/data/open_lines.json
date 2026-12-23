@@ -1,5 +1,5 @@
 {
- "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D, read-tenth-E, open-tenth, open-shapes, token-count-once-fix, road-boost-counts, road-boost-conditions, road-boost-keywords, road-removal",
+ "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D, read-tenth-E, open-tenth, open-shapes, token-count-once-fix, road-boost-counts, road-boost-conditions, road-boost-keywords, road-removal, road-parser",
  "phase": "v0.133.0",
  "rows": [
   {
@@ -398,16 +398,6 @@
    ]
   },
   {
-   "card": "Runescale Stormbrood // Chilling Screech",
-   "field": "triggers",
-   "said": "Whenever you cast a noncreature spell or a Dragon spell, ~ gets +2/+0 until end of turn.",
-   "read": "1d967fcc8029305639115ad303dfb9fbf011211d2637137f50b571721cee7ffb",
-   "word": "'or a Dragon spell' dropped by the parser; an arm of a trigger's filter dropped",
-   "stands": [
-    "*"
-   ]
-  },
-  {
    "card": "Salvation Swan",
    "field": "triggers",
    "said": "Whenever ~ or another Bird you control enters, exile up to one target creature you control without flying. Return it to the battlefield under its owner's control with a flying counter on it at the beginning of the next end step.",
@@ -483,7 +473,28 @@
    "field": "triggers",
    "said": "When ~ enters, attach any number of target Equipment you control to target creature you control. When one or more Equipment become attached to that creature this way, that creature deals damage equal to its power to up to one target creature.",
    "read": "686d839268da0dd66e390b37543e16a6182c3d4dbb744875c3744f0dc1eb3cac",
-   "word": "this way condition dropped; a condition on what was attached this way is lost"
+   "word": "the damage is dealt only when an Equipment was attached: the condition is dropped",
+   "stands": [
+    "ambush",
+    "body",
+    "boost",
+    "cost",
+    "countering",
+    "draw",
+    "effect_events",
+    "enters",
+    "graveyard",
+    "life",
+    "locks",
+    "made body",
+    "mana",
+    "mill",
+    "protection",
+    "second cast",
+    "taken",
+    "taps",
+    "token body"
+   ]
   },
   {
    "card": "Together as One",
@@ -541,17 +552,6 @@
    "stands": [
     "*"
    ]
-  },
-  {
-   "card": "Wild Slash",
-   "field": "abilities",
-   "said": "",
-   "read": "110ab83bab6a4bdd77f4b6ff87b73c232778099c72829339eb4aab06f9a71309",
-   "word": "ferocious: the condition is dropped, read as always on",
-   "holds": [
-    "AddRestriction"
-   ],
-   "only": "Wild Slash"
   },
   {
    "card": "Crumb and Get It",
@@ -878,6 +878,321 @@
    "said": "When ~ enters, up to one target creature gets -X/-X until end of turn, where X is the amount of life you gained this turn.",
    "read": "137af5787aeb63afce8dbdadf3f39fc47e6458560d580acda718ba9fc8f95049",
    "word": "a counted size that is mostly nothing: read as any size it is above a plain kill"
+  },
+  {
+   "card": "Agent Maria Hill",
+   "field": "triggers",
+   "said": "Whenever ~ becomes tapped to pay a teamwork cost, put a +1/+1 counter on her and draw a card.",
+   "read": "33f51961e7b9f3b2112f60873051f18e058c1b65591185465aa41907b9d460fc",
+   "word": "tapped to pay a teamwork cost: the tap's reason is dropped by the parser"
+  },
+  {
+   "card": "Jolly Gerbils",
+   "field": "triggers",
+   "said": "Whenever you give a gift, draw a card.",
+   "read": "b029e75e75586932a5dbf8cd29e1be1c8ef9714593643805c0f66306264ca2ee",
+   "word": "giving a gift: no count of gifts given"
+  },
+  {
+   "card": "Dragonhawk, Fate's Tempest",
+   "field": "triggers",
+   "said": "Whenever ~ enters or attacks, exile the top X cards of your library, where X is the number of creatures you control with power 4 or greater. You may play those cards until your next end step. At the beginning of your next end step, ~ deals 2 damage to each opponent for each of those cards that are still exiled.",
+   "read": "f7ef7f982b678c3ceb1823d239b3a121d899adfe619202c35c4ebc28277c51f1",
+   "word": "damage for each card still exiled: read once",
+   "stands": [
+    "ambush",
+    "body",
+    "boost",
+    "cost",
+    "countering",
+    "draw",
+    "effect_events",
+    "enters",
+    "graveyard",
+    "leave",
+    "locks",
+    "made body",
+    "mana",
+    "mill",
+    "protection",
+    "second cast",
+    "taken",
+    "taps",
+    "token body"
+   ]
+  },
+  {
+   "card": "Dragonlord Kolaghan",
+   "field": "triggers",
+   "said": "Whenever an opponent casts a creature or planeswalker spell with the same name as a card in their graveyard, that player loses 10 life.",
+   "read": "72f223b5f76f8672b2212872eb454ad8cf3e3e128db64e71de61e7ca22f695e1",
+   "word": "the same name as a card in the graveyard: dropped by the parser"
+  },
+  {
+   "card": "Grand Abolisher",
+   "field": "static_abilities",
+   "said": "During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments.",
+   "read": "234ddc58dbe21b6f61e6ac183474168afa9fe57d3feb32eb85070909439db0f5",
+   "word": "the lock on activated abilities is dropped by the parser",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Aegar, the Freezing Flame",
+   "field": "triggers",
+   "said": "Whenever a creature or planeswalker an opponent controls is dealt excess damage, if a Giant, Wizard, or spell you controlled dealt damage to it this turn, draw a card.",
+   "read": "8036a6d29cef2d62f8d902da1e053c1f6cbfb18b6a4ed39b367e1a634ec728d7",
+   "word": "excess damage counts only with a Giant, a Wizard or a spell of yours dealing damage: dropped",
+   "stands": [
+    "ambush",
+    "body",
+    "boost",
+    "cost",
+    "countering",
+    "effect_events",
+    "enters",
+    "graveyard",
+    "leave",
+    "life",
+    "locks",
+    "made body",
+    "mana",
+    "mill",
+    "protection",
+    "second cast",
+    "taken",
+    "taps",
+    "token body"
+   ]
+  },
+  {
+   "card": "Shanna, Purifying Blade",
+   "field": "triggers",
+   "said": "At the beginning of your end step, you may pay {X}. If you do, draw X cards. X can't be greater than the amount of life you gained this turn.",
+   "read": "95e71d1d2a6c212ca4fda72eaba9737694599c39ec35b68898736b8386120b77",
+   "word": "X is bounded by the life gained this turn: the bound is dropped",
+   "stands": [
+    "ambush",
+    "body",
+    "boost",
+    "cost",
+    "countering",
+    "effect_events",
+    "enters",
+    "graveyard",
+    "leave",
+    "life",
+    "locks",
+    "made body",
+    "mana",
+    "mill",
+    "protection",
+    "second cast",
+    "taken",
+    "taps",
+    "token body"
+   ]
+  },
+  {
+   "card": "Critical Hit",
+   "field": "triggers",
+   "said": "When you roll a natural 20, return this card from your graveyard to your hand.",
+   "read": "ccd7d232db249475679bbd9d03669147b2239b316cef595f7cf829e19dbc5135",
+   "word": "a natural 20: how seldom it is rolled is not read",
+   "stands": [
+    "ambush",
+    "body",
+    "boost",
+    "cost",
+    "countering",
+    "effect_events",
+    "enters",
+    "graveyard",
+    "leave",
+    "life",
+    "locks",
+    "made body",
+    "mana",
+    "mill",
+    "protection",
+    "second cast",
+    "taken",
+    "taps",
+    "token body"
+   ]
+  },
+  {
+   "card": "Abyssal Harvester",
+   "field": "abilities",
+   "said": "{T}: Exile target creature card from a graveyard that was put there this turn. Create a token that's a copy of it, except it's a Nightmare in addition to its other types. Then exile all other Nightmare tokens you control.",
+   "read": "c028f48586ae5a51625d6c02ec72579b1cb7299146a068a1c5f904a747ea2a0c",
+   "word": "only a creature card put there this turn: dropped by every number",
+   "stands": [
+    "ambush",
+    "boost",
+    "cost",
+    "countering",
+    "draw",
+    "effect_events",
+    "enters",
+    "leave",
+    "life",
+    "locks",
+    "made body",
+    "mana",
+    "mill",
+    "protection",
+    "second cast",
+    "taken",
+    "taps"
+   ]
+  },
+  {
+   "card": "Goblin Maskmaker",
+   "field": "triggers",
+   "said": "Whenever ~ attacks, face-down spells you cast this turn cost {1} less to cast.",
+   "read": "279d55797f1f7d959d01537c02046241cdd72ad23e7736b8d276224c69ee5a31",
+   "word": "only face-down spells cost less: the saving is read on every spell",
+   "stands": [
+    "ambush",
+    "body",
+    "boost",
+    "countering",
+    "draw",
+    "effect_events",
+    "enters",
+    "graveyard",
+    "leave",
+    "life",
+    "locks",
+    "made body",
+    "mana",
+    "mill",
+    "protection",
+    "second cast",
+    "taken",
+    "taps",
+    "token body"
+   ]
+  },
+  {
+   "card": "Dreadmaw's Ire",
+   "field": "abilities",
+   "said": "Until end of turn, target attacking creature gets +2/+2 and gains trample and \"Whenever ~ deals combat damage to a player, destroy target artifact that player controls.\"",
+   "read": "17bd6d6278d3407721e3c3d94c6f09792686c6c05769e8c482e641b88914a695",
+   "word": "whose artifact: the trigger is handed to an attacker of yours, the link says either player's",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Urabrask, Heretic Praetor",
+   "field": "triggers",
+   "said": "At the beginning of each opponent's upkeep, the next time they would draw a card this turn, instead they exile the top card of their library. They may play it this turn.",
+   "read": "78e25bba36de15de79290bb80030620b602ebadfdb4d780c87e30c435cb69589",
+   "word": "the opponent's own exiled card is counted as a card of yours",
+   "stands": [
+    "ambush",
+    "body",
+    "boost",
+    "cost",
+    "countering",
+    "effect_events",
+    "enters",
+    "graveyard",
+    "leave",
+    "life",
+    "locks",
+    "made body",
+    "mana",
+    "mill",
+    "protection",
+    "second cast",
+    "taken",
+    "taps",
+    "token body"
+   ]
+  },
+  {
+   "card": "Zero Point Ballad",
+   "field": "abilities",
+   "said": "Destroy all creatures with toughness X or less. You lose X life. If X is 6 or more, return a creature card put into a graveyard this way to the battlefield under your control.",
+   "read": "dcf24919de29bbfdff60cd8ea03d28fa4aa7b80d3d8a41b7e25cd0ac737c737d",
+   "word": "an X of 6 or more, and one of the creatures it destroyed: read at the one condition value",
+   "stands": [
+    "ambush",
+    "body",
+    "boost",
+    "cost",
+    "countering",
+    "draw",
+    "effect_events",
+    "graveyard",
+    "leave",
+    "life",
+    "locks",
+    "made body",
+    "mana",
+    "mill",
+    "protection",
+    "second cast",
+    "taken",
+    "taps",
+    "token body"
+   ]
+  },
+  {
+   "card": "Forge Anew",
+   "field": "abilities",
+   "said": "During your turn, you may activate equip abilities any time you could cast an instant.",
+   "read": "1ebfa51af11277590e591a25f4edf1c804d7543f230d8c71e6468c5249c42102",
+   "word": "during your turn only: dropped"
+  },
+  {
+   "card": "Evolving Door",
+   "field": "abilities",
+   "said": "{1}, {T}, Sacrifice a creature: Count the colors of the sacrificed creature, then search your library for a creature card that's exactly that many colors plus one. Exile that card, then shuffle. You may cast the exiled card. Activate only as a sorcery.",
+   "read": "16391df20a89be7b33ae3c70729bf856ab93d4bd833c059db2be32e6bfd07b9b",
+   "word": "of exactly one color more than the creature sacrificed: dropped",
+   "stands": [
+    "leave"
+   ]
+  },
+  {
+   "card": "Ashiok, Wicked Manipulator",
+   "field": "abilities",
+   "said": "[−2]: Create two 1/1 black Nightmare creature tokens with \"At the beginning of combat on your turn, if a card was put into exile this turn, put a +1/+1 counter on ~.\"",
+   "read": "ac5ad498be29baf29cc7ddeef2ee35c360539a9cf57a0629204577608118e7b3",
+   "word": "the tokens grow only on a turn a card was exiled: dropped",
+   "stands": [
+    "ambush",
+    "body",
+    "boost",
+    "cost",
+    "countering",
+    "draw",
+    "effect_events",
+    "enters",
+    "graveyard",
+    "leave",
+    "life",
+    "locks",
+    "made body",
+    "mana",
+    "mill",
+    "protection",
+    "second cast",
+    "taken",
+    "taps"
+   ]
+  },
+  {
+   "card": "Coram, the Undertaker",
+   "field": "abilities",
+   "said": "During each of your turns, you may play a land and cast a spell from among cards in graveyards that were put there from libraries this turn.",
+   "read": "24d06d6b888ef1d00671a7bd6765fb627222c71f2cf5ea49a29d6c0953be0500",
+   "word": "only a card put there from a library this turn: dropped"
   }
  ]
 }
