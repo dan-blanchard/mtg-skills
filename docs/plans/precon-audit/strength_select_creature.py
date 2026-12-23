@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["numpy"]
+# dependencies = ["numpy==2.4.4"]
 # ///
 """Feature selection for the creature theme-strength read, and its honest
 (nested) accuracy: ``strength_fit_creature.py``'s fit, vectorized.

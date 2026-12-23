@@ -8299,9 +8299,6 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
 ## From the eleventh stack (the read-through's first tenth and the opening, 2026-12-23)
 
 - **The opened lines are work, not an end**: 73 lines on 71 cards (and four sisters holding the same ability) do not count as read until fixed (the owner's decision 218; ADR-0070's amendment "the read-through's unfixed misreadings are opened"; the rows `open-tenth` wrote in `data/open_lines.json`, each with its word). A fix closes its rows in the same slice. The larger groups: sides read wrongly (Herd Heirloom, Back for More, Surgical Suite), amounts of life, a payable exile read as sure (Morgul-Knife Wound), half of a group (Split the Party), "attached this way" (Thorin).
-- **Twelve Sieges whose back is no creature read the back as if the Siege were always defeated** (found by the opening's review; no row could open them): Invasion of Kylem (15.4 points of token bodies on limited), Invasion of Tolvada (13.5), The Battle of Dragon Brothers, Invasion of Alara, Kaldheim, Arcavios, Vryn, Belenon, New Capenna, Innistrad. HIGH. Planned as the slice `open-shapes`: read at the counted share of defeats if that count covers them, else opened by the typed shape.
-- **Six judged lines no row can key**: Breya, Etherium Shaper, Wild Slash, Crumb and Get It, Epic Fight (phase gives the ability or mode no description), Cityscape Leveler (unearth is a keyword with no unit), Scheming Silvertongue // Sign in Blood (six more cards hold the same ability and read it rightly: a row is keyed on the ability alone). They count as read though judged misread. `open-shapes`: a row keyed by place, and a row scoped to one card.
-- **Coerced to Kill's taken body** reads the whole creature (4.10 points) though the Aura makes it a 1/1: HIGH; the figure sits on a line every such Aura holds, so no row could take it out alone. `open-shapes`.
 - **Vraska, Betrayal's Sting's -2 takes a creature out by turning it into a Treasure artifact** that is no longer a creature, and no
   family reads it: neither the removal number nor the row counts it, nor is it said that its controller keeps the Treasure. One reading with the other
   "becomes an artifact" answers.
@@ -8325,13 +8322,6 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
   lost to the readout. Epic Fight is open for it; every other such fight reads the same. A fact on the link, not rows.
 - **Unearth's own exile reads as a creature of yours lost (same amendment):** Cityscape Leveler (.61 a copy seen)
   is open for it, its figures stand; Yotian Frontliner (.90), Hellspark Elemental (.87), Platoon Dispenser (.73) read the same.
-- **The removal row counts an opened line as one removal a game (same amendment; the coordinator's ruling of
-  2026-12-23: the count leaves opened lines out, the label keeps the card findable):** `roles.removals_a_game` asks
-  `labels.takes_another_permanent` of the card itself: Invasion of Alara, Invasion of New Phyrexia, Grist.
-- **A row of `open_lines.json` does not hold on a card read on a way to cast it (same amendment):** `opened._by_row`
-  takes `phase_records_for` the way's own settled records; the row is to be found on the card's records
-  (`split_id`) and its place looked up on the way's. Before any row takes a figure out of a card with a kicker.
-- **Untested in `opened.py` (same amendment):** a row by place on a trigger or a static; a modal card with a planeswalker
-  behind it; `only` on Epic Fight. `only` holds one name a reading.
+- **Untested in `opened.py` (same amendment):** `only` on Epic Fight. `only` holds one name a reading.
 - **A taken creature an Aura makes small (same amendment):** Coerced to Kill's family `taken` is out whole; the half
   "theirs: the body gone" (5.78) was right. A row takes out a family, never one part of it.

@@ -42,10 +42,9 @@ that name alone. The key is still phase's whole reading. Seven rows:
   (backlog), and on this slice's own code the prepared spells of the other creatures that become prepared by an event or
   a condition (about fifteen beside Scheming Silvertongue: Emeritus of Conflict, Emeritus of Truce, Joined Researchers),
   each read at every cast.
-- A row opens nothing on a card read on a WAY to cast it (a kicker, a gift, a spree): that reading is another digest. No
-  figure moves today, since the two rows of such cards keep every figure; a row that takes one out must wait for the mend.
+- A row holds on every way to cast its card (a kicker, a gift, a spree): the line is found by its place on the card as
+  printed. A line opened by its SHAPE is asked again on the way, whose words may settle the shape.
 - NOTHING: Scheming Silvertongue's prepared spell; how often 2 life is gained in a turn is not counted.
 - Invasion of Kaldheim is no longer in the removal row: its damage was on the back. Invasion of Alara keeps its place there
-  on its opened back alone: its creature number is 0, and the row still counts it as ONE removal a game, since the label
-  "takes another permanent" reads the card itself. Invasion of New Phyrexia and Grist, Voracious Larva stand there the
-  same way.
+  on its opened back alone: the count of removals a game leaves an opened line out (0 for it, for Invasion of New Phyrexia
+  and for Grist, Voracious Larva), and the label "takes another permanent", which reads the card itself, still finds the three.

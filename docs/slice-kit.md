@@ -144,7 +144,7 @@ slice declares it moves, by the census's own names, checked at load against the 
 
 `proof.toml` lies outside the repo beside `slice.toml`. It names `slice`, `diff`, `sha256`,
 `message`, `force_add`, `targeted`, `standing_script`, `standing_base`, a `[[mutation]]` table
-each (`id`, `file`, `sed`, `fails`: how many tests fail; `among`: one of them; `tests`, else
+each (`id`, `file`, `sed`, `fails`: how many tests fail; `among`: a text one of them holds, or a list of such texts; `tests`, else
 the targeted ones) and `[expect]` (`mtg_utils` and `deck_forge`: pytest's count without its
 time; `quick`: regular expressions, each matching a line of the quick verdict;
 `census_families`; `census_names`, optional: a file of the only cards that may move;

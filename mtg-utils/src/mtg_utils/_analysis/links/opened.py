@@ -183,9 +183,9 @@ def _as_printed(card: dict) -> dict[tuple[str, str, int], Opened]:
 
 def open_lines(card: dict) -> dict[tuple[int, int], Opened]:
     """The opened lines of ``card``, by the place of their tree and of their unit. A
-    card read on one way to cast it opens the lines the card as printed opens: a way
-    settles the words and the shape of a line, never its place
-    (``paid_costs.settled``)."""
+    card read on one way to cast it opens the lines a row opens on the card as
+    printed: a way settles the words and the shape of a line, never its place
+    (``paid_costs.settled``). A line opened by its shape is asked again on the way."""
     own, way = split_id(str(card.get("oracle_id") or ""))
     printed = _as_printed({**card, "oracle_id": own} if way else card)
     out: dict[tuple[int, int], Opened] = {}

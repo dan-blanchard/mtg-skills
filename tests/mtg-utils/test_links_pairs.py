@@ -136,6 +136,14 @@ def test_a_changeling_supplies_each_type_the_deck_wants():
     assert fed == {"Elf", "Raccoon"}
 
 
+def test_the_names_stand_in_the_order_of_their_lists_not_of_the_deck():
+    # the Raccoons' payoff is the deck's first card; the Elves' list still comes first
+    got = p.linked_pairs(
+        deck("Take Out the Trash", "Dwynen's Elite", "Woodland Changeling")
+    )[TYPES]
+    assert [row[1] for row in got.names if row[0] == w.WANT] == ["Elf", "Raccoon"]
+
+
 def test_a_kinds_pairs_are_summed_over_its_lists():
     # the Elf list: one want, the Elves (1 pair); the Raccoon list: one want, the
     # changeling (1); the changeling also supplies the Elf list (1)

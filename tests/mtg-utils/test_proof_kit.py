@@ -1455,11 +1455,15 @@ def test_a_script_names_its_packages_at_one_exact_version():
     # they are downloaded without asking, so a version is fixed on purpose
     pinned: dict[str, set[str]] = {}
     for path in (REPO / "mtg-utils" / "src" / "mtg_utils").rglob("*.py"):
-        for line in path.read_text().splitlines()[:4]:
+        head, opens, block = path.read_text().partition("# /// script\n")
+        if head or not opens:  # the block stands first in a script of ours
+            continue
+        for line in block.partition("# ///\n")[0].splitlines():
             if line.startswith("# dependencies = "):
                 for wanted in json.loads(line.removeprefix("# dependencies = ")):
                     name, _, version = wanted.partition("==")
                     assert version, f"{path.name}: {wanted}"
+                    assert "*" not in version, f"{path.name}: {wanted}"
                     pinned.setdefault(name, set()).add(version)
     assert {name: len(versions) for name, versions in pinned.items()} == {
         "duckdb": 1,
