@@ -97,7 +97,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "a one-turn boost an ability delivers under an intervening if or on an attack's chosen defender: the M-T2 reading of the unit as if it held; an attack at a player is nearly every attack, so it reads low; the one condition value (general_inputs.json `condition`, measured 0.696 by E39 on conditional draw and removal links and carried, its reads_rule: 'every number reads this one value for every condition'): the board's own figure for 'a condition of a card's own text held', read here for a condition this family does not read yet (decision 80)",
+   "why": "a one-turn boost an ability delivers under an intervening if or on an attack's chosen defender: the M-T2 reading of the unit as if it held; an attack at a player is nearly every attack, so it reads low (HIGH for battalion and for 'total power 6': a one- or two-drop seldom attacks so); the one condition value (general_inputs.json `condition`, measured 0.696 by E39 on conditional draw and removal links and carried, its reads_rule: 'every number reads this one value for every condition'): the board's own figure for 'a condition of a card's own text held', read here for a condition this family does not read yet (decision 80)",
    "decision": "80, 88",
    "example": "Noble Hierarch"
   },
@@ -3010,6 +3010,70 @@
    "why": "\"each player draws a card\", \"that player draws a card\" on every player's step or land (Scrawling Crawler, Horn of Greed): the opponents draw what you draw, a part of its own, never netted. HIGH: a trigger that only an attacker of another opponent sets off (Breena); LOW: a spell cast when your hand is the emptier",
    "decision": "74, 75, 77",
    "example": "Scrawling Crawler"
+  },
+  {
+   "id": "R8.1",
+   "word": "ability_boost_impact.WOKEN_USES",
+   "family": "boost",
+   "formula": "by rule: the attack trigger of a land that fights",
+   "lift": null,
+   "factor": {
+    "rule": "one use each turn the land, made a creature by its own ability, attacks: the shared use machinery's reading of an animated permanent's trigger (its mana, then the measured rate at which one attacks)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a one-turn boost by the attack trigger of a land that is a creature only while its own ability makes it one (Restless Prairie, Restless Ridgeline, Restless Vinestalk): half a round of the boost each such turn, as often as every other family reads such a trigger. LOW: a player wakes the land on the turn the boost is worth most. HIGH: the mana may be wanted for a spell; the mana itself stands with the body that ability makes and is never charged twice",
+   "decision": "74, 75, 79 (by rule), 88; the brief of 2026-12-23 (road-boost-keywords)",
+   "example": "Restless Prairie"
+  },
+  {
+   "id": "R8.2",
+   "word": "animated.LAND",
+   "family": "presence",
+   "formula": "a land that becomes a creature for mana",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the paid curve (data/back_faces.json) and the stock of a creature of its kind"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a land that becomes a creature with no end for mana (Soulstone Sanctuary): each new share of the copies that have paid is one more creature of its size from that turn on, with a creature's stay (CR 613.4b sets its size). The paid curve is that of double-faced cards, carried: HIGH. The land lost with the creature, and the mana it does not make as it attacks, are not charged: HIGH. All creature types read nothing: LOW",
+   "decision": "74, 75, 88 and 156; the brief of 2026-12-23 (road-boost-keywords)",
+   "example": "Soulstone Sanctuary",
+   "mark": "quick pass R8.2: a land that becomes a creature for good reads as one more creature from the turn its mana is paid"
+  },
+  {
+   "id": "R8.3",
+   "word": "boost_impact.GROWN_ROLE",
+   "family": "boost",
+   "formula": "a role that grows its creature",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one counter, a turn after the Role"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a Young Hero Role (CR 111.10r): whenever its creature attacks with toughness 3 or less, a +1/+1 counter: read as ONE counter on your average creature from the turn after the Role. LOW: a small creature that lives grows two or three times. HIGH: a creature of toughness 4 or more, and one that never attacks, gets none",
+   "decision": "29, 30, 74, 75, 88; the brief of 2026-12-23 (road-boost-keywords)",
+   "example": "Merry Bards"
+  },
+  {
+   "id": "R8.4",
+   "word": "ability_boost_impact.BEST_KEYWORD",
+   "family": "boost",
+   "formula": "a choice among keywords: the best alone",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: each keyword at its own full number"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "\"gains your choice of menace or lifelink\": each keyword read alone, the best of them the line's number, as the options of any other choice (decision 125). LOW: the choice is made anew at each use, and haste among them is read as nothing for a creature already out and on the turn the card comes, Butcher of the Horde's best use",
+   "decision": "74, 75, 125; the brief of 2026-12-23 (road-boost-keywords)",
+   "example": "Rattleback Apothecary"
   },
   {
    "id": "R1.1",

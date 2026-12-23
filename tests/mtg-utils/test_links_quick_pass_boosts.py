@@ -10,6 +10,8 @@ and group tables read by hand, times the mode share and the attackers). The 5% r
 excludes each neighbouring wrong reading named beside its case. Then the status, the
 row among the part's inputs, the words that stay, the pinned table and the coverage."""
 
+from dataclasses import replace
+
 import pytest
 
 from mtg_utils import testkit
@@ -260,17 +262,30 @@ def test_a_back_face_link_takes_no_quick_reading():
         assert ab.ability_boosts(card, board).yours == 0.0
 
 
-def test_a_choice_among_keywords_is_read_as_none_of_them():
+def test_a_choice_among_keywords_is_read_as_one_of_them():
     """F3: Steel Seraph's "your choice of flying, vigilance, or lifelink" is one of
     three, never all (phase's ChooseOneOf beside three keyword grants); Rattleback
     Apothecary's "menace or lifelink" and Silverquill Pledgemage's "flying or
-    lifelink" are a choice of two, never both."""
+    lifelink" are a choice of two, never both: the best alone (row R8.4)."""
     for name in (
         "Steel Seraph",
         "Rattleback Apothecary",
         "Silverquill Pledgemage",
     ):
-        _unsized(name, ab.KEYWORD_CHOICE)
+        card = testkit.test_card(name)
+        links = [
+            lk for lk in bo.card_boost_links(card) if "ChooseOneOf" in lk.unit_effects
+        ]
+        assert len(links) > 1
+        for board in BOARDS.values():
+            alone = [
+                ab.link_ability_boost(replace(lk, picked=word), card, board).value
+                for lk in links
+                for word in lk.keywords
+            ]
+            read = {ab.link_ability_boost(lk, card, board).value for lk in links}
+            assert read == {max(alone)}, name
+            assert max(alone) < sum(alone), name
 
 
 def test_a_progress_toward_a_count_on_its_own_card_is_out():

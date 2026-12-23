@@ -44,7 +44,7 @@ if TYPE_CHECKING:
 PAID = "yours: paid"
 #: The words of a payment's figure: what it was paid for, or that it keeps its own rate.
 PAID_FOR = "paid for"
-OWN_RATE = "paid at the ability's own rate: no number counts how often it is used"
+OWN_RATE = "paid at the ability's own rate: nothing it buys says how often it is used"
 #: The kinds of a price that is no creature, and the creature it may fall back on.
 LAND = "land"
 TOKEN = "token"

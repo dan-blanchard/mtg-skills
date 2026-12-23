@@ -62,7 +62,13 @@ from mtg_utils._analysis.links.deaths import ability_cost as walker_cost
 from mtg_utils._analysis.links.deaths import ability_mana as walker_mana
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
-from mtg_utils._analysis.links.supplies import Refill, Uses, add_spends, fewer_uses
+from mtg_utils._analysis.links.supplies import (
+    Refill,
+    Uses,
+    add_spends,
+    counted_counter_uses,
+    fewer_uses,
+)
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.boosts import (
     MADE_TOKEN,
@@ -613,6 +619,12 @@ class BoostLink:
     #: Placed past the turn's combat by a delayed trigger its ability sets up
     #: (:func:`_past_combat`; CR 603.7: "at the beginning of the next end step")
     delayed: bool = False
+    #: The own turns a token's raise comes after the token (a Young Hero Role's first
+    #: counter, at its creature's next attack: CR 111.10r).
+    turns_later: int = 0
+    #: The one keyword of "your choice of" several this link is read as, where the
+    #: ability number reads the choice option by option; ``""`` everywhere else.
+    picked: str = ""
     animation: tuple[int, str] | None = None
     own_death: bool = False
     own_moment: bool = False
@@ -875,6 +887,8 @@ def _side_of(filt: object, *, group: bool, attacking: bool = False) -> str:
     defending player is an opponent."""
     ctl = filter_controller(filt)
     if ctl is None:
+        if attacking and "Attacking" in filter_predicates(filt):
+            return "yours"  # only the active player's creatures attack (CR 508.1a)
         return "each" if group else "either"
     # in an attacker's own ability "defending player" is the one it attacks
     # (CR 508.5); a spell may be cast while that is you (Yare), so only your
@@ -1841,6 +1855,40 @@ def _group_before(unit: AbilityUnit, node: object) -> object | None:
     return before
 
 
+def _chosen_kind(unit: AbilityUnit) -> object | None:
+    """The filter of the choice heading ``unit``'s chain (phase's ``TargetOnly``)
+    where it narrows the creature: "target Mouse you control gains your choice of
+    ...", whose keyword phase puts on the "it" (Manifold Mouse). ``None`` for any
+    other head."""
+    head = getattr(getattr(unit.node, "execute", unit.node), "effect", None)
+    found = getattr(head, "target", None) if tag_of(head) == "TargetOnly" else None
+    return found if found is not None and _narrowed(found) else None
+
+
+def _removed_to_do_it(tree: ConceptTree, unit: AbilityUnit) -> Uses | None:
+    """The uses the card's own counters pay for where the trigger may remove one and
+    does the rest only "when you do" or "if you do" ("you may remove an oil counter
+    from this creature. When you do, ..."): the reading of counters a cost removes
+    (``supplies.counted_counter_uses``; CR 118.12: the action is a cost)."""
+    if unit.origin != "trigger":
+        return None
+    nodes = tuple(iter_typed_nodes(unit.node))
+    then = any(
+        (cond := getattr(n, "condition", None)) not in (None, MISSING)
+        and terms.condition_leaf(cond) in _PAID_THEN
+        for n in nodes
+    )
+    paid = [
+        n
+        for n in nodes
+        if then
+        and tag_of(n) == "RemoveCounter"
+        and tag_of(getattr(n, "target", None)) == "SelfRef"
+        and effect_wrapper_field(unit.node, n, "optional")
+    ]
+    return fewer_uses(*(counted_counter_uses(tree, n) for n in paid))
+
+
 def _generic_links(
     tree: ConceptTree, unit: AbilityUnit, base: BoostLink, out: list, gone: list
 ) -> None:
@@ -1876,6 +1924,7 @@ def _generic_links(
             obj = obj if obj is not None else named_object(unit, node)
             pumped = _group_before(unit, node) if obj is None else None
             obj, group = pumped or obj, pumped is not None
+            obj = obj if obj is not None else _chosen_kind(unit)
         else:
             obj, group = affected, tag_of(affected) != "SelfRef"
         whom = _whom(tree, unit, node, obj, reach, group=group)
@@ -2042,6 +2091,7 @@ def _token_link(
         "amount": how,
         "count": count,
         "keywords": tuple(row["keywords"]),
+        "turns_later": int(row.get("turns_later", 0)),
     }
     if row["held"] == COUNTER:
         if tag_of(getattr(node, "owner", None)) not in (None, "Controller"):
@@ -2727,6 +2777,10 @@ def _with_use_facts(
                     ),
                 }
             link = replace(link, **used)  # type: ignore[arg-type]  # noqa: PLW2901
+            if (given := _removed_to_do_it(tree, unit)) is not None:
+                link = replace(  # noqa: PLW2901
+                    link, counter_uses=fewer_uses(link.counter_uses, given)
+                )
         if link.conditional:
             words.append(legacy.A_CONDITION)
         repeatable = link.repeatable and not link.spends_itself

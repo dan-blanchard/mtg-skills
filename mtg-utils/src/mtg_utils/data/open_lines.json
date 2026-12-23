@@ -1,5 +1,5 @@
 {
- "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D, read-tenth-E, open-tenth, open-shapes, token-count-once-fix, road-boost-counts, road-boost-conditions",
+ "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers, small-families-2-fix, misreads-4, read-tenth-A, read-tenth-D, read-tenth-E, open-tenth, open-shapes, token-count-once-fix, road-boost-counts, road-boost-conditions, road-boost-keywords",
  "phase": "v0.133.0",
  "rows": [
   {
@@ -873,6 +873,43 @@
    "said": "Threshold — {1}{U}: Put a +1/+1 counter on ~ and draw a card. Activate only if there are seven or more cards in your graveyard and only once.",
    "read": "aee536ac88e05b7c1431980e5d1b4a7081b57bddf7a15a3b2e0ae9e056fea688",
    "word": "a draw asked under a threshold the draw reading does not ask",
+   "stands": [
+    "boost"
+   ]
+  },
+  {
+   "card": "Wargling",
+   "field": "triggers",
+   "said": "Whenever ~ attacks while you control a creature with power 4 or greater, until end of turn, ~ gets +1/+0 and creatures you control gain trample.",
+   "read": "61387401eaa4f052c5945c459c093f8cb1b0e28a6d51971d84d6b6e3189d19f5",
+   "word": "the trample is your creatures', read on the Wolf alone",
+   "stands": [
+    "boost"
+   ]
+  },
+  {
+   "card": "Mardu Charm",
+   "field": "abilities",
+   "said": "",
+   "read": "c38a21d477eb4342a5de1462dc14caaec554719618f4bad9624ab71d45e8d225",
+   "word": "first strike on the two Warriors just made: read on a chosen creature of yours",
+   "holds": [
+    "Token",
+    "GenericEffect"
+   ],
+   "stands": [
+    "leave",
+    "draw",
+    "body",
+    "token body"
+   ]
+  },
+  {
+   "card": "Agrus Kos, Wojek Veteran",
+   "field": "triggers",
+   "said": "Whenever ~ attacks, attacking red creatures get +2/+0 and attacking white creatures get +0/+2 until end of turn.",
+   "read": "7a40010c7caa37880f6aef76a3e99498fdb7dbcae3495158c51cc13026883a4a",
+   "word": "white creatures get +0/+2: no link reads it",
    "stands": [
     "boost"
    ]

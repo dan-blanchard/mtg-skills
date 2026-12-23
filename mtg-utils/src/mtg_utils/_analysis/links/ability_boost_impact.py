@@ -250,6 +250,13 @@ _LOYALTY = "loyalty"
 #: each turn the walker is out (CR 606.3), a minus once, an ultimate after the turns of
 #: plus that pay for it, where the walker is still out: the removal family's reading.
 LOYALTY_RULE = "TL.1"
+#: The attack trigger of a land that fights: its uses by the shared use machinery, which
+#: reads the mana that makes it a creature and how often such a permanent attacks.
+WOKEN_ATTACK = "R8.1"
+#: The row of a choice among keywords, the best of them alone.
+CHOICE_ROW = "R8.4"
+BEST_KEYWORD = "a choice among keywords: the best of them alone"
+WOKEN_USES = "a use each turn its own ability makes the land a creature"
 WALKER_USES = "a plus or a zero each turn out, a minus once (CR 606.3, 606.4)"
 _ATTACKS = "triggered:attacks"
 _PHASE = "triggered:phase"
@@ -450,6 +457,7 @@ def _held(
         if lk.unit == link.unit
         and tr.one_turn(lk)
         and (not alone or lk.who == link.who)
+        and (not link.picked or link.picked in folded_keywords(lk))
     )
     return tuple(_lift(lk) for lk in held) if lifted else held
 
@@ -478,6 +486,8 @@ def use_rule(link: BoostLink) -> str:
         return ENERGY_RULE
     if link.loyalty is not None and link.delivery == _ACTIVATED:
         return LOYALTY_RULE
+    if link.delivery == _ATTACKS and link.animation is not None:
+        return WOKEN_ATTACK
     if not link.delivery.startswith(_TRIGGERED) or link.delivery == _ATTACKS:
         return ""
     if link.verb == PROWESS:
@@ -597,7 +607,7 @@ def _out_word(
     if any(lk.permanents_given > 1 for lk in held):
         return MANY_GIVEN
     if (
-        link.animation is not None
+        (link.animation is not None and use_rule(link) != WOKEN_ATTACK)
         or (link.sets_base and not any(lk.base_set for lk in held))
         or set(link.unit_effects) & _ANIMATES
     ):
@@ -656,6 +666,7 @@ def _condition_word(
     if (
         link.delivery == _ATTACKS
         and not alone
+        and use_rule(link) != WOKEN_ATTACK
         and _CREATURE not in tr.face_types(card, link.card)
     ):
         return NONCREATURE
@@ -1085,6 +1096,37 @@ def link_ability_boost(
     return got
 
 
+def _best_keyword(
+    link: BoostLink,
+    card: dict,
+    board: Board,
+    *,
+    lifted: bool,
+    alone: bool,
+    level: int | None,
+    when: bi.When | None,
+) -> bi.Part:
+    """A choice among keywords (row :data:`CHOICE_ROW`): each at its own full number,
+    the best alone, as the options of any other choice (decision 125). Haste for a
+    creature that is out already is worth nothing here (CR 702.10b)."""
+    none = bi.Part(ABILITY, link.unit, link.ability, word=KEYWORD_CHOICE)
+    read = [
+        _unit_boost(
+            replace(lk, picked=word),
+            card,
+            board,
+            lifted=lifted,
+            alone=alone,
+            level=level,
+            when=when,
+        )
+        for lk in _held(card, link)
+        for word in sorted(folded_keywords(lk) - {bp.HASTE})
+    ]
+    best = max(read, key=lambda part: part.value, default=none)
+    return qp.marked(best, qp.row(CHOICE_ROW)) if best.value else none
+
+
 def _unit_boost(
     link: BoostLink,
     card: dict,
@@ -1116,6 +1158,12 @@ def _unit_boost(
     # a mode read for its own option keeps the word its ability has on the whole
     # card: the run rated no modal ability
     word = ability_word(link, whole(card), lifted=lifted, alone=alone, level=level)
+    if word == KEYWORD_CHOICE:
+        got = _best_keyword(
+            link, card, board, lifted=lifted, alone=alone, level=level, when=when
+        )
+        if got.value:
+            return got
     if folded_keywords(link) == {bp.HASTE} and not _pt(link):
         given = bi.haste_part(link, card, board, ABILITY)
         return given or bi.Part(ABILITY, link.unit, link.ability, word=word)
@@ -1453,8 +1501,8 @@ def _by_rule(
             a * _on_arrival(unit, card, board, t, _ONCE, sick=sick) for t, a in turns
         )
         used = sum(a for _t, a in turns)
-    elif rule == LOYALTY_RULE:
-        marks = [WALKER_USES]
+    elif rule in (LOYALTY_RULE, WOKEN_ATTACK):
+        marks = [WALKER_USES if rule == LOYALTY_RULE else WOKEN_USES]
         turns, _once = _profile(link, card, board, [], when)
         # used on your own turn ``u``: its combat ends round ``u - 1``
         # (:func:`_on_arrival`)
@@ -1489,7 +1537,13 @@ def _by_rule(
             return before + f[_OPP] * after * worth[u]
 
         value = used = 0.0
-        for came, out in arrival_profiles(printed_value(card), board, stays_as(card)):
+        most = link.counter_uses if rule == STEP else None
+        for came, turns_on in arrival_profiles(
+            printed_value(card), board, stays_as(card)
+        ):
+            # a step's one use a turn: the counters it entered with pay for that
+            # many turns of each copy's and no more
+            out = turns_on[:most] if isinstance(most, int) and most > 0 else turns_on
             for u, w in bi.weighed(out, when):
                 own, after = uses_on(came, u)
                 value += w * on(u, own, after)

@@ -307,6 +307,9 @@ _CHOSEN_MODE, _TAPPED, _AT_A_STEP = "ChosenLabelIs", "SourceIsTapped", "triggere
 #: the keywords of the station tier that makes it a creature: the body presence
 #: reads them (``creature_body.CreatureBody.read_units``), so they add nothing here.
 ITS_BODY = "its own body: the body presence reads it"
+#: The row of a Role whose creature grows as it attacks (a Young Hero Role).
+GROWN_ROLE_ROW = "R8.3"
+GROWN_ROLE = "a Role whose creature grows as it attacks: its first counter"
 KEYWORD_READ = "a granted keyword read at the printed keyword's rent (decision 30)"
 KEYWORD_RENTS = "the keyword rents"
 KEYWORD_SHARE = "your creatures' printed-keyword shares by kind"
@@ -1101,7 +1104,11 @@ def _its_body(link: BoostLink, card: dict) -> bool:
         return False
     face, _bar, index = link.unit.rpartition("|")
     front = str(card.get("name") or "").partition(" // ")[0]
-    return face == front and index in map(str, card_body(card).read_units)
+    from mtg_utils._analysis.links.animated import becomes  # it imports this module
+
+    how = becomes(card)
+    read = (*card_body(card).read_units, *(how.units if how else ()))
+    return face == front and index in map(str, read)
 
 
 def uncounted_ask(link: BoostLink, card: dict) -> str:
@@ -3019,6 +3026,9 @@ def _token_part(link: BoostLink, card: dict, board: Board) -> Part:
         return Part(kind, link.unit, link.ability, word=word)
     noted: list[str] = []
     profile, once = _profile(link, card, board, noted)
+    if link.turns_later:
+        row = qp.row(GROWN_ROLE_ROW)
+        profile = tuple((turn + link.turns_later, q) for turn, q in profile)
     itself = link.who == "self"
     asked = events = 0.0
     inputs: list[tuple[str, str]] = []
@@ -3045,7 +3055,7 @@ def _token_part(link: BoostLink, card: dict, board: Board) -> Part:
             q * pick_reach(link, card, board, t)[0] * _average(link, t, stocks=True)
             for t, q in profile
         )
-        if once and _comes_with_the_card(link):
+        if once and _comes_with_the_card(link) and not link.turns_later:
             # an Aura like any other: the creature it goes on may attack at once
             value += sum(q * _the_turn_it_comes(link, t, board) for t, q in profile)
             inputs.append((CAME_TURN, STATED))

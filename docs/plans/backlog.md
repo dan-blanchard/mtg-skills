@@ -8429,3 +8429,12 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
 - Not reached: the misread and unread lines listed in the slice's `after.txt`.
 - The MISREAD rows with outcome X in the slice's `faults.tsv` (27 cards) have no `data/open_lines.json` row and still count as read.
 - An activation's restriction takes Chitinous Crawler's and Timestream Navigator's effect events out: the quick pass reads no such condition there.
+
+### Keywords given, the road's first part (2026-12-23)
+
+- A granted ability's mana is not on its link (Dragon Mantle's "{R}: this creature gets +1/+0"): `boosts._granted_link` reads the host card's cost (0), so its uses have no price and it stays unread.
+- "Max speed" is on no boost link: Amonkhet Raceway's and Kickoff Celebrations' haste would be read without it. Read it first, for every family.
+- `boost_impact.haste_part` asks for no effect but the grant among the key's `unit_effects`, which hold a land's "{T}: Add" too, so Hanweir Battlements' haste reads nothing.
+- A payment asked as a card enters ("you may pay {1}. When you do": Merry Bards) has a word and no share.
+- A Cursed Role (base 1/1) on your own creature or an opponent's has no reading (Diminisher Witch, Cursed Courtier, Spiteful Hexmage).
+- The rest of the list, by card: `impact/road-boost-keywords/faults.tsv`, outcome X.

@@ -52,7 +52,11 @@
   "Young Hero Role": {
    "rule": "CR 111.10r",
    "held": "attached",
-   "also": "an attack trigger that grows the creature: the growth half of batch B4"
+   "power": 1,
+   "toughness": 1,
+   "keywords": [],
+   "turns_later": 1,
+   "also": "whenever this creature attacks, if its toughness is 3 or less, a +1/+1 counter on it: read as the first of them, a turn later (row R8.3)"
   },
   "Mutagen": {
    "rule": "CR 111.10v",

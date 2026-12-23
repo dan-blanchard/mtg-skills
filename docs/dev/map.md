@@ -185,6 +185,8 @@ Shared machinery (each the ONE place):
   counters); `body_presence.buried` reads `data/graveyard_counts.json`; rows BD.1, BD.2; tests `tests/mtg-utils/test_links_body_counts.py`.
 - A permanent that becomes a creature, a copy (batch BB, third part): `links/animated.py` (`presence(card, board)`, the registry's body in front of
   `back_face`'s; `becomes` the typed shape, `asked` its mana), rows BF.1 to BF.3; tests `tests/mtg-utils/test_links_animated.py`.
+- A land that is a creature for good: `animated.LAND`, `_land_for_good` (R8.2); a land's own attack trigger, `ability_boost_impact.WOKEN_ATTACK` (R8.1); a keyword choice,
+  `_best_keyword` (R8.4); tests `tests/mtg-utils/test_links_road_boost_keywords.py`.
 - A permanent that becomes a creature for a while (slice `becomes`): `bodies._animated_bodies` (kind `ANIMATED`, how long `lasts`), read by
   `made_body_impact._bodies_worth`; a Vehicle woken without its crew `animated._woken`; craft and a Vehicle on the back `back_face.way`
   (`CRAFT`); another size on your turn `creature_body._own_turn`; rows BC.1 to BC.5; tests `tests/mtg-utils/test_links_becomes.py`.

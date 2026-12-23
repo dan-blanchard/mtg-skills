@@ -34,6 +34,7 @@ from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.arrivals_impact import stock
 from mtg_utils._analysis.links.creature_body import (
     SACRIFICES_ITSELF,
     CreatureBody,
@@ -62,9 +63,17 @@ FOR_GOOD = "for good"
 OTHERS_TURNS = "on others' turns"
 COPY = "a copy"
 WOKEN = "woken another way"
-ROWS = {FOR_GOOD: "BF.1", OTHERS_TURNS: "BF.2", COPY: "BF.3", WOKEN: "BC.3"}
+LAND = "a land for good"
+ROWS = {
+    LAND: "R8.2",
+    FOR_GOOD: "BF.1",
+    OTHERS_TURNS: "BF.2",
+    COPY: "BF.3",
+    WOKEN: "BC.3",
+}
 #: The breakdown's keys.
 SOURCES = {
+    LAND: "once the land has become a creature",
     FOR_GOOD: "once it has become a creature",
     OTHERS_TURNS: "a creature on others' turns",
     COPY: "the creature it copies",
@@ -368,8 +377,12 @@ def becomes(card: dict) -> Becomes | None:
     if card.get("card_faces"):
         return None
     tree = _front_tree(card)
-    if tree is None or tree.is_type("Land"):
+    if tree is None:
         return None
+    if tree.is_type("Land"):
+        lone = not tree.is_type("Creature") and not own_drawbacks(tree)
+        how = _by_ability(tree) if lone else None
+        return None if how is None or how.unread else replace(how, kind=LAND)
     if tree.is_type("Creature"):
         copy = _a_copy(tree)
         if copy is not None and "{X}" in (card.get("mana_cost") or ""):
@@ -485,6 +498,25 @@ def _copied(card: dict, how: Becomes, board: Board) -> float:
     return total
 
 
+def _land_for_good(card: dict, how: Becomes, body: CreatureBody, board: Board) -> float:
+    """A land's body from the turn its mana is paid: each new share of the copies that
+    have paid is one more creature from that turn on, with a creature's stay and not a
+    land's (it may die from then on), its keywords' rents in the same share."""
+    paid = bf.Turning(bf.PAID, how.mana, chosen=True)
+    plain = replace(body, keywords=frozenset(), flying=False, reach=False)
+    kind, total = str(bp.kind_of(body)), 0.0
+    for cast_on, profile in bp.profiles(card, board):
+        before = 0.0
+        for turn, weight in profile:
+            now = bf.turned(paid, board, cast_on, turn, printed_value(card))
+            new, before = max(0.0, now - before), now
+            bare = bf._points(plain, board, turn)  # noqa: SLF001
+            words = bf._points(body, board, turn) / bare if bare else 1  # noqa: SLF001
+            flies = body.flying or body.reach  # its kind's stock is its own already
+            total += weight * new * stock(kind, turn) * (1 if flies else words)
+    return total
+
+
 def asked(card: dict, board: Board) -> float:
     """The mana becoming a creature asks over a game: each new share paid, once."""
     how = becomes(card)
@@ -518,6 +550,8 @@ def presence(card: dict, board: Board) -> bp.Presence:
         points = (
             _woken(card, how, board)
             if how.body is None
+            else _land_for_good(card, how, how.body, board)
+            if how.kind == LAND
             else _for_good(card, how, how.body, board)
         )
         whole = got.value + points

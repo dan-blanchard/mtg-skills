@@ -205,6 +205,9 @@ _READ_WITHOUT_A_LINK = frozenset(
         # a loyalty ability's uses by the rules of its cost: read by its rule, no word
         # a card shows since the cost is on the link
         "TL.1",
+        # an animated land's attack trigger and a choice among keywords, marked by id
+        "R8.1",
+        "R8.4",
         "CG.2",
         "CM.1",
         # an amount of life the card counts: a factor of 1 on the life link's own reading
@@ -235,6 +238,7 @@ _READ_WITHOUT_A_LINK = frozenset(
         "BF.1",
         "BF.2",
         "BF.3",
+        "R8.2",
         *(f"Q4.{i}" for i in range(1, 9)),
         "A5.1",
         "A5.2",

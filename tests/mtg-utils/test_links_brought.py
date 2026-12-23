@@ -20,7 +20,7 @@ from mtg_utils._analysis.links.impact import BOARDS
 
 LIMITED, BRAWL = BOARDS["limited"], BOARDS["brawl"]
 RULE_TOKENS = Path(qp.__file__).parents[2] / "data" / "rule_tokens.json"
-RULE_TOKENS_SHA256 = "4e36cfd7e2233331e05a71e2739780c853d6bc3beda4623238cb9a9d367c9517"
+RULE_TOKENS_SHA256 = "145ad17d5fe195181a085974068d780ccbb92b7d8753599ddfe778c27d2ee61c"
 
 
 def _near(value: float, hand: float) -> bool:
@@ -103,6 +103,7 @@ def test_each_rule_token_row_is_a_rule():
         "Royal Role",
         "Sorcerer Role",
         "Wicked Role",
+        "Young Hero Role",
         "Mutagen",
         "Map",
     }
