@@ -4062,8 +4062,13 @@ def price_unit(price: Price) -> str:
 def price_paid(card: dict, board: Board) -> Figure | None:
     """What ``card`` gives up where it gives whenever it can (``ways.given_ways``), once
     a cast that pays, under ``paid.PAID``. An arm of mana's card is read on that arm,
-    so it pays nothing here."""
+    so it pays nothing here. A permanent every cast returns to your hand
+    (``ways.Must.returns``) is paid once a cast."""
     given = given_ways(card, board)
+    must = must_pay(card) if given is None else None
+    if must is not None and must.returns:
+        casts = sum(_casts_of(card, way, on) for way, on in card_ways(card, board))
+        return Figure(pa.PAID, casts, _GIVEN_UP[must.returns], QUICK)
     if given is None or mana_arm(card) is not None or given.price.beside:
         return None
     unit = price_unit(given.price)
@@ -4074,12 +4079,15 @@ def price_paid(card: dict, board: Board) -> Figure | None:
 
 def paid_casts(card: dict, given: Given) -> float:
     """The casts a seen copy makes on the way that pays."""
-    way, on = given.paying()
+    # a copied spell's casts are doubled for its figures, not for its price
+    return _casts_of(card, *given.paying()) / (1 + int(given.price.copies))
+
+
+def _casts_of(card: dict, way: dict, on: Board) -> float:
+    """The casts a seen copy makes of ``card`` on one ``way`` to cast it."""
     cls = im.arrival_class(im.stays_as(card))
     turns = on.arrival.turns(way["cmc"], on.reaches, cls)
-    casts = sum(n * on.reaches[turn] for turn, n in turns)
-    # a copied spell's casts are doubled for its figures, not for its price
-    return casts / (1 + int(given.price.copies))
+    return sum(n * on.reaches[turn] for turn, n in turns)
 
 
 def gift_word(card: dict) -> str:

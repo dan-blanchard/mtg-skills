@@ -5,7 +5,9 @@ A PAYMENT is a permanent or a card of your own given up for what follows: a cost
 Sacrifice this creature: ...", an additional cost of a spell; CR 118.1, 601.2h, 602.2b)
 or an action an "if you do" waits on (CR 118.12). It is made once a use, so its count
 reads the uses the numbers give what it buys, never more: the smaller of the payment's
-own reading and the most uses any family counts, times what one use gives up.
+own reading and the most uses any family counts, times what one use gives up. Where all
+it buys is read at the condition value because it waits on the payment, so is the
+payment (:attr:`Bought.chance`).
 
 The most, never the sum: an ability that buys two things pays once. The OPTIONS of a
 choice are the exception: a use buys one of them, so their uses add (HIGH where one use
@@ -52,6 +54,8 @@ ARTIFACT = "artifact"
 ENCHANTMENT = "enchantment"
 CREATURE = "creature"
 
+#: The end of the key of a choice between two prices (``choices``).
+PRICE = "|price"
 _YOURS = frozenset({"yours", "self"})
 _NOTHING = float("inf")
 #: The narrowings of a price the supply's columns still cover.
@@ -64,6 +68,10 @@ class Bought(NamedTuple):
 
     uses: float | None
     what: tuple[str, ...]
+    #: The share of those uses the numbers count what it buys on: the condition value
+    #: where all of it waits on the payment itself ("you may sacrifice an artifact. When
+    #: you do, ..."), and so the share of them that pay.
+    chance: float = 1.0
 
 
 def is_payment(link: DeathLink) -> bool:
@@ -89,7 +97,7 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     from mtg_utils._analysis.links.boosts import card_boost_links
 
     row = fa.by_name("leave" if hasattr(link, "role") else "draw")
-    unit, known, what = row.unit(link), True, []
+    unit, known, what, waits = row.unit(link), True, [], []
     most: dict[Any, float] = {}
     # an ability an Aura or Equipment hands out buys what IT does, not the boost its
     # line gives beside it (Lunarch Mantle's +2/+2)
@@ -112,6 +120,7 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                 if not fam.value(card, got, side, board, lambda _status: None):
                     continue
                 what.append(fam.label or fam.name)
+                waits.append(bool(getattr(got, "conditional", False)))
                 used = fa.times_used(fam, card, got, side, board)
                 if used is not None and _only_its_rider(link, got):
                     # as often as the tap finds a creature, "if you do" once
@@ -123,7 +132,19 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     # a use buys ONE of a choice's options, so their uses add; the rest it buys together
     beside = most.pop(None, 0.0)
     uses = max(beside, sum(most.values()))
-    return Bought(uses if what and known else None, tuple(dict.fromkeys(what)))
+    asked = waits and all(waits) and _on_resolution(link)
+    return Bought(
+        uses if what and known else None,
+        tuple(dict.fromkeys(what)),
+        board.conditional if asked else 1.0,
+    )
+
+
+def _on_resolution(link: Any) -> bool:  # noqa: ANN401
+    """Whether a payment is an action an "if you do" waits on, its own reading none that
+    already says how often it is made."""
+    may = getattr(link, "paid_on_resolution", False) or getattr(link, "optional", False)
+    return may and not link.conditional
 
 
 def _only_its_rider(link: Any, got: Any) -> bool:  # noqa: ANN401
@@ -153,11 +174,12 @@ def counted(card: dict, board: Board) -> Callable[[DeathLink, float], float]:
             return 0.0  # a Saga creature's own end: its body's stay stops there
         if not is_payment(link):
             return own
-        uses = bought(card, link, board).uses
+        buys = bought(card, link, board)
+        uses = buys.uses
         if uses is None and _uncounted(card, link, board):
             return 0.0
         most = _NOTHING if uses is None else uses * (link.amount or 1)
-        got = min(own, most)
+        got = min(own, most) * buys.chance
         parts = split(card, link, board)
         if parts:
             got = min(got, parts.get(CREATURE, 0.0))
@@ -177,8 +199,8 @@ class Kinds(NamedTuple):
 
 def _kinds(link: DeathLink) -> Kinds | None:
     """What ``link``, a price, may be paid with besides a creature. ``None``: no
-    payment of yours that loses a permanent, the card itself, a spell's own cost, a
-    granted ability's, a plain creature, or a narrowing the supply has no column for."""
+    payment of yours that loses a permanent, the card itself, a granted ability's,
+    a plain creature, or a narrowing the supply has no column for."""
     from mtg_utils._analysis.links import noncreature_impact as nc
 
     types = set(link.types)
@@ -187,7 +209,6 @@ def _kinds(link: DeathLink) -> Kinds | None:
         or link.whose != "yours"
         or link.back
         or link.to not in ("graveyard", "exile")
-        or (link.role == "cost" and link.delivery in ("spell", "on_resolution"))
         or link.delivery.startswith("granted")
         or types <= {"Creature", "Planeswalker"}
     ):
@@ -281,10 +302,12 @@ def split(card: dict, link: DeathLink, board: Board) -> dict[str, float]:
         return {}
     if kinds.land and not link.creature and _netted(card, link):
         return {}
-    uses = bought(card, link, board).uses
+    buys = bought(card, link, board)
+    uses = buys.uses
     if uses is None and _uncounted(card, link, board):
         return {}
     made = (own if uses is None else min(own, uses)) * (link.amount or 1)
+    made *= buys.chance
     if not link.creature and not (kinds.land and kinds.artifact):
         if kinds.token:
             return {TOKEN: made}
@@ -302,29 +325,43 @@ def split(card: dict, link: DeathLink, board: Board) -> dict[str, float]:
 def _payments(card: dict) -> tuple[DeathLink, ...]:
     from mtg_utils._analysis.links import impact as im
     from mtg_utils._analysis.links.deaths import card_leave_links
+    from mtg_utils._analysis.links.ways import is_price
 
-    return card_leave_links(card, im.side_share("yours"))
+    return tuple(
+        link
+        for link in card_leave_links(card, im.side_share("yours"))
+        # what a way to cast the card is paid with (a kicker, bargain, "or pay {4}") is
+        # charged on the casts that pay it (``families.price_paid``); an arm of a price
+        # you may pay another way (forage, "or discard a card") is no loss either
+        if not is_price(card, link)
+        and not (link.option is not None and link.option.choice.endswith(PRICE))
+    )
 
 
 def given(card: dict, board: Board) -> dict[str, tuple[float, list[DeathLink]]]:
     """:func:`split` over the card's payments by kind, a creature's part aside, each
-    times :func:`price`, with the links it reads."""
+    times :func:`price`, with the links it reads, on each way to cast the card
+    (``ways.card_ways``: they share out one cast)."""
+    from mtg_utils._analysis.links.ways import card_ways
+
     out: dict[str, tuple[float, list[DeathLink]]] = {}
-    for link in _payments(card):
-        for kind, value in split(card, link, board).items():
-            if kind == CREATURE:
-                continue
-            total, links = out.get(kind, (0.0, []))
-            out[kind] = (total + value * price(link), [*links, link])
+    for way, on in card_ways(card, board):
+        for link in _payments(way):
+            for kind, value in split(way, link, on).items():
+                if kind == CREATURE:
+                    continue
+                total, links = out.get(kind, (0.0, []))
+                out[kind] = (total + value * price(link), [*links, link])
     return out
 
 
 def share(card: dict, link: Any, board: Board, own: float) -> float:  # noqa: ANN401
     """The share of a payment's ``own`` uses that what it buys counts."""
-    uses = bought(card, link, board).uses
+    buys = bought(card, link, board)
+    uses = buys.uses
     if uses is None and _uncounted(card, link, board):
         return 0.0
-    return 1.0 if uses is None or own <= uses else uses / own
+    return buys.chance * (1.0 if uses is None or own <= uses else uses / own)
 
 
 def of_a_discard(card: dict, board: Board) -> Callable[[Any, float], float]:

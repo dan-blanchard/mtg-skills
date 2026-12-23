@@ -366,7 +366,8 @@ def test_item_1_elektras_bite_is_paid_in_life():
         # card itself in its graveyard, always there to give up as the trigger
         # resolves (G81); main read the condition value, 1.454 = 0.70 x 2.077 (before the hold's level; repinned after slice H) on
         # Commander (theirs), now 1.454 / 0.70 = 2.077 (before the hold's level; repinned after slice H)
-        ("The Balrog of Moria", "theirs", 1.145),  # repinned: hold's level (slice H)
+        # in the games it dies (0.528 of its casts there), not at every cast: 1.145
+        ("The Balrog of Moria", "theirs", 0.605),
         # "When this creature dies, you may exile this card. When you do, return
         # target creature card from your graveyard to your hand.": main 0.404 /
         # 0.70 = 0.577 (before the hold's level; repinned after slice H) cards on Commander

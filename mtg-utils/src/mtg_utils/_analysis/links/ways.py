@@ -680,6 +680,10 @@ def card_ways(card: dict, board: Board) -> tuple[tuple[dict, Board], ...]:
 
 
 # ── a cost every cast pays (CR 118.8) ───────────────────────────────────────────────
+#: phase's cost that returns permanents to hand.
+_RETURNED = "ReturnToHand"
+
+
 class Must(NamedTuple):
     """What a card's own text adds to every cast of it."""
 
@@ -691,6 +695,9 @@ class Must(NamedTuple):
     row: str = ""
     #: The cards of your graveyard it exiles.
     graveyard: int = 0
+    #: phase's type of a cost that takes a permanent of yours, of any kind, back to your
+    #: hand: what is cheapest to replay, a land (``families.price_paid``).
+    returns: str = ""
 
 
 def _creature_row(filt: dict) -> str:
@@ -750,7 +757,11 @@ def must_pay(card: dict) -> Must | None:
         return None
     root = records[0].get("additional_cost") or {}
     if root.get("type") == "Required":
-        return _must(root.get("data") or {})
+        cost = root.get("data") or {}
+        must = _must(cost)
+        # "return a permanent you control to its owner's hand" (Fear of Isolation)
+        back = cost.get("type") == _RETURNED and must == Must()
+        return Must(returns=_RETURNED) if back else must
     if root.get("type") != "Choice":
         return None
     arms = [arm for arm in root.get("data") or () if isinstance(arm, dict)]

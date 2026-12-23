@@ -89,9 +89,10 @@ def test_a_price_any_permanent_can_pay_takes_no_creature():
     creature = _figures(name, LIMITED, CREATURES).get(paid.PAID)
     assert creature is None or creature.value == 0
     got = _kinds(name, LIMITED)
-    # what the creature paid before, now over the three kinds
-    assert sum(got.values()) == pytest.approx(0.837, abs=0.005)
-    for part, want in ((LAND, 0.506), (ARTIFACT, 0.221), (ENCHANTMENT, 0.111)):
+    # what the creature paid before, now over the three kinds, at the condition value
+    # what "if you do" buys is read at (0.7)
+    assert sum(got.values()) == pytest.approx(0.7 * 0.837, abs=0.005)
+    for part, want in ((LAND, 0.354), (ARTIFACT, 0.155), (ENCHANTMENT, 0.078)):
         assert got[part] == pytest.approx(want, abs=0.005)
 
 
@@ -110,7 +111,7 @@ def test_the_pages_own_rate_does_not_move():
 
 @pytest.mark.parametrize(
     ("board", "creature", "token"),
-    [(LIMITED, 0.397, 0.0605), (BRAWL, 0.361, 0.0538)],
+    [(LIMITED, 0.278, 0.0424), (BRAWL, 0.253, 0.0377)],
 )
 def test_another_creature_or_a_token_is_split(board, creature, token):
     name = "Old Man Willow"
@@ -122,7 +123,7 @@ def test_another_creature_or_a_token_is_split(board, creature, token):
 
 @pytest.mark.parametrize(
     ("board", "token", "land"),
-    [(LIMITED, 0.083, 0.532), (BRAWL, 0.046, 0.289)],
+    [(LIMITED, 0.058, 0.3725), (BRAWL, 0.032, 0.202)],
 )
 def test_the_arm_of_a_choice_keeps_its_own_narrowing(board, token, land):
     # "a token or a land": no nontoken artifact or enchantment pays
@@ -139,7 +140,8 @@ def test_a_land_beside_an_extra_land_play_is_charged(board, land):
     assert got[LAND] == pytest.approx(land, abs=0.002)
 
 
-# invariant: a spell's own cost is paid as its creature alone
+# a spell's own cost, "sacrifice an artifact or creature", gives up the cheapest there
 @pytest.mark.parametrize("board", [LIMITED, BRAWL])
-def test_a_spells_own_cost_has_no_kind(board):
-    assert not _kinds("Deadly Dispute", board)
+def test_a_spells_own_cost_is_paid_as_an_abilitys_is(board):
+    # an artifact where one is there on its cast's turn, else a creature
+    assert set(_kinds("Deadly Dispute", board)) == {ARTIFACT}

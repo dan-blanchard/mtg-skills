@@ -93,6 +93,7 @@ from mtg_utils._analysis.links.impact import (
     Board,
     Stays,
     _figure,
+    arrival_profiles,
     as_it_ends,
     at_chapter,
     count_once_ceiling,
@@ -518,9 +519,8 @@ def link_cards(
             _note(note, CAST_FROM_GRAVE)
     elif link.milled != 0 or _by_chance(link):
         gained = cards_kept(link, turn, note)
-        if _by_chance(link) and link.amount is None:
-            # "any number" of a kind: the cards seen and not kept (G596 (1))
-            filtered = max((link.looked or 0) - gained, 0.0)
+        if _by_chance(link):
+            filtered = _others_that_fit(link, turn)
     else:
         if link.verb in DIGITAL_TO_HAND:
             # a seek, a conjure or a draft into your hand: a card gained, as
@@ -815,6 +815,23 @@ def _by_chance(link: DrawLink) -> bool:
     )
 
 
+def _looked_at(link: DrawLink, turn: int) -> tuple[tuple[int, float], ...]:
+    """How many cards ``link`` looks at or mills on own turn ``turn``, with shares."""
+    n = link.milled or link.looked
+    if not n and link.counts == LANDS_LOOKED:
+        return tuple(having.lands_out(turn))
+    return ((n, 1.0),) if n else ()
+
+
+def _others_that_fit(link: DrawLink, turn: int) -> float:
+    """The cards of the kind ``link`` may take among those it looks at, beyond the ones
+    it keeps (:func:`cards_kept`): the choice a look gives is among the cards you could
+    have taken (the coordinator's G721, under the owner's rulings 1 and 3)."""
+    share = take_share(link) or 0.0
+    there = sum(weight * n * share for n, weight in _looked_at(link, turn))
+    return max(there - cards_kept(link, turn), 0.0)
+
+
 def cards_kept(link: DrawLink, turn: int = 1, note: Note = None) -> float:
     """The cards of the kind it may keep that ``link`` finds among the N looked at (row
     LK.1) or milled (row MT.1), as many as it may keep: the sum over j up to that many
@@ -823,10 +840,7 @@ def cards_kept(link: DrawLink, turn: int = 1, note: Note = None) -> float:
     look at as many cards as you have lands (Seismic Sense) is weighed over the lands
     you have on own turn ``turn``."""
     share = take_share(link)
-    n = link.milled or link.looked
-    seen = ((n, 1.0),) if n else ()
-    if not n and link.counts == LANDS_LOOKED:
-        seen = having.lands_out(turn)
+    seen = _looked_at(link, turn)
     if not seen or share is None:
         return 0.0
     _note(note, MILLED_TAKE if link.milled else LOOKED_TAKE)
@@ -1123,6 +1137,15 @@ def uses(
             mana_value, board, "creature" if token else stays, token=token
         )
         return at_once.on_turns(link, board, gone)
+    if link.second_of:
+        # "If this is the second time this ability has resolved this turn": as often as
+        # your own turn brings two of what it watches, from the turn it arrives
+        out: dict[int, float] = {}
+        for _arrived, weights in arrival_profiles(mana_value, board, stays):
+            for turn, weight in weights:
+                second = having.second_enters(link.second_of, turn)
+                out[turn] = out.get(turn, 0.0) + weight * second
+        return tuple(sorted(out.items()))
     repeatable = _repeats(link, board, stays)
     start = mana_value if link.hosted is None else max(mana_value, link.hosted)
     activated = link.delivery in ("activated", "loyalty")

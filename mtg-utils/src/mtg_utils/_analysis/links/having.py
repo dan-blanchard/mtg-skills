@@ -159,6 +159,14 @@ def moved_is(kind: str, looks: int, turn: int) -> float:
     return 1 - (1 - off_the_top((LAND,)) * share) ** looks
 
 
+def second_enters(kind: str, turn: int) -> float:
+    """How often your own turn ``turn`` brings the second permanent of ``kind`` that
+    enters under your control on it: what enters beyond the first (HIGH by a third)."""
+    own = turn_counts()["enters"][kind]["own"]
+    at = min(turn, len(own["mean"])) - 1
+    return float(own["mean"][at]) - float(own["share"][at])
+
+
 def _or_more(kind: str, turn: int, board: Board | None = None) -> list[float] | None:
     """The share of own turns ``turn`` with one, two, ... or more of what a graveyard
     or your lands of a nonbasic type hold; ``None`` for any other kind, and for a land

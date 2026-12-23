@@ -25,12 +25,12 @@ def test_a_minus_paid_once_is_used_1_13_times(board, once, value):
     assert got[0] > once + 0.04
 
 
-@pytest.mark.parametrize(("board", "value"), [("LIMITED", 1.362), ("BRAWL", 1.136)])
+@pytest.mark.parametrize(("board", "value"), [("LIMITED", 0.700), ("BRAWL", 0.584)])
 def test_a_minus_paid_twice_is_used_1_27_times(board, value):
     # Narset, Parter of Veils: -2 on 5 printed, used 1.27 times. Her look finds a
     # noncreature, nonland card among four with the chance the looks' own reading
     # gives (0.651: "cards for later"), so the found card counts 0.651 a use beside
-    # the cards seen: 1.70 and 1.42 with a certain find, 1.34 and 1.12 read once
+    # a quarter of the others that fit (4 x 0.231 - 0.651): 0.720 a use, not 1.401
     (look,) = card_draw_links(test_card("Narset, Parter of Veils"))
     assert (look.loyalty, look.loyalty.paid, look.looked) == (-2, 2, 4)
     got = cards_gained(test_card("Narset, Parter of Veils"), getattr(im, board))

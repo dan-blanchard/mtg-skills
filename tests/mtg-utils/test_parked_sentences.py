@@ -9,7 +9,11 @@ import pytest
 
 from mtg_utils._analysis.links.boost_impact import boosted
 from mtg_utils._analysis.links.deaths import card_death_links
-from mtg_utils._analysis.links.draw_impact import cards_gained, cards_kept
+from mtg_utils._analysis.links.draw_impact import (
+    _others_that_fit,
+    cards_gained,
+    cards_kept,
+)
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED, bodies, impact
 from mtg_utils._analysis.links.life_impact import life_moved
@@ -486,11 +490,14 @@ def test_a_guarded_instruction_canary(name, condition, effect):
 
 def test_a_guarded_entry_reads_at_the_condition_share():
     # Contagious Vorrac looks at four and keeps one too, at the same mana, unguarded:
-    # each its own kind's chance, and a quarter of a card for each of the three beside
+    # each its own kind's chance, and a quarter of a card for each other that fits
+    def _a_use(look):
+        return cards_kept(look) + 0.25 * _others_that_fit(look, 1)
+
     guarded = cards_gained(test_card("Sandstalker Moloch"), LIMITED)
     plain = cards_gained(test_card("Contagious Vorrac"), LIMITED)
     found = [
-        cards_kept(next(iter(card_draw_links(test_card(name))))) + 0.75
+        _a_use(next(iter(card_draw_links(test_card(name)))))
         for name in ("Sandstalker Moloch", "Contagious Vorrac")
     ]
     assert float(guarded) == pytest.approx(

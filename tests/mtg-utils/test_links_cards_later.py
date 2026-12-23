@@ -33,12 +33,13 @@ def test_the_file_is_the_scripts() -> None:
 @pytest.mark.parametrize(
     ("name", "takes", "chance", "casts", "seen"),
     [
-        # an artifact is 0.060 of a deck: 1 - 0.94 ** 4 = 0.219; a two-drop
-        ("Ingenious Smith", (("types:Artifact",),), 0.219, (0.872, 0.753), 0.75),
-        # an enchantment 0.042: 1 - 0.958 ** 6 = 0.227; five seen beside it
-        ("Case File Auditor", (("types:Enchantment",),), 0.227, (0.838, 0.654), 1.25),
+        # an artifact is 0.060 of a deck: 1 - 0.94 ** 4 = 0.219; a two-drop; a quarter
+        # for the others of the kind that are there: (4 x 0.060 - 0.219) / 4
+        ("Ingenious Smith", (("types:Artifact",),), 0.219, (0.872, 0.753), 0.005),
+        # an enchantment 0.042: 1 - 0.958 ** 6 = 0.227
+        ("Case File Auditor", (("types:Enchantment",),), 0.227, (0.838, 0.654), 0.006),
         # Dwarves and Equipment, 0.09 of the spells of the sets that play them
-        ("Dáin's Company", (("kinds:Dwarf|Equipment",),), 0.193, (0.872, 0.753), 0.75),
+        ("Dáin's Company", (("kinds:Dwarf|Equipment",),), 0.193, (0.872, 0.753), 0.004),
     ],
 )
 def test_a_typed_look_finds_its_kind_as_often_as_it_is_there(
@@ -72,10 +73,10 @@ def test_a_bound_on_the_power_takes_part_of_the_creatures() -> None:
     small = di._arm_share(("creature", "power:LE:3"))
     assert whole == pytest.approx(0.343, abs=0.002)
     assert small == pytest.approx(0.796 * whole, rel=0.002)
-    # 1 - (1 - 0.2734) ** 4 = 0.721, three cards seen beside it: by hand
-    # its price is there on .720 uses a seen copy by hand, 1.397 cards a use: 1.006
+    # 1 - (1 - 0.2734) ** 4 = 0.721, and 4 x 0.2734 - 0.721 more that fit
+    # its price is there on .720 uses a seen copy by hand, 0.721 + 0.373 / 4 cards a use, 0.95 of them: 0.557
     rallier = test_card("Water Tribe Rallier")
-    assert di.cards_gained(rallier, LIMITED) == pytest.approx(1.006, abs=0.002)
+    assert di.cards_gained(rallier, LIMITED) == pytest.approx(0.557, abs=0.002)
 
 
 def test_a_mana_value_cuts_the_spells_of_a_kind_and_never_its_lands() -> None:
@@ -112,12 +113,12 @@ def test_a_look_that_names_no_kind_is_certain(name, limited) -> None:
 # at the condition value
 def test_what_an_if_you_did_not_draws_is_the_looks_other_half() -> None:
     """Inscribed Tablet: a land among five, else a card drawn: always one card, and four
-    seen: (1 + 4 x 0.25) x the delivered share x its uses."""
+    seen: (1 + (5 x 0.425 - 0.937) x 0.25) x the delivered share x its uses."""
     links = card_draw_links(test_card("Inscribed Tablet"))
     look = next(one for one in links if one.verb == "Dig")
     assert di._finds(look) == pytest.approx(1 - 0.575**5, abs=1e-6)
     assert di.cards_gained(test_card("Inscribed Tablet"), LIMITED) == pytest.approx(
-        1.6731, abs=1e-3
+        1.0850, abs=1e-3
     )
 
 
@@ -169,11 +170,12 @@ def test_a_basic_land_type_counts_every_land_that_has_it() -> None:
     assert ck.of_lands("kinds:Forest") == pytest.approx(0.4053, abs=0.0005)
 
 
-def test_any_number_of_a_kind_counts_the_cards_seen_beside_the_kept() -> None:
+def test_any_number_of_a_kind_passes_over_none_it_could_have_taken() -> None:
     """Marina Vendrell reveals seven and keeps the enchantments (the ruling G596 (1))."""
     got = di.link_cards(_link("Marina Vendrell", "to_hand"))
     assert got.gained == pytest.approx(7 * 0.042, rel=0.05)
-    assert got.gained + got.filtered == pytest.approx(7)
+    # every card of the kind is kept: none it could have taken is passed over
+    assert got.filtered == pytest.approx(0)
 
 
 @pytest.mark.parametrize("name", ["Ajani's Influence", "Monumental Henge"])

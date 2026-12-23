@@ -2591,10 +2591,7 @@ labels: the link gaps the census found", 2026-12-13; census
   token count holds a read-ahead Saga's chapter at its arrival meanwhile (`BodyLink.read_ahead`:
   Love Song of Night and Day, The Elder Dragon War, The Weatherseed Treaty, 0.869 / 0.834 /
   0.869 on Commander against 0.800 / 0.674 / 0.800 read at their turn). (d)
-  *The removal number's own-leave count*: a trigger on the card's own death or leaving keeps
-  its count at the cast, re-timed to the turns it leaves (`impact.uses_by_turn`), so it
-  assumes every cast copy leaves; the graveyard-only abilities read the leave share since
-  the fix round, the own-leave triggers do not. (e) *Tamiyo Meets the Story Circle's "Discard
+  *(shipped: the removal number's own-leave count, slice shapes-1)*. (e) *Tamiyo Meets the Story Circle's "Discard
   any number of cards, then investigate twice for each card discarded"* reads about one Clue
   a use (0.492 against a measured 1.731, the draw check's token-maker row, rank 74 of 74): a
   count the player chooses, misread on the number's side. (f) *Genesis keeps its 0.70*: the

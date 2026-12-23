@@ -84,6 +84,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_subtypes,
     fixed_count,
     instruction_player,
+    is_made_tokens_end,
     is_self_cast_trigger,
     iter_nested_granted_bodies,
     iter_static_defs,
@@ -1455,6 +1456,9 @@ class Granted:
     ordinal: int
     #: The handed-out trigger itself (its event and filters), else ``None``.
     trigger: object = None
+    #: It goes off as the token just made that has it leaves
+    #: (``reads.is_made_tokens_end``).
+    own_death: bool = False
 
 
 def granted_roots(tree: ConceptTree, unit: AbilityUnit) -> Iterator[Granted]:
@@ -1463,21 +1467,22 @@ def granted_roots(tree: ConceptTree, unit: AbilityUnit) -> Iterator[Granted]:
     read them (``draws._granted_links``); shared by the life and counter
     families."""
     seen: set[int] = set()
-    holders: list[tuple[object, str, str]] = []
+    holders: list[tuple[object, str, str, object]] = []
     for node in unit.iter_typed():
         if tag_of(node) == "Token":
             side = token_creator_side(unit, node)
             whose = {"you": "yours", "opponents": "theirs"}.get(side or "", "either")
             holders += [
-                (s, whose, "token") for s in list_field(node, "static_abilities")
+                (s, whose, "token", node) for s in list_field(node, "static_abilities")
             ]
         elif tag_of(node) == "CreateEmblem":
-            holders.append((node, "yours", "emblem"))
+            holders.append((node, "yours", "emblem", node))
     holders += [
-        (sdef, holder_whose(tree, getattr(sdef, "affected", None)), "granted")
+        (sdef, holder_whose(tree, affected), "granted", affected)
         for sdef in iter_static_defs(unit.node)
+        for affected in (getattr(sdef, "affected", None),)
     ]
-    for container, holder, kind in holders:
+    for container, holder, kind, given_to in holders:
         for body_kind, body in iter_nested_granted_bodies(container):
             if id(body) in seen:
                 continue
@@ -1503,6 +1508,7 @@ def granted_roots(tree: ConceptTree, unit: AbilityUnit) -> Iterator[Granted]:
                 ability,
                 len(seen),
                 body if body_kind == "trigger" else None,
+                is_made_tokens_end(body, given_to),
             )
 
 
@@ -1546,6 +1552,7 @@ def _granted_links(
                 mana_in=cost.mana if cost is not None else 0,
                 tap=cost.tap if cost is not None else False,
                 spends_itself=cost.spends_itself if cost is not None else False,
+                own_death=granted.own_death or link.own_death,
             )
 
 

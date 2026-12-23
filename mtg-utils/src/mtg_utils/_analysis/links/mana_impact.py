@@ -1103,8 +1103,9 @@ def _held_by_cast(
     total = 0.0
     for cast, share in board.arrival.turns(when, board.reaches, arrival_class(stays)):
         at = _cast_on(board, cast, when)
+        ends = as_it_ends(card, link, at)
         profile = tuple(
-            (turn, count) for turn, count in uses(link, when, at, stays) if count
+            (turn, count) for turn, count in uses(link, when, ends, stays) if count
         )
         if profile:
             total += share * _held_tokens(link, card, at, profile, held, deck, chance)

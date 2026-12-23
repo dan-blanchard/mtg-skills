@@ -920,10 +920,12 @@ CARD_WORDS = {
 _WHOSE = {"Controller": "yours", "Opponent": "theirs"}
 
 
-def buried_kind(qty: object) -> str:
+def buried_kind(qty: object, *, asked: bool = False) -> str:
     """The key of a count of a graveyard's cards (``having.GRAVEYARD``: yours, or an
     opponent's, all of them or of a kind a file counts), or of the graveyards that hold
-    seven or more; ``""`` for any other. Your creature cards keep ``having.BURIED``."""
+    seven or more; ``""`` for any other. An amount of your creature cards keeps
+    ``having.BURIED``; a condition that asks for so many of them (``asked``) reads the
+    levels."""
     q = cast("Any", qty)
     if tag_of(q) == "GraveyardSize":
         whose = _WHOSE.get(tag_of(q.player) or "")
@@ -932,7 +934,7 @@ def buried_kind(qty: object) -> str:
         whose = _WHOSE.get(tag_of(q.scope) or str(q.scope))
         words = tuple(str(getattr(t, "inner", t)) for t in q.card_types)
         kind = CARD_WORDS.get(tuple(sorted(words)))
-        if whose and kind and (whose, kind) != ("yours", "creature"):
+        if whose and kind and (asked or (whose, kind) != ("yours", "creature")):
             return f"{having.GRAVEYARD}{whose}:{kind}"
     if tag_of(q) == "PlayerCount" and tag_of(q.filter) == "PlayerAttribute":
         asked = q.filter
@@ -1981,7 +1983,7 @@ def asked(cond: object) -> tuple[str, int, bool] | None:
         if at_least and how_many.key_of(qty) in (how_many.DIED, how_many.DIED_ANY):
             # "if a creature died this turn": counted by turn (``gates.died``)
             return (how_many.key_of(qty), at_least, False)
-        if at_least and (buried := buried_kind(qty)):
+        if at_least and (buried := buried_kind(qty, asked=True)):
             return (buried, at_least, False)
         if tag_of(qty) != "ObjectCount" or getattr(leaf, "comparator", "") != "GE":
             return None

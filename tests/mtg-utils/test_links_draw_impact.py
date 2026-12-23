@@ -565,7 +565,7 @@ def test_an_if_you_dont_after_a_dig_reads_the_dig_as_found(board):
     four filtered) at the delivered share, read as found as every typed dig
     is (the owner's ruling of 2026-12-02, fix G), so "If you didn't put a
     card into your hand this way, draw a card" gives nothing: per use
-    0.95 x (1 + 4 x 0.25) = 1.9, over the uses its one activation gets."""
+    0.95 x (1 + 1.19 x 0.25) = 1.23, over the uses its one activation gets."""
     card = test_card("Inscribed Tablet")
     (dig,) = [link for link in counted_links(card) if link.verb == "Dig"]
     used = sum(
@@ -574,7 +574,9 @@ def test_an_if_you_dont_after_a_dig_reads_the_dig_as_found(board):
             dig, printed_value(card), board, stays_as(card)
         )
     )
-    per_use = DELIVERED * (1 + 4 * QUARTER)
+    # the lands beyond the one kept, of the five seen: those it could have taken
+    others = 5 * 0.425 - (1 - 0.575**5)
+    per_use = DELIVERED * (1 + others * QUARTER)
     assert cards_gained(card, board) == pytest.approx(per_use * used, rel=WITHIN)
 
 
@@ -585,7 +587,13 @@ def test_a_land_among_four_and_an_if_you_dont_after_it(board):
     didn't put a card into your hand this way, proliferate": a land is among the four
     1 - 0.575 ** 4 = 0.891 of the time (the ruling G576, which ends fix G's "found"),
     three filtered beside it, at the delivered share a cast of the 3-drop."""
-    hand = (1 - 0.575**4 + 3 * QUARTER) * DELIVERED * _cast(3, board, "creature")
+    found = 1 - 0.575**4
+    # the lands beyond the one kept: those it could have taken
+    hand = (
+        (found + (4 * 0.425 - found) * QUARTER)
+        * DELIVERED
+        * _cast(3, board, "creature")
+    )
     assert _gained("Contagious Vorrac", board) == pytest.approx(hand, rel=WITHIN)
 
 

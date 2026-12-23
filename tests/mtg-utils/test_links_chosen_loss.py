@@ -133,7 +133,7 @@ def test_what_you_choose_is_no_loss(name):
 )
 def test_what_is_taken_whatever_you_choose_stays_a_loss(name):
     own = _own(_removal(name))
-    assert set(own) <= {"yours", PAID}
+    assert set(own) <= {"yours", PAID, f"{PAID} artifact"}
     card = testkit.test_card(name)
     whole = im.impact(card, LIMITED, "yours")[0]
     assert sum(own.values()) == pytest.approx(whole)
@@ -206,7 +206,7 @@ def test_an_alternative_reads_the_same_rule():
     cost's."""
     parts = {f.part for f in _removal("Angelic Purge")}
     alternatives = {p for p in parts if p.endswith(fm.ALTERNATIVE)}
-    assert {PAID, AIMED} <= parts
+    assert {f"{PAID} land", AIMED} <= parts
     assert f"{AIMED}: artifact, {fm.ALTERNATIVE}" in alternatives
     assert not {p for p in alternatives if p.startswith("yours: ")}
 
@@ -322,7 +322,9 @@ def test_a_cost_an_if_you_do_waits_on_is_a_loss(name):
     assert set(own) <= {"yours", PAID}
     card = testkit.test_card(name)
     whole = im.impact(card, LIMITED, "yours")[0]
-    assert sum(own.values()) == pytest.approx(whole)
+    # an "if you do" that waits on it and nothing else: at the condition value too
+    often = LIMITED.conditional if name == "Canoptek Wraith" else 1
+    assert sum(own.values()) == pytest.approx(whole * often)
     assert whole > 0
 
 

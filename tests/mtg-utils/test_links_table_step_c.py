@@ -912,24 +912,24 @@ def test_c11_a_marked_condition_gates_the_return(board, hand):
         # (main's values 0.1786 / 0.1852 / 0.1884), times 0.70. It leaves the
         # limited and Brawl removal rows.
         # limited: 0.70 x 0.1786 = 0.1250 (before the hold's level; repinned after slice H)
-        ("Giant Albatross", LIMITED, "theirs", 0.1250),
+        ("Giant Albatross", LIMITED, "theirs", 0.0665),
         (
             "Giant Albatross",
             BRAWL,
             "theirs",
-            0.1080,
+            0.05390,
         ),  # repinned: hold's level (slice H)
         (
             "Giant Albatross",
             COMMANDER,
             "theirs",
-            0.111,
+            0.0775,
         ),  # repinned: hold's level (slice H)
         (
             "Giant Albatross",
             COMMANDER,
             "yours",
-            0.111,
+            0.0775,
         ),  # repinned: hold's level (slice H)
     ],
     ids=_id,
@@ -1140,7 +1140,7 @@ def test_c12_a_conditional_mana_ability_counts_once(board, hand):
             "Maestros Diabolist",
             COMMANDER,
             "theirs",
-            0.2826,
+            0.1621,
         ),  # repinned: hold's level (slice H)
         # Raphael, Fiendish Savior: "At the beginning of each end step, if a
         # creature card was put into your graveyard from anywhere this turn,
@@ -1151,7 +1151,7 @@ def test_c12_a_conditional_mana_ability_counts_once(board, hand):
             "Raphael, Fiendish Savior",
             COMMANDER,
             "theirs",
-            0.2402,
+            0.1357,
         ),  # repinned: hold's level (slice H)
     ],
     ids=_id,
@@ -1258,24 +1258,24 @@ def test_p1_a_state_of_the_granting_card_draws_at_the_condition_value(
         # 0.2741 / 0.2543 / 0.5310, yours 0.4218 / 0.5168 / 0.4365; it leaves
         # Commander's removal row.
         # commander: 0.70 x 0.5310 = 0.3717 (before the hold's level; repinned after slice H)
-        ("Zurzoth, Chaos Rider", LIMITED, "theirs", 0.1919),
+        ("Zurzoth, Chaos Rider", LIMITED, "theirs", 0.1046),
         (
             "Zurzoth, Chaos Rider",
             BRAWL,
             "theirs",
-            0.1329,  # repinned: hold's level (slice H)
+            0.0805,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Zurzoth, Chaos Rider",
             COMMANDER,
             "theirs",
-            0.2826,
+            0.2334,
         ),  # repinned: hold's level (slice H)
         (
             "Zurzoth, Chaos Rider",
             COMMANDER,
             "yours",
-            0.2323,
+            0.1615,
         ),  # repinned: hold's level (slice H)
     ],
     ids=_id,

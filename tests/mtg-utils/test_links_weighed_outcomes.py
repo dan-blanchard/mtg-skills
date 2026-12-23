@@ -671,7 +671,7 @@ def test_a_flip_the_record_holds_in_part_keeps_the_condition_value(monkeypatch):
         ("Boompile", "theirs", 2.206, 0.01),  # repinned: timed as a sweep
         # "When this creature dies, flip a coin. If you lose the flip, it deals
         # 4 damage to each creature and each player": 3.476 at no chance, 1.738 (before the hold's level; repinned after slice H).
-        ("Volatile Rig", "theirs", 1.234, 0.01),  # repinned: hold's level (slice H)
+        ("Volatile Rig", "theirs", 0.790, 0.01),  # as often as it leaves
         # "Flip a coin. If you win the flip, destroy all creatures with power 2
         # or less. If you lose the flip, destroy all creatures with power 3 or
         # greater": 3.874 and 1.943 at no chance, each a half, added: 1.937 +

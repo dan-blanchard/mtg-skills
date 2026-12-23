@@ -10370,6 +10370,19 @@ def is_self_leaves_trigger(unit: AbilityUnit) -> bool:
     return tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
 
 
+def is_made_tokens_end(trigger: object, holder: object) -> bool:
+    """Whether TRIGGER, an ability handed to HOLDER, goes off as a token just made
+    leaves the battlefield itself: HOLDER is the node that makes the token ("a 1/1 red
+    Devil creature token with 'When this token dies, ...'") or phase's ``LastCreated``
+    ("It has 'When this token dies, ...'")."""
+    return (
+        isinstance(trigger, TypedMirrorNode)
+        and tag_of(holder) in ("Token", "LastCreated")
+        and trigger_def_event(trigger) in SELF_LEAVE_EVENTS
+        and tag_of(getattr(trigger, "valid_card", None)) == "SelfRef"
+    )
+
+
 def final_chapter(tree: ConceptTree) -> int:
     """A Saga's final chapter number (CR 715.2d: the greatest among its chapter
     abilities), 0 for a card with none."""

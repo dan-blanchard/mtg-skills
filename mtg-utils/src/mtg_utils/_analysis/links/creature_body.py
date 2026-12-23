@@ -471,7 +471,7 @@ def _evasion_levels(tree: ConceptTree) -> tuple[tuple[int, str, int], ...]:
             continue
         least = getattr(getattr(condition, "rhs", None), "value", None)
         if isinstance(least, int):
-            out.append((evasion.unit, buried_kind(qty), least))
+            out.append((evasion.unit, buried_kind(qty, asked=True), least))
     return tuple(out)
 
 

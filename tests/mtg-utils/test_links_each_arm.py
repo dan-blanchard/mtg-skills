@@ -157,7 +157,7 @@ def test_a_search_arm_reads_on_commander(name, expected):
         # its dies trigger: -1/-1 0.344 on limited, -4/-4 alone 0.734 ("if you
         # control a creature named Bogbrew Witch"), 0.70 x 0.734 = 0.514, +
         # 0.30 x 0.344 = 0.617
-        ("Festering Newt", "limited", "theirs", 0.617),
+        ("Festering Newt", "limited", "theirs", 0.330),  # as often as it leaves
         # on your own creatures: -2/-2 0.594, -13/-13 at night alone 0.862,
         # 0.70 x 0.862 = 0.604, + 0.30 x 0.594 = 0.782 (before the hold's level; repinned after slice H)
         (

@@ -103,6 +103,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_subtypes,
     fixed_count,
     instruction_player,
+    is_made_tokens_end,
     is_self_cast_trigger,
     is_self_enters_trigger,
     iter_cost_leaves,
@@ -908,6 +909,10 @@ class DrawLink:
     hosted: int | None = None
     landfall: bool = False
     rate_event: str = ""
+    #: The kind of permanent of yours (a row of ``having.turn_counts``) whose second
+    #: entering in a turn it waits for: "Whenever ... another Ally you control enters,
+    #: ... If this is the second time this ability has resolved this turn, draw a card."
+    second_of: str = ""
     use_kind: str = ""
     sick: bool = False
     #: A trigger on the card's own combat on a card only its own ability makes
@@ -2065,7 +2070,11 @@ def _body_links(read: _Read) -> Iterator[tuple[int, DrawLink]]:
     for at, step in enumerate(read.steps):
         if id(step.node) in used:
             continue
+        second = _second_of(read.unit, step.node) if read.unit is not None else ""
         for link in _step_links(read, at, hands, used):
+            if second and not read.granted:
+                # the event and the condition are counted as one
+                link = replace(link, second_of=second, conditional=False)  # noqa: PLW2901
             # the hand facts a link carries are those first read for it
             # (:func:`_gain_facts`), so its discards in an arm of their own
             fresh = [hand for key, hand in hands.items() if key not in seen]
@@ -4349,6 +4358,36 @@ def _as_holder(link: DrawLink, holder: str) -> DrawLink:
     return link if whose == link.whose else replace(link, whose=whose)
 
 
+#: "If this is the SECOND time this ability has resolved this turn".
+_SECOND_TIME = 2
+
+
+def _second_of(unit: AbilityUnit, node: object) -> str:
+    """:attr:`DrawLink.second_of` of an instruction of a trigger on permanents of yours
+    entering, ``""`` for any other or a kind no file counts."""
+    asked = any(
+        getattr(step, "effect", None) is node
+        and tag_of(cond) == "AbilityUseCountThisTurn"
+        and getattr(cond, "n", None) == _SECOND_TIME
+        for step in unit.iter_typed()
+        for cond in (getattr(step, "condition", None),)
+    )
+    if not asked or unit.trigger_event != "enters":
+        return ""
+    from mtg_utils._analysis.links import having
+
+    watched = getattr(unit.node, "valid_card", None)
+    arms = (watched, *list_field(watched, "filters"))
+    kinds = {
+        f"Subtype:{word.inner}" if isinstance(word, MirrorVariant) else str(word)
+        for arm in arms
+        if tag_of(arm) == "Typed" and filter_controller(arm) == "You"
+        for word in list_field(arm, "type_filters")
+    }
+    kind = kinds.pop() if len(kinds) == 1 else ""
+    return kind if kind in having.turn_counts()["enters"] else ""
+
+
 def _granted_links(
     tree: ConceptTree, unit: AbilityUnit, mode: int | None
 ) -> Iterator[DrawLink]:
@@ -4357,7 +4396,7 @@ def _granted_links(
     deals combat damage to a player, draw a card'"), an emblem's, and a token's
     own ability (a token that draws when it dies)."""
     seen: set[int] = set()
-    holders: list[tuple[object, str, str]] = []
+    holders: list[tuple[object, str, str, object]] = []
     for node in iter_typed_nodes(unit.node):
         if tag_of(node) == "Token" and not any(
             n in CARD_TOKENS for n in token_names(node)
@@ -4365,14 +4404,15 @@ def _granted_links(
             side = token_creator_side(unit, node)
             whose = {"you": "yours", "opponents": "theirs"}.get(side or "", "either")
             for sdef in list_field(node, "static_abilities"):
-                holders.append((sdef, whose, "token"))
+                holders.append((sdef, whose, "token", node))
         elif tag_of(node) == "CreateEmblem":
-            holders.append((node, "yours", "emblem"))
+            holders.append((node, "yours", "emblem", node))
     holders.extend(
-        (sdef, _held_by(tree, unit, getattr(sdef, "affected", None)), "granted")
+        (sdef, _held_by(tree, unit, affected), "granted", affected)
         for sdef in iter_static_defs(unit.node)
+        for affected in (getattr(sdef, "affected", None),)
     )
-    for container, holder, kind in holders:
+    for container, holder, kind, given_to in holders:
         for body_kind, body in iter_nested_granted_bodies(container):
             if id(body) in seen:
                 continue
@@ -4424,6 +4464,7 @@ def _granted_links(
                     spends_itself=paid.spends_itself if paid is not None else False,
                     costs=costs,
                     life_paid=life,
+                    own_death=is_made_tokens_end(body, given_to) or link.own_death,
                 )
                 link, discards = _cost_discard(link, discards, random=random)  # noqa: PLW2901
                 yield _as_holder(link, holder)
@@ -4772,6 +4813,8 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
                 or link.top_is
                 or (link.threshold and link.threshold[0])
             )
+            if link.second_of:
+                words = []
             if link.top_is and link.branch and link.branch[-1].kind == "if_not":
                 # the card is put into the hand, or, "if you don't", somewhere else
                 link = replace(link, branch=link.branch[:-1])  # noqa: PLW2901

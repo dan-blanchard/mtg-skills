@@ -1063,6 +1063,10 @@ class Board:
     #: (:func:`as_it_ends`), which :func:`leave_turns` reads where it is more than the
     #: share that leaves; 0 for every other reading.
     ends_itself: float = field(default=0.0, kw_only=True)
+    #: The tokens an ability of the card makes that leave on each own turn, for that
+    #: token's trigger on its own leaving (:func:`as_it_ends`); empty for every other
+    #: reading.
+    token_ends: tuple[tuple[int, float], ...] = field(default=(), kw_only=True)
     #: Index N: the share of games that last at least N of your own turns
     #: (limited's from ``~/mtg/tuner-work/cause-graph/impact/board_counts.py``,
     #: ``board-counts.txt``, the phantom last turn dropped; Commander's from
@@ -4449,10 +4453,8 @@ def on_its_leaving(
     :func:`leave_turns` for it): a trigger on the card's own leaving
     (``own_death``), or an ability that works only from the graveyard
     (``graveyard``) of a permanent (a creature or another permanent; an
-    instant or sorcery is in the graveyard as it resolves, CR 608.2n). The
-    graveyard ability is weighed by the share of games in which the card
-    leaves, in every number; the removal number keeps its older reading of an
-    own-leave trigger (:func:`uses_by_turn`)."""
+    instant or sorcery is in the graveyard as it resolves, CR 608.2n). Both are
+    weighed by the share of games in which the card leaves, in every number."""
     return link.own_death or (
         link.graveyard
         and arrival_class(stays)
@@ -4465,7 +4467,9 @@ def on_its_leaving(
 
 
 def own_end(
-    card: dict, link: DrawLink | LifeLink | ManaLink | BodyLink, board: Board
+    card: dict,
+    link: DeathLink | DrawLink | LifeLink | ManaLink | BodyLink,
+    board: Board,
 ) -> float:
     """The share of the copies cast that an activated ability of ``link``'s face
     sacrifices as its cost (key ``ends``), as often as the cost is read; no more often
@@ -4501,14 +4505,58 @@ def own_end(
 
 
 def as_it_ends(
-    card: dict, link: DrawLink | LifeLink | ManaLink | BodyLink, board: Board
+    card: dict,
+    link: DeathLink | DrawLink | LifeLink | ManaLink | BodyLink,
+    board: Board,
 ) -> Board:
     """``board`` for a link on the card's own leaving: it goes off when the card
-    sacrifices itself too (CR 700.4, 701.21a; ``Board.ends_itself``)."""
-    if not link.own_death or link.delivery.startswith("granted:"):
+    sacrifices itself too (CR 700.4, 701.21a; ``Board.ends_itself``). For one on the
+    leaving of a creature token the card makes, the board says how many of the tokens
+    its maker makes leave on each turn (:func:`token_ends`,
+    ``Board.token_ends``)."""
+    if not link.own_death:
+        return board
+    if link.delivery in ("granted:token", "granted:triggered"):
+        return replace(board, token_ends=token_ends(card, link, board))
+    if link.delivery.startswith("granted:"):
         return board
     ended = own_end(card, link, board)
     return replace(board, ends_itself=ended) if ended else board
+
+
+def token_ends(
+    card: dict,
+    link: DeathLink | DrawLink | LifeLink | ManaLink | BodyLink,
+    board: Board,
+) -> tuple[tuple[int, float], ...]:
+    """How many of the creature tokens ``link``'s ability makes leave on each own turn,
+    for the token's own trigger on it: each one the count reads (:func:`body_worth`)
+    at the share of tokens made on that turn that leave on each later one (the stay by
+    class); one its maker sacrifices as the turn ends leaves then. Empty where the
+    ability makes no creature token (a Role, an artifact)."""
+    from mtg_utils._analysis.links.token_bodies import card_token_body_links
+
+    ability = getattr(link, "ability", "")
+    face = ability.partition("|")[0]
+    mine = [m for m in card_token_body_links(card) if m.unit.partition("|")[0] == face]
+    made = [m for m in mine if m.unit == ability] or mine
+    if not made:
+        return ()
+    best = max(made, key=lambda one: body_worth(card, one, board))
+
+    def gone(at: int, turn: int) -> float:
+        if best.one_turn or turn <= at:
+            return float(best.one_turn and turn == at)
+        before, after = (
+            _own_stay(board, "creature", k - at, at) for k in (turn - 1, turn)
+        )
+        return (before - after) * board.reaches[turn] / board.reaches[at]
+
+    left = (
+        (turn, body_worth(card, best, board, lambda at, turn=turn: gone(at, turn)))
+        for turn in range(1, len(board.reaches))
+    )
+    return tuple((turn, count) for turn, count in left if count > 0)
 
 
 def leave_turns(
@@ -4519,11 +4567,14 @@ def leave_turns(
     the games that reach the turn times the share of such permanents gone by
     its end that were there at the end of the turn before (the measured
     stays, :func:`_still_out`; a ``token`` the card makes keeps the stay by
-    class alone). What a trigger on the card's own death waits for
+    class alone, and where the board says how many of them leave on each turn that is
+    the answer: ``Board.token_ends``). What a trigger on the card's own death waits for
     (``links.mana_impact``); leaving is taken as dying (stated: the stays
     count an exile or a bounce too)."""
     if not stays:
         return ()
+    if token and board.token_ends:
+        return board.token_ends
     by_value = None if token else mana_value
     out: dict[int, float] = {}
     for cast, share in board.arrival.turns(
@@ -4693,21 +4744,12 @@ def uses_by_turn(
         profile = tuple((turn, used * board.event_rate) for turn, used in profile)
     profile = at_chapter(profile, link.chapter, board)
     if on_its_leaving(link, stays) and not repeatable and stays:
-        gone = leave_turns(start, board, stays)
-        if not link.own_death:
-            # an ability of a permanent that works only from the graveyard:
-            # once, in the share of games in which the card leaves, on those
-            # turns, as the card-draw and mana numbers read it
-            profile = gone
-        elif profile:
-            # a trigger on the card's own leaving goes off on the turn it
-            # leaves, whose board the use reads (``leave_turns``, the measured
-            # stay), the count kept as the delivery gives it (backlog: as if
-            # every cast copy leaves)
-            total = sum(share for _turn, share in gone)
-            kept = sum(count for _turn, count in profile)
-            if total > 0:
-                profile = tuple((turn, kept * share / total) for turn, share in gone)
+        # an ability of a permanent that works only from the graveyard, and a
+        # trigger on the card's own leaving: once, in the share of games in which
+        # the card leaves, on those turns, whose board the use reads, as the
+        # card-draw, life, token and mana numbers read both
+        token = link.delivery.startswith("granted:")
+        profile = leave_turns(start, board, "creature" if token else stays, token=token)
     raw = sum(count for _turn, count in profile)
     count = paced(
         raw,
@@ -5892,8 +5934,8 @@ def _card_link_impact(
     leaves_once: bool = True,
 ) -> float:
     """:func:`card_link_impact` for one reading of the link, on the board
-    of the card's own stay (:func:`own_stay`)."""
-    board = own_stay(card, board)
+    of the card's own stay (:func:`own_stay`) and end (:func:`as_it_ends`)."""
+    board = as_it_ends(card, link, own_stay(card, board))
     made = bodies(card, board) if link.watched_made else None
     value, stays = cast_value(card, link), stays_as(card)
     face = _spell_face(card, link)

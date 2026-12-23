@@ -131,6 +131,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     final_chapter,
     has_fixed_count,
     has_structural_legend_rule_off,
+    is_made_tokens_end,
     is_self_enters_trigger,
     is_self_leaves_trigger,
     is_ultimate,
@@ -5434,6 +5435,7 @@ def _granted_links(
         # controller decides
         words += (HOLDER_MAY_PAY,)
     made: _Made | None = None
+    its_end = is_made_tokens_end(trigger, holder)
     granted_use = _granted_use(tree, definition, kind, holder)
     # a granted trigger's own unit, for which player its instructions name
     # (CR 603.3a: it is its holder's trigger, read as a printed one is):
@@ -5482,6 +5484,8 @@ def _granted_links(
             if granted_use is not None and condition is None:
                 kind_of_use, sick = granted_use
                 link = replace(link, use_kind=kind_of_use, sick=sick)  # noqa: PLW2901
+            if its_end:
+                link = replace(link, own_death=True)  # noqa: PLW2901
             yield link if condition is None else _as_delayed(link, condition)
     for leaf in iter_cost_leaves(getattr(definition, "cost", None)):
         link = _link(

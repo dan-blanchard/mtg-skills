@@ -99,6 +99,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_predicates,
     fixed_count,
     instruction_player,
+    is_made_tokens_end,
     is_self_enters_trigger,
     is_self_leaves_trigger,
     iter_cost_leaves,
@@ -2813,7 +2814,11 @@ def _grant_links(
                 tree,
                 unit,
                 token,
-                _Way(body_way.delivery, repeatable=body_way.repeatable),
+                _Way(
+                    body_way.delivery,
+                    repeatable=body_way.repeatable,
+                    own_death=is_made_tokens_end(trigger, holder),
+                ),
                 root=body,
                 outer=holder_whose,
             ):

@@ -151,6 +151,7 @@ from mtg_utils._analysis.links.impact import (
     _turn_known,
     arms_held,
     as_chosen,
+    as_it_ends,
     best_by_ability,
     bodies,
     cast_value,
@@ -882,7 +883,7 @@ def _uses(
     over your turns, the reading, and whether its turn is known
     (``impact._turn_known``), as ``impact._card_link_impact`` reads them."""
     card = whole(card)  # a part's link reads the whole card's facts (``as_chosen``)
-    board = own_stay(card, board)
+    board = as_it_ends(card, link, own_stay(card, board))
     made = bodies(card, board) if link.watched_made else None
     value, stays = cast_value(card, link), stays_as(card)
     face = _spell_face(card, link)

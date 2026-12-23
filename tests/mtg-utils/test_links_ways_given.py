@@ -309,8 +309,9 @@ def test_a_permanent_copy_is_paid_once():
     assert price is not None
     assert (price.gives, price.copies) == (True, False)
     assert price.taken == pytest.approx(0.4217, rel=0.01)
-    assert 0.259 < im.impact(card, LIMITED, "theirs")[0] < 0.269
-    assert 0.19 < im.impact(card, im.BRAWL, "theirs")[0] < 0.2
+    # the Devil it makes kills as often as it dies itself, not at every use
+    assert 0.173 < im.impact(card, LIMITED, "theirs")[0] < 0.183
+    assert 0.123 < im.impact(card, im.BRAWL, "theirs")[0] < 0.133
 
 
 def test_a_discard_is_no_arm_of_mana():
