@@ -302,7 +302,8 @@ def _given_up(link: DrawLink, turn: int, note: Note) -> float:
 def _amount(link: DrawLink, turn: int, note: Note) -> float:
     """The cards one use names: its fixed number (the most, for "up to"); an
     X at the shared stated X; a count of what a wheel discarded as the hand
-    given up; any other count at the stated :data:`~mana_impact.UNCOUNTED`."""
+    given up, "that many" of a counted discard as the cards the use discards; any
+    other count at the stated :data:`~mana_impact.UNCOUNTED`."""
     if link.amount is not None:
         return float(link.amount)
     if link.amount_kind == "x":
@@ -310,8 +311,27 @@ def _amount(link: DrawLink, turn: int, note: Note) -> float:
         return X_COST_VALUE
     if link.per_discarded and link.hand:
         return _given_up(link, turn, note)
+    if link.per_discarded and link.discards:
+        # "discard up to two cards, then draw that many": as many as the same use
+        # discards, read at the same most
+        return float(link.discards)
     _note(note, "UNCOUNTED")
     return UNCOUNTED
+
+
+def _past_the_event(link: DrawLink) -> DrawLink:
+    """A replacement's link less the one event it replaces (:attr:`DrawLink.
+    repeats_event`): one card of a draw, one explore, one whole connive (its card and
+    its discard, CR 701.50a). That event never happens and the modified one occurs
+    instead (CR 614.6), so what it gave is no gain of the card's."""
+    looted = 1 if link.verb == "Connive" else 0
+    return replace(
+        link,
+        amount=(link.amount or 0) - 1,
+        discards=(link.discards or 0) - looted,
+        filters=(link.filters or 0) - looted,
+        repeats_event=False,
+    )
 
 
 def _window_share(link: DrawLink, note: Note) -> float:
@@ -368,6 +388,8 @@ def link_cards(
     the measured share cracked (``token_cracked``) times its crack
     (``crack``); a selection its filtered cards only. Cards the same use takes from your
     hand, and those it filters, beside them."""
+    if link.repeats_event:
+        link = _past_the_event(link)
     filtered = float(link.filters or 0)
     taken = 0.0
     if link.discards:

@@ -17,6 +17,23 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   by mana value or subtype still reads `returns_at_the_cast`'s share for every creature card (HIGH); a search for a card by name; a put from the library
   (row Q4.1) keeps find share 1 for a narrow kind.
 
+- **The read-through's tenth, bundle B: what slice `read-tenth-B` left** (2026-12-22; ADR-0070's amendment "that many, the event again, and one
+  target's two halves"; populations by `~/mtg/tuner-work/cause-graph/impact/read-tenth-B/q1.py` over `links-base.jsonl`). (a) THE CARDS AN OPPONENT
+  DRAWS have no figure and no word: `whose` "each" (79 links, 76 cards, .22% of limited's play, .44% of Brawl's), "you and target opponent each draw"
+  (`also`, 13 cards), an opponent's alone (`theirs`, 24 cards that are no gift). Owner's ruling 11 asks for the part "theirs: cards gained", never netted.
+  `each` holds four readings to part first: every player at once (Scrawling Crawler), "that player" on their own event (Horn of Greed, Howling Mine:
+  `turns` each), the watched creature's controller where only an opponent of yours is hit (Edric, Gix: none of theirs with two players), and (b).
+  (b) A GRANTED draw is `each` where the grant's `affected` points back at a target you control (`draws.holder_whose`'s last line: Herd Heirloom, Trash
+  the Town, Hangar Scrounger, Doomskar Warrior ...): no figure moves today; it must be right before (a). (c) Scrawling Crawler's own draws for the
+  opponent do not feed its second line (LOW up to 2x; 1 card): needs (a). (d) Expedited Inheritance's "its controller" reads yours: one card, .000.
+  (e) Borborygmos and Fblthp: "then you may discard any number of land cards" is netted as if forced (`draws._takes`, an optional discard of an open
+  number AFTER the gain): LOW by .69 cards; 1 card, .003 / .003.
+  (f) Daretti, Scrap Savant and Jaya Ballard: "that many" of a counted discard on a loyalty ability is held to ONE use by `draws.py`'s word "an
+  amount counted off the board", though the count is known: .327 / .275 (.928 / .637 on each turn out) and .476 / .365 (1.280 / .815), LOW 2 to 3x.
+  (g) Plagiarize: phase drops "target player", so an opponent's replaced draw is marked yours: the figure is 0, where it was a card; unplayed.
+  (h) April, Reporter of the Weird: "that many" is the DAMAGE, but `per_discarded` says the discard: 1 card where it is 2; unmoved by the slice, LOW.
+  (a) to (c) are one piece: its population and design are in section 6 of
+  `~/mtg/tuner-work/cause-graph/drafts/work-order-read-tenth-B.md`.
 - **The last second effects: what slice `silent-last` left** (2026-12-22; ADR-0070's amendment "the last second effects"). A land a TARGET PLAYER
   searches out (Fertilid's Favor, Restorative Technique: you aim at yourself): the mana family's, a number, SCORED. Norin's own creature exiled to be
   cast again. A cast from another zone (Hama, Jetsam, Malcolm, Kaervek, Buster Sword): the draws'. Stun counters behind evidence or a kicker

@@ -773,6 +773,11 @@ class DrawLink:
     #: ``yours`` or ``theirs`` (Notion Thief replaces an opponent's draws).
     replaces: str = ""
     replaces_whose: str = ""
+    #: For a replacement of an event of yours, whether this instruction is that event
+    #: done again ("draw two cards instead", "you draw a card, then that creature
+    #: connives"): one of it was coming anyway (CR 614.6), and the number counts what
+    #: is past it. Marked on the ability's first such link.
+    repeats_event: bool = False
     #: For a trigger on a player drawing, whose draws it waits for
     #: (``draws:opponents`` …; ``reads.drawing_players``, CR 504.1).
     rated_by: str = ""
@@ -3673,20 +3678,42 @@ def _unit_links(
         facts["replaces"] = replacement_event_tag(unit.node)
         facts["replaces_whose"] = "theirs" if replaced == "Opponent" else "yours"
     lost = {s.body for s in read.steps if _life_lost(read, s.body)}
+    repeated = False
     for at, link in _body_links(read):
         out = replace(link, **facts, life_lost=read.steps[at].body in lost)
         out, cost_discards = _cost_discard(out, cost_discards, random=cost_random)
+        if not repeated and _repeats_event(out):
+            repeated = True
+            out = replace(out, repeats_event=True)
         yield out
     yield from _granted_links(tree, unit, mode)
+
+
+def _repeats_event(link: DrawLink) -> bool:
+    """Whether a replacement's link is the very event of yours it replaces, of a
+    stated number (:attr:`DrawLink.repeats_event`); any player's (Zur's Weirding's
+    "otherwise, that player draws a card") keeps its option's reading."""
+    return (
+        link.delivery == "replacement"
+        and link.replaces_whose == "yours"
+        and link.whose != "each"
+        and link.verb == link.replaces
+        and bool(link.amount)
+    )
 
 
 def _cost_discard(
     link: DrawLink, discards: int, *, random: bool
 ) -> tuple[DrawLink, int]:
     """``link`` carrying the cards its ability's cost discards, where it is the
-    ability's first gaining link of yours (``discard_when: cost``), and what is
-    left to carry (0 once carried)."""
-    if not discards or link.whose != "yours" or link.route not in _GAIN_ROUTES:
+    ability's first gaining link of yours or of a player you pick, read as yours
+    ("discard a card. Target player draws two cards": ``discard_when: cost``), and
+    what is left to carry (0 once carried)."""
+    if (
+        not discards
+        or link.whose not in ("yours", "chosen")
+        or link.route not in _GAIN_ROUTES
+    ):
         return link, discards
     return (
         replace(

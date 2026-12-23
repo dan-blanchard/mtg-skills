@@ -287,7 +287,8 @@ def _side(link: LifeLink) -> str:
     ``everyone`` (each player, per player), ``aimed`` (a target its
     controller may aim at a player or a permanent), ``""`` for no side. A
     player the controller picks is yours for a gain, a double or a set, and
-    an opponent for a loss (the owner's ruling G12); the controller of an
+    an opponent for a loss (the owner's ruling G12), but yours where the same
+    target draws the ability's cards, which are read yours; the controller of an
     object the ability names is yours where only your objects qualify, else
     an opponent (a removal is aimed at another player's object)."""
     whose = link.whose
@@ -295,7 +296,7 @@ def _side(link: LifeLink) -> str:
     if whose == "chosen":
         if link.any_target and link.creature_target:
             return "aimed"
-        return "theirs" if loss else "yours"
+        return "theirs" if loss and not link.with_a_draw else "yours"
     if whose == "controller_of":
         return "yours" if link.target_side == "yours" else "theirs"
     return {"yours": "yours", "theirs": "theirs", "each": "everyone"}.get(whose, "")

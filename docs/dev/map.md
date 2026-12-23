@@ -94,6 +94,7 @@ update this page in the commit that moves it.
 | `their_artifacts`..`their_lands`, `tapped_land_cost`, `singleton`, `second_copy_seen` 1269-1338 | noncreature supply, land price, deck rules | pinned data |
 Shared machinery (each the ONE place):
 - `draw_impact.cards_lost(card, board)`: the discard parts, uses by `life_impact.uses`.
+- A replacement that does its own event again: `DrawLink.repeats_event`, `draw_impact._past_the_event`; a target's loss beside its draw: `LifeLink.with_a_draw`, read by `life_impact._side`; tests `test_links_that_many.py`.
 - `uses(link, mana_value, board, side=None, stays="", made=None)` impact.py:4072: expected uses
   over a game; a link counts every turn only if `unpriced` is empty and every narrowing token is
   read, else once. Family copies: `life_impact.uses` :451, `mana_impact.uses` :313,

@@ -539,6 +539,10 @@ class LifeLink:
     #: player or planeswalker" (Goblin Bomb) and the player or planeswalker
     #: an attacker attacks.
     creature_target: bool = False
+    #: For a loss of a player the ability targets, whether the same target draws the
+    #: ability's cards ("Target player draws two cards and loses 2 life"): one player
+    #: takes both halves (CR 115.1), so the loss is on the side the cards are.
+    with_a_draw: bool = False
     #: For an exchange, the other player's side (``chosen``, ``yours`` …).
     also: str = ""
     #: For a change to the controller or owner of an object the ability names
@@ -931,6 +935,36 @@ def _link(
     )
 
 
+def _beside(read: _Read, step: _Step) -> Iterator[TypedMirrorNode]:
+    """The other instructions of ``step``'s own body and mode."""
+    for other in _steps(read.root):
+        beside = (other.body, other.mode) == (step.body, step.mode)
+        if beside and other.node is not step.node:
+            yield other.node
+
+
+def _draws_too(read: _Read, step: _Step) -> bool:
+    """Whether the target that loses life is the one the ability has draw
+    (:attr:`LifeLink.with_a_draw`): the loss names a player already declared, and a
+    draw beside it targets a player."""
+    return tag_of(getattr(step.node, "target", None)) == "DeclaredPlayer" and any(
+        tag_of(node) == "Draw"
+        and tag_of(getattr(node, "target", None)) in ("Player", "DeclaredPlayer")
+        for node in _beside(read, step)
+    )
+
+
+def _of_picked_players(read: _Read, step: _Step) -> bool:
+    """Whether "each" of a loss is each of the players the ability targets ("any
+    number of target players each mill a card and lose 1 life"), whom its controller
+    picks: an instruction beside it names several target players."""
+    return tag_of(getattr(step.node, "target", None)) == "ScopedPlayer" and any(
+        tag_of(getattr(node, "target", None)) == "Player"
+        and effect_wrapper_field(read.root, node, "multi_target") not in (None, MISSING)
+        for node in _beside(read, step)
+    )
+
+
 def _step_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
     """The links of one instruction."""
     node = step.node
@@ -944,9 +978,12 @@ def _step_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
         )  # fmt: skip
     elif route == "lose":
         whose = _whose(read, node, getattr(node, "target", None))
+        if whose == "each" and _of_picked_players(read, step):
+            whose = "chosen"
         yield _link(
             read, step, "lose", tag, whose, getattr(node, "amount", None),
             per_player=_per_player(read, node),
+            with_a_draw=whose == "chosen" and _draws_too(read, step),
         )  # fmt: skip
     elif route == "damage":
         found = _damage_player(read, node)
