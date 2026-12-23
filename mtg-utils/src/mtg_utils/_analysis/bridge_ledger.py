@@ -3958,24 +3958,24 @@ _DROPPED_SHRINK_RX = re.compile(
 )
 # A modified reference phase drops: a replacement's "if you control a modified
 # creature" (Heir of the Ancient Fang), a count's "for each modified creature you
-# controlled" (Lethal Exploit), "Enchant modified creature" (Lion Umbra), and an
+# controlled" (Lethal Exploit), and an
 # attack trigger's intervening-if "if it's modified" (Ian the Reckless: parked
 # whole as an ``unparsed_condition`` residue until phase v0.131.0, which drops the
 # condition and parks only the damage clause). Lethal Throwdown's "If the modified
 # creature was sacrificed" is typed by ``misparsed_shapes``' sacrificed-guard row
-# (2026-12-02), and its additional cost by phase, so it left the row.
+# (2026-12-02), and its additional cost by phase, so it left the row; so did Lion
+# Umbra, whose ``Enchant`` filter holds the predicate since phase v0.148.0.
 _DROPPED_MODIFIED_RX = re.compile(
     r"\b(?:you control a modified creature|for each modified creature you "
-    r"control(?:led)?|enchant modified creature"
-    r"|if it's modified)\b",
+    r"control(?:led)?|if it's modified)\b",
     re.IGNORECASE,
 )
 
 
-# A shield counter phase drops: Elspeth Resplendent's -3 "onto the battlefield with
-# a shield counter on it" (a ``Dig`` with no counters), Undercover Operative's
-# "except it enters with a shield counter on it" (the ``BecomeCopy`` replacement
-# keeps the copy only).
+# A shield counter phase drops: Undercover Operative's "except it enters with a
+# shield counter on it" (the ``BecomeCopy`` replacement keeps the copy only).
+# Elspeth Resplendent's -3 left the row: its ``Dig`` holds the counter since phase
+# v0.148.0 (``enter_with_counters``).
 _DROPPED_SHIELD_RX = re.compile(r"\bwith a shield counter on it\b", re.IGNORECASE)
 
 
@@ -4081,8 +4081,7 @@ BRIDGES.update(
                 todo=(
                     "upstream phase-rs report candidate (Dan posts): a 'modified' "
                     "reference dropped with no node — a count (Lethal Exploit), an "
-                    "enchant restriction "
-                    "(Lion Umbra), an attack trigger's intervening-if (Ian the "
+                    "attack trigger's intervening-if (Ian the "
                     "Reckless, since v0.131.0); Heir of the Ancient Fang's "
                     "replacement condition is typed since v0.118.0. Retires on the "
                     "bump that carries the Modified predicate"
@@ -4092,11 +4091,11 @@ BRIDGES.update(
                     "Throwdown, Lion Umbra; Ian the Reckless at v0.131.0), MTGJSON "
                     "2026-10-17 @ phase v0.104.0; Lethal Throwdown served "
                     "structurally since 2026-12-02 (misparsed_shapes' sacrificed "
-                    "guard) and dropped from the read"
+                    "guard) and dropped from the read; Lion Umbra typed by phase "
+                    "since v0.148.0"
                 ),
                 pins=(
                     "Lethal Exploit",
-                    "Lion Umbra",
                     "Ian the Reckless",
                 ),
                 gap=_no_modified_reference,
@@ -4108,16 +4107,16 @@ BRIDGES.update(
                 kind="dropped_clause",
                 todo=(
                     "upstream phase-rs report candidate (Dan posts): 'with a shield "
-                    "counter on it' dropped — Elspeth Resplendent's -3 Dig carries "
-                    "no counters, Undercover Operative's BecomeCopy replacement "
-                    "keeps the copy only. Retires on the bump that types the "
-                    "counter"
+                    "counter on it' dropped — Undercover Operative's BecomeCopy "
+                    "replacement keeps the copy only. Retires on the bump that "
+                    "types the counter"
                 ),
                 census=(
-                    "2 hits / 32,046 commander-legal (Elspeth Resplendent, "
-                    "Undercover Operative), MTGJSON 2026-10-17 @ phase v0.104.0"
+                    "2 hits / 32,046 commander-legal (Elspeth Resplendent, typed "
+                    "since v0.148.0, and Undercover Operative), MTGJSON 2026-10-17 "
+                    "@ phase v0.104.0"
                 ),
-                pins=("Elspeth Resplendent", "Undercover Operative"),
+                pins=("Undercover Operative",),
                 gap=_no_shield_counter_node,
                 match=_oracle_match(_DROPPED_SHIELD_RX),
             ),
@@ -6414,18 +6413,6 @@ _KEYWORD_BODY_ROWS: tuple[tuple[str, str, str, str, tuple[str, ...], str], ...] 
         ),
         ("Nick Fury, Spymaster",),
         r"\bIt enters tapped and attacking and gains indestructible\b",
-    ),
-    (
-        "dig_onto_battlefield_indestructible_counter_dropped",
-        "indestructible",
-        "dropped_clause",
-        (
-            "Wakanda Forever!'s 'You may put a permanent card from among them onto "
-            "the battlefield with an indestructible counter on it' (typed as a Dig "
-            "to the hand alone)"
-        ),
-        ("Wakanda Forever!",),
-        r"\bonto the battlefield with an indestructible counter on it\b",
     ),
     (
         "cloak_parked",
