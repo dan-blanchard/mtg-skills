@@ -8496,7 +8496,7 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
   wants a kind is never read as its supplier too (a lifelinker that pays off life gained: Shanna, Purifying Blade), as the pairing
   test measured it.
 
-### Two commands that still ask where the card data is (2026-12-23)
+### Three commands that still ask where the card data is (2026-12-23)
 
 - `mark-owned`, `find-commanders` and `mtga-import` declare `--bulk-data` themselves and never look for the downloaded data. `mark-owned` is the one that matters: without the path it matches no Arena nickname and says nothing (a card owned as "Wild Rose Rebellion" is not found for Counterspell). The other two require the path. All three can take `deck_cli.bulk_data_option` and `resolve_bulk_path`, `mark-owned` with a line where there is no data; deck-wizard passes the path today.
 - `combo-discover` filters by format and platform after it asked Commander Spellbook for `--limit` combos, the obscure first: it says how many the filter left out, but does not ask for more by itself.

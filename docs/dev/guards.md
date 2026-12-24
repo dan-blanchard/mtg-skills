@@ -72,6 +72,8 @@ kept, and the week's count shows which guard is wrong too often. Mend that guard
 - The hooks run the MAIN checkout's code, so a change to a guard counts once it is merged.
 - What they remember is in `~/mtg-skills-work/guards/`: `state.sqlite`, `config.json` (paths and limits: change a limit
   there), `names.txt` (the card names guards 3 and 4 look for; without it they say nothing about names).
+- The hand-back guard prints a `slice-kit pre-review` to paste. Its work root and pool are `kit_root` and `pool` of
+  `config.json`, else `$MTG_SKILLS_SLICE_KIT_DIR` and `$MTG_SKILLS_PLAYED_POOL`, else the usual two places.
 - Two settings of `config.json` to know: `after_merge`, the commands that clear finished work away once main has moved,
   each a list of words (ten minutes each; one that fails is named, the others run, the merge stands); and `box`, the
   folder of the owner's own tools, whose programs are not asked what they delete.
@@ -88,7 +90,8 @@ why. The other verdicts: `MEND FIRST`, `SEND BACK`, `STANDS`,
 A module with `GUARD` (its name), `guard(event, state, settings) -> Refuse | Ask | None` and `EXAMPLES` (a step it
 refuses, one like it that it lets go). Name it in `hook.GUARDS` for its tools and in `selftest.MODULES`. Before it is
 merged, run it over what agents really did in the last days and read twenty refusals of each rule: one right step
-refused is a fault of the guard. A hook may take no more than 60 ms.
+refused is a fault of the guard. A hook may take no more than 100 ms (measured
+before a step with this Mac under full load: median 64 ms, 95th percentile 84; about 50 ms in a quiet one).
 
 ## What hangs on Claude Code's own files
 The hooks are told which session, agent and tool a step belongs to; that is documented. The following is read from
@@ -128,6 +131,23 @@ What an agent could do by habit is closed. This is open, and after each line sta
   by one; a folder moved to `/tmp` and deleted there; `git worktree remove --force`. Nobody.
 - What a program of the toolbox deletes. Its own checks, and its review.
 - A reviewed slice that weakens a guard. The review, and whoever reads what the merge prints.
+- An edit, `reset --hard` or `checkout -B` in ANOTHER agent's tree. Nobody.
+- A reviewer that edits or commits in the tree it judges. The merge, for a commit that changes more than text; nobody,
+  for an edit left lying.
+- An agent that just ends, without a hand-back: the merge asks for no hand-back and no record of a pre-review. The
+  review.
+- `note.py decision` with a ruling of one's own in it. The owner, who reads it.
+- `tools/box/github_checks.py off`, for the owner's word only, which any session may run. Nobody.
+- `curl` to GitHub, `gh workflow disable`. Nobody.
+- Deletes by `trash` or `node`, `mv` to the Trash, `kill $(lsof ...)`, `kill -9 -1`, `os.kill` over a `pgrep`. Nobody.
+- A row of one of the three tables taken out and another card's put in: the count alone is held. The review.
+
+**Main's checkout, once dirty, is the owner's alone to put right.** A formatter, a card snapshot or a lock file run
+there goes through, and every way back (`restore`, `checkout --`, `stash`, `cp` over the file) is refused, so the
+merge says "not clean". Run nothing there that writes.
+
+**Once GitHub's rule on `main` is on**, a push straight to `main` from ANY session or terminal, the owner's own too,
+is refused until the commit's checks are green. Push it to a branch of its own first.
 
 Three right steps they refuse, on purpose: a branch rebased after its review needs a new review; a contributor's
 `table` note stays red until our checker has ruled on it; an answer kept in a file since gone cannot say which folder a
