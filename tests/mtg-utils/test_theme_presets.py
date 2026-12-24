@@ -632,6 +632,7 @@ def test_damage_said_of_an_earlier_word_still_answers_a_creature(name):
     assert _preset_hits(name, *kinds) == {"creature-removal"}
 
 
+# invariant: held before by the last ability's damage, read as damage to any target
 def test_a_target_its_controller_gives_up_is_answered():
     """Sarkhan the Mad's "Target creature's controller sacrifices it": the creature is
     yours to choose; the last ability's damage goes to a player or planeswalker."""

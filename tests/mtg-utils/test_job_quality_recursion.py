@@ -168,9 +168,9 @@ def test_a_card_an_opponent_chooses_in_your_graveyard_is_a_broad_return():
     assert recursion.features(_real("Tasigur, the Golden Fang"))["broad"] == 1.0
 
 
+# invariant: read so before one chosen card a player was told apart from all
 def test_every_exiled_creature_card_coming_back_is_a_mass_return():
     """Living Death exiles every creature card first and then puts "all cards they
     exiled this way" onto the battlefield; nobody chose among them."""
-    # invariant: read so before the choices of one card a player were told apart
     features = recursion.features(_real("Living Death"))
     assert features["mass"] == features["symmetric"] == 1.0
