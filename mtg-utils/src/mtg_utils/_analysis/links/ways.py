@@ -60,6 +60,7 @@ from mtg_utils._analysis.links.ways_inputs import (
     casualty_taken,
     emerge_given,
     given,
+    given_row,
     table,
     two_way,
 )
@@ -82,6 +83,7 @@ from mtg_utils._card_ir.paid_costs import (
     TIMES,
     WAYS,
     cast_way,
+    cost_count,
     on_each,
     picks_of,
     split_id,
@@ -759,7 +761,7 @@ def _must(cost: dict) -> Must | None:
         by = HELPERS if "Artifact" in named else CREATURES
         return Must(int(many), by) if many else None
     if kind == "Exile" and cost.get("zone") == "Graveyard" and not filt:
-        many = int(cost.get("count") or 0)
+        many = cost_count(cost)
         # "exile X cards from your graveyard": X may be 0, so nothing lacks
         return Must(graveyard=0 if many == ANY_NUMBER else many)
     if kind in ("Discard", "PayLife"):
@@ -769,7 +771,7 @@ def _must(cost: dict) -> Must | None:
         # is not counted (low)
         arms = [must for arm in cost.get("costs") or () if (must := _must(arm))]
         return next((must for must in arms if must.graveyard), None)
-    if kind in ("Sacrifice", "Exile", "ReturnToHand") and cost.get("count") == 1:
+    if kind in ("Sacrifice", "Exile", "ReturnToHand") and cost_count(cost) == 1:
         if _asked_types(filt) == "Permanent":
             return Must()
         row = _creature_row(filt)
@@ -1161,18 +1163,19 @@ def _price_row(cost: dict) -> str:
     return f"{kind}:{_asked_types(cost.get('target') or cost.get('filter') or {})}"
 
 
-def _price(cost: object) -> Price | None:
-    """A cost that is no mana, ``None`` for one whose chance nobody has counted."""
+def _price(cost: object, oracle_id: str = "") -> Price | None:
+    """A cost of a card that is no mana, ``None`` for one whose chance nobody has
+    counted."""
     if not isinstance(cost, dict):
         return None
-    row = _price_row(cost)
+    row = given_row(_price_row(cost), oracle_id)
     if row not in _ALWAYS and row not in given():
         return None
-    many = cost.get("count")
+    many = cost_count(cost)
     if many == ANY_NUMBER:  # "sacrifice any number of creatures": nobody counts it
         return None
     gives = cost.get("type") in _GIVES
-    return Price(row, gives, many if gives and isinstance(many, int) else 1)
+    return Price(row, gives, many if gives and many else 1)
 
 
 def emerge_price(card: dict) -> Price | None:
@@ -1220,7 +1223,7 @@ def any_number_price(card: dict) -> Price | None:
     front = next((r for r in phase_records_for(oid) if not r.get("face_index")), {})
     root = front.get("additional_cost") or {}
     cost = (root.get("data") or {}).get("cost") if root.get("type") == "Optional" else 0
-    if not cost or (cost.get("type"), cost.get("count")) != ("Sacrifice", ANY_NUMBER):
+    if not cost or (cost.get("type"), cost_count(cost)) != ("Sacrifice", ANY_NUMBER):
         return None
     cut = sum(
         link.amount or 0
@@ -1341,7 +1344,7 @@ def alternative_price(card: dict) -> Price | None:
             row = _A_LAND
         else:
             row = f"{cost.get('type')}:{'+'.join(sorted(named))}"
-        if cost.get("type") not in _GIVES or cost.get("count") != 1:
+        if cost.get("type") not in _GIVES or cost_count(cost) != 1:
             return None
         if row not in _ALWAYS and row not in given():
             return None
@@ -1386,7 +1389,7 @@ def other_payment(card: dict) -> Price | None:
     if _GIFT in _names(names):
         price: Price | None = Price(_GIFT, gives=True)
     else:
-        price = _price(costs[0]) if len(costs) == 1 else None
+        price = _price(costs[0], oid) if len(costs) == 1 else None
     if price is None:
         return None
     cut = sum(
@@ -1569,7 +1572,7 @@ def given_ways(card: dict, board: Board) -> Given | None:
     if arm is None:
         return None
     for i, cost in enumerate(_arms(card)):
-        price = _price(cost)
+        price = _price(cost, oid)
         if price is None or not price.gives:
             continue
         turns = range(1, len(board.reaches))

@@ -8555,6 +8555,21 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
 - **Lanes that read low on purpose**: a put "from your hand or graveyard" gives no graveyard signal (Liberated Livestock and 21
   others); the counters a spell just cast enters with are phase's `AddTargetReplacement`, which no lane reads (four cards);
   "draw two instead" beside the draw it replaces counts both (Lukka, Wayward Bonder).
+- **Left by the mends of the figures** (each with the figure read off the card): Druid of the Emerald Grove's "and the
+  other into your hand" is in no node of phase's record (a rule of our parser; .495 on Brawl for about .77), its lands
+  are rounded up to one; See the Truth's "cast from anywhere other than your hand" is read at a quarter of the casts (.874
+  for .59); Dawnhand Dissident gives up three counters a cast nobody weighs; a half that waits for seven quest
+  counters reads at the one condition value (Vengeance Mission 1.244 for 1.17, Conquest and Support Mission the same).
+- **"You and that player each ..."** outside the life number reads your half alone (Bloodroot Apothecary, Thran Spider,
+  Sylvan Offering, Benevolent Offering, Oath of the Grey Host, Zurzoth's discard): `InstructionPlayer.with_opponent` is
+  there for the token, mana and discard links.
+- **One text, two readings by how phase writes it**: "red or white" as one filter reads the measured share of an answer in
+  two colours (Flourishing Grapple .502), as two filters the two colours' shares (Deathmark .407).
+- **High, seen on the way**: Kumena's Awakening's draw for the opponents (as if you never have the city's blessing); a sweep
+  spares commanders on Brawl and Commander (one permanent a player); Rot Hulk's "X, the number of opponents".
+- **Shown as nothing on the card**: about 48 triggers with no rate whose whole effect is "each player" (Manabarbs, Ankh
+  of Mishra, Zo-Zu, Psychic Venom): `impact.best_by_ability` drops a line worth nothing.
+
 ### Two commands that still ask where the card data is (2026-12-23)
 
 - `mark-owned`, `find-commanders` and `mtga-import` declare `--bulk-data` themselves and never look for the downloaded data. `mark-owned` is the one that matters: without the path it matches no Arena nickname and says nothing (a card owned as "Wild Rose Rebellion" is not found for Counterspell). The other two require the path. All three can take `deck_cli.bulk_data_option` and `resolve_bulk_path`, `mark-owned` with a line where there is no data; deck-wizard passes the path today.

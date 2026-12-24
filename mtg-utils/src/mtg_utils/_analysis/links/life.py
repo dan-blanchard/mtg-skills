@@ -64,6 +64,7 @@ from mtg_utils._analysis.links.draws import (
 from mtg_utils._analysis.links.outcomes import Branch, other_arm
 from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.reads import (
+    TARGETED_PLAYER_CONTROLLERS,
     _iter_typed_nodes,
     ability_cost,
     attacking_player_side,
@@ -92,7 +93,9 @@ from mtg_utils._card_ir.crosswalk.reads import (
     life_to_enter_untapped,
     list_field,
     memo_on,
+    names_a_targeted_player,
     once_with_its_removal,
+    or_arms,
     player_scope_tag,
     replacement_event_tag,
     tag_of,
@@ -539,6 +542,10 @@ class LifeLink:
     #: card-draw link's.
     delivery: str
     repeatable: bool
+    #: How many permanents hold a handed-out ability, by the key of the count
+    #: (``how_many.THEIR_DEAD``) where it is what the same ability has just put there
+    #: ("They are Food artifacts with ..." — Supper for Spiders), else ``""``.
+    holders: str = ""
     #: Whether it reaches every player ``whose`` names ("each opponent",
     #: "each player": ``reads.effect_player_reach``), not one.
     per_player: bool = False
@@ -822,6 +829,16 @@ def _as_holder(whose: str, holder: str) -> str:
     return holder if whose == "yours" else whose
 
 
+def _beside_you(read: _Read, node: object, slot: object, link: LifeLink) -> LifeLink:
+    """``link``, your half of what you and one opponent each do ("You each lose life
+    equal to the mana value of the card revealed by the other player" — Keen Duelist;
+    ``reads.instruction_player``'s ``with_opponent``), as that opponent's half: the
+    same life, theirs."""
+    who = instruction_player(read.unit, read.root, node, slot, read.tree)
+    one = replace(link, whose="theirs", per_player=False)
+    return one if who.with_opponent else link
+
+
 def _whose(read: _Read, node: object, slot: object) -> str:
     """The player ``node`` acts on, by the shared read of an instruction's
     player (``reads.instruction_player``)."""
@@ -829,7 +846,36 @@ def _whose(read: _Read, node: object, slot: object) -> str:
     whose = _as_holder(WHOSE_OF_SIDE[side], read.holder)
     if whose not in ("each", "either"):
         return whose
+    if tag_of(slot) == "ParentTarget":
+        named = _named_before(read, node)
+        # a gain of "target player" is no choice of its own: the player an edict is
+        # aimed at gains by it (Devour Flesh), so it keeps no side
+        if named == "theirs" or (named and tag_of(node) != "GainLife"):
+            return _as_holder(named, read.holder)
     return _opposing(read, slot) or whose
+
+
+def _named_before(read: _Read, node: object) -> str:
+    """Whose life "that player" is where an instruction before it in the same ability
+    targets a player ("Target opponent loses 1 life. That player loses 2 life instead
+    if ..." — Vengeance Mission; "Target opponent sacrifices a creature of their
+    choice, discards three cards, then loses 5 life" — Cruel Ultimatum): ``theirs`` for
+    a target opponent, ``chosen`` for a target player, ``""`` where none does (CR
+    608.2c: the instructions are followed in the order written)."""
+    steps = _steps(read.root)
+    mode = next((s.mode for s in steps if s.node is node), None)
+    named = ""
+    for step in steps:
+        if step.node is node:
+            break
+        if step.mode != mode:
+            continue
+        for arm in or_arms(getattr(step.node, "target", None)):
+            whose = filter_controller(arm)
+            if whose in TARGETED_PLAYER_CONTROLLERS or names_a_targeted_player(arm):
+                other = whose in ("Opponent", "TargetOpponent")
+                named = "theirs" if other else "chosen"
+    return named
 
 
 #: The combat a creature of yours is in against another (CR 509.1a: the defending
@@ -1128,20 +1174,23 @@ def _step_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
     tag = tag_of(node) or ""
     route = EFFECT_READS.get(tag)
     if route == "gain":
-        whose = _whose(read, node, getattr(node, "player", None))
-        yield _link(
-            read, step, "gain", tag, whose, getattr(node, "amount", None),
-            per_player=_per_player(read, node),
+        slot = getattr(node, "player", None)
+        yours = _link(
+            read, step, "gain", tag, _whose(read, node, slot),
+            getattr(node, "amount", None), per_player=_per_player(read, node),
         )  # fmt: skip
+        yield from dict.fromkeys((yours, _beside_you(read, node, slot, yours)))
     elif route == "lose":
-        whose = _whose(read, node, getattr(node, "target", None))
+        slot = getattr(node, "target", None)
+        whose = _whose(read, node, slot)
         if whose == "each" and _of_picked_players(read, step):
             whose = "chosen"
-        yield _link(
+        yours = _link(
             read, step, "lose", tag, whose, getattr(node, "amount", None),
             per_player=_per_player(read, node),
             with_a_draw=whose == "chosen" and _draws_too(read, step),
         )  # fmt: skip
+        yield from dict.fromkeys((yours, _beside_you(read, node, slot, yours)))
     elif route == "damage":
         found = _damage_player(read, node)
         if found is not None:
@@ -1556,6 +1605,8 @@ def _granted_links(
     tree: ConceptTree, unit: AbilityUnit, mode: int | None, key: str
 ) -> Iterator[LifeLink]:
     """The links of abilities ``unit`` hands out (:func:`granted_roots`)."""
+    from mtg_utils._analysis.links import how_many  # it reads this family
+
     for granted in granted_roots(tree, unit):
         ability = granted.ability
         holder = granted.holder
@@ -1565,6 +1616,7 @@ def _granted_links(
         cost = ability_cost(getattr(ability, "cost", None)) if ability else None
         paid = _pays_life(getattr(ability, "cost", None)) if ability else None
         made = legacy.chosen_at_random(tree, granted.token)
+        theirs = granted.token is None and how_many.their_dead_come_back(unit)
         if paid is not None:
             # a handed-out ability's own cost of life ("All Slivers have
             # 'Pay 2 life: …'"), paid by the holder's controller
@@ -1580,6 +1632,7 @@ def _granted_links(
                 tap=cost.tap if cost is not None else False,
                 spends_itself=cost.spends_itself if cost is not None else False,
                 own_death=granted.own_death or link.own_death,
+                holders=how_many.THEIR_DEAD if theirs else "",
                 branch=made + link.branch,
             )
 

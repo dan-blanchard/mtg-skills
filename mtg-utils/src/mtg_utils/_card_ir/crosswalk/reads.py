@@ -9364,14 +9364,26 @@ def effect_owner_targets_per_opponent(root: object, effect_node: object) -> bool
     return any(_counts_opponents(count) for count in counts)
 
 
-def _counts_opponents(count: object) -> bool:
-    """Whether a count is a ``Ref`` of ``PlayerCount`` over opponents."""
+def _players_counted(count: object) -> str | None:
+    """Which players a ``Ref`` of ``PlayerCount`` counts (its filter's tag),
+    ``None`` for any other count."""
     if not isinstance(count, TypedMirrorNode) or tag_of(count) != "Ref":
-        return False
+        return None
     qty = getattr(count, "qty", None)
     if not isinstance(qty, TypedMirrorNode) or tag_of(qty) != "PlayerCount":
-        return False
-    return tag_of(getattr(qty, "filter", None)) == "Opponent"
+        return None
+    return tag_of(getattr(qty, "filter", None))
+
+
+def _counts_opponents(count: object) -> bool:
+    """Whether a count is a ``Ref`` of ``PlayerCount`` over opponents."""
+    return _players_counted(count) == "Opponent"
+
+
+def counts_every_player(count: object) -> bool:
+    """Whether a count is the number of players: the bound of "for each player,
+    choose up to one target ..." (Afterlife from the Loam)."""
+    return _players_counted(count) == "All"
 
 
 def effect_owner_reads_chosen_group(root: object, effect_node: object) -> bool:
@@ -14587,15 +14599,52 @@ def _punisher_decline(unit: AbilityUnit, node: TypedMirrorNode) -> object | None
         if getattr(wrapper, "optional", False) is not True:
             return None
         nxt = getattr(wrapper, "sub_ability", None)
-        cond = getattr(nxt, "condition", None)
-        declined = (
-            tag_of(cond) == "Not"
-            and tag_of(getattr(cond, "condition", None)) == "EffectOutcome"
-            and getattr(getattr(cond, "condition", None), "signal", None)
-            == "OptionalEffectPerformed"
-        )
-        return nxt if declined else None
+        return nxt if _asks_a_decline(getattr(nxt, "condition", None)) else None
     return None
+
+
+def _asks_a_decline(cond: object) -> bool:
+    """Whether a step's condition is that the option before it was not taken (``Not``
+    an ``EffectOutcome`` ``OptionalEffectPerformed``)."""
+    option = getattr(cond, "condition", None)
+    return (
+        tag_of(cond) == "Not"
+        and tag_of(option) == "EffectOutcome"
+        and getattr(option, "signal", None) == "OptionalEffectPerformed"
+    )
+
+
+#: The instructions that put one named permanent somewhere else.
+_PUTS_IT_AWAY: frozenset[str] = frozenset(
+    {"PutAtLibraryPosition", "PutOnTopOrBottom", "Bounce", "ChangeZone"}
+)
+
+
+def moves_it_either_way(root: object, node: object) -> bool:
+    """Whether ``node`` is the first half of a choice between two places that both take
+    the named permanent away: an optional move, and a later step of the chain that moves
+    the same object where the option was not taken ("Its owner may put it on top of
+    their library. ... If they didn't ..., they put it on the bottom" — Clash of
+    Elements): whoever chooses, it leaves (digest G743 (8))."""
+    for wrapper in iter_typed_nodes(root):
+        if (
+            getattr(wrapper, "effect", None) is not node
+            or getattr(wrapper, "optional", None) is not True
+        ):
+            continue
+        after = getattr(wrapper, "sub_ability", None)
+        while after is not None and after is not MISSING:
+            cond, other = getattr(after, "condition", None), after.effect
+            asks = list_field(cond, "conditions") if tag_of(cond) == "Or" else [cond]
+            if (
+                any(_asks_a_decline(ask) for ask in asks)
+                and tag_of(other) in _PUTS_IT_AWAY
+                and getattr(other, "destination", None) != "Battlefield"
+                and tag_of(getattr(other, "target", None)) in _ONE_OF_THE_TARGETS
+            ):
+                return True
+            after = getattr(after, "sub_ability", None)
+    return False
 
 
 def declining_removes_its_card(unit: AbilityUnit, node: TypedMirrorNode) -> bool:
@@ -15154,8 +15203,13 @@ def _pile_giver(unit: AbilityUnit | None, node: TypedMirrorNode) -> str:
 
 def _slot_tag(slot: object) -> str | None:
     """A player slot's tag; a typeless ``Typed`` filter ("target opponent")
-    reads as the player its controller names."""
+    reads as the player its controller names, and "each other player"
+    (:func:`is_each_other_player`, bare or in a ``PlayerMatching``) as
+    ``Opponent``, as :func:`player_scope_tag` reads the wrapper's."""
     tag = tag_of(slot)
+    named = getattr(slot, "player", None) if tag == "PlayerMatching" else slot
+    if is_each_other_player(named):
+        return "Opponent"
     if tag == "Typed" and not getattr(slot, "type_filters", None):
         controller = getattr(slot, "controller", None)
         if controller == "Opponent":
@@ -16526,6 +16580,17 @@ _GY_OWNER_SCOPE: dict[str, GraveyardExile] = {
 }
 
 
+def effect_doer_player(node: object) -> object | None:
+    """The player reference an effect names as the one doing it (phase's ``actor``:
+    "That player may put a permanent card from their hand onto the battlefield" —
+    Divine Gambit), as a slot :func:`instruction_player` reads; ``None`` when the
+    effect's controller does it."""
+    actor = getattr(node, "actor", None)
+    if not isinstance(actor, MirrorVariant) or actor.key != "Player":
+        return None
+    return _variant_field(actor.inner, "player")
+
+
 def effect_doer(node: object) -> str | None:
     """The controller tag of the player an effect names as the one doing it
     ("That player exiles an instant or sorcery card from their graveyard" —
@@ -16535,10 +16600,7 @@ def effect_doer(node: object) -> str | None:
     targets), or ``None`` when the effect's controller does it.
     (:func:`effect_actor_scope` is the player an effect acts ON, read off its
     wrapper.)"""
-    actor = getattr(node, "actor", None)
-    if not isinstance(actor, MirrorVariant) or actor.key != "Player":
-        return None
-    player = _variant_field(actor.inner, "player")
+    player = effect_doer_player(node)
     if tag_of(player) in ("Typed", "Or", "And"):
         return filter_controller(player)
     return tag_of(player)

@@ -367,6 +367,20 @@ def _amount(link: LifeLink, turn: int, board: Board, card: dict, note: Note) -> 
     return times * (link.each if link.each is not None else 1)
 
 
+def _holders(link: LifeLink, turn: int, board: Board, card: dict, note: Note) -> float:
+    """How many permanents the ability just put there hold the one it hands out
+    (:attr:`LifeLink.holders`: row LA.1's counts), each used as often as a token made
+    with such an ability is cracked where the use ends it; 1 for any other link."""
+    if not link.holders:
+        return 1.0
+    _note(note, COUNTED_ROW)
+    held = how_many.amount_on(link.holders, link, card, board, turn) or 0.0
+    if not link.spends_itself:
+        return held
+    _note(note, "token_cracked")
+    return held * float(_figure("token_cracked", "value"))
+
+
 def _takes_its_pairs(link: LifeLink) -> bool:
     """Whether a drain's gain counts "the life lost this way": its loss half's amount
     (:func:`_pair_reads`), not its own."""
@@ -470,6 +484,7 @@ def link_life(
             return Life(yours=life)
         return Life(yours=_amount(link, turn, board, card, note) - life)
     got = amount if amount is not None else _amount(link, turn, board, card, note)
+    got *= _holders(link, turn, board, card, note)
     signed = got if link.route == "gain" else -got
     if side == "yours":
         return Life(yours=signed)
@@ -1089,6 +1104,7 @@ def life_moved(
         worth=_worth,
         floor=False,
         losses_stay=True,
+        even=lambda life: bool(life.yours) and not life.worth,
     )
     counted = [link for link in links if not link_status(link)]
     return LifeMoved(

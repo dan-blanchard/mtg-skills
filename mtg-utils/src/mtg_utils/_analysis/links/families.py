@@ -95,6 +95,7 @@ from mtg_utils._analysis.links import (
     deaths,
     energy,
     five_colours,
+    how_many,
     nth_event,
     token_learned,
 )
@@ -2365,6 +2366,9 @@ FAMILIES: tuple[Family, ...] = (
         ),
         value=lambda card, link, _side, board, _note: abs(
             im.body_worth(card, link, board)
+        ),
+        why=lambda _card, link, _board: (
+            how_many.NOBODY_COUNTS if link.counts == how_many.DEEDS else ""
         ),
         # no unit: placed by the units' token walk (``_body_units``)
         unit=lambda _link: "",

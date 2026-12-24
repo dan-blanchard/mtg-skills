@@ -1645,13 +1645,16 @@ ONE_OPPONENT = "opponent"
 
 def for_everyone(link: DrawLink) -> bool:
     """Whether every player draws by the link ("each player draws a card", "that player
-    draws a card" on every player's upkeep; CR 121.1). A draw handed to a permanent is
-    not one: its controller alone draws, whoever that is."""
+    draws a card" on every player's upkeep; CR 121.1), or one opponent puts a card into
+    their hand beside you (Keen Duelist). A draw handed to a permanent is not one: its
+    controller alone draws, whoever that is."""
+    one = link.also == ONE_OPPONENT and link.route == "to_hand"
     return (
-        (link.whose == "each" or link.also == ONE_OPPONENT)
-        and link.route == "draw"
-        and not link.delivery.startswith("granted")
-    )
+        one
+        or (
+            (link.whose == "each" or link.also == ONE_OPPONENT) and link.route == "draw"
+        )
+    ) and not link.delivery.startswith("granted")
 
 
 #: The draw a promised gift gives the chosen opponent (``draws``' verb).

@@ -152,6 +152,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     made_creature_types,
     memo_on,
     moved_by_each_scoped_player,
+    moves_it_either_way,
     names_attached_object,
     names_no_watched_object,
     names_tokens_it_made,
@@ -932,6 +933,12 @@ class DeathLink:
     #: up, however ``avoidable``. Read by ``labels.taken_from_you`` alone, and no part
     #: of equality, as ``avoidable`` is not.
     paid_on_resolution: bool = field(default=False, compare=False)
+    #: Whether it only follows an option of its controller's that does a thing of its
+    #: own ("you may search your library ... If you do, put this creature on the bottom
+    #: of its owner's library": ``terms.follows_an_option``): taking the option brings
+    #: it, however ``avoidable``. Read by ``labels.taken_from_you`` alone, and no part
+    #: of equality, as ``avoidable`` is not.
+    follows_option: bool = field(default=False, compare=False)
     #: The signature of the condition gating a ``conditional`` link
     #: (``terms.condition_leaf``, by ``boosts._condition``) and what it reads
     #: (``reads.condition_reads``, by ``boosts._condition_reads``): what
@@ -1469,6 +1476,7 @@ def _death_link(
     other_colours: tuple[str, ...] = (),
     avoidable: bool = False,
     paid_on_resolution: bool = False,
+    follows_option: bool = False,
     condition: str = "",
     condition_reads: tuple[tuple[str, int], ...] = (),
     cast_elsewhere: bool = False,
@@ -1545,6 +1553,7 @@ def _death_link(
         other_colours=other_colours,
         avoidable=avoidable,
         paid_on_resolution=paid_on_resolution,
+        follows_option=follows_option,
         condition=condition if conditional else "",
         condition_reads=condition_reads if conditional else (),
         cast_elsewhere=cast_elsewhere,
@@ -1685,11 +1694,13 @@ def _record_facts(
         **(_beside_the_cast(unit, node) if known else {}),
         "avoidable": _avoidable(found, read, share),
         "paid_on_resolution": terms.paid_on_resolution(found, share=share),
+        "follows_option": terms.follows_an_option(found, share=share),
         # what the condition is, for the quick pass's OUT kinds (no value reads it)
         "condition": _condition(unit, node) if known else "",
         "condition_reads": _condition_reads(unit, node) if known else (),
         "cast_elsewhere": facts["cast_elsewhere"],
-        "certain": not facts["decided"],
+        "certain": not facts["decided"]
+        or (unit is not None and moves_it_either_way(unit.node, node)),
         "sacrifices": facts["sacrifices"],
         "spends": facts["spends"],
         "counter_uses": facts["counter_uses"],
@@ -1702,6 +1713,17 @@ def _record_facts(
 _NOT_NARROWING: frozenset[str] = frozenset(
     {"Another", "Owned", "InZone", "EnchantedBy", "EquippedBy", "AttachedTo"}
 )
+
+
+def _spares_commanders(prop: object) -> bool:
+    """Whether a filter predicate leaves out only the commanders ("except for
+    commanders", "noncommander creature"): no narrowing. A limited game has none (CR
+    903.3: a designation of a Commander deck's card); on Brawl and Commander it spares
+    one permanent a player at most, and the numbers read the group whole there too
+    (HIGH by it, digest G743 (7))."""
+    return tag_of(prop) == "Not" and (
+        tag_of(getattr(prop, "prop", None)) == "IsCommander"
+    )
 
 
 def _narrowing_token(prop: object) -> str:
@@ -1823,6 +1845,7 @@ def _narrowing(filt: object) -> tuple[str, ...]:
         _narrowing_token(prop)
         for prop in list_field(filt, "properties")
         if tag_of(prop) not in _NOT_NARROWING
+        and not _spares_commanders(prop)
         # "destroy all OTHER creatures", than the tokens it just made (Martial Coup)
         and not (
             tag_of(prop) == "DistinctFrom"
@@ -1883,8 +1906,12 @@ def _type_word_token(word: MirrorVariant) -> str:
     ``Non:Land``; a list of subtypes any one of which will do ("an Assassin,
     Mercenary, Pirate, Rogue, or Warlock" — Rakish Crew: phase's ``AnyOf``) as
     one ``Subtype`` token naming each (``Subtype:Assassin|Mercenary|…``); ``""``
-    for a list the token can't say."""
+    for a list the token can't say, and for one with "creature" in it ("each
+    permanent you control that's a creature or Vehicle" — Ao, the Dawn Sky): it
+    leaves no creature out, and the numbers count creatures (LOW by the Vehicles)."""
     inner = word.inner
+    if word.key == "AnyOf" and isinstance(inner, list) and "Creature" in inner:
+        return ""
     if word.key == "AnyOf":
         names = [
             part.inner

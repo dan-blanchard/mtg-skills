@@ -1840,6 +1840,17 @@ def _asks(cond: object) -> tuple[str | None, list[str]]:
     return (groups.pop() if len(groups) == 1 else "mixed"), unknown
 
 
+def _upgrade_unread(arm: r.ExclusiveArm) -> bool:
+    """Whether ``arm`` is the plain half of an "instead" whose better half phase left
+    parked ("deals 4 damage ... If you attacked this turn, instead ~ deals 5 damage"
+    — Arrow Storm): the plain half is what the card does at least (CR 608.2c, 614.1a),
+    so nothing is taken off it for a half no number counts (LOW)."""
+    better = getattr(arm.group, "effect", None)
+    return (arm.kind, arm.arm) == ("instead", "rest") and (
+        tag_of(better) == "Unimplemented"
+    )
+
+
 def _completes_a_move(move: object, shuffle: object) -> bool:
     """Whether ``shuffle`` is the library shuffle that completes the move of
     cards from a hand into a library just before it ("Shuffle a card from your
@@ -4748,9 +4759,10 @@ class _Builder:
         self, root: object, node: object, unit: AbilityUnit | None = None
     ) -> Iterator[Outcome]:
         """The exclusive outcomes the shared walk puts ``node`` in
-        (``reads.effect_arms``), held for the counted cast, and an
-        "otherwise" the step's player declines to end the card on a trigger
-        of every player's turn held never met (:meth:`_declined_once`)."""
+        (``reads.effect_arms``), held for the counted cast, an "otherwise"
+        the step's player declines to end the card on a trigger of every
+        player's turn held never met (:meth:`_declined_once`), and an
+        "instead" nobody reads held never met (:func:`_upgrade_unread`)."""
         for arm in r.effect_arms(root).get(id(node), ()):
             held = arm.held
             if arm.kind in ("instead", "otherwise"):
@@ -4760,6 +4772,8 @@ class _Builder:
                     self.counted["chosen_zones"],
                 )
             if held is None and self._declined_once(root, arm, unit):
+                held = False
+            if held is None and _upgrade_unread(arm):
                 held = False
             voters: Voters = ""
             tie_rule: TieRule = ""
@@ -5732,6 +5746,21 @@ def avoidable(s: Site, *, share: Share | None = None) -> bool:
         given = {p.what for k in s.record.gives_up if (p := s.terms.payments.get(k))}
         return not given & PERMANENTS_GIVEN
     return any(c.leaf in CHOSEN_WAYS for c in s.record.conditions)
+
+
+def follows_an_option(s: Site, *, share: Share | None = None) -> bool:
+    """Whether the instruction is what an "if you do" or "when you do" adds to a free
+    option of the controller's ("you may put a creature card from your hand onto the
+    battlefield. If you do, return this creature to its owner's hand"): each use that
+    takes the option brings it, where :func:`avoidable` says it can be left undone by
+    leaving the option (Unlucky Cabbage Merchant, Dermoplasm)."""
+    after = _at(s, share).record.after
+    return (
+        after is not None
+        and after.decider == "you"
+        and after.relation in ("did", "when_did")
+        and after.waits_on == "free_option"
+    )
 
 
 def paid_on_resolution(s: Site, *, share: Share | None = None) -> bool:

@@ -621,12 +621,19 @@ class _Object:
 _CAST_MODES: frozenset[str] = frozenset({"SpellCast"})
 
 
+def _mode_of(trigger: object) -> object:
+    """A trigger's mode, or the name of one that carries facts of its own ("a triggered
+    ability triggers": phase's ``AbilityTriggered`` — Strict Proctor)."""
+    mode = getattr(trigger, "mode", None)
+    return mode.key if isinstance(mode, MirrorVariant) else mode
+
+
 def _trigger_object(trigger: object) -> _Object:
     """The spell or ability a trigger watches, as its counter's object: a
     spell cast (``SpellCast``: its ``valid_card``), or the spell or ability
     that targets ("becomes the target of a spell or ability": its
     ``valid_source``, none naming either, CR 115.1)."""
-    mode = getattr(trigger, "mode", None)
+    mode = _mode_of(trigger)
     watched = getattr(trigger, "valid_card", None)
     if mode in _CAST_MODES and tag_of(watched) == "SelfRef":
         # "When you cast this spell, counter it unless …": the card's own spell
@@ -749,7 +756,7 @@ def _what(obj: _Object) -> tuple[str, ...]:
         return ("spell",)
     kinds = stack_object_kinds(obj.filt)
     if obj.named_by == "trigger":
-        mode = getattr(obj.trigger, "mode", None)
+        mode = _mode_of(obj.trigger)
         if mode in _CAST_MODES:
             kinds = frozenset({"spell"})
         elif not kinds:

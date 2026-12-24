@@ -68,6 +68,7 @@ from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.core import namesakes_given
 from mtg_utils._card_ir.crosswalk.reads import (
+    OBJECT_CONTROLLER_TAGS,
     OPPONENT_ACTOR_TAGS,
     SEARCH_COUNT_CAP,
     SELF_LEAVE_EVENTS,
@@ -75,12 +76,15 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
     bars_the_fight,
     combat_damage_hits_opponent,
+    counts_every_player,
+    effect_doer_player,
     effect_owner_condition,
     effect_owner_player_scope,
     effect_target_constraints,
     effect_targets,
     effect_wrapper_field,
     enters_tapped_itself,
+    enters_under_you,
     filter_can_name_creature,
     filter_controller,
     filter_core_types,
@@ -91,6 +95,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_subtypes,
     fixed_count,
     graveyard_recursion,
+    instruction_player,
     iter_cost_leaves,
     iter_static_defs,
     list_field,
@@ -459,7 +464,8 @@ class EnterLink:
     creature: bool
     narrowed: tuple[str, ...]
     #: How many: ``one``, ``up_to`` (up to one or N), ``any_number``, ``all``
-    #: (every card the filter names), ``kept`` (a dig's or reveal's kept cards).
+    #: (every card the filter names), ``one_each`` (:data:`ONE_EACH`: one from each
+    #: player's), ``kept`` (a dig's or reveal's kept cards).
     count: str
     #: How the card is named: ``target``, ``found`` (an earlier instruction found or
     #: chose it: a search, a dig, a "choose target … card"), ``trigger`` (the card a
@@ -469,6 +475,10 @@ class EnterLink:
     named_by: str
     #: Whether the countered card is a target (CR 115.1: ``reads.effect_targets``).
     targeted: bool = False
+    #: Whether each opponent puts one of their own ("each other player may put a
+    #: creature card from their hand onto the battlefield" — Hunted Wumpus), not the
+    #: one player an answer names.
+    each_opponent: bool = False
     tapped: bool = False
     attacking: bool = False
     #: Whether it enters transformed (CR 712.11; phase's ``enter_transformed``).
@@ -961,10 +971,28 @@ def _owner_unread(read: _Read, filt: object) -> bool:
     return read.trigger is not None and combat_damage_hits_opponent(read.trigger)
 
 
+def _putter(read: _Read, node: TypedMirrorNode) -> str:
+    """Who puts the card where the instruction names another player as the one doing
+    it (``reads.effect_doer_player``, resolved by ``reads.instruction_player``):
+    ``each`` player, or ``other`` ("Exile target ... an opponent controls. That player
+    may put a permanent card from their hand onto the battlefield" — Divine Gambit; the
+    controller of a spell or permanent of theirs you answered); ``""`` where you do, or
+    where it enters under your control whoever puts it."""
+    player = effect_doer_player(node)
+    if player is None or enters_under_you(node):
+        return ""
+    side = instruction_player(read.unit, read.root, node, player, read.tree).side
+    if tag_of(player) in OBJECT_CONTROLLER_TAGS and side == "each":
+        return "other"  # one player, whoever controls the object the trigger watches
+    return {"you": "", "each": "each"}.get(side, "other")
+
+
 def _zone_whose(read: _Read, node: TypedMirrorNode, found: _Found) -> str:
     """Whose zone the card comes from."""
     if found.named_by in ("self", "linked", "holder"):
         return "yours"
+    if putter := _putter(read, node):
+        return "each" if putter == "each" else "theirs"
     scope = effect_owner_player_scope(read.root, node)
     if scope == "All":
         return "each"
@@ -1027,7 +1055,10 @@ def _zone_whose(read: _Read, node: TypedMirrorNode, found: _Found) -> str:
 
 
 def _under(read: _Read, node: TypedMirrorNode, found: _Found) -> str:
-    """Whose control it enters under (CR 110.2a)."""
+    """Whose control it enters under (CR 110.2a: that of the player told to put
+    it)."""
+    if putter := _putter(read, node):
+        return putter
     scope = effect_owner_player_scope(read.root, node)
     if scope == "All" and getattr(node, "enters_under", None) != "You":
         return "each"
@@ -1049,25 +1080,44 @@ def _under(read: _Read, node: TypedMirrorNode, found: _Found) -> str:
     return "other"
 
 
+#: :attr:`EnterLink.count` of "for each player, choose up to one target creature card
+#: in that player's graveyard": one card from each player's zone (CR 601.2c: the
+#: targets are chosen as the text says; two players, two cards at most).
+ONE_EACH = "one_each"
+
+
+def _from_each_player(finder: object) -> bool:
+    """Whether ``finder`` chooses one card out of each player's zone ("For each
+    player, choose a creature card in that player's graveyard" — Ghouls' Night Out)."""
+    owner = getattr(finder, "zone_owner", None)
+    return (
+        tag_of(finder) == "ChooseFromZone"
+        and isinstance(owner, MirrorVariant)
+        and (owner.key, owner.inner) == ("Each", "AllPlayers")
+        and getattr(finder, "count", None) == 1
+    )
+
+
 def _count(read: _Read, node: TypedMirrorNode, found: _Found) -> tuple[str, int | None]:
     """How many it puts, and the most for "up to N": the put's own
     ``multi_target`` or that of the target choice that found its cards ("Choose
-    up to two target permanent cards … Return them": its ``max``); never an
-    earlier move's (a put "instead of putting it into your hand" moves one of
-    the cards that move took)."""
+    up to two target permanent cards … Return them": its ``max``), also where a
+    ``ChangeZoneAll`` puts "those cards"; never an earlier move's (a put "instead
+    of putting it into your hand" moves one of the cards that move took)."""
     tag = tag_of(node)
     if tag in ("Dig", "RevealUntil"):
         return "kept", None
-    if tag == "ChangeZoneAll":
-        return "all", None
     multi = effect_wrapper_field(read.root, node, "multi_target")
     if multi is None and tag_of(found.finder) == "TargetOnly":
         multi = effect_wrapper_field(read.root, found.finder, "multi_target")
+    if tag == "ChangeZoneAll" and multi is None:
+        return ONE_EACH if _from_each_player(found.finder) else "all", None
     if multi is not None:
-        most = getattr(getattr(multi, "max", None), "value", None)
+        bound = getattr(multi, "max", None)
+        most = getattr(bound, "value", None)
         if isinstance(most, int):
             return "up_to", most
-        return "any_number", None
+        return ONE_EACH if counts_every_player(bound) else "any_number", None
     if getattr(node, "up_to", None) is True:
         return "up_to", None
     picked = found.finder if tag_of(found.finder) == "ChooseFromZone" else None
@@ -1467,6 +1517,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         from_zone=_from_zone(found.zones),
         zone_whose=_zone_whose(read, node, found),
         under=_under(read, node, found),
+        each_opponent=effect_owner_player_scope(read.root, node) in OPPONENT_ACTOR_TAGS,
         itself=found.named_by == "self",
         types=types,
         # "put a creature card from among them onto the battlefield": the leave family

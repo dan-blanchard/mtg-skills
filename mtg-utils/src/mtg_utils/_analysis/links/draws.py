@@ -131,6 +131,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
+from mtg_utils._card_ir.paid_costs import ANY_NUMBER, cost_count
 from mtg_utils._card_ir.recovery import parked_discard
 from mtg_utils._card_ir.trees import trees_for
 
@@ -1081,6 +1082,13 @@ def _whose(
     by ``reads.triggering_actor_side``, at a step of one player's turn by
     ``reads.step_player``). Who decides is the record's (:func:`_base`)."""
     return WHOSE_OF_SIDE[instruction_player(unit, root, node, slot, tree).side]
+
+
+def _beside(read: _Read, node: object) -> str:
+    """:attr:`DrawLink.also` of an instruction one opponent follows beside you ("You
+    each put the card you revealed into your hand" — Keen Duelist)."""
+    who = instruction_player(read.unit, read.root, node, None, read.tree)
+    return "opponent" if who.with_opponent else ""
 
 
 def _permanent_side(slot: object) -> str:
@@ -2061,6 +2069,21 @@ def _from_library_before(steps: list[_Step], at: int) -> TypedMirrorNode | None:
             and tag_of(getattr(step.node, "target", None)) != "ParentTarget"
         ):
             return step.node
+    return None
+
+
+def _all_found(steps: list[_Step], at: int) -> tuple[int | None, str, str] | None:
+    """How many "those cards" are where the search before this instruction found them
+    ("search your library for up to two basic land cards and reveal them, then roll a
+    d20 ... Put those cards into your hand" — Druid of the Emerald Grove): as many as
+    it looks for; ``None`` where no search did."""
+    here = steps[at]
+    if tag_of(getattr(here.node, "target", None)) != "TrackedSet":
+        return None
+    for step in reversed(steps[:at]):
+        apart = step.mode != here.mode or other_arm(step.branch, here.branch)
+        if tag_of(step.node) == SEARCH and not apart:
+            return count_amount(getattr(step.node, "count", None))
     return None
 
 
@@ -3449,7 +3472,10 @@ def _cost_exiled_yours(tree: ConceptTree) -> int:
     if paid.get("type") != "Required" or data.get("type") != "Exile":
         return 0
     yours = (data.get("filter") or {}).get("controller") == "You"
-    return int(data.get("count") or 0) if yours and not data.get("zone") else 0
+    if not yours or data.get("zone"):
+        return 0
+    many = cost_count(data)
+    return 0 if many == ANY_NUMBER else many  # (X may be 0)
 
 
 def _set_aside_owner(read: _Read, at: int) -> str:
@@ -3677,7 +3703,7 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
             aside = tag_of(earlier) in ("ExileTop", "ExileFromTopUntil")
             zone = "Exile" if aside else "Library"
     if tag == "ChangeZoneAll":
-        amount, kind, counts = None, "counted", "All"
+        amount, kind, counts = _all_found(read.steps, at) or (None, "counted", "All")
     else:
         multi = effect_wrapper_field(read.root, node, "multi_target")
         most = getattr(multi, "max", None) if multi is not None else None
@@ -3728,6 +3754,7 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
         amount_kind=kind,
         counts=counts,
         up_to=kind == "up_to",
+        also=_beside(read, node),
         **facts,
     )
 

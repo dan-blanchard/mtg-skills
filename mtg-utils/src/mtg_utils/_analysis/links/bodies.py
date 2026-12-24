@@ -818,7 +818,8 @@ def _own_copies(qty: object, name: str) -> bool:
 
 def number_by(node: object, name: str) -> tuple[str, int]:
     """(what a maker's counted number counts, how many times each): an ``{X}`` its
-    cost asks (CR 107.3), each opponent, or what ``boosts._count_key`` names."""
+    cost asks (CR 107.3), each opponent, a deed no file counts, or what
+    ``boosts._count_key`` names."""
     amount, times = getattr(node, "count", None), 1
     if tag_of(amount) == "Quantity":
         amount = getattr(amount, "value", None)
@@ -833,6 +834,8 @@ def number_by(node: object, name: str) -> tuple[str, int]:
         return OPPONENTS, times
     if _own_copies(qty, name):
         return OWN_COPIES, times
+    if tag_of(qty) == "PlayerActionsThisTurn":
+        return how_many.DEEDS, times
     return _counted_by(node)
 
 

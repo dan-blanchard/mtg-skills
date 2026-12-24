@@ -108,8 +108,13 @@ from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import gates, having
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.enters import (
+    ONE_EACH,
+    PERMANENT,
+    EnterLink,
+    card_enter_links,
+)
 from mtg_utils._analysis.links.enters import OWNER_UNREAD as UNREAD_OWNER
-from mtg_utils._analysis.links.enters import PERMANENT, EnterLink, card_enter_links
 from mtg_utils._analysis.links.graveyard_impact import _held
 from mtg_utils._analysis.links.impact import (
     Board,
@@ -126,6 +131,7 @@ from mtg_utils._analysis.links.labels import (
     cheats_in,
     each_player_puts,
     puts_from_library,
+    puts_their_own,
     reanimates,
     returns_its_exile,
     returns_itself,
@@ -498,10 +504,11 @@ def _share(cell: Mapping[str, Any], bound: int | None) -> float:
 
 def _count(cell: Mapping[str, Any], link: EnterLink) -> float:
     """How many creature cards one use takes from a graveyard holding at least
-    one: one; "up to N" ``E[min(N, X)]``; "all" or "any number" the mean (the
+    one: one, as from each player's; "up to N" ``E[min(N, X)]``; "all" or "any
+    number" the mean (the
     count's distribution ``count_dist``, 5 or more read as 5), each given at
     least one."""
-    if link.count == "one":
+    if link.count in ("one", ONE_EACH):
         return 1.0
     dist = [float(x) for x in cell["count_dist"]]
     held = 1 - dist[0]
@@ -860,6 +867,8 @@ def link_word(link: EnterLink) -> str:
             return HAND
         if puts_from_library(link):
             return LIBRARY
+        if puts_their_own(link):
+            return HAND if link.from_zone == "hand" else LIBRARY
         return NO_VIEW
     zones = set(link.from_zone.split("+"))
     if each and zones == {"hand"}:
@@ -894,7 +903,7 @@ def _supply_word(link: EnterLink, *, every: bool = False) -> str:
         not each
         and not every
         and _ZONE_SIDES[link.zone_whose] == _ANY
-        and link.count in _EVERY
+        and link.count in {*_EVERY, ONE_EACH}
     ):
         return ALL_GRAVEYARDS
     if not link.creature:
@@ -1210,12 +1219,14 @@ def _chance_inputs(
 
 
 def _put(link: EnterLink, cards: float) -> Events:
-    """``cards`` put under your control, a creature's or a noncreature's part
-    by the link's own fact (:attr:`EnterLink.creature`)."""
-    if link.creature:
-        body = _creature_part(link)
-        return Events(yours_creature=cards * body, yours_noncreature=cards * (1 - body))
-    return Events(yours_noncreature=cards)
+    """``cards`` put onto the battlefield, a creature's or a noncreature's part by the
+    link's own fact (:attr:`EnterLink.creature`): under your control, or theirs where
+    another player puts one of their own (``labels.puts_their_own``)."""
+    body = _creature_part(link) if link.creature else 0.0
+    creature, rest = cards * body, cards * (1 - body)
+    if puts_their_own(link):
+        return Events(theirs_creature=creature, theirs_noncreature=rest)
+    return Events(yours_creature=creature, yours_noncreature=rest)
 
 
 def _creature_part(link: EnterLink) -> float:
@@ -1241,7 +1252,9 @@ def _by_uses(
     copy by the shared machinery (``life_impact.reading`` and ``uses``, as a
     repeating reanimation reads them: :func:`use_plan`), each putting
     :func:`_per_use` cards, times the row's stated share where it names one
-    (a find or hold share) and the link's chance; events only."""
+    (a find or hold share) and the link's chance; events only. A card another player
+    puts is read by the same rows (their hand holds one as yours does: stated), one
+    for each opponent where each puts one."""
     plan = use_plan(link, card, board)
     used: list[str] = []
     share = chance(_as_life(plan.read), note=used.append)
@@ -1252,6 +1265,9 @@ def _by_uses(
     used.extend(plan.noted)
     cards = sum(count for _turn, count in plan.profile) * _per_use(link) * share
     marks = [EVENTS_ONLY]
+    if puts_their_own(link):
+        marks.append(OPPOSING_BODIES)
+        cards *= board.opponents if link.each_opponent else 1
     if link.count not in (_COUNT_ONE, _COUNT_UP_TO):
         marks.append(ONE_A_USE)
     if plan.once:

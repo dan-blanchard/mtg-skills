@@ -11,7 +11,8 @@
    "status": "measured on limited for the cards listed; carried for the others and off limited",
    "source": "impact/ways-give/fix/casualty_count.py",
    "sha256": "db092620ce30cc06657c453ed380f4b3e9d22375c1106ab3e5ac102af630497a"
-  }
+  },
+  "cards": "the cards a row was counted on, by oracle id: each reads that row, whatever form its cost is typed in (impact/mend-bump-figures/own_rows.py)"
  },
  "rows": {
   "Behold:Dragon": {
@@ -70,6 +71,9 @@
   },
   "Reveal:Dragon": {
    "set": "AFR",
+   "cards": [
+    "7237d607-2613-4786-96d6-55792c2e02b9"
+   ],
    "turns_counted": 373170,
    "by_turn": [
     0.1487,

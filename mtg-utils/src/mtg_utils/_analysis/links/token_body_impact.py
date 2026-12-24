@@ -177,6 +177,8 @@ def zero_word(card: dict, link: TokenBodyLink, board: Board) -> str:
     """Why this number reads ``link`` 0 by its own facts, or ``""``."""
     if link.cast_elsewhere:
         return NEVER_MADE
+    if link.counts == how_many.DEEDS:
+        return how_many.NOBODY_COUNTS
     if link.source == AVERAGE or link.sized_by or not bp.unread(_alive(link)):
         return ""
     return ON_BEARER if _on_bearer(card, link, board) else NO_SIZE

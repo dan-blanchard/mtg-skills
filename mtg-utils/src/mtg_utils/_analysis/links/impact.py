@@ -6956,6 +6956,7 @@ def best_by_ability[V](
     worth: Callable[[V], float],
     floor: bool,
     losses_stay: bool = False,
+    even: Callable[[V], bool] | None = None,
 ) -> V:
     """:func:`sum_by_ability`'s rule over values of any kind: two added
     with ``plus``, many with ``total`` (for floats Python's ``sum``, whose
@@ -6974,7 +6975,9 @@ def best_by_ability[V](
     alone: what has already gone off then, or goes off with it, is added beside
     (:func:`beside_its_end`). ``losses_stay`` (the life number's, with no floor): a
     choice's loss is the price of what another number counts, no worse arm to pass
-    over, so a choice reads its best gain and its heaviest loss."""
+    over, so a choice reads its best gain and its heaviest loss. ``even``: whether a
+    value worth nothing is two sides' that cancel, which stands where the card has
+    nothing else ("you and that player each gain that much life" — Angel of Destiny)."""
     faces: dict[str, dict[str, V]] = {}
     lost: dict[tuple[str, str], V] = {}
     apart: dict[tuple[str, str], bool] = {}
@@ -7055,8 +7058,10 @@ def best_by_ability[V](
         if losses_stay and alt is not None and worth(cast) < 0 < worth(alt):
             cast, alt = plus(cast, alt), None
         for other in (hand, alt):
-            if other is not None:
-                cast = _better(cast, other, worth)
+            if other is None:
+                continue
+            cancels = even is not None and cast == zero and even(other)
+            cast = other if cancels else _better(cast, other, worth)
         return cast
 
     found = best(face_value(face, values) for face, values in faces.items())

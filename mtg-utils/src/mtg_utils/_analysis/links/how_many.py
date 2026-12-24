@@ -37,6 +37,7 @@ if TYPE_CHECKING:
 
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
+    from mtg_utils._card_ir.crosswalk.core import AbilityUnit
 
     type Spread = tuple[tuple[int, float], ...]
 
@@ -50,6 +51,7 @@ THEIR_LOSS = NEW + "their_loss"
 DIED = NEW + "died"
 #: Creatures of either side that died this turn.
 DIED_ANY = NEW + "died_any"
+_DEAD = (DIED, DIED_ANY)
 #: Noncreature permanents of a subtype: this and ``Subtype:Food``.
 PERMANENT = NEW + "permanent:"
 WITH_COUNTER = NEW + "with_counter"
@@ -87,6 +89,14 @@ PARTY = NEW + "party"
 IN_COMMON = NEW + "in_common"
 ANYONES = NEW + "anyones:"
 _PARTY_TYPES = ("Cleric", "Rogue", "Warrior", "Wizard")
+#: Deeds of yours this turn no file counts and a turn may well hold none of ("for each
+#: dilemma you've faced this turn"): NONE, with its word (digest G743 (12)).
+DEEDS = NEW + "deeds"
+#: The word of an amount read at :data:`DEEDS`.
+NOBODY_COUNTS = "unsized: a count of what you did this turn, which no file holds"
+#: The opponents' creatures that died this turn: either side's less yours (stated: by
+#: the count's own symmetry), on your own turn.
+THEIR_DEAD = NEW + "their_dead"
 #: "That many" of what happened: events, life gained, damage dealt or prevented.
 SOME = NEW + "some"
 #: What a part read at :data:`SOME` says: one is the least the text can mean.
@@ -331,6 +341,15 @@ def amount_on(
         return 0.0
     if key == COLOURS_OF:
         return 1 - board.colourless + board.multicoloured
+    if key == THEIR_DEAD:
+        yours, either = (
+            sum(
+                n * share
+                for n, share in levels(k, board, turn, out=False, itself=False)
+            )
+            for k in (DIED, DIED_ANY)
+        )
+        return max(0.0, either - yours)
     if key == having.YOURS + "ColorCount:EQ:0":
         # your lands are colourless (CR 105.2c): a floor
         return board.on_turn(board.your_lands, turn)
@@ -454,6 +473,27 @@ def _died(qty: object) -> str:
     return whose.get(filter_controller(q.filter), "") if creatures else ""
 
 
+def their_dead_come_back(unit: AbilityUnit) -> bool:
+    """Whether an ability puts onto the battlefield every creature card of the
+    opponents' that died this turn ("all creature cards in your opponents' graveyards
+    that were put there from the battlefield this turn" — Supper for Spiders): as many
+    as :data:`THEIR_DEAD`."""
+    for effect in unit.effects:
+        target = getattr(effect.node, "target", None)
+        if (
+            tag_of(effect.node) != "ChangeZoneAll"
+            or getattr(effect.node, "destination", None) != "Battlefield"
+            or filter_core_types(target) != ("Creature",)
+        ):
+            continue
+        asked = {tag_of(p): p for p in list_field(target, "properties")}
+        moved = asked.get("ZoneChangedThisTurn")
+        owner = getattr(asked.get("Owned"), "controller", None)
+        if owner == "Opponent" and str(getattr(moved, "from_", "")) == "Battlefield":
+            return True
+    return False
+
+
 def _permanents(filt: object) -> str:
     """The key of a count of permanents you control."""
     if tag_of(filt) != "Typed" or filter_controller(filt) != "You":
@@ -521,6 +561,8 @@ def levels(key: str, board: Board, turn: int, *, out: bool, itself: bool) -> Spr
         return _merged((max(0, n + int(more)), share) for n, share in inner)
     if key in (PARTY, IN_COMMON) or key.startswith(ANYONES):
         return ((1, 1.0),) if itself else ()  # no file holds these: itself, a floor
+    if key == DEEDS:
+        return ((0, 1.0),)
     if not answered(key, board):
         return ()
     if key == SOME:

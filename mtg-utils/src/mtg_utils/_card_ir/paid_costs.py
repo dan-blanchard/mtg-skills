@@ -76,7 +76,8 @@ _MARK = "#way:"
 #: Ends an id that names lines taken out of the card's trees, each ``<tree>.<unit>``
 #: (``links.opened.as_read``).
 HIDDEN = "#without:"
-#: phase's count of a cost that takes any number (its u32 maximum).
+#: phase's count of a cost that takes any number (its u32 maximum); since v0.148.0 some
+#: costs say it in a word ("X", "any-number").
 ANY_NUMBER = 0xFFFF_FFFF
 
 _ASKED = frozenset({"AdditionalCostPaid", "CastViaKicker"})
@@ -98,6 +99,19 @@ _INSTRUCTIONS = (
     "distribute",
     "duration",
 )
+
+
+def cost_count(cost: dict) -> int:
+    """How many ``cost`` asks for: its number, :data:`ANY_NUMBER` where its payer
+    chooses ("exile X cards from your graveyard", CR 107.3a; "any number of"), 0 where
+    it names none. The one reader of a cost record's count: phase writes a number, a
+    word or a quantity."""
+    many = cost.get("count")
+    if isinstance(many, dict) and many.get("type") == "Fixed":
+        many = many.get("value")
+    if many is None:
+        return 0
+    return many if isinstance(many, int) else ANY_NUMBER
 
 
 def way_id(oid: str, way: str) -> str:

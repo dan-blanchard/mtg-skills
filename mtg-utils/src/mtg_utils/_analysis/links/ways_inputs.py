@@ -42,6 +42,14 @@ def given() -> Mapping[str, Any]:
     return _given_file()["rows"]
 
 
+def given_row(form: str, oracle_id: str) -> str:
+    """The row of a payment of ``form`` on one card: the one that names the card among
+    those it was counted on (how often a hand holds a Dragon is its set's), else the
+    form's own."""
+    named = (key for key, row in given().items() if oracle_id in row.get("cards", ()))
+    return next(named, form)
+
+
 def emerge_given() -> int:
     """The stated mana value of the creature an emerge cost gives up (G611 (e))."""
     return int(_given_file()["emerge"]["given_mana_value"])
@@ -55,4 +63,4 @@ def casualty_taken(oracle_id: str, row: str) -> float:
     return held["pooled"][row] if own is None else own
 
 
-__all__ = ["emerge_given", "given", "table"]
+__all__ = ["emerge_given", "given", "given_row", "table"]

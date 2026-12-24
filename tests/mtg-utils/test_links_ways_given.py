@@ -51,7 +51,7 @@ def test_the_file_is_the_counted_one() -> None:
     raw = resources.files("mtg_utils.data").joinpath("ways_given.json").read_bytes()
     assert (
         hashlib.sha256(raw).hexdigest()
-        == "096f0582268858ae751f03f36d1c8fe537482fd5d0c289d9f7a0be2fc5bea0f2"
+        == "9850ac825273a9ac85d1cf22c4cefd7c5bfa95fef9a525a3f85b42abde861195"
     )
     for row in wi.given().values():
         by = row["by_turn"]

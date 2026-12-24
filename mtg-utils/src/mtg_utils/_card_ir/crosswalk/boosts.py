@@ -38,6 +38,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     controller_side,
     counter_kind,
     effect_chosen_on_resolution,
+    effect_targets,
     filter_controller,
     filter_inzone_zones,
     filter_names_creatures,
@@ -221,9 +222,12 @@ def _anaphora(unit: AbilityUnit) -> _Anaphora:
         # "those creatures" (``TrackedSet``) after an effect over a group or a
         # chosen object names that object ("Creatures you control gain first
         # strike … they get +1/+1" — Savage Offensive), and the n-th chosen
-        # object (``ParentTargetSlot``) the n-th ``TargetOnly``'s ("put a +1/+1
-        # counter on target creature you control. Then that creature fights …"
-        # — Duel for Dominance).
+        # object (``ParentTargetSlot``) the n-th the ability declares: a
+        # ``TargetOnly``'s ("put a +1/+1 counter on target creature you control.
+        # Then that creature fights …" — Duel for Dominance) or an effect's own
+        # target ("Target creature … an opponent controls … loses all abilities
+        # until end of turn. Target creature you control deals damage … to that
+        # permanent" — Flourishing Grapple; CR 601.2c).
         chosen: list[object] = []
         group: object = None
         last: object = None
@@ -245,7 +249,12 @@ def _anaphora(unit: AbilityUnit) -> _Anaphora:
                 # it. Exile that card." (Biting-Palm Ninja): the "it" after the
                 # pick is the card picked, not the card the counter left
                 last = PICKED_CARD
-            if tag_of(node) == "TargetOnly" and target is not None:
+            if target is not None and (
+                tag_of(node) == "TargetOnly"
+                or (
+                    ttag in OBJECT_FILTER_TAGS and effect_targets(unit.node, node, unit)
+                )
+            ):
                 chosen.append(target)
             if ttag == "TrackedSet" and group is not None:
                 tracked.setdefault(id(node), group)

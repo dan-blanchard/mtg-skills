@@ -701,8 +701,13 @@ def reanimates(link: EnterLink) -> bool:
 def returns_itself(link: EnterLink) -> bool:
     """Whether an enter link puts the card itself back onto the battlefield from
     a graveyard or exile (a new object, CR 400.7: Bloodghast, Reassembling
-    Skeleton)."""
-    return link.itself and bool({"graveyard", "exile"} & set(link.from_zone.split("+")))
+    Skeleton), under your control: never one another player returns under theirs
+    (Traveling Plague, CR 110.2a)."""
+    return (
+        link.itself
+        and link.under == "you"
+        and bool({"graveyard", "exile"} & set(link.from_zone.split("+")))
+    )
 
 
 def cheats_in(link: EnterLink) -> bool:
@@ -727,6 +732,19 @@ def puts_from_library(link: EnterLink) -> bool:
         "library" in link.from_zone.split("+")
         and link.zone_whose == "yours"
         and link.under == "you"
+        and not link.itself
+    )
+
+
+def puts_their_own(link: EnterLink) -> bool:
+    """Whether an enter link has another player put a card from their own hand or
+    library onto the battlefield (Divine Gambit, Hunted Wumpus): theirs, under their
+    control (CR 110.2a), a cost of yours (digest G743 (10)). No view of yours reads
+    it."""
+    return (
+        link.under == "other"
+        and link.zone_whose == "theirs"
+        and link.from_zone in ("hand", "library")
         and not link.itself
     )
 
@@ -1175,8 +1193,13 @@ def _need_not(link: DeathLink) -> bool:
     the instruction (``paid_on_resolution``, CR 118.12, 603.12): it is paid as the
     ability resolves, and the payoff it buys is counted. Nor for exploit: it means
     "you may sacrifice a creature" (CR 702.110a), and its payoff comes only where the
-    creature "exploits a creature", that is where you did (CR 702.110b)."""
+    creature "exploits a creature", that is where you did (CR 702.110b). Nor where the
+    card gives ITSELF up, aimed at nothing, as what follows an option that does a thing
+    of its own (``follows_option``): the numbers count the option taken, and it brings
+    the loss as often."""
     if link.paid_on_resolution or link.verb == "Exploit":
+        return False
+    if link.whose == "self" and link.follows_option and not link.targeted:
         return False
     return (
         link.targeted
