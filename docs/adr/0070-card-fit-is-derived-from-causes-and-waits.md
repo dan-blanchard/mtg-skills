@@ -441,6 +441,10 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-23: [a counted size is a kill of any size, and an 'or' of targets reads its creatures](0070/2026-12-23-a-counted-size-is-a-kill-of-any-size.md)
 - 2026-12-23: [parked and misread clauses, fifth part](0070/2026-12-23-parked-and-misread-clauses-fifth-part.md)
 - 2026-12-23: [our parser reads the line, or nobody does](0070/2026-12-23-our-parser-reads-the-line-or-nobody-does.md)
+- 2026-12-23: [misread lines: whose life, a Role's end, an Adventure's two halves](0070/2026-12-23-misread-lines-whose-life-and-the-ways-a-card-is-cast.md)
+- 2026-12-23: [the second round, by family](0070/2026-12-23-the-second-round-by-family.md)
+- 2026-12-23: [what the new parser's shapes read](0070/2026-12-23-what-the-new-parsers-shapes-read.md)
+- 2026-12-23: [what the numbers learned from the new parser's lines](0070/2026-12-23-what-the-numbers-learned-from-the-new-parsers-lines.md)
 
 ## Consequences
 
