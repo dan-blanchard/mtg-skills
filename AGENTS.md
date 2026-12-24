@@ -65,7 +65,8 @@ Each line's reasons and its full text: `docs/dev/conventions.md`.
 
 1. **The game's rules come from the rules, a card from its printed text**, never from memory: `uv run rules-lookup --rule <n>`
    (or `--term`, `--grep`), `uv run rulings-lookup --with-rules --card "<name>"`, from `mtg-utils/`; interactions through the
-   rules-lawyer skill. The repo cites ONE release, 2026-11-06. An ability word has no rules text (CR 207.2c). What the rules do
+   rules-lawyer skill. The repo cites ONE release, 2026-11-06; in a worktree `rules-lookup` needs `--rules-file` with main's copy
+   (`rules-lawyer/comprehensive-rules-20261106.txt` of the main checkout; the file is untracked). An ability word has no rules text (CR 207.2c). What the rules do
    not say is our own decision and is called that.
 2. **Code reads the tree, never a card's words.** Only our parser reads words, by a rule for a sentence's pattern that phase
    could take over; a line nobody reads stays unread and says so. A misread is mended once per shape, in `_card_ir/`.
@@ -96,6 +97,7 @@ Each line's reasons and its full text: `docs/dev/conventions.md`.
 | the links and the card numbers | `docs/dev/links-map.md`, by the module's name |
 | review a slice | `docs/dev/rules.md`, `docs/dev/review-brief-template.md` |
 | tests and their cards | `docs/dev/testing.md` |
+| every command, with its options | `docs/dev/commands.md` |
 | what a module or script does | `docs/architecture.md`, by `grep -n` for its name; a change to it updates its paragraph there |
 | a word you do not know | `docs/dev/glossary.md` |
 | why something is as it is | `docs/adr/` |

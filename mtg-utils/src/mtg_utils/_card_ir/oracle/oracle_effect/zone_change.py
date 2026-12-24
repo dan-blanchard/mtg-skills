@@ -53,8 +53,8 @@ def exile(ctx: ParseContext) -> comb.Parser[Body]:
 
 
 _HOME = one_of({"to its owner's hand": 1, "to their owners' hands": 2})
-#: Whose control a card returned to the battlefield enters under; its owner's is the
-#: way it goes where nothing else is said (CR 110.2a).
+#: Whose control a card returned to the battlefield enters under. Where nothing is
+#: said it is the player's the effect instructs (CR 110.2a).
 _UNDER = one_of({"under your control": "You", "under its owner's control": None})
 
 
