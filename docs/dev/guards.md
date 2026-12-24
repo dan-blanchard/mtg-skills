@@ -32,9 +32,9 @@ any other session every hook ends at once. Nobody but the owner switches one off
    not the kind's, a ninth agent, usage at the owner's line, a nearly full disk. Agents had been sent into each
    other's trees, and two into the gate's while it ran.
 2. **Files** (`files.py`; every commit, hand-back and merge). A new parser or hand-made table without an allowed method
-   note; a row more in one of the three tables that say a card otherwise (`misread_abilities.json`,
-   `reworded_clauses.json`, `parked_ledger.json` in the package's `data/`): they only shrink. A branch begun before
-   main's tables shrank is refused too: rebase it and take main's.
+   note; one of the three tables that said by hand what a card does (`misread_abilities.json`, `reworded_clauses.json`,
+   `parked_ledger.json` in the package's `data/`): they were taken out on 2026-12-23 and do not come back, with a note
+   neither. A branch begun before they went is refused too: rebase it, and let them go.
 3. **Hand-back** (`handback.py`). For an agent with commits of its own: its tree is clean, the file checks pass,
    `slice-kit pre-review` ended 0 on this very commit (documents alone need none), and each card and rule number new
    to the repo was looked up by this agent. A reviewer leaves the verdict file its launch named. Agents handed back

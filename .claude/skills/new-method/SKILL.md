@@ -22,8 +22,8 @@ digest of rulings and the coordinator's memory folder; without those, say that s
 | a new way of saying what a card does, wherever it stands (a table, a python dict, a field, a mark on a node) | the same |
 | a table a script wrote from counts | a note of the kind `measured` that names the script and the output; no verdict; step 3 (c) holds |
 | a status, a word of the glossary, a field, a key of a table | steps 1 to 3, what they found in two lines of the hand-back; a note only where step 3 refuses it or step 4 leaves a doubt |
-| a row more in `mtg-utils/src/mtg_utils/data/misread_abilities.json`, `mtg-utils/src/mtg_utils/data/reworded_clauses.json` or `mtg-utils/src/mtg_utils/data/parked_ledger.json` | nothing lets it in, a note neither: it is refused at the commit, the hand-back and the merge. A card phase reads wrongly is read by a rule of our parser |
-| an arm or a production in a file that stands, a row more in any other table that stands | no note: the guide `parser-rules`, or the file's own rules |
+| a table that says by hand what a card does, in other words or in phase's form (three stood here until 2026-12-23, and `mtg-utils/src/mtg_utils/_guards/files.py` names them; the owner had such tables taken out three times) | nothing lets it in, a note neither: those three are refused at the commit, the hand-back and the merge, a new one is refused by the method checker. A card phase reads wrongly is read by a rule of our parser |
+| an arm or a production in a file that stands, a row more in a table that stands | no note: the guide `parser-rules`, or the file's own rules |
 
 If you cannot say which row it is, take the first.
 

@@ -161,11 +161,10 @@ T=$(mktemp -d); HOME=$T MTG_SKILLS_CACHE_DIR=$T/cache UV_CACHE_DIR=<the real uv 
 
 ## 7. What a builder does not touch
 
-`mtg-utils/src/mtg_utils/data/open_lines.json` (lines known to be read wrongly) and `mtg-utils/src/mtg_utils/data/parked_ledger.json`
-(clauses filed by hand), with the digests pinned in their modules: only the coordinator edits them. WHY: every rule retires rows
-there, and several builders on one list spoil each other's work. Name in your notes the rows your rule retires; the merge takes them
-out. Both lists may only shrink, and neither ever says what a card does. The card snapshot is never edited by hand:
-`build-card-snapshot` writes it.
+`mtg-utils/src/mtg_utils/data/open_lines.json` (lines known to be read wrongly), with the digest pinned in its module: only the
+coordinator edits it. WHY: every rule retires rows there, and several builders on one list spoil each other's work. Name in your
+notes the rows your rule retires; the merge takes them out. The list may only shrink, and it never says what a card does: a line on it
+reads nothing. The card snapshot is never edited by hand: `build-card-snapshot` writes it.
 
 ## 8. Before you hand back
 

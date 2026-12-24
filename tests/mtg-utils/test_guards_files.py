@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ast
 import hashlib
-import json
 import subprocess
 import sys
 from pathlib import Path
@@ -30,7 +29,7 @@ def test_each_rule_refuses_its_example_and_passes_the_one_like_it():
     assert files.selftest() == []
 
 
-@pytest.mark.parametrize("rule", ["_unnoted", "_words", "_structures", "_more_rows"])
+@pytest.mark.parametrize("rule", ["_unnoted", "_words", "_structures", "_back_again"])
 def test_a_rule_that_finds_nothing_fails_the_self_test(monkeypatch, rule):
     monkeypatch.setattr(files, rule, lambda *_: iter(()))
     assert files.selftest()
@@ -40,33 +39,26 @@ def test_the_list_of_files_before_the_guards_only_shrinks():
     lines = files.FROZEN.read_text(encoding="utf-8").splitlines()
     assert lines == sorted(set(lines))
     assert all(line.startswith((files.PARSER, files.TABLES)) for line in lines)
-    assert len(lines) <= 618
-    if len(lines) == 618:  # as it stood on main 7fb342c92: no line was exchanged
+    assert len(lines) <= 598
+    if len(lines) == 598:  # main's 618 of that day, less the twenty that went with the
+        # tables of cards said otherwise and phase v0.148.0: no line was exchanged
         digest = hashlib.sha256(files.FROZEN.read_bytes()).hexdigest()
-        assert digest.startswith("ca97a55b8de90c95")
+        assert digest.startswith("2d3af51085bf8c38")
 
 
-def test_the_tables_of_cards_said_otherwise_only_shrink(tmp_path, monkeypatch):
-    """The owner had such tables taken out three times. These numbers only go down."""
-    then = {"misread_abilities": 37, "reworded_clauses": 93, "parked_ledger": 33}
-    assert set(files.ROWS) == {f"{files.TABLES}{name}.json" for name in then}
-    for name, most in then.items():
-        path = f"{files.TABLES}{name}.json"
-        assert files.ROWS[path] <= most
-        assert files.rows_allowed(path) <= files.ROWS[path]
-        held = {path: json.dumps({"rows": [{}] * (files.rows_allowed(path) + 1)})}
-        root = tree(tmp_path / name, held)
+def test_the_tables_of_cards_said_otherwise_do_not_come_back(tmp_path):
+    """The owner had such tables taken out three times: not one row, not with a note."""
+    names = ("misread_abilities", "parked_ledger", "reworded_clauses")
+    assert [Path(path).stem for path in files.GONE] == list(names)
+    for path in files.GONE:
+        assert not (REPO / path).exists()
+        root = tree(tmp_path / Path(path).stem, {path: '{"rows": []}'})
+        assert rules(root) == [("gone", path)]
+        tree(root, {NOTE: note(path, "table")})
         (found,) = files.check_tree(root)
-        assert (found.rule, found.path) == ("rows", path)
+        assert (found.rule, found.path) == ("gone", path)
         assert "Write a rule of our parser" in found.why
-        assert "rebase" in found.why  # a branch begun before main's own shrank
-        tree(root, {path: '{"rows": 3}'})
-        assert rules(root) == [("rows", path)]
-        # one that is gone from main does not come back, not with a single row
-        monkeypatch.setattr(files, "HERE", tmp_path / "elsewhere")
-        tree(root, {path: '{"rows": [{}]}'})
-        assert rules(root) == [("rows", path)]
-        monkeypatch.undo()
+        assert "rebase" in found.why  # a branch begun before it went
 
 
 def note(file: str, kind: str = "parser", verdict: str = "allowed", **more) -> str:
@@ -191,14 +183,12 @@ def test_a_table_of_structures_is_found_whoever_allowed_it(tmp_path):
     assert rules(root) == []
 
 
-def test_the_old_tables_of_structures_stand_until_our_parser_does(tmp_path):
-    old = f"{files.TABLES}misread_abilities.json"
+def test_a_table_that_stood_before_holds_no_structure_either(tmp_path):
+    old = f"{files.TABLES}board_counts.json"
     assert old in files.frozen()
+    assert rules(tree(tmp_path, {old: '{"type": "a count", "share": 0.5}'})) == []
     typed = '{"rows": [{"type": "DealDamage", "amount": 3}]}'
-    root = tree(tmp_path, {old: typed})
-    assert rules(root) == []
-    tree(root, {RULE: "", NOTE: note(RULE)})
-    assert rules(root) == [("structure", old)]
+    assert rules(tree(tmp_path, {old: typed})) == [("structure", old)]
 
 
 def test_the_command_ends_3_with_a_line_a_finding(tmp_path, capsys):

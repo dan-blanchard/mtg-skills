@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Mapping
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -96,14 +97,18 @@ def git(cwd: Path, *args: str) -> str:
     ).stdout.strip()
 
 
-def write(root: Path, files: dict[str, str]) -> None:
+def write(root: Path, files: Mapping[str, str | None]) -> None:
+    """Each file with its text; ``None``: the file goes."""
     for rel, text in files.items():
         p = root / rel
+        if text is None:
+            p.unlink()
+            continue
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text)
 
 
-def commit(repo: Path, files: dict[str, str], msg: str) -> str:
+def commit(repo: Path, files: Mapping[str, str | None], msg: str) -> str:
     write(repo, files)
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", msg)
@@ -670,7 +675,10 @@ NOTE = f"{methods.FOLDER}fictional.md"
 
 
 def with_files(
-    tmp: Path, monkeypatch, held: dict[str, str], base: dict[str, str] | None = None
+    tmp: Path,
+    monkeypatch,
+    held: Mapping[str, str | None],
+    base: dict[str, str] | None = None,
 ):
     """A slice whose gated head holds `held`, on a main that is a checkout of ours."""
     s = Setup(tmp, monkeypatch)
@@ -762,15 +770,14 @@ def test_the_list_of_old_files_may_only_shrink(tmp_path, monkeypatch):
     merge._files_may_stand(t.main, t.tip, State(), t.said.append)
 
 
-def test_the_tables_of_cards_said_otherwise_may_only_shrink(tmp_path, monkeypatch):
-    table = f"{files.TABLES}misread_abilities.json"
-
-    def rows(n: int) -> dict[str, str]:
-        return {table: json.dumps({"rows": [{"card": "Fictional"}] * n})}
-
-    s = with_files(tmp_path / "grown", monkeypatch, rows(4), base=rows(3))
-    refused(s, r"misread_abilities.json may only shrink: 4 rows, main holds 3")
-    t = with_files(tmp_path / "shrunk", monkeypatch, rows(2), base=rows(3))
+def test_a_table_of_cards_said_otherwise_goes_and_does_not_come_back(
+    tmp_path, monkeypatch
+):
+    path = f"{files.TABLES}misread_abilities.json"
+    held = {path: json.dumps({"rows": [{"card": "Fictional"}]})}
+    s = with_files(tmp_path / "back", monkeypatch, held)
+    refused(s, r"misread_abilities.json:1: \[gone\]")
+    t = with_files(tmp_path / "gone", monkeypatch, {path: None}, base=held)
     assert t.run() == 0
 
 

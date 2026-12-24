@@ -24,10 +24,9 @@ and each thing that is not so is REFUSED: exit 2, one line, main as it was.
    word on any of these commits, in the state or in ``<outputs-dir>``, is anything but MERGE
    or STANDS.
 5. Main's own file checks find nothing in the tip; its list of files that need no method note
-   and the rows of its tables of cards said otherwise (``files.ROWS``) did not grow; what the
-   tip changes of the guards, the agents and GitHub's jobs is printed; each method note that
-   is new in it was ruled ``allowed`` by a method checker, as the state kept it (or is
-   ``measured``). The new notes are printed, a line each.
+   did not grow; what the tip changes of the guards, the agents and GitHub's jobs is printed;
+   each method note that is new in it was ruled ``allowed`` by a method checker, as the state
+   kept it (or is ``measured``). The new notes are printed, a line each.
 6. GitHub is green on that very commit: every ``candidate/*`` a killed run left is taken off
    origin, the tip is pushed to ``candidate/<the outputs folder's name>`` and its check
    runs are asked for every 30 seconds, 45 minutes at most (``candidate.py``). Red, or out
@@ -343,21 +342,6 @@ def _exported(main: Path, tip: str) -> Generator[Path]:
         yield Path(folder)
 
 
-def _rows_only_shrink(main: Path, tree: Path) -> None:
-    """The tables of cards said otherwise, against what stands on main now."""
-    for path in files.ROWS:
-        held = gitutil.show(main, "HEAD", path)
-        if held is None or not (tree / path).is_file():
-            continue
-        try:
-            most = len(json.loads(held)["rows"])
-        except (ValueError, KeyError, TypeError):
-            continue  # the file checks ask it
-        rows = files.rows_of(tree / path)
-        if rows is None or rows > most:
-            raise _refuse(f"{path} may only shrink: {rows} rows, main holds {most}")
-
-
 def _after_merge() -> list[list[str]]:
     """The commands ``config.json`` lists for once main has moved. Read before anything
     begins: a list nobody can run is no reason to stop half way."""
@@ -392,7 +376,6 @@ def _files_may_stand(
             say(f"LOOK, it holds everybody: {path}")
     new = [p for p in _changed(main, "HEAD", tip, methods.FOLDER) if methods.is_note(p)]
     with _exported(main, tip) as tree:
-        _rows_only_shrink(main, tree)
         found = files.check_tree(tree)
         if found:
             more = f" (and {len(found) - 1} more: dev-guards check)" * (len(found) > 1)

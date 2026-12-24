@@ -9,10 +9,8 @@
     literal, no card's name.
 (c) STRUCTURE: no data file holds a typed node of phase's: a card's structure is written
     by a rule over its printed words, never kept in a table.
-(d) ROWS: the three tables of cards said otherwise that main still holds (``ROWS``) may
-    only shrink: no more rows than on 2026-12-23, nor than stand in the checkout this
-    file is run from (main's, for the hooks, git and the merge). One that is gone there
-    does not come back.
+(d) GONE: the three tables that said by hand what a card does (``GONE``) were taken out
+    on 2026-12-23 and do not come back: not with one row, and not with a note.
 
 It asks what stands in the tree and nothing else: no base, no history. Git's commit hook
 runs this file by its path with the main checkout's copy, so a branch cannot change the
@@ -50,13 +48,12 @@ EXCUSED = {
     f"{TABLES}card_art/": "drawings, one a card type: nothing about what a card does",
 }
 FROZEN = Path(__file__).resolve().parent / "before-2026-12-23.txt"
-#: The tables that say a card otherwise by hand (the owner had such tables taken out
-#: three times), and how many rows each held on 2026-12-23. The numbers only go down.
-ROWS = {
-    f"{TABLES}misread_abilities.json": 37,
-    f"{TABLES}reworded_clauses.json": 93,
-    f"{TABLES}parked_ledger.json": 33,
-}
+#: The tables that said by hand what a card does (the owner had such tables taken out
+#: three times). They went with phase v0.148.0, and no branch brings one back.
+GONE = tuple(
+    f"{TABLES}{name}.json"
+    for name in ("misread_abilities", "parked_ledger", "reworded_clauses")
+)
 #: The checkout this file stands in, and how its commands are run from anywhere.
 HERE = Path(__file__).resolve().parents[4]
 KIT = f"cd {HERE / 'mtg-utils'} && uv run --offline"
@@ -94,8 +91,8 @@ def check_tree(tree: Path) -> list[Finding]:
     found = [
         *_unnoted(tree, standing, before),
         *(f for path in standing for f in _words(tree, path)),
-        *_structures(tree, standing, before),
-        *_more_rows(tree, standing),
+        *_structures(tree, standing),
+        *_back_again(standing),
     ]
     return sorted(found, key=lambda f: (f.path, f.line, f.why))
 
@@ -138,9 +135,11 @@ def _unnoted(
         for file in note.files:
             named.setdefault(file, []).append(note)
     for path in standing:
-        if path.startswith(methods.FOLDER) or path in before:
+        if path.startswith((methods.FOLDER, *EXCUSED)):
             continue
-        if path.startswith(tuple(EXCUSED)):
+        if (
+            path in before or path in GONE
+        ):  # what is gone comes back with no note either
             continue
         whys = [_uncounted(tree, path, note) for note in named.get(path, ())]
         if not whys:
@@ -379,18 +378,12 @@ def _is_words(node: ast.expr, names: set[str]) -> bool:
 # ── (c) no card's structure in a table ───────────────────────────────────────
 
 
-def _structures(
-    tree: Path, standing: Iterable[str], before: frozenset[str]
-) -> Iterator[Finding]:
-    """Data files that hold typed nodes. The two tables of re-worded cards stand on main
-    until our own parser does: a frozen file is asked only where the parser is there."""
-    parser = (tree / ORACLE).is_dir()
+def _structures(tree: Path, standing: Iterable[str]) -> Iterator[Finding]:
+    """Data files that hold typed nodes, whenever they came."""
     readers = {".json": json.loads, ".toml": tomllib.loads}
     for path in standing:
         read = readers.get(Path(path).suffix)
         if read is None or not path.startswith(TABLES) or not (tree / path).is_file():
-            continue
-        if path in before and not parser:
             continue
         text = (tree / path).read_text(encoding="utf-8")
         try:
@@ -426,40 +419,18 @@ def _is_typed(node: dict) -> bool:
     return isinstance(tag, str) and tag[:1].isupper() and len(node) > 1
 
 
-# ── (d) the tables of cards said otherwise only shrink ───────────────────────
+# ── (d) the tables of cards said otherwise do not come back ──────────────────
 
 
-def rows_of(path: Path) -> int | None:
-    """The rows of one of the tables; ``None`` where they cannot be counted."""
-    try:
-        rows = json.loads(path.read_text(encoding="utf-8"))["rows"]
-    except (ValueError, KeyError, TypeError):
-        return None
-    return len(rows) if isinstance(rows, list | dict) else None
-
-
-def rows_allowed(path: str) -> int:
-    """How many rows a table may hold: the pinned number, and what main holds now."""
-    main = HERE / path
-    held = rows_of(main) if main.is_file() else 0
-    return min(ROWS[path], ROWS[path] if held is None else held)
-
-
-def _more_rows(tree: Path, standing: Iterable[str]) -> Iterator[Finding]:
-    for path in standing:
-        if path not in ROWS or not (tree / path).is_file():
-            continue
-        held, most = rows_of(tree / path), rows_allowed(path)
-        if held is None:
-            yield Finding("rows", path, 1, "its `rows` cannot be counted")
-        elif held > most:
-            why = (
-                f"{held} rows, and it may hold {most}: no card is said otherwise in a "
-                "table any more. Write a rule of our parser over the card's printed "
-                "words (the guide `parser-rules`); these tables only shrink. (A branch "
-                "begun before main's own shrank: rebase it, and take main's table)"
-            )
-            yield Finding("rows", path, 1, why)
+def _back_again(standing: Iterable[str]) -> Iterator[Finding]:
+    for path in sorted(set(standing) & set(GONE)):
+        why = (
+            "this table said by hand what a card does, and it was taken out for good. "
+            "Write a rule of our parser over the card's printed words (the guide "
+            "`parser-rules`). (A branch begun before it went: rebase it, and let the "
+            "table go)"
+        )
+        yield Finding("gone", path, 1, why)
 
 
 # ── the examples each rule is tried on ───────────────────────────────────────
@@ -504,10 +475,9 @@ def _examples() -> Iterator[tuple[str, dict[str, str], str | None]]:
     yield "a measured table", {table: counted, note: measured}, None
     yield "a measured table edited by hand", {table: "{}", note: measured}, "note"
     yield "a drawing", {f"{TABLES}card_art/fictional.txt": "o"}, None
-    for old in ROWS:
-        rows = [{"card": "Fictional"}] * (rows_allowed(old) + 1)
-        yield f"a row more in {old}", {old: json.dumps({"rows": rows})}, "rows"
-        yield f"a row less in {old}", {old: json.dumps({"rows": rows[2:]})}, None
+    for old in GONE:
+        noted = {note: _example_note(old, "table", "allowed")}
+        yield f"{old} come back", {old: '{"rows": []}', **noted}, "gone"
     said = _example_note(table, "table", "allowed")
     yield "a table of structures", {table: typed, note: said}, "structure"
     for source in (
