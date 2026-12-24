@@ -16,15 +16,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 #: about how many seconds a slow file takes on GitHub's machine when it runs alone
-#: (2026-12-23: timed on a Mac, times 1.545; not every slow file is here): the first file of
-#: a part pays for what the next ones share, such as the trees of every snapshot card. Any
-#: other file counts as ``REST``, a binary fraction: with 0.35 the sums are rounded, and two
-#: versions of Python can then split the files differently
+#: (2026-12-23: 101 is the mean of three runs there, the others were timed on a Mac, times
+#: 1.545; not every slow file is here): the first file of a part pays for what the next ones
+#: share, such as the trees of every snapshot card. Any other file counts as ``REST``, a
+#: binary fraction: with 0.35 the sums are rounded, and two versions of Python can then
+#: split the files differently
 SLOW = {
     "mtg-utils/test_signals_index_live.py": 130,
     "mtg-utils/test_crosswalk.py": 128,
     "mtg-utils/test_signals_index_arms.py": 102,
-    "deck-forge/test_signal_keys_real_cards.py": 73,
+    "deck-forge/test_signal_keys_real_cards.py": 101,
     "mtg-utils/test_boost_lines.py": 72,
     "deck-forge/test_roles.py": 71,
     "mtg-utils/test_proof_kit.py": 52,
@@ -32,7 +33,14 @@ SLOW = {
     "mtg-utils/test_every_row_is_read.py": 30,
     "mtg-utils/test_links_legacy.py": 29,
     "mtg-utils/test_links_terms.py": 28,
+    "mtg-utils/test_links_removal_keys.py": 27,
+    "mtg-utils/test_links_removes_under_you.py": 27,
+    "mtg-utils/test_links_edict_label.py": 26,
+    "mtg-utils/test_links_terms_deciders.py": 26,
+    "mtg-utils/test_links_removal_label.py": 25,
+    "mtg-utils/test_links_wipe_keys.py": 24,
     "mtg-utils/test_links_choices.py": 22,
+    "mtg-utils/test_links_pairs.py": 22,
     "mtg-utils/test_links_blink_keys.py": 21,
     "mtg-utils/test_links_blink_label.py": 21,
     "mtg-utils/test_tuner_fixing_search.py": 19,
