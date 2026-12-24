@@ -294,14 +294,15 @@ def _simulate_game(
     def _resolve_land_fetch(card: dict, turn: int, sources: list[set[str]]) -> None:
         """Move a searched-up land from library to battlefield, if the card does that.
 
-        Only ETB fetches (Wood Elves, Sakura-Tribe Elder) are credited. A fetch
-        behind an activation cost — Knight of the Reliquary's ``{T}, Sacrifice a
-        Forest``, Burnished Hart's ``{3}, {T}, Sacrifice`` — is skipped because the
-        cost is real and unmodeled, so crediting free mana is the worse error.
+        Only ETB fetches (Wood Elves, Solemn Simulacrum) are credited. A fetch
+        behind an activation cost (Knight of the Reliquary's ``{T}, Sacrifice a
+        Forest or Plains``, Burnished Hart's ``{3}, Sacrifice``, Sakura-Tribe
+        Elder's sacrifice of itself) is skipped because the cost is real and
+        unmodeled, so crediting free mana is the worse error.
 
-        Note the cost is the whole reason, NOT summoning sickness: CR 302.6 scopes
-        that rule to *creatures*, so Burnished Hart (an artifact) could legally tap
-        the turn it enters. Only the creature cases are also summoning-sick.
+        The cost is the whole reason, NOT summoning sickness: CR 302.6 holds
+        back only a creature's abilities with {T} or {Q} in their cost, so
+        Burnished Hart could give itself up the turn it enters.
 
         The land is *moved*, not conjured: it leaves ``library`` and joins
         ``lands_in_play``, so mean-lands-by-turn agrees with the mana actually
