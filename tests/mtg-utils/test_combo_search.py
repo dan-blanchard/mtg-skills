@@ -333,6 +333,7 @@ class TestComboSearch:
         assert "Viscera Seer" in str(body["main"])
 
 
+# invariant: with as many as asked the offer was made before, too
 @pytest.mark.parametrize(("limit", "further"), [(1, True), (10, False)])
 def test_a_larger_limit_is_offered_only_where_as_many_came_as_asked(
     sample_combo_response, capsys, limit, further

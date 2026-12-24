@@ -244,6 +244,7 @@ def test_a_folder_is_dated_by_its_birth_not_its_last_change(world: World):
     assert born == getattr(old.stat(), "st_birthtime", 0.0)
 
 
+# invariant: with a time of birth the base refuses too; without one it did not
 @pytest.mark.parametrize("keeps_birth", [True, False])
 def test_an_old_folder_written_into_is_still_old(world, monkeypatch, keeps_birth):
     old = str(world.temp / "old")
@@ -270,6 +271,7 @@ def test_an_old_folder_written_into_is_still_old(world, monkeypatch, keeps_birth
         (world.temp / "old" / "written-now").unlink()
 
 
+# invariant: what an agent made itself goes, before and after
 @pytest.mark.parametrize("how", ["-exec rm -rf {} +", "| xargs rm -rf"])
 def test_an_agents_own_folder_found_by_name_goes(world: World, how: str):
     assert _ask(world, "find {temp} -maxdepth 1 -name 'ow*' " + how) == ""

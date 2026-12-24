@@ -885,6 +885,7 @@ def _runs(pid: int) -> bool:
     return True
 
 
+# invariant: the base ends the whole group; a `kill` of the one program would not
 def test_a_clean_up_that_hangs_ends_with_what_it_started(tmp_path, monkeypatch):
     s = Setup(tmp_path, monkeypatch)
     monkeypatch.setattr(merge, "AFTER_SECONDS", 1.0)
