@@ -800,13 +800,15 @@ def test_each_tapped_creature_is_a_slice_of_the_board():
 
 @pytest.mark.parametrize("name", ["Bonfire of the Damned", "Flame Wave", "Lavalanche"])
 def test_a_target_players_creatures_are_a_one_sided_sweep(name):
-    """ "Deals damage to target player ... and each creature that player controls"."""
+    """Bonfire of the Damned "deals X damage to target player or planeswalker and each
+    creature that player or that planeswalker's controller controls"."""
     assert board_wipe.features(_real(name))["one_sided"] == 1.0
 
 
 def test_a_die_roll_sweep_is_read_by_its_likeliest_result():
     """Thunderwave deals 3 damage on nineteen of the d20's twenty results and spares
-    a creature of your choice on ten; 6 to each creature you don't control on one."""
+    a creature of your choice on ten; 6 to each creature your opponents control on
+    one."""
     features = board_wipe.features(_real("Thunderwave"))
     assert features["small"] == 1.0
     assert features["one_sided"] == 0.0
