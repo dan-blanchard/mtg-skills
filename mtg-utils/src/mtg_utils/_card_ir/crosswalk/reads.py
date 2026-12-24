@@ -1457,9 +1457,8 @@ DAMAGE_EFFECT_TAGS: frozenset[str] = frozenset(
 def damage_recipient(node: object) -> object:
     """The recipient node of a damage effect — ``target`` for the
     ``DealDamage`` / ``DamageAll`` shapes, the ``Shared``-unwrapped
-    ``recipient`` of an ``EachSourceDealsDamage``, whose ``sources`` are the
-    recipients where each deals it to ``Itself`` ("Each creature deals damage to
-    itself equal to its power" — Solar Blaze) — or ``None``."""
+    ``recipient`` of an ``EachSourceDealsDamage`` (:func:`damaged` reads its
+    ``Itself`` through) — or ``None``."""
     if tag_of(node) == "EachSourceDealsDamage":
         rec = getattr(node, "recipient", MISSING)
         if not _present(rec):
@@ -1467,11 +1466,17 @@ def damage_recipient(node: object) -> object:
         if tag_of(rec) == "Shared":
             data = getattr(rec, "data", MISSING)
             return data if _present(data) else None
-        if tag_of(rec) == "Itself":
-            return getattr(node, "sources", None)
         return rec
     tgt = getattr(node, "target", MISSING)
     return tgt if _present(tgt) else None
+
+
+def damaged(node: object) -> object:
+    """What a damage effect hits: its recipient (:func:`damage_recipient`), or the
+    creatures that deal it where each deals it to ``Itself`` ("Each creature deals
+    damage to itself equal to its power" — Solar Blaze). None of those is a target."""
+    rec = damage_recipient(node)
+    return getattr(node, "sources", None) if tag_of(rec) == "Itself" else rec
 
 
 #: Which side of CR 120.1 a damage read asks about: a ``"player"`` (CR 120.3a —

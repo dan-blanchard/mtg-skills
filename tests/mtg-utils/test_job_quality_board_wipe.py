@@ -815,4 +815,4 @@ def test_a_die_roll_sweep_is_read_by_its_likeliest_result():
 def test_a_condition_on_another_sentence_leaves_the_sweep_alone():
     """Zero Point Ballad destroys "all creatures with toughness X or less" at any X;
     only its return "if X is 6 or more" asks for one."""
-    assert board_wipe.features(_real("Zero Point Ballad"))["lethal"] == 1.0
+    assert board_wipe.features(_real("Zero Point Ballad"))["clean"] == 1.0

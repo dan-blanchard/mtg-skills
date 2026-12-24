@@ -63,7 +63,7 @@ from mtg_utils._card_ir.crosswalk import (
     color_keyed_sites,
     controller_paid_cost_leaves,
     counter_kind,
-    damage_recipient,
+    damaged,
     effect_filter,
     effect_player_reach,
     effect_reaches_permanent,
@@ -939,7 +939,7 @@ def _damage_answer_types(c: ConceptNode, unit: AbilityUnit) -> frozenset[str]:
     damage that only reaches players (CR 120.3a) answers no permanent. "That
     creature" by its place among the ability's targets is what was targeted there
     (Moonlight Hunt)."""
-    recipient = damage_recipient(c.node)
+    recipient = damaged(c.node)
     if tag_of(recipient) == "ParentTargetSlot":
         recipient = named_object(unit, c.node) or recipient
     types = _perm_answer_types(effect_filter(c.node) or recipient)

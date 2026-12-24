@@ -140,10 +140,12 @@ def test_a_land_sacrificed_by_the_effect_counts_as_one_paid():
     assert _score("Cycle of Renewal") < _score("Harrow")
 
 
-def test_a_whole_find_put_onto_the_battlefield_is_a_land_there():
+def test_a_whole_find_put_into_your_hand_is_a_land_there():
     """Druid of the Emerald Grove: "search your library for up to two basic land
-    cards and reveal them ... 10-19: put those cards onto the battlefield tapped"."""
-    assert ramp.features(_real("Druid of the Emerald Grove"))["land"] == 1.0
+    cards ... 10-19: Put one of those cards onto the battlefield tapped and the other
+    into your hand"."""
+    features = ramp.features(_real("Druid of the Emerald Grove"))
+    assert features["land"] == features["land_hand"] == 1.0
 
 
 def test_a_second_search_for_no_land_puts_no_land_in_hand():

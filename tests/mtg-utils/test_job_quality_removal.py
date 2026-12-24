@@ -473,5 +473,7 @@ def test_any_target_that_is_no_dragon_is_still_every_kind_of_target():
 def test_a_permanent_no_player_can_point_at_you_reads_as_the_opponents(name):
     """ "Target creature or planeswalker that player controls", the opponent dealt the
     damage (Chandra's Incinerator); "each player chooses a creature you don't control"
-    (Sadistic Shell Game)."""
-    assert removal.features(_real(name))["opp_only"] == 1.0
+    (Sadistic Shell Game). The Incinerator's creature and planeswalker are one answer."""
+    features = removal.features(_real(name))
+    assert features["opp_only"] == 1.0
+    assert features["breadth"] == (2.0 if name == "Chandra's Incinerator" else 1.0)

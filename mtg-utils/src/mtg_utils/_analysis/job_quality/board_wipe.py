@@ -134,7 +134,7 @@ from mtg_utils._card_ir.crosswalk import (
     affected_tag,
     change_zone_dirs,
     count_operand_qty,
-    damage_recipient,
+    damaged,
     effect_filter,
     effect_owner_player_scope,
     filter_admits,
@@ -890,14 +890,14 @@ def _swept_filter(c: ConceptNode, u: AbilityUnit) -> tuple[object, set[str]]:
     creature, its controller sacrifices it" — Killing Wave) sweeps that
     population (``reads.looped_population``, the links' read), and "each creature
     deals damage to itself" (Solar Blaze) the creatures that deal it
-    (``reads.damage_recipient``)."""
+    (``reads.damaged``)."""
     tag = tag_of(c.node)
     if tag == "ChooseAndSacrificeRest":
         filt = getattr(c.node, "sacrifice_filter", None)
     elif tag == "Sacrifice" and (looped := looped_population(u, c.node)) is not None:
         filt = looped
     elif tag == "EachSourceDealsDamage":
-        filt = damage_recipient(c.node)
+        filt = damaged(c.node)
     else:
         filt = effect_filter(c.node)
     if c.recovered_by:
