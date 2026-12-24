@@ -419,10 +419,13 @@ def _sacrifices_a_creature(unit_node: object) -> bool:
     )
 
 
-#: The keywords a permanent enters with counters of a kind under (CR
-#: 702.63a: vanishing's "This permanent enters with N time counters on it").
+#: The keywords that put counters of a kind on their own card: a permanent enters
+#: with them (CR 702.63a: vanishing's "This permanent enters with N time counters
+#: on it"), or the card is exiled with them (CR 702.62a: suspend's "exile it with N
+#: time counters on it"). It is no permanent then, but time travel puts a counter on
+#: it or takes one off there too (CR 701.56a: "suspended cards you own in exile").
 _ENTERS_WITH_COUNTERS: Mapping[str, frozenset[str]] = {
-    "TIME": frozenset({"Vanishing"}),
+    "TIME": frozenset({"Suspend", "Vanishing"}),
 }
 
 
@@ -509,8 +512,8 @@ def _takes_from_your_graveyard(card: dict) -> bool:
 
 def _holds_counters(kind: str) -> Callable[[dict], bool]:
     """Whether a card puts counters of ``kind`` on a permanent, itself
-    included (The Moment's upkeep time counter), or enters with them
-    (:data:`_ENTERS_WITH_COUNTERS`)."""
+    included (The Moment's upkeep time counter), or enters or is exiled with
+    them by a keyword (:data:`_ENTERS_WITH_COUNTERS`)."""
 
     def holds(card: dict) -> bool:
         if set(card.get("keywords") or ()) & _ENTERS_WITH_COUNTERS.get(

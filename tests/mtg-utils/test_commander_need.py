@@ -880,6 +880,15 @@ def test_a_count_of_permanents_with_time_counters_wants_their_makers():
     assert not satisfies(test_card("Martial Coup"), need)
 
 
+def test_a_suspended_card_has_time_counters():
+    """Rose Tyler counts "each suspended card you own" too. Suspend exiles the card
+    "with N time counters on it" (CR 702.62a), X of them as well as a printed number,
+    and time travel works on it there (CR 701.56a)."""
+    need = _need("Rose Tyler", "permanents with time counters")
+    assert satisfies(test_card("Aeon Chronicler"), need)
+    assert satisfies(test_card("Detritivore"), need)
+
+
 def test_an_artifact_sacrifice_spends_food():
     """A Food token is an artifact (CR 111.10b): Trading Post's "Sacrifice an
     artifact: Draw a card" spends Sam, Loyal Attendant's Foods; Village Rites
