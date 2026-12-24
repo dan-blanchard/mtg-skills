@@ -109,10 +109,10 @@ def test_no_trees_empties_the_memos_and_hands_them_back():
     conftest = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(conftest)
     testkit.test_signals("Geth's Verdict")
-    seeded = dict(trees._TREES_MEMO)  # noqa: SLF001
+    seeded = dict(trees._TREES_MEMO)
     assert seeded
     run = inspect.unwrap(conftest.no_trees)()
     next(run)
     assert not any(trees.memos())
     assert next(run, "done") == "done"
-    assert all(trees._TREES_MEMO.get(k) is v for k, v in seeded.items())  # noqa: SLF001
+    assert all(trees._TREES_MEMO.get(k) is v for k, v in seeded.items())
