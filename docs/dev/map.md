@@ -368,6 +368,8 @@ Shared machinery (each the ONE place):
   hook; `launch.py`, `handback.py`, `rulings.py`, `commands.py` each refuse their own steps, `lookups.py` says what
   counts as a look-up, `passes.py` lets one refused step through once, `selftest.py` feeds each guard a step it must
   refuse and one it must not, `install.py` puts them in place, `state.py` and `config.py` are their memory and limits.
+  `commands.py` reads a shell text with `shell.py` (which commands run, on which paths) and the Python in it with
+  `pycode.py` (what it deletes, writes and starts).
 - The checks of files (`dev-guards check`): `_guards/files.py`; a new file under `_card_ir/` or `data/` needs a
   method note under `docs/dev/methods/` (its `README.md` says which), read by `_guards/methods.py`; a
   reviewer's verdict file is read by `_guards/verdicts.py`; git's commit hook is `_guards/githooks/pre-commit`.

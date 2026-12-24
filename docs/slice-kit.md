@@ -78,8 +78,10 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   do, up to 45 minutes: run it in the background. It asks the following in this order, and REFUSES
   (exit 2, one line, main as it was) at the first that is not so:
   1. THE GATE: `<outputs-dir>/gate-<gated-head>.json` exists, its own `head` is that commit, and it says the
-     merge gate passed (`ok` true, `exit` 0, no `failed_step`).
-  2. THE BRANCH: main's checkout is on `main` and clean; `<branch>` (read to one sha at the start, which every
+     merge gate passed (`ok` true, `exit` 0, no `failed_step`). A slice that changes no program (`mtg-utils/src`,
+     every `pyproject.toml` and `uv.lock` as on main) and has no such file needs none, and `proof-kit land` is left out.
+  2. THE BRANCH: main's checkout is on `main` and clean, and holds no commit that origin's main lacks (one made there
+     by hand is named; a main that is only behind comes up by itself); `<branch>` (read to one sha at the start, which every
      check and the merge use) contains the gated head and differs from it only in the file `CLAUDE.md` and in
      `*.md` files under `docs/` (the scoring step runs `docs/plans/precon-audit/*.py`; a rename counts as a
      delete and an add); main and origin's main fast-forward to it. The kit that merges is main's own: run
@@ -87,20 +89,25 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   3. THE GUARDS: `dev-guards selftest` passes and the hooks are on in main's checkout.
   4. THE REVIEW: every `--review` (one is needed) is a verdict file that says `MERGE`, that the guards saw a
      `slice-reviewer` hand back, on the gated head, or on a commit before the tip that differs from it only in
-     `docs/`, `AGENTS.md`, `CLAUDE.md` and `tests/fixtures/card_snapshot.json`.
-  5. THE FILES: main's own `dev-guards check` finds nothing in the tip, the list of old files did not grow, and
-     each method note new in the tip is `measured`, or was allowed by a method checker on its text as it
+     `*.md` files under `docs/`, `AGENTS.md`, `CLAUDE.md` and `tests/fixtures/card_snapshot.json`. No other
+     reviewer's last word on any of these commits, seen by the guards or lying in `<outputs-dir>`, is anything but
+     `MERGE` or `STANDS`.
+  5. THE FILES: main's own `dev-guards check` finds nothing in the tip, the list of old files and the three tables of
+     cards said otherwise did not grow, what the tip changes of the guards, the agents' pages, the skills and GitHub's
+     jobs is printed, and each method note new in the tip is `measured`, or was allowed by a method checker on its text as it
      stands ([`dev/methods/README.md`](dev/methods/README.md)). Each new note is printed, a line each.
   6. GITHUB: the tip is pushed to `candidate/<the outputs folder's name>` and the check runs of that very commit
-     are asked for every 30 seconds. Every job must be green, and both jobs of `ci.yml` must have run. A
+     are asked for every 30 seconds. Every job must be green, and the two required ones (`test`, which stands for lint and every
+     part of the tests, and `deck-forge-dist`) must have run. A
      red job is named with its address; so is a job still running when the time is up. Of two runs of one job
      that this push started, one red is red. A red run of an earlier push of the same commit (a flaky
      test, a merge cut short) is waited past, never counted green: the same command again is how to retry.
 
   Then main moves, each step's last line printed: `git merge --ff-only`, `git push origin main` (never forced), the
-  candidate branch deleted, `uv sync`, `proof-kit land <head> <outputs-dir> --remove ...`. The candidate branch is
+  candidate branch deleted, `uv sync`, `proof-kit land <head> <outputs-dir> --remove ...`, and each command of `after_merge` in the guards'
+  `config.json` ([`dev/guards.md`](dev/guards.md)): the clean-up after a merge, ten minutes at most each. The candidate branch is
   deleted however the command ends; one left by a killed run goes at the next. No other branch is ever deleted. A
-  step that fails after the merge began (the push, `sync`, `land`) exits 1 naming the step and the state main is left in
+  step that fails after the merge began (the push, `sync`, `land`, a clean-up) exits 1 naming the step and the state main is left in
   (merged locally and not pushed: mend the cause and run the same command again; or merged and pushed with `land` to run by
   hand). One merge runs at a time. Exit codes: 0 done, 1 a step failed once the merge began (main is unchanged only if the
   merge step itself failed, and the message says so), 2 refused. `--main` defaults to the repository's primary checkout.
