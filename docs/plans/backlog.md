@@ -8562,3 +8562,12 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
 
 - `mark-owned`, `find-commanders` and `mtga-import` declare `--bulk-data` themselves and never look for the downloaded data. `mark-owned` is the one that matters: without the path it matches no Arena nickname and says nothing (a card owned as "Wild Rose Rebellion" is not found for Counterspell). The other two require the path. All three can take `deck_cli.bulk_data_option` and `resolve_bulk_path`, `mark-owned` with a line where there is no data; deck-wizard passes the path today.
 - `combo-discover` filters by format and platform after it asked Commander Spellbook for `--limit` combos, the obscure first: it says how many the filter left out, but does not ask for more by itself.
+
+## From slice `mend-bump-4` (2026-12-24)
+
+What the job reads (`_analysis/job_quality/`) still read wrongly after the move to phase v0.148.0, by small amounts:
+- **Speedbrood Stalker** (removal, .47 to .43): "choose target opponent ... That player sacrifices" no longer reads as an
+  opponent's (`sacrificing_side` takes a target player for either of you): the target's own controller word is not asked.
+- **Drown in the Loch** (removal): the kill's mana-value bound counts as a condition, the counter's own does not.
+- **Calim, Djinn Emperor** (recursion): `repeat`, though its use discards the card itself.
+- **Benthic Explorers** (ramp): `fixes` reads whole, though the colours are those an opponent's land makes.
