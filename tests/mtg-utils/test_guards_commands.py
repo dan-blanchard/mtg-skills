@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import subprocess
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -85,6 +86,14 @@ def _ask(world: World, command: str, kind: str = "slice-builder") -> str:
             "python3 -c \"p = Path('{temp}/old'); shutil.rmtree(p)\"",
             "there before you began",
         ),
+        (
+            "find {temp} -maxdepth 1 -name 'ol*' -exec rm -rf {} +",
+            "there before you began",
+        ),
+        (
+            "find {temp} -maxdepth 1 -name 'ol*' | xargs rm -rf",
+            "there before you began",
+        ),
         ("rm -rf {tree}", "it is a checkout"),
         ("rm -rf {main}/.git/objects", "git's own folder"),
         ("rm -rf $UNKNOWN", "does not settle"),
@@ -155,9 +164,6 @@ def _ask(world: World, command: str, kind: str = "slice-builder") -> str:
     ],
 )
 def test_what_is_refused(world: World, command: str, why: str):
-    # where a system keeps no time of birth (GitHub's), `born` reads the last change,
-    # and this folder has just been written into: it is older than the agent
-    os.utime(world.temp, (0, 0))
     assert why in _ask(world, command)
 
 
@@ -235,7 +241,38 @@ def test_a_folder_is_dated_by_its_birth_not_its_last_change(world: World):
     old = world.temp / "old"
     os.utime(old, (1, 1))
     born = commands.born(str(old))
-    assert born == getattr(old.stat(), "st_birthtime", 1.0)
+    assert born == getattr(old.stat(), "st_birthtime", 0.0)
+
+
+@pytest.mark.parametrize("keeps_birth", [True, False])
+def test_an_old_folder_written_into_is_still_old(world, monkeypatch, keeps_birth):
+    old = str(world.temp / "old")
+    (world.temp / "old" / "written-now").write_text("x\n")
+    real = os.lstat
+
+    def lstat(path, *args, **kwargs):
+        st = real(path, *args, **kwargs)
+        if str(path) != old:
+            return st
+        held = {
+            k: getattr(st, k) for k in ("st_mode", "st_mtime", "st_ctime", "st_size")
+        }
+        # this Mac's clock calls move the birth too: it is the stat that is patched
+        return SimpleNamespace(**held, **({"st_birthtime": 1.0} if keeps_birth else {}))
+
+    monkeypatch.setattr(os, "lstat", lstat)
+    try:
+        assert "there before you began" in _ask(world, "rm -rf {temp}/old")
+        if not keeps_birth:  # everything in it is new, birth or no birth: it goes
+            assert _ask(world, "rm -rf {temp}/own") == ""
+    finally:
+        monkeypatch.undo()
+        (world.temp / "old" / "written-now").unlink()
+
+
+@pytest.mark.parametrize("how", ["-exec rm -rf {} +", "| xargs rm -rf"])
+def test_an_agents_own_folder_found_by_name_goes(world: World, how: str):
+    assert _ask(world, "find {temp} -maxdepth 1 -name 'ow*' " + how) == ""
 
 
 MERGE = "by the merge alone"

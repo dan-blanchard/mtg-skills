@@ -92,12 +92,14 @@ def _short(command: Command, letters: str) -> bool:
 
 
 def born(path: str) -> float | None:
-    """When a path was made, or ``None`` where there is nothing."""
+    """When a path was made, or ``None`` where there is nothing. A system that keeps no
+    time of birth answers 0, "not known": never the last change, which anyone who
+    writes into an old folder moves."""
     try:
         st = os.lstat(path)
     except OSError:
         return None
-    return getattr(st, "st_birthtime", st.st_mtime)
+    return getattr(st, "st_birthtime", 0.0)
 
 
 def _folder(path: str) -> bool:

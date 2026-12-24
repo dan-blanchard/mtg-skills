@@ -808,7 +808,13 @@ def _finds(command: Command) -> tuple[str, ...]:
         return words[words.index(name) + 1] if name in words[:-1] else ""
 
     name = option("-name") or ("a-file" if option("-type") == "f" else "")
-    ends = [f"/*/{name}"] if name else ["/*"] if "-mindepth" in words else ["", "/*"]
+    ends = (
+        [f"/{name}", f"/*/{name}"]
+        if name
+        else ["/*"]
+        if "-mindepth" in words
+        else ["", "/*"]
+    )
     return tuple([r + end for r in roots_of(command) for end in ends])
 
 
