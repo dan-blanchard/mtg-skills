@@ -8479,27 +8479,6 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
 
 ### Left by "misread lines: whose life" (2026-12-23)
 
-### What the thirteenth stack left (2026-12-23)
-
-
-- **What the thirteenth stack's reviews left** (2026-12-23; the seven first parts of the road, ADR-0070's amendments of that day).
-  (a) Officious Interrogation: the row that types its clause reads a plain investigate; the payoff for each target its text prices (`per_target_payoff`)
-  is no longer signalled for it, and it was right. (b) `test_every_row_is_read.py` pins the rows a reader never asks by (card, field): a second
-  empty row of the same card and field hides behind the first, and no test asks whether a row's FACT is true of the card: a review read them.
-  (c) Two mutations survive: `opened.as_read(..., SECOND_CAST)` without the second cast's own family, and `if moved_by_each and amount is None`
-  in the draws. (d) A price that is a choice ("discard a card or pay ..."): Lightning Axe's extra cost stands in no
-  number, neither the card nor the mana; Titania, Rugged Rumbler's ward reads its mana alone (HIGH: the cheaper of the two is paid).
-  (e) A line opened because one of its figures is wrong takes its right figures along (rulings G659, G660): the opened rows of this
-  stack say in `why` which figure each waits for.
-- **The pairing lists, what they still miss** (slice `fit-lists`): "mana for X" has no supply in Weirding Wood, Find the Path,
-  Resonating Lute and Great Divide Guide (a land that taps for more, or for any colour, handed out by another card). A card that
-  wants a kind is never read as its supplier too (a lifelinker that pays off life gained: Shanna, Purifying Blade), as the pairing
-  test measured it.
-
-### Three commands that still ask where the card data is (2026-12-23)
-
-- `mark-owned`, `find-commanders` and `mtga-import` declare `--bulk-data` themselves and never look for the downloaded data. `mark-owned` is the one that matters: without the path it matches no Arena nickname and says nothing (a card owned as "Wild Rose Rebellion" is not found for Counterspell). The other two require the path. All three can take `deck_cli.bulk_data_option` and `resolve_bulk_path`, `mark-owned` with a line where there is no data; deck-wizard passes the path today.
-- `combo-discover` filters by format and platform after it asked Commander Spellbook for `--limit` combos, the obscure first: it says how many the filter left out, but does not ask for more by itself.
 - Blitz is LEARNED (`another cast`); a real way in `ways.py` (its own cost, turn, body and card) is open, for evoke and impending too, which are still misread.
 - The rest of the slice's list, line by line: `impact/misread-life-ways/open.tsv` (granted mana's side, the mana of a spell that does more, an additional cost's "or", what an opponent does instead, excess damage, a Phyrexian symbol).
 ## Left by the fit number (2026-12-23)
@@ -8579,7 +8558,7 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
 - **Shown as nothing on the card**: about 48 triggers with no rate whose whole effect is "each player" (Manabarbs, Ankh
   of Mishra, Zo-Zu, Psychic Venom): `impact.best_by_ability` drops a line worth nothing.
 
-### Two commands that still ask where the card data is (2026-12-23)
+### Three commands that still ask where the card data is (2026-12-23)
 
 - `mark-owned`, `find-commanders` and `mtga-import` declare `--bulk-data` themselves and never look for the downloaded data. `mark-owned` is the one that matters: without the path it matches no Arena nickname and says nothing (a card owned as "Wild Rose Rebellion" is not found for Counterspell). The other two require the path. All three can take `deck_cli.bulk_data_option` and `resolve_bulk_path`, `mark-owned` with a line where there is no data; deck-wizard passes the path today.
 - `combo-discover` filters by format and platform after it asked Commander Spellbook for `--limit` combos, the obscure first: it says how many the filter left out, but does not ask for more by itself.
