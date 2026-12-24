@@ -1,7 +1,7 @@
 name: CI
 on: [push, pull_request]
 jobs:
-  test:
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,15 +43,30 @@ jobs:
       # ty is intentionally unpinned (uvx fetches latest): deck-forge ships a
       # Python backend API now, and new ty releases add checks worth catching.
       - run: cd mtg-utils && uvx ty check src/
-      - run: cd mtg-utils && uv run pytest ../tests/mtg-utils/ -v
-      - run: cd deck-wizard && uv sync && uv run pytest ../tests/deck-wizard/ -v
-      - run: cd cube-wizard && uv sync && uv run pytest ../tests/cube-wizard/ -v
-      - run: cd rules-lawyer && uv sync && uv run pytest ../tests/rules-lawyer/ -v
-      - run: cd deck-strat && uv sync && uv run pytest ../tests/deck-strat/ -v
-      - run: cd lgs-search && uv sync && uv run pytest ../tests/lgs-search/ -v
-      - run: cd deck-forge && uv sync && uv run pytest ../tests/deck-forge/ -v
-      - run: cd proxy-printer && uv sync && uv run pytest ../tests/proxy-printer/ -v
-      - run: cd twohg-guide && uv sync && uv run pytest ../tests/twohg-guide/ -v
+
+  # Every suite under tests/, spread over four machines by tests/ci_parts.py, which finds
+  # the files itself. Each machine's number and their count come from the matrix, so a
+  # change to the list below can't leave a part out.
+  tests:
+    name: tests ${{ matrix.part }} of ${{ strategy.job-total }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - run: python3 tests/ci_parts.py ${{ strategy.job-index }} ${{ strategy.job-total }}
+
+  # The one name that stands for lint and every part. always(): GitHub counts a skipped
+  # job as passed, and without it this one is skipped when a part fails.
+  test:
+    needs: [lint, tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.lint.result }} ${{ needs.tests.result }}" = "success success"
 
   # deck-forge commits its built SPA (D11: end-users run with no Node toolchain).
   # This guard fails if the committed dist/ is stale relative to the frontend source
