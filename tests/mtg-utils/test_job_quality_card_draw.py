@@ -264,3 +264,16 @@ def test_a_pumped_combat_draw_is_narrower_than_any_combat_draw():
     frostfang = _real("Ohran Frostfang")
     assert card_draw.narrower_engine(kutzil, frostfang)
     assert not card_draw.narrower_engine(frostfang, kutzil)
+
+
+def test_the_others_shuffling_their_hands_away_costs_you_no_second_hand():
+    """Archival Whorl: "Shuffle your hand and graveyard into your library, then draw
+    seven cards. If the gift wasn't promised, each other player also shuffles ...":
+    one hand of yours for seven cards, five mana."""
+    assert card_draw.features(_real("Archival Whorl"))["one_eff"] == pytest.approx(0.8)
+
+
+def test_a_count_of_the_drawing_players_creatures_is_your_board():
+    """Pact of the Serpent: "Target player draws X cards ..., where X is the number of
+    creatures they control of the chosen type": you aim it at yourself."""
+    assert card_draw.features(_real("Pact of the Serpent"))["board_scaling"] == 1.0

@@ -1,6 +1,8 @@
 """The ramp read (``job_quality.ramp``): how well a nonland card accelerates your
 mana, off its own trees — real cards (ADR-0056)."""
 
+import pytest
+
 from mtg_utils._analysis.job_quality import job_score, ramp
 from mtg_utils.testkit import test_card, test_signals
 
@@ -136,3 +138,30 @@ def test_a_land_sacrificed_by_the_effect_counts_as_one_paid():
     both net one land, and Cycle's enter tapped (World Shaper, 2026-11-02)."""
     assert ramp.features(_real("Cycle of Renewal"))["per_turn"] == 1.0
     assert _score("Cycle of Renewal") < _score("Harrow")
+
+
+def test_a_whole_find_put_onto_the_battlefield_is_a_land_there():
+    """Druid of the Emerald Grove: "search your library for up to two basic land
+    cards and reveal them ... 10-19: put those cards onto the battlefield tapped"."""
+    assert ramp.features(_real("Druid of the Emerald Grove"))["land"] == 1.0
+
+
+def test_a_second_search_for_no_land_puts_no_land_in_hand():
+    """Verdant Crescendo finds a basic land for the battlefield, then "a card named
+    Nissa, Nature's Artisan" for your hand: no second land (Cultivate's is)."""
+    assert ramp.features(_real("Verdant Crescendo"))["land_hand"] == 0.0
+    assert ramp.features(_real("Cultivate"))["land_hand"] == 1.0
+
+
+@pytest.mark.parametrize("name", ["Victory Chimes", "Spectral Searchlight"])
+def test_mana_for_a_player_you_choose_is_yours_to_take(name):
+    """ "A player of your choice adds {C}" and "Choose a player. That player adds one
+    mana of any color they choose": you choose yourself, so the mana is whole."""
+    assert ramp.features(_real(name))["per_turn"] == 1.0
+
+
+def test_lands_a_look_puts_onto_the_battlefield_are_extra_lands():
+    """Choco, Seeker of Paradise: "look at that many cards from the top of your
+    library. You may put one of them into your hand. Then put any number of land
+    cards from among them onto the battlefield tapped"."""
+    assert ramp.features(_real("Choco, Seeker of Paradise"))["extra_land"] == 1.0

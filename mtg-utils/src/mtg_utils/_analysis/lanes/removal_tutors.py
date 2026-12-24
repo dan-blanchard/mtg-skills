@@ -90,6 +90,7 @@ from mtg_utils._card_ir.crosswalk import (
     mod_keyword_name,
     mod_value,
     named_filter_subtypes,
+    named_object,
     negative_pt_field,
     out_of_reach,
     parked_targeting_payoffs,
@@ -930,13 +931,18 @@ def _tuck_filter(unit: AbilityUnit, node: TypedMirrorNode, *, soft: bool) -> obj
     return sub
 
 
-def _damage_answer_types(c: ConceptNode, root: object) -> frozenset[str]:
+def _damage_answer_types(c: ConceptNode, unit: AbilityUnit) -> frozenset[str]:
     """A damage effect's answer types: its target filter's permanent types, else
     ``Any`` when it can still reach a permanent (CR 120.1 — "any target", CR
     115.4; :func:`~mtg_utils._card_ir.crosswalk.effect_reaches_permanent`, or a
     recovered residue :func:`_recovered_removal` reads as a burn), else none —
-    damage that only reaches players (CR 120.3a) answers no permanent."""
-    types = _perm_answer_types(effect_filter(c.node) or damage_recipient(c.node))
+    damage that only reaches players (CR 120.3a) answers no permanent. "That
+    creature" by its place among the ability's targets is what was targeted there
+    (Moonlight Hunt)."""
+    recipient = damage_recipient(c.node)
+    if tag_of(recipient) == "ParentTargetSlot":
+        recipient = named_object(unit, c.node) or recipient
+    types = _perm_answer_types(effect_filter(c.node) or recipient)
     if types:
         return types
     if c.recovered_by:
@@ -946,7 +952,7 @@ def _damage_answer_types(c: ConceptNode, root: object) -> frozenset[str]:
         # Volcano Hellion), else any target
         named = frozenset(c.reading) & _RECOVERED_BURN_TYPES
         return named if named and ANY_TARGET not in c.reading else _ANY
-    return _ANY if effect_reaches_permanent(c.node, root) else frozenset()
+    return _ANY if effect_reaches_permanent(c.node, unit.node) else frozenset()
 
 
 _RemovalAnswers = tuple[tuple[ConceptNode, frozenset[str]], ...]
@@ -1057,7 +1063,7 @@ def _walk_removal_answers(
                         types = frozenset({bridged})
                 yield c, types
             elif c.concept == "deal_damage":
-                yield c, _damage_answer_types(c, unit.node)
+                yield c, _damage_answer_types(c, unit)
             elif c.concept == "fight" or (
                 c.concept == "pump"
                 and (
@@ -1133,7 +1139,7 @@ def _walk_removal_answers(
             if c.concept == "destroy":
                 yield c, _perm_answer_types(effect_filter(c.node))
             elif c.concept == "deal_damage":
-                yield c, _damage_answer_types(c, unit.node)
+                yield c, _damage_answer_types(c, unit)
 
 
 def _removal_answer_types(tree: ConceptTree) -> frozenset[str]:

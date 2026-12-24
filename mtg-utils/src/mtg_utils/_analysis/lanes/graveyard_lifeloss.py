@@ -310,25 +310,8 @@ def _graveyard_makers(tree: ConceptTree) -> list[Signal]:
     # graveyards-exile partition (Boneyard Parley — reanimation raw
     # material returning where it started, no RevealTop sibling) never
     # fires a self-fill it doesn't perform.
-    for unit in tree.units:
-        unit_reveals = any(c.concept == "reveal_top" for c in unit.effects)
-        for n in iter_typed_nodes(unit.node):
-            if tag_of(n) != "SeparateIntoPiles":
-                continue
-            src = tag_of(getattr(n, "pile_source", None))
-            if src != "RevealedFromLibraryTop" and not (
-                src == "ExiledThisWay" and unit_reveals
-            ):
-                continue
-            for arm_field in ("chosen_pile_effect", "unchosen_pile_effect"):
-                arm = getattr(n, arm_field, None)
-                eff = getattr(arm, "effect", None) if arm is not None else None
-                if (
-                    isinstance(eff, TypedMirrorNode)
-                    and tag_of(eff) == "ChangeZone"
-                    and change_zone_dirs(eff)[1] == "Graveyard"
-                ):
-                    fire("you", "")
+    if any(_a_pile_fills_your_graveyard(unit) for unit in tree.units):
+        fire("you", "")
     # ENCHANT-REANIMATION maker (task #np_gyfam): the "cast as a plain
     # enchantment, then become an Aura and reanimate" idiom (CR 303.4h /
     # 400.7 / 701.17a — Necromancy: no printed "Enchant creature card in a
@@ -578,6 +561,27 @@ def graveyard_return_direction(tree: ConceptTree) -> bool:
 _DIG_REST_GRAVEYARD_RE = re.compile(r"\brest into your graveyard\b", re.IGNORECASE)
 
 
+def _a_pile_fills_your_graveyard(unit: AbilityUnit) -> bool:
+    """Whether the unit parts the top of your library into piles and one of them
+    goes to your graveyard ("Put one pile into your hand and the other into your
+    graveyard" — Fact or Fiction, Fortune's Favor): a ``SeparateIntoPiles`` whose
+    source is that reveal or look, with a pile's ``ChangeZone`` to the graveyard."""
+    unit_reveals = any(c.concept == "reveal_top" for c in unit.effects)
+    for n in iter_typed_nodes(unit.node):
+        if tag_of(n) != "SeparateIntoPiles":
+            continue
+        src = tag_of(getattr(n, "pile_source", None))
+        if src != "RevealedFromLibraryTop" and not (
+            src == "ExiledThisWay" and unit_reveals
+        ):
+            continue
+        for pile in ("chosen_pile_effect", "unchosen_pile_effect"):
+            eff = getattr(getattr(n, pile, None), "effect", None)
+            if tag_of(eff) == "ChangeZone" and change_zone_dirs(eff)[1] == "Graveyard":
+                return True
+    return False
+
+
 def self_mill_fill(tree: ConceptTree) -> bool:
     """True when TREE puts cards from YOUR OWN library into YOUR OWN
     graveyard (CR 701.17a self-mill) — the task #83 'self-mill' preset
@@ -675,6 +679,9 @@ def self_mill_fill(tree: ConceptTree) -> bool:
     Search — phase leaves the field ``None`` rather than "Graveyard", though
     the Dig node itself parses correctly; see that arm's own comment for the
     exact-phrase gate + 155-card corpus sweep).
+
+    A pile of your library's top cards put into your graveyard counts too
+    (:func:`_a_pile_fills_your_graveyard`, the maker lane's own read).
     """
     for unit in tree.units:
         for c in unit.effect_concepts("mill"):
@@ -682,6 +689,8 @@ def self_mill_fill(tree: ConceptTree) -> bool:
                 continue
             if (effect_actor_scope(unit, c.node) or c.scope) in _SELF_MILL_SCOPES:
                 return True
+    if any(_a_pile_fills_your_graveyard(unit) for unit in tree.units):
+        return True
     for unit in tree.units:
         for n in iter_typed_nodes(unit.node):
             if tag_of(n) != "Dig":

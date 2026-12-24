@@ -186,6 +186,8 @@ _PLACE_PREDICATES = frozenset(
 )
 #: A filter naming an object an earlier clause produced, or none (``Any``).
 _BACK_REFS = frozenset({"ParentTarget", "TrackedSet", "TrackedSetFiltered", "Any"})
+#: The clauses that choose or target cards for a later one to act on.
+_CHOICES = frozenset({"TargetOnly", "ChooseFromZone", "ChooseObjectsIntoTrackedSet"})
 #: The trigger events that fire once per time the card itself enters or leaves:
 #: on the card's own such trigger the return happens once (Gravedigger, undying).
 _ONCE_EVENTS = frozenset({"enters", "dies", "leaves", "entersorhauntedcreaturedies"})
@@ -344,19 +346,33 @@ def _self_dests(tree: ConceptTree, u: AbilityUnit) -> list[Dest]:
     return dests
 
 
+def _of_a_choice(u: AbilityUnit, node: object) -> bool:
+    """Whether a move of "those cards" takes cards an earlier clause chose or
+    targeted, and no clause between them gathered every matching card (Living Death
+    exiles them all first)."""
+    if tag_of(getattr(node, "target", None)) not in _BACK_REFS:
+        return False
+    chosen = False
+    for c in u.effects:
+        if c.node is node:
+            break
+        tag = tag_of(c.node)
+        chosen = tag in _CHOICES or (chosen and tag != "ChangeZoneAll")
+    return chosen
+
+
 def _count(u: AbilityUnit, node: object) -> tuple[bool, bool]:
     """(mass, symmetric): a ``ChangeZoneAll`` returns every matching card, but for
     "those cards" an earlier clause chose, as many as it chose (Afterlife from the
     Loam's one of each player's graveyard, which are no mass return); every
     player gets theirs under an each-player scope (Exhume's ``player_scope``) or
-    a mass return not limited to your graveyard (Living Death), unless every card
-    enters under your control (Thrilling Encore: all of it is yours)."""
-    mass = (
-        tag_of(node) == "ChangeZoneAll"
-        and tag_of(getattr(node, "target", None)) not in _BACK_REFS
-    )
+    a group's return not limited to your graveyard (Living Death; Dawnbreak
+    Reclaimer's one card of theirs and one of yours), unless every card enters
+    under your control (Thrilling Encore: all of it is yours)."""
+    grouped = tag_of(node) == "ChangeZoneAll"
+    mass = grouped and not _of_a_choice(u, node)
     symmetric = (
-        mass
+        grouped
         and not enters_under_you(node)
         and filter_controller(effect_filter(cast("TypedMirrorNode", node))) != "You"
     )

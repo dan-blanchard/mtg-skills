@@ -237,7 +237,6 @@ def _answer_links(card: dict, trees: Sequence[ConceptTree]) -> list[list[DeathLi
             link.verb,
             link.amount,
             link.targeted,
-            link.whose,
             link.narrowed,
             link.conditional,
             link.branch,

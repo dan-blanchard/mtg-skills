@@ -126,3 +126,51 @@ def test_a_creature_light_deck_lowers_a_reanimation_spell():
     assert recursion.deck_fit(regrowth, spells) == 1.0
     assert _score("Reanimate", spells) < _score("Reanimate", bodies)
     assert _score("Reanimate", bodies) <= _score("Reanimate")
+
+
+def test_a_blink_an_ability_hands_out_is_no_recursion():
+    """Frenetic Sliver gives Slivers "you win the flip, exile this permanent and
+    return it ...": it leaves the battlefield and comes back, never a graveyard."""
+    assert job_score(_real("Frenetic Sliver"), "recursion") is None
+
+
+def test_another_card_with_a_mana_value_bound_is_broad_and_capped():
+    """Puca's Covenant returns "another target permanent card with mana value less
+    than or equal to the number of counters": "another" is said of the creature
+    that died, and narrows no card type."""
+    features = recursion.features(_real("Puca's Covenant"))
+    assert features["broad"] == 1.0
+    assert features["capped"] == 1.0
+
+
+@pytest.mark.parametrize("name", ["Thrilling Encore", "Supper for Spiders"])
+def test_every_creature_that_died_under_your_control_is_no_symmetric_return(name):
+    """ "Put onto the battlefield under your control all creature cards in all
+    graveyards that were put there from the battlefield this turn": every matching
+    card, and none of them the other players'."""
+    features = recursion.features(_real(name))
+    assert features["mass"] == 1.0
+    assert features["symmetric"] == 0.0
+
+
+def test_one_target_card_a_player_is_neither_mass_nor_symmetric():
+    """Afterlife from the Loam: "For each player, choose up to one target creature
+    card in that player's graveyard. Put those cards onto the battlefield under
+    your control": a chosen card a graveyard, all of them yours."""
+    features = recursion.features(_real("Afterlife from the Loam"))
+    assert features["battlefield"] == 1.0
+    assert features["mass"] == features["symmetric"] == 0.0
+
+
+def test_a_card_an_opponent_chooses_in_your_graveyard_is_a_broad_return():
+    """Tasigur, the Golden Fang: "return a nonland card of an opponent's choice
+    from your graveyard to your hand"."""
+    assert recursion.features(_real("Tasigur, the Golden Fang"))["broad"] == 1.0
+
+
+def test_every_exiled_creature_card_coming_back_is_a_mass_return():
+    """Living Death exiles every creature card first and then puts "all cards they
+    exiled this way" onto the battlefield; nobody chose among them."""
+    # invariant: read so before the choices of one card a player were told apart
+    features = recursion.features(_real("Living Death"))
+    assert features["mass"] == features["symmetric"] == 1.0

@@ -26,6 +26,7 @@ from pathlib import Path
 import pytest
 
 from mtg_utils import theme_presets
+from mtg_utils.testkit import test_card, test_signals
 from mtg_utils.theme_presets import (
     PRESETS,
     Preset,
@@ -606,3 +607,33 @@ class TestSeedSignalKeyIndex:
             assert theme_presets._SIGNAL_KEY_INDEX[rec["oracle_id"]] == live_keys
         finally:
             self._reset()
+
+
+def _preset_hits(name: str, *presets: str) -> set[str]:
+    test_signals(name)  # seed the concept-tree memo (CI-safe, no sidecar)
+    return {p for p in presets if matches(p, test_card(name))}
+
+
+@pytest.mark.parametrize(
+    "name", ["Solar Blaze", "Wave of Reckoning", "The Akroan War", "Moonlight Hunt"]
+)
+def test_damage_said_of_an_earlier_word_still_answers_a_creature(name):
+    """Each creature's damage "to itself" (Solar Blaze) reaches the creatures that deal
+    it, and "that creature" (Moonlight Hunt) the target the spell declared: a creature,
+    no planeswalker."""
+    kinds = ("creature-removal", "planeswalker-removal")
+    assert _preset_hits(name, *kinds) == {"creature-removal"}
+
+
+@pytest.mark.parametrize("name", ["Fact or Fiction", "Fortune's Favor"])
+def test_a_pile_of_your_library_put_into_your_graveyard_is_self_mill(name):
+    """ "Put one pile into your hand and the other into your graveyard": the cards come
+    from your library, so nothing returns from a graveyard."""
+    assert _preset_hits(name, "self-mill", "graveyard-return") == {"self-mill"}
+
+
+def test_damage_to_each_of_the_chosen_targets_is_no_sweep():
+    """Comet Storm: "Choose any target, then choose another target for each time this
+    spell was kicked. Comet Storm deals X damage to each of them"."""
+    kinds = ("board-wipe", "sweep-label", "planeswalker-removal")
+    assert _preset_hits("Comet Storm", *kinds) == {"planeswalker-removal"}

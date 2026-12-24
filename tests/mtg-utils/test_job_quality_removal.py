@@ -460,3 +460,18 @@ def test_a_card_type_word_is_breadth_and_no_condition():
     feats = removal.features(_real("Sheltered by Ghosts"))
     assert feats["unconditional"] == 1.0
     assert feats["breadth"] == 4.0
+
+
+def test_any_target_that_is_no_dragon_is_still_every_kind_of_target():
+    """Wrathful Red Dragon: "any target that isn't a Dragon" is a creature, a
+    planeswalker, a battle or a player (CR 115.4)."""
+    features = removal.features(_real("Wrathful Red Dragon"))
+    assert features["breadth"] == removal.features(_real("Lightning Bolt"))["breadth"]
+
+
+@pytest.mark.parametrize("name", ["Chandra's Incinerator", "Sadistic Shell Game"])
+def test_a_permanent_no_player_can_point_at_you_reads_as_the_opponents(name):
+    """ "Target creature or planeswalker that player controls", the opponent dealt the
+    damage (Chandra's Incinerator); "each player chooses a creature you don't control"
+    (Sadistic Shell Game)."""
+    assert removal.features(_real(name))["opp_only"] == 1.0

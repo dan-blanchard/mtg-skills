@@ -141,3 +141,9 @@ def test_a_free_cast_reads_as_the_battlefield():
     assert features["battlefield"] == 1.0
     assert features["repeat"] == 1.0
     assert features["instant"] == 1.0
+
+
+def test_one_named_cards_way_to_the_battlefield_is_not_the_searchs():
+    """Nazahn, Revered Bladesmith finds any Equipment for your hand; only "a card named
+    Hammer of Nazahn" goes onto the battlefield."""
+    assert _features("Nazahn, Revered Bladesmith")["battlefield"] == 0.0

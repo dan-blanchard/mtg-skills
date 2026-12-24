@@ -86,3 +86,13 @@ def test_a_grant_to_lands_or_artifacts_is_not_read_against_creatures():
     bears = [test_card("Grizzly Bears")] * 6
     assert protection.deck_fit(test_card("Nissa, Who Shakes the World"), bears) == 1.0
     assert protection.deck_fit(test_card("Darksteel Forge"), bears) == 1.0
+
+
+@pytest.mark.parametrize("name", ["Umbra Mystic", "Ripples of Potential"])
+def test_a_set_of_your_permanents_is_more_than_one(name):
+    """ "Auras attached to permanents you control have umbra armor" (Umbra Mystic) and
+    "any number of permanents you control that had a counter put on them this way ...
+    phase out" (Ripples of Potential): a conditioned set of yours."""
+    features = protection.features(_real(name))
+    assert features["team_narrow"] == 1.0
+    assert features["team"] == 0.0

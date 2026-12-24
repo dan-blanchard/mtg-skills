@@ -4412,7 +4412,11 @@ def _counter_damage_links(
         target = named_object(unit, node) or target
     target = _the_permanent_or_player(unit, node, target)
     by_tag = _DAMAGE_TARGET_TAGS.get(tag_of(target) or "", ())
-    reach = "all" if acts_on_a_group(node, unit) else EFFECT_ROUTES[tag][1]
+    # a mass verb over the targets chosen before it ("to each of them", Comet Storm)
+    # is no sweep, as :func:`_link` reads it
+    named = tag_of(getattr(node, "target", None)) == "ParentTarget"
+    grouped = acts_on_a_group(node, unit) and not named
+    reach = "all" if grouped else "one" if named else EFFECT_ROUTES[tag][1]
     # the ability is the one handed out where there is one (``root``)
     ability = root if root is not None else getattr(unit, "node", None)
     targeted = ability is not None and effect_targets_object(
