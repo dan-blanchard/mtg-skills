@@ -111,9 +111,10 @@ What an agent could do by habit is closed. This is open, and after each line sta
 - `git cherry-pick`, `merge` and `rebase` in a worktree run no commit check. The merge and the tests on GitHub.
 - A method note that says `measured` with a script that measured nothing. The review.
 - A card's words in Python outside the parser's folder, in a new folder, among the drawings or the generated files, in
-  a `.jsonl`. The review.
-- In our own parser: a comparison with a few whole words, `.replace`, a slice of the text, `match`, a reader of
-  `clause_grammar`. The method checker and the review.
+  a `.jsonl`; phase's typed nodes under another key than `type`. The review.
+- In our own parser: a comparison with a few whole words or a table of them, `in` on a name without a type, `.replace`,
+  a slice of the text, `match`, a card's `.name`, `operator.contains`, `re` or a reader taken from another module. The
+  method checker and the review.
 - `TREE: none` with a tree named in the text; an order that is another slice's; an `Explore` told to build. Nobody.
 - `claude -p` from the shell, with settings of its own or none; a workflow counts once, however many agents it
   starts, until they begin. Nobody.
