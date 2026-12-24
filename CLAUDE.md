@@ -113,7 +113,7 @@ uv run pytest -k "moxfield and sideboard" ../tests/mtg-utils/ -v  # filter
 
 - Requires Python 3.12+ (`requires-python = ">=3.12"` in `mtg-utils/pyproject.toml`).
 - All nine `pyproject.toml` files use `uv` as the install/runtime driver.
-- CI (`.github/workflows/ci.yml`) runs the lint, format, type and test commands above and deck-forge's frontend checks; it is the authoritative source of truth for which invocations must pass. The tests run there in four parts side by side: `tests/ci_parts.py` finds every test file under `tests/` and puts each in one part, and the job `test` is green only when lint and every part are. A command marked NEVER CI runs only on a machine with the card data.
+- CI (`.github/workflows/ci.yml`) runs the lint, format, type and test commands above and deck-forge's frontend checks; it is the authoritative source of truth for which invocations must pass. The tests run there in parts side by side: `tests/ci_parts.py` finds every test file under `tests/` and puts each in one part, and the job `test` is green only when lint and every part are. A command marked NEVER CI runs only on a machine with the card data.
 
 ## Working conventions
 

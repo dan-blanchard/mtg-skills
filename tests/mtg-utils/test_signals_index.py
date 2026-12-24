@@ -1,10 +1,10 @@
 """Unit tests for the oracle_id -> signal-idents sidecar (task #90).
 
-``TestByteEquivalenceAgainstRealSnapshot`` is the correctness bar: the
-sidecar must be a pure CACHE of ``extract_signals``'s live output,
-never a divergent second system. Every other class uses a monkeypatched
-``extract_signals`` + synthetic bulk files so the suite runs in CI
-with no real bulk / phase cache / network.
+They use a monkeypatched ``extract_signals`` + synthetic bulk files, so the suite runs in
+CI with no real bulk / phase cache / network. The correctness bar, that the sidecar is a
+pure CACHE of the live run on every real card of the committed snapshot, is in
+``test_signals_index_live.py`` (the idents) and ``test_signals_index_arms.py`` (the concept
+arms).
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import time
 import pytest
 
 import mtg_utils
-from mtg_utils import _import_closure, theme_presets
+from mtg_utils import _import_closure
 from mtg_utils._analysis import signals_index
 from mtg_utils._analysis.signals import Signal
 from mtg_utils._sidecar import exclusive_lock
@@ -43,31 +43,7 @@ def _fake_extractor(monkeypatch, fake):
     )
 
 
-@pytest.fixture(autouse=True)
-def _index_on(monkeypatch):
-    """The suite turns the index off (``tests/conftest.py``); these tests are its own."""
-    monkeypatch.delenv("MTG_SKILLS_SIGNALS_INDEX", raising=False)
-
-
-@pytest.fixture(autouse=True)
-def _restore_preset_memos():
-    """A sidecar build memoizes each card's idents in ``theme_presets`` and a seed
-    fills its concept index: put the process-wide memos back after each test, so
-    a fake extractor's answers for the synthetic oids here never leak out."""
-    memos = (
-        theme_presets._SIGNAL_KEY_INDEX,
-        theme_presets._SIGNAL_IDENT_INDEX,
-        theme_presets._SIGNAL_IDENT_INDEX_NO_MEMBERSHIP,
-        theme_presets._CONCEPT_INDEX,
-    )
-    saved = [dict(m) for m in memos]
-    seeded = set(theme_presets._SEEDED_BULK_IDENTITIES)
-    yield
-    for memo, before in zip(memos, saved, strict=True):
-        memo.clear()
-        memo.update(before)
-    theme_presets._SEEDED_BULK_IDENTITIES.clear()
-    theme_presets._SEEDED_BULK_IDENTITIES.update(seeded)
+pytestmark = pytest.mark.usefixtures("signals_index_on")
 
 
 class TestBuildSignalsIndex:
@@ -623,111 +599,6 @@ class TestRebuildLock:
             assert not entered.is_set()  # still blocked while the lock is held
         t.join(5)
         assert entered.is_set()
-
-
-@pytest.fixture(scope="module")
-def snapshot_sidecar(tmp_path_factory):
-    """Every snapshot card's record (its real trees seeded first), and a sidecar
-    built over them beside a stand-in bulk file — built once for the class
-    below."""
-    from mtg_utils import testkit
-
-    names = sorted(testkit._snapshot()["cards"])
-    assert names, "the committed card snapshot must not be empty"
-    records = []
-    for name in names:
-        testkit.test_signals(name)  # seeds the crosswalk trees memo
-        records.append(testkit.test_card(name))
-    bulk = tmp_path_factory.mktemp("snapshot-sidecar") / "AllPrintings.json"
-    bulk.write_text("{}", encoding="utf-8")
-    # Module-scoped, so it cannot take the function-scoped ``monkeypatch``: the
-    # suite's "off" (``tests/conftest.py``) is lifted by hand for the build.
-    switch = os.environ.pop("MTG_SKILLS_SIGNALS_INDEX", None)
-    try:
-        assert signals_index.load_signals_index(bulk, records=records) is not None
-    finally:
-        if switch is not None:
-            os.environ["MTG_SKILLS_SIGNALS_INDEX"] = switch
-    return names, records, bulk
-
-
-class TestByteEquivalenceAgainstRealSnapshot:
-    """The correctness bar (task #90): the sidecar is a pure cache — every
-    stored entry must equal a fresh live ``extract_signals`` run on
-    the SAME real card, and every stored concept arm the live predicate, over
-    the committed snapshot fixture (no bulk/phase/network needed in CI)."""
-
-    def test_matches_live_extraction_for_every_snapshot_card(self, snapshot_sidecar):
-        from mtg_utils import testkit
-
-        names, records, bulk = snapshot_sidecar
-        index = signals_index.load_signals_index(bulk, records=records)
-        assert index is not None
-
-        seen_oids: set[str] = set()
-        checked = 0
-        for name, rec in zip(names, records, strict=True):
-            oid = rec.get("oracle_id")
-            if not oid or oid in seen_oids:
-                continue
-            seen_oids.add(oid)
-            live = {
-                f"{s.key}|{s.scope}|{s.subject}" for s in testkit.test_signals(name)
-            }
-            assert set(index.get(oid, ())) == live, name
-            checked += 1
-        assert checked > 0
-
-    def test_the_floor_free_idents_match_live_extraction(self, snapshot_sidecar):
-        """Every stored floor-free ident set equals a live
-        ``extract_signals(..., include_membership=False)`` on the same real card,
-        and the one-pass pair equals both live configurations; on some snapshot
-        card the floor adds idents, so the two sets are not the same map."""
-        from mtg_utils._analysis.signals import extract_signal_pair, extract_signals
-
-        def idents(sigs):
-            return [f"{s.key}|{s.scope}|{s.subject}" for s in sigs]
-
-        names, records, bulk = snapshot_sidecar
-        served = signals_index.load_signals_sidecar(bulk, records=records)
-        assert served is not None
-        seen_oids: set[str] = set()
-        differ = 0
-        for name, rec in zip(names, records, strict=True):
-            oid = rec.get("oracle_id")
-            if not oid or oid in seen_oids:
-                continue
-            seen_oids.add(oid)
-            live_bare = idents(extract_signals(rec, include_membership=False))
-            assert served.no_membership[oid] == tuple(sorted(live_bare)), name
-            pair = extract_signal_pair(rec)
-            assert idents(pair.with_membership) == idents(extract_signals(rec)), name
-            assert idents(pair.without_membership) == live_bare, name
-            differ += served.no_membership[oid] != served.index[oid]
-        assert differ > 0
-
-    def test_served_concept_arms_match_the_live_predicates(self, snapshot_sidecar):
-        """Every registry concept arm, served from the sidecar and seeded the way
-        production seeds it, answers exactly what the live predicate does — on
-        every snapshot card."""
-        names, records, bulk = snapshot_sidecar
-        assert theme_presets.seed_signal_key_index(bulk) is True
-
-        concept_presets = [p for p in theme_presets.PRESETS.values() if p.concept]
-        assert concept_presets
-        held: dict[str, int] = {}
-        for name, rec in zip(names, records, strict=True):
-            oid = rec.get("oracle_id")
-            if not oid:
-                continue
-            assert oid in theme_presets._CONCEPT_INDEX, name
-            for preset in concept_presets:
-                live = bool(preset.concept and preset.concept(rec))
-                served = theme_presets._concept_holds(preset, rec)
-                assert served == live, (preset.name, name)
-                held[preset.name] = held.get(preset.name, 0) + live
-        # Not vacuous: every arm holds for some snapshot card (its should_match).
-        assert all(held.get(p.name) for p in concept_presets), held
 
 
 def test_build_reports_progress_every_batch_and_at_the_end(monkeypatch):

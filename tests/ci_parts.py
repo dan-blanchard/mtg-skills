@@ -19,8 +19,9 @@ ROOT = Path(__file__).resolve().parent.parent
 #: every other file counts as ``REST``, a binary fraction: with 0.35 the sums are rounded,
 #: and two versions of Python can then split the files differently
 SLOW = {
-    "mtg-utils/test_signals_index.py": 219,
+    "mtg-utils/test_signals_index_live.py": 118,
     "mtg-utils/test_crosswalk.py": 112,
+    "mtg-utils/test_signals_index_arms.py": 93,
     "mtg-utils/test_boost_lines.py": 67,
     "deck-forge/test_roles.py": 54,
     "deck-forge/test_signal_keys_real_cards.py": 34,

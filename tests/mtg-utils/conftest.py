@@ -734,3 +734,56 @@ def make_arena_card_db(path: Path, printings: list[tuple]) -> Path:
     con.commit()
     con.close()
     return path
+
+
+@pytest.fixture
+def signals_index_on(monkeypatch):
+    """The suite turns the signals index off (``tests/conftest.py``); its own tests turn it
+    on, and put ``theme_presets``' process-wide memos back after each: a sidecar build
+    memoizes each card's idents there and a seed fills the concept index, so a fake
+    extractor's answers for synthetic oids would leak out."""
+    from mtg_utils import theme_presets
+
+    monkeypatch.delenv("MTG_SKILLS_SIGNALS_INDEX", raising=False)
+    memos = (
+        theme_presets._SIGNAL_KEY_INDEX,
+        theme_presets._SIGNAL_IDENT_INDEX,
+        theme_presets._SIGNAL_IDENT_INDEX_NO_MEMBERSHIP,
+        theme_presets._CONCEPT_INDEX,
+    )
+    saved = [dict(m) for m in memos]
+    seeded = set(theme_presets._SEEDED_BULK_IDENTITIES)
+    yield
+    for memo, before in zip(memos, saved, strict=True):
+        memo.clear()
+        memo.update(before)
+    theme_presets._SEEDED_BULK_IDENTITIES.clear()
+    theme_presets._SEEDED_BULK_IDENTITIES.update(seeded)
+
+
+@pytest.fixture(scope="module")
+def snapshot_sidecar(tmp_path_factory):
+    """Every snapshot card's record (its real trees seeded), the stand-in bulk file a
+    sidecar built over them lies beside, and by oracle id the ``SignalPair`` that build
+    read each card's idents from."""
+    from mtg_utils import testkit
+    from mtg_utils._analysis import signals, signals_index
+
+    records = [testkit.test_card(name) for name in sorted(testkit._snapshot()["cards"])]
+    assert records, "the committed card snapshot must not be empty"
+    bulk = tmp_path_factory.mktemp("snapshot-sidecar") / "AllPrintings.json"
+    bulk.write_text("{}", encoding="utf-8")
+    pairs = {}
+    extract_signal_pair = signals.extract_signal_pair
+
+    def kept(record):
+        pair = pairs[record["oracle_id"]] = extract_signal_pair(record)
+        return pair
+
+    # Module-scoped, so it cannot take ``signals_index_on``: the suite's "off" is lifted
+    # here for the build alone.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.delenv("MTG_SKILLS_SIGNALS_INDEX", raising=False)
+        patch.setattr(signals, "extract_signal_pair", kept)
+        assert signals_index.load_signals_index(bulk, records=records) is not None
+    return records, bulk, pairs
