@@ -281,7 +281,8 @@ def test_fix_4_a_parked_otherwise_after_a_flip_is_its_other_side():
     deals 1 damage to it." (Plasma Caster): the exile the won flip, the damage the lost
     one, neither under a condition; the record misses no outcome."""
     (dep,) = [d for d in legacy.DEATH if d.flag == "L5b"]
-    assert dep.cards == 1
+    # Crooked Scales, and Goblin Archaeologist since phase v0.148.0 types its flip
+    assert dep.cards == 2
     links = card_leave_links(test_card("Plasma Caster"))
     assert sorted((k.route, k.conditional, *_arms([k])) for k in links) == [
         ("damage", False, ("flip", "lose_effect")),
