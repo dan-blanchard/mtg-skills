@@ -453,6 +453,7 @@ def test_github_is_read_freely(world: World, command: str):
         ("pgrep -f x | while read p; do kill $p; done", "not stopped by its name"),
         ("rm -rf {temp}/copied/../old", "there before you began"),
         ("ls -d {temp}/old | while read x; do rm -rf $x; done", "there before you"),
+        ("ls {temp} | while read x; do rm -r {temp}/$x; done", "there before you"),
         (
             "find {temp}/ol* -maxdepth 0 | while read x; do find $x -delete; done",
             "there before you began",

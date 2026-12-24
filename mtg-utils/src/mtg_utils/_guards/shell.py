@@ -860,6 +860,13 @@ def _after(command: Command, name: str) -> int | None:
 _UNKNOWN = ("$(xargs)",)
 
 
+def _inside(folder: str | None, name: str) -> list[str]:
+    try:
+        return sorted(os.listdir(folder)) if folder else [name]
+    except OSError:  # a file, a glob, or nothing yet
+        return [name]
+
+
 def _from_stdin(command: Command) -> tuple[str, ...]:
     """What ``xargs`` or ``read`` is handed, where the command before it says."""
     fed = command.fed
@@ -867,6 +874,9 @@ def _from_stdin(command: Command) -> tuple[str, ...]:
         return _finds(fed)[:MOST]
     if fed is not None and fed.name in ("ls", "echo", "printf"):
         got = [a for alt in fed.alts[1:] for a in alt if not a.startswith("-")]
+        flags = "".join(a for alt in fed.alts[1:] for a in alt if a.startswith("-"))
+        if fed.name == "ls" and "d" not in flags:  # it says the names inside
+            got = [one for a in got or ["."] for one in _inside(fed.path(a), a)]
         if got:
             return tuple(got[:MOST])
     return _UNKNOWN
