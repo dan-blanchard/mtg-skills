@@ -2535,14 +2535,9 @@ def _link(
         whose = "theirs"
     if whose == "either" and _met_by_yours(unit, node, target):
         whose = "theirs"
-    if (
-        whose == "either"
-        and unit is not None
-        and filter_controller(target, unit) == "TriggeringPlayer"
-        and triggering_player_side(unit) == "opponents"
+    if whose == "either" and (
+        _the_watched_opponents(unit, target) or _none_of_yours(target)
     ):
-        # "deals noncombat damage to an opponent, ... target creature that player
-        # controls" (Fear of Burning Alive): the opponent the trigger watched
         whose = "theirs"
     if whose == "either" and _your_creatures_by_what_they_did(unit, node, target):
         whose = "yours"
@@ -4352,6 +4347,42 @@ def _it_side(unit: AbilityUnit | None, node: TypedMirrorNode, target: object) ->
     return ""
 
 
+def _the_watched_opponents(unit: AbilityUnit | None, target: object) -> bool:
+    """Whether a filter names what the opponent a trigger watched controls: "deals
+    noncombat damage to an opponent, ... target creature that player controls"
+    (Fear of Burning Alive)."""
+    return (
+        unit is not None
+        and filter_controller(target, unit) == "TriggeringPlayer"
+        and triggering_player_side(unit) == "opponents"
+    )
+
+
+def _none_of_yours(target: object) -> bool:
+    """Whether a filter leaves out every permanent you control: "each player
+    chooses a creature you don't control" (Sadistic Shell Game: an ``And`` of the
+    creature and a ``Not`` of a permanent of yours)."""
+    if tag_of(target) != "And":
+        return False
+    return any(
+        tag_of(arm) == "Not"
+        and filter_controller(left_out := getattr(arm, "filter", None)) == "You"
+        and filter_core_types(left_out) == ("Permanent",)
+        and not filter_predicates(left_out)
+        for arm in list_field(target, "filters")
+    )
+
+
+def _names_type(arm: object, kind: str) -> bool:
+    """Whether a filter's arm names a card type, alone or as one of several ("any
+    target that isn't a Dragon", Wrathful Red Dragon: ``AnyOf`` creature,
+    planeswalker and battle; CR 115.4)."""
+    return kind in filter_core_types(arm) or any(
+        getattr(word, "key", None) == "AnyOf" and kind in list_field(word, "inner")
+        for word in list_field(arm, "type_filters")
+    )
+
+
 def _counter_damage_links(
     tree: ConceptTree,
     node: TypedMirrorNode,
@@ -4388,13 +4419,15 @@ def _counter_damage_links(
         ability, node, unit, named_object(unit, node) if unit is not None else target
     )
     for kind, route in DAMAGE_ROUTES.items():
-        arms = [arm for arm in or_arms(target) if kind in filter_core_types(arm)]
+        arms = [arm for arm in or_arms(target) if _names_type(arm, kind)]
         if not arms and kind not in by_tag:
             continue
         yield _death_link(
             tree,
             route,
-            whose=_side(filter_controller(arms[0], unit), "either")
+            whose="theirs"
+            if arms and _the_watched_opponents(unit, arms[0])
+            else _side(filter_controller(arms[0], unit), "either")
             if arms
             else _DAMAGE_TARGET_SIDES.get(tag_of(target) or "", "either"),
             reach=reach,

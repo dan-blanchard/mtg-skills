@@ -130,6 +130,7 @@ from mtg_utils._card_ir.crosswalk import (
     chosen_graveyard_recursion,
     controller_paid_cost_leaves,
     effect_filter,
+    enters_under_you,
     filter_controller,
     filter_core_types,
     filter_predicates,
@@ -178,7 +179,11 @@ _PERMANENT_TYPES = frozenset(
 #: Filter predicates that cap a returned card's size, not its kind.
 _CAP_PREDICATES = frozenset({"Cmc", "PtComparison"})
 #: Filter predicates that say where the card is or whose it is.
-_PLACE_PREDICATES = frozenset({"InZone", "Owned", "Another", "Other", "NonToken"})
+#: ``OtherThanTriggerObject`` is "another", said of the card that triggered it
+#: (Puca's Covenant's "another target permanent card").
+_PLACE_PREDICATES = frozenset(
+    {"InZone", "Owned", "Another", "Other", "OtherThanTriggerObject", "NonToken"}
+)
 #: A filter naming an object an earlier clause produced, or none (``Any``).
 _BACK_REFS = frozenset({"ParentTarget", "TrackedSet", "TrackedSetFiltered", "Any"})
 #: The trigger events that fire once per time the card itself enters or leaves:
@@ -340,12 +345,19 @@ def _self_dests(tree: ConceptTree, u: AbilityUnit) -> list[Dest]:
 
 
 def _count(u: AbilityUnit, node: object) -> tuple[bool, bool]:
-    """(mass, symmetric): a ``ChangeZoneAll`` returns every matching card; every
+    """(mass, symmetric): a ``ChangeZoneAll`` returns every matching card, but for
+    "those cards" an earlier clause chose, as many as it chose (Afterlife from the
+    Loam's one of each player's graveyard, which are no mass return); every
     player gets theirs under an each-player scope (Exhume's ``player_scope``) or
-    a mass return not limited to your graveyard (Living Death)."""
-    mass = tag_of(node) == "ChangeZoneAll"
+    a mass return not limited to your graveyard (Living Death), unless every card
+    enters under your control (Thrilling Encore: all of it is yours)."""
+    mass = (
+        tag_of(node) == "ChangeZoneAll"
+        and tag_of(getattr(node, "target", None)) not in _BACK_REFS
+    )
     symmetric = (
         mass
+        and not enters_under_you(node)
         and filter_controller(effect_filter(cast("TypedMirrorNode", node))) != "You"
     )
     for n in u.iter_typed():

@@ -937,15 +937,18 @@ def _holder_return_route(
 ) -> SelfReturnRoute | None:
     """The route by which a granted ability or trigger ``body`` returns the card
     for another use (:func:`_self_return_route`), the card named by one of the
-    target tags in ``holder``; it works from the zones the body names."""
+    target tags in ``holder``; it works from the zones the body names. A body
+    that exiles the card itself and puts it back is a blink, no return (Frenetic
+    Sliver), as an ability of the card's own is (:func:`_unit_return_routes`)."""
     zones = ability_zones(body)
+    blinks = any(_exiles_self(n) for n in iter_typed_nodes(body))
     return next(
         (
             route
             for n in iter_typed_nodes(body)
             if (
                 route := _self_return_route(
-                    unit, n, self_targets=holder, blinks=False, zones=zones
+                    unit, n, self_targets=holder, blinks=blinks, zones=zones
                 )
             )
         ),

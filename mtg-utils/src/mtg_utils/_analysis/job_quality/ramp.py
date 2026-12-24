@@ -56,12 +56,15 @@ from mtg_utils._card_ir.crosswalk.reads import (
     has_fixed_count,
     is_self_enters_trigger,
     iter_search_landings,
+    land_search_colors,
     mana_replacement_multiplier,
     mana_restrictions,
     mana_spell_type_restriction,
     produced_amount,
+    puts_searched_card,
     trigger_phase,
     trigger_scope,
+    typed_player_recipient,
     unit_own_mana,
     watches_itself,
 )
@@ -309,6 +312,43 @@ def _treasure(r: _Read, unit: AbilityUnit, *, sc: bool) -> None:
             r.cond = True
 
 
+def _found_land_to_hand(unit: AbilityUnit) -> bool:
+    """Whether a land ``unit`` searched for goes to your hand (Cultivate's second).
+    Where the unit also searches for a card that is no land, only the land's own
+    search counts: Verdant Crescendo's land enters the battlefield and the card
+    for your hand is a Nissa."""
+    searches = [c.node for c in unit.effects if tag_of(c.node) == "SearchLibrary"]
+    if all(
+        land_search_colors(getattr(n, "filter", None)) is not None for n in searches
+    ):
+        return any(d == "Hand" for d, _t in iter_search_landings(unit))
+    land = False
+    for c in unit.effects:
+        if tag_of(c.node) == "SearchLibrary":
+            land = land_search_colors(getattr(c.node, "filter", None)) is not None
+        elif (
+            land
+            and puts_searched_card(c.node)
+            and getattr(c.node, "destination", None) == "Hand"
+        ):
+            return True
+    return False
+
+
+def _yours_to_take(trees: Sequence[ConceptTree]) -> bool:
+    """Whether every mana the card adds goes to a player you choose as it is made
+    ("Choose a player. That player adds ..." — Spectral Searchlight, Victory
+    Chimes): yours whenever you want it, not shared as Magus of the Vineyard's."""
+    made = [
+        c.node
+        for tree in trees
+        for unit in tree.units
+        for c in unit.effects
+        if tag_of(c.node) == "Mana"
+    ]
+    return bool(made) and all(typed_player_recipient(n) == "ChosenPlayer" for n in made)
+
+
 def _lands(r: _Read, tree: ConceptTree, unit: AbilityUnit, *, sc: bool) -> None:
     """YOUR land searches: onto the battlefield is a land for good; into the hand
     is a card (Cultivate's second land). Then extra land drops: every turn still
@@ -339,7 +379,7 @@ def _lands(r: _Read, tree: ConceptTree, unit: AbilityUnit, *, sc: bool) -> None:
             r.land_untapped |= not s.enters_tapped
             if unit.origin == "ability" and unit.kind == "Activated":
                 r.land_act_cost = _cost_shape(unit.node)[0]
-            r.land_hand |= any(d == "Hand" for d, _t in iter_search_landings(unit))
+            r.land_hand |= _found_land_to_hand(unit)
     if (
         additional_land_play(one)
         or has_structural_extra_land_drop(one)
@@ -524,18 +564,15 @@ def features(card: dict) -> dict[str, float] | None:
     keys = signal_keys_for(card)
     if "mana_amplifier" in keys:
         turn = max(turn, 2.0)  # a doubler: at least two more a turn
-    gates = [
-        g
-        for tree in signal_trees_for(card, bulk=card)
-        for g in mana_ability_gates(tree)
-    ]
+    trees = signal_trees_for(card, bulk=card)
+    gates = [g for tree in trees for g in mana_ability_gates(tree)]
     # Halved: only when a condition holds (Mox Opal, CR 602.5: a prohibited
     # activation can't begin), only on some spells (CR 106.6), or shared with
     # every player (Magus of the Vineyard, a Treasure each opponent gets too).
     if (
         (gates and all(gates))
         or (r.restricted and all(r.restricted))
-        or "group_mana" in keys
+        or ("group_mana" in keys and not _yours_to_take(trees))
         or r.gives
     ):
         turn *= 0.5

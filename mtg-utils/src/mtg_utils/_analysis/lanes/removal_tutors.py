@@ -63,6 +63,7 @@ from mtg_utils._card_ir.crosswalk import (
     color_keyed_sites,
     controller_paid_cost_leaves,
     counter_kind,
+    damage_recipient,
     effect_filter,
     effect_player_reach,
     effect_reaches_permanent,
@@ -935,7 +936,7 @@ def _damage_answer_types(c: ConceptNode, root: object) -> frozenset[str]:
     115.4; :func:`~mtg_utils._card_ir.crosswalk.effect_reaches_permanent`, or a
     recovered residue :func:`_recovered_removal` reads as a burn), else none —
     damage that only reaches players (CR 120.3a) answers no permanent."""
-    types = _perm_answer_types(effect_filter(c.node))
+    types = _perm_answer_types(effect_filter(c.node) or damage_recipient(c.node))
     if types:
         return types
     if c.recovered_by:

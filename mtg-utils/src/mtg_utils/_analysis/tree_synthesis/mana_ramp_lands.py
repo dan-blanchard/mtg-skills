@@ -834,7 +834,10 @@ def has_structural_extra_land_drop(tree: ConceptTree) -> bool:
       controller you (Burgeoning's "put a land card from your hand onto
       the battlefield");
     * a ``Dig`` whose destination is Battlefield with a Land filter
-      (Elvish Rejuvenator's look-at-top-five put).
+      (Elvish Rejuvenator's look-at-top-five put), its own or its
+      ``second_keep``'s (Choco, Seeker of Paradise: one of the cards to your
+      hand, "then put any number of land cards from among them onto the
+      battlefield").
     """
     for unit in tree.units:
         for c in unit.effect_concepts("change_zone"):
@@ -849,10 +852,11 @@ def has_structural_extra_land_drop(tree: ConceptTree) -> bool:
             ):
                 return True
         for c in unit.effect_concepts("dig"):
-            if getattr(c.node, "destination", None) == "Battlefield" and (
-                "Land" in filter_core_types(getattr(c.node, "filter", None))
-            ):
-                return True
+            for kept in (c.node, getattr(c.node, "second_keep", None)):
+                if getattr(kept, "destination", None) == "Battlefield" and (
+                    "Land" in filter_core_types(getattr(kept, "filter", None))
+                ):
+                    return True
     return False
 
 

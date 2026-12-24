@@ -134,6 +134,7 @@ from mtg_utils._card_ir.crosswalk import (
     affected_tag,
     change_zone_dirs,
     count_operand_qty,
+    damage_recipient,
     effect_filter,
     effect_owner_player_scope,
     filter_admits,
@@ -391,6 +392,7 @@ _AMOUNT_FIELDS = {
     "PutCounterAll": "count",
     "DamageAll": "amount",
     "DealDamage": "amount",
+    "EachSourceDealsDamage": "amount",
     "PumpAll": "toughness",
     "Pump": "toughness",
 }
@@ -545,6 +547,7 @@ def _mode(c: ConceptNode) -> str:
         "Destroy": "destroy",
         "DamageAll": "damage",
         "DealDamage": "damage",
+        "EachSourceDealsDamage": "damage",
         "PumpAll": "shrink",
         "Pump": "shrink",
         "PutCounterAll": "shrink",
@@ -751,6 +754,46 @@ def _dropped_choice(u: AbilityUnit, filt: object) -> str | None:
     return "spares" if scope == "All" else "narrow"
 
 
+def _die_arms(u: AbilityUnit) -> tuple[set[int], set[int]]:
+    """The ids of the nodes under the likeliest result of a die roll ("10—19":
+    ten faces of twenty), and of those under its other results. A card is read by
+    what its roll does most, never by the 20 that comes once in twenty
+    (Thunderwave)."""
+    likely: set[int] = set()
+    rare: set[int] = set()
+    for n in iter_typed_nodes(u.node):
+        results = getattr(n, "results", None)
+        if tag_of(n) != "RollDie" or not isinstance(results, list) or not results:
+            continue
+        sides = getattr(n, "sides", 0)
+        spans = [
+            min(getattr(r, "max", 0), sides) - max(getattr(r, "min", 0), 1) + 1
+            for r in results
+        ]
+        best = spans.index(max(spans))
+        for i, r in enumerate(results):
+            (likely if i == best else rare).update(id(m) for m in iter_typed_nodes(r))
+    return likely, rare
+
+
+def _gates_the_sweep(u: AbilityUnit) -> bool:
+    """Whether a residue phase left unparsed may be a term of the unit's sweep: one
+    that stands under a condition of its own ("If X is 6 or more, return a
+    creature card ..." — Zero Point Ballad) is another instruction's."""
+    apart: set[int] = set()
+    for n in iter_typed_nodes(u.node):
+        if (
+            n is not u.node
+            and tag_of(getattr(n, "condition", None))
+            and tag_of(getattr(n, "effect", None)) == "Unimplemented"
+        ):
+            apart.add(id(getattr(n, "effect", None)))
+    return any(
+        tag_of(n) == "Unimplemented" and id(n) not in apart
+        for n in iter_typed_nodes(u.node)
+    )
+
+
 def _walk_effects(tree: ConceptTree) -> dict[int, bool]:
     """The sweep effects the hand-written walk finds (``mass_removal_effects``,
     ``mass_bounce_effects``, ``mass_shrink_effects``), by node id: the path of
@@ -845,12 +888,16 @@ def _swept_filter(c: ConceptNode, u: AbilityUnit) -> tuple[object, set[str]]:
     """A sweep effect's filter, and the permanent types it names. A sacrifice
     of "it" an ability repeats over each object of a population ("For each
     creature, its controller sacrifices it" — Killing Wave) sweeps that
-    population (``reads.looped_population``, the links' read)."""
+    population (``reads.looped_population``, the links' read), and "each creature
+    deals damage to itself" (Solar Blaze) the creatures that deal it
+    (``reads.damage_recipient``)."""
     tag = tag_of(c.node)
     if tag == "ChooseAndSacrificeRest":
         filt = getattr(c.node, "sacrifice_filter", None)
     elif tag == "Sacrifice" and (looped := looped_population(u, c.node)) is not None:
         filt = looped
+    elif tag == "EachSourceDealsDamage":
+        filt = damage_recipient(c.node)
     else:
         filt = effect_filter(c.node)
     if c.recovered_by:
@@ -864,14 +911,17 @@ def _swept_filter(c: ConceptNode, u: AbilityUnit) -> tuple[object, set[str]]:
 
 def _swept_controller(c: ConceptNode, u: AbilityUnit, filt: object) -> str | None:
     """Whose permanents a sweep effect takes: its filter's controller
-    (``Opponent`` / ``TargetPlayer`` / ``None``, every player's). A player
+    (``Opponent`` / ``TargetPlayer`` / ``None``, every player's); "each creature
+    that player or that planeswalker's controller controls" (Flame Wave: the
+    controller of the one target) is a target player's. A player
     sacrifices only what they control (CR 701.21a), so a ``Sacrifice`` takes
     the permanents of whoever it makes sacrifice (``sacrifice_actor_scope``):
     each player's (All Is Dust, Living Death, Killing Wave: symmetric, the
     caster's included), or only the opponents'."""
     if tag_of(c.node) == "Sacrifice":
         return "Opponent" if sacrifice_actor_scope(u, c.node) == "opponents" else None
-    return filter_controller(filt, u)
+    whose = filter_controller(filt, u)
+    return "TargetPlayer" if whose == "ParentTargetController" else whose
 
 
 def _tree_sweeps(
@@ -898,7 +948,9 @@ def _tree_sweeps(
         x_cards = _x_in_cards(u)
         drawback = _keeps_lands_tapped(u)
         leaves = {tag_of(n) for n in iter_cost_leaves(getattr(u.node, "cost", None))}
-        unparsed = any(tag_of(n) == "Unimplemented" for n in iter_typed_nodes(u.node))
+        unparsed = _gates_the_sweep(u)
+        likely, rare = _die_arms(u)
+        rolled = any(id(c.node) in sweeps and id(c.node) in likely for c in u.effects)
         # Tokens another player creates in the sweep's own unit, a directed
         # recipient (``crosswalk._DIRECTED_PLAYER_TAGS``): March of Souls' "its
         # controller creates" a Spirit for each creature destroyed. Whoever creates
@@ -925,7 +977,7 @@ def _tree_sweeps(
         )
         for c in u.effects:
             ov = sweeps.get(id(c.node))
-            if ov is None:
+            if ov is None or (rolled and id(c.node) in rare):
                 continue
             tag = tag_of(c.node)
             filt, cores = _swept_filter(c, u)
@@ -978,6 +1030,7 @@ def _tree_sweeps(
                     mag=mag,
                     kind=_unit_kind(u, walker=walker),
                     gated=id(c.node) in gated
+                    or id(c.node) in rare
                     or tag_of(cond) is not None
                     or unparsed
                     # "… sacrifices it unless they pay X life" (Killing Wave):

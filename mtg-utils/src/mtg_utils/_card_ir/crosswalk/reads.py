@@ -1457,7 +1457,9 @@ DAMAGE_EFFECT_TAGS: frozenset[str] = frozenset(
 def damage_recipient(node: object) -> object:
     """The recipient node of a damage effect — ``target`` for the
     ``DealDamage`` / ``DamageAll`` shapes, the ``Shared``-unwrapped
-    ``recipient`` of an ``EachSourceDealsDamage`` — or ``None``."""
+    ``recipient`` of an ``EachSourceDealsDamage``, whose ``sources`` are the
+    recipients where each deals it to ``Itself`` ("Each creature deals damage to
+    itself equal to its power" — Solar Blaze) — or ``None``."""
     if tag_of(node) == "EachSourceDealsDamage":
         rec = getattr(node, "recipient", MISSING)
         if not _present(rec):
@@ -1465,6 +1467,8 @@ def damage_recipient(node: object) -> object:
         if tag_of(rec) == "Shared":
             data = getattr(rec, "data", MISSING)
             return data if _present(data) else None
+        if tag_of(rec) == "Itself":
+            return getattr(node, "sources", None)
         return rec
     tgt = getattr(node, "target", MISSING)
     return tgt if _present(tgt) else None
@@ -1655,7 +1659,9 @@ def _damage_target_reaches(
             _damage_target_reaches(f, root, recipient)
             for f in (getattr(tgt, "filters", None) or ())
         )
-    if tt in PLAYER_BACK_REFERENCES:
+    if tt in PLAYER_BACK_REFERENCES or tt == "ParentTargetSlot":
+        # (the slot names the n-th target the ability declared: Moonlight Hunt's
+        # "that creature")
         # Deliberately excluded from the generic ``_scope_from_player_node``
         # fallback: that helper maps bare ``ParentTarget`` to scope "any"
         # for OTHER lanes' purposes (a chosen/targeted-object read), which
@@ -3399,22 +3405,32 @@ def chosen_graveyard_recursion(unit: AbilityUnit, node: object) -> RecursionHit 
     phase puts the choice on a ``TargetOnly`` ("choose target creature card in
     your graveyard" — Meren of Clan Nel Toth's end-step trigger, Victimize) and
     binds the ``ChangeZone`` that returns it, origin unset, to that choice
-    (``ParentTarget`` / ``TrackedSet``). The hit's filter is the chosen card's;
-    the gates are :func:`graveyard_recursion`'s (not an opponent's card, onto
-    the battlefield under your control)."""
+    (``ParentTarget`` / ``TrackedSet``); or on a ``ChooseFromZone`` out of your
+    graveyard, whoever picks ("return a nonland card of an opponent's choice from
+    your graveyard to your hand" — Tasigur, the Golden Fang), whose ``ChangeZone``
+    names the card picked as its bare ``Any``. The hit's filter is the chosen
+    card's; the gates are :func:`graveyard_recursion`'s (not an opponent's card,
+    onto the battlefield under your control)."""
     if tag_of(node) not in ("ChangeZone", "ChangeZoneAll"):
         return None
     origin, dest = change_zone_dirs(cast("TypedMirrorNode", node))
     if origin is not None or dest not in GRAVEYARD_RECURSION_ZONES:
         return None
-    if tag_of(getattr(node, "target", None)) not in _CHOSEN_CARD_REFS:
+    ref = tag_of(getattr(node, "target", None))
+    if ref not in _CHOSEN_CARD_REFS and ref != "Any":
         return None
     if dest == "Battlefield" and not puts_under_your_control(node):
         return None
     for other in unit.iter_typed():
-        if tag_of(other) != "TargetOnly":
+        tag = tag_of(other)
+        if tag == "ChooseFromZone" and getattr(other, "zone_owner", None) == (
+            "Controller"
+        ):
+            filt = getattr(other, "filter", None)
+        elif tag == "TargetOnly" and ref != "Any":
+            filt = getattr(other, "target", None)
+        else:
             continue
-        filt = getattr(other, "target", None)
         if (
             tag_of(filt) in OBJECT_FILTER_TAGS
             and "Graveyard" in filter_inzone_zones(filt)
@@ -10219,7 +10235,7 @@ def iter_search_landings(unit: AbilityUnit) -> Iterator[tuple[str, bool]]:
                 rest = getattr(split, "rest_destination", None)
                 if isinstance(rest, str):
                     yield rest, False
-        elif t == "ChangeZone" and puts_searched_card(n):
+        elif puts_searched_card(n):
             d = getattr(n, "destination", None)
             if isinstance(d, str):
                 yield d, getattr(n, "enter_tapped", None) is True
@@ -10231,7 +10247,14 @@ def puts_searched_card(node: object) -> bool:
     continuation) or absent with an ``Any`` / ``ParentTarget`` target (the
     conditional-continuation shape phase emits for "put it onto the
     battlefield tapped if it's a land card" -- an origin-less ChangeZone
-    chained onto the search's own result)."""
+    chained onto the search's own result), or a ``ChangeZoneAll`` that puts
+    every card found ("Put those cards into your hand" -- Druid of the Emerald
+    Grove's ``TrackedSet`` out of the ``Library``)."""
+    if tag_of(node) == "ChangeZoneAll":
+        return (
+            getattr(node, "origin", None) == "Library"
+            and tag_of(getattr(node, "target", None)) == "TrackedSet"
+        )
     if tag_of(node) != "ChangeZone":
         return False
     origin = getattr(node, "origin", MISSING)
