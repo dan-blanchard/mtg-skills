@@ -8533,14 +8533,19 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
 
 ## Left by the move to phase v0.148.0 (2026-12-23)
 
+- **What the words guard does not hold** (`test_no_words_said_otherwise.py`): a table of other words with no typed node in it,
+  one under another tag key or in a folder of `data/`, a python table of one card's structure or words, one card's sentence
+  as a pattern outside the pinned section of `clause_grammar`. The core of our parser brings a stronger one.
+- **One dead arm left** (`deaths._dealt_by_one_named`'s `Referent`: `shape_compat` writes it back to `Target` first; no node
+  of the pool holds it).
 - **The numbers must learn what phase now writes right** (no parser rule needed): a card of your hand exiled as a card given up
   (Chrome Mox, Ugin's Labyrinth); a card plotted by an effect (Jace Reawakened, Kellan Joins Up); a choice among cards of
   three zones or by an opponent (Crabomination, Tasigur, the Golden Fang); a look's second keep (`Dig.second_keep`: Choco,
-  Seeker of Paradise, Wakanda Forever!); a base size set to X or to another's (Katara, Water Tribe's Hope, Minsc, Beloved
+  Seeker of Paradise, Wakanda Forever!; their lines are open by that shape until a link reads it); a base size set to X or to another's (Katara, Water Tribe's Hope, Minsc, Beloved
   Ranger, Galion, Elvenking's Butler, Sita Varma, Masked Racer, Evolved Sleeper); a creature until end of turn sized by a count
   (Iron Man Armor); tokens a target player makes (Dark Salvation); a solved Case on another family's line (Case of the Filched
-  Falcon); a gift's delivery on a permanent (Scrapshooter, Kitnap); the cards a look or a pile leaves in your graveyard (Atris,
-  Oracle of Half-Truths, Sauron's Ransom); a replaced mill (The Water Crystal, Bruvac); a card from outside the game (North
+  Falcon); a gift's delivery on a permanent (Scrapshooter, Kitnap); the pile put into your graveyard (Atris,
+  Oracle of Half-Truths, Sauron's Ransom; open by that shape); a replaced mill (The Water Crystal, Bruvac); a card from outside the game (North
   Wind Avatar); equipping at instant speed (Forge Anew); two spend limits in one list (Volshe Tideturner); a card "with {X} in
   its mana cost" (Rosheen, Roaring Prophet); energy paid or lost this turn (Izzet Generatorium).
 - **Sentences phase leaves out or writes short** (rules of our parser): what a look may take (Overgrown Pest, You Meet in a
