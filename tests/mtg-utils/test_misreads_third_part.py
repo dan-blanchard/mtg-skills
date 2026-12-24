@@ -14,6 +14,10 @@ from mtg_utils._analysis.links import opened as op
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED, bodies, impact
 from mtg_utils._analysis.links.labels import is_removal
+from mtg_utils._card_ir import open_lines as ol
+from mtg_utils._card_ir.crosswalk.core import tag_of
+from mtg_utils._card_ir.crosswalk.reads import _own_search_made, iter_typed_nodes
+from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card, test_signals
 
 RAL = "Ral, Monsoon Mage // Ral, Leyline Prodigy"
@@ -213,3 +217,53 @@ def test_a_return_of_the_opponents_dead_is_no_mass_recursion() -> None:
     found = {(s.key, s.subject) for s in test_signals("Supper for Spiders")}
     assert ("creature_recursion", "mass") not in found
     assert ("creature_recursion", "battlefield") in found
+
+
+def _condition_of_a_search(name: str) -> tuple[object, object]:
+    """``name``'s unit that searches, and its "if you search your library this way"."""
+    for tree in trees_for(test_card(name)):
+        for unit in tree.units:
+            for node in iter_typed_nodes(unit.node):
+                if tag_of(node) == "ScopedPlayerMatches":
+                    return unit.node, node
+    raise AssertionError(name)
+
+
+# invariant: a search that always looks through your library is no condition; one that
+# may leave the library out (Arachnus Spinner) stays one
+@pytest.mark.parametrize(
+    ("name", "made"), [("Claim Jumper", True), ("Arachnus Spinner", False)]
+)
+def test_a_search_of_two_places_stays_a_condition(name: str, *, made: bool) -> None:
+    assert _own_search_made(*_condition_of_a_search(name)) is made
+
+
+# invariant: nor is a search of another player's library yours (no card holds both the
+# condition and such a search today: From the Ashes' search beside a real condition)
+def test_a_search_of_another_players_library_stays_a_condition() -> None:
+    _, condition = _condition_of_a_search("Claim Jumper")
+    (tree,) = trees_for(test_card("From the Ashes"))
+    assert not _own_search_made(tree.units[0].node, condition)
+
+
+# invariant: a row for one card alone opens that card's other cost and no other's
+def test_an_opened_cost_is_its_own_cards(monkeypatch) -> None:
+    option = {"type": "AlternativeCost"}
+    row = {"only": "Fictional Rhino"}
+    monkeypatch.setattr(ol, "open_rows", lambda: {ol.reading(option): row})
+    assert ol.open_cast({"name": "Fictional Rhino"}, option)
+    assert not ol.open_cast({"name": "Fictional Ox"}, option)
+
+
+# rows the second review found nothing to hold
+@pytest.mark.parametrize(
+    ("name", "word", "family"),
+    [
+        ("Welcome the Darkness", "your life total becomes X is held as 0", "life"),
+        ("Managorger Phoenix", "the five flame counters that bring it back", "enters"),
+        ("Wild Slash", "the first line's condition", "effect_events"),
+    ],
+)
+def test_an_open_row_holds_its_number_back(name: str, word: str, family: str) -> None:
+    assert any(word in said for said in _words(name))
+    assert not _figures(name, family)
