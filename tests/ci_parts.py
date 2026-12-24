@@ -15,29 +15,33 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-#: seconds on GitHub's machine (2026-12-23) for the files that take five and more;
-#: every other file counts as ``REST``, a binary fraction: with 0.35 the sums are rounded,
-#: and two versions of Python can then split the files differently
+#: about how many seconds a file of ten and more takes on GitHub's machine when it runs
+#: alone (2026-12-23): the first file of a part pays for what the next ones share, such as
+#: the trees of every snapshot card. Any other file counts as ``REST``, a binary fraction:
+#: with 0.35 the sums are rounded, and two versions of Python can then split the files
+#: differently
 SLOW = {
-    "mtg-utils/test_signals_index_live.py": 118,
-    "mtg-utils/test_crosswalk.py": 112,
-    "mtg-utils/test_signals_index_arms.py": 93,
-    "mtg-utils/test_boost_lines.py": 67,
-    "deck-forge/test_roles.py": 54,
-    "deck-forge/test_signal_keys_real_cards.py": 34,
-    "mtg-utils/test_proof_kit.py": 30,
-    "mtg-utils/test_links_own_turns_2.py": 18,
-    "mtg-utils/test_every_row_is_read.py": 15,
-    "mtg-utils/test_tuner_fixing_search.py": 14,
-    "deck-forge/test_ranking.py": 13,
-    "mtg-utils/test_links_terms.py": 9,
-    "mtg-utils/test_slice_kit_repin_helper.py": 8,
-    "mtg-utils/test_phase_bump.py": 8,
-    "mtg-utils/test_links_legacy.py": 7,
-    "mtg-utils/test_links_class_guards.py": 7,
-    "mtg-utils/test_slice_kit_prereview.py": 7,
-    "mtg-utils/test_links_save_impact.py": 6,
-    "mtg-utils/test_links_choices.py": 5,
+    "mtg-utils/test_signals_index_live.py": 130,
+    "mtg-utils/test_crosswalk.py": 128,
+    "mtg-utils/test_signals_index_arms.py": 102,
+    "deck-forge/test_signal_keys_real_cards.py": 73,
+    "mtg-utils/test_boost_lines.py": 72,
+    "deck-forge/test_roles.py": 71,
+    "mtg-utils/test_proof_kit.py": 52,
+    "mtg-utils/test_links_own_turns_2.py": 35,
+    "mtg-utils/test_every_row_is_read.py": 30,
+    "mtg-utils/test_links_legacy.py": 29,
+    "mtg-utils/test_links_terms.py": 28,
+    "mtg-utils/test_links_choices.py": 22,
+    "mtg-utils/test_links_blink_keys.py": 21,
+    "mtg-utils/test_links_blink_label.py": 21,
+    "mtg-utils/test_tuner_fixing_search.py": 19,
+    "mtg-utils/test_slice_kit_prereview.py": 18,
+    "deck-forge/test_ranking.py": 16,
+    "deck-forge/test_rate.py": 16,
+    "mtg-utils/test_phase_bump.py": 12,
+    "mtg-utils/test_links_class_guards.py": 10,
+    "mtg-utils/test_slice_kit_repin_helper.py": 10,
 }
 REST = 0.375
 

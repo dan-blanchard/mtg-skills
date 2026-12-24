@@ -762,15 +762,22 @@ def signals_index_on(monkeypatch):
 
 
 @pytest.fixture(scope="module")
-def snapshot_sidecar(tmp_path_factory):
-    """Every snapshot card's record (its real trees seeded), the stand-in bulk file a
-    sidecar built over them lies beside, and by oracle id the ``SignalPair`` that build
-    read each card's idents from."""
+def snapshot_records():
+    """Every snapshot card's record, its real trees seeded."""
     from mtg_utils import testkit
-    from mtg_utils._analysis import signals, signals_index
 
     records = [testkit.test_card(name) for name in sorted(testkit._snapshot()["cards"])]
     assert records, "the committed card snapshot must not be empty"
+    return records
+
+
+@pytest.fixture(scope="module")
+def snapshot_sidecar(snapshot_records, tmp_path_factory):
+    """The stand-in bulk file a sidecar built over ``snapshot_records`` lies beside, and by
+    oracle id the ``SignalPair`` that build read each card's idents from."""
+    from mtg_utils._analysis import signals, signals_index
+
+    records = snapshot_records
     bulk = tmp_path_factory.mktemp("snapshot-sidecar") / "AllPrintings.json"
     bulk.write_text("{}", encoding="utf-8")
     pairs = {}
@@ -786,4 +793,4 @@ def snapshot_sidecar(tmp_path_factory):
         patch.delenv("MTG_SKILLS_SIGNALS_INDEX", raising=False)
         patch.setattr(signals, "extract_signal_pair", kept)
         assert signals_index.load_signals_index(bulk, records=records) is not None
-    return records, bulk, pairs
+    return bulk, pairs
