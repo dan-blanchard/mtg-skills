@@ -673,6 +673,12 @@
    "side": "benefit",
    "measure": "a card"
   },
+  "static:CantGainLife/yours": {
+   "name": "you can't gain life",
+   "group": "drawback",
+   "side": "drawback",
+   "measure": "turns"
+  },
   "static:CantBeCast/yours": {
    "name": "you can't cast some spells",
    "group": "drawback",
@@ -1120,6 +1126,7 @@
   "replacement:RollDie": "replacement:RollDie",
   "static:WinFirstCoinFlipSetEachTurn": "static:WinFirstCoinFlipSetEachTurn",
   "static:MayLookAtFaceDown": "static:MayLookAtFaceDown",
+  "static:CantGainLife/yours": "static:CantGainLife/yours",
   "static:CantBeCast/yours": "static:CantBeCast/yours",
   "static:MustAttack/yours": "static:MustAttack/yours",
   "replacement:DamageDone/yours": "replacement:DamageDone/yours",

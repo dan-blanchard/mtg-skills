@@ -3616,6 +3616,10 @@ def _static_variant(node: object, origin: str) -> str:
     inner = getattr(getattr(mode, "inner", None), "inner", None)
     if key == "CantBeCast":
         return "yours" if str(inner) == "Controller" else ""
+    if mode == "CantGainLife":
+        # "You can't gain life" binds you (Platinum Emperion): a drawback
+        bound = getattr(getattr(node, "affected", None), "controller", None)
+        return "yours" if bound == "You" else ""
     if key == "Other" and _on_the_enchanted(node):
         return str(getattr(mode, "inner", ""))
     if mode == "Continuous" and origin == "static":

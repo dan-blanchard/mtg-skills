@@ -276,7 +276,7 @@ def test_every_counted_event_kind_has_a_home():
 
 
 #: sha256 of data/learned_lines.json
-TABLE = "be824dbd316f3d68f13a20131a5cc9984232bd369fe9967450aa5f824a303887"
+TABLE = "bbdbf03b9b60ad61b7cb63b722234ef96500db3a9fe622046f646e3b9601e27c"
 
 
 def test_the_table_is_pinned():
@@ -344,3 +344,18 @@ def test_the_groups_are_seven_and_more_to_spend_stands_alone():
     assert groups["extra"]["name"] == "Gives you extra effects"
     assert groups["spend"]["name"] == "More to spend"
     assert ac.LEARNED["N9"].group == ac.LEARNED["Untap"].group == "spend"
+
+
+# a line that stops YOUR life gain is a drawback of yours; one that stops the
+# opponents' a benefit
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [
+        ("Platinum Emperion", "static:CantGainLife/yours"),
+        ("Erebos, God of the Dead", "static:CantGainLife"),
+    ],
+)
+def test_whose_life_gain_a_static_stops(name: str, kind: str) -> None:
+    kinds = {x.kind for x in learned.learned_lines(test_card(name), im.LIMITED)}
+    assert kind in kinds
+    assert (ac.LEARNED[kind].side == "drawback") is kind.endswith("/yours")
