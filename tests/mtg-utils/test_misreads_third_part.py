@@ -14,7 +14,7 @@ from mtg_utils._analysis.links import opened as op
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED, bodies, impact
 from mtg_utils._analysis.links.labels import is_removal
-from mtg_utils.testkit import test_card
+from mtg_utils.testkit import test_card, test_signals
 
 RAL = "Ral, Monsoon Mage // Ral, Leyline Prodigy"
 GLYPHBRIDGE = "Unstable Glyphbridge // Sandswirl Wanderglyph"
@@ -187,9 +187,29 @@ def test_an_uncounted_part_of_a_look_opens_its_line(name: str, word: str) -> Non
     ],
 )
 def test_what_the_look_reads_stands(name: str, family: str) -> None:
-    assert _figures(name, family) and _words(name)
+    assert _figures(name, family)
+    assert _words(name)
 
 
 # invariant: piles of cards already in graveyards are no cards of your library
 def test_piles_of_the_graveyards_cards_open_nothing() -> None:
     assert op.PILE_REST not in _words("Boneyard Parley")
+
+
+# a range on a parked choice among cards is no variable number of targets; a parked
+# clause that does target keeps its own
+@pytest.mark.parametrize(
+    ("name", "variable"),
+    [("Reap Intellect", False), ("Worldpurge", False), ("Impact Resonance", True)],
+)
+def test_a_parked_choices_range_is_no_target(name: str, *, variable: bool) -> None:
+    keys = {(s.key, s.subject) for s in test_signals(name)}
+    assert (("per_target_payoff", "variable") in keys) is variable
+
+
+# "in your opponents' graveyards": phase types the owner, so the return is no refill
+# of yours
+def test_a_return_of_the_opponents_dead_is_no_mass_recursion() -> None:
+    found = {(s.key, s.subject) for s in test_signals("Supper for Spiders")}
+    assert ("creature_recursion", "mass") not in found
+    assert ("creature_recursion", "battlefield") in found

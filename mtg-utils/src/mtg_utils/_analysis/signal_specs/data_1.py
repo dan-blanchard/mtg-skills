@@ -281,8 +281,9 @@ SPECS_1: dict[tuple[str, str], SignalSpec] = {
         "Creatures entering — opponents'",
         "punish creatures your opponents play",
         # Serve rides the lane. "Creatures your opponents control enter tapped" statics
-        # (Imposing Sovereign, Kinjalli's Sunwing) are stax_taxes', not an ETB trigger;
-        # the lane gains Aboleth Spawn.
+        # (Imposing Sovereign, Kinjalli's Sunwing) are stax_taxes', not an ETB trigger.
+        # Aboleth Spawn is not in the lane: it waits on an opponent's creature's ability
+        # triggering as that creature enters, not on the entering.
         None,
         serve_idents=frozenset({"creature_etb|opponents|"}),
     ),

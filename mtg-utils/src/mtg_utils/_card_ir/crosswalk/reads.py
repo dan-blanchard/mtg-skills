@@ -18787,11 +18787,19 @@ def has_variable_target_count(node: object) -> bool:
     of Plains you control" (Plow Through Reito), marking the choice as made on
     resolution (``target_choice_timing`` on the ability, ``selection`` on the
     effect), and a choice among the objects an earlier clause named or a
-    choose-then-sacrifice is no target either."""
+    choose-then-sacrifice is no target either. Nor is the range of a clause phase
+    leaves unparsed after another instruction of its ability: it picks from what
+    that one showed or touched (Reap Intellect's "choose up to X nonland cards from
+    it", Worldpurge's "chooses up to seven cards")."""
     rng = getattr(node, "multi_target", MISSING)
     if not isinstance(rng, TypedMirrorNode):
         return False
     effect = getattr(node, "effect", None)
+    if (
+        tag_of(effect) == "Unimplemented"
+        and getattr(node, "sub_link", None) == "SequentialSibling"
+    ):
+        return False
     if (
         getattr(node, "target_choice_timing", None) == "Resolution"
         or getattr(effect, "selection", None) == "at_resolution"

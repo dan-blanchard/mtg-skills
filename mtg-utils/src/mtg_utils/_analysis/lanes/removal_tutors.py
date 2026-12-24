@@ -2537,7 +2537,7 @@ def _returns_graveyard_creatures_en_masse(unit: AbilityUnit) -> bool:
             exiled_creatures = True
         elif (
             dest == "Battlefield"
-            and filter_controller(sub) != "Opponent"
+            and "Opponent" not in (filter_controller(sub), filter_owned_controller(sub))
             and (
                 (from_gy and creatures)
                 or (exiled_creatures and not filter_core_types(sub))
