@@ -384,3 +384,13 @@ def test_a_loss_of_any_objects_controller_does_not_drain():
     link = _one("Chandra's Outrage", "damage")
     assert (link.whose, link.target_side, link.amount) == ("controller_of", "any", 2)
     assert not drains(link)
+
+
+@pytest.mark.parametrize(
+    ("name", "whose"), [("Geth's Verdict", "chosen"), ("Devour Flesh", "either")]
+)
+def test_a_target_player_is_no_opponent(name: str, whose: str) -> None:
+    """ "Target player sacrifices a creature ... and loses 1 life" (CR 608.2c): the
+    player chosen may be you."""
+    (link,) = card_life_links(test_card(name))
+    assert link.whose == whose

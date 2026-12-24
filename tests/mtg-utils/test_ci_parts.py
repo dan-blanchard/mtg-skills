@@ -1,9 +1,16 @@
 """CI's parts (``tests/ci_parts.py``): no test file is left out, no failure is lost."""
 
+import ast
+import importlib.util
+import inspect
+from pathlib import Path
 from types import SimpleNamespace
 
 import ci_parts
 import pytest
+
+from mtg_utils import testkit
+from mtg_utils._card_ir import trees
 
 
 @pytest.mark.parametrize("parts", [1, 2, 4, 50])
@@ -77,3 +84,35 @@ def test_a_file_that_empties_the_trees_memos_puts_them_back():
     ]
     assert bare == []
     assert "def no_trees" in (tests / "conftest.py").read_text()
+
+
+def test_every_memo_of_the_trees_module_is_named_by_memos():
+    """Found by reading the module, not by a list of names: a module-level ``{}`` is a
+    memo, and one ``memos()`` leaves out is neither emptied nor handed back."""
+    tree = ast.parse(Path(trees.__file__).read_text())
+    empty = [
+        node.target.id
+        for node in tree.body
+        if isinstance(node, ast.AnnAssign)
+        and isinstance(node.value, ast.Dict)
+        and not node.value.keys
+    ]
+    assert len(empty) > 1
+    held = {id(memo) for memo in trees.memos()}
+    assert [name for name in empty if id(getattr(trees, name)) not in held] == []
+
+
+def test_no_trees_empties_the_memos_and_hands_them_back():
+    spec = importlib.util.spec_from_file_location(
+        "root_conftest", ci_parts.ROOT / "tests" / "conftest.py"
+    )
+    conftest = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(conftest)
+    testkit.test_signals("Geth's Verdict")
+    seeded = dict(trees._TREES_MEMO)  # noqa: SLF001
+    assert seeded
+    run = inspect.unwrap(conftest.no_trees)()
+    next(run)
+    assert not any(trees.memos())
+    assert next(run, "done") == "done"
+    assert all(trees._TREES_MEMO.get(k) is v for k, v in seeded.items())  # noqa: SLF001

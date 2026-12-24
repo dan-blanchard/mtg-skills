@@ -329,3 +329,10 @@ def test_the_shared_read_keeps_an_opponents_graveyard_out_by_default():
     hit = graveyard_recursion(theirs, whoever=True)
     assert hit is not None
     assert hit.whose == "theirs"
+
+
+def test_that_objects_controller_is_one_other_player() -> None:
+    """ "That creature's controller returns this card to the battlefield under their
+    control": one player, whoever controls what the trigger watches."""
+    (link,) = card_enter_links(test_card("Traveling Plague"))
+    assert link.under == "other"
