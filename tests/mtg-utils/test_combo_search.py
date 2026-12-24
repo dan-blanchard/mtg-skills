@@ -757,9 +757,9 @@ class TestDiscoverCLI:
         assert data[0]["cards"] == ["Scurry Oak", "Ivy Lane Denizen"]
 
     @staticmethod
-    def _discover(tmp_path, *args):
-        """``combo-discover`` over one combo of two cards (Blood Artist, Wood Elves)."""
-        pair = [{"card": {"name": n}} for n in ("Blood Artist", "Wood Elves")]
+    def _discover(tmp_path, *args, second="Wood Elves"):
+        """``combo-discover`` over one combo of two cards, Blood Artist and *second*."""
+        pair = [{"card": {"name": n}} for n in ("Blood Artist", second)]
         resp = MagicMock(status_code=200)
         resp.json.return_value = {
             "results": [{**SAMPLE_VARIANTS_RESPONSE["results"][0], "uses": pair}]
@@ -807,6 +807,25 @@ class TestDiscoverCLI:
 
         assert result.exit_code == 0, result.output
         assert len(json.loads((tmp_path / "out.json").read_text())) == kept
+        # What a filter leaves out is said: ten asked for and none shown is no "none".
+        assert ("1 of the 1 combos asked for left out" in result.output) == (not kept)
+
+    @pytest.mark.parametrize(
+        ("written", "kept"),
+        [("Lord of the Nazgul", 1), ("A Card Nobody Printed", 0)],
+    )
+    def test_a_name_without_its_accent_is_found_and_an_unknown_one_left_out(
+        self, tmp_path, written, kept
+    ):
+        lord, artist = test_card("Lord of the Nazgûl"), test_card("Blood Artist")
+        bulk = tmp_path / "bulk.json"
+        bulk.write_text(json.dumps([{**c, "games": ["arena"]} for c in (lord, artist)]))
+
+        args = ("--card", "Blood Artist", "--arena-only", "--bulk-data", str(bulk))
+        result, _ = self._discover(tmp_path, *args, second=written)
+
+        assert result.exit_code == 0, result.output
+        assert len(json.loads((tmp_path / "out.json").read_text())) == kept
 
     @pytest.mark.parametrize("flag", ["--arena-only", "--paper-only"])
     def test_a_platform_filter_it_cannot_apply_is_refused_not_dropped(
@@ -821,6 +840,7 @@ class TestDiscoverCLI:
         assert not session.get.called
         assert not (tmp_path / "out.json").exists()
 
+    # invariant: it passed before a filter looked for the card data, and must go on
     def test_without_a_platform_filter_no_card_data_is_needed(
         self, tmp_path, monkeypatch
     ):

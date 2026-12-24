@@ -384,6 +384,13 @@ def search_combos(
 
         combos.append(combo)
 
+    # The filters run on what was asked for: "0 combos" of ten is not "there is none".
+    if left_out := len(variants) - len(combos):
+        print(
+            f"{left_out} of the {len(variants)} combos asked for left out by the "
+            "format or platform filter; a larger --limit looks further",
+            file=sys.stderr,
+        )
     return combos
 
 
