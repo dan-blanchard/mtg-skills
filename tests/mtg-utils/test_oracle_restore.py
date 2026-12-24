@@ -1,12 +1,16 @@
 """Our parser against phase's own parse (``_card_ir/oracle``): every sentence phase
 types on the snapshot's cards is parked on the record as it stands, our parser writes it
-back, and the two are compared. The tally is pinned: a rule that comes to read more,
-less or otherwise than it did moves a number here."""
+back, and the two are compared. What came of each card's sentences is pinned, a line a
+record, in ``tests/fixtures/oracle_restore.tsv``: a rule that comes to read more, less or
+otherwise than it did moves a line there. A card new to the snapshot has no line, and
+fails only where our parser writes one of its sentences otherwise than phase does: read
+it. The file is written again, with what moved printed, by
+``uv run python ../tests/mtg-utils/test_oracle_restore.py``."""
 
 import copy
 import json
 import pickle
-from collections import Counter
+from pathlib import Path
 
 import pytest
 
@@ -26,26 +30,11 @@ _QUIET = {
     "printed_clause",
     "sub_link",
 }
-#: A part of the cards by the first letter of the name, and the tally of each. The parts
-#: run side by side where the tests do.
-TALLIES = {
-    "ABC": {"differs": 11, "refused": 1994, "same": 845, "twice": 3, "unaligned": 247},
-    "DEFGHI": {
-        "differs": 25,
-        "refused": 2342,
-        "same": 918,
-        "twice": 2,
-        "unaligned": 297,
-    },
-    "JKLMNOPQR": {"differs": 18, "refused": 2486, "same": 1001, "unaligned": 327},
-    "STUVWXYZ": {
-        "differs": 26,
-        "refused": 2613,
-        "same": 1003,
-        "twice": 2,
-        "unaligned": 366,
-    },
-}
+#: The cards by the first letter of the name, in parts that run side by side.
+PARTS = ("ABC", "DEFGHI", "JKLMNOPQR", "STUVWXYZ")
+#: What came of a sentence, a letter each, in the order of the record.
+SAME, DIFFERS, REFUSED, TWICE, UNALIGNED = "s", "d", "r", "t", "u"
+PINNED = Path(__file__).parents[1] / "fixtures" / "oracle_restore.tsv"
 
 
 def _norm(node: object) -> object:
@@ -141,39 +130,67 @@ def _parked_record(record: dict, at: int, group: list[int], words: str) -> dict:
     return new
 
 
-def _tally(records: list[dict]) -> Counter[str]:
-    stat: Counter[str] = Counter()
-    for record in records:
-        for at, place in enumerate(places(record)):
-            chain = list(links(place.head))
-            if place.behind or not place.words or any(map(parked, chain)):
+def _outcomes(record: dict) -> str:
+    """A letter for each sentence phase types in ``record``."""
+    out = []
+    for at, place in enumerate(places(record)):
+        chain = list(links(place.head))
+        if place.behind or not place.words or any(map(parked, chain)):
+            continue
+        sentences = doc.sentences(place.words)
+        said = [s for s in sentences if not _is_tail(place.words[slice(*s)])]
+        groups = _groups(chain)
+        if len(groups) != len(said) or said != sentences[: len(said)]:
+            out.append(UNALIGNED)
+            continue
+        for n, (group, span) in enumerate(zip(groups, said, strict=True)):
+            start = assembly._start(place, span) if n == 0 else span[0]
+            if start is None:
                 continue
-            sentences = doc.sentences(place.words)
-            said = [s for s in sentences if not _is_tail(place.words[slice(*s)])]
-            groups = _groups(chain)
-            if len(groups) != len(said) or said != sentences[: len(said)]:
-                stat["unaligned"] += 1
+            words = place.words[start : span[1]]
+            if doc.standing_at(words, place.words) is None:
+                out.append(TWICE)
                 continue
-            for n, (group, span) in enumerate(zip(groups, said, strict=True)):
-                start = assembly._start(place, span) if n == 0 else span[0]
-                if start is None:
-                    continue
-                words = place.words[start : span[1]]
-                if doc.standing_at(words, place.words) is None:
-                    stat["twice"] += 1
-                    continue
-                new = _parked_record(record, at, group, words)
-                if not oracle.type_parked_sentences(new):
-                    stat["refused"] += 1
-                    continue
-                same = _said(list(places(new))[at]) == _said(place)
-                stat["same" if same else "differs"] += 1
-    return stat
+            new = _parked_record(record, at, group, words)
+            if not oracle.type_parked_sentences(new):
+                out.append(REFUSED)
+                continue
+            same = _said(list(places(new))[at]) == _said(place)
+            out.append(SAME if same else DIFFERS)
+    return "".join(out)
 
 
-@pytest.mark.parametrize("letters", list(TALLIES))
-def test_what_phase_types_is_written_back_as_often_as_before(letters):
-    assert dict(_tally(_records(letters))) == TALLIES[letters]
+def _now(letters: str) -> dict[str, str]:
+    """The outcomes of each record of a part, by its name (a second record of one name
+    counts on: ``Name#2``)."""
+    out: dict[str, str] = {}
+    for record in _records(letters):
+        name, n = record["name"], 1
+        while (key := name if n == 1 else f"{name}#{n}") in out:
+            n += 1
+        out[key] = _outcomes(record)
+    return out
+
+
+def _pinned() -> dict[str, str]:
+    lines = PINNED.read_text(encoding="utf-8").splitlines()
+    return dict(line.split("\t") for line in lines)
+
+
+def _moved(now: dict[str, str], pinned: dict[str, str]) -> list[str]:
+    return [
+        f"{key}: {pinned.get(key, 'no line')} -> {came}"
+        for key, came in now.items()
+        if (came != pinned[key] if key in pinned else DIFFERS in came)
+    ]
+
+
+@pytest.mark.parametrize("letters", PARTS)
+def test_what_phase_types_is_written_back_as_before(letters):
+    now, pinned = _now(letters), _pinned()
+    assert sum(map(len, now.values())) > 1000
+    assert len(now.keys() & pinned.keys()) > 500
+    assert _moved(now, pinned) == []
 
 
 # ── Ten sentences no card of the snapshot puts to the test ───────────────────
@@ -301,9 +318,18 @@ def test_a_trailing_if_is_laid_on_the_last_instruction():
     assert head["sub_ability"]["effect"]["type"] == "Discard"
 
 
-# invariant: the copy the tally parks in leaves the record it was made from as it was
+# invariant: the copy a sentence is parked in leaves its record as it was
 def test_parking_leaves_the_record_as_it_stands():
     (record,) = test_phase_records("Lightning Strike")
     before = copy.deepcopy(record)
-    _tally([record])
+    assert _outcomes(record) == SAME
     assert record == before
+
+
+if __name__ == "__main__":
+    every = {key: came for part in PARTS for key, came in _now(part).items() if came}
+    before = _pinned() if PINNED.exists() else {}
+    print(*_moved(every, before)[:200], sep="\n")
+    text = "".join(f"{key}\t{came}\n" for key, came in sorted(every.items()))
+    PINNED.write_text(text, encoding="utf-8")
+    print(f"{len(every)} records, {sum(map(len, every.values()))} sentences")
