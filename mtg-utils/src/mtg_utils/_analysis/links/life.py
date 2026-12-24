@@ -755,6 +755,11 @@ class _Step:
     body: int
     mode: int | None
     delayed: bool
+    #: The innermost conditional arm it stands in (0 for none): an instruction
+    #: phase holds under a ``condition`` and everything after it in that chain.
+    arm: int = 0
+    #: The "otherwise" instructions standing beside that arm.
+    otherwise: tuple[object, ...] = ()
 
 
 def _steps(root: object, *, drawbacks: bool = False) -> list[_Step]:
@@ -765,10 +770,22 @@ def _steps(root: object, *, drawbacks: bool = False) -> list[_Step]:
     count = [0]
 
     def walk(
-        node: object, body: int, mode: int | None, *, delayed: bool, depth: int
+        node: object,
+        body: int,
+        mode: int | None,
+        *,
+        delayed: bool,
+        depth: int,
+        arm: int = 0,
+        otherwise: tuple[object, ...] = (),
     ) -> None:
         if depth > 40:
             return
+        if getattr(node, "condition", None) not in (None, MISSING):
+            count[0] += 1
+            arm = count[0]
+            other = getattr(node, "else_ability", None)
+            otherwise = (other,) if isinstance(other, TypedMirrorNode) else ()
         for field, index, child in effect_child_items(node, drawbacks=drawbacks):
             if not isinstance(child, TypedMirrorNode):
                 continue
@@ -782,8 +799,16 @@ def _steps(root: object, *, drawbacks: bool = False) -> list[_Step]:
                 count[0] += 1
                 b, d = count[0], True
             if field == "effect" and tag_of(child) in _EFFECT_TAGS:
-                out.append(_Step(child, b, m, d))
-            walk(child, b, m, delayed=d, depth=depth + 1)
+                out.append(_Step(child, b, m, d, arm, otherwise))
+            walk(
+                child,
+                b,
+                m,
+                delayed=d,
+                depth=depth + 1,
+                arm=0 if field == "else_ability" else arm,
+                otherwise=() if field == "else_ability" else otherwise,
+            )
 
     walk(root, 0, None, delayed=False, depth=0)
     return out
@@ -863,7 +888,10 @@ def _named_before(read: _Read, node: object) -> str:
     a target opponent, ``chosen`` for a target player, ``""`` where none does (CR
     608.2c: the instructions are followed in the order written)."""
     steps = _steps(read.root)
-    mode = next((s.mode for s in steps if s.node is node), None)
+    at = next((s for s in steps if s.node is node), None)
+    mode = at.mode if at else None
+    if at and at.arm and _is_of_the_creature(at, steps):
+        return ""
     named = ""
     for step in steps:
         if step.node is node:
@@ -876,6 +904,31 @@ def _named_before(read: _Read, node: object) -> str:
                 other = whose in ("Opponent", "TargetOpponent")
                 named = "theirs" if other else "chosen"
     return named
+
+
+def _is_of_the_creature(at: _Step, steps: list[_Step]) -> bool:
+    """Whether "that ..." in the conditional instruction ``at`` is a creature, not
+    the player named before ("3 damage to that player and 3 damage to that creature
+    instead" — Searing Blaze): an instruction of the same kind before it in the same
+    arm already hits that player, or the arm's "otherwise" instruction is for a
+    creature."""
+    for step in steps:
+        if step is at:
+            break
+        if (
+            step.arm == at.arm
+            and tag_of(step.node) == tag_of(at.node)
+            and any(
+                tag_of(a) == "TriggeringPlayer" or names_a_targeted_player(a)
+                for a in or_arms(getattr(step.node, "target", None))
+            )
+        ):
+            return True
+    return any(
+        "Creature" in filter_core_types(getattr(s.node, "target", None))
+        for other in at.otherwise
+        for s in _steps(other)
+    )
 
 
 #: The combat a creature of yours is in against another (CR 509.1a: the defending

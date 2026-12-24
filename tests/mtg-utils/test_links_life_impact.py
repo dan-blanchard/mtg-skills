@@ -389,3 +389,22 @@ def test_that_player_whose_graveyard_was_exiled_is_the_opponent():
         if x.whose == "controller_of"
     )
     assert lk.target_side == "opponents"
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # .583 casts a seen copy x (.3 with no land drop x 1 + .7 x 3): "3 damage to
+        # that creature" is no player's (CR 608.2c)
+        ("Searing Blaze", 1.2, 1.6),
+        # the control: "that player loses 2 life instead", a conditional arm of its own
+        ("Vengeance Mission", 1.0, 1.5),
+        # the control: "then loses 5 life", the player named three clauses before
+        ("Cruel Ultimatum", 0.7, 2.2),
+    ],
+)
+def test_the_damage_to_that_creature_is_no_players(
+    name: str, low: float, high: float
+) -> None:
+    got = life_impact.life_moved(test_card(name), BRAWL)
+    assert low <= got.theirs <= high

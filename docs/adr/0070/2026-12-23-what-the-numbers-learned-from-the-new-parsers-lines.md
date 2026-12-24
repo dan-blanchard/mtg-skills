@@ -29,6 +29,11 @@ holds one such use. A waterbend X costs that same X and reads the mana ability's
 row of a cost that asks something past mana. Katara, limited: 2.085 points for no mana before,
 .943 for .471 now; Minsc's mana .166 to .828, Mirror Entity's .139 to .650 (points unmoved).
 
+**"That creature" is no player's** (Searing Blaze): in a conditional arm, where an earlier
+instruction of the same kind already hits the player named before, or the arm's "otherwise" is
+for a creature, the life number reads no player from it (life theirs on Brawl 2.621 before,
+1.398 now; a copy can do at most 1.75 at its casts).
+
 BEFORE ANYTHING READS THIS NUMBER: the X of a use is all the mana the lands leave that turn,
 HIGH where other spells want it; an X that artifacts and creatures may help to pay (CR
 701.67a) is read from the lands alone, LOW. The hand's chance knows no deck built for the
