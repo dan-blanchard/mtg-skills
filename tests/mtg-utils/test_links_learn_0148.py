@@ -16,7 +16,7 @@ from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.effect_events import card_effect_event_links
-from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, Board
+from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, Board, bodies
 from mtg_utils.testkit import test_card
 
 GIVEN_UP = "yours: cards given up"
@@ -40,10 +40,10 @@ def _figure(card: dict, family: str, part: str) -> float:
         # .781 x .95 cast, a hand of about four others that holds a nonland, nonartifact
         # card (.53 of a deck): .95
         ("Chrome Mox", "draw", GIVEN_UP, 0.63, 0.77),
-        # a colourless card of seven or more is one in 360 of a deck's cards (.0130 are
-        # of seven or more, .216 of all casts colourless where cards ask for them), and
-        # .76 lands seen with 3.6 other cards in hand
-        ("Ugin's Labyrinth", "draw", GIVEN_UP, 0.0065, 0.009),
+        # a colourless card of seven or more is one cast in twenty where cards ask for
+        # them (casts_by_set, `colourless|7`), and .76 lands seen with 3.6 other cards
+        # in hand: .125
+        ("Ugin's Labyrinth", "draw", GIVEN_UP, 0.11, 0.14),
         # .74 casts x .89: no Faerie of yours on the turn it is cast (the sets with
         # Faeries, `kinds_held`: one is there in .08 of turn 4, .15 of turn 8)
         ("Ego Drain", "draw", GIVEN_UP, 0.6, 0.72),
@@ -69,8 +69,8 @@ def test_the_exiled_card_comes_back_as_often_as_it_went() -> None:
     card = test_card("Ugin's Labyrinth")
     gone = _figure(card, "draw", GIVEN_UP)
     assert 0 < _figure(card, "draw", "yours") <= gone
-    # and the two mana asks the same exile: no more than a twentieth of a flat .7
-    assert 0 < _figure(card, "mana", "had a use") < 0.007
+    # and the two mana asks the same exile, held by one in eight
+    assert 0.02 < _figure(card, "mana", "had a use") < 0.07
 
 
 def test_the_kind_is_asked_of_the_hand() -> None:
@@ -188,3 +188,29 @@ def test_the_x_that_sets_the_size_is_the_x_paid(
     part = ab.link_ability_boost(link, card, board)
     assert points[0] <= part.value <= points[1]
     assert mana[0] <= part.asked <= mana[1]
+
+
+# invariant: the base reads it so too, and no test held it (a mutation that lived)
+def test_another_never_counts_the_asker_among_the_hitters() -> None:
+    """Vodalian Tide Mage, "one or more other nontoken creatures you control deal combat
+    damage": the turns with such a hit of the others' alone, .44 cards. With its own
+    hits among them it would read far more."""
+    assert 0.41 < _figure(test_card("Vodalian Tide Mage"), "draw", "yours") < 0.47
+
+
+# invariant: the base reads it so too, and no test held it (a mutation that lived)
+def test_a_saving_on_a_kind_by_its_colours_is_the_counted_one() -> None:
+    """Ugin, the Ineffable: colorless spells cost {2} less, read at the casts of the
+    sets with cards that ask for them, never the pooled row (a sixth of it)."""
+    ugin = test_card("Ugin, the Ineffable")
+    assert 0.32 < _figure(ugin, "cost", "yours") < 0.40
+
+
+def test_a_rooms_tokens_come_by_its_doors() -> None:
+    """Unholy Annex // Ritual Chamber makes its Demon as the second door opens (.51,
+    its counted share of casts), and Grand Entryway // Elegant Rotunda its Glimmer as
+    its first does (.74): what the token family reads."""
+    annex = test_card("Unholy Annex // Ritual Chamber")
+    entryway = test_card("Grand Entryway // Elegant Rotunda")
+    assert 0.49 < bodies(annex, LIMITED) < 0.54
+    assert 0.72 < bodies(entryway, LIMITED) < 0.77

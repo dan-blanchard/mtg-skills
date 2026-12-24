@@ -130,9 +130,9 @@ def test_the_removal_links_and_the_token_links_read_one_rule():
         # Dog creature tokens" (CR 702.168d): 2 x 0.91892 (2.844)
         ("Dog Walker", 1.5456),  # repinned: hold's level (slice H)
         # "When you unlock this door, create three 1/1 red Devil creature
-        # tokens" (CR 709.5e, 709.5h), at the Room's mana value 8: 3 x 0.78460
-        # (4.007)
-        ("Spiked Corridor // Torture Pit", 1.8532),  # repinned: hold's level (slice H)
+        # tokens" (CR 709.5e, 709.5h), by its doors: on the casts that open the
+        # Corridor and the turns its price is paid after the Pit's
+        ("Spiked Corridor // Torture Pit", 1.9359),
         # "When a spell or ability an opponent controls causes you to discard
         # this card, create four 1/1 colorless Gnome artifact creature
         # tokens" (CR 701.9a): 4 x 0.83404 (6.815)

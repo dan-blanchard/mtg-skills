@@ -442,7 +442,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   card put into a hand (0.45%) and a later cast (0.22%) for the draws; a made token's own ability and its counters
   (0.56%) for the bodies. TWO EFFECTS OF ONE KIND in a line are told apart by nothing yet, but for the card's own
   return beside other cards' (`answers.BESIDE_ITS_OWN`): of 168 units of limited where one figure answers for two, 37
-  are wrong (0.08% of play: Skulduggery's +1/+1 beside its -1/-1, Swiftfoot Boots' haste beside its hexproof, the
+  were judged wrong, of which 22 say now what is unread and 15 still count as read (0.08% of play: Skulduggery's +1/+1 beside its -1/-1, Swiftfoot Boots' haste beside its hexproof, the
   Swords' protection; all in `impact/mend-counts-e/twice.tsv`, judged), so each figure should say WHICH effect it
   reads; a made token's own static is not typed (Synapse Necromage).
   A MADE TOKEN'S OWN STATIC is a miss (Synapse Necromage reads as READ, its Fungus tokens' "can't block" unread):
@@ -8596,8 +8596,8 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
   cost you life (Scytheclaw Raptor: unread); (5) the card Dredger's Insight takes from the graveyard as it enters; (6)
   `their_artifact_given` counts artifacts that left, not those sacrificed: high; (7) an own line's card put back or put
   into play that is no token feeds no "enters" (Airbender Ascension, Distinguished Conjurer), nor does a populate
-  (Nesting Dovehawk: how often you have a creature token is uncounted) or a connived counter; (8) hits by a kind of creature nobody counted (a Warrior, one with a counter) are seven in ten: high, but for
-  the card's own body, which counts its own; (9)
+  (Nesting Dovehawk: how often you have a creature token is uncounted) or a connived counter; (8) hits by a kind of creature nobody counted (a Warrior, one with a counter) are seven in ten: high, but where
+  the card is itself of the kind, whose others' hits read the kind's counted share (G764; a Vehicle's own hits below); (9)
   Killian's Confidence returns at each hit, cast again or not: high; Stronghold Arena's cards are read once, its life
   loss at every hit.
 - **Hits by your legendary creatures** (2026-12-24, the check of mend-reads-1): "whenever a legendary creature you control deals
@@ -8609,7 +8609,11 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
 - **A token refused for its colour** (the same check): Glaring Fleshraker's own Eldrazi Spawn is a colourless creature that enters,
   but `fed._names` does not read a colour, so its damage stands at seven tenths of every creature, .84 for about .55.
 - **What mend-reads-3 left** (2026-12-24; the same amendment): a card's own hits are any body's (.315 a turn), a flier's too: Zurgo
-  and Ojutai 1.01 cards for about 1.2 (low); lifelink an Equipment, an Aura or a token has feeds no "whenever you gain life"
+  and Ojutai .75 cards for about 1.06 counted (low: the others' Dragons are read at the share of the decks of the sets that
+  play them); a Vehicle's own hits are not read (`fed.hits_itself` asks for a creature: The Thanos-Copter); the row
+  `colourless` weighs the set of Ugin's Binding, which asks for seven or more alone (about 2% high); a group of your legendary
+  creatures reads the pooled share of the 24 sets (Aerith Gainsborough's death: .10 counters beside her), not that of the sets
+  that play them (`kinds_beside.json`, .17: about .26); lifelink an Equipment, an Aura or a token has feeds no "whenever you gain life"
   (low); the rule that reads "other than your first spell that turn" (Geralf, the Fleshwright, open) has Curse of Shaken Faith
   to read as well, where phase drops the same words; no number reads that line today; a counter on each creature of a kind the card
   itself is does not count the card: Minwu, White Mage, a Cleric, grows about .13 of a Cleric a life gain, never herself (low); a land's
@@ -8718,7 +8722,8 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - A spell half with {X} reads X as 3 and was counted at its printed cost: Exude Toxin stands in the count of two-mana Omens and reads the pooled row of five; Grove's Bounty the Adventures of four.
 - `life_moved` and `boosted` called straight on a card of two halves read both at the permanent's casts; the registry's own readings add the halves right.
 - Three guards of the two count slices that no test holds and no limited card needs: `bought_with_a_card` on a named kind of discard, the mana family's sum of two halves, a half's `first_cast`.
-- Rooms: a dearer door opens too seldom (Weight Room .34 against .62 in the log, Elegant Rotunda .50 against .69; Shattered Yard the other way, .40 against .35): the paid curve of turnings the number already used, and a Room's stay.
+- Rooms: the door opened SECOND opens too seldom, the dearer (Weight Room .34 against .63 in the log, Elegant Rotunda .49 against .72) and the cheaper after a dear cast (Cadaver Lab .38 cards against .75, Unholy Annex 1.53 against 2.06): the paid curve of turnings the number already used, and a Room's stay.
+- Rooms: how often, and when, a Room's SECOND door is opened, by its price, is to be counted.
 - "Whenever you complete a dungeon" (Varis, Dungeon Crawler) keeps a stated rate though the count of dungeons holds it.
 - A paid search to the hand reads the trigger's row of copies left (Trustworthy Scout alone; no test fails if that changes).
 - Growth-Chamber Guardian, Elvish Clancaller and Gigantiform are rares that read a common's share of copies left: HIGH (none is in limited's pool).

@@ -10,7 +10,8 @@ the lines that put them there; one that waits for a kind of ability to be activa
 one that waits for a token, or for a permanent a token of its own is, to enter, at each
 such token its own lines make (:func:`makes_it`). One that waits for a hit by a kind of
 creature the card itself is ("whenever a Dragon you control deals combat damage to a
-player" on a Dragon), at each hit of its own body (:func:`hits_itself`); one that waits
+player" on a Dragon), at each hit of its own body (:func:`hits_itself`), the others'
+hits read by the kind's counted share (G764); one that waits
 for you to gain life, at each gain its own lines give you and, on a creature with
 lifelink, at each of its attacks and blocks (:func:`drinks`). A line feeds no trigger
 that is itself, and what feeds a line is not followed further: two that bring each
@@ -40,6 +41,7 @@ import functools
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
+from mtg_utils._analysis.links import having
 from mtg_utils._card_ir.crosswalk.core import iter_cost_leaves, tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
     activated_ability_units,
@@ -62,6 +64,7 @@ from mtg_utils._card_ir.trees import trees_for
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterator
 
+    from mtg_utils._analysis.links import how_often
     from mtg_utils._analysis.links.deaths import DeathLink
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
@@ -80,7 +83,7 @@ _EXCESS, _LOYALTY = "excessdamageall", "Loyalty"
 #: ... of damage a permanent deals; of a life gain (CR 119.9), and the keyword that
 #: turns the one into the other.
 _HIT, _GAINS = "deals_damage", ("life_gained", "lifechanged")
-_LIFELINK = "lifelink"
+_LIFELINK, _DOUBLE_STRIKE = "lifelink", "doublestrike"
 #: What a filter says of any card in a graveyard: whose it is, and no token.
 _OF_A_CARD = frozenset({_ANOTHER, _NONTOKEN, "Owned"})
 _SUBTYPE = "Subtype:"
@@ -958,6 +961,13 @@ def drinks(tree: ConceptTree, unit: AbilityUnit) -> bool:
     )
 
 
+def _hit_kind(unit: AbilityUnit) -> str:
+    """The kind of creature a hit is asked of, its narrowings as one kind."""
+    from mtg_utils._analysis.links.boosts import _watch_narrowed
+
+    return having.AND.join(_watch_narrowed(unit))
+
+
 def _own_combat(
     card: dict, unit: AbilityUnit, tree: ConceptTree, board: Board
 ) -> float:
@@ -966,9 +976,14 @@ def _own_combat(
     its hits on a player as "when this creature deals combat damage to a player" reads
     them; with lifelink each attack and each block, damage either way (CR 510.1). It
     attacks from the turn after it comes, sooner with haste alone (CR 302.6, 702.10b).
-    What goes off once ("one or more", "for the first time each turn") counts it on the
-    turns nothing else brings; its hits and the others' are never more than every hit
-    counted."""
+
+    A HIT BY ITS OWN KIND (G764) is read in two parts that never overlap: its own hits,
+    whole, and the others' as :func:`how_often.on_turn` reads them by the kind's share,
+    which counts every hit of yours; this takes its own out of that. With double strike
+    its own count twice where the line goes off for each (CR 702.4b). "One or more"
+    goes off once a turn one of them comes: its own, and the others' on the turns it
+    brings none. A lifelink body's gain that goes off once counts on the turns nothing
+    else brings."""
     from mtg_utils._analysis.links import how_often
     from mtg_utils._analysis.links.deaths import _can_be_sick
     from mtg_utils._analysis.links.impact import (
@@ -979,6 +994,9 @@ def _own_combat(
 
     event, hits = cast("Any", how_often.event_of(tree, unit)), hits_itself(tree, unit)
     fights = "attacks" if event.own else "blocks" if event.after else "attacksorblocks"
+    twice = _DOUBLE_STRIKE in {normalised_keyword_name(k) for k in tree.card_keywords}
+    each = 1 + (twice and not event.once)
+    kind = _hit_kind(unit) if hits else ""
     waits_a_turn, gave = _can_be_sick(tree), 0.0
     for came, turns in arrival_profiles(printed_value(card), board, stays_as(card)):
         for turn, weight in turns:
@@ -986,13 +1004,32 @@ def _own_combat(
                 "damage_player" if hits else fights,
                 attacking=turn > came or not waits_a_turn,
             )
-            others = how_often.on_turn(event, board, turn)[0] if turn > came else 0.0
-            its *= 1 - others if event.once else 1
-            if hits:
-                every = how_often.sides(how_often.HITS, board, turn)[0]
-                its = max(0.0, min(its, every - others))
+            if hits and turn > came:
+                every = how_often.sides(how_often.HITS, board, turn, once=event.once)[0]
+                share = how_often.hitters(kind, turn, board)
+                its = its * each - share * min(its, every)
+            elif hits:
+                its *= each
+            elif event.once and turn > came:
+                its *= 1 - how_often.on_turn(event, board, turn)[0]
             gave += weight * its
     return gave
+
+
+def fed_event(
+    card: dict,
+    tree: ConceptTree,
+    unit: AbilityUnit,
+    event: how_often.Event,
+    board: Board,
+) -> how_often.Event:
+    """``event``, the one the trigger ``unit`` waits for, with what the card's own lines
+    bring of it beside; where the card is itself of the kind that must hit, the kind."""
+    often = beside(card, tree, unit, board)
+    if not often:
+        return event
+    kind = _hit_kind(unit) if hits_itself(tree, unit) else ""
+    return replace(event, beside=often, of=kind)
 
 
 def _loops(one: AbilityUnit, unit: AbilityUnit) -> bool:
@@ -1063,5 +1100,7 @@ def on[L](link: L, card: dict, board: Board) -> L:
     if not isinstance(event, how_often.Event) or not event.fed or event.beside:
         return link
     at = gates.unit_of(card, one)
-    often = beside(card, at[0], at[0].units[at[1]], board) if at is not None else 0.0
-    return replace(one, rate_event=replace(event, beside=often)) if often else link
+    if at is None:
+        return link
+    fed_one = fed_event(card, at[0], at[0].units[at[1]], event, board)
+    return link if fed_one is event else replace(one, rate_event=fed_one)

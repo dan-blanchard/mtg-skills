@@ -1819,7 +1819,9 @@ def _rate_in(
     own, after = how_often.sides(
         link.event_row, board, turn, once=link.event_once, colours=link.event_colours
     )
-    narrow = qp.factor(qp.row("Q1.1")) if link.event_narrowed else 1
+    narrow = how_often.narrow_share(
+        how_often.hit_kind(link), turn, board, narrowed=link.event_narrowed
+    )
     # what the card's own lines bring beside the row's comes on your own turn
     own = own * narrow + how_often.brought(link)
     if link.event_once:
@@ -2206,6 +2208,7 @@ def group_reach(
     own mix (the average deck's share, the owner's decision 77). A creature's
     own ability whose printed narrowing names itself (:func:`_counts_itself`):
     ``1 + E[N - 1 | N >= 1] s``; one it does not name: ``E[N - 1 | N >= 1] s``.
+    A creature that died is among them no more ("other" read for it).
     A turn the cell is thin on (at or before ``thin_zero_through``) reads 0."""
     key = _turn_key(turn)
     count = _count(board, turn)
@@ -2213,8 +2216,10 @@ def group_reach(
         # its other arm: your Vehicles, creatures on the turns they are crewed
         n, cell = group_reach(replace(link, vehicles=False), card, board, turn)
         return n + _vehicles_crewed(board, turn), cell
+    # as its own card dies it is none of them (CR 109.2)
+    others_only = link.others or link.own_death
     if _own_creature(link, card):
-        n = count["e_others_given_1" if link.others else "e_n_given_1"]
+        n = count["e_others_given_1" if others_only else "e_n_given_1"]
     else:
         n = count["p_at_least_1"] * count["e_n_given_1"]
     if attackers_read(link):
@@ -2228,11 +2233,8 @@ def group_reach(
     if here is None:
         return 0.0, cell
     share = _kind_share(link, here, board, turn)
-    itself = (
-        _counts_itself(link, card)
-        if _own_creature(link, card) and not link.others
-        else None
-    )
+    own = _own_creature(link, card)
+    itself = _counts_itself(link, card) if own and not others_only else None
     if itself is None:
         return n * share, here["mix"]
     others = count["e_others_given_1"] * share

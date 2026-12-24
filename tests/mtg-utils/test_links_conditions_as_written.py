@@ -273,17 +273,16 @@ def test_a_reflexive_choice_gates_both_of_its_modes(board):
     """Gorbag of Minas Morgul ({1}{B}): "Whenever a Goblin or Orc you control
     deals combat damage to a player, you may sacrifice it. When you do,
     choose one — • Draw a card. • Create a Treasure token." Each mode is the
-    reflexive's: counted once (a gated trigger), at the cast: the card
-    0.95 x 0.70 x 0.8713 = 0.5794 (it read 0.8277), the Treasure's mana
-    0.70 x 1 x 0.8713 = 0.6099 (it read 0.8713); never more than the hits of
-    a Goblin or an Orc: with its own body's, an Orc, 1.25, 1.17 and 1.03, over the
-    once on every board."""
+    reflexive's: counted once (a gated trigger), and never more than the hits of
+    a Goblin or an Orc: its own body's, an Orc's, and of the others' counted hits
+    the kind's share: .688, .605 and .534. The card is 0.95 x 0.70 of them, the
+    Treasure's mana 0.70 x 1."""
     card = test_card("Gorbag of Minas Morgul")
-    out = cast_by(2, board, "creature")
+    hits = {"limited": 0.6877, "brawl": 0.6052, "commander": 0.5343}[board.name]
     assert cards_gained(card, board) == pytest.approx(
-        DELIVERED * COND * out, rel=WITHIN
+        DELIVERED * COND * hits, rel=WITHIN
     )
-    assert mana_made(card, board) == pytest.approx(COND * out, rel=WITHIN)
+    assert mana_made(card, board) == pytest.approx(COND * hits, rel=WITHIN)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)

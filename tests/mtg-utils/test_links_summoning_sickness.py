@@ -788,7 +788,7 @@ STILL = [
     (
         "Yuriko, the Tiger's Shadow",
         cards_gained,
-        (0.9550, 0.9325, 0.8727),
+        (0.5390, 0.4459, 0.4217),
     ),
     # waits on its one route (above)
     (

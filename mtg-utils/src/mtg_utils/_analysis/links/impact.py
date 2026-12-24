@@ -5511,9 +5511,11 @@ def bodies(card: dict, board: Board) -> float:
         or back_face.crafted_thing(printed)
         or back_face.counted(printed)
         or back_face.walker(printed)
+        or faces.is_room(printed)
     ):
         # its back's lines on the counted turns its Siege has fallen, it has been
-        # crafted, or its front has turned to the planeswalker, not at every cast
+        # crafted, or its front has turned to the planeswalker, not at every cast; a
+        # Room's doors each as it opens (CR 709.5)
         turned = faces.reads(card, board)
         if turned:
             return sum(bodies(one.card, one.board) for one in turned)

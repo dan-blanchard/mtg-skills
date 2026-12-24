@@ -52,6 +52,12 @@
    "beside": "a creature of yours attacked this turn .51 to .59, an instant or sorcery in your graveyard .56 on turn 5, six lands on turn 7 .66 and seven .32"
   }
  },
+ "kind_steps": {
+  "WithKeyword:Deathtouch": {
+   "step": "seldom",
+   "why": "G764: the others' creatures with deathtouch, a kind no file counts; of the other creatures' hits on a player .03 (MOM) and .09 (FIN) were by one"
+  }
+ },
  "rows": [
   {
    "id": "Q1.1",

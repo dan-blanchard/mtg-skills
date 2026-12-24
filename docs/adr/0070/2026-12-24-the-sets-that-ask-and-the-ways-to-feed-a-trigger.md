@@ -42,11 +42,14 @@ findings, mended:
   "a creature you control" the hits, "one or more" the turns with one. Elegy Acolyte .75 to
   .49 cards, Bident of Thassa .65 to 1.01, Ongoing Investigation .53 to 1.20.
 - A HIT BY A KIND THE CARD ITSELF IS ("whenever a Dragon you control deals combat damage to a
-  player" on a Dragon; `fed.hits_itself`): its own body's hits, as "whenever this creature
-  deals combat damage to a player" reads them (with haste on the turn it comes too), beside
-  the others' seven in ten, never above every hit counted; "one or more" goes off once where
-  both hit. Zurgo and Ojutai .40 to 1.01 cards, Kastral, the Windcrested .27 to .47, Yuriko,
-  the Tiger's Shadow .67 to .96 (every hit there is).
+  player" on a Dragon; `fed.hits_itself`, G764) is two parts that never overlap: its own body's
+  hits whole, as "whenever this creature deals combat damage to a player" reads them (with haste
+  on the turn it comes too), and the others', every counted hit of yours less its own times the
+  share of your creatures that are of the kind on that turn (`kinds_beside.json`'s `share`;
+  deathtouch, which no file counts, the ladder's "seldom"; another kind no file counts, the one
+  condition value). "One or more" goes off on the turns its own hit comes, and on the rest where
+  another's does; a double striker's own hit counts twice (CR 702.4b). Zurgo and Ojutai .75
+  cards, Kastral, the Windcrested .29, Yuriko, the Tiger's Shadow .54, Fynn's hits .68.
 - A LIFE GAIN: "whenever you gain life" goes off at each gain the card's own lines give you
   too (South Wind Avatar's drain .21 to .96) and, on a creature with lifelink, at each of
   its attacks and blocks (`Board.combat_rate`'s "attacks or blocks", .52 a later turn, a

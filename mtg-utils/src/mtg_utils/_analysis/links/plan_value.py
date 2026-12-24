@@ -245,7 +245,7 @@ def _event(card: dict, link: wt.WaitLink, board: Board) -> how_often.Event | str
     event = cast("Any", dt.event_facts(tree, tree.units[index]).get("rate_event"))
     if not isinstance(event, Event) or not event.fed:
         return event or None
-    return replace(event, beside=fed.beside(card, tree, tree.units[index], board))
+    return fed.fed_event(card, tree, tree.units[index], event, board)
 
 
 def _came(

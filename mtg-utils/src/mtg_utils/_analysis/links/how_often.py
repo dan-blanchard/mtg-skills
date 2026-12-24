@@ -167,6 +167,40 @@ class Event:
     #: It goes off once in all: its ability gives its own card up. Its card's own
     #: entering is certain, so an event that is that too is none.
     single: bool = False
+    #: The kind of creature a hit is asked of, where the card is itself of it: its own
+    #: hits come by ``beside``, the others' as often as that kind is counted (G764).
+    of: str = ""
+
+
+def hitters(kind: str, turn: int, board: Board) -> float:
+    """The share of the OTHER creatures' hits that a trigger waiting for a ``kind``'s
+    hit reads on own turn ``turn``: the kind's counted share; for a kind no file counts
+    its filed step (``data/quick_pass.json``), else the one condition value (row
+    Q1.1)."""
+    from mtg_utils._analysis.links import quick_pass as qp
+
+    share = having.hitter_share(kind, turn, board)
+    if share is not None:
+        return share
+    step = qp.table()["kind_steps"].get(kind)
+    return qp.step(step["step"]) if step else qp.factor(qp.row("Q1.1"))
+
+
+def narrow_share(of: str, turn: int, board: Board, *, narrowed: bool) -> float:
+    """What a row's count is multiplied by on own turn ``turn``: the hitting kind's
+    share (``of``: :attr:`Event.of`), else the one condition value for a narrowing no
+    file counts."""
+    from mtg_utils._analysis.links import quick_pass as qp
+
+    if of:
+        return hitters(of, turn, board)
+    return qp.factor(qp.row("Q1.1")) if narrowed else 1
+
+
+def hit_kind(link: object) -> str:
+    """:attr:`Event.of` of the event of a ``link`` a number has read."""
+    event = getattr(link, "rate_event", None)
+    return event.of if isinstance(event, Event) else ""
 
 
 def event_of(tree: ConceptTree, unit: AbilityUnit) -> Event | None:
@@ -789,10 +823,8 @@ def _key(turn: int) -> str:
 def on_turn(event: Event, board: Board, turn: int) -> Sides:
     """How often ``event`` comes on your own turn ``turn`` and on the opponent's after
     it; a narrowing no file counts at the one condition value (row Q1.1)."""
-    from mtg_utils._analysis.links import quick_pass as qp
-
     own, after = sides(event.row, board, turn, once=event.once, colours=event.colours)
-    share = qp.factor(qp.row("Q1.1")) if event.narrowed else 1
+    share = narrow_share(event.of, turn, board, narrowed=event.narrowed)
     mine = 0.0 if event.after else own * share + event.beside
     return (
         min(mine, 1.0) if event.once else mine,

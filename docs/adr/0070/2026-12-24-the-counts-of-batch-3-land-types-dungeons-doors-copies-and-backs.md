@@ -54,7 +54,7 @@ Four of the five are read here; the backs nobody had counted are another slice.
 - Eccentric Apprentice's one-turn 1/1 flier is still unread, with its word.
 - Not on the types' row yet: Gaea's Might (a trick reads its own row), Zar Ojanen's
   "toughness less than", Bortuk Bonerattle's "mana value at most", Sphinx of Clear Skies.
-- A Room's dearer door still opens less often than in the games where it was not cast: a
+- The door opened second still opens less often than in the games where it was not cast: a
   Room is held to stay as other permanents do, Auras among them (backlog).
 - A copy found is not read as a card that finds in its turn, and a search for ANOTHER card's
   name keeps the condition value: whether a deck holds that card is counted, and unread.

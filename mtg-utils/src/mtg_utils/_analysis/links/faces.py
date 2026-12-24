@@ -683,7 +683,7 @@ def _halves(card: dict, board: Board) -> tuple[FaceRead, ...]:
 _DOORS: dict[str, tuple[tuple[ConceptTree, ...], tuple[dict, dict]]] = {}
 
 
-def _is_room(card: dict) -> bool:
+def is_room(card: dict) -> bool:
     halves = card.get("card_faces") or ()
     return len(halves) > 1 and all(
         ROOM in str(half.get("type_line") or "") for half in halves
@@ -826,7 +826,7 @@ def reads(card: dict, board: Board) -> tuple[FaceRead, ...]:
         return ()
     if card.get("layout") == PREPARE:
         return _prepared(card, board) or _dearer(card, board)
-    if _is_room(card):
+    if is_room(card):
         return _doors(card, board)
     whole_card = whole(card)
     if bf.died_back(whole_card) is not None:

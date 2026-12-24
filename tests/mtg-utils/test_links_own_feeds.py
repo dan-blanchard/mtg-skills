@@ -211,11 +211,12 @@ def test_an_exhaust_ability_is_activated_once_by_its_card():
 
 
 def test_a_card_cast_from_their_library_is_a_spell_you_do_not_own():
-    """Vaan, Street Thief casts .37 cards of theirs (.46 turns with a hit by others of
-    its kinds and .32 more by its own body, a Scout's, by what may be cast of them) and
-    grows each of its kind then: the counters rise by more than the casts themselves."""
+    """Vaan, Street Thief casts cards of theirs on the .50 turns with a hit (his own
+    body's .47, a Scout's, and on the turns it brings none the others' of its kinds, a
+    fifth to a seventh of them by the kinds' counted share), by what may be cast of them,
+    and grows each of its kind then."""
     vaan = boosted(testkit.test_card("Vaan, Street Thief"), LIMITED)
-    assert 0.565 < vaan.events < 0.69
+    assert 0.42 < vaan.events < 0.51
 
 
 def test_a_mill_of_several_brings_a_batch_once():
@@ -235,29 +236,51 @@ def test_nobody_else_activates_this_creatures_ability():
 @pytest.mark.parametrize(
     ("card", "low", "high"),
     [
-        # "one or more Dragons", a Dragon with haste: .7 x .403 turns with a hit of the
-        # others', its own .315 on the .66 later turns without and on the .70 it comes:
-        # .71 looks x .95, a card and half a one each (the best of three): 1.01
-        ("Zurgo and Ojutai", 0.92, 1.12),
-        # "one or more Birds", a Bird: .282 and .315 x .66, x .95: .466
-        ("Kastral, the Windcrested", 0.42, 0.51),
+        # "one or more Dragons", a Dragon with haste: its own .315 on each of 1.65
+        # turns out (.52) and on the turns it brings none the others', a Dragon among
+        # them one in forty: .52 looks x .95, a card and half a one each: .75
+        ("Zurgo and Ojutai", 0.68, 0.82),
+        # "one or more Birds", a Bird: .30 turns with a hit, x .95: .29
+        ("Kastral, the Windcrested", 0.26, 0.32),
     ],
 )
 def test_a_hit_by_a_kind_the_card_is_counts_its_own_hits(card, low, high):
     assert low < cards_gained(testkit.test_card(card), LIMITED) < high
 
 
-def test_the_cards_own_hits_are_no_more_than_the_hits_counted():
-    """Fynn has deathtouch: his own .315 a turn beside .7 of all hits would be more hits
-    (1.34 over his turns) than the count has (1.25). Mu Yanling waits for a creature with
-    flying and has none; Curiosity Crafter for a token: nothing beside. Neither for
-    Raiders' Spoils, no Warrior."""
+def test_the_cards_own_hits_come_whole_and_the_others_by_their_kind():
+    """Fynn has deathtouch: his own .315 a turn (.61 over his turns out) and of every
+    hit counted (1.25) less his own, a tenth (the filed step, no file counting the
+    kind): .68 hits, each two poison counters as before; beside the others' his lines
+    bring .55. Mu Yanling waits for a creature with flying and has none; Curiosity
+    Crafter for a token: nothing beside. Neither for Raiders' Spoils, no Warrior."""
     out = sum(weight for _t, weight in turn_weights(2, LIMITED, "creature"))
-    its = out * _beside("Fynn, the Fangbearer", 0)
-    assert 0.3 * 1.25 * 0.9 < its < 0.3 * 1.25 * 1.02
+    assert 0.52 < out * _beside("Fynn, the Fangbearer", 0) < 0.58
     assert _beside("Mu Yanling, Wind Rider", 1) == 0
     assert _beside("Curiosity Crafter", 0) == 0
     assert _beside("Raiders' Spoils", 0) == 0
+
+
+def test_a_kind_that_is_no_creature_type_reads_its_counted_share():
+    """Virulent Silencer, a nontoken artifact creature: its own .47 hits and .15 of the
+    .54 others' (the share of your creatures that are such, in the sets that play
+    them; the pooled 24 sets say .07): .55."""
+    (poison,) = (
+        figure.value
+        for family in card_readout(
+            testkit.test_card("Virulent Silencer"), LIMITED
+        ).families
+        for figure in family.figures
+        if figure.part.startswith("GivePlayerCounter")
+    )
+    assert 0.53 < poison < 0.56
+
+
+def test_a_double_strikers_own_hit_counts_twice():
+    """Moria Marauder, an Orc with double strike: its own .61 hits twice (CR 702.4b)
+    and .13 of the .64 others': 1.30, x .475 cards a hit: .62. Once over it would be
+    .33."""
+    assert 0.605 < cards_gained(testkit.test_card("Moria Marauder"), LIMITED) < 0.632
 
 
 def test_a_life_gain_of_its_own_lines_feeds():
@@ -272,11 +295,12 @@ def test_a_life_gain_of_its_own_lines_feeds():
 
 def test_the_cards_own_lifelink_feeds():
     """Aerith Gainsborough attacks (.42) or blocks (.10) on 1.48 later turns and may
-    block on the .80 she comes: .85 gains beside .26 of other cards', a counter each;
-    half as many again go to another legendary creature as she dies: 1.68. Archangel of
+    block on the .80 she comes: .85 gains beside .26 of other cards', a counter each
+    (1.06); as she dies a tenth as many again go to the legendary creatures beside her,
+    herself not among them (CR 109.2): 1.16. Archangel of
     Thune: .52 x .94 + .10 x .70 over 1.65 turns out. Exemplar of Light has none."""
     placed = boosted(testkit.test_card("Aerith Gainsborough"), LIMITED).events
-    assert 1.51 < placed < 1.85
+    assert 1.07 < placed < 1.25
     assert 0.31 < _beside("Archangel of Thune", 0) < 0.375
     assert _beside("Exemplar of Light", 0) == 0
 
@@ -429,3 +453,17 @@ def test_a_line_that_scries_feeds_whenever_you_scry_or_surveil():
     is to scry once (CR 701.22a): Arwen's own .11 beside others' .19, at .95 counters."""
     assert 0.2 < _beside("Planetarium of Wan Shi Tong", 1) < 0.28
     assert 0.26 < boosted(testkit.test_card("Arwen Undómiel"), LIMITED).events < 0.32
+
+
+def test_a_body_made_at_a_hit_reads_the_same_hits() -> None:
+    """Etrata, Deadly Fugitive cloaks at her kind's hits, by the same two parts as any
+    other line: .48 cloaks a copy seen, never her own beside seven tenths of every hit
+    (1.16)."""
+    etrata = testkit.test_card("Etrata, Deadly Fugitive")
+    (points,) = (
+        figure.value
+        for family in card_readout(etrata, LIMITED).families
+        for figure in family.figures
+        if family.family == "bodies made (no token)"
+    )
+    assert 3.4 < points < 3.95

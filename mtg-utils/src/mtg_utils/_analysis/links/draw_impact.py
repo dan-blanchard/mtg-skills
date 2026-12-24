@@ -645,8 +645,31 @@ def _arm_share_in(words: tuple[str, ...], asker: str = "") -> float | None:
     if legendary:
         share *= ck.spell_share(ck.LEGENDARY, asker) or 0.0
     if COLOURLESS in words and UNREAD not in words:
-        share *= _colourless_share()
+        dear = _dear_colourless_share(rest) if not (kinds or powers) else None
+        share = share * _colourless_share() if dear is None else dear
     return share
+
+
+def _dear_colourless_share(rest: tuple[str, ...]) -> float | None:
+    """The share of your casts that have no colour and the one mana value or more
+    ``rest`` asks ("a colorless card with mana value 7 or greater"), where the casts of
+    just those are counted (``casts_by_set``, ``colourless|7``): a share of the casts
+    of the sets with cards that ask, never the colourless share of the casts times the
+    share of cards that dear, which are far more often colourless; ``None`` for any
+    other."""
+    from mtg_utils._analysis.links.cost_impact import casts_by_turn
+    from mtg_utils._analysis.links.how_often import casts_by_set
+
+    if len(rest) != 1 or not rest[0].startswith(_AT_LEAST):
+        return None
+    counted = casts_by_set()["kinds"].get(f"{COLOURLESS}|{rest[0][len(_AT_LEAST) :]}")
+    if counted is None:
+        return None
+    return sum(counted["yours"]["own"]) / sum(casts_by_turn("yours", "own", "all"))
+
+
+#: A take's word for a mana value or more.
+_AT_LEAST = "mv>="
 
 
 @cache

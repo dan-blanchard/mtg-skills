@@ -456,6 +456,18 @@ def _names_a_type(kind: str) -> bool:
     )
 
 
+def hitter_share(kind: str, turn: int, board: Board) -> float | None:
+    """The share of your creatures on own turn ``turn`` that are ``kind``, in the
+    average deck of the sets that play it, whatever sort of kind it is (G764): on a
+    board it was not counted on as :func:`group_share` reads it; ``None`` where no file
+    counts the kind."""
+    row = kinds_beside()["share"].get(kind)
+    if row and _counts(board):
+        return _on(row, turn) or 0.0
+    pooled = creature_share(kind, turn)
+    return None if pooled is None else group_share(kind, pooled, turn, board)
+
+
 def group_share(kind: str, pooled: float, turn: int, board: Board) -> float:
     """The share of your creatures a group narrowed to ``kind`` reaches on own turn
     ``turn``, where ``pooled`` is its share over limited's 24 sets as one. A creature
