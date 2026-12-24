@@ -41,7 +41,7 @@ file added to it later is a new line under `files:`, and a new ruling.
 
 The method checker alone, and only by
 
-    dev-guards verdict docs/dev/methods/<slug>.md allowed "<why, in a line>"
+    cd <main checkout>/mtg-utils && uv run --offline dev-guards verdict <the note's full path> allowed "<why, in a line>"
 
 with `allowed`, `refused` or `"ask the owner"` (it goes against something the owner said, or
 nothing the owner said covers it). The command writes `verdict:`, `by:`, `date:` and `why:`

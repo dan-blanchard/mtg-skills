@@ -64,6 +64,11 @@ def test_a_card_named_is_a_card_listed(world: World):
 
 def test_a_rule_cited_is_a_rule_listed(world: World):
     assert "not in `Rules looked up`: CR 603.2" in _rule(world, f"CR 603.2.\n{NONE}")[1]
+    # with its letter it is a rule's number without `CR` too, a unit's letter is none
+    said = _rule(world, f"By 702.19b, for 300.5s and 125.4k.\n{NONE}")[1]
+    assert "not in `Rules looked up`: CR 702.19b" in said
+    assert "300.5" not in said
+    assert "125.4" not in said
 
 
 def test_without_the_names_only_the_lines_are_checked(world: World):
@@ -115,6 +120,14 @@ def test_reading_the_digest_and_other_notes_are_free(world: World, command: str)
         ("rulings-lookup --card 'A // B'", "A // B", ["a", "a // b", "b"], []),
         ("echo slice-kit card 'Mock Ogre'", "Mock Ogre", None, None),
         ("slice-kit card 'Mock Ogre'", "", None, None),
+        # the line that says there is none names it too
+        ("slice-kit card 'Mock Ogre'", "NO SUCH CARD: Mock Ogre", [], []),
+        (
+            "slice-kit card 'Mock Ogre' 'Fauxlight Bat'",
+            "NO SUCH CARD: Mock Ogre\nFauxlight Bat {2}",
+            ["fauxlight bat"],
+            [],
+        ),
     ],
 )
 def test_what_counts_as_a_look_up(command, answer, cards, rules):

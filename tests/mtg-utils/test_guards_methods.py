@@ -107,6 +107,17 @@ def test_a_ruling_stands_in_the_note_and_in_the_state(note, capsys):
         ]
 
 
+def test_the_checkers_own_page_gives_a_command_that_finds_the_note(note):
+    """From main's `mtg-utils`, whatever tree the note lies in: by its full path."""
+    page = (REPO / ".claude" / "agents" / "method-checker.md").read_text()
+    kit = "`uv run --offline dev-guards"
+    assert f"{kit} verdict <the note's full path> <allowed|refused|" in page
+    assert "run in the MAIN checkout's `mtg-utils/`" in page
+    assert f"{kit} pass <number> " in page
+    assert note.is_absolute()
+    assert rule(note, "refused", "a table of names") == 0
+
+
 def test_only_a_method_checker_the_hook_saw_rules(note, capsys):
     held = note.read_text()
     assert cli.main(["verdict", str(note), "allowed", "it reads a pattern"]) == 2

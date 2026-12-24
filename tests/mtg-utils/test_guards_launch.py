@@ -105,6 +105,23 @@ def test_a_message_starts_a_stopped_agent_only_where_there_is_room(world: World)
     assert "starts `a1` again, and 1 agents run" in said
 
 
+def test_a_message_starts_no_agent_in_a_tree_another_took_over(world: World):
+    """The one that stopped, its tree given to the next: the message would set both to
+    work there."""
+    kind = "slice-builder"
+    for name, agent in (("one", "a1"), ("two", "a2")):
+        assert _launch(world, name, world.tree, kind=kind)[0] == "pass"
+        world.say("", {}, agent=agent, event="SubagentStart")
+        if agent == "a1":
+            world.say("", {}, agent=agent, event="SubagentStop")
+    for to in ("a1", "one"):
+        got, said = world.say("SendMessage", {"to": to, "message": "go on"})
+        assert got == "refuse"
+        assert f"starts `{to}` again, and `two` ({kind}) is at work in" in said
+    world.say("", {}, agent="a2", event="SubagentStop")
+    assert world.say("SendMessage", {"to": "a1", "message": "go on"})[0] == "pass"
+
+
 def test_no_launch_on_a_full_disk_or_at_the_usage_line(world: World):
     world.set(least_free_gb=10**9)
     assert "GB of disk is free" in _launch(world, "a")[1]

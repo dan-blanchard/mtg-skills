@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import time
 
 import pytest
@@ -25,6 +26,15 @@ def world(tmp_path_factory) -> World:
     (made.temp / "own").mkdir()
     (made.temp / "kill.py").write_text("run(['pkill', '-f', name])\n")
     (made.temp / "push.sh").write_text("cd /w\ngit push origin main\n")
+    # programs a command runs by another way than `python x.py` and `sh x.sh`
+    gone = f"import shutil\nshutil.rmtree('{made.temp}/old')\n"
+    (made.temp / "wipe.py").write_text(gone)
+    (made.temp / "clean").write_text("#!/usr/bin/env python3\n" + gone)
+    (made.temp / "sweep").write_text(f"#!/bin/sh\nrm -rf {made.temp}/old\n")
+    # what an agent copies keeps its dates; what it clones is a checkout of its own
+    subprocess.run(["cp", "-Rp", made.temp / "old", made.temp / "copied"], check=True)
+    made.git(made.temp, "clone", "-q", str(made.main), "cloned")
+    made.git(made.main, "branch", "side")
     return made
 
 
@@ -124,6 +134,20 @@ def _ask(world: World, command: str, kind: str = "slice-builder") -> str:
             "python3 -c \"open('{main}/.claude/settings.json', 'w')\"",
             "ASK: this writes Claude",
         ),
+        # what runs the guards' own files is theirs, whatever way it is spelled
+        ("python3 -m mtg_utils._guards.passes pass 3 x", "method checker's word"),
+        (
+            "cd x && uv run python -m mtg_utils._guards.cli verdict x",
+            "method checker's",
+        ),
+        ("python3 {tree}/mtg-utils/src/mtg_utils/_guards/methods.py x", "method check"),
+        (
+            (
+                "python3 -c 'from mtg_utils._guards.state import State;"
+                ' State().record_verdict("a", "allowed", p, "a", "method-checker")\''
+            ),
+            "written by the guards alone",
+        ),
     ],
 )
 def test_what_is_refused(world: World, command: str, why: str):
@@ -167,6 +191,19 @@ def test_what_is_refused(world: World, command: str, why: str):
         "sed -i '' s/a/b/ {tree}/mtg-utils/src/mtg_utils/_guards/hook.py",
         "dev-guards status",
         "cd {temp} && git init -q new && git -C new stash",
+        # reading, checking, adding and committing the guards' files runs none of them
+        "cat mtg-utils/src/mtg_utils/_guards/methods.py",
+        "sed -n 1,9p mtg-utils/src/mtg_utils/_guards/passes.py | head",
+        "grep -n x mtg-utils/src/mtg_utils/_guards/install.py",
+        "uv run ruff check src/mtg_utils/_guards/methods.py",
+        "uv run python -m pytest ../tests/mtg-utils/test_guards_methods.py -k passes",
+        "python3 -m py_compile mtg-utils/src/mtg_utils/_guards/install.py",
+        "git diff mtg-utils/src/mtg_utils/_guards/passes.py",
+        "git add mtg-utils/src/mtg_utils/_guards/methods.py && git commit -qm x",
+        (
+            "MTG_SKILLS_GUARDS_DIR={temp}/own python3 -c 'from mtg_utils._guards.state"
+            ' import State; State().record_verdict("a", "allowed", p, "a", "b")\''
+        ),
     ],
 )
 def test_what_goes_through(world: World, command: str):
@@ -185,3 +222,252 @@ def test_a_folder_is_dated_by_its_birth_not_its_last_change(world: World):
     os.utime(old, (1, 1))
     born = commands.born(str(old))
     assert born == getattr(old.stat(), "st_birthtime", 1.0)
+
+
+MERGE = "by the merge alone"
+
+
+@pytest.mark.parametrize(
+    ("command", "why"),
+    [
+        *(
+            (f"git -C {{main}} {how}", MERGE)
+            for how in (
+                "merge --ff-only side",
+                "commit -qam x",
+                "pull",
+                "pull --ff-only origin main",
+                "rebase origin/main",
+                "reset --keep side",
+                "reset HEAD~1",
+                "cherry-pick side",
+                "revert HEAD",
+                "am x.patch",
+                "checkout side",
+                "checkout -b new",
+                "checkout -- mtg-utils/a.py",
+                "switch side",
+                "restore mtg-utils/a.py",
+                "bisect start",
+                "bisect reset",
+                "clean -fd",
+                "apply x.patch",
+                "rm mtg-utils/a.py",
+                "mv mtg-utils/a.py b.py",
+                "branch -f main side",
+                "branch -d main",
+                "branch -m other",
+                "update-ref refs/heads/main side",
+                "update-ref refs/heads/side HEAD",
+                "symbolic-ref HEAD refs/heads/side",
+                "fetch origin main:main",
+                "fetch origin x:y",
+                "fetch . side:main",
+            )
+        ),
+        ("cd {main} && nice git merge side", MERGE),
+        ("cd {main}/mtg-utils; git commit -qm x", MERGE),
+        # main itself, from any worktree
+        ("git branch -f main HEAD", MERGE),
+        ("git branch -D main", MERGE),
+        ("git branch -M main old", MERGE),
+        ("git checkout -B main", MERGE),
+        ("git switch -C main", MERGE),
+        ("git update-ref refs/heads/main HEAD", MERGE),
+        ("git update-ref --stdin <<'E'\nupdate refs/heads/main HEAD\nE", MERGE),
+        ("git fetch . HEAD:main", MERGE),
+        ("git fetch origin +side:refs/heads/main", MERGE),
+        # a file git tracks there
+        ("echo x > {main}/mtg-utils/a.py", "mtg-utils/a.py in"),
+        ("cd {main} && echo x >> mtg-utils/a.py", "mtg-utils/a.py in"),
+        ("sed -i '' s/a/b/ {main}/mtg-utils/a.py", "mtg-utils/a.py in"),
+        ("rm {main}/mtg-utils/a.py", "mtg-utils/a.py in"),
+        ("mv {main}/mtg-utils/a.py /tmp/", "mtg-utils/a.py in"),
+        ("mv /tmp/a.py {main}/mtg-utils/", "mtg-utils/a.py in"),
+        ("cp /tmp/x.py {main}/mtg-utils/a.py", "mtg-utils/a.py in"),
+        ("cat x | tee {main}/mtg-utils/a.py", "mtg-utils/a.py in"),
+        (
+            (
+                "python3 - <<'E'\nfrom pathlib import Path\n"
+                "p = Path('{main}') / 'mtg-utils' / 'a.py'\np.write_text('x')\nE"
+            ),
+            "mtg-utils/a.py in",
+        ),
+    ],
+)
+def test_main_and_its_checkout_are_changed_by_the_merge_alone(world, command, why):
+    said = _ask(world, command)
+    assert why in said
+    assert "worktree add" in said  # what to do instead
+    assert "slice-kit merge" in said
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        *(
+            f"git -C {{main}} {how}"
+            for how in (
+                "fetch origin",
+                "fetch -q --prune origin",
+                "fetch origin main",
+                "fetch origin +refs/heads/*:refs/remotes/origin/*",
+                "status --short",
+                "log --oneline -3 main",
+                "show HEAD:mtg-utils/a.py",
+                "diff main side",
+                "worktree list",
+                "worktree prune",
+                "worktree add -q {temp}/another -b another main",
+                "branch side-two main",
+                "branch -D side",
+                "branch --list main",
+                "rev-parse main",
+                "bisect log",
+                "symbolic-ref HEAD",
+                "ls-files",
+            )
+        ),
+        "git merge main",
+        "git rebase main",
+        "git checkout -b fresh main",
+        "git checkout main -- mtg-utils/a.py",
+        "git reset --hard main",
+        "git commit -qam x",
+        "git pull --rebase origin main",
+        "echo x > mtg-utils/a.py",
+        "cp {main}/mtg-utils/a.py /tmp/x.py",
+        "cat {main}/mtg-utils/a.py > /tmp/x",
+        "echo x > {main}/new-and-not-tracked.log",
+        "python3 -c \"print(open('{main}/mtg-utils/a.py').read())\"",
+        "cd {main}/mtg-utils && uv run --offline slice-kit merge a b c --review d",
+    ],
+)
+def test_what_leaves_main_as_it_is_goes_through(world: World, command: str):
+    assert _ask(world, command) == ""
+
+
+@pytest.mark.parametrize("tool", ["Write", "Edit", "NotebookEdit"])
+def test_a_tracked_file_of_main_is_not_edited(world: World, tool: str):
+    key = "notebook_path" if tool == "NotebookEdit" else "file_path"
+    got, said = world.say(tool, {key: f"{world.main}/mtg-utils/a.py"})
+    assert got == "refuse"
+    assert "mtg-utils/a.py in" in said
+    assert world.say(tool, {key: f"{world.main}/scratch.py"})[0] == "pass"
+    assert world.say(tool, {key: f"{world.tree}/mtg-utils/a.py"})[0] == "pass"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh pr merge 3 --squash",
+        "gh api -X POST repos/{owner}/{repo}/merges -f base=main -f head=x",
+        "gh api --method PATCH repos/o/r/git/refs/heads/main -f sha=1",
+        "gh api --method=DELETE repos/o/r/branches/main/protection",
+        "gh api -XPUT repos/o/r/pulls/3/merge",
+        "gh api repos/o/r/merges -f base=main",
+        "gh api repos/o/r/merges --input x.json",
+        "gh api graphql -f query='mutation { mergePullRequest(input: {}) { x } }'",
+        "gh repo edit --default-branch x",
+        "gh repo delete o/r --yes",
+        "gh ruleset delete 3",
+        "git send-pack origin main",
+        "git -c alias.x=push x origin main",
+        "python3 -c \"subprocess.run(['gh', 'pr', 'merge', '3'])\"",
+    ],
+)
+def test_github_is_not_written_by_hand(world: World, command: str):
+    said = _ask(world, command)
+    assert "by hand" in said
+    assert "slice-kit merge" in said
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh api repos/{owner}/{repo}/commits/x/check-runs?per_page=100",
+        "gh api -X GET search/issues -f q=x",
+        "gh api --paginate repos/o/r/issues --jq '.[].title'",
+        "gh api graphql -f query='query { viewer { login } }'",
+        "gh run list --branch main",
+        "gh run view 3 --log-failed",
+        "gh pr view 3",
+        "gh issue view 7",
+        "gh repo view",
+        "gh ruleset list",
+        "gh pr create --title x --body y",
+    ],
+)
+def test_github_is_read_freely(world: World, command: str):
+    assert _ask(world, command) == ""
+
+
+@pytest.mark.parametrize(
+    ("command", "why"),
+    [
+        ("uv run {temp}/wipe.py", "there before you began"),
+        ("uv run --with x python {temp}/wipe.py", "there before you began"),
+        ("cd {temp} && ./clean", "there before you began"),
+        ("{temp}/sweep --all", "there before you began"),
+        ("python3 -c \"os.system('rm -rf {temp}/old')\"", "there before you began"),
+        (
+            "python3 -c \"subprocess.run('rm -rf {temp}/old', shell=True)\"",
+            "there before you began",
+        ),
+        ("python3 -c \"run('git push origin x'.split())\"", "pushed by hand"),
+        ("python3 -c \"run(['bash', '-c', 'git stash'])\"", "shared by every worktree"),
+        (
+            (
+                "python3 - <<'E'\nR = Path('{temp}')\nfor name in ['old', 'logs']:\n"
+                "    shutil.rmtree(R / name)\nE"
+            ),
+            "there before you began",
+        ),
+        (
+            (
+                "python3 - <<'E'\nfor p in Path('{temp}').glob('ol*'):\n"
+                "    shutil.rmtree(p, ignore_errors=True)\nE"
+            ),
+            "there before you began",
+        ),
+        (
+            (
+                "python3 - <<'E'\ndef gone(d):\n    shutil.rmtree(d)\n"
+                "gone('{temp}/old')\nE"
+            ),
+            "there before you began",
+        ),
+        ("python3 -c 'shutil.rmtree(json.load(open(x))[0])'", "does not settle"),
+        ("pgrep -f x | while read p; do kill $p; done", "not stopped by its name"),
+        ("rm -rf {temp}/copied/../old", "there before you began"),
+    ],
+)
+def test_a_delete_is_found_whatever_program_it_stands_in(world, command, why):
+    assert why in _ask(world, command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "rm -rf {temp}/copied",  # its dates are the old ones', it is not
+        "rm -rf {temp}/cloned",
+        "python3 -c \"shutil.rmtree('{temp}/own')\"",
+        "python3 - <<'E'\nT = tempfile.mkdtemp()\nshutil.rmtree(T)\nE",
+        (
+            "python3 - <<'E'\nwith tempfile.TemporaryDirectory() as t:\n"
+            "    shutil.rmtree(Path(t) / 'x')\nE"
+        ),
+        "python3 -c \"print('shutil.rmtree(x)')\"",
+        "python3 -c \"run('git log -1'.split())\"",
+        "ls | while read p; do echo $p; done",
+    ],
+)
+def test_ordinary_work_that_deletes_goes_through(world: World, command: str):
+    assert _ask(world, command) == ""
+
+
+def test_an_old_file_in_a_new_folder_makes_it_no_own_folder(world: World):
+    """A folder with old dates is the agent's only where nothing in it was there before."""
+    kept = world.temp / "old" / "deep"
+    assert not commands._made_since(str(world.temp / "old"), time.time())
+    assert "there before you began" in _ask(world, f"rm -rf {kept}")

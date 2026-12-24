@@ -190,7 +190,7 @@ def test_a_pass_the_hook_did_not_see_passes_nothing(world: World, monkeypatch, c
 
 
 @pytest.mark.parametrize("old", [False, True])
-def test_an_agent_that_ran_before_the_hooks_says_who_it_is(world: World, old: bool):
+def test_an_agent_that_ran_before_the_hooks_says_who_it_is(world: World, old):
     """By its transcript, in each form Claude Code has begun one."""
     path = world.transcript("a7", f"SLICE: old-one TREE: {world.tree}\nx", old=old)
     first = json.loads(path.read_text().splitlines()[0])

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -54,6 +55,32 @@ def test_install_keeps_what_is_there_and_can_run_again(world: World):
     before = path.read_text()
     assert _run(world, "install") == 0
     assert path.read_text() == before
+
+
+@pytest.mark.parametrize("old", ["", "/their/own hooks"])
+def test_the_undo_line_switches_them_off_in_a_plain_terminal(world, capsys, old):
+    """It is printed at the end; neither `uv` nor this package has to work for it."""
+    path = world.main / install.SETTINGS
+    kept = {"permissions": {"allow": ["Bash(ls:*)"]}}
+    path.write_text(json.dumps(kept))
+    if old:
+        world.git(world.main, "config", "core.hooksPath", old)
+    assert _run(world, "install") == 0
+    assert _run(world, "install") == 0  # again: what is kept is as before the first
+    *_, head, line = capsys.readouterr().out.splitlines()
+    assert head == "TO SWITCH THEM OFF, the owner alone, in a plain terminal:"
+    assert install.hooks_on(world.main) is None
+    shutil.rmtree(world.main / install.GUARDS)
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(world.temp)}
+    subprocess.run(["/bin/sh", "-c", line], check=True, env=env, cwd="/")
+    assert _settings(world) == kept
+    ran = subprocess.run(
+        ["git", "-C", str(world.main), "config", "core.hooksPath"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert ran.stdout.strip() == old
 
 
 def test_every_hook_blocks_where_it_breaks_and_names_whole_paths(world: World):

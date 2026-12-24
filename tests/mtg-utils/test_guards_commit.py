@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -63,6 +64,19 @@ def test_a_new_parser_file_without_a_note_cannot_be_committed(repo):
     assert commit(repo, allowed).returncode == 0
     assert head(repo) != before
     assert git(repo, "show", "--stat").stdout.count(NEW.rpartition("/")[2]) == 1
+
+
+def test_a_row_more_in_a_table_of_cards_said_otherwise_cannot_be_committed(repo):
+    path = f"{files.TABLES}reworded_clauses.json"
+    most = files.rows_allowed(path)
+
+    def rows(n: int) -> dict[str, str]:
+        return {path: json.dumps({"rows": [{"card": "Fictional"}] * n})}
+
+    ran = commit(repo, rows(most + 1))
+    assert ran.returncode != 0
+    assert f"{most + 1} rows, and it may hold {most}" in ran.stderr
+    assert commit(repo, rows(most)).returncode == 0
 
 
 def test_a_linked_worktree_is_held_by_the_same_hook(repo, tmp_path):

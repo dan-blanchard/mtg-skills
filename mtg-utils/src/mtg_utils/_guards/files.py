@@ -456,7 +456,8 @@ def _more_rows(tree: Path, standing: Iterable[str]) -> Iterator[Finding]:
             why = (
                 f"{held} rows, and it may hold {most}: no card is said otherwise in a "
                 "table any more. Write a rule of our parser over the card's printed "
-                "words (the guide `parser-rules`); these tables only shrink"
+                "words (the guide `parser-rules`); these tables only shrink. (A branch "
+                "begun before main's own shrank: rebase it, and take main's table)"
             )
             yield Finding("rows", path, 1, why)
 

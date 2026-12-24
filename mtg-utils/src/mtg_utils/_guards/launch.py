@@ -215,8 +215,8 @@ def guard(event: dict, state: State, settings: dict) -> Refuse | None:
 
 
 def from_transcript(path: str) -> tuple[str, str, str, float]:
-    """The header and the start of an agent the hooks never saw launched: its prompt is the
-    first record of type ``user`` in its transcript, whatever stands before it (an
+    """The header and the start of an agent the hooks never saw launched: its prompt is
+    the first record of type ``user`` in its transcript, whatever stands before it (an
     ``attachment``, since Claude Code 2.1.357). "" and 0.0 where there is none."""
     import json
     from datetime import datetime

@@ -2,9 +2,9 @@
 
 An agent that committed hands back a clean tree whose files pass, whose very commit went
 through ``slice-kit pre-review``, and whose new card names and rule numbers it looked up
-itself. A reviewer hands back its verdict as a file. One nobody can place says whose work
-it is first (``_unknown``). ``NOT DONE:`` at the start of the
-message lets an agent stop at its limit; its commit then counts as not done.
+itself. A reviewer hands back its verdict as a file. One nobody can place first says
+whose work it is (``_unknown``). ``NOT DONE:`` at the start of the message lets an agent
+stop at its limit; its commit then counts as not done.
 """
 
 from __future__ import annotations
@@ -265,8 +265,8 @@ def _verdict(agent: Agent) -> str | None:
 
 
 def _unknown(agent: Agent, name: str, message: str, state: State) -> str | None:
-    """An agent whose launch no hook saw and whose transcript shows no prompt: nobody can
-    say which tree or verdict is its own, so it says so itself, and that is checked."""
+    """An agent whose launch no hook saw and whose transcript shows no prompt: nobody
+    can say which tree or verdict is its own, so it does, and that is checked."""
     slice_, tree, verdict = header(message)
     if slice_ and tree:
         state.adopt(name, slice_, tree_of(tree), verdict, agent.started)
