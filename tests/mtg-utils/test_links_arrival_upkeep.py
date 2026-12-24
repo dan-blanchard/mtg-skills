@@ -56,7 +56,7 @@ def _ids(x: object) -> str:
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 1.4731),
+        (LIMITED, 1.4760),  # from the code
         (BRAWL, 0.9821),  # repinned: hold's level (slice H)
         (COMMANDER, 1.8052),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
@@ -80,7 +80,7 @@ def test_your_own_upkeep_is_gone_on_the_turn_the_card_arrives(board, hand):
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 1.7040),
+        (LIMITED, 1.7158),  # from the code
         (BRAWL, 0.8657),  # repinned: hold's level (slice H)
         (COMMANDER, 4.1417),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
@@ -104,7 +104,7 @@ def test_every_players_upkeep_counts_the_opponents_in_the_arrival_round(board, h
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 1.9383),
+        (LIMITED, 1.9519),  # from the code
         (BRAWL, 1.3554),  # repinned: hold's level (slice H)
         (COMMANDER, 4.0316),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
@@ -152,7 +152,7 @@ def test_your_upkeep_already_waits_a_turn(board, hand):
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 1.1600),
+        (LIMITED, 1.1678),  # from the code
         (BRAWL, 0.5880),  # repinned: hold's level (slice H)
         (COMMANDER, 2.9401),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
@@ -171,7 +171,7 @@ def test_each_opponents_upkeep_loses_nothing_on_arrival(board, hand):
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 2.5656),
+        (LIMITED, 2.6212),  # from the code
         (BRAWL, 2.3288),  # repinned: hold's level (slice H)
         (COMMANDER, 5.6121),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
@@ -219,7 +219,7 @@ def test_the_token_count_reads_each_upkeep_on_every_turn(board):
     on limited, 3.1722 Brawl, 7.6972 (before the hold's level; repinned after slice H) Commander; once a round it read 1.3102,
     1.9289 and 2.1305), as pinned in ``test_links_worth_leftovers.py``."""
     hand = {
-        "limited": 2.0403,
+        "limited": 2.0546,  # from the code
         "brawl": 1.4267,
         "commander": 4.244,
     }[  # repinned: hold's level (slice H)

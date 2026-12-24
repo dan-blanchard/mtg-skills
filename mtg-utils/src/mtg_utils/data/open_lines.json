@@ -202,16 +202,6 @@
    ]
   },
   {
-   "card": "Salvation Swan",
-   "field": "triggers",
-   "said": "Whenever ~ or another Bird you control enters, exile up to one target creature you control without flying. Return it to the battlefield under its owner's control with a flying counter on it at the beginning of the next end step.",
-   "read": "c981f1c1d63d0608c2bc6b5bf57533c1ba8601a3209373619a7de4d8a258e37f",
-   "word": "keyword counter on a returned creature",
-   "stands": [
-    "*"
-   ]
-  },
-  {
    "card": "Scientist Supreme of A.I.M.",
    "field": "abilities",
    "said": "Pay 2 life: Copy target activated or triggered ability you control from an artifact source. You may choose new targets for the copy. Activate only during your turn and only once each turn.",
@@ -1395,6 +1385,13 @@
    "stands": [
     "*"
    ]
+  },
+  {
+   "card": "Estrid's Invocation",
+   "field": "static_abilities",
+   "said": "You may have ~ enter as a copy of an enchantment you control, except it has \"At the beginning of your upkeep, you may exile ~. If you do, return it to the battlefield under its owner's control.\"",
+   "read": "697d1e5591bea0bba941ed063808c26e232c4144ce8ba017a8f7dc14c33fcba9",
+   "word": "it enters as a copy of an enchantment of yours (CR 707.5); read as the upkeep trigger alone"
   }
  ]
 }

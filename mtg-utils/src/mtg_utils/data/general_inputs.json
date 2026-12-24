@@ -350,6 +350,221 @@
     "per": "cards gained per crack",
     "source": "the rule, CR 111.10s and CR 701.44a"
    }
+  },
+  "their_choice": {
+   "per": "one resolution of a line that takes life (or deals damage) unless its player gives up something: the share in which they give a card, a permanent, or neither (life)",
+   "population": "strict 17Lands games, both seats, the line logged once, turns with no attack (combat's losses mix with its own); decks that hold the card; once: a line that comes as its card arrives, each turn: a line at each end step, the plain mean of its two cards",
+   "source": "impact/counts3-b/make_their_choice.py over impact/run-counts-3b/cells.json (sha256 754226472bf0a61231305d3248e242daadfd1e148cf4a9735c8fe284cec3340d) and, beside it, impact/rederive-counts-3/mine.json (sha256 e66f70b710b5c7cb081efe02f722ffff1e336e3bba25f892d78d2ad54fbbfd74)",
+   "sets": [
+    "BLB",
+    "DSK"
+   ],
+   "n_counts": "second_run: resolutions; blind: turns that held one, so fewer",
+   "reads_rule": "exclusive arms of one resolution, each at its share and never at full; the permanent is one less the other two; any other card of the same offer reads the row of its kind, stated; an offer of another kind has no row",
+   "status": "measured",
+   "boards": {
+    "limited": "measured",
+    "brawl": "carried",
+    "commander": "carried"
+   },
+   "offers": {
+    "a card or a nonland permanent": {
+     "once": {
+      "card": 0.203,
+      "life": 0.5993,
+      "permanent": 0.1977,
+      "counted_twice": {
+       "Thornplate Intimidator": {
+        "second_run": {
+         "card": 0.203,
+         "life": 0.5993,
+         "n": 61930,
+         "permanent": 0.1977
+        },
+        "blind": {
+         "n": 45211,
+         "card": 0.1969,
+         "life": 0.5993,
+         "permanent": 0.2038
+        }
+       }
+      }
+     },
+     "each turn": {
+      "card": 0.2803,
+      "life": 0.5188,
+      "permanent": 0.2009,
+      "counted_twice": {
+       "Starseer Mentor": {
+        "second_run": {
+         "card": 0.2994,
+         "life": 0.5019,
+         "n": 11951,
+         "permanent": 0.1987
+        },
+        "blind": {
+         "n": 11416,
+         "card": 0.2915,
+         "life": 0.5019,
+         "permanent": 0.2066
+        }
+       },
+       "Osseous Sticktwister": {
+        "second_run": {
+         "card": 0.2612,
+         "life": 0.5357,
+         "n": 51094,
+         "permanent": 0.2031
+        },
+        "blind": {
+         "n": 48680,
+         "card": 0.2426,
+         "life": 0.5357,
+         "permanent": 0.2216
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "card_to_discard": {
+   "per": "one resolution, on your own turn, of a line that lets you discard a card of your choice for what follows (\"you may discard a card. If you do, draw a card\"): the share with a card in hand to discard",
+   "population": "strict 17Lands games of the sets below, pooled over the cards of a kind and never by card: 20 repeating lines with 500 resolutions or more, 8 creatures' and the spells' lines; the hand is what it was before the turn plus the natural draw less casts and lands, or a discard seen",
+   "source": "impact/counts3-b/make_card_to_discard.py over impact/run-counts-3b/cells.json (sha256 754226472bf0a61231305d3248e242daadfd1e148cf4a9735c8fe284cec3340d), impact/run-counts-3/offers_taken.json (sha256 f8dab38028ab01a3be0e49f94e7d2ce01e9a442a14576988944aab96cc894ce7), impact/rederive-counts-3/mine.json (sha256 e66f70b710b5c7cb081efe02f722ffff1e336e3bba25f892d78d2ad54fbbfd74)",
+   "sets": [
+    "BLB",
+    "DFT",
+    "DSK",
+    "EOE",
+    "FDN",
+    "FIN",
+    "HOB",
+    "LCI",
+    "MH3",
+    "MOM",
+    "OTJ",
+    "PIO",
+    "SIR",
+    "SOS",
+    "TDM",
+    "TLA",
+    "TMT",
+    "WOE"
+   ],
+   "reads_rule": "times the line's own event rate, for any one card of any kind; the share players took is information, never read (\"you may\" is no condition); a cost, a discard of two or of a kind, and a line on the other player's turn have no row",
+   "status": "measured",
+   "boards": {
+    "limited": "measured",
+    "brawl": "carried",
+    "commander": "carried"
+   },
+   "by_line": {
+    "a step": {
+     "share": 0.9556,
+     "n": 180892,
+     "se": 0.0263,
+     "blind": {
+      "n": 103468,
+      "share": 0.9035
+     }
+    },
+    "a tap or an attack": {
+     "share": 0.934,
+     "n": 208430,
+     "se": 0.0044,
+     "blind": {
+      "n": 184402,
+      "share": 0.9339
+     }
+    },
+    "another event": {
+     "share": 0.9157,
+     "n": 172258,
+     "se": 0.0096,
+     "blind": {
+      "n": 131177,
+      "share": 0.9305
+     }
+    },
+    "a spell": {
+     "share": 0.9403,
+     "n": 182169,
+     "se": 0.008868,
+     "blind": {
+      "n": 346605,
+      "share": 0.9406
+     }
+    },
+    "an arrival": {
+     "share": 0.9601,
+     "n": 176007,
+     "se": 0.007089,
+     "blind": {
+      "n": 367075,
+      "share": 0.9736
+     }
+    }
+   }
+  },
+  "waits_for_its_size": {
+   "status": "measured",
+   "boards": {
+    "limited": "measured",
+    "brawl": "not counted",
+    "commander": "not counted"
+   },
+   "boards_note": "nobody counted Brawl or Commander: there the number keeps the plain chance that so small a creature stands, unmoved",
+   "per": "creatures of the opponent's one cast removes, over the creatures the number gives that cast, both over the same ratio of the plain kill spells",
+   "population": "instants and sorceries of 25 limited sets (17Lands, single casts of the user's from the hand) whose one removal is a fixed damage or -N/-N to one target creature: one way to cast it, no mode, no condition, no other limit on its target, no 'instead', no boost of a creature beside; under 2,000 copies seen out",
+   "source": "impact/rederive-removal-sizes/mine.json (cells damage|2|ALL and shrink|2|a creature, kills_over_number), the blind recount of impact/measure-removal-sizes/ (count.py, cells.py); written here by impact/removal-small/general_inputs_size.py",
+   "sources": [
+    {
+     "path": "impact/rederive-removal-sizes/mine.json",
+     "sha256": "4df1710cbeb157afa90b5038a118d0cd33976349847977023f256d029fb429bf"
+    },
+    {
+     "path": "impact/rederive-removal-sizes/s4_measure.py",
+     "sha256": "1921df643edb0d50664e11015d3dc11358ad505a38cf83a5bcc34f4fef2e05e0"
+    },
+    {
+     "path": "impact/measure-removal-sizes/count.py",
+     "sha256": "459d8f0596f1b4e9601d1e7b0d8083069159c2f7f7edb9dc90ee7a914a903635"
+    },
+    {
+     "path": "impact/measure-removal-sizes/cells.py",
+     "sha256": "24066b251643a06230ae6c0be0e30f811f688c44512c47184ec5c1557ba96a97"
+    }
+   ],
+   "aims_at": "damage 2: .79 creatures a cast, not the .80 counted (-2/-2: .77, not .78). The plain kill spells take 1.016 of their own number too, and that part is already taken off the factor: it is no trait of a small spell",
+   "why": "its player waits for a creature it kills: it is cast on .37 of the turns with one and on .15 of the turns with only bigger ones. The chance that one so small stands there, given any creature, is right by the same count (.742 read, .735 counted)",
+   "reads_rule": "times the chance that a creature this small stands there on the cast (Board.timed_takes), never above 1; not times the share of ONE creature this small (Board.killable), where most of the lift would be lost on the way (1.08 a cast for 1.15). Size 3 (1.00 on 15 damage spells, .97 on -3/-3) and more (.99, .97) take what the number says, so nothing is read there",
+   "by_route": {
+    "damage": {
+     "2": {
+      "value": 1.15,
+      "error": 0.02,
+      "cards": 9,
+      "copies_seen": 488203,
+      "kills_a_cast": 0.796,
+      "number_a_cast": 0.679
+     }
+    },
+    "shrink": {
+     "2": {
+      "value": 1.13,
+      "error": 0.03,
+      "cards": 3,
+      "copies_seen": 329143,
+      "kills_a_cast": 0.782,
+      "number_a_cast": 0.679
+     }
+    }
+   },
+   "quick_pass": {
+    "1": "2"
+   },
+   "quick_pass_note": "size 1 was counted on five cards, too few to use (1.22 +- .09 and 1.39 +- .17): it reads size 2's figure, the quick pass's row R3.3; it errs LOW"
   }
  }
 }

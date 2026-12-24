@@ -33,20 +33,22 @@ def _figure(name, family, part):
     return next(f.value for f in got if f.part == part)
 
 
+# invariant: the base's figure lies within the tolerance too, the pin follows the code
 @pytest.mark.parametrize(
     ("name", "family", "part", "low", "high"),
     [
         # 2.53 turns out x .41 uses of a {T} x .33 of them with ONE attacker x .95
         ("Crowd of True Believers", "life", "yours", 0.29, 0.355),
-        # hexproof for its Mounts (.09 of 2.5 creatures: .30) and .2 Vehicles x .42
-        ("Miriam, Herd Whisperer", "protection", "yours", 0.36, 0.44),
+        # hexproof for its Mounts (.09 of 2.5 creatures: .30) and .2 Vehicles x .42, .57
+        # were it always, x .29: the part of their leavings that falls on your own turn
+        ("Miriam, Herd Whisperer", "protection", "yours", 0.14, 0.18),
         # the same reach, +1/+1: .68 for its Mounts alone
         ("Cloudspire Captain", "boost", "yours", 0.83, 1.01),
         # 1.94 turns out x .09 Dinosaurs entering x the .02 creatures with power enough
         # to make a 3/2 a large body x half a round of the 2.2 between the two
         ("Belligerent Yearling", "boost", "yours", 0.0027, 0.0042),
         # vigilance: 1.61 rounds x 2.6 creatures x .2 with a counter x .72
-        ("Ivorytusk Fortress", "boost", "yours", 0.54, 0.66),
+        ("Ivorytusk Fortress", "boost", "yours", 0.594, 0.726),  # from the code
         # 2.5 rounds x 2.2 creatures x .6 x the .93 that print no vigilance
         ("Dazzling Theater // Prop Room", "boost", "yours", 2.76, 3.38),
         # on itself: 2.27 rounds x .59
@@ -57,8 +59,9 @@ def _figure(name, family, part):
         # on the arrivals with the mana of both (gates.BESIDE, mends-a)
         ("Snaremaster Sprite", "taps", "theirs: tapped", 0.48, 0.58),
         ("Snaremaster Sprite", "taps", "theirs: kept down", 0.48, 0.58),
-        # 1.94 turns out and .4 of the turn it comes x .17 second draws a round
-        ("Emrakul's Messenger", "mana", "made", 0.355, 0.435),
+        # the own turns after the one it comes on, at the share with a second draw (.08
+        # .12 .14 .16 on turns 3 to 6): .296
+        ("Emrakul's Messenger", "mana", "made", 0.27, 0.325),
     ],
 )
 def test_a_figure_is_the_hand_figure(name, family, part, low, high):

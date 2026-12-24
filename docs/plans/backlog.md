@@ -17,10 +17,28 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   by mana value or subtype still reads `returns_at_the_cast`'s share for every creature card (HIGH); a search for a card by name; a put from the library
   (row Q4.1) keeps find share 1 for a narrow kind.
 
+- **What slice `mend-reads-2` left of the condition reader** (2026-12-24; ADR-0070's amendment "one chance a question"; notes and
+  `left.tsv` in `~/mtg/tuner-work/cause-graph/impact/mend-reads-2/`). (0) THE LARGEST: an ability's "activate only if" (24 limited cards,
+  .32 of the 2.4 play weight that still moves with the one value) is asked of no reader, while the counts of a legendary creature, power 4,
+  two attackers, an instant or sorcery cast, delirium and threshold stand (Rivendell, Minas Tirith, Bonders' Enclave, Barbarian Ring).
+  (a) Cards in hand ("no cards in hand", "one or fewer", an opponent's too) are asked by 13 limited cards (.02) and read at the one value
+  while `how_many` holds the count (Bandit's Talent's life .84, about .30 by hand). "If you've cast another spell this turn" (Focus the
+  Mind, Gigastorm Titan, Rally the Monastery) is NOT to be switched to `as_cast`'s share (.91: it takes spells cast after it too). (b) A cut its player waits for reads the turn's share, LOW; the shares of such cards' own casts are counted once
+  (`paid_cuts.txt`, not re-derived). (c) The city's blessing reads .70 (about .55 for Andúril, Narsil Reforged). (d) A doubling beside the
+  put it doubles adds nothing to a card (row R1.2: Turtle Van, Sage of the Fang, Growth Curve: LOW). (e) A tapped target its caster picks
+  (Brackish Blunder) reads the share of creatures tapped: LOW. (f) "An opponent lost life this turn" as a card enters is the end of the
+  turn's share: HIGH before combat. (g) `_attackers_of` rounds to whole attackers; max speed reads no other card that starts your
+  engines (LOW); a "whenever you sacrifice" line on a card that gives itself up goes off (CR 603.10a) and is not read.
+- **What slice `counts3-b` left** (2026-12-24; ADR-0070's amendment "gifts, their choice, and a discard you may make"). (a) A
+  removal bought with a discard as it resolves (Tether Technician, Armix) is still held to the cards you can spare; the counted
+  hand (`rare_conditions.a_card_to_discard`) is there to be read. (b) Osseous Sticktwister's damage "to each opponent who didn't"
+  is typed for every opponent: our parser's. (c) Kitnap's stun counters, unless its gift was promised, are read by nothing.
 - **The misread shapes slice `read-faults-3` left** (2026-12-23; ADR-0070's amendment "a fight's own creature, a put
-  creature gone again, dread's other card, and everyone's draw"). (a) How often your own creature dies in a fight you cast is uncounted (84
-  played cards). (b) What an opponent gives up instead of the life (Perforating Artist, Starseer Mentor, Thornplate
-  Intimidator, Rottenmouth Viper, Polygraph Orb) has no reading; the life is read as if always paid: HIGH. (c) Emperor of
+  creature gone again, dread's other card, and everyone's draw"). (a) How often your own creature dies in a fight is counted for a spell's
+  (2026-12-24, `data/own_fighter.json`) and uncounted for an arriving creature's own fight, one an ability starts, one a Siege starts, and
+  an instant whose toughness waits on anything but your main phase (Ancient Animus). (b) What an opponent gives up instead of the life is
+  counted for "a nonland permanent or a card" alone; a creature or a card (Polygraph Orb) and one thing alone (Painful Quandary) read the
+  stated .7. (c) Emperor of
   Bones' third ability reads nothing now that its false loss is gone (its arrival was unsized all along). (d) Fell Shepherd's return from your graveyard reads as a bounce of theirs (.28). (e) Two
   targets of different players (Run Away Together) read as two aims of one. (f) The type a quality added to a bearer,
   and exiling over killing, are answered and worth nothing apart. (g) The piles of Atris and Sauron's Ransom name no
@@ -339,12 +357,11 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 - **The small families' lines still open** (2026-12-22, the amendment "the small families' open lines"): a card found by name
   (how many copies are left), Lander tokens and cuts under an opponent's state (both wait for a count: `drafts/plan-counts-small-families.md`), plans
   at their Nth counter, a delayed or found mana, the else arm; since the amendment "a return of what was chosen, and one card under a bound": a put bounded by
-  the life gained this turn (Moseo) and one under a completed dungeon (Barrowin: nobody counts one), the second and later cards of a wide bounded return. Each reading by play is in the
+  the life gained this turn (Moseo), the second and later cards of a wide bounded return. Each reading by play is in the
   work order `drafts/work-order-small-families.md`, section 5 (outside the repo). Since the amendment "a quality, and a counter held in play":
   a quality with no share (instants, abilities, multicoloured, everything), a colour chosen for a turn (Cartel Aristocrat, Mondo Gecko, Pippin),
   a counter on a spell aimed at yours (Fugitive Droid, Siren Stormtamer), one that turning up brings (Kheru Spellsnatcher).
 - **Found by the review of "a return of what was chosen, and one card under a bound"** (2026-12-22; the figures are the review's):
-  - Surgical Suite // Hospital Room is read as a card of six mana, the combined cost a split card has outside the stack (CR 709.4), though its first half is cast for two: cast at two it reads .325 unheld and .630 held for a target, on limited.
   - `arrivals(card, board)` called directly adds both arms of Dewdrop Cure's gift "instead" (.487 + .341); the registry's path reads .487.
   - Run Away Together's and Aether Tradewinds' forced part of your own reads as a choice ("yours, if aimed at your own"), though it always comes with theirs.
   - Alesha, Who Laughs at Fate is read LOW: her own attack puts a counter on her before the end step, so her first bound is 3 (.265 / .178 by hand against .206 / .138).
@@ -360,10 +377,17 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   (M-F check change 7: 13 / 30 MAIN card-sets): when either lands, read those cards' parts apart.
   (Slice P3a sizes instants only: no flash creature is in its row; the overlap waits for the
   triggered saves.)
+- **Small boosts: what slice words-3 left** (2026-12-24, ADR-0070's amendment "small boosts beside
+  another effect"): a price of mana, life or cards of a kind on a trigger that buys a boost alone
+  keeps its word (Skyline Scout, Kate Stewart, Arrogant Poet); "sometimes" is one step for every kind
+  of permanent given up; a +2/+0 inside one band of a body's worth reads nothing (Comet Crawler); a
+  tapped price of a kind or of artifacts has no count of what is there (Guild Summit's Gates, Yotia
+  Declares War); a pump beside a prevention (Enshrouding Mist) keeps its row and its prevention is
+  silent.
 - **"Can't be countered" and ward: what slice P4/P5 left** (2026-12-19, ADR-0070's amendment
   "can't be countered" by the countered share; ward by the direct figure): ward's deterrence
   (unread, the number reads low); opposing counter supply on Brawl and Commander from Brawl
-  lists (carried, decision 86); Swallowed by Leviathan and every counter phase types that
+  lists (carried, decision 86); every counter phase types that
   `card_countering_links` misses; Reprieve's return of a spell and
   Time Stop's end of turn, read by no link; a quick-pass status switch for P5's input (one
   definition, `protection_impact.WARD_STATUS`, once main holds one); a back-face "can't be countered" and a colour group
@@ -410,8 +434,11 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   does not say whose creature), a rider hung outside its condition (Arrow Storm), kinds with no IN row (`Unsuspect`,
   `ChangeSpeed`, damage by toughness, other cards' abilities or a replacement handed out: under 0.1%); a
   card put into a hand (0.45%) and a later cast (0.22%) for the draws; a made token's own ability and its counters
-  (0.56%) for the bodies. Two effects of one kind in a line are told
-  apart by nothing yet; a made token's own static is not typed (Synapse Necromage).
+  (0.56%) for the bodies. TWO EFFECTS OF ONE KIND in a line are told apart by nothing yet, but for the card's own
+  return beside other cards' (`answers.BESIDE_ITS_OWN`): of 168 units of limited where one figure answers for two, 37
+  are wrong (0.08% of play: Skulduggery's +1/+1 beside its -1/-1, Swiftfoot Boots' haste beside its hexproof, the
+  Swords' protection; all in `impact/mend-counts-e/twice.tsv`, judged), so each figure should say WHICH effect it
+  reads; a made token's own static is not typed (Synapse Necromage).
   A MADE TOKEN'S OWN STATIC is a miss (Synapse Necromage reads as READ, its Fungus tokens' "can't block" unread):
   `answers.typed` takes a line's effects, statics and handed-out bodies, never the `static_abilities` of a `Token`
   effect node, where the shape can be seen; the body number ignores it too. About 25 cards on limited print a
@@ -445,10 +472,15 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   slice `back-lines` every family's lines of both faces (`links/faces.py`). Left: (a) `impact`
   itself, which the tuner reads, still takes a back's ability once, on the turn after the
   front's mana value (`impact.transformed_once`): a scored slice; a second cast and "can't be
-  countered" read the card whole; a modal back (The Ringhart Crest) at its own cost; a back
-  that is no creature has no count; (b) craft and the four
-  owed cards of batch BB (Exdeath, Sage of Ancient Lore, Esper Origins, Throne of the Grim
-  Captain), disturb; (c) the removal number's own loss of a Saga creature on the back (Jecht,
+  countered" read the card whole; a modal back (The Ringhart Crest) at its own cost; (b)
+  Exdeath and Sage of Ancient Lore of batch BB, disturb, and the 74 backs nobody counted
+  (`impact/counts3-e/opened.tsv`, by kind; ADR-0070's amendment "backs counted on their own
+  card"): the uses of a LAND BEHIND are read once a coming, LOW (the review's three, a cast copy: Grasping
+  Shadows draws .79 for .21 read, Thousand Moons Smithy makes .59 tokens for .19, Treasure Map gives .73 cards for .28); the mana that turns a noncreature (Tarrian's Journal, Matzalantli, every
+  crafted artifact) is on no line; a praetor's or a god's second entering reads no line; the fights Vorinclex's chapter III
+  hands out are read once a coming and not at III's counted share (.133 a game for .12 in the games: two
+  faults that cancel; `DeathLink.chapter` is 0 on an ability a chapter grants); a front Saga's mana is read on
+  the turn the Saga comes, whatever its chapter (`mana_impact.uses`); (c) the removal number's own loss of a Saga creature on the back (Jecht,
   Crystal Fragments) beside a stay that holds its end; (d) row BB.3's one pooled share for
   twenty cards that differ much; (e) the turning's mana charged. The transform line itself is
   N7 because its worth is the back face's, whose abilities have rows of their own (Fable's
@@ -542,9 +574,12 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 - **B3's review, F2: an Equipment that arrives with no creature of yours pays no first equip.** Its later turns with a creature are counted, so the equips' mana is under-charged a little (about a fifth of a 1-drop's limited arrivals). The fix: a first equip on the first turn with a creature, not on the arrival turn. Disclosed (G217).
 - **B3's review, F3: the equip cost is the printed one.** A cost reduction the card carries (Dragonfire Blade's equip) is unread, and "Equip commander {3}" (Commander's Plate, the cheapest taken) is read on your average creature, not on the commander it names. The fix: the equip cost's own reduction, and "Equip commander" read on the commander. Disclosed (G217).
 - **B3's review, F4: Maddening Hex (an enchant-player Aura) carries a boost attach link.** A Curse's attach is not a creature boost: the link family's fault, slice B0's (`links/boosts.py`); an Aura that enchants a player should carry no boost attach link. Minor.
-- **One-turn boosts: what slice B6 left** (ADR-0070's amendment "one-turn boosts the runs left out"). On limited a pump-all and
-  a two-target pump read ONE creature (`Board.your_creatures` x `attack_rate` is 0.88, floored at one: Q2.7's ruled factor), low for
-  Overrun. Unsized with their words: a boost paid for each time out of a stock, a choice of keywords (Butcher
+- **One-turn boosts: what slice B6 left** (ADR-0070's amendment "one-turn boosts the runs left out"). A fixed raise of EVERY creature
+  of yours reads rows counted on such spells since 2026-12-24 (`trick_impact._of_all`): open there, the life points LOW by .5 to 1.1 a
+  cast beside the comparison with the card held (it asks a reading for every pump at once), +1 power and +5 to +9 (none counted), a
+  modal spell's mode (none counted), infect's poison, the lifelink of every attacker. Still one creature's row, times
+  a reach that comes to one on limited (`Board.your_creatures` x `attack_rate`, 0.88): a two-target pump, "each other creature",
+  toughness alone, an X or counted raise of all. Unsized with their words: a boost paid for each time out of a stock, a choice of keywords (Butcher
   of the Horde), modes of one step's trigger on two targets (Ferocification), "attacking creatures" as an ability's group (Painter's
   Studio), a kind of creature (Vampiric Fury, Return of the Wildspeaker), heroic and "when you cast this spell" (Anax and Cymede,
   Decimator of the Provinces), a bare lifelink (Azorius Charm). Not begun: enlist, haste given to another creature, a one-turn base
@@ -691,7 +726,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   alternative); several targets read as one (Decimate's best link); a modal "one or more"
   reads its best mode (Farewell); a repeating use's cap is the board's count at its last
   use; an "instead" on a repeating ability is not read through `upgrade_worths`; damage to
-  a planeswalker or battle has no value (loyalty and defense unrecorded); a card's status
+  a planeswalker reads the printed loyalty, not what is left of it, and
+  no pump before a bite; a card's status
   is the worst over its links; `ae` holds artifact lands. Brawl and Commander read
   limited's share as a floor (one target among the opponents' boards, `1 - (1 - s)^n`)
   and no count (a sweep is unsized there) until engine games count opposing noncreature
@@ -1242,7 +1278,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Airship Crash, Boseiju, Who Endures, Atraxa's Fall …): a scored slice of the removal
   family. Parse gaps: a counter in a parked clause (Cephalid Shrine, Grip of Amnesia,
   Repulsive Mutation, Thassa's Intervention, Whirlwind Denial); an object the tree names
-  nothing on the stack for (Swallowed by Leviathan's `Any`, Verdant Command's untyped
+  nothing on the stack for (Verdant Command's untyped
   target, Nullstone Gargoyle's `Unknown` trigger mode, Strict Proctor); Hinder's "top or
   bottom of its owner's library" typed as a move to the graveyard; Reality Smasher's
   dropped "an opponent controls"; Equinox's and Grimoire Thief's dropped narrowing; Mage's
@@ -2719,7 +2755,7 @@ labels: the link gaps the census found", 2026-12-13; census
   at most three Humans; Edgar Markov's Coffin 1.695; Kuja, Genome Sorcerer 2.578; the mana
   number's `mana._transforms_itself` holds its own links once); Belfry Spirit's "enters or the
   creature it haunts dies" (two once events, at most four Bats) reads 2.411 at a stated rate;
-  every number reads a Room's arrival at both doors' mana value together. Dark Depths' Marit Lage is read at
+  a Room is read a door at a time, each at its own price (p4-worth-1). Dark Depths' Marit Lage is read at
   the land's share of copies played (0.70 x 0.8905 = 0.623 on Commander, 0.611 Brawl, 0.557
   limited), though its text needs ten activations of {3} (or another card) before the state
   trigger can fire: a delay of the card's own activated cost that the token count does not
@@ -5606,7 +5642,7 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   full sweep from five cards (0.817), and the reviewer counts Arcbond, Kindle the Carnage,
   Volcanic Eruption, Dead of Winter and Tip the Scales fair as once; Time Bomb's counters are
   unread; a symmetric sweep's toll on its caster is read by no row (Duneblast above one-sided
-  Overwhelming Forces: for Dan); domain and converge read the stated colours of the deck, else
+  Overwhelming Forces: for Dan); converge reads the stated colours of the deck, else
   the card's identity (Planar Despair reads -1/-1 alone); a sweep cast by convoke, improvise, emerge or
   miracle, turned face up, cycled, or activated from the hand takes the measured mean sweep cast
   turn (6.93, `sweep-turn-check.txt`), never its own; a cascade card's cast turn is its own
@@ -6623,9 +6659,18 @@ headroom and parked items.
   (3) A coin flip with no branch reads 1 (Invert Polarity). (4) Tests survive dropping the payment left off an event
   beside (`pays=False, asked=0`) and `learned._events`' order.
 
-- **Lands as played, what is left** (slice `lands-as-played`, 2026-12-23): how many turns a land
-  that taps for mana (a Landscape, Shire Terrace) stays before it is cracked is countable from
-  the replay `stints` and would replace row LP.1's two-turn reading; Fabled Passage and Elven
+- **Both halves of an Adventure or an Omen, what is left** (slice `counts3-a-2`, 2026-12-24; ADR-0070's amendment of
+  that name): (1) on Brawl and Commander an Adventure reads the board's plain instants and sorceries whole
+  (`arrival.json`'s `adventure|mv` there), HIGH: limited's share of that row is .70 to .86 at one to three mana, and
+  an Omen, an adventurer's permanent and an Omen's creature do read limited's share; (2) a spell half's casts go with
+  its permanent's cost as well (the run's rows hold both: `impact/run-counts-3/out/q8.*.json`), and the Adventures of
+  noncreature permanents have no row of their own (the Virtues .84 to .87, read .594); (3) a land with an Adventure is
+  played on .784 of the copies seen, which no number reads: a tapped entry is priced a land drop; (4)
+  `lock_impact.body_locked` takes `1 - removed / cast` for a share: where the two are equal a rounding of 1e-16 is read
+  as a figure in place of the word (Dramatic Accusation on limited).
+
+- **Lands as played, what is left** (slice `lands-as-played`, 2026-12-23): a crack that asks {2} or more
+  (Urza's Cave) has no count and keeps row LP.1's two-turn reading; Fabled Passage and Elven
   Passage (a found land untapped under a condition) are unread, and their word on the meter is wrong ("the land drop:
   zero by the mana number's definition"); the `--values` legend says "per seen copy" for a price that is per land drop; an upkeep payment (Static
   Prison's {E}, Mystic Remora's cumulative upkeep) has no price a turn; a land that gives only
@@ -8116,7 +8161,9 @@ from Open)**
   carries lands put by a repeating, conditional trigger, and no file holds the library's land share);
   Fleshwheeler, Sunmare, Elspeth, Jolted Awake (no hand figure; no library supply; a bound by energy);
   Kitesail Larcenist (no link); plays from a graveyard (one card a copy of what: undefined); blinks of
-  itself; the chance a named copy is left (Magitek Infantry, Say Its Name); casts of creature cards
+  itself; the chance a card named by ANOTHER card is in the library (Say Its Name .73 of its first looks,
+  Agency Outfitter .73, Dragonstorm Forecaster .99, Grand Master of Flowers .49: counted in
+  `run-counts-3/kinds_in_decks.json`, read by nothing); casts of creature cards
   from a graveyard. Skaab Ruinator's and Hogaak's own additional costs are not read by their return.
 - **Counts and conditions still unread (slice `counts-tail`, 2026-12-22; limited's play).** A count of counters on
   the card's own body read by level can pass the same counters always placed (Rubblebelt Raiders 1.64 against
@@ -8397,9 +8444,15 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
   same loss held by a static or a turn; the graveyard's levels are in `graveyard_levels.json`.
 - "Whenever this creature attacks a battle" (`attack_target_filter`) is a condition `ability_boost_impact` does not
   see: War-Trained Slasher is opened. Give the gate a word before its count.
-- "A completed dungeon", the share of creatures that are face down, and mana from a Treasure spent on the cast are
-  counted by no file: Cloister Gargoyle, Gloom Stalker, Nadaar, Secret Plans, Jaded Sell-Sword, Kalain.
-
+- The share of creatures that are face down, and mana from a Treasure spent on the cast are
+  counted by no file: Secret Plans, Jaded Sell-Sword, Kalain. (A completed dungeon is counted since the amendment "the counts of
+  batch 3"; left of it: the initiative's Undercity, and Eccentric Apprentice's one-turn 1/1 flier.)
+- Basic land types are counted by turn since the same amendment. Not on that row: Gaea's Might (the trick's own row), Zar Ojanen
+  (toughness LESS than the types), Bortuk Bonerattle (mana value at most the types), Sphinx of Clear Skies (a pile).
+- **A Room's second door reads under its own curve** (found, not built): Elegant Rotunda's opens for .50 of the Rooms cast, .69 in
+  the log. .12 of the gap is the STAY: a Room stays as the pooled "other" permanent, which loses about a tenth of its copies a
+  turn because the pool holds Auras, Equipment's rivals and things that use themselves up; with no loss it reads .62. A stay of
+  its own for enchantments that do not leave by themselves would mend it (`counts3-c/rotunda_gap.py`).
 ### From slice road-boost-conditions
 
 - A one-turn boost aimed at one of SEVERAL creature types (Rockface Village: Lizard, Mouse, Otter or Raccoon; .28% of limited's land play) reads nothing: no file counts several types together outside `kinds_held.json`'s keys. Wanted: the share of the decks of the sets that play the card, as `kinds_in_decks.json` has it for one type.
@@ -8457,7 +8510,7 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
   Gimli's third time, Suppression Ray's {E}, Arrow Storm, Break Out, Turtles Forever, The Great Work, Timeline Culler.
 - City of Brass (-.76) and Mana Confluence (-.84) lose their life once a game; a painland's damage is read at each tap
   (-2.70), and theirs costs more.
-- "Tapped" and "attacking" do not lower an instant's kill on any card (Kill Shot reads as Murder; counted at about .75 of it, PROVISIONAL).
+- "Tapped" does not lower an instant's kill on any card ("attacking" does, by the counted .76: ruling G728).
 - `uncounterable_impact.py:186` reads each family without `opened.as_read`: no played card is both opened and "can't be
   countered" today.
 - Opened, each needs a read: a natural 20's rate, "put there this turn", a cost cut for face-down spells alone, X of N or
@@ -8484,6 +8537,13 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
 
 - Blitz is LEARNED (`another cast`); a real way in `ways.py` (its own cost, turn, body and card) is open, for evoke and impending too, which are still misread.
 - The rest of the slice's list, line by line: `impact/misread-life-ways/open.tsv` (granted mana's side, the mana of a spell that does more, an additional cost's "or", what an opponent does instead, excess damage, a Phyrexian symbol).
+### Left by `words-1` (2026-12-23)
+
+- **One-turn vigilance has no row** in the trick run: Diplomatic Relations, Dig Site Inventory, Pym Particles and Now for Wrath say a word.
+- **The share of a bite or a fight is one for every pump** (`impact.SPELL_FIGHT_SHARE`): the run's own cards split it .942 with none, .976 at +1, 1.053 at +2 or more (1 to 4% of a card's figure; `plan-words-numbers/k1_shares_by_pump.txt`).
+- **Ent's Fury (our parser)**: "Put a +1/+1 counter on target creature you control if its power is 4 or greater. Then that creature gets +1/+1": phase hangs the condition on the whole chain, the pump's is none. **Blizzard Brawl**: "the creature you control gets +1/+0 and gains indestructible" is parsed as the card itself.
+- **The count of made tokens reads one of Eldrazi Repurposer's two** (as it is cast, as it dies): .837, the two triggers' 1.33.
+
 ## Left by the fit number (2026-12-23)
 
 - **A card nobody knows is dropped before fit** (`tune.py`'s `fit_deck`): a 40-card deck with one then
@@ -8511,6 +8571,28 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
   .7 read: Felonious Rage; `impact/pump-dies/`).
 - **Skeletal Swarming's group is named "Each Skeleton" by the parser**: a rule of our parser.
 - **A card found by its own name behind a price** (Llanowar Sentinel): its link reads, the card's `arrivals` does not.
+- **The readers of events and conditions: what readers-pins left** (2026-12-23; ADR-0070's amendment
+  "a card's own lines beside its event's count"; `~/mtg/tuner-work/cause-graph/impact/readers-pins/`
+  `faults.md`, `triage.tsv`): (1) what a card's own surveil, look or discard puts into its graveyard, and a
+  land it gives up, feed no trigger of its own (Unshakable Tail, Oglor, The Gitrog Monster: low; its own mills
+  do since "what a card's own lines bring"); (2) Ugin's Binding became a wipe
+  for the removal row; (3) a save until end of turn is read once a cast, not once a turn (Veilstone
+  Amulet: high); (4) a creature card a mill puts into the graveyard and its card returns or lets you play
+  has no number (Colossal Grave-Reaver, Grolnok, the Omnivore); (5)
+  "leaves the battlefield without dying" reads every creature that leaves (Three Tree Scribe: high);
+  (6) `impact.refill_paid` and `cost_impact` still read the two cast-trigger rates of the decks that
+  hold the card (ruling G731 took them off the draw number alone).
+- **The sets that ask, and what feeds a trigger: what mend-reads-1 left** (2026-12-24; ADR-0070's amendment "the sets that
+  ask, and three more things a card's own lines bring"; `~/mtg/tuner-work/cause-graph/impact/mend-reads-1/deaf-finds.md`,
+  `fed-twice.md`): (1) `data/casts_by_set.json` is provisional until somebody else derives it again; `cost_impact`'s saving
+  still reads the count over every set; (2) a Clue cracked on your own turn is no second draw (Loxodon Eavesdropper, Raven
+  Eagle: low); (3) Gremlin Tamer's two arms are read as the best one, not both; (4) your own spells on an opponent's turn
+  cost you life (Scytheclaw Raptor: unread); (5) the card Dredger's Insight takes from the graveyard as it enters; (6)
+  `their_artifact_given` counts artifacts that left, not those sacrificed: high; (7) an own line's card put back or put
+  into play that is no token feeds no "enters" (Airbender Ascension, Distinguished Conjurer), nor does a populate
+  (Nesting Dovehawk: how often you have a creature token is uncounted) or a connived counter; (8) hits by a kind of creature nobody counted (a Warrior, one with a counter) are seven in ten: high; (9)
+  Killian's Confidence returns at each hit, cast again or not: high; Stronghold Arena's cards are read once, its life
+  loss at every hit.
 
 
 ## Left by the move to phase v0.148.0 (2026-12-23)
@@ -8525,7 +8607,7 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
   Seeker of Paradise, Wakanda Forever!; their lines are open by that shape until a link reads it); a base size set for good
   by a paid step (Evolved Sleeper); a creature until end of turn sized by a count
   (Iron Man Armor); tokens a target player makes (Dark Salvation); a solved Case on another family's line (Case of the Filched
-  Falcon); a gift's delivery on a permanent (Scrapshooter, Kitnap); the pile put into your graveyard (Atris,
+  Falcon); the pile put into your graveyard (Atris,
   Oracle of Half-Truths, Sauron's Ransom; open by that shape); a replaced mill (The Water Crystal, Bruvac); a card from outside the game (North
   Wind Avatar); equipping at instant speed (Forge Anew); two spend limits in one list (Volshe Tideturner); a card "with {X} in
   its mana cost" (Rosheen, Roaring Prophet); energy paid or lost this turn (Izzet Generatorium).
@@ -8560,6 +8642,20 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
   spares commanders on Brawl and Commander (one permanent a player); Rot Hulk's "X, the number of opponents".
 - **Shown as nothing on the card**: about 48 triggers with no rate whose whole effect is "each player" (Manabarbs, Ankh
   of Mishra, Zo-Zu, Psychic Venom): `impact.best_by_ability` drops a line worth nothing.
+- **Read on v0.133.0 by a hand-made row, unread until a parser rule types the sentence** (the rows of the slices laid over
+  the move; the readings of the links stand ready, with the figures their tests held): Axebane Ferox, Bewitching
+  Leechcraft, Case of the Locked Hothouse (the play beside the look), Danitha, Benalia's Hope (two zones, attached),
+  Disa the Restless, Freelance Muscle, Invasion of Fiora's back, Invasive Surgery, Karn's Sylex, Kaya, Spirits'
+  Justice, Keen-Eared Sentry, Mage's Attendant (the token's own ability), Mordenkainen, Pick the Brain, See the
+  Unwritten, Squee, Dubious Monarch (its second cast), The Balrog, Durin's Bane, Timeline Culler, Titania, Rugged
+  Rumbler (its ward), Ugin's Labyrinth (which card is taken back), Weftwalking, Wild Shape, Zariel, Archduke of
+  Avernus.
+- **Dog Umbra's two uses are no longer told apart.** "As long as another player controls enchanted creature" is parked,
+  so the lock and the armour are both read in full beside each other; they are one or the other (`choices.whose_creature`
+  asks for the typed condition).
+- **A permanent's additional cost rides on an unparsed line.** `crosswalk/core.py` hands the cost to any ability of kind
+  `Spell`, also to one phase could not parse, which nobody reads: Titania, Rugged Rumbler's "discard a card or pay {2}"
+  is lost with its ward. One card with a price it must pay; a permanent's unparsed line should be no carrier.
 
 ### Three commands that still ask where the card data is (2026-12-23)
 
@@ -8574,3 +8670,65 @@ What the job reads (`_analysis/job_quality/`) still read wrongly after the move 
 - **Drown in the Loch** (removal): the kill's mana-value bound counts as a condition, the counter's own does not.
 - **Calim, Djinn Emperor** (recursion): `repeat`, though its use discards the card itself.
 - **Benthic Explorers** (ramp): `fixes` reads whole, though the colours are those an opponent's land makes.
+
+### Left by "a small removal spell is held for its size" (2026-12-23)
+
+- **Small removal nobody counted is held for its size too, and reads as if it were not** (limited): an "instead" (Burst Lightning, Galvanic Blast, Torch the Tower), a mode (Collective Brutality), a second face (Embereth Blaze), a second way to cast it (Blooming Blast, Tribute to Urborg), a size that grows (Desert's Due). 27 cards of limited's pool hold such a 2 damage or -2/-2. A count of the first kind, on the casts that take the small arm, would settle most of it.
+- **Size 1 wants more cards** (five counted: 1.22 +- .09, 1.39 +- .17); it reads size 2's figure (row R3.3).
+
+## What the reviews of 2026-12-23 and 24 left
+
+Each as its reviewer said it on that day: look at the code before acting on one.
+
+### Numbers that read too high, too low or nothing
+
+- An "otherwise" arm ignores the chance of its own find: Courier of Comestibles, Pulsar Squadron Ace, Rosecot Knight.
+- Nine cards that wait on a creature LEAVING read the rate of deaths; also Brightcap Badger, Scalding Viper, Pippin's Bravery.
+- Imskir's artifact is charged .62 for .23 kills; the own losses of Spiteful Bully, Whiptail Moloch and Capricious Efreet read 0; Ambergris and Food Chain read a floor.
+- 103 backs read nothing with the word "a back whose turning is not counted" (`counts3-e` counts them).
+- Master's Councillors reads the average deck's graveyards without its own mill: 1.18 for about 1.9.
+- A price of two arms with neither to give (CR 118.12) is still read as a gain: Chandra, Spark Hunter .59 for .51, the others under .04 (`having.other_arm` beside `permanent_arm`).
+- Sandstone Deadfall gives itself up and its link says `repeatable`; Rhystic Lightning's 2 damage "if they do" is unread (both unplayed); Red Hulk's removal .416 stands at more than the ONE damage its life line reads.
+- Dog Umbra adds protection 1.98 to a lock of 6.39: the mend that keeps two families from counting one save covers card draw, mana and made bodies only.
+- Small misreadings: See the Truth, Dawnhand Dissident, Hallowed Respite, Planar Genesis, Overgrown Pest, Starving Revenant.
+- Small burn: kickers and "instead" are not in the count of small creatures; three lines of `ways.cast_for_its_mana_alone` are dead; Sewer Plague.
+- Gifts: Tether Technician, a granted line behind backup, Lorehold; Inti at .82.
+- A discard you may make: Olivia, Mobilized for War reads the stated .7 for the counter it buys and every event for the discard (`boost_impact._rate_in`, row Q1.1; the counted share stands in `rare_conditions.a_card_to_discard`); Highway Robbery (a discard OR a land) and Take Out the Trash (asks for a Raccoon first) read no share.
+- A spell half with {X} reads X as 3 and was counted at its printed cost: Exude Toxin stands in the count of two-mana Omens and reads the pooled row of five; Grove's Bounty the Adventures of four.
+- `life_moved` and `boosted` called straight on a card of two halves read both at the permanent's casts; the registry's own readings add the halves right.
+- Three guards of the two count slices that no test holds and no limited card needs: `bought_with_a_card` on a named kind of discard, the mana family's sum of two halves, a half's `first_cast`.
+- Rooms: a dearer door opens too seldom (Weight Room .34 against .62 in the log, Elegant Rotunda .50 against .69; Shattered Yard the other way, .40 against .35): the paid curve of turnings the number already used, and a Room's stay.
+- "Whenever you complete a dungeon" (Varis, Dungeon Crawler) keeps a stated rate though the count of dungeons holds it.
+- A paid search to the hand reads the trigger's row of copies left (Trustworthy Scout alone; no test fails if that changes).
+- Growth-Chamber Guardian, Elvish Clancaller and Gigantiform are rares that read a common's share of copies left: HIGH (none is in limited's pool).
+- Land types: Nael's "five basic land types" is read off the five NAMES; Gaea's Might, Bortuk Bonerattle, Zar Ojanen and Sphinx of Clear Skies stand outside the count.
+- One use a round of an X that takes all your lands may be priced too high; an X payable on your own turn alone still gets the opponent's turn's uses; the lands of the arrival turn are not in it; no test ties size and price to one turn.
+- Unlucky Cabbage Merchant and Attack-in-the-Box stand at 1.05 times their casts; Breach the Multiverse shows no arrivals; Gix's own draw .067; the share at `impact.py` near line 289 is a borrowed one.
+- Adventures on Brawl and Commander read their spell half too high, the Virtues' too low; Dramatic Accusation is a rounding.
+- What an animating land's station costs in time is not counted (three rates for Kavaron); Cat Collector lost its figure at the update.
+- The bite's share is not split by a pump that comes with it.
+- A land THEY search for (Erode, Sundering Eruption, Path to Exile, Assassin's Trophy, Volatile Fault; 14 limited cards, .032 of a deck) has an event and a learned line and no mana of theirs: about .64 for Erode by hand.
+- Toughness alone to all your creatures (Borrowed Grace's second mode) reads the old row of a pump on one creature: .093 / .201 / .662. No power is given, so the .662 life should be 0; kept by the counted cells would be about .36.
+- A player OR a planeswalker (Skullcrack 2.229 life and .002 walker, Jeskai Charm 2.898 and .007): one damage, two figures that nothing marks as alternatives.
+- A use that needs a state (Unholy Heat's delirium, Galvanic Blast's metalcraft) reads .7: HIGH, tiny.
+- What aims at any permanent takes a battle second, before artifacts (`noncreature_impact._AIM`): destroying or exiling a Siege does stop it, but its owner casts a bounced one again (129 limited cards, .482 of a deck; 31 of them bounces, .121).
+- A sweep that destroys, exiles or returns creatures AND other permanents calls the other part "alternative to its creature", though it takes both (`noncreature_impact.counted_links_of_the_removal_number`: Death Begets Life .161 enchantments, Ruinous Ultimatum .135 artifacts and .161 enchantments, Crush of Tentacles; 11 limited cards; End Hostilities besides reads every artifact, .187, where it takes those attached to creatures). The sweeps by damage were mended on 2026-12-24.
+- `labels._ONE_KILL_ROUTES` holds "defense", so the `removal` key takes damage to a battle for a kill. The tuner reads that key: a slice of its own, scored.
+- Basking Broodscale's adapt reads .551 where .262 is right.
+- `waits.card_wait_links` keeps one arm of "a noncreature spell or a Dragon spell" (Runescale Stormbrood, Firespitter Whelp, Harnesser of Storms): read by the paused plan value alone.
+
+### For our own parser
+
+- Kitesail Larcenist, Protean Raider, Dreadhound, Syr Konrad, Security Rhox's Treasure clause; the 10 to 19 arm of a die that loses "the other into your hand".
+- phase's own list of faces it reads wrongly (`metadata.confirmed_misparse` in its card data; `crates/phase-ast/data/confirmed-misparses.toml`) is a LEAD for the open lines, never a verdict: 232 limited cards on it count as read here.
+
+### Tests, tools and pages
+
+- Five guards of the readers' line that no test holds, and no limited figure moves with all five out: `lk.spent` and a mill's side in `how_many.feeds_its_own`, `open_conditions` in `draws._waits_on_the_price`, `_sick` in `_buys_nothing_as_it_comes`, the supertype in `land_uses._second`. A card that needs each, or the guard goes.
+- `data/stay.json` and `data/narrowing_presence.json` have no digest pinned by a test.
+- `tests/fixtures/oracle_restore.tsv`: a sentence pinned as different can change again unseen, and a card that leaves the snapshot is not named.
+- `_proof_kit/score.py` types the list of test suites by hand and splits them by file size: it could take the split of `tests/ci_parts.py`.
+- `uncounterable_impact.py` does not read through `opened.as_read`.
+- No button of the deck-forge page sends `novel_synergies`; a comment in `mana_audit.py` names a glossary file by its old name.
+- `docs/dev/rules.md` 133 to 138 and 170, `docs/dev/review-brief-template.md` 4 and `docs/dev/work-order-template.md` 11 still give the first line of a brief and the number of agents as they were before the guards (`docs/dev/guards.md` says how it is now).
+- The job scores (`_analysis/job_quality`) and the theme presets are in no report of a pin bump and in no verdict of the merge gate: a pin that reads a card worse there is seen by nobody (the bump to v0.148.0 moved 135 job scores and 124 presets).

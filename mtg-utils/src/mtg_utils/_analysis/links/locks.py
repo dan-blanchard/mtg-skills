@@ -40,14 +40,22 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import legacy
-from mtg_utils._analysis.links.boosts import BoostLink, _with_use_facts, boost_links
+from mtg_utils._analysis.links import legacy, terms
+from mtg_utils._analysis.links.boosts import (
+    BoostLink,
+    _with_use_facts,
+    boost_links,
+    exclusive_arms_of,
+    on_the_other,
+)
+from mtg_utils._analysis.links.choices import Option, used_on_either, whose_creature
 from mtg_utils._analysis.links.deaths import (
     RETYPE,
     _narrowing,
     ability_key,
     leave_links,
 )
+from mtg_utils._analysis.links.how_often import Event
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import Uses
@@ -196,6 +204,9 @@ class LockLink:
     targeted: bool = False
     # ── the removal number's names for what ``impact.timed`` reads ──────────────
     on_host: bool = False
+    #: The one of an Aura's two uses it is (``choices.whose_creature``): on a creature
+    #: of an opponent's, where another line says what it does on yours.
+    option: Option | None = None
     reach: str = "one"
     via: str = ""
     counted_amount: bool = False
@@ -235,7 +246,7 @@ class LockLink:
     watched: tuple[str, ...] = ()
     hosted: int | None = None
     landfall: bool = False
-    rate_event: str = ""
+    rate_event: str | Event = ""
     use_kind: str = ""
     sick: bool = False
     animation: tuple[int, str] | None = None
@@ -316,8 +327,20 @@ def _leaves(tree: ConceptTree) -> dict[str, Any]:
     }
 
 
-def _condition_facts(static: object) -> dict[str, Any]:
+def _is_other_arm(tree: ConceptTree, static: object) -> bool:
+    """Whether a static of an Aura is the "otherwise" of an arm that boosts ("+2/+2 as
+    long as it's a Human. Otherwise, it can't attack or block"): its caster puts it on a
+    creature of an opponent's that meets it, so its condition is met by the choice."""
     cond = getattr(static, "condition", None)
+    return (
+        "Aura" in tree.card_subtypes
+        and on_the_other(cond)
+        and terms.condition_leaf(cond) in exclusive_arms_of(tree)
+    )
+
+
+def _condition_facts(static: object, *, met: bool = False) -> dict[str, Any]:
+    cond = None if met else getattr(static, "condition", None)
     tag = tag_of(cond) or ""
     return {"condition": tag, "tax": bool(tag) and _taxes_attacks_on_you(cond)}
 
@@ -332,6 +355,7 @@ def _base(tree: ConceptTree, index: int, unit: AbilityUnit) -> LockLink:
         delivery=way.delivery,
         repeatable=way.repeatable,
         mana_in=paid.mana if paid else 0,
+        option=whose_creature(tree, yours=False) if used_on_either(tree) else None,
         unit=f"{tree.name}|{index}",
         ability=ability_key(tree, index, unit),
     )
@@ -356,6 +380,12 @@ def _static_links(
         # "can't attack you" binds the opponents' creatures alone: the creatures
         # that may attack are the active player's (CR 506.2, 508.1a), so your own
         # never attack you
+        other = _is_other_arm(tree, static)
+        arm = base.option
+        if other and facts["who"] == "bearer":
+            facts["side"] = "theirs"
+            # one cast is this arm or the boost's, as an Aura's two uses are
+            arm = whose_creature(tree, yours=False)
         if facts["side"] == "each" and isinstance(
             getattr(static, "attack_defended", None), str
         ):
@@ -363,12 +393,13 @@ def _static_links(
         out.append(
             replace(
                 base,
+                option=arm,
                 rule=RULES[what],
                 what=what,
                 held=ATTACHED if facts["who"] == "bearer" else STATIC,
                 stolen=facts["who"] == "bearer" and _stolen(tree),
                 **facts,
-                **_condition_facts(static),
+                **_condition_facts(static, met=other),
             )
         )
     return out
@@ -464,7 +495,9 @@ def _tree_links(tree: ConceptTree) -> tuple[LockLink, ...]:
             links.append(
                 replace(
                     link,
-                    boosts_bearer=attached and boosts,
+                    boosts_bearer=attached
+                    and boosts
+                    and not (link.side == "theirs" and _is_other_arm(tree, unit.node)),
                     ends_creature=attached and link.what == ABILITIES and ends,
                     opponent_decides=link.opponent_decides
                     or (attached and opponent_ends),

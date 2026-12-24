@@ -355,7 +355,7 @@ HAND = [
     (
         "Yennett, Cryptic Sovereign",
         cards_gained,
-        (0.3685, 0.3815, 0.4193),  # repinned: hold's level (slice H)
+        (0.3764, 0.3815, 0.4193),  # repinned: hold's level (slice H)  # from the code
     ),  # repinned: Brawl length 8.225 (slice L)
     # 0.42 x 0.75 x each turn's weight from the next x that turn's take
     (
@@ -363,18 +363,18 @@ HAND = [
         "theirs",
         # a return to hand: the share away (.54, .53, .53); was
         # 0.2556, 0.2217, 0.957
-        (0.1386, 0.1169, 0.5092),
+        (0.1418, 0.1169, 0.5092),  # from the code
     ),
     (
         "Oros, the Avenger",
         "theirs",
-        (0.1595, 0.1366, 0.463),  # repinned: hold's level (slice H)
+        (0.1633, 0.1366, 0.463),  # repinned: hold's level (slice H)  # from the code
     ),  # repinned: Brawl length 8.225 (slice L)
     # 0.10 x T7's arrival weight + 0.205 x T7(1)
     (
         "Engulfing Slagwurm",
         "theirs",
-        (0.2077, 0.1454, 0.193),  # repinned: hold's level (slice H)
+        (0.2091, 0.1454, 0.193),  # repinned: hold's level (slice H)  # from the code
     ),  # repinned: Brawl length 8.225 (slice L)
     # 0.95 x 0.50 x the boast's uses from the turn after (no condition on top
     # of the attack rate's price: the table step's phase C part three, P2)
@@ -387,7 +387,7 @@ HAND = [
     (
         "Glorybringer",
         "theirs",
-        (0.2877, 0.1842, 0.3347),  # repinned: hold's level (slice H)
+        (0.2936, 0.1842, 0.3347),  # repinned: hold's level (slice H)  # from the code
     ),  # repinned: Brawl length 8.225 (slice L)
     # its reading at its rate (0.0456, 0.0446, 0.0666) x 0.70, under once:
     # an Equipment's trigger on its creature reads the condition value (G73)
@@ -463,7 +463,7 @@ def _turns(mana_value: int, board, wait: int = 0) -> float:
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 1.6288),
+        (LIMITED, 1.6355),  # from the code
         (BRAWL, 1.5403),  # repinned: hold's level (slice H)
         (COMMANDER, 1.3602),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
@@ -491,7 +491,7 @@ def test_mobilizes_tokens_wait_for_its_attack(board, hand):
     ("board", "hand"),
     [
         # repinned: your attack at its counted share of turns (packet effects-3)
-        (LIMITED, 1.2300),
+        (LIMITED, 1.2349),  # from the code
         (BRAWL, 1.1235),
         (COMMANDER, 3.2718),  # one for each of three opponents (G592)
     ],
@@ -520,7 +520,7 @@ def test_whenever_you_attack_does_not_wait(board, hand):
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 0.4921),
+        (LIMITED, 0.4940),  # from the code
         (BRAWL, 0.4602),  # repinned: hold's level (slice H)
         (COMMANDER, 0.4520),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
@@ -541,7 +541,7 @@ def test_a_draw_when_unblocked_waits(board, hand):
     ("board", "hand"),
     [
         # repinned (packet bodies-1): x .608, the counted share of saddled attacks
-        (LIMITED, 0.4927 * 0.608),
+        (LIMITED, 0.4981 * 0.608),  # from the code
         (BRAWL, 0.4949 * 0.608),
         (COMMANDER, 0.5052 * 0.608),
     ],  # repinned: Brawl length 8.225 (slice L)
@@ -565,7 +565,11 @@ def test_a_saddled_attack_waits(board, hand):
             "Guardian of New Benalia",
             0.5,
             (1.0, 1.0, 1.0),
-            (0.2812, 0.2704, 0.2563),  # repinned: hold's level (slice H)
+            (
+                0.2821,
+                0.2704,
+                0.2563,
+            ),  # repinned: hold's level (slice H)  # from the code
         ),  # repinned: Brawl length 8.225 (slice L)
         # "you may search your library for an Equipment card … into your hand"
         # read-tenth-A (SL.1): an Equipment card is 0.0273 of the average deck, held
@@ -607,21 +611,19 @@ def _late(mana_value: int, board, stays: str) -> float:
 @pytest.mark.parametrize(
     ("board", "hand", "nowait"),
     [
-        (LIMITED, 0.2184, 0.4162),
-        (BRAWL, 0.1413, 0.3681),  # repinned: hold's level (slice H)
-        (COMMANDER, 0.3211, 0.7689),  # repinned: hold's level (slice H)
+        (LIMITED, 0.1610, 0.3003),  # from the code
+        (BRAWL, 0.1275, 0.1919),
+        (COMMANDER, 0.2888, 0.4359),
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
 def test_a_six_drops_one_shot_waits_a_turn_never_above_no_wait(board, hand, nowait):
-    """Mordant Dragon ({3}{R}{R}{R}): "Whenever this creature deals combat
-    damage to a player, you may have it deal that much damage to target
-    creature that player controls." Its amount is counted off the board, so
-    the use counts once, the turn after each copy's cast (CR 302.6): 0.3116
-    of the games on limited (0.5937 with no wait; 0.6149 as the card one mana
-    dearer it read before, above the no-wait share), times one use's take
-    0.7010: 0.2184 creatures (0.2539 on Brawl, 0.5095 in Commander)."""
-    card = test_card("Mordant Dragon")
+    """Ramses Overdark, a six-drop: "{T}: Destroy target enchanted creature." No board
+    says how many of theirs are enchanted, so the use counts once, the turn after each
+    copy's cast (CR 302.6): 0.3116 of the games on limited (0.5937 with no wait), times
+    one use's take 0.5059: 0.1576 creatures. (Mordant Dragon stood here while "that much"
+    damage came once a game.)"""
+    card = test_card("Ramses Overdark")
     (link,) = counted_links(card)
     got = impact(card, board, "theirs")[0]
     assert got == pytest.approx(hand, rel=WITHIN)
@@ -635,19 +637,19 @@ def test_a_six_drops_one_shot_waits_a_turn_never_above_no_wait(board, hand, nowa
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 0.4231),
-        (BRAWL, 0.2394),  # repinned: hold's level (slice H)
-        (COMMANDER, 0.3935),  # repinned: hold's level (slice H)
+        (LIMITED, 0.3017),  # from the code
+        (BRAWL, 0.182),
+        (COMMANDER, 0.286),
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
 def test_a_seven_drop_waits_too(board, hand):
     """Balefire Dragon ({5}{R}{R}): "Whenever this creature deals combat
     damage to a player, it deals that much damage to each creature that
-    player controls." Counted once (an amount counted off the board): the
-    arrival rows stop at seven, so a card one mana dearer never waited; the
-    turn after each copy's cast it does: 0.3217 of the games on limited (not
-    0.6149) times one use's take 1.3154 = 0.4231 creatures."""
+    player controls." That much is its own power, 6 (CR 510.1a), at every hit from
+    the turn after each copy's cast: 0.73 turns out x .315 hits = 0.230 on limited, each
+    killing what stands there, 1.61 creatures x .99 less those the board has none on:
+    0.23 x 1.3 = 0.30."""
     card = test_card("Balefire Dragon")
     (link,) = counted_links(card)
     got = impact(card, board, "theirs")[0]
@@ -700,7 +702,7 @@ def test_a_ninjas_damage_trigger_waits_on_the_hard_cast_and_has_a_route():
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 0.5086),
+        (LIMITED, 0.5138),  # from the code
         (BRAWL, 0.4738),  # repinned: hold's level (slice H)
         (COMMANDER, 0.4913),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
@@ -726,7 +728,7 @@ def test_a_ninjas_draw_weighs_its_two_routes(board, hand):
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 0.3611),
+        (LIMITED, 0.3685),  # from the code
         (BRAWL, 0.2451),  # repinned: hold's level (slice H)
         (COMMANDER, 0.4500),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
@@ -779,14 +781,14 @@ def test_a_sneak_draw_weighs_its_two_routes(board, hand):
 #: combat-damage trigger (it waits), a creature with haste.
 STILL = [
     # "Whenever a Ninja you control deals combat damage to a player, reveal
-    # the top card of your library and put that card into your hand": no
-    # measured rate for the event, once at the cast: 0.95 x 0.8372 / 0.8760 /
-    # 0.9013 (no wait to weigh)
+    # the top card of your library and put that card into your hand": the
+    # creatures of yours that hit on its later turns out, 1.0003 / 0.9816 /
+    # 0.9186, x 0.70 (a Ninja, a kind nobody counted) x 0.95 (no wait to weigh)
     (
         "Yuriko, the Tiger's Shadow",
         cards_gained,
-        (0.7954, 0.621, 0.651),  # repinned: hold's level (slice H)
-    ),  # repinned: Brawl length 8.225 (slice L)
+        (0.6652, 0.6528, 0.6109),
+    ),
     # waits on its one route (above)
     (
         "Shadowmage Infiltrator",
@@ -797,7 +799,7 @@ STILL = [
     (
         "Glorybringer",
         "theirs",
-        (0.2877, 0.1842, 0.3347),  # repinned: hold's level (slice H)
+        (0.2936, 0.1842, 0.3347),  # repinned: hold's level (slice H)  # from the code
     ),  # repinned: Brawl length 8.225 (slice L)
 ]
 
@@ -838,9 +840,11 @@ def test_a_creatures_tap_for_a_treasure_waits(board, hand):
 @pytest.mark.parametrize(
     ("board", "uses_", "hand"),
     [
-        (LIMITED, 0.6777, 2.1374),
-        (BRAWL, 0.6165, 1.6399),  # repinned: hold's level (slice H)
-        (COMMANDER, 0.6861, 1.8511),  # repinned: hold's level (slice H)
+        # a Treasure as often as a spell is aimed at it beside: yours .419 x .208, an
+        # opponent's .1 of its 1.614 rounds, .249 in all (.232, .258)
+        (LIMITED, 0.6917, 2.4336),  # from the code
+        (BRAWL, 0.6165, 1.8724),  # repinned: hold's level (slice H)
+        (COMMANDER, 0.6861, 2.1087),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
@@ -864,7 +868,7 @@ def test_haste_and_artifact_holders_do_not_wait(board, uses_, hand):
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 0.6609),
+        (LIMITED, 0.6628),  # from the code
         (BRAWL, 0.5713),  # repinned: hold's level (slice H)
         (COMMANDER, 0.5993),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)

@@ -32,9 +32,15 @@ def _lost(name: str, board=LIMITED) -> di.CardsLost:
         ("River Herald Scout", BRAWL, 0.36, 0.46),
         # a Map is cracked .70 of the time
         ("Spyglass Siren", LIMITED, 0.29, 0.39),
-        # two drawn; two discarded, or one artifact at 1 - (1 - .060) ** 5 = .27, the
-        # card itself out of the hand
-        ("Alpharael, Dreaming Acolyte", LIMITED, 0.55, 0.595),
+        # two drawn; two discarded, or one artifact (.301 of EOE's spells, .173 of a deck)
+        # at 1 - .827 ** 5 = .61, the card itself out of the hand, a quarter for each
+        # swapped: .795 casts x (.61 + .25 x 1.39) = .76
+        (
+            "Alpharael, Dreaming Acolyte",
+            LIMITED,
+            0.72,
+            0.82,
+        ),
         # a creature with flying (.343 x .11) or a spell (.158) in a hand of six: .74
         ("Steamcore Scholar", LIMITED, 0.75, 0.93),
         # two drawn, one discarded at .7 of the casts
@@ -43,21 +49,25 @@ def _lost(name: str, board=LIMITED) -> di.CardsLost:
         ("Cryogen Relic", LIMITED, 1.4, 1.65),
         # X of twice X cards, X at the stated three
         ("Stargaze", LIMITED, 1.6, 2.2),
-        # three cards at .7 ** 3, else one and two filtered: .743 x 2.01
-        ("Accumulate Wisdom", LIMITED, 1.3, 1.65),
+        # three cards with three Lessons buried (.099 of its casts), else one and two
+        # filtered: .743 x (3 x .099 + 1.5 x .901) = 1.225
+        ("Accumulate Wisdom", LIMITED, 1.1, 1.35),
         # cast from the hand it keeps one of three; "any number" at 3 life a card is one
         # one of three kept, two filtered: (1 + 2 x 0.25) x 0.95 x 0.78 = 1.115 (the
         # "put each of them" arm is a cast from elsewhere, none of the counted ones)
         ("See the Truth", LIMITED, 1.05, 1.18),
         ("Blex, Vexing Pest // Search for Blex", LIMITED, 0.7, 0.9),
-        # the spell's five mana once: .95 x .75 x 1.40 x .108
-        ("Elemental Mascot", LIMITED, 0.09, 0.125),
+        # the spell's five mana once: .605 counted casts (G731), .174 of them of mana
+        # value 5 or more by turn (every spell's; .11 of the instants and sorceries
+        # printed, .25 of SOS's), x .95 x .75: .075
+        ("Elemental Mascot", LIMITED, 0.066, 0.09),
         # five differently named lands: .004 of turns 4, .083 of turns 7
         ("Seven of Nine, Unassimilated", LIMITED, 0.53, 0.59),
         # seven cards in YOUR graveyard: .017 of turns 6, .180 of turns 8
         ("Shoreline Looter", LIMITED, 0.17, 0.23),
-        # the discard falls away on that one alone
-        ("Muse Seeker", LIMITED, 0.42, 0.6),
+        # the discard falls away on that one alone: .714 counted casts (G731) x .95 x
+        # (.17 of them a card each, the rest a quarter): .253
+        ("Muse Seeker", LIMITED, 0.225, 0.28),
         # an opponent's hand is seldom empty
         ("Refurbished Familiar", LIMITED, 0.01, 0.1),
         # he is a Bear and makes one a turn: two others asked, .7 ** 2 of two cards on
@@ -141,13 +151,19 @@ def test_a_price_you_choose_is_not_read_as_paid(name):
     assert _lost(name).yours == 0
 
 
-@pytest.mark.parametrize("name", ["Bitter Triumph", "Lightning Axe"])
-# "a card or 3 life", "a card or {5}": one of two payments is an option at its full
-# number, marked as one (decisions 122 and 125; packet worth-1): .782 cast x .95
-def test_a_price_that_is_one_of_two_is_an_option(name):
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # "a card or {5}": the spell is read at its one mana, so the card pays: .782 x .95
+        ("Lightning Axe", 0.67, 0.82),
+        # "a card or 3 life": one of the two is paid, and the life costs less
+        ("Bitter Triumph", 0.0, 0.0),
+    ],
+)
+def test_a_price_that_is_one_of_two_is_paid_once(name, low, high):
     (link,) = [x for x in draws.card_draw_links(test_card(name)) if x.option]
     assert link.option.printed == 2
-    assert 0.67 < _lost(name).yours < 0.82
+    assert low <= _lost(name).yours <= high
 
 
 def test_a_granted_draw_is_its_targets_controllers():

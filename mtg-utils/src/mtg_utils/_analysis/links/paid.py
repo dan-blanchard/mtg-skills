@@ -11,9 +11,10 @@ payment (:attr:`Bought.chance`).
 
 The most, never the sum: an ability that buys two things pays once, and one with OPTIONS
 as often as any of them can be used (:func:`_any_of`: their chances independent), never
-more often than it comes. What only kills is paid for as often as it kills, whether or
-not the creature comes back; a spell's price with every cast. Where nothing the
-ability buys has a number, or one of the numbers hands over no uses
+more often than it comes. A turning to the card's other face that was counted on the
+card itself is paid as often as it was counted. What only kills is paid for as often as
+it kills, whether or not the creature comes back; a spell's price with every cast. Where
+nothing the ability buys has a number, or one of the numbers hands over no uses
 (``families.Family.used``), the payment keeps its own rate and says so
 (:data:`OWN_RATE`). It is a LOSS, one figure apart from every other of yours
 (:data:`PAID`), never netted against what it buys.
@@ -27,15 +28,20 @@ artifacts and life given up"), read into a part of its own kind (:func:`given`):
 a use gives up what its cost counts (``DeathLink.gives``). A price that a creature or
 something else can pay takes the something else where the board holds one on the turn
 of the use, else the creature (:func:`split`). A price any permanent can pay takes a
-land where nothing cheaper is there, never a creature. A card's own end has no figure,
-nor a token given up for its own granted ability, nor a land the mana number already
-takes off what the use brings. A life payment is a price as well (:func:`of_a_life`),
+land where nothing cheaper is there, never a creature. A card's own end has no figure
+but for a land's: a land given up for its own ability is a land less from that turn, as
+any other of yours, unless a land comes for it (``land_uses``). None has a token given
+up for its own granted ability, nor a land the mana number already takes off what the
+use brings. A life payment is a price as well (:func:`of_a_life`),
 and buys nothing."""
 
 from __future__ import annotations
 
 import math
 from typing import TYPE_CHECKING, Any, NamedTuple
+
+from mtg_utils._analysis.links import land_uses
+from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -48,6 +54,9 @@ if TYPE_CHECKING:
 PAID = "yours: paid"
 #: The words of a payment's figure: what it was paid for, or that it keeps its own rate.
 PAID_FOR = "paid for"
+TURNED = "its other face, as often as counted"
+#: The words of a price that has no figure (:func:`no_figure_says`).
+NO_FIGURE = "a price no figure holds"
 OWN_RATE = "paid at the ability's own rate: nothing it buys says how often it is used"
 #: The kinds of a price that is no creature, and the creature it may fall back on.
 LAND = "land"
@@ -76,6 +85,10 @@ class Bought(NamedTuple):
     #: where all of it waits on the payment itself ("you may sacrifice an artifact. When
     #: you do, ..."), and so the share of them that pay.
     chance: float = 1.0
+    #: Whether the uses are COUNTED on the card itself, a turning to its other face
+    #: (``back_face.counted``): it is paid as often as that, the payment's own reading
+    #: aside (G760 (3)).
+    counted: bool = False
 
 
 def is_payment(link: DeathLink) -> bool:
@@ -97,16 +110,23 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     """What the ability of ``link``, a payment, buys on ``board``, over the registry's
     families (:class:`Bought`): the links of the payment's own unit, or of its ability's
     key where a family's link names no unit."""
-    from mtg_utils._analysis.links import at_once
+    from mtg_utils._analysis.links import ability_boost_impact as ab
+    from mtg_utils._analysis.links import at_once, back_face, gates
     from mtg_utils._analysis.links import families as fa
     from mtg_utils._analysis.links import impact as im
     from mtg_utils._analysis.links.boosts import card_boost_links
 
     row = fa.by_name("leave" if hasattr(link, "role") else "draw")
-    unit, known, what, waits = row.unit(link), True, [], []
-    most: dict[Any, float] = {}
-    kills: dict[Any, float] = {}  # what each option kills
-    more: set[Any] = set()  # the options that buy something else too
+    unit = row.unit(link)
+    if board.face is not None and board.face.comes:
+        paying = gates.unit_named(card, unit)
+        if paying is not None and back_face.turns_over(paying):
+            return Bought(im.comings(card, board), (TURNED,), counted=True)
+    # what the line does: whether it waits on the payment, its option, its family's
+    # word, its uses, what it kills (none for another effect)
+    does: list[tuple[bool, Any, str, float | None, float | None]] = []
+    # a one-turn boost whose uses are those it is paid for already
+    priced = False
     # an ability an Aura or Equipment hands out buys what IT does, not the boost its
     # line gives beside it (Lunarch Mantle's +2/+2)
     handed = _is_handed(link) and any(
@@ -128,38 +148,83 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                 found = fam.value(card, got, side, board, lambda _status: None)
                 if not found:
                     continue
-                what.append(fam.label or fam.name)
-                waits.append(bool(getattr(got, "conditional", False)))
                 used = fa.times_used(fam, card, got, side, board)
                 if used is not None and _only_its_rider(link, got):
                     # as often as the tap finds a creature, "if you do" once
                     used = min(used, found) * board.conditional
+                if _its_own_land(link):
+                    used = _with_its_target(fam.name, got, used, found, card, board)
                 if used is None and at_once.own_made(link):
                     # a number that hands over no uses: one thing a use (a card put)
                     parts = fam.parts(card, got, side, board) if fam.parts else ()
                     used = next((n for _p, u, n in parts if u == fam.units[0]), None)
-                known = known and used is not None
-                option = getattr(got, "option", None)
-                most[option] = max(most.get(option, 0.0), used or 0.0)
+                kills_here = None
                 if fam.name == "leave":
                     # a creature that comes back was there to be taken all the same
                     kept = im.kept_away(card, got, board) if got.creature else 1.0
-                    kills[option] = max(kills.get(option, 0.0), found / (kept or 1.0))
-                else:
-                    more.add(option)
-    asked = waits and all(waits) and _on_resolution(link)
-    chance = board.conditional if asked else 1.0
+                    kills_here = found / (kept or 1.0)
+                waits = getattr(got, "conditional", False)
+                own = fam.name == "boost" and ab.ability_link(got, card)
+                priced = priced or (own and bool(got.price))
+                does.append(
+                    (
+                        bool(waits) and not gates.waits_on_what_it_gives(got),
+                        getattr(got, "option", None),
+                        fam.label or fam.name,
+                        used,
+                        kills_here,
+                    )
+                )
+    asked = _on_resolution(link) and any(waits for waits, *_rest in does)
+    if asked:
+        # what the line gives without the payment is not bought ("create two tokens.
+        # You may sacrifice a creature. If you do, draw a card")
+        does = [one for one in does if one[0]]
+    chance = board.conditional if asked and not priced else 1.0
+    most: dict[Any, float] = {}
+    kills: dict[Any, float] = {}  # what each option kills
+    more: set[Any] = set()  # the options that buy something else too
+    for _waits, option, _word, used, found in does:
+        most[option] = max(most.get(option, 0.0), used or 0.0)
+        if found is None:
+            more.add(option)
+        else:
+            kills[option] = max(kills.get(option, 0.0), found)
     for option in kills.keys() - more:
         if getattr(link, "delivery", "") != "spell":
             # what only kills: nobody pays for a use that finds nothing to kill (a
             # spell's price is paid with every cast)
             most[option] = min(most[option], kills[option] / chance)
     rate = fa.times_used(row, card, link, "yours", board) if row.name == "leave" else 0
+    known = does and all(used is not None for *_kind, used, _kills in does)
     return Bought(
-        _any_of(list(most.values()), rate or 0.0) if what and known else None,
-        tuple(dict.fromkeys(what)),
+        _any_of(list(most.values()), rate or 0.0) if known else None,
+        tuple(dict.fromkeys(word for _waits, _option, word, *_rest in does)),
         chance,
     )
+
+
+def used_beside(card: dict, link: Any, board: Board) -> float | None:  # noqa: ANN401
+    """How many times the OTHER effects of a boost's own ability are counted over a
+    game, the most of them (what is given up for it is no effect of it): a boost bought
+    by the same payment comes no more often than they do ("you may sacrifice an artifact
+    or discard a card. If you do, draw a card and this creature gets +2/+0"); ``None``
+    where no other effect of the ability holds a count of its uses by turn."""
+    from mtg_utils._analysis.links import families as fa
+
+    used = [
+        fa.times_used(fam, card, got, side, board)
+        for fam in fa.FAMILIES
+        if fam.turns is not None and fam.counted is not None
+        for side in fam.sides
+        for got in fam.counted(card, side)
+        if fam.unit(got) == link.unit
+        and fam.role(got) != "cost"
+        and not _pays(got)
+        and not getattr(got, "paid_on_resolution", False)
+        and not getattr(got, "alongside", False)
+    ]
+    return max((n for n in used if n), default=None)
 
 
 def _any_of(uses: list[float], rate: float) -> float:
@@ -225,7 +290,7 @@ def counted(card: dict, board: Board) -> Callable[[DeathLink, float], float]:
             # its counted share says whether one is there to give up: no second chance
             got = min(own, most * buys.chance)
         else:
-            got = (most if named else min(own, most)) * buys.chance
+            got = (most if named or buys.counted else min(own, most)) * buys.chance
         parts = split(card, link, board)
         if parts:
             got = min(got, parts.get(CREATURE, 0.0))
@@ -271,12 +336,48 @@ class Kinds(NamedTuple):
     land: bool
 
 
+def _its_own_land(link: Any) -> bool:  # noqa: ANN401
+    """Whether ``link`` is a land given up for its own ability, which brings no land."""
+    mine = getattr(link, "whose", "") == "self" and getattr(link, "role", "") == "cost"
+    return mine and land_uses.gives_up(link.use_kind)
+
+
+def _with_its_target(
+    fam: str,
+    got: Any,  # noqa: ANN401
+    used: float | None,
+    found: float,
+    card: dict,
+    board: Board,
+) -> float | None:
+    """How often a land is given up for ``got``, of the ``used`` its curve has: nobody
+    gives one up for a card that is not there (a target is chosen before the cost is
+    paid: CR 601.2c, 602.2b; a search whose library holds none), for counters with no
+    creature to put them on, or while the ability's own condition does not hold. A look
+    at the top cards is paid for whatever it shows."""
+    if fam == "draw" and used is not None:
+        there = got.route == "to_hand" and got.takes and not got.looked
+        if there or got.conditional:
+            return min(used, found / max(1, int(got.amount or 1)))
+    if fam == "boost" and used is None and got.held == "counter" and got.count:
+        from mtg_utils._analysis.links.boost_impact import link_boosted
+
+        return link_boosted(got, card, board).events / int(got.count)
+    if used is not None and getattr(got, "conditional", False):
+        # "Activate only if ...": as often as what it buys (threshold)
+        return used * board.conditional
+    return used
+
+
 def _kinds(link: DeathLink) -> Kinds | None:
     """What ``link``, a price, may be paid with besides a creature. ``None``: no
-    payment of yours that loses a permanent, the card itself, a granted ability's,
-    a plain creature, or a narrowing the supply has no column for."""
+    payment of yours that loses a permanent, the card itself (but a land for its own
+    ability), a granted ability's, a plain creature, or a narrowing the supply has no
+    column for."""
     from mtg_utils._analysis.links import noncreature_impact as nc
 
+    if _its_own_land(link):
+        return Kinds("", artifact=False, enchantment=False, land=True)
     types = set(link.types)
     if (
         not is_payment(link)
@@ -326,16 +427,41 @@ def _there(kinds: Kinds, turn: float) -> dict[str, float]:
     return out
 
 
+def _or_a_card(card: dict, link: DeathLink) -> bool:
+    """Whether a permanent given up is one way to pay a price a discard also pays, and
+    no life or mana does (``having.permanent_arm``)."""
+    from mtg_utils._analysis.links import having
+    from mtg_utils._analysis.links.choices import price_arms
+    from mtg_utils._analysis.links.families import by_name
+
+    if link.role != "cost" or not link.avoidable:
+        return False
+    face, _bar, index = by_name("leave").unit(link).rpartition("|")
+    tree = next((t for t in trees_for(card) if t.name == face), None)
+    if tree is None or not index.isdigit():
+        return False
+    arms = {kind for arm in price_arms(tree, tree.units[int(index)]) for kind in arm}
+    return having.CARD in arms and not arms & {*having.FOR_MANA, having.LIFE}
+
+
 def _netted(card: dict, link: DeathLink) -> bool:
     """Whether the mana number already takes the land given up off what the use
     brings."""
     from mtg_utils._analysis.links.mana import card_mana_links
     from mtg_utils._analysis.links.mana_impact import is_early_land
 
+    if land_uses.beside_a_fetch(link.use_kind):
+        # the land the mana number nets is the one that goes for a land
+        return False
     # an extra land play beside a land given up has no number (Hearthhull): nothing
-    # there takes the land off
+    # there takes the land off; nor has a mana token its own land is given up for
+    # (Treasure Vault)
+    own = _its_own_land(link)
     return any(
-        m.lands_lost and m.ability == link.ability and not is_early_land(m)
+        m.lands_lost
+        and m.ability == link.ability
+        and not is_early_land(m)
+        and not (own and m.kind == "token")
         for m in card_mana_links(card)
     )
 
@@ -367,6 +493,7 @@ def _uncounted(card: dict, link: Any, board: Board) -> bool:  # noqa: ANN401
 def split(card: dict, link: DeathLink, board: Board) -> dict[str, float]:
     """What one payment gives up over a game by kind, before :func:`price`;
     :data:`CREATURE` is what is left for one. Empty: no price this reads."""
+    from mtg_utils._analysis.links import having
     from mtg_utils._analysis.links import noncreature_impact as nc
 
     kinds = _kinds(link)
@@ -382,6 +509,13 @@ def split(card: dict, link: DeathLink, board: Board) -> dict[str, float]:
         return {}
     made = (own if uses is None else min(own, uses)) * (link.amount or 1)
     made *= buys.chance
+    if _or_a_card(card, link):
+        # "sacrifice an artifact or discard a card": one of the two
+        given_up = (
+            used * having.permanent_arm(link.types, round(turn), board)
+            for turn, used, _takes in turns
+        )
+        made *= sum(given_up) / own
     if not link.creature and not (kinds.land and kinds.artifact):
         if kinds.token:
             return {TOKEN: made}
@@ -410,9 +544,14 @@ def _payments(card: dict) -> tuple[DeathLink, ...]:
         for link in card_leave_links(card, im.side_share("yours"))
         # what a way to cast the card is paid with (a kicker, bargain, "or pay {4}") is
         # charged on the casts that pay it (``families.price_paid``); an arm of a price
-        # you may pay another way (forage, "or discard a card") is no loss either
+        # you may pay another way is no loss either, but for the times a discard cannot
+        # pay it
         if not is_price(card, link)
-        and not (link.option is not None and link.option.choice.endswith(PRICE))
+        and (
+            link.option is None
+            or not link.option.choice.endswith(PRICE)
+            or _or_a_card(card, link)
+        )
     )
 
 
@@ -461,4 +600,29 @@ def words(card: dict, links: list[DeathLink], board: Board) -> tuple[str, ...]:
             out.append(f"{PAID_FOR}: {', '.join(got.what)}")
         if got.uses is None:
             out.append(OWN_RATE)
+    return tuple(dict.fromkeys(out))
+
+
+#: What a price can give up that no family counts, by the terms record's word
+#: (``terms.What``), as a sheet says it.
+_NO_FIGURE = {
+    "other_permanents_tapped": "other permanents of yours tapped",
+    "own_counters": "of its own counters removed",
+    "other_counters": "counters removed from permanents of yours",
+}
+
+
+def no_figure_says(card: dict) -> tuple[str, ...]:
+    """The prices ``card`` asks that no family's figure holds, one a line of the card:
+    your other permanents tapped, counters removed ("Tap two untapped creatures you
+    control: ..."). Words for a reader; nothing here is a number."""
+    from mtg_utils._analysis.links.terms import terms
+
+    out: list[str] = []
+    for tree in trees_for(card):
+        for key, one in terms(tree).payments.items():
+            if one.what in _NO_FIGURE and one.leaf in ("TapCreatures", "RemoveCounter"):
+                count = "" if one.count is None else f"{one.count} "
+                price = f"{count}{_NO_FIGURE[one.what]}"
+                out.append(f"{NO_FIGURE}, {tree.name} unit {key.unit}: {price}")
     return tuple(dict.fromkeys(out))

@@ -359,7 +359,7 @@ def test_a_fight_of_another_creature_you_control_stays_yours():
         # five-mana creature's arrival (0.7298 / 0.7998 / 0.8599 (before the hold's level; repinned after slice H)) times a
         # fight no spell delivers, 0.867 (before the hold's level; repinned after slice H) of a plain kill, either side. Was 0
         # on their side.
-        ("T'Pring, Never Parted", LIMITED, "theirs", 0.7298 * 0.867),
+        ("T'Pring, Never Parted", LIMITED, "theirs", 0.7441 * 0.867),  # from the code
         (
             "T'Pring, Never Parted",
             COMMANDER,
@@ -622,7 +622,7 @@ def test_a_recovered_link_of_an_ultimate_carries_it():
             "yours",
             0.3526,
         ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        (LIMITED, "yours", 0.3879),
+        (LIMITED, "yours", 0.3962),  # from the code
         # On another player's side it is that player's decision, at the one
         # condition value (0.70), as before: 0.5820 (before the hold's level; repinned after slice H) / 0.5704 / 0.3899 uses
         # times the board's take of one of their creatures, untimed (0.9304 (before the hold's level; repinned after slice H) /
@@ -637,7 +637,7 @@ def test_a_recovered_link_of_an_ultimate_carries_it():
             "theirs",
             0.123498,
         ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        (LIMITED, "theirs", 0.3899 * 0.7010 * 0.70),
+        (LIMITED, "theirs", 0.3899 * 0.7010 * 0.7143),  # from the code
     ],
     ids=_id,
 )

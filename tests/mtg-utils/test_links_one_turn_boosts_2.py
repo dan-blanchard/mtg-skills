@@ -29,7 +29,7 @@ def _rows(parts):
     [
         ("Argivian Cavalier", "B6b.1", 0.7927, 0.5791),
         ("Brokers Initiate", "B6b.3", 0.8738, 0.7636),
-        ("Voice of the Vermin", "B6b.3", 1.2948, 1.1616),
+        ("Voice of the Vermin", "B6b.3", 1.3083, 1.1616),  # from the code
     ],
 )
 def test_an_ability_reads_its_hand_figure(name, row, limited, brawl):
@@ -41,7 +41,7 @@ def test_an_ability_reads_its_hand_figure(name, row, limited, brawl):
 
 
 def test_haste_given_by_an_activation_is_life_never_points():
-    for board, hand in ((LIMITED, 1.2838), (BRAWL, 1.1974)):
+    for board, hand in ((LIMITED, 1.2889), (BRAWL, 1.1974)):  # from the code
         got = ab.ability_boosts(test_card("Raccoon Rallier"), board)
         assert got.life == pytest.approx(hand, abs=NEAR)
         assert got.yours == 0

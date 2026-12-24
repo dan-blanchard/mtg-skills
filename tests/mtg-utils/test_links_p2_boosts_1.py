@@ -23,11 +23,19 @@ from mtg_utils._analysis.links.impact import LIMITED
     [
         ("Assemble the Entmoot", 1.55, 2.55),
         ("Cursed Courtier", -4.40, -2.60),
-        ("Honored Dreyleader", 0.63, 1.05),
+        (
+            "Honored Dreyleader",
+            0.235,
+            0.392,
+        ),  # event counted (worked: Dreyleader, Torgal, Wildgrowth)
         ("Mutagen Man, Living Ooze", 2.60, 4.40),
         ("Goblin Morningstar", 2.40, 4.00),
         ("Cryptic Coat", 2.10, 3.50),
-        ("Ultros, Obnoxious Octopus", 0.09, 0.15),
+        (
+            "Ultros, Obnoxious Octopus",
+            0.06,
+            0.10,
+        ),  # eight mana spent on .015 of turn 7's casts (.083 of six x .43 x .43)
     ],
 )
 def test_a_boost_is_near_its_hand_figure(name, low, high):

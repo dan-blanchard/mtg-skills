@@ -63,4 +63,13 @@ def casualty_taken(oracle_id: str, row: str) -> float:
     return held["pooled"][row] if own is None else own
 
 
-__all__ = ["emerge_given", "given", "given_row", "table"]
+def gift_promised(oracle_id: str, gift: str) -> float:
+    """Of the casts of a card with gift, the share on which it is promised: the card's
+    own count, else the pooled one of its ``gift`` (phase's type of it: STATED); every
+    cast for a gift nobody counted (an extra turn)."""
+    held = _given_file()["paid_when_it_can"]["gift"]
+    own = held["cards"].get(oracle_id)
+    return held["pooled"].get(gift, 1.0) if own is None else own
+
+
+__all__ = ["emerge_given", "gift_promised", "given", "given_row", "table"]

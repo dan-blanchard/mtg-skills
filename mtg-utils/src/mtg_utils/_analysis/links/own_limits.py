@@ -150,7 +150,7 @@ def chosen_sacrifice(node: object, event: str) -> bool:
 def lifts(tree: ConceptTree, condition: object) -> Lifts | None:
     """What a restriction's "unless" asks (:class:`Lifts`), ``None`` where nothing
     answers it here."""
-    from mtg_utils._analysis.links.boosts import asked
+    from mtg_utils._analysis.links.holds import asked
 
     got = asked(condition)
     if got is not None:
@@ -276,9 +276,13 @@ def _have(ask: Lifts, least: int, board: Board, turn: int) -> float:
     """The chance of ``least`` more of the kind, none asked: certain."""
     if least <= 0:
         return 1.0
+    from mtg_utils._analysis.links import gates
+
     if ask.asks.startswith(having.GRAVEYARD):
         return having.buried_at_least(ask.asks, least, turn) or 0.0
-    got = having.chance(ask.asks, least, board, turn, out=True, itself=ask.itself)
+    gate = gates.Gate(ask.asks, least, out=True, itself=ask.itself)
+    there = gates.when(gate, 0.0, board, "creature")
+    got = None if there is None else there(turn)
     return got or 0.0
 
 

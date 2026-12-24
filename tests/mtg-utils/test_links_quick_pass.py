@@ -37,7 +37,7 @@ from mtg_utils._proof_kit import coverage as cv
 TABLE = Path(qp.__file__).parents[2] / "data" / "quick_pass.json"
 #: sha256 of data/quick_pass.json: batch 1's rows as fixed, then each later batch's rows
 #: and `out` keys appended by tools/box/merge_quick_pass_table.py (re-pinned at each batch)
-TABLE_SHA256 = "2c3dc8e41a3acdba1b8d42929e7409437b78f245d78d400fd4ac974739788d5b"
+TABLE_SHA256 = "f50e5275a18eccac4ea317c37dc2d5dacc724424ee3ada0a8d8b50716d58ffeb"
 BOARD_NAMES = ("limited", "brawl", "commander")
 
 #: (row, board) -> the hand value (hand.py's last column), its family's card entry
@@ -45,19 +45,25 @@ HAND = {
     ("Q1.1", "limited"): 2.019089,
     ("Q1.1", "brawl"): 1.917480,
     ("Q1.1", "commander"): 1.793876,
-    ("Q1.2", "limited"): 0.624034,
-    ("Q1.2", "brawl"): 0.463046,
-    ("Q1.2", "commander"): 0.617712,
-    ("Q1.3", "limited"): 0.497962,  # trigger-rates-2
-    ("Q1.3", "brawl"): 0.411614,
-    ("Q1.3", "commander"): 0.398352,
+    # Lumen-Class Frigate: +1/+1 to the others at two counters, from the turn after it
+    # comes on .85 of the turns (.35 on the turn itself)
+    ("Q1.2", "limited"): 4.94,
+    ("Q1.2", "brawl"): 3.21,
+    ("Q1.2", "commander"): 6.05,
+    # an attack's own +1/+1, .956 / .883 / .812 were it always, x .7 (HIGH: a battle is
+    # seldom there to attack)
+    ("Q1.3", "limited"): 0.669,
+    ("Q1.3", "brawl"): 0.618,
+    ("Q1.3", "commander"): 0.568,
     ("Q1.4", "limited"): 0.828879,
     # each board's own cast timing, limited's worth per cast (decision 94)
     ("Q1.4", "brawl"): 0.746685,
     ("Q1.4", "commander"): 0.677037,
-    ("Q1.5", "limited"): 2.026095,
-    ("Q1.5", "brawl"): 1.756363,
-    ("Q1.5", "commander"): 2.085500,
+    # Bedrock Tortoise, "during your turn": 2.894 / 2.509 / 2.979 were it always, x .33 /
+    # .32 / .33, the part of your creatures' leavings your own turn has (at .7: 2.03)
+    ("Q1.5", "limited"): 0.948,
+    ("Q1.5", "brawl"): 0.806,
+    ("Q1.5", "commander"): 0.975,
     ("Q1.6", "limited"): -0.548944,
     ("Q1.6", "brawl"): -0.429489,
     ("Q1.6", "commander"): -0.448294,
@@ -81,8 +87,8 @@ OWN_FORMULAS = ("ritual share", "board count")
 #: each row's example card, as the table names it
 EXAMPLES = {
     "Q1.1": testkit.test_card("Scavenging Ooze"),
-    "Q1.2": testkit.test_card("Mite Overseer"),
-    "Q1.3": testkit.test_card("Noble Hierarch"),
+    "Q1.2": testkit.test_card("Lumen-Class Frigate"),
+    "Q1.3": testkit.test_card("Thrashing Frontliner"),
     "Q1.4": testkit.test_card("Paradise Druid"),
     "Q1.5": testkit.test_card("Bedrock Tortoise"),
     "Q1.6": testkit.test_card("Yavimaya Bloomsage // Channel"),
@@ -136,8 +142,8 @@ def _rows() -> list[str]:
 # invariant: a row's example reads its hand value (Q5.3's new example reads on the base too)
 @pytest.mark.parametrize(("row", "board"), sorted(HAND))
 def test_a_rows_example_reads_the_lifted_reading_times_the_condition_value(row, board):
-    """The row's example card: the hand value within 5%, both sides; its status
-    quick pass."""
+    """The row's example card: the hand value within 5%, both sides (a condition a file
+    counts at its count in place of the one value: Q1.5); its status quick pass."""
     hand = HAND[(row, board)]
     value, status = _entry(row, (EXAMPLES | OWN_EXAMPLES)[row], BOARDS[board])
     lo, hi = sorted((hand * 0.95, hand * 1.05))
@@ -198,11 +204,10 @@ def test_a_rows_example_is_covered_by_a_quick_pass_reading(row):
 
 #: a condition the batch leaves OUT keeps its word: (card, its family's reading, word)
 OUT_CASES = [
-    # which arm of a two-armed Aura applies depends on what it enchants
-    ("Bonds of Faith", "boost", bi.CONDITIONAL_STATIC),
+    # a condition phase leaves untyped (whom its bearer fights)
+    ("Sting, the Glinting Dagger", "boost", bi.CONDITIONAL_STATIC),
     # another player decides: a word of its own, which answers for nothing (the review
     # of the second round's base, finding 15)
-    ("Terrapact Intimidator", "boost", bi.THEIR_CHOICE),
     # met on the counted cast, never at the condition value
     ("Celes, Rune Knight", "boost", bi.CONDITIONAL),
     # never met on the counted cast
@@ -327,11 +332,13 @@ def _unit_parts(name: str, family: str, board):
             None,
         ),
         (
-            "Hunter's Blowgun",
+            # both arms of an "otherwise" pair are read now (G722.1): what stays out is
+            # a condition the tree does not type
+            "Sting, the Glinting Dagger",
             "boost",
-            "G291.3 a static's exclusive otherwise arm",
+            "a condition phase leaves untyped",
             bi.CONDITIONAL_STATIC,
-            2,
+            3,
         ),
         (
             "Eater of Virtue",

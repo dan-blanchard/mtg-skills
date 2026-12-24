@@ -42,7 +42,6 @@ from typing import TYPE_CHECKING, Any, cast
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import boosts, having
 from mtg_utils._analysis.links.boosts import (
-    CARD_WORDS,
     BoostLink,
     _condition,
     _condition_reads,
@@ -66,6 +65,8 @@ from mtg_utils._analysis.links.draws import (
     repeated_amount,
     take_arms,
 )
+from mtg_utils._analysis.links.holds import CARD_WORDS
+from mtg_utils._analysis.links.how_often import Event
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import Uses
@@ -273,7 +274,7 @@ class EffectEventLink:
     watched: tuple[str, ...] = ()
     hosted: int | None = None
     landfall: bool = False
-    rate_event: str = ""
+    rate_event: str | Event = ""
     use_kind: str = ""
     sick: bool = False
     animation: tuple[int, str] | None = None
@@ -1356,12 +1357,16 @@ def effect_event_links(tree: ConceptTree) -> tuple[EffectEventLink, ...]:
     return memo_on(tree, "_xw_effect_event_links", _tree_links)
 
 
-def plain_use(tree: ConceptTree, index: int) -> EffectEventLink:
+def plain_use(tree: ConceptTree, index: int, said: object = None) -> EffectEventLink:
     """A link that says nothing but when and how often the unit at ``index`` is used
     (its trigger, its cost, its timing), for the energy a line's uses pay
-    (``effect_events_impact.unit_uses``): no family lists it."""
+    (``effect_events_impact.unit_uses``): no family lists it. With ``said``, one of its
+    instructions, how often it does that: the condition or the payment it hangs on
+    beside."""
     unit = tree.units[index]
     link = replace(_base(tree, index, unit), side="yours")
+    if said is not None and (_stated_condition(tree, said) or _may_pay(tree, said)):
+        link = replace(link, conditional=True, asks=_unit_asks(unit, said))
     got = _with_use_facts(tree, unit, cast("list[BoostLink]", [link]))
     return cast("EffectEventLink", next(iter(got)))
 

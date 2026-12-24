@@ -131,7 +131,9 @@ def test_a_token_of_an_unread_size_leaves_its_line_open(name, open_):
 
 
 @pytest.mark.parametrize(
-    ("name", "limited"), [("Mandibular Kite", 4.45), ("Colossal Dreadmask", 5.52)]
+    # the Germ's whole body, no small body's rent taken off a 0/0 (shapes-4)
+    ("name", "limited"),
+    [("Mandibular Kite", 8.784), ("Colossal Dreadmask", 8.096)],
 )
 def test_a_living_weapons_germ_is_held_by_its_equipment(name, limited):
     # a 0/0 its maker attaches itself to (CR 702.92a): read, its body the boost's

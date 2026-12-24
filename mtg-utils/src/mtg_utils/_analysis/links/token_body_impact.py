@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import having, how_many, token_counts
+from mtg_utils._analysis.links import counter_impact, having, how_many, token_counts
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.ability_boost_impact import (
@@ -92,6 +92,9 @@ WATCHED = "a token made as a creature of yours of one kind dies: that kind's sha
 WATCHED_ROW = "R2T.G4.watched.b2"
 _TURN = "turn"
 _ACTIVATED = "activated"
+_ATTACKS = "triggered:attacks"
+#: "Whenever this token and at least one other creature token attack", and its row.
+_TOGETHER, TOGETHER_ROW = "MinCoAttackers", "R2T.G2.o4"
 
 
 @dataclass(frozen=True)
@@ -192,17 +195,8 @@ def _uncounted_size(card: dict, link: TokenBodyLink, board: Board) -> bool:
     )
 
 
-def _stay(turn: int, board: Board, *, one_turn: bool) -> tuple[tuple[int, float], ...]:
-    """The own turns a token made on own turn ``turn`` is out."""
-    on = bp.read_on(board)
-    if turn >= len(on.reaches) or not on.reaches[turn]:
-        return ()
-    if one_turn:
-        # its one attack and no block: your own half of a round, as a boost held a turn
-        return (
-            (turn, float(ability_boost_rates()["read"]["half_round"][_TURN]["own"])),
-        )
-    return im.from_turn(turn, on, "creature", 0, None, 1 / on.reaches[turn])
+#: The own turns a made token is out (the boost number reads its own tokens by it too).
+token_stay = bi.token_stay
 
 
 def _there(link: TokenBodyLink, board: Board, turn: int) -> float:
@@ -228,7 +222,7 @@ def _body_price(card: dict, link: TokenBodyLink, board: Board, turn: int) -> flo
             for _s, _p, points in bp.rents_on(body, board, at)
         )
 
-    stay = _stay(turn, board, one_turn=link.one_turn)
+    stay = token_stay(turn, board, one_turn=link.one_turn)
     there = _there(link, board, turn)
     whole = there * sum(w * rent(at) for at, w in stay)
     if not link.tapped or link.one_turn or link.body.cant_block or not stay:
@@ -254,7 +248,9 @@ def reads_boost(boost: BoostLink) -> bool:
 
 def reads_growth(boost: BoostLink) -> bool:
     """A printed number of +1/+1 counters a trigger of the token's own puts on it at an
-    event of a turn, each of which stays (CR 122.1a)."""
+    event of a turn or as it attacks, each of which stays (CR 122.1a)."""
+    if boost.condition == _TOGETHER:
+        boost = replace(boost, conditional=False)
     return (
         boost.held == COUNTER
         and boost.who == "self"
@@ -262,8 +258,18 @@ def reads_growth(boost: BoostLink) -> bool:
         and (boost.toughness or 0) > 0
         and not (boost.conditional or boost.own_moment or boost.own_death)
         and boost.delivery.startswith("triggered")
-        and (boost.landfall or bool(boost.event_row))
+        and (boost.landfall or bool(boost.event_row) or boost.delivery == _ATTACKS)
     )
+
+
+def _attacks(link: TokenBodyLink, boost: BoostLink, board: Board) -> float:
+    """How often a turn a token's own attack sets its trigger off: the board's attack
+    rate; "and at least one other creature token attack" at the condition value (row
+    :data:`TOGETHER_ROW`), and never for a token made alone."""
+    if boost.condition != _TOGETHER:
+        return board.attack_rate
+    together = qp.factor(qp.row(TOGETHER_ROW)) if (link.count or 0) > 1 else 0.0
+    return board.attack_rate * together
 
 
 def _growth_price(
@@ -273,10 +279,12 @@ def _growth_price(
     body raised by all it has by then, a land's entering at the counted land drops."""
     total, grown = 0.0, 0.0
     each = (boost.count or 1) * ((boost.power or 0) + (boost.toughness or 0))
-    for at, weight in _stay(turn, board, one_turn=link.one_turn):
+    for at, weight in token_stay(turn, board, one_turn=link.one_turn):
         own, after = bi.event_uses(boost, board, at, stacks=True)
         if boost.landfall:
             own, after = board.land_drop_on(at), 0.0
+        if boost.delivery == _ATTACKS:
+            own, after = _attacks(link, boost, board), 0.0
         if at > turn:
             grown += own
         total += weight * sum(
@@ -294,7 +302,7 @@ def _boost_price(
     opponent's turn ``u``, then your turn ``u + 1``, so a token's first use of its {T}
     is in its first round (CR 302.6)."""
     half = ability_boost_rates()["read"]["half_round"][_TURN]
-    stay = _stay(turn, board, one_turn=link.one_turn)
+    stay = token_stay(turn, board, one_turn=link.one_turn)
 
     def worth(at: int) -> float:
         if boost.who == "self":
@@ -403,8 +411,10 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
 
     if not links:
         return TokenBodies()
-    body, boost = over(0), over(1)
+    given_up = counter_impact.token_given_up(card, board)
+    body, boost = (over(part) * (1 - given_up) for part in (0, 1))
     rows = [row for lk in links for row in _rows_of(lk)] if body else []
+    rows += [counter_impact.TOKEN_ROW] if given_up else []
     if body:
         rows += [
             SOME_ROW if _uncounted_size(card, lk, board) else COUNTED_ROW

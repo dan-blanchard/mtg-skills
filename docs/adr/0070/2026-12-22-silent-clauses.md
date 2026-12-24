@@ -3,7 +3,8 @@
 
 A line was READ as soon as one number counted it, whatever else it did. It is READ now only where EVERY effect its
 tree types is answered for (G553): by a link of a family the table names for that kind (`data/effect_events.json`'s
-`answers`: sized, or unsized with its word), by a link that folds it into its own number (`Family.folds`, from the
+`answers`: sized, or unsized with its word; since ADR-0073's "a word is no answer" a word answers only from the
+closed list, with its carrier), by a link that folds it into its own number (`Family.folds`, from the
 link's facts: a loot's discard, an earthbend's counters, a tap's stun counters and "doesn't untap" rider, the untap of
 a creature taken for a turn), by an ability of the card that spends it, its own line's too (counters, energy), or
 because it is a step of its line. Anything else is SILENT: the line keeps its class and its figures, and the card is

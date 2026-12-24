@@ -135,9 +135,11 @@ HAND = [
     ("Whispers of the Muse", "limited", "buyback", "card draw: yours", fm.CARDS, 0.627912, 0.005),
     ("Whispers of the Muse", "commander", "buyback", "card draw: yours", fm.CARDS, 0.619830,
      0.005),
-    ("Haliya, Guided by Light", "limited", "warp", "creature body: yours", fm.WIN_POINTS, 8.412211,
+    # the warped body is exiled at the turn's end: its draw is what is read again
+    # (shapes-4), at your own end step of that whole turn, not half of it
+    ("Haliya, Guided by Light", "limited", "warp", "card draw: yours", fm.CARDS, 0.470978,
      0.005),
-    ("Haliya, Guided by Light", "commander", "warp", "creature body: yours", fm.WIN_POINTS, 7.194935,
+    ("Haliya, Guided by Light", "commander", "warp", "card draw: yours", fm.CARDS, 0.421842,
      0.005),
 ]  # fmt: skip
 

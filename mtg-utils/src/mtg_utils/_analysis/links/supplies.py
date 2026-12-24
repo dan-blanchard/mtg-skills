@@ -22,6 +22,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_controller,
     filter_predicates,
     iter_cost_leaves,
+    iter_typed_nodes,
     list_field,
     plain_creatures,
     present,
@@ -30,6 +31,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.how_often import Event
     from mtg_utils._card_ir.crosswalk.core import ConceptTree
 
 
@@ -273,6 +275,34 @@ def cost_spend(leaf: object, *, any_land_type: bool = False) -> tuple[str, int] 
     return None
 
 
+def others_tapped(
+    tree: ConceptTree, leaf: object, spend: tuple[str, int] | None
+) -> tuple[str, int] | None:
+    """``spend`` with the creature it is printed on as one of the creatures it taps
+    ("tap two untapped creatures you control" asks one other): it may be tapped for it
+    even as it arrives (CR 302.6 keeps {T} alone from it). Not where the text says
+    "another", nor where the same cost taps it already ({T}, CR 107.5), nor where the
+    line is about the card itself (its size, its attack, its untapping, its return from
+    the graveyard): tapped for it, the card gains nothing by it."""
+    if spend is None or tag_of(leaf) != "TapCreatures":
+        return spend
+    named = filter_predicates(getattr(leaf, "filter", None))
+    if "Creature" not in tree.card_types or "Another" in named:
+        return spend
+    for unit in tree.units:
+        line = tuple(iter_typed_nodes(unit.node))
+        if any(node is leaf for node in line):
+            break
+    else:
+        return spend
+    cost = iter_cost_leaves(getattr(unit.node, "cost", None))
+    if any(tag_of(one) == "Tap" for one in cost) or any(
+        tag_of(node) == "SelfRef" for node in line
+    ):
+        return spend
+    return spend[0], spend[1] - 1
+
+
 def activation_spend(
     leaf: object, *, any_land_type: bool = False
 ) -> tuple[str, int] | None:
@@ -425,11 +455,13 @@ def add_spends(
     *spends: tuple[tuple[str, int], ...],
 ) -> tuple[tuple[str, int], ...]:
     """Supplies spent (``DeathLink.spends``'s form), added by pool and sorted:
-    an activation cost's and those given up as the ability resolves."""
+    an activation cost's and those given up as the ability resolves; none where the
+    card itself is all it asks (:func:`others_tapped`)."""
     out: dict[str, int] = {}
     for spent in spends:
         for pool, each in spent:
-            out[pool] = out.get(pool, 0) + each
+            if each:
+                out[pool] = out.get(pool, 0) + each
     return tuple(sorted(out.items()))
 
 
@@ -442,8 +474,8 @@ class Refill(NamedTuple):
     (``start``: energy or tokens its own enters trigger gives), and what each
     of its producing events gives (``per``) on the event's rate the board
     already has (``event``: ``step:<Step>`` a step of each of your turns,
-    ``landfall``, ``combat:<event>`` its own combat, ``cast:<breadth>`` your
-    own cast of a measured group; ``""`` none, the start alone). Read by
+    ``landfall``, ``combat:<event>`` its own combat, a cast of yours as a
+    ``how_often.Event``; ``""`` none, the start alone). Read by
     ``impact.refill_wait`` (the turns before it first pays a use) and
     ``impact.counter_bound`` (the uses it pays for over a game), as a
     ``counter_uses`` the counters it enters with are."""
@@ -451,7 +483,7 @@ class Refill(NamedTuple):
     each: int
     start: int = 0
     per: int = 0
-    event: str = ""
+    event: str | Event = ""
     #: Whether its producing trigger waits out summoning sickness
     #: (``deaths.summoning_sick`` on the producer: an attack without haste;
     #: a block never waits, CR 302.6), as a link's ``sick`` is.
@@ -495,12 +527,12 @@ def fewer_uses(*uses: Uses | None) -> Uses | None:
 
 
 def cost_spends(
-    cost: object, *, any_land_type: bool = False
+    tree: ConceptTree, cost: object, *, any_land_type: bool = False
 ) -> tuple[tuple[str, int], ...]:
-    """The supplies an activation cost spends each use (``DeathLink.spends``;
-    ``any_land_type``: :func:`cost_spend`)."""
+    """The supplies an activation cost of ``tree`` spends each use
+    (``DeathLink.spends``; ``any_land_type``: :func:`cost_spend`)."""
     spent = (
-        activation_spend(leaf, any_land_type=any_land_type)
+        others_tapped(tree, leaf, activation_spend(leaf, any_land_type=any_land_type))
         for leaf in iter_cost_leaves(cost)
     )
     return add_spends(*((spend,) for spend in spent if spend is not None))

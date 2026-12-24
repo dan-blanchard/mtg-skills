@@ -135,7 +135,7 @@ def test_a_count_of_one_creature_type_reads_the_kinds_own_count() -> None:
 def test_a_plain_creature_count_is_read_level_by_level_not_at_the_mean(i: int) -> None:
     # Horn of Valhalla: the value by hand (hand.txt, Q6a review); the count at its mean
     # reads 3.386 on limited (6.5% low), outside the 1% range
-    hand = (3.711191, 2.316354, 4.485480)[i]
+    hand = (6.095171, 3.720681, 6.377902)[i]  # cast for {1}{W}, not its spell's {X} too
     card, link = _counted("Horn of Valhalla")
     got = bi.link_boosted(link, card, BOARDS[BOARD_NAMES[i]])
     assert hand * 0.99 < got.value < hand * 1.01

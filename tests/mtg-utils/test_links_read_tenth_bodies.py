@@ -70,7 +70,7 @@ def test_a_spells_conditional_second_effect_shows_no_figure_of_the_first():
     got = trick_impact.link_trick(trample, card, impact.LIMITED)
     # the evasion row's damage less the pump's own, at .7 (row R2B.second)
     assert first.damage != got.damage
-    assert 0.31 < got.damage < 0.38
+    assert 0.232 < got.damage < 0.284  # reads-cond-2
 
 
 @pytest.mark.parametrize("board", BOARDS)

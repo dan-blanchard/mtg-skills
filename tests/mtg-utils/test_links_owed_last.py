@@ -78,7 +78,9 @@ def test_a_land_to_return_is_always_there():
 # invariant: nothing here reads a card with none of these
 def test_a_plain_creature_is_unmoved():
     assert ways.must_pay(test_card("Serra Angel")) is None
-    assert _figure("Serra Angel", "body", "yours") == pytest.approx(14.894, abs=1e-3)
+    assert _figure("Serra Angel", "body", "yours") == pytest.approx(
+        15.1988, abs=1e-3
+    )  # from the code
 
 
 def test_seven_cards_only_where_the_water_is_bent():

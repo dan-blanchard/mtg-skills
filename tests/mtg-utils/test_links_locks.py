@@ -204,10 +204,13 @@ def test_nothing_reads_the_number():
         )
 
     assert readers("lock_impact") == [
+        # an Aura's boost gives way to a lock that takes more: one cast is one arm
+        "_analysis/links/boost_impact.py",
         "_analysis/links/families.py",
         "_analysis/links/takes_impact.py",
     ]
     assert readers("locks") == [
+        "_analysis/links/boost_impact.py",
         "_analysis/links/families.py",
         # whose creature an Aura that hobbles goes on (``life._hobbles``)
         "_analysis/links/life.py",
@@ -215,3 +218,28 @@ def test_nothing_reads_the_number():
         "_analysis/links/takes.py",
         "_analysis/links/wants.py",
     ]
+
+
+@pytest.mark.parametrize("board", ["limited", "brawl", "commander"])
+def test_an_auras_boost_gives_way_to_its_other_arm_where_the_lock_takes_more(board):
+    # Bonds of Faith: "+2/+2 as long as it's a Human. Otherwise, it can't attack or
+    # block". One cast goes on a creature of yours or one of theirs: on limited the
+    # lock takes 6.39 points, the boost 1.88, so the boost is not counted beside it
+    bonds = test_card("Bonds of Faith")
+    on = im.BOARDS[board]
+    got = bi.boosted(bonds, on)
+    assert got.yours == 0
+    assert bi.OTHER_ARM_LOCKS in got.words
+    assert lki.body_locked(bonds, on).value > 1.9
+    (lock, *_more) = lk.card_lock_links(bonds)
+    assert lock.option.option == 0
+    if board == "limited":
+        assert 6.0 < lki.body_locked(bonds, on).value < 6.8
+
+
+def test_an_aura_whose_two_arms_are_boosts_keeps_the_better():
+    # invariant: Burden of Proof prints both arms as boosts and locks nothing with a
+    # lock link, so the boost number picks between them itself (2.32)
+    got = bi.boosted(test_card("Burden of Proof"), im.LIMITED)
+    assert 2.1 < got.yours < 2.6
+    assert bi.OTHER_ARM_LOCKS not in got.words

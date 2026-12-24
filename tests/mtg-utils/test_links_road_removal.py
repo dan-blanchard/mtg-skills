@@ -35,7 +35,16 @@ def _status(name: str) -> list[str]:
 
 @pytest.mark.parametrize(
     "name",
-    ["Slash of Light", "Triumphant Chomp", "Thraben Charm", "Cut Propulsion"],
+    # COUNTED per copy seen beside plain kills (ruling G727, impact/counted-size): Slash
+    # of Light .72, Triumphant Chomp .94, Galvanic Bombardment .85, Thunder Salvo .77
+    [
+        "Slash of Light",
+        "Triumphant Chomp",
+        "Galvanic Bombardment",
+        "Thunder Salvo",
+        "Thraben Charm",
+        "Cut Propulsion",
+    ],
 )
 def test_a_counted_size_is_a_kill_of_any_size_and_says_so(name):
     """Ruling G691: as a plain kill reads (a Murder's .72), in the quick pass."""
@@ -62,7 +71,8 @@ def test_a_sweep_of_a_targets_power_reads_as_its_sister():
     )
 
 
-@pytest.mark.parametrize("name", ["Drag to the Bottom", "Calamitous Cave-In"])
+# invariant: the sweep by land types left this list (test_links_basic_land_types.py)
+@pytest.mark.parametrize("name", ["Calamitous Cave-In"])
 def test_a_sweep_by_a_sum_takes_the_counted_sweeps_share(name):
     """As Gates Ablaze's counted sweep is read, above a Day of Judgment's share of the
     creatures no size is known of."""
@@ -110,11 +120,12 @@ def test_an_exception_narrows_nothing():
 
 
 def test_an_attacker_or_a_blocker_is_no_narrower_than_an_attacker():
-    """Puncturing Light keeps what the power bound alone says: no ``Either`` of the
-    combat states, which the number reads below "attacking" alone."""
+    """Puncturing Light asks nothing of its creatures beyond its link's own narrowing,
+    which holds the combat states and the power bound: the number takes both shares,
+    .76 of the power bound's .72."""
     link = _link("Puncturing Light")
     assert link.creature_narrowed == ()
-    assert 0.68 < _kills("Puncturing Light") < 0.76
+    assert 0.52 < _kills("Puncturing Light") < 0.58
 
 
 def test_arms_that_ask_apart_are_an_either():

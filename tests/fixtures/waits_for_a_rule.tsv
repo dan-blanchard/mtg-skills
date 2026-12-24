@@ -16,6 +16,7 @@ C7	Medomai the Ageless	test_links_p3_worth.py::test_a_body_its_own_text_limits[M
 C8	Arrow Storm	test_links_instead_outcomes.py::test_an_instead_held_keeps_mains_reading[Arrow Storm-0.496]
 C8	Arrow Storm	test_links_mends_b.py::test_a_figure_is_the_hand_figure[Arrow Storm-life-aimed-2.7-3.3]
 C8	Arrow Storm	test_links_p3_boosts_1.py::test_the_raids_damage_goes_where_the_four_would
+C8	Arrow Storm	test_links_reads_cond.py::test_an_instead_reads_the_same_in_removal_and_life[Arrow Storm]
 C8	Rampaging Geoderm	test_links_p3_boosts_1.py::test_a_boost_of_the_wearer_is_near_its_hand_figure[Rampaging Geoderm-0-0.48-0.8]
 E2	Unstable Experiment	test_links_by_a_card.py::test_the_counter_is_placed_where_the_card_is_no_land[Unstable Experiment-limited2-brawl2]
 E2	Unstable Experiment	test_links_by_a_card.py::test_who_takes_the_counter[Unstable Experiment-one-yours]
@@ -48,6 +49,7 @@ K5	Snaremaster Sprite	test_links_p2_effects_1.py::test_a_figure_is_the_hand_figu
 K5	Snaremaster Sprite	test_links_p2_effects_1.py::test_a_figure_is_the_hand_figure[Snaremaster Sprite-taps-theirs: tapped-0.48-0.58]
 K5	Snaremaster Sprite	test_links_tap_impact.py::test_a_tap_of_an_object_the_tree_does_not_name_reads_nothing
 K5	Snaremaster Sprite	test_links_taps.py::test_a_tap_link_reads_each_fact_from_the_tree[Snaremaster Sprite-0-want12]
+OWN	Glimpse the Impossible	test_links_words_as_figures.py::test_a_tokens_ability_handed_to_it_by_the_next_sentence_is_its_own
 OWN	Rogue Class	test_links_packet_effects_4.py::test_a_line_another_line_or_the_games_carry[Rogue Class-2-N10]
 Q1	Anzrag's Rampage	test_phase_gaps_resources.py::test_anzrags_rampage_exiles_the_top_cards
 Q1	Fall of Cair Andros	test_links_packet_bodies_1.py::test_what_a_counted_made_body_counts[Fall of Cair Andros--n:some]
@@ -61,7 +63,7 @@ S5	Osteomancer Adept	test_phase_gaps_resources.py::test_osteomancer_adept_forage
 ST1	Unable to Scream	test_links_packet_effects_1.py::test_the_line_is_read[Unable to Scream-1]
 ST1	Unable to Scream	test_links_wave1_mends.py::test_a_lock_on_turning_face_up_is_read_as_nothing
 T3	Cat Collector	test_links_p3_worth.py::test_the_first_life_gain_of_your_turns
-learn	Case of the Filched Falcon	test_links_p3_effects.py::test_a_figure_is_the_hand_figure[Case of the Filched Falcon-made body-yours-2.7-3.6]
+learn	Case of the Filched Falcon	test_links_p3_effects.py::test_a_figure_is_the_hand_figure[Case of the Filched Falcon-made body-yours-4.2-5.2]
 learn	Evolved Sleeper	test_links_p3_effects.py::test_no_line_is_left_open[Evolved Sleeper]
 learn	Iron Man Armor	test_links_p3_effects.py::test_a_figure_is_the_hand_figure[Iron Man Armor-made body-yours-0.85-1.35]
 learn	North Wind Avatar	test_links_p3_effects.py::test_a_figure_is_the_hand_figure[North Wind Avatar-draw-yours-0.62-0.76]

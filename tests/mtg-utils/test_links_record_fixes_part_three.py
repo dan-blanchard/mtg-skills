@@ -251,7 +251,7 @@ def test_fix_8_a_parked_per_object_flip_is_one_side_of_each_coin(name):
 #: the number's own values. The hand value is that reading with the flip's half in
 #: place of the condition value: x 0.5 / 0.70 (G56), every other piece unchanged.
 _MAIN_L16B = {
-    ("Goblin Assassin", "limited"): (0.358128, 0.510881),
+    ("Goblin Assassin", "limited"): (0.365125, 0.520863),
     ("Goblin Assassin", "brawl"): (
         0.1792,  # repinned: hold's level (slice H)
         0.358,  # repinned: hold's level (slice H)
@@ -260,7 +260,7 @@ _MAIN_L16B = {
         0.7202,
         0.4077,
     ),  # repinned: hold's level (slice H)
-    ("Rakdos, the Showstopper", "limited"): (1.170501, 0.872695),
+    ("Rakdos, the Showstopper", "limited"): (1.189410, 0.889394),
     ("Rakdos, the Showstopper", "brawl"): (
         0.659,  # repinned: hold's level (slice H)
         0.5713,  # repinned: hold's level (slice H)

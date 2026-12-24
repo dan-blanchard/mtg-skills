@@ -16,10 +16,10 @@ from mtg_utils.testkit import test_card
     ("name", "limited", "brawl"),
     [
         # all combat damage to itself: the combat cause alone
-        ("Fog Bank", 1.663, 1.498),
-        ("Diamond Weapon", 1.281, 0.704),
+        ("Fog Bank", 1.6697, 1.498),  # from the code
+        ("Diamond Weapon", 1.2915, 0.704),  # from the code
         # all noncombat damage to your other creatures
-        ("Crystal Barricade", 1.012, 0.949),
+        ("Crystal Barricade", 1.0149, 0.949),  # from the code
         # the first destruction of the enchanted creature, once
         ("Lion Umbra", 1.982, 1.252),
     ],

@@ -135,9 +135,10 @@ def test_each_players_keep_takes_either():
     assert link.whose == "either"
 
 
-def test_ajanis_back_face_gives_the_tuner_no_number():
-    """Nobody counted how often Ajani, Nacatl Pariah turns: the planeswalker's
-    lines are open (``links.opened.NO_TURNING``) on both sides."""
+def test_ajanis_back_face_counts_from_the_turn_he_turns():
+    """The planeswalker's lines on the turns his own Cat is gone (R2E.walker.e8): about
+    .3 of the copies turn, and his 0 ability asks a red permanent: well under half a
+    creature on either side."""
     card = test_card("Ajani, Nacatl Pariah")
-    assert impact(card, COMMANDER, "yours")[0] == 0
-    assert impact(card, COMMANDER, "theirs")[0] == 0
+    assert 0 < impact(card, COMMANDER, "yours")[0] < 0.3
+    assert 0 < impact(card, COMMANDER, "theirs")[0] < 0.3

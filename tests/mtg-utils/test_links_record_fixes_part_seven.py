@@ -200,13 +200,14 @@ def test_a_creatures_combat_trigger_carries_none():
         # a card.": {1}{B}{R} animations (0.5209 / 0.8059 / 0.9780) x the
         # attack rate 0.42 x 0.95 x a rummage's 0.25 (main 0.2371 / 0.3016 /
         # 0.3507: every turn the land is out, at the attack rate)
-        ("Restless Vents", "limited", 0.5209 * 0.42 * 0.95 * 0.25),
+        # counts3-b: x .934, a card in hand as it attacks
+        ("Restless Vents", "limited", 0.5209 * 0.42 * 0.95 * 0.25 * 0.934),
         (
             "Restless Vents",
             "brawl",
-            0.06951,
+            0.06951 * 0.934,
         ),  # (a hand product at 9.115 turns; repinned from the code after slice L) repinned: Brawl length 8.225 (slice L)
-        ("Restless Vents", "commander", 0.9780 * 0.42 * 0.95 * 0.25),
+        ("Restless Vents", "commander", 0.9780 * 0.42 * 0.95 * 0.25 * 0.934),
         # "{U}{R}: Until end of turn, this land becomes a 2/1 (...) Whenever
         # this land attacks, scry 1.": {U}{R} animations (1.0538 on
         # Commander) x 0.42 x 0.95 x a scry's 0.25 (main 0.4256)
@@ -323,7 +324,7 @@ def test_another_players_may_is_aligned_by_whose_gain(name, aligned):
         # carry of record fixes, part five, fix 5; mana paid as a trigger
         # resolves keeps the one condition value): main x 0.70 (0.1616 /
         # 0.3186 / 0.3141 (before the hold's level; repinned after slice H), one use, DRAW L2d)
-        ("limited", 0.1616 * 0.70),
+        ("limited", 0.1654 * 0.70),  # from the code
         (
             "brawl",
             0.116148,
@@ -492,8 +493,8 @@ _ESCAPED = 1 - 0.30 * 0.75
             "commander",
             1.3152,
         ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
-        # one card a use (main 0.7491 / 0.8011 / 0.8390 (before the hold's level; repinned after slice H))
-        ("Katara, Seeking Revenge", "limited", 0.7491 * _ESCAPED),
+        # one card a use (main 0.7555 / 0.8011 / 0.8390 (before the hold's level; repinned after slice H))
+        ("Katara, Seeking Revenge", "limited", 0.7555 * _ESCAPED),
         (
             "Katara, Seeking Revenge",
             "brawl",
@@ -511,7 +512,7 @@ _ESCAPED = 1 - 0.30 * 0.75
         ("Oblivious Bookworm", "brawl", 1.1672),
         ("Oblivious Bookworm", "commander", 1.0795),
         # met: main's reading (0.5447 / 0.6536 / 0.5409)
-        ("Wonderscape Sage", "limited", 0.5447),
+        ("Wonderscape Sage", "limited", 0.5469),  # from the code
         ("Wonderscape Sage", "commander", 0.4549),  # repinned: hold's level (slice H)
     ],
 )

@@ -21,9 +21,11 @@ from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import counter_impact as cn
+from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import families
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils._proof_kit import coverage as cv
 
 
@@ -238,7 +240,8 @@ def test_a_sized_ward_beside_its_counter_link_is_counted():
 )  # fmt: skip
 def test_a_transform_of_itself_is_the_card_turning(name, face, unit, card_class):
     """CR 701.27a: a unit typing only the card's own Transform (whatever optional
-    payment it waits on) is N7."""
+    payment it waits on) is N7. How often the first turns over is uncounted, so the lines
+    behind it are opened; the second is counted on its own card."""
     assert _unit(name, face, unit).sub == _key("N7")
     assert cv.card_class(_abilities(name)) == card_class
 
@@ -356,11 +359,13 @@ def test_explore_a_map_token_grants_is_read_by_the_draws_link(name):
     assert cv.card_class(_abilities(name)) == "covered"
 
 
-def test_explore_of_the_opponent_s_maps_takes_that_link_s_word():
-    """Get Lost's Maps are the opponent's: the row reads the link and keeps its word."""
+def test_explore_of_the_opponent_s_maps_is_their_cards():
+    """Get Lost's Maps are the opponent's: a part of theirs, a figure of its own (CR
+    701.44a: the land the explore finds goes to a hand, any other card to none). By hand
+    .7827 casts x .95 delivered x 2 Maps x .6983 cracked x .425 lands = .441."""
     (got,) = _keyword("Get Lost", "Explore")
-    assert got.cls == cv.Z
-    assert got.reasons == ("draw: not counted",)
+    assert got.cls == cv.A
+    assert 0.437 < di.theirs_gained(testkit.test_card("Get Lost"), LIMITED) < 0.446
 
 
 # ── part 4: the no-value list's new kinds ────────────────────────────────────────
@@ -378,7 +383,7 @@ def test_explore_of_the_opponent_s_maps_takes_that_link_s_word():
         ("Midnight Clock", "N10", 1, "covered"),
         ("Astral Cornucopia", "N10", 1, "covered"),
         ("Aether Hub", "N10", 2, "covered (the land drop)"),
-        ("Innkeeper's Talent", "N11", 0, "partly"),
+        ("Innkeeper's Talent", "N11", 0, "covered"),
         ("Susur Secundi, Void Altar", "N11", "Station", "covered (the land drop)"),
         # its counters read since row CN.1 (the chosen type, slice counts-tail)
         ("Metallic Mimic", "N12", 0, "partly"),

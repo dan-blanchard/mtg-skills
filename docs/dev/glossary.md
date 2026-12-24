@@ -68,7 +68,8 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
   value); shown as 0 to 100 among the cards played in that format, in five tiers.
 - **FIT**: what a card adds to this deck beyond its strength: the PAIRINGS it completes and the deck's SHAPE.
 - **READ (strict)**: every effect of every line of the card is answered for: priced, learned, or counted elsewhere.
-- **SILENT**: an effect of a counted line that nobody reads; it makes the line, and so the card, not read.
+- **SILENT**: an effect of a counted line that nobody reads (a family's word for it is no reading, but for the closed
+  list of `answers.CLOSED`); it makes the line, and so the card, not read.
 - **READ-THROUGH**: agents compare a card's own text, its rulings beside it, with what the code says the card does.
 - **MISREAD**: said of a line the code reads otherwise than the card says it, found by the read-through and confirmed by a judge
   against the text, the rulings and the rules. A stated limit of a reading is no misreading.

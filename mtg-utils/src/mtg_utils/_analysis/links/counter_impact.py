@@ -829,6 +829,9 @@ AIMED_ROW, FREE_ROW = "R2K.G4c.k1", "R2K.G5c.k1"
 #: The words those rows read (``quick_pass.json``' ``word``).
 AIMED = "a counter of a spell that targets a permanent of yours"
 FREE = "a counter of each spell no mana was spent on"
+#: The row of a counter on a token the card makes, and the delivery that says so.
+TOKEN_ROW = "R2K.S4.b6"
+_ON_A_TOKEN = "granted:token"
 _TARGETS = "Targets"
 _NO_MANA = "ManaSpentCondition"
 #: The counted casts of spells of mana value 0 (``own_cast_rates.json``).
@@ -867,8 +870,26 @@ def _free_spells_stopped(
 
 def held_in_play(link: CounteringLink) -> bool:
     """Whether ``link`` is a counter its permanent holds up and gives itself for
-    ("{U}, Sacrifice this creature: Counter target ..."): one stop at most."""
-    return link.spends_itself and link.delivery == "activated"
+    ("{U}, Sacrifice this creature: Counter target ..."), or one a token the card makes
+    holds up so (row :data:`TOKEN_ROW`): one stop at most."""
+    return link.spends_itself and link.delivery in ("activated", _ON_A_TOKEN)
+
+
+def token_given_up(card: dict, board: Board) -> float:
+    """PER TOKEN MADE: how often the token a card makes as it is cast is given up for
+    the counter it holds: the counter's stops over the casts that made one."""
+    from mtg_utils._analysis.links.arrivals_impact import arrival_rows
+
+    stops = max(
+        (
+            held_stops(card, link, board) or 0.0
+            for link in card_countering_links(card)
+            if link.delivery == _ON_A_TOKEN
+        ),
+        default=0.0,
+    )
+    casts = sum(share for _turn, share in arrival_rows(card, board)) if stops else 0
+    return min(1.0, stops / casts) if casts else 0.0
 
 
 def held_stops(card: dict, link: CounteringLink, board: Board) -> float | None:
@@ -926,6 +947,7 @@ def plain_parts(
     measured, inferred = link_parts(link, curve, group, board)
     beside = (RETURNS_BESIDE,) if word == RETURNING else ()
     beside += (AIMED_ROW,) if aimed else ()
+    beside += (TOKEN_ROW,) if link.delivery == _ON_A_TOKEN else ()
 
     def quick(part: Part, share: float) -> Part:
         return Part(
@@ -990,6 +1012,22 @@ def share_that_counters(card: dict, unit: str, board: Board) -> float:
     controller manifests dread"); 1 where the ability holds no such counter."""
     if not any(
         link.unit == unit and link.delivery == "triggered:enters"
+        for link in card_countering_links(card)
+    ):
+        return 1.0
+    got = spells_stopped(card, board)
+    stops = got.measured.value + got.inferred.value + got.stated.value
+    came = cast_by(printed_value(card), board, stays_as(card))
+    return min(1.0, stops / came) if came else 0.0
+
+
+def share_of_its_casts(card: dict, ability: str, board: Board) -> float:
+    """:func:`share_that_counters` of a spell: the share of its casts the counter
+    number has stop a spell, for what else the spell (``ability``) gives that spell's
+    controller ("Its controller creates two Treasure tokens"); 1 where it counters
+    nothing."""
+    if not any(
+        link.ability == ability and link.delivery == "spell"
         for link in card_countering_links(card)
     ):
         return 1.0

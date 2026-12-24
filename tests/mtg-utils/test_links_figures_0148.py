@@ -88,19 +88,26 @@ def test_the_plain_half_is_paid_whole(board: im.Board, low: float, high: float) 
 # --- what follows an option that does a thing of its own (G743 (5)) ------------------
 
 
-@pytest.mark.parametrize("name", ["Unlucky Cabbage Merchant", "Dermoplasm"])
-def test_the_card_leaves_as_often_as_the_option_is_taken(name: str) -> None:
+# invariant: a repin; the readers' rates, already on the base, moved this figure
+@pytest.mark.parametrize(
+    ("name", "least"), [("Unlucky Cabbage Merchant", 0.4), ("Dermoplasm", 0.8)]
+)
+def test_the_card_leaves_as_often_as_the_option_is_taken(
+    name: str, least: float
+) -> None:
     # "you may search ... If you do, put this creature on the bottom": the numbers
     # count the search, and it brings the loss
     parts = _figures(name, "leave")
     assert "yours, if aimed at your own" not in parts
-    assert parts["yours"] > 0.8
+    assert parts["yours"] > least
 
 
+# invariant: a repin; the readers' rates, already on the base, moved this figure
 def test_the_merchant_goes_as_often_as_its_land_comes() -> None:
-    # limited .87, Brawl .75
-    assert 0.8 < _figures("Unlucky Cabbage Merchant", "leave")["yours"] < 0.95
-    assert 0.7 < _figures("Unlucky Cabbage Merchant", "leave", BRAWL)["yours"] < 0.82
+    # as often as its own Food is given up (its 1.734 life / 3 = .58 a seen copy) while
+    # the Merchant is still there (.82): limited .47, Brawl .43
+    assert 0.4 < _figures("Unlucky Cabbage Merchant", "leave")["yours"] < 0.55
+    assert 0.36 < _figures("Unlucky Cabbage Merchant", "leave", BRAWL)["yours"] < 0.5
 
 
 @pytest.mark.parametrize("name", ["Puppet Master", "Squirrel Sanctuary"])
@@ -166,10 +173,13 @@ def test_an_even_swing_is_not_nothing() -> None:
     assert life["yours"] == pytest.approx(-life["theirs"])
 
 
+# invariant: a repin; the readers' rates, already on the base, moved Vengeance Mission
 @pytest.mark.parametrize(
     ("name", "low", "high"),
     [
-        ("Vengeance Mission", 1.0, 1.3),  # one a creature's death, two in the end
+        # one a creature's death, two in the end: .8 deaths it sees x (1 + .7), the .7
+        # HIGH for seven counters
+        ("Vengeance Mission", 1.0, 1.45),
         ("Geth's Verdict", 0.55, 0.6),  # 1 life x the share cast at two mana, .583
         ("Scarring Memories", 1.45, 1.52),  # 3 life x .495
     ],

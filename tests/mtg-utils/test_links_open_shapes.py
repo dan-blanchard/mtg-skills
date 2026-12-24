@@ -76,9 +76,8 @@ def test_a_siege_whose_back_alone_deals_damage_is_little_removal(board):
 # invariant: a creature's back is read by the counted share, a planeswalker's was open
 def test_the_backs_that_do_not_move():
     assert not _faces_opened("Invasion of Amonkhet // Lazotep Convert")
-    assert _faces_opened("Invasion of New Phyrexia // Teferi Akosa of Zhalfir") == {
-        ("Teferi Akosa of Zhalfir", op.NO_TURNING)
-    }
+    # a planeswalker behind reads from the turn its Siege falls (R2E.walker.e8)
+    assert not _faces_opened("Invasion of New Phyrexia // Teferi Akosa of Zhalfir")
     # two 2/2 Zombies in the words of Innistrad's back, on a card that is cast
     assert not op.open_lines(test_card("Liliana's Mastery"))
 
@@ -164,7 +163,7 @@ def test_a_line_stands_at_its_place_in_phases_list(name):
     [
         # its back at the counted share its Siege falls, .43 of the casts
         ("Invasion of Alara // Awaken the Maelstrom", 0.45),
-        ("Invasion of New Phyrexia // Teferi Akosa of Zhalfir", 0),
+        ("Invasion of New Phyrexia // Teferi Akosa of Zhalfir", 0.5),
     ],
 )
 def test_the_removal_rows_count_leaves_an_opened_line_out(name, most, board):

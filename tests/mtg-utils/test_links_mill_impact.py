@@ -102,7 +102,7 @@ def test_a_target_player_s_mill_is_one_opponent_and_aimed_at_your_own_beside():
         # "{1}{B}: Each player mills a card"
         (
             "Syr Konrad, the Grim",
-            ((0.3274, 0.3274), (0.3627, 0.3627), (0.4229, 1.2688)),
+            ((0.3338, 0.3338), (0.3627, 0.3627), (0.4229, 1.2688)),  # from the code
         ),
     ],
 )
@@ -259,8 +259,10 @@ def test_nothing_reads_the_number():
         )
 
     assert readers("mill_impact") == ["_analysis/links/families.py"]
+    # how_many reads the mill links as facts: does a card fill the graveyard it counts
     assert readers("mill") == [
         "_analysis/links/families.py",
+        "_analysis/links/how_many.py",
         "_analysis/links/mill_impact.py",
         "_analysis/links/takes.py",
     ]

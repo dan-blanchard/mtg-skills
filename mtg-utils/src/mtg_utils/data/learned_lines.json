@@ -1,7 +1,7 @@
 {
  "meta": {
   "what": "the lines whose worth the refit learns (decisions 159 to 170, G465): each kind's name, group, side and measure; the statics and event kinds that fall in each; a kind/variant is the same class name binding another side (G476)",
-  "written_by": "impact/read-and-priced/build/gen.py from the planner's groups.py and page.py; then build/edit5.py (G480); impact/saves-2/build_fix/learned_row.py (G503); impact/energy-uses/write_learned.py; impact/silent-clauses (G568): the kinds' reads / hands_out, by hand (energy-left's too); impact/misreads-2/write_learned.py; impact/small-families/edit1.py; wave1-mends: on_its_host, by hand; mend-bump-lines: the four kinds only the ledger of parked clauses reached, taken out"
+  "written_by": "impact/read-and-priced/build/gen.py from the planner's groups.py and page.py; then build/edit5.py (G480); impact/saves-2/build_fix/learned_row.py (G503); impact/energy-uses/write_learned.py; impact/silent-clauses (G568): the kinds' reads / hands_out, by hand (energy-left's too); impact/misreads-2/write_learned.py; impact/small-families/edit1.py; wave1-mends: on_its_host, by hand; mend-bump-lines: the four kinds only the ledger of parked clauses reached, taken out + impact/read-and-priced/build/gen.py from the planner's groups.py and page.py; then build/edit5.py (G480); impact/saves-2/build_fix/learned_row.py (G503); impact/energy-uses/write_learned.py; impact/silent-clauses (G568): the kinds' reads / hands_out, by hand (energy-left's too); impact/misreads-2/write_learned.py; impact/small-families/edit1.py; wave1-mends: on_its_host, by hand; words-meter (G745): the reads of the kinds a word alone answered, by hand; words-3 (G748 (4)): power-lowered, and the name of SetTapState/Tap, by hand"
  },
  "groups": {
   "taps": {
@@ -59,7 +59,10 @@
    "name": "firebending: mana that lasts through combat",
    "group": "spend",
    "side": "benefit",
-   "measure": "events"
+   "measure": "events",
+   "reads": [
+    "GenericEffect/AddKeyword"
+   ]
   },
   "N15": {
    "name": "no maximum hand size",
@@ -198,7 +201,10 @@
    "name": "gives another card a triggered ability, for a turn or longer",
    "group": "extra",
    "side": "benefit",
-   "measure": "events"
+   "measure": "events",
+   "reads": [
+    "GenericEffect/AddKeyword"
+   ]
   },
   "GenericEffect/GrantAbility": {
    "name": "gives another card an ability for a turn",
@@ -671,7 +677,11 @@
    "name": "comes back as no creature: its other lines go on",
    "group": "extra",
    "side": "benefit",
-   "measure": "a card"
+   "measure": "a card",
+   "reads": [
+    "ChangeZone/Battlefield",
+    "Animate"
+   ]
   },
   "static:CantGainLife/yours": {
    "name": "you can't gain life",
@@ -785,7 +795,10 @@
    "name": "gives reach for a turn",
    "group": "limits",
    "side": "benefit",
-   "measure": "events"
+   "measure": "events",
+   "reads": [
+    "GenericEffect/AddKeyword"
+   ]
   },
   "Detain": {
    "name": "detains an opposing permanent until your next turn",
@@ -809,7 +822,10 @@
    "name": "moves an Equipment or Aura of yours to a creature without its equip cost",
    "group": "extra",
    "side": "benefit",
-   "measure": "events"
+   "measure": "events",
+   "reads": [
+    "Attach"
+   ]
   },
   "replacement:SetTapState/untapped": {
    "name": "your lands enter untapped",
@@ -830,13 +846,19 @@
    ]
   },
   "SetTapState/Tap": {
-   "name": "taps itself",
+   "name": "taps itself, or a creature of yours for what the line does next",
    "group": "drawback",
    "side": "drawback",
    "measure": "events"
   },
   "opponents-taxed": {
    "name": "your opponents' spells cost more",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "power-lowered": {
+   "name": "lowers a creature's power for the turn, by a spell that also draws a card",
    "group": "limits",
    "side": "benefit",
    "measure": "events"
@@ -869,7 +891,10 @@
    "name": "mana you can spend only on abilities, or only on some kinds of spell",
    "group": "spend",
    "side": "benefit",
-   "measure": "events"
+   "measure": "events",
+   "reads": [
+    "Mana"
+   ]
   },
   "PutCounter/stun": {
    "name": "puts a stun counter on itself",
@@ -1092,6 +1117,12 @@
    "group": "rules",
    "side": "benefit",
    "measure": "turns"
+  },
+  "static:BlockRestriction/host": {
+   "name": "the opposing creature it is on can't block some of your creatures",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "turns"
   }
  },
  "statics": {
@@ -1149,7 +1180,8 @@
   "static:Continuous/AddKeyword/dredge": "static:Continuous/AddKeyword/dredge",
   "static:Continuous/AddKeyword/vehicles": "static:Continuous/AddKeyword/vehicles",
   "static:Continuous/AddKeyword/hand": "static:Continuous/AddKeyword/hand",
-  "static:Continuous/AddType/land": "static:Continuous/AddType/land"
+  "static:Continuous/AddType/land": "static:Continuous/AddType/land",
+  "static:BlockRestriction/host": "static:BlockRestriction/host"
  },
  "events": {
   "GenericEffect/AddKeyword/graveyard": "graveyard-cast",
@@ -1231,6 +1263,7 @@
   "SetTapState/Tap": "SetTapState/Tap",
   "SetTapState/Untap": "Untap",
   "opponents taxed": "opponents-taxed",
+  "power lowered": "power-lowered",
   "price": "",
   "PutCounter/stun": "PutCounter/stun",
   "PutCounter/shield": "PutCounter/shield",

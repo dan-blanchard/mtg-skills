@@ -16,7 +16,7 @@ from __future__ import annotations
 import functools
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._card_ir.crosswalk.core import tag_of
@@ -47,12 +47,14 @@ def reached(least: int, rate: Callable[[int], float], cast_on: int, turn: int) -
 class Nth:
     """How many of its event a card waits for, and the lines that count one:
     ``counted`` those whose event a file counts, ``uncounted`` how many it does not,
-    ``steps`` how many come at a step of each round (an upkeep, each player's two)."""
+    ``steps`` how many come at a step of each round (an upkeep, each player's two).
+    ``ends``: they come at your own end step alone (:func:`at_your_end_steps`)."""
 
     least: int
     counted: tuple[BoostLink, ...] = ()
     uncounted: int = 0
     steps: int = 0
+    ends: bool = False
 
     @property
     def event(self) -> str:
@@ -68,7 +70,11 @@ class Nth:
         return sum(known) + self.steps + self.uncounted * board.event_rate
 
     def by(self, board: Board, cast_on: int, turn: int) -> float:
-        """:func:`reached` on ``board``."""
+        """:func:`reached` on ``board``; at your own end steps by rule, no chance: the
+        cast's own turn has the first, and what waits for the Nth holds from the turn
+        after it."""
+        if self.ends:
+            return float(turn - cast_on >= self.least)
         return _by(self, board, cast_on, turn)
 
 
@@ -144,6 +150,30 @@ def _entered_with(tree: ConceptTree, kind: str) -> int:
     return 0
 
 
+def at_your_end_steps(tree: ConceptTree, unit: AbilityUnit) -> Nth | None:
+    """What a trigger at each of your end steps waits for that puts one counter of a
+    kind on its own card and turns it over once it holds N of them, where no other line
+    of the card puts one there; ``None`` for any other line."""
+    node = cast("Any", unit.node)
+    kinds = {_own_counter(effect.node, "PutCounter") for effect in unit.effects}
+    kind = next(iter(kinds - {""}), "")
+    turns = [c.node for c in unit.effects if tag_of(c.node) == "Transform"]
+    if unit.trigger_event != "phase" or not kind or not turns:
+        return None
+    yours = tag_of(getattr(node, "constraint", None)) == "OnlyDuringYourTurn"
+    if getattr(node, "phase", None) != "End" or not yours:
+        return None
+    asked = cast("Any", effect_wrapper_field(node, turns[0], "condition"))
+    held = {str(getattr(n, "counter_type", "")) for n in iter_typed_nodes(asked)}
+    least = fixed_count(getattr(asked, "rhs", None))
+    if kind not in held or getattr(asked, "comparator", "") != "GE" or not least:
+        return None
+    fed = _fed(tree, kind, "PutCounter", least)
+    if fed != Nth(least, steps=1) or _entered_with(tree, kind):
+        return None
+    return replace(fed, ends=True)
+
+
 def turning(tree: ConceptTree, unit: AbilityUnit) -> Nth | None:
     """What a trigger that takes a counter from its own card, and turns it over once
     none is left, waits for: as many of its event as the card enters with counters."""
@@ -160,4 +190,12 @@ def turning(tree: ConceptTree, unit: AbilityUnit) -> Nth | None:
     return _fed(tree, kind, "RemoveCounter", least)
 
 
-__all__ = ["ROW", "Nth", "counter_line", "ends_itself", "reached", "turning"]
+__all__ = [
+    "ROW",
+    "Nth",
+    "at_your_end_steps",
+    "counter_line",
+    "ends_itself",
+    "reached",
+    "turning",
+]

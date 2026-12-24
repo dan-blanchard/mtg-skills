@@ -112,15 +112,10 @@ def test_fix_1_the_otherwise_sentence_is_the_rest_arm():
     # 0.3972 / 0.5525 (before the hold's level; repinned after slice H) / 0.6127 (Brawl's 0.5525 repinned from the code after slice L, not main's reading; 0.6315 at 9.115 turns) cards on limited / Brawl / Commander), times the
     # rest of the one condition value, 1 - 0.70
     [
-        ("limited", 0.3972 * 0.30),
-        (
-            "brawl",
-            0.1123,
-        ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
-        (
-            "commander",
-            0.1245,
-        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
+        # the spells of mana value 5 or more cast while he is out x .3 x .95
+        ("limited", 0.198 * 0.30 * 0.9701),  # from the code
+        ("brawl", 0.2038 * 0.30 * 0.95),
+        ("commander", 0.2237 * 0.30 * 0.95),
     ],
 )
 def test_fix_1_the_rest_arm_reads_the_rest_of_the_condition_value(board, hand):
@@ -244,27 +239,15 @@ def test_fix_3_a_statics_instead_is_one_outcome():
 
 @pytest.mark.parametrize(
     ("board", "side", "hand"),
-    # one use: 0.30 x the -2/-2 + 0.70 x the -5/-5, from the boards' inputs
-    # (``record-fixes-4/probe/hand_fix3.py``: the arrival row's uses times the
-    # timed take of a creature of toughness 2 or 5 or less, the level 0.915 on
-    # the opponents' side)
+    # one use: the -5/-5 at the counted share of its turns out with a dungeon completed
+    # (.119, .103, .138: ``turn_counts.json``; 0.70 before), the -2/-2 the rest, times
+    # the arrival row's uses, the level 0.915 on the opponents' side
+    # (``counts3-c/hand5b.py``)
     [
-        ("limited", "theirs", 0.8060 * 0.8392),
-        (
-            "brawl",
-            "theirs",
-            0.5642,
-        ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
-        (
-            "commander",
-            "theirs",
-            0.6137,
-        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
-        (
-            "commander",
-            "yours",
-            0.633,
-        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
+        ("limited", "theirs", 0.6220 * 0.915),
+        ("brawl", "theirs", 0.5551 * 0.915),
+        ("commander", "theirs", 0.6021 * 0.915),
+        ("commander", "yours", 0.5207),
     ],
 )
 def test_fix_3_the_upgrade_reads_the_plain_part_and_its_add(board, side, hand):

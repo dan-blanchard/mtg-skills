@@ -48,12 +48,13 @@ from mtg_utils._analysis.links.boosts import (
     _count_key,
     _record_facts,
     _with_use_facts,
-    asked,
 )
 from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.creature_body import _buried
 from mtg_utils._analysis.links.deaths import ability_key
 from mtg_utils._analysis.links.draws import take_arms
+from mtg_utils._analysis.links.holds import asked
+from mtg_utils._analysis.links.how_often import Event
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import Uses
@@ -201,7 +202,7 @@ class MillLink:
     opponent_decides: bool = False
     branch: tuple[Branch, ...] = ()
     #: For the arm of an "Otherwise, mill two cards": what the condition it hangs on
-    #: asks (``boosts.asked``), so this arm happens the rest of the time.
+    #: asks (``holds.asked``), so this arm happens the rest of the time.
     otherwise: tuple[str, int, bool] | None = None
     tap: bool = False
     spends_itself: bool = False
@@ -224,7 +225,7 @@ class MillLink:
     watched: tuple[str, ...] = ()
     hosted: int | None = None
     landfall: bool = False
-    rate_event: str = ""
+    rate_event: str | Event = ""
     use_kind: str = ""
     sick: bool = False
     animation: tuple[int, str] | None = None

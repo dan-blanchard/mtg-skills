@@ -116,16 +116,25 @@ _STAYS = {
 #: (``hand_grid.json``), mana values 0 to 7; the slice moves none of them.
 _GRID = {
     "limited": {
-        "creature": (0.8547, 0.9017, 0.8713, 0.8372, 0.7885, 0.7298, 0.5937, 0.6149),
+        "creature": (
+            0.8547,
+            0.9032,
+            0.8735,
+            0.8398,
+            0.7953,
+            0.7441,
+            0.6050,
+            0.6187,
+        ),  # from the code
         "other permanent": (
             0.7955,
             0.8806,
             0.83,
-            0.8056,
-            0.6888,
-            0.6687,
+            0.8058,  # from the code
+            0.6896,  # from the code
+            0.6699,  # from the code
             0.5503,
-            0.5488,
+            0.5576,  # from the code
         ),
         "instant or sorcery": (
             0.5959,

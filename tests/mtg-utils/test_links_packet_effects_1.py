@@ -88,8 +88,9 @@ def test_the_line_is_read(name, unit):
 @pytest.mark.parametrize(
     ("name", "unit"),
     [
-        # "the second time this ability has resolved this turn": far below .7, uncounted
-        ("Venom Connoisseur", 0),
+        # "the third time this ability has resolved this turn": far below .7, uncounted
+        # (a second creature entering is counted: Venom Connoisseur, test_links_p4_effects)
+        ("Inner-Flame Igniter", 0),
         # a copy of ITSELF, a Vehicle: neither a creature's body nor a learned copy
         # (Gruff Triplets, a creature, is read now: test_links_p3_effects)
         ("Phoenix Fleet Airship", 0),

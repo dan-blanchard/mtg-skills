@@ -33,10 +33,11 @@ from importlib.resources import files
 from itertools import pairwise
 from typing import TYPE_CHECKING, Any, cast
 
+from mtg_utils._analysis.links import turn_events
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Mapping
+    from collections.abc import Collection, Iterable, Mapping
 
     from mtg_utils._analysis.links.impact import Board
 
@@ -72,8 +73,18 @@ ENTERS = "enters:"
 YOURS = "yours:"
 OTHERS = "yours:others:"
 #: What a condition asks happened THIS TURN: a kind of creature entered under your
-#: control (:data:`ENTERS` and the kind), you gained life (``event_rates.json``).
+#: control (:data:`ENTERS` and the kind), you gained life.
 GAINED = "gained"
+#: What some sets' own cards bring, never averaged over the sets without them.
+_OWN_SETS = frozenset(
+    {
+        GAINED,
+        "enters_artifact",
+        "enters_enchantment",
+        "leaves_artifact",
+        "leaves_enchantment",
+    }
+)
 #: Two creature types a text joins by "or", as one kind.
 EITHER = "Either:Subtype:"
 #: What a condition asks of the creature a link TARGETS: this and the kind.
@@ -84,7 +95,12 @@ BURIED = "buried:Creature"
 #: (``graveyard_levels.json``): this, whose (``yours``, ``theirs``) and the kind; and
 #: how many graveyards hold seven or more cards.
 GRAVEYARD = "graveyard:"
+EVERY, _GRAVES = "every", ("yours", "theirs")
 SEVEN = GRAVEYARD + "seven"
+#: What an arm of a price's "or" gives up (``choices.price_arms``) beside a permanent's
+#: core types: mana alone, life, a card of the hand.
+FOR_MANA = ("mana",)
+LIFE, CARD = "life", "card"
 #: Your attacking creatures on a turn when any attacks, all or the others.
 ATTACKING = "attacking"
 OTHER_ATTACKERS = "attacking:others"
@@ -167,6 +183,13 @@ def second_enters(kind: str, turn: int) -> float:
     return float(own["mean"][at]) - float(own["share"][at])
 
 
+def second_share(kind: str, turn: int) -> float:
+    """The share of the permanents of ``kind`` entering on your own turn ``turn`` that
+    are not the first of it: how often a trigger on them goes off again."""
+    own = turn_counts()["enters"][kind]["own"]["mean"]
+    return second_enters(kind, turn) / float(own[min(turn, len(own)) - 1])
+
+
 def _or_more(kind: str, turn: int, board: Board | None = None) -> list[float] | None:
     """The share of own turns ``turn`` with one, two, ... or more of what a graveyard
     or your lands of a nonbasic type hold; ``None`` for any other kind, and for a land
@@ -175,12 +198,29 @@ def _or_more(kind: str, turn: int, board: Board | None = None) -> list[float] | 
         return cast("list[float]", _on(graveyard_levels()["seven"], turn))
     if kind.startswith(GRAVEYARD):
         whose, _, cards = kind.removeprefix(GRAVEYARD).partition(":")
+        if whose == EVERY:
+            return _in_both(cards, turn)
         rows = graveyard_levels()[whose].get(cards)
     elif board is not None and not _counts(board):
         return None
     else:
         rows = kinds_of_land()["lands"].get(kind)
     return _on(rows, turn) if rows else None
+
+
+def _in_both(cards: str, turn: int) -> list[float] | None:
+    """The share of own turns ``turn`` with one, two, ... or more cards of a kind in
+    both players' graveyards together: each one's own counted share, taken apart from
+    the other's."""
+    each = [_or_more(f"{GRAVEYARD}{whose}:{cards}", turn) for whose in _GRAVES]
+    if None in each:
+        return None
+    mine, theirs = (_apart(cast("list[float]", held)) for held in each)
+    top = max(n for n, _p in mine) + max(n for n, _p in theirs)
+    return [
+        sum(p * q for n, p in mine for m, q in theirs if n + m >= least)
+        for least in range(1, top + 1)
+    ]
 
 
 def buried_at_least(key: str, least: int, turn: int) -> float | None:
@@ -279,15 +319,26 @@ def enters(row: str) -> Mapping[str, Any] | None:
     return turn_counts()["enters"].get(kind) if kind != row else None
 
 
+def event_curves(event: str) -> Mapping[str, Mapping[str, Any]] | None:
+    """An event's counted curves by own turn: ``own`` on your turn, ``after`` on the
+    opponent's after it, each the ``mean`` number of times and the ``share`` of turns
+    with one or more; ``None`` for an event no file counts. An event only some sets
+    bring is the average deck's of the sets that print cards asking for it (G723.4)."""
+    from mtg_utils._analysis.links.boost_impact import event_rates
+
+    counted = enters(event) or event_rates()["events"].get(event)
+    if counted is not None and event not in _OWN_SETS:
+        return counted
+    return turn_events.curves(event)
+
+
 def this_turn(event: str, turn: int, *, own: bool = False) -> float | None:
     """The share of the round of own turn ``turn`` on which ``event`` has happened
     this turn: the mean of your own turn's counted share and the opponent's turn's
     after it; ``None`` for an event no file counts. Read as if it had happened
     before what asks for it (high). ``own``: your own turn's share alone, for what
     asks it as you attack. Limited's counts, carried elsewhere."""
-    from mtg_utils._analysis.links.boost_impact import event_rates
-
-    row = enters(event) or event_rates()["events"].get(event)
+    row = event_curves(event)
     if row is None:
         return None
     sides = [row[side]["share"] for side in (("own",) if own else ("own", "after"))]
@@ -298,9 +349,7 @@ def a_round(event: str, turn: int) -> float:
     """How many times ``event`` happens to you in the round of own turn ``turn``: the
     counted means of your own turn and of the opponent's after it, where the file has
     that one (limited's counts, carried elsewhere)."""
-    from mtg_utils._analysis.links.boost_impact import event_rates
-
-    row = event_rates()["events"][event]
+    row = event_curves(event) or {}
     sides = [row[side]["mean"] for side in ("own", "after") if side in row]
     return sum(side[min(turn, len(side)) - 1] for side in sides)
 
@@ -606,3 +655,32 @@ def chance(
         # "a Gate", "a red permanent": no share of your CREATURES answers it
         return None
     return creatures(named, least, board, turn, out=out, itself=itself)
+
+
+def other_arm(or_pays: tuple[str, ...], turn: int) -> float:
+    """How often a price with a discard for one of its ways is paid ANOTHER way on own
+    turn ``turn`` (``or_pays``, what those give up: ``DrawLink.or_pays``): one price,
+    paid once, the way that costs least. Mana (an ability is read on the turns its mana
+    is there) and life, which you always have, cost less than a card; a card costs less
+    than a permanent, given up only with no card in hand (``board_counts``' ``hand``).
+    STATED: of the players who cast such a card, about half paid three life, and with an
+    artifact to give three in five discarded."""
+    from mtg_utils._analysis.links.how_many import board_counts
+
+    if not or_pays:
+        return 0.0
+    if {*FOR_MANA, LIFE} & {*or_pays}:
+        return 1.0
+    return dict(or_more(board_counts()["hand"], turn)).get(0, 0.0)
+
+
+def permanent_arm(kinds: Iterable[str], turn: int, board: Board) -> float:
+    """How often a price "discard a card or sacrifice an artifact" takes the permanent
+    of core type ``kinds``: with no card in hand (:func:`other_arm`) and one of the kind
+    there to give (the counted share, beside a card of yours that is out)."""
+    none = 1.0
+    for kind in kinds:
+        key = kind if kind == CREATURE else f"Type:{kind}"
+        there = chance(key, 1, board, turn, out=True, itself=False) or 0.0
+        none *= 0.0 if kind == "Permanent" else 1.0 - there
+    return other_arm(tuple(kinds), turn) * (1.0 - none)

@@ -4,9 +4,10 @@ CR 207.2c), valiant ("becomes the target of a spell or ability you control for t
 first time each turn"), repartee ("an instant or sorcery spell that targets a
 creature").
 
-:func:`event_of` names the event off the tree (``DeathLink.rate_event`` and its kin
-carry it); :func:`a_round` is its counted rate by own turn (``data/aimed_casts.json``
-over ``own_cast_rates.json``), limited's casts, carried elsewhere."""
+:func:`event_of` names the event off the tree, a row of the one reader's
+(``how_often``: ``DeathLink.rate_event`` and its kin carry it); :func:`a_round` is its
+counted rate by own turn (``data/aimed_casts.json`` over ``own_cast_rates.json``),
+limited's casts, carried elsewhere."""
 
 from __future__ import annotations
 
@@ -27,6 +28,9 @@ if TYPE_CHECKING:
 #: or sorcery of yours aimed at any creature.
 AT_YOURS, AT_ANY = "aimed:yours", "aimed:any"
 EVENTS = (AT_YOURS, AT_ANY)
+#: A creature of yours that leaves the battlefield without dying
+#: (``impact.Board.your_creatures_leaving``).
+LEAVES_ALIVE = "leaves alive"
 #: The trigger events of a spell cast, and of an object becoming a target.
 _CAST, _TARGETED = ("cast_spell", "spellcastorcopy"), "becomes_target"
 _SPELL = "instant_sorcery"
@@ -85,6 +89,18 @@ def event_of(unit: AbilityUnit) -> str:
 
 def _source(node: object) -> object:
     return getattr(node, "valid_source", None)
+
+
+def aimer(source: object) -> str:
+    """Whose spell a "becomes the target" trigger waits for: ``theirs`` ("a spell or
+    ability an opponent controls"), ``any`` ("a spell"), else ``""`` (yours, which
+    :func:`event_of` reads; an ability alone)."""
+    if tag_of(source) in ("Or", "And"):
+        said = {aimer(one) for one in list_field(source, "filters")}
+        return "theirs" if "theirs" in said else ""
+    if getattr(source, "controller", None) == "Opponent":
+        return "theirs"
+    return "any" if tag_of(source) == "StackSpell" else ""
 
 
 def _any_creature(one: object) -> bool:

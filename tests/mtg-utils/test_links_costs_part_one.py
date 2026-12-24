@@ -18,15 +18,56 @@ Thomil, the Destroyer's repeating [0] and Cavalier of Night are worked in full i
 from __future__ import annotations
 
 import pytest
+from test_links_count_once_ceiling import to_give
 
 from mtg_utils._analysis.links.draw_impact import cards_gained
-from mtg_utils._analysis.links.impact import BOARDS, impact
+from mtg_utils._analysis.links.impact import BOARDS, cast_turns, impact
 from mtg_utils._analysis.links.mana_impact import mana_made
+from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils.testkit import test_card
 
 BOARD_NAMES = ("limited", "brawl", "commander")
 #: Narrower than every move here (each is 1/0.70, +43%).
 WITHIN = 0.005
+
+
+#: Who asks for the creature as its trigger resolves: its mana value and whether it is
+#: a creature itself, which asks for another. The rest ask as an ability resolves
+#: (Grist's, Heart-Shaped Herb's), whose player picks the turn.
+ASKS = {
+    "Ruthless Lawbringer": (3, True),
+    "Killmonger, Scourge of Wakanda": (4, True),
+    "Skyfisher Spider": (4, True),
+    "Cavalier of Night": (5, True),
+    "Kardur's Vicious Return": (4, False),
+    "Heart-Piercer Manticore": (4, True),
+    "Bolg of the North": (5, True),
+    "Unscrupulous Contractor": (3, True),
+    "Lord Skitter's Butcher": (3, True),
+    "Disciple of Freyalise // Garden of Freyalise": (6, True),
+    "The Huntsman's Redemption": (3, False),
+    "Undercity Scavenger": (4, True),
+    "Ruthless Technomancer": (4, True),
+}
+
+
+def _there(name: str, board: str) -> float:
+    """By hand, the share of the turns it is asked on that a creature is there to give:
+    the turns the card is cast; a Saga's second chapter's, a turn later."""
+    if name not in ASKS:
+        return 1.0
+    mana_value, creature = ASKS[name]
+    b = BOARDS[board]
+    if name == "The Huntsman's Redemption":
+        # in the games that reach that turn
+        uses = tuple(
+            (t + 1, n * b.reaches[t + 1] / b.reaches[t])
+            for t, n in cast_turns(mana_value, b, "other")
+            if t + 1 < len(b.reaches)
+        )
+    else:
+        uses = cast_turns(mana_value, b, "creature" if creature else "other")
+    return to_give(uses, b, beside=creature) / sum(n for _t, n in uses)
 
 
 def _value(name: str, value: str, board: str) -> float:
@@ -58,7 +99,11 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Killmonger, Scourge of Wakanda",
             "theirs",
-            (0.7215, 0.5294, 0.5736),  # repinned: hold's level (slice H)
+            (
+                0.7277,
+                0.5294,
+                0.5736,
+            ),  # repinned: hold's level (slice H)  # from the code
         ),  # repinned: Brawl length 8.225 (slice L)
         # Skyfisher Spider: "When this creature enters, you may sacrifice another
         # creature. When you do, destroy target nonland permanent."
@@ -66,7 +111,11 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Skyfisher Spider",
             "theirs",
-            (0.7215, 0.5294, 0.5736),  # repinned: hold's level (slice H)
+            (
+                0.7277,
+                0.5294,
+                0.5736,
+            ),  # repinned: hold's level (slice H)  # from the code
         ),  # repinned: Brawl length 8.225 (slice L)
         # Grist, the Hunger Tide: "[-2]: You may sacrifice a creature. When you do,
         # destroy target creature or planeswalker." main: 0.5160, 0.5349, 0.5567
@@ -90,7 +139,11 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Cavalier of Night",
             "theirs",
-            (0.6678, 0.4682, 0.5330),  # repinned: hold's level (slice H)
+            (
+                0.6808,
+                0.4682,
+                0.5330,
+            ),  # repinned: hold's level (slice H)  # from the code
         ),  # repinned: Brawl length 8.225 (slice L)
         # Kardur's Vicious Return: "I — You may sacrifice a creature. When you do,
         # this Saga deals 3 damage to any target." main: 0.4015, 0.4488, 0.4909
@@ -113,7 +166,11 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Heart-Piercer Manticore",
             "theirs",
-            (0.5668, 0.4393, 0.4847),  # repinned: hold's level (slice H)
+            (
+                0.5716,
+                0.4393,
+                0.4847,
+            ),  # repinned: hold's level (slice H)  # from the code
         ),  # repinned: Brawl length 8.225 (slice L)
         # Bolg of the North: "When Bolg enters, you may sacrifice another creature.
         # When you do, Bolg deals damage equal to that creature's power to another
@@ -121,7 +178,11 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Bolg of the North",
             "theirs",
-            (0.5246, 0.3885, 0.4504),  # repinned: hold's level (slice H)
+            (
+                0.5348,
+                0.3885,
+                0.4504,
+            ),  # repinned: hold's level (slice H)  # from the code
         ),  # repinned: Brawl length 8.225 (slice L)
         # Unscrupulous Contractor: "When this creature enters, you may sacrifice a
         # creature. When you do, target player draws two cards and loses 2 life."
@@ -155,9 +216,9 @@ def _value(name: str, value: str, board: str) -> float:
             "Disciple of Freyalise // Garden of Freyalise",
             "gained",
             (
-                0.5640,
-                0.4038,
-                0.4948,
+                1.2760,  # shapes-7: a counted amount comes at every use  # from the code
+                0.8965,  # shapes-7: a counted amount comes at every use
+                1.0985,  # shapes-7: a counted amount comes at every use
             ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
         ),
         # The Huntsman's Redemption: "II — You may sacrifice a creature. If you do,
@@ -174,31 +235,38 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Undercity Scavenger",
             "gained",
-            (0.3746, 0.2748, 0.2978),  # repinned: hold's level (slice H)
+            (
+                0.3778,
+                0.2748,
+                0.2978,
+            ),  # repinned: hold's level (slice H)  # from the code
         ),  # repinned: Brawl length 8.225 (slice L)
         # Crypt Lurker: "When this creature enters, you may sacrifice a creature or
-        # discard a creature card. If you do, draw a card." The record waits on the
-        # sacrifice, a plain creature; the discard is the other way to pay, a free
-        # choice (read at its best). main: 0.1311, 0.1402, 0.1468
-        (
-            "Crypt Lurker",
-            "gained",
-            (0.1873, 0.1374, 0.1489),  # repinned: hold's level (slice H)
-        ),  # repinned: Brawl length 8.225 (slice L)
+        # discard a creature card. If you do, draw a card." One price, paid once: a card
+        # in hand before a creature, given up only with no card in hand (0.053 / 0.039 /
+        # 0.055 of the turns it is cast): 0.749 / 0.550 / 0.596 draws delivered x (0.25
+        # where a card went for it, 1 where a creature did)
+        ("Crypt Lurker", "gained", (0.2186, 0.1535, 0.1735)),  # from the code
         # Ruthless Technomancer: "When this creature enters, you may sacrifice
         # another creature you control. If you do, create a number of Treasure
         # tokens equal to that creature's power." main: 0.5520, 0.5903, 0.6182
         (
             "Ruthless Technomancer",
             "mana",
-            (0.7885, 0.5785, 0.6269),  # repinned: hold's level (slice H)
+            (
+                0.7953,
+                0.5785,
+                0.6269,
+            ),  # repinned: hold's level (slice H)  # from the code
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
 def test_item_2_an_optional_creature_cost_on_any_unit(name, value, hand, board):
+    """Each value of a use, on the turns a creature is there to give (:func:`_there`)."""
+    there = _there(name, BOARD_NAMES[board])
     assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
-        hand[board], rel=WITHIN
+        hand[board] * there, rel=WITHIN
     )
 
 
@@ -225,8 +293,11 @@ def test_item_2_an_optional_creature_cost_on_any_unit(name, value, hand, board):
         (
             "Standstill",
             "gained",
-            (2.3654, 2.231, 2.329),  # repinned: hold's level (slice H)
-        ),  # repinned: Brawl length 8.225 (slice L)
+            # Commander: any of four players' first spell after it, .997 of the copies
+            # out, never more than its three cards: .816 x .997 x 3 x .95
+            # Brawl: a turn with both players' spells counted once (2.1885 added)
+            (2.2062, 2.1770, 2.3202),
+        ),
         # Garruk, the Veil-Cursed: "[-1]: Sacrifice a creature. If you do, search
         # your library for a creature card, reveal it, put it into your hand,
         # then shuffle." main: 0.6490, 0.6450, 0.6643
@@ -249,7 +320,12 @@ def test_item_2_an_optional_creature_cost_on_any_unit(name, value, hand, board):
         (
             "Flame-Kin War Scout",
             "theirs",
-            (0.5394, 0.2685, 0.5643),  # repinned: hold's level (slice H)
+            # Commander: the first creature of three opponents, .65 a turn of each
+            (
+                0.4442,
+                0.2397,
+                0.5555,
+            ),  # repinned: hold's level (slice H)  ; from the code
         ),  # repinned: Brawl length 8.225 (slice L)
         # The First Eruption: "I — This Saga deals 1 damage to each creature
         # without flying. ... III — Sacrifice a Mountain. If you do, this Saga
@@ -327,7 +403,11 @@ def test_item_3_the_record_errors_another_players_choice():
         (
             "Ambergris, Agent of Tyranny",
             "theirs",
-            (0.3869, 0.2026, 0.4083),  # repinned: hold's level (slice H)
+            (
+                0.2328,  # from the code
+                0.1985,
+                0.3837,
+            ),  # repinned: hold's level (slice H)  ; shapes-7: a counted amount comes at every use
         ),  # repinned: Brawl length 8.225 (slice L)
         # Gilded Ambusher: "Whenever Gilded Ambusher attacks, you may sacrifice
         # another nonland permanent. When you do, each opponent exiles a
@@ -336,7 +416,11 @@ def test_item_3_the_record_errors_another_players_choice():
         (
             "Gilded Ambusher",
             "theirs",
-            (0.2339, 0.1470, 0.2932),  # repinned: hold's level (slice H)
+            (
+                0.1473,
+                0.1366,
+                0.2478,
+            ),  # repinned: hold's level (slice H)  ; shapes-7: a counted amount comes at every use
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
@@ -360,3 +444,39 @@ def test_item_4_a_mandatory_creature_before_when_you_do_is_carried():
     ]
     assert links
     assert all(k.sacrifices == 1 and not k.conditional for k in links)
+
+
+@pytest.mark.parametrize(
+    ("name", "uses", "a_use"),
+    [
+        # "When this creature enters, you may sacrifice another creature. If you do, put
+        # two +1/+1 counters on this creature": a four-mana creature's casts x the 0.775
+        # of those turns another creature is there
+        ("Undercity Scavenger", 0.7949 * 0.775, 2),  # from the code
+        # "At the beginning of your upkeep, you may sacrifice another creature. If you do,
+        # put a +1/+1 counter on this creature": 1.1731 upkeeps x 0.837
+        ("Redcap Gutter-Dweller", 1.1854 * 0.837, 1),  # from the code
+    ],
+)
+def test_what_if_you_do_buys_and_its_creature_are_counted_alike(name, uses, a_use):
+    """The creature given up IS the "if you do": no condition value beside its counted
+    chance, on what it buys as on what it costs."""
+    rows = {
+        (row.family, figure.unit): figure.value
+        for row in card_readout(test_card(name), BOARDS["limited"]).families
+        for figure in row.figures
+    }
+    assert rows["removal", "creatures removed"] == pytest.approx(uses, rel=WITHIN)
+    placed = uses * a_use * 0.95
+    assert rows["boosts", "counters placed"] == pytest.approx(placed, rel=WITHIN)
+
+
+def test_a_line_at_the_one_condition_value_keeps_it_alone():
+    """Tiger-Tribe Hunter: "Whenever this creature attacks, if you attacked with creatures
+    with total power 6 or greater this combat, you may sacrifice another creature. When
+    you do ...": its attacks (0.388) with one attacker or more beside it, to bring the
+    2 power left (0.55 by the power of whole attacks, 0.68 by the number of attackers,
+    which is the reading: HIGH where the other has 1), its damage a creature's power
+    (0.5506 of them die to it), and no chance of another creature on top of it."""
+    theirs = impact(test_card("Tiger-Tribe Hunter"), BOARDS["limited"], "theirs")[0]
+    assert 0.55 * 0.388 * 0.5506 < theirs < 0.7 * 0.388 * 0.5506

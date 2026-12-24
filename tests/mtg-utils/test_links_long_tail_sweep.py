@@ -65,7 +65,8 @@ def test_a_line_another_line_carries_names_it(name, unit, key):
         ("Spelunking", "replacement:SetTapState/untapped", 2.0, 3.5),
         # events: a cast's once, a trigger's at its rate, an ability's uses
         ("Lyev Skyknight", "Detain", 0.6, 1.0),
-        ("Bonecrusher Giant", "AddRestriction/prevent", 0.6, 1.0),
+        # its Adventure's spell on the counted casts of such spells (.59 x .95)
+        ("Bonecrusher Giant", "AddRestriction/prevent", 0.5, 0.65),
         ("Fynn, the Fangbearer", "GivePlayerCounter", 0.6, 1.0),
         ("Thermo-Alchemist", "Untap", 0.6, 1.0),
         # past the two its own energy pays (p2-effects-2)
@@ -198,9 +199,12 @@ def test_going_back_into_your_library_is_your_graveyards():
         ("Najal, the Storm Runner", 0.052),
         ("Ty Lee, Artful Acrobat", 0.180),
         # 0.347 x .7, a creature with haste the board does not always hold
-        ("Speed, Young Avenger", 0.243),
-        ("Mendicant Core, Guidelight", 0.347),
-        ("Ulalek, Fused Atrocity", 0.444),
+        # counted: .989 noncreature casts, x .7 with haste (worked)
+        ("Speed, Young Avenger", 0.217),
+        # counted: .496 artifact casts in the sets that ask (.206 over every set)
+        ("Mendicant Core, Guidelight", 0.1607),
+        # counted: .411 Eldrazi entering, two mana each (worked)
+        ("Ulalek, Fused Atrocity", 0.2017),
         ("Balthier and Fran", 0.924),
         # paid on the arrivals with the mana of both (gates.BESIDE)
         ("Venomous Brutalizer", 0.259),
@@ -227,6 +231,7 @@ def test_a_payment_that_is_no_fixed_mana_charges_none(name):
 
 
 def test_a_payment_of_tapped_creatures_is_one_you_may_decline():
-    # read at the board's condition value, as the other "if you do" payments are
+    # .714 spells x the .52 of their turns with two untapped creatures beside her (she
+    # may be one of the three), and no "if you do" on top of that: .370
     (part,) = ei.events(test_card("Aziza, Mage Tower Captain"), LIMITED).parts
-    assert 0.55 <= part[1] <= 0.67
+    assert 0.34 <= part[1] <= 0.40

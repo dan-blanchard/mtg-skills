@@ -62,14 +62,15 @@ def _casts(name: str, board: im.Board) -> float:
         (NAKTAMUN, im.LIMITED, 0.59),
         (NAKTAMUN, im.BRAWL, 0.46),
         # an opponent's second card: its turns out x second_draw's share
-        (DUSKMAGE, im.LIMITED, 0.3),
-        (DUSKMAGE, im.BRAWL, 0.28),
+        (DUSKMAGE, im.LIMITED, 0.385),
+        (DUSKMAGE, im.BRAWL, 0.347),
         # an event a file counts, at its rate: your creature spells, life gained and a
-        # token entering, the last two once a turn (hand figures of the verifier's)
+        # token entering, the last two once a turn (hand figures of the verifier's; life
+        # x 1.356, the sets that ask)
         (ABIGALE, im.LIMITED, 0.95),
         (ABIGALE, im.BRAWL, 0.94),
-        (COLLECTOR, im.LIMITED, 0.23),
-        (COLLECTOR, im.BRAWL, 0.22),
+        (COLLECTOR, im.LIMITED, 0.312),
+        (COLLECTOR, im.BRAWL, 0.298),
         (ENTHUSIAST, im.LIMITED, 0.24),
         (ENTHUSIAST, im.BRAWL, 0.23),
     ],

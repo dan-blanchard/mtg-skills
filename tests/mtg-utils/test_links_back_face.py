@@ -18,7 +18,7 @@ from mtg_utils._analysis.links import families
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED
 from mtg_utils.testkit import test_card
 
-DIGEST = "e60f4ac31e85bec66527b6a3c4c64569d21eb2d6f07d58cb7d26a13bfc551710"
+DIGEST = "25781de28b1c979a46080b6a7992c6aa66045b33671d237daff97c55cc2f2745"
 
 KINDS = [
     ("Blightreaper Thallid", bf.PAID),
@@ -60,7 +60,7 @@ def test_each_card_reads_its_own_kind_of_turning(name, kind):
         # moved one turn on leaves the range
         ("Hinterland Logger", LIMITED, 10.18, 10.32),
         ("Hinterland Logger", BRAWL, 9.04, 9.16),
-        ("Voldaren Pariah", LIMITED, 10.02, 10.14),
+        ("Voldaren Pariah", LIMITED, 10.23, 10.35),  # from the code
         ("Voldaren Pariah", BRAWL, 7.27, 7.37),
     ],
 )

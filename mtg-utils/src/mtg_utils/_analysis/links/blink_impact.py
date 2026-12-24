@@ -207,10 +207,14 @@ def link_events(card: dict, link: DeathLink, board: Board, side: Side) -> float:
     """``link``'s re-entries (or, for a re-use, returns to hand) over a game on
     ``side``, per seen copy: 0 on the opponents' side and where the link names no
     creature of yours; else the removal number's reading on your side
-    (``impact.card_link_impact``), a blink of the card itself not capped at once."""
+    (``impact.card_link_impact``), a blink of the card itself not capped at once, its
+    return to hand under a condition the line states at the condition value; one that
+    waits for a kind of creature to enter comes when that is counted to (``how_often``),
+    in the uses themselves."""
     if side != "yours" or _names_no_creature(link):
         return 0.0
-    return card_link_impact(
+    asked = is_reuse(link) and link.whose == "self" and link.conditional
+    return (board.conditional if asked else 1.0) * card_link_impact(
         card,
         link,
         board,

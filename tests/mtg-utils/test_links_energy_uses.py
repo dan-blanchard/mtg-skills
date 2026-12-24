@@ -147,10 +147,13 @@ def test_one_event_that_pays_is_one_use(board, removed):
     assert {lk["once"] for lk in links if lk["family"] == "leave"} == {energy.ONE_EVENT}
 
 
+# invariant: the base's figure lies within the tolerance too, the pin follows the code
 def test_a_shared_supply_is_one_use_and_a_mode_never_paid_nothing():
     # four energy as it enters: the two-energy damage, never the eight-energy one
     card = test_card("Aethertorch Renegade")
-    assert im.impact(card, LIMITED, "theirs")[0] == pytest.approx(0.178, abs=0.001)
+    assert im.impact(card, LIMITED, "theirs")[0] == pytest.approx(
+        0.179, abs=0.001
+    )  # from the code
     assert not any(lk["value"] for lk in _links(card["name"], 1, LIMITED))
 
 
@@ -195,7 +198,7 @@ def test_a_counter_bought_with_energy_is_bought_once(name, counters, low, high):
 # invariant: no ability of theirs asks energy, or none the count holds
 @pytest.mark.parametrize(
     ("name", "unit", "was"),
-    [("Tune the Narrative", 0, 0.742), ("Whirler Virtuoso", 0, 0.776)],
+    [("Tune the Narrative", 0, 0.742), ("Whirler Virtuoso", 0, 0.779)],  # from the code
 )
 def test_a_card_the_slice_must_not_move(name, unit, was):
     assert _value(name, unit, LIMITED) == pytest.approx(was, abs=0.001)

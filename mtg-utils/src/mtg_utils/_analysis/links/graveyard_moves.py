@@ -57,6 +57,7 @@ from mtg_utils._analysis.links.deaths import (
     handed_attack_facts,
     unit_use_facts,
 )
+from mtg_utils._analysis.links.how_often import Event
 from mtg_utils._analysis.links.life import (
     _TURNED_LAYOUTS,
     _Step,
@@ -452,7 +453,7 @@ class GraveyardLink:
     watched: tuple[str, ...] = ()
     hosted: int | None = None
     landfall: bool = False
-    rate_event: str = ""
+    rate_event: str | Event = ""
     use_kind: str = ""
     sick: bool = False
     animation: tuple[int, str] | None = None

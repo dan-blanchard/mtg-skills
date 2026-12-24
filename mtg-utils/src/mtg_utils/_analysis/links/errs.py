@@ -1,0 +1,125 @@
+"""WHICH WAY A COUNTED READING ERRS, for the readout: a trigger's event
+(``how_often``) and a condition (``gates``, ``holds``) read at a count that is known to
+be a little off for some kinds. The table's rows with an ``asks`` block
+(``data/quick_pass.json``) name the keys of each and the direction (``high``, ``low``,
+``either``); :func:`of_link` finds the rows a family's link meets, :func:`said` says
+them. No number reads this: it changes no figure and no status.
+
+A key ends in ``*`` for every key that begins so; the first row that names a key in the
+table's order is its row. ``looked``: ``cast`` for a condition looked at as the card is
+cast or enters, ``out`` for one looked at later. Of a condition's negation (``not:``)
+the direction turns round; of "this or that" each arm says its own.
+"""
+
+from __future__ import annotations
+
+import functools
+from typing import TYPE_CHECKING, Any, NamedTuple
+
+from mtg_utils._analysis.links import gates, growing, holds, how_often
+from mtg_utils._analysis.links import quick_pass as qp
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+
+    from mtg_utils._analysis.links.gates import Gate
+
+#: The word the table's rows of this module are filed under.
+ERRS = "a counted reading, and which way it errs"
+HIGH, LOW, EITHER = "high", "low", "either"
+#: The readout's words for a row's direction that a table's cell shows.
+WAYS = (HIGH.upper(), LOW.upper())
+_TURNED = {HIGH: LOW, LOW: HIGH}
+#: The key of an event narrowed by what no file counts, beside its row's own.
+_NARROWED = "narrowed"
+_CAST, _OUT = "cast", "out"
+
+
+class Err(NamedTuple):
+    """One row a link meets, and which way it errs there."""
+
+    row: str
+    way: str
+    why: str
+
+
+@functools.cache
+def _rows() -> tuple[Mapping[str, Any], ...]:
+    return tuple(row for row in qp.table()["rows"] if "asks" in row)
+
+
+def _names(keys: Iterable[str], key: str) -> bool:
+    return any(
+        key.startswith(one[:-1]) if one.endswith("*") else key == one for one in keys
+    )
+
+
+def _err(row: Mapping[str, Any], *, turned: bool = False) -> Err:
+    way = str(row["direction"])
+    return Err(
+        str(row["id"]), _TURNED.get(way, way) if turned else way, str(row["formula"])
+    )
+
+
+def of_event(row: str, *, narrowed: bool = False) -> tuple[Err, ...]:
+    """The rows of what a trigger waits for (``how_often.Event``'s ``row``)."""
+    if not row:
+        return ()
+    parts = how_often.parts(row)
+    placed = any(how_often.is_placed(one) for one in parts)
+    ladder = (_err(qp.row(how_often.LADDER_ROW)),) if placed else ()
+    keys = [row] if _met("events", [row]) else parts
+    return ladder + _met("events", [*keys, *([_NARROWED] if narrowed else [])])
+
+
+def of_gate(gate: Gate) -> tuple[Err, ...]:
+    """The rows of what a line waits for (``gates.Gate``)."""
+    turned = gate.kind.startswith(holds.NOT)
+    key = gate.kind.removeprefix(holds.NOT)
+    keys = [k for k, _ in holds.arms_of(key)] if key.startswith(holds.ANY_OF) else [key]
+    looked = _CAST if gate.when == gates.AS_CAST else _OUT
+    return _met("conditions", keys, looked=looked, turned=turned)
+
+
+def _met(
+    block: str, keys: Iterable[str], *, looked: str = "", turned: bool = False
+) -> tuple[Err, ...]:
+    out: dict[str, Err] = {}
+    for key in keys:
+        for row in _rows():
+            asks = row["asks"]
+            if asks["looked"] in ("", looked) and _names(asks[block], key):
+                out[str(row["id"])] = _err(row, turned=turned)
+                break
+    return tuple(out.values())
+
+
+def of_link(link: object, card: dict) -> tuple[Err, ...]:
+    """Every row a link of ``card`` meets: its event's, and, where the reader answers
+    all its condition asks, its condition's."""
+    event = getattr(link, "rate_event", None)
+    if isinstance(event, how_often.Event):
+        found = [*of_event(event.row, narrowed=event.narrowed)]
+    else:  # a boost's own fields
+        narrowed = bool(getattr(link, "event_narrowed", False))
+        found = [*of_event(getattr(link, "event_row", ""), narrowed=narrowed)]
+    if getattr(link, "conditional", False) or gates.in_an_arm(link):
+        at = gates.unit_of(card, link)
+        held, whole = gates.unit_gates(card, *at, link) if at else ((), False)
+        found += [err for gate in held if whole for err in of_gate(gate)]
+    unread = getattr(link, "amount", None) is None and not getattr(link, "count", 0)
+    if unread and growing.of_line(card, gates.line_of(link)):
+        found += _met("conditions", [gates.GROWING], looked=_OUT)
+    return tuple(dict.fromkeys(found))
+
+
+def said(errs: Iterable[Err]) -> tuple[str, ...]:
+    """The readout's words, the direction first; ``STATED`` for one that may err
+    either way."""
+    return tuple(
+        f"{'STATED' if one.way == EITHER else one.way.upper()} ({one.row}): {one.why}"
+        for one in errs
+    )
+
+
+__all__ = ["ERRS", "WAYS", "Err", "of_event", "of_gate", "of_link", "said"]

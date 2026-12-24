@@ -14,12 +14,20 @@ condition alone.
 - AN ADVENTURE: "you own a card in exile that has an Adventure": the row's step.
 - AN OFFER NOT TAKEN UP: "you may put a noncreature, nonland card from among them into
   your hand. If you don't, put a +1/+1 counter on it": the step of row R2B.G3.o3.
+- EVIDENCE of a total mana value (:func:`evidence`, a price and no condition): the
+  counted share of your turns on which it can be paid; a total nobody counted by your
+  graveyard's counted cards, as many as it takes at your casts' mean mana value, at the
+  rate the counted total stands to its own such reading. FORAGE (:func:`forage`): three
+  cards there.
+- AN OPPONENT'S OFFER NOT TAKEN UP (row R2B.G8.o4): what the offer leaves
+  (:func:`left_by_them`).
 
 This module holds no number but 0 and 1.
 """
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.links import having
@@ -42,7 +50,14 @@ MUCH_LIFE = "your life high, an opponent's at most"
 ADVENTURE = "a card with an Adventure in exile"
 DECLINED = "an offer of the same ability not taken up"
 KEYS = frozenset({BOTH_SPELLS, THEIR_LIFE, MUCH_LIFE, ADVENTURE, DECLINED})
+#: The row of the same offer made to an opponent.
+THEIR_OFFER_ROW = "R2B.G8.o4"
+#: The general input of what another player gives to be spared a line.
+THEIR_CHOICE = "their_choice"
+#: The general input of how often you have a card in hand for a discard you may make.
+CARD_TO_DISCARD = "card_to_discard"
 _SPELLS = having.GRAVEYARD + "yours:spells"
+_BURIED = having.GRAVEYARD + "yours:all"
 _KINDS = frozenset({"Instant", "Sorcery"})
 
 
@@ -103,6 +118,97 @@ def asks(cond: object) -> tuple[str, int, bool] | None:
     ):
         return (ADVENTURE, 1, False)
     return None
+
+
+def left_by_them(board: Board) -> float:
+    """How often the opponent a line offers a choice turns it down: the offered half
+    reads at the condition value, and the other takes what it leaves (one choice, never
+    two chances)."""
+    return 1 - board.conditional
+
+
+def their_answer(link: object, what: str) -> float | None:
+    """Of the times a line lets another player give something or be hurt, the counted
+    share in which they give a ``card``, a ``permanent`` or neither (``life``): three
+    arms of one choice, by whether the line comes once or again and again. ``None`` for
+    an offer nobody counted (one thing alone: Painful Quandary)."""
+    from mtg_utils._analysis.links.impact import inputs
+
+    row = inputs()[THEIR_CHOICE]["offers"].get(getattr(link, "instead", ""))
+    if row is None:
+        return None
+    again = getattr(link, "repeatable", False)
+    return float(row["each turn" if again else "once"][what])
+
+
+#: What brings a line, by its delivery (:func:`a_card_to_discard`): each kind counted
+#: on lines of its own; any other trigger, and a loyalty ability, is another event.
+_BROUGHT_BY = {
+    "spell": "a spell",
+    "triggered:phase": "a step",
+    "triggered:taps": "a tap or an attack",
+    "triggered:attacks": "a tap or an attack",
+}
+
+
+def a_card_to_discard(link: object) -> float | None:
+    """Of the times a line of yours lets you discard a card for what follows, the
+    counted share with a card in hand to discard, by what brings the line; ``None``
+    for a line that asks for none, or one no kind of line was counted for (an activated
+    ability, a step of another player's turn). That you may refuse is no condition."""
+    from mtg_utils._analysis.links.impact import inputs
+
+    delivery = getattr(link, "delivery", "")
+    event = delivery == "loyalty" or delivery.startswith("triggered:")
+    asks = getattr(link, "card_first", False) or getattr(link, "price", "") == "card"
+    if not asks or not (event or delivery == "spell") or getattr(link, "turns", ""):
+        return None
+    kind = _BROUGHT_BY.get(delivery, "another event")
+    if getattr(link, "chapter", 0):
+        kind = "a step"
+    elif delivery == "triggered:enters" and getattr(link, "own_moment", False):
+        kind = "an arrival"
+    return float(inputs()[CARD_TO_DISCARD]["by_line"][kind]["share"])
+
+
+def evidence(total: int, turn: int) -> float:
+    """The chance that evidence of a total mana value of ``total`` (CR 701.59a) can be
+    paid on own turn ``turn``: counted for the totals ``data/ways_given.json`` holds;
+    for another, :func:`_by_the_mean` times the least counted total's share over its own
+    (stated); 1 where none is asked."""
+    from mtg_utils._analysis.links import ways
+
+    if not total:
+        return 1.0
+    counted = ways.evidence_on(turn)
+    if total in counted:
+        return counted[total]
+    near = min(counted)
+    read = _by_the_mean(near, turn)
+    return min(1.0, _by_the_mean(total, turn) * counted[near] / read) if read else 0.0
+
+
+def _by_the_mean(total: int, turn: int) -> float:
+    """The counted chance that your graveyard holds as many cards as evidence of
+    ``total`` takes at your casts' mean mana value, at the end of own turn ``turn``
+    (HIGH: a land there brings none)."""
+    from mtg_utils._analysis.links.cost_impact import own_cast_rates_input, own_casts
+
+    kinds = [
+        k for k in own_cast_rates_input()["meta"]["kinds"] if k.startswith("mv_ge")
+    ]
+    casts = own_casts("all", turn)
+    # the mean of a number is the sum of its chances to be one, two, ... or more
+    mean = 1 + math.fsum(own_casts(kind, turn) for kind in kinds) / casts
+    return having.buried_at_least(_BURIED, math.ceil(total / mean), turn) or 0.0
+
+
+def forage(turn: int) -> float:
+    """The counted chance that your graveyard holds the three cards a forage exiles
+    (CR 701.61a) at the end of own turn ``turn``. LOW: a Food of yours pays it too."""
+    from mtg_utils._analysis.links.holds import FORAGED
+
+    return having.buried_at_least(_BURIED, FORAGED, turn) or 0.0
 
 
 def chance(key: str, number: int, board: Board) -> Callable[[int], float] | None:

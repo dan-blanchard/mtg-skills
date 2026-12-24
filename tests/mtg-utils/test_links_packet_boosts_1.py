@@ -79,7 +79,7 @@ def test_a_protective_grant_reads_the_share_its_narrowing_names():
     assert 0 < dragons.yours < tapped.yours
 
 
-@pytest.mark.parametrize("name", ["Secret Plans", "Ent-Draught Basin"])
+@pytest.mark.parametrize("name", ["Ent-Draught Basin"])
 def test_a_narrowing_nobody_counts_reads_nothing(name):
     """Face-down creatures; a creature of power X, whose X is the cost."""
     assert boosted(test_card(name), LIMITED).yours == 0
@@ -91,13 +91,12 @@ def test_a_rare_kind_is_read_at_its_own_chance_and_not_the_condition_value():
     assert 0 < got.life < 0.3
 
 
-def test_a_completed_dungeon_is_four_rooms():
-    marks = [
-        row
-        for part in boosted(test_card("Cloister Gargoyle"), LIMITED).parts
-        for row, _status in part.inputs
-    ]
-    assert marks.count("R2B.G3") == 4
+def test_a_completed_dungeon_is_counted_by_turn():
+    """Not four rooms at .7 each (1.376): done on .10 of its turns, the late ones, by
+    hand .67 turn by turn (``counts3-c/table.tsv``)."""
+    parts = boosted(test_card("Cloister Gargoyle"), LIMITED).parts
+    assert all(row != "R2B.G3" for part in parts for row, _status in part.inputs)
+    assert 0.60 < sum(part.value for part in parts) < 0.72
 
 
 def test_an_auras_gift_is_its_creatures_and_an_equipments_trigger_is_unread():

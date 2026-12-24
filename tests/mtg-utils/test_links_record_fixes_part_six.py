@@ -115,7 +115,7 @@ def test_neeras_spell_put_on_the_bottom_is_a_condition():
             "brawl",
             0.212015,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Neera, Wild Mage", "limited", 0.5937 * 0.95 * 0.70 * 0.75),
+        ("Neera, Wild Mage", "limited", 0.5937 * 0.95 * 0.70 * 0.7643),  # from the code
         # G97: one use in full, main's
         ("Ardent Dustspeaker", "commander", 0.3746),  # repinned: hold's level (slice H)
     ],

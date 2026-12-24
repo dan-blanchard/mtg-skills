@@ -275,7 +275,8 @@ def test_mill_before_a_pump_canary():
     assert trigger["effect"]["count"] == {"type": "Fixed", "value": 2}
     assert trigger["sub_ability"]["effect"]["target"] == {"type": "SelfRef"}
     test_card_ir("Stubborn Burrowfiend")
-    assert 1.4 < cards_milled(test_card("Stubborn Burrowfiend"), LIMITED).yours < 2.1
+    # saddled .26 to .3 times on 1.94 later turns, two cards each: .99 to 1.16
+    assert 0.9 < cards_milled(test_card("Stubborn Burrowfiend"), LIMITED).yours < 1.25
 
 
 def _instead(name: str, label: str) -> dict:

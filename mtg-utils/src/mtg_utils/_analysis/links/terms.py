@@ -2753,6 +2753,7 @@ class _Builder:
         spend = (
             supplies.activation_spend(leaf) if activation else supplies.cost_spend(leaf)
         )
+        spend = supplies.others_tapped(self.tree, leaf, spend)
         self.payments[key] = Payment(
             what=what,
             when=when,
@@ -5095,6 +5096,11 @@ def _site_at(tree: ConceptTree, key: TermsKey) -> Site | None:
     return _site(tree, tt, key) if key in tt else None
 
 
+def site_of(tree: ConceptTree, key: TermsKey) -> Site:
+    """The record at ``key`` with the unit it sits in, as every read of one asks it."""
+    return _site(tree, terms(tree), key)
+
+
 def _site(tree: ConceptTree, tt: TreeTerms, key: TermsKey) -> Site:
     rec = tt[key]
     ab = rec.ability
@@ -5572,6 +5578,20 @@ def cast_elsewhere(s: Site) -> bool:
     return any(c.settled == "never" for c in _gating(s))
 
 
+def paid_to_escape(s: Site | None) -> bool:
+    """Whether the instruction waits on another player taking up the "unless" of an
+    earlier one ("Counter target spell unless its controller pays {2}. If they do,
+    surveil 2"): it happens only when they pay, which is what their one choice leaves,
+    never a condition and an option apart (CR 118.12a)."""
+    a = None if s is None else s.record.after
+    if s is None or a is None or a.on is None:
+        return False
+    if a.relation not in ("did", "when_did") or a.decider in (None, "you"):
+        return False
+    waited = s.terms.get(a.on)
+    return waited is not None and any(d.how == "unless" for d in waited.decides)
+
+
 def decided(s: Site, *, share: Share | None = None) -> bool:
     """Whether another player decides whether it happens (§4.3): a decider
     who is not the controller, or an "if you do" on an option not the
@@ -5881,7 +5901,7 @@ def supplies_given(s: Site) -> tuple[tuple[str, int], ...]:
     activation cost does."""
     return supplies.add_spends(
         *(
-            ((p.pool, p.count or 1),)
+            ((p.pool, 1 if p.count is None else p.count),)
             for p in _given_on_resolution(s)
             if p.supply == "measured" and p.pool
         )
@@ -5931,7 +5951,7 @@ def supplies_spent(s: Site) -> tuple[tuple[str, int], ...]:
     the pool it caps the uses by and its count), summed by pool and sorted."""
     return supplies.add_spends(
         *(
-            ((p.pool, p.count or 1),)
+            ((p.pool, 1 if p.count is None else p.count),)
             for p in activation_payments(s)
             if p.supply == "measured" and p.pool
         )

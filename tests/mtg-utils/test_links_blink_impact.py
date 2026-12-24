@@ -96,7 +96,7 @@ def test_a_repeating_blink_counts_each_end_step_it_is_out(board, hand, status):
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 1.6136),
+        (LIMITED, 1.6470),  # from the code
         (BRAWL, 1.4679),
         (COMMANDER, 1.6335),
     ],
@@ -323,7 +323,8 @@ def test_the_code_holds_no_input_number_of_its_own():
 
 def test_nothing_reads_the_number():
     """Read by nothing on the swap loop's path: the families registry reads it for
-    the proof kit's coverage row and the value readout (``deck-tune --values``)."""
+    the proof kit's coverage row and the value readout (``deck-tune --values``), and the
+    meter knows its word for a blink read on the other side."""
     root = pathlib.Path(inspect.getfile(bk)).parents[2]
     readers = sorted(
         str(path.relative_to(root))
@@ -331,4 +332,7 @@ def test_nothing_reads_the_number():
         if path.name != "blink_impact.py"
         and "blink_impact" in path.read_text(encoding="utf-8")
     )
-    assert readers == ["_analysis/links/families.py"]
+    assert readers == [
+        "_analysis/links/ability_classes.py",
+        "_analysis/links/families.py",
+    ]

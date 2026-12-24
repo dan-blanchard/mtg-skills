@@ -833,11 +833,15 @@ def test_the_link_families_read_the_record():
         "_analysis/links/deaths.py",
         "_analysis/links/draws.py",
         "_analysis/links/enters.py",
-        "_analysis/links/gates.py",  # what a line waits for: a death, a level
+        "_analysis/links/gates.py",  # how often what a line waits for holds
+        "_analysis/links/holds.py",  # what a condition asks, in one vocabulary
+        "_analysis/links/how_often.py",  # "when it enters": the leaves of an "if"
         "_analysis/links/graveyard_moves.py",
         "_analysis/links/legacy.py",
+        "_analysis/links/locks.py",  # the other arm of an Aura's "otherwise"
         "_analysis/links/life.py",
         "_analysis/links/mana.py",
+        "_analysis/links/paid.py",  # the words of a price no figure holds
         "_analysis/links/protection.py",
         "_analysis/links/taps.py",
     }
@@ -865,7 +869,15 @@ def test_the_link_families_read_the_record():
             # the event a card's own lines feed, asked by every number (shapes-2)
             "fed",
             # a card's own return, asked by the price it is bought with (shapes-2)
+            # what a condition asks and how often it holds: the one reader
+            "gates",
+            "holds",
+            "how_often",
             "arriving_bodies",
+            # an Aura's other arm, a lock, asked by the boost it gives way to: the
+            # links and their number, whose record reads are the tap number's
+            "locks",
+            "lock_impact",
         )
     }
 

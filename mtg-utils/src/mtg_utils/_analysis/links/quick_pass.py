@@ -156,6 +156,12 @@ def step(name: str) -> float:
     return float(table()["ladder"][name]["value"])
 
 
+def beyond(name: str) -> int:
+    """The bound from which a condition almost never holds (the table's ``beyond``):
+    its line reads nothing, with its word."""
+    return int(table()["beyond"][name])
+
+
 def factor(row: Mapping[str, Any]) -> float:
     """The row's factor: a ``step`` of the ladder, the general input its ``ref``
     names, or the stated ``value`` the row itself holds (a find or hold share: the

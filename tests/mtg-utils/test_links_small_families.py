@@ -12,6 +12,7 @@ from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import ambush_impact as am
 from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import cast_turn as ct
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import mana_use as mu
@@ -98,10 +99,11 @@ def test_a_raise_for_one_kind_of_target_is_the_plain_casts():
 
 
 @pytest.mark.parametrize(
-    ("board", "low", "high"), [(LIMITED, 1.1, 1.4), (BRAWL, 0.95, 1.2)]
+    ("board", "low", "high"), [(LIMITED, 1.5, 1.75), (BRAWL, 1.2, 1.45)]
 )
 def test_that_player_at_an_opponents_step_is_an_opponent(board, low, high):
-    """Topplegeist: .90 taps as it enters, and one more under delirium."""
+    """Topplegeist: .90 taps as it enters, and one more each turn under delirium,
+    .83 of a turn a copy by hand on limited (DSK's own graveyards)."""
     got = permanents_tapped(testkit.test_card("Topplegeist"), board)
     assert low < got.tapped < high
 
@@ -146,6 +148,8 @@ def test_a_chosen_zero_is_a_quick_pass_reading(name):
             # the returned land's own mana, and a price that buys less (G709.1, .2)
             mu.RETURNED_LAND,
             mu.ABOVE_ITS_PRICE,
+            # a warped creature with nothing else of its own for its one turn (shapes-4)
+            ct.WARPED_NOTHING,
         }
         == ac.QUICK_ZEROS
     )

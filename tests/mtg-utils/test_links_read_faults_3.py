@@ -26,12 +26,12 @@ def _figures(family: str, name: str, board: im.Board = im.LIMITED) -> dict:
 )
 def test_a_fight_with_an_opponents_creature_is_never_aimed_at_your_own(name, kills):
     """CR 701.14a: your creature deals and takes damage with every use; "you don't
-    control" leaves no other aim. The kill stands; how often yours dies has a word."""
+    control" leaves no other aim. The kill stands; yours is a loss of its own (counted
+    since the amendment "your own creature in a fight": ``test_links_own_fighter``)."""
     got = _figures("leave", name)
     assert got["theirs"].value == pytest.approx(kills, abs=0.02)
     assert f.AIMED_AT_YOUR_OWN not in got
-    assert got[f.YOUR_FIGHTER].value == 0
-    assert got[f.YOUR_FIGHTER].words == (f.FIGHTER_DIES,)
+    assert 0.04 < got[f.YOUR_FIGHTER].value < 0.25
 
 
 def test_a_fight_with_any_other_creature_may_be_aimed_at_your_own():
@@ -48,8 +48,11 @@ def test_those_creatures_fight_each_other_names_the_one_you_dont_control():
         assert (fight.fights_theirs, fight.whose) == (True, "either")
 
 
+# invariant: holds on the base too; the card is another since Savage Punch, a spell's
+# fight, has a figure. It fails when an arriving creature's own fight reads a cell
 def test_a_fights_line_says_its_word_and_no_bare_zero():
-    row = f.card_row(load_card("Savage Punch"), im.LIMITED)
+    """An arriving creature's own fight: a spell's has a figure since the count of it."""
+    row = f.card_row(load_card("Affectionate Indrik"), im.LIMITED)
     links = [k for u in row["units"] for k in u["links"] if k["verb"] == "Fight"]
     why = {k["side"]: (bool(k["value"]), k.get("why")) for k in links}
     assert why["theirs"][0]

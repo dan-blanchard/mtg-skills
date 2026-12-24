@@ -39,7 +39,7 @@ def test_the_arrival_file_is_the_scripts_byte_for_byte():
     digest = hashlib.sha256(
         files("mtg_utils").joinpath("data/arrival.json").read_bytes()
     ).hexdigest()
-    assert digest == "0c844b1aad996f17e69b9d8fed00b4c8ec142df7edd989d7172d5a93a57d5aa4"
+    assert digest == "5c915c12283610c70cf91a80c34d24fc9179ed89adbbf39abf4065b104c04b4d"
 
 
 def test_the_level_says_what_it_is():

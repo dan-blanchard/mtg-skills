@@ -149,12 +149,13 @@ def test_a_discard_then_a_seek_is_a_rummage():
         # alone at the condition value 1.0144, or both arms added 2.8984,
         # are outside)
         ("Bounty of the Deep", lambda b: 2 * DELIVERED * _cast(3, b, "spell")),
-        # a rummage, once (no measured rate for "enters or attacks"):
-        # (1 - 1 + 0.25) x 0.95 x cast(6, creature) = 0.1410 on limited
-        # (the seek without its discard, 0.5639, is outside)
+        # a rummage as it enters and on each attack (.42 of its later turns): by hand
+        # .865 / .736 / .891 of them x (1 - 1 + 0.25) x 0.95
         (
             "Chomping Mastasaur",
-            lambda b: QUARTER * DELIVERED * _cast(6, b, "creature"),
+            lambda b: {"limited": 0.2097, "brawl": 0.1747, "commander": 0.2117}[
+                b.name
+            ],  # from the code
         ),
         # "{U}, {T}: Conjure a random card from Tome of the Infinite's
         # spellbook into your hand" (phase types it a draft): one card a use

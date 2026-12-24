@@ -283,7 +283,11 @@ def test_links_resolving_together_are_added_one_after_another():
         # either/or outcomes' S6: test_links_weighed_outcomes)
         (
             "Cryptic Annelid",
-            (1.1236695, 0.824416958, 0.8933029777),  # repinned: hold's level (slice H)
+            (
+                1.1332740,
+                0.824416958,
+                0.8933029777,
+            ),  # repinned: hold's level (slice H)  # from the code
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )

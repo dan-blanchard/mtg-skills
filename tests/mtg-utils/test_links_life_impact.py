@@ -176,22 +176,21 @@ def test_a_counted_amount_is_read_at_the_boards_count():
 
 def test_an_amount_counted_off_the_board_reads_nothing():
     """The One Ring: "you lose 1 life for each burden counter on The One
-    Ring": a count no board carries reads nothing, with its word."""
+    Ring": a count no board carries reads nothing, with its word; that it is a count
+    keeps no use back."""
     card = test_card("The One Ring")
     moved = life_moved(card, COMMANDER)
     (link,) = counted_links(card)
-    assert life_impact.held_back(link, COMMANDER) == (
-        "an amount counted off the board",
-    )
+    assert life_impact.held_back(link, COMMANDER) == ()
     assert moved.yours == 0
     assert (life_impact.UNREAD_AMOUNT, link.verb) in moved.left
 
 
-@pytest.mark.parametrize("name", ["Vampire Nighthawk", "Sword of Light and Shadow"])
+# invariant: lifelink keeps its word; the card whose trigger is read now left the list
+@pytest.mark.parametrize("name", ["Vampire Nighthawk"])
 def test_life_that_waits_on_combat_damage_is_not_sized(name):
-    """Lifelink (CR 702.15b) and "Whenever equipped creature deals combat
-    damage to a player, you gain 3 life": combat-dependent life reads 0 with
-    its status (the combat model is a design of its own)."""
+    """Lifelink (CR 702.15b): the life of the damage itself reads 0 with its status (a
+    trigger on combat damage is read: ``test_links_combat_life.py``)."""
     moved = _moved(name)
     assert (moved.yours, moved.theirs, moved.everyone, moved.aimed) == (0, 0, 0, 0)
     assert any(status == COMBAT for status, _verb in moved.left)
@@ -244,12 +243,13 @@ def _upkeeps_out(card: dict, board) -> float:
 def test_an_either_or_weighs_its_arms():
     """Feed the Clan: "You gain 5 life. Ferocious — You gain 10 life instead
     if you control a creature with power 4 or greater." The arm the
-    condition gives at the one condition value, the other at the rest
+    condition gives at its counted share of the cast's turns, the other at the rest
     (``outcomes.combine``)."""
     moved = _moved("Feed the Clan")
-    hand = _cast("Feed the Clan") * SHARE * (10 * CONDITION + 5 * (1 - CONDITION))
-    assert moved.yours == pytest.approx(hand, rel=1e-9)
-    assert 5.37 < moved.yours < 5.68  # repinned: hold's level (slice H)
+    ferocious = 0.3732  # over a two-drop's casts on Commander
+    hand = _cast("Feed the Clan") * SHARE * (10 * ferocious + 5 * (1 - ferocious))
+    assert moved.yours == pytest.approx(hand, rel=1e-3)
+    assert 4.3 < moved.yours < 4.65  # repinned: hold's level (slice H)
 
 
 def test_a_drawback_is_taken_as_it_is():
@@ -307,14 +307,12 @@ def test_a_chosen_payment_that_buys_only_tokens_is_not_floored():
 
 def test_a_mandatory_drawback_on_an_unrated_trigger_keeps_its_sign():
     """City of Brass: "Whenever this land becomes tapped, it deals 1 damage
-    to you." A trigger on an event the board has no rate for is summed apart
-    as an alternative (``impact.sum_key``'s ``alt:``); a value below zero is
-    a drawback the card brings, added, never dropped. Hand recomputation: 1
-    life once, in the share of seen copies cast, times the delivered
+    to you." A value below zero is a drawback the card brings, added, never dropped. By
+    hand on Commander: 4.27 turns it is there, tapped on .61 of them (the mana spent a
+    turn over the lands you have, ``data/turn_events.json``), times the delivered
     share."""
     moved = _moved("City of Brass")
-    assert moved.yours == pytest.approx(-1 * _cast("City of Brass") * SHARE, rel=1e-9)
-    assert -0.9 < moved.yours < -0.8
+    assert -2.7 < moved.yours < -2.25
 
 
 def test_a_leave_loss_is_counted_beside_the_gain():

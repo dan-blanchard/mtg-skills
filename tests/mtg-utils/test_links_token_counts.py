@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from mtg_utils._analysis.links import bodies as body_module
-from mtg_utils._analysis.links import having, how_many, terms, token_counts
+from mtg_utils._analysis.links import having, holds, how_many, terms, token_counts
 from mtg_utils._analysis.links.bodies import body_links as bodies_of
 from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.impact import (
@@ -52,7 +52,10 @@ def test_two_for_each_x_and_a_token_for_each_opponent():
     ("name", "low", "high"),
     [
         ("Xerex Strobe-Knight", 0.10, 0.18),
-        ("Hidden Stockpile", 1.08, 1.18),
+        # something of yours left on that end step, of the average deck of TMT (.09 .15
+        # .21 .26 .30 .31 on turns 3 to 8) over the turns it is out: .749; its own
+        # outlet adds to it, which nobody counted
+        ("Hidden Stockpile", 0.70, 0.80),
     ],
 )
 def test_a_repeating_condition_a_file_counts(name, low, high):
@@ -87,7 +90,7 @@ def test_one_use_is_never_more_than_the_repeating_reading():
         # its base power"; "if you gained 5 or more life this turn"; ten tokens)
         ("Baird, Argivian Recruiter", 0.610, 0.527),
         ("Resplendent Angel", 0.586, 0.458),
-        ("Georgiou, Terran Emperor", 4.159, 2.976),
+        ("Georgiou, Terran Emperor", 4.235, 2.976),  # from the code
     ],
 )
 def test_a_condition_no_file_counts_is_one_firing(name, limited, brawl):
@@ -99,11 +102,12 @@ def test_a_condition_no_file_counts_is_one_firing(name, limited, brawl):
 @pytest.mark.parametrize(
     ("name", "event", "count", "points"),
     [
-        # the counted share of your turns with a second draw on each turn it is out:
-        # .386 by hand, where every turn at the stated event rate read 1.39
-        ("Emrakul's Messenger", "second_draw", 0.386, 2.69),
-        ("Jolrael, Mwonvuli Recluse", "second_draw", 0.386, 2.69),
-        ("Clarion Spirit", "second_spell", 0.539, 4.50),
+        # the counted share of your turns with a second draw on each turn it is out,
+        # the one it comes on left out: .296 by hand; a second spell .411, and .015 on
+        # the opponent's turn after that one
+        ("Emrakul's Messenger", "second_draw", 0.2958, 1.969),
+        ("Jolrael, Mwonvuli Recluse", "second_draw", 0.2958, 1.969),
+        ("Clarion Spirit", "second_spell", 0.4262, 3.528),
     ],
 )
 def test_the_second_of_an_event_in_a_turn_is_read_at_its_counted_rate(
@@ -117,14 +121,15 @@ def test_the_second_of_an_event_in_a_turn_is_read_at_its_counted_rate(
 
 
 def test_a_card_that_draws_brings_about_its_own_second_draw():
-    """The counted share is an average deck's without the card: with a draw of its own
-    on it the maker goes off once at the condition value."""
+    """The turns with a second draw are counted (event_rates' second_draw): .296 Spawn
+    over its later turns, no condition and no one firing."""
     messenger = test_card("Emrakul's Messenger")
     (link,) = card_body_links(messenger)
     assert token_counts.later_event(messenger, link) is not None
     assert token_counts.later_event(test_card("Divination"), link) is None
     once = token_counts.once_if_uncounted(test_card("Divination"), link, LIMITED)
-    assert (once.repeatable, once.conditional) == (False, True)
+    assert (once.repeatable, once.conditional) == (True, False)
+    assert bodies(messenger, LIMITED) == pytest.approx(0.2958, abs=0.003)
 
 
 def test_the_first_of_an_event_in_a_turn_is_no_condition():
@@ -135,7 +140,7 @@ def test_the_first_of_an_event_in_a_turn_is_no_condition():
 
 # invariant: neither a maker with no condition nor one whose condition a file counts moves
 @pytest.mark.parametrize(
-    ("name", "count"), [("Goblin Rabblemaster", 2.271), ("Crested Sunmare", 0.210)]
+    ("name", "count"), [("Goblin Rabblemaster", 2.2807), ("Crested Sunmare", 0.2928)]
 )
 def test_what_repeats_freely_or_is_counted_does_not_move(name, count):
     assert bodies(test_card(name), LIMITED) == pytest.approx(count, abs=0.002)
@@ -150,15 +155,33 @@ def test_an_instead_reads_the_same_in_the_count_and_in_the_points():
     assert token_bodies(card, LIMITED).body == pytest.approx(10.29, rel=0.01)
 
 
-@pytest.mark.parametrize("name", ["Hangarback Walker", "Hooded Hydra"])
-def test_a_number_nothing_counts_reads_one(name):
-    card = test_card(name)
+def test_a_number_nothing_counts_reads_one():
+    """Chasm Skulker's Squids are the counters it has gained by the cards you drew."""
+    card = test_card("Chasm Skulker")
     got = token_bodies(card, LIMITED)
-    # repinned (packet bodies-1): made as it dies, .44 to .46 of copies x 7.0
-    assert 2.8 < got.body < 3.5
+    # made as it dies, .440 x 1.12 of copies (a three-drop with a death trigger) x 6.6
+    assert 2.9 < got.body < 3.6
     assert "TK.5" in got.rows
     assert not got.left
-    assert 0.36 < bodies(card, LIMITED) < 0.5
+    assert 0.46 < bodies(card, LIMITED) < 0.52
+
+
+@pytest.mark.parametrize(
+    ("name", "count", "body"),
+    [
+        # X read as three and two green mana: a five-drop's .350 leaving x 1.221, three
+        # Snakes, the later ones worth less: 1.28 x 5.8
+        ("Hooded Hydra", 1.31, 7.4),  # from the code
+        # three mana over two X: one and a half, .440 x 1.12 leaving, x 8.3 a flier
+        ("Hangarback Walker", 0.739, 6.1),
+    ],
+)
+def test_the_counters_a_card_enters_with_are_the_x_it_is_cast_for(name, count, body):
+    card = test_card(name)
+    assert bodies(card, LIMITED) == pytest.approx(count, rel=0.02)
+    got = token_bodies(card, LIMITED)
+    assert got.body == pytest.approx(body, rel=0.05)
+    assert "TK.5" not in got.rows
 
 
 def test_the_cards_own_other_copies_read_as_counted():
@@ -207,10 +230,11 @@ def test_a_supply_of_the_cards_own_is_not_the_average_decks(name):
     assert token_counts.number_on(card, link, LIMITED) is None
 
 
-# each end step, so the opponent's turns count too
+# each end step, so the opponent's turns count too; a turn with life gained in the sets
+# that ask (.210 over every set)
 def test_each_players_step_adds_both_turns():
     assert bodies(test_card("Crested Sunmare"), LIMITED) == pytest.approx(
-        0.21, abs=0.005
+        0.2928, abs=0.005
     )
 
 
@@ -229,7 +253,7 @@ def test_a_creature_that_died_is_counted_where_it_was():
     [
         ("Hordeling Outburst", 2.288, 1.785),
         ("Bitterblossom", 2.33, 2.27),
-        ("Rampaging Baloths", 0.343, 0.349),
+        ("Rampaging Baloths", 0.352, 0.349),  # from the code
     ],
 )
 def test_a_printed_number_is_unmoved(name, limited, brawl):
@@ -250,7 +274,7 @@ def test_what_the_links_say():
     (made,) = card_body_links(test_card("Secure the Wastes"))
     assert (made.counts, made.count_times) == (how_many.PAID_X, 1)
     asks = {
-        "Xerex Strobe-Knight": (token_counts.SECOND_SPELL, 1, False),
+        "Xerex Strobe-Knight": (f"{holds.EVENT}spells", 2, False),
         "Ob Nixilis, the Ascended": (having.GAINED, 1, False),
         "The Book of Exalted Deeds": None,
     }
@@ -292,11 +316,21 @@ def test_a_counted_discard_is_read_at_its_row(name, kind, limited, brawl):
     [
         # "during your turn", "if it's not their turn": no condition, so the reading
         # is the repeating one at the condition value, as before the slice
-        ("Oni-Cult Anvil", (1.07, 1.11), (1.05, 1.09)),
-        ("Hela, Mistress of Darkness", (0.44, 0.46), (0.40, 0.42)),
-        ("Troi, Winging It", (0.66, 0.69), (0.60, 0.63)),
-        ("Zurzoth, Chaos Rider", (0.78, 0.81), (0.73, 0.76)),
-        ("March of the World Ooze", (0.50, 0.52), (0.48, 0.50)),
+        # each at its event's own count on your turn (by hand, join-readers-2/hand2.tsv):
+        # an artifact gone (.162 / .152) beside its own use on .2957 of its turns out,
+        # less where there is no artifact to give: 1.0 / .95
+        ("Oni-Cult Anvil", (0.9, 1.09), (0.86, 1.05)),
+        # a turn on which you or an opponent lost life; the creature is cast from .52
+        # of its copies (.59 as a plain creature of six mana), and
+        # later in the game
+        # .2995 before both x .954 (a turn both of you lose life is one) x .757 (her half)
+        ("Hela, Mistress of Darkness", (0.209, 0.223), (0.209, 0.223)),
+        # an opponent's draw on your turn: nobody counts it, the ladder's .1 a turn
+        ("Troi, Winging It", (0.115, 0.12), (0.115, 0.12)),
+        # and an attack of a Devil of its own, .53 of the turns: .93 / .92
+        ("Zurzoth, Chaos Rider", (0.84, 1.02), (0.79, 1.0)),
+        # an opponent's cast on your turn (own_cast_rates' theirs on the other turn)
+        ("March of the World Ooze", (0.086, 0.089), (0.087, 0.091)),
     ],
 )
 def test_a_timing_word_is_no_condition(name, limited, brawl):
@@ -310,16 +344,17 @@ def test_a_timing_word_is_no_condition(name, limited, brawl):
 
 def test_a_second_spell_during_their_turn_is_read_on_each_players_own_turns():
     """The Council of Four: your second spell on your turns, an opponent's on theirs
-    (the same share, by symmetry): .795 and .714 by hand."""
+    (the same share, by symmetry), its own on the turn it comes left out: .233 + .398 =
+    .630 and .241 + .357 = .598 by hand."""
     card = test_card("The Council of Four")
     (link,) = card_body_links(card)
     assert (link.gated, link.on_turns, link.later_event) == (
         False,
         "their",
-        "second_spell",
+        "second_spell+their_second_spell",
     )
-    assert 0.78 < bodies(card, LIMITED) < 0.81
-    assert 0.70 < bodies(card, BRAWL) < 0.73
+    assert 0.61 < bodies(card, LIMITED) < 0.65
+    assert 0.58 < bodies(card, BRAWL) < 0.62
     # any other timing word on such a trigger has no row on its side
     assert token_counts.later_event(card, replace(link, on_turns="other")) is None
     # nor one a further condition gates
@@ -329,7 +364,7 @@ def test_a_second_spell_during_their_turn_is_read_on_each_players_own_turns():
 def test_a_later_event_no_file_counts_is_a_condition():
     card = test_card("The Fantasticar")  # your fourth noncreature spell
     (link,) = card_body_links(card)
-    assert link.later_event == "none"
+    assert link.later_event == "noncreature_spells:4"
     assert token_counts.later_event(card, link) is None
 
 
@@ -342,9 +377,10 @@ def test_a_later_event_no_file_counts_is_a_condition():
         # end steps out x .26 / .28; the price not weighed beside it (HIGH)
         ("Liliana's Devotee", (0.58, 0.593), (0.52, 0.536)),
         ("Death-Priest of Myrkul", (0.531, 0.543), (0.47, 0.482)),
-        ("Tivash, Gloom Summoner", (0.506, 0.516), (0.353, 0.363)),
+        ("Tivash, Gloom Summoner", (0.516, 0.526), (0.353, 0.363)),  # from the code
         ("Fathom Fleet Captain", (0.40, 0.43), (0.38, 0.41)),
-        ("Inalla, Archmage Ritualist", (0.506, 0.516), (0.353, 0.363)),
+        # a Wizard entering (turn_counts) .058 / .059 x .7 for its {1}
+        ("Inalla, Archmage Ritualist", (0.040, 0.042), (0.040, 0.043)),
     ],
 )
 def test_a_price_beside_a_condition_is_one_firing(name, limited, brawl):

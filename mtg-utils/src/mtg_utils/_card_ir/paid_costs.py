@@ -86,6 +86,8 @@ _NEXT = "SequentialSibling"
 #: phase's name of a static that changes a cost.
 _CUT = "ModifyCost"
 _NOTHING: dict[str, Any] = {"type": "NoOp"}
+#: What a promised gift hands over.
+_GIFT = "GiftDelivery"
 #: An instruction phase holds with nothing it does.
 _LEFT = frozenset({"NoOp", "Unimplemented"})
 #: A node whose condition is met.
@@ -293,6 +295,10 @@ def _ability(node: dict | None, way: str) -> dict | None:
     held = _answer(node.get("condition"), way)
     if held is False:
         return _ability(node.get("else_ability") or _after(node), way)
+    if way == PLAIN and (node.get("effect") or {}).get("type") == _GIFT:
+        # "if this spell's gift cost was paid" (CR 702.174b), which phase leaves unsaid
+        # on a spell: the rest of the spell happens either way
+        return _ability(node.get("sub_ability"), way)
     if held is True:
         node = {**node, **_MET}
     elif held is not node.get("condition"):

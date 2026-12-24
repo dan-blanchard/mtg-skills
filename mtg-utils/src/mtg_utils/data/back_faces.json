@@ -51,7 +51,41 @@
     "path": "impact/nth-counter/README.md",
     "sha256": "e22fe146e28608337500c3bcf05760cc3d26e3a184999363bd66f0ba5e05e9f4"
    }
-  ]
+  ],
+  "by_room": {
+   "what": "door_first.by_room: each counted Room's own share of single casts on its cheaper door; n is those casts",
+   "written_by": "impact/mend-counts-cd/add_by_room.py",
+   "sources": [
+    {
+     "path": "impact/run-counts-3/back_faces_door.json",
+     "sha256": "6481cf551a344f20bfd0bd0015d5738326235ab2641d59afb61150d43e350622"
+    }
+   ]
+  },
+  "cards": {
+   "what": "a card's own cell, by its oracle id, for a turning no kind above holds, read on that card alone. `share`: of the copies still out, those with the back up, by own turns after the cast; such a back stays. `came`: of the casts in games that reach the own turn so many after the cast, those whose back comes for the first time on it; such a back leaves again: a Saga after its last chapter, else `gone`, of the backs up at the end of an own turn those gone by the end of the next; a creature behind with `gone` 0 leaves as the board's creatures do",
+   "population": "the user's copies in strict Premier Draft games in which one front copy was cast; a sorcery in front: its first casts; own turns past the last cell in it, no first coming after it; the `share` cells are of casts on own turns 1 to 11 alone (later ones change a share by .021 at most); no result read",
+   "sets": [
+    "FIN",
+    "LCI",
+    "MOM",
+    "SIR"
+   ],
+   "boards": "limited, counted; Brawl and Commander carried",
+   "made_from": "`turned_by` and `ever` as counted; came(k) = turned_by(k) - q turned_by(k - 1), q one figure a card (a game in which it has turned goes on q times as often as another) with which the comings of all turns are `ever`; `gone` the one share with which the own turns the first back is up are ever x own_turns_up",
+   "written_by": "impact/counts3-e/add_backs.py, then impact/mend-counts-e/add_cells.py",
+   "sources": {
+    "impact/run-counts-3/back_faces.json": "8e662647039e0d38a372fff2870e3761b5dd36560e3bfd1fdd6f0f7f4a60c072",
+    "impact/run-counts-3b/cells.json": "754226472bf0a61231305d3248e242daadfd1e148cf4a9735c8fe284cec3340d",
+    "impact/rederive-counts-3/mine.json": "e66f70b710b5c7cb081efe02f722ffff1e336e3bba25f892d78d2ad54fbbfd74",
+    "impact/mend-counts-e/count.FIN.json": "415b91fb345f7c7ce19a7817e746d23933be01c7e44c5781025e6af0baeb1fb0",
+    "impact/mend-counts-e/count.LCI.json": "8b351cd07e26030a6137a6700d0d2d70a66b9ce26f7216e9a66b192d845542a9",
+    "impact/mend-counts-e/count.MOM.json": "38c8a96d8d45278a708b81519fef67bce231cbf94b58d94f75ba847526f1b0a4",
+    "impact/mend-counts-e/count.SIR.json": "281d6c7f99b3c2cf9cf74fbc603822efb1cbec3804a0d2bc02883250f48d6105"
+   },
+   "chapters": "`chapters`: of the comings of a back that is a Saga, the share in which it gets to each chapter (that chapter's own ability in the game's log, on its own turn; the coming is the first): a game in which it came ends sooner than the board's",
+   "from_the_hand": "Esper Origins, Startled Awake and Garland, Knight of Cornelia (they come back out of the graveyard): of the games in which ONE copy was cast, from the hand, the first comings after that cast, over the games that reach the own turn; a creature behind that its own line takes back to the hand leaves by `gone`"
+  }
  },
  "rules": {
   "phyrexian_life": 2
@@ -301,6 +335,873 @@
    "event": "cast:instant_sorcery",
    "casts": 4860,
    "cards": 1
+  }
+ },
+ "door_first": {
+  "what": "of the Rooms cast, the share whose cheaper door is the half that was cast (CR 709.5d); the dearer door's is the rest",
+  "of": "one cast copy of a Room whose doors cost differently",
+  "population": "DSK alone, strict games, the user's casts, one cast a game; a Room with two doors of one price is not counted",
+  "share": 0.7792,
+  "se": 0.038,
+  "casts": 718917,
+  "cards": 23,
+  "blind_count": 0.7792,
+  "by_card_lowest_and_highest_unread": [
+   0.1794,
+   0.9828
+  ],
+  "written_by": "impact/counts3-d/add_doors.py",
+  "sources": {
+   "impact/run-counts-3/back_faces_door.json": "6481cf551a344f20bfd0bd0015d5738326235ab2641d59afb61150d43e350622",
+   "impact/rederive-counts-3/mine.json": "e66f70b710b5c7cb081efe02f722ffff1e336e3bba25f892d78d2ad54fbbfd74"
+  },
+  "by_room": {
+   "Bottomless Pool // Locker Room": {
+    "share": 0.893997,
+    "n": 45027
+   },
+   "Central Elevator // Promising Stairs": {
+    "share": 0.450807,
+    "n": 6688
+   },
+   "Charred Foyer // Warped Space": {
+    "share": 0.982802,
+    "n": 4768
+   },
+   "Dazzling Theater // Prop Room": {
+    "share": 0.701968,
+    "n": 1728
+   },
+   "Defiled Crypt // Cadaver Lab": {
+    "share": 0.179391,
+    "n": 23563
+   },
+   "Derelict Attic // Widow's Walk": {
+    "share": 0.91913,
+    "n": 25646
+   },
+   "Dollmaker's Shop // Porcelain Gallery": {
+    "share": 0.949965,
+    "n": 9893
+   },
+   "Funeral Room // Awakening Hall": {
+    "share": 0.876662,
+    "n": 5943
+   },
+   "Glassworks // Shattered Yard": {
+    "share": 0.92639,
+    "n": 94213
+   },
+   "Grand Entryway // Elegant Rotunda": {
+    "share": 0.799715,
+    "n": 72382
+   },
+   "Greenhouse // Rickety Gazebo": {
+    "share": 0.411439,
+    "n": 7413
+   },
+   "Meat Locker // Drowned Diner": {
+    "share": 0.816794,
+    "n": 76455
+   },
+   "Mirror Room // Fractured Realm": {
+    "share": 0.835007,
+    "n": 6970
+   },
+   "Moldering Gym // Weight Room": {
+    "share": 0.773942,
+    "n": 58830
+   },
+   "Painter's Studio // Defaced Gallery": {
+    "share": 0.516237,
+    "n": 43666
+   },
+   "Restricted Office // Lecture Hall": {
+    "share": 0.855048,
+    "n": 7844
+   },
+   "Roaring Furnace // Steaming Sauna": {
+    "share": 0.772587,
+    "n": 18196
+   },
+   "Smoky Lounge // Misty Salon": {
+    "share": 0.882834,
+    "n": 19178
+   },
+   "Surgical Suite // Hospital Room": {
+    "share": 0.639833,
+    "n": 34012
+   },
+   "Ticket Booth // Tunnel of Hate": {
+    "share": 0.897131,
+    "n": 58725
+   },
+   "Underwater Tunnel // Slimy Aquarium": {
+    "share": 0.807837,
+    "n": 76581
+   },
+   "Unholy Annex // Ritual Chamber": {
+    "share": 0.446251,
+    "n": 19870
+   },
+   "Walk-In Closet // Forgotten Cellar": {
+    "share": 0.904977,
+    "n": 1326
+   }
+  }
+ },
+ "cards": {
+  "fcdfe9d5-2743-4d3e-ab57-bf0f96beaa15": {
+   "name": "Aclazotz, Deepest Betrayal",
+   "of": "every cast",
+   "came": [
+    0.0143,
+    0.329,
+    0.102,
+    0.0697,
+    0.0412,
+    0.0,
+    0.0
+   ],
+   "gone": 0.7243,
+   "casts": 5599,
+   "counted": {
+    "turned_by": [
+     0.0143,
+     0.3439,
+     0.4608,
+     0.5504,
+     0.6154,
+     0.6308,
+     0.6271
+    ],
+    "ever": 0.4038,
+    "own_turns_up": 1.2512
+   }
+  },
+  "af1553eb-4f9f-4335-9078-56649bd8d8fc": {
+   "name": "Brass's Tunnel-Grinder",
+   "of": "the copies still out",
+   "share": [
+    0.0,
+    0.0,
+    0.2213,
+    0.4236,
+    0.5698,
+    0.676,
+    0.7762,
+    0.8259,
+    0.8747
+   ],
+   "casts": 7312
+  },
+  "2f4374f6-c695-4a5d-a6d6-0e41eaa587ca": {
+   "name": "Dowsing Device",
+   "of": "the copies still out",
+   "share": [
+    0.2747,
+    0.3788,
+    0.4649,
+    0.5456,
+    0.6105,
+    0.6628,
+    0.7082,
+    0.7477,
+    0.7879
+   ],
+   "casts": 22652,
+   "counted_again": [
+    0.2831,
+    0.3841,
+    0.468,
+    0.5475,
+    0.6114,
+    0.6633,
+    0.7092,
+    0.7486,
+    0.7915
+   ]
+  },
+  "650ed75c-20b0-45b8-a4d4-813e0369aaf1": {
+   "name": "Elesh Norn",
+   "of": "every cast",
+   "came": [
+    0.0871,
+    0.1566,
+    0.0734,
+    0.0311,
+    0.038,
+    0.0345,
+    0.0448
+   ],
+   "gone": 0.0,
+   "casts": 7105,
+   "counted": {
+    "turned_by": [
+     0.0871,
+     0.2253,
+     0.2511,
+     0.2292,
+     0.2188,
+     0.2071,
+     0.2081
+    ],
+    "ever": 0.2957,
+    "own_turns_up": 1.772
+   },
+   "chapters": [
+    1.0,
+    0.6713,
+    0.2223
+   ]
+  },
+  "947b40a2-e272-4ef6-85fb-3d767a21bc7a": {
+   "name": "Esper Origins",
+   "came": [
+    0.1929,
+    0.2769,
+    0.258,
+    0.1346,
+    0.0824,
+    0.0496,
+    0.027,
+    0.0125,
+    0.0088
+   ],
+   "gone": 0.0,
+   "casts": 13396,
+   "counted": {
+    "ever": 0.8525
+   },
+   "of": "every cast",
+   "chapters": [
+    1.0,
+    0.6502,
+    0.4116
+   ]
+  },
+  "75e930dd-32e9-4c39-81a7-d833a3976b8d": {
+   "name": "Garland, Knight of Cornelia",
+   "casts": 14549,
+   "came": [
+    0.0007,
+    0.0365,
+    0.0389,
+    0.0363,
+    0.0513,
+    0.1014,
+    0.0941,
+    0.1008,
+    0.0858
+   ],
+   "gone": 0.0,
+   "counted": {
+    "ever": 0.256
+   },
+   "of": "every cast"
+  },
+  "522a4b02-24c7-45d2-9097-2803cc9fffad": {
+   "name": "Grasping Shadows",
+   "of": "the copies still out",
+   "share": [
+    0.0,
+    0.0,
+    0.4676,
+    0.6787,
+    0.7956,
+    0.8639,
+    0.9108,
+    0.9387,
+    0.9595
+   ],
+   "casts": 14286,
+   "counted_again": [
+    0.0,
+    0.0,
+    0.4685,
+    0.6801,
+    0.7971,
+    0.865,
+    0.9107,
+    0.9372,
+    0.9611
+   ]
+  },
+  "ea9c459a-6047-43aa-968f-a582be4000e8": {
+   "name": "Growing Rites of Itlimoc",
+   "of": "the copies still out",
+   "share": [
+    0.2206,
+    0.3287,
+    0.4271,
+    0.5034,
+    0.5899,
+    0.6573,
+    0.6727,
+    0.7091,
+    0.7755
+   ],
+   "casts": 1437
+  },
+  "2e6ed3e6-d2b8-4b75-b7e1-0773da4987a1": {
+   "name": "Huatli, Poet of Unity",
+   "of": "every cast",
+   "came": [
+    0.1103,
+    0.2798,
+    0.1532,
+    0.0576,
+    0.0076,
+    0.0,
+    0.0
+   ],
+   "gone": 0.0,
+   "casts": 5659,
+   "counted": {
+    "turned_by": [
+     0.1103,
+     0.3824,
+     0.5088,
+     0.5307,
+     0.5011,
+     0.4236,
+     0.3449
+    ],
+    "ever": 0.5204,
+    "own_turns_up": 2.4744
+   },
+   "counted_again": {
+    "turned_by": [
+     0.1101,
+     0.3824,
+     0.5088,
+     0.5307,
+     0.5011,
+     0.4236,
+     0.3449
+    ],
+    "ever": 0.5204
+   },
+   "chapters": [
+    1.0,
+    0.8332,
+    0.6244,
+    0.3706
+   ]
+  },
+  "b70c3adb-64ba-49ea-bcf6-6406a58cb453": {
+   "name": "Jin-Gitaxias",
+   "of": "every cast",
+   "came": [
+    0.0004,
+    0.0075,
+    0.0137,
+    0.0175,
+    0.0156,
+    0.0065,
+    0.0019
+   ],
+   "gone": 0.0,
+   "casts": 7821,
+   "counted": {
+    "turned_by": [
+     0.0004,
+     0.0079,
+     0.0214,
+     0.0383,
+     0.0528,
+     0.0578,
+     0.058
+    ],
+    "ever": 0.0338,
+    "own_turns_up": 1.822
+   },
+   "chapters": [
+    1.0,
+    0.7395,
+    0.5709
+   ]
+  },
+  "16182e01-22ff-4786-985d-919b47c4aa4d": {
+   "name": "Matzalantli, the Great Door",
+   "of": "the copies still out",
+   "share": [
+    0.0032,
+    0.0094,
+    0.0259,
+    0.0424,
+    0.0628,
+    0.0927,
+    0.1087,
+    0.1238,
+    0.1537
+   ],
+   "casts": 2513
+  },
+  "1374498c-58fd-40b9-b63b-f87fedc42e58": {
+   "name": "Neglected Heirloom",
+   "of": "the copies still out",
+   "share": [
+    0.0104,
+    0.0527,
+    0.1104,
+    0.1597,
+    0.2052,
+    0.2278,
+    0.2648,
+    0.301,
+    0.3959
+   ],
+   "casts": 5845
+  },
+  "d3b7b541-6f05-46c1-8031-c848c4bd4635": {
+   "name": "Ojer Axonil, Deepest Might",
+   "of": "every cast",
+   "came": [
+    0.0104,
+    0.2624,
+    0.1234,
+    0.0798,
+    0.0562,
+    0.0229,
+    0.0
+   ],
+   "gone": 0.0,
+   "casts": 4045,
+   "counted": {
+    "turned_by": [
+     0.0104,
+     0.2735,
+     0.4151,
+     0.5225,
+     0.6135,
+     0.6772,
+     0.6865
+    ],
+    "ever": 0.3627,
+    "own_turns_up": 3.2629
+   }
+  },
+  "eda11077-b2ce-408b-b982-def2da8fe599": {
+   "name": "Ojer Kaslem, Deepest Growth",
+   "of": "every cast",
+   "came": [
+    0.0097,
+    0.3796,
+    0.1334,
+    0.0301,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "gone": 0.5855,
+   "casts": 4446,
+   "counted": {
+    "turned_by": [
+     0.0097,
+     0.3902,
+     0.5614,
+     0.646,
+     0.669,
+     0.6601,
+     0.6356
+    ],
+    "ever": 0.4336,
+    "own_turns_up": 1.3989
+   }
+  },
+  "34ef174e-1b3d-43d5-9f72-3d35befbdd7f": {
+   "name": "Ojer Pakpatiq, Deepest Epoch",
+   "of": "every cast",
+   "came": [
+    0.0198,
+    0.3092,
+    0.0997,
+    0.0794,
+    0.0505,
+    0.0208,
+    0.0
+   ],
+   "gone": 0.1256,
+   "casts": 5416,
+   "counted": {
+    "turned_by": [
+     0.0198,
+     0.3301,
+     0.4477,
+     0.5514,
+     0.6318,
+     0.6868,
+     0.7125
+    ],
+    "ever": 0.4309,
+    "own_turns_up": 2.7002
+   },
+   "counted_again": {
+    "turned_by": [
+     0.0198,
+     0.3301,
+     0.4477,
+     0.5514,
+     0.6318,
+     0.6868,
+     0.7125
+    ],
+    "ever": 0.4404
+   }
+  },
+  "486bb9a5-73f1-4cec-b097-fb07ac80b72e": {
+   "name": "Ojer Taq, Deepest Foundation",
+   "of": "every cast",
+   "came": [
+    0.0054,
+    0.2172,
+    0.1243,
+    0.0929,
+    0.0506,
+    0.0297,
+    0.0205
+   ],
+   "gone": 0.2297,
+   "casts": 3127,
+   "counted": {
+    "turned_by": [
+     0.0054,
+     0.2226,
+     0.3486,
+     0.4442,
+     0.4983,
+     0.5319,
+     0.5566
+    ],
+    "ever": 0.3303,
+    "own_turns_up": 2.0788
+   }
+  },
+  "a8a7a3b7-015c-4fbd-8b90-e0ddf71663e4": {
+   "name": "Serah Farron",
+   "of": "the copies still out",
+   "share": [
+    0.1786,
+    0.3957,
+    0.5321,
+    0.6,
+    0.6319,
+    0.7028,
+    0.7433,
+    0.7301,
+    0.8052
+   ],
+   "casts": 2408
+  },
+  "97652492-7906-4d79-983c-fa1dc1239eba": {
+   "name": "Sheoldred",
+   "of": "every cast",
+   "came": [
+    0.0221,
+    0.1249,
+    0.0606,
+    0.0502,
+    0.0147,
+    0.0297,
+    0.0238
+   ],
+   "gone": 0.0,
+   "casts": 9218,
+   "counted": {
+    "turned_by": [
+     0.0221,
+     0.1418,
+     0.1692,
+     0.1798,
+     0.1524,
+     0.1464,
+     0.1359
+    ],
+    "ever": 0.189,
+    "own_turns_up": 1.7388
+   },
+   "counted_again": {
+    "turned_by": [
+     0.0219,
+     0.1416,
+     0.1691,
+     0.1799,
+     0.1524,
+     0.1465,
+     0.1359
+    ],
+    "ever": 0.1889
+   },
+   "chapters": [
+    1.0,
+    0.6655,
+    0.3257
+   ]
+  },
+  "bd7c328e-0380-46f8-bb85-7bf4e201b7ac": {
+   "name": "Sidequest: Catch a Fish",
+   "of": "the copies still out",
+   "share": [
+    0.0,
+    0.4246,
+    0.6885,
+    0.8277,
+    0.9115,
+    0.9457,
+    0.9609,
+    0.9825,
+    0.9913
+   ],
+   "casts": 3884
+  },
+  "9c0255ff-6579-4ce4-810d-01df9922ab33": {
+   "name": "Sidequest: Play Blitzball",
+   "of": "the copies still out",
+   "share": [
+    0.1733,
+    0.2363,
+    0.3115,
+    0.3639,
+    0.3894,
+    0.4255,
+    0.4725,
+    0.4941,
+    0.4351
+   ],
+   "casts": 3294
+  },
+  "99d42ae8-8cee-449b-812b-98a81a593077": {
+   "name": "Startled Awake",
+   "came": [
+    0.0536,
+    0.3799,
+    0.1315,
+    0.1316,
+    0.0859,
+    0.0407,
+    0.0865,
+    0.0185,
+    0.0
+   ],
+   "gone": 0.3857,
+   "casts": 1454,
+   "counted": {
+    "ever": 0.4587
+   },
+   "of": "every cast"
+  },
+  "a75b02ba-b0c8-47e3-a05c-e9ba221a7578": {
+   "name": "Tarrian's Journal",
+   "of": "the copies still out",
+   "share": [
+    0.0665,
+    0.1556,
+    0.2205,
+    0.2863,
+    0.356,
+    0.4305,
+    0.5121,
+    0.5989,
+    0.743
+   ],
+   "casts": 7589
+  },
+  "c0d2bdd9-1e68-4d3a-83f8-ec2ba440a494": {
+   "name": "The Enigma Jewel",
+   "of": "the copies still out",
+   "share": [
+    0.0,
+    0.0,
+    0.0043,
+    0.0052,
+    0.0,
+    0.0,
+    0.01,
+    0.0,
+    0.0451
+   ],
+   "casts": 282
+  },
+  "1f57a9f1-6b95-4395-bdf0-c5289b786ab1": {
+   "name": "The Everflowing Well",
+   "of": "the copies still out",
+   "share": [
+    0.0,
+    0.1341,
+    0.1857,
+    0.2424,
+    0.318,
+    0.4091,
+    0.5145,
+    0.6086,
+    0.7335
+   ],
+   "casts": 9950
+  },
+  "32af5f7b-a970-484a-9aff-226749551d32": {
+   "name": "Thousand Moons Smithy",
+   "of": "the copies still out",
+   "share": [
+    0.0,
+    0.3705,
+    0.5333,
+    0.6146,
+    0.646,
+    0.6715,
+    0.6827,
+    0.7049,
+    0.7339
+   ],
+   "casts": 11787
+  },
+  "a7c96442-706b-4fd8-9b38-052872dafe58": {
+   "name": "Throne of the Grim Captain",
+   "of": "the copies still out",
+   "share": [
+    0.0528,
+    0.1043,
+    0.1529,
+    0.2094,
+    0.2661,
+    0.3207,
+    0.3946,
+    0.4498,
+    0.5033
+   ],
+   "casts": 4549
+  },
+  "0b55eac6-a745-4bf4-8926-5ce83bc38d7d": {
+   "name": "Treasure Map",
+   "of": "the copies still out",
+   "share": [
+    0.0,
+    0.0,
+    0.1964,
+    0.476,
+    0.7023,
+    0.8371,
+    0.9126,
+    0.9554,
+    0.9809
+   ],
+   "casts": 9144,
+   "counted_again": [
+    0.0,
+    0.0,
+    0.2045,
+    0.4811,
+    0.7046,
+    0.8391,
+    0.9137,
+    0.9561,
+    0.9823
+   ]
+  },
+  "740aa9d9-91a9-431e-8bf9-1344e5273e27": {
+   "name": "Twists and Turns",
+   "of": "the copies still out",
+   "share": [
+    0.0909,
+    0.1648,
+    0.2482,
+    0.3531,
+    0.4758,
+    0.5811,
+    0.6866,
+    0.7628,
+    0.871
+   ],
+   "casts": 22088,
+   "counted_again": [
+    0.1037,
+    0.1782,
+    0.2596,
+    0.3613,
+    0.4812,
+    0.5873,
+    0.6944,
+    0.7698,
+    0.8898
+   ]
+  },
+  "4b1da9aa-a30c-44b8-a10e-f9dc3fe70b6f": {
+   "name": "Urabrask",
+   "of": "every cast",
+   "came": [
+    0.0013,
+    0.0159,
+    0.0123,
+    0.0079,
+    0.0,
+    0.0,
+    0.0033
+   ],
+   "gone": 0.0,
+   "casts": 5587,
+   "counted": {
+    "turned_by": [
+     0.0013,
+     0.017,
+     0.0264,
+     0.0299,
+     0.0205,
+     0.0126,
+     0.0138
+    ],
+    "ever": 0.0292,
+    "own_turns_up": 1.8405
+   },
+   "chapters": [
+    1.0,
+    0.6728,
+    0.358
+   ]
+  },
+  "166e5680-b8cf-47da-bcae-3591367c5fb4": {
+   "name": "Vorinclex",
+   "of": "every cast",
+   "came": [
+    0.0034,
+    0.127,
+    0.0965,
+    0.0885,
+    0.031,
+    0.0,
+    0.0
+   ],
+   "gone": 0.0,
+   "casts": 8540,
+   "counted": {
+    "turned_by": [
+     0.0034,
+     0.1298,
+     0.2028,
+     0.2546,
+     0.2396,
+     0.1894,
+     0.133
+    ],
+    "ever": 0.2227,
+    "own_turns_up": 1.7114
+   },
+   "counted_again": {
+    "turned_by": [
+     0.0034,
+     0.1297,
+     0.2028,
+     0.2546,
+     0.2396,
+     0.1894,
+     0.133
+    ],
+    "ever": 0.2227
+   },
+   "chapters": [
+    1.0,
+    0.6653,
+    0.2757
+   ]
   }
  }
 }

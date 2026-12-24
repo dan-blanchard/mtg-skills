@@ -239,6 +239,28 @@ def test_an_ability_no_number_sizes_is_listed():
     assert ["used after its permanent" in n.why for n in snatcher.not_read] == [True]
 
 
+@pytest.mark.parametrize(
+    ("name", "said"),
+    [
+        # "Tap two untapped artifacts and/or creatures you control: ..."
+        ("Sunshot Militia", ("2 other permanents of yours tapped",)),
+        # "{2}{W}, Remove two +1/+1 counters from among creatures you control: ..."
+        ("Hopeful Initiate", ("2 counters removed from permanents of yours",)),
+        # "Remove two +1/+1 counters from this creature: Regenerate it."
+        ("Experiment One", ("2 of its own counters removed",)),
+        # a near miss: a mana price and the card's own tap are in the figures
+        ("Prodigal Pyromancer", ()),
+        ("Sepulcher Ghoul", ()),
+    ],
+)
+def test_a_price_no_figure_holds_is_said(name, said):
+    prices = _read(name).prices
+    assert len(prices) == len(said)
+    for line, words in zip(prices, said, strict=True):
+        assert line.startswith("a price no figure holds")
+        assert line.endswith(words)
+
+
 # invariant: an unsized boost shows no figure
 def test_a_boost_the_number_does_not_size_shows_no_figure_and_its_word():
     """Mass Hysteria's haste for everyone: the boosts number leaves a lasting haste grant
@@ -432,6 +454,7 @@ def test_each_family_declares_its_units():
         "creatures removed",
         "your creatures kept",
         "life points",
+        "power taken for a turn",
     )
     # ward's tax (slice P5), then every unit a kept part can be in (slice P4)
     assert units["protection"][:7] == (
@@ -447,6 +470,7 @@ def test_each_family_declares_its_units():
         "opposing permanents tapped",
         "untap steps an opposing permanent skipped",
         "opposing permanents made to enter tapped",
+        "creatures of yours tapped as a price",
     )
     assert units["mill"] == ("cards milled",)
 
@@ -469,7 +493,7 @@ def test_an_indestructible_creature_reads_its_kept_stay_by_part():
     (stated), the answers stopped in their own unit."""
     # Commander: its own cast timing, limited's worth per cast (decision 94)
     for board, status, yours in (
-        (LIMITED, "measured", 2.3774),
+        (LIMITED, "measured", 2.4078),  # from the code
         (COMMANDER, "carried", 1.9560),
     ):
         parts = _parts(_family(_read("Toski, Bearer of Secrets", board), "protection"))
@@ -566,6 +590,7 @@ def test_the_records_hold_no_field_that_sums():
     ]  # fmt: skip
     assert [f.name for f in dataclasses.fields(vr.CardReadout)] == [
         "name", "board", "families", "coverage", "not_read", "errors", "gift",
+        "prices",
     ]  # fmt: skip
 
 

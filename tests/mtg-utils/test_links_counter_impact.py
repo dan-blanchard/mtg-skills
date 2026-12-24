@@ -307,13 +307,17 @@ def test_nothing_reads_the_number():
     # (``paid``: the readout's loss, never the swap loop's); the
     # coverage classes read this module's WORDS, never a figure (the quick pass's Q0);
     # what the countered spell's controller does beside ("manifests dread"): as often as
-    # a spell is countered (``share_that_counters``)
+    # a spell is countered (``share_that_counters``; the Treasures it gives that player,
+    # ``mana_use.used_by_them``); a token that holds a counter is a body no longer once
+    # it is given up for it (``token_given_up``)
     assert readers == [
         "_analysis/links/ability_classes.py",
         "_analysis/links/draw_impact.py",
         "_analysis/links/families.py",
         "_analysis/links/impact.py",
         "_analysis/links/made_body_impact.py",
+        "_analysis/links/mana_use.py",
         "_analysis/links/mill_impact.py",
         "_analysis/links/paid.py",
+        "_analysis/links/token_body_impact.py",
     ]

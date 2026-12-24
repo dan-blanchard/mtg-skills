@@ -51,7 +51,7 @@ def test_the_file_is_the_counted_one() -> None:
     raw = resources.files("mtg_utils.data").joinpath("ways_given.json").read_bytes()
     assert (
         hashlib.sha256(raw).hexdigest()
-        == "9850ac825273a9ac85d1cf22c4cefd7c5bfa95fef9a525a3f85b42abde861195"
+        == "c25adfe82e60a3d3b8ce72a8520b6b5e5405a07bb2beeabe28a648e02b349d6b"
     )
     for row in wi.given().values():
         by = row["by_turn"]
@@ -72,7 +72,10 @@ def test_torch_is_bargained_on_the_casts_that_can_be() -> None:
 
 def test_never_giving_a_torch_is_a_shock() -> None:
     never, give = _way("Torch the Tower", NEVER), _way("Torch the Tower", GIVE)
-    shock = _figures("Shock", "leave")["theirs"]
+    # but for how long a Shock is held for a small creature, counted on spells with one
+    # way to cast them alone (``impact.held_for_its_size``)
+    held = im._figure("waits_for_its_size", "by_route", "damage", "2", "value")
+    shock = _figures("Shock", "leave")["theirs"] / held
     assert never.gives is None
     assert _part(never, "creatures removed") == pytest.approx(shock, abs=0.001)
     assert give.gives is not None
@@ -86,7 +89,9 @@ def test_never_giving_a_torch_is_a_shock() -> None:
 
 def test_a_fight_is_on_the_casts_that_bargain() -> None:
     # the fight on .554 of .730 casts: .481 removed, none without it
-    assert 0.476 < _figures("Agatha's Champion", "leave")["theirs"] < 0.486
+    assert (
+        0.485 < _figures("Agatha's Champion", "leave")["theirs"] < 0.495
+    )  # from the code
     assert not _part(_way("Agatha's Champion", NEVER), "creatures removed")
 
 
@@ -113,21 +118,52 @@ def test_a_casualty_card_nobody_counted_takes_the_pooled_share() -> None:
     assert wi.casualty_taken("no-such-card", "Sacrifice:Creature:2") == 0.4774
 
 
-def test_a_gift_is_promised_on_every_cast() -> None:
-    # the two life are lost only unpromised: none; .725 removed either way
-    assert not _figures("Nocturnal Hunger", "life")
+def test_a_gift_is_promised_as_often_as_counted() -> None:
+    # by hand: a Food promised on .3189 of its .763 casts; the two life (-1.449 never
+    # promised) are lost on the other .6811: -.987, .243 gifts; .725 removed either way
+    assert -0.99 < _figures("Nocturnal Hunger", "life")["yours"] < -0.98
     leave = _figures("Nocturnal Hunger", "leave")
     assert 0.72 < leave["theirs"] < 0.73
     assert "yours: paid" not in leave
+    gift = "GiftDelivery: theirs"
+    assert 0.24 < _figures("Nocturnal Hunger", "effect_events")[gift] < 0.247
     never = _way("Nocturnal Hunger", NEVER)
     assert -1.45 < _part(never, "life points") < -1.44
-    give = _way("Nocturnal Hunger", GIVE)
-    assert not _part(give, "life points")
-    assert give.gives is None
+    # a gift never promised hands nothing over
+    assert not _part(never, "events")
     read = vr.card_readout(test_card("Nocturnal Hunger"), LIMITED)
-    word = "theirs: a gift (Food) on every cast, a learned drawback"
-    assert read.gift == give.gift == word
+    word = "theirs: a gift (Food) on 0.319 of the casts, a learned drawback"
+    assert read.gift == _way("Nocturnal Hunger", GIVE).gift == word
     assert not never.gift
+
+
+def test_what_only_a_promise_buys_is_read_on_the_promised_casts() -> None:
+    # a Fish on .0458 of its casts: .243 artifacts promised every time, .011
+    maw = _figures("Into the Flood Maw", "leave")
+    assert 0.365 < maw["theirs"] < 0.373
+    assert 0.010 < maw["theirs: artifact, alternative to its creature"] < 0.0125
+    # a card on .146: .569 creature spells stopped on .854, .444 of any on .146
+    pull = _figures("Long River's Pull", "countering")
+    assert 0.546 < pull["measured"] < 0.556
+    assert 0.05 < pull["inferred"] < 0.06
+
+
+def test_a_gift_nobody_counted_reads_its_kinds_pooled_share() -> None:
+    # .557 cards a promise on every cast, .3787 of the casts that promise a card: .211
+    assert 0.205 < _figures("Cruelclaw's Heist", "draw")["yours"] < 0.217
+    assert wi.gift_promised("no-such-card", "Food") == 0.3379
+    # an extra turn: no count, promised on every cast
+    assert wi.gift_promised("no-such-card", "ExtraTurn") == 1
+
+
+def test_a_permanents_gift_is_the_same_drawback() -> None:
+    # .837 casts x .2521 and .689 x .3385: a card handed over is no family's word
+    gift = "GiftDelivery: theirs"
+    assert 0.206 < _figures("Scrapshooter", "effect_events")[gift] < 0.216
+    assert 0.228 < _figures("Kitnap", "effect_events")[gift] < 0.238
+    # a promised Treasure either: the spell sent back is read on every cast, .782
+    back = _figures("Bilbo's Gambit", "effect_events")["Bounce/spell: yours"]
+    assert 0.777 < back < 0.787
 
 
 def test_teamwork_is_taken_when_the_power_is_there() -> None:
@@ -169,10 +205,12 @@ def test_a_glutton_bargained_is_one_cast_for_less() -> None:
         for f in fm.figures_of(body, test_card("Hamlet Glutton"), LIMITED, None)
         if f.value
     ]
-    assert 11.35 < got < 11.47
-    assert 0.57 < _figures("Hamlet Glutton", "leave")["yours: paid"] < 0.6
+    assert 11.57 < got < 11.70  # from the code
+    assert (
+        0.586 < _figures("Hamlet Glutton", "leave")["yours: paid"] < 0.617
+    )  # from the code
     never = _way("Hamlet Glutton", NEVER)
-    assert 9.22 < _part(never, "points of win chance") < 9.32
+    assert 9.29 < _part(never, "points of win chance") < 9.39  # from the code
 
 
 def test_a_choice_of_costs_reads_the_arm_of_mana() -> None:
@@ -234,7 +272,7 @@ def test_a_cut_is_paid_for_on_the_casts_that_took_it():
     a seen copy pays (.83 of its casts), more than the share of turns it can (.78)."""
     paid = fm.price_paid(test_card("Hamlet Glutton"), im.LIMITED)
     assert paid is not None
-    assert paid.value == pytest.approx(0.588, abs=0.003)
+    assert paid.value == pytest.approx(0.6015, abs=0.003)  # from the code
 
 
 def _sacrifices(card: dict, board: im.Board) -> float:

@@ -14,6 +14,7 @@ from mtg_utils._analysis.links.impact import LIMITED, impact
 from mtg_utils._analysis.links.learned import learned_lines
 from mtg_utils._analysis.links.token_body_impact import token_bodies
 from mtg_utils._analysis.links.ways import as_cast
+from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
 
@@ -42,12 +43,15 @@ def test_the_two_way_symbols_file_is_the_counted_one() -> None:
         # a 4/4 at three mana on .63 of its casts, four on .32, five on .05:
         # .63 x 10.28 + .32 x 8.61 + .05 x 7.3 = 9.6 (at six mana 5.63)
         ("Temur Tawnyback", "creature body", "yours", 8.6, 10.5),
-        # .7 of the .91 Clues its first line makes are cracked: .64 Soldiers
-        ("Ulvenwald Mysteries", "tokens", "yours", 0.58, 0.72),
-        # three cards for the one Clue it brings: 3 x .74 cast x .70 = 1.6
-        ("Fleeting Memories", "mill", "theirs", 1.45, 1.8),
-        # an opponent's artifact given up: 2 life x about .05 a round x 2 rounds
-        ("Vengeful Tracker", "life", "theirs", 0.12, 0.28),
+        # .7 of the .91 Clues its first line makes are cracked, and another card's Clue
+        # .1 of its 2.12 later turns: .64 + .21 = .85 Soldiers
+        ("Ulvenwald Mysteries", "tokens", "yours", 0.78, 0.96),
+        # three cards for the one Clue it brings and another card's, .95 of them:
+        # 2.85 x (.86 cast x .70 + .21) = 2.3
+        ("Fleeting Memories", "mill", "theirs", 2.1, 2.55),
+        # an opponent's artifact given up at its own set's rate (.03 a round on turn 2
+        # to .27 on turn 8): 2 life x .423 x .95
+        ("Vengeful Tracker", "life", "theirs", 0.72, 0.88),
         # aimed at your own permanent it draws at every cast: .78 x .95
         ("Boomerang Basics", "card draw", "yours", 0.67, 0.82),
         # one of each: three tokens on .67 of its copies
@@ -83,10 +87,17 @@ def test_its_mana_value_stays_what_the_symbols_say() -> None:
     assert dict(alone.asks(4, 5)) == {2: 1.0}
 
 
-def test_an_event_nothing_feeds_keeps_the_one_rate() -> None:
+def _brought(name: str) -> float:
+    """How often a turn out the lines of ``name`` bring its own sacrifice event."""
+    card = test_card(name)
+    (tree,) = trees_for(card)
+    return sum(fed.beside(card, tree, unit, LIMITED) for unit in tree.units)
+
+
+def test_an_event_nothing_feeds_reads_the_row_alone() -> None:
     # it makes no Clue: nothing of its own to count
-    assert fed.rate(test_card("Graf Mole"), "gave:Clue", LIMITED) is None
-    assert fed.rate(test_card("Ulvenwald Mysteries"), "gave:Clue", LIMITED) is not None
+    assert _brought("Graf Mole") == 0
+    assert _brought("Ulvenwald Mysteries") > 0
 
 
 def test_the_two_ways_to_aim_are_options() -> None:

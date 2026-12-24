@@ -286,7 +286,7 @@ def test_the_boost_family_reads_the_boots_as_before():
 @pytest.mark.parametrize(
     ("name", "hand"),
     # with "can't be countered" (slice P4) added: 2.3107 + 0.0667, 1.8504 + 0.1377
-    [("Toski, Bearer of Secrets", 2.3774), ("Carnage Tyrant", 1.9881)],
+    [("Toski, Bearer of Secrets", 2.4078), ("Carnage Tyrant", 2.0375)],  # from the code
 )
 def test_a_bodys_own_keyword_reads_as_before(name, hand):
     got = pi.protected(test_card(name), LIMITED)

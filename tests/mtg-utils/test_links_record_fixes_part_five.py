@@ -238,7 +238,7 @@ def test_a_type_reached_by_its_own_activations_stays_a_condition():
         # Orochi Merge-Keeper ("{T}: Add {G}. As long as this creature is
         # modified, it has "{T}: Add {G}{G}.""), held behind MANA L27b at main's
         # reading: the {G}{G} each turn it is out (the number's own figures)
-        ("limited", 5.1969),
+        ("limited", 5.2176),  # from the code
         (
             "brawl",
             4.3703,
@@ -274,7 +274,7 @@ def test_a_search_on_the_chosen_land_waits_on_its_payment():
     [
         # G92: the search waits on the {3} paid (mana on a trigger, a
         # condition): main's reading, the number's own figures
-        ("limited", 2.5923),
+        ("limited", 2.6076),  # from the code
         (
             "brawl",
             2.4038,
@@ -317,28 +317,25 @@ def test_a_play_on_the_chosen_card_waits_on_the_discard():
         # you can spare (the uses are the number's own: 0.8637, 0.7917, 0.7698) x
         # 0.95 delivered x one of the two cards exiled played this turn, 0.5, the
         # other filtered, 0.25 (the amendment "one of the exiled cards"; it read
-        # both played, 1 a use); main read one use (0.5625, 0.6536, 0.6096)
-        ("Party Thrasher", "limited", 0.8637 * 0.95 * 0.75),
-        ("Party Thrasher", "brawl", 0.7917 * 0.95 * 0.75),
-        ("Party Thrasher", "commander", 0.7698 * 0.95 * 0.75),
+        # both played, 1 a use); main read one use (0.5625, 0.6536, 0.6096).
+        # counts3-b: no such cap, the hand is counted: a card in it at .9556 of the steps
+        ("Party Thrasher", "limited", 1.9470 * 0.95 * 0.75 * 0.9556),
+        ("Party Thrasher", "brawl", 1.8337 * 0.95 * 0.75 * 0.9556),
+        ("Party Thrasher", "commander", 1.6193 * 0.95 * 0.75 * 0.9556),
         # Redcap Gutter-Dweller: "At the beginning of your upkeep, you may
         # sacrifice another creature. If you do, put a +1/+1 counter on this
         # creature and exile the top card of your library. You may play that
         # card this turn.": each upkeep, capped by your other creatures (the
         # uses its own sacrifice reads, 1.1731, 1.8819, 1.6947 (before the hold's level; repinned after slice H), the number's)
-        # x 0.95 x 0.5 (a play this turn, stated); main one use (0.2171,
-        # 0.2944, 0.2885)
-        ("Redcap Gutter-Dweller", "limited", 1.1731 * 0.95 * 0.5),
+        # x 0.95 x 0.5 (a play this turn, stated), on the 0.837 / 0.651 / 0.762 of
+        # its upkeeps another creature is there to give
         (
             "Redcap Gutter-Dweller",
-            "brawl",
-            0.559654,  # repinned: hold's level (slice H)
-        ),  # repinned: Brawl length 8.225 (slice L)
-        (
-            "Redcap Gutter-Dweller",
-            "commander",
-            0.5714,
-        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
+            "limited",
+            1.1731 * 0.95 * 0.5 * 0.8458,
+        ),  # from the code
+        ("Redcap Gutter-Dweller", "brawl", 1.1782 * 0.95 * 0.5 * 0.651),
+        ("Redcap Gutter-Dweller", "commander", 1.2030 * 0.95 * 0.5 * 0.762),
         # held at main's by L2e and L65 (a give-up the board does not measure);
         # Neera, Wild Mage reads the one condition value since record fixes,
         # part six, fix 2 (G98 as revised): main's 0.5888 (before the hold's level; repinned after slice H) x 0.70
@@ -482,8 +479,10 @@ def test_a_constraint_on_a_pool_of_exiled_cards_is_no_condition():
             "Rotisserie Elemental",
             "commander",
             cards_gained,
-            0.2847,
-        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
+            # .5994 uses, each with one counter more than the uses before it (.236 by
+            # the turns out): .95 x .5 x (.5994 + .2364)
+            0.3970,
+        ),
         # Biting-Palm Ninja: "This creature enters with a menace counter on it.
         # Whenever this creature deals combat damage to a player, you may remove
         # a menace counter from it. When you do, (...) you choose a nonland card

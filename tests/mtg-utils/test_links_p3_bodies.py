@@ -99,9 +99,10 @@ def _again(name: str) -> dict[str, float]:
         # (1.9 a round over 2.1 rounds) x .7 for a forage and .7 again for the second
         ("Bushy Bodyguard", "boosts: yours", 0.88),
         # .40 embalmed copies a card, each its own sacrifice and damage at the .72 kills
-        # a cast of the card brings
-        ("Heart-Piercer Manticore", "removal: theirs", 0.29),
-        ("Heart-Piercer Manticore", "removal: yours: paid", 0.40),
+        # a cast of the card brings, on the .82 of the turns a six-mana embalm is paid that
+        # another creature is there to give
+        ("Heart-Piercer Manticore", "removal: theirs", 0.29 * 0.82),
+        ("Heart-Piercer Manticore", "removal: yours: paid", 0.40 * 0.82),
     ],
 )
 def test_a_copy_of_the_card_has_its_lines_again(
@@ -159,21 +160,24 @@ def test_a_tokens_own_line_is_learned_at_its_own_turns(
     assert low < amount < high
 
 
+# invariant: the plain card beside it is another, with no second half
 def test_a_cast_only_on_a_turn_a_creature_died_waits_for_one() -> None:
     card = testkit.test_card("Grim Wanderer")
     board = as_cast(card, LIMITED)
     # either turn of a round as counted (``gates.died``), .26 on your own turn 5
     assert 0.3 < board.arrival.there[5] < 0.5
-    # .871 cast on a curve; waiting for a round that has one (.06 .21 .33 .43 .49 .52 on
-    # turns 2 to 7) about .55
+    # .871 cast on a curve; a copy that could be cast is held for a round that has one
+    # (.06 .21 .33 .43 .49 .52 on turns 2 to 7) while the game goes on: .02 .07 .13 .15
+    # .13 .10 .07 .04 ... cast on turns 2 to 9, about .77
     assert bp.arrived(card, LIMITED) == pytest.approx(0.871, abs=0.01)
-    assert 0.49 < bp.arrived(card, board) < 0.61
+    assert 0.70 < bp.arrived(card, board) < 0.84
     got = an.presence(card, board)
     assert got.status == "quick pass"
-    # a 5/3's 15.0 on its own curve, .62 of the casts and a turn later
-    assert 7.5 < got.value < 9.3
+    # a 5/3's 15.0 on its own curve: about 2.1 of its 2.8 turns out, the early ones (a
+    # large body's cheapest) lost: 13.4
+    assert 12.0 < got.value < 14.8
     # a flash creature with no such line waits for nothing
-    plain = testkit.test_card("Brazen Borrower")
+    plain = testkit.test_card("Brineborn Cutthroat")
     assert as_cast(plain, LIMITED) is LIMITED
 
 

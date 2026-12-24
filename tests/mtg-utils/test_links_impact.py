@@ -1177,7 +1177,9 @@ def test_a_trigger_on_your_creature_dying_goes_off_at_the_measured_rate():
         link for link in counted_links(test_card("Mayhem Devil")) if link.repeatable
     ]
     assert devil
-    assert not any(link.rate_event for link in devil)
+    # "whenever a player sacrifices a permanent": yours and an opponent's
+    rows = {link.rate_event.row for link in devil}
+    assert rows == {"gave_permanent+their_gave_permanent"}
 
 
 def test_limiteds_rate_of_your_creatures_dying_is_read_by_turn():
@@ -1937,15 +1939,16 @@ def test_an_edict_of_the_greatest_names_one_of_each_players():
     )
 
 
-def test_a_trigger_with_no_rate_counts_under_its_cards_main_effect():
-    """Kozilek's Return's graveyard trigger (an Eldrazi cast the board has no
-    rate for) is an alternative to its main effect, counted once at the
-    stated ``event_rate`` and never above that main effect."""
+def test_a_counted_cast_adds_to_its_cards_main_effect():
+    """Kozilek's Return's graveyard trigger ("an Eldrazi creature spell with mana value 7
+    or greater") is counted as often as a spell that dear is cast, .1 to .12 a game: its
+    five damage (4.4 creatures on Commander) once, beside the spell's 1.90."""
     card = test_card("Kozilek's Return")
     links = counted_links(card)
     spell = next(lk for lk in links if lk.delivery == "spell")
     value, _best = impact(card, COMMANDER, "theirs")
-    assert value == pytest.approx(card_link_impact(card, spell, COMMANDER, "theirs"))
+    alone = card_link_impact(card, spell, COMMANDER, "theirs")
+    assert 0.18 < (value - alone) / alone < 0.36  # .24 by hand
 
 
 def test_a_sweep_of_every_permanent_is_no_measured_creature_sweep():
@@ -2118,7 +2121,7 @@ def test_the_players_own_cast_triggers_are_timed_and_a_back_face_is_not():
         timed(lk, COMMANDER) for lk in counted_links(test_card("Chittering Harvester"))
     )
     heroic = counted_links(test_card("Agent of the Fates"))
-    assert {lk.rate_event for lk in heroic} == {"aimed:yours"}
+    assert {lk.rate_event.row for lk in heroic} == {"aimed:yours"}
     assert not any(timed(lk, COMMANDER) for lk in heroic)
     back = [
         lk

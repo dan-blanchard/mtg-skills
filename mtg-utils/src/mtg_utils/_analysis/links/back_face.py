@@ -22,9 +22,17 @@ as an Equipment's equips are charged; a Phyrexian symbol is paid in life (CR 107
 a figure of its own. The back's size and keywords are read by the front's own reads
 (``creature_body.back_body``).
 
+A card whose turning no kind holds, but which was played often enough to be counted
+alone, has its OWN CELL (``cards``; :func:`counted`; rows C3E.stays and C3E.again), read
+on that one card and on no other. A back that stays has its share by own turns after the
+cast, as a kind has. A back that LEAVES AGAIN (a Saga after its last chapter, the land a
+dead god came back as) has the first comings of its casts, and the front is up again or
+not as the card's own words say (:func:`stands`).
+
 Unread, and still owed: a back with a drawback or a size no board carries, craft (CR
 702.167a), an instant or sorcery in front, a land in front, and a card that turns only
-by dying (the creature comes back: an arrival, not a share of the front's stay). The
+by dying (the creature comes back: an arrival, not a share of the front's stay), but for
+those with a cell of their own. The
 other families' numbers read the front's
 body as before. This module holds no number but 0 and 1.
 """
@@ -34,14 +42,14 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
-from functools import lru_cache
+from functools import cache, lru_cache
 from importlib.resources import files
 from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.card_reads import card_read, whole
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import face_down as fd
-from mtg_utils._analysis.links import having, nth_event
+from mtg_utils._analysis.links import having, nth_event, walker_turns
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import stock
 from mtg_utils._analysis.links.creature_body import (
@@ -54,6 +62,8 @@ from mtg_utils._analysis.links.creature_body import (
 from mtg_utils._analysis.links.deaths import unit_use_facts
 from mtg_utils._analysis.links.impact import (
     Board,
+    Stays,
+    _own_stay,
     arrival_class,
     from_turn,
     printed_value,
@@ -63,13 +73,15 @@ from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._analysis.links.terms import MISSING, restriction_condition
 from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    final_chapter,
     iter_cost_leaves,
     iter_typed_nodes,
     list_field,
 )
+from mtg_utils._card_ir.paid_costs import split_id
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
@@ -94,6 +106,16 @@ NTH = "nth"
 #: A Siege's back that is no creature (:func:`siege_back`): one that stays, and one that
 #: does what it does once (a sorcery, a permanent that spends itself).
 SIEGE_STAYS, SIEGE_ONCE = "siege_stays", "siege_once"
+#: A creature's back that is no creature, returned transformed as the front dies
+#: (:func:`died_back`).
+DIED = "died"
+#: A card's OWN counted cell (``data/back_faces.json``, ``cards``), for a turning no
+#: kind above holds: a back that stays, and one that leaves again (a Saga after its last
+#: chapter, the land a dead god came back as, once it turns).
+STAYS, AGAIN = "own cell: stays", "own cell: leaves again"
+
+#: A planeswalker behind, by what its front's own line waits for (``walker_turns``).
+WALKER = "walker"
 #: The zero answer of haste on a back the card turns to where it stands
 #: (:func:`turns_where_it_stands`).
 HASTE_TURNED = "haste on a card turned over where it stands: it came on an earlier turn"
@@ -114,6 +136,11 @@ ROWS[CRAFT] = "BC.4"
 ROWS[GIVEN] = "R2T.G3.e3"
 ROWS[NTH] = nth_event.ROW
 ROWS[SIEGE_STAYS] = ROWS[SIEGE_ONCE] = "R2E.siege.s3"
+ROWS[DIED] = "R2E.died.o4"
+ROWS[STAYS], ROWS[AGAIN] = "C3E.stays", "C3E.again"
+
+
+ROWS[WALKER] = walker_turns.ROW
 RETURNS = "returns"
 LAND_FRONT = "land front"
 #: The breakdown's key of what the back adds to the front's body.
@@ -135,10 +162,28 @@ class Material:
 
 
 @dataclass(frozen=True)
+class Again:
+    """How a back leaves again: a Saga's after its last of ``chapters`` (0: no Saga);
+    whether the front ``dies`` to turn (else it is exiled, or was a spell), or was in
+    the graveyard before (``buried``: it turns no front that stands), whether it
+    ``returns`` as the back leaves, and the ``mana`` that asks; whether a ``creature``
+    stands behind (it leaves as your creatures do, where no ``gone`` was counted)."""
+
+    chapters: int = 0
+    creature: bool = False
+    dies: bool = False
+    buried: bool = False
+    returns: bool = False
+    mana: int = 0
+
+
+@dataclass(frozen=True)
 class Turning:
     """What turns a card to its back face: the ``kind``, the ``mana`` its cost asks with
     each Phyrexian symbol paid in ``life`` (the count of symbols), whether that cost
-    ``taps`` the card, and whether its controller chooses to turn it."""
+    ``taps`` the card, and whether its controller chooses to turn it. ``cell``: the
+    oracle id of a card read on its own counted cell; ``again``: how the back of such a
+    card leaves again."""
 
     kind: str
     mana: int = 0
@@ -147,6 +192,9 @@ class Turning:
     chosen: bool = False
     material: Material | None = None
     nth: nth_event.Nth | None = None
+    comes: walker_turns.Comes | None = None
+    cell: str = ""
+    again: Again | None = None
 
 
 @dataclass(frozen=True)
@@ -166,7 +214,7 @@ def back_faces_input() -> Mapping[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _turns_over(unit: AbilityUnit) -> bool:
+def turns_over(unit: AbilityUnit) -> bool:
     """Whether an ability turns its own card over: transforms it, or returns it to the
     battlefield transformed."""
     return any(
@@ -281,7 +329,7 @@ def _given(front: ConceptTree) -> Turning | None:
     found = (
         _gives_creatures(unit) or _for_mana(front, unit)
         for unit in front.units
-        if _turns_over(unit)
+        if turns_over(unit)
     )
     return next(filter(None, found), None)
 
@@ -303,7 +351,7 @@ def unread_back(card: dict) -> str:
     if any(
         unit_use_facts(front, unit).get("own_death")
         for unit in front.units
-        if _turns_over(unit)
+        if turns_over(unit)
     ):
         return RETURNS
     return ""
@@ -329,7 +377,7 @@ def _craft_of(card: dict, front: ConceptTree) -> Turning | None:
         (
             unit
             for unit in front.units
-            if _turns_over(unit) and not _from_the_graveyard(unit) and _asks(unit).mana
+            if turns_over(unit) and not _from_the_graveyard(unit) and _asks(unit).mana
         ),
         None,
     )
@@ -364,6 +412,8 @@ def way(card: dict) -> Turning | None:
         return None
     if not behind.is_type("Creature") and back_body(card).crew is None:
         return None
+    if (own := counted(card)) is not None:
+        return own
     if unread_back(card):
         return None
     if front.is_type("Land"):
@@ -371,7 +421,7 @@ def way(card: dict) -> Turning | None:
     turns = [
         unit
         for unit in front.units
-        if _turns_over(unit) and not _from_the_graveyard(unit)
+        if turns_over(unit) and not _from_the_graveyard(unit)
     ]
     daybound = "Daybound" in front.card_keywords
     costed = [_asks(unit) for unit in turns]
@@ -399,6 +449,161 @@ def way(card: dict) -> Turning | None:
     return replace(asks, kind=CHAPTER if "Saga" in front.card_subtypes else PERMANENT)
 
 
+def _cell(oracle_id: str) -> Mapping[str, Any] | None:
+    """The own counted cell of the card with that oracle id."""
+    return back_faces_input()["cards"].get(oracle_id)
+
+
+def counted(card: dict) -> Turning | None:
+    """The turning of a card counted on its own cell (:data:`STAYS`, :data:`AGAIN`),
+    with the mana its front asks for it: for that one card alone. A card whose own words
+    say on which turn it turns needs no count (``nth_event.at_your_end_steps``).
+    ``None`` for any other."""
+    own = split_id(str(card.get("oracle_id") or ""))[0]
+    front, behind, cell = _front_tree(card), _back_tree(card), _cell(own)
+    if front is None or behind is None:
+        return None
+    turns = [unit for unit in front.units if turns_over(unit)]
+    if cell is None:
+        ends = (nth_event.at_your_end_steps(front, unit) for unit in turns)
+        nth = next(filter(None, ends), None)
+        return None if nth is None else Turning(NTH, nth=nth)
+    asks = (one for one in map(_asks, turns) if one.mana or one.life)
+    how = replace(next(asks, Turning(STAYS)), kind=STAYS, cell=own)
+    if "share" in cell:
+        return how
+    back_again = [unit for unit in behind.units if _shows_its_front(unit)]
+    return replace(
+        how,
+        kind=AGAIN,
+        again=Again(
+            chapters=final_chapter(behind),
+            creature=behind.is_type("Creature"),
+            dies=any(_as_it_dies(unit) for unit in turns),
+            buried=any(_from_the_graveyard(unit) for unit in turns),
+            returns=bool(back_again),
+            mana=max((_asks(unit).mana for unit in back_again), default=0),
+        ),
+    )
+
+
+def _shows_its_front(unit: AbilityUnit) -> bool:
+    """Whether a back's ability puts its front up again: it transforms, or it is exiled
+    and returned with nothing said of its face (its front, CR 712.11)."""
+    return any(
+        tag_of(getattr(c.node, "target", None)) in _ITSELF
+        and (
+            tag_of(c.node) == "Transform"
+            or (
+                tag_of(c.node) == "ChangeZone"
+                and getattr(c.node, "destination", None) == "Battlefield"
+                and getattr(c.node, "enter_transformed", None) is not True
+            )
+        )
+        for c in unit.effects
+    )
+
+
+def _as_it_dies(unit: AbilityUnit) -> bool:
+    return (
+        unit.trigger_event == "dies"
+        and tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
+    )
+
+
+def chapters_reached(how: Turning) -> tuple[float, ...]:
+    """Of the comings of a Saga behind counted on its own card, the share that gets to
+    each chapter; empty for any other back."""
+    cell = _cell(how.cell)
+    return tuple(cell.get("chapters", ())) if cell is not None else ()
+
+
+def back_stays(
+    how: Turning, board: Board, turn: int, later: int, *, body: bool = False
+) -> float:
+    """The share of the backs that leave again (:data:`AGAIN`) and came on own turn
+    ``turn`` still there ``later`` own turns after, of the games that reach that turn:
+    a Saga as often as its comings were counted to get to that turn's chapter (a game
+    in which it came ends sooner than the board's: G760), to its last, on which its
+    ``body`` is gone (CR 715.4); else less those counted ``gone`` each turn, a creature
+    with no such count by the board's own stay."""
+    again, cell = how.again, _cell(how.cell)
+    if again is None or cell is None:
+        return 0.0
+    if again.chapters:
+        if later >= again.chapters - body:
+            return 0.0
+        still = board.reaches[turn + later]
+        reached = float(cell["chapters"][later]) * board.reaches[turn]
+        return min(1.0, reached / still) if still else 0.0
+    gone = float(cell["gone"])
+    if again.creature and not gone:
+        return _own_stay(board, "creature", later, turn)
+    return (1 - gone) ** later
+
+
+@dataclass(frozen=True)
+class Stands:
+    """A copy cast on one own turn whose back leaves again, by own turns after, of the
+    games that reach the turn: its ``front`` up at the end, the backs that ``come`` on
+    the turn, the fronts that ``return`` on it."""
+
+    front: tuple[float, ...]
+    come: tuple[float, ...]
+    back: tuple[float, ...]
+
+
+@cache
+def stands(how: Turning, board: Board, cast: int, value: float, stays: Stays) -> Stands:
+    """The faces of a copy cast on own turn ``cast``, by the first comings counted on
+    the card itself (``came``). A front that is exiled to turn is off from then on; one
+    that dies to turn leaves as a creature of its mana value does, and at least as many
+    of them as come turned over on the turn: one copy stands on one face; one that comes
+    back out of the graveyard had left before. A front that comes back (the card's own
+    words) stays as such a creature does, and a god that dies again is a land again, at
+    the share of your creatures' departures that are deaths."""
+    cell, again = _cell(how.cell), how.again
+    if cell is None or again is None:
+        return Stands((), (), ())
+    came, leaves = cell["came"], board.your_creatures_leaving
+    front, come, back = [], [], []
+    first, returned, up, before = 1.0, 0.0, 0.0, 1.0
+    for later in range(len(board.reaches) - cast):
+        own = _own_stay(board, stays, later, cast, value)
+        kept, before = (own / before if before else 0.0), own
+        gone = up * float(cell["gone"])
+        if again.chapters:
+            came_then, last = later - again.chapters + 1, again.chapters - 1
+            # the Sagas whose last chapter this turn is, as many as get to it
+            gone = (
+                come[came_then] * back_stays(how, board, cast + came_then, last)
+                if came_then >= 0
+                else 0.0
+            )
+        new = float(came[later]) if later < len(came) else 0.0
+        if again.dies:
+            first = max(0.0, min(first * kept, first - new))
+            turn = cast + later
+            some = leaves("leaves", turn)
+            deaths = min(1.0, leaves("dies", turn) / some) if some else 0.0
+            new += returned * (1 - kept) * deaths
+        else:
+            first = max(0.0, first * kept - (0.0 if again.buried else new))
+        comes_back = gone if again.returns else 0.0
+        returned = returned * kept + comes_back
+        up += new - gone
+        front.append(first + returned)
+        come.append(new)
+        back.append(comes_back)
+    return Stands(tuple(front), tuple(come), tuple(back))
+
+
+def counted_thing(card: dict) -> Turning | None:
+    """:func:`counted` for a back that is NO creature: its lines are read on its counted
+    turns (``faces.reads``), and it has no body."""
+    return None if way(card) is not None else counted(card)
+
+
 def siege_back(card: dict) -> Turning | None:
     """The turning of a Siege whose back is no creature: defeated, exiled and cast
     transformed (CR 310.12b), by the counted share of ALL its casts whose back stands,
@@ -422,6 +627,45 @@ def siege_back(card: dict) -> Turning | None:
     return Turning(SIEGE_ONCE if once else SIEGE_STAYS)
 
 
+def died_back(card: dict) -> Turning | None:
+    """The turning of a creature that returns transformed as it dies to a back that is
+    no creature (an Equipment, a Curse): on the turns the front dies, whatever kills it
+    (:data:`ROWS`' :data:`DIED`). ``None`` for any other card, for a creature behind
+    (its body is :func:`way`'s), a planeswalker (its loyalty uses are its own) and a
+    land (it would read as your land drop, and it is one more)."""
+    front, behind = _front_tree(card), _back_tree(card)
+    if front is None or behind is None or not front.is_type("Creature"):
+        return None
+    if any(behind.is_type(kind) for kind in ("Creature", "Planeswalker", "Land")):
+        return None
+    itself = any(
+        unit.trigger_event == "dies"
+        and tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
+        and turns_over(unit)
+        and not _under_a_condition(unit)
+        for unit in front.units
+    )
+    return Turning(DIED) if itself else None
+
+
+@card_read("walker_behind")
+def walker(card: dict) -> Turning | None:
+    """What turns ``card`` to the planeswalker on its back: the wait its front prints
+    (``walker_turns``), or a Siege's defeat, by the counted share of all its casts whose
+    back has been cast by then. It arrives anew and stays as a planeswalker does.
+    ``None`` for any other back, a planeswalker in front, and a wait not read."""
+    front, behind = _front_tree(card), _back_tree(card)
+    if front is None or behind is None or not behind.is_type("Planeswalker"):
+        return None
+    if front.is_type("Planeswalker"):
+        return None
+    if "Siege" in front.card_subtypes:
+        return Turning(SIEGE_ONCE)
+    waits = (walker_turns.comes(front, u) for u in front.units if turns_over(u))
+    how = next(filter(None, waits), None)
+    return None if how is None else Turning(WALKER, comes=how)
+
+
 def turns_where_it_stands(card: dict) -> bool:
     """Whether the card transforms on the battlefield, where it came a turn or more
     before: a haste behind adds nothing to it (CR 302.6: the player has "controlled the
@@ -433,14 +677,16 @@ def turns_where_it_stands(card: dict) -> bool:
     return not any(
         getattr(c.node, "enter_transformed", None) is True
         for unit in front.units
-        if _turns_over(unit)
+        if turns_over(unit)
         for c in unit.effects
     )
 
 
 def of_every_cast(how: Turning) -> bool:
     """Whether the kind's share is of all casts, the back's own stay inside it."""
-    if how.kind == NTH:
+    if how.kind == AGAIN:
+        return True
+    if how.kind in (NTH, WALKER, STAYS):
         return False
     kind = _CURVES.get(how.kind, how.kind)
     return back_faces_input()["kinds"][kind]["of"] == "every cast"
@@ -452,10 +698,14 @@ def back(card: dict) -> CreatureBody | None:
     return back_body(card) if turning(card) is not None else None
 
 
-def _share(kind: str, turns: int) -> float:
-    """The counted share at ``turns`` own turns, the last cell for every later one."""
-    curve = back_faces_input()["kinds"][kind]["share"]
+def _at(curve: Sequence[float], turns: int) -> float:
+    """``curve`` at ``turns`` own turns, the last cell for every later one."""
     return float(curve[min(turns, len(curve) - 1)])
+
+
+def _share(kind: str, turns: int) -> float:
+    """The counted share of a kind at ``turns`` own turns."""
+    return _at(back_faces_input()["kinds"][kind]["share"], turns)
 
 
 def _material(card: dict, unit: AbilityUnit) -> Material:
@@ -525,6 +775,15 @@ def turned(
         if (how.nth.least, how.nth.event) == (row["least"], row["event"]):
             return _share(NTH, turn - cast)
         return how.nth.by(board, cast, turn)
+    if how.comes is not None:
+        return how.comes.by(board, cast, turn)
+    if how.kind == AGAIN:
+        # below 0 where fronts that came back stand beside those that never turned
+        own = _own_stay(board, "creature", turn - cast, cast, mana_value)
+        up = stands(how, board, cast, mana_value, "creature").front[turn - cast]
+        return 1 - up / own if own else 0.0
+    if (cell := _cell(how.cell)) is not None:
+        return _at(cell["share"], turn - cast)
     if _CURVES.get(how.kind, how.kind) != PAID:
         return _share(how.kind, turn - cast)
     return since_paid(
@@ -570,12 +829,19 @@ def _points(body: CreatureBody, board: Board, turn: int) -> float:
 
 
 def _gained(card: dict, how: Turning, board: Board) -> float:
-    """What the back's rents bring over the front's while it stands turned over."""
+    """What the back's rents bring over the front's while it stands turned over: less
+    than nothing where no creature stands there (:func:`walker`,
+    :func:`counted_thing`). One that comes back out of the graveyard takes no turn of
+    the front's: the back's rents alone, from its comings."""
     front, behind = card_body(card), back_body(card)
+    if how.again is not None and how.again.buried:
+        return _behind_again(card, how, behind, board)
+    stands_there = behind.creature or behind.crew is not None
     total = 0.0
     for cast, profile in bp.profiles(card, board):
         for turn, weight in profile:
-            gain = _points(behind, board, turn) - _points(front, board, turn)
+            stands = _points(behind, board, turn) if stands_there else 0.0
+            gain = stands - _points(front, board, turn)
             if how.chosen:
                 gain = max(0.0, gain)
             total += weight * turned(how, board, cast, turn, printed_value(card)) * gain
@@ -628,6 +894,8 @@ def _behind(card: dict, how: Turning, board: Board) -> float:
     behind = back_body(card)
     if how.kind == GIVEN:
         return from_then_on(card, how, behind, board)
+    if how.kind == AGAIN:
+        return _behind_again(card, how, behind, board)
     if not of_every_cast(how):
         return sum(
             weight
@@ -643,10 +911,45 @@ def _behind(card: dict, how: Turning, board: Board) -> float:
     )
 
 
+def _behind_again(
+    card: dict, how: Turning, behind: CreatureBody, board: Board
+) -> float:
+    """The rents of a creature that comes back as the other face of a spell or of a card
+    in the graveyard: from the turn it comes, as long as such a back stays."""
+    value, stays = printed_value(card), stays_as(card)
+    total = 0.0
+    for cast, profile in _stock(card, board):
+        come = stands(how, board, cast, value, stays).come
+        for turn, weight in profile:
+            up = sum(
+                new * back_stays(how, board, at, turn - at, body=True)
+                for at, new in enumerate(come[: turn - cast + 1], cast)
+            )
+            total += weight * up * _points(behind, board, turn)
+    return total
+
+
+def _asked_again(card: dict, how: Turning, board: Board) -> Asked:
+    """:func:`asked` for a back that leaves again: each coming's price, and the back's
+    own for turning again."""
+    value, stays = printed_value(card), stays_as(card)
+    used = 0.0
+    for cast, profile in _stock(card, board):
+        faces = stands(how, board, cast, value, stays)
+        for turn, weight in profile:
+            mana = how.mana * faces.come[turn - cast]
+            if how.again is not None:
+                mana += how.again.mana * faces.back[turn - cast]
+            used += weight * mana * tapped_price_on(turn, "use")
+    return Asked(used, 0)
+
+
 def asked(card: dict, board: Board) -> Asked:
     """What the turnings ask over a game: each new share turned, once."""
     card = whole(card)
-    how = turning(card)
+    how = turning(card) or counted_thing(card)
+    if how is not None and how.kind == AGAIN:
+        return _asked_again(card, how, board)
     if how is None or not (how.mana or how.life):
         return Asked(0, 0)
     casts = (
@@ -674,6 +977,10 @@ def presence(card: dict, board: Board) -> bp.Presence:
     got = fd.presence(card, board)
     card = whole(card)
     how = turning(card)
+    if how is None and (walks := walker(card)) and walks.comes and got.value:
+        how = walks  # its front's body is gone from the turn the planeswalker comes
+    if how is None and got.value:
+        how = counted_thing(card)  # gone too while a back that is no creature stands
     if how is None:
         return got
     if word := unread_on(how, board):

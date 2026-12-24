@@ -95,7 +95,7 @@ def test_the_tokens_own_unless_is_no_decider_of_its_making():
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        ("limited", 0.8372),
+        ("limited", 0.8398),  # from the code
         ("brawl", 0.654),  # repinned: hold's level (slice H)
         ("commander", 0.6852),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
@@ -156,18 +156,23 @@ def test_the_exile_before_the_return_is_the_cards_own_payment():
         # main's readings (the Zombie and Riders' Soldiers, no condition from
         # the "if you do"; Riders keeps its intervening "if this creature
         # attacked this turn" at the one condition value)
-        ("Liliana, Heretical Healer", "limited", 0.6906),
+        # until she turns over: one Zombie a turning (R2E.walker.e8), .32 of the copies
+        ("Liliana, Heretical Healer", "limited", 0.389),
         (
             "Liliana, Heretical Healer",
             "brawl",
-            0.3164,  # repinned: nontoken deaths alone (packet bodies-2)
+            0.19,  # until she turns over, once (R2E.walker.e8)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Liliana, Heretical Healer",
             "commander",
-            0.6948,
-        ),  # repinned: hold's level (slice H)
-        ("Riders of the Mark", "limited", 0.4526),  # affinity for Humans
+            0.428,
+        ),  # until she turns over, once (R2E.walker.e8)
+        (
+            "Riders of the Mark",
+            "limited",
+            0.4571,
+        ),  # affinity for Humans  ; from the code
         (
             "Riders of the Mark",
             "brawl",
@@ -199,7 +204,7 @@ def test_an_up_to_target_is_the_controllers_free_option():
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        ("limited", 1.9252),
+        ("limited", 1.9446),  # from the code
         ("brawl", 1.7568),  # repinned: hold's level (slice H)
         ("commander", 1.8299),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
@@ -284,7 +289,7 @@ def test_a_payments_decline_is_held():
             0.3804,
         ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
         ("Fishing Gear", "commander", 0.6075),  # repinned: hold's level (slice H)
-        ("Springheart Nantuko", "limited", 1.2431),
+        ("Springheart Nantuko", "limited", 1.2493),  # from the code
         (
             "Springheart Nantuko",
             "brawl",
@@ -320,7 +325,7 @@ def test_the_dying_creatures_card_is_the_events_object():
     ("board", "hand"),
     [
         # repinned (packet bodies-2): "another nontoken creature": that kind's share
-        ("limited", 0.5728),
+        ("limited", 0.5841),  # from the code
         ("brawl", 0.2194),
         ("commander", 0.5486),
     ],  # repinned: Brawl length 8.225 (slice L)

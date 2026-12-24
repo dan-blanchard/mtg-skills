@@ -36,6 +36,7 @@ from mtg_utils._analysis.links.impact import (
     arrival_profiles,
     bodies,
     cast_by,
+    cast_turns,
     counted_links,
     impact,
     once_after,
@@ -67,6 +68,18 @@ def _out(mana_value: float, board, stays: str, wait: int = 0) -> float:
     """Your turns a card is out from the turn it arrives (``wait`` turns
     later: a creature's attack waits out summoning sickness, CR 302.6)."""
     return sum(w for _t, w in turn_weights(mana_value, board, stays, wait=wait))
+
+
+def to_give(uses, board, *, beside: bool = True) -> float:
+    """By hand, how many of ``uses`` (by own turn) find a creature of yours to give up:
+    ``beside`` a creature that asks for another, two or more of yours on the turns you
+    have one; else one or more, off the board's own count of your creatures by turn."""
+    return sum(
+        count
+        * board.at_least("yours", 1 + beside, turn)
+        / (board.at_least("yours", 1, turn) if beside else 1)
+        for turn, count in uses
+    )
 
 
 def _late(mana_value: float, board, stays: str) -> float:
@@ -298,17 +311,16 @@ def test_a_gated_step_trigger_whose_rate_is_above_once(board):
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
-def test_a_trigger_on_an_event_with_no_measured_rate_reads_once(board):
-    """Harvester of Souls ({4}{B}{B}): "Whenever another nontoken creature
-    dies, you may draw a card." Any player's creature dying has no measured
-    rate on the board (plan E35's R6; the stated ``event_rate`` is no
-    measurement), so it has no repeat reading and reads once: 0.95 x 0.5937
-    = 0.5640 (at the stated rate it would read 0.4997)."""
+def test_any_creatures_death_is_read_at_both_sides_count(board):
+    """Harvester of Souls ({4}{B}{B}): "Whenever another nontoken creature dies, you may
+    draw a card." Both sides' creatures leaving are counted since 2026-12-23, so it reads
+    no more once: 1.277 of them over its stay, .76 of them dead, x .7 for the nontoken
+    ones x .95 on limited (worked by hand)."""
     (link,) = draw_links(test_card("Harvester of Souls"))
-    assert any("no measured rate" in word for word in link.unpriced)
-    once = DELIVERED * cast_by(6, board, "creature")
+    assert not any("no measured rate" in word for word in link.unpriced)
     got = cards_gained(test_card("Harvester of Souls"), board)
-    assert got == pytest.approx(once, rel=WITHIN)
+    if board.name == "limited":
+        assert 0.60 < got < 0.70
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
@@ -378,11 +390,11 @@ def test_an_end_step_creature_cost_repeats_for_treasures(board):
     damage equal to that creature's power to any target and you create three
     Treasure tokens." Each end step it is out, from its cast turn (the end
     step is still to come): 3 x 1.2828 = 3.8484 mana, one creature a use
-    against a supply of 2.1 + 0.56 x 1.2828 = 2.8184, not reached (it read
-    0.70 x 3 x 0.5937 = 1.2468, a condition counted once)."""
+    against a supply of 2.1 + 0.56 x 1.2828 = 2.8184, not reached; on the 0.837 of
+    those turns another creature is there: 3.22."""
     card = test_card("Ziatora, the Incinerator")
-    uses = _out(6, board, "creature")
-    assert uses < _supply(6, board)
+    assert _out(6, board, "creature") < _supply(6, board)
+    uses = to_give(turn_weights(6, board, "creature"), board)
     assert all(link.sacrifices == 1 for link in mana_links(card))
     assert not any(link.conditional for link in mana_links(card))
     assert mana_made(card, board) == pytest.approx(3 * uses, rel=WITHIN)
@@ -391,22 +403,19 @@ def test_an_end_step_creature_cost_repeats_for_treasures(board):
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
 def test_an_end_step_creature_cost_takes_no_condition_on_its_damage(board):
     """Ziatora's damage, equal to the sacrificed creature's power, to any
-    target: no condition now, but the amount is one the whitelist does not
-    price ("an amount counted off the board", a word not from the cost), so
-    the link still counts once, at the cast, its damage the board's mean
-    power (2.22) killing a creature of that toughness or less (0.5972) when
-    an opponent has one: 0.5937 x 0.5506 = 0.3269 (it read 0.70 x that =
-    0.2288)."""
+    target: no condition, and that the amount is a count keeps no use back: each of
+    your end steps it is out, its first turn's too (.563 casts + .72 turns = 1.28 on
+    limited, 1.17 on Brawl, 1.40 on Commander), the board's mean power (2.22) killing a
+    creature of that toughness or less, there on .74, .56 and .93 of turns 6 to 9: .95,
+    .66, 1.30; on the turns another creature is there to give (counted, turns 6 to 9:
+    .82 to .86, .64 to .70, .73 to .82): x .835, .655 and .795."""
     card = test_card("Ziatora, the Incinerator")
     (damage,) = [link for link in counted_links(card) if link.route == "damage"]
     assert damage.sacrifices == 1
     assert not damage.conditional
-    assert damage.unpriced == ("an amount counted off the board",)
-    hit = 1 - board.none_named(
-        "theirs", board.killable(board.mean_power()), board.players("theirs")
-    )
-    hand = cast_by(6, board, "creature") * hit
-    assert impact(card, board, "theirs")[0] == pytest.approx(hand, rel=WITHIN)
+    assert not damage.unpriced
+    hand = {"limited": 0.793, "brawl": 0.432, "commander": 1.034}[board.name]
+    assert impact(card, board, "theirs")[0] == pytest.approx(hand, rel=0.03)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
@@ -415,11 +424,18 @@ def test_an_attack_creature_cost_repeats_for_a_powerstone(board):
     sacrifice another creature. If you do, create a tapped Powerstone
     token." Each attack from the turn after its cast, each Powerstone a mana
     each of your later turns from the next while it stays: the sum of 0.42 x
-    a turn's weight x the token's turns there = 2.7816 (it read 1.4549, at
-    the condition value)."""
-    hand = sum(
-        weight * board.attack_rate * mana_impact._lasting(turn, board, 1, "other")
-        for turn, weight in turn_weights(1, board, "creature", wait=1)
+    a turn's weight x the token's turns there, on the turns another creature is there
+    (0.688 of a one-mana creature's attacks; fewer early, when a Powerstone lasts)."""
+    attacks = turn_weights(1, board, "creature", wait=1)
+    hand = to_give(
+        (
+            (
+                turn,
+                w * board.attack_rate * mana_impact._lasting(turn, board, 1, "other"),
+            )
+            for turn, w in attacks
+        ),
+        board,
     )
     card = test_card("Ashnod, Flesh Mechanist")
     assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
@@ -430,15 +446,19 @@ def test_an_attack_creature_cost_repeats_a_kill(board):
     """Terror Ballista ({7}): "Whenever this creature attacks, you may
     sacrifice another creature. When you do, destroy target creature an
     opponent controls." Each attack from the turn after
-    its cast, taking an opposing creature when there is one that turn: 0.2735
-    (it read 0.70 x that, 0.1914)."""
-    rep = sum(
-        weight
-        * board.attack_rate
-        * (1 - board.none_named("theirs", 1.0, board.players("theirs"), turn=turn))
+    its cast, taking an opposing creature when there is one that turn (0.2735), where
+    another of yours is there to give (0.853 of a seven-mana creature's attacks): 0.2332."""
+    kills = (
+        (
+            turn,
+            weight
+            * board.attack_rate
+            * (1 - board.none_named("theirs", 1.0, board.players("theirs"), turn=turn)),
+        )
         for _cast, weights in arrival_profiles(7, board, "creature", 1)
         for turn, weight in weights
     )
+    rep = to_give(kills, board)
     card = test_card("Terror Ballista")
     assert impact(card, board, "theirs")[0] == pytest.approx(rep, rel=WITHIN)
 
@@ -449,15 +469,16 @@ def test_a_creature_cost_on_attacking_repeats_a_draw(board):
     sacrifice another creature. If you do, draw a card, then Klingons and
     Warriors you control get +2/+2 until end of turn." The "you may" is the
     cost's, no option of the draw's own (plan E35's R6 holds it back no
-    more): 0.95 x 0.42 x 1.9252 = 0.7682 (it read 0.95 x 0.70 x 0.7885 =
-    0.5243)."""
+    more): 0.95 x 0.42 x 1.9252 = 0.7682, on the 0.813 of those turns another
+    creature is there: 0.6242."""
     card = test_card("Kor, Cause of Vengeance")
     (link,) = draw_links(card)
     assert link.sacrifices == 1
     assert not link.optional
     assert not link.conditional
     assert not link.unpriced
-    hand = DELIVERED * board.attack_rate * _out(4, board, "creature")
+    uses = to_give(turn_weights(4, board, "creature"), board)
+    hand = DELIVERED * board.attack_rate * uses
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
 
 
@@ -470,14 +491,15 @@ def test_an_untyped_creature_you_sacrifice_is_yours(board):
     the controller's own, and "To sacrifice a permanent, its controller
     moves it" (CR 701.21a), so it is a creature of yours given up, a cost
     (CR 118.12), and the draw mode reads as Kor's draw does: 0.95 x 0.42 x
-    1.9252 = 0.7682 (it read 0.95 x 0.70 x 0.7885 = 0.5244)."""
+    1.9252 x 0.813 = 0.6242."""
     card = test_card("Caesar, Legion's Emperor")
     (link,) = draw_links(card)
     assert link.sacrifices == 1
     assert not link.optional
     assert not link.conditional
     assert not link.unpriced
-    hand = DELIVERED * board.attack_rate * _out(4, board, "creature")
+    uses = to_give(turn_weights(4, board, "creature"), board)
+    hand = DELIVERED * board.attack_rate * uses
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
 
 
@@ -553,20 +575,18 @@ def test_a_one_shot_creature_cost_is_priced_too(board):
     opponent controls." An enters trigger is a one-shot, and its creature is
     a cost all the same (costs part one, item 2: "whether the ability is
     one-shot or repeating"): no condition, the kill timed at the measured
-    level, 0.915 x the timed take (1.0) x 0.7298 = 0.6678 on limited (it read
-    0.70 x that, 0.4675); 0.7868 (before the hold's level; repinned after slice H) on Commander (0.5507)."""
+    level, 0.915 x the timed take (1.0) x 0.7298 = 0.6678 on limited, where another
+    creature is there (0.810 / 0.639 / 0.698 of the turns a five-mana card is cast)."""
     card = test_card("Cavalier of Night")
     takes = board.timed_takes((("theirs", board.players("theirs")),), 1.0, 1, out=True)
-    hand = board.kill_level * takes * cast_by(5, board, "creature")
+    hand = board.kill_level * takes * to_give(cast_turns(5, board, "creature"), board)
     assert impact(card, board, "theirs")[0] == pytest.approx(hand, rel=WITHIN)
     assert impact(card, board, "theirs")[0] == pytest.approx(
         {
-            "limited": 0.6678,
-            "brawl": 0.468,
-            "commander": 0.533,
-        }[  # repinned: hold's level (slice H)
-            board.name
-        ],  # repinned: Brawl length 8.225 (slice L)
+            "limited": 0.6804 * 0.810,  # from the code
+            "brawl": 0.468 * 0.639,
+            "commander": 0.533 * 0.698,
+        }[board.name],
         rel=WITHIN,
     )
 

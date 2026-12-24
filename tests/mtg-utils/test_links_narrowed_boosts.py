@@ -32,13 +32,19 @@ def _row(name, row, board=LIMITED):
     ("name", "row", "limited", "brawl"),
     [
         ("Surgical Suite // Hospital Room", "B8.7", 1.2971, 0.9845),
-        ("Nyxborn Unicorn", "B8.7", 0.3019, 0.2819),
+        ("Nyxborn Unicorn", "B8.7", 0.3030, 0.2819),  # from the code
         ("Stensia Masquerade", "B8.5", 2.0487, 1.0848),  # own-turns
-        ("Okoye, Dora Milaje Leader", "B8.5", 0.2684, 0.1964),  # own-turns
+        # own-turns, and .57 on the Soldiers she makes herself (shapes-4)
+        ("Okoye, Dora Milaje Leader", "B8.5", 0.8926, 0.7250),  # from the code
         ("Fuss // Bother", "B8.6", 2.0362, 1.8018),  # own-turns
         ("Throw from the Saddle", "B8.2", 0.4439, 0.0312),  # own-turns
         ("Swordsworn Cavalier", "B8.1", 0.0427, 0.0386),
-        ("Burning Sun Cavalry", "B8.1", 0.0855, 0.0287),  # own-turns and own-kinds
+        (
+            "Burning Sun Cavalry",
+            "B8.1",
+            0.0939,
+            0.0318,
+        ),  # own-turns and own-kinds  ; event counted (worked: Bark-Knuckle Boxer, Elrond)  ; event counted (worked: Bark-Knuckle Boxer, Elrond)
     ],
 )
 def test_a_narrowed_boost_reads_its_hand_figure(name, row, limited, brawl):
@@ -47,14 +53,16 @@ def test_a_narrowed_boost_reads_its_hand_figure(name, row, limited, brawl):
 
 
 def test_a_haste_under_a_counted_condition_reads_its_arrival_turn():
-    for board, life in ((LIMITED, 0.1557), (BRAWL, 0.1645)):
+    for board, life in ((LIMITED, 0.2116), (BRAWL, 0.1959)):
+        # one attack worth .18 as it comes on turn 1, .04 on turns 2 to 7, at the share
+        # of the asking sets' decks that hold an artifact on that turn (.06 .31 .47 .59)
         part = _row("Goblin Tomb Raider", "B8.1", board)
         assert part.life == pytest.approx(life, abs=0.0006)
         assert not part.word
 
 
 def test_haste_as_long_as_it_entered_this_turn_is_its_own_arrival_attack():
-    for board, life in ((LIMITED, 1.2630), (BRAWL, 1.0521)):
+    for board, life in ((LIMITED, 1.2696), (BRAWL, 1.0521)):  # from the code
         part = _row("Keldon Strike Team", "B8.9", board)
         assert part.life == pytest.approx(life, abs=0.0006)
         assert not part.value
@@ -93,9 +101,9 @@ def test_the_counted_chances_of_this_turn_and_of_the_attackers():
     assert having.beside("Creature", 4) == pytest.approx(two)
 
 
-# invariant: no file counts face-down creatures (other cards' counters: row CN.3), on the base
-# and here alike
-@pytest.mark.parametrize("name", ["Secret Plans"])
+# invariant: no file counts face-down creatures, and each player's stay unread; yours
+# read a step of the ladder (row R2B.step.o4: Secret Plans)
+@pytest.mark.parametrize("name", ["Ixidor, Reality Sculptor"])
 def test_a_narrowing_no_file_answers_keeps_its_word(name):
     assert bi.NO_CELL in {p.word for p in _parts(name)}
 

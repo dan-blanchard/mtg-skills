@@ -76,6 +76,9 @@ update this page in the commit that moves it.
   `power_kept_input` 341, `body_presence_input` 359, `graveyard_supply_input` 378,
   `mana_use_input` 399, `counter_input` 419; `arrivals_impact.inputs_value` (355) reads
   `data/general_inputs.json`.
+  A removal spell of size 2 or less held until such a creature is there:
+  `impact.held_for_its_size` (which spells), `size_wait_read` (the figure, limited alone),
+  `DeathLink.size_wait`; `general_inputs.json` `waits_for_its_size`, row R3.3.
 
 ## 3. The board: `links/impact.py` (6142 lines: Read ranges only)
 `Board` frozen dataclass :802. `LIMITED` :2080 (measured), `BRAWL` :2134, `COMMANDER` :2227
@@ -89,13 +92,15 @@ update this page in the commit that moves it.
 | `opponents`, `creatures`, `your_creatures`, `arrivals` 830-843 | counts at end of own turn | per board |
 | `your_spread`, `their_spread` 858 | creature-count spreads (`links/spreads.py`) | L fit; B/C rough |
 | `token`..`other_narrowing` 931-986; `toughness_at_most`, `cards_seen`, `removal_*` 862-877; `timed_*` 1002-1018; `presence` 1054; `your_deaths`, `attack_rate` 1179-1207 | narrowing shares (`Board.reads` :1580), template rows, timed removal, body presence, event rates | limited's / pinned data |
-| `arrival` 1022 (`Arrival` :534), `stay_by_copy` 1036, `stay_by_cast_turn` 1046 | when cast; stay | L E29 (`arrival.json`, `stay.json`); B/C "limited's hold (stated)" |
+| `arrival` 1022 (`Arrival` :534), `stay_by_copy` 1036, `stay_by_cast_turn` 1046 | when cast (the two halves of an Adventure or Omen card apart: `as_permanent`, `as_spell_half`); stay | L E29 (`arrival.json`, its block `halves`; `stay.json`); B/C "limited's hold (stated)" |
 | `your_mana`, `use_grid`, `spare_mana`, `activations`, `event_rate` 1125-1167 | mana/use | L measured, others carried |
 | `your_life`, `life_kept`, `their_hand`, `your_greatest_power`, `all_greatest_power` 1223-1306 | life, hand, power | B/C engine, rough |
 | `hand_land_share` (the share of lands among an opponent's held cards: reads `general_inputs.json` `stated.hand_land_share`) | draws' hit share | stated, every board |
 | `their_artifacts`..`their_lands`, `tapped_land_cost`, `singleton`, `second_copy_seen` 1269-1338 | noncreature supply, land price, deck rules | pinned data |
 Shared machinery (each the ONE place):
 - `draw_impact.cards_lost(card, board)`: the discard parts, uses by `life_impact.uses`.
+- Life on the card's own combat damage: `life_impact._routes` (the draw's `skip_wait`), `left_word` (every word of a life link), `condition_word`;
+  what the controller of an object draws: `draw_impact.theirs_alone`, `theirs_drawn`; tests `test_links_combat_life.py`, `test_links_theirs_drawn.py`.
 - An amount an instruction counts (life first): `how_many.amount_key` / `amount_on` (another creature's toughness, a mana value by where the object is, excess damage; `makes_its_own`), carried by `LifeLink.amount_key`, read by `life_impact._counted_amount` (rows LA.1, LA.2; words `amount_word`); tests `test_links_life_amounts.py`.
 - A replacement that does its own event again: `DrawLink.repeats_event`, `draw_impact._past_the_event`; a target's loss beside its draw: `LifeLink.with_a_draw`, read by `life_impact._side`; tests `test_links_that_many.py`.
 - `uses(link, mana_value, board, side=None, stays="", made=None)` impact.py:4072: expected uses
@@ -110,7 +115,7 @@ Shared machinery (each the ONE place):
   `miracle_cost` :242, `suspend_turns` :277). `reaches` is the Board field (814).
 - The options of a choice (decisions 122 and 125): `links/choices.py` (`Option`: which choice, which
   option, how many one use takes of how many printed; `option_of(tree, unit, mode=, node=)`,
-  `card_options(card)`, `spell_modes`, `loyalty_of`), carried as `option` by every link class but the
+  `card_options(card)`, `spell_modes`, `loyalty_of`; `is_given_up`: a Spawn's body or its mana, no mode), carried as `option` by every link class but the
   locks' and the waits'; how many a use takes: `core.modal_choices`. A mark: no number divides by it. A card read for
   one option: `card_reads.part_of` (`whole`, `of_part`; `impact.as_chosen`); its figures by option
   `value_readout.option_readouts`, the uses by turn beside them `Family.turns` (`UseTurn`); tests
@@ -155,6 +160,13 @@ Shared machinery (each the ONE place):
   `ambush(card, board)` :224, the population `ambush_row` :192, inputs `data/flash_ambush.json`
   (`ambush_inputs` :123).
 - Bodies made that are no token (batch A5): links `links/bodies.py` (`MadeBodyLink` :539, `card_made_body_links` :593), number `links/made_body_impact.py` (`made_bodies(card, board)` :171, `link_value` :161, `zero_word` :138, words `WORDS` :83); rows A5.1 and A5.2 of `data/quick_pass.json`; reads `arrivals_impact.stock` / `arrival_rows`.
+- HOW OFTEN AN EVENT COMES, for every family: `links/how_often.py` (`event_of` names a
+  trigger's row, `sides` its counted rate on your turn and after it, `over` its uses over a
+  stay); `links/fed.py`: what the card's own lines bring beside it (`_KINDS`: a family's
+  number counts it); `links/aimed.py`: a spell of yours aimed at a creature. A hand check: `tests/mtg-utils/test_links_readers_pins.py`.
+- HOW OFTEN A CONDITION HOLDS, for every family: `links/holds.py` names what a typed condition asks (`turn_asks`, `asked`: one key, a number, "another"); `links/gates.py` gives its counted chance by own turn (`when`; `Gate`) and hands it to a link: `on` (draws, life, mana: the line's gates, both arms of an "instead"), `by_turn` (taps, mills, takes), `lifted` / `share` / `settled` / `arm_share` (one share over the card's turns: arrivals, cost changes, removal, tokens), `on_its_attack` (a body's "can't attack unless"). Test `test_links_reads_cond.py`.
+- A LINE THAT COUNTS THE COUNTERS ITS OWN EARLIER USES PUT ("a burden counter, then a card for each"): `links/growing.py` (`of_line`, `grown`), a gate of its own kind in `links/gates.py` (`by_its_uses`); tokens ask it in `impact._body_routes`. Test `test_links_readers_code.py`.
+- WHICH WAY A COUNTED READING ERRS, said beside the figure in the readout (HIGH, LOW, STATED): `links/errs.py` (`of_link`, `of_event`, `of_gate`, `said`), the table's rows with an `asks` block (`R2E.*.j2`: keys of `how_often` and `holds`), read by `value_readout._said` alone; no figure or status moves. Test `test_links_errs.py`: a new key of either reader takes a row there.
 - How many tokens a use makes and how often a repeating maker's condition holds: `links/token_counts.py` (`number_on`, `holds`, `unread`, `cast_for`; facts `BodyLink.counts`, `asks`, `price`), read by `impact.body_worth`; test `test_links_token_counts.py`.
 - A made token's body, copy and own one-turn boost (rows TK.1 to TK.3): facts `links/token_bodies.py` (`TokenBodyLink`, `token_face`), number `links/token_body_impact.py` (`token_bodies(card, board)`; `impact.body_worth`'s `price`); tests `tests/mtg-utils/test_links_token_bodies.py`. A creature token of an unread size leaves its line open (`links/answers.py`: `NO_SIZE`).
 - Read wrongly, fourth part (`misreads-4`): counters a creature arrives with `arriving_bodies.arrives_with`, what a bearer must be `boost_impact.bearer_fits` (`BoostLink.bearer_is`), `deaths.already_left`, `deaths.lowers_itself_by_choice`, `creature_body.CHANGES_HANDS`; tests `tests/mtg-utils/test_misreads_fourth_part.py`.
@@ -193,12 +205,18 @@ Shared machinery (each the ONE place):
   `mana.UNTAPS_WORD`, `mana_impact._stays_tapped`, rows R6.1, R6.2; tests `tests/mtg-utils/test_links_road_lands_mana.py`.
 - The creature on the back face (batch BB): `links/back_face.py` (`presence(card, board)`, the registry's body: the card's two faces as one
   permanent; `turning` what turns it, `turned` the share of copies turned over, `back`), rows BB.1 to BB.7, the counted shares `data/back_faces.json`;
-  its size `creature_body.back_body`; tests `tests/mtg-utils/test_links_back_face.py`.
+  its size `creature_body.back_body`; tests `tests/mtg-utils/test_links_back_face.py`. A card counted on its OWN cell (the file's `cards`):
+  `back_face.counted`, `stands`, `back_stays` (a back that leaves again), `chapters_reached` with `impact.chapter_share`, how often it comes `impact.comings`, `faces._again_boards`, one that turns by rule `nth_event.at_your_end_steps`, rows C3E.stays and C3E.again; tests
+  `tests/mtg-utils/test_links_own_cell_backs.py`.
 - A two-faced card's lines (slice `back-lines`): `links/faces.py` (`reads(card, board)`: each face a card of its own with its board, `TurnedOver`),
   `impact.Face` on the board (`Board.face`, read by `_still_out`, `once_after`, `leave_turns`), `back_face.way`, `deaths.turning_counted`; the registry
   reads by it in `families.rows_by_face`, `read_by_face`, `learned.learned_lines` and `impact.impact` (a face at a time); tests `tests/mtg-utils/test_links_faces.py`.
 - A prepare spell on the turns its card's line prepares it (row PS.1): `faces._prepared`, `faces.Prepared`; tests
   `tests/mtg-utils/test_links_prepared_spells.py`.
+- A Room's two doors (row R2W.doors.w4): `faces._doors`, `door_first` (which half is cast, `data/back_faces.json` `door_first`), `_door_board`
+  (cast outright or opened later, one arrival `DoorOpens`, one stay `DoorStays`); tests `tests/mtg-utils/test_links_room_doors.py`.
+- Another copy of the card in the library (rows R2N.G4, R2D.G4): `reads.asks_own_name`, `EnterLink.own_name`, `DrawLink.own_name`,
+  `card_kinds.own_copies`, `no_second_copy` (`data/kinds_in_decks.json` `named`); tests `tests/mtg-utils/test_links_own_copies.py`.
 - Hard to block, slow to untap (batch B5b): facts `reads.own_evasions`, `own_untap_units`, `untaps_each_step`; readings
   `body_presence.evasion_share`, `_premium`, `_held_back` (rows B5b.1 to B5b.3); inputs `impact.evasion_input`
   (`data/evasion.json`); tests `tests/mtg-utils/test_links_evasion.py`.
@@ -210,6 +228,9 @@ Shared machinery (each the ONE place):
   `impact.cast_turns` (impact.py:3162).
 - A price of several at once, and waterbend: `links/at_once.py` (`spends`, `held`, `most`, `on_turns`), read by `impact.paced`;
   tests `tests/mtg-utils/test_links_at_once.py`.
+- A land's own ability whose cost is the land (slice shapes-lands): `links/land_uses.py` (`kind` puts the counted cell on the use kind, `uses` its turns, `cycled` a land cycled from the hand), read by `impact.use_turns`, `paid` and `draw_impact`; data `data/land_uses.json` (`given_up` by the mana asked, `given_up_with` by a second permanent given up, `beside_fetch`, `cycled`); tests `tests/mtg-utils/test_links_shapes_lands.py`.
+- A spell that pumps EVERY creature of yours: `links/trick_impact.py` (`_for_all` says which spell, `_of_all` reads the `ALL|...` rows of `data/trick_inputs.json`, once a cast; rows PA.1 to PA.7); test `test_links_pump_of_all.py`.
+- Your own creature in the fight your card starts: `links/fight_impact.py` (`fighter_lost(card, link, board)`, a loss a cast; its cells `data/own_fighter.json`; rows FI.1, FI.2), read by `families._leave_read` as the part `yours: your creature in the fight`; test `test_links_own_fighter.py`.
 - What an ability gives up of yours, once a use (slice paid-uses): `links/paid.py` (`is_payment`, `bought`, `counted`), read by `families._leave_read` as the part `yours: paid` and by `draw_impact.cards_lost`; how often a family uses a link: `Family.used` / `families.times_used`. A land, token, artifact or enchantment given up (slice given-up): `paid.split` / `paid.given`, the parts `yours: paid <kind>`; life paid: `paid.of_a_life`, read by `life_impact.life_moved(paid=)`.
 - "Can't be countered" (slice P4) `links/uncounterable_impact.py`: `kept(card, board)`,
   `link_value`, `own_figures`, words `WORDS`; data `data/countered_share.json`; dispatched from
@@ -221,6 +242,9 @@ Shared machinery (each the ONE place):
   alone), data `data/card_kinds.json`; read by `noncreature_impact._narrowed` (a fixed mana value, row B7.1),
   `mana_use._by_what_is_played` (row B7.2) and `draw_impact._types_share`; an artifact token's own count
   `noncreature_impact._TOKEN_COLUMN`; tests `tests/mtg-utils/test_links_answers_of_a_kind.py`.
+- Damage that may hit a planeswalker (a battle's is nobody's loss: `NO_LOSS`): `noncreature_impact._small_enough`, `_dealt_on`
+  (how much), `_beside_a_kill` (an alternative to the creature it kills, where it hits one thing), data `data/loyalty_in_decks.json`; tests
+  `tests/mtg-utils/test_links_damage_on_walkers.py`.
 - The last owed numbers: `ways.must_pay` (a cost every cast pays), `ways.emerge_price` (read beside the plain card, by `given_ways` only), `having.spread` / `counted_kind` (a cut by one kind), `links/arriving_bodies.py` rows AB.8 to AB.10 (`reads_the_back`), a {C} kicker's own count (`ways.paid_shares`, `data/ways_to_cast.json` `colourless_kicker`); tests `tests/mtg-utils/test_links_owed_last.py`, `test_links_owed_last_review.py`.
 - Limited's owed lines: `ways.any_number_price` / `beside_price` (read beside the plain card, as emerge), `cost_changes.CostLink.total_of` with `ways._summed` (a cut by your creatures' total power or toughness), `links/arriving_bodies.py` (a return face down, a body barred from the fight while its card stays); test `tests/mtg-utils/test_links_owed_limited.py`.
 - The ways to cast: `links/ways.py` (`as_cast(card, board)`: the board with the arrival of a card cast for less, `AsCast`;
@@ -260,8 +284,10 @@ Shared machinery (each the ONE place):
 - How many of a kind you have, for every family (slice `board-counts`): `links/how_many.py` (`key_of`, `levels`, `levels_of`, `x_paid`, `answered`; data
   `data/board_counts.json`), asked by `boosts._count_key`, `boost_impact._levels_on` and `x_counters`, `body_presence._size_levels`,
   `made_body_impact.levels`, `cost_changes._kind_count`, `ways.count_spread`; tests `tests/mtg-utils/test_links_how_many*.py`.
-- How often a thing happens in a turn (the second round, ruling G723): `links/turn_events.py`; data `data/turn_events.json`. An event the card's own lines feed ("whenever you sacrifice a Clue"): `links/fed.py` (`rate`, `of`, `on`). The Nth event of its kind: `links/nth_event.py` (`reached`, `Nth`). Your spells aimed at a creature (heroic, valiant, repartee): `links/aimed.py` (`event_of`, `a_round`; data `data/aimed_casts.json`).
-- What a whole line waits for, one gate every family asks: `links/gates.py` (`Gate`, `when`, `on`, `beside` for mana paid beside an arrival; a Class's level, data `data/class_levels.json`). When a card may be cast at all: `links/cast_when.py`. A condition no count holds as printed (the ladder's steps): `links/rare_conditions.py` (`chance`).
+- How often a thing happens in a turn (the second round, ruling G723): `links/turn_events.py`; data `data/turn_events.json`; by turn, for a trigger and a condition alike: `having.event_curves`. Casts of a kind only some sets have: `how_often.casts_by_set` (`data/casts_by_set.json`). An event the card's own lines feed ("whenever you sacrifice a Clue"): `links/fed.py` (`may_be`, `beside`, `on`). The Nth event of its kind: `links/nth_event.py` (`reached`, `Nth`). Your spells aimed at a creature (heroic, valiant, repartee): `links/aimed.py` (`event_of`, `a_round`; data `data/aimed_casts.json`).
+- Basic land types among your lands by own turn: `how_many.basic_types` (`data/board_counts.json` `basic_types`; tests `tests/mtg-utils/test_links_basic_land_types.py`). A dungeon completed: `gates.dungeon_completed`, `asked_by`
+  (`data/turn_counts.json` `dungeon`; tests `tests/mtg-utils/test_links_completed_dungeon.py`).
+- What a whole line waits for, one gate every family asks: `links/gates.py` (`Gate`, `when`, `on`, `beside` for mana paid beside an arrival; a Class's level, data `data/class_levels.json`). When a card may be cast at all: `links/cast_when.py`. A condition no count holds as printed (the ladder's steps): `links/rare_conditions.py` (`chance`). A choice a player makes as a line resolves, there too: what an opponent gives to be spared it (`their_answer`; `reads.given_instead`), a card in hand for a discard you may make (`a_card_to_discard`; `reads.bought_with_a_card`), both from `data/general_inputs.json`.
 - All five colours in an ability's cost: `links/five_colours.py` (`kind`, `used_by`; data `data/five_colours.json`). A cut of your spells by a count: `links/counted_cuts.py`.
 - A body its own text ends or holds back: `links/own_limits.py`; sizes no table holds: `links/own_sizes.py`, `links/star_sizes.py`; another creature for good: `links/new_shape.py`; what wakes a permanent: `links/waking.py`; a token that copies the card itself: `links/copy_again.py`; counters a card gathers at each death: `links/grown.py`.
 - What a token you make has of its own that is learned: `links/token_learned.py` (`kinds_at`, `amount`). One effect, one learned line: `learned._permission_said_twice`.
@@ -334,7 +360,8 @@ Shared machinery (each the ONE place):
   `QUICK` (`WORST`; `families.RANK`).
 - Who answers for an effect of a counted or learned line (G553): `links/answers.py` (`typed`, `unanswered`, `said`), the table
   `data/effect_events.json`'s `answers` block, a link's `folds` (`Family.folds`); `Ability.silent` opens the card
-  (`ability_classes._silent`, `card_class`); tests `tests/mtg-utils/test_links_silent_clauses.py`.
+  (`ability_classes._silent`, `card_class`); tests `tests/mtg-utils/test_links_silent_clauses.py`. A word beside a figure:
+  `_left_open`, `_carries`, `_HALVES`; test `tests/mtg-utils/test_links_word_answers.py`.
   What a learned kind is made of, which it answers (G568): `reads` / `hands_out` in `data/learned_lines.json`.
 - FIT, the number (ADR-0073's amendment "the fit number"; points on limited, names elsewhere):
   `links/fit.py` (`deck_fit(deck, board)`, `DeckFit`, `CardFit`, `Partners`; `usual(card)`, the
@@ -360,6 +387,7 @@ Shared machinery (each the ONE place):
   $T`. Whole suites only at
   the end (`../tests/mtg-utils/`, and from `deck-forge` `../tests/deck-forge/`); plus `uv run ruff
   check src/ ../tests/mtg-utils/`, `ruff format`, `uvx ty check src/`.
+- CI runs every test file in one of twelve parts side by side: `tests/ci_parts.py` finds the files and splits them by the seconds the slow ones take (`SLOW`); a new test file runs without a change there.
 ## 7. Commands (from `mtg-utils/`)
 - Cards: `uv run proof-kit card "<name>" "<name>"` (text and rulings; batch).
 - Rules: `uv run rules-lookup --rule <n>` (or `--grep`; in a worktree add `--rules-file` the

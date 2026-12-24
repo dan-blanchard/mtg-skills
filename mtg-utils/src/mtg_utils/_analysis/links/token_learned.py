@@ -58,7 +58,7 @@ def amount(card: dict, board: Board, index: int, kind: str) -> float:
     attack = board.combat_rate(_ATTACKS)
 
     def turns(made: int) -> float:
-        out = tbi._stay(made, board, one_turn=False)  # noqa: SLF001
+        out = tbi.token_stay(made, board, one_turn=False)
         if kind in _AT_AN_ATTACK:
             return sum(share for turn, share in out if turn > made) * attack
         return sum(share for _turn, share in out)

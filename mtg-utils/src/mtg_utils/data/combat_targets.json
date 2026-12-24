@@ -1,0 +1,47 @@
+{
+ "meta": {
+  "what": "a removal spell that may only aim at an attacking, or at an attacking or blocking, creature: the opposing creatures it removes per copy SEEN, as a share of what the spells of the same set, route and mana value (within one) with no such limit remove; controls taken off",
+  "population": "instants of limited (17Lands, Premier Draft), the user's copies and single casts: seven spells of six sets, each with every partner its set prints; weighed by copies seen",
+  "boards": {
+   "limited": "measured on instants; stated for a permanent's own ability",
+   "brawl": "carried",
+   "commander": "carried"
+  },
+  "ruling": "G728: one share for both kinds, for an attacking creature is always attacking or blocking too; the counted order of the two is the spells' and inside the errors",
+  "smaller_because": "the cast is made on .78 to .89 as many copies, and takes .81 to .98 as much when made",
+  "sources": [
+   {
+    "name": "measure-attacking/out.json",
+    "sha256": "49fb6d0a5725d5d8215e23a951f911ab767c3d4096f7d5e2034c913775505a1d"
+   },
+   {
+    "name": "measure-attacking/table.tsv",
+    "sha256": "60ae4ccdc8108c10c1344950d3fd88079bad69b12f1d2fbb1c03a2f522087cea"
+   },
+   {
+    "name": "verify-mends-a/ab_count.py",
+    "sha256": "2f5b6103e61704d68a9cb4c23a1f431c0022d1c61e276c41dd3362d2937405c7",
+    "what": "the first count, blind of the second: the same four spells within .01"
+   }
+  ]
+ },
+ "share": 0.76,
+ "low": 0.727,
+ "high": 0.786,
+ "spells": 7,
+ "copies": 260219,
+ "apart": {
+  "attacking": {
+   "share": 0.803,
+   "error": 0.03,
+   "spells": 3,
+   "copies": 81108
+  },
+  "attacking_or_blocking": {
+   "share": 0.739,
+   "error": 0.035,
+   "spells": 4,
+   "copies": 179111
+  }
+ }
+}

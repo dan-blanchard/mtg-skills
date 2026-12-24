@@ -13,6 +13,59 @@
 "written_by": "~/mtg/tuner-work/cause-graph/impact/reach-and-when-2/make_inputs.py",
 "source": {
 "counts": "97602c00f1f269ecad0259e7aec58b7f638fed01c3150a7dfa8e270334a9c6d2"
+},
+"dungeon": {
+"what": "the share of your own turns with a dungeon completed (its last room's ability, CR 309.7): `before` the turn and by its `end`; `ventures_itself`: a creature is out that ventures once as it enters and asks nothing (Veteran Dungeoneer, Displacer Beast), games with no asker out, for a card that asks and ventures itself; `average`: every deck, for a card that asks and does not venture; `in_combat`: the part of a turn's completions made by its combat, at the most (the blind count's)",
+"population": "AFR alone, 247,887 strict games, the user's own turns; own turns past 12 in 12. Not for a card that takes the initiative (no counted set has one)",
+"asker_in_play_unread": {
+"before": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.00189,
+0.026923,
+0.072295,
+0.133529,
+0.190421,
+0.251029,
+0.29681,
+0.395408
+],
+"end": [
+0.0,
+0.0,
+0.0,
+0.002689,
+0.033568,
+0.093762,
+0.162973,
+0.224959,
+0.280976,
+0.339372,
+0.378988,
+0.461735
+]
+},
+"blind count, asker in play, own turns 5, 8, 10, 12": {
+"before": [
+0.003,
+0.129,
+0.237,
+0.372
+],
+"end": [
+0.036,
+0.214,
+0.32,
+0.431
+]
+},
+"written_by": "impact/counts3-c/add_dungeon.py",
+"sources": {
+"impact/run-counts-3/turn_counts.json": "4273064300fd136ed1a724fb5af6c123bd77a91482e40983a43fcfa0ffa63476",
+"impact/rederive-counts-3/verdict.json": "6d855517f4932d19aa375a7a377971cb8a1b6d6d3961e2f197167e1a1ace3e65"
+}
 }
 },
 "saddled": 0.608,
@@ -14222,5 +14275,83 @@
 }
 }
 },
- "pumped_dies": {"either": 0.206, "own": 0.08, "what": "when that creature dies this turn, on a creature of the user's that the same instant pumps: the share of single casts, on turns the user holds exactly one creature, on which a creature of the user's is lost that turn; either player's turn, and the user's own", "casts": 135943, "sets": ["AFR", "DMU", "FDN", "LTR", "MKM", "SNC", "WOE"], "written_by": "impact/pump-dies/count.py"}
+"pumped_dies": {
+"either": 0.206,
+"own": 0.08,
+"what": "when that creature dies this turn, on a creature of the user's that the same instant pumps: the share of single casts, on turns the user holds exactly one creature, on which a creature of the user's is lost that turn; either player's turn, and the user's own",
+"casts": 135943,
+"sets": [
+"AFR",
+"DMU",
+"FDN",
+"LTR",
+"MKM",
+"SNC",
+"WOE"
+],
+"written_by": "impact/pump-dies/count.py"
+},
+"dungeon": {
+"ventures_itself": {
+"before": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.000436,
+0.01,
+0.035112,
+0.065364,
+0.111985,
+0.158122,
+0.20443,
+0.339353
+],
+"end": [
+0.0,
+0.0,
+0.0,
+0.001011,
+0.011184,
+0.040411,
+0.080814,
+0.122076,
+0.181396,
+0.237992,
+0.269426,
+0.397615
+]
+},
+"average": {
+"before": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.000235,
+0.003713,
+0.014661,
+0.032813,
+0.054665,
+0.079305,
+0.10593,
+0.170338
+],
+"end": [
+0.0,
+0.0,
+0.0,
+0.000252,
+0.0038,
+0.015196,
+0.03378,
+0.05608,
+0.081177,
+0.107786,
+0.134474,
+0.196388
+]
+},
+"in_combat": 0.6
+}
 }

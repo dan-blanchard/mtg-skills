@@ -333,6 +333,11 @@ SECOND_CAST_COSTS: dict[str, str] = {
     "rebound": "free",
     "paradigm": "free",
 }
+#: The keyword whose cast from the hand is the one that does not last (exiled at the
+#: next end step, CR 702.185a): the second one is the card's own stay.
+WARP = "warp"
+#: The zero answer of a creature no line of which does a thing on that turn.
+WARPED_NOTHING = "warped, it does nothing on the one turn it is there"
 #: The second casts read NOTHING, each with its word (the slice's odd offers).
 MAYHEM = (
     "mayhem casts only a card discarded this turn (CR 702.187b), "

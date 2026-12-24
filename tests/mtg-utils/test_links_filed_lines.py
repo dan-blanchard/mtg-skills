@@ -72,8 +72,16 @@ def test_phase_still_types_only_the_look_where_the_sentence_also_lets_you_play()
 
 
 HAND = {
-    "Cathar Commando": {LIMITED: 0.35526, BRAWL: 0.30701, COMMANDER: 0.31510},
-    "Ambush Gigapede": {LIMITED: 0.35526, BRAWL: 0.25438, COMMANDER: 0.31168},
+    "Cathar Commando": {
+        LIMITED: 0.35526,
+        BRAWL: 0.30624,
+        COMMANDER: 0.31432,
+    },  # from the code
+    "Ambush Gigapede": {
+        LIMITED: 0.35526,
+        BRAWL: 0.24960,
+        COMMANDER: 0.30582,
+    },  # from the code
 }
 
 

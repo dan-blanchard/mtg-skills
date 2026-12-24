@@ -111,14 +111,20 @@ part: ``measured``
 (Brawl and Commander), ``stated`` (a timed one-shot's floor, a split over
 groups the supply measures apart).
 
+DAMAGE TO A PLANESWALKER (CR 120.3c) reads what a removal of one reads times the share
+of the played ones whose printed loyalty is the damage or less
+(``data/loyalty_in_decks.json``: :func:`_small_enough`), STATED; damage that can hit a
+creature INSTEAD reads it as :attr:`Removed.alternative` (:func:`_beside_a_kill`); a
+sweep that hits both counts it beside the creatures. DAMAGE TO A BATTLE reads 0 on
+either side (:data:`NO_LOSS`).
+
 NOT READ (a link counted 0, with its word, :attr:`NoncreatureRemoved.left`):
-damage to a planeswalker or a battle (loyalty and defense are not recorded); a
-link of no type; a narrowing the supply cannot read (a mana value, a land
-type, a same-name rider); a rider on one object; the kinds of an ``Or`` arm
-whose own narrowing the leave links drop (``DeathLink.arms_dropped``: Boseiju,
-Who Endures's "nonbasic land"). A land removed is an event here; its WORTH in
-mana is a later decision (the design's A.2); every kind's worth is stated
-later and counted apart (the owner's decision).
+damage of an X its player pays or of a count nobody counts; a link of no type; a
+narrowing the supply cannot read (a mana value, a land type, a same-name rider); a
+rider on one object; the kinds of an ``Or`` arm whose own narrowing the leave links
+drop (``DeathLink.arms_dropped``: Boseiju, Who Endures's "nonbasic land"). A land
+removed is an event here; its WORTH in mana is a later decision (the design's A.2);
+every kind's worth is stated later and counted apart (the owner's decision).
 
 Nothing reads this number yet but the proof kit's coverage row.
 """
@@ -134,7 +140,9 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import card_kinds as ck
+from mtg_utils._analysis.links import fed, gates, how_many
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.body_presence import split_levels
 from mtg_utils._analysis.links.deaths import (
     card_leave_links,
     kept_by_you,
@@ -148,20 +156,19 @@ from mtg_utils._analysis.links.impact import (
     _levelled,
     _paid_beside,
     _readings,
-    _spell_face,
     _turn_known,
     arms_held,
     as_chosen,
     as_it_ends,
     best_by_ability,
     bodies,
+    cast_as,
     cast_value,
     outcomes_weighed,
     own_stay,
     per_use,
     side_share,
     spell_class,
-    stays_as,
     timed,
     uses_by_turn,
     wait_routes,
@@ -178,6 +185,18 @@ if TYPE_CHECKING:
 
 
 @functools.cache
+def printed_loyalty() -> Mapping[str, Any]:
+    """``data/loyalty_in_decks.json``: of the planeswalkers people play, the share whose
+    printed loyalty is N or less, on limited and in the played pool Brawl reads
+    (Commander: carried). Its ``defense`` block (battles) is read by nothing."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/loyalty_in_decks.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@functools.cache
 def supply() -> Mapping[str, Any]:
     """The noncreature supply (``data/noncreature_supply.json``, written by
     ``~/mtg/tuner-work/cause-graph/impact/noncreature-supply/
@@ -191,6 +210,9 @@ def supply() -> Mapping[str, Any]:
     path = files("mtg_utils").joinpath("data/noncreature_supply.json")
     return json.loads(path.read_text(encoding="utf-8"))
 
+
+#: The routes of damage to a planeswalker and to a battle (``deaths.DAMAGE_ROUTES``).
+_TO_A_WALKER, _TO_A_BATTLE = "loyalty", "defense"
 
 #: The kinds counted, in order.
 KINDS: tuple[str, ...] = ("artifact", "enchantment", "planeswalker", "battle", "land")
@@ -257,9 +279,11 @@ class NoncreatureRemoved:
 
 #: Words (a link counted 0, or a part's reading).
 NO_TYPE = "unsized: a permanent the link names no type for"
-LOYALTY = (
-    "unsized: damage to a planeswalker or battle (loyalty and defense are not recorded)"
-)
+LOYALTY = "unsized: damage of a size nobody knows to a planeswalker"
+#: Damage to a battle: the last defense counter gone, its controller exiles it and may
+#: cast it transformed for nothing (CR 310.12b), a gain of theirs at a Siege of theirs
+#: and of yours at your own. A ZERO ANSWER (``ability_classes.ZERO_ANSWERS``).
+NO_LOSS = "0: damage to a battle takes nothing from its controller (CR 310.12b)"
 UNREAD = "unsized: a narrowing the supply cannot read"
 RIDER = "unsized: a rider on one object"
 ARM_DROPPED = (
@@ -297,6 +321,10 @@ HELD_SPLIT = "stated: a held share split over kinds the held reading measures ap
 HELD_CREATURES = (
     "stated: the artifact or enchantment creatures past the held union: the"
     " single-turn creature share scaled to the part the held union leaves"
+)
+BY_DAMAGE = (
+    "stated: the share of the played planeswalkers whose printed loyalty is the damage"
+    " or less"
 )
 LAND_WORTH = "land: its worth in mana is a later decision (the design's A.2)"
 
@@ -395,7 +423,7 @@ _COMPARE: dict[str, Callable[[int, int], bool]] = {
 }
 
 
-def _narrow_share(got: Admitted, kind: str, *, creature: bool) -> float:
+def _narrow_share(got: Admitted, kind: str, asker: str, *, creature: bool) -> float:
     """The share of a deck's played cards of ``kind`` (a creature too, or not) whose
     mana value ``got`` asks for (row B7.1; ``card_kinds``); a kind no nonland card
     has (a land) 0. That is right for "N or greater" only: a land's mana value is 0
@@ -405,15 +433,20 @@ def _narrow_share(got: Admitted, kind: str, *, creature: bool) -> float:
     def of(types: frozenset[str]) -> bool:
         return word in types and (ck.CREATURE in types) is creature
 
-    every = ck.played(lambda types, _mv: of(types))
-    if not every:
+    if not ck.played(lambda types, _mv: of(types)):
         return 0.0
-    asked = ck.played(
-        lambda types, mv: (
-            of(types) and all(_COMPARE[op](mv, n) for op, n in got.mana_value)
+
+    def share(at: str) -> float:
+        asked = ck.played(
+            lambda types, mv: (
+                of(types) and all(_COMPARE[op](mv, n) for op, n in got.mana_value)
+            ),
+            at,
         )
-    )
-    return asked / every
+        every = ck.played(lambda types, _mv: of(types), at)
+        return asked / every if every else 0.0
+
+    return ck.settled(share, asker)
 
 
 def _narrowed(take: _Take, got: Admitted, link: DeathLink, board: Board) -> _Take:
@@ -442,7 +475,7 @@ def _narrowed(take: _Take, got: Admitted, link: DeathLink, board: Board) -> _Tak
     kinds, creatures = (
         Kinds(
             **{
-                kind: value * _narrow_share(got, kind, creature=creature)
+                kind: value * _narrow_share(got, kind, link.card, creature=creature)
                 for kind, value in part._asdict().items()
                 if value
             }
@@ -468,7 +501,10 @@ def admitted(link: DeathLink) -> Admitted | str:
     measured on): its kinds are left out (:attr:`Admitted.dropped`), the other
     arms' kept where the link names the dropped arm's core types; an arm of no
     core type, or one of every type, leaves the whole link unread; a creature
-    arm is no kind of this number's and changes nothing here."""
+    arm is no kind of this number's and changes nothing here. Damage to a battle is
+    :data:`NO_LOSS`."""
+    if link.route == _TO_A_BATTLE:
+        return NO_LOSS
     if link.rider:
         return RIDER
     kinds: list[str] = []
@@ -552,29 +588,72 @@ def reads_link(link: DeathLink, side: Side) -> bool:
 def counted_links(card: dict, side: Side) -> list[DeathLink]:
     """The card's links this number counts on ``side`` and the removal number
     does not (``DeathLink.creature`` false), the removal number's held arms
-    held here too (``impact.arms_held``), in the built order; damage to a
-    planeswalker or a battle and the links the supply cannot read are left
-    (:func:`left_words`)."""
+    held here too (``impact.arms_held``), in the built order; damage of no known size
+    to a planeswalker, damage to a battle and the links the supply cannot read are left
+    (:func:`link_word`)."""
     built = [
         link
         for link in card_leave_links(card, side_share(side))
         if not link.creature and reads_link(link, side)
     ]
     held = arms_held(built, leave_arms_read(card))
-    return [
-        link
-        for link in held
-        if link.route not in _UNSIZED_ROUTES and isinstance(admitted(link), Admitted)
-    ]
+    return [link for link in held if not link_word(link)]
 
 
-#: The routes the supply cannot size: a planeswalker's loyalty, a battle's defense.
-_UNSIZED_ROUTES: frozenset[str] = frozenset({"loyalty", "defense"})
+def _of_a_size(link: DeathLink) -> bool:
+    """Whether damage has a size the number can read: a fixed one, a bite's power, a
+    count; not an X its player pays, nor "that much" of what nobody counts (read as ONE
+    elsewhere, which would remove no planeswalker: a 0 nobody measured)."""
+    counted = link.amount_at is not None and link.amount_at[0] != how_many.SOME
+    return link.amount is not None or link.bite or counted
+
+
+def _dealt_on(
+    card: dict, link: DeathLink, board: Board, turn: float
+) -> tuple[tuple[int, float], ...]:
+    """How much damage one use deals on your own turn ``turn``, as (damage, share): the
+    fixed amount; for a bite your greatest power, for its player picks the creature (a
+    turn with none unread, HIGH; a pump before it unread, LOW); a count at that turn
+    (``how_many.one_use``), ONE where no file answers it."""
+    if link.amount is not None:
+        return ((link.amount * link.mode_times, 1.0),)
+    on = max(1, round(turn))
+    if link.bite:
+        return split_levels(board.on_turn(board.your_greatest_power, on))
+    size = how_many.one_use(link.amount_at or ("", 1), link, card, board, on)
+    return split_levels(1.0 if size is None else size)
+
+
+def _small_enough(
+    card: dict,
+    link: DeathLink,
+    board: Board,
+    by_turn: tuple[tuple[float, float], ...],
+) -> float:
+    """The share of the played planeswalkers one use of ``link`` removes, over the turns
+    its uses fall on: a printed loyalty of the damage or less (CR 120.3c). As printed,
+    not as it stands when it is hit: HIGH for one whose first ability went up, LOW for
+    one that went down or was attacked."""
+    rows = printed_loyalty()["limited" if ck.stands(board) else "played"][link.route]
+    most = max(map(int, rows))
+
+    def share(damage: int) -> float:
+        return float(rows[str(min(damage, most))]) if damage > 0 else 0.0
+
+    used = sum(u for _turn, u in by_turn)
+    if not used:
+        return 0.0
+    taken = sum(
+        u * part * share(damage)
+        for turn, u in by_turn
+        for damage, part in _dealt_on(card, link, board, turn)
+    )
+    return taken / used
 
 
 def link_word(link: DeathLink) -> str:
     """Why this number counts ``link`` 0 by its own facts, or ``""``."""
-    if link.route in _UNSIZED_ROUTES:
+    if link.route == _TO_A_WALKER and not _of_a_size(link):
         return LOYALTY
     got = admitted(link)
     return got if isinstance(got, str) else ""
@@ -884,12 +963,10 @@ def _uses(
     over your turns, the reading, and whether its turn is known
     (``impact._turn_known``), as ``impact._card_link_impact`` reads them."""
     card = whole(card)  # a part's link reads the whole card's facts (``as_chosen``)
+    link = fed.on(link, card, board)
     board = as_it_ends(card, link, own_stay(card, board))
     made = bodies(card, board) if link.watched_made else None
-    value, stays = cast_value(card, link), stays_as(card)
-    face = _spell_face(card, link)
-    if face is not None:
-        value, stays = face, "adventure"
+    value, stays = cast_as(card, link)
     stays = spell_class(link, board, stays)
     out = []
     for read, at, turn in _readings(card, link, board, value):
@@ -910,16 +987,16 @@ def card_use_turns(
     use then takes)`` per seen copy, on the link's own first reading (:func:`_uses`),
     before the count-once ceiling and the caps. The third is ``impact.per_use`` on that
     turn's board: for a use that takes one creature, the chance that one it can take is
-    there then, with the measured kill level and the condition value in it; a timed use
-    reads the same chance on every turn (its player holds it for a target:
+    there then, with the measured kill level and its condition's chance in it; a timed
+    use reads the same chance on every turn (its player holds it for a target:
     ``Board.timed_takes``). ``None`` where the turn a use falls on is not known
     (``impact._turn_known``) and for a link that takes no creature."""
-    link = as_chosen(card, link)
+    link = gates.settled(as_chosen(card, link), card, board)
     _count, by_turn, read, known = _uses(card, link, board, side)[0]
     if not read.creature or not known:
         return tuple((turn, used, None) for turn, used in by_turn)
     board = own_stay(card, board)
-    stays = spell_class(read, board, stays_as(card))
+    stays = spell_class(read, board, cast_as(card, read)[1])
     mine = _its_own_victim(card, read, side)
     return tuple(
         (turn, used, per_use(read, board, side, stays, turn, itself=mine))
@@ -1122,6 +1199,7 @@ def _reading(
     if not isinstance(got, Admitted):
         return _Take(Kinds(), Kinds(), "", frozenset())
     best: _Take | None = None
+    value = cast_value(card, link)
     for count, by_turn, read, known in _uses(card, link, board, side):
         players = _players(read, side, board)
         boards = _boards(read, side, board)
@@ -1172,6 +1250,15 @@ def _reading(
             take = take._replace(
                 status=_worse(take.status, "stated"),
                 words=take.words | {TIMED_FLOOR},
+                kstatus="",
+                cstatus="",
+            )
+        if read.route == _TO_A_WALKER:
+            small = _small_enough(card, read, board, by_turn or ((value, count),))
+            take = take._replace(
+                kinds=take.kinds.times(small),
+                status=_worse(take.status, "stated"),
+                words=take.words | {BY_DAMAGE},
                 kstatus="",
                 cstatus="",
             )
@@ -1229,7 +1316,9 @@ def link_removed(card: dict, link: DeathLink, board: Board, side: Side) -> _Take
     number reads repeating (a repeat reading exists: Goblin Tinkerer's "{R},
     {T}: Destroy target artifact") is a REPEATABLE ability: its once reading
     is never held for a target (G195), it keeps the single-turn reading at
-    its cast turn, so the held share cannot switch the ceiling over."""
+    its cast turn, so the held share cannot switch the ceiling over. What the line
+    waits for is read at the chance its creature part reads (``gates.settled``)."""
+    link = gates.settled(link, card, board)
     kinds, creatures = Kinds(), Kinds()
     status, words = "", frozenset[str]()
     kstatus = cstatus = ""
@@ -1340,6 +1429,25 @@ def _worth(value: _Both) -> float:
     return value.total
 
 
+def _beside_a_kill(link: DeathLink, links: Iterable[DeathLink]) -> bool:
+    """Whether ``link`` is the planeswalker half of damage that can hit a creature
+    instead (one instruction, a link a kind): an alternative to that creature,
+    as a "destroy target creature or planeswalker" is. Two fixed amounts that differ are
+    two instructions; a counted size or a bite's may stand on one half alone. Damage to
+    "each creature and each planeswalker" hits both: no alternative."""
+    return (
+        link.route == _TO_A_WALKER
+        and link.reach != "all"
+        and any(
+            other.creature
+            and other.route == "damage"
+            and (other.ability, other.option) == (link.ability, link.option)
+            and (None in (other.amount, link.amount) or other.amount == link.amount)
+            for other in links
+        )
+    )
+
+
 def _side(
     card: dict,
     board: Board,
@@ -1348,17 +1456,21 @@ def _side(
 ) -> tuple[Removed, list[tuple[str, str]]]:
     left: list[tuple[str, str]] = []
     mine: list[tuple[_Take, DeathLink]] = []
-    for link in card_leave_links(card, side_share(side)):
+    alternative: list[tuple[_Take, DeathLink]] = []
+    built = card_leave_links(card, side_share(side))
+    for link in built:
         if link.creature or not reads_link(link, side):
             continue
         word = link_word(link)
         if word:
             left.append((word, link.verb))
-    for link in counted_links(card, side):
+    for one in counted_links(card, side):
+        link = gates.settled(one, card, board)
         if accepts is None or accepts(link):
-            mine.append((link_removed(card, link, board, side), link))
-    alternative: list[tuple[_Take, DeathLink]] = []
-    for link in counted_links_of_the_removal_number(card, side):
+            into = alternative if _beside_a_kill(link, built) else mine
+            into.append((link_removed(card, link, board, side), link))
+    for one in counted_links_of_the_removal_number(card, side):
+        link = gates.settled(one, card, board)
         if accepts is not None and not accepts(link):
             continue
         got = link_removed(card, link, board, side)
@@ -1390,9 +1502,7 @@ def counted_links_of_the_removal_number(card: dict, side: Side) -> list[DeathLin
     return [
         link
         for link in removal_counted_links(card, share=side_share(side))
-        if reads_link(link, side)
-        and link.route not in _UNSIZED_ROUTES
-        and isinstance(admitted(link), Admitted)
+        if reads_link(link, side) and isinstance(admitted(link), Admitted)
     ]
 
 

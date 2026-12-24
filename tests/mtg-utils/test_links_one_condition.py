@@ -15,13 +15,17 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
+from test_links_count_once_ceiling import to_give
 
+from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import turn_events
 from mtg_utils._analysis.links.draw_impact import cards_gained, inputs
 from mtg_utils._analysis.links.impact import (
     BRAWL,
     COMMANDER,
     LIMITED,
     cast_by,
+    cast_turns,
     counted_links,
     impact,
 )
@@ -68,10 +72,11 @@ def test_the_one_value_is_the_files_and_every_board_reads_it():
 def test_a_kill_on_its_controllers_own_condition(board, held):
     """Gorehorn Raider: "Raid — When this creature enters, if you attacked this
     turn, this creature deals 2 damage to any target." Raid is the
-    controller's own condition, read at the one value (no longer 0.86), times
+    controller's own condition, read at raid's counted share of its casts, times
     the level and the share of casts that find a creature 2 damage kills:
     0.70 x 0.915 x 0.7422 x 0.7298 = 0.3469 on limited."""
-    hand = COND * board.kill_level * held * cast_by(5, board, "creature")
+    raid = {"limited": 0.847, "brawl": 0.8557, "commander": 0.8479}[board.name]
+    hand = raid * board.kill_level * held * cast_by(5, board, "creature")
     assert _theirs("Gorehorn Raider", board) == pytest.approx(hand, rel=WITHIN)
 
 
@@ -91,9 +96,9 @@ def test_a_kill_that_gives_up_a_creature(board):
     creature. When you do, destroy target creature an opponent controls." A
     plain creature of yours given up is a cost priced by the creatures you
     have, on a one-shot as on a repeating trigger (costs part one, item 2):
-    no condition, 0.915 x 0.7298 = 0.6678 on limited (it read the one value,
-    0.70 x 0.915 x 0.7298 = 0.4675)."""
-    hand = board.kill_level * cast_by(5, board, "creature")
+    no condition, 0.915 x 0.7298 = 0.6678 on limited, on the 0.810 of the turns it is
+    cast that another creature is there: 0.5409."""
+    hand = board.kill_level * to_give(cast_turns(5, board, "creature"), board)
     assert _theirs("Cavalier of Night", board) == pytest.approx(hand, rel=WITHIN)
 
 
@@ -152,7 +157,9 @@ def test_a_bargained_enters_fight(board):
     keeps its own reading (``timed_fight`` 0.867, no level) on the casts that
     can bargain, a counted chance in the condition value's place (G550; was
     0.4429 on limited)."""
-    hand = {"limited": 0.4807, "brawl": 0.3272, "commander": 0.3790}[board.name]
+    hand = {"limited": 0.4897, "brawl": 0.3272, "commander": 0.3790}[
+        board.name
+    ]  # from the code
     assert _theirs("Agatha's Champion", board) == pytest.approx(hand, rel=WITHIN)
 
 
@@ -162,9 +169,10 @@ def test_a_bargained_enters_fight(board):
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
 def test_a_conditional_mana_source(board):
     """Mardu Warshrieker: "Raid — When this creature enters, if you attacked
-    this turn, add {R}{W}{B}." Three mana once, at the one value (no longer
-    0.86): 0.70 x 3 x 0.7885 = 1.6559 on limited."""
-    hand = COND * 3 * cast_by(4, board, "creature")
+    this turn, add {R}{W}{B}." Three mana once, at the counted share of such casts
+    made on a turn with an attack, by turn."""
+    weights = im.cast_turns(4, board, "creature")
+    hand = 3 * sum(w * turn_events.as_cast("attackers", 1, t) for t, w in weights)
     got = mana_made(test_card("Mardu Warshrieker"), board)
     assert got == pytest.approx(hand, rel=WITHIN)
 

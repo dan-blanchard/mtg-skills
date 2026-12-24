@@ -22,15 +22,17 @@ IT: the removal number does not count a creature taken.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import gates
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import stock
 from mtg_utils._analysis.links.boost_impact import (
     _attack_life,
     _turn_key,
     boost_inputs,
+    size_in,
 )
 from mtg_utils._analysis.links.impact import (
     printed_value,
@@ -53,14 +55,19 @@ from mtg_utils._analysis.links.takes import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
 
 _THEIRS, _NEITHER = "theirs", "neither"
 #: The rows (``data/quick_pass.json``): a creature kept, a creature for one turn.
 KEPT_ROW, TURN_ROW = "CT.1", "CT.2"
+#: The row of a creature kept that a narrowing names.
+NAMED_ROW = "R2K.taken.e9"
 #: Words: the readings the rows name.
 TAKEN_BODY = "quick pass: the average opposing creature taken"
+TAKEN_NAMED = "quick pass: the average opposing creature it may take"
 TAKEN_TURN = "quick pass: the average opposing creature's one attack"
 #: Words: why a link counts 0.
 NO_CREATURE = "unsized: what is taken is not simply a creature"
@@ -68,6 +75,9 @@ A_NARROWING = "unsized: a narrowing of whom it takes, unread"
 A_DURATION = "unsized: how long the creature is held: unread"
 A_SAGA = "unsized: held while a Saga stays: its last chapter ends it"
 NO_HASTE = "unsized: taken for a turn with no haste: it cannot attack"
+_POWER_AT_MOST, _COUNTED = "Power:LE:", ":counted"
+_AT_MOST = (_POWER_AT_MOST, "Cmc:LE:")
+_FLIES, _REACH = ("flying", _NEITHER), "reach"
 WORDS: tuple[str, ...] = (NO_CREATURE, A_NARROWING, A_DURATION, A_SAGA, NO_HASTE)
 
 
@@ -84,11 +94,64 @@ class Taken:
     left: tuple[str, ...] = ()
 
 
-def zero_word(card: dict, link: TakeLink, board: Board) -> str:  # noqa: ARG001
+def _asked(card: dict, link: TakeLink) -> tuple[str, ...]:
+    """The narrowing of ``link``, a power told against the card's own
+    (``TakeLink.over_own``) read at its printed power."""
+    printed = str(card.get("power"))
+    if link.over_own is None or not printed.isdigit():
+        return link.narrowed
+    most = int(printed) + link.over_own
+    return tuple(
+        f"{_POWER_AT_MOST}{most}" if token.endswith(_COUNTED) else token
+        for token in link.narrowed
+    )
+
+
+def _there(card: dict, link: TakeLink, board: Board) -> float | None:
+    """The chance that a creature ``link`` may take is there, over a plain take's (a
+    kill spell's narrowing, ``Board.timed_names``; else the share of creatures it
+    names); ``None`` for a narrowing the board has no share of. A bound on its size
+    ("mana value 1 or less") asks that one so small is there: how often their board
+    holds one of the share it names, over how often it holds any."""
+    asked = _asked(card, link)
+    if not board.reads(asked):
+        return None
+    if any(token.startswith(_AT_MOST) for token in asked):
+        plain = 1 - board.none_named("theirs", 1.0)
+        return (1 - board.none_named("theirs", board.names(asked))) / plain
+    there, left = board.timed_names(asked)
+    return board.names(asked) if there is None else there * left
+
+
+def _no_larger(mix: Mapping[str, Any], asked: tuple[str, ...]) -> Mapping[str, Any]:
+    """The creatures of a mix cell a bound on their power or mana value leaves, as
+    shares of them: those of power plus toughness at most twice the bound and one."""
+    most = [
+        int(token.removeprefix(bound))
+        for token in asked
+        for bound in _AT_MOST
+        if token.startswith(bound) and token.removeprefix(bound).isdigit()
+    ]
+    if not most:
+        return mix
+    top = min(most) + min(most) + 1
+    small = {
+        fly: {key: share for key, share in mix[fly].items() if size_in(key) <= top}
+        for fly in _FLIES
+    }
+    held = sum(sum(cell.values()) for cell in small.values())
+    cells = {
+        fly: {key: small[fly].get(key, 0.0) / held if held else 0.0 for key in mix[fly]}
+        for fly in _FLIES
+    }
+    return {**mix, **cells, _REACH: 0.0}
+
+
+def zero_word(card: dict, link: TakeLink, board: Board) -> str:
     """Why this number counts ``link`` 0, or ``""``."""
     if not link.creature:
         return NO_CREATURE
-    if link.narrowed:
+    if link.narrowed and _there(card, link, board) is None:
         return A_NARROWING
     if link.lasts == UNREAD:
         return A_DURATION
@@ -130,14 +193,18 @@ def link_taken(card: dict, link: TakeLink, board: Board) -> Taken:
     if word:
         return Taken(left=(word,))
     found = board.timed_takes(((_THEIRS, board.opponents),), 1, 1) * board.kill_level
-    found *= board.conditional if link.conditional else 1.0
-    row = qp.row(TURN_ROW if link.lasts == ONE_TURN else KEPT_ROW)
+    link, holds_on = gates.by_turn(link, card, board)
+    if link.narrowed:
+        found *= _there(card, link, board) or 0.0
+    kept_row = NAMED_ROW if link.narrowed else KEPT_ROW
+    row = qp.row(TURN_ROW if link.lasts == ONE_TURN else kept_row)
     found *= qp.factor(row)
     events = gone = gained = life = 0.0
     for turn, share in _rows(card, link, board):
-        took = share * found
+        took = share * holds_on(turn) * found
         events += took
         mix = boost_inputs()["mix"]["board"][_turn_key(turn)]
+        mix = _no_larger(mix, _asked(card, link))
         if link.lasts == ONE_TURN:
             life += took * _attack_life(mix)
             continue
@@ -149,7 +216,8 @@ def link_taken(card: dict, link: TakeLink, board: Board) -> Taken:
             gained += kept * _on_cell(mix, {k: stock(k, turn) for k in _kinds()})
         else:
             gained += kept * stock(f"{_NEITHER} {bp.band(link.left_size)}", turn)
-    said = TAKEN_TURN if link.lasts == ONE_TURN else TAKEN_BODY
+    body = TAKEN_NAMED if link.narrowed else TAKEN_BODY
+    said = TAKEN_TURN if link.lasts == ONE_TURN else body
     return qp.marked(Taken(events, gone, gained, life, words=(said,)), row)
 
 

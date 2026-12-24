@@ -12,8 +12,11 @@
    "count_casts.py": "7aab13906f596daa4ba3ac526da12b74fe4e84cf6750639ac916f2bb272e9c3d",
    "casts.json": "863b06d20114c760d1733c432e5a496290c7f37ccda9ef2d912d1b3bd827ac1a",
    "returned.py": "2765e4b8018e042325022c36a8ed89febe54306d14f0c62cf0035c7d805b681d",
-   "returned.json": "1c1c29f6ee960f02c5edd2da5dd62a284bb5fdb0ca9c454b5c9904ec1573e0ca"
-  }
+   "returned.json": "1c1c29f6ee960f02c5edd2da5dd62a284bb5fdb0ca9c454b5c9904ec1573e0ca",
+   "detonation.py": "40d5b29d9ebac4c209c38ddff01f3a30253804335546e49a3095ec95c2364cb3",
+   "detonation.json": "691a33f20f8793287f3182f0702a6287c5c833b0a47e52d854b5556567705d74"
+  },
+  "asked": "a cut that asks for something GIVEN UP this turn, by the condition's key (links/holds.py): own turns; a Clue cracked for {2} beside the cast (CR 111.10f) shows as a saving of the cut less 2; counted twice, apart: a blind judge's .38 of 27,893 own-turn casts (honest-sample/s3), and detonation.py"
  },
  "keyword": {
   "Plot": {
@@ -244,5 +247,17 @@
   "mana_value": 2.030657,
   "creatures": 30662,
   "what": "the mean mana value of the unblocked attacker a cheaper sneak cast returned to its owner's hand (one seen in hand at the turn's end)"
+ },
+ "asked": {
+  "row:gave_artifact": {
+   "share": 0.396962,
+   "cheaper": 10269,
+   "full": 15600,
+   "casts": 27898,
+   "of_every_cast": 0.368091,
+   "cards": [
+    "Suspicious Detonation (MKM)"
+   ]
+  }
  }
 }

@@ -55,8 +55,8 @@ from mtg_utils._analysis.links import (
     own_sizes,
     star_sizes,
 )
-from mtg_utils._analysis.links.boosts import buried_kind
 from mtg_utils._analysis.links.deaths import DeathLink, leave_links, needs_its_attack
+from mtg_utils._analysis.links.holds import buried_kind
 from mtg_utils._analysis.links.mana import _counts
 from mtg_utils._analysis.links.supplies import entering_counters
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -115,7 +115,14 @@ X_PAID = "x"
 #: by :data:`_BASIC`): not one creature type's, an opponent's, or a greatest power
 #: (which the body itself may be).
 _SIZE_COUNTS = frozenset(
-    {"lands", "creatures", "creatures:others", "devotion", "colours"}
+    {
+        "lands",
+        "creatures",
+        "creatures:others",
+        "devotion",
+        "colours",
+        how_many.BASIC_TYPES,
+    }
 )
 _BASIC = "basic:"
 #: What ``how_many`` counts of a body's size on every turn it is out.
@@ -168,6 +175,8 @@ class SizeCount:
     #: The body is itself one of what it counts ("the number of artifacts you control"
     #: on an artifact creature; a nonland permanent always is).
     itself: bool = False
+    #: The card that asks: a count read of the sets that play it is read with its name.
+    asker: str = ""
 
 
 @dataclass(frozen=True)
@@ -278,6 +287,9 @@ class CreatureBody:
     cant_block_when: bool = False
     #: The best of the bodies its controller chooses among as it enters.
     chosen: bool = False
+    #: Its own text returns it to its owner's hand at each end step
+    #: (:func:`_goes_home`): there on its controller's turns alone.
+    goes_home: bool = False
 
     @property
     def size(self) -> int | None:
@@ -425,12 +437,18 @@ def body_of(card: dict, tree: ConceptTree | None) -> CreatureBody:
     toughness = body.toughness or 0
     if toughness < 0 or (counters and not 0 < counters < toughness):
         return replace(body, unread=SIZE)
+    home = [link.unit_index for link in leave_links(tree) if returns_itself(link)]
     body = replace(
         body,
         counters=counters,
         cant_block=_blocks_never(tree),
         cant_block_when=any(h.conditional for h in _held_back(tree)),
-        read_units=(*body.read_units, *(_counter_units(tree) if counters else ())),
+        goes_home=bool(home),
+        read_units=(
+            *body.read_units,
+            *(_counter_units(tree) if counters else ()),
+            *home,
+        ),
     )
     drawbacks = own_drawbacks(tree)
     if size.shrinks and drawbacks == (SHRINKS_ITSELF,):
@@ -681,6 +699,8 @@ def _counts_itself(key: str, tree: ConceptTree) -> bool:
 
     def is_a(kind: str) -> bool:
         how, _, name = kind.partition(":")
+        if kind == having.CREATURE:
+            return tree.is_type(kind)
         # a token's face holds its other types among its subtypes (``token_face``)
         return name.lower() in subtypes or (how == "Type" and tree.is_type(name))
 
@@ -778,6 +798,7 @@ def _own_size(card: dict, tree: ConceptTree) -> _Size:
             x_symbols,
             tuple(card.get("color_identity") or ()),
             itself,
+            str(card.get("name") or "") if key == how_many.BASIC_TYPES else "",
         )
     return _Size(
         fixed["power"],
@@ -935,6 +956,17 @@ def _forced_on_itself(tree: ConceptTree, link: DeathLink) -> bool:
             return False
     cast_ways = {normalised_keyword_name(alt.kind) for alt in tree.card_alt_costs}
     return normalised_keyword_name(link.verb) not in cast_ways
+
+
+def returns_itself(link: DeathLink) -> bool:
+    """Whether ``link`` is a card's own "at the beginning of your (or the) end step,
+    return this creature to its owner's hand", with no "unless" and no choice."""
+    return (
+        (link.whose, link.route, link.to) == ("self", "move", "hand")
+        and (link.delivery, link.step) == ("triggered:phase", "End")
+        and link.certain
+        and not (link.conditional or link.avoidable)
+    )
 
 
 def _entering_put(link: DeathLink) -> bool:

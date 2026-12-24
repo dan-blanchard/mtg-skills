@@ -9,7 +9,7 @@ from mtg_utils import testkit
 from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
-from mtg_utils._analysis.links import draws, how_many, opened
+from mtg_utils._analysis.links import draws, holds, how_many, opened
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED
 
 
@@ -62,13 +62,12 @@ def test_a_doubling_reads_one_more_counter_a_use(board):
 
 
 def test_counters_at_an_event_no_file_counts():
-    """Another Squirrel or Food enters: the stated rate of any other event a turn; .49
-    counters a seen copy on limited, under one a cast."""
+    """Another Squirrel or Food enters: .169 and .026 of them while it is out, as
+    counted by kind; .185 counters a seen copy on limited."""
     name = "Honored Dreyleader"
     (link,) = (lk for lk in _links(name) if lk.watch_subtype)
     read = _part(link, name)
-    assert 0.4 < read.events < 0.6
-    assert "R1.3" in _rows(read)
+    assert 0.166 < read.events < 0.204
 
 
 def test_each_cast_after_the_first_reads_the_counted_second_spell():
@@ -86,14 +85,13 @@ def test_each_cast_after_the_first_reads_the_counted_second_spell():
 
 
 def test_an_event_the_link_marks_as_in_no_file_is_read():
-    """A link whose row is ``none`` reads the stated event rate (R1.3); it raised a
-    ``KeyError``."""
+    """A link whose row is ``none`` reads the ladder's least step, .1 of 1.475 later
+    turns; it raised a ``KeyError``."""
     name = "Arcbound Tracker"
     links = bo.card_boost_links(testkit.test_card("Arcbound Tracker"))
     (link,) = (lk for lk in links if lk.delivery == "triggered:cast_spell")
     read = _part(replace(link, event_row=bo.NO_ROW), name)
-    assert 0.5 < read.events < 0.9  # from the code
-    assert "R1.3" in _rows(read)
+    assert 0.126 < read.events < 0.154
 
 
 def test_what_crosses_no_band_does_so_under_any_condition():
@@ -201,8 +199,8 @@ def test_thought_shuckers_draw_asks_its_threshold_beside_its_boost():
 @pytest.mark.parametrize(
     ("name", "kind", "low", "high"),
     [
-        ("Perilous Snare", bo.MAX_SPEED, 0.35, 0.9),
-        ("Hall of Oracles", bo.CAST_THIS_TURN, 1.2, 1.8),
+        ("Perilous Snare", holds.MAX_SPEED, 0.35, 0.9),
+        ("Hall of Oracles", holds.CAST_THIS_TURN, 1.2, 1.8),
     ],
 )
 def test_max_speed_and_a_cast_this_turn_are_counted(name, kind, low, high):

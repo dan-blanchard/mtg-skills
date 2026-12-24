@@ -123,9 +123,10 @@ def test_item_1_the_refill_pays_on_the_rate_of_its_event():
             1.58,
         ),  # repinned: hold's level (slice H)
         # down, out of Commander's removal row: an oil counter on each noncreature
-        # spell (the broad cast rate: 0.2558 the arrival round, 0.812 a turn out),
-        # three a use: 0.1918 uses; its kill rides on the draw's discard (main 0.520).
-        ("Serum-Core Chimera", "cards", 0.02, 0.06),
+        # spell (own_cast_rates: about .45 a turn out), three a use, read as a DELAY
+        # (G85) of seven turns: next to nothing. LOW: three such spells come in one stay
+        # of eight, .10 cards by hand; its kill rides on the draw's discard.
+        ("Serum-Core Chimera", "cards", 0.004, 0.011),
     ],
 )
 def test_item_1_movers_read_on_commander(name, read, low, high):
@@ -376,7 +377,7 @@ def test_item_3_a_creature_of_yours_exiled_is_a_creature_given_up():
     assert link.sacrifices == 1
     assert "an exile from a graveyard or hand" not in link.unpriced
     assert mana_made(test_card("Food Chain"), COMMANDER) == pytest.approx(
-        0.7176,
+        2.0712,  # shapes-7: a counted amount comes at every use
         abs=5e-4,  # repinned: hold's level (slice H)
     )
 

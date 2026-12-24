@@ -35,11 +35,13 @@ def _tenth(value: float) -> tuple[float, float]:
     ("name", "part", "by_hand"),
     [
         # as it dies: the share of copies gone on each turn, .463 of those seen
-        ("Pretending Poxbearers", "count", 0.463),
-        ("Pretending Poxbearers", "body", 3.25),
-        ("Harried Spearguard", "count", 0.482),
+        # x the counted ratio of a creature with a trigger on its own death: 1.145 at one
+        # mana, 1.197 at two, 1.120 at three, 1.135 at four
+        ("Pretending Poxbearers", "count", 0.554),
+        ("Pretending Poxbearers", "body", 3.89),
+        ("Harried Spearguard", "count", 0.552),
         # a Rat that can't block loses what a defender does (G710)
-        ("Harried Spearguard", "body", 2.95),
+        ("Harried Spearguard", "body", 3.38),
         # .4927 attacks x .608 of them saddled; 2.937 points x .608
         ("Bridled Bighorn", "count", 0.2996),
         ("Bridled Bighorn", "body", 1.79),
@@ -48,9 +50,9 @@ def _tenth(value: float) -> tuple[float, float]:
         ("Tumbleweed Rising", "body", 8.46),
         ("Kin-Tree Invocation", "body", 8.46),
         # .400 deaths x a body of the creature cards already there and itself
-        ("Seed Guardian", "body", 3.54),
+        ("Seed Guardian", "body", 4.02),
         # .440 deaths x a small flier's 8.3
-        ("Unwilling Vessel", "body", 3.65),
+        ("Unwilling Vessel", "body", 4.09),
         # 1.93 end steps x .28 that a creature died x 6.2 a token, later ones worth less
         # (wave1-mends; one end step at .7 x 7.2 before)
         ("Death-Priest of Myrkul", "body", 3.35),
@@ -62,8 +64,9 @@ def _tenth(value: float) -> tuple[float, float]:
         ("Ka-Zar of the Savage Land", "own", 2.06),
         # one amass a noncreature spell: .99 x .95 uses, the first a 1/1
         ("Bothersome Noisemaker", "made", 5.44),
-        # the others' .583 points and its own .350 deaths x .95: a 2/2 Army each
-        ("Warbeast of Gorgoroth", "made", 2.88),
+        # counted: .777 others gone, .78 of them dead, x .7 with power four x .95, and its
+        # own death, a 2/2 Army each (worked)
+        ("Warbeast of Gorgoroth", "made", 5.0),
         # the attack's counter comes first: a 4/4, .514 x 7.05 / 4.8
         ("Raging Ravine", "made", 0.765),
     ],

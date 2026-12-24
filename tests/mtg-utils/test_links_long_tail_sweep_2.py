@@ -32,7 +32,8 @@ def _classed(name: str) -> list[ac.Ability]:
         ("Brokers Veteran", "PutCounter/shield", 0.3, 0.7),
         ("Heartless Act", "RemoveCounter/theirs", 0.6, 0.95),
         ("Pugnacious Hammerskull", "PutCounter/stun", 0.4, 0.8),
-        ("Kaito, Cunning Infiltrator", "PutCounter/loyalty", 0.5, 1.0),
+        # each creature of yours that hits a player: 1.10 on its later turns out
+        ("Kaito, Cunning Infiltrator", "PutCounter/loyalty", 1.0, 1.2),
         ("Host of the Hereafter", "MoveCounters", 0.3, 0.9),
         # the turns it can tap: not the one it arrives on (CR 302.6)
         ("Omen Hawker", "narrow-mana", 2.2, 2.9),
@@ -56,10 +57,15 @@ def test_a_line_no_number_holds_is_learned(
     assert ac.card_class(heard) == "covered"
 
 
-def test_a_pump_before_its_own_spells_fight_is_a_zero_answer() -> None:
-    (pump,) = [a for a in _classed("Savage Punch") if a.sub.startswith(ac.ZERO)]
-    assert pump.sub == f"{ac.ZERO}: {tr.FIGHTS}"
-    assert pump.number == 0
+def test_a_pump_before_its_own_spells_fight_reads_its_attack() -> None:
+    """A pump that raises power has the figure of its attack (row W1.bite: Savage
+    Punch's, with a creature of power 4); one of toughness alone deals nobody more (CR
+    510.1a) and keeps its zero."""
+    numbers = [a.number for a in _classed("Savage Punch") if not a.sub.startswith("Z")]
+    assert [0.085 < n < 0.097 for n in numbers].count(True) == 1
+    assert not [a for a in _classed("Savage Punch") if a.sub.startswith(ac.ZERO)]
+    toughness = tr.tricks(testkit.test_card("Chelonian Tackle"), LIMITED)
+    assert (toughness.damage, toughness.words) == (0, (tr.FIGHTS,))
 
 
 def test_an_equip_whose_static_is_learned_is_carried_by_it() -> None:

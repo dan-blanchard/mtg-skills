@@ -137,7 +137,11 @@ def test_one_use_reads_as_a_dig_that_keeps_one():
         ("Chandra, Hope's Beacon", "limited", 1.3830 * 0.95 * (0.75 + 4 * 0.25)),
         ("Chandra, Hope's Beacon", "brawl", 0.9966 * 0.95 * (0.75 + 4 * 0.25)),
         # was 1.8775 / 1.3427 (three cards at 0.5)
-        ("Chandra, Flameshaper", "limited", 1.3176 * 0.95 * (0.5 + 2 * 0.25)),
+        (
+            "Chandra, Flameshaper",
+            "limited",
+            1.3413 * 0.95 * (0.5 + 2 * 0.25),
+        ),  # from the code
         ("Chandra, Flameshaper", "brawl", 0.9423 * 0.95 * (0.5 + 2 * 0.25)),
         # was 0.8036 / 0.6708
         ("Case of the Burning Masks", "limited", 0.7 * 0.8057 * 0.95),

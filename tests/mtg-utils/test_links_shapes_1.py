@@ -30,11 +30,20 @@ def figure(name: str, family: str, part: str) -> float:
     ("name", "family", "part", "low", "high"),
     [
         # ITS OWN DEATH: a two-drop is cast .87 and leaves in .47 of the games
-        # (stay.json); its trigger kills .39 of what it may
-        ("Front Porch Sentries", "removal", "theirs", 0.16, 0.20),
-        ("Raffine's Silencer", "removal", "theirs", 0.34, 0.42),
+        # (stay.json), 1.2 times that with a death trigger (own_death_leaves.json); its
+        # trigger kills .39 of what it may
+        ("Front Porch Sentries", "removal", "theirs", 0.195, 0.237),
+        # -X/-X, X its power, a 1/1: .84 casts x .59 that leave, a creature of toughness 1
+        # there .4 of the time (LOW: the connive's counter comes before)
+        ("Raffine's Silencer", "removal", "theirs", 0.18, 0.22),
         # A TOKEN'S OWN DEATH: .81 Imps, about .37 of them die in time, 2 damage
-        ("Judith, Carnage Connoisseur", "life", "theirs", 0.53, 0.66),
+        (
+            "Judith, Carnage Connoisseur",
+            "life",
+            "theirs",
+            0.261,
+            0.324,
+        ),  # casts counted (G731; worked: Archmage of Runes)
         # .76 Devils made, .43 of them die: beside the spell's own damage of .725
         ("Make Mischief", "life", "aimed", 0.96, 1.16),
         # a spell's own cost: a land where no artifact (.25) or enchantment is there

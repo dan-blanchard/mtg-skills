@@ -63,12 +63,24 @@ from typing import Any, NamedTuple, cast
 
 from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import cost_impact as ci
-from mtg_utils._analysis.links import fed, having, how_many
+from mtg_utils._analysis.links import fed, gates, having, holds, how_many, how_often
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.choices import own_choice
 from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
-from mtg_utils._analysis.links.impact import Board, _figure, mana_use_input
-from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink, card_land_costs
+from mtg_utils._analysis.links.counter_impact import share_of_its_casts
+from mtg_utils._analysis.links.impact import (
+    Board,
+    _figure,
+    arrival_profiles,
+    mana_use_input,
+)
+from mtg_utils._analysis.links.mana import (
+    TAPPED_ENTRY,
+    ManaLink,
+    card_land_costs,
+    card_mana_links,
+)
 from mtg_utils._card_ir.crosswalk.reads import SPEND_ABILITY, SPEND_SPELL
 
 #: The quick pass's status (the owner's decisions 74 and 75): ranked worst of all.
@@ -122,10 +134,21 @@ ARRIVAL = "unmeasured: an untapped land's mana on the turn it arrives"
 #: the hazard; the expected held count read between the two whole rows of the
 #: table).
 HELD = "stated: mana tokens held as one stock"
-#: A creature token sacrificed for mana (an Eldrazi Spawn or Scion): the run counts
-#: a Treasure or Gold token as extra mana, never such a body (the owner's decision
-#: 13: no borrowed share).
-CREATURE_TOKEN = "unsized: a creature token sacrificed for mana: not in the table"
+#: A part of a sized link: a creature token sacrificed for mana (an Eldrazi Spawn or
+#: Scion). The run counts a Treasure or Gold token as extra mana, never such a body: the
+#: quick pass reads it as the Treasure it could be (row :data:`GIVEN_UP_ROW`, HIGH:
+#: colourless, and it is a body until then). The token's body is the other option of the
+#: same choice (``choices.is_given_up``): the two figures are never added.
+CREATURE_TOKEN = (
+    "quick pass W1.spawn: a creature token held for its mana, as a Treasure"
+)
+GIVEN_UP_ROW = "W1.spawn"
+#: The mana a card gives an opponent alone, read as your own of the same words
+#: (:func:`used_by_them`).
+FOR_THEM = "quick pass W1.theirs: the mana an opponent gets, as yours by the same words"
+THEIRS_ROW = "W1.theirs"
+#: phase's instruction for a promised gift.
+_GIFT = "GiftDelivery"
 #: A token that puts a land onto the battlefield (a Lander, CR 111.10u): a land
 #: put, not mana; row B7.3 reads it (:func:`_as_a_land_put`), and this is its word
 #: where that reads nothing.
@@ -250,7 +273,8 @@ ONE_TURN = "a land put for one turn: not in the table"
 class ManaUsed(NamedTuple):
     """The mana number in mana that had a use, by part, NEVER summed (the owner's
     decisions 3 and 11): ``yours`` the extra mana the card makes you that had a use;
-    ``theirs`` a symmetric source's for the opponents (slice M4's: 0 here);
+    ``theirs`` the opponents': their half of a symmetric source, and what the card gives
+    them alone (:func:`for_them`);
     ``tapped_entry`` a land's tapped entry, negative, already in this unit
     (``mana_impact.tapped_entries_price``); ``made`` today's count of mana made
     (``mana_made`` less the tapped entry), in its own unit, INFO; ``status`` the
@@ -308,6 +332,8 @@ def link_word(link: ManaLink) -> str:
         return COMBAT
     if link.lasts == "opponent_turn":
         return OPPONENT_TURN
+    if link.gives_x and no_net(link):
+        return NO_NET
     if link.x or link.open_count or (link.amount is None and not link.counted):
         return X_AMOUNT
     if link.kind == "token":
@@ -316,8 +342,10 @@ def link_word(link: ManaLink) -> str:
         # X tokens keep the words above
         if mi.is_lander(link):
             return LANDER
-        if link.creature and link.spends_itself:
-            return CREATURE_TOKEN
+        if given_up(link) and no_net(link):
+            # an ability that asks as much for the token as the token gives is used for
+            # the body (Propagator Drone's {3}{G} for one Spawn)
+            return ABOVE_ITS_PRICE
         if link.lands_lost:
             return TOKEN_LANDS
         if _beside_another(link) and not link.beside_answer:
@@ -363,6 +391,17 @@ def net_word(link: ManaLink) -> str:
     return NO_NET
 
 
+def given_up(link: ManaLink) -> bool:
+    """Whether ``link`` is a creature token sacrificed for mana, as
+    :data:`CREATURE_TOKEN` reads it."""
+    return link.kind == "token" and link.creature and link.spends_itself
+
+
+def _body_status(link: ManaLink) -> set[str]:
+    """The quick pass's status where the row of such a token reads it."""
+    return {str(qp.row(GIVEN_UP_ROW)["status"])} if given_up(link) else set()
+
+
 def shared(link: ManaLink) -> bool:
     """Whether what a token link's use asks buys another outcome too: an outcome
     it excludes (``branch``) or another instruction of the same ability
@@ -376,6 +415,10 @@ def no_net(link: ManaLink) -> bool:
     as a {T} ability (the land taps for one of its own). A mana token the same, but
     for one made beside another outcome (:data:`BESIDE_ANOTHER`) and one a spell
     makes (the spell's cost is its cast's, not the token's)."""
+    if link.gives_x:
+        # X paid for X mana, now or later; {X}{X} for half of it: a use its player has
+        # no gain from, whatever the X (LOW: idle mana kept as Treasures)
+        return True
     if link.kind not in ("mana", "token") or link.amount is None:
         return False
     if link.x or link.counted or (link.kind == "token" and shared(link)):
@@ -467,6 +510,8 @@ def spend(link: ManaLink) -> Spend:
 #: The mark of a kind read off what a deck plays (``card_kinds``), not off the
 #: cast-rate file.
 _PLAYED = "played:"
+#: Between it and the card that asks, whose sets the share is read in.
+_ASKED_BY = "@"
 
 
 def played_kinds(link: ManaLink) -> tuple[str, ...]:
@@ -485,7 +530,7 @@ def played_kinds(link: ManaLink) -> tuple[str, ...]:
         if row:
             out.append(row)
         elif ck.spell_share(name) is not None:
-            out.append(_PLAYED + name)
+            out.append(f"{_PLAYED}{name}{_ASKED_BY}{link.card}")
     return tuple(dict.fromkeys(out))
 
 
@@ -556,7 +601,8 @@ def kind_share(kinds: Sequence[str], turn: int) -> float:
 
     def share(one: str) -> float:
         if one.startswith(_PLAYED):
-            return ck.spell_share(one.removeprefix(_PLAYED)) or 0.0
+            name, _, asker = one.removeprefix(_PLAYED).partition(_ASKED_BY)
+            return ck.settled(lambda at: ck.spell_share(name, at) or 0.0, asker)
         return ci.own_casts(one, turn) / every
 
     return min(1.0, max(share(one) for one in kinds))
@@ -888,12 +934,15 @@ def _on_their_turn(board: Board) -> Callable[[int, float], float]:
 
 
 def _mean_chance(link: ManaLink, card: dict, board: Board) -> float | None:
-    """The counted chance that you have the other creature a land play waits for
-    ("another Elf": Thranduil's Company), over the turns ``card`` is out; ``None``
-    where it asks for none or no file answers."""
+    """The counted chance that what a land play waits for is there over the turns
+    ``card`` is out, another creature of a kind ("another Elf": Thranduil's Company) or
+    a Class's level (``gates.share``: Druid Class); ``None`` where it asks for none or
+    no file answers."""
     if link.asks is None:
         return None
     kind, least, _others = link.asks
+    if kind == holds.LEVEL:
+        return gates.share(link, card, board)
     out = [
         (weight, having.chance(kind, least, board, turn, out=True, itself=False))
         for turn, weight in mi.turn_weights(
@@ -964,7 +1013,11 @@ def _by_word(
             return got, "" if got else word
     if word in (PLAY_CONDITION, PLAY_NO_CELL):
         if link.delivery.startswith("triggered"):
-            comes = board.event_rate
+            comes = how_often.a_turn(
+                link.rate_event,
+                board,
+                arrival_profiles(mi.printed_value(card), board, mi.stays_as(card)),
+            )
         there = _mean_chance(link, card, board)
         comes *= 1.0 if there is None else there / qp.factor(row)
         link = replace(
@@ -1043,6 +1096,8 @@ def _land_cost_word(link: ManaLink, card: dict) -> str:
         and link.amount == link.net == mi.LAND_DROP + back
     ):
         return RETURNED_LAND
+    if link.kind == "land" and link.lands_lost and link.lands_lost == link.amount:
+        return SWAP  # "sacrifice it. When you do, search your library for a basic ..."
     return LAND_TAKEN
 
 
@@ -1098,6 +1153,7 @@ def link_used(
             | _asked_status(link)
             | _counted_status(link)
             | _lead_status(link)
+            | _body_status(link)
         ):
             note(status)
     if got and spend(link).kinds:
@@ -1110,11 +1166,59 @@ def link_used(
         return got, IF_A_LAND
     if got and is_ritual(link):
         return got, POOLED
+    if got and given_up(link):
+        return got, CREATURE_TOKEN
     if got and isinstance(shares, _Shares) and shares.stock:
         return got, HELD
     if got and _arrives_untapped(link):
         return got, ARRIVAL
     return got, ""
+
+
+def for_them(link: ManaLink) -> bool:
+    """Whether a link's mana is an opponent's alone (row :data:`THEIRS_ROW`), by what
+    the card does without a choice of yours: a token or a land its text gives an
+    opponent, or the controller of what the spell removes or counters (``either``,
+    nobody chosen: Buy Your Silence); the ability an Aura leaves on the permanent it
+    answers (Minimus Containment, Imprisoned in the Moon). Not one: a promised gift (the
+    ways to cast's), a mode that names either player (you aim it), what your own
+    activation gives beside its use, an ability handed out elsewhere (Kitesail
+    Larcenist's "for each player")."""
+    if link.verb == _GIFT or link.whose not in ("theirs", "either") or link.chosen:
+        return False
+    if link.rated_by == "enchanted":
+        return True
+    if link.whose == "either" and own_choice(link.option) is not None:
+        return False
+    made = link.kind == "token" or (link.kind == "land" and link.whose == "theirs")
+    return made and not link.delivery.startswith(("granted", "activated", "loyalty"))
+
+
+def _turned(link: ManaLink) -> ManaLink:
+    """``link`` with its side turned: the same words had they named you. A permanent an
+    Aura makes a Treasure is one, there from the Aura's cast (CR 111.10a)."""
+    link = replace(link, whose="yours", opponent_pays=False)
+    if link.kind == "mana" and link.spends_itself:
+        return replace(link, kind="token", delivery="spell", rated_by="")
+    return link
+
+
+def used_by_them(
+    link: ManaLink, card: dict, board: Board, note: Callable[[str], None] | None = None
+) -> float:
+    """The mana an opponent gets by ``link`` (:func:`for_them`) that has a use, read as
+    your own of the same words (row :data:`THEIRS_ROW`), and by a counterspell only as
+    often as it stops a spell. A part of its own, never netted against yours."""
+    got = abs(link_used(_turned(link), card, board)[0])
+    got *= share_of_its_casts(card, link.ability, board)
+    if got and note is not None:
+        note(qp.QUICK)
+    return got * qp.factor(qp.row(THEIRS_ROW))
+
+
+def their_links(card: dict) -> list[ManaLink]:
+    """``card``'s links whose mana is an opponent's alone (:func:`for_them`)."""
+    return [link for link in card_mana_links(card) if for_them(link)]
 
 
 def mana_with_a_use(
@@ -1139,7 +1243,8 @@ def mana_with_a_use(
         links = []
     read: list[ManaLink] = []
     unsized: list[ManaLink] = []
-    quick = theirs = 0.0
+    quick = 0.0
+    theirs = sum(used_by_them(link, card, board) for link in their_links(card))
     for link in links:
         word = link_word(link)
         alone = word or _beside_another(link)
@@ -1204,6 +1309,7 @@ def mana_with_a_use(
             statuses |= one.statuses
         for link in read:
             statuses |= _asked_status(link) | _counted_status(link) | _lead_status(link)
+            statuses |= _body_status(link)
         if any(one.beyond for one in tables):
             left.append((FOURTH, ""))
         if any(one.beyond for one in rituals):
@@ -1212,6 +1318,8 @@ def mana_with_a_use(
             left.append((POOLED, ""))
         if any(one.stock for one in tables):
             left.append((HELD, ""))
+        if any(given_up(link) for link in read):
+            left.append((CREATURE_TOKEN, ""))
         if any(_arrives_untapped(link) for link in read):
             left.append((ARRIVAL, ""))
         left += [(word, "") for word in _spend_words(read)]

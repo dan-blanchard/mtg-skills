@@ -69,10 +69,7 @@ def _ability(name: str, face: str, unit: int) -> cv.Ability:
             "Mishra's Command",
             "2",
             "theirs",
-            (
-                "unsized: damage to a planeswalker or battle (loyalty and defense "
-                "are not recorded)"
-            ),
+            "unsized: damage of a size nobody knows to a planeswalker",
         ),
         # tokens_only: a copy token's end-step sacrifice (the token count's)
         (
@@ -180,28 +177,45 @@ def test_the_transform_line_is_on_the_no_value_list():
 
 def test_a_blink_returning_the_card_untransformed_is_not_the_transform_line():
     """Estrid's Invocation exiles itself and returns as itself (``back`` blink, not
-    ``transformed``): a blink, now counted by the count of blinks (class A), never
-    the transform line."""
+    ``transformed``): never the transform line. That trigger is part of the copy it
+    enters as, whose line is open (shapes-4: a copy of an enchantment, unread)."""
     got = _ability("Estrid's Invocation", "Estrid's Invocation", 0)
-    assert got.cls == cv.A
+    assert got.cls == cv.D
     assert not got.sub.startswith("N")
 
 
-def test_a_chapter_with_a_payoff_before_it_turns_stays_open():
-    """The Great Work's chapter III grants a casting permission and then turns: the
-    unit types more than the move, so its link keeps its word (Z), never N7."""
-    got = _ability("Urabrask // The Great Work", "The Great Work", 2)
-    assert got.cls == cv.Z
-    assert got.reasons == (f"leave: {ac.TURNS_TO_ITS_OTHER_FACE}",)
+@pytest.mark.parametrize(
+    ("name", "face"),
+    [
+        ("Urabrask // The Great Work", "The Great Work"),
+        ("Sheoldred // The True Scriptures", "The True Scriptures"),
+    ],
+)
+def test_a_chapter_behind_a_counted_turning_is_read(name, face):
+    """Chapter III of both does something and then turns the card back, so it is more
+    than the move (never N7); how often the front turns over is counted on each card
+    since the slice counts3-e (before, every line behind it was opened)."""
+    got = _ability(name, face, 2)
+    assert got.cls == cv.A
+    assert got.input == "quick pass"
 
 
-def test_a_no_value_link_beside_another_is_no_reason():
-    """The True Scriptures' chapter III also returns creatures (an enters link no
-    number counts): the unit stays Z on that link alone; the turn is no reason."""
-    got = _ability("Sheoldred // The True Scriptures", "The True Scriptures", 2)
+@pytest.mark.parametrize(
+    ("name", "unit"),
+    [
+        # sacrifices itself, then returns the creature card exiled with it
+        ("Sothera, the Supervoid", 1),
+        # cumulative upkeep: its own end unless a growing life payment is made
+        ("Glacial Chasm", 2),
+    ],
+)
+def test_a_no_value_link_beside_another_is_no_reason(name, unit):
+    """The card's own end has no worth of its own (N1): where the line does something
+    else too, the reasons it stays open are that other link's alone."""
+    got = _ability(name, name, unit)
     assert got.cls == cv.Z
     assert got.reasons
-    assert not [r for r in got.reasons if ac.TURNS_TO_ITS_OTHER_FACE in r]
+    assert not [r for r in got.reasons if ac.ITS_OWN_END in r]
 
 
 # ── L3: the card's own end (N1) ──────────────────────────────────────────────────

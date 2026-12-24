@@ -161,6 +161,11 @@ _READ_WITHOUT_A_LINK = frozenset(
         "LP.1",
         "LP.2",
         "LR.1",
+        # slice `shapes-4`: a warped cast's one turn, an Aura put back, a trick's
+        # lifelink: each on uses its link already holds
+        "SC.warp.h5",
+        "BA.back.h5",
+        "TR.life.h5",
         # slice `boost-narrowings`: their own calls read the narrowing, the choice or
         # the price, and no condition value
         "B8.2",
@@ -249,6 +254,9 @@ _READ_WITHOUT_A_LINK = frozenset(
         "BB.5",
         "BB.6",
         "BB.7",
+        # and one counted on its own card
+        "C3E.stays",
+        "C3E.again",
         # a prepared spell (``faces``): the spell's own links on their own turns
         "PS.1",
         # what a permanent becomes (``animated``): the body presence reads no link
@@ -323,12 +331,36 @@ _READ_WITHOUT_A_LINK = frozenset(
         "EX.1",
         # a counted size, a fact of the leave link: read by id (``families._leave_value``)
         "R3.2",
+        # a size of 1, a fact of the leave link too: read by id (the same)
+        "R3.3",
         # a Role that grows its creature: found by its word (``boost_impact``)
         "R8.3",
         # an attached line's kind of bearer: read by id (``boost_impact``)
         "FM.2",
         # "the chosen type": read by id (``boost_impact.CHOSEN_ROW``)
         "CN.1",
+        # a pump before its spell's bite (its condition counted or admitted:
+        # ``trick_impact._given``), the attacker a removal frees, a creature token's
+        # mana and the mana an opponent gets (the mana family's own reading, its
+        # condition with it): read by id
+        *("W1.bite", "W1.freed", "W1.spawn", "W1.theirs"),
+        # your own creature in the fight a spell starts: read by the spell's speed and what
+        # it gives, by id (``fight_impact``)
+        *("FI.1", "FI.2"),
+        # a spell that pumps every creature of yours: read by what it gives and to whom,
+        # by id (``trick_impact._of_all``)
+        *(f"PA.{i}" for i in range(1, 8)),
+        # a power lowered beside a card drawn: read by its facts, by id
+        # (``trick_impact._lowered``)
+        "W3.lowered",
+        # a keyword on a creature its spell also keeps from combat damage: read by its
+        # facts, by id (``trick_impact.keeps_it_whole``)
+        "W3.unharmed",
+        # a boost bought by one payment: read past its price's word, by id
+        # (``ability_boost_impact._with_the_rest``)
+        "W3.beside",
+        "W3.own_tap",  # one untapped creature of yours: ``tap_impact.is_own_price``
+        "W3.given",
     },
 )
 

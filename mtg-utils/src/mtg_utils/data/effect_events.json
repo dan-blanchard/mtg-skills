@@ -211,10 +211,18 @@
     "Bounce": {"by": ["leave:Bounce", "leave:BounceAll", "draw:Bounce"], "said": "a permanent returned to a hand"},
     "Bounce/spell": {"by": ["effect_events"], "said": "a spell returned to a hand"},
     "BounceAll": {"by": ["leave:Bounce", "leave:BounceAll", "draw:Bounce"], "said": "a permanent returned to a hand"},
+    "CastCopyOfCard": {
+     "by": [
+      "draw:CastCopyOfCard",
+      "effect_events"
+     ],
+     "said": "a copy of a card cast"
+    },
     "CastFromZone": {"by": ["draw:CastFromZone", "draw:GrantCastingPermission", "draw:HideawayConceal", "draw:ExileCastPermission", "draw:ChangeZone", "draw:Discover", "effect_events"], "said": "a card cast from another zone"},
     "ChangeSpeed": {"by": ["effect_events"], "said": "your speed raised"},
     "ChangeZone/": {"by": ["leave", "draw", "graveyard", "enters"], "said": "a card moved"},
     "ChangeZone/Battlefield": {"by": ["enters", "mana:SearchLibrary", "mana:ChangeZone", "mana:ChangeZoneAll", "mana:Dig", "mana:RevealUntil", "leave:ChangeZone", "leave:ChangeZoneAll", "made body", "draw:SearchLibrary"], "said": "a card put onto the battlefield"},
+    "ChangeZone/Battlefield/others": {"by": ["enters", "mana:ChangeZone", "mana:ChangeZoneAll", "made body"], "said": "other cards put onto the battlefield beside the card's own return"},
     "ChangeZone/Exile": {"by": ["leave:ChangeZone", "leave:ChangeZoneAll", "graveyard", "draw", "countering", "effect_events:CastFromZone"], "said": "a card exiled"},
     "ChangeZone/Graveyard": {"by": ["leave", "mill", "graveyard", "draw", "effect_events:SearchLibrary/graveyard"], "said": "a card put into a graveyard"},
     "ChangeZone/Hand": {"by": ["draw:ChangeZone", "draw:ChangeZoneAll", "draw:SearchLibrary", "draw:Dig", "draw:RevealTop", "draw:RevealUntil", "draw:SeparateIntoPiles", "leave:ChangeZone", "leave:ChangeZoneAll", "leave:Bounce"], "said": "a card put into a hand"},

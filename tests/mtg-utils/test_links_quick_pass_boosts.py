@@ -59,26 +59,35 @@ POINTS = {
 }
 #: (card, its row) -> per board the hand's (kills, kept, damage) per seen copy
 EVENTS = {
-    # Q2.6, the group mode of three alone (R1|3-4), x 1/3, a pump-all's attackers:
-    # excludes the whole reading, x 3
+    # Q2.6, the group mode of three alone, x 1/3: excludes the whole reading, x 3. Moved
+    # from one creature's row to the count of a pump of all (G751): .2073, .2303, 1.6718
     ("Fatehold Charm", tr.MODAL_ROW): (
-        (0.029280, 0.060672, 0.117420),
-        (0.022953, 0.047560, 0.092044),
-        (0.029364, 0.060846, 0.117756),
+        (0.0691, 0.0768, 0.5573),
+        (0.0542, 0.0602, 0.4368),
+        (0.0604, 0.0672, 0.4874),
     ),
     # Q2.7, a pump-all x max(1, your creatures x attack rate): excludes no floor on
     # limited and Brawl (x 0.882, x 0.806) and the floor on Commander (1.147 -> 1)
-    ("Charge", tr.GROUP_ROW): (
+    # (Phalanx Tactics, "each other creature you control", in Charge's place)
+    ("Phalanx Tactics", tr.GROUP_ROW): (
         (0.093017, 0.201409, 0.662425),
-        (0.077247, 0.167262, 0.550117),
-        (0.099296, 0.215005, 0.707140),
+        (0.072915, 0.157882, 0.519267),
+        (0.095299, 0.206351, 0.678679),
+    ),
+    # PA.1, every creature of yours +1/+1: the count of a pump of all (G751), on no
+    # board times what it reaches: excludes Commander's 1.147
+    ("Charge", tr.ALL_SMALL_ROW): (
+        (0.2073, 0.0432, 1.6718),
+        (0.1722, 0.0359, 1.3884),
+        (0.1930, 0.0402, 1.5565),
     ),
     # Q2.6, two pump-all modes of two, each its own unit at 1/2, added: excludes one
-    # mode counted once an ability, x 0.5
+    # mode counted once an ability, x 0.5. +2/+0 now by the count of a pump of all
+    # (.2073, -.1273, 1.6718), +0/+2 as before (.0930, .2014, .6624)
     ("Fortify", tr.MODAL_ROW): (
-        (0.093017, 0.201409, 0.662425),
-        (0.072553, 0.157100, 0.516694),
-        (0.095299, 0.206351, 0.678679),
+        (0.1502, 0.0371, 1.1671),
+        (0.1171, 0.0289, 0.9103),
+        (0.1403, 0.0463, 1.0863),
     ),
     # Q2.8, the pump alone beside a Role token (R1)
     ("Monstrous Rage", tr.BESIDE_ROW): (
@@ -316,7 +325,7 @@ def test_a_progress_toward_a_count_on_its_own_card_is_out():
         assert got.value == 0.0
         assert got.word == ab.CONDITIONAL
     near = ab.ability_boosts(testkit.test_card("Akoum Hellhound"), BOARDS["limited"])
-    assert _between(near.yours, 0.794586)  # own-turns
+    assert _between(near.yours, 0.96)  # .98 by hand (test_links_own_turns)
     assert ab.EVENT_RULE in _rows_of(near.parts)
 
 

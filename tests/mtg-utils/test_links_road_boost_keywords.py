@@ -94,9 +94,10 @@ def test_the_creatures_that_attack_with_yours_are_yours():
 
 
 def test_a_choice_among_keywords_reads_the_best_alone():
-    # menace or lifelink on a crime, one use a turn: one keyword's half round, not two
+    # menace or lifelink on a crime (.3 of 1.475 later turns): one keyword's half round,
+    # not two, .11 by hand and .10 for the creatures without it
     got = ability_boosts(test_card("Rattleback Apothecary"), LIMITED)
-    assert 0.1 < got.yours < 0.2  # from the code
+    assert 0.085 < got.yours < 0.12
 
 
 def test_a_single_attacking_creature_of_your_attack_trigger_is_yours():

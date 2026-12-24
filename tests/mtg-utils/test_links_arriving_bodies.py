@@ -366,7 +366,8 @@ def test_persistent_marshstalkers_priced_return_in_events():
 # Reawakened (the creature and its two counters) and 4.13 for Infernal Vessel's
 # return as a 4/3
 @pytest.mark.parametrize(
-    ("name", "points"), [("Evil Reawakened", 8.13), ("Infernal Vessel", 4.43)]
+    ("name", "points"),
+    [("Evil Reawakened", 8.13), ("Infernal Vessel", 4.45)],  # from the code
 )
 def test_the_grown_body_is_pinned(name, points):
     card = testkit.test_card(name)

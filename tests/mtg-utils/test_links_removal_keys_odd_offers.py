@@ -88,16 +88,18 @@ def test_a_granted_activated_ability_on_its_holder_is_its_controllers_own():
         # (0.5101 / 0.5643 / 0.6240 (before the hold's level; repinned after slice H)) times the timed kill level 0.915; the
         # holder's own damage no longer adds as much again. Was 0.9334 /
         # 1.0327 / 1.1419.
-        ("Predatory Urge", LIMITED, 0.5101 * 0.915),
+        # its host's {T}: .641 uses a copy seen, at the average creature's power, 2.22, a
+        # creature of that toughness or less there on .746 of turns 5 to 11
+        ("Predatory Urge", LIMITED, 0.641 * 0.746),
         (
             "Predatory Urge",
             BRAWL,
-            0.367716,
+            0.313012,  # shapes-7: a counted amount comes at every use
         ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
         (
             "Predatory Urge",
             COMMANDER,
-            0.4418,
+            0.7582,  # shapes-7: a counted amount comes at every use
         ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
     ids=_id,

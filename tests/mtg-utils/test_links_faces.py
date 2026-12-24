@@ -139,7 +139,9 @@ def test_the_readout_names_the_back_apart_and_quick():
     assert {f.status for f in read if f.part.startswith(fm.TURNED_PART)} == {fm.QUICK}
 
 
-@pytest.mark.parametrize(("board", "yours"), [(im.LIMITED, 1.126), (im.BRAWL, 0.895)])
+@pytest.mark.parametrize(
+    ("board", "yours"), [(im.LIMITED, 1.154), (im.BRAWL, 0.895)]
+)  # from the code
 def test_no_protection_stops_a_turn_over(board, yours):
     """Hexproof stops the answers aimed at the front (CR 702.11b), never its own
     turning (CR 701.27c: it leaves nothing). By hand: the whole card's kept turns

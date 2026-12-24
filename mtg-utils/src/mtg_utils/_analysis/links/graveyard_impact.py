@@ -49,6 +49,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple, cast
 
+from mtg_utils._analysis.links import gates
 from mtg_utils._analysis.links.graveyard_moves import (
     GraveyardLink,
     card_graveyard_links,
@@ -247,9 +248,11 @@ def link_moved(link: GraveyardLink, card: dict, board: Board, since: int = 0) ->
     is out, so together they take at most what reaches the graveyard there
     (:func:`_held`); a one-shot's uses on different turns are different games,
     so none depletes another. ``since``: a Saga chapter's rounds after an
-    earlier chapter emptied the graveyard."""
+    earlier chapter emptied the graveyard. A condition a file counts is read turn by
+    turn (``gates.by_turn``), any other by ``life_impact.chance``."""
     if link.event == "never_reaches":
         return _replacement(link, card, board)
+    link, holds_on = gates.by_turn(link, card, board)
     read = cast("GraveyardLink", reading(_as_life(link), card, board))
     profile = uses(_as_life(read), printed_value(card), board, stays_as(card))
     total = Cards()
@@ -257,11 +260,13 @@ def link_moved(link: GraveyardLink, card: dict, board: Board, since: int = 0) ->
         # a one-shot; or a trigger on the card's own move to a graveyard, whose
         # uses come in no game the card is out (Emrakul, the Aeons Torn)
         for turn, count in profile:
-            total += link_cards(read, turn, board, since).times(count)
+            here = count if link.conditional else count * holds_on(turn)
+            total += link_cards(read, turn, board, since).times(here)
         return total.times(chance(_as_life(read)))
     held = _held(card, board)
     taken = 0.0
-    for turn, count in sorted(profile):
+    for turn, uses_then in sorted(profile):
+        count = uses_then if link.conditional else uses_then * holds_on(turn)
         there, out = held(turn)
         left = max(0.0, there - taken)
         # what one of the games the card is out holds, a use taking its whole

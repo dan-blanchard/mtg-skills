@@ -86,6 +86,7 @@ from typing import Any
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import (
+    gates,
     having,
     how_many,
     own_limits,
@@ -114,6 +115,7 @@ from mtg_utils._analysis.links.impact import (
     Again,
     Board,
     Face,
+    OneTurn,
     arrival_class,
     arrival_profiles,
     body_presence_input,
@@ -145,6 +147,8 @@ _MEASURED = "measured"
 #: defender loses (the owner's words of 2026-12-15, ruling G710).
 NO_BLOCK_ROW = "R2T.S2.w3"
 NO_BLOCK_SOURCE = "it can't block"
+#: The row of a creature its own text returns to its owner's hand each end step.
+HOME_ROW = "R2T.S2.b6"
 #: The mark of a body read on a board this number does not measure (the
 #: owner's decision 94, "own timing, carried worth"; :func:`profiles`).
 CARRIED_WORTH_MARK = (
@@ -313,6 +317,7 @@ def quick_rows(body: CreatureBody) -> tuple[str, ...]:
             (EACH_STEP_ROW, _extra_vigilance(body)),
             (FLIERS_ROW, bool(body.only_fliers)),
             (NO_BLOCK_ROW, body.cant_block),
+            (HOME_ROW, body.goes_home),
             (own_limits.ENDS_ROW, body.ends is not None),
             (own_sizes.CHOICE_ROW, body.chosen),
             *(
@@ -488,7 +493,7 @@ def _size_levels(
 ) -> tuple[tuple[int, float], ...]:
     """:func:`levels_on` for a body's own count: an X is the mana you have that
     turn less the card's other mana, over its ``{X}`` (the coordinator's G258);
-    the basic land types among your lands are counted by the card's own colours;
+    the basic land types among your lands are counted in the sets that play the card;
     the colours of mana spent are the row's stated two (an average deck's),
     never the card's colour identity (a cost elsewhere on it is not spent)."""
     if count.key == X_PAID:
@@ -503,10 +508,8 @@ def _size_levels(
         return own_sizes.levels(count.key, count.mana_value, board, turn)
     if count.key == _COLOURS:
         return split_levels(qp.factor(qp.row(COUNTED_ROW)))
-    if count.key.startswith(how_many.NEW):
-        return how_many.levels(count.key, board, turn, out=True, itself=count.itself)
-    card = {"color_identity": count.colours}
-    if count.key.startswith(having.YOURS):
+    card = {"color_identity": count.colours, "name": count.asker}
+    if count.key.startswith((how_many.NEW, having.YOURS)):
         return how_many.levels_of(
             count.key, card, board, turn, out=True, itself=count.itself
         )
@@ -1146,6 +1149,10 @@ def profiles(
     on = read_on(board)
     mana_value = printed_value(card)
     stays = stays_as(card)
+    if isinstance(board.face, OneTurn):
+        # it can't attack on the turn it comes (CR 302.6; with haste: arrival_attack)
+        # and is gone before it could block
+        return ()
     if on is board:
         return arrival_profiles(mana_value, board, stays)
     on = replace(on, face=board.face)
@@ -1208,6 +1215,17 @@ def _held_on(
     card's own restriction (``own_limits``), the counted chance it holds on the turn of
     the attack and, for one on blocking too, of the block before it, half each."""
     held = _held_back(body, read_on(board))
+    own = body.unless is not None and body.unless.lifts is None
+    lets = body.attacks_with_defender == ATTACKS_CONDITIONALLY
+    if (own or lets) and (asked := gates.on_its_attack(card, board)) is not None:
+        # the one reader of a condition, on the turn it would attack
+        mode, there = asked
+        untaps = _held_back(replace(body, unless=None), read_on(board))[1]
+        if mode == gates.LETS_IT_ATTACK:
+            return lambda turn: (1 - there(turn), untaps)
+        if mode == gates.NO_ATTACK:
+            return lambda turn: (there(turn), untaps)
+        return lambda turn: (0.0, (1 - there(turn)) * untaps)
     if body.unless is None or body.unless.lifts is None:
         return lambda _turn: held
     ages: dict[int, dict[int, float]] = {}
@@ -1237,7 +1255,11 @@ def _blocks_lost(body: CreatureBody, condition: float) -> tuple[str, float]:
     """(the breakdown's key, the share of its blocks a body never makes): all of them
     where it can't block (row ``R2T.S2.w3``; at ``condition`` where that stands under
     one), and all but the counted share it keeps where it can block only creatures with
-    flying (row ``R2T.G4.b2``; none kept where it couldn't block one, CR 702.9b)."""
+    flying (row ``R2T.G4.b2``; none kept where it couldn't block one, CR 702.9b). One
+    that goes back to its owner's hand each end step (row :data:`HOME_ROW`) is never
+    there on the opponent's turn."""
+    if body.goes_home:
+        return NO_BLOCK_SOURCE, 1.0
     if body.cant_block:
         return NO_BLOCK_SOURCE, condition if body.cant_block_when else 1.0
     if not body.only_fliers:

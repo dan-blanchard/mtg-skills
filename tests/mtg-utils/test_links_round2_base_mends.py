@@ -67,7 +67,9 @@ def _near(value: float, hand: float) -> bool:
         ("Fear of Immobility", "taps", "theirs: tapped", 0.73),
         ("Crimestopper Sprite", "taps", "theirs: kept down", 0.27),  # evidence: a price
         # "power 2 or less": .796 arrive x .80 have one
-        ("Escape Tunnel", "effect_events", "GenericEffect/AddStaticMode: yours", 0.64),
+        # .64 as if the land were free: it goes for a basic, .048 of the copies seen for
+        # this (data/land_uses.json), a creature of yours to aim at .83 of the time
+        ("Escape Tunnel", "effect_events", "GenericEffect/AddStaticMode: yours", 0.04),
         # 9: {2} x .60 cast x .33 to .44 (three opposing creatures, turns 6 to 8)
         ("Lashwhip Predator", "cost", "own_arrival", 0.46),
         # {2} x .76 cast x .30 (a creature of two colours, by your own count)
@@ -95,8 +97,9 @@ def _near(value: float, hand: float) -> bool:
         # as many others as the board holds, counted before this slice
         ("Valley Rotcaller", "life", "theirs", 0.424),
         # 14: each player's Lander: theirs beside yours, never netted
-        ("Edge Rover", "mana", "had a use", 0.018),
-        ("Edge Rover", "mana", "theirs: had a use", 0.018),
+        # .018 x the 1.145 of a one-drop's own death
+        ("Edge Rover", "mana", "had a use", 0.0206),
+        ("Edge Rover", "mana", "theirs: had a use", 0.0206),
         # their land drops, about .5 a turn from turn 7 on (their_lands' own steps: .63,
         # .54, .47), x 1.77 rounds x 2 life
         ("Polluted Bonds", "life", "theirs", 1.77),
@@ -183,12 +186,15 @@ def test_what_is_given_up_buys_the_stun_alone() -> None:
     assert _near(given, 0.304)
 
 
-@pytest.mark.parametrize("name", ["Ghostly Dancers", "Gremlin Tamer"])
+@pytest.mark.parametrize(
+    ("name", "hand"), [("Ghostly Dancers", 0.355), ("Gremlin Tamer", 0.74)]
+)
 def test_an_enchantment_entering_makes_a_token_as_often_as_it_is_counted(
-    name: str,
+    name: str, hand: float
 ) -> None:
-    """Two lines at .1 a turn (it was .5 each): .8 before for the Dancers."""
-    assert 0.1 < im.bodies(test_card(name), LIMITED) < 0.4
+    """The enchantments of yours that enter while it is out, in the decks of the sets
+    that play them (``data/turn_events.json``); a Room unlocked whole hardly ever."""
+    assert im.bodies(test_card(name), LIMITED) == pytest.approx(hand, rel=0.1)
 
 
 def test_a_kicked_gain_is_nothing_on_the_plain_cast() -> None:
@@ -216,10 +222,11 @@ def test_a_card_cycled_kills_as_often_as_it_is_cycled(
     assert im.impact(card, LIMITED, "theirs")[0] < 0.4
 
 
-def test_an_arm_the_opponent_chooses_answers_for_nothing() -> None:
-    # 15: the Landers are counted, the two counters "if they don't" are not
+def test_an_arm_the_opponent_chooses_takes_what_the_offer_leaves() -> None:
+    # 15: the Landers are counted, and the two counters "if they don't" at the rest of
+    # that one choice (row R2B.G8.o4)
     rows = ac.classify(card_row(test_card("Terrapact Intimidator"), LIMITED))
-    assert ac.card_class(rows) == "partly"
+    assert ac.card_class(rows) == "covered"
 
 
 def test_all_other_creatures_than_the_tokens_just_made_are_all_of_theirs() -> None:

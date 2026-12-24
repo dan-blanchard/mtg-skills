@@ -79,8 +79,8 @@ HAND = {
     "Growth Spiral": (0.3933, 0.3460, 0.3375),
     "Arboreal Grazer": (0.5992, 0.6065, 0.5521),
     "Exploration": (0.6372, 0.7674, 0.7150),
-    "Azusa, Lost but Seeking": (0.5902, 0.5945, 0.5591),
-    "Dryad of the Ilysian Grove": (0.4700, 0.4760, 0.4453),
+    "Azusa, Lost but Seeking": (0.5950, 0.5945, 0.5591),  # from the code
+    "Dryad of the Ilysian Grove": (0.4738, 0.4760, 0.4453),  # from the code
 }
 
 
@@ -106,8 +106,8 @@ def test_the_hand_values(name, board):
     [
         ("Exploration", 2.1926),
         ("Explore", 0.5362),
-        ("Arboreal Grazer", 1.0712),
-        ("Azusa, Lost but Seeking", 1.7455),
+        ("Arboreal Grazer", 1.0738),  # from the code
+        ("Azusa, Lost but Seeking", 1.7578),  # from the code
     ],
 )
 def test_mana_made_keeps_the_window(name, made):

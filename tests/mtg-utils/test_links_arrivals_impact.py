@@ -244,16 +244,10 @@ def test_an_enter_link_this_slice_does_not_size_reads_0_with_its_word(name, word
         ("Brought Back", "ZoneChangedThisTurn"),
         # "X target outlaw creature cards": a subtype
         ("Back in Town", "Subtype:Assassin|Mercenary|Pirate|Rogue|Warlock"),
-        # "up to one creature card with mana value 3 or less ... if you've
-        # completed a dungeon": a bound the file holds, under a condition nobody
-        # counts (row S3.1 reads the bound alone)
-        ("Barrowin of Clan Undurr", "Cmc:LE:3"),
-        # "up to two target creature cards with total mana value 3 or less":
-        # a rule over the targets together (phase's target constraint)
-        ("Patch Up", "TotalManaValue:LE:3"),
-        # a spree's mode, its rule on the spell ("up to two creature cards with
-        # total mana value 4 or less")
-        ("Lively Dirge", "TotalManaValue:LE:4"),
+        # back with a -1/-1 counter: the smaller body is unread. (Barrowin's dungeon,
+        # Patch Up's and Lively Dirge's totals are read since row R2N.G4.c4:
+        # test_links_p4_cards_1.py)
+        ("Persist", "NotSupertype:Legendary"),
     ],
 )
 def test_a_narrowing_the_supply_does_not_read_is_unsized(name, token):
@@ -314,13 +308,13 @@ _REPEAT_HAND = {
     # "At the beginning of your upkeep, put target creature card from a
     # graveyard onto the battlefield under your control": any graveyard
     "Portal to Phyrexia": {
-        "limited": (0.7903, 6.8303),
+        "limited": (0.8058, 6.9709),  # from the code
         "commander": (1.410, 12.103),
     },  # repinned: hold's level (slice H)
     # "{B}{B}{B}, Pay 3 life: Put target creature card from a graveyard onto
     # the battlefield under your control": an activation at the use-rate table
     "Chainer, Dementia Master": {
-        "limited": (0.2530, 2.2736),
+        "limited": (0.2580, 2.3193),  # from the code
         "commander": (0.3797, 3.448),  # repinned: hold's level (slice H)
     },
     # "At the beginning of your upkeep, you may return target creature card from
@@ -568,11 +562,15 @@ def test_nothing_reads_the_number():
         # the word of a card that comes back as no creature: a learned line
         "_analysis/links/ability_classes.py",
         "_analysis/links/arriving_bodies.py",
+        # an ask the supply holds no cell for, said in asks it holds
+        "_analysis/links/asked_puts.py",
         # a land that turns over or becomes a creature for good, on its kind's stock
         # (rows R2T.G3.e3, R8.2)
         "_analysis/links/back_face.py",
         "_analysis/links/boost_impact.py",
         "_analysis/links/cost_impact.py",
+        # how many of the casts made the token that holds a counter (R2K.S4.b6)
+        "_analysis/links/counter_impact.py",
         "_analysis/links/families.py",
         # the creature cards in your graveyard, a boost's count (batch B8c)
         "_analysis/links/having.py",

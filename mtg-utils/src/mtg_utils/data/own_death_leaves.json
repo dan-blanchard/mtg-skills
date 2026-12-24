@@ -1,0 +1,73 @@
+{
+ "meta": {
+  "what": "how much more often a creature with a trigger on its own death leaves than the other creatures of its set and mana value",
+  "unit": "per cast copy of the user's: the share whose stay ends before the game does, by any exit; ratio: asking over others, each set and mana value weighed by the asking cards' casts",
+  "population": "25 limited sets (17Lands), creature cards whose front face prints such a trigger, none that can sacrifice itself; row 6: six or more",
+  "high": "an exile or a bounce sets off no death trigger; it is in both shares",
+  "checked": "review-shapes-1's own count, .644 against .559 (its stint3.py), this one .649 against .560",
+  "boards": {
+   "limited": "measured",
+   "brawl": "carried",
+   "commander": "carried"
+  },
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/shapes-5/write_own_death.py",
+  "sources": [
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/shapes-5/az_rows.json",
+    "sha256": "8eea5d4abfc2fa57a2d3a6b73367702ef4b1e2cafcf0b70ca8088a0ce3ad6d4c"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/shapes-5/az_names.json",
+    "sha256": "36df2e5aa05b80bfb104dc7da99104ba1dee4f8b1141e269514ef12f6122a002"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/shapes-5/az_count.py",
+    "sha256": "b92a4a52d75cc73056b7081393f1f6bfc5c784048e63fb4196320f283f7b1ce8"
+   }
+  ]
+ },
+ "by_mana_value": {
+  "1": {
+   "asking": 0.657348,
+   "others": 0.574118,
+   "ratio": 1.144971,
+   "casts": 970104,
+   "cards": 24
+  },
+  "2": {
+   "asking": 0.692612,
+   "others": 0.578743,
+   "ratio": 1.196752,
+   "casts": 1631474,
+   "cards": 42
+  },
+  "3": {
+   "asking": 0.626964,
+   "others": 0.559879,
+   "ratio": 1.11982,
+   "casts": 1123679,
+   "cards": 45
+  },
+  "4": {
+   "asking": 0.611018,
+   "others": 0.53817,
+   "ratio": 1.135362,
+   "casts": 620273,
+   "cards": 24
+  },
+  "5": {
+   "asking": 0.598692,
+   "others": 0.490252,
+   "ratio": 1.221194,
+   "casts": 275943,
+   "cards": 13
+  },
+  "6": {
+   "asking": 0.448663,
+   "others": 0.451457,
+   "ratio": 0.993809,
+   "casts": 100599,
+   "cards": 12
+  }
+ }
+}

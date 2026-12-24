@@ -83,7 +83,16 @@ from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import cost_impact as ci
-from mtg_utils._analysis.links import energy, fed, having, how_many
+from mtg_utils._analysis.links import (
+    energy,
+    fed,
+    having,
+    how_many,
+    how_often,
+    rare_conditions,
+)
+from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows
@@ -117,7 +126,10 @@ from mtg_utils._analysis.links.boosts import (
 )
 from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.impact import (
+    PASSED_STEPS,
+    OneTurn,
     arrival_profiles,
+    on_own_turn,
     printed_value,
     stays_as,
     sum_by_ability,
@@ -132,6 +144,8 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.links.impact import Board
 
 #: The kind of a part this module sizes (``boost_impact.Part.kind``).
+#: Haste for the turn on the tokens the same ability makes.
+MADE_HASTE_ROW = "R2B.G10.o4"
 ABILITY = "a one-turn boost by an ability"
 
 MEASURED = "measured"
@@ -291,6 +305,8 @@ _ATTACKED_STATES = ("Attach", "Equipped", "Enchanted")
 #: The price that keeps its own reading (``energy``).
 _ENERGY_PRICE = "energy"
 _TURN = "turn"
+#: The step a sick creature's own boost for the turn buys nothing on as it comes.
+_COMBAT_STEP = "BeginCombat"
 #: The steps after the combat phase (CR 500.1): an "until end of turn" boost begun
 #: there meets no combat.
 _ENDING: frozenset[str] = frozenset({"End", "Cleanup"})
@@ -315,6 +331,11 @@ TARGETS_ROW = "B6.7"
 NONCREATURE_ROW = "B6.8"
 #: A land's own ability at the run's rate of a nonland permanent's ability.
 LAND_ROW = "R1.1"
+#: What one payment on a trigger buys beside another effect, and what a permanent given
+#: up buys alone (:func:`_with_the_rest`).
+BESIDE_ROW = "W3.beside"
+GIVEN_ROW = "W3.given"
+_PERMANENT_PRICE = "permanent"
 #: The zero answers no lifted condition and no reading alone can change.
 _ZEROS = frozenset({bi.NO_CROSSING, bi.TOP_BAND, bi.REACH})
 
@@ -445,7 +466,7 @@ def ability_link(link: BoostLink, card: dict) -> bool:
     :data:`trick_impact.NOT_A_SPELL`; an activation that gives haste alone too)."""
     word = tr.trick_row(link, card)[1] if tr.one_turn(link) else ""
     return word == tr.NOT_A_SPELL or (
-        word == HASTE_WORD and link.delivery == _ACTIVATED
+        word == HASTE_WORD and (link.delivery == _ACTIVATED or link.on_made is not None)
     )
 
 
@@ -544,6 +565,19 @@ def _sick(card: dict, unit: BoostLink) -> bool:
     302.6): no haste printed or given by the unit."""
     return stays_as(card) == _STAYS_CREATURE and bp.HASTE not in (
         card_body(card).keywords | folded_keywords(unit)
+    )
+
+
+def _buys_nothing_as_it_comes(link: BoostLink, card: dict, unit: BoostLink) -> bool:
+    """Whether the step's use on the card's arrival turn is no use: your own combat's
+    boost of its own body for the turn, on a creature that can't attack yet (CR
+    302.6). What it asks (a card discarded) is not given up for it."""
+    return (
+        link.step == _COMBAT_STEP
+        and link.turns != _EACH
+        and unit.who == _SELF
+        and unit.held == _TURN
+        and _sick(card, unit)
     )
 
 
@@ -721,9 +755,8 @@ def _watch_read(link: BoostLink) -> bool:
         return link.watch_narrowed == bi.SADDLED
     if use_rule(link) != EVENT_RULE:
         return False
-    counted = having.enters(link.event_row) is not None
     return (
-        counted
+        how_often.kind_counted(link.event_row)
         or link.event_row == UNLOCKS
         or (
             bool(link.event_row) and link.event_row != NO_ROW and not link.watch_subtype
@@ -866,18 +899,45 @@ def _another_to_tap(link: BoostLink, board: Board) -> bi.When | None:
     )
 
 
+def _as_often(part: bi.Part, share: float) -> bi.Part:
+    """``part`` on ``share`` of its firings: its worth, its uses and their mana."""
+    return replace(
+        part,
+        value=part.value * share,
+        uses=part.uses * share,
+        asked=part.asked * share,
+    )
+
+
+def _with_the_rest(
+    link: BoostLink, free: bi.Part, card: dict, board: Board
+) -> bi.Part | None:
+    """A boost bought by one payment beside another effect of its ability, from
+    ``free``, its reading as if every firing were paid for: as often as the ability's
+    other effect is counted (``paid.used_beside``), never more; where it is all that a
+    permanent given up buys, on the ladder's step of its firings (row
+    :data:`GIVEN_ROW`); a boost that brings its creature nothing is not paid for.
+    ``None`` where neither says how often it is paid for."""
+    if not free.value:
+        return free if _is_zero(free, link) else None
+    beside = pa.used_beside(card, link, board)
+    if beside is not None:
+        share = min(1.0, beside / free.uses) if free.uses else 0.0
+        return qp.marked(_as_often(free, share), qp.row(BESIDE_ROW))
+    if link.price != _PERMANENT_PRICE:
+        return None
+    row = qp.row(GIVEN_ROW)
+    return qp.marked(_as_often(free, qp.factor(row)), row)
+
+
 def _paid_share(part: bi.Part, price: str) -> bi.Part:
     """``part`` times the share of firings on which the trigger's price is paid: its
     worth, its uses and their mana by the one share (one use, one payment)."""
     row = ability_boost_rates()["price_paid"].get(price)
     if row is None:
         return part
-    share = float(row["share"])
     return replace(
-        part,
-        value=part.value * share,
-        uses=part.uses * share,
-        asked=part.asked * share,
+        _as_often(part, float(row["share"])),
         inputs=(*part.inputs, (PRICE_SHARE, STATED), (THIN_CELL, STATED)),
         marks=(*part.marks, PRICE_PAID),
     )
@@ -958,8 +1018,8 @@ def _quick_word(link: BoostLink, unit: BoostLink, rule: str) -> str:
             return EVENT
         if link.delivery in _OFF_BATTLEFIELD:
             return OFF_BATTLEFIELD_EVENT
-        unread = having.enters(link.event_row) is None and link.event_row != UNLOCKS
-        if link.watch_subtype and unread:
+        read = how_often.kind_counted(link.event_row) or link.event_row == UNLOCKS
+        if link.watch_subtype and not read:
             return qp.TYPE_MATCH
     return ""
 
@@ -1170,6 +1230,44 @@ def _others_out(link: BoostLink, card: dict, board: Board) -> bi.When | None:
     return at
 
 
+def _made_with_haste(link: BoostLink, card: dict, board: Board) -> bi.Part | None:
+    """The attack of the tokens an ability of your own turn just made and gave haste for
+    the turn (CR 302.6, 702.10b), in the opponent's life points: each token the count
+    reads, on the turn it is made, attacks as often as a creature of its size does on
+    its
+    first able turn, less those blocked (row :data:`MADE_HASTE_ROW`; another keyword of
+    the same turn is not read: LOW). ``None`` where it gives none, and for an ability
+    that may come on an opponent's turn."""
+    from mtg_utils._analysis.links.token_bodies import card_token_body_links
+
+    yours = link.sorcery_speed or (
+        link.delivery == "triggered:phase" and link.event_own
+    )
+    made = [lk for lk in card_token_body_links(card) if lk.unit == link.unit]
+    if bp.HASTE not in folded_keywords(link) or not yours or len(made) != 1:
+        return None
+    body = made[0].body
+    rate = bp.haste_arrival_input()["first"]["by_kind"].get(bp.kind_of(body))
+    if rate is None or bp.HASTE in body.keywords:
+        return None
+    each = rate["attack"] * (1 - rate["blocked"]) * (body.power or 0)
+    life = im.body_worth(card, made[0], board, lambda _turn: each)
+    if not life:
+        return None
+    here = "measured" if board.name == im.LIMITED.name else "carried"
+    return qp.quick(
+        bi.Part(
+            ABILITY,
+            link.unit,
+            link.ability,
+            inputs=((bi.GIVEN_HASTE, here),),
+            status=STATED,
+            life=life,
+        ),
+        qp.row(MADE_HASTE_ROW),
+    )
+
+
 def link_ability_boost(
     link: BoostLink,
     card: dict,
@@ -1193,6 +1291,10 @@ def link_ability_boost(
     got = _unit_boost(
         link, card, board, lifted=lifted, alone=alone, level=level, when=when
     )
+    if link.on_made is not None:
+        hasty = _made_with_haste(link, card, board)
+        if hasty is not None:
+            return replace(hasty, asked=got.asked)
     if not lifted and level is None and when is None and tr.rider(link, card):
         return _rider_part(link, card, board, alone=alone) or bi.Part(
             ABILITY, link.unit, link.ability, word=CONDITIONAL
@@ -1201,7 +1303,8 @@ def link_ability_boost(
 
 
 #: "If this is the second time this ability has resolved this turn": far rarer than
-#: the one condition value, and no file counts it.
+#: the one condition value, and no file counts it but for a kind that enters
+#: (``BoostLink.second_of``).
 _RARE = frozenset({"AbilityUseCountThisTurn"})
 
 
@@ -1219,7 +1322,8 @@ def _rider_part(
     held = _unit_boost(link, card, board, lifted=True, alone=alone, when=there)
     plain = _unit_boost(first, card, board, alone=alone, when=there)
     value, life = held.value - plain.value, held.life - plain.life
-    if link.condition in _RARE or not plain.value or (value <= 0 and life <= 0):
+    uncounted = link.condition in _RARE and there is None
+    if uncounted or not plain.value or (value <= 0 and life <= 0):
         return None
     row = qp.row(tr.RIDER_ID)
     share = 1 if there is not None else qp.factor(row)
@@ -1306,6 +1410,22 @@ def _unit_boost(
     if folded_keywords(link) == {bp.HASTE} and not _pt(link):
         given = bi.haste_part(link, card, board, ABILITY)
         return given or bi.Part(ABILITY, link.unit, link.ability, word=word)
+    held = rare_conditions.a_card_to_discard(link) if word == PRICE_WORD else None
+    if held is not None:
+        # "you may discard a card. If you do": as often as you have one (the card itself
+        # is the draws'); "if you do" is the payment itself, no condition beside it
+        read = _unit_boost(
+            replace(link, price=""),
+            card,
+            board,
+            lifted=True,
+            alone=alone,
+            level=level,
+            when=when,
+        )
+        if read.value:
+            known = (rare_conditions.CARD_TO_DISCARD, STATED)
+            return replace(_as_often(read, held), inputs=(*read.inputs, known))
     if word == PRICE_WORD and (there := _another_to_tap(link, board)) is not None:
         got = _unit_boost(
             replace(link, price=""),
@@ -1318,6 +1438,19 @@ def _unit_boost(
         )
         if got.value:
             return qp.quick(got, qp.row(TAP_ROW))
+    if word == PRICE_WORD and alone:
+        # two firings paid for in one turn are left out: a price is seldom paid twice
+        free = _unit_boost(
+            replace(link, price="", once_a_turn=True),
+            card,
+            board,
+            lifted=True,
+            alone=True,
+            level=level,
+            when=when,
+        )
+        if (paid := _with_the_rest(link, free, card, board)) is not None:
+            return paid
     met = link.delivery == _ATTACKS and link.narrowed == _ATTACKING
     loose = None if met else bi.loose_pick(link, card, board)
     if word == bi.NARROWED_PICK and loose is not None:
@@ -1738,14 +1871,13 @@ def _by_rule(
             for u, w in turns
         )
     elif rule in (ARRIVAL, CHAPTER, FACE_UP):
-        lag = max(link.chapter - 1, 0)
-        sick = not lag and _sick(card, unit)
+        sick = link.chapter <= 1 and _sick(card, unit)
         if sick:
             marks.append(ARRIVAL_OTHERS)
         if rule == CHAPTER:
             marks.append(CHAPTER_KEPT)
         turns = bi.weighed(
-            tuple((t + lag, a) for t, a in arrival_rows(card, board)),
+            bi.chapter_rows(link, card, board),
             bi.both(when, _others_out(link, card, board)),
         )
         value = sum(
@@ -1764,9 +1896,17 @@ def _by_rule(
     else:
         if link.turns == _EACH:
             marks.append(EACH_STEP)
+        # a warped card's one turn holds the land drop or step that is yours
+        warped = isinstance(board.face, OneTurn) and (
+            link.landfall
+            or (rule == STEP and link.turns != _EACH and link.step not in PASSED_STEPS)
+        )
+        if warped:
+            board = on_own_turn(board)
         turns = turn_weights(printed_value(card), board, stays_as(card))
         worth = {u: _turn_worth(unit, card, board, u, _ONCE) for u, _w in turns}
-        fed_at = fed.of(link, card, board)
+        link = fed.on(link, card, board)
+        own_lines = how_often.brought(link)
 
         def uses_on(came: int, u: int) -> tuple[float, float]:
             """The uses of own turn ``u`` and of the opponent's after it: a step's one;
@@ -1776,22 +1916,31 @@ def _by_rule(
                 return energy.uses_on(link.energy, u - came), 0.0
             if rule == STEP:
                 return 1.0, 0.0
-            if fed_at is not None:
-                return (fed_at(u) if u > came else 0.0), 0.0
             own, after = bi.event_uses(link, board, u, stacks=_pt(unit))
-            return (own if u > came else 0.0), after
+            if warped:
+                return own, 0.0
+            return (own if u > came else own_lines), after
 
-        def on(u: int, own: float, after: float) -> float:
+        def on(came: int, u: int, own: float, after: float) -> float:
             """The worth of those uses. A round is the opponent's turn ``u``, then your
             turn ``u + 1``: a step's use is that round's; an event is counted a turn at
-            a time, so your own turn ``u``'s are round ``u - 1``'s."""
+            a time, so your own turn ``u``'s are round ``u - 1``'s: on the turn it
+            arrives, those its own lines bring (a warped card's: every one), as an
+            arrival's are read."""
             if rule in (STEP, ENERGY_RULE):
                 return f[_OWN] * own * worth[u]
-            before = f[_OWN] * own * worth[u - 1] if own else 0.0
+            before = 0.0
+            if own and u == came:
+                sick = _sick(card, unit)
+                before = own * _on_arrival(unit, card, board, u, _ONCE, sick=sick)
+            elif own:
+                before = f[_OWN] * own * worth[u - 1]
             return before + f[_OPP] * after * worth[u]
 
         value = used = 0.0
         most = link.counter_uses if rule == STEP else None
+        # its own combat's boost has no use on the turn it comes
+        idle = rule == STEP and _buys_nothing_as_it_comes(link, card, unit)
         for came, turns_on in arrival_profiles(
             printed_value(card), board, stays_as(card)
         ):
@@ -1800,8 +1949,9 @@ def _by_rule(
             out = turns_on[:most] if isinstance(most, int) and most > 0 else turns_on
             for u, w in bi.weighed(out, when):
                 own, after = uses_on(came, u)
-                value += w * on(u, own, after)
-                used += w * (own + after)
+                value += w * on(came, u, own, after)
+                if not (idle and u == came):
+                    used += w * (own + after)
     here = MEASURED if _measured(board) else CARRIED
     counted = link.energy and not energy.is_event(link.energy)
     paid = (energy.PAID, STATED if counted else qp.QUICK)
@@ -2001,6 +2151,10 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
             first, own = once[key]
             both = replace(first, value=first.value + p.value, life=first.life + p.life)
             once[key] = (both, own)
+    # two abilities that set the same body's size for the turn: the better one alone
+    bases = [k for k, (_p, lk) in once.items() if lk.base_set and lk.who == _SELF]
+    for spare in sorted(bases, key=lambda k: -once[k][0].value)[1:]:
+        del once[spare]
     sized = _events_added([(p.value, lk) for p, lk in once.values()])
     return AbilityBoosts(
         yours=sum_by_ability(sized) if sized else 0.0,

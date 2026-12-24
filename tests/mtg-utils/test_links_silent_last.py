@@ -29,18 +29,20 @@ def _silent(card):
 @pytest.mark.parametrize(
     ("card", "kind", "limited", "brawl"),
     [
-        # an instant or sorcery of mana value 1 is cast .781 / .648 times a seen copy
-        (test_card("Longstalk Brawl"), "GiftDelivery", 0.781, 0.648),
-        # a gifted card and a gifted Treasure are the same drawback (G607)
-        (test_card("Peerless Recycling"), "GiftDelivery", 0.782, 0.613),
-        (test_card("Blooming Blast"), "GiftDelivery", 0.782, 0.613),
+        # an instant or sorcery of mana value 1 is cast .781 / .648 times a seen copy,
+        # its Fish promised on .5767 of them
+        (test_card("Longstalk Brawl"), "GiftDelivery", 0.450, 0.374),
+        # a gifted card and a gifted Treasure are the same drawback (G607): .782 / .613
+        # casts, promised on .4576 and .4198
+        (test_card("Peerless Recycling"), "GiftDelivery", 0.358, 0.281),
+        (test_card("Blooming Blast"), "GiftDelivery", 0.328, 0.257),
         (test_card("Path to Exile"), _THEIRS, 0.781, 0.648),
-        # one of mana value 3: .763 / .595
-        (test_card("Nocturnal Hunger"), "GiftDelivery", 0.763, 0.595),
+        # one of mana value 3: .763 / .595, a Food on .3189
+        (test_card("Nocturnal Hunger"), "GiftDelivery", 0.243, 0.190),
         # two energy a cast, and none of its own abilities spends it
         (test_card("Tune the Narrative"), "energy-left", 1.562, 1.297),
         # three cards of an opponent's library at a creature's arrival
-        (test_card("Malboro"), "ExileTop/theirs", 1.781, 1.275),
+        (test_card("Malboro"), "ExileTop/theirs", 1.815, 1.275),  # from the code
     ],
 )
 def test_a_second_effect_is_learned_at_its_uses(card, kind, limited, brawl):

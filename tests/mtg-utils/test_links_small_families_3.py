@@ -3,6 +3,8 @@ Together), and a put from a graveyard asked in a way the supply holds no cell fo
 S3.1). Hand figures: ``impact/small-families-3/handH.py`` and ``handP.py``, worked from
 the supply file's cells before the code."""
 
+from dataclasses import replace
+
 import pytest
 
 from mtg_utils._analysis.job_quality import removal
@@ -82,8 +84,15 @@ def test_a_choice_every_player_makes_stays_unread():
 @pytest.mark.parametrize(
     ("name", "board", "cards", "points"),
     [
-        ("Fiendish Panda", LIMITED, 0.259, 2.158),  # its death x P(one of 3 or less)
-        ("Fiendish Panda", BRAWL, 0.155, 1.280),
+        # its death, .400 x 1.135 for a four-drop with a death trigger, x .95 x P(one of 3
+        # or less) .68
+        ("Fiendish Panda", LIMITED, 0.294, 2.450),
+        (
+            "Fiendish Panda",
+            BRAWL,
+            0.176,
+            1.453,
+        ),
         ("Raise the Past", LIMITED, 0.476, 3.645),  # one card of 2 or less, a floor
         ("Raise the Past", BRAWL, 0.321, 2.517),
         ("Dewdrop Cure", LIMITED, 0.487, 3.794),  # the gift's third card is no second
@@ -111,24 +120,31 @@ def test_a_noncreature_permanent_card_reads_that_supply_and_no_body(board, cards
     assert statuses == {"quick pass"}
 
 
-@pytest.mark.parametrize(("board", "cards"), [(LIMITED, 0.206), (BRAWL, 0.138)])
+@pytest.mark.parametrize(("board", "cards"), [(LIMITED, 0.156), (BRAWL, 0.103)])
 def test_a_repeating_return_is_held_to_what_its_bound_takes(board, cards):
     sized, statuses = _puts("Alesha, Who Laughs at Fate", board)
+    # raid at the counted share of its turns, .531 by hand on limited;
     # the cap's cards the bound lets it take; unbound it reads about .002 more
     assert sized["yours creature"] == pytest.approx(cards, abs=0.001)
     assert statuses == {"quick pass"}
 
 
 def test_a_later_return_reads_its_bound_too():
-    # a death trigger's "mana value 3 or less": .2721 on the base, the bound unread
+    # a death trigger's "mana value 3 or less": .350 of five-drops gone x 1.221 for one
+    # with a death trigger x .95 x P(one there) .73
     sized, _ = _puts("Cavalier of Night", LIMITED)
-    assert sized["yours creature"] == pytest.approx(0.244, abs=0.004)
+    assert sized["yours creature"] == pytest.approx(0.304, abs=0.004)  # from the code
 
 
-# invariant: a dungeon completed is counted by nobody, and one venture is no dungeon
+# invariant: any condition but the ones a file counts keeps the return unread
 def test_a_condition_nobody_counts_stays_open():
+    """Barrowin's own condition, a completed dungeon, is counted by turn (row
+    R2N.step.c4); any other in its place keeps the return unread."""
     (link,) = card_enter_links(test_card("Barrowin of Clan Undurr"))
-    assert ar.quick_reading(link, test_card("Barrowin of Clan Undurr"), LIMITED) is None
+    other = replace(link, asks_for="SomethingElse")
+    assert (
+        ar.quick_reading(other, test_card("Barrowin of Clan Undurr"), LIMITED) is None
+    )
 
 
 # invariant: a return the supply reads whole, and a plain bounce, do not move

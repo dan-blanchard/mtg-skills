@@ -130,14 +130,20 @@ def test_a_free_option_is_no_count_once_reason():
         # "Whenever you cast a noncreature spell, you may draw a card. If you
         # do, discard a card." 2.6029 uses x 0.95 = 2.4728 drawn and as many (before the hold's level; repinned after slice H)
         # discarded: 2.4728 filtered x 0.25 = 0.6182 (main: 0.2064) (before the hold's level; repinned after slice H)
-        ("Jeskai Ascendancy", 0.5104),  # repinned: hold's level (slice H)
+        (
+            "Jeskai Ascendancy",
+            0.2997,
+        ),  # repinned: hold's level (slice H)  ; casts counted (G731; worked: Archmage of Runes)
         # "Whenever Hakbal attacks, you may put a land card from your hand onto
         # the battlefield. If you don't, draw a card." The free decline at its
         # better arm: the draw, 0.7118 uses x 0.95 = 0.6762, plus its explores (before the hold's level; repinned after slice H)
         # (unchanged) 0.8390 filtered x 0.25 = 0.2097: 0.8859 (main: 0.7868) (before the hold's level; repinned after slice H)
         # slice road-draws: its .5955 explores find a land at .425, not never:
         # .480 + .5955 x (.425 + .575 x .25) = .8187
-        ("Hakbal of the Surging Soul", 0.8187),
+        (
+            "Hakbal of the Surging Soul",
+            1.4687,
+        ),  # shapes-7: a counted amount comes at every use
     ],
 )
 def test_a_free_option_reads_at_its_rate(name, value):
@@ -313,7 +319,7 @@ def test_a_triggers_may_is_held_where_the_record_writes_it():
         # number moves with MANA L45 deleted (mana_impact.chooses floors a use
         # at what declining it leaves; these uses add mana, never below it)
         ("Larval Scoutlander", 2.6100),  # repinned: hold's level (slice H)
-        ("Done for the Day", 0.5023),  # repinned: hold's level (slice H)
+        ("Done for the Day", 0.223),  # each end step, at .07 of a Robot there
     ],
 )
 def test_the_mana_floor_reads_nothing_differently(name, value):

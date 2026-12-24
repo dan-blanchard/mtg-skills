@@ -35,7 +35,11 @@ def _figures(name: str, family: str, board=LIMITED) -> dict[str, float]:
         ("Hellcat, Undying Vigilante", 5.15, 4.30),
         # your average creature with one counter more
         ("Feign Death", 6.06, 5.07),
-        ("Valkyrie's Call", 5.78, 4.90),
+        (
+            "Valkyrie's Call",
+            3.95,
+            3.15,
+        ),  # .594 / .548 creatures of yours go, .76 / .66 of them die, x .7 x .95
         # a 2/3 that stays tapped two turns more: about half (the hand's 2.4)
         ("Unstoppable Slasher", 2.07, 1.44),
     ],

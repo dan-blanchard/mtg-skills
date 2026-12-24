@@ -1,11 +1,14 @@
-"""WHO ANSWERS FOR AN EFFECT (ADR-0070's amendment "silent clauses"; G553): a line is
-READ only where EVERY effect its tree types is answered for: by a link of a family the
-one table names for that kind (sized, or unsized with its word), by a link that FOLDS
-it into its own number (``families.Family.folds``, from the link's own facts), by the
+"""WHO ANSWERS FOR AN EFFECT (ADR-0070's amendment "silent clauses"; G553, and
+ADR-0073's "a word is no answer"; G745): a line is READ only where EVERY effect its
+tree types is answered for: by a link of a family the one table names for that kind (a
+figure, a zero that is the number's own answer, or a word of the closed list
+:data:`CLOSED` whose carrier stands on the card: no other word), by a link that FOLDS
+it into its own number (``families.Family.folds``, from the link's facts), by the
 card's own ability that spends it (a counter on itself, energy), or because it is a
-step of its line and no effect of its own. An effect nobody answers for is SILENT: the
-line stays counted or learned, and it is OPEN on the meter
-(``ability_classes.Ability.silent``).
+step of its line and no effect of its own. BESIDE such a figure any other word still
+leaves the effect open, unless somebody carries what it is about (:func:`_left_open`).
+An effect nobody answers for is SILENT: the line stays counted or learned, and it is
+OPEN on the meter (``ability_classes.Ability.silent``).
 
 The table is ``data/effect_events.json``: its ``in`` kinds are the events family's own
 (answered by a link of that name alone), its ``answers`` block says of every other kind
@@ -16,13 +19,17 @@ who answers for it and how it is said. A kind in neither is itself a finding
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from functools import cache
+from importlib import import_module
 from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.links.effect_events import (
     GENERIC,
     SPELL_RETURNED,
     THEIR_SEARCH,
+    _copies_no_creature,
     cast_rider,
     change_name,
     event_name,
@@ -37,6 +44,32 @@ if TYPE_CHECKING:
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit
 
 _SELF = "SelfRef"
+#: What must stand on the card for a word of the closed list to answer: nothing (the
+#: word says itself who counts it: the land's own line, the card's own stay); a sized
+#: removal or arrival link on any line; a figure of the card's own (the price given up,
+#: the cards given up, the second cast's own of the link's family).
+NOTHING_MORE = ""
+A_REMOVAL = "a sized removal link"
+AN_ARRIVAL = "a sized arrival link"
+PRICE_PAID = "the part yours: paid"
+CARDS_GIVEN = "the part cards given up"
+SECOND_CASTS = "the second cast's figure"
+#: The carriers a card's figures show, not its links (``families.card_row``).
+FIGURED = frozenset({PRICE_PAID, CARDS_GIVEN, SECOND_CASTS})
+_CARRIER_LINKS = {A_REMOVAL: "leave", AN_ARRIVAL: "enters"}
+#: THE CLOSED LIST (G745): the only words that answer for an effect, each by the module
+#: and the constant that writes it, with the carrier that must stand on the card. It may
+#: only shrink (``test_links_word_answers.py`` pins it).
+CLOSED = (
+    ("families", "LAND_DROP", NOTHING_MORE),
+    ("ability_classes", "ITS_OWN_END", NOTHING_MORE),
+    ("ability_classes", "ENDED_AND_GONE", A_REMOVAL),
+    ("ability_classes", "LEFT_ON_THE_ENDED", A_REMOVAL),
+    ("families", "GOES_AGAIN", AN_ARRIVAL),
+    ("ability_classes", "YOURS_GIVEN_UP", PRICE_PAID),
+    ("draw_impact", "PRICE_ONLY", CARDS_GIVEN),
+    ("boost_impact", "NO_USE", SECOND_CASTS),
+)
 #: The Equipment or Aura that hands a creature the ability ("sacrifice <this>").
 _HANDED_BY = "GrantingObject"
 _MOVES = frozenset({"ChangeZone", "ChangeZoneAll"})
@@ -78,6 +111,12 @@ MANA_RIDER = "Mana/grants"
 COPY_AS_IT_ENTERS = "BecomeCopy/enters"
 
 
+#: The word of a link whose number was worked out and came to nothing: a figure's 0.
+NOUGHT = "0"
+#: Two families that read a half of one effect each: damage's permanents and its
+#: players; what a keyword handed out does in a fight and what it protects from.
+_HALVES = (frozenset({"leave", "life"}), frozenset({"boost", "protection"}))
+
 #: A permanent made a creature with no size said (a Vehicle's printed one).
 WAKES = "GenericEffect/AddType/creature"
 _SIZED_BY = frozenset(
@@ -93,6 +132,8 @@ _SIZED_BY = frozenset(
         "AddDynamicToughness",
     }
 )
+#: Other cards a line puts onto the battlefield beside its own card's return.
+BESIDE_ITS_OWN = "ChangeZone/Battlefield/others"
 #: The end of a spell cast by the line itself, a step of it.
 CAST_ENDS = "ExileResolvingSpellInsteadOfGraveyard"
 _TOKENS = frozenset({"Token", "CopyTokenOf"})
@@ -108,6 +149,8 @@ def _name(unit: AbilityUnit, node: object) -> str:
         to = str(getattr(node, "destination", None) or "")
         if to == "Battlefield" and target == "Any" and _found_by_them(unit, node):
             return THEIR_SEARCH  # the land they find, put where they find it
+        if to == "Battlefield" and target != _SELF and _returns_itself(unit):
+            return BESIDE_ITS_OWN
         if to == "Exile" and _ends_a_cast(unit, node):
             return CAST_ENDS
         own = target == _SELF and to != "Battlefield"
@@ -126,7 +169,11 @@ def _name(unit: AbilityUnit, node: object) -> str:
             return KEYWORD_PUT
         return "PutCounter/own" if target == _SELF else "PutCounter/other"
     if tag == "BecomeCopy" and unit.origin == "replacement":
-        return COPY_AS_IT_ENTERS
+        # the body number reads a creature's copy that stays: one of an enchantment,
+        # or one until the turn ends, is nobody's yet
+        for_good = getattr(node, "duration", MISSING) in (None, MISSING)
+        if for_good and not _copies_no_creature(node):
+            return COPY_AS_IT_ENTERS
     if tag == "Bounce" and event_name(unit, node) == SPELL_RETURNED:
         return SPELL_RETURNED
     if tag == "Sacrifice" and target in (_SELF, _HANDED_BY):
@@ -167,6 +214,17 @@ def _ends_a_cast(unit: AbilityUnit, node: object) -> bool:
         and tag_of(nodes[at - 1]) == "CastFromZone"
         and tag_of(getattr(node, "target", None)) == "ParentTarget"
         and getattr(node, "origin", None) in (None, MISSING)
+    )
+
+
+def _returns_itself(unit: AbilityUnit) -> bool:
+    """Whether a line returns its own card to the battlefield: a figure of that return
+    answers for no other card the line puts there (G760 (5))."""
+    return any(
+        tag_of(c.node) in _MOVES
+        and str(getattr(c.node, "destination", None) or "") == "Battlefield"
+        and tag_of(getattr(c.node, "target", None)) == _SELF
+        for c in unit.effects
     )
 
 
@@ -252,7 +310,110 @@ def said(name: str) -> str:
     return row["said"] if row else f"{NO_ROW}: {name}"
 
 
-def _answered(name: str, links: Sequence[Mapping[str, Any]], *, spent: bool) -> bool:
+@cache
+def closed_words() -> Mapping[str, str]:
+    """:data:`CLOSED` as word -> carrier. Read late: those modules read this one."""
+    return {
+        getattr(import_module(f"{__package__}.{module}"), constant): carrier
+        for module, constant, carrier in CLOSED
+    }
+
+
+@cache
+def _zeros() -> frozenset[str]:
+    return import_module(f"{__package__}.ability_classes").ZERO_ANSWERS
+
+
+@cache
+def _elsewhere() -> frozenset[str]:
+    return import_module(f"{__package__}.ability_classes").LISTED_ELSEWHERE
+
+
+@dataclass(frozen=True)
+class Standing:
+    """What a card holds that can carry a word: every link of its lines, and the
+    carriers its figures show (:data:`FIGURED`; a second cast's as
+    ``"<carrier>:<family>"``)."""
+
+    links: Sequence[Mapping[str, Any]] = ()
+    figured: Collection[str] = ()
+
+    def holds(self, carrier: str, family: str) -> bool:
+        if carrier == NOTHING_MORE:
+            return True
+        if carrier in _CARRIER_LINKS:
+            return any(
+                lk["family"] == _CARRIER_LINKS[carrier] and lk["state"] == "sized"
+                for lk in self.links
+            )
+        if carrier == SECOND_CASTS:
+            return f"{carrier}:{family}" in self.figured
+        return carrier in self.figured
+
+
+def _says(link: Mapping[str, Any], standing: Standing) -> bool:
+    """Whether a link answers: a figure, a zero that is the number's own answer, or a
+    word of the closed list whose carrier stands. The events family's link answers as
+    it did (:func:`_answered` reads its ``alongside`` ones apart)."""
+    if link["family"] == EVENTS or link["state"] == "sized":
+        return True
+    why = link.get("why")
+    if link["state"] == "unsized" and why in _zeros():
+        return True
+    carrier = closed_words().get(why)
+    return carrier is not None and standing.holds(carrier, link["family"])
+
+
+def _names(name: str, link: Mapping[str, Any]) -> bool:
+    """Whether ``link``'s verb is the effect ``name`` itself: phase's own tag, or the
+    verb the table asks of its family."""
+    row = _row(name)
+    return link["verb"] == name.partition("/")[0] or (
+        row is not None and f"{link['family']}:{link['verb']}" in row["by"]
+    )
+
+
+def _carries(other: Mapping[str, Any], link: Mapping[str, Any]) -> bool:
+    """Whether the figure of ``other`` stands for the effect ``link`` has only a word
+    for: another family's does (the removal number's for a shrink, a theft's for the
+    haste it gives), but for one that reads the other half of the effect
+    (:data:`_HALVES`), unless the word itself says that family reads it."""
+    pair = {other["family"], link["family"]}
+    return len(pair) > 1 and (pair not in _HALVES or link.get("why") in _elsewhere())
+
+
+def _left_open(
+    name: str,
+    names: Collection[str],
+    links: Sequence[Mapping[str, Any]],
+    standing: Standing,
+) -> tuple[str, ...]:
+    """The words that leave the effect ``name`` open among ``links``, those of the
+    families that answer for it: a link that carries only a word (no zero answer, no
+    closed word, no :data:`NOUGHT`, no price), about this effect of the line
+    (:func:`_names`; a verb that is none of ``names`` is about each), and carried by
+    nobody (:func:`_carries`). A figure of its own family beside it is about another
+    half: a creature hit and a planeswalker, their fighter and yours."""
+    return tuple(
+        str(link["why"])
+        for link in links
+        if link["state"] != "sized"
+        and link.get("why") not in ("", None, NOUGHT)
+        and link.get("role") != "cost"
+        and not _says(link, standing)
+        and (_names(name, link) or not any(_names(one, link) for one in names))
+        and not any(_says(one, standing) and _carries(one, link) for one in links)
+    )
+
+
+def _answered(
+    name: str,
+    names: Collection[str],
+    links: Sequence[Mapping[str, Any]],
+    *,
+    spent: bool,
+    standing: Standing | None,
+) -> bool:
     if any(
         name in lk.get("folds", ())
         or (
@@ -264,43 +425,75 @@ def _answered(name: str, links: Sequence[Mapping[str, Any]], *, spent: bool) -> 
         for lk in links
     ):
         return True
-    links = [lk for lk in links if lk.get("why") != THEIR_CHOICE]
+    if standing is None:
+        links = [lk for lk in links if lk.get("why") != THEIR_CHOICE]
     row = table()["answers"].get(name)
     if row is None and name in table()["in"]:
         return False  # the events family's own, and no link of that name
     row = row or _row(name)
     if row is None:
         return False
-    if not row["by"]:  # a step of its line
-        return True
-    return any(
-        spent
-        if by == SPENT
-        else any(
-            lk["family"] == by.partition(":")[0]
-            and by.partition(":")[2] in ("", lk["verb"])
-            for lk in links
-        )
-        for by in row["by"]
+    if not row["by"] or (spent and SPENT in row["by"]):
+        return True  # a step of its line, or what another ability of the card spends
+    mine = _of(row, links)
+    if standing is None:
+        return bool(mine)
+    return any(_says(lk, standing) for lk in mine) and not _left_open(
+        name, names, mine, standing
     )
 
 
+def _of(
+    row: Mapping[str, Any], links: Sequence[Mapping[str, Any]]
+) -> list[Mapping[str, Any]]:
+    """The links of the families and verbs ``row`` of the table names."""
+    by = {tuple(one.partition(":")[::2]) for one in row["by"]}
+    return [lk for lk in links if {(lk["family"], ""), (lk["family"], lk["verb"])} & by]
+
+
+def word(
+    name: str,
+    links: Sequence[Mapping[str, Any]],
+    *,
+    names: Collection[str] = (),
+    standing: Standing | None = None,
+) -> str:
+    """The words the answering family's links of a line (its effects ``names``) give a
+    silent effect ``name`` in place of a figure, ``"no word"`` where the line has none:
+    those that leave it open, where a figure stands beside them."""
+    row = table()["answers"].get(name) or _row(name)
+    mine = _of(row, links) if row else []
+    words: Iterable[str] = ()
+    if standing is not None and any(_says(lk, standing) for lk in mine):
+        words = _left_open(name, names, mine, standing)
+    words = words or [
+        lk["why"] for lk in mine if lk["state"] != "sized" and lk.get("why")
+    ]
+    return " + ".join(dict.fromkeys(words)) or "no word"
+
+
 def unanswered(
-    names: Iterable[str], links: Sequence[Mapping[str, Any]], *, spent: bool = False
+    names: Iterable[str],
+    links: Sequence[Mapping[str, Any]],
+    *,
+    spent: bool = False,
+    standing: Standing | None = None,
 ) -> tuple[str, ...]:
     """The effects of ``names`` nobody answers for, of a line with the link rows
     ``links`` (``families.LINK``); ``spent``: another ability of the card spends the
     counters or the energy it makes. A creature token whose size the "token body"
-    family gives a word and no link of it points is that word, whoever counts
-    it."""
+    family gives a word is that word, whoever counts it and whatever token stands
+    beside it. ``standing``: what the card holds, for the meter's rule (a word is no
+    answer); ``None``: any link of the answering family answers, as the events family
+    asks which effects no family has a link for."""
+    names = tuple(names)
     bodies = [lk for lk in links if lk["family"] == TOKEN_BODY]
-    sized = any(lk["state"] == "sized" for lk in bodies)
     why = next((lk["why"] for lk in bodies if lk["why"] in UNREAD_TOKENS), "")
     out = (
         why
-        if why and not sized and n in _TOKENS
+        if why and n in _TOKENS
         else None
-        if _answered(n, links, spent=spent)
+        if _answered(n, names, links, spent=spent, standing=standing)
         else n
         for n in names
     )
@@ -332,19 +525,31 @@ def beside_learned(
 
 
 __all__ = [
+    "AN_ARRIVAL",
+    "A_REMOVAL",
+    "BESIDE_ITS_OWN",
+    "CARDS_GIVEN",
+    "CLOSED",
+    "FIGURED",
     "KEYWORD_PUT",
     "MANA_RIDER",
+    "NOTHING_MORE",
     "NO_CONDITION",
     "NO_QUANTITY",
     "NO_ROW",
     "NO_SIZE",
+    "PRICE_PAID",
+    "SECOND_CASTS",
     "SPENT",
     "THEIR_CHOICE",
     "TOKEN_BODY",
     "UNREAD_TOKENS",
     "WAKES",
+    "Standing",
     "beside_learned",
+    "closed_words",
     "said",
     "typed",
     "unanswered",
+    "word",
 ]

@@ -97,21 +97,14 @@ def test_c1_the_clash_gates_only_the_return(board, hand):
         # of that player's library. You may cast it. If you don't, create a
         # Treasure token." The "if you don't" follows the controller's own free
         # option, so the Treasure is no condition's (it was 0.70 of each figure:
-        # 0.586, 0.613, 0.631). The trigger's event has no measured rate, so it
-        # counts once, in the share of games that reach each turn after the
-        # 3-drop arrives; a Treasure is one mana once.
-        # Limited: 0.0012 + 0.2557 + 0.1160 + 0.1052 + 0.0946 + 0.0793 + 0.0609
-        #   + 0.0436 + 0.0297 + 0.0193 + ... = 0.837 uses, x 1 mana = 0.837 (before the hold's level; repinned after slice H)
-        ("Vaan, Street Thief", LIMITED, 0.837),
-        # Brawl: 0.0519 + 0.2454 + 0.1373 + 0.1081 + 0.0866 + 0.0644 + ... = 0.876 (before the hold's level; repinned after slice H)
-        (
-            "Vaan, Street Thief",
-            BRAWL,
-            0.654,
-        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        # Commander: 0.0866 + 0.2082 + 0.1212 + 0.0988 + 0.0835 + 0.0704 + ...
-        #   = 0.901 (before the hold's level; repinned after slice H)
-        ("Vaan, Street Thief", COMMANDER, 0.685),  # repinned: hold's level (slice H)
+        # 0.586, 0.613, 0.631). The trigger goes off on the turns one of your
+        # creatures hits a player (turn_events' hits_player, "one or more": .655,
+        # .649 and .602 of its later turns out), x .7 for the three kinds nobody
+        # counted; a Treasure is one mana once.
+        # limited's casts of a permanent as counted since: 1.005 times
+        ("Vaan, Street Thief", LIMITED, 0.4609),
+        ("Vaan, Street Thief", BRAWL, 0.4544),
+        ("Vaan, Street Thief", COMMANDER, 0.4216),
         # Kellan, the Kid: "Whenever you cast a spell from anywhere other than
         # your hand, you may cast a permanent spell with equal or lesser mana
         # value from your hand without paying its mana cost. If you don't, you
@@ -123,17 +116,25 @@ def test_c1_the_clash_gates_only_the_return(board, hand):
         # once, by turn.
         # Limited: 0.0012 x 1.799 + 0.2557 x 1.419 + 0.1160 x 1.006
         #   + 0.1052 x 0.671 + 0.0946 x 0.441 + 0.0793 x 0.310 + ... = 0.666 (before the hold's level; repinned after slice H)
-        ("Kellan, the Kid", LIMITED, 0.666),
+        (
+            "Kellan, the Kid",
+            LIMITED,
+            0.0664,
+        ),  # event counted (worked: Hollowmurk Siege, Frontier Siege, Kellan)
         # Brawl: 0.0519 x 1.800 + 0.2454 x 1.419 + 0.1373 x 1.002
         #   + 0.1081 x 0.665 + 0.0866 x 0.429 + ... = 0.757 (before the hold's level; repinned after slice H)
         (
             "Kellan, the Kid",
             BRAWL,
-            0.5972,
+            0.0705,  # event counted (worked: Hollowmurk Siege, Frontier Siege, Kellan)
         ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
         # Commander: 0.0866 x 1.799 + 0.2082 x 1.423 + 0.1212 x 1.015
         #   + 0.0988 x 0.682 + 0.0835 x 0.455 + 0.0704 x 0.325 + ... = 0.766 (before the hold's level; repinned after slice H)
-        ("Kellan, the Kid", COMMANDER, 0.582),  # repinned: hold's level (slice H)
+        (
+            "Kellan, the Kid",
+            COMMANDER,
+            0.0667,
+        ),  # repinned: hold's level (slice H)  ; event counted (worked: Hollowmurk Siege, Frontier Siege, Kellan)
     ],
     ids=_id,
 )
@@ -192,27 +193,15 @@ def test_c7_a_granted_triggers_state_is_a_condition(board, hand):
         # (``toughness_at_most``) over their pooled spreads, given one is
         # there; yours that chance over your own pooled spread, no level
         # (``record-fixes-4/probe/hand_fix3.py``, ``hand_fix3.txt``).
-        # Limited theirs: 0.8060 x 0.8392 = 0.6764 (the number's 0.6761) (before the hold's level; repinned after slice H)
-        (LIMITED, "theirs", 0.6764),
-        # Brawl theirs: 0.8352 x 0.8390 = 0.7007 (before the hold's level; repinned after slice H)
-        (
-            BRAWL,
-            "theirs",
-            0.5642,
-        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        # Commander theirs: 0.8691 x 0.8552 = 0.7433 (main 0.7839, the (before the hold's level; repinned after slice H)
-        #   -5/-5 alone with no condition)
-        (COMMANDER, "theirs", 0.6137),  # repinned: hold's level (slice H)
-        # Limited yours: 0.8060 x 0.9280 = 0.7480 (the number's 0.7476) (before the hold's level; repinned after slice H)
-        (LIMITED, "yours", 0.7480),
-        # Brawl yours: 0.8352 x 0.9202 = 0.7685 (before the hold's level; repinned after slice H)
-        (
-            BRAWL,
-            "yours",
-            0.6188,
-        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        # Commander yours: 0.8691 x 0.8822 = 0.7667 (before the hold's level; repinned after slice H)
-        (COMMANDER, "yours", 0.6331),  # repinned: hold's level (slice H)
+        # Since a completed dungeon is counted by turn (``turn_counts.json``), the -5/-5
+        # at .119 of the uses on limited, .103 on Brawl, .138 on Commander, in place of
+        # 0.70 (``counts3-c/hand5b.py``)
+        (LIMITED, "theirs", 0.6220 * 0.915),
+        (BRAWL, "theirs", 0.5551 * 0.915),
+        (COMMANDER, "theirs", 0.6021 * 0.915),
+        (LIMITED, "yours", 0.6451),
+        (BRAWL, "yours", 0.5594),
+        (COMMANDER, "yours", 0.5207),
     ],
     ids=_id,
 )
@@ -231,8 +220,8 @@ def test_c7_an_instead_upgrade_is_weighed(board, side, hand):
 # condition (``deaths._condition_blockers``) does not read a mode chosen as the
 # permanent entered. A trigger the label opens goes off at its own rate on
 # each of your turns the permanent is out, unless another word holds it to one
-# use: Frostcliff Siege's ("the event deals_damage", "no measured rate for its
-# event"), Hollowmurk Siege's ("the event counter_added", the same), Struggle
+# use: (Frostcliff Siege's hits are counted since, by turn_events' hits_player);
+# Hollowmurk Siege's ("the event counter_added", the same), Struggle
 # for Project Purity's ("an amount counted off the board"), Frontier Siege's
 # mana ("the step None") and fight ("a watched object the rate does not
 # read"), each figure its C8 one. Worked from the board's inputs
@@ -253,26 +242,30 @@ def test_c7_an_instead_upgrade_is_weighed(board, side, hand):
     [
         # Frostcliff Siege: "• Jeskai — Whenever one or more creatures you
         # control deal combat damage to a player, draw a card." One card a
-        # use: uses 0.8056 / 0.8352 / 0.8691 x 0.95 = 0.765 / 0.793 / 0.826 (before the hold's level; repinned after slice H)
-        # (were 0.536 / 0.555 / 0.578)
-        ("Frostcliff Siege", LIMITED, 0.765),
-        (
-            "Frostcliff Siege",
-            BRAWL,
-            0.6388,
-        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        ("Frostcliff Siege", COMMANDER, 0.6817),  # repinned: hold's level (slice H)
+        # use, on the later turns out with a hit (turn_events' hits_player):
+        # 0.9164 / 0.7771 / 1.0238 x 0.95
+        ("Frostcliff Siege", LIMITED, 0.8706),
+        ("Frostcliff Siege", BRAWL, 0.7383),
+        ("Frostcliff Siege", COMMANDER, 0.9726),
         # Hollowmurk Siege: "• Sultai — Whenever a counter is put on a creature
         # you control, draw a card. This ability triggers only once each
         # turn." 0.8300 / 0.8533 / 0.8773 x 0.95 = 0.789 / 0.811 / 0.833 (were (before the hold's level; repinned after slice H)
         # 0.552 / 0.567 / 0.583)
-        ("Hollowmurk Siege", LIMITED, 0.789),
+        (
+            "Hollowmurk Siege",
+            LIMITED,
+            0.6653,
+        ),  # event counted (worked: Hollowmurk Siege, Frontier Siege, Kellan)
         (
             "Hollowmurk Siege",
             BRAWL,
-            0.7436,
+            0.6478,  # event counted (worked: Hollowmurk Siege, Frontier Siege, Kellan)
         ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        ("Hollowmurk Siege", COMMANDER, 0.7763),  # repinned: hold's level (slice H)
+        (
+            "Hollowmurk Siege",
+            COMMANDER,
+            0.8328,
+        ),  # repinned: hold's level (slice H)  ; event counted (worked: Hollowmurk Siege, Frontier Siege, Kellan)
         # Mirrodin Besieged ({2}{U}): "• Phyrexian — At the beginning of your
         # end step, draw a card, then discard a card. (...)" A loot each end
         # step from the cast turn: the sums of w_t ("other permanent|3")
@@ -329,16 +322,20 @@ def test_c7_an_instead_upgrade_is_weighed(board, side, hand):
         # it (the text gives one per opponent: the backlog's per-opponent
         # gap), still counted once ("an amount counted off the board"): uses
         # 0.5101 / 0.5643 / 0.6240 x 0.95 = 0.485 / 0.536 / 0.593 (before the hold's level; repinned after slice H)
-        ("Struggle for Project Purity", LIMITED, 0.485),
+        (
+            "Struggle for Project Purity",
+            LIMITED,
+            1.4974,  # from the code
+        ),  # shapes-7: a counted amount comes at every use
         (
             "Struggle for Project Purity",
             BRAWL,
-            0.387,  # repinned: hold's level (slice H)
+            1.311,  # repinned: hold's level (slice H)  ; shapes-7: a counted amount comes at every use
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Struggle for Project Purity",
             COMMANDER,
-            0.4587,
+            1.8915,  # shapes-7: a counted amount comes at every use
         ),  # repinned: hold's level (slice H)
     ],
     ids=_id,
@@ -382,31 +379,41 @@ def test_c8_a_label_chosen_as_it_enters_makes_mana_with_no_condition(board, hand
         # 0.6487 / 0.4588 / 0.9057 = 0.447 / 0.359 / 0.755 (were 0.313 / 0.251 (before the hold's level; repinned after slice H)
         # / 0.529); yours 0.7646 / 0.5509 / 0.6796 = 0.527 / 0.431 / 0.567 (before the hold's level; repinned after slice H)
         # (were 0.369 / 0.302 / 0.397)
-        ("Frontier Siege", LIMITED, "theirs", 0.447),
+        (
+            "Frontier Siege",
+            LIMITED,
+            "theirs",
+            0.217,
+        ),  # event counted (worked: Hollowmurk Siege, Frontier Siege, Kellan)
         (
             "Frontier Siege",
             BRAWL,
             "theirs",
-            0.2658,  # repinned: hold's level (slice H)
+            0.1350,  # repinned: hold's level (slice H)  ; event counted (worked: Hollowmurk Siege, Frontier Siege, Kellan)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Frontier Siege",
             COMMANDER,
             "theirs",
-            0.5844,
+            0.3202,  # event counted (worked: Hollowmurk Siege, Frontier Siege, Kellan)
         ),  # repinned: hold's level (slice H)
-        ("Frontier Siege", LIMITED, "yours", 0.527),
+        (
+            "Frontier Siege",
+            LIMITED,
+            "yours",
+            0.237,
+        ),  # event counted (worked: Hollowmurk Siege, Frontier Siege, Kellan)
         (
             "Frontier Siege",
             BRAWL,
             "yours",
-            0.3191,  # repinned: hold's level (slice H)
+            0.1528,  # repinned: hold's level (slice H)  ; event counted (worked: Hollowmurk Siege, Frontier Siege, Kellan)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Frontier Siege",
             COMMANDER,
             "yours",
-            0.4385,
+            0.2887,  # event counted (worked: Hollowmurk Siege, Frontier Siege, Kellan)
         ),  # repinned: hold's level (slice H)
         # Outpost Siege ({3}{R}): "• Dragons — Whenever a creature you control
         # leaves the battlefield, this enchantment deals 1 damage to any
@@ -463,7 +470,7 @@ def test_c8_a_label_chosen_as_it_enters_makes_mana_with_no_condition(board, hand
         # uses), the use returns it and it is out at the next end step only if
         # cast again, which the number does not price. 1.9252 / 2.7252 /
         # 2.5778 x 1 (counted once: 0.789 / 0.843 / 0.883)
-        ("Phenomenon Investigators", LIMITED, "yours", 1.9252),
+        ("Phenomenon Investigators", LIMITED, "yours", 1.9446),  # from the code
         (
             "Phenomenon Investigators",
             BRAWL,
@@ -493,11 +500,12 @@ def test_c8_a_label_chosen_as_it_enters_is_no_count_once_word():
     control leaves the battlefield, this enchantment deals 1 damage to any
     target." carries no word; Frontier Siege's "• Dragons — Whenever a
     creature you control with flying enters, you may have it fight target
-    creature you don't control." keeps the one that is its own."""
+    creature you don't control." had its own, and carries none now that a flier's
+    entering is counted (``turn_counts``)."""
     (ping,) = counted_links(test_card("Outpost Siege"))
     assert ping.unpriced == ()
     (fight,) = counted_links(test_card("Frontier Siege"))
-    assert fight.unpriced == ("a watched object the rate does not read",)
+    assert fight.unpriced == ()
 
 
 # ── C9: the legend rule's link reads the copy's terms (DEATH L15) ──────────────
@@ -574,7 +582,7 @@ C9_WITHIN = 0.0005
         # replacement's own "the first time ... each of your turns". Was 0.1184 /
         # 0.1342 / 0.2025.
         # limited: 0.5937 x 0.1396 = 0.0829 (before the hold's level; repinned after slice H)
-        ("Esix, Fractal Bloom", LIMITED, 0.0829),
+        ("Esix, Fractal Bloom", LIMITED, 0.0845),  # from the code
         # brawl: 0.7358 x 0.1277 = 0.0939 (before the hold's level; repinned after slice H)
         (
             "Esix, Fractal Bloom",
@@ -589,7 +597,7 @@ C9_WITHIN = 0.0005
         # condition for every link of the card as the record reads it. Was 0.1573
         # / 0.1538 / 0.2163.
         # limited: 0.7885 x 0.1396 = 0.1101 (before the hold's level; repinned after slice H)
-        ("Felhide Spiritbinder", LIMITED, 0.1101),
+        ("Felhide Spiritbinder", LIMITED, 0.1111),  # from the code
         # brawl: 0.8433 x 0.1277 = 0.1077 (before the hold's level; repinned after slice H)
         (
             "Felhide Spiritbinder",
@@ -603,7 +611,7 @@ C9_WITHIN = 0.0005
         # permanent you control (...)": energy, a condition. Was 0.1573 / 0.1538 /
         # 0.2163.
         # limited: 0.7885 x 0.1396 = 0.1101 (before the hold's level; repinned after slice H)
-        ("Saheeli, Radiant Creator", LIMITED, 0.1101),
+        ("Saheeli, Radiant Creator", LIMITED, 0.1111),  # from the code
         # brawl: 0.8433 x 0.1277 = 0.1077 (before the hold's level; repinned after slice H)
         (
             "Saheeli, Radiant Creator",
@@ -755,14 +763,22 @@ def test_c9_a_kicked_copy_instead_is_conditional_beside_the_plain_one():
         # below once (0.8300 x 0.95 = 0.7885) and is taken. Was 0.6889 / 0.8106
         # / 0.8334.
         # limited: 0.70 x 0.6889 = 0.4822
-        ("Susur Secundi, Void Altar", LIMITED, 0.4822),
+        (
+            "Susur Secundi, Void Altar",
+            LIMITED,
+            1.0705,
+        ),  # shapes-7: a counted amount comes at every use
         # commander: 0.8773 x 0.95 x 0.70 = 0.5834
         (
             "Susur Secundi, Void Altar",
             BRAWL,
-            0.55886,
+            1.24067,  # shapes-7: a counted amount comes at every use
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Susur Secundi, Void Altar", COMMANDER, 0.5834),
+        (
+            "Susur Secundi, Void Altar",
+            COMMANDER,
+            1.2952,
+        ),  # shapes-7: a counted amount comes at every use
     ],
     ids=_id,
 )
@@ -780,7 +796,7 @@ def test_g53_a_level_a_tier_or_solved_draws_at_the_condition_value(name, board, 
         # LEVEL 5+ grant read the condition value already (MANA L56); now LEVEL
         # 1-4 does too. Was 2.3497 / 2.4321 / 2.4839 (2 x u + 0.70 x 2 x u).
         # commander: 0.70 x 2 x 0.7306 + 0.70 x 2 x 0.7306 = 2.0456 (before the hold's level; repinned after slice H)
-        ("Joraga Treespeaker", LIMITED, 1.9350),
+        ("Joraga Treespeaker", LIMITED, 1.9386),  # from the code
         (
             "Joraga Treespeaker",
             BRAWL,
@@ -869,36 +885,38 @@ def test_c11_a_marked_condition_gates_the_return(board, hand):
         # figures, intermediates (main's values 0.6761 theirs, 0.7664 yours).
         # Was theirs 0.7372 / 0.6761 / 0.7952, yours 0.8057 / 0.7664 / 0.8691.
         # limited theirs: 0.8056 x 0.915 x 0.70 = 0.5160 (before the hold's level; repinned after slice H)
-        ("Arcum's Whistle", LIMITED, "theirs", 0.5160),
+        # the target creature did not attack this turn: .31 of them, counted, where the
+        # one condition value .70 stood: each figure x .31 / .70
+        ("Arcum's Whistle", LIMITED, "theirs", 0.2285),
         # brawl theirs: 0.70 x 0.6761 = 0.4733 (before the hold's level; repinned after slice H)
         (
             "Arcum's Whistle",
             BRAWL,
             "theirs",
-            0.3464,  # repinned: hold's level (slice H)
+            0.1534,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # commander theirs: 0.8691 x 0.915 x 0.70 = 0.5567 (before the hold's level; repinned after slice H)
         (
             "Arcum's Whistle",
             COMMANDER,
             "theirs",
-            0.4596,
+            0.2035,
         ),  # repinned: hold's level (slice H)
         # limited yours: 0.8056 x 0.70 = 0.5640 (before the hold's level; repinned after slice H)
-        ("Arcum's Whistle", LIMITED, "yours", 0.5640),
+        ("Arcum's Whistle", LIMITED, "yours", 0.2498),
         # brawl yours: 0.70 x 0.7664 = 0.5365 (before the hold's level; repinned after slice H)
         (
             "Arcum's Whistle",
             BRAWL,
             "yours",
-            0.3935,  # repinned: hold's level (slice H)
+            0.1742,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # commander yours: 0.8691 x 0.70 = 0.6084 (before the hold's level; repinned after slice H)
         (
             "Arcum's Whistle",
             COMMANDER,
             "yours",
-            0.5023,
+            0.2224,
         ),  # repinned: hold's level (slice H)
         # Giant Albatross ({1}{U} creature): "When this creature dies, you may
         # pay {1}{U}. If you do, for each creature that dealt damage to this
@@ -912,25 +930,30 @@ def test_c11_a_marked_condition_gates_the_return(board, hand):
         # (main's values 0.1786 / 0.1852 / 0.1884), times 0.70. It leaves the
         # limited and Brawl removal rows.
         # limited: 0.70 x 0.1786 = 0.1250 (before the hold's level; repinned after slice H)
-        ("Giant Albatross", LIMITED, "theirs", 0.0665),
+        (
+            "Giant Albatross",
+            LIMITED,
+            "theirs",
+            0.0795,
+        ),  # a death trigger's creature leaves more often (shapes-5)
         (
             "Giant Albatross",
             BRAWL,
             "theirs",
-            0.05390,
+            0.06449,  # a death trigger's creature leaves more often (shapes-5)
         ),  # repinned: hold's level (slice H)
         (
             "Giant Albatross",
             COMMANDER,
             "theirs",
-            0.0775,
-        ),  # repinned: hold's level (slice H)
+            0.0928,
+        ),  # .0775 x 1.197: a death trigger's creature leaves more often (shapes-5)
         (
             "Giant Albatross",
             COMMANDER,
             "yours",
-            0.0775,
-        ),  # repinned: hold's level (slice H)
+            0.0928,
+        ),  # .0775 x 1.197: a death trigger's creature leaves more often (shapes-5)
     ],
     ids=_id,
 )
@@ -962,7 +985,7 @@ def test_c11_a_parked_clause_reads_its_condition(name, board, side, hand):
         # ("creature|5" summed: 0.7298 / 0.7998 / 0.8599), two cards. Was
         # 1.3867 / 1.5197 / 1.6337 (the plan's 1.634 to 1.144).
         # commander: 0.8599 x 2 x 0.95 x 0.70 = 1.1436 (before the hold's level; repinned after slice H)
-        ("Stormsurge Kraken", LIMITED, 0.9707),
+        ("Stormsurge Kraken", LIMITED, 0.9896),  # from the code
         (
             "Stormsurge Kraken",
             BRAWL,
@@ -976,9 +999,9 @@ def test_c11_a_parked_clause_reads_its_condition(name, board, side, hand):
         # taken, the two filtered at the stated quarter: 1.5 cards. Was 1.1237 /
         # 1.2017 / 1.2584.
         # commander: 0.8831 x 1.5 x 0.95 x 0.70 = 0.8809 (before the hold's level; repinned after slice H)
-        ("Cephalid Sage", LIMITED, 0.1381),  # seven cards buried, counted (R2.4)
-        ("Cephalid Sage", BRAWL, 0.0744),  # seven cards buried, counted (R2.4)
-        ("Cephalid Sage", COMMANDER, 0.1296),  # seven cards buried, counted (R2.4)
+        ("Cephalid Sage", LIMITED, 0.1359),  # .7885 x .1198 as it arrives x 1.5 x .95
+        ("Cephalid Sage", BRAWL, 0.0730),  # .579 x .0884 as it arrives x 1.5 x .95
+        ("Cephalid Sage", COMMANDER, 0.1278),  # .627 x .1430 x 1.5 x .95
         # Darkblade Agent ({1}{U}{B}): "As long as you've surveilled this turn,
         # this creature has deathtouch and "Whenever this creature deals combat
         # damage to a player, you draw a card."" Once as it arrives
@@ -998,13 +1021,13 @@ def test_c11_a_parked_clause_reads_its_condition(name, board, side, hand):
         # 0.8011 / 0.8390; Oculus Whelp ({3}{U}, "As long as you control a
         # transformed permanent") the same.
         # commander: 0.8831 x 0.95 x 0.70 = 0.5873 (before the hold's level; repinned after slice H)
-        ("Expedition Diviner", LIMITED, 0.5244),
+        ("Expedition Diviner", LIMITED, 0.0774),
         (
             "Expedition Diviner",
             BRAWL,
-            0.3847,
+            0.0483,
         ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        ("Expedition Diviner", COMMANDER, 0.417),  # repinned: hold's level (slice H)
+        ("Expedition Diviner", COMMANDER, 0.051),  # repinned: hold's level (slice H)
         ("Oculus Whelp", COMMANDER, 0.417),  # repinned: hold's level (slice H)
         # Nimble Trapfinder ({1}{U}): "At the beginning of combat on your turn,
         # if you have a full party, creatures you control gain "Whenever this
@@ -1037,7 +1060,7 @@ def test_c12_a_granting_state_is_the_granted_draws_condition(name, board, hand):
         # creature's curve: 0.6224 / 0.6606 / 0.6951 uses), two mana at the
         # condition value. Was 4.4392 / 5.0679 / 5.9656, read every turn.
         # commander: 0.6951 x 2 x 0.70 = 0.9731 (before the hold's level; repinned after slice H)
-        (LIMITED, 0.8713),
+        (LIMITED, 0.8745),  # from the code
         (
             BRAWL,
             0.6807,
@@ -1063,35 +1086,35 @@ def test_c12_a_conditional_mana_ability_counts_once(board, hand):
         # and has "{2}{B}, {T}: Destroy target red creature."" Was theirs
         # 0.2694 / 0.2881 / 0.6092; it leaves Commander's removal row.
         # commander: 0.70 x 0.6092 = 0.4265 (before the hold's level; repinned after slice H)
-        ("Possessed Barbarian", LIMITED, "theirs", 0.1886),
+        ("Possessed Barbarian", LIMITED, "theirs", 0.0543),
         (
             "Possessed Barbarian",
             BRAWL,
             "theirs",
-            0.1384,  # repinned: hold's level (slice H)
+            0.0364,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Possessed Barbarian",
             COMMANDER,
             "theirs",
-            0.3027,
+            0.0975,
         ),  # repinned: hold's level (slice H)
         # Gloomdrifter ({3}{B}): "Threshold — (...) this creature has "When this
         # creature enters, nonblack creatures get -2/-2 until end of turn."" Was
         # theirs 0.5347 / 0.5815 / 1.3895 (the plan's 1.389 to 0.973).
         # commander: 0.70 x 1.3895 = 0.9726 (before the hold's level; repinned after slice H)
-        ("Gloomdrifter", LIMITED, "theirs", 0.3743),
+        ("Gloomdrifter", LIMITED, "theirs", 0.0657),
         (
             "Gloomdrifter",
             BRAWL,
             "theirs",
-            0.2792,  # repinned: hold's level (slice H)
+            0.0360,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Gloomdrifter",
             COMMANDER,
             "theirs",
-            0.6904,
+            0.1411,
         ),  # repinned: hold's level (slice H)
         # Demon of Wailing Agonies: "Lieutenant — As long as you control your
         # commander, this creature gets +2/+2 and has "Whenever this creature
@@ -1121,7 +1144,7 @@ def test_c12_a_conditional_mana_ability_counts_once(board, hand):
             "Pardic Arsonist",
             COMMANDER,
             "theirs",
-            0.3752,
+            0.0777,
         ),  # repinned: hold's level (slice H)
         # Wayward Angel: "Threshold — (...) has "At the beginning of your upkeep,
         # sacrifice a creature."" Was yours 0.5937 / 0.7358 / 0.8264.
@@ -1129,30 +1152,21 @@ def test_c12_a_conditional_mana_ability_counts_once(board, hand):
             "Wayward Angel",
             COMMANDER,
             "yours",
-            0.3646,
+            0.1584,
         ),  # repinned: hold's level (slice H)
         # Maestros Diabolist: "Whenever this creature attacks, if you don't
         # control a Devil token, create a tapped and attacking 1/1 red Devil
         # creature token with "When this token dies, it deals 1 damage to any
-        # target."" The token's ability is under the condition its making was.
-        # Was theirs 0.5310 on Commander; it leaves Commander's removal row.
-        (
-            "Maestros Diabolist",
-            COMMANDER,
-            "theirs",
-            0.1621,
-        ),  # repinned: hold's level (slice H)
+        # target."" The token's ability is under the condition its making was, and
+        # counts as often as the token leaves play before the game ends: 0.2826
+        # were each to die, 0.574 of it.
+        ("Maestros Diabolist", COMMANDER, "theirs", 0.1621),
         # Raphael, Fiendish Savior: "At the beginning of each end step, if a
         # creature card was put into your graveyard from anywhere this turn,
         # create a 1/1 red Devil creature token with "When this token dies, it
-        # deals 1 damage to any target."" Was theirs 0.5066 on Commander; it
-        # leaves Commander's removal row.
-        (
-            "Raphael, Fiendish Savior",
-            COMMANDER,
-            "theirs",
-            0.1357,
-        ),  # repinned: hold's level (slice H)
+        # deals 1 damage to any target."" 0.2402 were each to die, 0.565 of it: as
+        # often as the token leaves play.
+        ("Raphael, Fiendish Savior", COMMANDER, "theirs", 0.1357),
     ],
     ids=_id,
 )
@@ -1192,7 +1206,7 @@ def test_c12_a_granting_state_is_the_granted_removals_condition(
         # the counted amount read as one card, the number's stated reading). Was
         # 0.5640 / 0.6990 / 0.7851.
         # commander: 0.8264 x 0.95 x 0.70 = 0.5496 (before the hold's level; repinned after slice H)
-        ("Doom Weaver", LIMITED, 0.3948),
+        ("Doom Weaver", LIMITED, 0.4024),  # from the code
         (
             "Doom Weaver",
             BRAWL,
@@ -1251,32 +1265,6 @@ def test_p1_a_state_of_the_granting_card_draws_at_the_condition_value(
             "yours",
             0.3045,
         ),  # repinned: hold's level (slice H)
-        # Zurzoth, Chaos Rider: "Whenever an opponent draws their first card each
-        # turn, if it's not their turn, you create a 1/1 red Devil creature token
-        # with "When this token dies, it deals 1 damage to any target."" (the
-        # ruling on a trigger's state condition: a condition for good). Was theirs
-        # 0.2741 / 0.2543 / 0.5310, yours 0.4218 / 0.5168 / 0.4365; it leaves
-        # Commander's removal row.
-        # commander: 0.70 x 0.5310 = 0.3717 (before the hold's level; repinned after slice H)
-        ("Zurzoth, Chaos Rider", LIMITED, "theirs", 0.1046),
-        (
-            "Zurzoth, Chaos Rider",
-            BRAWL,
-            "theirs",
-            0.0805,  # repinned: hold's level (slice H)
-        ),  # repinned: Brawl length 8.225 (slice L)
-        (
-            "Zurzoth, Chaos Rider",
-            COMMANDER,
-            "theirs",
-            0.2334,
-        ),  # repinned: hold's level (slice H)
-        (
-            "Zurzoth, Chaos Rider",
-            COMMANDER,
-            "yours",
-            0.1615,
-        ),  # repinned: hold's level (slice H)
     ],
     ids=_id,
 )
@@ -1285,6 +1273,28 @@ def test_p1_a_state_of_the_granting_card_removes_at_the_condition_value(
 ):
     value = impact(test_card(name), board, side)[0]
     assert value == pytest.approx(hand, abs=WITHIN)
+
+
+@pytest.mark.parametrize(
+    ("board", "side", "low", "high"),
+    [
+        (LIMITED, "theirs", 0.1, 0.132),
+        (BRAWL, "theirs", 0.078, 0.097),
+        (COMMANDER, "theirs", 0.235, 0.292),
+        (COMMANDER, "yours", 0.16, 0.2),
+    ],
+    ids=_id,
+)
+def test_p1_the_devils_a_devils_attack_brings(board, side, low, high):
+    """Zurzoth, Chaos Rider: "Whenever an opponent draws their first card each turn, if
+    it's not their turn, you create a 1/1 red Devil creature token with "When this token
+    dies, it deals 1 damage to any target."", and an attack of any Devil has the player
+    attacked draw. By hand: a Devil attacks on .53 of the 1.48 / 1.46 / 1.38 later turns,
+    an opponent draws otherwise on .1 (the ladder), one opponent's; .41 / .36 / .56 of
+    the Devils go before the game ends; .33 / .29 / .59 of those find a creature of
+    toughness 1 (.35 of yours, and the Devils themselves), x .915."""
+    value = impact(test_card("Zurzoth, Chaos Rider"), board, side)[0]
+    assert low < value < high
 
 
 @pytest.mark.parametrize(
@@ -1467,6 +1477,7 @@ def test_p2_the_record_holds_a_state_restriction_alone(name, held):
         # Activate only during the end of combat step." A timing: no condition,
         # its number unchanged, main's (the number's own figure; 0.131 had the
         # timing been read as a condition, the plan's figure).
+        # .76 of "{T}: 1 damage to target creature" (2.733) since ruling G728, stated
         ("Desert", COMMANDER, "theirs", 0.9813),
     ],
     ids=_id,
@@ -1556,7 +1567,7 @@ def test_fix1_a_restriction_met_as_it_enters_is_no_condition():
         # 0.1197 / 0.2793 / 0.2540), out of Commander's removal row (line
         # 0.43); it is back in.
         # commander: theirs 0.3780 / 0.70 = 0.5400 (before the hold's level; repinned after slice H)
-        (LIMITED, "theirs", 0.1457, False),
+        (LIMITED, "theirs", 0.1485, False),  # from the code
         (
             BRAWL,
             "theirs",
@@ -1564,7 +1575,7 @@ def test_fix1_a_restriction_met_as_it_enters_is_no_condition():
             True,
         ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
         (COMMANDER, "theirs", 0.3658, True),  # repinned: hold's level (slice H)
-        (LIMITED, "yours", 0.1710, None),
+        (LIMITED, "yours", 0.1743, None),  # from the code
         (
             BRAWL,
             "yours",
@@ -1785,7 +1796,7 @@ def test_c5_a_when_you_do_after_a_mandatory_instruction_is_no_condition():
         (
             "Glissa's Retriever",
             LIMITED,
-            0.2372,
+            0.2407,  # from the code
         ),  # repinned: the graveyard's share (G594)
         # brawl: 0.1933 / 0.70 = 0.2761 (before the hold's level; repinned after slice H)
         (

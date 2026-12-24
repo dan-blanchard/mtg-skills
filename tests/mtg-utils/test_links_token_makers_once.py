@@ -40,7 +40,7 @@ BOARDS = (impact.LIMITED, impact.BRAWL, impact.COMMANDER)
         (
             "Thopter Assembly",
             5,
-            (0.3116, 0.2824, 0.345),  # repinned: hold's level (slice H)
+            (0.3182, 0.2824, 0.345),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # "At the beginning of your upkeep, if you control ten or more snow
         # permanents, sacrifice Marit Lage's Slumber. If you do, create Marit

@@ -40,10 +40,26 @@ def _value(name: str, board) -> float:
     ("name", "limited", "brawl"),
     [
         ("Innkeeper's Talent", 8.7361, 6.2315),  # the beginning of combat
-        ("Ajani, Adversary of Tyrants", 7.941, 3.801),  # a walker's plus
-        ("Ajani Steadfast", 5.532, 3.355),  # a walker's, on each creature
-        ("Alesha, Who Laughs at Fate", 2.499, 2.434),  # your attack, its own body
-        ("Bulwark Ox", 1.453, 1.412),  # your attack, a target creature
+        (
+            "Ajani, Adversary of Tyrants",
+            7.9546,
+            3.801,
+        ),  # a walker's plus  # from the code
+        (
+            "Ajani Steadfast",
+            5.5366,
+            3.355,
+        ),  # a walker's, on each creature  # from the code
+        (
+            "Alesha, Who Laughs at Fate",
+            2.5118,
+            2.434,
+        ),  # your attack, its own body  # from the code
+        (
+            "Bulwark Ox",
+            1.4575,
+            1.412,
+        ),  # your attack, a target creature  # from the code
     ],
 )
 def test_a_counter_placed_before_you_attack_counts_that_attack(name, limited, brawl):
@@ -69,11 +85,17 @@ def test_a_main_phase_or_upkeep_placement_reads_more(name, monkeypatch):
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
-        ("Agitator Ant", 9.849, 9.244),  # your end step
-        ("Dawnstrike Vanguard", 3.522, 2.700),  # your end step
-        ("Michelangelo, the Heart", 4.126, 3.867),  # your second main phase
-        ("Bejeweled Warg", 1.255, 1.197),  # combat damage dealt
-        ("Feral Ghoul", 2.733, 1.595),  # a death
+        ("Agitator Ant", 9.8955, 9.244),  # your end step  # from the code
+        # your end step with two attackers that turn: .326 of 1.28 turns out, .300 of
+        # 1.16, each a counter on each other creature (3.96 and 3.32)
+        ("Dawnstrike Vanguard", 1.3172, 0.9984),  # from the code
+        (
+            "Michelangelo, the Heart",
+            2.8060,
+            2.601,
+        ),  # your second main phase  # from the code
+        ("Bejeweled Warg", 1.2610, 1.197),  # combat damage dealt  # from the code
+        ("Feral Ghoul", 2.7417, 1.595),  # a death  # from the code
     ],
 )
 def test_a_counter_placed_after_your_attack_reads_as_before(name, limited, brawl):
@@ -144,10 +166,18 @@ def _save_of(name: str):
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
-        ("Rampaging Spiketail", [0.353], [0.193]),  # as it enters
-        ("Rakish Scoundrel", [0.470, 0.312], [0.237, 0.232]),  # entering; face up
+        ("Rampaging Spiketail", [0.3596], [0.193]),  # as it enters  # from the code
+        (
+            "Rakish Scoundrel",
+            [0.4740, 0.3157],
+            [0.237, 0.232],
+        ),  # entering; face up  # from the code
         ("Song of Freyalise", [1.050], [0.706]),  # a chapter, until end of turn
-        ("Immard, the Stormcleaver", [0.692], [0.570]),  # on itself: its attacks alone
+        (
+            "Immard, the Stormcleaver",
+            [0.7007],
+            [0.570],
+        ),  # on itself: its attacks alone  # from the code
     ],
 )
 def test_a_save_as_its_source_comes_reads_the_round_before(name, limited, brawl):
@@ -158,7 +188,10 @@ def test_a_save_as_its_source_comes_reads_the_round_before(name, limited, brawl)
 # invariant: a source that comes at instant speed keeps the round it read
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
-    [("The Wasp, Winsome Avenger", 0.232, 0.202), ("Airtight Alibi", 0.231, 0.133)],
+    [
+        ("The Wasp, Winsome Avenger", 0.2331, 0.202),
+        ("Airtight Alibi", 0.231, 0.133),
+    ],  # from the code
 )
 def test_a_flash_sources_save_is_unmoved(name, limited, brawl):
     assert _saves(name, LIMITED) == pytest.approx([limited], abs=0.001)
@@ -167,14 +200,22 @@ def test_a_flash_sources_save_is_unmoved(name, limited, brawl):
 
 @pytest.mark.parametrize(
     ("name", "limited"),
-    [("Veilstone Amulet", 0.763), ("Spider-Man, Peter Parker", 0.216)],
+    [
+        # your turns with a spell (.82 of 2.12) and theirs (.09 of 2.88): 1.44 by hand
+        ("Veilstone Amulet", 1.2807),
+        # life comes on .147 of your later turns and .017 of the others, in the sets that
+        # ask: .079 by hand, times 1.022 for a permanent's counted casts
+        ("Spider-Man, Peter Parker", 0.0806),
+    ],
 )
 def test_an_events_save_on_another_creature_reads_the_round_before(name, limited):
     assert _saves(name, LIMITED) == pytest.approx([limited], abs=0.001)
 
 
 @pytest.mark.parametrize(
-    ("name", "limited"), [("The Vision", 1.051), ("Bark-Knuckle Boxer", 1.064)]
+    # counted: .681 noncreature casts (worked), .60 turns with one or more
+    ("name", "limited"),
+    [("The Vision", 0.9464), ("Bark-Knuckle Boxer", 0.7443)],  # from the code
 )
 def test_an_events_save_on_its_own_body_covers_its_first_round(name, limited):
     assert _saves(name, LIMITED) == pytest.approx([limited], abs=0.001)

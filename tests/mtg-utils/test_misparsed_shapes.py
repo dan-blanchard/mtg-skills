@@ -3475,3 +3475,54 @@ def test_opponents_cant_block_canary():
         "controller": "Opponent",
         "properties": [_EVEN],
     }
+
+
+@pytest.mark.retirement_canary
+def test_die_result_target_canary():
+    """Spiked Pit Trap's "Choose target creature, then roll a d20. ... deals 5 damage to
+    that creature": phase types the results' damage on ``TriggeringSource``, which an
+    activated ability has none of; the stage writes ``ParentTarget``, the creature
+    chosen. A trigger's own (Mathise, Surge Channeler) is left alone."""
+    (rec,) = test_phase_records("Spiked Pit Trap")
+
+    def hit(face: dict) -> list[dict]:
+        (ability,) = face["abilities"]
+        results = ability["sub_ability"]["effect"]["results"]
+        return [result["effect"]["effect"]["target"] for result in results]
+
+    assert hit(rec) == [{"type": "TriggeringSource"}] * 2, (
+        "misparsed_shapes die results: RETIRE-READY — phase types Spiked Pit Trap's "
+        "damage on the creature chosen. Delete the row and this canary."
+    )
+    assert [one["type"] for one in hit(correct_misparsed_shapes(rec))] == [
+        "ParentTarget"
+    ] * 2
+    (other,) = test_phase_records("Mathise, Surge Channeler")
+    assert correct_misparsed_shapes(other)["triggers"] == other["triggers"]
+
+
+@pytest.mark.retirement_canary
+def test_targeting_spells_controller_canary():
+    """ "Whenever ~ becomes the target of a spell you control" (Illuminator Virtuoso), "a
+    spell an opponent controls" (Reality Smasher): phase types the source of "a spell"
+    alone (Goldspan Dragon, left as it is). The stage writes the controller, as phase
+    does in "a spell or ability you control" (Heartfire Hero)."""
+
+    def sources(rec: dict) -> list[dict]:
+        return [
+            t["valid_source"] for t in rec["triggers"] if t["mode"] == "BecomesTarget"
+        ]
+
+    whose = {"Illuminator Virtuoso": "You", "Reality Smasher": "Opponent"}
+    for name, controller in whose.items():
+        rec = test_phase_records(name)[0]
+        assert sources(rec) == [{"type": "StackSpell"}], (
+            "misparsed_shapes targeting spell's controller: RETIRE-READY - phase types "
+            f"{name}'s. Delete the row and this canary."
+        )
+        (source,) = sources(correct_misparsed_shapes(rec))
+        hero = sources(test_phase_records("Heartfire Hero")[0])[0]["filters"][0]
+        typed = {**hero["filters"][1], "controller": controller}
+        assert source == {"type": "And", "filters": [{"type": "StackSpell"}, typed]}
+    dragon = test_phase_records("Goldspan Dragon")[0]
+    assert sources(correct_misparsed_shapes(dragon)) == [{"type": "StackSpell"}]

@@ -60,6 +60,7 @@ from mtg_utils._analysis.card_reads import part_of
 from mtg_utils._analysis.links import ability_boost_impact as abi
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import how_often
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
@@ -134,6 +135,10 @@ ACTIVATED_OTHERS = (
     " first (G249.9)"
 )
 LOYALTY = "a loyalty save: no measurement"
+#: A planeswalker that makes a creature of itself for a turn and saves it: the body it
+#: is then comes on every turn the planeswalker is out (``bodies.ANIMATED``), as one
+#: that no attack ends.
+ITS_OWN_BODY = "the save of the body it makes of itself: in that body's turns"
 TRIGGERED = "a triggered save: its event, not the removal (M-P3)"
 NOT_INSTANT = "a sorcery-speed save: cast before the removal (M-P3)"
 PARKED = pr.PARKED
@@ -172,6 +177,7 @@ WORDS: tuple[str, ...] = (
     ACTIVATED_SELF,
     ACTIVATED_OTHERS,
     LOYALTY,
+    ITS_OWN_BODY,
     TRIGGERED,
     NOT_INSTANT,
     PARKED,
@@ -253,6 +259,8 @@ _YOURS, _STATIC, _TAPPED = "yours", "static", "tapped"
 _GIVEN: frozenset[str] = frozenset({"discard", _LANDS, _TAPPED})
 _TURN = "turn"
 
+#: An Aura with flash that protects its bearer for the turn it enters.
+LANDING_ROW = "R2P.flash.o4"
 _ONE = "ONE"
 _ALL = "ALL"
 _CTR = "ctr"
@@ -508,14 +516,16 @@ def use_word(link: ProtectionLink, card: dict) -> str:
     is, by its row of ``data/quick_pass.json``)."""
     word = _word_of(link)
     if word == LOYALTY:
-        return word
+        return ITS_OWN_BODY if link.protects == _SELF else word
     if link.back_face:
         return BACK_FACE
-    if link.quality or link.verb == "protection":
+    picked = pi.chosen(link) is not None
+    if (link.quality or link.verb == "protection") and not picked:
         return pi.QUALITY
-    if link.verb in save_inputs()["population"]["phase_verbs"]:
+    gone = link.verb in save_inputs()["population"]["phase_verbs"]
+    if gone and (link.protects != _SELF or link.lasting != _ACTIVATED):
         return PHASE_GONE
-    if link.verb not in _USE_VERBS:
+    if link.verb not in _USE_VERBS and not gone and not picked:
         return FOG if link.verb == "prevent_damage" else NO_SAVE_VERB
     b = _beside(link, card)
     if link.gives_up:
@@ -549,6 +559,8 @@ def use_word(link: ProtectionLink, card: dict) -> str:
 
 def save_word(link: ProtectionLink, card: dict) -> str:
     """Why a save for a turn reads 0 (``""``: M-P3's row or a use reads it)."""
+    if link.as_it_lands:
+        return ""
     if link.lasting in (_ACTIVATED, _TRIGGERED):
         return use_word(link, card)
     return "" if _alone_row(link, card) else save_row(link, card)[1]
@@ -626,8 +638,21 @@ def _covers(
         return (lambda u: later_on(u) if ready else 0.0), later_on, 0
     first, later, lag = _comes(b) or (0.0, 0.0, 0)
     f = half[_OWN] * given
-    each = f * (later if later >= 0 else board.event_rate)
-    return lambda _u: f * first, lambda _u: each, lag
+    if later < 0:
+        event = b.rate_event
+        if b.who != "one" and isinstance(event, how_often.Event):
+            # a second one the same turn protects the same creatures again
+            event = replace(event, once=True)
+        return (lambda _u: f * first), (lambda u: f * _comes_on(event, board, u)), lag
+    return lambda _u: f * first, lambda _u: f * later, lag
+
+
+def _comes_on(event: object, board: Board, turn: int) -> float:
+    """How often the round of own turn ``turn`` brings what a save's trigger waits for
+    (``how_often``), the board's stated rate where no row holds it."""
+    if not isinstance(event, how_often.Event):
+        return board.event_rate
+    return sum(how_often.on_turn(event, board, turn))
 
 
 def _round_before(link: ProtectionLink, b: BoostLink | None, card: dict) -> bool:
@@ -681,12 +706,16 @@ def _by_use(link: ProtectionLink, card: dict, board: Board) -> Save:
         and not use_word(lk, card)
     )
     first, later, lag = _covers(link, b, board)
+    # a colour or a card type named in answer: the share of the answers that have one
+    of = pi.chosen(link)
     marks = [PUMP_UNREAD] if b is not None else []
     if b is not None and _PUT_OR_REMOVE in b.unit_effects:
         marks.append(SPENT_BY_NEXT)
     if link.protects == _SELF:
         kind = str(bp.kind_of(card_body(card)))
-        phi = pi.shares(unit, kind, "attributed")
+        phi = tuple(
+            p * (1 if of is None else of) for p in pi.shares(unit, kind, "attributed")
+        )
         moved = _round_before(link, b, card)
         held = link.lasting == _ACTIVATED or b is None
         stay = pi.kept_stay(
@@ -731,6 +760,8 @@ def _by_use(link: ProtectionLink, card: dict, board: Board) -> Save:
                 rows.append((u, x * n * _goes_on(board, u), cell, 0.0))
         if itself:
             rows = _one_use_a_copy(unit, rows, out)
+        if of is not None:
+            rows = [(u, x * of, cell, beside) for u, x, cell, beside in rows]
         points, _split, _turned, kept, _second = _first_order(unit, rows)
         marks.append(REDIRECT_UNREAD)
     if link.lasting == _ACTIVATED:
@@ -750,6 +781,7 @@ def _by_use(link: ProtectionLink, card: dict, board: Board) -> Save:
             (HALF_ROUND, STATED),
             (HELD_MANA if link.lasting == _ACTIVATED else RULE_USES, STATED),
             *([(SOMETHING_TO_GIVE, STATED)] if link.gives_up else []),
+            *([(pi.CHOSEN_ROW, qp.QUICK)] if of is not None else []),
             (STOCKS, here),
         ),
         marks=tuple(marks),
@@ -838,7 +870,11 @@ def link_save(link: ProtectionLink, card: dict, board: Board) -> Save:
             return Save("", link.unit, link.ability, word=word)
         return _by_use(link, card, board)
     row = _alone_row(link, card)
-    cell, word = save_row(link, card, alone=row is not None)
+    if link.as_it_lands:
+        # cast in answer, as an instant that leaves its boost on the creature
+        cell, word, row = f"{_ONE}|{_CTR}|{_AIMED}", "", qp.row(LANDING_ROW)
+    else:
+        cell, word = save_row(link, card, alone=row is not None)
     if not cell:
         return Save("", link.unit, link.ability, word=word)
     sub = cell.split("|")[1]

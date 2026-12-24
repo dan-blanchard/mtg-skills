@@ -400,6 +400,16 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   (Sapphire Collector), the one form it has for a trigger that fires once.
   ``test_double_team_canary`` fails once phase types the conjure.
 
+* **A targeting spell's controller dropped.** "Whenever ~ becomes the target of a
+  spell you control" (Illuminator Virtuoso, Stormchaser Drake), "of a spell an
+  opponent controls" (Reality Smasher, Swarm Shambler, Tectonic Giant) are typed with
+  the ``valid_source`` of "a spell" alone (Goldspan Dragon), so either player's spell
+  would do. Phase types the longer clause rightly ("of a spell or ability you
+  control", Heartfire Hero): its spell arm, the ``And`` of ``StackSpell`` and a
+  ``Typed`` controller, is written (the clause by
+  ``clause_grammar.aimed_spell_controller``). 5 cards at v0.133.0.
+  ``test_targeting_spells_controller_canary`` fails once phase types the controller.
+
 * **A revealed card a later instruction moves, typed as kept in a hand.**
   "Reveal cards from the top of your library until you reveal a nonland card
   with mana value 3 or greater. Exile that card with three time counters on
@@ -938,6 +948,7 @@ from mtg_utils._card_ir.clause_grammar import (
     PumpSubject,
     SelfTransform,
     SplitPump,
+    aimed_spell_controller,
     basic_type_choice,
     binding_sentence,
     casts_one_from_among,
@@ -3127,6 +3138,20 @@ def _parked_conjures(rec: dict) -> list[dict]:
     ]
 
 
+def _uncontrolled_aims(rec: dict) -> list[tuple[dict, str]]:
+    """``(trigger, controller)`` for each ``BecomesTarget`` trigger whose source is a
+    bare ``StackSpell`` where its clause names whose spell it is
+    (:func:`~mtg_utils._card_ir.clause_grammar.aimed_spell_controller`)."""
+    return [
+        (trig, whose)
+        for trig in rec.get("triggers") or ()
+        if isinstance(trig, dict)
+        and trig.get("mode") == "BecomesTarget"
+        and trig.get("valid_source") == {"type": "StackSpell"}
+        and (whose := aimed_spell_controller(str(trig.get("description") or "")))
+    ]
+
+
 def _double_team_bodies(rec: dict) -> list[dict]:
     """The attack triggers phase builds from the ``DoubleTeam`` keyword as a
     tapped and attacking token copy of the card (``CopyTokenOf`` of
@@ -3615,6 +3640,49 @@ def _tokens_made_with_it(rec: dict) -> list[dict]:
     ]
 
 
+def _die_results_on_the_target(rec: dict) -> list[dict]:
+    """Each effect in a die's results that acts on a ``TriggeringSource`` in an ability
+    NO EVENT TRIGGERS (a spell's or an activated one), whose first instruction chooses
+    a target (``TargetOnly``): there is no triggering object there, so "that creature"
+    is the one chosen (``ParentTarget``): 1 card at v0.133.0 (Spiked Pit Trap).
+    ``test_die_result_target_canary`` fails once phase types it."""
+    return [
+        effect
+        for ability in rec.get("abilities") or ()
+        if (ability.get("effect") or {}).get("type") == "TargetOnly"
+        for die in _nested(ability)
+        if die.get("type") == "RollDie"
+        for effect in _nested(die.get("results"))
+        if (effect.get("target") or {}).get("type") == "TriggeringSource"
+    ]
+
+
+def _nested(node: object) -> Iterator[dict]:
+    """Every record in ``node``, itself first."""
+    if isinstance(node, dict):
+        yield node
+    held = node.values() if isinstance(node, dict) else node
+    if isinstance(held, (list, tuple)) or isinstance(node, dict):
+        for one in cast("Iterable[object]", held):
+            yield from _nested(one)
+
+
+def _dug_card_exiles(rec: dict) -> list[dict]:
+    """The effect of each ``ChangeZone`` to ``Exile`` of ``ParentTarget`` right
+    after a ``Dig``, where a body before it names an object (a target, a
+    filter) its ``ParentTarget`` can be read as: 1 card at v0.133.0 (Nahiri's
+    Warcrafting)."""
+    return [
+        effect
+        for body, _description, _trig, earlier in _described_bodies(rec)
+        if earlier.object
+        and (earlier.last or {}).get("type") == "Dig"
+        and (effect := body.get("effect") or {}).get("type") == "ChangeZone"
+        and effect.get("destination") == "Exile"
+        and (effect.get("target") or {}).get("type") == "ParentTarget"
+    ]
+
+
 #: Phase's window of a resolving permission to cast one spell from among cards
 #: set aside ("You may cast an Aura spell from among them without paying its mana
 #: cost" — Herald of Amity).
@@ -4016,6 +4084,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     each_opponents = _each_opponents_choice_as_yours(rec)
     starting_taps = _starting_player_taps(rec)
     double_teams = _double_team_bodies(rec)
+    aims = _uncontrolled_aims(rec)
     conjures = _parked_conjures(rec)
     moved_reveals = _moved_reveals(rec)
     searchers = _targeted_searchers(rec)
@@ -4032,6 +4101,8 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     self_transforms = _swallowed_self_transforms(rec)
     parked_copies = _parked_copies_exiled(rec)
     made_with_it = _tokens_made_with_it(rec)
+    dug_exiles = _dug_card_exiles(rec)
+    die_targets = _die_results_on_the_target(rec)
     energy_damage = _energy_paid_damage(rec)
     milled_puts = _milled_card_puts(rec)
     dropped_owned = _dropped_owned_targets(rec)
@@ -4062,6 +4133,8 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         single_casts,
         dropped_owned,
         milled_puts,
+        dug_exiles,
+        die_targets,
         energy_damage,
         made_with_it,
         parked_copies,
@@ -4103,6 +4176,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         each_opponents,
         starting_taps,
         double_teams,
+        aims,
         conjures,
         player_pumps,
         die_counters,
@@ -4199,6 +4273,14 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target["effect"]["target"] = {"type": "SelfRef"}
         target["condition"] = condition
         target["sub_ability"] = _transformed_return(condition)
+    for effect in dug_exiles:
+        target = memo[id(effect)]
+        assert isinstance(target, dict)
+        target["target"] = {"type": "TrackedSet", "id": 0}
+    for effect in die_targets:
+        target = memo[id(effect)]
+        assert isinstance(target, dict)
+        target["target"] = {"type": "ParentTarget"}
     for effect in single_casts:
         target = memo[id(effect)]
         assert isinstance(target, dict)
@@ -4382,6 +4464,21 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(repl)]
         assert isinstance(target, dict)
         target["condition"] = {"type": "WasStartingPlayer", "controller": "You"}
+    for trig, whose in aims:
+        target = memo[id(trig)]
+        assert isinstance(target, dict)
+        target["valid_source"] = {
+            "type": "And",
+            "filters": [
+                {"type": "StackSpell"},
+                {
+                    "type": "Typed",
+                    "type_filters": [],
+                    "controller": whose,
+                    "properties": [],
+                },
+            ],
+        }
     for trig in double_teams:
         target = memo[id(trig)]
         assert isinstance(target, dict)

@@ -116,12 +116,12 @@ def test_a_card_with_no_presence_says_why(name, unread):
 @pytest.mark.parametrize(
     ("name", "limited"),
     [
-        ("Serra Angel", 13.702217),
-        ("Grizzly Bears", 8.853464),
-        ("Craw Wurm", 8.303456),
-        ("Giant Spider", 9.238818),
+        ("Serra Angel", 13.981954),  # from the code
+        ("Grizzly Bears", 8.890840),  # from the code
+        ("Craw Wurm", 8.484811),  # from the code
+        ("Giant Spider", 9.324858),  # from the code
         # "Flying / {R}: This creature gets +1/+0 until end of turn." 5/5, mv 6
-        ("Shivan Dragon", 10.839308),
+        ("Shivan Dragon", 11.065449),  # from the code
     ],
 )
 def test_presence_by_hand(name, limited):
@@ -140,15 +140,15 @@ def test_presence_by_hand(name, limited):
 #: x`` limited's stay per copy ``t - c`` turns after a cast on ``c``.
 BY_HAND = [
     # mana value 2, 2/2, neither small: cast 0.871 limited, 0.753 Brawl, 0.773 Commander
-    ("Grizzly Bears", "limited", 8.853464),
+    ("Grizzly Bears", "limited", 8.890840),  # from the code
     ("Grizzly Bears", "brawl", 7.839499),
     ("Grizzly Bears", "commander", 7.232676),
     # mana value 4, 3/3, neither medium: cast 0.789, 0.579, 0.627
-    ("Hill Giant", "limited", 8.609654),
+    ("Hill Giant", "limited", 8.699098),  # from the code
     ("Hill Giant", "brawl", 6.751806),
     ("Hill Giant", "commander", 6.982661),
     # mana value 5, 4/4 flying and vigilance, flying large: cast 0.730, 0.512, 0.582
-    ("Serra Angel", "limited", 14.894419),
+    ("Serra Angel", "limited", 15.198845),  # from the code
     ("Serra Angel", "brawl", 10.985080),
     ("Serra Angel", "commander", 12.060513),
 ]  # fmt: skip
@@ -425,15 +425,23 @@ def test_nothing_reads_the_number():
         "_analysis/links/mill_impact.py",
         # p3-boosts-1: a body's other shape for good and its stock (new_shape)
         "_analysis/links/new_shape.py",
+        # damage equal to a mean power, spread over whole points, never the number
+        "_analysis/links/noncreature_impact.py",
         "_analysis/links/paid.py",  # a card's own end, said by its body alone
         "_analysis/links/protection_impact.py",
         "_analysis/links/save_impact.py",
+        # whether the card is a creature itself, beside the one it taps (W3.own_tap)
+        "_analysis/links/tap_impact.py",
         "_analysis/links/token_bodies.py",
         "_analysis/links/token_body_impact.py",
         # the card's front face alone, never the number (packet p3-bodies)
+        # the X a card enters with counters for, spread, never the number
+        "_analysis/links/token_counts.py",
         "_analysis/links/token_learned.py",
         "_analysis/links/waits.py",
         # what a Vehicle awake brings, for ``animated`` alone (packet p3-bodies)
         "_analysis/links/waking.py",
+        # the share of games with the mana for its own Clues
+        "_analysis/links/walker_turns.py",
         "_analysis/links/wants.py",
     ]

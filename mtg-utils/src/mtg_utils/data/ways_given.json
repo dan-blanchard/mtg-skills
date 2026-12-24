@@ -12,7 +12,169 @@
    "source": "impact/ways-give/fix/casualty_count.py",
    "sha256": "db092620ce30cc06657c453ed380f4b3e9d22375c1106ab3e5ac102af630497a"
   },
-  "cards": "the cards a row was counted on, by oracle id: each reads that row, whatever form its cost is typed in (impact/mend-bump-figures/own_rows.py)"
+  "cards": "the cards a row was counted on, by oracle id: each reads that row, whatever form its cost is typed in (impact/mend-bump-figures/own_rows.py)",
+  "gift": {
+   "what": "of the casts of a card with gift (CR 702.174a), the share on which the gift was promised",
+   "unit": "a share of casts",
+   "population": "strict 17Lands games, the user's casts, turns with one gift card cast; a token gift: the other side has the token after it, the same token after your other instants and sorceries taken off; a card gift: their hand one larger, read against the cards whose promise is logged (Kitnap, Scrapshooter: the hand is up on .966 of the promised casts and .026 of the others), on both players' turns",
+   "sets": [
+    "BLB",
+    "HOB"
+   ],
+   "status": "limited: measured for the cards listed; a card nobody counted reads its gift's pooled share, stated; a gift with no pool (an extra turn) stands on every cast; Brawl and Commander: carried",
+   "read": "token gifts the first run's, card gifts the blind count's (every cast; the second run agrees on your own turns, where both could look)",
+   "counted_twice": {
+    "Bilbo's Gambit": {
+     "casts": 550,
+     "first_run": 0.2622,
+     "blind": "not counted"
+    },
+    "Blooming Blast": {
+     "casts": 24130,
+     "first_run": 0.4198,
+     "blind": 0.4199
+    },
+    "Coiling Rebirth": {
+     "casts": 5345,
+     "blind": 0.6928,
+     "own_turns": {
+      "blind": 0.6928,
+      "second_run": 0.6937
+     }
+    },
+    "Consumed by Greed": {
+     "casts": 39811,
+     "blind": 0.4065,
+     "own_turns": {
+      "blind": 0.3994,
+      "second_run": 0.4013
+     }
+    },
+    "Crumb and Get It": {
+     "casts": 62505,
+     "first_run": 0.3486,
+     "blind": 0.3587
+    },
+    "Dawn's Truce": {
+     "casts": 1412,
+     "blind": 0.5693,
+     "own_turns": {
+      "blind": 0.6189,
+      "second_run": 0.62
+     }
+    },
+    "Dewdrop Cure": {
+     "casts": 4146,
+     "blind": 0.1963,
+     "own_turns": {
+      "blind": 0.1963,
+      "second_run": 0.1991
+     }
+    },
+    "Into the Flood Maw": {
+     "casts": 19575,
+     "first_run": 0.0458,
+     "blind": 0.0459
+    },
+    "Kitnap": {
+     "casts": 14217,
+     "blind": 0.3385,
+     "own_turns": {
+      "blind": 0.3385,
+      "second_run": "the known answer, logged"
+     }
+    },
+    "Long River's Pull": {
+     "casts": 11046,
+     "blind": 0.146,
+     "own_turns": {
+      "blind": 0.5169,
+      "second_run": 0.5184
+     }
+    },
+    "Longstalk Brawl": {
+     "casts": 96244,
+     "first_run": 0.5767,
+     "blind": 0.5771
+    },
+    "Mind Spiral": {
+     "casts": 21799,
+     "first_run": 0.6019,
+     "blind": 0.6023
+    },
+    "Nocturnal Hunger": {
+     "casts": 101781,
+     "first_run": 0.3189,
+     "blind": 0.3267
+    },
+    "Parting Gust": {
+     "casts": 19982,
+     "first_run": 0.7949,
+     "blind": 0.7958
+    },
+    "Peerless Recycling": {
+     "casts": 10375,
+     "blind": 0.4576,
+     "own_turns": {
+      "blind": 0.4467,
+      "second_run": 0.4485
+     }
+    },
+    "Sazacap's Brew": {
+     "casts": 20562,
+     "first_run": 0.3718,
+     "blind": 0.3721
+    },
+    "Scrapshooter": {
+     "casts": 17634,
+     "blind": 0.2521,
+     "own_turns": {
+      "blind": 0.2521,
+      "second_run": "the known answer, logged"
+     }
+    },
+    "Starfall Invocation": {
+     "casts": 9851,
+     "blind": 0.5506,
+     "own_turns": {
+      "blind": 0.5506,
+      "second_run": 0.552
+     }
+    },
+    "Starforged Sword": {
+     "casts": 4674,
+     "first_run": 0.7283,
+     "blind": 0.747
+    },
+    "Valley Rally": {
+     "casts": 7276,
+     "first_run": 0.5126,
+     "blind": 0.5214
+    },
+    "Wear Down": {
+     "casts": 556,
+     "blind": 0.1656,
+     "own_turns": {
+      "blind": 0.1656,
+      "second_run": 0.1685
+     }
+    },
+    "Wildfire Howl": {
+     "casts": 7253,
+     "blind": 0.4718,
+     "own_turns": {
+      "blind": 0.4718,
+      "second_run": 0.4735
+     }
+    }
+   },
+   "sources": {
+    "impact/run-counts-3/ways_given.json": "6eccd4adc2ba2d701e0a9ca173399c419725658fa703adda4606f7af08031482",
+    "impact/run-counts-3b/cells.json": "754226472bf0a61231305d3248e242daadfd1e148cf4a9735c8fe284cec3340d",
+    "impact/rederive-counts-3/mine.json": "e66f70b710b5c7cb081efe02f722ffff1e336e3bba25f892d78d2ad54fbbfd74"
+   },
+   "script": "impact/counts3-b/make_ways_given.py"
+  }
  },
  "rows": {
   "Behold:Dragon": {
@@ -304,6 +466,38 @@
     "Sacrifice:Creature:1": 0.4217,
     "Sacrifice:Creature:2": 0.4774,
     "Sacrifice:Creature:3": 0.3934
+   }
+  },
+  "gift": {
+   "cards": {
+    "ef71ef07-8a35-41ec-a851-d95e9e3a221b": 0.2622,
+    "2e5b8973-4f6e-4abe-bbbe-81fdca784997": 0.4198,
+    "27a91ebd-39f4-432d-b6cc-cd86b4a3979a": 0.6928,
+    "b548578c-4910-402c-8e78-498924e0a9be": 0.4065,
+    "93596258-bb44-4aa3-833d-9a0ab16b5ec1": 0.3486,
+    "37c06f89-db36-4937-9404-2b07cd22e1a6": 0.5693,
+    "07634620-a83a-4ca0-8a60-2a21368a2661": 0.1963,
+    "8cb36a67-9206-4665-a03f-64f52ba559c4": 0.0458,
+    "a1bd1e83-40ac-449f-838c-ef308f275a5d": 0.3385,
+    "f1993767-1d07-49c8-b8dc-04ec9840a999": 0.146,
+    "adc8976a-0871-4fd6-9c4c-822ba9549b4b": 0.5767,
+    "03e356ae-f1e8-4730-8d2b-b9e2f32db915": 0.6019,
+    "ed7f64d1-69ba-40f5-9863-3edba10e23c7": 0.3189,
+    "367bb252-41e1-4f98-9d22-442dd332cccf": 0.7949,
+    "938c03fc-8adf-4c7a-8ae1-eca8401f7a83": 0.4576,
+    "ac7d1986-8388-4e4c-973e-d90382b12acf": 0.3718,
+    "235e3231-c5e5-4696-a867-705b2c4158fe": 0.2521,
+    "7024532b-f99b-43a7-b0ed-5b3e7ec7592b": 0.5506,
+    "2cdc1d82-30dc-4f0a-af20-33dde90269b1": 0.7283,
+    "5b919920-b1b6-499b-a7fe-c630778a7831": 0.5126,
+    "27905301-333e-4cdd-90cf-188159fcf8e9": 0.1656,
+    "04fd8c1f-80e5-4b3d-b63e-7af6ccafbbaa": 0.4718
+   },
+   "pooled": {
+    "Food": 0.3379,
+    "TappedFish": 0.5275,
+    "Treasure": 0.4163,
+    "Card": 0.3787
    }
   }
  },

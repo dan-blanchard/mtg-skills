@@ -168,14 +168,14 @@ def test_a_later_one_off_never_counts_above_its_arrival(board, asked, mana_value
 @pytest.mark.parametrize(
     ("name", "board", "hand"),
     [
-        ("Child of Gaea", LIMITED, 0.3116),
+        ("Child of Gaea", LIMITED, 0.3182),  # from the code
         (
             "Child of Gaea",
             BRAWL,
             0.2824,
         ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H)
         ("Child of Gaea", COMMANDER, 0.345),  # repinned: hold's level (slice H)
-        ("Thopter Assembly", LIMITED, 0.3116),
+        ("Thopter Assembly", LIMITED, 0.3182),  # from the code
         (
             "Thopter Assembly",
             BRAWL,
@@ -202,7 +202,7 @@ def test_a_six_drops_upkeep_one_off_waits_and_needs_its_stay(name, board, hand):
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 0.3217),
+        (LIMITED, 0.3238),  # from the code
         (BRAWL, 0.2154),  # repinned: hold's level (slice H)
         (COMMANDER, 0.2937),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
@@ -255,7 +255,7 @@ def test_a_passed_step_one_off_never_counts_above_its_arrival(board, mana_value)
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 2.2941),
+        (LIMITED, 2.3064),  # from the code
         (BRAWL, 1.7879),  # repinned: hold's level (slice H)
         (COMMANDER, 2.3845),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)

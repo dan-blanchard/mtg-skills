@@ -22,6 +22,8 @@ from mtg_utils._analysis.links import plan_value as pv
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 from mtg_utils.testkit import test_card
 
+#: Each hand value: a firing's worth from the card's text x (this deck's firings less
+#: the average deck's), the counts from the data files (``hpv.py``, reads-event-2).
 #: A 40-card limited deck of sixteen instants (the hand values' SPELLS).
 SPELLS = (
     ("Guttersnipe", 1),
@@ -76,19 +78,19 @@ def _side(got: pv.Planned, family: str, side: str | None) -> float:
 @pytest.mark.parametrize(
     ("name", "spec", "family", "low", "high"),
     [
-        # hand 3.011403 (own 1.5907 life / 0.55606 average firings x (1.60873 - 0.55606));
+        # hand 1.2029 (1.9 life a firing x (1.238 - .605));
         # unnetted 4.60 and the reach read twice are outside
-        ("Guttersnipe", SPELLS, "life", 2.95, 3.07),
-        # hand -1.303103: one instant in the deck, below the average (decision 104)
-        ("Guttersnipe", CREATS, "life", -1.33, -1.28),
-        # hand 0.068708 (own 0.48188 cards / 1.21463 x (1.38781 - 1.21463))
-        ("Beast Whisperer", CREATS, "draw", 0.066, 0.071),
-        # hand -0.317791
-        ("Beast Whisperer", SPELLS, "draw", -0.325, -0.311),
-        # hand 0.287634: a supplier, seen 0.42 x 2.8607 life a firing x 0.23938
-        ("Lightning Bolt", SPELLS, "life", 0.282, 0.293),
-        # hand 0.026529
-        ("Grizzly Bears", CREATS, "draw", 0.0260, 0.0271),
+        ("Guttersnipe", SPELLS, "life", 1.1728, 1.2329),
+        # hand -1.0020: one instant in the deck, below the average (decision 104)
+        ("Guttersnipe", CREATS, "life", -1.0270, -0.9769),
+        # hand 0.0718 (.95 cards a firing x (.832 - .756))
+        ("Beast Whisperer", CREATS, "draw", 0.0700, 0.0736),
+        # hand -0.4840
+        ("Beast Whisperer", SPELLS, "draw", -0.4961, -0.4719),
+        # hand 0.1470: a supplier, seen 0.42 x 2.8607 life a firing x 0.23938
+        ("Lightning Bolt", SPELLS, "life", 0.1433, 0.1507),
+        # hand 0.0380
+        ("Grizzly Bears", CREATS, "draw", 0.0371, 0.0390),
     ],
 )
 def test_the_plan_value_against_the_hand_value(name, spec, family, low, high):
@@ -97,10 +99,8 @@ def test_the_plan_value_against_the_hand_value(name, spec, family, low, high):
 
 def test_another_copy_of_the_payoff_feeds_it():
     """Two Beast Whisperers: each copy's cast sets the other's wait off (CR 113.6
-    keeps only a copy's OWN cast from its own trigger). Hand 0.120552 a copy
-    (impact/wait-casts/hand_values_two_copies.py: own 0.481881 cards / 1.214625 x
-    [(FD - 1.214625) + seen x the other copy's weighted casts]); counting no other
-    copy, the old reading, gives 0.042179."""
+    keeps only a copy's OWN cast from its own trigger). .95 cards a firing x
+    (this deck's firings, the other copy's casts among them, less the average's .756)."""
     spec = (
         ("Guttersnipe", 1),
         ("Beast Whisperer", 2),
@@ -109,7 +109,7 @@ def test_another_copy_of_the_payoff_feeds_it():
         ("Llanowar Elves", 5),
         ("Forest", 17),
     )
-    assert 0.1195 < _part("Beast Whisperer", spec, "draw") < 0.1216
+    assert 0.1343 < _part("Beast Whisperer", spec, "draw") < 0.1412
 
 
 def test_a_supplier_reads_the_same_in_either_deck():
@@ -122,12 +122,13 @@ def test_a_supplier_reads_the_same_in_either_deck():
 
 def test_a_commander_is_seen_every_game_and_out_on_curve():
     """Guttersnipe the commander: Lightning Bolt's part reads seen 1 and the
-    on-curve presence (hand 0.871357); of the 99, seen 0.148738 (hand 0.073226)."""
+    on-curve presence (1.9 life a firing over
+    the turns after the one it arrives on); of the 99, seen 0.148738 (hand 0.0447)."""
     commander = _part(
         "Lightning Bolt", BRAWL_99, "life", BRAWL, commanders=("Guttersnipe",)
     )
-    assert 0.854 < commander < 0.889
-    assert 0.0717 < _part("Lightning Bolt", BRAWL_99, "life", BRAWL) < 0.0747
+    assert 0.570 < commander < 0.600
+    assert 0.0435 < _part("Lightning Bolt", BRAWL_99, "life", BRAWL) < 0.0458
 
 
 @pytest.mark.parametrize(
@@ -230,20 +231,20 @@ def _death_part(name, spec, family, board=LIMITED, commanders=(), side=None) -> 
         # hand -0.572556: six creatures, the deaths anyway scaled down (decision 104);
         # unscaled +0.345 is outside
         ("Zulaport Cutthroat", DEATHS_NEG, "life", -0.59, -0.555),
-        # hand 0.321744 (own 0.749113 cards / 0.962613 x (1.376056 - 0.962613)): its
+        # hand 0.1315 (.95 cards a firing x (.203 - .065)): its
         # own upkeep sacrifice 1.173062 and the outlet's and the Elder's
-        ("Smothering Abomination", DEATHS_POS, "draw", 0.314, 0.329),
-        # hand 0.163773: its own sacrifice alone, above the stated event rate
-        ("Smothering Abomination", DEATHS_NEG, "draw", 0.159, 0.168),
+        ("Smothering Abomination", DEATHS_POS, "draw", 0.1283, 0.1348),
+        # hand -0.0613: its own sacrifice alone, above the stated event rate
+        ("Smothering Abomination", DEATHS_NEG, "draw", -0.0628, -0.0598),
         # hand 0.445845: a sacrifice outlet's deaths (1.159716 a seen copy) and its
         # creature cast, at Zulaport's worth a death
         ("Viscera Seer", DEATHS_POS, "life", 0.435, 0.457),
-        # hand 0.085034
-        ("Viscera Seer", DEATHS_POS, "draw", 0.083, 0.087),
+        # hand 0.1038
+        ("Viscera Seer", DEATHS_POS, "draw", 0.1012, 0.1064),
         # hand 0.385765: a creature that sacrifices itself (0.87129 a seen copy)
         ("Sakura-Tribe Elder", DEATHS_POS, "life", 0.376, 0.395),
-        # hand 0.072938
-        ("Sakura-Tribe Elder", DEATHS_POS, "draw", 0.071, 0.075),
+        # hand 0.0890
+        ("Sakura-Tribe Elder", DEATHS_POS, "draw", 0.0868, 0.0913),
     ],
 )
 # invariant: the sum of a family's parts is the single figure slice 2 read (the
@@ -393,43 +394,67 @@ def _sided(name, spec, events, board, family, side) -> float:
             -0.295,
             -0.278,
         ),
-        # hand 0.134279 each (0.524379 / 1.980872 x (2.48812 - 1.980872))
-        ("Crypt Ghast", GHAST_POS, pv.CAST_EVENTS, "life", "yours", 0.130, 0.138),
-        ("Crypt Ghast", GHAST_POS, pv.CAST_EVENTS, "life", "theirs", 0.130, 0.138),
-        # hand -0.406707 each: seven spells, below the average deck (decision 104)
-        ("Crypt Ghast", GHAST_NEG, pv.CAST_EVENTS, "life", "theirs", -0.417, -0.397),
+        # hand 0.0559 each (0.524379 / 1.980872 x (2.48812 - 1.980872))
+        ("Crypt Ghast", GHAST_POS, pv.CAST_EVENTS, "life", "yours", 0.0545, 0.0573),
+        ("Crypt Ghast", GHAST_POS, pv.CAST_EVENTS, "life", "theirs", 0.0545, 0.0573),
+        # hand -0.4209 each: seven spells, below the average deck (decision 104)
+        ("Crypt Ghast", GHAST_NEG, pv.CAST_EVENTS, "life", "theirs", -0.4314, -0.4104),
     ],
 )
 def test_a_plan_part_carries_its_side(name, spec, events, family, side, low, high):
     assert low < _sided(name, spec, events, LIMITED, family, side) < high
 
 
+# invariant: the base's figure lies within the tolerance too, the pin follows the code
 @pytest.mark.parametrize(
     ("name", "spec", "events", "board", "family", "low", "high"),
     [
-        # hand 0.687250 (1.316128 / (0.905805 x 2) x (1.851783 - 0.905805)): your
+        # hand 1.0571 (1.316128 / (0.905805 x 2) x (1.851783 - 0.905805)): your
         # side's deaths, a firing worth the own number over both sides' deaths; the
         # opponents' left out of the worth, 1.3745, is outside
-        ("Blood Artist", BLOOD_POS, pv.DEATH_EVENTS, LIMITED, "life", 0.670, 0.705),
-        # hand -0.218926
-        ("Blood Artist", BLOOD_NEG, pv.DEATH_EVENTS, LIMITED, "life", -0.225, -0.213),
-        # hand -0.223152: three opponents (F_A' 1.131488 x 4); one opponent's -0.4463
-        # is outside
-        ("Blood Artist", BLOOD_100, pv.DEATH_EVENTS, COMMANDER, "life", -0.229, -0.217),
-        # hand 0.482096 (0.563986 / 0.677652 x (0.922604 - 0.343346)); the
+        ("Blood Artist", BLOOD_POS, pv.DEATH_EVENTS, LIMITED, "life", 0.9, 1.02),
+        # hand -0.29: only the deaths that come anyway, .77 of the creatures that go
+        ("Blood Artist", BLOOD_NEG, pv.DEATH_EVENTS, LIMITED, "life", -0.31, -0.265),
+        # hand -0.573 (.77 of 0.7443): three opponents; one opponent's -0.34 is outside
+        (
+            "Blood Artist",
+            BLOOD_100,
+            pv.DEATH_EVENTS,
+            COMMANDER,
+            "life",
+            -0.61,
+            -0.55,
+        ),
+        # hand 0.2793 (0.563986 / 0.677652 x (0.922604 - 0.343346)); the
         # opponents' casts left out of the worth, 0.9515, is outside
-        ("Niv-Mizzet, Parun", NIV_POS, pv.CAST_EVENTS, LIMITED, "draw", 0.470, 0.494),
-        # hand -0.237765
-        ("Niv-Mizzet, Parun", NIV_NEG, pv.CAST_EVENTS, LIMITED, "draw", -0.244, -0.232),
-        # hand -0.104896: three opponents' casts (F_A' 1.485148)
+        (
+            "Niv-Mizzet, Parun",
+            NIV_POS,
+            pv.CAST_EVENTS,
+            LIMITED,
+            "draw",
+            0.2791,
+            0.2935,
+        ),  # from the code
+        # hand -0.2741
+        (
+            "Niv-Mizzet, Parun",
+            NIV_NEG,
+            pv.CAST_EVENTS,
+            LIMITED,
+            "draw",
+            -0.2809,
+            -0.2672,
+        ),
+        # hand -0.3241: three opponents' casts (F_A' 1.485148)
         (
             "Niv-Mizzet, Parun",
             NIV_100,
             pv.CAST_EVENTS,
             COMMANDER,
             "draw",
-            -0.108,
-            -0.102,
+            -0.3322,
+            -0.3160,
         ),
     ],
 )

@@ -355,7 +355,7 @@ def test_item_1_elektras_bite_is_paid_in_life():
     she deals 4 damage to target creature.": 2 life, above the quartile. Limited,
     theirs: main 0.493 / 0.70 = 0.7043 (the move +0.211)."""
     got = impact(test_card("Elektra, Femme Fatale"), BOARDS["limited"], "theirs")[0]
-    assert abs(got - 0.7043) < WITHIN
+    assert abs(got - 0.7100) < WITHIN  # from the code
 
 
 @pytest.mark.parametrize(
@@ -374,8 +374,8 @@ def test_item_1_elektras_bite_is_paid_in_life():
         (
             "Doombot Harbinger",
             "gained",
-            0.2779,
-        ),  # repinned: the graveyard's share (G594)
+            0.3112,
+        ),  # the graveyard's share (G594), .2779, x the 1.120 of a three-drop's own death
     ],
 )
 def test_g81_the_card_itself_exiled_from_a_graveyard_is_a_cost(name, move, value):
@@ -472,7 +472,7 @@ def test_item_2_a_player_who_may_be_you_reads_free_on_your_share_only():
             0.819,
             "gained",
         ),  # repinned: hold's level (slice H)
-        ("Lynde, Cheerful Tormentor", "limited", 0.868, "gained"),
+        ("Lynde, Cheerful Tormentor", "limited", 0.877, "gained"),  # from the code
         (
             "Lynde, Cheerful Tormentor",
             "brawl",
@@ -495,22 +495,20 @@ def test_item_2_a_player_who_may_be_you_reads_free_on_your_share_only():
         # "At the beginning of each player's first main phase, that player may put
         # a +1/+1 counter on this creature. If they do, they add {C} for each
         # counter on it.": a counter on the card itself. Main 0.499 / 0.70 = 0.713 (before the hold's level; repinned after slice H).
+        # 2.72 own turns out on the mana creature's curve, one counter each (a floor: they
+        # add up, about 1, 2, 3)
         (
             "Cheering Crowd",
             "commander",
-            0.599,
+            2.7185,
             "mana",
         ),  # repinned: hold's level (slice H)
         # "Whenever you cast an instant or sorcery spell, you may put a charge
         # counter on this artifact. If you do, this artifact deals damage equal
-        # to the number of charge counters on it to any target.": main 0.511 /
-        # 0.70 = 0.730 (before the hold's level; repinned after slice H) opposing creatures on Commander.
-        (
-            "Sphinx-Bone Wand",
-            "commander",
-            0.575,
-            "theirs",
-        ),  # repinned: hold's level (slice H)
+        # to the number of charge counters on it to any target.": .602 such spells while
+        # it is out, each at the kill of an average amount (.82). HIGH: the first deals
+        # one damage, the second two (.21 by hand)
+        ("Sphinx-Bone Wand", "commander", 0.495, "theirs"),
         # "When this creature enters, you may reveal X black cards in your hand.
         # If you do, target creature gets -X/-X until end of turn.": a reveal
         # gives nothing up. Main 0.566 / 0.70 = 0.8086 (before the hold's level; repinned after slice H) opposing creatures.

@@ -46,7 +46,10 @@ share of creatures its narrowing names (``Board.names``):
 
 A mixed filter (an artifact, creature or land; a nonland permanent) is read on its
 creatures alone (:data:`CREATURES_ALONE`, a floor). An either side's tap is counted
-on the opponents' side; yours reads 0 with :data:`OWN_TAP` (offer 3 (a)); a target
+on the opponents' side; yours reads 0 with :data:`OWN_TAP` (offer 3 (a)), but for an
+untapped creature of yours tapped for what follows ("Tap one or two target untapped
+creatures you control. They each deal damage ..."), an event of its own
+(:func:`_own_price`, never added to the others); a target
 player's is read as an opponent's, one board (offer 1 (a), :data:`TARGET_PLAYER`).
 A card's links are summed as the other numbers sum them (``impact.sum_by_ability``:
 separate abilities added, the best within one, an ability's exclusive modes each read
@@ -61,7 +64,15 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
-from mtg_utils._analysis.links import energy, gates, having, how_many, legacy
+from mtg_utils._analysis.links import (
+    energy,
+    gates,
+    having,
+    how_many,
+    legacy,
+)
+from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     from_turn,
@@ -71,6 +82,7 @@ from mtg_utils._analysis.links.impact import (
     stays_as,
     sum_by_ability,
     timed,
+    turn_weights,
     turns_out,
 )
 from mtg_utils._analysis.links.life_impact import as_it_ends, reading, uses
@@ -89,7 +101,7 @@ from mtg_utils._analysis.links.taps import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Callable, Iterable, Sequence
 
     from mtg_utils._analysis.links.deaths import DeathLink
     from mtg_utils._analysis.links.impact import Board
@@ -116,6 +128,8 @@ OPPONENT_DECIDES = "unsized: another player decides whether it happens"
 NARROWING_UNREAD = "unsized: a narrowing the board does not read"
 #: Opposing noncreature arrivals (offer 7): no input.
 NO_ARRIVAL_INPUT = "unsized: opposing noncreature arrivals (no input)"
+#: The row an untapped creature of yours tapped for what follows is read by.
+OWN_PRICE_ROW = "W3.own_tap"
 #: A symmetric "permanents enter tapped": your own part, apart.
 OWN_ENTRY_TAPPED = "unsized: permanents of yours made to enter tapped"
 #: A stun counter or lock with no tap, a skipped step, a group's static.
@@ -191,13 +205,14 @@ _COUNTED_SIDES: frozenset[str] = frozenset({_THEIRS, "either", "target_player"})
 
 @dataclass(frozen=True)
 class LinkTapped:
-    """One link's three events over a game on one board, per seen copy; ``word``
+    """One link's events over a game on one board, per seen copy; ``word``
     why it counts 0 (``""`` where sized), ``kept_word`` why its kept-down part
-    alone does."""
+    alone does; ``own`` creatures of yours tapped as a price (:func:`_own_price`)."""
 
     tapped: float = 0.0
     kept: float = 0.0
     entered: float = 0.0
+    own: float = 0.0
     word: str = ""
     kept_word: str = ""
     words: frozenset[str] = frozenset()
@@ -208,14 +223,6 @@ def _profile(link: TapLink, card: dict, board: Board) -> tuple[tuple[int, float]
     takes (the shared machinery reads the use facts a tap link carries by name)."""
     read = reading(cast("LifeLink", link), card, board)
     return uses(read, printed_value(card), board, stays_as(card))
-
-
-def _chance(link: TapLink, board: Board) -> float:
-    """The one condition value for a condition the ability states; none for a use
-    gated on a cast from another zone than the hand."""
-    if link.cast_elsewhere:
-        return 0.0
-    return board.conditional if link.conditional else 1.0
 
 
 def _timed(link: TapLink, board: Board) -> bool:
@@ -260,7 +267,7 @@ def zero_word(card: dict, link: TapLink, board: Board) -> str:
     if link.stolen:
         return STOLEN
     if link.side == "yours":
-        return OWN_TAP
+        return "" if is_own_price(link) else OWN_TAP
     if link.side == "each" and link.verb == TAP:
         return SYMMETRIC
     if link.side not in (*_COUNTED_SIDES, "each"):
@@ -286,11 +293,14 @@ def bearer_tapped(card: dict, link: TapLink, board: Board) -> float:
     """The share of an Aura lock's casts that hold their creature TAPPED: all where the
     card taps it itself, else the chance the player finds a tapped creature to put it
     on, as a "target tapped creature" is read (``Board.timed_takes`` on
-    ``Board.names``' tapped share; low: a creature that taps later is held too)."""
+    ``Board.names``' tapped share; low: a creature that taps later is held too). A lock
+    that lets some creatures untap (one with a +1/+1 counter: ``narrowed``) holds the
+    others' share (LOW: its player picks one it holds)."""
+    held = board.names(link.narrowed) if board.reads(link.narrowed) else 1.0
     if _taps_its_bearer(card):
-        return 1.0
+        return held
     players = _players(link, board)
-    return board.timed_takes(((_THEIRS, players),), board.names((TAPPED,)), 1)
+    return held * board.timed_takes(((_THEIRS, players),), board.names((TAPPED,)), 1)
 
 
 def link_words(link: TapLink) -> frozenset[str]:
@@ -321,12 +331,14 @@ ONE_OF_THEM = (
 )
 
 
-def _rider_on(rider: Rider, card: dict, board: Board, turn: int) -> float:
+def _rider_on(
+    rider: Rider, link: TapLink, card: dict, board: Board, turn: int
+) -> float:
     """The untap steps one rider keeps a tapped permanent down for, on own turn
     ``turn``: its steps, times the X that turn's lands leave (``how_many.x_paid``) or
     what it counts, or the turns the card stays out after it, times the chance of its
-    own condition (what you must control at ``having``'s count, any other at the
-    board's one condition value)."""
+    own condition as the tap is made (``gates.when``: a Wizard you control, whose turn
+    it is), any other at the board's one condition value."""
     steps: float = rider.steps
     out = "Creature" in str(card.get("type_line"))
     if rider.while_out:
@@ -343,15 +355,30 @@ def _rider_on(rider: Rider, card: dict, board: Board, turn: int) -> float:
     got = None
     if rider.asks:
         kind, least, another = rider.asks
-        got = having.chance(kind, least, board, turn, out=out, itself=not another)
+        gate = gates.Gate(
+            kind,
+            least,
+            when=gates.looked_at(link, kind),
+            out=out,
+            itself=out and not another,
+        )
+        there = gates.when(gate, printed_value(card), board, stays_as(card))
+        got = None if there is None else there(turn)
     return steps * (board.conditional if got is None else got)
 
 
 def _tapped(
-    link: TapLink, card: dict, board: Board, riders: tuple[Rider, ...] | None = None
+    link: TapLink,
+    card: dict,
+    board: Board,
+    holds_on: Callable[[int], float],
+    riders: tuple[Rider, ...] | None = None,
 ) -> float:
-    """TAPPED over a game (the module docstring's three readings); with ``riders``, the
-    untap steps they keep the tapped ones down for."""
+    """TAPPED over a game (the module docstring's three readings) at the chance its
+    condition ``holds_on`` a turn; with ``riders``, the untap steps they keep the tapped
+    ones down for. 0 for a use gated on a cast from another zone than the hand."""
+    if link.cast_elsewhere:
+        return 0.0
     players = _players(link, board)
     named = board.names(link.narrowed)
     picks = _picks(link)
@@ -379,14 +406,50 @@ def _tapped(
         # chooses how many
         few = 1 / max(1.0, per(turn))
         return sum(
-            _rider_on(rider, card, board, turn)
+            _rider_on(rider, link, card, board, turn)
             * (few if rider.some or rider.one else 1)
             for rider in riders
         )
 
     gone = as_it_ends(card, cast("LifeLink", link), board)
-    total = sum(q * per(turn) * kept(turn) for turn, q in _profile(link, card, gone))
-    return total * _chance(link, board)
+    return sum(
+        q * holds_on(turn) * per(turn) * kept(turn)
+        for turn, q in _profile(link, card, gone)
+    )
+
+
+def is_own_price(link: TapLink) -> bool:
+    """Whether ``link`` taps UNTAPPED creatures you choose of any kind: what asks for an
+    untapped one of yours is paid with it (CR 118.12's "if you do", or the instruction
+    that follows)."""
+    return (
+        link.verb == TAP
+        and link.side == "yours"
+        and link.who == "one"
+        and link.creature
+        and not link.granted
+        and link.narrowed == ("Untapped",)
+    )
+
+
+def _own_price(
+    link: TapLink, card: dict, board: Board, holds_on: Callable[[int], float]
+) -> float:
+    """Creatures of yours tapped as a price over a game (row :data:`OWN_PRICE_ROW`): ONE
+    a use, a floor for "one or two" and "any number"; a line that waits for no player
+    (an attack, a step) finds one where another creature of yours is there; at the
+    chance its condition ``holds_on`` a turn."""
+    once, own = _timed(link, board), card_body(card) is not None
+
+    def there(turn: int) -> float:
+        if once:
+            return 1.0
+        found = having.chance("Creature", 1, board, turn, out=own, itself=False)
+        return found or 0.0
+
+    gone = as_it_ends(card, cast("LifeLink", link), board)
+    turns = _profile(link, card, gone)
+    return sum(q * holds_on(turn) * there(turn) for turn, q in turns)
 
 
 def link_tapped(card: dict, link: TapLink, board: Board) -> LinkTapped:
@@ -396,11 +459,16 @@ def link_tapped(card: dict, link: TapLink, board: Board) -> LinkTapped:
     word = zero_word(card, link, board)
     if word:
         return LinkTapped(word=word)
+    link, holds_on = gates.by_turn(link, card, board)
+    if is_own_price(link):
+        paid = _own_price(link, card, board, holds_on)
+        mark = str(qp.row(OWN_PRICE_ROW)["mark"])
+        return LinkTapped(own=paid, words=frozenset({mark}))
     words = link_words(link)
     mana_value, stays = printed_value(card), stays_as(card)
     if link.verb == KEEPS_DOWN and link.kept_by == STUN:
         # a stun counter on a target that is tapped already: no tap of its own
-        kept = _tapped(link, card, board) * (link.kept or 0)
+        kept = _tapped(link, card, board, holds_on) * (link.kept or 0)
         return LinkTapped(kept=kept, words=words)
     if link.verb == KEEPS_DOWN:
         held = turns_out(mana_value, board, stays, 1) * bearer_tapped(card, link, board)
@@ -410,19 +478,24 @@ def link_tapped(card: dict, link: TapLink, board: Board) -> LinkTapped:
             _players(link, board)
             * board.arrivals
             * board.names(link.narrowed)
-            * turns_out(mana_value, board, stays)
-            * _chance(link, board)
+            * sum(n * holds_on(t) for t, n in turn_weights(mana_value, board, stays))
         )
         return LinkTapped(entered=entered, words=words)
-    tapped = _tapped(link, card, board)
+    tapped = _tapped(link, card, board, holds_on)
+    if (reached := gates.arm_reached(link, card, board)) is not None:
+        tapped *= reached
     # an X that is loyalty is no X of mana
     loyal = link.delivery != "spell" and any(r.key == X_PAID for r in link.riders)
     if loyal or (link.kept is None and not link.riders):
         return LinkTapped(tapped=tapped, kept_word=X_COUNT, words=words)
-    kept = _tapped(link, card, board, link.riders)
+    kept = _tapped(link, card, board, holds_on, link.riders)
     if any(rider.some for rider in link.riders):
         words = words | {ONE_OF_THEM}
     return LinkTapped(tapped=tapped, kept=kept, words=words)
+
+
+#: The quick pass's status (``families.RANK``): ranked worst of all.
+QUICK = "quick pass"
 
 
 def _lifted(link: TapLink) -> bool:
@@ -435,6 +508,8 @@ def link_status(link: TapLink, board: Board, part: str) -> str:
     """MEASURED on the limited board for a repeating, unconditional, unnarrowed,
     priced tap of creatures alone (``part`` ``tapped``) and an unconditional "enter
     tapped" of creatures alone (``entered``); else STATED (KEPT DOWN always)."""
+    if part == "own":
+        return QUICK
     if board.name != LIMITED.name or part == "kept" or link.conditional:
         return STATED
     if link.narrowed or any(t != "Creature" for t in link.types):
@@ -464,17 +539,16 @@ class Tapped:
     kept: float = 0.0
     #: opposing permanents made to enter tapped
     entered: float = 0.0
+    #: creatures of yours tapped as a price
+    own: float = 0.0
     tapped_status: str = ""
     kept_status: str = ""
     entered_status: str = ""
+    own_status: str = ""
     #: the stated readings of the sized links
     words: tuple[str, ...] = ()
     #: (word, verb) of each link, or part, counted 0 with a word
     left: tuple[tuple[str, str], ...] = ()
-
-
-#: The quick pass's status (``families.RANK``): ranked worst of all.
-QUICK = "quick pass"
 
 
 def _worst(statuses: Iterable[str]) -> str:
@@ -504,7 +578,7 @@ def permanents_tapped(card: dict, board: Board) -> Tapped:
     totals: dict[str, float] = {}
     statuses: dict[str, str] = {}
     words: set[str] = set()
-    for part in ("tapped", "kept", "entered"):
+    for part in ("tapped", "kept", "entered", "own"):
         scored = [(getattr(got, part), rated_by_its_stay(link)) for link, got in read]
         sized = [(value, link) for value, link in scored if value]
         if part == "kept":
@@ -513,7 +587,7 @@ def permanents_tapped(card: dict, board: Board) -> Tapped:
         totals[part] = sum_by_ability(sized, event_rate=board.event_rate)
         statuses[part] = _worst(link_status(link, board, part) for _v, link in sized)
     for _link, got in read:
-        if got.tapped or got.kept or got.entered:
+        if got.tapped or got.kept or got.entered or got.own:
             words |= got.words
     left: list[tuple[str, str]] = []
     for link, got in read:
@@ -532,9 +606,11 @@ def permanents_tapped(card: dict, board: Board) -> Tapped:
         tapped=totals["tapped"],
         kept=totals["kept"],
         entered=totals["entered"],
+        own=totals["own"],
         tapped_status=statuses["tapped"],
         kept_status=statuses["kept"],
         entered_status=statuses["entered"],
+        own_status=statuses["own"],
         words=tuple(sorted(words)),
         left=tuple(dict.fromkeys(left)),
     )
@@ -543,9 +619,11 @@ def permanents_tapped(card: dict, board: Board) -> Tapped:
 def link_value(card: dict, link: TapLink, board: Board) -> tuple[float, str]:
     """One link's number for the coverage row, with its status: a tap's TAPPED,
     a replacement's ENTERED TAPPED, a lock's KEPT DOWN (a tap's kept-down steps
-    are a multiple of its TAPPED, never a second figure of the link)."""
+    are a multiple of its TAPPED, never a second figure of the link), a price's
+    creatures of yours."""
     got = link_tapped(card, link, board)
     part = {TAP: "tapped", KEEPS_DOWN: "kept", ENTERS_TAPPED: "entered"}[link.verb]
+    part = "own" if got.own else part
     value = getattr(got, part)
     return value, (link_status(link, board, part) if value else "")
 
@@ -577,6 +655,7 @@ __all__ = [
     "X_TARGETS",
     "LinkTapped",
     "Tapped",
+    "is_own_price",
     "link_status",
     "link_tapped",
     "link_value",

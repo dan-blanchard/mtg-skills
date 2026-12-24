@@ -30,8 +30,9 @@ def _near(value: float, hand: float) -> bool:
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
-        ("Flayer Husk", 2.197, 2.200),  # a 0/0 Germ, +1/+1
-        ("Batterskull", 7.865, 6.934),  # a 0/0 Germ, +4/+4, vigilance, lifelink
+        # a 0/0 Germ, +1/+1: the whole 1/1 is the Equipment's (shapes-4), as below
+        ("Flayer Husk", 7.165, 7.994),
+        ("Batterskull", 11.007, 10.156),  # a 0/0 Germ, +4/+4, vigilance, lifelink
         ("Iron Hills Blacksmith", 1.509, 0.913),  # an Axe token, +1/+0
         ("Charmed Clothier", 1.48, 0.83),  # a Royal Role on another creature
         ("Michelangelo, Weirdness to 11", 1.305, 1.156),  # a Mutagen

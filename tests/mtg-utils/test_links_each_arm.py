@@ -89,10 +89,12 @@ def test_a_condition_on_the_found_card_is_not_taken():
         ("Primal Growth", 6.366),  # repinned: hold's level (slice H)
         # one basic land tapped reads 3.851; threshold, up to three tapped:
         # 0.70 x 3 x 3.851 = 8.087, and the one land at the rest, 1.155: 9.242 (before the hold's level; repinned after slice H)
-        ("Far Wanderings", 7.3514),  # repinned: hold's level (slice H)
+        ("Far Wanderings", 3.6472),  # by hand: one land 2.697, or three on a turn with
+        # seven cards in the graveyard (.176 of its casts): 2.697 x (1 + 2 x .176)
         # one land tapped on its enters, 5.373 when it always arrived; it
         # arrives only if you control a Dragon: 0.70 x 5.373 = 3.761 (before the hold's level; repinned after slice H)
-        ("Embermouth Sentinel", 3.163),  # repinned: hold's level (slice H)
+        ("Embermouth Sentinel", 0.114),  # by hand: another creature, a Dragon, .003
+        # of the average deck's turn 2 and .057 of its turn 6
         # "You may put that card onto the battlefield tapped if you control a
         # land named Wastes. Otherwise, put that card into your hand": one
         # land tapped, 4.151 always, 0.70 x 4.151 = 2.906 (before the hold's level; repinned after slice H)
@@ -100,7 +102,7 @@ def test_a_condition_on_the_found_card_is_not_taken():
         # "If an opponent controls more lands than you, put it onto the
         # battlefield tapped. Otherwise, put it into your hand": 4.298
         # always, 0.70 x 4.298 = 3.009 (before the hold's level; repinned after slice H)
-        ("Stoic Farmer", 2.136),  # repinned: hold's level (slice H)
+        ("Stoic Farmer", 0.723),  # by hand: before its land drop from turn 5 on
     ],
 )
 def test_a_search_arm_reads_on_commander(name, expected):
@@ -123,7 +125,7 @@ def test_a_search_arm_reads_on_commander(name, expected):
             "Tragic Slip",
             "commander",
             "theirs",
-            0.588,
+            0.5425,  # reads-cond-2
         ),  # repinned: hold's level (slice H)
         # "deals 1 damage to target creature. If that creature is white or
         # blue, ... deals 4 damage to it instead": 1 damage 0.503, 4 damage
@@ -152,12 +154,17 @@ def test_a_search_arm_reads_on_commander(name, expected):
             "Tragic Banshee",
             "commander",
             "theirs",
-            0.474,
+            0.4484,  # reads-cond-2
         ),  # repinned: hold's level (slice H)
         # its dies trigger: -1/-1 0.344 on limited, -4/-4 alone 0.734 ("if you
         # control a creature named Bogbrew Witch"), 0.70 x 0.734 = 0.514, +
         # 0.30 x 0.344 = 0.617
-        ("Festering Newt", "limited", "theirs", 0.330),  # as often as it leaves
+        (
+            "Festering Newt",
+            "limited",
+            "theirs",
+            0.3777,
+        ),  # as often as it leaves, .33 x 1.145: a one-drop with a death trigger
         # on your own creatures: -2/-2 0.594, -13/-13 at night alone 0.862,
         # 0.70 x 0.862 = 0.604, + 0.30 x 0.594 = 0.782 (before the hold's level; repinned after slice H)
         (
@@ -172,7 +179,7 @@ def test_a_search_arm_reads_on_commander(name, expected):
             "Tragic Trajectory",
             "commander",
             "yours",
-            0.652,
+            0.608,  # reads-cond-2
         ),  # repinned: hold's level (slice H)
     ],
 )

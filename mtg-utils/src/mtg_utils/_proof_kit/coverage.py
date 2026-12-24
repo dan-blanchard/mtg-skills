@@ -224,6 +224,21 @@ def _only_silent(cen: Census, name: str) -> bool:
     return cen.classes[name] not in COVERED and card_class(heard) in COVERED
 
 
+def silent_words(cen: Census, names: list[str], tot: float) -> list[str]:
+    """The ten heaviest "effect | word" of the cards ``names`` (those left out of READ
+    for an effect nobody answers for), by play, a card once a kind."""
+    cards: dict[str, set[str]] = defaultdict(set)
+    for n in names:
+        for a in cen.abilities[n]:
+            for name, word in zip(a.silent, a.silent_words, strict=True):
+                cards[f"{said(name)} | {word}"].add(n)
+    share = {k: sum(cen.pool[n].weight for n in v) / tot for k, v in cards.items()}
+    return [
+        f"    {share[k]:.2%} of play, {len(cards[k]):,} cards: {k}"
+        for k in sorted(cards, key=lambda k: (-share[k], k))[:10]
+    ]
+
+
 def headline(cen: Census) -> list[str]:
     """The table (covered by a number; covered resting on the land drop; partly;
     unread; other), then per side the covered cards by their input, and the lines of
@@ -245,6 +260,8 @@ def headline(cen: Census) -> list[str]:
                 f"{label} ({side}): {share:.1%} of play "
                 f"({len(got):,} of {len(names):,} cards)"
             )
+            if label.startswith("SILENT"):
+                lines += silent_words(cen, got, tot)
     lines += [
         "",
         "| pool | covered | the land drop | partly | unread | other |",

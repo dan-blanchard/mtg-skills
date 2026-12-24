@@ -27,6 +27,8 @@ A card row (:func:`card_row`; the coverage worker writes one JSON line per card)
      "casting_options": [[face, kind], ...] (phase's other ways to cast a face that no
      keyword names: an alternative cost, a free cast, a flash permission),
      "errors": {family: str},
+     "figured": [...] (only where a link's word needs one: the carriers of
+     ``answers.CLOSED`` that the card's figures show),
      <a card family's name>: its row or null (:data:`CARD_FAMILIES`: "body", the
      printed creature body; "ambush", a printed flash: {"face", "value", "status",
      "word"}; "second cast", a keyword casting the card again from a graveyard or
@@ -95,6 +97,7 @@ from mtg_utils._analysis.links import (
     deaths,
     energy,
     five_colours,
+    gates,
     how_many,
     nth_event,
     token_learned,
@@ -107,6 +110,7 @@ from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
+from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import cast_turn as ct
 from mtg_utils._analysis.links import choices as ch
 from mtg_utils._analysis.links import cost_changes as cc
@@ -119,6 +123,7 @@ from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import enters as en
 from mtg_utils._analysis.links import face_down as fd
 from mtg_utils._analysis.links import faces as fc
+from mtg_utils._analysis.links import fight_impact as fi
 from mtg_utils._analysis.links import graveyard_impact as gi
 from mtg_utils._analysis.links import graveyard_moves as gm
 from mtg_utils._analysis.links import impact as im
@@ -149,12 +154,12 @@ from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links import uncounterable_impact as uk
 from mtg_utils._analysis.links import waits as wt
 from mtg_utils._analysis.links.bodies import MadeBodyLink
-from mtg_utils._analysis.links.boosts import BoostLink
+from mtg_utils._analysis.links.boosts import BoostLink, on_the_other
 from mtg_utils._analysis.links.cost_changes import CostLink
 from mtg_utils._analysis.links.countering import CounteringLink
-from mtg_utils._analysis.links.creature_body import CreatureBody
-from mtg_utils._analysis.links.deaths import DeathLink
-from mtg_utils._analysis.links.draws import DrawLink
+from mtg_utils._analysis.links.creature_body import CreatureBody, returns_itself
+from mtg_utils._analysis.links.deaths import DeathLink, event_facts
+from mtg_utils._analysis.links.draws import DrawLink, draw_links
 from mtg_utils._analysis.links.effect_events import EffectEventLink
 from mtg_utils._analysis.links.enters import EnterLink
 from mtg_utils._analysis.links.graveyard_moves import GraveyardLink
@@ -183,6 +188,8 @@ from mtg_utils._analysis.links.ways import (
     card_casts,
     card_ways,
     cast_on,
+    gift_kind,
+    gift_price,
     given_ways,
     is_price,
     is_read,
@@ -199,6 +206,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     evasion_keyword_kind,
     iter_static_defs,
     list_field,
+    names_attached_object,
     replacement_shield_kind,
     settap_state,
     taps_itself_entering,
@@ -239,6 +247,9 @@ HANDED_BACK_ROW = "EX.1"
 #: The quick pass's row for a removal of a counted size, read as a kill of any size
 #: (``impact.ANY_SIZE``).
 ANY_SIZE_ROW = "R3.2"
+#: The quick pass's row for a removal of a size of 1, read by the next size's count
+#: (``impact.SMALLEST``).
+SMALLEST_ROW = "R3.3"
 
 # ── the units: one string a figure (ADR-0073's amendment "the value readout") ──────
 #: The removal number's unit (``impact.impact``): creatures that leave, per side.
@@ -316,6 +327,9 @@ COUNTERS_PLACED = "counters placed"
 #: a one-turn boost kept in the turn it was cast, as events, per seen copy; never
 #: added to :data:`WIN_POINTS` or :data:`CREATURES_REMOVED`.
 CREATURES_KEPT = "your creatures kept"
+#: The power a spell takes from an opposing creature for the turn beside a card it draws
+#: (``trick_impact.Tricks.lowered``): learned, never added to any other unit.
+POWER_TAKEN = tr.LOWERED_UNIT
 PLACED_INFO = "INFO: counters placed, never added to the points"
 #: The count of taps' three units (``tap_impact.permanents_tapped``; the owner's
 #: decision 67): events per seen copy, never added to each other or to any other
@@ -323,6 +337,8 @@ PLACED_INFO = "INFO: counters placed, never added to the points"
 TAPPED = "opposing permanents tapped"
 KEPT_DOWN = "untap steps an opposing permanent skipped"
 ENTERED_TAPPED = "opposing permanents made to enter tapped"
+#: Creatures of yours tapped for what a line does next (``tap_impact._own_price``).
+YOURS_TAPPED = "creatures of yours tapped as a price"
 #: The count of mills' unit (``mill_impact.cards_milled``; the owner's decision 76):
 #: cards put from the top of a library into a graveyard, events per seen copy; its
 #: parts (your library's, the opponents', aimed at your own) never added to each
@@ -408,6 +424,8 @@ UNITS: tuple[str, ...] = (
     BLANKED,
     TAKEN,
     TURNS_LOCKED,
+    POWER_TAKEN,
+    YOURS_TAPPED,
 )
 
 #: The status of a modelled part the readout shows beside a measured one and never adds
@@ -559,6 +577,8 @@ UNPRICED: frozenset[str] = frozenset(
         BLINKS,
         REUSES,
         GRAVEYARD_CARDS,
+        POWER_TAKEN,
+        YOURS_TAPPED,
     }
 )
 
@@ -628,6 +648,8 @@ def _mana_value(
     if link.kind == TAPPED_ENTRY:
         note(mi.tapped_entry_status(link, card, board))
         return abs(mi.link_mana(link, card, board))
+    if mu.for_them(link):
+        return mu.used_by_them(link, card, board, note)
     return abs(mu.link_used(link, card, board, note)[0])
 
 
@@ -726,6 +748,8 @@ def _gained_status(card: dict, board: Board) -> str | None:
 def _draw_why(card: dict, link: DrawLink, board: Board) -> str:
     """A link's word where it counts 0: a discard's (``draw_impact.lost_word``), or
     a cast on a face no turning is counted for."""
+    if link.own_name and (alone := ck.no_second_copy(card, board)):
+        return alone
     if link.route != "discard":
         return di.NO_TURNING if di.unturned(link, card) else di.milled_word(link)
     if di.price_only(card, link, board):
@@ -930,7 +954,7 @@ def _leave_left(_card: dict, link: DeathLink, side: str | None) -> str:
     else :data:`NOT_COUNTED`."""
     sided = _sided(side)
     if link.fights_theirs and sided == "yours":
-        return FIGHTER_DIES
+        return fi.UNCOUNTED
     if nc.reads_link(link, sided) and nc.link_word(link):
         return nc.link_word(link)
     if link.tokens_only:
@@ -967,13 +991,20 @@ def _leave_value(
     """A blink or a re-use is the count of blinks' (events, its status noted); a
     link the removal number counts keeps its reading; any other is the count of
     noncreature removals' (events, every kind and the artifact or enchantment
-    creatures added), its input the part's status."""
+    creatures added), its input the part's status. What its line waits for reads the
+    card's own figure's chance (``gates.settled``)."""
+    link = gates.settled(link, card, board)
     if bk.reads_link(link, _sided(side)):
         got = bk.link_events(card, link, board, _sided(side))
         if got:
             note(bk.link_status(link, board))
         return got
-    if _sided(side) == "yours" and (link.fights_theirs or _goes_again(card)(link)):
+    if _sided(side) == "yours" and link.fights_theirs:
+        lost = fi.fighter_lost(card, link, board)
+        if lost.value:
+            note(lost.status)
+        return lost.value
+    if _sided(side) == "yours" and _goes_again(card)(link):
         return 0.0
     if link.creature:
         whole = abs(im.card_link_impact(card, link, board, _sided(side)))
@@ -981,6 +1012,8 @@ def _leave_value(
             return whole
         if link.reach != "all" and (link.any_size or link.counted_amount):
             note(str(qp.row(ANY_SIZE_ROW)["status"]))
+        if im.size_wait_read(link, board)[1] and im.held_for_its_size(card, link):
+            note(str(qp.row(SMALLEST_ROW)["status"]))
         kept = im.kept_away(card, link, board)
         if link.bar:
             note("stated")
@@ -1058,6 +1091,15 @@ def _boost_value(
     return got.value or got.life
 
 
+def _boost_parts(
+    card: dict, link: BoostLink, side: str | None, board: Board
+) -> tuple[LinkPart, ...]:
+    """One part: a power lowered beside a card drawn in its own unit (learned), any
+    other link's value in the family's first."""
+    unit = POWER_TAKEN if tr.lowers_beside_a_draw(link) else WIN_POINTS
+    return ((side or "", unit, _boost_value(card, link, side, board, _no_note)),)
+
+
 def _boost_why(card: dict, link: BoostLink, board: Board) -> str:
     """A boost link's word where it reads 0: a one-turn boost's the trick
     number's (slice B4), an ability's the one-turn ability number's (slice B5), any
@@ -1109,12 +1151,15 @@ AIMED_AT_YOUR_OWN = "yours, if aimed at your own"
 #: re-entered, and the card back in hand for a re-use.
 REENTERED = "re-entered"
 #: The creature of yours that fights an opponent's (:attr:`DeathLink.fights_theirs`):
-#: it comes with every use and is no other aim of it (CR 701.14a).
+#: it comes with every use and is no other aim of it (CR 701.14a). Its figure is a loss,
+#: a cast's own (``fight_impact.fighter_lost``), never taken off the kill beside it.
 YOUR_FIGHTER = "yours: your creature in the fight"
-FIGHTER_DIES = "how often your creature dies in its fight is uncounted"
+FIGHTER_DIES = fi.UNCOUNTED
 #: A put creature's own later exile or sacrifice: the arrival lasts that long
 #: (``EnterLink.lasts``), and nothing that was there is lost.
 GOES_AGAIN = "the creature its own ability put there goes again: nothing of yours lost"
+#: A creature's own return to its owner's hand each end step.
+SENT_HOME = "its own return each end step: its body's, there on your turns alone"
 REUSED = "back in hand"
 
 
@@ -1150,6 +1195,19 @@ def _leave_read(
         aimed = dict(sides).get(AIMED_AT_YOUR_OWN)
         both = taken(lambda link: aimed is None or not aimed(link))
         lost["yours"] = max(0.0, both - lost[pa.PAID])
+    fights = [
+        fi.fighter_lost(card, link, board)
+        for link in own
+        if link.fights_theirs and YOUR_FIGHTER in lost
+    ]
+    if fights:
+        lost[YOUR_FIGHTER] = im.impact(
+            card,
+            board,
+            "yours",
+            accepts=lambda link: link.fights_theirs,
+            counted=lambda link, _got: fi.fighter_lost(card, link, board).value,
+        )[0]
     return (
         # the removal number records no status (the backlog): never the worst
         # input the count of noncreature removals notes on the same family's rows
@@ -1166,16 +1224,20 @@ def _leave_read(
                 part,
                 lost[part],
                 CREATURES_REMOVED,
-                UNRECORDED,
+                max((one.status for one in fights), key=lambda s: RANK.get(s, 0))
+                or UNRECORDED
+                if part == YOUR_FIGHTER
+                else UNRECORDED,
                 pa.words(card, [link for link in own if pa.is_payment(link)], board)
                 if part == pa.PAID
-                else (FIGHTER_DIES,)
+                else tuple(dict.fromkeys(one.word for one in fights if one.word))
                 if part == YOUR_FIGHTER
                 else (),
             )
             for part, _accepts in sides
         ),
         *_noncreature_figures(card, board),
+        *_given_instead(card, board),
         Figure(
             f"yours: {REENTERED}",
             blinked.yours,
@@ -1197,6 +1259,24 @@ def _leave_read(
             blinked.reuse_status or None,
             blinked.words,
         ),
+    )
+
+
+def gives_up(card: dict, board: Board) -> bool:
+    """Whether the removal family has a figure that is no leave link's: the price a way
+    to cast asks, or what opponents give to be spared the life."""
+    return bool(price_paid(card, board) or lim.permanents_given(card, board))
+
+
+def _given_instead(card: dict, board: Board) -> tuple[Figure, ...]:
+    """The permanents opponents give to be spared the life the card takes ("unless they
+    sacrifice a nonland permanent of their choice or discard a card"): a creature as
+    often as an edict's victim who may pick another gives one, else no creature."""
+    given = lim.permanents_given(card, board)
+    a_creature = board.victim_creature
+    return (
+        Figure(GIVEN_INSTEAD, given * a_creature, CREATURES_REMOVED, "stated"),
+        Figure(GIVEN_INSTEAD, given * (1 - a_creature), NONCREATURE_REMOVED, "stated"),
     )
 
 
@@ -1268,7 +1348,12 @@ def _goes_again(card: dict) -> Callable[[DeathLink], bool]:
     battlefield: the delayed exile, sacrifice or return to hand
     :attr:`EnterLink.lasts` names (Whip of Erebos; unearth, CR 702.84a)."""
     put = {(k.ability, k.lasts) for k in en.card_enter_links(card) if k.lasts}
-    return lambda link: link.delivery == "delayed" and (link.ability, link.verb) in put
+    # one its own text sends home each end step is the body's: cast again for each turn
+    home = bp.card_body(card).goes_home
+    return lambda link: (
+        (link.delivery == "delayed" and (link.ability, link.verb) in put)
+        or (home and returns_itself(link))
+    )
 
 
 def _your_side(
@@ -1316,6 +1401,8 @@ def _leave_parts(
 #: The part a link the removal number counts reads of the noncreature supply:
 #: an alternative to its creature, never added to it (``Removed.alternative``).
 ALTERNATIVE = "alternative to its creature"
+#: What an opponent gives of their choice to be spared a loss of life.
+GIVEN_INSTEAD = "theirs: given up to be spared the life"
 #: A counter that changes a size, as the table of answers names its placement.
 _SIZE_COUNTERS = "PutCounter/size"
 
@@ -1490,6 +1577,18 @@ def _boost_read(
         Figure("yours, kept by a trick", trick.kept, CREATURES_KEPT, status),
         Figure("theirs, a trick's damage", trick.damage, LIFE_POINTS, status),
         Figure(
+            "yours, a trick's lifelink",
+            trick.life,
+            LIFE_POINTS,
+            QUICK if trick.life else None,
+        ),
+        Figure(
+            "theirs, power lowered beside a card drawn",
+            trick.lowered,
+            POWER_TAKEN,
+            QUICK if trick.lowered else None,
+        ),
+        Figure(
             "theirs, its own haste's arrival attack",
             own_life,
             LIFE_POINTS,
@@ -1644,7 +1743,7 @@ def _tap_value(
 def _tap_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
-    """The count of taps' three parts, each in its own unit, never added (the
+    """The count of taps' parts, each in its own unit, never added (the
     owner's decision 67): opposing permanents tapped, untap steps an opposing
     permanent skipped, opposing permanents made to enter tapped."""
     got = ta.permanents_tapped(card, board)
@@ -1663,6 +1762,9 @@ def _tap_read(
             got.entered,
             ENTERED_TAPPED,
             got.entered_status or None,
+        ),
+        Figure(
+            "yours: tapped as a price", got.own, YOURS_TAPPED, got.own_status or None
         ),
     )
 
@@ -1808,6 +1910,16 @@ UNATTACH_ALL = "UnattachAll"
 _READING: set[str] = set()
 
 
+#: phase's instruction that hands a promised gift over (CR 702.174b).
+_GIFT_DELIVERY = "GiftDelivery"
+
+
+def _no_gift[L: (ManaLink, DrawLink)](links: Iterable[L]) -> tuple[L, ...]:
+    """``links`` but a promised gift's: a Treasure or a card is the same learned
+    drawback as a Food or a Fish, on the casts that promise it, and no family's word."""
+    return tuple(link for link in links if link.verb != _GIFT_DELIVERY)
+
+
 def effect_event_links(card: dict) -> tuple[EffectEventLink, ...]:
     """The card's generic event links on the units NO OTHER FAMILY reads: class E by
     the coverage classes (``ability_classes.classify``) on the card's row built from
@@ -1828,7 +1940,7 @@ def effect_event_links(card: dict) -> tuple[EffectEventLink, ...]:
         row = card_row(whole(card), families=others)
     finally:
         _READING.discard(key)
-    left = ac.classify(row)
+    left = ac.classify(row, replace(ac.DEFAULT, words_answer=True))
     unread = {f"{a.face}|{a.unit}" for a in left if a.cls == ac.E}
     unread -= _reconfigure_unattach(row)
     # a payoff wait no family links ("whenever a creature you control dies, ..."): its
@@ -2007,11 +2119,13 @@ def _mana_read(
             mu.LARGER_KIND,
         )
     )
+    given = (mu.FOR_THEM,) if mu.their_links(card) else ()
     return (
         Figure("had a use", got.yours, MANA_WITH_A_USE, got.status, card_words),
-        # a symmetric source's half for the opponents, in their mana, never netted
+        # the opponents': their half of a symmetric source, or what the card gives them
+        # alone, never netted
         *(
-            (Figure(MANA_THEIRS, got.theirs, MANA_WITH_A_USE, qp.QUICK),)
+            (Figure(MANA_THEIRS, got.theirs, MANA_WITH_A_USE, qp.QUICK, given),)
             if got.theirs
             else ()
         ),
@@ -2275,7 +2389,8 @@ def _boost_folds(link: bo.BoostLink) -> tuple[str, ...]:
         return ("Untap", "SetTapState/Untap")
     if link.held == "counter" and set(link.keywords) - bo.PROTECTIVE_KEYWORDS:
         return (answers.KEYWORD_PUT,)
-    return ()
+    # the creatures kept are the damage prevented (row W3.unharmed)
+    return ("PreventDamage",) if tr.keeps_it_whole(link) else ()
 
 
 FAMILIES: tuple[Family, ...] = (
@@ -2291,11 +2406,11 @@ FAMILIES: tuple[Family, ...] = (
         status=lambda name, _link, _board: name,
         note=_leave_inputs,
         why=lambda card, link, board: (
-            GOES_AGAIN
+            (SENT_HOME if returns_itself(link) else GOES_AGAIN)
             if _goes_again(card)(link)
             else bk.zero_word(link, board)
             if bk.is_blink(link) or bk.is_reuse(link)
-            else FIGHTER_DIES
+            else fi.fighter_lost(card, link, board).word
             if link.fights_theirs
             else ("" if link.creature else nc.zero_word(link, board))
         ),
@@ -2313,12 +2428,14 @@ FAMILIES: tuple[Family, ...] = (
         ),
         learned=_leave_learned,
         used=_leave_used,
+        # the change that brings its target to the size its kill asks (Depressurize)
+        folds=lambda link: ("Pump",) if link.pumped else (),
     ),
     Family(
         "draw",
         units=(CARDS, CARDS_LOST, CARDS_GIVEN_UP, FREE_CAST_MANA),
         label="card draw",
-        built=lambda card, _side: di.card_draw_links(card),
+        built=lambda card, _side: _no_gift(di.card_draw_links(card)),
         counted=lambda card, _side: di.family_links(card),
         # what an ability's own cost discards is its price, no reading of its line
         role=lambda link: "cost" if di.is_price(link) else "effect",
@@ -2341,8 +2458,8 @@ FAMILIES: tuple[Family, ...] = (
     Family(
         "mana",
         units=(MANA_MADE, MANA_WITH_A_USE),
-        built=lambda card, _side: mi.card_mana_links(card),
-        counted=lambda card, _side: mi.counted_links(card),
+        built=lambda card, _side: _no_gift(mi.card_mana_links(card)),
+        counted=lambda card, _side: [*mi.counted_links(card), *mu.their_links(card)],
         value=_mana_value,
         # a noted name is the input's own status (a land's tapped entry only)
         status=lambda name, _link, _board: name,
@@ -2382,9 +2499,7 @@ FAMILIES: tuple[Family, ...] = (
         value=_life_value,
         parts=_life_parts,
         status=lambda name, link, board: lim.input_status(name, board, link),
-        why=lambda card, link, board: (
-            lim.link_status(link) or lim.amount_word(link, card, board)
-        ),
+        why=lambda card, link, board: lim.left_word(link, card, board),
         unit=_own_unit,
         role=lambda link: "cost" if link.surface in LIFE_COST_SURFACES else "effect",
         read=_life_read,
@@ -2422,12 +2537,16 @@ FAMILIES: tuple[Family, ...] = (
         counted=lambda card, _side: en.card_enter_links(card),
         value=_arrivals_value,
         status=lambda name, _link, _board: name,
-        why=lambda _card, link, _board: ar.left_word(link),
+        why=lambda card, link, board: (
+            (ar.seeks_a_copy(link) and ck.no_second_copy(card, board))
+            or ar.left_word(link)
+        ),
         note=_arrivals_inputs,
         unit=_own_unit,
         read=_arrivals_read,
-        worth=lambda card, link, _side, board: bool(
-            arb.link_arrived(link, card, board).events.presence
+        worth=lambda card, link, _side, board: (
+            arb.counted_face(link, card, board) is not None
+            or bool(arb.link_arrived(link, card, board).events.presence)
         ),
         learned=lambda link, _part: (
             ac.MISSING_BODY
@@ -2474,6 +2593,7 @@ FAMILIES: tuple[Family, ...] = (
             CREATURES_REMOVED,
             CREATURES_KEPT,
             LIFE_POINTS,
+            POWER_TAKEN,
         ),
         label="boosts",
         built=lambda card, _side: bo.card_boost_links(card),
@@ -2492,6 +2612,9 @@ FAMILIES: tuple[Family, ...] = (
         unit=_own_unit,
         read=_boost_read,
         used=_boost_used,
+        parts=_boost_parts,
+        worth=lambda _card, link, _side, _board: not tr.lowers_beside_a_draw(link),
+        learned=lambda _link, _part: "power lowered",
         folds=_boost_folds,
     ),
     Family(
@@ -2534,7 +2657,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "taps",
-        units=(TAPPED, KEPT_DOWN, ENTERED_TAPPED),
+        units=(TAPPED, KEPT_DOWN, ENTERED_TAPPED, YOURS_TAPPED),
         built=lambda card, _side: tp.card_tap_links(card),
         # every link is counted (decision 67): a tap of an opposing (or either
         # side's) creature, its riders' untap steps, an Aura's lock on the
@@ -2547,6 +2670,10 @@ FAMILIES: tuple[Family, ...] = (
         unit=_own_unit,
         read=_tap_read,
         turns=_machine_turns,
+        # a creature of yours tapped is a drawback, never the taps' benefit
+        learned=lambda link, _part: (
+            "SetTapState/Tap" if ta.is_own_price(link) else "taps"
+        ),
         # the riders it counts as untap steps kept down are its own numbers' parts
         folds=lambda link: (
             *(("PutCounter/stun",) if tp.STUN in link.kept_by else ()),
@@ -2976,6 +3103,11 @@ def _presence_read(
         out.append(
             Figure("waking's mana", -waking, MANA_WITH_A_USE, qp.QUICK, (TURNING_INFO,))
         )
+    again = an.paid_again(card, board)
+    if again:
+        out.append(
+            Figure("cast again, its mana", -again, MANA_WITH_A_USE, qp.QUICK, (AGAIN,))
+        )
     turning = bf.asked(card, board)
     if turning.mana:
         out.append(
@@ -2995,6 +3127,9 @@ def _presence_read(
         )
     return tuple(out)
 
+
+#: What the mana of a creature cast again each turn it attacks is.
+AGAIN = "INFO: its mana value each later turn it attacks, never added to the points"
 
 #: A card-family row's status where its number leaves the card unsized.
 _UNREAD = "unread"
@@ -3056,6 +3191,8 @@ SECOND_CAST = "second cast"
 _OF_THE_TOKENS = frozenset({"token body"})
 #: The word of a second cast whose card's spell no family's number reads.
 NOTHING_AGAIN = "no family's number reads the card"
+#: The row of a warped cast's one turn (``data/quick_pass.json``).
+WARPED = "SC.warp.h5"
 _INFO = "INFO:"
 
 
@@ -3071,6 +3208,22 @@ def _from_the_yard(card: dict) -> dict:
     if split_id(oid)[1] or not any(map(asks_the_yard, phase_records_for(oid))):
         return card
     return {**card, "oracle_id": way_id(oid, FROM_THE_YARD)}
+
+
+def _waits_on_your_turn(card: dict) -> bool:
+    """Whether a line of ``card`` waits for an event of the one turn a warped cast is
+    there: a land of yours entering, or a step of your turn not yet passed."""
+    for tree in trees_for(dict(card)):
+        for unit in tree.units:
+            facts = event_facts(tree, unit)
+            step = facts.get("step")
+            if facts.get("landfall") or (
+                step
+                and step not in im.PASSED_STEPS
+                and facts.get("turns") != "opponents"
+            ):
+                return True
+    return False
 
 
 def _second_cast_read(
@@ -3093,7 +3246,12 @@ def _second_cast_read(
     if got.cost is None:
         return (Figure(head, 0, "", None, (got.word,)),)
     again = im.cast_again(board, got.cost)
+    if got.kind == ct.WARP:
+        # one full stay in all, the card's own: this cast's is its one turn
+        again = replace(again, face=im.OneTurn(turn=qp.factor(qp.row(WARPED))))
     card = _from_the_yard(card)
+    if bf.counted(whole(card)) is not None:
+        card = fc.front_alone(card)
     out: list[Figure] = []
     reads = [(f.name, f.label or f.name, f.read) for f in FAMILIES if f.read]
     if card.get(PART) is None:
@@ -3108,7 +3266,13 @@ def _second_cast_read(
                 status = fig.status if _info(fig) else QUICK
                 out.append(replace(fig, part=part, status=status))
     if not any(not _info(f) for f in out):
-        return (*out, Figure(head, 0, "", None, (NOTHING_AGAIN,)))
+        idle = (
+            got.kind == ct.WARP
+            and bp.card_body(card).creature
+            and not _waits_on_your_turn(card)
+        )
+        none = ct.WARPED_NOTHING if idle else NOTHING_AGAIN
+        return (*out, Figure(head, 0, "", None, (none,)))
     return tuple(out)
 
 
@@ -3451,7 +3615,8 @@ def rows_by_face(
     for face in sorted(faces, key=lambda f: place.get(f.name, 0)):
         for link, row in link_rows(fam, face.card, face.board, parts=parts):
             same = (row["side"], row["verb"], row["value"]) in plain
-            if row["value"] and (face.back or not same):
+            # each half of a card cast as either has a counted arrival of its own
+            if row["value"] and not face.half and (face.back or not same):
                 row["input"] = QUICK
             out.append((link, row))
     return out
@@ -3475,6 +3640,8 @@ def read_by_face(
         )
     if not faces:
         return whole
+    if faces[0].half:
+        return _of_halves(fam, faces, deck)
     out: list[Figure] = []
     for face in faces:
         for fig in fam.read(face.card, face.board, deck):
@@ -3485,6 +3652,31 @@ def read_by_face(
             status = fig.status if same or _info(fig) or not fig.value else QUICK
             out.append(replace(fig, part=part, status=status))
     return tuple(out)
+
+
+def _of_halves(
+    fam: Family, faces: Sequence[fc.FaceRead], deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """The figures of a card with an Adventure or an Omen (``FaceRead.half``), a part of
+    both halves one figure: their sum, each counted over the same copies seen."""
+    out: dict[tuple, Figure] = {}
+    for face in faces:
+        for fig in cast("Read", fam.read)(face.card, face.board, deck):
+            key = (fig.part, fig.unit)
+            held = out.get(key)
+            if held is None or not held.value:
+                out[key] = fig
+            elif fig.value:
+                both = (held.status, fig.status)
+                status = (
+                    None
+                    if None in both
+                    else (worst_status(map(str, both)) or held.status)
+                )
+                value = held.value + fig.value
+                words = tuple(dict.fromkeys((*held.words, *fig.words)))
+                out[key] = replace(held, value=value, status=status, words=words)
+    return tuple(out.values())
 
 
 def _one_event(card: dict, link: object) -> bool:
@@ -3616,7 +3808,12 @@ def _static_variant(node: object, origin: str) -> str:
     key = getattr(mode, "key", None)
     if mode == "BlockRestriction" or key == "BlockRestriction":
         own = tag_of(getattr(node, "affected", None)) == "SelfRef"
-        return "self" if own else ""
+        if own:
+            return "self"
+        # an Aura's "otherwise ... can't block Detectives", on a creature of theirs
+        on_host = names_attached_object(getattr(node, "affected", None))
+        other = on_the_other(getattr(node, "condition", None))
+        return "host" if on_host and other else ""
     inner = getattr(getattr(mode, "inner", None), "inner", None)
     if key == "CantBeCast":
         return "yours" if str(inner) == "Controller" else ""
@@ -3677,6 +3874,16 @@ def _animates(unit: AbilityUnit) -> bool:
     )
 
 
+def _back_turned(unit: AbilityUnit) -> bool:
+    """Whether a unit's one effect returns its own card to the battlefield with its
+    other face up."""
+    return [
+        (tag_of(getattr(c.node, "target", None)), getattr(c.node, "destination", None))
+        for c in unit.effects
+        if getattr(c.node, "enter_transformed", None) is True
+    ] == [("SelfRef", "Battlefield")] and len(unit.effects) == 1
+
+
 def _turns_itself(unit: AbilityUnit) -> bool:
     """No transform the unit types names other objects (``ParentTarget`` is the
     card itself on its own trigger: "you may transform it")."""
@@ -3693,7 +3900,11 @@ def _open_shape(tree: ConceptTree, unit: AbilityUnit) -> str:
     if waits_for_a_nth_counter(unit) and nth_event.counter_line(tree) is None:
         return WAITS_NTH
     if any(tag_of(n) == "CastCopyOfCard" for n in unit.iter_typed()):
-        return ac.FREE_COPY
+        # read where the card copied is one of your graveyard's (``draws``)
+        here = f"{tree.name}|{tree.units.index(unit)}"
+        read = (lk for lk in draw_links(tree) if lk.unit == here)
+        copied = any(lk.verb == "CastCopyOfCard" for lk in read)
+        return "" if copied else ac.FREE_COPY
     return ""
 
 
@@ -3788,6 +3999,7 @@ def unit_row(
         "variant": _static_variant(node, unit.origin),
         "animates": _animates(unit),
         "turns_itself": _turns_itself(unit),
+        "back_turned": _back_turned(unit),
         "waits": [
             [w.event, w.whose]
             for w in (
@@ -4117,13 +4329,43 @@ def _casts_of(card: dict, way: dict, on: Board) -> float:
 def gift_word(card: dict) -> str:
     """The word of the gift ``card`` may promise (CR 702.174a), "" for none: what the
     opponent gets is a learned drawback, no family's figure."""
-    records = phase_records_for(split_id(str(card.get("oracle_id") or ""))[0])
-    for held in next(iter(records), {}).get("keywords") or ():
-        if isinstance(held, dict) and (gift := held.get("Gift")):
-            return (
-                f"theirs: a gift ({gift.get('type')}) on every cast, a learned drawback"
-            )
-    return ""
+    oid = split_id(str(card.get("oracle_id") or ""))[0]
+    front = next(iter(phase_records_for(oid)), {})
+    if (gift := gift_price(oid, front)) is None:
+        return ""
+    often = "every cast" if gift.taken == 1 else f"{gift.taken:.3f} of the casts"
+    return f"theirs: a gift ({gift_kind(front)}) on {often}, a learned drawback"
+
+
+def _figured(card: dict, board: Board, links: Sequence[dict]) -> list[str]:
+    """The carriers of the closed list that ``card``'s figures show on ``board``
+    (``answers.FIGURED``), asked only where a link's word names one: the price given
+    up, the cards given up, and the second cast's own figure of the link's family."""
+    words = answers.closed_words()
+    asked: dict[str, set[str]] = {}
+    for link in links:
+        if (carrier := words.get(link["why"])) in answers.FIGURED:
+            asked.setdefault(carrier, set()).add(link["family"])
+    named = {f.name: f for f in FAMILIES}
+    out: list[str] = []
+    if answers.PRICE_PAID in asked and any(
+        f.value and f.part.startswith(pa.PAID)
+        for f in figures_of(named["leave"], card, board, None)
+    ):
+        out.append(answers.PRICE_PAID)
+    if answers.CARDS_GIVEN in asked and any(
+        f.value and f.part == DRAW_YOURS_GIVEN_UP
+        for f in figures_of(named["draw"], card, board, None)
+    ):
+        out.append(answers.CARDS_GIVEN)
+    if answers.SECOND_CASTS in asked:
+        again = [f for f in _second_cast_read(card, board, None) if f.value]
+        out += [
+            f"{answers.SECOND_CASTS}:{name}"
+            for name in sorted(asked[answers.SECOND_CASTS])
+            if any(f": {named[name].label or name}: " in f.part for f in again)
+        ]
+    return out
 
 
 def figures_of(
@@ -4376,7 +4618,15 @@ def card_row(
     _graveyard_exiles(units)
     front = str(card.get("type_line") or "").partition(" // ")[0]
     permanent = not {"Instant", "Sorcery"} & set(front.split())
+    figured: list[str] = []
+    if families is None:  # a part of the registry's rows is the events family's ask
+        every = [lk for u in (*units, *keywords) for lk in u["links"]] + unplaced
+        try:
+            figured = _figured(card, printed_on, every)
+        except Exception as exc:  # noqa: BLE001
+            errors["figured"] = f"ERR {type(exc).__name__}: {str(exc)[:160]}"
     return {
+        **({"figured": figured} if figured else {}),
         "name": card["name"],
         # the turns a line of this card's front face is in force, per seen copy
         "in_force": im.turns_out(im.printed_value(card), board, im.stays_as(card))

@@ -52,6 +52,7 @@ from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.body_presence import ambush_inputs, band, usual
+from mtg_utils._analysis.links.choices import own_choice
 from mtg_utils._analysis.links.countering import card_countering_links
 from mtg_utils._analysis.links.creature_body import _front_tree, card_body
 from mtg_utils._analysis.links.impact import (
@@ -221,7 +222,7 @@ def _counters(card: dict, face: str, *, chosen: bool = True) -> bool:
     that is an option of a choice only where ``chosen``."""
     links = card_countering_links(card)
     return any(
-        link.verb != _WARD and (chosen or link.option is None)
+        link.verb != _WARD and (chosen or own_choice(link.option) is None)
         for link in links
         if link.card == face
     )
@@ -321,7 +322,9 @@ def _zero_word(card: dict, face: str, word: str) -> str:
     if word not in (COUNTED_KILL, COUNTER_LINK):
         return word
     own = [link for link in card_countering_links(card) if link.card == face]
-    if any(link.delivery in _OWN_CAST and link.option is None for link in own):
+    if any(
+        link.delivery in _OWN_CAST and own_choice(link.option) is None for link in own
+    ):
         return CAST_ON_A_SPELL
     return word
 

@@ -51,13 +51,17 @@ number"):
   (``mana_impact.count_on``); an X at the shared stated X; any other counted
   amount by what it counts (``how_many.amount_key``, ``amount_on``; quick pass),
   nothing with a word where nothing answers (:func:`amount_word`); "that much"
-  of an event ONE, which counts once (the conservative rule's word "an amount
-  counted off the board");
+  of an event ONE; each at every use;
 * a player the controller picks: a gain read as yours, a loss as one
   opponent's (the owner's ruling G12: a free choice reads the outcome best for
   the thing counted);
-* life that waits on combat damage (lifelink, a trigger on combat damage) is
-  not sized here (:data:`COMBAT`): such a link counts 0 and is listed; a
+* life on the card's own combat damage, or on its bearer's ("whenever this
+  creature deals combat damage to a player, you draw a card and lose 1 life"),
+  comes at the counted rate the card-draw number reads for the same trigger
+  (``Board.combat_rate``, each way to cast it at its weight: :func:`_routes`);
+  under a condition no gate answers it keeps a word (:data:`COMBAT_ASKS`).
+  A keyword's (lifelink) counts the damage itself and is not sized here
+  (:data:`COMBAT`): such a link counts 0 and is listed; a
   printed lifelinker's own value is the body number's measured lifelink rent
   (body slice 2's ``body_presence.presence``), and this number's combat lifelink,
   once sized, feeds plan value only (lifegain payoffs: the owner's decision 3
@@ -88,7 +92,9 @@ from mtg_utils._analysis.links import (
     gates,
     having,
     how_many,
+    how_often,
     quick_pass,
+    rare_conditions,
 )
 from mtg_utils._analysis.links.bodies import BodyLink, body_links, token_makers
 from mtg_utils._analysis.links.deaths import (
@@ -120,6 +126,7 @@ from mtg_utils._analysis.links.impact import (
     transformed_once,
     turn_weights,
     use_turns,
+    wait_routes,
 )
 from mtg_utils._analysis.links.life import (
     ENTRY_PAYMENT,
@@ -141,6 +148,9 @@ from mtg_utils._card_ir.trees import trees_for
 
 #: Why a link counts 0 where the number does not size it.
 COMBAT = "combat: life that waits on combat damage (a later design)"
+#: Life on the card's own combat damage under a condition no reader answers ("if you
+#: control five or more Ninjas"): the one condition value is not read for it.
+COMBAT_ASKS = "unsized: life on combat damage under a condition no file counts"
 UNSIZED = "unsized: another player's life total, or an exchange"
 NO_SIDE = "unsized: a player the parse names with no side"
 #: "If you would gain life, you gain that much life plus 1 instead": with no other gain
@@ -160,6 +170,11 @@ COUNTED_ROW = "LA.1"
 THAT_MUCH_ROW = "LA.2"
 ONE_ROW = "WW.9"
 CHOICE = "the payer's choice: the arm that loses no life"
+#: A line that asks a total over all your creatures so high that no file counts it.
+UNCOUNTED_TOTAL = (
+    "unsized: a total power or toughness of all your creatures almost never met,"
+    " which no file counts"
+)
 
 #: The payment surfaces paid as the ability is used or the spell cast, whether
 #: or not it resolves (CR 601.2h, 602.2b): no delivered share.
@@ -292,13 +307,19 @@ def input_status(name: str, board: Board, link: LifeLink | None = None) -> str:
 
 def link_status(link: LifeLink) -> str:
     """Why the number counts ``link`` 0 (:data:`COMBAT`, :data:`UNSIZED`,
-    :data:`NO_SIDE`, :data:`CHOICE`, :data:`MORE_LIFE`), ``""`` for a link it sizes."""
-    if link.verb in KEYWORD_ROUTES or link.combat_damage:
+    :data:`NO_SIDE`, :data:`CHOICE`, :data:`MORE_LIFE`, :data:`UNCOUNTED_TOTAL`),
+    ``""`` for a link it sizes."""
+    if link.verb in KEYWORD_ROUTES or (link.combat_damage and not link.combat):
+        # a keyword's life counts the damage itself, and nobody counts how often
+        # another creature's damage lands; the card's own, or its bearer's, has its
+        # counted rate (:func:`uses`)
         return COMBAT
     if link.choice_arm:
         return CHOICE
     if link.replaces == "GainLife" and not _adds_to_your_gains(link):
         return MORE_LIFE
+    if link.total_asked >= quick_pass.beyond("creatures_total_from"):
+        return UNCOUNTED_TOTAL
     if link.route == "exchange":
         return UNSIZED
     if link.route == "double" and _side(link) != "yours":
@@ -356,7 +377,7 @@ def _amount(link: LifeLink, turn: int, board: Board, card: dict, note: Note) -> 
     times = 1.0
     if link.amount_kind == "x":
         _note(note, "X_COST_VALUE")
-        times = X_COST_VALUE
+        times = X_COST_VALUE + link.x_plus
     elif link.board_count:
         times = count_on(link.board_count, board, turn, card)
     elif link.amount_kind == "counted" and not _takes_its_pairs(link):
@@ -402,7 +423,7 @@ def _counted_amount(
         return quick_pass.factor(quick_pass.row(THAT_MUCH_ROW))
     if not link.amount_key or how_many.makes_its_own(link.amount_key, card):
         return _as_one(link, note)
-    got = how_many.amount_on(link.amount_key, link, card, board, turn)
+    got = how_many.one_use((link.amount_key, 1), link, card, board, turn)
     if got is None and not link.amount_made:
         return _as_one(link, note)
     if not got and not link.amount_made:
@@ -418,8 +439,9 @@ _A_SHARE_OF = frozenset({"DivideRounded"})
 
 def _as_one(link: LifeLink, note: Note) -> float:
     """A counted amount no file holds, or one the card itself makes: ONE, a floor (row
-    WW.9), as "that much" is; nothing for a loss of yours, for each player's own
-    count, or for a share of a life total, which ONE does not stand for."""
+    WW.9), as "that much" is; nothing for a loss of yours, for each player's own count
+    (nonbasic lands: a deck often has none, ruling G738), or for a share of a number,
+    which ONE does not stand for."""
     yours = link.route != "gain" and _side(link) in ("yours", "everyone")
     if yours or link.counts in _A_SHARE_OF:
         return 0.0
@@ -430,6 +452,7 @@ def _as_one(link: LifeLink, note: Note) -> float:
 def amount_word(link: LifeLink, card: dict, board: Board) -> str:
     """Why a counted amount reads 0 (:data:`UNREAD_AMOUNT`, :data:`YOUR_LOSS`), ``""``
     for one that is read on some turn."""
+    link = gates.by_its_uses(link, card)
     if link_status(link) or link.amount_kind != "counted" or link.amount is not None:
         return ""
     if link.route in ("set", "double", "exchange") or link.verb in LIFE_TOKENS:
@@ -507,9 +530,10 @@ def chance(link: LifeLink, *, note: Note = None) -> float:
     as the ability is used or the spell cast (:data:`_PAID_ON_USE`) in full;
     any other the one general ``delivered_share`` (the owner's ruling G6 of
     2026-12-02: every effect that is not removal); times the one condition
-    value for a conditional link, one another player decides and the arm an
-    "instead" or an "otherwise" condition gives (``outcomes.taken``; its
-    other arm weighed by the rest, ``outcomes.combine``). An optional link
+    value for a conditional link and the arm an "instead" or an "otherwise"
+    condition gives, and once more for one another player decides
+    (``outcomes.taken``; its other arm weighed by the rest, ``outcomes.combine``). An
+    optional link
     ("you may") reads as an unconditional one (the owner's rulings of
     2026-12-02)."""
     if link.cast_elsewhere:
@@ -521,27 +545,27 @@ def chance(link: LifeLink, *, note: Note = None) -> float:
     if not (route == "pay" and surface in _PAID_ON_USE):
         _note(note, "delivered_share")
         share = float(_figure("delivered_share", "value"))
-    if taken(link.branch) is not None or link.conditional or link.opponent_decides:
+    arm = taken(link.branch) is not None
+    if arm or link.conditional:
         share *= _condition(note)
+    kept = rare_conditions.their_answer(link, "life")
+    if kept is not None:
+        _note(note, rare_conditions.THEIR_CHOICE)
+        return share * kept
+    if link.opponent_decides and not arm:
+        # their choice beside the line's own condition (the arm they pick is one);
+        # where it is what paying leaves (a made body's ``in_place``), the rest of it
+        taken_up = _condition(note)
+        share *= 1 - taken_up if getattr(link, "in_place", False) else taken_up
     return share
 
 
 # ── how often ───────────────────────────────────────────────────────────────
 
 
-def _counted_off_the_board(link: LifeLink) -> bool:
-    """Whether a link's amount is one nothing reads for what it is: "that much"
-    of an event (ONE), or a counted amount with no key."""
-    if link.amount is not None or link.amount_kind == "x" or link.board_count:
-        return False
-    # (another family's link, read by name, carries no key)
-    return getattr(link, "amount_key", "") in ("", how_many.SOME)
-
-
 def held_back(link: LifeLink, board: Board) -> tuple[str, ...]:
     """Why a repeatable link counts once: the conservative rule's tests that
-    failed (:attr:`LifeLink.unpriced`), an amount counted off what no board
-    carries (the mana and card-draw numbers' word), a watched object the
+    failed (:attr:`LifeLink.unpriced`), a watched object the
     board has no share for; empty where it counts each turn."""
     if not link.repeatable:
         return ()
@@ -550,8 +574,6 @@ def held_back(link: LifeLink, board: Board) -> tuple[str, ...]:
         # a later use moves only what changed since the last, which no board
         # carries: the life total set or doubled again
         words.append("a life total set or doubled again")
-    elif _counted_off_the_board(link):
-        words.append("an amount counted off the board")
     if not board.reads(link.watched):
         words.append("a watched object the board has no share for")
     return tuple(words)
@@ -617,7 +639,7 @@ def uses(
     if link.combat:
         _note(note, "Board.combat_rate")
         rate = board.combat_rate(link.combat)
-    elif link.rated_by:
+    elif link.rated_by and not how_often.is_counted(link.rate_event):
         rate = rules_rate(link, board)
     elif repeatable and link.delivery == "triggered:attacks":
         _note(note, "Board.combat_rate")
@@ -625,7 +647,7 @@ def uses(
         repeatable
         and link.delivery.startswith("triggered")
         and link.delivery != "triggered:phase"
-        and not (link.landfall or link.rate_event)
+        and not (link.landfall or how_often.is_counted(link.rate_event))
     ):
         _note(note, "Board.event_rate")
     if repeatable and activated and link.use_kind:
@@ -764,6 +786,40 @@ def _over_a_game(
     return total.times(chance(link, note=note))
 
 
+def condition_word(link: LifeLink, card: dict) -> str:
+    """Why life on the card's own combat damage reads 0 where its condition has no
+    reader (:data:`COMBAT_ASKS`), ``""`` for any other link: a condition the shared
+    gates answer (``gates.on``) is no condition left."""
+    if not (link.combat_damage and link.conditional):
+        return ""
+    return COMBAT_ASKS if gates.on(link, card).conditional else ""
+
+
+def left_word(link: LifeLink, card: dict, board: Board) -> str:
+    """Why the number counts ``link`` of ``card`` 0, ``""`` for one it sizes: its own
+    facts, its condition, its amount."""
+    return (
+        link_status(link)
+        or condition_word(link, card)
+        or amount_word(link, card, board)
+    )
+
+
+def _routes(
+    link: LifeLink, card: dict, board: Board
+) -> tuple[tuple[float, LifeLink], ...]:
+    """The ways a use on the card's own combat damage can come, each with its weight
+    (``impact.wait_routes``): one cast for its sneak or ninjutsu cost is attacking as it
+    enters, and skips the wait. The card-draw number reads the same event so, and the
+    two halves of one trigger ("you draw a card and lose 1 life") come equally often.
+    Any other link has one way, itself."""
+    from mtg_utils._analysis.links.draw_impact import skip_wait
+
+    # (another family's link, read by its uses alone, carries no such fact)
+    skip = skip_wait(link, card) if getattr(link, "combat_damage", False) else ""
+    return wait_routes(link, board, skip)
+
+
 def _uses_over_a_game(link: LifeLink, card: dict, board: Board) -> float:
     """How many times one reading of a link is expected to move life over a
     game: the count-once ceiling's measure (``impact.count_once_ceiling``)."""
@@ -788,8 +844,32 @@ def card_use_turns(
 ) -> tuple[tuple[int, float], ...]:
     """When the number uses ``link`` over a game, ``(own turn, uses)`` per seen copy:
     the uses its value adds up (:func:`uses` on the :func:`reading` the count-once
-    ceiling takes), for a reader of a card's options turn by turn."""
-    return uses(reading(link, card, board), printed_value(card), board, stays_as(card))
+    ceiling takes, each route of a use at its weight: :func:`_routes`), for a reader of
+    a card's options turn by turn."""
+    out: dict[int, float] = {}
+    for weight, route in _routes(link, card, board):
+        read = reading(route, card, board)
+        profile = uses(read, printed_value(card), board, stays_as(card))
+        if weight == 1:
+            return profile
+        for turn, used in profile:
+            out[turn] = out.get(turn, 0.0) + weight * used
+    return tuple(sorted(out.items()))
+
+
+def permanents_given(card: dict, board: Board) -> float:
+    """The permanents opponents give to be spared the life ``card`` takes
+    (``rare_conditions.their_answer``), as often as its lines come."""
+    given = 0.0
+    for link in counted_links(card):
+        kept = rare_conditions.their_answer(link, "life")
+        if not kept or left_word(link, card, board):
+            continue
+        # the same uses, each of one life: the life they lose is that arm's share
+        one = replace(link, amount=1, amount_kind="fixed", counts="", amount_key="")
+        lost = link_moved(one, card, board).theirs / kept
+        given += lost * (rare_conditions.their_answer(link, "permanent") or 0.0)
+    return given
 
 
 def link_moved(
@@ -807,9 +887,16 @@ def link_moved(
         return Life(yours=entry_payment(link, board, note=note))
     if _adds_to_your_gains(link):
         return _more_life(link, card, board, note)
-    moved = _over_a_game(
-        reading(link, card, board), card, board, amount=amount, note=note
-    )
+    if condition_word(link, card):
+        return Life()
+    moved = Life()
+    routes = _routes(link, card, board)
+    if len(routes) > 1:
+        _note(note, "condition")
+    for weight, route in routes:
+        read = reading(route, card, board)
+        got = _over_a_game(read, card, board, amount=amount, note=note)
+        moved += got.times(weight)
     lives = _bearer_lives(link, card, board)
     if lives == 1:
         return moved
@@ -977,17 +1064,19 @@ def _by_unit(
         units.setdefault(link.unit or link.ability, {}).setdefault(
             None if random else link.mode, []
         ).append((got, link))
-    value = _condition(None)
     out: list[tuple[Life, LifeLink]] = []
     for modes in units.values():
         best: tuple[Life, LifeLink] | None = None
         for pairs in modes.values():
+            read = gates.arm_share((link for _got, link in pairs), card, board)
+            value = _condition(None) if read is None else read
             parts = [
                 combine(
                     [(got[part], link) for got, link in pairs],
                     value=value,
                     together=add,
                     reads_its_own_doing=_reads_its_own_doing,
+                    reads_its_share=gates.weighs_its_arm(card),
                     opponents=board.opponents,
                 )
                 for part in range(len(Life._fields))
@@ -1066,7 +1155,7 @@ def life_moved(
     scored: list[tuple[Life, LifeLink]] = []
     left: list[tuple[str, str]] = []
     for i, link in enumerate(links):
-        status = link_status(link) or amount_word(link, card, board)
+        status = left_word(link, card, board)
         if status:
             # counted nowhere: a link the number does not size is no face's
             # or ability's value, so it never stands in for a sized one

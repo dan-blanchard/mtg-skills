@@ -67,8 +67,9 @@ def _bodies_without(
         # mana value 4, 3.532 before): a one-shot, its four Dogs at the share
         # of seen copies cast (0.88310) and the one condition value:
         # 4 x 0.88310 x 0.70; repinned (packet bodies-1): made as it dies, on the
-        # .4013 of copies seen that leave: 4 x .4013 x .70
-        ("Mongrel Pack", 1.1237),
+        # .4013 of copies seen that leave, x 1.135 for a four-drop with a death trigger:
+        # 4 x .4555 x .70
+        ("Mongrel Pack", 1.2758),
         # the same row on a link whose record already holds a condition, read
         # once: "3+ | At the beginning of combat on your turn, create a 2/1
         # red Klingon Warrior creature token with haste." (D-7 Battle Cruiser,
@@ -244,7 +245,8 @@ def _bodies_without(
         # their own returned card none: 0.81727 x 0.70
         # W-D (G550): the gift is promised on every cast, a counted 1 in the
         # value's place; the legendary check is still none: 0.3874 / 0.70
-        ("Coiling Rebirth", 0.5534),
+        # counts3-b: a gifted card is promised on 0.6928 of the casts that can: x 0.5534
+        ("Coiling Rebirth", 0.3834),
         # held behind L1cn by the coordinator's G103: "{T}: Put a card exiled
         # with this artifact into its owner's graveyard. If it's a land card,
         # create a Treasure token. If it's a nonland card, create a 2/2 black
@@ -343,8 +345,8 @@ def test_a_flip_with_no_share_is_held(monkeypatch):
     outcome, and the lost flip makes nothing: 0."""
     got = impact.bodies(test_card("Mirror March"), impact.COMMANDER)
     assert (
-        1.0421 - TOLERANCE < got < 1.0421 + TOLERANCE
-    )  # repinned: hold's level (slice H): range tightened to exclude the value before
+        1.0685 - TOLERANCE < got < 1.0685 + TOLERANCE
+    )  # nontoken creatures entering (turn_counts) over its turns, one won flip each
     loose = _bodies_without("Mirror March", frozenset({"L1pn"}), monkeypatch)
     assert loose == 0.0
 
@@ -476,8 +478,8 @@ def test_an_instead_whose_check_l1z_reads_as_none_is_held(monkeypatch):
     )  # repinned: hold's level (slice H): range tightened to exclude the value before
     loose = _bodies_without(name, frozenset({"L1lz"}), monkeypatch)
     assert (
-        1.3368 - TOLERANCE < loose < 1.3368 + TOLERANCE
-    )  # repinned: hold's level (slice H): range tightened to exclude the value before
+        1.6274 - TOLERANCE < loose < 1.6274 + TOLERANCE
+    )  # 1.1624 + .80 x .5812: the rest of a creature being one of the four types (.20)
 
 
 def test_an_instead_of_two_tokens_weighs_both_arms():
@@ -485,10 +487,11 @@ def test_an_instead_of_two_tokens_weighs_both_arms():
     enchantment. Create a 1/1 colorless Borg artifact creature token. If this
     enchantment has six or more quest counters on it, create two of those tokens
     instead." (Conquest Mission, an enchantment of mana value 3; the "instead" typed
-    since phase v0.148.0): 1.5691 goings-off a card, one Borg at 0.30 and two at the
-    condition value 0.70 (no count of its counters): 1.5691 x 1.7 = 2.667."""
+    since phase v0.148.0): 1.0192 artifacts entering a card (turn_events, its own sets)
+    x .7 for "nontoken" = 0.7134 goings-off, one Borg at 0.30 and two at the condition
+    value 0.70 (no count of its counters): 0.7134 x 1.7 = 1.2128."""
     got = impact.bodies(test_card("Conquest Mission"), impact.COMMANDER)
-    assert 2.667 - TOLERANCE < got < 2.667 + TOLERANCE
+    assert 1.2128 - TOLERANCE < got < 1.2128 + TOLERANCE
 
 
 def test_a_creature_given_up_as_it_resolves_is_capped_by_supply(monkeypatch):
@@ -504,9 +507,9 @@ def test_a_creature_given_up_as_it_resolves_is_capped_by_supply(monkeypatch):
     card = test_card("Caesar, Legion's Emperor")
     (link,) = bodies.card_body_links(card)
     assert (link.sacrifices, link.repeatable, link.unpriced) == (1, True, ())
-    assert (
-        2.0165 < impact.bodies(card, impact.COMMANDER) < 2.0205
-    )  # repinned: your attack at its counted share, no creature's rate (effects-3)
+    # your attack at its counted share: 2.02 Soldiers with a creature always there to give;
+    # another beside Caesar is there on .43 to .85 of Commander's turns 4 to 12
+    assert 2.02 * 0.68 < impact.bodies(card, impact.COMMANDER) < 2.02 * 0.76
     one = dataclasses.replace(
         impact.on_curve(impact.COMMANDER), your_creatures=1.0, arrivals=0.0
     )
@@ -565,9 +568,10 @@ def test_an_activation_costs_creatures_are_capped_by_supply(monkeypatch):
         # Foundry, an artifact of mana value 3): a counter at the narrow cast
         # rate (0.192 in the round a copy arrives, 0.3093 a turn after,
         # measured on limited and carried to Commander, as the card-draw and
-        # removal numbers carry it), three before a Golem: 0.0378 by the use
-        # rate, under the 0.0434 the counters pay for
-        ("Golem Foundry", 1.0718, 0.0312),  # repinned: hold's level (slice H)
+        # removal numbers carry it), three before a Golem. Repinned (G731, then the
+        # sets that ask): about .24 artifacts a turn, three of them only in the
+        # longest stays
+        ("Golem Foundry", 1.0718, 0.005),
         # "Landfall — Whenever a land you control enters, you may put a quest
         # counter on this enchantment. Remove three quest counters from this
         # enchantment and sacrifice it: Create a 7/1 red Elemental creature
@@ -730,7 +734,13 @@ def test_a_condition_no_file_counts_is_one_firing():
         # 4): on limited the lands past the five kept over the turns it is
         # out, two a use (0.9672 / 2, two tokens a use), under its use-rate
         # reading (0.6575 uses)
-        ("Ib Halfheart, Goblin Tactician", "limited", (("lands", 2),), 1.3151, 0.9672),
+        (
+            "Ib Halfheart, Goblin Tactician",
+            "limited",
+            (("lands", 2),),
+            1.3283,
+            0.9705,
+        ),  # from the code
         # "At the beginning of each end step, you may pay 4 life. If you do,
         # create a number of 1/1 black Vampire Knight creature tokens with
         # lifelink equal to the number of cards you've drawn this turn."
@@ -920,7 +930,7 @@ def test_a_step_trigger_that_would_read_more_than_its_text_is_held(name, held, b
         # record's same kind (``LifeLost`` over the last turn), held at once
         # a round for the coordinator: its "last turn" is mostly another
         # player's
-        ("First Response", "", 1.8455, 6.930),  # repinned: hold's level (slice H)
+        ("First Response", "", 1.0926, 2.1308),  # life lost, either turn: .3 to .5
     ],
 )
 def test_a_this_turn_step_trigger_counts_once_a_round(name, count_asks, once, built):
@@ -952,7 +962,7 @@ def test_a_this_turn_step_trigger_counts_once_a_round(name, count_asks, once, bu
 @pytest.mark.parametrize(
     ("board", "once", "built"),
     [
-        (impact.LIMITED, 1.6136, 3.2271),
+        (impact.LIMITED, 1.6470, 3.2939),  # from the code
         (
             impact.BRAWL,
             1.4679,

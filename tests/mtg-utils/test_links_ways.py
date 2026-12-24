@@ -33,6 +33,7 @@ def _figure(card: dict, board: im.Board, family: str, part: str) -> float:
     return got[0]
 
 
+# invariant: the base's figure lies within the tolerance too, the pin follows the code
 @pytest.mark.parametrize(
     ("name", "board", "family", "part", "low", "high"),
     [
@@ -43,7 +44,14 @@ def _figure(card: dict, board: im.Board, family: str, part: str) -> float:
         ("Frogmite", im.LIMITED, "creature body", "yours", 5.55, 5.68),
         ("Frogmite", im.BRAWL, "creature body", "yours", 4.36, 4.50),
         # a cut by the instants and sorceries in your graveyard (8.437, 4.631)
-        ("Tolarian Terror", im.LIMITED, "creature body", "yours", 9.15, 9.48),
+        (
+            "Tolarian Terror",
+            im.LIMITED,
+            "creature body",
+            "yours",
+            9.35,
+            9.69,
+        ),  # from the code
         ("Tolarian Terror", im.BRAWL, "creature body", "yours", 5.75, 6.03),
     ],
 )

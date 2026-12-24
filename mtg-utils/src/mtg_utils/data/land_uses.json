@@ -1,0 +1,350 @@
+{
+ "meta": {
+  "what": "PER SEEN COPY: how often a land's own activated ability is used whose cost is the land itself (sacrificed or exiled), by the own turn it is used on. A player keeps the land for its mana and gives it up late.",
+  "unit": "by_turn[t]: uses on own turn t (or on the opponent's turn after it) a copy seen, over the share of limited's games that reach own turn t; times a board's `reaches` they add up to the uses a copy seen (exactly per_seen on limited)",
+  "cells": "by the mana paid beside the land: 0 to 2, 3 or 4, 5 and more; `beside_fetch`: the other way to end a land that also fetches a land (Escape Tunnel, two sets)",
+  "left_out": "a land that goes to fetch a land (read at the land's own arrival: .75 counted, .80 read); an ability used from the hand (cycling, channel)",
+  "relative_error": "of the cell's mean over its lands, resampled by land; null: one land, no error can be given",
+  "source": "impact/measure-land-abilities (17Lands replays, 24 sets; checked against a second reader's own count on fourteen lands, 0 to 9% apart) and impact/shapes-lands/uses_by_turn.py (the same uses by own turn, equal land by land to that count)",
+  "boards": {
+   "limited": "measured",
+   "brawl": "carried",
+   "commander": "carried"
+  },
+  "given_up_with": "a land whose use gives up a second permanent beside itself, of a kind no share counts: by that kind, the lands' own count (impact/mend-next-3/make_land_uses.py)"
+ },
+ "given_up": [
+  {
+   "mana_from": 0,
+   "lands": 16,
+   "copies_seen": 204722,
+   "uses": 72698,
+   "per_seen": 0.3551,
+   "relative_error": 0.064,
+   "by_turn": [
+    0.0,
+    0.00028,
+    0.00054,
+    0.00181,
+    0.00454,
+    0.01608,
+    0.04259,
+    0.07147,
+    0.09334,
+    0.10723,
+    0.11492,
+    0.11509,
+    0.11634,
+    0.11264,
+    0.1146,
+    0.11047,
+    0.12273,
+    0.11332,
+    0.11072,
+    0.11642,
+    0.26255
+   ]
+  },
+  {
+   "mana_from": 3,
+   "lands": 20,
+   "copies_seen": 1106879,
+   "uses": 266072,
+   "per_seen": 0.2404,
+   "relative_error": 0.057,
+   "by_turn": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.00021,
+    0.00576,
+    0.01618,
+    0.03629,
+    0.05973,
+    0.08092,
+    0.09684,
+    0.10984,
+    0.11597,
+    0.12007,
+    0.11591,
+    0.11156,
+    0.10439,
+    0.09311,
+    0.09165,
+    0.06896,
+    0.12332
+   ]
+  },
+  {
+   "mana_from": 5,
+   "lands": 7,
+   "copies_seen": 380012,
+   "uses": 133783,
+   "per_seen": 0.352,
+   "relative_error": 0.236,
+   "by_turn": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    6e-05,
+    0.00371,
+    0.0435,
+    0.06926,
+    0.09619,
+    0.11674,
+    0.1273,
+    0.13109,
+    0.13119,
+    0.12718,
+    0.11884,
+    0.11349,
+    0.10427,
+    0.08473,
+    0.08099,
+    0.0614,
+    0.09342
+   ]
+  }
+ ],
+ "beside_fetch": {
+  "lands": 1,
+  "copies_seen": 178697,
+  "uses": 8573,
+  "per_seen": 0.048,
+  "relative_error": null,
+  "by_turn": [
+   0.0,
+   0.00035,
+   0.00044,
+   0.00076,
+   0.00154,
+   0.0021,
+   0.00344,
+   0.00655,
+   0.00999,
+   0.01339,
+   0.01517,
+   0.01822,
+   0.02175,
+   0.02513,
+   0.0294,
+   0.03042,
+   0.03264,
+   0.02761,
+   0.03047,
+   0.03358,
+   0.08534
+  ]
+ },
+ "cycled": {
+  "what": "PER SEEN COPY: how often a land with cycling is cycled instead of played: one that can go for a land from the battlefield, one that only taps for mana (by its cycling cost's mana), one that finds a land when cycled",
+  "source": "impact/e35a/cycling.SET.json (17Lands replays, reviewed with e35a), split land by land in impact/shapes-lands/cycling_lands.py; .177 to .196 on six lands at three mana, .015 to .037 on ten that fetch",
+  "goes_for_a_land": {
+   "lands": 10,
+   "copies_seen": 782202,
+   "per_seen": 0.0224
+  },
+  "by_mana": [
+   {
+    "mana_from": 2,
+    "lands": 1,
+    "copies_seen": 35155,
+    "per_seen": 0.2534
+   },
+   {
+    "mana_from": 3,
+    "lands": 6,
+    "copies_seen": 185585,
+    "per_seen": 0.1834
+   }
+  ],
+  "finds_a_land": {
+   "lands": 1,
+   "copies_seen": 66279,
+   "per_seen": 0.0626
+  }
+ },
+ "given_up_with": {
+  "legendary_artifact": {
+   "filter": {
+    "types": [
+     "Artifact"
+    ],
+    "supertypes": [
+     "Legendary"
+    ]
+   },
+   "lands": 1,
+   "copies_seen": 2964,
+   "uses": 94,
+   "per_seen": 0.0317,
+   "relative_error": null,
+   "by_turn": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.00371,
+    0.00605,
+    0.01133,
+    0.01598,
+    0.01255,
+    0.02349,
+    0.03036,
+    0.01071,
+    0.0173,
+    0.05623,
+    0.02249,
+    0.0,
+    0.05623,
+    0.0
+   ]
+  }
+ },
+ "cracked_for_a_land": {
+  "what": "PER COPY PLAYED AS A LAND: a land that taps for mana of its own till its player gives it up for a land that enters tapped (Bountiful Landscape, no mana asked; Shire Terrace, {1}). When it goes, and what a crack on that own turn costs.",
+  "unit": "goes[t]: the share of the copies played that leave on own turn t (12: turn 12 and later), over the turns these lands were really played on; costs[t]: of cracks made on own turn t, the share where every mana the other lands made was spent over that turn and the opponent's after it, a mana lost that had a use (tapped_land_price.json's own test). One mana a crack and one more for each mana it asks",
+  "own_turn_1": "costs has none: that test is always met there. The price of a tapped land on own turn 1 is read (tapped_land_price.json, as_played_turn1, carried)",
+  "costs_by_the_hand_test": "own turn 2 of a crack that asks {1}: the test is always met there too, so a card left in hand that the lost mana would have cast is counted instead",
+  "their_turn": "a crack on the opponent's turn costs nothing: the land stood untapped through its player's whole turn and nobody used its mana. goes_on_their_turn is information; upper_ends_not_read is what a copy would cost if those cracks were tested as well",
+  "left_out": "a land with no mana ability of its own (Evolving Wilds): it gives no mana till it is cracked, a tapped land. A crack that asks more than {1} (Urza's Cave): no cell",
+  "population": "17Lands replays, strict games, the user's side, games with one play of that land id; cost cells: cracks by the crack's own ability id on turns with one crack, no nonland mana source in play; own turns 1..12+; free: MH3; {1}: LCI and LTR",
+  "source": "impact/run-counts-3/land_uses.json (cracked_for_a_land, groups free and ask1), written by impact/counts3-a/write_land_uses.py; counted again blind in impact/rederive-counts-3/mine.json (12)",
+  "sha256": {
+   "impact/run-counts-3/land_uses.json": "093749635de408e60a6ec99244ebd7c0ced9a1381aeb114eeaeaaeb56168afb6",
+   "impact/rederive-counts-3/mine.json": "e66f70b710b5c7cb081efe02f722ffff1e336e3bba25f892d78d2ad54fbbfd74"
+  },
+  "boards": {
+   "limited": "measured",
+   "brawl": "carried",
+   "commander": "carried"
+  },
+  "by_mana_asked": [
+   {
+    "asked": 0,
+    "lands": 10,
+    "copies_played": 619234,
+    "goes": {
+     "1": 0.131057,
+     "2": 0.014398,
+     "3": 0.024411,
+     "4": 0.024005,
+     "5": 0.023502,
+     "6": 0.021427,
+     "7": 0.016889,
+     "8": 0.012648,
+     "9": 0.008538,
+     "10": 0.005596,
+     "11": 0.003317,
+     "12": 0.005115
+    },
+    "goes_on_their_turn": {
+     "1": 0.114585,
+     "2": 0.030675,
+     "3": 0.046073,
+     "4": 0.051299,
+     "5": 0.045472,
+     "6": 0.038401,
+     "7": 0.028232,
+     "8": 0.01899,
+     "9": 0.012483,
+     "10": 0.0078,
+     "11": 0.004627,
+     "12": 0.005871
+    },
+    "costs": {
+     "2": 0.137255,
+     "3": 0.707457,
+     "4": 0.527414,
+     "5": 0.489569,
+     "6": 0.427498,
+     "7": 0.360284,
+     "8": 0.319735,
+     "9": 0.272343,
+     "10": 0.23358,
+     "11": 0.206672,
+     "12": 0.168385
+    },
+    "costs_by_the_hand_test": [],
+    "per_copy_played": {
+     "read": 0.0834,
+     "first_count_copy_by_copy": 0.075,
+     "standard_error": 0.003,
+     "second_count": 0.0805,
+     "second_count_copies": 619154
+    },
+    "upper_ends_not_read": {
+     "their_turn_by_the_two_turn_test": 0.2964,
+     "their_turn_by_the_hand_test": 0.2029,
+     "second_count_two_turn_test": 0.253
+    }
+   },
+   {
+    "asked": 1,
+    "lands": 2,
+    "copies_played": 98771,
+    "goes": {
+     "1": 0.0,
+     "2": 0.039475,
+     "3": 0.016007,
+     "4": 0.021221,
+     "5": 0.027204,
+     "6": 0.027225,
+     "7": 0.025209,
+     "8": 0.019499,
+     "9": 0.01296,
+     "10": 0.00896,
+     "11": 0.005609,
+     "12": 0.009142
+    },
+    "goes_on_their_turn": {
+     "1": 0.0,
+     "2": 0.147148,
+     "3": 0.058833,
+     "4": 0.062903,
+     "5": 0.067287,
+     "6": 0.060332,
+     "7": 0.047767,
+     "8": 0.033623,
+     "9": 0.021838,
+     "10": 0.012797,
+     "11": 0.007695,
+     "12": 0.009618
+    },
+    "costs": {
+     "2": 0.820605,
+     "3": 0.297335,
+     "4": 0.501412,
+     "5": 0.44884,
+     "6": 0.392989,
+     "7": 0.329262,
+     "8": 0.303167,
+     "9": 0.279093,
+     "10": 0.219076,
+     "11": 0.180401,
+     "12": 0.123611
+    },
+    "costs_by_the_hand_test": [
+     "2"
+    ],
+    "per_copy_played": {
+     "read": 0.1853,
+     "first_count_copy_by_copy": 0.1811,
+     "standard_error": 0.0202,
+     "second_count": 0.1812,
+     "second_count_copies": 98761
+    },
+    "upper_ends_not_read": {
+     "their_turn_by_the_two_turn_test": 0.7903,
+     "their_turn_by_the_hand_test": 0.8668,
+     "second_count_two_turn_test": 0.7908
+    }
+   }
+  ]
+ }
+}

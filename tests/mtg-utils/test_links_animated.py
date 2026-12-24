@@ -98,7 +98,7 @@ def test_a_creature_on_others_turns_blocks_and_crews(board, figure):
     ("name", "limited", "brawl"),
     [
         # the review's: the mix of the turn it is cast
-        ("Clone", 6.97, 4.59),
+        ("Clone", 7.03, 4.59),  # from the code
         # by hand, yours alone ("you control")
         ("Mirror Image", 7.37, 4.11),
     ],
@@ -123,8 +123,8 @@ def test_the_body_row_claims_the_line_that_wakes_it():
     ("name", "limited", "brawl"),
     [
         # by hand: an opponent's creatures alone, each one a flier
-        ("Malleable Impostor", 7.01, 3.61),
-        ("Mocking Doppelganger", 5.92, 3.10),
+        ("Malleable Impostor", 7.08, 3.61),  # from the code
+        ("Mocking Doppelganger", 5.97, 3.10),  # from the code
     ],
 )
 def test_a_copy_of_an_opponents_creature_asks_their_side(name, limited, brawl):

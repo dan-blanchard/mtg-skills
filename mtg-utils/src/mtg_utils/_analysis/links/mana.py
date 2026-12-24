@@ -37,13 +37,13 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis._subtypes import LAND_SUBTYPES
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import boosts, having, legacy, terms
+from mtg_utils._analysis.links import boosts, having, land_uses, legacy, terms
 from mtg_utils._analysis.links.boosts import (
     UNTAPS_WITH_OTHERS,
     _condition,
     _condition_reads,
 )
-from mtg_utils._analysis.links.choices import Option, option_of
+from mtg_utils._analysis.links.choices import Option, of_its_half, option_of
 from mtg_utils._analysis.links.deaths import (
     ability_blockers,
     ability_key,
@@ -59,11 +59,13 @@ from mtg_utils._analysis.links.deaths import (
     keyword_trigger_sick,
     leave_links,
     plain_creatures,
+    played_as_a_land,
     several,
     unit_delivery,
     untapped_by,
 )
 from mtg_utils._analysis.links.deaths import ability_cost as ability_payment
+from mtg_utils._analysis.links.how_often import Event
 from mtg_utils._analysis.links.outcomes import Branch, GroupKey, decides, other_arm
 from mtg_utils._analysis.links.supplies import (
     Uses,
@@ -117,6 +119,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     mana_spend_alternatives,
     memo_on,
     mod_keyword_name,
+    moved_a_land,
     object_controller_side,
     own_counter_delay,
     player_scope_tag,
@@ -158,6 +161,7 @@ from mtg_utils.card_classify import (
 )
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.gates import Gate
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptNode, ConceptTree
 
 #: kind -> the rules it rests on.
@@ -227,8 +231,9 @@ AS_PLAYED_WORD = (
 #: Archway) is priced as any land that enters tapped (G709.1).
 BOUNCE_WORD = "a land taken as it enters: its net is slice A4's"
 #: The word of the tapped-entry link of a land that taps for mana of its own until it
-#: is given up for a land that enters tapped (Bountiful Landscape, Shire Terrace):
-#: the turn it is cracked is its player's, so the quick pass's row LP.1 reads it.
+#: is given up for a land that enters tapped, for more mana than a count holds
+#: (Urza's Cave's {3}): the quick pass's row LP.1 reads it. A crack that asks nothing
+#: or {1} (Bountiful Landscape, Shire Terrace) is counted: ``ManaLink.till_cracked``.
 WAITS_WORD = "a land that taps for mana till it is cracked for a tapped land"
 #: The land a use finds tapped, which the same use untaps under a condition (Fabled
 #: Passage: "Then if you control four or more lands, untap that land"; Elven Passage):
@@ -828,15 +833,21 @@ class ManaLink:
     #: subtype ...; ``()`` with none.
     condition_reads: tuple[tuple[str, int], ...] = ()
     #: What that condition asks you to have, or an opponent to have lost, where one of
-    #: the counted files may answer it (``boosts.asked``); ``None`` otherwise.
+    #: the counted files may answer it (``holds.asked``); ``None`` otherwise.
     asks: tuple[str, int, bool] | None = None
     #: Whether a condition gating it asks for a cast from another zone than
     #: the hand (``terms.cast_elsewhere``: a flashback cast), which the cast
     #: the number counts never is: the number reads none of it.
     cast_elsewhere: bool = False
+    #: The Saga chapter it comes on (``DeathLink.chapter``), 0 for any other link: read
+    #: on a Saga counted on its own card alone (``mana_impact.uses``).
+    chapter: int = 0
     #: For a ``land`` (and a Lander): the zone the land comes from (``Library``,
     #: ``Hand``, ``Graveyard``, ``Exile``; ``""`` unknown).
     from_zone: str = ""
+    #: For a land put from your graveyard: the cards the same ability mills or surveils
+    #: before it, each of which may be that land (``mana_impact.grave_land``).
+    dug: int = 0
     #: Whether what it puts onto the battlefield enters tapped: the land, or
     #: the token made (a tapped Powerstone).
     tapped: bool = False
@@ -867,19 +878,25 @@ class ManaLink:
     skip_wait: str = ""
     #: For a counted amount, what it counts where a board carries it:
     #: ``creatures`` for the creatures you control with nothing narrower named
-    #: ("Add {G} for each creature you control" — Gaea's Cradle), else ``""``
-    #: (a creature type, another player's permanents, counters).
+    #: ("Add {G} for each creature you control" — Gaea's Cradle), ``floor:N`` for the
+    #: card's own power printed N (:func:`_own_power`), else ``""`` (a creature type,
+    #: another player's permanents, counters).
     counts: str = ""
     #: The conservative rule's whitelist, as a death link's
     #: (``DeathLink.unpriced``, Dan's decision, 2026-11-29): which test the
     #: link fails, in plain words — its ability's cost, restrictions, trigger,
     #: condition or stated limit (``deaths.ability_blockers``), its delivery
-    #: (``deaths.delivery_blockers``), an amount counted off the board, a
+    #: (``deaths.delivery_blockers``), a
     #: condition. Empty: every cost and limit is one the number reads; a link
     #: with anything here counts once. The card's own limits (it doesn't
     #: untap, it transforms: ``deaths.card_blockers``) already make the link
     #: not ``repeatable``.
     unpriced: tuple[str, ...] = ()
+    #: A tapped entry whose land gives mana of its own till it is cracked, at the
+    #: counted turns such a land goes (``land_uses.cracks``, by ``mana_in``).
+    till_cracked: bool = False
+    #: What its line waits for, by the counted chance (``gates.on``: the number's).
+    waits_for: tuple[Gate, ...] = ()
     #: What the ability's cost asks past its mana, as a death link's
     #: (``deaths.ability_cost``): its loyalty cost (CR 606.4), the turns of
     #: plussing a minus waits, the X shards in its mana cost, and whether it
@@ -891,6 +908,9 @@ class ManaLink:
     #: whatever is chosen: a mark, which no number reads.
     option: Option | None = None
     x: int = 0
+    #: Whether what one use gives is that X itself, one mana for each ("{X}, {T}: Add X
+    #: mana"): no more than it asks.
+    gives_x: bool = False
     attacked: bool = False
     #: The creatures of yours its activation cost sacrifices each use
     #: (Ashnod's Altar: 1; ``deaths.creatures_sacrificed``, a use fact) and
@@ -935,6 +955,10 @@ class ManaLink:
     #: Treasure tokens" — Ancient Adamantoise), which goes off only once the
     #: card leaves.
     own_death: bool = False
+    #: Whether it goes off as the card itself is cast ("When you cast this spell"):
+    #: on every cast, so it is added to the card's other abilities
+    #: (``impact.sum_key``; ``DeathLink.own_moment``).
+    own_moment: bool = False
     #: Whether its ability works only from the graveyard
     #: (``deaths.event_facts``' ``graveyard``): counted once, on a permanent
     #: once the card leaves, as an ``own_death`` link.
@@ -966,6 +990,9 @@ class ManaLink:
     #: The record's ``terms.decided`` (another player decides it), with
     #: ``legacy.MANA``'s departure L7h.
     opponent_pays: bool = False
+    #: It happens only where that player pays an earlier instruction's "unless":
+    #: what their choice leaves (``terms.paid_to_escape``).
+    in_place: bool = False
     #: The exclusive outcomes it sits in, outermost first
     #: (:class:`~links.outcomes.Branch`, the record's at its key, as a death
     #: link's: a die's row, a coin flip's win or loss, a mode chosen at
@@ -1034,7 +1061,7 @@ class ManaLink:
     ability: str = ""
     #: ``deaths.DeathLink.rate_event``: a trigger on a creature of yours
     #: dying or leaving, at the measured rate.
-    rate_event: str = ""
+    rate_event: str | Event = ""
     #: Whether its cost discards another card with the card's own name
     #: (grandeur — Korlash, Heir to Blackblade), which a singleton deck cannot
     #: hold (CR 903.5b).
@@ -1243,14 +1270,31 @@ def _mana_link(
         lasts="step" if parked else _lasts(tree, node, trigger),
         colors=None if parked else _colors(node),
         verb="Unimplemented" if parked else "Mana",
-        land_source=tree.is_type("Land"),
+        land_source=played_as_a_land(tree),
         creature=tree.is_type("Creature"),
-        counts="" if parked else _produced_counts(getattr(node, "produced", None)),
+        counts=""
+        if parked
+        else _produced_counts(getattr(node, "produced", None))
+        or _own_power(tree, node),
     )
 
 
 #: The colours among the permanents you have out: early on fewer than the deck's.
 COLOURS_OUT = "colours:out"
+
+
+def _own_power(tree: ConceptTree, node: object) -> str:
+    """The floor a mana ability's amount has where it is the card's own power ("Add X
+    mana of any one color, where X is Mona Lisa's power"): the printed one, on every use
+    (what it gains later is unread: low); ``""`` for any other amount, a power printed
+    0 or with a star."""
+    from mtg_utils._analysis.links import having, how_many
+
+    said = getattr(getattr(node, "produced", None), "count", None)
+    if not isinstance(tree.power, int) or tree.power < 1:
+        return ""
+    own = how_many.amount_key(said, (), "activated") == (having.OWN_POWER, 1)
+    return f"floor:{tree.power}" if own else ""
 
 
 def _produced_counts(produced: object) -> str:
@@ -1351,21 +1395,19 @@ def _board_count(qty: object) -> str:
     creatures or among all creatures (``power:yours`` / ``power:all``:
     Selvala, Heart of the Wilds), your devotion to a colour (``devotion``:
     Nykthos, Shrine to Nyx; a stated proxy, ``impact.Board.devotion``); the
-    basic land types among your lands (domain) and the colours of mana spent
-    to cast the card (converge) as ``colours``, the colours among your
-    permanents (stated: the deck's colours, else the card's)."""
+    basic land types among your lands (domain: ``how_many.BASIC_TYPES``, counted); the
+    colours of mana spent to cast the card (converge) as ``colours``, the colours
+    among your permanents (stated: the deck's colours, else the card's)."""
     tag = tag_of(qty)
     if tag == "TargetZoneCardCount" and getattr(qty, "zone", None) == "Hand":
         return "their_hand"
     if tag == "Devotion":
         return "devotion"
-    if tag == "BasicLandTypeCount" and getattr(qty, "controller", None) in (
-        None,
-        "You",
-    ):
-        # domain: the basic land types among your lands (Planar Despair),
-        # read as the colours among your permanents (stated)
-        return "colours"
+    if tag == "BasicLandTypeCount":
+        # domain: the basic land types among your lands (Planar Despair)
+        from mtg_utils._analysis.links.how_many import key_of
+
+        return key_of(qty)
     if (
         tag == "ManaSpentToCast"
         and tag_of(getattr(qty, "metric", None)) == "DistinctColors"
@@ -1757,7 +1799,7 @@ def _token_link(
         from_zone="Library" if lander else "",
         tapped=tapped,
         basic=lander,
-        land_source=tree.is_type("Land"),
+        land_source=played_as_a_land(tree),
         creature="Creature" in types,
         counts=counts,
         chosen=chosen,
@@ -1895,6 +1937,20 @@ def _land_put_whose(
     return "yours"
 
 
+def _gives_the_x(ability: object) -> bool:
+    """Whether the ability makes as many as the X its cost names, neither more nor a
+    multiple of it."""
+    counted = [
+        getattr(made, "qty", None)
+        for node in iter_typed_nodes(getattr(ability, "effect", None))
+        if tag_of(made := getattr(node, "count", None)) == "Ref"
+    ]
+    return bool(counted) and all(
+        tag_of(qty) == "Variable" and getattr(qty, "name", None) == "X"
+        for qty in counted
+    )
+
+
 def _land_link(
     tree: ConceptTree,
     way: _Way,
@@ -1937,7 +1993,7 @@ def _land_link(
         from_zone=from_zone,
         tapped=tapped,
         basic=basic,
-        land_source=tree.is_type("Land"),
+        land_source=played_as_a_land(tree),
         creature=tree.is_type("Creature"),
     )
 
@@ -1964,7 +2020,11 @@ def _land_put(
     if tag_of(filt) == "TrackedSetFiltered":
         filt = getattr(filt, "filter", None)
     if tag == "ChangeZone" and tag_of(filt) == "ParentTarget" and not searched:
-        return _looked_at_land(tree, unit, node, way, root=root)
+        return _milled_lands(tree, unit, node) or _looked_at_land(
+            tree, unit, node, way, root=root
+        )
+    if tag == "ChangeZone" and tag_of(filt) == "LastZoneChanged" and not searched:
+        return _discarded_land(tree, node, way, root=root)
     if set(filter_core_types(filt)) != {"Land"}:
         return None
     origin = "Library" if tag == "Dig" else getattr(node, "origin", None)
@@ -1977,7 +2037,7 @@ def _land_put(
         amount = keep if isinstance(keep, int) else None
     else:
         amount = None  # every land card the zone holds
-    return _land_link(
+    link = _land_link(
         tree,
         way,
         rule=KINDS["land"],
@@ -1989,6 +2049,20 @@ def _land_put(
         tapped=getattr(node, "enter_tapped", False) is True,
         basic="HasSupertype" in filter_predicates(filt),
     )
+    return replace(link, dug=_dug(unit, node)) if origin == "Graveyard" else link
+
+
+def _dug(unit: AbilityUnit, node: object) -> int:
+    """The cards the instructions before ``node`` in its ability put into your graveyard
+    or may (mill, CR 701.17a; surveil, CR 701.25a)."""
+    dug = 0
+    for effect in unit.effects:
+        if effect.node is node:
+            break
+        if tag_of(effect.node) in ("Mill", "Surveil"):
+            count = getattr(getattr(effect.node, "count", None), "value", None)
+            dug += count if isinstance(count, int) else 1
+    return dug
 
 
 #: The instructions that look at cards of a library and move none.
@@ -2027,6 +2101,64 @@ def _looked_at_land(
         basic=False,
     )
     return replace(link, if_it_is_one=True)
+
+
+def _discarded_land(
+    tree: ConceptTree, node: TypedMirrorNode, way: _Way, *, root: object
+) -> ManaLink | None:
+    """The link of "draw a card, then discard a card. If you discard a land card this
+    way, put it from your graveyard onto the battlefield tapped" (Silvan Reveler): the
+    kind stands on the condition, and its player picks the card."""
+    if not moved_a_land(root, node):
+        return None
+    return _land_link(
+        tree,
+        way,
+        rule=KINDS["land"],
+        whose="yours",
+        amount=1,
+        counted=False,
+        verb="ChangeZone",
+        from_zone="Graveyard",
+        tapped=getattr(node, "enter_tapped", False) is True,
+        basic=False,
+    )
+
+
+def _milled_lands(
+    tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode
+) -> ManaLink | None:
+    """The link of "whenever one or more land cards are put into your graveyard from
+    your library, put them onto the battlefield" (Hedge Shredder): read at the card's
+    own mill (its delivery, a land a card as often as a library's top is one). LOW:
+    another card's mills are unread."""
+    trigger = unit.node
+    if (
+        getattr(trigger, "origin", None) != "Library"
+        or getattr(trigger, "destination", None) != "Graveyard"
+        or set(filter_core_types(getattr(trigger, "valid_card", None))) - {"Card"}
+        != {"Land"}
+    ):
+        return None
+    for one in tree.units:
+        for effect in one.effects:
+            count = getattr(getattr(effect.node, "count", None), "value", None)
+            if tag_of(effect.node) != "Mill" or not isinstance(count, int):
+                continue
+            link = _land_link(
+                tree,
+                _unit_way(tree, one),
+                rule=KINDS["land"],
+                whose="yours",
+                amount=count,
+                counted=False,
+                verb="ChangeZone",
+                from_zone="Library",
+                tapped=getattr(node, "enter_tapped", False) is True,
+                basic=False,
+            )
+            return replace(link, if_it_is_one=True)
+    return None
 
 
 def _revealed_land(
@@ -2382,7 +2514,7 @@ def _land_play_link(tree: ConceptTree, sdef: object, way: _Way) -> ManaLink:
         lasts="",
         colors=None,
         verb=static_mode_tag(sdef) or "AddStaticMode",
-        land_source=tree.is_type("Land"),
+        land_source=played_as_a_land(tree),
     )
 
 
@@ -2410,7 +2542,7 @@ def _special_mana_link(
         lasts="step",
         colors=None,
         verb=verb,
-        land_source=tree.is_type("Land"),
+        land_source=played_as_a_land(tree),
     )
 
 
@@ -2700,7 +2832,7 @@ def _granted_keyword_links(
                 lasts=lasts,
                 colors=colors,
                 verb=keyword,
-                land_source=tree.is_type("Land"),
+                land_source=played_as_a_land(tree),
                 creature=own and tree.is_type("Creature"),
                 sick=own and keyword_trigger_sick(tree, delivery),
             ),
@@ -2769,7 +2901,7 @@ def _replacement_token_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[_
                 verb=name,
                 from_zone="Library" if lander else "",
                 basic=lander,
-                land_source=tree.is_type("Land"),
+                land_source=played_as_a_land(tree),
             ),
             root,
             root,
@@ -3013,10 +3145,11 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit, gate: str) -> dict[str, ob
             loyalty=paid.loyalty,
             loyalty_wait=paid.loyalty_wait,
             x=paid.x,
+            gives_x=bool(paid.x) and _gives_the_x(unit.node),
             attacked=paid.attacked,
             sacrifices=creatures_sacrificed(cost),
             spends=add_spends(
-                cost_spends(cost, any_land_type=True), several(tree, unit)
+                cost_spends(tree, cost, any_land_type=True), several(tree, unit)
             ),
             counter_uses=counter_uses(tree, unit),
             untapped_by=untapped_by(tree, unit),
@@ -3024,6 +3157,9 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit, gate: str) -> dict[str, ob
             needs_copy=discards_its_namesake(tree, cost),
         )
     event = event_facts(tree, unit)
+    facts["own_moment"] = (
+        bool(event.get("own_moment")) and unit.trigger_event == "cast_spell"
+    )
     for key in (
         "combat",
         "hosted",
@@ -3449,7 +3585,6 @@ def _link_words(link: ManaLink) -> tuple[str, ...]:
     """What of one link's own delivery and reading keeps it from counting
     every turn: the death family's delivery test (``deaths.delivery_blockers``;
     a loyalty ability, CR 606.2, is priced as the activated ability it is), an
-    amount counted off what a board carries (:attr:`ManaLink.counts`), a
     condition."""
     delivery = "activated" if link.delivery == "loyalty" else link.delivery
     words = [
@@ -3458,8 +3593,6 @@ def _link_words(link: ManaLink) -> tuple[str, ...]:
         # the land an Aura enchants is one the number prices (``rated_by``)
         if not (link.rated_by == "enchanted" and word.startswith("an ability on"))
     ]
-    if link.repeatable and link.counted and not link.counts and not link.open_count:
-        words.append("an amount counted off the board")
     if link.repeatable and link.kind == "land" and link.from_zone == "Graveyard":
         # a land card in your graveyard to return, which no board counts
         # (Undergrowth Recon)
@@ -3531,7 +3664,15 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
                     link,
                     **derived,
                     ability=ability_key(tree, place[id(unit)], unit),
-                    option=option_of(tree, unit, node=built.node),
+                    chapter=getattr(unit.node, "saga_chapter", None) or 0,
+                    option=option_of(
+                        tree,
+                        unit,
+                        node=built.node,
+                        given_up=link.kind == "token"
+                        and link.creature
+                        and link.spends_itself,
+                    ),
                     # a keyword a static hands the card itself waits as its
                     # own attack trigger does (:func:`_granted_keyword_links`)
                     sick=sick or link.sick,
@@ -3663,10 +3804,13 @@ def _record_facts(
             condition_reads=_condition_reads(unit, built.node),
             asks=boosts._unit_asks(unit, built.node),  # noqa: SLF001
         )
-    if built.link.if_it_is_one and facts["condition"].startswith(_REVEALED):
+    if built.link.if_it_is_one and facts.get("condition", "").startswith(_REVEALED):
         facts.update(
             conditional=False, own_condition=False, condition="", condition_reads=()
         )
+    if terms.paid_to_escape(found):
+        # one choice of theirs: what it leaves (:attr:`ManaLink.in_place`)
+        facts.update(conditional=False, condition="", condition_reads=(), in_place=True)
     if built.decided_by is None:
         return facts
     at_put = _record_facts(
@@ -3822,9 +3966,9 @@ def card_mana_links(card: dict) -> tuple[ManaLink, ...]:
         if turned and tree.name != front
         else link
         for tree in trees
-        for link in mana_links(tree)
+        for link in of_its_half(tree, mana_links(tree))
     )
-    played = land_drop_faces(card)
+    played = [t for t in land_drop_faces(card) if played_as_a_land(t)]
     if not played:
         return made
     taken = any(c.when == "enters" and not c.returned for c in card_land_costs(card))
@@ -3832,10 +3976,13 @@ def card_mana_links(card: dict) -> tuple[ManaLink, ...]:
     return made + tuple(
         link
         for tree in played
-        for link in (
-            *_tapped_entry_links(tree, word),
-            *_fetched_entry_links(tree, made),
-            *_kept_entry_links(tree),
+        for link in of_its_half(
+            tree,
+            (
+                *_tapped_entry_links(tree, word),
+                *_fetched_entry_links(tree, made),
+                *_kept_entry_links(tree),
+            ),
         )
     )
 
@@ -3892,6 +4039,7 @@ def _entry_link(
     enters_tapped: bool = False,
     unpriced: tuple[str, ...] = (),
     untaps_with: int = 0,
+    till_cracked: bool = False,
 ) -> ManaLink:
     """One :data:`TAPPED_ENTRY` link: a mana less than the land drop on the turn the
     land is played, by the unit ``ability`` names."""
@@ -3917,6 +4065,7 @@ def _entry_link(
         unpriced=unpriced,
         ability=ability,
         untaps_with=untaps_with,
+        till_cracked=till_cracked,
     )
 
 
@@ -3931,7 +4080,8 @@ def _fetched_entry_links(
     (CR 107.5) and the land found untaps in its controller's next untap step (CR
     502.3): the land drop gives no mana the turn it is made, as one that enters
     tapped. A face with a mana ability of its own gives that mana until it is
-    cracked (:data:`WAITS_WORD`), ``mana_in`` what the crack asks beside. A land the
+    cracked, ``mana_in`` what the crack asks beside: ``till_cracked`` where that crack
+    is counted, else :data:`WAITS_WORD`. A land the
     same use untaps under a condition (Fabled Passage: four or more lands; Elven
     Passage: an Elf beheld) says so (:data:`UNTAPS_WORD`)."""
     mine = [link for link in made if link.card == tree.name]
@@ -3958,6 +4108,7 @@ def _fetched_entry_links(
     # a land is given up once: the ability that asks the least
     swap = min(swaps, key=lambda link: link.mana_in or 0)
     taps = any(link.kind == "mana" and link.land_source for link in mine)
+    counted = taps and land_uses.cracks_counted(swap.mana_in or 0)
     return (
         _entry_link(
             tree,
@@ -3966,10 +4117,11 @@ def _fetched_entry_links(
             delivery=swap.delivery,
             mana_in=swap.mana_in or 0,
             unpriced=(
-                *((WAITS_WORD,) if taps else ()),
+                *((WAITS_WORD,) if taps and not counted else ()),
                 *((UNTAPS_WORD,) if swap.ability in untapped else ()),
             ),
             untaps_with=untapped.get(swap.ability) or 0,
+            till_cracked=counted,
         ),
     )
 

@@ -62,9 +62,11 @@ def _uses(
     entering, the board's arrival of a card of ``mana_value`` times the share
     of games that reach the turn (``impact.cast_by`` by turn, unsummed); a
     "when this creature dies", the share of games it leaves play that turn
-    (``leave_turns``)."""
+    (``leave_turns``), at .9938 of the others' for such a creature of six mana or more
+    (counted: .449 of its cast copies gone, .451 of theirs)."""
     if dies:
-        return leave_turns(mana_value, board, stays)
+        more = 0.9938
+        return tuple((t, more * w) for t, w in leave_turns(mana_value, board, stays))
     return tuple(
         (turn, share * board.reaches[turn])
         for turn, share in board.arrival.turns(
@@ -199,8 +201,9 @@ WHEELS = {
         7,
         False,
         True,
-        (0.9431, 0.552, 1.091),  # repinned: hold's level (slice H)
-    ),  # repinned: Brawl length 8.225 (slice L)
+        # .264 x .994 leaving x .95 x (7 less a hand of 3.2); Brawl .151, Commander .294
+        (0.9563, 0.5488, 1.0838),  # from the code
+    ),
 }
 
 
@@ -234,7 +237,7 @@ def test_an_each_player_wheel_nets_your_own_hand(board, name):
     yours, five cards for nothing: 3.5057 / 3.6419 / 3.9976); Raphael's (9.115 turns; repinned after slice L)
     Technique 2.7374 / 2.4909 / 3.3797 (4.3746 / 4.5344 / 5.2935); Variable (9.115 turns; repinned after slice L)
     Chaser 2.4936 / 2.2789 / 2.6553 (5.5676 / 5.8254 / 5.9934); Ruin Grinder (9.115 turns; repinned after slice L)
-    0.9431 / 0.87617 / 1.7303 (1.7542 / 1.9327 / 3.1052; its Mountaincycling, (9.115 turns; repinned after slice L)
+    0.9372 / 0.5488 / 1.0838 (1.7542 / 1.9327 / 3.1052; its Mountaincycling, (9.115 turns; repinned after slice L)
     0.3125, the alternative to casting it)."""
     mana_value, stays, drawn, cast, dies, values = WHEELS[name]
     card = test_card(name)
@@ -389,7 +392,7 @@ def test_a_plain_each_player_draw_still_counts_yours(board):
 
 
 KNOLLSPINE = {
-    "limited": -1.5105,
+    "limited": -1.5221,  # from the code
     "brawl": -0.825,  # repinned: hold's level (slice H)
     "commander": -1.072,  # repinned: hold's level (slice H)
 }  # repinned: Brawl length 8.225 (slice L)

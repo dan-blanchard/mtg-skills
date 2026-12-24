@@ -80,6 +80,7 @@ from __future__ import annotations
 from collections.abc import Callable, Collection
 from typing import TYPE_CHECKING
 
+from mtg_utils._analysis.links.choices import own_choice
 from mtg_utils._analysis.links.cost_changes import CostLink
 from mtg_utils._analysis.links.countering import CounteringLink
 from mtg_utils._analysis.links.deaths import (
@@ -300,7 +301,7 @@ def sweeps_for_a_row(card: dict, board: Board) -> bool:
     main = [link for link in links if removes(link) and not _unrated_trigger(link)]
 
     def counts(link: DeathLink) -> bool:
-        if main and _unrated_trigger(link):
+        if main and (_unrated_trigger(link) or link.graveyard):
             return False
         if sweeps_for_the_row(link):
             return not (board.opponents == 1 and _one_per_opponent(link))
@@ -1182,11 +1183,43 @@ def _picked(
     )
 
 
-def _need_not(link: DeathLink) -> bool:
+def _dies_of_its_deed(link: DeathLink) -> bool:
+    """Whether the instruction takes, as it resolves, a target that can
+    only be a creature of yours and cannot be picked to live: it is SACRIFICED ("Then
+    sacrifice it"), dealt damage equal to its own power (``to_itself``) or exiled for
+    good ("Exile target creature you control", no return). You pick which, and one goes
+    with every use. A small fixed damage or -1/-1 counters you aim at one that lives. A
+    creature gained for the turn goes later (``delayed``) and was never yours to
+    lose."""
+    if not (link.targeted and link.whose == "yours") or link.delivery == "delayed":
+        return False
+    if link.to == "exile":
+        # one its owner may cast again (airbend) is not gone for good
+        return link.route == "move" and not (link.returns or link.back or link.recast)
+    return link.to == "graveyard" and (link.route == "sacrifice" or link.to_itself)
+
+
+def _use(link: DeathLink) -> tuple[str, int, object]:
+    """The one instruction list a link is an instruction of."""
+    return (link.ability, link.unit_index, link.option)
+
+
+def _uses_it_anyway(link: DeathLink) -> bool:
+    """Whether the instruction comes with the card's own use: not an ability nobody has
+    to use, and not one mode of a modal spell you can pass over for another."""
+    return link.delivery != "activated" and own_choice(link.option) is None
+
+
+def _need_not(link: DeathLink, *, buys: Collection[tuple] = ()) -> bool:
     """Whether its controller can do without giving up the permanent of theirs a link
-    takes: a target they pick; an option, or a cost with another way (``avoidable``); a
-    copy of a legendary creature they chose to copy (``route`` legend, CR 704.5j; a
-    copy of the card itself carries no ``narrowed``); a pump of the card's own they
+    takes: a target they pick, but one that dies of what it does
+    (:func:`_dies_of_its_deed`), unless it is an ability nobody has to use, or a mode
+    you can pass over, that takes nothing of an opponent's (:func:`_uses_it_anyway`;
+    ``buys``: the uses that do, :func:`_use`; with one you use it for that, and yours
+    goes); an option, or a cost with another way
+    (``avoidable``); a copy of a legendary creature they chose to copy (``route``
+    legend, CR 704.5j; a copy of the card itself carries no ``narrowed``);
+    a pump of the card's own they
     stop short of its toughness ("{U}: This creature gets +1/-1", CR 704.5f).
 
     None of these where an "if you do" or "when you do" of the same ability waits on
@@ -1200,6 +1233,12 @@ def _need_not(link: DeathLink) -> bool:
     if link.paid_on_resolution or link.verb == "Exploit":
         return False
     if link.whose == "self" and link.follows_option and not link.targeted:
+        return False
+    if (
+        _dies_of_its_deed(link)
+        and not link.avoidable
+        and (_uses_it_anyway(link) or _use(link) in buys)
+    ):
         return False
     return (
         link.targeted
@@ -1235,6 +1274,12 @@ def taken_from_you(card: dict) -> Callable[[DeathLink], bool]:
         if link.targeted and link.reach == "one"
     }
 
+    buys = {
+        _use(link)
+        for link in card_leave_links(card, side_share("theirs"))
+        if link.whose in ("theirs", "either")
+    }
+
     def taken(link: DeathLink) -> bool:
         if link.whose == "theirs":
             return False
@@ -1243,7 +1288,7 @@ def taken_from_you(card: dict) -> Callable[[DeathLink], bool]:
             # by different players") take one of yours with theirs; with several
             # opponents both may be theirs (the part's name alone: HIGH there)
             return link.one_each or not _picked(link, auras=auras, shots=shots)
-        return not _need_not(link)
+        return not _need_not(link, buys=buys)
 
     return taken
 

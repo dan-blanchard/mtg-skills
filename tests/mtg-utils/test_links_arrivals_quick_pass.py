@@ -138,7 +138,8 @@ def test_a_rows_example_is_covered_by_a_quick_pass_reading(row):
         # its own exile's cards: another family's events of mixed kinds
         ("Gisa, Glorious Resurrector", ar.OWN_EXILE, ar.OWN_EXILE),
         # an opponent's library (in no view)
-        ("Bribery", ar.NO_VIEW, ar.NO_VIEW),
+        # (Bribery's, an opponent's library, is read: test_links_p4_cards_1.py)
+        ("Disa the Restless", ar.NO_VIEW, ar.NO_VIEW),
         # each player puts from their hand, lands among them
         ("Show and Tell", ar.HAND, ar.ZONE_UNREAD),
         # a land a library put can take: the mana family's land put

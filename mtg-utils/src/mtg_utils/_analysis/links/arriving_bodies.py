@@ -39,6 +39,7 @@ from mtg_utils._analysis.links.cast_turn import mode_cost
 from mtg_utils._analysis.links.creature_body import _front_tree
 from mtg_utils._analysis.links.impact import (
     arrival_class,
+    comings,
     from_turn,
     leave_turns,
     printed_value,
@@ -52,7 +53,7 @@ from mtg_utils._card_ir.crosswalk.boosts import counter_pt
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.enters import EnterLink
-    from mtg_utils._analysis.links.impact import Board
+    from mtg_utils._analysis.links.impact import Board, Face
 
 DIES = "dies"
 PAID = "paid"
@@ -172,7 +173,7 @@ def way(link: EnterLink, card: dict) -> str:
     if link.delivery in ("emblem", "begin_game") or waits(link, card):
         return ""
     if returns_itself(link):
-        if link.own_death:
+        if link.own_death or link.comes_again:
             return "" if link.back_face else DIES
         if link.from_zone == "exile":
             front = _front_tree(card)
@@ -236,6 +237,16 @@ def _uncounted(link: EnterLink, board: Board) -> float:
         return 1.0
     counted = link.asks is not None and _held_on(link.asks, board, 1) is not None
     return 1.0 if counted else board.conditional
+
+
+def counted_face(link: EnterLink, card: dict, board: Board) -> Face | None:
+    """The face whose own cell counts the comings of ``link``, a return of the card as
+    its other face (``back_face.counted``), ``None`` for any other link: the creature
+    that comes stands on the body's line (``back_face.presence``), on no second."""
+    face = board.face
+    if face is None or not face.comes or way(link, card) != OTHER_FACE:
+        return None
+    return face
 
 
 def returns(
@@ -336,6 +347,13 @@ def body_worth(
     return total
 
 
+def _misses_a_block(link: EnterLink) -> bool:
+    """It comes tapped and can't block on the opponent's next turn. One that comes
+    tapped AND ATTACKING has its half round all the same: the attack (CR 508.4), for
+    the block."""
+    return link.tapped and not link.attacking
+
+
 def _down_worth(card: dict, board: Board, turn: int) -> float:
     """What ``card``, back face down on own turn ``turn``, is worth: a 2/2's rent (CR
     708.2a) and, on the share of turns its morph cost fits the mana, its printed body's
@@ -364,11 +382,39 @@ def _after_its_card(card: dict, board: Board, turn: int) -> float:
     return 1 - both / whole if whole else 0.0
 
 
+def _again(
+    turns: list[tuple[int, float]], card: dict, board: Board
+) -> list[tuple[int, float]]:
+    """``turns``' returns and those after them, of a card that comes back from its next
+    death too (``EnterLink.comes_again``): each returned body leaves as one of its cost
+    does, and comes back at the same counted share, on the own turn after."""
+    on = bp.read_on(board)
+    share = float(returns_input()["kinds"][DIES]["share"])
+    out, last = dict(turns), dict(turns)
+    for _ in on.reaches:
+        after: dict[int, float] = {}
+        for turn, count in last.items():
+            start = 1 / on.reaches[turn] if on.reaches[turn] > 0 else 0.0
+            stay = dict(from_turn(turn, on, "creature", 0, printed_value(card), start))
+            for at, there in stay.items():
+                if at + 1 >= len(on.reaches) or on.reaches[at] <= 0:
+                    continue
+                reach = on.reaches[at + 1] / on.reaches[at]
+                gone = max(0.0, there * reach - stay.get(at + 1, 0.0))
+                after[at + 1] = after.get(at + 1, 0.0) + count * gone * share
+        for turn, count in after.items():
+            out[turn] = out.get(turn, 0.0) + count
+        last = after
+    return sorted(out.items())
+
+
 def _own_returns(
     kind: str, link: EnterLink, card: dict, board: Board
 ) -> tuple[float, float] | None:
     """(returns, points) of the card itself coming back; ``None`` where its body is
     unread."""
+    if counted_face(link, card, board) is not None:
+        return comings(card, board), 0.0
     if kind == DOWN:
         turns = returns(DIES, 0, card, board, link)
         points = sum(x * _down_worth(card, board, t) for t, x in turns)
@@ -382,10 +428,12 @@ def _own_returns(
         body = bi.grown_body(bp.usual(body), grown, _PLUS_ONE)
         if (body.toughness or 0) <= 0:
             return None
-    held = _uncounted(link, board)
+    held = _uncounted(link, board) * ar.die_share(link)
     turns = [
         (t, x * held) for t, x in returns(kind, _cost(kind, link), card, board, link)
     ]
+    if link.comes_again:
+        turns = _again(turns, card, board)
     points = sum(
         x
         * body_worth(
@@ -393,7 +441,7 @@ def _own_returns(
             card,
             board,
             t,
-            tapped=link.tapped,
+            tapped=_misses_a_block(link),
             one_turn=brief,
             held_down=stunned,
         )
@@ -427,7 +475,7 @@ def _by_profile(
         more = _grown_by(turn, grown) if grown else 0.0
         if kind == COPY:
             own = cb.card_body(card)
-            tapped = link.tapped
+            tapped = _misses_a_block(link)
             return body_worth(bp.usual(own), card, board, turn, tapped=tapped)
         if kind in (AVERAGE, ANIMATED):
             mix = _mix(ar.supply_cell("yours", turn), bound)
@@ -495,7 +543,8 @@ def link_arrived(
     if not events:
         return got
     marks += [AFTER_ITS_CARD] if link.fights_after else []
-    row = qp.row(_ROWS[kind])
+    face = counted_face(link, card, board)
+    row = qp.row(face.row if face else _ROWS[kind])
     if link.counters:
         # a -1/-1 counter is read on the card's own body alone
         read = _all_read(link) and (kind in _ITSELF or arrives_with(link)[0] > 0)

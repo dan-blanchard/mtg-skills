@@ -209,19 +209,32 @@ def test_momentum_breakers_arm_is_the_opponents_not_each_player():
 @pytest.mark.parametrize(
     "name",
     [
+        # "or sacrifice a permanent": a land serves, an offer nobody counted
         "Zoyowa Lava-Tongue",
-        "Osseous Sticktwister",
-        "Highway Robbery",
-        "Vision of Love",
-        "Chandra, Spark Hunter",
     ],
 )
+# invariant: an offer nobody counted reads what it read
 def test_one_arm_of_a_choice_is_an_exclusive_outcome(name):
-    """G293.2: a discard that is one arm of a choice ("may discard a card or
-    sacrifice a permanent"; "sacrifice a land or discard a card") reads 0 with the
-    exclusive-outcome word, on every board."""
+    """G293.2: an opponent's discard that is one arm of a choice ("may discard a card or
+    sacrifice a permanent") reads 0 with the exclusive-outcome word, on every board."""
     _unsized(name, di.AN_OUTCOME)
     assert {link.avoided for link in _lost(name)} == {"choice"}
+
+
+@pytest.mark.parametrize(
+    ("name", "other"),
+    [
+        ("Highway Robbery", "Land"),
+        ("Vision of Love", "Artifact"),
+        ("Chandra, Spark Hunter", "Artifact"),
+    ],
+)
+def test_one_arm_of_your_own_price_is_the_gains_price(name, other):
+    """ "You may discard a card or sacrifice a land. If you do, draw two cards": no loss
+    beside the draw, but what the draw is paid with, one way of the two."""
+    assert not _lost(name)
+    (draw,) = [k for k in card_draw_links(_card(name)) if k.route == "draw"]
+    assert (draw.discards, draw.discard_when, draw.or_pays) == (1, "cost", (other,))
 
 
 def test_a_discard_only_if_an_opponent_attacks_is_an_exclusive_outcome():

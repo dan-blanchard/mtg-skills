@@ -18,6 +18,26 @@
    "sha256": "366542b777ac7644198674b77a5bd0738243c5f487d9c7be429b8b71e1378d3e"
   },
   "population": "plan section 1, check changes 1-11, ruling on step 0 R-a to R-g",
+  "pump_all": {
+   "bias": "damage LOW by .5 to 1.1 a cast against the comparison with the card in hand, which is not read",
+   "ruling": "G751",
+   "sources": [
+    {
+     "name": "run-counts-4/pump_all.json",
+     "sha256": "b16625cc19853142560d0ab310da65b3e4b14d2f85b2f88d497146a914462936"
+    },
+    {
+     "name": "rederive-counts-4/mine.json",
+     "sha256": "5ddfac93b44ec83a594ccd6eb10d730149ff26575a103e45db3977e1962dbbde"
+    },
+    {
+     "name": "rederive-counts-4/notes.md",
+     "sha256": "01cb1f9734a3d1fcb520f60c905893f3e18f571f7f58c17250b7112eb2c5897b"
+    }
+   ],
+   "what": "the ALL rows: run-counts-4's count of spells that pump all your creatures, recounted blind (rederive-counts-4); same control, unit and population rules as the rows of one creature",
+   "written_by": "impact/words-k/write_pump_all.py"
+  },
   "sets": [
    "AFR",
    "BLB",
@@ -109,6 +129,15 @@
    "strike": "R2|strike"
   },
   "R3": "R3",
+  "all": {
+   "attacking": "ALL|attacking",
+   "counted_from_power": 2,
+   "great": "ALL|great",
+   "great_from_power": 5,
+   "instant": "ALL|instant",
+   "sorcery": "ALL|sorcery",
+   "what": "a spell that pumps every creature of yours for the turn: ONCE a cast, the attackers are in the row (no creature reached, no share of attackers beside it); `saved` goes by saved_by_toughness where the row has it, the pooled figure being like no card; great_from_power or more power reads the row counted on +10"
+  },
   "bands": [
    [
     7,
@@ -153,6 +182,123 @@
   "other": "other"
  },
  "rows": {
+  "ALL|attacking": {
+   "a_cast": {
+    "damage": 2.3181,
+    "kills": 0.2639,
+    "saved": -0.2356
+   },
+   "card_sets": 2,
+   "cast": 8261,
+   "cast_share": 0.5587,
+   "damage": 1.4052,
+   "key": "PAT",
+   "kills": 0.1662,
+   "n_seen": 14787,
+   "recount_a_seen_copy": {
+    "damage": 1.4052,
+    "kills": 0.1661,
+    "saved": -0.1372
+   },
+   "saved": -0.1371,
+   "single_casts": 2548,
+   "thin": true
+  },
+  "ALL|great": {
+   "a_cast": {
+    "damage": 4.7764,
+    "kills": 0.3313,
+    "saved": 0.3384
+   },
+   "card_sets": 1,
+   "cast": 2112,
+   "cast_share": 0.4157,
+   "damage": 2.0443,
+   "key": "PAP",
+   "kills": 0.1416,
+   "n_seen": 5080,
+   "saved": 0.1458,
+   "single_casts": 1144,
+   "thin": true
+  },
+  "ALL|instant": {
+   "a_cast": {
+    "damage": 2.7196,
+    "kills": 0.3566,
+    "saved": 0.042
+   },
+   "card_sets": 12,
+   "cast": 177873,
+   "cast_share": 0.5787,
+   "damage": 1.6718,
+   "key": "PA",
+   "kills": 0.2073,
+   "n_seen": 307366,
+   "recount_a_seen_copy": {
+    "damage": 1.6718,
+    "kills": 0.2073,
+    "saved": 0.0249
+   },
+   "saved": 0.0249,
+   "saved_by_toughness": {
+    "0": {
+     "a_cast": -0.22,
+     "cards": 5,
+     "saved": -0.1273,
+     "thin": false
+    },
+    "1": {
+     "a_cast": 0.075,
+     "cards": 4,
+     "saved": 0.0432,
+     "thin": false
+    },
+    "2": {
+     "a_cast": 0.398,
+     "cards": 1,
+     "saved": 0.2303,
+     "thin": true
+    }
+   },
+   "single_casts": 74729,
+   "thin": false
+  },
+  "ALL|sorcery": {
+   "a_cast": {
+    "damage": 3.1676,
+    "kills": 0.2448,
+    "saved": 0.043
+   },
+   "card_sets": 6,
+   "cast": 38533,
+   "cast_share": 0.5234,
+   "damage": 1.7404,
+   "key": "PS",
+   "kills": 0.1319,
+   "n_seen": 73621,
+   "recount_a_seen_copy": {
+    "damage": 1.7403,
+    "kills": 0.1319,
+    "saved": 0.0247
+   },
+   "saved": 0.0248,
+   "saved_by_toughness": {
+    "1": {
+     "a_cast": -0.123,
+     "cards": 1,
+     "saved": -0.0644,
+     "thin": true
+    },
+    "2": {
+     "a_cast": 0.104,
+     "cards": 4,
+     "saved": 0.0546,
+     "thin": false
+    }
+   },
+   "single_casts": 20484,
+   "thin": false
+  },
   "R1": {
    "busy": 46871,
    "card_sets": 23,

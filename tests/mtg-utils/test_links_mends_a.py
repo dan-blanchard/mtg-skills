@@ -70,9 +70,9 @@ def test_the_figures(
         ("Ray of Enfeeblement", 0.44, 0.54),
         ("Burning Hands", 0.55, 0.67),
         # attacking or blocking: below a plain kill (seven such spells counted at about
-        # three quarters of one: provisional, verify-mends-a); Kill Shot still reads one
+        # three quarters of one), and so is "attacking" alone (Kill Shot)
         ("Focus Fire", 0.49, 0.61),
-        ("Kill Shot", 0.65, 0.79),
+        ("Kill Shot", 0.52, 0.58),  # .76 of the .72 (ruling G728)
     ],
 )
 def test_creatures_removed(name: str, low: float, high: float) -> None:
@@ -95,7 +95,10 @@ def test_a_body_s_own_end_is_said_once(name: str) -> None:
 
 
 def test_a_bounce_no_body_reads_stays_with_removal() -> None:
-    assert _figure(test_card("Fleeting Effigy"), "removal", "yours") > 0.8
+    # home at your end step but for another colourless creature: a condition the body
+    # does not read (Fleeting Effigy, with none, is the body's: R2T.S2.b6)
+    assert _figure(test_card("Dust Stalker"), "removal", "yours") > 0.7
+    assert _figure(test_card("Fleeting Effigy"), "removal", "yours") == 0
 
 
 def test_a_price_beside_the_cast_is_one_gate() -> None:

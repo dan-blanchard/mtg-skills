@@ -75,9 +75,9 @@ def test_a_lander_is_a_land_put_a_turn_later_that_asks_two():
 def test_a_lander_under_a_condition_or_made_again():
     # made when the creature dies, later: under Kav's sister and above nothing
     assert 0 < _used("Beamsaw Prospector") < _used("Galactic Wayfarer")
-    # each tap of a creature cast on turn 4 makes one, at the event's 0.5 a turn:
-    # half of the 0.0046 one made on arrival reads (Kav Landseeker, the same cost)
-    assert 0.0015 < _used("Seedship Agrarian") < 0.0030
+    # a creature cast on turn 4 becomes tapped as it attacks, from turn 5 on, where the
+    # land a Lander finds (1.03 mana that has a use) no longer pays for its {2} (1.09)
+    assert 0 < _used("Seedship Agrarian") < 0.0015
 
 
 @pytest.mark.parametrize(
@@ -88,8 +88,9 @@ def test_a_lander_under_a_condition_or_made_again():
         ("Sami's Curiosity", (0.045, 0.065), (0.026, 0.038)),
         ("Lithobraking", (0.015, 0.024), (0.004, 0.006)),
         ("Scrounge for Eternity", (0.015, 0.024), (0.004, 0.006)),
-        # the same Lander under "if they do": times the one condition value
-        ("Divert Disaster", (0.027, 0.040), (0.014, 0.021)),
+        # the same Lander bought by their payment: times what their one choice
+        # leaves (.3), not the one condition value
+        ("Divert Disaster", (0.012, 0.017), (0.006, 0.009)),
     ],
 )
 def test_a_spells_lander_never_charges_the_spells_own_cost(name, low, high):

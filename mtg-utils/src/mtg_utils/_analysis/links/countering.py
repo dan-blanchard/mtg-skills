@@ -45,7 +45,12 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import legacy, terms
 from mtg_utils._analysis.links.boosts import _condition, _condition_reads
-from mtg_utils._analysis.links.choices import Option, option_of, spell_modes
+from mtg_utils._analysis.links.choices import (
+    Option,
+    of_its_half,
+    option_of,
+    spell_modes,
+)
 from mtg_utils._analysis.links.deaths import (
     USE_FACTS,
     _narrowing,
@@ -55,6 +60,7 @@ from mtg_utils._analysis.links.deaths import (
     delivery_blockers,
     unit_use_facts,
 )
+from mtg_utils._analysis.links.how_often import Event
 from mtg_utils._analysis.links.life import (
     _TURNED_LAYOUTS,
     _Step,
@@ -537,7 +543,7 @@ class CounteringLink:
     watched: tuple[str, ...] = ()
     hosted: int | None = None
     landfall: bool = False
-    rate_event: str = ""
+    rate_event: str | Event = ""
     use_kind: str = ""
     sick: bool = False
     animation: tuple[int, str] | None = None
@@ -665,7 +671,12 @@ def _named_object(
         return _Object("target" if targeted else "chosen", target, targeted=targeted)
     if tag in ("TriggeringSource", "EventTarget") and read.trigger is not None:
         return _trigger_object(read.trigger)
-    if tag == "ParentTarget":
+    # "Choose target spell. Surveil 2, then counter the chosen spell": the parse leaves
+    # the counter naming anything at all, the choice stands before it
+    chosen = tag == "Any" and any(
+        tag_of(earlier.node) == "TargetOnly" for earlier in steps[:at]
+    )
+    if tag == "ParentTarget" or chosen:
         for earlier in reversed(steps[:at]):
             filt = getattr(earlier.node, "target", None)
             if stack_object_kinds(filt):
@@ -1108,5 +1119,5 @@ def card_countering_links(card: dict) -> tuple[CounteringLink, ...]:
         if turned and tree.name != front
         else link
         for tree in trees_for(dict(card))
-        for link in countering_links(tree)
+        for link in of_its_half(tree, countering_links(tree))
     )

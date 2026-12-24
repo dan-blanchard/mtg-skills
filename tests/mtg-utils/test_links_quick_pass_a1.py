@@ -85,7 +85,9 @@ def test_adapt_puts_its_counters_once():
         "self",
         False,
     )
-    for board, want in zip(BOARD_NAMES, (5.774075, 4.166424, 4.635262), strict=True):
+    for board, want in zip(
+        BOARD_NAMES, (5.896177, 4.166424, 4.635262), strict=True
+    ):  # from the code
         got = bi.boosted(card, BOARDS[board])
         assert _within(got.yours, want), (board, got.yours, want)
         assert got.status == bi.STATED

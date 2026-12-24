@@ -39,8 +39,9 @@ def _line(name: str, unit: int) -> ac.Ability:
         # your creature its cost exiled comes back as it leaves: .594 x .95 x the share
         # of six-mana creatures gone before the game ends, about .4
         ("Fear of Abduction", "draw", "yours", 0.20, 0.26),
-        # a four-mana creature .789 x .95 x about half gone: one card for the opponent
-        ("Thought-Knot Seer", "draw", "cards gained", 0.34, 0.42),
+        # a four-mana creature .400 gone x 1.135 for one with such a trigger x .95: one
+        # card for the opponent
+        ("Thought-Knot Seer", "draw", "cards gained", 0.386, 0.477),
         # two Spiders a making, .7 for the evidence, as it comes and on .42 of its turns:
         # twice by the turn after with .26, by the next with .37; .13 uses x .95 x (two
         # cards and two filtered)
@@ -75,7 +76,6 @@ def test_a_figure_is_the_hand_figure(name, family, part, low, high) -> None:
         ("Agency Outfitter", 0),
         ("Not Dead After All", 0),
         ("Izoni, Center of the Web", 0),
-        ("Rat King, Verminister", 0),
         ("The Gold Saucer", 2),
         ("Peregrin Took", 0),
         ("Nemata, Primeval Warden", 1),
@@ -84,7 +84,7 @@ def test_a_figure_is_the_hand_figure(name, family, part, low, high) -> None:
         ("Tamiyo's Journal", 0),
     ],
 )
-def test_the_line_is_read(name, unit) -> None:
+def test_the_line_is_read(name, unit) -> None:  # invariant: Rat King left the list
     mine = _line(name, unit)
     assert mine.cls in READ
     assert not mine.silent
@@ -100,6 +100,15 @@ def test_the_line_is_read(name, unit) -> None:
 )
 def test_a_near_miss_stays_open(name, unit) -> None:
     assert _line(name, unit).cls not in READ
+
+
+def test_the_other_cards_of_that_name_have_only_a_word() -> None:
+    """Rat King returns one creature card, which has its figure, "and all other cards
+    with the same name", which nobody counts: the line stays open for them."""
+    mine = _line("Rat King, Verminister", 0)
+    assert mine.cls in READ
+    assert mine.silent == ("ChangeZone/Battlefield",)
+    assert "SameName" in mine.silent_words[0]
 
 
 def test_the_chapter_that_returns_what_an_earlier_one_exiled_puts_no_card() -> None:

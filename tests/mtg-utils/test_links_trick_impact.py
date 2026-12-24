@@ -53,7 +53,7 @@ def _all_between(got: tr.Tricks, hand: tuple[float, float, float]) -> bool:
 def test_the_data_file_is_the_scripts_byte_for_byte():
     raw = files("mtg_utils").joinpath("data/trick_inputs.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "4817013329f59cc8809e3b9e43f30e6b2ceed23e2c752297eafc0fb5e41b848c"
+        "df9199ededc09f4c31a8d9acec2db6fd176a0a386cf1ccc74b70734ca690397b"
     )
 
 
@@ -177,7 +177,7 @@ def test_a_conditional_rider_joins_no_band_sum():
     0.662425): what it adds is a part of its own, at the condition value .7 (row
     R2B.second): 0.352259 + 0.7 x 0.310166 = 0.569375."""
     got = _read("Groundswell", LIMITED)
-    assert _all_between(got, (0.091464, 0.195591, 0.569375))
+    assert _all_between(got, (0.091464, 0.195591, 0.564616))  # reads-cond-2
     first = [p for p in got.parts if p.row and tr.RIDER_MARK not in p.marks]
     assert {p.row for p in first} == {"R1|3-4"}
     assert all(tr.CONDITIONAL_RIDER in p.marks for p in first)
@@ -211,7 +211,7 @@ def test_one_ability_is_counted_once():
     turn: a rider, the evasion row less the pump's own at .7, row R2B.second)."""
     got = _read("Stolen Vitality", LIMITED)
     assert [tr.RIDER_MARK in p.marks for p in got.parts] == [False, True]
-    assert _all_between(got, (0.093921, 0.216326, 0.697784))
+    assert _all_between(got, (0.092380, 0.207631, 0.610218))  # reads-cond-2
 
 
 def test_a_sized_part_is_stated_and_names_its_inputs():
@@ -241,12 +241,11 @@ def _boost() -> int:
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        # a pump beside a protective keyword is read alone (row R2B.rider): Shore Up
-        ("Wolf Strike", tr.WITH_REMOVAL),
+        # a pump beside a protective keyword is read alone (row R2B.rider): Shore Up;
+        # one before the spell's own bite its life part alone (row W1.bite): Wolf Strike
         ("Blood Frenzy", tr.WITH_REMOVAL),
         ("Hit // Run", tr.WITH_REMOVAL),
         ("Craterhoof Behemoth", tr.NOT_A_SPELL),
-        ("Take the Fall", tr.SHRINK),
         ("Tainted Strike", tr.NO_BAND),
         ("Resistance Reunited", tr.NOT_ONE),
         ("Snakeskin Veil", bo.PROTECTION_WORD),

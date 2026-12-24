@@ -131,7 +131,9 @@ narrow group (the cause: a colour is "narrow" by the cast-trigger rule; absurd 6
    first spell's generic mana.
 6. A colour reducer (a Medallion) reads the narrow group (0.31 a turn) though a
    mono-colour deck casts that colour nearly every spell. Low.
-7. Every REDUCTION's amount is a ceiling (CR 118.7a to 118.7c: a generic reduction
+7. Since 2026-12-23 a REDUCTION saves no more than the generic mana its kind's casts hold
+   (`_each_cast`; every spell's for a kind nobody counts), and a cut in COLOURED mana one
+   symbol more, which the spell holds (CR 118.7a to 118.7c: a generic reduction
    touches only generic mana, a coloured one spills only up to the spell's cost); a
    RAISE applies in full. Jade Leech still reads small (-0.69 on Commander) for the
    rate: the narrow group's population (BEFORE ANYTHING READS THIS NUMBER, first).

@@ -21,14 +21,21 @@ from mtg_utils._analysis.links.mana import (
     TAPS_WORD,
     card_mana_links,
 )
-from mtg_utils._analysis.links.mana_impact import tapped_entry_price
+from mtg_utils._analysis.links.mana_impact import (
+    land_drop_turns,
+    tapped_entry_price,
+    tapped_price_on,
+)
 from mtg_utils._analysis.links.mana_use import mana_with_a_use
 from mtg_utils.testkit import test_card
 
 #: A land that always enters tapped (Azorius Guildgate), its price as played.
 WHOLE = 0.29246
-#: Cracked on the turn it is played or the next: sum of q(t) x price(t) x use(t + 1).
-WAITS = 0.15219
+#: Cracked when its player did (``data/land_uses.json``, ``cracked_for_a_land``): of the
+#: copies played .1311 go on own turn 1 at .1186 a mana, .0144 on turn 2 at .137, .0244
+#: on turn 3 at .707 ... in all .0834 (copy by copy .0750, a second count .0805); a crack
+#: for {1} loses two mana, 2 x .0926 (.1811 and .1812).
+CRACKED, CRACKED_FOR_ONE = 0.0834, 0.1853
 #: The whole price over own turns 2 on, where a payment can be made: .24695 / .61616.
 LATE = 0.40079
 
@@ -53,19 +60,43 @@ def test_a_land_fetched_tapped_costs_what_a_tapped_land_costs(name, board):
     assert mana_with_a_use(test_card(name), board).status == "carried"
 
 
-def test_a_land_that_taps_for_mana_waits_a_turn_to_be_cracked():
-    """Seething Landscape taps for {C} till a turn leaves its mana over: about half a
-    fetch land's price, neither nothing nor the whole."""
-    assert _near(_entry("Seething Landscape"), WAITS)
-    assert mana_with_a_use(test_card("Seething Landscape"), LIMITED).status == (
-        "quick pass"
+@pytest.mark.parametrize("board", [LIMITED, BRAWL], ids=["limited", "brawl"])
+@pytest.mark.parametrize(
+    ("name", "price"),
+    [
+        ("Bountiful Landscape", CRACKED),
+        ("Seething Landscape", CRACKED),
+        ("Shire Terrace", CRACKED_FOR_ONE),
+        ("Bant Panorama", CRACKED_FOR_ONE),
+    ],
+)
+def test_a_land_that_taps_for_mana_costs_what_its_counted_crack_costs(
+    name, price, board
+):
+    """It goes on the counted own turns, each at the share of cracks there whose mana had
+    a use; nothing for one on the opponent's turn. Counted on limited, carried by its own
+    turn 1; carried on Brawl."""
+    assert _near(_entry(name, board), price)
+    assert mana_with_a_use(test_card(name), board).status == "carried"
+
+
+# invariant: the forced ceiling reads no count of when such a land goes
+def test_the_forced_ceiling_of_a_cracked_land_stays_the_two_turn_reading():
+    card = test_card("Seething Landscape")
+    (entry,) = (link for link in card_mana_links(card) if link.kind == TAPPED_ENTRY)
+    waited = sum(
+        share * tapped_price_on(turn, "use") * tapped_price_on(turn + 1, "use")
+        for turn, share in land_drop_turns(LIMITED)
     )
+    assert _near(-tapped_entry_price(entry, card, LIMITED, "use"), waited)
 
 
-def test_a_crack_that_asks_mana_too_is_held_to_the_whole_price():
-    """Bant Panorama asks {1} beside its own {T}: twice .152 is more than a fetch
-    land's whole price, which it is held to."""
-    assert _near(_entry("Bant Panorama"), WHOLE)
+# invariant: no count holds a crack that asks {3}
+def test_a_crack_nobody_counted_is_held_to_the_whole_price():
+    """Urza's Cave asks {3} beside its own {T}: four times the two-turn reading is more
+    than a fetch land's whole price, which it is held to."""
+    assert _near(_entry("Urza's Cave"), WHOLE)
+    assert mana_with_a_use(test_card("Urza's Cave"), LIMITED).status == "quick pass"
 
 
 def test_a_land_kept_for_one_mana_pays_it_and_never_ends():

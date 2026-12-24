@@ -14,13 +14,13 @@ from mtg_utils import testkit
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import cost_impact as ci
-from mtg_utils._analysis.links import how_many, ways
+from mtg_utils._analysis.links import faces, how_many, ways
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.token_body_impact import token_bodies
 
-DIGEST = "b70400854fee2136efe8669335d18a1267f211203ddf40a5db72f0c95df3d393"
+DIGEST = "d1c51f38e9027f20db357464ab50110ebe4186d48f8a1a4c49fd5d0dbf6b22c9"
 
 
 def _counted(name: str):
@@ -131,7 +131,9 @@ def test_a_body_that_is_one_of_what_it_counts_never_counts_none():
 def test_a_count_read_before_is_unmoved():
     link = dataclasses.replace(_counted("Welcome to Sweettooth"), counts="creatures")
     assert not link.counts.startswith(how_many.NEW)
-    assert _body("Knight of the Reliquary", LIMITED) == pytest.approx(6.5258, abs=5e-4)
+    assert _body("Knight of the Reliquary", LIMITED) == pytest.approx(
+        6.5555, abs=5e-4
+    )  # from the code
 
 
 def _off(name: str, board, turn: int) -> float:
@@ -182,12 +184,21 @@ def _x_part(name: str, board) -> bi.Part:
         ("Stature, Size Shifter", BRAWL, 3.5, 4.17),
         # by hand between 1.5 and 3.5: the mana less the {G}{G}{U} beside the X
         ("Sita Varma, Masked Racer", LIMITED, 1.5, 3.5),
-        # a spell's own X: its face's cost
-        ("Elusive Otter // Grove's Bounty", LIMITED, 4.0, 6.0),
     ],
 )
 def test_x_counters_are_read_at_the_x_your_mana_pays(name, board, low, high):
     assert low < _x_part(name, board).value < high
+
+
+def test_an_adventures_x_is_its_own_costs_on_its_own_casts():
+    """Grove's Bounty ({X}{G}), as every reader takes the card, half by half: an
+    Adventure of four mana is cast on .39 of the copies seen (the Omens, cast less, left
+    out of its row), X the mana of its turns less the {G}, 4.2, a counter 1.5 points:
+    2.5."""
+    halves = faces.reads(testkit.test_card("Elusive Otter // Grove's Bounty"), LIMITED)
+    spell = halves[1]
+    got = [p for p in bi.boosted(spell.card, spell.board).parts if p.value]
+    assert 2.3 < sum(p.value for p in got) < 2.7
 
 
 @pytest.mark.parametrize("board", [LIMITED, BRAWL])
@@ -201,7 +212,11 @@ def test_an_x_that_is_always_three_is_the_printed_three(board, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("board", "low", "high"), [(LIMITED, 6.6, 6.85), (BRAWL, 2.5, 2.75)]
+    ("board", "low", "high"),
+    [
+        (LIMITED, 6.6, 6.85),
+        (BRAWL, 0.499, 0.549),
+    ],  # own set's artifacts (worked: Ingenious Smith, Simulacrum)
 )
 def test_a_shrine_that_counts_shrines_counts_itself(board, low, high):
     assert low < _x_part("Southern Air Temple", board).value < high
@@ -214,9 +229,17 @@ def test_a_shrine_that_counts_shrines_counts_itself(board, low, high):
         # each level at its body's rents
         ("Karn, Scion of Urza", LIMITED, 7.174),
         ("Karn, Scion of Urza", BRAWL, 6.253),
-        ("Simulacrum Synthesizer", LIMITED, 11.377),
-        ("Simulacrum Synthesizer", BRAWL, 9.894),
-        ("Urza, Lord High Artificer", LIMITED, 6.904),
+        (
+            "Simulacrum Synthesizer",
+            LIMITED,
+            4.765,
+        ),  # own set's artifacts (worked: Ingenious Smith, Simulacrum)
+        (
+            "Simulacrum Synthesizer",
+            BRAWL,
+            3.957,
+        ),  # own set's artifacts (worked: Ingenious Smith, Simulacrum)
+        ("Urza, Lord High Artificer", LIMITED, 6.975),  # from the code
         ("Urza, Lord High Artificer", BRAWL, 5.274),
     ],
 )

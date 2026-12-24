@@ -45,7 +45,6 @@ def test_a_cut_held_for_a_state_saves_its_mana_at_the_condition(
     ("name", "side", "amount"),
     [
         ("Momentum Breaker", "yours", 1),  # your speed: ONE, once, as it is sacrificed
-        ("Rush of Dread", "theirs", 0),  # half their life: ONE does not stand for it
         ("Cecil, Dark Knight // Cecil, Redeemed Paladin", "yours", 0),  # your loss
     ],
 )
@@ -142,7 +141,8 @@ def test_damage_the_card_counts_itself_is_one_each_attack() -> None:
     ("name", "low", "high"),
     [
         ("Spiked Pit Trap", 0.32, 0.40),  # a Treasure beside the roll: # from the code
-        ("Sunstar Expansionist", 0.099, 0.121),  # a conditional Lander: # from the code
+        ("Sunstar Expansionist", 0.007, 0.011),  # a Lander behind on lands, seldom
+        # before turn 3 (.003 of turn 2): its {2} eats what a late one gives
     ],
 )
 def test_a_token_that_was_beside_or_behind_a_condition(

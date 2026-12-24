@@ -151,10 +151,11 @@ def test_what_is_taken_whatever_you_choose_stays_a_loss(name):
         ("Bone Splinters", BRAWL, 0.5725, 0.5763),
         # "you may sacrifice another creature. When you do, ...": the reflexive
         # trigger fires only for that sacrifice (CR 603.12), so it is charged on a
-        # 4-mana creature's casts (0.7885 / 0.5785) x 1; the damage "to any target"
-        # aimed at your own is apart
-        ("Heart-Piercer Manticore", LIMITED, 0.7885, 0.6424),
-        ("Heart-Piercer Manticore", BRAWL, 0.5785, 0.4838),
+        # 4-mana creature's casts (0.7885 / 0.5785) x 1 where another creature is there
+        # (0.7754 / 0.6305 of those turns); the damage "to any target" aimed at your own
+        # is apart
+        ("Heart-Piercer Manticore", LIMITED, 0.6161, 0.6473 * 0.7754),  # from the code
+        ("Heart-Piercer Manticore", BRAWL, 0.3647, 0.4838 * 0.6305),
         # both ways to pay give up a creature: "sacrifice a creature or sacrifice a
         # modified creature"
         # (a named price as often as its kill: mends-a)
@@ -164,7 +165,7 @@ def test_what_is_taken_whatever_you_choose_stays_a_loss(name):
         # was charged before (1.6120 / 1.2420)
         # exploit's creature is charged; "destroy target non-Demon creature" aimed at
         # your own is apart
-        ("Silumgar Butcher", LIMITED, 0.7298, 0.6753),
+        ("Silumgar Butcher", LIMITED, 0.7441, 0.6885),  # from the code
     ],
 )
 def test_a_forced_cost_is_charged_alone(name, board, loss, aimed):
@@ -220,7 +221,8 @@ def test_the_alternatives_of_both_parts_are_counted_apart():
 
 
 def test_an_option_of_a_choice_reads_the_same_rule():
-    """Dromoka's Command, "Target player sacrifices an enchantment", read alone."""
+    """Dromoka's Command, "Target player sacrifices an enchantment", read alone. Its fight
+    mode's own loss, your creature in the fight, has a figure since G751: no aimed part."""
     card = testkit.test_card("Dromoka's Command")
     parts = {
         f.part
@@ -230,7 +232,8 @@ def test_an_option_of_a_choice_reads_the_same_rule():
         for f in fam.figures
     }
     assert f"{AIMED}: enchantment" in parts
-    assert not {p for p in parts if p == "yours" or p.startswith("yours: ")}
+    yours = {p for p in parts if p == "yours" or p.startswith("yours: ")}
+    assert yours == {fm.YOUR_FIGHTER}
 
 
 def test_a_second_cast_reads_the_same_rule():

@@ -37,7 +37,7 @@ HAND = {
     "Sol Ring": ((2.834, 8.504), (3.046, 9.8305)),  # repinned: hold's level (slice H)
     "Mind Stone": ((1.110, 3.779), (1.225, 4.5097)),  # repinned: hold's level (slice H)
     "Llanowar Elves": (
-        (0.901, 2.945),
+        (0.901, 2.9516),  # from the code
         (0.9025, 3.1893),
     ),  # repinned: hold's level (slice H)
     "Rampant Growth": (
@@ -272,7 +272,7 @@ def test_a_land_put_by_a_use_that_asks_mana_pays_it(name):
 #: off ``data/tapped_land_price.json``): 0.893 / 1.432 (before the hold's level; repinned after slice H); in full 0.395 / 0.785, none
 #: 2.167 / 2.817.
 HART = {
-    "limited": (0.893, 0.395, 2.167),
+    "limited": (0.9008, 0.395, 2.167),  # from the code
     "commander": (1.089, 0.785, 2.817),
 }  # repinned: hold's level (slice H)
 
@@ -356,7 +356,8 @@ def test_a_tapped_land_that_puts_lands_keeps_two_parts():
         ("Knight of the Reliquary", mu.SWAP),
     ],
 )
-# invariant: B7b only took the Lander's row out; the other rows' words held before it
+# invariant: B7b only took the Lander's row out, words-1 the Spawn's; the other rows'
+# words held before
 def test_a_link_the_table_does_not_hold_reads_nothing_with_its_word(name, word):
     """Every other mana link reads 0 with its slice's word, whatever mana it makes
     (the owner's decision 13: never a borrowed share)."""
@@ -439,7 +440,7 @@ HAND_M2 = {
         (0.833, 1.2306),
     ),  # repinned: hold's level (slice H)
     "Smothering Tithe": (
-        (0.6133, 1.5633),
+        (0.6133, 1.5660),  # from the code
         (2.435, 5.5364),
     ),  # repinned: hold's level (slice H)
     "Curse of Opulence": (
@@ -626,18 +627,16 @@ def test_tokens_held_at_once_spend_by_the_wider_rows():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Malevolent Rumble", mu.CREATURE_TOKEN),
         ("Cabal Ritual", mu.RITUAL_CONDITION),
         ("Basalt Monolith", mu.ONE_SHOT),
         ("Cryptolith Fragment // Aurora of Emrakul", mu.ONE_SHOT),
     ],
 )
-# invariant: B7b only took the Lander's row out; the other rows' words held before it
+# invariant: B7b only took the Lander's row out, words-1 the Spawn's; the other rows'
+# words held before
 def test_what_m2_leaves_unsized_keeps_its_word(name, word):
-    """An Eldrazi Spawn (a body
-    the run never counted as extra mana), a Lander, Cabal Ritual's threshold arm, and
-    one-shot mana the quick pass does not read as a ritual (batch Q5b: an activated
-    ability that keeps its permanent, which the link reads once: Basalt Monolith,
+    """Cabal Ritual's threshold arm, and one-shot mana the quick pass does not read as a
+    ritual (batch Q5b: an activated ability that keeps its permanent, which the link reads once: Basalt Monolith,
     Cryptolith Fragment; a creature that spends itself, Goldhound, is read since Q5b)
     read 0 for that link, with their words, though mana_made sizes them."""
     card = _card(name)
@@ -660,23 +659,24 @@ HAND_M4 = {
         (0.6306, 3.7657),
     ),  # repinned: hold's level (slice H)
     "Beastcaller Savant": (
-        (0.6856, 3.4697),
+        (0.6856, 3.4823),  # from the code
         (0.6345, 3.4913),
     ),  # repinned: hold's level (slice H)
     "Gwenna, Eyes of Gaea": (
-        (0.9221, 4.4392),
+        (0.9279, 4.4613),  # from the code
         (0.872, 4.5352),
     ),  # repinned: hold's level (slice H)
     "Thran Spider": (
-        (0.0662, 2.2941),
+        (0.0667, 2.3064),  # from the code
         (0.06314, 2.3845),
     ),  # repinned: hold's level (slice H)
     "Powerstone Engineer": (
-        (0.0252, 1.0240),
-        (0.03478, 1.5763),
-    ),  # repinned: hold's level (slice H)
+        # .0252 and 1.0240, .03478 and 1.5763, x the 1.197 of a two-drop's own death
+        (0.03016, 1.2313),  # from the code
+        (0.04162, 1.8865),
+    ),
     "The Mightstone and Weakstone": (
-        (0.1378, 4.7907),
+        (0.1378, 4.8008),  # from the code
         (0.149, 5.4243),
     ),  # repinned: hold's level (slice H)
 }

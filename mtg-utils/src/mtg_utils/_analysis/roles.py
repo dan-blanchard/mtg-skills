@@ -27,8 +27,9 @@ from dataclasses import dataclass, field
 
 from mtg_utils._analysis._subtypes import CREATURE_SUBTYPES, LAND_SUBTYPES
 from mtg_utils._analysis.card_reads import card_read, has_trees, whole
+from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import faces
-from mtg_utils._analysis.links.back_face import siege_back
+from mtg_utils._analysis.links.back_face import siege_back, walker
 from mtg_utils._analysis.links.impact import Board
 from mtg_utils._analysis.links.labels import (
     creature_removals,
@@ -458,7 +459,9 @@ def removals_a_game(card: dict, board: Board) -> float:
     (``links.opened``) adds no event either, though its label still finds the card."""
     counted = creature_removals(card, board)
     read = as_read(card, "leave")
-    if siege_back(whole(card)) is not None and (turned := faces.reads(read, board)):
+    printed = whole(card)
+    behind = siege_back(printed) or walker(printed) or bf.counted(printed)
+    if behind is not None and (turned := faces.reads(read, board)):
         read = turned[0].card  # a back that seldom comes is no answer a game
     if counted < 1 and (
         takes_another_permanent(read, None, board.opponents)

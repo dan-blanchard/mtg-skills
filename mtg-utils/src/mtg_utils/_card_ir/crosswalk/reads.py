@@ -2622,6 +2622,20 @@ def or_arms(filt: object) -> tuple[object, ...]:
     return (filt,)
 
 
+def asks_own_name(filt: object, name: str) -> bool:
+    """Whether every arm of a filter asks for a card named ``name``, the card's own name
+    ("a card named Magitek Infantry" on itself; CR 201.2a): another copy of it."""
+    arms = or_arms(filt)
+    return bool(arms) and all(
+        any(
+            tag_of(prop) == "Named"
+            and str(getattr(prop, "name", "")).casefold() == name.casefold()
+            for prop in list_field(arm, "properties")
+        )
+        for arm in arms
+    )
+
+
 def filter_core_types(filt: object) -> tuple[str, ...]:
     """The CORE card-type words of a typed filter (bare strings — ``Creature`` /
     ``Artifact`` / ``Permanent``), EXCLUDING subtype / ``Non`` / ``AnyOf`` wrappers.
@@ -9322,6 +9336,15 @@ def effect_owner_condition(root: object, effect_node: object) -> object:
     return None if found is MISSING else found
 
 
+def moved_a_land(root: object, node: object) -> bool:
+    """Whether a put of the card just moved asks that it is a land ("If you discard a
+    land card this way, put it ... onto the battlefield")."""
+    cond = effect_owner_condition(root, node)
+    return tag_of(cond) == "ZoneChangedThisWay" and set(
+        filter_core_types(getattr(cond, "filter", None))
+    ) == {"Land"}
+
+
 def revealed_card_types(condition: object) -> tuple[str, ...]:
     """The card types a condition asks of the card just revealed or looked at ("If it's
     a land card, ..." after a reveal of the top card: phase's ``RevealedHasCardType``),
@@ -11148,6 +11171,10 @@ def unit_repeats(
         if own and unit.trigger_event == "becomemonstrous":
             # "When this creature becomes monstrous" (Hythonia the Cruel)
             # fires once: it stays monstrous until it leaves (CR 701.37b)
+            return False
+        if own and unit.trigger_event == "unlockdoor":
+            # "When you unlock this door": a door is unlocked once, as its half is
+            # cast or its price is paid (CR 709.5d, 709.5e)
             return False
         if own and unit.trigger_event == "transformed" and not _turns_itself_over(tree):
             # a face's own "when this transforms into …" (Thing in the Ice's
@@ -17265,6 +17292,76 @@ def unless_pay_of(root: object, node: object) -> object | None:
         ),
         None,
     )
+
+
+def bought_with_a_card(root: object, node: object) -> bool:
+    """Whether ``node``'s instruction comes only where its player gave up any one card
+    of their hand as the line resolved ("you may discard a card. If you do, draw a
+    card"; :func:`choice_before`); not for two cards, or one of a kind."""
+    for wrap in _iter_typed_nodes(root):
+        if tag_of(getattr(wrap, "condition", None)) not in _DONE_CONDITIONS:
+            continue
+        if any(inside is node for inside in _iter_typed_nodes(wrap)):
+            paid = choice_before(root, wrap)
+            return (
+                tag_of(paid) == "Discard"
+                and fixed_count(getattr(paid, "count", None)) == 1
+                and not _present(getattr(paid, "filter", None))
+            )
+    return False
+
+
+def _way_out(way: object) -> str:
+    """One thing a player may give to be spared a line, in the words of
+    :func:`given_instead`; any other thing by phase's own name."""
+    tag = tag_of(way) or ""
+    if fixed_count(getattr(way, "count", None)) == 1:
+        if tag == "Discard" and not _present(getattr(way, "filter", None)):
+            return "a card"
+        aim = getattr(way, "target", None)
+        kinds = filter_core_types(aim), filter_non_types(aim), filter_predicates(aim)
+        if tag == "Sacrifice" and kinds == (("Permanent",), ("Land",), ()):
+            return "a nonland permanent"
+    return tag
+
+
+def _offers_of_theirs(root: object) -> Iterator[tuple[list[object], object]]:
+    """Every option an opponent alone is given ("each opponent may sacrifice a nonland
+    permanent of their choice or discard a card"): its arms' instructions, and the next
+    instruction ("Then ~ deals damage to each opponent who didn't")."""
+    for holder in _iter_typed_nodes(root):
+        choice = getattr(holder, "effect", None)
+        if (
+            tag_of(choice) == "ChooseOneOf"
+            and getattr(holder, "optional", False) is True
+            and tag_of(getattr(holder, "player_scope", None)) == "Opponent"
+        ):
+            arms = list_field(choice, BRANCH_LISTS["ChooseOneOf"])
+            after = getattr(getattr(holder, "sub_ability", None), "effect", None)
+            yield [getattr(arm, "effect", None) for arm in arms], after
+
+
+def given_instead(root: object, node: object) -> str:
+    """What another player may give so that ``node``'s instruction spares them ("loses 3
+    life unless they sacrifice a nonland permanent of their choice or discard a card"),
+    its ways out joined by "or"; "" for no such offer. An option an opponent is given
+    just before a harm to them is one too: nobody pays for nothing, so whoever takes it
+    is who the harm spares, which phase leaves unsaid."""
+    ways = getattr(unless_pay_of(root, node), "cost", None)
+    arms = list_field(ways, "costs") if tag_of(ways) == "OneOf" else [ways]
+    for offered, after in _offers_of_theirs(root):
+        if after is node:
+            arms = offered
+    return " or ".join(sorted(filter(None, map(_way_out, arms))))
+
+
+def given_as_offered(root: object, node: object) -> str:
+    """The offer of :func:`given_instead` that ``node``'s instruction is one arm of, ""
+    for none: what an opponent gives to be spared the instruction after it."""
+    for offered, after in _offers_of_theirs(root):
+        if after is not None and any(arm is node for arm in offered):
+            return " or ".join(sorted(map(_way_out, offered)))
+    return ""
 
 
 def diverts_from_graveyard(unit: AbilityUnit) -> bool:

@@ -39,7 +39,7 @@ from dataclasses import dataclass, replace
 from itertools import combinations, pairwise
 from typing import TYPE_CHECKING, NamedTuple
 
-from mtg_utils._analysis.links import cast_when, having, how_many
+from mtg_utils._analysis.links import cast_when, gates, having, how_many
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cost_changes import (
     GRAVEYARD_SPELLS,
@@ -51,14 +51,17 @@ from mtg_utils._analysis.links.impact import (
     ON_CURVE,
     Again,
     Arrival,
+    AsAdventure,
     Board,
     arrival_class,
+    as_permanent,
     cast_turns,
     stays_as,
 )
 from mtg_utils._analysis.links.ways_inputs import (
     casualty_taken,
     emerge_given,
+    gift_promised,
     given,
     given_row,
     table,
@@ -387,6 +390,9 @@ class AsCast(Arrival):
     #: By own turn (index 0 unused), the chance that what every cast gives up or shows
     #: is there (CR 118.8: a cost that must be paid); ``()`` for a card that asks none.
     there: tuple[float, ...] = ()
+    #: Whether a copy that could be cast is held for a turn :attr:`there` lets it be
+    #: ("cast this spell only if ...", ``cast_when``); else each turn is asked anew.
+    waits: bool = False
 
     def _off(self, turn: int) -> Spread:
         return self.off[min(turn, len(self.off) - 1)] if self.off else ((0, 1.0),)
@@ -429,17 +435,24 @@ class AsCast(Arrival):
         ):
             return self.first_cast.turns(mana_value, reaches, cls)
         printed = _chances(row)
-        left, out = 1.0, []
+        left, held, out = 1.0, 0.0, []
         for turn in range(1, min(len(row), len(reaches))):
             chance = sum(
                 share * max(printed[turn], _chances(self._row(asked, cls) or row)[turn])
                 for asked, share in self.asks(mana_value, turn)
             )
-            if self.there:
+            if self.there and not self.waits:
                 chance *= self.there[min(turn, len(self.there) - 1)]
-            if chance > 0 and reaches[turn] > 0:
-                out.append((turn, left * chance / reaches[turn]))
-            left *= 1 - chance
+            ready = left * chance
+            left -= ready
+            if self.waits:
+                # a copy that could be cast waits in the hand for a turn that lets it
+                # be, while the game goes on
+                held = held * reaches[turn] / (reaches[turn - 1] or 1) + ready
+                ready = held * self.there[min(turn, len(self.there) - 1)]
+                held -= ready
+            if ready > 0 and reaches[turn] > 0:
+                out.append((turn, ready / reaches[turn]))
         return tuple(out)
 
     def _payable(self, value: float) -> float:
@@ -473,19 +486,23 @@ def printed_mana(arrival: Arrival, board: Board, turn: int) -> float:
 
 
 def is_read(arrival: Arrival) -> bool:
-    """Whether the card's cut is already in ``arrival``, a second cast's too."""
+    """Whether the card's cut is already in ``arrival``, a second cast's too; the spell
+    half of an adventurer is cast for its own cost, which no cut of the card's is."""
     if isinstance(arrival, Again):
         return is_read(arrival.first_cast)
-    return isinstance(arrival, AsCast)
+    return isinstance(arrival, AsCast | AsAdventure)
 
 
 def as_cast(card: dict, board: Board) -> Board:
     """``board`` with the arrival ``card``'s own cut gives it: ``board`` itself for a
     card with none, on a board with no arrival table (on curve), and where it is
-    already read, so a number and the numbers it calls read it once."""
-    arrival = board.arrival
-    if not arrival.rows or is_read(arrival):
+    already read, so a number and the numbers it calls read it once. A card with an
+    Adventure or an Omen, read whole, comes out as its permanent is counted to
+    (``impact.as_permanent``)."""
+    if not board.arrival.rows or is_read(board.arrival):
         return board
+    board = as_permanent(card, board)
+    arrival = board.arrival
     cuts = card_cuts(card)
     way = split_id(str(card.get("oracle_id") or ""))[1]
     if not cuts and not way and not cast_when.shares(card, board):
@@ -517,7 +534,8 @@ def _arrival(cuts: tuple[Cut, ...], card: dict, board: Board) -> AsCast:
         off=tuple(off),
         share=paid if way == PAID else tuple(1 - share for share in paid),
         # a turn its own "cast this spell only if" lets it be cast on
-        there=cast_when.shares(card, board),
+        there=(only_on := cast_when.shares(card, board)),
+        waits=bool(only_on),
     )
 
 
@@ -613,6 +631,20 @@ def _extra(card: dict, *manas: dict | None) -> Extra | None:
 def _on_turn(rows: Iterable[float], turn: int) -> float:
     held = tuple(rows)
     return held[min(turn, len(held)) - 1]
+
+
+#: The counted rows of evidence, its total after the colon.
+_EVIDENCE = "CollectEvidence:"
+
+
+def evidence_on(turn: int) -> dict[int, float]:
+    """By each total of evidence a card was counted at, the share of own turns ``turn``
+    on which it can be paid."""
+    return {
+        int(row.removeprefix(_EVIDENCE)): _on_turn(cell["by_turn"], turn)
+        for row, cell in given().items()
+        if row.startswith(_EVIDENCE)
+    }
 
 
 def _joint(card: dict, extra: Extra, turn: int, by_lands: float) -> float:
@@ -936,6 +968,23 @@ def _paid_casts(card: dict, front: dict) -> list[Cast | None]:
     return out
 
 
+#: The keywords that copy the spell as it is cast (storm, CR 702.40a, with replicate).
+_COPIED = _COPIES | {"Storm"}
+
+
+def cast_for_its_mana_alone(card: dict) -> bool:
+    """Whether ``card`` is cast one way, once, for a mana cost that is one amount: no
+    additional cost, optional or not (kicker, gift, casualty, a sacrifice), no X, no
+    mode or overload that is a way of its own, no copy of itself, and not itself read as
+    one way of such a card."""
+    oid = str(card.get("oracle_id") or "")
+    if split_id(oid)[1] or "{X}" in str(card.get("mana_cost") or ""):
+        return False
+    front = next(iter(phase_records_for(oid)), {})
+    copied = _names(front.get("keywords") or ()) & _COPIED
+    return not (front.get("additional_cost") or copied or card_casts(card))
+
+
 def card_casts(card: dict) -> tuple[Cast, ...]:
     """Every way to cast ``card``, the cheapest first: ``()`` for a card with one way,
     with one optional payment (:func:`card_ways`), or with a way whose mana nobody
@@ -1109,7 +1158,8 @@ class Price(NamedTuple):
     cut: int = 0
     #: Whether the payment copies the spell (casualty, CR 702.153a).
     copies: bool = False
-    #: Of the casts that can pay it, the share that do (casualty's is counted).
+    #: Of the casts that can pay it, the share that do (casualty's and gift's are
+    #: counted).
     taken: float = 1.0
     #: Whether the registry reads the plain card and this way is handed out beside it
     #: (emerge, G611 (e)): ``card_ways`` never reads it and nothing is paid there.
@@ -1135,6 +1185,24 @@ _FOR_MANA = "Mana"
 _ALWAYS = frozenset({_GIFT, _A_LAND, _FOR_MANA})
 _CASUALTY = "Casualty"
 _GIVES = frozenset({"Sacrifice", "ReturnToHand"})
+
+
+def gift_kind(front: dict) -> str:
+    """phase's type of the gift a card's front record may promise (CR 702.174a), ""
+    for none."""
+    kinds = (
+        str(held[_GIFT].get("type"))
+        for held in front.get("keywords") or ()
+        if isinstance(held, dict) and held.get(_GIFT)
+    )
+    return next(kinds, "")
+
+
+def gift_price(oid: str, front: dict) -> Price | None:
+    """A promised gift, on the counted share of the card's casts. ``None``: no gift."""
+    kind = gift_kind(front)
+    taken = gift_promised(oid, kind)
+    return Price(_GIFT, gives=True, taken=taken) if kind else None
 
 
 def _asked_types(filt: dict) -> str:
@@ -1248,7 +1316,7 @@ def ask(cond: object) -> tuple[str, int] | None:
     """What another cost asks to be there, a key :func:`_holds` answers and how many:
     a kind you control, the creatures on the whole battlefield, or something an
     opponent did this turn. ``None`` where nothing answers."""
-    from mtg_utils._analysis.links.boosts import asked
+    from mtg_utils._analysis.links.holds import asked
 
     qty = getattr(getattr(cond, "lhs", None), "qty", None)
     least = fixed_count(getattr(cond, "rhs", None))
@@ -1285,7 +1353,8 @@ def scope_is_yours(qty: object) -> bool:
 
 def counted_ask(kind: str, least: int) -> bool:
     """Whether a file counts how often you have ``least`` of ``kind``."""
-    return having.chance(kind, least, LIMITED, 1, out=False, itself=False) is not None
+    gate = gates.Gate(kind, least, when=gates.AS_CAST)
+    return gates.when(gate, 0.0, LIMITED, "") is not None
 
 
 def at_its_casts(asks: tuple[str, int], card: dict, board: Board) -> float:
@@ -1308,7 +1377,10 @@ def _holds(asks: tuple[str, int] | None, card: dict, board: Board, turn: int) ->
     if key == EVERY_CREATURE or key.startswith(how_many.NEW):
         spread = count_spread(key, board, turn, card)
         return sum(share for many, share in spread if many >= least)
-    return having.chance(key, least, board, turn, out=False, itself=False) or 0.0
+    # the one reader of a condition, as the card is cast
+    gate = gates.Gate(key, least, when=gates.AS_CAST)
+    there = gates.when(gate, float(card.get("cmc") or 0), board, stays_as(card))
+    return there(turn) if there else 0.0
 
 
 def alternative_price(card: dict) -> Price | None:
@@ -1378,18 +1450,16 @@ def other_payment(card: dict) -> Price | None:
     if not root:
         other = alternative_price(card)
         return other if other and not other.beside else None
-    if root.get("type") == "Required" and _GIFT in _names(names):
+    gift = gift_price(oid, front)
+    if root.get("type") == "Required" and gift is not None:
         # a card in hand to discard is never missing: the gift is the one choice left
-        return Price(_GIFT, gives=True) if _must(data or {}) == Must() else None
+        return gift if _must(data or {}) == Must() else None
     if root.get("type") not in ("Kicker", "Optional") or not isinstance(data, dict):
         return None
     if front.get("modal") or data.get("repeatable"):
         return None
     costs = data.get("costs") or [data.get("cost")]
-    if _GIFT in _names(names):
-        price: Price | None = Price(_GIFT, gives=True)
-    else:
-        price = _price(costs[0], oid) if len(costs) == 1 else None
+    price = gift or (_price(costs[0], oid) if len(costs) == 1 else None)
     if price is None:
         return None
     cut = sum(
@@ -1401,7 +1471,7 @@ def other_payment(card: dict) -> Price | None:
         and link.condition == "AdditionalCostPaid"
     )
     copies = _CASUALTY in _names(names)
-    taken = casualty_taken(oid, price.row) if copies else 1.0
+    taken = casualty_taken(oid, price.row) if copies else price.taken
     # a permanent's copy is a token with terms of its own ("starting loyalty X", X the
     # creature's power): the copy stays the paid way's own event, learned, and that way
     # is read once
@@ -1607,6 +1677,8 @@ __all__ = [
     "cast_on",
     "count_spread",
     "extra_cost",
+    "gift_kind",
+    "gift_price",
     "given_ways",
     "is_price",
     "is_read",

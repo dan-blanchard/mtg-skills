@@ -1,0 +1,76 @@
+"""The readout says which way a counted reading errs (``links/errs.py``; the table's rows
+``R2E.*.j2``): each row on its own example, and what it leaves alone."""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils import testkit
+from mtg_utils._analysis import value_readout as vr
+from mtg_utils._analysis.links import errs, gates, holds
+from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import quick_pass as qp
+
+ROWS = {str(r["id"]): r for r in qp.table()["rows"] if "asks" in r}
+SAYS = {"high": "HIGH", "low": "LOW", "either": "STATED"}
+#: A literal name a row, so the snapshot holds each example.
+EXAMPLES = {
+    "R2E.void_cast.j2": testkit.test_card("Plasma Bolt"),
+    "R2E.void_out.j2": testkit.test_card("Interceptor Mechan"),
+    "R2E.lands.j2": testkit.test_card("Sunstar Expansionist"),
+    "R2E.pack.j2": testkit.test_card("Gnoll Hunter"),
+    "R2E.buried.j2": testkit.test_card("Council of Echoes"),
+    "R2E.speed.j2": testkit.test_card("Gastal Raider"),
+    "R2E.raid.j2": testkit.test_card("Dawnstrike Vanguard"),
+    "R2E.tapped.j2": testkit.test_card("Acrobatic Cheerleader"),
+    "R2E.small_target.j2": testkit.test_card("Consuming Ashes"),
+    "R2E.target.j2": testkit.test_card("Tribute to the World Tree"),
+    "R2E.discarded.j2": testkit.test_card("Bard's Company"),
+    "R2E.revealed.j2": testkit.test_card("Bruse Tarl, Roving Rancher"),
+    "R2E.kind.j2": testkit.test_card("Dwarfhold Champion"),
+    "R2E.kind_cast.j2": testkit.test_card("Runescale Stormbrood // Chilling Screech"),
+    "R2E.mirrored.j2": testkit.test_card("Entropic Battlecruiser"),
+    "R2E.grows.j2": testkit.test_card("The One Ring"),
+    "R2E.narrowed.j2": testkit.test_card("Anim Pakal, Thousandth Moon"),
+}
+
+
+def _words(card: dict) -> set[str]:
+    read = vr.card_readout(card, im.LIMITED)
+    assert not read.errors
+    return {w for fam in read.families for f in fam.figures for w in f.words}
+
+
+def test_every_row_has_its_example_here():
+    assert set(EXAMPLES) == set(ROWS)
+    assert all(ROWS[k]["example"] == card["name"] for k, card in EXAMPLES.items())
+
+
+# invariant: every row's example says its direction, on the base too (Ent's Fury left as
+# R2E.target.j2's example: it asks about your own pick, no longer about a target)
+@pytest.mark.parametrize("row", sorted(ROWS))
+def test_the_readout_says_the_rows_direction(row):
+    said = f"{SAYS[ROWS[row]['direction']]} ({row}): "
+    assert any(w.startswith(said) for w in _words(EXAMPLES[row]))
+
+
+def test_a_negated_condition_errs_the_other_way():
+    asked = gates.Gate(f"{holds.EVENT}buried", 7, when=gates.BOTH)
+    turned = gates.Gate(f"{holds.NOT}{holds.EVENT}buried", 7, when=gates.BOTH)
+    assert [e.way for e in errs.of_gate(asked)] == ["low"]
+    assert [e.way for e in errs.of_gate(turned)] == ["high"]
+
+
+def test_a_card_that_waits_for_nothing_says_nothing():
+    assert not [w for w in _words(testkit.test_card("Murder")) if ".j2)" in w]
+
+
+def test_the_decks_table_shows_the_direction_beside_the_figure():
+    card = testkit.test_card("Dwarfhold Champion")
+    block = vr.deck_values([card], "limited")
+    row = next(
+        line
+        for line in block["markdown"].splitlines()
+        if line.startswith("| Dwarfhold Champion")
+    )
+    assert "q LOW" in row

@@ -16,14 +16,15 @@ from mtg_utils._analysis.links.opened import as_read
 from mtg_utils.testkit import test_card
 
 
+# invariant: the search for the card's own name left this list (test_links_own_copies.py)
 @pytest.mark.parametrize(
     ("name", "low", "high"),
     [
-        ("Gathering Throng", 0.50, 0.61),  # .837 x .95 x .7 = .557
         ("Shield-Wall Sentinel", 0.47, 0.58),  # .789 x .95 x .7 = .525
         ("Fang-Druid Summoner", 0.47, 0.58),  # .789 x .95 x .7 = .525
         ("Recruiter of the Guard", 0.50, 0.61),  # .837 x .95 x .7 = .557
-        ("Transit Mage", 0.18, 0.23),  # a kind the composition holds: unmoved
+        # a kind the composition holds: .0848 of its set's spells, .837 x .95 x .74 = .589
+        ("Transit Mage", 0.53, 0.65),
     ],
 )
 def test_a_search_nobody_counts_finds_its_card_at_the_condition_value(
@@ -33,7 +34,8 @@ def test_a_search_nobody_counts_finds_its_card_at_the_condition_value(
 
 
 def test_another_copy_of_the_card_comes_with_its_own_body() -> None:
-    # {2}{W} at the shared uses of a 1-mana creature's ability, .7 for the first copy
+    # {2}{W} at the shared uses of a 1-mana creature's ability, each finding a copy as
+    # often as counted (test_links_own_copies.py)
     got = arrivals(test_card("Magitek Infantry"), LIMITED)
     assert got.yours_creature.value > 0
     assert got.yours_creature.status == "quick pass"
@@ -135,9 +137,9 @@ def test_a_sorcery_that_animates_its_find_is_typed_by_what_it_finds() -> None:
 
 
 def test_another_copy_of_the_card_from_an_ability() -> None:
-    # {4}{G}{G} and {T}: .104 uses a game x .95 x .7 = .069 copies
+    # {4}{G}{G} and {T}: .104 uses a game x .95 x the counted .98 = .097 copies
     got = arrivals(test_card("Elvish Clancaller"), LIMITED)
-    assert 0.062 <= got.yours_creature.value <= 0.076
+    assert 0.088 <= got.yours_creature.value <= 0.106
 
 
 @pytest.mark.parametrize(
@@ -147,8 +149,9 @@ def test_another_copy_of_the_card_from_an_ability() -> None:
         ("Carrot Cake", 1.5, 1.8),
         # .837 as it enters + .440 of the games a 2/1's leaving is seen in = 1.277
         ("Sanguine Evangelist", 1.15, 1.4),
-        # its dying alone: .48 of the games it is seen in (packet bodies-1)
-        ("Doomed Traveler", 0.42, 0.55),
+        # its dying alone: .482 of the games it is seen in, x 1.145 for a one-drop with a
+        # death trigger
+        ("Doomed Traveler", 0.50, 0.61),
     ],
 )
 def test_the_two_ends_of_one_trigger_both_make_a_token(
@@ -172,7 +175,11 @@ def test_five_colours_are_no_five_mana() -> None:
         # a creature of yours that leaves and comes back is no card gained
         ("Norin, Swift Survivalist", 0.0, 0.0),
         # 1.93 turns out x .055 of your discards a turn x .8 played (wave1-mends)
-        ("Moonstone, Harsh Mistress", 0.076, 0.094),
+        (
+            "Moonstone, Harsh Mistress",
+            0.0505,
+            0.0624,
+        ),  # event counted (worked: Monument to Endurance, Bruse Tarl)
         # .781 x .95 x .75 x .7 for the gift it asks = .390
         ("Cruelclaw's Heist", 0.35, 0.43),
         # its owner may cast it, not you

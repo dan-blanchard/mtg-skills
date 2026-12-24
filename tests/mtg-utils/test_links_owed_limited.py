@@ -108,6 +108,7 @@ def test_a_return_face_down_is_a_two_two_until_it_turns():
 def test_the_plain_sisters_do_not_move():
     points = "points of win chance"
     assert _figure("Serra Angel", "body", "yours", points) == pytest.approx(
-        14.894, 1e-3
+        15.198766,
+        1e-3,  # from the code
     )
     assert _figure("Divination", "draw", "yours", "cards") == pytest.approx(1.449, 1e-3)

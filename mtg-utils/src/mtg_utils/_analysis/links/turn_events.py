@@ -54,6 +54,20 @@ def _turns(event: str, *, after: bool) -> dict[str, Any]:
     return _data()["events"][event].get("after" if after else "own", {})
 
 
+def curves(event: str) -> dict[str, dict[str, list[float]]] | None:
+    """The curves of an event the file counts, on your turns (``own``) and on the
+    opponent's after them (``after``): the ``mean`` number of times it happens and the
+    ``share`` of turns with one or more; ``None`` for any other event."""
+    if event not in known():
+        return None
+    held = {half: _turns(event, after=half == "after") for half in ("own", "after")}
+    return {
+        half: {"mean": rows["mean"], "share": rows["share"][0]}
+        for half, rows in held.items()
+        if rows
+    }
+
+
 def per_turn(event: str, turn: int, *, after: bool = False) -> float:
     """The mean number of times ``event`` happens on your turn ``turn``; ``after``: on
     the opponent's turn that follows it."""
@@ -68,6 +82,19 @@ def at_least(event: str, least: int, turn: int, *, after: bool = False) -> float
         return 1.0
     shares = _turns(event, after=after).get("share")
     return _on(shares[min(least, len(shares)) - 1], turn) if shares else 0.0
+
+
+def beside_a_creature(event: str, least: int, turn: int) -> float:
+    """The share of your turns ``turn`` with a creature spell cast on which at least
+    ``least`` of ``event`` came (that spell is one of the ``spells``): what a creature
+    that asks for another sees. LOW for a card whose player waits for such a turn."""
+    shares = _data()["events"][event]["cast"]["share"]
+    return _on(shares[min(least, len(shares)) - 1], turn)
+
+
+def most(event: str) -> int:
+    """The largest number of ``event`` the file counts."""
+    return len(_turns(event, after=False).get("share", ()))
 
 
 def as_cast(event: str, least: int, turn: int) -> float | None:

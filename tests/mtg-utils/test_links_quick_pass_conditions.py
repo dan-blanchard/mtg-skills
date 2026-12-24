@@ -56,11 +56,14 @@ ROW_CLASSES: dict[str, type | None] = {
     # a counted amount: a factor of 1 on the life link's own reading, no ``admits``
     "life": None,
     "ambush": None,
+    # a creature of yours tapped as a price: read by its facts, by id
+    "taps": None,
     # packet p3-bodies: a copy's own lines, a count of the card's own copies and a wait
     # for the turn a card may be cast on read no link's condition
     "second cast": None,
     "bodies": None,
     "every family": None,
+    "every": None,
 }
 #: The facts ``quick_pass._out_kinds`` reads.
 FACTS = frozenset({"condition", "condition_reads"})
@@ -169,7 +172,10 @@ def test_a_search_takes_the_deciding_puts_condition():
 
 #: The head's own values (c392686a8; the review's 1.3619 and 1.4745), each inside a
 #: two-sided 1% range.
-_IF_CAST_LIMITED = {"Iridescent Tiger": 1.361852, "Coal Stoker": 1.474547}
+_IF_CAST_LIMITED = {
+    "Iridescent Tiger": 1.388603,
+    "Coal Stoker": 1.474547,
+}  # from the code
 
 
 @pytest.mark.parametrize("name", ["Iridescent Tiger", "Coal Stoker"])

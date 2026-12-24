@@ -51,10 +51,11 @@ def test_a_mana_value_takes_its_share_of_the_same_removal():
     kinds, _creatures = _removed("Murdock's Crusade")
     assert 0.060 < kinds.enchantment < 0.085
     assert kinds.artifact == 0
-    # one or less, noncreature: 0.242 x 0.188 = 0.045; 0.205 x 0.141 = 0.029
+    # one or less, noncreature, of its own set's (LCI): 0.242 x
+    # 0.273 = 0.066; 0.205 x 0.214 = 0.044
     kinds, creatures = _removed("Molten Collapse")
-    assert 0.038 < kinds.artifact < 0.050
-    assert 0.023 < kinds.enchantment < 0.033
+    assert 0.0557 < kinds.artifact < 0.0733
+    assert 0.0352 < kinds.enchantment < 0.0506
     assert creatures.total == 0
 
 
@@ -77,11 +78,12 @@ def test_off_limited_the_mana_value_is_unsized(name):
 
 def test_mana_for_a_kind_reads_the_kinds_share_of_what_is_played():
     # Freya Crescent: a {T} for one mana as Delighted Halfling's plain one (0.90) times
-    # Equipment's 0.0215 = 0.0193; Creeping Peeper on enchantments' own cast rate, about
+    # Equipment's share of FIN's spells, the one set that plays Freya, 0.0936 = 0.084 (it
+    # read 0.0215, the plain mean of 25 sets, most without one); Creeping Peeper on enchantments' own cast rate, about
     # 0.08 of the casts, a turn later: 0.07
     freya = mu.mana_with_a_use(test_card("Freya Crescent"), LIMITED)
     peeper = mu.mana_with_a_use(test_card("Creeping Peeper"), LIMITED)
-    assert 0.016 < freya.yours < 0.023
+    assert 0.0692 < freya.yours < 0.0994
     assert 0.05 < peeper.yours < 0.09
     for board in (BRAWL, COMMANDER):
         got = mu.mana_with_a_use(test_card("Freya Crescent"), board)

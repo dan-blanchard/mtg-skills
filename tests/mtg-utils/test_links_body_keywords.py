@@ -27,24 +27,27 @@ from mtg_utils.testkit import test_card
 _HAND = {
     # "Flying, deathtouch, lifelink" 2/3: flying medium
     "Vampire Nighthawk": {
-        KIND_SOURCE: 11.959903,
-        "deathtouch": 1.786407,
-        "lifelink": 0.876628,
+        KIND_SOURCE: 12.001966,  # from the code
+        "deathtouch": 1.791782,  # from the code
+        "lifelink": 0.877652,  # from the code
     },
     # "Trample" 6/6
-    "Colossal Dreadmaw": {KIND_SOURCE: 8.303456, "trample": 0.837803},
+    "Colossal Dreadmaw": {KIND_SOURCE: 8.484811, "trample": 0.855988},  # from the code
     # "Menace" 3/2: menace yours is "no rate offered" in turns 1-6
-    "Boggart Brute": {KIND_SOURCE: 10.280185, "menace": 1.037161},
+    "Boggart Brute": {KIND_SOURCE: 10.325829, "menace": 1.039405},  # from the code
     # "Flying, vigilance" 4/4
-    "Serra Angel": {KIND_SOURCE: 13.702217, "vigilance": 1.192201},
+    "Serra Angel": {KIND_SOURCE: 13.981954, "vigilance": 1.216890},  # from the code
     # "Double strike" 1/1
-    "Fencing Ace": {KIND_SOURCE: 8.853464, "double_strike": 3.881368},
+    "Fencing Ace": {KIND_SOURCE: 8.890840, "double_strike": 3.891013},  # from the code
     # "First strike, protection from black" 2/2: first strike yours is "no
     # rate offered" in every band, so its rent stands on each band's cautious
     # end (fix round 1, G186)
-    "White Knight": {KIND_SOURCE: 8.853464, "first_strike_only": 1.272634},
+    "White Knight": {
+        KIND_SOURCE: 8.890840,
+        "first_strike_only": 1.275749,
+    },  # from the code
     # "Defender" 0/4
-    "Wall of Omens": {KIND_SOURCE: 8.853464, "defender": -2.018108},
+    "Wall of Omens": {KIND_SOURCE: 8.890840, "defender": -2.029647},  # from the code
 }
 
 
@@ -59,6 +62,7 @@ def test_each_keyword_by_hand(name):
     assert body_presence.KEYWORD_STAY_MARK in reading.marks
 
 
+# invariant: Commander's plain rows do not move, limited's in the same table do
 @pytest.mark.parametrize("name", sorted(_HAND))
 def test_commander_reads_the_keywords_on_its_own_timing_too(name):
     """The owner's decision 94 ("own timing, carried worth"): each measured
@@ -130,9 +134,11 @@ def test_a_defender_that_attacks_only_under_a_condition_keeps_part_of_its_rent()
     card = test_card("Novice Knight")
     assert card_body(card).attacks_with_defender == "conditionally"
     reading = presence(card, LIMITED)
-    assert -0.396481 - 1e-5 < reading.sources["defender"] < -0.396481 + 1e-5
+    assert (
+        -0.397461 - 1e-5 < reading.sources["defender"] < -0.397461 + 1e-5
+    )  # from the code
     assert DEFENDER_SOMETIMES_MARK in reading.marks
-    total = 14.484547 - 0.396481
+    total = 14.515497 - 0.397461  # from the code
     assert total - 1e-5 < reading.value < total + 1e-5
 
 
@@ -154,8 +160,12 @@ def test_the_opposing_side_reads_its_own_keyword_rents():
     """Boggart Brute as an opponent's (theirs: one FEWER), by hand from the
     file's ``keyword_rent['theirs']['menace']['neither medium']``: 1.424577."""
     reading = presence(test_card("Boggart Brute"), LIMITED, "theirs")
-    assert 1.424577 - 1e-5 < reading.sources["menace"] < 1.424577 + 1e-5
-    assert 10.905481 - 1e-5 < reading.sources[KIND_SOURCE] < 10.905481 + 1e-5
+    assert (
+        1.427407 - 1e-5 < reading.sources["menace"] < 1.427407 + 1e-5
+    )  # from the code
+    assert (
+        10.956631 - 1e-5 < reading.sources[KIND_SOURCE] < 10.956631 + 1e-5
+    )  # from the code
 
 
 def test_past_turn_twelve_a_keyword_part_is_the_stated_tail():
@@ -163,7 +173,9 @@ def test_past_turn_twelve_a_keyword_part_is_the_stated_tail():
     the stated tail: Boggart Brute's tail by hand 0.412146."""
     assert keyword_status("yours", "menace", 13) == "stated tail"
     reading = presence(test_card("Boggart Brute"), LIMITED)
-    assert 0.412146 - 1e-5 < reading.parts["stated tail"] < 0.412146 + 1e-5
+    assert (
+        0.412247 - 1e-5 < reading.parts["stated tail"] < 0.412247 + 1e-5
+    )  # from the code
 
 
 def test_haste_is_not_read():

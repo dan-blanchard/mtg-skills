@@ -18,6 +18,8 @@ from functools import cache
 from importlib import resources
 from typing import TYPE_CHECKING, Any
 
+from mtg_utils._card_ir.trees import trees_for
+
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.impact import Board
 
@@ -40,15 +42,48 @@ def stands(board: Board) -> bool:
     return board.name in table()["meta"]["boards"]
 
 
-def played(where: Callable[[frozenset[str], int], bool]) -> float:
+@cache
+def by_set() -> Mapping[str, Any]:
+    """What a deck of each limited set plays by kind, and the sets each asking card is
+    played in (``impact/shapes-5/kinds_by_set.py`` writes it)."""
+    path = resources.files("mtg_utils.data").joinpath("kinds_by_set.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def in_its_sets(asker: str, share: Callable[[Mapping[str, Any]], float]) -> float:
+    """``share`` of a set's decks, over the sets that play the card (or the face)
+    ``asker`` names, each by how much of it they play; the pooled files' (the plain
+    mean of the sets) for a card the file does not hold and for ``""``."""
+    weights = by_set()["askers"].get(asker) if asker else None
+    if not weights:
+        return share(table())
+    total = sum(weights.values())
+    return sum(n * share(by_set()["sets"][at]) for at, n in weights.items()) / total
+
+
+def settled(share: Callable[[str], float], asker: str) -> float:
+    """``share("")``, the pooled share a figure was read at, or the sets' that print the
+    asking card (``share(asker)``) where the two differ by more than the file's
+    ``agree`` of the pooled one: how much of a kind a deck holds is the average deck's
+    of the sets that ask for it (the coordinator's G723 (4))."""
+    pooled, own = share(""), share(asker)
+    return pooled if abs(own - pooled) <= by_set()["agree"] * pooled else own
+
+
+def played(where: Callable[[frozenset[str], int], bool], asker: str = "") -> float:
     """The share of the nonland cards whose core types and mana value ``where``
-    takes (the file's last mana value is that or more)."""
-    return sum(
-        share
-        for kind, row in table()["types"].items()
-        for value, share in row.items()
-        if where(frozenset(kind.split()), int(value))
-    )
+    takes (the file's last mana value is that or more), in the sets that play
+    ``asker`` (:func:`in_its_sets`)."""
+
+    def share(held: Mapping[str, Any]) -> float:
+        return sum(
+            share
+            for kind, row in held["types"].items()
+            for value, share in row.items()
+            if where(frozenset(kind.split()), int(value))
+        )
+
+    return in_its_sets(asker, share)
 
 
 @cache
@@ -79,15 +114,17 @@ def mean_value(where: Callable[[frozenset[str], int], bool]) -> float:
     return sum(value * share for value, share in taken.items()) / whole if whole else 0
 
 
-def spell_share(kind: str) -> float | None:
+def spell_share(kind: str, asker: str = "") -> float | None:
     """The share of the nonland cards a spend restriction's spell name takes: the
     supertype ``Legendary``, or a subtype alone or before "Creature" ("Dragon
     Creature": the subtype's whole row); ``None`` for a name the file has no row
-    for."""
+    for. In the sets that play ``asker`` (:func:`in_its_sets`)."""
     if kind == LEGENDARY:
-        return float(table()["legendary"])
-    got = table()["subtypes"].get(kind.removesuffix(f" {CREATURE}"))
-    return None if got is None else float(got)
+        return in_its_sets(asker, lambda held: float(held["legendary"]))
+    name = kind.removesuffix(f" {CREATURE}")
+    if name not in table()["subtypes"]:
+        return None
+    return in_its_sets(asker, lambda held: float(held["subtypes"].get(name, 0)))
 
 
 __all__ = [
@@ -95,6 +132,7 @@ __all__ = [
     "LEGENDARY",
     "mean_value",
     "played",
+    "settled",
     "spell_share",
     "stands",
     "table",
@@ -109,13 +147,48 @@ def in_decks() -> Mapping[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def of_spells(word: str) -> float:
+#: How a line looks for another copy of its own card, each a row of ``named``: a trigger
+#: that takes every copy there is, one that takes one, an ability paid for.
+EVERY_COPY, ONE_COPY, PAID_COPY = "every", "trigger", "paid"
+#: The word of such a line in a singleton deck: it finds nothing, a zero answer.
+NO_SECOND_COPY = "0: a singleton deck holds one copy of the card (CR 903.5b)"
+
+
+def no_second_copy(card: dict, board: Board) -> str:
+    """:data:`NO_SECOND_COPY` on a singleton board, but for a card a deck may hold any
+    number of; ``""`` where a deck may hold another copy."""
+    alone = board.singleton and not any(t.many_copies for t in trees_for(card))
+    return NO_SECOND_COPY if alone else ""
+
+
+def own_copies(row: str, before: float, asks: int, card: dict, board: Board) -> float:
+    """The copies of ``card`` one search of your library for its own name finds, after
+    ``before`` such searches (``data/kinds_in_decks.json``, ``named``: counted look by
+    look, between two looks the line between them, the last holding from then on), never
+    more than it ``asks`` (0 for as many as there are). None where a deck holds no
+    second copy (:func:`no_second_copy`)."""
+    if no_second_copy(card, board):
+        return 0.0
+    finds = in_decks()["named"][row]["finds"]
+    low = min(int(before), len(finds) - 1)
+    high = min(low + 1, len(finds) - 1)
+    found = finds[low] + (before - int(before)) * (finds[high] - finds[low])
+    return min(found, asks) if asks else found
+
+
+def of_spells(word: str, asker: str = "") -> float:
     """The share of a deck's nonland cards that are of the subtypes ``word`` names
     (``kinds:Dwarf|Equipment``), over the sets that play them; a kind none of the
-    counted sets plays reads the middle one of those they do; 0 for land types alone."""
+    counted sets plays reads the middle one of those they do; 0 for land types alone.
+    For a card the file by set holds, of the sets that play it (:func:`in_its_sets`)."""
     names = word.partition(":")[2]
     if set(names.split("|")) <= set(in_decks()["lands"]):
         return 0.0
+    if asker in by_set()["askers"]:
+        # none there (Caves are lands, and no row counts them): the pooled reading
+        own = in_its_sets(asker, lambda held: float(held["lines"].get(names, 0)))
+        if own:
+            return own
     spells = in_decks()["spells"]
     if names in spells:
         return float(spells[names])

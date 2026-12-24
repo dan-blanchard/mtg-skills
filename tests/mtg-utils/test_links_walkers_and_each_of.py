@@ -121,11 +121,15 @@ def test_a_second_pick_of_a_kind_is_read_too():
         # two OTHER targets: a second one beside the creature itself needs three out
         ("Felidar Savior", 2.523, 1.494),
         # the creature that died is no target of its own trigger
-        ("Jet, Freedom Fighter", 0.935, 0.386),
+        ("Jet, Freedom Fighter", 0.956, 0.386),  # from the code
         # "one or more ... that many": the cards discarded, not the turns with one
         ("Scrounging Skyray", 0.546, 0.509),
         # "each of up to X target creatures": X unread, one read
-        ("Elrond, Master of Healing", 1.664, 1.263),
+        (
+            "Elrond, Master of Healing",
+            0.222,
+            0.227,
+        ),  # event counted (worked: Bark-Knuckle Boxer, Elrond)
     ],
 )
 def test_what_a_placement_reaches(name, limited, brawl):

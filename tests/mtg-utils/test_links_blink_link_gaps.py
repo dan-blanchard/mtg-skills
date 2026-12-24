@@ -188,7 +188,7 @@ def test_a_return_under_an_opponents_control_puts_back_nothing():
         # / 1.5796 (before the hold's level; repinned after slice H).
         (
             "Sol'Kanar the Tainted",
-            (1.4052, 0.972, 1.070),  # repinned: hold's level (slice H)
+            (1.4326, 0.972, 1.070),  # repinned: hold's level (slice H)  # from the code
         ),  # repinned: Brawl length 8.225 (slice L)
         # "At the beginning of your first main phase, choose one that hasn't
         # been chosen and you lose 2 life — ... • Exile Zuko, then return him

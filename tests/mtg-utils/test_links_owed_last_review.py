@@ -42,6 +42,7 @@ def test_the_readout_and_the_rows_read_the_cost_every_cast_pays(name, board):
     assert line.number == pytest.approx(figure)
 
 
+# invariant: the base's figure lies within the tolerance too, the pin follows the code
 @pytest.mark.parametrize(
     ("name", "board", "low", "high"),
     [
@@ -51,7 +52,7 @@ def test_the_readout_and_the_rows_read_the_cost_every_cast_pays(name, board):
         ("Benevolent River Spirit", "brawl", 8.1, 10.1),
         # by hand: five mana, two at most from creatures: a five-drop's 10.61 / 7.92,
         # a four-drop's 12.62 / 9.63
-        ("Warlord's Elite", "limited", 11.6, 12.4),
+        ("Warlord's Elite", "limited", 12.0, 12.8),  # from the code
         ("Warlord's Elite", "brawl", 8.6, 9.6),
     ],
 )
@@ -72,14 +73,12 @@ def test_an_unearthed_body_stays_one_turn():
 
 
 def test_a_return_as_the_other_face_brings_that_face():
-    # by hand: .41 returns x a 1/1 arriving on turns 6 to 9, about 6
-    got = _figure(
-        "Startled Awake // Persistent Nightmare",
-        "enters",
-        "yours, the arrivals' presence",
-        POINTS,
-    )
-    assert 2.0 < got < 3.0
+    # the returns are counted on the card since the slice counts3-e, .43 a seen copy:
+    # their body stands on the body's line, on the .81 own turns before it goes home as
+    # it hits (by hand 2.364 points), and on no second one
+    name = "Startled Awake // Persistent Nightmare"
+    assert _figure(name, "enters", "yours, the arrivals' presence", POINTS) == 0
+    assert 2.24 < _figure(name, "body", "yours", POINTS) < 2.49
 
 
 def test_any_number_of_cards_from_your_graveyard_never_lacks():

@@ -124,8 +124,9 @@ def test_the_first_life_gain_of_your_turns():
     [
         # {1} off every spell of your turns, 1.9 turns x .91, a quarter of them two
         ("Temur Battlecrier", 1.35, 1.65),
-        # a 1/3: {1} off Auras and Equipment
-        ("Golden-Tail Trainer", 0.5, 0.75),
+        # a 1/3: {1} off Auras and Equipment, which nobody counts: 1.475 later turns at
+        # the ladder's "seldom" (.1) = .148 (ruling G731)
+        ("Golden-Tail Trainer", 0.115, 0.14),
         # speed 1 to 4 off noncreature spells, 1.1 turns x (.57 x .35 + .43 x .6)
         ("Samut, the Driving Force", 0.39, 0.5),
         # a blue mana off the turn's first instant or sorcery

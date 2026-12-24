@@ -67,7 +67,8 @@ def test_a_colour_anthem_reads_the_colours_share_and_its_own_mix(board, hand):
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 0.032295), (BRAWL, 0.024949), (COMMANDER, 0.028899)]
+    ("board", "hand"),
+    [(LIMITED, 0.032569), (BRAWL, 0.024949), (COMMANDER, 0.028899)],  # from the code
 )
 def test_a_keyword_grant_to_a_narrowed_group_leaves_out_its_own_creature(board, hand):
     """Kwende, Pride of Femeref (a 2/2 with double strike; "Creatures you control with
@@ -134,7 +135,8 @@ def test_henrika_keeps_the_no_cell_word(board):
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 0.743855), (COMMANDER, 0.537527)]
+    ("board", "hand"),
+    [(LIMITED, 0.758321), (COMMANDER, 0.537527)],  # from the code
 )
 def test_a_union_of_types_reads_the_union_cell(board, hand):
     """Lovisa Coldeyes (a Human; "Each creature that's a Barbarian, a Warrior, or a
@@ -148,7 +150,9 @@ def test_a_union_of_types_reads_the_union_cell(board, hand):
     assert bi.UNREAD_HASTE in part.marks
 
 
-@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 2.186968), (BRAWL, 1.550648)])
+@pytest.mark.parametrize(
+    ("board", "hand"), [(LIMITED, 2.227439), (BRAWL, 1.550648)]
+)  # from the code
 def test_a_complement_reads_the_share_outside_the_type(board, hand):
     """Mikaeus, the Unhallowed ("Other non-Human creatures you control get +1/+1 and
     have undying."): the non-Human share (0.7515 at own turn 5: a changeling is a

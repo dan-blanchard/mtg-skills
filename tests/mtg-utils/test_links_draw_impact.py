@@ -18,6 +18,8 @@ from importlib.resources import files
 import pytest
 
 from mtg_utils._analysis.links import draw_impact
+from mtg_utils._analysis.links.boost_impact import event_rates
+from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
 from mtg_utils._analysis.links.draw_impact import (
     Cards,
     DrawDeck,
@@ -100,10 +102,11 @@ def test_the_data_file_is_the_scripts_byte_for_byte():
     """``data/general_inputs.json`` is the output of
     ``impact/general_inputs.py`` (slice C, over E37's re-derived
     ``impact/e37/draws.json``; slice 2b stated the condition's unit gap in
-    its ``reads_rule``), copied unchanged: its digest is pinned."""
+    its ``reads_rule``), copied unchanged but for ``their_choice`` and
+    ``card_to_discard`` (``impact/counts3-b/make_*.py``): its digest is pinned."""
     raw = files("mtg_utils").joinpath("data/general_inputs.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "52df275a84af67f823578f9ba55513add5a0177ca68f5f7019b0f3a9c6d37548"
+        "4f492746e9623a9e6eb8fa41651330d08f35523d2d8514225f91cae2dfe2b766"
     )
 
 
@@ -345,26 +348,28 @@ def test_cycling_is_the_alternative_to_casting():
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
-def test_a_cast_trigger_reads_its_groups_two_rates(board):
-    """Archmage of Runes ("Whenever you cast an instant or sorcery spell"):
-    the broad group's measured uses each turn out (0.812), its arrival-round
-    rate (0.2558) on the turn a copy arrives; Sunstar Lightsmith (your second
-    spell each turn) the narrow group's (0.3093, 0.192); each use a card at
-    the one delivered share 0.95 (the cast-trigger rates kept: the owner's
-    ruling of 2026-12-02)."""
-    for name, group, mv in (
-        ("Archmage of Runes", "broad", 5),
-        ("Sunstar Lightsmith", "narrow", 4),
+def test_a_cast_trigger_reads_the_average_decks_count(board):
+    """Archmage of Runes ("Whenever you cast an instant or sorcery spell"): the average
+    deck's instants and sorceries, on your turns after the one it arrives on and on every
+    opponent's turn, a card each at the one delivered share; Sunstar Lightsmith (your
+    second spell each turn) the counted turns with a second one. The two rates measured
+    2026-12-02 were those of the decks that HOLD the card (.81 and .31 a turn out): what
+    a deck of instants adds is the card's fit, never its own value (ruling G731)."""
+    casts = own_cast_rates_input()["yours"]
+    spells = [casts[side]["instant_sorcery"]["mean"] for side in ("own", "other")]
+    second = event_rates()["events"]["second_spell"]
+    twice = [second[side]["mean"] for side in ("own", "after")]
+    for name, (own, after), mv in (
+        ("Archmage of Runes", spells, 5),
+        ("Sunstar Lightsmith", twice, 4),
     ):
-        rates = _fig("cast_trigger", group)
-        later = rates["per_turn_out"]["value"]
-        first = rates["arrival_round"]["value"]
         uses = sum(
-            weight * (first if turn == cast else later)
-            for cast, weights in arrival_profiles(mv, board, "creature")
+            weight * (own[at] * (turn > came) + after[at])
+            for came, weights in arrival_profiles(mv, board, "creature")
             for turn, weight in weights
+            for at in (min(turn, len(own)) - 1,)
         )
-        assert _gained(name, board) == pytest.approx(DELIVERED * uses, rel=WITHIN)
+        assert _gained(name, board) == pytest.approx(DELIVERED * uses, rel=0.02)
 
 
 #: E37's measured card-sets by group, ``group:index`` -> name
@@ -663,21 +668,22 @@ def test_an_otherwise_put_on_top_is_a_tutor_to_the_top(board):
     """Loyal Inventor: "you may search your library for an artifact card,
     reveal it, then shuffle. Put that card into your hand if you control an
     Assassin. Otherwise, put that card on top of your library": the card to
-    the hand at the delivered share times the condition value; the
+    the hand at the delivered share times the counted condition; the
     "otherwise" arm a tutor to the top, one filtered card (the owner's ruling
     R14), optional and so unconditional (the owner's ruling of 2026-12-02),
-    weighed by the rest of the condition: 0.95 x 0.70 + (1 - 0.70) x 0.25 x
-    0.95 = 0.7363 a cast, x 0.8372 = 0.6164 on limited.
+    weighed by the rest of the condition: an Assassin of the average deck's on
+    .03 of the turns, 0.95 x (0.03 + 0.97 x 0.25) = 0.259 a cast, x 0.8372 = 0.217.
 
     The search needs its card (row SL.1: an artifact, 0.0598 of the average
     deck): that figure times the chance the library holds one, limited (27
-    cards) 0.616 x 0.811 = 0.500, Brawl (87) and Commander (86) 0.995 of it."""
+    cards) 0.217 x 0.811 = 0.176, Brawl (87) and Commander (86) 0.995 of it."""
     card = test_card("Loyal Inventor")
     top = [link for link in counted_links(card) if link.to_top]
     assert [link.branch[0].arm for link in top] == ["rest"]
-    hand = (COND + (1 - COND) * QUARTER) * DELIVERED * _cast(3, board, "creature")
+    held = {"limited": 0.0301, "brawl": 0.0201, "commander": 0.02}[board.name]
+    hand = (held + (1 - held) * QUARTER) * DELIVERED * _cast(3, board, "creature")
     found = {"limited": 0.8107, "brawl": 0.9953, "commander": 0.995}[board.name]
-    read = {"limited": 0.5007, "brawl": 0.4791, "commander": 0.5019}[board.name]
+    read = {"limited": 0.1758, "brawl": 0.1639, "commander": 0.1716}[board.name]
     assert cards_gained(card, board) == pytest.approx(read, rel=WITHIN)
     assert read == pytest.approx(found * hand, abs=0.01)
 
@@ -802,16 +808,13 @@ def test_a_saga_chapter_goes_off_on_its_chapters_turn():
         ("Jayemdae Tome", "delivered_share", "stated"),
         ("Thraben Inspector", "token_cracked", "measured"),
         ("Bloodtithe Harvester", "token_cracked", "carried"),
-        ("Archmage of Runes", "cast_trigger/broad", "measured"),
-        ("Whirlwind of Thought", "cast_trigger/broad", "carried"),
         ("Valiant Rescuer", "cycled/nonland", "measured"),
         ("Krosan Tusker", "cycled/nonland", "carried"),
     ],
 )
 def test_an_input_is_carried_outside_its_measured_population(name, read, status):
     """``input_status`` with the link: the delivered share stated for every
-    link; a token's share cracked measured on a Clue, carried to a Blood; a
-    cast trigger outside E37's card-sets carried; the cycled share measured
+    link; a token's share cracked measured on a Clue, carried to a Blood; the cycled share measured
     at {2}, carried at {2}{G}."""
     card = test_card(name)
     reads = set()

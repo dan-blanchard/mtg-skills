@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links.boosts import _SECOND, _source_stat
 from mtg_utils._analysis.links.card_kinds import subtype_counted
 from mtg_utils._analysis.links.having import land_kind
@@ -39,9 +40,12 @@ NOTHING_TO_GIVE = "an opponent with nothing to give up: how often is uncounted"
 UNLESS = "a discard unless a condition: unread"
 #: "Each of that player's opponents", on a trigger any player's cast sets off.
 WHO_CASTS = "which player casts first is unread"
-#: A back face reached by a turning nobody counted: a planeswalker (the draw family's
+#: A back face reached by a turning nobody counted (the draw family's
 #: ``draw_impact.NO_TURNING``, G527 (3)): :func:`_uncounted_back`.
-NO_TURNING = "a back that is no creature: no turning of it is counted"
+NO_TURNING = "a back whose turning is not counted"
+#: A back that is no creature, returned by a Saga's last chapter: the turning is of a
+#: counted kind (``back_face.CHAPTER``), read for a creature behind alone.
+SAGA_BEHIND = "a back that is no creature behind a Saga: its turns are unread"
 #: "If you put a Town card into your hand this way", "a Cave onto the battlefield": a
 #: kind no deck's share is held of.
 KIND_THIS_WAY = "how often the card moved is of that kind is uncounted"
@@ -249,17 +253,34 @@ def _shape(unit: AbilityUnit) -> Opened | None:
 
 def _uncounted_back(card: dict) -> str:
     """The back face, by a turning nobody counted, that would read as if the
-    card always stood turned over, else ``""`` (a modal card's back is cast): a
-    planeswalker, whatever turns it. A creature behind is read by ``back_face.way``,
-    a Siege's back that is none by ``back_face.siege_back``."""
+    card always stood turned over, else ``""`` (a modal card's back is cast). A
+    planeswalker whose front's wait is not read (``back_face.walker``); and the back of
+    a transforming card with no planeswalker in front that no counted kind of turning
+    reads (``back_face.way``, ``siege_back``, ``crafted_thing``, ``died_back``,
+    ``walker``) and that has no counted cell of its own (``back_face.counted``)."""
+    from mtg_utils._analysis.links import back_face
+
     faces = card.get("card_faces") or ()
     if len(faces) < 2 or card.get("layout") == "modal_dfc":
         return ""
     front, back = (str(face.get("type_line") or "") for face in faces[:2])
-    walks = "Planeswalker" in back and "Planeswalker" not in front
-    if walks:
-        return str(faces[1].get("name") or "")
-    return ""
+    if "Planeswalker" in front:
+        return ""
+    reads = [back_face.walker]
+    if "Planeswalker" not in back:
+        if card.get("layout") != "transform":
+            return ""
+        reads += [
+            back_face.counted,
+            back_face.way,
+            back_face.siege_back,
+            back_face.crafted_thing,
+            back_face.died_back,
+        ]
+    card = whole(card)
+    if any(read(card) is not None for read in reads):
+        return ""
+    return str(faces[1].get("name") or "")
 
 
 def prepares(unit: AbilityUnit) -> object | None:
@@ -337,6 +358,8 @@ def _as_printed(card: dict) -> dict[tuple[str, str, int], Opened]:
     out: dict[tuple[str, str, int], Opened] = {}
     rowed, behind = _by_row(card), _uncounted_back(card)
     rare = rare_prepare(card)
+    front = (card.get("card_faces") or ({},))[0]
+    saga = "Saga" in str(front.get("type_line") or "")
     for tree in trees_for(card):
         for unit in tree.units:
             place = (tree.name, unit.origin, unit.index)
@@ -346,7 +369,7 @@ def _as_printed(card: dict) -> dict[tuple[str, str, int], Opened]:
             if holds is not None and holds != _holds(unit):
                 got = None  # another line stands at the place: no number is taken out
             if got is None and behind and tree.name == behind:
-                got = Opened(NO_TURNING)
+                got = Opened(SAGA_BEHIND if saga else NO_TURNING)
             if got is None and rare and tree.name == rare:
                 got = Opened(RARE_NTH)
             if got is not None:

@@ -42,8 +42,9 @@ def _figure(card: dict, family: str, part: str) -> float:
         ("Chrome Mox", "draw", GIVEN_UP, 0.63, 0.77),
         # a colourless card of seven or more is one in fifteen hundred of a deck's cards
         ("Ugin's Labyrinth", "draw", GIVEN_UP, 0.001, 0.004),
-        # .74 casts x the one condition value
-        ("Ego Drain", "draw", GIVEN_UP, 0.47, 0.57),
+        # .74 casts x .89: no Faerie of yours on the turn it is cast (the sets with
+        # Faeries, `kinds_held`: one is there in .08 of turn 4, .15 of turn 8)
+        ("Ego Drain", "draw", GIVEN_UP, 0.6, 0.72),
         # .8 cast, a hand of three to four others that holds a spell of three mana or
         # less (.4 of a deck): .8
         ("Kellan Joins Up", "effect_events", FREE_CAST, 0.58, 0.71),

@@ -24,9 +24,10 @@ def _link(name: str, route: str):
 
 def test_the_file_is_the_scripts() -> None:
     """``impact/cards-later/kinds_in_decks.py``'s output with the lands recounted and
-    the powers added by ``fix/powers_lands.py``, to the byte."""
+    the powers added by ``fix/powers_lands.py`` and the copies of a card's own name by
+    ``impact/counts3-d/add_named.py``, to the byte."""
     raw = files("mtg_utils.data").joinpath("kinds_in_decks.json").read_bytes()
-    digest = "5053c4ff8bec011f5a39a1f4c980705e0a816271901aac9737f074b7633142b7"
+    digest = "5ca6262d8847c6b2ae6794a9d8b16f5e251786373bd88a43525cb7d29df56b82"
     assert hashlib.sha256(raw).hexdigest() == digest
 
 
@@ -35,11 +36,15 @@ def test_the_file_is_the_scripts() -> None:
     [
         # an artifact is 0.060 of a deck: 1 - 0.94 ** 4 = 0.219; a two-drop; a quarter
         # for the others of the kind that are there: (4 x 0.060 - 0.219) / 4
-        ("Ingenious Smith", (("types:Artifact",),), 0.219, (0.872, 0.753), 0.005),
+        # how much of the kind the card's own set plays (nonland share x .575 nonland
+        # cards): AFR .0853, 1 - .951 ** 4
+        ("Ingenious Smith", (("types:Artifact",),), 0.182, (0.872, 0.753), 0.004),
         # an enchantment 0.042: 1 - 0.958 ** 6 = 0.227
-        ("Case File Auditor", (("types:Enchantment",),), 0.227, (0.838, 0.654), 0.006),
+        # MKM .0955: 1 - .945 ** 6; the rest of the mean .33 passed over, a quarter
+        ("Case File Auditor", (("types:Enchantment",),), 0.287, (0.838, 0.654), 0.011),
         # Dwarves and Equipment, 0.09 of the spells of the sets that play them
-        ("Dáin's Company", (("kinds:Dwarf|Equipment",),), 0.193, (0.872, 0.753), 0.004),
+        # HOB .1978: 1 - .886 ** 4
+        ("Dáin's Company", (("kinds:Dwarf|Equipment",),), 0.383, (0.872, 0.753), 0.018),
     ],
 )
 def test_a_typed_look_finds_its_kind_as_often_as_it_is_there(
@@ -173,7 +178,8 @@ def test_a_basic_land_type_counts_every_land_that_has_it() -> None:
 def test_any_number_of_a_kind_passes_over_none_it_could_have_taken() -> None:
     """Marina Vendrell reveals seven and keeps the enchantments (the ruling G596 (1))."""
     got = di.link_cards(_link("Marina Vendrell", "to_hand"))
-    assert got.gained == pytest.approx(7 * 0.042, rel=0.05)
+    # .277 of the nonland cards its set (DSK) plays, .575 of a deck
+    assert got.gained == pytest.approx(7 * 0.277 * 0.575, rel=0.02)
     # every card of the kind is kept: none it could have taken is passed over
     assert got.filtered == pytest.approx(0)
 

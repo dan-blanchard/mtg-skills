@@ -16,8 +16,13 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import card_read, of_part
-from mtg_utils._analysis.links import boosts, gates, how_many, legacy, terms
-from mtg_utils._analysis.links.choices import Option, counters_or_body, option_of
+from mtg_utils._analysis.links import boosts, gates, holds, how_many, legacy, terms
+from mtg_utils._analysis.links.choices import (
+    Option,
+    counters_or_body,
+    is_given_up,
+    option_of,
+)
 from mtg_utils._analysis.links.countering import EFFECT_READS as COUNTER_EFFECTS
 from mtg_utils._analysis.links.deaths import (
     EFFECT_ROUTES,
@@ -42,6 +47,7 @@ from mtg_utils._analysis.links.deaths import (
     x_needed_of,
 )
 from mtg_utils._analysis.links.draws import both_ends
+from mtg_utils._analysis.links.how_often import Event
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.supplies import add_spends, fewer_uses
 from mtg_utils._analysis.links.token_counts import (
@@ -144,7 +150,7 @@ class BodyLink:
     landfall: bool = False
     #: ``deaths.DeathLink.rate_event``: a trigger on a creature of yours
     #: dying or leaving, at the measured rate.
-    rate_event: str = ""
+    rate_event: str | Event = ""
     #: Whether a use waits out summoning sickness (``deaths.summoning_sick``),
     #: and the event of the card's own combat its trigger waits for
     #: (``deaths.event_facts``): read together by ``impact.sick_wait``.
@@ -255,6 +261,11 @@ class BodyLink:
     opponent_decides: bool = False
     sacrifices: int = 0
     branch: tuple[Branch, ...] = ()
+    #: The counted share of what gates it (``gates.settled``: set by the number), read
+    #: in place of the one condition value; ``None`` where no file answers.
+    held_share: float | None = None
+    #: The unit its token is made in, as "face|index".
+    made_in: str = field(default="", compare=False)
     #: How many uses its counters pay for: those an activated ability's cost
     #: removes (``deaths.counter_uses``, through ``deaths.unit_use_facts``:
     #: the counters the card enters with, or the card's own refill,
@@ -295,7 +306,7 @@ class BodyLink:
     #: (``boosts.later_event_row``: "whenever you draw
     #: your second card each turn"), ``""`` for any other: such an event is as much a
     #: condition as an "if" is, and ``conditional`` does not say it. An enchantment or
-    #: an artifact of yours entering has its row too (``boosts.entered_row``).
+    #: any other counted event is ``rate_event``'s (``how_often.Event``).
     later_event: str = ""
     #: Whether the maker's line carries a condition that is neither a timing word
     #: (:data:`TIMING_WORDS`: it says when the trigger can go off, not whether) nor a
@@ -629,7 +640,7 @@ def links_of(
                 if delivery.startswith("triggered"):
                     later = boosts.later_event_row(tree, unit)
                     gains = "" if later else boosts.gained_row(unit)
-                    later = later or boosts.entered_row(unit) or gains
+                    later = later or gains
             facts = _record_facts(tree, unit, node)
             facts["branch"] = _asked_arms(unit, node, facts["branch"])
             # an activation cost's creatures beside those the record says it
@@ -669,6 +680,7 @@ def links_of(
             if gains and trigger_constraint_tag(unit.node) == "OnlyDuringYourTurn":
                 on_turns = "own"
             link = BodyLink(
+                made_in=f"{tree.name}|{index}",
                 card=tree.name,
                 count=(
                     amount_factor(node, "count")
@@ -692,7 +704,7 @@ def links_of(
                 step=str(event.get("step", "")),
                 turns=str(event.get("turns", "")),
                 landfall=bool(event.get("landfall", False)),
-                rate_event=str(event.get("rate_event", "")),
+                rate_event=cast("Any", event.get("rate_event", "")),
                 sick=bool(event.get("sick", False)),
                 skip_wait=str(event.get("skip_wait", "")),
                 combat=str(event.get("combat", "")),
@@ -742,6 +754,12 @@ def links_of(
 _FOLLOWED = ("condition", "optional", "player_scope", "repeat_for")
 
 
+def _chosen(link: BodyLink) -> bool:
+    """Whether a use makes the token only where it is chosen: what a token made can be
+    given up for (``choices.is_given_up``) is no choice of whether it is made."""
+    return link.option is not None and not is_given_up(link.option)
+
+
 def _made_together(
     tree: ConceptTree, found: list[tuple[int, TypedMirrorNode, BodyLink]]
 ) -> Iterator[tuple[int, TypedMirrorNode, BodyLink]]:
@@ -762,11 +780,11 @@ def _made_together(
     plain = [
         use(index, node, link)
         for index, node, link in found
-        if not (link.branch or link.option)
+        if not (link.branch or _chosen(link))
     ]
     for index, node, link in found:
         at = use(index, node, link)
-        if link.branch or link.option or plain.count(at) < 2:
+        if link.branch or _chosen(link) or plain.count(at) < 2:
             yield index, node, link
         else:
             yield index, node, replace(link, together=f"{index}|{plain.index(at)}")
@@ -845,17 +863,16 @@ def _names(players: object) -> bool:
 
 
 def _gate_asks(unit: AbilityUnit, node: object) -> tuple[str, int, bool] | None:
-    """What the condition of ``node`` asks (:attr:`BodyLink.asks`): that something
-    happened this turn a file counts (a permanent of yours left, creatures of yours
-    died, a second spell, an attack, cards drawn, an opponent's life lost), or what
-    ``boosts.asked`` reads (what you have, a kind that entered, life gained)."""
+    """What the condition of ``node`` asks (:attr:`BodyLink.asks`), by the one reader
+    (``holds.turn_asks``); what it names nothing for, of the counts a file holds by turn
+    (:func:`_event_asked`: cards discarded, cards in your hand)."""
     for cond in (*boosts._conditions(unit, node), *_limits(unit)):  # noqa: SLF001
         if cond is None or cond is MISSING:
             continue
         if terms.condition_leaf(cond) in boosts.PAID_THEN:
             # "you may pay {1}. If you do": what the line before it waits for
             continue
-        return _event_asked(cond) or boosts.asked(cond)
+        return holds.turn_asks(cond) or _event_asked(cond)
     return None
 
 
@@ -1054,6 +1071,9 @@ class MadeBodyLink:
     #: token count's links carry them (:func:`_record_facts`): read by
     #: ``life_impact.chance``.
     conditional: bool = False
+    #: It happens only where another player pays an earlier instruction's "unless":
+    #: what their choice leaves (``terms.paid_to_escape``).
+    in_place: bool = False
     cast_elsewhere: bool = False
     opponent_decides: bool = False
     branch: tuple[Branch, ...] = ()
@@ -1215,6 +1235,8 @@ def made_body_links(
                 )
             use = _use(tree, index, unit, facts, back_face=back_face)
             found = _died_first(unit, node, use)
+            # "unless they pay. If they do": one choice of theirs, no condition
+            in_place = terms.paid_to_escape(terms.site(tree, node))
             out.append(
                 MadeBodyLink(
                     card=tree.name,
@@ -1246,7 +1268,8 @@ def made_body_links(
                         - {"Battlefield"}
                         for c in chosen
                     ),
-                    conditional=bool(facts["conditional"]) and not found,
+                    conditional=bool(facts["conditional"]) and not (found or in_place),
+                    in_place=in_place,
                     waits_for=found,
                     cast_elsewhere=bool(facts["cast_elsewhere"]),
                     opponent_decides=bool(facts["opponent_decides"]),
@@ -1763,11 +1786,12 @@ def _animates_itself(
 ) -> list[tuple[TypedMirrorNode, object]]:
     """The statics by which a land's or an artifact's own activated ability makes that
     permanent a creature until end of turn ("{3}{R}: Until end of turn, this land
-    becomes a 3/2"), each with its effect. A creature already has its own body, and a
-    Vehicle its crew's (``animated.WOKEN``)."""
+    becomes a 3/2"), or a planeswalker's own ("[+1]: Until end of turn, Gideon becomes a
+    5/5"), each with its effect. A creature already has its own body, and a Vehicle its
+    crew's (``animated.WOKEN``)."""
     if "Creature" in tree.card_types or "Vehicle" in tree.card_subtypes:
         return []
-    if not {"Land", "Artifact"} & set(tree.card_types):
+    if not {"Land", "Artifact", "Planeswalker"} & set(tree.card_types):
         return []
     if unit.origin != "ability":
         return []
@@ -1860,6 +1884,8 @@ def _counted_bodies(
         counts, times = _counters_by(node) if counted else ("", 1)
         use = _use(tree, index, unit, facts, back_face=back_face)
         found = _died_first(unit, node, use)
+        # "unless they pay. If they do": one choice of theirs, no condition
+        in_place = terms.paid_to_escape(terms.site(tree, node))
         named = getattr(node, "count", None) if token else getattr(repeat, "qty", None)
         whose = (_token_whose if token else _keyword_whose)(tree, unit, node)
         base = None if None in size else sum(cast("tuple[int, ...]", size))
@@ -1892,7 +1918,8 @@ def _counted_bodies(
                 turned=tag == "Incubate" and _turns_it(tree, unit, node),
                 own_power=not token and _own_power(node),
                 fly=next((f for f in FLIES if f in words), NEITHER),
-                conditional=bool(facts["conditional"]) and not found,
+                conditional=bool(facts["conditional"]) and not (found or in_place),
+                in_place=in_place,
                 waits_for=found,
                 cast_elsewhere=bool(facts["cast_elsewhere"]),
                 opponent_decides=bool(facts["opponent_decides"]),

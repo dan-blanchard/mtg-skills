@@ -65,7 +65,9 @@ def _links(name: str) -> tuple[BoostLink, ...]:
         ("Graviton, Fundamental Force", BOOSTS, "yours", 0.06, 0.08),
         # 1.84 Slivers x 2.6 rounds (2.1 out and the turn they come: made at an upkeep,
         # they attack at once) x double strike's 1.75 on a small body x .95 = 8.0
-        ("Thrumming Hivepool", BOOSTS, "yours", 7.2, 8.8),
+        # 1.8 Slivers x 2.8 turns x the Hivepool's own .75 there x 1.5 (shapes-4: 8.0
+        # read it as out for as long as they are)
+        ("Thrumming Hivepool", BOOSTS, "yours", 4.7, 6.1),
     ],
 )
 def test_the_figures(name, family, part, low, high):

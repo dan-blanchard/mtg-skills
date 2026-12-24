@@ -203,9 +203,9 @@ def test_a_life_link_of_its_own_reads_no_life_kept():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Mother of Runes", pi.QUALITY),
         ("Adanto Vanguard", si.GIVES_UP),
-        ("Nissa, Who Shakes the World", si.LOYALTY),
+        # its own body for a turn is saved in that body's turns (p4-worth-1)
+        ("Gideon, Ally of Zendikar", si.ITS_OWN_BODY),
         ("Basri, Tomorrow's Champion", si.WHEN),
         ("Blizzard Brawl", si.NOT_INSTANT),
         ("Flare of Fortitude", si.WITH_LEAVE),
@@ -292,6 +292,8 @@ def test_nothing_reads_the_number():
         and "save_impact" in path.read_text(encoding="utf-8")
     )
     assert readers == [
+        # its word of a save the body it saves already counts
+        "_analysis/links/ability_classes.py",
         "_analysis/links/families.py",
         "_analysis/links/protection_impact.py",
     ]

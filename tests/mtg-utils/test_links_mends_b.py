@@ -16,10 +16,11 @@ from mtg_utils._analysis.links import (
     boost_impact,
     cast_when,
     gates,
+    holds,
     how_many,
     learned,
 )
-from mtg_utils._analysis.links.boosts import OWN_LEVEL, card_boost_links
+from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.creature_body import CreatureBody
 from mtg_utils._analysis.links.enters import card_enter_links
 from mtg_utils._analysis.links.impact import LIMITED
@@ -63,22 +64,26 @@ def test_a_spell_aimed_at_a_creature_is_counted_by_turn():
 @pytest.mark.parametrize(
     ("name", "family", "part", "low", "high"),
     [
-        # a round out's spells aimed at it (.058 a round over a one-drop's 3.40 turns)
-        ("Akroan Crusader", "tokens", "yours", 0.17, 0.22),
-        # 1.93 turns of a four-drop x .076 x .95
-        ("Gnarlback Rhino", "card draw", "yours", 0.12, 0.155),
-        # 2.77 turns x .064 x .95 counters
-        ("Hero of Iroas", "boosts", "counters placed", 0.15, 0.19),
+        # a round out's spells aimed at it, your turn's from the one after it arrives:
+        # .815 instants and sorceries over a one-drop's turns x .208
+        ("Akroan Crusader", "tokens", "yours", 0.15, 0.185),
+        # .513 over a four-drop's x .208 x .95
+        ("Gnarlback Rhino", "card draw", "yours", 0.09, 0.112),
+        # .714 x .208 x .95 counters
+        ("Hero of Iroas", "boosts", "counters placed", 0.127, 0.155),
         # ... on each of its 2.1 creatures and itself
         ("Phalanx Leader", "boosts", "counters placed", 0.40, 0.55),
-        # a spell at ANY creature: 2.77 rounds out x .228 a round x .95 = .60
-        ("Melancholic Poet", "life", "theirs", 0.54, 0.66),
+        # a spell at ANY creature: .714 x .717 x .95
+        ("Melancholic Poet", "life", "theirs", 0.44, 0.53),
         # .1 of what a use of 2 damage at will takes (.536 a cast), and its 2 life
-        ("Labyrinth Champion", "removal", "theirs", 0.085, 0.11),
+        ("Labyrinth Champion", "removal", "theirs", 0.066, 0.082),
         # valiant: a spell or ability of yours, the spells counted
         ("Nettle Guard", "boosts", "yours", 0.10, 0.135),
-        # an opponent's spell aimed at it is another event, unmoved
-        ("Cactarantula", "card draw", "yours", 0.50, 0.62),
+        # an opponent's spell aimed at it is another event, .1 of its 1.283 rounds x .95
+        ("Cactarantula", "card draw", "yours", 0.11, 0.135),
+        # "a spell you control", its controller in the tree: .714 x .208 x .95 connives,
+        # a card seen for a card let go at .25
+        ("Illuminator Virtuoso", "card draw", "yours", 0.032, 0.039),
         # Pacifism's lock on a creature another player controls (.83 casts held)
         ("Dog Umbra", "locks", "theirs: kept from attacking", 0.80, 0.86),
         ("Dog Umbra", "locks", "theirs: the body locked", 5.8, 7.0),
@@ -103,7 +108,7 @@ def test_a_figure_is_the_hand_figure(name, family, part, low, high):
 #: a two-drop's turns out by own turn (.28 on turn 2, .36 on turn 5, .25 on turn 8) x the
 #: counted story: 1.59 rounds of the 2.77; the story was read as standing NOW (.69)
 def test_an_enduring_story_stays_once_three_have_stood():
-    curve = [boost_impact._with_a_story(turn) for turn in (2, 4, 6, 9, 20)]
+    curve = [gates.with_a_story(turn) for turn in (2, 4, 6, 9, 20)]
     assert curve == sorted(curve)
     assert curve[2] == pytest.approx(0.706, abs=0.01)
     assert 2.3 < _figure("Óin the Brave", "boosts", "yours") < 2.85
@@ -114,7 +119,7 @@ def test_an_enduring_story_stays_once_three_have_stood():
 def test_a_class_level_on_your_own_turn_is_counted_not_guessed():
     card = test_card("Blacksmith's Talent")
     (level,) = (one for one in card_boost_links(card) if one.keywords)
-    assert level.asks == (OWN_LEVEL, 3, False)
+    assert level.asks == (holds.OWN_LEVEL, 3, False)
     held = boost_impact.holding(level, card, LIMITED)
     assert held is not None
     assert held(3) < 0.02

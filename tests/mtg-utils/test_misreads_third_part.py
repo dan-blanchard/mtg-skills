@@ -20,7 +20,6 @@ from mtg_utils._card_ir.crosswalk.reads import _own_search_made, iter_typed_node
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card, test_signals
 
-RAL = "Ral, Monsoon Mage // Ral, Leyline Prodigy"
 GLYPHBRIDGE = "Unstable Glyphbridge // Sandswirl Wanderglyph"
 
 
@@ -41,7 +40,6 @@ def _words(name: str) -> set[str]:
         ("Nahiri's Wrath", "leave"),
         (GLYPHBRIDGE, "leave"),
         ("Standstill", "draw"),
-        (RAL, "leave"),
         ("Enduring Tenacity", "enters"),
     ],
 )
@@ -49,16 +47,17 @@ def test_an_opened_line_gives_no_number(name: str, family: str) -> None:
     assert not _figures(name, family)
 
 
-@pytest.mark.parametrize("name", ["Nahiri's Wrath", GLYPHBRIDGE, RAL])
+@pytest.mark.parametrize("name", ["Nahiri's Wrath", GLYPHBRIDGE])
 @pytest.mark.parametrize("board", [LIMITED, BRAWL])
 def test_nor_to_the_tuner(name: str, board) -> None:
     assert impact(test_card(name), board, "theirs")[0] == 0
 
 
 def test_nor_a_token_to_the_tuner() -> None:
-    """The front's Cat alone (2.77 with the back's 0 ability)."""
+    """The front's Cat, and the back's 0 ability on the turns he has turned over: .3 of
+    the copies, .88 turns (R2E.walker.e8; 2.77 were he always turned)."""
     cat = bodies(test_card("Ajani, Nacatl Pariah"), LIMITED)
-    assert cat == pytest.approx(0.87, abs=0.02)
+    assert cat == pytest.approx(0.87 + 0.88, abs=0.05)
 
 
 # invariant: the labels read the card itself, on both trees
@@ -87,7 +86,6 @@ def test_a_floor_stands(name: str, family: str) -> None:
     ("name", "word"),
     [
         ("Standstill", op.WHO_CASTS),
-        (RAL, op.NO_TURNING),
         ("Oviya, Automech Artisan", op.COUNTERS_IF),
         ("Glorfindel, Dauntless Rescuer", "the +1/+1 beside its choice"),
         ("Zuko, Conflicted", "the 2 life lost beside its choice"),
@@ -157,7 +155,10 @@ def test_the_discard_before_who_cannot_stands(name: str, lost: float) -> None:
     [
         ("Heartwarming Redemption", 0.70),
         ("Path of the Pyromancer", 0.64),
-        ("Chandra, Flamecaller", 0.52),
+        (
+            "Chandra, Flamecaller",
+            1.314,
+        ),  # shapes-7: a counted amount comes at every use
     ],
 )
 def test_the_hand_and_one_more_is_one_card(name: str, gained: float) -> None:

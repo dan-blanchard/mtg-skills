@@ -11,7 +11,7 @@ import pytest
 from mtg_utils._analysis.links import turn_events as te
 
 #: The measured file as ``impact/turn-events/make.py`` wrote it (2026-12-23).
-_DIGEST = "41e6b235c30695587105d9a9e088368b549deab5619c0eebf8f3944d2c68ad5b"
+_DIGEST = "921b1b87e80bc0b57fa0562badd8243e2932fd4a679a407877714a32bdc5fb3f"
 
 
 def test_the_file_is_the_counted_one():

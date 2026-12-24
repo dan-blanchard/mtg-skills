@@ -160,7 +160,10 @@ def test_a_dies_mana_rows_are_added_at_their_faces(monkeypatch):
         # "[0]: Roll a six-sided die. (...) 4 or 5 — Comet deals damage equal to
         # the number of loyalty counters on him to a creature or player": two
         # faces of six, its one removal row's reading 0.763: 0.763 / 3 = 0.254 (before the hold's level; repinned after slice H).
-        ("Comet, Stellar Pup", 0.197, 0.01),  # repinned: hold's level (slice H)
+        # Every turn it is out, 2.156 on Commander, a third of them: .719 x a creature of
+        # toughness 5 or less there among three opponents' on .98 of its turns = .70
+        # (the 6's two further uses unread, LOW)
+        ("Comet, Stellar Pup", 0.70, 0.02),
         # "1—9 | Choose an opponent. That player sacrifices a creature of their
         # choice. 10—19 | Each opponent sacrifices a creature of their choice.
         # 20 | Each opponent sacrifices a creature with the greatest power":
@@ -200,7 +203,9 @@ def test_die_rows_in_the_removal_number(name, want, tol):
         ("Hoarding Ogre", 0.808, 0.01),  # repinned: hold's level (slice H)
         # "1—9 | You may put a land card from among those cards onto the
         # battlefield": 9 faces of 20 of the row's 3.211, 1.445 (before the hold's level; repinned after slice H).
-        ("Journey to the Lost City", 1.118, 0.01),  # repinned: hold's level (slice H)
+        # Every upkeep, 1.99 on Commander, x .45 x the 4.22 turns a land put then taps:
+        # 3.78 (HIGH: one of the four cards is a land on .87 of them, 3.29)
+        ("Journey to the Lost City", 3.78, 0.02),
         # "2—9 | Create five Treasure tokens": 8 faces of 20 of 0.834, 0.334 (before the hold's level; repinned after slice H).
         ("Treasure Chest", 0.258, 0.01),  # repinned: hold's level (slice H)
     ],
@@ -209,10 +214,11 @@ def test_die_rows_in_the_mana_number(name, want, tol):
     _within(mana_made(test_card(name), COMMANDER), want, tol)
 
 
-def test_comet_leaves_the_commander_removal_row():
-    """Comet, Stellar Pup's 0.254 is under Commander's removal line (half a
-    plain kill spell); it was in at 0.763."""
-    assert not labels.removes_for_a_row(test_card("Comet, Stellar Pup"), COMMANDER)
+def test_comet_is_in_the_commander_removal_row():
+    """Comet, Stellar Pup's 0.70 is over Commander's removal line (half a plain kill
+    spell): its [0] is used each turn it is out, five damage on a third of them. It was
+    under the line only while a counted amount came once a game (0.197)."""
+    assert labels.removes_for_a_row(test_card("Comet, Stellar Pup"), COMMANDER)
 
 
 def test_myrkuls_edict_leaves_the_commander_wipe_row_by_its_use():
@@ -306,7 +312,7 @@ def test_an_otherwise_mana_arm_reads_the_rest(monkeypatch):
         # "When this creature enters, draw a card if a creature died this turn.
         # Otherwise, each player sacrifices a creature of their choice": 1.374
         # at the value, 1.374 / 0.7 x 0.3 = 0.589 (before the hold's level; repinned after slice H).
-        ("Gravelighter", "theirs", 0.448, 0.01),  # repinned: hold's level (slice H)
+        ("Gravelighter", "theirs", 0.817, 0.01),  # a creature died: .45 on a cast
     ],
 )
 def test_otherwise_arms_in_the_removal_number(name, side, want, tol):
@@ -436,7 +442,7 @@ def test_the_card_draw_number_reads_the_forced_choice_against_one_opponent():
         # (it read 6.841).
         (
             "Magister of Worth",
-            (1.672, 0.941, 0.0),  # repinned: hold's level (slice H)
+            (1.6992, 0.941, 0.0),  # repinned: hold's level (slice H)  # from the code
         ),  # repinned: Brawl length 8.225 (slice L)
         # "If carnage gets more votes, sacrifice this artifact and destroy all
         # nonland permanents. If homage gets more votes or the vote is tied,
@@ -485,10 +491,10 @@ def test_votes_in_the_removal_number(name, want):
             "Sail into the West",
             (2.778, 1.856, 1.169),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
-        # guidance's "draw a card": 0.524 and 0.561, 0 on Commander
+        # guidance's "draw a card": an Elf of the average deck, 0 on Commander
         (
             "Galadriel, Elven-Queen",
-            (0.524, 0.385, 0.0),  # repinned: hold's level (slice H)
+            (0.081, 0.074, 0.0),  # another Elf entered this turn: .04, counted
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
@@ -671,7 +677,8 @@ def test_a_flip_the_record_holds_in_part_keeps_the_condition_value(monkeypatch):
         ("Boompile", "theirs", 2.206, 0.01),  # repinned: timed as a sweep
         # "When this creature dies, flip a coin. If you lose the flip, it deals
         # 4 damage to each creature and each player": 3.476 at no chance, 1.738 (before the hold's level; repinned after slice H).
-        ("Volatile Rig", "theirs", 0.790, 0.01),  # as often as it leaves
+        # as often as it leaves: .790 x the 1.135 of a four-drop's own death
+        ("Volatile Rig", "theirs", 0.897, 0.01),
         # "Flip a coin. If you win the flip, destroy all creatures with power 2
         # or less. If you lose the flip, destroy all creatures with power 3 or
         # greater": 3.874 and 1.943 at no chance, each a half, added: 1.937 +

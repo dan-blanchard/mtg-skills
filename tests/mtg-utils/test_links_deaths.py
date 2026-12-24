@@ -1705,7 +1705,6 @@ def _chain_effects(ability: dict):
 @pytest.mark.parametrize(
     ("name", "route", "word"),
     [
-        ("Balefire Dragon", "damage", "an amount counted off the board"),
         ("Livio, Oathsworn Sentinel", "move", "an opponent's choice"),
         ("Vile Consumption", "sacrifice", "an opponent's choice"),
         ("Blazing Torch", "damage", "a recovered reading"),
@@ -1762,13 +1761,8 @@ def test_dromar_choice_off_the_filter_canary():
         # a combat step: what it reaches is combat's
         ("Heat Stroke", "destroy", "the step EndCombat"),
         # a watched creature narrower than "a creature" that no token says
-        (
-            "Be'lakor, the Dark Master",
-            "damage",
-            "a watched object the rate does not read",
-        ),
+        ("Noxious Ghoul", "shrink", "a watched object the rate does not read"),
         # the amount counted off the board
-        ("Dragon Tempest", "damage", "an amount counted off the board"),
         # a token's own ability, or one granted to others
         (
             "Tibalt, Rakish Instigator",

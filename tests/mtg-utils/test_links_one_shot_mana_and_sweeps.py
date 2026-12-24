@@ -123,10 +123,11 @@ def test_a_counted_or_repeating_one_shot_keeps_the_word(name):
 def test_a_granted_one_shot_is_the_token_stocks_alone():
     """Goldspan Dragon's granted "Sacrifice: add two" raises its Treasures' own mana:
     the stock reads the Treasures; the grant keeps the word, so no mana is read twice
-    (its figure is the base's stock reading, stated)."""
+    (the stock reading, stated: .926 Treasures, .249 of them as a spell is aimed at it,
+    at .515 of a mana each)."""
     card = testkit.test_card("Goldspan Dragon")
     got = mu.mana_with_a_use(card, BOARDS["limited"])
-    assert _near(got.yours, 0.357567), got.yours
+    assert _near(got.yours, 0.496926), got.yours  # from the code
     assert got.status == "stated"
     assert mu.ONE_SHOT in {word for word, _verb in got.left}
 

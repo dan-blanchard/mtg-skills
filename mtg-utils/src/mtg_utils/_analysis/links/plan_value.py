@@ -39,11 +39,10 @@ A DEATH or LEAVE wait (``waits.WaitLink.death``) that the deaths slice sizes (yo
 a battlefield trigger of a permanent, no limit, a creature of no narrower kind, a
 unit some family sizes) reads the same formula with its own supply:
 
-    A(t)   the average deck's events: your creatures dying or leaving per round
-           (``Board.your_creatures_leaving``: measured on limited, E24's rate on
-           Brawl and Commander), the rate the own number of such a trigger reads;
-           for a sacrifice wait the board's stated ``event_rate``, the rate its
-           own number reads
+    A(t)   the average deck's events a round, the count the own number of such a
+           trigger reads: your creatures dying or leaving
+           (``Board.your_creatures_leaving``), any other event by its row
+           (``how_often``), a sacrifice too
     E(t)   the deaths anyway, A(t) scaled by the deck's creature casts through t
            over the average deck's (``cost_impact.own_casts`` ``creature``), for a
            death or leave wait (none for a sacrifice wait); plus the deaths of
@@ -51,7 +50,8 @@ unit some family sizes) reads the same formula with its own supply:
            seen(s) x K_s x the share of s's supply on t, in the games that reach
            it, K_s the removal number on your side (``impact.impact(s, board,
            "yours", accepts=...)``, per seen copy)
-    F_D    sum_t P(t) x E(t), plus the payoff's OWN supply K_p (its own links that
+    F_D    sum_t P(t) x E(t), plus, where its own number does not count them
+           (``fed``), the payoff's OWN supply K_p (its own links that
            feed its own wait happen while it is out: counted once, not weighted
            by P again)
 
@@ -63,30 +63,29 @@ per family, part and unit, never added across them (the owner's decision 11).
 
 An ``any`` WAIT (any player's casts, any player's creatures dying or leaving) is read
 on YOUR side: its own number counts both sides' firings, so a firing is worth
-V_f over the average firings of both, F_A' read with A(t) + O(t), O(t) the
-opponents' average (their casts of the kind on their own turn,
-``cost_impact.their_casts``, measured on limited and carried elsewhere; their
-creatures dying or leaving, ``Board.your_creatures_leaving`` read as any player's,
-stated, as the graveyard number reads it), times the board's opponents; F_D and F_A
-are your side's alone, so an average deck nets 0 (decision 104). The opponents' side
-is left with its word: the deck does not choose their casts or deaths.
+V_f over the average firings of both, F_A' over the whole row of its event; F_D
+and F_A are your side's alone, so an average deck nets 0 (decision 104). The
+opponents' side is left with its word: the deck does not choose their casts or
+deaths.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import deaths as dt
+from mtg_utils._analysis.links import fed, gates, how_often
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import waits as wt
+from mtg_utils._analysis.links.how_often import Event
 from mtg_utils._analysis.links.ways import as_cast
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Sequence
+    from collections.abc import Collection, Mapping, Sequence
 
-    from mtg_utils._analysis.links.impact import Board
+    from mtg_utils._analysis.links.impact import Board, Stays
 
 #: The reading's own status: the netting and the worth per firing are the planner's.
 STATED = "stated"
@@ -159,16 +158,22 @@ class Planned:
 
 @dataclass(frozen=True)
 class _Wait:
-    """A sized wait: the payoff's turns out, the average deck's firings on them, and
-    the family figures of its unit per firing ``(family, side, unit, value,
-    status)``."""
+    """A sized wait: the payoff's turns out, the family figures of its unit per firing
+    ``(family, side, unit, value, status)``, and the average deck's firings on your side
+    while it is out (``came``, by own turn: ``P(t) x A(t)``) with its events a turn
+    (``rate``: ``A(t)``)."""
 
     link: wt.WaitLink
     out: tuple[tuple[int, float], ...]
-    average: float
     worths: tuple[tuple[str, str, str, float, str], ...]
-    #: a death wait's average events by own turn (``A(t)``), for the deaths anyway
-    anyway: tuple[tuple[int, float], ...] = ()
+    came: tuple[tuple[int, float], ...]
+    rate: Mapping[int, float]
+    #: its own number counts what its own lines bring (``fed``)
+    itself: bool = False
+
+    @property
+    def average(self) -> float:
+        return sum(n for _turn, n in self.came)
 
 
 @dataclass
@@ -229,23 +234,44 @@ def _word(card: dict, link: wt.WaitLink) -> str:
     return ""
 
 
+def _event(card: dict, link: wt.WaitLink, board: Board) -> how_often.Event | str | None:
+    """What the wait's own number is read by: the event of its trigger, what the card's
+    own lines bring of it beside; the name of the event for a creature of yours dying
+    or leaving (:func:`_came`); a printed keyword's casts by their kind."""
+    at = gates.unit_of(card, link)
+    if at is None:
+        return Event(f"cast:{_kind(link)}") if link.death is None else None
+    tree, index = at
+    event = cast("Any", dt.event_facts(tree, tree.units[index]).get("rate_event"))
+    if not isinstance(event, Event) or not event.fed:
+        return event or None
+    return replace(event, beside=fed.beside(card, tree, tree.units[index], board))
+
+
+def _came(
+    event: how_often.Event | str, value: float, on: Board, board: Board, stays: Stays
+) -> tuple[tuple[int, float], ...]:
+    """How often ``event`` comes on each own turn a card of ``value`` is out, arriving
+    as on ``on``: as its own number counts it (``impact.use_turns``)."""
+    if isinstance(event, Event):
+        return how_often.over(event, board, im.arrival_profiles(value, on, stays))
+    return tuple(
+        (turn, weight * board.your_creatures_leaving(event, turn))
+        for turn, weight in im.turn_weights(value, on, stays)
+    )
+
+
+def _a_turn(event: how_often.Event | str, board: Board, turn: int) -> float:
+    """The average deck's events in the round of own turn ``turn``."""
+    if isinstance(event, Event):
+        return sum(how_often.sides(event.row, board, turn, colours=event.colours))
+    return board.your_creatures_leaving(event, turn)
+
+
 def _any(link: wt.WaitLink) -> bool:
     """Whether any player's casts or creatures set ``link`` off."""
     whose = link.whose if link.death is None else link.death.whose
     return whose == "any"
-
-
-def _opponents(link: wt.WaitLink, board: Board, turn: int, kind: str) -> float:
-    """O(t): the opponents' average events of an ``any`` wait on own turn ``turn``,
-    0 for any other: their casts of ``kind`` on their own turn
-    (``cost_impact.their_casts``) or their creatures dying or leaving
-    (``Board.your_creatures_leaving``, any player's), times the board's
-    opponents."""
-    if not _any(link):
-        return 0.0
-    if link.death is None:
-        return board.opponents * ci.their_casts(kind, turn)
-    return board.opponents * board.your_creatures_leaving(link.event, turn)
 
 
 def _reads_dying(death: dt.DeathWait) -> bool:
@@ -255,15 +281,6 @@ def _reads_dying(death: dt.DeathWait) -> bool:
     plain = not death.subtypes and not death.narrowed and death.tokens is not True
     creature = set(death.types) <= {"Creature"}
     return plain and (creature or death.event in dt.SACRIFICE_EVENTS)
-
-
-def _average(link: wt.WaitLink, board: Board, turn: int) -> float:
-    """The average deck's events of a death wait on own turn ``turn``, the rate its
-    own number reads: your creatures dying or leaving per round
-    (``Board.your_creatures_leaving``), a sacrifice the board's ``event_rate``."""
-    if link.event in dt.SACRIFICE_EVENTS:
-        return board.event_rate
-    return board.your_creatures_leaving(link.event, turn)
 
 
 def _kind(link: wt.WaitLink) -> str:
@@ -376,28 +393,36 @@ def _copy(
         if word:
             copy.left.append(word)
             continue
-        out = im.turn_weights(im.printed_value(card), own, im.stays_as(card))
-        drawn = im.turn_weights(im.printed_value(card), board, im.stays_as(card))
         if _any(link):
             copy.left.append(ANY_CAST if link.death is None else ANY_DEATH)
-        kind = _kind(link) if link.death is None else ""
-        if link.death is None:
-            rate = tuple((turn, ci.own_casts(kind, turn)) for turn, _w in out)
-            drawn_rate = {turn: ci.own_casts(kind, turn) for turn, _w in drawn}
-        else:
-            rate = tuple((turn, _average(link, board, turn)) for turn, _w in out)
-            drawn_rate = {turn: _average(link, board, turn) for turn, _w in drawn}
-        # a firing's worth: the own number over both sides' average firings
-        both = {t: a + _opponents(link, board, t, kind) for t, a in drawn_rate.items()}
-        average = sum(w * a for (_turn, w), (_t, a) in zip(out, rate, strict=True))
-        firings = sum(w * both[turn] for turn, w in drawn)
+        value, stays = im.printed_value(card), im.stays_as(card)
+        event = _event(card, link, board)
         worths = _worths(card, link, board)
-        if not worths or not firings:
+        if not worths or event is None:
             copy.left.append(PAYOFF_UNREAD if not worths else KIND_UNREAD)
             continue
-        per = tuple((f, s, u, value / firings, st) for f, s, u, value, st in worths)
-        anyway = rate if link.death is not None else ()
-        copy.waits.append(_Wait(link, out, average, per, anyway))
+        # a firing's worth: the own number over the firings it was read at, both sides'
+        firings = sum(n for _turn, n in _came(event, value, board, board, stays))
+        if not firings:
+            copy.left.append(KIND_UNREAD)
+            continue
+        # what the card brings itself is in its own number already
+        yours, itself = event, False
+        if isinstance(event, Event):
+            itself = event.beside > 0
+            yours = replace(how_often.on_your_side(event), beside=0.0)
+        came = _came(yours, value, own, board, stays)
+        rate = {turn: _a_turn(yours, board, turn) for turn, _n in came}
+        copy.waits.append(
+            _Wait(
+                link,
+                im.turn_weights(value, own, stays),
+                tuple((f, s, u, worth / firings, st) for f, s, u, worth, st in worths),
+                came,
+                rate,
+                itself,
+            )
+        )
     return copy
 
 
@@ -462,34 +487,30 @@ def _fed(
     """F_D: the deck's events that set the wait of the copy at ``i`` off, weighted
     by its turns out (the copy at ``drop`` out)."""
     if wait.link.death is None:
-        fed = [
+        feeds = [
             s
             for j, s in enumerate(copies)
             if j not in (drop, i)  # CR 113.6: only a copy's own cast skips it
             and s.supply is not None
             and wt.feeds_cast(s.supply, wait.link)
         ]
+        # the average deck's firings, as many times over as this deck casts of the kind
         return sum(
-            w * sum(s.seen * s.casts.get(turn, 0.0) for s in fed)
-            for turn, w in wait.out
+            n / wait.rate[turn] * sum(s.seen * s.casts.get(turn, 0.0) for s in feeds)
+            for turn, n in wait.came
+            if wait.rate[turn]
         )
-    anyway = dict(wait.anyway) if wait.link.event not in dt.SACRIFICE_EVENTS else {}
+    anyway = wait.came if wait.link.event not in dt.SACRIFICE_EVENTS else ()
     others = [
         s
         for j, s in enumerate(copies)
         if j not in (drop, i) and s.caused.get(wait.link)
     ]
-    deck = sum(
-        w
-        * (
-            anyway.get(turn, 0.0) * scale.get(turn, 0.0)
-            + sum(
-                s.seen * s.caused[wait.link] * s.spread.get(turn, 0.0) for s in others
-            )
-        )
+    deck = sum(n * scale.get(turn, 0.0) for turn, n in anyway) + sum(
+        w * sum(s.seen * s.caused[wait.link] * s.spread.get(turn, 0.0) for s in others)
         for turn, w in wait.out
     )
-    return deck + copies[i].caused.get(wait.link, 0.0)
+    return deck + (0.0 if wait.itself else copies[i].caused.get(wait.link, 0.0))
 
 
 def _total(copies: Sequence[_Copy], drop: int | None) -> dict[tuple, tuple]:

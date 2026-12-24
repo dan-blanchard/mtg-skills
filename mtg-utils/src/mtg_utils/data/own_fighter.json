@@ -1,0 +1,156 @@
+{
+ "meta": {
+  "what": "your own creature lost in the fight your spell starts with an opponent's creature (CR 701.14a: each deals damage equal to its power to the other)",
+  "unit": "creatures of yours lost on the turn of the cast, a single cast, more than on a cast of a spell whose damage only your creature deals (a bite)",
+  "compared_with": "bites of the same speed, side's turn, own turn and creatures of both sides; a cell needs 50 of them",
+  "population": "limited (17Lands, Premier Draft): the user's own casts of 26 sets whose game lists hold one single copy; the face known",
+  "error": "plain kill spells against bites, where 0 is right: -.05 on instants, -.01 on sorceries",
+  "beyond_power": "a toughness of beyond_power_from or more reads the cell counted on beyond_power_counted_at",
+  "boards": {
+   "limited": "measured",
+   "brawl": "carried",
+   "commander": "carried"
+  },
+  "ruling": "G751: what a number may read of the two counts, and what keeps its word (an arriving creature's own fight, a fight an ability starts, several fights)",
+  "written_by": "impact/words-k/write_fights.py",
+  "sources": [
+   {
+    "name": "run-counts-4/fights.json",
+    "what": "the run",
+    "sha256": "470c4522ecdbcc98157af34405b444ccf2d63afd8d338e072b476833726c329e"
+   },
+   {
+    "name": "rederive-counts-4/mine.json",
+    "what": "the recount, written before the run was opened",
+    "sha256": "5ddfac93b44ec83a594ccd6eb10d730149ff26575a103e45db3977e1962dbbde"
+   },
+   {
+    "name": "rederive-counts-4/notes.md",
+    "what": "the comparison, its mends and what a number may read",
+    "sha256": "01cb1f9734a3d1fcb520f60c905893f3e18f571f7f58c17250b7112eb2c5897b"
+   }
+  ]
+ },
+ "beyond_power_from": 4,
+ "beyond_power_counted_at": 10,
+ "cells": {
+  "instant": {
+   "lost": 0.231,
+   "what": "an instant that gives your fighter no toughness",
+   "run": {
+    "lost": 0.2307,
+    "casts": 33379,
+    "raw": 0.5956
+   },
+   "recount": {
+    "lost": 0.2309,
+    "casts": 33347,
+    "raw": 0.5951,
+    "range": [
+     0.2086,
+     0.2419
+    ]
+   },
+   "cards": [
+    "Khalni Ambush",
+    "Prizefight",
+    "Swift Kick",
+    "The Last Agni Kai"
+   ]
+  },
+  "instant_main_phase": {
+   "lost": 0.156,
+   "what": "an instant that gives it toughness only when cast in your own main phase",
+   "run": {
+    "lost": 0.1559,
+    "casts": 14306,
+    "raw": 0.4498
+   },
+   "recount": {
+    "lost": 0.155,
+    "casts": 14408,
+    "raw": 0.4491,
+    "range": null
+   },
+   "cards": [
+    "Tail Swipe"
+   ],
+   "note": "one card's own mix of turns: .09 on your own turn, .28 on theirs"
+  },
+  "sorcery": {
+   "lost": 0.07,
+   "what": "a sorcery that gives it toughness, always or at times",
+   "run": {
+    "lost": 0.0704,
+    "casts": 168809,
+    "raw": 0.2273
+   },
+   "recount": {
+    "lost": 0.072,
+    "casts": 172455,
+    "raw": 0.2258,
+    "range": [
+     0.0678,
+     0.0775
+    ]
+   },
+   "cards": [
+    "Bridgeworks Battle",
+    "Chelonian Tackle",
+    "Curse of the Werefox",
+    "Dragonclaw Strike",
+    "Ent's Fury",
+    "Longstalk Brawl",
+    "Mage Duel",
+    "Malamet Battle Glyph",
+    "Primal Might",
+    "Savage Punch",
+    "Savage Smash",
+    "Troll Negotiations"
+   ],
+   "note": "the recount holds the +0/+10 card too (.072); .070 against the wider list of bites"
+  },
+  "beyond_power": {
+   "lost": 0,
+   "what": "a toughness no fighter's power reaches",
+   "run": {
+    "lost": -0.0329,
+    "casts": 2115,
+    "raw": 0.1177
+   },
+   "recount": {
+    "lost": -0.0296,
+    "casts": 2124,
+    "raw": 0.1178,
+    "range": null
+   },
+   "cards": [
+    "Chelonian Tackle"
+   ],
+   "note": "counted below 0 (-.03): no creature of yours is lost, and none is saved"
+  },
+  "returned": {
+   "lost": 0.32,
+   "what": "a creature the spell itself puts back onto the battlefield",
+   "run": {
+    "lost": 0.3694,
+    "casts": 24327,
+    "raw": 0.6164
+   },
+   "recount": {
+    "lost": 0.3661,
+    "casts": 27203,
+    "raw": 0.6192,
+    "range": null,
+    "its_own_death": {
+     "lost": 0.319,
+     "casts": 3586
+    }
+   },
+   "cards": [
+    "Back for More"
+   ],
+   "note": "the filed deaths also hold the creature's earlier death (.063 of the casts); read on the casts with no creature of yours before, where every death is its own"
+  }
+ }
+}

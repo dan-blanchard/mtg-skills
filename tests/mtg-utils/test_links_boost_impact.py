@@ -58,7 +58,7 @@ def test_a_counter_on_target_creature_you_control_lands_on_an_average_creature(
 @pytest.mark.parametrize(
     ("board", "hand", "events"),
     [
-        (LIMITED, 1.4799, 0.5638),  # own-turns
+        (LIMITED, 1.5090, 0.5745),  # own-turns  ; from the code  ; from the code
         (COMMANDER, 1.0118, 0.3864),  # own-turns
     ],  # repinned: hold's level (slice H)
 )
@@ -213,12 +213,12 @@ def test_nothing_reads_the_number():
         "_analysis/links/ability_classes.py",
         # a copy reads the board's mix of creatures (row BF.3)
         "_analysis/links/animated.py",
+        # names the word of no use on the closed list (G745): no figure
+        "_analysis/links/answers.py",
         # the step of the counters a creature arrives with
         "_analysis/links/arriving_bodies.py",
         # a cut held for a second spell reads the event rates: no number of the file
         "_analysis/links/cost_impact.py",
-        # a life gain's counted rate and a death's (the packet p3-worth)
-        "_analysis/links/counted_cuts.py",
         # flying's share of the creatures that enter ("unless you discard a creature
         # card with flying")
         "_analysis/links/draw_impact.py",
@@ -227,12 +227,14 @@ def test_nothing_reads_the_number():
         # how often a prepared spell's second-of-an-event line goes off (row PS.1)
         "_analysis/links/faces.py",
         "_analysis/links/families.py",
-        "_analysis/links/fed.py",  # a counted event rate, no number of the file
+        # who is of a kind, and how often an event comes: no number of the file
+        "_analysis/links/gates.py",
         # the chance of a kind reads its input file (batch B8)
         "_analysis/links/grown.py",
         "_analysis/links/having.py",
         # the amount a life link counts: its levels, the graveyard's mean card
         "_analysis/links/how_many.py",
+        "_analysis/links/how_often.py",
         # the locked body is read on the same mix of a board's creatures (batch B3)
         # an enduring story counted for a line learned by its turns
         "_analysis/links/learned.py",

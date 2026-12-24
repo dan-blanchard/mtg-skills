@@ -119,7 +119,7 @@ from typing import Any
 
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import having, own_limits
+from mtg_utils._analysis.links import gates, having, own_limits
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import uncounterable_impact as uk
@@ -656,11 +656,39 @@ def _quality_share(links: Sequence[ProtectionLink], row: Mapping[str, Any]) -> f
     return min(1.0, sum(float(of.get(q, unread)) for q in found))
 
 
+#: The row of a quality its controller chooses in answer to the spell (:func:`chosen`).
+CHOSEN_ROW = "R2P.G4.w4"
+
+
+def chosen(link: ProtectionLink) -> float | None:
+    """The share of the answers a quality chosen as the ability is used has (CR
+    702.16a): its controller names what is aimed at the creature, so all but the
+    answers with no colour at all; ``None`` for a quality printed on the card."""
+    if link.lasting not in ("activated", "triggered"):
+        return None
+    share = qp.row(CHOSEN_ROW)["share_of"].get(link.quality)
+    return None if share is None else float(share)
+
+
 def _on_a_creature(card: dict) -> bool:
     """Whether what ``card`` is attached to is a creature: an Aura's Enchant line
     names one (CR 303.4a), or it has none (an Equipment)."""
     types = [t.card_enchant_core_types for t in trees_for(dict(card))]
     return all("Creature" in t for t in types if t)
+
+
+#: "Permanents you control with counters on them": a counter of any kind.
+WITH_COUNTERS = ("Counters:GE:1",)
+
+
+def _with_counters(card: dict, board: Board, n: float) -> float:
+    """How many of ``n`` creatures of yours have a counter on them: the board's stated
+    share; at least one where the card itself puts one on a creature every turn."""
+    puts = any(
+        one.held == bi.COUNTER and one.repeatable and one.who == "one"
+        for one in bi.card_boost_links(card)
+    )
+    return max(n * board.with_counter, min(n, 1.0) if puts else 0.0)
 
 
 def grant_word(link: ProtectionLink, card: dict, *, lifted: bool = False) -> str:
@@ -696,7 +724,9 @@ def grant_word(link: ProtectionLink, card: dict, *, lifted: bool = False) -> str
         return boost_word(b)
     narrowed = _narrow_cells(b)[1]
     if narrowed and not (
-        lifted and narrowed == bi.NO_CELL and bi.share_there(b, card, LIMITED)
+        lifted
+        and narrowed == bi.NO_CELL
+        and (b.narrowed == WITH_COUNTERS or bi.share_there(b, card, LIMITED))
     ):
         return narrowed
     if b.conditional:
@@ -1028,9 +1058,12 @@ def _grant(
         return _Grant(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, (), ())
     # a narrowing no cell holds: the whole group's reading at the share it names
     there = None
+    counters = lifted and b.narrowed == WITH_COUNTERS
     if lifted and b.narrowed and _narrow_cells(b)[1] == bi.NO_CELL:
-        there = bi.share_there(b, card, board)
+        there = None if counters else bi.share_there(b, card, board)
         b = replace(b, narrowed=())
+    level = b.asks is not None and b.asks[0] == gates.LEVEL
+    at_level = bi.holding(b, card, board) if level else None
     noted: list[str] = []
     here = bp.board_status(board)
     mix = MEASURED if _measured(board) else CARRIED
@@ -1084,6 +1117,8 @@ def _grant(
             for turn, w in profile:
                 n, cell = group_reach(b, card, board, turn)
                 n *= there(turn) if there else 1.0
+                n = _with_counters(card, board, n) if counters else n
+                n *= at_level(turn) if at_level else 1.0
                 rows.append((turn, w * n * _goes_on(board, turn), cell, 0.0))
             marks += [CREATURES_ONLY, GROUP_REDIRECT]
             inputs += bi.narrowed_rows(b, board)
@@ -1229,7 +1264,11 @@ def _quick_read(link: ProtectionLink, card: dict, board: Board) -> Part | None:
     if not share and not unsized_word(read, card):
         return Part(link.unit, link.ability, link.verb, word=NO_SUCH_ANSWER)
     got = _lifted_part(read, card, board, share)
-    return qp.quick(got, row) if got.value and not got.word else None
+    if not got.value or got.word:
+        return None
+    if (held := _held(read, row, card, board)) is None:
+        return qp.quick(got, row)
+    return qp.marked(replace(got, value=got.value * held), row)
 
 
 def _quick_links(
@@ -1271,10 +1310,24 @@ def _ward_note(card: dict, row: Mapping[str, Any]) -> str:
     return WARD_LIFE_AS_READ if life else WARD_AS_READ
 
 
-def _scaled(got: _Grant, row: Mapping[str, Any], card: dict) -> _Grant:
+def _held(
+    link: ProtectionLink, row: Mapping[str, Any], card: dict, board: Board
+) -> float | None:
+    """How often what a lifted ``link`` waits for is there where the row reads it at the
+    one condition value and a file counts it (``gates.share``: during your turn, two
+    creatures dead this turn); ``None`` for any other row or condition."""
+    if row["factor"].get("ref") != ["condition", "value"]:
+        return None
+    return gates.share(replace(link, conditional=True), card, board)
+
+
+def _scaled(
+    got: _Grant, row: Mapping[str, Any], card: dict, held: float | None
+) -> _Grant:
     """``got`` as a quick-pass reading: its points and answers stopped times the
-    row's factor, the row's id among its inputs (``quick_pass.quick``)."""
-    f = qp.factor(row)
+    row's factor, or how often its condition is counted there (:func:`_held`), the row's
+    id among its inputs (``quick_pass.quick``)."""
+    f = qp.factor(row) if held is None else held
     noted = SHIELD_SPENT if row["formula"] == _SHIELD_ROW else ""
     if row["formula"] == _WARD_ROW:
         noted = _ward_note(card, row)
@@ -1298,18 +1351,23 @@ def _quick_grants(card: dict, board: Board) -> dict[str, _Grant]:
     and each grant unit, their conditions lifted, times the row's factor."""
     out: dict[str, _Grant] = {}
     pairs = _quick_links(card)
-    own: dict[str, list[tuple[ProtectionLink, Mapping[str, Any]]]] = {}
+    own: dict[
+        tuple[str, float | None], list[tuple[ProtectionLink, Mapping[str, Any]]]
+    ] = {}
     for link, row in pairs:
         if link.protects == "self":
-            own.setdefault(str(row["id"]), []).append((link, row))
-    for row_id, read in own.items():
+            held = _held(link, row, card, board)
+            own.setdefault((str(row["id"]), held), []).append((link, row))
+    for (row_id, held), read in own.items():
         links = tuple(link for link, _row in read)
         got = _self_reading(card, board, links, _quality_share(links, read[0][1]))
-        out[f"{qp.QUICK}|self|{row_id}"] = _scaled(got, read[0][1], card)
-    rows = {link.unit: row for link, row in pairs}
+        apart = "" if held is None else f"|{links[0].unit}"
+        out[f"{qp.QUICK}|self|{row_id}{apart}"] = _scaled(got, read[0][1], card, held)
+    rows = {link.unit: (row, _held(link, row, card, board)) for link, row in pairs}
     for unit, unit_links in _quick_units(card).items():
         got = _grant(unit_links, card, board, lifted=True)
-        out[f"{qp.QUICK}|{unit}"] = _scaled(got, rows[unit], card)
+        row, held = rows[unit]
+        out[f"{qp.QUICK}|{unit}"] = _scaled(got, row, card, held)
     return out
 
 

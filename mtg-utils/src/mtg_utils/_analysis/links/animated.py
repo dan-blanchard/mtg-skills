@@ -16,7 +16,9 @@ whole body less the crew's, where that is more.
 
 A COPY (row BF.3): a creature with a printed toughness of 0 that enters as a copy of a
 creature reads the board's mix of creatures on the turn it is cast, at your average
-creature's rents, on the share of casts with a creature to copy.
+creature's rents, on the share of casts with a creature to copy. One with a body of its
+own that MAY be a copy instead (row R2T.S3.b6) is the better of the two there, and its
+own body where there is none to copy.
 
 Unread: a cost of more than two colours, a creature for one turn that an ability makes,
 and a copy of anything but a creature. This module holds no number but 0 and 1.
@@ -37,7 +39,6 @@ from mtg_utils._analysis.links import cast_when, five_colours, having, waking
 from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import new_shape as ns
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links.boosts import asked as what_it_asks
 from mtg_utils._analysis.links.creature_body import (
     SACRIFICES_ITSELF,
     CreatureBody,
@@ -49,6 +50,7 @@ from mtg_utils._analysis.links.creature_body import (
     card_body,
     own_drawbacks,
 )
+from mtg_utils._analysis.links.holds import asked as what_it_asks
 from mtg_utils._analysis.links.impact import printed_value, stays_as
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._card_ir.crosswalk.core import tag_of
@@ -65,6 +67,8 @@ if TYPE_CHECKING:
 FOR_GOOD = "for good"
 OTHERS_TURNS = "on others' turns"
 COPY = "a copy"
+#: A creature with a body of its own that MAY enter as a copy instead.
+MAY_COPY = "a copy, or itself"
 WOKEN = "woken another way"
 LAND = "a land for good"
 #: A Vehicle woken for good at another price than mana (:mod:`waking`).
@@ -81,6 +85,7 @@ ROWS = {
     FOR_GOOD: "BF.1",
     OTHERS_TURNS: "BF.2",
     COPY: "BF.3",
+    MAY_COPY: "R2T.S3.b6",
     WOKEN: "BC.3",
     FOR_ANOTHER: waking.ANOTHER,
     GROWN: waking.GROWN,
@@ -91,6 +96,7 @@ SOURCES = {
     FOR_GOOD: "once it has become a creature",
     OTHERS_TURNS: "a creature on others' turns",
     COPY: "the creature it copies",
+    MAY_COPY: "the creature it copies, or its own body",
     WOKEN: "a creature without its crew",
     FOR_ANOTHER: "once it has become a creature",
     GROWN: "a creature without its crew",
@@ -100,6 +106,8 @@ SOURCES = {
 MANY_COLOURS = "its cost asks more than two colours"
 X_COUNTERS = "a copy cast for X: what X adds is not in the tree"
 _MANA_COSTS = frozenset({"Mana", "Waterbend"})
+#: What a copy adds that no body reads any part of: names of types.
+_TYPE_WORDS = frozenset({"AddType", "AddSubtype"})
 _SET_STATS = {"SetPower": "power", "SetToughness": "toughness"}
 _SET_DYNAMIC = {"SetDynamicPower": "power", "SetDynamicToughness": "toughness"}
 _PLUS = "P1P1"
@@ -471,14 +479,20 @@ def _sacrifices(mod: object) -> bool:
 
 
 def _a_copy(tree: ConceptTree) -> Becomes | None:
-    """A replacement that has a creature of printed toughness 0 enter as a copy of a
-    creature."""
-    if not tree.is_type("Creature") or tree.toughness != 0:
+    """A replacement that has a creature enter as a copy of a creature: one of printed
+    toughness 0, or one with a body of its own that may, whenever it is cast."""
+    if not tree.is_type("Creature"):
         return None
+    own = tree.toughness != 0
     for index, unit in enumerate(tree.units):
         if unit.origin != "replacement":
             continue
         if getattr(unit.node, "destination_zone", None) != "Battlefield":
+            continue
+        if own and (
+            tag_of(getattr(unit.node, "mode", None)) != "Optional"
+            or getattr(unit.node, "condition", None) is not None
+        ):
             continue
         for node in (c.node for c in unit.effects):
             target = getattr(node, "target", None)
@@ -502,10 +516,12 @@ def _a_copy(tree: ConceptTree) -> Becomes | None:
             if added & _TIMED or any(_sacrifices(mod) for mod in extra):
                 return Becomes(COPY, open_units=open_units, unread=SACRIFICES_ITSELF)
             return Becomes(
-                COPY,
+                MAY_COPY if own else COPY,
                 sides=_WHOSE.get(str(getattr(target, "controller", None)), _ANY),
                 flies=_FLYING in added,
-                units=() if extra else (index,),
+                units=(index,)
+                if all(tag_of(mod) in _TYPE_WORDS for mod in extra)
+                else (),
                 open_units=open_units,
             )
     return None
@@ -537,6 +553,8 @@ def becomes(card: dict) -> Becomes | None:
     if tree.is_type("Creature"):
         copy = _a_copy(tree)
         if copy is not None and "{X}" in (card.get("mana_cost") or ""):
+            if copy.kind == MAY_COPY:
+                return None
             return Becomes(COPY, open_units=copy.open_units, unread=X_COUNTERS)
         return copy
     if own_drawbacks(tree):
@@ -670,9 +688,13 @@ def _copied(card: dict, how: Becomes, board: Board) -> float:
             players = 1 if side == "yours" else board.opponents
             none *= (1 - board.at_least(side, 1, cast_on)) ** players
         mix = mixes[bi._turn_key(cast_on)]  # noqa: SLF001
-        total += (1 - none) * sum(
-            weight * _average(mix, turn, flies=how.flies) for turn, weight in profile
-        )
+        for turn, weight in profile:
+            itself = 0.0
+            if how.kind == MAY_COPY:
+                rows = bp.rents_on(bp.card_body(card), board, turn)
+                itself = sum(points for _source, _part, points in rows)
+            copied = max(itself, _average(mix, turn, flies=how.flies))
+            total += weight * ((1 - none) * copied + none * itself)
     return total
 
 
@@ -691,6 +713,19 @@ def asked(card: dict, board: Board) -> float:
             used += weight * max(0.0, now - before) * tapped_price_on(turn, "use")
             before = now
     return how.mana * used
+
+
+def paid_again(card: dict, board: Board) -> float:
+    """The mana a creature that goes back to its owner's hand each end step
+    (``CreatureBody.goes_home``) asks after its first cast: its mana value on each later
+    turn it attacks (``Board.attack_rate``; cast for nothing else, it is not there to
+    block), at the price of a mana that had a use."""
+    if not bp.card_body(card).goes_home:
+        return 0
+    return printed_value(card) * sum(
+        weight * board.attack_rate * tapped_price_on(turn + 1, "use")
+        for turn, weight in bp.weights(card, board)
+    )
 
 
 def _in_its_shape(card: dict, board: Board, got: bp.Presence) -> bp.Presence:
@@ -723,10 +758,10 @@ def presence(card: dict, board: Board) -> bp.Presence:
     """The body of ``card``: what it becomes where this module reads it, else as
     ``back_face.presence`` reads it."""
     got = bf.presence(card, board)
-    if got.value and cast_when.shares(card, board):
+    if got.value and (waited := cast_when.row_of(card)):
         # its cast waits for a turn its own text allows (``ways.as_cast``)
-        row = qp.row(cast_when.ROW)
-        got = replace(got, status=str(row["status"]), marks=(*got.marks, cast_when.ROW))
+        status = str(qp.row(waited)["status"])
+        got = replace(got, status=status, marks=(*got.marks, waited))
     how = becomes(card)
     if how is None:
         return got

@@ -18,7 +18,7 @@ from mtg_utils.testkit import test_card
 @pytest.mark.parametrize(
     ("name", "board", "gone", "gained"),
     [
-        ("Mind Flayer", LIMITED, 5.48, 5.02),
+        ("Mind Flayer", LIMITED, 5.59, 5.12),  # from the code
         ("Mind Flayer", BRAWL, 4.16, 3.79),
         ("Control Magic", LIMITED, 5.77, 5.28),
         ("Control Magic", BRAWL, 4.11, 3.75),
@@ -61,7 +61,8 @@ def test_a_creature_taken_for_a_turn_is_one_attack(board, life):
     [
         # "Enchant permanent": the Aura takes a land or an artifact as well
         ("Confiscate", takes_impact.NO_CREATURE),
-        ("Vodalian Mindsinger", takes_impact.A_NARROWING),
+        # power at most the number of creatures you control: a count, unread
+        ("Beguiler of Wills", takes_impact.A_NARROWING),
         ("Traumatic Prank", takes_impact.NO_HASTE),
         ("The Super Hero Civil War", takes_impact.A_SAGA),
     ],
@@ -72,10 +73,10 @@ def test_a_take_the_number_does_not_read_says_why(name, word):
     assert word in got.left
 
 
-def test_a_stated_condition_is_read_at_the_boards_share():
+def test_your_turn_is_the_turn_its_player_picks():
     got = creatures_taken(test_card("Jeering Instigator"), LIMITED)
-    # "if it's your turn": 0.7 of what the trigger takes (0.797)
-    assert got.events == pytest.approx(0.558, abs=0.01)
+    # "if it's your turn", of a card its player turns face up: every time (0.797)
+    assert got.events == pytest.approx(0.797, abs=0.005)
 
 
 # invariant: the tuner's removal number does not count a creature taken

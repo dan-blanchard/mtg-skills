@@ -236,7 +236,8 @@ def test_the_taps_row_sizes_a_tap_and_words_the_rest():
     """The coverage rows (Brawl board): a sized tap at this number's value, input
     stated; an own tap unsized with :data:`ta.OWN_TAP`."""
     taps = next(f for f in fm.FAMILIES if f.name == "taps")
-    assert taps.units == (fm.TAPPED, fm.KEPT_DOWN, fm.ENTERED_TAPPED)
+    theirs = (fm.TAPPED, fm.KEPT_DOWN, fm.ENTERED_TAPPED)
+    assert taps.units == (*theirs, fm.YOURS_TAPPED)
     ((_link, row),) = fm.link_rows(taps, test_card("Dispatch"))
     assert (row["state"], row["input"]) == ("sized", "stated")
     assert _between(row["value"], 0.6484)

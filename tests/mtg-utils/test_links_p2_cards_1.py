@@ -20,8 +20,8 @@ from mtg_utils.testkit import test_card
 @pytest.mark.parametrize(
     ("name", "low", "high"),
     [
-        # two basic land types, each a filtered card at a quarter
-        ("Voda Sea Scavenger", 0.36, 0.44),  # .837 x .95 x 2 x .25 = .398
+        # the basic land types counted in its own set, each a filtered card at a quarter
+        ("Voda Sea Scavenger", 0.52, 0.63),  # .837 x .95 x 2.89 x .25 = .575
         # three cards and as many filtered as the mean artifact is out, about one
         ("Cerebral Download", 1.95, 2.29),  # .674 x .95 x (3 + .25) = 2.08
         # a creature on top .34, else a filtered card: .46 landfalls x .95 x .51
@@ -58,15 +58,27 @@ def test_the_one_opponent_who_draws_with_you_draws_as_many() -> None:
 @pytest.mark.parametrize(
     ("name", "low", "high"),
     [
-        # .594 uses x .95 x an Equipment among the 27 cards left .51
-        ("Honored Knight-Captain", 0.25, 0.32),
-        ("Godo, Bandit Warlord", 0.25, 0.32),  # .594 x .95 x .51 = .29
-        # its end steps, each with one of a mean of .08 to .15 enchantment cards
-        ("Yuna, Hope of Spira", 0.20, 0.25),
+        # .594 uses x .95 x an Equipment among the 24 to 27 cards left, by what its own
+        # set plays: EOE .0145 of the nonland cards, .0084 of all, .20 = .113
+        ("Honored Knight-Captain", 0.1, 0.125),
+        # FIN .0936, .0538 of all, .75 = .42
+        ("Godo, Bandit Warlord", 0.38, 0.47),
+        # its end steps, each finding one of a mean of .04 (turn 4) to .29 (turn 9)
+        # enchantment cards: .048 of FIN's spells are creatures too, .010 over all; the
+        # sum over its turns out .324 x .95
+        ("Yuna, Hope of Spira", 0.28, 0.34),
         # two cases moved from the arrivals quick pass's words, read by row R2N.G4.c1:
-        # its uses x .95 x about two cards in the hand x .027 an Equipment
-        ("Stoneforge Mystic", 0.044, 0.055),
-        ("Glimpse the Core", 0.004, 0.009),  # a Cave: hardly ever there
+        # its uses x .95 x about two cards in the hand x an Equipment
+        (
+            "Stoneforge Mystic",
+            0.0066,
+            0.0082,
+        ),  # .0071 of the nonland cards its own set (OTJ) plays, .0041 a card: .0074
+        (
+            "Glimpse the Core",
+            0.004,
+            0.009,
+        ),  # a Cave: hardly ever there  ; the kind's share in the card's own sets (shapes-5)
         # .83 x .95 x .49 (two levels) x .11 noncreature permanent cards there
         ("Builder's Talent", 0.050, 0.067),
     ],

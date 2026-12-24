@@ -45,9 +45,9 @@ def _figure(name: str, family: str, part: str) -> float:
 
 
 def test_a_price_never_covers_its_line() -> None:
-    # hexproof from one colour has no number yet: the card discarded for it is a price
+    # a save that asks a historic card discarded has no number: the card is a price
     # (CR 602.1a), so the line stays uncounted
-    card = test_card("Mondo Gecko")
+    card = test_card("Sanctum Spirit")
     assert any(map(is_price, card_draw_links(card)))
     (line,) = [
         one
@@ -89,11 +89,23 @@ def test_a_card_in_a_graveyard_deals_no_bite() -> None:
 
 
 def test_a_treasure_made_as_it_arrives_is_cracked_later() -> None:
-    # 1.49 turns out after its first (2.28 with it) x .293 Treasures of its own given up
-    # a turn x half a round of what a 3/2 is worth over a 2/2 (1.5 to 1.9 points) = .35,
-    # x .7 for "a Treasure" (row R2B.G4, which its own count holds already: LOW)
+    # 1.49 turns out after its first (2.28 with it) x half a round of what a 3/2 is worth
+    # over a 2/2 (1.5 to 1.9 points) x the turns with a Treasure given up: .293 of its own
+    # beside one in ten by the deck's other cards (the ladder's `seldom`), 1 - .707 x .9 =
+    # .364: .35 x .364 / .293 = .43
     got = _figure("Captain Lannery Storm", "boosts", "yours")
-    assert 0.22 <= got <= 0.28, got
+    assert 0.39 <= got <= 0.47, got
+
+
+def test_a_spell_of_one_kind_or_the_other_reads_both() -> None:
+    # "a noncreature spell or a Dragon spell", written as one filter with two arms: half
+    # a one on an own turn from the fifth on, .12 on the other player's, over the 1.2
+    # turns it is out per copy seen (the creature is cast from .51 of its copies, the
+    # Omen from others), its own cast not among them: .49 uses, each half a round of
+    # what a 4/4 flier is worth over a 2/4 (2.9 points)
+    name = "Runescale Stormbrood // Chilling Screech"
+    got = _figure(name, "boosts", "yours")
+    assert 0.549 <= got <= 0.793, got  # from the code
 
 
 def test_mana_paid_beside_an_arrival_is_there_on_the_turns_that_have_both() -> None:
@@ -135,8 +147,9 @@ def test_a_graveyard_gives_no_more_than_it_comes_to_hold(monkeypatch) -> None:
     often = dataclasses.replace(plan, profile=tuple((t, 10.0) for t in range(5, 9)))
     monkeypatch.setattr(arrivals_impact, "use_plan", lambda *_a, **_k: often)
     got = arrivals_impact.link_arrivals(link, card, LIMITED)
-    # .129 enchantment cards in the graveyard on own turn 8, the last of the four
-    assert 0.11 <= got.events.yours_noncreature <= 0.14
+    # enchantment cards in the graveyard on own turn 8, the last of the four, in the sets
+    # that play the card: 1.4 creature cards x .082 and 1.1 others x .118
+    assert 0.21 <= got.events.yours_noncreature <= 0.28
 
 
 def test_cards_given_up_are_not_there_again() -> None:

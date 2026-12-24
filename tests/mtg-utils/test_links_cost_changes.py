@@ -169,9 +169,12 @@ def test_a_named_ability_and_an_abilitys_own_discount():
     assert discounts_itself(own)
 
 
-def test_without_paying_its_mana_cost_is_no_reduction():
-    # an alternative cost (CR 118.9): no link of this family
-    assert _links("Omniscience") == ()
+def test_without_paying_its_mana_cost_saves_the_whole_of_it():
+    # an alternative cost (CR 118.9), not a reduction: a link of its own rule and verb,
+    # read at the greatest measured cut (row R2C.free.e9)
+    link = _one("Omniscience")
+    assert (link.rule, link.verb) == ("118.9", "CastFromHandFree")
+    assert (link.what, link.whose, link.direction) == ("spells", "yours", "reduce")
 
 
 def test_a_discount_handed_to_other_cards_is_not_the_cards_own():

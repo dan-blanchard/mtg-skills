@@ -42,7 +42,12 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import five_colours, having, legacy, terms
-from mtg_utils._analysis.links.choices import Option, option_of, spell_modes
+from mtg_utils._analysis.links.choices import (
+    Option,
+    of_its_half,
+    option_of,
+    spell_modes,
+)
 from mtg_utils._analysis.links.deaths import (
     USE_FACTS,
     ability_blockers,
@@ -61,12 +66,15 @@ from mtg_utils._analysis.links.draws import (
     repeated_amount,
     token_names,
 )
+from mtg_utils._analysis.links.how_often import Event
 from mtg_utils._analysis.links.outcomes import Branch, other_arm
 from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.reads import (
     TARGETED_PLAYER_CONTROLLERS,
+    YOU_AND_OPPONENT_SCOPE,
     _iter_typed_nodes,
     ability_cost,
+    aggregate_filter,
     attacking_player_side,
     controller_side,
     cost_mana_asked,
@@ -74,6 +82,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     damage_target_names_a_player,
     drawing_players,
     effect_child_items,
+    effect_owner_player_scope,
     effect_player_reach,
     effect_reaches_permanent,
     effect_reaches_player,
@@ -84,6 +93,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_predicates,
     filter_subtypes,
     fixed_count,
+    gating_wrappers,
+    given_instead,
     instruction_player,
     is_made_tokens_end,
     is_self_cast_trigger,
@@ -584,6 +595,8 @@ class LifeLink:
     #: ``devotion``, ``theirs:<types>`` …), ``""`` otherwise; the number reads
     #: it at the board's count (``mana_impact.count_on``).
     board_count: str = ""
+    #: What a printed number adds to the X it moves ("X plus 2 damage").
+    x_plus: int = 0
     #: For any other counted amount, the key of what it counts
     #: (``how_many.amount_key``), ``""`` where nothing answers; the printed multiple;
     #: the artifacts the same ability made before it, for a count of your artifacts.
@@ -599,7 +612,8 @@ class LifeLink:
     #: unit types as combat damage ("Whenever equipped creature deals combat
     #: damage to a player" — phase's ``damage_kind`` ``Combat``) or on the
     #: card's own combat damage (:attr:`combat` ``damage_player`` /
-    #: ``damage_creature``). The number does not size it (a later design).
+    #: ``damage_creature``). The number reads the second at that combat's rate
+    #: (``life_impact.link_status``).
     combat_damage: bool = False
     #: For a predefined token's own ability (:data:`LIFE_TOKENS`), the tokens
     #: one use of the making instruction makes (its ``count``); ``None`` for
@@ -625,10 +639,16 @@ class LifeLink:
     #: player decides it (pays or chooses to stop it); the creatures it gives
     #: up as it resolves (with an activation cost's).
     conditional: bool = False
+    #: The greatest total power or toughness of all your creatures a condition on it
+    #: asks for ("if creatures you control have total toughness 40 or greater"); 0
+    #: for none.
+    total_asked: int = 0
     own_condition: bool = False
     cast_elsewhere: bool = False
     optional: bool = False
     opponent_decides: bool = False
+    #: What another player may give to be spared it (``reads.given_instead``).
+    instead: str = ""
     #: The exclusive outcomes it sits in, outermost first (``outcomes.Branch``,
     #: the record's, ``legacy.branches``).
     branch: tuple[Branch, ...] = ()
@@ -667,7 +687,7 @@ class LifeLink:
     watched: tuple[str, ...] = ()
     hosted: int | None = None
     landfall: bool = False
-    rate_event: str = ""
+    rate_event: str | Event = ""
     #: For "whenever a player casts ..., ... to that player": whose casts this half
     #: counts and of which kind, ``yours:<kind>`` or ``theirs:<kind>`` of
     #: ``data/own_cast_rates.json`` (:func:`_by_caster`); ``""`` for any other link.
@@ -847,6 +867,8 @@ class _Read:
     mode: int | None
     #: Whose a granted body's "you" is: the holder's controller.
     holder: str = "yours"
+    #: The handed-out trigger the body is of, else ``None``.
+    trigger: object = None
 
 
 def _as_holder(whose: str, holder: str) -> str:
@@ -871,13 +893,55 @@ def _whose(read: _Read, node: object, slot: object) -> str:
     whose = _as_holder(WHOSE_OF_SIDE[side], read.holder)
     if whose not in ("each", "either"):
         return whose
-    if tag_of(slot) == "ParentTarget":
+    if tag_of(slot) == "ParentTarget" or _of_no_event(read, node, slot):
         named = _named_before(read, node)
-        # a gain of "target player" is no choice of its own: the player an edict is
-        # aimed at gains by it (Devour Flesh), so it keeps no side
-        if named == "theirs" or (named and tag_of(node) != "GainLife"):
+        if named == "chosen" and tag_of(node) == "GainLife":
+            # a gain of "target player" is no choice of its own: an edict is aimed at an
+            # opponent, who gains by it (Devour Flesh); after any other it keeps no side
+            named = "theirs" if _gives_up_before(read, node) else ""
+        if named:
             return _as_holder(named, read.holder)
     return _opposing(read, slot) or whose
+
+
+def _of_no_event(read: _Read, node: object, slot: object) -> bool:
+    """Whether "that player" is typed as an event's in a spell or an activated ability,
+    which has none: the player it targets ("Target player sacrifices an artifact ...
+    deals 2 damage to that player": Structural Collapse)."""
+    if tag_of(slot) != "TriggeringPlayer" or read.unit.origin != "ability":
+        return False
+    steps = _steps(read.root)
+    return any(step.node is node and not step.delayed for step in steps)
+
+
+def _before(read: _Read, node: object) -> list[object]:
+    """The instructions of ``node``'s own mode before it, the nearest first."""
+    steps = _steps(read.root)
+    at = next((i for i, step in enumerate(steps) if step.node is node), 0)
+    mode = steps[at].mode if steps else None
+    return [step.node for step in reversed(steps[:at]) if step.mode == mode]
+
+
+def _gives_up_before(read: _Read, node: object) -> bool:
+    """Whether the player targeted before ``node`` is made to sacrifice (CR 701.21a)."""
+    return any(
+        tag_of(earlier) == "Sacrifice"
+        and filter_controller(arm) in TARGETED_PLAYER_CONTROLLERS
+        for earlier in _before(read, node)
+        for arm in or_arms(getattr(earlier, "target", None))
+    )
+
+
+def _is_that_permanent(read: _Read, node: object) -> bool:
+    """Whether damage to what an instruction before it named is damage to a permanent:
+    the nearest one that deals damage or only targets names permanents alone ("2 damage
+    to target creature or planeswalker. If ..., instead it deals 3 damage to that
+    permanent": Torch the Tower)."""
+    for earlier in _before(read, node):
+        if tag_of(earlier) in ("DealDamage", "TargetOnly"):
+            arms = or_arms(getattr(earlier, "target", None))
+            return bool(arms) and all(filter_core_types(arm) for arm in arms)
+    return False
 
 
 def _named_before(read: _Read, node: object) -> str:
@@ -946,15 +1010,20 @@ def _opposing(read: _Read, slot: object) -> str:
     deals combat damage (CR 506.2: Krydle), the controller of the creature that blocks
     or is blocked by it (Assembled Alphas), each player of a "for each opponent who
     doesn't" (Braids); ``""`` for any other ("whenever a player casts" is both sides':
-    :func:`_by_caster`)."""
-    if read.unit.origin != "trigger":
+    :func:`_by_caster`). The creature an Equipment or an Aura is on, or that has the
+    trigger from another permanent, is yours unless its holder is an opponent
+    (Quietus Spike, Ninja's Blades)."""
+    node, tag = read.trigger, tag_of(slot)
+    if node is None:
+        node = read.unit.node if read.unit.origin == "trigger" else None
+    if node is None or read.holder == "theirs":
         return ""
-    node, tag = read.unit.node, tag_of(slot)
     watched = getattr(node, "valid_card", None)
     mine = tag_of(watched) == "SelfRef"
     if tag == "TriggeringPlayer":
         side = controller_side(str(getattr(watched, "controller", None) or ""))
-        dealt = tag_of(getattr(node, "valid_source", None)) == "SelfRef" and (
+        source = tag_of(getattr(node, "valid_source", None))
+        dealt = source in ("SelfRef", "AttachedTo") and (
             getattr(node, "damage_kind", None) == "CombatOnly"
         )
         return "theirs" if side == "opponents" or dealt else ""
@@ -1036,7 +1105,10 @@ def _damage_player(read: _Read, node: TypedMirrorNode) -> tuple[str, bool] | Non
     if tag in _ANY_TARGET_TAGS or tag == "Or" or (tag == "Typed" and permanent):
         # a target the controller picks among players and permanents
         return _as_holder("chosen", read.holder), permanent
-    return _whose(read, node, recipient), False
+    whose = _whose(read, node, recipient)
+    if whose == "either" and tag == "ParentTarget" and _is_that_permanent(read, node):
+        return None
+    return whose, False
 
 
 def _can_be_a_creature(recipient: object) -> bool:
@@ -1121,6 +1193,16 @@ def _its_own(read: _Read, count: object, before: list[object]) -> bool:
     )
 
 
+def _more_than_x(count: object) -> int:
+    """:attr:`LifeLink.x_plus` of "X plus 2": the printed number beside an X its
+    controller paid; 0 for any other amount."""
+    inner = getattr(count, "inner", None) if tag_of(count) == "Offset" else None
+    if tag_of(getattr(inner, "qty", None)) != "Variable":
+        return 0
+    more = getattr(count, "offset", 0)
+    return more if isinstance(more, int) else 0
+
+
 def _link(
     read: _Read,
     step: _Step,
@@ -1137,6 +1219,8 @@ def _link(
     # number, the life one repetition moves is kept beside it (:attr:`each`)
     base = count_amount(count)
     amount, kind, counts = repeated_amount(read.root, step.node, *base)
+    if kind == "counted" and (plus := _more_than_x(count)):
+        kind, more["x_plus"] = "x", plus
     each = base[0] if base[1] == "fixed" and amount is None else None
     repeat = effect_wrapper_field(read.root, step.node, "repeat_for")
     counted = repeat if each is not None else count
@@ -1165,9 +1249,31 @@ def _link(
         mode=step.mode if step.mode is not None else read.mode,
         each=each,
         board_count=board_count,
+        total_asked=_total_asked(read.root, step.node),
+        instead="" if whose == "yours" else given_instead(read.root, node),
         **_record_facts(read.tree, node, verb, share=counted_share(whose)),
         **more,
     )
+
+
+def _total_asked(root: object, node: object) -> int:
+    """The greatest bound a condition gating ``node`` sets on the total power or
+    toughness of all your creatures (:attr:`LifeLink.total_asked`), 0 for none."""
+    holders = (*gating_wrappers(root, node).wrappers, root)
+    most = 0
+    for holder in holders:
+        cond = getattr(holder, "condition", None)
+        qty = getattr(getattr(cond, "lhs", None), "qty", None)
+        mine = aggregate_filter(qty)
+        if (
+            mine is not None
+            and getattr(qty, "function", "") == "Sum"
+            and getattr(qty, "property", "") in ("Power", "Toughness")
+            and filter_controller(mine) == "You"
+            and getattr(cond, "comparator", "") == "GE"
+        ):
+            most = max(most, fixed_count(getattr(cond, "rhs", None)) or 0)
+    return most
 
 
 def _beside(read: _Read, step: _Step) -> Iterator[TypedMirrorNode]:
@@ -1317,7 +1423,7 @@ def _token_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
     # a Role made by a chapter leaves that much later
     chapter = getattr(read.unit.node, "saga_chapter", 0) if link_dies(row) else 0
     made, made_kind, _ = count_amount(getattr(node, "count", None))
-    yield replace(
+    out = replace(
         link,
         made=made if made_kind == "fixed" else None,
         rule=f"{row.rule} + 111.2",
@@ -1333,6 +1439,15 @@ def _token_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
         chapter=chapter if isinstance(chapter, int) else 0,
         option=option_of(read.tree, read.unit, node=node),
     )
+    yield out
+    if whose == "yours" and _with_an_opponent(read, node):
+        yield replace(out, whose="theirs")
+
+
+def _with_an_opponent(read: _Read, node: object) -> bool:
+    """Whether an instruction read as yours is an opponent's too ("You and target
+    opponent each create a Food token")."""
+    return effect_owner_player_scope(read.root, node) == YOU_AND_OPPONENT_SCOPE
 
 
 def _pairs(links: list[tuple[_Step, LifeLink]], key: str) -> list[LifeLink]:
@@ -1665,7 +1780,9 @@ def _granted_links(
         holder = granted.holder
         if holder == "chosen" and _hobbles(tree):
             holder = "theirs"
-        read = _Read(tree, unit, granted.root, granted.way, mode, holder)
+        read = _Read(
+            tree, unit, granted.root, granted.way, mode, holder, granted.trigger
+        )
         cost = ability_cost(getattr(ability, "cost", None)) if ability else None
         paid = _pays_life(getattr(ability, "cost", None)) if ability else None
         made = legacy.chosen_at_random(tree, granted.token)
@@ -1974,10 +2091,12 @@ def card_life_links(card: dict) -> tuple[LifeLink, ...]:
         if turned and tree.name != front
         else link
         for tree in trees_for(dict(card))
-        for link in life_links(tree)
+        for link in of_its_half(tree, life_links(tree))
     )
     return made + tuple(
-        link for tree in land_drop_faces(card) for link in _entry_payment_links(tree)
+        link
+        for tree in land_drop_faces(card)
+        for link in of_its_half(tree, _entry_payment_links(tree))
     )
 
 

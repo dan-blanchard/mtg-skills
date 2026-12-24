@@ -104,6 +104,8 @@ class Branch(NamedTuple):
     #: card just looked at off a library ("If it's a land card, ... Otherwise, put it
     #: into your hand"), whose chance is a deck's own (:func:`arm_value`).
     asks: tuple[str, ...] = ()
+    #: How often its condition holds, where a file counts it (``gates.settled``).
+    counted: float | None = None
 
 
 def other_arm(one: Sequence[Branch], two: Sequence[Branch]) -> bool:

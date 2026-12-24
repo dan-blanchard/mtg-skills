@@ -86,7 +86,7 @@ def test_the_removal_row_on_each_board() -> None:
 def test_an_event_and_your_own_side_are_counted_whole() -> None:
     card = test_card("Man-o'-War")
     left = impact.impact(card, LIMITED, "theirs", blinks=True)[0]
-    assert left == pytest.approx(0.766, abs=0.001)
+    assert left == pytest.approx(0.7684, abs=0.001)  # from the code
     assert impact.impact(test_card("Evacuation"), LIMITED, "yours")[0] > 1
 
 

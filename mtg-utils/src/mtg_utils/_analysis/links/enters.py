@@ -40,8 +40,8 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import legacy, terms
-from mtg_utils._analysis.links.boosts import asked, rule_tokens
+from mtg_utils._analysis.links import asked_puts, legacy, terms
+from mtg_utils._analysis.links.boosts import rule_tokens
 from mtg_utils._analysis.links.choices import Option, option_of, spell_modes
 from mtg_utils._analysis.links.deaths import (
     USE_FACTS,
@@ -56,6 +56,8 @@ from mtg_utils._analysis.links.deaths import (
     ultimate_cost,
     unit_use_facts,
 )
+from mtg_utils._analysis.links.holds import asked
+from mtg_utils._analysis.links.how_often import Event
 from mtg_utils._analysis.links.life import (
     _TURNED_LAYOUTS,
     _Step,
@@ -74,6 +76,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     SELF_LEAVE_EVENTS,
     _fixed_count,
     ability_cost,
+    asks_own_name,
     bars_the_fight,
     combat_damage_hits_opponent,
     counts_every_player,
@@ -100,6 +103,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_static_defs,
     list_field,
     memo_on,
+    moved_a_land,
     once_with_its_removal,
     or_arms,
     puts_under_your_control,
@@ -525,6 +529,19 @@ class EnterLink:
     #: equal to this creature's power" — Fiendish Panda, Alesha): the power printed on
     #: it (CR 208.1). ``None`` for every other bound (``narrowed`` says ``counted``).
     own_bound: int | None = None
+    #: What a bound on the put card counts ("mana value X or less, where X is the life
+    #: you gained this turn"), and what the one condition on the put asks, by phase's
+    #: tag of each (``asked_puts.facts``); ``""`` where there is none.
+    bound_on: str = ""
+    asks_for: str = ""
+    #: Whether its trigger watches the card itself beside another kind ("Whenever this
+    #: creature or another creature you control with flying dies": Jackdaw Savior),
+    #: whose narrowing (``watched``) the card's own death does not stand under.
+    itself_too: bool = False
+    #: Whether the card comes back with the counters it had less one, that its return
+    #: asks for (Nine-Lives Familiar's revival counters): it comes back from its next
+    #: death too.
+    comes_again: bool = False
     #: Whether the card it finds is asked by this card's OWN name ("a card named
     #: Magitek Infantry" on itself; CR 201.2a): another copy of the card.
     own_name: bool = False
@@ -605,7 +622,7 @@ class EnterLink:
     watched: tuple[str, ...] = ()
     hosted: int | None = None
     landfall: bool = False
-    rate_event: str = ""
+    rate_event: str | Event = ""
     use_kind: str = ""
     sick: bool = False
     animation: tuple[int, str] | None = None
@@ -706,7 +723,7 @@ def _lands_only(types: tuple[str, ...]) -> bool:
     """Whether the card put can only be a land: the mana family's land put
     (``mana._land_put`` reads a move whose filter's core types are exactly
     ``Land``), never this family's."""
-    return set(types) == {"Land"}
+    return set(types) - {"Card"} == {"Land"}
 
 
 def _finder_zones(node: object) -> tuple[str, ...]:
@@ -835,6 +852,16 @@ def _found(read: _Read, steps: list[_Step], at: int, node: TypedMirrorNode) -> _
         event = getattr(read.unit.node, "event", None)
         zones = ("Hand",) if event == "Discard" else origins
         return _Found("self", zones, None)
+    went = getattr(read.trigger, "destination", None)
+    if ftag == "ParentTarget" and went in _FROM_ZONES:
+        # "Whenever one or more land cards are put into your graveyard from your
+        # library, put them onto the battlefield" (Hedge Shredder), "When this creature
+        # dies, ... return it" at the next end step: what the trigger watched
+        watched = getattr(read.trigger, "valid_card", None)
+        if tag_of(watched) == "SelfRef":
+            return _Found("self", origins or (went,), watched)
+        if _lands_only(filter_core_types(watched)):
+            return _Found("trigger", origins or (went,), watched)
     return _Found("unread", origins, filt)
 
 
@@ -885,6 +912,15 @@ def _self_zones(
     activation = getattr(unit, "activation_zone", None)
     if isinstance(activation, str) and activation != "Battlefield":
         zones.append(activation)
+    # "Activate only if this card is in your graveyard" (Loathsome Troll)
+    zones += [
+        zone
+        for rule in list_field(unit, "activation_restrictions")
+        if tag_of(inner := getattr(getattr(rule, "data", None), "inner", None))
+        == "SourceInZone"
+        and isinstance(zone := getattr(inner, "zone", None), str)
+        and zone != "Battlefield"
+    ]
     if zones:
         return tuple(zones)
     if (
@@ -1023,6 +1059,12 @@ def _zone_whose(read: _Read, node: TypedMirrorNode, found: _Found) -> str:
         )
         if player in _YOU_PLAYERS:
             return "yours"
+        if (
+            player == "Typed"
+            and filter_controller(getattr(found.finder, "target_player", None))
+            == "Opponent"
+        ):
+            return "theirs"  # "Search target opponent's library" (Bribery)
         return "theirs" if player in _OPPONENT_PLAYERS else "any"
     hit = graveyard_recursion(node, whoever=True)
     if hit is not None and hit.whose:
@@ -1345,7 +1387,13 @@ def _narrowed(read: _Read, node: TypedMirrorNode, found: _Found) -> tuple[str, .
     a rule over its targets together (``reads.effect_target_constraints``:
     "total mana value 4 or less" — Lively Dirge, ``TotalManaValue:LE:4``)."""
     together = (_narrowing_token(c) for c in effect_target_constraints(read.root, node))
-    return tuple(sorted({*_narrowing(found.filt), *together}))
+    asked = set(_narrowing(found.filt))
+    arms = [set(_narrowing(arm)) - asked for arm in or_arms(found.filt)]
+    if asked == {"InAnyZone"} and len(arms) > 1 and all(len(arm) == 1 for arm in arms):
+        # "an Aura or Equipment card from your hand or graveyard" (Danitha): each arm
+        # names the zones, and one kind of its own
+        asked.add(f"Either:{'|'.join(sorted(arm.pop() for arm in arms))}")
+    return tuple(sorted({*asked, *together}))
 
 
 def _own_bound(read: _Read, found: _Found) -> int | None:
@@ -1360,7 +1408,24 @@ def _own_bound(read: _Read, found: _Found) -> int | None:
                 and tag_of(getattr(counted, "scope", None)) == "Source"
             ):
                 return read.tree.power
+            if (
+                (tag_of(prop), getattr(prop, "comparator", ""))
+                == ("PtComparison", "LE")
+                and getattr(prop, "stat", None) == tag_of(counted) == "Power"
+                and tag_of(getattr(read.trigger, "valid_card", None)) == "SelfRef"
+            ):
+                # "When this creature dies, return another ... with equal or lesser
+                # power" (Body Launderer): the card its own trigger watches
+                return read.tree.power
     return None
+
+
+def _conditions(read: _Read, steps: list[_Step], at: int) -> tuple[object, ...]:
+    """The conditions a put stands under: its trigger's, and the instruction's own."""
+    own = effect_wrapper_field(read.root, steps[at].node, "condition")
+    return tuple(
+        c for c in (getattr(read.trigger, "condition", None), own) if tag_of(c)
+    )
 
 
 _SADDLED = "IsSaddled"
@@ -1368,15 +1433,7 @@ _SADDLED = "IsSaddled"
 
 def _own_name(read: _Read, found: _Found) -> bool:
     """:attr:`EnterLink.own_name`: every arm of the filter names this card."""
-    arms = or_arms(found.filt)
-    return bool(arms) and all(
-        any(
-            tag_of(prop) == "Named"
-            and str(getattr(prop, "name", "")).casefold() == read.tree.name.casefold()
-            for prop in list_field(arm, "properties")
-        )
-        for arm in arms
-    )
+    return asks_own_name(found.filt, read.tree.name)
 
 
 def _role(later: list[_Step]) -> int:
@@ -1491,7 +1548,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         if found.named_by == "self"
         else (filter_core_types(found.filt) or types)
     )
-    if _lands_only(raw):
+    if _lands_only(raw) or (not raw and moved_a_land(read.root, node)):
         # "land and/or legendary permanent cards" (a ``Permanent`` arm) is no
         # land-only put: the core types as the mana family reads them
         return None
@@ -1527,11 +1584,17 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         or (
             found.named_by == "found"
             and "Creature" in types
-            and _zone_whose(read, node, found) == "yours"
+            and (
+                _zone_whose(read, node, found) == "yours"
+                or set(found.zones) == {"Library"}
+            )
         ),
         narrowed=() if found.named_by == "self" else _narrowed(read, node, found),
         own_bound=_own_bound(read, found),
+        **asked_puts.facts(found.filt, _conditions(read, steps, at)),
         own_name=_own_name(read, found),
+        comes_again=found.named_by == "self"
+        and any(tag_of(c[1]) == "ClampMin" for c in held if len(c) > 1),
         # a Role an ability of the card's own makes is the boosts family's
         role=_role(steps[at + 1 :]) if read.granted else 0,
         names=_names(read, found),
@@ -1786,9 +1849,17 @@ def _tree_links(tree: ConceptTree) -> tuple[EnterLink, ...]:
                     cast=unit.origin == "ability" and unit.kind == "Spell",
                     from_hand=link.from_hand or "|hand:" in key,
                     unpriced=tuple(dict.fromkeys(words)),
+                    itself_too=bool(link.watched)
+                    and unit.trigger_event == "dies"
+                    and _watches_itself(unit),
                 )
             )
     return tuple(out)
+
+
+def _watches_itself(unit: AbilityUnit) -> bool:
+    watched = or_arms(getattr(unit.node, "valid_card", None))
+    return len(watched) > 1 and any(tag_of(arm) == "SelfRef" for arm in watched)
 
 
 def enter_links(tree: ConceptTree) -> tuple[EnterLink, ...]:
@@ -1804,7 +1875,13 @@ def card_enter_links(card: dict) -> tuple[EnterLink, ...]:
     front = str(card.get("name") or "").split(" // ")[0]
     turned = card.get("layout") in _TURNED_LAYOUTS
     trees = trees_for(dict(card))
-    back = next((t for t in trees if t.name != front), None) if turned else None
+    # one face of a card read by itself (``faces``: the card's id, a bar, the face)
+    # still arrives as its other face does
+    oid, bar, _face = str(card.get("oracle_id") or "").partition("|")
+    every = trees_for({**card, "oracle_id": oid}) if bar else trees
+    named = str(card.get("name") or "") if bar else front
+    behind = (t for t in every if t.name != named)
+    back = next(behind, None) if turned or bar else None
     out: list[EnterLink] = []
     for tree in trees:
         away = turned and tree.name != front

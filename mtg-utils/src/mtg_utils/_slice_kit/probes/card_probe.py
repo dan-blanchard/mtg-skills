@@ -67,6 +67,8 @@ def show(name, board, family):
         )
     if getattr(r, "gift", ""):  # a tree before this field has none
         print(f"  {r.gift}")
+    for price in getattr(r, "prices", ()):
+        print(f"  {price}")
     for n in r.not_read:
         print(f"  not read: {n.face} {n.ability}: {n.why}")
     for e in r.errors:

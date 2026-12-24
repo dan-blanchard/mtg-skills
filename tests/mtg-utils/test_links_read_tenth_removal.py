@@ -23,10 +23,10 @@ def test_when_you_cast_this_spell_is_added_to_the_attack(board):
     assert total > 1.3 * max(each)
 
 
-# invariant: "whenever you cast" another spell has no counted rate on either tree
-def test_a_whenever_you_cast_trigger_stays_the_alternative():
+def test_a_whenever_you_cast_trigger_is_counted():
+    """Of a kind and dear: as often as a spell of mana value 6 or more, x .7."""
     links = card_leave_links(test_card("Kozilek's Return"))
-    assert any(impact._unrated_trigger(link) for link in links)
+    assert not any(impact._unrated_trigger(link) for link in links)
 
 
 def test_red_or_green_is_one_narrowing():

@@ -14,12 +14,14 @@ from mtg_utils.testkit import test_card
 @pytest.mark.parametrize(
     ("name", "hand"),
     [
-        # tapped .837 x the one condition value .7: a creature with a counter on it
-        ("Celestial Regulator", 0.586),
+        # tapped .837 x .363: a creature with a counter on it, counted (.2 of the
+        # creatures have one, one among those you hold as it enters)
+        ("Celestial Regulator", 0.304),
         # tapped .837 x .55, the rows 10 to 20 of a d20
         ("Scion of Stygia", 0.460),
-        # tapped .782 x .7: "if it's your turn"
-        ("Rapier Wit", 0.547),
+        # tapped .782 x .52: "if it's your turn", the part of an instant's casts its
+        # player makes there (.46 .55 .55 .54 on turns 3, 5, 7 and 9)
+        ("Rapier Wit", 0.409),
         # tapped .789 x about .12, the counted chance of another Knight
         ("Protocol Knight", 0.095),
         # tapped .434 x .7: "if you do" after a sacrifice

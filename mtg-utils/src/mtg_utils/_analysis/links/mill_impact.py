@@ -79,7 +79,7 @@ from mtg_utils._analysis.links.mill import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable, Iterable
 
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
@@ -198,7 +198,11 @@ def _kept(link: MillLink) -> float:
     if not link.keeps or not n:
         return 0.0
     most = range(1, min(link.keeps, n) + 1)
-    read = [got for arm in link.keeps_kind if (got := _arm_share(arm)) is not None]
+    read = [
+        got
+        for arm in link.keeps_kind
+        if (got := _arm_share(arm, link.card)) is not None
+    ]
     share = min(1.0, sum(read)) if read else float(not link.keeps_kind)
     return sum(tail(n, share, j) for j in most)
 
@@ -225,14 +229,6 @@ def _amount(link: MillLink, card: dict, board: Board, turn: int) -> float:
     else:
         many = own_count(link.counts, board, turn, card)
     return many * quick_pass.factor(row)
-
-
-def _chance(link: MillLink, board: Board) -> float:
-    """The one condition value for a condition the ability states; none for a use
-    gated on a cast from another zone than the hand."""
-    if link.cast_elsewhere:
-        return 0.0
-    return board.conditional if link.conditional else 1.0
 
 
 def zero_word(card: dict, link: MillLink, _board: Board) -> str:
@@ -291,6 +287,37 @@ def _the_rest(link: MillLink, card: dict, board: Board, turn: int) -> float:
     return (1 - met) * quick_pass.factor(quick_pass.row(REST_ROW))
 
 
+def over_a_game(
+    card: dict, link: MillLink, board: Board, of: Callable[[float], float]
+) -> float:
+    """What ``of`` says of the cards one use of ``link`` mills off ONE library, over the
+    uses of a game on ``board``, per seen copy: the cards themselves, or how often a
+    trigger that waits for them goes off (:mod:`fed`); 0 where the number leaves the
+    link unsized."""
+    if zero_word(card, link, board) or link.cast_elsewhere:
+        return 0.0
+    link, holds_on = gates.by_turn(link, card, board)
+    each = sum(
+        count
+        * holds_on(turn)
+        * of(_amount(link, card, board, turn))
+        * _the_rest(link, card, board, turn)
+        for turn, count in _profile(link, card, board)
+    )
+    if link.verb == DREAD and link.side in _THEIRS:
+        # the countered spell's controller's: only where one is countered
+        each *= share_that_counters(card, link.unit, board)
+    return each
+
+
+def libraries(link: MillLink, board: Board, whose: str = "") -> int:
+    """How many libraries one use of ``link`` mills: yours and each opponent's it
+    reaches, or those of ``whose`` side alone (``yours``, ``theirs``)."""
+    players = 1 if link.one_player else board.opponents
+    mine = link.side in _YOURS and whose != "theirs"
+    return mine + (players if link.side in _THEIRS and whose != "yours" else 0)
+
+
 def link_milled(card: dict, link: MillLink, board: Board) -> LinkMilled:
     """``link``'s cards milled over a game on ``board``, per seen copy, each part
     (the module docstring): 0 with its word where the number leaves it unsized
@@ -298,21 +325,10 @@ def link_milled(card: dict, link: MillLink, board: Board) -> LinkMilled:
     word = zero_word(card, link, board)
     if word:
         return LinkMilled(word=word)
-    used = sum(
-        count * _amount(link, card, board, turn) * _the_rest(link, card, board, turn)
-        for turn, count in _profile(link, card, board)
-    )
-    if (counted := gates.pumped_dies(link, card)) is not None:
-        met = gates.when(counted, printed_value(card), board, stays_as(card))
-        used, link = used * met(1), replace(link, conditional=False)
-    each = used * _chance(link, board)
-    if link.verb == DREAD and link.side in _THEIRS:
-        # the countered spell's controller's: only where one is countered
-        each *= share_that_counters(card, link.unit, board)
-    players = 1 if link.one_player else board.opponents
+    each = over_a_game(card, link, board, lambda cards: cards)
     return LinkMilled(
         yours=each if link.side in _YOURS else 0.0,
-        theirs=each * players if link.side in _THEIRS else 0.0,
+        theirs=each * libraries(link, board, "theirs"),
         aimed=each if link.side == "target_player" else 0.0,
         words=link_words(link),
     )

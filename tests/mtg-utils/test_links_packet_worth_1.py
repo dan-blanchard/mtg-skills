@@ -57,10 +57,10 @@ def test_a_targeted_holder_is_the_one_you_choose() -> None:
         ("Gandalf's Sanction", "theirs", 0.763 * 0.95),
         # .763 cast, .95: four damage past a mean toughness of 2.3 among what it kills
         ("Flame Spill", "theirs", 0.763 * 0.95 * 1.7),
-        # 2.77 turns out, .11 gains a round, one more life each, .95
-        ("Knight of Dawn's Light", "yours", 2.77 * 0.11 * 0.95),
-        # 2.23 turns, .125 on its later ones: ONE doubled adds one
-        ("The Wind Crystal", "yours", 2.23 * 0.125 * 0.95),
+        # 2.77 turns out, .146 gains a round in the sets that ask, one more life each, .95
+        ("Knight of Dawn's Light", "yours", 2.77 * 0.146 * 0.95),
+        # 2.23 turns, .177 on its later ones: ONE doubled adds one
+        ("The Wind Crystal", "yours", 2.23 * 0.177 * 0.95),
     ],
 )
 def test_life(name: str, side: str, hand: float) -> None:
@@ -77,9 +77,9 @@ def test_an_aura_that_kills_nothing_keeps_its_drain() -> None:
 def test_a_price_that_is_a_choice_is_two_options() -> None:
     card = test_card("Bitter Triumph")
     assert [(x.option, x.printed) for x in card_options(card)] == [(0, 2), (1, 2)]
-    # each at its full number: .782 cast, .95
+    # one price, paid once: the life at .782 cast, and no card beside it
     assert _near(-life_moved(card, LIMITED).yours, 3 * 0.782)
-    assert _near(cards_lost(card, LIMITED).yours, 0.782 * 0.95)
+    assert cards_lost(card, LIMITED).yours == 0
     # a cost every cast pays is no choice
     assert not card_options(test_card("Village Rites"))
 

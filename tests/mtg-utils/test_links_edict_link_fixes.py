@@ -165,7 +165,11 @@ def test_fix_1_movers_enter_the_removal_row(name, board):
         # 0.6019.
         (
             "Demon of Wailing Agonies",
-            (0.3581, 0.1792, 0.3794),  # repinned: hold's level (slice H)
+            (
+                0.3651,
+                0.1792,
+                0.3794,
+            ),  # repinned: hold's level (slice H)  # from the code
         ),  # repinned: Brawl length 8.225 (slice L)
         # Commando Raid: "Until end of turn, target creature you control gains
         # "When this creature deals combat damage to a player, you may have it

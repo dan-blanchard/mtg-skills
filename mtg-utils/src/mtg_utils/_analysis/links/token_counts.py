@@ -24,7 +24,9 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING, cast
 
-from mtg_utils._analysis.links import fed, gates, having, how_many
+from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links import fed, gates, having, how_many, how_often
+from mtg_utils._analysis.links.holds import of_a_turn
 from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.core import _iter_typed_nodes
 from mtg_utils._card_ir.crosswalk.reads import list_field
@@ -37,7 +39,7 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.links.bodies import BodyLink, PricedEvent
     from mtg_utils._analysis.links.boosts import BoostLink
     from mtg_utils._analysis.links.how_many import Spread
-    from mtg_utils._analysis.links.impact import Board
+    from mtg_utils._analysis.links.impact import Board, Stays
 
     type OnTurn = Callable[[int], float]
 
@@ -57,7 +59,7 @@ ARTIFACT_GONE = "leaves_artifact"
 PRICE_ROW = "R2T.G9"
 #: You attacked this turn (raid): ``data/turn_counts.json``'s ``attackers``.
 ATTACKED = "attacked"
-#: "Whenever you gain life": the row of ``event_rates.json`` that counts it.
+#: "Whenever you gain life": the row that counts it.
 GAINED = "gained"
 #: One token for each opponent.
 OPPONENTS = "opponents"
@@ -114,7 +116,30 @@ def cast_for(card: dict, link: BodyLink) -> float:
         link.counts,
         getattr(link, "sized_by", ""),
     )
+    paid = paid or bool(_entered_with(card, link))
     return printed_value(card) if paid else float(card.get("cmc") or 0)
+
+
+def _entered_with(card: dict, link: BodyLink) -> Spread:
+    """The counters a card enters with by the X of its own cost, for a number that
+    counts the counters on it: the X its cast is read at (``costs.X_COST_VALUE``, spread
+    over its symbols), and none it gains later (LOW); ``()`` for any other number."""
+    from mtg_utils._analysis.links.body_presence import split_levels
+
+    if link.counts != having.OWN_COUNTERS or not _unsaid_counters(card):
+        return ()
+    symbols, _other = face_x(card, link.card)
+    return split_levels(X_COST_VALUE / symbols) if symbols else ()
+
+
+def _unsaid_counters(card: dict) -> bool:
+    """Whether the card enters with counters its text gives no number for."""
+    from mtg_utils._analysis.links.boosts import card_boost_links
+
+    return any(
+        lk.enters_with and lk.who == "self" and lk.amount != "fixed"
+        for lk in card_boost_links(card)
+    )
 
 
 def _present(card: dict, link: BodyLink) -> bool:
@@ -135,10 +160,21 @@ def _there(card: dict, link: BodyLink) -> bool:
     return _present(card, link) and stays_as(card) == "creature"
 
 
-def _makes(card: dict, subtype: str) -> bool:
+def makes_token(card: dict, subtype: str) -> bool:
     """Whether the card's own text makes a token of ``subtype``."""
     return any(
         tag_of(node) == "Token" and subtype in list_field(node, "types")
+        for tree in trees_for(dict(card))
+        for unit in tree.units
+        for node in _iter_typed_nodes(unit.node)
+    )
+
+
+def gives_kind(card: dict, subtype: str) -> bool:
+    """Whether the card's own text makes other permanents of ``subtype``: a token, or
+    one of yours that becomes one of the kind beside its other types."""
+    return makes_token(card, subtype) or any(
+        tag_of(node) == "AddSubtype" and getattr(node, "subtype", None) == subtype
         for tree in trees_for(dict(card))
         for unit in tree.units
         for node in _iter_typed_nodes(unit.node)
@@ -157,8 +193,10 @@ def _own_supply(card: dict, link: BodyLink) -> bool:
         life.route == "gain" and life.whose == "yours" for life in card_life_links(card)
     ):
         return True
+    if gates.brings_its_own(asked, card, link):
+        return True
     return any(
-        key.startswith(how_many.PERMANENT) and _makes(card, key.split(":")[-1])
+        key.startswith(how_many.PERMANENT) and makes_token(card, key.split(":")[-1])
         for key in (asked, link.counts)
     )
 
@@ -190,7 +228,6 @@ def levels(card: dict, link: BodyLink, board: Board, turn: int) -> Spread:
     """How many tokens a use on own turn ``turn`` makes, as (number, share); ``()``
     where nothing answers."""
     from mtg_utils._analysis.links.boost_impact import stated_amount
-    from mtg_utils._analysis.links.boosts import card_boost_links
 
     key, out = link.counts, _there(card, link)
     if key == OWN_COPIES:
@@ -205,19 +242,17 @@ def levels(card: dict, link: BodyLink, board: Board, turn: int) -> Spread:
     elif key == how_many.PAID_X:
         found = x_on(card, link, board, turn)
     elif key.startswith(having.OWN):
-        # an X of counters it enters with is no number the card states, and none at
+        # an X of counters it enters with is the X its cast is read at, and none at
         # all says that what it gains later is unread, never that it makes no token
-        unsaid = key == having.OWN_COUNTERS and any(
-            lk.enters_with and lk.who == "self" and lk.amount != "fixed"
-            for lk in card_boost_links(card)
-        )
+        unsaid = key == having.OWN_COUNTERS and _unsaid_counters(card)
         said = 0 if unsaid else stated_amount(key, card)
-        found = ((said, 1.0),) if said else ()
+        found = ((said, 1.0),) if said else _entered_with(card, link)
     elif key in _CREATURES and not out:
         found = board.spread("yours", turn, out=False)
     else:
         _out, itself = standing(card, link, key)
         found = how_many.levels_of(key, card, board, turn, out=out, itself=itself)
+        found = how_many.at_least_one(found, key, card)
     return tuple((n * link.count_times, share) for n, share in found)
 
 
@@ -324,7 +359,9 @@ def _gives_artifacts(card: dict) -> bool:
     )
 
 
-def later_event(card: dict, link: BodyLink) -> OnTurn | None:
+def later_event(
+    card: dict, link: BodyLink, board: Board | None = None
+) -> OnTurn | None:
     """How often a round brings the second of an event in a turn that a repeating
     maker waits for (``BodyLink.later_event``), your turn's and the opponent's added,
     or your attack with any creature (your own turn's): that IS its use, no share of
@@ -340,7 +377,8 @@ def later_event(card: dict, link: BodyLink) -> OnTurn | None:
         return _attacked
     if link.later_event == GAINED:
         return _gains(card, link)
-    return second_in_a_turn(card, link.later_event, theirs=link.on_turns == "their")
+    theirs = link.on_turns == "their"
+    return second_in_a_turn(card, link.later_event, theirs=theirs, board=board)
 
 
 def _gains(card: dict, link: BodyLink) -> OnTurn | None:
@@ -348,7 +386,6 @@ def _gains(card: dict, link: BodyLink) -> OnTurn | None:
     asks that, and the gains the card itself brings with its arrival (the Food it makes,
     eaten at the counted share of tokens used), spread over the turns it is out: its
     maker's "whenever you gain life"."""
-    from mtg_utils._analysis.links.boost_impact import event_rates
     from mtg_utils._analysis.links.impact import (
         LIMITED,
         _figure,
@@ -358,7 +395,7 @@ def _gains(card: dict, link: BodyLink) -> OnTurn | None:
     )
     from mtg_utils._analysis.links.life import card_life_links
 
-    rows = event_rates()["events"][GAINED]
+    rows = having.event_curves(GAINED) or {}
     sides = ("own",) if link.on_turns == "own" else ("own", "after")
     turns = turn_weights(printed_value(card), LIMITED, "creature")
     cast = cast_by(printed_value(card), LIMITED, "creature")
@@ -384,34 +421,68 @@ def is_counted(event: str) -> bool:
     """Whether a file counts the event a later-of-its-kind trigger waits for."""
     from mtg_utils._analysis.links.boost_impact import event_rates
 
-    return event.startswith(fed.GAVE) or event in event_rates()["events"]
+    return event in event_rates()["events"]
 
 
-def second_in_a_turn(card: dict, event: str, *, theirs: bool = False) -> OnTurn | None:
+def second_in_a_turn(
+    card: dict, event: str, *, theirs: bool = False, board: Board | None = None
+) -> OnTurn | None:
     """How often a round brings the later one of its kind in a turn that ``event`` names
     (``boosts.later_event_row``), for this card: ``None`` for a card whose own draws
-    bring it, and for an event no file counts."""
+    bring it, and for an event no file counts. With ``board``, the turn the card arrives
+    brings only what comes on the opponent's turn after it: the spell or the draw before
+    it was not seen (as ``how_often.over`` reads every other event)."""
+    from mtg_utils._analysis.links.impact import printed_value, stays_as
+
     if event == SECOND_DRAW and _draws(card):
         return None
-    if event.startswith(fed.GAVE):
-        from mtg_utils._analysis.links.impact import LIMITED
+    side = "their" if theirs else ""
+    if board is None:
+        return counted_second(event, side)
+    return since_it_came(event, printed_value(card), board, stays_as(card), side)
 
-        return fed.rate(card, event, LIMITED)
-    return counted_second(event, "their" if theirs else "")
+
+def since_it_came(
+    event: str, mana_value: float, board: Board, stays: Stays, on_turns: str = ""
+) -> OnTurn | None:
+    """:func:`counted_second` over the turns a card is out: of the copies that arrive on
+    an own turn, the opponent's turn after it alone."""
+    from mtg_utils._analysis.links.impact import arrival_profiles
+
+    whole = counted_second(event, on_turns)
+    after = counted_second(event, on_turns, after=True)
+    if whole is None or after is None:
+        return None
+    came: dict[int, float] = {}
+    out: dict[int, float] = {}
+    for first, turns in arrival_profiles(mana_value, board, stays):
+        for turn, weight in turns:
+            out[turn] = out.get(turn, 0.0) + weight
+            came[turn] = came.get(turn, 0.0) + (weight if turn == first else 0.0)
+
+    def on(turn: int) -> float:
+        new = came[turn] / out[turn] if out.get(turn) else 0.0
+        return whole(turn) * (1 - new) + after(turn) * new
+
+    return on
 
 
-def counted_second(event: str, on_turns: str = "") -> OnTurn | None:
+def counted_second(
+    event: str, on_turns: str = "", *, after: bool = False
+) -> OnTurn | None:
     """How often a round brings the second of an event in a turn (a row of
-    ``event_rates.json``), your turn's and the opponent's added, by own turn; ``None``
-    where no row counts it."""
+    ``event_rates.json``), your turn's and the opponent's added, by own turn (``after``:
+    the opponent's alone); ``None`` where no row counts it."""
     from mtg_utils._analysis.links.boost_impact import event_rates
 
-    row = event_rates()["events"].get(event)
+    # "a player ... their second spell" names both sides' rows: one, read twice below
+    named = event.partition("+")[0] if on_turns == "their" else event
+    row = event_rates()["events"].get(named)
     if row is None:
         return None
     # "during their turn": each player's own turns, the opponent's as your own
     sides = ("own", "own") if on_turns == "their" else ("own", "after")
-    shares = [row[side]["share"] for side in sides if side in row]
+    shares = [row[side]["share"] for side in sides[int(after) :] if side in row]
     return lambda turn: sum(float(by[min(turn, len(by)) - 1]) for by in shares)
 
 
@@ -419,8 +490,9 @@ def holds(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
     """How often the condition of a repeating maker holds as it goes off, by own turn;
     ``None`` for a link with none, one that happens once, or one no file answers."""
     from mtg_utils._analysis.links.boost_impact import event_rates
+    from mtg_utils._analysis.links.impact import printed_value, stays_as
 
-    if (later := later_event(card, link)) is not None:
+    if (later := later_event(card, link, board)) is not None:
         return later
     if (counted := gates.counted_condition(link, card)) is not None:
         # "you may pay {1}. When you do", as the card itself arrives; the death this
@@ -448,9 +520,11 @@ def holds(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
     if link.branch or link.price or link.asks is None or _own_supply(card, link):
         return None
     kind, least, others = link.asks
-    row = having.enters(kind) or (
-        event_rates()["events"] if kind in _EVENTS else {}
-    ).get(kind)
+    if of_a_turn(kind):
+        gate = gates.Gate(kind, least, when=gates.looked_at(link, kind))
+        return gates.when(gate, printed_value(card), board, stays_as(card))
+    counted_here = kind in _EVENTS or having.enters(kind)
+    row = having.event_curves(kind) if counted_here else None
     if kind in (DISCARDED, ANY_DISCARDED):
         own_row = event_rates()["events"][DISCARDED]
         row = {**own_row, "after": own_row["own"]} if kind == ANY_DISCARDED else own_row
@@ -506,7 +580,10 @@ def watched_share(link: BodyLink, board: Board) -> float:
 
 
 def _uncounted(card: dict, link: BodyLink, board: Board) -> bool:
-    later = link.later_event not in ("", ATTACKED)
+    """Whether no file counts what gates a repeating maker. The second draw of a turn a
+    card's own lines bring is counted: the average deck's row and those lines beside it
+    (``fed.on``)."""
+    later = link.later_event not in ("", ATTACKED) and not how_often.brought(link)
     gated = link.gated or link.opponent_decides or later
     if link.branch or not (link.repeatable and gated):
         return False
@@ -532,7 +609,8 @@ def once_if_uncounted(card: dict, link: BodyLink, board: Board) -> BodyLink:
 
 def reads_once(card: dict, links: Sequence[BodyLink], board: Board) -> bool:
     """Whether one of ``links`` is read at one firing (:func:`once_if_uncounted`)."""
-    return any(once_if_uncounted(card, link, board) != link for link in links)
+    read = [fed.on(link, card, board) for link in links]
+    return any(once_if_uncounted(card, link, board) != link for link in read)
 
 
 def number_unread(card: dict, link: BodyLink, board: Board) -> bool:

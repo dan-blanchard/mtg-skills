@@ -74,7 +74,12 @@ def test_no_loss_of_yours_that_the_card_cannot_make(name: str, gone: str):
         # .837 x .95 of a level-up x .33 with a token x a 1/1's 7.1 points
         ("Caretaker's Talent", 1.65, 2.05, "R2T.G6.k1"),
         # .594 with its attacks x .7 with a card in the graveyard, an average body
-        ("Sin, Spira's Punishment", 2.2, 3.4, "R2T.G2.k1"),
+        (
+            "Sin, Spira's Punishment",
+            3.08,
+            4.76,
+            "R2T.G2.k1",
+        ),  # event counted (worked: Sin, Warbeast, Valkyrie's Call)
         # one average creature, cast .658 and .674 of the copies seen
         ("Echocasting Symposium", 5.0, 6.2, "TK.2"),
         ("Fractured Identity", 5.4, 6.6, "TK.2"),
@@ -103,13 +108,10 @@ def test_one_use_of_an_ability_that_spends_its_equipment():
 def test_a_planeswalker_chosen_before_the_damage():
     links = card_leave_links(test_card("Galvanic Discharge"), side_share("theirs"))
     assert {link.route for link in links} == {"damage", "loyalty"}
-    words = {
-        word
-        for word, _verb in fam.nc.permanents_removed(
-            test_card("Galvanic Discharge"), LIMITED
-        ).left
-    }
-    assert fam.nc.LOYALTY in words
+    # three energy, so three damage: .0103 of the copies seen x .2324
+    got = fam.nc.permanents_removed(test_card("Galvanic Discharge"), LIMITED)
+    assert 0.0023 < got.theirs.alternative.planeswalker < 0.0025
+    assert got.left == ()
 
 
 def test_a_colourless_price_is_counted_on_limited_alone():
@@ -162,9 +164,9 @@ def test_a_token_you_may_not_have_is_no_certain_loss():
 
 
 def test_what_a_price_paid_as_it_resolves_buys_is_read_beside_it():
-    # .79 of a cast x .7 that it is paid, once a copy
+    # .513 casts while she is out x an artifact to give on .73 of their turns
     parts = _parts(test_card("Mica, Reader of Ruins"), fam.EFFECT_EVENTS)
-    assert [0.9 * 0.55 <= value <= 1.1 * 0.55 for value in parts.values()] == [True]
+    assert [0.9 * 0.37 <= value <= 1.1 * 0.37 for value in parts.values()] == [True]
 
 
 def test_a_trick_beside_a_food_given_up_is_the_plain_trick():

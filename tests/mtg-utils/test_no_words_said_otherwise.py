@@ -148,16 +148,17 @@ def test_the_open_lines_only_shrink():
 HOLDS: dict[str, str] = {
     "counted or measured figures, each with where it comes from": """
         ability_boost_rates aimed_casts arrival back_faces board_counts board_length
-        body_presence boost_inputs bounce_away cheaper_casts class_levels connive
-        counter_lift countered_share counterspell_inputs enduring_story energy_uses
-        evasion event_rates exile_until fit_average_deck fit_shape fit_worths
-        flash_ambush general_inputs graveyard_counts graveyard_levels
-        graveyard_supply haste_arrival kinds_beside kinds_held kinds_in_decks
-        kinds_of_land kinds_played land_lead life_at_most lock_auras loyalty_uses
-        mana_use_share narrowing_presence noncreature_supply own_cast_rates
-        power_bound_keep protection_inputs protection_saves returns
-        returns_at_the_cast stay tapped_land_price trick_inputs turn_counts
-        turn_events two_way_hybrid ward_share ways_given ways_to_cast""",
+        body_presence boost_inputs bounce_away casts_by_set cheaper_casts class_levels
+        combat_targets connive counter_lift countered_share counterspell_inputs
+        enduring_story energy_uses evasion event_rates exile_until fit_average_deck
+        fit_shape fit_worths flash_ambush general_inputs graveyard_counts
+        graveyard_levels graveyard_supply haste_arrival kinds_beside kinds_by_set
+        kinds_held kinds_in_decks kinds_of_land kinds_played land_lead land_uses
+        life_at_most lock_auras loyalty_in_decks loyalty_uses mana_use_share
+        narrowing_presence noncreature_supply own_cast_rates own_death_leaves
+        own_fighter power_bound_keep protection_inputs protection_saves returns
+        returns_at_the_cast stay tapped_land_price trick_inputs turn_counts turn_events
+        two_way_hybrid ward_share ways_given ways_to_cast""",
     "closed lists of kinds, and the reading a kind of effect gets": """
         card_kinds effect_events fit_kinds fit_words five_colours learned_lines
         quick_pass rule_tokens""",

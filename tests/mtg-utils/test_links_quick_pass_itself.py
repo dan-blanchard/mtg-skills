@@ -24,12 +24,12 @@ BOOT_L = 1.729562
 #: attack without it; Boot Nipper with the delivered share (x 0.95) or both arms added (x ~2);
 #: Abigale without the creatures' keyword shares; Renata without Board.arrivals (x 1/0.56).
 HAND = {
-    ("Alpharael, Dreaming Acolyte", "limited"): (1.214472, 0.0),
-    ("Alpharael, Dreaming Acolyte", "brawl"): (1.061065, 0.0),
-    ("Alpharael, Dreaming Acolyte", "commander"): (1.081193, 0.0),
-    ("Dragon's Rage Channeler", "limited"): (5.810656, 0.0),
-    ("Dragon's Rage Channeler", "brawl"): (5.111807, 0.0),
-    ("Dragon's Rage Channeler", "commander"): (4.761697, 0.0),
+    ("Alpharael, Dreaming Acolyte", "limited"): (0.868126, 0.0),
+    ("Alpharael, Dreaming Acolyte", "brawl"): (0.782395, 0.0),
+    ("Alpharael, Dreaming Acolyte", "commander"): (0.772281, 0.0),
+    ("Dragon's Rage Channeler", "limited"): (2.529148, 0.0),
+    ("Dragon's Rage Channeler", "brawl"): (2.172134, 0.0),
+    ("Dragon's Rage Channeler", "commander"): (2.388789, 0.0),
     ("Grumgully, the Generous", "limited"): (1.812230, 0.0),
     ("Grumgully, the Generous", "brawl"): (2.170192, 0.0),
     ("Grumgully, the Generous", "commander"): (3.218036, 0.0),
@@ -41,8 +41,8 @@ HAND = {
     ("Renata, Called to the Hunt", "commander"): (3.887742, 0.0),
 }
 ROWS = {
-    "Alpharael, Dreaming Acolyte": "Q3.1",
-    "Dragon's Rage Channeler": "Q3.1",
+    "Alpharael, Dreaming Acolyte": "B8.1",
+    "Dragon's Rage Channeler": "B8.1",
     "Boot Nipper": "Q3.2",
     "Grumgully, the Generous": "Q3.3",
     "Renata, Called to the Hunt": "Q3.3",
@@ -143,10 +143,11 @@ def test_a_conditional_haste_keeps_the_rest_of_its_static_and_names_the_word():
     ("name", "want"),
     [
         # RULE 1 (G450): one trigger, one rule, so the counted event replaces the one
-        # counter (3.5778): life gained 0.767 / 0.887, a crime (stated) 2.971
-        ("Essence Channeler", 2.564),
-        ("Voice of the Blessed", 2.683),
-        ("Vadmir, New Blood", 4.335),
+        # counter (3.5778): life gained 1.0 / 1.18 (.262 a game, the sets that ask)
+        ("Essence Channeler", 1.5765),
+        ("Voice of the Blessed", 2.992),
+        # counted: a crime .3 a turn (worked: .582 of them)
+        ("Vadmir, New Blood", 3.486),
     ],
 )
 def test_a_static_on_itself_is_added_beside_an_unrated_counter_trigger(name, want):
@@ -298,13 +299,13 @@ def test_an_attached_objects_state_is_no_opponents_state():
 
 @pytest.mark.parametrize(
     ("board", "want"),
-    [("limited", 1.995942), ("brawl", 2.021629), ("commander", 2.042001)],
+    [("limited", 2.717919), ("brawl", 2.373195), ("commander", 2.152234)],
 )
 def test_a_presence_of_your_own_permanent_still_reads(board, want):
     """G324 F3: Inventor's Apprentice's "as long as you control an artifact" is YOUR
-    state, so it must keep its number: its reading as if it held (3.015920 on
-    limited) at each own turn's counted chance of an artifact (batch B8c; 2.2997 x
-    0.95 by hand), no longer at the one condition value (2.111144)."""
+    state, so it must keep its number: its reading as if it held (4.289 on limited,
+    no turn below nothing) at each own turn's counted chance of an artifact in the
+    sets that ask (2.8610 x 0.95 by hand), not at the one condition value."""
     got = bi.boosted(testkit.test_card("Inventor's Apprentice"), BOARDS[board])
     assert _within(got.yours, want), (board, got.yours, want)
 
@@ -322,7 +323,7 @@ def test_an_either_or_condition_is_read_by_its_easiest_arm_for_the_other_subtype
     links = [x for x in pr.card_protection_links(doom) if x.conditional]
     assert links
     assert not any("other_subtype" in dict(x.condition_reads) for x in links)
-    assert 1.49 < protected(doom, LIMITED).yours < 1.51
+    assert 1.53 < protected(doom, LIMITED).yours < 1.55  # from the code
 
     bombadil = testkit.test_card("Tom Bombadil")
     mark = [x for x in pr.card_protection_links(bombadil) if x.conditional]

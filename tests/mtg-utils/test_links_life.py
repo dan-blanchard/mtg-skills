@@ -387,10 +387,10 @@ def test_a_loss_of_any_objects_controller_does_not_drain():
 
 
 @pytest.mark.parametrize(
-    ("name", "whose"), [("Geth's Verdict", "chosen"), ("Devour Flesh", "either")]
+    ("name", "whose"), [("Geth's Verdict", "chosen"), ("Devour Flesh", "theirs")]
 )
-def test_a_target_player_is_no_opponent(name: str, whose: str) -> None:
+def test_whose_life_the_player_an_edict_targets_moves(name: str, whose: str) -> None:
     """ "Target player sacrifices a creature ... and loses 1 life" (CR 608.2c): the
-    player chosen may be you."""
+    player chosen may be you. One who gains by it is the opponent it is aimed at."""
     (link,) = card_life_links(test_card(name))
     assert link.whose == whose

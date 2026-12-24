@@ -69,7 +69,12 @@ from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import own_limits, terms
 from mtg_utils._analysis.links.boost_impact import _moves_on
 from mtg_utils._analysis.links.boosts import boost_links
-from mtg_utils._analysis.links.choices import Option, option_of, whose_creature
+from mtg_utils._analysis.links.choices import (
+    Option,
+    of_its_half,
+    option_of,
+    whose_creature,
+)
 from mtg_utils._analysis.links.cost_changes import _spell_filter_facts
 from mtg_utils._analysis.links.countering import (
     WARD,
@@ -98,6 +103,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_controller_side,
     fixed_count,
     iter_cost_leaves,
+    iter_static_defs,
     iter_typed_nodes,
     memo_on,
     names_attached_object,
@@ -308,6 +314,9 @@ class ProtectionLink:
     #: else phase's condition tag)
     conditional: bool = False
     condition: str = ""
+    #: An Aura with flash (CR 702.8a) that protects its bearer for the turn it enters
+    #: alone ("as long as this Aura entered this turn"): a one-shot save as it is cast.
+    as_it_lands: bool = False
     #: what the condition reads, off the typed tree (``reads.condition_reads``): the
     #: quick pass's OUT kinds, as (kind, number)
     condition_reads: tuple[tuple[str, int], ...] = ()
@@ -585,6 +594,11 @@ def _grant_links(tree: ConceptTree) -> list[ProtectionLink]:
     index = {id(u): i for i, u in enumerate(tree.units)}
     out: list[ProtectionLink] = []
     for site in protective_grant_sites(tree, self_arm=True):
+        if any(
+            site.node is held for held in iter_static_defs(site.unit.node, emblem=True)
+        ):
+            # an emblem's own static (CR 114.4), the rest of the game: the emblem's
+            continue
         i = index[id(site.unit)]
         protects = _protects(site.who, site.affected, chosen=site.chosen)
         facts = _base(tree, i, site.unit, site.node)
@@ -959,7 +973,24 @@ def card_protection_links(card: dict) -> tuple[ProtectionLink, ...]:
     return tuple(
         replace(link, back_face=True) if tree.name != front else link
         for tree in trees_for(dict(card))
-        for link in protection_links(tree)
+        for link in of_its_half(tree, _landing(tree, protection_links(tree)))
+    )
+
+
+def _landing(
+    tree: ConceptTree, links: tuple[ProtectionLink, ...]
+) -> tuple[ProtectionLink, ...]:
+    """``links`` with :attr:`ProtectionLink.as_it_lands` said."""
+    if "Flash" not in tree.card_keywords:
+        return links
+    return tuple(
+        replace(
+            lk,
+            as_it_lands=lk.protects == "attached"
+            and lk.lasting == "static"
+            and lk.condition == "SourceEnteredThisTurn",
+        )
+        for lk in links
     )
 
 
@@ -975,7 +1006,7 @@ def link_word(link: ProtectionLink) -> str:
         return YOUR_HEXPROOF if learned else YOU
     if link.verb == "cant_be_countered":
         return CANT_BE_COUNTERED
-    if link.lasting in ("one_shot", "activated", "triggered"):
+    if link.lasting in ("one_shot", "activated", "triggered") or link.as_it_lands:
         return ONE_SHOT
     if link.protects == "self":
         return OWN_BODY

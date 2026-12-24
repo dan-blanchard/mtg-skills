@@ -96,6 +96,7 @@ STATIC_READS: frozenset[str] = frozenset(
         "ReduceActionCost",
         "DefilerCostReduction",
         "ImposeAdditionalCost",
+        "CastFromHandFree",
     }
 )
 
@@ -103,7 +104,6 @@ STATIC_READS: frozenset[str] = frozenset(
 UNREAD_COST_STATIC_MODES: dict[str, str] = {
     "AlternativeKeywordCost": "an alternative cost (CR 118.9)",
     "CastWithAlternativeCost": "an alternative cost (CR 118.9)",
-    "CastFromHandFree": "an alternative cost: without paying its mana cost (CR 118.9)",
     "CastWithKeyword": "a keyword granted to spells, read by its own rule",
     "PayLifeAsColoredMana": "another way to pay a coloured symbol, not a change",
     "CantPayCost": "a restriction on paying, not a change",
@@ -683,6 +683,7 @@ _MODE_RULE: dict[str, str] = {
     "ReduceActionCost": "601.2f",
     "DefilerCostReduction": "118.8",
     "ImposeAdditionalCost": "118.8",
+    "CastFromHandFree": "118.9",
 }
 
 #: Whose spells a ``Typed`` filter's controller names.
@@ -801,6 +802,9 @@ class CostLink:
     #: The turns the change holds on where its condition only names whose turn
     #: it is: ``own`` (the card's controller's turns), ``other``, or ``""``.
     turns: str = ""
+    #: Which spell of a turn it changes ("The second spell you cast each turn": 2);
+    #: 0 every one.
+    nth: int = 0
     #: Whether the card makes a card-name choice ("As this enters, choose a card
     #: name": phase's ``Choose`` of ``CardName``), the change's spells perhaps
     #: those of the chosen name.
@@ -820,7 +824,7 @@ class CostLink:
     condition_leaf: str = ""
     condition_reads: tuple[tuple[str, int], ...] = ()
     #: What the condition of the card's own cut asks you to have, as (kind, at least,
-    #: whether "another") (``boosts.asked``); ``None`` for any other condition.
+    #: whether "another") (``holds.turn_asks``); ``None`` for any other condition.
     asks: tuple[str, int, bool] | None = None
     #: What it asks of an opponent, or of your life, where a file counts it by turn
     #: (:func:`_theirs_asked`): :data:`THEIR_CREATURES` or its kin, and how many.
@@ -850,9 +854,9 @@ class CostLink:
 
 def _asked(condition: object) -> tuple[str, int, bool] | None:
     # boosts reads this module's neighbours: read at call time
-    from mtg_utils._analysis.links.boosts import asked
+    from mtg_utils._analysis.links.holds import turn_asks
 
-    return asked(condition)
+    return turn_asks(condition)
 
 
 def _record_facts(tree: ConceptTree, node: object) -> dict[str, Any]:
@@ -944,7 +948,7 @@ def _kind_count(qty: object) -> str:
     a Cave card in your graveyard" the ones you control alone, LOW); the instant and
     sorcery cards in your graveyard where cards with an Adventure count too (those
     unseen, LOW)."""
-    from mtg_utils._analysis.links.boosts import _kind_held
+    from mtg_utils._analysis.links.holds import kind_held
 
     ref = getattr(qty, "qty", qty)
     if found := how_many.key_of(ref):
@@ -963,7 +967,7 @@ def _kind_count(qty: object) -> str:
         )
     if tag != "ObjectCount":
         return ""
-    for name, others in filter(None, (_kind_held(arm) for arm in arms)):
+    for name, others in filter(None, (kind_held(arm) for arm in arms)):
         lands = name in having.kinds_of_land()["lands"]
         sized = name.startswith(having.CREATURE) and "Power" in name
         if (len(arms) == 1 and sized) or lands:
@@ -1098,6 +1102,11 @@ def _self_read(node: object) -> str:
 #: The narrowing token of a change to the Nth spell a player casts each turn.
 NTH_SPELL = "NthSpellThisTurn"
 
+#: phase's static for spells of your hand cast "without paying their mana costs", and
+#: the count such a link carries: the whole cost of each spell it frees.
+FREE_FROM_HAND = "CastFromHandFree"
+WHOLE_COST = "ManaCost"
+
 #: phase's ``ModifyCost.reach`` for a reduction of coloured mana alone.
 _COLOURED_ONLY = "ColoredManaOnly"
 
@@ -1119,15 +1128,18 @@ def _turn_window(condition: object) -> str:
     return ""
 
 
-def _nth_spell(condition: object) -> bool:
-    """Whether a static's condition only counts the spells cast this turn ("The
-    second spell you cast each turn": a comparison whose left side is phase's
-    ``SpellsCast`` count, ``reads.spells_cast_this_turn``)."""
+def _nth_spell(condition: object) -> int:
+    """Which spell of a turn a static's condition names where it only counts the spells
+    cast this turn ("The second spell you cast each turn": a comparison whose left side
+    is phase's ``SpellsCast`` count, ``reads.spells_cast_this_turn``, with one cast
+    before it); 0 for any other condition."""
     if tag_of(condition) != "QuantityComparison":
-        return False
+        return 0
     lhs = getattr(condition, "lhs", None)
     qty = getattr(lhs, "qty", None) if tag_of(lhs) == "Ref" else lhs
-    return spells_cast_this_turn(qty)
+    if not spells_cast_this_turn(qty):
+        return 0
+    return (fixed_count(getattr(condition, "rhs", None)) or 0) + 1
 
 
 def _static_link(tree: ConceptTree, carrier: object, lasts: str) -> CostLink | None:
@@ -1145,6 +1157,9 @@ def _static_link(tree: ConceptTree, carrier: object, lasts: str) -> CostLink | N
     # "During your turn" / "During turns other than yours": which turns the
     # change holds on, a fact of the turn structure, no state condition
     window = _turn_window(condition)
+    # "Once during each of your turns, you may cast ...": the window is when the one use
+    # is made, and a spell you would have held for their turn may be the one
+    once = static_mode_field(carrier, "frequency") == "OncePerTurn"
     base: dict[str, Any] = {
         "card": tree.name,
         "rule": _MODE_RULE[mode],
@@ -1153,7 +1168,7 @@ def _static_link(tree: ConceptTree, carrier: object, lasts: str) -> CostLink | N
         "condition": NTH_SPELL if nth else cond,
         "conditional": bool(cond) and not nth and not window,
         "repeatable": True,
-        "turns": window,
+        "turns": "" if once else window,
     }
     # "This spell costs {1} less" on the card's own static; the same words an
     # effect hands to other cards ("each instant card in your hand perpetually
@@ -1207,6 +1222,7 @@ def _static_link(tree: ConceptTree, carrier: object, lasts: str) -> CostLink | N
                 *((NTH_SPELL,) if nth else ()),
             ),
             types=types,
+            nth=nth,
             self_read=_self_read(carrier) if own and direction == "reduce" else "",
             coloured_only=static_mode_field(carrier, "reach") == _COLOURED_ONLY,
         )
@@ -1265,6 +1281,24 @@ def _static_link(tree: ConceptTree, carrier: object, lasts: str) -> CostLink | N
             extra=f"life:{life}" if isinstance(life, int) else "",
             narrowed=(f"HasColor:{colour}", "Permanent"),
             optional=True,
+        )
+    if mode == FREE_FROM_HAND:
+        # a permission is its controller's, unless it names each player on their turn
+        each = _affected_controller(affected) == "ScopedPlayer"
+        narrowed, types = _spell_filter_facts(affected)
+        once = static_mode_field(carrier, "frequency") == "OncePerTurn"
+        return CostLink(
+            **base,
+            what="spells",
+            whose="each" if each else "yours",
+            direction="reduce",
+            amount_kind="counted",
+            counts=WHOLE_COST,
+            narrowed=(
+                *(t for t in narrowed if t != "Controller:ScopedPlayer"),
+                *((NTH_SPELL,) if once else ()),
+            ),
+            types=types,
         )
     # ImposeAdditionalCost: a cost added to the spells it names (CR 118.8)
     cost = static_mode_field(carrier, "cost")

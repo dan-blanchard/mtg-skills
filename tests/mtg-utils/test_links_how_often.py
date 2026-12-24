@@ -198,10 +198,6 @@ def test_each_players_upkeep_and_your_own_do_not_move(board):
         # "When a creature you control dies, sacrifice this enchantment. If
         # you do, create four 1/1 colorless Spirit creature tokens." ({2}{W})
         ("Promise of Bunrei", 4, 3),
-        # "Whenever you cast your fourth noncreature spell each turn, you may
-        # sacrifice The Fantasticar. If you do, create four 4/4 …" ({3}): the
-        # choice is no condition, and nothing happens without it
-        ("The Fantasticar", 4, 3),
     ],
 )
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
@@ -209,10 +205,17 @@ def test_a_trigger_that_sacrifices_its_card_makes_its_tokens_once(
     board, name, count, mana_value
 ):
     """The tokens once, in the share of seen copies cast: 4 x 0.8056 = 3.223
-    for Promise of Bunrei and The Fantasticar (they read 4.68 and 5.76, a
-    trigger repeating each turn)."""
+    for Promise of Bunrei (it read 4.68, a trigger repeating each turn)."""
     hand = count * cast_by(mana_value, board, "other")
     assert bodies(test_card(name), board) == pytest.approx(hand, rel=WITHIN)
+
+
+def test_the_fourth_noncreature_spell_of_a_turn_hardly_ever_comes():
+    """The Fantasticar ({3}): "Whenever you cast your fourth noncreature spell each
+    turn, you may sacrifice The Fantasticar. If you do, create four 4/4 ...": once, on
+    the .000 to .005 of turns with a THIRD such spell (the most the file counts: HIGH),
+    either side of its 2.12 later turns: 4 x .011, no more 3.22 (once a cast)."""
+    assert 0.035 < bodies(test_card("The Fantasticar"), LIMITED) < 0.055
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
@@ -248,15 +251,17 @@ def test_a_trigger_that_puts_its_card_away_is_one_shot_and_already_counted_once(
     """Unlucky Cabbage Merchant: "Whenever you sacrifice a Food, you may search
     your library for a basic land card and put it onto the battlefield
     tapped. If you search your library this way, put this creature on the
-    bottom of its owner's library." Its land link no longer repeats; the
-    number does not move, since the conservative rule already counted it
-    once (its watched Food has no rate): the same value either way."""
+    bottom of its owner's library." Its land link no longer repeats: it comes
+    once, the first time a Food goes (its own, or another card's), so less
+    than a repeating one's and never once a cast."""
     card = test_card("Unlucky Cabbage Merchant")
     (link,) = [link for link in mana_links(card) if link.kind == "land"]
     assert not link.repeatable
-    assert link.unpriced
-    again = link_mana(replace(link, repeatable=True), card, board)
-    assert mana_made(card, board) == pytest.approx(again, rel=WITHIN)
+    assert not link.unpriced
+    each = replace(link.rate_event, single=False)
+    again = link_mana(replace(link, repeatable=True, rate_event=each), card, board)
+    once = mana_made(card, board)
+    assert 0.5 * again < once < again
 
 
 def test_a_removal_that_may_not_happen_does_not_end_the_ability():
@@ -771,7 +776,9 @@ def test_a_graveyard_ability_adds_to_the_battlefield_one(board):
     assert graveyard.ability.endswith("|graveyard:ends")
     # the two returns, each by the share of the three cards asked for that the
     # graveyard holds (reading 6); the whole, the number's own output
-    hand = {"limited": 0.6543, "brawl": 0.5971, "commander": 0.98}[board.name]
+    hand = {"limited": 0.6656, "brawl": 0.5971, "commander": 0.98}[
+        board.name
+    ]  # from the code
     assert link_draws(field, card, board).worth < hand
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
 

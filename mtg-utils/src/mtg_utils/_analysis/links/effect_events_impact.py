@@ -43,7 +43,7 @@ from mtg_utils._analysis.links import fed, gates, having, how_many, token_counts
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.answers import NO_CONDITION
 from mtg_utils._analysis.links.boost_impact import holding
-from mtg_utils._analysis.links.boosts import BoostLink
+from mtg_utils._analysis.links.boosts import PAID_THEN, BoostLink
 from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
 from mtg_utils._analysis.links.draw_impact import (
     IN_YOUR_HAND,
@@ -142,7 +142,7 @@ _TAPPED, _AT_A_STEP = "SourceIsTapped", "triggered:phase"
 
 
 _A_STEP = "triggered:phase"
-_UPKEEP = "Upkeep"
+_END = "End"
 
 
 @dataclass(frozen=True)
@@ -250,15 +250,15 @@ def _held_chance(
     return holding(asker, card, board)
 
 
-def _later_event(card: dict, link: EffectEventLink) -> Callable[[int], float] | None:
+def _later_event(
+    card: dict, link: EffectEventLink, board: Board
+) -> Callable[[int], float] | None:
     """How often a round brings the second of an event in a turn the link's trigger
     waits for ("whenever you draw your second card each turn"), where a file counts it
     (``token_counts.later_event``, the token makers' own read); what the card's own
     lines feed is read in the uses themselves (``fed.on``)."""
-    if link.later_event.startswith(fed.GAVE):
-        return None
     return token_counts.second_in_a_turn(
-        card, link.later_event, theirs=link.anyones_event
+        card, link.later_event, theirs=link.anyones_event, board=board
     )
 
 
@@ -293,10 +293,11 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
     survived = link.condition == _TAPPED and link.delivery == _AT_A_STEP
     if survived:
         read = replace(read, sick=True)
-    later = _later_event(card, link)
+    later = _later_event(card, link, board)
     if later is not None:
-        # once a turn out at most, as a step's trigger is, on the counted share of them
-        read = replace(read, delivery=_A_STEP, step=_UPKEEP, unpriced=())
+        # once a turn out at most, as an end step's trigger is, on the counted share of
+        # them (``token_counts.since_it_came``: the turn it arrives is held to it there)
+        read = replace(read, delivery=_A_STEP, step=_END, unpriced=())
     got = uses(
         reading(cast("LifeLink", read), card, board),
         printed_value(card),
@@ -306,7 +307,8 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
     if link.paid_first is not None:
         got = _once_unpaid(card, link.paid_first, board)
     f = board.conditional if link.conditional else 1.0
-    if link.conditional and (held := _held_chance(link, card, board)) is not None:
+    held = _held_chance(link, card, board) if link.conditional else None
+    if held is not None:
         # what the condition asks is counted by turn: that share, not the one value
         got, f = tuple((t, n * held(t)) for t, n in got), 1.0
     if link.verb == MELD:
@@ -316,8 +318,12 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
         times = sum(n for _t, n in got)
         most = cast_by(printed_value(card), board, stays_as(card))
         got = tuple((t, n * min(1, most / times)) for t, n in got) if times else got
-    if survived:
+    if survived and held is None:
         f = board.attack_rate
+    if link.condition in PAID_THEN and "tapped" in dict(link.spends):
+        # "you may tap three untapped creatures. If you do": the uses above are the
+        # turns you have them, and tapping them costs no more
+        f = 1.0
     if not link.conditional and (arm := taken(link.branch)) is not None:
         # the arm an "instead" or an "if you don't" gives: the condition's value, once
         f = arm_value(arm, board.conditional)
@@ -393,13 +399,39 @@ def link_asked(card: dict, link: EffectEventLink, board: Board) -> float:
     )
 
 
-def unit_uses(card: dict, face: str, index: int, board: Board) -> float:
-    """The uses of one ability per seen copy, read off the ability alone
-    (``effect_events.plain_use``)."""
-    return sum(
-        _used(plain_use(tree, index), card, board)
+def unit_uses(
+    card: dict,
+    face: str,
+    index: int,
+    board: Board,
+    said: object = None,
+    *,
+    unfed: bool = False,
+) -> float:
+    """The uses of one ability per seen copy (:func:`unit_use_turns`, summed)."""
+    used = unit_use_turns(card, face, index, board, said, unfed=unfed)
+    return sum(count for _turn, count in used)
+
+
+def unit_use_turns(
+    card: dict,
+    face: str,
+    index: int,
+    board: Board,
+    said: object = None,
+    *,
+    unfed: bool = False,
+) -> tuple[tuple[int, float], ...]:
+    """When one ability is used, ``(turn, count)`` per seen copy, read off the ability
+    alone, or how often it does ``said``, one of its instructions
+    (``effect_events.plain_use``); ``unfed``: what the card's other lines bring of its
+    event left out."""
+    return tuple(
+        used
         for tree in trees_for(dict(card))
         if tree.name == face
+        for link in (plain_use(tree, index, said),)
+        for used in _uses(fed.unfed(link) if unfed else link, card, board)
     )
 
 

@@ -62,8 +62,9 @@ def test_what_the_extra_cost_buys_comes_on_the_casts_that_pay_it(
         # a return to hand: the share away (.52); was 0.7247
         ("Tolarian Geyser", "removal", "theirs", 0.3766),
         ("Tolarian Geyser", "card draw", "yours", 0.7246),
-        ("Gnarlid Colony", "creature body", "yours", 8.8535),
-        ("Thornplate Intimidator", "life", "theirs", 1.5731),
+        ("Gnarlid Colony", "creature body", "yours", 8.8908),  # from the code
+        # the life in .5993 of its resolutions (counted); was 1.5866 at .7
+        ("Thornplate Intimidator", "life", "theirs", 1.3584),
         ("Lightning Strike", "removal", "theirs", None),
     ],
 )

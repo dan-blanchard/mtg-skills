@@ -14,3 +14,4 @@ build/
 !src/mtg_utils/data/body_presence.json
 !src/mtg_utils/data/haste_arrival.json
 !src/mtg_utils/data/boost_inputs.json
+!src/mtg_utils/data/loyalty_in_decks.json

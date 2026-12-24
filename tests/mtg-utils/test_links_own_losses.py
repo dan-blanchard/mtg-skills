@@ -141,8 +141,10 @@ def test_a_saga_creature_of_five_chapters_reads_its_stay(board, hand):
     assert _near(_body("Summon: Knights of Round", board), hand)
 
 
-# invariant: a payment of 50 life is opened, so the life figures are the base's
-@pytest.mark.parametrize(("board", "hand"), [("limited", 0.65), ("brawl", 0.55)])
+# invariant: a payment of 50 life is opened, so the life is the triggers' alone: one for
+# each spell cast while it is out (1.87 / 1.63) x .95. A floor: the second spell of a
+# turn gives two (2.40 / 2.09 by hand)
+@pytest.mark.parametrize(("board", "hand"), [("limited", 1.772), ("brawl", 1.553)])
 def test_a_payment_of_life_it_may_not_have_is_left_open(board, hand):
     got = _figure("Aetherflux Reservoir", "life", "yours", board)
     assert abs(got - hand) <= 0.02

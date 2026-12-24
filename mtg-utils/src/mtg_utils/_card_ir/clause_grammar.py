@@ -2816,6 +2816,28 @@ def starting_player_tapped(text: str) -> bool:
     return read is not None and not read[1].strip(" .")
 
 
+# ── Whose spell a creature becomes the target of ──────────────────────────────
+
+_AIMED_SPELL = comb.scan(
+    comb.preceded(
+        comb.phrase({"becomes"}, {"the"}, {"target"}, {"of"}, {"a"}, {"spell"}),
+        comb.alt(
+            comb.value("You", comb.phrase({"you"}, {"control"})),
+            comb.value("Opponent", comb.phrase({"an"}, {"opponent"}, {"controls"})),
+        ),
+    )
+)
+
+
+def aimed_spell_controller(text: str) -> str | None:
+    """Whose spell a "becomes the target of a spell" trigger waits for: ``You`` ("a
+    spell you control", Illuminator Virtuoso) or ``Opponent`` ("a spell an opponent
+    controls", Reality Smasher); ``None`` where the clause names nobody (Goldspan
+    Dragon)."""
+    read = _AIMED_SPELL.run(text)
+    return None if read is None else read[0]
+
+
 def trigger_condition_end(sentence: str) -> int:
     """Where a sentence's leading trigger condition ("When ~ is turned face up,",
     "Whenever ~ deals combat damage to a player,") ends, so what follows is the

@@ -15,8 +15,9 @@ from mtg_utils._analysis.links.impact import BRAWL, LIMITED, cast_again
 
 BOARDS = {"limited": LIMITED, "brawl": BRAWL}
 #: sha256 of data/cheaper_casts.json, written by
-#: ``impact/cheaper-casts/planner/cheaper_inputs.py`` from its counts.
-SHARES_SHA256 = "ed04130b969e6186a26c6d13f5f038c0b20c89affcd65d6f30ddeb9da1944402"
+#: ``impact/cheaper-casts/planner/cheaper_inputs.py`` from its counts, its block
+#: ``asked`` by ``impact/mend-reads-2/write_asked.py``.
+SHARES_SHA256 = "2fef41fe2c9ff57e1e72256d9568a8324c8d35d5c65e2fe4dfb10b13d395b59a"
 
 
 def _own_link(name: str) -> cost_changes.CostLink:
@@ -38,9 +39,9 @@ def test_the_counted_shares_are_the_scripts():
     [
         ("Magnificent End", "limited", 1.2614, 0.4615),
         ("Magnificent End", "brawl", 0.8447, 0.3285),
-        ("Tolarian Terror", "limited", 0.6486, 0.1484),
+        ("Tolarian Terror", "limited", 0.6518, 0.14923),  # from the code
         ("Tolarian Terror", "brawl", 0.5058, 0.1205),
-        ("Beastbond Outcaster", "limited", 0.4042, 0.1454),
+        ("Beastbond Outcaster", "limited", 0.40548, 0.14604),  # from the code
         ("Beastbond Outcaster", "brawl", 0.3157, 0.1148),
         ("Fiery Temper", "limited", 0.625, 0.2253),
         ("Fiery Temper", "brawl", 0.4875, 0.1802),
@@ -50,7 +51,7 @@ def test_the_counted_shares_are_the_scripts():
         ("Light Up the Stage", "brawl", 0.6124, 0.2263),
         ("Brush Off", "limited", 1.0705, 0.3958),
         ("Brush Off", "brawl", 0.7589, 0.2942),
-        ("Hollow Marauder", "limited", 0.7602, 0.1658),
+        ("Hollow Marauder", "limited", 0.76106, 0.1669),  # from the code
         ("Hollow Marauder", "brawl", 0.5867, 0.1303),
         ("Witchstalker Frenzy", "limited", 0.9269, 0.3268),
         ("Witchstalker Frenzy", "brawl", 0.6672, 0.2423),

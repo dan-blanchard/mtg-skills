@@ -1,0 +1,76 @@
+{
+ "limited": {
+  "defense": {
+   "1": 0.0,
+   "2": 0.0,
+   "3": 0.0723,
+   "4": 0.634,
+   "5": 0.9278,
+   "6": 0.9881,
+   "7": 1.0,
+   "8": 1.0,
+   "9": 1.0
+  },
+  "defense_cards": 36,
+  "loyalty": {
+   "1": 0.0,
+   "2": 0.008,
+   "3": 0.2324,
+   "4": 0.701,
+   "5": 0.9005,
+   "6": 0.9722,
+   "7": 1.0,
+   "8": 1.0,
+   "9": 1.0
+  },
+  "loyalty_cards": 64
+ },
+ "meta": {
+  "boards": {
+   "brawl": "played, measured",
+   "commander": "played, carried",
+   "limited": "limited, measured"
+  },
+  "errs": "printed, not as it stands when it is hit: HIGH for one whose first ability went up, LOW for one that has gone down or was attacked",
+  "population": "limited: the cards of 25 sets' limited decks by copies played, each set weighing the same; played: the played pool of the coverage meter (Historic Brawl's ladder lists, the precons, the guides). Front faces alone; a loyalty of X is under no N",
+  "sources": [
+   {
+    "path": "impact/limited-build/limited-pool.jsonl",
+    "sha256": "e1429526f8a7ec2087981de3c8d6b685845ae31630349334cb1dd550d0339940"
+   },
+   {
+    "path": "coverage/out/pool.csv",
+    "sha256": "e673283b42ce1c21ac550843bef32aff41df4ef7cb187df0f0ed730936741eb3"
+   }
+  ],
+  "unit": "a share of the played planeswalkers (battles), by play weight, at each N from 1 to 9",
+  "what": "of the planeswalkers and of the battles people play, the share whose printed loyalty (defense) is N or less",
+  "written_by": "impact/words-finish/loyalty_shares.py"
+ },
+ "played": {
+  "defense": {
+   "1": 0.0,
+   "2": 0.0,
+   "3": 0.5423,
+   "4": 0.7988,
+   "5": 0.93,
+   "6": 0.9889,
+   "7": 1.0,
+   "8": 1.0,
+   "9": 1.0
+  },
+  "defense_cards": 28,
+  "loyalty": {
+   "1": 0.0,
+   "2": 0.019,
+   "3": 0.2628,
+   "4": 0.5454,
+   "5": 0.8501,
+   "6": 0.9272,
+   "7": 0.9998,
+   "8": 0.9998,
+   "9": 0.9998
+  },
+  "loyalty_cards": 223
+ }
+}

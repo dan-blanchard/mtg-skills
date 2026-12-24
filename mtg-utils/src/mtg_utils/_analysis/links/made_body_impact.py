@@ -53,7 +53,7 @@ from typing import TYPE_CHECKING, Any, cast
 from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
-from mtg_utils._analysis.links import gates, having, how_many
+from mtg_utils._analysis.links import fed, gates, having, how_many, how_often
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
 from mtg_utils._analysis.links.bodies import (
@@ -344,23 +344,17 @@ def use_profile(
             came = tuple((turn, q * hit) for turn, q in came)
         return _with_what_it_asks(card, link, board, came), True
     if _event_counted(link):
-        profile = _at_its_event(card, link.use, board)
+        profile = _at_its_event(card, _event_of(link), board)
         return _with_its_own(card, link, board, profile), False
     read = reading(cast("LifeLink", _use_of(link)), card, board)
     profile = uses(read, printed_value(card), board, stays_as(card))
     if link.class_level:
         # the one reading of a level: the turns the Class stands at it (``gates``)
-        there = gates.when(
-            gates.level_gate(card, link.class_level),
-            printed_value(card),
-            board,
-            stays_as(card),
-        )
-        profile = tuple((turn, n * there(turn)) for turn, n in profile)
+        level = gates.level_gate(card, link.class_level)
+        profile = gates.held(profile, level, printed_value(card), board, stays_as(card))
     profile = _with_its_own(card, link, board, profile)
     for gate in link.waits_for:
-        there = gates.when(gate, printed_value(card), board, stays_as(card))
-        profile = tuple((turn, n * there(turn)) for turn, n in profile)
+        profile = gates.held(profile, gate, printed_value(card), board, stays_as(card))
     return (
         _with_what_it_asks(card, link, board, profile),
         not read.repeatable or bool(held_back(read, board)),
@@ -399,13 +393,14 @@ def _at_its_event(
     """The uses by own turn of a trigger whose event a file counts
     (``boost_impact.event_uses``): each round the card is out, your own turn's from the
     turn after it arrives (what you cast before it, it did not see)."""
+    use = fed.on(use, card, board)
     out: dict[int, float] = {}
     for cast_on, weights in arrival_profiles(
         printed_value(card), board, stays_as(card)
     ):
         for turn, weight in weights:
             own, after = event_uses(use, board, turn, stacks=True)
-            seen = after + (own if turn > cast_on else 0.0)
+            seen = after + (own if turn > cast_on else how_often.brought(use))
             out[turn] = out.get(turn, 0.0) + weight * seen
     return tuple(sorted(out.items()))
 
@@ -423,15 +418,30 @@ def _condition_on(card: dict, link: MadeBodyLink, board: Board) -> When | None:
     return holding(used, card, board)
 
 
+def _waits_for_modified(link: MadeBodyLink) -> bool:
+    """Whether its event is a MODIFIED creature's (CR 700.9: one with a counter on it,
+    equipped, or enchanted by an Aura its controller controls)."""
+    return link.use is not None and _MODIFIED in link.use.watched
+
+
 def _chance(card: dict, link: MadeBodyLink, board: Board) -> float:
+    """:func:`_chance_of_a_use`, times the share of creatures its event waits for where
+    that is a modified one (row :data:`MODIFIED_ROW`): those with a counter."""
+    share = board.with_counter if _waits_for_modified(link) else 1
+    return share * _chance_of_a_use(card, link, board)
+
+
+def _chance_of_a_use(card: dict, link: MadeBodyLink, board: Board) -> float:
     """``life_impact.chance`` without the one condition value where the condition is
-    counted turn by turn."""
+    counted turn by turn, and at the counted share of any other a file answers
+    (``gates.lifted``: a creature tapped as your second main phase begins)."""
     if _condition_on(card, link, board) is not None:
         link = replace(link, conditional=False)
+    link, held = gates.lifted(link, card, board)
     if (counted := gates.pumped_dies(link, card)) is not None:
-        met = gates.when(counted, printed_value(card), board, stays_as(card))
-        return met(1) * chance(cast("LifeLink", replace(link, conditional=False)))
-    return chance(cast("LifeLink", link))
+        met = gates.pumped_share(counted)
+        return met * chance(cast("LifeLink", replace(link, conditional=False)))
+    return held * chance(cast("LifeLink", link))
 
 
 def _used_on(
@@ -446,10 +456,17 @@ def _used_on(
     return tuple((turn, q * share(turn)) for turn, q in profile)
 
 
+def _event_of(link: MadeBodyLink) -> BoostLink:
+    """The link's event; a modified creature's share is :func:`_chance`'s, never the one
+    condition value beside it."""
+    use = cast("BoostLink", link.use)
+    return replace(use, event_narrowed=False) if _waits_for_modified(link) else use
+
+
 def _use_of(link: MadeBodyLink) -> BoostLink:
     """The link's use facts; a land that fights itself asks its own mana beside its
     ability's, from a turn that has both."""
-    use = cast("BoostLink", link.use)
+    use = _event_of(link)
     if not link.itself:
         return use
     # CR 302.6, 508.1a: a land can't attack on the turn it arrives
@@ -706,6 +723,11 @@ def asked_mana(card: dict, link: MadeBodyLink, board: Board) -> float:
     )
 
 
+#: The row of an event of a modified creature, and phase's name of it.
+MODIFIED_ROW = "R2T.S5.b6"
+_MODIFIED = "Modified"
+
+
 def _row_read(link: MadeBodyLink) -> tuple[str, ...]:
     """The rows a sized link reads: its kind's, and the later uses' where it is one."""
     kind = TURN_ROW if link.lasts else ROWS[link.kind]
@@ -717,6 +739,7 @@ def _row_read(link: MadeBodyLink) -> tuple[str, ...]:
         *((TURNED_ROW,) if link.turned else ()),
         *((BURIED_ROW,) if link.buried else ()),
         *(() if at_arrival(link) else (LATER_ROW,)),
+        *((MODIFIED_ROW,) if _waits_for_modified(link) else ()),
     )
 
 

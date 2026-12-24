@@ -18,7 +18,7 @@ from collections import defaultdict
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from mtg_utils._analysis.links import how_many
+from mtg_utils._analysis.links import having, how_many, turn_events
 from mtg_utils._analysis.links import quick_pass as qp
 
 if TYPE_CHECKING:
@@ -31,6 +31,10 @@ if TYPE_CHECKING:
 ROW = "R2C.G1.w3"
 _POWER_AT_LEAST = "ObjectCount:You:Creature:Power:GE:"
 _FIRST_OF_A_TURN = "NthSpellThisTurn"
+#: The table's row of a spell of your hand cast for nothing
+#: (``cost_changes.WHOLE_COST``).
+FREE_ROW = "R2C.free.e9"
+_WHOLE_COST = "ManaCost"
 _TWO_COLOURS = "AnyOf"
 
 
@@ -45,6 +49,19 @@ def is_read(link: CostLink) -> bool:
             and link.what == "spells"
         )
     )
+
+
+def is_free(link: CostLink) -> bool:
+    """Whether ``link`` lets spells of the hand be cast without paying their cost."""
+    return link.counts == _WHOLE_COST
+
+
+def freed(link: CostLink) -> CostLink:
+    """A free cast as the greatest cut your casts were measured for (LOW: the coloured
+    mana, and a cost past that cut, are saved too)."""
+    from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
+
+    return at(link, max(own_cast_rates_input()["meta"]["saves"]))
 
 
 def at(link: CostLink, level: int) -> CostLink:
@@ -133,8 +150,5 @@ def _others(board: Board, turn: int) -> float:
 
 
 def _gain(turn: int) -> float:
-    """How often you gain life on own turn ``turn`` (``event_rates.json``)."""
-    from mtg_utils._analysis.links.boost_impact import event_rates
-
-    row = event_rates()["events"]["gained"]["own"]["mean"]
-    return float(row[min(turn, len(row)) - 1])
+    """How often you gain life on own turn ``turn``."""
+    return turn_events.per_turn(having.GAINED, turn)

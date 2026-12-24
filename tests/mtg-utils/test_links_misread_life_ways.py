@@ -30,8 +30,8 @@ from mtg_utils.testkit import test_card
         # 4 damage x .09 of their casts on your turn x 1.48 turns out x .95 (G709.3)
         ("Scytheclaw Raptor", 0.51),
         # 2 damage once (.87) x .95
-        # an opponent's artifact given up at its counted rate, .5 no more (shapes-2)
-        ("Vengeful Tracker", 0.204),
+        # an opponent's artifact given up at its own set's rate: 2 life x .423 x .95
+        ("Vengeful Tracker", 0.803),
     ],
 )
 def test_whose_life_it_is(name: str, theirs: float) -> None:
@@ -43,10 +43,11 @@ def test_whose_life_it_is(name: str, theirs: float) -> None:
 @pytest.mark.parametrize(
     ("name", "hand"),
     [
-        # a card (.795) and scry 2 at its kept share (.40)
-        ("Bilbo Baggins, Burglar // Take a Glance", 1.19),
-        # a card (.795) and a land kept on top (.20)
-        ("Woodland Acolyte // Mend the Wilds", 0.99),  # from the code
+        # a card as the creature comes in (.72 x .95 = .685), and scry 2 at its kept
+        # share as the Adventure is cast, on other copies (.67 x .95 x .5 = .319)
+        ("Bilbo Baggins, Burglar // Take a Glance", 1.00),  # from the code
+        # a card as the creature comes in (.685), and a land kept on top (.16)
+        ("Woodland Acolyte // Mend the Wilds", 0.84),  # from the code
     ],
 )
 def test_an_adventurer_gives_both_halves(name: str, hand: float) -> None:

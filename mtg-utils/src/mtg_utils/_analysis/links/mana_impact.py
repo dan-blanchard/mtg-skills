@@ -57,9 +57,10 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import card_kinds as ck
-from mtg_utils._analysis.links import having
+from mtg_utils._analysis.links import fed, gates, having, land_uses
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.deaths import EXERTED, ability_key
+from mtg_utils._analysis.links.how_many import BASIC_TYPES, levels_of
 from mtg_utils._analysis.links.impact import WEIGHED as REMOVAL_WEIGHED
 from mtg_utils._analysis.links.impact import (
     Arrival,
@@ -69,6 +70,7 @@ from mtg_utils._analysis.links.impact import (
     arrival_class,
     arrival_profiles,
     as_it_ends,
+    at_chapter,
     cast_by,
     from_turn,
     land_lead_input,
@@ -137,7 +139,7 @@ HeldShare = Callable[[Sequence[tuple[int, float]]], float]
 #: Stated, not measured: the amount taken for a count the board does not
 #: carry (another player's permanents — Dockside Extortionist; a creature type
 #: — Elvish Archdruid; counters; a multiplier — Nyxbloom Ancient). Such a link
-#: also counts once (``ManaLink.unpriced``: "an amount counted off the board").
+#: is made at every use all the same: how much is no word on how often.
 UNCOUNTED = 1.0
 
 #: What a land's own mana replaces: the one mana a turn its land drop gives
@@ -320,16 +322,19 @@ def rules_rate(link: ManaLink | DrawLink | LifeLink, board: Board) -> float | No
     }.get(link.rated_by)
 
 
-def _second_of_a_turn(link: ManaLink) -> Callable[[int], float] | None:
+def _second_of_a_turn(
+    link: ManaLink, mana_value: float, board: Board, stays: Stays
+) -> Callable[[int], float] | None:
     """How often a round a maker that waits on the second of an event in a turn goes
-    off, by own turn (``token_counts.counted_second``); ``None`` for any other link."""
+    off, by own turn (``token_counts.since_it_came``); ``None`` for any other link."""
     if not (getattr(link, "later_event", "") and link.repeatable):
         return None
-    from mtg_utils._analysis.links.token_counts import counted_second
+    from mtg_utils._analysis.links.token_counts import since_it_came
 
-    return counted_second(link.later_event)
+    return since_it_came(link.later_event, mana_value, board, stays)
 
 
+@gates.gated(lambda link, board: () if _repeats(link, board) else ("once",))
 def uses(
     link: ManaLink, mana_value: float, board: Board, stays: Stays = ""
 ) -> tuple[tuple[int, float], ...]:
@@ -372,7 +377,7 @@ def uses(
     rate = board.combat_rate(link.combat) if link.combat else rules_rate(link, board)
     if link.delay:
         start = max(start, math.ceil(start) + link.delay)
-    later = _second_of_a_turn(link)
+    later = _second_of_a_turn(link, mana_value, board, stays)
     if later is not None:
         repeatable, rate = True, 1.0
     wait, arrival_share = _wait(link, board)
@@ -436,7 +441,13 @@ def uses(
         stays=stays,
         profile=profile,
     )
-    return tuple((turn, count * bounded / total) for turn, count in profile)
+    # more of them late, where the creature a use gives up is there
+    profile = gates.where_given(link, profile, board, stays)
+    kept = sum(count for _turn, count in profile)
+    used = tuple((turn, count * bounded / kept) for turn, count in profile if kept)
+    # any other Saga's mana is read on the turn it comes (backlog: "a Saga's mana")
+    held = board.face is not None and board.face.chapters
+    return at_chapter(used, link.chapter, board) if held else used
 
 
 def _repeats(link: ManaLink, board: Board) -> bool:
@@ -608,9 +619,14 @@ def count_on(
     if counts == COLOURS_OUT:
         # the colours among your permanents: the deck's, else the card's own (stated)
         return float(max(1, colours))
-    if counts == "colours":
-        # the colours of the mana spent, your basic land types: the deck's, else the
-        # two a deck plays, or the card's own where it has more (stated)
+    domain = counts.endswith(BASIC_TYPES)
+    if domain and deck is None:
+        spread = levels_of(counts, card or {}, board, turn, out=False, itself=False)
+        return sum(n * share for n, share in spread)
+    if counts == "colours" or domain:
+        # the colours of the mana spent, or a known deck's basic land types: the
+        # deck's, else the two a deck plays, or the card's own where it has more
+        # (stated)
         from mtg_utils._analysis.links import quick_pass as qp
 
         two = qp.factor(qp.row(TWO_COLOURS))
@@ -641,6 +657,27 @@ def _own_mana_in(link: ManaLink, card: dict) -> float:
     if link.delivery == "spell":
         made_by = float(card.get("cmc") or 0)
     return max(0.0, float(link.mana_in or 0) - made_by)
+
+
+def grave_land(
+    link: ManaLink, board: Board, worth: Callable[[int], float]
+) -> Callable[[int], float]:
+    """``worth`` on the share of own turns a land card is in your graveyard to be put
+    onto the battlefield: there at the end of the turn before, as every return asks it
+    (``body_presence.buried_share``; low: nothing waits for one), or among the cards the
+    same ability mills or surveils first, each a land as often as a deck's cards are."""
+    if link.kind != "land" or link.from_zone != "Graveyard" or not link.amount:
+        return worth
+    from mtg_utils._analysis.links import body_presence as bp
+    from mtg_utils._analysis.links.card_kinds import off_the_top
+
+    none_dug = (1 - off_the_top(("Land",))) ** link.dug
+
+    def there(turn: int) -> float:
+        held = bp.buried_share("land", link.amount or 1, board, turn - 1)
+        return worth(turn) * (1 - (1 - held) * none_dug)
+
+    return there
 
 
 def _each_use(
@@ -1421,9 +1458,16 @@ def _route_reads(
         # counters it enters with by the colours spent to cast it (sunburst —
         # Pentad Prism): no more than its mana value
         link = replace(link, counter_uses=max(1, math.ceil(printed_value(card))))
+    if not link.opponent_pays:
+        link = gates.on(link, card)
+    link = fed.on(link, card, board)
     stays = _stays(card, link)
     when = printed_value(card) if cast_on is None else cast_on
-    each_use = _each_use(link, card, board, gross=gross, deck=deck, share=share)
+    each_use = grave_land(
+        link,
+        board,
+        _each_use(link, card, board, gross=gross, deck=deck, share=share),
+    )
     worth: Callable[[int], float] = each_use
     if chooses(link):
         declined = _declined(link, card, board, gross=gross, deck=deck, share=share)
@@ -1439,7 +1483,9 @@ def _route_reads(
         chance = 1.0
         if link.if_it_is_one:
             chance *= ck.off_the_top((ck.LAND,)) * qp.factor(qp.row(LOOKED_LAND_ROW))
-        if read.conditional or read.opponent_pays:
+        if read.in_place:
+            chance *= 1 - board.conditional
+        elif read.conditional or read.opponent_pays:
             # a condition, or another player's decision, at the one value
             # (the owner's ruling "one value for every condition": "another
             # player's choice"; record fixes, part five, fix 8)
@@ -1518,7 +1564,17 @@ def mana_impact(
     than 0, then less the price of a land's own tapped entry
     (:func:`tapped_entries_price`), the one part that reads below 0: the
     mana a tapped land drop costs (ADR-0070's amendment "the price of a land
-    entering tapped")."""
+    entering tapped"). A card with an Adventure or an Omen: each half at its own
+    counted casts, of the same copies (``faces.reads``)."""
+    from mtg_utils._analysis.links import faces
+
+    if card.get("layout") == "adventure" and (halves := faces.reads(card, board)):
+        got = [
+            mana_impact(one.card, one.board, accepts=accepts, deck=deck)
+            for one in halves
+        ]
+        best = max(got, key=lambda pair: pair[0])
+        return sum(each for each, _link in got), best[1]
     counted = counted_links(card, accepts=accepts)
     tapped = [link for link in counted if _is_tapped_entry(link)]
     links = [link for link in counted if not _is_tapped_entry(link)]
@@ -1736,10 +1792,14 @@ def _played_price(
     that always enters tapped, whole: neither gives mana the turn it is played and
     both do from the next untap step on.
 
-    A LAND THAT TAPS FOR MANA TILL IT IS CRACKED (``mana.WAITS_WORD``, row LP.1):
-    cracked on the turn it is played where that turn leaves its mana over, else on
-    the next: ``sum_t q(t) x as_played(t) x use(t + 1)``, once for its own mana and
-    once for each mana the crack asks, never more than the whole price.
+    A LAND THAT TAPS FOR MANA TILL IT IS CRACKED, as counted (``ManaLink.
+    till_cracked``, ``land_uses.cracks``): over the own turns such lands go, the share
+    that goes times what that turn's mana was worth (own turn 1 a tapped land's price
+    there), once for its own mana and once for each mana the crack asks. The turns are
+    these lands' own, on every board. A crack nobody counted (``mana.WAITS_WORD``, row
+    LP.1), and the forced read of either: cracked on the turn it is played where that
+    turn leaves its mana over, else on the next, ``sum_t q(t) x as_played(t) x
+    use(t + 1)``, never more than the whole price.
 
     A LAND FOUND TAPPED THAT THE SAME USE UNTAPS (``mana.UNTAPS_WORD``): the whole
     price on the turns it stays tapped (:func:`_stays_tapped`).
@@ -1757,13 +1817,18 @@ def _played_price(
             share * tapped_price_on(turn, read) * _stays_tapped(link, board, turn)
             for turn, share in turns
         )
-    if WAITS_WORD not in link.unpriced:
+    asked = 1 + (link.mana_in or 0)
+    if link.till_cracked and _read(read) == "as_played":
+        return asked * sum(
+            share * (tapped_price_on(turn, read) if cost is None else cost)
+            for turn, share, cost in land_uses.cracks(link.mana_in or 0)
+        )
+    if not link.till_cracked and WAITS_WORD not in link.unpriced:
         return whole
     waited = sum(
         share * tapped_price_on(turn, read) * tapped_price_on(turn + 1, "use")
         for turn, share in turns
     )
-    asked = 1 + (link.mana_in or 0)
     return min(whole, asked * waited) * qp.factor(qp.row(WAITS_ROW))
 
 

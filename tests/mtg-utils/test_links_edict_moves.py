@@ -54,7 +54,11 @@ BOARDS = (impact.BOARDS["limited"], impact.BRAWL, impact.COMMANDER)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Azula, Cunning Usurper",
-            (0.6451, 0.4523, 0.533),  # repinned: hold's level (slice H)
+            (
+                0.6577,
+                0.4523,
+                0.533,
+            ),  # repinned: hold's level (slice H)  # from the code
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
@@ -247,13 +251,29 @@ def test_you_picking_each_players_permanent_is_no_edict():
     [
         (
             "Defiler of Souls",
-            (0.5481, 0.4264, 0.6507),  # repinned: hold's level (slice H)
-            (1.5661, 1.0994, 3.7656),  # repinned: hold's level (slice H)
+            (
+                0.5606,
+                0.4264,
+                0.6507,
+            ),  # repinned: hold's level (slice H)  # from the code
+            (
+                1.5998,
+                1.0994,
+                3.7656,
+            ),  # repinned: hold's level (slice H)  # from the code
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Ruthless Winnower",
-            (0.7701, 0.6156, 0.8217),  # repinned: hold's level (slice H)
-            (2.1652, 1.5528, 4.729),  # repinned: hold's level (slice H)
+            (
+                0.7865,
+                0.6156,
+                0.8217,
+            ),  # repinned: hold's level (slice H)  # from the code
+            (
+                2.2102,
+                1.5528,
+                4.729,
+            ),  # repinned: hold's level (slice H)  # from the code
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )

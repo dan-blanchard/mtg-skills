@@ -35,17 +35,34 @@ def _gained(name: str, board: object) -> float:
     ("name", "board", "low", "high"),
     [
         # one cast, no search before it: uses x delivered 0.7246 x the mean share of
-        # the libraries it may be cast into 0.02757 = 0.01998
-        ("Call the Gatewatch", LIMITED, 0.019, 0.021),
-        # once, on its arrival: the same reading, two mana values of artifact (by
-        # hand 0.21)
-        ("Transit Mage", LIMITED, 0.195, 0.215),
-        ("Call the Gatewatch", BRAWL, 0.025, 0.06),
+        # the libraries it may be cast into: planeswalkers are .0097 of the spells of its
+        # set (PIO), .0056 of a deck, 1 - .9944 ** 26 = .136: 0.099
+        (
+            "Call the Gatewatch",
+            LIMITED,
+            0.0941,
+            0.104,
+        ),
+        # once, on its arrival: the same reading, two mana values of artifact, .0848 of
+        # DFT's spells: .837 x .95 x (1 - .9512 ** 27) = 0.589
+        (
+            "Transit Mage",
+            LIMITED,
+            0.562,
+            0.620,
+        ),
+        # .57 uses x (1 - .9944 ** 86) = .38
+        ("Call the Gatewatch", BRAWL, 0.20, 0.23),
         # a legendary card, a use a turn, each taking one. Were every use to find as
-        # the first does (turns 5 to 10, libraries of 28 to 23 cards: 0.77 to 0.71,
-        # 0.731 over all its uses) it would read 0.95 x 0.478 uses x 0.731 = 0.332;
+        # the first does (turns 5 to 10, libraries of 28 to 23 cards; .1648 of TLA's
+        # spells are legends: 0.92) it would read 0.95 x 0.478 uses x 0.92 = 0.418;
         # the earlier finds counted out leave it below that
-        ("Captain Sisay", LIMITED, 0.28, 0.32),
+        (
+            "Captain Sisay",
+            LIMITED,
+            0.365,
+            0.417,
+        ),
         # 0.795 x (a land there the turn before, or one of the three milled: 0.83)
         ("Pothole Mole", LIMITED, 0.6, 0.72),
         ("Pothole Mole", BRAWL, 0.45, 0.58),
@@ -155,7 +172,12 @@ def test_the_rest_of_a_look_goes_to_your_graveyard() -> None:
         # two subtypes joined by "or" that the file does not hold together are added
         # (Aura .0341 + Equipment .0474), never read as a kind no set plays
         ("Spectral Steel", LIMITED, 0.038, 0.05),
-        ("Invasion of Theros // Ephara, Ever-Sheltering", LIMITED, 0.39, 0.43),
+        (
+            "Invasion of Theros // Ephara, Ever-Sheltering",
+            LIMITED,
+            0.333,  # MOM's .0295 + .0096 Gods, .0225 of a deck: .76 x .46 among 27
+            0.367,
+        ),
         # "target outlaw card" is not any card: it waits for its kind
         ("Charred Graverobber", LIMITED, 0.164, 0.184),
         ("Charred Graverobber", BRAWL, 0.098, 0.118),

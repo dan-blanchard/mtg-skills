@@ -6,21 +6,18 @@ Its parts are kept apart (:class:`ManaSaved`), each with a status (:class:`Part`
 
 - YOURS: mana saved on your own other spells.
   - A static while the card is out (a Medallion): the amount times your casts of
-    matching spells each own turn it is out. The casts are the board's measured
-    rates of a trigger on your own cast, by group (``general_inputs.json``'s
-    ``cast_trigger.broad`` / ``.narrow``, ``per_turn_out`` and ``arrival_round``),
-    read through the shared ``impact.use_turns`` over the card's own stay. The group
-    is the one ``reads.cast_trigger_breadth`` names: broad for any spell, a
-    noncreature spell, or an instant or sorcery spell; narrow for anything more
-    specific. The rate is CARRIED: it was measured on cast triggers, and is read here
-    for the matching casts a reduction touches.
+    matching spells each own turn it is out and the opponent's after it: the
+    average deck's, counted by kind (``own_cast_rates.json``); spells of no counted
+    kind (a creature type, the second of a turn) as a trigger on them reads them
+    (:func:`casts_event`, ``how_often.casts_of``; ruling G731).
   - A one-shot ("the next spell you cast this turn costs {1} less") at the uses its
     delivery gives (``life_impact.uses``, the count-once ceiling
     ``life_impact.reading``, ``life_impact.chance``): the amount once for the next
     spell, the turn's matching casts for a reduction that lasts the turn.
-  - The amount is a CEILING. A generic reduction saves nothing on a spell with no
-    generic mana in its cost (CR 118.7a), and no board input says how much generic
-    mana your matching spells hold (stated).
+  - A generic reduction saves no more than the generic mana of the spell (CR
+    118.7a): the counted mean saving a cast of the kind (``save`` in
+    ``own_cast_rates.json``, :func:`_each_cast`), every spell's for a kind the
+    file does not hold (stated).
   - A state condition reads the one condition value (``condition``).
 - ABILITIES: your abilities' costs (equip, activated abilities, an action, the card's
   own ability). UNSIZED: which abilities the deck holds is a deck fact (``deck=``
@@ -46,8 +43,9 @@ Its parts are kept apart (:class:`ManaSaved`), each with a status (:class:`Part`
   (``mana_impact.count_on``, the owner's decision 81) or, for a graveyard's cards,
   attackers and cards drawn, the average deck's (:func:`deck_count`, G434 (7)); a cut
   held for its spell's TARGET reads the counted share of casts that paid it, by the
-  target's kind (row B2.1); a typed condition the quick
-  pass admits reads the one condition value (its table's row); each kind it does
+  target's kind (row B2.1); a typed condition a file counts reads that chance as the
+  card is cast (:func:`_as_cast`), any other the quick
+  pass admits the one condition value (its table's row); each kind it does
   not read is unsized with its word (:func:`own_cut_word`). Never added to YOURS.
 
 - OWN_ARRIVAL, the card's own spell cast AT ANOTHER COST (``cost_changes.
@@ -83,7 +81,7 @@ from importlib.resources import files
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.costs import SELF_PAYING_KEYWORDS
-from mtg_utils._analysis.links import counted_cuts, gates, having, how_many
+from mtg_utils._analysis.links import counted_cuts, gates, having, how_many, how_often
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cast_turn import second_cast
 from mtg_utils._analysis.links.cost_changes import (
@@ -113,6 +111,7 @@ from mtg_utils._analysis.links.impact import (
     LIMITED,
     Again,
     _figure,
+    arrival_profiles,
     cast_turns,
     graveyard_supply_input,
     printed_value,
@@ -145,6 +144,29 @@ def own_cast_rates_input() -> Mapping[str, Any]:
     min(a, generic) per turn), turns 1..20; the no-deck colour stand-in."""
     raw = files("mtg_utils").joinpath("data/own_cast_rates.json").read_text()
     return json.loads(raw)
+
+
+def spent_share(least: int) -> Callable[[int], float] | None:
+    """The share of your casts of a turn whose mana value is ``least`` or more ("if five
+    or more mana was spent to cast that spell"); past the highest counted, its own fall
+    from the one before it once more for each mana more (HIGH: the falls grow). ``None``
+    where no count answers."""
+    rates = own_cast_rates_input()["yours"]["own"]
+    counted = [n for n in range(least, 0, -1) if f"mv_ge{n}" in rates]
+    if not counted:
+        return None
+    top = counted[0]
+    some, every = rates[f"mv_ge{top}"]["mean"], rates["all"]["mean"]
+    before = rates[f"mv_ge{top - 1}"]["mean"] if least > top else some
+
+    def at(turn: int) -> float:
+        row = min(turn, len(every)) - 1
+        if not every[row] or not before[row]:
+            return 0
+        fall = some[row] / before[row]
+        return some[row] / every[row] * fall ** (least - top)
+
+    return at
 
 
 @functools.cache
@@ -185,7 +207,7 @@ Spent = Callable[[int, float], float]
 
 #: Why a part is unsized.
 NO_OPPOSING_CASTS = "unsized: the opponents' casts of this kind are unmeasured"
-NO_GROUP = "unsized: a narrowing the cast groups cannot place"
+NO_GROUP = "unsized: a narrowing no count of your casts can place"
 COUNTED = "unsized: a counted amount the board count is not read for"
 NO_AMOUNT = "unsized: no mana amount"
 ABILITIES_UNREAD = (
@@ -254,8 +276,8 @@ COUNTED_ROW = "Q5.6"
 #: cost (rebound, CR 702.88a) or for {0} has no mana to cut.
 OWN_CUT_ONCE = "its own cast's saving, once a cast (the board's arrival)"
 OWN_CUT_COUNTED = "the count the board carries on the cast turn (decision 81)"
-#: A cut for having a kind of permanent, at the counted chance (row CN.2).
-ASKED_COUNTED = "the counted chance that you have the kind its condition names"
+#: A cut that waits for what a file counts, at that chance by turn (row CN.2).
+ASKED_COUNTED = "the counted chance that what it waits for is there"
 ASKED_ROW = "CN.2"
 OWN_CUT_FREE_SECOND = "its own second cast has no mana to cut: nothing saved"
 #: The condition tags (``terms.condition_leaf``) of an additional cost paid and of
@@ -277,16 +299,16 @@ PAYS_INSTEAD_CURVE_CAP = (
 _CURVE_CAP_KEYWORDS: frozenset[str] = SELF_PAYING_KEYWORDS | {"Undaunted"}
 #: A reason word: the amount is read as a ceiling on what the touched spells'
 #: generic mana allows (CR 118.7a).
-CEILING = "stated: the amount is a ceiling (the touched spells' generic mana unread)"
+CEILING = "stated: no more than the generic mana a spell of its kind has on the mean"
 
 #: Why a floor on a cost is unsized: what it adds to a spell is the floor less
 #: the spell's own cost, and the touched spells' costs are unread.
 MINIMUM = "unsized: a floor on a cost: the touched spells' costs unread"
 
-#: Why every sized YOURS and TAX_YOURS value is stated: the cast groups are the
-#: cast TRIGGERS' (mostly rare filters; the broad group five card-sets), read
-#: for a different population, your casts of the spells a reducer names.
-RATE_POPULATION = "stated: the cast groups are cast triggers' (a different population)"
+#: Why a YOURS and TAX_YOURS value of no measured kind is stated: its casts are read
+#: as a trigger's on them, a kind of creature as often as one enters, a narrowing
+#: nobody counts at a step (``how_often.casts_of``, ruling G731).
+AVERAGE_DECK = "stated: your casts of its kind as a trigger on them reads them"
 
 #: Why a reduction of coloured mana alone is unsized (``CostLink.coloured_only``):
 #: it saves at most the coloured mana each touched spell asks, which no input
@@ -296,7 +318,7 @@ COLOURED_ONLY = (
     "mana unread"
 )
 
-#: Narrowings no cast group can place: spells that target something, cards an
+#: Narrowings no count of your casts can place: spells that target something, cards an
 #: effect hands a discount to, the spells a casting permission allows.
 _UNPLACED: frozenset[str] = frozenset({"Targets", "Granted", "CastThisWay"})
 
@@ -350,22 +372,19 @@ def _rank(found: list[str]) -> str:
     return max(sized, key=_ORDER.index) if sized else "unsized"
 
 
-def group(link: CostLink) -> str:
-    """The cast group a reduction's spells fall in, as
-    ``reads.cast_trigger_breadth`` names a cast trigger's: ``broad`` for any
-    spell, a noncreature spell, or an instant or sorcery spell; ``narrow`` for
-    anything more specific (a type, colour, subtype, mana value, a zone, a
-    second spell each turn); ``""`` for a narrowing no group places
-    (:data:`_UNPLACED`)."""
-    if {t.split(":")[0] for t in link.narrowed} & _UNPLACED:
-        return ""
-    if not link.narrowed and not link.types:
-        return "broad"
-    if not link.types and link.narrowed == ("Non:Creature",):
-        return "broad"
-    if not link.narrowed and set(link.types) == {"Instant", "Sorcery"}:
-        return "broad"
-    return "narrow"
+def placed(link: CostLink) -> bool:
+    """Whether the spells a change names are ones a count of your casts can hold
+    (:data:`_UNPLACED`: those none can)."""
+    return not {t.split(":")[0] for t in link.narrowed} & _UNPLACED
+
+
+def casts_event(link: CostLink) -> how_often.Event:
+    """Your casts of the spells ``link`` changes, as the one reader of events counts
+    them (``how_often.casts_of``: the average deck's, ruling G731), on the turns the
+    change holds."""
+    narrowed = (token for token in link.narrowed if token != NTH_SPELL)
+    event = how_often.casts_of(link.types, narrowed, link.nth)
+    return replace(event, own=link.turns == "own", after=link.turns == "other")
 
 
 def _amount(link: CostLink) -> float | None:
@@ -378,80 +397,91 @@ def _amount(link: CostLink) -> float | None:
     return total or None
 
 
-def _words(link: CostLink, which: str) -> tuple[str, ...]:
-    """A sized part's reason words: its cast group, the group's population
-    (STATED: cast triggers', read for a reducer's casts), and for a reduction the
-    ceiling (CR 118.7a; a raise applies in full)."""
-    words = (f"cast_trigger/{which}", RATE_POPULATION)
+_POWER = "Power:GE:"
+
+
+def _each_cast(
+    link: CostLink, event: how_often.Event, amount: float, turn: int
+) -> float:
+    """What a change of ``amount`` moves for each cast on own turn ``turn``: a raise
+    all of it, a reduction no more than the spell's generic mana (CR 118.7a), at the
+    counted mean of its kind (``own_cast_rates.json``'s ``save``; every spell's for a
+    kind it does not hold). A cut in coloured mana takes one symbol the spell holds, and
+    past it generic mana (CR 118.7b, 118.7c)."""
+    whole = min(len(link.shards), 1)
+    if link.direction != "reduce" or amount <= whole:
+        return amount
+    rates = own_cast_rates_input()["yours"]["own"]
+    _, _, row = event.row.partition(":")
+    big = f"mv_ge{row.removeprefix(_POWER)}"  # a creature of power N costs about N
+    named = (row, big, *(one.lower() for one in link.types), "all")
+    counted = rates[next(kind for kind in named if kind in rates)]
+    most = max(map(int, counted["save"]))
+    saved = counted["save"][str(min(most, round(amount - whole)))]
+    at = min(turn, len(saved)) - 1
+    casts = counted["mean"][at]
+    return min(amount, whole + saved[at] / casts) if casts else amount
+
+
+def _words(link: CostLink, event: how_often.Event) -> tuple[str, ...]:
+    """A sized part's reason words: the row that counts its casts, that it is the
+    average deck's, and for a reduction the ceiling (CR 118.7a; a raise applies in
+    full)."""
+    words = (f"casts/{event.row}", AVERAGE_DECK)
     return (*words, CEILING) if link.direction == "reduce" else words
 
 
-def _casts(card: dict, board: Board, which: str) -> tuple[float, str]:
-    """Your casts of a group's spells over the card's stay: the group's
-    measured rate each own turn it is out and on the turn a copy arrives
-    (``impact.use_turns``), and how that input stands (carried: it was measured
-    on cast triggers)."""
-    rates = _figure("cast_trigger", which)
-    profile = use_turns(
-        "triggered:cast_spell",
-        printed_value(card),
-        board,
-        repeatable=True,
-        rate=float(rates["per_turn_out"]["value"]),
-        arrival_rate=float(rates["arrival_round"]["value"]),
-        stays=stays_as(card),
-    )
-    status = input_status(f"cast_trigger/{which}", board)
-    return sum(count for _turn, count in profile), (
-        "carried" if status == "measured" else status
-    )
+def _always(_turn: int) -> float:
+    """The chance of what waits for nothing."""
+    return 1.0
 
 
 def _condition(
-    link: CostLink, board: Board, *, window_read: bool = False
-) -> tuple[float, str]:
-    """The one condition value for a state condition (and, on the carried
-    cast-trigger reading, which has no whose-turn split, for a turn window; the
-    measured reading reads the window by whose turn: ``window_read``), and its
-    status."""
-    window = bool(link.turns) and not window_read
-    if not (link.conditional or link.opponent_decides or window):
-        return 1.0, ""
-    return float(_figure("condition", "value")), input_status("condition", board)
+    card: dict, link: CostLink, board: Board
+) -> tuple[Callable[[int], float], str, str]:
+    """(how likely, by own turn, that what a change of your other spells or of the
+    opponents' waits for is there, its status, the word): the counted chance of the one
+    reader (``gates.by_turn``: three Lessons in your graveyard, a Class's level, max
+    speed), else the one condition value; 1 with no word for a change that waits for
+    nothing (which turns it holds on is its casts': :func:`casts_event`,
+    :func:`_measured`)."""
+    if not (link.conditional or link.opponent_decides):
+        return _always, "", ""
+    past, there = gates.by_turn(link, card, board)
+    if past.conditional or link.opponent_decides:
+        value = float(_figure("condition", "value"))
+        return (lambda _turn: value), input_status("condition", board), CONDITION_VALUE
+    return there, "stated", ASKED_COUNTED
 
 
 def _static_value(
     card: dict, link: CostLink, board: Board, *, spent: Spent | None = None
 ) -> Part:
-    """A static's mana on your own spells over the card's stay: the amount (a
-    ceiling) times your matching casts, times the condition value; with ``spent``,
-    each turn's saving (the group's rate on a turn out, its arrival round's on the
-    turn a copy arrives) read as mana that had a use."""
+    """A static's mana on your own spells over the card's stay: the amount
+    (:func:`_each_cast`) times your matching casts (on the turn a copy arrives, the
+    opponent's turn after it alone), times the condition value; with ``spent``, each
+    turn's saving read as mana that had a use."""
     amount = _amount(link)
     if amount is None:
         return Part(status="unsized", why=(COUNTED if link.counts else NO_AMOUNT,))
     if link.coloured_only:
         return Part(status="unsized", why=(COLOURED_ONLY,))
-    which = group(link)
-    if not which:
+    if not placed(link):
         return Part(status="unsized", why=(NO_GROUP,))
-    casts, status = _casts(card, board, which)
-    held, held_status = _condition(link, board)
-    if spent is not None:
-        rates = _figure("cast_trigger", which)
-        per_turn = amount * float(rates["per_turn_out"]["value"])
-        first = amount * float(rates["arrival_round"]["value"])
-        out, arrived = _turns_out(card, board)
-        casts = sum(
-            out.get(turn, 0.0) * spent(turn, per_turn)
-            + arrived.get(turn, 0.0) * spent(turn, first)
-            for turn in sorted(set(out) | set(arrived))
-        )
-        amount = 1.0
+    event = casts_event(link)
+    held, held_status, word = _condition(card, link, board)
+    saved = 0.0
+    for came, turns in arrival_profiles(printed_value(card), board, stays_as(card)):
+        for turn, weight in turns:
+            own, after = how_often.on_turn(event, board, turn)
+            each = after + (own if turn > came else 0.0)
+            each *= _each_cast(link, event, amount, turn)
+            here = weight * held(turn)
+            saved += here * (each if spent is None else spent(turn, each))
     return Part(
-        value=amount * casts * held,
-        status=_weakest((status, held_status, "stated")),
-        why=_words(link, which),
+        value=saved,
+        status=_weakest((held_status, "stated")),
+        why=(*_words(link, event), *((word,) if word == ASKED_COUNTED else ())),
     )
 
 
@@ -580,6 +610,34 @@ def kind_of(types: Iterable[str], narrowed: Iterable[str]) -> str:
     return ""
 
 
+#: The file's last band of mana values, read for a dearer one (HIGH).
+_TOP_BAND = "mv_ge6"
+
+
+def _past_the_bands(token: str) -> bool:
+    """Whether ``token`` asks for a mana value above the file's last band."""
+    asked = token.removeprefix("Cmc:GE:")
+    top = int(_TOP_BAND.removeprefix(_MV_BANDS["GE"]))
+    return asked != token and asked.isdigit() and int(asked) > top
+
+
+def least_kind(types: Iterable[str], narrowed: Iterable[str]) -> str:
+    """The rarest measured kind a spell of several must be ("a noncreature spell with
+    mana value 3 or greater"): it is cast no oftener than that one. ``""`` where the
+    file counts none of them."""
+    narrowed = tuple(narrowed)
+    named = [kind_of(types, ()), *(kind_of((), (token,)) for token in narrowed)]
+    rows = own_cast_rates_input()["yours"]["own"]
+    counted = [kind for kind in named if kind.removeprefix("non:") in rows]
+    if any(map(_past_the_bands, narrowed)):
+        counted.append(_TOP_BAND)
+    return min(
+        counted,
+        key=lambda kind: sum(_series("yours", "own", kind, "mean")),
+        default="",
+    )
+
+
 def _series(side: str, whose: str, which: str, field: str, on: str = "") -> list[float]:
     """One kind's per-turn series (``mean`` or ``save:<a>``) from the file, pooled
     or, with ``on``, the user on the ``play`` or the ``draw``; a ``non:<kind>``
@@ -660,6 +718,7 @@ def _measured(
     field: str,
     window: str,
     *,
+    held: Callable[[int], float] = _always,
     spent: Spent | None = None,
 ) -> float:
     """``side``'s casts (``mean``) or savings (``save:<a>``) of kind ``which`` over
@@ -670,7 +729,8 @@ def _measured(
     turns ``yours/other``; THEIRS' casts on your turn ``theirs/other``, on theirs
     ``theirs/own``. ``window`` keeps only your turns (``own``) or theirs
     (``other``). One opponent turn a round: Commander's other opponents' turns
-    are not read (carried). With ``spent``, each turn's saving (your turn and the
+    are not read (carried). ``held``: how likely, by own turn, that what the change
+    waits for is there. With ``spent``, each turn's saving (your turn and the
     opponent's turn after it, which the use share's turn covers) read as mana that had
     a use."""
     mine, after = ("own", "other") if side == "yours" else ("other", "own")
@@ -678,7 +738,10 @@ def _measured(
     on_play = _series(side, after, which, field, "play")
     on_draw = _series(side, after, which, field, "draw")
     share = list(own_cast_rates_input()["meta"]["play_share"])
-    out, arrived = _turns_out(card, board)
+    out, arrived = (
+        {turn: weight * held(turn) for turn, weight in turns.items()}
+        for turns in _turns_out(card, board)
+    )
     total = 0.0
     for turn in sorted(set(out) | set(arrived)):
         yours_turn = _at(on_yours, turn) if window != "other" else 0.0
@@ -724,7 +787,7 @@ def _measured_part(
     spent: Spent | None = None,
 ) -> Part | None:
     """A change's mana on ``side``'s spells, read as measured, or ``None`` where
-    its kind is no measured one (the carried cast-trigger reading then stands for
+    its kind is no measured one (a trigger's reading of it then stands for
     YOURS). A reduction saves ``save_a`` (the cap by the spell's generic mana is
     in the measure, CR 118.7a); a raise costs ``a`` times the casts (no ceiling).
     THEIRS is one opponent's, times the board's opponents."""
@@ -744,6 +807,7 @@ def _measured_part(
     status = _board_status(board)
     words: list[str] = [MEASURED_CASTS]
     field = f"save:{a}" if reduce else "mean"
+    held, held_status, held_word = _condition(card, link, board)
     # the colour stand-in reads your own turns alone (a floor): no opponent turn
     reads_their_turn = True
     if which.startswith("colour:"):
@@ -754,15 +818,31 @@ def _measured_part(
         if share is not None and spent is not None:
             # the deck's share of each turn's saving is the mana held that turn
             value = _measured(
-                card, board, side, "all", field, link.turns, spent=_scaled(spent, share)
+                card,
+                board,
+                side,
+                "all",
+                field,
+                link.turns,
+                held=held,
+                spent=_scaled(spent, share),
             )
             words.append(DECK_COLOUR)
         elif share is not None:
-            value = share * _measured(card, board, side, "all", field, link.turns)
+            value = share * _measured(
+                card, board, side, "all", field, link.turns, held=held
+            )
             words.append(DECK_COLOUR)
         else:
             value = _colour_stand_in(
-                card, board, letter, a, reduce=reduce, window=link.turns, spent=spent
+                card,
+                board,
+                letter,
+                a,
+                reduce=reduce,
+                window=link.turns,
+                held=held,
+                spent=spent,
             )
             words.append(COLOUR_STAND_IN)
             reads_their_turn = False
@@ -770,7 +850,9 @@ def _measured_part(
                 words.append(COLOUR_SAVE_CARRIED)
                 status = _weakest((status, "carried"))
     else:
-        value = _measured(card, board, side, which, field, link.turns, spent=spent)
+        value = _measured(
+            card, board, side, which, field, link.turns, held=held, spent=spent
+        )
         if which != "all" and status != "measured":
             words.append(KIND_MIX)
     if (
@@ -783,11 +865,9 @@ def _measured_part(
         status = _weakest((status, "carried"))
     if not reduce:
         value *= a
-    held, held_status = _condition(link, board, window_read=True)
     if held_status:
-        value *= held
         status = _weakest((status, held_status))
-        words.append(CONDITION_VALUE)
+        words.append(held_word)
     if side == "theirs":
         value *= board.opponents
         words.append(THEIRS_FLOOR)
@@ -805,6 +885,7 @@ def _colour_stand_in(
     *,
     reduce: bool,
     window: str,
+    held: Callable[[int], float],
     spent: Spent | None = None,
 ) -> float:
     """The no-deck colour stand-in: casts of the colour per own turn in decks of
@@ -818,7 +899,8 @@ def _colour_stand_in(
     saved = _series("yours", "own", "all", f"save:{a}")
     out, _arrived = _turns_out(card, board)
     total = 0.0
-    for turn, weight in out.items():
+    for turn, whole in out.items():
+        weight = whole * held(turn)
         casts = _at(stand, turn)
         per = _at(saved, turn) / _at(every, turn) if reduce and _at(every, turn) else 1
         if spent is not None:
@@ -843,7 +925,7 @@ def _yours(
     spent: Spent | None = None,
 ) -> Part:
     """A static change's mana on your own spells: measured where its kind is a
-    measured one, else the carried cast-trigger reading (``_static_value``);
+    measured one, else as a trigger on them reads them (``_static_value``);
     held unsized where the link cannot place it (:func:`_held`)."""
     held = _held(link)
     if held is not None:
@@ -907,29 +989,28 @@ def _one_shot_value(
 ) -> Part:
     """A one-shot reduction at the uses its delivery gives: the next spell's
     amount once a use (at most one matching cast that turn), a reduction that
-    lasts the turn at the turn's matching casts; with ``spent``, each use's saving
-    read as mana that had a use on its turn."""
+    lasts the turn at your own turn's matching casts; with ``spent``, each use's
+    saving read as mana that had a use on its turn."""
     amount = _amount(link)
     if amount is None:
         return Part(status="unsized", why=(COUNTED if link.counts else NO_AMOUNT,))
-    which = group(link)
-    if not which:
+    if not placed(link):
         return Part(status="unsized", why=(NO_GROUP,))
-    rates = _figure("cast_trigger", which)
-    per_turn = float(rates["per_turn_out"]["value"])
-    spells = min(1.0, per_turn) if link.lasts == "next_spell" else per_turn
+    event = casts_event(link)
+    if link.lasts == "next_spell":
+        event = replace(event, once=True)
     life = cast("LifeLink", _vehicle(card, link))
     read = reading(life, card, board)
     profile = uses(read, printed_value(card), board, stays_as(card))
-    used = sum(c for _t, c in profile)
-    if spent is not None:
-        used = sum(c * spent(turn, amount * spells) for turn, c in profile)
-        amount = spells = 1.0
-    status = input_status(f"cast_trigger/{which}", board)
+    used = 0.0
+    for turn, count in profile:
+        each = how_often.on_turn(event, board, round(turn))[0]
+        each *= _each_cast(link, event, amount, round(turn))
+        used += count * (each if spent is None else spent(turn, each))
+    _past, met = gates.lifted(link, card, board)
+    read = replace(read, conditional=read.conditional and _past.conditional)
     return Part(
-        value=amount * spells * used * chance(read),
-        status=_weakest(("carried" if status == "measured" else status, "stated")),
-        why=_words(link, which),
+        value=used * met * chance(read), status="stated", why=_words(link, event)
     )
 
 
@@ -978,8 +1059,9 @@ def _cut_a_use(
     card: dict, link: CostLink, board: Board
 ) -> tuple[Callable[[int], float], str]:
     """The mana an ability's own cut takes off one use, by turn, and how it stands: a
-    count at the board's, ONE where no file holds it; a fixed cut at the one condition
-    value, once for each thing its bar asks."""
+    count at the board's, ONE where no file holds it; a fixed cut at the counted chance
+    of what it waits for (``gates.by_turn``), else at the one condition value, once for
+    each thing its bar asks."""
     amount = float(link.amount or 0)
     if link.board_count:
         return (
@@ -987,6 +1069,9 @@ def _cut_a_use(
         ), "stated"
     if link.amount_kind == "counted":
         return (lambda _turn: amount * qp.factor(qp.row(ABILITY_COUNT_ROW))), qp.QUICK
+    past, there = gates.by_turn(link, card, board)
+    if link.conditional and not past.conditional:
+        return (lambda turn: amount * there(turn)), qp.QUICK
     several = max([1, *(n for _name, n in link.condition_reads)])
     held = qp.factor(qp.row(ABILITY_BAR_ROW)) ** several if link.conditional else 1.0
     return (lambda _turn: amount * held), qp.QUICK
@@ -1202,23 +1287,42 @@ def own_cut_word(link: CostLink) -> str:
             return ""
     elif not link.board_count or link.amount is None:
         return OWN_CUT_COUNT
-    if _asked_share(link, LIMITED, 1) is not None:
+    if _is_counted(link):
         return ""
     if _held_for(link) and qp.row_for("cost", arrival, _admitted(link)) is None:
         return "" if _state_read(link) else _out_cut_word(link, arrival)
     return ""
 
 
-def _asked_share(link: CostLink, board: Board, turn: int) -> float | None:
-    """The counted chance on own turn ``turn`` that you have what a cut's condition
-    asks ("if you control a Villain": ``having.chance``), the spell still in your
-    hand; ``None`` where no file answers it."""
+def _is_counted(link: CostLink) -> bool:
+    """Whether a file counts how likely what the card's own cut asks is."""
     if link.asks is None:
-        return None
+        return False
     kind, least, _others = link.asks
-    if kind in gates.DIED:
-        return gates.died(kind, least, turn, gates.AS_CAST)
-    return having.chance(kind, least, board, turn, out=False, itself=False)
+    gate = gates.Gate(kind, least, when=gates.AS_CAST)
+    return gates.when(gate, 0.0, LIMITED, "") is not None
+
+
+def _as_cast(card: dict, link: CostLink, board: Board) -> gates.When | None:
+    """The chance by own turn that what the card's OWN cut waits for is there as the
+    spell is cast (its cost is fixed then, CR 601.2f), the card still in its player's
+    hand; ``None`` where no file answers all of it. A thing given up this turn: the
+    counted share of the asking card's own casts that were paid the cheaper way
+    (``cheaper_casts.json``' ``asked``). Else the one reader's (``gates.by_turn``), what
+    the asking cards' casts found where they are counted (void) and the average deck's
+    turn where they are not. NOT READ, of a player who WAITS for the cut: they hold a
+    delirium spell for the fourth card type and cast a cheaper one after a second draw,
+    so of the casts more are cheaper than of the turns (LOW for a removal spell held
+    until it is cheap), and the casts it moves to later turns are read on their old
+    ones."""
+    if link.asks is not None:
+        paid = cheaper_casts_input()["asked"].get(link.asks[0])
+        if paid is not None and link.asks[1] == 1:
+            return lambda _turn: paid["share"]
+    if not link.conditional:
+        return None
+    past, there = gates.by_turn(replace(link, delivery="spell"), card, board)
+    return None if past.conditional else there
 
 
 def _generic(card: dict) -> float:
@@ -1241,8 +1345,9 @@ def own_cut(
     generic mana, CR 118.7a (and 601.2f), and its coloured symbols) times the
     share of seen copies cast on each own turn (``impact.cast_turns``, the board's
     arrival at the printed mana value); a cut by a count reads the count on that turn
-    (``mana_impact.count_on``); a cut held for a condition the quick pass admits
-    times its row's factor, the one condition value. Unsized with its word
+    (``mana_impact.count_on``); a cut held for a condition a file counts, that chance
+    on the turn (:func:`_as_cast`), and any other the quick pass admits its row's
+    factor, the one condition value. Unsized with its word
     (:func:`own_cut_word`) otherwise. With ``spent``, the cast turn's saving read as
     mana that had a use on that turn."""
     from mtg_utils._analysis.links import ways
@@ -1267,9 +1372,9 @@ def own_cut(
         if not board.arrival.cost:
             return Part(status="unsized", why=(OWN_CUT_FREE_SECOND,))
     turns = cast_turns(printed_value(card), board, stays_as(card))
-    asked = link.asks is not None and _asked_share(link, LIMITED, 1) is not None
-    if asked:
-        turns = tuple((t, w * (_asked_share(link, board, t) or 0.0)) for t, w in turns)
+    asked = _as_cast(card, link, board)
+    if asked is not None:
+        turns = tuple((t, w * asked(t)) for t, w in turns)
     each = float(link.amount or 0)
     counted = link.amount_kind not in ("fixed", "other_cost")
     if not counted:
@@ -1300,7 +1405,7 @@ def own_cut(
     if by_share is not None:
         value *= share
         why = (*why, AT_THE_SHARE, *((LESS_RETURNED,) if link.spends else ()))
-    if asked:
+    if asked is not None:
         part = Part(value=value, status=QUICK, why=(*why, ASKED_COUNTED))
         return qp.marked(part, qp.row(ASKED_ROW))
     if _held_for(link):
@@ -1446,7 +1551,7 @@ def link_status(link: CostLink) -> str:
     """The word a link's number gives where it sizes the link at 0, read off the
     link's facts alone (as ``life_impact.link_status``): its own arrival and where
     that arrival is read; an ability's cost; an opponent's part; a counted amount;
-    a narrowing no cast group places; ``""`` for a link the number sizes."""
+    a narrowing no count of your casts places; ``""`` for a link the number sizes."""
     if link.what == "itself":
         return own_cut_word(link)
     if link.what.startswith(_ABILITIES):
@@ -1455,6 +1560,8 @@ def link_status(link: CostLink) -> str:
         return MINIMUM
     if link.direction == "reduce" and link.whose not in ("yours", "each"):
         return NO_GROUP
+    if counted_cuts.is_free(link):
+        link = counted_cuts.freed(link)
     if counted_cuts.is_read(link):
         link = counted_cuts.at(link, 1)
     if _amount(link) is None:
@@ -1480,7 +1587,7 @@ def link_status(link: CostLink) -> str:
         and int(_amount(link) or 0) not in own_cast_rates_input()["meta"]["saves"]
     ):
         return ABOVE_FOUR
-    if not which and not group(link):
+    if not which and not placed(link):
         return NO_GROUP
     return ""
 
@@ -1533,6 +1640,17 @@ def _link_parts(
     card: dict, link: CostLink, board: Board, deck: list[dict] | None
 ) -> list[tuple[str, Part]]:
     """Which parts one link adds to."""
+    if counted_cuts.is_free(link):
+        row = qp.row(counted_cuts.FREE_ROW)
+        return [
+            (
+                name,
+                qp.marked(replace(part, why=(*part.why, row["id"])), row)
+                if part.value
+                else part,
+            )
+            for name, part in _link_parts(card, counted_cuts.freed(link), board, deck)
+        ]
     if link.what == "itself":
         # the card's own spell, cheaper or dearer (a discount, strive) or paid
         # another way (convoke, delve, improvise): when it arrives; an unpriced
@@ -1617,6 +1735,7 @@ __all__ = [
     "ABILITIES_UNREAD",
     "ABOVE_FOUR",
     "AT_THE_SHARE",
+    "AVERAGE_DECK",
     "CEILING",
     "COLOURED_ONLY",
     "COLOUR_SAVE_CARRIED",
@@ -1658,7 +1777,6 @@ __all__ = [
     "OWN_RAISE_TARGET",
     "OWN_TURNING_CUT",
     "PAYS_INSTEAD_CURVE_CAP",
-    "RATE_POPULATION",
     "SAVED_AT_USE",
     "SAVED_INFO",
     "THEIRS_FLOOR",
@@ -1668,7 +1786,6 @@ __all__ = [
     "Spent",
     "cheaper_casts_input",
     "deck_count",
-    "group",
     "kind",
     "kind_of",
     "link_parts",

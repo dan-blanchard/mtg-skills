@@ -37,15 +37,21 @@ from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ambush_impact as am
 from mtg_utils._analysis.links import answers, lock_impact, tap_impact
 from mtg_utils._analysis.links import arrivals_impact as ar
+from mtg_utils._analysis.links import blink_impact as bk
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
+from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import cast_turn as ct
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import counter_impact as cn
+from mtg_utils._analysis.links import draw_impact as di
+from mtg_utils._analysis.links import fight_impact as fi
 from mtg_utils._analysis.links import mana_use as mu
+from mtg_utils._analysis.links import noncreature_impact as nc
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links import save_impact as sv
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.deaths import CHAPTERS
 from mtg_utils._analysis.links.opened import RIDER
@@ -470,6 +476,10 @@ COUNTED_ELSEWHERE: dict[str, Elsewhere] = {
         "the mana ability left on a creature its Aura ended",
         "the removal number, which counts it gone",
     ),
+    "own-body-save": Elsewhere(
+        "the save of a body a planeswalker makes of itself for a turn",
+        "that body's turns, which no attack ends",
+    ),
     "N19": Elsewhere(
         "an attach that gives its creature no boost", "the attached card's other lines"
     ),
@@ -577,6 +587,7 @@ ENDED_AND_GONE = "not counted: its Aura ends the creature: the removal number's"
 NO_VALUE_LINKS = {
     LEFT_ON_THE_ENDED: "N24",
     ENDED_AND_GONE: "N24",
+    sv.ITS_OWN_BODY: "own-body-save",
     TURNS_TO_ITS_OTHER_FACE: "N7",
     ITS_OWN_END: "N1e",
     ci.PAYS_INSTEAD_CURVE_CAP: "N8",
@@ -617,8 +628,11 @@ ATTACH_CARRIED = "N19"
 #: decisions 29 and 30), a cost reduction the removal number's cast turn already reads,
 #: an other cost (sneak, plot, madness) that saves no mana,
 #: a land given up for each land put, a mana ability that makes no net mana, the
-#: cleanup of the card's own tokens, a side that takes nothing. Beside a link of
-#: another word such a link is no reason; ALONE its unit is class A, sub
+#: cleanup of the card's own tokens, a side that takes nothing (a blink read on the
+#: other side), damage to a battle, a size that is the card's own body's, the attach
+#: of a token read as worn, the card a price could have taken and did not, another copy
+#: of the card in a singleton deck. Beside a link
+#: of another word such a link is no reason; ALONE its unit is class A, sub
 #: :data:`ZERO` ("A-zero: <word>"), number 0, input stated.
 ZERO_ANSWERS = frozenset(
     {
@@ -634,6 +648,9 @@ ZERO_ANSWERS = frozenset(
         bi.TOP_BAND,
         bi.REACH,
         bi.GRANTER_SPENT,
+        bi.ITS_BODY,
+        bi.ITS_TOKENS_ATTACH,
+        bk.OTHER_SIDE,
         am.CAST_ON_A_SPELL,
         am.ENTERS_TAPPED_THERE,
         ci.OWN_ARRIVAL_CAST_TURN,
@@ -647,6 +664,11 @@ ZERO_ANSWERS = frozenset(
         OWN_TOKENS_CLEANED_UP,
         NOTHING_ON_THIS_SIDE,
         LOWERS_ITSELF,
+        ct.WARPED_NOTHING,
+        di.PAID_OTHERWISE,
+        fi.UNHURT,
+        nc.NO_LOSS,
+        ck.NO_SECOND_COPY,
     }
 )
 #: Of them, the readings a quick-pass ROW chose (SF.1, SF.2, S2.1; G609), and the zero
@@ -663,6 +685,7 @@ QUICK_ZEROS = frozenset(
         bi.GRANTER_SPENT,
         mu.RETURNED_LAND,
         mu.ABOVE_ITS_PRICE,
+        ct.WARPED_NOTHING,
     }
 )
 ZERO = "A-zero"
@@ -672,7 +695,14 @@ ZERO = "A-zero"
 #: unread; a pump beside a leave link). Beside another family's link it is dropped;
 #: alone it keeps its word.
 LISTED_ELSEWHERE = frozenset(
-    {cn.PROTECTION, bo.PROTECTION_WORD, bi.UNREAD_BODY, pi.UNREAD_BODY, tr.WITH_REMOVAL}
+    {
+        cn.PROTECTION,
+        bo.PROTECTION_WORD,
+        bi.UNREAD_BODY,
+        pi.UNREAD_BODY,
+        tr.WITH_REMOVAL,
+        tr.PROTECTIVE_RIDER,
+    }
 )
 #: The marks a parked clause's row carries (``unit_text.parked_clauses``'s third
 #: entry, ``ConceptNode.no_value``) for a rider the no-value list holds: "it
@@ -852,6 +882,9 @@ class Rules:
     #: a keyword counted once: phase's duplicate dropped, and a keyword its own unit
     #: carries told by CR 702's number (else the census's U2)
     keyword_once: bool = True
+    #: any link of the answering family answers for an effect, a word too: the events
+    #: family's own question (which effects has no family a link for), never the meter's
+    words_answer: bool = False
 
     @classmethod
     def census(cls) -> Rules:
@@ -897,6 +930,8 @@ class Ability:
     conditional: bool = False
     #: a counted or learned line's effects nobody answers for (``answers``): OPEN
     silent: tuple[str, ...] = ()
+    #: the word each of :attr:`silent` has in place of a figure (``answers.word``)
+    silent_words: tuple[str, ...] = ()
 
 
 def _links(links: Iterable[dict], rules: Rules) -> list[dict]:
@@ -941,8 +976,27 @@ def _no_value_clause(parked: list, rules: Rules) -> bool:
 _SET_ASIDE = frozenset({"ChangeZone/Exile", "SearchLibrary"})
 
 
+def _standing(card: dict) -> answers.Standing:
+    """Every link of the card's row, and the carriers its figures show."""
+    rows = [*card["units"], *card["keywords"]]
+    links = [lk for u in rows for lk in u["links"]] + list(card["unplaced"])
+    return answers.Standing(links, frozenset(card.get("figured") or ()))
+
+
+def _silent_words(a: Ability, u: dict, card: dict) -> tuple[str, ...]:
+    """The word each silent effect of ``a`` has in place of a figure."""
+    names, standing = tuple(u.get("typed") or ()), _standing(card)
+    return tuple(
+        answers.word(name, u["links"], names=names, standing=standing)
+        for name in a.silent
+    )
+
+
 def _silent(
-    u: dict, face_units: list[dict], kinds: tuple[str, ...] = ()
+    u: dict,
+    face_units: list[dict],
+    kinds: tuple[str, ...] = (),
+    standing: answers.Standing | None = None,
 ) -> tuple[str, ...]:
     """The effects of the counted or learned unit ``u`` nobody answers for
     (``answers.unanswered``; G553), with the count or the condition the parser left
@@ -979,7 +1033,7 @@ def _silent(
         # what the line sets aside is counted where another line hands it out
         names = [name for name in names if name not in _SET_ASIDE]
     spent = energy if "GainEnergy" in names else counters
-    out = answers.unanswered(names, u["links"], spent=spent)
+    out = answers.unanswered(names, u["links"], spent=spent, standing=standing)
     # the line's learned kinds answer what they are made of (G568)
     mine = [LEARNED[key] for key in kinds]
     out = answers.beside_learned(
@@ -1063,7 +1117,9 @@ def _only_the_move(
     allowed = {lk["verb"] for lk in excused} | MOVE_WRAPPERS
     if all(lk["why"] == ci.NOT_CHEAPER for lk in excused):
         allowed |= OTHER_COST_PERMISSIONS  # plot's and madness's own instruction
-    if all(lk["why"] == mu.NO_NET for lk in excused):
+    # (the sacrifice of the card itself, its price, beside it: Treasure Vault)
+    made = [lk for lk in excused if lk["why"] != ITS_OWN_END]
+    if made and all(lk["why"] == mu.NO_NET for lk in made):
         allowed |= FILTER_MAKES
         if set(statics) == GRANTED_ABILITY:
             allowed |= FILTER_GRANTS
@@ -1073,6 +1129,8 @@ def _only_the_move(
         allowed |= THE_TAP
     if all(lk["why"] == ar.ITSELF_NO_CREATURE for lk in excused):
         allowed |= BODY_TAKEN_OFF
+    if all(lk["why"] == ck.NO_SECOND_COPY for lk in excused):
+        allowed |= {SEARCH}  # the search that finds none, on a line that puts one out
     if SEARCH in allowed:
         allowed |= SEARCH_TAIL
     if cr and section(cr) in KEYWORD_SECTIONS:
@@ -1447,6 +1505,10 @@ def _second_cast_keyword(
         return None
     if a["status"] != "unread" and a["value"] > 0:
         return Ability(face, -1, A, "A", A, SECOND_CAST, a["value"], QUICK, keyword=kw)
+    if rules.owner_list and a["word"] in ZERO_ANSWERS:
+        sub = f"{ZERO}: {a['word']}"
+        status = _zero_input({"why": a["word"]})
+        return Ability(face, -1, A, sub, sub, SECOND_CAST, 0.0, status, keyword=kw)
     why = f"{SECOND_CAST}: {a['word'] or '0'}"
     sub = f"Z its number does not count it: {why}"
     return Ability(
@@ -1736,7 +1798,10 @@ def _ends_its_exile(u: dict, eff: list[str], face_units: list[dict]) -> bool:
 
 def _turns_over(u: dict) -> bool:
     """Whether a unit only turns the card to its other face, now or at a later step
-    (CR 701.27a), whatever it waits on: the other face's lines carry it."""
+    (CR 701.27a), or returns it that way as it dies, whatever it waits on: the other
+    face's lines carry it."""
+    if u.get("back_turned"):
+        return True
     eff = {t for t in u["effects"] if t not in GLUE}
     # "transform this land, then untap it": it stands ready to attack
     readied = eff == {"Transform", "SetTapState"} and "SetTapState/Untap" in u["typed"]
@@ -2376,9 +2441,16 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
                     (*a.kinds, ENERGY_LEFT)
                     if by_unit[(a.face, a.unit)].get("energy")
                     else a.kinds,
+                    None if rules.words_answer else _standing(card),
                 ),
             )
             if a.cls in (A, G, W) and (a.face, a.unit) in by_unit.keys() - whole
+            else a
+            for a in out
+        ]
+        out = [
+            replace(a, silent_words=_silent_words(a, by_unit[(a.face, a.unit)], card))
+            if a.silent
             else a
             for a in out
         ]

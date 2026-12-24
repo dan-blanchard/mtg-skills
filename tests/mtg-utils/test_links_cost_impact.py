@@ -17,6 +17,8 @@ from mtg_utils._analysis.links.cost_changes import card_cost_links
 from mtg_utils._analysis.links.cost_impact import (
     ABILITIES_CUT,
     ABOVE_FOUR,
+    ASKED_COUNTED,
+    AVERAGE_DECK,
     CEILING,
     COLOUR_STAND_IN,
     COLOURED_ONLY,
@@ -34,16 +36,16 @@ from mtg_utils._analysis.links.cost_impact import (
     ONE_OPPONENT_TURN,
     OPPONENTS_CARRIED,
     OWN_ARRIVAL_UNPRICED,
-    RATE_POPULATION,
     SAVED_AT_USE,
     SAVED_INFO,
     THEIRS_FLOOR,
     USED,
     Part,
-    group,
+    casts_event,
     kind,
     link_status,
     mana_saved,
+    placed,
 )
 from mtg_utils._analysis.links.impact import (
     BOARDS,
@@ -52,7 +54,6 @@ from mtg_utils._analysis.links.impact import (
     cast_turns,
     printed_value,
     stays_as,
-    turn_weights,
     use_turns,
 )
 from mtg_utils.testkit import test_card
@@ -139,43 +140,30 @@ def _stand_in(name, letter, board, saves=None):
     return total
 
 
-def _casts(name: str, which: str, board: object) -> float:
-    """Your casts of a group's spells over the card's stay, by hand: the turns it
-    is out (W) and the share of games a copy arrives (A); the arrival turn at the
-    group's arrival rate, the turns after at its rate per turn out."""
-    card = test_card(name)
-    rates = _figure("cast_trigger", which)
-    per_turn = rates["per_turn_out"]["value"]
-    arrival = rates["arrival_round"]["value"]
-    out = sum(w for _t, w in turn_weights(printed_value(card), board, stays_as(card)))
-    arrived = sum(
-        n
-        for _t, n in use_turns(
-            "triggered:cast_spell",
-            printed_value(card),
-            board,
-            repeatable=True,
-            rate=0.0,
-            arrival_rate=1.0,
-            stays=stays_as(card),
-        )
-    )
-    return arrived * arrival + (out - arrived) * per_turn
-
-
-@pytest.mark.parametrize("board", [COMMANDER, BRAWL])
-def test_a_tribal_reducer_keeps_the_carried_narrow_group(board):
-    # "Goblin spells you cast cost {1} less": a creature type is no measured kind,
-    # so the carried cast-trigger group stands, with its population word
-    reducer = next(
-        x for x in card_cost_links(test_card("Goblin Warchief")) if x.what == "spells"
-    )
+@pytest.mark.parametrize(
+    ("name", "board", "row", "saved"),
+    [
+        # by hand from data/turn_counts.json's "enters" and the card's turns out: each
+        # later turn's own mean and every turn's "after", x the {1} or {2}, no more than
+        # the generic mana such a spell has (own_cast_rates' save over its mean: .87 of
+        # creature spells have one; a creature of power 4 has two)
+        ("Goblin Warchief", "limited", "enters:Subtype:Goblin", 0.068),
+        ("Goblin Warchief", "commander", "enters:Subtype:Goblin", 0.063),
+        ("Goreclaw, Terror of Qal Sisma", "limited", "enters:Power:GE:4", 0.42),
+        # Auras are no counted kind: the ladder's "seldom", 1.939 later turns x .1 x .87
+        ("Hero of Iroas", "limited", "enters, one kind", 0.169),
+    ],
+)
+def test_a_kind_of_spell_no_cast_row_counts_reads_as_a_trigger_on_it(
+    name, board, row, saved
+):
+    reducer = next(x for x in card_cost_links(test_card(name)) if x.what == "spells")
     assert kind(reducer) == ""
-    assert group(reducer) == "narrow"
-    got = mana_saved(test_card("Goblin Warchief"), board).yours
-    assert got.value == pytest.approx(_casts("Goblin Warchief", "narrow", board))
+    assert casts_event(reducer).row == row
+    got = mana_saved(test_card(name), BOARDS[board]).yours
+    assert got.value == pytest.approx(saved, rel=0.05)
     assert got.status == "stated"
-    assert RATE_POPULATION in got.why
+    assert AVERAGE_DECK in got.why
 
 
 def test_a_one_shot_is_once_a_use():
@@ -255,14 +243,19 @@ def test_a_cards_own_discount_is_its_arrival(name, why):
 
 
 def test_a_condition_reads_the_one_condition_value():
-    # "Max speed — Spells you cast cost {1} less to cast": a state condition at the
-    # one condition value over the measured savings
-    card = test_card("Racers' Scoreboard")
-    got = mana_saved(card, LIMITED).yours
-    plain = _by_hand(card, LIMITED, "yours", "all", "1")
+    # "Dragons — Spells your opponents cast that target you or a permanent you control
+    # cost {2} more to cast": how many of their spells aim at you nobody counts, the one
+    # condition value over the measured casts
+    card = test_card("Monastery Siege")
+    got = mana_saved(card, LIMITED).tax_theirs
+    plain = 2 * _by_hand(card, LIMITED, "theirs", "all", "mean")
     assert got.value == pytest.approx(plain * _figure("condition", "value"))
     assert got.status == "measured"
     assert CONDITION_VALUE in got.why
+    # "Max speed — Spells you cast cost {1} less to cast": a chance a file counts
+    counted = mana_saved(test_card("Racers' Scoreboard"), LIMITED).yours
+    assert CONDITION_VALUE not in counted.why
+    assert ASKED_COUNTED in counted.why
 
 
 def test_a_turn_window_reads_whose_turn_not_the_condition_value():
@@ -289,7 +282,7 @@ def test_a_counted_amount_and_an_unplaced_narrowing_are_unsized():
     assert got.status == "quick pass"
     assert "R2C.G1.w3" in got.why
     (tax,) = card_cost_links(test_card("Terror of the Peaks"))
-    assert group(tax) == ""
+    assert not placed(tax)
     assert NO_GROUP.startswith("unsized")
 
 
@@ -336,20 +329,27 @@ def test_a_keyword_link_names_its_keyword():
 
 
 @pytest.mark.parametrize(
-    ("name", "group_of"),
-    [("Highspire Bell-Ringer", "narrow"), ("Melek, Reforged Researcher", "narrow")],
+    ("name", "row", "saved"),
+    [
+        # by hand: the share of turns with a second spell (data/event_rates.json) or
+        # with an instant or sorcery cast (data/own_cast_rates.json), x the generic mana
+        # there is to cut of {1} and {3} (its save over its mean: .87; 1.2 to 1.5). By
+        # hand Melek is .574; the reader takes every such cast for the turn's first
+        # (HIGH, .67): no file counts the turns with one
+        ("Highspire Bell-Ringer", "second_spell", 0.29),
+        ("Melek, Reforged Researcher", "cast:instant_sorcery", 0.62),
+    ],
 )
-def test_the_nth_spell_each_turn_is_a_narrowing_not_a_condition(name, group_of):
+def test_the_nth_spell_each_turn_is_a_narrowing_not_a_condition(name, row, saved):
     # "The second spell you cast each turn costs {1} less": which spell it
-    # touches, the narrow group as for a cast trigger (reads.cast_trigger_breadth),
-    # no condition value
+    # touches, no condition value
     (link,) = card_cost_links(test_card(name))
     assert "NthSpellThisTurn" in link.narrowed
     assert not link.conditional
-    assert group(link) == group_of
+    assert casts_event(link).row == row
+    assert casts_event(link).once
     got = mana_saved(test_card(name), COMMANDER).yours
-    amount = link.amount or 0
-    assert got.value == pytest.approx(amount * _casts(name, group_of, COMMANDER))
+    assert got.value == pytest.approx(saved, rel=0.1)
 
 
 def test_a_reduction_of_coloured_mana_alone_is_unsized():
@@ -426,9 +426,10 @@ _HAND = [
         "Highspire Bell-Ringer",
         "yours",
         COMMANDER,
-        0.5596,
-    ),  # repinned: hold's level (slice H)
-    ("Goblin Warchief", "yours", COMMANDER, 0.5596),  # repinned: hold's level (slice H)
+        0.2867,
+    ),  # the turns with a second spell (event_rates.json; ruling G731)
+    # Goblins entering (turn_counts.json; ruling G731)
+    ("Goblin Warchief", "yours", COMMANDER, 0.0621),
     (
         "Helm of Awakening",
         "yours",
@@ -459,7 +460,9 @@ _HAND = [
         COMMANDER,
         1.010,
     ),  # repinned: hold's level (slice H)
-    ("Racers' Scoreboard", "yours", LIMITED, 1.1216),
+    # max speed on .034 .153 .280 .386 of own turns 7, 9, 11 and 13 (at the one
+    # condition value it was 1.12)
+    ("Racers' Scoreboard", "yours", LIMITED, 0.2105),
 ]
 
 
@@ -803,13 +806,13 @@ _RED = ("Lightning Bolt", "Shock", "Opt", "Mountain")
         ("Ruby Medallion", None, "yours", LIMITED, 0.296377),
         ("Ruby Medallion", None, "yours", BRAWL, 0.292885),
         # a measured kind (instants and sorceries)
-        ("Goblin Electromancer", None, "yours", LIMITED, 0.182353),
+        ("Goblin Electromancer", None, "yours", LIMITED, 0.183105),  # from the code
         ("Goblin Electromancer", None, "yours", BRAWL, 0.171511),
-        # a creature type: the carried cast-trigger group's rate a turn
-        ("Goblin Warchief", None, "yours", LIMITED, 0.194133),
-        ("Goblin Warchief", None, "yours", BRAWL, 0.188015),
+        # a creature type: as often as one enters (join-readers/hand.py --spent)
+        ("Goblin Warchief", None, "yours", LIMITED, 0.0213),  # from the code
+        ("Goblin Warchief", None, "yours", BRAWL, 0.0216),
         # its own cut by a count (greatest power), the count's mana held that turn
-        ("The Great Henge", None, "own_arrival", LIMITED, 0.036410),
+        ("The Great Henge", None, "own_arrival", LIMITED, 0.036676),  # from the code
         ("The Great Henge", None, "own_arrival", BRAWL, 0.060722),
     ],
 )
@@ -846,14 +849,15 @@ def test_a_tax_keeps_its_gross_mana_alone():
     got = mana_saved(test_card("Thalia, Guardian of Thraben"), LIMITED)
     assert got.yours_used == Part()
     assert got.own_arrival_used == Part()
-    assert -1.0062 < got.tax_yours.value < -1.0022
-    assert 1.1729 < got.tax_theirs.value < 1.1777
+    assert -1.0099 < got.tax_yours.value < -1.0058  # from the code
+    assert 1.1767 < got.tax_theirs.value < 1.1815  # from the code
 
 
 # invariant: decision 114 reads the rocks' share and never changes it: a rock's mana
 # that had a use is the base's to the bit
 @pytest.mark.parametrize(
-    ("board", "base"), [(LIMITED, 1.1097107964338664), (BRAWL, 1.106765635055736)]
+    ("board", "base"),
+    [(LIMITED, 1.109731916405712), (BRAWL, 1.106765635055736)],  # from the code
 )
 def test_a_rocks_mana_with_a_use_is_unchanged(board, base):
     from mtg_utils._analysis.links.mana_use import mana_with_a_use

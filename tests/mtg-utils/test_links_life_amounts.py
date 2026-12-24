@@ -5,7 +5,7 @@ import pytest
 
 from mtg_utils._analysis.links import families, how_many
 from mtg_utils._analysis.links import life_impact as li
-from mtg_utils._analysis.links.impact import BRAWL, LIMITED
+from mtg_utils._analysis.links.impact import BOARDS, BRAWL, LIMITED
 from mtg_utils._analysis.links.life import card_life_links
 from mtg_utils.testkit import test_card
 
@@ -63,10 +63,15 @@ def test_that_much_life_of_yours_reads_nothing_and_says_so():
 
 
 @pytest.mark.parametrize("board", [LIMITED, BRAWL])
-def test_half_an_opponents_life_is_never_read_as_half_of_yours(board):
-    # "target opponent loses half their life": no file holds an opponent's total
-    got = li.life_moved(test_card("Shard of the Nightbringer"), board)
-    assert (got.yours, got.theirs) == (0, 0)
+def test_half_an_opponents_life_is_read_at_your_own_total_by_turn(board):
+    # "target opponent loses half their life": the other player's total as your own, turn
+    # for turn (as ``rare_conditions``' "an opponent has N or less life"; p4-worth-2)
+    card = test_card("Shard of the Nightbringer")
+    loss = next(x for x in card_life_links(card) if x.counts == "DivideRounded")
+    for turn in (5, 7, 9):
+        half = board.on_turn(board.your_life, turn) / 2
+        assert li._amount(loss, turn, board, card, None) == pytest.approx(half)
+    assert li.life_moved(card, board).theirs > 0  # their loss
 
 
 def test_an_amount_no_file_holds_reads_nothing_and_says_so():
@@ -89,8 +94,9 @@ def test_an_amount_no_file_holds_reads_nothing_and_says_so():
         ("Glint Weaver", "yours", 0.584 * 3),
         # a revealed card, 1.73, each attack; saddled or not by the condition
         ("Caustic Bronco", "yours", -0.394 * 1.73),
-        # "that much" of the damage it was dealt: a creature's power, 2.22
-        ("Boros Reckoner", "aimed", 0.795 * 2.22),
+        # "that much" of the damage it was dealt: a creature's power, 2.22; dealt it in
+        # its fights, .205 a round over 1.87 rounds out x .95 (LOW: a spell's damage)
+        ("Boros Reckoner", "aimed", 0.205 * 1.87 * 0.95 * 2.22),
     ],
 )
 def test_more_amounts_by_hand(name, part, by_hand):
@@ -141,8 +147,8 @@ def test_a_fixed_loss_stands():
         # your lands at the least, all colourless
         ("Breaker of Creation", "yours", LIMITED, 3.75),
         ("Breaker of Creation", "yours", BRAWL, 2.37),
-        # its own printed power, 1, as it dies
-        ("Willow Geist", "yours", LIMITED, 0.46),
+        # its own printed power, 1, as it dies: .482 of one-drops x 1.145 x .95
+        ("Willow Geist", "yours", LIMITED, 0.524),
     ],
 )
 def test_the_amounts_of_the_fix_round_by_hand(name, part, board, by_hand):
@@ -174,3 +180,19 @@ def test_a_sacrifice_of_itself_reads_its_own_power():
 def test_a_loss_counted_on_each_end_step_is_your_own_alone():
     # two a round before (4.60): the other player's turn is uncounted
     assert _between(_part("Archfiend of Despair", LIMITED, "theirs"), 2.30)
+
+
+@pytest.mark.parametrize("board", ["limited", "brawl", "commander"])
+def test_a_total_over_your_creatures_almost_never_met_moves_no_life(board):
+    # Betor, Kin to All: "if creatures you control have total toughness 40 or
+    # greater, each opponent loses half their life". A 5/7 and whatever else is out
+    # seldom add to 40: nothing, with its word (not .7 of half a life total)
+    card = test_card("Betor, Kin to All")
+    got = li.life_moved(card, BOARDS[board])
+    assert got.theirs == 0
+    assert [word for word, _verb in got.left] == [li.UNCOUNTED_TOTAL]
+    (link,) = card_life_links(card)
+    assert link.total_asked == 40
+    # Painful Quandary asks no total
+    (other,) = card_life_links(test_card("Painful Quandary"))
+    assert other.total_asked == 0

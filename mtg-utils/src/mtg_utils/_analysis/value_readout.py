@@ -25,19 +25,21 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from mtg_utils._analysis.card_reads import part_of
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import choices as ch
+from mtg_utils._analysis.links import errs
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import fit as ft
 from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links.answers import said
 from mtg_utils._analysis.links.face_down import turning
 from mtg_utils._analysis.links.impact import BOARDS, Board
+from mtg_utils._analysis.links.opened import as_read
 from mtg_utils._analysis.links.ways import (
     card_casts,
     card_ways,
@@ -61,6 +63,13 @@ MARKS: dict[str, str] = {
     fm.INFERRED: "~",
     fm.UNRECORDED: "?",
 }
+
+#: What :func:`_said` hands out: a figure's (part, unit) -> its words.
+type Said = Mapping[tuple[str, str], tuple[str, ...]]
+
+#: The families whose number reads a condition at the one condition value, not at its
+#: count (``gates``).
+ONE_VALUE = frozenset({"countering"})
 
 #: The words a family with links and no number gives.
 NO_NUMBER = "no number yet"
@@ -98,6 +107,8 @@ class CardReadout:
     errors: tuple[str, ...] = ()
     #: The word of a gift the card may promise (``families.gift_word``), "" for none.
     gift: str = ""
+    #: The prices it asks that no figure holds (``paid.no_figure_says``).
+    prices: tuple[str, ...] = ()
 
 
 def _label(fam: fm.Family | fm.CardFamily) -> str:
@@ -120,7 +131,10 @@ def _left(rows: Iterable[dict]) -> tuple[str, ...]:
 
 
 def _figures(
-    figures: Iterable[fm.Figure], rows: Sequence[dict], board: Board
+    figures: Iterable[fm.Figure],
+    rows: Sequence[dict],
+    board: Board,
+    said: Said | None = None,
 ) -> tuple[fm.Figure, ...]:
     return tuple(
         fm.Figure(
@@ -128,11 +142,35 @@ def _figures(
             f.value,
             f.unit,
             fm.on_its_turn(fm.figure_status(f.status, rows), board),
-            f.words,
+            (*f.words, *(said or {}).get((f.part, f.unit), ())),
         )
         for f in figures
         if f.value
     )
+
+
+def _said(
+    fam: fm.Family, card: dict, board: Board, figures: Sequence[fm.Figure]
+) -> Said:
+    """Which way the counted readings behind each figure err (``links.errs``), by the
+    part and unit its sized links have a share of; every figure of the family where a
+    link names no part of them."""
+    if fam.name in ONE_VALUE or not figures:
+        return {}
+    read = as_read(card, fam.name)
+    links = (link for side in fam.sides for link in fam.built(read, side))
+    if not any(errs.of_link(link, read) for link in links):
+        return {}
+    every = [(f.part, f.unit) for f in figures]
+    out: dict[tuple[str, str], dict[str, None]] = {}
+    for link, row in fm.rows_by_way(fam, card_ways(card, board), parts=True)[0]:
+        if row["state"] != "sized":
+            continue
+        words = errs.said(errs.of_link(link, read))
+        own = [(part, unit) for part, unit, _value in row["parts"]]
+        for key in [k for k in own if k in every] or every:
+            out.setdefault(key, {}).update(dict.fromkeys(words))
+    return {key: tuple(words) for key, words in out.items()}
 
 
 def _not_read(abilities: Iterable[ac.Ability]) -> tuple[NotRead, ...]:
@@ -178,15 +216,17 @@ def card_readout(
     out: list[FamilyReadout] = []
     for fam in fm.FAMILIES:
         rows = _family_rows(row, fam.name)
-        # a price given up is printed in the removal family, lines or none
-        priced = fam.units[0] == fm.CREATURES_REMOVED and fm.price_paid(card, board)
-        if not (rows or priced):
+        # what a player gives up of their choice (your price, or an opponent's way out)
+        # is printed in the removal family, lines or none
+        given = fam.units[0] == fm.CREATURES_REMOVED and fm.gives_up(card, board)
+        if not (rows or given):
             continue
         if fam.read is None:
             out.append(FamilyReadout(_label(fam), (), (NO_NUMBER,)))
             continue
         try:
-            figures = _figures(fm.figures_of(fam, card, board, deck), rows, read_on)
+            read = fm.figures_of(fam, card, board, deck)
+            figures = _figures(read, rows, read_on, _said(fam, card, board, read))
         except Exception as exc:  # noqa: BLE001
             errors.append(f"{fam.name}: ERR {type(exc).__name__}: {str(exc)[:160]}")
             continue
@@ -210,6 +250,7 @@ def card_readout(
         _not_read(abilities),
         tuple(errors),
         gift=fm.gift_word(card),
+        prices=pa.no_figure_says(card),
     )
 
 
@@ -295,14 +336,18 @@ def _part_readout(
         except Exception as exc:  # noqa: BLE001 - a readout never stops a tune
             errors.append(f"{fam.name}: ERR {type(exc).__name__}: {str(exc)[:160]}")
     turned = turning(card) is not None
+    half = ch.first_half(card)
     for cfam in fm.CARD_FAMILIES:
         # the body and its flash come with the card (read on the whole card); a second
         # cast chooses again, so each option's own is read; a card cast face up or face
-        # down has a body for each casting, and none beside them
+        # down has a body for each casting, and none beside them; a card of which one
+        # half is ever cast has its body with that half
         again = cfam.name == fm.SECOND_CAST
         cast = cfam.name == fm.BODY and turned
         own = again or (cast and ch.is_casting(option))
-        if ((option is not None or cast) and not own) or not cfam.row(card, board):
+        own = own if half is None else option == half
+        beside = option is not None or cast or half is not None
+        if (beside and not own) or not cfam.row(card, board):
             continue
         read = ways if own else card_ways(card, board)
         figures = _figures(fm.figures_by_way(cfam, read, deck), (), ways[0][1])
@@ -393,6 +438,11 @@ LEGEND = (
         "number yet); no mark: measured."
     ),
     (
+        "HIGH, LOW: the direction a counted reading behind the figure is known to err "
+        "in (an event, a condition; the JSON's words say which and why). On the turn a "
+        "card arrives an event counts from the opponent's turn on: a little low."
+    ),
+    (
         f"{fm.LOWER_END}, the counterspells on a board of several opponents: beside "
         "a lifted figure, the same figure read with one opponent a round (INFO, never "
         "added, never counted)."
@@ -448,6 +498,7 @@ def readout_json(r: CardReadout) -> dict:
         ],
         "errors": list(r.errors),
         "gift": r.gift,
+        "prices": list(r.prices),
     }
 
 
@@ -470,8 +521,15 @@ def _cell(figures: Sequence[fm.Figure], *, parted: bool) -> str:
         (f"{f.part} " if parted else "")
         + f"{f.value:.3g}"
         + MARKS.get(f.status or "", "")
+        + _way(f.words)
         for f in figures
     )
+
+
+def _way(words: Iterable[str]) -> str:
+    """The direction a figure's words say it errs in, both where they say both."""
+    ways = dict.fromkeys(w.partition(" (")[0] for w in words)
+    return "".join(f" {way}" for way in errs.WAYS if way in ways)
 
 
 def render_markdown(block: dict) -> str:

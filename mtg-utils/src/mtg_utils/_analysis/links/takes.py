@@ -16,7 +16,7 @@ learned), a permanent given away (``GiveControl``), every creature at once
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links.boosts import (
@@ -82,6 +82,9 @@ class TakeLink(MillLink):
     creature: bool = True
     #: The narrowing of whom it takes (``taps._narrowing``'s tokens).
     narrowed: tuple[str, ...] = ()
+    #: Where the power it may take is told against the card's own: how much more than
+    #: that power it may be ("with lesser power": one less).
+    over_own: int | None = None
 
 
 def _modes(node: object) -> set[str]:
@@ -109,6 +112,28 @@ def _gives_haste(unit: AbilityUnit) -> bool:
         tag_of(node) == "AddKeyword" and str(getattr(node, "keyword", "")) == "Haste"
         for node in iter_typed_nodes(unit.node)
     )
+
+
+#: What a comparison leaves over the figure it is made with.
+_OVER: dict[str, int] = {"LE": 0, "LT": -1}
+#: The card itself, as the source of an ability; phase writes an enters trigger's
+#: "creature with lesser power" as the object a cost was paid with.
+_ITSELF = frozenset({"Source", "CostPaidObject"})
+
+
+def _over_own(target: object) -> int | None:
+    """:attr:`TakeLink.over_own` of the filter ``target``."""
+    for asked in list_field(target, "properties"):
+        over = _OVER.get(str(getattr(asked, "comparator", "")))
+        if getattr(asked, "stat", None) != "Power" or over is None:
+            continue
+        value: Any = getattr(asked, "value", None)
+        if tag_of(value) == "Offset":
+            over, value = over + value.offset, value.inner
+        own: Any = getattr(value, "qty", None)
+        if tag_of(own) == "Power" and tag_of(own.scope) in _ITSELF:
+            return over
+    return None
 
 
 def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[TakeLink]:
@@ -159,6 +184,7 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[TakeLi
                 hasty=_gives_haste(unit),
                 creature=tag_of(target) in ("Typed", "Or") and any_kind,
                 narrowed=tuple(facts["narrowed"]),
+                over_own=_over_own(target),
                 conditional=_stated_condition(tree, node),
                 **_record_facts(tree, node),
             )

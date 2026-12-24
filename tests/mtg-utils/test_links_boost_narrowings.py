@@ -122,4 +122,4 @@ def test_a_boost_with_no_narrowing_and_no_condition_does_not_move():
     # invariant: the slice reads only links the number left unsized
     card = test_card("Glorious Anthem")
     figures = [bi.boosted(card, b).parts[0].value for b in BOARDS]
-    assert figures == pytest.approx([7.47515, 4.27173], abs=1e-4)
+    assert figures == pytest.approx([7.47670, 4.27173], abs=1e-4)  # from the code

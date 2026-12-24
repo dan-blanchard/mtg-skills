@@ -135,7 +135,8 @@ def test_a_flying_grant_moves_a_body_to_the_flying_kind(board, hand):
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 13.7005), (COMMANDER, 21.7109)]
+    ("board", "hand"),
+    [(LIMITED, 13.9262), (COMMANDER, 21.7109)],  # from the code
 )  # own-turns
 def test_many_keywords_read_each_column_on_the_body_after_the_grant(board, hand):
     """Akroma's Memorial (flying, first strike, vigilance, trample, haste,
@@ -166,7 +167,11 @@ def test_the_arms_of_one_static_add(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "anthem"),
-    [(LIMITED, 3.6529), (BRAWL, 2.6521), (COMMANDER, 3.6493)],  # own-turns
+    [
+        (LIMITED, 3.7236),
+        (BRAWL, 2.6521),
+        (COMMANDER, 3.6493),
+    ],  # own-turns  ; from the code
 )
 def test_an_anthem_and_counters_on_one_card_add_and_never_count_twice(board, anthem):
     """Angel of Invention: fabricate's counters on itself (slice B1's part, its own

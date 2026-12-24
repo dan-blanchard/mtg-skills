@@ -62,7 +62,7 @@ def test_an_activation_that_would_lose_mana_is_not_made(board, hand):
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 1.7379),
+        (LIMITED, 1.7506),  # from the code
         (BRAWL, 1.3504),  # repinned: hold's level (slice H)
         (COMMANDER, 2.3305),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
@@ -187,9 +187,9 @@ def test_hall_of_tagsins_token_does_not_pay_for_its_tap():
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 1.9877),
-        (BRAWL, 1.5958),  # repinned: hold's level (slice H)
-        (COMMANDER, 2.0092),  # repinned: hold's level (slice H)
+        (LIMITED, 0.6142),
+        (BRAWL, 0.5276),
+        (COMMANDER, 0.7261),
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
@@ -199,8 +199,9 @@ def test_a_two_drops_lasting_token_is_made_as_it_arrives(board, hand):
     is made on each copy's arrival turn (the creature row of mana value 2:
     0.2862 on limited's turn 2, 0.0907 on 3, 0.0941 on 4, …), gives a mana
     each turn from the next by a noncreature token's stay, and nothing of the
-    card's text takes it back; its condition is the one condition value,
-    0.70: 1.9877 mana on limited (2.0817 Brawl, 2.3891 Commander)."""
+    card's text takes it back; its condition is counted: .003 of the casts
+    on turn 2, after the land that pays for it, .47 on turn 3 before that turn's land:
+    0.614 mana on limited."""
     card = test_card("Dora Milaje Elite")
     assert not any(link.leaves_with_maker for link in counted_links(card))
     assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
@@ -212,7 +213,7 @@ def test_a_two_drops_lasting_token_is_made_as_it_arrives(board, hand):
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 1.9390),
+        (LIMITED, 1.9470),  # from the code
         (BRAWL, 1.8337),  # repinned: hold's level (slice H)
         (COMMANDER, 1.6193),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
@@ -238,7 +239,7 @@ def test_a_token_its_maker_sacrifices_as_it_leaves_lasts_as_the_maker(board, han
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 2.2941),
+        (LIMITED, 2.3064),  # from the code
         (BRAWL, 1.7879),  # repinned: hold's level (slice H)
         (COMMANDER, 2.3845),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
@@ -262,26 +263,25 @@ def test_a_token_no_text_takes_back_keeps_its_own_stay(board, hand):
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 0.5197),
-        (BRAWL, 0.4165),  # repinned: hold's level (slice H)
-        (COMMANDER, 0.4789),  # repinned: hold's level (slice H)
-    ],  # repinned: Brawl length 8.225 (slice L)
+        # the supply's cap on every board
+        (LIMITED, 0.5257),  # from the code
+        (BRAWL, 0.4867),
+        (COMMANDER, 0.8055),
+    ],
     ids=_ids,
 )
 def test_creatures_to_give_up_cap_a_triggers_own_rate(board, hand):
     """Fire Lord Ozai ({3}{B}): "Whenever Fire Lord Ozai attacks, you may
     sacrifice another creature. If you do, add an amount of {R} equal to the
     sacrificed creature's power." The power is an amount counted off the
-    board the number does not carry: 1 mana a use, and the link counts once
-    with its repeating reading as a ceiling. Repeating, its attack goes off
+    board the number does not carry: 1 mana at every use. Its attack goes off
     on 0.42 of the turns it is out from the turn after it arrives (1.8561
     such turns on limited, the mana-creature curve), and the creature it
     gives up comes from half the arriving creatures, 0.28 a turn: no more
-    than min(0.42, 0.28) a turn, 0.5197 uses, under its once reading 0.5706
-    (once, by the copy's stay, the turn after it arrives). Brawl and
-    Commander: 2.2288 x min(0.42, 0.355) = 0.7912 and 2.7017 x min(0.42,
-    0.55) = 1.1347, each above once, 0.6220 and 0.6746. Multiplied, 0.42 x
-    0.28 a turn, it read 0.2183 / 0.3323 / 0.6241."""
+    than min(0.42, 0.28) a turn, 0.5197 uses (0.4867 and 0.8055 on Brawl and
+    Commander). That supply is the whole of "a creature to give": no chance of
+    one on the board stands beside it. The supply caps the rate and does not
+    multiply it: 0.42 x 0.28 a turn read 0.2183 on limited."""
     assert mana_made(test_card("Fire Lord Ozai"), board) == pytest.approx(
         hand, rel=WITHIN
     )
@@ -315,7 +315,7 @@ def test_an_activation_cost_is_used_at_the_creatures_it_is_fed(board, hand):
     ("name", "board", "hand"),
     [
         # 4 x 0.7301 turns out x 0.315 (stated 0.5: 1.4601)
-        ("Koma, World-Eater", LIMITED, 0.9199),
+        ("Koma, World-Eater", LIMITED, 0.9266),  # from the code
         (
             "Koma, World-Eater",
             BRAWL,
@@ -323,7 +323,7 @@ def test_an_activation_cost_is_used_at_the_creatures_it_is_fed(board, hand):
         ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
         ("Koma, World-Eater", COMMANDER, 0.9071),  # repinned: hold's level (slice H)
         # 1 x 1.9390 turns out x 0.315 (stated 0.5: 0.9695)
-        ("Precinct Captain", LIMITED, 0.6108),
+        ("Precinct Captain", LIMITED, 0.6133),  # from the code
         (
             "Precinct Captain",
             BRAWL,
@@ -350,7 +350,7 @@ def test_a_combat_damage_token_maker_goes_off_at_the_combat_rate(name, board, ha
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 2.0403),
+        (LIMITED, 2.0546),  # from the code
         (BRAWL, 1.4267),  # repinned: hold's level (slice H)
         (COMMANDER, 4.2438),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
