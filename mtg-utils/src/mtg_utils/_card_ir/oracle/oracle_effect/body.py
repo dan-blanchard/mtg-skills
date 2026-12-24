@@ -1,0 +1,58 @@
+"""What an instruction gives: the whole body, not its effect alone (phase:
+``ParsedEffectClause`` in ``parser/oracle_ir/ast.rs``, lowered to an
+``AbilityDefinition``). "Until end of turn", "you may", "up to two" and "each opponent"
+stand on the body, beside the effect."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from mtg_utils._card_ir import _combinators as comb
+from mtg_utils._card_ir.oracle.context import Named, ParseContext
+from mtg_utils._card_ir.oracle.oracle_target import Thing
+
+CONTROLLER = {"type": "Controller"}
+
+
+@dataclass(frozen=True)
+class Body:
+    """One instruction, in phase's own fields. ``acted_on``: the object the next one
+    may call "it". ``actor``: the third person who did it, if one did; ``declares``:
+    phase's number for a player the instruction chose ("target player")."""
+
+    effect: dict
+    duration: str | None = None
+    optional: bool = False
+    multi_target: dict | None = None
+    player_scope: dict | None = None
+    condition: dict | None = None
+    acted_on: Named | None = None
+    actor: object = None
+    declares: int | None = None
+
+    def fields(self) -> dict:
+        """The fields it writes on phase's body, those at rest left out."""
+        said = {
+            "duration": self.duration,
+            "optional": self.optional or None,
+            "multi_target": self.multi_target,
+            "player_scope": self.player_scope,
+            "condition": self.condition,
+            "declares_chosen_group": self.declares,
+        }
+        return {name: value for name, value in said.items() if value is not None}
+
+
+def on(thing: Thing, effect: dict, *, duration: str | None = None) -> Body:
+    """An instruction on ``thing``: its number of targets goes to the body."""
+    return Body(
+        effect,
+        duration=duration,
+        multi_target=thing.multi,
+        acted_on=thing.named(),
+    )
+
+
+#: An arm of the instruction grammar: what is read depends on what was named before.
+Arm = Callable[[ParseContext], comb.Parser[Body]]

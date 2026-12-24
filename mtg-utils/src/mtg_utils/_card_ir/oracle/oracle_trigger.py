@@ -1,0 +1,250 @@
+"""The words of a trigger's event (phase: ``parser/oracle_trigger.rs``).
+
+``Whenever <event> during <whose> turn, ...``: the turn is a part of the event (CR
+603.2). Phase reads it beside a spell cast and some events more, and drops it from the
+others without a warning ("Whenever you gain life during your turn"). It would go into
+``parse_during_turn_spec``, before the event is dispatched. The event stays as phase
+has it.
+
+``event`` reads an event whole, or not at all: who does what, or what happens to which
+object. Whose turn it is limited to, and what "it" is behind it, are only taken from an
+event that was read.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+
+from mtg_utils._card_ir import _combinators as comb
+from mtg_utils._card_ir.oracle import doc
+from mtg_utils._card_ir.oracle.context import UNTOLD, ParseContext, of_trigger
+from mtg_utils._card_ir.oracle.oracle_nom import (
+    COUNT,
+    bag,
+    lit,
+    map_opt,
+    one_of,
+    say,
+)
+from mtg_utils._card_ir.oracle.oracle_target import (
+    NOUN,
+    SPELL,
+    Thing,
+    already_named,
+    another,
+    so_many,
+)
+
+#: What opens a trigger (CR 603.1).
+EVENT_WORD = comb.alt(lit("whenever"), lit("when"), lit("at"))
+#: Whose turn, by phase's ``PlayerFilter``.
+_WHOSE = one_of(
+    {
+        "your turn": "Controller",
+        "an opponent's turn": "Opponent",
+        "each opponent's turn": "Opponent",
+        "their turn": "TriggeringPlayer",
+    }
+)
+#: The constraint phase writes for a turn alone.
+_CONSTRAINT = {
+    "Controller": "OnlyDuringYourTurn",
+    "Opponent": "OnlyDuringOpponentsTurn",
+}
+
+# ── An event, read whole ─────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class Said:
+    """What an event's words name: whether an object, whether a player who does it ("an
+    opponent casts a spell"), whether one it falls on ("damage to a player", "each
+    player's upkeep")."""
+
+    of_an_object: bool = False
+    by_a_player: bool = False
+    on_a_player: bool = False
+
+
+_NOTHING_BEFORE = ParseContext()
+_ONE = map_opt(so_many(_NOTHING_BEFORE), lambda read: read[1] if read[0] == 1 else None)
+#: The one object an event is of: "~", "enchanted creature", "a Goblin you control",
+#: "another creature", "~ or another creature".
+_OBJECT: comb.Parser[Thing] = comb.alt(
+    say("~ or", another(_NOTHING_BEFORE)).map(lambda read: read[0]),
+    already_named(_NOTHING_BEFORE),
+    another(_NOTHING_BEFORE),
+    _ONE,
+)
+_WHO = comb.alt(lit("a player"), lit("an opponent"), lit("another player"))
+
+
+def _does(
+    verb: str, what: comb.Parser, *, an_object: bool = False
+) -> comb.Parser[Said]:
+    """``verb`` and ``what`` of a player: "you gain life", "a player gains life"."""
+    you = say("you", verb, what)
+    they = say(_WHO, f"{verb}s", what)
+    return comb.alt(
+        comb.value(Said(of_an_object=an_object), you),
+        comb.value(Said(of_an_object=an_object, by_a_player=True), they),
+    )
+
+
+_A_SPELL = say(comb.alt(lit("another"), lit("an"), lit("a")), SPELL)
+_ENERGY = say(comb.alt(lit("one or more"), COUNT), "{E}")
+#: What a player does.
+_BY_A_PLAYER = comb.alt(
+    _does("gain", lit("life")),
+    _does("lose", lit("life")),
+    _does("draw", lit("a card")),
+    _does("expend", COUNT),
+    _does("get", _ENERGY),
+    _does("sacrifice", _OBJECT, an_object=True),
+    _does("cast", _A_SPELL, an_object=True),
+)
+#: What happens to one object.
+_HAPPENS = comb.alt(
+    lit("enters or attacks"),
+    lit("enters"),
+    lit("dies"),
+    lit("attacks alone"),
+    lit("attacks"),
+    lit("blocks"),
+    lit("becomes tapped"),
+    lit("becomes untapped"),
+    lit("is turned face up"),
+)
+_KIND_OF_DAMAGE = comb.alt(lit("combat"), lit("noncombat"))
+_TO_A_PLAYER = say("to", comb.alt(lit("a player"), lit("an opponent")))
+_DEALS = say("deals", comb.opt(_KIND_OF_DAMAGE), "damage", comb.opt(_TO_A_PLAYER))
+_TO_AN_OBJECT = comb.alt(
+    comb.value(Said(of_an_object=True), say(_OBJECT, _HAPPENS)),
+    say(_OBJECT, _DEALS).map(
+        lambda read: Said(of_an_object=True, on_a_player=read[1][1] is not None)
+    ),
+)
+#: "your upkeep", "each player's end step": whose step, and whether that names a player.
+_WHOSE_STEP = one_of(
+    {
+        **bag(("your", "each", "the"), value=False),
+        **bag(("each player's", "each opponent's"), value=True),
+    }
+)
+_STEP = comb.alt(
+    lit("upkeep"),
+    lit("draw step"),
+    lit("end step"),
+    lit("combat"),
+    say(comb.alt(lit("first"), lit("second")), "main phase"),
+    say(comb.alt(lit("precombat"), lit("postcombat")), "main phase"),
+)
+_BEGINS = comb.alt(
+    comb.value(Said(), say("combat", "on your turn")),
+    say(_WHOSE_STEP, _STEP).map(lambda read: Said(on_a_player=read[0])),
+)
+_AT = say("at", "the beginning of", _BEGINS).map(lambda read: read[0])
+_WHEN = comb.alt(lit("whenever"), lit("when"))
+_HAPPENING = say(_WHEN, comb.alt(_BY_A_PLAYER, _TO_AN_OBJECT)).map(lambda read: read[1])
+#: An event: its opening word and all that happens in it.
+EVENT = comb.alt(_AT, _HAPPENING)
+#: The same up to its comma, with the turn it is limited to.
+_WHOLE = comb.seq(say(EVENT, comb.opt(say("during", _WHOSE))), comb.tag(","))
+
+
+def named_by(trig: dict | None) -> ParseContext:
+    """What the event of ``trig`` named: by the closed table of ``context.EVENTS``, and
+    only where its words are read whole and name an object where phase's fields do."""
+    told = of_trigger(trig)
+    if trig is None:
+        return told
+    read = _WHOLE.run(str(trig.get("description") or ""))
+    said = read[0][0][0] if read else None
+    if said is None or said.of_an_object != (told.event is not None):
+        return ParseContext(event=UNTOLD)
+    return told if said.on_a_player else replace(told, player=None)
+
+
+def _in_a_list(words: str) -> bool:
+    """Whether what follows a comma goes on with a list ("an artifact, creature, or
+    land enters"), and so stands inside the event."""
+    more = comb.alt(lit("or"), lit("and/or"), comb.seq(NOUN, comb.tag(",")))
+    return more.run(words) is not None
+
+
+def event_end(words: str, span: doc.Span) -> int | None:
+    """Where the words behind a trigger's event begin: after its comma (CR 603.1), the
+    first that stands in no list."""
+    ends = (i for i in doc.commas(words, span) if not _in_a_list(words[i:]))
+    return next(ends, None)
+
+
+#: An event and the turn it is limited to, said last in it, right before its comma.
+_LIMITED = comb.seq(say(_HAPPENING, "during", _WHOSE), comb.tag(", "))
+
+
+def _whose_turn(words: str) -> str | None:
+    """The turn the event of ``words`` is limited to. Every word in front of the turn is
+    read: "other than during your turn" is no event, and nor is a second one joined by
+    "or", of which nothing says whether the turn is its own or both's."""
+    read = _LIMITED.run(words)
+    if read is None or len(words) - len(read[1]) != event_end(words, (0, len(words))):
+        return None  # said after the event, or not last in it
+    (event, whose), _comma = read[0]
+    if whose == "TriggeringPlayer" and not event.by_a_player:
+        return None  # "their" is no player the event names
+    return whose
+
+
+def _names_a_turn(node: object) -> bool:
+    """Whether phase has the turn on the trigger already, limit or condition."""
+    if isinstance(node, dict):
+        turn = node.get("type") in {
+            "DuringPlayersTurn",
+            "OnlyDuringYourTurn",
+            "OnlyDuringOpponentsTurn",
+            "OnlyDuringYourMainPhase",
+        }
+        return turn or any(map(_names_a_turn, node.values()))
+    return isinstance(node, list) and any(map(_names_a_turn, node))
+
+
+def _put_turn(trig: dict) -> bool:
+    limit, held = trig.get("constraint"), trig.get("condition")
+    known = isinstance(trig.get("mode"), str)  # else phase read no event to keep
+    if not known or _names_a_turn([limit, held]):
+        return False
+    whose = _whose_turn(str(trig.get("description") or ""))
+    if whose is None:
+        return False
+    if limit is None and whose in _CONSTRAINT:
+        trig["constraint"] = {"type": _CONSTRAINT[whose]}
+        return True
+    falls = {"type": "DuringPlayersTurn", "player": {"type": whose}}
+    trig["condition"] = {"type": "And", "conditions": [held, falls]} if held else falls
+    return True
+
+
+def _triggers(node: object) -> list[dict]:
+    """Every trigger under ``node``, a granted one and a token's own among them."""
+    if isinstance(node, list):
+        return [trig for held in node for trig in _triggers(held)]
+    if not isinstance(node, dict):
+        return []
+    own = [node] if "execute" in node and "mode" in node else []
+    return [*own, *(trig for held in node.values() for trig in _triggers(held))]
+
+
+def says_a_turn(trig: dict) -> bool:
+    """Whether the event of ``trig`` is limited to somebody's turn by its words."""
+    return _whose_turn(str(trig.get("description") or "")) is not None
+
+
+def type_whose_turn(rec: dict) -> bool:
+    """The turn each trigger of ``rec`` says and does not hold, put on it: as its
+    ``constraint``, or as a condition where another limit stands there."""
+    done = [_put_turn(trig) for trig in _triggers(rec.get("triggers"))]
+    return any(done)
+
+
+RULES = (type_whose_turn,)

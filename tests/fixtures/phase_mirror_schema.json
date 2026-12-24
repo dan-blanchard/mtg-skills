@@ -7041,19 +7041,25 @@
     {
       "ckey": "conditions",
       "tag": "HasCounters",
-      "count": 17,
+      "count": 18,
       "fields": {
         "counters": {
           "kinds": [
             "tagged"
           ],
-          "seen": 17
+          "seen": 18
+        },
+        "maximum": {
+          "kinds": [
+            "int"
+          ],
+          "seen": 1
         },
         "minimum": {
           "kinds": [
             "int"
           ],
-          "seen": 17
+          "seen": 18
         }
       }
     },
@@ -9282,13 +9288,13 @@
     {
       "ckey": "counters",
       "tag": "OfType",
-      "count": 713,
+      "count": 714,
       "fields": {
         "data": {
           "kinds": [
             "str"
           ],
-          "seen": 713
+          "seen": 714
         }
       }
     },

@@ -30,8 +30,15 @@ from mtg_utils._card_ir.mirror.schema import (
 )
 
 
-def infer_schema(records: Iterable[dict], *, phase_tag: str = "") -> MirrorSchema:
-    """Infer the typed-mirror schema from the emitted card-data records."""
+def infer_schema(
+    records: Iterable[dict],
+    *,
+    phase_tag: str = "",
+    ours: Iterable[tuple[str, dict]] = (),
+) -> MirrorSchema:
+    """Infer the typed-mirror schema from the emitted card-data records, and from
+    ``ours``: the nodes our own parser writes that no record shows, each with the field
+    it stands under (``oracle.shapes``)."""
     schema = MirrorSchema(phase_tag=phase_tag)
 
     def note(grp: GroupSchema, name: str, val: object) -> None:
@@ -91,5 +98,7 @@ def infer_schema(records: Iterable[dict], *, phase_tag: str = "") -> MirrorSchem
         for fk, fv in rec.items():
             note(root, fk, fv)
             walk(fv, fk)
+    for ckey, node in ours:
+        walk(node, ckey)
 
     return schema

@@ -1,0 +1,291 @@
+"""What the words around an instruction already named (phase: ``ParseContext`` in
+``parser/oracle_ir/context.rs``).
+
+"It", "that creature" and "that player" stand for something said before: by the
+instruction before (CR 608.2c), by the trigger's event, or by the condition. The
+context holds what each could stand for, and answers with phase's node for it, or with
+nothing where two things could be meant or nobody named one. There is no default.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass, replace
+
+from mtg_utils._card_ir.oracle.oracle_nom import PERMANENT_TYPES
+
+SELF = {"type": "SelfRef"}
+PARENT = {"type": "ParentTarget"}
+TRIGGERING = {"type": "TriggeringSource"}
+#: Phase numbers the players a card's text chooses, from here on.
+FIRST_GROUP = 2147483648
+#: "Exile target creature, then return it": "it" is phase's set of what was moved.
+EXILED = {"type": "TrackedSet", "id": 0}
+
+
+@dataclass(frozen=True)
+class Named:
+    """An object something named: phase's node for it and the kinds it was called by
+    ("creature", "card"), so that "that creature" is not read of a land."""
+
+    node: dict
+    kinds: frozenset[str] = frozenset()
+
+    @property
+    def itself(self) -> bool:
+        return self.node == SELF
+
+
+#: Something was named and the words do not tell which: "it" is not read past it. It is
+#: told apart by its value, in :func:`_the_one` alone, and never leaves the context: an
+#: instruction gets a node of phase's or is not read.
+UNTOLD = Named({}, frozenset())
+
+
+def _the_one(named: Iterable[Named | None]) -> Named | None:
+    """The one object all of ``named`` are; nothing where two differ, one is not told,
+    or nobody named any."""
+    held = [n for n in named if n is not None]
+    if not held or UNTOLD in held or any(n != held[0] for n in held):
+        return None
+    return held[0]
+
+
+@dataclass(frozen=True)
+class ParseContext:
+    """``last``: the object the instruction before acted on. ``event``: the object of
+    the trigger's event. ``player``: the player of that event ("that player").
+    ``guard``: the object the condition in front spoke of. ``zone``: where the event put
+    its object ("When ~ dies"). ``actor``: who did the instruction before, where a third
+    person did ("each opponent loses 1 life and discards a card"). ``chose``: a player
+    was chosen before. ``group``: phase's number for the next player chosen."""
+
+    last: Named | None = None
+    event: Named | None = None
+    player: dict | None = None
+    guard: Named | None = None
+    zone: str | None = None
+    actor: object = None
+    chose: bool = False
+    group: int = FIRST_GROUP
+
+    def it(self) -> Named | None:
+        """What "it" stands for: the object of the instruction before, else the event's;
+        and the condition in front, where it speaks of an object, speaks of that one."""
+        return _the_one((self.last or self.event, self.guard))
+
+    def that(self, kind: str) -> Named | None:
+        """What "that <kind>" stands for: never the card itself, which a card calls by
+        its name (CR 201.5) or "this creature"."""
+        of_the_card = self.guard is not None and self.guard.itself
+        spoke_of = None if of_the_card else self.guard
+        first = _the_one((self.last or self.event, spoke_of))
+        if first is None or first.itself or kind not in first.kinds:
+            return None
+        return Named(PARENT, first.kinds) if first.node == EXILED else first
+
+    def other_than(self) -> dict | None:
+        """What "other" is other than: the card itself where no other object was named,
+        the target the instruction before chose, or nothing we can tell."""
+        spoken = [n for n in (self.last or self.event, self.guard) if n is not None]
+        if all(n.itself for n in spoken):
+            return SELF
+        one = _the_one(spoken)
+        return PARENT if one is not None and one.node == PARENT else None
+
+    def with_a_player_chosen(self) -> ParseContext:
+        """ "That player" is no longer the event's; a second "target player" would need
+        a number of its own."""
+        return replace(self, player=None, chose=True)
+
+    def after(
+        self, acted_on: Named | None, actor: object = None, *, chose: bool = False
+    ) -> ParseContext:
+        """The context of the next instruction; one that names no object leaves it.
+        ``chose``: it chose a player."""
+        told = replace(self, actor=actor)
+        told = told.with_a_player_chosen() if chose else told
+        return told if acted_on is None else replace(told, last=acted_on, guard=None)
+
+    def guarded(self, spoke_of: Named | None) -> ParseContext:
+        """The context behind a condition that spoke of an object."""
+        return self if spoke_of is None else replace(self, guard=spoke_of)
+
+
+# ── What a trigger's event names ─────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class Event:
+    """What an event of one mode names. ``holds``: the field of phase's trigger with its
+    one object (``None``: it names no object). ``itself``: only where that is the card.
+    ``that_player``: phase's node for the player it falls on or whose step it is."""
+
+    holds: str | None = None
+    itself: bool = False
+    that_player: str | None = None
+
+
+_OF_ITS_OBJECT = Event("valid_card")
+_OF_NO_OBJECT = Event()
+
+#: WHAT EACH EVENT NAMES, by phase's mode for it: the closed table. An event that is not
+#: here names nothing we can tell (``UNTOLD``), and one that is names it only where its
+#: words are read whole (``oracle_trigger.event``) and no other field of the trigger
+#: holds a second object ("Whenever ~ blocks a creature").
+EVENTS: dict[str, Event] = {
+    "Attacks": _OF_ITS_OBJECT,
+    "Blocks": _OF_ITS_OBJECT,
+    "ChangesZone": _OF_ITS_OBJECT,
+    "EntersOrAttacks": _OF_ITS_OBJECT,
+    "Sacrificed": _OF_ITS_OBJECT,
+    "SpellCast": _OF_ITS_OBJECT,
+    "Taps": _OF_ITS_OBJECT,
+    "TurnFaceUp": _OF_ITS_OBJECT,
+    "Untaps": _OF_ITS_OBJECT,
+    "DamageDone": Event("valid_source", itself=True, that_player="TriggeringPlayer"),
+    "Phase": Event(that_player="ScopedPlayer"),
+    "Drawn": _OF_NO_OBJECT,
+    "LifeGained": _OF_NO_OBJECT,
+    "LifeLost": _OF_NO_OBJECT,
+    "ManaExpend": _OF_NO_OBJECT,
+}
+#: The fields of a trigger that hold who or what its event is about.
+_ABOUT = ("valid_card", "valid_source", "valid_target")
+_ANY_PLAYER = {"type": "Player"}
+_SPELL = frozenset({"spell"})
+_PERMANENT = frozenset(t.lower() for t in PERMANENT_TYPES)
+
+
+def kinds_of(node: object) -> frozenset[str]:
+    """The kinds a filter calls its object by: its card types; a subtype alone is a
+    permanent's and a creature's only where its line says so, so it adds none. Of one
+    thing or another ("artifact or creature") only a kind both are."""
+    if not isinstance(node, dict):
+        return frozenset()
+    if node.get("type") in ("Or", "And"):
+        several = [kinds_of(n) for n in node.get("filters") or () if n != SELF]
+        if node["type"] == "And" or not several:
+            return frozenset().union(*several)
+        return frozenset.intersection(*several)
+    held = node.get("type_filters") or ()
+    kinds = {kind.lower() for kind in held if isinstance(kind, str)}
+    if kinds & _PERMANENT:
+        kinds.add("permanent")
+    zones = [p.get("type") for p in node.get("properties") or ()]
+    if "InZone" in zones:
+        kinds.add("card")
+    return frozenset(kinds)
+
+
+def of_trigger(trig: dict | None) -> ParseContext:
+    """What the event of ``trig`` names by phase's own fields for it (``EVENTS``)."""
+    if trig is None:
+        return ParseContext()
+    mode = trig.get("mode")
+    named = EVENTS.get(mode) if isinstance(mode, str) else None
+    beside = [trig.get(f) for f in _ABOUT if named is None or f != named.holds]
+    if named is None or trig.get("batched") or not all(map(_no_object, beside)):
+        return ParseContext(event=UNTOLD)
+    player = _that_player(trig, named)
+    if named.holds is None:
+        return ParseContext(player=player)
+    held = trig.get(named.holds)
+    zone = "Graveyard" if trig.get("destination") == "Graveyard" else None
+    if held == SELF:
+        return ParseContext(event=Named(SELF), player=player, zone=zone)
+    if named.itself or not isinstance(held, dict):
+        return ParseContext(event=UNTOLD, player=player)
+    kinds = _SPELL if mode == "SpellCast" else kinds_of(held)
+    return ParseContext(event=Named(TRIGGERING, kinds), player=player, zone=zone)
+
+
+def _an_opponent(node: object) -> bool:
+    """Whether ``node`` is phase's form for "an opponent": the same form with a kind or
+    a property is an object an opponent controls."""
+    held = node if isinstance(node, dict) else {}
+    of_a_kind = held.get("type_filters") or held.get("properties")
+    return held.get("controller") == "Opponent" and not of_a_kind
+
+
+def _no_object(node: object) -> bool:
+    """Whether a field beside the event's object names no second object."""
+    of_nobody = node in (None, _ANY_PLAYER, {"type": "Controller"})
+    return of_nobody or _an_opponent(node)
+
+
+def _that_player(trig: dict, named: Event) -> dict | None:
+    """The one player the event names, where it names one: whom damage was dealt to, or
+    whose step begins ("each player's upkeep")."""
+    who = trig.get("valid_target")
+    dealt = named.holds is not None and _an_opponent(who)
+    if named.that_player is None or not (dealt or who == _ANY_PLAYER):
+        return None
+    return {"type": named.that_player}
+
+
+# ── What phase's own instructions named ──────────────────────────────────────
+
+#: Instructions that name no object "it" could stand for.
+_OF_PLAYERS = frozenset(
+    {
+        "Draw",
+        "GainLife",
+        "LoseLife",
+        "Scry",
+        "Surveil",
+        "Shuffle",
+        "DamageEachPlayer",
+        "PayCost",
+        "Mana",
+    }
+)
+#: The costs that are paid without choosing an object (CR 118.12).
+_OBJECTLESS_COSTS = frozenset({"Mana", "PayLife", "PayEnergy", "SayPhrase"})
+
+
+def _picks_an_object(effect: dict) -> bool:
+    """Whether a payment or mana added chooses an object "it" could then mean: a
+    creature tapped or sacrificed for the cost, a target."""
+    if effect.get("type") == "PayCost":
+        return (effect.get("cost") or {}).get("type") not in _OBJECTLESS_COSTS
+    return effect.get("type") == "Mana" and bool(effect.get("target"))
+
+
+def acted_on(body: dict) -> Named | None:
+    """The object a body phase typed acts on, as its ``target`` says it."""
+    effect = body.get("effect") or {}
+    kind, target = effect.get("type"), effect.get("target")
+    if kind == "Unimplemented":
+        return UNTOLD
+    if kind in _OF_PLAYERS and not _picks_an_object(effect):
+        return None
+    if target in (SELF, TRIGGERING):
+        return Named(target)
+    many = (body.get("multi_target") or {}).get("max", 1)
+    one = many in (1, {"type": "Fixed", "value": 1}) and not any(
+        map(body.get, _SEVERAL)
+    )
+    chosen = isinstance(target, dict) and target.get("type") in ("Typed", "Or")
+    single = effect.get("scope", {"type": "Single"}) == {"type": "Single"}
+    if chosen and one and single and kind in _ON_A_TARGET:
+        return Named(PARENT, kinds_of(target))
+    return UNTOLD
+
+
+#: The fields of a body that is done more than once, by several players, or beside
+#: another: each time or part of it names an object of its own.
+_SEVERAL = ("player_scope", "repeat_for", "instruction_join")
+#: Instructions whose typed ``target`` is one object chosen as a target.
+_ON_A_TARGET = frozenset(
+    {
+        "SetTapState",
+        "PutCounter",
+        "Pump",
+        "Destroy",
+        "ChangeZone",
+        "Bounce",
+        "TargetOnly",
+        "GainControl",
+    }
+)

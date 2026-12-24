@@ -1,0 +1,452 @@
+[
+ [
+  "Arrow Storm",
+  "~ deals 4 damage to any target.",
+  "Raid — If you attacked this turn, Arrow Storm deals 5 damage instead.",
+  {
+   "abilities": [
+    {
+     "condition": null,
+     "cost": null,
+     "description": "~ deals 4 damage to any target.",
+     "duration": null,
+     "effect": {
+      "amount": {
+       "type": "Fixed",
+       "value": 4
+      },
+      "target": {
+       "type": "Any"
+      },
+      "type": "DealDamage"
+     },
+     "forward_result": false,
+     "kind": "Spell",
+     "optional": false,
+     "optional_targeting": false,
+     "sub_ability": {
+      "condition": {
+       "inner": {
+        "comparator": "GE",
+        "lhs": {
+         "qty": {
+          "scope": "Controller",
+          "type": "AttackedThisTurn"
+         },
+         "type": "Ref"
+        },
+        "rhs": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "type": "QuantityCheck"
+       },
+       "type": "ConditionInstead"
+      },
+      "cost": null,
+      "description": "~ deals 4 damage to any target.",
+      "duration": null,
+      "effect": {
+       "amount": {
+        "type": "Fixed",
+        "value": 5
+       },
+       "target": {
+        "type": "ParentTarget"
+       },
+       "type": "DealDamage"
+      },
+      "forward_result": false,
+      "kind": "Spell",
+      "optional": false,
+      "optional_targeting": false,
+      "sub_ability": null,
+      "target_prompt": null
+     },
+     "target_prompt": null
+    }
+   ]
+  }
+ ],
+ [
+  "Bitter Work",
+  "Whenever you attack a player with one or more creatures with power 4 or greater, draw a card.",
+  "Whenever one or more creatures you control with power 4 or greater attack",
+  {
+   "triggers": [
+    {
+     "batched": true,
+     "condition": null,
+     "constraint": null,
+     "damage_kind": "Any",
+     "description": "Whenever you attack a player with one or more creatures with power 4 or greater, draw a card.",
+     "destination": null,
+     "execute": {
+      "condition": null,
+      "cost": null,
+      "description": null,
+      "duration": null,
+      "effect": {
+       "count": {
+        "type": "Fixed",
+        "value": 1
+       },
+       "target": {
+        "type": "Controller"
+       },
+       "type": "Draw"
+      },
+      "forward_result": false,
+      "kind": "Spell",
+      "optional": false,
+      "optional_targeting": false,
+      "sub_ability": null,
+      "target_prompt": null
+     },
+     "mode": "YouAttack",
+     "optional": false,
+     "origin": null,
+     "phase": null,
+     "secondary": false,
+     "trigger_zones": [
+      "Battlefield"
+     ],
+     "valid_card": {
+      "controller": "You",
+      "properties": [
+       {
+        "comparator": "GE",
+        "scope": "Current",
+        "stat": "Power",
+        "type": "PtComparison",
+        "value": {
+         "type": "Fixed",
+         "value": 4
+        }
+       }
+      ],
+      "type": "Typed",
+      "type_filters": [
+       "Creature"
+      ]
+     },
+     "valid_source": null,
+     "valid_target": null
+    }
+   ]
+  }
+ ],
+ [
+  "Bloodfire Enforcers",
+  "~ has first strike and trample as long as an instant card and a sorcery card are in your graveyard.",
+  "as long as there is an instant card in your graveyard and there is a sorcery card in your graveyard",
+  {
+   "static_abilities": [
+    {
+     "active_zones": [],
+     "affected": {
+      "type": "SelfRef"
+     },
+     "affected_zone": null,
+     "characteristic_defining": false,
+     "condition": {
+      "conditions": [
+       {
+        "comparator": "GE",
+        "lhs": {
+         "qty": {
+          "card_types": [
+           "Instant"
+          ],
+          "scope": "Controller",
+          "type": "ZoneCardCount",
+          "zone": "Graveyard"
+         },
+         "type": "Ref"
+        },
+        "rhs": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "type": "QuantityComparison"
+       },
+       {
+        "comparator": "GE",
+        "lhs": {
+         "qty": {
+          "card_types": [
+           "Sorcery"
+          ],
+          "scope": "Controller",
+          "type": "ZoneCardCount",
+          "zone": "Graveyard"
+         },
+         "type": "Ref"
+        },
+        "rhs": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "type": "QuantityComparison"
+       }
+      ],
+      "type": "And"
+     },
+     "description": "~ has first strike and trample as long as an instant card and a sorcery card are in your graveyard.",
+     "effect_zone": null,
+     "mode": "Continuous",
+     "modifications": [
+      {
+       "keyword": "FirstStrike",
+       "type": "AddKeyword"
+      },
+      {
+       "keyword": "Trample",
+       "type": "AddKeyword"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ [
+  "Bounding Felidar",
+  "Whenever ~ attacks while saddled, put a +1/+1 counter on each other creature you control. You gain 1 life for each of those creatures.",
+  "You gain 1 life for each other creature you control.",
+  {
+   "triggers": [
+    {
+     "batched": false,
+     "condition": null,
+     "constraint": null,
+     "damage_kind": "Any",
+     "description": "Whenever ~ attacks while saddled, put a +1/+1 counter on each other creature you control. You gain 1 life for each of those creatures.",
+     "destination": null,
+     "execute": {
+      "condition": null,
+      "cost": null,
+      "description": null,
+      "duration": null,
+      "effect": {
+       "count": {
+        "type": "Fixed",
+        "value": 1
+       },
+       "counter_type": "P1P1",
+       "target": {
+        "controller": "You",
+        "properties": [
+         {
+          "type": "Another"
+         }
+        ],
+        "type": "Typed",
+        "type_filters": [
+         "Creature"
+        ]
+       },
+       "type": "PutCounterAll"
+      },
+      "forward_result": false,
+      "kind": "Spell",
+      "optional": false,
+      "optional_targeting": false,
+      "sub_ability": {
+       "condition": null,
+       "cost": null,
+       "description": null,
+       "duration": null,
+       "effect": {
+        "amount": {
+         "qty": {
+          "filter": {
+           "controller": "You",
+           "properties": [
+            {
+             "type": "Another"
+            }
+           ],
+           "type": "Typed",
+           "type_filters": [
+            "Creature"
+           ]
+          },
+          "type": "ObjectCount"
+         },
+         "type": "Ref"
+        },
+        "type": "GainLife"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "sub_link": "SequentialSibling",
+       "target_prompt": null
+      },
+      "target_prompt": null
+     },
+     "mode": "Attacks",
+     "optional": false,
+     "origin": null,
+     "phase": null,
+     "secondary": false,
+     "trigger_zones": [
+      "Battlefield"
+     ],
+     "valid_card": {
+      "filters": [
+       {
+        "type": "SelfRef"
+       },
+       {
+        "controller": null,
+        "properties": [
+         {
+          "type": "IsSaddled"
+         }
+        ],
+        "type": "Typed",
+        "type_filters": []
+       }
+      ],
+      "type": "And"
+     },
+     "valid_source": null,
+     "valid_target": null
+    }
+   ]
+  }
+ ],
+ [
+  "Case of the Crimson Pulse",
+  "At the beginning of your upkeep, discard your hand, then draw two cards.",
+  "At the beginning of your upkeep, if you have no cards in hand, draw two cards.",
+  {
+   "triggers": [
+    {
+     "batched": false,
+     "condition": {
+      "comparator": "EQ",
+      "lhs": {
+       "qty": {
+        "player": {
+         "type": "Controller"
+        },
+        "type": "HandSize"
+       },
+       "type": "Ref"
+      },
+      "rhs": {
+       "type": "Fixed",
+       "value": 0
+      },
+      "type": "QuantityComparison"
+     },
+     "constraint": {
+      "type": "OnlyDuringYourTurn"
+     },
+     "damage_kind": "Any",
+     "description": "At the beginning of your upkeep, discard your hand, then draw two cards.",
+     "destination": null,
+     "execute": {
+      "condition": null,
+      "cost": null,
+      "description": null,
+      "duration": null,
+      "effect": {
+       "count": {
+        "type": "Fixed",
+        "value": 2
+       },
+       "target": {
+        "type": "Controller"
+       },
+       "type": "Draw"
+      },
+      "forward_result": false,
+      "kind": "Spell",
+      "optional": false,
+      "optional_targeting": false,
+      "sub_ability": null,
+      "target_prompt": null
+     },
+     "mode": "Phase",
+     "optional": false,
+     "origin": null,
+     "phase": "Upkeep",
+     "secondary": false,
+     "trigger_zones": [
+      "Battlefield"
+     ],
+     "valid_card": null,
+     "valid_source": null,
+     "valid_target": null
+    }
+   ]
+  }
+ ],
+ [
+  "Case of the Gateway Express",
+  "Solved — Creatures you control get +1/+0.",
+  "As long as you control three or more creatures, creatures you control get +1/+0.",
+  {
+   "static_abilities": [
+    {
+     "active_zones": [],
+     "affected": {
+      "controller": "You",
+      "properties": [],
+      "type": "Typed",
+      "type_filters": [
+       "Creature"
+      ]
+     },
+     "affected_zone": null,
+     "characteristic_defining": false,
+     "condition": {
+      "comparator": "GE",
+      "lhs": {
+       "qty": {
+        "filter": {
+         "controller": "You",
+         "properties": [
+          {
+           "type": "InZone",
+           "zone": "Battlefield"
+          }
+         ],
+         "type": "Typed",
+         "type_filters": [
+          "Creature"
+         ]
+        },
+        "type": "ObjectCount"
+       },
+       "type": "Ref"
+      },
+      "rhs": {
+       "type": "Fixed",
+       "value": 3
+      },
+      "type": "QuantityComparison"
+     },
+     "description": "Solved — Creatures you control get +1/+0.",
+     "effect_zone": null,
+     "mode": "Continuous",
+     "modifications": [
+      {
+       "type": "AddPower",
+       "value": 1
+      },
+      {
+       "type": "AddToughness",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+]

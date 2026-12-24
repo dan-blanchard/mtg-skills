@@ -339,14 +339,15 @@ def test_a_parked_conjure_or_draft_typed_in_the_tree_is_read(name, verb, discard
     ]
 
 
-def test_a_draft_in_an_opponent_s_turn_is_an_open_line():
+def test_a_draft_in_an_opponent_s_turn_is_read_with_its_turn():
     """Thoughtsteal Sprites, "Whenever you cast a spell during an opponent's
-    turn, draft a card from ~'s spellbook, then discard a card": phase drops
-    the turn (condition null, constraint ``OncePerTurn`` only), so the draft
-    would read at the rate of any cast of yours, a figure for another
-    kind of card (decision 13): the line is open, what stays is double team's."""
+    turn, draft a card from ~'s spellbook, then discard a card": phase drops the
+    turn, our own parser gives it back as the trigger's condition. By hand: out
+    for some five turns in four casts of five, about .15 spells of yours in an
+    opponent's turn, a card swapped a quarter of a card: .15 beside double
+    team's .5625."""
     card = test_card("Thoughtsteal Sprites")
-    (line,) = opened.open_lines(card).values()
-    assert "opponent's turn" in line.word
-    figure = cards_gained(opened.as_read(card, "draw"), LIMITED)
-    assert figure == pytest.approx(0.5625, abs=5e-5)
+    assert not opened.open_lines(card)
+    (draft,) = (a for a in card_draw_links(card) if a.verb == "DraftFromSpellbook")
+    assert draft.conditional
+    assert 0.62 < cards_gained(card, LIMITED) < 0.8

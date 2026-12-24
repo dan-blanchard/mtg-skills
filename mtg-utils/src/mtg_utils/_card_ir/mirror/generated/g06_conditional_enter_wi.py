@@ -223,6 +223,7 @@ class T_conditions__HasCounters(TypedMirrorNode):
     _tag: ClassVar[str | None] = "HasCounters"
     counters: U_counters
     minimum: int
+    maximum: int = MISSING
 
 
 @dataclass(frozen=True)

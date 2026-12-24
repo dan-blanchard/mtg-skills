@@ -923,10 +923,12 @@ def corrected_record(rec: dict) -> dict:
     """ONE phase face record with the record-level corrections applied, in the
     order :func:`face_tree` strict-loads it: drop the branches phase misreads, put
     back the keywords it drops, write renamed shapes back in their old form, type the
-    sentences it parks, then rewrite the shapes it misparses."""
+    sentences it parks (``oracle``: our own parser over the printed words), then rewrite
+    the shapes it misparses."""
     from mtg_utils._card_ir.branches import apply_misreads
     from mtg_utils._card_ir.dropped_keywords import restore_dropped_keywords
     from mtg_utils._card_ir.misparsed_shapes import correct_misparsed_shapes
+    from mtg_utils._card_ir.oracle import read_own_words
     from mtg_utils._card_ir.parked_sentences import correct_parked_sentences
     from mtg_utils._card_ir.shape_compat import restore_renamed_shapes
 
@@ -934,6 +936,7 @@ def corrected_record(rec: dict) -> dict:
     rec = restore_dropped_keywords(rec)  # the keywords phase drops (shape rows)
     rec = restore_renamed_shapes(rec)  # shapes phase renamed, in their old form
     rec = correct_parked_sentences(rec)  # sentences phase parks, typed
+    rec = read_own_words(rec)  # the printed words phase parked, by our own parser
     return correct_misparsed_shapes(rec)  # shapes phase misparses, rewritten
 
 

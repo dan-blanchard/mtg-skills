@@ -40,8 +40,11 @@ Each is an instruction, why it stands, and where our code shows it.
    nothing for a NUMBER of counters an object had, because phase's node holds none; it does not write "had one" instead.
 4. **Combinators from the first line.** Build from `_combinators.py` and `oracle_nom.py`. No `re`, no `startswith`, `find`, `split`,
    `index` or `in` on a card's words, not even "for now". WHY: string searches read past commas, into quotes and out of longer
-   words. HERE: `test_a_rule_reads_words_by_the_grammar_alone` fails the file for `re` and the searches; look for `in` yourself.
-   `comb.find_word` may only give a reason to REFUSE, as `oracle_trigger._TURNS_IT` does, never a reason to read.
+   words. HERE: `test_a_rule_reads_words_by_the_grammar_alone` fails the file for `re`, for the searches, for a phrase looked
+   for with `in`, and for what skips words unread (`comb.scan`, `comb.bounded_scan`, `comb.take_until`, `comb.take_until_clause`, `comb.regex_word`):
+   phase's own parser uses those often, so a rule brought over from it is written anew. `comb.find_word` may only give a reason
+   to REFUSE, never a reason to read; no rule uses it today: a production reads every word in front, as `oracle_trigger._LIMITED`
+   does, and refuses by reading nothing.
 5. **A word ends where the printed word ends.** Use `oracle_nom.lit`, not a bare `comb.tag`, for a word. WHY: a bare tag reads the
    article off "any" and a number off "tenth". HERE: lists of words are closed too: `oracle_nom.COUNTER_KINDS` holds the kinds the
    pool prints, and an unknown kind is refused.

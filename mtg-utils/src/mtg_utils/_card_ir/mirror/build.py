@@ -32,9 +32,11 @@ from mtg_utils._card_ir.mirror.infer import infer_schema
 from mtg_utils._card_ir.mirror.loader import (
     MirrorDriftError,
     find_ambiguous_fields,
+    fits,
     strict_load_card,
 )
 from mtg_utils._card_ir.mirror.schema import MirrorSchema
+from mtg_utils._card_ir.oracle.shapes import SHAPES
 from mtg_utils._sidecar import atomic_write_json
 
 MIRROR_CACHE_VERSION = "mirror_v1"
@@ -140,7 +142,14 @@ def build_substrate(
         list(data.values()) if isinstance(data, dict) else list(data),
     )
 
-    schema = infer_schema(records, phase_tag=_phase.PHASE_TAG)
+    phase_only = infer_schema(records, phase_tag=_phase.PHASE_TAG)
+    if known := [s.card for s in SHAPES if fits(s.node, s.at, phase_only)]:
+        raise MirrorDriftError(
+            f"phase writes these shapes itself now, take them out of oracle/shapes.py: "
+            f"{known}"
+        )
+    ours = [(s.at, s.node) for s in SHAPES]
+    schema = infer_schema(records, phase_tag=_phase.PHASE_TAG, ours=ours)
 
     ambiguous = find_ambiguous_fields(schema)
     if ambiguous:

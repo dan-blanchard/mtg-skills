@@ -1,0 +1,107 @@
+"""Every place of a record where instructions stand, and so where phase parks one: an
+ability, a trigger's, a mode's, an "otherwise", a delayed trigger's, a granted
+ability's or trigger's, a token's own."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+
+from mtg_utils._card_ir.oracle.context import FIRST_GROUP
+
+FIELDS = ("abilities", "triggers", "static_abilities", "replacements")
+
+
+@dataclass(frozen=True)
+class Place:
+    """The head of one chain of bodies, the printed ``words`` it is read from and the
+    trigger it belongs to. ``behind``: other words of the same ability stand in front
+    of it ("Otherwise, ...", a delayed trigger's event). ``group``: the number a player
+    chosen here gets (``next_group``)."""
+
+    head: dict = field(repr=False)
+    words: str
+    trig: dict | None = None
+    behind: bool = False
+    group: int = FIRST_GROUP
+
+
+def links(head: object) -> Iterator[dict]:
+    """``head`` and each body of its ``sub_ability`` chain."""
+    while isinstance(head, dict):
+        yield head
+        head = head.get("sub_ability")
+
+
+def parked(body: dict) -> str | None:
+    """The words of ``body``'s instruction where phase parks it."""
+    effect = body.get("effect") or {}
+    words = effect.get("description")
+    held = effect.get("type") == "Unimplemented" and isinstance(words, str)
+    return words if held else None
+
+
+def _groups(node: object) -> Iterator[int]:
+    if isinstance(node, list):
+        for held in node:
+            yield from _groups(held)
+    elif isinstance(node, dict):
+        said = node.get("declares_chosen_group")
+        if isinstance(said, int):
+            yield said
+        for held in node.values():
+            yield from _groups(held)
+
+
+def next_group(rec: dict) -> int:
+    """The first number no chosen player of ``rec`` has: phase counts them card by
+    card."""
+    return max(_groups([rec.get(name) for name in FIELDS]), default=FIRST_GROUP - 1) + 1
+
+
+def _is_body(node: dict) -> bool:
+    return isinstance(node.get("effect"), dict) and "sub_ability" in node
+
+
+def _under(node: object, words: str) -> Iterator[Place]:
+    if isinstance(node, list):
+        for held in node:
+            yield from _under(held, words)
+    if not isinstance(node, dict):
+        return
+    said = node.get("description")
+    words = said if isinstance(said, str) and said else words
+    if isinstance(node.get("execute"), dict):
+        yield from _chain(node["execute"], words, node, behind=False)
+        rest = {k: v for k, v in node.items() if k != "execute"}
+        yield from _under([*rest.values()], words)
+    elif _is_body(node):
+        delayed = node.get("kind") != "Activated" and said is None
+        yield from _chain(node, words, None, behind=delayed)
+    else:
+        for held in node.values():
+            yield from _under(held, words)
+
+
+def _chain(
+    head: dict, words: str, trig: dict | None, *, behind: bool
+) -> Iterator[Place]:
+    yield Place(head, words, trig, behind)
+    for body in links(head):
+        yield from _under(body.get("effect", {}), words)
+        other = body.get("else_ability")
+        if isinstance(other, dict):
+            yield from _chain(other, words, None, behind=True)
+        said = (body.get("modal") or {}).get("mode_descriptions") or ()
+        modes = body.get("mode_abilities") or ()
+        for mode, printed in zip(modes, said, strict=False):
+            if isinstance(mode, dict):
+                yield from _chain(mode, str(printed), None, behind=False)
+
+
+def places(rec: dict) -> Iterator[Place]:
+    """Each place of ``rec``."""
+    words = str(rec.get("oracle_text") or "")
+    for name in FIELDS:
+        for node in rec.get(name) or ():
+            yield from _under(node, words)

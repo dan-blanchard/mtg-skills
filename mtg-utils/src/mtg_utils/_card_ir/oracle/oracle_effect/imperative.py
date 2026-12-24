@@ -1,0 +1,316 @@
+"""Plain instructions (phase: ``oracle_effect/imperative.rs``): a verb, whom or what it
+acts on, how much. Each function is one verb family and one arm of the grammar."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+
+from mtg_utils._card_ir import _combinators as comb
+from mtg_utils._card_ir.oracle.context import (
+    SELF,
+    UNTOLD,
+    ParseContext,
+    acted_on,
+)
+from mtg_utils._card_ir.oracle.oracle_effect.body import CONTROLLER, Arm, Body, on
+from mtg_utils._card_ir.oracle.oracle_nom import (
+    CARDS,
+    COUNT,
+    COUNTER_NOUN,
+    NUMBER,
+    fixed,
+    lit,
+    map_opt,
+    one_of,
+    say,
+)
+from mtg_utils._card_ir.oracle.oracle_target import (
+    Filter,
+    Thing,
+    already_named,
+    group,
+    one_thing,
+    so_many,
+)
+
+# ── What a player does ───────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class Actor:
+    """Who acts: phase's player for the effect, the scope that repeats it for each,
+    whether the verb is said of a third person ("draws"), whether words name them, and
+    whether they are chosen here ("target player"), by phase's number for the choice."""
+
+    target: dict
+    scope: dict | None = None
+    third: bool = True
+    said: bool = True
+    chosen: int | None = None
+
+
+_OPPONENTS = {"type": "Opponent"}
+_EACH = {
+    "each opponent": Actor(CONTROLLER, _OPPONENTS),
+    "each player": Actor(CONTROLLER, {"type": "All"}),
+}
+
+
+_AN_OPPONENT = Filter((), "Opponent", ()).node()
+_TARGET = {
+    "target player": Actor({"type": "Player"}),
+    "target opponent": Actor(_AN_OPPONENT),
+}
+_YOU = Actor(CONTROLLER, third=False)
+
+
+def _named_actor(ctx: ParseContext) -> comb.Parser[Actor]:
+    """A third person the words name: "each opponent", "target player"."""
+    each = one_of(_EACH)
+    if not ctx.chose:
+        chosen = one_of(_TARGET).map(lambda who: replace(who, chosen=ctx.group))
+        each = comb.alt(chosen, each)
+    if ctx.player is None:
+        return each
+    return comb.alt(comb.value(Actor(ctx.player), lit("that player")), each)
+
+
+def who_acts(ctx: ParseContext) -> comb.Parser[object]:
+    """The words phase takes off a verb before it parks the rest."""
+    return comb.alt(_named_actor(ctx), lit("you may"), lit("you"), already_named(ctx))
+
+
+def _carried(who: Actor) -> Actor | None:
+    """Who the next verb is said of where it names nobody."""
+    if who.chosen is not None:
+        return Actor({"type": "DeclaredPlayer", "group": who.chosen})
+    return who if who.third else None
+
+
+def _done_by(who: Actor, effect: dict) -> Body:
+    """``effect`` done by ``who``. What it did to an object ("sacrifice a creature") is
+    named as the same body of phase's is."""
+    return Body(
+        effect,
+        acted_on=acted_on({"effect": effect}),
+        player_scope=who.scope,
+        actor=_carried(who),
+        declares=who.chosen,
+    )
+
+
+def _said_of[T](
+    ctx: ParseContext,
+    verb: str,
+    much: comb.Parser[T],
+    made: Callable[[Actor, T], Body | None],
+) -> comb.Parser[Body]:
+    """``verb`` and ``much`` of whoever does it: named, "you", nobody (an instruction is
+    said to its controller, CR 109.5), or the third person of the verb before."""
+    first, third = comb.value(_YOU, lit(verb)), lit(f"{verb}s")
+    unsaid = comb.value(replace(_YOU, said=False), lit(verb))
+    arms = [
+        say(say(_named_actor(ctx), comb.value(None, third)).map(lambda r: r[0]), much),
+        say(say("you", first).map(lambda r: r[0]), much),
+        say(unsaid, much),
+    ]
+    if isinstance(ctx.actor, Actor):
+        arms.append(say(comb.value(ctx.actor, third), much))
+    return map_opt(comb.alt(*arms), lambda read: made(*read))
+
+
+def _amount(noun: comb.Parser) -> comb.Parser[int]:
+    return say(COUNT, noun).map(lambda read: read[0])
+
+
+#: A player's verb: how much it is said of and phase's effect for it.
+_BY_A_PLAYER: tuple[tuple[str, comb.Parser[int], Callable[[int, dict], dict]], ...] = (
+    (
+        "draw",
+        _amount(CARDS),
+        lambda n, who: {"type": "Draw", "count": fixed(n), "target": who},
+    ),
+    (
+        "discard",
+        _amount(CARDS),
+        lambda n, who: {"type": "Discard", "count": fixed(n), "target": who},
+    ),
+    (
+        "mill",
+        _amount(CARDS),
+        lambda n, who: {
+            "type": "Mill",
+            "count": fixed(n),
+            "target": who,
+            "destination": "Graveyard",
+        },
+    ),
+    (
+        "lose",
+        _amount(lit("life")),
+        lambda n, who: {"type": "LoseLife", "amount": fixed(n), "target": who},
+    ),
+    (
+        "gain",
+        _amount(lit("life")),
+        lambda n, _who: {"type": "GainLife", "amount": fixed(n)},
+    ),
+    (
+        "scry",
+        NUMBER,
+        lambda n, who: {"type": "Scry", "count": fixed(n), "target": who},
+    ),
+    (
+        "surveil",
+        NUMBER,
+        lambda n, who: {"type": "Surveil", "count": fixed(n), "target": who},
+    ),
+)
+
+
+def by_a_player(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "draw two cards", "you gain 3 life", "each opponent loses 1 life"."""
+
+    def arm(word: str, much: comb.Parser[int], made: Callable) -> comb.Parser[Body]:
+        def body(who: Actor, count: int) -> Body | None:
+            effect = made(count, who.target)
+            if word == "gain" and who.target != CONTROLLER:
+                effect["player"] = who.target
+            if word == "lose" and (who.scope or not who.said):
+                del effect["target"]  # phase names the loser where the words do
+            return _done_by(who, effect)
+
+        return _said_of(ctx, word, much, body)
+
+    return comb.alt(*(arm(*row) for row in _BY_A_PLAYER))
+
+
+# ── What is done to an object ────────────────────────────────────────────────
+
+
+def put_counters(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "put two +1/+1 counters on it", "on each of up to two target creatures"."""
+
+    def body(read: list) -> Body | None:
+        count, kind, each_of, thing = read
+        if (each_of is not None) != (thing.multi is not None and not thing.one):
+            return None
+        every = "PutCounterAll" if thing.said == "group" else "PutCounter"
+        held = {"counter_type": kind, "count": fixed(count), "target": thing.node}
+        return on(thing, {"type": every, **held})
+
+    where = comb.alt(one_thing(ctx), group(ctx))
+    said = say("put", COUNT, COUNTER_NOUN, "on", comb.opt(lit("each of")), where)
+    return map_opt(said, body)
+
+
+def tap_or_untap(ctx: ParseContext) -> comb.Parser[Body]:
+    def body(read: list) -> Body:
+        state, thing = read
+        scope = "All" if thing.said == "group" else "Single"
+        held = {"scope": {"type": scope}, "state": {"type": state}}
+        return on(thing, {"type": "SetTapState", "target": thing.node, **held})
+
+    verb = one_of({"tap": "Tap", "untap": "Untap"})
+    return say(verb, comb.alt(one_thing(ctx), group(ctx))).map(body)
+
+
+def destroy(ctx: ParseContext) -> comb.Parser[Body]:
+    def body(read: list) -> Body:
+        thing = read[0]
+        every = "DestroyAll" if thing.said == "group" else "Destroy"
+        effect = {"type": every, "target": thing.node, "cant_regenerate": False}
+        return on(thing, effect)
+
+    return say("destroy", comb.alt(one_thing(ctx), group(ctx))).map(body)
+
+
+def _sacrificed(target: dict, count: int) -> dict:
+    return {"type": "Sacrifice", "target": target, "count": fixed(count)}
+
+
+def sacrifice(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "sacrifice it", "sacrifice two creatures", "each opponent sacrifices a creature
+    of their choice": a player sacrifices what they control (CR 701.21a)."""
+
+    def its_own(read: list) -> Body:
+        return on(read[0], _sacrificed(read[0].node, 1))
+
+    def of_a_kind(who: Actor, read: list) -> Body | None:
+        (count, thing), choice = read
+        if (choice is not None) != who.third or who.target != CONTROLLER:
+            return None
+        for node in (thing.node, *(thing.node.get("filters") or ())):
+            if node.get("type") == "Typed":
+                if node["controller"] is not None:
+                    return None
+                node["controller"] = "You" if who.scope == _OPPONENTS else None
+        effect = _sacrificed(thing.node, count)
+        return _done_by(who, effect)
+
+    many = say(so_many(ctx), comb.opt(lit("of their choice")))
+    return comb.alt(
+        say("sacrifice", already_named(ctx)).map(its_own),
+        _said_of(ctx, "sacrifice", many, of_a_kind),
+    )
+
+
+def transform(ctx: ParseContext) -> comb.Parser[Body]:
+    def body(read: list) -> Body:
+        held = {"target": read[0].node, "scope": {"type": "Single"}}
+        return on(read[0], {"type": "Transform", **held})
+
+    return say("transform", already_named(ctx)).map(body)
+
+
+# ── Damage ───────────────────────────────────────────────────────────────────
+
+
+def damage(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "~ deals 2 damage to <whom or what>": the source is the card itself, as phase
+    writes it with no source named. It names two, the source and what it hits, so that
+    nothing tells what "it" is behind it."""
+    players = {"each opponent": "Opponent", "each player": "All"}
+    to_each = one_of({w: {"type": f} for w, f in players.items()})
+    to_one = [
+        comb.value(Thing({"type": "Any"}, "target"), lit("any target")),
+        comb.value(Thing(CONTROLLER, "named"), lit("you")),
+    ]
+    if ctx.player:
+        to_one.append(comb.value(Thing(ctx.player, "named"), lit("that player")))
+
+    def each(read: list) -> Body | None:
+        source, amount, who = read
+        effect = {"type": "DamageEachPlayer", "amount": fixed(amount)}
+        return _dealt(source, Body({**effect, "player_filter": who}))
+
+    def one(read: list) -> Body | None:
+        source, amount, thing = read
+        kind = "DamageAll" if thing.said == "group" else "DealDamage"
+        effect = {"type": kind, "amount": fixed(amount), "target": thing.node}
+        if thing.multi:
+            return None  # to each of several, or divided: the words say which
+        return _dealt(source, Body(effect, acted_on=UNTOLD))
+
+    def said(whom: comb.Parser) -> comb.Parser[list]:
+        return say(already_named(ctx), "deals", NUMBER, "damage to", whom)
+
+    whom = comb.alt(*to_one, one_thing(ctx), group(ctx))
+    return comb.alt(map_opt(said(to_each), each), map_opt(said(whom), one))
+
+
+def _dealt(source: Thing, body: Body) -> Body | None:
+    """``body`` where the card itself deals the damage."""
+    return replace(body) if source.node == SELF else None
+
+
+ARMS: tuple[Arm, ...] = (
+    by_a_player,
+    put_counters,
+    tap_or_untap,
+    destroy,
+    sacrifice,
+    transform,
+    damage,
+)

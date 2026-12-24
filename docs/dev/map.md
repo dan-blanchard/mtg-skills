@@ -37,7 +37,7 @@ update this page in the commit that moves it.
   `tests/mtg-utils/test_links_read_the_tree_guard.py` (`test_the_links_read_no_clause_text`
   :187, `test_the_links_keep_the_rule` :195, `test_the_rest_only_shrinks` :229). A parse gap is
   closed in `_card_ir/` by a RULE for the sentence's pattern, read from the printed words and phase's parse
-  (`parked_sentences` for one parked whole, a `misparsed_shapes` row for a shape phase misreads, + `retirement_canary`,
+  (`_card_ir/oracle/`, our own parser: `instruction`, `condition`, `one_thing`, `RULES`; a `misparsed_shapes` row for a shape phase misreads, + `retirement_canary`,
   else a recovery mark), or it stays unread: never the card's words said otherwise, never one card's structure.
 - Lines read wrongly (`_card_ir/open_lines.py`): `data/open_lines.json` (`open_words`, keyed on phase's whole reading; `holds`: found by its place, `only`: on one card) leaves one open
   with its word (`links/opened.py`: `open_lines`, by row or by shape; `as_read` takes them out of

@@ -1161,13 +1161,6 @@
    "word": "two of the five are cloaked; the cloak is dropped"
   },
   {
-   "card": "Interface Ace",
-   "field": "triggers",
-   "said": "Whenever ~ becomes tapped during your turn, untap it. This ability triggers only once each turn.",
-   "read": "06ffe0456599969121feb3f782a00e3f61aee9ba2215d8d6b1e565ea422869e6",
-   "word": "during your turn only"
-  },
-  {
    "card": "Invasion of Pyrulea",
    "field": "triggers",
    "said": "When this Siege enters, scry 3, then reveal the top card of your library. If it's a land or double-faced card, draw a card.",
@@ -1369,13 +1362,6 @@
     "leave",
     "boost"
    ]
-  },
-  {
-   "card": "Thoughtsteal Sprites",
-   "field": "triggers",
-   "said": "Whenever you cast a spell during an opponent's turn, draft a card from ~'s spellbook, then discard a card. This ability triggers only once each turn.",
-   "read": "8e4f0132b62ddfb201bf3391c80ab654748c992a1ebf5ad67cc56d19872b8367",
-   "word": "during an opponent's turn only: read on every turn"
   },
   {
    "card": "Security Rhox",

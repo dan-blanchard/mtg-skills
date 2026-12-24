@@ -75,6 +75,15 @@ def strict_load_card(
     )
 
 
+def fits(node: dict, ckey: str, schema: MirrorSchema) -> bool:
+    """Whether ``node`` strict-loads under the field ``ckey``."""
+    try:
+        _walk(node, ckey, schema, build=False, where=ckey)
+    except MirrorDriftError:
+        return False
+    return True
+
+
 def _walk(
     v: object, ckey: str, schema: MirrorSchema, *, build: bool, where: str
 ) -> object:

@@ -25,7 +25,7 @@ from importlib.resources import files
 
 #: The table's digest. The tree store's key hashes this module and not the table, so a
 #: changed table must change this line: :func:`open_rows` refuses any other.
-OPEN_SHA256 = "fb149702f19cace2f8fa194b8c79bd9211822c3d8af334a964ad80b93b02bfaf"
+OPEN_SHA256 = "5da683a3f6bbe52633f1ee682d82241989abbd62b51fae6651ffe81d1af87458"
 
 #: The lists of a face record that hold abilities.
 FIELDS = ("abilities", "triggers", "static_abilities", "replacements")
