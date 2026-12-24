@@ -3224,7 +3224,8 @@ labels: the link gaps the census found", 2026-12-13; census
   Caster's closed by record fixes, part four, fix 4, the parked "Otherwise" its flip's other
   side, 0.656; L5b keeps Crooked Scales). Goblin
   Archaeologist ("{R}, {T}: Flip a coin. If you win the flip, destroy target artifact and untap
-  this creature. If you lose the flip, sacrifice this creature.") is not held: phase types the
+  this creature. If you lose the flip, sacrifice this creature.") is held since the pin's move to v0.148.0
+  (2026-12-24; its even coin reads as a condition, a little high); before, it was not: phase typed the
   text's one flip as two, the first with the win alone, the second (after the untap) with the
   loss alone, which the walk skips, so no record tells the first flip's loss from a flip whose
   text has none; its destroy is an artifact's, which no number reads, so nothing moves (the
@@ -3989,8 +3990,9 @@ labels: the link gaps the census found", 2026-12-13; census
   makes objects from nothing, would read wrongly: the record diff of fix round 2 found no
   such card (a card both readings get wrong would not show in it).
 - **DEATH L16e is a deferred removal move, and its row text says "a rate"** (2026-12-11, the
-  verification of record fixes, part seven). Giant Albatross's and Which of You Burns
-  Brightest?'s "you may pay ... If you do" already has its ruled reading, the one condition
+  verification of record fixes, part seven). (Since v0.148.0 the row keeps Giant Albatross
+  alone: phase types what Which of You Burns Brightest?'s payment buys.) Giant Albatross's and Which of
+  You Burns Brightest?'s "you may pay ... If you do" already has its ruled reading, the one condition
   value (costs, part two; the coordinator's G111 applied it to Intet, the Dreamer), 0.132 to
   about 0.092 on each side on Commander for Giant Albatross. Build it in a slice with a
   scoring run (the removal number is read by the tuner) and reword the row's `blocked_by`,
@@ -4017,7 +4019,8 @@ labels: the link gaps the census found", 2026-12-13; census
   Halfheart's "sacrifice it. If you do" is closed by record fixes, part seven, fix 3 (the
   record names the trigger's own object as what is given up, `event_object`, priced by
   `terms.paid_mandatory`: no condition, 0.181 on Commander as before), DEATH L16e narrowed
-  to Giant Albatross and Which of You Burns Brightest?; the two legal nowhere stay. (d) DRAW L19b's hideaway gate is the condition value: the chance the
+  to Giant Albatross and Which of You Burns Brightest? (since v0.148.0 to Giant Albatross alone); the two
+  legal nowhere stay. (d) DRAW L19b's hideaway gate is the condition value: the chance the
   linked event happens once while the card is out is not read; Watcher for Tomorrow's
   linked put is a link of its own beside the hideaway's (one card counted by two links).
   (e) Golden Demise's "instead only creatures your opponents control get -2/-2" is typed
@@ -4198,8 +4201,8 @@ labels: the link gaps the census found", 2026-12-13; census
   (f) THE BUILD G67 ASKS FOR: CLOSED (ADR-0070, "five rulings built": `impact.own_stay`,
   Pillar Tombs of Aku your side 0.2675 on Commander; DEATH L17b went).
 - **Left by the review of "a free 'you may' and what waits on it"** (2026-12-07,
-  `drafts/review-g62-free-choice.md`). (a) DEATH L16e keeps Giant Albatross's and Which of You
-  Burns Brightest?'s mana paid on a trigger at no condition, where the ruling on costs gives
+  `drafts/review-g62-free-choice.md`). (a) DEATH L16e keeps Giant Albatross's (and, until
+  v0.148.0, Which of You Burns Brightest?'s) mana paid on a trigger at no condition, where the ruling on costs gives
   the condition value (Commander 0.132 to about 0.092 on each side; no row): to move with
   the slice that measures a rate for mana paid on a trigger or spell. (b) Tetravus ("you
   may exile any number of tokens created with this creature") is filed a free option though
