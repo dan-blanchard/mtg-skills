@@ -86,6 +86,7 @@ def defaults(main: str, folder: str) -> dict:
             f"{home}/mtg-skills-work/slice-kit/scratch",
         ],
         "sessions": [],
+        "after_merge": [],  # commands `slice-kit merge` runs last, each a list of words
         "kinds": KINDS,
     }
 

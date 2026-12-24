@@ -6,6 +6,9 @@ and each thing that is not so is REFUSED: exit 2, one line, main as it was.
 
 1. The merge gate passed: ``<outputs-dir>/gate-<gated-head>.json`` exists, names the same
    commit in its own ``head`` and says so (``ok`` true, ``exit`` 0, no ``failed_step``).
+   A slice that changes no program (``mtg-utils/src``, every ``pyproject.toml`` and
+   ``uv.lock`` as on main and on origin's main) and has no such file needs none: its dump
+   would be main's own. One line says so, and ``proof-kit land`` is left out too.
 2. Main's checkout is on ``main`` and clean, and holds no commit that origin's main lacks
    (but the tip itself, after a merge cut short): one made there by hand would ride in under
    this slice's review, so the STRANGER is named. ``<branch>`` (read to one sha, once: the
@@ -22,17 +25,19 @@ and each thing that is not so is REFUSED: exit 2, one line, main as it was.
    or STANDS.
 5. Main's own file checks find nothing in the tip; its list of files that need no method note
    and the rows of its tables of cards said otherwise (``files.ROWS``) did not grow; what the
-   tip changes of the guards, the agents and GitHub's jobs is printed; each method note that is new in it was ruled ``allowed`` by a method checker,
-   as the state kept it (or is ``measured``). The new notes are printed, a line each.
+   tip changes of the guards, the agents and GitHub's jobs is printed; each method note that
+   is new in it was ruled ``allowed`` by a method checker, as the state kept it (or is
+   ``measured``). The new notes are printed, a line each.
 6. GitHub is green on that very commit: every ``candidate/*`` a killed run left is taken off
-   origin, the tip is pushed to ``candidate/<the outputs folder's
-   name>`` and its check runs are asked for every 30 seconds, 45 minutes at most
-   (``candidate.py``). Red, or out of time: the job and its address are named.
+   origin, the tip is pushed to ``candidate/<the outputs folder's name>`` and its check
+   runs are asked for every 30 seconds, 45 minutes at most (``candidate.py``). Red, or out
+   of time: the job and its address are named.
 
 Then main moves: fast-forward to the tip, push ``origin main``, delete the candidate branch,
-``sync``, ``proof-kit land`` with the ``--remove`` list; each step's last line is printed. A
-step that fails AFTER the merge began raises ``StepFailed``: exit 1, naming the step and the
-state main is left in. Nothing is ever forced, no branch but a candidate is deleted, and this
+``sync``, ``proof-kit land`` with the ``--remove`` list, then each command of ``after_merge``
+in the guards' ``config.json`` (what clears finished work away), ten minutes at most each;
+each step's last line is printed. A step that fails AFTER the merge began raises
+``StepFailed``: exit 1, naming the step and the state main is left in. Nothing is ever forced, no branch but a candidate is deleted, and this
 one's is deleted however the command ends (one left by a killed run goes at the next).
 Exit 0: done; 1: failed after main changed; 2: refused. It takes as long as GitHub does: run
 it in the background.
@@ -45,6 +50,9 @@ import fcntl
 import importlib
 import io
 import json
+import os
+import shlex
+import signal
 import sqlite3
 import subprocess
 import tarfile
@@ -52,8 +60,8 @@ import tempfile
 from collections.abc import Callable, Generator, Sequence
 from pathlib import Path
 
-from mtg_utils._guards import files, methods, verdicts
-from mtg_utils._guards.state import Handed, State
+from mtg_utils._guards import config, files, methods, verdicts
+from mtg_utils._guards.state import Handed, State, folder
 from mtg_utils._slice_kit import candidate, gitutil
 from mtg_utils._slice_kit.roots import KitError, StepFailed
 
@@ -69,6 +77,10 @@ _AFTER_A_REVIEW = ("AGENTS.md", "tests/fixtures/card_snapshot.json")
 _FINE = (verdicts.MERGE, "STANDS")
 #: A verdict file is a page; an outputs folder holds dumps too.
 _VERDICT_IS_SMALL = 64_000
+#: What the merge gate dumps from. A slice that changes none of it dumps main's own.
+_PROGRAMS = ("mtg-utils/src", ":(glob)**/pyproject.toml", ":(glob)**/uv.lock")
+#: How long one command of ``after_merge`` may take.
+AFTER_SECONDS = 600.0
 #: What a tip changes here changes what holds everybody: a reviewer's eye belongs on it.
 _LOOK_AT = (f"{GUARDS}/", ".claude/agents/", ".claude/skills/", ".github/", "prek.toml")
 
@@ -137,6 +149,26 @@ def _passed(path: Path, head: str, main: Path) -> None:
         raise _refuse(f"{path} is for {said!r}, not for {head}")
 
 
+def _origins(main: Path) -> str:
+    """Where origin's main stands now; "" where origin has none."""
+    theirs = gitutil.run(main, "ls-remote", "origin", "refs/heads/main")
+    if theirs.returncode:
+        raise _refuse(f"origin does not answer: {_last_line(theirs.stderr)}")
+    return theirs.stdout.partition("\t")[0].strip()
+
+
+def _needs_a_gate(main: Path, gate: Path, tip: str) -> bool:
+    """Whether the merge gate is asked: a program changed, or a gate ran all the same. Main
+    is asked where it stands here AND on origin: one merged here by a run cut short, or by
+    hand, is not yet main. What origin holds and nobody fetched counts as changed."""
+    if gate.exists():
+        return True
+    for held in {"HEAD", _origins(main) or "HEAD"}:
+        if _sha(main, held) is None or _changed(main, held, tip, *_PROGRAMS):
+            return True
+    return False
+
+
 def _main_can_move(main: Path, branch: str, tip: str) -> None:
     """Asked twice: before anything is pushed, and once GitHub has answered."""
     cur = gitutil.run(main, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
@@ -146,10 +178,7 @@ def _main_can_move(main: Path, branch: str, tip: str) -> None:
         raise _refuse("main's checkout is not clean")
     if not _before(main, "HEAD", tip):
         raise _refuse(f"{branch} is not a fast-forward of main")
-    theirs = gitutil.run(main, "ls-remote", "origin", "refs/heads/main")
-    if theirs.returncode:
-        raise _refuse(f"origin does not answer: {_last_line(theirs.stderr)}")
-    sha = theirs.stdout.partition("\t")[0].strip()
+    sha = _origins(main)
     if sha and not _before(main, sha, tip):
         raise _refuse(
             f"origin's main ({sha[:9]}) has commits {branch} lacks: fetch them"
@@ -327,6 +356,24 @@ def _rows_only_shrink(main: Path, tree: Path) -> None:
             raise _refuse(f"{path} may only shrink: {rows} rows, main holds {most}")
 
 
+def _after_merge() -> list[list[str]]:
+    """The commands ``config.json`` lists for once main has moved. Read before anything
+    begins: a list nobody can run is no reason to stop half way."""
+    held = folder()
+    try:
+        told = config.load(held)["after_merge"]
+    except (OSError, ValueError) as e:
+        raise _refuse(str(e)) from None
+    if not isinstance(told, list) or not all(
+        isinstance(one, list) and one and all(isinstance(w, str) for w in one)
+        for one in told
+    ):
+        raise _refuse(
+            f"{held / config.FILE}: `after_merge` is a list of commands, each a list of words"
+        )
+    return told
+
+
 def _files_may_stand(
     main: Path, tip: str, state: State, say: Callable[[str], None]
 ) -> None:
@@ -420,7 +467,16 @@ def merge(
         raise _refuse(
             f"this kit is {kit}'s: run the one of {main}, whose checks are main's"
         )
-    _passed(outputs / f"gate-{head}.json", head, main)
+    clears = _after_merge()
+    gate = outputs / f"gate-{head}.json"
+    gated = _needs_a_gate(main, gate, tip)
+    if gated:
+        _passed(gate, head, main)
+    else:
+        say(
+            "no program changed (mtg-utils/src, every pyproject.toml and uv.lock are "
+            "main's): no merge gate is asked, and `proof-kit land` is left out"
+        )
     with _alone(main):
         _main_can_move(main, branch, tip)
         _only_merge_text_since_the_gate(main, branch, head, tip)
@@ -439,7 +495,9 @@ def merge(
             _main_can_move(main, branch, tip)
             say(f"GitHub is green on {tip[:9]}: {', '.join(candidate.REQUIRED)}")
             _move_main(main, tip, say)
-        _settle(main, head, outputs, remove, land_cmd, sync_cmd, say)
+        land = [*land_cmd, head, str(outputs)] if gated else []
+        _settle(main, land, remove, sync_cmd, say)
+        _clear(main, clears, say)
     return 0
 
 
@@ -491,10 +549,8 @@ def _move_main(main: Path, tip: str, say: Callable[[str], None]) -> None:
 
 def _settle(
     main: Path,
-    head: str,
-    outputs: Path,
+    land: Sequence[str],
     remove: Sequence[str],
-    land_cmd: Sequence[str],
     sync_cmd: Sequence[str],
     say: Callable[[str], None],
 ) -> None:
@@ -506,10 +562,55 @@ def _settle(
             "main is merged and pushed; sync failed, so `proof-kit land` did not run",
             say,
         )
-    _step(
-        "land",
-        [*land_cmd, head, str(outputs), *(a for r in remove for a in ("--remove", r))],
-        main / "mtg-utils",
-        "main is merged and pushed; `proof-kit land` did not finish, run it by hand",
-        say,
-    )
+    if land:
+        _step(
+            "land",
+            [*land, *(a for r in remove for a in ("--remove", r))],
+            main / "mtg-utils",
+            "main is merged and pushed; `proof-kit land` did not finish, run it by hand",
+            say,
+        )
+
+
+def _clear(
+    main: Path, commands: Sequence[Sequence[str]], say: Callable[[str], None]
+) -> None:
+    """Run each of them, whatever the one before it did; then name those that failed."""
+    failed = []
+    for words in commands:
+        wrong, last = _timed(words, main)
+        say(f"after the merge: {shlex.join(words)}: {last}")
+        if wrong:
+            failed.append(f"{shlex.join(words)} ({wrong})")
+    if failed:
+        raise StepFailed(
+            "FAILED at after_merge: main is merged, pushed and landed; run by hand: "
+            + "; ".join(failed)
+        )
+
+
+def _timed(words: Sequence[str], cwd: Path) -> tuple[str, str]:
+    """What went wrong with a command ("" where nothing did), and its last line. Its output
+    goes to a file: a program it left running holds nobody up."""
+    with tempfile.TemporaryFile("w+", errors="replace") as told:
+        try:
+            ran = subprocess.Popen(
+                list(words),
+                cwd=cwd,
+                stdin=subprocess.DEVNULL,
+                stdout=told,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+        except OSError as e:
+            return str(e), str(e)
+        try:
+            code = ran.wait(timeout=AFTER_SECONDS)
+            wrong = f"exit {code}" if code else ""
+        except subprocess.TimeoutExpired:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(ran.pid, signal.SIGKILL)
+            ran.wait()
+            wrong = f"not done after {AFTER_SECONDS:.0f} seconds"
+        told.seek(0)
+        return wrong, _last_line(told.read()) or wrong

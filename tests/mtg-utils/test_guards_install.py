@@ -104,12 +104,13 @@ def test_a_dry_run_changes_nothing(world: World, capsys):
 def test_the_names_a_session_used_are_taken(world: World, tmp_path: Path):
     folder = tmp_path / "home" / ".claude" / "projects" / "p" / "s1" / "subagents"
     folder.mkdir(parents=True)
-    said = {"content": "SLICE: old-one  ROLE: build\nBuild."}
-    first = {"timestamp": "2026-12-20T00:00:00Z", "message": said}
-    (folder / "agent-a9.jsonl").write_text(json.dumps(first) + "\n{}\n")
+    said = "SLICE: old-one  ROLE: build\nBuild."
+    for agent, prompt, old in (("a9", said, True), ("b9", "SLICE: new-one", False)):
+        world.transcript(agent, prompt, old=old).rename(folder / f"agent-{agent}.jsonl")
     assert _run(world, "install", "--session", "s1") == 0
     with State(world.home) as state:
         assert state.name_used("old-one")
+        assert state.name_used("new-one")
         assert not state.name_used("another")
         assert state.running(90) == []
     assert (world.home / "sessions" / "s1").exists()

@@ -794,3 +794,12 @@ def snapshot_sidecar(snapshot_records, tmp_path_factory):
         patch.setattr(signals, "extract_signal_pair", kept)
         assert signals_index.load_signals_index(bulk, records=records) is not None
     return bulk, pairs
+
+
+@pytest.fixture(autouse=True)
+def _guards_state_in_tmp(monkeypatch, tmp_path_factory):
+    """No test writes the guards' real state (``_guards.state``): a pre-review or a
+    verdict of a test would stand there as one that happened. Here and not in
+    ``tests/conftest.py``, which a run begun in this folder does not load."""
+    folder = tmp_path_factory.getbasetemp() / "guards"
+    monkeypatch.setenv("MTG_SKILLS_GUARDS_DIR", str(folder))

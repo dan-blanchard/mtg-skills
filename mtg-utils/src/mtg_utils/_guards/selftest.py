@@ -85,6 +85,24 @@ class World:
         self.git(where, "commit", "-qm", message)
         return self.git(where, "rev-parse", "HEAD")
 
+    def transcript(
+        self, agent: str, prompt: str, *, session: str = HELD, old: bool = False
+    ) -> Path:
+        """An agent's transcript as Claude Code begins one: something attached, then the
+        prompt (``old``: before 2.1.357 the prompt came first)."""
+        when = {"timestamp": "2026-12-23T10:00:00Z", "agentId": agent}
+        said = {"role": "user", "content": prompt}
+        lines = [
+            {"type": "attachment", "attachment": {"type": "user"}, **when},
+            {"type": "user", "message": said, **when},
+            {"type": "user", "isMeta": True, "message": said, **when},
+        ]
+        folder = self.temp / "transcripts" / session / "subagents"
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"agent-{agent}.jsonl"
+        path.write_text("".join(json.dumps(one) + "\n" for one in lines[old:]))
+        return path
+
     def say(
         self,
         tool: str,
@@ -149,6 +167,7 @@ def run() -> list[str]:
     with tempfile.TemporaryDirectory(prefix="guards.") as made:
         world = World(Path(made))
         # the hand-back's example: a commit of the agent's own, and a change left lying
+        world.transcript("a1", f"SLICE: selftest TREE: {world.tree}\nBuild it.")
         world.say("", {}, agent="a1", event="SubagentStart")
         (world.tree / "mtg-utils" / "b.py").write_text("B = 1\n")
         world.commit(world.tree, "two")
@@ -161,6 +180,8 @@ def run() -> list[str]:
                 given = world.fill(example)
                 agent = "a1" if tool == "SubagentHandback" else ""
                 got, said = world.say(tool, given, agent=agent)
+                if agent and "do not know whose work" in said:
+                    got = "an agent whose prompt cannot be read"
                 if got != want:
                     wrong.append(f"{module}: {want} expected, {got}: {said[-300:]}")
                 if want == "pass" or develops({"tool_name": tool, "tool_input": given}):

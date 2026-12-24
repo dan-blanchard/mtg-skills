@@ -23,6 +23,8 @@ _MD = re.compile(r"[~/][^\s`'\"()<>]*?\.md\b")
 _ORDERS_TREE = re.compile(r"\bTREE(?:, READ ONLY)?: (/[^\s,;`)]*[^\s,;`).])")
 #: The header stands in the first lines; further down the words are the order's own.
 HEADER = 1000
+#: How far into a transcript its prompt is looked for.
+FIRST_LINES = 20
 LEAVE = ("main", "team-lead", "parent")
 
 _LAUNCH = "SLICE: {name} TREE: none VERDICT: {temp}/v.json\nOrder: {order}"
@@ -213,19 +215,33 @@ def guard(event: dict, state: State, settings: dict) -> Refuse | None:
 
 
 def from_transcript(path: str) -> tuple[str, str, str, float]:
-    """An agent's header and start, read off the first line of its transcript."""
+    """The header and the start of an agent the hooks never saw launched: its prompt is the
+    first record of type ``user`` in its transcript, whatever stands before it (an
+    ``attachment``, since Claude Code 2.1.357). "" and 0.0 where there is none."""
     import json
     from datetime import datetime
+    from itertools import islice
 
+    content, began = "", 0.0
     try:
-        with open(path, encoding="utf-8") as f:  # noqa: PTH123
-            first = json.loads(f.readline())
-        content = first["message"]["content"]
-        if not isinstance(content, str):
-            content = " ".join(b.get("text", "") for b in content)
-        began = datetime.fromisoformat(first["timestamp"]).timestamp()
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return "", "", "", 0.0
+        with open(path, encoding="utf-8", errors="replace") as f:  # noqa: PTH123
+            for line in islice(f, FIRST_LINES):
+                if '"user"' not in line:
+                    continue
+                try:
+                    one = json.loads(line)
+                    if one["type"] != "user" or one.get("isMeta"):
+                        continue
+                    said = one["message"]["content"]
+                    if not isinstance(said, str):
+                        said = " ".join(b.get("text", "") for b in said)
+                    began = datetime.fromisoformat(one["timestamp"]).timestamp()
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    continue
+                content = said
+                break
+    except OSError:
+        pass
     name, tree, verdict = header(content)
     return name, tree_of(tree), verdict, began
 

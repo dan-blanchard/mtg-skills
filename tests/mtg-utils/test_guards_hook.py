@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
 
-from mtg_utils._guards import hook, passes, selftest, shell
-from mtg_utils._guards.selftest import HELD, World
+from mtg_utils._guards import hook, launch, passes, selftest, shell
+from mtg_utils._guards.selftest import HELD, HOOK, World
 from mtg_utils._guards.state import FOLDER_VAR, State
 
 STASH = {"command": "git stash"}
@@ -88,7 +89,51 @@ def test_a_broken_guard_lets_nothing_through_in_a_held_session(world: World):
     assert world.say("Bash", STASH, session="other")[0] == "pass"
     (world.home / "sessions").mkdir(exist_ok=True)
     (world.home / "sessions" / HELD).touch()
-    assert world.say("Bash", {"command": "ls"})[0] == "crash"
+    got, said = world.say("Bash", {"command": "ls"})
+    assert got == "refuse"
+    assert f"{world.home}/config.json is no JSON of settings" in said
+    assert "mend it, or move it away" in said
+    # the other session was told, and went on
+    got, said = world.say("Bash", STASH, session="other")
+    assert (got, said) == ("pass", "")
+
+
+def test_a_guard_that_breaks_holds_a_development_session_alone(world: World):
+    """A module of its own is broken: any other session goes on, with a line."""
+    broken = world.temp / "broken" / "mtg_utils" / "_guards"
+    shutil.copytree(HOOK.parent, broken)
+    (broken.parent / "__init__.py").touch()
+    (broken / "state.py").write_text("raise RuntimeError('fictional')\n")
+    world.hook = broken / "hook.py"
+    got, said = world.say("Bash", {"command": "ls"}, session="other")
+    assert got == "pass"
+    told = json.loads(said)["systemMessage"]
+    assert "THE GUARDS OF mtg-skills BROKE (RuntimeError: fictional" in told
+    assert "The step goes on" in told
+    (world.home / "sessions").mkdir()
+    (world.home / "sessions" / HELD).touch()
+    got, said = world.say("Bash", {"command": "ls"})
+    assert got == "refuse"
+    assert "no step goes through until it is mended" in said
+    (broken / "hook.py").write_text("not Python at all")
+    assert world.say("Bash", {"command": "ls"}, session="other")[0] == "pass"
+    assert world.say("Bash", {"command": "ls"})[0] == "refuse"
+
+
+def test_a_checkout_without_the_guards_holds_nobody_and_says_so(world: World):
+    """The owner checks out an old commit in his own terminal: his chats go on."""
+    (world.home / "sessions").mkdir()
+    (world.home / "sessions" / HELD).touch()
+    gone = f"{world.main}/mtg-utils/src/mtg_utils/_guards/hook.py"
+    world.hook = Path(gone)
+    for session in (HELD, "other"):
+        got, said = world.say("Bash", STASH, session=session)
+        assert got == "pass"
+        told = json.loads(said)["systemMessage"]
+        assert "are not in the checkout" in told
+        assert f"git -C {world.main} checkout main" in told
+    after = {"command": "ls"}
+    assert world.say("Bash", after, event="PostToolUse") == ("pass", "")
 
 
 def test_without_its_memory_the_commands_are_still_judged(world: World):
@@ -96,7 +141,7 @@ def test_without_its_memory_the_commands_are_still_judged(world: World):
     assert world.say("Bash", {"command": "ls"})[0] == "pass"
     assert world.say("Bash", STASH, agent="a1")[0] == "refuse"
     launch = {"subagent_type": "Explore", "prompt": "SLICE: a TREE: none"}
-    assert world.say("Agent", launch)[0] == "crash"
+    assert world.say("Agent", launch)[0] == "refuse"
 
 
 def test_a_checker_passes_one_step_once(world: World):
@@ -129,25 +174,64 @@ def test_a_pass_the_hook_did_not_see_passes_nothing(world: World, monkeypatch, c
     world.say("Bash", {"command": allow}, agent="c", kind="method-checker")
     assert passes.main(["pass", "2", why]) == 2
     assert "waits for the owner" in capsys.readouterr().err
-    assert passes.main(["pass", "9", why]) == 2
-    assert passes.main(["pass", "1", "no"]) == 2
-    assert passes.main(["pass", "1", why]) == 0
+
+    def seen(*words: str) -> int:
+        world.say("Bash", {"command": allow}, agent="c", kind="method-checker")
+        return passes.main(["pass", *words])
+
+    assert seen("9", why) == 2
+    assert seen("1", "no") == 2
+    assert seen("1", why) == 0
+    # what the hook saw lets ONE command through, not whatever comes in the next minutes
     assert passes.main(["pass", "1", why]) == 2
+    assert "only a method-checker" in capsys.readouterr().err
+    assert seen("1", why) == 2
+    assert "passed before" in capsys.readouterr().err
 
 
-def test_an_agent_that_ran_before_the_hooks_says_who_it_is(world: World):
-    folder = world.temp / "transcripts" / HELD / "subagents"
-    folder.mkdir(parents=True)
-    first = {
-        "timestamp": "2026-12-23T10:00:00Z",
-        "message": {"content": f"SLICE: old-one TREE: {world.tree}\nOrder: x"},
-    }
-    (folder / "agent-a7.jsonl").write_text(json.dumps(first) + "\n")
+@pytest.mark.parametrize("old", [False, True])
+def test_an_agent_that_ran_before_the_hooks_says_who_it_is(world: World, old: bool):
+    """By its transcript, in each form Claude Code has begun one."""
+    path = world.transcript("a7", f"SLICE: old-one TREE: {world.tree}\nx", old=old)
+    first = json.loads(path.read_text().splitlines()[0])
+    assert first["type"] == ("user" if old else "attachment")
     world.say("Bash", {"command": "ls"}, agent="a7")
     with State(world.home) as state:
         agent = state.agent("a7")
     assert (agent.name, agent.tree) == ("old-one", str(world.tree))
     assert agent.started == pytest.approx(1798020000)
+
+
+def test_a_transcript_is_read_as_far_as_its_prompt(world: World):
+    said = f"SLICE: old-one TREE: {world.tree} VERDICT: /v.json"
+    path = world.transcript("a7", said)
+    prompt = path.read_text().splitlines()[1]
+    path.write_text("no JSON\n" * 19 + prompt + "\n")
+    name, tree, verdict, began = launch.from_transcript(str(path))
+    assert (name, tree, verdict) == ("old-one", str(world.tree), "/v.json")
+    assert began == pytest.approx(1798020000)
+    for none in ('{"type": "attachment"}\n', "", "x\n" * 20 + prompt, "[]\n" * 3):
+        path.write_text(none)
+        assert launch.from_transcript(str(path)) == ("", "", "", 0.0)
+    assert launch.from_transcript("/no/such/file") == ("", "", "", 0.0)
+
+
+def test_what_the_launch_said_needs_no_transcript(world: World):
+    """The state keeps it as the launch goes through; the file is asked of nobody."""
+    header = f"SLICE: one TREE: {world.tree} VERDICT: {world.temp}/v.json"
+    launched = {
+        "subagent_type": "slice-reviewer",
+        "prompt": f"{header}\n{world.order}",
+    }
+    assert world.say("Agent", launched)[0] == "pass"
+    kind = "slice-reviewer"
+    world.say("", {}, agent="a7", kind=kind, event="SubagentStart")
+    world.transcript("a7", "SLICE: another TREE: none")
+    world.say("Bash", {"command": "ls"}, agent="a7", kind=kind)
+    with State(world.home) as state:
+        agent = state.agent("a7")
+    assert (agent.name, agent.tree) == ("one", str(world.tree))
+    assert agent.verdict == str(world.temp / "v.json")
 
 
 @pytest.mark.parametrize(

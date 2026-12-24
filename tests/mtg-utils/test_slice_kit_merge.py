@@ -14,7 +14,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from mtg_utils import proof_kit, slice_kit
 from mtg_utils._guards import files, methods
 from mtg_utils._guards.state import State
@@ -66,9 +65,8 @@ GREEN = [told("test"), told("deck-forge-dist")]
 
 
 @pytest.fixture(autouse=True)
-def _guards(monkeypatch, tmp_path):
+def _guards(monkeypatch):
     """The hooks' half of the guards, stood in for: on, and passing their own examples."""
-    monkeypatch.setenv("MTG_SKILLS_GUARDS_DIR", str(tmp_path / "guards"))
     on = {
         "selftest": {"main": lambda _argv: 0},
         "install": {"hooks_on": lambda _m: None},
@@ -76,7 +74,6 @@ def _guards(monkeypatch, tmp_path):
     for name, held in on.items():
         module = f"mtg_utils._guards.{name}"
         monkeypatch.setitem(sys.modules, module, SimpleNamespace(**held))
-    monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}")
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -116,8 +113,18 @@ def refs(*repos: Path) -> list[str]:
 
 
 class Setup:
-    def __init__(self, tmp: Path, gate: dict | list | None = None):
+    """A main, its origin, a gated slice and a `gh`, all under `tmp`. It puts its own `gh`
+    on the path and its own folder in the guards' place by the `monkeypatch` it is given:
+    whoever uses it, nothing is written into a folder the environment names."""
+
+    def __init__(self, tmp: Path, monkeypatch, gate: dict | list | None = None):
         tmp.mkdir(parents=True, exist_ok=True)
+        self.bin = tmp / "bin"
+        self.bin.mkdir()
+        path = f"{self.bin}{os.pathsep}{os.environ['PATH']}"
+        self.env = {"PATH": path, "MTG_SKILLS_GUARDS_DIR": str(tmp / "guards")}
+        self.monkeypatch = monkeypatch
+        self.stand_here()
         self.origin = tmp / "origin.git"
         subprocess.run(
             ["git", "init", "-q", "--bare", "-b", "main", str(self.origin)], check=True
@@ -145,13 +152,16 @@ class Setup:
             json.dumps(passed if gate is None else gate)
         )
         self.said: list[str] = []
-        self.bin = Path(os.environ["PATH"].partition(os.pathsep)[0])
-        self.bin.mkdir(exist_ok=True)
         gh = GH.format(python=sys.executable, origin=str(self.origin))
         (self.bin / "gh").write_text(gh)
         (self.bin / "gh").chmod(0o755)
         self.github(UNKNOWN, GREEN)
         self.review = self.reviewed(self.head)
+
+    def stand_here(self) -> None:
+        """This one's `gh` and guards' folder, where a test makes two."""
+        for name, value in self.env.items():
+            self.monkeypatch.setenv(name, value)
 
     def github(self, *answers) -> None:
         (self.bin / "asked.jsonl").unlink(missing_ok=True)
@@ -197,6 +207,7 @@ class Setup:
         reviews=None,
         limit=5.0,
     ):
+        self.stand_here()
         return merge.merge(
             head or self.head,
             self.out,
@@ -230,8 +241,41 @@ def nobody_moves_main(s: Setup) -> None:
     hook.chmod(0o755)
 
 
-def test_a_passing_merge_fast_forwards_pushes_and_lands(tmp_path):
-    s = Setup(tmp_path)
+def test_the_setup_writes_nowhere_but_in_its_own_folder(tmp_path, monkeypatch):
+    """Without this file's fixture too: once it put its `gh`, which answers that all is
+    green, into the folder first on the path, where another project's session found it."""
+    first, home = tmp_path / "first-on-the-path", tmp_path / "home"
+    first.mkdir()
+    home.mkdir()
+    monkeypatch.setenv("PATH", f"{first}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("MTG_SKILLS_GUARDS_DIR", raising=False)
+    s = Setup(tmp_path / "own", monkeypatch)
+    assert s.run() == 0
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "first-on-the-path",
+        "home",
+        "own",
+    ]
+    assert list(first.iterdir()) == list(home.iterdir()) == []
+
+
+def test_no_test_of_the_kits_takes_a_folder_from_the_environment():
+    """A path read off `PATH` or the home folder is a real one on whoever runs them."""
+    names = r"environ\[.PATH.\]\.(?:split|partition)|Path\(os\.environ|Path\.home\(\)|expanduser"
+    here = Path(__file__)
+    for path in (
+        *here.parent.glob("test_guards_*.py"),
+        *here.parent.glob("test_slice_kit*.py"),
+    ):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        assert [
+            ln for ln in lines if re.search(names, ln) and "names = " not in ln
+        ] == [], path
+
+
+def test_a_passing_merge_fast_forwards_pushes_and_lands(tmp_path, monkeypatch):
+    s = Setup(tmp_path, monkeypatch)
     assert s.run(remove=("old-1", "old-2")) == 0
     assert git(s.main, "rev-parse", "main") == s.tip
     assert git(s.origin, "rev-parse", "main") == s.tip
@@ -256,19 +300,21 @@ def test_a_passing_merge_fast_forwards_pushes_and_lands(tmp_path):
         [],
     ],
 )
-def test_a_gate_that_did_not_pass_is_refused_and_changes_nothing(tmp_path, gate):
-    refused(Setup(tmp_path, gate=gate), "did not pass")
+def test_a_gate_that_did_not_pass_is_refused_and_changes_nothing(
+    tmp_path, monkeypatch, gate
+):
+    refused(Setup(tmp_path, monkeypatch, gate=gate), "did not pass")
 
 
-def test_a_missing_or_unreadable_gate_file_is_refused(tmp_path):
-    s = Setup(tmp_path)
+def test_a_missing_or_unreadable_gate_file_is_refused(tmp_path, monkeypatch):
+    s = Setup(tmp_path, monkeypatch)
     refused(s, "no .*gate-nope.json", head="nope")
     (s.out / f"gate-{s.head}.json").write_text("{not json")
     refused(s, "not JSON")
 
 
-def test_a_dirty_checkout_or_one_not_on_main_is_refused(tmp_path):
-    s = Setup(tmp_path)
+def test_a_dirty_checkout_or_one_not_on_main_is_refused(tmp_path, monkeypatch):
+    s = Setup(tmp_path, monkeypatch)
     (s.main / "docs/x.md").write_text("edited\n")
     refused(s, "not clean")
     git(s.main, "checkout", "-q", "--", "docs/x.md")
@@ -276,37 +322,69 @@ def test_a_dirty_checkout_or_one_not_on_main_is_refused(tmp_path):
     refused(s, "on slice, not main")
 
 
-def test_a_branch_that_lacks_the_gated_head_is_refused(tmp_path):
-    s = Setup(tmp_path)
+def test_a_branch_that_lacks_the_gated_head_is_refused(tmp_path, monkeypatch):
+    s = Setup(tmp_path, monkeypatch)
     git(s.main, "branch", "other", "main")
     refused(s, "does not contain the gated head", branch="other")
     refused(s, "not a branch or commit", branch="no-such-branch")
 
 
-def test_a_tip_that_changed_anything_outside_docs_and_claude_md_is_refused(tmp_path):
-    s = Setup(tmp_path)
+def test_a_tip_that_changed_anything_outside_docs_and_claude_md_is_refused(
+    tmp_path, monkeypatch
+):
+    s = Setup(tmp_path, monkeypatch)
     git(s.main, "checkout", "-q", "slice")
     commit(s.main, {"mtg-utils/src/a.py": "A = 3\n"}, "sneaked")
     git(s.main, "checkout", "-q", "main")
     refused(s, "outside docs and CLAUDE.md: mtg-utils/src/a.py")
 
 
-def test_a_branch_that_is_not_a_fast_forward_is_refused(tmp_path):
-    s = Setup(tmp_path)
+def test_a_branch_that_is_not_a_fast_forward_is_refused(tmp_path, monkeypatch):
+    s = Setup(tmp_path, monkeypatch)
     commit(s.main, {"docs/y.md": "main moved\n"}, "main moved on")
     git(s.main, "push", "-q", "origin", "main")
     refused(s, "not a fast-forward")
 
 
-def test_a_failure_after_the_merge_exits_with_the_step_and_the_state(tmp_path):
-    s = Setup(tmp_path / "first")
+def test_a_commit_made_by_hand_on_main_is_named_and_does_not_ride_in(
+    tmp_path, monkeypatch
+):
+    s = Setup(tmp_path, monkeypatch)
+    by_hand = commit(s.main, {"docs/y.md": "typed here\n"}, "a hand's commit")
+    git(s.main, "checkout", "-q", "slice")
+    git(s.main, "rebase", "-q", "main")
+    s.head = git(s.main, "rev-parse", "HEAD~1")
+    s.tip = git(s.main, "rev-parse", "HEAD")
+    git(s.main, "checkout", "-q", "main")
+    s.gated(s.head)
+    refused(
+        s, f"made by hand that origin's main lacks: {by_hand[:7]}.* a hand's commit"
+    )
+
+
+def test_a_main_that_is_only_behind_comes_up_with_the_merge(tmp_path, monkeypatch):
+    """Nobody may `git pull` there by hand, so the merge itself brings it up."""
+    s = Setup(tmp_path, monkeypatch)
+    git(s.main, "checkout", "-q", "slice")
+    base = git(s.main, "rev-parse", "main")
+    git(s.main, "push", "-q", "origin", f"{s.head}:main")
+    git(s.main, "checkout", "-q", "main")
+    assert git(s.main, "rev-parse", "HEAD") == base
+    assert s.run() == 0
+    assert git(s.main, "rev-parse", "main") == s.tip
+
+
+def test_a_failure_after_the_merge_exits_with_the_step_and_the_state(
+    tmp_path, monkeypatch
+):
+    s = Setup(tmp_path / "first", monkeypatch)
     with pytest.raises(
         KitError, match=r"FAILED at land \(exit 3\): main is merged and pushed"
     ):
         s.run(land=FAILING_LAND)
     assert git(s.origin, "rev-parse", "main") == s.tip
     # a push that fails: merged locally, not pushed, said plainly
-    t = Setup(tmp_path / "second")
+    t = Setup(tmp_path / "second", monkeypatch)
     nobody_moves_main(t)
     with pytest.raises(
         KitError, match=r"FAILED at push .*merged locally but NOT pushed"
@@ -321,8 +399,8 @@ def test_a_failure_after_the_merge_exits_with_the_step_and_the_state(tmp_path):
     assert git(t.origin, "rev-parse", "main") == t.tip
 
 
-def test_the_command_exits_2_with_one_line_on_a_refusal(tmp_path, capsys):
-    s = Setup(tmp_path, gate={"ok": False, "exit": 1})
+def test_the_command_exits_2_with_one_line_on_a_refusal(tmp_path, monkeypatch, capsys):
+    s = Setup(tmp_path, monkeypatch, gate={"ok": False, "exit": 1})
     with pytest.raises(SystemExit) as e:
         slice_kit.main(["merge", s.head, str(s.out), "slice", "--main", str(s.main)])
     assert e.value.code == 2
@@ -331,8 +409,10 @@ def test_the_command_exits_2_with_one_line_on_a_refusal(tmp_path, capsys):
     assert err[0].startswith("REFUSED: ")
 
 
-def test_a_gate_json_for_another_commit_under_the_right_name_is_refused(tmp_path):
-    s = Setup(tmp_path)
+def test_a_gate_json_for_another_commit_under_the_right_name_is_refused(
+    tmp_path, monkeypatch
+):
+    s = Setup(tmp_path, monkeypatch)
     other = git(s.main, "rev-parse", "slice~2")
     (s.out / f"gate-{s.head}.json").write_text(
         json.dumps({"ok": True, "exit": 0, "head": other})
@@ -356,28 +436,30 @@ def test_a_gate_json_for_another_commit_under_the_right_name_is_refused(tmp_path
         {"docs/sub/README": "x\n"},
     ],
 )
-def test_only_claude_md_and_markdown_under_docs_pass(tmp_path, files):
-    s = Setup(tmp_path)
+def test_only_claude_md_and_markdown_under_docs_pass(tmp_path, monkeypatch, files):
+    s = Setup(tmp_path, monkeypatch)
     git(s.main, "checkout", "-q", "slice")
     commit(s.main, files, "sneaked")
     git(s.main, "checkout", "-q", "main")
     refused(s, "outside docs and CLAUDE.md")
 
 
-def test_a_claude_md_directory_and_a_rename_across_docs_are_refused(tmp_path):
-    s = Setup(tmp_path / "dir")
+def test_a_claude_md_directory_and_a_rename_across_docs_are_refused(
+    tmp_path, monkeypatch
+):
+    s = Setup(tmp_path / "dir", monkeypatch)
     git(s.main, "checkout", "-q", "slice")
     git(s.main, "rm", "-q", "CLAUDE.md")
     commit(s.main, {"CLAUDE.md/inner.txt": "x\n"}, "a directory")
     git(s.main, "checkout", "-q", "main")
     refused(s, "outside docs and CLAUDE.md")
-    t = Setup(tmp_path / "ren")
+    t = Setup(tmp_path / "ren", monkeypatch)
     git(t.main, "checkout", "-q", "slice")
     git(t.main, "mv", "mtg-utils/src/a.py", "docs/a.py")
     git(t.main, "commit", "-q", "-m", "moved into docs")
     git(t.main, "checkout", "-q", "main")
     refused(t, "outside docs and CLAUDE.md")
-    u = Setup(tmp_path / "out")
+    u = Setup(tmp_path / "out", monkeypatch)
     git(u.main, "checkout", "-q", "slice")
     git(u.main, "mv", "docs/x.md", "mtg-utils/src/x.py")
     git(u.main, "commit", "-q", "-m", "moved out of docs")
@@ -388,7 +470,7 @@ def test_a_claude_md_directory_and_a_rename_across_docs_are_refused(tmp_path):
 def test_the_tip_is_resolved_once_a_commit_made_mid_run_does_not_ride_in(
     tmp_path, monkeypatch
 ):
-    s = Setup(tmp_path)
+    s = Setup(tmp_path, monkeypatch)
     git(s.main, "checkout", "-q", "-b", "sneak", "slice")
     sneaked = commit(s.main, {"mtg-utils/src/a.py": "A = 99\n"}, "mid-run")
     git(s.main, "checkout", "-q", "main")
@@ -408,8 +490,10 @@ def test_the_tip_is_resolved_once_a_commit_made_mid_run_does_not_ride_in(
     assert git(s.origin, "rev-parse", "main") == s.tip
 
 
-def test_the_command_exits_1_when_a_step_fails_after_the_merge_began(tmp_path, capsys):
-    s = Setup(tmp_path)
+def test_the_command_exits_1_when_a_step_fails_after_the_merge_began(
+    tmp_path, monkeypatch, capsys
+):
+    s = Setup(tmp_path, monkeypatch)
     nobody_moves_main(s)  # the push will fail, after main was fast-forwarded
     argv = ["merge", s.head, str(s.out), "slice", "--main", str(s.main)]
     with pytest.raises(SystemExit) as e:
@@ -421,12 +505,12 @@ def test_the_command_exits_1_when_a_step_fails_after_the_merge_began(tmp_path, c
     assert git(s.main, "rev-parse", "main") == s.tip
 
 
-def test_a_step_failure_is_its_own_error_and_a_refusal_is_not(tmp_path):
-    s = Setup(tmp_path)
+def test_a_step_failure_is_its_own_error_and_a_refusal_is_not(tmp_path, monkeypatch):
+    s = Setup(tmp_path, monkeypatch)
     with pytest.raises(StepFailed):
         s.run(land=FAILING_LAND)
     with pytest.raises(KitError) as e:
-        Setup(tmp_path / "two", gate={"ok": False}).run()
+        Setup(tmp_path / "two", monkeypatch, gate={"ok": False}).run()
     assert not isinstance(e.value, StepFailed)
 
 
@@ -440,7 +524,7 @@ def guard(monkeypatch, name: str, **held) -> None:
 
 
 def test_guards_that_are_off_or_wrong_stop_the_merge(tmp_path, monkeypatch):
-    s = Setup(tmp_path)
+    s = Setup(tmp_path, monkeypatch)
 
     def failing(argv):
         assert argv == ["selftest"]
@@ -461,9 +545,9 @@ def test_guards_that_are_off_or_wrong_stop_the_merge(tmp_path, monkeypatch):
 
 
 def test_a_kit_of_another_checkout_does_not_merge_into_a_main_that_has_its_own(
-    tmp_path,
+    tmp_path, monkeypatch
 ):
-    s = Setup(tmp_path)
+    s = Setup(tmp_path, monkeypatch)
     (s.main / merge.GUARDS).mkdir(parents=True)
     refused(s, "run the one of")
 
@@ -471,8 +555,10 @@ def test_a_kit_of_another_checkout_does_not_merge_into_a_main_that_has_its_own(
 # ── the review ───────────────────────────────────────────────────────────────
 
 
-def test_a_merge_needs_a_review_that_says_merge_and_was_handed_back(tmp_path):
-    s = Setup(tmp_path)
+def test_a_merge_needs_a_review_that_says_merge_and_was_handed_back(
+    tmp_path, monkeypatch
+):
+    s = Setup(tmp_path, monkeypatch)
     refused(s, "no --review", reviews=[])
     refused(s, "no such file", reviews=[s.out / "none.json"])
     mend = s.reviewed(s.head, "MEND FIRST", name="mend")
@@ -487,8 +573,8 @@ def test_a_merge_needs_a_review_that_says_merge_and_was_handed_back(tmp_path):
     refused(s, "the guards saw MEND FIRST by a slice-reviewer", reviews=[mend])
 
 
-def test_a_head_handed_back_as_not_done_is_no_merge(tmp_path):
-    s = Setup(tmp_path)
+def test_a_head_handed_back_as_not_done_is_no_merge(tmp_path, monkeypatch):
+    s = Setup(tmp_path, monkeypatch)
     with State() as state:
         state.record_check("hand-back", s.head, "", 1, clean=True)
     refused(s, "was handed back as NOT DONE")
@@ -497,8 +583,8 @@ def test_a_head_handed_back_as_not_done_is_no_merge(tmp_path):
     assert s.run() == 0
 
 
-def test_the_newest_hand_back_of_a_verdict_counts(tmp_path):
-    s = Setup(tmp_path)
+def test_the_newest_hand_back_of_a_verdict_counts(tmp_path, monkeypatch):
+    s = Setup(tmp_path, monkeypatch)
     s.reviewed(s.head, "SEND BACK")
     s.review.write_text(s.review.read_text().replace("SEND BACK", "MERGE"))
     refused(s, "the guards saw SEND BACK")
@@ -506,26 +592,48 @@ def test_the_newest_hand_back_of_a_verdict_counts(tmp_path):
     assert s.run() == 0
 
 
-def test_a_review_of_an_earlier_commit_holds_while_only_text_changed(tmp_path):
-    s = Setup(tmp_path)
+def test_a_review_of_an_earlier_commit_holds_while_only_text_changed(
+    tmp_path, monkeypatch
+):
+    s = Setup(tmp_path, monkeypatch)
     earlier = s.head
     text = {
-        "docs/plans/x.py": "1\n",
+        "docs/plans/x.md": "1\n",
         "AGENTS.md": "a\n",
         "tests/fixtures/card_snapshot.json": "{}\n",
     }
     s.gated(s.on_the_slice(text, "the merge text and the snapshot"))
     s.reviewed(earlier)
     assert s.run() == 0
-    t = Setup(tmp_path / "code")
-    earlier = t.head
-    t.gated(t.on_the_slice({"tests/test_a.py": "1\n"}, "a mend nobody reviewed"))
-    review = t.reviewed(earlier)
-    refused(t, "more than text changed: tests/test_a.py", reviews=[review])
+    # (a program under `docs/` is no text: the gate runs some of them)
+    for k, path in enumerate(("tests/test_a.py", "docs/plans/precon-audit/x.py")):
+        t = Setup(tmp_path / f"code-{k}", monkeypatch)
+        earlier = t.head
+        t.gated(t.on_the_slice({path: "1\n"}, "a mend nobody reviewed"))
+        review = t.reviewed(earlier)
+        refused(t, f"more than text changed: {path}", reviews=[review])
 
 
-def test_a_review_of_a_commit_outside_the_slice_is_refused(tmp_path):
-    s = Setup(tmp_path)
+def test_another_reviewers_last_word_holds_the_merge_up(tmp_path, monkeypatch):
+    """The one whose file is not given: in the state, or only in the outputs folder."""
+    s = Setup(tmp_path, monkeypatch)
+    with State() as state:
+        state.started("b2", "a session", "slice-reviewer", "")
+        state.adopt("b2", "review-two", "", "", 0.0)
+        path = s.out / "two.json"
+        state.record_verdict(s.head, "SEND BACK", path, "b2", "slice-reviewer")
+    refused(s, f"review-two said SEND BACK on {s.head[:9]}")
+    with State() as state:  # the same reviewer again: its last word counts
+        state.record_verdict(s.head, "STANDS", path, "b2", "slice-reviewer")
+    (s.out / "three").mkdir()
+    unseen = s.reviewed(s.head, "MEND FIRST", name="three/verdict", kind="")
+    refused(s, f"three/verdict.json says MEND FIRST on {s.head[:9]}")
+    unseen.write_text(unseen.read_text().replace(s.head, "0" * 40))  # another head's
+    assert s.run() == 0
+
+
+def test_a_review_of_a_commit_outside_the_slice_is_refused(tmp_path, monkeypatch):
+    s = Setup(tmp_path, monkeypatch)
     git(s.main, "checkout", "-q", "-b", "other", "main")
     other = commit(s.main, {"docs/z.md": "z\n"}, "elsewhere")
     git(s.main, "checkout", "-q", "main")
@@ -539,9 +647,11 @@ NEW = f"{files.PARSER}fictional_reader.py"
 NOTE = f"{methods.FOLDER}fictional.md"
 
 
-def with_files(tmp: Path, held: dict[str, str], base: dict[str, str] | None = None):
+def with_files(
+    tmp: Path, monkeypatch, held: dict[str, str], base: dict[str, str] | None = None
+):
     """A slice whose gated head holds `held`, on a main that is a checkout of ours."""
-    s = Setup(tmp)
+    s = Setup(tmp, monkeypatch)
     commit(s.main, {f"{files.PARSER}__init__.py": "", **(base or {})}, "ours")
     git(s.main, "push", "-q", "origin", "main")
     git(s.main, "checkout", "-q", "-B", "slice", "main")
@@ -551,14 +661,20 @@ def with_files(tmp: Path, held: dict[str, str], base: dict[str, str] | None = No
     return s
 
 
-def test_a_file_that_may_not_stand_is_refused_by_the_kit_that_merges(tmp_path):
-    s = with_files(tmp_path, {NEW: "", f"{files.TABLES}fictional.json": "{}"})
+def test_a_file_that_may_not_stand_is_refused_by_the_kit_that_merges(
+    tmp_path, monkeypatch
+):
+    s = with_files(
+        tmp_path, monkeypatch, {NEW: "", f"{files.TABLES}fictional.json": "{}"}
+    )
     refused(s, r"the file checks: .*fictional_reader.py:1: \[note\] .*and 1 more")
 
 
-def test_a_note_is_allowed_by_a_checkers_ruling_on_its_text_alone(tmp_path):
+def test_a_note_is_allowed_by_a_checkers_ruling_on_its_text_alone(
+    tmp_path, monkeypatch
+):
     typed = files._example_note(NEW, "parser", "allowed")
-    s = with_files(tmp_path, {NEW: "", NOTE: typed})
+    s = with_files(tmp_path, monkeypatch, {NEW: "", NOTE: typed})
     refused(s, "no method-checker ruled so on its text")
     digest = methods.read(files_of(s, NOTE)).digest
     with State() as state:
@@ -583,16 +699,19 @@ def files_of(s: Setup, path: str) -> Path:
 
 
 @pytest.mark.parametrize("word", ["pending", "refused", "ask the owner"])
-def test_no_note_reaches_main_without_its_ruling(tmp_path, word):
+def test_no_note_reaches_main_without_its_ruling(tmp_path, monkeypatch, word):
     """Even one whose file is not there yet."""
-    s = with_files(tmp_path, {NOTE: files._example_note(NEW, "parser", word)})
+    s = with_files(
+        tmp_path, monkeypatch, {NOTE: files._example_note(NEW, "parser", word)}
+    )
     refused(s, f'says "{word}", not "allowed"')
 
 
-def test_a_measured_note_and_one_main_has_already_need_no_ruling(tmp_path):
+def test_a_measured_note_and_one_main_has_already_need_no_ruling(tmp_path, monkeypatch):
     table = f"{files.TABLES}fictional.json"
     s = with_files(
         tmp_path,
+        monkeypatch,
         {
             table: '{"share": 0.5}\n',
             f"{methods.FOLDER}counted.md": files._example_note(
@@ -606,29 +725,177 @@ def test_a_measured_note_and_one_main_has_already_need_no_ruling(tmp_path):
     assert "counted.md: measured by tools/count_a_thing.py: fictional.json" in said
 
 
-def test_the_list_of_old_files_may_only_shrink(tmp_path):
+def test_the_list_of_old_files_may_only_shrink(tmp_path, monkeypatch):
     listed = {merge.FROZEN: "a.py\nb.py\n"}
-    s = with_files(tmp_path / "grown", {merge.FROZEN: "a.py\nc.py\n"}, base=listed)
+    s = with_files(
+        tmp_path / "grown", monkeypatch, {merge.FROZEN: "a.py\nc.py\n"}, base=listed
+    )
     # (this main has guards of its own, so its own kit must be the one that merges)
     refused(s, "run the one of")
     with pytest.raises(KitError, match=r"may only shrink; the tip adds c\.py"):
         merge._files_may_stand(s.main, s.tip, State(), s.said.append)
-    t = with_files(tmp_path / "shrunk", {merge.FROZEN: "b.py\n"}, base=listed)
+    t = with_files(
+        tmp_path / "shrunk", monkeypatch, {merge.FROZEN: "b.py\n"}, base=listed
+    )
     merge._files_may_stand(t.main, t.tip, State(), t.said.append)
+
+
+def test_the_tables_of_cards_said_otherwise_may_only_shrink(tmp_path, monkeypatch):
+    table = f"{files.TABLES}misread_abilities.json"
+
+    def rows(n: int) -> dict[str, str]:
+        return {table: json.dumps({"rows": [{"card": "Fictional"}] * n})}
+
+    s = with_files(tmp_path / "grown", monkeypatch, rows(4), base=rows(3))
+    refused(s, r"misread_abilities.json may only shrink: 4 rows, main holds 3")
+    t = with_files(tmp_path / "shrunk", monkeypatch, rows(2), base=rows(3))
+    assert t.run() == 0
+
+
+def test_what_a_slice_changes_of_the_guards_is_printed(tmp_path, monkeypatch):
+    held = {".claude/agents/slice-builder.md": "x\n", ".github/workflows/ci.yml": "y\n"}
+    s = with_files(tmp_path, monkeypatch, {**held, "tests/test_a.py": "1\n"})
+    assert s.run() == 0
+    looked = [line for line in s.said if line.startswith("LOOK, it holds everybody: ")]
+    assert [line.rpartition(" ")[2] for line in looked] == sorted(held)
+
+
+# ── a merge that changes no program ──────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "path", [".github/workflows/ci.yml", "tests/test_a.py", ".claude/skills/a/SKILL.md"]
+)
+def test_a_merge_that_changes_no_program_needs_no_gate(tmp_path, monkeypatch, path):
+    s = with_files(tmp_path, monkeypatch, {path: "x\n"})
+    (s.out / f"gate-{s.head}.json").unlink()
+    refused(s, "no --review", reviews=[])  # all else is asked as ever
+    s.github(UNKNOWN, [told("test", "failure"), GREEN[1]])
+    refused(s, "`test` is red")
+    s.github(UNKNOWN, GREEN)
+    assert s.run(land=FAILING_LAND) == 0
+    assert git(s.origin, "rev-parse", "main") == s.tip
+    assert len([line for line in s.said if "no program changed" in line]) == 3
+
+
+@pytest.mark.parametrize(
+    "path", ["mtg-utils/src/b.py", "cube-wizard/pyproject.toml", "deck-forge/uv.lock"]
+)
+def test_a_merge_that_changes_a_program_needs_its_gate(tmp_path, monkeypatch, path):
+    s = with_files(tmp_path, monkeypatch, {path: "x = 1\n"})
+    (s.out / f"gate-{s.head}.json").unlink()
+    refused(s, f"no .*gate-{s.head}.json")
+
+
+def test_a_gate_that_ran_is_asked_whatever_the_slice_changed(tmp_path, monkeypatch):
+    """So a merge cut short, run again, lands its dump; and a red gate holds."""
+    s = with_files(tmp_path, monkeypatch, {"tests/test_a.py": "1\n"})
+    path = s.out / f"gate-{s.head}.json"
+    passed = path.read_text()
+    path.write_text(passed.replace("true", "false"))
+    refused(s, "did not pass")
+    path.write_text(passed)
+    assert s.run() == 0
+    assert (s.out / "land.txt").exists()
+
+
+def test_a_program_merged_here_by_hand_and_not_on_origin_needs_its_gate(
+    tmp_path, monkeypatch
+):
+    s = Setup(tmp_path, monkeypatch)
+    (s.out / f"gate-{s.head}.json").unlink()
+    git(s.main, "merge", "-q", "--ff-only", "slice")
+    refused(s, f"no .*gate-{s.head}.json")
+
+
+# ── what the merge clears away ───────────────────────────────────────────────
+
+
+def after(s: Setup, *told: object) -> None:
+    folder = Path(s.env["MTG_SKILLS_GUARDS_DIR"])
+    folder.mkdir(exist_ok=True)
+    (folder / "config.json").write_text(json.dumps({"after_merge": list(told)}))
+
+
+def clears(s: Setup, name: str, ends: int = 0) -> list[str]:
+    """A command that writes down where main stood when it ran."""
+    asks = (
+        f"git -C {s.origin} rev-parse main > {s.out}/{name}; echo a; echo {name} done"
+    )
+    return ["sh", "-c", f"{asks}; exit {ends}"]
+
+
+def test_the_merge_cleans_up_once_main_has_moved(tmp_path, monkeypatch):
+    s = Setup(tmp_path, monkeypatch)
+    after(s, clears(s, "one"), clears(s, "two"))
+    refused(s, "no --review", reviews=[])
+    assert not (s.out / "one").exists()
+    assert s.run() == 0
+    assert (s.out / "one").read_text().strip() == s.tip
+    assert (s.out / "two").exists()
+    assert [line.rpartition(": ")[2] for line in s.said[-2:]] == [
+        "one done",
+        "two done",
+    ]
+
+
+def test_a_clean_up_that_fails_is_named_and_the_others_run(tmp_path, monkeypatch):
+    s = Setup(tmp_path, monkeypatch)
+    monkeypatch.setattr(merge, "AFTER_SECONDS", 0.5)
+    after(
+        s, clears(s, "one", 3), ["/no/such/program"], ["sleep", "30"], clears(s, "two")
+    )
+    with pytest.raises(StepFailed) as e:
+        s.run()
+    said = str(e.value)
+    assert said.startswith("FAILED at after_merge: main is merged, pushed and landed; ")
+    assert "(exit 3); /no/such/program ([Errno 2]" in said
+    assert "sleep 30 (not done after" in said
+    assert (s.out / "two").exists()
+    assert git(s.origin, "rev-parse", "main") == s.tip
+
+
+@pytest.mark.parametrize("wrong", ["rm x", [["rm", 1]], [[]], ["rm"]])
+def test_a_list_nobody_can_run_stops_the_merge_before_it_begins(
+    tmp_path, monkeypatch, wrong
+):
+    s = Setup(tmp_path, monkeypatch)
+    after(s)
+    path = Path(s.env["MTG_SKILLS_GUARDS_DIR"]) / "config.json"
+    path.write_text(json.dumps({"after_merge": wrong}))
+    refused(s, "config.json: `after_merge` is a list of commands, each a list of words")
+    path.write_text("{")
+    refused(s, "config.json is no JSON")
 
 
 # ── GitHub's checks ──────────────────────────────────────────────────────────
 
 
 def test_the_required_checks_are_the_jobs_of_the_workflow():
-    """A job added to ci.yml is waited for; one renamed would be waited for in vain."""
+    """Each required name is a job, or it would be waited for in vain; and `test` stands
+    for every other job: it needs them all, asks that each succeeded, and runs even when
+    one failed (GitHub counts a skipped required check as passed)."""
     text = (REPO / ".github" / "workflows" / "ci.yml").read_text()
-    jobs = re.findall(r"^  ([\w-]+):$", text.partition("\njobs:\n")[2], re.MULTILINE)
-    assert tuple(jobs) == candidate.REQUIRED
+    parts = re.split(r"(?m)^  ([\w-]+):$", text.partition("\njobs:\n")[2])
+    jobs = dict(zip(parts[1::2], parts[2::2], strict=True))
+    assert set(candidate.REQUIRED) <= set(jobs)
+    others = set(jobs) - set(candidate.REQUIRED)
+    assert others
+    needs = re.search(r"(?m)^    needs: \[(.*)\]$", jobs["test"])
+    assert needs is not None
+    assert set(needs.group(1).split(", ")) == others
+    assert re.search(r"(?m)^    if: always\(\)$", jobs["test"])
+    asked = re.search(r'(?m)^      - run: test "(.*)" = "(.*)"$', jobs["test"])
+    assert asked is not None
+    results = re.findall(r"\$\{\{ needs\.([\w-]+)\.result \}\}", asked.group(1))
+    assert set(results) == others
+    assert asked.group(2).split() == ["success"] * len(results)
 
 
-def test_github_is_asked_for_the_very_commit_that_stands_as_the_candidate(tmp_path):
-    s = Setup(tmp_path)
+def test_github_is_asked_for_the_very_commit_that_stands_as_the_candidate(
+    tmp_path, monkeypatch
+):
+    s = Setup(tmp_path, monkeypatch)
     s.github(UNKNOWN, [], [told("test", None)], GREEN)
     before = git(s.main, "rev-parse", "main")
     assert s.run() == 0
@@ -645,31 +912,35 @@ def test_github_is_asked_for_the_very_commit_that_stands_as_the_candidate(tmp_pa
 
 
 @pytest.mark.parametrize("ended", ["failure", "cancelled", "timed_out", "skipped"])
-def test_a_red_job_is_named_with_its_address_and_main_stays(tmp_path, ended):
-    s = Setup(tmp_path)
+def test_a_red_job_is_named_with_its_address_and_main_stays(
+    tmp_path, monkeypatch, ended
+):
+    s = Setup(tmp_path, monkeypatch)
     s.github(UNKNOWN, [told("test", ended), told("deck-forge-dist", None)])
     refused(s, rf"`test` is red on GitHub \({ended}\): https://example.invalid/test/1")
     assert s.asked()
 
 
-def test_a_job_that_is_not_required_counts_too(tmp_path):
-    s = Setup(tmp_path)
+def test_a_job_that_is_not_required_counts_too(tmp_path, monkeypatch):
+    s = Setup(tmp_path, monkeypatch)
     s.github(UNKNOWN, [*GREEN, told("another", "failure")])
     refused(s, "`another` is red")
     s.github(UNKNOWN, [*GREEN, told("another", "skipped")])
     assert s.run() == 0
 
 
-def test_checks_that_never_finish_run_out_of_time(tmp_path):
-    s = Setup(tmp_path)
+def test_checks_that_never_finish_run_out_of_time(tmp_path, monkeypatch):
+    s = Setup(tmp_path, monkeypatch)
     s.github(UNKNOWN, [told("test"), told("deck-forge-dist", None)])
     refused(s, r"not green after .* \(waiting for deck-forge-dist\)", limit=0.2)
     s.github(UNKNOWN, [told("test")])  # a job GitHub never started
     refused(s, r"\(waiting for deck-forge-dist\)", limit=0.2)
 
 
-def test_of_two_runs_of_one_job_neither_may_be_red_or_still_running(tmp_path):
-    s = Setup(tmp_path)
+def test_of_two_runs_of_one_job_neither_may_be_red_or_still_running(
+    tmp_path, monkeypatch
+):
+    s = Setup(tmp_path, monkeypatch)
     s.github(UNKNOWN, [*GREEN, told("test", "failure", 2)])
     refused(s, "`test` is red")
     s.github(UNKNOWN, [told("test", "failure"), told("test", n=2), GREEN[1]])
@@ -680,9 +951,11 @@ def test_of_two_runs_of_one_job_neither_may_be_red_or_still_running(tmp_path):
     assert s.run() == 0
 
 
-def test_a_red_run_of_an_earlier_push_is_waited_past_never_counted_green(tmp_path):
+def test_a_red_run_of_an_earlier_push_is_waited_past_never_counted_green(
+    tmp_path, monkeypatch
+):
     """The same commit pushed again after a flaky test: GitHub starts its jobs anew."""
-    s = Setup(tmp_path)
+    s = Setup(tmp_path, monkeypatch)
     old = [told("test", "failure", 1), told("deck-forge-dist", n=2)]
     s.github(old, old)
     refused(s, r"\(waiting for test\)", limit=0.2)
@@ -692,8 +965,10 @@ def test_a_red_run_of_an_earlier_push_is_waited_past_never_counted_green(tmp_pat
     assert s.run() == 0
 
 
-def test_a_gh_that_cannot_answer_stops_it_before_anything_is_pushed(tmp_path):
-    s = Setup(tmp_path)
+def test_a_gh_that_cannot_answer_stops_it_before_anything_is_pushed(
+    tmp_path, monkeypatch
+):
+    s = Setup(tmp_path, monkeypatch)
     s.github("Bad credentials (HTTP 401)")
     refused(s, "cannot read the checks: gh: Bad credentials")
     assert len(s.asked()) == 1
@@ -704,8 +979,8 @@ def test_a_gh_that_cannot_answer_stops_it_before_anything_is_pushed(tmp_path):
     assert s.run() == 0
 
 
-def test_an_origin_that_does_not_answer_or_moved_on_is_refused(tmp_path):
-    s = Setup(tmp_path)
+def test_an_origin_that_does_not_answer_or_moved_on_is_refused(tmp_path, monkeypatch):
+    s = Setup(tmp_path, monkeypatch)
     git(s.main, "checkout", "-q", "-b", "theirs", "main")
     ahead = commit(s.main, {"docs/theirs.md": "t\n"}, "someone else's")
     git(s.main, "push", "-q", "origin", "theirs:main")
@@ -719,7 +994,7 @@ def test_an_origin_that_does_not_answer_or_moved_on_is_refused(tmp_path):
 def test_a_main_that_moved_while_github_was_asked_is_not_merged_over(
     tmp_path, monkeypatch
 ):
-    s = Setup(tmp_path)
+    s = Setup(tmp_path, monkeypatch)
     real = candidate.wait
 
     def wait(*args, **kw):
@@ -730,18 +1005,19 @@ def test_a_main_that_moved_while_github_was_asked_is_not_merged_over(
     refused(s, "main's checkout is not clean")
 
 
-def test_a_candidate_a_killed_run_left_is_replaced(tmp_path):
-    s = Setup(tmp_path)
+def test_a_candidate_a_killed_run_left_is_replaced(tmp_path, monkeypatch):
+    s = Setup(tmp_path, monkeypatch)
     git(s.main, "checkout", "-q", "-b", "another-try", "main")
     commit(s.main, {"docs/x.md": "another try\n"}, "no commit before this tip")
     git(s.main, "checkout", "-q", "main")
-    git(s.main, "push", "-q", "origin", "another-try:refs/heads/candidate/out")
+    for left in ("out", "of-another-slice"):  # each a killed run's
+        git(s.main, "push", "-q", "origin", f"another-try:refs/heads/candidate/{left}")
     assert s.run() == 0
     assert "candidate" not in git(s.origin, "for-each-ref")
 
 
-def test_one_merge_at_a_time(tmp_path):
-    s = Setup(tmp_path)
+def test_one_merge_at_a_time(tmp_path, monkeypatch):
+    s = Setup(tmp_path, monkeypatch)
     with (s.main / ".git" / "slice-kit-merge.lock").open("w") as held:
         fcntl.flock(held, fcntl.LOCK_EX)
         refused(s, "another `slice-kit merge` is running")

@@ -2,7 +2,8 @@
 
 An agent that committed hands back a clean tree whose files pass, whose very commit went
 through ``slice-kit pre-review``, and whose new card names and rule numbers it looked up
-itself. A reviewer hands back its verdict as a file. ``NOT DONE:`` at the start of the
+itself. A reviewer hands back its verdict as a file. One nobody can place says whose work
+it is first (``_unknown``). ``NOT DONE:`` at the start of the
 message lets an agent stop at its limit; its commit then counts as not done.
 """
 
@@ -17,7 +18,7 @@ from pathlib import Path
 
 from . import lookups
 from .config import Refuse
-from .launch import tree_of
+from .launch import header, tree_of
 from .state import Agent, State
 
 GUARD = "hand-back"
@@ -263,6 +264,21 @@ def _verdict(agent: Agent) -> str | None:
     return None
 
 
+def _unknown(agent: Agent, name: str, message: str, state: State) -> str | None:
+    """An agent whose launch no hook saw and whose transcript shows no prompt: nobody can
+    say which tree or verdict is its own, so it says so itself, and that is checked."""
+    slice_, tree, verdict = header(message)
+    if slice_ and tree:
+        state.adopt(name, slice_, tree_of(tree), verdict, agent.started)
+        return None
+    return (
+        "the guards do not know whose work this is: they saw no launch of"
+        f" `{name}`, and its transcript shows no prompt. Begin the message with the"
+        " first line of your launch, `SLICE: <name> TREE: <its checkout, or none>`"
+        " (a reviewer's adds `VERDICT: <path>`), and hand back again"
+    )
+
+
 def guard(event: dict, state: State, settings: dict) -> Refuse | None:
     message = str(event["tool_input"].get("message") or "")
     if not_done(message):
@@ -270,6 +286,11 @@ def guard(event: dict, state: State, settings: dict) -> Refuse | None:
     name = str(event.get("agent_id") or "")
     kind = str(event.get("agent_type") or "")
     agent = state.agent(name)
+    if not agent.name and settings["kinds"].get(kind, {}).get("order"):
+        why = _unknown(agent, name, message, state)
+        if why:
+            return Refuse(why)
+        agent = state.agent(name)
     wrong: list[str] = []
     if kind == "slice-reviewer":
         why = _verdict(agent)
