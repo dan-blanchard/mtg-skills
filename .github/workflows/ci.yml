@@ -44,9 +44,10 @@ jobs:
       # Python backend API now, and new ty releases add checks worth catching.
       - run: cd mtg-utils && uvx ty check src/
 
-  # Every suite under tests/, spread over four machines by tests/ci_parts.py, which finds
-  # the files itself. Each machine's number and their count come from the matrix, so a
-  # change to the list below can't leave a part out.
+  # Every suite under tests/, spread by tests/ci_parts.py over a machine for each part
+  # below. It finds the files itself, and a machine's number and their count come from the
+  # matrix, so a longer or shorter list can't leave a part out. (A second key, say a Python
+  # version, would: each file would run under only one of its values.)
   tests:
     name: tests ${{ matrix.part }} of ${{ strategy.job-total }}
     strategy:

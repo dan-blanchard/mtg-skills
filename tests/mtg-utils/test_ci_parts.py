@@ -27,8 +27,25 @@ def test_a_test_file_no_environment_would_run_stops_the_build(tmp_path):
         ci_parts.find(tmp_path)
 
 
+def test_a_subfolder_and_both_of_pytests_names_are_found(tmp_path):
+    (tmp_path / "skill").mkdir()
+    (tmp_path / "skill" / "pyproject.toml").touch()
+    deep = tmp_path / "tests" / "skill" / "deep"
+    deep.mkdir(parents=True)
+    files = [deep / "it_test.py", deep / "test_it.py"]
+    for f in (*files, deep / "helper.py"):
+        f.touch()
+    assert ci_parts.find(tmp_path) == {"skill": files}
+
+
+def test_a_part_with_nothing_to_run_is_no_success(monkeypatch, tmp_path):
+    monkeypatch.setattr(ci_parts, "ROOT", tmp_path)
+    with pytest.raises(SystemExit, match="no test files"):
+        ci_parts.main(0, 4)
+
+
 @pytest.mark.parametrize("failing", ["cube-wizard", "twohg-guide", None])
-def test_one_failing_suite_fails_its_part_and_the_others_still_run(
+def test_the_parts_run_every_file_once_and_only_the_failing_one_fails(
     monkeypatch, failing
 ):
     ran = []
@@ -41,5 +58,6 @@ def test_one_failing_suite_fails_its_part_and_the_others_still_run(
 
     monkeypatch.setattr(ci_parts.subprocess, "run", run)
     suites = ci_parts.find(ci_parts.ROOT)
-    assert ci_parts.main(0, 1) == (1 if failing else 0)
+    ended = [ci_parts.main(number, 4) for number in range(4)]
+    assert sorted(ended) == [0, 0, 0, 1 if failing else 0]
     assert sorted(ran) == sorted(f for files in suites.values() for f in files)

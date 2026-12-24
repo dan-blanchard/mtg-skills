@@ -16,7 +16,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 #: seconds on GitHub's machine (2026-12-23) for the files that take five and more;
-#: every other file counts as ``REST``
+#: every other file counts as ``REST``, a binary fraction: with 0.35 the sums are rounded,
+#: and two versions of Python can then split the files differently
 SLOW = {
     "mtg-utils/test_signals_index.py": 219,
     "mtg-utils/test_crosswalk.py": 112,
@@ -26,7 +27,6 @@ SLOW = {
     "mtg-utils/test_proof_kit.py": 30,
     "mtg-utils/test_links_own_turns_2.py": 18,
     "mtg-utils/test_every_row_is_read.py": 15,
-    "mtg-utils/test_ability_quality.py": 15,
     "mtg-utils/test_tuner_fixing_search.py": 14,
     "deck-forge/test_ranking.py": 13,
     "mtg-utils/test_links_terms.py": 9,
@@ -38,7 +38,7 @@ SLOW = {
     "mtg-utils/test_links_save_impact.py": 6,
     "mtg-utils/test_links_choices.py": 5,
 }
-REST = 0.35
+REST = 0.375
 
 
 def seconds(files: list[Path]) -> float:
@@ -76,8 +76,10 @@ def split(suites: dict[str, list[Path]], parts: int) -> list[dict[str, list[Path
 
 
 def main(number: int, parts: int) -> int:
-    failed = []
-    for suite, files in split(find(ROOT), parts)[number].items():
+    part, failed = split(find(ROOT), parts)[number], []
+    if not part:
+        raise SystemExit(f"no test files for part {number} of {parts} under {ROOT}")
+    for suite, files in part.items():
         print(f"== {suite}: {len(files)} test files", flush=True)
         paths = [str(Path("..") / f.relative_to(ROOT)) for f in sorted(files)]
         cmd = ["uv", "run", "pytest", "-v", *paths]
