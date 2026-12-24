@@ -267,7 +267,14 @@ def _scaling_qty(c: ConceptNode, field: str = "count") -> tuple[str | None, bool
         getattr(qty, "source", None), "filter", None
     )
     named = filt is not None and "Named" in filter_predicates(filt)
-    board = t in _BOARD_QTY and not named and filter_controller(filt) == "You"
+    whose = filter_controller(filt)
+    # "Target player draws X cards ..., where X is the number of creatures they
+    # control" (Pact of the Serpent): the player who draws is the one counted, and
+    # you aim it at yourself.
+    yours = whose == "You" or (
+        whose == "TargetPlayer" and recipient_tag(c.node) == "Player"
+    )
+    board = t in _BOARD_QTY and not named and yours
     return t, named, board
 
 
@@ -572,7 +579,11 @@ def _sources(card: dict) -> list[_Source]:
                     "Hand",
                     "Library",
                 ):
-                    lost += _SCALING  # Mindmoil: your hand goes back first
+                    # Mindmoil: your hand goes back first; not the others' in a step
+                    # of their own (Archival Whorl's "each other player also")
+                    others = ("opponents", "per_opponent")
+                    if effect_player_reach(unit.node, c.node) not in others:
+                        lost += _SCALING
                 elif c.concept == "connive":  # draw, then discard (CR 701.50a)
                     got, lost = got + _count(c), lost + _count(c)
             paid = controller_paid_cost_leaves(unit)

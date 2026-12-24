@@ -165,9 +165,40 @@ def _broad(filt: object) -> bool:
     return False
 
 
+def _on_any_of_yours(prop: object) -> bool:
+    """Whether a filter's property is an attachment to any permanent of yours
+    ("Auras attached to permanents you control have umbra armor" — Umbra Mystic):
+    each of your permanents that carries one, not one object."""
+    host = getattr(prop, "to", None)
+    return (
+        tag_of(prop) == "AttachedTo"
+        and tag_of(host) == "Host"
+        and filter_controller(getattr(host, "filter", None)) == "You"
+    )
+
+
+def _chosen_scope(unit: AbilityUnit) -> str | None:
+    """Who "those permanents" are where the unit chose any number of yours first
+    (a ``ChooseObjectsIntoTrackedSet``): a set an earlier step made is a
+    conditioned one (Ripples of Potential's permanents that got a counter)."""
+    for n in iter_typed_nodes(unit.node):
+        if (
+            tag_of(n) != "ChooseObjectsIntoTrackedSet"
+            or getattr(n, "cardinality", None) != "AnyNumber"
+        ):
+            continue
+        chosen = getattr(n, "filter", None)
+        if tag_of(chosen) == "TrackedSetFiltered":
+            inner = getattr(chosen, "filter", None)
+            return "team_narrow" if filter_controller(inner) == "You" else None
+        return _filter_scope(chosen, targeted=False, multi=True)
+    return None
+
+
 def _filter_scope(filt: object, *, targeted: bool, multi: bool) -> str:
     """Who one protective recipient filter covers: ``team`` (every matching
-    permanent of yours), ``one`` (a chosen object), ``attached``, or ``player``."""
+    permanent of yours), ``team_narrow`` (those that carry an attachment), ``one``
+    (a chosen object), ``attached``, or ``player``."""
     tag = tag_of(filt)
     if tag in ("Controller", "Player"):
         return "player"
@@ -184,6 +215,8 @@ def _filter_scope(filt: object, *, targeted: bool, multi: bool) -> str:
         for n in iter_typed_nodes(filt)
         for p in _list(getattr(n, "properties", None))
     }
+    if any(_on_any_of_yours(n) for n in iter_typed_nodes(filt)):
+        return "team_narrow"
     if props & _ATTACH_PROPS:
         return "attached"
     parts = [filt] if tag == "Typed" else _list(getattr(filt, "filters", None))
@@ -329,9 +362,11 @@ def _read_unit(tree: ConceptTree, u: AbilityUnit) -> _Unit | None:
         fog = fog or _is_fog(n)
         if tag_of(n) in ("PhaseOut", "Regenerate", "PreventDamage"):
             target = getattr(n, "target", None)
-            if tag_of(target):
+            chosen = _chosen_scope(u) if tag_of(target) == "TrackedSet" else None
+            if chosen or tag_of(target):
                 scopes.add(
-                    _filter_scope(
+                    chosen
+                    or _filter_scope(
                         target, targeted=tag_of(target) == "ParentTarget", multi=multi
                     )
                 )

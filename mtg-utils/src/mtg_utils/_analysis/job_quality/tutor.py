@@ -104,6 +104,7 @@ from mtg_utils._card_ir.crosswalk import (
     activation_zone,
     at_instant_speed,
     filter_core_types,
+    filter_predicates,
     filter_subtypes,
     iter_cost_leaves,
     iter_search_landings,
@@ -190,12 +191,27 @@ def _breadth(filt: object) -> int | None:
     return 1 if exact_mv or set(filter_core_types(filt)) - {"Card"} else 2
 
 
+def _lands_by_name(step: object) -> bool:
+    """Whether a step puts the found card onto the battlefield only if it has one
+    name, and another way otherwise (its ``else_ability``)."""
+    condition = getattr(step, "condition", None)
+    return (
+        tag_of(condition) == "TargetMatchesFilter"
+        and "Named" in filter_predicates(getattr(condition, "filter", None))
+        and tag_of(getattr(getattr(step, "else_ability", None), "effect", None))
+        == "ChangeZone"
+    )
+
+
 def _dest(unit: AbilityUnit) -> str:
     """The best place the unit puts a found card: a ``ChangeZone`` off the
     search (``iter_search_landings``), a ``PutAtLibraryPosition`` (the top), or a
     free cast (``CastFromZone``, read as the battlefield). The hand when it
-    names none."""
+    names none, and where only one named card goes to the battlefield and every
+    other to the hand (Nazahn, Revered Bladesmith's Hammer)."""
     found = {_ZONE_DEST.get(d) for d, _tapped in iter_search_landings(unit)}
+    if any(_lands_by_name(n) for n in iter_typed_nodes(unit.node)):
+        found.discard("battlefield")
     for n in iter_typed_nodes(unit.node):
         if tag_of(n) == "CastFromZone":
             found.add("battlefield")
