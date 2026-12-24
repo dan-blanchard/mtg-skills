@@ -85,12 +85,8 @@ def _ported_case() -> tuple[dict, object, str]:
     return bulk, tree, ported[0]
 
 
-@pytest.fixture(autouse=True)
-def _clean_caches():
-    """Every test starts with the memoized indexes / trees memo cleared."""
-    il.clear_caches()
-    yield
-    il.clear_caches()
+# every test starts with the memoized indexes and trees empty
+pytestmark = pytest.mark.usefixtures("no_trees")
 
 
 # ── the compat-Card resolver: ir_for ────────────────────────────────────────────────────────────

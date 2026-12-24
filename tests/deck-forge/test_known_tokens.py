@@ -78,11 +78,8 @@ _TREASURE_ENTRY = {
 }
 
 
-@pytest.fixture(autouse=True)
-def _clean_caches():
-    il.clear_caches()
-    yield
-    il.clear_caches()
+# every test starts with the memoized indexes and trees empty
+pytestmark = pytest.mark.usefixtures("no_trees")
 
 
 def _index(*entries: tuple[str, dict]) -> dict:

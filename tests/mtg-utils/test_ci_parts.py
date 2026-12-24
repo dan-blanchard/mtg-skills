@@ -61,3 +61,19 @@ def test_the_parts_run_every_file_once_and_only_the_failing_one_fails(
     ended = [ci_parts.main(number, 4) for number in range(4)]
     assert sorted(ended) == [0, 0, 0, 1 if failing else 0]
     assert sorted(ran) == sorted(f for files in suites.values() for f in files)
+
+
+def test_a_file_that_empties_the_trees_memos_puts_them_back():
+    """The testkit seeds a card's trees when a test file is imported, and which files
+    share a process changes with the parts: a file that empties those memos runs under
+    the fixture ``no_trees``, which hands them back as they were."""
+    tests = ci_parts.ROOT / "tests"
+    clears = "clear_caches" + "()"  # this file makes no such call
+    bare = [
+        f.name
+        for f in ci_parts.ROOT.glob("tests/*/*.py")
+        if clears in f.read_text().replace(f"signal_trees.{clears}", "")
+        and 'usefixtures("no_trees")' not in f.read_text()
+    ]
+    assert bare == []
+    assert "def no_trees" in (tests / "conftest.py").read_text()

@@ -205,6 +205,19 @@ _BULK_FACES_MEMO: dict[str, bool] = {}
 _FACE_NAMES: dict[str, frozenset[str]] = {}
 
 
+def memos() -> tuple[dict, ...]:
+    """Every memo of a card's trees and records, as :func:`clear_caches` empties them (a
+    test that empties them puts them back: ``tests/conftest.py``, ``no_trees``)."""
+    return (
+        _TREES_MEMO,
+        _TEXT_ONLY_FALLBACK_MEMO,
+        _RECORDS_MEMO,
+        _BULK_TREES_MEMO,
+        _BULK_FACES_MEMO,
+        _FACE_NAMES,
+    )
+
+
 def clear_caches() -> None:
     """Drop every memoized index / tree (test hygiene between fixture swaps).
 
@@ -219,12 +232,8 @@ def clear_caches() -> None:
         clear = getattr(fn, "cache_clear", None)
         if clear is not None:
             clear()
-    _TREES_MEMO.clear()
-    _TEXT_ONLY_FALLBACK_MEMO.clear()
-    _RECORDS_MEMO.clear()
-    _BULK_TREES_MEMO.clear()
-    _BULK_FACES_MEMO.clear()
-    _FACE_NAMES.clear()
+    for memo in memos():
+        memo.clear()
 
 
 # ── ADR-0038 W2c — text-only face trees ────────────────────────────────────

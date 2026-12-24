@@ -41,7 +41,6 @@ from mtg_utils._analysis.lanes import (
 from mtg_utils._analysis.membership_floor import VOLTRON_CARRIER
 from mtg_utils._analysis.signals import extract_signals
 from mtg_utils._analysis.tree_synthesis import has_structural_kill_engine
-from mtg_utils._card_ir import compat_lookup as il
 from mtg_utils._card_ir import trees
 from mtg_utils._card_ir.crosswalk import build_concept_tree
 from mtg_utils._card_ir.mirror.build import load_committed_schema
@@ -63,12 +62,8 @@ def _schema():
     return load_committed_schema()
 
 
-@pytest.fixture(autouse=True)
-def _clean_caches():
-    """Every test starts with the memoized indexes / trees memo cleared."""
-    il.clear_caches()
-    yield
-    il.clear_caches()
+# every test starts with the memoized indexes and trees empty
+pytestmark = pytest.mark.usefixtures("no_trees")
 
 
 def _floor_case(oid: str, faces: list[dict]):

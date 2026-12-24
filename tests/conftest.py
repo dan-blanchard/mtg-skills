@@ -98,6 +98,22 @@ def _known_tokens_cached_only(request, monkeypatch):
     )
 
 
+@pytest.fixture
+def no_trees():
+    """The Card IR's memos empty for one test, and afterwards as they were. A test file
+    takes its cards from the testkit when it is IMPORTED, which seeds their trees: a test
+    that emptied the memos for good took them away from every file after it, and which
+    files those are changes with the parts CI runs the tests in."""
+    from mtg_utils._card_ir import compat_lookup, trees
+
+    held = [(memo, dict(memo)) for memo in trees.memos()]
+    compat_lookup.clear_caches()
+    yield
+    compat_lookup.clear_caches()
+    for memo, was in held:
+        memo.update(was)
+
+
 @pytest.fixture(autouse=True)
 def _phase_records_sidecar_in_tmp(monkeypatch, tmp_path_factory):
     """No test writes a phase-records sidecar beside the user's card-data: the
