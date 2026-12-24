@@ -8495,3 +8495,7 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `rew
   Resonating Lute and Great Divide Guide (a land that taps for more, or for any colour, handed out by another card). A card that
   wants a kind is never read as its supplier too (a lifelinker that pays off life gained: Shanna, Purifying Blade), as the pairing
   test measured it.
+
+### Two commands that still ask where the card data is (2026-12-23)
+
+- `find-commanders` and `mtga-import` declare `--bulk-data` themselves and require it. Every other command finds the downloaded data by `deck_cli.bulk_data_option` and `resolve_bulk_path`; these two can too (their skills pass the path today, so nothing breaks).

@@ -3,7 +3,7 @@
 Commander discovery (``discovery.discover_commanders``) ranks commanders to a *stated
 intent*; this ranks them to the *built deck's* viable avenues instead, surfacing each
 with its **identity cost** — the in-deck cards that fall out of color identity on the
-switch (deck-forge CONTEXT.md, "Commander fit"). The one fix a card swap structurally
+switch (deck-forge GLOSSARY.md, "Commander fit"). The one fix a card swap structurally
 can't make.
 """
 

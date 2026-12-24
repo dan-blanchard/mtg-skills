@@ -3266,7 +3266,7 @@ def per_use(
     if _victim_picks_another(link) and not yours_to_pick:
         # the victim gives up a creature only a share of the time; on your
         # side the player who picks is you, a free choice the number reads
-        # at its best for what it counts, a creature (``CONTEXT.md``, "Free
+        # at its best for what it counts, a creature (``GLOSSARY.md``, "Free
         # choice"; the table step's B1-3, item 4)
         count *= board.victim_creature
     return count * level * _chance(link, board)

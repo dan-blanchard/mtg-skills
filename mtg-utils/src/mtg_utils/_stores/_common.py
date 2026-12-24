@@ -177,7 +177,7 @@ class StoreSession(Protocol):
     cart clearing, headed-window handoff, name canonicalization. The
     cross-kind iteration sites (cart-pollution sweep, login pre-flight,
     Phase 7 handoff, grand-total report) only depend on this surface.
-    See lgs-search/CONTEXT.md for the domain language.
+    See lgs-search/GLOSSARY.md for the domain language.
     """
 
     name: str

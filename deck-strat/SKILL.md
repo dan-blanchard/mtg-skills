@@ -115,7 +115,7 @@ look there.
   cache directory to manage; every deck CLI reads the deck JSON and
   hydrates itself through the same sidecar.
 - **CR file:** `<working-dir>/comprehensive-rules-YYYYMMDD.txt`.
-- **Card data:** `download-mtgjson` keeps it in the shared cache, where every CLI finds it by itself but two: `card-search` needs `--bulk-data ~/.cache/mtg-skills/mtgjson/AllPrintings.json` (under `$MTG_SKILLS_CACHE_DIR` when that is set), and `combo-discover` ignores `--arena-only` and `--paper-only` without it.
+- **Card data:** `download-mtgjson` keeps it in the shared cache (under `$MTG_SKILLS_CACHE_DIR` when that is set), where every CLI finds it by itself.
 - **Output:** `<working-dir>/STRATEGY-GUIDE.md`.
 
 ### Reused CLIs

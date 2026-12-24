@@ -19,7 +19,7 @@ AND the compat projection both see recovered readings — ``concept`` for
 lanes, the ``category`` override field for compat (``compat._effect_category``
 short-circuits on ``cnode.category``).
 
-See ``mtg-utils/CONTEXT.md`` for the **Recovery stage** / **Re-decoration** /
+See ``mtg-utils/GLOSSARY.md`` for the **Recovery stage** / **Re-decoration** /
 **Token allowlist** glossary entries.
 """
 

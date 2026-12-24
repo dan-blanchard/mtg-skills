@@ -3,6 +3,7 @@
 import json
 from unittest.mock import MagicMock, patch
 
+import pytest
 from click.testing import CliRunner
 
 from mtg_utils.combo_search import (
@@ -754,6 +755,97 @@ class TestDiscoverCLI:
         data = json_from_cli_output(result)
         assert len(data) == 1
         assert data[0]["cards"] == ["Scurry Oak", "Ivy Lane Denizen"]
+
+    @staticmethod
+    def _discover(tmp_path, *args):
+        """``combo-discover`` over one combo of two cards (Blood Artist, Wood Elves)."""
+        pair = [{"card": {"name": n}} for n in ("Blood Artist", "Wood Elves")]
+        resp = MagicMock(status_code=200)
+        resp.json.return_value = {
+            "results": [{**SAMPLE_VARIANTS_RESPONSE["results"][0], "uses": pair}]
+        }
+        with patch("mtg_utils.combo_search.requests") as mock_requests:
+            session = mock_requests.Session.return_value
+            session.get.return_value = resp
+            result = CliRunner().invoke(
+                discover_main, [*args, "--output", str(tmp_path / "out.json")]
+            )
+        return result, session
+
+    @staticmethod
+    def _downloaded(tmp_path, monkeypatch, *artist_printings):
+        """The downloaded card data: Wood Elves on both platforms, and Blood Artist in
+        one printing for each list of platforms."""
+        artist, elves = test_card("Blood Artist"), test_card("Wood Elves")
+        bulk = tmp_path / "bulk.json"
+        bulk.write_text(
+            json.dumps(
+                [{**elves, "games": ["arena", "paper"]}]
+                + [{**artist, "games": games} for games in artist_printings]
+            )
+        )
+        monkeypatch.setattr("mtg_utils.card_pool.default_bulk_path", lambda: bulk)
+
+    @pytest.mark.parametrize(
+        ("flag", "printings", "kept"),
+        [
+            ("--arena-only", [["paper"]], 0),
+            ("--arena-only", [["arena"]], 1),
+            # Reprinted on paper alone since: the older printing is still on Arena.
+            ("--arena-only", [["arena"], ["paper"]], 1),
+            ("--paper-only", [["arena"]], 0),
+            ("--paper-only", [["paper"]], 1),
+            ("--paper-only", [["paper"], ["arena"]], 1),
+        ],
+    )
+    def test_the_platform_filter_works_without_being_told_where_the_data_is(
+        self, tmp_path, monkeypatch, flag, printings, kept
+    ):
+        self._downloaded(tmp_path, monkeypatch, *printings)
+
+        result, _ = self._discover(tmp_path, "--card", "Blood Artist", flag)
+
+        assert result.exit_code == 0, result.output
+        assert len(json.loads((tmp_path / "out.json").read_text())) == kept
+
+    @pytest.mark.parametrize("flag", ["--arena-only", "--paper-only"])
+    def test_a_platform_filter_it_cannot_apply_is_refused_not_dropped(
+        self, tmp_path, monkeypatch, flag
+    ):
+        monkeypatch.setattr("mtg_utils.card_pool.default_bulk_path", lambda: None)
+
+        result, session = self._discover(tmp_path, "--card", "Blood Artist", flag)
+
+        assert result.exit_code == 1
+        assert "download-mtgjson" in result.output
+        assert not session.get.called
+        assert not (tmp_path / "out.json").exists()
+
+    def test_without_a_platform_filter_no_card_data_is_needed(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.setattr("mtg_utils.card_pool.default_bulk_path", lambda: None)
+
+        result, _ = self._discover(tmp_path, "--card", "Blood Artist")
+
+        assert result.exit_code == 0, result.output
+
+    def test_a_token_of_the_same_name_is_no_printing(self, tmp_path, monkeypatch):
+        bulk = tmp_path / "bulk.json"
+        artist = {**test_card("Blood Artist"), "games": ["paper"]}
+        token = {**artist, "layout": "token", "games": ["arena"]}
+        elves = {**test_card("Wood Elves"), "games": ["arena"]}
+        bulk.write_text(json.dumps([artist, token, elves]))
+
+        args = ("--card", "Blood Artist", "--arena-only", "--bulk-data", str(bulk))
+        result, _ = self._discover(tmp_path, *args)
+
+        assert result.exit_code == 0, result.output
+        assert json.loads((tmp_path / "out.json").read_text()) == []
+
+    def test_the_search_itself_refuses_a_platform_without_card_data(self):
+        with pytest.raises(ValueError, match="bulk_path"):
+            search_combos(cards=["Scurry Oak"], arena_only=True)
 
 
 def _mock_combo_search(api_response, deck, *, hydrated=None):

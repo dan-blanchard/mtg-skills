@@ -5,7 +5,7 @@ Efficiency (Shape-aware curve/tempo — NOT per-card power, ADR-0009), Template 
 deck's signal-derived avenues). Win-cons and protection are Shape-scaled advisory flags
 (ADR-0024). Every readout is transparent (matching deck-forge's gate style); none is an
 opaque score. ``_tuner.issues.top_issues`` ranks the findings by severity — the single
-ordering the swap engine acts on (deck-forge CONTEXT.md, "Tune").
+ordering the swap engine acts on (deck-forge GLOSSARY.md, "Tune").
 """
 
 from __future__ import annotations

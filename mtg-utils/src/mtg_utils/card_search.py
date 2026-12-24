@@ -24,6 +24,7 @@ from mtg_utils.card_classify import (
     type_line_has,
 )
 from mtg_utils.card_pool import is_game_card
+from mtg_utils.deck_cli import bulk_data_option, resolve_bulk_path
 from mtg_utils.formats import FORMATS, LEGAL_STATUSES, Format, get_format
 from mtg_utils.theme_presets import PRESETS, CardView, Preset, get_preset
 
@@ -827,12 +828,7 @@ def format_results(cards: list[dict]) -> str:
 
 
 @click.command()
-@click.option(
-    "--bulk-data",
-    type=click.Path(exists=True, path_type=Path),
-    required=True,
-    help="Path to Scryfall bulk data JSON.",
-)
+@bulk_data_option
 @click.option(
     "--color-identity",
     "-ci",
@@ -935,7 +931,7 @@ def format_results(cards: list[dict]) -> str:
     help="Only this set's printings (a set code, e.g. HOB) — what a set holds.",
 )
 def main(
-    bulk_data: Path,
+    bulk_data: Path | None,
     color_identity: str | None,
     oracle: str | None,
     card_type: str | None,
@@ -962,7 +958,7 @@ def main(
     if arena_only and paper_only:
         raise click.UsageError("--arena-only and --paper-only are mutually exclusive.")
     results = search_cards(
-        bulk_data,
+        resolve_bulk_path(bulk_data),
         color_identity=color_identity,
         oracle=oracle,
         card_type=card_type,

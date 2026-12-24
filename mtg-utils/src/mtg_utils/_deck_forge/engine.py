@@ -1537,7 +1537,8 @@ def scoring_basis(
     avenues). With one or more focused avenues the synergy score is scoped to ONLY the
     focused lanes: the broad signal counting is dropped (that diffuse "every lane the
     deck happens to touch" tally is the noise focus exists to remove), so the score
-    reads "serves N of your M focused lanes." See deck-forge CONTEXT.md, Focused avenue.
+    reads "serves N of your M focused lanes." See deck-forge GLOSSARY.md, "Focused
+    avenue".
     """
     if not state.focused_avenue_ids:
         return sigs, context_avenues

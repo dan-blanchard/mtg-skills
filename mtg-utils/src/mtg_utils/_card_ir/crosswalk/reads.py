@@ -387,7 +387,7 @@ def detriment_directed_scope(node: TypedMirrorNode) -> str | None:
     present (an explicit opponent tag OR a targeted/relative recipient),
     ``None`` when the node carries NO recipient field at all (the caller
     falls back to the wrapper ``player_scope``). See
-    ``deck-forge/CONTEXT.md``'s "Detriment-directed targeting" entry.
+    ``deck-forge/GLOSSARY.md``'s "Detriment-directed targeting" entry.
     """
     for fname in _SCOPE_FIELDS:
         sub = getattr(node, fname, MISSING)

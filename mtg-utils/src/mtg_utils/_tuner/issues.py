@@ -592,7 +592,7 @@ class Sourcing:
 
     def grant_cover(self, role: str) -> str | None:
         """The commander whose ability grant covers this short role (ADR-0040 §1 —
-        deck-forge CONTEXT.md "Grant-covered role"), or None. ``""`` when covered by
+        deck-forge GLOSSARY.md "Grant-covered role"), or None. ``""`` when covered by
         an unnamed grant."""
         band = self._budgets.get(role) or {}
         if not band.get("grant_covered"):

@@ -6,7 +6,7 @@ the commander; printed mana value is its proxy. A self-discounting commander
 total power of creatures you control with flying"; Ghalta, Primal Hunger)
 breaks the proxy — the deck built around it never pays nine.
 
-**Effective commander cost** (see ``deck-forge/CONTEXT.md``) is the earliest
+**Effective commander cost** (see ``deck-forge/GLOSSARY.md``) is the earliest
 turn T on which the deck expects to afford its commander: printed mana value
 minus the floored expected value of the commander's OWN cost-reduction operand,
 never below the colored pips, must be at most T (CR 601.2f: a reduction

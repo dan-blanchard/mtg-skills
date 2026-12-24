@@ -4,7 +4,7 @@ Two typed registries — `LGS_ADAPTERS` and `MARKETPLACE_ADAPTERS` —
 plus an iterator (`iter_storefronts`) that yields every adapter as
 its narrowest type for cross-kind lifecycle work (cart-pollution
 sweep, login pre-flight, Phase 7 handoff, grand-total reporting).
-See lgs-search/CONTEXT.md for the LGS / Marketplace / StoreSession
+See lgs-search/GLOSSARY.md for the LGS / Marketplace / StoreSession
 domain language.
 """
 

@@ -1,6 +1,6 @@
 """Per-card Spine / Engine / Filler classification (the tuner's shared substrate).
 
-The tri-partition (deck-forge CONTEXT.md): every nonland, non-commander card is
+The tri-partition (deck-forge GLOSSARY.md): every nonland, non-commander card is
 **Spine** (mandatory scaffolding — ramp / draw / interaction / wipes), **Engine**
 (serves an avenue), or **Filler** (serves no avenue here). Lands and commanders are
 their own buckets. No new matchers: Spine roles come from ``roles.role_of`` and

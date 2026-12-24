@@ -1004,7 +1004,7 @@ def met_as_it_enters(tree: ConceptTree, cond: object) -> bool:
     this creature has a +1/+1 counter on it" beside riot's "This creature
     enters with your choice of a +1/+1 counter or haste." (Skarrgan Hellkite;
     ``supplies.entering_counters`` with ``chosen``). A mode chosen as the card
-    enters is a free choice (the owner's ruling of 2026-12-04; ``CONTEXT.md``,
+    enters is a free choice (the owner's ruling of 2026-12-04; ``GLOSSARY.md``,
     "Free choice": "The number reads the outcome that is best for the thing
     it counts"): the restriction is met by that choice, no condition. Its
     shape: a ``QuantityComparison`` of ``CountersOn`` the ``Source``, at least

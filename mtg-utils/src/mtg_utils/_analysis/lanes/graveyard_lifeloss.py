@@ -1750,7 +1750,7 @@ def _has_defiler_cost_reduction(unit: AbilityUnit) -> bool:
 
 def _token_attach_opponent_bleed_ids(unit: AbilityUnit) -> frozenset[int]:
     """Object-ids of ``LoseLife`` nodes to DISTRUST — a known phase mis-parse
-    class (the SequentialSibling raw-bleed family, mtg-utils/CONTEXT.md)
+    class (the SequentialSibling raw-bleed family, mtg-utils/GLOSSARY.md)
     where a QUOTED granted ability nested inside a created token's own text
     gets flattened onto the token-creation trigger's OWN execute chain as a
     same-level ``sub_ability`` sibling, losing the fact that the clause

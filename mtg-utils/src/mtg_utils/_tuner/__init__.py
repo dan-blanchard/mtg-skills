@@ -8,7 +8,7 @@ not — ADR-0009) and adds no new card-matching: buckets come from ``roles.role_
 (Spine) and ``ranking.score_candidate`` (Engine), both bottoming out in
 ``theme_presets``.
 
-Three layers (deck-forge CONTEXT.md, "Tune"): diagnose, cut candidates, budgeted swaps.
+Three layers (deck-forge GLOSSARY.md, "Tune"): diagnose, cut candidates, budgeted swaps.
 """
 
 from __future__ import annotations

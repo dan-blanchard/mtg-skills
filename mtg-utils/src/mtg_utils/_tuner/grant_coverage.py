@@ -1,4 +1,4 @@
-"""Grant-covered roles (ADR-0040 §1, deck-forge CONTEXT.md "Grant-covered role").
+"""Grant-covered roles (ADR-0040 §1, deck-forge GLOSSARY.md "Grant-covered role").
 
 Does a Spine role's resource repeat per creature/tribe body because the
 COMMANDER's own text GRANTS it, rather than because the deck runs dedicated

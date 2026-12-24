@@ -110,7 +110,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from mtg_utils._card_ir.crosswalk import AbilityUnit, ConceptTree
 
 
-# The four residue classes a bridge may serve (mtg-utils/CONTEXT.md):
+# The four residue classes a bridge may serve (mtg-utils/GLOSSARY.md):
 # a grammar straggler (our clause grammar's frontier), a dropped clause
 # (phase emits nothing for the clause), a missing face (W2c text-only tree),
 # an upstream parse failure (phase tried and failed — the line preserved in an
@@ -221,7 +221,7 @@ def _unless_clause_failure_descs(tree: ConceptTree) -> Iterator[str]:
 
 
 def _withercrown_gap(tree: ConceptTree) -> bool:
-    # Keyed on the residue carrying THIS clause (CONTEXT.md "Gap predicate"), so a
+    # Keyed on the residue carrying THIS clause (GLOSSARY.md "Gap predicate"), so a
     # phase fix to it reads RETIRE-READY even if another unless-clause stays parked.
     return _says(_WITHERCROWN_RX, _unless_clause_failure_descs(tree))
 
@@ -378,7 +378,7 @@ _SACRIFICE_A_CREATURE_COST_RX = re.compile(
 # battlefield WITHOUT casting" idiom itself.
 #
 # (2) A DROPPED clause with the type/count evidence specifically degraded —
-# CONTEXT.md's third residue class: the tree HAS nodes, just degraded (an
+# GLOSSARY.md's third residue class: the tree HAS nodes, just degraded (an
 # emptied ``SearchLibrary``/``Dig``/``RevealUntil`` filter — Curse of
 # Misfortunes' "for a Curse card" self-reference drops to ``type_filters:
 # []``, Empty the Laboratory's "equal to the number of Zombies sacrificed"
@@ -685,7 +685,7 @@ def _unimplemented_descs_anywhere(tree: ConceptTree) -> Iterator[str]:
     tree (unlike :meth:`ConceptTree.effect_residues`, this is NOT scoped to
     ``unit.effects`` — a base_pt_set residue can be nested under a STATIC
     unit or a granted-ability chain, outside ``apply_unimplemented_
-    recovery``'s scan scope, per the mtg-utils/CONTEXT.md landmine)."""
+    recovery``'s scan scope, per the mtg-utils/GLOSSARY.md landmine)."""
     for n in tree.iter_typed():
         if tag_of(n) == "Unimplemented":
             yield getattr(n, "description", "") or ""
@@ -1599,7 +1599,7 @@ _ATTACH_ANAPHOR_RX = re.compile(r"\battach them to another creature\b", re.IGNOR
 
 
 def _plural_attach_anaphor_gap(tree: ConceptTree) -> bool:
-    # The anaphor residue carrying THIS "attach them" clause (CONTEXT.md "Gap
+    # The anaphor residue carrying THIS "attach them" clause (GLOSSARY.md "Gap
     # predicate"), so a phase fix to it reads RETIRE-READY on its own.
     return _says(_ATTACH_ANAPHOR_RX, tree.residues("plural_attachment_anaphor"))
 
@@ -2982,7 +2982,7 @@ BRIDGES: dict[str, Bridge] = {
             census=(
                 "8 hits / 31,622 commander-legal, matched against each "
                 "card's own verbatim dropped-clause phrasing (a card-name-"
-                "keyed enumeration, not a generic substring — CONTEXT.md's "
+                "keyed enumeration, not a generic substring — GLOSSARY.md's "
                 "third residue class), phase v0.20.0, 2026-07-11"
             ),
             pins=(
@@ -3271,7 +3271,7 @@ BRIDGES: dict[str, Bridge] = {
             key="base_pt_set",
             scope="any",
             # The override drops with ZERO trace (no field, no residue): a dropped
-            # clause, not a parse failure (CONTEXT.md; the kind↔evidence check).
+            # clause, not a parse failure (GLOSSARY.md; the kind↔evidence check).
             kind="dropped_clause",
             todo=(
                 "upstream phase-rs report candidate (Dan posts): a "

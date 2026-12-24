@@ -335,7 +335,7 @@ def tune(
         template=template,
         deck_mana=deck_mana,
     )
-    # ADR-0040 §1 (Grant-covered role, deck-forge CONTEXT.md): does a commander's
+    # ADR-0040 §1 (Grant-covered role, deck-forge GLOSSARY.md): does a commander's
     # own ability GRANT structurally cover a short Spine role for every recipient
     # body (the Sliver Weftwinder shape)? The band NUMBER is untouched — this only
     # annotates the short role's row; ``issues.Sourcing`` reads it and downgrades the

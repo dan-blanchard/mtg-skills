@@ -509,6 +509,26 @@ class TestFormatLegalityFilter:
         assert "Brawl Legal" in names
         assert "Not Brawl Legal" not in names
 
+    def test_the_command_finds_the_downloaded_card_data_by_itself(
+        self, tmp_path, monkeypatch
+    ):
+        bulk = tmp_path / "bulk.json"
+        bulk.write_text(json.dumps([_make_card(name="Found By Itself")]))
+        monkeypatch.setattr("mtg_utils.card_pool.default_bulk_path", lambda: bulk)
+
+        result = CliRunner().invoke(main, ["--name", "Found By Itself", "--json"])
+
+        assert result.exit_code == 0, result.output
+        assert [c["name"] for c in json.loads(result.output)] == ["Found By Itself"]
+
+    def test_without_card_data_the_command_names_the_download(self, monkeypatch):
+        monkeypatch.setattr("mtg_utils.card_pool.default_bulk_path", lambda: None)
+
+        result = CliRunner().invoke(main, ["--name", "Anything", "--json"])
+
+        assert result.exit_code == 1
+        assert "download-mtgjson" in result.output
+
 
 class TestArenaFormatImpliesArenaOnly:
     """Brawl and Historic Brawl are Arena-native formats.

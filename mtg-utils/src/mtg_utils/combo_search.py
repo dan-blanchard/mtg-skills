@@ -11,9 +11,10 @@ import click
 import requests
 
 from mtg_utils._http import user_agent
+from mtg_utils._name_index import NameIndex, build_name_index
 from mtg_utils._sidecar import atomic_write_json, sha_keyed_path
-from mtg_utils.card_classify import build_card_lookup, get_oracle_text
-from mtg_utils.deck_cli import acquire_for_cli, bulk_data_option
+from mtg_utils.card_classify import SKIP_LAYOUTS, build_card_lookup, get_oracle_text
+from mtg_utils.deck_cli import acquire_for_cli, bulk_data_option, resolve_bulk_path
 from mtg_utils.formats import FORMATS
 from mtg_utils.hydrated_deck import HydratedDeck
 from mtg_utils.names import normalize_card_name
@@ -290,20 +291,20 @@ def combo_search(hd: HydratedDeck, *, max_near_misses: int = 5) -> dict:
     return {"combos": combos, "near_misses": near_misses}
 
 
-def _load_bulk_name_games(bulk_path: Path) -> dict[str, list[str]]:
-    """Load bulk data and build a name→games lookup."""
+def _platforms(bulk_path: Path) -> NameIndex:
+    """name -> ``{"games"}``: every platform a card exists on, over ALL its printings
+    (one reprinted on paper alone since is still on Arena). A token or an art card of
+    the same name is no printing of it."""
     from mtg_utils.bulk_loader import load_bulk_cards
 
-    cards = load_bulk_cards(bulk_path)
-    index: dict[str, list[str]] = {}
-    for card in cards:
-        name = card.get("name", "")
-        index[name.lower()] = card.get("games", [])
-        # Also index front face for split cards
-        if " // " in name:
-            front = name.split(" // ")[0]
-            index[front.lower()] = card.get("games", [])
-    return index
+    def on_either(one: dict, other: dict) -> dict:
+        return {"games": {*(one.get("games") or ()), *(other.get("games") or ())}}
+
+    return build_name_index(
+        load_bulk_cards(bulk_path),
+        reduce=on_either,
+        prefilter=lambda card: card.get("layout") not in SKIP_LAYOUTS,
+    )
 
 
 def search_combos(
@@ -320,8 +321,17 @@ def search_combos(
 ) -> list[dict]:
     """Search Commander Spellbook variants endpoint for combos.
 
-    Returns a list of normalized combo dicts. On API error, returns [].
+    Returns a list of normalized combo dicts. On API error, returns []. *arena_only* and
+    *paper_only* are read from the card data at *bulk_path*: without one they raise
+    ``ValueError``, for a filter that is not applied must not look applied.
     """
+    platform = "arena" if arena_only else "paper" if paper_only else None
+    platforms: NameIndex | None = None
+    if platform is not None:
+        if bulk_path is None:
+            raise ValueError(f"a search of {platform} cards alone needs bulk_path")
+        platforms = _platforms(bulk_path)
+
     # Build query string
     parts: list[str] = []
     if result:
@@ -338,11 +348,6 @@ def search_combos(
         fmt = FORMATS.get(format)
         if fmt:
             legality_key = fmt.legality_key
-
-    # Load bulk data for arena/paper filtering if needed
-    games_index: dict[str, list[str]] | None = None
-    if (arena_only or paper_only) and bulk_path:
-        games_index = _load_bulk_name_games(bulk_path)
 
     try:
         session = requests.Session()
@@ -370,13 +375,12 @@ def search_combos(
 
         combo = _extract_combo(variant)
 
-        # Arena/paper filter
-        if games_index and (arena_only or paper_only):
-            platform = "arena" if arena_only else "paper"
-            if any(
-                platform not in games_index.get(c.lower(), []) for c in combo["cards"]
-            ):
-                continue
+        # Arena/paper filter: every card of the combo exists there
+        if platforms is not None and any(
+            platform not in (platforms.get(name) or {}).get("games", ())
+            for name in combo["cards"]
+        ):
+            continue
 
         combos.append(combo)
 
@@ -540,7 +544,7 @@ def _default_discover_output_path(*args: object) -> Path:
     """Hash all filter args including --bulk-data so a bulk refresh busts cache.
 
     combo-discover uses bulk data for arena/paper filtering (via
-    _load_bulk_name_games); without hashing bulk_data, a refresh would
+    _platforms); without hashing bulk_data, a refresh would
     silently reuse stale results.
     """
     return sha_keyed_path("combo-discover", *args)
@@ -618,13 +622,17 @@ def main(
     type=click.Choice(sorted(FORMATS)),
     default=None,
 )
-@click.option("--arena-only", is_flag=True)
-@click.option("--paper-only", is_flag=True)
 @click.option(
-    "--bulk-data",
-    type=click.Path(exists=True, path_type=Path),
-    default=None,
+    "--arena-only",
+    is_flag=True,
+    help="Only combos whose every card exists on Arena (read from the card data).",
 )
+@click.option(
+    "--paper-only",
+    is_flag=True,
+    help="Only combos whose every card exists on paper (read from the card data).",
+)
+@bulk_data_option
 @click.option(
     "--output",
     "output_path",
@@ -647,6 +655,8 @@ def discover_main(
     """Discover combos by mechanic, outcome, or card name."""
     if arena_only and paper_only:
         raise click.UsageError("--arena-only and --paper-only are mutually exclusive.")
+    if arena_only or paper_only:
+        bulk_data = resolve_bulk_path(bulk_data)
     results = search_combos(
         result=result,
         cards=list(cards) if cards else None,
