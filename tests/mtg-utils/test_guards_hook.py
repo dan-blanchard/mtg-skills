@@ -29,7 +29,38 @@ def test_the_self_test_passes_and_names_a_guard_that_stopped_refusing(monkeypatc
     assert selftest.run() == []
     monkeypatch.setattr(selftest, "HOOK", Path("/usr/bin/true"))
     wrong = selftest.run()
-    assert {w.split(":")[0] for w in wrong} == set(selftest.MODULES)
+    assert {w.split(":")[0] for w in wrong} == {*selftest.MODULES, "hook"}
+
+
+#: A hook that lost one thing: what the self-test must then say of it.
+DEAD = [
+    ("hook.GUARDS.pop('Workflow')", "Workflow is judged by nobody"),
+    ("hook.GUARDS.pop('NotebookEdit')", "NotebookEdit is judged by nobody"),
+    (
+        "if event.get('tool_name') == 'Monitor': event['tool_name'] = 'x'",
+        "Monitor is judged by nobody",
+    ),
+    ("hook.after = lambda *a: None", "writes nothing down"),
+]
+
+
+@pytest.mark.parametrize(("lost", "said"), DEAD)
+def test_the_self_test_finds_what_no_example_calls(
+    tmp_path, monkeypatch, lost: str, said: str
+):
+    broken = tmp_path / "hook.py"
+    broken.write_text(
+        "import json, sys\n"
+        f"sys.path.insert(0, {str(HOOK.parents[2])!r})\n"
+        "from mtg_utils._guards import hook\n"
+        "event = json.load(sys.stdin)\n"
+        f"{lost}\n"
+        "sys.exit(hook.run(event))\n"
+    )
+    monkeypatch.setattr(selftest, "HOOK", broken)
+    wrong = selftest.run()
+    assert [w for w in wrong if said in w], wrong
+    assert len(wrong) == 1
 
 
 def test_a_session_that_does_no_work_on_the_repo_is_never_held(world: World):

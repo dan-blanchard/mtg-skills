@@ -18,11 +18,18 @@ from pathlib import Path
 from .config import FILE
 from .hook import EVENTS, GUARDS, TESTING, develops
 from .install import handler
-from .state import FOLDER_VAR
+from .state import FOLDER_VAR, State
 
 MODULES = ("launch", "handback", "rulings", "commands")
 HOOK = Path(__file__).resolve().parent / "hook.py"
 HELD, OTHER = "selftest-development", "selftest-other"
+#: A step to refuse for the tools no guard's example calls. The hook takes ``Monitor``
+#: for ``Bash``, so it is in no list of the guards.
+ALSO = (
+    ("Workflow", {}),  # fed while no room is left
+    ("NotebookEdit", {"notebook_path": "{main}/mtg-utils/a.py"}),
+    ("Monitor", {"command": "git stash"}),
+)
 
 
 class World:
@@ -178,6 +185,18 @@ def run() -> list[str]:
         (world.tree / "left.py").write_text("C = 1\n")
         done = {"command": "git commit -qm two"}
         world.say("Bash", done, agent="a1", event="PostToolUse")
+        with State(world.home) as state:
+            if not state.commit_trees("a1"):
+                wrong.append("hook: what runs after a step writes nothing down")
+        if "Bash" not in EVENTS.get("PostToolUse", ""):
+            wrong.append("hook: no hook runs after a command")
+        world.set(most_running=0)
+        for tool, example in ALSO:
+            got, said = world.say(tool, world.fill(example))
+            if got != "refuse" or tool not in held:
+                wrong.append(f"hook: {tool} is judged by nobody: {said[-300:]}")
+        del world.settings["most_running"]
+        world.set()
         for module in MODULES:
             guard = importlib.import_module(f"mtg_utils._guards.{module}")
             for want, tool, example in guard.EXAMPLES:
