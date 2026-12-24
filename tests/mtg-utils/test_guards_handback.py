@@ -4,6 +4,8 @@ DONE. The file checks and the verdict reader are another module's: stood in for 
 from __future__ import annotations
 
 import os
+import re
+import shlex
 import sys
 import time
 from pathlib import Path
@@ -11,6 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from mtg_utils import slice_kit
 from mtg_utils._guards import config, handback
 from mtg_utils._guards.selftest import HELD, World
 from mtg_utils._guards.state import State
@@ -123,6 +126,35 @@ def test_the_tree_is_clean_and_the_pre_review_ran_on_this_very_commit(world: Wor
     assert _hand(world) == ""
     (world.tree / "left.py").write_text("C = 1\n")
     assert "1 uncommitted change(s): left.py" in _hand(world)
+
+
+@pytest.mark.parametrize("declared", [True, False])
+def test_the_command_it_gives_is_whole(world: World, monkeypatch, *, declared: bool):
+    """The kit's own parser takes the printed line apart: nothing it needs is missing."""
+    orders = world.temp / "work" / "drafts" / "orders"
+    impact = world.temp / "work" / "impact" / "x"
+    world.set(orders=str(orders), kit_root=str(world.temp / "kit root"))
+    monkeypatch.setenv("MTG_SKILLS_PLAYED_POOL", str(world.temp / "pool.parquet"))
+    if declared:
+        impact.mkdir(parents=True)
+        (impact / "slice.toml").write_text('name = "x"\n')
+    head = _commit(world, "mtg-utils/b.py", "B = 1\n", code=None)
+    said = _hand(world)
+    lines = [
+        shlex.split(found.split("uv run --offline ")[1])
+        for found in re.findall(r"`(cd [^`]*)`", said)
+    ]
+    asked = slice_kit.parser().parse_args(lines[0][1:])
+    assert asked.func is slice_kit.cmd_pre_review
+    assert (asked.head, head.startswith(asked.base)) == (str(world.tree), False)
+    assert asked.root == str(world.temp / "kit root")
+    assert asked.pool == str(world.temp / "pool.parquet")
+    assert asked.slice == str(impact / "slice.toml")
+    assert ("no slice.toml?" in said) is not declared
+    if not declared:
+        first = slice_kit.parser().parse_args(lines[1][1:])
+        assert first.func is slice_kit.cmd_init
+        assert (first.name, first.outputs, first.base) == ("x", str(impact), asked.base)
 
 
 @pytest.mark.parametrize("code", [3, 1])

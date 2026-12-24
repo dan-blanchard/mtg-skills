@@ -12,6 +12,7 @@ from __future__ import annotations
 import importlib
 import os
 import re
+import shlex
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
@@ -205,7 +206,35 @@ def _files(work: Work, settings: dict) -> str | None:
     return f"{first.path}: {first.why}{more}"
 
 
-def _reviewed(work: Work, state: State, settings: dict) -> str | None:
+def _pre_review(work: Work, slice_: str, settings: dict) -> str:
+    """The command that writes a pre-review down, as it can be pasted: the kit's folder
+    and the pool from ``config.json``, else from the variables the kit reads."""
+    home = os.path.expanduser("~")  # noqa: PTH111
+    orders = Path(settings["orders"])
+    root = (
+        settings.get("kit_root")
+        or os.environ.get("MTG_SKILLS_SLICE_KIT_DIR")
+        or f"{home}/mtg-skills-work/slice-kit"
+    )
+    pool = (
+        settings.get("pool")
+        or os.environ.get("MTG_SKILLS_PLAYED_POOL")
+        or f"{orders.parent.parent}/coverage/out/pool.parquet"
+    )
+    name = slice_ or Path(work.tree).name
+    outputs = orders.parent.parent / "impact" / name
+    declared = outputs / "slice.toml"
+    base = work.base[:9]
+    kit = f"{_kit(settings)} slice-kit"
+    words = [work.tree, base, "--root", root, "--slice", str(declared), "--pool", pool]
+    command = f"`{kit} pre-review {shlex.join(words)}`"
+    if declared.is_file():
+        return command
+    init = shlex.join([name, "--base", base, "--outputs", str(outputs)])
+    return f"{command}\n  no slice.toml? `slice-kit init` first: `{kit} init {init}`"
+
+
+def _reviewed(work: Work, slice_: str, state: State, settings: dict) -> str | None:
     """Whether the pre-review ended clean on this very commit."""
     if all(_DOCS.search(f) for f in work.files):
         return None
@@ -217,13 +246,16 @@ def _reviewed(work: Work, state: State, settings: dict) -> str | None:
         return f"`slice-kit pre-review` ended {runs[0].code} on {short}: mend it"
     return (
         f"no pre-review of {short} is written down. Main's kit writes it (a branch's"
-        f" may be too old): `{_kit(settings)} slice-kit pre-review {work.tree}"
-        f" {work.base[:9]}`"
+        f" may be too old): {_pre_review(work, slice_, settings)}"
     )
 
 
 def _commits(
-    work: Work, looked: tuple[set[str], set[str]], state: State, settings: dict
+    work: Work,
+    slice_: str,
+    looked: tuple[set[str], set[str]],
+    state: State,
+    settings: dict,
 ) -> Iterator[str]:
     """What one tree's commits still lack."""
     dirty = work.dirty
@@ -232,7 +264,7 @@ def _commits(
     bad = _files(work, settings)
     if bad:
         yield bad
-    why = _reviewed(work, state, settings)
+    why = _reviewed(work, slice_, state, settings)
     if why:
         yield why
     cards, rules = _anew(work, settings)
@@ -301,7 +333,7 @@ def guard(event: dict, state: State, settings: dict) -> Refuse | None:
         why = _left_lying(agent, kind, settings)
         wrong += [why] if why else []
     for work in works:
-        wrong += _commits(work, looked, state, settings)
+        wrong += _commits(work, agent.name, looked, state, settings)
     if not wrong:
         return None
     return Refuse(
