@@ -35,6 +35,9 @@ EXAMPLES = (
         {"subagent_type": "slice-reviewer", "prompt": "Review the last slice."},
     ),
     ("pass", "Agent", {"subagent_type": "slice-reviewer", "prompt": _LAUNCH}),
+    # the self-test's `a0` has stopped, and `a1` works in its tree
+    ("refuse", "SendMessage", {"to": "a0", "message": "Go on."}),
+    ("pass", "SendMessage", {"to": "a1", "message": "Go on."}),
 )
 
 

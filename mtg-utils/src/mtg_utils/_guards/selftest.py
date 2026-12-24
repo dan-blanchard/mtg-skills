@@ -167,6 +167,10 @@ def run() -> list[str]:
     with tempfile.TemporaryDirectory(prefix="guards.") as made:
         world = World(Path(made))
         # the hand-back's example: a commit of the agent's own, and a change left lying
+        world.transcript("a0", f"SLICE: before TREE: {world.tree}\nBuild it.")
+        world.say("", {}, agent="a0", event="SubagentStart")
+        world.say("Bash", {"command": "ls"}, agent="a0")
+        world.say("", {}, agent="a0", event="SubagentStop")
         world.transcript("a1", f"SLICE: selftest TREE: {world.tree}\nBuild it.")
         world.say("", {}, agent="a1", event="SubagentStart")
         (world.tree / "mtg-utils" / "b.py").write_text("B = 1\n")
