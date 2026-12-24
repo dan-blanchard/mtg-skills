@@ -10666,12 +10666,17 @@ def is_made_tokens_end(trigger: object, holder: object) -> bool:
     )
 
 
+def chapter_number(node: object) -> int:
+    """The chapter a Saga's ability goes off at (CR 715.2b), 0 for any other
+    ability. phase's MISSING mark is truthy: only an int is a chapter's number."""
+    chapter = getattr(node, "saga_chapter", None)
+    return chapter if isinstance(chapter, int) else 0
+
+
 def final_chapter(tree: ConceptTree) -> int:
     """A Saga's final chapter number (CR 715.2d: the greatest among its chapter
     abilities), 0 for a card with none."""
-    numbers = (getattr(unit.node, "saga_chapter", None) for unit in tree.units)
-    # phase's MISSING mark is truthy: only an int is a chapter's number
-    return max((n for n in numbers if isinstance(n, int)), default=0)
+    return max((chapter_number(unit.node) for unit in tree.units), default=0)
 
 
 def works_only_from_graveyard(unit: AbilityUnit) -> bool:

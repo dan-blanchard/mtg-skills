@@ -78,6 +78,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
     asks_own_name,
     bars_the_fight,
+    chapter_number,
     combat_damage_hits_opponent,
     counts_every_player,
     effect_doer_player,
@@ -1486,13 +1487,13 @@ def _ends_a_chapters_exile(read: _Read, node: TypedMirrorNode) -> bool:
     """Whether a Saga's chapter puts back what an earlier chapter exiled from the
     battlefield ("Return the exiled card to the battlefield": The Princess Takes
     Flight): the leave family reads that creature away until this chapter."""
-    mine = getattr(read.unit.node, "saga_chapter", None)
+    mine = chapter_number(read.unit.node)
     return (
         bool(mine)
         and tag_of(getattr(node, "target", None)) in _BACK_REFS
         and any(
             (away := _chapters_away(read.tree, unit))
-            and getattr(unit.node, "saga_chapter", 0) + away == mine
+            and chapter_number(unit.node) + away == mine
             for unit in read.tree.units
         )
     )

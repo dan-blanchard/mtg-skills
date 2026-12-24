@@ -86,6 +86,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ProducedAmount,
     ability_cost,
     activation_restriction_conditions,
+    chapter_number,
     control_of_its_target,
     cost_mana_asked,
     counted_read,
@@ -3664,7 +3665,7 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
                     link,
                     **derived,
                     ability=ability_key(tree, place[id(unit)], unit),
-                    chapter=getattr(unit.node, "saga_chapter", None) or 0,
+                    chapter=chapter_number(unit.node),
                     option=option_of(
                         tree,
                         unit,

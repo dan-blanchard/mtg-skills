@@ -76,6 +76,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
     aggregate_filter,
     attacking_player_side,
+    chapter_number,
     controller_side,
     cost_mana_asked,
     damage_recipient,
@@ -1421,7 +1422,7 @@ def _token_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
     whose = maker if row.whose == "yours" else "theirs"
     link = _link(read, step, row.route, name, whose, row.amount)
     # a Role made by a chapter leaves that much later
-    chapter = getattr(read.unit.node, "saga_chapter", 0) if link_dies(row) else 0
+    chapter = chapter_number(read.unit.node) if link_dies(row) else 0
     made, made_kind, _ = count_amount(getattr(node, "count", None))
     out = replace(
         link,
@@ -1436,7 +1437,7 @@ def _token_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
         # a Role leaves with the creature it is on (CR 704.5m): once, as that
         # creature leaves
         own_death=link_dies(row),
-        chapter=chapter if isinstance(chapter, int) else 0,
+        chapter=chapter,
         option=option_of(read.tree, read.unit, node=node),
     )
     yield out

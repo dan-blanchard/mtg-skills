@@ -456,3 +456,11 @@ def test_a_choice_of_two_mana_combinations_adds_two(name):
 def test_every_copy_effect_is_one_unread_gap():
     copies = {"CopyTokenOf", "CopyTokenBlockingAttacker", "Encore", "Myriad"}
     assert len({UNREAD_MANA_EFFECTS[tag] for tag in copies}) == 1
+
+
+def test_only_a_sagas_chapter_gives_its_mana_a_number():
+    """A link says which chapter it goes off at (CR 715.2b), 0 for any other
+    ability. phase marks an absent field with a truthy MISSING, which stood on
+    the mana of every trigger that is no chapter."""
+    assert 2 in {link.chapter for link in _links("There and Back Again")}
+    assert {link.chapter for link in _links("Embermouth Sentinel")} == {0}

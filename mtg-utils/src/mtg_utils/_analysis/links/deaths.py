@@ -106,6 +106,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     cast_held,
     cast_trigger_breadth,
     cast_with_keyword_name,
+    chapter_number,
     chosen_by_a_scoped_player,
     combat_with_one_object,
     corrected_scope,
@@ -5997,12 +5998,12 @@ def _chapters_away(tree: ConceptTree, unit: AbilityUnit | None) -> int:
     """How many chapters after ``unit`` its Saga returns what ``unit`` exiled ("Return
     the exiled card to the battlefield under its owner's control": The Princess Takes
     Flight); 0 where none does."""
-    mine = getattr(unit.node, "saga_chapter", None) if unit is not None else None
-    if not isinstance(mine, int):
+    mine = chapter_number(unit.node) if unit is not None else 0
+    if not mine:
         return 0
     for other in tree.units:
-        theirs = getattr(other.node, "saga_chapter", None)
-        if not isinstance(theirs, int) or theirs <= mine:
+        theirs = chapter_number(other.node)
+        if theirs <= mine:
             continue
         for effect in other.effects:
             node = effect.node
@@ -6660,7 +6661,7 @@ def _at_its_own_moment(unit: AbilityUnit) -> bool:
         return False
     if unit.trigger_event == "counter_added":
         # a Saga's chapter I goes off as it enters (CR 715.3a, 715.2b)
-        return getattr(unit.node, "saga_chapter", None) == 1
+        return chapter_number(unit.node) == 1
     return unit.trigger_event in _OWN_MOMENTS
 
 
@@ -6714,8 +6715,8 @@ def event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
         out["own_death"] = True
     if _at_its_own_moment(unit):
         out["own_moment"] = True
-    chapter = getattr(unit.node, "saga_chapter", None)
-    if unit.trigger_event == "counter_added" and isinstance(chapter, int):
+    chapter = chapter_number(unit.node)
+    if unit.trigger_event == "counter_added" and chapter:
         out["chapter"] = chapter
     animation = animated_by(tree, unit)
     if animation is not None:
