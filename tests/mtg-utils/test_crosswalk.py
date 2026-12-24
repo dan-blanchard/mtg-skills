@@ -16732,6 +16732,16 @@ def test_direct_damage_parent_target_sibling_aware():
     assert ("direct_damage", "you", "") in _idents("Aggressive Sabotage")
 
 
+# invariant: the base undid a false reading of this and held no test of it
+def test_damage_to_an_abilitys_own_chosen_creature_is_no_players_loss():
+    """Self-Destruct: "Target creature you control deals X damage to any other target
+    and X damage to itself". The first X can hit a player; the second hits the creature
+    the ability chose, which phase names by its place among the targets
+    (``ParentTargetSlot``), so no opponent is said to lose life by it."""
+    assert "direct_damage" in _keys("Self-Destruct")
+    assert "lifeloss_makers" not in _keys("Self-Destruct")
+
+
 @pytest.mark.parametrize(
     "name",
     [
