@@ -155,6 +155,9 @@ def _ask(world: World, command: str, kind: str = "slice-builder") -> str:
     ],
 )
 def test_what_is_refused(world: World, command: str, why: str):
+    # where a system keeps no time of birth (GitHub's), `born` reads the last change,
+    # and this folder has just been written into: it is older than the agent
+    os.utime(world.temp, (0, 0))
     assert why in _ask(world, command)
 
 

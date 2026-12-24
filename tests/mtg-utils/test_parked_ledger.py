@@ -153,6 +153,7 @@ def test_nothing_reads_the_mark_but_the_coverage_classes():
         "_card_ir/unit_text.py",  # the coverage row carries it
         "_analysis/links/learned.py",  # asks which kinds a line carries
         "_analysis/links/ability_classes.py",  # files the ability by it
+        "_guards/files.py",  # counts the table's rows: they may only shrink
     }
 
 
