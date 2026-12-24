@@ -15,11 +15,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-#: about how many seconds a file of ten and more takes on GitHub's machine when it runs
-#: alone (2026-12-23): the first file of a part pays for what the next ones share, such as
-#: the trees of every snapshot card. Any other file counts as ``REST``, a binary fraction:
-#: with 0.35 the sums are rounded, and two versions of Python can then split the files
-#: differently
+#: about how many seconds a slow file takes on GitHub's machine when it runs alone
+#: (2026-12-23: timed on a Mac, times 1.545; not every slow file is here): the first file of
+#: a part pays for what the next ones share, such as the trees of every snapshot card. Any
+#: other file counts as ``REST``, a binary fraction: with 0.35 the sums are rounded, and two
+#: versions of Python can then split the files differently
 SLOW = {
     "mtg-utils/test_signals_index_live.py": 130,
     "mtg-utils/test_crosswalk.py": 128,
