@@ -20,6 +20,7 @@ from mtg_utils._card_ir.open_lines import (
     reading,
     text_reading,
 )
+from mtg_utils._card_ir.trees import corrected_record
 from mtg_utils.testkit import test_card, test_phase_records
 
 _DATA = Path(str(files("mtg_utils").joinpath("data")))
@@ -84,6 +85,25 @@ def test_an_open_line_still_stands_in_its_card(row):
         for face in test_card(row["card"]).get("card_faces") or ()
     }
     assert row["read"] in held, row["card"]
+
+
+def _rewritten(row: dict) -> bool:
+    """Whether our correction layer hands the trees another ability than the one the
+    row is keyed on."""
+    return any(
+        reading(ability) == row["read"]
+        and ability not in (corrected_record(record).get(field) or ())
+        for record in _records(row["card"])
+        for field in (*FIELDS, CASTS)
+        for ability in record.get(field) or ()
+    )
+
+
+# invariant: a row keys on phase's raw reading, so a line our own rules rewrite would
+# stay open unseen: its row says what they mend and what is still wrong, or it goes
+@pytest.mark.parametrize("row", open_rows().values(), ids=lambda row: row["card"])
+def test_a_row_our_layer_rewrites_says_what_it_mends(row):
+    assert _rewritten(row) == bool(row.get("mended", "").strip()), row["card"]
 
 
 @pytest.mark.parametrize("row", open_rows().values(), ids=lambda row: row["card"])
