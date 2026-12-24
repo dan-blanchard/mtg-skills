@@ -577,7 +577,11 @@ def _a_pile_fills_your_graveyard(unit: AbilityUnit) -> bool:
             continue
         for pile in ("chosen_pile_effect", "unchosen_pile_effect"):
             eff = getattr(getattr(n, pile, None), "effect", None)
-            if tag_of(eff) == "ChangeZone" and change_zone_dirs(eff)[1] == "Graveyard":
+            if (
+                isinstance(eff, TypedMirrorNode)
+                and tag_of(eff) == "ChangeZone"
+                and change_zone_dirs(eff)[1] == "Graveyard"
+            ):
                 return True
     return False
 
