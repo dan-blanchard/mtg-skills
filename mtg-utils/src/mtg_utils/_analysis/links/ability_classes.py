@@ -924,10 +924,14 @@ def _no_value_link(lk: dict, rules: Rules) -> bool:
     return rules.owner_list and lk["state"] == "unsized" and lk["why"] in NO_VALUE_LINKS
 
 
-def _no_value_clause(parked: list[str], rules: Rules) -> bool:
+def _no_value_clause(parked: list, rules: Rules) -> bool:
     """A parked clause the owner's no-value list holds (:data:`NO_VALUE_CLAUSES`), or
-    one a shared read already weighs (``parked_marks.READ_BESIDE``)."""
+    one a shared read already weighs (``parked_marks.READ_BESIDE``). A row an older dump
+    wrote may carry a list where the mark stands (a row of the hand-made ledger that is
+    gone): no mark of today's, so the clause is unread."""
     mark = parked[2] if len(parked) > 2 else ""
+    if not isinstance(mark, str):
+        return False
     return mark == READ_BESIDE or (rules.owner_list and mark in NO_VALUE_CLAUSES)
 
 

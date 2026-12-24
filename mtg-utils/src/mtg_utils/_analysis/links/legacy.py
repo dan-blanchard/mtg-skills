@@ -1639,10 +1639,12 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         # pass's draws batch reads a discard as a link of this family: three
         # optional repeating discards whose ability holds a parked clause
         # (Amber Gristle O'Maul, Azula, Ruthless Firebender, Mog, Moogle Warrior);
-        # 6 since Shanna, Purifying Blade's line is opened (the bound on its X is
-        # dropped by the parse: ``data/open_lines.json``); 5 since Oblivious
-        # Bookworm's is, by its shape (``opened.UNLESS``)
-        5,
+        # 6 while the bound on Shanna, Purifying Blade's X was said in other words
+        # by hand; 7 since it is not, a card exiled from your own hand is a link of
+        # this family (The Eleventh Doctor) and phase v0.148.0 reads Mog, Moogle
+        # Warrior's draw. An opened line keeps its links: Shanna's and Oblivious
+        # Bookworm's give no number
+        7,
         _held_optional(_W4, _W1, _W2, _W3),
         words=_r6,
         blocked_by="the parked clause read (phase, or the recovery grammar)."
@@ -1851,8 +1853,11 @@ DRAW: tuple[Departure, ...] = (
         # of the Ring's "Whenever you choose a creature as your Ring-bearer"
         # as its trigger's event (the owner's ruling G48: an event's
         # qualifier keeps the condition value until the event's rate reads
-        # it), the condition DRAW L12b gave it as a Ring-bearer chosen
-        37,
+        # it), the condition DRAW L12b gave it as a Ring-bearer chosen; 39
+        # since phase v0.148.0 types Jiang Yanggu, Alone's lone attacker so, and
+        # Boros Strike-Captain's exiled card is a permission with no condition
+        # beside its battalion
+        39,
         lambda d: _event_condition(d) is not MISSING,
         reads=_event_as_intervening,
         # was deleted with L27, which undid it on four Station cards (H.M.S.
@@ -2384,8 +2389,10 @@ DEATH: tuple[Departure, ...] = (
         # 2 before record fixes, part four, fix 4: Plasma Caster's "Otherwise,
         # this Equipment deals 1 damage to it", a parked "Otherwise" after a
         # flip typed with one outcome, is the flip's other outcome now
-        # (reads.parked_flip_otherwise), weighed at its half
-        1,
+        # (reads.parked_flip_otherwise), weighed at its half; 2 again since
+        # phase v0.148.0 types Goblin Archaeologist's flip, whose lost outcome
+        # sacrifices the card itself
+        2,
         _flip_held_in_part,
         reads=_flip_as_before,
         blocked_by="the record holds no instruction for Crooked Scales's lost"
@@ -2487,7 +2494,8 @@ DEATH: tuple[Departure, ...] = (
         # (terms.paid_mandatory: the coordinator's G107, no condition by the
         # owner's ruling on "Do X. If you do, Y" with X mandatory), today's
         # reading, no number moving
-        2,
+        # 1 since phase v0.148.0 types Which of You Burns Brightest?'s payment
+        1,
         _recovered_after_yours,
         reads=_drop_after,
         blocked_by="a rate for mana paid as a trigger or a spell resolves: the"
@@ -3191,8 +3199,9 @@ BODY: tuple[Departure, ...] = (
         " ExceptFirstDrawInDrawStep) is an intervening 'if'",
         # 7 before the token count's slice 2: on D-7 Battle Cruiser and Type-03
         # Borg Vessel the record's own station tier is read since (L1c
-        # deleted), so L48 alone no longer moves their condition
-        5,
+        # deleted), so L48 alone no longer moves their condition; 6 since phase
+        # v0.148.0 types Molten Lavamancer's event (damage "during your turn")
+        6,
         lambda d: _event_condition(d) is not MISSING,
         reads=_event_as_intervening,
     ),
