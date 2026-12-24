@@ -168,12 +168,10 @@ def test_a_sweep_reads_the_boards_count_of_their_permanents(name, board):
         assert ni.FLOOR not in got.theirs.words
 
 
+# invariant: these stay unsized; Decree has a test of its own
 @pytest.mark.parametrize(
     ("name", "board"),
     [
-        # a repeating sweep (R2): its cycling trigger's land link
-        ("Decree of Annihilation", "commander"),
-        ("Decree of Annihilation", "brawl"),
         # a narrowed kind (R3): nonbasic lands have no board count
         ("Ruination", "commander"),
         ("Ruination", "brawl"),
@@ -185,6 +183,17 @@ def test_a_sweep_reads_the_boards_count_of_their_permanents(name, board):
 def test_a_sweep_the_board_count_does_not_fit_stays_unsized(name, board):
     got = ni.permanents_removed(testkit.test_card(name), BOARDS[board])
     assert got.theirs.kinds.land == 0
+    assert ni.SWEEP_UNSIZED in got.theirs.words
+
+
+@pytest.mark.parametrize("board", ["brawl", "commander"])
+def test_a_spells_own_land_sweep_is_counted_beside_its_cycled_one(board):
+    """Decree of Annihilation: the spell exiles all lands (the board's own count,
+    beside the creatures); the cycling trigger's repeating sweep stays unsized."""
+    got = ni.permanents_removed(
+        testkit.test_card("Decree of Annihilation"), BOARDS[board]
+    )
+    assert got.theirs.kinds.land > 1
     assert ni.SWEEP_UNSIZED in got.theirs.words
 
 

@@ -3264,10 +3264,7 @@ def bearer_word(link: BoostLink, card: dict, *, first: bool = False) -> str:
     if link.verb == _ATTACH_VERB and _enchants_a_player(card):
         return PLAYER_BEARER
     if link.verb == _ATTACH_VERB and link.moves != _ITSELF:
-        its_own = any(
-            one.token_attached and one.unit == link.unit
-            for one in card_boost_links(card)
-        )
+        its_own = any(one.token_attached for one in card_boost_links(card))
         return ITS_TOKENS_ATTACH if its_own else MOVES_ANOTHER
     if _own_bearer(card):
         read = first and (_first_bearer(card) or _bearer_paid(card))

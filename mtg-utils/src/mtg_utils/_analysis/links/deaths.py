@@ -5733,7 +5733,7 @@ def _granted_links(
                 link = replace(link, use_kind=kind_of_use, sick=sick)  # noqa: PLW2901
             if its_end:
                 link = replace(link, own_death=True)  # noqa: PLW2901
-            yield link if condition is None else _as_delayed(link, condition)
+            yield link if condition is None else _as_delayed(link, condition, effect)
     for leaf in iter_cost_leaves(getattr(definition, "cost", None)):
         link = _link(
             tree,
@@ -7723,7 +7723,25 @@ def _after_its_death(condition: object, node: TypedMirrorNode) -> bool:
     )
 
 
-def _as_delayed(link: DeathLink, condition: object) -> DeathLink:
+def _delayed_watched_side(condition: object, node: object) -> str:
+    """Whose the object of a delayed trigger's own event is, ``""`` where its filter
+    does not say: "until end of turn, whenever a creature an opponent controls is
+    dealt damage, destroy it" (Green Dragon) is theirs. The instruction's "it" names
+    the delayed trigger's object (CR 603.7), not the object of the ability that makes
+    it (CR 603.2): the card itself, on its own entering."""
+    named = tag_of(getattr(node, "target", None))
+    if tag_of(condition) != "WheneverEvent" or named not in _EVENT_OBJECTS - _IT:
+        return ""
+    trigger = getattr(condition, "trigger", None)
+    watched = getattr(trigger, "valid_target", None) if named == "EventTarget" else None
+    if tag_of(watched) not in _FILTERS:
+        watched = getattr(trigger, "valid_card", None)
+    if tag_of(watched) not in _FILTERS:
+        return ""
+    return _side(filter_controller(watched), "")
+
+
+def _as_delayed(link: DeathLink, condition: object, node: object = None) -> DeathLink:
     """A link of an instruction inside a delayed triggered ability (CR 603.7):
     delivered by that ability (``delayed``), going off as often as the ability
     that creates it (``via``: Sneak Attack's sacrifice comes once per
@@ -7742,7 +7760,11 @@ def _as_delayed(link: DeathLink, condition: object) -> DeathLink:
     ) == _DIES
     mode = getattr(trigger, "mode", None)
     delayed = replace(
-        link, delivery="delayed", via=link.delivery, refires=whenever and death
+        link,
+        delivery="delayed",
+        via=link.delivery,
+        refires=whenever and death,
+        whose=_delayed_watched_side(condition, node) or link.whose,
     )
     if whenever and not death and mode != "YouAttack":
         # the number has no rate for that event (Dan's decision, 2026-11-29)
@@ -8601,7 +8623,9 @@ def death_links(
                     # of a graveyard, off no battlefield
                     node_links = []
                 if condition is not None:
-                    node_links = [_as_delayed(link, condition) for link in node_links]
+                    node_links = [
+                        _as_delayed(link, condition, node) for link in node_links
+                    ]
                 unit_links.extend(node_links)
                 link_nodes.extend([node] * len(node_links))
         words = ability_blockers(tree, unit)

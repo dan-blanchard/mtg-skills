@@ -783,6 +783,7 @@ Bestial Fury	rr
 Bestial Menace	r
 Betor, Kin to All	rrr
 Betrayal at the Vault	r
+Betroth the Beast	r
 Bewildering Blizzard	ss
 Bewitching Leechcraft	s
 Beyeen Coast	rr
@@ -1878,6 +1879,7 @@ Deadly Cover-Up	srrr
 Deadly Dispute	s
 Deadly Rollick	s
 Deadpool, Trading Card	rs
+Death Begets Life	sr
 Death Cloud	r
 Death Frenzy	sr
 Death Spark	s
@@ -2366,6 +2368,7 @@ Elesh Norn	rr
 Elfhame Druid	ru
 Eligeth, Crossroads Augur	r
 Eliminate the Competition	r
+Eliminate the Impossible	rsr
 Elite Javelineer	s
 Elite Scaleguard	rr
 Elite Spellbinder	u
@@ -3059,6 +3062,7 @@ Getaway Car	r
 Geth's Summons	s
 Geth's Verdict	r
 Gev, Scaled Scorch	rr
+Ghalta and Mavren	rr
 Ghalta, Stampede Tyrant	r
 Ghastly Discovery	sr
 Ghave, Guru of Spores	ssr
@@ -3305,6 +3309,7 @@ Great Divide Guide	r
 Great Hall of Starnheim	rsr
 Great Hall of the Biblioplex	ruus
 Greed	s
+Green Dragon	r
 Green Goblin, Back for More	ss
 Green Sun's Zenith	rr
 Greenbelt Rampager	rr
@@ -4396,6 +4401,7 @@ Locust Spray	su
 Lodestone Needle	us
 Loki, God of Mischief	s
 Long Rest	rrs
+Long River Lurker	u
 Long-Range Sensor	rs
 Longshot Squad	u
 Longtusk Stalker	rrrr
@@ -4497,6 +4503,7 @@ Magmaroth	sr
 Magmasaur	rrr
 Magmatic Force	s
 Magmatic Galleon	ss
+Magnetic Snuffler	rs
 Magnetic Web	sr
 Magnificent End	s
 Magnify	s
@@ -4516,6 +4523,7 @@ Make an Example	u
 Malady Invoker	r
 Malamet Battle Glyph	rrr
 Malboro	ur
+Malcolm, Alluring Scoundrel	ssr
 Malcolm, Keen-Eyed Navigator	r
 Malcolm, the Eyes	r
 Malevolent Rumble	ur
@@ -4803,11 +4811,13 @@ Moldering Gym	r
 Mole Man, Moloid Master	rs
 Molten Echoes	rrrr
 Molten Exhale	s
+Molten Gatekeeper	uus
 Molten Man, Inferno Incarnate	rs
 Molten Note	rs
 Molten Tide	r
 Molten-Core Maestro	sr
 Molting Snakeskin	r
+Moment of Glory	sr
 Moment of Silence	r
 Momentum Breaker	ru
 Momo, Friendly Flier	s
@@ -4910,6 +4920,7 @@ Myr Galvanizer	s
 Myrel, Shield of Argive	r
 Myrkul's Edict	r
 Mysterio's Mirage	r
+Mysterious Limousine	sr
 Mystery Key	ss
 Mystic Barrier	rr
 Mystic Forge	r
@@ -5623,6 +5634,7 @@ Puca's Covenant	u
 Puca's Mischief	r
 Pugnacious Hammerskull	r
 Pugnacious Pugilist	rs
+Pull	rrr
 Pull from Eternity	r
 Pull from Tomorrow	r
 Pull from the Deep	rs
@@ -5641,6 +5653,7 @@ Purelace	r
 Puresteel Paladin	r
 Purestrain Genestealer	rrr
 Purphoros, God of the Forge	ss
+Push	s
 Putrefy	u
 Putrid Goblin	r
 Pyramids	u
@@ -5813,6 +5826,7 @@ Reaper's Talisman	sr
 Reassembling Skeleton	r
 Rebel Informer	r
 Rebel Salvo	sr
+Rebellious Captives	r
 Reborn Hero	rr
 Rebuild	su
 Rebuking Ceremony	r
@@ -5832,12 +5846,15 @@ Reconnaissance	r
 Reconstruct History	rs
 Recross the Paths	u
 Recruiter of the Guard	r
+Recursive Recruitment	rr
 Red Hulk	rr
 Red Mage's Rapier	rs
 Redcap Gutter-Dweller	rrrr
 Redirect	r
 Redoubled Stormsinger	rr
+Redrock Sentinel	s
 Redshift, Rocketeer Chief	ur
+Redtooth Genealogist	r
 Reduce	r
 Reduce to Dreams	s
 Reef Shaman	r
@@ -6346,6 +6363,7 @@ Seymour Flux	rs
 Shackle Slinger	u
 Shackles of Treachery	rsr
 Shade's Form	rs
+Shadow Prophecy	u
 Shadow Summoning	s
 Shadow of the Goblin	ssss
 Shadow, Mysterious Assassin	rr
@@ -6835,6 +6853,7 @@ Stingerback Terror	u
 Stingerquill Voxmancer	r
 Stinging Cave Crawler	r
 Stinkweed Imp	rr
+Stirring Honormancer	u
 Stitch in Time	u
 Stitcher's Graft	rr
 Stitcher's Supplier	ss
@@ -7274,6 +7293,7 @@ The Hunger Tide Rises	rrrur
 The Huntsman's Redemption	rurr
 The Indomitable	s
 The Infamous Cruelclaw	rr
+The Invincible Iron Man	rr
 The Kami War	rurr
 The Kingpin of Crime	rru
 The Last Agni Kai	rrr
@@ -7520,6 +7540,7 @@ Tome Blast	s
 Tomik, Orzhov Lawmage	s
 Tomik, Wielder of Law	r
 Tonberry	r
+Tony Stark	us
 Too Greedily, Too Deep	rr
 Tooth and Claw	r
 Topan Freeblade	r
@@ -7570,6 +7591,7 @@ Trail of Crumbs	su
 Trail of Mystery	r
 Trailblazer's Torch	r
 Train of Thought	sr
+Traitorous Blood	rsr
 Traitorous Instinct	rsr
 Tranquil Landscape	rru
 Transcendence	rr
@@ -8173,6 +8195,7 @@ Wingnut, Bat on the Belfry	rrrrs
 Winnow	rs
 Winota, Joiner of Forces	u
 Winter Sky	u
+Winter Soldier, Icy Assassin	rr
 Winter's Intervention	ss
 Winter's Night	rr
 Winter's Rest	s
@@ -8226,6 +8249,7 @@ Words of Worship	r
 World Queller	rr
 World at War	rr
 Worldly Tutor	r
+Worlds Within Worlds	srrs
 Worldslayer	r
 Worldspine Wurm	sr
 Worldwalker Helm	r

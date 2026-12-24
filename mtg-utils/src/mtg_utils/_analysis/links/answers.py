@@ -54,8 +54,11 @@ AN_ARRIVAL = "a sized arrival link"
 PRICE_PAID = "the part yours: paid"
 CARDS_GIVEN = "the part cards given up"
 SECOND_CASTS = "the second cast's figure"
+#: A half that asks whether the card was cast from a graveyard, on a card whose
+#: second cast, which meets it, has a figure of the link's family.
+YARD_HALVES = "the second cast's figure of its from-the-graveyard half"
 #: The carriers a card's figures show, not its links (``families.card_row``).
-FIGURED = frozenset({PRICE_PAID, CARDS_GIVEN, SECOND_CASTS})
+FIGURED = frozenset({PRICE_PAID, CARDS_GIVEN, SECOND_CASTS, YARD_HALVES})
 _CARRIER_LINKS = {A_REMOVAL: "leave", AN_ARRIVAL: "enters"}
 #: THE CLOSED LIST (G745): the only words that answer for an effect, each by the module
 #: and the constant that writes it, with the carrier that must stand on the card. It may
@@ -69,6 +72,7 @@ CLOSED = (
     ("ability_classes", "YOURS_GIVEN_UP", PRICE_PAID),
     ("draw_impact", "PRICE_ONLY", CARDS_GIVEN),
     ("boost_impact", "NO_USE", SECOND_CASTS),
+    ("boost_impact", "CONDITIONAL", YARD_HALVES),
 )
 #: The Equipment or Aura that hands a creature the ability ("sacrifice <this>").
 _HANDED_BY = "GrantingObject"
@@ -113,9 +117,113 @@ COPY_AS_IT_ENTERS = "BecomeCopy/enters"
 
 #: The word of a link whose number was worked out and came to nothing: a figure's 0.
 NOUGHT = "0"
-#: Two families that read a half of one effect each: damage's permanents and its
-#: players; what a keyword handed out does in a fight and what it protects from.
-_HALVES = (frozenset({"leave", "life"}), frozenset({"boost", "protection"}))
+
+#: WHO CARRIES WHOM: the whole list, one row a sentence. A row is (carrier family,
+#: its verbs, the arriving body's quick-pass rows, carried family, the carried words,
+#: why); empty verbs, rows or words mean any. A word is (module, constant). Nothing
+#: outside this list carries: the effect stays open. It may only shrink
+#: (``test_links_word_carriers.py`` pins it).
+_REMOVES = ("Pump", "PumpAll", "AddToughness")
+_HASTE = ("boosts", "HASTE_WORD")
+_LAND_PUT = ("arrivals_impact", "LAND_PUT")
+CARRIES = (
+    (
+        "leave",
+        _REMOVES,
+        (),
+        "boost",
+        (),
+        "a shrink: the removal number reads what it takes off the battlefield",
+    ),
+    (
+        "taken",
+        ("GainControl",),
+        (),
+        "boost",
+        (_HASTE,),
+        "a theft: the haste it gives is the taken creature's attack",
+    ),
+    (
+        "protection",
+        (),
+        (),
+        "boost",
+        (("boosts", "PROTECTION_WORD"), ("trick_impact", "PROTECTIVE_RIDER")),
+        "a hexproof or the like beside a pump: the protection number reads it",
+    ),
+    (
+        "enters",
+        (),
+        ("UNEARTH", "ONE_TURN_PUT"),
+        "boost",
+        (_HASTE,),
+        "a creature put for one turn: its rent is the turn it is there with haste",
+    ),
+    (
+        "enters",
+        (),
+        ("AVERAGE",),
+        "boost",
+        (("boosts", "KEYWORD_WORD"),),
+        "a put that sets a size and a keyword: the arriving body is read",
+    ),
+    (
+        "enters",
+        (),
+        ("GRANTED",),
+        "boost",
+        (("trick_impact", "MODAL"),),
+        "a mode that returns a creature at a new size: the returned body is read",
+    ),
+    (
+        "made body",
+        (),
+        (),
+        "enters",
+        (("arrivals_impact", "NO_VIEW"), ("arrivals_impact", "WATCHED")),
+        "an earthbent land that comes back: a step of the earthbend, its body counted",
+    ),
+    (
+        "leave",
+        (),
+        (),
+        "enters",
+        (("arrivals_impact", "BACK_AS_IT_WAS"),),
+        "a blink: the card that comes back is no new card",
+    ),
+    (
+        "draw",
+        (),
+        (),
+        "leave",
+        (("ability_classes", "YOURS_GIVEN_UP"),),
+        "your own permanent returned to hand: the draw number counts the card back",
+    ),
+    (
+        "draw",
+        (),
+        (),
+        "enters",
+        (_LAND_PUT, ("arrivals_impact", "UNTYPED_PUT")),
+        "a card a search or a look finds: the draw number counts the card found",
+    ),
+    (
+        "mana",
+        (),
+        (),
+        "enters",
+        (_LAND_PUT,),
+        "a land put onto the battlefield: the mana number reads it",
+    ),
+    (
+        "body",
+        (),
+        (),
+        "boost",
+        (("boost_impact", "NOTHING_HELD"),),
+        "an Equipment put on the token it makes: the body counts the token",
+    ),
+)
 
 #: A permanent made a creature with no size said (a Vehicle's printed one).
 WAKES = "GenericEffect/AddType/creature"
@@ -324,11 +432,6 @@ def _zeros() -> frozenset[str]:
     return import_module(f"{__package__}.ability_classes").ZERO_ANSWERS
 
 
-@cache
-def _elsewhere() -> frozenset[str]:
-    return import_module(f"{__package__}.ability_classes").LISTED_ELSEWHERE
-
-
 @dataclass(frozen=True)
 class Standing:
     """What a card holds that can carry a word: every link of its lines, and the
@@ -346,16 +449,15 @@ class Standing:
                 lk["family"] == _CARRIER_LINKS[carrier] and lk["state"] == "sized"
                 for lk in self.links
             )
-        if carrier == SECOND_CASTS:
+        if carrier in (SECOND_CASTS, YARD_HALVES):
             return f"{carrier}:{family}" in self.figured
         return carrier in self.figured
 
 
 def _says(link: Mapping[str, Any], standing: Standing) -> bool:
     """Whether a link answers: a figure, a zero that is the number's own answer, or a
-    word of the closed list whose carrier stands. The events family's link answers as
-    it did (:func:`_answered` reads its ``alongside`` ones apart)."""
-    if link["family"] == EVENTS or link["state"] == "sized":
+    word of the closed list whose carrier stands."""
+    if link["state"] == "sized":
         return True
     why = link.get("why")
     if link["state"] == "unsized" and why in _zeros():
@@ -373,13 +475,41 @@ def _names(name: str, link: Mapping[str, Any]) -> bool:
     )
 
 
+@cache
+def _carriers() -> tuple[tuple[Any, ...], ...]:
+    """:data:`CARRIES` with its words and arrival rows read. Late: those modules read
+    this one."""
+
+    def read(module: str, constant: str) -> str:
+        return getattr(import_module(f"{__package__}.{module}"), constant)
+
+    bodies = import_module(f"{__package__}.arriving_bodies")
+    return tuple(
+        (
+            family,
+            verbs,
+            tuple(bodies.quick_row(getattr(bodies, one)) for one in rows),
+            carried,
+            frozenset(read(*word) for word in words),
+        )
+        for family, verbs, rows, carried, words, _why in CARRIES
+    )
+
+
 def _carries(other: Mapping[str, Any], link: Mapping[str, Any]) -> bool:
     """Whether the figure of ``other`` stands for the effect ``link`` has only a word
-    for: another family's does (the removal number's for a shrink, a theft's for the
-    haste it gives), but for one that reads the other half of the effect
-    (:data:`_HALVES`), unless the word itself says that family reads it."""
-    pair = {other["family"], link["family"]}
-    return len(pair) > 1 and (pair not in _HALVES or link.get("why") in _elsewhere())
+    for, by the closed list :data:`CARRIES`."""
+    return any(
+        other["family"] == family
+        and link["family"] == carried
+        and (not verbs or other["verb"] in verbs)
+        and (
+            not rows
+            or any(f" {row} " in f" {other.get('inputs', '')} " for row in rows)
+        )
+        and (not words or link.get("why") in words)
+        for family, verbs, rows, carried, words in _carriers()
+    )
 
 
 def _left_open(
@@ -406,6 +536,21 @@ def _left_open(
     )
 
 
+def _by_events(
+    name: str, links: Sequence[Mapping[str, Any]], standing: Standing | None
+) -> bool:
+    """Whether the events family's own links of ``name`` answer it: on the meter by a
+    figure, and by none where a second half of it has only a word (a creature that
+    can't block, and the attack it is then made to make). Without ``standing`` (which
+    effects have a link at all) a word does, but beside a counted effect."""
+    mine = [lk for lk in links if lk["family"] == EVENTS and lk["verb"] == name]
+    if standing is None:
+        return any(not lk.get("alongside") or lk["state"] == "sized" for lk in mine)
+    return any(_says(lk, standing) for lk in mine) and all(
+        _says(lk, standing) or lk.get("why") in ("", None, NOUGHT) for lk in mine
+    )
+
+
 def _answered(
     name: str,
     names: Collection[str],
@@ -414,15 +559,8 @@ def _answered(
     spent: bool,
     standing: Standing | None,
 ) -> bool:
-    if any(
-        name in lk.get("folds", ())
-        or (
-            lk["family"] == EVENTS
-            and lk["verb"] == name
-            # beside a counted effect only a figure answers: a word leaves it open
-            and (not lk.get("alongside") or lk["state"] == "sized")
-        )
-        for lk in links
+    if any(name in lk.get("folds", ()) for lk in links) or _by_events(
+        name, links, standing
     ):
         return True
     if standing is None:
@@ -529,6 +667,7 @@ __all__ = [
     "A_REMOVAL",
     "BESIDE_ITS_OWN",
     "CARDS_GIVEN",
+    "CARRIES",
     "CLOSED",
     "FIGURED",
     "KEYWORD_PUT",
@@ -545,6 +684,7 @@ __all__ = [
     "TOKEN_BODY",
     "UNREAD_TOKENS",
     "WAKES",
+    "YARD_HALVES",
     "Standing",
     "beside_learned",
     "closed_words",

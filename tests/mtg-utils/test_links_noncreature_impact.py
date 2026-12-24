@@ -592,3 +592,31 @@ def test_a_condition_takes_the_one_condition_value():
     ).kinds.artifact
     assert gated == pytest.approx(plain * LIMITED.conditional)
     assert gated < plain
+
+
+def test_a_sweep_takes_its_other_kinds_beside_the_creatures():
+    """ "Destroy all creatures and enchantments" takes both: its enchantments are a
+    count of their own, no alternative to a creature."""
+    got = permanents_removed(test_card("Death Begets Life"), LIMITED)
+    for side, low, high in (("theirs", 0.13, 0.19), ("yours", 0.11, 0.17)):
+        removed = getattr(got, side)
+        assert low < removed.kinds.enchantment < high
+        assert removed.alternative.total == 0
+    ultimatum = permanents_removed(test_card("Ruinous Ultimatum"), LIMITED).theirs
+    assert 0.11 < ultimatum.kinds.artifact < 0.16
+    assert 0.13 < ultimatum.kinds.enchantment < 0.19
+    assert ultimatum.alternative.total == 0
+    one = permanents_removed(test_card("Vindicate"), LIMITED).theirs
+    assert one.kinds.total == 0
+    assert one.alternative.land > 0.3
+
+
+def test_what_is_attached_to_creatures_is_no_land():
+    """End Hostilities takes what is attached to creatures: an Equipment or an Aura
+    (CR 704.5p), never a land, a planeswalker or a battle."""
+    got = permanents_removed(test_card("End Hostilities"), LIMITED).theirs
+    assert got.kinds.land == got.kinds.planeswalker == got.kinds.battle == 0
+    assert got.alternative.total == 0
+    assert 0.15 < got.kinds.artifact < 0.22
+    assert 0.17 < got.kinds.enchantment < 0.25
+    assert noncreature_impact.ATTACHED_ONLY in got.words

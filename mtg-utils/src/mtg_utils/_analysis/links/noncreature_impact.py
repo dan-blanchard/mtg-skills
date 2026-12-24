@@ -144,6 +144,7 @@ from mtg_utils._analysis.links import fed, gates, how_many
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.body_presence import split_levels
 from mtg_utils._analysis.links.deaths import (
+    ability_key,
     card_leave_links,
     kept_by_you,
     leave_arms_read,
@@ -176,6 +177,13 @@ from mtg_utils._analysis.links.impact import (
 from mtg_utils._analysis.links.impact import (
     counted_links as removal_counted_links,
 )
+from mtg_utils._card_ir.crosswalk.reads import (
+    filter_core_types,
+    list_field,
+    or_arms,
+    tag_of,
+)
+from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
@@ -286,6 +294,14 @@ LOYALTY = "unsized: damage of a size nobody knows to a planeswalker"
 NO_LOSS = "0: damage to a battle takes nothing from its controller (CR 310.12b)"
 UNREAD = "unsized: a narrowing the supply cannot read"
 RIDER = "unsized: a rider on one object"
+#: "All permanents attached to creatures": of this number's kinds an Equipment's
+#: (CR 301.5) and an Aura's alone can be, every other being unattached at once
+#: (CR 704.5p); the supply counts no attached one apart.
+ATTACHED_ONLY = (
+    "attached to creatures: artifacts and enchantments alone can be, and every one"
+    " is counted, attached or not: high"
+)
+_CAN_ATTACH = frozenset({"artifact", "enchantment"})
 ARM_DROPPED = (
     "unsized: an Or target's arm whose own narrowing the links drop (its kinds)"
 )
@@ -582,6 +598,28 @@ def reads_link(link: DeathLink, side: Side) -> bool:
         and (link.back != "blink" or kept_by_you(link))
         and not link.tokens_only
         and any(t in _TYPE_KINDS for t in link.types)
+    )
+
+
+def _attached_to_creatures(filt: object) -> bool:
+    """Whether an arm of ``filt`` names what is attached to a creature."""
+    return any(
+        tag_of(prop) == "AttachedTo"
+        and tag_of(to := getattr(prop, "to", None)) == "Host"
+        and list_field(getattr(to, "filter", None), "type_filters") == ["Creature"]
+        for arm in or_arms(filt)
+        for prop in list_field(arm, "properties")
+    )
+
+
+def takes_the_attached(card: dict, link: DeathLink) -> bool:
+    """Whether ``link`` is of an instruction that takes "all permanents attached to
+    creatures" (End Hostilities), read from the tree."""
+    return "Permanent" in link.types and any(
+        _attached_to_creatures(getattr(effect.node, "target", None))
+        for tree in trees_for(dict(card))
+        for unit in tree.units
+        for effect in unit.effects
     )
 
 
@@ -1338,9 +1376,15 @@ def link_removed(card: dict, link: DeathLink, board: Board, side: Side) -> _Take
         kstatus = _worse(kstatus, _kst(once))
         cstatus = _worse(cstatus, _cst(once))
         words |= once.words
+    got = admitted(link)
+    if isinstance(got, Admitted) and takes_the_attached(card, link):
+        got = got._replace(
+            kinds=tuple(one for one in got.kinds if one[0] in _CAN_ATTACH)
+        )
+        kinds = Kinds(**{k: v for k, v in kinds._asdict().items() if k in _CAN_ATTACH})
+        words |= {ATTACHED_ONLY}
     if kinds.land:
         words |= {LAND_WORTH}
-    got = admitted(link)
     if link.delivery == "triggered:cycled":
         # "When you cycle this card" (Webstrike Elite): a copy that is cast is not
         # cycled, so the counted cycled share of the copies seen
@@ -1429,12 +1473,35 @@ def _worth(value: _Both) -> float:
     return value.total
 
 
-def _beside_a_kill(link: DeathLink, links: Iterable[DeathLink]) -> bool:
+def _two_things(card: dict, link: DeathLink) -> bool:
+    """Whether ``link``'s ability damages two things apart: one instruction that can
+    hit a planeswalker and no creature, and another that can hit a creature and no
+    planeswalker ("2 damage to target opponent or planeswalker and 2 damage to up
+    to one target creature": Ravager of the Fells), read from the tree."""
+    kinds: set[tuple[bool, bool]] = set()
+    for tree in trees_for(dict(card)):
+        for index, unit in enumerate(tree.units):
+            if ability_key(tree, index, unit) != link.ability:
+                continue
+            for effect in unit.effects:
+                if tag_of(effect.node) != "DealDamage":
+                    continue
+                types = {
+                    kind
+                    for arm in or_arms(getattr(effect.node, "target", None))
+                    for kind in filter_core_types(arm)
+                }
+                kinds.add(("Creature" in types, "Planeswalker" in types))
+    return {(True, False), (False, True)} <= kinds
+
+
+def _beside_a_kill(card: dict, link: DeathLink, links: Iterable[DeathLink]) -> bool:
     """Whether ``link`` is the planeswalker half of damage that can hit a creature
     instead (one instruction, a link a kind): an alternative to that creature,
     as a "destroy target creature or planeswalker" is. Two fixed amounts that differ are
     two instructions; a counted size or a bite's may stand on one half alone. Damage to
-    "each creature and each planeswalker" hits both: no alternative."""
+    "each creature and each planeswalker" hits both, and so do two instructions aimed
+    apart (:func:`_two_things`): no alternative."""
     return (
         link.route == _TO_A_WALKER
         and link.reach != "all"
@@ -1445,6 +1512,7 @@ def _beside_a_kill(link: DeathLink, links: Iterable[DeathLink]) -> bool:
             and (None in (other.amount, link.amount) or other.amount == link.amount)
             for other in links
         )
+        and not _two_things(card, link)
     )
 
 
@@ -1467,14 +1535,17 @@ def _side(
     for one in counted_links(card, side):
         link = gates.settled(one, card, board)
         if accepts is None or accepts(link):
-            into = alternative if _beside_a_kill(link, built) else mine
+            into = alternative if _beside_a_kill(card, link, built) else mine
             into.append((link_removed(card, link, board, side), link))
     for one in counted_links_of_the_removal_number(card, side):
         link = gates.settled(one, card, board)
         if accepts is not None and not accepts(link):
             continue
         got = link_removed(card, link, board, side)
-        alternative.append((got._replace(creatures=Kinds()), link))
+        # one instruction that takes them all takes these BESIDE the creatures;
+        # one aimed at a single permanent takes a creature or one of these
+        into = mine if link.reach == "all" else alternative
+        into.append((got._replace(creatures=Kinds()), link))
     own = _summed([(_Both(t.kinds, t.creatures), link) for t, link in mine], board)
     other = _summed([(_Both(t.kinds), link) for t, link in alternative], board)
     return (

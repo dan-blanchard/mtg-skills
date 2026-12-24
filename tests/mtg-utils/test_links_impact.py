@@ -16,6 +16,7 @@ from mtg_utils._analysis.links.deaths import (
     feeds,
 )
 from mtg_utils._analysis.links.impact import (
+    BOARDS,
     BRAWL,
     COMMANDER,
     LIMITED,
@@ -2260,3 +2261,13 @@ def test_the_sixth_reviews_reads_of_counts_and_conditions():
         lk for lk in counted_links(test_card("Reciprocate")) if lk.reach == "one"
     ]
     assert COMMANDER.timed_names(recip.narrowed) == (None, 1.0)
+
+
+def test_a_delayed_trigger_s_own_object_is_whose_its_filter_says():
+    """Green Dragon's "whenever a creature an opponent controls is dealt damage,
+    destroy it" is made by its own entering: the "it" is the damaged creature."""
+    board = BOARDS["limited"]
+    theirs, link = impact(test_card("Green Dragon"), board, "theirs")
+    assert link.whose == "theirs"
+    assert 0.3 < theirs < 0.55
+    assert impact(test_card("Green Dragon"), board, "yours")[0] == 0

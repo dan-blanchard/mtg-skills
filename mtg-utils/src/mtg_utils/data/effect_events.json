@@ -378,7 +378,7 @@
     "Specialize": {"by": [], "said": "the card turning to its other face"},
     "Surveil": {"by": ["draw:Surveil"], "said": "a surveil"},
     "TargetOnly": {"by": [], "said": "a step of its own line"},
-    "Token": {"by": ["body", "mana", "life:Food", "life:GainLife", "draw:Clue", "draw:Map", "draw:Blood", "draw:Draw", "boost:Token", "made body"], "said": "a token made"},
+    "Token": {"by": ["body", "mana", "life:Food", "life:GainLife", "draw:Clue", "draw:Map", "draw:Blood", "draw:Draw", "boost:Token", "made body", "protection:ward", "protection:hexproof"], "said": "a token made"},
     "Transform": {"by": [], "said": "the card turning to its other face"},
     "TurnFaceDown": {"by": [], "said": "the card turning to its other face"},
     "TurnFaceUp": {"by": [], "said": "the card turning to its other face"},

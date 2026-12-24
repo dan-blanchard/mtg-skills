@@ -8733,9 +8733,11 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - A player OR a planeswalker (Skullcrack 2.229 life and .002 walker, Jeskai Charm 2.898 and .007): one damage, two figures that nothing marks as alternatives.
 - A use that needs a state (Unholy Heat's delirium, Galvanic Blast's metalcraft) reads .7: HIGH, tiny.
 - What aims at any permanent takes a battle second, before artifacts (`noncreature_impact._AIM`): destroying or exiling a Siege does stop it, but its owner casts a bounced one again (129 limited cards, .482 of a deck; 31 of them bounces, .121).
-- A sweep that destroys, exiles or returns creatures AND other permanents calls the other part "alternative to its creature", though it takes both (`noncreature_impact.counted_links_of_the_removal_number`: Death Begets Life .161 enchantments, Ruinous Ultimatum .135 artifacts and .161 enchantments, Crush of Tentacles; 11 limited cards; End Hostilities besides reads every artifact, .187, where it takes those attached to creatures). The sweeps by damage were mended on 2026-12-24.
+- End Hostilities counts every opposing artifact and enchantment, attached to a creature or not (no count of the attached ones): reads high.
+- "Draw a card for each permanent destroyed this way" (Death Begets Life) is one card a cast; its own figures say about 2.56. Nothing reads a count of what the same instruction destroyed, for creatures or any other kind.
 - `labels._ONE_KILL_ROUTES` holds "defense", so the `removal` key takes damage to a battle for a kill. The tuner reads that key: a slice of its own, scored.
-- Basking Broodscale's adapt reads .551 where .262 is right.
+- Unyielding Gatekeeper's leave link carries the option of its casting (`|cast`) where its unit's option is `|target`, so `test_every_link_of_an_option_carries_it` would fail with the card in the snapshot (seen on d99f271dd too).
+- Basking Broodscale's adapt mana reads .553 where .262 is right.
 - `waits.card_wait_links` keeps one arm of "a noncreature spell or a Dragon spell" (Runescale Stormbrood, Firespitter Whelp, Harnesser of Storms): read by the paused plan value alone.
 
 ### For our own parser

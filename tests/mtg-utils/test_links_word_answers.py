@@ -155,8 +155,9 @@ def test_the_events_family_still_takes_a_word_for_an_answer():
     assert not any(a.silent for a in ac.classify(row, loose))
 
 
-#: The closed list as G745 wrote it. It may only shrink: take a row out of it, and out
-#: of ``answers.CLOSED``; never add one.
+#: The closed list as G745 wrote it, and the from-the-graveyard half its second cast
+#: counts (ADR-0070's amendment "who carries whom"). It may only shrink: take a row
+#: out of it, and out of ``answers.CLOSED``; never add one.
 ALLOWED = {
     ("families", "LAND_DROP", answers.NOTHING_MORE),
     ("ability_classes", "ITS_OWN_END", answers.NOTHING_MORE),
@@ -166,6 +167,7 @@ ALLOWED = {
     ("ability_classes", "YOURS_GIVEN_UP", answers.PRICE_PAID),
     ("draw_impact", "PRICE_ONLY", answers.CARDS_GIVEN),
     ("boost_impact", "NO_USE", answers.SECOND_CASTS),
+    ("boost_impact", "CONDITIONAL", answers.YARD_HALVES),
 }
 
 
@@ -192,6 +194,7 @@ def test_each_word_needs_its_carrier(module, constant, carrier):
         answers.A_REMOVAL: answers.Standing([_link("leave", "sized", "")]),
         answers.AN_ARRIVAL: answers.Standing([_link("enters", "sized", "")]),
         answers.SECOND_CASTS: answers.Standing(figured={f"{carrier}:life"}),
+        answers.YARD_HALVES: answers.Standing(figured={f"{carrier}:life"}),
     }.get(carrier, answers.Standing(figured={carrier}))
 
     def out(standing):

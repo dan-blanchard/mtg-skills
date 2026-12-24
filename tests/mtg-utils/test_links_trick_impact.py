@@ -321,6 +321,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/ability_boost_impact.py",
         "_analysis/links/ability_classes.py",
         "_analysis/links/ambush_impact.py",
+        # the words it names for who carries whom (no number read)
+        "_analysis/links/answers.py",
         "_analysis/links/families.py",
         "_analysis/links/save_impact.py",
     ]

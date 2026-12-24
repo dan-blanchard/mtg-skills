@@ -4358,14 +4358,29 @@ def _figured(card: dict, board: Board, links: Sequence[dict]) -> list[str]:
         for f in figures_of(named["draw"], card, board, None)
     ):
         out.append(answers.CARDS_GIVEN)
-    if answers.SECOND_CASTS in asked:
+    casts = {c for c in (answers.SECOND_CASTS,) if c in asked}
+    if answers.YARD_HALVES in asked and _only_asks_the_yard(card):
+        casts.add(answers.YARD_HALVES)
+    if casts:
         again = [f for f in _second_cast_read(card, board, None) if f.value]
         out += [
-            f"{answers.SECOND_CASTS}:{name}"
-            for name in sorted(asked[answers.SECOND_CASTS])
+            f"{carrier}:{name}"
+            for carrier in sorted(casts)
+            for name in sorted(asked[carrier])
             if any(f": {named[name].label or name}: " in f.part for f in again)
         ]
     return out
+
+
+def _only_asks_the_yard(card: dict) -> bool:
+    """Whether every conditional boost of ``card`` waits only for its being cast
+    from a graveyard (phase's ``WasCast``), which its second cast meets."""
+    conditions = {lk.condition for lk in bo.card_boost_links(card) if lk.conditional}
+    return (
+        bool(conditions)
+        and conditions <= {"WasCast", "Instead(WasCast)"}
+        and _from_the_yard(card) is not card
+    )
 
 
 def figures_of(

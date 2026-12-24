@@ -561,6 +561,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/ability_boost_impact.py",
         # the word of a card that comes back as no creature: a learned line
         "_analysis/links/ability_classes.py",
+        # the words it names for who carries whom (no number read)
+        "_analysis/links/answers.py",
         "_analysis/links/arriving_bodies.py",
         # an ask the supply holds no cell for, said in asks it holds
         "_analysis/links/asked_puts.py",

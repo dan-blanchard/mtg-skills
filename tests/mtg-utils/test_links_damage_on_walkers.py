@@ -139,7 +139,7 @@ def test_two_damages_of_one_card_are_no_alternatives(name):
     walkers = [link for link in links if link.route == "loyalty"]
     assert walkers
     assert any(link.route == "damage" and link.creature for link in links)
-    assert not any(nc._beside_a_kill(link, links) for link in walkers)
+    assert not any(nc._beside_a_kill(test_card(name), link, links) for link in walkers)
 
 
 # the share of the played planeswalkers with that loyalty or less: limited's own decks,
@@ -174,3 +174,11 @@ def test_that_much_damage_nobody_counts_keeps_its_word():
     got = nc.permanents_removed(test_card("Sawblade Skinripper"), LIMITED)
     assert nc.LOYALTY in {word for word, _verb in got.left}
     assert got.theirs.alternative.planeswalker == 0
+
+
+def test_two_equal_damages_aimed_apart_are_two():
+    """2 to a player or a planeswalker and 2 to a creature: both happen."""
+    name = "Huntmaster of the Fells // Ravager of the Fells"
+    got = nc.permanents_removed(test_card(name), LIMITED).theirs
+    assert got.kinds.planeswalker > 0
+    assert got.alternative.total == 0

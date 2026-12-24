@@ -109,6 +109,12 @@ _ROWS = {
     OTHER_FACE: "AB.10",
 }
 
+
+def quick_row(reading: str) -> str:
+    """The quick pass's row that reads the body of ``reading``."""
+    return _ROWS[reading]
+
+
 CAST = "cast"
 GIVES_PERMANENT = "a cast from the graveyard also gives up a permanent, not taken off"
 RETURN_DISCARDS = "the cards a cast from the graveyard discards"

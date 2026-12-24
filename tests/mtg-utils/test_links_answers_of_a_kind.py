@@ -152,6 +152,6 @@ def test_the_played_share_and_the_token_column_are_the_kinds_own():
     kinds, creatures = _removed("Natural State")
     assert 0.192 < kinds.artifact < 0.201
     assert 0.024 < creatures.artifact < 0.032
-    snap = nc.permanents_removed(test_card("Aether Snap"), LIMITED).theirs.alternative
+    snap = nc.permanents_removed(test_card("Aether Snap"), LIMITED).theirs.kinds
     assert 0.09 < snap.artifact < 0.13
     assert 0.008 < snap.enchantment < 0.025

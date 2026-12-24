@@ -180,8 +180,9 @@ def test_the_returns_at_the_cast_file_is_pinned():
 
 def test_a_sweep_of_nonland_permanents_counts_brawls_artifacts():
     taken = permanents_removed(test_card("River's Rebuke"), BRAWL).theirs
-    assert 0.15 < taken.alternative.artifact < 0.18
-    assert 0.1 < taken.alternative.enchantment < 0.125
+    assert 0.15 < taken.kinds.artifact < 0.18
+    assert 0.1 < taken.kinds.enchantment < 0.125
+    assert taken.alternative.total == 0
 
 
 @pytest.mark.parametrize(

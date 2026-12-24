@@ -1096,7 +1096,7 @@ def _land_cost_word(link: ManaLink, card: dict) -> str:
         and link.amount == link.net == mi.LAND_DROP + back
     ):
         return RETURNED_LAND
-    if link.kind == "land" and link.lands_lost and link.lands_lost == link.amount:
+    if link.kind == "land" and link.lands_lost:
         return SWAP  # "sacrifice it. When you do, search your library for a basic ..."
     return LAND_TAKEN
 
