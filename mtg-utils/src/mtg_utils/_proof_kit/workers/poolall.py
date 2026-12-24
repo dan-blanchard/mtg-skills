@@ -99,7 +99,7 @@ def basics(card: dict) -> dict:
     """kit v2, item 4: a card's basics as the card record the pool loads holds them (no
     read of ours): ``type_line``, ``mana_value`` (the record's ``cmc``), and the formats
     whose ``legalities`` entry is ``legal`` / ``restricted`` (Competitive Brawl's
-    ``restricted`` is "banned as a commander": AGENTS.md's format table)."""
+    ``restricted`` is "banned as a commander": CLAUDE.md's format table)."""
     leg = card.get("legalities") or {}
     return {
         "type_line": card.get("type_line"),

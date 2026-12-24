@@ -1592,7 +1592,10 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " the beginning of your upkeep, you may return target creature card"
         " from your graveyard to your hand.' — Ravos, Soultender) is held to"
         " one use",
-        17,
+        # 21 since four more cards' events have a counted rate (Glissa, the Traitor,
+        # Overlord of the Balemurk, Paleoloth, Veinwitch Coven): until then the word
+        # of an event without one stood on them and hid this row's
+        21,
         _held_optional(_W1),
         words=_r6,
         blocked_by=_SUPPLY_NOT_MEASURED
@@ -1619,7 +1622,10 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         "an optional repeating trigger searching or revealing a library for a"
         " named kind ('you may search your library for a Rat card' —"
         " Ratcatcher) is held to one use",
-        10,
+        # 14 since four more cards' events have a counted rate (Growth-Chamber
+        # Guardian, Pantlaza, Sun-Favored, Stronghold Arena, Trail of Mystery), as in
+        # L2a
+        14,
         _held_optional(_W3, _W1, _W2),
         words=_r6,
         blocked_by=_SUPPLY_NOT_MEASURED
@@ -1643,8 +1649,9 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         # by hand; 7 since it is not, a card exiled from your own hand is a link of
         # this family (The Eleventh Doctor) and phase v0.148.0 reads Mog, Moogle
         # Warrior's draw. An opened line keeps its links: Shanna's and Oblivious
-        # Bookworm's give no number
-        7,
+        # Bookworm's give no number; 9 since the events of Miss Highwater and Rayne,
+        # Academy Chancellor have a counted rate, as in L2a
+        9,
         _held_optional(_W4, _W1, _W2, _W3),
         words=_r6,
         blocked_by="the parked clause read (phase, or the recovery grammar)."
