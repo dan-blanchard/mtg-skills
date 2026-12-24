@@ -21,6 +21,13 @@ A launch prompt names its brief and nothing else; these hold for every agent.
   `.claude/skills/new-method/`. A guide advises; what must happen is held by a guard
   ([`guards.md`](guards.md), ADR-0075).
 - One heavy process at a time. No `pgrep -f` wait loops; leave nothing running.
+- Read the number of tests that ran, never the exit alone: `pytest` given one file name that does not exist runs
+  nothing, and a check that looked at nothing has found nothing. A check says how much it looked at, and refuses zero.
+- Piece by piece. Read what the first item of your order needs, build it, prove it, commit it; then the next. An
+  agent that read for all its items first had no room left to build half of them.
+- After laying one branch over another, compare every row of every data table with its three versions, and look for
+  names of phase's forms the data no longer holds: a joining without a conflict had lost two rows and kept two such
+  names.
 - Hand back ONCE. The report OPENS with a block "FOR THE COORDINATOR" of at most 25 lines:
   the verdict, the exact fixes, the figures, what is open.
 
