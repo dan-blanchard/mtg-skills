@@ -640,6 +640,13 @@ def test_a_target_its_controller_gives_up_is_answered():
     assert _preset_hits("Sarkhan the Mad", *kinds) == set(kinds)
 
 
+def test_a_sacrifice_its_controller_may_decline_answers_nothing():
+    """Star Athlete's "Its controller may sacrifice it. If they don't, this creature
+    deals 5 damage to that player": the permanent stays where they decline."""
+    kinds = ("universal-removal", "creature-removal", "planeswalker-removal")
+    assert _preset_hits("Star Athlete", *kinds) == set()
+
+
 @pytest.mark.parametrize("name", ["Fact or Fiction", "Fortune's Favor"])
 def test_a_pile_of_your_library_put_into_your_graveyard_is_self_mill(name):
     """ "Put one pile into your hand and the other into your graveyard": the cards come

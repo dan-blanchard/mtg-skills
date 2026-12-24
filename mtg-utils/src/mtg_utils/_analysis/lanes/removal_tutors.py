@@ -956,20 +956,28 @@ def _damage_answer_types(c: ConceptNode, unit: AbilityUnit) -> frozenset[str]:
     return _ANY if effect_reaches_permanent(c.node, unit.node) else frozenset()
 
 
-def _gives_up_its_target(c: ConceptNode, unit: AbilityUnit) -> bool:
+def _gives_up_its_target(tree: ConceptTree, c: ConceptNode, unit: AbilityUnit) -> bool:
     """Whether a sacrifice is of the permanent the ability just targeted, which its
-    controller gives up ("Target creature's controller sacrifices it" — Sarkhan the
-    Mad): that target is answered, no edict's pick of theirs."""
+    controller must give up ("Target creature's controller sacrifices it" — Sarkhan the
+    Mad): that target is answered, no edict's pick of theirs. One they may decline
+    ("Its controller may sacrifice it" — Star Athlete) answers nothing, by the fact the
+    ``removal`` key reads (``links.labels.removes_one``: the instruction's link is
+    :attr:`DeathLink.certain`)."""
+    from mtg_utils._analysis.links.deaths import instruction_link
+
     before = None
     for effect in unit.effects:
         if effect.node is c.node:
             break
         before = effect.node
-    return (
+    if not (
         sacrifices_a_target(c.node)
         and tag_of(before) == "TargetOnly"
         and filter_controller(getattr(before, "target", None)) != "You"
-    )
+    ):
+        return False
+    link = instruction_link(tree, unit, c)
+    return link is not None and link.certain
 
 
 _RemovalAnswers = tuple[tuple[ConceptNode, frozenset[str]], ...]
@@ -1081,7 +1089,7 @@ def _walk_removal_answers(
                 yield c, types
             elif c.concept == "deal_damage":
                 yield c, _damage_answer_types(c, unit)
-            elif c.concept == "sacrifice" and _gives_up_its_target(c, unit):
+            elif c.concept == "sacrifice" and _gives_up_its_target(tree, c, unit):
                 yield c, _perm_answer_types(named_object(unit, c.node))
             elif c.concept == "fight" or (
                 c.concept == "pump"
