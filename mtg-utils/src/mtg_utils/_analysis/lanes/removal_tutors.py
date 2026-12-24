@@ -942,7 +942,7 @@ def _damage_answer_types(c: ConceptNode, unit: AbilityUnit) -> frozenset[str]:
     recipient = damaged(c.node)
     if tag_of(recipient) == "ParentTargetSlot":
         recipient = named_object(unit, c.node) or recipient
-    types = _perm_answer_types(effect_filter(c.node) or recipient)
+    types = _perm_answer_types(effect_filter(c.node)) or _perm_answer_types(recipient)
     if types:
         return types
     if c.recovered_by:
@@ -953,6 +953,22 @@ def _damage_answer_types(c: ConceptNode, unit: AbilityUnit) -> frozenset[str]:
         named = frozenset(c.reading) & _RECOVERED_BURN_TYPES
         return named if named and ANY_TARGET not in c.reading else _ANY
     return _ANY if effect_reaches_permanent(c.node, unit.node) else frozenset()
+
+
+def _gives_up_its_target(c: ConceptNode, unit: AbilityUnit) -> bool:
+    """Whether a sacrifice is of the permanent the ability just targeted, which its
+    controller gives up ("Target creature's controller sacrifices it" — Sarkhan the
+    Mad): that target is answered, no edict's pick of theirs."""
+    before = None
+    for effect in unit.effects:
+        if effect.node is c.node:
+            break
+        before = effect.node
+    return (
+        tag_of(getattr(c.node, "target", None)) == "ParentTarget"
+        and tag_of(before) == "TargetOnly"
+        and filter_controller(getattr(before, "target", None)) != "You"
+    )
 
 
 _RemovalAnswers = tuple[tuple[ConceptNode, frozenset[str]], ...]
@@ -1064,6 +1080,8 @@ def _walk_removal_answers(
                 yield c, types
             elif c.concept == "deal_damage":
                 yield c, _damage_answer_types(c, unit)
+            elif c.concept == "sacrifice" and _gives_up_its_target(c, unit):
+                yield c, _perm_answer_types(named_object(unit, c.node))
             elif c.concept == "fight" or (
                 c.concept == "pump"
                 and (

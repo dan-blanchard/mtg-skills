@@ -615,7 +615,14 @@ def _preset_hits(name: str, *presets: str) -> set[str]:
 
 
 @pytest.mark.parametrize(
-    "name", ["Solar Blaze", "Wave of Reckoning", "The Akroan War", "Moonlight Hunt"]
+    "name",
+    [
+        "Solar Blaze",
+        "Wave of Reckoning",
+        "The Akroan War",
+        "Moonlight Hunt",
+        "Beastie Beatdown",
+    ],
 )
 def test_damage_said_of_an_earlier_word_still_answers_a_creature(name):
     """Each creature's damage "to itself" (Solar Blaze) reaches the creatures that deal
@@ -623,6 +630,13 @@ def test_damage_said_of_an_earlier_word_still_answers_a_creature(name):
     no planeswalker."""
     kinds = ("creature-removal", "planeswalker-removal")
     assert _preset_hits(name, *kinds) == {"creature-removal"}
+
+
+def test_a_target_its_controller_gives_up_is_answered():
+    """Sarkhan the Mad's "Target creature's controller sacrifices it": the creature is
+    yours to choose; the last ability's damage goes to a player or planeswalker."""
+    kinds = ("creature-removal", "planeswalker-removal")
+    assert _preset_hits("Sarkhan the Mad", *kinds) == set(kinds)
 
 
 @pytest.mark.parametrize("name", ["Fact or Fiction", "Fortune's Favor"])
