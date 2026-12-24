@@ -21,6 +21,14 @@ the counted files that stand, and each is QUICK PASS.
   Varma, Masked Racer). Each size among your creatures is read at its own rise; a creature
   as large or larger gains nothing.
 
+**The X that sets the size is the X that is paid** (the coordinator's ruling G750;
+`ability_boost_impact._x_paid`, one answer for the three). On each own turn the X is all the
+mana the lands leave past the cost's other mana; the use costs that other mana and that X; its
+use rate is read at the mana band of the mean cost over the turns the source is out; and a turn
+holds one such use. A waterbend X costs that same X and reads the mana ability's row, never the
+row of a cost that asks something past mana. Katara, limited: 2.085 points for no mana before,
+.943 for .471 now; Minsc's mana .166 to .828, Mirror Entity's .139 to .650 (points unmoved).
+
 BEFORE ANYTHING READS THIS NUMBER: the X of a use is all the mana the lands leave that turn,
 HIGH where other spells want it; an X that artifacts and creatures may help to pay (CR
 701.67a) is read from the lands alone, LOW. The hand's chance knows no deck built for the

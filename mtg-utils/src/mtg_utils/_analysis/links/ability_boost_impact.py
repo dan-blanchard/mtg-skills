@@ -760,7 +760,9 @@ def _event_of_a_kind(
     return easy, bi.one_there(kind, link, card, board)
 
 
-def _key(link: BoostLink, live: tuple[BoostLink, ...]) -> tuple[str, str]:
+def _key(
+    link: BoostLink, live: tuple[BoostLink, ...], band: int | None = None
+) -> tuple[str, str]:
     """(the cell key the unit reads, its fallback over the mana bands)."""
     read = ability_boost_rates()["read"]
     pt = any(_pt(lk) for lk in live)
@@ -772,20 +774,30 @@ def _key(link: BoostLink, live: tuple[BoostLink, ...]) -> tuple[str, str]:
         return key, key
     # an Aura's gift is used as a creature uses its own ability
     row = _ROWS[_SELF if link.handed else link.who] if pt else _KEYWORD_ROW
-    band = str(min(link.mana_in, int(read["top_band"])))
-    if link.other_cost:
-        return f"{_COST_ROW}|{row}|{band}", f"{_COST_ROW}|{row}|{_WHOLE}"
+    # an X paid with all the lands leave is a use of that much mana, and no other
+    # cost (waterbend is a way to pay it): ``band`` is its mean, the top one where
+    # no board is asked
+    lands = link.base_x and not link.x
+    if band is None:
+        band = int(read["top_band"]) if link.base_x else link.mana_in
+    cell = str(min(band, int(read["top_band"])))
+    if link.other_cost and not lands:
+        return f"{_COST_ROW}|{row}|{cell}", f"{_COST_ROW}|{row}|{_WHOLE}"
     speed = read["speeds"]["sorcery" if link.sorcery_speed else "instant"]
-    return f"{row}|{band}|{speed}", f"{row}|{_WHOLE}|{speed}"
+    return f"{row}|{cell}|{speed}", f"{row}|{_WHOLE}|{speed}"
 
 
 def _cell(
-    link: BoostLink, live: tuple[BoostLink, ...], *, thin: bool = False
+    link: BoostLink,
+    live: tuple[BoostLink, ...],
+    *,
+    thin: bool = False,
+    band: int | None = None,
 ) -> tuple[str, str]:
     """(the cell key read, ``""``) or (``""``, the word where none is read); with
     ``thin``, a thin cell is read (the quick pass, :data:`THIN_ROW`)."""
     rows = ability_boost_rates()["rows"]
-    key, whole = _key(link, live)
+    key, whole = _key(link, live, band)
     got = key if key in rows else whole if whole in rows else ""
     if not got:
         return "", NO_RATE_CELL
@@ -995,7 +1007,7 @@ def _gain(unit: BoostLink, card: dict, board: Board, turn: int, k: int) -> float
     if unit.base_set:
         return n * sum(
             share * _based((unit.base_set[0] + x, unit.base_set[1] + x), cell, turn)
-            for x, share in _x_added(unit, board, turn)
+            for x, share in _x_paid(unit, board, turn)[0]
         )
     gain = ((unit.power or 0) + (unit.toughness or 0)) * k
     return n * bi.cell_gain(
@@ -1009,15 +1021,20 @@ def _gain(unit: BoostLink, card: dict, board: Board, turn: int, k: int) -> float
     )
 
 
-def _x_added(unit: BoostLink, board: Board, turn: int) -> how_many.Spread:
-    """The X a base size set adds to its numbers on own turn ``turn``
-    (``BoostLink.base_x``; ``how_many.x_paid``), 0 where it adds none. An X whose
-    price the link does not hold in mana (waterbend {X}: CR 701.67a) is your mana
-    alone (LOW: artifacts and creatures tapped pay for it too)."""
+def _x_paid(unit: BoostLink, board: Board, turn: int) -> tuple[how_many.Spread, float]:
+    """(the X paid on own turn ``turn``, the mana of that use): the one answer the
+    size, the price and the rate's band all ask (the coordinator's ruling G750). A
+    base size set to X is all the mana the lands leave past the cost's other mana
+    (``how_many.x_paid``), and the use costs that other mana and the X. A waterbend
+    X, which the link does not hold in mana (CR 701.67a), is the lands' alone (LOW:
+    artifacts and creatures tapped pay for it too) and costs that same X. Every
+    other ability: no X added, and ``BoostLink.mana_in``."""
     if not unit.base_x:
-        return ((0, 1.0),)
+        return ((0, 1.0),), float(unit.mana_in)
     other = float(unit.mana_in - unit.x)
-    return how_many.x_paid(other, unit.x or 1, board, turn)
+    symbols = unit.x or 1
+    spread = how_many.x_paid(other, symbols, board, turn)
+    return spread, other + symbols * sum(x * share for x, share in spread)
 
 
 def _based(base: tuple[int, int], cell: Mapping[str, Any], turn: int) -> float:
@@ -1573,7 +1590,16 @@ def _rated(
     """The unit's worth at its M-T2 rate cell (decision 61), its thin cell where
     ``thin``."""
     data = ability_boost_rates()
-    key = _cell(link, live, thin=thin)[0]
+    mv, stays = printed_value(card), stays_as(card)
+    out = bi.weighed(turn_weights(mv, board, stays), when)
+
+    def mana_on(turn: int) -> float:
+        return _x_paid(unit, board, turn)[1]
+
+    band = None
+    if link.base_x and (there := sum(w for _u, w in out)):
+        band = round(sum(w * mana_on(u) for u, w in out) / there)
+    key = _cell(link, live, thin=thin, band=band)[0]
     cell = data["rows"][key]
     f = data["read"]["half_round"][link.held]
     s_own = float(cell[_OWN]["rate"])
@@ -1586,13 +1612,12 @@ def _rated(
         found, arr_thin, cls = came_as
         s_arr = float(found["per_arrival"])
         arr = _arrival_shares(found, cell[_OWN])
-    if unit.once_a_turn or (unit.base_set and unit.who == _SELF):
-        # "Activate only once each turn": a use-turn holds one use, never k stacked
+    if unit.once_a_turn or unit.base_x or (unit.base_set and unit.who == _SELF):
+        # "Activate only once each turn", or all your mana paid as X: a use-turn
+        # holds one use, never k stacked
         own = opp = arr = _ONCE
     denom = f[_OWN] * s_own + f[_OPP] * s_opp
     c = min(1.0, 1 / denom) if denom else 1.0
-    mv, stays = printed_value(card), stays_as(card)
-    out = bi.weighed(turn_weights(mv, board, stays), when)
     # a use that waits out summoning sickness has none on the turn it arrives (CR
     # 302.6): no cell reads it. An idle one's uses are worth nothing, their mana
     # counted
@@ -1616,19 +1641,18 @@ def _rated(
         a * s_arr * _kbar(arr) for _t, a in arrived
     )
     asked = 0.0
-    if link.delivery == _ACTIVATED and link.mana_in:
-        asked = link.mana_in * (
-            sum(
-                w
-                * (
-                    s_own * _kbar(own) * tapped_price_on(u + 1, "use")
-                    + s_opp * _kbar(opp) * tapped_price_on(u, "use")
-                )
-                for u, w in out
+    if link.delivery == _ACTIVATED and (link.mana_in or unit.base_x):
+        asked = sum(
+            w
+            * mana_on(u)
+            * (
+                s_own * _kbar(own) * tapped_price_on(u + 1, "use")
+                + s_opp * _kbar(opp) * tapped_price_on(u, "use")
             )
-            + sum(
-                a * s_arr * _kbar(arr) * tapped_price_on(t, "use") for t, a in arrived
-            )
+            for u, w in out
+        ) + sum(
+            a * s_arr * _kbar(arr) * mana_on(t) * tapped_price_on(t, "use")
+            for t, a in arrived
         )
     marks = _marks(unit, link, card, key, live)
     if cls == IDLE:
@@ -1889,7 +1913,7 @@ def _marks(
         marks.extend(_anthem_marks(unit))
     if unit.side == _EITHER:
         marks.append(bi.EITHER)
-    if link.mana_in and link.delivery == _ACTIVATED:
+    if (link.mana_in or unit.base_x) and link.delivery == _ACTIVATED:
         marks.append(SPENDS)
     return tuple(dict.fromkeys(marks))
 

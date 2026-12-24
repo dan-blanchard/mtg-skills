@@ -16,7 +16,7 @@ from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.effect_events import card_effect_event_links
-from mtg_utils._analysis.links.impact import LIMITED
+from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, Board
 from mtg_utils.testkit import test_card
 
 GIVEN_UP = "yours: cards given up"
@@ -130,9 +130,9 @@ def test_every_line_is_read(name: str) -> None:
         # 1.93 turns, the measured .478 of an attack trigger that raises one creature,
         # x .95: half a round of the step from your average creature to a 4/4 (3.0)
         ("Galion, Elvenking's Butler", ((4, 4), False), 1.15, 1.45),
-        # 1.61 turns, a use on three in ten: half a round of three creatures made 5/5
-        # to 7/7 (8.7), the mana the lands give paid as X
-        ("Katara, Water Tribe's Hope", ((0, 0), True), 1.6, 2.4),
+        # 1.61 turns x the mana rows' .06 a round (never the cost row's .1) x three
+        # creatures made 5/5 to 7/7 (8.7), and a use on arrival; the lands pay the X
+        ("Katara, Water Tribe's Hope", ((0, 0), True), 0.8, 1.2),
         # once a game, on a third of the copies: half a round of your one or two others
         # at two and X, X the mana past three (5.6)
         ("Sita Varma, Masked Racer", ((2, 2), True), 0.55, 0.85),
@@ -153,8 +153,35 @@ def test_the_x_paid_makes_the_size() -> None:
     card = test_card("Katara, Water Tribe's Hope")
     (link,) = (lk for lk in card_boost_links(card) if lk.base_set)
     bare = replace(link, base_x=False)
-    assert ab._x_added(link, LIMITED, 7) != ab._x_added(bare, LIMITED, 7)
+    (x, _), mana = ab._x_paid(link, LIMITED, 7)
+    assert x[0] > 0 == ab._x_paid(bare, LIMITED, 7)[0][0][0]
+    assert x[0] <= mana <= x[0] + 1
     # a 0/0 is no larger than any creature of yours
     assert (
         ab._gain(bare, card, LIMITED, 7, 1) == 0 < ab._gain(link, card, LIMITED, 7, 1)
     )
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "points", "mana"),
+    [
+        # G750: the X that sets the size is the X that is paid. Uses (the turns out x
+        # the rate of a use) x the mana the lands leave x the share of it that had
+        # another use, and the uses of the arrival turn
+        ("Katara, Water Tribe's Hope", LIMITED, (0.8, 1.2), (0.35, 0.6)),
+        ("Minsc, Beloved Ranger", LIMITED, (0.42, 0.58), (0.65, 1.0)),
+        ("Minsc, Beloved Ranger", COMMANDER, (0.4, 0.62), (0.7, 1.1)),
+        ("Mirror Entity", COMMANDER, (0.85, 1.15), (0.55, 0.9)),
+        ("Mirror Entity", BRAWL, (0.8, 1.2), (0.55, 0.9)),
+        # exhaust {X}{G}{G}{U}: the three other mana and the X
+        ("Sita Varma, Masked Racer", LIMITED, (0.55, 0.85), (0.6, 0.95)),
+    ],
+)
+def test_the_x_that_sets_the_size_is_the_x_paid(
+    name: str, board: Board, points: tuple[float, float], mana: tuple[float, float]
+) -> None:
+    card = test_card(name)
+    (link,) = (lk for lk in card_boost_links(card) if lk.base_set)
+    part = ab.link_ability_boost(link, card, board)
+    assert points[0] <= part.value <= points[1]
+    assert mana[0] <= part.asked <= mana[1]
