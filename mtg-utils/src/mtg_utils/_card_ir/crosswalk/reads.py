@@ -16906,6 +16906,18 @@ _PLAYER_FILTER_TAGS: frozenset[str] = frozenset(
 )
 
 
+def _is_plainly_a_creature(filt: object) -> bool:
+    """Whether a filter is the Creature type and nothing more: no other type or
+    subtype, no property, nobody's in particular. What it leaves out is every
+    creature."""
+    return (
+        tag_of(filt) == "Typed"
+        and list_field(filt, "type_filters") == ["Creature"]
+        and not list_field(filt, "properties")
+        and filter_controller(filt) is None
+    )
+
+
 def filter_can_name_creature(filt: object, *, self_is_creature: bool) -> bool | None:
     """Whether an object filter can name a creature on the battlefield: ``True``
     for the Creature or Permanent type, a creature type (CR 205.3m), a filter
@@ -16915,7 +16927,12 @@ def filter_can_name_creature(filt: object, *, self_is_creature: bool) -> bool | 
     back-reference such as "it", or a filter phase left empty), for the caller
     to read off its own context. ``SelfRef`` is the card itself, a creature
     when ``self_is_creature``. ``Or`` names one when any arm does, ``And`` when
-    no arm rules it out."""
+    one does and no arm rules it out. A ``Not`` among the arms only takes away from
+    what the others name ("a creature you don't control": the Creature type and
+    ``Not`` your permanents - Sadistic Shell Game), so ``Not`` the plain Creature
+    type rules one out and any other ``Not`` leaves the answer to them; any other arm
+    that can't say (a spell on the stack, a card exiled with the source) keeps the
+    whole unsaid."""
     tag = tag_of(filt)
     if tag == "Typed":
         if "Creature" in filter_non_types(filt):
@@ -16932,9 +16949,9 @@ def filter_can_name_creature(filt: object, *, self_is_creature: bool) -> bool | 
             return None
         return True
     if tag in ("Or", "And"):
+        arms = list_field(filt, "filters")
         parts = [
-            filter_can_name_creature(f, self_is_creature=self_is_creature)
-            for f in list_field(filt, "filters")
+            filter_can_name_creature(f, self_is_creature=self_is_creature) for f in arms
         ]
         if tag == "Or":
             if any(parts):
@@ -16942,7 +16959,10 @@ def filter_can_name_creature(filt: object, *, self_is_creature: bool) -> bool | 
             return None if None in parts else False
         if False in parts:
             return False
-        return None if None in parts else True
+        named = [p for f, p in zip(arms, parts, strict=True) if tag_of(f) != "Not"]
+        return True if named and all(named) else None
+    if tag == "Not":
+        return False if _is_plainly_a_creature(getattr(filt, "filter", None)) else None
     if tag == "SelfRef":
         return self_is_creature
     if tag in ("Any", "AnyTarget"):
