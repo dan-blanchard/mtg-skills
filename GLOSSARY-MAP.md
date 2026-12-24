@@ -17,8 +17,8 @@ edit terms inside it.
   PDF proxies. Owns the local catalog / attributed catalog / lookup
   chain / artist credit / signature vocabulary.
 - [deck-strat](./deck-strat/GLOSSARY.md) — producing Strategy Guides
-  for finished Commander / Brawl / Historic Brawl decks. Read-only
-  on the deck. Owns the strategy guide / core spine / conditional
+  for finished Commander / Brawl / Historic Brawl / Competitive Brawl
+  decks. Read-only on the deck. Owns the strategy guide / core spine / conditional
   section / role grouping / Rules Audit vocabulary.
 - [deck-forge](./deck-forge/GLOSSARY.md) — collaborative, visual
   deckbuilding (human + assistant build together in a browser). Owns

@@ -6,8 +6,8 @@ on the deck: deck-strat does not propose cuts, adds, or tuning
 changes. For tuning, run `/deck-wizard` first; `/deck-strat` consumes
 the finished list.
 
-Scope: Commander, Brawl, and Historic Brawl. 60-card constructed
-formats are out of scope in v1 — sideboard plans and matchup tables
+Scope: Commander, Brawl, Historic Brawl, and Competitive Brawl.
+60-card constructed formats are out of scope in v1 — sideboard plans and matchup tables
 are a different artifact shape and `/deck-wizard` already produces a
 sideboard guide in its Step 12 finalize.
 
