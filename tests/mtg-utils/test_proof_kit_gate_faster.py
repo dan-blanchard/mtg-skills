@@ -236,6 +236,13 @@ def test_the_gate_takes_a_suite_file_of_the_same_commit(tmp_path):
     assert seen == [tmp_path / "suite-abc123def.txt"]
 
 
+def test_a_test_that_is_expected_to_fail_is_no_failure(tmp_path):
+    waits = "1200 passed, 3 skipped, 66 xfailed (9 files in 4 chunks, 99 s)\n"
+    _m, seen, _said, code = suite_gate(tmp_path, "suite-abc123def.txt", waits)
+    assert code == 0
+    assert seen == [tmp_path / "suite-abc123def.txt"]
+
+
 @pytest.mark.parametrize(
     ("name", "text"),
     [

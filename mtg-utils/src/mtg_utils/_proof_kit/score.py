@@ -231,7 +231,8 @@ def suite_file_refusal(path: Path, head: str) -> str | None:
     last = lines[-1] if lines else ""
     if not re.search(r"\b[1-9]\d* passed\b", last):
         return f"{path.name}'s last line says no `N passed`: {last[:120]!r}"
-    if re.search(r"failed|error", last, re.IGNORECASE):
+    # whole words: "66 xfailed" are tests that wait for a rule, no failure
+    if re.search(r"\b(?:failed|errors?)\b", last, re.IGNORECASE):
         return f"{path.name}'s last line says failed or error: {last[:120]!r}"
     if "(only " in last:  # suite_locked.py --only
         return f"{path.name} is of part of the suite: {last[:120]!r}"
