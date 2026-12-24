@@ -862,7 +862,7 @@ _UNKNOWN = ("$(xargs)",)
 
 def _inside(folder: str | None, name: str) -> list[str]:
     try:
-        return sorted(os.listdir(folder)) if folder else [name]
+        return sorted(p.name for p in os.scandir(folder)) if folder else [name]
     except OSError:  # a file, a glob, or nothing yet
         return [name]
 
