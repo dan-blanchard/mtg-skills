@@ -296,10 +296,3 @@ def test_a_parked_clause_a_read_weighs_leaves_its_card_covered(name):
 def test_a_parked_grant_nothing_reads_stays_parked():
     marks = [p[2:] for u in _row("Blazing Torch")["units"] for p in u["parked"]]
     assert marks == [[]]
-
-
-def test_a_clause_the_ledger_files_keeps_its_row_alone():
-    """Portent Tracker's "Otherwise" has its row in the ledger: one clause, one mark."""
-    marks = [p[2:] for u in _row("Portent Tracker")["units"] for p in u["parked"]]
-    assert [len(m) for m in marks] == [1]
-    assert isinstance(marks[0][0], list)

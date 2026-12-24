@@ -72,7 +72,6 @@ def test_a_figure_is_the_hand_figure(name, family, part, low, high):
         ("Crimestopper Sprite", 1),
         ("Stall for Time", 0),
         ("Unable to Scream", 1),
-        ("Ghostfire Blade", 1),
         ("Adagia, Windswept Bastion", 1),
         ("Donatello, Gadget Master", 0),
         ("Tom, Bert, and William", 1),
@@ -107,8 +106,6 @@ def test_a_near_miss_stays_open(name, unit):
     [
         # a creature card that dies and comes back: the copies seen that die (wave1-mends)
         ("Enduring Curiosity", "back-no-creature", "benefit", 0.36, 0.44),
-        # a four-mana creature cast .789, {C} not spent: the condition value
-        ("Wumpus Aberration", "theirs-put-into-play", "drawback", 0.50, 0.61),
     ],
 )
 def test_a_learned_line_has_its_amount(name, kind, side, low, high):

@@ -8,6 +8,7 @@ import pytest
 from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts, having, opened
+from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED
 from mtg_utils.testkit import test_card
 
@@ -146,11 +147,18 @@ def test_the_two_events_of_an_eerie_line_add() -> None:
 
 
 def test_a_line_the_condition_reader_cannot_answer_is_opened() -> None:
-    # an attack on a BATTLE, and a face not known to wait until it is turned over
+    # an attack on a BATTLE
     for card in (
         test_card("War-Trained Slasher"),
-        test_card("Aang, Swift Savior // Aang and La, Ocean's Fury"),
         # a doubling of every Dragon, himself one of them: read without him
         test_card("Thrakkus the Butcher"),
     ):
         assert opened.open_lines(card)
+
+
+def test_a_back_face_read_by_its_turning_is_not_opened() -> None:
+    aang = test_card("Aang, Swift Savior // Aang and La, Ocean's Fury")
+    assert not opened.open_lines(aang)
+    got = fm.figures_of(fm.by_name("boost"), aang, LIMITED, None)
+    turned = {f.part: f.value for f in got}
+    assert 0.2 < turned["turned over: yours"] < 0.35
