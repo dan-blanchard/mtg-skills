@@ -1664,9 +1664,7 @@ def _damage_target_reaches(
             _damage_target_reaches(f, root, recipient)
             for f in (getattr(tgt, "filters", None) or ())
         )
-    if tt in PLAYER_BACK_REFERENCES or tt == "ParentTargetSlot":
-        # (the slot names the n-th target the ability declared: Moonlight Hunt's
-        # "that creature")
+    if tt in PLAYER_BACK_REFERENCES:
         # Deliberately excluded from the generic ``_scope_from_player_node``
         # fallback: that helper maps bare ``ParentTarget`` to scope "any"
         # for OTHER lanes' purposes (a chosen/targeted-object read), which

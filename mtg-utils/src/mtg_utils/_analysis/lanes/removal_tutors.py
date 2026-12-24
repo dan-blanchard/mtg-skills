@@ -115,6 +115,7 @@ from mtg_utils._card_ir.crosswalk import (
     untap_rider_targets,
     watches_own_action,
 )
+from mtg_utils._card_ir.crosswalk.reads import sacrifices_a_target
 from mtg_utils._card_ir.mirror.runtime import (
     MirrorVariant,
     TypedMirrorNode,
@@ -965,7 +966,7 @@ def _gives_up_its_target(c: ConceptNode, unit: AbilityUnit) -> bool:
             break
         before = effect.node
     return (
-        tag_of(getattr(c.node, "target", None)) == "ParentTarget"
+        sacrifices_a_target(c.node)
         and tag_of(before) == "TargetOnly"
         and filter_controller(getattr(before, "target", None)) != "You"
     )
