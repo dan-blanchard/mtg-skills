@@ -5,7 +5,6 @@ lanes, opponent discard, and cost reduction (split from crosswalk_signals.py).""
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
 
 from mtg_utils._analysis.lanes._shared import (
     _CAST_FROM_EXILE_PERMS,
@@ -77,7 +76,6 @@ from mtg_utils._card_ir.crosswalk import (
     iter_typed_nodes,
     iter_unit_trigger_defs,
     ki_counter_kind_refs,
-    list_field,
     mana_restricted_to_multicolored,
     manifests_for_you,
     modify_cost_mode,
@@ -859,18 +857,6 @@ _PLAYER_COUNTER_MAKER: dict[str, tuple[str, str]] = {
 _OPP_PLAYER_TAGS: frozenset[str] = frozenset({"Opponent", "Opponents", "EachOpponent"})
 
 
-def _counters_put(tree: ConceptTree) -> Iterator[tuple[ConceptNode, str]]:
-    """Each instruction of the card that puts counters, with their kind: a placement's
-    own, and a look's ("You may put one of them onto the battlefield with a shield
-    counter on it": Elspeth Resplendent)."""
-    for c in tree.effect_concepts("place_counter"):
-        yield c, counter_kind(c.node)
-    for c in (c for unit in tree.units for c in unit.effects):
-        if tag_of(c.node) == "Dig":
-            for kind, *_n in list_field(c.node, "enter_with_counters"):
-                yield c, str(kind)
-
-
 def _counter_kind_lanes(tree: ConceptTree) -> list[Signal]:
     """oil / ki / shield counter lanes (CR 122.1). Three structural arms:
 
@@ -906,8 +892,8 @@ def _counter_kind_lanes(tree: ConceptTree) -> list[Signal]:
             seen.add((key, scope))
             out.append(Signal(key, scope, "", raw, tree.name, "high"))
 
-    for c, kind in _counters_put(tree):
-        key = _PLACE_COUNTER_MAKER_KINDS.get(kind.upper())
+    for c in tree.effect_concepts("place_counter"):
+        key = _PLACE_COUNTER_MAKER_KINDS.get(counter_kind(c.node).upper())
         if key:
             fire(key, "you", c.raw)
     for c in tree.iter_concepts():

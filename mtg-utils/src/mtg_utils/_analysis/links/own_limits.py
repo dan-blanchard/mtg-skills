@@ -53,10 +53,6 @@ NO_TURN = "its own text ends it on the turn it comes: no turn out"
 LIFTED = "its own restriction, lifted on a counted share of turns"
 SELDOM = "its own restriction, seldom lifted"
 
-#: What a restriction can ask beside a kind you have (``having``'s keys): an even
-#: number of its own counters, at most or at least so many cards in your hand, no cards
-#: in either player's, and what no file counts.
-EVEN = "even counters on itself"
 HAND_AT_MOST = "hand at most"
 HAND_AT_LEAST = "hand at least"
 A_HAND_EMPTY = "a player's hand empty"
@@ -166,8 +162,6 @@ def lifts(tree: ConceptTree, condition: object) -> Lifts | None:
             brings=_brings(tree, kind),
             each_upkeep=_makes(tree, kind),
         )
-    if _even(condition):
-        return Lifts(EVEN)
     ref = getattr(getattr(condition, "lhs", None), "qty", None)
     asks = getattr(getattr(condition, "rhs", None), "value", None)
     comparator = getattr(condition, "comparator", None)
@@ -187,24 +181,6 @@ def lifts(tree: ConceptTree, condition: object) -> Lifts | None:
     if comparator == "GE" and (own_power or exiled):
         return Lifts(UNCOUNTED, asks)
     return None
-
-
-def _even(condition: object) -> bool:
-    """Whether a condition asks an even number of counters on the card itself: as many
-    as twice the half of them rounded down, the form our parser's rule for "an even
-    number of" is to write (Sab-Sunen, Luxa Embodied: phase has none, so no line reads
-    so today: ``waits_for_a_rule.tsv``)."""
-    parts = list_field(getattr(condition, "lhs", None), "exprs")
-    twice = parts[0] if len(parts) == 1 else None
-    half = getattr(twice, "inner", None)
-    counted = (getattr(half, "inner", None), getattr(condition, "rhs", None))
-    return (
-        getattr(condition, "comparator", None) == "EQ"
-        and tag_of(twice) == "Multiply"
-        and tag_of(half) == "DivideRounded"
-        and getattr(twice, "factor", None) == getattr(half, "divisor", None)
-        and all(tag_of(getattr(c, "qty", None)) == "CountersOn" for c in counted)
-    )
 
 
 def seldom(condition: object) -> str:
@@ -280,9 +256,6 @@ def met(ask: Lifts, board: Board, turn: int, age: int) -> float:
     if ask.asks in (UNCOUNTED, ONLY_WHILE):
         seldom = qp.factor(qp.row(STEP_ROW))
         return seldom if ask.asks == UNCOUNTED else 1 - seldom
-    if ask.asks == EVEN:
-        # none as it enters, one more at each of your next turns (CR 122.6)
-        return float(age % 2 == 0)
     if ask.asks in (HAND_AT_MOST, HAND_AT_LEAST, A_HAND_EMPTY):
         hand = how_many.levels(how_many.HAND, board, turn, out=False, itself=False)
         empty = sum(share for n, share in hand if not n)

@@ -13663,16 +13663,13 @@ class ResourceEvent(NamedTuple):
 
 
 #: Node tags that make or use a resource, wherever they sit under a unit (a
-#: granted ability's included). ``GainEnergy`` gets you {E};
-#: ``ExileWithEnergyCost`` lets you cast a card by paying {E} (Amped Raptor) —
-#: CR 107.14: to pay {E}, a player removes one energy counter from themselves.
+#: granted ability's included). ``GainEnergy`` gets you {E}.
 #: ``VentureIntoDungeon`` (CR 701.49a) and ``TakeTheInitiative`` (CR 727.2: taking
 #: the initiative makes that player venture into Undercity) move a venture marker.
 #: ``Foretold`` is the filter property naming foretold cards (CR 702.143c —
 #: Niko Defies Destiny, Alrund).
 _RESOURCE_NODE_TAGS: dict[str, tuple[str, str]] = {
     "GainEnergy": ("energy", "makers"),
-    "ExileWithEnergyCost": ("energy", "matters"),
     # "Activate only if you've paid or lost four or more {E} this turn"
     "EnergyPaidOrLostThisTurn": ("energy", "matters"),
     "VentureIntoDungeon": ("venture", "makers"),
