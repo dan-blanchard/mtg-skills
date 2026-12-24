@@ -86,7 +86,7 @@ ZERO_END = "# END GENERATED ZERO_INSTANCE_EFFECTS"
 PIN_FILE = Path("mtg-utils/src/mtg_utils/_phase.py")
 VARIANTS_FILE = Path("mtg-utils/src/mtg_utils/_card_ir/mirror/variants.py")
 PIN_MENTION_FILES = (
-    Path("CLAUDE.md"),
+    Path("AGENTS.md"),
     Path("docs/architecture.md"),
     Path("tests/mtg-utils/test_phase_wrapper.py"),
 )
@@ -229,7 +229,7 @@ def render_roster_counts(counts: RosterCounts, tag: str) -> str:
 
 # A LIVE pin site — the only tag mentions a bump rewrites — is the tag right
 # after ``PHASE_TAG: str = "`` (the pin), ``PHASE_TAG == "`` (the pin test), or
-# ``currently `` / ``currently ``\` (the "currently vX" mentions of CLAUDE.md
+# ``currently `` / ``currently ``\` (the "currently vX" mentions of AGENTS.md
 # and docs/architecture.md). Any
 # other mention of the old tag is dated history ("the v0.66.0 pin bump found
 # …") and must survive the bump untouched; a blanket replace rewrote those into

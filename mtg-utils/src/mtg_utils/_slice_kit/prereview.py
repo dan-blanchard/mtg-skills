@@ -96,6 +96,7 @@ def sec1(base, head, files, numstat):
         ("tests", "tests/"),
         ("docs", "docs/"),
         ("CLAUDE.md", "CLAUDE.md"),
+        ("AGENTS.md", "AGENTS.md"),
     ]
     agg = {}
     other = [0, 0, 0]
@@ -886,14 +887,16 @@ def sec6(base, head, files, numstat):
         f"docs/plans/backlog.md: " + (f"+{bl[0]} / -{bl[1]}" if bl else "unchanged")
     )
     cl = [
-        f for f in files if f == "CLAUDE.md" or re.match(r"docs/adr/0070-[^/]*\.md$", f)
+        f
+        for f in files
+        if f in ("AGENTS.md", "CLAUDE.md") or re.match(r"docs/adr/0070-[^/]*\.md$", f)
     ]
     L.append(
-        "CLAUDE.md and the ADR index: "
+        "AGENTS.md, CLAUDE.md and the ADR index: "
         + (", ".join(cl) + " TOUCHED" if cl else "untouched")
     )
     if cl:
-        look.append("CLAUDE.md or the ADR index touched: " + ", ".join(cl))
+        look.append("AGENTS.md, CLAUDE.md or the ADR index touched: " + ", ".join(cl))
     nm = [f for f in files if NUMBER_MODS.search(f)]
     fam = any(f.endswith("_analysis/links/families.py") for f in files)
     L.append(

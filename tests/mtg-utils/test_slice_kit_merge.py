@@ -149,7 +149,9 @@ class Setup:
         git(self.main, "checkout", "-q", "-b", "slice")
         self.head = commit(self.main, {"mtg-utils/src/a.py": "A = 2\n"}, "the slice")
         self.tip = commit(
-            self.main, {"docs/x.md": "merged\n", "CLAUDE.md": "c2\n"}, "text"
+            self.main,
+            {"docs/x.md": "merged\n", "CLAUDE.md": "c2\n", "AGENTS.md": "a2\n"},
+            "text",
         )
         git(self.main, "checkout", "-q", "main")
         self.out = tmp / "out"
@@ -343,7 +345,7 @@ def test_a_tip_that_changed_anything_outside_docs_and_claude_md_is_refused(
     git(s.main, "checkout", "-q", "slice")
     commit(s.main, {"mtg-utils/src/a.py": "A = 3\n"}, "sneaked")
     git(s.main, "checkout", "-q", "main")
-    refused(s, "outside docs and CLAUDE.md: mtg-utils/src/a.py")
+    refused(s, "outside docs, AGENTS.md and CLAUDE.md: mtg-utils/src/a.py")
 
 
 def test_a_branch_that_is_not_a_fast_forward_is_refused(tmp_path, monkeypatch):
@@ -448,7 +450,7 @@ def test_only_claude_md_and_markdown_under_docs_pass(tmp_path, monkeypatch, file
     git(s.main, "checkout", "-q", "slice")
     commit(s.main, files, "sneaked")
     git(s.main, "checkout", "-q", "main")
-    refused(s, "outside docs and CLAUDE.md")
+    refused(s, "outside docs, AGENTS.md and CLAUDE.md")
 
 
 def test_a_claude_md_directory_and_a_rename_across_docs_are_refused(
@@ -459,19 +461,19 @@ def test_a_claude_md_directory_and_a_rename_across_docs_are_refused(
     git(s.main, "rm", "-q", "CLAUDE.md")
     commit(s.main, {"CLAUDE.md/inner.txt": "x\n"}, "a directory")
     git(s.main, "checkout", "-q", "main")
-    refused(s, "outside docs and CLAUDE.md")
+    refused(s, "outside docs, AGENTS.md and CLAUDE.md")
     t = Setup(tmp_path / "ren", monkeypatch)
     git(t.main, "checkout", "-q", "slice")
     git(t.main, "mv", "mtg-utils/src/a.py", "docs/a.py")
     git(t.main, "commit", "-q", "-m", "moved into docs")
     git(t.main, "checkout", "-q", "main")
-    refused(t, "outside docs and CLAUDE.md")
+    refused(t, "outside docs, AGENTS.md and CLAUDE.md")
     u = Setup(tmp_path / "out", monkeypatch)
     git(u.main, "checkout", "-q", "slice")
     git(u.main, "mv", "docs/x.md", "mtg-utils/src/x.py")
     git(u.main, "commit", "-q", "-m", "moved out of docs")
     git(u.main, "checkout", "-q", "main")
-    refused(u, "outside docs and CLAUDE.md")
+    refused(u, "outside docs, AGENTS.md and CLAUDE.md")
 
 
 def test_the_tip_is_resolved_once_a_commit_made_mid_run_does_not_ride_in(

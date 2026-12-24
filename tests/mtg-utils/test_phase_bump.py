@@ -470,7 +470,7 @@ def _fake_repo(tmp_path: Path) -> Path:
     (repo / "tests/fixtures").mkdir(parents=True)
     (repo / "tests/mtg-utils").mkdir(parents=True)
     (repo / phase_bump.PIN_FILE).write_text('PHASE_TAG = "v0.66.0"\n')
-    (repo / "CLAUDE.md").write_text(
+    (repo / "AGENTS.md").write_text(
         "pin (currently v0.66.0); the v0.66.0 bump found a stale cache\n"
     )
     (repo / "docs").mkdir()
@@ -585,7 +585,7 @@ def test_dry_run_executes_every_step_in_order_and_writes_the_report(
     # step 1: every pin mention rewritten, and this process's own pin moved
     assert (repo / phase_bump.PIN_FILE).read_text() == 'PHASE_TAG = "v0.70.0"\n'
     # …only at the live sites: the dated history mention survives
-    assert (repo / "CLAUDE.md").read_text() == (
+    assert (repo / "AGENTS.md").read_text() == (
         "pin (currently v0.70.0); the v0.66.0 bump found a stale cache\n"
     )
     assert (repo / "docs/architecture.md").read_text() == (

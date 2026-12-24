@@ -146,7 +146,7 @@ changed finds nothing (its canary fails). Read the line again: right now, the ro
 anew (`_card_ir/open_lines.reading`). The last move did it by `impact/phase-0148/open_at_bump.py` beside the
 measurements.
 
-Follow CLAUDE.md's working conventions: check rules claims with `/rules-lawyer`, extend
+Follow the working conventions (`docs/dev/conventions.md`): check rules claims with `/rules-lawyer`, extend
 the shared `_card_ir/crosswalk/` walks rather than copying them, and make every
 workaround able to retire itself. When several parallel agents take the fixes, give each
 an explicit set of files and tell them never to run the rebuild steps. Finish with

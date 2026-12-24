@@ -11,7 +11,7 @@ files outside the repo, and never run in CI; their tests do.
   against a base run (`quick`), with CI's checks and the guide scoreboards (`full`).
 
 They serve the rule "an independent review before merging anything that changes a number
-or a tune" (CLAUDE.md, Working conventions): a dump says WHAT moved, card by card, so the
+or a tune" (`docs/dev/conventions.md`): a dump says WHAT moved, card by card, so the
 builder and the reviewer read the movers and nothing else; the verdict says whether a
 scoring run is needed. **The kit proves what moved, not that a move is RIGHT**: a builder
 still works each mover by hand from the card's text, and a reviewer still reads cards and
@@ -1190,7 +1190,7 @@ WHERE board = 'commander' AND cell = 'theirs' AND name IN ('Fumigate', 'End Host
 ```
 
 **Q10. One card's whole record: its numbers by board, its links' main facts and its lanes**
-(CLAUDE.md, the owner's ruling of 2026-12-04: Possessed Portal "0.099 to 5.668 of your
+(the owner's ruling of 2026-12-04: Possessed Portal "0.099 to 5.668 of your
 creatures a game on Commander").
 ```sql
 -- db: baselines/dd208ce1a18f9d7ba989f48b30afc0df234ae6ae

@@ -37,7 +37,7 @@ function that reads it, its file and key, its status on limited and on Brawl and
 
 The whole change is one diff (its path and sha256, `git apply --check` clean on the base):
 transcribe it by applying it. A table: file, change. No card name, no clause text, no numeric
-literal but 0 and 1 in the code. Whether CLAUDE.md changes (only for a new module, public
+literal but 0 and 1 in the code. Whether `docs/dev/links-map.md` changes (only for a new module, public
 entry or unit). For a NEW link family: name the terms-readers guard
 (`test_links_read_the_tree_guard.py`) and the registry row in `links/families.py` among the
 files the slice touches.
@@ -73,7 +73,7 @@ each states (the opening paragraph, the owner's decisions it builds on, the unit
 the rules table from `rules-lookup`, the shared reads extended, the registry and the coverage
 words, the census, the hand examples, `BEFORE ANYTHING READS THIS NUMBER` as numbered lines,
 the odd offers as decided, what is left out). The backlog entries to change. The ADR index
-line's title (the merger adds it). CLAUDE.md: no change, or what.
+line's title (the merger adds it). `docs/dev/links-map.md`: no change, or what.
 
 ## 8. Odd offers (decided BEFORE the builder starts; the code builds each recommendation)
 

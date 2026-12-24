@@ -12,8 +12,8 @@ and each thing that is not so is REFUSED: exit 2, one line, main as it was.
 2. Main's checkout is on ``main`` and clean, and holds no commit that origin's main lacks
    (but the tip itself, after a merge cut short): one made there by hand would ride in under
    this slice's review, so the STRANGER is named. ``<branch>`` (read to one sha, once: the
-   TIP) contains the gated head and differs from it ONLY in ``CLAUDE.md`` and in ``*.md``
-   files under ``docs/`` (the merge text; a rename counts as a delete and an add); main and
+   TIP) contains the gated head and differs from it ONLY in ``AGENTS.md``, ``CLAUDE.md`` and
+   ``*.md`` files under ``docs/`` (the merge text; a rename counts as a delete and an add); main and
    origin's main fast-forward to it. The kit that merges is main's own, never the slice's.
 3. The guards refuse what they should (``dev-guards selftest``) and are on in main's
    checkout (``_guards.install.hooks_on``).
@@ -71,7 +71,7 @@ FROZEN = f"{GUARDS}/{files.FROZEN.name}"
 REVIEWER = "slice-reviewer"
 #: What may change after a review without another, beside the merge text: the snapshot the
 #: merge remakes. (A program under ``docs/`` is none: the gate runs some.)
-_AFTER_A_REVIEW = ("AGENTS.md", "tests/fixtures/card_snapshot.json")
+_AFTER_A_REVIEW = ("tests/fixtures/card_snapshot.json",)
 #: A review's word that holds no merge up.
 _FINE = (verdicts.MERGE, "STANDS")
 #: A verdict file is a page; an outputs folder holds dumps too.
@@ -85,11 +85,13 @@ _LOOK_AT = (f"{GUARDS}/", ".claude/agents/", ".claude/skills/", ".github/", "pre
 
 
 def merge_text_only(path: str) -> bool:
-    """Whether a changed path is merge text: ``CLAUDE.md`` or a markdown file under ``docs/``.
+    """Whether a path is merge text: ``AGENTS.md``, ``CLAUDE.md``, markdown under ``docs/``.
 
     Nothing else: the gate's scoring step RUNS ``docs/plans/precon-audit/*.py``.
     """
-    return path == "CLAUDE.md" or (path.startswith("docs/") and path.endswith(".md"))
+    return path in ("AGENTS.md", "CLAUDE.md") or (
+        path.startswith("docs/") and path.endswith(".md")
+    )
 
 
 def main_checkout(start: Path) -> Path:
@@ -203,7 +205,8 @@ def _only_merge_text_since_the_gate(
     if other:
         first = ", ".join(other[:5])
         raise _refuse(
-            f"{branch} differs from the gated head outside docs and CLAUDE.md: {first}"
+            f"{branch} differs from the gated head outside docs, AGENTS.md and CLAUDE.md: "
+            f"{first}"
         )
 
 

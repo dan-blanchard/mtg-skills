@@ -398,7 +398,7 @@ Shared machinery (each the ONE place):
   `### The registry and the coverage words`; `### The census`; `### What the fix round changed`;
   `### Left out`; `### BEFORE ANYTHING READS THIS NUMBER`; `### Merged (DATE)`.
 - `docs/plans/backlog.md`: add what you find, delete what you close, same commit.
-- Do NOT edit `CLAUDE.md` (only for a new module/entry/unit) or ADR-0070's index (the merger adds
+- Do NOT edit `AGENTS.md`, or `links-map.md` (only for a new module/entry/unit), or ADR-0070's index (the merger adds
   the line; give your title in the hand-back).
 
 ## 9. Traps

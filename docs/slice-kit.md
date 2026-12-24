@@ -82,7 +82,7 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
      every `pyproject.toml` and `uv.lock` as on main) and has no such file needs none, and `proof-kit land` is left out.
   2. THE BRANCH: main's checkout is on `main` and clean, and holds no commit that origin's main lacks (one made there
      by hand is named; a main that is only behind comes up by itself); `<branch>` (read to one sha at the start, which every
-     check and the merge use) contains the gated head and differs from it only in the file `CLAUDE.md` and in
+     check and the merge use) contains the gated head and differs from it only in `AGENTS.md`, `CLAUDE.md` and in
      `*.md` files under `docs/` (the scoring step runs `docs/plans/precon-audit/*.py`; a rename counts as a
      delete and an add); main and origin's main fast-forward to it. The kit that merges is main's own: run
      it from main's checkout, not from the slice's.

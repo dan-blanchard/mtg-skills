@@ -101,7 +101,7 @@ themselves (the owner, 2026-12-17).
     git does not track.
   - `merge <gated-head> <outputs-dir> <branch> --review <verdict.json> [--remove <old baseline> ...]`:
     the ONLY way a slice reaches main. It refuses unless the merge gate passed for the gated head,
-    the branch differs from it only in docs and `CLAUDE.md`, an independent reviewer's verdict file
+    the branch differs from it only in docs, `AGENTS.md` and `CLAUDE.md`, an independent reviewer's verdict file
     says `MERGE`, and GitHub's own checks are green on that commit. The coordinator runs it.
   - `dev-guards check`: what the commit hook, the hand-back, the merge and the test suite all ask
     of the files: a new file under `_card_ir/` or `data/` has a method note
@@ -178,9 +178,9 @@ jobs, five in all (decision 50); the launch message says the count and the model
   around a value computed by hand; each test is shown to fail with its condition removed
   (`slice-kit mutate`; name the mutations).
 - DOCS: your slice's amendment is a NEW file under `docs/adr/0070/` (named in your brief); the
-  backlog updated in the same commit (delete what the slice closes). Do NOT edit `CLAUDE.md`
+  backlog updated in the same commit (delete what the slice closes). Do NOT edit `AGENTS.md`
   or the ADR's index: in your hand-back give the ADR index line's title, and a change to
-  CLAUDE.md's map ONLY if you added a module, a public entry or a unit.
+  `docs/dev/links-map.md` ONLY if you added a module, a public entry or a unit.
 - Each decision its own commit; end each commit message with the attribution lines your
   launch message gives you.
 - Delete NOTHING outside your own scratch and outputs folders. A mechanical step is a plain

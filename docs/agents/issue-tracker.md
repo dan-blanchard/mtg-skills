@@ -5,7 +5,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 ## In this repo
 
 - The repo is public: anyone can read an issue as soon as it's created. Leave out personal details, tokens and private paths.
-- `docs/plans/backlog.md` stays the list of follow-ups and settled verdicts from the tuner work (CLAUDE.md, "Check the backlog before proposing work"). Read it before writing a spec or a ticket, and copy its entries into issues only when asked.
+- `docs/plans/backlog.md` stays the list of follow-ups and settled verdicts from the tuner work (`docs/dev/conventions.md`, "Check the backlog before proposing work"). Read it before writing a spec or a ticket, and copy its entries into issues only when asked.
 
 ## Conventions
 

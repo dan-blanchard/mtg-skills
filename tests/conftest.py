@@ -44,7 +44,7 @@ def _no_network_getaddrinfo(host, *args, **kwargs):
         return _real_getaddrinfo(host, *args, **kwargs)
     msg = (
         f"test tried to reach {host!r}: tests make no real network calls "
-        "(CLAUDE.md Testing) — mock the fetch or add the card to the fixture data"
+        "(docs/dev/testing.md) — mock the fetch or add the card to the fixture data"
     )
     raise RuntimeError(msg)
 

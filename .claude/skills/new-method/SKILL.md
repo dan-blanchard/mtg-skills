@@ -37,7 +37,7 @@ PHASE=$(ls -dt ~/mtg/tuner-work/engines/phase-main-* | head -1)
 # 1. by its name, in the code
 git grep -niE '<word>|<word>' -- mtg-utils/src/mtg_utils ':!*/generated/*' | cut -c1-160 | head -40
 # 2. by its meaning, in our own pages
-git grep -niE '<word>|<word>' -- docs/dev docs/architecture.md docs/adr CLAUDE.md | cut -c1-200 | head -40
+git grep -niE '<word>|<word>' -- docs/dev docs/architecture.md docs/adr AGENTS.md | cut -c1-200 | head -40
 # 3. by its opposite, and by what turns a thing into its opposite
 git grep -niE '<the opposite>' -- mtg-utils/src/mtg_utils | cut -c1-160 | head -20
 git grep -nE 'denied|negated|"Not"|yours: bool' -- mtg-utils/src/mtg_utils/_card_ir ':!*/generated/*' | cut -c1-160 | head -20

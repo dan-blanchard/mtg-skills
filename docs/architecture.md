@@ -1,11 +1,9 @@
 # Architecture
 
-The per-skill and per-module descriptions that used to sit in `CLAUDE.md`'s Architecture
-section, moved here whole (2026-12-17) so they no longer load into every agent's context.
-`CLAUDE.md` keeps the commands, the working conventions, the `_analysis/links/` map, the
-testing rules and the format tables. Keep this file current exactly as that section was
-kept: a module, a public entry or a behaviour that changes updates its paragraph here.
-
+What each script, shared module and skill does, in full: one paragraph a script or module. Read
+the part you need, by `grep -n` for the module's name; `AGENTS.md` keeps the short list, and
+`docs/dev/links-map.md` the map of `_analysis/links/`. A change to a module, a public entry or a
+behaviour updates its paragraph here in the same commit.
 
 Mono-repo for MTG-related Claude Code skills. Each skill lives in its own directory matching the `name` field in its SKILL.md frontmatter.
 
@@ -89,7 +87,7 @@ Shared library modules (not CLI scripts):
 - **`card_images.py`** — Scryfall image-URL projection (`small` / `normal` / `art_crop`, plus every face's `normal` for a double-faced card), shared by deck-forge's views and `guide-card-hovers` (neutral, so neither imports the other's package — ADR-0050).
 - **`_analysis/multipliers.py`** — `commander_multipliers`: the deck cards that copy the commander, double or copy an ability it actually has, or lend it activated abilities from another zone — the tuner's cut protection (beside combo pieces and at-floor closers). Read off phase's trees (`DoubleTriggers` cause + affected filter vs the commander's trigger units, `CopyTokenOf` / `BecomeCopy` targets, `CopySpell` of abilities), and the zone grant off a `GrantAllActivatedAbilitiesOf` on the commander itself (Thranduil, the Elvenking; phase v0.104.0). A cascade the commander gives your spells is a trigger a copier reaches (Zhulodok, Void Gorger). The `keep` family is a repeatable instant-speed end of the turn (`crosswalk.ends_turn_at_instant_speed`) under a commander whose permanents a one-shot next-end-step trigger sacrifices (`crosswalk.end_step_sacrifices`, CR 725.1b: Sundial of the Infinite under Saheeli, Radiant Creator); `_tuner.issues.keep_search` pages it as the `commander_keeps` issue.
 - **`_analysis/commander_need.py`** (the facade over `need_model.py` — `Need`, `satisfies` —, `need_reads.py` — the supplier reads — and `need_builders.py` — the text-to-needs walks) — `commander_needs(commanders)`: what a commander's own text asks the deck for, read off its concept trees (ADR-0061) — the events its triggers fire on (surveil, a token leaving, an enchantment entering), the quantities its conditions compare (`DistinctCardTypes` of the graveyard), the resources it makes (tokens, energy, counters), the cards that do what it does, and its trigger-less payoffs; `satisfies(card, need)` is the one test, `specific_needs` keeps the needs at most `BROAD_SHARE` of the pool supplies. The scoreboard's plan-consistency line and the tuner's need pages read it. Pure: no play-rate, no deck context.
-- **`_analysis/links/`** — the map of the link families and their numbers stays in `CLAUDE.md` (its Architecture section), since every links slice reads it.
+- **`_analysis/links/`** — the map of the link families and their numbers stands in `docs/dev/links-map.md`, since every links slice reads it.
 - **`_analysis/links/at_once.py`** — a price that needs several things at once (ADR-0070's amendment "a use needs its price at once"): an activation cost that sacrifices two or more of a kind, or a waterbend, is a supply of the link (`spends`, "at once:..."), and `impact.paced` holds every family's uses to it (`most`; `on_turns` for uses whose turns are fixed). `held` reads how many of the kind you have by own turn; `unread` gives the word of a price that reads nothing (`NO_COUNT`, `OWN_MAKING`: the card's own other ability makes the kind); `narrower` marks a kind held to the wider kind's count (quick pass row AO.1).
 - **`_analysis/links/` shared reads of the second round**: four questions every family asks in one place. `gates.py`: what a whole line waits for, as a chance by own turn (`Gate`, `when(gate, mana_value, board, stays)`; `on(link, card)` for a family whose links hold `waits_for`, `beside(link, card)` for mana asked beside an arrival). `turn_events.py`: how often a thing happens in a turn, by side (`data/turn_events.json`, limited's average deck of the sets that ask). `fed.py`: the rate of an event the card's own lines bring about (`rate(card, word, board)` per turn out, `None` where neither the card nor a file answers). `aimed.py`: a round's spells of yours aimed at a creature (`a_round(event, turn)`), any player's cast left unread. The Nth of an event is `nth_event.reached`; the round's amendment (`docs/adr/0070/2026-12-23-the-second-round-by-family.md`) says which way each errs.
 
