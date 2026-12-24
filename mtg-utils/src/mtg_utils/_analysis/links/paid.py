@@ -204,6 +204,11 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     )
 
 
+def _life_paid(link: Any) -> bool:  # noqa: ANN401 - any family's link
+    """Whether an effect link is life you pay: a price, like a discard."""
+    return getattr(link, "route", "") == "pay" and link.whose == "yours"
+
+
 def used_beside(card: dict, link: Any, board: Board) -> float | None:  # noqa: ANN401
     """How many times the OTHER effects of a boost's own ability are counted over a
     game, the most of them (what is given up for it is no effect of it): a boost bought
@@ -221,6 +226,7 @@ def used_beside(card: dict, link: Any, board: Board) -> float | None:  # noqa: A
         if fam.unit(got) == link.unit
         and fam.role(got) != "cost"
         and not _pays(got)
+        and not _life_paid(got)
         and not getattr(got, "paid_on_resolution", False)
         and not getattr(got, "alongside", False)
     ]

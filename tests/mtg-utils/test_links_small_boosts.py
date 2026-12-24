@@ -56,6 +56,30 @@ def test_a_power_lowered_beside_a_draw_is_learned_by_the_power_it_takes(name, by
     assert not line.silent
 
 
+def test_a_card_drawn_under_a_condition_leaves_a_plain_shrink():
+    """Chilling Trap, -4/-0 and "If you control a Wizard, draw a card": the card is not
+    sure, so it is a plain shrink and keeps its "kept": the 3-4 band's .182 saved a
+    cast, at Brawl's .648 casts over limited's .781, .151 (before: learned, kept 0).
+    Depower, whose draw is sure, stays learned."""
+    got = _figures(testkit.test_card("Chilling Trap"), im.BRAWL)
+    assert not got[LOWERED].value
+    assert 0.14 <= got[KEPT].value <= 0.162
+    sure = _figures(testkit.test_card("Depower"), im.BRAWL)
+    assert sure[LOWERED].value
+    assert not sure[KEPT].value
+
+
+# invariant: a toughness lowered too is a shrink, never a power lowered
+def test_a_shrink_of_both_beside_a_draw_is_no_power_lowered():
+    """Afflict, "-1/-1 until end of turn. Draw a card": 0 power taken, no such line
+    (with the toughness test out it reads one power a cast, about .7)."""
+    card = testkit.test_card("Afflict")
+    assert not _figures(card)[LOWERED].value
+    assert not [
+        line for line in learned_lines(card, im.LIMITED) if line.kind == "power-lowered"
+    ]
+
+
 # invariant: with no card drawn beside it the loss of power keeps its row (B6.5)
 @pytest.mark.parametrize("name", ["Deceive the Messenger", "Jace's Scrutiny"])
 def test_a_power_lowered_with_no_draw_keeps_its_row(name):
@@ -119,6 +143,19 @@ def test_a_boost_beside_a_draw_comes_as_often_as_the_draw():
     assert _near(_uses("Kor, Cause of Vengeance"), 0.657)
 
 
+def test_life_paid_is_no_other_effect_of_the_boost_it_buys():
+    """Arrogant Poet, "you may pay 2 life. If you do, it gains flying": nothing else
+    comes of the 2 life, so how often it is paid is counted by nothing and the boost
+    reads 0 (before: .188 points, as often as the life was paid). Reckless Detective's
+    draw still says how often: .814 uses, .55 to .63 points."""
+    poet = testkit.test_card("Arrogant Poet")
+    got = _figures(poet)["yours"]
+    assert not got.value
+    assert "M-T2 left it out" in got.words[0]
+    detective = testkit.test_card("Reckless Detective")
+    assert 0.55 <= _figures(detective)["yours"].value <= 0.63
+
+
 def test_a_boost_that_a_permanent_alone_buys_is_bought_sometimes():
     """Brawl-Bash Ogre, "you may sacrifice another creature. If you do, this creature gets
     +2/+2": three tenths of its attacks, and one creature given up each time."""
@@ -138,10 +175,20 @@ def test_a_boost_that_brings_nothing_is_not_paid_for():
     assert not any(one.value for one in paid)
 
 
-# invariant: a price with neither a second effect nor a permanent keeps its word
-def test_a_price_nobody_counts_keeps_its_word():
-    card = testkit.test_card("Miasma Demon")
-    assert not _figures(card)["yours"].value
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("Skyline Scout", "a price on its trigger"),
+        ("Arrogant Poet", "M-T2 left it out"),
+    ],
+)
+def test_a_price_nobody_counts_keeps_its_word(name, word):
+    """Skyline Scout, "you may pay {1}{W}. If you do, it gains flying", and Arrogant
+    Poet, the same for 2 life: nothing else comes of the price, so no figure and the
+    word. (Poet read .188 before; Scout, a price of mana, already held.)"""
+    got = _figures(testkit.test_card(name))["yours"]
+    assert not got.value
+    assert word in got.words[0]
 
 
 # -- a creature of yours tapped for what the line does ---------------------------------
@@ -176,6 +223,16 @@ def test_a_tapped_price_that_names_no_untapped_creature_keeps_its_word(name):
     card = testkit.test_card(name)
     fam = f.by_name("taps")
     assert not any(one.value for one in f.figures_of(fam, card, im.LIMITED, None))
+
+
+# invariant: "untapped Vampires you control" is a kind no board counts, no plain price
+@pytest.mark.parametrize("name", ["Urge to Feed", "Minas Tirith Garrison"])
+def test_a_tap_of_one_kind_of_untapped_creature_is_no_price_of_any(name):
+    """Any number of untapped Vampires (Humans) you control: read as a creature tapped as
+    a price it would count any creature of yours, so it keeps its word."""
+    card = testkit.test_card(name)
+    got = f.figures_of(f.by_name("taps"), card, im.LIMITED, None)
+    assert not any(one.value for one in got)
 
 
 # -- a counter of a spell chosen before it ---------------------------------------------

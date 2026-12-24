@@ -97,6 +97,7 @@ from mtg_utils._analysis.links.boosts import (
 )
 from mtg_utils._analysis.links.choices import own_choice
 from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     card_link_impact,
@@ -285,6 +286,7 @@ FREED_ROW = "W1.freed"
 #: for a second effect that takes the first one's place ("-4/-0 instead if ...").
 LOWERED_ROW = "W3.lowered"
 _INSTEAD = "Instead("
+_DRAW_ROUTE = "draw"
 #: What a removal takes, and whom such a trample names: phase's own words.
 _BLOCKER = "Blocking"
 _ITS_BLOCKED = ("CombatRelation",)
@@ -727,7 +729,7 @@ def link_trick(link: BoostLink, card: dict, board: Board) -> Trick:
     """One one-turn link's :class:`Trick` on ``board``: 0 with its word where the
     run's population leaves it out (:func:`trick_row`), the pump part alone where a
     quick-pass row reads the word (:func:`_alone`)."""
-    if lowers_beside_a_draw(link):
+    if lowers_beside_a_draw(link, card):
         return _lowered(link, card, board)
     if rider(link, card):
         got = _rider_part(link, card, board)
@@ -743,10 +745,12 @@ def link_trick(link: BoostLink, card: dict, board: Board) -> Trick:
     return got
 
 
-def lowers_beside_a_draw(link: BoostLink) -> bool:
+def lowers_beside_a_draw(link: BoostLink, card: dict) -> bool:
     """Whether a spell lowers one creature's power for the turn, not its toughness, and
-    draws a card as well: learned (:func:`_lowered`). A whole side's loss of power has a
-    reading of its own (``boost_impact.shrinks``); a mode's draw is another mode."""
+    draws a card as well: learned (:func:`_lowered`). The card drawn is SURE: a draw
+    that waits for a condition ("If you control a Wizard, draw a card") leaves a plain
+    shrink. A whole side's loss of power has a reading of its own
+    (``boost_impact.shrinks``); a mode's draw is another mode."""
     return (
         one_turn(link)
         and link.delivery == _SPELL
@@ -758,6 +762,11 @@ def lowers_beside_a_draw(link: BoostLink) -> bool:
         and link.toughness == 0
         and (not link.conditional or link.condition.startswith(_INSTEAD))
         and trick_inputs()["population"]["cantrip"] in link.unit_effects
+        and not any(
+            drawn.conditional
+            for drawn in card_draw_links(card)
+            if drawn.unit == link.unit and drawn.route == _DRAW_ROUTE
+        )
     )
 
 

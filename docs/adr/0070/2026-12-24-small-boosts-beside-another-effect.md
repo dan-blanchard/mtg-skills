@@ -1,7 +1,8 @@
 # Small boosts beside another effect (2026-12-24, slice words-3)
 
 Five small effects that had a word and no figure (`impact/words-3/table.tsv` holds each by hand). All are quick pass
-but the last; no reader of the tuner's decisions sees them.
+but the last; no reader of the tuner's decisions sees them. No existing learned kind of the 170 fitted a lowered
+power (the nearest make a creature block, keep it from attacking or blocking, or make it lose a keyword).
 
 ## A power lowered for the turn beside a card drawn
 
@@ -9,10 +10,13 @@ but the last; no reader of the tuner's decisions sees them.
 a raise beside a draw kept nothing: they say nothing about it, not that it is worth nothing. It is LEARNED: a kind of
 its own ("lowers a creature's power for the turn, by a spell that also draws a card", group "Limits the opponent").
 
+- **The card drawn is sure**: a draw that waits for a condition ("If you control a Wizard, draw a card", Chilling
+  Trap) leaves a plain shrink with its "kept".
 - **The amount**: the spell's casts times the power it takes, never more than the creature has (at 0 or less it deals no
   damage, CR 510.1a). The card drawn keeps its own figure.
 - **One kind, one reading**: a spell of this kind that had the "kept" of a raise's row (B6.5) gives it up (Depower,
-  Shocking Grasp). A lowered power with NO draw keeps that row; one for all of their creatures keeps row B4.8.
+  Shocking Grasp: both leave PRICED for LEARNED, .0075 of play). A lowered power with NO draw keeps that row;
+  one for all of their creatures keeps row B4.8.
 - An "instead" ("-4/-0 instead if you control an outlaw") takes its counted share of the casts.
 
 ## A creature its spell keeps from combat damage
@@ -28,6 +32,7 @@ counter stand as they were.
 a price on a trigger that nobody counted (`ability_boost_impact._with_the_rest`):
 
 - beside another effect with a count of its uses, as often as THAT is counted, never more (`paid.used_beside`);
+  life you pay is a price, no other effect (Arrogant Poet keeps the word);
 - where the boost is all a permanent given up buys, on the ladder's step "sometimes" of its firings;
 - else the word stays (mana, life, cards of a kind).
 

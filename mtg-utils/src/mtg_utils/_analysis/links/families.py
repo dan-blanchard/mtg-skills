@@ -1096,7 +1096,7 @@ def _boost_parts(
 ) -> tuple[LinkPart, ...]:
     """One part: a power lowered beside a card drawn in its own unit (learned), any
     other link's value in the family's first."""
-    unit = POWER_TAKEN if tr.lowers_beside_a_draw(link) else WIN_POINTS
+    unit = POWER_TAKEN if tr.lowers_beside_a_draw(link, card) else WIN_POINTS
     return ((side or "", unit, _boost_value(card, link, side, board, _no_note)),)
 
 
@@ -2613,7 +2613,7 @@ FAMILIES: tuple[Family, ...] = (
         read=_boost_read,
         used=_boost_used,
         parts=_boost_parts,
-        worth=lambda _card, link, _side, _board: not tr.lowers_beside_a_draw(link),
+        worth=lambda card, link, _side, _board: not tr.lowers_beside_a_draw(link, card),
         learned=lambda _link, _part: "power lowered",
         folds=_boost_folds,
     ),

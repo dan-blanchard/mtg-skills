@@ -384,6 +384,12 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   tapped price of a kind or of artifacts has no count of what is there (Guild Summit's Gates, Yotia
   Declares War); a pump beside a prevention (Enshrouding Mist) keeps its row and its prevention is
   silent.
+  May wait, from its review: a tap asked as a COST has no drawback while the same tap as an
+  instruction has one (Sunshot Militia); a boost that comes with a tap is counted with nobody to
+  tap, a little high (Orphans of the Wheat); an artifact given up with an empty hand has no figure
+  and no word (Reckless Detective); a soft counter's tax that counts your graveyard is carried from
+  the soft counters, the graveyard unread (Swallowed by Leviathan); a group's pump is read on an
+  average creature, so a 4/4 that crosses no band reads high (Kor, Cause of Vengeance).
 - **"Can't be countered" and ward: what slice P4/P5 left** (2026-12-19, ADR-0070's amendment
   "can't be countered" by the countered share; ward by the direct figure): ward's deterrence
   (unread, the number reads low); opposing counter supply on Brawl and Commander from Brawl
