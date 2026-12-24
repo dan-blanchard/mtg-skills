@@ -309,13 +309,14 @@ def test_a_parked_clause_a_read_weighs_leaves_its_card_covered(name):
 def test_an_older_dumps_ledger_row_is_no_mark():
     """A dump written while the hand-made ledger stood carries the ledger's own row
     where a mark stands now: the merge gate reads such rows beside today's, and the
-    clause is unread."""
-    row = _row("Blazing Torch")
+    clause is unread. On this card everything else is read, so a mark let through
+    would make it covered."""
+    row = _row("Malicious Eclipse")
     parked = [p for u in row["units"] for p in u["parked"]]
     assert len(parked) == 1
-    plain = cv.card_class(cv.classify(row))
-    parked[0][2:] = [["Blazing Torch", 0, 0, "a kind", "a carrier"]]
-    assert cv.card_class(cv.classify(row)) == plain
+    assert cv.card_class(cv.classify(row)) == "partly"
+    parked[0][2:] = [["Malicious Eclipse", 0, 0, "a kind", "a carrier"]]
+    assert cv.card_class(cv.classify(row)) == "partly"
 
 
 # invariant: a clause no read weighs stays parked, with this mark or without it

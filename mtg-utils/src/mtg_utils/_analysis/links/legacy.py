@@ -2494,7 +2494,8 @@ DEATH: tuple[Departure, ...] = (
         # (terms.paid_mandatory: the coordinator's G107, no condition by the
         # owner's ruling on "Do X. If you do, Y" with X mandatory), today's
         # reading, no number moving
-        # 1 since phase v0.148.0 types Which of You Burns Brightest?'s payment
+        # 1 since phase v0.148.0 types the damage that Which of You Burns
+        # Brightest?'s payment buys
         1,
         _recovered_after_yours,
         reads=_drop_after,
@@ -2502,9 +2503,8 @@ DEATH: tuple[Departure, ...] = (
         " row keeps Giant Albatross's 'When this creature dies, you may pay"
         " {1}{U}. If you do, for each creature that dealt damage to this"
         " creature this turn, destroy that creature unless its controller pays"
-        " 2 life.' and Which of You Burns Brightest?'s 'you may pay {X}. If you"
-        " do, this scheme deals X damage to target opponent ...' at main's"
-        " reading (no condition), where the ruling on costs gives the"
+        " 2 life.' at main's reading (no condition), where the ruling on costs"
+        " gives the"
         " condition value until such mana is priced (Commander 0.132 to about"
         " 0.092 on each side for Giant Albatross; no row; the use-rate table,"
         " measured on activated abilities, would read about 0.036): a number"
