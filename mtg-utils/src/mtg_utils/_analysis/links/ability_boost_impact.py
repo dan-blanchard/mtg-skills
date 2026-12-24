@@ -91,7 +91,6 @@ from mtg_utils._analysis.links import (
     how_often,
     rare_conditions,
 )
-from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import trick_impact as tr
@@ -144,8 +143,6 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.links.impact import Board
 
 #: The kind of a part this module sizes (``boost_impact.Part.kind``).
-#: Haste for the turn on the tokens the same ability makes.
-MADE_HASTE_ROW = "R2B.G10.o4"
 ABILITY = "a one-turn boost by an ability"
 
 MEASURED = "measured"
@@ -1230,44 +1227,6 @@ def _others_out(link: BoostLink, card: dict, board: Board) -> bi.When | None:
     return at
 
 
-def _made_with_haste(link: BoostLink, card: dict, board: Board) -> bi.Part | None:
-    """The attack of the tokens an ability of your own turn just made and gave haste for
-    the turn (CR 302.6, 702.10b), in the opponent's life points: each token the count
-    reads, on the turn it is made, attacks as often as a creature of its size does on
-    its
-    first able turn, less those blocked (row :data:`MADE_HASTE_ROW`; another keyword of
-    the same turn is not read: LOW). ``None`` where it gives none, and for an ability
-    that may come on an opponent's turn."""
-    from mtg_utils._analysis.links.token_bodies import card_token_body_links
-
-    yours = link.sorcery_speed or (
-        link.delivery == "triggered:phase" and link.event_own
-    )
-    made = [lk for lk in card_token_body_links(card) if lk.unit == link.unit]
-    if bp.HASTE not in folded_keywords(link) or not yours or len(made) != 1:
-        return None
-    body = made[0].body
-    rate = bp.haste_arrival_input()["first"]["by_kind"].get(bp.kind_of(body))
-    if rate is None or bp.HASTE in body.keywords:
-        return None
-    each = rate["attack"] * (1 - rate["blocked"]) * (body.power or 0)
-    life = im.body_worth(card, made[0], board, lambda _turn: each)
-    if not life:
-        return None
-    here = "measured" if board.name == im.LIMITED.name else "carried"
-    return qp.quick(
-        bi.Part(
-            ABILITY,
-            link.unit,
-            link.ability,
-            inputs=((bi.GIVEN_HASTE, here),),
-            status=STATED,
-            life=life,
-        ),
-        qp.row(MADE_HASTE_ROW),
-    )
-
-
 def link_ability_boost(
     link: BoostLink,
     card: dict,
@@ -1291,10 +1250,9 @@ def link_ability_boost(
     got = _unit_boost(
         link, card, board, lifted=lifted, alone=alone, level=level, when=when
     )
-    if link.on_made is not None:
-        hasty = _made_with_haste(link, card, board)
-        if hasty is not None:
-            return replace(hasty, asked=got.asked)
+    hasty = bi.made_haste(link, card, board, ABILITY)
+    if hasty is not None:
+        return replace(hasty, asked=got.asked)
     if not lifted and level is None and when is None and tr.rider(link, card):
         return _rider_part(link, card, board, alone=alone) or bi.Part(
             ABILITY, link.unit, link.ability, word=CONDITIONAL

@@ -13,6 +13,7 @@ from mtg_utils._analysis.links import at_once
 from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links.arriving_bodies import arrivals
+from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.draws import A_ROUND, OWN_TURNS, card_draw_links
 from mtg_utils._analysis.links.enters import card_enter_links
 from mtg_utils._analysis.links.impact import LIMITED
@@ -144,9 +145,10 @@ def test_a_role_on_the_returned_creature_is_in_its_body() -> None:
 
 
 def test_a_role_and_a_gift_another_family_reads_are_not_read_twice() -> None:
-    # its own Role is a boost link: the arriving body leaves it out
+    # its own Role is in the size of the body it puts there, and no boost link beside it
     puts = card_enter_links(test_card("Return Triumphant"))
-    assert [one.role for one in puts] == [0]
+    assert [one.role for one in puts] == [1]
+    assert not card_boost_links(test_card("Return Triumphant"))
     # a promised gift is no draw of theirs alone
     gifts = card_draw_links(test_card("Long River's Pull"))
     assert not any(di.theirs_alone(one) for one in gifts)

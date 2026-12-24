@@ -31,6 +31,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_predicates,
     list_field,
 )
+from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -167,6 +168,16 @@ TWO_TO_X = "n:two_to_x"
 #: The counters on the card itself, where each use of the asking ability puts one
 #: there first: the uses so far, this one among them.
 OWN_USES = "n:own_uses"
+#: The same where each use puts its counter there AFTER it counts them: the uses before
+#: this one.
+EARLIER_USES = "n:earlier_uses"
+#: One of the two piles a player's cards were split into, another player choosing which
+#: goes where: this and the cards split.
+HALF_OF = "n:half_of:"
+#: The creature cards in your graveyard once the same line has milled cards: this, the
+#: cards milled, a colon and the types of card it counts (the milled ones of each type,
+#: and the creature cards that were there).
+MILLED = "n:milled:"
 #: The loyalty counters on the planeswalker itself: as many as it is printed with (what
 #: its other abilities add and take unread).
 OWN_LOYALTY = "n:own_loyalty"
@@ -688,11 +699,13 @@ def _named_lands(qty: object) -> bool:
 
 def _died(qty: object) -> str:
     """The key of a count of the creatures that died this turn (CR 700.4): yours, or
-    any player's; ``""`` for any other."""
+    any player's; ``""`` for any other. "Each creature that left the battlefield", to
+    wherever, is at least those that died (LOW: one returned to a hand or exiled)."""
     q = cast("Any", qty)
-    moved = (str(getattr(q, "from_", "")), str(getattr(q, "to", "")))
+    to = getattr(q, "to", None)
     creatures = (
-        moved == ("Battlefield", "Graveyard")
+        str(getattr(q, "from_", "")) == "Battlefield"
+        and (to in (None, MISSING) or str(to) == "Graveyard")
         and filter_core_types(q.filter) == ("Creature",)
         and not set(filter_predicates(q.filter)) - {_ON_THE_BATTLEFIELD}
         and len(list_field(q.filter, "type_filters")) == 1
@@ -797,6 +810,8 @@ def levels(key: str, board: Board, turn: int, *, out: bool, itself: bool) -> Spr
         return ((1, 1.0),)
     if key == POWER:
         return _around(board.mean_power())
+    if key.startswith(HALF_OF):
+        return _around(int(key.removeprefix(HALF_OF)) / TWO)
     if key.startswith(VALUE):
         return _around(_mean_value(key.removeprefix(VALUE), board, turn))
     if (one := _there_or_not(key, board, turn)) is not None:
@@ -863,6 +878,18 @@ def _its_own_uses(card: dict, board: Board, turn: int) -> Spread:
     here = [(turn - came + 1, w) for came, rows in out for t, w in rows if t == turn]
     whole = math.fsum(w for _n, w in here)
     return _merged((n, w / whole) for n, w in here) if whole else ((1, 1.0),)
+
+
+def _with_the_milled(key: str, turn: int) -> Spread:
+    """:data:`MILLED` on own turn ``turn``: the creature cards already there, and each
+    card milled at the chance one off a library is of a type counted."""
+    many, _, kinds = key.removeprefix(MILLED).partition(":")
+    of_them = card_kinds.off_the_top(tuple(kinds.split(ARMS)))
+    milled = tuple(
+        (n, having.tail(int(many), of_them, n) - having.tail(int(many), of_them, n + 1))
+        for n in range(int(many) + 1)
+    )
+    return _added(having.buried(turn), milled)
 
 
 def _two_to_x(card: dict, board: Board, turn: int) -> Spread:
@@ -973,12 +1000,17 @@ def levels_of(
         return grown.levels(card, board, turn)
     if key == having.BURIED:
         return having.buried(turn)
+    if key.startswith(MILLED):
+        return _with_the_milled(key, turn)
     if key == OWN_USES:
         return _its_own_uses(card, board, turn)
     if key == TWO_TO_X:
         return _two_to_x(card, board, turn)
     if key.startswith((having.GRAVEYARD, having.ATTACKING)):
         return having.counted(key, turn)
+    if key == EARLIER_USES:
+        now = _its_own_uses(card, board, turn)
+        return tuple((n - 1, share) for n, share in now)
     if key.endswith(BASIC_TYPES):
         more = key.removeprefix(PLUS).partition(":")[0] if key != BASIC_TYPES else "0"
         return tuple((n + int(more), p) for n, p in basic_types(card, turn))

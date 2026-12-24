@@ -495,7 +495,8 @@ def _by_profile(
 def _with_counters(
     got: ar.LinkArrived, link: EnterLink, card: dict, board: Board
 ) -> ar.LinkArrived:
-    """A sized put with the +1/+1 counters it brings, on each arriving creature."""
+    """A sized put with the +1/+1 counters it brings, on each arriving creature; a
+    Role's raise that comes later (:attr:`EnterLink.role_later`) from that turn on."""
     grown = arrives_with(link)[0]
     if not got.events.presence or not got.events.yours_creature or grown <= 0:
         return got
@@ -503,7 +504,7 @@ def _with_counters(
     total = sum(x for _t, x in profile)
     if total <= 0:
         return got
-    more = sum(x * _grown_by(t, grown) for t, x in profile) / total
+    more = sum(x * _grown_by(t + link.role_later, grown) for t, x in profile) / total
     points = got.events.presence + got.events.yours_creature * more
     marks = tuple(
         ITS_COUNTERS if m == ar.ENTERS_WITH and _all_read(link) else m

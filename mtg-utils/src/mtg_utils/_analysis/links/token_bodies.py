@@ -13,11 +13,18 @@ own on the tree: it is an average creature of yours. Facts, never a verdict.
 from __future__ import annotations
 
 from dataclasses import dataclass, fields, replace
+from typing import Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import bodies as bl
-from mtg_utils._analysis.links import how_many
-from mtg_utils._analysis.links.boosts import BoostLink, _count_key, _fixed, boost_links
+from mtg_utils._analysis.links import how_many, token_counts
+from mtg_utils._analysis.links.boosts import (
+    COUNTER,
+    BoostLink,
+    _count_key,
+    _fixed,
+    boost_links,
+)
 from mtg_utils._analysis.links.creature_body import CreatureBody, body_of
 from mtg_utils._analysis.links.deaths import (
     ability_key,
@@ -35,12 +42,14 @@ from mtg_utils._card_ir.crosswalk.core import (
     walk_effect_chain,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
+    filter_controller,
     filter_inzone_zones,
     filter_predicates,
     fixed_count,
     has_fixed_count,
     list_field,
     node_duration,
+    normalised_keyword_name,
     or_arms,
     tag_of,
 )
@@ -90,11 +99,14 @@ class TokenBodyLink(bl.BodyLink):
     #: What its size counts AS IT IS MADE ("an X/X, where X is ..."): ``how_many``'s and
     #: ``having``'s keys, an ``{X}`` paid ``how_many.PAID_X``, counters no file holds
     #: ``how_many.SOME``; how much each one counted adds to each side; and whether that
-    #: size is +1/+1 counters the same ability puts on it (:func:`_laid`). A size
-    #: that goes on counting is the body's own (``CreatureBody.counted``).
+    #: size is +1/+1 counters the same ability puts on it (:func:`_laid`), on top of
+    #: the size printed on it. A size that goes on counting is the body's own
+    #: (``CreatureBody.counted``).
     sized_by: str = ""
     size_times: int = 1
     laid: bool = False
+    #: The keywords the next sentence gives it for good, folded; they are in ``body``.
+    taught: tuple[str, ...] = ()
     #: A static of the maker's own raises tokens of this kind ("Elementals you control
     #: get +1/+1"): a printed toughness of 0 lives by it (CR 704.5f).
     raised: bool = False
@@ -308,27 +320,69 @@ def _counted(amount: object) -> tuple[str, int]:
     return _count_key(amount)
 
 
-def _laid(unit: AbilityUnit, node: TypedMirrorNode) -> tuple[str, int]:
-    """(what counts, how many each) of the +1/+1 counters the same ability puts on the
-    0/0 it makes, after it is made: "Put six +1/+1 counters on it", "put this
-    creature's counters on that token". A printed number is ``("", number)``, none
-    ``("", 0)``."""
-    after = False
-    for _cnode, other in instructions(unit.effects):
-        if other is node:
-            after = True
+def _laid(
+    unit: AbilityUnit, node: TypedMirrorNode, stated: str = ""
+) -> tuple[str, int, bool]:
+    """(what counts, how many each, whether it is read) of the +1/+1 counters the same
+    ability puts on the token it makes, after it is made: "Put six +1/+1 counters on
+    it", "put this creature's counters on that token". A printed number is ``("",
+    number, True)``, none ``("", 0, False)``. ``stated``: what the boost link says the
+    number counts."""
+    nodes = [one for _cnode, one in instructions(unit.effects)]
+    at = next((i for i, one in enumerate(nodes) if one is node), len(nodes))
+    for i, other in enumerate(nodes[at:], at):
         tag, target = tag_of(other), getattr(other, "target", None)
-        if not after or tag not in ("PutCounter", "MoveCounters"):
-            continue
         on_it = tag_of(target) == "LastCreated"
-        if tag == "MoveCounters" and on_it:
-            return how_many.SOME, 1
-        if not on_it or getattr(other, "counter_type", None) != _PLUS_COUNTER:
+        if tag not in ("PutCounter", "MoveCounters") or not on_it:
             continue
+        if tag == "MoveCounters":
+            return how_many.SOME, 1, True
+        if getattr(other, "counter_type", None) != _PLUS_COUNTER:
+            continue
+        count = getattr(other, "count", None)
         if has_fixed_count(other, "count"):
-            return "", fixed_count(getattr(other, "count", None)) or 0
-        return bl.number_by(other, "")
-    return "", 0
+            return "", fixed_count(count) or 0, True
+        if own := _of_this_line(nodes, i):
+            return own, 1, True
+        key, times = bl.number_by(other, "")
+        if key or stated:
+            return key or stated, times or 1, True
+        # a count nobody holds: one, or the two of "two plus the number of ...", and
+        # the counters stay unread
+        least = getattr(count, "offset", 0) if tag_of(count) == "Offset" else 0
+        return "", max(least, 1), False
+    return "", 0, False
+
+
+def _of_this_line(nodes: list[TypedMirrorNode], at: int) -> str:
+    """The key of a number of counters the token's own ability holds: the counters on
+    the card where each use adds one after it counts them ("... for each invasion
+    counter on this enchantment, then put an invasion counter on this enchantment"), the
+    permanents of yours your opponents have, one more at each gift the ability makes, or
+    the cards of a pile another player chose; ``""`` for any other."""
+    qty = cast("Any", getattr(getattr(nodes[at], "count", None), "qty", None))
+    tag = tag_of(qty)
+    if tag == "CountersOn" and tag_of(qty.scope) == "Source":
+        adds = any(
+            tag_of(later) == "PutCounter"
+            and tag_of(getattr(later, "target", None)) == "SelfRef"
+            and getattr(later, "counter_type", None) == qty.counter_type
+            and has_fixed_count(later, "count")
+            and fixed_count(cast("Any", later).count) == 1
+            for later in nodes[at + 1 :]
+        )
+        return how_many.EARLIER_USES if adds else ""
+    before = {tag_of(one): one for one in nodes[:at]}
+    if tag == "ObjectCount" and "GiveControl" in before:
+        mine = "Owned" in filter_predicates(qty.filter)
+        held = mine and filter_controller(qty.filter) == "Opponent"
+        return how_many.OWN_USES if held else ""
+    if tag == "FilteredTrackedSetSize" and qty.destination == "Graveyard":
+        shown, split = before.get("RevealTop"), before.get("ChooseFromZone")
+        whole = getattr(shown, "count", None)
+        if getattr(split, "chooser", None) == "Opponent" and isinstance(whole, int):
+            return f"{how_many.HALF_OF}{whole}"
+    return ""
 
 
 def _raised(tree: ConceptTree, node: TypedMirrorNode) -> bool:
@@ -397,7 +451,15 @@ def _is_the_card(unit: AbilityUnit) -> bool:
 def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
     """The token makers of one face with their tokens."""
     out: list[TokenBodyLink] = []
-    grown = {link.unit for link in boost_links(tree) if link.on_made is not None}
+    placed = [link for link in boost_links(tree) if link.on_made is not None]
+    # a printed number of counters is the boost number's; one that something counts is
+    # the token's own size
+    counted = {
+        link.unit: link.counts
+        for link in placed
+        if link.held == COUNTER and link.amount != "fixed"
+    }
+    grown = {link.unit for link in placed} - set(counted)
     cleaned = {
         link.ability
         for link in card_leave_links(card, "you")
@@ -406,19 +468,28 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
     for index, node, made in bl.links_of(tree, _token_nodes):
         unit = f"{tree.name}|{index}"
         boosts: tuple[BoostLink, ...] = ()
+        for_good: tuple[str, ...] = ()
         if tag_of(node) == _COPY:
             source, body = _copied_body(card, tree, tree.units[index], node)
         else:
-            face = token_face(tree, node, _given_for_good(tree.units[index]))
+            for_good = _given_for_good(tree.units[index])
+            face = token_face(tree, node, for_good)
             source, body = PRINTED, body_of({}, face)
             boosts = boost_links(face)
         key, times, laid = "", 1, False
-        if source == PRINTED and body.toughness == 0 and unit not in grown:
-            key, times = _laid(tree.units[index], node)
-            laid = bool(key or times)
+        by_count = unit in counted
+        if (
+            source == PRINTED
+            and unit not in grown
+            and (by_count or body.toughness == 0)
+        ):
+            key, times, read = _laid(tree.units[index], node, counted.get(unit, ""))
+            read = read and token_counts.held(card, made, key)
+            laid = bool(key or times) and (read or not by_count)
             if laid and not key:
-                body = replace(body, unread="", power=times, toughness=times)
-            times = times if key else 1
+                sides = {s: (getattr(body, s) or 0) + times for s in _SIDES}
+                body = replace(body, unread="", **cast("Any", sides))
+            key, times = (key, times) if laid and key else ("", 1)
         elif source == PRINTED and body.size is None and body.counted is None:
             key, times = _size_of(node)
         if _is_the_card(tree.units[index]):
@@ -432,10 +503,11 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
                 body=body,
                 kinds=tuple(str(name) for name in list_field(node, "types")),
                 boosts=boosts,
-                countered=unit in grown,
+                countered=unit in grown or (by_count and not laid),
                 sized_by=key,
                 size_times=times,
                 laid=laid,
+                taught=tuple(map(normalised_keyword_name, for_good)),
                 raised=body.toughness == 0 and _raised(tree, node),
                 own_counters=source == ITSELF and _with_its_counters(tree.units[index]),
                 needs=_needs(tree, tree.units[index], node)

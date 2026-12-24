@@ -43,7 +43,6 @@ from mtg_utils._analysis.links.token_bodies import (
     A_CARD,
     A_TOKEN,
     AVERAGE,
-    GREATEST,
     OWN_TOKEN,
     PRINTED,
     TokenBodyLink,
@@ -53,8 +52,6 @@ from mtg_utils._analysis.links.token_bodies import (
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.bodies import BodyLink
     from mtg_utils._analysis.links.boosts import BoostLink
-    from mtg_utils._analysis.links.creature_body import CreatureBody
-    from mtg_utils._analysis.links.how_many import Spread
     from mtg_utils._analysis.links.impact import Board
 
 SIZE_ROW, COPY_ROW, ABILITY_ROW = "TK.1", "TK.2", "TK.3"
@@ -117,50 +114,6 @@ def _average_rent(turn: int) -> float:
     return _on_cell(cell, {kind: bp.rent(bp.SIDES[0], kind, turn) for kind in kinds})
 
 
-def _alive(link: TokenBodyLink) -> CreatureBody:
-    """The token's body; a 0/0 its maker puts counters on, or raises by a static of
-    its own, lives (CR 704.5f): the counters and the raise are the boost number's, the
-    body the lowest band's."""
-    if (link.countered or link.raised) and link.body.toughness == 0:
-        return replace(link.body, unread="", toughness=1)
-    return link.body
-
-
-def _size_levels(card: dict, link: TokenBodyLink, board: Board, turn: int) -> Spread:
-    """The sizes a token counted as it is made (``TokenBodyLink.sized_by``) has on own
-    turn ``turn``, as (power and toughness, share); ONE where no file of the board
-    answers (row ``R2T.G1``). A creature that counts your graveyard's creature cards as
-    it dies is one more beside those already there (CR 608.2h: counted as the effect
-    is applied)."""
-    key, itself = link.sized_by, False
-    if key == how_many.PAID_X:
-        found = token_counts.x_on(card, link, board, turn)
-    elif key == GREATEST:
-        some = board.at_least("yours", 1, turn)
-        greatest = bp.split_levels(board.on_turn(board.your_greatest_power, turn))
-        found = tuple((n, share * some) for n, share in greatest)
-    elif key == having.BURIED and link.own_death:
-        found = tuple((n + 1, share) for n, share in having.buried(turn))
-    else:
-        out, itself = token_counts.standing(card, link, key)
-        found = how_many.levels_of(key, card, board, turn, out=out, itself=itself)
-    return tuple((n * link.size_times, s) for n, s in found) or ((1, 1.0),)
-
-
-def _bodies_on(
-    card: dict, link: TokenBodyLink, board: Board, turn: int
-) -> tuple[tuple[CreatureBody, float], ...]:
-    """The bodies a token made on own turn ``turn`` can have, with their shares: a 0/0
-    is none (CR 704.5f)."""
-    if not link.sized_by:
-        return ((_alive(link), 1.0),)
-    return tuple(
-        (replace(link.body, power=n, toughness=n, unread=""), share)
-        for n, share in _size_levels(card, link, board, turn)
-        if n
-    )
-
-
 def _on_bearer(card: dict, link: TokenBodyLink, board: Board) -> bool:
     """Whether the boost number reads the card's Equipment on this token, the printed
     0/0 it brings (``BoostLink.first_bearer``); an Equipment with no number of its own
@@ -182,7 +135,11 @@ def zero_word(card: dict, link: TokenBodyLink, board: Board) -> str:
         return NEVER_MADE
     if link.counts == how_many.DEEDS:
         return how_many.NOBODY_COUNTS
-    if link.source == AVERAGE or link.sized_by or not bp.unread(_alive(link)):
+    if (
+        link.source == AVERAGE
+        or link.sized_by
+        or not bp.unread(token_counts.alive(link))
+    ):
         return ""
     return ON_BEARER if _on_bearer(card, link, board) else NO_SIZE
 
@@ -190,7 +147,7 @@ def zero_word(card: dict, link: TokenBodyLink, board: Board) -> str:
 def _uncounted_size(card: dict, link: TokenBodyLink, board: Board) -> bool:
     """Whether the size is read as ONE because nothing counts it."""
     return all(
-        _size_levels(card, link, board, turn) == ((1, 1.0),)
+        token_counts.size_levels(card, link, board, turn) == ((1, 1.0),)
         for turn in range(1, len(board.reaches))
     )
 
@@ -211,7 +168,7 @@ def _there(link: TokenBodyLink, board: Board, turn: int) -> float:
 
 
 def _body_price(card: dict, link: TokenBodyLink, board: Board, turn: int) -> float:
-    held = _bodies_on(card, link, board, turn)
+    held = token_counts.bodies_on(card, link, board, turn)
 
     def rent(at: int) -> float:
         if link.source == AVERAGE:

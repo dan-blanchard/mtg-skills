@@ -9,7 +9,6 @@ from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import rare_conditions
 from mtg_utils._analysis.links.impact import LIMITED
-from mtg_utils._analysis.links.trick_impact import HASTE_WORD
 
 HASTE = "theirs, attacks of your creatures it gives haste"
 
@@ -75,9 +74,6 @@ def test_evidence_waits_for_a_graveyard_that_pays_it():
 
 
 def test_a_token_made_when_something_dies_may_come_on_their_turn():
-    # Krenko's Goblin may come on an opponent's turn: its haste keeps its word
-    read = vr.readout_json(
-        vr.card_readout(testkit.test_card("Krenko, Baron of Tin Street"), LIMITED)
-    )
-    assert HASTE not in _figures("Krenko, Baron of Tin Street", "boosts")
-    assert HASTE_WORD in " ".join(map(str, read["families"]["boosts"]["left"]))
+    # Krenko's Goblin attacks at once where the artifact goes on your own turn: about
+    # half of .563 Goblins x .365 of an attack (each turn's would be .205)
+    assert 0.08 <= _figures("Krenko, Baron of Tin Street", "boosts")[HASTE] <= 0.13

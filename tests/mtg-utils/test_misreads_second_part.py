@@ -119,10 +119,10 @@ def test_the_token_is_as_large_as_its_counters() -> None:
     part = bi.link_boosted(link, test_card("Additive Evolution"), LIMITED)
     assert part.events == pytest.approx(1.91, abs=0.05)
     assert 1.5 < part.value < 3.5
-    # as many as the colours of mana spent: open, with its word
+    # as many as the colours of mana spent: the size of the token, no boost beside it
     (link,) = _on_made("Snarl Song")
     part = bi.link_boosted(link, test_card("Snarl Song"), LIMITED)
-    assert (part.value, part.word) == (0, bi.COUNTED_WORD)
+    assert (part.value, part.word) == (0, bi.ITS_SIZE)
 
 
 @pytest.mark.parametrize("name", ["Knight of Dawn's Light", "Phial of Galadriel"])

@@ -222,6 +222,7 @@ Alesha, Who Laughs at Fate	sr
 Alesha, Who Smiles at Death	rr
 Alexios, Deimos of Kosmos	rs
 Alhammarret's Archive	rr
+Alien Invasion	rr
 Aligned Heart	sr
 Alisaie Leveilleur	r
 Alistair, the Brigadier	srr
@@ -1700,6 +1701,7 @@ Crimson Wisps	rs
 Crippling Chill	srs
 Crippling Fear	rr
 Critical Hit	sr
+Croaking Curse	sr
 Crooked Scales	uu
 Crop Rotation	r
 Crop Sigil	rs
@@ -2016,6 +2018,7 @@ Detritivore	srr
 Deus of Calamity	r
 Devastating Dreams	rr
 Devastating Mastery	rs
+Devastating Onslaught	rrr
 Devastation Tide	s
 Devil's Play	r
 Devious Cover-Up	rrr
@@ -2428,6 +2431,7 @@ Emeritus of Conflict	r
 Emeritus of Ideation	rrr
 Emeritus of Truce	rr
 Emiel the Blessed	su
+Emil, Vastlands Roamer	u
 Emissary of Grudges	r
 Emissary of Soulfire	sr
 Emmara, Soul of the Accord	s
@@ -2573,6 +2577,7 @@ Exotic Orchard	r
 Expanding Ooze	rs
 Expansion	u
 Expansion Algorithm	r
+Expedite	ss
 Expedited Inheritance	rr
 Expedition Diviner	s
 Expedition Map	r
@@ -2909,6 +2914,7 @@ Fountain of Renewal	ss
 Fountainport	rsss
 Fountainport Charmer	rr
 Fowl Strike	su
+Fractal Anomaly	r
 Fractalize	r
 Fractured Identity	sr
 Fractured Loyalty	r
@@ -3829,6 +3835,7 @@ Into the Fae Court	sr
 Into the Roil	sr
 Into the Story	s
 Intrepid Stablemaster	ru
+Intrude on the Mind	rrrr
 Intruder Alarm	s
 Intuition	u
 Invasion Submersible	rrs
@@ -4072,6 +4079,7 @@ Karplusan Minotaur	sr
 Karrthus, Tyrant of Jund	r
 Kasla, the Broken Halo	s
 Kaslem's Stonetree	uu
+Kasmina, Enigma Sage	surr
 Kassandra, Eagle Bearer	rs
 Kastral, the Windcrested	rss
 Kataki, War's Wage	r
@@ -4245,6 +4253,7 @@ Kuldotha Cackler	r
 Kumano Faces Kakkazan	rrrrr
 Kurkesh, Onakke Ancient	u
 Kuroki, Thief of Talents	rrr
+Kutzil's Flanker	rsr
 Kutzil, Malamet Exemplar	s
 Kyren Flamewright	ss
 Kyren Toy	s
@@ -4270,9 +4279,11 @@ Lash of Malice	s
 Last Gasp	s
 Last Thoughts	s
 Last Voyage of the _____	us
+Lasting Fayth	sr
 Lasyd Prowler	rr
 Lat-Nam's Legacy	rr
 Lathril, Blade of the Elves	sr
+Lattice Library	uur
 Laughing Jasper Flint	rr
 Lava Axe	r
 Lava Coil	uu
@@ -4717,6 +4728,7 @@ Midgar, City of Mako	rr
 Midnight Arsonist	r
 Midnight Clock	rssrs
 Midnight Crusader Shuttle	rrrr
+Midnight Mayhem	ss
 Midnight Reaper	s
 Might of the Masses	r
 Might of the Meek	srs
@@ -4822,6 +4834,7 @@ Mold Adder	s
 Molder Slug	r
 Moldering Gym	r
 Mole Man, Moloid Master	rs
+Molten Duplication	rrr
 Molten Echoes	rrrr
 Molten Exhale	s
 Molten Gatekeeper	uus
@@ -5235,6 +5248,7 @@ One Ring to Rule Them All	rrrr
 Oni-Cult Anvil	sss
 Onward	r
 Oona's Grace	s
+Ooze Patrol	r
 Opal Archangel	r
 Open the Armory	r
 Open the Vaults	r
@@ -5591,6 +5605,7 @@ Primal Forcemage	s
 Primal Growth	u
 Primal Surge	u
 Primeval Herald	r
+Primo, the Unbounded	ur
 Primordial Mist	rr
 Princess Yue	srrrr
 Printlifter Ooze	u
@@ -5673,6 +5688,7 @@ Purphoros, God of the Forge	ss
 Push	s
 Putrefy	u
 Putrid Goblin	r
+Pym Particles	rs
 Pyramids	u
 Pyre Hound	s
 Pyre Rhymer	r
@@ -5758,6 +5774,7 @@ Ral's Staticaster	r
 Ral, Izzet Viceroy	urrs
 Ral, Leyline Prodigy	rrrrr
 Ral, Monsoon Mage	u
+Rally at the Hornburg	ss
 Ram Through	u
 Rambling Possum	rr
 Ramirez DePietro, Pillager	srr
@@ -6167,6 +6184,7 @@ Saint Traft and Rem Karolus	rrrs
 Sakashima of a Thousand Faces	r
 Sakura-Tribe Elder	r
 Sala, Deck Boss	u
+Salt Road Skirmish	ssrr
 Salt Vampire	u
 Salvage Titan	r
 Salvager of Ruin	rr
@@ -6587,6 +6605,7 @@ Sleeper Agent	rs
 Sleight of Mind	r
 Slick Imitator	u
 Slickshot Lockpicker	uu
+Slime Against Humanity	u
 Slimy Aquarium	r
 Slinn Voda, the Rising Deep	r
 Slith Firewalker	s
@@ -6648,6 +6667,7 @@ Sonar Strike	rs
 Song of Eärendil	rrrr
 Song of Freyalise	rrrrur
 Song of Stupefaction	s
+Song of Totentanz	rs
 Songbirds' Blessing	u
 Songcrafter Mage	u
 Sonic Shrieker	sr
@@ -8183,6 +8203,7 @@ Wild Beastmaster	r
 Wild Dogs	ur
 Wild Evocation	u
 Wild Growth	r
+Wild Hypothesis	u
 Wild Ricochet	u
 Wild Ride	s
 Wild Roads	rrr
@@ -8340,6 +8361,7 @@ Zabaz, the Glimmerwasp	ssrr
 Zack Fair	srr
 Zada, Hedron Grinder	u
 Zagras, Thief of Heartbeats	r
+Zanarkand, Ancient Metropolis	rr
 Zara, Renegade Recruiter	rrr
 Zareth San, the Trickster	rr
 Zariel, Archduke of Avernus	srs
@@ -8357,6 +8379,7 @@ Zhur-Taa Ancient	r
 Ziatora, the Incinerator	rr
 Zidane, Tantalus Thief	rsrs
 Zimone's Experiment	u
+Zimone, All-Questioning	r
 Zimone, Infinite Analyst	s
 Zirda, the Dawnwaker	r
 Zndrsplt's Judgment	u

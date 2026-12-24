@@ -500,6 +500,9 @@ class BoostLink:
     #: ``LastCreated``): their printed power and toughness, and how many were made
     #: ("create a 0/0 ... Fractal creature token. Put three +1/+1 counters on it").
     on_made: tuple[int, int, int] | None = None
+    #: On a grant: whether it names the tokens the same ability just made ("They gain
+    #: haste until end of turn"), of whatever size and number.
+    to_made: bool = False
     #: Whether that creature is made only if you pay (Elven Bow, Valkyrie's Sword).
     bearer_paid: bool = False
     #: A counter on the card itself where a cost or an effect of the card's own
@@ -846,6 +849,31 @@ def _taken_from(unit: AbilityUnit, counts: str) -> str:
             if len(named) == 1 and named[0] in how_many.board_counts()["permanents"]:
                 return how_many.ANY_OF + named[0]
     return counts
+
+
+def _after_its_mill(unit: AbilityUnit, node: object, counts: str) -> str:
+    """``counts`` of the creature cards in your graveyard, with the cards the same
+    ability mills before it counts ("mill two cards, then put a +1/+1 counter on this
+    creature for each artifact and/or creature card in your graveyard"): of two types,
+    the creature cards alone of those already there (LOW)."""
+    qty = cast("Any", getattr(getattr(node, "count", None), "qty", None))
+    if tag_of(qty) != "ZoneCardCount" or qty.zone != "Graveyard":
+        return counts
+    kinds = tuple(map(str, qty.card_types))
+    yours = (tag_of(qty.scope) or qty.scope) == "Controller"
+    if not yours or "Creature" not in kinds or set(kinds) - {"Artifact", "Creature"}:
+        return counts
+    nodes = [cast("Any", c.node) for c in unit.effects]
+    at = next((i for i, one in enumerate(nodes) if one is node), 0)
+    milled = [
+        many
+        for one in nodes[:at]
+        if tag_of(one) == "Mill" and tag_of(one.target) == "Controller"
+        if (many := _fixed(getattr(one, "count", None)))
+    ]
+    if not milled:
+        return counts or having.BURIED
+    return f"{how_many.MILLED}{sum(milled)}:{how_many.ARMS.join(kinds)}"
 
 
 def _record_key(qty: object) -> str:
@@ -1830,6 +1858,8 @@ def _placement_link(
     if how == "counted":
         counts, times = _boost_count(getattr(put, "count", MISSING))
         counts = _taken_from(unit, counts)
+        counts = _after_its_mill(unit, node, counts)
+        times = times or int(bool(counts))
         if _one_a_card(unit, getattr(put, "count", MISSING)):
             count, how, counts, times = 1, "fixed", "", 0
     enters = unit.origin == "replacement"
@@ -2258,6 +2288,7 @@ def _generic_links(
             replace(
                 base,
                 on_made=_made_for_a_turn(unit, node, base) if held == TURN else None,
+                to_made="LastCreated" in (tag_of(own), tag_of(affected)),
                 rule=RULE_PT if (power or toughness or how) else RULE_KEYWORD,
                 verb="GenericEffect",
                 power=power,
@@ -2461,6 +2492,11 @@ def _token_link(
     each = _done_for_each(unit) if tag_of(onto) == "ParentTarget" else None
     if each is not None:
         onto = each  # "for each creature your opponents control, ... that creature"
+    elif not itself and (named := named_object(unit, node)) is not None:
+        # "attached to it": the object the chain's target thread names
+        onto = named
+        if set(filter_inzone_zones(cast("Any", onto))) - {"Battlefield"}:
+            return None  # a card it puts there: in that body's size (``enters.role``)
     if not itself and tag_of(onto) not in OBJECT_FILTER_TAGS:
         return made
     whom = _whom(tree, unit, node, onto, recipient, group=each is not None)

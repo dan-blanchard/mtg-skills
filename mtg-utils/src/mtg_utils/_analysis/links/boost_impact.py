@@ -2012,11 +2012,15 @@ def given_haste(
 _PUTS_IN = frozenset({"ChangeZone", "CopyTokenOf"})
 _GOES_AGAIN = frozenset({"Bounce", "Sacrifice"})
 _WAITS = frozenset({"GenericEffect", "CreateDelayedTrigger"})
+#: A card drawn beside it says nothing of the turn the spell is cast on.
+_WITH_A_CARD = frozenset({"Draw"})
 #: A Saga's chapter says when, not whether.
 _CHAPTER_GATES = frozenset({"counter_filter", "saga_chapter"})
 #: The other abilities of a land under one {T} (``BoostLink.key_units``).
 _LANDS_OWN = frozenset({"Mana", "Meld"})
 GIVEN_ONCE_ROW = "R2B.G10"
+#: Haste for the turn on the tokens the same line makes.
+MADE_HASTE_ROW = "R2B.G10.o4"
 GIVEN_ONCE = "haste given once, or to the creature put into play for the turn"
 
 
@@ -2062,7 +2066,7 @@ def _haste_once(
     if link.spends:
         # another permanent given up (a land), a price this reading does not charge
         return None
-    did = set(link.unit_effects)
+    did = set(link.unit_effects) - (_WITH_A_CARD if link.cast else frozenset())
     puts = did & _PUTS_IN
     if did - (_WAITS | _PUTS_IN | _GOES_AGAIN) or (puts and not did & _GOES_AGAIN):
         return None
@@ -2084,6 +2088,91 @@ def _haste_once(
         return came if link.who == GROUP else min(came, 1.0)
 
     return [(t, w * there(t)) for t, w in turns]
+
+
+def _on_your_turn(link: BoostLink, board: Board) -> Callable[[int], float] | None:
+    """By own turn, the share of what the link's line makes that it makes on your own
+    turn: all of a spell's and of an ability's you use or that goes off then, the
+    event's own of a trigger any turn can set off; ``None`` where neither is known."""
+    if (
+        link.delivery == "spell"
+        or link.sorcery_speed
+        or link.own_moment
+        or (link.delivery == "triggered:phase" and link.event_own)
+    ):
+        return lambda _turn: 1.0
+    if not link.event_row or not link.delivery.startswith("triggered"):
+        return None
+
+    def share(turn: int) -> float:
+        own, after = event_uses(link, board, turn, stacks=True)
+        return own / (own + after) if own + after else 0.0
+
+    return share
+
+
+def made_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part | None:
+    """The attack of the tokens a line of your own turn just made and gave haste for the
+    turn (CR 302.6, 702.10b), in the opponent's life points: each token the count
+    reads, on the turn it is made, attacks as often as a creature of its size does on
+    its first able turn, less those blocked (row :data:`MADE_HASTE_ROW`; another keyword
+    of the same turn, and the creatures beside the tokens where the line names every one
+    of a kind, are not read: LOW). ``None`` where it gives none."""
+    from mtg_utils._analysis.links import token_counts
+    from mtg_utils._analysis.links.token_bodies import PRINTED, card_token_body_links
+
+    made = [lk for lk in card_token_body_links(card) if lk.unit == link.unit]
+    yours = _on_your_turn(link, board)
+    if (
+        bp.HASTE not in folded_keywords(link)
+        or link.held != TURN
+        or link.power
+        or link.toughness
+        or yours is None
+        or len(made) != 1
+        or made[0].source != PRINTED
+        or not _names_the_made(link, made[0].kinds)
+    ):
+        return None
+    first = bp.haste_arrival_input()["first"]["by_kind"]
+
+    def attack(body: CreatureBody) -> float:
+        rate = first.get(bp.kind_of(body))
+        if rate is None or bp.HASTE in body.keywords:
+            return 0.0
+        return rate["attack"] * (1 - rate["blocked"]) * (body.power or 0)
+
+    def each(turn: int) -> float:
+        bodies = token_counts.bodies_on(card, made[0], board, turn)
+        return yours(turn) * sum(share * attack(body) for body, share in bodies)
+
+    life = body_worth(card, made[0], board, each)
+    if not life:
+        return None
+    here = "measured" if _measured(board) else "carried"
+    part = Part(
+        kind,
+        link.unit,
+        link.ability,
+        inputs=((GIVEN_HASTE, here),),
+        status=STATED,
+        life=life,
+    )
+    return qp.quick(part, qp.row(MADE_HASTE_ROW))
+
+
+def _names_the_made(link: BoostLink, kinds: tuple[str, ...]) -> bool:
+    """Whether a grant reaches the tokens its own ability made before it: it names them,
+    or every creature of yours, of a type they have."""
+    if link.to_made:
+        return True
+    before = link.unit_effects
+    group = link.who == GROUP and link.side == "yours" and "Token" in before
+    return (
+        group
+        and before.index("Token") < before.index(link.verb)
+        and all(one in {f"Subtype:{kind}" for kind in kinds} for one in link.narrowed)
+    )
 
 
 def haste_part(
@@ -3560,6 +3649,8 @@ def _with_first(
 
 #: The quick pass's row of the counters on a token just made.
 MADE_ROW = "BT.1"
+#: The word of counters that something counts on a token just made.
+ITS_SIZE = "a made token's own size: the tokens' bodies read it"
 
 
 def _made_body(size: tuple[int, int]) -> CreatureBody:
@@ -3572,7 +3663,11 @@ def _on_token(link: BoostLink, card: dict, board: Board) -> Part:
     made; the counters placed beside it as events. The token itself is the token
     count's (``impact.bodies``)."""
     if link.amount != "fixed" or not link.count:
+        from mtg_utils._analysis.links.token_bodies import card_token_body_links
+
         word = X_WORD if link.amount == "x" else COUNTED_WORD
+        if any(t.laid and t.unit == link.unit for t in card_token_body_links(card)):
+            word = ITS_SIZE
         return Part(ANOTHER, link.unit, link.ability, word=word)
     noted: list[str] = []
     profile, _once = _profile(link, card, board, noted)
@@ -4851,8 +4946,15 @@ def link_boosted(
         return qp.quick(read, qp.row(ATTACKER_UNTAPPED_ROW)) if read.value else read
     if link.verb in BY_A_CARD and not link.granted:
         return _by_a_card(link, card, board, when)
+    if link.on_made is not None and link.held == TURN:
+        # a grant for the turn to the tokens an ability made is the ability number's
+        return Part(ANOTHER, link.unit, link.ability, word=ONE_TURN_WORD)
     if link.on_made is not None:
         return _on_token(link, card, board)
+    if when is None and link.held == TURN and link.delivery != "activated":
+        hasty = made_haste(link, card, board, _kind_of_link(link, card))
+        if hasty is not None:
+            return hasty
     if word := uncounted_ask(link, card):
         return Part(_kind_of_link(link, card), link.unit, link.ability, word=word)
     if link.held == COUNTER and (word := UNCOUNTED_ROWS.get(link.event_row)):

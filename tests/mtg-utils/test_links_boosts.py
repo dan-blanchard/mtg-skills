@@ -356,14 +356,19 @@ def test_an_equipment_its_own_trigger_attaches_moves_itself():
     )
 
 
-def test_a_role_tokens_boost_is_a_link_unread():
+def test_a_role_token_attached_to_it_is_on_the_creature_named_before():
     """Royal Treatment: "Target creature you control gains hexproof until end of
-    turn. Create a Royal Role token attached to that creature." The Role's own text
-    (CR 111.10m: "+1/+1 and has ward {1}") is unread: a link with its word, never
-    silence (G208)."""
+    turn. Create a Royal Role token attached to that creature." The Role is on the
+    creature the spell chose, with its rule's +1/+1 (CR 111.10m); its ward is in no
+    field."""
     lk = _one("Royal Treatment", verb="Token")
-    assert (lk.token_unread, lk.held, lk.who) == (True, "attached", "bearer")
-    assert bo.link_word(lk) == bo.TOKEN_WORD
+    assert (lk.token, lk.held, lk.who, lk.side) == (
+        "Royal Role",
+        "attached",
+        "one",
+        "yours",
+    )
+    assert (lk.power, lk.toughness, lk.keywords) == (1, 1, ())
 
 
 def test_a_removal_aura_on_a_land_is_no_creatures_body():

@@ -17,7 +17,9 @@ first keeps its repeating reading in the count (one beside a condition does not)
 has no points, with a word, as a number of the card's own other copies has none. A
 number nothing counts is one token. A count
 or condition the card's own text brings about is not answered by an average deck's
-figure (:func:`_own_supply`). This module holds no number but 0 and 1."""
+figure (:func:`_own_supply`). The SIZE a token has as it is made
+(:func:`bodies_on`) is read by the same counts, on the same turn. This module
+holds no number but 0 and 1."""
 
 from __future__ import annotations
 
@@ -38,8 +40,10 @@ if TYPE_CHECKING:
 
     from mtg_utils._analysis.links.bodies import BodyLink, PricedEvent
     from mtg_utils._analysis.links.boosts import BoostLink
+    from mtg_utils._analysis.links.creature_body import CreatureBody
     from mtg_utils._analysis.links.how_many import Spread
     from mtg_utils._analysis.links.impact import Board, Stays
+    from mtg_utils._analysis.links.token_bodies import TokenBodyLink
 
     type OnTurn = Callable[[int], float]
 
@@ -93,6 +97,15 @@ def _own_x(card: dict, link: BodyLink) -> tuple[int, float]:
     if link.delivery == "activated":
         return link.x, float(link.mana or 0)
     return face_x(card, link.card)
+
+
+def held(card: dict, link: BodyLink, key: str) -> bool:
+    """Whether anything holds the number ``key`` names for the line that makes
+    ``link``'s token: not one nobody counts, nor an X that no ``{X}`` of its cost pays
+    (a loyalty ability's, that of another spell)."""
+    if key == how_many.PAID_X:
+        return bool(_own_x(card, link)[0])
+    return key != how_many.SOME
 
 
 def face_x(card: dict, name: str) -> tuple[int, float]:
@@ -622,3 +635,54 @@ def asks_price(link: BodyLink) -> bool:
     """Whether a repeating maker's trigger asks a price before it makes the token: its
     uses at the condition value (row ``R2T.G9``)."""
     return bool(link.price) and link.repeatable and not link.branch
+
+
+def alive(link: TokenBodyLink) -> CreatureBody:
+    """The token's body; a 0/0 its maker puts counters on, or raises by a static of
+    its own, lives (CR 704.5f): the counters and the raise are the boost number's, the
+    body the lowest band's."""
+    if (link.countered or link.raised) and link.body.toughness == 0:
+        return replace(link.body, unread="", toughness=1)
+    return link.body
+
+
+def size_levels(card: dict, link: TokenBodyLink, board: Board, turn: int) -> Spread:
+    """The sizes a token counted as it is made (``TokenBodyLink.sized_by``) has on own
+    turn ``turn``, as (power and toughness, share); ONE where no file of the board
+    answers (row ``R2T.G1``). A creature that counts your graveyard's creature cards as
+    it dies is one more beside those already there (CR 608.2h: counted as the effect
+    is applied)."""
+    from mtg_utils._analysis.links import body_presence as bp
+    from mtg_utils._analysis.links.token_bodies import GREATEST
+
+    key, itself = link.sized_by, False
+    if key == how_many.PAID_X:
+        found = x_on(card, link, board, turn)
+    elif key == GREATEST:
+        some = board.at_least("yours", 1, turn)
+        greatest = bp.split_levels(board.on_turn(board.your_greatest_power, turn))
+        found = tuple((n, share * some) for n, share in greatest)
+    elif key == having.BURIED and link.own_death:
+        found = tuple((n + 1, share) for n, share in having.buried(turn))
+    else:
+        out, itself = standing(card, link, key)
+        found = how_many.levels_of(key, card, board, turn, out=out, itself=itself)
+    return tuple((n * link.size_times, s) for n, s in found) or ((1, 1.0),)
+
+
+def bodies_on(
+    card: dict, link: TokenBodyLink, board: Board, turn: int
+) -> tuple[tuple[CreatureBody, float], ...]:
+    """The bodies a token made on own turn ``turn`` can have, with their shares: a 0/0
+    is none (CR 704.5f). Counters it gets as it is made come on top of its printed
+    size."""
+    if not link.sized_by:
+        return ((alive(link), 1.0),)
+    power, toughness = (
+        (link.body.power or 0, link.body.toughness or 0) if link.laid else (0, 0)
+    )
+    return tuple(
+        (replace(link.body, power=power + n, toughness=toughness + n, unread=""), share)
+        for n, share in size_levels(card, link, board, turn)
+        if toughness + n
+    )

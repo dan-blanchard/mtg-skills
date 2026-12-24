@@ -180,7 +180,12 @@ def _picks_from_revealed_hand(node: object) -> bool:
 
 def _acts_on(node: object) -> object | None:
     """The filter effect ``node`` acts on: its ``target``, or the one recipient damage
-    several creatures deal shares ("to that creature" — Moonlight Hunt)."""
+    several creatures deal shares ("to that creature" — Moonlight Hunt). A token
+    created attached to an "it" acts on that object ("Create a Monster Role token
+    attached to it" — Monstrous Rage; CR 303.7, 111.10k)."""
+    onto = getattr(node, "attach_to", None)
+    if tag_of(node) == "Token" and tag_of(onto) == "ParentTarget":
+        return onto
     shared = getattr(node, "recipient", None)
     if getattr(node, "target", None) is None and tag_of(shared) == "Shared":
         return getattr(shared, "data", None)

@@ -558,6 +558,9 @@ class EnterLink:
     #: The +N/+N of a Role that an ability handed to a creature creates attached to
     #: what it puts ("... then create a Wicked Role token attached to it": CR 111.10q).
     role: int = 0
+    #: The own turns that raise comes after the body (a Young Hero's counter: its first
+    #: attack; CR 111.10r).
+    role_later: int = 0
     #: The Class level its trigger waits for ("When this Class becomes level 3"; CR
     #: 717.2), 0 for none.
     class_level: int = 0
@@ -1437,8 +1440,9 @@ def _own_name(read: _Read, found: _Found) -> bool:
     return asks_own_name(found.filt, read.tree.name)
 
 
-def _role(later: list[_Step]) -> int:
-    """:attr:`EnterLink.role`: of a Role a later instruction creates attached to it."""
+def _role(later: list[_Step]) -> tuple[int, int]:
+    """:attr:`EnterLink.role` and :attr:`EnterLink.role_later`: of a Role a later
+    instruction creates attached to it."""
     for step in later:
         row = rule_tokens().get(str(getattr(step.node, "name", "") or ""))
         if (
@@ -1447,8 +1451,8 @@ def _role(later: list[_Step]) -> int:
             and tag_of(getattr(step.node, "attach_to", None)) in _BACK_REFS
             and row.get("power") == row.get("toughness")
         ):
-            return int(row.get("power") or 0)
-    return 0
+            return int(row.get("power") or 0), int(row.get("turns_later") or 0)
+    return 0, 0
 
 
 def _names(read: _Read, found: _Found) -> int:
@@ -1554,6 +1558,8 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         # land-only put: the core types as the mana family reads them
         return None
     later = _later_on_it(steps, at, itself=found.named_by == "self")
+    put_here = read.granted or found.named_by != "self"
+    role, role_later = _role(steps[at + 1 :]) if put_here else (0, 0)
     count, amount = _count(read, node, found)
     held = [
         c
@@ -1596,8 +1602,11 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         own_name=_own_name(read, found),
         comes_again=found.named_by == "self"
         and any(tag_of(c[1]) == "ClampMin" for c in held if len(c) > 1),
-        # a Role an ability of the card's own makes is the boosts family's
-        role=_role(steps[at + 1 :]) if read.granted else 0,
+        # a Role an ability of the card's own makes is the boosts family's, unless the
+        # creature it goes on is the card put here ("Return target creature card ...
+        # Create a Young Hero Role token attached to it")
+        role=role,
+        role_later=role_later,
         names=_names(read, found),
         namesakes=sum(
             namesakes_given(leaf)

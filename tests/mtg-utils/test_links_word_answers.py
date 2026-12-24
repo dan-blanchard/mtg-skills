@@ -33,15 +33,15 @@ def _silent(card: dict) -> set[str]:
         (test_card("Curse of Fool's Wisdom"), {"LoseLife"}),
         # what it gives up, and no figure of a price
         (test_card("Nobody"), {"Bounce"}),
-        # its Role's boost
-        (test_card("Monstrous Rage"), {"Token"}),
+        # the boost of the Role its bearer makes as it attacks
+        (test_card("Giant Inheritance"), {"Token"}),
         # a word that is no more than a nought ("that much" life; Nocturnal Hunger's
         # loss has a figure since its gift's share is counted)
         (test_card("Asmodeus the Archfiend"), {"LoseLife"}),
     ],
     ids=lambda v: v.get("name") if isinstance(v, dict) else "",
 )
-# invariant: another card for the one whose loss has a figure now
+# invariant: another card for each one that has a figure now
 def test_a_word_alone_leaves_the_effect_silent(card, silent):
     assert _silent(card) == silent
 
@@ -217,9 +217,9 @@ def test_a_figure_and_a_zero_answer_answer():
     assert got == ("LoseLife",)
 
 
-# invariant: another card for the one whose lost power is learned now
+# invariant: another card for the one whose Role has a figure now
 def test_the_meter_names_what_is_silent_by_its_word():
-    cards = [test_card("Nobody"), test_card("Monstrous Rage")]
+    cards = [test_card("Nobody"), test_card("Asmodeus the Archfiend")]
     rows = {c["name"]: card_row(c, BOARDS["limited"]) for c in cards}
     pool = {name: coverage.PoolCard(weight=1.0, land=False) for name in rows}
     lines = coverage.headline(coverage.Census.of(rows, pool))

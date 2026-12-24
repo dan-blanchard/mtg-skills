@@ -1083,7 +1083,13 @@ def _boost_value(
         trick = tr.link_trick(link, card, board)
         if trick.row:
             note(trick.status)
-        return trick.cover
+        if trick.cover:
+            return trick.cover
+        # haste for the turn alone: the attack of what it is given to (life points)
+        hasty = bi.link_boosted(link, card, board)
+        if hasty.life:
+            note(hasty.status)
+        return hasty.life
     got = bi.link_boosted(link, card, board)
     if got.value or got.life:
         note(got.status)
@@ -1405,6 +1411,18 @@ ALTERNATIVE = "alternative to its creature"
 GIVEN_INSTEAD = "theirs: given up to be spared the life"
 #: A counter that changes a size, as the table of answers names its placement.
 _SIZE_COUNTERS = "PutCounter/size"
+#: The effect of a keyword handed out.
+_KEYWORD_GIVEN = "GenericEffect/AddKeyword"
+#: The keyword that is a kind of body, not one of its rents.
+_FLYING = "flying"
+
+
+def _taught_is_read(link: TokenBodyLink) -> bool:
+    """Whether the token's body reads every keyword the next sentence gives it for good:
+    by its rents, flying by its kind (haste never, ``body_presence.HASTE_MARK``)."""
+    return bool(link.taught) and all(
+        keyword == _FLYING or keyword in bp.KEYWORD_COLUMNS for keyword in link.taught
+    )
 
 
 def _noncreature_figures(card: dict, board: Board) -> tuple[Figure, ...]:
@@ -1539,11 +1557,12 @@ def _boost_read(
     got = bi.boosted(card, board)
     trick = tr.tricks(card, board)
     ability = ab.ability_boosts(card, board)
-    given = sum(p.life for p in got.parts if (bi.HASTE_ROW, QUICK) in p.inputs)
+    to_others = {(bi.HASTE_ROW, QUICK), (bi.MADE_HASTE_ROW, QUICK)}
+    given = sum(p.life for p in got.parts if to_others & set(p.inputs))
     own_life = (
         got.life
         if not given
-        else sum(p.life for p in got.parts if (bi.HASTE_ROW, QUICK) not in p.inputs)
+        else sum(p.life for p in got.parts if not to_others & set(p.inputs))
     )
     status = trick.status or None
     # a one-turn link's word is the trick number's (slice B4) or the ability
@@ -2704,6 +2723,7 @@ FAMILIES: tuple[Family, ...] = (
         read=_token_body_read,
         folds=lambda link: (
             *(("Pump",) if any(map(tbi.reads_boost, link.boosts)) else ()),
+            *((_KEYWORD_GIVEN,) if _taught_is_read(link) else ()),
             *(
                 (_SIZE_COUNTERS,)
                 if link.laid
@@ -2772,6 +2792,8 @@ FAMILIES: tuple[Family, ...] = (
         why=_lock_why,
         unit=_own_unit,
         read=_lock_read,
+        # the defender it leaves the creature with is the attack the lock takes
+        folds=lambda link: (_KEYWORD_GIVEN,) if link.left_defender else (),
         label="locks",
         worth=lambda card, _link, _side, board: bool(
             lki.body_locked(card, board).value
