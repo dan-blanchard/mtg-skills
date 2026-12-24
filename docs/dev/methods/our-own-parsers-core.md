@@ -19,7 +19,10 @@ files:
   - mtg-utils/src/mtg_utils/_card_ir/oracle/shapes.py
   - mtg-utils/src/mtg_utils/_card_ir/oracle/walk.py
 kind: parser
-verdict: pending
+verdict: allowed
+by: method-checker
+date: 2026-12-24
+why: Decision 238 (2026-12-23) asks for exactly this: printed words and phase's parse in, phase's typed nodes out, by pattern. Own searches: clause_grammar.parse_clause and recovery name a kind and build no node; supplement.py finds words anywhere and writes the old compat card; parked_sentences holds one frame each; none carries what a pronoun means. No row holds a card's reading (shapes.py is a schema example). Read: the changed cards, their printed text looked up for six; 782 of its tests pass.
 ---
 
 ## WHAT IT DOES
