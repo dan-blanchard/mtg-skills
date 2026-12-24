@@ -338,9 +338,9 @@ WRITES_OVER: tuple[WriteOver, ...] = (
     # 7 cards of the pool (2026-12-24)
     WriteOver(("enchanted",), "Typed", "properties", _HOLDS, ("EnchantedBy",)),
     # "equipped" and ``EquippedBy`` join it (Dáin Ironfoot, Item Shopkeep) when the
-    # links have a number for a pick narrowed by ``HasAttachment``: ``links/boosts.py``,
-    # ``links/boost_impact.py``. "Equipped creatures you control" (Resistance Reunited)
-    # lacks two parts, ``Typed.properties`` and ``Typed.controller``: a line writes one.
+    # links' boosts have a number for a pick narrowed by ``HasAttachment``. "Equipped
+    # creatures you control" (Resistance Reunited) lacks two parts,
+    # ``Typed.properties`` and ``Typed.controller``: a line writes one.
 )
 
 
