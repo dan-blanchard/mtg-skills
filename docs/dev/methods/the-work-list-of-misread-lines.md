@@ -9,8 +9,9 @@ verdict: pending
 ## WHAT IT DOES
 
 `data/open_lines.json` names a line of a card by the digest of phase's own reading of it, with a word saying what is wrong.
-This module loads it. A line named there gives no number and counts as unread. It holds no reading, no structure and no
-sentence of a card said in other words: it takes a wrong reading away and puts nothing in its place.
+This module loads it. A line named there counts as unread, and gives no number but in the families its row names under
+`stands`, where the wrong word touches one effect of the line and the others are right (49 of the 135 rows; in 25 of
+them every family's figure stands, a floor). It holds no reading, no structure and no sentence of a card said in other words: it takes a wrong reading away and puts nothing in its place.
 
 ## WHY NOTHING WE HAVE CAN DO IT
 

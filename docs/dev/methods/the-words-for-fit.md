@@ -26,5 +26,6 @@ Plain words first in everything he reads.
 
 ## HOW IT ENDS
 
-It does not, while the readout speaks: a new kind of pairing adds its row with the kind. A kind with no row of its own is
-said by the general sentence, and a test holds that every row's kind exists.
+It does not, while the readout speaks: a new kind of pairing adds its row with the kind. A list with no words of
+its own is said by its kind's general sentence; a kind with no row at all is an error, and a test holds that the kinds
+said here are the kinds that are counted.

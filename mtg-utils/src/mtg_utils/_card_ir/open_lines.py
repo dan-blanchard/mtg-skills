@@ -2,7 +2,9 @@
 
 ``data/open_lines.json`` names each such line by phase's own reading of it, whole (a
 digest), with the word of what is wrong. It holds no reading of its own: a number leaves
-the line out and says the word (``links.opened``), and the line counts as unread. A
+the line out and says the word (``links.opened``), but in the families the row names
+under ``stands``, whose figures the wrong word does not touch; and the line counts as
+unread. A
 parser that reads the line otherwise finds no row (the canary of
 ``test_no_words_said_otherwise.py`` fails), and a rule of our own parser
 (``parked_sentences``, ``misparsed_shapes``) that reads the line's pattern takes its

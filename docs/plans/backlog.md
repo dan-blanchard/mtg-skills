@@ -8538,16 +8538,24 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
   as a pattern outside the pinned section of `clause_grammar`. The core of our parser brings a stronger one.
 - **One dead arm left** (`deaths._dealt_by_one_named`'s `Referent`: `shape_compat` writes it back to `Target` first; no node
   of the pool holds it).
-- **The numbers must learn what phase now writes right** (no parser rule needed): a card of your hand exiled as a card given up
-  (Chrome Mox, Ugin's Labyrinth); a card plotted by an effect (Jace Reawakened, Kellan Joins Up); a choice among cards of
-  three zones or by an opponent (Crabomination, Tasigur, the Golden Fang); a look's second keep (`Dig.second_keep`: Choco,
-  Seeker of Paradise, Wakanda Forever!; their lines are open by that shape until a link reads it); a base size set to X or to another's (Katara, Water Tribe's Hope, Minsc, Beloved
-  Ranger, Galion, Elvenking's Butler, Sita Varma, Masked Racer, Evolved Sleeper); a creature until end of turn sized by a count
+- **The numbers must learn what phase now writes right** (no parser rule needed; what is read since is in ADR-0070's
+  amendment "what the numbers learned from the new parser's lines"): a look's second keep (`Dig.second_keep`: Choco,
+  Seeker of Paradise, Wakanda Forever!; their lines are open by that shape until a link reads it); a base size set for good
+  by a paid step (Evolved Sleeper); a creature until end of turn sized by a count
   (Iron Man Armor); tokens a target player makes (Dark Salvation); a solved Case on another family's line (Case of the Filched
   Falcon); a gift's delivery on a permanent (Scrapshooter, Kitnap); the pile put into your graveyard (Atris,
   Oracle of Half-Truths, Sauron's Ransom; open by that shape); a replaced mill (The Water Crystal, Bruvac); a card from outside the game (North
   Wind Avatar); equipping at instant speed (Forge Anew); two spend limits in one list (Volshe Tideturner); a card "with {X} in
   its mana cost" (Rosheen, Roaring Prophet); energy paid or lost this turn (Izzet Generatorium).
+- **Doubts of those readings**: the X of a base size is all the mana the lands leave (HIGH) and, with waterbend, the lands'
+  alone (LOW); a card exiled from the hand after a draw is not taken off the draw (Nexus of Becoming); Gemstone Caverns'
+  exile from the opening hand has no figure on purpose; Fractalize ("X plus one", set by a spell) is read by nobody and is
+  not in the work list; Crabomination's cast is one in the three quarters every free cast from outside the hand has.
+- **Read wrongly before and after the move**: "emerge from artifact" gives up an artifact (CR 702.119b), read as a creature of
+  yours (Crabomination, .594; `deaths.py` asks no `sacrifice_filter`); "you can't cast this during your first, second or
+  third turns" is typed (`casting_restrictions`) and read by nobody (Jace Reawakened's turns out begin on turn 2, HIGH);
+  a condition on what was given up reads the one condition value (Gríma); a body's counters for the colours spent are
+  read whole (Wildgrowth Archaic: two colours ask three mana, HIGH).
 - **Sentences phase leaves out or writes short** (rules of our parser): what a look may take (Overgrown Pest, You Meet in a
   Tavern, Rip, Spawn Hunter, Getaway Barrel); a second look under "if you don't" (Planar Genesis); a cast per graveyard
   (Flotsam // Jetsam); unlocked doors as a count (Smoky Lounge // Misty Salon); the gift of Octomancer; Cat Collector's
@@ -8557,14 +8565,15 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
   "draw two instead" beside the draw it replaces counts both (Lukka, Wayward Bonder).
 - **Left by the mends of the figures** (each with the figure read off the card): Druid of the Emerald Grove's "and the
   other into your hand" is in no node of phase's record (a rule of our parser; .495 on Brawl for about .77), its lands
-  are rounded up to one; See the Truth's "cast from anywhere other than your hand" is read at a quarter of the casts (.874
-  for .59); Dawnhand Dissident gives up three counters a cast nobody weighs; a half that waits for seven quest
+  are rounded up to one; Dawnhand Dissident gives up three counters a cast nobody weighs; a half that waits for seven quest
   counters reads at the one condition value (Vengeance Mission 1.244 for 1.17, Conquest and Support Mission the same).
 - **"You and that player each ..."** outside the life number reads your half alone (Bloodroot Apothecary, Thran Spider,
   Sylvan Offering, Benevolent Offering, Oath of the Grey Host, Zurzoth's discard): `InstructionPlayer.with_opponent` is
   there for the token, mana and discard links.
-- **One text, two readings by how phase writes it**: "red or white" as one filter reads the measured share of an answer in
-  two colours (Flourishing Grapple .502), as two filters the two colours' shares (Deathmark .407).
+- **One text, two readings by how phase writes it**: the share .903 that a two-colour "AnyOf" filter reads
+  (`impact.py:289`) was counted on ONE card, Repel Calamity, "power or toughness 4 or greater", and says nothing of
+  colours; Fry, Noxious Grasp, Terminal Criticism and Flourishing Grapple (.502) still read it. Deathmark's two-filter
+  reading (the two colours' shares, .407) is the right one.
 - **High, seen on the way**: Kumena's Awakening's draw for the opponents (as if you never have the city's blessing); a sweep
   spares commanders on Brawl and Commander (one permanent a player); Rot Hulk's "X, the number of opponents".
 - **Shown as nothing on the card**: about 48 triggers with no rate whose whole effect is "each player" (Manabarbs, Ankh

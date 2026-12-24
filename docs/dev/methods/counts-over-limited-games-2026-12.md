@@ -9,7 +9,7 @@ files:
   - mtg-utils/src/mtg_utils/data/turn_events.json
   - mtg-utils/src/mtg_utils/data/two_way_hybrid.json
 kind: measured
-script: each file names its own (`script` or `scripts` in its head), kept with the measurements outside the repo
+script: each file names its own (`script`, `scripts` or `written_by`, in its head or its `meta`), kept with the measurements outside the repo
 sha256:
   - 13971dcffe7593732ef0e4ccd568b67364c8783ee6cd47bc101beac46f5d0cc2
   - 8112943ece32605629eff27569b5c26d2fea76bbe017bf96383683c37855ba6a
@@ -44,4 +44,4 @@ figure is used for the kind of card it was counted on and for no other (2026-12-
 ## HOW IT ENDS
 
 The next count of the same question over more games replaces the file, by the same script or a better one. A question no
-card asks any more takes its file with it: `tools/who reads it` is a search for the file's name under `_analysis/`.
+card asks any more takes its file with it: who reads it is found by a search for the file's name under `_analysis/`.
