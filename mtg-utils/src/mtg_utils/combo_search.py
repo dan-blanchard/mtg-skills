@@ -386,9 +386,11 @@ def search_combos(
 
     # The filters run on what was asked for: "0 combos" of ten is not "there is none".
     if left_out := len(variants) - len(combos):
+        # Fewer than were asked for: there is no further to look.
+        further = "; a larger --limit looks further" if len(variants) >= limit else ""
         print(
             f"{left_out} of the {len(variants)} combos asked for left out by the "
-            "format or platform filter; a larger --limit looks further",
+            f"format or platform filter{further}",
             file=sys.stderr,
         )
     return combos

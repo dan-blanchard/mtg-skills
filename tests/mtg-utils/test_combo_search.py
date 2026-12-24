@@ -333,6 +333,24 @@ class TestComboSearch:
         assert "Viscera Seer" in str(body["main"])
 
 
+@pytest.mark.parametrize(("limit", "further"), [(1, True), (10, False)])
+def test_a_larger_limit_is_offered_only_where_as_many_came_as_asked(
+    sample_combo_response, capsys, limit, further
+):
+    variant = sample_combo_response["results"]["included"][0]
+    variant["legalities"]["commander"] = False
+    mock_resp = MagicMock()
+    mock_resp.json.return_value = {"results": [variant]}
+
+    with patch("mtg_utils.combo_search.requests") as mock_requests:
+        mock_requests.Session.return_value.get.return_value = mock_resp
+        assert search_combos(cards=["X"], format="commander", limit=limit) == []
+
+    said = capsys.readouterr().err
+    assert "1 of the 1 combos asked for left out" in said
+    assert ("a larger --limit looks further" in said) is further
+
+
 class TestFormatAwareLegality:
     def test_filters_by_deck_format(self, sample_combo_response):
         """When deck has format='brawl', check standardbrawl legality key."""
