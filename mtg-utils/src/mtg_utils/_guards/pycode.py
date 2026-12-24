@@ -33,11 +33,13 @@ _DEEPEST = 24
 
 class Read:
     """What was found: each delete and write a word with its spellings, each program a
-    list of words and the folder it is given, each text what a shell is handed."""
+    list of words and the folder it is given, each text what a shell is handed. ``uses``
+    holds what it imports (``mtg_utils._guards.state``) and calls (``.record_pass``)."""
 
-    __slots__ = ("deletes", "programs", "texts", "writes")
+    __slots__ = ("deletes", "programs", "texts", "uses", "writes")
 
     def __init__(self) -> None:
+        self.uses: set[str] = set()
         self.deletes: list[Words] = []
         self.writes: list[Words] = []
         self.programs: list[tuple[list[Words], Words | None]] = []
@@ -58,7 +60,12 @@ def read(
     names = _Names(tree, cwd, argv, sets or {})
     for node in names.nodes:
         if isinstance(node, ast.Call):
+            got.uses.add(f".{_name(node.func)}" + "(...)" * bool(node.args))
             _call(node, names, got)
+        elif isinstance(node, ast.Import):
+            got.uses |= {one.name for one in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            got.uses |= {f"{node.module}.{one.name}" for one in node.names}
     return got
 
 
@@ -160,6 +167,9 @@ class _Names:
         self.nodes = list(ast.walk(tree))
         self.cwd, self.argv, self.sets = cwd, argv, sets
         self.deep = 0
+        #: What each expression was found to say. One is read once: names given by one
+        #: another in a ring would else be read again and again (once for 3 minutes).
+        self.said: dict[tuple[int, bool], Words] = {}
         #: name -> (where it is given, how, by what); the last above a use counts.
         self.held: dict[str, list[tuple[_Place, str, ast.expr | None]]] = {}
         #: function -> the calls of it
@@ -257,12 +267,25 @@ class _Names:
 
     def value(self, node: ast.expr) -> Words:
         """The spellings of an expression that stands for a text or a path."""
-        self.deep += 1
-        try:
-            got = self._value(node) if self.deep < _DEEPEST else ()
-        finally:
-            self.deep -= 1
-        return got[:MOST] or (_lost(node),)
+        return self._once(node, items=False)
+
+    def _once(self, node: ast.expr, *, items: bool) -> Words:
+        """An expression read once; one that asks for itself is settled by nothing."""
+        key = (id(node), items)
+        got = self.said.get(key)
+        if got is None:
+            lost = (_lost(node),)
+            if self.deep > _DEEPEST:
+                return lost
+            self.said[key] = lost
+            self.deep += 1
+            try:
+                got = self._items(node) if items else self._value(node)
+            finally:
+                self.deep -= 1
+            got = tuple(dict.fromkeys(got))[:MOST] or lost
+            self.said[key] = got
+        return got
 
     def _value(self, node: ast.expr) -> Words:
         match node:
@@ -392,12 +415,7 @@ class _Names:
 
     def items(self, node: ast.expr) -> Words:
         """The spellings of each thing an expression holds."""
-        self.deep += 1
-        try:
-            got = self._items(node) if self.deep < _DEEPEST else ()
-        finally:
-            self.deep -= 1
-        return tuple(dict.fromkeys(got))[:MOST] or (_lost(node),)
+        return self._once(node, items=True)
 
     def _items(self, node: ast.expr) -> Words:
         match node:

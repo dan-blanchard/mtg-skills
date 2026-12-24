@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from mtg_utils._guards import commands, config
+from mtg_utils._guards import commands, config, pycode
 from mtg_utils._guards.selftest import HELD, World
 from mtg_utils._guards.state import FOLDER_VAR, State
 
@@ -31,6 +31,10 @@ def world(tmp_path_factory) -> World:
     (made.temp / "wipe.py").write_text(gone)
     (made.temp / "clean").write_text("#!/usr/bin/env python3\n" + gone)
     (made.temp / "sweep").write_text(f"#!/bin/sh\nrm -rf {made.temp}/old\n")
+    (made.temp / "box").mkdir()
+    made.set(box=str(made.temp / "box"))
+    (made.temp / "box" / "sweep.py").write_text(gone)
+    (made.temp / "box" / "sweep.sh").write_text(f"rm -rf {made.temp}/old\n")
     # what an agent copies keeps its dates; what it clones is a checkout of its own
     subprocess.run(["cp", "-Rp", made.temp / "old", made.temp / "copied"], check=True)
     made.git(made.temp, "clone", "-q", str(made.main), "cloned")
@@ -200,10 +204,17 @@ def test_what_is_refused(world: World, command: str, why: str):
         "python3 -m py_compile mtg-utils/src/mtg_utils/_guards/install.py",
         "git diff mtg-utils/src/mtg_utils/_guards/passes.py",
         "git add mtg-utils/src/mtg_utils/_guards/methods.py && git commit -qm x",
+        # a text about them is no use of them
+        (
+            "python3 - <<'E'\np = 'own/test_x.py'\nopen(p, 'w').write('''\n"
+            "from mtg_utils._guards.state import State\nstate.record_pass(1)\n"
+            "world.main / '.claude/settings.local.json'\n''')\nE"
+        ),
         (
             "MTG_SKILLS_GUARDS_DIR={temp}/own python3 -c 'from mtg_utils._guards.state"
             ' import State; State().record_verdict("a", "allowed", p, "a", "b")\''
         ),
+        "python3 -c 'from mtg_utils._guards import state; state.State(d).record_pass(1)'",
     ],
 )
 def test_what_goes_through(world: World, command: str):
@@ -258,6 +269,7 @@ MERGE = "by the merge alone"
                 "branch -d main",
                 "branch -m other",
                 "update-ref refs/heads/main side",
+                "read-tree side",
                 "update-ref refs/heads/side HEAD",
                 "symbolic-ref HEAD refs/heads/side",
                 "fetch origin main:main",
@@ -440,6 +452,11 @@ def test_github_is_read_freely(world: World, command: str):
         ("python3 -c 'shutil.rmtree(json.load(open(x))[0])'", "does not settle"),
         ("pgrep -f x | while read p; do kill $p; done", "not stopped by its name"),
         ("rm -rf {temp}/copied/../old", "there before you began"),
+        ("ls -d {temp}/old | while read x; do rm -rf $x; done", "there before you"),
+        (
+            "find {temp}/ol* -maxdepth 0 | while read x; do find $x -delete; done",
+            "there before you began",
+        ),
     ],
 )
 def test_a_delete_is_found_whatever_program_it_stands_in(world, command, why):
@@ -460,6 +477,19 @@ def test_a_delete_is_found_whatever_program_it_stands_in(world, command, why):
         "python3 -c \"print('shutil.rmtree(x)')\"",
         "python3 -c \"run('git log -1'.split())\"",
         "ls | while read p; do echo $p; done",
+        "find {temp}/own -maxdepth 0 | while read x; do rm -rf $x; done",
+        # the children of one program, by its number: no name in it
+        "kill 95 $(pgrep -P 95) $(pgrep -P 96 2>/dev/null)",
+        "K=($(pgrep -P 95)); for k in $K; do kill $k; done",
+        "pgrep -P 95 | xargs kill",
+        "pgrep -P 95 | while read p; do kill $p; done",
+        "mkdir /tmp/x.$$; rm -rf /tmp/x.$$",
+        "I=$(mktemp); GIT_INDEX_FILE=$I git -C {main} read-tree HEAD",
+        "cat > again.sh <<'E'\ngit -C $1 reset --hard x\nE\nsh again.sh {tree}",
+        "echo x > /private/tmp/a-try/.claude/settings.json",
+        # a program of the toolbox is the way such a delete is made
+        "python3 -I {temp}/box/sweep.py --delete",
+        "sh {temp}/box/sweep.sh",
     ],
 )
 def test_ordinary_work_that_deletes_goes_through(world: World, command: str):
@@ -471,3 +501,19 @@ def test_an_old_file_in_a_new_folder_makes_it_no_own_folder(world: World):
     kept = world.temp / "old" / "deep"
     assert not commands._made_since(str(world.temp / "old"), time.time())
     assert "there before you began" in _ask(world, f"rm -rf {kept}")
+
+
+def test_names_given_by_one_another_are_read_in_no_time():
+    """One real step was read for three minutes: a hook that runs out of time refuses."""
+    ring = "\n".join(
+        f"{a} = [{b} + c, {b} + d, f({b})]"
+        for a, b in zip("abcdefgh", "bcdefgha", strict=True)
+    )
+    code = "def f(x):\n    return g(x)\nfor _ in y:\n" + "\n".join(
+        f"    {line}" for line in ring.splitlines()
+    )
+    code += "\nfor p in a + b + h:\n    shutil.rmtree(f(p) / a / h)\n"
+    began = time.perf_counter()
+    got = pycode.read(code, "/w", [])
+    assert time.perf_counter() - began < 0.5
+    assert got.deletes[0][0].startswith("$")

@@ -111,7 +111,7 @@ def test_the_checkers_own_page_gives_a_command_that_finds_the_note(note):
     """From main's `mtg-utils`, whatever tree the note lies in: by its full path."""
     page = (REPO / ".claude" / "agents" / "method-checker.md").read_text()
     kit = "`uv run --offline dev-guards"
-    assert f"{kit} verdict <the note's full path> <allowed|refused|" in page
+    assert f"{kit} verdict <full path of the note> <allowed|refused|" in page
     assert "run in the MAIN checkout's `mtg-utils/`" in page
     assert f"{kit} pass <number> " in page
     assert note.is_absolute()

@@ -70,6 +70,7 @@ def defaults(main: str, folder: str) -> dict:
         "digest": f"{work}/drafts/rulings-digest.md",
         "note": f"{work}/tools/box/note.py",
         "quota": f"{work}/tools/box/quota.py",
+        "box": f"{work}/tools/box",
         "names": f"{folder}/names.txt",
         "disk": "/System/Volumes/Data",
         "least_free_gb": 8,

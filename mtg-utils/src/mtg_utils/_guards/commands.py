@@ -16,6 +16,7 @@ import itertools
 import os
 import re
 import time
+from collections.abc import Iterable
 
 from .config import Ask, Refuse, parsed
 from .launch import tree_of
@@ -43,7 +44,10 @@ _SESSIONS = re.compile(
     r"/private/tmp/claude-\d+"
     r"(?:/-[^/]+(?:/(?P<session>[^/]+)(?:/(?P<area>[^/]+)(?P<rest>/.+)?)?)?)?$"
 )
-_LISTS_PROGRAMS = re.compile(r"\$\(\s*(?:pgrep\b|ps\b.*\|)", re.DOTALL)
+#: (``pgrep -P <number>`` alone lists one program's children: no name in it.)
+_LISTS_PROGRAMS = re.compile(
+    r"\$\(\s*(?:pgrep\b(?!\s+-P\s+\S+\s*(?:2>/dev/null\s*)?\))|ps\b.*\|)", re.DOTALL
+)
 #: The template a command hands ``mktemp``: what it makes is its own.
 _TEMPLATE = re.compile(r"X{3,}(?:/|$)")
 #: Python that may delete, write or start something is read; other Python is not.
@@ -53,8 +57,8 @@ _TELLING = re.compile(
 )
 #: The programs Python starts by a written list that are judged.
 _STARTED = frozenset(["git", "rm", "pkill", "killall", "uv", "find"])
-_OWN_MEMORY = re.compile(r"_guards(?:\.| import )(?:state|methods|passes)\b")
-_REMEMBERS = re.compile(r"\brecord_\w+\(|\bexecute\(|\bkeep\(|\bwitness\(|\bmark\(")
+_OWN_MEMORY = re.compile(r"^mtg_utils\._guards\.(?:state|methods|passes)\b")
+_REMEMBERS = re.compile(r"^\.(?:record_\w+|execute|keep|witness|mark|rule)\b")
 #: How many entries of a folder are looked at to tell whose it is.
 _MOST_ENTRIES = 200_000
 
@@ -100,13 +104,14 @@ def _folder(path: str) -> bool:
     return os.path.isdir(path)  # noqa: PTH112
 
 
-def _matches(path: str) -> list[str]:
-    """What a path with ``*`` in it stands for; the path itself without one."""
+def _matches(path: str) -> Iterable[str]:
+    """What a path with ``*`` in it stands for, one after the other: the first that is
+    not the agent's own ends it. The path itself without one."""
     if not any(c in path for c in "*?["):
         return [path]
     import glob
 
-    return glob.glob(path)  # noqa: PTH207 (text in, text out)
+    return glob.iglob(path)  # noqa: PTH207 (text in, text out)
 
 
 def not_own(path: str, step: Step, since: float) -> str | None:
@@ -189,6 +194,8 @@ def _delete(step: Step, command: Command) -> str | None:
     gone = _deletes(command)
     if gone is None:
         return None
+    if command.file and command.file.startswith(f"{step.settings['box']}/"):
+        return None  # a program of the box is the way such a delete is made
     since = _since(step)
     for alt in gone:
         for word in alt:
@@ -292,9 +299,13 @@ def _git(step: Step, command: Command) -> str | None:
         return "git's commit check is not switched off (`core.hooksPath`)"
     in_main = git.dir is not None and tree_of(git.dir) == main
     here = command.here or ""
+    if "GIT_INDEX_FILE" in command.sets and "-u" not in args:
+        in_main = in_main and sub != "read-tree"  # it fills an index of its own
     if (in_main and _changes(sub, args)) or _moves_main(sub, args, here, main=in_main):
         return f"`git {sub}` by hand: {_BY_THE_MERGE.format(main=main)}"
     hard = sub == "reset" and "--hard" in args
+    if command.file:  # a script's argument: its text does not settle it
+        return None
     if git.dir is None and (hard or (sub == "clean" and _changes(sub, args))):
         return f"`git {sub}` in a folder this command does not settle: `git -C <path>`"
     return None
@@ -460,12 +471,16 @@ def _stops(_: Step, command: Command) -> str | None:
         by_name = any(_LISTS_PROGRAMS.search(w) for w in command.words)
         fed = command.fed
         while fed is not None and "xargs" in command.wraps:
-            by_name = by_name or fed.name in ("pgrep", "ps")
+            by_name = by_name or fed.name == "ps"
+            by_name = by_name or (
+                fed.name == "pgrep" and not _of_a_parent(fed.words[1:])
+            )
             fed = fed.fed
     if by_name:
         return (
             "a program is not stopped by its name (others run the same one): keep the"
-            " number as you start it (`cmd & echo $! > my.pid`), then `kill <number>`"
+            " number as you start it (`cmd & echo $! > my.pid`), then `kill <number>`;"
+            " its children are `pgrep -P <number>`"
         )
     return None
 
@@ -528,7 +543,14 @@ def _guards(step: Step, command: Command) -> str | None:
         return "the hooks are installed by the coordinator alone"
     code, _, file = _python(command)
     elsewhere = file or FOLDER_VAR in code or FOLDER_VAR in command.sets
-    if not elsewhere and _OWN_MEMORY.search(code) and _REMEMBERS.search(code):
+    if elsewhere or "_guards" not in code:
+        return None
+    from .pycode import read
+
+    uses = read(code, None, []).uses  # what it runs, not what its texts say
+    if ".State(...)" in uses:  # one of a folder it names
+        return None
+    if any(map(_OWN_MEMORY.search, uses)) and any(map(_REMEMBERS.search, uses)):
         return (
             "the guards' memory is written by the guards alone (to try something:"
             f" `{FOLDER_VAR}=<a folder of your own>`)"
@@ -554,12 +576,12 @@ def _python(command: Command) -> tuple[str, list[str], str | None]:
     return "", [], None
 
 
-def _told(command: Command) -> tuple[list[Command], list[str]]:
+def _told(command: Command) -> tuple[list[Command], list[str], bool]:
     """What a piece of Python does, as commands (a folder it deletes is an ``rm -r``),
-    and the files it writes."""
+    the files it writes, and whether that is all of them."""
     code, argv, file = _python(command)
     if not _TELLING.search(code):
-        return [], []
+        return [], [], False
     from .pycode import read
 
     got = read(code, command.dir, argv, command.sets)
@@ -585,7 +607,8 @@ def _told(command: Command) -> tuple[list[Command], list[str]]:
             inner.wraps.append("python")
             out.append(inner)
     paths = [command.path(w) for alt in got.writes for w in alt]
-    return out, [p for p in paths if p]
+    settled = [p for p in paths if p and "$" not in p]
+    return out, settled, bool(paths) and len(settled) == len(paths)
 
 
 # -- main's files --------------------------------------------------------------------
@@ -669,13 +692,17 @@ _LAST = frozenset(["cp", "ln", "install", "rsync", "ditto"])
 _GIT_WRITES = frozenset(["checkout", "restore", "apply", "rm", "mv", "am"])
 
 
-def _guarded(path: str | None, main: str, home: str) -> str | None:
+def _guarded(path: str | None, main: str, settings: dict) -> str | None:
     """What a path is, where only the owner lets it be written."""
     if not path:
         return None
+    full, home = os.path.realpath(path), os.path.realpath(folder())
     if re.search(r"/\.claude/settings[^/]*\.json$", path):
-        return "Claude Code's settings"
-    full = os.path.realpath(path)
+        job = "/.claude/jobs/" in path  # a made-up project, to try something
+        made_up = job or any(full.startswith(f"{t}/") for t in settings["temporary"])
+        if full.startswith(f"{main}/") or not made_up:
+            return "Claude Code's settings"
+        return None
     if full == home or full.startswith(home + "/"):
         return "the guards' memory and limits"
     if full.startswith(f"{main}/") and "/_guards" in full:
@@ -708,14 +735,17 @@ def _written(command: Command) -> list[str | None]:
     return got
 
 
-def _asks(settings: dict, command: Command, more: list[str]) -> str | None:
+def _asks(
+    settings: dict, command: Command, more: list[str], *, every: bool
+) -> str | None:
+    """``more``: the files its Python writes, ``every``: no other can be meant."""
     main = tree_of(settings["main"])
     home = os.path.realpath(folder())
     for path in [*_written(command), *more]:
-        what = _guarded(path, main, home)
+        what = _guarded(path, main, settings)
         if what:
             return f"this writes {what} ({path})"
-    if command.name.startswith(("python", "node", "ruby", "perl")):
+    if not every and command.name.startswith(("python", "node", "ruby", "perl")):
         code = command.here or " ".join(command.words[1:])
         for mark in (".claude/settings", home, f"{main}/mtg-utils/src/mtg_utils/_gu"):
             at = code.find(mark)
@@ -731,13 +761,12 @@ def guard(event: dict, state: State, settings: dict) -> Refuse | None:
         why = _main_file(settings, [path])
         if why:
             return Refuse(why)
-        main, home = tree_of(settings["main"]), os.path.realpath(folder())
-        what = _guarded(path, main, home)
+        what = _guarded(path, tree_of(settings["main"]), settings)
         return Ask(f"this writes {what} ({path})") if what else None
     asks: str | None = None
     step = Step(event, state, settings)
     for command in parsed(event):
-        inside, writes = _told(command)
+        inside, writes, every = _told(command)
         for one in [command, *inside]:
             for rule in RULES:
                 why = rule(step, one)
@@ -750,5 +779,5 @@ def guard(event: dict, state: State, settings: dict) -> Refuse | None:
         why = why or _main_file(settings, mine)
         if why:
             return Refuse(why)
-        asks = asks or _asks(settings, command, writes)
+        asks = asks or _asks(settings, command, writes, every=every)
     return Ask(asks) if asks else None

@@ -421,8 +421,9 @@ class _Reader:
             self.program(command)
         elif name == "read" and command.fed is not None:
             listed = _lists_programs(command.fed)
-            for w in words[1:] if listed else ():
-                self.vars[w] = (f"$({listed})",)
+            got = (f"$({listed})",) if listed else _from_stdin(command)
+            for w in words[1:] if got != _UNKNOWN else ():
+                self.vars[w] = got
         elif name == "eval":
             self.nested(" ".join(words[1:]), command.sets)
         elif name == "find":
@@ -593,6 +594,9 @@ class _Reader:
             end = self.n if end < 0 else end
             word.add((s[self.i + 2 : end],))
             self.i = end + 1
+        elif ahead == "$":  # the shell's own number: settled, whatever it is
+            word.add(("PID",))
+            self.i += 2
         else:
             name = _NAME.match(s, self.i + 1)
             if name:
@@ -762,11 +766,14 @@ def python_runs(words: list[str]) -> tuple[str, int]:
 
 
 def _lists_programs(command: Command) -> str:
-    """The program in a pipe that lists running ones: ``pgrep``, or ``ps |``."""
+    """The program in a pipe that lists running ones by a name: ``pgrep`` (with ``-P
+    <number>`` alone it lists one program's children), or ``ps |``."""
     fed: Command | None = command
     while fed is not None:
-        if fed.name in ("pgrep", "ps"):
-            return "pgrep" if fed.name == "pgrep" else "ps |"
+        if fed.name == "ps":
+            return "ps |"
+        if fed.name == "pgrep" and not (len(fed.words) == 3 and fed.words[1] == "-P"):
+            return "pgrep"
         fed = fed.fed
     return ""
 
@@ -850,8 +857,11 @@ def _after(command: Command, name: str) -> int | None:
     return at
 
 
+_UNKNOWN = ("$(xargs)",)
+
+
 def _from_stdin(command: Command) -> tuple[str, ...]:
-    """What ``xargs`` hands on, where the command before it says."""
+    """What ``xargs`` or ``read`` is handed, where the command before it says."""
     fed = command.fed
     if fed is not None and fed.name == "find":
         return _finds(fed)[:MOST]
@@ -859,7 +869,7 @@ def _from_stdin(command: Command) -> tuple[str, ...]:
         got = [a for alt in fed.alts[1:] for a in alt if not a.startswith("-")]
         if got:
             return tuple(got[:MOST])
-    return ("$(xargs)",)
+    return _UNKNOWN
 
 
 def commands(text: str, cwd: str | None = None) -> list[Command]:
