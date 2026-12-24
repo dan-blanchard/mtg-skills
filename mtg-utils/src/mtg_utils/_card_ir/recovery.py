@@ -2168,14 +2168,20 @@ def mark_sacrificed_its(
     controller sacrifices it" (Mercy Killing), "Sacrifice it at the beginning
     of the next end step" (Slave of Bolas) and a "sacrifice this creature" it
     binds to the target (Heart Wolf) as the same node, so only the text tells
-    who sacrifices what. The node is left as phase wrote it."""
-    its = [
-        c
+    who sacrifices what. The node is left as phase wrote it. Where phase types
+    the card's own sacrifice as a node of its own ("When this creature leaves
+    the battlefield this turn, sacrifice that creature. When the creature leaves
+    the battlefield this turn, sacrifice this creature." — Phantasmal Mount), the
+    "it" is the other object: the two nodes say which is which."""
+    sacrificed = [
+        (c, tag_of(getattr(c.node, "target", None)))
         for c in effects
         if tag_of(c.node) == "Sacrifice"
-        and tag_of(getattr(c.node, "target", None)) == "ParentTarget"
     ]
+    its = [c for c, target in sacrificed if target == "ParentTarget"]
     reading = sacrificed_it_reading(description) if len(its) == 1 else ""
+    if reading == "card" and any(target == "SelfRef" for _c, target in sacrificed):
+        return effects
     if not reading:
         return effects
     return tuple(

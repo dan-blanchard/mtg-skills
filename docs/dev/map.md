@@ -259,7 +259,7 @@ Shared machinery (each the ONE place):
 - The quick pass's counters (Q5a): `links/counter_impact.py` `plain_parts`, `arm_shares` (rows Q5.1, Q5.2 of
   `data/quick_pass.json`); `link_inferred` and `families._counter_value` (a quick reading's sized inferred
   part counts a card whose measured part is 0); a hand or suspended return keeps `RETURNS_LATER`.
-- A return of what was just chosen: `deaths._just_chosen`, `_chosen_a_side`; one card under a narrowing the supply holds no cell for (row S3.1):
+- A return of what was just chosen: `reads.just_chosen` (one of the reads behind `reads.chosen_group`: what a `TrackedSet` names), `deaths._chosen_a_side`; one card under a narrowing the supply holds no cell for (row S3.1):
   `arrivals_impact._one_card`, `EnterLink.own_bound`, the cap by the bound in `_repeating`; tests `tests/mtg-utils/test_links_small_families_3.py`.
 - A quality's share (row S2.1): `protection_impact._quality_share`; a counter held in play (row S2.2):
   `counter_impact.held_stops`, what its body given up counts (`paid`).

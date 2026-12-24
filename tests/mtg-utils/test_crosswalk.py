@@ -25,8 +25,11 @@ that collapsed the per-ability / whole-card join structure) fails these loud.
 
 from __future__ import annotations
 
+import copy
+from collections.abc import Callable
 from dataclasses import replace
 from functools import lru_cache
+from itertools import pairwise
 
 import pytest
 
@@ -49,6 +52,7 @@ from mtg_utils._card_ir.crosswalk import (
     iter_granted_triggers,
     lost_pile_count,
     quantity_referent,
+    reads,
     replacement_event_tag,
     replacement_token_types,
     tag_of,
@@ -68,6 +72,7 @@ from mtg_utils._card_ir.shape_compat import restore_renamed_shapes
 from mtg_utils._card_ir.trees import (
     _face_names,
     _text_only_trees,
+    corrected_record,
     drifted_faces,
     face_tree,
     trees_for,
@@ -128,6 +133,22 @@ def _idents(name: str, face: str | None = None) -> set[tuple[str, str, str]]:
     return {
         (s.key, s.scope, s.subject)
         for s in extract_crosswalk_signals(_tree(name, face), keywords=_kw(name))
+    }
+
+
+def _idents_as_typed(
+    name: str, write: Callable[[dict], None], face: str | None = None
+) -> set[tuple[str, str, str]]:
+    """The signals of *name* with a clause phase parks or drops written in phase's
+    own typed form: ``write`` changes a copy of the real record, which is then
+    corrected, loaded and read as production does."""
+    rec = copy.deepcopy(_record(name, face))
+    write(rec)
+    root = strict_load_card(corrected_record(rec), _schema(), name=rec["name"])
+    tree = as_signal_tree(build_concept_tree(root, name=rec["name"]))
+    return {
+        (s.key, s.scope, s.subject)
+        for s in extract_crosswalk_signals(tree, keywords=_kw(name))
     }
 
 
@@ -336,6 +357,235 @@ def test_psychic_frog_draw_and_discard_are_in_different_units():
     assert disc_costs, "the discard is preserved as a cost-role concept"
 
 
+# ── what "those" names: the group an instruction chose ─────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "effect", "choice", "count"),
+    [
+        # "choose up to one Equipment attached to that creature", then destroyed
+        ("Light of Judgment", "DestroyAll", "ChooseObjectsIntoTrackedSet", 1),
+        # "Choose two target creatures controlled by different players."
+        ("Run Away Together", "Bounce", "TargetOnly", 2),
+        # "each player chooses up to one permanent …"
+        ("The Legend of Yangchen", "ChangeZoneAll", "ChooseFromZone", 1),
+        # "Their controller chooses and sacrifices one of them. Return the other":
+        # the sacrifice between them split the set
+        ("Barrin's Spite", "Bounce", None, None),
+    ],
+)
+def test_chosen_group_is_the_choice_a_tracked_set_names(name, effect, choice, count):
+    ((unit, node),) = (
+        (unit, c.node)
+        for unit in _tree(name).units
+        for c in unit.effects
+        if tag_of(c.node) == effect and tag_of(c.node.target) == "TrackedSet"
+    )
+    found = reads.chosen_group(unit, node)
+    assert tag_of(found) == choice
+    if choice is not None:
+        assert reads.chosen_filter(found) is not None
+        assert reads.chosen_count(unit.node, found) == count
+
+
+def _typed(*types: str, controller: str | None = None) -> dict:
+    return {
+        "type": "Typed",
+        "type_filters": list(types),
+        "controller": controller,
+        "properties": [],
+    }
+
+
+def _instruction(effect: dict, **fields: object) -> dict:
+    """One instruction's body as phase writes it."""
+    return {
+        "kind": "Spell",
+        "effect": effect,
+        "cost": None,
+        "sub_ability": None,
+        "duration": None,
+        "description": None,
+        "target_prompt": None,
+        "condition": None,
+        "optional_targeting": False,
+        "optional": False,
+        "forward_result": False,
+        **fields,
+    }
+
+
+def _in_turn(*bodies: dict) -> dict:
+    """The bodies as one chain, each the next one's sibling."""
+    for body, after in pairwise(bodies):
+        body["sub_ability"] = after
+        after["sub_link"] = "SequentialSibling"
+    return bodies[0]
+
+
+def _choose(filt: dict, *, least: int, most: int | None) -> dict:
+    """Phase's choice into the tracked set (Duneblast's node)."""
+    return _instruction(
+        {
+            "type": "ChooseObjectsIntoTrackedSet",
+            "chooser": {"type": "Controller"},
+            "filter": filt,
+            "min": least,
+            "max": most,
+        }
+    )
+
+
+_THOSE = {"type": "TrackedSet", "id": 0}
+
+
+def _grant(*mods: dict) -> dict:
+    """ "Those creatures … until end of turn" as phase types it."""
+    static = {
+        "mode": "Continuous",
+        "affected": _THOSE,
+        "modifications": list(mods),
+        "condition": None,
+        "affected_zone": None,
+        "effect_zone": None,
+        "active_zones": [],
+        "characteristic_defining": False,
+        "description": None,
+    }
+    return _instruction(
+        {
+            "type": "GenericEffect",
+            "static_abilities": [static],
+            "duration": "UntilEndOfTurn",
+            "target": None,
+        },
+        duration="UntilEndOfTurn",
+    )
+
+
+@pytest.mark.parametrize(
+    ("lands", "controller", "fires"),
+    [
+        (4, "TargetOpponent", True),
+        # invariant: three lands are not "four or more lands per player"
+        (3, "TargetOpponent", False),
+        # invariant: only your own lands deny nobody
+        (4, "You", False),
+    ],
+)
+def test_mass_land_denial_reads_the_lands_chosen_for_the_destroy(
+    lands, controller, fires
+):
+    """Burning of Xinye's "target opponent destroys four lands they control", as a
+    choice of the lands and a destroy of the set."""
+
+    def write(rec: dict) -> None:
+        most = {"type": "Fixed", "value": lands}
+        rec["abilities"][0] = _in_turn(
+            _instruction(
+                {"type": "TargetOnly", "target": _typed("Land", controller=controller)},
+                multi_target={"min": lands, "max": most},
+                target_choice_timing="Resolution",
+            ),
+            _instruction(
+                {"type": "DestroyAll", "target": _THOSE, "cant_regenerate": False}
+            ),
+        )
+
+    idents = _idents_as_typed("Burning of Xinye", write)
+    assert (("mass_land_denial", "each", "destroy") in idents) is fires
+
+
+def test_a_boost_of_the_chosen_creatures_lands_on_them():
+    """Spry and Mighty: "Choose exactly two creatures you control. You draw X cards
+    and the chosen creatures get +X/+X and gain trample until end of turn"."""
+    amount = {"type": "Ref", "qty": {"type": "Variable", "name": "X"}}
+
+    def write(rec: dict) -> None:
+        rec["abilities"][0] = _in_turn(
+            _choose(_typed("Creature", controller="You"), least=2, most=2),
+            _instruction(
+                {"type": "Draw", "count": amount, "target": {"type": "Controller"}},
+            ),
+            _grant(
+                {"type": "AddDynamicPower", "value": amount},
+                {"type": "AddDynamicToughness", "value": amount},
+                {"type": "AddKeyword", "keyword": "Trample"},
+            ),
+        )
+
+    idents = _idents_as_typed("Spry and Mighty", write)
+    assert ("effect_boost", "you", "") in idents
+    assert ("team_boost_or_grant", "you", "trample") in idents
+
+
+@pytest.mark.parametrize(
+    ("controller", "fires"),
+    [
+        (None, True),
+        # invariant: a keyword for an opponent's creatures is no grant to yours
+        ("Opponent", False),
+    ],
+)
+def test_a_keyword_for_the_chosen_creatures_is_a_grant_to_yours(controller, fires):
+    """Sigarda's Vanguard: "choose any number of creatures with different powers.
+    Those creatures gain double strike until end of turn" — no targets (CR
+    115.10a), and never the whole team's evasion or shield."""
+
+    def write(rec: dict) -> None:
+        rec["triggers"][0]["execute"] = _in_turn(
+            _choose(_typed("Creature", controller=controller), least=0, most=None),
+            _grant({"type": "AddKeyword", "keyword": "DoubleStrike"}),
+        )
+
+    idents = _idents_as_typed("Sigarda's Vanguard", write)
+    assert (("team_boost_or_grant", "you", "double strike") in idents) is fires
+    assert ("keyword_grant_target", "you", "double strike") not in idents
+
+
+# invariant: no read was missing for phase's own condition on a revealed card
+def test_a_kill_told_by_the_revealed_card_takes_the_enchanted_creature():
+    """Paroxysm: "that player reveals the top card of their library. If that card is
+    a land card, destroy that creature." With phase's own condition on the
+    revealed card, the land is what is asked, never what is destroyed."""
+
+    def write(rec: dict) -> None:
+        kill = rec["triggers"][0]["execute"]["sub_ability"]
+        kill["condition"] = {"type": "RevealedHasCardType", "card_types": ["Land"]}
+
+    idents = _idents_as_typed("Paroxysm", write)
+    assert {("removal", "you", ""), ("removal", "you", "target")} <= idents
+    assert "land_destruction" not in {key for key, _scope, _subject in idents}
+
+
+# ── whose card in exile is given suspend ───────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("owner", "without", "yours"),
+    [
+        ("You", "Land", True),
+        # invariant: an opponent's card is no creature spell of yours
+        ("Opponent", "Land", False),
+        (None, "Land", False),
+        ("You", "Creature", False),  # invariant: "target noncreature card"
+    ],
+)
+def test_a_card_in_exile_given_suspend_is_its_owners(owner, without, yours):
+    """Soovril: "put two time counters on target nonland card in exile that was put
+    there from your graveyard this turn ... it gains suspend". A card in exile has
+    an owner and no controller (CR 108.4); a creature spell cast by suspend gains
+    haste (CR 702.62a)."""
+    rec = copy.deepcopy(_record("Soovril, Patient Antiquarian"))
+    target = rec["abilities"][0]["effect"]["target"]
+    target["type_filters"] = ["Card", {"Non": without}]
+    if owner:
+        target["properties"].append({"type": "Owned", "controller": owner})
+    root = strict_load_card(corrected_record(rec), _schema(), name=rec["name"])
+    tree = build_concept_tree(root, name=rec["name"])
+    assert any(reads.suspends_own_card(unit) for unit in tree.units) is yours
+
+
 # ── granularity (b): per-ability aggregation (animate-land split-subject) ──────
 
 
@@ -428,6 +678,52 @@ def test_land_creatures_matter_condition_reference_bridge():
     drops entirely, bridged via ``land_creatures_condition_reference_dropped``
     (CR 305/110.1)."""
     assert ("land_creatures_matter", "you", "") in _idents("Earth Rumble Wrestlers")
+
+
+@pytest.mark.parametrize(
+    ("types", "controller", "fires"),
+    [
+        # "as long as you control a land creature"
+        ((("Creature", "Land"),), "You", True),
+        # invariant: "a creature or land you control" names no land creature
+        ((("Creature",), ("Land",)), "You", False),
+        # invariant: "as long as an opponent controls a land creature"
+        ((("Creature", "Land"),), "Opponent", False),
+    ],
+)
+def test_land_creatures_matter_reads_a_gate_by_its_leaves(types, controller, fires):
+    """Earth Rumble Wrestlers' "as long as you control a land creature or a land
+    entered the battlefield under your control this turn", as phase types an Or of
+    two checks (no card's gate names a land creature in phase's own records)."""
+    arms = [_typed(*arm, controller=controller) for arm in types]
+    entered = {
+        "type": "ZoneChangeCountThisTurn",
+        "from": None,
+        "to": "Battlefield",
+        "filter": _typed("Land", controller="You"),
+    }
+
+    def write(rec: dict) -> None:
+        rec["static_abilities"][0]["condition"] = {
+            "type": "Or",
+            "conditions": [
+                {
+                    "type": "IsPresent",
+                    "filter": arms[0]
+                    if len(arms) == 1
+                    else {"type": "Or", "filters": arms},
+                },
+                {
+                    "type": "QuantityComparison",
+                    "lhs": {"type": "Ref", "qty": entered},
+                    "comparator": "GE",
+                    "rhs": {"type": "Fixed", "value": 1},
+                },
+            ],
+        }
+
+    idents = _idents_as_typed("Earth Rumble Wrestlers", write)
+    assert (("land_creatures_matter", "you", "") in idents) is fires
 
 
 @pytest.mark.parametrize("name", ["Faerie Conclave", "Mutavault"])
@@ -3068,6 +3364,35 @@ def test_voltron_matters_bridge_warchanter_skald_condition_dropped():
     ONLY inside the trigger's whole-clause ``description`` string (CR
     301.5c/303.4c)."""
     assert ("voltron_matters", "you", "") in _idents("Warchanter Skald")
+
+
+def test_voltron_matters_reads_a_gate_by_its_leaves():
+    """Novice Knight: "As long as this creature is enchanted or equipped, it can
+    attack as though it didn't have defender" is an Or of two checks."""
+    assert ("voltron_matters", "you", "") in _idents("Novice Knight")
+
+
+def test_voltron_matters_reads_a_triggers_enchanted_or_equipped_gate():
+    """Warchanter Skald's "if it's enchanted or equipped", as phase types each half
+    (Dreampod Druid's "if this creature is enchanted" is the first)."""
+    halves = [
+        {
+            "type": "SourceMatchesFilter",
+            "filter": {
+                "type": "Typed",
+                "type_filters": [],
+                "controller": None,
+                "properties": [{"type": "HasAttachment", "kind": kind}],
+            },
+        }
+        for kind in ("Aura", "Equipment")
+    ]
+
+    def write(rec: dict) -> None:
+        rec["triggers"][0]["condition"] = {"type": "Or", "conditions": halves}
+
+    idents = _idents_as_typed("Warchanter Skald", write)
+    assert ("voltron_matters", "you", "") in idents
 
 
 def test_voltron_matters_forge_anew_free_equip():

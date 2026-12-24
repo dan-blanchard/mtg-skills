@@ -9393,17 +9393,35 @@ def effect_owner_targets_per_opponent(root: object, effect_node: object) -> bool
     per-opponent CARDINALITY is unambiguous: one target per opponent,
     the lane's own reading.
     """
+    return "Opponent" in _targets_counted_by(root, effect_node)
+
+
+def _targets_counted_by(root: object, effect_node: object) -> set[str | None]:
+    """The players the number of ``effect_node``'s targets is counted by, one
+    target a player: its wrapper's ``multi_target`` (Juvenile Mist Dragon's
+    ``Opponent``, Kitesail Larcenist's "for each player": ``All``) or the count its
+    body repeats for ("For each opponent, choose up to one target creature that
+    player controls": Mega Flare, Shellshock)."""
     owner = _find_owner_wrapper(root, effect_node)
     if owner is None:
-        return False
-    mt = getattr(owner, "multi_target", MISSING)
-    counts = [
-        getattr(mt, "max", None) if isinstance(mt, TypedMirrorNode) else None,
-        # "For each opponent, choose up to one target creature that player
-        # controls" (Mega Flare, Shellshock): one target, repeated per opponent
-        getattr(owner, "repeat_for", None),
-    ]
-    return any(_counts_opponents(count) for count in counts)
+        return set()
+    taken = getattr(owner, "multi_target", None)
+    counts = (getattr(taken, "max", None), getattr(owner, "repeat_for", None))
+    return {_players_counted(count) for count in counts} - {None}
+
+
+def chosen_per_opponent(root: object, named: object) -> bool:
+    """Whether ``named``, the description an "it" was resolved to, is what a choice
+    heading the ability takes one of from each opponent ("For each opponent, choose
+    up to one target artifact or enchantment that player controls. For each
+    permanent chosen this way, its controller may exile it" — Disorienting
+    Choice)."""
+    return any(
+        tag_of(node) == "TargetOnly"
+        and getattr(node, "target", None) is named
+        and effect_owner_targets_per_opponent(root, node)
+        for node in iter_typed_nodes(root)
+    )
 
 
 def _players_counted(count: object) -> str | None:
@@ -9415,11 +9433,6 @@ def _players_counted(count: object) -> str | None:
     if not isinstance(qty, TypedMirrorNode) or tag_of(qty) != "PlayerCount":
         return None
     return tag_of(getattr(qty, "filter", None))
-
-
-def _counts_opponents(count: object) -> bool:
-    """Whether a count is a ``Ref`` of ``PlayerCount`` over opponents."""
-    return _players_counted(count) == "Opponent"
 
 
 def counts_every_player(count: object) -> bool:
@@ -11873,6 +11886,19 @@ def _lasting_static_defs(
                 yield sdef
 
 
+def _names_four_chosen_lands(unit: AbilityUnit, node: TypedMirrorNode) -> bool:
+    """Whether "those" objects a removal takes are four or more lands an earlier
+    instruction had chosen, not only your own ("target opponent destroys four
+    lands they control" — Burning of Xinye, once typed: the choice, then the
+    destroy of the set)."""
+    choice = chosen_group(unit, node)
+    return (
+        choice is not None
+        and _names_land_class(chosen_filter(choice), permanents=False)
+        and _sacrifices_four_or_more(chosen_count(unit.node, choice))
+    )
+
+
 def _unit_land_denial(
     unit: AbilityUnit, *, permanent_card: bool, oracle: str
 ) -> LandDenialKind | None:
@@ -11924,6 +11950,10 @@ def _unit_land_denial(
             if destination == "Battlefield":
                 continue  # Planar Birth, Second Sunrise put lands back
             target = getattr(n, "target", None)
+            if tag_of(target) == "TrackedSet":
+                if _names_four_chosen_lands(unit, n):
+                    found.append(_MASS_LAND_REMOVAL_KIND[tag])
+                continue
             origin_ok = getattr(n, "origin", None) in (None, "Battlefield")
             if _names_land_class(
                 target,
@@ -14963,6 +14993,88 @@ def kept_by_its_controller(root: object, node: object) -> object | None:
     ):
         return None
     return choice
+
+
+def _instructions_before(
+    unit: AbilityUnit, node: object
+) -> list[TypedMirrorNode] | None:
+    """The instructions of ``unit`` before the one that is ``node`` or, for a
+    static a ``GenericEffect`` confers, holds it; ``None`` where the unit has no
+    such instruction."""
+    before: list[TypedMirrorNode] = []
+    for c in unit.effects:
+        if c.node is node or any(
+            sdef is node for sdef in list_field(c.node, "static_abilities")
+        ):
+            return before
+        before.append(c.node)
+    return None
+
+
+def just_chosen(unit: AbilityUnit, node: object) -> TypedMirrorNode | None:
+    """The choice (phase's ``TargetOnly`` over an object filter) the instruction
+    just before ``node`` makes, whose objects a "those" (``TrackedSet``) of
+    ``node`` names, or ``None``. A choice further back is not read: an
+    instruction between them may have split the set ("Their controller chooses
+    and sacrifices one of them. Return the other" — Barrin's Spite)."""
+    before = _instructions_before(unit, node)
+    if not before or tag_of(before[-1]) != "TargetOnly":
+        return None
+    return before[-1] if chosen_filter(before[-1]) is not None else None
+
+
+def chosen_into_the_set(unit: AbilityUnit, node: object) -> TypedMirrorNode | None:
+    """The last choice into a tracked set (phase's
+    ``ChooseObjectsIntoTrackedSet``) before ``node`` in the ability, whose set
+    a ``TrackedSet`` target of ``node`` names ("Destroy up to one Equipment
+    attached to that creature" — Light of Judgment), or that each player makes
+    ("each player chooses up to one permanent with mana value 3 or greater from
+    among permanents your opponents control. Exile those permanents." — The Legend of
+    Yangchen: read at the one you choose), or ``None``."""
+    return next(
+        (
+            before
+            for before in reversed(_instructions_before(unit, node) or ())
+            if tag_of(before) == "ChooseObjectsIntoTrackedSet"
+            or (
+                tag_of(before) == "ChooseFromZone"
+                and getattr(before, "zone", None) == "Battlefield"
+                and getattr(getattr(before, "chooser", None), "key", None) == "Each"
+            )
+        ),
+        None,
+    )
+
+
+def chosen_group(unit: AbilityUnit, node: object) -> TypedMirrorNode | None:
+    """The choice whose objects a "those" (phase's ``TrackedSet``) of ``node``
+    names, an effect or a static it confers: the targets the instruction just
+    before it chose (:func:`just_chosen`), else the last choice into the set
+    (:func:`chosen_into_the_set`: "Choose exactly two creatures you control … the
+    chosen creatures get +X/+X" — Spry and Mighty). :func:`chosen_filter` says of
+    what kind they are, :func:`chosen_count` how many. ``None`` where the set was
+    made otherwise (tokens created, cards exiled)."""
+    return just_chosen(unit, node) or chosen_into_the_set(unit, node)
+
+
+def chosen_filter(choice: object) -> object | None:
+    """The object filter a choice picks from: its ``target`` where it chooses
+    targets (``TargetOnly``), else its ``filter``; ``None`` where that is no object
+    filter (a player, "any target", a set an earlier effect made)."""
+    held = getattr(
+        choice, "target" if tag_of(choice) == "TargetOnly" else "filter", None
+    )
+    return held if tag_of(held) in OBJECT_FILTER_TAGS else None
+
+
+def chosen_count(root: object, choice: object) -> int:
+    """The most objects a choice takes, where the card says a number ("four lands
+    you control"): the ``max`` of a choice into the set, the targets of a
+    ``TargetOnly`` (:func:`effect_target_count`); 1 where it says none."""
+    if tag_of(choice) == "TargetOnly":
+        return effect_target_count(root, choice)
+    most = getattr(choice, "max", None)
+    return most if isinstance(most, int) and most > 1 else 1
 
 
 def rest_sacrificed_by_opponents(unit: AbilityUnit | None, node: object) -> bool:
@@ -18857,7 +18969,10 @@ def _picked_by_a_targeted_player(root: object, named: object) -> bool:
     of ``TargetOpponent``), the player the target and the object that
     player's choice, as against "Choose target opponent and target creature
     they control" (Mouth to Mouth: the opponent's own ``TargetOnly`` first,
-    then the creature, a target too)."""
+    then the creature, a target too). A choice counted by players names its
+    player only to say whose ("for each player, choose up to one other target
+    artifact or creature that player controls" — Kitesail Larcenist): the object
+    is the target (CR 601.2c)."""
     if filter_controller(named) not in TARGETED_PLAYER_CONTROLLERS:
         return False
     for node in iter_typed_nodes(root):
@@ -18865,7 +18980,7 @@ def _picked_by_a_targeted_player(root: object, named: object) -> bool:
             continue
         target = getattr(node, "target", None)
         if target is named:
-            return True
+            return not _targets_counted_by(root, node)
         if names_a_targeted_player(target):
             return False
     return False
@@ -21717,7 +21832,9 @@ def suspends_own_card(unit: AbilityUnit) -> bool:
     (:func:`exiled_library_side`), an exile by whether it may take another
     player's card (:func:`_exiles_other_players_card` — never Delay's countered
     spell or Suspend's target creature), a counter on the card a cost exiled by
-    that cost's filter. A watched spell that can't be a creature (Gandalf of the
+    that cost's filter, a counter on a target already in exile by the owner its
+    filter names (Soovril, Patient Antiquarian: a card there has an owner and no
+    controller, CR 108.4). A watched spell that can't be a creature (Gandalf of the
     Secret Fire's instants and sorceries) gains no haste."""
     if not any(
         tag_of(mod) == "AddKeyword"
@@ -21744,6 +21861,12 @@ def suspends_own_card(unit: AbilityUnit) -> bool:
                 tag_of(leaf) == "Exile"
                 and filter_controller_side(getattr(leaf, "filter", None)) == "you"
                 for leaf in iter_cost_leaves(getattr(unit.node, "cost", None))
+            )
+        if tag == "PutCounter" and "Exile" in filter_inzone_zones(target):
+            return (
+                controller_side(filter_owned_controller(target)) == "you"
+                and filter_can_name_creature(target, self_is_creature=False)
+                is not False
             )
     return False
 

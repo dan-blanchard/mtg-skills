@@ -1749,7 +1749,7 @@ labels, part two", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/remo
 
 - **Eight cards keep `bounce_tempo` by five ledger rows** until the links read their return:
   a `Bounce` of a `TrackedSet` a choice made (Barrin's Spite, Planar
-  Overlay; `deaths._just_chosen` reads a choice just before the return); a trigger's own object on an
+  Overlay; `reads.just_chosen` reads a choice just before the return); a trigger's own object on an
   attack or a damage event (Contempt, Dissipation Field; `_EVENTS_ON_THE_BATTLEFIELD`, as
   Hixus); Decoy Gambit's dropped per-opponent target (phase); an `And` with a `Not` arm
   (Raise the Palisade); a recovered return to a hand (Consuming Tide, Psychic Pickpocket:
@@ -3772,7 +3772,7 @@ labels: the link gaps the census found", 2026-12-13; census
   (e) Closed by "before the board-wipe lanes become labels" (Homing Lightning, Izzet
   Staticaster, Light of Judgment carry their riders, and since "a parked same-name rider is
   narrowed and sized as the typed one is" the two same-name riders' numbers are the typed
-  form's); `deaths._chosen_into_the_set` takes the last choice before the destroy without matching
+  form's); `reads.chosen_into_the_set` takes the last choice before the destroy without matching
   the set it fills (latent: no card on the bulk hits it). (f) For the owner, with (a): a planeswalker's top ability
   that is no ultimate by `reads.is_ultimate` stays in the wipe row (The Eternal Wanderer's -4,
   Ajani, Strength of the Pride's 0, Ugin, the Spirit Dragon's -X).

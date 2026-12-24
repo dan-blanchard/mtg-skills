@@ -6,13 +6,19 @@ reads it in place of the removal keys. Real cards only (``mtg_utils.testkit``)."
 
 from __future__ import annotations
 
+import copy
+
 import pytest
 
 from mtg_utils._analysis import signal_keys
 from mtg_utils._analysis.bridge_ledger import bridge_fires, bridges_for
+from mtg_utils._analysis.links.deaths import DeathLink, leave_links
 from mtg_utils._analysis.signal_specs import SPECS
-from mtg_utils._card_ir.trees import trees_for
-from mtg_utils.testkit import test_card, test_signals
+from mtg_utils._analysis.signal_trees import as_signal_tree
+from mtg_utils._card_ir.crosswalk import AbilityUnit, reads, tag_of
+from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
+from mtg_utils._card_ir.trees import _committed_schema, face_tree, trees_for
+from mtg_utils.testkit import test_card, test_phase_records, test_signals
 
 
 def _crime(name: str) -> set[tuple[str, str]]:
@@ -41,6 +47,77 @@ def _crime(name: str) -> set[tuple[str, str]]:
 )
 def test_a_targeted_removal_is_a_crime(name):
     assert _crime(name) == {("you", "")}
+
+
+def _choice_link(controller: str) -> DeathLink:
+    """Disorienting Choice's exile as phase would type its choice whole: "For each
+    opponent, choose up to one target artifact or enchantment that player
+    controls", the targets counted by the opponents."""
+    (rec,) = copy.deepcopy(test_phase_records("Disorienting Choice"))
+    body = rec["abilities"][0]
+    for arm in body["effect"]["target"]["filters"]:
+        arm["controller"] = controller
+    count = {"type": "PlayerCount", "filter": {"type": "Opponent"}}
+    body["multi_target"] = {"min": 0, "max": {"type": "Ref", "qty": count}}
+    body["repeat_for"] = None
+    schema = _committed_schema()
+    assert schema is not None
+    tree = face_tree(rec, schema, oracle_id="")
+    assert tree is not None
+    (link,) = leave_links(as_signal_tree(tree))
+    return link
+
+
+def _heading_choice(name: str) -> tuple[AbilityUnit, TypedMirrorNode]:
+    """The ability a choice (phase's ``TargetOnly``) heads, and the choice."""
+    ((unit, node),) = (
+        (unit, c.node)
+        for tree in trees_for(test_card(name))
+        for unit in tree.units
+        for c in unit.effects
+        if tag_of(c.node) == "TargetOnly"
+    )
+    return unit, node
+
+
+@pytest.mark.parametrize("controller", ["TargetPlayer", "Opponent"])
+def test_what_a_heading_choice_takes_of_each_opponent_is_a_target(controller):
+    """The choice names the player only to say whose the permanent is; the
+    permanent is the target (CR 601.2c), one of each opponent's."""
+    link = _choice_link(controller)
+    assert (link.targeted, link.whose, link.per_opponent) == (True, "theirs", True)
+
+
+@pytest.mark.parametrize(
+    ("name", "one_each"),
+    [
+        # "For each opponent, choose up to one target creature that player controls."
+        ("Mega Flare", True),
+        # invariant: "for each player, choose up to one other target artifact or
+        # creature that player controls" is one of yours too
+        ("Kitesail Larcenist", False),
+    ],
+)
+def test_a_choice_of_one_from_each_opponent(name, one_each):
+    unit, choice = _heading_choice(name)
+    assert reads.chosen_per_opponent(unit.node, choice.target) is one_each
+
+
+@pytest.mark.parametrize(
+    ("name", "targeted"),
+    [
+        # "for each player, choose up to one other target artifact or creature that
+        # player controls"
+        ("Kitesail Larcenist", True),
+        # invariant: "Target opponent chooses a creature they control": theirs to
+        # pick (CR 115.10a)
+        ("Imperial Edict", False),
+    ],
+)
+def test_who_is_the_target_of_a_heading_choice(name, targeted):
+    unit, choice = _heading_choice(name)
+    found = reads.effect_targets_object(unit.node, choice, unit, choice.target)
+    assert found is targeted
 
 
 @pytest.mark.parametrize(

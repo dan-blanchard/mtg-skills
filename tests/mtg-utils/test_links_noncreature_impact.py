@@ -322,6 +322,21 @@ def test_sheoldreds_edict_each_opponent_gives_up_a_walker(board, walkers):
     assert got.kinds.total == got.kinds.planeswalker
 
 
+def test_one_target_of_each_opponents_is_counted_for_each():
+    """ "For each opponent, choose up to one target artifact or enchantment that
+    player controls. For each permanent chosen this way, its controller may exile
+    it" (Disorienting Choice): the choice that heads the ability takes one of each of
+    the three opponents' boards, not one among them. By hand: a copy is cast .615 of
+    the time (Commander's arrival of a four-mana sorcery), one opponent has an
+    artifact or enchantment there .33 on turn 4, .52 on turn 7 and .58 on turn 10,
+    .48 over the turns it is cast, and .70 of the offers are not declined
+    (``Board.conditional``): 3 x .615 x .48 x .70 = .62. One among the three boards
+    takes at most .615 x .70 x (1 - .52^3) = .37."""
+    got = permanents_removed(test_card("Disorienting Choice"), COMMANDER).theirs
+    taken = got.kinds.artifact + got.kinds.enchantment + got.creatures.total
+    assert 0.60 < taken < 0.65
+
+
 def test_strip_mine_counts_a_land_and_leaves_its_worth():
     """ "{T}, Sacrifice this land: Destroy target land.": any land, its ability
     counted once at the land's arrival; the land's worth in mana is a later

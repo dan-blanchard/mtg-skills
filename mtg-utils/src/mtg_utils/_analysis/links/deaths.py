@@ -108,6 +108,9 @@ from mtg_utils._card_ir.crosswalk.reads import (
     cast_with_keyword_name,
     chapter_number,
     chosen_by_a_scoped_player,
+    chosen_filter,
+    chosen_into_the_set,
+    chosen_per_opponent,
     combat_with_one_object,
     corrected_scope,
     cost_mana_value,
@@ -150,6 +153,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     is_zone_fact,
     iter_cost_leaves,
     iter_static_defs,
+    just_chosen,
     kept_by_each_player,
     kept_by_its_controller,
     linked_return,
@@ -2365,7 +2369,7 @@ def _link(
         # Judgment): phase types the choice as a ``ChooseObjectsIntoTrackedSet``
         # and the destroy as a mass verb over the set it fills: the objects
         # its player chose, of the choice's filter, no sweep
-        group = _chosen_into_the_set(unit, node)
+        group = chosen_filter(chosen_into_the_set(unit, node))
     if group is not None:
         # "Choose target creature you own … Return each chosen creature to
         # your hand" (The Eagles Are Coming!): phase types the return as a
@@ -2389,7 +2393,7 @@ def _link(
         # are every creature the effect before it applies to
         target = population
     choice = (
-        _just_chosen(unit, node)
+        just_chosen(unit, node)
         if route == "move" and unit is not None and tag_of(target) == "TrackedSet"
         else None
     )
@@ -2578,7 +2582,10 @@ def _link(
     per_opponent = (
         root is not None
         and reach == "one"
-        and effect_owner_targets_per_opponent(root, node)
+        and (
+            effect_owner_targets_per_opponent(root, node)
+            or (an_it and chosen_per_opponent(root, target))
+        )
     ) or (choice is not None and choosers == "Opponent")
     if per_opponent and whose == "either":
         whose = "theirs"  # each target "that player controls", an opponent
@@ -4351,25 +4358,6 @@ def _chosen_before(
     return None
 
 
-def _just_chosen(unit: AbilityUnit, node: TypedMirrorNode) -> TypedMirrorNode | None:
-    """The choice (phase's ``TargetOnly`` over an object filter) the instruction
-    just before ``node`` makes, whose objects a "those" (``TrackedSet``) of
-    ``node`` names, or ``None``. A choice further back is not read: an
-    instruction between them may have split the set ("Their controller chooses
-    and sacrifices one of them. Return the other" — Barrin's Spite)."""
-    before = None
-    for cnode in unit.effects:
-        if cnode.node is node:
-            break
-        before = cnode.node
-    chosen = getattr(before, "target", None)
-    return (
-        before
-        if tag_of(before) == "TargetOnly" and tag_of(chosen) in _FILTERS
-        else None
-    )
-
-
 def _chosen_a_side(root: object, choice: TypedMirrorNode) -> int:
     """How many objects a choice takes from one player: its count of targets, or
     one where the rule over them says each has a different controller
@@ -4381,29 +4369,6 @@ def _chosen_a_side(root: object, choice: TypedMirrorNode) -> int:
     ):
         return 1
     return effect_target_count(root, choice)
-
-
-def _chosen_into_the_set(unit: AbilityUnit, node: TypedMirrorNode) -> object | None:
-    """The filter of the last choice into a tracked set (phase's
-    ``ChooseObjectsIntoTrackedSet``) before ``node`` in the ability, whose set
-    a ``TrackedSet`` target of ``node`` names ("Destroy up to one Equipment
-    attached to that creature" — Light of Judgment), or that each player makes
-    ("each player chooses up to one permanent with mana value 3 or greater from
-    among permanents your opponents control. Exile those permanents." — The Legend of
-    Yangchen: read at the one you choose), or ``None``."""
-    chosen = None
-    for cnode in unit.effects:
-        if cnode.node is node:
-            return chosen
-        each_chooses = (
-            tag_of(cnode.node) == "ChooseFromZone"
-            and getattr(cnode.node, "zone", None) == "Battlefield"
-            and getattr(getattr(cnode.node, "chooser", None), "key", None) == "Each"
-        )
-        if each_chooses or tag_of(cnode.node) == "ChooseObjectsIntoTrackedSet":
-            filt = getattr(cnode.node, "filter", None)
-            chosen = filt if tag_of(filt) in _FILTERS else None
-    return None
 
 
 def _trigger_object_is_creature(
@@ -8573,21 +8538,8 @@ def death_links(
                     # way, unless it sits in another arm of an exclusive
                     # outcome ("deals 4 damage instead" — Galvanic Blast)
                     node_links.append(link)
-                    if delivery == "activated" and _takes_its_card_too(tree, node):
-                        # "Shuffle this creature and target creature ...": the card
-                        # is given up as a "Sacrifice this creature" cost gives it up
-                        node_links.append(
-                            replace(
-                                link,
-                                whose="self",
-                                role="cost",
-                                types=("Creature",),
-                                narrowed=(),
-                                creature_narrowed=(),
-                                targeted=False,
-                                gives_up=True,
-                            )
-                        )
+                    if own := _the_card_beside(tree, node, link):
+                        node_links.append(own)
                 node_links.extend(extras)
                 if leaves:
                     node_links.extend(
@@ -8835,16 +8787,35 @@ def death_links(
     return _of_its_own_kind(tree, _chained_to_placements(tree, links))
 
 
-def _takes_its_card_too(tree: ConceptTree, node: object) -> bool:
-    """Whether ``node`` moves a creature card itself along with what it targets: one
-    move of an "or" one arm of which is the card (Floodpits Drowner)."""
+def _the_card_beside(
+    tree: ConceptTree, node: TypedMirrorNode, link: DeathLink
+) -> DeathLink | None:
+    """The card's own link beside ``link``, where one move takes the card itself
+    along with, or instead of, what it targets (an ``Or`` one arm of which is the
+    card): a blink of the card where the move comes back ("Exile Kaya or up to one
+    target creature. Return that card ..." — Kaya, Ghost Assassin; CR 400.7), else a
+    creature an activated ability gives up as a "Sacrifice this creature" cost does
+    ("Shuffle this creature and target creature ..." — Floodpits Drowner)."""
     target = getattr(node, "target", None)
-    return (
-        tree.is_type("Creature")
-        and tag_of(node) == "ChangeZone"
-        and tag_of(target) == "Or"
-        and any(tag_of(arm) == "SelfRef" for arm in list_field(target, "filters"))
-    )
+    if tag_of(node) != "ChangeZone" or tag_of(target) != "Or":
+        return None
+    for arm in list_field(target, "filters"):
+        if tag_of(arm) != "SelfRef":
+            continue
+        own = replace(
+            link,
+            whose="self",
+            types=_named_types(tree, node, arm, None),
+            creature=tree.is_type("Creature"),
+            narrowed=(),
+            creature_narrowed=(),
+            targeted=False,
+        )
+        if link.back == "blink":
+            return own
+        if link.delivery == "activated" and own.creature:
+            return replace(own, role="cost", types=("Creature",), gives_up=True)
+    return None
 
 
 def _of_its_own_kind(tree: ConceptTree, links: list[DeathLink]) -> list[DeathLink]:

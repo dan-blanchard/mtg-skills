@@ -15,6 +15,7 @@ from mtg_utils._analysis.links.labels import (
     removal_links,
     sacrifice_payoff_waits,
 )
+from mtg_utils._card_ir.clause_grammar import sacrificed_it_reading
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card, test_signals
 
@@ -221,6 +222,18 @@ def test_a_sacrifice_of_the_card_phase_bound_to_the_target_is_the_cards(name):
     assert {link.whose for link in links} == {"self"}
     assert not card_outlet_links(test_card(name))
     assert not removal_links(test_card(name))
+
+
+def test_a_sacrifice_of_the_card_typed_beside_it_is_told_apart_by_its_node():
+    """ "When this creature leaves the battlefield this turn, sacrifice that
+    creature. When the creature leaves the battlefield this turn, sacrifice this
+    creature." (Phantasmal Mount): phase types each on its own node, so the "it" is
+    the other creature, one of yours (CR 701.21a), whatever else the text names."""
+    card = test_card("Phantasmal Mount")
+    links = [link for link in card_leave_links(card) if link.route == "sacrifice"]
+    assert sorted(link.whose for link in links) == ["self", "yours"]
+    assert card_outlet_links(card)
+    assert sacrificed_it_reading(card["oracle_text"]) == "card"
 
 
 @pytest.mark.parametrize(

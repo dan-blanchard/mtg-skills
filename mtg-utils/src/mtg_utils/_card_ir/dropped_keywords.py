@@ -19,7 +19,9 @@ the words (backlog (o), the keyword tribe):
   control until end of turn and gains haste" — March from Velis Vel);
 * **a Role token's own ability** — "Create a Monster Role token attached to it"
   typed as a ``Token`` with no static, where the Role is "Enchanted creature gets
-  +1/+1 and has trample" (CR 111.10k; Royal's "has ward {1}", 111.10m).
+  +1/+1 and has trample" (CR 111.10k; Royal's "has ward {1}", 111.10m). It is put
+  back in a pass of its own (:func:`restore_role_abilities`), after our parser, so a
+  Role token the parser writes has its ability like phase's own.
 
 A restored ward carries the generic mana cost its clause states (phase's
 ``{"Ward": {"type": "Mana", …}}``); a ward of any other cost is left alone.
@@ -238,8 +240,7 @@ def _role_static(adds: list[dict]) -> dict:
 def restore_dropped_keywords(rec: dict) -> dict:
     """``rec`` with the keywords phase dropped restored (a copy when any are)."""
     grants = _dropped_grants(rec)
-    roles = _role_grants(rec)
-    if not grants and not roles:
+    if not grants:
         return rec
     memo: dict[int, object] = {}
     out = copy.deepcopy(rec, memo)
@@ -247,6 +248,18 @@ def restore_dropped_keywords(rec: dict) -> dict:
         target = memo[id(node)]
         assert isinstance(target, dict)
         target[field] = [*(target.get(field) or ()), *adds]
+    return out
+
+
+def restore_role_abilities(rec: dict) -> dict:
+    """``rec`` with the ability of each Role token it creates put back on the token,
+    whoever typed the token: phase, or our parser ("For each of those creatures,
+    create a Monster Role token attached to it" — Become Brutes)."""
+    roles = _role_grants(rec)
+    if not roles:
+        return rec
+    memo: dict[int, object] = {}
+    out = copy.deepcopy(rec, memo)
     for token, adds in roles:
         target = memo[id(token)]
         assert isinstance(target, dict)

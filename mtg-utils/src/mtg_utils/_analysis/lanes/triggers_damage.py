@@ -44,6 +44,8 @@ from mtg_utils._card_ir.crosswalk import (
     attacks_your_opponents,
     cast_with_keyword_name,
     change_zone_dirs,
+    chosen_filter,
+    chosen_group,
     damage_filter_scope,
     damage_recipient,
     damage_recipient_is_player,
@@ -1518,6 +1520,17 @@ def _keyword_grant_lanes(tree: ConceptTree) -> list[Signal]:
                 # have double strike" (Silverblade Paladin): a soulbond pair is
                 # two creatures you control (CR 702.95a).
                 fire_kw("team_boost_or_grant", "you", mod, raw)
+                continue
+            if atag == "TrackedSet" and all(mod is not m for _r, m in targeted):
+                # "Choose any number of creatures with different powers. Those
+                # creatures gain double strike" (Sigarda's Vanguard): creatures you
+                # pick as it resolves, no targets (CR 115.10a), so a grant to a part
+                # of your side, never the whole team's own keys.
+                chosen = chosen_filter(chosen_group(unit, sdef))
+                if filter_names_creatures(chosen) and (
+                    filter_controller(chosen) in ("You", None)
+                ):
+                    fire_kw("team_boost_or_grant", "you", mod, raw)
                 continue
             if atag == "TriggeringSource" or (
                 atag == "ParentTarget" and all(mod is not m for _r, m in targeted)

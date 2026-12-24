@@ -3090,14 +3090,6 @@ _SACRIFICE_THE_CARD_RX = re.compile(
 )
 
 
-#: "sacrifice it", "sacrifice that creature": you are told to sacrifice the
-#: object named. Beside a "sacrifice this creature" (Phantasmal Mount has
-#: both) the one typed node can't be told from the text.
-_SACRIFICE_AN_IT_RX = re.compile(
-    r"\bsacrifice\s+(?:it|them|that\s+\w+|those\s+\w+)\b", re.IGNORECASE
-)
-
-
 def sacrificed_it_reading(description: str) -> str:
     """What an ability's text, quoted abilities left out, says of the one
     sacrifice phase types on an "it" (``Sacrifice{target: ParentTarget}``),
@@ -3106,8 +3098,9 @@ def sacrificed_it_reading(description: str) -> str:
     it" — Arcum Dagsson; "The player sacrifices that creature" — Ashling, the
     Extinguisher), ``"card"`` when the text names the card and phase bound the
     sacrifice to the ability's target ("When that creature leaves the
-    battlefield this turn, sacrifice this creature" — Heart Wolf), else ``""``:
-    you are told to sacrifice it ("Sacrifice it at the beginning of the next
+    battlefield this turn, sacrifice this creature" — Heart Wolf; whether phase
+    typed the card's own sacrifice beside it is the caller's to ask), else
+    ``""``: you are told to sacrifice it ("Sacrifice it at the beginning of the next
     end step" — Slave of Bolas), which does nothing to a permanent you don't
     control (CR 701.21a)."""
     text = _unquoted(description)
@@ -3116,7 +3109,7 @@ def sacrificed_it_reading(description: str) -> str:
         text = body  # "Sacrifice this creature:" is a cost, read elsewhere
     if _CONTROLLER_SACRIFICES_RX.search(text):
         return "controller"
-    if _SACRIFICE_THE_CARD_RX.search(text) and not _SACRIFICE_AN_IT_RX.search(text):
+    if _SACRIFICE_THE_CARD_RX.search(text):
         return "card"
     return ""
 

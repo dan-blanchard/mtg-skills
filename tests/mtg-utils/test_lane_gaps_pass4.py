@@ -179,7 +179,9 @@ def test_flip_outcome_anaphor_stamped_selfref_canary():
         # attack (CR 702.3b) or dies the first time it does is no carrier.
         ("Cinder Wall", ("voltron_matters", "you", "carrier"), False),
         ("Ceremonial Guard", ("voltron_matters", "you", "carrier"), False),
-        ("Novice Knight", ("voltron_matters", "you", "carrier"), True),
+        # one that attacks while it is enchanted or equipped is a payoff of both
+        ("Novice Knight", ("voltron_matters", "you", ""), True),
+        ("Novice Knight", ("voltron_matters", "you", "carrier"), False),
         # a defender that loses defender by its own ability attacks then:
         # Torpid Moloch's typed RemoveKeyword, Guardian of the Ages' parked
         # trigger (ledger row loses_defender_trigger_parked)

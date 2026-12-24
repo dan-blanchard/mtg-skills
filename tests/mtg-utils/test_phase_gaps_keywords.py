@@ -13,6 +13,7 @@ haste, CR 702.109a) are our own reads and need no canary.
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Iterator
 
 import pytest
@@ -20,7 +21,7 @@ import pytest
 from mtg_utils._card_ir.clause_grammar import keyword_grants
 from mtg_utils._card_ir.crosswalk import made_keyword_bodies, own_keyword_bodies
 from mtg_utils._card_ir.dropped_keywords import PHASE_KEYWORDS, restore_dropped_keywords
-from mtg_utils._card_ir.trees import trees_for
+from mtg_utils._card_ir.trees import corrected_record, trees_for
 from mtg_utils.testkit import test_card, test_card_ir, test_phase_records, test_signals
 
 
@@ -286,11 +287,41 @@ def test_role_token_ability_restored(name, kw):
     assert f"aura_equip_kw_grant|you|{kw}" in idents
 
 
+def test_a_role_token_our_parser_writes_has_its_ability(monkeypatch):
+    """Become Brutes: "For each of those creatures, create a Monster Role token
+    attached to it." Phase parks the sentence; the token a rule of ours writes for it
+    gets its trample (CR 111.10k) as phase's own Role tokens do (Monstrous Rage's,
+    lent here as the node the rule writes)."""
+    (lent,) = (
+        n
+        for n in _raw_nodes("Monstrous Rage")
+        if n.get("type") == "Token" and "Role" in (n.get("types") or ())
+    )
+    token = {k: v for k, v in lent.items() if k != "static_abilities"}
+
+    def write(rec: dict) -> dict:
+        out = copy.deepcopy(rec)
+        out["abilities"][0]["sub_ability"]["effect"] = copy.deepcopy(token)
+        return out
+
+    (rec,) = test_phase_records("Become Brutes")
+    assert "Role" not in {
+        t for n in _walk(corrected_record(rec)) for t in n.get("types") or ()
+    }
+    monkeypatch.setattr("mtg_utils._card_ir.oracle.read_own_words", write)
+    roles = [n for n in _walk(corrected_record(rec)) if n.get("name") == token["name"]]
+    granted = [
+        mod.get("keyword") for n in _walk(roles) for mod in n.get("modifications") or ()
+    ]
+    assert granted == [None, "Trample"]
+
+
+# invariant: the pass that puts a Role's ability back moved after our parser
 def test_restored_ward_keeps_its_cost():
     (rec,) = test_phase_records("Royal Treatment")
     wards = [
         n["keyword"]["Ward"]
-        for n in _walk(restore_dropped_keywords(rec))
+        for n in _walk(corrected_record(rec))
         if n.get("type") == "AddKeyword" and isinstance(n.get("keyword"), dict)
     ]
     assert wards == [

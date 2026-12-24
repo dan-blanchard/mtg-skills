@@ -1303,7 +1303,7 @@ def test_the_parked_expressions_only_shrink():
 #: none, and each number may only shrink: words are read by the grammar.
 EXPRESSIONS = {
     "_combinators.py": 4,
-    "clause_grammar.py": 103,
+    "clause_grammar.py": 102,
     "crosswalk/boosts.py": 1,
     "crosswalk/core.py": 1,
     "crosswalk/cost_text.py": 3,

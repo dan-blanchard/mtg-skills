@@ -7285,7 +7285,7 @@ BRIDGES.update(
                 census=(
                     "2 hits / every card the bulk holds, one a clause (Barrin's "
                     "Spite, Planar Overlay; Run Away Together and Summon: Valefor "
-                    "left it when deaths._just_chosen read their set), "
+                    "left it when reads.just_chosen read their set), "
                     f"{_REMOVAL_KEYS_CENSUS}"
                 ),
                 pins=(

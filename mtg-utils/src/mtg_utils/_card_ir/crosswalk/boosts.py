@@ -35,6 +35,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     _find_owner_wrapper,
     acts_on_a_group,
     beholds,
+    chosen_filter,
+    chosen_group,
     controller_side,
     counter_kind,
     effect_chosen_on_resolution,
@@ -496,6 +498,10 @@ def object_recipient(
         return "unknown" if watched is None else object_recipient(unit, watched)
     if tag == "TrackedSet":
         group = _anaphora(unit).tracked.get(id(node))
+        if group is None:
+            # "Choose exactly two creatures you control … the chosen creatures get
+            # +X/+X" (Spry and Mighty): the objects a choice named
+            group = chosen_filter(chosen_group(unit, node))
         return "unknown" if group is None else object_recipient(unit, group)
     if tag in ("ParentTarget", "ParentTargetSlot"):
         found = _anaphora(unit)

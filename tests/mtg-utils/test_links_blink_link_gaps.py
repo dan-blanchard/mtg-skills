@@ -8,13 +8,17 @@ comment from the card's oracle text and the number's own pieces
 
 from __future__ import annotations
 
+import copy
+
 import pytest
 
-from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.deaths import card_leave_links, leave_links
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, impact
-from mtg_utils._analysis.links.labels import removes_for_a_row
+from mtg_utils._analysis.links.labels import blink_key_view_links, removes_for_a_row
+from mtg_utils._analysis.signal_trees import as_signal_tree
 from mtg_utils._card_ir.crosswalk.reads import returns_what_it_took
-from mtg_utils.testkit import test_card
+from mtg_utils._card_ir.trees import _committed_schema, face_tree
+from mtg_utils.testkit import test_card, test_phase_records
 
 #: The half-width of the range around a hand value, well inside every move.
 WITHIN = 0.002
@@ -249,6 +253,49 @@ def test_kaya_reads_her_own_arm_alone():
     # arm alone; no node holds the creature arm (held).
     assert _exiles("Kaya, Ghost Assassin") == [
         ("self", "blink", "activated", ("Planeswalker",))
+    ]
+
+
+def test_a_move_of_the_card_or_a_target_is_a_link_of_each():
+    # The same exile typed whole, an "or" of the card and the creature: a blink of
+    # either (CR 400.7), so the card holds both blink keys by its links.
+    (rec,) = [
+        copy.deepcopy(r)
+        for r in test_phase_records("Kaya, Ghost Assassin")
+        if r["name"] == "Kaya, Ghost Assassin"
+    ]
+    creature = {
+        "type": "Typed",
+        "type_filters": ["Creature"],
+        "controller": None,
+        "properties": [],
+    }
+    exile = rec["abilities"][0]["effect"]
+    exile["target"] = {"type": "Or", "filters": [exile["target"], creature]}
+    schema = _committed_schema()
+    assert schema is not None
+    tree = face_tree(rec, schema, oracle_id="")
+    assert tree is not None
+    tree = as_signal_tree(tree)
+    assert {
+        (link.whose, link.back, link.types, link.targeted)
+        for link in leave_links(tree)
+        if link.to == "exile"
+    } == {
+        ("either", "blink", ("Creature",), True),
+        ("self", "blink", ("Planeswalker",), False),
+    }
+    for key in ("blink_flicker", "self_blink"):
+        assert blink_key_view_links(tree, key), key
+
+
+# invariant: the read that gave the card up is the one the blink joined
+def test_a_move_of_the_card_and_a_target_gives_the_card_up():
+    # "Shuffle this creature and target creature with a stun counter on
+    # it into their owners' libraries" (Floodpits Drowner) comes back from nowhere.
+    links = card_leave_links(test_card("Floodpits Drowner"))
+    assert [(x.role, x.types) for x in links if x.whose == "self"] == [
+        ("cost", ("Creature",))
     ]
 
 

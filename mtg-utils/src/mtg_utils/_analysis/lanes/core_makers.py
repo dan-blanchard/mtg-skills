@@ -19,6 +19,7 @@ from mtg_utils._analysis.lanes._shared import (
     _LAND_SUBTYPE_WORDS,
     _REMINDER_RX,
     YOU_EACH,
+    _condition_population_filters,
     _kept,
     _names_lands,
     _root_target_filter,
@@ -103,6 +104,7 @@ from mtg_utils._card_ir.crosswalk import (
     mod_value,
     names_attached_object,
     nested_plus_one_keyword_grant,
+    or_arms,
     own_turn_step_triggers,
     player_filter_tag,
     plays_lands_from_graveyard,
@@ -681,6 +683,17 @@ def _has_land_and_creature(subject: tuple[str, ...]) -> bool:
     return "Land" in subject and "Creature" in subject
 
 
+def _names_your_land_creature(filt: object) -> bool:
+    """Whether ``filt`` names a land creature you control: one filter that is Land
+    AND Creature ("you control a land creature"), never an Or of the two types
+    ("a creature or land you control")."""
+    return any(
+        _has_land_and_creature(filter_core_types(arm))
+        and filter_controller(arm) == "You"
+        for arm in or_arms(filt)
+    )
+
+
 def _land_creatures_matter(tree: ConceptTree) -> list[Signal]:
     """A land-creatures build — anthem over Land+Creature (subject ``""``), or a
     land-animator (subject ``animator``); a land that is or makes itself a
@@ -691,6 +704,8 @@ def _land_creatures_matter(tree: ConceptTree) -> list[Signal]:
     that close the residual mass/threaded-search animate gap. Arms read off the
     typed substrate:
 
+    * **gate** — a condition that asks for a land creature you control, a check or a
+      count (:func:`_condition_population_filters`; Earth Rumble Wrestlers).
     * **anthem** — a pump / grant-keyword / set-P/T modification (static) OR a
       ``make_token`` effect whose subject is a dual Land+Creature (Sylvan Advocate,
       Jyoti).
@@ -791,6 +806,10 @@ def _land_creatures_matter(tree: ConceptTree) -> list[Signal]:
     for c in tree.iter_concepts():
         if c.concept == "synth_land_creatures_dynamic_animate":
             hits.append(_animator)
+    # A gate that asks for one ("as long as you control a land creature" — Earth
+    # Rumble Wrestlers): a payoff, whatever it switches on.
+    if any(map(_names_your_land_creature, _condition_population_filters(tree))):
+        hits.append(Signal("land_creatures_matter", "you", "", "", tree.name, "high"))
     for unit in tree.units:
         for concept in unit.statics:
             if concept.concept in (

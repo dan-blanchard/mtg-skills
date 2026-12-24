@@ -18,7 +18,7 @@ from mtg_utils._analysis.lanes._shared import (
     _LAND_SUBTYPE_WORDS,
     _TYPE_MATTERS_LANE,
     TOKEN_SUBTYPE_PAYOFF_KEYS,
-    _condition_leaves,
+    _condition_population_filters,
     _is_generic_creature_filter,
     _sac_is_edict,
     is_unserved_artifact_kind,
@@ -930,49 +930,6 @@ def _type_payoff_lanes(filt: object) -> list[str]:
     ):
         return []
     return _subtype_lanes(filt, you_only=True)
-
-
-_CONDITION_FILTERS_CACHE_ATTR = "_xw_condition_population_filters"
-
-
-def _condition_population_filters(tree: ConceptTree) -> tuple[object, ...]:
-    """The population filter of every condition gate on TREE: an ``IsPresent`` /
-    ``ControlsType`` check ("as long as you control an artifact") or a threshold
-    count over an ``ObjectCount`` / ``ZoneChangeCountThisTurn`` ref ("if you
-    control two or more tapped creatures"; Ichor Shade's "an artifact was put into
-    a graveyard from the battlefield this turn" shares the ``filter`` field). Every
-    condition site (:func:`iter_condition_sites`: a unit's own ``condition`` and
-    its ``activation_restrictions``), an And / Or compound descended to its leaf
-    checks (:func:`_condition_leaves` — When We Were Young's "an artifact and an
-    enchantment"), any comparator direction (a "control no artifacts" floor still
-    names the population). CR 603.4 (a trigger's intervening "if"). Cached on
-    the tree: two lanes read it."""
-    cached = tree.__dict__.get(_CONDITION_FILTERS_CACHE_ATTR)
-    if cached is not None:
-        return cached
-    out: list[object] = []
-    # A modal spell's "you may choose both instead" gate rides the card root
-    # (``ConceptTree.card_modal_conditions`` — Soul Transfer's "If you control
-    # an artifact and an enchantment as you cast this spell").
-    sites = [
-        *(site for unit in tree.units for site in iter_condition_sites(unit.node)),
-        *tree.card_modal_conditions,
-    ]
-    for site in sites:
-        for cond in _condition_leaves(site):
-            tag = tag_of(cond)
-            if tag in ("IsPresent", "ControlsType"):
-                out.append(getattr(cond, "filter", None))
-            elif tag in ("QuantityComparison", "QuantityCheck"):
-                lhs = getattr(cond, "lhs", None)
-                if tag_of(lhs) != "Ref":
-                    continue
-                qty = getattr(lhs, "qty", None)
-                if tag_of(qty) in ("ObjectCount", "ZoneChangeCountThisTurn"):
-                    out.append(getattr(qty, "filter", None))
-    result = tuple(out)
-    object.__setattr__(tree, _CONDITION_FILTERS_CACHE_ATTR, result)
-    return result
 
 
 # The predefined artifact tokens with a maker lane of their own: Treasure, Food,

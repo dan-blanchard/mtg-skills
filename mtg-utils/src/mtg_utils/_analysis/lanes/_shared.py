@@ -23,6 +23,7 @@ from mtg_utils._card_ir.crosswalk import (
     filter_owned_controller,
     filter_predicates,
     filter_subtypes,
+    iter_condition_sites,
     iter_nested_granted_effect_concepts,
     root_target_filter,
     tag_of,
@@ -486,6 +487,49 @@ def _condition_leaves(cond: object) -> list[object]:
         inner = getattr(cond, "condition", None)
         return _condition_leaves(inner) if inner is not None else []
     return [cond]
+
+
+_CONDITION_FILTERS_CACHE_ATTR = "_xw_condition_population_filters"
+
+
+def _condition_population_filters(tree: ConceptTree) -> tuple[object, ...]:
+    """The population filter of every condition gate on TREE: an ``IsPresent`` /
+    ``ControlsType`` check ("as long as you control an artifact") or a threshold
+    count over an ``ObjectCount`` / ``ZoneChangeCountThisTurn`` ref ("if you
+    control two or more tapped creatures"; Ichor Shade's "an artifact was put into
+    a graveyard from the battlefield this turn" shares the ``filter`` field). Every
+    condition site (:func:`iter_condition_sites`: a unit's own ``condition`` and
+    its ``activation_restrictions``), an And / Or compound descended to its leaf
+    checks (:func:`_condition_leaves` — When We Were Young's "an artifact and an
+    enchantment"), any comparator direction (a "control no artifacts" floor still
+    names the population). CR 603.4 (a trigger's intervening "if"). Cached on
+    the tree: three lanes read it."""
+    cached = tree.__dict__.get(_CONDITION_FILTERS_CACHE_ATTR)
+    if cached is not None:
+        return cached
+    out: list[object] = []
+    # A modal spell's "you may choose both instead" gate rides the card root
+    # (``ConceptTree.card_modal_conditions`` — Soul Transfer's "If you control
+    # an artifact and an enchantment as you cast this spell").
+    sites = [
+        *(site for unit in tree.units for site in iter_condition_sites(unit.node)),
+        *tree.card_modal_conditions,
+    ]
+    for site in sites:
+        for cond in _condition_leaves(site):
+            tag = tag_of(cond)
+            if tag in ("IsPresent", "ControlsType"):
+                out.append(getattr(cond, "filter", None))
+            elif tag in ("QuantityComparison", "QuantityCheck"):
+                lhs = getattr(cond, "lhs", None)
+                if tag_of(lhs) != "Ref":
+                    continue
+                qty = getattr(lhs, "qty", None)
+                if tag_of(qty) in ("ObjectCount", "ZoneChangeCountThisTurn"):
+                    out.append(getattr(qty, "filter", None))
+    result = tuple(out)
+    object.__setattr__(tree, _CONDITION_FILTERS_CACHE_ATTR, result)
+    return result
 
 
 def _is_generic_creature_filter(filt: object) -> bool:

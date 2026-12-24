@@ -2271,28 +2271,31 @@ def _voltron_matters(tree: ConceptTree) -> list[Signal]:
             wf = getattr(unit.node, fname, None)
             if wf is not None and _voltron_collective_preds(wf, self_subtypes):
                 return [Signal("voltron_matters", "you", "", "", tree.name, "high")]
-        # a trigger CONDITION's own filter ("dies, if it was enchanted or
-        # equipped" — Koll): the predicate rides condition.filter, not
-        # valid_card/valid_source (which only carry the DIES subject's own
-        # NonToken/Another gate). CR 301.5c.
-        cond = getattr(unit.node, "condition", None)
-        cond_filt = getattr(cond, "filter", None) if cond is not None else None
-        if cond_filt is not None and _voltron_collective_preds(
-            cond_filt, self_subtypes
-        ):
-            return [Signal("voltron_matters", "you", "", "", tree.name, "high")]
-        # a self-referential "as long as ~ is equipped" CONDITION gating a
-        # static/ability (Patriot, Cloud, Auriok Steelshaper) — CR 301.5c.
-        if tag_of(cond) == "SourceIsEquipped":
-            return [Signal("voltron_matters", "you", "", "", tree.name, "high")]
-        # a condition phase couldn't structure but preserved as raw residue
-        # (``Unrecognized`` — Enkira's "~ is equipped, it [must be blocked]"):
-        # last-resort text scan for the SAME self-referential "is equipped" /
-        # "is enchanted" tell (d), narrow to the two literal phrases. CR 301.5c.
-        if tag_of(cond) == "Unrecognized":
-            ctext = (getattr(cond, "text", "") or "").lower()
-            if "is equipped" in ctext or "is enchanted" in ctext:
+        # The gate's own checks, an And / Or compound read by its leaves ("if
+        # it's enchanted or equipped" is an Or of two checks of the source):
+        for cond in _condition_leaves(getattr(unit.node, "condition", None)):
+            # a check's own filter ("dies, if it was enchanted or equipped" —
+            # Koll): the predicate rides condition.filter, not valid_card /
+            # valid_source (which only carry the DIES subject's own NonToken /
+            # Another gate). CR 301.5c.
+            cond_filt = getattr(cond, "filter", None)
+            if cond_filt is not None and _voltron_collective_preds(
+                cond_filt, self_subtypes
+            ):
                 return [Signal("voltron_matters", "you", "", "", tree.name, "high")]
+            # a self-referential "as long as ~ is equipped" CONDITION gating a
+            # static/ability (Patriot, Cloud, Auriok Steelshaper) — CR 301.5c.
+            if tag_of(cond) == "SourceIsEquipped":
+                return [Signal("voltron_matters", "you", "", "", tree.name, "high")]
+            # a condition phase couldn't structure but preserved as raw residue
+            # (``Unrecognized`` — Enkira's "~ is equipped, it [must be blocked]"):
+            # last-resort text scan for the SAME self-referential "is equipped" /
+            # "is enchanted" tell (d), narrow to the two literal phrases.
+            # CR 301.5c.
+            if tag_of(cond) == "Unrecognized":
+                ctext = (getattr(cond, "text", "") or "").lower()
+                if "is equipped" in ctext or "is enchanted" in ctext:
+                    return [Signal("voltron_matters", "you", "", "", tree.name, "high")]
         # cast-cost / equip-ability-cost reducers (CR 601.2f / 702.6c): a
         # ``ModifyCost`` static whose spell_filter is Equipment/Aura (Bureau
         # Headmaster, Transcendent Envoy, Cid), a ``ReduceAbilityCost`` static
