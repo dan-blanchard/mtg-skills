@@ -247,6 +247,8 @@ def _reviewed(
         raise _refuse("no --review <verdict.json>: an independent review of this head")
     heads = {_sha(main, head) or head, tip}
     _finished(state, *heads)
+    # a reviewer's word on any commit from the gated head to the tip counts
+    between = set(gitutil.run(main, "rev-list", f"{head}..{tip}").stdout.split())
     for given in reviews:
         try:
             said = verdicts.read(Path(given))
@@ -281,7 +283,7 @@ def _reviewed(
                 f"{given} is on {said.head[:9]}, and since then more than text changed: "
                 f"{', '.join(other[:5])}"
             )
-    _nobody_objects(state, outputs, heads)
+    _nobody_objects(state, outputs, heads | between)
 
 
 def _nobody_objects(state: State, outputs: Path, heads: set[str]) -> None:

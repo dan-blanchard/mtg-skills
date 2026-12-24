@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -633,6 +634,26 @@ def test_another_reviewers_last_word_holds_the_merge_up(tmp_path, monkeypatch):
     assert s.run() == 0
 
 
+def test_a_reviewers_word_on_a_commit_between_the_gate_and_the_tip_holds(
+    tmp_path, monkeypatch
+):
+    s = Setup(tmp_path, monkeypatch)
+    between = s.on_the_slice({"docs/y.md": "y\n"}, "between")
+    s.on_the_slice({"docs/y.md": "z\n"}, "the tip")
+    with State() as state:
+        state.started("b2", "a session", "slice-reviewer", "")
+        state.adopt("b2", "review-two", "", "", 0.0)
+        path = s.out / "two.json"
+        state.record_verdict(between, "SEND BACK", path, "b2", "slice-reviewer")
+    refused(s, f"review-two said SEND BACK on {between[:9]}")
+    with State() as state:
+        state.record_verdict(between, "STANDS", path, "b2", "slice-reviewer")
+    unseen = s.reviewed(between, "MEND FIRST", name="other", kind="")
+    refused(s, f"other.json says MEND FIRST on {between[:9]}")
+    unseen.unlink()
+    assert s.run() == 0
+
+
 def test_a_review_of_a_commit_outside_the_slice_is_refused(tmp_path, monkeypatch):
     s = Setup(tmp_path, monkeypatch)
     git(s.main, "checkout", "-q", "-b", "other", "main")
@@ -854,6 +875,29 @@ def test_a_clean_up_that_fails_is_named_and_the_others_run(tmp_path, monkeypatch
     assert "sleep 30 (not done after" in said
     assert (s.out / "two").exists()
     assert git(s.origin, "rev-parse", "main") == s.tip
+
+
+def _runs(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def test_a_clean_up_that_hangs_ends_with_what_it_started(tmp_path, monkeypatch):
+    s = Setup(tmp_path, monkeypatch)
+    monkeypatch.setattr(merge, "AFTER_SECONDS", 1.0)
+    pids = s.out / "pids"
+    after(s, ["sh", "-c", f"sleep 20 & echo $$ $! > {pids}; wait"])
+    with pytest.raises(StepFailed, match="not done after"):
+        s.run()
+    both = [int(word) for word in pids.read_text().split()]
+    assert len(both) == 2
+    until = time.monotonic() + 5  # an orphan is gone once init has taken it in
+    while any(map(_runs, both)) and time.monotonic() < until:
+        time.sleep(0.05)
+    assert not any(map(_runs, both))
 
 
 @pytest.mark.parametrize("wrong", ["rm x", [["rm", 1]], [[]], ["rm"]])
