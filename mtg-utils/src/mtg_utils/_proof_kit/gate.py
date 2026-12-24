@@ -78,9 +78,10 @@ VERDICT_LINES = (
     "VERDICT",
 )
 OK, FAILED, REFUSED, NOT_VALID = 0, 1, 2, 3
-# a CI log line that says a check did not pass
+# a CI log line that says a check did not pass ("failed" as a whole word: "66 xfailed"
+# are tests that wait for a rule, no failure)
 CI_BAD = re.compile(
-    r"\b\d+ failed\b|FAILED|\berror\b|Would reformat|would be reformatted"
+    r"\bFAILED\b|\berror\b|Would reformat|would be reformatted"
     r"|Found \d+ (?:errors?|diagnostics?)|fixable with|^!!",
     re.IGNORECASE,
 )

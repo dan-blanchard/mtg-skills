@@ -243,6 +243,40 @@ def test_a_test_that_is_expected_to_fail_is_no_failure(tmp_path):
     assert seen == [tmp_path / "suite-abc123def.txt"]
 
 
+WAITS = "25124 passed, 989 skipped, 66 xfailed (494 files in 21 chunks, 234 s)"
+
+
+def test_the_ci_step_takes_a_run_with_tests_that_wait_for_a_rule(tmp_path):
+    """The same words in CI's log (2026-12-24: a gate of 75 minutes ended "FAILED at
+    step ci" on a run in which nothing had failed)."""
+    log = f"All checks passed!\n{WAITS}\n" + "".join(
+        f"== {suite} done\n" for suite in kit_score.SUITES
+    )
+    m = FakeMachine(tmp_path, ci_text=log)
+    assert kit_gate.gate(m.plan, m.hooks, lambda _line: None) == kit_gate.OK
+    assert kit_gate.ci_fields([WAITS])["bad_lines"] == []
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "1 failed, 9 passed, 66 xfailed in 3.1s",
+        "FAILED tests/mtg-utils/test_x.py::test_y - assert 1 == 2",
+        "!! uvx ty check src/ FAILED (exit 1)",
+        "9 passed, 1 error in 3.1s",
+        "2 files would be reformatted, 1140 files already formatted",
+        "Found 3 errors.",
+    ],
+)
+def test_the_ci_step_still_sees_every_real_failure(tmp_path, line):
+    log = f"{WAITS}\n{line}\n" + "".join(
+        f"== {suite} done\n" for suite in kit_score.SUITES
+    )
+    m = FakeMachine(tmp_path, ci_text=log)
+    assert kit_gate.gate(m.plan, m.hooks, lambda _line: None) == kit_gate.FAILED
+    assert kit_gate.ci_fields(log.splitlines())["bad_lines"] == [line]
+
+
 @pytest.mark.parametrize(
     ("name", "text"),
     [
