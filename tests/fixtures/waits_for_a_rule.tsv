@@ -12,7 +12,6 @@ C4	Oblivious Bookworm	test_links_record_fixes_part_seven.py::test_fix_round_1_nu
 C4	Oblivious Bookworm	test_links_record_fixes_part_seven.py::test_fix_round_1_numbers[Oblivious Bookworm-commander-1.0795]
 C4	Oblivious Bookworm	test_links_record_fixes_part_seven.py::test_fix_round_1_numbers[Oblivious Bookworm-limited-1.2503]
 C4	Oblivious Bookworm	test_links_silent_clauses.py::test_a_discard_under_an_unless_is_read
-C6	Lethal Throwdown	test_links_chosen_loss.py::test_a_forced_cost_is_charged_alone[Lethal Throwdown-board4-0.7905-0.7905]
 C7	Medomai the Ageless	test_links_p3_worth.py::test_a_body_its_own_text_limits[Medomai the Ageless-9.0-12.5-R2T.G3.w3]
 C8	Arrow Storm	test_links_instead_outcomes.py::test_an_instead_held_keeps_mains_reading[Arrow Storm-0.496]
 C8	Arrow Storm	test_links_mends_b.py::test_a_figure_is_the_hand_figure[Arrow Storm-life-aimed-2.7-3.3]
@@ -59,8 +58,6 @@ S1	Aether Refinery	test_links_token_count.py::test_the_token_count_reads_the_row
 S2	Raffine's Guidance	test_links_p2_effects_1.py::test_a_line_the_games_are_to_weigh[Raffine's Guidance-static:GraveyardCastPermission/self-1-1]
 S5	Osteomancer Adept	test_links_packet_effects_4.py::test_what_a_line_nobody_answered_for_reads[Osteomancer Adept-effect_events-CastFromZone: yours-0.384-0.47]
 S5	Osteomancer Adept	test_phase_gaps_resources.py::test_osteomancer_adept_forages_by_its_typed_cost
-ST1	Dog Umbra	test_links_mends_b.py::test_a_figure_is_the_hand_figure[Dog Umbra-protection-yours-1.8-2.2]
-ST1	Dog Umbra	test_links_read_and_priced.py::test_an_auras_armor_beside_its_lock_is_read
 ST1	Unable to Scream	test_links_packet_effects_1.py::test_the_line_is_read[Unable to Scream-1]
 ST1	Unable to Scream	test_links_wave1_mends.py::test_a_lock_on_turning_face_up_is_read_as_nothing
 T3	Cat Collector	test_links_p3_worth.py::test_the_first_life_gain_of_your_turns

@@ -1,5 +1,5 @@
 {
- "written_by": "by hand with open_lines.reading; the last keys at the pin's move to v0.148.0 (impact/phase-0148/open_at_bump.py)",
+ "written_by": "by hand with open_lines.reading; the last keys at the pin's move to v0.148.0 (impact/phase-0148/open_at_bump.py), mend-bump-lines",
  "phase": "v0.148.0",
  "rows": [
   {
@@ -58,7 +58,8 @@
    "word": "the 2 life lost beside its choice",
    "stands": [
     "*"
-   ]
+   ],
+   "mended": "the player the returned card enters under is written"
   },
   {
    "card": "Mindreaver",
@@ -140,7 +141,8 @@
    "word": "an edict that shares a card type with the cost has no link",
    "stands": [
     "*"
-   ]
+   ],
+   "mended": "when the choice is made is written"
   },
   {
    "card": "Food Fight",
@@ -248,7 +250,8 @@
    "field": "abilities",
    "said": "{2}{B}, Sacrifice ~: Target creature gets -X/-X until end of turn, where X is ~'s power.",
    "read": "41bef562a9d5297397dfce42bf0ef406b8888245f8f30f40375151c2c70d6bbd",
-   "word": "a counted size that is mostly nothing: read as any size it is above a plain kill"
+   "word": "the number's size is coarse: a size that is mostly nothing, read as any size it is above a plain kill",
+   "mended": "phase's floor at zero around the counted size is taken off"
   },
   {
    "card": "The Speed Demon",
@@ -472,13 +475,6 @@
    "said": "Whenever ~ attacks a battle, double its power until end of turn.",
    "read": "dd3f31fa1effaef574033a7d7359faba6eb28175117438fcc2233b54b4a46600",
    "word": "its attack on a battle, not on a player, is not read"
-  },
-  {
-   "card": "Aang, Swift Savior // Aang and La, Ocean's Fury",
-   "field": "triggers",
-   "said": "Whenever ~ attack, put a +1/+1 counter on each tapped creature you control.",
-   "read": "c81b970e66864871da681aa02c76242f60c10af70f97c6e2dbe95acf405feaa5",
-   "word": "the wait until it is turned over is not known to be in it"
   },
   {
    "card": "Thrakkus the Butcher",
@@ -853,7 +849,8 @@
    "field": "triggers",
    "said": "When ~ enters, up to one target creature gets -X/-X until end of turn, where X is the amount of life you gained this turn.",
    "read": "bfb82a2a007a920fe58f1a430defab364f002abac948e943fdb0e5ebf2588ac9",
-   "word": "a counted size that is mostly nothing: read as any size it is above a plain kill"
+   "word": "the number's size is coarse: a size that is mostly nothing, read as any size it is above a plain kill",
+   "mended": "phase's floor at zero around the counted size is taken off"
   },
   {
    "card": "Dragonhawk, Fate's Tempest",
@@ -1005,7 +1002,8 @@
    "field": "abilities",
    "said": "{T}: Add {U}. Spend this mana only to cast an instant or sorcery spell or a kicked spell.",
    "read": "c99137ed0b4c11a826491fe762e941e2008813aab8df4ae2cd31fca4999421c1",
-   "word": "what the mana may be spent on is a list of kinds: read free"
+   "word": "what the mana may be spent on is a list of kinds: the number reads it below a card that allows less",
+   "mended": "phase's new name for the kicked spell is written back in the old one; the list itself is read right"
   },
   {
    "card": "Aerith Rescue Mission",
@@ -1058,7 +1056,29 @@
    "field": "abilities",
    "said": "~ deals 6 damage to target creature. When that creature dies this turn, exile its controller's graveyard.",
    "read": "a2569f19afa8754fac3e2a9a4fc9b5742da469999a35b16f614dcf982e564229",
-   "word": "its controller's graveyard is exiled, not the creature's card"
+   "word": "its controller's graveyard is exiled, not the creature's card",
+   "stands": [
+    "leave",
+    "draw",
+    "mana",
+    "body",
+    "life",
+    "countering",
+    "enters",
+    "cost",
+    "boost",
+    "protection",
+    "taps",
+    "token body",
+    "made body",
+    "mill",
+    "locks",
+    "taken",
+    "effect_events",
+    "second cast",
+    "ambush"
+   ],
+   "mended": "the death it waits for is written as its own target's (the parse holds the 6 damage and the watch)"
   },
   {
    "card": "Case of the Crimson Pulse",
@@ -1086,7 +1106,8 @@
    "field": "static_abilities",
    "said": "You may look at the top card of your library any time, and you may play lands and cast creature and enchantment spells from the top of your library.",
    "read": "db64353d356bbd2ca5f3f9d2d3e3d4f9e969a28b313d0d60309e42022a043cf0",
-   "word": "only while the Case is solved"
+   "word": "only while the Case is solved",
+   "mended": "the look at the top card is added beside the line"
   },
   {
    "card": "Case of the Ransacked Lab",
@@ -1115,7 +1136,8 @@
    "field": "abilities",
    "said": "Target player creates X 2/2 black Zombie creature tokens, then up to one target creature gets -1/-1 until end of turn for each Zombie that player controls.",
    "read": "8b3bd98a63b8ab933af4d3424de0fe5a203047f2495b6a01c1e5ffc803783bcb",
-   "word": "the Zombies a target player makes are not in the parse, and the shrink's target is held as a player"
+   "word": "the Zombies a target player makes are not in the parse",
+   "mended": "the shrink's target is a creature, at most one, no longer a player"
   },
   {
    "card": "Desert Were-Worm",
@@ -1123,13 +1145,6 @@
    "said": "Whenever you attack with creatures with total power 12 or greater for the first time each turn, untap all attacking creatures. After this phase, there is an additional combat phase.",
    "read": "263bf727e5532cdbb2a7a9f513784d10d508c076112cbdbb37b70019597b95b3",
    "word": "attacking with total power 12 or greater, the first time each turn, is parked: the event is unread"
-  },
-  {
-   "card": "Dog Umbra",
-   "field": "static_abilities",
-   "said": "As long as another player controls enchanted creature, it can't attack or block. Otherwise, ~ has umbra armor.",
-   "read": "79c91c83e70de557545864f283676855b6ff37e89b12e8e2213fabaf3c5fa2c5",
-   "word": "umbra armor is held as WHILE another player controls the creature, which is the other way round"
   },
   {
    "card": "Flourishing Bloom-Kin",
@@ -1179,13 +1194,6 @@
    "said": "When ~ enters, exile up to one other target creature. At the beginning of the next end step, you may pay {3}{B}. If you don't, return that card to the battlefield under its owner's control.",
    "read": "69c5946619af3e6e802ea3c89428ae58e653a23c6c5d00b73a4326528a1a43cd",
    "word": "the return \"if you don't\" stands beside the end-step trigger, not in it: at once"
-  },
-  {
-   "card": "Lethal Throwdown",
-   "field": "abilities",
-   "said": "Destroy target creature or planeswalker. If the modified creature was sacrificed, draw a card.",
-   "read": "89fdbcb43b83e36ad2a8c02de89cad513dce7dc9f4a6890eb8b087ba5ea4ddde",
-   "word": "the draw is under \"if the modified creature was sacrificed\""
   },
   {
    "card": "Meathook Massacre II",
@@ -1269,7 +1277,8 @@
    "field": "triggers",
    "said": "When ~ enters, you may exile one or more creature cards from your graveyard. When you do, each other creature gets -X/-X until end of turn, where X is the number of cards exiled this way.",
    "read": "3f587de25a9df53e42effd6b860fc3e7323b327b1af1f778adb1a97e7a9d4ee0",
-   "word": "one or more creature cards of your graveyard; held as the card itself"
+   "word": "one or more creature cards of your graveyard; held as the card itself",
+   "mended": "phase's floor at zero around the counted size is taken off"
   },
   {
    "card": "Trial of Agony",
@@ -1343,21 +1352,12 @@
    "word": "the five flame counters that bring it back are not in the parse"
   },
   {
-   "card": "Territorial Strike",
-   "field": "abilities",
-   "said": "Destroy target nonland permanent. If a Dragon creature was beheld, it perpetually gets +2/+2.",
-   "read": "8325bdd028a66adea958d4eef7b37cd18275e2eab1e2f62f6e09fff859bd9385",
-   "word": "the +2/+2 is the beheld Dragon's and is held on the destroyed permanent",
-   "stands": [
-    "leave"
-   ]
-  },
-  {
    "card": "Thorin, Mountain-king",
    "field": "triggers",
    "said": "When ~ enters, attach any number of target Equipment you control to target creature you control. When one or more Equipment become attached to that creature this way, that creature deals damage equal to its power to up to one target creature.",
    "read": "7ee7ad4e3482f59045fe17ccfe8c991b758449caa817f2cd12f02266f17a5fea",
-   "word": "the damage comes only when an Equipment was attached: read free"
+   "word": "the damage comes only when an Equipment was attached: read free",
+   "mended": "the creature that deals the damage is written"
   },
   {
    "card": "Desperate Measures",
@@ -1387,6 +1387,28 @@
     "AlternativeCost"
    ],
    "only": "Security Rhox"
+  },
+  {
+   "card": "Mage's Attendant",
+   "field": "triggers",
+   "said": "When ~ enters, create a 1/1 blue Wizard creature token with \"{1}, Sacrifice ~: Counter target noncreature spell unless its controller pays {1}.\"",
+   "read": "cbfa4f03bbc52f7972e06fdd997da9710bb2295aca7f1271f251ae39d51dd665",
+   "word": "the token's ability in quotes (a counter unless they pay) is in no tree",
+   "mended": "the 'unless' phase puts on the trigger is taken off it",
+   "stands": [
+    "body",
+    "token body"
+   ]
+  },
+  {
+   "card": "Toph, Hardheaded Teacher",
+   "field": "triggers",
+   "said": "Whenever you cast a spell, earthbend 1. If that spell is a Lesson, put an additional +1/+1 counter on that land.",
+   "read": "9c7fcfc23926c5dc9d5bb53f50b020153ed72eb71c01f504cc272e9d1852ac1e",
+   "word": "an extra counter for a kind of spell unread",
+   "stands": [
+    "*"
+   ]
   }
  ]
 }

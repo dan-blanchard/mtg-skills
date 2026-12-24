@@ -27,7 +27,7 @@ _CARD_IR = Path(mtg_utils.__file__).parent / "_card_ir"
 
 #: The lines read wrongly that no rule reads yet. A rule that reads one takes it out:
 #: the list may only shrink.
-OPEN_LINES = 137
+OPEN_LINES = 135
 
 
 def _nodes(value: object) -> Iterator[dict]:
