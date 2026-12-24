@@ -3,22 +3,26 @@ title: How often a spell of a kind only some sets have is cast, in the sets that
 files:
   - mtg-utils/src/mtg_utils/data/casts_by_set.json
 kind: measured
-script: outside the repo, beside the measurement under impact/mend-reads-1/casts-by-set (plan.md, count.py, askers.py, make.py, check.py)
+script: outside the repo, beside the measurement under impact/mend-reads-3/casts-by-set (plan.md, count.py, askers.py, make.py, check.py)
 sha256:
-  - fee25f27ab42c800e4c48412388c8351ade34c50b1b0843901662a8b87e15dab
+  - b592cdccc84dba4d9d10636744455fbfec0017a646903b5f6f218e69271aad92
 ---
 
 ## WHAT IT DOES
 
 How many artifact, colourless, enchantment, historic and multicoloured spells a player casts a turn, by turn number and by whose
 turn it is, over the recorded limited games of the sets that print cards whose trigger waits for such a cast, each set weighed by
-those cards' share of its main decks. `how_often` reads it wherever it reads such a cast. Counts only, no result of a game. PROVISIONAL:
-nobody else has re-derived it yet; the 25 sets added together do come back to `own_cast_rates.json` in all five kinds.
+those cards' share of its main decks. A card with devoid is colourless (CR 702.114a): the colours are the card's own, not its mana
+cost's. A sixth row, `colourless|7`, counts the colourless spells of mana value 7 or more, for the cards that ask for just those.
+`how_often` reads the file wherever it reads such a cast, and `cost_impact.casts_by_turn` for the two kinds told by a card's number
+of colours. Counts only, no result of a game. Four rows were counted by two people who did not see each other's figures; colourless
+by the second of the two, and now again by the script; the 25 sets added together come back to `own_cast_rates.json` in the kinds
+that file counts right.
 
 ## WHY NOTHING WE HAVE CAN DO IT
 
 `own_cast_rates.json` holds the same kinds, every set pooled: a deck of a set with hardly a colourless card stood beside one built on
-them. `turn_events.json` holds events by the sets that ask, no casts by kind; `kinds_by_set.json` holds shares of decks, not casts a turn.
+them, and it takes a card with devoid for a coloured one. `turn_events.json` holds events by the sets that ask, no casts by kind; `kinds_by_set.json` holds shares of decks, not casts a turn.
 
 ## WHAT THE OWNER SAID ABOUT IT
 

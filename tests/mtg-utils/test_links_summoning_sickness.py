@@ -782,12 +782,13 @@ def test_a_sneak_draw_weighs_its_two_routes(board, hand):
 STILL = [
     # "Whenever a Ninja you control deals combat damage to a player, reveal
     # the top card of your library and put that card into your hand": the
-    # creatures of yours that hit on its later turns out, 1.0003 / 0.9816 /
-    # 0.9186, x 0.70 (a Ninja, a kind nobody counted) x 0.95 (no wait to weigh)
+    # creatures of yours that hit on its later turns out, 1.0052 / 0.9816 /
+    # 0.9186, x 0.70 (a Ninja, a kind nobody counted), and its own body's, a Ninja's,
+    # .315 a turn: over every hit, so all of them, x 0.95 (no wait to weigh)
     (
         "Yuriko, the Tiger's Shadow",
         cards_gained,
-        (0.6652, 0.6528, 0.6109),
+        (0.9550, 0.9325, 0.8727),
     ),
     # waits on its one route (above)
     (

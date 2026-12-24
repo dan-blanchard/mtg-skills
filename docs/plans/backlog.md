@@ -8590,15 +8590,30 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
   hold the card (ruling G731 took them off the draw number alone).
 - **The sets that ask, and what feeds a trigger: what mend-reads-1 left** (2026-12-24; ADR-0070's amendment "the sets that
   ask, and three more things a card's own lines bring"; `~/mtg/tuner-work/cause-graph/impact/mend-reads-1/deaf-finds.md`,
-  `fed-twice.md`): (1) `data/casts_by_set.json` is provisional until somebody else derives it again; `cost_impact`'s saving
-  still reads the count over every set; (2) a Clue cracked on your own turn is no second draw (Loxodon Eavesdropper, Raven
+  `fed-twice.md`): (1) `data/casts_by_set.json`: four of its rows were counted by two people who did not see each other's
+  figures; colourless by the second count, now made again, and `colourless|7` with it, wait for another's count; (2) a Clue cracked on your own turn is no second draw (Loxodon Eavesdropper, Raven
   Eagle: low); (3) Gremlin Tamer's two arms are read as the best one, not both; (4) your own spells on an opponent's turn
   cost you life (Scytheclaw Raptor: unread); (5) the card Dredger's Insight takes from the graveyard as it enters; (6)
   `their_artifact_given` counts artifacts that left, not those sacrificed: high; (7) an own line's card put back or put
   into play that is no token feeds no "enters" (Airbender Ascension, Distinguished Conjurer), nor does a populate
-  (Nesting Dovehawk: how often you have a creature token is uncounted) or a connived counter; (8) hits by a kind of creature nobody counted (a Warrior, one with a counter) are seven in ten: high; (9)
+  (Nesting Dovehawk: how often you have a creature token is uncounted) or a connived counter; (8) hits by a kind of creature nobody counted (a Warrior, one with a counter) are seven in ten: high, but for
+  the card's own body, which counts its own; (9)
   Killian's Confidence returns at each hit, cast again or not: high; Stronghold Arena's cards are read once, its life
   loss at every hit.
+- **Hits by your legendary creatures** (2026-12-24, the check of mend-reads-1): "whenever a legendary creature you control deals
+  combat damage to a player" is seven in ten of every hit; Vraska Joins Up reads 1.02 cards for a hand figure of about .2
+  (stated: legendary creatures at .15 of the hits). High; it wants the share of the hits that are theirs counted.
+- **Evidence of a total nobody counted rounds up to whole cards** (the same check): evidence 4 reads evidence 6's chance from turn 5
+  on, .125 for .28 by hand, both totals asking two cards. Low: Surveillance Monitor .44 Thopters for .49, Evidence Examiner
+  about a tenth low.
+- **A token refused for its colour** (the same check): Glaring Fleshraker's own Eldrazi Spawn is a colourless creature that enters,
+  but `fed._names` does not read a colour, so its damage stands at seven tenths of every creature, .84 for about .55.
+- **What mend-reads-3 left** (2026-12-24; the same amendment): a card's own hits are any body's (.315 a turn), a flier's too: Zurgo
+  and Ojutai 1.01 cards for about 1.2 (low); lifelink an Equipment, an Aura or a token has feeds no "whenever you gain life"
+  (low); the rule that reads "other than your first spell that turn" (Geralf, the Fleshwright, open) has Curse of Shaken Faith
+  to read as well, where phase drops the same words; no number reads that line today; a counter on each creature of a kind the card
+  itself is does not count the card: Minwu, White Mage, a Cleric, grows about .13 of a Cleric a life gain, never herself (low); a land's
+  ability that asks seven lands is read once on the turn the land comes, turn 1 (Shrine of the Forsaken Gods: next to nothing).
 
 
 ## Left by the move to phase v0.148.0 (2026-12-23)

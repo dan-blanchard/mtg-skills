@@ -8,9 +8,13 @@ for a face-down permanent of yours, or for counters on another permanent, at eac
 the lines that put them there; one that waits for a kind of ability to be activated
 (outlast, exhaust, a loyalty ability), at each use of its own (:func:`activates_it`);
 one that waits for a token, or for a permanent a token of its own is, to enter, at each
-such token its own lines make (:func:`makes_it`). A line feeds no trigger that is
-itself, and what feeds a line is not followed further: two that bring each other's event
-are each read once at the other's own uses.
+such token its own lines make (:func:`makes_it`). One that waits for a hit by a kind of
+creature the card itself is ("whenever a Dragon you control deals combat damage to a
+player" on a Dragon), at each hit of its own body (:func:`hits_itself`); one that waits
+for you to gain life, at each gain its own lines give you and, on a creature with
+lifelink, at each of its attacks and blocks (:func:`drinks`). A line feeds no trigger
+that is itself, and what feeds a line is not followed further: two that bring each
+other's event are each read once at the other's own uses.
 Where another family's number counts what the card's own lines do (its mills, its damage
 past a creature's toughness, the creatures it gives back, the cards of an opponent's it
 lets you play), that number says how often (:data:`_KINDS`). A trigger that
@@ -45,6 +49,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_subtypes,
     fixed_count,
     list_field,
+    normalised_keyword_name,
     trigger_constraint_n,
     trigger_constraint_tag,
     trigger_def_event,
@@ -62,6 +67,7 @@ if TYPE_CHECKING:
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 _ARTIFACT, _TOKEN, _PERMANENT = "Artifact", "Token", "Permanent"
+_BATTLEFIELD = "Battlefield"
 _ANOTHER, _NONTOKEN = "Another", "NonToken"
 #: A permanent card's types (CR 110.4a).
 _PERMANENTS = frozenset(
@@ -71,6 +77,10 @@ _PERMANENTS = frozenset(
 #: its event of excess damage; its word for a loyalty cost.
 _MOVED, _LIBRARY, _GRAVEYARD = "changes_zone", "Library", "Graveyard"
 _EXCESS, _LOYALTY = "excessdamageall", "Loyalty"
+#: ... of damage a permanent deals; of a life gain (CR 119.9), and the keyword that
+#: turns the one into the other.
+_HIT, _GAINS = "deals_damage", ("life_gained", "lifechanged")
+_LIFELINK = "lifelink"
 #: What a filter says of any card in a graveyard: whose it is, and no token.
 _OF_A_CARD = frozenset({_ANOTHER, _NONTOKEN, "Owned"})
 _SUBTYPE = "Subtype:"
@@ -94,6 +104,7 @@ _DOES = {
     "collectevidence": frozenset({_EVIDENCE}),
     "discarded": frozenset({"Discard", "DiscardCard", _CONNIVE}),
     "drawn": frozenset({"Draw", _CONNIVE}),
+    **dict.fromkeys(_GAINS, frozenset({"GainLife"})),
     "ringtemptsyou": frozenset({"RingTemptsYou"}),
     "scry": frozenset({"Scry"}),
 }
@@ -200,10 +211,10 @@ def _other_lines(
     tree: ConceptTree, unit: AbilityUnit
 ) -> Iterator[tuple[int, AbilityUnit]]:
     """The lines of ``tree`` that may bring what the trigger ``unit`` waits for while it
-    is there to see it (CR 603.10), by index: no spell's own, none that works from the
-    hand (cycling, CR 702.29a) and none the card is gone by (as it dies, or given up for
-    it); none that waits for the event itself or for an Nth counter, reached in few
-    games, no other option of the choice ``unit`` sits in."""
+    is there to see it (CR 603.10), by index: no spell's own, none that works from
+    another zone alone (cycling, CR 702.29a) and none the card is gone by (as it dies,
+    or given up for it); none that waits for the event itself or for an Nth counter,
+    reached in few games, no other option of the choice ``unit`` sits in."""
     from mtg_utils._analysis.links import choices
 
     event, mine = _awaited(unit), choices.option_of(tree, unit)
@@ -216,6 +227,9 @@ def _other_lines(
             same = waited == event and waited != "enters"
             if one is unit or same or waited == _LEVEL_GAINED or _is_its_end(one):
                 continue
+            zones = list_field(one.node, "trigger_zones")
+            if zones and _BATTLEFIELD not in zones:
+                continue  # "if this card is in the command zone": it is not there
             if waits_for_a_nth_counter(one):
                 continue
         elif id(one) not in there or spends_itself(one.node):
@@ -759,6 +773,8 @@ def may_be(tree: ConceptTree, unit: AbilityUnit) -> bool:
         or does_it(tree, unit)
         or activates_it(tree, unit)
         or makes_it(tree, unit)
+        or hits_itself(tree, unit)
+        or drinks(tree, unit)
         or _by_a_family(tree, unit)
     )
 
@@ -907,6 +923,78 @@ def _own_payments(card: dict, arms: tuple[object, ...], board: Board) -> float:
     return gave
 
 
+def hits_itself(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether the card's own body is one of the creatures a trigger names where it
+    waits for a hit by a kind of creature nobody counted ("whenever a Dragon you control
+    deals combat damage to a player" on a Dragon). Where it names every creature of
+    yours the count has the card's own hits already."""
+    from mtg_utils._analysis.links.boosts import _watch_narrowed
+    from mtg_utils._analysis.links.deaths import card_meets_narrowing
+    from mtg_utils._analysis.links.how_often import hits_a_player
+
+    trig, kinds = cast("Any", unit.node), _watch_narrowed(unit)
+    if not (kinds and _awaited(unit) == _HIT and hits_a_player(trig)):
+        return False
+    source = getattr(trig, "valid_source", None)
+    return (
+        tree.is_type("Creature")
+        and set(filter_core_types(source)) <= {*tree.card_types, _PERMANENT}
+        and _ANOTHER not in filter_predicates(source)
+        and bool(card_meets_narrowing(tree, kinds, None, types=True))
+    )
+
+
+def drinks(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether the card is a creature with lifelink whose trigger waits for you to gain
+    life: each time it deals damage it brings one (CR 702.15b, 702.15e)."""
+    from mtg_utils._analysis.links.how_often import whose_event
+
+    return (
+        _awaited(unit) in _GAINS
+        and whose_event(unit.node) != "theirs"
+        and tree.is_type("Creature")
+        and tree.power != 0
+        and _LIFELINK in {normalised_keyword_name(k) for k in tree.card_keywords}
+    )
+
+
+def _own_combat(
+    card: dict, unit: AbilityUnit, tree: ConceptTree, board: Board
+) -> float:
+    """How often over a game the card's own body, as it fights, brings what the trigger
+    ``unit`` waits for (:func:`hits_itself`, :func:`drinks`), by ``Board.combat_rate``:
+    its hits on a player as "when this creature deals combat damage to a player" reads
+    them; with lifelink each attack and each block, damage either way (CR 510.1). It
+    attacks from the turn after it comes, sooner with haste alone (CR 302.6, 702.10b).
+    What goes off once ("one or more", "for the first time each turn") counts it on the
+    turns nothing else brings; its hits and the others' are never more than every hit
+    counted."""
+    from mtg_utils._analysis.links import how_often
+    from mtg_utils._analysis.links.deaths import _can_be_sick
+    from mtg_utils._analysis.links.impact import (
+        arrival_profiles,
+        printed_value,
+        stays_as,
+    )
+
+    event, hits = cast("Any", how_often.event_of(tree, unit)), hits_itself(tree, unit)
+    fights = "attacks" if event.own else "blocks" if event.after else "attacksorblocks"
+    waits_a_turn, gave = _can_be_sick(tree), 0.0
+    for came, turns in arrival_profiles(printed_value(card), board, stays_as(card)):
+        for turn, weight in turns:
+            its = board.combat_rate(
+                "damage_player" if hits else fights,
+                attacking=turn > came or not waits_a_turn,
+            )
+            others = how_often.on_turn(event, board, turn)[0] if turn > came else 0.0
+            its *= 1 - others if event.once else 1
+            if hits:
+                every = how_often.sides(how_often.HITS, board, turn)[0]
+                its = max(0.0, min(its, every - others))
+            gave += weight * its
+    return gave
+
+
 def _loops(one: AbilityUnit, unit: AbilityUnit) -> bool:
     """Whether ``one`` goes off at the very event ``unit`` waits for: what it makes is
     no feed of its own."""
@@ -933,8 +1021,11 @@ def beside(card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board) -> fl
     own = activates_it(tree, unit)
     puts += [(index, 1.0, None) for index in own if not _is_loyalty(tree.units[index])]
     family = _by_a_family(tree, unit)
-    tokens = _tokens(card, tree, unit, board)
-    if not arms and not puts and not own and not tokens and family is None:
+    # its tokens as they enter, its own body as it fights
+    here = _tokens(card, tree, unit, board)
+    if hits_itself(tree, unit) or drinks(tree, unit):
+        here += _own_combat(card, unit, tree, board)
+    if not arms and not puts and not own and not here and family is None:
         return 0.0
     made = sum(
         each * _uses_of(card, face, index, unit, board)
@@ -942,7 +1033,7 @@ def beside(card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board) -> fl
         for index, one in enumerate(face.units)
         if not _loops(one, unit) and (each := _brings(face, one, arms))
     )
-    gave = tokens + made * float(_figure("token_cracked", "value"))
+    gave = here + made * float(_figure("token_cracked", "value"))
     gave += _own_payments(card, arms, board) if arms else 0.0
     gave += sum(n * _uses_of(card, tree, i, unit, board, said) for i, n, said in puts)
     # a planeswalker's loyalty abilities are used one a turn (CR 606.3)

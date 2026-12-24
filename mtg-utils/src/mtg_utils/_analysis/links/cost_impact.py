@@ -638,21 +638,43 @@ def least_kind(types: Iterable[str], narrowed: Iterable[str]) -> str:
     )
 
 
+#: The kinds the pooled file counts by the colours of a card's mana cost, where a card
+#: with devoid has none (CR 702.114a): its casts and savings by turn at the size of the
+#: true count, in the sets that print cards asking for the kind
+#: (``how_often.casts_by_set``).
+_BY_ITS_COLOURS = frozenset({"colourless", "multicoloured"})
+
+
 def _series(side: str, whose: str, which: str, field: str, on: str = "") -> list[float]:
     """One kind's per-turn series (``mean`` or ``save:<a>``) from the file, pooled
     or, with ``on``, the user on the ``play`` or the ``draw``; a ``non:<kind>``
-    as every spell less that kind, turn by turn."""
+    as every spell less that kind, turn by turn; a kind by its number of colours at the
+    size of the true count (:data:`_BY_ITS_COLOURS`)."""
     rows = own_cast_rates_input()[side][whose]
 
     def read(name: str) -> list[float]:
         node = rows[name][on] if on else rows[name]
         head, _, a = field.partition(":")
-        return list(node["save"][a]) if head == "save" else list(node["mean"])
+        found = list(node["save"][a]) if head == "save" else list(node["mean"])
+        if name not in _BY_ITS_COLOURS:
+            return found
+        asked = how_often.casts_by_set()["kinds"][name][side][whose]
+        pooled = rows[name]["mean"]
+        return [
+            one * (true / every if every else 0.0)
+            for one, true, every in zip(found, asked, pooled, strict=True)
+        ]
 
     if which.startswith("non:"):
         whole, part = read("all"), read(which.removeprefix("non:"))
         return [w - p for w, p in zip(whole, part, strict=True)]
     return read(which)
+
+
+def casts_by_turn(side: str, whose: str, which: str) -> list[float]:
+    """``side``'s (``yours``, ``theirs``) mean casts of kind ``which`` on turns 1 to 20,
+    their ``own`` or the ``other`` player's (:func:`_series`)."""
+    return _series(side, whose, which, "mean")
 
 
 def _at(series: list[float], turn: int) -> float:

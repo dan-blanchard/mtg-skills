@@ -3,6 +3,9 @@
 parked or reads wrongly, read by the public entry, each inside a range. The ranges were
 set after the figures were seen, but those that name a hand figure or a yardstick."""
 
+import hashlib
+from importlib.resources import files
+
 import pytest
 
 from mtg_utils import testkit
@@ -11,7 +14,7 @@ from mtg_utils._analysis.links import opened
 from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils._analysis.links.learned import learned_lines
 from mtg_utils._analysis.value_readout import card_readout
-from mtg_utils._card_ir.open_lines import open_rows
+from mtg_utils._card_ir.open_lines import OPEN_SHA256, open_rows
 from mtg_utils.testkit import test_card, test_card_ir
 
 
@@ -70,6 +73,14 @@ def test_a_said_again_permission_is_a_learned_line():
     assert 1.0 <= kinds["static:GraveyardCastPermission"].amount <= 3.0
 
 
+def test_the_open_lines_are_the_ones_pinned():
+    """The table's digest here as in its own module: whoever changes a row changes both
+    (``tools/box/merge_open_lines.py`` writes the module's alone)."""
+    raw = files("mtg_utils").joinpath("data/open_lines.json").read_bytes()
+    pinned = "2a4eb87e0c697fe7f91ad436da0e7094e3b1291f06d573d44c4cc3096cafcac2"
+    assert hashlib.sha256(raw).hexdigest() == pinned == OPEN_SHA256
+
+
 # invariant: a line opened with its word gives no number of its family
 @pytest.mark.parametrize(
     ("name", "family"),
@@ -84,6 +95,9 @@ def test_a_said_again_permission_is_a_learned_line():
         ("Abyssal Harvester", "creature tokens' bodies"),
         ("Zero Point Ballad", "arrivals"),
         ("Ashiok, Wicked Manipulator", "creature tokens' bodies"),
+        # "other than your first spell that turn"
+        ("Geralf, the Fleshwright", "tokens"),
+        ("Geralf, the Fleshwright", "creature tokens' bodies"),
     ],
 )
 def test_a_dropped_condition_keeps_its_family_out(name, family):

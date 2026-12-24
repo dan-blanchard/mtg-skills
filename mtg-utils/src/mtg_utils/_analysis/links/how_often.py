@@ -300,7 +300,7 @@ def widened(tree: ConceptTree, unit: AbilityUnit, others: object) -> str:
         # spell's damage)
         return f"{COMBAT}:damage_creature"
     if event == "deals_damage":
-        return HITS if _hits_a_player(trig) else ""
+        return HITS if hits_a_player(trig) else ""
     if event == "changes_zone" and (ways := list_field(trig, "zone_change_clauses")):
         return _JOINED.join(row for row in map(_of_a_way, ways) if row)
     if event == "changes_zone":
@@ -366,7 +366,7 @@ def _arms(filt: object) -> tuple[object, ...]:
     return tuple(list_field(filt, "filters")) if tag_of(filt) == "Or" else (filt,)
 
 
-def _hits_a_player(trig: object) -> bool:
+def hits_a_player(trig: object) -> bool:
     """Whether a trigger waits for combat damage a creature of yours deals to a player
     (HIGH where any player's creature would do), or for any damage such a creature
     deals one (LOW: what it does without attacking). Only creatures deal combat damage
@@ -412,6 +412,8 @@ def _of_a_way(way: object) -> str:
     return _JOINED.join(f"{DYING}{row}" if dies else row for row in rows)
 
 
+#: A narrowing of spells to a mana value or more.
+_VALUE = "Cmc:GE:"
 #: A narrowing of your spells no count answers and no step but the least fits: cast from
 #: another zone, with {X}, kicked, with an Adventure, your commander.
 _SELDOM_CASTS = ("From:", "InAnyZone", "HasX", "WasKicked", "HasAdventure", "IsComm")
@@ -446,9 +448,11 @@ def casts_of(types: Iterable[str], narrowed: Iterable[str], nth: int = 0) -> Eve
     from mtg_utils._analysis.links.cost_impact import kind_of, own_cast_rates_input
 
     kinds = own_cast_rates_input()["yours"]["own"]
+    types, narrowed = tuple(types), tuple(narrowed)
     kind = kind_of(types, ()) or "all"
-    row, colours, part = f"cast:{kind}", 0, False
-    for token in narrowed:
+    dear = "" if types else kind_and_value(narrowed)
+    row, colours, part = f"cast:{dear or kind}", 0, False
+    for token in () if dear else narrowed:
         counted = kind_of((), (token,))
         if one := _colour_count(token):
             colours = one
@@ -465,6 +469,19 @@ def casts_of(types: Iterable[str], narrowed: Iterable[str], nth: int = 0) -> Eve
         row = "second_spell" if many and (kind, nth) == ("all", _SECOND) else many
         row, part, colours = row or NO_ROW, False, 0
     return Event(row, once=nth > 0, narrowed=part, colours=colours)
+
+
+def kind_and_value(narrowed: Iterable[str]) -> str:
+    """The kind of spell two narrowings name together, one of them a mana value or more
+    ("a colorless spell with mana value 7 or greater"), where :func:`casts_by_set`
+    counts just those (``colourless|7``); ``""`` for any other."""
+    from mtg_utils._analysis.links.cost_impact import kind_of
+
+    values = {token: token.removeprefix(_VALUE) for token in narrowed}
+    kinds = [token for token, value in values.items() if token == value]
+    asked = [value for token, value in values.items() if token != value]
+    both = f"{kind_of((), kinds)}|{'|'.join(asked)}"
+    return both if both in casts_by_set()["kinds"] else ""
 
 
 def nth_spell(whose: str, kind: str, nth: int) -> str:

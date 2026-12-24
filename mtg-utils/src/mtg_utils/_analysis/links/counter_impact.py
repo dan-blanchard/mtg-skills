@@ -761,12 +761,9 @@ _CEILING = "Cmc:LE:"
 
 def _their_casts(kind: str) -> float:
     """The opponents' casts of ``kind`` over a game: THEIRS' mean casts on their
-    own turns (``own_cast_rates.json`` ``theirs/own``), summed over its turns; a
-    ``non:<kind>`` every spell less it."""
-    rows = ci.own_cast_rates_input()["theirs"]["own"]
-    if kind.startswith(_NOT):
-        return _their_casts(_EVERY) - _their_casts(kind.removeprefix(_NOT))
-    return float(sum(rows[kind]["mean"]))
+    own turns (``cost_impact.casts_by_turn``), summed over its turns; a ``non:<kind>``
+    every spell less it."""
+    return sum(ci.casts_by_turn("theirs", "own", kind))
 
 
 def _arm_kind(arm: CounterArm) -> str:

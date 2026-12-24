@@ -67,7 +67,8 @@ def test_a_line_another_line_carries_names_it(name, unit, key):
         ("Lyev Skyknight", "Detain", 0.6, 1.0),
         # its Adventure's spell on the counted casts of such spells (.59 x .95)
         ("Bonecrusher Giant", "AddRestriction/prevent", 0.5, 0.65),
-        ("Fynn, the Fangbearer", "GivePlayerCounter", 0.6, 1.0),
+        # .7 of all your creatures' hits and his own (deathtouch): every one, 1.25
+        ("Fynn, the Fangbearer", "GivePlayerCounter", 1.13, 1.38),
         ("Thermo-Alchemist", "Untap", 0.6, 1.0),
         # past the two its own energy pays (p2-effects-2)
         ("Electrozoa", "SetTapState/Tap", 0.55, 0.69),

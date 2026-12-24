@@ -782,6 +782,15 @@ def test_a_type_restricted_source_reads_only_its_unrestricted_mana(board):
     assert got.yours > 0
 
 
+def test_mana_for_colourless_spells_is_spent_as_often_as_where_they_are_asked_for():
+    """Sage of the Unknowable, {C} "only to cast a colorless spell or to activate an
+    ability": .81 mana with a use were it any spell's, .21 of your casts are colourless
+    (a card with devoid is, CR 702.114a) in the sets with cards that ask for them: .17;
+    .03 over every set by the mana costs' colours."""
+    card = _card("Sage of the Unknowable")
+    assert 0.15 < mu.mana_with_a_use(card, LIMITED).yours < 0.185
+
+
 @pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
 def test_a_union_no_row_gives_reads_its_larger_kind(board):
     """Creature or enchantment spells (Open the Omenpaths' shape, on Adherent's

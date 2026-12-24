@@ -3066,6 +3066,8 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
         if kind and not kind.startswith("non:"):
             # one colour alone is no row of the file
             kind = kind if kind in own_cast_rates_input()["yours"]["own"] else ""
+        if not (kind or kinds):
+            kind = how_often.kind_and_value(wait.narrowed)
         narrowed = not kind
         kind = kind or least_kind(kinds, wait.narrowed)
         arms = [

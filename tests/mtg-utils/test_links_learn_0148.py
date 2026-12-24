@@ -40,8 +40,10 @@ def _figure(card: dict, family: str, part: str) -> float:
         # .781 x .95 cast, a hand of about four others that holds a nonland, nonartifact
         # card (.53 of a deck): .95
         ("Chrome Mox", "draw", GIVEN_UP, 0.63, 0.77),
-        # a colourless card of seven or more is one in fifteen hundred of a deck's cards
-        ("Ugin's Labyrinth", "draw", GIVEN_UP, 0.001, 0.004),
+        # a colourless card of seven or more is one in 360 of a deck's cards (.0130 are
+        # of seven or more, .216 of all casts colourless where cards ask for them), and
+        # .76 lands seen with 3.6 other cards in hand
+        ("Ugin's Labyrinth", "draw", GIVEN_UP, 0.0065, 0.009),
         # .74 casts x .89: no Faerie of yours on the turn it is cast (the sets with
         # Faeries, `kinds_held`: one is there in .08 of turn 4, .15 of turn 8)
         ("Ego Drain", "draw", GIVEN_UP, 0.6, 0.72),

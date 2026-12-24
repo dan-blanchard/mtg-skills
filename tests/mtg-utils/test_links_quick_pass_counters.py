@@ -39,8 +39,8 @@ HAND = {
     ("Disdainful Stroke", "commander"): (0.179093, 0.064304),
     ("Swan Song", "limited"): (0.045125, 0.152280),
     ("Swan Song", "commander"): (0.059873, 0.202102),
-    ("Consign to Memory", "limited"): (0.021110, 0.007578),
-    ("Consign to Memory", "brawl"): (0.020095, 0.006977),
+    ("Consign to Memory", "limited"): (0.091344, 0.032789),
+    ("Consign to Memory", "brawl"): (0.086955, 0.030189),
     # "mana value 1 or less" (the ceiling's band is the file's mv_ge2)
     ("Minor Misstep", "limited"): (0.052892, 0.018986),
     ("Minor Misstep", "brawl"): (0.050350, 0.017480),
@@ -73,7 +73,9 @@ def test_a_narrowed_or_returning_counter_reads_the_plain_counter_times_its_share
     measured; the inferred term times the instants' share of instants and sorceries
     (0.4597). Swan Song: three arms added (enchantments 0.1064 of permanent spells;
     instants and sorceries the whole). Consign to Memory: a colourless spell split as
-    every spell is (0.0498 each term); its ability arm stops no spell. Memory Lapse: the spell IS countered (CR 701.6a): the plain counter."""
+    every spell is (0.2153 each term, in the sets with cards that ask for one, a card
+    with devoid among them; 0.0498 over every set, by the mana costs' colours); its
+    ability arm stops no spell. Memory Lapse: the spell IS countered (CR 701.6a): the plain counter."""
     got = cn.spells_stopped(testkit.test_card(name), BOARDS[board])
     measured, inferred = HAND[(name, board)]
     assert _near(got.measured.value, measured)

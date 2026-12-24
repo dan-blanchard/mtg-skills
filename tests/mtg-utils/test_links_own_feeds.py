@@ -8,6 +8,8 @@ uses of the line that brings the event, times how often one use brings it, and t
 ladder's .1 a turn past the one it arrives on for what other cards bring. A card off a
 library is a land .425 of the time, a creature .343."""
 
+import copy
+
 import pytest
 
 from mtg_utils import testkit
@@ -209,11 +211,11 @@ def test_an_exhaust_ability_is_activated_once_by_its_card():
 
 
 def test_a_card_cast_from_their_library_is_a_spell_you_do_not_own():
-    """Vaan, Street Thief casts .22 cards of theirs (.515 turns with a hit, a kind
-    nobody counted: x .7, by what may be cast of them) and grows each of its kind then:
-    the counters rise by more than the casts themselves."""
+    """Vaan, Street Thief casts .37 cards of theirs (.46 turns with a hit by others of
+    its kinds and .32 more by its own body, a Scout's, by what may be cast of them) and
+    grows each of its kind then: the counters rise by more than the casts themselves."""
     vaan = boosted(testkit.test_card("Vaan, Street Thief"), LIMITED)
-    assert 0.4 < vaan.events < 0.49
+    assert 0.565 < vaan.events < 0.69
 
 
 def test_a_mill_of_several_brings_a_batch_once():
@@ -228,6 +230,102 @@ def test_nobody_else_activates_this_creatures_ability():
     event = how_often.event_of(tree, tree.units[1])
     assert event is not None
     assert how_often.on_turn(event, LIMITED, 5) == (0.0, 0.0)
+
+
+@pytest.mark.parametrize(
+    ("card", "low", "high"),
+    [
+        # "one or more Dragons", a Dragon with haste: .7 x .403 turns with a hit of the
+        # others', its own .315 on the .66 later turns without and on the .70 it comes:
+        # .71 looks x .95, a card and half a one each (the best of three): 1.01
+        ("Zurgo and Ojutai", 0.92, 1.12),
+        # "one or more Birds", a Bird: .282 and .315 x .66, x .95: .466
+        ("Kastral, the Windcrested", 0.42, 0.51),
+    ],
+)
+def test_a_hit_by_a_kind_the_card_is_counts_its_own_hits(card, low, high):
+    assert low < cards_gained(testkit.test_card(card), LIMITED) < high
+
+
+def test_the_cards_own_hits_are_no_more_than_the_hits_counted():
+    """Fynn has deathtouch: his own .315 a turn beside .7 of all hits would be more hits
+    (1.34 over his turns) than the count has (1.25). Mu Yanling waits for a creature with
+    flying and has none; Curiosity Crafter for a token: nothing beside. Neither for
+    Raiders' Spoils, no Warrior."""
+    out = sum(weight for _t, weight in turn_weights(2, LIMITED, "creature"))
+    its = out * _beside("Fynn, the Fangbearer", 0)
+    assert 0.3 * 1.25 * 0.9 < its < 0.3 * 1.25 * 1.02
+    assert _beside("Mu Yanling, Wind Rider", 1) == 0
+    assert _beside("Curiosity Crafter", 0) == 0
+    assert _beside("Raiders' Spoils", 0) == 0
+
+
+def test_a_life_gain_of_its_own_lines_feeds():
+    """South Wind Avatar: another creature of yours dies .74 times over its turns out,
+    each a gain, beside .21 gains of other cards: .96 of a drain. Oloro, Ageless Ascetic
+    gains at his own upkeep, once a later turn out (.56 a turn); his gain from the
+    command zone comes while he is not there to see it."""
+    drained = life_moved(testkit.test_card("South Wind Avatar"), LIMITED).theirs
+    assert 0.86 < drained < 1.06
+    assert 0.5 < _beside("Oloro, Ageless Ascetic", 1) < 0.62
+
+
+def test_the_cards_own_lifelink_feeds():
+    """Aerith Gainsborough attacks (.42) or blocks (.10) on 1.48 later turns and may
+    block on the .80 she comes: .85 gains beside .26 of other cards', a counter each;
+    half as many again go to another legendary creature as she dies: 1.68. Archangel of
+    Thune: .52 x .94 + .10 x .70 over 1.65 turns out. Exemplar of Light has none."""
+    placed = boosted(testkit.test_card("Aerith Gainsborough"), LIMITED).events
+    assert 1.51 < placed < 1.85
+    assert 0.31 < _beside("Archangel of Thune", 0) < 0.375
+    assert _beside("Exemplar of Light", 0) == 0
+
+
+def _conniving(controller: str) -> dict:
+    """Toluz's "it connives" said of a creature of a player's."""
+    line = copy.deepcopy(_line("Toluz, Clever Conductor", 0))
+    aimed = {"type": "Typed", "controller": controller, "type_filters": ["Creature"]}
+    line["execute"]["effect"]["target"] = {**aimed, "properties": []}
+    return line
+
+
+# invariant: the base reads it so too, and no test held it (a mutation that lived)
+def test_a_connive_is_its_permanents_controllers():
+    """A creature of yours connives as the card enters (.74 casts): "whenever you
+    discard" goes off; one of an opponent's discards their card (CR 701.50a)."""
+    waits = _line("Toluz, Clever Conductor", 1)
+    assert 0.65 < _brought(_of_lines(_conniving("You"), waits), 1) < 0.81
+    assert _brought(_of_lines(_conniving("Opponent"), waits), 1) == 0
+
+
+# invariant: the base reads it so too, and no test held it (a mutation that lived)
+def test_two_kinds_of_token_of_one_line_enter_together():
+    """Specimen Collector's Squirrel and Crab come at once: one "one or more tokens"
+    (.74 casts), two of "whenever you create a token"."""
+    two = _line("Specimen Collector", 0)
+    batch = _of_lines(two, _line("Caretaker's Talent", 0))
+    assert 0.65 < _brought(batch, 1) < 0.81
+    each = _of_lines(two, _line("Rosie Cotton of South Lane", 1))
+    assert 1.31 < _brought(each, 1) < 1.61
+
+
+# invariant: the base reads it so too, and no test held it (a mutation that lived)
+def test_a_clue_is_an_artifact():
+    """To investigate makes a Clue, an artifact (CR 701.16a, 111.10f): "whenever another
+    artifact you control enters" goes off with it, once a cast (.74)."""
+    clue, waits = _line("Thraben Inspector", 0), _line("Mechan Assembler", 0)
+    assert 0.65 < _brought(_of_lines(clue, waits), 1) < 0.81
+
+
+# invariant: the base reads it so too, and no test held it (a mutation that lived)
+def test_two_lines_that_wait_for_one_event_do_not_feed_each_other():
+    """A line "whenever you discard a creature card, it connives" beside "whenever you
+    discard one or more cards": both go off on the discards counted, neither on the
+    other's."""
+    connives = _line("Toluz, Clever Conductor", 0)["execute"]
+    line = {**_line("Bone Miser", 0), "execute": connives}
+    card = _of_lines(line, _line("Toluz, Clever Conductor", 1))
+    assert _brought(card, 1) == 0
 
 
 # invariant: a card with no line that brings the event was never fed

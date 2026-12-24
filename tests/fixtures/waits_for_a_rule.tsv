@@ -63,6 +63,7 @@ S5	Osteomancer Adept	test_phase_gaps_resources.py::test_osteomancer_adept_forage
 ST1	Unable to Scream	test_links_packet_effects_1.py::test_the_line_is_read[Unable to Scream-1]
 ST1	Unable to Scream	test_links_wave1_mends.py::test_a_lock_on_turning_face_up_is_read_as_nothing
 T3	Cat Collector	test_links_p3_worth.py::test_the_first_life_gain_of_your_turns
+T3	Geralf, the Fleshwright	test_links_reads_event.py::test_a_spell_after_your_first_of_the_turn_makes_a_zombie
 learn	Case of the Filched Falcon	test_links_p3_effects.py::test_a_figure_is_the_hand_figure[Case of the Filched Falcon-made body-yours-4.2-5.2]
 learn	Evolved Sleeper	test_links_p3_effects.py::test_no_line_is_left_open[Evolved Sleeper]
 learn	Iron Man Armor	test_links_p3_effects.py::test_a_figure_is_the_hand_figure[Iron Man Armor-made body-yours-0.85-1.35]

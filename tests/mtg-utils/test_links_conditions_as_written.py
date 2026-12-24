@@ -276,11 +276,10 @@ def test_a_reflexive_choice_gates_both_of_its_modes(board):
     reflexive's: counted once (a gated trigger), at the cast: the card
     0.95 x 0.70 x 0.8713 = 0.5794 (it read 0.8277), the Treasure's mana
     0.70 x 1 x 0.8713 = 0.6099 (it read 0.8713); never more than the hits of
-    a Goblin or an Orc, 0.70 of all: 0.873, 0.819 and 0.7211 (under the
-    once on Commander alone)."""
+    a Goblin or an Orc: with its own body's, an Orc, 1.25, 1.17 and 1.03, over the
+    once on every board."""
     card = test_card("Gorbag of Minas Morgul")
-    hits = 0.7211 if board is COMMANDER else 1.0
-    out = min(cast_by(2, board, "creature"), hits)
+    out = cast_by(2, board, "creature")
     assert cards_gained(card, board) == pytest.approx(
         DELIVERED * COND * out, rel=WITHIN
     )

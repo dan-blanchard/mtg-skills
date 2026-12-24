@@ -15,10 +15,15 @@ from mtg_utils._analysis.links import aimed, fed, having, how_often
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boost_impact import boosted, event_rates
 from mtg_utils._analysis.links.boosts import card_boost_links
-from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
+from mtg_utils._analysis.links.cost_changes import card_cost_links
+from mtg_utils._analysis.links.cost_impact import (
+    casts_event,
+    mana_saved,
+    own_cast_rates_input,
+)
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
-from mtg_utils._analysis.links.how_often import Event
+from mtg_utils._analysis.links.how_often import HITS, Event
 from mtg_utils._analysis.links.impact import (
     COMMANDER,
     LIMITED,
@@ -292,9 +297,10 @@ def test_a_life_gained_is_counted_where_cards_ask_for_it():
 @pytest.mark.parametrize(
     ("card", "low", "high"),
     [
-        # a colourless spell of yours, in the sets that ask (four fifths of it MH3): .099
-        # on its later turns, .002 on theirs; .055 over every set
-        ("Glaring Fleshraker", 0.09, 0.11),
+        # a colourless spell of yours, one with devoid among them (CR 702.114a), in the
+        # sets that ask (four fifths of it MH3): .316 on its later turns, .025 on theirs;
+        # .101 with a devoid card counted by its cost's colours
+        ("Glaring Fleshraker", 0.31, 0.375),
         # an artifact spell in six sets that ask: .468 and .027; .206 over every set
         ("Ravenous Robots", 0.45, 0.545),
         # an enchantment spell in DSK: .484 and .032; .143 over every set
@@ -307,11 +313,31 @@ def test_a_spell_only_some_sets_have_is_cast_as_often_as_where_it_is_asked(
     assert low < bodies(testkit.test_card(card), LIMITED) < high
 
 
+def test_a_colourless_spell_of_seven_mana_is_counted_as_that():
+    """It That Heralds the End, "colorless spells you cast with mana value 7 or greater
+    cost {1} less to cast": .072 such casts on its later turns out, in the set that asks,
+    each saving .87 of a mana as every spell does: .062, never .7 of every colourless
+    spell's (.087 before the count held the two together)."""
+    card = testkit.test_card("It That Heralds the End")
+    assert 0.056 < mana_saved(card, LIMITED).yours.value < 0.069
+    row = "cast:colourless|7"
+    (link,) = card_cost_links(card)
+    event = casts_event(link)
+    assert (event.row, event.narrowed) == (row, False)
+    # a trigger on such a spell reads the same row; a value nobody counted does not
+    tree = trees_for(testkit.test_card("Ugin's Binding"))[0]
+    waits = [how_often.event_of(tree, unit) for unit in tree.units]
+    assert [(e.row, e.narrowed) for e in waits if e] == [(row, False)]
+    five = how_often.casts_of((), ("ColorCount:EQ:0", "Cmc:GE:5"))
+    assert (five.row, five.narrowed) != (row, False)
+    assert how_often.sides(row, LIMITED, 6)[0] < 0.05
+
+
 def test_the_casts_by_set_are_the_counted_ones():
-    """As ``impact/mend-reads-1/casts-by-set/make.py`` wrote them (2026-12-24)."""
+    """As ``impact/mend-reads-3/casts-by-set/make.py`` wrote them (2026-12-24)."""
     raw = files("mtg_utils").joinpath("data/casts_by_set.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "fee25f27ab42c800e4c48412388c8351ade34c50b1b0843901662a8b87e15dab"
+        "b592cdccc84dba4d9d10636744455fbfec0017a646903b5f6f218e69271aad92"
     )
 
 
@@ -357,6 +383,22 @@ def test_whose_creatures_hit_whom(card, row, once, narrowed):
     assert [
         e for e in events if e.row == row and (e.once, e.narrowed) == (once, narrowed)
     ]
+
+
+def test_a_spell_after_your_first_of_the_turn_makes_a_zombie():
+    """Geralf, the Fleshwright, "whenever you cast a spell during your turn other than
+    your first spell that turn": a second spell on .351 of your turns while he is out. It
+    waits for a rule of our parser: phase drops the "other than", and every spell of
+    yours made one (1.78)."""
+    made = bodies(testkit.test_card("Geralf, the Fleshwright"), LIMITED)
+    assert 0.31 < made < 0.39
+
+
+# invariant: the base reads it so too, and no test held it (a mutation that lived)
+def test_anybodys_creature_that_hits_a_player_is_no_hit_of_yours():
+    """Turf War, "whenever a creature deals combat damage to a player": any player's
+    creature, any player hit; the count of your creatures' hits is not that."""
+    assert not [e for e in _events(testkit.test_card("Turf War")) if e.row == HITS]
 
 
 # invariant: no damage read a row before; the new row must not take these

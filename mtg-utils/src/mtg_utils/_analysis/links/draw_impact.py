@@ -652,11 +652,12 @@ def _arm_share_in(words: tuple[str, ...], asker: str = "") -> float | None:
 @cache
 def _colourless_share() -> float:
     """The share of the spells you cast on your own turns that have no colour
-    (``data/own_cast_rates.json``): what an average deck holds of them."""
-    from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
+    (``cost_impact.casts_by_turn``): what a deck of the sets with cards that ask for
+    them holds."""
+    from mtg_utils._analysis.links.cost_impact import casts_by_turn
 
-    rates = own_cast_rates_input()["yours"]["own"]
-    return sum(rates["colourless"]["mean"]) / sum(rates["all"]["mean"])
+    none, every = (casts_by_turn("yours", "own", k) for k in ("colourless", "all"))
+    return sum(none) / sum(every)
 
 
 def takes_share(takes: tuple[tuple[str, ...], ...]) -> float | None:
