@@ -147,16 +147,23 @@ phase's own node (rule 9). Nothing else may: no write of your own, in no file.
 
 - A line (`assembly.WriteOver`) has five parts, in this order: single words in small letters, one of which the sentence prints;
   phase's node, by its type or by where it stands (the two words bound above the table: an instruction's own fields, the
-  trigger's); its one field; the form that belongs there; the wrong forms phase has in its place.
+  trigger's); its one field; the form that belongs there; the wrong forms phase has in its place. One written out:
+  ```
+  WriteOver(("enchanted",), "Typed", "properties", "HasAttachment", ("EnchantedBy",))
+  ```
+  The node is the DEEPEST one that differs, here the filter. The same line with "Destroy" and "target" looks right and never writes.
 - No wrong form named: the rule ADDS a part phase dropped, and leaves a field that holds anything else. Wrong forms named: it
   REPLACES a value that IS one of them. A form inside another (one half of an "And", a Class's level) is not it, and what the two
   forms share (a filter, a count, a player) must agree. `assembly.DROPPED` among the forms: both, for a pattern phase drops on one
   card and mistypes on another.
 - EMPTY IS NOT DROPPED. Before a line adds, count how often phase fills the field in that node: Earthbender Ascension's
-  "GenericEffect" has no target beside "affected: ParentTarget", and so have 235 other nodes. That is phase's way to say it.
+  "GenericEffect" has no target beside "affected: ParentTarget". 238 nodes of v0.148.0 stand so and 587 hold "ParentTarget" in that
+  very place: phase says it both ways, and an empty field there is no fault.
 - Above the line, a comment with the cards it changes standing alone, and the day: "7 cards of the pool (2026-12-24)". Under three it
   is no pattern: `test_a_line_of_the_table_is_a_pattern`. Count them by the pool run, the rule "write_over_phase" alone, every card
-  read.
+  read. The test asks the card snapshot, not the pool: one of the cards must stand in it (`build-card-snapshot` first).
+- NOT COMPARED, so read it yourself on every card a line changes: when a target is chosen ("target_choice_timing"), the trigger's own
+  condition, limit and "you may", a condition on the body of ANOTHER sentence.
 - "differs in more: <fields>" in the pool run: our reading and phase's differ in more than the line names, and nothing was written.
   One of the two is wrong, or the field holds what the sentence does not say (a Class's level, an event's own condition). Read the
   card and name it in the hand-back: a listed card is a finding.
@@ -166,7 +173,9 @@ What this door CANNOT do. Such a row stays the ledger row it is, and you name it
   instructions, an ability phase wrote without its words (cycling, unearth): there is no way in;
 - take a part OUT, add a whole instruction, or write two fields: "Equipped creatures you control" (Resistance Reunited) lacks the
   property and the player, and is listed;
-- a value that is no form's name: true or false, a number, a least and a most.
+- a value that is no form's name: true or false, a number, a least and a most;
+- a LATER sentence of a line where phase opens more or fewer sentences than are printed (only the first is looked at there), a
+  sentence of which phase parked a part, a sentence that has the faults of two lines of the table.
 
 ## 6. The tests
 
