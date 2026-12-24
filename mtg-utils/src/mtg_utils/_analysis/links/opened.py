@@ -65,6 +65,14 @@ RARE_NTH = "prepared past the second of an event a turn: no file counts it"
 #: to cast it was less than its mana value" (Tokka & Rahzar): hardly any cast is one.
 RARE_CAST = "how seldom a player casts a spell that way is uncounted"
 
+#: "You may put one into your hand. Then put any number of land cards from among them
+#: onto the battlefield" (Choco): a look that keeps a second time (phase's
+#: ``second_keep``), which no link reads.
+SECOND_KEEP = "a look keeps a second time: what it puts there is uncounted"
+#: "Put one pile into your hand and the other into your graveyard" (Fact or Fiction's
+#: kin): the pile not taken is no mill link.
+PILE_REST = "the pile put into your graveyard is uncounted"
+
 #: Every family's figure stands: the line is right as far as it is read (a floor), and
 #: only what the word names is missing.
 ALL = "*"
@@ -156,6 +164,27 @@ def _rare_cast(unit: AbilityUnit) -> bool:
     return cheaper or origin not in (None, ("Equals", "Hand"))
 
 
+def _present(value: object) -> bool:
+    return value is not None and value is not MISSING
+
+
+def _pile_to_the_graveyard(node: object, nodes: list) -> bool:
+    """Whether ``node`` splits cards of your library into piles and puts the one not
+    taken into your graveyard: the cards a look shows, or those a ``Dig`` of yours
+    reveals first (Sphinx of Clear Skies)."""
+    if tag_of(node) != "SeparateIntoPiles":
+        return False
+    source = tag_of(getattr(node, "pile_source", None))
+    dug = source == "ExiledThisWay" and any(
+        tag_of(n) == "Dig" and tag_of(getattr(n, "player", None)) == "Controller"
+        for n in nodes
+    )
+    rest = getattr(getattr(node, "unchosen_pile_effect", None), "effect", None)
+    return (dug or source == "RevealedFromLibraryTop") and getattr(
+        rest, "destination", None
+    ) == "Graveyard"
+
+
 def _shape(unit: AbilityUnit) -> Opened | None:
     """A line whose typed shape no family reads rightly."""
     nodes = list(unit.iter_typed())
@@ -211,6 +240,10 @@ def _shape(unit: AbilityUnit) -> Opened | None:
             named = [k.inner for k in kinds if getattr(k, "key", None) == "Subtype"]
             if any(not (subtype_counted(str(k)) or land_kind(str(k))) for k in named):
                 return Opened(KIND_THIS_WAY, ("draw", "mill", "enters", "mana"))
+    if any(_present(getattr(n, "second_keep", None)) for n in nodes):
+        return Opened(SECOND_KEEP, (ALL,))
+    if any(_pile_to_the_graveyard(n, nodes) for n in nodes):
+        return Opened(PILE_REST, (ALL,))
     return None
 
 

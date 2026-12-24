@@ -158,3 +158,38 @@ def test_the_discard_before_who_cannot_stands(name: str, lost: float) -> None:
 )
 def test_the_hand_and_one_more_is_one_card(name: str, gained: float) -> None:
     assert _figures(name, "draw")["yours"] == pytest.approx(gained, rel=0.02)
+
+
+# a look that keeps twice, and a pile that goes to your graveyard: fields phase fills
+# and no link reads, open by their shape on whatever card holds them
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("Choco, Seeker of Paradise", op.SECOND_KEEP),
+        ("Wakanda Forever!", op.SECOND_KEEP),
+        ("Atris, Oracle of Half-Truths", op.PILE_REST),
+        ("Sauron's Ransom", op.PILE_REST),
+        ("Riddles in the Dark", op.PILE_REST),
+        ("Sphinx of Clear Skies", op.PILE_REST),
+    ],
+)
+def test_an_uncounted_part_of_a_look_opens_its_line(name: str, word: str) -> None:
+    assert word in _words(name)
+
+
+# the cards it reads rightly stand
+@pytest.mark.parametrize(
+    ("name", "family"),
+    [
+        ("Choco, Seeker of Paradise", "draw"),
+        ("Atris, Oracle of Half-Truths", "draw"),
+        ("Wakanda Forever!", "mill"),
+    ],
+)
+def test_what_the_look_reads_stands(name: str, family: str) -> None:
+    assert _figures(name, family) and _words(name)
+
+
+# invariant: piles of cards already in graveyards are no cards of your library
+def test_piles_of_the_graveyards_cards_open_nothing() -> None:
+    assert op.PILE_REST not in _words("Boneyard Parley")
