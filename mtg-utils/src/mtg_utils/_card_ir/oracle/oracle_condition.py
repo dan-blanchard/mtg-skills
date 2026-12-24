@@ -42,6 +42,7 @@ from mtg_utils._card_ir.oracle.oracle_target import (
     another_than_it,
     counters,
     filters,
+    joined,
     on_the_battlefield,
 )
 
@@ -81,6 +82,13 @@ class Is:
 
 
 @dataclass(frozen=True)
+class Paid:
+    """What the cost sacrificed is one of these."""
+
+    filter: dict
+
+
+@dataclass(frozen=True)
 class YourTurn:
     yours: bool = True
 
@@ -98,7 +106,7 @@ class Joined:
     of: tuple[Condition, ...]
 
 
-Condition = CountersOn | Compare | Is | YourTurn | YouDid | Joined
+Condition = CountersOn | Compare | Is | Paid | YourTurn | YouDid | Joined
 
 # ── How many ─────────────────────────────────────────────────────────────────
 
@@ -284,6 +292,24 @@ def _of_it(ctx: ParseContext, read: list) -> list | None:
     return [named, *read] if named else None
 
 
+def _paid(ctx: ParseContext) -> comb.Parser[Condition]:
+    """``a <kind> was sacrificed [this way]``: said of what the cost gave up, so only
+    where the cost did ("this turn" is another question, and is left over)."""
+
+    def go(s: str) -> tuple[Condition, str] | None:
+        said = comb.alt(ARTICLE, lit("the")).run(s)
+        if not ctx.sacrificed or said is None or said[1][:1] != " ":
+            return None
+        found = filters(ctx).run(said[1][1:])
+        if found is None:
+            return None
+        (kinds, _joints), rest = found
+        behind = say("was sacrificed", comb.opt(lit("this way"))).run(rest[1:])
+        return (Paid(joined(kinds)), behind[1]) if behind else None
+
+    return comb.Parser(go)
+
+
 _TURN = one_of(
     {"it's your turn": YourTurn(), "it's not your turn": YourTurn(yours=False)}
 )
@@ -298,6 +324,7 @@ KINDS: tuple[Callable[[ParseContext], comb.Parser[Any]], ...] = (
     lambda _ctx: _LIFE,
     lambda _ctx: _TURN,
     lambda _ctx: _DID,
+    _paid,
     _is,
 )
 
@@ -328,7 +355,7 @@ def spoken_of(read: Condition) -> Named | None:
             return (named[0] if alike else UNTOLD) if named else None
         case CountersOn() | Is():
             return read.who
-        case Compare(count=1):
+        case Compare(count=1) | Paid():
             return UNTOLD
     return None
 
@@ -435,6 +462,9 @@ def lower(read: Condition, layer: Layer, ctx: ParseContext) -> dict | None:
             return signal if layer == "instruction" else None
         case Is():
             return _state(read, layer)
+        case Paid():
+            paid = {"type": "CostPaidObjectMatchesFilter", "filter": read.filter}
+            return paid if layer == "instruction" else None
         case CountersOn(left=True) if layer == "trigger":
             return _had(read, ctx)
         case CountersOn() if layer == "instruction":

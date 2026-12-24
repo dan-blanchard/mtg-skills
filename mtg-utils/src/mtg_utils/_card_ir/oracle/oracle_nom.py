@@ -144,8 +144,16 @@ ARTICLE = comb.value(1, comb.alt(lit("an"), lit("a")))
 COUNT = comb.alt(ARTICLE, NUMBER)
 
 
-def fixed(count: int) -> dict:
-    return {"type": "Fixed", "value": count}
+#: "X" where a sentence says behind itself what it is (", where X is ..."): what stands
+#: in an instruction until ``sequence`` puts the amount in its place.
+X = {"type": "Ref", "qty": {"type": "Variable", "name": "X"}}
+#: "a", "two", "X".
+AMOUNT = comb.alt(COUNT, comb.value(X, lit("X")))
+
+
+def fixed(count: int | dict) -> dict:
+    """``count`` as phase writes it; an amount that is counted stays as it is."""
+    return count if isinstance(count, dict) else {"type": "Fixed", "value": count}
 
 
 #: "3 or greater", "two or less", "3": the comparator and the bound.

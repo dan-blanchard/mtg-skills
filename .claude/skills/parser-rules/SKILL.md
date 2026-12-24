@@ -97,6 +97,7 @@ the file phase would put it in; `$PHASE/crates/phase-parser/src/parser/` shows w
 | the words of an event | `oracle_trigger.py` |
 | a place phase parks a sentence in | `walk.places` |
 | a node phase's types allow and no record of its shows | `shapes.SHAPES` |
+| a part phase dropped, or a wrong form, in ONE field of a sentence it typed itself | a line of `assembly.WRITES_OVER` (end of section 5), beside the arm that reads the sentence |
 | a rule that is no arm of the above | the `RULES` of its file, joined in `oracle.RULES` |
 
 A new FILE there needs a method note and a verdict first: the guide `new-method`.
@@ -140,6 +141,32 @@ often written a second time:
    your order names. A shape no card needs any more fails `test_a_shape_is_what_its_card_needs`.
 8. **The line for phase**, in your notes: the file and the function it would go into, the type it writes, the sentence pattern. If
    you cannot write that line, the rule is not yet in phase's form.
+
+**Where phase parked nothing: the table `assembly.WRITES_OVER`.** The arm reads the sentence; a LINE of the table lets it write over
+phase's own node (rule 9). Nothing else may: no write of your own, in no file.
+
+- A line (`assembly.WriteOver`) has five parts, in this order: single words in small letters, one of which the sentence prints;
+  phase's node, by its type or by where it stands (the two words bound above the table: an instruction's own fields, the
+  trigger's); its one field; the form that belongs there; the wrong forms phase has in its place.
+- No wrong form named: the rule ADDS a part phase dropped, and leaves a field that holds anything else. Wrong forms named: it
+  REPLACES a value that IS one of them. A form inside another (one half of an "And", a Class's level) is not it, and what the two
+  forms share (a filter, a count, a player) must agree. `assembly.DROPPED` among the forms: both, for a pattern phase drops on one
+  card and mistypes on another.
+- EMPTY IS NOT DROPPED. Before a line adds, count how often phase fills the field in that node: Earthbender Ascension's
+  "GenericEffect" has no target beside "affected: ParentTarget", and so have 235 other nodes. That is phase's way to say it.
+- Above the line, a comment with the cards it changes standing alone, and the day: "7 cards of the pool (2026-12-24)". Under three it
+  is no pattern: `test_a_line_of_the_table_is_a_pattern`. Count them by the pool run, the rule "write_over_phase" alone, every card
+  read.
+- "differs in more: <fields>" in the pool run: our reading and phase's differ in more than the line names, and nothing was written.
+  One of the two is wrong, or the field holds what the sentence does not say (a Class's level, an event's own condition). Read the
+  card and name it in the hand-back: a listed card is a finding.
+
+What this door CANNOT do. Such a row stays the ledger row it is, and you name it; nobody writes a write of their own for it:
+- a static ability, a replacement, a trigger's event or its "unless ... pays", a Saga's chapter, "Otherwise", a delayed trigger's
+  instructions, an ability phase wrote without its words (cycling, unearth): there is no way in;
+- take a part OUT, add a whole instruction, or write two fields: "Equipped creatures you control" (Resistance Reunited) lacks the
+  property and the player, and is listed;
+- a value that is no form's name: true or false, a number, a least and a most.
 
 ## 6. The tests
 

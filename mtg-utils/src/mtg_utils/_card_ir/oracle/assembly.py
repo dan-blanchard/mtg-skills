@@ -5,25 +5,32 @@ stands in are read whole; the instructions in front of the fragment and behind i
 phase's own bodies already, and each has to be the instruction read there. What stands
 in the fragment is written in the parked body's place. Nothing is written where a word
 is left, where a neighbour disagrees, or where the body holds a duration, a limit, a
-player or a number of targets that was not read."""
+player or a number of targets that was not read.
+
+A sentence phase typed itself is written over in ONE field, by a rule that names the
+field in ``WRITES_OVER`` and only where nothing else differs."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from collections.abc import Iterator
+from dataclasses import dataclass, field, replace
 
+from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle import doc
 from mtg_utils._card_ir.oracle.context import (
+    FIRST_GROUP,
     UNTOLD,
     ParseContext,
     acted_on,
 )
 from mtg_utils._card_ir.oracle.oracle_condition import lower
+from mtg_utils._card_ir.oracle.oracle_effect.body import AT_REST
 from mtg_utils._card_ir.oracle.oracle_effect.imperative import who_acts
 from mtg_utils._card_ir.oracle.oracle_effect.sequence import (
     Clause,
     sentence,
 )
-from mtg_utils._card_ir.oracle.oracle_nom import whole
+from mtg_utils._card_ir.oracle.oracle_nom import lit, whole
 from mtg_utils._card_ir.oracle.oracle_trigger import (
     EVENT_WORD,
     event_end,
@@ -65,11 +72,22 @@ class _Read:
     of_the_trigger: bool = False
 
 
+def _sacrifices(node: object) -> bool:
+    """Whether a cost, or an instruction, holds a sacrifice."""
+    if isinstance(node, list):
+        return any(map(_sacrifices, node))
+    if not isinstance(node, dict):
+        return False
+    return node.get("type") == "Sacrifice" or any(map(_sacrifices, node.values()))
+
+
 def _context(place: Place, chain: list[dict], until: int) -> ParseContext:
     """What the event and the bodies in front of ``until`` named."""
     behind = ParseContext(event=UNTOLD, chose=True)
     told = behind if place.behind else named_by(place.trig)
-    told = replace(told, group=place.group)
+    done = [body.get("effect") for body in chain[:until]]
+    paid = _sacrifices(place.cost) and not _sacrifices(done)
+    told = replace(told, group=place.group, sacrificed=paid)
     for body in chain[:until]:
         chose = body.get("declares_chosen_group") is not None
         told = told.after(acted_on(body), chose=chose)
@@ -135,24 +153,10 @@ def _accounts_for(body: dict, read: _Read) -> bool:
     return all(said.get(name) == value for name, value in held.items())
 
 
-#: A body with every field at rest, as phase writes one.
-_AT_REST = {
-    "kind": "Spell",
-    "cost": None,
-    "duration": None,
-    "description": None,
-    "target_prompt": None,
-    "condition": None,
-    "optional_targeting": False,
-    "optional": False,
-    "forward_result": False,
-}
-
-
 def _new(read: _Read, then: dict | None) -> dict:
     hangs = {"sub_link": _NEXT_SENTENCE} if read.opens else {}
     effect = {"effect": read.clause.body.effect, "sub_ability": then}
-    return {**_AT_REST, **effect, **_fields(read), **hangs}
+    return {**AT_REST, **effect, **_fields(read), **hangs}
 
 
 def chained(reads: list[_Read], then: dict | None = None) -> dict | None:
@@ -289,4 +293,358 @@ def type_every_parked(place: Place) -> bool:
         if parked(chain[i]) is not None:
             done = type_parked(place, chain, i) or done
         i += 1
+    return done
+
+
+# ── A sentence phase typed itself, and typed wrongly in one field ────────────
+
+
+@dataclass(frozen=True)
+class WriteOver:
+    """What a rule may write over phase's own typed node: a line a sentence pattern.
+
+    ``words``: words of the rule's own; a sentence that holds none of them is not looked
+    at. ``node``: phase's node by its ``type`` or by the field it stands in, ``BODY`` an
+    instruction's own fields, ``TRIGGER`` the trigger's. ``field``: the ONE field of it.
+    ``writes``: the form that belongs there. ``over``: the forms phase wrongly has in
+    its place, which it REPLACES: phase's value IS one of them, and says the same as
+    ours by every field the two share (whose, how many, which). With none named, or
+    ``DROPPED`` beside them, the rule ADDS: phase dropped the part, and a field that
+    holds anything else in its place is left as it is."""
+
+    words: tuple[str, ...]
+    node: str
+    field: str
+    writes: str
+    over: tuple[str, ...] = ()
+
+
+#: The nodes that phase gives no ``type``.
+BODY, TRIGGER = "body", "trigger"
+#: In ``WriteOver.over``: nothing stands in the field, phase dropped the part.
+DROPPED = "dropped"
+
+#: "If a Saproling was sacrificed this way" of the cost: what the cost paid, never what
+#: the instruction before moved. "Target enchanted creature": any that holds an Aura,
+#: never the one this card is attached to.
+_PAID, _HOLDS = "CostPaidObjectMatchesFilter", "HasAttachment"
+#: EVERY RULE THAT WRITES OVER PHASE'S OWN READING. Our grammar has read the whole
+#: sentence, and phase's nodes for it differ from what was read in this field alone.
+WRITES_OVER: tuple[WriteOver, ...] = (
+    # 3 cards of the pool (2026-12-24)
+    WriteOver(
+        ("sacrificed",), BODY, "condition", _PAID, (DROPPED, "ZoneChangedThisWay")
+    ),
+    # 7 cards of the pool (2026-12-24)
+    WriteOver(("enchanted",), "Typed", "properties", _HOLDS, ("EnchantedBy",)),
+    # "equipped" and ``EquippedBy`` join it (Dáin Ironfoot, Item Shopkeep) when the
+    # links have a number for a pick narrowed by ``HasAttachment``: ``links/boosts.py``,
+    # ``links/boost_impact.py``. "Equipped creatures you control" (Resistance Reunited)
+    # lacks two parts, ``Typed.properties`` and ``Typed.controller``: a line writes one.
+)
+
+
+@dataclass(frozen=True)
+class Difference:
+    """A field in which phase's node ``held`` is not what the sentence says: what was
+    read (``said``) and what phase typed. ``names``: what a rule may call the node."""
+
+    held: dict = field(repr=False)
+    names: tuple[str, ...]
+    field: str
+    said: object
+    typed: object
+
+
+#: Lists that say several things of one object, in no order.
+_SETS = ("type_filters", "properties")
+#: Fields of a node that say nothing of what it does.
+_ASIDE = frozenset({"description", "printed_clause"})
+
+
+def _at_rest(value: object) -> bool:
+    return value is None or value is False or value in ("", [], {})
+
+
+#: The same of an instruction's body, and what its cost says.
+_ASIDE_OF_A_BODY = (_NOT_THE_WORDS - {"effect"}) | _ASIDE | {"cost_reduction"}
+
+
+def _same(said: object, typed: object) -> bool:
+    """Whether two values say the same: a field at rest is as good as none, and what a
+    list holds stands in no order."""
+    if _at_rest(said) or _at_rest(typed):
+        return _at_rest(said) and _at_rest(typed)
+    if isinstance(said, dict) and isinstance(typed, dict):
+        names = {*said, *typed} - _ASIDE
+        return all(_same(said.get(name), typed.get(name)) for name in names)
+    if isinstance(said, list) and isinstance(typed, list):
+        return _apart(said, typed) == ([], [])
+    return type(said) is type(typed) and said == typed
+
+
+def _apart(said: list, typed: list) -> tuple[list, list]:
+    """What only ``said`` holds and what only ``typed`` holds."""
+    left, more = list(typed), []
+    for value in said:
+        alike = next((n for n, held in enumerate(left) if _same(value, held)), None)
+        if alike is None:
+            more.append(value)
+        else:
+            del left[alike]
+    return more, left
+
+
+def _members(diff: Difference) -> tuple[list, list]:
+    """What the sentence says and phase's field lacks, and what stands there that the
+    sentence does not say."""
+    if isinstance(diff.said, list) and isinstance(diff.typed, list):
+        return _apart(diff.said, diff.typed)
+    said = [] if _at_rest(diff.said) else [diff.said]
+    return said, [] if _at_rest(diff.typed) else [diff.typed]
+
+
+def _pairs(said: object, typed: object, at: str) -> list[tuple[dict, dict]] | None:
+    """The nodes of one kind under a field that are to be compared field by field;
+    ``None`` where the field itself differs."""
+    if at not in _SETS and isinstance(said, list) and isinstance(typed, list):
+        ours, theirs = _apart(said, typed)
+    else:
+        ours, theirs = [said], [typed]
+    if len(ours) != len(theirs):
+        return None
+    pairs = []
+    for a, b in zip(ours, theirs, strict=True):
+        if not isinstance(a, dict) or not isinstance(b, dict):
+            return None
+        if a.get("type") != b.get("type"):
+            return None
+        pairs.append((a, b))
+    return pairs
+
+
+def differences(said: dict, typed: dict, at: str) -> list[Difference]:
+    """Each field in which phase's node ``typed``, which stands ``at`` a field, is not
+    ``said``: the deepest node that differs, and never the field it stands in. Of a
+    trigger only what the sentence says: the rest of it is its event's."""
+    out: list[Difference] = []
+    aside = _ASIDE_OF_A_BODY if at == BODY else _ASIDE
+    for name in dict.fromkeys((*said, *(() if at == TRIGGER else typed))):
+        ours, theirs = said.get(name), typed.get(name)
+        if name in aside or _same(ours, theirs):
+            continue
+        kind = typed.get("type")
+        names = (kind, at) if isinstance(kind, str) else (at,)
+        pairs = _pairs(ours, theirs, name)
+        if pairs is None:
+            out.append(Difference(typed, names, name, ours, theirs))
+        for a, b in pairs or ():
+            out.extend(differences(a, b, name))
+    return out
+
+
+def _is(value: object, form: str) -> bool:
+    """Whether ``value`` is of phase's ``form``: by its ``type``, by the key phase tells
+    it by, or as a bare word."""
+    if isinstance(value, dict):
+        return value.get("type", next(iter(value), None)) == form
+    return isinstance(value, str) and value == form
+
+
+def _holds(value: object, form: str) -> bool:
+    """Whether ``value`` is of ``form``, or holds a node that is."""
+    inner = [*value.values()] if isinstance(value, dict) else value
+    held = inner if isinstance(inner, list) else []
+    return _is(value, form) or any(_holds(node, form) for node in held)
+
+
+def _under(node: object, name: str) -> Iterator[object]:
+    """What ``node`` says by its field ``name``, or the nodes nearest to it that have
+    one."""
+    if isinstance(node, dict) and name in node:
+        yield node[name]
+        return
+    inner = [*node.values()] if isinstance(node, dict) else node
+    for held in inner if isinstance(inner, list) else ():
+        yield from _under(held, name)
+
+
+def _apart_in(said: object, typed: object) -> list[str]:
+    """The fields two forms share and do not say the same by: whose, how many, which. A
+    wrong form is no reason to write over those."""
+    if not isinstance(typed, dict):
+        return []
+    shared = {n: [*_under(said, n)] for n in typed if n not in _ASIDE | {"type"}}
+    return [
+        name
+        for name, ours in shared.items()
+        if ours and not any(_same(value, typed[name]) for value in ours)
+    ]
+
+
+def _at_its_field(rule: WriteOver, diff: Difference) -> bool:
+    """Whether ``diff`` is in the one field of ``rule``, and what belongs there of the
+    form it writes."""
+    return (
+        rule.node in diff.names
+        and rule.field == diff.field
+        and any(_holds(value, rule.writes) for value in _members(diff)[0])
+    )
+
+
+def _may_write(rule: WriteOver, diff: Difference) -> bool:
+    """Whether ``diff`` is all that ``rule`` names and no more. A part phase dropped is
+    of the form it writes. A form phase has in its place is one the rule names, one
+    for one, and all else the two forms say is the same."""
+    if not _at_its_field(rule, diff):
+        return False
+    missing, wrong = _members(diff)
+    if not wrong:
+        adds = not rule.over or any(form == DROPPED for form in rule.over)
+        return adds and all(_holds(value, rule.writes) for value in missing)
+    if (len(missing), len(wrong)) != (1, 1):
+        return False
+    (said,), (typed,) = missing, wrong
+    named = _is(said, rule.writes) and any(_is(typed, form) for form in rule.over)
+    return named and not _apart_in(said, typed)
+
+
+def _fields_of(diff: Difference) -> list[str]:
+    """What to call ``diff`` for a reader: its field, and what of it two forms do not
+    say the same by."""
+    at = f"{diff.names[0]}.{diff.field}"
+    both = zip(*_members(diff), strict=False)
+    return [at, *(f"{at}.{name}" for pair in both for name in _apart_in(*pair))]
+
+
+def _put(diff: Difference) -> None:
+    """The one field of phase's node as the sentence says it: what it held rightly stays
+    where it stands."""
+    value = diff.said
+    if isinstance(value, list) and isinstance(diff.typed, list):
+        missing, wrong = _apart(value, diff.typed)
+        value = [held for held in diff.typed if held not in wrong] + missing
+    diff.held[diff.field] = value
+
+
+@dataclass(frozen=True)
+class Beside:
+    """A sentence that holds the words of ``rules``, read whole beside phase's own nodes
+    for it: where they differ, and what one of the rules may write there."""
+
+    words: str
+    rules: tuple[WriteOver, ...]
+    differ: list[Difference]
+
+    @property
+    def to_write(self) -> list[Difference]:
+        """The one field of the one rule, wherever the sentence differs in it: nothing
+        where it differs in any other."""
+        for rule in self.rules:
+            if all(_may_write(rule, diff) for diff in self.differ):
+                return self.differ
+        return []
+
+    @property
+    def in_more(self) -> list[str]:
+        """The fields that differ where a rule's own does and may not be written: others
+        differ beside it, or phase has a form there that no rule names. Somebody has to
+        read the card."""
+        own = any(_at_its_field(rule, d) for rule in self.rules for d in self.differ)
+        if self.to_write or not own:
+            return []
+        return [name for diff in self.differ for name in _fields_of(diff)]
+
+
+def of_words(rules: tuple[WriteOver, ...], words: str) -> tuple[WriteOver, ...]:
+    """The rules of which a word stands in ``words``: the others have no work there."""
+    every = comb.find_word(word for rule in rules for word in rule.words)
+    if not rules or every.run(words) is None:
+        return ()
+    return tuple(r for r in rules if comb.find_word(r.words).run(words) is not None)
+
+
+#: What is said of a whole ability and stands on no body of it.
+_OF_THE_ABILITY = comb.alt(
+    lit("activate"), lit("this ability triggers only"), lit("do this only")
+)
+
+
+def _sentences(place: Place) -> list[tuple[doc.Span, int, list[dict]]]:
+    """Each sentence of ``place``, how many bodies stand in front of it and the bodies
+    phase has for it. Only the first one where phase opens more or fewer sentences than
+    are printed: the head's is the first, and which later body is whose is not told.
+    None where the words are not the place's own: they are another ability's, or stand
+    behind an "Otherwise" or a delayed trigger's event."""
+    if not place.own:
+        return []
+    held: list[list[dict]] = []
+    for body in links(place.head):
+        if not held or body.get("sub_link") == _NEXT_SENTENCE:
+            held.append([])
+        held[-1].append(body)
+    words = place.words
+    spans = doc.sentences(words)
+    while spans and _OF_THE_ABILITY.run(words[slice(*spans[-1])]) is not None:
+        spans.pop()
+    if len(spans) != len(held):
+        spans, held = spans[:1], held[:1]
+    fronts = [sum(map(len, held[:n])) for n in range(len(held))]
+    return list(zip(spans, fronts, held, strict=False))
+
+
+def _chosen_here(bodies: list[dict]) -> int | None:
+    """Phase's number for the player these bodies choose."""
+    said = [body.get("declares_chosen_group") for body in bodies]
+    return next((n for n in said if isinstance(n, int) and n >= FIRST_GROUP), None)
+
+
+def beside(place: Place, rules: tuple[WriteOver, ...]) -> Iterator[Beside]:
+    """Each sentence of ``place`` that holds words of ``rules`` and that is read whole,
+    beside what phase typed for it."""
+    if not of_words(rules, place.words):
+        return
+    for span, front, bodies in _sentences(place):
+        printed = place.words[slice(*span)]
+        own = of_words(rules, printed)
+        if not own or any(parked(body) for body in bodies):
+            continue
+        here = replace(place, group=_chosen_here(bodies) or place.group)
+        chain = [*links(place.head)]
+        reads = _reads(here, _context(here, chain, front), span)
+        if reads is None:
+            continue
+        yield Beside(printed, own, _compared(place, bodies, reads))
+
+
+def _compared(place: Place, bodies: list[dict], reads: list[_Read]) -> list[Difference]:
+    if len(bodies) != len(reads):
+        return [Difference({}, (BODY,), "sub_ability", len(reads), len(bodies))]
+    out: list[Difference] = []
+    for body, read in zip(bodies, reads, strict=True):
+        if read.of_the_trigger and place.trig is not None:
+            out += differences({"condition": read.condition}, place.trig, TRIGGER)
+        said = {"effect": read.clause.body.effect, **_fields(read)}
+        out += differences(said, body, BODY)
+    return out + (_kept_on_the_trigger(place, out) if bodies[0] is place.head else [])
+
+
+def _kept_on_the_trigger(place: Place, here: list[Difference]) -> list[Difference]:
+    """The condition phase has on the trigger where a body's of the event's own sentence
+    is not what the words say: whether it is that one, which would then stand twice, or
+    the event's is not told. A later sentence's "if" is no trigger's (CR 603.4)."""
+    kept = (place.trig or {}).get("condition")
+    moved = any(d.field == "condition" and d.names == (BODY,) for d in here)
+    if not kept or not moved or place.trig is None:
+        return []
+    return [Difference(place.trig, (TRIGGER,), "condition", None, kept)]
+
+
+def write_over(place: Place, rules: tuple[WriteOver, ...]) -> bool:
+    """The one field of each sentence of ``place`` that a rule may write, written."""
+    done = False
+    for read in beside(place, rules):
+        for diff in (fields := read.to_write):
+            _put(diff)
+        done = done or bool(fields)
     return done

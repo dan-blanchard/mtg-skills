@@ -50,27 +50,6 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   search and is typed this way rightly is left alone (the review of slice 2e).
   ``test_kicked_reissue_canary`` fails once phase types the "instead".
 
-* **A condition on the sacrificed object dropped.** "As an additional cost to
-  cast this spell, sacrifice a creature or sacrifice a modified creature.
-  Destroy target creature or planeswalker. If the modified creature was
-  sacrificed, draw a card" (Lethal Throwdown) is parsed with the draw as an
-  unconditional new sentence; phase records the condition it could not parse
-  in its own parse warning (``unparsed_condition``, its ``guard`` "the
-  modified creature was sacrificed"). An additional cost is a cost
-  (CR 118.8), and phase types "if the sacrificed permanent was a Vehicle,
-  draw a card" on the object the cost was paid with (Hellish Sideswipe:
-  ``CostPaidObjectMatchesFilter`` over the cost's type and the quality;
-  Falkenrath Aristocrat's "If the sacrificed creature was a Human"). Where
-  the shared clause grammar reads the guard as "the modified <card type> was
-  sacrificed" (``clause_grammar.sacrificed_guard``; CR 700.9) on an ability whose
-  cost or the face's additional cost sacrifices, that condition is written on
-  the body that begins the sentence opening "If <guard>,"
-  (``clause_grammar.guard_sentence``; a sentence is a ``SequentialSibling``
-  body), with the guard's card type and the ``Modified`` property. One card at v0.148.0,
-  Lethal Throwdown: phase types "if the sacrificed creature / artifact was legendary"
-  itself now (Gríma Wormtongue, Splitting the Powerstone), in the same form.
-  ``test_sacrificed_guard_canary`` fails once phase types the condition.
-
 * **A chosen card type whose options stand only on the choice.** "Choose
   artifact or enchantment. Destroy all permanents of the chosen type" (Season
   of Gathering's second mode; Turnabout's "Choose artifact, creature, or
@@ -960,7 +939,6 @@ from mtg_utils._card_ir.clause_grammar import (
     drawn_card_subtype,
     enchanted_trigger_type,
     escape_trigger,
-    guard_sentence,
     lead_object,
     names_a_player,
     names_that_players_not_yours,
@@ -973,7 +951,6 @@ from mtg_utils._card_ir.clause_grammar import (
     pumped_subject,
     rest_destroyed,
     returns_to_an_opponent,
-    sacrificed_guard,
     self_exile_transformed,
     split_pump,
     starting_player_tapped,
@@ -1106,68 +1083,6 @@ def _as_instead(head: dict, before: dict, reissue: dict) -> None:
 def _effect_type(body: dict) -> object:
     """The ``type`` of a body's effect."""
     return (body.get("effect") or {}).get("type")
-
-
-def _sacrifices(node: object) -> bool:
-    """Whether a cost (or an additional cost) holds a ``Sacrifice``."""
-    if isinstance(node, list):
-        return any(_sacrifices(item) for item in node)
-    if not isinstance(node, dict):
-        return False
-    return node.get("type") == "Sacrifice" or any(_sacrifices(v) for v in node.values())
-
-
-def _sacrificed_guards(rec: dict) -> list[tuple[dict, dict]]:
-    """``(body, condition)`` for each sentence an unparsed guard on the object
-    a cost sacrificed gates (:func:`~mtg_utils._card_ir.clause_grammar.
-    sacrificed_guard`): the condition phase types for it on Hellish
-    Sideswipe, ``CostPaidObjectMatchesFilter``."""
-    guards = [
-        (guard, read)
-        for warning in rec.get("parse_warnings") or ()
-        if isinstance(warning, dict)
-        and (gap := warning.get("gap") or {}).get("kind") == "unparsed_condition"
-        and isinstance(guard := gap.get("guard"), str)
-        and (read := sacrificed_guard(guard)) is not None
-    ]
-    if not guards:
-        return []
-    out: list[tuple[dict, dict]] = []
-    extra = _sacrifices(rec.get("additional_cost"))
-    for head in rec.get("abilities") or ():
-        if not isinstance(head, dict) or not (extra or _sacrifices(head.get("cost"))):
-            continue
-        # the body each new sentence after the head's own begins with
-        starts = [
-            b
-            for b in _chain(head.get("sub_ability"))
-            if b.get("sub_link") == "SequentialSibling"
-        ]
-        text = str(head.get("description") or "")
-        for guard, read in guards:
-            index = guard_sentence(text, guard)
-            # None, or 0: the head's own sentence, which phase gave no condition
-            if (
-                index
-                and index <= len(starts)
-                and starts[index - 1].get("condition") is None
-            ):
-                out.append((starts[index - 1], _cost_paid_condition(read)))
-    return out
-
-
-def _cost_paid_condition(card_type: str) -> dict:
-    """Hellish Sideswipe's condition over the sacrificed object, asked to have been
-    modified (CR 700.9)."""
-    return {
-        "type": "CostPaidObjectMatchesFilter",
-        "filter": {
-            "type": "Typed",
-            "type_filters": [card_type],
-            "controller": None,
-            "properties": [{"type": "Modified"}],
-        },
-    }
 
 
 #: The card types a ``Labeled`` choice may name for a chosen-type sweep
@@ -4089,7 +4004,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     moved_reveals = _moved_reveals(rec)
     searchers = _targeted_searchers(rec)
     reissues = _kicked_reissues(rec)
-    sacrificed = _sacrificed_guards(rec)
     restated_bites = _restated_bites(rec)
     mass_insteads = _mass_insteads(rec)
     name_splits = _name_split_discards(rec)
@@ -4148,7 +4062,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         mass_insteads,
         name_splits,
         reissues,
-        sacrificed,
         moved_reveals,
         searchers,
         split_flips,
@@ -4496,10 +4409,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(effect)]
         assert isinstance(target, dict)
         target["target_player"] = {"type": "DeclaredPlayer", "group": group}
-    for body, condition in sacrificed:
-        target = memo[id(body)]
-        assert isinstance(target, dict)
-        target["condition"] = condition
     for bodies_ in reissues:
         head, before, reissue = (memo[id(b)] for b in bodies_)
         assert isinstance(head, dict)

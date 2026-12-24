@@ -8,6 +8,7 @@ from mtg_utils._card_ir.oracle.oracle_effect.body import Arm, Body, on
 from mtg_utils._card_ir.oracle.oracle_nom import (
     DURATION,
     KEYWORDS,
+    X,
     fixed,
     lit,
     map_opt,
@@ -29,7 +30,10 @@ def _digits(s: str) -> tuple[int, str] | None:
     return (int(s[:end]), s[end:]) if 0 < end < 3 else None
 
 
-_SIDE = comb.seq(_SIGN, comb.Parser(_digits)).map(lambda read: read[0] * read[1])
+_SIDE = comb.alt(
+    comb.seq(_SIGN, comb.Parser(_digits)).map(lambda read: read[0] * read[1]),
+    comb.value(X, comb.tag("+X")),
+)
 #: "+2/+1", "-1/-1": a change of size (phase ``parse_pt_modifier``).
 SIZE_CHANGE = comb.seq(_SIDE, comb.tag("/"), _SIDE).map(lambda r: (r[0], r[2]))
 
@@ -37,14 +41,32 @@ _GETS = comb.alt(lit("gets"), lit("get"))
 _GAINS = comb.alt(lit("gains"), lit("gain"))
 
 
-def _changed(size: tuple[int, int] | None, keywords: list[str]) -> list[dict]:
+def _by(kind: str, side: int | dict) -> list[dict]:
+    """A side of a change of size; one of an amount is never below 0 (CR 107.1b), and
+    phase leaves out the one that stays as it is beside it."""
+    if isinstance(side, dict):
+        return [{"type": f"AddDynamic{kind}", "value": _counted(side)}]
+    return [{"type": f"Add{kind}", "value": side}]
+
+
+def _counted(amount: dict) -> dict:
+    return {"type": "ClampMin", "inner": amount, "minimum": 0}
+
+
+def _changed(size: tuple | None, keywords: list[str]) -> list[dict]:
     power, toughness = size or (0, 0)
-    sized = [
-        {"type": "AddPower", "value": power},
-        {"type": "AddToughness", "value": toughness},
-    ]
+    sized = [*_by("Power", power), *_by("Toughness", toughness)]
+    if isinstance(power, dict) or isinstance(toughness, dict):
+        sized = [change for change in sized if change["value"] != 0]
     held = [{"type": "AddKeyword", "keyword": k} for k in keywords]
     return [*(sized if size else []), *held]
+
+
+def _side(side: int | dict) -> dict:
+    """A side as a pump of one size alone holds it."""
+    if isinstance(side, dict):
+        return {"type": "Quantity", "value": _counted(side)}
+    return fixed(side)
 
 
 def _boost(read: list) -> Body | None:
@@ -53,7 +75,7 @@ def _boost(read: list) -> Body | None:
         return None  # "two target creatures each get": the word "each" is not read
     if not keywords:
         kind = "Pump" if thing.said != "group" and not thing.bearer else "PumpAll"
-        power, toughness = (fixed(n) for n in size)
+        power, toughness = (_side(n) for n in size)
         held = {"power": power, "toughness": toughness, "target": thing.node}
         return on(thing, {"type": kind, **held}, duration=duration)
     aimed = thing.said == "target" or thing.node == PARENT
@@ -78,8 +100,12 @@ def _boost(read: list) -> Body | None:
 
 
 def gets_or_gains(ctx: ParseContext) -> comb.Parser[Body]:
-    """ "<object> gets +N/+N [and gains <keywords>] until end of turn"."""
-    both = say(_GETS, SIZE_CHANGE, "and", _GAINS, KEYWORDS).map(lambda r: (r[1], r[3]))
+    """ "<object> gets +N/+N [and gains <keywords>] until end of turn", and the two
+    verbs of the one subject the other way round."""
+    both = comb.alt(
+        say(_GETS, SIZE_CHANGE, "and", _GAINS, KEYWORDS).map(lambda r: (r[1], r[3])),
+        say(_GAINS, KEYWORDS, "and", _GETS, SIZE_CHANGE).map(lambda r: (r[3], r[1])),
+    )
     size = say(_GETS, SIZE_CHANGE).map(lambda r: (r[1], []))
     keywords = say(_GAINS, KEYWORDS).map(lambda r: (None, r[1]))
     what = comb.alt(both, size, keywords)

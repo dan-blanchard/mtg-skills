@@ -17,13 +17,18 @@ class Place:
     """The head of one chain of bodies, the printed ``words`` it is read from and the
     trigger it belongs to. ``behind``: other words of the same ability stand in front
     of it ("Otherwise, ...", a delayed trigger's event). ``group``: the number a player
-    chosen here gets (``next_group``)."""
+    chosen here gets (``next_group``). ``cost``: what was paid for it, an ability's cost
+    or a spell's additional one. ``own``: whether ``words`` are this place's own. Phase
+    writes cycling, unearth and other keywords' abilities without any, and what stands
+    here then is the card's whole text, or that of the ability around it."""
 
     head: dict = field(repr=False)
     words: str
     trig: dict | None = None
     behind: bool = False
     group: int = FIRST_GROUP
+    cost: dict | None = None
+    own: bool = False
 
 
 def links(head: object) -> Iterator[dict]:
@@ -63,40 +68,50 @@ def _is_body(node: dict) -> bool:
     return isinstance(node.get("effect"), dict) and "sub_ability" in node
 
 
-def _under(node: object, words: str) -> Iterator[Place]:
+def _under(node: object, words: str, cost: dict | None = None) -> Iterator[Place]:
     if isinstance(node, list):
         for held in node:
             yield from _under(held, words)
     if not isinstance(node, dict):
         return
     said = node.get("description")
-    words = said if isinstance(said, str) and said else words
+    own = isinstance(said, str) and bool(said)
+    words = str(said) if own else words
     if isinstance(node.get("execute"), dict):
-        yield from _chain(node["execute"], words, node, behind=False)
+        yield from _chain(node["execute"], words, node, behind=False, own=own)
         rest = {k: v for k, v in node.items() if k != "execute"}
         yield from _under([*rest.values()], words)
     elif _is_body(node):
         delayed = node.get("kind") != "Activated" and said is None
-        yield from _chain(node, words, None, behind=delayed)
+        paid = node.get("cost") or cost
+        yield from _chain(node, words, None, behind=delayed, cost=paid, own=own)
     else:
         for held in node.values():
             yield from _under(held, words)
 
 
 def _chain(
-    head: dict, words: str, trig: dict | None, *, behind: bool
+    head: dict,
+    words: str,
+    trig: dict | None,
+    *,
+    behind: bool,
+    cost: dict | None = None,
+    own: bool = False,
 ) -> Iterator[Place]:
-    yield Place(head, words, trig, behind)
+    yield Place(head, words, trig, behind, cost=cost, own=own)
     for body in links(head):
         yield from _under(body.get("effect", {}), words)
         other = body.get("else_ability")
         if isinstance(other, dict):
-            yield from _chain(other, words, None, behind=True)
+            yield from _chain(other, words, None, behind=True, cost=cost)
         said = (body.get("modal") or {}).get("mode_descriptions") or ()
         modes = body.get("mode_abilities") or ()
         for mode, printed in zip(modes, said, strict=False):
             if isinstance(mode, dict):
-                yield from _chain(mode, str(printed), None, behind=False)
+                yield from _chain(
+                    mode, str(printed), None, behind=False, cost=cost, own=True
+                )
 
 
 def places(rec: dict) -> Iterator[Place]:
@@ -104,4 +119,7 @@ def places(rec: dict) -> Iterator[Place]:
     words = str(rec.get("oracle_text") or "")
     for name in FIELDS:
         for node in rec.get(name) or ():
-            yield from _under(node, words)
+            spell = name == "abilities" and node.get("kind") == "Spell"
+            yield from _under(
+                node, words, rec.get("additional_cost") if spell else None
+            )

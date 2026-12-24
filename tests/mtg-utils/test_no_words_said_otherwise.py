@@ -823,7 +823,9 @@ def _behind_each_other(pieces: list[set[_Way]]) -> set[_Way]:
 
 
 def _ways(node: ast.AST, names: dict[str, ast.expr], seen: tuple = ()) -> set[_Way]:
-    """Every way to say ``node``, a name that holds words alone followed."""
+    """Every way to say ``node``, a name that holds words alone followed. Of a line of
+    ``assembly.WRITES_OVER`` its ``words``: the rest are the names of phase's forms
+    (``test_oracle_write_over.py`` holds each to one word)."""
     match node:
         case ast.Constant(value=str(words)):
             return {tuple(words.split())}
@@ -842,6 +844,8 @@ def _ways(node: ast.AST, names: dict[str, ast.expr], seen: tuple = ()) -> set[_W
         ):
             made = _ways(names[f"{name}()"], names, (*seen, f"{name}()"))
             return _behind_each_other([made, *(_ways(n, names, seen) for n in args)])
+        case ast.Call(func=ast.Name(id="WriteOver"), args=[words, *_names]):
+            return _ways(words, names, seen)
         case ast.Call(args=[ast.Dict(keys=[ast.expr() as key])]) if _one_key(node):
             return _ways(key, names, seen)
         case ast.Call(func=func, args=args):
@@ -954,6 +958,7 @@ def test_a_rule_says_no_sentence_piece_by_piece(path, card_texts, core_names):
     )
 
 
+# invariant: a long pattern of the game's may stand
 @pytest.mark.parametrize(
     "source",
     [
@@ -1104,6 +1109,18 @@ def test_words_hidden_in_another_files_top_name_are_told(card_texts):
 )
 def test_a_sentence_hidden_another_way_is_told(source, card_texts, core_names):
     assert _long_says(source, card_texts, core_names)
+
+
+# invariant: how the test above counts
+def test_the_forms_a_rule_writes_over_are_no_words(card_texts):
+    line = (
+        '(WriteOver(("sacrificed",), BODY, "condition", "CostPaidObjectMatchesFilter",'
+        ' ("ZoneChangedThisWay", "AdditionalCostPaid", "QuantityCheck")),)'
+    )
+    assert not _long_says(line, card_texts, {})
+    words = '"destroy", "target", "artifact", "or", "enchantment", "zeppelin"'
+    said = line.replace('"sacrificed",', words)
+    assert _long_says(said, card_texts, {})
 
 
 # invariant: how the test above counts

@@ -58,7 +58,8 @@ class ParseContext:
     ``guard``: the object the condition in front spoke of. ``zone``: where the event put
     its object ("When ~ dies"). ``actor``: who did the instruction before, where a third
     person did ("each opponent loses 1 life and discards a card"). ``chose``: a player
-    was chosen before. ``group``: phase's number for the next player chosen."""
+    was chosen before. ``group``: phase's number for the next player chosen.
+    ``sacrificed``: the cost sacrificed something, and no instruction since did."""
 
     last: Named | None = None
     event: Named | None = None
@@ -68,6 +69,7 @@ class ParseContext:
     actor: object = None
     chose: bool = False
     group: int = FIRST_GROUP
+    sacrificed: bool = False
 
     def it(self) -> Named | None:
         """What "it" stands for: the object of the instruction before, else the event's;

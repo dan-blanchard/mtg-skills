@@ -2116,7 +2116,8 @@ def test_an_enchanted_target_is_a_narrowing_on_a_card_that_is_no_aura():
         link for link in card_leave_links(test_card("Ramses Overdark")) if link.creature
     ]
     assert link.reach == "one"
-    assert "Attached:EnchantedBy" in link.narrowed
+    # any creature with an Aura on it, by our own parser: not this card's bearer
+    assert link.narrowed == ("HasAttachment",)
 
 
 def test_the_creatures_fighting_the_card_are_another_players():

@@ -2563,10 +2563,7 @@ labels: the link gaps the census found", 2026-12-13; census
   `Unimplemented` with no parse warning, so the row never sees it: it reads two cards (1.49
   on limited) where weighing the two outcomes gives about 2.0; and three "instead of N"
   sentences phase leaves `Unimplemented` read too low (Nissa's Pilgrimage, See the
-  Unwritten, Talent of the Telepath). *The sacrificed-guard row's placement*
-  (`guard_sentence`) assumes sentence n of the text is the n-th new-sentence body, true of
-  its three cards; a future card could get its condition on the wrong body (finding 3).
-  *Held behind a shared read* (the row is
+  Unwritten, Talent of the Telepath). *Held behind a shared read* (the row is
   written and checked, not committed): a flip's same-sentence run moved into its one outcome
   (`held-flip-outcome-run.patch`: Sorcerer's Strongbox, Goblin Archaeologist, Invert Polarity,
   Game of Chaos, Frenetic Sliver, Mijae Djinn, Ydwen Efreet; ruling "If you lose the flip,
@@ -8760,3 +8757,17 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - No button of the deck-forge page sends `novel_synergies`; a comment in `mana_audit.py` names a glossary file by its old name.
 - `docs/dev/rules.md` 133 to 138 and 170, `docs/dev/review-brief-template.md` 4 and `docs/dev/work-order-template.md` 11 still give the first line of a brief and the number of agents as they were before the guards (`docs/dev/guards.md` says how it is now).
 - The job scores (`_analysis/job_quality`) and the theme presets are in no report of a pin bump and in no verdict of the merge gate: a pin that reads a card worse there is seen by nobody (the bump to v0.148.0 moved 135 job scores and 124 presets).
+
+### Left by `parser-0` (2026-12-24)
+
+- "Target equipped creature", "equipped creatures you control" on a card that is attached to nothing (Item Shopkeep, Dáin
+  Ironfoot, Resistance Reunited) are read rightly by our parser and not written. What lacks is in `links/boosts.py` and
+  `links/boost_impact.py`: a pick narrowed by `HasAttachment` ("target equipped creature") has no number there.
+  (`crosswalk.reads.names_attached_object` is right as it is, "one creature, never a population", and is not to be widened.)
+  With that mended, "equipped" and `EquippedBy` join the line of "enchanted" in `assembly.WRITES_OVER`
+  (`test_oracle_write_over.EQUIPPED`). Resistance Reunited differs in two parts, the property and the player: a line writes
+  one, so it stays listed, and the ledger row `team_indestructible_misbound` stays.
+- Nyx Herald's boost reads 0.98 points on limited where 1.57 is right: `links/having.py` asks for an enchantment creature of
+  yours and does not see that the card is one itself, so a target is always there.
+- Concord with the Kami's third mode ("... if you control an equipped creature") is typed by phase without its condition: our
+  parser reads it, and no line of `WRITES_OVER` adds a condition of that form yet.

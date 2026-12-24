@@ -962,6 +962,7 @@ Bonecrusher Giant	r
 Bonehoard	r
 Boneshard Slasher	r
 Bonethorn Valesk	s
+Boneyard Desecrator	sd
 Boneyard Lurker	s
 Boneyard Mycodrax	u
 Boneyard Parley	u
@@ -1088,6 +1089,7 @@ Broken Wings	r
 Brokers Hideout	sr
 Brokers Initiate	r
 Brokers Veteran	s
+Bronzebeak Foragers	rrr
 Bronzehide Lion	ssrs
 Brood Birthing	urr
 Broodheart Engine	ss
@@ -1193,6 +1195,7 @@ Call to the Netherworld	srr
 Callidus Assassin	rr
 Callous Sell-Sword	r
 Calming Licid	u
+Camaraderie	rs
 Campfire	srr
 Campsite Cuisine	srr
 Campus Renovation	srr
@@ -1365,7 +1368,7 @@ Chandra, Flameshaper	rrrrrsr
 Chandra, Hope's Beacon	rrrru
 Chandra, Pyromaster	rrrr
 Chandra, Roaring Flame	rssr
-Chandra, Spark Hunter	rsdsrrsrr
+Chandra, Spark Hunter	ssdsrrsrr
 Chandra, Torch of Defiance	rrrrsrs
 Chandra, the Firebrand	sur
 Change of Fortune	r
@@ -1394,7 +1397,7 @@ Charmed Clothier	r
 Charmed Sleep	s
 Charming Prince	ssrr
 Charred Foyer	rr
-Charred Graverobber	rr
+Charred Graverobber	dr
 Charring Bite	s
 Chasm Skulker	sr
 Chatter of the Squirrel	s
@@ -1411,7 +1414,7 @@ Chilling Trap	ss
 Chimeric Idol	sr
 Chimeric Staff	r
 Chimil, the Inner Sun	r
-Chishiro, the Shattered Blade	sr
+Chishiro, the Shattered Blade	ss
 Chittering Harvester	s
 Chittering Witch	sr
 Chitterspitter	srs
@@ -1560,7 +1563,7 @@ Compulsory Rest	s
 Compy Swarm	r
 Concerted Care	s
 Concerted Effort	u
-Concord with the Kami	rr
+Concord with the Kami	dd
 Condemn	rr
 Condescend	rs
 Conduit Goblin	rrs
@@ -1599,6 +1602,7 @@ Contamination	r
 Contempt	r
 Contested War Zone	rrr
 Contingency Plan	s
+Contract Hero	su
 Contractual Safeguard	rrr
 Controvert	rr
 Convalescence	r
@@ -1788,6 +1792,7 @@ Cut Short	r
 Cut Your Losses	rr
 Cut a Deal	r
 Cut of the Profits	rr
+Cut the Earthly Bond	d
 Cut the Tethers	r
 Cyber Conversion	u
 Cybership	u
@@ -1957,6 +1962,7 @@ Demon of Loathing	r
 Demon of Wailing Agonies	r
 Demon-Possessed Witch	s
 Demonic Collusion	r
+Demonic Junker	rr
 Demonic Lore	sr
 Demonic Pact	sssr
 Demonic Stench	r
@@ -2278,7 +2284,7 @@ Dwynen's Elite	s
 Dyadrine, Synthesis Amalgam	rsr
 Dynamic Soar	s
 Dystopia	rr
-Dáin Ironfoot	rrr
+Dáin Ironfoot	rrd
 Dáin's Company	u
 ED-E, Lonesome Eyebot	rr
 Eagle's Rescue	r
@@ -2339,6 +2345,7 @@ Elder Deep-Fiend	s
 Elder Druid	rrr
 Elder Gargaroth	sss
 Elder Spawn	r
+Elder of Laurels	r
 Elderscale Wurm	r
 Eldrazi Displacer	s
 Eldrazi Mimic	r
@@ -2458,6 +2465,7 @@ Enduring Vitality	rrr
 Engine Rat	s
 Engineered Plague	r
 Engulfing Slagwurm	rr
+Enigma Thief	r
 Enkira, Hostile Scavenger	rs
 Enlightened Tutor	r
 Ennis, Debate Moderator	sr
@@ -2516,7 +2524,7 @@ Essence Scatter	r
 Essence Symbiote	r
 Essence of Orthodoxy	r
 Estrid's Invocation	sd
-Estrid, the Masked	rusr
+Estrid, the Masked	dusr
 Estwald Shieldbasher	rd
 Etali, Primal Conqueror	srr
 Etali, Primal Sickness	r
@@ -2562,7 +2570,7 @@ Exemplar of Light	ss
 Exhaustion	r
 Exhume	r
 Exotic Orchard	r
-Expanding Ooze	rr
+Expanding Ooze	rs
 Expansion	u
 Expansion Algorithm	r
 Expedited Inheritance	rr
@@ -2694,6 +2702,7 @@ Fear of Impostors	rr
 Fear of Missing Out	srr
 Fearless Swashbuckler	r
 Feast of Blood	ss
+Feast of Dreams	d
 Feast of Worms	sr
 Feast on the Fallen	r
 Feasting Hobbit	r
@@ -3444,6 +3453,7 @@ Hardened Tactician	s
 Hardlight Containment	s
 Hardy Outlander	r
 Hare Apparent	r
+Hare Raising	r
 Harm's Way	r
 Harmless Offering	r
 Harmonic Convergence	r
@@ -3592,7 +3602,7 @@ High Perfect Morcant	rr
 High Sentinels of Arashin	s
 High Tide	r
 High-Society Hunter	rss
-Highway Robbery	rssdu
+Highway Robbery	sssdu
 Higure, the Still Wind	rur
 Hinder	rr
 Hinterland Harbor	rr
@@ -3887,7 +3897,7 @@ Isperia, Supreme Judge	r
 Isu the Abominable	u
 It That Betrays	rr
 It of the Horrid Swarm	s
-Item Shopkeep	r
+Item Shopkeep	d
 Itlimoc, Cradle of the Sun	rr
 Itzquinth, Firstborn of Gishath	rr
 Ivora, Insatiable Heir	sss
@@ -4268,6 +4278,7 @@ Lava Axe	r
 Lava Coil	uu
 Lava Dart	s
 Lava Spike	r
+Lava Storm	sss
 Lavaborn Muse	r
 Lavalanche	r
 Lavaleaper	r
@@ -4308,7 +4319,7 @@ Lesser Masticore	sr
 Lethal Exploit	sr
 Lethal Scheme	sr
 Lethal Sting	s
-Lethal Throwdown	sr
+Lethal Throwdown	sd
 Level Up	srr
 Leviathan	dsr
 Leyline Tyrant	rr
@@ -5122,6 +5133,7 @@ Nutrient Block	ss
 Nykthos Paragon	u
 Nykthos, Shrine to Nyx	ru
 Nylea's Presence	s
+Nyx Herald	d
 Nyx Weaver	ss
 Nyx-Fleece Ram	s
 Nyxathid	r
@@ -5561,6 +5573,7 @@ Prepare	ss
 Preposterous Proportions	s
 Presence of Gond	s
 Press into Service	rrsr
+Preston Garvey, Minuteman	urd
 Preston, the Vanisher	sr
 Pretending Poxbearers	s
 Prey Upon	r
@@ -5756,7 +5769,7 @@ Rampaging Spiketail	us
 Rampaging War Mammoth	ur
 Rampant Frogantua	u
 Rampant Growth	r
-Ramses Overdark	r
+Ramses Overdark	d
 Ramunap Ruins	rrs
 Ranar the Ever-Watchful	s
 Rancid Earth	d
@@ -5914,7 +5927,7 @@ Rescue from the Underworld	rrs
 Reservoir Kraken	rr
 Reshape the Earth	r
 Resilient Roadrunner	r
-Resistance Reunited	sr
+Resistance Reunited	sd
 Resolute Reinforcements	s
 Resolute Strike	sr
 Resonating Lute	su
@@ -6262,6 +6275,7 @@ Scrap Compactor	rs
 Scrapheap	s
 Scrappy Bruiser	sr
 Scrapshooter	rr
+Scrapwork Cohort	uus
 Scrawling Crawler	sr
 Screaming Nemesis	rr
 Screams from Within	r
@@ -7016,6 +7030,7 @@ Sylvan Awakening	rr
 Sylvan Basilisk	r
 Sylvan Caryatid	r
 Sylvan Library	u
+Sylvan Primordial	rr
 Sylvan Safekeeper	s
 Sylvan Scrying	r
 Sylvan Smite	rr
@@ -7227,6 +7242,7 @@ Thalia's Lieutenant	ss
 Thalia, Heretic Cathar	r
 Thalisse, Reverent Medium	r
 Thallid	ss
+Thallid Omnivore	sd
 Thanos, the Mad Titan	rrr
 Thassa's Oracle	u
 Thatcher Revolt	sr
@@ -7899,6 +7915,7 @@ Vengevine	r
 Venom Connoisseur	sr
 Venomous Breath	rr
 Venomous Brutalizer	rr
+Venomous Vines	d
 Venomous Words	s
 Venser's Diffusion	r
 Venser, Corpse Puppet	rs
@@ -7967,7 +7984,7 @@ Viscera Seer	s
 Vishgraz, the Doomhive	r
 Vision Quest	rrr
 Vision Skeins	s
-Vision of Love	rsds
+Vision of Love	ssds
 Vision, Synthezoid Avenger	rsr
 Visions of Phyrexia	rr
 Vitalize	s
@@ -7976,6 +7993,7 @@ Vivien Reid	urr
 Vivien's Grizzly	rrr
 Vivien's Invocation	u
 Vivien's Stampede	r
+Vizier of Tumbling Sands	sus
 Vladimir and Godfrey	rr
 Vnwxt, Verbose Host	r
 Voda Sea Scavenger	u
@@ -8051,7 +8069,7 @@ Wand of the Worldsoul	rrr
 Wandering Archaic	u
 Wanted Scoundrels	r
 War Balloon	s
-War Machine, Avenging Arsenal	r
+War Machine, Avenging Arsenal	s
 War Oracle	r
 War's Toll	r
 War-Trained Slasher	r

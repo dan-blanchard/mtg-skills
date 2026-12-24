@@ -13,6 +13,18 @@ from mtg_utils._card_ir.oracle.context import Named, ParseContext
 from mtg_utils._card_ir.oracle.oracle_target import Thing
 
 CONTROLLER = {"type": "Controller"}
+#: A body with every field at rest, as phase writes one.
+AT_REST = {
+    "kind": "Spell",
+    "cost": None,
+    "duration": None,
+    "description": None,
+    "target_prompt": None,
+    "condition": None,
+    "optional_targeting": False,
+    "optional": False,
+    "forward_result": False,
+}
 
 
 @dataclass(frozen=True)

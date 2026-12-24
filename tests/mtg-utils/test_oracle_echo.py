@@ -6,7 +6,10 @@ import json
 
 import pytest
 
+from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle import assembly
+from mtg_utils._card_ir.oracle.context import ParseContext
+from mtg_utils._card_ir.oracle.oracle_effect import sequence
 from mtg_utils._card_ir.oracle.walk import links, places
 from mtg_utils.testkit import test_phase_records
 
@@ -30,6 +33,30 @@ def _said(node):
             if k not in _ASIDE and v not in (None, False, [], {})
         }
     return [_said(v) for v in node] if isinstance(node, list) else node
+
+
+def _both_first(name: str, starts: str) -> tuple[dict, dict]:
+    """The first sentence alone, laid beside the bodies phase has for it."""
+    for rec in test_phase_records(name):
+        for place in places(rec):
+            if starts in place.words and not place.behind:
+                span, front, bodies = assembly._sentences(place)[0]
+                ctx = assembly._context(place, list(links(place.head)), front)
+                reads = assembly._reads(place, ctx, span)
+                assert reads, place.words
+                made = assembly.chained(reads)
+                assert made is not None
+                return _said(made), _said(_cut(bodies))
+    raise AssertionError(f"{name} prints no {starts!r}")
+
+
+def _cut(bodies: list[dict]) -> dict:
+    """``bodies`` as a chain of their own."""
+    *front, last = bodies
+    chain = {**last, "sub_ability": None}
+    for body in reversed(front):
+        chain = {**body, "sub_ability": chain}
+    return chain
 
 
 def _both(name: str, starts: str) -> tuple[dict, dict]:
@@ -84,8 +111,176 @@ def _both(name: str, starts: str) -> tuple[dict, dict]:
         ("Bump in the Night", "Target opponent loses"),
         ("Aang's Iceberg", "When ~ enters"),
         ("Banisher Priest", "When ~ enters"),
+        # "For each opponent, <one target of that player>"
+        ("Bronzebeak Foragers", "When ~ enters"),
+        ("Dismantling Wave", "For each opponent"),
+        ("Enigma Thief", "When ~ enters"),
+        ("Nils, Discipline Enforcer", "At the beginning of your end step"),
+        # one instruction or another
+        ("Highway Robbery", "You may discard"),
+        ("Vision of Love", "You may sacrifice"),
+        ("Lava Storm", "~ deals 2 damage"),
     ],
 )
 def test_a_plain_sentence_is_written_as_phase_writes_it(name, starts):
     ours, phases = _both(name, starts)
     assert json.dumps(ours, sort_keys=True) == json.dumps(phases, sort_keys=True)
+
+
+@pytest.mark.parametrize(
+    ("name", "starts"),
+    [
+        ("Sylvan Primordial", "When ~ enters"),
+        ("Juvenile Mist Dragon", "When ~ enters"),
+        ("Demonic Junker", "When ~ enters"),
+    ],
+)
+def test_one_target_for_each_player_before_another_sentence(name, starts):
+    ours, phases = _both_first(name, starts)
+    assert "PlayerCount" in json.dumps(ours["multi_target"])
+    assert json.dumps(ours, sort_keys=True) == json.dumps(phases, sort_keys=True)
+
+
+def _read(words: str) -> sequence.Sentence | None:
+    return sequence.sentence(ParseContext(), words)
+
+
+EACH = "For each opponent, "
+
+
+@pytest.mark.parametrize(
+    ("words", "read"),
+    [
+        ("destroy target creature that player controls.", True),
+        ("destroy up to one target creature that player controls.", True),
+        # no target of that player's: how often it is done is another form of phase's
+        ("draw a card.", False),
+        ("destroy target creature.", False),
+        ("destroy target creature you control.", False),
+        ("destroy up to two target creatures that player controls.", False),
+        ("you may destroy target creature that player controls.", False),
+        ("destroy each creature that player controls.", False),
+        # which of the two is done for each is not told
+        ("destroy target creature that player controls and draw a card.", False),
+        ("destroy target creature that player controls, then draw a card.", False),
+    ],
+)
+def test_what_is_done_for_each_opponent(words, read):
+    assert (_read(EACH + words) is not None) == read
+    # every one but the "that player" of nobody is read without the head
+    assert (_read(words) is None) == ("that player" in words)
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "For each of those creatures, destroy target creature that player controls.",
+        "For each card in your hand, draw a card.",
+    ],
+)
+def test_for_each_of_anything_else_is_not_read(words):
+    assert _read(words) is None
+    of_players = "For each player, " + words.partition(", ")[2]
+    assert (_read(of_players) is None) == ("that player" not in words)
+
+
+@pytest.mark.parametrize(
+    ("words", "read"),
+    [
+        ("Draw a card or you gain 3 life.", True),
+        ("You may sacrifice a land or discard a card.", True),
+        # a target is chosen as the spell is cast, not as it is done
+        ("Draw a card or destroy target creature.", False),
+        ("Destroy target creature or draw a card.", False),
+        ("Target player draws a card or you gain 3 life.", False),
+        ("Each opponent discards a card or you gain 3 life.", False),
+        ("Draw a card or you may gain 3 life.", False),
+        ("Draw a card or you gain 3 life or you lose 3 life.", False),
+        ("Draw a card or two.", False),
+    ],
+)
+def test_one_instruction_or_another(words, read):
+    said = _read(words)
+    assert (said is not None) == read
+    if said is not None:
+        (only,) = said.clauses
+        assert only.body.effect["type"] == "ChooseOneOf"
+        assert only.body.optional == words.startswith("You may")
+
+
+@pytest.mark.parametrize(
+    ("words", "read"),
+    [
+        ("Draw a card and you gain 2 life or discard a card.", False),
+        ("Draw a card, and you gain 2 life or discard a card.", False),
+        ("Draw a card, you gain 2 life or discard a card.", False),
+        ("Draw a card or you gain 2 life and discard a card.", False),
+        ("Draw a card or you gain 2 life if you control an artifact.", False),
+        ("Draw a card, then you gain 2 life or discard a card.", True),
+        ("Draw a card or you gain 2 life, then discard a card.", True),
+        ("If you control an artifact, draw a card or you gain 2 life.", True),
+    ],
+)
+def test_what_a_choice_is_between_is_told_or_nothing_is_read(words, read):
+    """Without the "or" each is read: it is the choice that is not told."""
+    assert _read(words.replace(" or ", ", then ", 1)) is not None
+    said = _read(words)
+    assert (said is not None) == read
+    if said is not None:
+        kinds = [clause.body.effect["type"] for clause in said.clauses]
+        assert kinds.count("ChooseOneOf") == 1
+
+
+@pytest.mark.parametrize(
+    "name", ["Contract Hero", "K'un-Lun Warrior", "Reckless Detective"]
+)
+def test_a_choice_of_two_costs_behind_an_event_is_not_read(name):
+    """Phase types "you may sacrifice an artifact or discard a card" of a trigger as a
+    cost to pay, and of a spell as a choice."""
+    either = " or discard a card"
+    every = [p for r in test_phase_records(name) for p in places(r) if p.trig]
+    place = next(p for p in every if either in p.words)
+    ctx = assembly._context(place, list(links(place.head)), 0)
+    assert assembly._reads(place, ctx, (0, len(place.words))) is None
+    assert _read("You may sacrifice an artifact or discard a card.") is not None
+
+
+# ── Where X is an amount ─────────────────────────────────────────────────────
+
+
+def _your_creatures(_ctx):
+    """An amount of the test's own: the parser reads none yet."""
+    yours = {"type": "Typed", "type_filters": ["Creature"], "controller": "You"}
+    count = {"type": "ObjectCount", "filter": {**yours, "properties": []}}
+    words = comb.tag("the number of creatures you control")
+    return comb.value({"type": "Ref", "qty": count}, words)
+
+
+@pytest.mark.parametrize(
+    ("name", "starts"),
+    [
+        ("Craterhoof Behemoth", "When ~ enters"),
+        ("Pollen-Shield Hare // Hare Raising", "Target creature you control"),
+        ("Elder of Laurels", "{3}{G}: Target creature"),
+        ("Camaraderie", "You gain X life"),
+        ("Life of the Party", "Whenever ~ attacks"),
+    ],
+)
+def test_the_amount_behind_a_sentence_goes_where_its_x_stands(
+    name, starts, monkeypatch
+):
+    with pytest.raises(AssertionError):  # nobody reads the amount yet
+        _both_first(name, starts)
+    monkeypatch.setattr(sequence, "AMOUNTS", (_your_creatures,))
+    ours, phases = _both_first(name, starts)
+    assert json.dumps(ours, sort_keys=True) == json.dumps(phases, sort_keys=True)
+
+
+def test_an_x_and_its_amount_go_together(monkeypatch):
+    monkeypatch.setattr(sequence, "AMOUNTS", (_your_creatures,))
+    where = ", where X is the number of creatures you control."
+    assert _read("Draw X cards" + where) is not None
+    assert _read("Draw X cards.") is None
+    assert _read("Draw two cards" + where) is None
+    assert _read("Draw X cards, where X is the number of creatures.") is None
+    assert _read("Draw X cards" + where[:-1] + ", then you gain X life.") is None

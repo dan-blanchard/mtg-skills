@@ -1,12 +1,17 @@
 """One printed sentence, read whole (phase: ``oracle_effect/sequence.rs`` and
 ``clause_shell.rs``).
 
-``[Then] [if <condition>,] <instruction>[, then | and <instruction>]... [if
-<condition>].`` Each instruction is read with what the one before it acted on, and
-keeps where it stands, so that it can be laid beside phase's own bodies."""
+``[Then] [if <condition>,] [for each opponent,] <instruction>[, then | and
+<instruction>]... [if <condition>][, where X is <amount>].`` Each instruction is read
+with what the one before it acted on, and keeps where it stands, so that it can be laid
+beside phase's own bodies. "<instruction> or <instruction>" is one, a choice, and stands
+alone or beside a "then": "draw a card and gain 2 life or discard a card" does not tell
+what the choice is between, nor "draw a card or gain 2 life if ..." what is under the
+condition."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from mtg_utils._card_ir import _combinators as comb
@@ -19,6 +24,12 @@ from mtg_utils._card_ir.oracle.oracle_condition import (
 )
 from mtg_utils._card_ir.oracle.oracle_effect import instruction
 from mtg_utils._card_ir.oracle.oracle_effect.body import Body
+from mtg_utils._card_ir.oracle.oracle_effect.imperative import (
+    OF_EACH,
+    either_of,
+    for_each,
+)
+from mtg_utils._card_ir.oracle.oracle_nom import X, one_of
 
 
 @dataclass(frozen=True)
@@ -46,6 +57,70 @@ class Sentence:
 _JOINT = comb.alt(*(comb.tag(j) for j in (", then ", ", and ", " and ", ", ")))
 _OPENING = comb.opt(comb.tag("then "))
 
+#: Of which players the one target each is chosen, by phase's ``PlayerCount``.
+_PER_PLAYER = comb.seq(
+    one_of({"for each opponent": "Opponent", "for each player": "All"}), comb.tag(", ")
+).map(lambda read: read[0])
+
+
+# ── Where X is an amount ─────────────────────────────────────────────────────
+
+#: The amounts "where X is <amount>" may say, each an arm of ``oracle_quantity``'s: none
+#: is read yet, and such a sentence stays unread.
+AMOUNTS: tuple[Callable[[ParseContext], comb.Parser[dict]], ...] = ()
+_WHERE_X = comb.tag(", where X is ")
+
+
+def _with_x(node: object, amount: dict) -> object:
+    """``node`` with ``amount`` in the place of each X."""
+    if node == X:
+        return amount
+    if isinstance(node, list):
+        return [_with_x(held, amount) for held in node]
+    if isinstance(node, dict):
+        return {name: _with_x(held, amount) for name, held in node.items()}
+    return node
+
+
+def _where_x_is(
+    ctx: ParseContext, clauses: list[Clause], rest: str
+) -> tuple[list[Clause], str] | None:
+    """The clauses with their X said, and what is left. Nothing where one of the two
+    stands without the other: an X that nobody tells is not an amount of ours."""
+    unsaid = [c for c in clauses if _with_x(c.body.effect, {}) != c.body.effect]
+    amounts = comb.alt(*(arm(ctx) for arm in AMOUNTS))
+    read = comb.seq(_WHERE_X, amounts).run(rest)
+    if read is None or not unsaid:
+        return None if unsaid else (clauses, rest)
+    (_where, amount), left = read
+    said = []
+    for clause in clauses:
+        effect = _with_x(clause.body.effect, amount)
+        body = replace(clause.body, effect=effect)
+        said.append(replace(clause, body=body))
+    said[-1] = replace(said[-1], end=clauses[-1].end + len(rest) - len(left))
+    return said, left
+
+
+def _instruction(ctx: ParseContext, words: str) -> tuple[Body, str] | None:
+    """One instruction, or a choice of two."""
+    read = instruction(ctx).run(words)
+    either = None if read is None else comb.tag(" or ").run(read[1])
+    if read is None or either is None:
+        return read
+    second = instruction(ctx).run(either[1])
+    chosen = None if second is None else either_of(ctx, read[0], second[0])
+    return None if chosen is None or second is None else (chosen, second[1])
+
+
+def _is_a_choice(body: Body) -> bool:
+    return body.effect["type"] == "ChooseOneOf"
+
+
+def _tells_apart(joint: tuple[str, str] | None) -> bool:
+    """Whether a choice ends, or begins, at ``joint``."""
+    return joint is None or joint[0] == ", then "
+
 
 def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
     """``words`` from ``at`` to its full stop, every word of them, or nothing."""
@@ -58,11 +133,20 @@ def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
     if guarded is not None:
         (_if, guard, _comma), rest = guarded
         ctx = ctx.guarded(spoken_of(guard))
+    each = _PER_PLAYER.run(rest)
+    if each is not None:
+        ctx, rest = replace(ctx, player=OF_EACH), each[1]
     clauses: list[Clause] = []
+    joined = None
     while True:
-        read = instruction(ctx).run(rest)
+        read = _instruction(ctx, rest)
         if read is None:
             return None
+        if each is not None:
+            one = for_each(read[0], each[0])
+            if one is None:
+                return None
+            ctx, read = replace(ctx, player=None), (one, read[1])
         clauses.append(Clause(size - len(rest), size - len(read[1]), read[0]))
         ctx, rest = (
             ctx.after(
@@ -72,18 +156,21 @@ def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
             ),
             read[1],
         )
-        joint = _JOINT.run(rest)
+        joint = None if _WHERE_X.run(rest) else _JOINT.run(rest)
+        if _is_a_choice(read[0]) and not all(map(_tells_apart, (joined, joint))):
+            return None
         if joint is None:
             break
-        rest = joint[1]
+        joined, rest = joint, joint[1]
     behind = comb.seq(comb.tag(" if "), condition(ctx)).run(rest)
     if behind is not None and guard is None:
-        node = lower(behind[0][1], "instruction", ctx)
-        if node is None:
+        (_if, asks), rest = behind
+        node, last = lower(asks, "instruction", ctx), clauses[-1]
+        if node is None or _is_a_choice(last.body):
             return None
-        last = clauses[-1]
-        clauses[-1] = Clause(last.start, size - len(behind[1]), last.body, node)
-        rest = behind[1]
-    if rest not in ("", "."):
+        clauses[-1] = Clause(last.start, size - len(rest), last.body, node)
+    told = _where_x_is(ctx, clauses, rest)
+    if told is None or told[1] not in ("", "."):
         return None
+    clauses = told[0]
     return Sentence(guard, start, tuple(clauses), before, ctx)

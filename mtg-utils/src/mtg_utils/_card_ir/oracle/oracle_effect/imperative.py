@@ -13,8 +13,15 @@ from mtg_utils._card_ir.oracle.context import (
     ParseContext,
     acted_on,
 )
-from mtg_utils._card_ir.oracle.oracle_effect.body import CONTROLLER, Arm, Body, on
+from mtg_utils._card_ir.oracle.oracle_effect.body import (
+    AT_REST,
+    CONTROLLER,
+    Arm,
+    Body,
+    on,
+)
 from mtg_utils._card_ir.oracle.oracle_nom import (
+    AMOUNT,
     CARDS,
     COUNT,
     COUNTER_NOUN,
@@ -121,7 +128,7 @@ def _said_of[T](
 
 
 def _amount(noun: comb.Parser) -> comb.Parser[int]:
-    return say(COUNT, noun).map(lambda read: read[0])
+    return say(AMOUNT, noun).map(lambda read: read[0])
 
 
 #: A player's verb: how much it is said of and phase's effect for it.
@@ -303,6 +310,82 @@ def damage(ctx: ParseContext) -> comb.Parser[Body]:
 def _dealt(source: Thing, body: Body) -> Body | None:
     """``body`` where the card itself deals the damage."""
     return replace(body) if source.node == SELF else None
+
+
+# ── For each opponent, one instruction ───────────────────────────────────────
+
+#: "That player" of such a head, as whose the target is.
+OF_EACH = {"type": "TargetPlayer"}
+
+
+def for_each(body: Body, players: str) -> Body | None:
+    """``body`` for each of ``players``: one target "that player controls", as many of
+    them as there are players (phase: ``multi_target``). Nothing where it chooses no
+    target, or more than one of a player, or says more than its target ("you may")."""
+    up_to_one = {"min": 0, "max": fixed(1)}
+    alone = Body(body.effect, body.duration, multi_target=body.multi_target)
+    if body.multi_target not in (None, up_to_one) or alone.fields() != body.fields():
+        return None
+    target = body.effect.get("target") or {}
+    whose = {kind.get("controller") for kind in target.get("filters") or (target,)}
+    if body.acted_on in (None, UNTOLD) or whose != {OF_EACH["type"]}:
+        return None
+    count = {"type": "PlayerCount", "filter": {"type": players}}
+    many = {"min": 0 if body.multi_target else 1, "max": {"type": "Ref", "qty": count}}
+    return replace(body, multi_target=many, acted_on=UNTOLD)
+
+
+# ── One instruction or another ───────────────────────────────────────────────
+
+
+def either_of(ctx: ParseContext, first: Body, second: Body) -> Body | None:
+    """The one of the two you choose as it is done, "you may" in front of both (CR
+    608.2d). Nothing where either has a target, a second "may" or a player who acts:
+    whose choice it is, or when, is then another question. Nor "you may <a> or <b>"
+    behind an event, which phase types as a cost to pay."""
+    may, first = first.optional, replace(first, optional=False)
+    plain = all(
+        alone == body and _chooses_no_target(body)
+        for body in (first, second)
+        for alone in [Body(body.effect, body.duration, acted_on=body.acted_on)]
+    )
+    if not plain or (may and ctx.event is not None):
+        return None
+    branches = [
+        {**AT_REST, "effect": _yours(body), "sub_ability": None, **body.fields()}
+        for body in (first, second)
+    ]
+    effect = {"type": "ChooseOneOf", "chooser": CONTROLLER, "branches": branches}
+    return Body(effect, optional=may, acted_on=UNTOLD)
+
+
+def _yours(body: Body) -> dict:
+    """The effect of a branch, where phase says that what you sacrifice is yours."""
+    effect = body.effect
+    if effect["type"] != "Sacrifice":
+        return effect
+    return {**effect, "target": {**effect["target"], "controller": "You"}}
+
+
+#: The effects of ours that act on each of a group.
+_OF_A_GROUP = frozenset(
+    {
+        "BounceAll",
+        "ChangeZoneAll",
+        "DamageAll",
+        "DestroyAll",
+        "PumpAll",
+        "PutCounterAll",
+    }
+)
+
+
+def _chooses_no_target(body: Body) -> bool:
+    """Whether ``body`` acts on you, on the card itself, on a group or on what you
+    choose as it is done."""
+    kind, target = body.effect["type"], body.effect.get("target")
+    of_a_group = kind in _OF_A_GROUP or body.effect.get("scope") == {"type": "All"}
+    return of_a_group or kind == "Sacrifice" or target in (None, CONTROLLER, SELF)
 
 
 ARMS: tuple[Arm, ...] = (

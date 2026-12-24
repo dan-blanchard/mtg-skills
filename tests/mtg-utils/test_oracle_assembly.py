@@ -392,19 +392,30 @@ def test_a_quoted_full_stop_ends_no_sentence():
 
 
 CHANGED = (
+    "Boneyard Desecrator",
     "Brotherhood Scribe",
+    "Concord with the Kami",
+    "Cut the Earthly Bond",
+    "Estrid, the Masked",
+    "Feast of Dreams",
     "Gibbering Descent",
     "Hadana's Climb",
     "Imaginary Pet",
     "Interface Ace",
     "Inventive Wingsmith",
+    "Lethal Throwdown",
+    "Nyx Herald",
+    "Preston Garvey, Minuteman",
+    "Ramses Overdark",
     "Risona, Asari Commander",
     "Sandswirl Wanderglyph",
     "Shatterskull Charger",
+    "Thallid Omnivore",
     "The Watcher in the Water",
     "Thoughtsteal Sprites",
     "Tolls of War",
     "Vampire Scrivener",
+    "Venomous Vines",
 )
 
 

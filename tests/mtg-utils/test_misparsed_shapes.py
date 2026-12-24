@@ -11,7 +11,6 @@ from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, cast_by
 from mtg_utils._analysis.roles import is_board_wipe, role_of
 from mtg_utils._card_ir.clause_grammar import (
     rest_destroyed,
-    sacrificed_guard,
     targets_you_own,
 )
 from mtg_utils._card_ir.misparsed_shapes import correct_misparsed_shapes
@@ -2498,41 +2497,6 @@ def test_a_kicked_instead_of_one_is_weighed_not_added(board):
     assert got == pytest.approx(hand, rel=0.005)
 
 
-@pytest.mark.retirement_canary
-@pytest.mark.parametrize(
-    ("name", "sentence", "prop"),
-    [
-        # "If the modified creature was sacrificed, draw a card."
-        ("Lethal Throwdown", ("abilities", 0, "sub_ability"), {"type": "Modified"}),
-    ],
-)
-def test_sacrificed_guard_canary(name, sentence, prop):
-    """A condition on the object a cost sacrificed, which phase leaves as an
-    ``unparsed_condition`` parse warning and types nowhere: the sentence it
-    gates is an unconditional new sentence. The stage writes Hellish
-    Sideswipe's ``CostPaidObjectMatchesFilter`` on that sentence's body."""
-    (rec,) = test_phase_records(name)
-
-    def body(r: dict) -> dict:
-        node: object = r
-        for step in sentence:
-            node = node[step]  # type: ignore[index]
-        assert isinstance(node, dict)
-        return node
-
-    assert body(rec)["condition"] is None, (
-        f"misparsed_shapes sacrificed guard: RETIRE-READY — phase types {name}'s "
-        "condition on the sacrificed object. Delete the sacrificed-guard row of "
-        "misparsed_shapes (and clause_grammar.sacrificed_guard / guard_sentence "
-        "if nothing else reads them) and this canary."
-    )
-    assert body(rec)["sub_link"] == "SequentialSibling"
-    condition = body(correct_misparsed_shapes(rec))["condition"]
-    assert condition["type"] == "CostPaidObjectMatchesFilter"
-    assert condition["filter"]["properties"] == [prop]
-    assert body(rec)["condition"] is None  # the input is untouched
-
-
 def test_the_modified_guard_serves_modified_matters_structurally():
     """Lethal Throwdown's "If the modified creature was sacrificed" written as
     a condition on the sacrificed object is a payoff of a modified creature of
@@ -2562,21 +2526,6 @@ def test_the_sacrificed_guard_reads_as_its_sibling_phase_types():
     assert fixed.conditional
     assert sibling.conditional
     assert fixed.own_condition == sibling.own_condition
-
-
-@pytest.mark.parametrize(
-    ("text", "read"),
-    [
-        ("the sacrificed creature was legendary", None),
-        ("the modified creature was sacrificed", "Creature"),
-        ("the modified artifact was sacrificed", "Artifact"),
-        ("that land was legendary", None),
-        ("it has mana value less than the sacrificed permanent's mana value", None),
-        ("the modified creature was sacrificed this turn", None),
-    ],
-)
-def test_sacrificed_guard_grammar(text, read):
-    assert sacrificed_guard(text) == read
 
 
 @pytest.mark.parametrize("board", [LIMITED, BRAWL, COMMANDER], ids=lambda b: b.name)

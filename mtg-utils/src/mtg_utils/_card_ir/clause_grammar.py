@@ -3928,42 +3928,6 @@ def saga_chapter_text(description: str, oracle: str) -> str:
     return description
 
 
-# ── A condition on the object a cost sacrificed ───────────────────────────────
-
-
-_SACRIFICED_GUARD = comb.seq(
-    comb.phrase({"the"}, {"modified"}),
-    comb.alt(
-        comb.value("Creature", comb.keyword({"creature"})),
-        comb.value("Artifact", comb.keyword({"artifact"})),
-        comb.value("Permanent", comb.keyword({"permanent"})),
-    ),
-    comb.phrase({"was"}, {"sacrificed"}),
-)
-
-
-def sacrificed_guard(text: str) -> str | None:
-    """The card type of "the modified creature was sacrificed" (Lethal Throwdown): a
-    condition phase could not parse that asks the object a cost sacrificed to have
-    been modified (CR 700.9), and nothing more. ``None`` for anything else."""
-    read = _SACRIFICED_GUARD.run(text)
-    return read[0][1] if read is not None and not read[1].strip(" .") else None
-
-
-def guard_sentence(description: str, guard: str) -> int | None:
-    """The index of the sentence of an ability's ``description`` (after its
-    cost, where it opens on one) that opens on "If ``guard``,", or ``None``
-    when no sentence does: where the instruction a dropped condition gates
-    begins."""
-    cost, colon, body = description.partition(": ")
-    text = body if colon and "." not in cost else description
-    want = f"if {guard.strip().lower()},"
-    for i, m in enumerate(_SENTENCE_RX.finditer(text)):
-        if m.group(0).strip().lower().startswith(want):
-            return i
-    return None
-
-
 # ── One spell cast from among the cards exiled ─────────────────────────────────
 
 _CASTS_ONE_FROM_AMONG_RX = re.compile(

@@ -91,7 +91,7 @@ class Thing:
         return Named(PARENT, self.kinds) if one_target else UNTOLD
 
 
-def _prop(kind: str, **held: object) -> dict:
+def _prop(kind: str, /, **held: object) -> dict:
     return {"type": kind, **held}
 
 
@@ -107,9 +107,15 @@ STATES_OF_ONE = {
     "attacking": _prop("Attacking"),
     "legendary": _prop("HasSupertype", value="Legendary"),
 }
-#: One adjective in front of a noun: those and the rest.
+#: One adjective in front of a noun: those and the rest. "Target enchanted creature" and
+#: "equipped creatures you control" are any with an Aura or an Equipment on them (CR
+#: 303.4b, 301.5a), while a bare "enchanted creature" is the one this card is attached
+#: to (``_BEARER``).
 _STATES = {
     **STATES_OF_ONE,
+    "enchanted": _prop("HasAttachment", kind="Aura"),
+    "equipped": _prop("HasAttachment", kind="Equipment"),
+    "modified": _prop("Modified"),
     "blocking": _prop("Blocking"),
     "nontoken": _prop("NonToken"),
     "nonlegendary": _prop("NotSupertype", value="Legendary"),
@@ -137,7 +143,15 @@ def _plural(words: tuple[str, ...]) -> dict[str, str]:
 
 
 _TYPE = one_of(_plural((*PERMANENT_TYPES, *SPELL_TYPES, "Permanent")))
-_SUBTYPED = SUBTYPE.map(lambda name: {"Subtype": name})
+_OUTLAWS = ("Assassin", "Mercenary", "Pirate", "Rogue", "Warlock")
+#: A subtype, or a word of the rules for any of several (CR 700.12).
+_SUBTYPED = comb.alt(
+    SUBTYPE.map(lambda name: {"Subtype": name}),
+    comb.value(
+        {"AnyOf": [{"Subtype": name} for name in _OUTLAWS]},
+        comb.alt(lit("outlaws"), lit("outlaw")),
+    ),
+)
 
 
 def _noun(read: list) -> tuple[tuple, tuple, bool] | None:
@@ -239,7 +253,7 @@ def _after_noun(ctx: ParseContext, s: str) -> tuple[str | None, list[dict], bool
 def _creature_type(noun: tuple) -> bool:
     """Whether ``noun`` is said by one creature type alone ("Vampire")."""
     held = noun[0]
-    subtypes = [t["Subtype"].lower() for t in held if isinstance(t, dict)]
+    subtypes = [t.get("Subtype", "").lower() for t in held if isinstance(t, dict)]
     return len(held) == 1 and subtypes != [] and subtypes[0] in CREATURE_TYPES
 
 
@@ -256,6 +270,14 @@ def _of_the_last(nouns: list[tuple]) -> list[tuple] | None:
         return None
     more = [((*kinds, *held), props, card) for held, props, _c in nouns[:-1]]
     return [*more, nouns[-1]]
+
+
+def _says_its_type_again(nouns: list[tuple]) -> bool:
+    """ "Enchanted creature or enchantment creature": a card type said twice makes two
+    phrases, and what stands in front of the first is said of that one alone. Of
+    "tapped artifact or creature" it is said of both."""
+    first, *more = ({t for t in held if isinstance(t, str)} for held, _p, _c in nouns)
+    return any(first & other for other in more)
 
 
 def another_than_it(
@@ -283,18 +305,20 @@ def filters(
         (first, second, denied, (nouns, joints)), rest = read
         whose, after, zoned, rest = _after_noun(ctx, rest)
         nouns = _of_the_last(nouns)
-        if nouns is None:
-            return None
+        if nouns is None or (first and " and " in joints):
+            return None  # "equipped creature and Equipment": said of which of the two?
         a_card = any(card for _types, _props, card in nouns)
         if a_card != zoned or (len(nouns) > 1 and after and not zoned):
             return None  # "artifact or creature with flying": of which of the two?
         out = []
         for a, b in itertools.product(first or [None], second or [None]):
-            for types, token, _card in nouns:
-                said = [p for p in (a, b) if p is not None]
+            for n, (types, token, _card) in enumerate(nouns):
+                its_own = n == 0 or not _says_its_type_again(nouns)
+                said = [p for p in (a, b) if p is not None and its_own]
                 props = (*other, *said, *token, *after)
-                held = (*types, *(denied or ()))
-                out.append(Filter(held, whose, props))
+                held = (*types, *((denied or ()) if its_own else ()))
+                one = Filter(held, whose, props)
+                out += [one] if one not in out else []
         return (out, joints), rest
 
     return comb.Parser(go)
