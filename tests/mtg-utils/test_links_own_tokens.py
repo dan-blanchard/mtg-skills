@@ -180,12 +180,16 @@ def test_the_card_its_first_line_takes_back_sets_off_the_second():
     assert 2.8 < made.value < 4.3
 
 
-def test_the_land_it_made_a_creature_taps_each_turn():
-    # one {G} more on every own turn the two are out (3.4 on a mana creature's curve at
-    # mana value 2), a third of it with a use; once a game was .87 and .26
+def test_the_land_it_made_a_creature_taps_while_the_creature_stands():
+    # one {G} more on each tap of the land while both are there: the Cub's own stay, and
+    # the land's stay as a creature (about 1.9 own turns, the Cub's arrival turn one of
+    # them), a third of the mana with a use: .6 to .8, where every turn the Cub is out
+    # read 1.07
     card = test_card("Badgermole Cub")
-    assert 3.0 < mana_impact.mana_made(card, LIMITED) < 3.8
-    assert 0.9 < mana_use.mana_with_a_use(card, LIMITED).yours < 1.3
+    assert 1.8 < mana_impact.mana_made(card, LIMITED) < 2.6
+    used = mana_use.mana_with_a_use(card, LIMITED)
+    assert 0.6 < used.yours < 0.8
+    assert mana_use.MADE_LAND in [word for word, _verb in used.left]
 
 
 @pytest.mark.parametrize(

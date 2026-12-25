@@ -2144,6 +2144,7 @@ def _mana_read(
             mu.PLAY_LANDS_GIVEN,
             mu.FOURTH,
             mu.ARRIVAL,
+            mu.MADE_LAND,
             mu.POOLED,
             mu.RITUAL_BEYOND,
             mu.HELD,

@@ -127,6 +127,9 @@ FOURTH = "unmeasured: the fourth extra mana and beyond"
 #: nothing (G196): the run counts out the lands that arrived that turn, so the table
 #: has no cell for it (Nature's Lore).
 ARRIVAL = "unmeasured: an untapped land's mana on the turn it arrives"
+#: A land the card made a creature is tapped only while that creature stands, at a made
+#: creature's own stay (``mana_impact.standing_land``).
+MADE_LAND = "stated: a land made a creature taps while that creature stands"
 #: A part of a sized link: mana tokens that spend themselves (a Treasure, Gold)
 #: and a permanent with a Treasure's own ability (Lotus Petal, G200), read as a
 #: stock held from turn to turn (the design's 2.4), one stock a cast with a use's
@@ -1322,6 +1325,9 @@ def mana_with_a_use(
             left.append((CREATURE_TOKEN, ""))
         if any(_arrives_untapped(link) for link in read):
             left.append((ARRIVAL, ""))
+        if any(mi.taps_a_made_land(link, card) for link in read):
+            statuses.add(STATED)
+            left.append((MADE_LAND, ""))
         left += [(word, "") for word in _spend_words(read)]
     return ManaUsed(
         yours=yours,

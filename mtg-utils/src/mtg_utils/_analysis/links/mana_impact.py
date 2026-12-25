@@ -589,8 +589,8 @@ def _tapped_by_its_own(link: ManaLink, card: dict) -> ManaLink:
     from mtg_utils._analysis.links import token_counts
     from mtg_utils._analysis.links.deaths import _narrowing
 
-    if link.delivery == "triggered:tapsformana" and _taps_its_own_land(link, card):
-        return replace(link, unpriced=(), delivery="activated")
+    if taps_a_made_land(link, card):
+        return replace(link, unpriced=(), delivery="activated", taps_made_land=True)
     handed = (link.delivery, link.kind) == ("granted:activated", "mana")
     if not handed or not link.tap or link.amount != 1 or link.back_face:
         return link
@@ -608,6 +608,31 @@ def _tapped_by_its_own(link: ManaLink, card: dict) -> ManaLink:
                 sick = not token_counts.makes_things(card, kind)
                 return replace(link, unpriced=(), amount=None, counts=key, sick=sick)
     return link
+
+
+def taps_a_made_land(link: ManaLink, card: dict) -> bool:
+    """Whether ``link`` goes off on a tap of the land its card made a creature."""
+    return link.delivery == "triggered:tapsformana" and _taps_its_own_land(link, card)
+
+
+def standing_land(
+    card: dict, board: Board, when: float, stays: Stays
+) -> Callable[[int], float]:
+    """On own turn ``turn``, the share of the copies out then whose land made a creature
+    as they came is still there: a made creature's own stay from their arrival (it has
+    haste, so its arrival turn is one; a land returned as it dies is no creature, CR
+    701.66a)."""
+    from mtg_utils._analysis.links.boost_impact import _stays as made_stays
+
+    out: dict[int, tuple[float, float]] = {}
+    for arrived, weights in arrival_profiles(when, board, stays):
+        there = made_stays(arrived, board, "creature", None)
+        for turn, weight in weights:
+            held, total = out.get(turn, (0.0, 0.0))
+            out[turn] = held + weight * there.get(turn, 0.0), total + weight
+    return lambda turn: (
+        out[turn][0] / out[turn][1] if turn in out and out[turn][1] else 0.0
+    )
 
 
 def _taps_its_own_land(link: ManaLink, card: dict) -> bool:
@@ -1648,6 +1673,9 @@ def _route_reads(
                 read, card, board, when, stays, held, deck, chance
             )
         profile = uses(read, when, as_it_ends(card, read, board), stays)
+        if read.taps_made_land:
+            there = standing_land(card, board, when, stays)
+            profile = tuple((turn, count * there(turn)) for turn, count in profile)
         if share is not None:
             # in mana that had a use, a turn of no use reads nothing (and notes
             # no input of the share's)

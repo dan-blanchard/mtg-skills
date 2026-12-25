@@ -1086,6 +1086,9 @@ class ManaLink:
     #: battlefield, sacrifice a Powerstone" — Horned Stoneseeker), so it lasts
     #: no longer than the card.
     leaves_with_maker: bool = False
+    #: The permanent tapped is a land the card's own line made a creature (earthbend):
+    #: it taps only while that creature stands (``mana_impact.standing_land``).
+    taps_made_land: bool = False
     #: What its restricted mana may be spent on (``reads.mana_spend_alternatives``,
     #: CR 106.6), one entry an alternative: ``"spell:<type>"`` a spell type,
     #: ``"spell:"`` any spell, ``"ability"`` activating an ability, any other
