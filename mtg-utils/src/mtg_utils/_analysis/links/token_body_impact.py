@@ -34,7 +34,13 @@ from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import counter_impact, having, how_many, token_counts
+from mtg_utils._analysis.links import (
+    counter_impact,
+    having,
+    how_many,
+    how_often,
+    token_counts,
+)
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.ability_boost_impact import (
@@ -219,7 +225,7 @@ def reads_boost(boost: BoostLink) -> bool:
     return (
         boost.delivery.startswith("triggered")
         and not boost.own_moment
-        and (boost.landfall or bool(boost.event_row))
+        and (boost.landfall or how_often.row_holds(boost.event_row))
     )
 
 
@@ -235,7 +241,11 @@ def reads_growth(boost: BoostLink) -> bool:
         and (boost.toughness or 0) > 0
         and not (boost.conditional or boost.own_moment or boost.own_death)
         and boost.delivery.startswith("triggered")
-        and (boost.landfall or bool(boost.event_row) or boost.delivery == _ATTACKS)
+        and (
+            boost.landfall
+            or how_often.row_holds(boost.event_row)
+            or boost.delivery == _ATTACKS
+        )
     )
 
 
@@ -384,9 +394,29 @@ def _rows_of(link: TokenBodyLink) -> tuple[str, ...]:
     return (own, CARD_ROW) if link.needs == A_CARD else (own,)
 
 
+def _one_of_a_name(
+    scored: list[tuple[float, BodyLink]],
+) -> tuple[list[tuple[float, BodyLink]], bool]:
+    """``scored`` with the better maker alone of a legendary token two abilities make,
+    and whether there is such a token: a second one of its name leaves while the first
+    lives (CR 704.5j; G777 (1)). The count adds them: each is made."""
+    best: dict[str, tuple[float, str]] = {}
+    for got, link in scored:
+        if name := cast("TokenBodyLink", link).one_of_a_name:
+            best[name] = max(best.get(name, (got, link.ability)), (got, link.ability))
+    out = [
+        (got, link)
+        for got, link in scored
+        if not (name := cast("TokenBodyLink", link).one_of_a_name)
+        or best[name][1] == link.ability
+    ]
+    return out, len(out) < len(scored)
+
+
 def token_bodies(card: dict, board: Board) -> TokenBodies:
     """The card's creature tokens over a game, per seen copy: its makers added as the
-    count adds them (``impact.makers_added``), the bodies and their boosts each."""
+    count adds them (``impact.makers_added``), but for one legendary token made twice
+    (:func:`_one_of_a_name`), the bodies and their boosts each."""
     from mtg_utils._analysis.links.ways import best_ways
 
     ways = best_ways(card, board, im.bodies)
@@ -407,6 +437,9 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
     left = tuple(
         dict.fromkeys(filter(None, (zero_word(card, lk, board) for lk in links)))
     )
+    left += token_counts.beside_words(links)
+    if _one_of_a_name([(0.0, link) for link in links])[1]:
+        left += (token_counts.ONE_AT_A_TIME,)
 
     def over(part: int) -> float:
         def read(link: BodyLink, *, held: bool = True) -> float:
@@ -416,7 +449,7 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
         read_on = im.upgrade_worths(
             scored, read, lambda link: (read(link, held=False), None)
         )
-        return im.makers_added(card, read_on, board)
+        return im.makers_added(card, _one_of_a_name(read_on)[0], board)
 
     if not links:
         return TokenBodies()

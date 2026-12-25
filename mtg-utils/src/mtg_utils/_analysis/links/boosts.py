@@ -656,6 +656,9 @@ class BoostLink:
     event_after: bool = False
     #: The event is narrower than its row ("that targets a creature").
     event_narrowed: bool = False
+    #: The kind of creature the event is asked of, its share of your creatures counted
+    #: (``how_often.Event.of``): the row is read at that share, never as narrowed.
+    event_of: str = ""
     # ── the use facts (slice B1): what the shared use machinery reads of the
     # ability (``life_impact.uses`` / ``reading``, ``impact.use_turns`` /
     # ``paced``), by name, as the enter and graveyard links carry them: the
@@ -2998,6 +3001,8 @@ UNCOUNTED = "uncounted"
 #: ``valid_card``): a narrower event's filter may be missing ("both white and
 #: black", a colour pair), so it is not read as any cast.
 UNNAMED = "unnamed"
+#: The words that stand where no row holds a trigger's event (``how_often.row_holds``).
+NOBODY_COUNTED = frozenset({"", NO_ROW, KICKED, UNCOUNTED, UNNAMED})
 _PERMISSIONS = frozenset({"GrantCastingPermission", "CastFromZone"})
 #: (a trigger's event, the watched permanent's types) -> the row of
 #: ``data/event_rates.json`` that counts it on your side.
@@ -3096,9 +3101,15 @@ _LEGENDARY = frozenset({"HasSupertype:Legendary"})
 
 
 def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
+    """:func:`event_read`'s facts, the fields a link holds."""
+    return event_read(tree, unit)[0]
+
+
+def event_read(tree: ConceptTree, unit: AbilityUnit) -> tuple[dict[str, Any], bool]:
     """How often a trigger's event happens (:attr:`BoostLink.event_row`,
     ``event_once``, ``event_narrowed``, ``event_after``), read from the typed
     trigger: the event it names, never wider or narrower where a row holds it."""
+    from mtg_utils._analysis.links import fed
     from mtg_utils._analysis.links.cost_impact import (
         kind_of,
         least_kind,
@@ -3279,14 +3290,21 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
         others = _beside_itself(watched) or watched
         row = how_often.widened(tree, unit, others)
         narrowed = narrowed and not how_often.names(row, kinds_named)
-    if row and not (narrowed or how_often.is_placed(row)):
+    of = how_often.asked_kind(row, kinds_named) if narrowed and not waits else None
+    # a deck that casts the card plays its colour (CR 202.2): every deck's share of
+    # that colour is not its share
+    own_colour = bool(of) and _names_its_colour(tree, of)
+    of = None if own_colour else of
+    if row == how_often.HITS and fed.brings_its_kind(tree, kinds_named):
+        of = None  # its own tokens hit: no count of the average deck's holds them
+    if row and (of is not None or not (narrowed or how_often.is_placed(row))):
         # what the row was not read from is a narrowing still, never let go in silence
         seen = known if waits else [*kinds_named, *_watch_narrowed(unit)]
         seen += how_often.held_by(row, watched)
         narrowed = how_often.let_go(_watched_by(unit), trig, seen) or (
             row.startswith(how_often.COMBAT) and how_often.asked_of_the_other(trig)
         )
-    return {
+    facts = {
         "event_row": row,
         "event_itself": row == how_often.ENTERS_OR_ATTACKS
         or (
@@ -3299,9 +3317,17 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
         "event_own": limit == "OnlyDuringYourTurn" or whose == holds.YOUR_TURN,
         "event_once": once,
         "event_narrowed": narrowed,
+        "event_of": of or "",
         "event_after": limit == "OnlyDuringOpponentsTurn"
         or whose == holds.NOT + holds.YOUR_TURN,
     }
+    return facts, own_colour
+
+
+def _names_its_colour(tree: ConceptTree, kind: str) -> bool:
+    """Whether a counted ``kind`` names a colour the card itself is."""
+    named = kind.replace(having.AND, "|").removeprefix("Either:").split("|")
+    return any(f"HasColor:{one}" in named for one in tree.card_colours)
 
 
 def _gives_a_cast(tree: ConceptTree) -> bool:

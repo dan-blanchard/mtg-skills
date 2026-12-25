@@ -779,7 +779,8 @@ def _event_of_a_kind(
     """An event narrowed to a kind no row counts, as (the plain event, the chance by
     turn that you have one of the kind): a spell type cast among the counted instants
     and sorceries; ``None`` for the chance where no file holds it (the one condition
-    value then, row ``boost_impact.PART_ROW``); ``None`` for any other narrowing."""
+    value then, row ``boost_impact.PART_ROW``) or the event itself is read at the kind's
+    counted share (``BoostLink.event_of``); ``None`` for any other narrowing."""
     kinds = [t for t in link.watch_narrowed if t != "NonToken"]
     if len(kinds) != 1 or not kinds[0].startswith(_ONE_KIND):
         # two things at once, or a size: far rarer than one condition value
@@ -788,6 +789,8 @@ def _event_of_a_kind(
     easy = replace(link, watch_narrowed=(), watch_subtype=False, event_narrowed=False)
     if kind in _SPELL_TYPES:
         return replace(easy, event_row="cast:instant_sorcery"), None
+    if link.event_of:
+        return easy, None
     return easy, bi.one_there(kind, link, card, board)
 
 

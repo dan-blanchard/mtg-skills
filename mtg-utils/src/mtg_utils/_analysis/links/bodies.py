@@ -30,6 +30,7 @@ from mtg_utils._analysis.links.deaths import (
     LEAVE_ROUTES,
     TOKEN_MAKERS,
     AbilityCost,
+    _event_blockers,
     ability_cost,
     ability_key,
     ability_mana,
@@ -47,7 +48,7 @@ from mtg_utils._analysis.links.deaths import (
     x_needed_of,
 )
 from mtg_utils._analysis.links.draws import both_ends
-from mtg_utils._analysis.links.how_often import Event
+from mtg_utils._analysis.links.how_often import Event, row_holds
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.supplies import add_spends, fewer_uses
 from mtg_utils._analysis.links.token_counts import (
@@ -336,6 +337,11 @@ class BodyLink:
     #: condition (an event the board has no rate for, the card's own limits, a
     #: delivery with no rate) are not read: the owner's ruling of 2026-12-08.
     unpriced: tuple[str, ...] = ()
+    #: Why no file counts the event of a trigger, as the other links say it
+    #: (``deaths._event_blockers``, "the event transforms"): it goes off at the stated
+    #: rate where it is the card's only maker, and is no addend beside another
+    #: (``impact.sum_key``: the card's alternative; G777 (2)).
+    uncounted_event: tuple[str, ...] = ()
     #: What a trigger with a price waits for, where a file counts that event
     #: (:func:`_priced_event`): read at its count, never at the stated event rate.
     priced_event: PricedEvent | None = None
@@ -678,6 +684,7 @@ def links_of(
             counts, times = ("", 1) if fixed else number_by(node, tree.name)
             conditional = bool(facts["conditional"])
             price = boosts.price_of(unit, node) if conditional else ""
+            priced = _priced_event(tree, unit) if price and not later else None
             gated, on_turns = (
                 _timing_words(tree, unit, node, price) if conditional else (False, "")
             )
@@ -732,8 +739,7 @@ def links_of(
                 ability=ability_key(tree, index, unit),
                 itself_too=bool(event.get("rate_event") and event.get("watched"))
                 and _watches_itself(unit),
-                saddled="IsSaddled"
-                in filter_predicates(getattr(unit.node, "valid_card", None)),
+                saddled=_asks_saddled(unit),
                 comes_and_goes=index in both,
                 chapter=cast("int", event.get("chapter", 0)),
                 count_asks=count_asks,
@@ -746,7 +752,11 @@ def links_of(
                 later_event=later,
                 gated=gated,
                 on_turns=on_turns,
-                priced_event=_priced_event(tree, unit) if price and not later else None,
+                priced_event=priced,
+                # one line on its coming and its going is one maker, twice
+                uncounted_event=()
+                if row_holds(later) or priced or index in both
+                else _uncounted_event(tree, index, unit, event),
                 **facts,
             )
             out.append((index, node, link))
@@ -806,6 +816,35 @@ def _asked_arms(
         arm._replace(asks=asks) if asks and arm.arm == "taken" else arm
         for arm in branch
     )
+
+
+def _asks_saddled(unit: AbilityUnit) -> bool:
+    return "IsSaddled" in filter_predicates(getattr(unit.node, "valid_card", None))
+
+
+def _uncounted_event(
+    tree: ConceptTree, index: int, unit: AbilityUnit, event: Mapping[str, object]
+) -> tuple[str, ...]:
+    """:attr:`BodyLink.uncounted_event` of ``unit``, whose facts are ``event``'s. None
+    for what a copy brings by the way it goes: its own cast, and its own discard or
+    cycling, which the count holds against the cast (``hand:``, ``impact.sum_key``). Nor
+    for its attack while saddled, whose share of its attacks is counted
+    (:attr:`BodyLink.saddled`), nor for the back's "when this transforms into" itself:
+    the turning ``faces.reads`` counts, where a front's is a return nobody counted. A
+    back has no mana cost (CR 202.1b)."""
+    if unit.origin != "trigger" or _asks_saddled(unit):
+        return ()
+    if unit.trigger_event == "transformed" and not tree.has_printed_cost:
+        return ()
+    if unit.trigger_event == "cast_spell" and event.get("own_moment"):
+        return ()
+    if ability_key(tree, index, unit).partition("|")[2].startswith("hand:"):
+        return ()
+    comes = event.get("rate_event")
+    if isinstance(comes, Event) and not row_holds(comes.row):
+        # "whenever you cast a spell from your graveyard": a stated rate, no count
+        return (f"the event {unit.trigger_event}",)
+    return _event_blockers(tree, unit)
 
 
 def _priced_event(tree: ConceptTree, unit: AbilityUnit) -> PricedEvent | None:
@@ -1561,12 +1600,12 @@ def _lands_fly(tree: ConceptTree) -> bool:
     )
 
 
-def _animated_bodies(
-    tree: ConceptTree, index: int, unit: AbilityUnit, *, back_face: bool
-) -> list[MadeBodyLink]:
-    """The permanents of yours the unit makes creatures of a printed size
-    (:data:`ANIMATED`): a land, an artifact, by an effect ("target land you control
-    becomes a 3/3"), or the artifact an Aura of yours is on while it stays there."""
+def made_into(
+    tree: ConceptTree, unit: AbilityUnit
+) -> tuple[list[tuple[TypedMirrorNode, object, str, object]], list]:
+    """The lines of ``unit`` that turn a permanent of yours into something else, a
+    creature among them: ``(instruction, static, how long it lasts, what it is laid
+    on)`` each; and those of them that turn the card itself."""
     found: list[tuple[TypedMirrorNode, object, str, object]] = []
     if unit.origin == "static":
         on = getattr(unit.node, "affected", None)
@@ -1599,6 +1638,17 @@ def _animated_bodies(
         ]
     itself = _animates_itself(tree, unit)
     found += [(node, static, FOR_A_TURN, None) for node, static in itself]
+    return found, itself
+
+
+def _animated_bodies(
+    tree: ConceptTree, index: int, unit: AbilityUnit, *, back_face: bool
+) -> list[MadeBodyLink]:
+    """The permanents of yours the unit makes creatures of a printed size
+    (:data:`ANIMATED`): a land, an artifact, by an effect ("target land you control
+    becomes a 3/3"), or the artifact an Aura of yours is on while it stays there."""
+    found, itself = made_into(tree, unit)
+    either = counters_or_body(unit)
     out: list[MadeBodyLink] = []
     for node, static, lasts, target in found:
         mods = list_field(static, "modifications")

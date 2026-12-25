@@ -94,15 +94,39 @@ def _met(
     return tuple(out.values())
 
 
+#: An event asked of a colour the card itself is: the file counts the colour among
+#: every deck's creatures, a deck that casts the card holds more of it.
+OWN_COLOUR = Err(
+    "CR 202.2",
+    HIGH,
+    "an event narrowed by the card's own colour, at the one condition value: a deck"
+    " that casts the card plays that colour, so every deck's share of it is not this"
+    " deck's",
+)
+
+
+def _asks_its_colour(link: object, card: dict) -> bool:
+    """Whether the trigger ``link`` reads is asked of a colour its card is."""
+    from mtg_utils._analysis.links.boosts import event_read
+
+    at = gates.unit_of(card, link)
+    if not at or at[0].units[at[1]].origin != "trigger":
+        return False
+    return event_read(at[0], at[0].units[at[1]])[1]
+
+
 def of_link(link: object, card: dict) -> tuple[Err, ...]:
     """Every row a link of ``card`` meets: its event's, and, where the reader answers
     all its condition asks, its condition's."""
     event = getattr(link, "rate_event", None)
     if isinstance(event, how_often.Event):
-        found = [*of_event(event.row, narrowed=event.narrowed)]
+        row, narrowed = event.row, event.narrowed
     else:  # a boost's own fields
+        row = getattr(link, "event_row", "")
         narrowed = bool(getattr(link, "event_narrowed", False))
-        found = [*of_event(getattr(link, "event_row", ""), narrowed=narrowed)]
+    own = bool(row) and narrowed and _asks_its_colour(link, card)
+    found = [*of_event(row, narrowed=narrowed and not own)]
+    found += [OWN_COLOUR] if own else []
     if getattr(link, "conditional", False) or gates.in_an_arm(link):
         at = gates.unit_of(card, link)
         held, whole = gates.unit_gates(card, *at, link) if at else ((), False)

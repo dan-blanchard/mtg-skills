@@ -8884,15 +8884,20 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 ### Left by "token makers that both happen are added" (2026-12-24)
 
 - **The draw number keeps the better of two events of one line** by a rule of its own (`draws._arm_keys`: "the event ... is
-  one arm"): Projektor Inspector (1.24% of limited's play), Corruption of Towashi (.49%), Case File Auditor (.19%), The
-  Endstone (.11%). Which of them both come is to be read event by event (cast or cycled, or Market Gnome's own leaving, is one
+  one arm"): Projektor Inspector (.050% of limited's play), Corruption of Towashi (.020%), Case File Auditor (.008%), The
+  Endstone (.005%). Which of them both come is to be read event by event (cast or cycled, or Market Gnome's own leaving, is one
   way only).
 - **The tuner's token count reads a back turned over for mana as always there**: `impact.bodies` shares out only some backs
   by `faces.reads`, the card's sheet all of them (Blightreaper Thallid 1.43 against .56).
 - **`deaths.ability_key` joins two lines by the event's name alone**: "whenever a Bat you control attacks" has the key of
   "whenever Zoraline enters or attacks" (Zoraline, Cosmos Caller; Vengeful Ancestor). No figure moves by it today.
-- **An event nobody counted** adds its half a turn beside the card's other maker (`2026-12-24-token-makers-that-both-happen-are-added.md`,
-  its last part): "transforms into", an Aura spell's target, a card type shared with the exiled card.
+- **30 cards with a back are read otherwise by `impact.bodies` than by their sheets** (the tuner's side of the line above):
+  Tetzin, Gnome Champion 2.84 against .59, Polukranos Reborn 2.28 against .45.
+- **Palani's Hatcher's 3/3 reads LOW**: .52, by hand 1.25: its combat step asks for an Egg, which its own first line
+  makes (own tokens).
+- **Gorilla Tactics is cast OR discarded**, one copy goes one way, and the two are added (.78 to 1.18): its discard has the key
+  `1`, Metrognome's same words `hand:1`.
+- **Syr Vondam's exile event** stands on the row "put into a graveyard", a step of the ladder (.1), no count of its own.
 
 ### Left by `left-numbers-1` (2026-12-24)
 
@@ -8940,3 +8945,33 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   logged, Boromir, Warden of the Tower .15 for .42, Zack Fair .08 for .52, Earth Kingdom Protectors .07 for .46; the save beside it is
   counted on the same uses.
 - A +1/+1 counter the turning line puts on its own card stays on it as it turns over (The Emperor of Palamecia); no back reads it.
+
+### Left by "where two token makers do not simply add" (2026-12-25)
+
+- **A creature type of yours that dies** (57 triggers, .080% of limited's play: Rundvelt Hordemaster, Xathrid Necromancer,
+  Jenova, Ancient Calamity) counts once, or once for each such token the card makes, because a deck that runs the card runs its tribe; a kind that enters or hits is read at its share. One of the two is to be chosen.
+- **An attack by a kind** (104 triggers on a counted kind: Hired Claw, The Earth King) is read at the rate of attacks, whatever the kind.
+- **Events with no row**: a land played (Cemetery Protector; Pia Nalaar, Consul of Revival, whose cast from exile has none either), a card played (Rendmaw, Creaking Nest), "this
+  creature or another Spirit deals combat damage" (Millicent, Restless Revenant), whose own hits at least are counted.
+- **Kinds no file counts** keep the condition value: "toughness greater than its power" (Fecund Greenshell), unpaired, modified, "nontoken" of
+  artifacts and enchantments, some creature types together with "nontoken".
+- **What the card's own tokens of the kind do**: their hits stay at the condition value (Mu Yanling, Wind Rider), their deaths are not counted (Thopter
+  Shop, Hungry Lynx's Rats). LOW for the second.
+- **A card's own cycling or discard** is the alternative no better than the cast in the removal, life and draw numbers (`alt:hand:`, 53
+  links: Decree of Pain), and the better of the two in the token count (`hand:`), which is right: one copy goes one way.
+- **`how_often.is_counted`** (the draw and life numbers) takes the words "uncounted" and "kicked" for a count (21 links: Ash
+  Zealot's casts from a graveyard, Baron Helmut Zemo's black spells): `row_holds` is the question; only the sheet's word would change.
+- **The Lost and the Damned's land** ("enters from anywhere other than your hand") stands on the step "put into a graveyard".
+- `how_often.hits_a_player` compares phase's "Goblin" with creature types in lower case, so damage outside combat by a creature type is never a hit.
+
+### Left by the check of "where two token makers do not simply add" (2026-12-25)
+
+- **Psychomancer's own death** (.44 life a copy) is in no row: "or another nontoken artifact" has no counted share, so
+  `fed.dies_itself` does not ask. LOW.
+- **Canoptek Spyder's "artifact creature or Vehicle"** is two rows, so the artifact share is not taken: .61 cards, by
+  hand about .2.
+- **Glaring Fleshraker on Brawl reads limited's colourless share** (.20); Brawl's own file has .06 (`having.group_share`).
+- **A word taken for a row in five places** (`boost_impact` three, `ability_boost_impact` two), as `how_often.is_counted`
+  does: `row_holds` is the question. No figure or status of the 169 cards with such a word moves (limited, Brawl).
+- **The share of a colour's creatures in the decks that play that colour**, counted from the logs: a card of the colour
+  it asks about reads the condition value (.7) until then.

@@ -150,6 +150,7 @@ from mtg_utils._analysis.links import tap_impact as ta
 from mtg_utils._analysis.links import taps as tp
 from mtg_utils._analysis.links import token_bodies as tkb
 from mtg_utils._analysis.links import token_body_impact as tbi
+from mtg_utils._analysis.links import token_counts as tk
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links import uncounterable_impact as uk
 from mtg_utils._analysis.links import waits as wt
@@ -1002,7 +1003,9 @@ def _leave_value(
         if lost.value:
             note(lost.status)
         return lost.value
-    if _sided(side) == "yours" and _goes_again(card)(link):
+    if _sided(side) == "yours" and (
+        _goes_again(card)(link) or tk.counted_with_the_tokens(card, link)
+    ):
         return 0.0
     if link.creature:
         whole = abs(im.card_link_impact(card, link, board, _sided(side)))
@@ -2167,7 +2170,8 @@ def _mana_read(
 def _body_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
-    return (Figure("yours", im.bodies(card, board), CREATURE_TOKENS),)
+    words = tk.beside_words(bl.card_body_links(card))
+    return (Figure("yours", im.bodies(card, board), CREATURE_TOKENS, words=words),)
 
 
 def _made_body_value(
@@ -2458,6 +2462,8 @@ FAMILIES: tuple[Family, ...] = (
         why=lambda card, link, board: (
             (SENT_HOME if returns_itself(link) else GOES_AGAIN)
             if _goes_again(card)(link)
+            else tk.GIVEN_FOR_A_TOKEN
+            if tk.counted_with_the_tokens(card, link)
             else bk.zero_word(link, board)
             if bk.is_blink(link) or bk.is_reuse(link)
             else fi.fighter_lost(card, link, board).word

@@ -622,6 +622,9 @@ class ConceptTree:
     # frames (logged shadow-diff data, not chased).
     card_supertypes: tuple[str, ...] = ()
     cmc: int = 0
+    #: The colours of this face (CR 202.2, 202.2e), phase's words ("Black"): its
+    #: colour override, else those of its mana cost's symbols.
+    card_colours: tuple[str, ...] = ()
     # b16 (§16 one_punch, deepening-start-minimal): the card's own FIXED printed
     # power (None for CDA/dynamic ``*`` powers) and whether the face carries a
     # REAL printed mana cost (phase tags transform backs / meld results
@@ -1954,6 +1957,10 @@ def _typed_or_none(value: object) -> TypedMirrorNode | None:
     return value if isinstance(value, TypedMirrorNode) else None
 
 
+#: phase's names of the five colours, as a mana symbol or a colour override says them.
+_COLOURS = ("White", "Blue", "Black", "Red", "Green")
+
+
 def build_concept_tree(
     root: TypedMirrorNode, *, name: str = "", oracle_id: str = ""
 ) -> ConceptTree:
@@ -1982,6 +1989,10 @@ def build_concept_tree(
         cmc = (generic if isinstance(generic, int) else 0) + len(shards)
     else:
         cmc = 0
+    shards = getattr(mc, "shards", None) if isinstance(mc, TypedMirrorNode) else None
+    override = getattr(root, "color_override", None)
+    held = override or shards or []
+    colours = tuple(c for c in _COLOURS if any(c in str(one) for one in held))
     # b16: a REAL printed cost is phase's ``Cost`` node; transform backs / meld
     # results carry ``NoCost`` (mana value belongs to the front, CR 202.3b).
     has_printed_cost = isinstance(mc, TypedMirrorNode) and tag_of(mc) == "Cost"
@@ -2362,6 +2373,7 @@ def build_concept_tree(
         card_supertypes=card_supertypes,
         solve_condition=_typed_or_none(getattr(root, "solve_condition", None)),
         cmc=cmc,
+        card_colours=colours,
         power=power,
         toughness=toughness,
         has_printed_cost=has_printed_cost,

@@ -1762,7 +1762,11 @@ def test_dromar_choice_off_the_filter_canary():
         # a combat step: what it reaches is combat's
         ("Heat Stroke", "destroy", "the step EndCombat"),
         # a watched creature narrower than "a creature" that no token says
-        ("Noxious Ghoul", "shrink", "a watched object the rate does not read"),
+        (
+            "Storm, Queen of Wakanda",
+            "damage",
+            "a watched object the rate does not read",
+        ),
         # the amount counted off the board
         # a token's own ability, or one granted to others
         (

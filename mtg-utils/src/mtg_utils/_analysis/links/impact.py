@@ -7783,11 +7783,6 @@ _UNRATED_EVENT_WORDS: tuple[str, ...] = (
 )
 
 
-#: The death of the one creature a card haunts (CR 702.55b): no family has its rate,
-#: and the token count, which keeps no such word, reads it as sure.
-_HAUNTED = "triggered:hauntedcreaturedies"
-
-
 def _unrated_trigger(link: object) -> bool:
     """Whether a link is a trigger on an event the board has no rate for."""
     delivery = str(getattr(link, "delivery", ""))
@@ -7800,10 +7795,13 @@ def _unrated_trigger(link: object) -> bool:
         # family); the fact that tells them apart is the backlog's heroic entry's
         # (``deaths._targets_the_card``)
         return False
-    if delivery == _HAUNTED:
-        return True
+    words = (
+        *getattr(link, "unpriced", ()),
+        # a token maker's, which its use rate does not read
+        *getattr(link, "uncounted_event", ()),
+    )
     return delivery.startswith("triggered") and any(
-        word.startswith(_UNRATED_EVENT_WORDS) for word in getattr(link, "unpriced", ())
+        word.startswith(_UNRATED_EVENT_WORDS) for word in words
     )
 
 

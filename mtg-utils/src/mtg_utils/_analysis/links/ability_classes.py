@@ -52,6 +52,7 @@ from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import save_impact as sv
+from mtg_utils._analysis.links import token_counts as tk
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.deaths import CHAPTERS
 from mtg_utils._analysis.links.opened import RIDER
@@ -653,6 +654,7 @@ ZERO_ANSWERS = frozenset(
         bi.GRANTER_SPENT,
         bi.ITS_BODY,
         bi.ITS_TOKENS_ATTACH,
+        tk.GIVEN_FOR_A_TOKEN,
         bk.OTHER_SIDE,
         am.CAST_ON_A_SPELL,
         am.ENTERS_TAPPED_THERE,

@@ -414,10 +414,14 @@ def test_item_4_a_resolving_discard_carries_its_supply():
             "Savra, Queen of the Golgari",
             "theirs",
             (
-                0.04020,  # from the code
-                0.02946,
-                0.1120,
-            ),  # repinned: hold's level (slice H)  ; event counted (worked: Yuma, Savra, Blood Speaker)
+                # Savra is black herself, so the black share of every deck is
+                # not her deck's: the .7 condition value on the creatures you
+                # sacrifice, over the .7 such a line is read at: .0402, .0295,
+                # .112
+                0.0402,
+                0.0295,
+                0.112,
+            ),
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )

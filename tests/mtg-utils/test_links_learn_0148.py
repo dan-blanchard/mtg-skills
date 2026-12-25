@@ -190,12 +190,11 @@ def test_the_x_that_sets_the_size_is_the_x_paid(
     assert mana[0] <= part.asked <= mana[1]
 
 
-# invariant: the base reads it so too, and no test held it (a mutation that lived)
 def test_another_never_counts_the_asker_among_the_hitters() -> None:
     """Vodalian Tide Mage, "one or more other nontoken creatures you control deal combat
-    damage": the turns with such a hit of the others' alone, .44 cards. With its own
-    hits among them it would read far more."""
-    assert 0.41 < _figure(test_card("Vodalian Tide Mage"), "draw", "yours") < 0.47
+    damage": the .99 turns with a hit, one of the 1.5 that hit nontoken on .92 of them
+    (.80 of your creatures are), at .63 cards: .58. With its own hits among them, .60."""
+    assert 0.56 < _figure(test_card("Vodalian Tide Mage"), "draw", "yours") < 0.59
 
 
 # invariant: the base reads it so too, and no test held it (a mutation that lived)

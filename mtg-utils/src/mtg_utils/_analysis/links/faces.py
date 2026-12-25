@@ -65,16 +65,11 @@ from typing import TYPE_CHECKING, Any
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import effect_events as ee
-from mtg_utils._analysis.links import having, nth_event
+from mtg_utils._analysis.links import having, how_often, nth_event
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.bodies import _event_asked
 from mtg_utils._analysis.links.boost_impact import event_uses
-from mtg_utils._analysis.links.boosts import (
-    NO_ROW,
-    UNCOUNTED,
-    BoostLink,
-    _event_facts,
-)
+from mtg_utils._analysis.links.boosts import BoostLink, _event_facts
 from mtg_utils._analysis.links.cast_turn import _cost_value
 from mtg_utils._analysis.links.creature_body import _back_tree, _front_tree
 from mtg_utils._analysis.links.deaths import turning_counted
@@ -325,7 +320,7 @@ def _counted_event(tree: ConceptTree, unit: AbilityUnit) -> BoostLink | None:
     if unit.origin != "trigger":
         return None
     facts = _event_facts(tree, unit)
-    if facts["event_row"] in ("", NO_ROW, UNCOUNTED):
+    if not how_often.row_holds(facts["event_row"]):
         return None
     return BoostLink(card=tree.name, rule="", verb="", **facts)
 

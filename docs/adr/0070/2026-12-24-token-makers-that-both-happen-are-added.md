@@ -1,5 +1,10 @@
 # A card's token makers that both happen are added (2026-12-24)
 
+Four limits on the adding, set the day after, are in
+[where two token makers do not simply add](2026-12-25-where-two-token-makers-do-not-simply-add.md): a
+kind of creature that enters, one legendary token, an event nobody counted, a token given up for
+another. Where the two differ, that file stands.
+
 A card's number is the best link within one ability and the sum over separate abilities (the
 owner's decision of 2026-11-30, point 9 of [the stated values](022-2026-11-30-the-stated-values-measured.md)).
 The token count never followed it: it kept the best of all the card's makers, which
@@ -23,7 +28,8 @@ Ghostly Dancers), "transforms into it or dies" (the back of Blightreaper Thallid
 given on purpose to a trigger phase types once for each place its object goes ("dies or is put
 into exile"). That is right for one object, which leaves once. It was wrong for "whenever another
 creature you control dies or is put into exile": some go each way. Such a trigger's two events
-have two keys where a count of its own answers each (`how_often.one_count`). Syr Vondam: its
+have two keys where a row of its own answers each (`how_often.one_count`; Syr Vondam's exile has a
+step of the ladder, .1 a turn, no count). Syr Vondam: its
 counters 2.91 to 3.66 points, its life .86 to 1.05, its own leaving still once. Where one row
 counts both, they stay one (an artifact that leaves: Psychomancer, Shard of the Void Dragon,
 Slagstone Refinery).
@@ -49,7 +55,7 @@ Extricator of Sin's own tokens are Eldrazi, which its back may not give up: noth
 line counts the defenders out as it enters, itself among them; its second says "another", so it
 sees those that enter later alone. Crescent Island Temple the same with Shrines.
 
-**What moved.** 14 limited cards, 4.9% of play, all up, and one more in its life and counters
+**What moved.** 14 limited cards, .20% of play, all up, and one more in its life and counters
 alone (Syr Vondam); on the boards of Brawl and Commander 56 cards, those 14 among them. No card
 with one maker moves (Esika's Chariot and Specimen Collector have their second, a copy, in the
 worth alone). The tuner reads the count (`need_reads.death_impact`, each token one more creature
@@ -59,13 +65,12 @@ wants every token the card makes, so each reads the sum.
 
 ## Before anything reads this number
 
-- An event nobody counted keeps the count's stated half a turn, and a second maker on such an
-  event now adds it where it was hidden: HIGH for "transforms into" a werewolf's or a transformed
-  card's front (Huntmaster of the Fells .97 to 1.77, .006% of limited's play), for "becomes the
-  target of an Aura spell" (Brine Comber).
+- An event nobody counted keeps the count's stated half a turn where it is the card's only maker. A
+  second maker on such an event added it for one day (Huntmaster of the Fells .97 to 1.77, .00025%
+  of limited's play); since 2026-12-25 it is the card's alternative.
 - Cemetery Protector's "whenever you play a land or cast a spell, if it shares a card type with
   the exiled card" reads both at the condition value; the one card exiled answers one of the
-  two as a rule. HIGH (no limited play).
+  two as a rule. Since 2026-12-25 the land, which no row counts, is the alternative.
 - The tuner calls `impact.bodies` itself, which reads a back turned over for mana as always there:
   Blightreaper Thallid's sum is 1.43 there and .56 on the card's sheet (.87 and .38 before). HIGH.
 - The attack trigger of a creature and an ability of its own that costs mana alone are held to be

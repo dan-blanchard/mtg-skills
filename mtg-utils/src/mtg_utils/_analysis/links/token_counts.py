@@ -24,7 +24,7 @@ holds no number but 0 and 1."""
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, NamedTuple, cast
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import fed, gates, having, how_many, how_often
@@ -41,6 +41,7 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.links.bodies import BodyLink, PricedEvent
     from mtg_utils._analysis.links.boosts import BoostLink
     from mtg_utils._analysis.links.creature_body import CreatureBody
+    from mtg_utils._analysis.links.deaths import DeathLink
     from mtg_utils._analysis.links.how_many import Spread
     from mtg_utils._analysis.links.impact import Board, Stays
     from mtg_utils._analysis.links.token_bodies import TokenBodyLink
@@ -76,6 +77,15 @@ PLUS_COUNTER = "P1P1"
 PLUS_COUNTED = f"Counters:GE:1:{PLUS_COUNTER}"
 #: A noncreature permanent of a type entered under your control, by its row.
 ENTERED = {"Artifact": "enters_artifact", "Enchantment": "enters_enchantment"}
+#: Why a second maker is not added to the first, as a sheet says it: the card's
+#: alternative (``impact.sum_key``).
+NOT_ADDED = "a second maker on an event nobody counted: not added to the first"
+#: Two makers of one legendary token (``token_body_impact``).
+ONE_AT_A_TIME = (
+    "two makers of one legendary token, one of which stays (CR 704.5j): the better one"
+)
+#: What a removal's own side does not charge (:func:`counted_with_the_tokens`).
+GIVEN_FOR_A_TOKEN = "given up for a token of its own: counted off the tokens it makes"
 _EVENTS = {having.GAINED, LEFT, SECOND_SPELL, *ENTERED.values()}
 #: The counts of an own turn's end a condition asks a number of: what happened that
 #: turn, the cards in your hand, the creature cards in your graveyard.
@@ -639,39 +649,71 @@ def asks_price(link: BodyLink) -> bool:
     return bool(link.price) and link.repeatable and not link.branch
 
 
-def given_to_another(card: dict, board: Board) -> Mapping[str, float]:
-    """PER TOKEN MADE, by the ability that makes it: how often another of the card's
-    makers gives it up for its own ("sacrifice an Egg, then create a 3/3 green Dinosaur
-    creature token"): the creatures of that kind the line gives up, as the removal
-    number counts them (``impact.card_link_impact``), over the tokens of the kind the
-    card makes. Only a kind the line names: what gives up any creature takes one of the
-    average deck's, which that number charges. LOW: the turns the token stood first."""
-    from mtg_utils._analysis.links import impact
+def beside_words(links: Sequence[BodyLink]) -> tuple[str, ...]:
+    """Why a card's second maker is not added to its first (:data:`NOT_ADDED`)."""
+    from mtg_utils._analysis.links.impact import sum_key
+
+    keys = {sum_key(link) for link in links}
+    waits = [(face, key) for face, key in keys if key.startswith("alt:")]
+    beside = any(face == other and key != a for face, key in waits for other, a in keys)
+    return (NOT_ADDED,) if beside else ()
+
+
+class _Given(NamedTuple):
+    """An ability of the card that gives up a token of a kind it names for tokens of
+    its own: the leave link of what it gives up, the links of what it makes, and those
+    of the lines that made what it gives up."""
+
+    paid: DeathLink
+    buys: tuple[TokenBodyLink, ...]
+    fed_by: tuple[TokenBodyLink, ...]
+
+
+def _given_up(card: dict) -> tuple[_Given, ...]:
     from mtg_utils._analysis.links.deaths import card_leave_links
     from mtg_utils._analysis.links.token_bodies import card_token_body_links
 
     makers = card_token_body_links(card)
-    buys = {link.ability for link in makers}
-    if len(buys) <= 1:
-        return {}
-    given: dict[str, float] = {}
+    if len({link.ability for link in makers}) <= 1:
+        return ()
+    out: list[_Given] = []
     for paid in card_leave_links(card, "you"):
         kinds = {
             k.removeprefix(_OF_KIND) for k in paid.narrowed if k.startswith(_OF_KIND)
         }
-        named = paid.route == "sacrifice" and paid.whose == "yours" and kinds
-        if not named or paid.ability not in buys:
+        if not (paid.route == "sacrifice" and paid.whose == "yours" and kinds):
             continue
-        fed_by = [
-            link
-            for link in makers
-            if link.ability != paid.ability and kinds <= set(link.kinds)
-        ]
-        made = sum(impact.body_worth(card, link, board) for link in fed_by)
-        if made > 0:
-            gone = impact.card_link_impact(card, paid, board, "yours")
-            for ability in {link.ability for link in fed_by}:
-                given[ability] = min(1.0, given.get(ability, 0.0) + gone / made)
+        buys = tuple(link for link in makers if link.ability == paid.ability)
+        others = (link for link in makers if link.ability != paid.ability)
+        fed_by = tuple(link for link in others if kinds <= set(link.kinds))
+        if buys and fed_by:
+            out.append(_Given(paid, buys, fed_by))
+    return tuple(out)
+
+
+def counted_with_the_tokens(card: dict, paid: DeathLink) -> bool:
+    """Whether what a leave link of ``card`` gives up is off the tokens the card makes
+    already (:func:`given_to_another`), so no removal's loss (G770 (3), G777 (3): one
+    price, one family)."""
+    return any(one.paid == paid for one in _given_up(card))
+
+
+def given_to_another(card: dict, board: Board) -> Mapping[str, float]:
+    """PER TOKEN MADE, by the ability that makes it: how often another of the card's
+    makers gives it up for its own ("sacrifice an Egg, then create a 3/3 green Dinosaur
+    creature token"): so many a use, at the buying line's own uses, over the tokens of
+    the kind the card makes. Only a kind the line names: what gives up any creature
+    takes one of the average deck's, which the removal number charges. LOW: the turns
+    the token stood first."""
+    from mtg_utils._analysis.links.impact import body_worth
+
+    given: dict[str, float] = {}
+    for paid, buys, fed_by in _given_up(card):
+        made = sum(body_worth(card, link, board) for link in fed_by)
+        uses = max(body_worth(card, replace(link, count=1), board) for link in buys)
+        gone = uses * (paid.amount or 1)
+        for ability in {link.ability for link in fed_by} if made > 0 else ():
+            given[ability] = min(1.0, given.get(ability, 0.0) + gone / made)
     return given
 
 
