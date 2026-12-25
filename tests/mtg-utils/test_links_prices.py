@@ -66,6 +66,11 @@ CARDS = {
         test_card("Koh, the Face Stealer"),
         test_card("Studious First-Year"),
         test_card("Life Matrix"),
+        test_card("Crystalline Crawler"),
+        test_card("Triskelion"),
+        test_card("Ulasht, the Hate Seed"),
+        test_card("Dyadrine, Synthesis Amalgam"),
+        test_card("Sanctuary Warden"),
         test_card("Warren Soultrader"),
         test_card("Warden of the Inner Sky"),
         test_card("Sunshot Militia"),
@@ -427,6 +432,29 @@ def test_one_use_has_one_rate():
     # "Pay 1 life, Sacrifice another creature": the life and the creature, .78 each
     life = _figure("Warren Soultrader", "life", "yours")
     creature = _figure("Warren Soultrader", "removal", "yours: paid")
-    assert life is not None and creature is not None
+    assert life is not None
+    assert creature is not None
     assert -0.9 < life.value < -0.68
     assert abs(life.value + creature.value) < 0.02
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # three counters on a 1/1: from 2/2 to 1/1, .45 times
+        ("Triskelion", -1.2, -0.9),
+        # and the counter for mana only where the mana had a use
+        ("Crystalline Crawler", -2.3, -1.7),
+        # a 0/0 with its counters: the one taken off was on it
+        ("Ulasht, the Hate Seed", -4.6, -3.7),
+        # one from each of two creatures
+        ("Dyadrine, Synthesis Amalgam", -4.5, -3.6),
+    ],
+)
+def test_a_counter_taken_off_steps_down_from_the_size_it_has(name, low, high):
+    assert low < sum(f.value for f in _parts(name).values()) < high
+
+
+def test_a_counter_of_another_kind_is_no_step_of_size():
+    # "enters with two shield counters": no +1/+1 counter is taken off
+    assert not _parts("Sanctuary Warden")

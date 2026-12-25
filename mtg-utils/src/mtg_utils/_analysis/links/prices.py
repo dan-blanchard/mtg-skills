@@ -56,7 +56,11 @@ from mtg_utils._analysis.links.impact import (
     stays_as,
 )
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
-from mtg_utils._analysis.links.supplies import cost_count, others_tapped
+from mtg_utils._analysis.links.supplies import (
+    cost_count,
+    entering_counters,
+    others_tapped,
+)
 from mtg_utils._analysis.links.terms import terms
 from mtg_utils._analysis.links.ways import beside_price
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -104,6 +108,7 @@ ELSE = "other"
 CREW = "creatures of yours tapped before combat, as a crew is (high: one may stay home)"
 BLOCK = "a creature that did not attack, tapped: its block of that round"
 COUNTER = "a +1/+1 counter taken off: its step for the turns left"
+OTHER_KIND = "a counter of another kind is no step of size: no price"
 UPKEEP = "INFO: the mana that keeps it, on the turns it is kept, never added"
 LAND_GONE = "the land itself, exiled for its own ability: a land a use"
 AFTER_COMBAT = "tapped after combat for what needs no attack: their block alone"
@@ -450,6 +455,24 @@ def _printed(card: dict) -> int:
     return sum(int(size) for size in sizes if size.isdigit())
 
 
+def _makes_mana(unit: AbilityUnit) -> bool:
+    """Whether the line adds mana (an instruction: the cost's mana is none)."""
+    return any(tag_of(getattr(n, "effect", None)) == "Mana" for n in unit.iter_typed())
+
+
+def _each_of(unit: AbilityUnit) -> int:
+    """The permanents a counter is taken off, one each ("from each of two creatures
+    you control"): those the line chose first."""
+    return next(
+        (
+            int(getattr(node, "min", 1) or 1)
+            for node in unit.iter_typed()
+            if tag_of(node) == "ChooseObjectsIntoTrackedSet"
+        ),
+        1,
+    )
+
+
 def _counter(
     card: dict, tree: ConceptTree, at: int, key: TermsKey, one: Payment, board: Board
 ) -> Price | None:
@@ -474,9 +497,19 @@ def _counter(
     turns, _points_only = _bought(card, asked, board)
     if not turns:
         return replace(got, word=_why_not(card, asked, board))
+    # "remove a counter" of a card that enters with another kind alone: that kind
+    if (
+        kind is None
+        and entering_counters(tree, None) is not None
+        and entering_counters(tree, _PLUS_ONE) is None
+    ):
+        return replace(got, word=OTHER_KIND)
+    # taken off for mana: paid only where the mana had a use (G789 (5))
+    if _makes_mana(unit):
+        turns = pa.with_a_use(card, (name, asked.ability), turns, board)
     # a counter is one more power and one more toughness (CR 122.1a)
-    size, step = body.size or 0, _BOTH * (one.count or 1)
-    if one.uses is None and size == _printed(card):
+    size, step = body.size or 0, _BOTH * (one.count or 1) * _each_of(unit)
+    if size == _printed(card):
         size += step  # the size read holds no counter: the one taken off was on it
     paid = sum(
         n
@@ -641,6 +674,7 @@ __all__ = [
     "NOTHING_BOUGHT",
     "NO_FIGURE",
     "OPEN",
+    "OTHER_KIND",
     "THE_BODYS",
     "UNTAPPED_AGAIN",
     "UPKEEP",
