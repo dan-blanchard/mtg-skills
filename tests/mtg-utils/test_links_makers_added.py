@@ -34,8 +34,9 @@ def _near(value: float) -> object:
         ("Eldrazi Repurposer", 0.84 + 0.495, 4.77 + 2.03),
         # "when this creature enters and whenever it attacks while saddled"
         ("Autarch Mammoth", 0.605 + 0.188, 5.58 + 1.41),
-        # an Egg given up for each 3/3 (.52 of them) comes off the two Eggs made, once
-        ("Palani's Hatcher", 1.49 + 0.52 - 0.52, 6.37 * (1 - 0.52 / 1.49) + 5.22),
+        # an Egg given up for each 3/3 (1.03 of them, 9.6 points each) comes off the two
+        # Eggs made, once
+        ("Palani's Hatcher", 1.49 + 1.03 - 1.03, 6.37 * (1 - 1.03 / 1.49) + 9.9),
     ],
 )
 # invariant: two makers on counted events are still added

@@ -227,6 +227,7 @@ def test_nothing_reads_the_number():
         # how often a prepared spell's second-of-an-event line goes off (row PS.1)
         "_analysis/links/faces.py",
         "_analysis/links/families.py",
+        "_analysis/links/fed.py",
         # who is of a kind, and how often an event comes: no number of the file
         "_analysis/links/gates.py",
         # the chance of a kind reads its input file (batch B8)

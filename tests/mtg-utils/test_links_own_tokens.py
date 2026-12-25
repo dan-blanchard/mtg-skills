@@ -6,16 +6,23 @@ import pytest
 from mtg_utils._analysis.links import (
     ability_boost_impact,
     boost_impact,
+    deaths,
+    draws,
+    fed,
+    how_often,
     impact,
+    life,
     made_body_impact,
     mana_impact,
     mana_use,
 )
+from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.life_impact import life_moved
 from mtg_utils._analysis.links.token_counts import own_tokens
+from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
 
@@ -208,3 +215,132 @@ def test_you_gain_1_life_beside_each_opponents_loss_is_yours():
 def test_its_own_tokens_never_lower_a_condition_on_several():
     drawn = cards_gained(test_card("Metallurgic Summonings"), COMMANDER)
     assert 0.0395 < drawn < 0.0405
+
+
+def _events(name: str, board: impact.Board = LIMITED) -> float:
+    """How often over a game the one trigger of a card that waits for a kind goes off,
+    its own part beside the average deck's."""
+    card = test_card(name)
+    ((tree, unit, event),) = [
+        (tree, unit, event)
+        for tree in trees_for(card)
+        for unit in tree.units
+        if (event := how_often.event_of(tree, unit)) and event.of
+    ]
+    event = fed.fed_event(card, tree, unit, event, board)
+    out = impact.arrival_profiles(
+        impact.printed_value(card), board, impact.stays_as(card)
+    )
+    return sum(n for _turn, n in how_often.over(event, board, out))
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # its own death once (.55 of the copies of a two-drop), and one in twenty of the
+        # .9 others that die while it is out: once in all was .87
+        ("Rundvelt Hordemaster", 0.5, 0.62),
+        # its own .49 less the row's .3 of it, and .3 of the .79 others: .57
+        ("Xathrid Necromancer", 0.5, 0.65),
+        # .4 Saprolings at an average out, each dying .17 a round, 1 in 100 others: .1
+        ("Slimefoot, the Stowaway", 0.07, 0.14),
+        # its own .25, .34 Elementals made and a third of them dead while it is out
+        ("Omnath, Locus of Rage", 0.3, 0.45),
+        # a creature more a Mutant each combat, 1 to 2.5 of them, each dying .16 a round,
+        # a third of it on your turn: .18; .19 of the .7 others there: .04
+        ("Jenova, Ancient Calamity", 0.17, 0.27),
+        # either of two types: Elves .06, Berserkers .01 of the .87 that die
+        ("Skemfar Avenger", 0.04, 0.09),
+        # its own .5 and a tenth or so of the others: a Zombie or a Mutant
+        ("The Ghoul, Gunslinger", 0.45, 0.68),
+        # an attacker of two types: its own death on your turn (.15), and .012
+        ("Kithkin Mourncaller", 0.11, 0.21),
+    ],
+)
+def test_a_type_that_dies_is_its_share_of_your_deaths_and_its_own(name, low, high):
+    assert low < _events(name) < high
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # its own attack on .42 of the 2.5 turns after it came, and a Lizard among the
+        # attackers of .09 of the rest: 1.09
+        ("Hired Claw", 0.95, 1.2),
+        # .795 Bears of 4/4, each attacking .42 of the turns after: .29; a creature of
+        # power 4 among the others' attacks on a sixth of .9 turns: .15
+        ("The Earth King", 0.35, 0.55),
+        # itself .42 of the turns after it came, and a Bat in twenty of the attackers
+        ("Zoraline, Cosmos Caller", 0.58, 0.76),
+    ],
+)
+def test_a_type_that_attacks_is_its_share_of_your_attackers_and_its_own(
+    name, low, high
+):
+    assert low < _events(name) < high
+
+
+def test_an_army_its_own_lines_amass_attacks_as_a_creature_does():
+    # no count of tokens holds an Army: the line reads one creature's attack each turn
+    tree = trees_for(test_card("March from the Black Gate"))[0]
+    assert [how_often.event_of(tree, u) for u in tree.units if u.trigger_event] == [
+        None,
+        None,
+    ]
+
+
+# invariant: a card of the colour it asks has no counted share (the owner, 2026-12-16)
+def test_a_colour_asked_by_a_card_of_it_keeps_the_condition_value():
+    card = test_card("Ayara, First of Locthwain")
+    events = [
+        event
+        for tree in trees_for(card)
+        for unit in tree.units
+        if (event := how_often.event_of(tree, unit))
+    ]
+    assert events
+    assert all(e.narrowed and not e.of for e in events)
+
+
+# invariant: the number moves, never what a commander is found to wait for (G781 (5))
+@pytest.mark.parametrize(
+    "name", ["Omnath, Locus of Rage", "Slimefoot, the Stowaway", "Rundvelt Hordemaster"]
+)
+def test_the_death_stays_a_need_of_the_card(name):
+    links = [
+        *draws.card_draw_links(test_card(name)),
+        *life.card_life_links(test_card(name)),
+    ]
+    assert any(link.delivery == "triggered:dies" for link in links)
+
+
+def _made_by(name: str, delivery: str, board: impact.Board = LIMITED) -> float:
+    card = test_card(name)
+    (made,) = [m for m in card_body_links(card) if m.delivery == delivery]
+    return impact.body_worth(card, made, board)
+
+
+def test_the_eggs_it_has_just_made_answer_its_own_condition():
+    # Palani's Hatcher: .74 of the copies are cast, .96 of them there at the combat that
+    # follows, with both Eggs: .72; a turn later .68 are, and the other Egg on .68 of
+    # those: .32; no third Egg. Once at the condition value was .52
+    assert 0.95 < _made_by("Palani's Hatcher", "triggered:phase") < 1.12
+    assert 0.7 < _made_by("Palani's Hatcher", "triggered:phase", BRAWL) < 0.85
+
+
+# invariant: what asks for none of the kind, or for what it alone makes, reads as it did
+def test_a_condition_its_own_line_alone_answers_waits_as_before():
+    assert 0.5 < _made_by("Ophiomancer", "triggered:phase") < 0.65
+
+
+def test_a_price_of_its_own_tokens_two_abilities_ask_is_no_chance():
+    # Skeletal Vampire comes with two Bats: one for each ability that gives one up
+    prices = [
+        link
+        for link in deaths.card_leave_links(test_card("Skeletal Vampire"), "you")
+        if link.role == "cost"
+    ]
+    assert len(prices) == 2
+    for link in prices:
+        assert link.unpriced == ()
+        assert (link.counter_uses.each, link.counter_uses.start) == (1, 1)

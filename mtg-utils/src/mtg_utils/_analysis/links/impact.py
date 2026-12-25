@@ -4522,7 +4522,7 @@ def use_turns(
         )
     if delivery == "triggered:phase" or kind == "static":
         pass
-    elif delivery == "triggered:attacks":
+    elif delivery == "triggered:attacks" and not counted:
         factor *= board.attack_rate
     elif kind == "triggered" and isinstance(event, how_often.Event) and rate is None:
         # any other event, at its counted rate by own turn (or the ladder's step)

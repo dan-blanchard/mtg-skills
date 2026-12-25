@@ -72,6 +72,8 @@ LADDER_ROW = "R2E.G717.h4"
 #: attacks, the card becoming tapped, its own combat (``deaths.COMBAT_EVENTS``).
 LANDS, THEIR_LAND = "land_enters", "their_land"
 YOU_ATTACK, ENTERS_OR_ATTACKS = "attacked", "entersorattacks"
+#: The creatures of yours that attack, one each ("whenever an Elf you control attacks").
+ATTACKERS = "attackers"
 TAPPED, COMBAT = "becomes_tapped", "combat"
 #: The same of a card that is no creature: a land, for its mana.
 TAPPED_FOR_MANA = "becomes_tapped_for_mana"
@@ -130,6 +132,8 @@ _OF_CREATURES = _CREATURE_CASTS | {
     "gave_creature",
     f"{_MIRRORED}gave_creature",
     HITS,
+    ATTACKERS,
+    YOU_ATTACK,
 }
 #: The rows of a token's coming and going, and of what you sacrifice, tokens among it.
 _TOKENS = frozenset({"enters_token", "leaves_token", "gave_permanent"})
@@ -234,7 +238,10 @@ def narrow_share(event: Event, turn: int, board: Board) -> float:
     kind = event.of
     share = hitters(kind, turn, board) if kind else 1
     if kind and having.hitter_share(kind, turn, board) is not None:
-        share = 1 - (1 - share) ** _together(event, board, turn)
+        if event.row == YOU_ATTACK:
+            share = having.one_attacks(share, turn)
+        else:
+            share = 1 - (1 - share) ** _together(event, board, turn)
     elif kind or not event.narrowed:
         return share
     return share * (qp.factor(qp.row("Q1.1")) if event.narrowed else 1)
@@ -269,8 +276,13 @@ def asked_kind(row: str, kinds: Iterable[str]) -> str | None:
     if not (rows and all(one in _OF_CREATURES for one in rows)):
         return None
     cast_ones = all(one in _CREATURE_CASTS for one in rows)
-    kind = having.AND.join(k for k in kinds if not (cast_ones and k == "NonToken"))
-    return kind if not kind or having.share_counted(kind) else None
+    asked = [k for k in kinds if not (cast_ones and k == "NonToken")]
+    kind = having.AND.join(asked)
+    if not kind or having.share_counted(kind):
+        return kind
+    # "another nontoken Elf": the Elves are counted, their tokens among them (HIGH)
+    kind = having.AND.join(k for k in asked if k != "NonToken")
+    return kind if having.names_a_type(kind) and having.share_counted(kind) else None
 
 
 def event_of(tree: ConceptTree, unit: AbilityUnit) -> Event | None:
@@ -571,6 +583,13 @@ def widened(tree: ConceptTree, unit: AbilityUnit, others: object) -> str:
         return NO_ROW if past else f"{COMBAT}:damage_creature"
     if event == "deals_damage":
         return HITS if hits_a_player(trig) else ""
+    if event == "attacks" and tag_of(others) == "Typed":
+        # "an Elf you control attacks": each that does, of a kind a file counts
+        kinds = [k for k in _narrowing(others) if k not in ("Another", "Attacking")]
+        theirs = side_named(others) == "theirs"
+        return (
+            ATTACKERS if kinds and not theirs and asked_kind(ATTACKERS, kinds) else ""
+        )
     if event == "changes_zone" and (ways := list_field(trig, "zone_change_clauses")):
         return _JOINED.join(row for row in map(_of_a_way, ways) if row)
     if event == "changes_zone":
@@ -602,7 +621,10 @@ def widened(tree: ConceptTree, unit: AbilityUnit, others: object) -> str:
         if side == "yours" and any(_SUBTYPE in token for token in kinds):
             if event == "sacrificed":
                 return _ladder(ONE_KIND_GIVEN)
-            return _of_a_kind(kinds) if event == "enters" else ""
+            if event == "enters":
+                return _of_a_kind(kinds)
+            if any(_kinds(one) != ("Creature",) for one in arms_of(others)):
+                return ""  # "a Clue is put into a graveyard"
         moved = "leaves" if event in _GONE else event
         # "your attacking creature or an opponent's blocking one": each arm on its side,
         # two arms of one kind and side the once
@@ -965,7 +987,7 @@ def sides(
     counted: Sides | None
     if row.startswith(DYING) and _JOINED not in row:
         every = sides(row.removeprefix(DYING), board, turn, once=once, colours=colours)
-        dying = _deaths_among_leavings(board, turn)
+        dying = deaths_among_leavings(board, turn)
         return every[0] * dying, every[1] * dying
     if who == _ANYONES:
         row = f"{_YOUR_CAST}:{kind}{_JOINED}{_OPPONENTS}:{kind}"
@@ -1009,6 +1031,9 @@ def sides(
         counted = own, after
     elif row == YOU_ATTACK:
         counted = float(having.turn_counts()["attackers"][_key(turn)][0]), 0.0
+    elif row == ATTACKERS:
+        many = having.turn_counts()["attackers"][_key(turn)][0]
+        counted = float(many) if once else having.attackers_a_turn(turn), 0.0
     elif row in (ENTERS_OR_ATTACKS, TAPPED):
         counted = board.attack_rate, 0.0
     elif row == TAPPED_FOR_MANA:
@@ -1111,7 +1136,7 @@ def on_turn(event: Event, board: Board, turn: int) -> Sides:
     )
 
 
-def _deaths_among_leavings(board: Board, turn: int) -> float:
+def deaths_among_leavings(board: Board, turn: int) -> float:
     """How many of your creatures that leave the battlefield in a round die."""
     gone = board.your_creatures_leaving("leaves", turn)
     dying = board.your_creatures_leaving("dies", turn)

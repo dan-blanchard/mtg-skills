@@ -8893,8 +8893,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   "whenever Zoraline enters or attacks" (Zoraline, Cosmos Caller; Vengeful Ancestor). No figure moves by it today.
 - **30 cards with a back are read otherwise by `impact.bodies` than by their sheets** (the tuner's side of the line above):
   Tetzin, Gnome Champion 2.84 against .59, Polukranos Reborn 2.28 against .45.
-- **Palani's Hatcher's 3/3 reads LOW**: .52, by hand 1.25: its combat step asks for an Egg, which its own first line
-  makes (own tokens).
 - **Gorilla Tactics is cast OR discarded**, one copy goes one way, and the two are added (.78 to 1.18): its discard has the key
   `1`, Metrognome's same words `hand:1`.
 - **Syr Vondam's exile event** stands on the row "put into a graveyard", a step of the ladder (.1), no count of its own.
@@ -8948,15 +8946,12 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 
 ### Left by "where two token makers do not simply add" (2026-12-25)
 
-- **A creature type of yours that dies** (57 triggers, .080% of limited's play: Rundvelt Hordemaster, Xathrid Necromancer,
-  Jenova, Ancient Calamity) counts once, or once for each such token the card makes, because a deck that runs the card runs its tribe; a kind that enters or hits is read at its share. One of the two is to be chosen.
-- **An attack by a kind** (104 triggers on a counted kind: Hired Claw, The Earth King) is read at the rate of attacks, whatever the kind.
 - **Events with no row**: a land played (Cemetery Protector; Pia Nalaar, Consul of Revival, whose cast from exile has none either), a card played (Rendmaw, Creaking Nest), "this
   creature or another Spirit deals combat damage" (Millicent, Restless Revenant), whose own hits at least are counted.
 - **Kinds no file counts** keep the condition value: "toughness greater than its power" (Fecund Greenshell), unpaired, modified, "nontoken" of
   artifacts and enchantments, some creature types together with "nontoken".
-- **What the card's own tokens of the kind do**: their hits stay at the condition value (Mu Yanling, Wind Rider), their deaths are not counted (Thopter
-  Shop, Hungry Lynx's Rats). LOW for the second.
+- **What the card's own permanents of the kind do where nobody counts how a thing fights**: a Vehicle's hits (Mu Yanling, Wind Rider),
+  an Army's attacks (March from the Black Gate). A creature it makes for an OPPONENT is not in "whenever a Rat dies" (Hungry Lynx). LOW.
 - **A card's own cycling or discard** is the alternative no better than the cast in the removal, life and draw numbers (`alt:hand:`, 53
   links: Decree of Pain), and the better of the two in the token count (`hand:`), which is right: one copy goes one way.
 - **`how_often.is_counted`** (the draw and life numbers) takes the words "uncounted" and "kicked" for a count (21 links: Ash
@@ -8980,5 +8975,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 
 - **A pick of a kind the card makes** ("target Goblin you control": `boost_impact.pick_reach`) and a condition on MORE than one of a kind
   do not ask the card's own yet.
-- **A creature type of yours that dies or attacks** (G781) still reads by the older sentence of `deaths._watched_tokens`.
+- **A deck built round a type** (G781, outside limited): "whenever a Goblin you control dies" reads the played cards' share of Goblins,
+  LOW for the deck that runs the card; the deck's own list is what would say it.
+- **An incubated token's other face** is no Phyrexian of the card's own yet (Gift of Compleation).
 - **The tap of a token that copies its maker** (The Notary Hobbits: each of the two makes mana too) is in no figure.

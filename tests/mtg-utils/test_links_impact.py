@@ -807,9 +807,9 @@ def test_false_wipes_are_no_wipes():
         assert _theirs(name, dies=False) < 1.5, name
 
 
-def test_a_tribe_the_card_makes_is_capped_by_what_it_makes():
-    """Omnath, Locus of Rage's Elementals die no more often than it makes
-    them; not a one-in-twenty share."""
+def test_a_tribe_the_card_makes_dies_as_its_tokens_do_and_itself_once():
+    """Omnath, Locus of Rage, "or another Elemental": its own death once and its
+    tokens', beside a one-in-twenty share of the others' (G781)."""
     from mtg_utils._analysis.links.impact import bodies
 
     card = test_card("Omnath, Locus of Rage")
@@ -817,7 +817,10 @@ def test_a_tribe_the_card_makes_is_capped_by_what_it_makes():
     # its seven-mana cast (Dan's decision, 2026-11-30): fewer than one a game
     made = bodies(card, COMMANDER)
     assert 0.5 < made < 1
-    assert _theirs("Omnath, Locus of Rage", dies=False) <= made
+    # by hand: it dies on half of its copies, a third of what it makes dies while it
+    # is out (.23), and .05 Elementals of the rest of the deck: .78 aims of 3 damage
+    aims = 0.5 + made / 3 + 0.05
+    assert 0.9 * aims < _theirs("Omnath, Locus of Rage", dies=False) < aims
 
 
 def test_the_combat_shares_and_the_engines_creature_stay_are_the_measured_ones():

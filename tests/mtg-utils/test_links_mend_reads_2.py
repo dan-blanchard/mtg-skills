@@ -4,7 +4,7 @@ code was asked."""
 
 import pytest
 
-from mtg_utils._analysis.links import boosts, draws, gates, how_many
+from mtg_utils._analysis.links import boosts, draws, gates, how_many, how_often
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links.cost_impact import mana_saved
 from mtg_utils._analysis.value_readout import card_readout
@@ -133,14 +133,16 @@ def test_a_card_that_dies_is_one_of_the_deaths_it_counts():
 @pytest.mark.parametrize(("turn", "part"), [(5, 0.282), (7, 0.338), (9, 0.366)])
 def test_your_creatures_die_on_your_own_turn_less_than_half_the_time(turn, part):
     """Jenova, Ancient Calamity, "whenever a Mutant you control dies during your turn":
-    of your creatures that leave in a round, those that leave on your own turn."""
+    of your creatures that leave in a round, those that leave on your own turn: the
+    event's own half (G781), asked by no gate a second time."""
     card = test_card("Jenova, Ancient Calamity")
     (link,) = draws.card_draw_links(card)
-    ((tree, at),) = [gates.unit_of(card, link)]
-    ((gate,), whole) = gates.unit_gates(card, tree, at, link)
-    assert whole
-    there = gates.when(gate, 4.0, im.LIMITED, im.stays_as(card))
-    assert there(turn) == pytest.approx(part, abs=0.002)
+    event = link.rate_event
+    assert (event.of, event.own) == ("Subtype:Mutant", True)
+    yours, theirs = how_often.sides(event.row, im.LIMITED, turn)
+    assert yours / (yours + theirs) == pytest.approx(part, abs=0.002)
+    assert how_often.on_turn(event, im.LIMITED, turn)[1] == 0
+    assert gates.share(link, card, im.LIMITED) in (None, 1.0)
 
 
 @pytest.mark.parametrize(

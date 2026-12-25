@@ -2231,17 +2231,17 @@ def test_whose_permanent_it_takes(name, whose):
     assert all(link.whose == whose for link in links if link.whose != "self")
 
 
-def test_a_watched_creature_type_the_card_makes_is_read():
-    """Omnath, Locus of Rage makes the Elementals it waits for; a creature
-    type the card makes none of is no board share and counts once."""
+def test_a_watched_creature_type_is_its_events_kind():
+    """Omnath, Locus of Rage waits for an Elemental to die: your creatures'
+    deaths at that type's counted share, its own tokens beside (G781)."""
     (omnath,) = [
         link
         for link in _creature_links("Omnath, Locus of Rage")
         if link.delivery == "triggered:dies"
     ]
-    assert omnath.watched_made
+    assert not omnath.watched_made
     assert not omnath.unpriced
-    assert not any(t.startswith("Subtype:") for t in omnath.watched)
+    assert (omnath.rate_event.of, omnath.rate_event.fed) == ("Subtype:Elemental", True)
 
 
 def test_a_cost_riders_condition_and_a_cast_condition_hold():

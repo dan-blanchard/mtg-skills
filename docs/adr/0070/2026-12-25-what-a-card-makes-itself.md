@@ -40,6 +40,31 @@ own line that takes one out (Along the Crooked Way .91 to 3.7 points); "each opp
 own discard; a land its own line made a creature with haste is tapped for mana on every own turn (Badgermole Cub .26 to
 1.07 mana that had a use). Thriving Skyclaw's .16 counters stay: how often its three energy pay an attack is counted.
 
+**A type of yours that dies or attacks** (the coordinator's G781; `fed.fed_event`, `boosts.event_read`): a card that asks
+for a type is not read as a deck of that type. "Whenever a Goblin you control dies" was once in a game, or each token the
+card makes; it is now three parts. (1) The card's own death where its words name it, once, at its body's own rate (CR
+700.4, 603.10a: it sees itself die). (2) Your creatures' deaths of each round the card is out, times the type's counted
+share in the sets that ask for it (G764), as a type that enters or hits is read; two types ("another Elf or Berserker")
+have both shares, "during your turn" and "an attacking Elf" the half that falls on your turn. (3) Its own tokens of the
+type, and the creatures its line turns into it for good: as many as stand on that turn, each at a made token's own rate of
+leaving. "An Elf you control attacks" is your attackers of the turn (`how_often.ATTACKERS`, `having.attackers_a_turn`)
+times the share; "you attack with one or more Elves" a turn with at least one among the attackers (`having.one_attacks`),
+never every attack; its own body and tokens attack from the turn after they come (CR 302.6). Limited: Rundvelt Hordemaster
+.44 to .29 cards, Xathrid Necromancer 1.14 to .58 Zombies, Omnath, Locus of Rage 1.88 to 1.05 life aimed, Slimefoot, the
+Stowaway 1.08 to .10 life, Jenova, Ancient Calamity .51 to .45 cards, Diregraf Captain .80 to .05 life, Hired Claw .86 to
+1.03 life, The Earth King 2.8 to 1.2 lands. A kind no file counts, a colour asked by a card of that colour, and a kind
+whose own maker's fighting nobody counts (a Vehicle, an Army, a land that is a creature for one turn) keep the reading
+they had. The link stays on every such card: only how often it goes off moved.
+
+**A condition its own tokens answer.** "At the beginning of combat, if you control one or more Eggs, sacrifice an Egg, then
+create a 3/3" on the card that makes the Eggs (Palani's Hatcher) was once at the one condition value. It now asks each
+turn for one of its own that still stands (`token_counts._one_of_its_own`): the combat follows the main phase the card is
+cast in, so the first is always there; the second needs the card and the other Egg a turn later, and there is no third.
+.52 to 1.03 a copy (1.25 where no Egg ever dies). A line that asks for what it alone makes (Sliver Hive) waits as before.
+A price paid with the card's own tokens is a delay, never a chance (the owner's G85), now also where two abilities ask for
+the same tokens and the card comes with one for each, and where the ability makes more of what it gives up: Skeletal
+Vampire's Bats. No figure of it moves: its uses were not held by that price.
+
 **Who asks.** A use that waits out summoning sickness (CR 302.6) is no newcomer's: the tokens are those of the copies
 that came on an earlier turn. A chapter is asked of the Sagas that came so many turns before (CR 715.2b), and what the
 chapters before it made is three where they say three. What ONE resolution makes before it goes on ("create X Fractals,
@@ -51,6 +76,11 @@ beside 3.55 in the logs: the ruled reading, LOW for a card that is all loop.
 
 ## Before anything reads this number
 
+- LOW outside limited for a deck built round the type: Brawl and Commander read the played cards' share of it (a Goblin
+  deck's Goblins are far more than one creature in thirty). LOW: a type's attackers with haste; an incubated token's
+  other face (Gift of Compleation).
+- HIGH: "another Elf dies" keeps the card's own death among the counted share where it is an Elf; two types are added
+  though one creature may be both; a "nontoken" one is counted with the tokens.
 - LOW: a token copying a creature nobody knows, one an option of a choice makes, one made as the card dies, one of
   another face of the card; the tap of a token that copies its maker (The Notary Hobbits' two each make mana too).
 - HIGH: a boost of tokens is priced by the house's band step, as every boost is: a 2/2 made 4/4 rises two bands (3.8

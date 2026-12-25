@@ -85,6 +85,7 @@ _EXCESS, _LOYALTY = "excessdamageall", "Loyalty"
 #: ... of damage a permanent deals; of a life gain (CR 119.9), and the keyword that
 #: turns the one into the other.
 _HIT, _GAINS = "deals_damage", ("life_gained", "lifechanged")
+_ATTACK = "attacks"
 _LIFELINK, _DOUBLE_STRIKE = "lifelink", "doublestrike"
 #: What a filter says of any card in a graveyard: whose it is, and no token.
 _OF_A_CARD = frozenset({_ANOTHER, _NONTOKEN, "Owned"})
@@ -399,30 +400,66 @@ def brings_its_kind(tree: ConceptTree, kinds: Iterable[str]) -> bool:
     back), makes a creature, or a Vehicle, that may be of the creature kind ``kinds``
     names, or turns a permanent into one: a type by the type its line gives it, any
     other kind (its size, a keyword) by any it makes. No count of the average deck's
-    creatures holds it, nor does any number say how often it fights."""
+    creatures holds it: :func:`_its_own_kind` does."""
+    made = [*_made(tree), *(one for half in _halves(tree) for one in _turned(half))]
+    bodies = [one for one in made if one & {"Creature", "Vehicle", _ARMY}]
+    return any(_is_of(one, kinds) for one in bodies)
+
+
+def makes_its_kind(tree: ConceptTree, kinds: Iterable[str]) -> bool:
+    """Whether a line of ``tree``'s card makes a creature token that may be of the kind,
+    or turns a creature of yours into it for good: what :func:`_its_own_kind` counts
+    (a copy of a creature nobody knows and an Army are none of it)."""
+    from mtg_utils._analysis.links.token_counts import turns_into
+
+    tokens = [one for one in _made(tree, known=True) if "Creature" in one]
+    return any(_is_of(one, kinds) for one in tokens) or turns_into(tree, tuple(kinds))
+
+
+def _halves(tree: ConceptTree) -> tuple[ConceptTree, ...]:
+    """The faces of ``tree``'s card."""
     from mtg_utils._card_ir.trees import trees_for
 
-    halves = trees_for({"oracle_id": tree.oracle_id}) or (tree,)
-    made = [
+    return trees_for({"oracle_id": tree.oracle_id}) or (tree,)
+
+
+def _made(tree: ConceptTree, *, known: bool = False) -> list[set[str]]:
+    """What each token the lines of ``tree``'s card make for you is; ``known``: a copy
+    of the card itself alone among the copies."""
+    return [
         {_ARMY} if tag_of(effect.node) == "Amass" else token_made(half, effect.node)
-        for half in halves
+        for half in _halves(tree)
         for unit in half.units
         for effect in unit.effects
+        if not known
+        or tag_of(effect.node) != "CopyTokenOf"
+        or tag_of(getattr(effect.node, "target", None)) == "SelfRef"
     ]
-    made += [
-        one
-        for half in halves
-        for unit in half.units
-        for one in _turned_into(half, unit)
-    ]
-    bodies = [one for one in made if one & {"Creature", "Vehicle", _ARMY}]
+
+
+def _turned(tree: ConceptTree) -> Iterator[set[str]]:
+    """What the lines of ``tree`` turn a permanent into (:func:`_turned_into`)."""
+    for unit in tree.units:
+        yield from _turned_into(tree, unit)
+
+
+def _is_of(made: set[str], kinds: Iterable[str]) -> bool:
+    """Whether what a line makes may be of the kind ``kinds`` names: a type by its own,
+    any other kind by any."""
     named = {
         arm.removeprefix(_SUBTYPE)
         for kind in kinds
         if _SUBTYPE in kind
         for arm in kind.removeprefix("Either:").split("|")
     }
-    return any(not named or named & one for one in bodies)
+    return not named or bool(named & made)
+
+
+def fights_unread(tree: ConceptTree, kinds: Iterable[str]) -> bool:
+    """Whether a line of ``tree``'s card brings a creature of the kind that no number
+    says how often it fights: a land that is one until the turn ends, a Vehicle, an
+    Army."""
+    return brings_its_kind(tree, kinds) and not makes_its_kind(tree, kinds)
 
 
 def _tokens(card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board) -> float:
@@ -896,8 +933,9 @@ def may_be(tree: ConceptTree, unit: AbilityUnit) -> bool:
         or does_it(tree, unit)
         or activates_it(tree, unit)
         or makes_it(tree, unit)
-        or hits_itself(tree, unit)
+        or fights_itself(tree, unit)
         or dies_itself(tree, unit)
+        or _asks_its_own_kind(tree, unit)
         or drinks(tree, unit)
         or _by_a_family(tree, unit)
     )
@@ -1075,24 +1113,172 @@ def hits_itself(tree: ConceptTree, unit: AbilityUnit) -> bool:
     )
 
 
-def dies_itself(tree: ConceptTree, unit: AbilityUnit) -> bool:
-    """Whether a trigger waits for the card's own death or another's of a counted kind
-    ("whenever this creature or another Zombie dies"): the kind's share is the others',
-    its own comes once a copy (G764's two parts)."""
-    from mtg_utils._analysis.links.boosts import _event_facts
+def _of_the_kind(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether what a trigger watches names the card itself: by "this creature or
+    another", or as one of the kind ("a Goblin you control" on a Goblin)."""
+    from mtg_utils._analysis.links.boosts import _watched_by
+    from mtg_utils._analysis.links.deaths import card_meets_narrowing
 
-    arms = list_field(getattr(unit.node, "valid_card", None), "filters")
+    watched = _watched_by(unit)
+    if any(tag_of(arm) == "SelfRef" for arm in list_field(watched, "filters")):
+        return True
+    kinds = _asked_kinds(unit)
     return (
-        _is_trigger(unit)
-        and trigger_def_event(cast("Any", unit.node)) == "dies"
-        and any(tag_of(arm) == "SelfRef" for arm in arms)
-        and bool(_event_facts(tree, unit)["event_of"])
+        bool(kinds)
+        and tree.is_type("Creature")
+        and _ANOTHER not in filter_predicates(watched)
+        and card_meets_narrowing(tree, kinds, None, types=True) is True
     )
 
 
-def _own_death(card: dict, tree: ConceptTree, board: Board) -> float:
+def _asked_kinds(unit: AbilityUnit) -> tuple[str, ...]:
+    """What the trigger asks of the creatures beside its own card."""
+    from mtg_utils._analysis.links.boosts import kinds_watched
+
+    return kinds_watched(unit)
+
+
+def fights_itself(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether the card's own body is one of the creatures a trigger names where it
+    waits for an attack of a counted kind of creature ("whenever you attack with one or
+    more Lizards" on a Lizard), or a hit by one (:func:`hits_itself`)."""
+    if _awaited(unit) != _ATTACK:
+        return hits_itself(tree, unit)
+    return _of_the_kind(tree, unit) and bool(_counted_kind(tree, unit))
+
+
+def _counted_kind(tree: ConceptTree, unit: AbilityUnit) -> str:
+    """The counted kind of creature a trigger's event is asked of, else ``""``."""
+    from mtg_utils._analysis.links.boosts import _event_facts
+
+    return _event_facts(tree, unit)["event_of"] if _is_trigger(unit) else ""
+
+
+def dies_itself(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether a trigger waits for the card's own death and another's of a counted kind
+    ("whenever this creature or another Zombie dies"): the kind's share is the others',
+    its own comes once a copy (G764's two parts, G781 (1))."""
+    return (
+        _awaited(unit) == "dies"
+        and _of_the_kind(tree, unit)
+        and bool(_counted_kind(tree, unit))
+    )
+
+
+def _own_death(card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board) -> float:
     """How often over a game the card itself dies, as the token count reads "when this
-    creature dies" (HIGH by the kind's share of it, which the row holds already)."""
+    creature dies", on the turns the trigger asks (:func:`_half`), less the kind's share
+    of it: the row counts it among your creatures' deaths."""
+    from mtg_utils._analysis.links import how_often
+
+    dies, event = _dying(card, tree, board), how_often.event_of(tree, unit)
+    turns = _weights(card, board)
+    if event is None or not turns:
+        return dies
+    counted = sum(
+        w * _half(event, t, board) * (1 - how_often.narrow_share(event, t, board))
+        for t, w in turns.items()
+    )
+    return dies * counted / sum(turns.values())
+
+
+def _half(event: how_often.Event, turn: int, board: Board) -> float:
+    """The share of a round's events that fall on the players' turns ``event`` asks: on
+    your own ("during your turn"), on the others', else all."""
+    from mtg_utils._analysis.links import how_often
+
+    if not (event.own or event.after):
+        return 1.0
+    yours, theirs = how_often.sides(event.row, board, turn)
+    asked = yours if event.own else theirs
+    return asked / (yours + theirs) if yours + theirs else 1.0
+
+
+def _weights(card: dict, board: Board) -> dict[int, float]:
+    """How often the card is out on each own turn."""
+    from mtg_utils._analysis.links.impact import printed_value, stays_as, turn_weights
+
+    held: dict[int, float] = {}
+    for turn, weight in turn_weights(printed_value(card), board, stays_as(card)):
+        held[round(turn)] = held.get(round(turn), 0.0) + weight
+    return held
+
+
+#: What the card's own creatures of a kind do for a trigger, by the event it waits for,
+#: as :meth:`Board.combat_rate` names it (a death it does not hold).
+_OF_ITS_OWN = {_ATTACK: "attacks", _HIT: "damage_player", "dies": "dies"}
+
+
+def _asks_its_own_kind(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether a trigger waits for a counted kind of creature to attack, hit a player or
+    die that the card's own lines make, or turn a creature into."""
+    if _awaited(unit) not in _OF_ITS_OWN or not _counted_kind(tree, unit):
+        return False
+    return makes_its_kind(tree, _asked_kinds(unit))
+
+
+def _its_own_kind(
+    card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board
+) -> float:
+    """How often over a game the creature tokens of the kind the trigger ``unit`` waits
+    for that the card's own lines have made (``token_counts.own_tokens``), and the
+    creatures they turned into it, set it off (G781 (3)): as many as are there on each
+    own turn, each attacking or hitting as a creature of yours does from the turn after
+    it is made (CR 302.6; LOW for haste), or dying as a made token leaves, at the share
+    of your creatures' leavings that are deaths. "One or more" goes off once for them
+    all, on the turns nothing else brings it."""
+    from mtg_utils._analysis.links import how_often
+    from mtg_utils._analysis.links import token_counts as tc
+    from mtg_utils._analysis.links.impact import on_own_turn
+
+    if not _asks_its_own_kind(tree, unit):
+        return 0.0
+    event, kinds = cast("Any", how_often.event_of(tree, unit)), _asked_kinds(unit)
+    does, board, gave = _OF_ITS_OWN[str(_awaited(unit))], on_own_turn(board), 0.0
+
+    def made(turn: int, at: tc.Moment) -> float:
+        own = tc.own_tokens(card, kinds, board, turn, at=at, face=tree.name)
+        return sum(one.count for one in own)
+
+    for turn, weight in _weights(card, board).items():
+        older, new = made(turn, tc.Moment.OLDER), 0.0
+        if does == "dies":
+            new = made(turn, tc.Moment.END) - older
+            older += tc.turned_into(card, kinds, board, turn, at=tc.Moment.END)
+            half = _half(event, turn, board)
+            fresh, rate = (n * half for n in _token_deaths(turn, board))
+        else:
+            older += tc.turned_into(card, kinds, board, turn, at=tc.Moment.ATTACK)
+            fresh = rate = board.combat_rate(does)
+        gone = older * rate + new * fresh
+        if event.once:
+            gone = (1 - (1 - rate) ** older * (1 - fresh) ** new) * (
+                1 - min(1.0, sum(how_often.on_turn(event, board, turn)))
+            )
+        gave += weight * gone
+    return gave
+
+
+def _token_deaths(turn: int, board: Board) -> tuple[float, float]:
+    """How often a creature token made on own turn ``turn``, and one a turn older, dies
+    in the round that begins there: what a made token's stay loses by the next own turn,
+    at the share of your creatures' leavings that are deaths."""
+    from mtg_utils._analysis.links import how_often
+    from mtg_utils._analysis.links.body_presence import read_on
+    from mtg_utils._analysis.links.boost_impact import _stays
+
+    dying = how_often.deaths_among_leavings(board, turn)
+
+    def lost(on: int) -> float:
+        there = _stays(on, read_on(board), "creature", None)
+        held = there.get(turn, 0.0)
+        return dying * (1 - there.get(turn + 1, held) / held) if held else 0.0
+
+    return lost(turn), lost(max(1, turn - 1))
+
+
+def _dying(card: dict, tree: ConceptTree, board: Board) -> float:
+    """How often over a game the card itself dies."""
     from mtg_utils._analysis.links.bodies import BodyLink
     from mtg_utils._analysis.links.impact import body_worth
 
@@ -1132,18 +1318,19 @@ def _own_combat(
     card: dict, unit: AbilityUnit, tree: ConceptTree, board: Board
 ) -> float:
     """How often over a game the card's own body, as it fights, brings what the trigger
-    ``unit`` waits for (:func:`hits_itself`, :func:`drinks`), by ``Board.combat_rate``:
-    its hits on a player as "when this creature deals combat damage to a player" reads
-    them; with lifelink each attack and each block, damage either way (CR 510.1). It
-    attacks from the turn after it comes, sooner with haste alone (CR 302.6, 702.10b).
+    ``unit`` waits for (:func:`fights_itself`, :func:`drinks`), by
+    ``Board.combat_rate``: its hits on a player as "when this creature deals combat
+    damage to a player" reads them; with lifelink each attack and each block, damage
+    either way (CR 510.1). It attacks from the turn after it comes, sooner with haste
+    alone (CR 302.6, 702.10b).
 
-    A HIT BY ITS OWN KIND (G764) is read in two parts that never overlap: its own hits,
-    whole, and the others' as :func:`how_often.on_turn` reads them by the kind's share,
-    which counts every hit of yours; this takes its own out of that. With double strike
-    its own count twice where the line goes off for each (CR 702.4b). "One or more"
-    goes off once a turn one of them comes: its own, and the others' on the turns it
-    brings none. A lifelink body's gain that goes off once counts on the turns nothing
-    else brings."""
+    A HIT, OR AN ATTACK, BY ITS OWN KIND (G764, G781) is read in two parts that never
+    overlap: its own, whole, and the others' as :func:`how_often.on_turn` reads them by
+    the kind's share, which counts every one of yours; this takes its own out of that.
+    With double strike its own hits count twice where the line goes off for each (CR
+    702.4b). "One or more" goes off once a turn one of them comes: its own, and the
+    others' on the turns it brings none. A lifelink body's gain that goes off once
+    counts on the turns nothing else brings."""
     from mtg_utils._analysis.links import how_often
     from mtg_utils._analysis.links.deaths import _can_be_sick
     from mtg_utils._analysis.links.impact import (
@@ -1152,16 +1339,17 @@ def _own_combat(
         stays_as,
     )
 
-    event, hits = cast("Any", how_often.event_of(tree, unit)), hits_itself(tree, unit)
+    event, hits = cast("Any", how_often.event_of(tree, unit)), fights_itself(tree, unit)
+    does = _OF_ITS_OWN.get(str(_awaited(unit)), "")
     fights = "attacks" if event.own else "blocks" if event.after else "attacksorblocks"
     twice = _DOUBLE_STRIKE in {normalised_keyword_name(k) for k in tree.card_keywords}
-    each = 1 + (twice and not event.once)
+    each = 1 + (twice and not event.once and does == "damage_player")
     asked = _of_its_kind(tree, unit, event)
     waits_a_turn, gave = _can_be_sick(tree), 0.0
     for came, turns in arrival_profiles(printed_value(card), board, stays_as(card)):
         for turn, weight in turns:
             its = board.combat_rate(
-                "damage_player" if hits else fights,
+                does if hits else fights,
                 attacking=turn > came or not waits_a_turn,
             )
             if hits and turn > came:
@@ -1228,10 +1416,11 @@ def beside(card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board) -> fl
     family = _by_a_family(tree, unit)
     # its tokens as they enter, its own body as it fights
     here = _tokens(card, tree, unit, board)
-    if hits_itself(tree, unit) or drinks(tree, unit):
+    if fights_itself(tree, unit) or drinks(tree, unit):
         here += _own_combat(card, unit, tree, board)
     if dies_itself(tree, unit):
-        here += _own_death(card, tree, board)
+        here += _own_death(card, tree, unit, board)
+    here += _its_own_kind(card, tree, unit, board)
     if not arms and not puts and not own and not here and family is None:
         return 0.0
     made = sum(

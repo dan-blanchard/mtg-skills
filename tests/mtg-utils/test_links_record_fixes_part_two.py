@@ -421,22 +421,24 @@ def test_fix_7_an_or_of_the_abilitys_own_zones_is_no_condition():
 
 
 @pytest.mark.parametrize(
-    ("board", "before"),
+    ("board", "attacks"),
     [
-        ("limited", 0.1311),
-        # repinned: Brawl length 8.225 (slice L): back-solved (the code's value x 0.70), no reading before fix 7
-        ("brawl", 0.096),  # repinned: hold's level (slice H)
-        ("commander", 0.104),  # repinned: hold's level (slice H)
-    ],  # repinned: Brawl length 8.225 (slice L)
+        # a Knight's own attack on .42 of the turns after it came (.43 to .48 over its
+        # stay), and a Knight among the others' attackers (.10 on limited, .03 of the
+        # played creatures elsewhere) (G781)
+        ("limited", 0.523),
+        ("brawl", 0.503),
+        ("commander", 0.514),
+    ],
 )
-def test_fix_7_an_eminence_trigger_reads_no_zone_condition(board, before):
+def test_fix_7_an_eminence_trigger_reads_no_zone_condition(board, attacks):
     """ "Eminence — Whenever you attack with one or more Knights, if Sidar Jabari
     is in the command zone or on the battlefield, draw a card, then discard a
     card." The trigger works from those two zones (CR 113.6b): the "if" is its
-    zone fact, so the draw loses the one condition value 0.70 it read before
-    (each board's reading before over 0.70)."""
+    zone fact, so the draw is each attack's by a Knight, whole: a card drawn and one
+    discarded, .237 of a card, never .70 of it."""
     got = cards_gained(test_card("Sidar Jabari of Zhalfir"), BOARDS[board])
-    hand = before / 0.70
+    hand = attacks * 0.237
     assert hand - WITHIN < got < hand + WITHIN
 
 
