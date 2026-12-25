@@ -217,6 +217,26 @@ def test_the_halves_share_out_the_first_casts(name, low, high):
     assert not spell.later
 
 
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # no arrivals in the file: its kind's, over the kind's mean spell, not over
+        # the casts of a spell of this one's price
+        ("Imodane's Recruiter // Train Troops", 0.72, 0.79),
+        ("Rimrock Knight // Boulder Rush", 0.71, 0.78),
+        # arrivals in the file: its own
+        ("The Arkenstone // Seek the Heart", 0.70, 0.72),
+        ("Virtue of Courage // Embereth Blaze", 0.30, 0.32),
+    ],
+)
+def test_the_permanent_follows_its_spell_as_often_as_it_arrives(name, low, high):
+    from mtg_utils._analysis.links import own_casts
+
+    creature, _spell = own_casts.halves(testkit.test_card(name), COUNTED)
+    arrival = creature.arrival
+    assert low <= sum(arrival.casts) + sum(arrival.later) <= high
+
+
 def test_an_omens_creature_seldom_follows_its_spell():
     """Of an Adventure's spells most are followed by the creature; an Omen is shuffled
     away (CR 721.3), its creature is another draw's."""
@@ -227,7 +247,7 @@ def test_an_omens_creature_seldom_follows_its_spell():
         creature, spell = own_casts.halves(testkit.test_card(name), COUNTED)
         return sum(creature.arrival.later) / sum(spell.arrival.casts)
 
-    assert follows("Elusive Otter // Grove's Bounty") > 0.5
+    assert follows("Elusive Otter // Grove's Bounty") > 0.4
     assert follows("Sagu Wildling // Roost Seek") < 0.15
 
 

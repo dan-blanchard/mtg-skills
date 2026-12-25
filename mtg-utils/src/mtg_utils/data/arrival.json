@@ -5157,6 +5157,83 @@
   }
  },
  "halves": {
+  "spell_casts": {
+   "adventure land|0": {
+    "cards": 5,
+    "copies": 45293,
+    "casts": 0.34700138429779437
+   },
+   "adventurer class O|3": {
+    "cards": 1,
+    "copies": 4381,
+    "casts": 0.59373
+   },
+   "adventurer class O|4": {
+    "cards": 1,
+    "copies": 11212,
+    "casts": 0.65783
+   },
+   "adventurer class O|5": {
+    "cards": 4,
+    "copies": 19687,
+    "casts": 0.5773871951033677
+   },
+   "adventurer class O|7": {
+    "cards": 2,
+    "copies": 11233,
+    "casts": 0.6005774904299831
+   },
+   "adventurer|1": {
+    "cards": 4,
+    "copies": 66098,
+    "casts": 0.5882150352506884
+   },
+   "adventurer|2": {
+    "cards": 16,
+    "copies": 575588,
+    "casts": 0.551625622945579
+   },
+   "adventurer|3": {
+    "cards": 14,
+    "copies": 610460,
+    "casts": 0.6343238338302264
+   },
+   "adventurer|4": {
+    "cards": 17,
+    "copies": 682385,
+    "casts": 0.5855527562006785
+   },
+   "adventurer|5": {
+    "cards": 6,
+    "copies": 276510,
+    "casts": 0.5693464619001121
+   },
+   "adventurer|6": {
+    "cards": 6,
+    "copies": 227183,
+    "casts": 0.588855522596321
+   },
+   "adventurer|7": {
+    "cards": 1,
+    "copies": 36192,
+    "casts": 0.51862
+   },
+   "omen|4": {
+    "cards": 2,
+    "copies": 42919,
+    "casts": 0.4523077525571425
+   },
+   "omen|5": {
+    "cards": 7,
+    "copies": 306562,
+    "casts": 0.43319826537535644
+   },
+   "omen|6": {
+    "cards": 4,
+    "copies": 177209,
+    "casts": 0.4340316098505155
+   }
+  },
   "what": "PER SEEN COPY, by own turn of arrival (as `arrival`): a card with an Adventure or an Omen comes out later and less often than a plain card of its mana value, because its spell half is cast too. `adventurer|mv` a creature with an Adventure, `adventurer class O|mv` another nonland permanent with one, `omen|mv` a creature with an Omen (by the PERMANENT's mana value); `omen spell|mv` the Omen itself, by the SPELL's mana value; `adventure land|0` a land with an Adventure, played as a land; `adventure of a land|mv` its spell, by the spell's mana value. Any other Adventure reads `arrival`'s `adventure|mv`",
   "they_add": "both halves are shares of the same copies seen, each counted, so a card's halves add: an Adventure exiles its card, which may be played from there (CR 716.3d), and an Omen is shuffled into the library (CR 721.3d), so `both_halves` of an Omen is small",
   "limited": "measured: a cell of two cards or more by its own by_turn. A cell of ONE card is that card's (`kind|mv|name`); the others of its mana value, and a mana value with no cell, read the plain row times the kind's pooled share by turns since the card could first be cast (`pooled_by_lag`: stated)",

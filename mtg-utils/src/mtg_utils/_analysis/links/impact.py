@@ -1106,17 +1106,32 @@ def _kind_of_half(card: dict) -> str | None:
     return _ADVENTURERS.get(arrival_class(stays_as(card)))
 
 
+def _of_its_half_cells(card: dict, held: Mapping[str, Any]) -> list:
+    """The cells of ``held`` (``kind|mana value``) ``card``'s permanent is counted in:
+    its own, or all of its kind's where its value has none."""
+    kind = _kind_of_half(card)
+    values = [int(at) for k in held if (at := k.partition("|")[2])]
+    value = min(max(values, default=0), max(0, math.ceil(printed_value(card))))
+    cell = held.get(f"{kind}|{value}")
+    return [cell] if cell else [held[k] for k in held if k[:-1] == f"{kind}|"]
+
+
+def spell_casts_of_its_kind(card: dict) -> float:
+    """The casts a seen copy of the spell half has among the cards of ``card``'s kind
+    and mana value (``data/arrival.json``'s ``spell_casts``), 0 where none is held."""
+    held = (_ARRIVAL_DATA.get("halves") or {}).get("spell_casts") or {}
+    cells = _of_its_half_cells(card, held)
+    copies = sum(one["copies"] for one in cells)
+    return sum(one["copies"] * one["casts"] for one in cells) / copies if copies else 0
+
+
 def after_its_spell(card: dict) -> float:
     """Of the casts of the permanent of ``card``, a card with an Adventure or an Omen,
     the share whose copy had been cast as the spell half before (CR 716.3d), as counted
     on its kind and mana value (``both_halves`` over ``share``), or over all its kind's
     where that value has no cell."""
     counted = (_ARRIVAL_DATA.get("halves") or {}).get("counted") or {}
-    kind = _kind_of_half(card)
-    values = [int(at) for k in counted if (at := k.partition("|")[2])]
-    value = min(max(values, default=0), max(0, math.ceil(printed_value(card))))
-    cell = counted.get(f"{kind}|{value}")
-    cells = [cell] if cell else [counted[k] for k in counted if k[:-1] == f"{kind}|"]
+    cells = _of_its_half_cells(card, counted)
     casts = sum(one["copies"] * one["share"] for one in cells)
     both = sum(one["copies"] * one["both_halves"] for one in cells)
     return both / casts if casts else 0

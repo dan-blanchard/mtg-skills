@@ -227,6 +227,15 @@ def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
     )
 
 
+def arrivals(card: dict) -> float | None:
+    """The times an average copy of ``card`` came onto the battlefield, ``None`` where
+    the file holds no arrivals of it."""
+    entry = _entry(card)
+    if not entry or "came" not in entry or not _enough(entry):
+        return None
+    return sum(entry["came"]) / entry["copies"]
+
+
 def _came_with_its_text(card: dict) -> Curve:
     """The card's casts that set off its "when ~ enters": all of them, or the face-up
     ones of a card its player also casts face down (CR 708.8)."""

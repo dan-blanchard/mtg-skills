@@ -44,6 +44,7 @@ from mtg_utils._analysis.links.impact import (
     as_spell_half,
     cast_turns,
     printed_value,
+    spell_casts_of_its_kind,
     stays_as,
 )
 from mtg_utils._card_ir.crosswalk.core import tag_of
@@ -232,7 +233,10 @@ def halves(card: dict, board: Board) -> tuple[Board, Board] | None:
     """``board`` as the permanent and as the spell of ``card``, a card with an Adventure
     or an Omen, are cast by its own copies: the first casts of both add up to the
     count; the permanent's :attr:`OwnCasts.later` follow its spell, on the turn after it
-    or on the first its own mana is there. ``None`` where nobody counted the card."""
+    or on the first its own mana is there. How often it follows: so often that the
+    permanent comes as often as its own copies did (``own_counts.arrivals``), else as
+    its kind's does over the kind's mean spell. ``None`` where nobody counted the
+    card."""
     counted = own_counts.of(card) if board.own_counts and board.arrival.rows else None
     if counted is None:
         return None
@@ -243,13 +247,18 @@ def halves(card: dict, board: Board) -> tuple[Board, Board] | None:
     value = printed_value(card)
     came = of_its_kind(permanent, value, arrival_class(stays_as(card)))
     said = of_its_kind(spell, asked, "adventure")
-    follows = min(1, after_its_spell(card) * sum(came) / sum(said)) if any(said) else 0
+    mean = spell_casts_of_its_kind(card)
+    follows = min(1, after_its_spell(card) * sum(came) / mean) if mean else 0
     earliest = permanent.arrival.first(value)
     first = tuple(
         max(0, n - after)
         for n, after in zip(came, _followed(said, follows, earliest), strict=True)
     )
     mine, theirs = shared_out(counted, (first, said), int(asked < value))
+    arrived = own_counts.arrivals(card)
+    if arrived is not None and any(theirs):
+        # its own arrivals: what the first casts leave of them followed the spell
+        follows = min(1, max(0, arrived - sum(mine)) / sum(theirs))
     again = _followed(theirs, follows, earliest)
     return (
         with_share(permanent, value, mine, again),
