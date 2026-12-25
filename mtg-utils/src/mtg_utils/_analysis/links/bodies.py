@@ -30,6 +30,7 @@ from mtg_utils._analysis.links.deaths import (
     LEAVE_ROUTES,
     TOKEN_MAKERS,
     AbilityCost,
+    _event_blockers,
     ability_cost,
     ability_key,
     ability_mana,
@@ -336,6 +337,11 @@ class BodyLink:
     #: condition (an event the board has no rate for, the card's own limits, a
     #: delivery with no rate) are not read: the owner's ruling of 2026-12-08.
     unpriced: tuple[str, ...] = ()
+    #: Why no file counts the event of a trigger, as the other links say it
+    #: (``deaths._event_blockers``, "the event transforms"): it goes off at the stated
+    #: rate where it is the card's only maker, and is no addend beside another
+    #: (``impact.sum_key``: the card's alternative; G777 (2)).
+    uncounted_event: tuple[str, ...] = ()
     #: What a trigger with a price waits for, where a file counts that event
     #: (:func:`_priced_event`): read at its count, never at the stated event rate.
     priced_event: PricedEvent | None = None
@@ -678,6 +684,7 @@ def links_of(
             counts, times = ("", 1) if fixed else number_by(node, tree.name)
             conditional = bool(facts["conditional"])
             price = boosts.price_of(unit, node) if conditional else ""
+            priced = _priced_event(tree, unit) if price and not later else None
             gated, on_turns = (
                 _timing_words(tree, unit, node, price) if conditional else (False, "")
             )
@@ -732,8 +739,7 @@ def links_of(
                 ability=ability_key(tree, index, unit),
                 itself_too=bool(event.get("rate_event") and event.get("watched"))
                 and _watches_itself(unit),
-                saddled="IsSaddled"
-                in filter_predicates(getattr(unit.node, "valid_card", None)),
+                saddled=_asks_saddled(unit),
                 comes_and_goes=index in both,
                 chapter=cast("int", event.get("chapter", 0)),
                 count_asks=count_asks,
@@ -746,7 +752,11 @@ def links_of(
                 later_event=later,
                 gated=gated,
                 on_turns=on_turns,
-                priced_event=_priced_event(tree, unit) if price and not later else None,
+                priced_event=priced,
+                # one line on its coming and its going is one maker, twice
+                uncounted_event=()
+                if later or priced or index in both
+                else _uncounted_event(tree, index, unit, event),
                 **facts,
             )
             out.append((index, node, link))
@@ -806,6 +816,31 @@ def _asked_arms(
         arm._replace(asks=asks) if asks and arm.arm == "taken" else arm
         for arm in branch
     )
+
+
+def _asks_saddled(unit: AbilityUnit) -> bool:
+    return "IsSaddled" in filter_predicates(getattr(unit.node, "valid_card", None))
+
+
+def _uncounted_event(
+    tree: ConceptTree, index: int, unit: AbilityUnit, event: Mapping[str, object]
+) -> tuple[str, ...]:
+    """:attr:`BodyLink.uncounted_event` of ``unit``, whose facts are ``event``'s. None
+    for what a copy brings by the way it goes: its own cast, and its own discard or
+    cycling, which the count holds against the cast (``hand:``, ``impact.sum_key``). Nor
+    for its attack while saddled, whose share of its attacks is counted
+    (:attr:`BodyLink.saddled`), nor for the back's "when this transforms into" itself:
+    the turning ``faces.reads`` counts, where a front's is a return nobody counted. A
+    back has no mana cost (CR 202.1b)."""
+    if unit.origin != "trigger" or _asks_saddled(unit):
+        return ()
+    if unit.trigger_event == "transformed" and not tree.has_printed_cost:
+        return ()
+    if unit.trigger_event == "cast_spell" and event.get("own_moment"):
+        return ()
+    if ability_key(tree, index, unit).partition("|")[2].startswith("hand:"):
+        return ()
+    return _event_blockers(tree, unit)
 
 
 def _priced_event(tree: ConceptTree, unit: AbilityUnit) -> PricedEvent | None:

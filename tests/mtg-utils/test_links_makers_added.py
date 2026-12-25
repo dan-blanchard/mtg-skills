@@ -9,10 +9,12 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import token_counts
 from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.life import card_life_links
 from mtg_utils._analysis.links.token_body_impact import token_bodies
+from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils.testkit import test_card
 
 LIMITED = im.LIMITED
@@ -107,6 +109,63 @@ def test_two_events_of_others_are_two_and_of_the_card_itself_one() -> None:
     assert len({link.ability for link in kills}) == 1
 
 
-# invariant: one row counts an artifact that leaves, whichever way
 def test_two_events_one_row_counts_are_one() -> None:
     assert _gains("Psychomancer") == 1
+
+
+@pytest.mark.parametrize(
+    ("name", "tokens", "points"),
+    [
+        # "enters or transforms into Huntmaster of the Fells": it comes back .14 times a
+        # copy, which nobody counted, never the stated half turn (.79 more)
+        ("Huntmaster of the Fells // Ravager of the Fells", 0.795, 6.44),
+        ("Brigid, Clachan's Heart // Brigid, Doun's Mind", 0.84, 5.21),
+        # "enters or specializes": once at most, two Soldiers as it enters
+        ("Lae'zel, Wrathful Warrior", 1.488, 7.22),
+    ],
+)
+def test_a_maker_on_an_event_nobody_counted_is_no_addend(
+    name: str, tokens: float, points: float
+) -> None:
+    card = test_card(name)
+    assert im.bodies(card, LIMITED) == _near(tokens)
+    assert token_bodies(card, LIMITED).body == _near(points)
+    assert token_counts.NOT_ADDED in token_bodies(card, LIMITED).left
+
+
+def test_one_line_has_one_key_in_every_family() -> None:
+    """Huntmaster's one line makes a Wolf and gains 2 life."""
+    card = test_card("Huntmaster of the Fells // Ravager of the Fells")
+    gains = [link for link in card_life_links(card) if link.route == "gain"]
+    makers = card_body_links(card)
+    assert {im.sum_key(link) for link in makers} == {im.sum_key(link) for link in gains}
+
+
+# invariant: one trigger on the card's two ends, and a copy cast or cycled
+@pytest.mark.parametrize(
+    ("name", "tokens"),
+    [
+        ("Mouser Foundry", 0.83 + 0.558),
+        ("Decree of Justice", 0.753),
+        ("Bant Sojourners", 0.795),
+    ],
+)
+def test_what_a_copy_does_by_the_way_it_goes_is_counted(
+    name: str, tokens: float
+) -> None:
+    card = test_card(name)
+    assert im.bodies(card, LIMITED) == _near(tokens)
+    assert token_counts.NOT_ADDED not in token_bodies(card, LIMITED).left
+
+
+# invariant: the back's own turning is counted, a front's return is not
+def test_the_turning_to_a_back_is_a_counted_event() -> None:
+    """Blightreaper Thallid: .38 Saprolings as it becomes Blightsower Thallid, .18 as
+    that dies."""
+    families = card_readout(
+        test_card("Blightreaper Thallid // Blightsower Thallid"), LIMITED
+    ).families
+    (made,) = [
+        f for family in families if family.family == "tokens" for f in family.figures
+    ]
+    assert made.value == _near(0.382 + 0.178)

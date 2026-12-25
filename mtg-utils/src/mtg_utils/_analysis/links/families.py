@@ -149,6 +149,7 @@ from mtg_utils._analysis.links import tap_impact as ta
 from mtg_utils._analysis.links import taps as tp
 from mtg_utils._analysis.links import token_bodies as tkb
 from mtg_utils._analysis.links import token_body_impact as tbi
+from mtg_utils._analysis.links import token_counts as tk
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links import uncounterable_impact as uk
 from mtg_utils._analysis.links import waits as wt
@@ -2146,7 +2147,8 @@ def _mana_read(
 def _body_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
-    return (Figure("yours", im.bodies(card, board), CREATURE_TOKENS),)
+    words = tk.beside_words(bl.card_body_links(card))
+    return (Figure("yours", im.bodies(card, board), CREATURE_TOKENS, words=words),)
 
 
 def _made_body_value(

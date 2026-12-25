@@ -360,6 +360,7 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
     left = tuple(
         dict.fromkeys(filter(None, (zero_word(card, lk, board) for lk in links)))
     )
+    left += token_counts.beside_words(links)
 
     def over(part: int) -> float:
         def read(link: BodyLink, *, held: bool = True) -> float:

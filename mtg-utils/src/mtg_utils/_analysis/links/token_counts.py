@@ -76,6 +76,9 @@ PLUS_COUNTER = "P1P1"
 PLUS_COUNTED = f"Counters:GE:1:{PLUS_COUNTER}"
 #: A noncreature permanent of a type entered under your control, by its row.
 ENTERED = {"Artifact": "enters_artifact", "Enchantment": "enters_enchantment"}
+#: Why a second maker is not added to the first, as a sheet says it: the card's
+#: alternative (``impact.sum_key``).
+NOT_ADDED = "a second maker on an event nobody counted: not added to the first"
 _EVENTS = {having.GAINED, LEFT, SECOND_SPELL, *ENTERED.values()}
 #: The counts of an own turn's end a condition asks a number of: what happened that
 #: turn, the cards in your hand, the creature cards in your graveyard.
@@ -637,6 +640,16 @@ def asks_price(link: BodyLink) -> bool:
     """Whether a repeating maker's trigger asks a price before it makes the token: its
     uses at the condition value (row ``R2T.G9``)."""
     return bool(link.price) and link.repeatable and not link.branch
+
+
+def beside_words(links: Sequence[BodyLink]) -> tuple[str, ...]:
+    """Why a card's second maker is not added to its first (:data:`NOT_ADDED`)."""
+    from mtg_utils._analysis.links.impact import sum_key
+
+    keys = [sum_key(link) for link in links]
+    waits = {face for face, key in keys if key.startswith("alt:")}
+    counted = {face for face, key in keys if not key.startswith("alt:")}
+    return (NOT_ADDED,) if waits & counted else ()
 
 
 def given_to_another(card: dict, board: Board) -> Mapping[str, float]:
