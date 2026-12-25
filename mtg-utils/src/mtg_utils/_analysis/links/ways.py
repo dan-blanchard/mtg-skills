@@ -525,21 +525,16 @@ def least_mana(card: dict) -> float:
 
 def _counted(card: dict, board: Board) -> Board:
     """``board`` with ``card``'s own casts, where they were counted."""
-    if not board.own_counts or _is_shared_out(card):
+    from mtg_utils._analysis.links import face_down
+
+    if not board.own_counts or arrival_class(stays_as(card)) == "land":
         return board
+    if card.get("layout") == "adventure":
+        both = own_casts.halves(card, board)
+        return both[0] if both else board
+    if (face_up := face_down.lines_on(card, board)) is not None:
+        return face_up
     return own_casts.on(card, board, least_mana(card))
-
-
-def _is_shared_out(card: dict) -> bool:
-    """Whether the card's casts are of several objects (its own step to come)."""
-    from mtg_utils._analysis.links import face_down, faces
-
-    return (
-        card.get("layout") == "adventure"
-        or faces.is_room(card)
-        or face_down.turning(card) is not None
-        or arrival_class(stays_as(card)) == "land"
-    )
 
 
 def as_cast(card: dict, board: Board) -> Board:
@@ -733,7 +728,13 @@ def _joint(card: dict, extra: Extra, turn: int, by_lands: float) -> float:
 
 def paid_shares(card: dict, board: Board) -> tuple[float, ...]:
     """By own turn (index 0 unused), the share of ``card``'s casts that pay its extra
-    mana (the module docstring)."""
+    mana: its own copies', where a line of its own tells (``own_casts.paid``)."""
+    whole = {**card, "oracle_id": split_id(str(card.get("oracle_id") or ""))[0]}
+    return own_casts.paid(whole, board, _kinds_paid(card, board))
+
+
+def _kinds_paid(card: dict, board: Board) -> tuple[float, ...]:
+    """:func:`paid_shares` of any card of its cost: the turns whose lands pay both."""
     extra = extra_cost(card)
     if extra is None:
         return ()
@@ -1621,6 +1622,7 @@ def _two_ways(
         off = tuple(((0, 1 - s), (price.cut, s)) for s in paid)
         less = value
         paid = _took_the_cut(card, board, value, max(floor, less - price.cut), paid)
+    paid = own_casts.paid(card, board, paid)
     twice = 1 + int(price.copies)
     plain = tuple(1 - s for s in paid)
     out = []

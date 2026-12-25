@@ -11,6 +11,12 @@ other board, and for a card nobody counted, it changes nothing.
 - The count is of all the copy's casts, however they were paid. So a cost that a count
   cuts takes nothing more off the turn (``ways.AsCast``), and each way to cast the card
   is a share of these same casts.
+- A card of several objects (a permanent and its Adventure or Omen, a Room's two doors,
+  a creature and the 2/2 it is face down) is counted whole, for the file does not say
+  which was cast: its casts are shared out turn by turn as often as each one's kind is
+  cast on it (:func:`shared_out`, stated), and add up to the count. An Adventure's
+  creature cast from exile later (CR 716.3d) is no first cast from the hand: it stands
+  beside them, as often after its spell as counted on its kind (:func:`halves`).
 - A cast for more mana than every cast is made for (the card held for its dearer way, an
   ability read as a card of its own price) is nobody's count: the kind's curve at that
   mana, at the card's own level, so it never comes oftener than the card.
@@ -19,11 +25,28 @@ This module holds no number but 0 and 1."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import math
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from typing import Any, NamedTuple, cast
 
-from mtg_utils._analysis.links import own_counts
-from mtg_utils._analysis.links.impact import NO_CLASS, ON_CURVE, Arrival, Board
+from mtg_utils._analysis.links import cast_turn, gates, own_counts
+from mtg_utils._analysis.links.impact import (
+    NO_CLASS,
+    ON_CURVE,
+    Arrival,
+    Board,
+    after_its_spell,
+    arrival_class,
+    as_permanent,
+    as_spell_half,
+    printed_value,
+    stays_as,
+)
+from mtg_utils._card_ir.crosswalk.core import tag_of
+from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
+from mtg_utils._card_ir.mirror.runtime import MISSING
+from mtg_utils._card_ir.trees import trees_for
 
 #: ``(own turn, share)`` of each turn a seen copy comes on, among the games reaching it.
 Turns = tuple[tuple[int, float], ...]
@@ -48,6 +71,9 @@ class OwnCasts(Arrival):
     casts: tuple[float, ...] = ()
     #: Whether enough copies were seen to say when, not only how often.
     by_turn: bool = True
+    #: The casts of the same copies that come after a first one, by own turn: an
+    #: Adventure's permanent from exile.
+    later: tuple[float, ...] = ()
 
     def first(self, mana_value: float) -> int:
         return self.first_cast.first(mana_value)
@@ -66,13 +92,20 @@ class OwnCasts(Arrival):
         if self.by_turn and mana_value <= self.value:
             return tuple(
                 (turn, casts / reaches[turn])
-                for turn, casts in enumerate(self.casts)
+                for turn, casts in enumerate(self.arrivals)
                 if casts and turn < len(reaches) and reaches[turn]
             )
         kind = _in_all(kinds(min(mana_value, self.value), reaches, cls), reaches)
-        level = sum(self.casts) / kind if kind else 0
+        level = sum(self.arrivals) / kind if kind else 0
         dearer = kinds(mana_value, reaches, cls)
         return tuple((turn, share * level) for turn, share in dearer)
+
+    @property
+    def arrivals(self) -> tuple[float, ...]:
+        """Every cast of a seen copy by own turn, the first and :attr:`later` ones."""
+        if not self.later:
+            return self.casts
+        return tuple(a + b for a, b in zip(self.casts, self.later, strict=True))
 
 
 def on(card: dict, board: Board, value: float) -> Board:
@@ -84,15 +117,176 @@ def on(card: dict, board: Board, value: float) -> Board:
     counted = own_counts.of(card)
     if counted is None or isinstance(board.arrival, OwnCasts):
         return board
+    return with_casts(board, value, (0, *counted.casts), by_turn=counted.by_turn)
+
+
+def with_casts(
+    board: Board,
+    value: float,
+    casts: tuple[float, ...],
+    later: tuple[float, ...] = (),
+    *,
+    by_turn: bool = True,
+) -> Board:
+    """``board`` with ``casts`` in the place of its kind's (:class:`OwnCasts`)."""
     arrival = OwnCasts(
         name=f"its own casts: {board.arrival.name}",
         rows=board.arrival.rows,
         first_cast=board.arrival,
         value=value,
-        casts=(0, *counted.casts),
-        by_turn=counted.by_turn,
+        casts=casts,
+        by_turn=by_turn,
+        later=later,
     )
     return replace(board, arrival=arrival)
+
+
+def of_its_kind(board: Board, value: float, cls: str) -> tuple[float, ...]:
+    """By own turn (index 0 unused), the casts of a seen copy of a card of ``value`` and
+    ``cls`` on ``board``."""
+    out = [0.0] * len(board.reaches)
+    for turn, share in board.arrival.turns(value, board.reaches, cls):
+        if turn < len(out):
+            out[turn] = share * board.reaches[turn]
+    return tuple(out)
+
+
+def shared_out(
+    counted: own_counts.Own, kinds_casts: Sequence[tuple[float, ...]], early: int = 0
+) -> tuple[tuple[float, ...], ...]:
+    """The own casts of a card of several objects, each object's by own turn: a turn's
+    are shared as often as each one's kind is cast on it (``kinds_casts``); on a turn no
+    kind is cast on they are the ``early`` one's. Where the file says how often and not
+    when (``Own.by_turn``), the kinds' own turns at the card's level."""
+    turns = [sum(at) for at in zip(*kinds_casts, strict=True)]
+    whole = sum(counted.casts)
+    if counted.by_turn:
+        casts = [0.0, *counted.casts, *([0.0] * len(turns))][: len(turns)]
+    else:
+        casts = [whole * n / sum(turns) for n in turns]
+    return tuple(
+        tuple(
+            n * (mine[t] / turns[t] if turns[t] else float(which == early))
+            for t, n in enumerate(casts)
+        )
+        for which, mine in enumerate(kinds_casts)
+    )
+
+
+def halves(card: dict, board: Board) -> tuple[Board, Board] | None:
+    """``board`` as the permanent and as the spell of ``card``, a card with an Adventure
+    or an Omen, are cast by its own copies: the first casts of both add up to the
+    count; the permanent's :attr:`OwnCasts.later` follow its spell, on the turn after it
+    or on the first its own mana is there. ``None`` where nobody counted the card."""
+    counted = own_counts.of(card) if board.own_counts and board.arrival.rows else None
+    if counted is None:
+        return None
+    board = replace(board, arrival=kinds(board.arrival))
+    permanent, spell = as_permanent(card, board), as_spell_half(card, board)
+    cost = str(card["card_faces"][1].get("mana_cost") or "")
+    asked = printed_value({"cmc": mana_value_of_cost(cost), "mana_cost": cost})
+    value = printed_value(card)
+    came = of_its_kind(permanent, value, arrival_class(stays_as(card)))
+    said = of_its_kind(spell, asked, "adventure")
+    follows = min(1, after_its_spell(card) * sum(came) / sum(said)) if any(said) else 0
+    earliest = permanent.arrival.first(value)
+    first = tuple(
+        max(0, n - after)
+        for n, after in zip(came, _followed(said, follows, earliest), strict=True)
+    )
+    mine, theirs = shared_out(counted, (first, said), int(asked < value))
+    again = _followed(theirs, follows, earliest)
+    return (
+        with_casts(permanent, value, mine, again),
+        with_casts(spell, asked, theirs),
+    )
+
+
+def for_its_stay(card: dict, board: Board) -> Board:
+    """``board`` as the copy of ``card`` that STAYS is cast. A copy cast for its warp
+    cost is exiled as the turn ends and cast from exile on a later turn (CR 702.185a):
+    its own casts on the turns before its printed mana is there are such ones, so its
+    stay begins on the first turn it is, in the games that reach it. Any other card's
+    stay, and a kind's, begins with its cast."""
+    arrival = board.arrival
+    if not isinstance(arrival, OwnCasts) or not arrival.by_turn:
+        return board
+    again = cast_turn.second_cast(card, printed_value(card))
+    if again is None or again.kind != cast_turn.WARP:
+        return board
+    paid = math.ceil(printed_value(card))
+    casts = list(arrival.casts)
+    for turn in range(min(paid, len(casts))):
+        goes_on = board.reaches[paid] / board.reaches[turn] if casts[turn] else 0
+        casts[paid] += casts[turn] * goes_on
+        casts[turn] = 0
+    return replace(board, arrival=replace(arrival, casts=tuple(casts)))
+
+
+def _followed(
+    said: tuple[float, ...], follows: float, earliest: int
+) -> tuple[float, ...]:
+    """The casts that come after those of ``said``, ``follows`` of each: on the next own
+    turn, never before ``earliest``; none after the last turn read."""
+    out = [0.0] * len(said)
+    for turn, casts in enumerate(said):
+        if (at := max(turn + 1, earliest)) < len(out):
+            out[at] += casts * follows
+    return tuple(out)
+
+
+class _Paid(NamedTuple):
+    """The line a card's optional payment sets off, as ``own_counts.level`` asks it."""
+
+    own_use: own_counts.Use
+
+
+def _paid_line(card: dict) -> _Paid | None:
+    """The count of the line of ``card`` that waits for its one optional cost and for
+    nothing else ("When this creature enters, if it was kicked"): never put on the stack
+    of a cast that did not pay (CR 603.4)."""
+    for tree in trees_for(card):
+        for index, unit in enumerate(tree.units):
+            asked = gates.conditions_of_the_line(unit)
+            if unit.origin != "trigger" or not asked or not all(map(_is_paid, asked)):
+                continue
+            if (use := own_counts.use(card, f"{tree.name}|{index}")) is not None:
+                return _Paid(use)
+    return None
+
+
+def _is_paid(condition: object) -> bool:
+    """ "If it was kicked", not how often or with which of two costs."""
+    return tag_of(condition) == "AdditionalCostPaid" and all(
+        getattr(condition, name, MISSING) in (MISSING, None)
+        for name in ("variant", "min_count")
+    )
+
+
+def paid(card: dict, board: Board, shares: tuple[float, ...]) -> tuple[float, ...]:
+    """``shares``, by own turn (index 0 unused) how many of ``card``'s casts pay its one
+    optional cost, as its own copies paid it (:func:`_paid_line`, by the arms of
+    ``own_counts.level``): in the place of ours where the cost asks nothing else of its
+    player, no more than counted where it does (a creature given up). ``shares`` where
+    no such line was counted, and on a board that reads no counts."""
+    counted = own_counts.of(card) if board.own_counts and shares else None
+    line = _paid_line(card) if counted is not None else None
+    if counted is None or line is None:
+        return shares
+    casts = {turn: n for turn, n in enumerate(counted.casts, start=1) if n}
+    ours = tuple((t, n * shares[min(t, len(shares) - 1)]) for t, n in casts.items())
+    held = own_counts.level(line, ours)
+    if not counted.by_turn:  # how often, not when
+        all_of_them = sum(n for _turn, n in held) / sum(casts.values())
+        return (0, *(min(1, all_of_them) for _share in shares[1:]))
+    by_turn = dict(held)
+    return (
+        0,
+        *(
+            min(1, by_turn.get(t, 0) / casts[t]) if t in casts else share
+            for t, share in enumerate(shares[1:], start=1)
+        ),
+    )
 
 
 def no_oftener(share: float, arrival: Arrival) -> float:
@@ -104,9 +298,14 @@ def no_oftener(share: float, arrival: Arrival) -> float:
         if under is None:
             return share
         arrival = under
-    return min(share, sum(arrival.casts))
+    return min(share, sum(arrival.arrivals))
 
 
 def kinds(arrival: Arrival) -> Arrival:
-    """``arrival`` without the own casts :func:`on` put on it: any card of its kind."""
-    return arrival.first_cast if isinstance(arrival, OwnCasts) else arrival
+    """``arrival`` without the own casts put on it: any card of its kind."""
+    if isinstance(arrival, OwnCasts):
+        return arrival.first_cast
+    first = getattr(arrival, "first_cast", None)
+    if first is None or (under := kinds(first)) is first:
+        return arrival
+    return replace(cast("Any", arrival), first_cast=under)

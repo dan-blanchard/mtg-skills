@@ -35,7 +35,7 @@ from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import cast_when, five_colours, having, waking
+from mtg_utils._analysis.links import cast_when, five_colours, having, own_casts, waking
 from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import new_shape as ns
 from mtg_utils._analysis.links import quick_pass as qp
@@ -759,6 +759,7 @@ def _in_its_shape(card: dict, board: Board, got: bp.Presence) -> bp.Presence:
 def presence(card: dict, board: Board) -> bp.Presence:
     """The body of ``card``: what it becomes where this module reads it, else as
     ``back_face.presence`` reads it."""
+    board = own_casts.for_its_stay(card, board)
     got = bf.presence(card, board)
     if got.value and (waited := cast_when.row_of(card)):
         # its cast waits for a turn its own text allows (``ways.as_cast``)

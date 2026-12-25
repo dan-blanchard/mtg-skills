@@ -126,7 +126,7 @@ CASTINGS = ("face up", "face down")
 #: (``cost_text.face_down_rows``).
 _FACE_UP = " (face up)"
 #: The trigger of a card's own turning face up.
-_TURNED_UP = "turnfaceup"
+TURNED_UP = "turnfaceup"
 #: The replacement's event of the same ("As this is turned face up, ...").
 _TURNING_UP = "TurnFaceUp"
 #: The static mode of "This spell can't be countered".
@@ -229,7 +229,7 @@ def _cast_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
 def _casting_of(unit: AbilityUnit, up: Option, down: Option) -> Option | None:
     """The casting ``unit`` belongs to, ``None`` for one that both have."""
     if unit.origin == "trigger":
-        if triggers_once_an_object(unit) and unit.trigger_event == _TURNED_UP:
+        if triggers_once_an_object(unit) and unit.trigger_event == TURNED_UP:
             return down
         return up if is_self_enters_trigger(unit) else None
     if (

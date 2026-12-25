@@ -8,10 +8,13 @@ import dataclasses
 import pytest
 
 from mtg_utils import testkit
+from mtg_utils._analysis.links import animated as an
 from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import face_down as fd
+from mtg_utils._analysis.links import faces as fc
 from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import own_casts, ways
 from mtg_utils._analysis.links import own_counts as oc
-from mtg_utils._analysis.links import ways
 from mtg_utils._analysis.links.impact import BOARDS, BRAWL, LIMITED
 
 COUNTED = BOARDS["limited"]
@@ -127,3 +130,174 @@ def test_the_switch_alone_decides():
     card = testkit.test_card("Howler's Heavy")
     off = dataclasses.replace(COUNTED, own_counts=False)
     assert _casts(card, off) == _casts(card, LIMITED)
+
+
+# ── The ways to cast it ──────────────────────────────────────────────────────
+
+
+def _way_casts(card, board):
+    return [sum(_by_turn(way, on).values()) for way, on in ways.card_ways(card, board)]
+
+
+def test_what_a_cost_cuts_is_in_the_count():
+    """Tolarian Terror ({6}{U}, less for each instant and sorcery in your graveyard) is
+    cast as logged; what it is worth by its printed mana is untouched."""
+    card = testkit.test_card("Tolarian Terror")
+    [(_way, on)] = ways.card_ways(card, COUNTED)
+    assert _by_turn(card, on) == pytest.approx(
+        {t: n for t, n in _of_the_file(card).items() if n}, abs=1e-9
+    )
+    [(_same, kind)] = ways.card_ways(card, LIMITED)
+    shares = [ways.printed_mana(on.arrival, on, turn) for turn in (5, 8, 11)]
+    assert shares == [ways.printed_mana(kind.arrival, kind, t) for t in (5, 8, 11)]
+    assert shares[0] < 0.1 < shares[1] < shares[2] < 1
+
+
+def test_the_count_of_the_kicked_line_is_the_kicked_share():
+    """Ghitu Amplifier, 1,000 seen: 905 cast, 444 of them kicked (its "if it was
+    kicked" line went off 444 times); the two ways add up to the casts."""
+    card = testkit.test_card("Ghitu Amplifier")
+    shares = sorted(_way_casts(card, COUNTED))
+    assert 0.42 <= shares[0] <= 0.47 or 0.42 <= shares[1] <= 0.47
+    assert sum(shares) == pytest.approx(sum(oc.of(card).casts), abs=0.01)
+
+
+def test_a_ceiling_only_brings_the_paid_share_down():
+    """Agatha's Champion's line can go off without its bargain being counted apart: the
+    share by lands and by what is there to bargain stands, being the smaller."""
+    card = testkit.test_card("Agatha's Champion")
+    got, kind = _way_casts(card, COUNTED), _way_casts(card, LIMITED)
+    level = sum(oc.of(card).casts) / sum(kind)
+    assert got == pytest.approx([n * level for n in kind], rel=0.08)
+
+
+# ── Several objects on one card ──────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        ("Elusive Otter // Grove's Bounty", 0.77, 0.79),
+        ("Sagu Wildling // Roost Seek", 0.80, 0.83),
+    ],
+)
+def test_the_halves_share_out_the_first_casts(name, low, high):
+    """A creature and its Adventure or Omen: their first casts add up to the file's on
+    each own turn; the creature's from exile comes beside them, after its spell."""
+    card = testkit.test_card(name)
+    creature, spell = (half.arrival for half in own_casts.halves(card, COUNTED))
+    first = [a + b for a, b in zip(creature.casts, spell.casts, strict=True)]
+    assert low <= sum(first) <= high
+    assert first[1:16] == pytest.approx(oc.of(card).casts, abs=1e-9)
+    assert min(sum(creature.casts), sum(spell.casts)) > 0.1
+    assert 0 < sum(creature.later) < sum(spell.casts)
+    assert not spell.later
+
+
+def test_an_omens_creature_seldom_follows_its_spell():
+    """Of an Adventure's spells most are followed by the creature; an Omen is shuffled
+    away (CR 721.3), its creature is another draw's."""
+
+    def follows(name):
+        creature, spell = own_casts.halves(testkit.test_card(name), COUNTED)
+        return sum(creature.arrival.later) / sum(spell.arrival.casts)
+
+    assert follows("Elusive Otter // Grove's Bounty") > 0.5
+    assert follows("Sagu Wildling // Roost Seek") < 0.15
+
+
+def test_a_rooms_doors_come_out_of_one_cast():
+    """Glassworks // Shattered Yard, cast .887 a seen copy: the casts of its two halves
+    add up to that, and no door opens oftener."""
+    card = testkit.test_card("Glassworks // Shattered Yard")
+    pair = fc._door_views(card)
+    shares = fc.door_first(card, *pair)
+    boards = fc._own_doors(card, COUNTED, pair, shares)
+    outright = [
+        share * sum(on.arrival.casts) for share, on in zip(shares, boards, strict=True)
+    ]
+    assert 0.88 <= sum(outright) <= 0.90
+    opened = [
+        sum(_by_turn(read.card, read.board).values())
+        for read in fc.reads(card, COUNTED)
+    ]
+    assert all(
+        cast < opens <= 0.89 for cast, opens in zip(outright, opened, strict=True)
+    )
+
+
+# ── Face down ────────────────────────────────────────────────────────────────
+
+
+def _castings(name):
+    card = testkit.test_card(name)
+    return card, *(b.arrival.casts for b in fd.castings(card, COUNTED))
+
+
+def test_face_up_and_face_down_share_out_the_casts():
+    """Abzan Guide ({3}{W}{B}{G}, morph): .854 a seen copy, face down or up. Under six
+    lands it can only be the 2/2; later either."""
+    card, up, down = _castings("Abzan Guide")
+    both = [a + b for a, b in zip(up, down, strict=True)]
+    assert 0.84 <= sum(both) <= 0.87
+    assert both[1:16] == pytest.approx(oc.of(card).casts, abs=1e-9)
+    assert 0.45 <= sum(down) <= 0.60
+    assert sum(up[:5]) < 0.05 < sum(down[:5])
+
+
+def test_a_card_seldom_cast_early_is_cast_face_down():
+    """Dog Walker, a two-drop with disguise: on own turn 2 cast a sixth as often as
+    another two-drop, so its later casts are mostly the 2/2."""
+    _card, up, down = _castings("Dog Walker")
+    assert 0.10 <= sum(up) <= 0.20
+    assert 0.70 <= sum(down) <= 0.80
+
+
+def test_no_more_are_turned_up_than_were_cast_face_down():
+    """Watcher of the Roost was turned face up .61 a seen copy: as many at least were
+    cast face down, though its two castings cost the same."""
+    card, _up, down = _castings("Watcher of the Roost")
+    turned = fd._counted_turnings(card, COUNTED)
+    assert 0.59 <= sum(turned.values()) <= 0.63
+    for turn in range(16):
+        assert (
+            sum(n for t, n in turned.items() if t <= turn)
+            <= sum(down[: turn + 1]) + 1e-9
+        )
+
+
+def test_the_body_of_both_castings_adds():
+    """The two castings share out one count, so the body is both together: no longer
+    the better one alone."""
+    card = testkit.test_card("Abzan Guide")
+    got, kind = fd.presence(card, COUNTED), fd.presence(card, LIMITED)
+    assert got.value == pytest.approx(sum(got.castings.values()))
+    assert kind.value == pytest.approx(max(kind.castings.values()))
+    assert 0.9 <= got.value / kind.value <= 1.1
+
+
+def test_a_printed_line_waits_for_the_turning_up():
+    """Of Abzan Guide's casts a third are face up and the rest turned up later, some of
+    them never: its lifelink's body has its text on .55 to .75 a seen copy."""
+    card = testkit.test_card("Abzan Guide")
+    [(way, on)] = ways.card_ways(card, COUNTED)
+    assert 0.55 <= sum(_by_turn(way, on).values()) <= 0.75
+
+
+# ── Cast twice ───────────────────────────────────────────────────────────────
+
+
+def test_a_warped_copy_stays_from_its_printed_mana_on():
+    """Starbreach Whale (five mana, warp {1}{U}) is cast .16 a seen copy on own turn 2,
+    warped: it is gone as the turn ends, and stays from turn 5 on."""
+    card = testkit.test_card("Starbreach Whale")
+    [(way, on)] = ways.card_ways(card, COUNTED)
+    casts, stays = on.arrival.casts, own_casts.for_its_stay(way, on).arrival.casts
+    assert 0.14 <= casts[2] <= 0.18
+    assert sum(stays[:5]) == 0
+    assert casts[5] < stays[5] < sum(casts[:6])
+    assert stays[6:] == casts[6:]
+    assert an.presence(way, on).value == pytest.approx(
+        bp.presence(way, own_casts.for_its_stay(way, on)).value
+    )
+    assert an.presence(way, on).value < bp.presence(way, on).value

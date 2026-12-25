@@ -1099,17 +1099,38 @@ def _is_omen(card: dict) -> bool:
     return bool(halves(str(card.get("oracle_id") or "")))
 
 
+def _kind_of_half(card: dict) -> str | None:
+    """The counted kind of the permanent of a card with an Adventure or an Omen."""
+    if _is_omen(card):
+        return _OMEN
+    return _ADVENTURERS.get(arrival_class(stays_as(card)))
+
+
+def after_its_spell(card: dict) -> float:
+    """Of the casts of the permanent of ``card``, a card with an Adventure or an Omen,
+    the share whose copy had been cast as the spell half before (CR 716.3d), as counted
+    on its kind and mana value (``both_halves`` over ``share``), or over all its kind's
+    where that value has no cell."""
+    counted = (_ARRIVAL_DATA.get("halves") or {}).get("counted") or {}
+    kind = _kind_of_half(card)
+    value = min(7, max(0, math.ceil(printed_value(card))))
+    cell = counted.get(f"{kind}|{value}")
+    cells = [cell] if cell else [counted[k] for k in counted if k[:-1] == f"{kind}|"]
+    casts = sum(one["copies"] * one["share"] for one in cells)
+    both = sum(one["copies"] * one["both_halves"] for one in cells)
+    return both / casts if casts else 0
+
+
 def as_permanent(card: dict, board: Board) -> Board:
     """``board`` as the permanent of ``card`` comes out where the card has an Adventure
     or an Omen (:func:`as_half`): later and less often than a plain card of its mana
     value, since its other half is cast too. ``board`` itself for any other card."""
     if card.get("layout") != "adventure":
         return board
-    cls = arrival_class(stays_as(card))
-    kind = _OMEN if _is_omen(card) else _ADVENTURERS.get(cls)
+    kind = _kind_of_half(card)
     if kind is None:
         return board
-    return as_half(board, kind, cls, _front_name(card))
+    return as_half(board, kind, arrival_class(stays_as(card)), _front_name(card))
 
 
 def as_spell_half(card: dict, board: Board) -> Board:
