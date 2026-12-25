@@ -39,6 +39,8 @@ def figure(name: str, family: str, part: str, board: Board = LIMITED) -> float:
         ("Guidelight Optimizer", "mana", "had a use", 0.23, 0.29),
         # a Dragon shown from the hand, .038 of AFR's nonland cards: tapped most of the time
         ("Temple of the Dragon Queen", "mana", "tapped entry", -0.31, -0.23),
+        # A SAGA'S MANA AT ITS CHAPTER, not on the turn the Saga comes
+        ("Summon: G.F. Ifrit", "mana", "had a use", 1.01, 1.24),
     ],
 )
 def test_reads_the_hand_figure(

@@ -70,13 +70,14 @@ def figure(name: str, family: str, part: str) -> float:
             0.14,  # its own share of turning over: .611 turns for the pooled .513
             0.172,
         ),
-        # fourteen Treasures as Smaug dies: .44 Smaugs, .78 of them gone in time
-        ("There and Back Again", "mana", "made", 4.3, 5.3),
+        # fourteen Treasures as Smaug dies: .44 Smaugs, .78 of them gone in time; and the
+        # land of chapter II, a turn after the Saga comes
+        ("There and Back Again", "mana", "made", 3.8, 4.55),
         # A CREATURE WITH A DEATH TRIGGER leaves more often than its cost's others: a
         # one-drop's .184 x 1.145 (counted: .657 against .574 a cast)
         ("Shambling Ghast", "removal", "theirs", 0.20, 0.24),
         # and the stock of them as it is used up, from the turn Smaug has died
-        ("There and Back Again", "mana", "had a use", 1.04, 1.27),
+        ("There and Back Again", "mana", "had a use", 0.9, 1.1),
     ],
 )
 def test_reads_the_hand_figure(

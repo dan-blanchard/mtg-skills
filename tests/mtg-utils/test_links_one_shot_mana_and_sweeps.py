@@ -29,10 +29,11 @@ MANA_HAND = {
     ("Goldhound", "limited"): 0.648340,
     ("Goldhound", "brawl"): 0.607643,
     ("Goldhound", "commander"): 0.622545,
-    # a Saga's chapter (CR 715.2b); its firebending keeps the combat word
-    ("The Legend of Roku // Avatar Roku", "limited"): 0.643316,
-    ("The Legend of Roku // Avatar Roku", "brawl"): 0.542408,
-    ("The Legend of Roku // Avatar Roku", "commander"): 0.601794,
+    # a Saga's chapter (CR 715.2b), on the turn that chapter comes (CR 715.3c); its
+    # firebending keeps the combat word
+    ("The Legend of Roku // Avatar Roku", "limited"): 0.548812,
+    ("The Legend of Roku // Avatar Roku", "brawl"): 0.461779,
+    ("The Legend of Roku // Avatar Roku", "commander"): 0.545277,
     # a beginning-of-phase trigger, each mode once
     ("Zuko, Conflicted", "limited"): 0.619245,
     ("Zuko, Conflicted", "brawl"): 0.536006,

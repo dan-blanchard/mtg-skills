@@ -447,9 +447,8 @@ def uses(
     profile = gates.where_given(link, profile, board, stays)
     kept = sum(count for _turn, count in profile)
     used = tuple((turn, count * bounded / kept) for turn, count in profile if kept)
-    # any other Saga's mana is read on the turn it comes (backlog: "a Saga's mana")
-    held = board.face is not None and board.face.chapters
-    return at_chapter(used, link.chapter, board) if held else used
+    # a Saga's mana comes on its chapter's turn (CR 715.3c)
+    return at_chapter(used, link.chapter, board)
 
 
 def _repeats(link: ManaLink, board: Board) -> bool:
