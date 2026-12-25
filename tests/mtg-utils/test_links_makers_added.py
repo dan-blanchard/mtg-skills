@@ -37,6 +37,7 @@ def _near(value: float) -> object:
         ("Palani's Hatcher", 1.49 + 0.52 - 0.52, 6.37 * (1 - 0.52 / 1.49) + 5.22),
     ],
 )
+# invariant: two makers on counted events are still added
 def test_makers_that_both_come_are_added(
     name: str, tokens: float, points: float
 ) -> None:

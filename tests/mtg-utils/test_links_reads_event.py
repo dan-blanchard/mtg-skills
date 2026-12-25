@@ -259,7 +259,7 @@ def test_a_legendary_spell_is_counted_as_a_legendary_permanent():
         # (the two shares added: 1.33) x .95
         ("Morbid Opportunist", 0.85, 1.05),
         # each one, nontoken: 1.19 x .80, and its own outlet's .33, x .95
-        ("High-Society Hunter", 1.12, 1.32),
+        ("High-Society Hunter", 1.18, 1.30),
         # a Bat, a Bird, a Mouse or a Rabbit: .47 of its halves bring one or more (the
         # four shares added: .51) x .95, a scry a quarter card
         ("Valley Questcaller", 0.105, 0.118),
@@ -358,6 +358,7 @@ def test_a_kind_every_set_has_keeps_the_count_over_every_set():
         ("Grazilaxx, Illithid Scholar", 0.59, 0.655),
     ],
 )
+# invariant: hits by any creature of yours, no kind asked, stay
 def test_a_creature_that_hits_a_player_is_counted(card, low, high):
     assert low < cards_gained(testkit.test_card(card), LIMITED) < high
 
