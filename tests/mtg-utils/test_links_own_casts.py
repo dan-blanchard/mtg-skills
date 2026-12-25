@@ -177,6 +177,7 @@ def test_a_ceiling_only_brings_the_paid_share_down():
     card = testkit.test_card("Agatha's Champion")
     got, kind = _way_casts(card, COUNTED), _way_casts(card, LIMITED)
     level = sum(oc.of(card).casts) / sum(kind)
+    assert sum(got) == pytest.approx(0.755, abs=0.002)
     assert got == pytest.approx([n * level for n in kind], rel=0.08)
 
 
@@ -291,10 +292,10 @@ def test_the_body_of_both_castings_adds():
 
 def test_a_printed_line_waits_for_the_turning_up():
     """Of Abzan Guide's casts a third are face up and the rest turned up later, some of
-    them never: its lifelink's body has its text on .55 to .75 a seen copy."""
+    them never: its lifelink's body has its text on .65 a seen copy."""
     card = testkit.test_card("Abzan Guide")
     [(way, on)] = ways.card_ways(card, COUNTED)
-    assert 0.55 <= sum(_by_turn(way, on).values()) <= 0.75
+    assert 0.64 <= sum(_by_turn(way, on).values()) <= 0.67
 
 
 # ── Cast twice ───────────────────────────────────────────────────────────────

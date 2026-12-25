@@ -57,6 +57,8 @@ one takes is in its casts: Disdainful Stroke stops .46 a seen copy for .18, Nega
 (`Arrival.read_turn`); the turn a planeswalker or a face that waits first acts, in games that reach it, is its kind's, though
 no oftener than the card is cast.
 
-**BEFORE ANYTHING READS THESE:** only the board with the counts on has them (`BOARDS["limited"]`); a figure limited lends to
+## BEFORE ANYTHING READS THESE
+
+Only the board with the counts on has them (`BOARDS["limited"]`); a figure limited lends to
 another board is asked of `LIMITED`, and one worked by hand from the kinds of `BY_KIND`. How often an ability goes off is
 still its kind's rate, now over the own turns the card is out, until its line's own count is read.
