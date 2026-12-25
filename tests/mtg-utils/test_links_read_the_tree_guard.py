@@ -199,6 +199,7 @@ def test_the_links_keep_the_rule():
     assert not breaks, f"{_MARK_IT}: {breaks}"
 
 
+# invariant: what the rule finds in made-up sources; the names it allows only got fewer
 def test_the_rule_closes_the_side_doors():
     cases = {
         # the reviewer's case: the module bound, a reader called off it

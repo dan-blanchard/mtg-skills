@@ -337,6 +337,7 @@ def test_intets_play_waits_on_its_payment(board, hand):
 # ── fix round 1: a discard "unless ..." (G110) ─────────────────────────────────
 
 
+# invariant: the ways out it reads still; a state of this turn went to our parser
 @pytest.mark.parametrize(
     ("clause", "read"),
     [

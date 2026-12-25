@@ -104,6 +104,7 @@ def test_energy_no_ability_of_the_card_spends_is_learned():
     assert not _silent(test_card("Tune the Narrative"))
 
 
+# invariant: the grammar read this card's discard before our parser did
 def test_a_discard_under_an_unless_is_read():
     assert _silent(test_card("Oblivious Bookworm")) == set()
 

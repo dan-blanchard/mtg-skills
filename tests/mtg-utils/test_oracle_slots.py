@@ -122,6 +122,7 @@ def _made_up(slot: Slot, look: Look) -> dict:
     return {"condition": {"type": look.of, look.at: look.says}}
 
 
+# invariant: it asks every slot there is, the earlier ones too
 @pytest.mark.parametrize("slot", SLOTS, ids=lambda s: s.name)
 def test_a_record_of_phases_with_the_slot_sets_every_search_off(slot):
     for look in slot.looks:
@@ -356,6 +357,7 @@ def test_a_card_of_a_slot_holds_it_and_loads(line, schema):
     assert drifted_faces(test_phase_records(line["card"]), schema) == ()
 
 
+# invariant: it asks every slot there is, the earlier ones too
 @pytest.mark.parametrize("slot", [s for s in SLOTS if s.nodes], ids=lambda s: s.name)
 def test_a_slot_is_what_its_cards_need(slot, schema):
     """An example nobody writes any more goes, and so does its row."""
@@ -374,6 +376,7 @@ def test_our_nodes_are_the_shapes_and_the_slots():
 # ── what proves a slot that few cards print ─────────────────────────────────────
 
 
+# invariant: a canary on phase's own record
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize(
     "card",
@@ -1021,6 +1024,7 @@ def test_other_words_beside_last_turn_are_not_read(asked, read):
     assert (_written(place, words) is not None) == read
 
 
+# invariant: the nearest forms were read before, and must be after
 @pytest.mark.parametrize(
     ("card", "nearest"),
     [
@@ -1125,6 +1129,7 @@ def _twin(
     return twin
 
 
+# invariant: the base holds it too; the maker of the twins took more windows
 @pytest.mark.parametrize(
     ("card", "family"),
     [
@@ -1152,6 +1157,7 @@ def test_a_twin_that_asks_last_turn_gets_no_figure_of_this_turn(card, family):
     assert real != twin
 
 
+# invariant: the base holds it too; the maker of the twins took more windows
 def test_a_twin_that_asks_last_turn_is_no_attacker_that_just_entered():
     keys = {s.key for s in test_signals("Iron Man, Master of Machines")}
     twins = {s.key for s in extract_signals(_twin("Iron Man, Master of Machines"))}

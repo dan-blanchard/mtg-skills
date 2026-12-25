@@ -474,6 +474,7 @@ def test_resource_clause_still_parked_canary(name, residue, token, tag, workarou
 # ── Phase v0.133.0's block: the where-X leftovers ──────────────────────────────
 
 
+# invariant: a canary on phase's own record; one card left it
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize(
     ("name", "tokens", "idents"),
