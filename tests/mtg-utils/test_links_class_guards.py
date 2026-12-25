@@ -371,6 +371,9 @@ _READ_WITHOUT_A_LINK = frozenset(
         # yours out of the spell's own sweep: read by its kicks, by id
         # (``save_impact.from_its_sweep``)
         "W7.sweep",
+        # haste as a creature arrives: its condition answered before the row is asked
+        # (``boost_impact.haste_part``), a static's by its own word
+        *("W7.enters", "W7.worn", "W7.given_up"),
     },
 )
 
