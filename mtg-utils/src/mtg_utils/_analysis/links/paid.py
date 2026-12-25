@@ -275,11 +275,15 @@ def price(link: DeathLink) -> int:
 def counted(card: dict, board: Board) -> Callable[[DeathLink, float], float]:
     """What a link of ``card``'s gives up over a game, of its ``own`` reading: a
     payment's at most one a use of what it buys (module notes), then as many
-    permanents as one use gives up (:func:`price`); any other link's as it is."""
+    permanents as one use gives up (:func:`price`); any other link's as it is. A token
+    given up for a token of the card's own is off the tokens it makes, once."""
+    from mtg_utils._analysis.links.token_counts import counted_with_the_tokens
 
     def read(link: DeathLink, own: float) -> float:
         if link.delivery == "state" and link.whose == "self":
             return 0.0  # a Saga creature's own end: its body's stay stops there
+        if counted_with_the_tokens(card, link):
+            return 0.0
         if not is_payment(link):
             return 0.0 if own and _said_by_its_body(card, link) else own
         buys = bought(card, link, board)

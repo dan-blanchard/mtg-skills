@@ -14,7 +14,7 @@ from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.life import card_life_links
 from mtg_utils._analysis.links.token_body_impact import token_bodies
-from mtg_utils._analysis.value_readout import card_readout
+from mtg_utils._analysis.value_readout import FamilyReadout, card_readout
 from mtg_utils.testkit import test_card
 
 LIMITED, BRAWL = im.LIMITED, im.BRAWL
@@ -155,6 +155,26 @@ def test_one_line_has_one_key_in_every_family() -> None:
     gains = [link for link in card_life_links(card) if link.route == "gain"]
     makers = card_body_links(card)
     assert {im.sum_key(link) for link in makers} == {im.sum_key(link) for link in gains}
+
+
+def _removal(name: str) -> FamilyReadout:
+    families = card_readout(test_card(name), LIMITED).families
+    (got,) = (family for family in families if family.family == "removal")
+    return got
+
+
+def test_a_token_given_up_for_a_token_is_charged_once() -> None:
+    """The Egg Palani's Hatcher gives up is off its Eggs: no loss of a creature beside.
+    Skeletal Vampire, "{3}{B}{B}, Sacrifice a Bat: Create two Bats": 1.21 Bats as it
+    enters, .247 by .124 uses, each a Bat less; the Bat a regeneration costs is a
+    removal's still."""
+    egg = _removal("Palani's Hatcher")
+    assert egg.figures == ()
+    assert egg.left == (token_counts.GIVEN_FOR_A_TOKEN,)
+    vampire = test_card("Skeletal Vampire")
+    assert im.bodies(vampire, LIMITED) == _near(1.21 + 0.247 - 0.124)
+    (bats,) = _removal("Skeletal Vampire").figures
+    assert 0.03 < bats.value < 0.07
 
 
 # invariant: one trigger on the card's two ends, and a copy cast or cycled

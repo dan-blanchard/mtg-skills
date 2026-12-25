@@ -1000,7 +1000,9 @@ def _leave_value(
         if lost.value:
             note(lost.status)
         return lost.value
-    if _sided(side) == "yours" and _goes_again(card)(link):
+    if _sided(side) == "yours" and (
+        _goes_again(card)(link) or tk.counted_with_the_tokens(card, link)
+    ):
         return 0.0
     if link.creature:
         whole = abs(im.card_link_impact(card, link, board, _sided(side)))
@@ -2434,6 +2436,8 @@ FAMILIES: tuple[Family, ...] = (
         why=lambda card, link, board: (
             (SENT_HOME if returns_itself(link) else GOES_AGAIN)
             if _goes_again(card)(link)
+            else tk.GIVEN_FOR_A_TOKEN
+            if tk.counted_with_the_tokens(card, link)
             else bk.zero_word(link, board)
             if bk.is_blink(link) or bk.is_reuse(link)
             else fi.fighter_lost(card, link, board).word
