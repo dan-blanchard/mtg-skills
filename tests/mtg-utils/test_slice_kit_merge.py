@@ -1083,3 +1083,76 @@ def test_the_candidate_is_named_after_the_outputs_folder(tmp_path):
     assert candidate.branch_of(tmp_path / "a stack..14 ") == "candidate/a-stack-14"
     with pytest.raises(KitError, match="no name"):
         candidate.branch_of(Path("/"))
+
+
+# ── a sent-back word ─────────────────────────────────────────────────────────
+
+
+def _objects(s: Setup, head: str, word: str) -> Path:
+    """Another reviewer's word on one commit, as its hand-back wrote it down."""
+    with State() as state:
+        state.started("b2", "a session", "slice-reviewer", "")
+        state.adopt("b2", "review-two", "", "", 0.0)
+        path = s.out / "two.json"
+        state.record_verdict(head, word, path, "b2", "slice-reviewer")
+    return path
+
+
+@pytest.mark.parametrize("word", ["SEND BACK", "MEND FIRST"])
+def test_a_merge_on_a_later_commit_answers_a_sent_back_word(
+    tmp_path, monkeypatch, word
+):
+    s = Setup(tmp_path, monkeypatch)
+    text = s.on_the_slice({"docs/y.md": "wrong\n"}, "text after the gate")
+    _objects(s, text, word)
+    mended = s.on_the_slice({"docs/y.md": "right\n"}, "mended")
+    refused(s, f"review-two said {word}")  # the review of the gated head is older
+    assert s.run(reviews=[s.review, s.reviewed(mended, name="mended")]) == 0
+
+
+def test_a_hook_less_sent_back_file_is_answered_the_same_way(tmp_path, monkeypatch):
+    s = Setup(tmp_path, monkeypatch)
+    text = s.on_the_slice({"docs/y.md": "wrong\n"}, "text after the gate")
+    s.reviewed(text, "SEND BACK", name="unseen", kind="")
+    mended = s.on_the_slice({"docs/y.md": "right\n"}, "mended")
+    refused(s, "unseen.json says SEND BACK")
+    assert s.run(reviews=[s.reviewed(mended, name="mended")]) == 0
+
+
+def test_a_sent_back_word_nobody_answered_holds(tmp_path, monkeypatch):
+    s = Setup(tmp_path, monkeypatch)
+    text = s.on_the_slice({"docs/y.md": "wrong\n"}, "text after the gate")
+    mended = s.on_the_slice({"docs/y.md": "right\n"}, "mended")
+    later = s.reviewed(mended, name="mended")
+    _objects(s, text, "SEND BACK")  # said after the later MERGE: not seen by it
+    refused(s, f"review-two said SEND BACK on {text[:9]}", reviews=[later])
+    # a MERGE on the same commit, or on one before it, answers nothing
+    _objects(s, mended, "SEND BACK")
+    again = s.reviewed(text, name="of-the-text")
+    refused(s, "review-two said SEND BACK", reviews=[again])
+    same = s.reviewed(mended, name="same")
+    refused(s, f"said SEND BACK on {mended[:9]}", reviews=[same])
+
+
+def test_a_later_commit_that_changed_nothing_answers_nothing(tmp_path, monkeypatch):
+    s = Setup(tmp_path, monkeypatch)
+    text = s.on_the_slice({"docs/y.md": "wrong\n"}, "text after the gate")
+    _objects(s, text, "SEND BACK")
+    git(s.main, "checkout", "-q", "slice")
+    git(s.main, "commit", "-q", "--allow-empty", "-m", "nothing")
+    s.tip = git(s.main, "rev-parse", "HEAD")
+    git(s.main, "checkout", "-q", "main")
+    refused(s, "said SEND BACK", reviews=[s.reviewed(s.tip, name="empty")])
+
+
+def test_a_word_between_an_earlier_review_and_the_gated_head_holds(
+    tmp_path, monkeypatch
+):
+    s = Setup(tmp_path, monkeypatch)
+    earlier = s.head
+    between = s.on_the_slice({"docs/y.md": "y\n"}, "between")
+    s.gated(s.on_the_slice({"docs/y.md": "z\n"}, "the gated head"))
+    review = s.reviewed(earlier)
+    _objects(s, between, "SEND BACK")
+    refused(s, f"said SEND BACK on {between[:9]}", reviews=[review])
+    assert s.run(reviews=[review, s.reviewed(s.head, name="on-the-head")]) == 0

@@ -90,8 +90,10 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   4. THE REVIEW: every `--review` (one is needed) is a verdict file that says `MERGE`, that the guards saw a
      `slice-reviewer` hand back, on the gated head, or on a commit before the tip that differs from it only in
      `*.md` files under `docs/`, `AGENTS.md`, `CLAUDE.md` and `tests/fixtures/card_snapshot.json`. No other
-     reviewer's last word on any of these commits, seen by the guards or lying in `<outputs-dir>`, is anything but
-     `MERGE` or `STANDS`.
+     reviewer's last word on any commit from the gated head, or from a reviewed one before it, to the tip, seen by the
+     guards or lying in `<outputs-dir>`, is anything but `MERGE` or `STANDS`. A `SEND BACK` or `MEND FIRST` ends where
+     one of the `--review` files says `MERGE` on a later commit that holds it and changed something since, handed back
+     after it.
   5. THE FILES: main's own `dev-guards check` finds nothing in the tip, the list of old files and the three tables of
      cards said otherwise did not grow, what the tip changes of the guards, the agents' pages, the skills and GitHub's
      jobs is printed, and each method note new in the tip is `measured`, or was allowed by a method checker on its text as it

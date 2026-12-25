@@ -21,8 +21,10 @@ and each thing that is not so is REFUSED: exit 2, one line, main as it was.
    guards' state saw a ``slice-reviewer`` hand back, on the gated head or on a commit before
    the tip that differs from it only in text (``docs/**/*.md``, ``AGENTS.md``,
    ``CLAUDE.md``) and the card snapshot. At least one is needed; and no other reviewer's LAST
-   word on any of these commits, in the state or in ``<outputs-dir>``, is anything but MERGE
-   or STANDS.
+   word on any commit from the gated head, or from a reviewed one before it, to the tip, in
+   the state or in ``<outputs-dir>``, is anything but MERGE or STANDS. A SEND BACK or MEND
+   FIRST ends where one of the ``--review`` files says MERGE on a LATER commit that holds it
+   and changed something since, handed back after it.
 5. Main's own file checks find nothing in the tip; its list of files that need no method note
    did not grow; what the tip changes of the guards, the agents and GitHub's jobs is printed;
    each method note that is new in it was ruled ``allowed`` by a method checker, as the state
@@ -74,6 +76,8 @@ REVIEWER = "slice-reviewer"
 _AFTER_A_REVIEW = ("tests/fixtures/card_snapshot.json",)
 #: A review's word that holds no merge up.
 _FINE = (verdicts.MERGE, "STANDS")
+#: The words that send a commit back: a later MERGE on a commit that holds it ends them.
+_SENT_BACK = ("MEND FIRST", "SEND BACK")
 #: A verdict file is a page; an outputs folder holds dumps too.
 _VERDICT_IS_SMALL = 64_000
 #: What the merge gate dumps from. A slice that changes none of it dumps main's own.
@@ -249,8 +253,7 @@ def _reviewed(
         raise _refuse("no --review <verdict.json>: an independent review of this head")
     heads = {_sha(main, head) or head, tip}
     _finished(state, *heads)
-    # a reviewer's word on any commit from the gated head to the tip counts
-    between = set(gitutil.run(main, "rev-list", f"{head}..{tip}").stdout.split())
+    passed: list[tuple[str, float]] = []  # each given MERGE: its commit, when
     for given in reviews:
         try:
             said = verdicts.read(Path(given))
@@ -269,6 +272,7 @@ def _reviewed(
             )
         _finished(state, said.head)
         heads.add(said.head)
+        passed.append((said.head, seen[0].at))
         if said.head == _sha(main, head):
             continue
         if _sha(main, said.head) is None or not _before(main, said.head, tip):
@@ -285,10 +289,29 @@ def _reviewed(
                 f"{given} is on {said.head[:9]}, and since then more than text changed: "
                 f"{', '.join(other[:5])}"
             )
-    _nobody_objects(state, outputs, heads | between)
+    # a reviewer's word on any commit from the gated head, or from a reviewed one before
+    # it, to the tip counts
+    for first in {head, *(commit for commit, _ in passed)}:
+        heads |= set(gitutil.run(main, "rev-list", f"{first}..{tip}").stdout.split())
+
+    def answered(commit: str, word: str, at: float) -> bool:
+        return word in _SENT_BACK and any(
+            when > at
+            and later != commit
+            and _before(main, commit, later)
+            and _changed(main, commit, later)
+            for later, when in passed
+        )
+
+    _nobody_objects(state, outputs, heads, answered)
 
 
-def _nobody_objects(state: State, outputs: Path, heads: set[str]) -> None:
+def _nobody_objects(
+    state: State,
+    outputs: Path,
+    heads: set[str],
+    answered: Callable[[str, str, float], bool],
+) -> None:
     """Refuse where another reviewer's last word on one of these commits is not fine: as
     the state kept it, or in a verdict file of the outputs folder no hook ever saw."""
     known: set[Path] = set()
@@ -299,7 +322,8 @@ def _nobody_objects(state: State, outputs: Path, heads: set[str]) -> None:
             if handed.kind == REVIEWER:
                 last.setdefault(handed.agent, handed)
         for agent, handed in last.items():
-            if handed.verdict not in _FINE:
+            word = handed.verdict
+            if word not in _FINE and not answered(head, word, handed.at):
                 name = state.agent(agent).name or agent
                 raise _refuse(
                     f"{name} said {handed.verdict} on {head[:9]} ({handed.path}): mend it, "
@@ -315,7 +339,9 @@ def _nobody_objects(state: State, outputs: Path, heads: set[str]) -> None:
         if not isinstance(held, dict) or held.get("head") not in heads:
             continue
         word = held.get("verdict")
-        if word in verdicts.WORDS and word not in _FINE:
+        if word not in verdicts.WORDS or word in _FINE:
+            continue
+        if not answered(str(held["head"]), word, path.stat().st_mtime):
             raise _refuse(f"{path} says {word} on {str(held['head'])[:9]}: mend it")
 
 
