@@ -6,7 +6,7 @@ limited); every other board, ``impact.LIMITED`` among them, never does.
 
 The file, with one made-up card (own turn 1 first in every list)::
 
-    {"meta": {"least_copies": 500},
+    {"meta": {"least_copies": 500, "own_curve_copies": 3000},
      "cards": {"<oracle id>": {
         "name": "Front Name // Back Name",
         "copies": 1200, "sets": {"AAA": 1200},
@@ -102,6 +102,9 @@ class Own(NamedTuple):
     #: plotted or suspended card's from exile too, CR 702.170d and 702.62a; of a Siege
     #: the copies that left the hand, since the log hardly lists its cast).
     cast_from: str = "the hand"
+    #: Whether so many copies were seen that the turns are the card's own, not only how
+    #: often it is cast.
+    by_turn: bool = True
 
 
 class Use(NamedTuple):
@@ -177,7 +180,8 @@ def of(card: dict) -> Own | None:
     if entry is None or not _enough(entry) or "casts" not in entry:
         return None
     casts, zone = tuple(entry["casts"]), entry.get("cast_from", "the hand")
-    return Own(casts, entry["copies"], entry["sets"], zone)
+    enough = entry["copies"] >= table()["meta"]["own_curve_copies"]
+    return Own(casts, entry["copies"], entry["sets"], zone, enough)
 
 
 def stay(card: dict) -> tuple[Curve, ...] | None:

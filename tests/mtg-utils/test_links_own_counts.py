@@ -66,7 +66,7 @@ def counted(monkeypatch):
         cards = {
             testkit.test_card(name)["oracle_id"]: _entry(name, **more) for name in names
         }
-        made_up = {"meta": {"least_copies": 500}, "cards": cards}
+        made_up = {"meta": oc.table()["meta"], "cards": cards}
         monkeypatch.setattr(oc, "table", lambda: made_up)
         return cards
 
@@ -98,7 +98,8 @@ def test_a_keywords_own_unit_has_no_count(counted):
 def test_a_cards_casts_and_stay_are_its_entrys(counted):
     counted("Gorehorn Raider")
     card = testkit.test_card("Gorehorn Raider")
-    assert oc.of(card) == (CASTS, 900, {"AAA": 900}, "the hand")
+    # 900 copies say how often, not when: the file's ``own_curve_copies``
+    assert oc.of(card) == (CASTS, 900, {"AAA": 900}, "the hand", False)
     assert oc.stay(card) == ((), (1.0, 0.8, 0.5))
 
 
@@ -561,7 +562,7 @@ def test_every_familys_link_can_carry_its_count():
 # ── The file ─────────────────────────────────────────────────────────────────
 
 #: sha256 of data/own_counts.json, written by ``impact/count-own/attach.py``
-FILE_SHA256 = "86ab83b841746f24ab0c325a6de6574852fdb5c03a1356b960ec3042d4eb0116"
+FILE_SHA256 = "cce2a778018653981ef1c2676731d66884db76c779ee224b0d283b6b5b461072"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():

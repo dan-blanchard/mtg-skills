@@ -40,7 +40,7 @@ from itertools import combinations, pairwise
 from typing import TYPE_CHECKING, NamedTuple
 
 from mtg_utils._analysis.card_reads import kept_in_hand
-from mtg_utils._analysis.links import cast_when, gates, having, how_many
+from mtg_utils._analysis.links import cast_when, gates, having, how_many, own_casts
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cost_changes import (
     GRAVEYARD_SPELLS,
@@ -57,6 +57,7 @@ from mtg_utils._analysis.links.impact import (
     arrival_class,
     as_permanent,
     cast_turns,
+    printed_value,
     stays_as,
 )
 from mtg_utils._analysis.links.ways_inputs import (
@@ -426,7 +427,16 @@ class AsCast(Arrival):
     def _casts(
         self, mana_value: float, reaches: tuple[float, ...], cls: str
     ) -> tuple[tuple[int, float], ...]:
-        """Every cast by own turn, on whichever way."""
+        """Every cast by own turn, on whichever way: the card's own where they were
+        counted, whatever its cuts save or its cost asks for (``own_casts``)."""
+        if isinstance(self.first_cast, own_casts.OwnCasts):
+            return self.first_cast.counted(self._kinds, mana_value, reaches, cls)
+        return self._kinds(mana_value, reaches, cls)
+
+    def _kinds(
+        self, mana_value: float, reaches: tuple[float, ...], cls: str
+    ) -> tuple[tuple[int, float], ...]:
+        """When a card of this one's kind and cost is cast."""
         row = self._row(mana_value, cls)
         if (
             not (self.off or self.there)
@@ -434,7 +444,7 @@ class AsCast(Arrival):
             or mana_value < self.printed
             or cls == "adventure"
         ):
-            return self.first_cast.turns(mana_value, reaches, cls)
+            return own_casts.kinds(self.first_cast).turns(mana_value, reaches, cls)
         printed = _chances(row)
         left, held, out = 1.0, 0.0, []
         for turn in range(1, min(len(row), len(reaches))):
@@ -491,19 +501,53 @@ def is_read(arrival: Arrival) -> bool:
     half of an adventurer is cast for its own cost, which no cut of the card's is."""
     if isinstance(arrival, Again):
         return is_read(arrival.first_cast)
-    return isinstance(arrival, AsCast | AsAdventure)
+    return isinstance(arrival, AsCast | AsAdventure | own_casts.OwnCasts)
 
 
 _AS_CAST: dict = derived_memo()
 _CARD_WAYS: dict = derived_memo()
 
 
+def least_mana(card: dict) -> float:
+    """The mana every cast of ``card`` is made for at least: its printed value, and what
+    its text adds to each of them (the arm of mana it is read on, its cheapest mode)."""
+    if (arm := mana_arm(card)) is not None:
+        more = arm.extra.mana
+    elif (must := must_pay(card)) is not None:
+        more = must.mana
+    else:
+        casts = card_casts(card)
+        more = casts[0].extra.mana if casts else 0
+        if casts and not card.get("cmc") and picks_of(casts[0].way)[0] == TIMES:
+            more = casts[1].extra.mana  # nothing until its cost is paid (best_ways)
+    return printed_value(card) + more
+
+
+def _counted(card: dict, board: Board) -> Board:
+    """``board`` with ``card``'s own casts, where they were counted."""
+    if not board.own_counts or _is_shared_out(card):
+        return board
+    return own_casts.on(card, board, least_mana(card))
+
+
+def _is_shared_out(card: dict) -> bool:
+    """Whether the card's casts are of several objects (its own step to come)."""
+    from mtg_utils._analysis.links import face_down, faces
+
+    return (
+        card.get("layout") == "adventure"
+        or faces.is_room(card)
+        or face_down.turning(card) is not None
+        or arrival_class(stays_as(card)) == "land"
+    )
+
+
 def as_cast(card: dict, board: Board) -> Board:
-    """``board`` with the arrival ``card``'s own cut gives it: ``board`` itself for a
-    card with none, on a board with no arrival table (on curve), and where it is
-    already read, so a number and the numbers it calls read it once. A card with an
-    Adventure or an Omen, read whole, comes out as its permanent is counted to
-    (``impact.as_permanent``).
+    """``board`` with the arrival ``card``'s own cut gives it, and with its own casts on
+    a board that reads them (``own_casts``): ``board`` itself for a card with neither,
+    on a board with no arrival table (on curve), and where it is already read, so a
+    number and the numbers it calls read it once. A card with an Adventure or an Omen,
+    read whole, comes out as its permanent is counted to (``impact.as_permanent``).
 
     The same board object each time it is asked while the card is in hand, so the
     readings kept by the board are met again."""
@@ -519,11 +563,14 @@ def _as_cast(card: dict, board: Board) -> Board:
     arrival = board.arrival
     cuts = card_cuts(card)
     way = split_id(str(card.get("oracle_id") or ""))[1]
-    if not cuts and not way and not cast_when.shares(card, board):
-        return board
     if isinstance(arrival, Again):
         first = as_cast(card, replace(board, arrival=arrival.first_cast)).arrival
+        if first is arrival.first_cast:
+            return board
         return replace(board, arrival=replace(arrival, first_cast=first))
+    board = _counted(card, board)
+    if not cuts and not way and not cast_when.shares(card, board):
+        return board
     return replace(board, arrival=_arrival(cuts, card, board))
 
 
@@ -896,7 +943,7 @@ def _must_way(card: dict, board: Board, must: Must) -> tuple[dict, Board]:
         arrival=AsCast(
             name=on.arrival.name,
             rows=on.arrival.rows,
-            first_cast=board.arrival,
+            first_cast=_counted(card, board).arrival,
             printed=float(way["cmc"]),
             floor=card_pips(card),
             off=tuple(off) if must.mana else (),
@@ -1048,7 +1095,7 @@ def cast_on(
     arrival = AsCast(
         name=f"cast {cast.way}: {board.arrival.name}",
         rows=board.arrival.rows,
-        first_cast=board.arrival,
+        first_cast=_counted(card, board).arrival,
         printed=value,
         share=share,
     )
@@ -1582,7 +1629,7 @@ def _two_ways(
         arrival = AsCast(
             name=f"cast {way} {price.row}: {board.arrival.name}",
             rows=board.arrival.rows,
-            first_cast=board.arrival,
+            first_cast=_counted(card, board).arrival,
             printed=asked,
             floor=floor,
             off=off,
@@ -1707,6 +1754,7 @@ __all__ = [
     "is_price",
     "is_read",
     "lands_at_least",
+    "least_mana",
     "link_cut",
     "mana_arm",
     "must_pay",
