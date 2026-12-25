@@ -11,7 +11,6 @@ from mtg_utils._analysis.links import own_counts as oc
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.effect_events import card_effect_event_links
 from mtg_utils._analysis.links.impact import BOARDS
-from mtg_utils._card_ir.oracle.oracle_trigger import guards_its_event
 from mtg_utils._card_ir.trees import trees_for
 
 COUNTED = BOARDS["limited"]
@@ -126,6 +125,8 @@ def test_phase_types_the_if_behind_the_event_on_the_instruction():
 
 
 def test_an_if_behind_the_instruction_is_not_behind_the_event():
+    from mtg_utils._card_ir.oracle.oracle_trigger import guards_its_event
+
     assert guards_its_event("At the beginning of your end step, if you do, draw.")
     assert not guards_its_event("Whenever this attacks, draw a card if you do.")
 
