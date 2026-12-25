@@ -44,13 +44,15 @@ whoever looks for removal finds none. A planeswalker's ability that does it keep
 Haste is the attack of the turn a creature comes (CR 302.6, 702.10b), in the opponent's LIFE, never added to win chance:
 
 - to each creature whose arrival sets the ability off: Wartime Protestors .77, Olivia, Mobilized for War 1.00;
-- to one an Equipment is moved to as it arrives: Swiftfoot Boots 1.44 (HIGH: half your lands always pay {1});
+- to one an Equipment is moved to as it arrives, on the turns its condition holds: Swiftfoot Boots 1.44 (HIGH: half your lands
+  always pay {1});
 - once, by an exhaust ability or a sorcery, to what came that turn: Draconautics Engineer .45, Kick in the Door .35;
 - to the card itself for another creature given up: Butcher of the Horde 2.29 (HIGH: few give a creature up for one attack).
 
 What such a line is paid with is charged as often as the haste is counted: Butcher gives up .62 creatures a game for .49 before,
-Olivia discards 1.20 cards for .53. The counter of Olivia's same trigger is still read on fewer arrivals than its haste (.76 against
-1.82 while she is out): two counts of one event that were there before, left for a slice of their own.
+Olivia discards 1.20 cards for .53. A price is charged on the turns its ability can be used, as its boost was already: Reaper of
+Flight Moonsilver, which waits for delirium, .36 to .16. The counter of Olivia's same trigger is still read on fewer arrivals than
+its haste (.76 against 1.82 while she is out): two counts of one event that were there before, left for a slice of their own.
 
 ## A sorcery's keyword for the turn
 
