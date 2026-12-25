@@ -40,12 +40,12 @@ def _family(name: str) -> fm.Family:
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
-        ("Clear Shot", 0.6624, 0.5167),  # +1/+1: the band of 2
+        ("Clear Shot", 0.1761, 0.1374),  # +1/+1: half the counted two
         ("Bite Down on Crime", 0.6624, 0.4696),  # +2/+0
         ("Savage Smash", 0.3523, 0.2748),  # +2/+2: the band of 3 and 4
         ("Savage Punch", 0.0907, 0.0780),  # with a creature of power 4: .257 of casts
-        ("Throw from the Saddle", 0.5443, 0.5109),  # unless it is a Mount: .822
-        ("Temur Charm", 0.2208, 0.1722),  # one mode of three
+        ("Throw from the Saddle", 0.1447, 0.1358),  # unless it is a Mount: .822
+        ("Temur Charm", 0.0587, 0.0458),  # one mode of three
     ],
 )
 def test_a_pump_before_a_bite_reads_its_life_part_alone(name, limited, brawl):

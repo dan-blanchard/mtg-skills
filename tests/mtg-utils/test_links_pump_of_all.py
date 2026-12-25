@@ -131,7 +131,7 @@ def test_a_protective_keyword_beside_it_keeps_no_creature_here():
         ("Vampiric Fury", (0.0, 0.0, 0.0)),  # Vampires only: its word
         ("Magnify", (0.0, 0.0, 0.0)),  # all creatures, theirs too: its word
         # "each other creature": one creature's row, times a reach of at least one
-        ("Phalanx Tactics", (0.093, 0.126, 0.662)),
+        ("Phalanx Tactics", (0.044, 0.126, 0.176)),
         # non-Human creatures, one mode of two: .73 of one creature's row
         ("Return of the Wildspeaker", (0.034, 0.081, 0.239)),
         # toughness alone keeps, and deals nothing (CR 510.1a)

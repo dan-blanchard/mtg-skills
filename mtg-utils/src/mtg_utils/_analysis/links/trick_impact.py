@@ -349,6 +349,10 @@ _PARTS = (_KILLS, _KEPT, _DAMAGE)
 KEPT_OF_ALL, KEPT_OF_ALL_ROW = "a pump of one that keeps as a pump of all does", "PG.1"
 GAVE_MORE, GAVE_MORE_ROW = "a pump read as the nearest counted, which gave more", "PG.2"
 GAVE_LESS, GAVE_LESS_ROW = "a pump read as the nearest counted, which gave less", "PG.3"
+#: A pump of one power, never cast alone (``between_powers``), and a first strike pump
+#: of one power, whose keyword's row left its damage out.
+ONE_POWER, ONE_POWER_ROW = "a pump of one power: halfway to the counted two", "PG.5"
+STRIKES_FOR_ONE, STRIKES_FOR_ONE_ROW = "a first strike pump deals its power too", "PG.6"
 #: A keyword one creature gets beside an effect whose figure leaves it out
 #: (:func:`_keyword_beside`).
 KEYWORD_BESIDE = "a keyword on one creature beside a pump that is read without it"
@@ -1385,8 +1389,11 @@ def _dealt(row: str, given: Given) -> tuple[Mapping[str, Any], str]:
             return cells[min(cells)], GAVE_MORE_ROW
         edges = trick_inputs()["read"]["steps"]
         at = str(max(e for e in edges if power is None or e <= power))
-        read = at in cells and cells[at]["read"]
-        return (cells[at], "") if read else (pooled, GAVE_MORE_ROW)
+        if at in cells and cells[at]["read"]:
+            return cells[at], ""
+        if between := split.get("between_powers", {}).get(str(power)):
+            return between, ONE_POWER_ROW
+        return pooled, GAVE_MORE_ROW
     held = [c for kw, c in split["by_keyword"].items() if kw in given.keywords]
     if power is None:
         every = [c["all"] for c in held] or [pooled]
@@ -1724,6 +1731,15 @@ def _wide(link: BoostLink, card: dict, board: Board, word: str) -> Trick | None:
         factor /= modes
         inputs.append((MODE_SHARE, STATED))
     parts = _row_parts(sized, kws)
+    if (
+        sized == KEYWORD_ROW
+        and parts is not None
+        and _DAMAGE not in parts
+        and _group(kws) == "strike"
+        and any(one.power for one in given)
+    ):
+        parts = (*parts, _DAMAGE)
+        rows.append(STRIKES_FOR_ONE_ROW)
     if sized == SHRINK_ROW:
         # a power lowered keeps your creature as that much toughness does
         given = (Given(toughness=-sum(map(_raise, pump))),)

@@ -53,7 +53,7 @@ def _all_between(got: tr.Tricks, hand: tuple[float, float, float]) -> bool:
 def test_the_data_file_is_the_scripts_byte_for_byte():
     raw = files("mtg_utils").joinpath("data/trick_inputs.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "0616cdbeb52e90d9b03a87340ad22522f955cec608040723f760174c990928ff"
+        "c4ee4428b1f8e5fcec74d40f01a509064fb521887b0557b4accd74adb667c0ae"
     )
 
 

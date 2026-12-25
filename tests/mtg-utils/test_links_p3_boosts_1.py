@@ -134,7 +134,7 @@ def test_thirty_life_of_yours_is_a_tenth_of_their_ten():
 @pytest.mark.parametrize(
     ("name", "unit", "kills", "kept", "damage"),
     [
-        ("Metamorphic Blast", 0, (0.06, 0.12), (0.13, 0.24), (0.0, 0.0)),
+        ("Metamorphic Blast", 0, (0.04, 0.05), (0.13, 0.24), (0.0, 0.0)),
         ("Violent Urge", 1, (0.0, 0.0), (0.0, 0.0), (0.01, 0.6)),
     ],
 )

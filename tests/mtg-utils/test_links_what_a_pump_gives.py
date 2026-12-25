@@ -173,6 +173,22 @@ def test_two_creatures_that_each_get_their_own_both_happen():
     assert _near(brawl.damage, 0.352259 * part.times)
 
 
+@pytest.mark.parametrize("name", ["Octopus Form", "Killian's Confidence"])
+def test_a_pump_of_one_power_reads_halfway_to_the_counted_two(name):
+    """+1/+1: nothing was counted at one power alone. Half of the +2/+2 pumps' .0878
+    killed and .3523 life, not the pooled .093 and .66."""
+    got = _got(name)
+    assert _near(got.kills, 0.087841 / 2)
+    assert _near(got.damage, 0.352259 / 2)
+
+
+def test_first_strike_and_one_power_deals_as_the_counted_one_did():
+    """Coordinated Assault, +1/+0 and first strike: .133 life, the counted +1/+1's."""
+    got = _got("Coordinated Assault")
+    assert _near(got.damage, 0.133408)
+    assert "PG.6" in _quick(got)
+
+
 # ── by keyword and power ───────────────────────────────────────────────────────────
 @pytest.mark.parametrize(
     ("name", "kills", "damage"),
@@ -198,7 +214,7 @@ def test_what_a_pump_deals_goes_by_its_keyword_and_its_power(name, kills, damage
     ("name", "row"),
     [
         ("Assault Strobe", "PG.2"),  # double strike alone: +1/+1 and it was counted
-        ("Killian's Confidence", "PG.2"),  # +1/+1: every plain pump counted gave two
+        ("Killian's Confidence", "PG.5"),  # +1/+1: half the counted two
         ("Angelic Blessing", "PG.3"),  # +3/+3 and flying: +2/+2 and it was
         ("Storm the Seedcore", "PG.2"),  # trample alone
     ],
@@ -206,7 +222,8 @@ def test_what_a_pump_deals_goes_by_its_keyword_and_its_power(name, kills, damage
 def test_a_stand_in_says_which_way_it_errs(name, row):
     got = _got(name)
     assert row in _quick(got)
-    assert qp.row(row)["direction"] == {"PG.2": "high", "PG.3": "low"}[row]
+    ways_it_errs = {"PG.2": "high", "PG.3": "low", "PG.5": "high"}
+    assert qp.row(row)["direction"] == ways_it_errs[row]
 
 
 # invariant: the base has no stand-in at all; it fails when a counted cell is marked as one

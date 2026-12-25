@@ -86,7 +86,7 @@
    {
     "name": "script",
     "path": "~/mtg/tuner-work/cause-graph/impact/boost-number-b4/trick_inputs.py",
-    "sha256": "3f60f1f5446e2ce533f60dd7924ae7db1b66ad5f652293dd883b86fec7ec0b50"
+    "sha256": "274ec08122b7b749c555941b557c9bc9ff5872904a73a844a3a5af071ad95786"
    },
    {
     "name": "export",
@@ -106,7 +106,7 @@
    },
    "plan": "~/mtg/tuner-work/cause-graph/impact/judged-boosts/PLAN.md",
    "read_from_single_casts": 1000,
-   "what": "the rows R1 and R2 split by what the pump gives: `saved_by_toughness`, `by_power` (kills, damage), `by_keyword` and power (evasion, strike), `saved_by_keyword` and toughness (R2|strike: first and double strike apart, a cut CHOSEN AFTER ITS FIGURES WERE SEEN, 2026-12-25, G788 (2)), a figure a copy seen at its ROW's cast share, with its casts and two errors a cast (error_casts: chance; error_cards: between its members). A cell with `read` false (under the line of counted casts) is not read"
+   "what": "the rows R1 and R2 split by what the pump gives: `saved_by_toughness`, `by_power` (kills, damage), `by_keyword` and power (evasion, strike), `saved_by_keyword` and toughness (R2|strike: first and double strike apart, a cut CHOSEN AFTER ITS FIGURES WERE SEEN, 2026-12-25, G788 (2)), `between_powers` (R1, R1|3-4: a pump of one power, never counted alone: half the counted cell of +2, G788 (1)), a figure a copy seen at its ROW's cast share, with its casts and two errors a cast (error_casts: chance; error_cards: between its members). A cell with `read` false (under the line of counted casts) is not read"
   },
   "statuses": {
    "cast_share": "MEASURED on limited; Brawl and Commander read the board's own (Board.arrival)",
@@ -344,6 +344,12 @@
    "saved": 0.20140932654673283,
    "single_casts": 86921,
    "split": {
+    "between_powers": {
+     "1": {
+      "damage": 0.17612926098850057,
+      "kills": 0.04392067642192059
+     }
+    },
     "by_power": {
      "2": {
       "cards": [
@@ -462,6 +468,12 @@
    "saved": 0.18201549407842516,
    "single_casts": 43184,
    "split": {
+    "between_powers": {
+     "1": {
+      "damage": 0.17612926098850057,
+      "kills": 0.04392067642192059
+     }
+    },
     "by_power": {
      "2": {
       "cards": [

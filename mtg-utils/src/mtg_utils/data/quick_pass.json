@@ -5998,6 +5998,38 @@
    "example": "Valley Rally"
   },
   {
+   "id": "PG.5",
+   "word": "trick_impact.ONE_POWER",
+   "family": "boost",
+   "formula": "half the counted cell of +2 (data/trick_inputs.json, between_powers)",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the cell of data/trick_inputs.json as it stands"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a pump that gives one power and nothing else that deals was never cast a thousand times alone: it reads halfway between nothing at no power (combat damage is dealt at once, CR 510.2) and the counted cell of +2 (.176 life, .044 killed a copy seen), stated on purpose for this size; the pooled row of +2 to +4 is several times that. HIGH: the nearest counted +1, beside reach, dealt .047",
+   "decision": "74, 75, 88; G788 (1); order mend-judged-boosts",
+   "example": "Octopus Form"
+  },
+  {
+   "id": "PG.6",
+   "word": "trick_impact.STRIKES_FOR_ONE",
+   "family": "boost",
+   "formula": "the trick run's cell of first strike and one power",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the cell of data/trick_inputs.json as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a pump of one power with first strike is under the run's smallest band, where its keyword's row read only what first strike brings: it gives power as well, so it deals as the counted +1/+1 with first strike did (.133 life a copy seen)",
+   "decision": "74, 75, 88; G788 (1); order mend-judged-boosts",
+   "example": "Coordinated Assault"
+  },
+  {
    "id": "R3.3",
    "word": "impact.SMALLEST",
    "family": "leave",

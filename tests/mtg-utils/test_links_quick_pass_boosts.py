@@ -71,9 +71,9 @@ EVENTS = {
     # (Phalanx Tactics, "each other creature you control", in Charge's place: +1/+1
     # keeps .1259)
     ("Phalanx Tactics", tr.GROUP_ROW): (
-        (0.093017, 0.125920, 0.662425),
-        (0.072915, 0.098707, 0.519267),
-        (0.095299, 0.129010, 0.678679),
+        (0.043921, 0.125920, 0.176130),
+        (0.034429, 0.098707, 0.138068),
+        (0.044998, 0.129010, 0.180451),
     ),
     # PA.1, every creature of yours +1/+1: the count of a pump of all (G751), on no
     # board times what it reaches: excludes Commander's 1.147
@@ -90,11 +90,11 @@ EVENTS = {
         (0.0808, 0.0375, 0.6517),
         (0.0893, 0.0555, 0.7199),
     ),
-    # Q2.8, the pump alone beside a Role token (R1): +2/+0 keeps nobody
+    # Q2.8, the pump alone beside a Role token (R1): +2/+0, and the Role's +0/+1
     ("Monstrous Rage", tr.BESIDE_ROW): (
-        (0.093017, -0.076833, 0.662425),
-        (0.077247, -0.063807, 0.550117),
-        (0.086600, -0.071533, 0.616728),
+        (0.093017, 0.125920, 0.662425),
+        (0.077247, 0.104572, 0.550117),
+        (0.086600, 0.117234, 0.616728),
     ),
 }
 
