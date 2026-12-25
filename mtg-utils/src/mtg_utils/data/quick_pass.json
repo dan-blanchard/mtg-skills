@@ -2781,12 +2781,14 @@
     "Black": 0.2,
     "Red": 0.2,
     "Green": 0.2,
-    "CardType:coyotes": 0
+    "CardType:coyotes": 0,
+    "Quality:monocolored": 0.83,
+    "EachColor:ColorsOf:ParentTarget": 0.2
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "protection or hexproof from a colour on the card's own creature (CR 702.16b, 702.11d): the keyword's own shares, times the share of the opponents' answers that have the quality and, for protection, of the creatures that kill it in combat, taken as the same fifth (CR 702.16e): one colour in five (stated: an even split of the five colours), two colours two in five, all five every answer; a creature type hardly any answer has: 0. LOW: harder to block is unread, and with one colour an answer of two colours makes a fifth low; HIGH: colourless answers under all five, and an answer of two colours counts once for each of two protections. Multicolored (Niv-Mizzet) .12, the counted share of casts (own_cast_rates.json: .13 of 1.07); instants (Elenda) .5, stated: about half of limited's kills; Humans (Yawgmoth) 0: hardly any answer is one (G709.4). Any other quality the row counts no share for: the one condition value (G690)",
-   "decision": "decisions 37 to 40, 74, 80; G609",
+   "why": "protection or hexproof from a colour on the card's own creature (CR 702.16b, 702.11d): the keyword's own shares, times the share of the opponents' answers that have the quality and, for protection, of the creatures that kill it in combat, taken as the same fifth (CR 702.16e): one colour in five (stated: an even split of the five colours), two colours two in five, all five every answer; a creature type hardly any answer has: 0. LOW: harder to block is unread, and with one colour an answer of two colours makes a fifth low; HIGH: colourless answers under all five, and an answer of two colours counts once for each of two protections. Multicolored (Niv-Mizzet) .12, the counted share of casts (own_cast_rates.json: .13 of 1.07); instants (Elenda) .5, stated: about half of limited's kills; Humans (Yawgmoth) 0: hardly any answer is one (G709.4). Any other quality the row counts no share for: the one condition value (G690). GIVEN to a bearer or a group (Sword of Fire and Ice, Akroma's Memorial; CR 702.11d, 702.16b): the same share of the AIMED answers alone, at the bearer's or the group's own exposure, as a plain hexproof is read there; LOW: a block, a sweep's damage and a death in combat are unread there. Monocolored (Dragonfire Blade) .83, stated: all but the multicolored .12 and the colourless .05 (row R2P.G4.w4). The colours of one creature (Éowyn, Fearless Knight) .2: one colour, LOW where it has two. Instants with sorceries (Sword of Wealth and Power): sorceries have no share of their own, so the two together read as nearly every answer: HIGH, a creature's own ability is neither",
+   "decision": "decisions 37 to 40, 74, 80; G609; G765 (2)",
    "example": "Breaker of Creation",
    "mark": "quick pass S2.1: a colour's share of the answers"
   },

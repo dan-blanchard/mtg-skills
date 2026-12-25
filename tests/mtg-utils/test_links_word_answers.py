@@ -10,7 +10,6 @@ from mtg_utils._analysis.links import (
     answers,
     boost_impact,
     fight_impact,
-    protection_impact,
     trick_impact,
 )
 from mtg_utils._analysis.links import noncreature_impact as nc
@@ -58,17 +57,11 @@ def test_a_word_alone_leaves_the_effect_silent(card, silent):
         (test_card("Calamitous Cave-In"), "DamageAll", nc.LOYALTY),
         # a counter with its figure, then +1/+1 for the turn
         (test_card("Ent's Fury"), "Pump", trick_impact.NOT_ALONE),
-        # hexproof has its figure, haste does not; power and toughness have theirs,
-        # protection from two colors does not
+        # hexproof has its figure, haste does not
         (
             test_card("Swiftfoot Boots"),
             "GenericEffect/AddKeyword",
             boost_impact.HASTE_GRANT,
-        ),
-        (
-            test_card("Sword of Fire and Ice"),
-            "GenericEffect/AddKeyword",
-            protection_impact.QUALITY,
         ),
     ],
     ids=lambda v: v.get("name") if isinstance(v, dict) else "",

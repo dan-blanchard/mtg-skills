@@ -217,7 +217,6 @@ def test_an_either_side_aura_is_read_on_yours_and_marked():
     ("name", "word"),
     [
         ("Hexing Squelcher", pi.GRANTED_WARD),
-        ("Sword of Fire and Ice", pi.QUALITY),
         # a Station of 8 or more is a high threshold: the quick pass leaves it OUT with
         # its own word (G291.7)
         ("Inspirit, Flagship Vessel", qp.HIGH_THRESHOLD),

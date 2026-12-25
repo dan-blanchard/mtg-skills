@@ -614,7 +614,7 @@ def use_word(link: ProtectionLink, card: dict) -> str:
         return ITS_OWN_BODY if link.protects == _SELF else word
     if link.back_face:
         return BACK_FACE
-    picked = pi.chosen(link) is not None
+    picked = _of_the_answers(link) is not None
     if (link.quality or link.verb == "protection") and not picked:
         return pi.QUALITY
     gone = link.verb in save_inputs()["population"]["phase_verbs"]
@@ -659,6 +659,14 @@ def save_word(link: ProtectionLink, card: dict) -> str:
     if link.lasting in (_ACTIVATED, _TRIGGERED):
         return use_word(link, card)
     return "" if _alone_row(link, card) else save_row(link, card)[1]
+
+
+def _of_the_answers(link: ProtectionLink) -> float | None:
+    """The share of the answers a save from a quality stops: one named in answer, or one
+    a group of yours gets for the turn; ``None`` for a save from every answer and for a
+    quality no share is counted for."""
+    of = pi.chosen(link)
+    return pi.group_share(link) if of is None else of
 
 
 def _narrow_pick(b: BoostLink) -> bool:
@@ -809,7 +817,8 @@ def _by_use(link: ProtectionLink, card: dict, board: Board) -> Save:
     )
     first, later, lag = _covers(link, b, board)
     # a colour or a card type named in answer: the share of the answers that have one
-    of = pi.chosen(link)
+    of = _of_the_answers(link)
+    share_row = pi.QUALITY_ROW if pi.chosen(link) is None else pi.CHOSEN_ROW
     marks = [PUMP_UNREAD] if b is not None else []
     if b is not None and _PUT_OR_REMOVE in b.unit_effects:
         marks.append(SPENT_BY_NEXT)
@@ -885,7 +894,7 @@ def _by_use(link: ProtectionLink, card: dict, board: Board) -> Save:
             (HALF_ROUND, STATED),
             (HELD_MANA if link.lasting == _ACTIVATED else RULE_USES, STATED),
             *([(SOMETHING_TO_GIVE, STATED)] if link.gives_up else []),
-            *([(pi.CHOSEN_ROW, qp.QUICK)] if of is not None else []),
+            *([(share_row, qp.QUICK)] if of is not None else []),
             (STOCKS, here),
         ),
         marks=tuple(marks),
