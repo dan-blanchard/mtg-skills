@@ -235,11 +235,10 @@ def test_what_lies_in_a_work_folder_is_deleted_freely(world: World, command: str
 @pytest.mark.parametrize(
     ("command", "why"),
     [
-        # what is kept: in it, holding some of it, by a pattern, in other capitals
+        # what is kept: in it, holding some of it, by a pattern
         ("rm -rf ~/work/keep/notes", NOT_YOURS),
         ("rm -rf ~/work/results", NOT_YOURS),
         ("rm -rf ~/work/results/one", NOT_YOURS),
-        ("rm -rf ~/work/Keep", NOT_YOURS),
         ("rm -rf ~/work/k*", NOT_YOURS),
         ("rm -rf ~/work/[^x]*", NOT_YOURS),
         ("rm -rf ~/work/results/*/r*", NOT_YOURS),
@@ -278,6 +277,13 @@ def test_what_an_agent_does_not_delete(world: World, command: str, why: str):
         assert _ask(world, command, kind="")[:4] != "ASK:"
 
 
+def test_other_capitals_hide_nothing_that_is_kept(world: World, monkeypatch):
+    """A Mac's disk tells none apart."""
+    monkeypatch.setattr(commands, "_folder", lambda _: True)
+    for command in ("rm -rf ~/work/Keep/x", "rm -rf ~/work/RESULTS/one"):
+        assert NOT_YOURS in _ask(world, command)
+
+
 def test_the_scratch_of_another_projects_sessions_is_not_ours(world, monkeypatch):
     monkeypatch.setattr(commands, "_folder", lambda _: True)
     world.set(clean=["/private/tmp"])
@@ -310,7 +316,7 @@ def test_until_the_file_names_what_is_kept_all_of_our_own_is(world: World):
         (
             "rm -rf ~/Documents/photos",
             (
-                "delete ~/Documents/photos for good?\n1 files, 2.0 MB.\n"
+                "delete ~/Documents/photos for good?\n1 file, 2.0 MB.\n"
                 "It lies outside the work folders: nothing says it can be made again"
             ),
         ),

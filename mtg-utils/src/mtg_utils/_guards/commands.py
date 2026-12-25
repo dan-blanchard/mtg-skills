@@ -246,7 +246,8 @@ def _size(paths: list[str]) -> str:
                 files += 1
             if time.monotonic() > until:
                 return f"More than {files} files, {size / 1e9:.1f} GB"
-    return f"{files} files, {size / 1e6:.1f} MB"
+    big = f"{size / 1e9:.1f} GB" if size > 1e9 else f"{size / 1e6:.1f} MB"
+    return f"{files} file{'s' * (files != 1)}, {big}"
 
 
 # -- git -----------------------------------------------------------------------------
