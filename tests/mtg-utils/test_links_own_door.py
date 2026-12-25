@@ -133,21 +133,27 @@ def test_what_is_asked_as_it_resolves_is_asked_again():
     them a Cave's, each four life."""
     got = _figures("Spelunking")["life", "yours"]
     assert 0.2 < got < 0.45 < 0.904 * 4 * 0.95
+    # (its kind arrives .806 a copy: the same share of fewer)
+    kind = _figures("Spelunking", LIMITED)["life", "yours"]
+    assert got / kind == pytest.approx(0.904 / 0.806, rel=0.03)
 
 
 def test_a_gate_asked_as_it_resolves_is_asked_on_the_counts_turns():
     """Unholy Annex, "at the beginning of your end step, draw a card. If you control a
     Demon, each opponent loses 2 life": 2.195 uses, a Demon beside few of them."""
-    lost = _figures("Unholy Annex // Ritual Chamber")["life", "theirs"]
-    assert 0 < lost < 0.1 * 2.195 * 2
+    name = "Unholy Annex // Ritual Chamber"
+    lost = _figures(name)["life", "theirs"]
+    assert _figures(name, LIMITED)["life", "theirs"] < lost < 0.1 * 2.195 * 2
 
 
 def test_a_line_that_counts_its_own_uses_grows_by_the_counted_ones():
     """Savanti Romero, a counter each combat, then a card a counter: 1.488 uses of .771
     casts. Were every cast to live 1.93 combats, 1 + ... of them is 2.18 cards; were the
     chance of one more always the same, 4.36."""
-    drawn = _figures("Savanti Romero, Time's Exile")["card draw", "yours"]
+    name, part = "Savanti Romero, Time's Exile", ("card draw", "yours")
+    drawn = _figures(name)[part]
     assert 0.95 * 2.18 < drawn < 0.95 * 4.36
+    assert drawn < _figures(name, LIMITED)[part]  # its kind stays out longer
 
 
 def test_a_mode_chosen_once_comes_no_more_often_than_the_card():

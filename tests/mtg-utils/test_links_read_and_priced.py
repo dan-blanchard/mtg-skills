@@ -56,6 +56,7 @@ def _lines(name: str) -> list[tuple[str, str, str, float]]:
         ),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_every_line_keeps_its_kinds_beside_a_priced_one(name, lines):
     assert _lines(name) == lines
     assert not ac.priced(_classed(name))
@@ -79,6 +80,7 @@ def test_every_line_keeps_its_kinds_beside_a_priced_one(name, lines):
         ("Final Act", "LoseAllPlayerCounters", "limits"),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_the_side_and_the_group_follow_whom_the_line_binds(name, kind, group):
     got = {(k, g, s) for k, g, s, _amount in _lines(name)}
     side = "drawback" if group == "drawback" else "benefit"
@@ -303,6 +305,7 @@ def _graveyard_kinds(name: str) -> set[tuple[str, str, str]]:
         ("Treason of Isengard", {("graveyard", "graveyard", "benefit")}),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_your_own_graveyard_is_cut_by_what_the_card_does(name, kinds):
     assert _graveyard_kinds(name) == kinds
 
@@ -333,6 +336,7 @@ def test_a_damage_line_takes_its_side_from_the_tree_and_stays_open_without_one()
         # Tattered Haunter left (packet bodies-2): its body reads what it can't block
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_the_block_statics_are_learned_by_the_turns_out(name, kind, group):
     assert (kind, group) in {(k, g) for k, g, _s, _a in _lines(name)}
     assert ac.LEARNED[kind].measure == "turns"

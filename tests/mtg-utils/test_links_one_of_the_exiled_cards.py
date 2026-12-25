@@ -154,5 +154,6 @@ def test_one_use_reads_as_a_dig_that_keeps_one():
         ("Case of the Burning Masks", "brawl", 0.7 * 0.6725 * 0.95),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_the_cards_gained_by_hand(name, board, hand):
     assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(hand, abs=1e-3)

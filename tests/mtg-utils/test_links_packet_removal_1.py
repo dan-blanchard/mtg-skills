@@ -51,6 +51,7 @@ def _parts(card: dict, family: str, board: str = "limited") -> dict[str, float]:
         ("Boromir, Warden of the Tower", "countering", "measured", 2.3 * 0.0165),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_hand_figures(name: str, family: str, part: str, hand: float):
     got = _parts(test_card(name), family)[part]
     assert 0.9 * hand <= got <= 1.1 * hand
@@ -66,6 +67,7 @@ def test_hand_figures(name: str, family: str, part: str, hand: float):
         ("Run Away Together", fam.AIMED_AT_YOUR_OWN),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_no_loss_of_yours_that_the_card_cannot_make(name: str, gone: str):
     parts = _parts(test_card(name), "leave")
     assert gone not in parts
@@ -102,6 +104,7 @@ def test_copied_tokens(name: str, least: float, most: float, row: str):
     assert row in got.rows
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_an_attacking_copy_of_the_turned_card():
     parts = _parts(
         test_card("Sun-Blessed Guardian // Furnace-Blessed Conqueror"), "token body"
@@ -138,6 +141,7 @@ def test_the_tuners_number_moves_by_the_bite_alone(board: str):
     assert kick > bite
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_paid_few_of_the_tapped_kept_down():
     # .674 cast x .95 x ONE of them x .7 that there is energy to pay
     parts = _parts(test_card("Suppression Ray // Orderly Plaza"), "taps")
@@ -172,12 +176,14 @@ def test_a_token_you_may_not_have_is_no_certain_loss():
     assert 0.9 * 0.183 <= theirs <= 1.1 * 0.183
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_what_a_price_paid_as_it_resolves_buys_is_read_beside_it():
     # .513 casts while she is out x an artifact to give on .73 of their turns
     parts = _parts(test_card("Mica, Reader of Ruins"), fam.EFFECT_EVENTS)
     assert [0.9 * 0.37 <= value <= 1.1 * 0.37 for value in parts.values()] == [True]
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_trick_beside_a_food_given_up_is_the_plain_trick():
     parts = _parts(test_card("Pippin's Bravery"), "boost")
     assert 0 < parts["theirs, killed by a trick"] < 0.12

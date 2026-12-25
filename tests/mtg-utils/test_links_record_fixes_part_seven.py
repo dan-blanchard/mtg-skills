@@ -142,6 +142,7 @@ def test_another_players_parked_discard_is_no_card_of_yours():
         ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_fix_1_numbers(name, board, hand):
     assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
         hand, abs=0.002
@@ -213,6 +214,7 @@ def test_a_creatures_combat_trigger_carries_none():
         ("Restless Spire", "commander", 1.0538 * 0.42 * 0.95 * 0.25),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_fix_2_numbers(name, board, hand):
     assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
         hand, abs=0.002
@@ -242,6 +244,7 @@ def test_the_triggers_own_object_given_up_is_priced():
         ("commander", 0.1285),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_ib_halfheart_keeps_its_reading(board, hand):
     # main's reading, no number moving (G107: no condition; 0.127 on
     # Commander at the condition value, out of the limited and Brawl
@@ -334,6 +337,7 @@ def test_another_players_may_is_aligned_by_whose_gain(name, aligned):
         ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_intets_play_waits_on_its_payment(board, hand):
     assert cards_gained(
         test_card("Intet, the Dreamer"), BOARDS[board]
@@ -515,6 +519,7 @@ _ESCAPED = 1 - 0.30 * 0.75
         ("Wonderscape Sage", "commander", 0.4549),  # repinned: hold's level (slice H)
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_fix_round_1_numbers(name, board, hand):
     assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
         hand, abs=0.002

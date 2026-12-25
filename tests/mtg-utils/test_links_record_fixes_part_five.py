@@ -128,6 +128,7 @@ def test_a_gain_of_yours_another_player_offers_is_not_theirs():
 
 
 @pytest.mark.parametrize("board", ["limited", "brawl", "commander"])
+# invariant: the kinds' reading, which no card's own count moves
 def test_no_gain_of_the_controllers_moves(board):
     # Harbor Guardian's only card link is the defending player's draw: the
     # card-draw number counts the controller's gains alone, 0 on every board
@@ -181,6 +182,7 @@ def test_an_otherwise_arm_is_no_decision_of_its_own():
         ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_zurs_weirding_reads_the_option_once(board, hand):
     assert cards_gained(test_card("Zur's Weirding"), BOARDS[board]) == pytest.approx(
         hand, abs=0.002
@@ -252,6 +254,7 @@ def test_a_type_reached_by_its_own_activations_stays_a_condition():
         ("commander", 5.4371),  # repinned: hold's level (slice H)
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_orochi_merge_keeper_is_held(board, hand):
     assert mana_made(test_card("Orochi Merge-Keeper"), BOARDS[board]) == pytest.approx(
         hand, abs=0.002
@@ -288,6 +291,7 @@ def test_a_search_on_the_chosen_land_waits_on_its_payment():
         ("commander", 3.2150),  # repinned: hold's level (slice H)
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_canoptek_wraith_reads_main(board, hand):
     assert mana_made(test_card("Canoptek Wraith"), BOARDS[board]) == pytest.approx(
         hand, abs=0.002
@@ -353,6 +357,7 @@ def test_a_play_on_the_chosen_card_waits_on_the_discard():
         ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_the_plays_that_wait_on_a_measured_cost_repeat(name, board, hand):
     assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
         hand, abs=0.002
@@ -420,6 +425,7 @@ def test_an_alternative_cost_discard_is_priced():
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_cast_reads_its_own_terms(name, board, hand):
     assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
         hand, abs=0.002
@@ -448,6 +454,7 @@ def test_a_punisher_sacrifice_naming_no_creature_is_the_controllers_option():
 
 
 @pytest.mark.parametrize("board", ["limited", "brawl", "commander"])
+# invariant: the kinds' reading, which no card's own count moves
 def test_yawgmoth_demon_takes_no_creature_of_yours(board):
     # no creature of yours leaves by an artifact's sacrifice on its link: 0,
     # main's, on every board
@@ -498,6 +505,7 @@ def test_a_constraint_on_a_pool_of_exiled_cards_is_no_condition():
         ("Biting-Palm Ninja", "brawl", None, 0.0),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_fix_5_other_movers(name, board, value, hand):
     card = test_card(name)
     got = (
@@ -538,6 +546,7 @@ def test_nogs_printed_rogue_is_met():
         ("Rootweaver Druid", "commander", 2.5845),  # repinned: hold's level (slice H)
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_another_players_decision_reads_the_condition_value_in_mana(name, board, hand):
     (link,) = [k for k in card_mana_links(test_card(name)) if k.whose == "yours"]
     assert link.opponent_pays
@@ -588,6 +597,7 @@ def test_a_static_on_whose_turn_it_is_is_settled():
         ),  # repinned: hold's level (slice H)
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_whose_turn_moves_no_number(name, board, side, hand):
     card = test_card(name)
     got = (
