@@ -1598,7 +1598,8 @@ def _use_profile(
         gated = _condition(None) if _is_gated(link) and not rated else 1.0
         return gated * _met(link, card, board, turn, None)
 
-    return own_counts.level(link, profile, left)
+    level = own_counts.level(link, profile, left)
+    return own_counts.at_its_gates(link, level, card, board)
 
 
 def _delivered(link: DrawLink, board: Board, *, note: Note = None) -> float:

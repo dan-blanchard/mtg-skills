@@ -78,6 +78,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     list_field,
     memo_on,
     quantity_threshold,
+    removes_its_card,
     trigger_watched,
     watches_itself,
 )
@@ -624,6 +625,10 @@ def on[L](card: dict, link: L, board: Board) -> L:
         return link
     if counted.accepted is not None and _where_refused(link):
         counted = counted._replace(accepted=1 - counted.accepted)
+    if (share := _of_one_player(link, board)) < 1:
+        counted = counted._replace(uses=tuple(n * share for n in counted.uses))
+    if counted.holds and _comes_once(tree.units[index], link):
+        counted = _at_most_once(counted, card)
     held = replace(cast("Any", link), own_use=counted)
     if not counted.holds:
         asked = gates.asks_before_its_use(held, card)
@@ -631,6 +636,47 @@ def on[L](card: dict, link: L, board: Board) -> L:
     if board.read_before and _named(card, tree, index) in board.read_before:
         held = replace(held, own_use=counted._replace(uses=()))
     return gates.held_by_its_count(held, card)
+
+
+def _of_one_player(link: object, board: Board) -> float:
+    """The share of a line's uses that is one player's: a trigger at a step of every
+    turn that does its thing to the player whose turn it is ("at the beginning of each
+    player's end step, that player draws a card") is counted on every turn, and each
+    player has one of a round."""
+    one = cast("Any", link)
+    whose_turn = (getattr(one, "turns", ""), getattr(one, "whose", ""))
+    if whose_turn != ("each", "each") or getattr(one, "per_player", False):
+        return 1.0
+    return 1 / (1 + board.opponents)
+
+
+#: phase's word on a modal whose modes are each chosen once.
+_EACH_MODE_ONCE = "NoRepeatThisGame"
+
+
+def _comes_once(unit: AbilityUnit, link: object) -> bool:
+    """Whether what ``link`` reads comes once from a copy whose line is used again: a
+    mode of "choose one that hasn't been chosen" (what stands beside the modes comes
+    with every one), or what a trigger gives for the card itself ("you may sacrifice
+    it. If you do, ...")."""
+    root = cast("Any", unit.node)
+    modal = getattr(getattr(root, "execute", None) or root, "modal", None)
+    if any(tag_of(c) == _EACH_MODE_ONCE for c in list_field(modal, "constraints")):
+        return getattr(link, "option", None) is not None
+    return (
+        unit.origin == "trigger"
+        and not getattr(link, "repeatable", True)
+        and removes_its_card(unit) is False
+    )
+
+
+def _at_most_once(counted: Use, card: dict) -> Use:
+    """``counted`` with no more uses taken than the copy was cast, on its own turns."""
+    casts = math.fsum((_entry(card) or {}).get("casts", ()))
+    uses = math.fsum(counted.uses) * counted.taken
+    if not casts or uses <= casts:
+        return counted
+    return counted._replace(uses=tuple(n * casts / uses for n in counted.uses))
 
 
 def _where_refused(link: object) -> bool:
@@ -734,6 +780,20 @@ def level(
     if ours <= most:
         return profile
     return tuple((turn, n * most / ours) for turn, n in profile)
+
+
+def at_its_gates(link: object, profile: Profile, card: dict, board: Board) -> Profile:
+    """:func:`level`'s ``profile`` for a number that has the link's gates in its own
+    uses (``gates.gated``): a count in their place holds neither what is asked as the
+    ability resolves (CR 608.2c) nor how large a line that counts its own uses has
+    grown, so both are read on the count's turns."""
+    from mtg_utils._analysis.links.impact import printed_value, stays_as
+
+    counted: Use | None = getattr(link, "own_use", None)
+    if counted is None or not counted.holds:
+        return profile
+    value, stays = printed_value(card), stays_as(card)
+    return gates.cut(link, profile, value, board, stays, once=False)
 
 
 def _used(profile: Profile, met: Callable[[int], float] | None) -> float:

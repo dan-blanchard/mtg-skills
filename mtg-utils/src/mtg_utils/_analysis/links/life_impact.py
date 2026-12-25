@@ -851,6 +851,7 @@ def counted_uses(
         return profile
     left = _condition(None) if link.conditional and counted.asked else 1.0
     level = own_counts.level(link, profile, lambda _turn: left)
+    level = own_counts.at_its_gates(link, level, card, board)
     return _of_what_moved(link, level)
 
 

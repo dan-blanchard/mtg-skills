@@ -126,6 +126,39 @@ def test_what_is_asked_as_it_resolves_is_asked_again():
     assert 0.2 < got < 0.45 < 0.904 * 4 * 0.95
 
 
+def test_a_gate_asked_as_it_resolves_is_asked_on_the_counts_turns():
+    """Unholy Annex, "at the beginning of your end step, draw a card. If you control a
+    Demon, each opponent loses 2 life": 2.195 uses, a Demon beside few of them."""
+    lost = _figures("Unholy Annex // Ritual Chamber")["life", "theirs"]
+    assert 0 < lost < 0.1 * 2.195 * 2
+
+
+def test_a_line_that_counts_its_own_uses_grows_by_the_counted_ones():
+    """Savanti Romero, a counter each combat, then a card a counter: 1.488 uses of .771
+    casts. Were every cast to live 1.93 combats, 1 + ... of them is 2.18 cards; were the
+    chance of one more always the same, 4.36."""
+    drawn = _figures("Savanti Romero, Time's Exile")["card draw", "yours"]
+    assert 0.95 * 2.18 < drawn < 0.95 * 4.36
+
+
+def test_a_mode_chosen_once_comes_no_more_often_than_the_card():
+    """Zuko, Conflicted, "choose one that hasn't been chosen": 2.407 uses of .892 casts,
+    one card at most for each cast. Rotisserie Elemental, "you may sacrifice it. If you
+    do, exile the top X cards", X its hits so far: .957 casts, fewer than two hits."""
+    drawn = _figures("Zuko, Conflicted")["card draw", "yours"]
+    assert drawn == pytest.approx(0.892 * 0.95, abs=0.002)
+    assert _used("Rotisserie Elemental", "draw", 0) < 0.957 * 2
+
+
+def test_a_trigger_on_every_turn_serves_the_player_whose_turn_it_is():
+    """Academy Loremaster, "at the beginning of each player's draw step, that player may
+    draw an additional card": 4.484 uses a copy, half of them on your own turns."""
+    got = _figures("Academy Loremaster")
+    half = pytest.approx(4.484 / 2 * 0.95, abs=0.005)
+    assert got["card draw", "yours"] == half
+    assert got["card draw", "theirs: cards gained"] == half
+
+
 @pytest.mark.parametrize("name", ["Zariel, Archduke of Avernus", "Pestbrood Sloth"])
 def test_an_ability_handed_to_a_token_has_no_count(name):
     """Zariel makes Devils "with 'When this token dies, it deals 1 damage to any
