@@ -57,6 +57,16 @@ any other session every hook ends at once. Nobody but the owner switches one off
    in it, or moves `main` from elsewhere: the merge alone does that; skipping git's commit check; `deck-tune` and `build-signals-index` without a cache of their own. The app ASKS THE
    OWNER before a write to Claude Code's settings, the guards' memory, or their code in the main checkout. Each of
    these has cost a day's work here, or could.
+   Two of the refusals are a QUESTION TO THE OWNER instead, where the main session types them itself (no subagent,
+   script, Python or `xargs`, no `sudo`) in his own terminal window (`CLAUDE_CODE_ENTRYPOINT` is `cli`) in a mode that
+   shows him a prompt (`default`, `acceptEdits`, `plan`, `auto`; never `bypassPermissions`), and no `PermissionRequest`
+   hook, which would answer for him, stands in a settings file or an enabled plugin: a `rm -r` of what is older than a
+   day, and `uv cache clean <packages by name>`. An old folder is offered only below `~/mtg/`, `~/mtg-skills-work/` (never
+   the guards' folder, never that folder itself) and `~/.cache/mtg-skills/`, and never one that is or holds a repository,
+   a worktree or a temporary folder of the sessions. The question names every path that would go, links and files too,
+   with size and age; every path is typed out (no variable but `$HOME`, no `$( )`, no `{ }` or `( )`, no `**`).
+   Everything else is refused as before. What it cannot see: a mod, a flag such as `--permission-prompt-tool`, or a
+   program that starts `claude` from a window of the owner's and so hands on the same `CLAUDE_CODE_ENTRYPOINT`.
 
 ## A refusal, and a false alarm
 A refusal says what is missing and the command that mends it. It has a number. If it is wrong, launch a

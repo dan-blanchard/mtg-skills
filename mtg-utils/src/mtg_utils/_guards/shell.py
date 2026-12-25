@@ -464,6 +464,7 @@ class _Reader:
                 continue
             inner = Command()
             inner.dir, inner.sets, inner.file = command.dir, command.sets, command.file
+            inner.wraps.append("find")
             for alt in command.alts[k + 1 :]:
                 if alt[0] in (";", "+"):
                     break

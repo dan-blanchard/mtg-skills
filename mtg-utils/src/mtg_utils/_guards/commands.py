@@ -7,20 +7,25 @@ from a worktree. Only the command words count (``shell.py``, ``pycode.py`` for t
 Python a command runs): a text that says "never `rm -rf`" passes.
 
 A few writes go to the owner himself (``Ask``): Claude Code's settings, the guards' own
-memory and limits, and their code in the main checkout.
+memory and limits, and their code in the main checkout. So do, from the main session
+alone, a typed delete of something older than a day and a ``uv cache clean`` of named
+packages (``_may_ask``).
 """
 
 from __future__ import annotations
 
+import glob
 import itertools
+import json
 import os
 import re
+import stat
 import time
 from collections.abc import Iterable
 
 from .config import Ask, Refuse, parsed
 from .launch import tree_of
-from .shell import MADE, Command, commands, python_runs, roots_of
+from .shell import MADE, MOST, Command, commands, python_runs, roots_of
 from .state import FOLDER_VAR, State, folder
 
 GUARD = "command"
@@ -108,12 +113,14 @@ def _folder(path: str) -> bool:
 
 def _matches(path: str) -> Iterable[str]:
     """What a path with ``*`` in it stands for, one after the other: the first that is
-    not the agent's own ends it. The path itself without one."""
+    not the agent's own ends it. The path itself without one. ``[^ab]`` is "all but" to
+    the shell, as ``[!ab]`` is."""
     if not any(c in path for c in "*?["):
         return [path]
-    import glob
+    return glob.iglob(path.replace("[^", "[!"))  # noqa: PTH207 (text in, text out)
 
-    return glob.iglob(path)  # noqa: PTH207 (text in, text out)
+
+_OLD = "it was there before you began"
 
 
 def not_own(path: str, step: Step, since: float) -> str | None:
@@ -131,15 +138,23 @@ def not_own(path: str, step: Step, since: float) -> str | None:
     if any(path.startswith(root + "/") for root in [*step.settings["temporary"], job]):
         return None
     for one in _matches(path):
-        made = born(one)
-        if made is None or os.path.islink(one) or not _folder(one):  # noqa: PTH114
-            continue
-        top = one[: (one + "/").index("/.git/")] if "/.git/" in one + "/" else one
-        clone = _folder(f"{top}/.git") and _made_since(top, since)
-        if (top != one or os.path.exists(f"{one}/.git")) and not clone:  # noqa: PTH110
-            return "it is a checkout or git's own folder (`git worktree remove`)"
-        if made < since and not clone and not _made_since(one, since):
-            return "it was there before you began"
+        why = _not_own_folder(one, since)
+        if why:
+            return why
+    return None
+
+
+def _not_own_folder(one: str, since: float) -> str | None:
+    """The same of one path that is no pattern."""
+    made = born(one)
+    if made is None or os.path.islink(one) or not _folder(one):  # noqa: PTH114
+        return None
+    top = one[: (one + "/").index("/.git/")] if "/.git/" in one + "/" else one
+    clone = _folder(f"{top}/.git") and _made_since(top, since)
+    if (top != one or os.path.exists(f"{one}/.git")) and not clone:  # noqa: PTH110
+        return "it is a checkout or git's own folder (`git worktree remove`)"
+    if made < since and not clone and not _made_since(one, since):
+        return _OLD
     return None
 
 
@@ -192,13 +207,272 @@ def _since(step: Step) -> float:
     return began or time.time() - step.settings["own_hours"] * 3600
 
 
-def _delete(step: Step, command: Command) -> str | None:
+# -- what the main session may put to the owner -----------------------------------
+
+#: The permission modes in which Claude Code's documentation says a hook's "ask" goes to
+#: the permission prompt. ``bypassPermissions`` is not said to, so it is refused there.
+_ASKS_A_PERSON = ("default", "acceptEdits", "plan", "auto")
+#: An ask names every path: past this many it is no list anybody reads.
+_MOST_NAMED = 20
+_LOOK_SECONDS = 5.0
+#: What ``CLAUDE_CODE_ENTRYPOINT`` says in the owner's own terminal window.
+_HIS_WINDOW = "cli"
+_SETTINGS = ("settings.json", "settings.local.json")
+#: Below these folders of the home, and nowhere else, something old is offered.
+_OFFERED = ("mtg", "mtg-skills-work", ".cache/mtg-skills")
+_PATTERN = re.compile(r"[*?\[]")
+#: In a pattern: what the shell may read otherwise than Python does.
+_UNSURE = re.compile(r"\[\[|\[[:=.]|#|~|\||(?<!\[)\^")
+
+
+def _may_ask(step: Step, command: Command) -> bool:
+    """Whether this command is one the owner can be asked about: typed into the main
+    session (no subagent, no script, no Python, no list another program made), as
+    himself, in his own terminal window, where a prompt is shown to him and no add-on
+    that can be seen answers it for him."""
+    return (
+        not step.event.get("agent_id")
+        and not step.event.get("agent_type")
+        and step.event.get("permission_mode") in _ASKS_A_PERSON
+        and os.environ.get("CLAUDE_CODE_ENTRYPOINT") == _HIS_WINDOW
+        and not command.file
+        and not {"sudo", "xargs", "find", "python"} & set(command.wraps)
+        and not _may_be_answered(step)
+    )
+
+
+def _json(path: str) -> object:
+    """What a JSON file holds; ``{}`` where there is none, ``None`` where nobody can
+    say."""
+    try:
+        with open(path, encoding="utf-8") as f:  # noqa: PTH123
+            return json.load(f)
+    except (FileNotFoundError, NotADirectoryError):
+        return {}
+    except (OSError, ValueError, RecursionError):
+        return None
+
+
+def _answers(hooks: object) -> bool:
+    """Whether a table of hooks has one that answers a prompt, or is none to read."""
+    return not isinstance(hooks, dict) or bool(hooks.get("PermissionRequest"))
+
+
+def _plugin_answers(place: str) -> bool:
+    """The same of one installed plugin: ``hooks/hooks.json`` and what its manifest
+    names."""
+    manifest = _json(f"{place}/.claude-plugin/plugin.json")
+    if not isinstance(manifest, dict):
+        return True
+    given = manifest.get("hooks") or []
+    held = [_json(f"{place}/hooks/hooks.json")]
+    for one in given if isinstance(given, list) else [given]:
+        named = isinstance(one, str)
+        held.append(_json(os.path.join(place, one)) if named else one)  # noqa: PTH118
+    return any(not isinstance(h, dict) or _answers(h.get("hooks", h)) for h in held)
+
+
+def _may_be_answered(step: Step) -> bool:
+    """Whether a ``PermissionRequest`` hook, which answers a prompt "on behalf of the
+    user", stands in a settings file or an enabled plugin, or one of those cannot be
+    read."""
+    home = os.path.expanduser("~")  # noqa: PTH111
+    own = os.environ.get("CLAUDE_CONFIG_DIR") or f"{home}/.claude"
+    cwd = str(step.event.get("cwd") or "")
+    projects = [
+        step.settings["main"],
+        tree_of(cwd) if cwd else "",
+        os.environ.get("CLAUDE_PROJECT_DIR") or "",
+    ]
+    files = [
+        "/Library/Application Support/ClaudeCode/managed-settings.json",
+        "/etc/claude-code/managed-settings.json",
+        *(f"{own}/{name}" for name in _SETTINGS),
+        *(f"{p}/.claude/{name}" for p in projects if p for name in _SETTINGS),
+    ]
+    enabled: set[str] = set()
+    for one in files:
+        held = _json(one)
+        if not isinstance(held, dict) or _answers(held.get("hooks", {})):
+            return True
+        plugins = held.get("enabledPlugins") or {}
+        enabled |= {name for name, on in plugins.items() if on}
+    if not enabled:
+        return False
+    installed = _json(f"{own}/plugins/installed_plugins.json")
+    try:
+        places = [[v["installPath"] for v in installed["plugins"][n]] for n in enabled]
+    except (KeyError, TypeError):
+        return True
+    return any(not at or any(map(_plugin_answers, at)) for at in places)
+
+
+def _whole_list(step: Step, word: tuple[str, ...]) -> bool:
+    """Whether the spellings read for a word are all it stands for, and are read as the
+    shell reads them: the paths typed out. No variable but ``$HOME``, no ``$( )`` or
+    backticks (what they stand for may change before the step runs), no ``{ }``,
+    ``( )`` or ``<``, no ``**``, no pattern sign in quotes or behind a backslash, not
+    cut short."""
+    text = str((step.event.get("tool_input") or {}).get("command") or "")
+    rest = re.sub(r"\$(?:HOME\b|\{HOME\})", "", text)
+    if any(c in rest for c in "$`{}()<") or "**" in rest:
+        return False
+    if re.search(r"\\[*?\[\]]", rest):
+        return False
+    if any(_PATTERN.search(q) for q in re.findall(r"'[^']*'|\"[^\"]*\"", rest)):
+        return False
+    if len(word) >= MOST:
+        return False
+    patterns = [one for one in word if _PATTERN.search(one)]
+    if any(_UNSURE.search(one) for one in patterns):
+        return False
+    return len(word) == 1 or not patterns
+
+
+def _raw(command: Command, word: str) -> str:
+    """A word as an absolute path with its ``..``, links and last slash still in it."""
+    if word.startswith("~"):
+        word = os.path.expanduser(word)  # noqa: PTH111
+    return word if word.startswith("/") else f"{command.dir}/{word}"
+
+
+def _settled(path: str) -> str:
+    """What ``rm -r`` of this path takes: a link itself, or with a slash behind it what
+    the link points at. Links and ``..`` above it are followed as the system does."""
+    if path.endswith(("/", "/.", "/..")):
+        return os.path.realpath(path)
+    up, name = os.path.split(path)
+    return os.path.join(os.path.realpath(up), name)  # noqa: PTH118
+
+
+def _same(one: str, other: str) -> bool:
+    try:
+        return os.path.samefile(one, other)  # noqa: PTH121
+    except OSError:
+        return False
+
+
+def _within(path: str, folder_: str) -> bool:
+    """Whether a path is that folder or lies in it, however either is spelled."""
+    while True:
+        if path == folder_ or _same(path, folder_):
+            return True
+        up = os.path.dirname(path)  # noqa: PTH120
+        if up == path:
+            return False
+        path = up
+
+
+def _not_offered(step: Step, path: str) -> str | None:
+    """Why an old folder is not put to the owner: only what lies below one of the
+    places of our own work is."""
+    home = os.path.expanduser("~")  # noqa: PTH111
+    up = os.path.dirname(path)  # noqa: PTH120
+    if not any(_within(up, f"{home}/{place}") for place in _OFFERED):
+        places = ", ".join(f"~/{place}" for place in _OFFERED)
+        return f"the owner is asked only about what lies below {places}"
+    main = os.path.realpath(tree_of(step.settings["main"]))
+    if _within(path, main) or _within(main, path):
+        return "main's checkout is in it, or it is in main's checkout"
+    if any(_within(os.path.realpath(t), path) for t in step.settings["temporary"]):
+        return "other sessions' work is in it"
+    guards = os.path.realpath(folder())
+    if _within(path, guards) or _within(guards, path):
+        return "the guards' own folder"
+    low = path.lower() + "/"
+    if "/.claude/" in low or "/.git/" in low:
+        return "Claude Code's own folders, or a repository's `.git`"
+    return None
+
+
+def _looked_through(path: str) -> tuple[int, str]:
+    """The bytes a folder or file holds, or why nobody can say: a repository lies in
+    it, part of it cannot be read, or it is too large to look through."""
+    try:
+        held = os.lstat(path)
+        if not stat.S_ISDIR(held.st_mode):
+            return held.st_size, ""
+        size, seen, left = 0, 0, [path]
+        ends = time.monotonic() + _LOOK_SECONDS
+        while left:
+            at = left.pop()
+            with os.scandir(at) as entries:
+                found = {e.name: e for e in entries}
+            if ".git" in found or {"HEAD", "objects", "refs"} <= found.keys():
+                return 0, f"a repository lies in it ({at})"
+            for entry in found.values():
+                one = entry.stat(follow_symlinks=False)
+                size += one.st_size
+                if entry.is_dir(follow_symlinks=False):
+                    left.append(entry.path)
+            seen += len(found)
+            if seen > _MOST_ENTRIES or time.monotonic() > ends:
+                return 0, "it is too large to look through: name smaller folders"
+    except OSError as e:
+        return 0, f"part of it cannot be read ({e.filename})"
+    return size, ""
+
+
+def _size(n: int) -> str:
+    for unit, size in (("GB", 1e9), ("MB", 1e6), ("KB", 1e3)):
+        if n >= size:
+            return f"{n / size:.1f} {unit}"
+    return f"{n} bytes"
+
+
+def _age(path: str) -> str:
+    made = born(path)
+    if not made:
+        return "age unknown"
+    hours = (time.time() - made) / 3600
+    return (
+        f"made {hours / 24:.0f} days ago"
+        if hours >= 48
+        else f"made {hours:.0f} hours ago"
+    )
+
+
+def _asked_delete(step: Step, paths: list[str], since: float) -> str | Ask:
+    """The ask that names all that would go, or why one of them is refused all the
+    same."""
+    paths = list(dict.fromkeys(paths))
+    if len(paths) > _MOST_NAMED:
+        return (
+            f"a recursive delete of {len(paths)} paths: name {_MOST_NAMED} at most,"
+            " so that each can be shown to the owner"
+        )
+    named = []
+    for path in paths:
+        link = os.path.islink(path)  # noqa: PTH114
+        why = None if link else not_own(glob.escape(path), step, since)
+        size, unread = _looked_through(path)
+        if why == _OLD:  # one that may be offered must be looked through whole
+            why = _not_offered(step, path) or unread
+        if why:
+            return (
+                f"a recursive delete of {path}: {why}. It is nobody's to ask for here"
+            )
+        if link:
+            target = os.path.realpath(path)
+            named.append(f"{path} (a link to {target}: the link alone goes)")
+        else:
+            held = "size not read" if unread else _size(size)
+            named.append(f"{path} ({held}, {_age(path)})")
+    return Ask(
+        "a recursive delete of what is older than a day. Yes deletes it for good: "
+        + "; ".join(named)
+    )
+
+
+def _delete(step: Step, command: Command) -> str | Ask | None:
     gone = _deletes(command)
     if gone is None:
         return None
     if command.file and command.file.startswith(f"{step.settings['box']}/"):
         return None  # a program of the box is the way such a delete is made
     since = _since(step)
+    old = ""
+    typed = command.name == "rm" and _may_ask(step, command)
     for alt in gone:
         for word in alt:
             path = command.path(word)
@@ -213,13 +487,42 @@ def _delete(step: Step, command: Command) -> str | None:
                     " write the folder's full path (in Python too:"
                     " `rmtree('/the/whole/path')`)"
                 )
-            why = not_own(path, step, since)
-            if why:
-                return (
-                    f"a recursive delete of {path}: {why}. Delete only temporary"
-                    " folders and what you made; name the rest in your hand-back"
-                )
-    return None
+            judged = [path]
+            if word.endswith(("/", "/.")) and "$" not in path:
+                # with a slash behind it a link is what it points at
+                raw = _raw(command, word)
+                judged = [os.path.realpath(m) for m in _matches(raw)] or judged
+            why = next(filter(None, (not_own(p, step, since) for p in judged)), None)
+            if not why:
+                continue
+            if why == _OLD and typed:
+                old = old or path
+                continue
+            return _refused_delete(step, path, why)
+    if not old:
+        return None
+    if not all(_whole_list(step, alt) for alt in gone):
+        return _refused_delete(step, old, _OLD)
+    paths = [
+        _settled(m)
+        for alt in gone
+        for word in alt
+        for m in _matches(_raw(command, word))
+    ]
+    return _asked_delete(step, [p for p in paths if os.path.lexists(p)], since)
+
+
+def _refused_delete(step: Step, path: str, why: str) -> str:
+    said = (
+        f"a recursive delete of {path}: {why}. Delete only temporary"
+        " folders and what you made; name the rest in your hand-back"
+    )
+    if why == _OLD and not step.event.get("agent_id"):
+        said += (
+            " (the owner is asked only about a plain `rm -r <paths>` typed here, in"
+            " his own terminal window, in a mode that shows him a prompt)"
+        )
+    return said
 
 
 # -- git -----------------------------------------------------------------------------
@@ -487,13 +790,36 @@ def _stops(_: Step, command: Command) -> str | None:
     return None
 
 
-def _uv(_: Step, command: Command) -> str | None:
+_PACKAGE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+#: The options that take no value: with any other, a value could pass for a package.
+_UV_FLAGS = ("--force", "-v", "--verbose", "-q", "--quiet", "--no-progress")
+
+
+def _uv(step: Step, command: Command) -> str | Ask | None:
     if command.name != "uv" or _words_with(command, "--help", "-h"):
         return None
     words = [w for w in command.words[1:] if not w.startswith("-")]
-    if words[:1] == ["cache"] and words[1:2] and words[1] in ("clean", "prune"):
-        return "the package cache is in use by programs that run from it: leave it"
-    return None
+    if not (words[:1] == ["cache"] and words[1:2] and words[1] in ("clean", "prune")):
+        return None
+    names = words[2:]
+    if (
+        words[1] == "clean"
+        and names
+        and _may_ask(step, command)
+        and all(len(alt) == 1 for alt in command.alts)
+        and all(map(_PACKAGE.fullmatch, names))
+        and all(w in _UV_FLAGS for w in command.words[1:] if w.startswith("-"))
+    ):
+        forced = (
+            " (`--force`: also while it is in use)"
+            if "--force" in command.words
+            else ""
+        )
+        return Ask(
+            "this clears these packages out of the shared cache, which programs run"
+            f" from{forced}: {', '.join(names)}"
+        )
+    return "the package cache is in use by programs that run from it: leave it"
 
 
 def _index(_: Step, command: Command) -> str | None:
@@ -765,14 +1091,16 @@ def guard(event: dict, state: State, settings: dict) -> Refuse | None:
             return Refuse(why)
         what = _guarded(path, tree_of(settings["main"]), settings)
         return Ask(f"this writes {what} ({path})") if what else None
-    asks: str | None = None
+    asks: list[str] = []  # any refusal wins over every one of these
     step = Step(event, state, settings)
     for command in parsed(event):
         inside, writes, every = _told(command)
         for one in [command, *inside]:
             for rule in RULES:
                 why = rule(step, one)
-                if why:
+                if isinstance(why, Ask):
+                    asks.append(why.why)
+                elif why:
                     return Refuse(why)
         mine = (
             [] if _python(command)[2] else writes
@@ -781,5 +1109,6 @@ def guard(event: dict, state: State, settings: dict) -> Refuse | None:
         why = why or _main_file(settings, mine)
         if why:
             return Refuse(why)
-        asks = asks or _asks(settings, command, writes, every=every)
-    return Ask(asks) if asks else None
+        wrote = _asks(settings, command, writes, every=every)
+        asks += [wrote] if wrote else []
+    return Ask("; and ".join(dict.fromkeys(asks))) if asks else None
