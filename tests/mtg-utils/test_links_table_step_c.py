@@ -626,17 +626,6 @@ C9_WITHIN = 0.0005
             COMMANDER,
             0.1075,
         ),  # repinned: hold's level (slice H)
-        # Shifting Woodland: "Delirium — {2}{G}{G}: This land becomes a copy of
-        # target permanent card in your graveyard until end of turn. Activate only
-        # if there are four or more card types among cards in your graveyard.": an
-        # activation restriction on a state, a condition (the ruling of
-        # 2026-12-04). Was 0.1720 / 0.1813 / 0.2182.
-        # limited: 0.7955 x 0.1514 = 0.1204
-        ("Shifting Woodland", LIMITED, 0.1204),
-        # brawl: 0.8726 x 0.1455 = 0.1269
-        ("Shifting Woodland", BRAWL, 0.1258),  # repinned: Brawl length 8.225 (slice L)
-        # commander: 0.8905 x 0.1715 = 0.1527
-        ("Shifting Woodland", COMMANDER, 0.1527),
         # Thousand-Faced Shadow: "When this creature enters from your hand, if
         # it's attacking, create a token that's a copy of another target attacking
         # creature.": the trigger's own "if it's attacking". Was 0.1241 / 0.1169 /

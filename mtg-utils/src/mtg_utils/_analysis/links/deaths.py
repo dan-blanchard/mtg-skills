@@ -138,6 +138,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_controller,
     filter_controller_side,
     filter_core_types,
+    filter_named_zones,
     filter_names_creatures,
     filter_predicates,
     filter_subtypes,
@@ -4795,16 +4796,26 @@ def _legend_link(
     owner's graveyard. Only where the copy can be of a legendary creature you
     control and stays legendary: not a copy "except it isn't legendary" (a
     ``RemoveSupertype`` among the copy's modifications — Helm of the Host,
-    Spark Double), not a target that has to be nonlegendary, not a creature an
-    opponent has to control, and not a card whose own static switches the rule
-    off (``reads.has_structural_legend_rule_off`` — Sakashima of a Thousand
-    Faces). A copy of the card itself needs the card to be legendary."""
+    Spark Double), not a copy under a name of its own ("except his name is
+    Taskmaster, Mercenary Mimic": the rule asks one name of the two), not a copy of a
+    card that is on no battlefield (Shifting Woodland's "target permanent card in
+    your graveyard": the card copied is no permanent beside it), not a target that
+    has to be nonlegendary, not a creature an opponent has to control, and not a card
+    whose own static switches the rule off (``reads.has_structural_legend_rule_off``
+    — Sakashima of a Thousand Faces). A copy of the card itself needs the card to be
+    legendary."""
     target = getattr(node, "target", None)
     if any(
-        tag_of(mod) == "RemoveSupertype"
-        and getattr(mod, "supertype", None) == "Legendary"
+        tag_of(mod) == "SetName"
+        or (
+            tag_of(mod) == "RemoveSupertype"
+            and getattr(mod, "supertype", None) == "Legendary"
+        )
         for mod in list_field(node, "additional_modifications")
     ):
+        return None
+    zones = filter_named_zones(target)
+    if zones and "Battlefield" not in zones:
         return None
     if has_structural_legend_rule_off(tree) or _excludes_legendary(target):
         return None

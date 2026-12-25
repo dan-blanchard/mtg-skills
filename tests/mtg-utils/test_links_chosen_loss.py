@@ -82,12 +82,6 @@ def _removal(name: str, board=LIMITED) -> tuple:
         "Lim-Dûl's Paladin",
         # a copy of a legendary creature you chose to copy (CR 704.5j)
         "The Fire Crystal",
-        # "you may have ~ enter as a copy of a creature card in a graveyard. When
-        # you do, exile that card": the option gives up nothing of yours
-        "Superior Spider-Man",
-        # "you may have Gogo become a copy of another target creature you control
-        # ... If you do": the option gives up nothing
-        "Gogo, Mysterious Mime",
     ],
 )
 def test_what_you_choose_is_no_loss(name):

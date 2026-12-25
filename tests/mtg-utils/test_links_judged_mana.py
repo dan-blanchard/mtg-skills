@@ -64,6 +64,13 @@ def test_reads_the_hand_figure(
     assert low <= figure(name, family, part) <= high
 
 
+@pytest.mark.parametrize("name", ["Shifting Woodland", "Taskmaster, Mercenary Mimic"])
+def test_a_copy_with_its_own_name_meets_no_legend_rule(name: str) -> None:
+    """CR 704.5j asks for the same name: a copy that keeps its own, or of a card in a
+    graveyard, puts nothing of yours there."""
+    assert figure(name, "removal", "yours, if aimed at your own") == 0
+
+
 def test_only_limited_reads_a_cards_own_sets() -> None:
     card = testkit.test_card("Abstract Paintmage")
     home = card_kinds.at_home(card, LIMITED)
@@ -82,6 +89,14 @@ def test_a_name_in_a_set_moves_nothing_on_brawl() -> None:
     )
     assert card_kinds.asker("Kastral, the Windcrested", LIMITED)
     assert not card_kinds.asker("Kastral, the Windcrested", BRAWL)
+
+
+def test_a_copy_of_its_own_size_is_the_body_it_prints() -> None:
+    """ "Except it's a 4/4 black Zombie" (CR 707.9b): no loss of a creature of yours to
+    the legend rule, and the line is read with the body."""
+    # invariant: the line was read as that loss before
+    card = testkit.test_card("Invasion of Amonkhet // Lazotep Convert")
+    assert card_readout(card, LIMITED).not_read == ()
 
 
 def test_the_share_of_spells_is_the_sets_own() -> None:
