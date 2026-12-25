@@ -66,6 +66,12 @@ CARDS = {
         test_card("Koh, the Face Stealer"),
         test_card("Studious First-Year"),
         test_card("Life Matrix"),
+        test_card("Warden of the Inner Sky"),
+        test_card("Sunshot Militia"),
+        test_card("Adaptive Gemguard"),
+        test_card("Aziza, Mage Tower Captain"),
+        test_card("Dragonbroods' Relic"),
+        test_card("Unswerving Sloth"),
         test_card("Bridled Bighorn"),
         test_card("Autarch Mammoth"),
         test_card("Trained Arynx"),
@@ -109,8 +115,9 @@ def _parts(name: str) -> dict[str, fm.Figure]:
         # "if this creature isn't saddled": .82 attacks, .61 of them saddled, x 4.3, the
         # cheapest creatures of power 3
         ("Caustic Bronco", fm.CREATURES_TAPPED, -2.24, -2.02),
-        # "tap two untapped creatures": Raff and one other, .565 cards drawn x 2.15
-        ("Raff, Weatherlight Stalwart", fm.CREATURES_TAPPED, -1.28, -1.15),
+        # "tap two untapped creatures": Raff and one other, .565 cards drawn x 2.15,
+        # their block alone (G789 (1))
+        ("Raff, Weatherlight Stalwart", fm.CREATURES_TAPPED, -0.65, -0.54),
         # enlist (CR 702.154a): one that did not attack, its block: half of it
         ("Balduvian Berserker", fm.CREATURES_TAPPED, -0.42, -0.37),
         # the counter his second mode takes: .364 draws x 2.61, a 3/3 less a 2/2
@@ -335,7 +342,9 @@ def test_a_counter_cost_handed_out_is_read_without_a_price(board):
     """Life Matrix: the ability it hands out asks a counter taken off, one leaf."""
     read = vr.card_readout(card("Life Matrix"), BOARDS[board])
     assert not read.errors
-    assert not [f for one in read.families if one.family == fm.PRICES for f in one.figures]
+    assert not [
+        f for one in read.families if one.family == fm.PRICES for f in one.figures
+    ]
 
 
 @pytest.mark.parametrize(
@@ -366,4 +375,26 @@ def test_life_for_mana_is_paid_only_where_that_mana_is_spent(name, low, high):
     ],
 )
 def test_a_saddling_is_held_to_the_points_it_brings(name, low, high):
+    assert low < sum(f.value for f in _parts(name).values()) < high
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # three others on .127 of turns used; no more than the .34 points bought
+        ("Warden of the Inner Sky", -0.45, -0.25),
+        # .48 uses, one other creature, its block alone
+        ("Sunshot Militia", -0.6, -0.36),
+        # two others (.34 uses), their block
+        ("Adaptive Gemguard", -0.52, -0.32),
+        # two others for a copy, .37 uses, their block
+        ("Aziza, Mage Tower Captain", -0.85, -0.63),
+        ("Raff, Weatherlight Stalwart", -0.7, -0.48),
+        # one creature a mana that had a use (.86), its block
+        ("Dragonbroods' Relic", -1.1, -0.85),
+        # saddle 4, untapped again: half of the 2.04
+        ("Unswerving Sloth", -1.15, -0.9),
+    ],
+)
+def test_others_tapped_cost_what_they_lose_on_the_turns_they_are_there(name, low, high):
     assert low < sum(f.value for f in _parts(name).values()) < high

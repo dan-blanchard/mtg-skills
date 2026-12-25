@@ -67,6 +67,7 @@ from mtg_utils._analysis.links.supplies import (
     exiles_your_creature,
     fewer_uses,
     loyalty_is_x,
+    tapped_beside,
 )
 from mtg_utils._analysis.links.supplies import (
     UNBOUNDED_COUNT as _UNBOUNDED_COUNT,
@@ -7493,7 +7494,11 @@ def use_record_facts(
     )
     return {
         **facts,
-        "cost_spends": add_spends(facts["cost_spends"], several(tree, unit)),
+        "cost_spends": add_spends(
+            facts["cost_spends"],
+            several(tree, unit),
+            tapped_beside(tree, getattr(unit.node, "cost", None)),
+        ),
     }
 
 

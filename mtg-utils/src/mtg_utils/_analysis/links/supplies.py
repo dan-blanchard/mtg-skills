@@ -24,6 +24,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_cost_leaves,
     iter_typed_nodes,
     list_field,
+    or_arms,
     plain_creatures,
     present,
     tag_of,
@@ -273,6 +274,33 @@ def cost_spend(leaf: object, *, any_land_type: bool = False) -> tuple[str, int] 
         ):
             return ("tapped", count)
     return None
+
+
+def tapped_beside(tree: ConceptTree, cost: object) -> tuple[tuple[str, int], ...]:
+    """The creatures "untapped artifacts and/or creatures you control" may be: a
+    creature may pay, so the line is used only on the turns that many are there (G789
+    (3); the artifacts that could pay beside them are not counted, so it reads a
+    little low). The cost stays unmeasured: the line's uses are read as before and
+    thinned (``impact.paced``)."""
+    out: list[tuple[str, int]] = []
+    for leaf in iter_cost_leaves(cost):
+        if tag_of(leaf) != "TapCreatures":
+            continue
+        arms = or_arms(getattr(leaf, "filter", None))
+        words = [list_field(arm, "type_filters") for arm in arms]
+        requirement = getattr(leaf, "requirement", None)
+        count = cost_count(getattr(requirement, "count", None))
+        if (
+            count is not None
+            and len(words) > 1
+            and ["Creature"] in words
+            and all(one in (["Creature"], ["Artifact"]) for one in words)
+            and filter_controller(getattr(leaf, "filter", None)) == "You"
+            and not any(filter_predicates(arm) for arm in arms)
+            and (spent := others_tapped(tree, leaf, ("tapped", count))) is not None
+        ):
+            out.append(spent)
+    return add_spends(*((one,) for one in out))
 
 
 def others_tapped(

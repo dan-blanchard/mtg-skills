@@ -16,7 +16,9 @@ that round, as a Vehicle's crew costs (``body_presence.crew_rent``: a token's re
 cheapest creatures that will do), HIGH where the one tapped would have stayed at home.
 One tapped for an attack after the attackers are chosen (enlist, "whenever this creature
 attacks, you may tap ...") had not attacked: its block of the next round alone, half a
-round (row B5.2 of ``data/quick_pass.json``). A player pays only where it pays: where
+round (row B5.2 of ``data/quick_pass.json``). So has one tapped for what needs no
+attack this turn, paid after combat (G789 (1)), and one a saddled attack untaps again
+loses its attack alone. A player pays only where it pays: where
 all a line brings is points, the price is never more than they are, as a crewed
 Vehicle's body never reads below 0 (row B1.3). NO FIGURE, a word: a creature tapped at
 instant speed, for nothing that needs your own turn (it is tapped at the opponent's end
@@ -43,6 +45,7 @@ from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.back_face import turns_over as _turns_it_over
+from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.deaths import ability_key, ability_use_kind
 from mtg_utils._analysis.links.impact import (
@@ -101,6 +104,8 @@ BLOCK = "a creature that did not attack, tapped: its block of that round"
 COUNTER = "a +1/+1 counter taken off: its step for the turns left"
 UPKEEP = "INFO: the mana that keeps it, on the turns it is kept, never added"
 LAND_GONE = "the land itself, exiled for its own ability: a land a use"
+AFTER_COMBAT = "tapped after combat for what needs no attack: their block alone"
+UNTAPPED_AGAIN = "untapped again by what it buys: their attack alone, half a round"
 CAPPED = "paid only where it pays: no more than the points it brings"
 NOTHING_BOUGHT = pa.NOTHING_BOUGHT
 OPEN = "open: what it buys has no number yet, so neither has the price"
@@ -317,13 +322,42 @@ def _tapped(
         return replace(got, count=count, uses=sum(n for _t, n in turns), word=word)
     if buys_mana:
         turns = pa.with_a_use(card, (name, asked.ability), turns, board)
-    share, word = (_half(), BLOCK) if _mode(unit) in _ATTACKS else (1.0, CREW)
+    if _mode(unit) in _ATTACKS:
+        share, word = _half(), BLOCK
+    elif _needs_this_attack(card, name):
+        share, word = 1.0, CREW
+    else:  # paid after combat by what stayed home: its block alone (G789 (1))
+        share, word = _half(), AFTER_COMBAT
     paid = share * sum(
         n * _creatures(leaf, count, board, turn) * bp.crew_rent("yours", 1, turn)
         for turn, n in turns
     )
     return _charged(
         replace(got, count=count, word=word), card, turns, paid, board, points=points
+    )
+
+
+def _needs_this_attack(card: dict, unit: str) -> bool:
+    """Whether what a line buys ends with the turn (a pump until end of turn), so its
+    payers are tapped before combat and give their attack as well as their block."""
+    return any(
+        link.unit == unit and link.held == "turn" for link in card_boost_links(card)
+    )
+
+
+def _untaps_yours(tree: ConceptTree, index: int) -> bool:
+    """Whether a saddled attack untaps your creatures, those that saddled it among
+    them (Unswerving Sloth): they lose their attack alone."""
+    return any(
+        tag_of(state) == "Untap"
+        and tag_of(target) == "Typed"
+        and getattr(target, "controller", None) == "You"
+        and "Creature" in _types(target)
+        for node in tree.units[index].iter_typed()
+        if tag_of(node) == "SetTapState"
+        for state, target in [
+            (getattr(node, "state", None), getattr(node, "target", None))
+        ]
     )
 
 
@@ -378,6 +412,8 @@ def _keyword_taps(card: dict, tree: ConceptTree, board: Board) -> list[Price]:
             used = tuple((t, n * saddled) for t, n in used)
             paid = sum(n * bp.crew_rent("yours", int(needed), t) for t, n in used)
             got = replace(got, word=CREW)
+            if _untaps_yours(tree, index):  # half a round: untapped to block
+                paid, got = _half() * paid, replace(got, word=UNTAPPED_AGAIN)
         else:
             used = tuple((t, n * board.untapped_others(1, t)) for t, n in used)
             paid = _half() * sum(n * bp.crew_rent("yours", 1, t) for t, n in used)
@@ -568,6 +604,7 @@ def no_figure_says(card: dict, board: Board) -> tuple[str, ...]:
 
 
 __all__ = [
+    "AFTER_COMBAT",
     "AT_THEIR_END",
     "BLOCK",
     "CAPPED",
@@ -582,6 +619,7 @@ __all__ = [
     "NO_FIGURE",
     "OPEN",
     "THE_BODYS",
+    "UNTAPPED_AGAIN",
     "UPKEEP",
     "Price",
     "no_figure_says",

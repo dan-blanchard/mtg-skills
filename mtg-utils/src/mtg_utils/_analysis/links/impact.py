@@ -29,6 +29,7 @@ import functools
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
+from functools import partial
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple, Protocol
 
 from mtg_utils._analysis.card_reads import PART, whole
@@ -4661,7 +4662,8 @@ def paced(
 
         count *= gates.one_to_give(link, profile, board, stays)
     if not repeatable:
-        return count
+        # read as once, it still comes only on a turn whoever pays is there (G789 (3))
+        return count * _payers_there(link, board, profile)
     count *= _share(link, board, profile)
     weights = turn_weights(start, board, stays)
     profiles = arrival_profiles(start, board, stays)
@@ -5479,6 +5481,31 @@ def timed(link: DeathLink, board: Board) -> bool:
     )
 
 
+def _over_turns(
+    profile: tuple[tuple[int, float], ...], read: Callable[[int | None], float]
+) -> float:
+    """``read``, a share by own turn, weighted by the uses of ``profile``, pooled
+    (``None``) where there are none."""
+    total = sum(count for _turn, count in profile)
+    if total <= 0:
+        return read(None)
+    return sum(count * read(turn) for turn, count in profile) / total
+
+
+def _payers_there(
+    link: Paced, board: Board, profile: tuple[tuple[int, float], ...]
+) -> float:
+    """The share of the uses of ``profile`` on a turn the other creatures its cost
+    taps are there."""
+    share = 1.0
+    for kind, each in link.spends:
+        if kind == "tapped":
+            share *= _over_turns(
+                profile, lambda turn, each=each: board.untapped_others(each, turn)
+            )
+    return share
+
+
 def _share(
     link: Paced, board: Board, profile: tuple[tuple[int, float], ...] = ()
 ) -> float:
@@ -5487,12 +5514,7 @@ def _share(
     creature to carry an Equipment, other creatures to tap) read on each
     turn of ``profile`` and weighted by its uses, else pooled."""
 
-    def over(read: Callable[[int | None], float]) -> float:
-        total = sum(count for _turn, count in profile)
-        if total <= 0:
-            return read(None)
-        return sum(count * read(turn) for turn, count in profile) / total
-
+    over = partial(_over_turns, profile)
     share = board.names(link.watched)
     if link.hosted is not None:
         share *= over(board.carried)
@@ -5500,10 +5522,7 @@ def _share(
         share *= (
             board.attack_rate if link.untapped_by == "attacks" else board.event_rate
         )
-    for kind, each in link.spends:
-        if kind == "tapped":
-            share *= over(lambda turn, each=each: board.untapped_others(each, turn))
-    return share
+    return share * _payers_there(link, board, profile)
 
 
 def _turns(link: DeathLink, board: Board, side: Side) -> float:
