@@ -56,11 +56,16 @@ but the owner switches one off.
      in `config.json`; `.venv`, `node_modules`, `dist`, `build` in a worktree; a tool's cache anywhere), whoever made it,
      but for the KEEP LIST (`keep`) and what holds some of it. Elsewhere the main session asks the owner, an agent names
      it in its hand-back. Refused to all: a path the command does not tell (write it in full), `/`, `~`, a work folder.
+   - A DELETE BY A PATTERN (`rm <glob>`, `unlink`, `find ... -name <x> -delete`, `xargs rm`) is refused to all on the
+     keep list and outside the work folders and our worktrees (main's checkout counts as outside): name the full path.
+     A file named whole goes anywhere.
    - MAIN'S CHECKOUT is changed by the merge alone. The main session may set it back to GitHub's version, in two steps:
      `git -C <main> branch stray/<a name> main`, then `git -C <main> reset --keep origin/main` (after a `fetch`).
-   - ASKED: such a delete; `uv cache clean` and `prune`; `gh pr merge <n>`; a write to Claude Code's settings, the guards'
-     memory, or their code in the main checkout (reading is free). The main session alone asks, by ONE plain command
-     (no `;`, `&&`, pipe, `$(...)` or redirect): what happens, how big it is, whether it can be made again.
+   - ASKED: a delete of folders outside the work folders or on the keep list; `uv cache clean` and `prune`;
+     `gh pr merge <n>`; `dev-guards install --settings`; a write to Claude Code's settings, the guards' memory, or a new
+     file among their code in the main checkout (one git tracks there is refused outright; reading is free). The main
+     session alone asks, by ONE plain command (no `;`, `&&`, pipe, `$(...)` or redirect): what happens, how big it is,
+     whether it can be made again. Where one line holds what is asked and what is refused, it is refused.
    - REFUSED: stopping a program by its name; `git stash`, `gc`, `prune`, `fsck --lost-found`; any `git push`; a `gh api`
      that writes, `gh repo edit` and `delete`; moving `main` from elsewhere; skipping git's commit check; `deck-tune` and
      `build-signals-index` without a cache of their own.
@@ -73,7 +78,7 @@ exact step goes through once. A command and a merge are passed by nobody: tell t
 ## How they are run
 - `dev-guards install [--session <id>] [--settings <file>] [--dry-run]` writes the hooks into the main checkout's
   `.claude/settings.local.json` and points git at `_guards/githooks`; `--settings` lays a JSON file of limits and paths
-  over `config.json`. The coordinator alone runs it.
+  over `config.json`. The coordinator alone runs it; with `--settings` the owner is asked.
 - `dev-guards status`: is every hook there, word for word? `dev-guards selftest`: each guard is fed a step it must
   refuse and one it must not. A session's start and every merge run it too.
 - The hooks run the MAIN checkout's code, so a change to a guard counts once it is merged.
@@ -132,7 +137,8 @@ Open, and after each line who holds it instead.
 - A commit made by a program in a tree the launch did not name, and what an amend keeps of an older author. The review.
 - What a script, a here-document or Python does (a delete, a push, a write into main's checkout or the guards' memory):
   on purpose, for reading them misjudged too much. Its writer; for main's checkout the merge, which takes a clean one.
-- Files deleted one by one; `find ... -name <x> -delete`; a folder moved to `/tmp` and deleted there; what somebody else
+- Files named whole and deleted one by one; a pattern under a folder or variable the command does not tell; a folder
+  moved to `/tmp` and deleted there; what somebody else
   still needs in a work folder and the keep list does not name; `git worktree remove --force`. Nobody.
 - A reviewed slice that weakens a guard. The review, and what the merge prints.
 - An edit, `reset --hard` or `checkout -B` in ANOTHER agent's tree. Nobody.
