@@ -168,6 +168,10 @@ ALLOWED = {
     ("draw_impact", "PRICE_ONLY", answers.CARDS_GIVEN),
     ("boost_impact", "NO_USE", answers.SECOND_CASTS),
     ("boost_impact", "CONDITIONAL", answers.YARD_HALVES),
+    # G765 (1): the save's figure was counted on whole cards, this effect in it
+    ("trick_impact", "NOT_ALONE", answers.A_COUNTED_SAVE),
+    ("trick_impact", "KEYWORD_ONLY", answers.A_COUNTED_SAVE),
+    ("trick_impact", "PROTECTIVE_RIDER", answers.A_COUNTED_SAVE),
 }
 
 
@@ -189,8 +193,9 @@ def test_each_word_needs_its_carrier(module, constant, carrier):
         for (m, c, _), w in zip(answers.CLOSED, answers.closed_words(), strict=True)
         if (m, c) == (module, constant)
     )
-    link = _link("life", "unsized", word)
+    link = _link("life", "unsized", word) | {answers.ON_THE_SAVED: True}
     carried = {
+        answers.A_COUNTED_SAVE: answers.Standing([_link("protection", "sized", "")]),
         answers.A_REMOVAL: answers.Standing([_link("leave", "sized", "")]),
         answers.AN_ARRIVAL: answers.Standing([_link("enters", "sized", "")]),
         answers.SECOND_CASTS: answers.Standing(figured={f"{carrier}:life"}),

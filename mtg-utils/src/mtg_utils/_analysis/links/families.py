@@ -2528,7 +2528,7 @@ def _boost_folds(link: bo.BoostLink) -> tuple[str, ...]:
     return ("PreventDamage",) if tr.keeps_it_whole(link) else ()
 
 
-def _shows(link: object) -> list[str]:
+def _shows(link: object, card: dict) -> list[str]:
     """What a boost's or a lock's row shows of its link for the meter's carriers
     (``answers.SHOWS``)."""
     if isinstance(link, bo.BoostLink):
@@ -2536,6 +2536,7 @@ def _shows(link: object) -> list[str]:
             (answers.LOWERS_A_CREATURE, bi.lowers(link) or link.lowered_count),
             (answers.SAVES_ONLY, not bi.folded_keywords(link) - bo.PROTECTIVE_KEYWORDS),
             (answers.SIZES, link.sets_base),
+            (answers.ON_THE_SAVED, sv.holds_beside(link, card)),
         ]
         return [name for name, so in out if so]
     if isinstance(link, lk.LockLink) and link.left_size is not None:
@@ -3819,7 +3820,7 @@ def _link_rows(
                         row["input"], row["once"] = QUICK, at_once.OWN_MADE
                     elif value and at_once.narrower(link):
                         row["input"], row["once"] = QUICK, at_once.NARROWER_KIND
-            row.update(dict.fromkeys(_shows(link), True))
+            row.update(dict.fromkeys(_shows(link, card), True))
             if getattr(link, "alongside", False):
                 row["alongside"] = True
             if _second_effect(link, card):

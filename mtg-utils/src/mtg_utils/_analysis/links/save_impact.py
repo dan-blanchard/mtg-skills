@@ -282,6 +282,9 @@ _ACTIVATED = "activated"
 _TRIGGERED = "triggered"
 _LOYALTY = "loyalty"
 _SELF = "self"
+_CHOSEN = "chosen"
+#: how a boost link says one creature it names
+_ONE_CREATURE = "one"
 _GROUP = "group"
 _LEAVE = "leave"
 _LIFE_FAMILY = "life"
@@ -430,6 +433,26 @@ def _alone_row(link: ProtectionLink, card: dict) -> Mapping[str, Any] | None:
     if link.protects == _GROUP and _group_of_a_kind(link, card):
         return None
     return qp.row_for(qp.PROTECTION, word, link)
+
+
+def holds_beside(b: BoostLink, card: dict) -> bool:
+    """Whether a save's row holds what ``b`` gives for the turn beside it (G765 (1)):
+    the row counted whole cards, the creatures they killed, the creatures and the life
+    they kept, so a raise or a keyword on the creature the save protects is in it. Its
+    own ability's, on the one creature it names: another creature's, a group's and a
+    boost that stays are none of the save's."""
+    return (
+        b.held in ONE_TURN
+        and b.who == _ONE_CREATURE
+        and any(
+            (lk.unit, lk.option) == (b.unit, b.option)
+            and lk.protects == _CHOSEN
+            and (lk.verb in folded_keywords(b) or (b.targeted and b.targets == 1))
+            and lk.lasting == _ONE_SHOT
+            and save_row(lk, card)[0]
+            for lk in pr.card_protection_links(card)
+        )
+    )
 
 
 def _group_of_a_kind(link: ProtectionLink, card: dict) -> bool:
@@ -990,6 +1013,7 @@ __all__ = [
     "WORDS",
     "Save",
     "Saves",
+    "holds_beside",
     "link_save",
     "per_seen",
     "save_inputs",
