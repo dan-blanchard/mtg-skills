@@ -1113,7 +1113,8 @@ def after_its_spell(card: dict) -> float:
     where that value has no cell."""
     counted = (_ARRIVAL_DATA.get("halves") or {}).get("counted") or {}
     kind = _kind_of_half(card)
-    value = min(7, max(0, math.ceil(printed_value(card))))
+    values = [int(at) for k in counted if (at := k.partition("|")[2])]
+    value = min(max(values, default=0), max(0, math.ceil(printed_value(card))))
     cell = counted.get(f"{kind}|{value}")
     cells = [cell] if cell else [counted[k] for k in counted if k[:-1] == f"{kind}|"]
     casts = sum(one["copies"] * one["share"] for one in cells)

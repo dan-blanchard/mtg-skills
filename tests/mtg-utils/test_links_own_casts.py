@@ -19,11 +19,11 @@ from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import life_impact as li
 from mtg_utils._analysis.links import mana_impact as mi
-from mtg_utils._analysis.links import own_casts, ways
 from mtg_utils._analysis.links import own_counts as oc
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import save_impact as si
 from mtg_utils._analysis.links import trick_impact as ti
+from mtg_utils._analysis.links import ways
 from mtg_utils._analysis.links.impact import BOARDS, BRAWL, LIMITED
 
 COUNTED = BOARDS["limited"]
@@ -193,6 +193,8 @@ def test_a_ceiling_only_brings_the_paid_share_down():
 def test_the_halves_share_out_the_first_casts(name, low, high):
     """A creature and its Adventure or Omen: their first casts add up to the file's on
     each own turn; the creature's from exile comes beside them, after its spell."""
+    from mtg_utils._analysis.links import own_casts
+
     card = testkit.test_card(name)
     creature, spell = (half.arrival for half in own_casts.halves(card, COUNTED))
     first = [a + b for a, b in zip(creature.casts, spell.casts, strict=True)]
@@ -206,6 +208,8 @@ def test_the_halves_share_out_the_first_casts(name, low, high):
 def test_an_omens_creature_seldom_follows_its_spell():
     """Of an Adventure's spells most are followed by the creature; an Omen is shuffled
     away (CR 721.3), its creature is another draw's."""
+
+    from mtg_utils._analysis.links import own_casts
 
     def follows(name):
         creature, spell = own_casts.halves(testkit.test_card(name), COUNTED)
@@ -299,6 +303,8 @@ def test_a_printed_line_waits_for_the_turning_up():
 def test_a_warped_copy_stays_from_its_printed_mana_on():
     """Starbreach Whale (five mana, warp {1}{U}) is cast .16 a seen copy on own turn 2,
     warped: it is gone as the turn ends, and stays from turn 5 on."""
+    from mtg_utils._analysis.links import own_casts
+
     card = testkit.test_card("Starbreach Whale")
     [(way, on)] = ways.card_ways(card, COUNTED)
     casts, stays = on.arrival.casts, own_casts.for_its_stay(way, on).arrival.casts
@@ -325,6 +331,8 @@ def test_a_lands_plays_are_its_casts():
     """Scoured Barrens, played .94 a seen copy where a permanent of no mana is cast
     .80: what it does as it enters, gaining 1 life, comes as often (at the share of
     any ability that comes about, .95)."""
+    from mtg_utils._analysis.links import own_casts
+
     way, on = _read_on("Scoured Barrens", COUNTED)
     assert dict(own_casts.plays(way, on)) == pytest.approx(
         {t: n for t, n in _of_the_file(way).items() if n}
@@ -392,6 +400,8 @@ def test_the_land_a_land_takes_goes_on_the_turn_it_is_played():
 def test_a_spell_with_a_land_behind_is_cast_as_counted_and_its_land_left_alone():
     """Akoum Warrior // Akoum Teeth: the file holds the creature's casts, .27 a seen
     copy, and no play of the land: the land's price stands."""
+    from mtg_utils._analysis.links import own_casts
+
     way, on = _read_on("Akoum Warrior // Akoum Teeth", COUNTED)
     assert 0.25 <= sum(_by_turn(way, on).values()) <= 0.29
     assert own_casts.plays(way, on) is None

@@ -98,6 +98,7 @@ def test_a_colourless_kicker_exiles_a_land_on_some_casts_alone():
     assert 0.35 < _figure("Sowing Mycospawn", "leave", "theirs: land") < 0.47
 
 
+# invariant: the kind's reading, which the own casts leave alone
 @pytest.mark.parametrize("name", ["Sowing Mycospawn", "Voidpouncer"])
 def test_a_colourless_kicker_reads_its_own_count(name):
     # counted: of the casts of the {C} kickers on own turns 2, 4 and 6, the share
