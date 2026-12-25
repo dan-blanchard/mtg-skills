@@ -32,3 +32,4 @@ and its census named in the test.
 - **Sonar Strike** reads .654 on limited and .488 on Brawl, the floor the entry before this one named: a target tapped, attacking or blocking counts as a tapped one.
 - **Venser's Diffusion** has back its artifact (.244), enchantment (.207), planeswalker (.010) and battle (.004): the card in exile it may take
   instead narrows no kind that lies in play.
+- **Sigarda's Vanguard and Sigardian Zealot** have no boost number yet: the set may hold creatures of both players, and the word says so now.

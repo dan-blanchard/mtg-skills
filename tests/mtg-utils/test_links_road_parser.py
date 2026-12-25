@@ -34,6 +34,7 @@ def test_a_card_of_each_color_is_a_card_of_the_decks_colors(name):
     assert 0.8 <= _figure(name, "card draw", "yours") <= 2
 
 
+# invariant: the limit is typed now, and the figure keeps its place
 def test_cards_with_different_names_are_counted_as_cards():
     """Up to six creature cards of a graveyard for seven mana: about one is there, and a
     second copy of a card, which the names leave out, is next to never."""

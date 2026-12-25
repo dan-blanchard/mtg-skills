@@ -201,6 +201,7 @@ def test_an_aura_attached_to_a_kind_of_permanent(name, on):
 EVENTS = ParseContext(event=Named(TRIGGERING))
 
 
+# invariant: no word of phase's says it, so it stays unread
 def test_what_the_events_object_holds_is_not_read():
     """Phase's ``AttachedTo`` has a word for this card and for the target alone."""
     words = "Destroy target Aura attached to it."
@@ -208,6 +209,7 @@ def test_what_the_events_object_holds_is_not_read():
     assert _reads(words, ParseContext(last=Named(PARENT))) is not None
 
 
+# invariant: read before, and held since a mutation went unseen
 @pytest.mark.parametrize("node", [PARENT, TRIGGERING])
 def test_a_color_shared_with_the_target_or_with_the_events_object(node):
     words = "Destroy target creature that shares a color with it."
@@ -236,6 +238,7 @@ def test_a_mode_of_a_modal_spell_is_read_from_the_cards_own_words(name, at, effe
     assert after["abilities"][at]["effect"]["type"] == effect
 
 
+# invariant: the way in to the modes must not open here
 def test_a_mode_is_not_read_where_phase_counts_the_modes_otherwise():
     rec = copy.deepcopy(test_phase_records("Piety Charm")[0])
     rec["modal"]["mode_descriptions"].append("Draw a card.")
@@ -384,6 +387,7 @@ def test_a_set_of_creatures_with_different_powers(name):
     assert body["sub_ability"] == old["sub_ability"]
 
 
+# invariant: read before; only the helper of these tests changed
 @pytest.mark.parametrize(
     ("words", "held"),
     [
@@ -583,6 +587,7 @@ def test_an_instruction_that_reads_the_numbered_choice_stops_the_write():
     assert json.dumps(read_own_words(rec)) == before
 
 
+# invariant: the law stood; a mutation of it went unseen
 def test_what_one_kind_leaves_open_is_a_difference_unless_we_say_several():
     """One kind in the place of several says nothing by a field at rest; one kind in the
     place of ONE does: "whose" left open is not "yours"."""
