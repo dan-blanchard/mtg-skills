@@ -129,3 +129,23 @@ def test_an_if_behind_the_instruction_is_not_behind_the_event():
     assert guards_its_event("At the beginning of your end step, if you do, draw.")
     assert not guards_its_event("Whenever this attacks, draw a card if you do.")
 
+
+@pytest.mark.parametrize(
+    ("name", "family", "part", "figure"),
+    [
+        # an Aura's upkeep life loss: its count is of one bearer, taken once
+        ("Stab Wound", "life", "theirs", 2.284),
+        # a search that waits for the card to survive: the count holds it
+        ("Cynical Loner", "effect_events", "SearchLibrary/graveyard: yours", 0.566),
+        # "tap target creature" read at its own count
+        ("Tidebinder Mage", "taps", "theirs: tapped", 0.549),
+        # a mill whose condition the count holds is not asked again
+        ("Manic Scribe", "mill", "theirs", 5.022),
+        ("Aether Syphon", "mill", "theirs", 1.407),
+        # a step's price is paid by the first firings: the kind's uses stay
+        ("Electrozoa", "effect_events", "SetTapState/Tap: yours", 0.604),
+    ],
+)
+# invariant: readers no mutation touched; each is shown to fail with its reader removed
+def test_a_reader_of_a_count_is_held(name, family, part, figure):
+    assert _figure(name, family, part) == pytest.approx(figure, abs=0.01)
