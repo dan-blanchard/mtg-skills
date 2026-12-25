@@ -37,13 +37,13 @@ left to it (Skyknight Squire, Vadmir, New Blood).
 **4. A card's own counted share of turning over (`back_face._share`; `data/back_faces.json`, `by_card`).** The curves by
 kind of turning are sums over cards that differ much: of the cards that turn by a trigger of their own .27 stand turned
 over two turns on, of Sephiroth, Fabled SOLDIER .07 and of Kuja .82. 96 cards of limited read their own cells, at the same
-turns and of the same copies (from 500 casts on; a row stops before a cell of fewer than 100). This is G758's rule for a Room's
-doors, carried to every counted back. The eight crafted cards whose returns were counted one by one
+turns and of the same copies (from 500 casts on; a row stops before a cell of fewer than 100). This is G758's rule for a
+Room's doors, carried to every counted back. The eight crafted cards whose returns were counted one by one
 (`data/returns.json`, `craft.by_card`) read that count for the comings, the body and the lines of their back alike: Inverted
 Iceberg .42 of its casts and 6.3 points, where the kind's curve gave .52 and 3.45. Twelve of the thirteen Sieges whose back
-is no creature read their own row of the cast-by-turn count (`meta.by_siege`, cells of 500 copies or more). What keeps the kind's
-curve in limited: eight cards nobody played, or too seldom (Thing in the Ice by the spells it counts), nine crafted cards
-with no count of their own, the nine that turn to a planeswalker, and Invasion of Arcavios, whose figures say so.
+is no creature read their own row of the cast-by-turn count (`meta.by_siege`, cells of 500 copies or more). What keeps the
+kind's curve in limited: eight cards nobody played, or too seldom (Thing in the Ice by the spells it counts), nine crafted
+cards with no count of their own, the nine that turn to a planeswalker, and Invasion of Arcavios, whose figures say so.
 
 **5. Tokens a sneaked spell makes attacking (row `TK.6`).** A sneak cost is paid in the declare blockers step (CR
 702.190a), so The Last Ronin's Technique's three tokens are attacking and unblocked (CR 508.4d): 3 damage x the .468 of
