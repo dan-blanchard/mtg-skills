@@ -250,8 +250,7 @@ def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
         (face.name, face.line): (face.card, face.board)
         for face in fc.reads(card, board)
     }
-    for unit, read in face_down.unit_reads(card, board).items():
-        faces[unit] = read
+    faces |= face_down.unit_reads(card, board)
     out = []
     read = ac.classify(row)
     for a in read:

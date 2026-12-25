@@ -265,7 +265,9 @@ def line_reads(card: dict, board: Board) -> tuple[tuple[dict, Board], ...]:
     )
 
 
-def unit_reads(card: dict, board: Board) -> dict[tuple[str, str], tuple[dict, Board]]:
+def unit_reads(
+    card: dict, board: Board
+) -> dict[tuple[str, object], tuple[dict, Board]]:
     """By (face, unit), the card and board each line of one casting alone is read on
     (:func:`line_reads`)."""
     lines = line_reads(card, board)
