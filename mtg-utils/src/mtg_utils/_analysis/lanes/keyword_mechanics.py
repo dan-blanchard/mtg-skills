@@ -1211,8 +1211,8 @@ def _predicate_build_around(tree: ConceptTree) -> list[Signal]:
             c.raw,
             site="answer" if answers_its_target(c.node) else "payoff",
         )
-        handle(count_operand_filter(c.node), c.raw)
-        handle(count_distinct_operand_filter(c.node), c.raw)
+        for counts in (count_operand_filter, count_distinct_operand_filter):
+            handle(counts(c.node), c.raw)
     for unit in tree.units:
         # ADR-0038 W3 batch 2 unit 5: every static-ability DEF reachable
         # from this unit (top-level OR nested inside a one-shot

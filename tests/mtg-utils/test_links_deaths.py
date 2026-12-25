@@ -23,6 +23,7 @@ from mtg_utils._analysis.links.deaths import (
 )
 from mtg_utils._analysis.links.supplies import Refill
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
+from mtg_utils._card_ir.oracle.slots import OUR_EFFECTS
 from mtg_utils.testkit import test_card, test_phase_records
 
 
@@ -62,7 +63,7 @@ def test_every_phase_effect_is_classified():
     assert not routes & quiet
     assert not routes & unread
     assert not quiet & unread
-    assert routes | quiet | unread == set(EFFECT_VARIANTS)
+    assert routes | quiet | unread == {*EFFECT_VARIANTS, *OUR_EFFECTS}
 
 
 def test_every_effect_that_kills_nothing_is_classified_for_leaving():
@@ -84,7 +85,7 @@ def test_every_effect_that_kills_nothing_is_classified_for_leaving():
     for i, one in enumerate(names):
         for other in names[i + 1 :]:
             assert not tables[one] & tables[other], (one, other)
-    assert set().union(*tables.values()) == set(EFFECT_VARIANTS)
+    assert set().union(*tables.values()) == {*EFFECT_VARIANTS, *OUR_EFFECTS}
 
 
 # invariant: the table is whole on either side

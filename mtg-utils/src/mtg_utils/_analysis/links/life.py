@@ -117,6 +117,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
+from mtg_utils._card_ir.oracle.slots import OUR_EFFECTS
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import land_drop_faces, tapped_entries
 
@@ -496,7 +497,7 @@ NO_LIFE_EFFECTS: frozenset[str] = frozenset(
     }
 )
 
-_EFFECT_TAGS: frozenset[str] = frozenset(EFFECT_VARIANTS)
+_EFFECT_TAGS: frozenset[str] = OUR_EFFECTS.union(EFFECT_VARIANTS)
 
 #: Fields of the shared effect walk (``reads.effect_child_items``) whose child
 #: starts a body of its own (an alternative, not the next instruction).

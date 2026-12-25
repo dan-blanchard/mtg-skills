@@ -138,6 +138,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
+from mtg_utils._card_ir.oracle.slots import OUR_EFFECTS
 from mtg_utils._card_ir.paid_costs import ANY_NUMBER, cost_count
 from mtg_utils._card_ir.recovery import escaped_discard, parked_discard
 from mtg_utils._card_ir.trees import trees_for
@@ -597,7 +598,7 @@ STATIC_ROUTES: dict[str, str] = {
 #: read as the moves they are), a life gain (Lich), a scry (Eligeth,
 #: Crossroads Augur), prevented damage (Swans of Bryn Argoll).
 
-_EFFECT_TAGS: frozenset[str] = frozenset(EFFECT_VARIANTS)
+_EFFECT_TAGS: frozenset[str] = OUR_EFFECTS.union(EFFECT_VARIANTS)
 
 #: Fields of the shared effect walk (``reads.effect_child_items``) whose child
 #: is an alternative, not the next instruction: each starts a body of its own.

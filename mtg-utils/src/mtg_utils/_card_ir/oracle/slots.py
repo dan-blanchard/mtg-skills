@@ -203,3 +203,9 @@ SLOTS: tuple[Slot, ...] = (
     # its one card stays unread, nothing writes it yet
     Slot(name="TurnWindow::OwnLastTurn", looks=(Look(says="OwnLastTurn"),)),
 )
+
+#: The instructions among them. A table that classes every effect of phase's
+#: (``mirror.EFFECT_VARIANTS``) classes these beside them.
+OUR_EFFECTS: frozenset[str] = frozenset(
+    node.node["type"] for slot in SLOTS for node in slot.nodes if node.at == "effect"
+)
