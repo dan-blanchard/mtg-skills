@@ -3,9 +3,9 @@ title: A card's own counts in limited: its casts, the uses of its abilities, its
 files:
   - mtg-utils/src/mtg_utils/data/own_counts.json
 kind: measured
-script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/)
+script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/)
 sha256:
-  - 123bd7b582d716210e52e1e97a0c38c0211836c5a51ffc7a79662f86a658c042
+  - 4e869b992395f6eff4d1f2962931cb2128ebf77f4f2b68da88d920059a9df1da
 ---
 
 ## WHAT IT DOES
@@ -22,12 +22,16 @@ An ability is named by the key of its printed paragraph (`_card_ir/unit_text.par
 Each entry carries its mark, set by `links/own_counts.lines` from the typed unit: `own` (the card itself sets it off: the
 count takes the place of our reading), `ceiling` (it asks what else its player has: our reading comes down to the count and
 never up; `ceiling_times` where the decks that hold the card have less of the asked kind than the average deck), `printed
-only` (other cards set it off), and from the count itself `silent` (hardly ever logged) and `at least` (below).
+only` (other cards set it off), and from the count itself `silent` (a trigger logged less than once in a hundred copies, or an
+activated ability nobody used once: a player's own use is always in the log, so a rare one keeps its small count) and `at least` (below).
 Beside a mark of the count itself the file
 keeps who sets the line off (`set_off`), so that no number ever comes to the lists of what a card asks of its deck.
 `links/own_counts.py` reads the file, for the limited board alone. No game's result was read for it, and no sealed test set.
 
-A use is every place the log's turn list gives the ability. Now and then it gives one use two places: of abilities that
+A use belongs to the card in every game in which its player's own DECK holds the card: a copy milled, looked at, fetched or
+copied is the deck's own, and what only the opponent's deck brought (a card taken or handed over) counts for nobody. It is divided by
+the copies seen, so a line used from the graveyard holds the uses of its milled copies too: what the card adds to a deck, and no
+reader takes it off again. A use is every place the log's turn list gives the ability. Now and then it gives one use two places: of abilities that
 end their own permanent, which a copy can use once, 2.6% of the uses with a target are more than the copies there, and .3% of
 those without (`doubles.py`). It is not taken off.
 
@@ -61,7 +65,7 @@ So of a kind the log lists more than a twentieth short:
   `at least`. It lifts our reading only of a line the card sets off itself, and never takes it down; a line other cards set
   off, or one that asks what else you have, keeps the average deck's reading (its holders are built round it).
 
-`listed` beside a line is the share of its count the log has as uses: 982 lines have one and are not `at least`, and 236 are
+`listed` beside a line is the share of its count the log has as uses: 969 lines have one and are not `at least`, and 236 are
 `at least`. Kinds nobody
 asked (a discard, a sacrifice, life gained, a second draw) stand as the log lists them.
 
@@ -99,9 +103,11 @@ the cards blind, with queries of their own over the raw turns (92 entries of cas
 seeing this file. Every number of casts and uses is the same, set by set. The copies differed by 1 to 5% on four cards, because the
 second count let a copy's own cast explain how that copy came to the hand; with that taken out they agree within .3%.
 The review of 2026-12-25 found the attack triggers short, by the attackers and by what cannot come without its trigger (CR
-603.12), and the casts of plotted cards and Sieges missing; the events, the marks and the casts above are its mends.
+603.12), and the casts of plotted cards and Sieges missing; the events, the marks and the casts above are its mends. The same day
+the question whose use it is was settled as above, and someone else counted 24 cards (48 abilities) blind by that rule: on the file's own
+scale every figure is within 1.2%.
 
-The programs that wrote the file as it stands, by sha256 (first 16): listed.py 86fb9e7e0f29c83a, events.py 57f775ced457c4c5, count.py 5dfa5d2573f2f849, put_together.py 6b2277487101e537, attach.py 1bc449150a786c84.
+The programs that wrote the file as it stands, by sha256 (first 16): listed.py 86fb9e7e0f29c83a, events.py 57f775ced457c4c5, count.py cfdb1e49b91d1515, put_together.py 15dd1807b137e5b6, attach.py 823f3fb141bd52b0.
 
 ## HOW IT ENDS
 

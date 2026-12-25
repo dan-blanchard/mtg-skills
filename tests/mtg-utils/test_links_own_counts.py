@@ -563,19 +563,19 @@ def test_every_familys_link_can_carry_its_count():
 
 # ── The file ─────────────────────────────────────────────────────────────────
 
-#: sha256 of data/own_counts.json, written by ``impact/count-own/attach.py``
-FILE_SHA256 = "123bd7b582d716210e52e1e97a0c38c0211836c5a51ffc7a79662f86a658c042"
+#: sha256 of data/own_counts.json, written by ``impact/counts-file-3/by-deck/attach.py``
+FILE_SHA256 = "4e869b992395f6eff4d1f2962931cb2128ebf77f4f2b68da88d920059a9df1da"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():
     """The file says it, since a number may not ask the lists of what a card asks of its
-    deck: 236 lower bounds, 26 of them the card's own, and 50 lines never logged."""
+    deck: 236 lower bounds, 26 of them the card's own, and 28 lines never logged."""
     rows = [n for card in oc.table()["cards"].values() for n in card["lines"].values()]
     itself = [n for n in rows if n["mark"] in (oc.AT_LEAST, oc.SILENT)]
     assert all(n["set_off"] in oc.MARKS for n in itself)
     assert not [n for n in rows if "set_off" in n and n["mark"] in oc.MARKS]
     bounds = [n["set_off"] for n in itself if n["mark"] == oc.AT_LEAST]
-    assert (len(itself), len(bounds), bounds.count(oc.OWN)) == (286, 236, 26)
+    assert (len(itself), len(bounds), bounds.count(oc.OWN)) == (264, 236, 26)
 
 
 def test_the_file_is_pinned():
@@ -587,9 +587,9 @@ def test_the_file_is_pinned():
     ("name", "links", "uses"),
     [
         # its arrival; an offer taken in .198 of its uses; an ability beside a kicker
-        ("Gorehorn Raider", card_life_links, 0.6844),
+        ("Gorehorn Raider", card_life_links, 0.683),
         ("Furyblade Vampire", card_boost_links, 0.5095),
-        ("Sprouting Goblin", card_draw_links, 0.667),
+        ("Sprouting Goblin", card_draw_links, 0.6657),
     ],
 )
 def test_the_file_answers_on_limited_and_on_no_other_board(name, links, uses):
@@ -798,10 +798,10 @@ def test_no_reader_borrows_a_counted_figure(monkeypatch):
 @pytest.mark.parametrize(
     ("name", "uses"),
     [
-        ("Friendly Ghost", 0.888),
-        ("Floodpits Drowner", 0.851),
-        ("Fear of Abduction", 0.619),
-        ("Fear of Impostors", 0.572),
+        ("Friendly Ghost", 0.881),
+        ("Floodpits Drowner", 0.848),
+        ("Fear of Abduction", 0.614),
+        ("Fear of Impostors", 0.570),
     ],
 )
 def test_a_copy_that_lay_face_down_arrived_on_no_line(name, uses):
@@ -817,8 +817,8 @@ def test_a_copy_that_lay_face_down_arrived_on_no_line(name, uses):
 @pytest.mark.parametrize(
     ("name", "listed", "uses"),
     [
-        ("Zombie Ogre", 0.948, 0.636),
-        ("Skeletal Swarming", 0.948, 2.004),
+        ("Zombie Ogre", 0.948, 0.632),
+        ("Skeletal Swarming", 0.948, 2.000),
     ],
 )
 def test_a_step_no_line_of_its_set_tells_takes_the_share_of_all_sets(
@@ -840,13 +840,13 @@ def test_a_step_no_line_of_its_set_tells_takes_the_share_of_all_sets(
     ("name", "uses", "listed"),
     [
         # "your second spell each turn", on a turn of either player
-        ("Kraum, Violent Cacophony", 1.160, 0.595),
-        ("Saruman the White", 0.722, 0.894),
-        ("Firja, Judge of Valor", 0.537, 0.941),
+        ("Kraum, Violent Cacophony", 1.145, 0.593),
+        ("Saruman the White", 0.721, 0.894),
+        ("Firja, Judge of Valor", 0.516, 0.942),
         # two copies trigger twice, and the log then lists neither
-        ("Razzle-Dazzler", 1.300, 0.567),
+        ("Razzle-Dazzler", 1.290, 0.565),
         # "whenever you attack with three or more creatures"
-        ("Seasoned Consultant", 0.814, 0.676),
+        ("Seasoned Consultant", 0.812, 0.676),
     ],
 )
 def test_a_line_the_board_tells_is_counted_by_its_event(name, uses, listed):
