@@ -616,6 +616,15 @@ def _brought_back(link: DeathLink) -> bool:
     return link.whose == "yours" and link.to == "hand" and not link.paid_on_resolution
 
 
+def _land_for_its_own(card: dict, link: DeathLink) -> bool:
+    """Whether ``link`` is the land a LAND returns to hand as it enters (a bounce land):
+    it makes the mana of both and the draw number counts the card back, so nothing is
+    gone (``mana.LandCost.returned``)."""
+    from mtg_utils._analysis.links.mana import card_land_costs
+
+    return _brought_back(link) and any(c.returned for c in card_land_costs(card))
+
+
 def reads_link(link: DeathLink, side: Side) -> bool:
     """Whether ``link`` is one this number reads on ``side`` (the module's
     "THE LINKS"), whatever its narrowing."""
@@ -660,7 +669,9 @@ def counted_links(card: dict, side: Side) -> list[DeathLink]:
     built = [
         link
         for link in card_leave_links(card, side_share(side))
-        if not link.creature and reads_link(link, side)
+        if not link.creature
+        and reads_link(link, side)
+        and not _land_for_its_own(card, link)
     ]
     held = arms_held(built, leave_arms_read(card))
     return [link for link in held if not link_word(link)]

@@ -144,6 +144,7 @@ from mtg_utils._analysis.links import prices as asked
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links import rare_conditions as rc
 from mtg_utils._analysis.links import save_impact as sv
 from mtg_utils._analysis.links import takes as tks
 from mtg_utils._analysis.links import takes_impact as tki
@@ -986,8 +987,8 @@ def _leave_left(_card: dict, link: DeathLink, side: str | None) -> str:
         return how_many.UNREAD_KIND
     if link.whose == "self":
         return ac.ITS_OWN_END
-    counted_there = nc.reads_link(link, "yours") and not nc.link_word(link)
-    if link.whose == "yours" and not (sided == "theirs" and counted_there):
+    counted_there = sided == "theirs" and link in nc.counted_links(_card, "yours")
+    if link.whose == "yours" and not counted_there:
         return YOURS_GIVEN_UP
     if link.whose == "yours" or (sided == "yours" and link.whose == "theirs"):
         return NOTHING_ON_THIS_SIDE
@@ -2518,6 +2519,16 @@ def _leave_learned(link: DeathLink, _part: str) -> str:
     return "re-entered" if bk.is_blink(link) else "leave"
 
 
+def _mana_folds(link: ManaLink) -> tuple[str, ...]:
+    """What a mana link's number reads beside its own instruction: an untap it makes its
+    mana by, and the land its own line gives up, taken off the lands it brings
+    (``ManaLink.lands_lost``: "Sacrifice a land. Search your library for up to two
+    basic land cards", Cycle of Renewal)."""
+    untaps = ("Untap",) if UNTAPS_WORD in link.unpriced else ()
+    given = ("Sacrifice",) if link.lands_lost and not mi.is_early_land(link) else ()
+    return (*untaps, *given)
+
+
 def _boost_folds(link: bo.BoostLink) -> tuple[str, ...]:
     """What a boost's number reads beside its own instruction."""
     if link.untaps_attacker and link.held == bo.ATTACHED:
@@ -2624,7 +2635,7 @@ FAMILIES: tuple[Family, ...] = (
             UseTurn(*use) for use in mi.card_use_turns(link, card, board)
         ),
         # the untap of the land found is in its price (rows R6.1 and R6.2)
-        folds=lambda link: ("Untap",) if UNTAPS_WORD in link.unpriced else (),
+        folds=_mana_folds,
     ),
     Family(
         "body",
@@ -2657,6 +2668,9 @@ FAMILIES: tuple[Family, ...] = (
         role=lambda link: "cost" if link.surface in LIFE_COST_SURFACES else "effect",
         read=_life_read,
         turns=_machine_turns,
+        # the permanent an opponent gives to be spared it: a figure of its own
+        # (:func:`_given_instead`)
+        folds=lambda link: ("Sacrifice",) if rc.their_answer(link, "permanent") else (),
     ),
     Family(
         "countering",
@@ -4597,7 +4611,8 @@ def gift_word(card: dict) -> str:
 def _figured(card: dict, board: Board, links: Sequence[dict]) -> list[str]:
     """The carriers of the closed list that ``card``'s figures show on ``board``
     (``answers.FIGURED``), asked only where a link's word names one: the price given
-    up, the cards given up, and the second cast's own figure of the link's family."""
+    up (by either face of the card), the cards given up, and the second cast's own
+    figure of the link's family."""
     words = answers.closed_words()
     asked: dict[str, set[str]] = {}
     for link in links:
@@ -4606,7 +4621,7 @@ def _figured(card: dict, board: Board, links: Sequence[dict]) -> list[str]:
     named = {f.name: f for f in FAMILIES}
     out: list[str] = []
     if answers.PRICE_PAID in asked and any(
-        f.value and f.part.startswith(pa.PAID)
+        f.value and f.part.removeprefix(f"{fc.TURNED_PART}: ").startswith(pa.PAID)
         for f in figures_of(named["leave"], card, board, None)
     ):
         out.append(answers.PRICE_PAID)
