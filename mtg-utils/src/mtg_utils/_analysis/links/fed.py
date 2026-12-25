@@ -194,10 +194,12 @@ def does_it(tree: ConceptTree, unit: AbilityUnit) -> tuple[tuple[int, object], .
         return ()
     theirs = whose_event(trig) == "theirs"
 
-    def brings(node: object) -> bool:
+    def brings(node: object, line: AbilityUnit) -> bool:
         if placed:
             return placed(node)
-        return tag_of(node) in does and _of_another(node) == theirs
+        # "each opponent discards a card" names its players on the line
+        each = tag_of(getattr(line.node, "player_scope", None)) == "Opponent"
+        return tag_of(node) in does and (each or _of_another(node)) == theirs
 
     found: list[tuple[int, object]] = []
     for index, one in _other_lines(tree, unit):
@@ -208,7 +210,7 @@ def does_it(tree: ConceptTree, unit: AbilityUnit) -> tuple[tuple[int, object], .
                     *(effect.node for effect in one.effects),
                     *(leaf for c in one.costs for leaf in iter_cost_leaves(c.node)),
                 )
-                if brings(node)
+                if brings(node, one)
             ),
             None,
         )
@@ -269,8 +271,11 @@ def _awaited(unit: AbilityUnit) -> str | None:
 
 def _placed_by(trig: object, event: str | None) -> Callable[[object], bool] | None:
     """What an instruction must be to bring an event of a permanent of yours the
-    trigger ``trig`` watches: a card put onto the battlefield face down, or counters of
-    its kind put on another permanent (:func:`puts_on_it` has the card's own)."""
+    trigger ``trig`` watches: a card put onto the battlefield face down, counters of
+    its kind put on another permanent (:func:`puts_on_it` has the card's own), or a
+    card of its kind taken out of your graveyard."""
+    if clauses := list_field(trig, "zone_change_clauses"):
+        return _out_of_the_yard(clauses)
     watched = getattr(trig, "valid_card", None)
     if tag_of(watched) not in ("Any", "Typed") or (
         filter_controller(watched) not in ("You", None)
@@ -288,6 +293,29 @@ def _placed_by(trig: object, event: str | None) -> Callable[[object], bool] | No
         return tag_of(node) == "PutCounter" and on_another and asked in kinds
 
     return puts
+
+
+def _out_of_the_yard(clauses: Iterable[object]) -> Callable[[object], bool] | None:
+    """What brings "whenever a <kind of> card leaves your graveyard": an instruction
+    that moves a card of the kind out of it (CR 603.6); ``None`` for any other move."""
+    asked = [getattr(clause, "valid_card", None) for clause in clauses]
+    if not all(
+        getattr(getattr(clause, "origin", None), "data", None) == _GRAVEYARD
+        and filter_controller(kind) == "You"
+        for clause, kind in zip(clauses, asked, strict=True)
+    ):
+        return None
+
+    def takes(node: object) -> bool:
+        if (tag_of(node), getattr(node, "origin", None)) != ("ChangeZone", _GRAVEYARD):
+            return False
+        moved = getattr(node, "target", None)
+        named = _card_kinds(moved)
+        return filter_controller(moved) == "You" and any(
+            _card_kinds(kind) <= named for kind in asked
+        )
+
+    return takes
 
 
 def _token_arms(unit: AbilityUnit) -> tuple[object, ...]:

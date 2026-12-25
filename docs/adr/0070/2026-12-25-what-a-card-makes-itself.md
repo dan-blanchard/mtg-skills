@@ -35,6 +35,11 @@ that copies itself as it is cast has a second of itself beside it (CR 608.3f): B
 to a kind the card makes is each such permanent's on every own turn, no more one tap a game: Path of Annihilation's
 Spawns 1.17 to 2.1 mana that had a use, Night of the Sweets' Revenge's Food .24 to .53.
 
+**An event its own line brings** (`fed.py`): "whenever a creature card leaves your graveyard" is set off by the card's
+own line that takes one out (Along the Crooked Way .91 to 3.7 points); "each opponent discards a card" is the opponents'
+own discard; a land its own line made a creature with haste is tapped for mana on every own turn (Badgermole Cub .26 to
+1.07 mana that had a use). Thriving Skyclaw's .16 counters stay: how often its three energy pay an attack is counted.
+
 **Who asks.** A use that waits out summoning sickness (CR 302.6) is no newcomer's: the tokens are those of the copies
 that came on an earlier turn. A chapter is asked of the Sagas that came so many turns before (CR 715.2b), and what the
 chapters before it made is three where they say three. What ONE resolution makes before it goes on ("create X Fractals,

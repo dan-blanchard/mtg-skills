@@ -7,7 +7,9 @@ from mtg_utils._analysis.links import (
     ability_boost_impact,
     boost_impact,
     impact,
+    made_body_impact,
     mana_impact,
+    mana_use,
 )
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
@@ -159,3 +161,18 @@ def test_a_spell_that_copies_itself_brings_the_second_equipment():
 )
 def test_what_the_card_makes_taps_for_the_mana_it_hands_out(name, low, high):
     assert low < mana_impact.mana_made(test_card(name), LIMITED) < high
+
+
+def test_the_card_its_first_line_takes_back_sets_off_the_second():
+    # .21 uses a game were .91 points; the creature card taken back in .71 of the seen
+    # copies is one amass more each: 3.5
+    made = made_body_impact.made_bodies(test_card("Along the Crooked Way"), LIMITED)
+    assert 2.8 < made.yours < 4.3
+
+
+def test_the_land_it_made_a_creature_taps_each_turn():
+    # one {G} more on every own turn the two are out (3.4 on a mana creature's curve at
+    # mana value 2), a third of it with a use; once a game was .87 and .26
+    card = test_card("Badgermole Cub")
+    assert 3.0 < mana_impact.mana_made(card, LIMITED) < 3.8
+    assert 0.9 < mana_use.mana_with_a_use(card, LIMITED).yours < 1.3

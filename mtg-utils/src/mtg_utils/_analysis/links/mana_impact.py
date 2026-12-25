@@ -113,6 +113,7 @@ from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.core import _iter_typed_nodes
 from mtg_utils._card_ir.crosswalk.reads import (
     filter_controller,
+    filter_core_types,
     filter_subtypes,
     list_field,
 )
@@ -575,12 +576,16 @@ _HANDED = "handed:"
 def _tapped_by_its_own(link: ManaLink, card: dict) -> ManaLink:
     """``link``, or where it is a "{T}: Add ..." a static hands to a kind of permanent
     of yours the card's own lines make ("Eldrazi you control have ..." beside two
-    Eldrazi Spawn), the ability of each of them there: used on every own turn, by as many as are
-    out, a creature from the turn after (CR 302.6). Handed to what the card does not
-    make it stays one tap a game."""
+    Eldrazi Spawn), the ability of each of them there: used on every own turn, by as
+    many as are out, a creature from the turn after (CR 302.6). Handed to what the card
+    does not make it stays one tap a game. "Whenever you tap a creature for mana" on a
+    card that makes a land of yours a creature goes off as that land is tapped, once on
+    every own turn (Badgermole Cub)."""
     from mtg_utils._analysis.links import token_counts
     from mtg_utils._analysis.links.deaths import _narrowing
 
+    if link.delivery == "triggered:tapsformana" and _taps_its_own_land(link, card):
+        return replace(link, unpriced=(), delivery="activated")
     handed = (link.delivery, link.kind) == ("granted:activated", "mana")
     if not handed or not link.tap or link.amount != 1 or link.back_face:
         return link
@@ -598,6 +603,28 @@ def _tapped_by_its_own(link: ManaLink, card: dict) -> ManaLink:
                 sick = not token_counts.makes_things(card, kind)
                 return replace(link, unpriced=(), amount=None, counts=key, sick=sick)
     return link
+
+
+def _taps_its_own_land(link: ManaLink, card: dict) -> bool:
+    """Whether a trigger on a creature tapped for mana is on a card that turns a land of
+    yours it targets into one, with haste (earthbend, CR 701.66a)."""
+    for tree in trees_for(dict(card)):
+        if tree.name != link.card:
+            continue
+        watches = any(
+            ability_key(tree, index, unit) == link.ability
+            and "Creature" in filter_core_types(getattr(unit.node, "valid_card", None))
+            for index, unit in enumerate(tree.units)
+        )
+        makes = any(
+            tag_of(effect.node) == "Animate"
+            and "Land" in filter_core_types(getattr(effect.node, "target", None))
+            and "Haste" in list_field(effect.node, "keywords")
+            for unit in tree.units
+            for effect in unit.effects
+        )
+        return watches and makes
+    return False
 
 
 def _of_a_type(link: ManaLink, card: dict, board: Board, turn: int) -> float | None:

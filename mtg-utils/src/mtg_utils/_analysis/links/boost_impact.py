@@ -3036,8 +3036,8 @@ def holding(
             out=_own_creature(link, card),
             itself=may_be_it and its_own,
         )
-        there = gates.when(gate, printed_value(card), board, stays_as(card))
-        return _or_its_own(there, tokens, least, link, card, board)
+        held = gates.when(gate, printed_value(card), board, stays_as(card))
+        return _or_its_own(held, tokens, least, link, card, board)
     return gates.when(gate, printed_value(card), board, stays_as(card))
 
 
@@ -3056,7 +3056,7 @@ def _or_its_own(
 
     if there is None or least != 1 or not token_counts.makes_of(card, kind):
         return there
-    counted = there
+    counted: When = there
 
     def either(turn: int) -> float:
         own = token_counts.own_number(card, kind, link, board, turn)
