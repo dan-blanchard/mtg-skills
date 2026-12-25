@@ -54,6 +54,8 @@ def _ability(name: str, face: str, unit: int) -> cv.Ability:
 
 # ── (i) the words, one per kind (each fails on the base: there every one read
 # "not counted") ──────────────────────────────────────────────────────────────────
+# invariant: what no number counts says whose it is, on the base too; the damage of
+# a size nobody knows is another card's since a damage of X has its figure
 @pytest.mark.parametrize(
     ("name", "unit", "side", "word"),
     [

@@ -69,6 +69,8 @@ def test_a_toughness_beyond_any_power_loses_nothing_and_says_so():
     assert (got.value, got.status, got.words) == (0, "measured", (fi.UNHURT,))
 
 
+# invariant: a fight no count is like has no figure, on the base too; it fails when an
+# arriving creature reads the cell of another body
 @pytest.mark.parametrize(
     "name",
     [

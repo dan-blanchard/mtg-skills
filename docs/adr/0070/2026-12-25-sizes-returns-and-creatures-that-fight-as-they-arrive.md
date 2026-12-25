@@ -90,3 +90,11 @@ without haste (rows W8.1 and W8.2 of `data/quick_pass.json`, `arrivals_impact.on
   exiled it turns before; what a returned creature does as it enters or dies is read for neither.
 - NOT CHANGED, AND UNEVEN: every other put of one turn (row AB.9: Whip of Erebos, Swift Warkite) reads a whole round, with haste
   or without. The two readings should become one; that moves cards outside this slice and is in the backlog.
+
+## Before anything reads these numbers
+
+- Every planeswalker figure here stands in place of the creature the same damage kills, never beside it, and off limited it uses the
+  loyalties of the played pool.
+- An X at a planeswalker is HIGH: other spells want the same mana, and an X of loyalty is the whole printed number.
+- The loss of an arriving fighter is one card's count (G780 (4)); off limited it is carried.
+- A creature back for one turn is stated on every board, and the puts of row AB.9 read twice as much for the same turn.

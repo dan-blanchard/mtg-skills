@@ -47,6 +47,8 @@ def test_a_word_alone_leaves_the_effect_silent(card, silent):
 
 
 # a word BESIDE a figure of its own family is about the half nobody reads
+# invariant: a word is no answer, on the base too; the cards are those whose second
+# effect still has only a word
 @pytest.mark.parametrize(
     ("card", "silent", "word"),
     [

@@ -252,6 +252,7 @@ def test_a_returned_cards_mana_value_is_the_damage():
     assert 0.1 < _taken(card, link) / _taken(card, destroys) < 0.2324
 
 
+# invariant: it fails when an X that no mana pays reads the lands of the turn
 def test_an_x_paid_in_cards_keeps_its_word():
     # "you may collect evidence X. When you do, ... deals X damage"
     got = nc.permanents_removed(test_card("Incinerator of the Guilty"), LIMITED)
