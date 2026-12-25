@@ -218,6 +218,22 @@ def test_a_drawback_is_no_purchase(board):
     assert not vr.card_readout(card, board).not_read
 
 
+@pytest.mark.parametrize(
+    ("name", "unit", "part", "want", "twice"),
+    [
+        # "you may sacrifice another creature or artifact. If you do": the uses its
+        # counters are counted on hold the chance already (G717): .605, not x .7 again
+        ("Hei Bai, Spirit of Balance", CREATURES, paid.PAID, 0.605, 0.424),
+        # "you may discard a land card. If you do, create a Wolf": .557 Wolves, x .95
+        ("Pack Guardian", GIVEN_UP, "yours: cards given up", 0.529, 0.370),
+    ],
+)
+def test_the_chance_of_a_payment_is_asked_once(name, unit, part, want, twice):
+    got = _figures(name, LIMITED, unit)[part].value
+    assert got == pytest.approx(want, rel=0.01)
+    assert got > 1.2 * twice
+
+
 def vr_words(figure):
     return " ".join(str(w) for w in figure.words)
 

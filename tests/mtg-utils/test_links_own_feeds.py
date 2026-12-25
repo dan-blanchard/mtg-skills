@@ -503,3 +503,18 @@ def test_a_feeding_line_with_a_condition_of_its_own_is_not_counted() -> None:
     (tree,) = trees_for(card)
     assert fed.tally_asked(tree.units[1]) == ("soul", 5)
     assert _points("Obscura Ascendancy", "boosts") == pytest.approx(1.05, abs=0.01)
+
+
+@pytest.mark.parametrize(
+    ("name", "want", "tallied"),
+    [
+        # "as long as this has three (four) or more +1/+1 counters on it": the number of
+        # a growing body reads that threshold itself, and the tally leaves it alone
+        ("Skyknight Squire", 3.52, 3.16),
+        ("Vadmir, New Blood", 3.50, 2.13),
+    ],
+)
+def test_a_threshold_of_its_own_plus_one_counters_is_no_tally(name, want, tallied):
+    got = boosted(testkit.test_card(name), LIMITED).yours
+    assert got == pytest.approx(want, rel=0.02)
+    assert abs(got - tallied) > 0.05 * want
