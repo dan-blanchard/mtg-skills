@@ -223,8 +223,13 @@ ALONE = "send it alone, as one plain command"
         "rm -rf {tree}/mtg-utils/.venv {tree}/mtg-utils/x/__pycache__",
         "find {tree} -name __pycache__ -exec rm -r {} +",
         "rm -rf {main}/mtg-utils/x/__pycache__",  # a cache is made again anywhere
-        "find ~/Documents -name '*.log' -delete",
-        "find ~/Documents -type f -print0 | xargs -0 rm -rf",
+        # files by a pattern, where it touches nothing kept; a file named whole
+        "rm -f ~/work/old/* && unlink ~/work/old/*.x",
+        "find ~/work/old -name '*.log' -delete",
+        "find ~/work/old -type f -exec rm {} +",
+        "rm -f {tree}/*.tmp {tree}/drafts/*; find {tree} -name '*.pyc' -delete",
+        "cd ~/work/old && rm -f *.tmp",
+        "rm ~/Documents/one.pdf",
     ],
 )
 def test_what_lies_in_a_work_folder_is_deleted_freely(world: World, command: str):
@@ -276,6 +281,44 @@ def test_what_an_agent_does_not_delete(world: World, command: str, why: str):
     if why in (UNTOLD, WHOLE):
         assert why in _ask(world, command, kind="")
         assert _ask(world, command, kind="")[:4] != "ASK:"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "rm -f ~/work/keep/notes/*",
+        "unlink ~/work/keep/notes/*",
+        "rm -f -- ~/work/results/*/r?n",
+        "find ~/work/keep -name '*.parquet' -delete",
+        "find ~ -name '*.json' -delete",
+        "find ~/work -type f -mtime +7 | xargs rm -f",
+        "find ~/Documents -type f -print0 | xargs -0 rm -rf",
+        "find ~/Documents -name '*.log' -delete",
+        "find ~/Documents -type f -exec rm {} +",
+        "rm -f {main}/mtg-utils/*.py.bak",
+    ],
+)
+def test_no_delete_by_a_pattern_of_what_is_kept_or_outside(
+    world: World, command: str
+):
+    for kind in ("slice-builder", ""):
+        said = _ask(world, command, kind=kind)
+        assert UNTOLD in said
+        assert said[:4] != "ASK:"
+    recursive = "rm -rf" in command
+    assert said.startswith(f"a {'recursive ' * recursive}delete of `")
+
+
+def test_a_question_names_all_that_goes_and_a_refusal_beats_it(world: World):
+    said = _ask(world, "rm -rf {temp}/guards ~/Documents", kind="")
+    home = world.temp / "home"
+    assert said.startswith(
+        f"ASK: change or delete {world.temp}/guards, {home}/Documents?"
+    )
+    for also, why in (("~/work", WHOLE), ("~/Documents/p*", UNTOLD)):
+        said = _ask(world, f"rm -rf {{temp}}/guards {also}", kind="")
+        assert said[:4] != "ASK:"
+        assert why in said
 
 
 def test_other_capitals_hide_nothing_that_is_kept(world: World, monkeypatch):
@@ -332,8 +375,8 @@ def test_until_the_file_names_what_is_kept_all_of_our_own_is(world: World):
         ("uv cache clean --force a b", "clear uv's package cache of a b?"),
         ("uv cache prune", "clear uv's package cache of what is old?"),
         ("gh pr merge 3 --squash", "merge pull request 3 into GitHub's main, past"),
-        ("rm {temp}/guards/config.json", "change {temp}/guards/config.json?\n"),
-        ("echo x > ~/.claude/settings.json", "change {temp}/home/.claude/settings"),
+        ("rm {temp}/guards/config.json", "change or delete {temp}/guards/config.json?\n"),
+        ("echo x > ~/.claude/settings.json", "change or delete {temp}/home/.claude/settings"),
     ],
 )
 def test_the_main_session_puts_it_to_the_owner_in_three_lines(

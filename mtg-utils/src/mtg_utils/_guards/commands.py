@@ -183,13 +183,35 @@ def _deletes(command: Command) -> list[tuple[str, ...]] | None:
     return None
 
 
+def _tree(path: str, step: Step) -> bool:
+    """Whether a path lies in a worktree of this repo: git holds what counts there."""
+    top = tree_of(path.partition("*")[0].rpartition("/")[0] or "/")
+    return top != step.main and _ours(top, step.main)
+
+
+def _by_pattern(command: Command) -> list[str]:
+    """What a command deletes file by file by a pattern."""
+    if command.name == "find" and _words_with(command, "-delete"):
+        return [f"{root}/**" for root in roots_of(command)]
+    if command.name in ("rm", "unlink"):
+        return [w for a in command.alts[1:] for w in a if set(w) & set("*?[")]
+    return []
+
+
 def _delete(step: Step, command: Command) -> Refuse | None:
-    """A delete of whole folders: free in a work folder, but for the keep list."""
+    """A delete of whole folders: free in a work folder, but for the keep list. One by a
+    pattern is refused on the keep list and outside the work folders and worktrees."""
     asked: list[str] = []
+    for word in _by_pattern(command) if _deletes(command) is None else ():
+        path = command.path(word)
+        if path is None or "$" in path or _tree(path, step):
+            continue
+        if _kept(path, step) or not _in_work(path, step):
+            return Refuse(_UNTOLD.format("", word))
     for word in [w for alt in _deletes(command) or () for w in alt]:
         path = command.path(word)
         if path is None or word[:1] in "*?[":
-            return Refuse(_UNTOLD.format(word))
+            return Refuse(_UNTOLD.format("recursive ", word))
         head, _, last = path.partition("$")[0].rpartition("/")
         if "$" in path:  # unset, it would be the folder whole
             path = os.path.realpath(head or "/")
@@ -207,7 +229,7 @@ def _delete(step: Step, command: Command) -> Refuse | None:
         if _remade(path, step) or (_in_work(path, step) and not _kept(path, step)):
             continue
         if (told is not None or "$" in word) and not (step.agent and _kept(path, step)):
-            return Refuse(_UNTOLD.format(word))
+            return Refuse(_UNTOLD.format("recursive ", word))
         asked.append(path)
     if not asked:
         return None
@@ -215,7 +237,7 @@ def _delete(step: Step, command: Command) -> Refuse | None:
 
 
 _UNTOLD = (
-    "a recursive delete of `{}`, which this command does not tell: name the full path"
+    "a {}delete of `{}`, which this command does not tell: name the full path"
 )
 _NOT_YOURS = "not yours to delete: name it in your hand-back"
 
@@ -705,7 +727,7 @@ def _files(step: Step, paths: list[str]) -> str | Refuse | None:
         if what:
             back = "Git brings it back" if "code" in what else "No copy of it is kept"
             said = [
-                f"change {path}?",
+                f"change or delete {', '.join(dict.fromkeys(paths))}?",
                 f"It is {what}, and decides what they stop.",
                 back,
             ]
@@ -756,9 +778,14 @@ def guard(event: dict, _: State, settings: dict) -> Refuse | None:
         path = str(given.get("file_path") or given.get("notebook_path") or "")
         said = _files(step, [path]) if path else None
         return Refuse(said) if isinstance(said, str) else said
+    asked = None  # a refusal beats a question, wherever in the line it stands
     for command in parsed(event):
         for rule in RULES:
             said = rule(step, command)
-            if said:
-                return Refuse(said) if isinstance(said, str) else said
-    return None
+            if isinstance(said, str):
+                return Refuse(said)
+            if isinstance(said, Ask):
+                asked = asked or said
+            elif said:
+                return said
+    return asked

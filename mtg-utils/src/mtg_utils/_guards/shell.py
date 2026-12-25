@@ -706,7 +706,7 @@ def _finds(command: Command) -> tuple[str, ...]:
 
     name = option("-name")
     if option("-type") == "f":
-        ends = ["/a-file"]
+        ends = ["/**/a-file"]
     elif name:
         flat = option("-maxdepth") in ("0", "1")
         ends = [f"/{name}"] if flat else [f"/{name}", f"/**/{name}"]
