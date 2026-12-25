@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from mtg_utils._analysis.card_reads import whole
+from mtg_utils._analysis.card_reads import kept_in_hand, whole
 from mtg_utils._analysis.links.boosts import _SECOND, _source_stat
 from mtg_utils._analysis.links.card_kinds import subtype_counted
 from mtg_utils._analysis.links.having import land_kind
@@ -32,7 +32,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.open_lines import FIELDS, open_rows, reaches, reading
 from mtg_utils._card_ir.paid_costs import HIDDEN, split_id
-from mtg_utils._card_ir.trees import phase_records_for, trees_for
+from mtg_utils._card_ir.trees import derived_memo, phase_records_for, trees_for
 
 #: "For each opponent who can't, ...", after a discard or a sacrifice each one makes.
 NOTHING_TO_GIVE = "an opponent with nothing to give up: how often is uncounted"
@@ -377,11 +377,23 @@ def _as_printed(card: dict) -> dict[tuple[str, str, int], Opened]:
     return out
 
 
+_OPEN_LINES: dict = derived_memo()
+
+
 def open_lines(card: dict) -> dict[tuple[int, int], Opened]:
     """The opened lines of ``card``, by the place of their tree and of their unit. A
     card read on one way to cast it opens the lines a row opens on the card as
     printed: a way settles the words and the shape of a line, never its place
-    (``paid_costs.settled``). A line opened by its shape is asked again on the way."""
+    (``paid_costs.settled``). A line opened by its shape is asked again on the way.
+
+    Kept while the card is in hand (``card_reads.kept_in_hand``), for the rows as
+    they are."""
+    rows = open_rows()
+    held = kept_in_hand(_OPEN_LINES, card, (id(rows),), rows, lambda: _open_lines(card))
+    return dict(held)
+
+
+def _open_lines(card: dict) -> dict[tuple[int, int], Opened]:
     own, way = split_id(str(card.get("oracle_id") or ""))
     printed = _as_printed({**card, "oracle_id": own} if way else card)
     out: dict[tuple[int, int], Opened] = {}

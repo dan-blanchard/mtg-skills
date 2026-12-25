@@ -38,6 +38,7 @@ from dataclasses import dataclass, replace
 from importlib.resources import files
 from typing import TYPE_CHECKING, Any, cast
 
+from mtg_utils._analysis.card_reads import KEPT_MOST, kept_on
 from mtg_utils._analysis.links import aimed, having, how_many, turn_events
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk import tag_of
@@ -53,6 +54,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     watches_its_bearer_leave,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
+from mtg_utils._card_ir.trees import derived_memo
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterable, Mapping
@@ -951,6 +953,10 @@ def _casts(who: str, kind: str, turn: int) -> Sides:
     return on(mine), on(after)
 
 
+# :func:`sides`'s answers on each board object (``card_reads.kept_on``)
+_SIDES_KEPT: dict = derived_memo()
+
+
 def sides(
     row: str, board: Board, turn: int, *, once: bool = False, colours: int = 0
 ) -> Sides:
@@ -958,6 +964,16 @@ def sides(
     opponent's after it; ``once``: how many of those turns bring one or more. A row
     nothing holds reads the board's one stated rate (``Board.event_rate``), on your
     turn."""
+    kept = kept_on(_SIDES_KEPT, board)
+    asked = row, turn, once, colours
+    if (got := kept.get(asked)) is None:
+        if len(kept) >= KEPT_MOST:
+            kept.clear()
+        got = kept[asked] = _sides(row, board, turn, once=once, colours=colours)
+    return got
+
+
+def _sides(row: str, board: Board, turn: int, *, once: bool, colours: int) -> Sides:
     from mtg_utils._analysis.links.boost_impact import _CASTERS, _unlocks, event_rates
     from mtg_utils._analysis.links.boosts import UNLOCKS
 

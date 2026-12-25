@@ -98,6 +98,16 @@ def _known_tokens_cached_only(request, monkeypatch):
     )
 
 
+@pytest.fixture(autouse=True)
+def _nothing_derived_from_an_earlier_test():
+    """The answers the number code keeps in memory start empty for each test: one that
+    patches what they were read from must not find an earlier test's."""
+    from mtg_utils._card_ir import trees
+
+    # a tree from before the memos has none to empty (a new test is run on one)
+    getattr(trees, "forget_derived", lambda: None)()
+
+
 @pytest.fixture
 def no_trees():
     """The Card IR's memos empty for one test, and afterwards as they were. A test file

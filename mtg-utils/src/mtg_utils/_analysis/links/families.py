@@ -85,7 +85,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 from typing import Any, NamedTuple, cast
 
-from mtg_utils._analysis.card_reads import PART, whole
+from mtg_utils._analysis.card_reads import PART, kept_in_hand, whole
 from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import ambush_impact as am
@@ -225,7 +225,12 @@ from mtg_utils._card_ir.paid_costs import (
     still_asks,
     way_id,
 )
-from mtg_utils._card_ir.trees import phase_face_names, phase_records_for, trees_for
+from mtg_utils._card_ir.trees import (
+    derived_memo,
+    phase_face_names,
+    phase_records_for,
+    trees_for,
+)
 
 Board = im.Board
 #: Notes the name of an input a link's number read.
@@ -3599,12 +3604,56 @@ def _has_worth(
     return fam.units[0] not in UNPRICED
 
 
+#: The tree has these answers kept: a tool that would keep them from outside leaves
+#: it alone.
+KEEPS_READS = True
+_LINK_ROWS: dict = derived_memo()
+
+
+def forget_rows() -> None:
+    """Drop the link records kept, so the next :func:`link_rows` reads them anew: for
+    a tool that watches the reading at work."""
+    _LINK_ROWS.clear()
+
+
 def link_rows(
     fam: Family, card: dict, board: Board = COVERAGE_BOARD, *, parts: bool = False
 ) -> list[tuple[Any, dict]]:
     """Every built link of ``fam`` with its record (no unit yet), on ``board``;
     with ``parts``, a sized link's record holds its ``parts`` (:attr:`Family.parts`:
-    plan value's reading; the coverage rows a dump writes hold none)."""
+    plan value's reading; the coverage rows a dump writes hold none).
+
+    Kept while the card is in hand, for this family, board object, ``parts`` and the
+    cards whose class test is running (:data:`_READING`: the records read inside it
+    leave their family silenced) (``card_reads.kept_in_hand``); the records are the
+    caller's own."""
+    # the card as the family reads it: the opened lines taken out of it
+    read = as_read(card, fam.name).get("oracle_id")
+    held = kept_in_hand(
+        _LINK_ROWS,
+        card,
+        (id(fam), id(board), parts, read, frozenset(_READING)),
+        (fam, board),
+        lambda: _link_rows(fam, card, board, parts=parts),
+    )
+    return [(link, _own_record(row)) for link, row in held]
+
+
+def _own_record(row: dict) -> dict:
+    """A copy of a kept record: its callers mark and change what they are given,
+    ``learned``'s own lists too (:func:`_graveyard_exiles` writes into them)."""
+    out = {
+        key: value.copy() if isinstance(value, dict | list) else value
+        for key, value in row.items()
+    }
+    if "learned" in out:
+        out["learned"] = [list(part) for part in out["learned"]]
+    return out
+
+
+def _link_rows(
+    fam: Family, card: dict, board: Board, *, parts: bool
+) -> list[tuple[Any, dict]]:
     out = []
     card = as_read(card, fam.name)
     for side in fam.sides:

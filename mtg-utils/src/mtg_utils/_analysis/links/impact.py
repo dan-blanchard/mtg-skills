@@ -31,7 +31,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple, Protocol
 
-from mtg_utils._analysis.card_reads import PART, whole
+from mtg_utils._analysis.card_reads import KEPT_MOST, PART, kept_on, whole
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import (
     aimed,
@@ -97,7 +97,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     tag_of,
 )
 from mtg_utils._card_ir.paid_costs import MODES, picks_of, split_id
-from mtg_utils._card_ir.trees import trees_for
+from mtg_utils._card_ir.trees import derived_memo, trees_for
 
 if TYPE_CHECKING:  # pragma: no cover
     from mtg_utils._analysis.links.deaths import Share
@@ -3923,6 +3923,10 @@ def _own_stay(
     return table[-1] * step ** (later - len(table) + 1)
 
 
+# :func:`from_turn`'s answers on each board object (``card_reads.kept_on``)
+_TURNS_KEPT: dict = derived_memo()
+
+
 def from_turn(
     arrived: int,
     board: Board,
@@ -3938,16 +3942,22 @@ def from_turn(
     says what it is, the share of such permanents still in play that many
     turns on (:func:`_still_out`: a card of ``mana_value`` by its own stay;
     with none, a made token's, the stay by class and the turn it arrived)."""
-    return tuple(
-        (
-            turn,
-            share
-            * reach
-            * _still_out(board, stays, turn - arrived, arrived, mana_value),
+    kept = kept_on(_TURNS_KEPT, board)
+    asked = arrived, stays, wait, mana_value, share
+    if (got := kept.get(asked)) is None:
+        if len(kept) >= KEPT_MOST:
+            kept.clear()
+        got = kept[asked] = tuple(
+            (
+                turn,
+                share
+                * reach
+                * _still_out(board, stays, turn - arrived, arrived, mana_value),
+            )
+            for turn, reach in enumerate(board.reaches)
+            if turn >= arrived + max(0, wait)
         )
-        for turn, reach in enumerate(board.reaches)
-        if turn >= arrived + max(0, wait)
-    )
+    return got
 
 
 #: How many of your turns a use waits after a copy arrives: one number for

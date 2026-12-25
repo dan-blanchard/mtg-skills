@@ -22,6 +22,7 @@ persisted, so a process with no phase data never stores its empty answers.
 from __future__ import annotations
 
 import functools
+import weakref
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.write_back import MISSING, WriteBackSidecar, content_key
@@ -32,6 +33,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     keyword_action_events,
     unit_repeats,
 )
+from mtg_utils._card_ir.paid_costs import split_id
 from mtg_utils._card_ir.trees import (
     has_phase_records,
     read_source,
@@ -72,6 +74,63 @@ def attach_card_read_sidecar(bulk_path: Path | None) -> bool:
     process exit, what this process computes. ``False`` (no bulk) leaves them
     in-process only."""
     return CARD_READS.attach(bulk_path)
+
+
+#: How many askings a memo kept in memory holds before it starts over.
+KEPT_MOST = 4096
+# the key under which a memo of :func:`kept_in_hand` names the card it holds
+_IN_HAND = "card in hand"
+
+
+def card_mark(card: dict) -> tuple:
+    """What a card record holds, as the key of a memo in memory: its oracle_id by
+    itself (a way's is a new string each time), its fields' names, and each other
+    value by the object. The memo's entry holds ``tuple(card.values())``, so no later
+    object takes the number of one of them."""
+    fields = dict(card)
+    oid = fields.pop("oracle_id", None)
+    return oid, tuple(fields), tuple(map(id, fields.values()))
+
+
+def kept_in_hand[T](
+    memo: dict, card: dict, asked: tuple, holds: object, read: Callable[[], T]
+) -> T:
+    """``read()``, kept while ``card``'s own card is in hand (the whole pool's answers
+    are not to be held): under ``asked`` and every field of the card as passed
+    (:func:`card_mark`: its way, its part, its hidden lines), while its trees are
+    the same objects. ``holds``: what ``asked`` names by number. A card with no
+    oracle_id is read every time.
+
+    One card in hand is all its faces and ways: a face's id is ``<card>|front``, so
+    a card that turns over is not let go of at each change of face."""
+    oid = str(card.get("oracle_id") or "")
+    if not oid:
+        return read()
+    own = split_id(oid)[0]
+    in_hand = own.partition("|")[0]
+    if memo.get(_IN_HAND) != in_hand or len(memo) >= KEPT_MOST:
+        memo.clear()
+        memo[_IN_HAND] = in_hand
+    trees = trees_for(card)
+    printed = trees if own == oid else trees_for({**card, "oracle_id": own})
+    key = card_mark(card), *asked
+    held = memo.get(key)
+    if held is None or held[1] is not trees or held[2] is not printed:
+        entry = tuple(card.values()), holds
+        held = memo[key] = entry, trees, printed, read()
+    return held[3]
+
+
+def kept_on(memo: dict, held_by: object) -> dict:
+    """The answers ``memo`` keeps on this OBJECT (a board: its tables are too long to
+    be hashed), a dict that goes when the object does; the caller bounds it by
+    :data:`KEPT_MOST`."""
+    at = id(held_by)
+    held = memo.get(at)
+    if held is None or held[0]() is not held_by:
+        gone = weakref.ref(held_by, lambda _ref: memo.pop(at, None))
+        held = memo[at] = gone, {}
+    return held[1]
 
 
 #: The key of a card record read for one part of its text (:func:`part_of`).

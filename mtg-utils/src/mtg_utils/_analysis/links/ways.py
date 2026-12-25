@@ -39,6 +39,7 @@ from dataclasses import dataclass, replace
 from itertools import combinations, pairwise
 from typing import TYPE_CHECKING, NamedTuple
 
+from mtg_utils._analysis.card_reads import kept_in_hand
 from mtg_utils._analysis.links import cast_when, gates, having, how_many
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cost_changes import (
@@ -92,7 +93,7 @@ from mtg_utils._card_ir.paid_costs import (
     split_id,
     way_id,
 )
-from mtg_utils._card_ir.trees import phase_records_for, trees_for
+from mtg_utils._card_ir.trees import derived_memo, phase_records_for, trees_for
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -493,14 +494,27 @@ def is_read(arrival: Arrival) -> bool:
     return isinstance(arrival, AsCast | AsAdventure)
 
 
+_AS_CAST: dict = derived_memo()
+_CARD_WAYS: dict = derived_memo()
+
+
 def as_cast(card: dict, board: Board) -> Board:
     """``board`` with the arrival ``card``'s own cut gives it: ``board`` itself for a
     card with none, on a board with no arrival table (on curve), and where it is
     already read, so a number and the numbers it calls read it once. A card with an
     Adventure or an Omen, read whole, comes out as its permanent is counted to
-    (``impact.as_permanent``)."""
+    (``impact.as_permanent``).
+
+    The same board object each time it is asked while the card is in hand, so the
+    readings kept by the board are met again."""
     if not board.arrival.rows or is_read(board.arrival):
         return board
+    return kept_in_hand(
+        _AS_CAST, card, (id(board),), board, lambda: _as_cast(card, board)
+    )
+
+
+def _as_cast(card: dict, board: Board) -> Board:
     board = as_permanent(card, board)
     arrival = board.arrival
     cuts = card_cuts(card)
@@ -728,7 +742,17 @@ def card_ways(card: dict, board: Board) -> tuple[tuple[dict, Board], ...]:
     """``card`` on each way to cast it, with the board that way is read on: itself and
     :func:`as_cast`'s board for a card with one way, on a board with no arrival table
     and for a card already read on one, so a number and the numbers it calls split a
-    cast once."""
+    cast once. Kept for this card record and board object while the card is in hand."""
+    return kept_in_hand(
+        _CARD_WAYS,
+        card,
+        (id(card), id(board)),
+        (card, board),
+        lambda: _card_ways(card, board),
+    )
+
+
+def _card_ways(card: dict, board: Board) -> tuple[tuple[dict, Board], ...]:
     oid = str(card.get("oracle_id") or "")
     if board.arrival.rows and not split_id(oid)[1] and not is_read(board.arrival):
         if (arm := mana_arm(card)) is not None:
