@@ -1,8 +1,9 @@
 """The judged sample's looks: how many cards of a KIND a look, a permission or a return
 really reaches, by what a deck of the card's own sets holds of the kind.
 
-Each range stands round a figure worked by hand from limited's pinned inputs, about a
-tenth either way.
+Each range stands round the sum its comment shows, worked from limited's pinned inputs,
+about a tenth either way. The sums were written beside the code's figures, not before
+them: they say what each figure is made of, and are no blind check of it.
 """
 
 from __future__ import annotations
@@ -58,18 +59,18 @@ def test_a_permission_for_a_kind_is_as_good_as_the_kind_is_many(
 @pytest.mark.parametrize(
     ("name", "family", "part", "low", "high"),
     [
-        # five cards, creatures .34 of a deck, at its .53 casts a seen copy: 1.7 x .53
-        ("Genesis Ultimatum", "arrivals", "yours creature", 0.80, 0.97),
-        # what is no permanent goes to the hand: 5 x .16 x .53
+        # five cards, creatures .343 of a deck, at its .50 casts a seen copy: 1.7 x .50
+        ("Genesis Ultimatum", "arrivals", "yours creature", 0.77, 0.95),
+        # what is no permanent goes to the hand: 5 x .158 x .50
         ("Genesis Ultimatum", "card draw", "yours", 0.36, 0.44),
         # four milled, .027 of a deck its set's Elves: .11 at .6 uses
         ("Cantankerous Keepers", "card draw", "yours", 0.055, 0.075),
         # one of six cards that is a creature of mana value 3 or less, .78, and a second
         # one, .40, at .7 casts
         ("Collected Company", "arrivals", "yours creature", 0.75, 0.90),
-        # five looked at, creatures .285, lands .48: up to two of them, 1.97, of which
-        # the creatures go to the hand (1.1); the 1.9 that fit too and stay behind are a
-        # quarter each, once: 1.6 at .74 delivered
+        # five looked at, creatures .285, lands .48: up to two creatures go to the hand,
+        # 1.25; the 1.86 further cards that fit and stay behind are a quarter each, once:
+        # 1.72 at .70 (.74 casts, .95 delivered)
         ("Zimone's Experiment", "card draw", "yours", 1.08, 1.32),
     ],
 )
@@ -82,12 +83,12 @@ def test_a_look_that_takes_every_card_of_a_kind_takes_as_many_as_are_there(
 @pytest.mark.parametrize(
     ("name", "low", "high"),
     [
-        # as many as your lands, 4.5 at its casts, less the one or two taken, a quarter
-        # each: .7 more than the 1.02 it takes
+        # as many as your lands, 5.1 at its casts, less the one or two taken (1.4): 3.7
+        # left, a quarter each, .69 at .74, beside the 1.02 it takes
         ("Consult the Star Charts", 1.55, 1.88),
-        # one card an upkeep, 2.0 of them: taken .345, or left, a quarter of a card
+        # one card an upkeep, 2.1 of them: taken .345, or left (.655), a quarter of one
         ("Cabaretti Ascendancy", 0.93, 1.13),
-        # twice your lands, about nine, less one: 2 more than the one, at .74
+        # twice your lands, about ten, less one: 9.2 x .25 = 2.3 beside the one, at .74
         ("Pillage the Bog", 2.2, 2.7),
     ],
 )
@@ -120,7 +121,7 @@ def test_a_return_reads_the_whole_kind_it_names(
     [
         # behind on lands as counted by turn, .19, and a second search at three in ten
         ("Claim Jumper", "mana", "had a use", 0.22, 0.28),
-        # drawn as often as it counters, .107 of .74 casts
+        # drawn as often as it counters, .136 of the .74 casts of a spell of its cost
         ("Hindering Light", "card draw", "yours", 0.09, 0.12),
         # +2/+1 as often as a card of its set's decks is a Hero, .163 for .05
         ("Daredevil, Man Without Fear", "boosts", "yours", 0.17, 0.26),
