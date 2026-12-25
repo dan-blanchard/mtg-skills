@@ -386,3 +386,33 @@ def test_no_other_board_reads_a_count():
     link = card_life_links(card)[0]
     assert oc.on(card, link, LIMITED) is link
     assert oc.once(card, LIMITED) is LIMITED
+
+
+# ── the readout ──────────────────────────────────────────────────────────────
+
+
+def _words(name, family, part, board=COUNTED):
+    return next(
+        figure.words
+        for row in value_readout.card_readout(testkit.test_card(name), board).families
+        for figure in row.figures
+        if (row.family, figure.part) == (family, part)
+    )
+
+
+def test_a_readout_names_the_count_beside_the_kinds_figure():
+    """One line, one count: what Thornplate Intimidator's arrival takes as life and as
+    cards names the same one."""
+    count = "counted: 1.12 a copy, 49,480 copies, BLB"
+    for family, part in (("life", "theirs"), ("card draw", "theirs: cards lost")):
+        words = _words("Thornplate Intimidator", family, part)
+        assert count in words
+        assert any(word.startswith("its kind's figure: ") for word in words)
+        assert count not in _words("Thornplate Intimidator", family, part, LIMITED)
+
+
+def test_a_readout_says_a_count_is_only_a_ceiling():
+    words = _words("Servant of the Stinger", "card draw", "yours")
+    (count,) = (word for word in words if word.startswith("counted: "))
+    assert count.startswith("counted: 0.30 a copy, 0.79 of it taken, 57,373 copies")
+    assert "(ceiling" in count

@@ -576,6 +576,23 @@ def held_lines(card: dict) -> frozenset[str]:
     return frozenset(mine & held)
 
 
+def said(card: dict, link: object, board: Board) -> str:
+    """The count a figure of ``link`` was read by, for a readout: its uses a copy, the
+    copies and their sets, with its mark where it is no use of the line's own; ``""``
+    where ``board`` or the link's family reads none."""
+    counted: Use | None = getattr(where_read(card, link, board), "own_use", None)
+    entry = _entry(card)
+    if counted is None or entry is None:
+        return ""
+    taken = "" if counted.accepted is None else f", {counted.accepted:.2f} of it taken"
+    mark = "" if counted.word == OWN else f" ({counted.word})"
+    return (
+        f"counted: {math.fsum(counted.uses):.2f} a copy{taken}, "
+        f"{counted.copies:,} copies, "
+        f"{' + '.join(entry['sets'])}{mark}"
+    )
+
+
 def once(first: dict, board: Board) -> Board:
     """``board``, on which ``first`` is read a second time (another way to cast it, its
     second cast, a token copy's lines): the counts of its lines are the whole copy's,
