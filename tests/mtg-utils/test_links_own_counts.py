@@ -18,12 +18,16 @@ from mtg_utils._analysis import links as links_package
 from mtg_utils._analysis.links import (
     body_presence,
     draw_impact,
+    effect_events_impact,
     faces,
     families,
     fed,
     gates,
     how_often,
     impact,
+    life_impact,
+    mill_impact,
+    tap_impact,
     trick_impact,
 )
 from mtg_utils._analysis.links import own_counts as oc
@@ -722,8 +726,17 @@ def test_limited_is_handed_out_with_the_counts_on():
     assert body_presence.measured_board() is LIMITED
 
 
-#: A spell, a creature with a {T} ability, a card that discards.
-THREE = ("Snakeskin Veil", "Krenko, Mob Boss", "Rubble Rouser")
+#: A spell, a creature with a {T} ability, a card that discards; one that taps, one that
+#: mills, one with an event of no number of its own, one that empties graveyards.
+CARDS = (
+    "Snakeskin Veil",
+    "Krenko, Mob Boss",
+    "Rubble Rouser",
+    "Floodpits Drowner",
+    "Syr Konrad, the Grim",
+    "Lyev Skyknight",
+    "Restless Cottage",
+)
 
 
 def _forget():
@@ -739,7 +752,7 @@ def _figures(board):
     _forget()
     return {
         (name, family.name, figure.part, n): figure.value
-        for name in THREE
+        for name in CARDS
         for family in (*families.FAMILIES, *families.CARD_FAMILIES)
         if family.read is not None
         for n, figure in enumerate(
@@ -753,8 +766,8 @@ def test_no_own_count_reaches_another_board(counted):
     boards = (BRAWL, COMMANDER, LIMITED)
     before = [_figures(board) for board in boards]
     assert all(before)
-    counted(*THREE, mark=oc.OWN)
-    for name in THREE:
+    counted(*CARDS, mark=oc.OWN)
+    for name in CARDS:
         card = testkit.test_card(name)
         assert oc.of(card) is not None
         for link in card_draw_links(card):
@@ -773,6 +786,12 @@ NECKS = {
     (impact, "use_turns"): 2,
     (trick_impact, "uses"): 2,
     (draw_impact, "card_use_turns"): 2,
+    # the families that read the counts themselves
+    (life_impact, "counted_uses"): 2,
+    (life_impact, "card_use_turns"): 2,
+    (tap_impact, "_profile"): 2,
+    (mill_impact, "_profile"): 2,
+    (effect_events_impact, "_uses"): 2,
 }
 
 
