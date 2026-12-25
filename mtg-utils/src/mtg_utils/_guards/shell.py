@@ -636,7 +636,7 @@ def _cut(value: str, rest: str) -> str:
 
 def _text(path: str | None) -> str:
     """The start of a file, or nothing."""
-    if not path or not os.path.isfile(path):  # noqa: PTH113
+    if not (path and os.path.isfile(path) and os.access(path, os.R_OK)):  # noqa: PTH113
         return ""
     with open(path, encoding="utf-8", errors="replace") as f:  # noqa: PTH123
         return f.read(MOST_READ)
