@@ -1049,6 +1049,9 @@ def unit_gates(
     parts = [part for n, part in enumerate(said) if part not in said[:n]]
     found = [_gate(part, card, link) for part in parts]
     gates = tuple(dict.fromkeys(g for g in found if g is not None))
+    if getattr(link, "verb", "") == _SEARCHED:
+        # a card searched for is its player's pick, no card off the top (CR 701.23a)
+        gates = tuple(g for g in gates if g.kind != holds.LAND_REVEALED)
     return gates, alone and None not in found
 
 
@@ -1324,13 +1327,9 @@ def on[L](link: L, card: dict) -> L:
     if not (one.conditional or arm):
         return link
     found, whole = unit_gates(card, tree, index, one)
-    if (
-        getattr(one, "top_is", ())
-        or getattr(one, "if_it_is_one", False)
-        or getattr(one, "verb", "") == _SEARCHED
-    ):
+    if getattr(one, "top_is", ()) or getattr(one, "if_it_is_one", False):
         # what the card on top is, the family's own number reads (``DrawLink.top_is``,
-        # ``ManaLink.if_it_is_one``); one searched for is its player's pick (CR 701.23a)
+        # ``ManaLink.if_it_is_one``)
         found = tuple(gate for gate in found if gate.kind != holds.LAND_REVEALED)
     several = getattr(one, "threshold", None)
     if several and not whole:

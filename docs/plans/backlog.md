@@ -8994,3 +8994,4 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **"Can't block" beside a body** (`N1`): the body lowers its blocks by it (`_blocks_lost`) and the learned drawback stands beside it.
 - **Orcish Bowmasters' own ping** reads the one condition value beside the counted chance that they draw a second card; **Luke
   Cage, Power Man's** protection loses "attacks alone"; **Reflecting Pool** gives what your other lands give, and none alone (CR 106.7).
+- **Emberwilde Captain** deals its damage to the opponent that attacked; the life number reads it as yours (`whose=yours`, -1.6 on limited).
