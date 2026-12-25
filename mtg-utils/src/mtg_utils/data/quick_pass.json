@@ -995,7 +995,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a pump on two or more targets: the run's row for what ONE of them gets, times the creatures it reaches (as many as it names, at most a pump-all's); a modal spell's targets are counted over its modes, so its mode reads one creature (low)",
+   "why": "a pump on two or more targets: the run's row for what ONE of them gets, times the creatures it reaches (as many as it names, at most a pump-all's); a modal spell's targets are counted over its modes, so its mode reads one creature (low). Raises that differ, each naming a creature of its own (+3/+0 to one, +0/+3 to another or the same), both happen: their events are added and no reach stands beside them (G788 (3), decision 263)",
    "decision": "decisions 13, 74, 75, 88, 122, 125; G434; slice B6",
    "example": "Mabel's Mettle"
   },

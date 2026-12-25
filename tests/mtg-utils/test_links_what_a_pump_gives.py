@@ -154,13 +154,17 @@ def test_toughness_beside_hexproof_is_the_saves_alone():
     assert tr.NO_POWER in ability_classes.ZERO_ANSWERS
 
 
-def test_two_creatures_that_each_get_their_own_are_read_apart():
-    """Martial Glory, "+3/+0 ... target creature gets +0/+3": the mean of the two, never
-    a +2/+2: kept (-.0768 + .2140) / 2, dealt (.3523 + 0) / 2."""
+def test_two_creatures_that_each_get_their_own_both_happen():
+    """Martial Glory, "+3/+0 ... target creature gets +0/+3": both raises happen, on one
+    creature or on two, and add (never a +2/+2, never the mean): kept -.0768 + .2140,
+    killed .0878 + 0, dealt .3523 + 0; on every board."""
     got = _got("Martial Glory")
-    assert _near(got.kept, (-0.076833 + 0.21404) / 2)
-    assert _near(got.kills, 0.087841 / 2)
-    assert _near(got.damage, 0.352259 / 2)
+    assert _near(got.kept, -0.076833 + 0.21404)
+    assert _near(got.kills, 0.087841)
+    assert _near(got.damage, 0.352259)
+    brawl = tr.tricks(testkit.test_card("Martial Glory"), im.BRAWL)
+    (part, _other) = brawl.parts
+    assert _near(brawl.damage, 0.352259 * part.times)
 
 
 # ── by keyword and power ───────────────────────────────────────────────────────────

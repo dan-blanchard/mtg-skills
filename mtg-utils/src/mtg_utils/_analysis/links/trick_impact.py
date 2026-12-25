@@ -1405,6 +1405,12 @@ def _events(
     return events, tuple(filter(None, stands))
 
 
+def _differ(given: tuple[Given, ...]) -> bool:
+    """Whether the creatures a spell names get raises unlike each other ("+3/+0 ...
+    target creature gets +0/+3"): each is its own event, on one creature or on two."""
+    return len(set(given)) > 1
+
+
 def _read(
     link: BoostLink,
     card: dict,
@@ -1416,9 +1422,11 @@ def _read(
     """``parts`` of the row's events per seen copy for what the pump gives
     (:func:`_events`; the mean over creatures that each get their own), times
     ``board``'s casts of a seen copy over limited's printed ones (1 on limited for a
-    card with no cut of its own)."""
+    card with no cut of its own). Raises that differ, each naming a creature of its
+    own, both happen: their events are added, never averaged."""
     each = [_events(row, one, parts) for one in given]
-    events = {p: math.fsum(got[p] for got, _s in each) / len(each) for p in _PARTS}
+    over = 1 if _differ(given) else len(each)
+    events = {p: math.fsum(got[p] for got, _s in each) / over for p in _PARTS}
     stands = dict.fromkeys(name for _got, names in each for name in names)
     inputs: list[tuple[str, str]] = [(PER_CAST, MEASURED), (CARRIED_CASTS, STATED)]
     measured = _measured(board)
@@ -1662,6 +1670,7 @@ def _wide(link: BoostLink, card: dict, board: Board, word: str) -> Trick | None:
     rows += [HASTE_ROW] if word == HASTE_RIDER else []
     inputs: list[tuple[str, str]] = []
     factor = 1.0
+    given = _given_apart(pump, max(1, targets))
     if trick_inputs()["population"]["instant"] not in face_types(card, link.card):
         rows.append(SORCERY_ROW)
     attackers = max(1.0, board.your_creatures * board.attack_rate)
@@ -1671,16 +1680,17 @@ def _wide(link: BoostLink, card: dict, board: Board, word: str) -> Trick | None:
         if (others := _all_but(pump[0])) is not None:
             factor *= others
             rows.append(bi.PART_ROW)
-    elif targets > 1:
+    elif targets > 1 and not _differ(given):
         factor *= min(float(targets), attackers)
         inputs.append((TARGETS_REACHED, STATED))
+        rows.append(TARGETS_ROW)
+    elif targets > 1:
         rows.append(TARGETS_ROW)
     modes = _modes(card, link.card) if link.key_units > 1 else 0
     if modes and not _taken(card):
         factor /= modes
         inputs.append((MODE_SHARE, STATED))
     parts = _row_parts(sized, kws)
-    given = _given_apart(pump, max(1, targets))
     if sized == SHRINK_ROW:
         # a power lowered keeps your creature as that much toughness does
         given = (Given(toughness=-sum(map(_raise, pump))),)
