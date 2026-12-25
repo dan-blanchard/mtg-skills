@@ -28,13 +28,14 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   the counts yet: each adds its link to `own_counts.READ_BY` and reads `on` and `level`. Until then a price and what it buys
   can stand on two counts where they are two families' (Haunted Fengraf's land beside its return; the pump of Furyblade
   Vampire beside its discard).
-  (a) The shared sum (`impact.best_by_ability`) takes the better of a use that repeats and one that ends the card, though
-  both are counted and both happened: Compulsion, Vohar, Vodalian Desecrator, Qiqirn Merchant, Professor Zei,
-  Anthropologist, Bag of Holding (cards), Sinister Monolith (life). It is every family's rule. (b) A misread of what ONE use
-  does, and a condition nobody counts, weigh more now that the uses are right: Inferno of the Star Mounts ("when its power
-  becomes 20" at .7), Tannuk, Memorial Ensign (the second landfall of a turn at .7: 1.57 cards), Sab-Sunen, Luxa Embodied
-  (the odd number is not read). 69 readings of 63 cards stand at the one condition value on a count of more than one use a
-  cast. (c) A condition asked as the ability resolves is taken off a use that was paid for, though nobody pays where it
+  (a) The families that read no counts still take the better of a use that repeats and one that ends the card, though both
+  were counted. (b) A misread of what ONE use does, and a condition nobody counts, weigh more now that the uses are right. The
+  conditions read at .7 on counted uses, all HIGH: Tannuk, Memorial Ensign (the second landfall of a turn: 1.57 cards),
+  Sparring Dummy (a Lesson milled), Haliya, Guided by Light (3 life in a turn), Viv Vision, Teen Synthezoid (power 4 of a
+  2/2), Kellan, Daring Traveler (a creature of mana value 3 or less on top), Y'shtola Rhul (the first of two end steps),
+  Fevered Visions, Beorn, Unholy Annex (a Demon), and Inferno of the Star Mounts, whose "when its power becomes 20" takes
+  fourteen activations in one turn and is read as .7 of every one (G791 (4): no general .7 for a threshold the card's own
+  uses must reach within one turn, until a shape counts them). Sab-Sunen, Luxa Embodied's odd number is not read. (c) A condition asked as the ability resolves is taken off a use that was paid for, though nobody pays where it
   fails (Evolved Sleeper's last step; the copy of a spell "when you next cast" one, Cursed Recording): LOW. A meld's other
   half is not. (d) Offers whose taken share nobody counted read as always taken, or at the condition's value where an "if
   you do" follows (Frenzied Goblin). (e) A step's own price is paid by the first firings, which the count cannot tell from

@@ -6,7 +6,12 @@ boosts and counters do not yet.
 
 **The count stands in the place of the uses, and only what it does not hold is taken off.** Lifted: the chance of the event,
 the line's own condition (CR 603.4, 602.5), and, for a line that must choose a target, that one was there (CR 603.3d; one of
-"up to one target" is logged without any, so it keeps that chance). Still taken off: what is asked as the line resolves (CR
+"up to one target" is logged without any, so it keeps that chance; a choice made as it resolves and a player are no such
+target). So a counted return from a graveyard is not thinned by the chance that the graveyard held the card (Mudflat
+Village .352 cards, not .176), nor is a return that names no target but is paid for (Haunted Fengraf); Pothole Mole's "you
+may return a land card" keeps it. An "if" right behind a trigger's event is the line's own condition, though phase types it
+on the instruction (our parser says which one stands there). What comes behind the card's own end in the line's chain, and
+the one card Hideaway exiles, come once a card. Still taken off: what is asked as the line resolves (CR
 608.2c: a card in hand to exile, a spell cast later that turn), what a use does, the delivered share, and the share of a
 "you may" that was taken, on what it buys and on its price alike. An "if you don't" reads the other share (Devouring
 Sugarmaw's tap: 1.230 upkeeps, .177 paid, 1.012 taps).
@@ -24,7 +29,13 @@ serves the player whose turn it is (Academy Loremaster) is counted on every turn
 up: the decks that hold such a card are built round it, and what they add is its fit. The ceiling holds after the line's own
 condition is taken off, once. `silent` moves nothing. `at least` lifts only a line the card sets off itself. A trigger other
 cards set off can still rise where another line of its own card feeds it and that line is counted (Bag of Holding); it stays
-under its own count.
+under its own count, where the families that feed it read one (Crawling Sensation's does not: its mill reads a count and
+its Insects do not yet, so they rise over it, 1.63 to 2.58 on a count of 1.99).
+
+**Two counted lines of one card that both happened are added** (G769 (3)): uses of one copy counted apart are shares of the
+same copies, so an ability that ends the card, a use from the hand and a second ability of one tap stand beside the others.
+Two units of one paragraph have one count and stay as they were; a card's faces stay the best face. The families that do not
+read counts keep their own rule.
 
 **One copy has one count.** The count is the whole copy's, so the first reading of a line takes it and a later one takes
 nothing: the second way to cast the card, its offspring's or another token copy's lines, and its second cast (escape, warp).
@@ -50,7 +61,6 @@ With the counts off no figure moves, on limited or any other board.
    buys stand on two counts where they are two families'.
 2. 69 readings of 63 cards stand at the one condition value on a line used more than once a cast: most of what is still far
    from the card (Tannuk, Memorial Ensign draws at .7 of 2.354 landfalls, though it asks for the second of a turn).
-3. The shared sum still takes the better of a use that repeats and one that ends the card, though both were counted.
-4. Kain, Traitorous Dragoon's 1.109 hits a copy stand in the file though the first gives him away.
+3. Kain, Traitorous Dragoon's 1.109 hits a copy stand in the file though the first gives him away.
 
 The rest is in `docs/plans/backlog.md`, "A card's own counts: what the slice `own-door` left".
