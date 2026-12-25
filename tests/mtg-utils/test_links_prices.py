@@ -58,6 +58,11 @@ CARDS = {
         test_card("Demonmail Hauberk"),
         test_card("Dark Knight's Greatsword"),
         test_card("Desolation Prowler"),
+        test_card("The Gitrog, Ravenous Ride"),
+        test_card("Caustic Bronco"),
+        test_card("Stubborn Burrowfiend"),
+        test_card("Archmage's Newt"),
+        test_card("Maestros Ascendancy"),
         test_card("Koh, the Face Stealer"),
         test_card("Studious First-Year"),
     )
@@ -93,6 +98,11 @@ def _parts(name: str) -> dict[str, fm.Figure]:
         ("Fortune, Loyal Steed", fm.CREATURES_TAPPED, -1.07, -0.97),
         # saddle 2: .594 x 3.51, the cheapest creatures of power 2
         ("Gloryheath Lynx", fm.CREATURES_TAPPED, -2.19, -1.98),
+        # the draw gives up a creature that saddled it (CR 702.171c): .52 x about 2.1
+        ("The Gitrog, Ravenous Ride", fm.CREATURES_TAPPED, -1.1, -0.99),
+        # "if this creature isn't saddled": .82 attacks, .61 of them saddled, x 4.3, the
+        # cheapest creatures of power 3
+        ("Caustic Bronco", fm.CREATURES_TAPPED, -2.24, -2.02),
         # "tap two untapped creatures": Raff and one other, .565 cards drawn x 2.15
         ("Raff, Weatherlight Stalwart", fm.CREATURES_TAPPED, -1.28, -1.15),
         # enlist (CR 702.154a): one that did not attack, its block: half of it
@@ -111,10 +121,13 @@ def test_a_price_nobody_charged_is_charged(name, part, low, high):
     assert got[part].status == fm.QUICK
 
 
-def test_nobody_pays_more_points_than_the_line_brings():
+@pytest.mark.parametrize("name", ["Giant Beaver", "Stubborn Burrowfiend"])
+def test_nobody_pays_more_points_than_the_line_brings(name):
     """Saddle 3 would cost Giant Beaver 2.1 points for a counter worth .56: it is
-    saddled only where it pays, so never at more than the counter brings."""
-    read = vr.card_readout(card("Giant Beaver"), LIMITED)
+    saddled only where it pays, so never at more than the counter brings. Nor does
+    anybody tap creatures for the two cards Stubborn Burrowfiend mills beside its
+    growth."""
+    read = vr.card_readout(card(name), LIMITED)
     points = {(o.family, f.part): f for o in read.families for f in o.figures}
     paid = points[fm.PRICES, fm.CREATURES_TAPPED]
     assert paid.value == pytest.approx(-points["boosts", "yours"].value)
@@ -132,6 +145,10 @@ def test_nobody_pays_more_points_than_the_line_brings():
         ("Scene of the Crime", asked.OPEN),
         # teamwork (CR 702.194a): which creatures would have fought is not read
         ("Murdock's Crusade", asked.FOR_A_CAST),
+        # saddled, the flashback it grants costs {0}: no number reads that flashback
+        ("Archmage's Newt", asked.OPEN),
+        # a creature for each spell cast from the graveyard
+        ("Maestros Ascendancy", asked.A_CAST_ALLOWED),
     ],
 )
 def test_a_price_without_a_figure_says_why(name, word):

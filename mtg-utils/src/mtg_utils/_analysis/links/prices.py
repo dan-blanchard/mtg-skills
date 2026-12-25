@@ -87,6 +87,14 @@ _GIVEN = {
     "plain_creature": "a creature of yours given up",
     "return": "a permanent of yours returned to its owner's hand",
 }
+#: The leaves a cast from another zone asks beside its mana, by what they take.
+_ASKED = {
+    "Discard": "discard",
+    "PayLife": "life",
+    "Sacrifice": "named_sacrifice",
+}
+#: Any other price of such a cast (cards exiled, counters taken off).
+ELSE = "other"
 #: The words of a figure, and of a price that has none.
 CREW = "creatures of yours tapped before combat, as a crew is (high: one may stay home)"
 BLOCK = "a creature that did not attack, tapped: its block of that round"
@@ -103,8 +111,10 @@ IN_PLACE = (
     "a permanent given in place of its mana, handed out apart with the mana it saves"
 )
 IDLE_PAYS = "a land, an artifact or an idle permanent pays: no price"
+A_CAST_ALLOWED = "open: asked of each cast it allows, and nobody counts those here"
 
 _SADDLE, _SADDLED, _ENLISTED = "Saddle", "IsSaddled", "Enlisted"
+_BECOMES_SADDLED, _SADDLER = "BecomesSaddled", "SaddledSource"
 _UPKEEP_LEAF, _TAP_LEAF, _COUNTER_LEAF = "PerCounter", "TapCreatures", "RemoveCounter"
 _PLUS_ONE, _EXILED = "P1P1", "Exile"
 #: The events of your own attack, after the attackers are chosen (CR 508.1).
@@ -198,7 +208,8 @@ def _bought(card: dict, asked: pa.Asked, board: Board) -> tuple[Turns, bool]:
     if not buys.what or not total or buys.uses == 0:
         return (), False
     uses = total if buys.uses is None else buys.uses * buys.chance
-    points = set(buys.what) <= {"boosts"}
+    # cards milled are no gain a price is paid for (``paid.of_a_life``)
+    points = set(buys.what) <= {"boosts", "mill"}
     return tuple((turn, n * uses / total) for turn, n in own), points
 
 
@@ -301,13 +312,25 @@ def _charged(
     )
 
 
+def _asks_saddled(unit: AbilityUnit) -> float:
+    """The share of a line's uses that ask its Mount saddled (CR 702.171b): all of them
+    where its trigger waits for it, or takes a creature that saddled it (CR 702.171c);
+    the counted share of a Mount's attacks where its words alone tell the two apart
+    ("if this creature is saddled"); 0 for any other line."""
+    waits = _SADDLED in filter_predicates(getattr(unit.node, "valid_card", None))
+    named = {tag_of(node) for node in unit.iter_typed()}
+    if waits or _mode(unit) == _BECOMES_SADDLED or _SADDLER in named:
+        return 1.0
+    return float(having.turn_counts()["saddled"]) if _SADDLED in named else 0.0
+
+
 def _keyword_taps(card: dict, tree: ConceptTree, board: Board) -> list[Price]:
     """A Mount's saddle, on the counted share of its attacks made saddled, and enlist,
     on the attacks that find another creature."""
     out: list[Price] = []
     needed = dict(tree.card_keyword_amounts).get(_SADDLE)
     for index, unit in enumerate(tree.units):
-        saddled = _SADDLED in filter_predicates(getattr(unit.node, "valid_card", None))
+        saddled = _asks_saddled(unit)
         enlists = _mode(unit) == _ENLISTED
         if not (saddled and needed) and not enlists:
             continue
@@ -320,6 +343,7 @@ def _keyword_taps(card: dict, tree: ConceptTree, board: Board) -> list[Price]:
             out.append(replace(got, word=_why_not(card, asked, board)))
             continue
         if saddled and needed:
+            used = tuple((t, n * saddled) for t, n in used)
             paid = sum(n * bp.crew_rent("yours", int(needed), t) for t, n in used)
             got = replace(got, word=CREW)
         else:
@@ -451,6 +475,25 @@ def _price_of(
     return None
 
 
+def _of_casts_allowed(tree: ConceptTree) -> list[Price]:
+    """What a permission to cast cards from another zone asks for each of them ("by
+    sacrificing a creature in addition to paying its other costs"): no line counts those
+    casts by what they cost. The card's own return is charged where it is counted
+    (``enters.EnterLink``: a card, life, a permanent)."""
+    out: list[Price] = []
+    for index, unit in enumerate(tree.units):
+        permission = getattr(getattr(unit.node, "mode", None), "inner", None)
+        extra = getattr(permission, "extra_cost", None)
+        own = tag_of(getattr(unit.node, "affected", None)) == "SelfRef"
+        for leaf in iter_cost_leaves(getattr(extra, "cost", None)):
+            tag = tag_of(leaf) or ""
+            what = _ASKED.get(tag, ELSE)
+            if not (own and tag in _ASKED):
+                name = f"{tree.name}|{index}"
+                out.append(Price(name, what, tag, None, word=A_CAST_ALLOWED))
+    return out
+
+
 def prices(card: dict, board: Board) -> tuple[Price, ...]:
     """Every price of ``card`` no effect's number holds, one a line and kind."""
     out: list[Price | None] = []
@@ -460,7 +503,7 @@ def prices(card: dict, board: Board) -> tuple[Price, ...]:
             for key, one in terms(tree).payments.items()
             if (at := _place(tree, key)) is not None
         ]
-        out += _keyword_taps(card, tree, board)
+        out += [*_keyword_taps(card, tree, board), *_of_casts_allowed(tree)]
     return tuple(one for one in out if one is not None)
 
 
@@ -470,6 +513,7 @@ _TAKES = {
     TAPPED: "other permanents of yours tapped",
     OWN_COUNTERS: "of its own counters removed",
     OTHER_COUNTERS: "counters removed from permanents of yours",
+    ELSE: "cards or counters of yours",
 }
 
 
@@ -485,6 +529,8 @@ def no_figure_says(card: dict, board: Board) -> tuple[str, ...]:
             count = "" if one.count is None else f"{one.count} "
             face, _bar, unit = one.unit.rpartition("|")
             takes = _GIVEN.get(one.what) or f"{count}{_TAKES[one.what]}"
+            if one.leaf == _SADDLE:  # its number is their power (CR 702.171a)
+                takes = f"creatures of yours with power {count}tapped"
             out.append(f"{NO_FIGURE}, {face} unit {unit}: {takes} ({one.word})")
     return tuple(dict.fromkeys(out))
 
