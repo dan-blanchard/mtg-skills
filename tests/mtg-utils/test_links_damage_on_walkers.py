@@ -258,6 +258,14 @@ def test_an_x_paid_in_cards_keeps_its_word():
     assert nc.LOYALTY in {word for word, _verb in got.left}
 
 
+# invariant: neither mana nor loyalty pays it, so no turn says how much it is
+def test_an_x_paid_in_counters_keeps_its_word():
+    # "Remove X +1/+1 counters from Auntie Blyte: It deals X damage to any target"
+    got = nc.permanents_removed(test_card("Auntie Blyte, Bad Influence"), LIMITED)
+    assert nc.LOYALTY in {word for word, _verb in got.left}
+    assert got.theirs.alternative.planeswalker == 0
+
+
 def test_two_equal_damages_aimed_apart_are_two():
     """2 to a player or a planeswalker and 2 to a creature: both happen."""
     name = "Huntmaster of the Fells // Ravager of the Fells"

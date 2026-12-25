@@ -121,7 +121,8 @@ def test_the_creature_card_just_killed_comes_back_for_no_attack():
 
 @pytest.mark.parametrize("name", ["Emperor of Bones", "Come Back Wrong"])
 def test_nothing_of_a_one_turn_return_stays_open(name):
-    assert not _silent(test_card(name))
+    lines = _lines(test_card(name))
+    assert not [line for line in lines if line.silent or line.owed]
 
 
 # invariant: the two rows read their own shapes; a put a view holds keeps its round
