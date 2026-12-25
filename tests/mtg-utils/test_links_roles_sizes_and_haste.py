@@ -95,20 +95,24 @@ def test_the_other_roles_stay():
 BODIES = "creature tokens' bodies"
 
 
+# each by hand from the file's curve: the sum over the own turns it is made on (its
+# casts there, .95 a spell resolves) of the sizes counted there, each at its share, of a
+# token's rents over the turns it stays (``curve``: ``token rent``, the token's own step,
+# power less toughness where they differ)
 @pytest.mark.parametrize(
     ("name", "hand", "by"),
     [
-        ("Zimone, All-Questioning", 9.62, 0.03),  # as many as your lands
+        ("Zimone, All-Questioning", 8.87, 0.03),  # as many as your lands
         # as many as your differently named lands; the uses' turns are the code's own
-        ("Emil, Vastlands Roamer", 1.47, 0.12),
-        ("Wild Hypothesis", 10.90, 0.03),  # X: every land but one
-        ("Fractal Anomaly", 6.10, 0.03),  # the cards drawn this turn: below the 6.279
+        ("Emil, Vastlands Roamer", 1.13, 0.03),
+        ("Wild Hypothesis", 9.60, 0.03),  # X: every land but one
+        ("Fractal Anomaly", 4.81, 0.03),  # the cards drawn this turn
         # a 1/1 and one more counter at each use: the uses before it, and this one too
-        ("Alien Invasion", 19.58, 0.03),
-        ("Iroh, Tea Master", 18.65, 0.03),
-        ("Intrude on the Mind", 9.17, 0.03),  # three of five to the graveyard: a 3/3
+        ("Alien Invasion", 16.75, 0.03),
+        ("Iroh, Tea Master", 17.44, 0.03),
+        ("Intrude on the Mind", 8.59, 0.03),  # a 3/3 flier
         # the back of a land: a 1/1 and a counter for each land
-        ("Zanarkand, Ancient Metropolis // Lasting Fayth", 5.01, 0.03),
+        ("Zanarkand, Ancient Metropolis // Lasting Fayth", 5.19, 0.03),
     ],
 )
 def test_counted_counters_are_the_size_of_the_token(name, hand, by):
@@ -143,11 +147,13 @@ def test_the_same_counters_are_no_boost_beside_the_size(name):
 )
 def test_no_token_is_worth_more_than_a_creature_card_of_its_size(name):
     """The card's figure against plain creature bodies of the sizes counted on each turn
-    it can be made, over the same turns: the counters are in the size alone."""
+    it can be made, over the same turns: the counters are in the size alone, so never
+    more than the card's body, and within five parts in a hundred of the same sum over a
+    token's own rents."""
     (link,) = [one for one in card_token_body_links(card(name)) if one.laid]
     seen = set()
 
-    def plain(turn: int) -> float:
+    def plain(turn: int, *, token: bool) -> float:
         total = 0.0
         for body, share in token_counts.bodies_on(card(name), link, LIMITED, turn):
             seen.add(body.power)
@@ -161,12 +167,20 @@ def test_no_token_is_worth_more_than_a_creature_card_of_its_size(name):
             total += share * sum(
                 there * points
                 for at, there in tbi.token_stay(turn, LIMITED, one_turn=False)
-                for _source, _part, points in bp.rents_on(alone, LIMITED, at)
+                for _source, _part, points in bp.rents_on(
+                    alone, LIMITED, at, token=token
+                )
             )
         return total
 
-    most = im.body_worth(card(name), link, LIMITED, plain)
-    assert most * 0.95 < _figure(name, BODIES, "yours") <= most + 1e-9
+    def worth(*, token: bool) -> float:
+        return im.body_worth(
+            card(name), link, LIMITED, lambda turn: plain(turn, token=token)
+        )
+
+    most, own = worth(token=False), worth(token=True)
+    figure = _figure(name, BODIES, "yours")
+    assert own * 0.95 < figure <= most + 1e-9
     assert len(seen) > 1
     assert min(seen) > 0
 
@@ -175,7 +189,9 @@ def test_no_token_is_worth_more_than_a_creature_card_of_its_size(name):
 def test_the_counters_that_are_not_a_counted_size():
     assert _near(_figure("Additive Evolution", BODIES, "yours"), 4.391)
     assert _near(_figure("Additive Evolution", "boosts", "yours"), 7.012)
-    assert _near(_figure("Snarl Song", BODIES, "yours"), 7.99)  # a 2/2 before and now
+    assert _near(
+        _figure("Snarl Song", BODIES, "yours"), 8.67
+    )  # two 2/2 tokens, at a token's rents
     assert _near(_figure("Slime Against Humanity", BODIES, "yours"), 6.511)
     assert _not_read("Slime Against Humanity")
 
@@ -242,9 +258,11 @@ def test_the_haste_read_before_stays(name, part, before):
 @pytest.mark.parametrize(
     ("name", "body"),
     [
-        ("Salt Road Skirmish", 2.087),  # two Warriors of that turn alone
-        ("Harried Dronesmith", 3.31),
-        ("Old Hob, Alleycat Blues", 2.29),
+        # by hand: the token's rent on the turn it is made, at the file's size and
+        # step, for your own half of that round
+        ("Salt Road Skirmish", 1.504),  # two 1/1 Warriors of that turn alone
+        ("Harried Dronesmith", 2.524),  # a 1/1 Thopter that flies, each turn
+        ("Old Hob, Alleycat Blues", 2.547),  # a 2/2, each turn
         ("Molten Duplication", 1.53),  # a copy, TK.2
         ("Devastating Onslaught", 3.44),
     ],

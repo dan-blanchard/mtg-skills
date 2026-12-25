@@ -30,7 +30,9 @@ from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.lock_impact import creatures_locked
 from mtg_utils._analysis.links.made_body_impact import made_bodies
 from mtg_utils._analysis.links.takes_impact import creatures_taken
+from mtg_utils._analysis.links.token_bodies import card_token_body_links
 from mtg_utils._analysis.links.token_body_impact import token_bodies
+from mtg_utils._analysis.links.token_counts import lives_by_more
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
@@ -321,11 +323,31 @@ def test_a_token_is_a_tokens_body_at_its_size(name, worth):
 
 
 def test_a_token_that_lives_by_its_counters_stays_beside_them_by_kind():
-    """A 0/0 that +1/+1 counters keep alive: the counters are the boost number's, by a
-    band's step, so the body under them is read by its band as before the curve, never
-    as a 0/1's (whose turns are worth less than half)."""
-    for name, worth in (("Manifestation Sage", 5.775), ("Serpentine Curve", 4.955)):
-        got = token_bodies(test_card(name), LIMITED).body
+    """A 0/0 kept alive by a printed number of +1/+1 counters (Additive Evolution's
+    three) or by its maker's own raise (Master of Waves' +1/+1 on Elementals): what
+    keeps it alive is the boost number's, so the body under it is read by its kind, as
+    a 1/1 of the small band, never as a 0/1 on the curve."""
+    for name, worth in (("Additive Evolution", 4.391), ("Master of Waves", 14.303)):
+        card = test_card(name)
+        (link,) = card_token_body_links(card)
+        assert lives_by_more(link)
+        assert not link.sized_by
+        got = token_bodies(card, LIMITED).body
+        assert got == pytest.approx(worth, abs=5e-3)
+
+
+def test_counters_that_are_a_counted_size_are_read_on_the_curve():
+    """Manifestation Sage's Fractal has as many counters as your hand holds: a counted
+    size, read on the curve. Serpentine Curve's X nobody counts as a size: by kind."""
+    for name, worth, sized in (
+        ("Manifestation Sage", 8.871, True),
+        # invariant: the Curve's figure is the base's
+        ("Serpentine Curve", 4.955, False),
+    ):
+        card = test_card(name)
+        (link,) = card_token_body_links(card)
+        assert bool(link.sized_by) is sized
+        got = token_bodies(card, LIMITED).body
         assert got == pytest.approx(worth, abs=5e-3)
 
 

@@ -459,8 +459,9 @@ def test_a_line_that_scries_feeds_whenever_you_scry_or_surveil():
 
 def test_a_body_made_at_a_hit_reads_the_same_hits() -> None:
     """Etrata, Deadly Fugitive cloaks at her kind's hits, by the same two parts as any
-    other line: .48 cloaks a copy seen, never her own beside seven tenths of every hit
-    (1.16)."""
+    other line: .46 cloaks a copy seen, never her own beside seven tenths of every hit
+    (1.16). By hand: each cloak a card's 2/2 on the curve's stock of the turn it is
+    made, .95 a spell resolves: 5.15 (her ward {2} is read by nothing)."""
     etrata = testkit.test_card("Etrata, Deadly Fugitive")
     (points,) = (
         figure.value
@@ -468,4 +469,4 @@ def test_a_body_made_at_a_hit_reads_the_same_hits() -> None:
         for figure in family.figures
         if family.family == "bodies made (no token)"
     )
-    assert 3.4 < points < 3.95
+    assert 4.9 < points < 5.4
