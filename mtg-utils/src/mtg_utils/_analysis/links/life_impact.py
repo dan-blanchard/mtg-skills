@@ -899,7 +899,9 @@ def _used_on(
     """:func:`uses` of one reading of ``card``'s: life paid for mana as often as the
     mana number makes it (one activation, one rate), as a pain land's damage is read."""
     made = mana_it_buys(link, card)
-    if made is not None:
+    # a token whose making also asks a creature is paid for when it is made, at the
+    # activation's own uses (CR 602.2b: one use, one rate), not when it is spent
+    if made is not None and not (made.kind == "token" and made.sacrifices):
         from mtg_utils._analysis.links.paid import spent_share
 
         turns = mana_use_turns(made, card, board)

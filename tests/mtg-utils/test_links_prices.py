@@ -66,6 +66,7 @@ CARDS = {
         test_card("Koh, the Face Stealer"),
         test_card("Studious First-Year"),
         test_card("Life Matrix"),
+        test_card("Warren Soultrader"),
         test_card("Warden of the Inner Sky"),
         test_card("Sunshot Militia"),
         test_card("Adaptive Gemguard"),
@@ -420,3 +421,12 @@ def test_a_price_stands_under_the_option_that_asks_it():
 def test_the_option_that_gives_a_creature_reads_it():
     # Dusk Mangler's first way to pay: a creature of yours, .62 of one
     assert 0.55 < _by_option("Dusk Mangler", "removal")[1] < 0.69
+
+
+def test_one_use_has_one_rate():
+    # "Pay 1 life, Sacrifice another creature": the life and the creature, .78 each
+    life = _figure("Warren Soultrader", "life", "yours")
+    creature = _figure("Warren Soultrader", "removal", "yours: paid")
+    assert life is not None and creature is not None
+    assert -0.9 < life.value < -0.68
+    assert abs(life.value + creature.value) < 0.02
