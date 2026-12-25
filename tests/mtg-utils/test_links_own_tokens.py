@@ -385,3 +385,10 @@ def test_each_opponents_discard_is_a_players_discard():
     # Tinybones, Pocket Nuisance: .8 of a discard as it comes, .2 of others' a game
     lost = life_moved(test_card("Tinybones, Pocket Nuisance"), LIMITED).theirs
     assert 0.8 < lost < 1.2
+
+
+def test_a_line_that_comes_with_the_card_finds_no_later_token():
+    # the counters come as it enters, the Spirits when a creature dies later: the copy
+    # that comes then finds the average deck's creatures alone, 1.86 counters
+    placed = boost_impact.boosted(test_card("Abzan Ascendancy"), LIMITED).events
+    assert 1.75 < placed < 1.95

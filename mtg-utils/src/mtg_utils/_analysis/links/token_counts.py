@@ -1096,14 +1096,44 @@ class _Copies(NamedTuple):
         return still / then / out if then and out else 0.0
 
 
+#: What comes as the card itself does: the spell, and its entering.
+_WITH_THE_CARD = frozenset({"spell", "triggered:enters"})
+
+
+def _once_as_it_comes(link: object) -> bool:
+    """Whether a line comes once, as the card itself does."""
+    return getattr(link, "delivery", "") in _WITH_THE_CARD and not getattr(
+        link, "repeatable", False
+    )
+
+
+def _made_with_the_card(made: TokenBodyLink) -> bool:
+    """Whether a token is made as the card comes or by a chapter of it: a line that
+    enters and attacks makes its first ones so."""
+    return bool(
+        made.chapter
+        or _once_as_it_comes(made)
+        or made.delivery == "triggered:enters or attacks"
+    )
+
+
 def came_on(asker: object, turn: int) -> int | None:
     """The turn the copies came whose line ``asker`` comes on own turn ``turn``: a
-    chapter is asked of those that came so many turns before (CR 715.2b); ``None``: of
-    every copy out."""
+    chapter is asked of those that came so many turns before (CR 715.3c), a line that
+    comes once as the card does of those of that very turn; ``None``: of every copy
+    out."""
     chapter = getattr(asker, "chapter", 0)
-    return (
-        turn - chapter + 1 if chapter and not getattr(asker, "read_ahead", 0) else None
-    )
+    if chapter:
+        return None if getattr(asker, "read_ahead", 0) else turn - chapter + 1
+    return turn if _once_as_it_comes(asker) else None
+
+
+def comes_alone(card: dict, asker: object) -> bool:
+    """Whether a permanent's line ``asker`` comes as the card does, beside nothing the
+    card makes later (:func:`own_tokens`, ``with_the_card``)."""
+    from mtg_utils._analysis.links.impact import stays_as
+
+    return stays_as(card) != "spell" and _once_as_it_comes(asker)
 
 
 def waits(asker: object, board: Board) -> bool:
@@ -1153,6 +1183,7 @@ def own_number(
         followed=bool(getattr(link, "followed", False)),
         came=came,
         waits=later,
+        with_the_card=comes_alone(card, link),
     )
     at = moment(link)
     things = _things_alive(
@@ -1221,6 +1252,7 @@ def own_tokens(
     came: int | None = None,
     waits: bool = False,
     but: str = "",
+    with_the_card: bool = False,
 ) -> tuple[OwnToken, ...]:
     """The creature tokens of the kind ``narrowed`` names that the card's own lines have
     made and that stand beside it on own turn ``turn``, FOR EACH COPY OUT THEN (a spell:
@@ -1231,6 +1263,8 @@ def own_tokens(
     came that turn, for one that repeats, all that were out. One made on ``turn``
     itself is there where its line comes no later in the turn than ``at``
     (:func:`moment`); a line of the unit ``unit`` makes one use's before it asks.
+    ``with_the_card``: the line asking comes as the card does, so only what comes with
+    the card is there (not asked of a spell, whose tokens are of that cast);
     ``face``: the face that asks; ``ability``: the ability that counts them, whose own
     of that very turn come after its count; ``came``: the arrival turn of the copies
     asked of, where the asker says it; ``waits``: of those that came on an earlier turn
@@ -1252,6 +1286,7 @@ def own_tokens(
             or (face and made.card != face)
             or (followed and made.counts)
             or (but and made.ability == but)
+            or (with_the_card and not _made_with_the_card(made))
             or not _whatever_chosen(made)
             or not is_named(card, made, narrowed)
         ):

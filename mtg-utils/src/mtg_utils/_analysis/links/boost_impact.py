@@ -2362,6 +2362,7 @@ def _with_its_own(
         face=link.card,
         came=token_counts.came_on(link, turn),
         waits=token_counts.waits(link, board),
+        with_the_card=token_counts.comes_alone(card, link),
     )
     held: list[tuple[CreatureBody, float]] = []
     for made, count in own:
