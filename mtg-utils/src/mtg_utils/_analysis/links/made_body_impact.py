@@ -293,7 +293,15 @@ def levels(
         kind = link.counts.removeprefix(having.OTHERS if others else having.YOURS)
         tokens = tuple(t for t in kind.split(" & ") if t != having.CREATURE)
         itself = is_named(tokens, cast("BoostLink", used), card)
-    found = how_many.levels_of(link.counts, card, board, turn, out=out, itself=itself)
+    found = how_many.levels_of(
+        link.counts,
+        card,
+        board,
+        turn,
+        out=out,
+        itself=itself,
+        asker=used if stands else None,
+    )
     return tuple((n * link.count_times, share) for n, share in found)
 
 

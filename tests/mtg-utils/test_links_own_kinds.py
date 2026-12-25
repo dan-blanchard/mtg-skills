@@ -138,7 +138,7 @@ def test_a_line_of_several_kinds_is_one_kind():
     shares = having.kinds_beside()["share"]
     assert all(0 <= v <= 1 for row in shares.values() for v in row.values())
     lines = [
-        k for k in shares if k.startswith("Either:Subtype:") and having._names_a_type(k)
+        k for k in shares if k.startswith("Either:Subtype:") and having.names_a_type(k)
     ]
     ham = next(k for k in lines if "Boar" in k)
     for line in lines:

@@ -61,8 +61,8 @@ from mtg_utils._analysis.links import fed, gates, having, land_uses
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.deaths import EXERTED, ability_key
 from mtg_utils._analysis.links.how_many import BASIC_TYPES, levels_of
-from mtg_utils._analysis.links.impact import WEIGHED as REMOVAL_WEIGHED
 from mtg_utils._analysis.links.impact import (
+    LIMITED,
     Arrival,
     Board,
     Stays,
@@ -93,6 +93,7 @@ from mtg_utils._analysis.links.impact import (
     use_turns,
     wait_routes,
 )
+from mtg_utils._analysis.links.impact import WEIGHED as REMOVAL_WEIGHED
 from mtg_utils._analysis.links.labels import makes_mana
 from mtg_utils._analysis.links.mana import (
     COLOURS_OUT,
@@ -107,6 +108,14 @@ from mtg_utils._analysis.links.mana import (
     card_mana_links,
     counts_as_yours,
     mana_arms_read,
+)
+from mtg_utils._card_ir.crosswalk import tag_of
+from mtg_utils._card_ir.crosswalk.core import _iter_typed_nodes
+from mtg_utils._card_ir.crosswalk.reads import (
+    filter_controller,
+    filter_core_types,
+    filter_subtypes,
+    list_field,
 )
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import (
@@ -161,7 +170,8 @@ SACRIFICE_SHARE = 0.5
 #: Stated (Dan's decision, 2026-11-30: "half your creatures for a tribe"): a
 #: count of the creatures of one creature type you control (or on the
 #: battlefield) is this share of your creatures, since a deck that runs the
-#: card is built on the type.
+#: card is built on the type. Where a file counts the type (limited) the count
+#: stands instead (:func:`_of_a_type`).
 TRIBE_SHARE = 0.5
 
 
@@ -248,6 +258,21 @@ def activation_mana(link: ManaLink) -> float:
     if link.delivery not in ("activated", "loyalty"):
         return 0.0
     return float(link.mana_in or 0) + link.x * (X_COST_VALUE - 1)
+
+
+def _asked(link: ManaLink, card: dict, board: Board) -> float:
+    """The mana a use of ``link`` asks past the card's own cost: an activation's, or
+    what the copy of a prepared spell is cast for (``faces.copy_mana``)."""
+    from mtg_utils._analysis.links import faces
+
+    copy = faces.copy_mana(card, link.card, board) if link.delivery == "spell" else 0.0
+    return activation_mana(link) + copy
+
+
+def _may_decline(link: ManaLink, card: dict, board: Board) -> bool:
+    """:func:`chooses`, or the copy of a prepared spell ("you may cast a copy"), but
+    a ritual's, whose net holds its own cost."""
+    return chooses(link) or (link.kind != "mana" and _asked(link, card, board) > 0)
 
 
 def _wait(link: ManaLink, board: Board) -> tuple[int, float | None]:
@@ -545,7 +570,159 @@ def _amount(
     deck's colours, else the card's); any other count :data:`UNCOUNTED`."""
     if link.amount is not None:
         return float(link.amount)
+    if link.counts.startswith(_HANDED):
+        return sum(n * p for n, p in _handed_to(link, card or {}, board, turn))
+    if link.counts == "tribe" and card and turn:
+        counted = _of_a_type(link, card, board, turn)
+        if counted is not None:
+            return counted
     return count_on(link.counts, board, turn, card, deck)
+
+
+#: A count of the permanents a static hands its mana ability to (a key of ``how_many``
+#: after it).
+_HANDED = "handed:"
+
+
+def _handed_to(
+    link: ManaLink, card: dict, board: Board, turn: int
+) -> tuple[tuple[int, float], ...]:
+    """How many permanents a static hands ``link``'s mana ability to are there on own
+    turn ``turn``, each number with its chance."""
+    key = link.counts.removeprefix(_HANDED)
+    return levels_of(key, card, board, turn, out=False, itself=False, asker=link)
+
+
+def _tapped_by_its_own(link: ManaLink, card: dict) -> ManaLink:
+    """``link``, or where it is a "{T}: Add ..." a static hands to a kind of permanent
+    of yours the card's own lines make ("Eldrazi you control have ..." beside two
+    Eldrazi Spawn), the ability of each of them there: used on every own turn, by as
+    many as are out, a creature from the turn after (CR 302.6). Handed to what the card
+    does not make, or by one of its options alone, it stays one tap a game. "Whenever
+    you tap a creature for mana" on a card that makes a land of yours a creature goes
+    off as that land is tapped, once on every own turn (Badgermole Cub)."""
+    from mtg_utils._analysis.links import token_counts
+    from mtg_utils._analysis.links.deaths import _narrowing
+
+    if taps_a_made_land(link, card):
+        return replace(link, unpriced=(), delivery="activated", taps_made_land=True)
+    handed = (link.delivery, link.kind) == ("granted:activated", "mana")
+    if not handed or not link.tap or link.amount != 1 or link.back_face:
+        return link
+    for tree in trees_for(dict(card)):
+        for unit in tree.units if tree.name == link.card else ():
+            mods = list_field(unit.node, "modifications")
+            to = getattr(unit.node, "affected", None)
+            if filter_controller(to) != "You" or not any(
+                tag_of(mod) == "GrantAbility" for mod in mods
+            ):
+                continue
+            kind = tuple(t for t in _narrowing(to) if t != having.CREATURE)
+            if kind and token_counts.makes_of(card, kind, chosen=False):
+                # "creature tokens" keeps its creature, which the average deck's
+                # count of tokens asks (``how_many._tokens_of_yours``)
+                creatures = having.CREATURE in filter_core_types(to)
+                asked = (
+                    (having.CREATURE, *kind)
+                    if creatures and kind == ("Token",)
+                    else kind
+                )
+                key = _HANDED + having.YOURS + having.AND.join(asked)
+                sick = not token_counts.makes_things(card, kind)
+                return replace(link, unpriced=(), amount=None, counts=key, sick=sick)
+    return link
+
+
+def taps_a_made_land(link: ManaLink, card: dict) -> bool:
+    """Whether ``link`` goes off on a tap of the land its card made a creature."""
+    return link.delivery == "triggered:tapsformana" and _taps_its_own_land(link, card)
+
+
+def standing_land(board: Board, when: float, stays: Stays) -> Callable[[int], float]:
+    """On own turn ``turn``, the share of the copies out then whose land made a creature
+    as they came is still there: a made creature's own stay from their arrival (it has
+    haste, so its arrival turn is one; a land returned as it dies is no creature, CR
+    701.66a)."""
+    out: dict[int, tuple[float, float]] = {}
+    for arrived, weights in arrival_profiles(when, board, stays):
+        there = {
+            turn: still / board.reaches[turn]
+            for turn, still in from_turn(arrived, board, "creature")
+            if board.reaches[turn]
+        }
+        for turn, weight in weights:
+            held, total = out.get(turn, (0.0, 0.0))
+            out[turn] = held + weight * there.get(turn, 0.0), total + weight
+    return lambda turn: (
+        out[turn][0] / out[turn][1] if turn in out and out[turn][1] else 0.0
+    )
+
+
+def _taps_its_own_land(link: ManaLink, card: dict) -> bool:
+    """Whether a trigger on a creature tapped for mana is on a card that turns a land of
+    yours it targets into one, with haste (earthbend, CR 701.66a)."""
+    for tree in trees_for(dict(card)):
+        if tree.name != link.card:
+            continue
+        watches = any(
+            ability_key(tree, index, unit) == link.ability
+            and "Creature" in filter_core_types(getattr(unit.node, "valid_card", None))
+            for index, unit in enumerate(tree.units)
+        )
+        makes = any(
+            tag_of(effect.node) == "Animate"
+            and "Land" in filter_core_types(getattr(effect.node, "target", None))
+            and "Haste" in list_field(effect.node, "keywords")
+            for unit in tree.units
+            for effect in unit.effects
+        )
+        return watches and makes
+    return False
+
+
+def _of_a_type(link: ManaLink, card: dict, board: Board, turn: int) -> float | None:
+    """How many creatures of the type a mana ability names ("for each Elf you control")
+    there are on own turn ``turn`` (the coordinator's G786): the card itself where it is
+    one, the type's counted share of the others in the sets that ask for it, the tokens
+    of the type its own lines have made, and on "the battlefield" the opponent's
+    creatures at the share too. On a board that counts no type Dan's half of your
+    creatures, or the card and its own tokens where they are more. ``None``: no type."""
+    from mtg_utils._analysis.links.token_counts import own_number
+
+    kind, anyones = _type_named(link, card)
+    tree = next((t for t in trees_for(dict(card)) if t.name == link.card), None)
+    if not kind or tree is None:
+        return None
+    if link.chapter and not (board.face and board.face.chapters):
+        # its uses stand on the turn the Saga came (:func:`uses`)
+        turn += link.chapter - 1
+    out = "Creature" in tree.card_types and not link.own_death
+    itself = out and kind in tree.card_subtypes
+    narrowed = f"Subtype:{kind}"
+    share = having.hitter_share(narrowed, turn, board)
+    if board.name != LIMITED.name or share is None:
+        own = own_number(card, (narrowed,), link, board, turn)
+        return max(count_on(link.counts, board, turn, card), itself + own)
+    key = having.YOURS + narrowed
+    spread = levels_of(key, card, board, turn, out=out, itself=itself, asker=link)
+    theirs = board.opponents * board.mean_on("theirs", turn) * share if anyones else 0
+    return sum(n * p for n, p in spread) + theirs
+
+
+def _type_named(link: ManaLink, card: dict) -> tuple[str, bool]:
+    """The creature type a ``tribe`` count names, and whether it counts every player's
+    ("on the battlefield")."""
+    for tree in trees_for(dict(card)):
+        for index, unit in enumerate(tree.units):
+            if ability_key(tree, index, unit) != link.ability:
+                continue
+            for node in _iter_typed_nodes(unit.node):
+                if tag_of(node) != "ObjectCount":
+                    continue
+                filt = getattr(node, "filter", None)
+                for kind in filter_subtypes(filt):
+                    return kind, not filter_controller(filt)
+    return "", False
 
 
 #: The quick pass's row that states the two colours a deck plays (a body's own count's).
@@ -695,7 +872,7 @@ def _each_use(
     mana, a token's own activation) is not taken off: the footing of a
     measure that counts every mana spent. With ``share``, in mana that had a
     use (:func:`_had_a_use`)."""
-    asked = 0.0 if gross else activation_mana(link)
+    asked = 0.0 if gross else _asked(link, card, board)
     # the lands the same use takes: gone from the next turn where each can be
     # tapped for mana before it is paid (CR 601.2g: mana abilities are
     # activated before costs are paid), from the turn of use where it gives
@@ -726,6 +903,14 @@ def _each_use(
         def net(turn: int) -> float:
             return _amount(link, board, turn, card, deck) - cost - drop - taken(turn)
 
+        if share is not None and link.counts.startswith(_HANDED):
+            # one mana of each permanent there: the share of each number of them, never
+            # of their mean, which is none where a turn has less than half of one
+            used: UseShare = share
+            return lambda turn: sum(
+                p * used(turn, n - cost - drop - taken(turn))
+                for n, p in _handed_to(link, card, board, turn)
+            )
         if share is not None:
             # its net on the turn of use, at that turn's share (:func:`_had_a_use`)
             return lambda turn: share(turn, net(turn))
@@ -1188,7 +1373,7 @@ def _held_tokens(
     tokens are worth less than what it asks is declined: nothing, as
     :func:`_declined` reads a use in mana that had a use."""
     own_in = _own_mana_in(link, card)
-    asked = activation_mana(link) + _land_drop(link, card)
+    asked = _asked(link, card, board) + _land_drop(link, card)
     later = _opponents_turns(link, board)
     made: list[tuple[int, float]] = []
     paid = 0.0
@@ -1204,7 +1389,7 @@ def _held_tokens(
             (turn + 1, chance * mana * later * (nxt / reach if reach > 0 else 0.0)),
         ]
         batch = [(at, got) for at, got in batch if got]
-        if chooses(link) and (
+        if _may_decline(link, card, board) and (
             reach <= 0
             # the use's own tokens alone, in the games that reach its turn
             or held([(at, got * reach) for at, got in batch]) < cost * reach
@@ -1388,6 +1573,7 @@ def link_mana(
     what is known of the deck the card is in (:class:`ManaDeck`); ``share``
     reads it in mana that had a use (:data:`UseShare`; ``mana_use``), and
     ``held`` a token that spends itself there as a stock (:data:`HeldShare`)."""
+    link = _tapped_by_its_own(link, card)
     if _is_tapped_entry(link):
         return tapped_entry_price(link, card, board)
     return (
@@ -1470,7 +1656,7 @@ def _route_reads(
         _each_use(link, card, board, gross=gross, deck=deck, share=share),
     )
     worth: Callable[[int], float] = each_use
-    if chooses(link):
+    if _may_decline(link, card, board):
         declined = _declined(link, card, board, gross=gross, deck=deck, share=share)
 
         def floored(turn: int) -> float:
@@ -1510,6 +1696,9 @@ def _route_reads(
                 read, card, board, when, stays, held, deck, chance
             )
         profile = uses(read, when, as_it_ends(card, read, board), stays)
+        if read.taps_made_land:
+            there = standing_land(board, when, stays)
+            profile = tuple((turn, count * there(turn)) for turn, count in profile)
         if share is not None:
             # in mana that had a use, a turn of no use reads nothing (and notes
             # no input of the share's)

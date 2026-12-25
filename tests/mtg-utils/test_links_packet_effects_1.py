@@ -29,14 +29,14 @@ def _figure(name: str, family: str, part: str) -> float:
 @pytest.mark.parametrize(
     ("name", "family", "part", "low", "high"),
     [
-        # trick rows: +2/+2 .352, with evasion .846, you have an Ally .69 of its casts
-        ("Yip Yip!", "boost", "damage", 0.62, 0.76),
-        # kept: .182, with evasion .231
-        ("Yip Yip!", "boost", "kept", 0.19, 0.24),
+        # trick rows: +2/+2 .352, with flying .360, you have an Ally .69 of its casts
+        ("Yip Yip!", "boost", "damage", 0.34, 0.38),
+        # kept: .214, with flying .233
+        ("Yip Yip!", "boost", "kept", 0.21, 0.24),
         # "has a counter on it": .4, one of your 2.1 creatures has one (wave1-mends)
-        ("Revelation of Power", "boost", "damage", 0.48, 0.6),
-        # +3/+2 .662, with evasion .846, a legendary creature .32
-        ("Gimli's Fury", "boost", "damage", 0.65, 0.79),
+        ("Revelation of Power", "boost", "damage", 0.34, 0.38),
+        # +3/+2 .662, with trample 1.242, a legendary creature .32
+        ("Gimli's Fury", "boost", "damage", 0.80, 0.90),
         # +2/+0 .662 where a Treasure is there, tokens in: .073 to .080 of the games on
         # turns 6 and 7, .051 to .065 on 3 to 5 (`board_counts.json`)
         ("Price of Loyalty", "boost", "damage", 0.034, 0.056),

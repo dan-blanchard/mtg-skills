@@ -74,7 +74,13 @@ from mtg_utils._analysis.links.impact import (
 from mtg_utils._analysis.links.life_impact import as_it_ends, reading, uses
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._analysis.links.outcomes import arm_chance, arm_value, taken
+from mtg_utils._analysis.links.supplies import (
+    cost_spend,
+    others_tapped,
+    tapped_beside,
+)
 from mtg_utils._analysis.links.token_counts import face_x
+from mtg_utils._card_ir.crosswalk.reads import tag_of
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -82,6 +88,7 @@ if TYPE_CHECKING:
 
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
+    from mtg_utils._card_ir.trees import ConceptTree
 
 # ── words: unsized (a link counted 0) ─────────────────────────────────────────────
 UNREAD_SIDE = "unsized: whose player the effect reaches is not read"
@@ -442,12 +449,30 @@ def unit_use_turns(
     (``effect_events.plain_use``); ``unfed``: what the card's other lines bring of its
     event left out."""
     return tuple(
-        used
+        (turn, used * _payers(tree, index, link, board, turn))
         for tree in trees_for(dict(card))
         if tree.name == face
         for link in (plain_use(tree, index, said),)
-        for used in _uses(fed.unfed(link) if unfed else link, card, board)
+        for turn, used in _uses(fed.unfed(link) if unfed else link, card, board)
     )
+
+
+def _payers(
+    tree: ConceptTree, index: int, link: EffectEventLink, board: Board, turn: int
+) -> float:
+    """The share of own turn ``turn`` the creatures a payment made as the line
+    resolves taps are there ("you may tap two untapped creatures you control"); 1
+    where the link's own spends hold them already (an activation's cost)."""
+    if any(kind == "tapped" for kind, _each in link.spends):
+        return 1.0
+    share = 1.0
+    for node in tree.units[index].iter_typed():
+        if tag_of(node) != "TapCreatures":
+            continue
+        spent = others_tapped(tree, node, cost_spend(node))
+        for _kind, each in (spent,) if spent else tapped_beside(tree, node):
+            share = min(share, board.untapped_others(each, turn))
+    return share
 
 
 def _bought(card: dict, link: EffectEventLink, board: Board) -> float | None:

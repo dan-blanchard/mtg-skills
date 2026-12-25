@@ -29,6 +29,7 @@ import functools
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
+from functools import partial
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple, Protocol
 
 from mtg_utils._analysis.card_reads import KEPT_MOST, PART, kept_on, whole
@@ -3052,16 +3053,20 @@ def with_count(card: dict, link: DeathLink, board: Board, turn: float) -> DeathL
     Swamps, half your creatures for a tribe, the stated colours for domain and
     converge; Dan's decisions of 2026-11-30). A REPEATING source's size no key of
     those says is read at what it counts that turn (``how_many.one_use``), ONE where no
-    file answers: a kill of any size is read of a kill made once (G691, G727)."""
+    file answers, and ONE at least of what the card's own lines make (one turn stands
+    for all its uses here, and less than one Treasure would read as none): a kill of any
+    size is read of a kill made once (G691, G727)."""
     if link.counts == "x-targets":
         return link
     if not link.counts:
         if not (link.counted_amount or link.any_size) or not _repeats(link, board):
             return link
-        from mtg_utils._analysis.links.how_many import one_use
+        from mtg_utils._analysis.links.how_many import makes_its_own, one_use
 
-        own_turn = max(1, round(turn))
-        size = one_use(link.amount_at or ("", 1), link, card, board, own_turn)
+        own_turn, amount = max(1, round(turn)), link.amount_at or ("", 1)
+        size = one_use(amount, link, card, board, own_turn)
+        if size is not None and makes_its_own(amount[0], card):
+            size = max(1.0, size)
         return replace(link, count_size=max(1.0 if size is None else size, 1e-9))
     from mtg_utils._analysis.links.mana_impact import count_on
 
@@ -4611,7 +4616,7 @@ def use_turns(
         )
     if delivery == "triggered:phase" or kind == "static":
         pass
-    elif delivery == "triggered:attacks":
+    elif delivery == "triggered:attacks" and not counted:
         factor *= board.attack_rate
     elif kind == "triggered" and isinstance(event, how_often.Event) and rate is None:
         # any other event, at its counted rate by own turn (or the ladder's step)
@@ -4754,7 +4759,8 @@ def paced(
 
         count *= gates.one_to_give(link, profile, board, stays)
     if not repeatable:
-        return count
+        # read as once, it still comes only on a turn whoever pays is there (G789 (3))
+        return count * _payers_there(link, board, profile)
     count *= _share(link, board, profile)
     weights = turn_weights(start, board, stays)
     profiles = arrival_profiles(start, board, stays)
@@ -5365,8 +5371,11 @@ def uses_by_turn(
             yours=_yours_in_round(link, side),
             share=arrival_share,
         )
+    # a cost a keyword asks of the spells you cast comes as a trigger on them would
+    asked_of_a_cast = link.delivery == "granted:cost" and link.rate_event
+    delivery = "triggered:cast_spell" if asked_of_a_cast else link.delivery
     profile = use_turns(
-        link.via or link.delivery,
+        link.via or delivery,
         start,
         board,
         repeatable=repeatable,
@@ -5569,6 +5578,31 @@ def timed(link: DeathLink, board: Board) -> bool:
     )
 
 
+def _over_turns(
+    profile: tuple[tuple[int, float], ...], read: Callable[[int | None], float]
+) -> float:
+    """``read``, a share by own turn, weighted by the uses of ``profile``, pooled
+    (``None``) where there are none."""
+    total = sum(count for _turn, count in profile)
+    if total <= 0:
+        return read(None)
+    return sum(count * read(turn) for turn, count in profile) / total
+
+
+def _payers_there(
+    link: Paced, board: Board, profile: tuple[tuple[int, float], ...]
+) -> float:
+    """The share of the uses of ``profile`` on a turn the other creatures its cost
+    taps are there."""
+    share = 1.0
+    for kind, each in link.spends:
+        if kind == "tapped":
+            share *= _over_turns(
+                profile, lambda turn, each=each: board.untapped_others(each, turn)
+            )
+    return share
+
+
 def _share(
     link: Paced, board: Board, profile: tuple[tuple[int, float], ...] = ()
 ) -> float:
@@ -5577,12 +5611,7 @@ def _share(
     creature to carry an Equipment, other creatures to tap) read on each
     turn of ``profile`` and weighted by its uses, else pooled."""
 
-    def over(read: Callable[[int | None], float]) -> float:
-        total = sum(count for _turn, count in profile)
-        if total <= 0:
-            return read(None)
-        return sum(count * read(turn) for turn, count in profile) / total
-
+    over = partial(_over_turns, profile)
     share = board.names(link.watched)
     if link.hosted is not None:
         share *= over(board.carried)
@@ -5590,10 +5619,7 @@ def _share(
         share *= (
             board.attack_rate if link.untapped_by == "attacks" else board.event_rate
         )
-    for kind, each in link.spends:
-        if kind == "tapped":
-            share *= over(lambda turn, each=each: board.untapped_others(each, turn))
-    return share
+    return share * _payers_there(link, board, profile)
 
 
 def _turns(link: DeathLink, board: Board, side: Side) -> float:

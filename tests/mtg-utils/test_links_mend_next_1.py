@@ -111,8 +111,8 @@ def test_an_omen_is_marked_by_half(name: str) -> None:
 @pytest.mark.parametrize(
     ("part", "low", "high"),
     [
-        # .8 casts x the trample row's kills, keeps and damage for a +2/+2
-        ("theirs, killed by a trick", 0.08, 0.12),
+        # .8 casts x the kills, keeps and damage counted on trample with +2/+2
+        ("theirs, killed by a trick", 0.115, 0.155),
         ("yours, kept by a trick", 0.2, 0.26),
         ("theirs, a trick's damage", 0.75, 0.95),
     ],

@@ -791,7 +791,8 @@ class ConceptTree:
     # Each printed keyword whose parameter is a fixed number, as ``(keyword,
     # N)`` in ``root.keywords`` order: "Firebending 2" → ``("Firebending",
     # 2)`` (CR 702.189a: "add N {R}"); "Crew 3" → ``("Crew", 3)`` (CR 702.122a:
-    # "total power N or greater"). ``card_keywords`` keeps only the name.
+    # "total power N or greater"); "Saddle 1" → ``("Saddle", 1)`` (CR 702.171a).
+    # ``card_keywords`` keeps only the name.
     card_keyword_amounts: tuple[tuple[str, int], ...] = ()
     # Each printed ward's cost, as phase writes the keyword's parameter, in
     # ``root.keywords`` order ("Ward {2}": a ``Mana`` node over its cost; "Ward—
@@ -2095,6 +2096,12 @@ def build_concept_tree(
         ):
             # phase's own struct for crew (``S_Crew``): N is its ``power``
             card_keyword_amounts.append((name, needed))
+        if (
+            isinstance(kw, MirrorVariant)
+            and kw.key == "Saddle"
+            and isinstance(kw.inner, int)
+        ):
+            card_keyword_amounts.append((name, kw.inner))
         # The parameter is the keyword's own struct (``S_Affinity``), not a
         # ``Typed`` filter node, so its ``type_filters`` list is read directly;
         # a keyword whose parameter is a bare creature type carries it as a

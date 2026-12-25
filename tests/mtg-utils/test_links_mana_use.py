@@ -415,6 +415,8 @@ def test_nothing_on_the_tuners_path_reads_the_number():
         "_analysis/links/families.py",
         # the learned lines' amounts (the refit's export alone calls it)
         "_analysis/links/learned.py",
+        # a payment for mana is paid as often as the mana had a use (the readout's)
+        "_analysis/links/paid.py",
     ]
 
 

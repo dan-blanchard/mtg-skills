@@ -140,6 +140,7 @@ from mtg_utils._analysis.links import mill_impact as mm
 from mtg_utils._analysis.links import noncreature_impact as nc
 from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links import plan_value as pv
+from mtg_utils._analysis.links import prices as asked
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
@@ -1236,6 +1237,7 @@ def _leave_read(
     own = im.counted_links(card, share=im.side_share("yours"))
     blinked = bk.permanents_reentered(card, board)
     sides, again = _your_side(card, own), _goes_again(card)
+    whatever = lb.taken_from_you(card)
 
     def taken(accepts: Accepts) -> float:
         def mine(link: DeathLink) -> bool:
@@ -1243,6 +1245,12 @@ def _leave_read(
             # a fight's figure is the kill's, never your own fighter's
             if is_price(card, link) or link.fights_theirs or again(link):
                 return False
+            if (
+                pa.is_an_arm(link)
+                and card.get(PART) != link.option  # an option read alone is charged
+                and not (whatever(link) or pa.takes_or_discards(card, link))
+            ):
+                return False  # its other arm is charged: one cast, one price
             return accepts is None or accepts(link)
 
         paid = pa.counted(card, board)
@@ -1433,9 +1441,13 @@ def _goes_again(card: dict) -> Callable[[DeathLink], bool]:
     put = {(k.ability, k.lasts) for k in en.card_enter_links(card) if k.lasts}
     # one its own text sends home each end step is the body's: cast again for each turn
     home = bp.card_body(card).goes_home
+    # a blitz asked of the cast from the graveyard: its sacrifice ends that stay
+    # (CR 702.152a), which the return's own figure holds, never the cast from the hand
+    recast = any(one.route == "cast" for one in en.card_enter_links(card))
     return lambda link: (
         (link.delivery == "delayed" and (link.ability, link.verb) in put)
         or (home and returns_itself(link))
+        or (recast and link.delivery == "delayed" and link.verb == "Blitz")
     )
 
 
@@ -1454,7 +1466,7 @@ def _your_side(
     def part_of(link: DeathLink) -> str:
         if link.fights_theirs:
             return YOUR_FIGHTER
-        if not taken(link):
+        if not taken(link) and not link.taken:
             return AIMED_AT_YOUR_OWN
         return pa.PAID if pa.is_payment(link) else "yours"
 
@@ -1614,7 +1626,14 @@ def _arrivals_read(
             -life,
             LIFE_POINTS,
             QUICK if life else None,
-            (arb.RETURN_LIFE, *((given,) if given else ())),
+            (arb.RETURN_LIFE,),
+        ),
+        Figure(
+            "a return's permanents",
+            -given,
+            CARDS,
+            QUICK if given else None,
+            (arb.GIVES_PERMANENT,),
         ),
     )
 
@@ -1630,12 +1649,14 @@ def _boost_read(
     boost's three trick events (slice B4): creatures removed, your creatures kept, the
     opponent's life points, stated, never added; a one-turn boost an ability
     delivers (slice B5) in the points, its uses' mana beside, spent (negative),
-    stated, never added."""
+    stated, never added; one on the creature an Equipment is on pays its equips as a
+    static's does, once a card."""
     got = bi.boosted(card, board)
     trick = tr.tricks(card, board)
     ability = ab.ability_boosts(card, board)
     to_others = {(bi.HASTE_ROW, QUICK), (bi.MADE_HASTE_ROW, QUICK)}
     given = sum(p.life for p in got.parts if to_others & set(p.inputs))
+    equips = got.asked or ability.equips
     own_life = (
         got.life
         if not given
@@ -1662,9 +1683,9 @@ def _boost_read(
         ),
         Figure(
             "equips",
-            -got.asked,
+            -equips,
             MANA_WITH_A_USE,
-            bi.STATED if got.asked else None,
+            bi.STATED if equips else None,
             (EQUIPS_INFO,),
         ),
         Figure(
@@ -2218,6 +2239,7 @@ def _mana_read(
             mu.PLAY_LANDS_GIVEN,
             mu.FOURTH,
             mu.ARRIVAL,
+            mu.MADE_LAND,
             mu.POOLED,
             mu.RITUAL_BEYOND,
             mu.HELD,
@@ -3455,6 +3477,52 @@ def _second_cast(card: dict, board: Board) -> dict | None:
     }
 
 
+#: The family of the prices no effect's number holds (``prices``): what its figures are
+#: called.
+PRICES = "prices"
+CREATURES_TAPPED = "yours: creatures tapped as a price"
+COUNTERS_TAKEN = "yours: counters taken off as a price"
+KEPT_BY_MANA = "what keeps it: mana"
+LAND_EXILED = "yours: its land exiled as a price"
+#: Each kind of price's part and unit; a counter's is the rest.
+_PRICED = {
+    asked.TAPPED: (CREATURES_TAPPED, WIN_POINTS),
+    asked.KEPT: (KEPT_BY_MANA, MANA_WITH_A_USE),
+    asked.ITSELF: (LAND_EXILED, NONCREATURE_REMOVED),
+}
+
+
+def _prices_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """What the card's lines ask that is no permanent, card or life given up, by kind,
+    each below 0 and never netted against what the line brings (``prices.prices``)."""
+    parts: dict[tuple[str, str], list[asked.Price]] = {}
+    for one in asked.prices(card, board):
+        if one.value:
+            at = _PRICED.get(one.what, (COUNTERS_TAKEN, WIN_POINTS))
+            parts.setdefault(at, []).append(one)
+    return tuple(
+        Figure(
+            part,
+            sum(one.value for one in ones),
+            unit,
+            QUICK,
+            tuple(dict.fromkeys(one.word for one in ones)),
+        )
+        for (part, unit), ones in parts.items()
+    )
+
+
+def _prices(card: dict, board: Board) -> dict | None:
+    """The prices' row: ``None`` for a card with no such price that has a figure. It
+    covers no ability: a price is no effect."""
+    figures = _prices_read(card, board, None)
+    if not figures:
+        return None
+    return {"parts": {f.part: f.value for f in figures}, "status": QUICK}
+
+
 #: The body's family.
 BODY = "body"
 CARD_FAMILIES: tuple[CardFamily, ...] = (
@@ -3478,6 +3546,13 @@ CARD_FAMILIES: tuple[CardFamily, ...] = (
         read=_second_cast_read,
         label=SECOND_CAST,
         units=UNITS,
+    ),
+    CardFamily(
+        PRICES,
+        row=_prices,
+        read=_prices_read,
+        label=PRICES,
+        units=(WIN_POINTS, MANA_WITH_A_USE, NONCREATURE_REMOVED),
     ),
 )
 

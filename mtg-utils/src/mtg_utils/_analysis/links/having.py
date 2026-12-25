@@ -392,6 +392,14 @@ def beside(kind: str, turn: int) -> float | None:
     )
 
 
+def one_attacks(share: float, turn: int) -> float:
+    """The chance that an attack of yours on own turn ``turn`` has a creature of a kind
+    in it that is ``share`` of your creatures: each counted attacker one with that
+    share."""
+    row = cast("list[float]", _on(turn_counts()["attackers"], turn))
+    return sum(p / row[0] * share * (1 - share) ** n for n, p in enumerate(row))
+
+
 def _on[T](row: Mapping[str, T], turn: int) -> T | None:
     """A by-turn row's own turn: past its last, the last (stated)."""
     return row.get(str(min(turn, max(int(t) for t in row))))
@@ -435,7 +443,7 @@ def creature_share(kind: str, turn: int, board: Board | None = None) -> float | 
 def type_arms(kind: str) -> tuple[str, ...]:
     """The creature types of a choice of types no file counts as one kind ("a Bear,
     Spider, or Wolf"), each a kind of its own; ``()`` for any other kind."""
-    if not kind.startswith(EITHER) or AND in kind or kind in kinds_held()["held"]:
+    if _OR not in kind or AND in kind or kind in kinds_held()["held"]:
         return ()
     names = kind.removeprefix(EITHER).split(_OR)
     arms = tuple(_SUBTYPE + name.removeprefix(_SUBTYPE) for name in names)
@@ -444,7 +452,7 @@ def type_arms(kind: str) -> tuple[str, ...]:
     return arms if all(name in CREATURE_TYPES for name in names) else ()
 
 
-def _names_a_type(kind: str) -> bool:
+def names_a_type(kind: str) -> bool:
     """Whether a narrowing names a creature type among its tokens, alone or as a
     choice of types ("a Goblin or Orc"; an outlaw, CR 700.12, is one token of five)."""
     return any(
@@ -464,11 +472,14 @@ def share_counted(kind: str) -> bool:
 def hitter_share(kind: str, turn: int, board: Board) -> float | None:
     """The share of your creatures on own turn ``turn`` that are ``kind``, in the
     average deck of the sets that play it, whatever sort of kind it is (G764): on a
-    board it was not counted on as :func:`group_share` reads it; ``None`` where no file
-    counts the kind."""
+    board it was not counted on as :func:`group_share` reads it; either of two types no
+    file counts as one, each type's own added (HIGH by a creature of both); ``None``
+    where no file counts the kind."""
     row = kinds_beside()["share"].get(kind)
     if row and _counts(board):
         return _on(row, turn) or 0.0
+    if arms := type_arms(kind):
+        return min(1.0, sum(hitter_share(arm, turn, board) or 0.0 for arm in arms))
     pooled = creature_share(kind, turn)
     return None if pooled is None else group_share(kind, pooled, turn, board)
 
@@ -483,7 +494,7 @@ def group_share(kind: str, pooled: float, turn: int, board: Board) -> float:
     cards, like a type."""
     if not _counts(board) and _LEGENDARY in kind.split(AND):
         return kinds_played()[board.name]["share"].get(kind, pooled)
-    if not _names_a_type(kind):
+    if not names_a_type(kind):
         return pooled
     if not _counts(board):
         if TOKEN in kind.split(AND):

@@ -1087,7 +1087,9 @@ def _held(
 ) -> float | None:
     """The counted chance that you have as many of a kind as ``threshold`` asks on own
     turn ``turn`` (``how_many.levels_of``: a permanent that is out is one of its own
-    kind); ``None`` where no file answers, or none so many."""
+    kind); ``None`` where no file answers, or none so many: there the tokens the card
+    makes itself raise the one condition value, once for each asked, and never lower
+    it."""
     if threshold is None or not threshold[0]:
         return None
     key, least = threshold
@@ -1096,10 +1098,18 @@ def _held(
         _counts_itself(key, tree) for tree in trees_for(card) if tree.name == link.card
     )
     out = stays == ck.CREATURE.lower()
-    spread = how_many.levels_of(key, card, board, turn, out=out, itself=itself)
-    if not spread or max(n for n, _share in spread) < least:
-        return None
-    return sum(share for n, share in spread if n >= least)
+
+    def chance(asker: DrawLink | None) -> float | None:
+        spread = how_many.levels_of(
+            key, card, board, turn, out=out, itself=itself, asker=asker
+        )
+        so_many = [share for n, share in spread if n >= least]
+        return sum(so_many) if so_many else None
+
+    held = chance(link)
+    if held is None or chance(None) is not None or held > _condition(None) ** least:
+        return held
+    return None
 
 
 def _one_seen(link: DrawLink, turn: int, seen: float | None, note: Note) -> float:
@@ -1127,7 +1137,9 @@ def _seen(link: DrawLink, card: dict, board: Board, turn: int) -> float | None:
         _counts_itself(key, tree) for tree in trees_for(card) if tree.name == link.card
     )
     out = stays == ck.CREATURE.lower()
-    spread = how_many.levels_of(key, card, board, turn, out=out, itself=itself)
+    spread = how_many.levels_of(
+        key, card, board, turn, out=out, itself=itself, asker=link
+    )
     mean = sum(n * share for n, share in spread)
     return mean * times * qp.factor(qp.row(SEEN_ROW))
 
@@ -2477,7 +2489,13 @@ def link_lost(
     if yours and paid is not None and (link.declinable or is_price(link)):
         # a card given up for what an "if you do" waits on, or as an ability's cost: one
         # use, one payment
-        lost_yours *= paid(link, sum(n for _t, n in profile))
+        used = sum(n for _t, n in profile)
+        if link.takes:
+            # its own reading asks whether the hand holds such a card, which is what the
+            # line waits on: no second chance ("an artifact or creature card")
+            lost_yours = min(lost_yours, paid(link, used) * used * (link.amount or 1))
+        else:
+            lost_yours *= paid(link, used)
     elif yours and is_price(link):
         lost_yours *= _as_often_as_it_returns(card, link, board, profile)
     return Lost(theirs * lost_theirs * share, yours * lost_yours * share)
@@ -2505,7 +2523,7 @@ def _as_often_as_it_returns(
     from mtg_utils._analysis.links.enters import card_enter_links
 
     back = [
-        link_arrived(one, card, board).events.yours_creature
+        link_arrived(one, card, board).events.yours
         for one in card_enter_links(card)
         if one.unit == link.unit and one.from_zone == "graveyard"
     ]

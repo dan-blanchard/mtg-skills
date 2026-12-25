@@ -418,6 +418,7 @@ def test_nothing_reads_the_number():
         # the faces of a card that turns over, each read by every family
         "_analysis/links/faces.py",
         "_analysis/links/families.py",
+        "_analysis/links/fed.py",
         "_analysis/links/how_many.py",
         "_analysis/links/impact.py",
         # the locked body, on their kinds' stocks (batch B3)
@@ -432,6 +433,8 @@ def test_nothing_reads_the_number():
         # damage equal to a mean power, spread over whole points, never the number
         "_analysis/links/noncreature_impact.py",
         "_analysis/links/paid.py",  # a card's own end, said by its body alone
+        # the rent of a creature tapped for a price, a counter's step (prices-1)
+        "_analysis/links/prices.py",
         "_analysis/links/protection_impact.py",
         "_analysis/links/save_impact.py",
         # whether the card is a creature itself, beside the one it taps (W3.own_tap)

@@ -116,7 +116,7 @@ def quick_row(reading: str) -> str:
 
 
 CAST = "cast"
-GIVES_PERMANENT = "a cast from the graveyard also gives up a permanent, not taken off"
+GIVES_PERMANENT = "the permanent a cast from the graveyard gives up, its kind not told"
 RETURN_DISCARDS = "the cards a cast from the graveyard discards"
 RETURN_LIFE = "the life a cast from the graveyard pays"
 REPEATS = "one return a copy: its repeats are not read (reads low)"
@@ -639,21 +639,18 @@ def asked(card: dict, board: Board) -> tuple[float, float]:
     )
 
 
-def price(card: dict, board: Board) -> tuple[float, float, str]:
-    """(the cards, the life) a cast from your graveyard gives up beside its mana, per
-    seen copy, and a word where it also gives up a permanent (nobody takes it
-    off)."""
-    cards = life = 0.0
-    word = ""
+def price(card: dict, board: Board) -> tuple[float, float, float]:
+    """(the cards of your hand, the life, the permanents) a cast from your graveyard
+    gives up beside its mana, per seen copy, as often as it is made."""
+    cards = life = permanents = 0.0
     for link in ar.counted_links(card):
         if link.route != CAST:
             continue
         returned = link_arrived(link, card, board).events.yours_creature
         cards += returned * link.gives_cards
         life += returned * link.gives_life
-        if returned and link.gives_permanents:
-            word = GIVES_PERMANENT
-    return cards, life, word
+        permanents += returned * link.gives_permanents
+    return cards, life, permanents
 
 
 __all__ = [

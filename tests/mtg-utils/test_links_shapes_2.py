@@ -62,8 +62,9 @@ def test_the_two_way_symbols_file_is_the_counted_one() -> None:
         ("Boomerang Basics", "card draw", "yours", 0.67, 0.82),
         # one of each: three tokens on .67 of its copies
         ("A Killer Among Us", "tokens", "yours", 1.8, 2.2),
-        # two 3/3s where one stood: twice .276, its own share of turning over
-        ("Polukranos Reborn", "tokens", "turned over: yours", 0.5, 0.6),
+        # two 3/3s where one stood: on .276 of its copies it turns over, late, and there
+        # it dies a third of the time before the game ends, no other Hydra beside: .17
+        ("Polukranos Reborn", "tokens", "turned over: yours", 0.12, 0.22),
         # the bite spell's reading, as Rocky Rebuke's: .69
         ("Monstrous Emergence", "removal", "theirs", 0.62, 0.76),
         # a card for each of the .7 to .8 uses

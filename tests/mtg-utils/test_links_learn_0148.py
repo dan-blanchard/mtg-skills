@@ -135,7 +135,9 @@ def test_every_line_is_read(name: str) -> None:
         ("Galion, Elvenking's Butler", ((4, 4), False), 1.15, 1.45),
         # 1.61 turns x the mana rows' .06 a round (never the cost row's .1) x three
         # creatures made 5/5 to 7/7 (8.7), and a use on arrival; the lands pay the X
-        ("Katara, Water Tribe's Hope", ((0, 0), True), 0.8, 1.2),
+        # (1.0), and the Ally she brings, there .58 of those turns, a 1/1 made as large
+        # (5.9 x 1.61 x .06 x .58 = .33)
+        ("Katara, Water Tribe's Hope", ((0, 0), True), 1.1, 1.5),
         # once a game, on a third of the copies: half a round of your one or two others
         # at two and X, X the mana past three (5.6)
         ("Sita Varma, Masked Racer", ((2, 2), True), 0.55, 0.85),
@@ -171,7 +173,7 @@ def test_the_x_paid_makes_the_size() -> None:
         # G750: the X that sets the size is the X that is paid. Uses (the turns out x
         # the rate of a use) x the mana the lands leave x the share of it that had
         # another use, and the uses of the arrival turn
-        ("Katara, Water Tribe's Hope", LIMITED, (0.8, 1.2), (0.35, 0.6)),
+        ("Katara, Water Tribe's Hope", LIMITED, (1.1, 1.5), (0.35, 0.6)),
         ("Minsc, Beloved Ranger", LIMITED, (0.42, 0.58), (0.65, 1.0)),
         ("Minsc, Beloved Ranger", COMMANDER, (0.4, 0.62), (0.7, 1.1)),
         ("Mirror Entity", COMMANDER, (0.85, 1.15), (0.55, 0.9)),

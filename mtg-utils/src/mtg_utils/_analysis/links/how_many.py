@@ -561,6 +561,9 @@ class _Asks(NamedTuple):
     from_hand: bool
     cast: bool
     own_moment: bool
+    unit: str = ""
+    ability: str = ""
+    step: str = ""
 
 
 def one_use(
@@ -571,7 +574,7 @@ def one_use(
     family's link; ``None`` where no file answers (the family reads ONE, at every use
     all the same). That the amount is a count says nothing of how often it comes."""
     key, times = counted
-    if not key or makes_its_own(key, card):
+    if not key or (makes_its_own(key, card) and not counts_its_own(key, card)):
         return None
     asks = _Asks(
         card=str(getattr(link, "card", "")),
@@ -582,6 +585,7 @@ def one_use(
         from_hand=bool(getattr(link, "from_hand", False)),
         cast=bool(getattr(link, "cast", False)),
         own_moment=bool(getattr(link, "own_moment", False)),
+        **{k: str(getattr(link, k, "") or "") for k in ("unit", "ability", "step")},
     )
     got = amount_on(key, cast("LifeLink", asks), card, board, turn)
     if key == OWN_USES and got is not None:
@@ -642,6 +646,54 @@ def makes_its_own(key: str, card: dict) -> bool:
         for unit in tree.units
         for node in _iter_typed_nodes(unit.node)
     )
+
+
+_TOKEN = "Token"
+
+
+def _a_count_of_permanents(key: str) -> bool:
+    """Whether ``key`` counts a kind of permanent ("your Treasures", ``n:`` more)."""
+    if key.startswith(PLUS):
+        key = key.removeprefix(PLUS).partition(":")[2]
+    return key.startswith(PERMANENT)
+
+
+def own_kind(key: str) -> tuple[str, ...] | None:
+    """The narrowing of the permanents of yours a count's ``key`` names, as the boost
+    links write one, for the tokens the card makes itself; ``None`` for a count of
+    anything else (cards in a graveyard, attackers, the counters on a creature)."""
+    if key.startswith(PLUS):
+        return own_kind(key.removeprefix(PLUS).partition(":")[2])
+    if key in ("creatures", "creatures:others"):
+        return ()
+    if key.startswith(PERMANENT):
+        return (key.removeprefix(PERMANENT),)
+    if not key.startswith(having.YOURS) or having.ATTACKING in key:
+        return None
+    others = having.OTHERS if key.startswith(having.OTHERS) else having.YOURS
+    tokens = key.removeprefix(others).split(having.AND)
+    return tuple(t for t in tokens if t != having.CREATURE)
+
+
+def counts_its_own(key: str, card: dict) -> bool:
+    """Whether what the card's own text makes of the permanents ``key`` counts is itself
+    counted (``token_counts.own_number``), so that the number is the
+    average deck's and its own beside it."""
+    from mtg_utils._analysis.links.token_counts import makes_of
+
+    kind = own_kind(key)
+    return kind is not None and makes_of(card, kind)
+
+
+def _its_own(key: str, asker: object, card: dict, board: Board, turn: int) -> float:
+    """How many of what ``key`` counts the card's own lines have made that stand beside
+    it as ``asker``, a line of its own, counts them on own turn ``turn`` (G770 (2))."""
+    from mtg_utils._analysis.links.token_counts import own_number
+
+    kind = own_kind(key)
+    if asker is None or kind is None or getattr(asker, "from_hand", False):
+        return 0.0
+    return own_number(card, kind, asker, board, turn)
 
 
 def feeds_its_own(key: str, card: dict) -> bool:
@@ -1009,6 +1061,30 @@ def x_paid(other_mana: float, symbols: int, board: Board, turn: int) -> Spread:
 
 
 def levels_of(
+    key: str,
+    card: dict,
+    board: Board,
+    turn: int,
+    *,
+    out: bool,
+    itself: bool,
+    asker: object = None,
+) -> Spread:
+    """How many ``key`` counts on own turn ``turn``: the average deck's and the card
+    itself (:func:`_beside_its_own`), and the tokens of the kind its own lines have made
+    by then (:func:`_its_own`), read for ``asker``, the card's link that counts them as
+    it is out; a count of your creatures that nobody holds stays one, never the
+    card's own tokens alone, which a kind of permanent ("your Treasures") does take."""
+    from mtg_utils._analysis.links import body_presence as bp
+
+    held = _beside_its_own(key, card, board, turn, out=out, itself=itself)
+    own = _its_own(key, asker, card, board, turn)
+    if not own or (not held and not _a_count_of_permanents(key)):
+        return held
+    return _added(held or ((int(itself), 1.0),), bp.split_levels(own))
+
+
+def _beside_its_own(
     key: str, card: dict, board: Board, turn: int, *, out: bool, itself: bool
 ) -> Spread:
     """How many ``key`` counts on own turn ``turn``, for any key a link carries (this
@@ -1055,10 +1131,29 @@ def levels_of(
     others = key.startswith(having.OTHERS)
     kind = key.removeprefix(having.OTHERS if others else having.YOURS)
     itself = itself and not others and (out or kind in having.PERMANENTS)
+    if set(kind.split(having.AND)) == {having.CREATURE, _TOKEN}:
+        return _tokens_of_yours(board, turn, out=out)
     if arms := counted_arms(kind, board):
         each = [having.levels(a, board, turn, out=out, itself=False) for a in arms]
         return functools.reduce(_added, each, ((0, 1.0),))
     return having.levels(kind, board, turn, out=out, itself=itself)
+
+
+def _tokens_of_yours(board: Board, turn: int, *, out: bool) -> Spread:
+    """How many creature tokens of yours are there on own turn ``turn``: your creatures
+    beside the card, each a token at tokens' counted share (``having.hitter_share``,
+    ``kinds_beside.json``), apart from each other (stated); ``()`` where no file holds
+    the share."""
+    share = having.hitter_share(_TOKEN, turn, board)
+    if share is None:
+        return ()
+    beside = having.levels(having.CREATURE, board, turn, out=out, itself=False)
+    found: dict[int, float] = {}
+    for n, p in beside:
+        for k in range(n + 1):
+            one = math.comb(n, k) * share**k * (1 - share) ** (n - k)
+            found[k] = found.get(k, 0.0) + p * one
+    return tuple(sorted(found.items()))
 
 
 def counted_arms(kind: str, board: Board) -> tuple[str, ...]:

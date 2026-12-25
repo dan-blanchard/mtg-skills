@@ -245,6 +245,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/fed.py",  # a card's own makers' uses
         "_analysis/links/learned.py",
         "_analysis/links/paid.py",  # the uses alone of what protects its own card
+        "_analysis/links/prices.py",  # the uses alone of a line that asks a price
+        "_analysis/links/token_counts.py",  # the uses alone of a line that makes a Food
     ]
     # answers.py: the table alone (who answers for an effect: the meter's)
     assert readers("effect_events") == [

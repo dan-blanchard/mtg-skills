@@ -53,7 +53,7 @@ def _all_between(got: tr.Tricks, hand: tuple[float, float, float]) -> bool:
 def test_the_data_file_is_the_scripts_byte_for_byte():
     raw = files("mtg_utils").joinpath("data/trick_inputs.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "df9199ededc09f4c31a8d9acec2db6fd176a0a386cf1ccc74b70734ca690397b"
+        "0e47f1aedb9520276f4fdcc274dfb9e0a43b66cf54d9bf944a8b65bf1cd8a422"
     )
 
 
@@ -128,13 +128,14 @@ def test_a_boost_link_carries_its_abilitys_effects_units_and_untap():
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, (0.093017, 0.201409, 0.662425)),
-        (BRAWL, (0.077202, 0.167166, 0.549800)),
-        (COMMANDER, (0.086550, 0.187407, 0.616372)),
+        (LIMITED, (0.093017, 0.223461, 0.662425)),
+        (BRAWL, (0.077202, 0.185470, 0.549800)),
+        (COMMANDER, (0.086550, 0.207926, 0.616372)),
     ],
 )
 def test_a_plain_pump_in_a_thin_band_reads_its_row_pooled(board, hand):
-    """Giant Growth (+3/+3: band 5-6, thin) reads R1 pooled per seen copy; on Brawl
+    """Giant Growth (+3/+3: band 5-6, thin) reads R1 pooled per seen copy, its creatures
+    kept those of two toughness and more (test_links_what_a_pump_gives.py); on Brawl
     and Commander the board's casts of a seen copy over limited's (instant, mana
     value 1). Excludes its own band (0.1054 kills), a delivered share (0.0884) and
     the board's casts over the row's cast share (Commander 0.1119)."""
@@ -144,8 +145,8 @@ def test_a_plain_pump_in_a_thin_band_reads_its_row_pooled(board, hand):
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, (0.087841, 0.182015, 0.352259)),
-        (COMMANDER, (0.076788, 0.159111, 0.307931)),
+        (LIMITED, (0.087841, 0.214040, 0.352259)),
+        (COMMANDER, (0.076788, 0.187107, 0.307931)),
     ],
 )
 def test_a_pump_in_a_band_that_is_not_thin_reads_its_band(board, hand):
@@ -158,26 +159,27 @@ def test_a_pump_in_a_band_that_is_not_thin_reads_its_band(board, hand):
 @pytest.mark.parametrize(
     ("name", "board", "hand"),
     [
-        ("Aim High", LIMITED, (0.133476, 0.277455, 0.156808)),
-        ("Aim High", COMMANDER, (0.116679, 0.242541, 0.137075)),
-        ("Brute Strength", LIMITED, (0.096527, 0.231030, 0.845866)),
+        ("Aim High", LIMITED, (0.134248, 0.292569, 0.228239)),
+        ("Aim High", COMMANDER, (0.117354, 0.255752, 0.199517)),
+        ("Brute Strength", LIMITED, (0.110500, 0.119257, 1.242392)),
     ],
 )
 def test_a_pump_with_a_keyword_reads_its_keyword_group(name, board, hand):
-    """Aim High (reach: other) and Brute Strength (trample: evasion) read their R2
-    group; R2 pooled is 0.1027 / 0.2436 / 0.6846."""
+    """Aim High (+2/+2 and reach: other) and Brute Strength (+3/+1 and trample: evasion)
+    read their R2 group's cells for what they give; R2 pooled is 0.1027 / 0.2436 /
+    0.6846."""
     assert _all_between(_read(name, board), hand)
 
 
 def test_a_conditional_rider_joins_no_band_sum():
     """Groundswell (+2/+2, and +4/+4 more with a land entered this turn): the band
     sums its unconditional links only (R-a): 2 + 2 = 4, band 3-4, so it reads R1|3-4
-    (0.087841 / 0.182015 / 0.352259 on limited, `data/trick_inputs.json`). Counting
-    the rider makes 4 + 8 = 12, band 7+ (thin), R1 pooled (0.093017 / 0.201409 /
+    (0.087841 / 0.214040 / 0.352259 on limited, `data/trick_inputs.json`). Counting
+    the rider makes 4 + 8 = 12, band 7+ (thin), R1 pooled (0.093017 / 0.223461 /
     0.662425): what it adds is a part of its own, at the condition value .7 (row
     R2B.second): 0.352259 + 0.7 x 0.310166 = 0.569375."""
     got = _read("Groundswell", LIMITED)
-    assert _all_between(got, (0.091464, 0.195591, 0.564616))  # reads-cond-2
+    assert _all_between(got, (0.091464, 0.220635, 0.564616))  # reads-cond-2
     first = [p for p in got.parts if p.row and tr.RIDER_MARK not in p.marks]
     assert {p.row for p in first} == {"R1|3-4"}
     assert all(tr.CONDITIONAL_RIDER in p.marks for p in first)
@@ -186,10 +188,10 @@ def test_a_conditional_rider_joins_no_band_sum():
 def test_a_conditional_keyword_joins_no_keyword_group():
     """Built to Smash (+3/+3, trample only if the creature is an artifact): a
     conditional keyword joins no group (R-a), so it reads R1 pooled: band 6 is 5-6,
-    thin (0.093017 / 0.201409 / 0.662425 on limited). Counting trample reads R2
-    evasion: damage 0.845866."""
+    thin (0.093017 / 0.223461 / 0.662425 on limited). Counting trample reads R2
+    evasion: damage 1.242392."""
     assert _all_between(
-        _read("Built to Smash", LIMITED), (0.093017, 0.201409, 0.662425)
+        _read("Built to Smash", LIMITED), (0.093017, 0.223461, 0.662425)
     )
 
 
@@ -211,7 +213,7 @@ def test_one_ability_is_counted_once():
     turn: a rider, the evasion row less the pump's own at .7, row R2B.second)."""
     got = _read("Stolen Vitality", LIMITED)
     assert [tr.RIDER_MARK in p.marks for p in got.parts] == [False, True]
-    assert _all_between(got, (0.092380, 0.207631, 0.610218))  # reads-cond-2
+    assert _all_between(got, (0.099683, 0.127940, 0.817440))  # reads-cond-2
 
 
 def test_a_sized_part_is_stated_and_names_its_inputs():

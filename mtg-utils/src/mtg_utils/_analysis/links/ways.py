@@ -1207,7 +1207,7 @@ _GIFT = "Gift"
 _A_LAND = "ReturnToHand:Land"
 _FOR_MANA = "Mana"
 _ALWAYS = frozenset({_GIFT, _A_LAND, _FOR_MANA})
-_CASUALTY = "Casualty"
+_CASUALTY, _EMERGE = "Casualty", "Emerge"
 _GIVES = frozenset({"Sacrifice", "ReturnToHand"})
 
 
@@ -1452,6 +1452,12 @@ def alternative_price(card: dict) -> Price | None:
     return Price(row, gives=gives, cut=cut, beside=gives, asks=asks, whole=asked)
 
 
+def casualty_paid(row: str) -> float:
+    """Of the casts that can pay a casualty the row names (``Sacrifice:Creature:1``),
+    the counted share that do, every card's together: a casualty handed to spells."""
+    return casualty_taken("", row)
+
+
 def beside_price(card: dict) -> Price | None:
     """The price of a way handed out beside the plain card (:attr:`Price.beside`)."""
     other = alternative_price(card)
@@ -1597,11 +1603,19 @@ def _price_taken(card: dict, link: DeathLink) -> tuple[bool, float]:
     """``(is the price, share of the way's casts that make it)`` for ``link``."""
     own, way = split_id(str(card.get("oracle_id") or ""))
     # a cost of the spell itself, off its additional cost ("|spell")
-    if not way or (link.route, link.role) != ("sacrifice", "cost"):
+    if (link.route, link.role, link.whose) != ("sacrifice", "cost", "yours"):
         return False, 1.0
-    if link.whose != "yours" or not link.ability.endswith("|spell"):
+    if not (link.ability.endswith("|spell") or link.verb == _EMERGE):
         return False, 1.0
     printed = {**card, "oracle_id": own}
+    beside = beside_price(printed)
+    if beside is not None and beside.gives:
+        # given IN PLACE of mana (a Flare, emerge): the plain cast pays its mana, and
+        # the way that gives it is handed out beside, with what it gives and saves. A
+        # reader that wants the creature gone still reads it
+        return True, 1.0
+    if not way:
+        return False, 1.0
     kind, picks = picks_of(way)
     if way in (PLAIN, PAID):
         price = other_payment(printed)

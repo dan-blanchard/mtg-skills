@@ -30,7 +30,7 @@ those (the roster gates in ``test_links_deaths``).
 from __future__ import annotations
 
 import functools
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, get_args
 
@@ -67,6 +67,7 @@ from mtg_utils._analysis.links.supplies import (
     exiles_your_creature,
     fewer_uses,
     loyalty_is_x,
+    tapped_beside,
 )
 from mtg_utils._analysis.links.supplies import (
     UNBOUNDED_COUNT as _UNBOUNDED_COUNT,
@@ -105,6 +106,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     blink_return,
     cast_held,
     cast_trigger_breadth,
+    cast_with_keyword_amount,
     cast_with_keyword_name,
     chapter_number,
     chosen_by_a_scoped_player,
@@ -143,6 +145,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_subtypes,
     filter_takes_in_card,
     final_chapter,
+    fixed_count,
     given_as_offered,
     has_fixed_count,
     has_structural_legend_rule_off,
@@ -962,6 +965,9 @@ class DeathLink:
     #: it, however ``avoidable``. Read by ``labels.taken_from_you`` alone, and no part
     #: of equality, as ``avoidable`` is not.
     follows_option: bool = field(default=False, compare=False)
+    #: For a casualty the card hands your spells (CR 702.153a), the row of what each
+    #: asks (``data/ways_given.json``): of the casts that can pay, a counted share do.
+    taken: str = ""
     #: The signature of the condition gating a ``conditional`` link
     #: (``terms.condition_leaf``, by ``boosts._condition``) and what it reads
     #: (``reads.condition_reads``, by ``boosts._condition_reads``): what
@@ -1237,9 +1243,9 @@ class DeathLink:
     #: nontoken creature you control dies" — Judith, the Scourge Diva:
     #: ``("NonToken",)``): the trigger goes off on that share of the events.
     watched: tuple[str, ...] = ()
-    #: Whether the trigger waits for creatures of a type the card's own tokens
-    #: have (:func:`_watched_tokens`): it goes off no more often than the card
-    #: makes them (``impact.bodies``).
+    #: Whether a trigger on a sacrifice waits for creatures of a type the card's own
+    #: tokens have (:func:`_watches_its_tokens`): it goes off no more often than the
+    #: card makes them (``impact.bodies``).
     watched_made: bool = False
     #: For a trigger on a creature of yours dying (``"dies"``) or leaving the
     #: battlefield (``"leaves"``, CR 603.6c) — "Whenever a creature you
@@ -6340,20 +6346,14 @@ def _restriction_blockers(node: object, *, held: bool) -> tuple[str, ...]:
     return tuple(out)
 
 
-def _watched_tokens(
-    watched: object, tree: ConceptTree | None = None
-) -> tuple[str, ...] | None:
+def _watched_tokens(watched: object) -> tuple[str, ...] | None:
     """What a death or sacrifice trigger's watched permanent has to be, as
     narrowing tokens (``DeathLink.watched``: "a nontoken creature you
     control" — Judith, the Scourge Diva: ``("NonToken",)``; "a permanent" —
     Mayhem Devil: ``()``), or ``None`` where the filter names what no token
     says: a type other than creature or permanent, an attached object, or a
-    creature type. A creature type is no share of the board: a deck that runs
-    the card runs its tribe. Where the card makes tokens of that type
-    ("Whenever an Elemental you control dies" — Omnath, Locus of Rage, which
-    makes 5/5 Elementals) the type is dropped and the trigger counted at most
-    once for each such token the card makes (``watched_made``); any other
-    creature type it waits for counts once."""
+    creature type, whose deaths are your creatures' at the type's counted
+    share of them (``how_often.Event.of``; the coordinator's G781)."""
     if tag_of(watched) != "Typed":
         return None
     if set(filter_predicates(watched)) & (_NOT_NARROWING - {"Another", "Owned"}):
@@ -6366,19 +6366,8 @@ def _watched_tokens(
     ):
         return None
     tokens = _narrowing(watched)
-    if any(t.startswith("Type:") for t in tokens):
-        return None
-    kinds = {
-        name
-        for t in tokens
-        if t.startswith(("Subtype:", "IsChosenCreatureType"))
-        for name in t.partition(":")[2].split("|")
-    }
-    if kinds:
-        if tree is None or not kinds <= _made_subtypes(tree):
-            return None
-        tokens = tuple(t for t in tokens if not t.startswith("Subtype:"))
-    return tokens
+    unsaid = ("Type:", "Subtype:", "IsChosenCreatureType")
+    return None if any(t.startswith(unsaid) for t in tokens) else tokens
 
 
 def _made_subtypes(tree: ConceptTree) -> frozenset[str]:
@@ -6412,12 +6401,15 @@ def names_its_own_tokens(tree: ConceptTree, narrowed: tuple[str, ...]) -> bool:
 
 
 def _watches_its_tokens(tree: ConceptTree, watched: object) -> bool:
-    """Whether a watched filter names a creature type the card's own tokens
-    have (:func:`_watched_tokens`)."""
-    return (
-        any(t.startswith("Subtype:") for t in _narrowing(watched))
-        and _watched_tokens(watched, tree) is not None
-    )
+    """Whether a watched filter names creature types the card's own tokens alone
+    have."""
+    kinds = {
+        name
+        for t in _narrowing(watched)
+        if t.startswith("Subtype:")
+        for name in t.partition(":")[2].split("|")
+    }
+    return bool(kinds) and kinds <= _made_subtypes(tree)
 
 
 def combat_damage_to(unit: AbilityUnit) -> str | None:
@@ -6521,7 +6513,7 @@ def _event_blockers(
         return (f"the step {step}",)
     if _combat_event(tree, unit):
         other = _combatant(unit)
-        if other is not None and _watched_tokens(other, tree) is None:
+        if other is not None and _watched_tokens(other) is None:
             return ("a combatant the rate does not read",)
         return ()
     if (
@@ -6535,7 +6527,7 @@ def _event_blockers(
     if event == "unlockdoor" and triggers_once_an_object(unit):
         # its own door, as the Room comes or as its price is paid
         return ()
-    if event == "leaves" and _your_creatures(watched, tree):
+    if event == "leaves" and _your_creatures(watched):
         # a creature of yours leaving: the measured leave rate
         return ()
     if event in rated:
@@ -6550,7 +6542,7 @@ def _event_blockers(
         return (ATTACHED_EVENT,)
     if tag_of(watched) in (None, "SelfRef") or plain_creatures(watched):
         return ()
-    if event in ("dies", "sacrificed") and _watched_tokens(watched, tree) is not None:
+    if event in ("dies", "sacrificed") and _watched_tokens(watched) is not None:
         return ()
     return ("a watched object the rate does not read",)
 
@@ -6795,9 +6787,9 @@ def event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
         if other is not None:
             # "blocks or becomes blocked by a Vampire" (Wooden Stake): what the
             # other creature has to be
-            out["watched"] = _watched_tokens(other, tree) or ()
+            out["watched"] = _watched_tokens(other) or ()
     watched = _itself_or(_watched(unit))
-    if unit.trigger_event in ("dies", "leaves") and _your_creatures(watched, tree):
+    if unit.trigger_event in ("dies", "leaves") and _your_creatures(watched):
         # "leaves the battlefield without dying": every leaving but the deaths
         lives = getattr(unit.node, "destination_constraint", None)
         alive = (
@@ -6807,28 +6799,28 @@ def event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     if (unit.trigger_event in ("dies", "sacrificed") or "rate_event" in out) and tag_of(
         watched
     ) == "Typed":
-        tokens = _watched_tokens(watched, tree)
+        tokens = _watched_tokens(watched)
         if tokens:
             out["watched"] = tokens
-        if _watches_its_tokens(tree, watched):
+        if unit.trigger_event == "sacrificed" and _watches_its_tokens(tree, watched):
             out["watched_made"] = True
     if tag_of(watched) == "AttachedTo" and "Equipment" in tree.card_subtypes:
         out["hosted"] = _equip_mana(tree)
     rated = set() if unit.trigger_event == ENTERS_OR_ATTACKS else out.keys() & _RATED_BY
-    if not rated and unit.trigger_event not in _RATED_AS_THEY_COME:
+    if not rated and unit.trigger_event != "phase":
         event = how_often.event_of(tree, unit)
-        if event is not None:
+        # an attack comes by its delivery, but one a counted kind has to make
+        if event is not None and (unit.trigger_event != "attacks" or event.of):
             # its row counts what it watches (:attr:`how_often.Event.narrowed`)
             out["rate_event"] = event
             out.pop("watched", None)
     return out
 
 
-#: The facts of an event with a rate of its own, and the events whose delivery is one.
+#: The facts of an event with a rate of its own.
 _RATED_BY = frozenset(
     {"rate_event", "combat", "landfall", "own_death", "own_moment", "chapter", "hosted"}
 )
-_RATED_AS_THEY_COME = frozenset({"phase", "attacks"})
 
 
 def waits_for_its_carrier(tree: ConceptTree, unit: AbilityUnit) -> bool:
@@ -6867,7 +6859,7 @@ def _step_turns(tree: ConceptTree, unit: AbilityUnit) -> str:
     return "one" if watched.one else "opponents"
 
 
-def _your_creatures(watched: object, tree: ConceptTree) -> bool:
+def _your_creatures(watched: object) -> bool:
     """Whether a trigger's watched object is a creature of yours its filter
     names in words the board reads ("Whenever a creature you control dies";
     "another nontoken creature you control"): a ``Typed`` filter of
@@ -6878,7 +6870,7 @@ def _your_creatures(watched: object, tree: ConceptTree) -> bool:
         tag_of(watched) == "Typed"
         and list_field(watched, "type_filters") == ["Creature"]
         and filter_controller(watched) == "You"
-        and _watched_tokens(watched, tree) is not None
+        and _watched_tokens(watched) is not None
     )
 
 
@@ -7223,7 +7215,7 @@ def _refill_made(tree: ConceptTree, leaf: object) -> Refill | None:
     sources: list[object] = []
     for unit in tree.units:
         made = [(c.node, n) for c in unit.effects if (n := makes(c.node))]
-        if not made:
+        if not made or _feeds_itself(unit, [node for node, _n in made]):
             continue
         event = _refill_event(tree, unit)
         if event is None or getattr(unit.node, "condition", None) is not None:
@@ -7249,12 +7241,25 @@ def _refill_made(tree: ConceptTree, leaf: object) -> Refill | None:
         for cnode in unit.costs:
             for other in iter_cost_leaves(cnode.node):
                 found = None if other is leaf else _refill_spent(other)
-                if found is not None and any(found[1](n) != 0 for n in sources):
-                    # another ability spends the same supply: they share it
+                if found is None or not any(found[1](n) != 0 for n in sources):
+                    continue
+                # another ability spends the same supply: they share it, and where the
+                # card comes with enough tokens for each, each has its own (stated)
+                start -= found[0]
+                if tag_of(leaf) != "Sacrifice" or events or start < each:
                     return None
     return Refill(
         each=each, start=start, per=per, event=next(iter(events), ""), sick=sick
     )
+
+
+def _feeds_itself(unit: AbilityUnit, made: Sequence[object]) -> bool:
+    """Whether an ability gives up a token of the kind it makes ("{3}{B}{B}, Sacrifice a
+    Bat: Create two ... Bat creature tokens"): what it makes pays its own price again, a
+    loop, followed once (G756; LOW)."""
+    leaves = [one for cnode in unit.costs for one in iter_cost_leaves(cnode.node)]
+    paid = [_refill_spent(one) for one in leaves if tag_of(one) == "Sacrifice"]
+    return any(found[1](node) != 0 for found in paid if found for node in made)
 
 
 def _fixed_spend(value: object) -> int | None:
@@ -7574,7 +7579,11 @@ def use_record_facts(
     )
     return {
         **facts,
-        "cost_spends": add_spends(facts["cost_spends"], several(tree, unit)),
+        "cost_spends": add_spends(
+            facts["cost_spends"],
+            several(tree, unit),
+            tapped_beside(tree, getattr(unit.node, "cost", None)),
+        ),
     }
 
 
@@ -8867,6 +8876,7 @@ def death_links(
                         share=share,
                     ),
                     ability=f"{tree.name}|granted:{keyword}",
+                    **_as_often_as_cast(unit.node, keyword),
                 )
             )
     if tree.is_type("Creature") and "Saga" in tree.card_subtypes:
@@ -8990,6 +9000,23 @@ def _chained_to_placements(
         key = next((keys[k] for k in kinds if k in keys), None)
         out.append(replace(link, ability=key, chained=link.ability) if key else link)
     return out
+
+
+def _as_often_as_cast(static: TypedMirrorNode, keyword: str) -> dict[str, Any]:
+    """How often a sacrifice comes that a keyword handed to the spells you cast asks
+    (CR 702.153a): at each cast of the kind it names, the first of a turn alone where it
+    says so, and of a casualty the counted share that pay (:attr:`DeathLink.taken`)."""
+    spells = getattr(static, "affected", None)
+    power = cast_with_keyword_amount(static) if keyword == "Casualty" else None
+    # "the first ... spell you cast each turn": while you have cast none
+    cast = getattr(static, "condition", None)
+    qty = getattr(getattr(cast, "lhs", None), "qty", None)
+    none_yet = fixed_count(getattr(cast, "rhs", None)) == 0
+    first = tag_of(qty) == "SpellsCast" and none_yet
+    return {
+        "rate_event": how_often.casts_of(filter_core_types(spells), (), nth=int(first)),
+        "taken": f"Sacrifice:Creature:{power}" if power else "",
+    }
 
 
 def _keyword_link(

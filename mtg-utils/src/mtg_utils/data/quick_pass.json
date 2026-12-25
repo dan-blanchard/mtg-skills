@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/cards-later/write_rows.py + impact/owed-last/write_rows.py + impact/becomes/rows.py + impact/exile-until/quick_row.py + impact/token-counts/rows.py + ~/mtg/tuner-work/cause-graph/impact/small-families/review/fixes.py + impact/small-families-2/rows_s2.py + impact/small-families-3/rows_s3.py + impact/misreads-4/fix/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/packet-boosts-1/rows_table.py + impact/reads-cond-3/rows_table.py + ~/mtg/tuner-work/cause-graph/impact/readers-code-2/quick_pass_table.py + impact/words-1/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/words-2/quick_pass_table.py + impact/words-k/quick_rows.py + impact/removal-small/quick_row.py + impact/counts3-a/quick_pass_table.py + impact/mend-words/quick_row.py + impact/mend-counts-cd/rows.py + impact/counts3-e/rows.py + impact/words-4/quick_pass_table.py + impact/words-6/rows.py + impact/mend-words-6/rows.py + ~/mtg/tuner-work/cause-graph/impact/left-numbers-2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/mend-left-numbers-2/quick_pass_table.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/cards-later/write_rows.py + impact/owed-last/write_rows.py + impact/becomes/rows.py + impact/exile-until/quick_row.py + impact/token-counts/rows.py + ~/mtg/tuner-work/cause-graph/impact/small-families/review/fixes.py + impact/small-families-2/rows_s2.py + impact/small-families-3/rows_s3.py + impact/misreads-4/fix/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/packet-boosts-1/rows_table.py + impact/reads-cond-3/rows_table.py + ~/mtg/tuner-work/cause-graph/impact/readers-code-2/quick_pass_table.py + impact/words-1/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/words-2/quick_pass_table.py + impact/words-k/quick_rows.py + impact/removal-small/quick_row.py + impact/counts3-a/quick_pass_table.py + impact/mend-words/quick_row.py + impact/mend-counts-cd/rows.py + impact/counts3-e/rows.py + impact/words-4/quick_pass_table.py + impact/words-6/rows.py + impact/mend-words-6/rows.py + ~/mtg/tuner-work/cause-graph/impact/left-numbers-2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/mend-left-numbers-2/quick_pass_table.py + impact/mend-judged-boosts/rows.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -995,7 +995,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a pump on two or more targets: the run's row for what ONE of them gets, times the creatures it reaches (as many as it names, at most a pump-all's); a modal spell's targets are counted over its modes, so its mode reads one creature (low)",
+   "why": "a pump on two or more targets: the run's row for what ONE of them gets, times the creatures it reaches (as many as it names, at most a pump-all's); a modal spell's targets are counted over its modes, so its mode reads one creature (low). Raises that differ, each naming a creature of its own (+3/+0 to one, +0/+3 to another or the same), both happen: their events are added and no reach stands beside them (G788 (3), decision 263)",
    "decision": "decisions 13, 74, 75, 88, 122, 125; G434; slice B6",
    "example": "Mabel's Mettle"
   },
@@ -1011,7 +1011,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "an X, counted or doubled pump: the run's row over ALL sizes (R1 pooled; with a keyword, its keyword's row, itself over all sizes): the three events hardly turn on the size, so no count is read; low for a deck built on the count",
+   "why": "an X, counted or doubled pump: the run's row over ALL sizes (R1 pooled; with a keyword, its keyword's row, itself over all sizes): the three events do turn on the size (the split rows show it), and no count is read: a raised stat reads the cells of two and more (`Given`); low for a deck built on the count, high for a small one",
    "decision": "decisions 13, 74, 75, 88, 122, 125; G434; slice B6",
    "example": "Gaea's Might"
   },
@@ -2700,7 +2700,7 @@
    "direction": "low",
    "why": "a group of a kind too few decks play, on a card that is one of them itself: its own body alone, the others unread",
    "decision": "80, 77, 146",
-   "example": "Nazgûl"
+   "example": "Nazg\u00fbl"
   },
   {
    "id": "NB.6",
@@ -3584,7 +3584,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "'look at the top card of your library. If it's a land card, put it onto the battlefield' (Mobile Homestead, Fecund Greenshell, Nadu, Galadriel of Lothlórien; Coiling Oracle): the family's own reading of a land put, as often as the ability is used, times the share of a deck's cards that are lands, .425, in place of a condition's value. LOW after a scry that keeps a land on top (Galadriel); HIGH late, when the lands are drawn or a land has no use left. The card put into the hand otherwise is the draws family's, at the rest of the share",
+   "why": "'look at the top card of your library. If it's a land card, put it onto the battlefield' (Mobile Homestead, Fecund Greenshell, Nadu, Galadriel of Lothl\u00f3rien; Coiling Oracle): the family's own reading of a land put, as often as the ability is used, times the share of a deck's cards that are lands, .425, in place of a condition's value. LOW after a scry that keeps a land on top (Galadriel); HIGH late, when the lands are drawn or a land has no use left. The card put into the hand otherwise is the draws family's, at the rest of the share",
    "decision": "74, 75, 80, 227; G690",
    "example": "Mobile Homestead"
   },
@@ -5932,6 +5932,102 @@
    "why": "the creatures of ONE PLAYER you choose get a raise: read as yours, by the row of a spell that names yours, which the count of those rows left out; HIGH, a first look at its own casts says about half on the kills and the life (.17 for .36 and 1.35 for 2.72 a cast: one set, one script, checked by nobody, PROVISIONAL)",
    "decision": "the review of the word slices, mend 3 (the coordinator's, under decisions 74, 75 and 88)",
    "example": "How to Start a Riot"
+  },
+  {
+   "id": "PG.1",
+   "word": "trick_impact.KEPT_OF_PLAIN",
+   "family": "boost",
+   "formula": "the creatures kept by the one counted pump of one creature with no toughness",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the cell of data/trick_inputs.json as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a pump of one creature with a keyword (evasion, reach, lifelink, deathtouch) and NO toughness: none was cast in the trick run, so your creatures kept are those of the one counted card of that shape, a plain pump of one creature (Boulder Rush, +2/+0, 1,231 casts: -.077 a copy seen), not the pumps of all your creatures (-.127), which G751 keeps for those spells",
+   "decision": "74, 75, 88; G751; order mend-judged-boosts",
+   "example": "Scathing Shadelock // Venomous Words"
+  },
+  {
+   "id": "PG.2",
+   "word": "trick_impact.GAVE_MORE",
+   "family": "boost",
+   "formula": "the nearest counted cell of the trick run, whose pumps gave more power",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the cell of data/trick_inputs.json as it stands"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "what a pump kills and deals goes by the power it gives (and, for evasion and strike, by its keyword): where no pump of that power was cast a thousand times, the nearest power counted of the same keyword stands in, or the row pooled where none of the keyword was. HIGH: those pumps gave more power than this card. A keyword alone (no power at all) reads the least power counted with it, only what the keyword brings by itself. First and double strike keep by their keyword too: a double strike pump that gives no toughness reads the one card counted, which gave one (.139 a copy seen, never first strike's .308), a cut chosen after its figures were seen (G788 (2))",
+   "decision": "74, 75, 88; order judged-boosts",
+   "example": "Assault Strobe"
+  },
+  {
+   "id": "PG.3",
+   "word": "trick_impact.GAVE_LESS",
+   "family": "boost",
+   "formula": "the nearest counted cell of the trick run, whose pumps gave less power",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the cell of data/trick_inputs.json as it stands"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "as PG.2 where the card gives more power than the pumps counted (+3/+3 and flying, where +2/+2 and flying was the most counted; +2/+0 and double strike, where +1/+1 was). The same for a double strike pump of more toughness than the one card counted gave",
+   "decision": "74, 75, 88; order judged-boosts",
+   "example": "Angelic Blessing"
+  },
+  {
+   "id": "PG.4",
+   "word": "trick_impact.KEYWORD_BESIDE",
+   "family": "boost",
+   "formula": "the trick run's cell of the keyword at the first effect's size, less a plain pump's of that size, never below 0, only the events the keyword brings",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the cell of data/trick_inputs.json as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "one creature gets a keyword beside an effect whose figure leaves it out: a pump of ALL your creatures (its rows know no keyword of one of them), or a keyword of another group on the same creature (first or double strike and trample: the row of the first is read). Where the first raises nothing the keyword is read on the least pump counted with it. LOW for trample beside double strike, whose damage it lets through twice (CR 702.4b); HIGH where the best creature is not the one it is cast for. A price the caster may pay for it is the paid way's own share of the casts",
+   "decision": "74, 75, 88; G434; order judged-boosts",
+   "example": "Valley Rally"
+  },
+  {
+   "id": "PG.5",
+   "word": "trick_impact.ONE_POWER",
+   "family": "boost",
+   "formula": "half the counted cell of +2 (data/trick_inputs.json, between_powers)",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the cell of data/trick_inputs.json as it stands"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a pump that gives one power and nothing else that deals was never cast a thousand times alone: it reads halfway between nothing at no power (combat damage is dealt at once, CR 510.2) and the counted cell of +2 (.176 life, .044 killed a copy seen), stated on purpose for this size; the pooled row of +2 to +4 is several times that. HIGH: the nearest counted +1, beside reach, dealt .047",
+   "decision": "74, 75, 88; G788 (1); order mend-judged-boosts",
+   "example": "Octopus Form"
+  },
+  {
+   "id": "PG.6",
+   "word": "trick_impact.STRIKES_FOR_ONE",
+   "family": "boost",
+   "formula": "the trick run's cell of first strike and one power",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the cell of data/trick_inputs.json as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a pump of one power with first strike is under the run's smallest band, where its keyword's row read only what first strike brings: it gives power as well, so it deals as the counted +1/+1 with first strike did (.133 life a copy seen)",
+   "decision": "74, 75, 88; G788 (1); order mend-judged-boosts",
+   "example": "Coordinated Assault"
   },
   {
    "id": "R3.3",

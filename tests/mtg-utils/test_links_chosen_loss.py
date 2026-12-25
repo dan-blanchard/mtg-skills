@@ -66,10 +66,9 @@ def _removal(name: str, board=LIMITED) -> tuple:
         "Feed the Cycle",
         # "you may return another permanent you control to its owner's hand"
         "Aviary Mechanic",
-        # evoke (CR 702.74a), blitz (CR 702.152a), emerge (CR 702.119a)
+        # evoke (CR 702.74a), blitz (CR 702.152a)
         "Fury",
         "Caldaia Strongarm",
-        "Crabomination",
         # "you may ... rather than pay this spell's mana cost" (CR 118.9)
         "Delraich",
         # "sacrifice any number of other permanents"
@@ -122,9 +121,6 @@ def test_what_you_choose_is_no_loss(name):
         # exploit (CR 702.110a, 702.110b): a sacrifice the payoff waits on
         "Sidisi, Undead Vizier",
         "Rot-Tide Gargantua",
-        # "return up to one other target permanent you control ... If you do": a
-        # mandatory cost (CR 118.12), though the number can be none
-        "Mirkwood Nurturer",
         # symmetric: a sweep, an edict on each player, a sweep you may cause
         "Damnation",
         "Fleshbag Marauder",

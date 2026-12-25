@@ -170,17 +170,24 @@ def test_rage_extractor_on_a_deck_without_phyrexian_mana() -> None:
 
 
 # WHAT NEITHER A ROW NOR A NARROWING HOLDS narrows the event.
+# invariant: held before, and a counted kind must not take them
 @pytest.mark.parametrize(
     ("name", "row"),
     [
         ("Shadow the Hedgehog", "dying:leaves_creature"),  # with flash or haste
         ("One with the Kami", "dying:leaves_creature"),  # another modified creature
         ("Stone Haven Outfitter", "dying:leaves_creature"),  # an equipped creature
-        ("Kithkin Mourncaller", "dying:leaves_creature"),  # an attacking Kithkin or Elf
     ],
 )
 def test_what_an_event_asks_and_no_row_holds_narrows_it(name: str, row: str) -> None:
     assert rows(name) == [(row, True)]
+
+
+def test_an_attacking_one_of_two_types_dies_on_your_turn() -> None:
+    # "an attacking Kithkin or Elf": the two types' counted shares, your own turn's half
+    (event,) = events("Kithkin Mourncaller")
+    assert (event.row, event.narrowed) == ("dying:leaves_creature", False)
+    assert (event.of, event.own) == ("Either:Subtype:Kithkin|Subtype:Elf", True)
 
 
 def test_a_counted_kind_holds_the_kind_alone() -> None:

@@ -350,6 +350,8 @@ _READ_WITHOUT_A_LINK = frozenset(
         # a spell that pumps every creature of yours: read by what it gives and to whom,
         # by id (``trick_impact._of_all``)
         *(f"PA.{i}" for i in range(1, 8)),
+        # the stand-ins of a pump by what it gives (test_links_what_a_pump_gives.py)
+        *(f"PG.{i}" for i in range(1, 7)),
         # a power lowered beside a card drawn: read by its facts, by id
         # (``trick_impact._lowered``)
         "W3.lowered",

@@ -134,7 +134,7 @@ def test_thirty_life_of_yours_is_a_tenth_of_their_ten():
 @pytest.mark.parametrize(
     ("name", "unit", "kills", "kept", "damage"),
     [
-        ("Metamorphic Blast", 0, (0.06, 0.12), (0.13, 0.24), (0.0, 0.0)),
+        ("Metamorphic Blast", 0, (0.04, 0.05), (0.13, 0.24), (0.0, 0.0)),
         ("Violent Urge", 1, (0.0, 0.0), (0.0, 0.0), (0.01, 0.6)),
     ],
 )
@@ -146,6 +146,17 @@ def test_a_mode_read_in_a_measured_tricks_form(name, unit, kills, kept, damage):
         (got.kills, got.kept, got.damage), (kills, kept, damage), strict=True
     ):
         assert low <= value <= high
+
+
+def test_a_lowered_base_reads_each_side_as_the_other():
+    """Metamorphic Blast's "base power and toughness 0/1": the power the creature
+    loses is toughness for yours (kept, two and more: .214), the toughness it loses is
+    your power (one: half the counted two, .044). Swapped it would keep .128."""
+    card = testkit.test_card("Metamorphic Blast")
+    (link,) = (k for k in bi.card_boost_links(card) if k.unit == "Metamorphic Blast|0")
+    got = tr.link_trick(link, card, LIMITED)
+    assert got.kept == pytest.approx(0.21404, abs=1e-4)
+    assert got.kills == pytest.approx(0.087841 / 2, abs=1e-4)
 
 
 @pytest.mark.parametrize(

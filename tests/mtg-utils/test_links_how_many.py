@@ -48,9 +48,10 @@ def test_the_file_is_the_scripts_byte_for_byte():
 
 
 def test_one_plus_the_foods_you_have():
-    # by hand: 0.80 of the time no Food beside the one, 0.155 one, 0.045 two or more:
-    # 0.80 x 1.51 + 0.155 x 3.23 + 0.045 x 4.14 = 1.89
-    assert 1.7 < _part("Welcome to Sweettooth", LIMITED).value < 2.1
+    # by hand: the Food of the chapter before is there nine times in ten (0.1 used by
+    # then), so 0.80 x 3.2 + 0.155 x 4.1 + 0.045 x 5 = 3.4 with it, 1.89 without it:
+    # 3.2 or so
+    assert 3.0 < _part("Welcome to Sweettooth", LIMITED).value < 3.7
 
 
 def test_a_kind_of_token_is_answered_on_limited_alone():

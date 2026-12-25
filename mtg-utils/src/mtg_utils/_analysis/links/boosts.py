@@ -3264,6 +3264,9 @@ def event_read(tree: ConceptTree, unit: AbilityUnit) -> tuple[dict[str, Any], bo
         # what the other arm asks (``_narrowing`` keeps what BOTH arms ask: nothing)
         kinds_named = tuple(t for t in _narrowing(other) if t not in _WATCH_PLAIN)
         narrowed = narrowed or bool(kinds_named)
+    elif event in _BY_A_KIND:
+        kinds_named = kinds_watched(unit) or _watch_narrowed(unit)
+        narrowed = narrowed or bool(kinds_named)
     else:
         kinds_named = _watch_narrowed(unit)
     kind = having.ENTERS + " & ".join(kinds_named)
@@ -3305,12 +3308,23 @@ def event_read(tree: ConceptTree, unit: AbilityUnit) -> tuple[dict[str, Any], bo
     # that colour is not its share
     own_colour = bool(of) and _names_its_colour(tree, of)
     of = None if own_colour else of
-    if row == how_often.HITS and fed.brings_its_kind(tree, kinds_named):
-        of = None  # its own tokens hit: no count of the average deck's holds them
+    # "an attacking Elf is put into your graveyard": on your own turn (HIGH: by the
+    # others that die there)
+    attacking = row.startswith(how_often.DYING) and all(
+        "Attacking" in filter_predicates(arm)
+        for arm in how_often.arms_of(_watched_by(unit))
+    )
+    if row in _FOUGHT and fed.fights_unread(tree, kinds_named):
+        # no count of the average deck's creatures holds what its lines bring: an attack
+        # by it is read as the card's own, by the delivery
+        row, of = "" if row == how_often.ATTACKERS else row, None
     if row and (of is not None or not (narrowed or how_often.is_placed(row))):
         # what the row was not read from is a narrowing still, never let go in silence
         seen = known if waits else [*kinds_named, *_watch_narrowed(unit)]
-        seen += how_often.held_by(row, watched)
+        seen += [
+            *how_often.held_by(row, watched),
+            *(["Attacking"] if attacking else []),
+        ]
         narrowed = how_often.let_go(_watched_by(unit), trig, seen) or (
             row.startswith(how_often.COMBAT) and how_often.asked_of_the_other(trig)
         )
@@ -3324,7 +3338,9 @@ def event_read(tree: ConceptTree, unit: AbilityUnit) -> tuple[dict[str, Any], bo
             and watches_itself(trig, among_others=True)
         ),
         "event_colours": colours,
-        "event_own": limit == "OnlyDuringYourTurn" or whose == holds.YOUR_TURN,
+        "event_own": limit == "OnlyDuringYourTurn"
+        or whose == holds.YOUR_TURN
+        or attacking,
         "event_once": once,
         "event_narrowed": narrowed,
         "event_of": of or "",
@@ -3363,6 +3379,12 @@ def _colour_count(token: str) -> int:
 #: "your second card / spell each turn".
 _SECOND = 2
 
+#: The rows of an attack or a hit by a creature of a kind.
+_FOUGHT = frozenset({how_often.HITS, YOU_ATTACK, how_often.ATTACKERS})
+
+#: The events a creature type's counted share is read of (G764, G781).
+_BY_A_KIND = frozenset({"dies", "leaves", "attacks", "deals_damage"})
+
 #: A watched attacker's predicates the attack rows already hold.
 _WATCH_PLAIN = frozenset({"Attacking", "Another"})
 
@@ -3375,6 +3397,29 @@ def _watch_narrowed(unit: AbilityUnit) -> tuple[str, ...]:
     if watched is None:
         return ()
     return tuple(t for t in _narrowing(watched) if t not in _WATCH_PLAIN)
+
+
+def kinds_watched(unit: AbilityUnit) -> tuple[str, ...]:
+    """:func:`_watch_narrowed` of the permanents a trigger watches beside its own card
+    ("this creature or another Goblin you control"): what several arms of an "or" all
+    ask, and what they differ by: one creature type each as either of them ("another
+    nontoken Elf or Berserker"), anything else as it stands; nothing where one arm asks
+    no more than all do."""
+    watched = _watched_by(unit)
+    if tag_of(watched) != "Or":
+        return _watch_narrowed(unit)
+    each = [
+        [token for token in _narrowing(arm) if token not in _WATCH_PLAIN]
+        for arm in how_often.arms_of(watched)
+    ]
+    shared = [t for t in each[0] if all(t in arm for arm in each)] if each else []
+    apart = [[t for t in arm if t not in shared] for arm in each]
+    if not all(apart):
+        return tuple(shared)
+    named = [t for arm in apart for t in arm]
+    if len(named) == len(apart) and all(having.is_creature_type(t) for t in named):
+        return (*shared, "Either:" + "|".join(named))
+    return (*shared, *dict.fromkeys(named))
 
 
 def _watched_by(unit: AbilityUnit) -> object:

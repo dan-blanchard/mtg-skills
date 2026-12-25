@@ -58,12 +58,12 @@ def test_a_power_lowered_beside_a_draw_is_learned_by_the_power_it_takes(name, by
 
 def test_a_card_drawn_under_a_condition_leaves_a_plain_shrink():
     """Chilling Trap, -4/-0 and "If you control a Wizard, draw a card": the card is not
-    sure, so it is a plain shrink and keeps its "kept": the 3-4 band's .182 saved a
-    cast, at Brawl's .648 casts over limited's .781, .151 (before: learned, kept 0).
+    sure, so it is a plain shrink and keeps its "kept": the 3-4 band's .214 for two
+    toughness or more, at Brawl's .648 casts over limited's .781, .178.
     Depower, whose draw is sure, stays learned."""
     got = _figures(testkit.test_card("Chilling Trap"), im.BRAWL)
     assert not got[LOWERED].value
-    assert 0.14 <= got[KEPT].value <= 0.162
+    assert 0.165 <= got[KEPT].value <= 0.19
     sure = _figures(testkit.test_card("Depower"), im.BRAWL)
     assert sure[LOWERED].value
     assert not sure[KEPT].value
@@ -80,12 +80,13 @@ def test_a_shrink_of_both_beside_a_draw_is_no_power_lowered():
     ]
 
 
-# invariant: with no card drawn beside it the loss of power keeps its row (B6.5)
+# with no card drawn beside it the loss of power keeps its row (B6.5): three power or
+# more fewer keep your creature as so much toughness does
 @pytest.mark.parametrize("name", ["Deceive the Messenger", "Jace's Scrutiny"])
 def test_a_power_lowered_with_no_draw_keeps_its_row(name):
     got = _figures(testkit.test_card(name))
     assert not got[LOWERED].value if LOWERED in got else True
-    assert _near(got[KEPT].value, 0.182)
+    assert _near(got[KEPT].value, 0.214)
 
 
 # invariant: a whole side's loss of power has a reading of its own (row B4.8)
@@ -97,28 +98,28 @@ def test_a_whole_sides_loss_of_power_keeps_its_points():
 
 # -- a creature kept from combat damage for the turn -----------------------------------
 def test_a_creature_its_spell_keeps_from_combat_damage_is_kept():
-    """Fleeting Flight: the kept part of the evasion row (.231) beside what the card
-    read before: the counter's points and the flying's life; no creature killed."""
+    """Fleeting Flight: the kept part of the evasion row for toughness (.233) beside the
+    counter's points and the flying's life (.096); no creature killed."""
     card = testkit.test_card("Fleeting Flight")
     got = _figures(card)
-    assert _near(got[KEPT].value, 0.231)
+    assert _near(got[KEPT].value, 0.2326)
     assert got[KEPT].status == "quick pass"
     assert _near(got["yours"].value, 1.695)
-    assert _near(got["theirs, a trick's damage"].value, 0.846)
+    assert _near(got["theirs, a trick's damage"].value, 0.096)
     assert not got["theirs, killed by a trick"].value
     assert not ac.classify(f.card_row(card, im.LIMITED))[0].silent
 
 
 def test_the_same_with_no_counter_keeps_the_creature_too():
     got = _figures(testkit.test_card("Leap of Faith"))
-    assert _near(got[KEPT].value, 0.231)
-    assert _near(got["theirs, a trick's damage"].value, 0.846)
+    assert _near(got[KEPT].value, 0.2326)
+    assert _near(got["theirs, a trick's damage"].value, 0.096)
 
 
-# invariant: flying alone keeps nobody: its row's damage and no more
+# flying alone keeps nobody: the damage counted on +1 power and flying, and no more
 def test_a_keyword_alone_keeps_no_creature():
     got = _figures(testkit.test_card("Jump"))
-    assert _near(got["theirs, a trick's damage"].value, 0.846)
+    assert _near(got["theirs, a trick's damage"].value, 0.096)
     assert not got[KEPT].value
 
 

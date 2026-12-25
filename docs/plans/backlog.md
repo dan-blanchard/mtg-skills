@@ -34,6 +34,37 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   arrivals and deaths in the older sets above all, where no plain line of the set tells the share. (c) A line whose own card has a
   second trigger for the same event (Girder Goons: blitz's card beside its Rogue) is listed worse than its set: where it is raised
   and not counted by its event it stays low.
+- **Prices: what `prices-1` and its mend left** (2026-12-25; ADR-0070's amendments "every price is charged by somebody" and "a
+  price is paid where its payer is"; the list and its tool `~/mtg/tuner-work/cause-graph/impact/mend-prices-1/`, `price_meter.py`).
+  NOT PRICED, two whole kinds: the equip mana where another family reads the worth (35 Equipment: Sunfire Torch, Reaper's
+  Talisman) and station's tap (CR 702.184a) on the five Planets (Kavaron, Memorial World). 115 rows nobody charges, those two
+  among them; the rest by kind: (a) an Equipment that gives ITSELF up by the ability it hands its creature (Sunfire Torch, Spare
+  Dagger, Deconstruction Hammer, Citizen's Crowbar, Trickster's Talisman): its boost's stay does not end there, HIGH. (b) "An
+  artifact or a card" (Reckless Detective, K'un-Lun Warrior, Vision of Love, Chandra, Spark Hunter, Highway Robbery, Bullseye,
+  Death Dealer): the card arm is charged, how often the permanent is given instead is counted nowhere. (c) Forage, a Food or
+  three cards of the graveyard (Treetop Sentries, Curious Forager, Bushy Bodyguard), and a Food or mana (Nimble Hobbit): the Food
+  arm has no count. (d) A card or mana, "discard a card or pay {2}" (Titania, Rugged Rumbler, Anthropede), and "sacrifice a
+  permanent unless you discard a card" (Bebop & Rocksteady): nobody counts which is paid. (e) A creature exiled as a cost and
+  handed back later (Fear of Abduction). (f) A land given up where the mana number declines its half of a use the card-draw number
+  counts (Redrock Sentinel): one use, two answers; a land or a Lander (Larval Scoutlander). (g) A kind no split knows: "sacrifice
+  a Room", "an Aura attached to this creature" (Intruding Soulrager, Faunsbane Troll; the Troll's is a token of its own), "two
+  enchantments" (Dutiful Griffin), "another creature or artifact" on a back face (Seraph of New Phyrexia), a stun counter or a
+  tap of the card's own gear as a cost (Jessica Jones, Private Eye, Fishing Pole). (h) A whole hand discarded or exiled (Byway
+  Barterer, Vaultguard Trooper, Herigast): nobody counts how many cards it holds then. (i) Something handed to an opponent, an
+  exchange, "for each card in your hand" (Hand of Vecna, whose other equip asks {2}).
+  FAULTS OF SIZE: the taps of a spell's cost (teamwork, CR 702.194a; convoke's kin) have a word alone, for nobody counted which
+  of them would have fought; a creature nobody saddles as often as the line is read (the uses by kind, another slice); a sorcery
+  speed tap reads LOW for a creature that would have attacked; artifacts that may pay beside creatures are not counted among the
+  payers. Life for mana spent only on a kind no count holds is paid in full, HIGH (Corrupted Crossroads, devoid). Meathook
+  Massacre II: the list holds its life payment, its sheet has no life. An alternative cost of several permanents (Delraich) is
+  still filed as aimed at your own. A ritual cast as a prepared copy (Yavimaya Bloomsage's Channel) keeps its loss, though nobody
+  would cast it at one. OPEN, for what they buy has no number: life not charged (Koh, the Face Stealer, Ripples of Undeath,
+  Scientist Supreme of A.I.M.); a permanent charged beside no gain (Daretti, Rocketeer Engineer, Endless Sands, Arcbound Ravager,
+  Dauntless Dismantler, Vodalian Hexcatcher, Dreadmobile, Bound by Moonsilver); a permission's own price for each cast it allows
+  (Maestros Ascendancy's creature, a life at Festival of Embers and Valgavoth, Terror Eater), where the casts are counted by a
+  family that does not know what they cost. How often an offer "you may ... if you do" is taken: `accepted.tsv` lists the lines a
+  count would settle.
+
 - **Bodies by size: what the slice `body-curve` left** (2026-12-24; ADR-0070's amendment "a body is worth its size, point by
   point"; notes and every reader in `~/mtg/tuner-work/cause-graph/impact/body-curve/notes.md`). FIRST, the boosts: a counter, a pump
   and an anthem still count by a band's step beside a body on the curve (the file's block `step` is theirs), and with them the two
@@ -8934,8 +8965,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   "whenever Zoraline enters or attacks" (Zoraline, Cosmos Caller; Vengeful Ancestor). No figure moves by it today.
 - **30 cards with a back are read otherwise by `impact.bodies` than by their sheets** (the tuner's side of the line above):
   Tetzin, Gnome Champion 2.84 against .59, Polukranos Reborn 2.28 against .45.
-- **Palani's Hatcher's 3/3 reads LOW**: .52, by hand 1.25: its combat step asks for an Egg, which its own first line
-  makes (own tokens).
 - **Gorilla Tactics is cast OR discarded**, one copy goes one way, and the two are added (.78 to 1.18): its discard has the key
   `1`, Metrognome's same words `hand:1`.
 - **Syr Vondam's exile event** stands on the row "put into a graveyard", a step of the ladder (.1), no count of its own.
@@ -8989,15 +9018,12 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 
 ### Left by "where two token makers do not simply add" (2026-12-25)
 
-- **A creature type of yours that dies** (57 triggers, .080% of limited's play: Rundvelt Hordemaster, Xathrid Necromancer,
-  Jenova, Ancient Calamity) counts once, or once for each such token the card makes, because a deck that runs the card runs its tribe; a kind that enters or hits is read at its share. One of the two is to be chosen.
-- **An attack by a kind** (104 triggers on a counted kind: Hired Claw, The Earth King) is read at the rate of attacks, whatever the kind.
 - **Events with no row**: a land played (Cemetery Protector; Pia Nalaar, Consul of Revival, whose cast from exile has none either), a card played (Rendmaw, Creaking Nest), "this
   creature or another Spirit deals combat damage" (Millicent, Restless Revenant), whose own hits at least are counted.
 - **Kinds no file counts** keep the condition value: "toughness greater than its power" (Fecund Greenshell), unpaired, modified, "nontoken" of
   artifacts and enchantments, some creature types together with "nontoken".
-- **What the card's own tokens of the kind do**: their hits stay at the condition value (Mu Yanling, Wind Rider), their deaths are not counted (Thopter
-  Shop, Hungry Lynx's Rats). LOW for the second.
+- **What the card's own permanents of the kind do where nobody counts how a thing fights**: a Vehicle's hits (Mu Yanling, Wind Rider),
+  an Army's attacks (March from the Black Gate). A creature it makes for an OPPONENT is not in "whenever a Rat dies" (Hungry Lynx). LOW.
 - **A card's own cycling or discard** is the alternative no better than the cast in the removal, life and draw numbers (`alt:hand:`, 53
   links: Decree of Pain), and the better of the two in the token count (`hand:`), which is right: one copy goes one way.
 - **`how_often.is_counted`** (the draw and life numbers) takes the words "uncounted" and "kicked" for a count (21 links: Ash
@@ -9018,3 +9044,54 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   does: `row_holds` is the question. No figure or status of the 169 cards with such a word moves (limited, Brawl).
 - **The share of a colour's creatures in the decks that play that colour**, counted from the logs: a card of the colour
   it asks about reads the condition value (.7) until then.
+
+### Left by "what a card makes itself belongs to the group and the amount its own lines name" (2026-12-25)
+
+- **A pick of a kind the card makes** ("target Goblin you control": `boost_impact.pick_reach`) and a condition on MORE than one of a kind
+  do not ask the card's own yet.
+- **A deck built round a type** (G781, outside limited): "whenever a Goblin you control dies" reads the played cards' share of Goblins,
+  LOW for the deck that runs the card; the deck's own list is what would say it.
+- **An incubated token's other face** is no Phyrexian of the card's own yet (Gift of Compleation).
+- **Creatures with a +1/+1 counter** ("each creature you control with a +1/+1 counter on it has trample": 22 limited lines on cards
+  that put the counters themselves, Ainok Bond-Kin, Badgermole, High Sentinels of Arashin) read the one stated share; the card's own
+  counters stand nowhere beside it. LOW.
+- **A price paid with one token of its own that two abilities ask** (Greta, Sweettooth Scourge's one Food, Nemata, Primeval Warden), or
+  whose maker no file rates (Professional Face-Breaker), stays at one use: 15 limited lines.
+- **A price of its own tokens paid as a trigger resolves** ("you may sacrifice a Food. If you do", The Goose Mother, Bristlebud
+  Farmer) reads the one condition value, not the card's own Foods. LOW.
+- **The tap of a token that copies its maker** (The Notary Hobbits: each of the two makes mana too) is in no figure.
+
+### Left by the review of "what a card makes itself" (2026-12-25)
+
+- **The Great Goblin** adds Goblin, Orc and Army (.33), but an amassed Army is a Goblin or an Orc there (CR 701.47a); the
+  counted Goblin-or-Orc share is .12.
+- **Jenova, Ancient Calamity**: the share of "Mutant" (.19) is pooled over the sets that ask for it, another set's Mutants
+  (.43 there, .013 in her own): a third of her deaths.
+- **Path of Annihilation**: option 1 of the readout (the Spawns kept) holds no tap: .235, not 1.09.
+- **One Food of one chapter** reads 1.05 on its own turn (`token_counts._things_alive` has no cap; `alive_on` has).
+- **Life of the Party's** copies are the opponents' and the count reads them as yours (.38 to .63): for our parser's list.
+- **Wilhelt, the Rotcleaver** (.43) rests on a Zombie to give up that the average deck has not.
+- **Kardur, Doomscourge**: "an attacking creature dies" counts both sides' deaths on your turn alone.
+### Left by "a pump keeps by its toughness and deals by its power" (2026-12-25)
+
+- **A lasting size has two sides** (Captain America's Shield, +0/+8: 9.4 points, more than +2/+2 with trample and lifelink). An Equipment, an
+  Aura and a static read power PLUS toughness by the band. No table that knows them apart says toughness is worth less than power: on own turn 6
+  +0/+8 is 3.0 points by the bands, 5.5 by the curve, 2.3 by `step` (`body_presence.json`), +2/+2 2.3, 2.5 and 1.1
+  (`impact/judged-boosts/two-sides.txt`). The boosts' move to `step` decides it. HIGH until then for toughness alone.
+- **A forced block is read as a plain pump** (Compelled Duel, +3/+3 "and must be blocked this turn if able"): little gets through and the blocker
+  mostly dies. The life part is HIGH by several times, the creatures removed LOW. Same for every pump beside `MustBeBlocked`.
+- **Two keywords printed in one line** read the better cell alone (Flying Crane Technique's flying and double strike): LOW.
+- **Cantrip and sorcery pumps** (rows R3, R4) are not split; a sorcery reads the instants' cells (B6.1), HIGH.
+
+### Left by "what the review of the split pumps found" (2026-12-25)
+
+- **A second keyword under a condition on the same creature** (Violent Urge's double strike under delirium) is sized on its link (.448 life)
+  and lost on the card, for one ability is counted once. HIGH none, LOW for the card. Order `both-happen-2` (a choice of two keywords).
+- **A choice of one of two keywords is added** (Practiced Offense: lifelink's life and double strike's damage, though you choose one;
+  decisions 122, 125). HIGH. Order `both-happen-2`.
+- **Equips whose Equipment's worth ANOTHER family reads stand nowhere** (Sunfire Torch, Mystery Key), nor those of a trigger that places
+  counters (Holy Frazzle-Cannon). HIGH. Order `prices-1`.
+- **Two raises where the second names "another" creature** (Mabel's Mettle's +2/+2 and +1/+1, Rally Maneuver's +2/+0 and +0/+2) read the first
+  alone, though both happen (G788 (3)): `_wide_pump` leaves the second pick out, and adding it would hand each creature the other's keyword.
+  LOW. Order `both-happen-2`.
+

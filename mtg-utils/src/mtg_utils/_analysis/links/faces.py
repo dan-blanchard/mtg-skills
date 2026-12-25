@@ -314,6 +314,21 @@ class Prepared(Again):
         return self.cast
 
 
+def copy_mana(card: dict, face: str, board: Board) -> float:
+    """The mana the copy of ``card``'s prepare spell is cast for (CR 723.3c), where
+    ``face`` is that spell: it buys the copy alone, as an activation's mana does, and
+    is no part of the card's own cost. 0 for any other face."""
+    if card.get("layout") == PREPARE:
+        spell = card["card_faces"][1]
+    elif type(board.arrival) is Prepared:
+        spell = card  # one face read apart (:func:`_views`)
+    else:
+        return 0.0
+    return (
+        _cost_value(str(spell.get("mana_cost") or "")) if spell["name"] == face else 0
+    )
+
+
 def _counted_event(tree: ConceptTree, unit: AbilityUnit) -> BoostLink | None:
     """The trigger of ``unit`` on an event ``event_rates.json`` counts, as the boost
     family reads it (``boosts._event_facts``: its row), ``None`` for any other line."""

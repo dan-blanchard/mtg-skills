@@ -46,6 +46,7 @@ from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import counter_impact as cn
 from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import fight_impact as fi
+from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import noncreature_impact as nc
 from mtg_utils._analysis.links import protection as pr
@@ -647,6 +648,7 @@ ZERO_ANSWERS = frozenset(
         tap_impact.ALREADY_REMOVED,
         bi.ON_ITS_RETURN,
         tr.FIGHTS,
+        tr.NO_POWER,
         tr.RIDER_POOLED,
         tr.RIDER_HASTE,
         bi.TOP_BAND,
@@ -674,6 +676,7 @@ ZERO_ANSWERS = frozenset(
         di.PAID_OTHERWISE,
         fi.UNHURT,
         nc.NO_LOSS,
+        lim.OTHER_CAST,
         ck.NO_SECOND_COPY,
     }
 )

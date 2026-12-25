@@ -131,10 +131,11 @@ def test_an_own_cut_the_words_rows_now_read(name: str, hand: tuple) -> None:
     assert _near(got.value, saved * _arrives(card, mv) * chance)
 
 
-def test_damage_the_card_counts_itself_is_one_each_attack() -> None:
-    # .42 attacks a turn out x 1.93 turns (mana value 4, haste) x ONE x .95
+def test_damage_for_each_treasure_the_card_made_itself() -> None:
+    # .42 attacks a turn out x .95; by its age 0 to 5 it is out .76 .47 .30 .18 .10 .06
+    # turns with .1, 1.05, 2, 2.9, 3.8 and 4.6 Treasures: 2.35
     got = life_moved(test_card("Smaug the Magnificent"), LIMITED)
-    assert _near(got.aimed, 0.42 * 1.93 * DELIVERED)
+    assert 0.42 * 2.05 * DELIVERED < got.aimed < 0.42 * 2.65 * DELIVERED
 
 
 @pytest.mark.parametrize(

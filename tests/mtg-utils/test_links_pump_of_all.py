@@ -66,10 +66,11 @@ def test_a_pump_of_all_reads_the_count_of_such_spells(name, by_hand, status):
 
 def test_the_creatures_of_a_player_you_choose_are_read_as_yours_and_marked():
     """How to Start a Riot, "creatures target player controls get +2/+0": the row of the
-    instants that name your creatures, which its own count left out: a quick pass."""
+    instants that name your creatures, which its own count left out: a quick pass. Its
+    menace for one of them adds .183 (evasion's .846 less a plain +2/+0's .662)."""
     card = testkit.test_card("How to Start a Riot")
     got = _events(card)
-    by_hand = (0.207, -0.127, 1.672)
+    by_hand = (0.207, -0.127, 1.855)
     assert all(_near(v, h) for v, h in zip(got, by_hand, strict=True)), got
     assert {one.status for one in _figures(card).values() if one.value} == {qp.QUICK}
     parts = tr.tricks(card, im.LIMITED).parts
@@ -122,19 +123,17 @@ def test_a_protective_keyword_beside_it_keeps_no_creature_here():
     assert kept == 0
 
 
-# invariant: these read the same on the base; the test fails when a pump of fewer than
-# all your creatures, or of everyone's, is let into the rows of a pump of all
+# the test fails when a pump of fewer than all your creatures, or of everyone's, is let
+# into the rows of a pump of all
 @pytest.mark.parametrize(
     ("name", "by_hand"),
     [
         ("Vampiric Fury", (0.0, 0.0, 0.0)),  # Vampires only: its word
         ("Magnify", (0.0, 0.0, 0.0)),  # all creatures, theirs too: its word
-        # "each other creature": one creature's row, times a reach of at least one
-        ("Phalanx Tactics", (0.093, 0.201, 0.662)),
         # non-Human creatures, one mode of two: .73 of one creature's row
-        ("Return of the Wildspeaker", (0.034, 0.073, 0.239)),
-        # toughness alone was counted by nobody
-        ("Shield Wall", (0.093, 0.201, 0.662)),
+        ("Return of the Wildspeaker", (0.034, 0.081, 0.239)),
+        # toughness alone keeps, and deals nothing (CR 510.1a)
+        ("Shield Wall", (0.0, 0.2235, 0.0)),
     ],
 )
 def test_a_pump_of_fewer_keeps_its_reading(name, by_hand):
@@ -142,6 +141,19 @@ def test_a_pump_of_fewer_keeps_its_reading(name, by_hand):
     assert all(_near(v, h) for v, h in zip(_events(card), by_hand, strict=True))
     rows = {p.row for p in tr.tricks(card, im.LIMITED).parts}
     assert not any(row.startswith("ALL|") for row in rows)
+
+
+def test_one_creature_and_each_other_one_are_every_creature_of_yours():
+    """Phalanx Tactics, +2/+1 for one and +1/+1 for each other: the row of a pump of all,
+    the first one's extra power left out. The logs have .195 +- .029 killed a copy; one
+    creature's row alone says .044."""
+    card = testkit.test_card("Phalanx Tactics")
+    kills, kept, damage = _events(card)
+    assert 0.166 < kills < 0.224
+    assert _near(kills, 0.2073)
+    assert _near(kept, 0.0432)  # by the +1 toughness both have
+    assert _near(damage, 1.6718)
+    assert {p.row for p in tr.tricks(card, im.LIMITED).parts} == {"ALL|instant"}
 
 
 def test_brawl_reads_the_same_rows_at_its_own_casts():

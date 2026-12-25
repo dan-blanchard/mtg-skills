@@ -842,7 +842,7 @@ def test_the_link_families_read_the_record():
         "_analysis/links/locks.py",  # the other arm of an Aura's "otherwise"
         "_analysis/links/life.py",
         "_analysis/links/mana.py",
-        "_analysis/links/paid.py",  # the words of a price no figure holds
+        "_analysis/links/prices.py",  # every price a line asks
         "_analysis/links/protection.py",
         "_analysis/links/taps.py",
     }
@@ -881,6 +881,8 @@ def test_the_link_families_read_the_record():
             # links and their number, whose record reads are the tap number's
             "locks",
             "lock_impact",
+            # every price a line asks, a family of the registry (prices-1)
+            "prices",
         )
     }
 

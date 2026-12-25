@@ -36,6 +36,7 @@ from mtg_utils._analysis.links import errs
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import fit as ft
 from mtg_utils._analysis.links import paid as pa
+from mtg_utils._analysis.links import prices as pr
 from mtg_utils._analysis.links.answers import said
 from mtg_utils._analysis.links.face_down import turning
 from mtg_utils._analysis.links.impact import BOARDS, Board
@@ -107,7 +108,7 @@ class CardReadout:
     errors: tuple[str, ...] = ()
     #: The word of a gift the card may promise (``families.gift_word``), "" for none.
     gift: str = ""
-    #: The prices it asks that no figure holds (``paid.no_figure_says``).
+    #: The prices it asks that no figure holds (``prices.no_figure_says``).
     prices: tuple[str, ...] = ()
 
 
@@ -247,7 +248,7 @@ def card_readout(
         _not_read(abilities),
         tuple(errors),
         gift=fm.gift_word(card),
-        prices=pa.no_figure_says(card),
+        prices=pr.no_figure_says(card, board),
     )
 
 
@@ -346,6 +347,8 @@ def _part_readout(
         cast = cfam.name == fm.BODY and turned
         own = again or (cast and ch.is_casting(option))
         own = own if half is None else option == half
+        # a price stands with the line that asks it: each option's own (decision 122)
+        own = own or cfam.name == fm.PRICES
         beside = option is not None or cast or half is not None
         if (beside and not own) or not cfam.row(card, board):
             continue
@@ -366,11 +369,16 @@ class WayReadout:
     gives: fm.Figure | None
     #: The word of the gift the policy promises, "" for none.
     gift: str = ""
+    #: The mana the policy's other cost saves on the casts that pay it, where what it
+    #: gives stands in place of mana (``ways.Price.beside``); ``None``: none.
+    saves: fm.Figure | None = None
 
 
 #: The two policies, in the order :func:`way_readouts` hands them out.
 NEVER_GIVE = "never give"
 GIVE = "give whenever you can"
+#: The part of the mana that what is given stands in place of.
+SAVED = "its own cost, not paid"
 
 
 def way_readouts(
@@ -396,14 +404,17 @@ def way_readouts(
             figures = tuple(f for f in fm.figures_by_way(fam, ways, deck) if f.value)
             if figures:
                 read.append(FamilyReadout(_label(fam), figures))
-        gives = None
+        gives = saves = None
         if name == GIVE:
             unit = fm.price_unit(given.price)
             if unit:
                 casts = fm.paid_casts(card, given)
                 gives = fm.Figure(pa.PAID, casts * given.price.count, unit, fm.QUICK)
+                if given.price.beside and given.price.cut:
+                    cut = casts * given.price.cut
+                    saves = fm.Figure(SAVED, cut, fm.MANA_SAVED, fm.QUICK)
         word = fm.gift_word(card) if name == GIVE else ""
-        out.append(WayReadout(name, tuple(read), gives, word))
+        out.append(WayReadout(name, tuple(read), gives, word, saves))
     return tuple(out)
 
 

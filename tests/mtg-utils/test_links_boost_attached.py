@@ -13,8 +13,10 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils import testkit
+from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
+from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.impact import BOARDS
 
@@ -220,3 +222,58 @@ def test_the_equips_mana_prices_the_cheapest_equip_of_several(
     4.1040."""
     got = bi.boosted(testkit.test_card("Commander's Plate"), board)
     assert _between(got.asked, 3 * bonesplitter_asked)
+
+
+def _equips(name: str, board) -> float:
+    figures = fm.figures_of(fm.by_name("boost"), testkit.test_card(name), board, None)
+    (mana,) = [f for f in figures if f.part == "equips"]
+    assert mana.unit == fm.MANA_WITH_A_USE
+    assert mana.status == (bi.STATED if mana.value else None)
+    return -mana.value
+
+
+@pytest.mark.parametrize(
+    ("name", "limited", "brawl"),
+    [
+        # {1}, equip {1}: Bonesplitter's own price
+        ("Adventuring Gear", 0.5553, 0.3416),
+        # {2}, equip {2}, "remove a charge counter: equipped creature gets +2/+2"
+        ("Umezawa's Jitte", 1.2175, 0.7432),
+        # {3}, the cheaper way of its two in mana, {2}: .3665 first equips that had a
+        # use and .259 x .739 more, two mana each
+        ("Hand of Vecna", 1.1160, 0.6289),
+        # {1}, equip {2}, "whenever equipped creature attacks, it gains deathtouch"
+        ("Reaper's Talisman", 1.1106, 0.6832),
+    ],
+)
+def test_a_boost_by_a_trigger_of_an_equipment_pays_its_equips(name, limited, brawl):
+    """The creature it is on gets the boost, so it must be on one (CR 301.5c, 702.6a):
+    the same equips' mana as an Equipment with a static boost of that cost."""
+    assert _between(_equips(name, LIMITED), limited)
+    assert _between(_equips(name, BRAWL), brawl)
+
+
+def test_the_equips_of_a_static_and_of_a_trigger_are_one_price():
+    """Vulshok Morningstar and Umezawa's Jitte, {2} and equip {2} both: a static's and
+    an ability's, the same mana, once a card."""
+    assert _equips("Vulshok Morningstar", LIMITED) == pytest.approx(
+        _equips("Umezawa's Jitte", LIMITED)
+    )
+
+
+# invariant: the base pays them once too; it fails when the two are added
+def test_a_static_and_a_trigger_on_one_equipment_pay_its_equips_once():
+    """Hedron Blade: a static boost and a triggered one on the equipped creature. The
+    static's equips are the card's; the trigger's are not added to them."""
+    card = testkit.test_card("Hedron Blade")
+    static = bi.boosted(card, LIMITED).asked
+    trigger = ab.ability_boosts(card, LIMITED).equips
+    assert static > 0
+    assert trigger > 0
+    assert _equips("Hedron Blade", LIMITED) == pytest.approx(static)
+
+
+# invariant: an Equipment whose creature gets nothing that is read owes nothing here
+def test_an_equipment_that_boosts_nobody_is_charged_nothing_by_this_family():
+    assert _equips("Arc Spitter", LIMITED) == 0  # "equipped creature has '{1}: ...'"
+    assert _equips("Bonesplitter", LIMITED) > 0

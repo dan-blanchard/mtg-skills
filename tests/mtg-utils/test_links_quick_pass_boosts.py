@@ -45,9 +45,6 @@ POINTS = {
     ("Balmor, Battlemage Captain", ab.EVENT_RULE): (0.984374, 0.872190, 0.860853),
     # Q2.4, another creature entering, at its counted rate
     ("Ogre Battledriver", ab.EVENT_RULE): (0.466702, 0.465973, 0.467892),
-    # Q2.2, chapter III on turn a + 2: excludes it read on the arrival turn, 0.0574 /
-    # 0.0307 / 0.0434
-    ("History of Benalia", ab.CHAPTER): (0.167910, 0.030797, 0.043117),
     # Q2.5, a thin cell read anyway: T1 (an attack trigger on itself) and A2 (an
     # activation on one creature); excludes 0, the word
     ("Lightfoot Rogue", ab.THIN_ROW): (1.721990, 1.578792, 1.480641),
@@ -68,11 +65,13 @@ EVENTS = {
     ),
     # Q2.7, a pump-all x max(1, your creatures x attack rate): excludes no floor on
     # limited and Brawl (x 0.882, x 0.806) and the floor on Commander (1.147 -> 1)
-    # (Phalanx Tactics, "each other creature you control", in Charge's place)
-    ("Phalanx Tactics", tr.GROUP_ROW): (
-        (0.093017, 0.201409, 0.662425),
-        (0.072915, 0.157882, 0.519267),
-        (0.095299, 0.206351, 0.678679),
+    # (Tromp the Domains, +1/+1 for each basic land type: an amount nobody counts reads
+    # one creature's row of +X/+X, .0930, .2235, .6624 a copy at limited's .658 casts;
+    # .433 on Brawl, .567 x 1.147 on Commander)
+    ("Tromp the Domains", tr.GROUP_ROW): (
+        (0.093017, 0.223461, 0.662425),
+        (0.061269, 0.147191, 0.436331),
+        (0.091862, 0.220688, 0.654204),
     ),
     # PA.1, every creature of yours +1/+1: the count of a pump of all (G751), on no
     # board times what it reaches: excludes Commander's 1.147
@@ -82,18 +81,18 @@ EVENTS = {
         (0.1930, 0.0402, 1.5565),
     ),
     # Q2.6, two pump-all modes of two, each its own unit at 1/2, added: excludes one
-    # mode counted once an ability, x 0.5. +2/+0 now by the count of a pump of all
-    # (.2073, -.1273, 1.6718), +0/+2 as before (.0930, .2014, .6624)
+    # mode counted once an ability, x 0.5. +2/+0 by the count of a pump of all
+    # (.2073, -.1273, 1.6718), +0/+2 keeps .2235 and deals nothing
     ("Fortify", tr.MODAL_ROW): (
-        (0.1502, 0.0371, 1.1671),
-        (0.1171, 0.0289, 0.9103),
-        (0.1403, 0.0463, 1.0863),
+        (0.1037, 0.0481, 0.8359),
+        (0.0808, 0.0375, 0.6517),
+        (0.0893, 0.0555, 0.7199),
     ),
-    # Q2.8, the pump alone beside a Role token (R1)
+    # Q2.8, the pump alone beside a Role token (R1): +2/+0, and the Role's +0/+1
     ("Monstrous Rage", tr.BESIDE_ROW): (
-        (0.093017, 0.201409, 0.662425),
-        (0.077247, 0.167262, 0.550117),
-        (0.086600, 0.187515, 0.616728),
+        (0.093017, 0.125920, 0.662425),
+        (0.077247, 0.104572, 0.550117),
+        (0.086600, 0.117234, 0.616728),
     ),
 }
 
@@ -102,6 +101,8 @@ def _rows_of(parts) -> set[str]:
     return {name for p in parts if p.status == qp.QUICK for name, _s in p.inputs}
 
 
+# invariant: these hold on the base of 2026-12-25 too, by design; the one point the card's
+# own tokens moved (History of Benalia, chapter III) stands in test_links_own_tokens.py
 @pytest.mark.parametrize("board", range(3))
 @pytest.mark.parametrize(("name", "row"), list(POINTS))
 def test_a_one_turn_boost_reads_its_uses_by_rule_or_its_thin_cell(name, row, board):

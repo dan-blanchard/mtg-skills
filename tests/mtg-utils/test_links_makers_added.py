@@ -27,14 +27,16 @@ def _near(value: float) -> object:
 @pytest.mark.parametrize(
     ("name", "tokens", "points"),
     [
-        # a soldier as it enters, and one for each Human each time it is used
-        ("Horn of Gondor", 0.806 + 0.482, 4.64 + 1.82),
+        # a soldier as it enters, and one for each Human each time it is used: its own
+        # beside the deck's, 2.1 of them a use (``token_counts.own_tokens``)
+        ("Horn of Gondor", 0.806 + 0.482 * 2.1, 4.64 + 3.77),
         # "when you cast this spell and when this creature dies": one line, two events
         ("Eldrazi Repurposer", 0.84 + 0.495, 4.77 + 2.03),
         # "when this creature enters and whenever it attacks while saddled"
         ("Autarch Mammoth", 0.605 + 0.188, 5.58 + 1.41),
-        # an Egg given up for each 3/3 (.52 of them) comes off the two Eggs made, once
-        ("Palani's Hatcher", 1.49 + 0.52 - 0.52, 6.37 * (1 - 0.52 / 1.49) + 5.22),
+        # an Egg given up for each 3/3 (1.03 of them, 9.6 points each) comes off the two
+        # Eggs made, once
+        ("Palani's Hatcher", 1.49 + 1.03 - 1.03, 6.37 * (1 - 1.03 / 1.49) + 9.9),
     ],
 )
 # invariant: two makers on counted events are still added
