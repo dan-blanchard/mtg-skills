@@ -310,8 +310,9 @@ _REACHED: frozenset[tuple[str, ...]] = frozenset(
 )
 _ATTACKING = "Attacking"
 TARGETS_REACHED = (
-    "the target creatures it reaches: as many as it names, at most those of a"
-    " pump-all (Board.your_creatures x Board.attack_rate)"
+    "the target creatures it reaches: a further one where as many of yours attack"
+    " (Board.named_at_least at Board.attack_rate); of targets its instructions name"
+    " apart, at most those of a pump-all (Board.your_creatures x Board.attack_rate)"
 )
 MODE_SHARE = "its mode's share: one mode of the face's typed modes, each alike"
 BITE_SHARE = (
@@ -1397,6 +1398,11 @@ def _wide(link: BoostLink, card: dict, board: Board, word: str) -> Trick | None:
         if (others := _all_but(pump[0])) is not None:
             factor *= others
             rows.append(bi.PART_ROW)
+    elif (each := max(lk.each_of for lk in pump)) > 1 and link.key_units == 1:
+        # "up to two target creatures each get": a second one where a second attacks
+        factor *= bi.creatures_reached(each, board, board.attack_rate)
+        inputs.append((TARGETS_REACHED, STATED))
+        rows.append(TARGETS_ROW)
     elif targets > 1:
         factor *= min(float(targets), attackers)
         inputs.append((TARGETS_REACHED, STATED))

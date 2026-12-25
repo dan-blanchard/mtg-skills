@@ -533,7 +533,7 @@ def events(
     parts = []
     for verb, side in keys:
         sized = [
-            (getattr(got, side), rated_by_its_stay(link))
+            (getattr(got, side), rated_by_its_stay(_as_a_line(link)))
             for link, got in read
             if link.verb == verb and getattr(got, side)
         ]
@@ -552,6 +552,15 @@ def events(
         left=tuple(dict.fromkeys(left)),
         asked=sum(asked.values()),
     )
+
+
+def _as_a_line(link: EffectEventLink) -> EffectEventLink:
+    """``link`` under its own line's key where a spell has several and no choice is
+    between them: the lines of one spell are each done as it resolves (CR 608.2c), so
+    the raid copy of Howl of the Horde is one more event, not the first again."""
+    if link.delivery != "spell" or link.option or link.branch:
+        return link
+    return replace(link, ability=link.unit)
 
 
 def outcome_chance(link: EffectEventLink, board: Board) -> float:

@@ -3111,6 +3111,17 @@ def pick_reach(
     return n, boost_inputs()["mix"]["board"][_turn_key(turn)]
 
 
+def creatures_reached(each_of: int, board: Board, named: float = 1.0) -> float:
+    """How many of your creatures an instruction put on ``each_of`` of them reaches,
+    beside a first one that is there: each further one at the share of boards with as
+    many (each one counted with chance ``named``: attacking, holding a counter)."""
+    first = board.named_at_least("yours", 1, named)
+    return 1.0 + sum(
+        board.named_at_least("yours", 1 + k, named) / first if first else 0.0
+        for k in range(1, each_of)
+    )
+
+
 def _several(
     link: BoostLink, board: Board, turn: int, *, but: int, first: float
 ) -> float:
@@ -4992,6 +5003,13 @@ def link_boosted(
         once = replace(link, amount="fixed", count=1, power=1, toughness=1)
         read = link_boosted(once, card, board, when)
         if read.value:
+            on_each = link.who == "one" and not link.targeted
+            if on_each and link.acts_on == link.instruction:
+                # "on each creature you control" (Bristly Bill): a second one, where it
+                # holds a counter too
+                second = creatures_reached(1 + 1, board) - 1.0
+                many = 1.0 + second * board.with_counter
+                read = replace(read, value=read.value * many)
             return qp.quick(read, qp.row(DOUBLED_ROW))
         return read if read.word in _NOTHING else replace(read, word=DOUBLING)
     if link.on_its_return:
