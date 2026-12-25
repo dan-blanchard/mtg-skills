@@ -3667,6 +3667,52 @@ def _waits_for_combat(link: DeathLink, side: Side) -> DeathLink | None:
     return replace(link, narrowed=narrowed)
 
 
+def waits_for_a_partner(link: DeathLink, side: Side) -> tuple[DeathLink, str] | None:
+    """``link`` with no such limit, and the limit's token, where it is a removal of ONE
+    opposing creature, by a spell or an ability used once, that may only be aimed at a
+    creature by the kind it fought this turn (:data:`PARTNER`: "that blocked or was
+    blocked by a legendary creature this turn"): its card is held until such a fight
+    has been (ruling G787), as :func:`_waits_for_combat`'s is until an attack."""
+    tokens = [t for t in link.narrowed if t.startswith(f"{PARTNER}:")]
+    if (
+        not tokens
+        or side != "theirs"
+        or link.reach != "one"
+        or not link.targeted
+        or link.combat
+        or link.delivery not in ("spell", "activated")
+        or (link.delivery == "activated" and link.repeatable)
+        or link.whose not in ("theirs", "either")
+    ):
+        return None
+    narrowed = tuple(t for t in link.narrowed if t not in tokens)
+    return replace(link, narrowed=narrowed), tokens[0]
+
+
+def partner_wait(card: dict, token: str, board: Board) -> float:
+    """The chance that such a fight has been on some turn since ``card`` could be cast,
+    while the game lasts (``Board.reaches``; held from the turn its mana value allows,
+    :meth:`Arrival.first`: the draw is counted once, in the cast share this
+    multiplies). STATED, no fight by kind was counted. A turn's chance: the chance of an
+    attack (``attack_rate / attacking_in_an_attack``) times the blockers in one, times
+    the kind's share of the creatures (``Board.names``' reading of the token), times the
+    creatures that can block: theirs at your attack, yours at each opponent's (an attack
+    on another player counted as one on you). The partner is yours."""
+    per_fight = board.names((token,))
+    attack = board.attack_rate / board.attacking_in_an_attack
+    first = board.arrival.first(printed_value(card))
+    last = len(board.reaches) - 1
+    found, none = 0.0, 1.0
+    for turn in range(first, last + 1):
+        at = min(turn, last - 1)
+        there = board.mean_on("theirs", at)
+        there += board.opponents * board.mean_on("yours", at)
+        chance = min(1.0, attack * per_fight * there)
+        found += board.reaches[turn] / board.reaches[first] * none * chance
+        none *= 1 - chance
+    return found
+
+
 #: The quick pass's word of a removal of 1 damage or -1/-1, read by the next size's
 #: count (row R3.3).
 SMALLEST = "a size of 1, read as held for its size as often as a size of 2"
@@ -3739,7 +3785,7 @@ def _waits_for_its_size(card: dict, link: DeathLink, board: Board) -> DeathLink:
 #: ``WasDealtDamageThisTurn``, one that was dealt damage — Fatal Blow, a
 #: kind of its own). A timed kill of them keeps main's reading.
 _COMBAT_NARROWINGS: frozenset[str] = frozenset(
-    {"BlockingSource", "DealtDamageThisTurn", PARTNER}
+    {"BlockingSource", "DealtDamageThisTurn"}
 )
 
 
@@ -6493,6 +6539,17 @@ def _card_link_impact(
     unlimited = _waits_for_combat(link, side)
     if unlimited is not None:
         return combat_targets()["share"] * _card_link_impact(
+            card,
+            unlimited,
+            board,
+            side,
+            yours_to_pick=yours_to_pick,
+            leaves_once=leaves_once,
+        )
+    waiting = waits_for_a_partner(link, side)
+    if waiting is not None:
+        unlimited, token = waiting
+        return partner_wait(card, token, board) * _card_link_impact(
             card,
             unlimited,
             board,

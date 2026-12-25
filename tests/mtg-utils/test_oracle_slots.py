@@ -953,16 +953,20 @@ def test_a_partner_of_a_kind_is_no_one_object(card):
 @pytest.mark.parametrize(
     ("card", "low", "high"),
     [
-        # by hand: .21 of a side's creatures block when it is attacked, .095 of all are
-        # legendary, .05 of one type: .020 and .0105 of the creatures; of the two or
-        # so that are there one is such by .032 and .017, and a kill comes by .72
-        ("You Cannot Pass!", 0.015, 0.03),
-        ("Time to Reflect", 0.008, 0.016),
+        # by hand: a turn has an attack by .61 (.42 / .69), .21 of a side block, .095
+        # of creatures are legendary (.05 of one type): .0122 (.0064) a creature; with
+        # some 3.5 to 4.5 creatures on the two sides a turn holds such a fight by .047
+        # (.025); over the game's turns, each by the share of games that reach it,
+        # .32 (.19) of the plain kill's .72
+        ("You Cannot Pass!", 0.20, 0.27),
+        ("Time to Reflect", 0.11, 0.16),
     ],
 )
-def test_a_removal_of_what_a_kind_fought_takes_few(card, low, high):
+def test_a_removal_of_what_a_kind_fought_waits_for_the_fight(card, low, high):
     [figure] = [f for f in _figures(card, "leave") if f.part == "theirs" and f.value]
     assert low <= figure.value <= high
+    assert figure.status == "stated"
+    assert figure.words == (fm.PARTNER_WAIT,)
 
 
 def test_a_legendary_partner_is_not_what_is_destroyed():
