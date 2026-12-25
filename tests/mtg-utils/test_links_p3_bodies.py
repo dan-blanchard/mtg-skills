@@ -190,7 +190,8 @@ def test_counters_on_an_artifact_or_a_creature_are_two_options() -> None:
     assert laid.option is not None
     assert made.option.choice == laid.option.choice
     assert (laid.option.option, made.option.option) == (0, 1)
-    # a 0/0 with three counters, once: .789 cast x .95 x .7 x a 3/3's 12
+    # a 0/0 with three counters, once: .789 cast x .95 x .28 (a permanent of yours left
+    # this turn, counted; which half it is, is the choice of the target) x a 3/3's 12
     assert made.base == 6
-    low, high = _around(6.3)
+    low, high = _around(2.52)
     assert low < mb.made_bodies(card, LIMITED).value < high

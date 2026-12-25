@@ -8990,7 +8990,9 @@ def free_decline(root: object, wrapper: object) -> bool:
     )
 
 
-def choice_before(root: object, owner: object) -> object | None:
+def choice_before(
+    root: object, owner: object, *, conditioned: bool = False
+) -> object | None:
     """:func:`_after_your_choice` for the wrapper ``owner``: phase's "if you
     do" (``EffectOutcome``'s ``OptionalEffectPerformed``) and "when you do"
     refer to the last optional instruction before them in the chain, past
@@ -8998,7 +9000,8 @@ def choice_before(root: object, owner: object) -> object | None:
     do" — Wolf of Devil's Breach) and past one under an "if you do" of its
     own ("When you do, put a +1/+1 counter on ~, then it fights" — Ace,
     Fearless Rebel). That instruction, where it is the controller's and under
-    no condition; else ``None``."""
+    no condition (``conditioned``: or under one of its own, "If you control a Raccoon,
+    you may discard a card. If you do"); else ``None``."""
     chain: list[TypedMirrorNode] = []
     wrapper = getattr(root, "execute", None) or root
     while isinstance(wrapper, TypedMirrorNode) and wrapper is not owner:
@@ -9016,7 +9019,7 @@ def choice_before(root: object, owner: object) -> object | None:
         mine = (
             effect is not None
             and offered_to_controller(before)
-            and not _present(condition)
+            and (conditioned or not _present(condition))
             and effect_owner_player_scope(root, effect) in YOUR_ACTORS
             and not effect_decided_by_another(root, effect)
         )
@@ -17555,12 +17558,13 @@ def unless_pay_of(root: object, node: object) -> object | None:
 def bought_with_a_card(root: object, node: object) -> bool:
     """Whether ``node``'s instruction comes only where its player gave up any one card
     of their hand as the line resolved ("you may discard a card. If you do, draw a
-    card"; :func:`choice_before`); not for two cards, or one of a kind."""
+    card"; :func:`choice_before`, whatever the offer itself asks first); not for two
+    cards, or one of a kind."""
     for wrap in _iter_typed_nodes(root):
         if tag_of(getattr(wrap, "condition", None)) not in _DONE_CONDITIONS:
             continue
         if any(inside is node for inside in _iter_typed_nodes(wrap)):
-            paid = choice_before(root, wrap)
+            paid = choice_before(root, wrap, conditioned=True)
             return (
                 tag_of(paid) == "Discard"
                 and fixed_count(getattr(paid, "count", None)) == 1

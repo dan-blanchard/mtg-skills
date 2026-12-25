@@ -124,8 +124,8 @@ def test_the_two_ways_to_aim_are_options() -> None:
 
 def test_tokens_under_different_conditions_do_not_add() -> None:
     # the second asks the city's blessing too: the better of the two, not their sum
-    # (a 1/1 first striker's Cat on the rounds you gain life: 7.9 points, 15.8 if both)
-    assert 6 < token_bodies(test_card("Ocelot Pride"), LIMITED).body < 10
+    # (a Cat on .49 of 3.4 end steps, counted with its own lifelink: 12 points, 24 if both)
+    assert 10 < token_bodies(test_card("Ocelot Pride"), LIMITED).body < 14
 
 
 def test_a_split_reaches_no_further_than_the_damage() -> None:

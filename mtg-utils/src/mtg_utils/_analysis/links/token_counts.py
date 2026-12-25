@@ -714,6 +714,8 @@ def _uncounted(card: dict, link: BodyLink, board: Board) -> bool:
         # "you may have an opponent gain control of ... When you do": your own act, made
         # anew each time the trigger comes (Iroh, Tea Master), at the condition value
         return False
+    if gates.reads_all(link, card, board):
+        return False
     return holds(card, link, board) is None
 
 
@@ -726,7 +728,7 @@ def once_if_uncounted(card: dict, link: BodyLink, board: Board) -> BodyLink:
 
     if (link.price and not link.gated) or not _uncounted(card, link, board):
         return link
-    once = replace(link, repeatable=False, conditional=True)
+    once = replace(link, repeatable=False, conditional=True, held_share=None)
     return min((once, link), key=lambda one: body_worth(card, one, board, held=False))
 
 
