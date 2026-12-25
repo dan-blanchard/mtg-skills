@@ -216,10 +216,7 @@ def card_readout(
     out: list[FamilyReadout] = []
     for fam in fm.FAMILIES:
         rows = _family_rows(row, fam.name)
-        # what a player gives up of their choice (your price, or an opponent's way out)
-        # is printed in the removal family, lines or none
-        given = fam.units[0] == fm.CREATURES_REMOVED and fm.gives_up(card, board)
-        if not (rows or given):
+        if not (rows or fm.without_a_line(fam, card, board)):
             continue
         if fam.read is None:
             out.append(FamilyReadout(_label(fam), (), (NO_NUMBER,)))
@@ -323,7 +320,10 @@ def _part_readout(
     for fam in fm.FAMILIES:
         try:
             rows, _units = fm.rows_by_way(fam, ways)
-            if not rows:
+            tucks = fam.name == "draw" and any(
+                fm.without_a_line(fam, way, on) for way, on in ways
+            )
+            if not (rows or tucks):
                 continue
             if fam.read is None:
                 out.append(FamilyReadout(_label(fam), (), (NO_NUMBER,)))

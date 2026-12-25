@@ -1305,6 +1305,16 @@ def gives_up(card: dict, board: Board) -> bool:
     return bool(price_paid(card, board) or lim.permanents_given(card, board))
 
 
+def without_a_line(fam: Family, card: dict, board: Board) -> bool:
+    """Whether ``fam`` has a figure for a card with none of its lines: what a player
+    gives up of their choice, in the removal family (:func:`gives_up`); the draw a
+    permanent put into its owner's library costs them, in the card family
+    (``draw_impact.theirs_not_drawn``)."""
+    if fam.units[0] == CREATURES_REMOVED:
+        return gives_up(card, board)
+    return fam.read is _draw_read and bool(di.theirs_not_drawn(card, board))
+
+
 def _given_instead(card: dict, board: Board) -> tuple[Figure, ...]:
     """The permanents opponents give to be spared the life the card takes ("unless they
     sacrifice a nonland permanent of their choice or discard a card"): a creature as

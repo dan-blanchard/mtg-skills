@@ -354,7 +354,8 @@ def body_locked(card: dict, board: Board) -> BodyLocked:
         }
         mix = boost_inputs()["mix"]["board"][_turn_key(turn)]
         points += share * held * _on_cell(mix, taken)
-    removed, _link = impact(card, board, _THEIRS)
+    # what its own line puts into a library is no more held than what it kills
+    removed, _link = impact(card, board, _THEIRS, tucks_whole=True)
     cast = held * sum(share for _turn, share in arrival_rows(card, board))
     share = max(0.0, 1 - removed / cast) if cast else 0.0
     if not share:

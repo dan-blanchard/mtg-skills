@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import pytest
 
+from mtg_utils._analysis import value_readout
 from mtg_utils._analysis.links import draw_impact, families, impact
 from mtg_utils._analysis.links import noncreature_impact as nc
 from mtg_utils._analysis.links.deaths import card_leave_links
@@ -202,3 +203,32 @@ def test_what_an_opponent_draws_and_what_he_misses_are_one_figure() -> None:
 def test_a_land_put_on_top_costs_its_owner_the_draw_too() -> None:
     got = draw_impact.theirs_not_drawn(test_card("Plow Under"), COMMANDER)
     assert -0.56 <= got <= -0.45
+
+
+def _read_out(name: str, family: str) -> dict[str, float]:
+    got = value_readout.card_readout(test_card(name), LIMITED)
+    assert not got.errors
+    return {
+        f.part: f.value for x in got.families if x.family == family for f in x.figures
+    }
+
+
+@pytest.mark.parametrize(
+    "name", ["Isolation at Orthanc", "Run Out of Town", "Temporal Cleansing"]
+)
+def test_a_card_with_no_draw_of_its_own_reads_out_the_draw_it_costs(name: str) -> None:
+    """The readout asks a family for a card that prints none of its lines
+    (``families.without_a_line``)."""
+    lost = draw_impact.theirs_not_drawn(test_card(name), LIMITED)
+    assert -0.45 < lost < -0.3
+    assert _read_out(name, "card draw") == {
+        families.DRAW_THEIRS_GAINED: pytest.approx(lost)
+    }
+    assert not _read_out("Watery Grasp", "card draw")
+    assert not _read_out("Unsummon", "card draw")
+
+
+# invariant: what the Aura's own line takes off the board was never the lock's to hold
+def test_a_lock_that_ends_in_the_library_is_worth_what_it_was() -> None:
+    held = _read_out("Stay Hidden, Stay Silent", "locks")
+    assert held["theirs: the body locked"] == pytest.approx(2.152, abs=0.01)
