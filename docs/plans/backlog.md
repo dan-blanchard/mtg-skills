@@ -6648,13 +6648,8 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
     defender" types ``CanAttackWithDefender`` with ``affected: SelfRef`` and the
     equipped creature only in its condition; it should affect the equipped
     creature (a ledger row).
-  - *A zone's owner dropped.* Soovril, Patient Antiquarian's "nonland card in
-    exile that was put there from your graveyard" types
-    ``ZoneChangedThisTurn{from: Graveyard}`` with no owner, so its "gains
-    suspend" can't be told yours (a ledger row; the typed grants are
-    ``crosswalk.suspends_own_card``'s). The Eleventh Doctor's "If it doesn't
-    have suspend, it gains suspend" is a ``keyword_anaphor_resolution_time_pick``
-    residue (a ledger row).
+  - The Eleventh Doctor's "If it doesn't have suspend, it gains suspend" is a
+    ``keyword_anaphor_resolution_time_pick`` residue (a ledger row).
   - Single cards, as ledger rows (card: phase emits → should emit):
     Furygale Flocking: "create two 3/3 … Elemental creature tokens with flying"
     → a ``SwallowedClause`` warning, no ``Token`` → a ``Token`` with
@@ -8870,7 +8865,9 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 
 ### Left by `rules-2b` (2026-12-25)
 
-- Not reached: "put there [from <zone>] this turn" (Soovril, The Weaver King, Coram, Abyssal Harvester, Ghost of Ramirez DePietro).
+- "That was put there [from <zone>] this turn" is read since `rules-2c`, but for "was discarded or put there from a library" (Ghost of Ramirez
+  DePietro: phase has no filter for a card discarded this turn), a leave to play cards from there (Coram, the Undertaker) and "for each
+  opponent, put a creature card from that player's graveyard ... onto the battlefield" (The Weaver King).
 - phase drops half of a sentence and no rule of ours mends it yet: Wallop's "with flying" on one of two colors, Invasion of Regatha's second
   damage. Cut Short's "activated this turn" has no filter in phase.
 - Timecrafting's mode "Put X time counters" stays parked; why is not found.

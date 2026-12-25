@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from mtg_utils._card_ir.oracle import oracle_target, read_own_words
+from mtg_utils._card_ir.oracle import assembly, oracle_target, read_own_words
 from mtg_utils._card_ir.oracle.context import ParseContext
 from mtg_utils._card_ir.oracle.oracle_effect import sequence
 from mtg_utils.testkit import test_phase_records
@@ -129,6 +129,69 @@ def test_a_creature_is_chosen_where_you_discarded():
     assert picked["condition"]["signal"] == "OptionalEffectPerformed"
 
 
+# ── Where a card lies, and when it was put there ─────────────────────────────
+
+
+def _lies(zone: str, **put: str) -> list[dict]:
+    came = {"type": "ZoneChangedThisTurn", **put, "to": zone}
+    return [{"type": "InZone", "zone": zone}, came]
+
+
+def test_a_card_that_was_put_there_this_turn():
+    """Abyssal Harvester: phase had no word of when the card came, and the exile last
+    until end of turn."""
+    before, after = _records("Abyssal Harvester")
+    was, now = (rec["abilities"][0] for rec in (before, after))
+    assert (was["duration"], now["duration"]) == ("UntilEndOfTurn", None)
+    assert _said(was["effect"]["target"])[0][2] == _lies("Graveyard")[:1]
+    assert _said(now["effect"]["target"]) == [(["Creature"], None, _lies("Graveyard"))]
+    assert was["sub_ability"] == now["sub_ability"]
+
+
+def test_a_card_put_there_from_your_graveyard_is_yours():
+    """Soovril, Patient Antiquarian; a card lies in its owner's graveyard (CR 400.3)."""
+    effect = _one("Soovril, Patient Antiquarian", "PutCounter")
+    here = _lies("Exile", **{"from": "Graveyard"})
+    ((types, whose, props),) = _said(effect["target"])
+    assert (types, whose) == (["Card", {"Non": "Land"}], None)
+    assert props == [*here, {"type": "Owned", "controller": "You"}]
+
+
+@pytest.mark.parametrize(
+    ("name", "words"),
+    [
+        ("Disposal Mummy", "Exile target card from an opponent's graveyard."),
+        ("Ruin Rat", "Exile target card from an opponent's graveyard."),
+        (
+            "Captain N'ghathrod",
+            (
+                "Choose target artifact or creature card in an opponent's graveyard that "
+                "was put there from their library this turn."
+            ),
+        ),
+        (
+            "Grim Return",
+            (
+                "Choose target creature card in a graveyard that was put there from the "
+                "battlefield this turn."
+            ),
+        ),
+        (
+            "Night Nurse, Healer of Heroes",
+            (
+                "Choose target permanent card in your graveyard that was put there from "
+                "anywhere this turn."
+            ),
+        ),
+    ],
+)
+def test_where_a_card_came_from_is_written_as_phase_writes_it(name, words):
+    ours = _reads(words)
+    assert ours is not None
+    (theirs,) = _nodes(test_phase_records(name), ours["type"])
+    assert assembly._same(ours, theirs)
+
+
 APART = {
     "type": "SharesQuality",
     "quality": "Power",
@@ -230,6 +293,53 @@ def test_a_size_of_its_own_and_one_beside_another(words, held):
             "Destroy target creature with an even number of counters on it.",
             "Destroy target creature with a counter on it.",
         ),
+        # when and from where it was put there, and whose that place is
+        (
+            "Exile target card from a graveyard that was put there last turn.",
+            "Exile target card from a graveyard that was put there this turn.",
+        ),
+        (
+            "Exile target card from a graveyard that was put there.",
+            "Exile target card from a graveyard that was put there this turn.",
+        ),
+        (
+            "Exile target card from a graveyard that was not put there this turn.",
+            "Exile target card from a graveyard that was put there this turn.",
+        ),
+        (
+            (
+                "Choose target card in a graveyard that was put there from their library "
+                "this turn."
+            ),
+            (
+                "Choose target card in an opponent's graveyard that was put there from "
+                "their library this turn."
+            ),
+        ),
+        (
+            (
+                "Choose target card in a graveyard that was discarded or put there from a "
+                "library this turn."
+            ),
+            (
+                "Choose target card in a graveyard that was put there from a library this "
+                "turn."
+            ),
+        ),
+        (
+            (
+                "Choose target card in an opponent's graveyard that was put there from "
+                "your library this turn."
+            ),
+            (
+                "Choose target card in a graveyard that was put there from your library "
+                "this turn."
+            ),
+        ),
+        (
+            "Destroy target creature that was put there this turn.",
+            "Destroy target creature with a counter on it.",
+        ),
         # as great as another's is not the most of a group
         (
             "Destroy target creature with the greatest power.",
@@ -308,6 +418,7 @@ def test_a_number_that_no_body_names_does_not_stop_the_write():
         ("parked", ("Shivan Sand-Mage", "Timebender", "Old Man Willow")),
         ("parked", ("Shackles of Treachery", "Penregon Besieged", "Azra Oddsmaker")),
         ("parked", ("Sigarda's Vanguard", "Sigardian Zealot")),
+        ("dropped", ("Abyssal Harvester", "Soovril, Patient Antiquarian")),
     ],
 )
 def test_which_objects_canary(line, names):

@@ -5887,19 +5887,6 @@ _KEYWORD_BODY_ROWS: tuple[tuple[str, str, str, str, tuple[str, ...], str], ...] 
         r"\byou may exile it and put three time counters on it\b",
     ),
     (
-        "graveyard_card_suspended_owner_dropped",
-        "haste",
-        "dropped_clause",
-        (
-            "Soovril, Patient Antiquarian's 'target nonland card in exile that was "
-            "put there from your graveyard this turn' (typed with no owner, so "
-            "``crosswalk.suspends_own_card`` can't tell it's yours) that 'gains "
-            "suspend' (CR 702.62a: a creature spell cast this way gains haste)"
-        ),
-        ("Soovril, Patient Antiquarian",),
-        r"\bput there from your graveyard this turn\. If it doesn't have suspend\b",
-    ),
-    (
         "each_other_player_dragon_flying",
         "flying",
         "grammar_straggler",

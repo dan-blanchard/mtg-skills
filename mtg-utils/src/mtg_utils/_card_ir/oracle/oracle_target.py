@@ -253,11 +253,71 @@ WITH = comb.alt(
 )
 
 
-_IN_ZONE = _prop("InZone", zone="Graveyard")
-_YARD = comb.preceded(
-    comb.alt(comb.tag("from "), comb.tag("in ")),
-    one_of({"your graveyard": "You", "a graveyard": None}),
+#: Where a card lies and whose that place is.
+_LIES = comb.alt(
+    comb.preceded(
+        comb.alt(comb.tag("from "), comb.tag("in ")),
+        one_of(
+            {
+                "your graveyard": ("Graveyard", "You"),
+                "a graveyard": ("Graveyard", None),
+                "an opponent's graveyard": ("Graveyard", "Opponent"),
+                "all graveyards": ("Graveyard", None),
+                "your opponents' graveyards": ("Graveyard", "Opponent"),
+            }
+        ),
+    ),
+    comb.value(("Exile", None), lit("in exile")),
 )
+#: Where it was put there from, and whose that place was: nothing of either where the
+#: words name none.
+_FROM = comb.preceded(
+    comb.tag("from "),
+    one_of(
+        {
+            "anywhere": (None, None),
+            "the battlefield": ("Battlefield", None),
+            "a library": ("Library", None),
+            "your library": ("Library", "You"),
+            "their library": ("Library", "Opponent"),
+            "a graveyard": ("Graveyard", None),
+            "your graveyard": ("Graveyard", "You"),
+        }
+    ),
+)
+_PUT_THERE = say(
+    "that",
+    comb.alt(lit("was"), lit("were")),
+    "put there",
+    comb.opt(_FROM),
+    "this turn",
+).map(lambda read: read[1] or (None, None))
+
+
+def _lying_there(s: str) -> tuple[tuple[str | None, list[dict]], str] | None:
+    """ "in your graveyard", "from an opponent's graveyard that was put there from their
+    library this turn": whose the card is where it is yours, and what is said of it. A
+    card lies in its owner's graveyard and was in its owner's hand or library (CR
+    400.3): of another place it is said by its owner."""
+    read = _LIES.run(s)
+    if read is None:
+        return None
+    (zone, whose), rest = read
+    here = _prop("InZone", zone=zone)
+    owned = [_prop("Owned", controller="Opponent")] if whose == "Opponent" else []
+    put = comb.preceded(comb.tag(" "), _PUT_THERE).run(rest)
+    yours = whose if whose == "You" else None
+    if put is None:
+        return (yours, [*owned, here]), rest
+    (origin, of), rest = put
+    if origin == zone or (of == "Opponent" and whose != of):
+        return None  # "their library": of a player nobody named
+    if of == "You" and whose != "You":
+        if whose is not None:
+            return None
+        owned = [_prop("Owned", controller="You")]
+    came = {"from": origin, "to": zone} if origin else {"to": zone}
+    return (yours, [*owned, here, _prop("ZoneChangedThisTurn", **came)]), rest
 
 
 #: What two objects may have in common, by phase's ``SharesQuality``.
@@ -357,11 +417,12 @@ def _after_noun(
             owner, s = read
         elif not zoned and (read := beside.run(s[1:])) is not None:
             props, s = [*props, read[0]], read[1]
-        elif owner is None and not zoned and (read := _YARD.run(s[1:])) is not None:
-            (owner, s), zoned = read, True
+        elif owner is None and not zoned and (read := _lying_there(s[1:])) is not None:
+            ((owner, there), s), zoned = read, True
+            props = [*props, *there]
         else:
             break
-    return owner, [*props, *([_IN_ZONE] if zoned else [])], zoned, s
+    return owner, props, zoned, s
 
 
 #: "Suspended card", "suspended card you own": in exile, with suspend and a time counter
@@ -489,6 +550,19 @@ def one_of_its_group(node: dict) -> dict:
             case {"value": {"qty": {"source": {"filter": {"controller": whose}}}}}:
                 return {**node, "controller": node["controller"] or whose}
     return node
+
+
+def lies_in(node: dict) -> str | None:
+    """The zone the words say a card is in, the same for every kind of ``node``. Not
+    where they say whose by its owner ("from an opponent's graveyard"): phase then has
+    the zone on the filter alone."""
+    zones: set[str | None] = set()
+    for kind in node.get("filters") or [node]:
+        props = kind.get("properties") or ()
+        by_its_owner = any(prop["type"] == "Owned" for prop in props)
+        there = [prop["zone"] for prop in props if prop["type"] == "InZone"]
+        zones.add(there[0] if there and not by_its_owner else None)
+    return zones.pop() if len(zones) == 1 else None
 
 
 def _kinds(found: list[Filter]) -> frozenset[str]:

@@ -606,7 +606,7 @@ def test_a_kill_told_by_the_revealed_card_takes_the_enchanted_creature():
         ("You", "Land", True),
         # invariant: an opponent's card is no creature spell of yours
         ("Opponent", "Land", False),
-        (None, "Land", False),
+        (None, "Land", True),  # as our own parser reads the card
         ("You", "Creature", False),  # invariant: "target noncreature card"
     ],
 )
@@ -614,7 +614,7 @@ def test_a_card_in_exile_given_suspend_is_its_owners(owner, without, yours):
     """Soovril: "put two time counters on target nonland card in exile that was put
     there from your graveyard this turn ... it gains suspend". A card in exile has
     an owner and no controller (CR 108.4); a creature spell cast by suspend gains
-    haste (CR 702.62a)."""
+    haste (CR 702.62a). Phase drops whose graveyard, and our own parser adds it."""
     rec = copy.deepcopy(_record("Soovril, Patient Antiquarian"))
     target = rec["abilities"][0]["effect"]["target"]
     target["type_filters"] = ["Card", {"Non": without}]
