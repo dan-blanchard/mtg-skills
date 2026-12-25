@@ -50,7 +50,7 @@ def _ability(name: str) -> list:
         # three power fewer keep yours as three toughness more do
         ("Deceive the Messenger", "B6.5", (0.0, 0.214040, 0.0)),
         # double strike alone kills, keeps and hits twice (CR 702.4b)
-        ("Assault Strobe", "B6.4", (0.088564, 0.307892, 1.492460)),
+        ("Assault Strobe", "B6.4", (0.088564, 0.139375, 1.492460)),
         # first strike and deathtouch read as strike: your creature still kept
         ("Stingerquill Charm", "B6.4", (0.036104, 0.102631, 0.0)),
     ],

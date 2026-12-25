@@ -86,7 +86,7 @@
    {
     "name": "script",
     "path": "~/mtg/tuner-work/cause-graph/impact/boost-number-b4/trick_inputs.py",
-    "sha256": "355b0d34269615d947ad36c90328b592b129ef6b7b8c25779b404ad2689c4e27"
+    "sha256": "3f60f1f5446e2ce533f60dd7924ae7db1b66ad5f652293dd883b86fec7ec0b50"
    },
    {
     "name": "export",
@@ -106,7 +106,7 @@
    },
    "plan": "~/mtg/tuner-work/cause-graph/impact/judged-boosts/PLAN.md",
    "read_from_single_casts": 1000,
-   "what": "the rows R1 and R2 split by what the pump gives: `saved_by_toughness`, `by_power` (kills, damage), `by_keyword` and power (evasion, strike), a figure a copy seen at its ROW's cast share, with its casts and two errors a cast (error_casts: chance; error_cards: between its members). A cell with `read` false (under the line of counted casts) is not read"
+   "what": "the rows R1 and R2 split by what the pump gives: `saved_by_toughness`, `by_power` (kills, damage), `by_keyword` and power (evasion, strike), `saved_by_keyword` and toughness (R2|strike: first and double strike apart, a cut CHOSEN AFTER ITS FIGURES WERE SEEN, 2026-12-25, G788 (2)), a figure a copy seen at its ROW's cast share, with its casts and two errors a cast (error_casts: chance; error_cards: between its members). A cell with `read` false (under the line of counted casts) is not read"
   },
   "statuses": {
    "cast_share": "MEASURED on limited; Brawl and Commander read the board's own (Board.arrival)",
@@ -1118,6 +1118,74 @@
      "2": "R2|strike"
     },
     "mean_power": 2.3464748844835297,
+    "saved_by_keyword": {
+     "doublestrike": {
+      "1": {
+       "cards": [
+        "Uncaged Fury"
+       ],
+       "casts": 7278.817915050155,
+       "read": true,
+       "saved": 0.13937524050827801,
+       "saved_a_cast": {
+        "counted_casts_alone": 0.2329927651763921,
+        "error_cards": null,
+        "error_casts": 0.013118042339810716,
+        "mean": 0.20519316240284022
+       },
+       "single_casts": 1469
+      }
+     },
+     "firststrike": {
+      "0": {
+       "cards": [
+        "Rig for War",
+        "Smaug's Fury",
+        "Sure Strike"
+       ],
+       "casts": 28927.792087175163,
+       "read": true,
+       "saved": 0.30789174522623425,
+       "saved_a_cast": {
+        "counted_casts_alone": 0.4909591326602584,
+        "error_cards": 0.040977560799777546,
+        "error_casts": 0.006244992203728956,
+        "mean": 0.4532891254594697
+       },
+       "single_casts": 7869
+      },
+      "1": {
+       "cards": [
+        "Quick Draw"
+       ],
+       "casts": 5181.278419320701,
+       "read": true,
+       "saved": 0.340707306071839,
+       "saved_a_cast": {
+        "counted_casts_alone": 0.519935386423264,
+        "error_cards": null,
+        "error_casts": 0.014219659367166524,
+        "mean": 0.5016013556760879
+       },
+       "single_casts": 1751
+      },
+      "2": {
+       "cards": [
+        "Interjection"
+       ],
+       "casts": 7109.111578453985,
+       "read": true,
+       "saved": 0.22125057932540088,
+       "saved_a_cast": {
+        "counted_casts_alone": 0.3426246599570585,
+        "error_cards": null,
+        "error_casts": 0.011981892839000943,
+        "mean": 0.3257329342692187
+       },
+       "single_casts": 2329
+      }
+     }
+    },
     "saved_by_toughness": {
      "0": {
       "cards": [

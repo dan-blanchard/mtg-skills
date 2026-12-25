@@ -37,6 +37,7 @@ def _quick(got: tr.Tricks) -> set[str]:
         (row, "saved_by_toughness", "saved", "saved")
         for row in ("R1", "R1|3-4", "R2", "R2|evasion", "R2|other", "R2|strike")
     ]
+    + [("R2|strike", "saved_by_keyword", "saved", "saved")]
     + [
         (row, "by_power", event, event)
         for row in ("R1", "R1|3-4", "R2", "R2|other")
@@ -46,6 +47,8 @@ def _quick(got: tr.Tricks) -> set[str]:
 def test_the_cells_weighed_by_their_casts_are_the_row(row, split, event, of_row):
     held = tr.trick_inputs()["rows"][row]
     cells = held["split"][split].values()
+    if split == "saved_by_keyword":
+        cells = [c for by_toughness in cells for c in by_toughness.values()]
     casts = math.fsum(c["casts"] for c in cells)
     back = math.fsum(c[event] * c["casts"] for c in cells) / casts
     assert back == pytest.approx(held[of_row], abs=1e-9)
@@ -102,7 +105,8 @@ def test_a_pump_of_power_alone_saves_nobody(name):
         ("Titanic Growth", 0.223461),  # +4/+4
         ("Killian's Confidence", 0.12592),  # +1/+1
         ("Yip Yip!", 0.21404 + 0.0130),  # +2/+2 in its own band, and its rider
-        ("Uncaged Fury", 0.223095),  # +1/+1 and double strike
+        ("Uncaged Fury", 0.139375),  # +1/+1 and double strike
+        ("Quick Draw", 0.340667),  # +1/+1 and first strike
         ("The Chase Is On", 0.307892),  # +3/+0, first strike keeps it (CR 702.7b)
     ],
 )
@@ -116,6 +120,20 @@ def test_no_toughness_beside_a_keyword_nobody_cast_reads_the_pump_of_all():
     got = _got("Scathing Shadelock")
     assert _near(got.kept, -0.1273)
     assert "PG.1" in _quick(got)
+
+
+def test_double_strike_keeps_what_its_own_card_keeps():
+    """Uncaged Fury, the one double strike pump counted (1,469 casts): .139 a copy
+    seen. Twice the Rage, double strike with no toughness, reads it too (its share of
+    the casts, .76), never first strike's .308; a stand-in that says it reads HIGH."""
+    cells = tr.trick_inputs()["rows"]["R2|strike"]["split"]["saved_by_keyword"]
+    (counted,) = cells["doublestrike"].values()
+    assert (counted["single_casts"], counted["read"]) == (1469, True)
+    name = "Two-Headed Hunter // Twice the Rage"
+    got = _got(name)
+    assert _near(got.kept, 0.139375)
+    assert "PG.2" in _quick(got)
+    assert abs(_by_ways(name, im.LIMITED, "yours, kept by a trick") - 0.106) < 0.002
 
 
 # ── power deals ────────────────────────────────────────────────────────────────────

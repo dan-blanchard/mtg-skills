@@ -1317,12 +1317,26 @@ def _brought(kws: frozenset[str]) -> tuple[str, ...]:
     )
 
 
-def _kept(row: str, toughness: int | None) -> tuple[float, str]:
-    """(your creatures kept by a pump of that toughness, a copy seen of ``row``; the
-    quick row of a stand-in): the row's own cell, its row pooled's, or the pump of
-    all's where neither was counted (``kept_from``)."""
+def _kept(row: str, given: Given) -> tuple[float, str]:
+    """(your creatures kept by what the pump gives, a copy seen of ``row``; the quick
+    row of a stand-in). A row cut by strike keyword too reads the cell of the keyword,
+    double strike before first strike, at the nearest toughness counted with it. Else
+    the row's own toughness cell, its row pooled's, or the pump of all's where neither
+    was counted (``kept_from``)."""
     rows, edges = trick_inputs()["rows"], trick_inputs()["read"]["steps"]
+    toughness = given.toughness
     at = str(max(e for e in edges if toughness is None or e <= toughness))
+    for kw, cells in sorted(rows[row]["split"].get("saved_by_keyword", {}).items()):
+        if kw not in given.keywords:
+            continue
+        counted = [int(t) for t, cell in cells.items() if cell["read"]]
+        if not counted:
+            continue
+        near = min(counted, key=lambda t: (abs(t - int(at)), t))
+        stand = "" if near == int(at) else GAVE_MORE_ROW
+        if near < int(at):
+            stand = GAVE_LESS_ROW
+        return cells[str(near)]["saved"], stand
     holder = rows[rows[row]["split"]["kept_from"][at]]
     of_all = "split" not in holder
     cells = (holder if of_all else holder["split"])["saved_by_toughness"]
@@ -1378,7 +1392,7 @@ def _events(
     got = {_KILLS: pooled["kills"], _KEPT: pooled["saved"], _DAMAGE: pooled["damage"]}
     stands: list[str] = []
     if "split" in pooled:
-        got[_KEPT], stand = _kept(row, given.toughness)
+        got[_KEPT], stand = _kept(row, given)
         stands += [stand] if _KEPT in parts else []
         cell, stand = _dealt(row, given)
         dealt = {_KILLS, _DAMAGE} & set(parts)
