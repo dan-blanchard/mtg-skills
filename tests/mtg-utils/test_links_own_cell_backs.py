@@ -425,13 +425,12 @@ def test_the_price_of_a_counted_turning_is_paid_as_often_as_it_turns(board, low,
 def test_a_cards_own_return_answers_for_no_other_card_of_its_line():
     """ "Put all creature cards from all graveyards onto the battlefield under your
     control. Exile this Saga, then return it": two returns on one line, and the figure
-    of the Saga's own reads nothing of the graveyards (which have no number), and
-    the graveyards' word leaves both open: no figure holds them."""
+    of the Saga's own reads nothing of the graveyards (which have no number): their
+    word leaves the line open. The Saga's own exile and return are the event the line
+    is learned by (``re-entered``)."""
     card = test_card("Sheoldred")
     rows = ac.classify(fm.card_row(card))
-    assert [one.silent for one in rows if one.silent] == [
-        (answers.BESIDE_ITS_OWN, "ChangeZone/Battlefield")
-    ]
+    assert [one.silent for one in rows if one.silent] == [(answers.BESIDE_ITS_OWN,)]
     assert ac.card_class(rows) == "partly"
     # one return alone is answered by its own figure (Vorinclex's chapter waits for
     # the count of its fights' own dead, and for that alone)
