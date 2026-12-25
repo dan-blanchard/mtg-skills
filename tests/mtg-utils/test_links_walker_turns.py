@@ -33,6 +33,7 @@ def _near(got: float, hand: float) -> bool:
     return hand * 0.995 <= got <= hand * 1.005
 
 
+# invariant: an option holds more fields; a walker's choice reads as it did
 @pytest.mark.parametrize(
     ("name", "expected"),
     [
