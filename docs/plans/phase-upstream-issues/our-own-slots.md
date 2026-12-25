@@ -49,7 +49,7 @@ the fact; **Looked for**, the types read and the words they were searched by.
 
 - **Says**: "was blocked by", with a kind behind it (Time to Reflect: "target creature that blocked or was blocked by a Zombie this
   turn").
-- **Declared** in `types/ability.rs`, `CombatRelationSubject` (which is no longer `Copy`; the filter is boxed for its size):
+- **Declared** in `types/ability.rs`, `CombatRelationSubject` (which is no longer `Copy` or `Hash`; the filter is boxed for its size):
 
 ```rust
     /// CR 509.1g: any creature matching the filter ("blocked or was blocked by a Zombie this turn"): the partner is a kind, not
