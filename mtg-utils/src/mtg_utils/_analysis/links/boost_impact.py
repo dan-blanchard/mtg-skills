@@ -2360,6 +2360,8 @@ def _with_its_own(
         at=token_counts.moment(link),
         unit=link.unit if _made_before(link) else "",
         face=link.card,
+        came=token_counts.came_on(link, turn),
+        waits=token_counts.waits(link, board),
     )
     held: list[tuple[CreatureBody, float]] = []
     for made, count in own:

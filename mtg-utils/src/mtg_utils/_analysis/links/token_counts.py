@@ -839,6 +839,7 @@ def _things_alive(
     at: Moment,
     but: str,
     came: int | None,
+    waits: bool,
 ) -> float:
     """How many predefined tokens of a kind the card's own lines have made are still
     there on own turn ``turn``, for each copy out then (:func:`_Copies`): made at their
@@ -849,7 +850,7 @@ def _things_alive(
     from mtg_utils._analysis.links.effect_events_impact import unit_use_turns
     from mtg_utils._analysis.links.impact import PASSED_STEPS, _figure
 
-    copies, total = _copies(card, board, came), 0.0
+    copies, total = _copies(card, board, came, waits=waits), 0.0
     used = float(_figure("token_cracked", "value"))
     for tree, index, node, many in _things(card, narrowed):
         if f"{tree.name}|{index}" == but:
@@ -874,14 +875,20 @@ def _things_alive(
 class _Copies(NamedTuple):
     """The copies of a card by the turn each came, each with its weight on every later
     own turn (``impact.arrival_profiles``), and the arrival a question is asked of
-    (``None``: every one)."""
+    (``None``: every one; with ``waits`` those of an earlier turn alone, for a use that
+    a creature new that turn can't make, CR 302.6)."""
 
     rows: Mapping[int, Mapping[int, float]]
     came: int | None
+    reaches: tuple[float, ...]
+    waits: bool = False
 
     def out(self, turn: int) -> float:
-        held = self.rows.values() if self.came is None else (self._of(self.came),)
-        return sum(row.get(turn, 0.0) for row in held)
+        held = self.rows if self.came is None else (self.came,)
+        return sum(self._of(a).get(turn, 0.0) for a in held if self._able(a, turn))
+
+    def _able(self, came: int, turn: int) -> bool:
+        return not (self.waits and came == turn)
 
     def _of(self, came: int) -> Mapping[int, float]:
         return self.rows.get(came) or {}
@@ -890,18 +897,49 @@ class _Copies(NamedTuple):
         """For what a line does on own turn ``on``, how much of it stands beside each
         copy asked of that is out on ``turn``: a line that comes ``again`` is every
         copy's that was out, one that comes once, ``lag`` turns after its card, those
-        copies' alone."""
+        copies' alone (a chapter's uses are not scaled by its Saga's stay,
+        ``impact.at_chapter``: what they brought is there beside the Sagas that are)."""
         first = on - lag
-        went = tuple(self.rows.values()) if again else (self._of(first),)
+        went = tuple(self.rows) if again else (first,)
         asked = went
         if self.came is not None:
-            asked = (self._of(self.came),) if again or first == self.came else ()
-        then, out = sum(row.get(on, 0.0) for row in went), self.out(turn)
-        still = sum(row.get(turn, 0.0) for row in asked if row.get(on))
+            asked = (self.came,) if again or first == self.came else ()
+        then = sum(self._of(a).get(on, 0.0) for a in went)
+        if lag and not again and first > 0:
+            then = self._of(first).get(first, 0.0)
+            then *= self.reaches[on] / self.reaches[first]
+        out = self.out(turn)
+        still = sum(
+            self._of(a).get(turn, 0.0)
+            for a in asked
+            if self._of(a).get(on) and self._able(a, turn)
+        )
         return still / then / out if then and out else 0.0
 
 
-def _copies(card: dict, board: Board, came: int | None = None) -> _Copies:
+def came_on(asker: object, turn: int) -> int | None:
+    """The turn the copies came whose line ``asker`` comes on own turn ``turn``: a
+    chapter is asked of those that came so many turns before (CR 715.2b); ``None``: of
+    every copy out."""
+    chapter = getattr(asker, "chapter", 0)
+    return (
+        turn - chapter + 1 if chapter and not getattr(asker, "read_ahead", 0) else None
+    )
+
+
+def waits(asker: object, board: Board) -> bool:
+    """Whether a use of a line waits out the summoning sickness of its card
+    (``impact.sick_wait``), so that no copy new that turn makes it."""
+    from mtg_utils._analysis.links.impact import sick_wait
+
+    return bool(
+        getattr(asker, "sick", False) and sick_wait(cast("Any", asker), board)[0]
+    )
+
+
+def _copies(
+    card: dict, board: Board, came: int | None = None, *, waits: bool = False
+) -> _Copies:
     from mtg_utils._analysis.links.impact import (
         arrival_profiles,
         printed_value,
@@ -909,7 +947,7 @@ def _copies(card: dict, board: Board, came: int | None = None) -> _Copies:
     )
 
     held = arrival_profiles(printed_value(card), board, stays_as(card))
-    return _Copies({a: dict(rows) for a, rows in held}, came)
+    return _Copies({a: dict(r) for a, r in held}, came, board.reaches, waits)
 
 
 def own_number(
@@ -922,9 +960,8 @@ def own_number(
     another counting line makes at that number too."""
     link = cast("Any", asker)
     unit, ability = getattr(link, "unit", ""), getattr(link, "ability", "")
-    # a chapter is asked of the copies that came so many turns before
-    chapter = getattr(link, "chapter", 0) if not getattr(link, "read_ahead", 0) else 0
-    came = turn - (chapter - 1) if chapter else None
+    came = came_on(link, turn)
+    later = waits(asker, board)
     own = own_tokens(
         card,
         narrowed,
@@ -936,9 +973,11 @@ def own_number(
         ability=ability,
         followed=bool(getattr(link, "followed", False)),
         came=came,
+        waits=later,
     )
+    at = moment(link)
     return sum(one.count for one in own) + _things_alive(
-        card, narrowed, board, turn, at=moment(link), but=unit, came=came
+        card, narrowed, board, turn, at=at, but=unit, came=came, waits=later
     )
 
 
@@ -1000,6 +1039,7 @@ def own_tokens(
     ability: str = "",
     followed: bool = False,
     came: int | None = None,
+    waits: bool = False,
 ) -> tuple[OwnToken, ...]:
     """The creature tokens of the kind ``narrowed`` names that the card's own lines have
     made and that stand beside it on own turn ``turn``, FOR EACH COPY OUT THEN (a spell:
@@ -1009,10 +1049,11 @@ def own_tokens(
     on the copies still out: for a line that comes once as the card comes, those that
     came that turn, for one that repeats, all that were out. One made on ``turn``
     itself is there where its line comes no later in the turn than ``at``
-    (:func:`moment`); a line of the unit ``unit`` makes its own before, or not at all.
+    (:func:`moment`); a line of the unit ``unit`` makes one use's before it asks.
     ``face``: the face that asks; ``ability``: the ability that counts them, whose own
     of that very turn come after its count; ``came``: the arrival turn of the copies
-    asked of, where the asker says it. A maker whose number is itself such a count
+    asked of, where the asker says it; ``waits``: of those that came on an earlier turn
+    alone (:func:`waits`). A maker whose number is itself such a count
     makes what it reads without the card's own (``TokenBodyLink.followed``), and none
     for one so read; what feeds a maker's own event is left out: a loop is followed once
     (G756; LOW). None of a token gone at its
@@ -1034,11 +1075,24 @@ def own_tokens(
         ):
             continue
         counts_first = bool(ability) and made.ability == ability
-        same = made.unit == unit or (moment(made) <= at and not counts_first)
+        this_use = made.unit == unit
+        same = not this_use and moment(made) <= at and not counts_first
         once = fed.unfed(replace(made, followed=True) if made.counts else made)
-        if count := alive_on(card, once, board, turn, same=same, came=came):
+        count = _of_one_use(card, once, board, turn) if this_use else 0.0
+        if made.repeatable or not this_use:
+            count += alive_on(
+                card, once, board, turn, same=same, came=came, waits=waits
+            )
+        if count:
             out.append(OwnToken(made, count))
     return tuple(out)
+
+
+def _of_one_use(card: dict, made: TokenBodyLink, board: Board, turn: int) -> float:
+    """How many tokens one use on own turn ``turn`` makes."""
+    if made.count:
+        return float(made.count)
+    return sum(n * share for n, share in levels(card, made, board, turn))
 
 
 def alive_on(
@@ -1049,15 +1103,17 @@ def alive_on(
     *,
     same: bool = True,
     came: int | None = None,
+    waits: bool = False,
 ) -> float:
     """How many of the tokens ``made`` makes are alive on own turn ``turn``, for each
-    copy of the card out then (those that ``came`` on that turn, where given);
+    copy of the card out then (those that ``came`` on that turn, where given; with
+    ``waits`` those of an earlier one);
     ``same``: one made that very turn is."""
     from mtg_utils._analysis.links.body_presence import read_on
     from mtg_utils._analysis.links.boost_impact import _stays
     from mtg_utils._analysis.links.impact import body_worth, stays_as
 
-    copies = _copies(card, board, came)
+    copies = _copies(card, board, came, waits=waits)
     if stays_as(card) == "spell":
         # its tokens are those of this very cast
         casts = copies.rows.get(turn, {}).get(turn, 0.0)

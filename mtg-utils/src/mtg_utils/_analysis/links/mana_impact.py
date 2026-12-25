@@ -61,8 +61,8 @@ from mtg_utils._analysis.links import fed, gates, having, land_uses
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.deaths import EXERTED, ability_key
 from mtg_utils._analysis.links.how_many import BASIC_TYPES, levels_of
-from mtg_utils._analysis.links.impact import WEIGHED as REMOVAL_WEIGHED
 from mtg_utils._analysis.links.impact import (
+    LIMITED,
     Arrival,
     Board,
     Stays,
@@ -93,6 +93,7 @@ from mtg_utils._analysis.links.impact import (
     use_turns,
     wait_routes,
 )
+from mtg_utils._analysis.links.impact import WEIGHED as REMOVAL_WEIGHED
 from mtg_utils._analysis.links.labels import makes_mana
 from mtg_utils._analysis.links.mana import (
     COLOURS_OUT,
@@ -110,7 +111,7 @@ from mtg_utils._analysis.links.mana import (
 )
 from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.core import _iter_typed_nodes
-from mtg_utils._card_ir.crosswalk.reads import filter_subtypes
+from mtg_utils._card_ir.crosswalk.reads import filter_controller, filter_subtypes
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import (
     ALWAYS,
@@ -164,7 +165,8 @@ SACRIFICE_SHARE = 0.5
 #: Stated (Dan's decision, 2026-11-30: "half your creatures for a tribe"): a
 #: count of the creatures of one creature type you control (or on the
 #: battlefield) is this share of your creatures, since a deck that runs the
-#: card is built on the type.
+#: card is built on the type. Where a file counts the type (limited) the count
+#: stands instead (:func:`_of_a_type`).
 TRIBE_SHARE = 0.5
 
 
@@ -548,26 +550,45 @@ def _amount(
     deck's colours, else the card's); any other count :data:`UNCOUNTED`."""
     if link.amount is not None:
         return float(link.amount)
-    if link.counts == "tribe" and card and (kind := _tribe(link, card)):
-        # the card brings the type itself: its own tokens, itself, and of the others
-        # the type's counted share ("half your creatures" is a deck built round it)
-        # (a chapter's Treasures are read on the turns they are spent, not its own)
-        asker = replace(link, chapter=0) if link.chapter else link
-        key = f"{having.YOURS}Subtype:{kind}"
-        tree = next((t for t in trees_for(dict(card)) if t.name == link.card), None)
-        out = "Creature" in (tree.card_types if tree else ()) and not link.own_death
-        itself = bool(out and tree and kind in tree.card_subtypes)
-        spread = levels_of(key, card, board, turn, out=out, itself=itself, asker=asker)
-        if spread:
-            return sum(n * share for n, share in spread)
+    if link.counts == "tribe" and card and turn:
+        counted = _of_a_type(link, card, board, turn)
+        if counted is not None:
+            return counted
     return count_on(link.counts, board, turn, card, deck)
 
 
-def _tribe(link: ManaLink, card: dict) -> str:
-    """The creature type a ``tribe`` count names, where the card's own lines make tokens
-    of it (``token_counts.makes_of``); ``""`` for any other."""
-    from mtg_utils._analysis.links.token_counts import makes_of
+def _of_a_type(link: ManaLink, card: dict, board: Board, turn: int) -> float | None:
+    """How many creatures of the type a mana ability names ("for each Elf you control")
+    there are on own turn ``turn`` (the coordinator's G786): the card itself where it is
+    one, the type's counted share of the others in the sets that ask for it, the tokens
+    of the type its own lines have made, and on "the battlefield" the opponent's
+    creatures at the share too. On a board that counts no type Dan's half of your
+    creatures, or the card and its own tokens where they are more. ``None``: no type."""
+    from mtg_utils._analysis.links.token_counts import own_number
 
+    kind, anyones = _type_named(link, card)
+    tree = next((t for t in trees_for(dict(card)) if t.name == link.card), None)
+    if not kind or tree is None:
+        return None
+    if link.chapter and not (board.face and board.face.chapters):
+        # its uses stand on the turn the Saga came (:func:`uses`)
+        turn += link.chapter - 1
+    out = "Creature" in tree.card_types and not link.own_death
+    itself = out and kind in tree.card_subtypes
+    narrowed = f"Subtype:{kind}"
+    share = having.hitter_share(narrowed, turn, board)
+    if board.name != LIMITED.name or share is None:
+        own = own_number(card, (narrowed,), link, board, turn)
+        return max(count_on(link.counts, board, turn, card), itself + own)
+    key = having.YOURS + narrowed
+    spread = levels_of(key, card, board, turn, out=out, itself=itself, asker=link)
+    theirs = board.opponents * board.mean_on("theirs", turn) * share if anyones else 0
+    return sum(n * p for n, p in spread) + theirs
+
+
+def _type_named(link: ManaLink, card: dict) -> tuple[str, bool]:
+    """The creature type a ``tribe`` count names, and whether it counts every player's
+    ("on the battlefield")."""
     for tree in trees_for(dict(card)):
         for index, unit in enumerate(tree.units):
             if ability_key(tree, index, unit) != link.ability:
@@ -575,10 +596,10 @@ def _tribe(link: ManaLink, card: dict) -> str:
             for node in _iter_typed_nodes(unit.node):
                 if tag_of(node) != "ObjectCount":
                     continue
-                for kind in filter_subtypes(getattr(node, "filter", None)):
-                    if makes_of(card, (f"Subtype:{kind}",)):
-                        return kind
-    return ""
+                filt = getattr(node, "filter", None)
+                for kind in filter_subtypes(filt):
+                    return kind, not filter_controller(filt)
+    return "", False
 
 
 #: The quick pass's row that states the two colours a deck plays (a body's own count's).

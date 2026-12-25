@@ -135,7 +135,8 @@ def test_every_line_is_read(name: str) -> None:
         ("Galion, Elvenking's Butler", ((4, 4), False), 1.15, 1.45),
         # 1.61 turns x the mana rows' .06 a round (never the cost row's .1) x three
         # creatures made 5/5 to 7/7 (8.7), and a use on arrival; the lands pay the X
-        # (1.0), and the Ally she brings, there two thirds of those turns (.3)
+        # (1.0), and the Ally she brings, there .58 of those turns, a 1/1 made as large
+        # (5.9 x 1.61 x .06 x .58 = .33)
         ("Katara, Water Tribe's Hope", ((0, 0), True), 1.1, 1.5),
         # once a game, on a third of the copies: half a round of your one or two others
         # at two and X, X the mana past three (5.6)

@@ -132,11 +132,10 @@ def test_an_own_cut_the_words_rows_now_read(name: str, hand: tuple) -> None:
 
 
 def test_damage_for_each_treasure_the_card_made_itself() -> None:
-    # .42 attacks a turn out x .95, by the Treasures there: none of its own as it comes,
-    # one more each upkeep, one in seven used: on the turns out .8 x .1 + .45 x 1.05 +
-    # .3 x 1.9 + .18 x 2.7 + .1 x 3.4 and a tail = 2.0 to 2.5
+    # .42 attacks a turn out x .95; by its age 0 to 5 it is out .76 .47 .30 .18 .10 .06
+    # turns with .1, 1.05, 2, 2.9, 3.8 and 4.6 Treasures: 2.35
     got = life_moved(test_card("Smaug the Magnificent"), LIMITED)
-    assert 0.42 * 2.0 * DELIVERED < got.aimed < 0.42 * 2.5 * DELIVERED
+    assert 0.42 * 2.05 * DELIVERED < got.aimed < 0.42 * 2.65 * DELIVERED
 
 
 @pytest.mark.parametrize(

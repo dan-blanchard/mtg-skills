@@ -45,11 +45,6 @@ POINTS = {
     ("Balmor, Battlemage Captain", ab.EVENT_RULE): (0.984374, 0.872190, 0.860853),
     # Q2.4, another creature entering, at its counted rate
     ("Ogre Battledriver", ab.EVENT_RULE): (0.466702, 0.465973, 0.467892),
-    # Q2.2, chapter III on turn a + 2: excludes it read on the arrival turn, 0.0574 /
-    # 0.0307 / 0.0434
-    # the two Knights of its own chapters, 1.8 there at the third: beside the deck's
-    # (.168, .031, .043) each half a round of a 2/2 that is a 4/3
-    ("History of Benalia", ab.CHAPTER): (1.017072, 0.740045, 0.752853),
     # Q2.5, a thin cell read anyway: T1 (an attack trigger on itself) and A2 (an
     # activation on one creature); excludes 0, the word
     ("Lightfoot Rogue", ab.THIN_ROW): (1.721990, 1.578792, 1.480641),

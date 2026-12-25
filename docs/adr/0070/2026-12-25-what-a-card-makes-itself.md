@@ -19,18 +19,30 @@ attack of each token the card's lines make before you attack: Howlsquad Heavy .0
 
 **An amount** (`how_many.levels_of`, asked with the link that counts): the average deck's number and its own
 beside it. Horn of Gondor 1.29 to 1.82 Humans, Welcome to Sweettooth .76 to 1.34 counters, Of Herbs and Stewed
-Rabbit's Halflings one for each of its two Foods. Mana "for each Goblin you control" on a card that makes Goblins
-asks the same count, no more half of your creatures: Howlsquad Heavy .16 to .36 mana, The Notary Hobbits .37 to
-1.30, Avengers: Under Siege .47 to 1.36. An amount of life you would LOSE for each Treasure of your own keeps its
+Rabbit's Halflings one for each of its two Foods. An amount of life you would LOSE for each Treasure of your own keeps its
 word: its player uses them first.
 
+**Mana for each creature of a type** (the coordinator's G786): one rule for the six limited cards that make it (Elvish
+Archdruid, Priest of Titania, Muerra, Trash Tactician, Howlsquad Heavy, The Notary Hobbits, Avengers: Under Siege): the
+card itself where it is one, the type's counted share of the others in the sets that ask for it, its own tokens, and on
+"the battlefield" the opponent's creatures at the share too. Brawl and Commander count no type: half of your creatures
+stays there, or the card and its own tokens where they are more.
+
+**Who asks.** A use that waits out summoning sickness (CR 302.6) is no newcomer's: the tokens are those of the copies
+that came on an earlier turn. A chapter is asked of the Sagas that came so many turns before (CR 715.2b), and what the
+chapters before it made is three where they say three. What ONE resolution makes before it goes on ("create X Fractals,
+then put X counters on each Fractal") is that use's number: Jadzi, Steward of Fate .22 to 3.9 counters.
+
 **A loop is followed once** (G756): a line that counts what it makes itself reads its earlier uses at the number
-they have without its own, and what feeds a maker's event is left out.
+they have without its own, and what feeds a maker's event is left out. Horn of Gondor makes 2.1 Humans a use so read,
+beside 3.55 in the logs: the ruled reading, LOW for a card that is all loop.
 
 ## Before anything reads this number
 
 - LOW: a token copying a creature nobody knows, one an option of a choice makes, one made as the card dies, one of
-  another face of the card; Horn of Gondor's own loop (the logs: 3.55 tokens a use, 2.1 read).
+  another face of the card; the tap of a token that copies its maker (The Notary Hobbits' two each make mana too).
+- HIGH: a boost of tokens is priced by the house's band step, as every boost is: a 2/2 made 4/4 rises two bands (3.8
+  points a turn), by the two sizes' own rents 1.9 (Summon: Knights of Round 1.5 to 8.3).
 - Removal whose size counts such things reads one turn for all its uses, ONE at least (Smaug the Magnificent as before).
 - A must-attack token reads as any of its size: the attacks its player would not choose are taken as blocked (stated).
 - A creature the card TURNS INTO the kind (Beorn the Fierce's Bears) is not among its own yet.

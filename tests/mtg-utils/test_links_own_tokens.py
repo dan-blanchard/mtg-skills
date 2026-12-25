@@ -3,8 +3,13 @@
 
 import pytest
 
-from mtg_utils._analysis.links import boost_impact, impact, mana_impact
-from mtg_utils._analysis.links.impact import LIMITED
+from mtg_utils._analysis.links import (
+    ability_boost_impact,
+    boost_impact,
+    impact,
+    mana_impact,
+)
+from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.token_counts import own_tokens
 from mtg_utils.testkit import test_card
 
@@ -47,10 +52,51 @@ def test_x_is_the_number_of_humans_the_horn_made_too():
     assert 1.6 < made < 2.4
 
 
-def test_mana_for_each_goblin_counts_its_own():
-    # .5 uses at max speed (.7) of itself and two of its own: .7 to 1.1 mana made
-    made = mana_impact.mana_made(test_card("Howlsquad Heavy"), LIMITED)
-    assert 0.6 < made < 1.2
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # .44 uses at max speed, never on the turn it came (CR 302.6): the Goblins of the
+        # combats before are .75, 1.4, 1.9 and more, itself one, .1 others: 1.05
+        ("Howlsquad Heavy", 0.9, 1.2),
+        # 1.56 uses of itself, its two copies there on .6 of the turns after, .2 others: 3.7
+        ("The Notary Hobbits", 3.3, 4.1),
+        # .69 of the third chapter: the two Villains of two turns before at .61 each, a
+        # third of 2.5 others: 1.4
+        ("Avengers: Under Siege", 1.2, 1.6),
+    ],
+)
+def test_mana_for_each_of_a_type_counts_its_own(name, low, high):
+    assert low < mana_impact.mana_made(test_card(name), LIMITED) < high
+
+
+@pytest.mark.parametrize(
+    ("board", "low", "high"),
+    # .76 / .66 / .71 come to chapter III, half a round of a 2/2 that is a 4/3 (1.7) for
+    # each of 1.36 Knights (.61 of chapter I's, .75 of chapter II's), and the deck's
+    # (.168 / .031 / .043): .98 / .8 / .87
+    [(LIMITED, 0.85, 1.15), (BRAWL, 0.65, 0.95), (COMMANDER, 0.7, 1.0)],
+    ids=lambda b: getattr(b, "name", ""),
+)
+def test_a_chapter_finds_the_knights_of_the_chapters_before(board, low, high):
+    got = ability_boost_impact.ability_boosts(test_card("History of Benalia"), board)
+    assert low < got.yours < high
+    # Q2.2, chapter III read on its own turn (a quick pass row)
+    rows = {name for part in got.parts for name, _status in part.inputs}
+    assert ability_boost_impact.CHAPTER in rows
+
+
+def test_the_chapters_before_made_no_more_than_they_say():
+    # three at each of four chapters: .4, .5, .61 and .75 of them left at the fifth is
+    # 6.8, and 2.4 others; half a round of two bands up (3.7) x .56: 8.1
+    card = test_card("Summon: Knights of Round")
+    assert 7.3 < ability_boost_impact.ability_boosts(card, LIMITED).yours < 8.9
+
+
+def test_what_one_resolution_makes_stands_as_it_goes_on():
+    # X Fractals with X counters each: over the casts of turns 3 to 12 the mean of the
+    # squares, 1.2 to 14.5, is 3.85; the Fractals of an older Jadzi are not among them
+    card = test_card("Jadzi, Steward of Fate // Oracle's Gift")
+    assert 3.4 < boost_impact.boosted(card, LIMITED).events < 4.3
 
 
 def test_the_food_of_the_chapter_before_is_counted():
@@ -58,3 +104,28 @@ def test_the_food_of_the_chapter_before_is_counted():
     # then), and a few of the deck's: 1.1 to 1.5 counters
     placed = boost_impact.boosted(test_card("Welcome to Sweettooth"), LIMITED).events
     assert 1.1 < placed < 1.5
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # 2.23 uses of itself and .085 other Elves on turns 3 to 8: 2.4
+        ("Elvish Archdruid", 2.2, 2.6),
+        # 2.61 uses of itself, .07 Elves of yours and .056 x 1.9 of theirs: 3.05
+        ("Priest of Titania", 2.8, 3.3),
+        # 2.23 uses of itself and .15 other Raccoons: 2.55
+        ("Muerra, Trash Tactician", 2.35, 2.75),
+    ],
+)
+def test_mana_for_each_of_a_type_is_the_types_counted_share(name, low, high):
+    # half your creatures (1.05 a use) stood here on limited, where the type is counted
+    assert low < mana_impact.mana_made(test_card(name), LIMITED) < high
+
+
+def test_where_no_file_counts_a_type_half_your_creatures_stays():
+    # half of Commander's 2.73 creatures is 1.37 a use; the Hobbits are three, two of
+    # them tokens there on .6 of the turns after they came: 2.2, 1.6 times the half
+    half = mana_impact.TRIBE_SHARE * COMMANDER.your_creatures
+    uses = impact.turns_out(5, COMMANDER, "mana_creature", wait=1)
+    made = mana_impact.mana_made(test_card("The Notary Hobbits"), COMMANDER)
+    assert 1.4 < made / (half * uses) < 1.8
