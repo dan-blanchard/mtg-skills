@@ -18,9 +18,10 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Baylen, the Haymaker, Sunshot Militia: HIGH); the taps of a spell's cost (teamwork, CR 702.194a; convoke's kin) have a word alone, for
   nobody counted which of them would have fought; a creature nobody saddles as often as the line is read (the uses by kind, another
   slice). An alternative cost of several permanents (Delraich) is still filed as aimed at your own. A ritual cast as a prepared copy
-  (Yavimaya Bloomsage's Channel) keeps its loss, though nobody would cast it at one. OPEN, for what they buy has no number: Koh, the
-  Face Stealer, Ripples of Undeath, Scientist Supreme of A.I.M. (life), Daretti, Endless Sands, Dauntless Dismantler, Arcbound Ravager,
-  Soul of Windgrace. How often an offer "you may ... if you do" is taken: `accepted.tsv` lists the lines a count would settle.
+  (Yavimaya Bloomsage's Channel) keeps its loss, though nobody would cast it at one. OPEN, for what they buy has no number: life not
+  charged (Koh, the Face Stealer, Ripples of Undeath, Scientist Supreme of A.I.M.); a permanent charged beside no gain (Daretti,
+  Rocketeer Engineer, Endless Sands, Arcbound Ravager, Dauntless Dismantler, Vodalian Hexcatcher, Dreadmobile, Bound by Moonsilver).
+  How often an offer "you may ... if you do" is taken: `accepted.tsv` lists the lines a count would settle.
 
 - **Bodies by size: what the slice `body-curve` left** (2026-12-24; ADR-0070's amendment "a body is worth its size, point by
   point"; notes and every reader in `~/mtg/tuner-work/cause-graph/impact/body-curve/notes.md`). FIRST, the boosts: a counter, a pump

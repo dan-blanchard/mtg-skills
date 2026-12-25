@@ -3,7 +3,8 @@
 A list of every payment of every limited card (`terms(tree).payments` and the keywords that ask one: 4,772 of them) found 119 that
 no figure held and that no word named, and others that stood on the wrong line: a mount was saddled for nothing, a land's life for
 mana was charged once a game, a card of the hand was given for nothing. The list is a standing check
-(`impact/prices-1/price_meter.py`); it now names 69, most of them on cards seldom played, by kind in the backlog. No new rate stands behind any point: each reads a count the files held.
+(`impact/prices-1/price_meter.py`); it now names 69, most of them on cards seldom played, by kind in the backlog. No new rate stands
+behind any point: each reads a count the files held.
 
 **1. Creatures of yours tapped, counters taken off, the mana that keeps a card (`links/prices.py`, the family "prices").** What no
 effect's number holds has a number of its own, in points of win chance, below 0, never netted:
