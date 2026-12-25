@@ -871,7 +871,8 @@ def reads(card: dict, board: Board) -> tuple[FaceRead, ...]:
         or bf.crafted_thing(whole_card)
         or walks
     )
-    if how is None or _front_tree(whole(card)) is None:
+    tree = _front_tree(whole_card)
+    if how is None or tree is None:
         return ()
     if how.kind == bf.AGAIN:
         front, back = _again_boards(how, board, printed_value(card), stays_as(card))
@@ -886,7 +887,6 @@ def reads(card: dict, board: Board) -> tuple[FaceRead, ...]:
         )
     views = _views(card)
     if front.face is not None:
-        tree = _front_tree(whole_card)
         lines = tuple(
             f"{tree.name}|{place}"
             for place, unit in enumerate(tree.units)
