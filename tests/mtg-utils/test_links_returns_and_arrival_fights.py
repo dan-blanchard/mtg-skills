@@ -56,3 +56,24 @@ def test_another_cards_return_on_the_same_line_stays_silent():
 @pytest.mark.parametrize("name", ["Emperor of Bones", "Come Back Wrong"])
 def test_a_card_from_a_graveyard_is_no_permanent_that_comes_back(name):
     assert all("re-entered" not in line.kinds for line in _lines(test_card(name)))
+
+
+# ── what the token's body reads, and the zeros that are right ─────────────────
+
+
+# invariant: the body with the figure reads the keywords the next sentence gives it
+def test_a_tokens_own_keywords_are_its_bodys():
+    row = card_row(test_card("Dragonbroods' Relic"), LIMITED)
+    (body,) = [
+        lk for u in row["units"] for lk in u["links"] if lk["family"] == "token body"
+    ]
+    assert body["state"] == "sized"
+    assert body["folds"] == ["GenericEffect/AddKeyword"]
+    assert not _silent(test_card("Dragonbroods' Relic"))
+
+
+# invariant: the card's own end is a right zero, and no answer for what comes with it
+def test_a_plans_own_end_leaves_its_payoff_open():
+    end = _lines(test_card("Death to Our Enemies"))[1]
+    assert end.cls == ac.Z
+    assert ac.ITS_OWN_END in end.sub

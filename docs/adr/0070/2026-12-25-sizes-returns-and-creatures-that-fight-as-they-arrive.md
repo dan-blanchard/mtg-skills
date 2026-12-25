@@ -34,3 +34,16 @@ halves of that one event, so the kind names both (`learned_lines.json`, `reads`)
 Another card's return beside it stays open: The True Scriptures puts every graveyard's creatures onto the battlefield and then
 itself; only its own return is the event. The learned event is one of yours: what the same line does to an opponent's permanent
 (a tempo nobody counts) or to a noncreature one of yours (Don & Leo's artifact) keeps its word on the sheet.
+
+## 3. A token's own keywords
+
+"Create a 4/4 Dragon creature token. It has flying, lifelink": the token's body reads every keyword the next sentence gives it,
+where that body has a figure (`families._taught_is_read`), so nothing is left to answer on Dragonbroods' Relic. This stood already;
+a test pins it. Haste is no part of a body's figure and stays open. No figure moves.
+
+## 4. Three zeros that are right
+
+"The card's own end", "the cleanup of the card's own tokens" and "the creature its own ability put there goes again" are on the
+closed list, or are a number's own zero, already: nothing of yours is lost beside what is counted. They answer for the move alone.
+What comes with it does not become a zero: a Plan's payoff ("When you do, it deals 7 damage divided as you choose": Death to Our
+Enemies, Claim the Kingdom, Construct a Cosmic Cube) is read by nobody and its line stays open.
