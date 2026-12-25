@@ -47,3 +47,27 @@ a test pins it. Haste is no part of a body's figure and stays open. No figure mo
 closed list, or are a number's own zero, already: nothing of yours is lost beside what is counted. They answer for the move alone.
 What comes with it does not become a zero: a Plan's payoff ("When you do, it deals 7 damage divided as you choose": Death to Our
 Enemies, Claim the Kingdom, Construct a Cosmic Cube) is read by nobody and its line stays open.
+
+## 5. A creature that fights as it arrives
+
+Two counts agree on six creatures (ruling G780 (4)): of yours, so many more die outside combat on the turn it is cast than on a cast
+of another creature of its set and cost. That is a loss of its own beside the kill, in the slot a spell's fight already has.
+
+| card | its shape | lost a cast | casts a copy seen | hand (limited) | code |
+|---|---|---|---|---|---|
+| Affectionate Indrik | 4/4, always | .139 | .605 | .0841 | .0841 |
+| Kraul Harpooner | 3/2, a creature with flying | .104 | .8735 | .0908 | .0908 |
+| Agatha's Champion | 4/4, if bargained | .095 | .7441 | .0707 | .0707 |
+| Kogla and Yidaro | 7/7, one mode of two | .037 | .605 | .0224 | .0224 |
+| Wolverine, Fierce Fighter | 3/5, always | .030 | .7953 | .0239 | .0239 |
+| Hivespine Wolverine | 5/4, a token, one mode of three | .009 | .7441 | .0067 | .0067 |
+
+- A cell is one card's count, so it serves that card's shape alone: the printed body, what the ability gives it, the condition, the
+  modes, whom it may fight (`data/own_fighter.json`, `arrivals`; `fight_impact._arrival`). Pheres-Band Brawler and Mind Meanderer,
+  4/4s for six that always fight, read the first cell on Brawl and Commander, carried. Every other arriving fighter keeps its word.
+- The cell is a cast's whether the creature fought or not. So a share for the mode, the flyer or the bargain is never taken again,
+  and Agatha's Champion is read over all its casts, not over those that pay the bargain.
+- A fight that may take any creature (Wolverine, Hivespine Wolverine) keeps "aimed at your own" beside the loss.
+- Invasion of Muraganda makes another creature of yours fight: .009 a cast, counted once: stated, LOW.
+- Deaths in combat that turn are on neither side: HIGH for Affectionate Indrik, LOW for the two with haste.
+- A later fight by an ability (Abomination, Terrifying Titan; Faunsbane Troll) keeps its word: two counts of it differ.

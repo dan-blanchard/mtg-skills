@@ -1214,7 +1214,9 @@ AIMED_AT_YOUR_OWN = "yours, if aimed at your own"
 REENTERED = "re-entered"
 #: The creature of yours that fights an opponent's (:attr:`DeathLink.fights_theirs`):
 #: it comes with every use and is no other aim of it (CR 701.14a). Its figure is a loss,
-#: a cast's own (``fight_impact.fighter_lost``), never taken off the kill beside it.
+#: a cast's own (``fight_impact.fighter_lost``), never taken off the kill beside it. A
+#: fight that may be aimed at your own too has it beside :data:`AIMED_AT_YOUR_OWN` where
+#: its like was counted (``fight_impact.costs_its_fighter``).
 YOUR_FIGHTER = "yours: your creature in the fight"
 FIGHTER_DIES = fi.UNCOUNTED
 #: A put creature's own later exile or sacrifice: the arrival lasts that long
@@ -1268,14 +1270,14 @@ def _leave_read(
     fights = [
         fi.fighter_lost(card, link, board)
         for link in own
-        if link.fights_theirs and YOUR_FIGHTER in lost
+        if fi.costs_its_fighter(card, link)
     ]
     if fights:
         lost[YOUR_FIGHTER] = im.impact(
             card,
             board,
             "yours",
-            accepts=lambda link: link.fights_theirs,
+            accepts=lambda link: fi.costs_its_fighter(card, link),
             counted=lambda link, _got: fi.fighter_lost(card, link, board).value,
         )[0]
     waits = any(im.waits_for_a_partner(link, "theirs") for link in own)
@@ -1313,7 +1315,7 @@ def _leave_read(
                 if part == "yours" and home
                 else (),
             )
-            for part, _accepts in sides
+            for part in lost
         ),
         *_noncreature_figures(card, board),
         *_given_instead(card, board),
@@ -1490,7 +1492,11 @@ def _leave_parts(
         ((part, _accepts),) = _your_side(card, (link,))
         part = "yours" if part == pa.PAID else part
     value = _leave_value(card, link, side, board, lambda _status: None)
-    return ((part, CREATURES_REMOVED, value),)
+    mine = ((part, CREATURES_REMOVED, value),)
+    if part != AIMED_AT_YOUR_OWN or not fi.costs_its_fighter(card, link):
+        return mine
+    lost = fi.fighter_lost(card, link, board).value
+    return (*mine, (YOUR_FIGHTER, CREATURES_REMOVED, lost))
 
 
 #: The part a link the removal number counts reads of the noncreature supply:
