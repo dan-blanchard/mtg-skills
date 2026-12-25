@@ -24,6 +24,7 @@ def note(tmp_path, monkeypatch) -> Path:
     return path
 
 
+# invariant: a ruling is written as it was; the example was a parser file's note
 def test_a_note_is_read_by_its_front_matter_and_its_four_parts(note):
     said = methods.read(note)
     assert (said.kind, said.verdict, said.files) == ("table", "pending", (NEW,))
@@ -61,6 +62,7 @@ def test_what_a_note_lacks_is_said_in_one_line(note, old, new, why):
     assert "\n" not in str(said.value)
 
 
+# invariant: a ruling is written as it was; the example was a parser file's note
 @pytest.mark.parametrize(
     ("old", "new", "why"),
     [
@@ -87,6 +89,7 @@ def rule(
     return cli.main(["verdict", str(note), word, why])
 
 
+# invariant: a ruling is written as it was; the example was a parser file's note
 def test_a_ruling_stands_in_the_note_and_in_the_state(note, capsys):
     before = methods.read(note)
     assert rule(note, "allowed", "it reads\n a pattern") == 0
@@ -120,6 +123,7 @@ def test_the_checkers_own_page_gives_a_command_that_finds_the_note(note):
     assert rule(note, "refused", "a table of names") == 0
 
 
+# invariant: a ruling is written as it was; the example was a parser file's note
 def test_only_a_method_checker_the_hook_saw_rules(note, capsys):
     held = note.read_text()
     assert cli.main(["verdict", str(note), "allowed", "it reads a pattern"]) == 2
@@ -132,6 +136,7 @@ def test_only_a_method_checker_the_hook_saw_rules(note, capsys):
     assert rule(note, "allowed") == 0
 
 
+# invariant: a ruling is written as it was; the example was a parser file's note
 def test_a_note_edited_after_its_ruling_is_another_note(note):
     assert rule(note, "allowed") == 0
     ruled = methods.read(note).digest
@@ -141,6 +146,7 @@ def test_a_note_edited_after_its_ruling_is_another_note(note):
     assert methods.read(note).digest != ruled
 
 
+# invariant: a ruling is written as it was; the example was a parser file's note
 def test_what_is_no_ruling_changes_nothing(note, capsys):
     held = note.read_text()
     assert rule(note, "pending") == 2
@@ -158,6 +164,7 @@ def test_what_is_no_ruling_changes_nothing(note, capsys):
     assert note.read_text() == measured
 
 
+# invariant: a ruling is written as it was; the example was a parser file's note
 def test_a_state_that_cannot_be_written_leaves_the_note_unruled(note, monkeypatch):
     monkeypatch.setenv("MTG_SKILLS_GUARDS_DIR", str(note / "no-folder"))
     held = note.read_text()

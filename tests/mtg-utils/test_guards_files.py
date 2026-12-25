@@ -45,6 +45,7 @@ def test_the_list_of_files_before_the_guards_only_shrinks():
         assert digest.startswith("371b6dfa92f4ddc9")
 
 
+# invariant: a data file is held as it was; the example was a parser file
 def test_the_tables_of_cards_said_otherwise_do_not_come_back(tmp_path):
     """The owner had such tables taken out three times: not one row, not with a note."""
     names = ("misread_abilities", "parked_ledger", "reworded_clauses")
@@ -75,6 +76,7 @@ def rules(root: Path) -> list[tuple[str, str]]:
     return [(f.rule, f.path) for f in files.check_tree(root)]
 
 
+# invariant: a data file is held as it was; the example was a parser file
 def test_a_table_by_hand_needs_a_note_that_names_it_and_was_allowed(tmp_path):
     root = tree(tmp_path, {TABLE: "{}"})
     assert rules(root) == [("note", TABLE)]
@@ -100,12 +102,14 @@ def test_a_new_parser_file_needs_none(tmp_path):
     assert 'its kind is "parser", not one of table, measured' in found.why
 
 
+# invariant: a data file is held as it was; the example was a parser file
 def test_a_note_that_cannot_be_read_allows_nothing_and_is_named(tmp_path):
     said = note(TABLE).replace("kind: table", "kind: x")
     root = tree(tmp_path, {TABLE: "{}", NOTE: said})
     assert rules(root) == [("note", NOTE), ("note", TABLE)]
 
 
+# invariant: a data file is held as it was; the example was a parser file
 def test_a_measured_file_is_the_one_its_script_wrote(tmp_path):
     counted = '{"share": 0.5}\n'
     root = tree(
@@ -125,6 +129,7 @@ def git(cwd: Path, *args: str) -> str:
     ).stdout
 
 
+# invariant: a data file is held as it was; the example was a parser file
 def test_in_a_checkout_only_what_git_tracks_stands(tmp_path):
     """The repo ignores ``*.json`` and a builder's disk holds more than a commit."""
     root = tree(tmp_path, {TABLE: "{}", NOTE: note(TABLE)})
@@ -181,6 +186,7 @@ def test_a_read_of_the_tree_or_of_a_closed_list_is_no_search(tmp_path, source):
     assert rules(tree(tmp_path, {RULE: source})) == []
 
 
+# invariant: a data file is held as it was; the example was a parser file
 def test_a_table_of_structures_is_found_whoever_allowed_it(tmp_path):
     typed = '{\n "a card":\n {"type": "DealDamage", "amount": 3}\n}\n'
     root = tree(tmp_path, {TABLE: typed, NOTE: note(TABLE, "table")})
@@ -202,6 +208,7 @@ def test_a_table_that_stood_before_holds_no_structure_either(tmp_path):
     assert rules(tree(tmp_path, {old: typed})) == [("structure", old)]
 
 
+# invariant: a data file is held as it was; the example was a parser file
 def test_the_command_ends_3_with_a_line_a_finding(tmp_path, capsys):
     more = f"{files.TABLES}more.json"
     root = tree(tmp_path / "ours", {TABLE: "{}", more: "{}"})
@@ -216,6 +223,7 @@ def test_the_command_ends_3_with_a_line_a_finding(tmp_path, capsys):
     assert files.main(["check", "--tree", str(tmp_path / "other")]) == 0
 
 
+# invariant: a data file is held as it was; the example was a parser file
 def test_it_runs_by_its_path_with_nothing_installed(tmp_path):
     root = tree(tmp_path, {TABLE: "{}"})
     ran = subprocess.run(

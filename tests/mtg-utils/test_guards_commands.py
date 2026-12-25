@@ -188,6 +188,7 @@ def test_what_goes_through(world: World, command: str):
     assert _ask(world, command) == ""
 
 
+# invariant: this stays refused, or free, as it was; the test's world has a home now
 def test_a_checker_alone_sets_a_verdict(world: World):
     command = "dev-guards verdict docs/dev/methods/x.md allowed 'why'"
     assert "method checker" in _ask(world, command)
@@ -470,6 +471,7 @@ def test_the_steps_that_were_really_refused(world: World, no):
 MERGE = "by the merge alone"
 
 
+# invariant: this stays refused, or free, as it was; the test's world has a home now
 @pytest.mark.parametrize(
     ("command", "why"),
     [
@@ -539,6 +541,7 @@ def test_main_and_its_checkout_are_changed_by_the_merge_alone(world, command, wh
     assert "slice-kit merge" in said
 
 
+# invariant: this stays refused, or free, as it was; the test's world has a home now
 @pytest.mark.parametrize(
     "command",
     [
@@ -629,6 +632,7 @@ def test_the_main_session_sets_mains_checkout_back_to_githubs(world, tmp_path):
         world.set(main=before)
 
 
+# invariant: this stays refused, or free, as it was; the test's world has a home now
 @pytest.mark.parametrize("tool", ["Write", "Edit", "NotebookEdit"])
 def test_a_tracked_file_of_main_is_not_edited(world: World, tool: str):
     key = "notebook_path" if tool == "NotebookEdit" else "file_path"
@@ -639,6 +643,7 @@ def test_a_tracked_file_of_main_is_not_edited(world: World, tool: str):
     assert world.say(tool, {key: f"{world.tree}/mtg-utils/a.py"})[0] == "pass"
 
 
+# invariant: this stays refused, or free, as it was; the test's world has a home now
 @pytest.mark.parametrize(
     "command",
     [
@@ -663,6 +668,7 @@ def test_github_is_not_written_by_hand(world: World, command: str):
     assert "slice-kit merge" in said
 
 
+# invariant: this stays refused, or free, as it was; the test's world has a home now
 @pytest.mark.parametrize(
     "command",
     [
@@ -683,6 +689,7 @@ def test_github_is_read_freely(world: World, command: str):
     assert _ask(world, command) == ""
 
 
+# invariant: this stays refused, or free, as it was; the test's world has a home now
 @pytest.mark.parametrize(
     ("command", "refused"),
     [
@@ -698,6 +705,7 @@ def test_a_program_is_told_by_its_number(world: World, command: str, refused: bo
     assert bool(_ask(world, command)) is refused
 
 
+# invariant: this stays refused, or free, as it was; the test's world has a home now
 @pytest.mark.parametrize(
     "command",
     [

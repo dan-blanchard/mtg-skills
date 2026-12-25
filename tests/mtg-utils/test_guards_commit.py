@@ -52,6 +52,7 @@ def head(root: Path) -> str:
     return git(root, "rev-parse", "HEAD").stdout
 
 
+# invariant: the hook holds a data file as it did; the example was a parser file
 def test_a_new_data_file_without_a_note_cannot_be_committed(repo):
     before = head(repo)
     ran = commit(repo, {NEW: ""})
@@ -75,6 +76,7 @@ def test_a_table_of_cards_said_otherwise_cannot_be_committed_again(repo):
     assert head(repo) == before
 
 
+# invariant: the hook holds a data file as it did; the example was a parser file
 def test_a_linked_worktree_is_held_by_the_same_hook(repo, tmp_path):
     linked = tmp_path / "linked"
     assert git(repo, "worktree", "add", "-q", "-b", "side", str(linked)).returncode == 0
@@ -87,11 +89,13 @@ def test_a_linked_worktree_is_held_by_the_same_hook(repo, tmp_path):
     assert head(linked) != before
 
 
+# invariant: the hook holds a data file as it did; the example was a parser file
 def test_a_note_that_is_not_staged_does_not_count(repo):
     write(repo, {NOTE: files._example_note(NEW, "table", "allowed")})
     assert commit(repo, {NEW: ""}).returncode
 
 
+# invariant: the hook holds a data file as it did; the example was a parser file
 def test_a_commit_of_named_paths_is_judged_by_those_paths(repo):
     """``git commit <path>`` commits from an index of its own."""
     before = head(repo)
