@@ -14,7 +14,8 @@ card-data file, the committed mirror schema, the known-tokens file the trees are
 built from (the per-tag one, else the committed fallback's bytes), the Python
 version and :data:`STORE_VERSION`. A process running other code never reads a row
 this one wrote. Worktrees share one phase cache, so the rows of the
-:data:`KEEP_KEYS` most recently written keys are kept and older ones dropped.
+:data:`KEEP_KEYS` most recently written keys are kept and older ones dropped, their
+pages given back to the disk (a store made before that was so keeps its size).
 
 What a row holds is exactly what ``trees_for(card)`` builds (``trees`` stores only
 those: never a card's text-only faces read off its bulk record, which
@@ -173,6 +174,9 @@ class TreeStore:
                     isolation_level=None,
                     check_same_thread=False,
                 )
+                # Said before anything is written, so it takes hold in a store made
+                # new and nowhere else: an existing file is never rewritten.
+                con.execute("PRAGMA auto_vacuum=INCREMENTAL")
                 con.execute("PRAGMA journal_mode=WAL")
                 con.execute("PRAGMA synchronous=NORMAL")
                 for statement in _SCHEMA:
@@ -254,6 +258,10 @@ class TreeStore:
                     con.execute("DELETE FROM trees WHERE key = ?", (key,))
                     con.execute("DELETE FROM keys WHERE key = ?", (key,))
                 con.execute("COMMIT")
+                if stale:  # give the dropped rows' pages back to the disk
+                    # one page a step: every row is fetched
+                    con.execute("PRAGMA incremental_vacuum").fetchall()
+                    con.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchall()
             except sqlite3.Error:
                 with contextlib.suppress(sqlite3.Error):
                     con.execute("ROLLBACK")

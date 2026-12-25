@@ -441,6 +441,7 @@ def test_a_gate_json_for_another_commit_under_the_right_name_is_refused(
     [
         {"docs/plans/precon-audit/score.py": "print(1)\n"},
         {"docs/data.json": "{}\n"},
+        {"data/list.tsv": "a\tb\n"},
         {"docs/notes.md.bak": "x\n"},
         {"docs/sub/README": "x\n"},
     ],
@@ -1083,3 +1084,8 @@ def test_the_candidate_is_named_after_the_outputs_folder(tmp_path):
     assert candidate.branch_of(tmp_path / "a stack..14 ") == "candidate/a-stack-14"
     with pytest.raises(KitError, match="no name"):
         candidate.branch_of(Path("/"))
+
+
+def test_a_table_under_docs_is_text_like_a_page():
+    assert merge.merge_text_only("docs/plans/phase-upstream-issues/list.tsv")
+    assert not merge.merge_text_only("mtg-utils/src/mtg_utils/data/list.tsv")

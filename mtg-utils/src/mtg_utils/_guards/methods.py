@@ -36,6 +36,9 @@ _LISTS = ("files", "sha256")
 _KEY = re.compile(r"([a-z0-9]+):(?:\s+(.*))?")
 _ITEM = re.compile(r"\s*-\s+(.*)")
 _SHA256 = re.compile(r"[0-9a-f]{64}")
+#: A copy of phase's source as a note names it, and where a whole one has its parser.
+_COPY = re.compile(r"[~/][\w./~-]*/engines/[\w.-]*\w")
+_PARSER = "crates/*/src/parser"
 USAGE = 'usage: dev-guards verdict <note> <allowed|refused|"ask the owner"> "<why>"\n'
 
 
@@ -183,6 +186,19 @@ def _unruled(front: Sequence[str]) -> list[str]:
     return [line.rstrip() for line in front if not line.startswith(ruling)]
 
 
+def copies_searched(path: Path) -> list[str]:
+    """The copies of phase's source the note says its search read."""
+    _, body = _parted(path.read_text(encoding="utf-8"))
+    return sorted(set(_COPY.findall(_part(body, PARTS[1]))))
+
+
+def holds_the_parser(copy: str) -> bool:
+    """Whether phase's parser stands in ``copy``. Beside the copies stand folders of
+    card data, or of a few files of one version: a search there finds nothing, whatever
+    phase has."""
+    return any(Path(copy).expanduser().glob(_PARSER))
+
+
 def rule(path: Path, word: str, why: str, *, today: str | None = None) -> Note:
     """Write a method checker's ``word`` on the note at ``path``: into the state first
     (what the merge compares), then into the note. Which kind of agent asks is not
@@ -200,6 +216,12 @@ def rule(path: Path, word: str, why: str, *, today: str | None = None) -> Note:
     note = read(path)
     if note.kind == "measured":
         raise ValueError("a measured note needs no ruling: its script and sum hold it")
+    copies = copies_searched(path)
+    if word == "allowed" and copies and not any(map(holds_the_parser, copies)):
+        raise ValueError(
+            f"its search in phase read {', '.join(copies)}: no crates/ there holds "
+            "phase's parser, so it found nothing whatever phase has"
+        )
     with State() as state:
         seen = state.witnessed("verdict")
         if seen is None or seen[1] != CHECKER:
@@ -236,4 +258,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         sys.stderr.write(f"{path}: {fault}\n")
         return 2
     sys.stdout.write(f"{path.name}: {note.verdict} ({', '.join(note.files)})\n")
+    if not copies_searched(path):
+        sys.stdout.write(
+            "NOT CHECKED: it names no copy of phase's source, so nobody can say what "
+            "its search in phase read\n"
+        )
     return 0

@@ -3163,3 +3163,69 @@ def test_every_heavy_gate_command_runs_the_slices_own_kit_for_coverage():
     text = (kit_dump.HERE / "gate.py").read_text()
     assert '"coverage-rows"' in text
     assert "mu,\n" in text  # run in the copy's mtg-utils
+
+
+def _records(dump: Path, *reprs: str) -> None:
+    """The dump's need pages, a need for each of ``reprs``."""
+    for fn in ("needs.json.gz", "needs-brawl.json.gz"):
+        keys = [
+            json.dumps([[["supplies_deaths", r, "[]"]], [], [], [], f"need {i}"])
+            for i, r in enumerate(reprs)
+        ]
+        page = {"label": "x", "page": [CARDS[0], CARDS[1]], "values": {}}
+        doc = {
+            "commanders": {CARDS[2]: keys},
+            "needs": dict.fromkeys(keys, page),
+            "computed": 1,
+            "entries": 1,
+        }
+        with gzip.open(dump / fn, "wt") as fh:
+            json.dump(doc, fh, sort_keys=True)
+
+
+def test_verdict_takes_a_new_field_at_its_one_value_out_of_the_need_keys(tmp_path):
+    a, b = make_dump(tmp_path / "a"), make_dump(tmp_path / "b")
+    _records(a, "(Wait(card='A, (b)', n=1),)", '(Wait(card="C\'s", n=2),)')
+    _records(
+        b,
+        "(Wait(card='A, (b)', n=1, own=()),)",
+        '(Wait(card="C\'s", n=2, own=()),)',
+    )
+    out = run_verdict(a, b)
+    said = (
+        "NEED PAGES (Commander board): Wait.own=() (head only) taken out of 2 need keys"
+    )
+    assert said in out
+    assert any(
+        ln.startswith(
+            "NEED PAGES (Commander board): 2 needs; needs on one side only 0;"
+        )
+        and ln.endswith("commanders' need lists differ False")
+        for ln in out
+    )
+    assert out[-1] == "VERDICT: nothing the tuner reads moved (no scoring run needed)"
+
+
+def test_verdict_takes_out_a_field_that_stands_first_on_the_base(tmp_path):
+    a, b = make_dump(tmp_path / "a"), make_dump(tmp_path / "b")
+    _records(a, "Wait(old=1.0, card='A')")
+    _records(b, "Wait(card='A')")
+    assert any("(base only) taken out of 1 need keys" in ln for ln in run_verdict(a, b))
+    assert run_verdict(a, b)[-1].startswith("VERDICT: nothing the tuner reads moved")
+
+
+# invariant: a field that says two things is a difference, as before
+def test_verdict_a_new_field_with_two_values_stays_a_difference(tmp_path):
+    a, b = make_dump(tmp_path / "a"), make_dump(tmp_path / "b")
+    _records(a, "Wait(card='A')", "Wait(card='B')")
+    _records(b, "Wait(card='A', own=1)", "Wait(card='B', own=2)")
+    out = run_verdict(a, b)
+    assert not any("taken out" in ln for ln in out)
+    assert "needs on one side only" in out[-1]
+
+
+def test_verdict_names_the_cards_that_came_to_a_page_or_left_it(tmp_path):
+    a = make_dump(tmp_path / "a")
+    b = make_dump(tmp_path / "b", values={CARDS[0]: 0.0})
+    said = f"NEED PAGES (Commander board): 1 cards came to a page or left one: {CARDS[0]} (came to 0, left 1)"
+    assert said in run_verdict(a, b)

@@ -1,9 +1,9 @@
 """``slice-kit pre-review``: the mechanical pre-review of a slice, a check that can send it back.
 
 ``pre-review <head> <base> --slice slice.toml`` writes ``pre-review.md`` and its raw outputs,
-and ends with exit code 0, 2 (the census failed to run: NOT CHECKED), or with exit code 3 and a first line ``SEND BACK: ...`` on four
-HARD findings (the owner's decision 52); everything else stays a LOOK pointer the reviewer
-reads first:
+and ends with exit code 0, 2 (a check failed to run: NOT CHECKED), or with exit code 3 and a
+first line ``SEND BACK: ...`` on the HARD findings below (the owner's decision 52); everything
+else stays a LOOK pointer the reviewer reads first:
 
 (a) a new or changed test that still passes on the BASE's code. CHANGED means its parsed
     code differs (``ast.dump`` of the function and of the module-level names it reads;
@@ -21,10 +21,30 @@ reads first:
     line names is a LOOK pointer, not a hard finding. The repo ignores
     ``*.json`` and ``.claude/``; a test can pass on the builder's disk and fail in a clean
     checkout.
+(e) a type error on the head, asked for as CI does (``ty check src/``).
+(f) where a ``.py`` file of the package or of the tests changed: a failing test of those that
+    read the WHOLE source (``headchecks.walkers``), which the slice need not have touched.
+(g) a page that says what is not there: a guide, the map, a skill's page (their own tests, on
+    every slice, one of documents alone too).
+(h) a function, a class or a constant bound twice in one module or class of the package or
+    the tests: the second replaces the first in silence.
+(i) a lint or format finding on the head, asked for as CI does (``ruff check`` and ``ruff
+    format --check`` over ``src/`` and ``tests/``).
+(j) where the slice touches ``_card_ir/`` or the list of our parser's rules
+    (``headchecks.RULES_LIST``): a card of the card data our parser changes that no rule's
+    row of it names. The whole pool is asked, not the committed snapshot alone. A head
+    without the list is told under NOT CHECKED; one that takes it away from its base is sent
+    back.
+
+(k) a red test in a test file the slice changed, run whole on the head's own code ((a)
+    asks them of the base's).
+
+(e) to (k) run on a checkout of the head in scratch (``headchecks``): what GitHub or the
+joining of two slices would find red.
 
 It runs no tuner, no signals index and no dump, and changes nothing in any worktree. The
 head's tests run on the base's source in a scratch copy (an empty HOME and cache, the
-network closed, one pytest per file, 4 at a time).
+network closed, one pytest per file, 4 at a time in all).
 
 At its end it writes the run into the guards' state (the head, the base, the exit code, and
 whether the head was a worktree with no change of its own), which the hand-back guard reads.
@@ -35,6 +55,7 @@ from __future__ import annotations
 import ast
 import concurrent.futures as cf
 import copy
+import functools
 import hashlib
 import json
 import random
@@ -49,7 +70,7 @@ from pathlib import Path
 
 from mtg_utils._guards import state as guards_state
 from mtg_utils._slice_kit import card as card_mod
-from mtg_utils._slice_kit import duckrun, gitutil, isolation, roots, values
+from mtg_utils._slice_kit import duckrun, gitutil, headchecks, isolation, roots, values
 from mtg_utils._slice_kit.roots import KitError
 
 SEND_BACK_CODE = 3
@@ -57,6 +78,7 @@ NUMBER_MODS = re.compile(
     r"mtg-utils/src/mtg_utils/_analysis/links/(\w*impact\w*|mana_use|body_presence)\.py$"
 )
 LINKS = "mtg-utils/src/mtg_utils/_analysis/links/"
+CARD_IR = "mtg-utils/src/mtg_utils/_card_ir/"
 DATA = re.compile(r"mtg-utils/src/mtg_utils/data/.+")
 INVARIANT = "# invariant:"
 REPO = Path(".")
@@ -64,8 +86,14 @@ T0 = 0.0
 OUTD = Path(".")
 HARD: list[str] = []
 NOT_CHECKED: list[str] = []
-CENSUS_FAILED: list[str] = []  # the census ran and broke: exit 2, never a quiet 0
-CENSUS_FAILED_CODE = 2
+BROKEN: list[str] = []  # a check ran and broke: exit 2, never a quiet 0
+BROKEN_CODE = 2
+#: A line said before a long wait must leave a pipe's buffer before the wait.
+FLUSHED = functools.partial(print, flush=True)
+WORKERS = 4  # processes at a time: the places ``kit.py`` asks for
+#: Code of the package or a test: what a test that reads the whole source looks through.
+SOURCE = re.compile(r"(mtg-utils/src|tests)/.+\.py$")
+CHANGED_TEST = re.compile(r"tests/mtg-utils/test_[^/]*\.py$")
 
 
 def git(*a, check=True):
@@ -286,7 +314,7 @@ def sec2(base, head, files, out, args):
     L = [
         "## 2. DO THE NEW TESTS DETECT THE CHANGE (head's tests on BASE's src)  [hard finding a]"
     ]
-    tfiles = [f for f in files if re.match(r"tests/mtg-utils/test_[^/]*\.py$", f)]
+    tfiles = [f for f in files if CHANGED_TEST.match(f)]
     changed, bad, exempt = changed_tests(base, head, tfiles)
     infra = [f for f in files if f.startswith("tests/") and f not in tfiles]
     seed = args["seed"]
@@ -304,9 +332,8 @@ def sec2(base, head, files, out, args):
         )
     S = Path(tempfile.mkdtemp(prefix="pre.", dir=isolation.scratch_dir(args["root"])))
     try:
-        isolation.extract(
-            REPO, head, ["tests/mtg-utils", "tests/fixtures", "tests/conftest.py"], S
-        )
+        tests = ["tests/mtg-utils", "tests/fixtures", "tests/conftest.py"]
+        isolation.extract(REPO, head, [*tests, *isolation.PAGE_PATHS], S)
         isolation.extract(REPO, base, ["mtg-utils/src"], S)
         home = tempfile.mkdtemp(dir=S)
         byfile = {}
@@ -315,10 +342,11 @@ def sec2(base, head, files, out, args):
         # one pytest process per test file (a file that fails to import must not stop the others), 4 at a time
         jobs = [byfile[f] for f in sorted(byfile, key=lambda f: -len(byfile[f]))]
         t = time.time()
-        with cf.ThreadPoolExecutor(4) as ex:
-            res = list(
-                ex.map(lambda ij: run_chunk(S, ij[1], home, ij[0]), enumerate(jobs))
+        res = list(
+            args["jobs"].map(
+                lambda ij: run_chunk(S, ij[1], home, ij[0]), enumerate(jobs)
             )
+        )
         wall = time.time() - t
         rows: dict[str, list] = {}  # nodeid -> [n_fail, n_pass, n_err, first line]
         collect_err = {}
@@ -500,14 +528,25 @@ def sec2(base, head, files, out, args):
 # ---------------------------------------------------------------- section 3 (hard finding b)
 
 
-def values_parquet(root, rev, pool_file):
+def values_parquet(root, rev, pool_file, tell):
+    limited = roots.limited_pool()
+
+    def starting():
+        more = f" --limited {limited}" if limited else ""
+        tell(
+            f"the census table of {rev[:9]} is not built: about five minutes now "
+            f"(beforehand: slice-kit values {rev[:12]} --root {root} "
+            f"--pool {pool_file}{more})"
+        )
+
     return values.build(
         root,
         REPO,
         rev,
         kind="played",
         pool_file=pool_file,
-        limited_file=roots.limited_pool(),
+        limited_file=limited,
+        starting=starting,
         say=lambda m: (OUTD / f"values-{rev[:9]}.log").open("a").write(m + "\n"),
     )
 
@@ -550,11 +589,11 @@ def sec3(base, head, files, out, args):
             "census not run",
         )
     try:
-        pa = values_parquet(args["root"], base, args["pool"])
-        pb = values_parquet(args["root"], head, args["pool"])
+        pa = values_parquet(args["root"], base, args["pool"], args["say"])
+        pb = values_parquet(args["root"], head, args["pool"], args["say"])
     except KitError as exc:
         NOT_CHECKED.append(f"(b) the census: {exc}")
-        CENSUS_FAILED.append(str(exc))
+        BROKEN.append(str(exc))
         return (
             L
             + [
@@ -568,7 +607,7 @@ def sec3(base, head, files, out, args):
     r = duckrun.run("census_values.py", [pa, pb], capture=True)
     (out / "census_any.txt").write_text(r.stdout + r.stderr)
     if r.returncode:
-        CENSUS_FAILED.append("census_values.py")
+        BROKEN.append("census_values.py")
         NOT_CHECKED.append("(b) the census table failed (census_any.txt)")
     r = duckrun.run(
         "prereview_census.py",
@@ -577,7 +616,7 @@ def sec3(base, head, files, out, args):
     )
     if r.returncode:
         NOT_CHECKED.append("(b) the census failed")
-        CENSUS_FAILED.append("prereview_census.py")
+        BROKEN.append("prereview_census.py")
         return (
             L
             + [
@@ -1049,6 +1088,29 @@ def sec7(base, head, files, out, wt):
     return L, "HARD", f"{len(miss)} untracked files"
 
 
+# ---------------------------------------------------------------- the head's own checks
+def head_section(n, title, letter, ask):
+    """What a check of ``headchecks`` found, as section ``n``; ``letter`` names its finding."""
+    found = ask()
+    L = [f"## {n}. {title}, on the head  [hard finding {letter}]", *found.lines, ""]
+    if found.broken:
+        BROKEN.append(found.broken)
+        NOT_CHECKED.append(f"({letter}) {found.broken}")
+        L.append(f"NOT CHECKED: {found.broken}")
+    if found.hard:
+        HARD.append(f"({letter}) {found.hard}")
+        return [*L, f"HARD: {found.hard}"], "HARD", found.hard
+    if found.broken:
+        return L, "NOT CHECKED", found.broken
+    if found.before:
+        said = f"red on the base as well: {found.before}"
+        return [*L, f"LOOK: {said} (not this slice's)"], "LOOK", said
+    if found.unasked:
+        NOT_CHECKED.append(f"({letter}) {found.unasked}")
+        return [*L, f"NOT CHECKED: {found.unasked}"], "NOT CHECKED", found.unasked
+    return [*L, "PASS"], "PASS", ""
+
+
 # ---------------------------------------------------------------- main
 def written_down(head, base, code, *, clean, say):
     """Tell the guards' state how the run ended; a state that cannot be written is a line."""
@@ -1073,15 +1135,15 @@ def run(
     seed=1,
     out=None,
     min_free_gb=8.0,
-    say=print,
+    say=FLUSHED,
 ):
-    """Write the pre-review and return its exit code: 0; 3 on a hard finding; 2 when the
-    census itself failed (and no hard finding)."""
+    """Write the pre-review and return its exit code: 0; 3 on a hard finding; 2 when a
+    check itself failed to run (and no hard finding)."""
     global REPO, T0, OUTD
     REPO, T0 = Path(repo), time.time()
     HARD.clear()
     NOT_CHECKED.clear()
-    CENSUS_FAILED.clear()
+    BROKEN.clear()
     root.mkdir(parents=True, exist_ok=True)
     free = shutil.disk_usage(root).free / 2**30
     if free < min_free_gb:
@@ -1111,32 +1173,94 @@ def run(
         "sample": sample,
         "seed": seed,
         "decl": decl,
+        "say": say,
     }
-    secs = []
-    for fn in (
-        lambda: sec1(base, head, files, numstat),
-        lambda: sec2(base, head, files, OUTD, args),
-        lambda: sec3(base, head, files, OUTD, args),
-        lambda: sec4(base, head, files, OUTD),
-        lambda: sec5(base, head, files, OUTD),
-        lambda: sec6(base, head, files, numstat),
-        lambda: sec7(base, head, files, OUTD, wt),
+    secs = {}
+    with (
+        isolation.checkout(REPO, head, root) as tree,
+        headchecks.Base(REPO, base, root) as before,
+        cf.ThreadPoolExecutor(WORKERS) as jobs,
     ):
-        try:
-            secs.append(fn())
-        except Exception as e:  # a failed section must not hide the rest
-            secs.append(
-                (
-                    [
-                        f"## (section crashed)",
-                        f"{type(e).__name__}: {str(e)[:200]}",
-                        "",
-                        "FAIL: section crashed",
-                    ],
-                    "FAIL",
-                    f"crashed: {e}",
-                )
+        args["jobs"] = jobs
+        # the head's own checks begin here and run beside section 2's tests; they are
+        # asked for before section 3, whose census starts ``WORKERS`` processes of its own
+        venv = REPO / "mtg-utils" / ".venv"
+        types = jobs.submit(headchecks.types, tree, venv, before)
+        twice = jobs.submit(headchecks.twice, tree)
+        lint = jobs.submit(headchecks.lint, tree)
+        listed = None
+        # a slice that only takes a card out of the list is asked too
+        there_now = (tree / headchecks.RULES_LIST).is_file()
+        # asked of the base itself: a list moved away is not among the changed names
+        if not there_now and isolation.existing_paths(
+            REPO, base, [headchecks.RULES_LIST]
+        ):
+            listed = headchecks.list_gone
+        elif any(f.startswith(CARD_IR) or f == headchecks.RULES_LIST for f in files):
+            listed = (
+                headchecks.unlisted(jobs, REPO, tree, root)
+                if there_now
+                else headchecks.no_list
             )
+        there = tree / "tests/mtg-utils"
+        code = any(SOURCE.match(f) for f in files)
+        walk = headchecks.walkers(there) if code else []
+        # the pages' own tests are (g)'s: run here too, one fault was told twice
+        walk = [i for i in walk if i.partition("::")[0] not in headchecks.PAGES]
+        log = OUTD / "whole-source-tests.txt"
+        wide = headchecks.tests(jobs, REPO, tree, walk, log, before)
+        # section 2 asks the changed tests of the base's code; this, of the head's
+        changed = [
+            f.rpartition("/")[2]
+            for f in files
+            if CHANGED_TEST.match(f) and (tree / f).is_file()
+        ]
+        changed = [f for f in changed if f not in headchecks.PAGES]
+        own = None
+        if changed:
+            log = OUTD / "changed-tests.txt"
+            own = headchecks.tests(jobs, REPO, tree, changed, log, before, walk)
+        ids, log = headchecks.page_tests(there), OUTD / "page-tests.txt"
+        pages = headchecks.tests(jobs, REPO, tree, ids, log, before)
+        for n, fn in (
+            (1, lambda: sec1(base, head, files, numstat)),
+            (2, lambda: sec2(base, head, files, OUTD, args)),
+            (8, lambda: head_section(8, "TYPES (`ty check src/`)", "e", types.result)),
+            (9, lambda: head_section(9, "TESTS THAT READ THE WHOLE SOURCE", "f", wide)),
+            (10, lambda: head_section(10, "THE GUIDES AND THE MAP", "g", pages)),
+            (11, lambda: head_section(11, "NAMES BOUND TWICE", "h", twice.result)),
+            (
+                12,
+                lambda: head_section(
+                    12, "LINT (`ruff`, src/ and tests/)", "i", lint.result
+                ),
+            ),
+            *(
+                [(13, lambda: head_section(13, "THE PARSER'S LIST", "j", listed))]
+                if listed
+                else []
+            ),
+            *(
+                [(14, lambda: head_section(14, "THE CHANGED TEST FILES", "k", own))]
+                if own
+                else []
+            ),
+            (3, lambda: sec3(base, head, files, OUTD, args)),
+            (4, lambda: sec4(base, head, files, OUTD)),
+            (5, lambda: sec5(base, head, files, OUTD)),
+            (6, lambda: sec6(base, head, files, numstat)),
+            (7, lambda: sec7(base, head, files, OUTD, wt)),
+        ):
+            try:
+                secs[n] = fn()
+            except Exception as e:  # a failed section must not hide the rest
+                why = f"{type(e).__name__}: {str(e)[:200]}"
+                BROKEN.append(why)
+                NOT_CHECKED.append(f"section {n} crashed: {why}")
+                L = [f"## (section {n} crashed)", why, ""]
+                secs[n] = [*L, "FAIL: section crashed"], "FAIL", f"crashed: {e}"
+    secs = dict(sorted(secs.items()))
+    HARD.sort()
     hdr = [
         "# pre-review (mechanical; the reviewer reads this FIRST and does not redo what it shows)",
         f"head {head[:12]}  tree {git('rev-parse', head + '^{tree}').strip()[:12]}  src {git('rev-parse', head + ':mtg-utils/src').strip()[:12]}",
@@ -1144,17 +1268,17 @@ def run(
         f"slice {decl.name}  family {family or '-'}  board {board or '-'}  wall {time.time() - T0:.0f}s  free {free:.0f} GB"
         + (f"  WARNING {dirty}" if dirty else ""),
     ]
-    flags = [f"s{i + 1} {s[1]}: {s[2]}" for i, s in enumerate(secs) if s[1] != "PASS"]
+    flags = [f"s{n} {s[1]}: {s[2]}" for n, s in secs.items() if s[1] != "PASS"]
     hdr.append("LOOK / HARD / FAIL: " + ("; ".join(flags) if flags else "none"))
     if NOT_CHECKED:
         hdr.append("NOT CHECKED: " + "; ".join(NOT_CHECKED))
     if HARD:
         hdr.insert(0, "SEND BACK: " + "; ".join(HARD))
-    body = [x for s in secs for x in (*s[0], "")]
+    body = [x for s in secs.values() for x in (*s[0], "")]
     txt = "\n".join(hdr + [""] + body).rstrip() + "\n"
     (OUTD / "pre-review.md").write_text(txt)
     wrote = f"wrote {OUTD / 'pre-review.md'} ({txt.count(chr(10))} lines, {time.time() - T0:.0f}s)"
     say("\n".join(hdr) + "\n" + wrote if HARD else wrote + "\n" + "\n".join(hdr[1:]))
-    code = SEND_BACK_CODE if HARD else CENSUS_FAILED_CODE if CENSUS_FAILED else 0
+    code = SEND_BACK_CODE if HARD else BROKEN_CODE if BROKEN else 0
     written_down(head, base, code, clean=clean, say=say)
     return code

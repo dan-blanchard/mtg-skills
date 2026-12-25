@@ -107,11 +107,13 @@ def sha(path: Path, rev: str = "HEAD") -> str:
 
 
 # ------------------------------------------------------------------ roots and refusals
-def test_the_work_root_is_refused_unset_in_a_worktree_and_in_the_real_cache(
+def test_the_work_root_has_a_default_and_is_refused_in_a_worktree_and_the_real_cache(
     tmp_path, monkeypatch
 ):
-    with pytest.raises(KitError, match=roots.ROOT_ENV):
-        roots.slice_kit_root(None)
+    monkeypatch.setenv("HOME", str(tmp_path / "me"))
+    default = tmp_path / "me" / "mtg-skills-work" / "slice-kit"
+    assert roots.slice_kit_root(None) == default.resolve()
+    assert not default.exists()  # not made here
     repo = make_repo(tmp_path / "repo", {"a.txt": "x"})
     with pytest.raises(KitError, match="git worktree"):
         roots.slice_kit_root(repo / "work")
@@ -143,13 +145,16 @@ def test_each_private_path_names_its_variable_when_missing(tmp_path, monkeypatch
         roots.replay_tidy()
 
 
-def test_the_command_says_which_variable_is_missing_in_one_line(capsys):
+def test_the_command_says_which_variable_is_missing_in_one_line(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setenv("HOME", str(tmp_path))  # the default work root
     with pytest.raises(SystemExit) as exc:
-        slice_kit.main(["card", "HEAD", "Fictional Card"])
+        slice_kit.main(["values", "HEAD"])
     assert exc.value.code == 2
     err = capsys.readouterr().err.strip()
     assert err.count("\n") == 0
-    assert roots.ROOT_ENV in err
+    assert roots.POOL_ENV in err
 
 
 def test_card_values_and_sample_check_their_arguments_before_any_run(
@@ -711,6 +716,59 @@ def test_repin_rewrites_each_form_it_knows_and_lists_the_rest(tmp_path):
     assert "(1.0, 1), (1.0, 2)" in new
     assert "== 99.0" in new
     assert "2.0 * 1.5" in new
+
+
+REPIN_XFAIL = """
+import pytest
+
+
+def count():
+    return 7
+
+
+@pytest.mark.xfail(reason="the row is a known fault")
+def test_waits():
+    assert count() == 5
+
+
+def test_waits_inside():
+    if count() != 5:
+        pytest.xfail("said in the test")
+
+
+@pytest.mark.parametrize(
+    ("n", "want"), [(1, 6), pytest.param(2, 15, marks=pytest.mark.xfail)]
+)
+def test_rows(n, want):
+    assert count() * n == pytest.approx(want)
+
+
+@pytest.mark.xfail(raises=ValueError)
+def test_fails_another_way():
+    assert count() == 4
+"""
+
+
+def test_repin_leaves_a_pin_on_an_expected_failure_alone(tmp_path):
+    """Today's value there is a known fault: written in, it would be called right."""
+    wt = tmp_path / "wt"
+    write(wt, {"mtg-utils/README": "", "tests/mtg-utils/test_vals.py": REPIN_XFAIL})
+    table, said = tmp_path / "t.tsv", []
+    repin.repin(
+        REPO,
+        str(wt),
+        "m",
+        only=("test_vals.py",),
+        table=str(table),
+        say=said.append,
+    )
+    new = (wt / "tests/mtg-utils/test_vals.py").read_text()
+    assert "assert count() == 5\n" in new
+    assert "[(1, 7), pytest.param(2, 15, marks=pytest.mark.xfail)]  # m" in new
+    assert "assert count() == 7  # m" in new  # fails, and not as it was expected to
+    (line,) = [ln for ln in said if ln.startswith("expected to fail (xfail)")]
+    assert line.endswith("alone: test_rows[2-15], test_waits, test_waits_inside")
+    assert "expected to fail: the row is a known fault" in table.read_text()
 
 
 def test_repin_dry_run_writes_no_test_file(tmp_path):
@@ -1477,12 +1535,14 @@ def test_only_mtg_utils_declares_the_command_and_probes_import_only_the_target()
     assert "duckdb" not in deps
 
 
+# invariant: no pool, facts or tuner path is typed into the kit; the work root alone defaults
 def test_the_kit_defaults_no_private_path():
     for p in [SRC / "slice_kit.py", *(SRC / "_slice_kit").rglob("*.py")]:
         text = p.read_text()
         assert "/Users/" not in text, p
-        assert "mtg-skills-work" not in text, p
         assert "tuner-work" not in text, p
+        if p.name not in ("roots.py", "slice_kit.py"):  # the one default: the work root
+            assert "mtg-skills-work" not in text, p
 
 
 def test_a_values_table_is_another_table_under_another_probe(tmp_path, monkeypatch):
@@ -1498,3 +1558,101 @@ def test_a_values_table_is_another_table_under_another_probe(tmp_path, monkeypat
         monkeypatch.setattr(isolation, "PROBES", probes)
         paths.append(values.cached_path(tmp_path, "abc", "played", "p"))
     assert paths[0] != paths[1]
+
+
+def _real_cache(home: Path) -> Path:
+    real = home / ".cache" / "mtg-skills"
+    write(
+        real,
+        {
+            "mtgjson/AllPrintings.json": "{}",
+            "phase/card-data/card-data-v1.json": "{}",
+            "phase/known-tokens/known-tokens-v1.toml": "",
+        },
+    )
+    return real
+
+
+def test_an_index_the_shared_cache_holds_is_linked_not_built_again(
+    tmp_path, monkeypatch
+):
+    from mtg_utils._sidecar import atomic_write_bytes, write_pickle_sidecar
+
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    _real_cache(tmp_path / "home")
+    source = tmp_path / "src"
+    write(source, {"mtg-utils/src/mtg_utils/_phase.py": 'PHASE_TAG = "v1"\n'})
+    mine, names = (
+        tmp_path / "mine",
+        (
+            "mtgjson/AllPrintings.json.idx.pkl",
+            "mtgjson/AllPrintings.json.rulings.pkl",
+            "phase/card-data/card-data-v1.json.records.pkl",
+        ),
+    )
+    # no default root yet: nothing happens
+    assert not list(isolation.private_cache(mine, source).rglob("*.pkl"))
+    shared = isolation.private_cache(roots.default_root(), source)
+    for name in names:
+        (shared / name).write_bytes(b"built once")
+    cache = isolation.private_cache(mine, source)
+    for name in names:
+        assert (cache / name).samefile(shared / name)
+    # written anew in one cache: the other's bytes stay
+    atomic_write_bytes(cache / names[0], b"new")
+    write_pickle_sidecar(cache / names[1], version_tag=2, value_key="v", value=1)
+    assert [(shared / n).read_bytes() for n in names[:2]] == [b"built once"] * 2
+    # a data file that is not the same file takes no index
+    other = tmp_path / "other"
+    isolation.private_cache(other, source)
+    for name in names:
+        (other / "cache" / name).unlink()
+    data = shared / "mtgjson" / "AllPrintings.json"
+    data.unlink()
+    data.write_text("{}")
+    isolation.share_indexes(other / "cache", shared)
+    assert not (other / "cache" / names[0]).exists()
+    assert (other / "cache" / names[2]).samefile(shared / names[2])
+
+
+def test_a_mutated_copy_holds_the_pages_a_test_reads(tmp_path):
+    reads = (
+        "from pathlib import Path\n\n\ndef test_page():\n"
+        "    assert (Path(__file__).parents[2] / 'docs/a.md').read_text() == 'x\\n'\n"
+    )
+    files = TINY | {"docs/a.md": "x\n", "tests/mtg-utils/test_page.py": reads}
+    repo = make_repo(tmp_path / "repo", files)
+    said: list[str] = []
+    mutate.mutate(
+        tmp_path / "root",
+        REPO,
+        str(repo),
+        tests="test_page.py",
+        sed="s/return 1/return 2/",
+        file="mtg-utils/src/tiny.py",
+        say=said.append,
+    )
+    assert "SURVIVED: no test failed" in said
+    assert not any("also fails unmutated" in s for s in said)
+
+
+@pytest.mark.parametrize("page", ["AGENTS.md", "CLAUDE.md", ".claude/skills/a.md"])
+def test_a_mutated_copy_holds_the_other_pages_too(tmp_path, page):
+    reads = (
+        "from pathlib import Path\n\n\ndef test_page():\n"
+        f"    assert (Path(__file__).parents[2] / '{page}').read_text() == 'x\\n'\n"
+    )
+    files = TINY | {page: "x\n", "tests/mtg-utils/test_page.py": reads}
+    repo = make_repo(tmp_path / "repo", files)
+    said: list[str] = []
+    mutate.mutate(
+        tmp_path / "root",
+        REPO,
+        str(repo),
+        tests="test_page.py",
+        sed="s/return 1/return 2/",
+        file="mtg-utils/src/tiny.py",
+        say=said.append,
+    )
+    assert "SURVIVED: no test failed" in said
+    assert not any("also fails unmutated" in s for s in said)

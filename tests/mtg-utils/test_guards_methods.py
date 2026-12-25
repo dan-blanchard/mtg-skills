@@ -154,6 +154,37 @@ def test_what_is_no_ruling_changes_nothing(note, capsys):
     assert note.read_text() == measured
 
 
+def searched(*folders: Path) -> str:
+    """The pending note, saying which folders its search in phase read."""
+    part = f"## {methods.PARTS[1]}\n"
+    assert part in PENDING
+    said = "".join(f"Search 5 read `{folder}`.\n" for folder in folders)
+    return PENDING.replace(part, part + said)
+
+
+@pytest.mark.parametrize("folder", ["phase-types-v9", "phase-gone"])
+def test_a_note_whose_search_read_no_parser_of_phases_is_not_allowed(
+    note, tmp_path, capsys, folder
+):
+    engines = tmp_path / "engines"
+    (engines / "phase-types-v9/crates/engine/src/types").mkdir(parents=True)
+    (engines / "phase/crates/phase-parser/src/parser").mkdir(parents=True)
+    note.write_text(searched(engines / folder))
+    assert rule(note, "allowed") == 2
+    assert f"{folder}: no crates/ there holds phase's parser" in capsys.readouterr().err
+    assert methods.read(note).verdict == "pending"
+    assert rule(note, "refused", "its search in phase read nothing") == 0
+    # beside a copy that has the parser, a folder of card data may be named too
+    note.write_text(searched(engines / folder, engines / "phase"))
+    assert rule(note, "allowed") == 0
+    assert "names no copy" not in capsys.readouterr().out
+
+
+def test_a_note_that_names_no_copy_of_phase_is_told_so(note, capsys):
+    assert rule(note, "allowed") == 0
+    assert "names no copy of phase's source" in capsys.readouterr().out
+
+
 def test_a_state_that_cannot_be_written_leaves_the_note_unruled(note, monkeypatch):
     monkeypatch.setenv("MTG_SKILLS_GUARDS_DIR", str(note / "no-folder"))
     held = note.read_text()
@@ -168,3 +199,19 @@ def test_the_template_is_a_note_once_its_file_is_named():
     assert not methods.is_note(f"{methods.FOLDER}README.md")
     assert methods.is_note(f"{methods.FOLDER}a-method.md")
     assert not methods.is_note("docs/dev/rules.md")
+
+
+def test_the_template_names_no_copy_for_a_note_to_pass_by(note):
+    """A note begun from it must name the folders its own search read."""
+    note.write_text((REPO / "docs/dev/methods/_template.md").read_text())
+    assert methods.copies_searched(note) == []
+
+
+def test_a_copy_said_with_the_home_variable_is_not_read_as_home(
+    note, tmp_path, monkeypatch
+):
+    """Reading it so would let through what is refused: the owner's to decide."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / "engines/phase/crates/phase-parser/src/parser").mkdir(parents=True)
+    note.write_text(searched(Path("$HOME/engines/phase")))
+    assert not any(map(methods.holds_the_parser, methods.copies_searched(note)))

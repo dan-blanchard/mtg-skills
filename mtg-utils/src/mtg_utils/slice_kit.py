@@ -22,10 +22,11 @@ merge proof. It reads private data and never runs in CI on real data.
                     [--remove OLD ...] [--main CHECKOUT]    # through GitHub's own checks
     slice-kit measure template OUT | twice SCRIPT --sets A,B | compare OLD NEW | lint-sql SCRIPT
 
-The work root is ``--root`` or ``$MTG_SKILLS_SLICE_KIT_DIR`` (never defaulted; refused
-inside a git worktree or the real cache), the played pool ``--pool`` or
-``$MTG_SKILLS_PLAYED_POOL``, the replay fact tables ``$MTG_SKILLS_REPLAY_FACTS``. A
-missing one is a one-line message naming the variable.
+The work root is ``--root``, ``$MTG_SKILLS_SLICE_KIT_DIR`` or else
+``~/mtg-skills-work/slice-kit`` (refused inside a git worktree or the real cache), the
+played pool ``--pool`` or ``$MTG_SKILLS_PLAYED_POOL``, the replay fact tables
+``$MTG_SKILLS_REPLAY_FACTS``. A missing one of the last two is a one-line message naming
+the variable.
 """
 
 from __future__ import annotations
@@ -339,7 +340,10 @@ def cmd_measure(a: argparse.Namespace) -> int:
 
 
 def _common(p: argparse.ArgumentParser, *, pool: bool = False) -> None:
-    p.add_argument("--root", help="the work root (else $MTG_SKILLS_SLICE_KIT_DIR)")
+    p.add_argument(
+        "--root",
+        help="the work root (else $MTG_SKILLS_SLICE_KIT_DIR, else the default)",
+    )
     if pool:
         p.add_argument("--pool", help="the played pool (else $MTG_SKILLS_PLAYED_POOL)")
 

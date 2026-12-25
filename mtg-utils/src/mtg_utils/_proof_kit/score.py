@@ -220,8 +220,14 @@ def ci_checks(tree: Path, log: Path, suite_file: Path | None = None) -> None:
     log.write_text("".join(f"{x}\n" for x in lines))
 
 
-def suite_file_refusal(path: Path, head: str) -> str | None:
-    """Why ``path`` is not the whole mtg-utils suite's passing result on ``head``."""
+#: How ``tools/box/suite_locked.py`` ends a run, once every chunk has ended. The line of
+#: a chunk says ``N passed`` too: a run that was stopped ends with one of those.
+WHOLE_RUN = re.compile(r"[1-9]\d* passed\b[^()]*\((\d+) files in \d+ chunks, \d+ s\)")
+
+
+def suite_file_refusal(path: Path, head: str, tree: Path) -> str | None:
+    """Why ``path`` is not the whole mtg-utils suite's passing result on ``head``, whose
+    files stand in ``tree``."""
     if head[:9] not in path.name:
         return f"{path.name} does not hold the head's {head[:9]}"
     try:
@@ -229,13 +235,21 @@ def suite_file_refusal(path: Path, head: str) -> str | None:
     except OSError as exc:
         return f"{path} cannot be read: {exc}"
     last = lines[-1] if lines else ""
-    if not re.search(r"\b[1-9]\d* passed\b", last):
-        return f"{path.name}'s last line says no `N passed`: {last[:120]!r}"
     # whole words: "66 xfailed" are tests that wait for a rule, no failure
     if re.search(r"\b(?:failed|errors?)\b", last, re.IGNORECASE):
         return f"{path.name}'s last line says failed or error: {last[:120]!r}"
     if "(only " in last:  # suite_locked.py --only
         return f"{path.name} is of part of the suite: {last[:120]!r}"
+    whole = WHOLE_RUN.fullmatch(last)
+    if whole is None:
+        return (
+            f"{path.name} does not end as a whole run does, `N passed (F files in C "
+            f"chunks, S s)`: it was cut short, or still runs: {last[:120]!r}"
+        )
+    folder = tree / "tests" / SPLIT_SUITE
+    held = len({*folder.rglob("test_*.py"), *folder.rglob("*_test.py")})
+    if int(whole[1]) != held:
+        return f"{path.name} ran {whole[1]} test files, the head has {held}"
     return None
 
 

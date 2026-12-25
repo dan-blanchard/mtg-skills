@@ -1,13 +1,14 @@
 """The slice kit's one work root and the private paths its subcommands read.
 
-Nothing private is typed in: the work root (``--root`` / ``$MTG_SKILLS_SLICE_KIT_DIR``),
-the played pool (``--pool`` / ``$MTG_SKILLS_PLAYED_POOL``), the replay fact tables
+Nothing private is typed in: the work root (``--root`` / ``$MTG_SKILLS_SLICE_KIT_DIR``,
+else ``~/mtg-skills-work/slice-kit``, one for everybody, so a values table, a card cache
+and its indexes are made once), the played pool (``--pool`` / ``$MTG_SKILLS_PLAYED_POOL``), the replay fact tables
 (``$MTG_SKILLS_REPLAY_FACTS``, with the folder of the module that opens them in
 ``$MTG_SKILLS_REPLAY_TIDY``). A missing one is a one-line message naming the variable.
 
-The work root is refused when it is unset, lies inside a git worktree (the kit writes
-values caches, scratch copies and pre-review outputs there), or is, lies in or holds the
-real card cache (the proof kit's own refusal, ``_kit_guard.real_cache_refusal``).
+The work root is refused when it lies inside a git worktree (the kit writes values
+caches, scratch copies and pre-review outputs there), or is, lies in or holds the real
+card cache (the proof kit's own refusal, ``_kit_guard.real_cache_refusal``).
 """
 
 from __future__ import annotations
@@ -47,9 +48,14 @@ def _in_a_worktree(p: Path) -> Path | None:
     return None
 
 
+def default_root() -> Path:
+    """The work root where neither ``--root`` nor the variable names one."""
+    return Path.home() / "mtg-skills-work" / "slice-kit"
+
+
 def slice_kit_root(given: str | Path | None = None) -> Path:
     """The work root, or ``KitError``. It is not made here."""
-    spelled = need(given, ROOT_ENV, "--root", "work root")
+    spelled = Path(given or os.environ.get(ROOT_ENV) or default_root()).expanduser()
     why = real_cache_refusal(spelled, name=f"work root {spelled}")
     if why:
         raise KitError(f"REFUSED: {why}")

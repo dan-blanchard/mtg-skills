@@ -11,7 +11,10 @@ its words in [`dev/glossary.md`](dev/glossary.md).
 `git archive`, removed after). Every probe of a tree's code runs the same way: the copy, an
 empty HOME, the network closed, the real uv cache kept, and, for a probe that reads real
 cards, the work root's own `cache/` with the card data linked in read only (`proof-kit`'s
-`prepare`, refusals included). Nothing is downloaded.
+`prepare`, refusals included). The index files beside that data (`*.pkl`) are hard linked
+from the default root's cache where it holds them for the same data file, so a root of its
+own takes a few MB of disk and not a quarter of a GB (`du` of that root alone says far more: it counts the
+files it shares). Nothing is downloaded.
 
 ## Subcommands
 
@@ -41,12 +44,13 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   seeded random 10. `census --dumps <A> <B>` does it over two proof-kit dumps, from the
   `family_values` table of a dump of the kit from 2026-12-17 (and the five-family `cells`). It exits 2 when a side cannot be built or the census fails.
 - `mutate <src> (--patch F.diff | --sed EXPR --file PATH) --tests "..."`: applies a change in
-  a scratch copy and runs the tests: FAILED tests, or `SURVIVED`. `--file` is relative to the
+  a scratch copy (the source, the tests, `docs/`, `AGENTS.md`, `CLAUDE.md` and `.claude/`) and runs the tests: FAILED tests, or `SURVIVED`. `--file` is relative to the
   repo root; an absolute path, a `..` or a path resolving outside the scratch copy is refused
   (exit 2), and only the scratch copy is ever changed.
 - `pre-review <head> <base> --slice slice.toml`: the mechanical pre-review; see below.
 - `repin <worktree> --marker "..."`: rewrites failing tests' expected values from the code's
-  real values, keeping each test's form; lists what it cannot; `--dry-run`, `--rounds N`. It
+  real values, keeping each test's form; lists what it cannot; names a test or a row marked
+  `xfail` and leaves its value alone (today's reading there is a known fault); `--dry-run`, `--rounds N`. It
   runs the WORKTREE's own code (`<worktree>/mtg-utils/src` first on the path), never that of
   the checkout the kit runs from. It also reads `assert helper(actual, expected)` when the
   helper is a module-level pure comparison of its two arguments (a range built around one of them,
@@ -83,13 +87,13 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   2. THE BRANCH: main's checkout is on `main` and clean, and holds no commit that origin's main lacks (one made there
      by hand is named; a main that is only behind comes up by itself); `<branch>` (read to one sha at the start, which every
      check and the merge use) contains the gated head and differs from it only in `AGENTS.md`, `CLAUDE.md` and in
-     `*.md` files under `docs/` (the scoring step runs `docs/plans/precon-audit/*.py`; a rename counts as a
+     `*.md` and `*.tsv` files under `docs/` (the scoring step runs `docs/plans/precon-audit/*.py`; a rename counts as a
      delete and an add); main and origin's main fast-forward to it. The kit that merges is main's own: run
      it from main's checkout, not from the slice's.
   3. THE GUARDS: `dev-guards selftest` passes and the hooks are on in main's checkout.
   4. THE REVIEW: every `--review` (one is needed) is a verdict file that says `MERGE`, that the guards saw a
      `slice-reviewer` hand back, on the gated head, or on a commit before the tip that differs from it only in
-     `*.md` files under `docs/`, `AGENTS.md`, `CLAUDE.md` and `tests/fixtures/card_snapshot.json`. No other
+     `*.md` and `*.tsv` files under `docs/`, `AGENTS.md`, `CLAUDE.md` and `tests/fixtures/card_snapshot.json`. No other
      reviewer's last word on any of these commits, seen by the guards or lying in `<outputs-dir>`, is anything but
      `MERGE` or `STANDS`.
   5. THE FILES: main's own `dev-guards check` finds nothing in the tip, the list of old files and the three tables of
@@ -148,14 +152,16 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
 
 | what | option | variable |
 |---|---|---|
-| the work root: values caches, scratch copies, pre-review outputs, the private cache | `--root` | `$MTG_SKILLS_SLICE_KIT_DIR` |
+| the work root: values caches, scratch copies, pre-review outputs, the private cache | `--root` | `$MTG_SKILLS_SLICE_KIT_DIR`, else `~/mtg-skills-work/slice-kit` |
 | the played pool (parquet or CSV with `name`, `play_weight`) | `--pool` | `$MTG_SKILLS_PLAYED_POOL` |
 | limited's own pool (JSON lines), optional | `--limited` | `$MTG_SKILLS_LIMITED_POOL` |
 | the replay fact tables | | `$MTG_SKILLS_REPLAY_FACTS` |
 | the folder holding the module that opens them (`replay_tidy.py`) | | `$MTG_SKILLS_REPLAY_TIDY` |
 | the scoring root, for `tune-diff` | `--scoring-root` | `$MTG_SKILLS_PRECON_SCORE_DIR` |
 
-The work root is never defaulted. It is refused when unset, inside any git worktree, or when
+The work root alone has a default, `~/mtg-skills-work/slice-kit`: one for every builder and
+reviewer, so a values table, the card cache and its indexes are made once. Give a root of
+your own only for a reason. It is refused inside any git worktree, or when
 it is, lies in or holds the real card cache (the proof kit's refusal, by device and inode). A
 missing path is one line naming the variable. The proof kit's baselines (`sample`'s coverage
 rows, `census --dumps`) come from its own root, as `proof-kit` takes it.
@@ -203,11 +209,12 @@ differs, 1 a MUST failed, 2 refused (nothing done). It never pushes or merges.
 
 ## The hard findings
 
-`pre-review` ends with exit 0 (2 when its census ran and failed, or when refused: with no played pool, `--pool` / `$MTG_SKILLS_PLAYED_POOL`, it does not start), or with exit 3 and a first line `SEND BACK: ...` on:
+`pre-review` ends with exit 0 (2 when a check of it could not run or broke, or when refused: with no played pool, `--pool` / `$MTG_SKILLS_PLAYED_POOL`, it does not start), or with exit 3 and a first line `SEND BACK: ...` on:
 
 - (a) a new or changed test that still passes on the base's code. Changed means its parsed
   code differs (`ast.dump` of the function and of the module-level names it reads; comments,
-  docstrings and marker comments ignored). A test with `# invariant:` on or above its `def` is
+  docstrings and marker comments ignored). The copy holds the head's `docs/`, `AGENTS.md`,
+  `CLAUDE.md` and `.claude/`, so a test that reads a page fails there for its words. A test with `# invariant:` on or above its `def` is
   exempt and listed apart. An import ERROR on the base proves nothing and is listed apart.
 - (b) a family or board moving in the census (head against base, played pool) that the
   declaration's `moves` does not name.
@@ -221,6 +228,43 @@ differs, 1 a MUST failed, 2 refused (nothing done). It never pushes or merges.
   not a hard finding; one an added line names is hard whatever its age. The repo ignores `*.json` and `.claude/`, so a test can pass on the
   builder's disk and fail in a clean checkout. A head given as a commit has no disk: the
   section says `NOT CHECKED`.
+- (e) a type error on the head: `uvx --offline ty check src/`, as CI runs it.
+- (f) where a `.py` file of the package or of the tests changed: a failing test of those that
+  read the WHOLE source (their body, or a helper of their file that they call, looks through
+  `*.py`). A comment can turn one red though the slice never touched the test. They are found
+  by what they do, on every run; no list names them.
+- (g) a page that says what is not there: `test_guides_are_true.py`, `test_dev_map.py` and
+  `test_skills_are_true.py`, on every slice, one of documents alone too: a guide goes wrong by
+  its own change, or by a module that moved under it.
+- (h) a function, a class or a constant bound twice in one module or class of the package or the
+  tests: two joined slices that each brought a helper of one name meet no conflict, ruff is
+  silent where the first is used in between, and the second replaces the first. An overload, a
+  setter, a registration, the arms of an `if` and a constant made from itself are none.
+- (i) a lint or format finding on the head: `ruff check` and `ruff format --check` over `src/`
+  and `../tests/`, as CI runs them.
+- (j) where the slice touches `_card_ir/` or the list itself: a card our own parser changes that no
+  rule's row of `docs/plans/phase-upstream-issues/our-parser-rules.tsv` names. The parser runs over every card record of the card data at hand (about a
+  minute, one worker), where the repo's test sees the committed snapshot alone. A head that takes away
+  the list its base has is sent back. Where neither has it,
+  nothing is asked: the report and its NOT CHECKED line say so, and the exit code is as it
+  would be.
+- (k) a red test in a test file the slice changed (`tests/mtg-utils/test_*.py`), run whole on the
+  head's own code: (a) asks them of the base's code alone. It is named with its first line. A test
+  (f) already tells of is told there.
+
+A census table (b) that is not cached takes about five minutes to build: a line says so before
+it starts and names the `values` command that builds it beforehand.
+
+(e) to (k) run on a checkout of the head in scratch, four processes at a time beside (a)'s, before
+the census: about a minute.
+
+A type error, a whole-source test, a page test or a changed test that is red on the head is asked of the base too
+(its own tests on its own code, in a checkout of it). A type error the base has too, and a test
+that is red there and SAYS THE SAME there, is told as "red on the base as well: <name>", a LOOK:
+it does not send the slice back. A test says the same where its `E` lines (asked with `-vv`) and
+the lines of its own file that raised them are the same on both, the checkout's folder and line
+numbers aside. Where they differ it is the
+head's, hard: "red on the base too, but it says something else there".
 
 Everything else (tuner-read code changed, house-rule greps on added lines, docs) is a LOOK
 pointer the reviewer reads first. A check that could not run (no pool, no card data) says

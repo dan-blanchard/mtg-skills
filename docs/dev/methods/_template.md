@@ -15,7 +15,8 @@ which games or cards.
 ## WHY NOTHING WE HAVE CAN DO IT
 
 What you searched for, where, and what you found: each module, table or shared read that
-comes near, and the case it cannot hold.
+comes near, and the case it cannot hold. For phase, the folders of its source you searched,
+each named in full: a whole copy under an `engines/` folder holds every crate.
 
 ## WHAT THE OWNER SAID ABOUT IT
 

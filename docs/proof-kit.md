@@ -272,6 +272,12 @@ is "not in head (quick)" / "not in base", never a difference; what NEITHER side 
 `NOT CHECKED`, on its line and after ` || ` on the VERDICT line. A QUICK dump on either
 side is said first and last. `proof-kit cmp` lists one file's differences in detail.
 
+A need's key holds the whole repr of its records, so a record that gains a field renames keys.
+Before the need pages are compared, a field that only one side's keys know, and that has one and
+the same value wherever it stands, is taken out of that side's keys, and a line says which field
+and how many keys. A field with two values stays a difference. Another line names the cards that
+came to a page or left one, the twenty with the most pages.
+
 ## The gate and the land
 
 `proof-kit gate <head> <outputs> <baseline> [--score <run> <base run>] [--review-copy DIR]`
@@ -301,8 +307,10 @@ The gate, in order (a failed step stops it, says which and exits 1):
    processes (`MTG_SKILLS_CI_WORKERS`), the mtg-utils suite in 4 parts of whole `test_*.py`
    files balanced by size; a part with no `passed`/`failed` line is a failure.
    `--suite-file F` takes the mtg-utils suite's result (`tools/box/suite_locked.py`) instead
-   of running it: the name holds the head's first nine characters and the last line says
-   `N passed` with no `failed`, `error` or `only` subset, else the gate is REFUSED.
+   of running it: the name holds the head's first nine characters and the last line is a whole
+   run's, `N passed ... (F files in C chunks, S s)`, with no `failed`, `error` or `only` subset
+   and F every test file of the frozen copy, else the gate is REFUSED (a run that was stopped,
+   or still runs, ends with a chunk's line, which says `N passed` too).
    A copy that moves while CI runs is named at the step that noticed it, which may be
    an earlier one than `ci`. The log, `ci-<head>.log`, is written in the old order when
    all are done; a command that exits non-zero is written

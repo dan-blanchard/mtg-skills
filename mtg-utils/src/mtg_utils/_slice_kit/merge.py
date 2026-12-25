@@ -13,13 +13,13 @@ and each thing that is not so is REFUSED: exit 2, one line, main as it was.
    (but the tip itself, after a merge cut short): one made there by hand would ride in under
    this slice's review, so the STRANGER is named. ``<branch>`` (read to one sha, once: the
    TIP) contains the gated head and differs from it ONLY in ``AGENTS.md``, ``CLAUDE.md`` and
-   ``*.md`` files under ``docs/`` (the merge text; a rename counts as a delete and an add); main and
+   ``*.md`` and ``*.tsv`` files under ``docs/`` (the merge text; a rename counts as a delete and an add); main and
    origin's main fast-forward to it. The kit that merges is main's own, never the slice's.
 3. The guards refuse what they should (``dev-guards selftest``) and are on in main's
    checkout (``_guards.install.hooks_on``).
 4. Every ``--review`` is a verdict file (``_guards/verdicts.py``) that says MERGE, that the
    guards' state saw a ``slice-reviewer`` hand back, on the gated head or on a commit before
-   the tip that differs from it only in text (``docs/**/*.md``, ``AGENTS.md``,
+   the tip that differs from it only in text (``docs/**/*.md``, ``docs/**/*.tsv``, ``AGENTS.md``,
    ``CLAUDE.md``) and the card snapshot. At least one is needed; and no other reviewer's LAST
    word on any of these commits, in the state or in ``<outputs-dir>``, is anything but MERGE
    or STANDS.
@@ -85,12 +85,13 @@ _LOOK_AT = (f"{GUARDS}/", ".claude/agents/", ".claude/skills/", ".github/", "pre
 
 
 def merge_text_only(path: str) -> bool:
-    """Whether a path is merge text: ``AGENTS.md``, ``CLAUDE.md``, markdown under ``docs/``.
+    """Whether a path is merge text: ``AGENTS.md``, ``CLAUDE.md``, markdown and tables
+    (``*.tsv``: the list for phase is one) under ``docs/``.
 
     Nothing else: the gate's scoring step RUNS ``docs/plans/precon-audit/*.py``.
     """
     return path in ("AGENTS.md", "CLAUDE.md") or (
-        path.startswith("docs/") and path.endswith(".md")
+        path.startswith("docs/") and path.endswith((".md", ".tsv"))
     )
 
 

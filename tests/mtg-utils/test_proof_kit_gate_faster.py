@@ -213,8 +213,10 @@ def test_the_ci_thread_does_not_take_the_dumps_lock(tmp_path):
 
 
 def suite_gate(tmp_path, name: str, text: str):
+    """A gate that is given a suite file, on a head of ``len(SIZES)`` test files."""
     said_by = tmp_path / name
     said_by.write_text(text)
+    suite_tree(tmp_path, SIZES).rename(tmp_path / "review")
     m = FakeMachine(tmp_path, plan={"suite_file": said_by})
     m.copy_state = ("abc123def456", 1, [])
     m.plan.head = "abc123def"
@@ -230,12 +232,14 @@ def suite_gate(tmp_path, name: str, text: str):
 GOOD = "chunk 0: ok\n1200 passed, 3 skipped (9 files in 4 chunks, 99 s)\n"
 
 
+# invariant: a whole run's file was always taken
 def test_the_gate_takes_a_suite_file_of_the_same_commit(tmp_path):
     _m, seen, _said, code = suite_gate(tmp_path, "suite-abc123def.txt", GOOD)
     assert code == 0
     assert seen == [tmp_path / "suite-abc123def.txt"]
 
 
+# invariant: the same, with tests that wait for a rule
 def test_a_test_that_is_expected_to_fail_is_no_failure(tmp_path):
     waits = "1200 passed, 3 skipped, 66 xfailed (9 files in 4 chunks, 99 s)\n"
     _m, seen, _said, code = suite_gate(tmp_path, "suite-abc123def.txt", waits)
@@ -243,6 +247,11 @@ def test_a_test_that_is_expected_to_fail_is_no_failure(tmp_path):
     assert seen == [tmp_path / "suite-abc123def.txt"]
 
 
+# the last lines of a real file of 2026-12-24, whose run was stopped after its eighth chunk
+CUT_SHORT = (
+    "chunk 6: 1207 passed, 7 xfailed in 39.31s\n"
+    "chunk 7: 815 passed, 8 xfailed in 65.94s (0:01:05)\n"
+)
 WAITS = "25124 passed, 989 skipped, 66 xfailed (494 files in 21 chunks, 234 s)"
 
 
@@ -278,20 +287,54 @@ def test_the_ci_step_still_sees_every_real_failure(tmp_path, line):
 
 
 @pytest.mark.parametrize(
-    ("name", "text"),
+    ("name", "text", "why"),
     [
-        ("suite-fff000fff.txt", GOOD),
-        ("suite-abc123def.txt", "### chunk 0\n"),
-        ("suite-abc123def.txt", "FAILED: chunks [1]: 9 passed, 1 failed (9 files)\n"),
-        ("suite-abc123def.txt", "9 passed, 1 error (9 files)\n"),
-        ("suite-abc123def.txt", "9 passed (only test_a*: 1 files in 1 chunks)\n"),
+        ("suite-fff000fff.txt", GOOD, "does not hold the head's"),
+        ("suite-abc123def.txt", "### chunk 0\n", "does not end as a whole run"),
+        ("suite-abc123def.txt", "", "does not end as a whole run"),
+        (
+            "suite-abc123def.txt",
+            "FAILED: chunks [1]: 9 passed, 1 failed (9 files in 4 chunks, 9 s)\n",
+            "failed or error",
+        ),
+        (
+            "suite-abc123def.txt",
+            "9 passed, 1 error (9 files in 4 chunks, 9 s)\n",
+            "failed or error",
+        ),
+        (
+            "suite-abc123def.txt",
+            "9 passed (only test_a*: 9 files in 1 chunks, 9 s)\n",
+            "part of the suite",
+        ),
+        (
+            "suite-abc123def.txt",
+            CUT_SHORT,
+            "does not end as a whole run",
+        ),
+        (
+            "suite-abc123def.txt",
+            "1200 passed, 3 skipped (8 files in 4 chunks, 99 s)\n",
+            "ran 8 test files, the head has 9",
+        ),
     ],
 )
-def test_the_gate_refuses_another_suite_file(tmp_path, name, text):
+def test_the_gate_refuses_another_suite_file(tmp_path, name, text, why):
     m, _seen, said, code = suite_gate(tmp_path, name, text)
     assert code == kit_gate.REFUSED
     assert said[0].startswith("REFUSED: --suite-file")
+    assert why in said[0]
     assert [c[0] for c in m.calls] == ["freeze"]  # nothing ran
+
+
+# invariant: the gate has always counted the suites; no test held that it does
+@pytest.mark.parametrize("missing", kit_score.SUITES)
+def test_a_suite_that_never_ran_fails_the_ci_step(tmp_path, missing):
+    log = f"{WAITS}\n" + "".join(
+        f"== {suite} done\n" for suite in kit_score.SUITES if suite != missing
+    )
+    m = FakeMachine(tmp_path, ci_text=log)
+    assert kit_gate.gate(m.plan, m.hooks, lambda _line: None) == kit_gate.FAILED
 
 
 def test_the_taken_suite_is_not_run_and_the_log_says_so(tmp_path, monkeypatch):

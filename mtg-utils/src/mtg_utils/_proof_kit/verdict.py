@@ -41,6 +41,7 @@ import collections
 import gzip
 import json
 import os
+import re
 
 from mtg_utils._proof_kit.dump import empty_srchash
 
@@ -135,6 +136,124 @@ def family_values(ra, rb):
             if la != lb:
                 per[fam]["changed word"].add(n)
     return per, cells_moved, errors
+
+
+# A need's key holds the repr of its records whole, so a record that gains a field at its
+# default renames every key, and pages that are all there stand "on one side only".
+_FIELD = re.compile(r"\s*(\w+)=")
+
+
+def _arguments(text):
+    """``(type, field, value, start, end)`` of each ``field=value`` of each repr in
+    ``text``; ``start:end`` is what to cut to take it out, its comma too."""
+    open_: list[list] = []  # [name, where the argument begins, is it a later one]
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if c in "'\"":
+            i += 1
+            while i < n and text[i] != c:
+                i += 2 if text[i] == "\\" else 1
+        elif c in "([{":
+            at = i
+            while c == "(" and at and (text[at - 1].isalnum() or text[at - 1] == "_"):
+                at -= 1
+            open_.append([text[at:i], i + 1, False])
+        elif c in ",)]}" and open_:
+            name, at, later = open_[-1]
+            if name and (m := _FIELD.match(text, at, i)):
+                # the first field takes its own comma and space, not the one before
+                cut = (at - 1, i) if later else (at, i + 2 if c == "," else i)
+                yield name, m[1], text[m.end() : i], *cut
+            if c == ",":
+                open_[-1] = [name, i + 1, True]
+            else:
+                open_.pop()
+        i += 1
+
+
+def _strings(value, change):
+    if isinstance(value, str):
+        return change(value)
+    if isinstance(value, list):
+        return [_strings(v, change) for v in value]
+    if isinstance(value, dict):
+        return {k: _strings(v, change) for k, v in value.items()}
+    return value
+
+
+def _fields(keys):
+    """What the keys' records know: each type's fields, each with the values it has."""
+    held: dict[tuple[str, str], set[str]] = collections.defaultdict(set)
+
+    def note(text):
+        for name, field, value, _start, _end in _arguments(text):
+            held[(name, field)].add(value)
+        return text
+
+    for key in keys:
+        _strings(json.loads(key), note)
+    return held
+
+
+def _without(key, gone):
+    def cut(text):
+        spans = sorted((s, e) for t, f, _v, s, e in _arguments(text) if (t, f) in gone)
+        out, done = [], 0
+        for start, end in spans:
+            if start >= done:  # else it lies in one that is already cut
+                out.append(text[done:start])
+                done = end
+        return "".join(out) + text[done:]
+
+    return json.dumps(_strings(json.loads(key), cut))
+
+
+def _renamed(a, b):
+    """The two need dumps with each field that only one side's keys know, and that has one
+    value wherever it stands, taken out of that side's keys; and what was said of it."""
+    sides = [a, b]
+    known = [_fields(side["needs"]) for side in sides]
+    said = []
+    for at, word in enumerate(("base", "head")):
+        types = {t for t, _ in known[1 - at]}
+        gone = {
+            k: next(iter(values))
+            for k, values in known[at].items()
+            if k not in known[1 - at] and k[0] in types and len(values) == 1
+        }
+        if not gone:
+            continue
+        side = sides[at]
+        names = {key: _without(key, gone) for key in side["needs"]}
+        fields = ", ".join(f"{t}.{f}={v}" for (t, f), v in sorted(gone.items()))
+        if len(set(names.values())) < len(names):
+            said.append(f"{fields} ({word} only) left in: without it two keys are one")
+            continue
+        sides[at] = {
+            **side,
+            "needs": {names[k]: v for k, v in side["needs"].items()},
+            "commanders": {
+                c: [names.get(k, k) for k in keys]
+                for c, keys in side["commanders"].items()
+            },
+        }
+        changed = sum(k != v for k, v in names.items())
+        said.append(f"{fields} ({word} only) taken out of {changed} need keys")
+    return sides[0], sides[1], said
+
+
+def _came_and_left(na, nb):
+    """The cards that came to a page or left one, the twenty with the most pages."""
+    came, left = collections.Counter(), collections.Counter()
+    for k in set(na) & set(nb):
+        was, now = set(na[k]["page"]), set(nb[k]["page"])
+        came.update(now - was)
+        left.update(was - now)
+    total = came + left
+    most = sorted(total, key=lambda c: (-total[c], c))[:20]
+    told = "; ".join(f"{c} (came to {came[c]}, left {left[c]})" for c in most)
+    return f"{len(total)} cards came to a page or left one: {told}" if total else ""
 
 
 def verdict(base: str, head: str) -> None:
@@ -473,6 +592,10 @@ def verdict(base: str, head: str) -> None:
         pa, pb = f"{A}/{fn}", f"{B}/{fn}"
         if os.path.exists(pa) and os.path.exists(pb):
             a, b = json.load(gzip.open(pa, "rt")), json.load(gzip.open(pb, "rt"))
+            if set(a["needs"]) != set(b["needs"]) or a["commanders"] != b["commanders"]:
+                a, b, said = _renamed(a, b)
+                for line in said:
+                    print(f"NEED PAGES ({label}): {line}")
             na, nb = a["needs"], b["needs"]
             only = set(na) ^ set(nb)
             pages = [k for k in set(na) & set(nb) if na[k]["page"] != nb[k]["page"]]
@@ -481,6 +604,8 @@ def verdict(base: str, head: str) -> None:
             print(
                 f"NEED PAGES ({label}): {len(na)} needs; needs on one side only {len(only)}; pages changed in order {len(pages)}; per-card values changed {len(vals)}; commanders' need lists differ {coms}"
             )
+            if moved := _came_and_left(na, nb):
+                print(f"NEED PAGES ({label}): {moved}")
             if pages or vals or only or coms:
                 tuner_moved.append(
                     f"need pages ({label}): {len(pages)} in order, {len(vals)} in values, {len(only)} needs on one side only"

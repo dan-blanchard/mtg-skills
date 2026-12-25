@@ -11,8 +11,8 @@ Most new things turned out to be old things under another name, or things the ow
 looked for first, then asked for, then built. Adapted, in our own words, from the phase-rs project's guide for a new engine form
 (MIT or Apache-2.0).
 
-Commands run from the repo's root. Outside the repo, on the working machine, they read the newest copy of phase's source, the
-digest of rulings and the coordinator's memory folder; without those, say that steps 1.5 and 4 were not done, and by whom they are.
+Commands run from the repo's root. Outside the repo, on the working machine, they read two copies of phase's source, the digest
+of rulings and the coordinator's memory folder; without those, say that steps 1.5 and 4 were not done, and by whom they are.
 
 ## What needs what
 
@@ -33,7 +33,8 @@ Write down three words for the thing first: ours, phase's, and the one a player 
 search that finds nothing proves nothing: the thing usually stands there under another word.
 
 ```
-PHASE=$(ls -dt ~/mtg/tuner-work/engines/phase-main-* | head -1)
+PHASE=$(ls -dt ~/mtg/tuner-work/engines/phase-main-* | head -1)   # the newest, but three of its crates alone
+WHOLE=~/mtg/tuner-work/engines/phase                              # every crate, of an older version: git -C $WHOLE describe --tags
 # 1. by its name, in the code
 git grep -niE '<word>|<word>' -- mtg-utils/src/mtg_utils ':!*/generated/*' | cut -c1-160 | head -40
 # 2. by its meaning, in our own pages
@@ -44,8 +45,9 @@ git grep -nE 'denied|negated|"Not"|yours: bool' -- mtg-utils/src/mtg_utils/_card
 # 4. as a parameter or a row of something we have: the nearest thing's own fields, and the keys of the data files
 git grep -nE '^(def|class) .*<word>' -- mtg-utils/src/mtg_utils | head -40
 git grep -liE '<word>' -- 'mtg-utils/src/mtg_utils/data/*.json'
-# 5. in phase: its types, its parser, and the form its records reach us in
+# 5. in phase: its types and its parser as they are now, then every crate, and the form its records reach us in
 grep -rniE '<word>' $PHASE/crates/phase-ast/src/types $PHASE/crates/engine/src/types $PHASE/crates/phase-parser/src/parser | cut -c1-200 | head -40
+grep -rniE '<word>' --include='*.rs' $WHOLE/crates | cut -c1-200 | head -40
 git grep -niE '<word>' -- mtg-utils/src/mtg_utils/_card_ir/mirror/generated | cut -c1-160 | head
 # 6. tried before, and taken out or turned down
 git log --all --oneline -i -E --grep='<word>' | head -20
@@ -126,7 +128,8 @@ words with the decision's number, never his sentence, and no card's text. Its he
 
 1. **WHAT IT DOES.** What goes in, what comes out, who reads it. One thing it will be asked to do and must not.
 2. **WHY NOTHING WE HAVE CAN DO IT.** The six searches, the words used, what each found; the nearest thing by file and line, and
-   what it lacks.
+   what it lacks. Search 5 names the folders of phase's source it read (`~/mtg/tuner-work/engines/phase` and the newest): the
+   word "allowed" is not written on a note that read only folders without phase's parser under their crates.
 3. **WHAT THE OWNER SAID ABOUT IT.** Decision numbers and dates, the latest last, each in a line of your own words. "Nothing found"
    with the words you searched for is an answer.
 4. **HOW IT ENDS.** What takes it out again: a canary, a count that may only shrink, a slice that is named. "It stays" needs a

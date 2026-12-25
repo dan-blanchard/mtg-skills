@@ -46,6 +46,9 @@ The method checker alone, and only by
 with `allowed`, `refused` or `"ask the owner"` (it goes against something the owner said, or
 nothing the owner said covers it). The command writes `verdict:`, `by:`, `date:` and `why:`
 into the note and keeps the ruling outside the repo, under the text it was made on.
+It writes no `allowed` on a note whose search in phase read only folders with no parser under
+their `crates/` (a search there finds nothing whatever phase has), and says so where the note
+names no folder.
 `slice-kit merge` compares the two: a `verdict:` typed by hand, or a note changed after its
 ruling, is refused, and the checker rules again. Whoever wrote the note, and the coordinator,
 never run this command.

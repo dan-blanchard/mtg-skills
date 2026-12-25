@@ -22,12 +22,22 @@ from collections.abc import Generator, Sequence
 from pathlib import Path
 
 from mtg_utils._proof_kit import cache as kit_cache
-from mtg_utils._slice_kit import gitutil
+from mtg_utils._slice_kit import gitutil, roots
 from mtg_utils._slice_kit.roots import KitError
 
 PROBES = Path(__file__).resolve().parent / "probes"
 TREE_PATHS = ("mtg-utils/src", "tests/fixtures/phase_mirror_schema.json")
-TEST_PATHS = ("mtg-utils/src", "tests/mtg-utils", "tests/fixtures", "tests/conftest.py")
+#: The developers' pages: a test that reads one fails on other code for its words, never
+#: for want of the page.
+PAGE_PATHS = ("docs", "AGENTS.md", "CLAUDE.md", ".claude")
+#: What a scratch copy that runs tests holds.
+TEST_PATHS = (
+    "mtg-utils/src",
+    "tests/mtg-utils",
+    "tests/fixtures",
+    "tests/conftest.py",
+    *PAGE_PATHS,
+)
 
 
 def scratch_dir(root: Path) -> Path:
@@ -56,6 +66,46 @@ def tree(
         shutil.rmtree(d, ignore_errors=True)
 
 
+@contextlib.contextmanager
+def checkout(repo: Path, rev: str, root: Path) -> Generator[Path]:
+    """A checkout of ``rev`` in scratch, for what an archive cannot answer: a test that asks
+    git which files there are. It shares the repo's objects and has none of its hooks."""
+    d = Path(tempfile.mkdtemp(prefix="head.", dir=scratch_dir(root)))
+    try:
+        for cmd in (
+            ["clone", "-q", "--shared", "--no-checkout", str(repo), str(d)],
+            ["-C", str(d), "checkout", "-q", "--detach", rev],
+        ):
+            r = subprocess.run(
+                ["git", *cmd], capture_output=True, text=True, check=False
+            )
+            if r.returncode:
+                raise KitError(f"no checkout of {rev}: {r.stderr.strip()[:200]}")
+        yield d
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def share_indexes(cache: Path, shared: Path) -> None:
+    """Hard link into ``cache`` each index file (``*.pkl`` beside a linked data file)
+    that ``shared`` holds for the same data file (same inode) and ``cache`` lacks, so it
+    is built once. Every writer renames a new file into place, so writing one anew in
+    either cache leaves the other's bytes alone. Where no link can be made, nothing
+    happens: the index is built as it was."""
+    for folder, pattern in kit_cache.LINKED:
+        for data in (cache / folder).glob(pattern):
+            twin = shared / folder / data.name
+            try:
+                if not data.samefile(twin):
+                    continue
+            except OSError:
+                continue
+            for index in (shared / folder).glob(f"{data.name}.*pkl"):
+                if not index.is_symlink():
+                    with contextlib.suppress(OSError):
+                        os.link(index, cache / folder / index.name)
+
+
 def private_cache(root: Path, source: Path) -> Path:
     """The work root's private card cache, made on first use, refused when unsafe, and
     checked to hold the phase data ``source`` needs (the kit downloads nothing)."""
@@ -67,6 +117,7 @@ def private_cache(root: Path, source: Path) -> Path:
         raise KitError(str(exc)) from exc
     if why:
         raise KitError(f"REFUSED: {why}")
+    share_indexes(cache, roots.default_root() / "cache")
     return cache
 
 

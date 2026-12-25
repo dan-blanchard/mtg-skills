@@ -116,7 +116,7 @@ def kind(token: str) -> str | None:
 
 def missing_path(token: str) -> bool:
     """Whether the part of a path in front of its first placeholder is not there."""
-    path = re.split(r"[<*]", token)[0].rstrip("/")
+    path = re.split(r"[<*]|YYYY", token)[0].rstrip("/")
     if path.startswith("mtg_utils."):
         path = f"{path.partition('.')[2].replace('.', '/')}.py"
     if any(path.startswith(p) and not by.is_file() for p, by in AWAITS.items()):
@@ -149,6 +149,14 @@ def bound(path: Path) -> frozenset[str]:
 
 
 FILES = [*GUIDES, *AGENTS]
+#: The developers' own pages; ``test_dev_map.py`` holds the map.
+DEV_PAGES = [
+    REPO / "AGENTS.md",
+    REPO / "CLAUDE.md",
+    *(p for p in sorted((REPO / "docs/dev").glob("*.md")) if p.name != "map.md"),
+]
+#: A file a page names that each machine has for itself and git does not hold.
+LOCAL = {".claude/settings.local.json"}
 
 
 @pytest.fixture(params=FILES, ids=lambda p: p.parent.name + "/" + p.name)
@@ -172,6 +180,19 @@ def test_every_path_a_page_names_is_there(page):
             r"(?<![\w./*-])(?:mtg-utils|tests|docs|src)/[\w./*<-]+", line
         )
     assert [t for t in named if missing_path(t)] == []
+
+
+# invariant: they were true when this began to be asked
+@pytest.mark.parametrize("doc", DEV_PAGES, ids=lambda p: p.name)
+def test_every_path_a_developers_page_names_is_there(doc):
+    named = [
+        t
+        for t in told(doc)
+        if re.match(r"(mtg-utils|tests|docs|\.claude|\.github)/[^ ]*$", t)
+    ]
+    for line in commands(doc):
+        named += re.findall(r"(?<![\w./*~-])(?:mtg-utils|tests|docs)/[\w./*<-]+", line)
+    assert [t for t in named if t not in LOCAL and missing_path(t)] == []
 
 
 def test_every_command_and_option_a_page_names_is_there(page):
