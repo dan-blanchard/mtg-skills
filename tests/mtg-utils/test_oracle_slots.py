@@ -15,9 +15,13 @@ from test_oracle_shapes import phase_alone, without
 from test_our_rules_are_listed import snapshot_records
 
 from mtg_utils import _card_ir
+from mtg_utils._analysis.commander_need import commander_needs
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import holds, how_many
+from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.impact import LIMITED
+from mtg_utils._analysis.links.noncreature_impact import link_word
+from mtg_utils._analysis.links.wants import card_want_links
 from mtg_utils._analysis.signals import extract_signals
 from mtg_utils._card_ir import trees
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -33,6 +37,8 @@ from mtg_utils._card_ir.mirror.loader import MirrorDriftError, fits, strict_load
 from mtg_utils._card_ir.mirror.schema import MirrorSchema
 from mtg_utils._card_ir.open_lines import reading
 from mtg_utils._card_ir.oracle import assembly
+from mtg_utils._card_ir.oracle.context import SELF, TRIGGERING, Named, ParseContext
+from mtg_utils._card_ir.oracle.oracle_condition import CastFor, condition, lower
 from mtg_utils._card_ir.oracle.slots import SLOTS, Look, Node, Slot
 from mtg_utils._card_ir.oracle.walk import Place, links, places
 from mtg_utils._card_ir.trees import _committed_schema, corrected_record, drifted_faces
@@ -1043,3 +1049,64 @@ def test_mayhem_is_still_never_paid():
     assert holds.turn_asks(mayhem) is None
     [yours] = [f for f in _figures("Sandman's Quicksand", "leave") if f.part == "yours"]
     assert 0.72 <= yours.value <= 0.8
+
+
+# ── what a mutation of the four slots left unnoticed ────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("words", "direction"),
+    [
+        ("that blocked a Zombie this turn", "CandidateIsBlocker"),
+        ("that was blocked by a Zombie this turn", "SubjectIsBlocker"),
+        ("that blocked or was blocked by a Zombie this turn", "Either"),
+    ],
+)
+def test_who_blocked_is_told_by_the_words(words, direction):
+    place = _place("You Cannot Pass!", "Destroy")
+    said = _written(place, f"Destroy target creature {words}.")
+    assert f'"direction": "{direction}"' in json.dumps(said)
+
+
+def test_this_combat_is_no_longer_than_the_combat():
+    place = _place("You Cannot Pass!", "Destroy")
+    said = _written(place, "Destroy target creature that blocked a Zombie this combat.")
+    assert '"ThisCombat"' in json.dumps(said)
+
+
+def test_another_objects_madness_cost_is_not_read():
+    """ "Its" is the card only where the sentence speaks of the card."""
+    other = ParseContext(last=Named(TRIGGERING))
+    assert condition(other).run("its madness cost was paid") is None
+    own = ParseContext(last=Named(SELF))
+    assert condition(own).run("its madness cost was paid") is not None
+
+
+def test_a_static_ability_has_no_condition_on_a_cost():
+    read = CastFor(Named(SELF), "Madness")
+    assert lower(read, "static", ParseContext()) is None
+    assert lower(read, "instruction", ParseContext()) is not None
+
+
+def test_an_instead_on_the_madness_cost_is_searched_for():
+    madness = next(s for s in SLOTS if s.name == "CastVariantPaid::Madness")
+    record = {"condition": {"type": "CastVariantPaidInstead", "variant": "Madness"}}
+    assert slots_in(record, [madness]) == [madness.name]
+
+
+def test_last_turns_entries_are_still_wanted_and_named():
+    """Ephara wants creatures to enter, and her need says which turn it asks about."""
+    ephara = test_card("Ephara, God of the Polis")
+    wanted = {(link.event, link.thing) for link in card_want_links(ephara)}
+    assert ("enters", "Creature") in wanted
+    assert "Creature entering last turn" in {n.label for n in commander_needs([ephara])}
+
+
+def test_a_planeswalker_has_no_size_from_the_goblins_devoured():
+    """Damage of a size nobody knows, and no nought."""
+    [link] = [
+        k
+        for k in card_leave_links(test_card("Voracious Dragon"))
+        if k.route == "loyalty"
+    ]
+    assert link_word(link).startswith("unsized")
