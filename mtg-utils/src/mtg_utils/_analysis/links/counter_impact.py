@@ -759,11 +759,12 @@ _NOT = "non:"
 _CEILING = "Cmc:LE:"
 
 
-def _their_casts(kind: str) -> float:
+def _their_casts(kind: str, board: Board) -> float:
     """The opponents' casts of ``kind`` over a game: THEIRS' mean casts on their
-    own turns (``cost_impact.casts_by_turn``), summed over its turns; a ``non:<kind>``
-    every spell less it."""
-    return sum(ci.casts_by_turn("theirs", "own", kind))
+    own turns (``cost_impact.casts_by_turn``), summed over its turns, in the asking
+    card's own sets where the ``board`` has them; a ``non:<kind>`` every spell less
+    it."""
+    return sum(ci.casts_by_turn("theirs", "own", kind, board))
 
 
 def _arm_kind(arm: CounterArm) -> str:
@@ -781,33 +782,33 @@ def _arm_kind(arm: CounterArm) -> str:
     return kind if kind.removeprefix(_NOT) in known else ""
 
 
-def _split(kind: str) -> tuple[float, float]:
+def _split(kind: str, board: Board) -> tuple[float, float]:
     """The opponents' casts of ``kind`` that are permanent spells and that are
     instants or sorceries: a card type's by its kind, noncreature as both less
     the instants and sorceries, a "non-" kind as every spell less it, any other
     kind (a mana value, a colour count) split as every spell is (stated)."""
-    every = _their_casts(_EVERY)
-    spells = _their_casts("instant_sorcery")
+    every = _their_casts(_EVERY, board)
+    spells = _their_casts("instant_sorcery", board)
     if kind in _PERMANENT_KINDS:
-        return _their_casts(kind), 0.0
+        return _their_casts(kind, board), 0.0
     if kind in _SPELL_KINDS:
-        return 0.0, _their_casts(kind)
+        return 0.0, _their_casts(kind, board)
     if kind == _NONCREATURE:
-        return _their_casts(kind) - spells, spells
+        return _their_casts(kind, board) - spells, spells
     if kind.startswith(_NOT):
-        perm, spell = _split(kind.removeprefix(_NOT))
+        perm, spell = _split(kind.removeprefix(_NOT), board)
         return every - spells - perm, spells - spell
-    whole = _their_casts(kind)
+    whole = _their_casts(kind, board)
     return whole * (every - spells) / every, whole * spells / every
 
 
-def arm_shares(link: CounteringLink) -> tuple[float, float] | None:
+def arm_shares(link: CounteringLink, board: Board) -> tuple[float, float] | None:
     """The shares of the opponents' permanent spells and of their instants and
     sorceries that ``link``'s spell arms admit (each at most 1; several arms
     added); ``None`` where an arm names a kind the file has no row for."""
     arms = link.arms or (CounterArm(link.what, link.types, link.narrowed),)
-    every = _their_casts(_EVERY)
-    spells = _their_casts("instant_sorcery")
+    every = _their_casts(_EVERY, board)
+    spells = _their_casts("instant_sorcery", board)
     perm = spell = 0.0
     for arm in arms:
         if _SPELL not in arm.what:
@@ -815,7 +816,7 @@ def arm_shares(link: CounteringLink) -> tuple[float, float] | None:
         kind = _arm_kind(arm)
         if not kind:
             return None
-        p, s = _split(kind) if kind != _EVERY else (every - spells, spells)
+        p, s = _split(kind, board) if kind != _EVERY else (every - spells, spells)
         perm, spell = perm + p, spell + s
     return min(1.0, perm / (every - spells)), min(1.0, spell / spells)
 
@@ -924,7 +925,7 @@ def plain_parts(
         return None
     if word == LATER and _for_no_mana(link):
         return _free_spells_stopped(card, link, board)
-    shares = (1.0, 1.0) if word == RETURNING else arm_shares(link)
+    shares = (1.0, 1.0) if word == RETURNING else arm_shares(link, board)
     aimed = _names_its_target(link)
     if shares is None and aimed:
         # what an opponent aims at your permanents is an instant or a sorcery (an Aura

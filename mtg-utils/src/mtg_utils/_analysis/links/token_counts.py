@@ -549,7 +549,7 @@ def holds(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
         gate = gates.Gate(kind, least, when=gates.looked_at(link, kind))
         return gates.when(gate, printed_value(card), board, stays_as(card))
     counted_here = kind in _EVENTS or having.enters(kind)
-    row = having.event_curves(kind) if counted_here else None
+    row = having.event_curves(kind, board) if counted_here else None
     if kind in (DISCARDED, ANY_DISCARDED):
         own_row = event_rates()["events"][DISCARDED]
         row = {**own_row, "after": own_row["own"]} if kind == ANY_DISCARDED else own_row

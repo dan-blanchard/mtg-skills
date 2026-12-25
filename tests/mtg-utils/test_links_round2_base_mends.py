@@ -72,8 +72,8 @@ def _near(value: float, hand: float) -> bool:
         ("Escape Tunnel", "effect_events", "GenericEffect/AddStaticMode: yours", 0.04),
         # 9: {2} x .60 cast x .33 to .44 (three opposing creatures, turns 6 to 8)
         ("Lashwhip Predator", "cost", "own_arrival", 0.46),
-        # {2} x .76 cast x .30 (a creature of two colours, by your own count)
-        ("Ghostfire Slice", "cost", "own_arrival", 0.46),
+        # {2} x .76 cast x .34 (a creature of two colours, by your own count in TDM)
+        ("Ghostfire Slice", "cost", "own_arrival", 0.51),
         # {U} x .76 x .22 (a second spell in a turn, turn 5)
         ("Ertai's Scorn", "cost", "own_arrival", 0.167),
         # {2} x .738 cast x .09: your life at 5 or less, .036 to .16 on turns 6 to 9
@@ -83,8 +83,8 @@ def _near(value: float, hand: float) -> bool:
         # .20 were it never turned over; its front is up on about .6 of those turns
         ("Conduit of Storms", "mana", "had a use", 0.12),
         ("Flamecache Gecko", "mana", "had a use", 0.571),
-        # 10: a static land play .30 x .085, the counted chance of another Elf
-        ("Thranduil's Company", "mana", "had a use", 0.0255),
+        # 10: a static land play .30 x .12, the counted chance of another Elf in HOB
+        ("Thranduil's Company", "mana", "had a use", 0.0365),
         # 11: .7 of the keyword read 3.39, 2.93 and 2.13; .12, 0 and .5 of it
         ("Niv-Mizzet, Guildpact", "protection", "yours", 3.39 / 0.7 * 0.12),
         ("Yawgmoth, Thran Physician", "protection", "yours", 0),
@@ -92,10 +92,10 @@ def _near(value: float, hand: float) -> bool:
         # 2: .187 for the next spell, and the raid copy at .7 of it
         ("Howl of the Horde", "effect_events", "CopySpell: yours", 0.318),
         # 13: .434 attacks x .32, the counted Equipment on the turns a seen copy attacks
-        # (mostly 7 and later: .29 to .36)
-        ("Barret Wallace", "life", "theirs", 0.139),
-        # as many others as the board holds, counted before this slice
-        ("Valley Rotcaller", "life", "theirs", 0.424),
+        # (mostly 7 and later: .29 to .36), twice as many in FIN
+        ("Barret Wallace", "life", "theirs", 0.29),
+        # as many others as BLB's boards hold
+        ("Valley Rotcaller", "life", "theirs", 0.51),
         # 14: each player's Lander: theirs beside yours, never netted
         # .018 x the 1.145 of a one-drop's own death
         ("Edge Rover", "mana", "had a use", 0.0206),

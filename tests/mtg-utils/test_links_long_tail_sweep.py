@@ -166,7 +166,7 @@ def test_a_lands_tapped_entry_is_no_drawback(name):
 
 @pytest.mark.parametrize(
     ("name", "tax"),
-    [("Thalia, Guardian of Thraben", 1.175), ("Paladin Class", 0.314)],
+    [("Thalia, Guardian of Thraben", 0.927), ("Paladin Class", 0.314)],
 )
 def test_a_tax_on_the_opponents_limits_them(name, tax):
     (got,) = [

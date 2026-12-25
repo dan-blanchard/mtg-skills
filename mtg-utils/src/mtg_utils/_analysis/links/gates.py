@@ -503,8 +503,9 @@ def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | No
         marked = board.with_counter
         return lambda turn: 1 - board.none_named("yours", marked, turn=turn)
     if kind == holds.CAST_THIS_TURN:
-        casts = _own_casts()["own"]["instant_sorcery"]["mean"]
-        return lambda turn: min(casts[min(turn, len(casts)) - 1], 1)
+        from mtg_utils._analysis.links.cost_impact import own_casts
+
+        return lambda turn: min(own_casts("instant_sorcery", turn, board), 1)
     if kind == holds.SPENT_ON_IT:
         from mtg_utils._analysis.links.cost_impact import spent_share
 
@@ -528,7 +529,9 @@ def _you_have(gate: Gate, board: Board) -> When | None:
             return lambda turn: turn_events.as_cast("gained", least, turn) or 0.0
         mine = gate.when != BOTH
         if least == 1 and having.this_turn(kind, 1, own=mine) is not None:
-            return lambda turn: having.this_turn(kind, turn, own=mine) or 0.0
+            return lambda turn: (
+                having.this_turn(kind, turn, own=mine, board=board) or 0.0
+            )
         event = _ENTERED.get(kind.removeprefix(having.ENTERS))
         return None if event is None else lambda turn: _in_the_turn(event, gate, turn)
     if kind == how_many.THEIR_LOSS or kind.startswith(how_many.PERMANENT):

@@ -231,7 +231,8 @@ OWN_ATTACK = "theirs, its own haste's arrival attack"
         ("Song of Totentanz", 1.328),  # as many Rats as the X paid
         # half of the artifacts lost go on a turn of yours, three in four spells
         ("Krenko, Baron of Tin Street", 0.103),
-        ("Baral and Kari Zev", 0.321),
+        # (MOM casts .76 of the average deck's instants and sorceries)
+        ("Baral and Kari Zev", 0.247),
     ],
 )
 def test_the_tokens_a_line_makes_attack_the_turn_it_gives_them_haste(name, hand):

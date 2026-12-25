@@ -69,8 +69,9 @@ def test_the_card_is_one_of_them_only_where_it_can_be_the_target(name, low, high
         ("Elder Cathar", "boosts", "counters placed", 0.61, 0.74),
         # turned over on turn 7 or later, another legendary creature beside it on .26 .28
         # .29 of those turns: .37 cards x .3, never a card each time by naming itself (its
-        # own share of turning over, .51 and .73 for the .30 and .46 of its kind)
-        ("Venat, Heart of Hydaelyn", "card draw", "turned over", 0.095, 0.125),
+        # own share of turning over, .51 and .73 for the .30 and .46 of its kind); in FIN
+        # on .34 .37 .40 of them
+        ("Venat, Heart of Hydaelyn", "card draw", "turned over", 0.13, 0.165),
     ],
 )
 def test_what_a_dead_or_unnamed_card_brings(name, family, part, low, high):
@@ -103,10 +104,11 @@ def test_another_artifact_is_one_beside_the_card_that_asks():
         # your own turns and the instants of the turns after them
         ("Gran-Gran", "yours", 0.076, 0.125),
         # a legendary creature beside it on .234 .28 .304 of turns 6, 8 and 10, over
-        # .18 uses of {2}
-        ("Esquire of the King", "abilities", 0.09, 0.115),
+        # .18 uses of {2}; in LTR on .27 to .34
+        ("Esquire of the King", "abilities", 0.11, 0.135),
         # a Class's level 2 on .235 .523 .697 of turns 3, 5 and 7
-        ("Artist's Talent", "yours", 0.80, 1.0),
+        # (BLB casts .83 of the average deck's noncreature spells from turn 5)
+        ("Artist's Talent", "yours", 0.67, 0.82),
     ],
 )
 def test_a_cut_asks_the_one_reader(name, part, low, high):

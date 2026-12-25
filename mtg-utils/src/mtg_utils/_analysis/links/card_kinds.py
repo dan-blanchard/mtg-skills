@@ -14,11 +14,13 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from functools import cache
 from importlib import resources
 from typing import TYPE_CHECKING, Any
 
-from mtg_utils._card_ir.trees import trees_for
+from mtg_utils._analysis.card_reads import kept_on
+from mtg_utils._card_ir.trees import derived_memo, trees_for
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.impact import Board
@@ -44,21 +46,69 @@ def stands(board: Board) -> bool:
 
 @cache
 def by_set() -> Mapping[str, Any]:
-    """What a deck of each limited set plays by kind, and the sets each asking card is
-    played in (``impact/shapes-5/kinds_by_set.py`` writes it)."""
+    """What a deck of each limited set plays by kind, and the sets each card is played
+    in (``impact/judged-mana/by-set/kinds_by_set.py`` writes it)."""
     path = resources.files("mtg_utils.data").joinpath("kinds_by_set.json")
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+@cache
+def _alone_in() -> Mapping[str, str]:
+    """The one counted set each card that a single one plays is of."""
+    return {name: at for at, names in by_set()["only_in"].items() for name in names}
+
+
+def sets_of(name: str) -> tuple[tuple[str, float], ...]:
+    """The counted sets that play the card (or the face) ``name``, each with the share
+    of its copies there; ``()`` for a card none of them plays and for ``""``."""
+    if alone := _alone_in().get(name):
+        return ((alone, 1.0),)
+    weights = by_set()["askers"].get(name, {})
+    total = sum(weights.values())
+    return tuple((at, n / total) for at, n in sorted(weights.items()))
+
+
+#: How many mixes of sets :func:`at_home` keeps a board for: the counted sets each by
+#: itself and the cards of several beside them.
+_MIXES_KEPT = 64
+_HOMES: dict = derived_memo()
+
+
+def at_home(card: dict, board: Board) -> Board:
+    """``board`` in the sets ``card`` is played in (``Board.sets``), where what a kind
+    amounts to is read in those (the order's "a card is played in its own sets"):
+    ``board`` itself where its kinds were not counted, for a card no counted set plays,
+    and where the sets are there already. One board object for a mix of sets, so the
+    readings kept by the board are met again."""
+    if board.sets or not stands(board):
+        return board
+    sets = sets_of(str(card.get("name") or ""))
+    if not sets:
+        return board
+    kept = kept_on(_HOMES, board)
+    if sets not in kept:
+        if len(kept) >= _MIXES_KEPT:
+            kept.clear()
+        kept[sets] = replace(board, sets=sets)
+    return kept[sets]
+
+
+def asker(name: str, board: Board) -> str:
+    """Whose sets a share asked by the card ``name`` is read in on ``board``: its own
+    where the board's kinds were counted; on another the card's only where it was one of
+    the 254 read there before every card's sets were (the file's ``elsewhere``), else
+    ``""``, the pooled share."""
+    return name if stands(board) or name in by_set()["elsewhere"] else ""
 
 
 def in_its_sets(asker: str, share: Callable[[Mapping[str, Any]], float]) -> float:
     """``share`` of a set's decks, over the sets that play the card (or the face)
     ``asker`` names, each by how much of it they play; the pooled files' (the plain
     mean of the sets) for a card the file does not hold and for ``""``."""
-    weights = by_set()["askers"].get(asker) if asker else None
-    if not weights:
+    sets = sets_of(asker)
+    if not sets:
         return share(table())
-    total = sum(weights.values())
-    return sum(n * share(by_set()["sets"][at]) for at, n in weights.items()) / total
+    return sum(part * share(by_set()["sets"][at]) for at, part in sets)
 
 
 def settled(share: Callable[[str], float], asker: str) -> float:
@@ -184,7 +234,7 @@ def of_spells(word: str, asker: str = "") -> float:
     names = word.partition(":")[2]
     if set(names.split("|")) <= set(in_decks()["lands"]):
         return 0.0
-    if asker in by_set()["askers"]:
+    if sets_of(asker):
         # none there (Caves are lands, and no row counts them): the pooled reading
         own = in_its_sets(asker, lambda held: float(held["lines"].get(names, 0)))
         if own:

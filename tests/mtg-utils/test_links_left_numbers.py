@@ -150,9 +150,9 @@ def test_the_card_is_one_of_the_group_its_line_names():
     """ "When you cast this spell and whenever this creature attacks, put a +1/+1 counter
     on each colorless creature you control": .396 attacks, itself (devoid) whole and
     1.8 others x .21 of them colourless, .58; and .744 casts, when it is on no
-    battlefield yet, x .57, .43: 1.01 counters."""
+    battlefield yet, x .57, .43: 1.01 counters; a third more of them in MH3."""
     vanguard = test_card("Titans' Vanguard")
-    assert 0.9 < _figure(vanguard, "boosts", "counters placed") < 1.15
+    assert 1.22 < _figure(vanguard, "boosts", "counters placed") < 1.48
 
 
 def test_a_card_its_own_line_does_not_name_is_beside_the_group():

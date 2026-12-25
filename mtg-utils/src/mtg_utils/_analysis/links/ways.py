@@ -40,7 +40,7 @@ from itertools import combinations, pairwise
 from typing import TYPE_CHECKING, NamedTuple
 
 from mtg_utils._analysis.card_reads import kept_in_hand
-from mtg_utils._analysis.links import cast_when, gates, having, how_many
+from mtg_utils._analysis.links import card_kinds, cast_when, gates, having, how_many
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cost_changes import (
     GRAVEYARD_SPELLS,
@@ -503,10 +503,12 @@ def as_cast(card: dict, board: Board) -> Board:
     card with none, on a board with no arrival table (on curve), and where it is
     already read, so a number and the numbers it calls read it once. A card with an
     Adventure or an Omen, read whole, comes out as its permanent is counted to
-    (``impact.as_permanent``).
+    (``impact.as_permanent``). In the sets the card is played in
+    (``card_kinds.at_home``).
 
     The same board object each time it is asked while the card is in hand, so the
     readings kept by the board are met again."""
+    board = card_kinds.at_home(card, board)
     if not board.arrival.rows or is_read(board.arrival):
         return board
     return kept_in_hand(
@@ -743,6 +745,7 @@ def card_ways(card: dict, board: Board) -> tuple[tuple[dict, Board], ...]:
     :func:`as_cast`'s board for a card with one way, on a board with no arrival table
     and for a card already read on one, so a number and the numbers it calls split a
     cast once. Kept for this card record and board object while the card is in hand."""
+    board = card_kinds.at_home(card, board)
     return kept_in_hand(
         _CARD_WAYS,
         card,

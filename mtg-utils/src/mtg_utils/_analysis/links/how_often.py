@@ -901,9 +901,9 @@ def _stated(row: str) -> float | None:
     return None if step is None else quick_pass.step(step)
 
 
-def _of_a_file(row: str, turn: int, *, once: bool) -> Sides | None:
+def _of_a_file(row: str, turn: int, board: Board, *, once: bool) -> Sides | None:
     """A row of the files of events, or of a kind of creature entering."""
-    counted = having.event_curves(row)
+    counted = having.event_curves(row, board)
     if counted is None:
         return None
 
@@ -924,27 +924,53 @@ def _turns_a_time(event: str, turn: int, *, after: bool) -> float:
 @functools.cache
 def casts_by_set() -> Mapping[str, Any]:
     """The casts of the kinds only some sets have, in the average deck of the sets that
-    print cards waiting for one (``data/casts_by_set.json``, G723.4)."""
+    print cards waiting for one, and under ``sets`` every kind a card asks for in each
+    set's average deck (``data/casts_by_set.json``, G723.4)."""
     path = files("mtg_utils").joinpath("data/casts_by_set.json")
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _casts(who: str, kind: str, turn: int) -> Sides:
-    """The counted casts of a kind of spell, yours, an opponent's or either's: a kind
-    only some sets have as :func:`casts_by_set` counts it."""
+def casts_in(
+    board: Board | None, side: str, whose: str, kind: str
+) -> list[float] | None:
+    """The mean casts of a ``kind`` on turns 1 to 20 in the sets the asking card is
+    played in (``Board.sets``), each by how much of it they play; ``None`` where one of
+    them has too few to hold a row, and for a card or a board with no sets."""
+    if board is None or not board.sets:
+        return None
+    counted = casts_by_set()["sets"]
+    rows = [(part, counted[at][side][whose].get(kind)) for at, part in board.sets]
+    if any(row is None for _part, row in rows):
+        return None
+    return [
+        math.fsum(part * row[turn] for part, row in rows)
+        for turn in range(len(rows[0][1]))
+    ]
+
+
+def _casts(who: str, kind: str, turn: int, board: Board) -> Sides:
+    """The counted casts of a kind of spell, yours, an opponent's or either's, in the
+    sets the asking card is played in (:func:`casts_in`), else joined: a kind only some
+    sets have as :func:`casts_by_set` counts it. Spells of any kind are every set's."""
+    if kind.startswith("non:"):
+        every, those = (
+            _casts_of(who, one, turn, board)
+            for one in ("all", kind.removeprefix("non:"))
+        )
+        return every[0] - those[0], every[1] - those[1]
+    return _casts_of(who, kind, turn, None if kind == "all" else board)
+
+
+def _casts_of(who: str, kind: str, turn: int, board: Board | None) -> Sides:
     from mtg_utils._analysis.links.boost_impact import _CASTERS
     from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
 
-    if kind.startswith("non:"):
-        every, those = (
-            _casts(who, one, turn) for one in ("all", kind.removeprefix("non:"))
-        )
-        return every[0] - those[0], every[1] - those[1]
     casts, asked = own_cast_rates_input(), casts_by_set()["kinds"].get(kind)
 
     def on(rows: Iterable[tuple[str, str]]) -> float:
         series = [
-            asked[side][whose] if asked else casts[side][whose][kind]["mean"]
+            casts_in(board, side, whose, kind)
+            or (asked[side][whose] if asked else casts[side][whose][kind]["mean"])
             for side, whose in rows
         ]
         return sum(float(one[min(turn, len(one)) - 1]) for one in series)
@@ -1046,17 +1072,17 @@ def _sides(row: str, board: Board, turn: int, *, once: bool, colours: int) -> Si
             tuple(
                 casts * _turns_a_time(first, turn, after=after)
                 for casts, after in zip(
-                    _casts(who, kind, turn), (False, True), strict=True
+                    _casts(who, kind, turn, board), (False, True), strict=True
                 )
             ),
         )
     elif who in _CASTERS:
-        counted = _casts(who, kind, turn)
+        counted = _casts(who, kind, turn, board)
     elif (stated := _stated(row)) is not None:
         # an opponent aims on their turn, the others' step is on yours
         counted = (0.0, stated) if row == THEY_AIM else (stated, 0.0)
     else:
-        counted = _of_a_file(row, turn, once=once) or (board.event_rate, 0.0)
+        counted = _of_a_file(row, turn, board, once=once) or (board.event_rate, 0.0)
     share = event_rates()["colours"]["one" if colours == 1 else "either"]
     own, after = (n * share if colours else n for n in counted)
     return (min(own, 1.0), min(after, 1.0)) if once else (own, after)

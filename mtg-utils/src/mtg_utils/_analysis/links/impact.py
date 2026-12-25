@@ -1294,6 +1294,10 @@ class Board:
     #: How often what those tokens' own trigger waits for comes on each own turn, over
     #: the turns they are out (:func:`token_fires`); empty for every other reading.
     token_fires: tuple[tuple[int, float], ...] = field(default=(), kw_only=True)
+    #: The counted sets the card this board is read for is played in, each with the
+    #: share of its copies there (``card_kinds.at_home``): what a kind amounts to is
+    #: read in them, where the file by set holds it. Empty: every count as joined.
+    sets: tuple[tuple[str, float], ...] = field(default=(), kw_only=True)
     #: Index N: the share of games that last at least N of your own turns
     #: (limited's from ``~/mtg/tuner-work/cause-graph/impact/board_counts.py``,
     #: ``board-counts.txt``, the phantom last turn dropped; Commander's from

@@ -59,9 +59,9 @@ def figure(name: str, family: str, part: str) -> float:
         ("Season of Loss", "card draw", "yours", 0.58, 0.70),
         # THE KIND A RETURN WAITS FOR: a two-drop is out about three turns from turn 5
         # on, a Dragon comes on .05 to .085 of them, the first alone: .15 and .125 Dragons
-        # over their stay, .13 and .105 of them a first one
-        ("Roiling Dragonstorm", "removal", "yours: back in hand", 0.115, 0.145),
-        ("Teeming Dragonstorm", "removal", "yours: back in hand", 0.094, 0.12),
+        # over their stay, .13 and .105 of them a first one; twice as many in TDM
+        ("Roiling Dragonstorm", "removal", "yours: back in hand", 0.21, 0.265),
+        ("Teeming Dragonstorm", "removal", "yours: back in hand", 0.17, 0.215),
         # A TAKE OF SO SMALL A ONE asks that it is there: .128 of theirs, one on .23 of
         # boards, over .89 with any: a plain take's .725 x .26
         ("Archmage's Charm", "creatures taken", "theirs: taken", 0.16, 0.21),

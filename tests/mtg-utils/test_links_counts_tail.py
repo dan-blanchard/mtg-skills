@@ -96,8 +96,9 @@ def test_the_attackers_are_counted_and_the_others_are_one_fewer():
 
 @pytest.mark.parametrize(
     ("board", "low", "high"),
-    # hand 0.334 and 0.012: two mana times the counted chance of a Vehicle
-    [(LIMITED, 0.31, 0.36), (BRAWL, 0.008, 0.016)],
+    # hand 0.047 and 0.012: two mana times the counted chance of a Vehicle (.02 to .04 of
+    # turns 4 to 9 in MSH, for .13 to .28 over every set)
+    [(LIMITED, 0.042, 0.053), (BRAWL, 0.008, 0.016)],
 )
 def test_a_cut_for_having_a_kind_reads_the_counted_chance(board, low, high):
     assert low < mana_saved(real_card("Truck Toss"), board).own_arrival.value < high

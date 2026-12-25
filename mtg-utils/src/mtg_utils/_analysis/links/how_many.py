@@ -852,7 +852,7 @@ def _new_levels(key: str, board: Board, turn: int) -> Spread | None:
     if key == SACRIFICED:
         return _around(turn_events.per_turn("gave_permanent", turn))
     if key.startswith(CAME_IN):
-        row = having.enters(having.ENTERS + key.removeprefix(CAME_IN))
+        row = having.event_curves(having.ENTERS + key.removeprefix(CAME_IN), board)
         curve = row["own"]["mean"] if row else (0.0,)
         return _around(float(curve[min(max(turn, 1), len(curve)) - 1]))
     if key in (OPPONENTS, PLAYERS):

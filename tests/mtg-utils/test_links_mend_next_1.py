@@ -130,8 +130,9 @@ def test_tokens_under_a_threshold_nobody_counts_get_no_boost() -> None:
 
 def test_mana_for_a_dear_spell_is_counted_not_assumed() -> None:
     # "five or more mana was spent": .1165 casts while it is out, three mana each (.45 of
-    # it used on turn 6), never the .7 (0.41): .12 by hand
-    assert 0.1 <= figure("Molten-Core Maestro", "mana", "had a use") <= 0.135
+    # it used on turn 6), never the .7 (0.41): .12 by hand over every set, and SOS casts
+    # 1.7 times the instants and sorceries: .19
+    assert 0.17 <= figure("Molten-Core Maestro", "mana", "had a use") <= 0.21
 
 
 def test_a_half_of_a_modal_card_is_no_mode_of_a_modal_spell() -> None:
@@ -158,5 +159,6 @@ def test_tokens_under_a_counted_threshold_are_weighed_by_the_count() -> None:
 
 def test_a_treasure_for_a_dear_spell_is_counted_too() -> None:
     # "at least four mana was spent": the stock's chance is the count's, not certain:
-    # .325 Treasures, .54 of them used in the turns left: .177 by hand
-    assert 0.16 <= figure("Prompto Argentum", "mana", "had a use") <= 0.2
+    # .325 Treasures, .54 of them used in the turns left: .177 by hand; FIN casts 1.3
+    # times the noncreature spells: .24
+    assert 0.215 <= figure("Prompto Argentum", "mana", "had a use") <= 0.265

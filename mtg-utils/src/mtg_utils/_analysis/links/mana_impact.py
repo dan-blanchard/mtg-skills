@@ -60,7 +60,7 @@ from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import fed, gates, having, land_uses
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.deaths import EXERTED, ability_key
-from mtg_utils._analysis.links.how_many import BASIC_TYPES, levels_of
+from mtg_utils._analysis.links.how_many import BASIC_TYPES, board_counts, levels_of
 from mtg_utils._analysis.links.impact import WEIGHED as REMOVAL_WEIGHED
 from mtg_utils._analysis.links.impact import (
     Arrival,
@@ -112,6 +112,7 @@ from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import (
     ALWAYS,
     as_played_row,
+    shown_types,
     tapped_entries,
     tapped_land_price,
     untapped_key,
@@ -1864,6 +1865,13 @@ def _own_entries_price(
                 q * tapped_price_on(turn, "as_played")
                 for turn, q in _played_on(board, read, late=late)
             )
+        if (asked := shown_types(sized[0])) and ck.stands(board):
+            return -sum(
+                q
+                * tapped_price_on(turn, "as_played")
+                * (1 - _shown(asked, turn, card, board))
+                for turn, q in _played_on(board, read, late=late)
+            )
         # a conditional kind's own measured rows (the land's one entry: no card
         # of the bulk has two)
         row = as_played_row(sized[0])
@@ -1889,6 +1897,22 @@ def _own_entries_price(
             untapped *= untapped_on(key, turn, opponents=opponents)
         total += share * (1.0 - untapped) * tapped_price_on(turn, "use")
     return -total
+
+
+def _shown(types: tuple[str, ...], turn: int, card: dict, board: Board) -> float:
+    """The chance that a land which asks a card of ``types`` revealed from the hand, or
+    one of them in play, finds it on own turn ``turn``: each card of the counted hand
+    one with the share of the deck that is of the types, in the land's own sets
+    (``card_kinds.of_spells``), and the counted chance that you have one out (stated:
+    independent)."""
+    spells = ck.of_spells(f"kinds:{'|'.join(types)}", str(card.get("name") or ""))
+    each = (1 - board.hand_land_share) * spells
+    hand = having.or_more(board_counts()["hand"], turn)
+    none = math.fsum(share * (1 - each) ** n for n, share in hand)
+    for kind in types:
+        out = having.chance(f"Subtype:{kind}", 1, board, turn, out=False, itself=False)
+        none *= 1 - (out or 0.0)
+    return 1 - none
 
 
 def tapped_entry_price(

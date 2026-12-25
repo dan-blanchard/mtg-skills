@@ -238,7 +238,7 @@ def test_a_shrine_that_counts_shrines_counts_itself(board, low, high):
         (
             "Simulacrum Synthesizer",
             LIMITED,
-            3.990,  # the curve by size, 2026-12-24
+            3.394,  # the curve by size; OTJ's artifacts at .68, MSH's at .32
         ),  # own set's artifacts (worked: Ingenious Smith, Simulacrum)
         (
             "Simulacrum Synthesizer",
@@ -248,7 +248,7 @@ def test_a_shrine_that_counts_shrines_counts_itself(board, low, high):
         (
             "Urza, Lord High Artificer",
             LIMITED,
-            6.008,
+            6.414,  # FIN's artifacts
         ),  # from the code  ; the curve by size, 2026-12-24
         ("Urza, Lord High Artificer", BRAWL, 4.802),  # the curve by size, 2026-12-24
     ],

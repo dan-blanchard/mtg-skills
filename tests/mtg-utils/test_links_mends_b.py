@@ -91,8 +91,9 @@ def test_a_spell_aimed_at_a_creature_is_counted_by_turn():
         # .674 cast x .95 x (.7 x 5 + .3 x 4) to a player; it had read the 4 alone
         ("Arrow Storm", "life", "aimed", 2.7, 3.3),
         ("Lightning Strike", "life", "aimed", 2.0, 2.45),
-        # 2.77 rounds x .47 attacks x the .34 with a Mount or a Vehicle, .19 and .18
-        ("Miriam, Herd Whisperer", "boosts", "counters placed", 0.24, 0.32),
+        # 2.77 rounds x .47 attacks x the .34 with a Mount or a Vehicle, .19 and .18; in
+        # OTJ .14 and .02
+        ("Miriam, Herd Whisperer", "boosts", "counters placed", 0.13, 0.162),
         # .871 cast x .95 x the .46 of three milled cards that hold no such card to take
         ("Fallaji Archaeologist", "boosts", "counters placed", 0.34, 0.41),
         # .871 cast x .286 others out as one is cast

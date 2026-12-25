@@ -12,10 +12,10 @@ import pytest
 
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import ambush_impact as am
+from mtg_utils._analysis.links import card_kinds, learned, plan_value, ways
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
-from mtg_utils._analysis.links import learned, plan_value, ways
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils.testkit import test_card
@@ -161,7 +161,9 @@ def test_a_count_of_none_is_the_printed_row():
 
 def test_a_plain_card_keeps_its_board_and_a_read_one_is_not_read_again():
     for board in im.BOARDS.values():
-        assert ways.as_cast(test_card("Lightning Strike"), board) is board
+        # in the sets the card is played in, where the board's kinds were counted
+        plain = test_card("Lightning Strike")
+        assert ways.as_cast(plain, board) is card_kinds.at_home(plain, board)
         once = ways.as_cast(test_card("Treasure Cruise"), board)
         assert once is not board
         assert ways.as_cast(test_card("Treasure Cruise"), once) is once

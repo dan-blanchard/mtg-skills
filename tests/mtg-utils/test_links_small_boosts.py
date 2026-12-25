@@ -32,9 +32,9 @@ def _near(value: float, by_hand: float) -> bool:
         # creatures have
         ("Fleeting Distraction", 0.717),
         ("Timely Interference", 0.717),
-        # one power, or four with an outlaw of yours (.36 of the casts): a creature has
-        # 2.140 of the four
-        ("Take the Fall", 1.03),
+        # one power, or four with an outlaw of yours (.36 of the casts, .6 in OTJ): a
+        # creature has 2.140 of the four
+        ("Take the Fall", 1.23),
         # four, .725 casts: the raise's "kept" is gone
         ("Depower", 1.55),
     ],

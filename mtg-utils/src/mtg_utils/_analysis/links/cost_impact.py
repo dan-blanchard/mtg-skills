@@ -663,20 +663,30 @@ def least_kind(types: Iterable[str], narrowed: Iterable[str]) -> str:
 _BY_ITS_COLOURS = frozenset({"colourless", "multicoloured"})
 
 
-def _series(side: str, whose: str, which: str, field: str, on: str = "") -> list[float]:
+def _series(
+    side: str,
+    whose: str,
+    which: str,
+    field: str,
+    on: str = "",
+    board: Board | None = None,
+) -> list[float]:
     """One kind's per-turn series (``mean`` or ``save:<a>``) from the file, pooled
     or, with ``on``, the user on the ``play`` or the ``draw``; a ``non:<kind>``
     as every spell less that kind, turn by turn; a kind by its number of colours at the
-    size of the true count (:data:`_BY_ITS_COLOURS`)."""
+    size of the true count (:data:`_BY_ITS_COLOURS`), and with a ``board`` in the asking
+    card's own sets every kind at the size of theirs (``how_often.casts_in``)."""
     rows = own_cast_rates_input()[side][whose]
 
     def read(name: str) -> list[float]:
         node = rows[name][on] if on else rows[name]
         head, _, a = field.partition(":")
         found = list(node["save"][a]) if head == "save" else list(node["mean"])
-        if name not in _BY_ITS_COLOURS:
+        asked = how_often.casts_in(board, side, whose, name)
+        if asked is None and name in _BY_ITS_COLOURS:
+            asked = how_often.casts_by_set()["kinds"][name][side][whose]
+        if asked is None:
             return found
-        asked = how_often.casts_by_set()["kinds"][name][side][whose]
         pooled = rows[name]["mean"]
         return [
             one * (true / every if every else 0.0)
@@ -689,10 +699,12 @@ def _series(side: str, whose: str, which: str, field: str, on: str = "") -> list
     return read(which)
 
 
-def casts_by_turn(side: str, whose: str, which: str) -> list[float]:
+def casts_by_turn(
+    side: str, whose: str, which: str, board: Board | None = None
+) -> list[float]:
     """``side``'s (``yours``, ``theirs``) mean casts of kind ``which`` on turns 1 to 20,
     their ``own`` or the ``other`` player's (:func:`_series`)."""
-    return _series(side, whose, which, "mean")
+    return _series(side, whose, which, "mean", board=board)
 
 
 def _at(series: list[float], turn: int) -> float:
@@ -703,17 +715,22 @@ def _at(series: list[float], turn: int) -> float:
     return series[min(turn, len(series)) - 1]
 
 
-def own_casts(which: str, turn: int) -> float:
+def own_casts(which: str, turn: int, board: Board | None = None) -> float:
     """Your mean casts of kind ``which`` (a :func:`kind_of` row, ``non:<kind>``
     every spell less it) on your own turn ``turn``, pooled play and draw
-    (``yours/own``), measured on limited; past the file's last turn its last."""
-    return _at(_series("yours", "own", which, "mean"), turn)
+    (``yours/own``), measured on limited; past the file's last turn its last. With a
+    ``board`` in the asking card's own sets (``Board.sets``), theirs."""
+    return _at(_series("yours", "own", which, "mean", board=board), turn)
 
 
-def casts_on(side: str, whose: str, which: str, turn: int) -> float:
+def casts_on(
+    side: str, whose: str, which: str, turn: int, board: Board | None = None
+) -> float:
     """``side``'s (``yours``, ``theirs``) mean casts of kind ``which`` on their
-    ``own`` turn or the ``other`` player's, by your own turn ``turn``."""
-    return _at(_series(side, whose, which, "mean"), turn)
+    ``own`` turn or the ``other`` player's, by your own turn ``turn``; with a ``board``,
+    of a narrowed kind in the asking card's own sets."""
+    at = None if which == "all" else board
+    return _at(_series(side, whose, which, "mean", board=at), turn)
 
 
 def their_casts(which: str, turn: int) -> float:
@@ -774,9 +791,11 @@ def _measured(
     opponent's turn after it, which the use share's turn covers) read as mana that had
     a use."""
     mine, after = ("own", "other") if side == "yours" else ("other", "own")
-    on_yours = _series(side, mine, which, field)
-    on_play = _series(side, after, which, field, "play")
-    on_draw = _series(side, after, which, field, "draw")
+    # spells of any kind are every set's
+    at = None if which == "all" else board
+    on_yours = _series(side, mine, which, field, board=at)
+    on_play = _series(side, after, which, field, "play", at)
+    on_draw = _series(side, after, which, field, "draw", at)
     share = list(own_cast_rates_input()["meta"]["play_share"])
     out, arrived = (
         {turn: weight * held(turn) for turn, weight in turns.items()}
@@ -1195,7 +1214,7 @@ def _paid_share(link: CostLink) -> tuple[float, Mapping[str, Any] | None]:
     return 1.0, None
 
 
-def deck_count(count: str, turn: int) -> float | None:
+def deck_count(count: str, turn: int, board: Board | None = None) -> float | None:
     """A count of the average deck's play on own turn ``turn``
     (``cost_changes._deck_count``; G434 (7): strength is the average deck's worth),
     ``None`` for any other: your graveyard's creature cards at the turn's start
@@ -1208,7 +1227,7 @@ def deck_count(count: str, turn: int) -> float | None:
         return float(rows[str(min(turn, len(rows)))]["mean"])
     if count == GRAVEYARD_SPELLS:
         return sum(
-            _at(_series("yours", whose, "instant_sorcery", "mean"), before)
+            _at(_series("yours", whose, "instant_sorcery", "mean", board=board), before)
             for before in range(1, turn)
             for whose in ("own", "other")
         )
@@ -1218,7 +1237,7 @@ def deck_count(count: str, turn: int) -> float | None:
 def own_count(count: str, board: Board, turn: int, card: dict) -> float:
     """A cut's count on the cast turn: the average deck's play
     (:func:`deck_count`), else the board's own (``mana_impact.count_on``)."""
-    found = deck_count(count, turn)
+    found = deck_count(count, turn, board)
     if count.startswith((how_many.NEW, having.YOURS)):
         spread = how_many.levels_of(count, card, board, turn, out=False, itself=False)
         found = sum(n * share for n, share in spread)

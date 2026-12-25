@@ -130,7 +130,7 @@ def test_a_row_for_one_card_leaves_its_sisters_line():
     """The solved condition is the Case's alone (``only``): the Archmage's and
     Indris's same words keep the figures they had."""
     assert _figure("Archmage of Runes", "card draw", "yours") == pytest.approx(
-        0.4070,  # from the code
+        0.4003,  # from the code, by the casts of its own sets
         abs=0.001,  # casts counted (G731; worked: Archmage of Runes)
     )
     assert _figure("Indris, the Hydrostatic Surge", "card draw", "yours") == (
