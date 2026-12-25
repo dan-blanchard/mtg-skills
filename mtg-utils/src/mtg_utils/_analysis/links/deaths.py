@@ -219,6 +219,7 @@ from mtg_utils._card_ir.recovery import (
 from mtg_utils._card_ir.trees import phase_face_names, phase_records_for, trees_for
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptNode, ConceptTree
     from mtg_utils._card_ir.crosswalk.reads import GrantedTrigger
 
@@ -1453,6 +1454,8 @@ class DeathLink:
     #: When you do, exile target creature": its permanent types), so it takes nothing
     #: without one (``impact._token_of_yours``).
     bought_with: tuple[str, ...] = ()
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
 
     @property
     def past_indestructible(self) -> bool:

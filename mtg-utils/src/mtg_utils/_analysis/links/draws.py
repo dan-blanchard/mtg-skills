@@ -143,6 +143,7 @@ from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.gates import Gate
+    from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 #: Where the land a land returns to its player's hand comes from (:func:`_land_back`).
@@ -1058,6 +1059,8 @@ class DrawLink:
     #: (``choices.aimed_at_yours``): the kind of yours it asks to be there, as
     #: ``having.YOURS`` / ``OTHERS`` name it; ``""`` for any permanent.
     aims_at: str = ""
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
 
     @property
     def mana(self) -> int | None:

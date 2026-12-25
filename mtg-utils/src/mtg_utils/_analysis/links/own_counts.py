@@ -1,0 +1,592 @@
+"""What a card's own copies were logged with in limited: how often it was cast, how
+often each of its abilities was used, how long it stayed (ADR-0070's amendment "a card's
+own counts"). The counts live in ``data/own_counts.json``; without the file nothing is
+counted. Only a board whose ``own_counts`` is on reads them (``impact.BOARDS``'
+limited); every other board, ``impact.LIMITED`` among them, never does.
+
+The file, with one made-up card (own turn 1 first in every list)::
+
+    {"meta": {"least_copies": 500},
+     "cards": {"<oracle id>": {
+        "name": "Front Name // Back Name",
+        "copies": 1200, "sets": {"AAA": 1200},
+        "casts": [0, 0.3, 0.2],                 one average copy's casts by own turn
+        "cast_from": "the hand, or exile later", where the casts are not the hand's
+        "stay": [[], [1, 0.8], [1]],            by arrival turn: the share still out at
+                                                that turn's end and at each later one's
+        "came": [0, 700, 400],                  the copies each row of it stands on
+        "lines": {"0|0123456789abcdef": {       face number | the paragraph's key
+            "uses": [0, 0.3, 0.4],              one average copy's uses by own turn
+            "copies": 1200, "mark": "own",
+            "listed": 0.7,                      the share of these the log has as uses
+            "accepted": 0.6,                    of a "you may", the share taken
+            "ceiling_times": 1.1}}}}}           what a ceiling is multiplied by
+
+A line is a printed paragraph (``unit_text.unit_key``). Its count holds every use of it:
+of "when ~ enters or dies" the casts are the arrivals and the rest the other event. A
+card or a line of fewer than ``least_copies`` copies is not answered: its kind is read.
+
+The log leaves triggers out, most of all those that go on the stack together. Where it
+does, the events themselves are counted (a creature's attacks, CR 508.3a), or the uses
+it has are raised by the share it lists of the kind's plain lines (``listed``).
+
+**The mark** says who sets a line off (:func:`mark`, read from the typed unit):
+:data:`OWN` the card itself (its cast, arrival, attack, hit, death or step, mana, a
+tap), so its count takes the place of our reading; :data:`CEILING` a line that asks what
+else its player has, whose reading comes down to the count and never up;
+:data:`PRINTED_ONLY` other cards of its deck, which its fit reads: the count is shown
+beside the average deck's reading. The count itself sets two: :data:`SILENT`, a line
+that was never logged, and :data:`AT_LEAST`, a line the log lists short and nobody can
+say by how much. Of a line the card sets off itself, a reading below the count comes up
+to it and one above it stands; a line other cards set off, or one that asks what else
+its player has, keeps our reading, neither down (a lower bound is no ceiling) nor up
+(its holders built their decks round it).
+
+**The two calls of a number**: :func:`on` where it reads its link past the gates
+(``gates.on``, ``fed.on``), and :func:`level` where its uses by turn leave it."""
+
+from __future__ import annotations
+
+import functools
+import json
+import math
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import replace
+from importlib.resources import files
+from typing import TYPE_CHECKING, Any, NamedTuple, cast
+
+from mtg_utils._analysis.links import gates, wants
+from mtg_utils._analysis.links.deaths import energy_given
+from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree, tag_of
+from mtg_utils._card_ir.crosswalk.reads import (
+    chapter_number,
+    filter_controller_side,
+    fixed_count,
+    iter_typed_nodes,
+    list_field,
+    memo_on,
+    quantity_threshold,
+    trigger_watched,
+    watches_itself,
+)
+from mtg_utils._card_ir.paid_costs import HIDDEN, split_id
+from mtg_utils._card_ir.trees import trees_for
+from mtg_utils._card_ir.unit_text import unit_key
+
+if TYPE_CHECKING:
+    from mtg_utils._analysis.links.impact import Board
+
+OWN, CEILING, PRINTED_ONLY, SILENT = "own", "ceiling", "printed only", "silent"
+AT_LEAST = "at least"
+#: The marks a program sets, the strictest last: a paragraph of two units has one.
+MARKS = (OWN, CEILING, PRINTED_ONLY)
+
+#: What a sheet says beside a count that is more than the log's own list of uses.
+LISTED_SHORT = "the log lists such triggers short"
+
+#: By own turn, the first first.
+Curve = tuple[float, ...]
+#: A number's uses, ``(own turn, uses)``.
+Profile = tuple[tuple[float, float], ...]
+
+
+class Own(NamedTuple):
+    """How often one average copy of a card was cast, by own turn."""
+
+    casts: Curve
+    copies: int
+    sets: Mapping[str, int]
+    #: Which casts these are: the first from the hand, unless the file says otherwise (a
+    #: plotted or suspended card's from exile too, CR 702.170d and 702.62a; of a Siege
+    #: the copies that left the hand, since the log hardly lists its cast).
+    cast_from: str = "the hand"
+
+
+class Use(NamedTuple):
+    """How often one average copy of a card used one of its lines, by own turn."""
+
+    uses: Curve
+    copies: int
+    mark: str
+    #: Of a "you may", the share that was taken; ``None`` where nobody counted it.
+    accepted: float | None = None
+    #: What the ceiling is multiplied by where the card's holders have less of the
+    #: asked kind than the average deck.
+    ceiling_times: float = 1
+    #: Of the uses counted, the share the log lists as uses; ``None`` where the events
+    #: alone are known.
+    listed: float | None = 1
+    #: Who sets the line off, one of :data:`MARKS` (:func:`mark`): a mark the file
+    #: replaces by :data:`SILENT` or :data:`AT_LEAST` says nothing of it.
+    set_off: str = OWN
+
+    @property
+    def word(self) -> str:
+        """The mark as a sheet prints it, with what the log left out."""
+        if self.mark == AT_LEAST:
+            return f"{AT_LEAST}: {LISTED_SHORT}"
+        if self.listed is None:
+            return f"{self.mark}, by its events: {LISTED_SHORT}"
+        if self.listed < 1:
+            return f"{self.mark}, {self.listed:.2f} of it listed: {LISTED_SHORT}"
+        return self.mark
+
+    @property
+    def taken(self) -> float:
+        return 1 if self.accepted is None else self.accepted
+
+    @property
+    def holds(self) -> bool:
+        """Whether the count takes the place of our own reading."""
+        return self.mark == OWN
+
+
+# ── The file ─────────────────────────────────────────────────────────────────
+
+
+@functools.cache
+def table() -> Mapping[str, Any]:
+    path = files("mtg_utils").joinpath("data/own_counts.json")
+    if not path.is_file():
+        return {"meta": {"least_copies": 0}, "cards": {}}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _entry(card: dict) -> Mapping[str, Any] | None:
+    own = split_id(card.get("oracle_id") or "")[0]
+    return table()["cards"].get(_whole(own))
+
+
+def _whole(oid: str) -> str:
+    """``oid`` without the face a card of several is read by (``faces``: the card's id,
+    a bar, the face): its lines are counted on the whole card."""
+    return oid.partition("|")[0]
+
+
+def _enough(entry: Mapping[str, Any]) -> bool:
+    return entry["copies"] >= table()["meta"]["least_copies"]
+
+
+def of(card: dict) -> Own | None:
+    """The card's own casts, ``None`` where they are not counted. A card read by one of
+    its faces is handed the whole card's, a cast as either half: which of them are the
+    face's (a Room's share is of both doors) is for the reader of the casts to say."""
+    entry = _entry(card)
+    if entry is None or not _enough(entry) or "casts" not in entry:
+        return None
+    casts, zone = tuple(entry["casts"]), entry.get("cast_from", "the hand")
+    return Own(casts, entry["copies"], entry["sets"], zone)
+
+
+def stay(card: dict) -> tuple[Curve, ...] | None:
+    """By the own turn it arrived on, the share of the card's copies still out at the
+    end of that turn and of each later one; ``None`` where it is not counted."""
+    entry = _entry(card)
+    if entry is None or not _enough(entry) or "stay" not in entry:
+        return None
+    return tuple(map(tuple, entry["stay"]))
+
+
+def use(card: dict, unit: str) -> Use | None:
+    """The count of the ability unit ``unit`` (``<face>|<index>``) of the card, ``None``
+    where its paragraph has none."""
+    face, _, index = unit.rpartition("|")
+    tree = next((t for t in _trees(card) if t.name == face), None)
+    if tree is None or not index.isdigit() or int(index) >= len(tree.units):
+        return None
+    return _use_at(card, tree, int(index))
+
+
+def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
+    entry, key = _entry(card), _keys(tree)[index]
+    if entry is None or not key:
+        return None
+    line = entry["lines"].get(_line(entry["name"], tree.name, key))
+    if line is None or not _enough(line) or not _is_logged(tree.units[index]):
+        return None
+    return Use(
+        _of_the_unit(tuple(line["uses"]), tuple(entry.get("casts", ())), tree, index),
+        line["copies"],
+        line["mark"],
+        line.get("accepted"),
+        line.get("ceiling_times", 1),
+        line.get("listed", 1),
+        _set_off(card, tree, index),
+    )
+
+
+def _set_off(card: dict, tree: ConceptTree, index: int) -> str:
+    """Who sets the unit's paragraph off: the strictest mark of its logged units."""
+    keys = _keys(tree)
+    return max(
+        (
+            _mark_at(card, tree, n)
+            for n, key in enumerate(keys)
+            if key == keys[index] and _is_logged(tree.units[n])
+        ),
+        key=MARKS.index,
+    )
+
+
+def _trees(card: dict) -> tuple[ConceptTree, ...]:
+    """The whole card's trees with the lines another reading of it hides put back: what
+    stands beside a unit tells which paragraph a keyword's is."""
+    whole = _whole(str(card.get("oracle_id") or "").partition(HIDDEN)[0])
+    return trees_for({**card, "oracle_id": whole})
+
+
+def _keys(tree: ConceptTree) -> tuple[str, ...]:
+    return memo_on(
+        tree,
+        "_xw_paragraph_keys",
+        lambda tree: tuple(unit_key(unit, tree) for unit in tree.units),
+    )
+
+
+def _line(name: str, face: str, key: str) -> str:
+    """A line's name in the file: the face's place in the card's name, and the key."""
+    faces = name.split(" // ")
+    return f"{faces.index(face) if face in faces else 0}|{key}"
+
+
+def _is_logged(unit: AbilityUnit) -> bool:
+    """Whether the log writes a use of the unit down: an ability that goes off or is
+    paid for. A static and a replacement are never used."""
+    return unit.origin == "trigger" or unit.kind == "Activated"
+
+
+def _is_its_arrival(unit: AbilityUnit) -> bool:
+    """Whether the unit goes off as the card is cast or enters: a Saga's first chapter
+    too (CR 715.3a)."""
+    if unit.trigger_event in ("enters", "cast_spell"):
+        return watches_itself(unit.node)
+    return chapter_number(unit.node) == 1
+
+
+def _of_the_unit(uses: Curve, casts: Curve, tree: ConceptTree, index: int) -> Curve:
+    """The part of a paragraph's ``uses`` that is the unit's: the arrival's no more than
+    the casts, what is left in equal parts among the other units, which do the same."""
+    keys, units = _keys(tree), tree.units
+    mine = [
+        n for n, key in enumerate(keys) if key == keys[index] and _is_logged(units[n])
+    ]
+    if len(mine) == 1:
+        return uses
+    arrival = next((n for n in mine if casts and _is_its_arrival(units[n])), None)
+    if arrival is None:
+        return tuple(count / len(mine) for count in uses)
+    cast_on = dict(enumerate(casts))
+    arrived = tuple(min(count, cast_on.get(t, 0)) for t, count in enumerate(uses))
+    if index == arrival:
+        return arrived
+    rest = len(mine) - 1
+    return tuple(
+        (count - came) / rest for count, came in zip(uses, arrived, strict=True)
+    )
+
+
+class Line(NamedTuple):
+    """One line of a card as the file names it, the ability units it holds, its mark."""
+
+    line: str
+    units: tuple[str, ...]
+    mark: str
+
+
+def lines(card: dict) -> tuple[Line, ...]:
+    """The card's lines the log can count, for the program that writes the file."""
+    held: dict[str, dict[str, str]] = {}
+    for tree in _trees(card):
+        for index, (unit, key) in enumerate(zip(tree.units, _keys(tree), strict=True)):
+            if key and _is_logged(unit):
+                line = _line(card["name"], tree.name, key)
+                marks = held.setdefault(line, {})
+                marks[f"{tree.name}|{index}"] = _mark_at(card, tree, index)
+    return tuple(
+        Line(line, tuple(of_it), max(of_it.values(), key=MARKS.index))
+        for line, of_it in held.items()
+    )
+
+
+def orphans() -> tuple[tuple[str, str], ...]:
+    """(card, line) of each entry no unit of the pinned release answers: phase cuts its
+    card another way now, and its kind is read in its place."""
+
+    def lost() -> Iterator[tuple[str, str]]:
+        for oid, entry in table()["cards"].items():
+            card = {"oracle_id": oid, "name": entry["name"]}
+            answered = {one.line for one in lines(card)}
+            yield from ((entry["name"], n) for n in entry["lines"] if n not in answered)
+
+    return tuple(lost())
+
+
+# ── Who sets a line off ──────────────────────────────────────────────────────
+
+#: What a trigger that watches its own card waits for and other cards bring about.
+_DONE_TO_IT = frozenset({"becomes_target", "discarded", "counter_added"})
+#: What its player does for the card's own line with mana, a land drop or a step.
+_ITS_OWN_DOING = frozenset(
+    {"phase", "unlockdoor", "becomesplotted", "landplayed", "paycumulativeupkeep"}
+)
+#: The condition of a creature's death that says the card itself had damaged it.
+_BY_ITS_DAMAGE = "DealtDamageBySourceThisTurn"
+#: What an opponent's own deck brings about, whatever deck the card is in.
+_AN_OPPONENTS_DOING = frozenset({"cast", "drawn", "enters", "attacks", "landplayed"})
+#: What a card does itself and only with another creature of its player's.
+_WITH_ANOTHER = frozenset({"exploited", "enlisted"})
+#: What every deck has to choose: no kind a deck is built round.
+_EVERY_DECKS = frozenset({wants.ANY_THING, wants.CARD, "Permanent", "Land"})
+#: What a condition counts of its player's other cards that ``wants`` names no thing
+#: for: a spell cast besides, a creature attacking beside it, a solved Case.
+_OF_THE_OTHERS = frozenset(
+    {"SpellsCast", "SacrificedThisTurn", "PartySize", "ManaSpentToCast"}
+    | {"TokensCreatedThisTurn", "CardsCycled"}
+    | {"MinCoAttackers", "SolveConditionMet", "HasCityBlessing"}
+)
+#: A price of its player's other cards that names no kind by a filter: cards of the
+#: graveyard by their total mana value (CR 701.59a), an unblocked attacker taken back
+#: (CR 702.49a), creatures tapped by number, a part phase left unread ("exile this card
+#: and two other cards named ~").
+_PAID_WITH_OTHERS = frozenset(
+    {"CollectEvidence", "ExileWithAggregate", "NinjutsuFamily", "TapCreatures"}
+    | {"Unimplemented"}
+)
+#: The costs of a spell that are its player's other cards, as the condition "if it was
+#: paid" names them: a creature given up (CR 702.153a), an artifact, an enchantment or a
+#: token (CR 702.166a), two creatures tapped (CR 702.78a), another spell cast this turn
+#: (CR 702.117a), an unblocked attacker taken back (CR 702.190a).
+_CAST_WITH_OTHERS = frozenset({"Bargain", "Casualty", "Conspire", "Surge", "Sneak"})
+
+
+def mark(card: dict, unit: str) -> str:
+    """Who sets the ability unit ``unit`` (``<face>|<index>``) off, one of
+    :data:`MARKS`."""
+    face, _, index = unit.rpartition("|")
+    tree = next(t for t in _trees(card) if t.name == face)
+    return _mark_at(card, tree, int(index))
+
+
+def _mark_at(card: dict, tree: ConceptTree, index: int) -> str:
+    unit, named = tree.units[index], f"{tree.name}|{index}"
+    about = [w for w in wants.card_want_links(card) if w.unit == named]
+    if unit.origin == "trigger" and _others_set_it_off(unit, about):
+        return PRINTED_ONLY
+    asks = _asks_what_else(tree, unit, about, _energy_brought(card))
+    return CEILING if asks else OWN
+
+
+def _others_set_it_off(unit: AbilityUnit, about: list[wants.WantLink]) -> bool:
+    event, node = unit.trigger_event, unit.node
+    damaged_by_it = tag_of(getattr(node, "condition", None)) == _BY_ITS_DAMAGE
+    if damaged_by_it or event in _ITS_OWN_DOING | _WITH_ANOTHER:
+        return False
+    if _watches_its_own(trigger_watched(node)):
+        chapter = event == "counter_added" and chapter_number(node)
+        return event in _DONE_TO_IT and not (chapter or _an_opponents_alone(node))
+    watched = [w for w in about if w.form == wants.WATCH and w.about == wants.OTHERS]
+    theirs = all(
+        w.whose == "theirs" and w.event in _AN_OPPONENTS_DOING for w in watched
+    )
+    lands = all(w.thing == "Land" and w.event == "enters" for w in watched)
+    return not (watched and (theirs or lands))
+
+
+def _watches_its_own(watched: object) -> bool:
+    """The card itself, narrowed or not ("while saddled"), or the one it is on; "~ or
+    another creature" is other cards' too."""
+    tag = tag_of(watched)
+    if tag == "And":
+        return any(map(_watches_its_own, getattr(watched, "filters", ()) or ()))
+    return tag in ("SelfRef", "AttachedTo")
+
+
+def _an_opponents_alone(node: object) -> bool:
+    """Whether what the trigger watches comes from an opponent's spell or ability
+    ("becomes the target of a spell or ability an opponent controls")."""
+    source = getattr(node, "valid_source", None)
+    sides = {filter_controller_side(one) for one in iter_typed_nodes(source)}
+    return "opponents" in sides and "you" not in sides
+
+
+def _asks_what_else(
+    tree: ConceptTree, unit: AbilityUnit, about: list[wants.WantLink], energy: int
+) -> bool:
+    """Whether the line can be used only with something else its player has: a condition
+    on it, a price of other permanents, a target of a kind. ``energy``: what the card
+    itself brings (:func:`_energy_brought`)."""
+    if unit.trigger_event in _WITH_ANOTHER:
+        return True
+    others = [w for w in about if w.about == wants.OTHERS and w.whose != "theirs"]
+    asked = gates.conditions_of_the_line(unit)
+    if any(_counts_the_others(one, energy) for one in asked) or (
+        asked and any(w.form == wants.IF and w.thing != "Land" for w in others)
+    ):
+        return True
+    if _is_on_a_kind(unit, asked) or _waits_for_a_price_of_others(tree, unit, asked):
+        return True
+    aimed = [w for w in others if (w.form, w.event) == (wants.NEEDS, "target")]
+    if aimed and not any(map(_is_every_decks, aimed)):
+        return True
+    # a price inside an effect, a trigger's too, is offered as it resolves: the use is
+    # logged, paid or not
+    price = getattr(unit.node, "cost", None) if unit.kind == "Activated" else None
+    return _is_paid_with_others(price, energy)
+
+
+def _is_paid_with_others(price: object, energy: int) -> bool:
+    """Whether a price asks for its player's other cards: one of a kind ("sacrifice a
+    creature", "exile a creature card from your graveyard"), but for a land, which every
+    deck has; what :data:`_PAID_WITH_OTHERS` names; more energy than ``energy``. "Exile
+    a card from your graveyard" and "discard a card" name no kind."""
+    return any(
+        tag_of(part) in _PAID_WITH_OTHERS
+        or (tag_of(part) == "Typed" and list_field(part, "type_filters") != ["Land"])
+        or (
+            tag_of(part) == "PayEnergy"
+            and not 0 < (fixed_count(getattr(part, "amount", None)) or 0) <= energy
+        )
+        for part in iter_typed_nodes(price)
+    )
+
+
+def _energy_brought(card: dict) -> int:
+    """The fixed amounts of energy the card's own lines give its player, each once
+    (CR 107.14): what pays a price in energy without another card."""
+    return sum(energy_given(unit) for tree in _trees(card) for unit in tree.units)
+
+
+def _waits_for_a_price_of_others(
+    tree: ConceptTree, unit: AbilityUnit, asked: tuple[object, ...]
+) -> bool:
+    """Whether all the line does waits for a price beside the cast that was its player's
+    other cards ("if evidence was collected"), typed on the line or on its effect."""
+    whole = getattr(getattr(unit.node, "execute", None), "condition", None)
+    if "AdditionalCostPaid" not in map(tag_of, (*asked, whole)):
+        return False
+    beside = (c.node for one in tree.units if one.kind == "Spell" for c in one.costs)
+    return any(_is_paid_with_others(price, 0) for price in beside)
+
+
+def _is_on_a_kind(unit: AbilityUnit, asked: tuple[object, ...]) -> bool:
+    """Whether the line asks of what kind the creature is that the card is on
+    ("Whenever equipped creature dies, if it was a Human")."""
+    return tag_of(trigger_watched(unit.node)) == "AttachedTo" and (
+        "ZoneChangeObjectMatchesFilter" in map(tag_of, asked)
+    )
+
+
+def _is_every_decks(aim: wants.WantLink) -> bool:
+    """Whether what a line is aimed at stands in every deck: "creature or Vehicle" does,
+    "artifact creature" (the creature marked with a second type) does not."""
+    second = any(mark.startswith("Type:") for mark in aim.marks)
+    return aim.thing in _EVERY_DECKS or (aim.thing == "Creature" and not second)
+
+
+#: Whose spells a condition counts where it asks for none of yours.
+_NOT_YOURS_ALONE = frozenset({"All", "Opponents"})
+
+
+def _counts_the_others(condition: object, energy: int) -> bool:
+    """Whether a condition counts what :data:`_OF_THE_OTHERS` names of its player's,
+    asks for a price paid in them, for a partner by its name, for damage by a kind of
+    source, for two attackers or more, or for more energy spent than ``energy``. Of all
+    players' spells, of an opponent's ("if an opponent cast a blue spell this turn") or
+    of none ("attacks alone"), it asks nothing of its player's deck; "if you attacked
+    this turn" asks for a creature, any at all."""
+    if tag_of(condition) == "Not":
+        return False
+    return (
+        any(map(_is_of_the_others, iter_typed_nodes(condition)))
+        or _asks_for_more(condition, "AttackedThisTurn", 1)
+        or _asks_for_more(condition, "EnergyPaidOrLostThisTurn", energy)
+        or quantity_threshold(condition, _is_damage_by_a_kind)
+    )
+
+
+def _is_of_the_others(one: object) -> bool:
+    """Whether one node of a condition names its player's other cards."""
+    tag = tag_of(one)
+    if tag == "ControlCount":  # "and a creature named ~"
+        return any(tag_of(part) == "Named" for part in iter_typed_nodes(one))
+    if tag == "AttackersDeclaredCount":  # an opponent's attack names whom it is at
+        return tag_of(getattr(one, "subject", None)) == "CurrentCombat"
+    return (
+        (tag in _OF_THE_OTHERS and getattr(one, "scope", "") not in _NOT_YOURS_ALONE)
+        or getattr(one, "origin", "") in _CAST_WITH_OTHERS
+        or getattr(one, "variant", "") in _CAST_WITH_OTHERS
+    )
+
+
+def _asks_for_more(condition: object, tag: str, had: int) -> bool:
+    """Whether a condition asks the quantity ``tag`` to go past ``had``."""
+    return quantity_threshold(
+        condition, lambda side: tag_of(getattr(side, "qty", None)) == tag, had + 1
+    )
+
+
+def _is_damage_by_a_kind(side: object) -> bool:
+    """Whether it is damage by a kind of source ("if red sources you controlled dealt 4
+    or more noncombat damage this turn"), not by any source or by the card itself."""
+    dealt = getattr(side, "qty", None)
+    return tag_of(dealt) == "DamageDealtThisTurn" and (
+        tag_of(getattr(dealt, "source", None)) == "Typed"
+    )
+
+
+# ── The two calls ────────────────────────────────────────────────────────────
+
+
+def on[L](card: dict, link: L, board: Board) -> L:
+    """``link``, after ``gates.on`` and ``fed.on``, with its line's own count on it
+    (``own_use``) where ``board`` reads own counts and the line has one. Of a line the
+    card itself sets off, what the count holds is lifted: the condition of the line
+    (CR 603.4, 602.5), the gates that answer it and the row its event is counted in.
+    What is asked only as it resolves stays (CR 608.2c), and so do a use's size and
+    price."""
+    if not board.own_counts or (at := gates.unit_of(card, link)) is None:
+        return link
+    tree, index = at
+    counted = use(card, f"{tree.name}|{index}")
+    if counted is None or counted.mark not in (OWN, CEILING, AT_LEAST):
+        return link
+    held = replace(cast("Any", link), own_use=counted)
+    return gates.held_by_its_count(held, card) if counted.holds else held
+
+
+def level(
+    link: object, profile: Profile, met: Callable[[float], float] | None = None
+) -> Profile:
+    """``profile``, a number's uses of ``link`` by own turn, at the line's own count
+    (:func:`on`): the count in its place for a line the card sets off, each use in the
+    share its offer was taken; for a line that asks what else there is no more than the
+    count; for one the log lists short (:data:`AT_LEAST`) no less where the card sets it
+    off itself, and as it was where it does not.
+    ``met``: the share of a turn's uses the number still takes off after this."""
+    counted: Use | None = getattr(link, "own_use", None)
+    if counted is None:
+        return profile
+    own = tuple(
+        (turn, count * counted.taken)
+        for turn, count in enumerate(counted.uses, start=1)
+        if count
+    )
+    if counted.holds:
+        return own
+    stands = profile
+    ours, held = _used(stands, met), _used(own, None)
+    if counted.mark == AT_LEAST:
+        if counted.set_off != OWN or ours >= held:
+            return profile
+        if not ours:  # nothing of ours to raise: the count's own turns
+            stands, ours = own, _used(own, met)
+        return tuple((turn, n * held / ours) for turn, n in stands) if ours else profile
+    most = held * counted.ceiling_times
+    if ours <= most:
+        return profile
+    return tuple((turn, n * most / ours) for turn, n in profile)
+
+
+def _used(profile: Profile, met: Callable[[float], float] | None) -> float:
+    """All uses of ``profile``, each in the share ``met`` leaves of its turn's."""
+    return math.fsum(n * (1 if met is None else met(turn)) for turn, n in profile)

@@ -122,6 +122,7 @@ from mtg_utils.card_classify import land_drop_faces, tapped_entries
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.gates import Gate
+    from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 #: route -> the rule it rests on (each looked up with ``rules-lookup``).
@@ -728,6 +729,8 @@ class LifeLink:
     lone_attacker: bool = False
     #: What its whole line waits for, by own turn (``gates.on``: set by the number).
     waits_for: tuple[Gate, ...] = ()
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
 
 
 # ── the record facts ───────────────────────────────────────────────────────────

@@ -1277,6 +1277,10 @@ class Board:
     #: whole card, or a card that never turns over. A made token's stay (no mana value)
     #: never reads it.
     face: Face | None = field(default=None, kw_only=True)
+    #: Whether a card is read by its own counts where it has some (``own_counts``): on
+    #: for the board :data:`BOARDS` hands out for limited alone, off for
+    #: :data:`LIMITED`, which other boards and the inner readings carry over.
+    own_counts: bool = field(default=False, kw_only=True)
     #: The share of the copies cast that the card's own ability sacrifices
     #: (:func:`as_it_ends`), which :func:`leave_turns` reads where it is more than the
     #: share that leaves; 0 for every other reading.
@@ -2874,8 +2878,12 @@ def plain_kill(board: Board) -> float:
     )
 
 
-#: The measured boards by name (``Format.board``).
-BOARDS: dict[str, Board] = {board.name: board for board in (LIMITED, BRAWL, COMMANDER)}
+#: The measured boards by name (``Format.board``). Limited's is a second object, equal
+#: to :data:`LIMITED` but for the cards' own counts: whoever borrows a figure of
+#: limited's for another board reads :data:`LIMITED`, where no card's own count is.
+BOARDS: dict[str, Board] = {
+    board.name: board for board in (replace(LIMITED, own_counts=True), BRAWL, COMMANDER)
+}
 
 
 def board_under(card: dict, board: Board) -> Board | None:

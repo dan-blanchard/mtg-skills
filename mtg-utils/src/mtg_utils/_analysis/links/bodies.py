@@ -98,6 +98,7 @@ from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.outcomes import Branch, GroupKey
+    from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._analysis.links.supplies import Uses
     from mtg_utils._card_ir.crosswalk import AbilityUnit, ConceptTree
     from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
@@ -345,6 +346,8 @@ class BodyLink:
     #: What a trigger with a price waits for, where a file counts that event
     #: (:func:`_priced_event`): read at its count, never at the stated event rate.
     priced_event: PricedEvent | None = None
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
 
 
 def _record_facts(
@@ -1168,6 +1171,8 @@ class MadeBodyLink:
     makes_artifact: bool = False
     #: What its whole line waits for, by own turn (``gates``).
     waits_for: tuple[gates.Gate, ...] = ()
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
 
 
 def card_made_body_links(card: dict) -> tuple[MadeBodyLink, ...]:

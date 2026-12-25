@@ -902,10 +902,11 @@ def has_measured_stay(board: Board) -> bool:
 
 def measured_board() -> Board:
     """The board the rates were measured on (``meta.boards``' ``measured``
-    entry, one of ``impact.BOARDS``)."""
+    entry): limited's, without the cards' own counts, for its figures are carried
+    to the boards that have none."""
     boards = body_presence_input()["meta"]["boards"]
     (name,) = (name for name, status in boards.items() if status == _MEASURED)
-    return BOARDS[name]
+    return LIMITED if name == LIMITED.name else BOARDS[name]
 
 
 def read_on(board: Board) -> Board:

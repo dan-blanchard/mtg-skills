@@ -106,6 +106,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping, Sequence
 
     from mtg_utils._analysis.links.gates import Gate
+    from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 # ── the table ─────────────────────────────────────────────────────────────────────
@@ -312,6 +313,8 @@ class EffectEventLink:
     #: The mana its card's own arrival asks beside the cast (``gates.beside``: set by
     #: the number).
     beside_cast: tuple[Gate, ...] = ()
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
 
 
 #: The instructions that put or remove counters, and the counters read only where the

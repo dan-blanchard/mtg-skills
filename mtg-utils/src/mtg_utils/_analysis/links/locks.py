@@ -82,6 +82,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 # ── what is restricted, and its rule ──────────────────────────────────────────────
@@ -264,6 +265,8 @@ class LockLink:
     needs_copy: bool = False
     random_modes: int = 0
     chapter: int = 0
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
 
 
 def _what(static: object) -> str:

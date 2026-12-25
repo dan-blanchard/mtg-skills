@@ -163,6 +163,7 @@ from mtg_utils.card_classify import (
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.gates import Gate
+    from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptNode, ConceptTree
 
 #: kind -> the rules it rests on.
@@ -1099,6 +1100,8 @@ class ManaLink:
     #: A token's mana whose maker waits on the second of an event in a turn
     #: (``boosts.later_event_row``): the row of its counted rate, else ``""``.
     later_event: str = ""
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
 
 
 def _restricted(node: TypedMirrorNode) -> str:

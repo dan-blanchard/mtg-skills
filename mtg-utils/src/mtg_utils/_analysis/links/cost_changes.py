@@ -86,6 +86,7 @@ from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.trees import phase_records_for, trees_for
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
     from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
 
@@ -861,6 +862,8 @@ class CostLink:
     #: Whose card it is, by the target's controller (``""`` not said); its types
     #: stand in :attr:`types`.
     cast_of: str = ""
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
 
 
 #: ``CostLink.what`` and ``amount_kind`` of a card cast without paying its mana cost.

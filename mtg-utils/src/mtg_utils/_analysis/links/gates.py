@@ -41,6 +41,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     gating_wrappers,
     iter_typed_nodes,
     list_field,
+    restricting_conditions,
     waits_on_the_named_death,
 )
 from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
@@ -964,11 +965,16 @@ def _over_all(node: object, count: int) -> object | None:
     return None
 
 
+#: What a sentence asks of an offer made before it: "if you do", followed as printed
+#: (CR 608.2c), and "when you do", a reflexive trigger (CR 603.12).
+_OF_AN_OFFER = frozenset({"EffectOutcome", "WhenYouDo"})
 #: A condition that asks about what the line did before it, or joins another's.
-_OF_THE_ONE_BEFORE = frozenset(
-    {"EffectOutcome", "WhenYouDo", "PreviousEffectAmount", "ZoneChangedThisWay"}
-    | {"Not", "And"}
-)
+_OF_THE_ONE_BEFORE = _OF_AN_OFFER | {
+    "PreviousEffectAmount",
+    "ZoneChangedThisWay",
+    "Not",
+    "And",
+}
 
 
 def _of_its_sentence(node: object, link: object) -> object | None:
@@ -1026,16 +1032,20 @@ def unit_gates(
     all asked together; of several, the one that gates the others."""
     node = tree.units[index].node
     stated = _stated(node)
-    alone = not _waits_on_another(tree, index)
+    counted = getattr(link, "own_use", None)
+    if counted is not None and counted.holds:
+        # the line's own count holds the line's own condition (``own_counts.on``)
+        of_the_line = conditions_of_the_line(tree.units[index])
+        stated = [cond for cond in stated if cond not in of_the_line]
+    offered = counted is not None and counted.accepted is not None
+    alone = offered or not _waits_on_another(tree, index)
     if len(stated) > 1 and (own := _of_its_sentence(node, link)) is not None:
         stated = [own]
     elif len(stated) > 1 and (over := _over_all(node, len(stated))) is not None:
         # one that gates every other: what waits on a later one waits on it too, and an
         # "if you do" among them is a condition only where :func:`_waits_on_another`
         # (what a line used again gives up each time is ``paid``'s: one chance, once)
-        alone = alone and all(
-            c is over or tag_of(c) in ("EffectOutcome", "WhenYouDo") for c in stated
-        )
+        alone = alone and all(c is over or tag_of(c) in _OF_AN_OFFER for c in stated)
         stated = [over]
     if len(stated) != 1:
         return (), False
@@ -1045,6 +1055,93 @@ def unit_gates(
     found = [_gate(part, card, link) for part in parts]
     gates = tuple(dict.fromkeys(g for g in found if g is not None))
     return gates, alone and None not in found
+
+
+def conditions_of_the_line(unit: AbilityUnit) -> tuple[object, ...]:
+    """The conditions without which the whole ability is never used, so never logged:
+    the "if" right after a trigger's event (CR 603.4), an "activate only if"
+    (CR 602.5). What an effect asks as it resolves is not among them."""
+    stated = getattr(unit.node, "condition", None) if unit.origin == "trigger" else None
+    asked = [stated] if isinstance(stated, TypedMirrorNode) else []
+    return (*asked, *restricting_conditions(unit.node))
+
+
+def _makes_an_offer(node: object) -> bool:
+    """Whether something ``node`` does is a player's to take or leave ("you may"; of a
+    card in a hand shown, "you may choose")."""
+    return any(
+        getattr(one, name, None) is True
+        for one in iter_typed_nodes(node)
+        for name in ("optional", "choice_optional")
+    )
+
+
+#: The activation restrictions that name a state its permanent is in: a level
+#: (CR 717.2a, 711.2a), counters enough (CR 722.2a), a solved Case (CR 702.169d).
+_STATES = frozenset(
+    {"ClassLevelIs", "CounterThreshold", "IsSolved", "LevelCounterRange"}
+)
+
+
+def _asked_as_it_resolves(link: object, card: dict) -> bool:
+    """Whether what ``link`` reads still waits on something once its ability was used
+    and logged: a condition of its own sentence, an offer nobody counted, or a
+    condition phase typed nowhere, which nothing says the count holds. Where the share
+    of a "you may" that was taken is counted, that share holds its "if you do"; one
+    that follows no offer (The Misty Mountains Cold's hangs on four Treasures) stays
+    asked, and no share is counted for it."""
+    one = cast("Any", link)
+    at = unit_of(card, link)
+    if at is None:
+        return True
+    if one.delivery == "triggered:classlevelgained":
+        return False
+    tree, index = at
+    unit = tree.units[index]
+    offered = _waits_on_another(tree, index)
+    if offered and one.own_use.accepted is None:
+        return True
+    of_the_line = conditions_of_the_line(unit)
+    restrictions = list_field(unit.node, "activation_restrictions")
+    taken = one.own_use.accepted is not None and _makes_an_offer(unit.node)
+    states = any(tag_of(r) in _STATES for r in restrictions)
+    if not (of_the_line or offered or taken or states):
+        return True
+    left = [
+        cond
+        for cond in _stated(unit.node)
+        if cond not in of_the_line and not (taken and tag_of(cond) in _OF_AN_OFFER)
+    ]
+    done = [part for part in iter_typed_nodes(unit.node) if _does(link, part)]
+    return bool(left) and (
+        not done
+        or any(
+            getattr(wrapper, "condition", None) in left
+            for part in done
+            for wrapper in gating_wrappers(unit.node, part).wrappers
+        )
+    )
+
+
+def held_by_its_count[L](link: L, card: dict) -> L:
+    """``link``, with its line's own count on it (``own_use``), read past what the count
+    holds: the row of its event, the line's own condition and the gates that answer it.
+    What its effect asks as it resolves is asked again by itself; a growth by its own
+    uses (:func:`by_its_uses`) and the arm an "instead" picks stay."""
+    one = cast("Any", link)
+    names = {f.name for f in fields(one)}
+    if "rate_event" in names:
+        one = replace(one, rate_event="")
+    waits = getattr(one, "waits_for", ())
+    if any(arm.kind in ("instead", "otherwise") for arm in getattr(one, "branch", ())):
+        return one
+    if not (one.conditional or waits) or any(g.kind == GROWING for g in waits):
+        return one
+    if "waits_for" in names:
+        one = replace(one, waits_for=())
+    if _asked_as_it_resolves(one, card):
+        return on(replace(one, conditional=True), card)
+    return _past(one)
 
 
 def unit_of(card: dict, link: object) -> tuple[ConceptTree, int] | None:
@@ -1334,15 +1431,13 @@ def on[L](link: L, card: dict) -> L:
     if not found or (given and not whole):
         return link
     left = () if whole else (_A_CONDITION,)
-    unpriced = tuple(w for w in one.unpriced if w != _A_CONDITION) + left
-    branch = tuple(b._replace(held=True) if b is arm else b for b in one.branch)
-    past = replace(
-        one,
-        waits_for=found,
-        conditional=not whole,
-        unpriced=unpriced,
-        branch=branch if given else one.branch,
-    )
+    past = replace(one, waits_for=found, conditional=not whole)
+    if hasattr(one, "unpriced"):
+        words = tuple(w for w in one.unpriced if w != _A_CONDITION) + left
+        past = replace(past, unpriced=words)
+    if given:
+        branch = tuple(b._replace(held=True) if b is arm else b for b in one.branch)
+        past = replace(past, branch=branch)
     return replace(past, threshold=None) if several else past
 
 

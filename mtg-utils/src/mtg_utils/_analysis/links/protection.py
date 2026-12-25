@@ -116,6 +116,7 @@ from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 # ── the kinds of answer a protection stops (the design's causes) ──────────────────
@@ -369,6 +370,8 @@ class ProtectionLink:
     #: ``NotDuringYourTurn``, ``DuringCombat``); ``""`` for any other link
     locks: str = ""
     window: str = ""
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
 
 
 # ── the facts one site gives ───────────────────────────────────────────────────

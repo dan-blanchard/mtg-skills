@@ -6,6 +6,34 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **A card's own counts: what the slice `own-key` left** (2026-12-24; ADR-0070's amendment "a card's own counts"; tables in
+  `~/mtg/tuner-work/cause-graph/impact/own-key/`). FIRST: the families' calls (the counts are in `data/own_counts.json`);
+  `own_counts.on` and `level` have no caller. (a) The key finds no unit for lines phase builds without words: ward, crew, saddle, station, prowess, a
+  keyword in a printed list, "to solve"; and none for the text of a "when you do", which the log keeps as a line of its own.
+  (b) "If it's a creature" (Phyrexian Totem) and "if it is monstrous" (Polis Crusher) are typed nowhere on their lines, so the
+  condition stays asked though the count holds it. Three marks were left as they are: Bebop & Rocksteady's "attack or block" is
+  `printed only`, since phase leaves the plural "block" an `Unknown` event (it is its own block, so `own`: for our parser);
+  "if you've completed a dungeon" (Eccentric Apprentice) is `own`; a price the card's own token pays (Skullport Merchant's
+  Treasure, Faunsbane Troll's Role) is a ceiling, where energy of its own is not.
+  (c) On the counted board `trick_impact._read`, `ambush_impact._on_board` and `save_impact` divide this board's
+  casts by `LIMITED`'s: once the casts read own counts, that ratio is the card's own casts over its class's. It is what the row
+  wants (events a cast, times the card's casts), but whoever wires the casts must look at it. (d) The split of a two-event
+  paragraph beyond its casts is in equal parts, stated. (e) Two marks lean to the careful side: "untap each
+  other artifact creature you control" (Lita, Mechanical Engineer) is read as a target of a kind, so a ceiling; counters put on the
+  card itself (Basking Broodscale, Evolution Witness) are `printed only`, though its own adapt puts some of them. (f) A card
+  read on its WAYS to be cast (`ways.card_ways`: kicked or not): 82 units of 41 cards of limited (.80% of nonland play: Rooftop
+  Nuisance, Vineshaper Prodigy, Ghitu Amplifier) answer no count there, since a settled trigger has lost its words and with them
+  its key; the other lines answer the WHOLE count on each way, so a number that adds the ways up would count them twice.
+  Whoever wires the first reader must settle both. So would a token copy's own lines (`copy_again`: 10 cards) and a second
+  cast (`families._second_cast_read`: 15 cards), as two ways of casting do (16 cards). Phyrexian Ironworks and Bespoke
+  Battlewagon stay ceilings though their own lines bring the energy again each turn: LOW.
+- **A card's own counts: what the slice `mend-own-data` left** (2026-12-25; tables in
+  `~/mtg/tuner-work/cause-graph/impact/mend-own-data/`). (a) Kinds of trigger nobody laid beside their events, which the older
+  sets surely list short too: a draw, becoming tapped or the target, a sacrifice, life gained, leaving, a block, counters put, a
+  discard (228 lines, about 2% of nonland play). They stand as the log lists them. (b) 237 lines are `at least`: other creatures'
+  arrivals and deaths in the older sets above all, where no plain line of the set tells the share. (c) A line whose own card has a
+  second trigger for the same event (Girder Goons: blitz's card beside its Rogue) is listed worse than its set: where it is raised
+  and not counted by its event it stays low.
 - **Bodies by size: what the slice `body-curve` left** (2026-12-24; ADR-0070's amendment "a body is worth its size, point by
   point"; notes and every reader in `~/mtg/tuner-work/cause-graph/impact/body-curve/notes.md`). FIRST, the boosts: a counter, a pump
   and an anthem still count by a band's step beside a body on the curve (the file's block `step` is theirs), and with them the two

@@ -91,6 +91,7 @@ from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirro
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 #: The rules a link rests on (looked up with ``rules-lookup``).
@@ -475,6 +476,8 @@ class GraveyardLink:
     needs_copy: bool = False
     random_modes: int = 0
     chapter: int = 0
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
 
 
 def _record_facts(tree: ConceptTree, node: object) -> dict[str, Any]:
