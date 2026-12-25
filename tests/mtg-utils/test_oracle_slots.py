@@ -937,12 +937,14 @@ def test_the_shared_read_alone_names_the_count_of_entries():
     }
 
 
-def test_a_card_under_last_turns_condition():
-    """Ephara: a four-mana card comes by .756, one card at the one condition value,
-    .7: nobody has counted how often last turn brought a creature."""
-    [figure] = [f for f in _figures("Ephara, God of the Polis", "draw") if f.value]
-    assert figure.part == "yours"
-    assert 0.47 <= figure.value <= 0.59
+def test_what_entered_last_turn_is_asked_at_each_upkeep():
+    """Each upkeep looks at the turn before it, so a round's turns are each looked at
+    once: by hand some .65 of your own turns bring a creature and .04 of theirs, .35 a
+    turn, of the 3.0 cards Ephara would draw with nothing asked."""
+    [figure] = [
+        f for f in _figures("Ephara, God of the Polis", "draw") if f.part == "yours"
+    ]
+    assert 0.9 <= figure.value <= 1.2
 
 
 # ── the kind a creature fought is never the creature itself ─────────────────────
@@ -1041,13 +1043,3 @@ def test_mayhem_is_still_never_paid():
     assert holds.turn_asks(mayhem) is None
     [yours] = [f for f in _figures("Sandman's Quicksand", "leave") if f.part == "yours"]
     assert 0.72 <= yours.value <= 0.8
-
-
-def test_what_entered_last_turn_is_asked_at_each_upkeep():
-    """Each upkeep looks at the turn before it, so a round's turns are each looked at
-    once: by hand some .65 of your own turns bring a creature and .04 of theirs, .35 a
-    turn, of the 3.0 cards Ephara would draw with nothing asked."""
-    [figure] = [
-        f for f in _figures("Ephara, God of the Polis", "draw") if f.part == "yours"
-    ]
-    assert 0.9 <= figure.value <= 1.2
