@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from mtg_utils._guards import hook, install
+from mtg_utils._guards import config, hook, install
 from mtg_utils._guards.selftest import World
 from mtg_utils._guards.state import FOLDER_VAR, State
 
@@ -55,6 +55,30 @@ def test_install_keeps_what_is_there_and_can_run_again(world: World):
     before = path.read_text()
     assert _run(world, "install") == 0
     assert path.read_text() == before
+
+
+def test_the_owners_paths_are_laid_over_what_is_installed(world, tmp_path, capsys):
+    """What is kept stands in his file alone, and an older file knows no such word."""
+    file, new = world.home / "config.json", tmp_path / "new.json"
+    assert _run(world, "install") == 0
+    assert json.loads(file.read_text())["keep"] == list(config.OURS)
+    file.write_text(json.dumps({"most_running": 3, "clean": ["/old"]}))
+    ours = {"clean": ["~/work"], "keep": ["~/work/kept"]}
+    new.write_text(json.dumps(ours))
+    assert _run(world, "install", "--settings", str(new), "--dry-run") == 0
+    assert json.loads(file.read_text())["clean"] == ["/old"]
+    for _ in range(2):  # the second time without it: his own stand
+        assert _run(world, "install", "--settings", str(new)) == 0
+        assert json.loads(file.read_text()) == {"most_running": 3, **ours}
+    assert _run(world, "install") == 0
+    assert config.load(world.home)["keep"] == ["~/work/kept"]
+    before = file.read_text()
+    for wrong in ('{"kept": []}', "no JSON"):
+        new.write_text(wrong)
+        assert _run(world, "install", "--settings", str(new)) == 2
+        assert "REFUSED" in capsys.readouterr().err
+    assert _run(world, "install", "--settings", str(tmp_path / "none")) == 2
+    assert file.read_text() == before
 
 
 @pytest.mark.parametrize("old", ["", "/their/own hooks"])

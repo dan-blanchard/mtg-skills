@@ -3,7 +3,9 @@
 ``install`` writes them into ``<main>/.claude/settings.local.json`` beside what stands
 there and points git's ``core.hooksPath`` at the main checkout's ``githooks`` (one
 setting for every worktree). It can be run again at any time. The coordinator alone
-runs it: it holds the owner's own machine.
+runs it: it holds the owner's own machine. ``--settings <file>`` lays the limits and
+paths of a JSON file over those in the guards' folder: what is kept (``keep``) is the
+owner's own and stands nowhere in this repo.
 """
 
 from __future__ import annotations
@@ -216,19 +218,26 @@ def _checkout(given: str | None) -> Path:
     return main
 
 
-def install(main: Path, session: str | None, *, dry: bool) -> list[str]:
-    """Put everything in place; what was done, a line each."""
+def install(
+    main: Path, session: str | None, given: dict | None = None, *, dry: bool
+) -> list[str]:
+    """Put everything in place; what was done, a line each. ``given``: settings that
+    are laid over those in the guards' folder."""
     path, home = main / SETTINGS, folder()
     before = _read(path)
     after = with_hooks(before, hooks(python(), main))
     settings = config.defaults(str(main), str(home))
+    if given and given.keys() - settings.keys():
+        raise CannotInstallError(f"no such setting: {given.keys() - settings.keys()}")
     del settings["kinds"]  # the table stands in the code; the file may set its own
+    held = _read(home / config.FILE)
+    settings = {**(held or settings), **(given or {})}
     done = [f"hooks in {path}" if after != before else f"{path}: nothing to change"]
     want = str(main / GUARDS / "githooks")
     hooks_path = _git(main, "config", "core.hooksPath")
     if hooks_path != want:
         done.append(f"git's core.hooksPath: {want}")
-    if not (home / config.FILE).exists():
+    if settings != held:
         done.append(f"limits and paths in {home / config.FILE}")
     if dry:
         return [f"would write: {line}" for line in done] + [json.dumps(after, indent=2)]
@@ -246,9 +255,10 @@ def install(main: Path, session: str | None, *, dry: bool) -> list[str]:
         ["git", "-C", str(main), "config", "core.hooksPath", want], check=True
     )
     with State() as state:
-        if not (home / config.FILE).exists():
-            text = json.dumps(settings, indent=2) + "\n"
-            (home / config.FILE).write_text(text, encoding="utf-8")
+        if settings != held:
+            fresh = home / f"{config.FILE}.new"
+            fresh.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+            fresh.replace(home / config.FILE)
         if session:
             mark(home, session)
             done.append(f"{seed(session, state)} names of session {session} are taken")
@@ -286,16 +296,19 @@ def status(main: Path) -> int:
 
 
 def main(argv: Sequence[str]) -> int:
-    """``install [--session <id>] [--dry-run] [--main <checkout>]`` or ``status``."""
+    """``install [--session <id>] [--settings <file>] [--dry-run] [--main <checkout>]``
+    or ``status``."""
     args = list(argv)
     try:
         where, session = _option(args, "--main"), _option(args, "--session")
+        file = _option(args, "--settings")
+        given = json.loads(Path(file).read_text(encoding="utf-8")) if file else None
         checkout = _checkout(where)
         if args[0] == "status":
             return status(checkout)
-        for line in install(checkout, session, dry="--dry-run" in args):
+        for line in install(checkout, session, given, dry="--dry-run" in args):
             sys.stdout.write(f"{line}\n")
-    except CannotInstallError as e:
+    except (CannotInstallError, OSError, ValueError) as e:
         sys.stderr.write(f"REFUSED: {e}\n")
         return 2
     return 0
