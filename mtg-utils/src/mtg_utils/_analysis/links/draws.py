@@ -3448,8 +3448,8 @@ def _deciding_put_branch(
 
 def _searcher(read: _Read, at: int) -> str:
     """Whose library a search is of, as :func:`_whose` reads its
-    ``target_player`` (Scheming Symmetry's targeted searchers are written by
-    the correction layer, ``misparsed_shapes``)."""
+    ``target_player``, or the players the clause is done by ("Choose two target
+    players. Each of them searches their library" — Scheming Symmetry)."""
     node = read.steps[at].node
     return _whose(
         read.tree, read.unit, read.root, node, getattr(node, "target_player", None)

@@ -7459,8 +7459,9 @@ ANY_PLAYER_SCOPE = "AnyPlayer"
 
 #: a player the card picks out — the players who chose a vote's outcome (Master of
 #: Ceremonies' "for each player who chose money"), a villainous choice's "that
-#: player" (Damocles Base). Nobody is targeted; reach reads it as ``"target"`` (a
-#: player the card chooses) and an edict as opponents.
+#: player" (Damocles Base), nobody a target; or the target players an earlier clause
+#: chose. Reach reads it as ``"target"`` (a player the card chooses) and an edict as
+#: opponents.
 CHOSEN_PLAYER_SCOPE = "ChosenPlayer"
 
 
@@ -7503,9 +7504,11 @@ def _owner_scope_tag(ps: object, root: object) -> str | None:
         and _player_scope_tag(getattr(ps, "relation", None)) in OPPONENT_ACTOR_TAGS
     ):
         return "Opponent"
-    if tag == "VotedFor":
+    if tag in ("VotedFor", "DeclaredPlayers"):
         # the players who chose a vote's outcome, outside friend-or-foe (whose
-        # side the owner walk reads off its label).
+        # side the owner walk reads off its label); or the target players an
+        # earlier clause chose ("Choose two target players. Each of them searches
+        # their library" — Scheming Symmetry).
         return CHOSEN_PLAYER_SCOPE
     return "Opponent" if _is_others(ps, root) else player_scope_tag(ps)
 
@@ -10089,26 +10092,6 @@ def _searcher_is_self(tp: object) -> bool | None:
     return None
 
 
-def _players_you_chose(unit: AbilityUnit, tp: object) -> bool:
-    """Whether a search's ``target_player`` is the players the ability's
-    controller chose as its heading targets ("Choose two target players. Each
-    of them searches their library" — Scheming Symmetry, its searchers written
-    by ``misparsed_shapes``): a ``DeclaredPlayer`` of the group a heading
-    ``TargetOnly`` of players declares. The target is any ``Player``, no
-    filter keeping you out (CR 115.1: targets are "object(s) and/or
-    player(s)"), so such a search can be of your own library: read as yours,
-    the reading the card had before its searchers were written."""
-    if tag_of(tp) != "DeclaredPlayer":
-        return False
-    head = unit.node
-    first = getattr(head, "effect", None)
-    return (
-        tag_of(first) == "TargetOnly"
-        and tag_of(getattr(first, "target", None)) == "Player"
-        and getattr(head, "declares_chosen_group", None) == getattr(tp, "group", None)
-    )
-
-
 def _unit_search_vetoed(unit: AbilityUnit) -> bool:
     """The whole-unit vetoes on a self search: a symmetric/opponent-scoped
     ability (``player_scope`` on the execute body -- Old-Growth Dryads'
@@ -10158,7 +10141,7 @@ def unit_is_self_tutor(unit: AbilityUnit) -> bool | None:
     saw_self = False
     for c in tutors:
         tp = getattr(c.node, "target_player", MISSING)
-        verdict = True if _players_you_chose(unit, tp) else _searcher_is_self(tp)
+        verdict = _searcher_is_self(tp)
         if verdict is False:
             return False
         if verdict is True or tp is MISSING or tp is None:
@@ -11366,8 +11349,7 @@ def self_searches(unit: AbilityUnit) -> list[TypedMirrorNode]:
         if t == "SearchLibrary":
             close()
             current = c.node
-            tp = getattr(c.node, "target_player", MISSING)
-            pending = True if _players_you_chose(unit, tp) else _searcher_is_self(tp)
+            pending = _searcher_is_self(getattr(c.node, "target_player", MISSING))
         elif t == "Shuffle" and current is not None and pending is None:
             tgt = tag_of(getattr(c.node, "target", None))
             if tgt in _TUTOR_DIRECTED_PLAYER_TAGS:

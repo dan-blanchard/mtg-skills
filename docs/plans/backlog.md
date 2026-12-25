@@ -8870,8 +8870,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 
 ### Left by `rules-2b` (2026-12-25)
 
-- Not reached: "put there [from <zone>] this turn" (Soovril, The Weaver King, Coram, Abyssal Harvester, Ghost of Ramirez DePietro); "each of
-  them" for two chosen players (Scheming Symmetry).
+- Not reached: "put there [from <zone>] this turn" (Soovril, The Weaver King, Coram, Abyssal Harvester, Ghost of Ramirez DePietro).
 - phase drops half of a sentence and no rule of ours mends it yet: Wallop's "with flying" on one of two colors, Invasion of Regatha's second
   damage. Cut Short's "activated this turn" has no filter in phase.
 - Timecrafting's mode "Put X time counters" stays parked; why is not found.

@@ -2361,28 +2361,12 @@ def _chain_bodies(body):
         body = body.get("sub_ability")
 
 
-@pytest.mark.retirement_canary
-def test_targeted_searcher_canary():
-    """Scheming Symmetry's "Choose two target players. Each of them searches
-    their library": phase types the players on a heading ``TargetOnly`` and the
-    ``SearchLibrary`` with no ``target_player``. The stage writes the players'
-    back-reference, ``DeclaredPlayer`` of the group the head declares."""
-    (rec,) = test_phase_records("Scheming Symmetry")
-    search = rec["abilities"][0]["sub_ability"]["effect"]
-    assert search["type"] == "SearchLibrary"
-    assert "target_player" not in search, (
-        "misparsed_shapes targeted searcher: RETIRE-READY — phase names Scheming "
-        "Symmetry's searchers. Delete the targeted-searcher row and this canary."
-    )
-    fixed = correct_misparsed_shapes(rec)["abilities"][0]["sub_ability"]["effect"]
-    assert fixed["target_player"] == {"type": "DeclaredPlayer", "group": 0}
-
-
+# invariant: the keys stay with the searchers read off phase's own clause
 def test_a_search_by_target_players_keeps_its_top_stack_keys():
-    """Scheming Symmetry's searchers, written by the stage, are players you
-    target, you among them: the tutor read takes the search as able to be
-    yours (``reads._players_you_chose``), so the card keeps its
-    ``topdeck_stack|you|`` keys."""
+    """Scheming Symmetry's searchers are players you target, you among them (CR
+    115.1): phase has them on the clause (``DeclaredPlayers``) and names no searcher
+    on the search, so the tutor read takes it as able to be yours, and the card keeps
+    its ``topdeck_stack|you|`` keys."""
     keys = {(s.key, s.scope, s.subject) for s in test_signals("Scheming Symmetry")}
     assert ("topdeck_stack", "you", "") in keys
     assert ("topdeck_stack", "you", "library") in keys

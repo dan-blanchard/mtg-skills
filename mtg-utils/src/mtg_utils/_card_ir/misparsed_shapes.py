@@ -400,16 +400,6 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   and it is not rewritten. ``test_moved_reveal_canary`` fails once phase
   types the destination.
 
-* **A search by the players a ``TargetOnly`` chose, with no searcher.**
-  "Choose two target players. Each of them searches their library for a card,
-  then shuffles and puts that card on top" (Scheming Symmetry) types the
-  players on a heading ``TargetOnly`` and the ``SearchLibrary`` after it with
-  no ``target_player``, so every read takes the search as yours. The search's
-  ``target_player`` is written as the back-reference phase types for a later
-  instruction of the players a clause declared (``DeclaredPlayer{group}`` —
-  Sign in Blood's "loses 2 life"). ``test_targeted_searcher_canary`` fails
-  once phase types the searchers.
-
 * **A bite's "instead" written on the creature dealing it.** "Target creature
   you control deals damage equal to its power to target creature an opponent
   controls. If this spell was kicked, the creature you control deals twice
@@ -2937,29 +2927,6 @@ def _moved_reveals(rec: dict) -> list[tuple[dict, str]]:
     return out
 
 
-def _targeted_searchers(rec: dict) -> list[tuple[dict, int]]:
-    """``(SearchLibrary effect, group)`` for each search with no
-    ``target_player`` after a heading ``TargetOnly`` of players that declares a
-    chosen group."""
-    out: list[tuple[dict, int]] = []
-    for head in rec.get("abilities") or ():
-        if not isinstance(head, dict):
-            continue
-        first = head.get("effect") or {}
-        group = head.get("declares_chosen_group")
-        if (
-            first.get("type") != "TargetOnly"
-            or (first.get("target") or {}).get("type") != "Player"
-            or not isinstance(group, int)
-        ):
-            continue
-        for body in _chain(head.get("sub_ability")):
-            effect = body.get("effect") or {}
-            if effect.get("type") == "SearchLibrary" and "target_player" not in effect:
-                out.append((effect, group))
-    return out
-
-
 def _instead_subs(rec: dict) -> Iterator[tuple[dict, dict, dict]]:
     """``(body, sub, its effect)`` for each ability body whose ``sub_ability``
     is an "instead" (``reads.INSTEAD_CONDITIONS``)."""
@@ -3798,7 +3765,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     aims = _uncontrolled_aims(rec)
     conjures = _parked_conjures(rec)
     moved_reveals = _moved_reveals(rec)
-    searchers = _targeted_searchers(rec)
     reissues = _kicked_reissues(rec)
     restated_bites = _restated_bites(rec)
     mass_insteads = _mass_insteads(rec)
@@ -3857,7 +3823,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         name_splits,
         reissues,
         moved_reveals,
-        searchers,
         split_flips,
         chosen_types,
         manifests,
@@ -4184,10 +4149,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(effect)]
         assert isinstance(target, dict)
         target["kept_destination"] = zone
-    for effect, group in searchers:
-        target = memo[id(effect)]
-        assert isinstance(target, dict)
-        target["target_player"] = {"type": "DeclaredPlayer", "group": group}
     for bodies_ in reissues:
         head, before, reissue = (memo[id(b)] for b in bodies_)
         assert isinstance(head, dict)

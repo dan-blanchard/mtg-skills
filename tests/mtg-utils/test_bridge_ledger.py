@@ -611,6 +611,7 @@ def test_no_bridge_fires_where_a_structural_read_already_serves(monkeypatch):
     assert not served, "structural reads already serve: " + "; ".join(served)
 
 
+# invariant: the row it was read by before gave the same keyword
 def test_a_chosen_set_is_granted_the_keyword_its_typed_grant_names():
     """Sigarda's Vanguard and Sigardian Zealot: "choose any number of creatures with
     different powers", read by our own parser as a choice of a set. The Vanguard's

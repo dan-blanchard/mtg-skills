@@ -239,9 +239,6 @@ NOT_PHASES: Mapping[str, str] = {
     "_card_ir/misparsed_shapes.py:_paid_then_it_bodies": (
         "ParentTarget with no target before it is the source, in phase's engine"
     ),
-    "_card_ir/misparsed_shapes.py:_targeted_searchers": (
-        "phase types who searches as DeclaredPlayers on the ability"
-    ),
     "_card_ir/misparsed_shapes.py:_with_awaken": (
         "phase keeps awaken's count and cost in the keyword, and its engine applies it"
     ),
@@ -269,7 +266,6 @@ CANARIES_OF_OUR_OWN: Mapping[str, str] = {
         "see `_chosen_card_type_filters` in NOT_PHASES"
     ),
     "test_paid_then_it_canary": "see `_paid_then_it_bodies` in NOT_PHASES",
-    "test_targeted_searcher_canary": "see `_targeted_searchers` in NOT_PHASES",
     "test_an_open_line_still_stands_in_its_card": (
         "its table names a line nobody reads yet, and works round nothing"
     ),
