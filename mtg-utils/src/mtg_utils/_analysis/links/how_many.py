@@ -566,17 +566,8 @@ class _Asks(NamedTuple):
     step: str = ""
 
 
-def one_use(
-    counted: tuple[str, int], link: object, card: dict, board: Board, turn: int
-) -> float | None:
-    """THE AMOUNT OF ONE USE on own turn ``turn``, where it is a count: what ``counted``
-    (:func:`amount_key`: the key, how many times it) comes to that turn, for any
-    family's link; ``None`` where no file answers (the family reads ONE, at every use
-    all the same). That the amount is a count says nothing of how often it comes."""
-    key, times = counted
-    if not key or (makes_its_own(key, card) and not counts_its_own(key, card)):
-        return None
-    asks = _Asks(
+def _asks(link: object) -> _Asks:
+    return _Asks(
         card=str(getattr(link, "card", "")),
         delivery=str(getattr(link, "delivery", "")),
         whose=str(getattr(link, "whose", "")),
@@ -587,11 +578,41 @@ def one_use(
         own_moment=bool(getattr(link, "own_moment", False)),
         **{k: str(getattr(link, k, "") or "") for k in ("unit", "ability", "step")},
     )
+
+
+def one_use(
+    counted: tuple[str, int], link: object, card: dict, board: Board, turn: int
+) -> float | None:
+    """THE AMOUNT OF ONE USE on own turn ``turn``, where it is a count: what ``counted``
+    (:func:`amount_key`: the key, how many times it) comes to that turn, for any
+    family's link; ``None`` where no file answers (the family reads ONE, at every use
+    all the same). That the amount is a count says nothing of how often it comes."""
+    key, times = counted
+    if not key or (makes_its_own(key, card) and not counts_its_own(key, card)):
+        return None
+    asks = _asks(link)
     got = amount_on(key, cast("LifeLink", asks), card, board, turn)
     if key == OWN_USES and got is not None:
         # after the first, as many as its event comes a turn
         got = 1 + (got - 1) * _a_turn(link, board)
     return None if got is None else got * times
+
+
+def use_levels(key: str, link: object, card: dict, board: Board, turn: int) -> Spread:
+    """:func:`one_use` as (number, share), for a reading that is no straight line in the
+    amount: what ``key`` counts at its levels of that turn where a file holds them, else
+    its mean between the two whole numbers around it; ONE where no file answers."""
+    from mtg_utils._analysis.links.body_presence import split_levels
+    from mtg_utils._analysis.links.boost_impact import held_levels
+
+    mean = one_use((key, 1), link, card, board, turn)
+    if mean is None:
+        return ((1, 1.0),)
+    # the card's own power, or its own uses so far, are its mean's to read
+    alone = key == OWN_USES or key.startswith(having.OWN)
+    asks = cast("LifeLink", _asks(link))
+    held = () if alone else held_levels(key, asks, card, board, turn)
+    return held or split_levels(mean)
 
 
 def _a_turn(link: object, board: Board) -> float:

@@ -30,6 +30,7 @@ those (the roster gates in ``test_links_deaths``).
 from __future__ import annotations
 
 import functools
+import itertools
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, get_args
@@ -3672,6 +3673,60 @@ def _size_at(size: object, delivery: str, trigger: object) -> tuple[str, int] | 
     return (key, times or 1) if key else None
 
 
+def _walker_size(
+    tree: ConceptTree,
+    node: object,
+    unit: AbilityUnit | None,
+    delivery: str,
+    ability: object,
+) -> tuple[str, int] | None:
+    """:attr:`DeathLink.amount_at` of damage to a planeswalker or a battle, whose size
+    the count by printed loyalty asks at each use: a count's key (:func:`_size_at`), one
+    asked of what the instructions before it did among them ("equal to that card's mana
+    value"); an X, by what pays it, mana (``how_many.PAID_X``) or the planeswalker's own
+    loyalty; a printed number beside either ("X plus 2") as ``how_many.PLUS``. ``None``
+    for a printed size and one nobody knows."""
+    from mtg_utils._analysis.links import how_many
+
+    size: Any = getattr(node, "amount", None)
+    if _amount(node) is not None or _bites(tag_of(node) or "", node):
+        return None
+    if found := _size_at(_counted_size(node), delivery, ability):
+        return found
+    more = getattr(size, "offset", 0) if tag_of(size) == "Offset" else 0
+    if more < 0:
+        return None
+    root = getattr(unit, "node", None)
+    chain = walk_effect_chain(root) if isinstance(root, TypedMirrorNode) else ()
+    before = tuple(
+        itertools.takewhile(lambda n: n is not node, (step.node for step in chain))
+    )
+    said = size.inner if more else size
+    key, times = how_many.amount_key(said, before, delivery)
+    if key == how_many.X:
+        key = _pays_the_x(tree, unit, delivery)
+    if not key or (more and times != 1):
+        return None
+    return (f"{how_many.PLUS}{more}:{key}" if more else key), times
+
+
+def _pays_the_x(tree: ConceptTree, unit: AbilityUnit | None, delivery: str) -> str:
+    """The key of an X by what pays it: the ability's or the spell's mana (whether the
+    spell's cost holds an ``{X}`` is the card's to say: :func:`_leave_links_at`), the
+    loyalty a planeswalker gives up for it (at most what it came with); ``""`` for any
+    other price ("collect evidence X")."""
+    from mtg_utils._analysis.links import how_many
+
+    if unit is None or delivery != "activated":
+        return how_many.PAID_X if delivery == "spell" else ""
+    asked = ability_cost(tree, unit)
+    if asked.x:
+        return how_many.PAID_X
+    leaves = [leaf for cost in unit.costs for leaf in iter_cost_leaves(cost.node)]
+    by_loyalty = any(_loyalty_cost(leaf) is not None for leaf in leaves)
+    return how_many.OWN_LOYALTY if by_loyalty else ""
+
+
 def _x_targets(root: object) -> bool:
     """Whether the ability's targets number X (phase's ``multi_target`` with
     a ``Variable`` X)."""
@@ -4648,11 +4703,7 @@ def _counter_damage_links(
             types=(kind,),
             creature=False,
             amount=_amount(node),
-            amount_at=_size_at(
-                (_amount(node) is None and _counted_size(node)) or None,
-                delivery,
-                ability,
-            ),
+            amount_at=_walker_size(tree, node, unit, delivery, ability),
             bite=_bites(tag, node),
             mana=mana,
             targeted=targeted,
@@ -9655,6 +9706,8 @@ def _leave_links_at(card: dict, share: terms.Share | None) -> tuple[DeathLink, .
                 )
             if modal or faces:
                 link = replace(link, modal=modal, faces=faces, every_mode_sweeps=every)
+            if _an_unpaid_x(card, link):
+                link = replace(link, amount_at=None)
             if x_cost and any(t.endswith(":paid") for t in link.narrowed):
                 # a bound paid as it resolves from what the X cast bought
                 # ("You get X {E}, then you may pay any amount of {E}" — Wrath
@@ -9668,6 +9721,15 @@ def _leave_links_at(card: dict, share: terms.Share | None) -> tuple[DeathLink, .
                 )
             out.append(link)
     return _bought_with_a_token(out)
+
+
+def _an_unpaid_x(card: dict, link: DeathLink) -> bool:
+    """Whether a spell's damage is an X its own face asks no mana for."""
+    from mtg_utils._analysis.links import how_many
+    from mtg_utils._analysis.links.token_counts import face_x
+
+    by_x = link.amount_at is not None and link.amount_at[0].endswith(how_many.PAID_X)
+    return by_x and link.delivery == "spell" and not face_x(card, link.card)[0]
 
 
 def asks_a_token(link: DeathLink) -> bool:

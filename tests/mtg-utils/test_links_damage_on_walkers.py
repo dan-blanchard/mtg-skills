@@ -176,6 +176,88 @@ def test_that_much_damage_nobody_counts_keeps_its_word():
     assert got.theirs.alternative.planeswalker == 0
 
 
+def _walker_links(card):
+    return [link for link in card_leave_links(card) if link.route == "loyalty"]
+
+
+def _taken(card, link, board=LIMITED):
+    return nc.link_removed(card, link, board, "theirs").kinds.planeswalker
+
+
+# an X at what the lands of the cast's own turn leave past the cost's other mana (the mean
+# mana of an own turn less it, over the {X}, between two whole numbers), by hand from the
+# casts by turn, the held share of boards with a planeswalker and the printed loyalty
+# (``impact/words-8/hand_x.py``)
+@pytest.mark.parametrize(
+    ("name", "hand"),
+    [
+        ("Choco-Comet", 0.00518),  # {X}{R}{R}, a sorcery
+        ("Torch Breath", 0.00730),  # {X}{R}, an instant
+        ("Traumatic Critique", 0.00553),  # {X}{U}{R}, an instant
+        ("Crackle with Power", 0.00750),  # five times the X of {X}{X}{X}{R}{R}
+    ],
+)
+def test_an_x_is_what_the_turns_lands_pay(name, hand):
+    got = nc.permanents_removed(test_card(name), LIMITED).theirs
+    assert got.alternative.planeswalker == pytest.approx(hand, rel=0.02)
+
+
+def test_the_two_sizes_of_one_x_are_two_arms():
+    # X, and X plus 2 with a creature of power 4 or greater, at the condition's chance
+    card = test_card("Crater's Claws")
+    plain, more = _walker_links(card)
+    # by hand .00684 for X and .00879 for X plus 2, each at its arm's share (.7, .3)
+    assert _taken(card, plain) == pytest.approx(0.7 * 0.00684, rel=0.03)
+    assert _taken(card, more) == pytest.approx(0.3 * 0.00879, rel=0.03)
+
+
+@pytest.mark.parametrize("board", [LIMITED, BRAWL, COMMANDER], ids=lambda b: b.name)
+@pytest.mark.parametrize(
+    "name", ["Choco-Comet", "Torch Breath", "Boommobile", "Sorin, Grim Nemesis"]
+)
+def test_an_x_removes_no_more_than_six_damage(name, board):
+    card = test_card(name)
+    (link,) = _walker_links(card)
+    six = replace(link, amount=6, amount_at=None)
+    assert 0 < _taken(card, link, board) <= _taken(card, six, board)
+
+
+def test_an_abilitys_x_is_paid_past_its_own_cost():
+    # {X}{2}{R}: on a turn with six lands X is 2 or 3 (5.56 mana less 3)
+    card = test_card("Boommobile")
+    (link,) = _walker_links(card)
+    assert [n for n, _share in nc._dealt_on(card, link, LIMITED, 6)] == [2, 3]
+    # a -X planeswalker gives up its printed loyalty at most
+    sorin = test_card("Sorin, Grim Nemesis")
+    (minus,) = _walker_links(sorin)
+    assert dict(nc._dealt_on(sorin, minus, LIMITED, 7))[6] == 1
+
+
+def test_a_printed_part_stands_beside_what_is_counted():
+    # 2 plus the number of Mounts and Vehicles you control: at a fixed 2 .00008, at 3
+    # .00239; one or more of them stands on about a third of the boards
+    card = test_card("Road Rage")
+    (link,) = _walker_links(card)
+    two, three = (replace(link, amount=n, amount_at=None) for n in (2, 3))
+    assert _taken(card, two) == pytest.approx(0.00008, rel=0.05)
+    assert 0.3 * 0.00239 < _taken(card, link) < _taken(card, three)
+
+
+def test_a_returned_cards_mana_value_is_the_damage():
+    # the artifact or creature card returned from the graveyard: its mean mana value lies
+    # between 2 and 3, so between a tenth and a quarter of a destroying spell's
+    card = test_card("Pyretic Rebirth")
+    (link,) = _walker_links(card)
+    destroys = replace(link, route="destroy", certain=True)
+    assert 0.1 < _taken(card, link) / _taken(card, destroys) < 0.2324
+
+
+def test_an_x_paid_in_cards_keeps_its_word():
+    # "you may collect evidence X. When you do, ... deals X damage"
+    got = nc.permanents_removed(test_card("Incinerator of the Guilty"), LIMITED)
+    assert nc.LOYALTY in {word for word, _verb in got.left}
+
+
 def test_two_equal_damages_aimed_apart_are_two():
     """2 to a player or a planeswalker and 2 to a creature: both happen."""
     name = "Huntmaster of the Fells // Ravager of the Fells"

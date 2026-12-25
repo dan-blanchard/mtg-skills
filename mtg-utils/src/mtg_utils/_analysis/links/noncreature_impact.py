@@ -119,7 +119,7 @@ sweep that hits both counts it beside the creatures. DAMAGE TO A BATTLE reads 0 
 either side (:data:`NO_LOSS`).
 
 NOT READ (a link counted 0, with its word, :attr:`NoncreatureRemoved.left`):
-damage of an X its player pays or of a count nobody counts; a link of no type; a
+damage of an X paid in cards or of a count nobody counts; a link of no type; a
 narrowing the supply cannot read (a mana value, a land type, a same-name rider); a
 rider on one object; the kinds of an ``Or`` arm whose own narrowing the leave links
 drop (``DeathLink.arms_dropped``: Boseiju, Who Endures's "nonbasic land"). A land
@@ -179,6 +179,7 @@ from mtg_utils._analysis.links.impact import (
 from mtg_utils._analysis.links.impact import (
     counted_links as removal_counted_links,
 )
+from mtg_utils._analysis.links.token_counts import face_x
 from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
     list_field,
@@ -660,9 +661,10 @@ def counted_links(card: dict, side: Side) -> list[DeathLink]:
 
 
 def _of_a_size(link: DeathLink) -> bool:
-    """Whether damage has a size the number can read: a fixed one, a bite's power, a
-    count; not an X its player pays, nor "that much" of what nobody counts (read as ONE
-    elsewhere, which would remove no planeswalker: a 0 nobody measured)."""
+    """Whether damage has a size the number can read (:func:`_dealt_on`): a fixed one, a
+    bite's power, a count, an X paid in mana or loyalty. Not an X paid otherwise, nor
+    "that much" of what nobody counts: read as ONE elsewhere, it would remove no
+    planeswalker, a 0 nobody measured."""
     unknown = (how_many.SOME, how_many.DEVOURED_KIND)
     counted = link.amount_at is not None and link.amount_at[0] not in unknown
     return link.amount is not None or link.bite or counted
@@ -673,15 +675,27 @@ def _dealt_on(
 ) -> tuple[tuple[int, float], ...]:
     """How much damage one use deals on your own turn ``turn``, as (damage, share): the
     fixed amount; for a bite your greatest power, for its player picks the creature (a
-    turn with none unread, HIGH; a pump before it unread, LOW); a count at that turn
-    (``how_many.one_use``), ONE where no file answers it."""
+    turn with none unread, HIGH; a pump before it unread, LOW); a count at its levels of
+    that turn (``how_many.use_levels``), ONE where no file answers it; an X at what that
+    turn's lands leave for it past the cost's other mana (``how_many.x_paid``: HIGH
+    where other spells want it); the number printed beside a count or an X added."""
     if link.amount is not None:
         return ((link.amount * link.mode_times, 1.0),)
     on = max(1, round(turn))
     if link.bite:
         return split_levels(board.on_turn(board.your_greatest_power, on))
-    size = how_many.one_use(link.amount_at or ("", 1), link, card, board, on)
-    return split_levels(1.0 if size is None else size)
+    key, times = link.amount_at or ("", 1)
+    more = 0
+    if key.startswith(how_many.PLUS):
+        beside, _, key = key.removeprefix(how_many.PLUS).partition(":")
+        more = int(beside)
+    if key == how_many.PAID_X:
+        used = link.delivery == "activated"
+        symbols, other = (link.x, link.mana or 0) if used else face_x(card, link.card)
+        levels = how_many.x_paid(other, symbols, board, on)
+    else:
+        levels = how_many.use_levels(key, link, card, board, on)
+    return tuple(((more + n) * times, share) for n, share in levels)
 
 
 def _small_enough(

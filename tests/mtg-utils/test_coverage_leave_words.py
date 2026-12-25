@@ -64,10 +64,10 @@ def _ability(name: str, face: str, unit: int) -> cv.Ability:
             "theirs",
             "unsized: a narrowing the supply cannot read",
         ),
-        # nc's route loyalty: damage to a planeswalker
+        # nc's route loyalty: damage to a planeswalker, of a size nobody counts (Caves)
         (
-            "Mishra's Command",
-            "2",
+            "Calamitous Cave-In",
+            "0",
             "theirs",
             "unsized: damage of a size nobody knows to a planeswalker",
         ),

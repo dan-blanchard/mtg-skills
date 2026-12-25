@@ -53,8 +53,7 @@ def test_a_word_alone_leaves_the_effect_silent(card, silent):
         # the creature it fights has its figure, its own death only a word
         (test_card("Agatha's Champion"), "Fight", fight_impact.UNCOUNTED),
         (test_card("Kraul Harpooner"), "Fight", fight_impact.UNCOUNTED),
-        # X damage: a creature and a player have figures, a planeswalker a word
-        (test_card("Devil's Play"), "DealDamage", nc.LOYALTY),
+        # a count of Caves: a creature has a figure, a planeswalker a word
         (test_card("Calamitous Cave-In"), "DamageAll", nc.LOYALTY),
         # a counter with its figure, then +1/+1 for the turn
         (test_card("Ent's Fury"), "Pump", trick_impact.NOT_ALONE),
