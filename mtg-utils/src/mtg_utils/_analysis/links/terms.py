@@ -5097,21 +5097,34 @@ def is_line(tree: ConceptTree, unit: AbilityUnit | None) -> bool:
 
 #: phase's tag for a sentence it did not read.
 _UNREAD = "Unimplemented"
+#: phase's tag for an "X or Y", the field of its arms, and its own controller's choice.
+_CHOICE = "ChooseOneOf"
+_BRANCHES = "branches"
+_CONTROLLER = "Controller"
 #: phase's scope of the players who voted for, or chose, an option.
 _VOTED_FOR = "VotedFor"
 #: phase's filter of the players who took an offer ("for each opponent who does").
 _WHO_DID = "PerformedActionThisWay"
 
 
-def _in_doubt(unit: AbilityUnit | None, node: object) -> bool:
+def _in_doubt(tree: ConceptTree, key: TermsKey, node: object) -> bool:
     """Whether nobody says that ``node``'s instruction is done with its ability's
     others: a sentence of it phase did not read ("It deals X plus 1 damage instead",
     Light Up the Night; "Choose an order for artifacts, creatures, and lands", Rite of
     Ruin), or another player decides on it: a voter's own ("that player creates a
     Treasure token", Master of Ceremonies), "each opponent may" and "for each opponent
-    who does" (Tempt with Glory)."""
+    who does" (Tempt with Glory), a branch of a choice another player makes (This Is How
+    It Ends)."""
+    unit = _own_unit(tree, key)
     if unit is None:
         return False
+    for c in unit.effects:
+        by = tag_of(getattr(c.node, "chooser", None))
+        if tag_of(c.node) == _CHOICE and by not in (None, _CONTROLLER):
+            choice = terms(tree).key_of(c.node)
+            branch = (*choice.path, _BRANCHES) if choice is not None else ()
+            if branch and tuple(key.path[: len(branch)]) == branch:
+                return True
     if any(tag_of(c.node) == _UNREAD for c in unit.effects):
         return True
     scope = tag_of(r.effect_wrapper_field(unit.node, node, "player_scope"))
@@ -5129,7 +5142,7 @@ def place_of(tree: ConceptTree, node: object) -> str:
     spell with no modes; ``""`` for a node of no record, and for one nobody says is done
     beside the others (:func:`_in_doubt`)."""
     key = terms(tree).key_of(node)
-    if key is None or _in_doubt(_own_unit(tree, key), node):
+    if key is None or _in_doubt(tree, key, node):
         return ""
     origin = LINE if is_line(tree, _own_unit(tree, key)) else key.origin
     return "|".join((origin, str(key.unit), *map(str, key.path)))

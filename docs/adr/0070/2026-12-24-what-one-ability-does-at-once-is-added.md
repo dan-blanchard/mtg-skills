@@ -50,7 +50,7 @@ name are no second pump: a pump that then fights reads one creature, as before (
 - One permission phase types as several statics ("becomes a 3/2 creature. It can't be blocked").
 - An "instead" whose condition no number weighs: the better arm.
 - An instruction another player decides on ("each opponent may", "for each opponent who does", a
-  voter's own: Tempt with Glory, Master of Ceremonies), and every instruction of an ability with a
+  voter's own, a villainous choice: Tempt with Glory, This Is How It Ends), and every instruction of an ability with a
   sentence phase left unread (Light Up the Night, Rite of Ruin): nobody says they are done together.
 - Several instructions each on a condition of its OWN: how many hold nobody counted, so the best of
   them counts (Kathril, Aspect Warper). One condition over the whole ability is one: both are done
@@ -68,4 +68,5 @@ ability's one rate of use, so its mana, its tap and its card are paid once.
 **What moved.** 45 of limited's 7,226 cards (.115 of the nonland play), the same 45 on Brawl and 44
 of them on Commander: boosts 26, removal 14 (five of them only in
 permanents that are no creature), effect events 3, taps, card draw and a second cast one each
-(one card moves in two). Every figure rose but the lifelink named above.
+(one card moves in two). Every figure rose but the lifelink named above. Of the whole pool's 35,447
+cards 140 move on limited's board, each read against its text; none falls.

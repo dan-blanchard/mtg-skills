@@ -7520,18 +7520,28 @@ def _uses(scored: Sequence[tuple[float, Any]]) -> list[list[tuple[float, Any]]]:
 
 
 def _branch_taken(items: list[tuple[float, Any]]) -> list[tuple[float, Any]]:
-    """``items`` with one branch of each "your choice of X or Y" (``either``, "<choice>:
-    <branch>"): the one whose links bring the most."""
+    """``items`` with one branch of each "your choice of X or Y": the one whose links
+    bring the most (Lava Storm; Grimdancer)."""
+
+    def of_a_choice(link: object) -> str:
+        """``<choice>:<branch>`` by the link's own word (``either``), else by its
+        instruction's place in the choice; ``""`` outside one."""
+        choice, inside, rest = str(getattr(link, "instruction", "")).partition(
+            "|branches|"
+        )
+        place = f"{choice}:{rest.partition('|')[0]}" if inside else ""
+        return str(getattr(link, "either", "")) or place
+
     brings: dict[str, dict[str, float]] = {}
     for got, link in items:
-        choice, _, branch = str(getattr(link, "either", "")).partition(":")
+        choice, _, branch = of_a_choice(link).partition(":")
         if branch:
             of = brings.setdefault(choice, {})
             of[branch] = of.get(branch, 0.0) + got
     if not brings:
         return items
     best = {f"{at}:{max(of, key=lambda b: of[b])}" for at, of in brings.items()}
-    return [one for one in items if getattr(one[1], "either", "") in ("", *best)]
+    return [one for one in items if of_a_choice(one[1]) in ("", *best)]
 
 
 def _weighed_by_use(

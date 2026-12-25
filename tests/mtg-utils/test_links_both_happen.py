@@ -183,6 +183,10 @@ def test_a_price_is_not_added_to_what_it_pays_for() -> None:
         ("Wolfhunter's Quiver", "removal", "theirs", 0.32, 0.36),
         # a second artifact nobody counted
         ("Relic Crush", "removal", "theirs: artifact", 0.19, 0.22),
+        # each attacking creature OR each blocking one
+        ("Lava Storm", "removal", "theirs", 0.38, 0.43),
+        # the second creature only where its owner would rather not lose 5 life
+        ("This Is How It Ends", "removal", "theirs", 0.60, 0.66),
         # one prohibition printed as two
         ("Abeyance", "effect events", "AddRestriction: theirs", 0.74, 0.82),
     ],
