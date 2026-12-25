@@ -773,18 +773,14 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   and no count (a sweep is unsized there) until engine games count opposing noncreature
   permanents. The design's slices A4 (payments and the card's own stay), A3 (a blink of
   your own) and A2 (a self-exile returned transformed) follow.
-- **A link reads "Aura attached to a creature you control" as any enchantment (the review
-  of "a noncreature removal is held for a target", its owner list item 3).** Miracle
-  Worker ("{T}: Destroy target Aura attached to a creature you control.") builds one leave
-  link, delivery `activated`, reach one, types `Enchantment`, no narrowing, either side's:
-  the Aura subtype and the "attached to a creature you control" narrowing are
-  lost upstream in the links (`deaths`), so `noncreature_impact` reads any opposing
-  enchantment (limited, theirs: 0.0816 enchantments a seen copy, main 21bbbfe5) where the
-  card can only take an Aura on its controller's own creature. Devout Harpist ("Aura
-  attached to a creature") and Savaen Elves ("Aura attached to a land") show the same
-  link facts. The held reading's first build magnified it (Miracle Worker 0.082 -> 0.187)
-  until the fix round stopped a repeatable ability from reading the held share. Fix in the
-  links (the subtype and the attachment as a narrowing the supply reads, else unread).
+- **An instruction phase dropped cannot be added yet** (`rules-2c`). Our writer lays a field over a field; it has no way to hang a further instruction on a
+  sentence phase cut short. Seven cards wait: Invasion of Regatha, Fire and Brimstone (a second damage), Crashing Wave (its stun counters), Surge of Zeal,
+  Wojek Siren, Bathe in Light, Incite Hysteria (each other creature that shares a color). The forms stand in phase's own types.
+- **All Suns' Dawn and Rogues' Gallery count a card for each of two colors** (stated, `rules-2c`): not whether the graveyard holds one of each, nor the
+  colors of the deck they are in.
+- **"Aura attached to a creature" behind "return" and "attach".** Phase drops what the Aura or the Equipment is on in Seedling Charm, Autumn-Tail,
+  Crown of the Ages, Enchantment Alteration, Halvar and Simic Guildmage (`rules-2c`: read behind "destroy", which phase parks). No figure
+  says how many Auras lie on lands or on creatures of yours: Savaen Elves, Pyramids and Miracle Worker stay unsized.
 - **The price of a land entering tapped: what its three slices left (ADR-0070's amendments
   "the price of a land entering tapped", "a tapped land is priced as played, and a
   shock land pays its life" and "a tapped land's turn one is measured").** `mana_made`

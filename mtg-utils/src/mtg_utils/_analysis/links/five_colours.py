@@ -33,7 +33,7 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.links.impact import Board, Stays
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
-_COLOURS = frozenset({"White", "Blue", "Black", "Red", "Green"})
+COLOURS = frozenset({"White", "Blue", "Black", "Red", "Green"})
 #: The two counted curves, each the head of a link's use kind.
 FOUND, ANY = "five_colours:found:", "five_colours:any:"
 _HEADS = (FOUND, ANY)
@@ -57,7 +57,7 @@ def asks_all(unit: AbilityUnit) -> bool:
         for leaf in iter_cost_leaves(cost.node)
         for shard in list_field(getattr(leaf, "cost", None), "shards")
     }
-    return asked >= _COLOURS
+    return asked >= COLOURS
 
 
 def _finds(unit: AbilityUnit) -> bool:

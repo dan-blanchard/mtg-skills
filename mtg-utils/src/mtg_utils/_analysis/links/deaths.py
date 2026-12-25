@@ -1816,6 +1816,14 @@ def _narrowing_token(prop: object) -> str:
         # "Choose up to one creature. Destroy the rest." (Duneblast): all but
         # the one its player chose (phase's ``Not{InTrackedSet}``)
         return "Not:chosen"
+    if (
+        tag == "SharesQuality"
+        and getattr(prop, "reference", None) is None
+        and getattr(prop, "relation", None) == "DoesNotShare"
+    ):
+        # "with different names" (Behold the Sinister Six!): a limit on the choice as a
+        # whole, of no one card
+        return f"NoTwoAlike:{getattr(prop, 'quality', '')}"
     if tag == "Total":
         # a bound over the targets together: ``TotalManaValue:LE:4``
         tag = f"Total{getattr(prop, 'property', '')}"
@@ -1884,19 +1892,21 @@ def _narrowing_token(prop: object) -> str:
 
 
 def _arms(filt: object) -> list[object]:
-    """The arms of an ``Or`` or an ``And`` that name what is on the battlefield: "target
-    nonland permanent or suspended card" (Venser's Diffusion) has one more, a card in
-    exile, which is no permanent and narrows none (CR 702.62b)."""
-    return [
+    """The arms of an ``Or`` or an ``And``. Of "target nonland permanent or suspended
+    card" (Venser's Diffusion) the permanent alone: the card in exile beside it is none,
+    and narrows none (CR 702.62b). Arms that all lie in a graveyard stay (Dance of the
+    Manse)."""
+    arms = list_field(filt, "filters")
+    here = [
         arm
-        for arm in list_field(filt, "filters")
-        if tag_of(filt) != "Or"
-        or all(
+        for arm in arms
+        if all(
             getattr(prop, "zone", None) == "Battlefield"
             for prop in list_field(arm, "properties")
             if tag_of(prop) == "InZone"
         )
     ]
+    return here if here and tag_of(filt) == "Or" else arms
 
 
 def _arms_dropped(filt: object) -> tuple[str, ...]:

@@ -62,6 +62,7 @@ from mtg_utils._analysis.links.deaths import (
     unit_delivery,
     unit_use_facts,
 )
+from mtg_utils._analysis.links.five_colours import COLOURS
 from mtg_utils._analysis.links.how_often import Event
 from mtg_utils._analysis.links.outcomes import (
     CONDITIONED,
@@ -731,6 +732,10 @@ class DrawLink:
     #: discarded this way" — Windfall), against a fixed number (Wheel of
     #: Fortune's seven).
     per_discarded: bool = False
+    #: Whether it is one of five returns, a card of each color ("For each color, return
+    #: up to one target card of that color" - All Suns' Dawn): a deck has cards of its
+    #: own colors alone.
+    each_color: bool = False
     #: The life Sylvan Library asks to keep each drawn card instead of
     #: returning it (``ChooseDrawnThisTurnPayOrTopdeck``).
     keep_for_life: int | None = None
@@ -3910,6 +3915,9 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     if mill is not None:
         facts["milled"] = count_amount(getattr(mill, "count", None))[0]
         facts["takes"] = take_arms(getattr(target, "filter", None))
+    facts["each_color"] = bool(_colors_of(target)) and len(
+        {c for s in read.steps for c in _colors_of(getattr(s.node, "target", None))}
+    ) == len(COLOURS)
     return DrawLink(
         whose=whose,
         amount=amount,
@@ -3919,6 +3927,12 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
         also=_beside(read, node),
         **facts,
     )
+
+
+def _colors_of(target: object) -> set[str]:
+    """The colors a target has to have ("target card of that color")."""
+    props = list_field(target, "properties")
+    return {str(getattr(p, "color", "")) for p in props if tag_of(p) == "HasColor"}
 
 
 def _your_lands(count: object) -> bool:

@@ -28,6 +28,19 @@ def _figure(name: str, family: str, part: str) -> float:
     )
 
 
+@pytest.mark.parametrize("name", ["Rogues' Gallery", "All Suns' Dawn"])
+def test_a_card_of_each_color_is_a_card_of_the_decks_colors(name):
+    """A deck of two colors gets back one card or two, never five."""
+    assert 0.8 <= _figure(name, "card draw", "yours") <= 2
+
+
+def test_cards_with_different_names_are_counted_as_cards():
+    """Up to six creature cards of a graveyard for seven mana: about one is there, and a
+    second copy of a card, which the names leave out, is next to never."""
+    got = _figure("Behold the Sinister Six!", "arrivals", "yours creature")
+    assert 0.6 <= got <= 1.4
+
+
 DIFFUSION = ("Venser's Diffusion", "removal")
 
 

@@ -61,13 +61,15 @@ def test_recovered_damage_to_any_target_is_a_creature_a_planeswalker_a_battle():
     )
 
 
-def test_a_recovered_destroy_of_an_aura_is_a_leave_link_alone():
+def test_a_destroy_of_an_aura_is_a_leave_link_alone():
     # Devout Harpist: "{T}: Destroy target Aura attached to a creature." An
     # Aura (CR 701.8a): the wider walk's link, no death link, and the removal
-    # row by the label (a noncreature permanent of either side).
-    assert _recovered("Devout Harpist") == [
-        ("destroy", "either", "one", ("Enchantment",), False)
-    ]
+    # row by the label (a noncreature permanent of either side). Our own parser
+    # types the clause, so no link is recovered from its words.
+    assert _recovered("Devout Harpist") == []
+    (link,) = card_leave_links(test_card("Devout Harpist"))
+    assert (link.route, link.whose, link.reach) == ("destroy", "either", "one")
+    assert (link.types, link.narrowed) == (("Enchantment",), ("Subtype:Aura",))
     assert not card_death_links(test_card("Devout Harpist"))
     for board in BOARDS:
         assert removes_for_a_row(test_card("Devout Harpist"), board)

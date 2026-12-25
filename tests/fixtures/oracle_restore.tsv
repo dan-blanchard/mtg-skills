@@ -643,7 +643,7 @@ Azure Fleet Admiral	r
 Ba Sing Se	rrr
 Back for More	sr
 Back for Seconds	sr
-Back in Town	r
+Back in Town	s
 Backfire	r
 Backslide	u
 Badgermole	r
@@ -780,6 +780,7 @@ Beetleback Chief	s
 Beguiler of Wills	r
 Behind the Scenes	s
 Behold the Multiverse	s
+Behold the Sinister Six!	d
 Beifong's Bounty Hunters	r
 Bejeweled Warg	ss
 Belbe, Corrupted Observer	r
@@ -1239,7 +1240,7 @@ Campfire	srr
 Campsite Cuisine	srr
 Campus Renovation	srr
 Can't Stay Away	rr
-Candelabra of Tawnos	r
+Candelabra of Tawnos	s
 Candlekeep Sage	ss
 Candletrap	s
 Candy Grapple	sr
@@ -1322,8 +1323,8 @@ Cathars' Crusade	s
 Cathedral Acolyte	r
 Cathedral of War	rrr
 Cauldron Dance	rtrrtr
-Cauldron Haze	rr
-Cauldron of Souls	rr
+Cauldron Haze	sr
+Cauldron of Souls	sr
 Cauldron's Gift	rrr
 Caustic Bronco	u
 Caustic Crawler	r
@@ -1837,7 +1838,7 @@ Curse of Vengeance	sr
 Curse of the Bloody Tome	r
 Curse of the Cabal	rurrrr
 Curse of the Pierced Heart	r
-Curse of the Swine	rr
+Curse of the Swine	sr
 Curse of the Werefox	sr
 Cursecloth Wrappings	u
 Cursed Courtier	s
@@ -1970,6 +1971,7 @@ Debt to the Kami	rr
 Debtor's Pulpit	s
 Debtors' Transport	r
 Deceive the Messenger	sr
+Decimate	r
 Decimator Beetle	sr
 Decimator of the Provinces	s
 Decisive Denial	rr
@@ -2059,7 +2061,7 @@ Derelict Attic	s
 Derevi, Empyrial Tactician	rrrrrrr
 Dermoplasm	rs
 Dermotaxi	r
-Descent of the Dragons	rr
+Descent of the Dragons	sr
 Desdemona, Freedom's Edge	u
 Desecrate Reality	sr
 Desecrated Tomb	s
@@ -2176,11 +2178,11 @@ Dissolve	rs
 Distant Melody	rr
 Distant Memories	u
 Distorting Lens	r
-Distorting Wake	r
+Distorting Wake	s
 Distortion Strike	r
 District Guide	r
 Disturbing Conversion	s
-Divergent Equation	rs
+Divergent Equation	ss
 Diversion Unit	r
 Divert Disaster	rr
 Divination	s
@@ -2328,6 +2330,7 @@ Dromoka's Gift	r
 Dromoka, the Eternal	r
 Drooling Ogre	r
 Drover of the Mighty	r
+Drover of the Swine	rd
 Drown in Sorrow	ss
 Drowned Catacomb	rr
 Drowned Diner	s
@@ -2413,7 +2416,7 @@ Edgewall Innkeeper	s
 Edgewall Pack	s
 Edric, Spymaster of Trest	r
 Edward Kenway	srr
-Eerie Interlude	rr
+Eerie Interlude	sr
 Eerie Procession	r
 Efflorescence	sr
 Effortless Master	r
@@ -3418,7 +3421,7 @@ Graceful Takedown	r
 Graf Mole	s
 Graf Rats	r
 Grafted Exoskeleton	r
-Grafted Skullcap	rr
+Grafted Skullcap	sr
 Grafted Wargear	r
 Gran Pulse Ochu	s
 Gran-Gran	s
@@ -3664,7 +3667,7 @@ Hedron Archive	rs
 Hedron Crab	s
 Hei Bai, Forest Guardian	ru
 Hei Bai, Spirit of Balance	rsr
-Heightened Awareness	r
+Heightened Awareness	s
 Heightened Reflexes	ss
 Heir of the Ancient Fang	r
 Heir to Dragonfire	s
@@ -3823,7 +3826,7 @@ House Cartographer	u
 How to Start a Riot	sr
 Howl of the Horde	u
 Howl of the Hunt	d
-Howling Mine	r
+Howling Mine	s
 Howlpack Alpha	sr
 Howlpack Piper	rd
 Howlsquad Heavy	rsr
@@ -3928,7 +3931,7 @@ Indelicate Healer	s
 Indentured Djinn	r
 Indigo Faerie	r
 Indominus Rex, Alpha	r
-Indomitable Creativity	rrr
+Indomitable Creativity	srr
 Indris, the Hydrostatic Surge	rrrs
 Inevitable End	s
 Infected Vermin	rr
@@ -4210,7 +4213,7 @@ Kambal, Consul of Allocation	r
 Kambal, Profiteering Mayor	rs
 Kami of Mourning	rr
 Kami of Transience	s
-Kami of the Crescent Moon	r
+Kami of the Crescent Moon	s
 Kami's Flare	sr
 Kang Dynasty	uurr
 Kang Prime	rrr
@@ -4593,7 +4596,7 @@ Lockjaw Snapper	s
 Locust Spray	su
 Lodestone Needle	us
 Loki, God of Mischief	s
-Long Rest	rrs
+Long Rest	drs
 Long River Lurker	u
 Long-Range Sensor	rs
 Longshot Squad	u
@@ -5031,7 +5034,7 @@ Momo, Friendly Flier	s
 Momo, Playful Pet	sss
 Mona Lisa, Science Geek	r
 Monastery Mentor	r
-Monastery Siege	rr
+Monastery Siege	sr
 Mondo Gecko	rs
 Mondrak, Glory Dominus	s
 Mongrel Pack	s
@@ -5212,7 +5215,7 @@ Neheb, Dreadhorde Champion	u
 Neheb, the Eternal	rr
 Neighborhood Guardian	s
 Nekrataal	u
-Nekusar, the Mindrazer	rr
+Nekusar, the Mindrazer	sr
 Nelly Borca, Impulsive Accuser	rr
 Nemata, Primeval Warden	ssu
 Nemesis of Mortals	u
@@ -5625,7 +5628,7 @@ Persistent Petitioners	ss
 Personal Tutor	r
 Persuasive Interrogators	rr
 Pest Friend	rs
-Pest Infestation	rrs
+Pest Infestation	srs
 Pest Problem	s
 Pestermite	rrr
 Pestilence	rr
@@ -6257,7 +6260,7 @@ Rite of Passage	r
 Rite of Replication	rr
 Rite of the Raging Storm	rrs
 Rite of the Serpent	sr
-Rites of Flourishing	r
+Rites of Flourishing	s
 Ritual Chamber	s
 Rivaz of the Claw	urd
 River Boa	r
@@ -6327,7 +6330,7 @@ Roshan, Hidden Magister	s
 Rosheen Meanderer	u
 Rosheen, Roaring Prophet	u
 Rosie Cotton of South Lane	sr
-Rot-Curse Rakshasa	r
+Rot-Curse Rakshasa	s
 Rot-Tide Gargantua	s
 Rothga, Bonded Engulfer	rr
 Rotisserie Elemental	srrr
@@ -6462,7 +6465,7 @@ Sarkhan the Masterless	rsr
 Sarkhan's Unsealing	rr
 Sarkhan, Soul Aflame	r
 Sarkhan, Wanderer to Shiv	rs
-Sarkhan, the Dragonspeaker	rsrrr
+Sarkhan, the Dragonspeaker	rsrsr
 Sarpadian Empires, Vol. VII	rr
 Sarulf, Realm Eater	srr
 Saryth, the Viper's Fang	s
@@ -6708,7 +6711,7 @@ Shielded by Faith	r
 Shifting Ceratops	rrrr
 Shifting Shadow	u
 Shifting Woodland	rrr
-Shigeki, Jukai Visionary	ur
+Shigeki, Jukai Visionary	us
 Shiko and Narset, Unified	rr
 Shiko, Paragon of the Way	sr
 Shilgengar, Sire of Famine	urr
@@ -6767,7 +6770,7 @@ Silence	r
 Silence the Believers	r
 Silent Hallcreeper	ssr
 Silent-Chant Zubera	r
-Silkguard	rr
+Silkguard	sr
 Silumgar Butcher	s
 Silumgar Scavenger	sr
 Silvan Reveler	srrr
@@ -6988,7 +6991,7 @@ Spare Dagger	rs
 Spark Double	r
 Spark Trooper	s
 Sparks Ablaze	uu
-Sparkshaper Visionary	rrs
+Sparkshaper Visionary	srs
 Sparring Dummy	u
 Spawn-Gang Commander	srr
 Spawnbroker	r
@@ -7064,7 +7067,7 @@ Spirited Companion	s
 Spiteful Hexmage	s
 Spiteful Shadows	r
 Spiteful Sliver	r
-Spiteful Visions	rr
+Spiteful Visions	sr
 Spitemare	r
 Spitfire Bastion	rs
 Spitting Slug	u
@@ -8025,7 +8028,7 @@ Twin Bolt	r
 Twinblade Slasher	s
 Twincast	u
 Twinferno	us
-Twinflame	rrr
+Twinflame	srr
 Twinmaw Stormbrood	s
 Twinned Vision	u
 Twins of Discord	rr
@@ -8345,7 +8348,7 @@ Volatile Rift	r
 Volatile Rig	uu
 Volatile Stormdrake	rr
 Volatile Wanderglyph	ss
-Volcanic Eruption	rr
+Volcanic Eruption	sr
 Volcanic Fallout	r
 Volcanic Spite	srs
 Voldaren Bloodcaster	ss
@@ -8478,7 +8481,7 @@ Welcome to Sweettooth	rrrr
 Welcoming Vampire	s
 Welding Jar	r
 Well Rested	s
-Well of Ideas	srr
+Well of Ideas	srs
 Werebear	r
 Werefox Bodyguard	sr
 Werewolf Pack Leader	rr

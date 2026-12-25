@@ -96,6 +96,87 @@ def test_another_creature_or_a_token():
     ]
 
 
+@pytest.mark.parametrize(
+    ("name", "quality", "many"),
+    [
+        ("Behold the Sinister Six!", "Name", {"min": 0, "max": 6}),
+        ("Long Rest", "ManaValue", {"min": "X", "max": "X"}),
+    ],
+)
+def test_targets_no_two_of_which_are_alike(name, quality, many):
+    """Phase reads the cards and drops the limit on the choice."""
+    before, after = _records(name)
+    held = after["abilities"][0]
+    *rest, limit = held["effect"]["target"]["properties"]
+
+    assert (limit["quality"], limit["relation"]) == (quality, "DoesNotShare")
+    assert limit["reference"] is None
+    assert rest == before["abilities"][0]["effect"]["target"]["properties"]
+    said = held["multi_target"]
+    assert {
+        end: n if isinstance(n, int) else n.get("value", n.get("qty", {}).get("name"))
+        for end, n in said.items()
+    } == many
+
+
+@pytest.mark.parametrize("name", ["Rogues' Gallery", "All Suns' Dawn"])
+def test_for_each_color_a_target_of_that_color(name):
+    """CR 105.1: five colors; CR 601.2c: the targets are chosen together, a list as
+    Decimate's."""
+    _before, after = _records(name)
+    chain, node = [], after["abilities"][0]
+    while node and node["effect"]["target"] != {"type": "SelfRef"}:
+        chain.append(node)
+        node = node["sub_ability"]
+    colors = [_nodes(body["effect"], "HasColor")[0]["color"] for body in chain]
+    assert colors == ["White", "Blue", "Black", "Red", "Green"]
+    assert all(body["multi_target"]["max"]["value"] == 1 for body in chain)
+    joins = [body.get("instruction_join") for body in chain]
+    (decimate,) = [r["abilities"][0] for r in test_phase_records("Decimate")]
+    assert joins == [None] + 4 * [decimate["sub_ability"]["instruction_join"]]
+
+
+def test_that_color_is_told_by_each_color_alone():
+    words = (
+        "return up to one target card of that color from your graveyard to your hand."
+    )
+    assert _reads("For each color, " + words) is not None
+    assert _reads(words[0].upper() + words[1:]) is None
+    # one target five times over is no choice for each color
+    assert _reads("For each color, " + words.replace(" of that color", "")) is None
+    assert _reads("For each color, destroy target creature of that color.") is None
+
+
+def test_an_additional_card_is_one_card():
+    rec = _records("Lord Skitter's Blessing")[1]
+    draws = _nodes(rec["triggers"][1], "Draw")
+    assert [draw["count"]["value"] for draw in draws] == [1]
+    (draw,) = _nodes(_records("Rayne, Academy Chancellor")[1]["triggers"], "Draw")[1:]
+    assert draw["count"]["value"] == 1
+
+
+def test_a_mode_that_returns_cards_with_different_names():
+    _before, after = _records("Drover of the Swine")
+    (limit,) = _nodes(after, "SharesQuality")
+    assert (limit["quality"], limit["relation"]) == ("Name", "DoesNotShare")
+
+
+def test_one_target_is_not_unlike_itself():
+
+    alike = "Return {} target creature card{} with different names from your graveyard "
+    alike += "to your hand."
+    assert _reads(alike.format("three", "s")) is not None
+    assert _reads(alike.format("", "").replace("  ", " ")) is None
+    assert _reads("Destroy each creature with different powers.") is None
+
+
+def test_x_targets_are_as_many_as_was_paid():
+    words = "Tap X target creatures."
+    assert _reads(words) is None
+    assert _reads(words, ParseContext(paid_x=True)) is not None
+    assert _reads("Tap any number of target creatures.") is not None
+
+
 # ── What an object is to another, and to its group ────────────────────────────
 
 
@@ -276,6 +357,15 @@ APART = {
 }
 
 
+def test_a_set_of_creatures_with_different_mana_values():
+    execute = _records("Running Is Useless")[1]["triggers"][0]["execute"]
+    held = execute["effect"]
+    assert held["type"] == "ChooseObjectsIntoTrackedSet"
+    (limit,) = _nodes(held, "SharesQuality")
+    assert (limit["quality"], limit["relation"]) == ("ManaValue", "DoesNotShare")
+    assert execute["sub_ability"]["effect"]["type"] == "Destroy"
+
+
 @pytest.mark.parametrize("name", ["Sigarda's Vanguard", "Sigardian Zealot"])
 def test_a_set_of_creatures_with_different_powers(name):
     """No target (CR 115.10a): a set you choose, of any number, no two alike."""
@@ -451,10 +541,6 @@ def test_a_size_of_its_own_and_one_beside_another(words, held):
             "Choose any number of creatures with different names.",
         ),
         (
-            "Choose any number of target creatures with different powers.",
-            "Choose any number of creatures with different powers.",
-        ),
-        (
             "Choose any number of artifacts and creatures with different names.",
             "Choose any number of artifact creatures with different names.",
         ),
@@ -516,8 +602,13 @@ def test_what_one_kind_leaves_open_is_a_difference_unless_we_say_several():
         ("Or", ("Sonar Strike", "Venser's Diffusion", "Jhoira's Timebug")),
         ("parked", ("Shivan Sand-Mage", "Timebender", "Old Man Willow")),
         ("parked", ("Shackles of Treachery", "Penregon Besieged", "Azra Oddsmaker")),
-        ("parked", ("Sigarda's Vanguard", "Sigardian Zealot")),
+        ("parked", ("Sigarda's Vanguard", "Sigardian Zealot", "Running Is Useless")),
         ("dropped", ("Abyssal Harvester", "Soovril, Patient Antiquarian")),
+        ("dropped", ("Behold the Sinister Six!", "Long Rest", "Drover of the Swine")),
+        ("parked", ("Devout Harpist", "Miracle Worker", "Piety Charm", "Savaen Elves")),
+        ("parked", ("Dust of Moments", "Timecrafting")),
+        ("parked", ("Rogues' Gallery", "All Suns' Dawn")),
+        ("parked", ("Lord Skitter's Blessing", "Rayne, Academy Chancellor")),
     ],
 )
 def test_which_objects_canary(line, names):

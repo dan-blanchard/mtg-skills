@@ -152,7 +152,8 @@ def _much(ctx: ParseContext, noun: comb.Parser | None) -> comb.Parser:
 _BY_A_PLAYER: tuple[tuple[str, comb.Parser | None, Callable], ...] = (
     (
         "draw",
-        CARDS,
+        # "an additional card": one draw, as phase has it (Kami of the Crescent Moon)
+        comb.alt(CARDS, say("additional", CARDS)),
         lambda n, who: {"type": "Draw", "count": fixed(n), "target": who},
     ),
     (

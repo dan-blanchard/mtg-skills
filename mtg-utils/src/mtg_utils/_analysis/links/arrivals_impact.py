@@ -357,8 +357,13 @@ _ZONE_SIDES: dict[str, str] = {
 #: A narrowing token the supply reads as no narrowing: a nonland card is what a
 #: creature or nonland-permanent supply counts already; targets "from a single
 #: graveyard" (phase's ``SameZoneOwner`` target constraint: Push // Pull) are
-#: what a count read in one graveyard's cell takes.
-_NO_NARROWING: frozenset[str] = frozenset({"Non:Land", "SameZoneOwner"})
+#: what a count read in one graveyard's cell takes. "With different names" leaves out
+#: the second copy of a card alone (stated: next to nothing of a graveyard); "with
+#: different mana values" leaves out more, and is unread.
+
+_NO_NARROWING: frozenset[str] = frozenset(
+    {"Non:Land", "SameZoneOwner", "NoTwoAlike:Name"}
+)
 #: What "noncreature, nonland permanent card" asks beside its zone (Astelli Reclaimer).
 _NOT_A_CREATURE: frozenset[str] = frozenset({"Non:Creature", "Non:Land"})
 #: The mana value bound tokens (``deaths._narrowing``: ``Cmc:LE:3``).

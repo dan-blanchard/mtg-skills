@@ -527,8 +527,14 @@ WRITES_OVER: tuple[WriteOver, ...] = (
         "Owned",
         (DROPPED,),
     ),
-    # "equipped" and ``EquippedBy`` join it (Dáin Ironfoot, Item Shopkeep) when the
-    # links' boosts have a number for a pick narrowed by ``HasAttachment``. "Equipped
+    # "Up to six target creature cards with different names": 3 cards of the pool
+    # (2026-12-25)
+    WriteOver(
+        (("with", "different"),), "Typed", "properties", "SharesQuality", (DROPPED,)
+    ),
+    # "equipped" and ``EquippedBy`` join it (Dáin Ironfoot, Item Shopkeep, Cloud,
+    # Ex-SOLDIER) when the links' boosts have a number for a pick narrowed by
+    # ``HasAttachment``: tried 2026-12-25, the first two lose theirs. "Equipped
     # creatures you control" (Resistance Reunited) lacks two parts,
     # ``Typed.properties`` and ``Typed.controller``: a line writes one.
 )
