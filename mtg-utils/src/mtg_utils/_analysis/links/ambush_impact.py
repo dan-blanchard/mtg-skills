@@ -265,7 +265,9 @@ def _per_seen(row: str, event: str, share: str) -> tuple[float, bool]:
 
 def _on_board(card: dict, board: Board) -> tuple[float, tuple[tuple[str, str], ...]]:
     """What limited's events are times on ``board`` (1 on limited; elsewhere the
-    board's casts of a seen copy over limited's) and the inputs that stand there."""
+    board's casts of a seen copy over limited's) and the inputs that stand there. The
+    rows hold the arrivals on an opponent's turn alone, no count of all their casts: a
+    card's own casts too are over its kind's."""
     mv, stays = printed_value(card), stays_as(card)
     here, there = cast_by(mv, board, stays), cast_by(mv, LIMITED, stays)
     if ambush_inputs()["meta"]["boards"].get(board.name) == MEASURED:

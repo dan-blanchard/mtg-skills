@@ -80,7 +80,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import PART, whole
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import having, how_many
+from mtg_utils._analysis.links import having, how_many, own_casts
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boosts import (
     HASTE_WORD,
@@ -1160,13 +1160,17 @@ def _alone_word(link: BoostLink) -> str:
 
 def _read(link: BoostLink, card: dict, board: Board, row: str) -> Trick:
     """The row's events per seen copy, times ``board``'s casts of a seen copy over
-    limited's printed ones (1 on limited for a card with no cut of its own)."""
+    limited's printed ones (1 on limited for a card with no cut of its own); a card's
+    own casts (``own_casts``) over the casts inside the row's events, those of a seen
+    copy of the row's cards."""
     got = trick_inputs()["rows"][row]
     events = (got["kills"], got["saved"], got["damage"])
     inputs: list[tuple[str, str]] = [(PER_CAST, MEASURED), (CARRIED_CASTS, STATED)]
     measured = _measured(board)
     noted: list[str] = []
-    here, there = _casts(link, card, board, noted), _casts(link, card, LIMITED, [])
+    here = _casts(link, card, board, noted)
+    own = own_casts.are_read(board)
+    there = got["cast_share"] if own else _casts(link, card, LIMITED, [])
     times = here / there if there else float(measured)
     events = tuple(e * times for e in events)
     if not measured:
