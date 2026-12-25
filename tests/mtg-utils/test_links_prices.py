@@ -206,6 +206,7 @@ def test_nobody_pays_for_nothing(name, family, part):
     assert any(asked.NOTHING_BOUGHT in one for one in said)
 
 
+# invariant: "not paid" must never reach a price that feeds a line of the card itself
 def test_a_creature_whose_death_draws_a_card_is_paid_for():
     """High-Society Hunter's counter is worth 0 (a 5/3 flier's band is the top one), but
     the creature it gives up draws a card by its other line, counted at those uses."""
