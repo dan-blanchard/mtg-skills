@@ -205,7 +205,7 @@ Shared machinery (each the ONE place):
 - The creature on the back face (batch BB): `links/back_face.py` (`presence(card, board)`, the registry's body: the card's two faces as one
   permanent; `turning` what turns it, `turned` the share of copies turned over, `back`), rows BB.1 to BB.7, the counted shares `data/back_faces.json`;
   its size `creature_body.back_body`; tests `tests/mtg-utils/test_links_back_face.py`. A card counted on its OWN cell (the file's `cards`):
-  `back_face.counted`, `stands`, `back_stays` (a back that leaves again), `chapters_reached` with `impact.chapter_share`, how often it comes `impact.comings`, `faces._again_boards`, one that turns by rule `nth_event.at_your_end_steps`, rows C3E.stays and C3E.again; tests
+  `back_face.counted`, `stands`, `back_stays` (a back that leaves again), `chapters_reached` with `impact.chapter_share`, how often it comes `impact.comings`, `faces._again_boards`, one that turns by rule `nth_event.at_your_end_steps`, rows C3E.stays and C3E.again; a craft by its own returns `Turning.crafted`, `_crafted_by`; the line that turns the card over `impact.as_it_turns` (`Face.lines`); tests
   `tests/mtg-utils/test_links_own_cell_backs.py`.
 - A two-faced card's lines (slice `back-lines`): `links/faces.py` (`reads(card, board)`: each face a card of its own with its board, `TurnedOver`),
   `impact.Face` on the board (`Board.face`, read by `_still_out`, `once_after`, `leave_turns`), `back_face.way`, `deaths.turning_counted`; the registry

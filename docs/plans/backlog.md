@@ -8918,7 +8918,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   three lands Pearl Lake Ancient returns are no price in any number; a cost paid for something no number counts (an Equipment's equip,
   an X) stays at the ability's own rate, HIGH; a named price ("another Phyrexian") stays at its narrowing's weight then, LOW: Bloated
   Processor on Brawl, where its counter has no figure (.06, .74 on limited). Neither price nor purchase asks whether the named one is there.
-- A condition the card alone feeds: Obscura Ascendancy (its feeding line asks a spell of one mana value, which no file counts) and
+- A threshold counted from its own lines' events: Obscura Ascendancy (its feeding line asks a spell of one mana value, which no file counts) and
   Beastmaster Ascension (its event is no row of the boosts) stand as they were; +1/+1 counters other cards bring too (Skyknight Squire,
   Vadmir, New Blood) are another shape; Airbender Ascension's fourth counter, a trigger counted once, reads .47 where .37 is right.
 - Backs: Thing in the Ice is read by the instants and sorceries it counts though its own turning is counted (`by_card` of `own`): which
@@ -8927,3 +8927,11 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   `cheaper_casts.json`): their arrival attack, as a haste creature's, is on no line. LOW by their power x .468.
 - `returns.json` holds the spells that give a creature its return one by one too (Fake Your Own Death .69, Feign Death .83); the arrivals
   and the mana numbers read their mean, .75.
+- Prices tied to a purchase that is itself read too low: Chthonian Nightmare .25 for .87 logged, Threefold Thunderhulk .24 for .60,
+  Soulcoil Viper .28 for .41. The purchase is what wants mending; the price follows it.
+- A price that does not ask whether the named thing is there to give up, HIGH in a deck with few: Quina, Qu Gourmet (a Frog), Bloated
+  Processor (another Phyrexian), Shadow-Rite Priest (another Cleric). LOW: Rat King, Verminister and Combine Chrysalis.
+- A save of your other creatures paid for with the card itself is one use as often as it met an answer, LOW: Selfless Spirit .16 for .42
+  logged, Boromir, Warden of the Tower .15 for .42, Zack Fair .08 for .52, Earth Kingdom Protectors .07 for .46; the save beside it is
+  counted on the same uses.
+- A +1/+1 counter the turning line puts on its own card stays on it as it turns over (The Emperor of Palamecia); no back reads it.
