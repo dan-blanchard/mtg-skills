@@ -66,7 +66,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import own_limits, terms
+from mtg_utils._analysis.links import how_many, own_limits, terms
 from mtg_utils._analysis.links.boost_impact import _moves_on
 from mtg_utils._analysis.links.boosts import boost_links
 from mtg_utils._analysis.links.choices import (
@@ -372,6 +372,9 @@ class ProtectionLink:
     window: str = ""
     #: Its line's own count, on a board that reads them (``own_counts.on``).
     own_use: Use | None = None
+    #: How many it names at most where a count says it, by its key (``how_many``: "up to
+    #: X creatures you control, where X is the number of times this spell was kicked").
+    most: str = ""
 
 
 # ── the facts one site gives ───────────────────────────────────────────────────
@@ -664,6 +667,8 @@ def _save_links(tree: ConceptTree) -> list[ProtectionLink]:
         link = _link(
             site.kind, protects, _whose(site.filt, protects), quality="", **facts
         )
+        if protects == "chosen":
+            link = replace(link, most=_most(site.unit, site.node))
         out.append(_combat_only(_shielded(link, site), site.node))
         if protects == "group" and untargeted_prevention(site.node):
             # a Fog shields every player too: its damage-to-you part, apart
@@ -671,6 +676,19 @@ def _save_links(tree: ConceptTree) -> list[ProtectionLink]:
             you = _link(site.kind, "you", "everyone", quality="", **facts)
             out.append(_combat_only(you, site.node))
     return out
+
+
+def _most(unit: AbilityUnit, node: object) -> str:
+    """The key of the count that says how many a save names at most: the instruction's
+    own ``multi_target``, or that of the choice it takes them from ("Choose up to X
+    creatures ... Those permanents phase out"); ``""`` for a number or none."""
+    multi = effect_wrapper_field(unit.node, node, "multi_target")
+    if multi in (None, MISSING):
+        multi = getattr(unit.node, "multi_target", None)
+    bound = getattr(multi, "max", None)
+    if bound in (None, MISSING) or tag_of(bound) == "Fixed":
+        return ""
+    return how_many.amount_key(bound, (), "")[0]
 
 
 #: the answers each scope of a whole shield stops (``whole_shield``)

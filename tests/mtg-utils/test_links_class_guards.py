@@ -368,6 +368,9 @@ _READ_WITHOUT_A_LINK = frozenset(
         # a save brought by a cycling: its condition asked first, by id
         # (``save_impact._cycled_cell``)
         "W7.cycled",
+        # yours out of the spell's own sweep: read by its kicks, by id
+        # (``save_impact.from_its_sweep``)
+        "W7.sweep",
     },
 )
 

@@ -6246,6 +6246,40 @@
    "decision": "decisions 13, 74 and 80; G765 (1), G769",
    "example": "Agonasaur Rex",
    "mark": "quick pass W7.cycled: an instant's save, as often as the card is cycled"
+  },
+  {
+   "id": "W7.phase",
+   "word": "save_impact.PHASE",
+   "family": "protection",
+   "formula": "a creature of yours phased out at instant speed",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted row of the instants that stop an aimed answer"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "'Put a +1/+1 counter on target creature. It phases out': what is phased out can't be affected by anything else in the game (CR 702.26b), and it is back before your next untap, so an instant that phases a creature of yours out saves it from any answer: what the counted instants that stop an aimed answer kept a cast (hexproof and its like, the same rider beside). LOW: it is out of reach of a sweep, an edict and a death in combat too, and of several only one is read; a creature that attacks or blocks leaves the fight with it, so the kills and the damage of the counted saves are left out",
+   "decision": "decisions 13, 74 and 80; G765 (3)",
+   "example": "Slip Out the Back",
+   "mark": "quick pass W7.phase: phased out in answer, read as an aimed answer stopped"
+  },
+  {
+   "id": "W7.sweep",
+   "word": "save_impact.SWEEP_ROW",
+   "family": "protection",
+   "formula": "one of yours a kick, out of the card's own sweep",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the kicked casts of the card's ways, each kick one creature that is there"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'Choose up to X creatures and/or planeswalkers you control, where X is the number of times this spell was kicked. Those permanents phase out. Temporal Firestorm deals 5 damage to each creature': as many of yours as the cast was kicked are out of play as the damage comes (CR 702.26b) and live, never more than it kills of yours. LOW: the best of yours are chosen and read at a creature's mean worth; a planeswalker is unread. HIGH: one the damage would not have killed counts too",
+   "decision": "decisions 13, 74 and 80; G765 (3)",
+   "example": "Temporal Firestorm",
+   "mark": "quick pass W7.sweep: yours out of its own sweep, one a kick"
   }
  ],
  "beyond": {

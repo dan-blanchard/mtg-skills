@@ -210,7 +210,6 @@ def test_a_life_link_of_its_own_reads_no_life_kept():
         ("Blizzard Brawl", si.NOT_INSTANT),
         ("Legolas's Quick Reflexes", si.WITH_LEAVE),
         ("Fog", si.FOG),
-        ("Clever Concealment", si.PHASE),
         ("Crumb and Get It", si.CONDITIONAL),
     ],
 )
