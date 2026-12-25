@@ -1629,7 +1629,8 @@ def _of_a_kind(link: EnterLink, card: dict, board: Board) -> LinkArrived | None:
     comes to hold; from your library the chance the cards left, or those it looks at,
     hold one; from your hand the cards in it. The mana an X asks is the kind's mean mana
     value. Events only; ``None`` for another player's zone and a kind nobody counts."""
-    shares = _kind_share(link)
+    asks = replace(link, card=ck.asker(link.card, board))
+    shares = _kind_share(asks)
     if (
         shares is None
         or (link.zone_whose != _YOURS and link.from_zone != "library")
@@ -1651,7 +1652,7 @@ def _of_a_kind(link: EnterLink, card: dict, board: Board) -> LinkArrived | None:
     cards = 0.0
     for turn, count in plan.profile:
         if link.from_zone == "graveyard":
-            there = _kind_there(link, supply_cell(_YOURS, turn, plan.moment))
+            there = _kind_there(asks, supply_cell(_YOURS, turn, plan.moment))
             each = 1 - math.exp(-there)  # at least one, of a mean of so few
             if link.count in _EVERY and not any(_X in t for t in link.narrowed):
                 each = there
@@ -1663,7 +1664,7 @@ def _of_a_kind(link: EnterLink, card: dict, board: Board) -> LinkArrived | None:
             held = (having.tail(link.looks, a_card, n + 1) for n in range(link.keeps))
             cards += count * (sum(held) if link.keeps else link.looks * a_card)
         elif link.from_zone in ("hand+graveyard", "graveyard+hand"):
-            there = _kind_there(link, supply_cell(_YOURS, turn, plan.moment))
+            there = _kind_there(asks, supply_cell(_YOURS, turn, plan.moment))
             there += di._hand_at(turn) * a_card  # noqa: SLF001
             cards += count * (1 - math.exp(-there))
         elif link.from_zone == "library":

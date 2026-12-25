@@ -75,8 +75,9 @@ def test_a_return_at_the_average_and_at_its_own_size(name, points):
 @pytest.mark.parametrize(
     ("name", "asks", "limited", "brawl"),
     [
-        # "+1/+1 and vigilance", and "+1/+0" as long as it is a Human (.30 of the time)
-        ("True-Faith Censer", "Subtype:Human", 4.71, 3.21),
+        # "+1/+1 and vigilance", and "+1/+0" as long as it is a Human (.30 of the time;
+        # .39 of SIR's creatures)
+        ("True-Faith Censer", "Subtype:Human", 4.803, 3.21),
         # "+1/+1" as long as it is legendary: a tenth of your creatures on limited, a
         # third on Brawl (by hand: 0.08 at limited's share times .336 / .09 = 0.32)
         ("Combat Research", "HasSupertype:Legendary", 0.15, 0.32),
@@ -119,9 +120,9 @@ def test_a_card_that_has_left_is_not_lost_again(name):
     ("name", "family", "part", "limited"),
     [
         ("Evil Reawakened", "enters", BODIES, 8.13),
-        # the lifelink, 1.22, on the Humans among your creatures alone
-        ("Butcher's Cleaver", "boost", "yours", 4.47),
-        ("Hope Against Hope", "boost", "yours", 4.22),
+        # the lifelink, 1.22, on the Humans among your creatures alone, in SIR
+        ("Butcher's Cleaver", "boost", "yours", 4.54),
+        ("Hope Against Hope", "boost", "yours", 4.303),
     ],
 )
 def test_the_answer_keys_cards(name, family, part, limited):

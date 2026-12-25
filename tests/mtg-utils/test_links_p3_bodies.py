@@ -12,7 +12,7 @@ import pytest
 
 from mtg_utils import testkit
 from mtg_utils._analysis.links import animated as an
-from mtg_utils._analysis.links import answers, copy_again, learned
+from mtg_utils._analysis.links import answers, card_kinds, copy_again, learned
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
@@ -179,7 +179,7 @@ def test_a_cast_only_on_a_turn_a_creature_died_waits_for_one() -> None:
     assert 12.0 < got.value < 14.8
     # a flash creature with no such line waits for nothing
     plain = testkit.test_card("Brineborn Cutthroat")
-    assert as_cast(plain, LIMITED) is LIMITED
+    assert as_cast(plain, LIMITED) is card_kinds.at_home(plain, LIMITED)
 
 
 def test_counters_on_an_artifact_or_a_creature_are_two_options() -> None:

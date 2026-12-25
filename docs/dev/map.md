@@ -245,6 +245,9 @@ Shared machinery (each the ONE place):
   `ward_inputs` (data `data/ward_share.json`), `shares` / `_stopped`.
 - A card kept from the cards looked at (row LK.1) or milled (row MT.1), by its kind: `DrawLink.takes` (`draws.take_arms`), `draw_impact.take_share`, `cards_kept`, `draws._of_a_dig` (the look's kind on a second instruction's put), `draw_impact.milled_word` (the looks with no number), `_finds` (an "if you didn't" after it); a subtype's share of its own sets' decks `card_kinds.of_spells` / `of_lands` (`data/kinds_in_decks.json`); a card the same line sets aside to play `draws._just_set_aside`; tests `tests/mtg-utils/test_links_cards_later.py`; `DrawLink.milled`; counters on the token just
   made (row BT.1): `boost_impact._on_token`, `BoostLink.on_made`.
+- A card's OWN SETS on limited: `Board.sets`, put on the board by `card_kinds.at_home` in `links/ways.py`; a reader of a share of a kind
+  takes that board (`having`, `how_often.casts_on`, `cost_impact`), never the card's name (`card_kinds.asker` where only a name is
+  at hand); data `data/casts_by_set.json`, `kinds_in_play_by_set.json`, `kinds_by_set.json`; tests `tests/mtg-utils/test_links_judged_mana.py`.
 - What a deck plays, by kind (batch B7): `links/card_kinds.py` (`played`, `spell_share`, `stands`; limited
   alone), data `data/card_kinds.json`; read by `noncreature_impact._narrowed` (a fixed mana value, row B7.1),
   `mana_use._by_what_is_played` (row B7.2) and `draw_impact._types_share`; an artifact token's own count

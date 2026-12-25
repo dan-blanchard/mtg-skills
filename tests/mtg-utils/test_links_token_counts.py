@@ -391,7 +391,8 @@ def test_a_later_event_no_file_counts_is_a_condition():
         ("Tivash, Gloom Summoner", (0.516, 0.526), (0.353, 0.363)),  # from the code
         ("Fathom Fleet Captain", (0.40, 0.43), (0.38, 0.41)),
         # a Wizard entering (turn_counts) .058 / .059 x .7 for its {1}
-        ("Inalla, Archmage Ritualist", (0.040, 0.042), (0.040, 0.043)),
+        # (on limited FIN's Wizards: .083 x .7)
+        ("Inalla, Archmage Ritualist", (0.057, 0.060), (0.040, 0.043)),
     ],
 )
 def test_a_price_beside_a_condition_is_one_firing(name, limited, brawl):

@@ -79,7 +79,7 @@ from mtg_utils.testkit import test_card
         (
             "Mouser Mark III",
             "limited",
-            11.7390,
+            12.3889,  # another artifact in TMT: .41 .57 .66 .71 of turns 3 to 6
             "R2T.S1.w3",
         ),  # from the code  ; the curve by size, 2026-12-24
         (

@@ -105,8 +105,8 @@ def test_the_class_curve_is_the_scripts_byte_for_byte():
         ("History of Benalia", "tokens", "yours", 1.4, 1.65),
         # .81 + .71 + .60, a copy of the token still there taken as sure (HIGH)
         ("Three Blind Mice", "tokens", "yours", 1.9, 2.2),
-        # the exile bought with a token: .378 x .34 / .7
-        ("Shire Shirriff", "removal", "theirs", 0.165, 0.202),
+        # the exile bought with a token: .378 x .44 / .7, LTR's tokens
+        ("Shire Shirriff", "removal", "theirs", 0.213, 0.262),
         # hexproof for .27 of the round it came, 1.12 for half of it
         ("Zurgo and Ojutai", "protection", "yours", 0.53, 0.66),
         ("Crew Captain", "protection", "yours", 0.45, 0.56),

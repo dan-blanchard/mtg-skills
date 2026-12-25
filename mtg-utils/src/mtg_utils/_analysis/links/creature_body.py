@@ -366,6 +366,30 @@ def _back_tree(card: dict) -> ConceptTree | None:
     return next((t for t in trees_for(card) if t.name.strip().casefold() == back), None)
 
 
+def _copies_at_its_size(tree: ConceptTree) -> tuple[int, ...]:
+    """The replacements that may have the creature enter as a copy with the power and
+    toughness it is printed with ("except it's a 4/4 black Zombie", CR 707.9b): its body
+    is its own whichever it copies (what the copied card's abilities add is unseen, as
+    with every copy, LOW). None that does another thing beside it."""
+    printed = {"SetPower": tree.power, "SetToughness": tree.toughness}
+    return tuple(
+        index
+        for index, unit in enumerate(tree.units)
+        if unit.origin == "replacement"
+        and unit.effects
+        and all(
+            tag_of(c.node) == "BecomeCopy"
+            and printed
+            == {
+                tag_of(mod): getattr(mod, "value", None)
+                for mod in list_field(c.node, "additional_modifications")
+                if tag_of(mod) in printed
+            }
+            for c in unit.effects
+        )
+    )
+
+
 @card_read("creature_body")
 def card_body(card: dict) -> CreatureBody:
     """The body of ``card``'s front face (:class:`CreatureBody`): a creature's, a
@@ -415,7 +439,7 @@ def body_of(card: dict, tree: ConceptTree | None) -> CreatureBody:
         keywords=frozenset(keywords),
         attacks_with_defender=lets_itself_attack(tree),
         enters_tapped=enters_tapped_itself(tree),
-        read_units=(*size.units, *tier_units, *turn_units),
+        read_units=(*size.units, *tier_units, *turn_units, *_copies_at_its_size(tree)),
         own_turn=own_turn,
         chosen=choice is not None,
         tapped_units=tapped_units,

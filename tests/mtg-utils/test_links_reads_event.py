@@ -55,8 +55,9 @@ def test_a_life_a_trigger_brings_comes_at_its_events_counted_rate(card, low, hig
 @pytest.mark.parametrize(
     ("card", "low", "high"),
     [
-        # an instant or a sorcery of yours: 1.17 x .33 and 1.93 x .07
-        ("Murmuring Mystic", 0.47, 0.57),
+        # an instant or a sorcery of yours, at its own sets' casts: 1.17 x .39 and
+        # 1.93 x .08
+        ("Murmuring Mystic", 0.55, 0.67),
         # an enchantment of yours dies, in the sets that ask: 1.94 x .09, 2.77 x .07
         ("Warehouse Tabby", 0.33, 0.40),
         # +1/+1 counters put on it: its own adapt's .632, and 1.94 x .1 beside
@@ -302,9 +303,11 @@ def test_a_life_gained_is_counted_where_cards_ask_for_it():
         # a colourless spell of yours, one with devoid among them (CR 702.114a), in the
         # sets that ask (four fifths of it MH3): .316 on its later turns, .025 on theirs;
         # .101 with a devoid card counted by its cost's colours
-        ("Glaring Fleshraker", 0.31, 0.375),
-        # an artifact spell in six sets that ask: .468 and .027; .206 over every set
-        ("Ravenous Robots", 0.45, 0.545),
+        # (MH3's own decks: 1.15 times the four sets')
+        ("Glaring Fleshraker", 0.365, 0.45),
+        # an artifact spell: .206 over every set, .468 and .027 in the six that ask;
+        # 1.35 times that in its own, TMT
+        ("Ravenous Robots", 0.60, 0.73),
         # an enchantment spell in DSK: .484 and .032; .143 over every set
         ("Hallowed Haunting", 0.465, 0.567),
     ],
@@ -336,10 +339,11 @@ def test_a_colourless_spell_of_seven_mana_is_counted_as_that():
 
 
 def test_the_casts_by_set_are_the_counted_ones():
-    """As ``impact/mend-reads-3/casts-by-set/make.py`` wrote them (2026-12-24)."""
+    """As ``impact/mend-reads-3/casts-by-set/make.py`` wrote them (2026-12-24), and each
+    set's own beside them (``impact/judged-mana/by-set/make_casts.py``, 2026-12-25)."""
     raw = files("mtg_utils").joinpath("data/casts_by_set.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "b592cdccc84dba4d9d10636744455fbfec0017a646903b5f6f218e69271aad92"
+        "544d3cf630c98a4d6fe04de541078330714c7900838d34d5d626d877bbdcaf84"
     )
 
 
@@ -438,9 +442,10 @@ def test_the_second_card_drawn_is_no_second_spell():
 @pytest.mark.parametrize(
     ("card", "kind", "read", "low", "high"),
     [
-        # .88 Birds as it enters (itself, a defender); then .92 creatures come on its
-        # 1.14 later own turns, .054 of them with defender: .05, for .7 of them all
-        ("Wingmantle Chaplain", "WithKeyword:Defender", bodies, 0.90, 0.98),
+        # .88 Birds as it enters (itself, a defender) and .1 more for another there in
+        # DMU; then .92 creatures come on its 1.14 later own turns, .115 of them with
+        # defender there (.054 over every set): .1
+        ("Wingmantle Chaplain", "WithKeyword:Defender", bodies, 1.0, 1.17),
         # .8 creatures a turn on 1.45 later turns, .215 colourless: .25; and the .34
         # Spawns its own first line makes: .59 damage
         (

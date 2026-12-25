@@ -74,8 +74,8 @@ def test_no_loss_of_yours_that_the_card_cannot_make(name: str, gone: str):
         # .837 x .95 of a level-up x .33 with a token x a 1/1's 7.1 points
         (
             "Caretaker's Talent",
-            1.21,
-            1.50,
+            1.03,  # (BLB's own tokens: a tenth fewer early than the average deck's)
+            1.26,
             "R2T.G6.k1",
         ),  # the curve by size, 2026-12-24
         # .594 with its attacks x .7 with a card in the graveyard, an average body
@@ -165,13 +165,15 @@ def test_a_token_you_may_not_have_is_no_certain_loss():
     shirriff = _own_losses("Shire Shirriff")
     assert 0.9 * 0.295 <= shirriff[("Token",)] <= 1.1 * 0.295
     theirs = impact(test_card("Shire Shirriff"), LIMITED, "theirs")[0]
-    assert 0.9 * 0.183 <= theirs <= 1.1 * 0.183
+    # (read in its own set, LTR: tokens on .45 to .55 of the turns from turn 4)
+    assert 0.9 * 0.237 <= theirs <= 1.1 * 0.237
 
 
 def test_what_a_price_paid_as_it_resolves_buys_is_read_beside_it():
-    # .513 casts while she is out x an artifact to give on .73 of their turns
+    # .91 casts while she is out in SOS (.35 to .57 instants and sorceries a turn, 1.8
+    # times the pooled .513) x an artifact to give on .7 of their turns
     parts = _parts(test_card("Mica, Reader of Ruins"), fam.EFFECT_EVENTS)
-    assert [0.9 * 0.37 <= value <= 1.1 * 0.37 for value in parts.values()] == [True]
+    assert [0.9 * 0.64 <= value <= 1.1 * 0.64 for value in parts.values()] == [True]
 
 
 def test_a_trick_beside_a_food_given_up_is_the_plain_trick():

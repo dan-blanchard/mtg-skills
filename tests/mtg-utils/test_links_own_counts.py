@@ -24,6 +24,7 @@ from mtg_utils._analysis.links import (
     gates,
     how_often,
     impact,
+    paid,
     trick_impact,
 )
 from mtg_utils._analysis.links import own_counts as oc
@@ -555,7 +556,9 @@ def _links_of_the_package():
 
 
 def test_every_familys_link_can_carry_its_count():
-    assert not [one for one, names in _links_of_the_package() if "own_use" not in names]
+    bare = [one for one, names in _links_of_the_package() if "own_use" not in names]
+    # a payment no family has a link of is asked by its unit, never by a link's count
+    assert bare == [paid.Asked]
 
 
 # ── The file ─────────────────────────────────────────────────────────────────

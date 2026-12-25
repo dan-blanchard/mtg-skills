@@ -578,8 +578,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Shadows draws .79 for .21 read, Thousand Moons Smithy makes .59 tokens for .19, Treasure Map gives .73 cards for .28); the mana that turns a noncreature (Tarrian's Journal, Matzalantli, every
   crafted artifact) is on no line; a praetor's or a god's second entering reads no line; the fights Vorinclex's chapter III
   hands out are read once a coming and not at III's counted share (.133 a game for .12 in the games: two
-  faults that cancel; `DeathLink.chapter` is 0 on an ability a chapter grants); a front Saga's mana is read on
-  the turn the Saga comes, whatever its chapter (`mana_impact.uses`); (c) the removal number's own loss of a Saga creature on the back (Jecht,
+  faults that cancel; `DeathLink.chapter` is 0 on an ability a chapter grants); (c) the removal number's own loss of a Saga creature on the back (Jecht,
   Crystal Fragments) beside a stay that holds its end; (d) settled by `left-numbers-2`: each counted
   card reads its own share; (e) the turning's mana charged. The transform line itself is
   N7 because its worth is the back face's, whose abilities have rows of their own (Fable's
@@ -9094,4 +9093,49 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **Two raises where the second names "another" creature** (Mabel's Mettle's +2/+2 and +1/+1, Rally Maneuver's +2/+0 and +0/+2) read the first
   alone, though both happen (G788 (3)): `_wide_pump` leaves the second pick out, and adding it would hand each creature the other's keyword.
   LOW. Order `both-happen-2`.
+
+### Left by "a card reads its own sets, and each effect of a line its condition" (2026-12-25)
+
+- **Shares still joined over the sets on limited**: a kind of land (`kinds_of_land.json`: Cave, Desert, Gate, Town, each of one
+  or two sets), a colourless permanent (`draw_impact._colourless_share`), what lies in a graveyard (`graveyard_levels.json`), the
+  colours of the spells cast, "the greatest" of your creatures, and `body_presence.usual`, whose measured board every body shares
+  (Mendicant Core, Guidelight; Namor the Sub-Mariner; Super-Adaptoid; the back of Invasion of Kaladesh). `protection_impact._quick_row` asks no board (Syr
+  Ginger, the Meal Ender). The list by reader: `impact/judged-mana/readers.tsv`.
+- **Eleven kinds too thin in their own set** (under 2,000 entries: FIN's Ninja, PIO's Dragon, DMU's enchantment creature) read the joined count, and
+  so does what is in play for AFR's cards: its turns were never counted (Temple of the Dragon Queen: HIGH, AFR's Dragons are few).
+  All eleven read HIGH, often by far (Ninjas in FIN on .0002 of turns, read as .16 to .26).
+- **"Can't block" beside a body** (`N1`): the body lowers its blocks by it (`_blocks_lost`) and the learned drawback stands beside it.
+- **Orcish Bowmasters' own ping** reads the one condition value beside the counted chance that they draw a second card; **Luke
+  Cage, Power Man's** protection loses "attacks alone"; **Reflecting Pool** gives what your other lands give, and none alone (CR 106.7).
+- **Emberwilde Captain** deals its damage to the opponent that attacked; the life number reads it as yours (`whose=yours`, -1.6 on limited).
+
+### Left by `mend-judged-mana` (2026-12-25)
+
+- **Figures that stand at the one condition value though the condition can hardly hold, all HIGH**: The Misty Mountains Cold's
+  Dragon at chapter I (four Treasures asked, one made; 12 points); Hazoret, Godseeker's arrival attack (max speed on the turn
+  it comes). Aurelia, the Law Above's two lines are now read at the counted attackers, an opponent's taken as yours: HIGH by little
+  (in MKM opponents attack with three or more .82 times as often as the user, with five or more .73 times); LOW by a third because
+  she attacks herself on .42 of those turns and one attacker fewer is asked then (`how_often._sides`). On Commander she would read
+  one opponent's attacks (`share * board.opponents` has no test).
+- **"Attacks alone" in the boosts** ("whenever a creature you control attacks alone, it gets ...") reads the card's own attack rate
+  times "alone", not the event the draws, the life and the mana read: a quarter LOW. Team Avatar 1.00 for 1.37, Agents of S.H.I.E.L.D.
+  .37 for .49, Black Widow .28 for .38, Grasping Shadows .28 for .39, Seifer Almasy and Squall .52 for .70 (.020% of play). Place:
+  `gates.on`'s row reaches draws, life and mana alone; a boost has `event_row`. Off limited, Nick Fury's arrival and Spider-Man
+  Noir's counter stand beside their own draws at the old rate.
+- **Casts still read over every set on limited** (by how much the card's own sets' count is of the joined one, turns 4 to 8;
+  above 1 the figure reads LOW): a flash creature's share of the turn it enters (`protection_impact._turn_it_entered`: Zurgo and
+  Ojutai 1.42, Crew Captain 1.31, Drownyard Behemoth .82); increment's casts by mana value (`boost_impact._happens`; the file by
+  set holds no bands; SOS casts 1.34 times the noncreature spells: Ambitious Augmenter, Berta, Wise Extrapolator, Cuboid Colony,
+  Fractal Tender, Pensive Professor, Tester of the Tangential, Textbook Tabulator, Topiary Lecturer); evidence by your mean mana
+  value (`rare_conditions._by_the_mean`: Evidence Examiner and Surveillance Monitor 1.15); an instant's share of your turn
+  (`gates._your_turn`: Day's Undoing, Rapier Wit, Zealous Display, all within .04); Monstrous War-Leech's greatest mana value
+  (`own_sizes._greatest`, 1.03); Ral, Monsoon Mage's flip (`walker_turns`, .94). `plan_value` reads your creature casts the same
+  way, and `cost_impact.least_kind` picks the rarest kind of a spell of several by the joined counts.
+- **The opposing cast mix split by card type is the joined decks'** (`draw_impact._types_share`; direction not counted):
+  Collective Brutality, Despise, Extract the Truth, Gastal Raider, Intimidation Tactics, Nimble Larcenist, Poison the Waters, Sin
+  Collector, The Cruelty of Gix, Traumatic Revelation, Visage of Dread.
+- **A named creature's attack alone reads the one condition value** (the equipped creature or the card itself: Reaper's
+  Talisman, S.H.I.E.L.D. Spy Kit, Luke Cage, Power Man): HIGH, one creature attacks alone on about half the turns you
+  attack. An opponent attacking with two or more (Mangara, the Diplomat; Trouble in Pairs) reads it
+  too: direction not counted.
 

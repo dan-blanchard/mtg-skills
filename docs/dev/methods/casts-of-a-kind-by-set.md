@@ -3,9 +3,9 @@ title: How often a spell of a kind only some sets have is cast, in the sets that
 files:
   - mtg-utils/src/mtg_utils/data/casts_by_set.json
 kind: measured
-script: outside the repo, beside the measurement under impact/mend-reads-3/casts-by-set (plan.md, count.py, askers.py, make.py, check.py)
+script: outside the repo, beside the measurement under impact/mend-reads-3/casts-by-set (plan.md, count.py, askers.py, make.py, check.py), then impact/judged-mana/by-set/make_casts.py and impact/mend-judged-mana/note_casts.py
 sha256:
-  - b592cdccc84dba4d9d10636744455fbfec0017a646903b5f6f218e69271aad92
+  - 544d3cf630c98a4d6fe04de541078330714c7900838d34d5d626d877bbdcaf84
 ---
 
 ## WHAT IT DOES
@@ -18,6 +18,12 @@ cost's. A sixth row, `colourless|7`, counts the colourless spells of mana value 
 of colours. Counts only, no result of a game. Four rows were counted by two people who did not see each other's figures; colourless
 by the second of the two, and now again by the script; the 25 sets added together come back to `own_cast_rates.json` in the kinds
 that file counts right.
+
+Since 2026-12-25 a second block, `sets`, holds the same casts and those of the other kinds a card asks for (instants and sorceries,
+creatures, noncreature and historic spells) in EACH of the 25 sets, so that a card reads the sets it is played in: Abstract Paintmage's mana is
+for Secrets of Strixhaven's instants and sorceries, not for every set's. A kind with fewer than 2,000 of the user's casts on own turns 1 to 12
+of a set has no row there and the joined one is read. The seven kinds counted before come back to the last cast; the 25 sets added together
+come back to `own_cast_rates.json` (`impact/judged-mana/by-set/casts.py`, its known answers in the script). Its own second count is owed to the reviewer.
 
 ## WHY NOTHING WE HAVE CAN DO IT
 

@@ -73,9 +73,9 @@ def test_x_is_the_number_of_humans_the_horn_made_too():
         ("Howlsquad Heavy", 0.9, 1.2),
         # 1.56 uses of itself, its two copies there on .6 of the turns after, .2 others: 3.7
         ("The Notary Hobbits", 3.3, 4.1),
-        # .69 of the third chapter: the two Villains of two turns before at .61 each, a
-        # third of 2.5 others: 1.4
-        ("Avengers: Under Siege", 1.2, 1.6),
+        # .54 of the third chapter, on its own turn (the log says .538 a copy): the two
+        # Villains of two turns before at .61 each, a third of 2.5 others: 1.09
+        ("Avengers: Under Siege", 0.95, 1.25),
     ],
 )
 def test_mana_for_each_of_a_type_counts_its_own(name, low, high):

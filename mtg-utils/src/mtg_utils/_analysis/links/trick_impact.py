@@ -88,6 +88,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import PART, whole
+from mtg_utils._analysis.colour_screw import cost_mana_value
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import having, how_many
 from mtg_utils._analysis.links import quick_pass as qp
@@ -1485,7 +1486,8 @@ def _read(
     """``parts`` of the row's events per seen copy for what the pump gives
     (:func:`_events`; the mean over creatures that each get their own), times
     ``board``'s casts of a seen copy over limited's printed ones (1 on limited for a
-    card with no cut of its own). Raises that differ, each naming a creature of its
+    card with no cut of its own; less for a mode that asks more mana than the card,
+    :func:`_as_printed`). Raises that differ, each naming a creature of its
     own, both happen: their events are added, never averaged."""
     each = [_events(row, one, parts) for one in given]
     over = 1 if _differ(given) else len(each)
@@ -1494,7 +1496,8 @@ def _read(
     inputs: list[tuple[str, str]] = [(PER_CAST, MEASURED), (CARRIED_CASTS, STATED)]
     measured = _measured(board)
     noted: list[str] = []
-    here, there = _casts(link, card, board, noted), _casts(link, card, LIMITED, [])
+    here = _casts(link, card, board, noted)
+    there = _casts(link, _as_printed(card), LIMITED, [])
     times = here / there if there else float(measured)
     if not measured:
         inputs = [
@@ -1522,6 +1525,16 @@ def _read(
     for name in stands:
         got = qp.marked(got, qp.row(name))
     return got
+
+
+def _as_printed(card: dict) -> dict:
+    """``card`` at its printed mana, whose casts the rows count, where it is read for a
+    mode with a cost of its own (tiered's {6}{G} on top of {G}, CR 702.183a)."""
+    way = split_id(str(card.get("oracle_id") or ""))[1]
+    printed = str(card.get("mana_cost") or "").partition(" // ")[0]
+    if picks_of(way)[0] != MODES or not printed:
+        return card
+    return {**card, "cmc": cost_mana_value(printed)}
 
 
 def _modes(card: dict, face: str) -> int:

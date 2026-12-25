@@ -103,10 +103,11 @@ def test_a_spell_of_one_kind_or_the_other_reads_both() -> None:
     # a one on an own turn from the fifth on, .12 on the other player's, over the 1.2
     # turns it is out per copy seen (the creature is cast from .51 of its copies, the
     # Omen from others), its own cast not among them: .49 uses, each half a round of
-    # what a 4/4 flier is worth over a 2/4 (2.9 points)
+    # what a 4/4 flier is worth over a 2/4 (2.9 points); in TDM twice the Dragons and a
+    # tenth fewer noncreature spells
     name = "Runescale Stormbrood // Chilling Screech"
     got = _figure(name, "boosts", "yours")
-    assert 0.549 <= got <= 0.793, got  # from the code
+    assert 0.77 <= got <= 0.94, got  # from the code
 
 
 def test_mana_paid_beside_an_arrival_is_there_on_the_turns_that_have_both() -> None:

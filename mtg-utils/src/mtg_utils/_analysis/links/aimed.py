@@ -22,6 +22,7 @@ from mtg_utils._card_ir.crosswalk.reads import list_field
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from mtg_utils._analysis.links.impact import Board
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit
 
 #: A spell of yours aimed at the creature that asks (or at one of yours), and an instant
@@ -131,15 +132,19 @@ def share(event: str) -> float:
     return data["at_your_own"]["value"] * (1 + data["auras"]["value"])
 
 
-def a_round(event: str, turn: int, halves: tuple[str, ...] = ("own", "after")) -> float:
+def a_round(
+    event: str,
+    turn: int,
+    halves: tuple[str, ...] = ("own", "after"),
+    board: Board | None = None,
+) -> float:
     """How often ``event`` comes in the round of own turn ``turn``: your instants and
-    sorceries cast on your turn (``own``) and on the opponent's (``after``)."""
-    from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
+    sorceries cast on your turn (``own``) and on the opponent's (``after``), with a
+    ``board`` in the asking card's own sets."""
+    from mtg_utils._analysis.links.cost_impact import casts_on
 
-    rows = own_cast_rates_input()["yours"]
     sides = {"own": "own", "after": "other"}
     cast = 0.0
     for half in halves:
-        by = rows[sides[half]][_SPELL]["mean"]
-        cast += by[min(turn, len(by)) - 1]
+        cast += casts_on("yours", sides[half], _SPELL, turn, board)
     return cast * share(event)

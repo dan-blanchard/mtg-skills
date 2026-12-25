@@ -128,6 +128,35 @@ def kinds_beside() -> Mapping[str, Any]:
 
 
 @functools.cache
+def in_play_by_set() -> Mapping[str, Any]:
+    """The same counts, and how often a kind enters, in each limited set's average deck,
+    for the kinds a card of that set asks for (``data/kinds_in_play_by_set.json``)."""
+    path = files("mtg_utils").joinpath("data/kinds_in_play_by_set.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _own[T](view: str, kind: str, board: Board | None) -> list[tuple[float, T]]:
+    """The rows of ``kind`` in the sets the asking card is played in (``Board.sets``),
+    each with the share of its copies there: the count ``view`` names, where a set holds
+    enough of the kind. What the shares lack of 1 is the joined file's."""
+    sets = in_play_by_set()["sets"]
+    rows = (
+        (part, sets.get(at, {}).get(view, {}).get(kind))
+        for at, part in (board.sets if board is not None else ())
+    )
+    return [(part, row) for part, row in rows if row is not None]
+
+
+def _at_home(rows: Iterable[tuple[float, float]], joined: float) -> float:
+    """A figure in the asking card's own sets, each by its share: the ``joined`` one for
+    a set that holds too few of the kind to say."""
+    said = tuple(rows)
+    return math.fsum(part * value for part, value in said) + joined * (
+        1 - math.fsum(part for part, _value in said)
+    )
+
+
+@functools.cache
 def kinds_played() -> Mapping[str, Any]:
     """The pinned composition of Brawl's and Commander's decks
     (``data/kinds_played.json``)."""
@@ -319,37 +348,65 @@ def enters(row: str) -> Mapping[str, Any] | None:
     return turn_counts()["enters"].get(kind) if kind != row else None
 
 
-def event_curves(event: str) -> Mapping[str, Mapping[str, Any]] | None:
+def event_curves(
+    event: str, board: Board | None = None
+) -> Mapping[str, Mapping[str, Any]] | None:
     """An event's counted curves by own turn: ``own`` on your turn, ``after`` on the
     opponent's after it, each the ``mean`` number of times and the ``share`` of turns
     with one or more; ``None`` for an event no file counts. An event only some sets
-    bring is the average deck's of the sets that print cards asking for it (G723.4)."""
+    bring is the average deck's of the sets that print cards asking for it (G723.4); a
+    kind of permanent that enters, of the sets the asking card is played in
+    (``Board.sets``)."""
     from mtg_utils._analysis.links.boost_impact import event_rates
 
-    counted = enters(event) or event_rates()["events"].get(event)
+    kind_enters = enters(event)
+    if kind_enters is not None:
+        rows = _own("enters", event.removeprefix(ENTERS), board)
+        return _joined_curves(kind_enters, rows) if rows else kind_enters
+    counted = event_rates()["events"].get(event)
     if counted is not None and event not in _OWN_SETS:
         return counted
     return turn_events.curves(event)
 
 
-def this_turn(event: str, turn: int, *, own: bool = False) -> float | None:
+def _joined_curves(
+    joined: Mapping[str, Mapping[str, list[float]]],
+    rows: Iterable[tuple[float, Mapping[str, Mapping[str, list[float]]]]],
+) -> Mapping[str, Mapping[str, list[float]]]:
+    """An event's curves in the asking card's own sets (:func:`_at_home`)."""
+    rows = tuple(rows)
+    return {
+        side: {
+            field: [
+                _at_home(((part, row[side][field][t]) for part, row in rows), one)
+                for t, one in enumerate(series)
+            ]
+            for field, series in fields.items()
+        }
+        for side, fields in joined.items()
+    }
+
+
+def this_turn(
+    event: str, turn: int, *, own: bool = False, board: Board | None = None
+) -> float | None:
     """The share of the round of own turn ``turn`` on which ``event`` has happened
     this turn: the mean of your own turn's counted share and the opponent's turn's
     after it; ``None`` for an event no file counts. Read as if it had happened
     before what asks for it (high). ``own``: your own turn's share alone, for what
     asks it as you attack. Limited's counts, carried elsewhere."""
-    row = event_curves(event)
+    row = event_curves(event, board)
     if row is None:
         return None
     sides = [row[side]["share"] for side in (("own",) if own else ("own", "after"))]
     return sum(s[min(turn, len(s)) - 1] for s in sides) / len(sides)
 
 
-def a_round(event: str, turn: int) -> float:
+def a_round(event: str, turn: int, board: Board | None = None) -> float:
     """How many times ``event`` happens to you in the round of own turn ``turn``: the
     counted means of your own turn and of the opponent's after it, where the file has
     that one (limited's counts, carried elsewhere)."""
-    row = event_curves(event) or {}
+    row = event_curves(event, board) or {}
     sides = [row[side]["mean"] for side in ("own", "after") if side in row]
     return sum(side[min(turn, len(side)) - 1] for side in sides)
 
@@ -477,11 +534,20 @@ def hitter_share(kind: str, turn: int, board: Board) -> float | None:
     where no file counts the kind."""
     row = kinds_beside()["share"].get(kind)
     if row and _counts(board):
-        return _on(row, turn) or 0.0
+        return _share_at_home(kind, _on(row, turn) or 0.0, turn, board)
     if arms := type_arms(kind):
         return min(1.0, sum(hitter_share(arm, turn, board) or 0.0 for arm in arms))
     pooled = creature_share(kind, turn)
     return None if pooled is None else group_share(kind, pooled, turn, board)
+
+
+def _share_at_home(kind: str, joined: float, turn: int, board: Board) -> float:
+    """What share of your creatures on own turn ``turn`` are ``kind`` in the sets the
+    asking card is played in, ``joined`` for what those do not hold."""
+    rows: list[tuple[float, list[float]]] = _own("share", kind, board)
+    return _at_home(
+        ((part, row[min(turn, len(row)) - 1]) for part, row in rows), joined
+    )
 
 
 def group_share(kind: str, pooled: float, turn: int, board: Board) -> float:
@@ -491,17 +557,19 @@ def group_share(kind: str, pooled: float, turn: int, board: Board) -> float:
     sets that play it, elsewhere among that board's played creature cards. Any other
     kind (a colour, a token, a power band) keeps ``pooled``: every set prints it;
     but "legendary" is read on Brawl and Commander among that board's played creature
-    cards, like a type."""
+    cards, like a type. On limited every kind is read in the asking card's own sets
+    where the file by set holds it (:func:`_share_at_home`)."""
     if not _counts(board) and _LEGENDARY in kind.split(AND):
         return kinds_played()[board.name]["share"].get(kind, pooled)
     if not names_a_type(kind):
-        return pooled
+        return _share_at_home(kind, pooled, turn, board)
     if not _counts(board):
         if TOKEN in kind.split(AND):
             return pooled  # that file reads the cards played, no tokens
         return kinds_played()[board.name]["share"].get(kind, pooled)
     here = kinds_beside()["share"].get(kind)
-    return (_on(here, turn) or 0.0) if here else pooled
+    joined = (_on(here, turn) or 0.0) if here else pooled
+    return _share_at_home(kind, joined, turn, board)
 
 
 def line_part(kind: str, line: str, pooled: float, turn: int, board: Board) -> float:
@@ -536,17 +604,23 @@ def own_basics(
     return tuple((n, p - more) for n, (p, more) in enumerate(pairwise([*held, 0.0])))
 
 
-def _counted(view: str, kind: str, least: int, turn: int) -> float | None:
+def _counted(
+    view: str, kind: str, least: int, turn: int, board: Board | None = None
+) -> float | None:
     """The counted share of own turns with ``least`` or more of ``kind``
     (``view``: ``held``, creatures; ``permanent``; ``beside`` and
     ``beside_permanent``, others than a creature card of yours that is out, of the
-    turns with one); ``None`` past the largest number counted."""
+    turns with one), with a ``board`` in the sets the asking card is played in;
+    ``None`` past the largest number counted."""
     data = kinds_beside() if view.startswith("beside") else kinds_held()
     if least > kinds_held()["meta"]["most"]:
         return None
     cells = data[view].get(kind)
     row = _on(cells, turn) if cells else None
-    return row[least - 1] if row else 0.0
+    joined = row[least - 1] if row else 0.0
+    own: list[tuple[float, list[list[float]]]] = _own(view, kind, board)
+    at = ((part, by_turn[min(turn, len(by_turn)) - 1]) for part, by_turn in own)
+    return _at_home(((part, cell[least - 1]) for part, cell in at), joined)
 
 
 def tail(n: int, share: float, least: int) -> float:
@@ -596,10 +670,10 @@ def creatures(
             # the types apart from each other; two or more of one type (LOW)
             none = 1.0
             for arm in arms:
-                none *= 1.0 - (_counted(view, arm, needed, turn) or 0.0)
+                none *= 1.0 - (_counted(view, arm, needed, turn, board) or 0.0)
             there = 1.0 - none if needed <= kinds_held()["meta"]["most"] else None
         else:
-            there = _counted(view, kind, needed, turn)
+            there = _counted(view, kind, needed, turn, board)
         some = board.at_least("yours", needed, turn)
         any_kind = board.untapped_others(needed, turn) if out else some
         return None if there is None else min(there, any_kind)
@@ -660,7 +734,7 @@ def chance(
     one of the kind and counts (its text does not say "another"), so it asks for one
     fewer. ``None`` where no file answers."""
     if kind == GAINED or kind.startswith(ENTERS):
-        return this_turn(kind, turn) if least == 1 else None
+        return this_turn(kind, turn, board=board) if least == 1 else None
     if kind == LANDS:
         row = cast("list[float]", _on(turn_counts()["lands"], turn))
         return row[least - 1] if 0 < least <= len(row) else None
@@ -672,7 +746,7 @@ def chance(
             return 1.0
         if _counts(board):
             view = "beside_permanent" if out else "permanent"
-            return _counted(view, kind, needed, turn)
+            return _counted(view, kind, needed, turn, board)
         return _supplied(kind, needed, board, turn)
     named = kind.removeprefix(CREATURE + AND)
     # "a Goblin or Orc" is counted as one kind of creature

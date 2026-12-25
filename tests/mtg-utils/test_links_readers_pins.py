@@ -27,8 +27,8 @@ from mtg_utils.testkit import test_card
         # back from the graveyard at a Demon entering, .007 a turn over its later
         # turns, beside .457 x .093 found: it read .42, a card each time it had gone
         (cards_gained, "Blood Speaker", 0.053),
-        # a Wizard of yours, x .7 for the {1}: .058 x .7
-        (bodies, "Inalla, Archmage Ritualist", 0.0406),
+        # a Wizard of yours (FIN: .083 a turn), x .7 for the {1}: .083 x .7
+        (bodies, "Inalla, Archmage Ritualist", 0.0581),
         # an enchantment .740, and beside it a Room unlocked whole .095 (its line's
         # second event), in the sets that ask
         (bodies, "Gremlin Tamer", 0.740 + 0.095),

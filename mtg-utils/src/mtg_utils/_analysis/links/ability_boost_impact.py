@@ -1819,10 +1819,9 @@ def _by_rule(
     used = 0.0
     marks = [CASTS_EACH if rule == PROWESS_RULE else ONE_A_TURN]
     if rule == PROWESS_RULE:
-        rates = ci.own_cast_rates_input()["yours"]
         own, other = (
-            rates["own"][_NONCREATURE]["mean"],
-            rates[_OTHER][_NONCREATURE]["mean"],
+            ci.casts_by_turn("yours", side, _NONCREATURE, board)
+            for side in ("own", _OTHER)
         )
         turns = bi.weighed(
             turn_weights(printed_value(card), board, stays_as(card)), when

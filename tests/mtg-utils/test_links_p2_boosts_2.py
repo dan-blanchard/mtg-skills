@@ -46,8 +46,9 @@ def _links(name: str) -> tuple[BoostLink, ...]:
         ("Dreamtide Whale", EVENTS, "Proliferate", 0.19, 0.25),
         # one use of (4.85 -> 7.05 and trample) for half a round, x .871 x .95 x .483
         ("Aloe Alchemist", BOOSTS, "yours", 0.32, 0.45),
-        # 2.28 turns x .062 casts of yours aimed at it x 2.3 creatures x .8 points = .26
-        ("Anax and Cymede", BOOSTS, "yours", 0.22, 0.28),
+        # 2.28 turns x .062 casts of yours aimed at it x 2.3 creatures x .8 points = .26,
+        # x 1.12 in PIO
+        ("Anax and Cymede", BOOSTS, "yours", 0.255, 0.31),
         # two creatures and a half, +2/+2 and trample, half a round, once
         ("Decimator of the Provinces", BOOSTS, "yours", 1.95, 2.6),
         # 3.86 for its own two counters; 2.12 turns after its first x .42 x .7 x .95 =

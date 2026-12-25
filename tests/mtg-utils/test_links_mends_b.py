@@ -65,25 +65,25 @@ def test_a_spell_aimed_at_a_creature_is_counted_by_turn():
     ("name", "family", "part", "low", "high"),
     [
         # a round out's spells aimed at it, your turn's from the one after it arrives:
-        # .815 instants and sorceries over a one-drop's turns x .208
-        ("Akroan Crusader", "tokens", "yours", 0.15, 0.185),
-        # .513 over a four-drop's x .208 x .95
-        ("Gnarlback Rhino", "card draw", "yours", 0.09, 0.112),
-        # .714 x .208 x .95 counters
-        ("Hero of Iroas", "boosts", "counters placed", 0.127, 0.155),
+        # .815 instants and sorceries over a one-drop's turns x .208, x 1.14 in PIO
+        ("Akroan Crusader", "tokens", "yours", 0.175, 0.215),
+        # .513 over a four-drop's x .208 x .95, x 1.12 in its sets
+        ("Gnarlback Rhino", "card draw", "yours", 0.103, 0.126),
+        # .714 x .208 x .95 counters, x 1.15 in PIO
+        ("Hero of Iroas", "boosts", "counters placed", 0.146, 0.178),
         # ... on each of its 2.1 creatures and itself
         ("Phalanx Leader", "boosts", "counters placed", 0.40, 0.55),
-        # a spell at ANY creature: .714 x .717 x .95
-        ("Melancholic Poet", "life", "theirs", 0.44, 0.53),
+        # a spell at ANY creature: .714 x .717 x .95, x 1.75 in SOS
+        ("Melancholic Poet", "life", "theirs", 0.73, 0.89),
         # .1 of what a use of 2 damage at will takes (.536 a cast), and its 2 life
-        ("Labyrinth Champion", "removal", "theirs", 0.066, 0.082),
+        ("Labyrinth Champion", "removal", "theirs", 0.076, 0.092),
         # valiant: a spell or ability of yours, the spells counted
         ("Nettle Guard", "boosts", "yours", 0.10, 0.135),
         # an opponent's spell aimed at it is another event, .1 of its 1.283 rounds x .95
         ("Cactarantula", "card draw", "yours", 0.11, 0.135),
         # "a spell you control", its controller in the tree: .714 x .208 x .95 connives,
-        # a card seen for a card let go at .25
-        ("Illuminator Virtuoso", "card draw", "yours", 0.032, 0.039),
+        # a card seen for a card let go at .25, x .89 in its sets
+        ("Illuminator Virtuoso", "card draw", "yours", 0.028, 0.034),
         # Pacifism's lock on a creature another player controls (.83 casts held)
         ("Dog Umbra", "locks", "theirs: kept from attacking", 0.80, 0.86),
         ("Dog Umbra", "locks", "theirs: the body locked", 5.8, 7.0),
@@ -91,8 +91,9 @@ def test_a_spell_aimed_at_a_creature_is_counted_by_turn():
         # .674 cast x .95 x (.7 x 5 + .3 x 4) to a player; it had read the 4 alone
         ("Arrow Storm", "life", "aimed", 2.7, 3.3),
         ("Lightning Strike", "life", "aimed", 2.0, 2.45),
-        # 2.77 rounds x .47 attacks x the .34 with a Mount or a Vehicle, .19 and .18
-        ("Miriam, Herd Whisperer", "boosts", "counters placed", 0.24, 0.32),
+        # 2.77 rounds x .47 attacks x the .34 with a Mount or a Vehicle, .19 and .18; in
+        # OTJ .14 and .02
+        ("Miriam, Herd Whisperer", "boosts", "counters placed", 0.13, 0.162),
         # .871 cast x .95 x the .46 of three milled cards that hold no such card to take
         ("Fallaji Archaeologist", "boosts", "counters placed", 0.34, 0.41),
         # .871 cast x .286 others out as one is cast

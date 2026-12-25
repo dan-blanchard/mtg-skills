@@ -39,7 +39,8 @@ def test_the_counted_shares_are_the_scripts():
     [
         ("Magnificent End", "limited", 1.2614, 0.4615),
         ("Magnificent End", "brawl", 0.8447, 0.3285),
-        ("Tolarian Terror", "limited", 0.6518, 0.14923),  # from the code
+        # in DMU and FDN: 1.1 times the pooled instants and sorceries
+        ("Tolarian Terror", "limited", 0.7182, 0.1638),  # from the code
         ("Tolarian Terror", "brawl", 0.5058, 0.1205),
         ("Beastbond Outcaster", "limited", 0.40548, 0.14604),  # from the code
         ("Beastbond Outcaster", "brawl", 0.3157, 0.1148),

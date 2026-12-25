@@ -592,13 +592,13 @@ def _beside_plain_mana(link: ManaLink, links: Iterable[ManaLink]) -> bool:
     )
 
 
-def kind_share(kinds: Sequence[str], turn: int) -> float:
+def kind_share(kinds: Sequence[str], turn: int, board: Board | None = None) -> float:
     """The share of your casts on own turn ``turn`` that restricted mana for
     ``kinds`` may pay for: ``min(1, c_kind(t) / c_all(t))``, the larger kind's for
     several (``cost_impact.own_casts``: your mean casts a turn, measured on
-    limited); a :data:`_PLAYED` kind its share of the nonland cards a deck plays, on
-    every turn."""
-    every = ci.own_casts(_EVERY, turn)
+    limited, on a ``board`` in the asking card's own sets theirs); a :data:`_PLAYED`
+    kind its share of the nonland cards a deck plays, on every turn."""
+    every = ci.own_casts(_EVERY, turn, board)
     if every <= 0:
         return 0.0
 
@@ -606,7 +606,7 @@ def kind_share(kinds: Sequence[str], turn: int) -> float:
         if one.startswith(_PLAYED):
             name, _, asker = one.removeprefix(_PLAYED).partition(_ASKED_BY)
             return ck.settled(lambda at: ck.spell_share(name, at) or 0.0, asker)
-        return ci.own_casts(one, turn) / every
+        return ci.own_casts(one, turn, board) / every
 
     return min(1.0, max(share(one) for one in kinds))
 
@@ -628,6 +628,7 @@ class _Shares:
             for cells in self.table.values()
             for cell in cells.values()
         )
+        self.at = board
         self.board = str(data["meta"]["boards"][board.name])
         self.reaches = board.reaches
         self.statuses: set[str] = set()
@@ -737,6 +738,7 @@ class _RitualShares:
             "rituals"
         ]["cells"]
         self.turns = sorted(int(t) for t in self.cells)
+        self.at = board
         self.board = str(data["meta"]["boards"][board.name])
         self.statuses: set[str] = set()
         #: the net the share was measured on (G202): a ritual's net past it reads
@@ -766,7 +768,7 @@ def _allowed(shares: _Shares | _RitualShares, turn: int, got: float) -> float:
     if not shares.kinds:
         return got
     shares.statuses.add(STATED)
-    return got * kind_share(shares.kinds, turn)
+    return got * kind_share(shares.kinds, turn, shares.at)
 
 
 def is_ritual(link: ManaLink) -> bool:
@@ -1120,6 +1122,9 @@ def link_used(
     (row Q5.4) the ritual's reading (:func:`_as_a_ritual`)."""
     link = fed.on(link, card, board)
     word = card_link_word(link, card)
+    if word == RITUAL_CONDITION and not (met := gates.on(link, card)).conditional:
+        # a condition a file counts by turn (Dark Petition's spell mastery)
+        return link_used(met, card, board, note)
     if word:
         if word in _BY_WORD:
             if word == ONE_SHOT and qp.admits(link):

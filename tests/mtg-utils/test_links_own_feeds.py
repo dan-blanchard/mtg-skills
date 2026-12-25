@@ -264,9 +264,9 @@ def test_the_cards_own_hits_come_whole_and_the_others_by_their_kind():
 
 
 def test_a_kind_that_is_no_creature_type_reads_its_counted_share():
-    """Virulent Silencer, a nontoken artifact creature: its own .47 hits and .15 of the
-    .54 others' (the share of your creatures that are such, in the sets that play
-    them; the pooled 24 sets say .07): .55."""
+    """Virulent Silencer, a nontoken artifact creature: its own .47 hits and .31 of the
+    .54 others' (the share of your creatures that are such in its own set, EOE; .15 in
+    the sets that play them, .07 over the 24): .64."""
     (poison,) = (
         figure.value
         for family in card_readout(
@@ -275,7 +275,7 @@ def test_a_kind_that_is_no_creature_type_reads_its_counted_share():
         for figure in family.figures
         if figure.part.startswith("GivePlayerCounter")
     )
-    assert 0.53 < poison < 0.56
+    assert 0.61 < poison < 0.66
 
 
 def test_a_double_strikers_own_hit_counts_twice():

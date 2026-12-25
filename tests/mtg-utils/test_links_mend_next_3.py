@@ -77,7 +77,8 @@ def test_a_second_thing_given_up_with_the_land(name, family, part, low, high):
     [
         # A BACK WHOSE TURNING NOBODY READS TAKES NO COUNT: "{3}{U}, only with seven
         # cards in hand". The front's draw alone, .7 casts x about .55 cards
-        ("Jin-Gitaxias // The Great Synthesis", "card draw", "yours", 0.33, 0.46),
+        # (MOM casts .73 of the average deck's noncreature spells)
+        ("Jin-Gitaxias // The Great Synthesis", "card draw", "yours", 0.295, 0.36),
         # her back draws nothing and mills nothing; the front's own edict stays
         ("Sheoldred // The True Scriptures", "card draw", "yours", 0.0, 0.0),
         ("Sheoldred // The True Scriptures", "mill", "theirs", 0.0, 0.0),

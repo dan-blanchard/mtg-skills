@@ -27,9 +27,10 @@ def _near(value: float) -> object:
 @pytest.mark.parametrize(
     ("name", "tokens", "points"),
     [
-        # a soldier as it enters, and one for each Human each time it is used: its own
-        # beside the deck's, 2.1 of them a use (``token_counts.own_tokens``)
-        ("Horn of Gondor", 0.806 + 0.482 * 2.1, 4.64 + 3.77),
+        # a soldier as it enters, and one for each Human each time it is used: 1.1 of its
+        # own (``token_counts.own_tokens``) beside the deck's, a fifth more in LTR than
+        # over every set
+        ("Horn of Gondor", 0.806 + 0.482 * (1.1 + 1.2), 4.64 + 3.77 * 2.3 / 2.1),
         # "when you cast this spell and when this creature dies": one line, two events
         ("Eldrazi Repurposer", 0.84 + 0.495, 4.77 + 2.03),
         # "when this creature enters and whenever it attacks while saddled"

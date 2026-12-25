@@ -745,7 +745,7 @@ def as_they_cast(
         if kind == LAND_PLAYED:
             # a land is played on its player's own turn, theirs as often as yours
             return board.land_drop_on(turn) if which == "own" else 0.0
-        return casts_on(whose, which, kind, turn)
+        return casts_on(whose, which, kind, turn, board)
 
     side, _, kind = link.casts.partition(":")
     yours = side == "yours"

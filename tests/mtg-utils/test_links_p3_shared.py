@@ -195,10 +195,11 @@ def test_a_town_is_a_seventh_of_the_lands() -> None:
 
 
 def test_its_own_flash_at_the_counted_share() -> None:
-    """Dragon Grip: a creature of power 4 or more, .07 .23 .35 on turns 3, 5, 7."""
+    """Dragon Grip: a creature of power 4 or more, .32 .45 .49 of KTK's own turns 4, 6
+    and 8 (.14 .30 .38 of every set's)."""
     (line,) = learned_lines(test_card("Dragon Grip"), LIMITED)
     assert line.kind == "flash"
-    assert 0.2 <= line.amount <= 0.32
+    assert 0.35 <= line.amount <= 0.43
 
 
 def test_burn_away_takes_the_whole_graveyard() -> None:

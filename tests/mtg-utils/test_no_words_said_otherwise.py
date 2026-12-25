@@ -153,7 +153,7 @@ HOLDS: dict[str, str] = {
         enduring_story energy_uses evasion event_rates exile_until fit_average_deck
         fit_shape fit_worths flash_ambush general_inputs graveyard_counts
         graveyard_levels graveyard_supply haste_arrival kinds_beside kinds_by_set
-        kinds_held kinds_in_decks kinds_of_land kinds_played land_lead land_uses
+        kinds_held kinds_in_decks kinds_in_play_by_set kinds_of_land kinds_played land_lead land_uses
         life_at_most lock_auras loyalty_in_decks loyalty_uses mana_use_share
         narrowing_presence noncreature_supply own_cast_rates own_counts
         own_death_leaves own_fighter power_bound_keep protection_inputs protection_saves returns

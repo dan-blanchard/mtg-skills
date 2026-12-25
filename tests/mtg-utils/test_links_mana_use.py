@@ -539,25 +539,28 @@ def test_a_permanent_with_a_treasures_own_ability_is_held_as_a_treasure(board):
     assert mu.link_used(link, card, board) == (pytest.approx(got.yours), mu.HELD)
 
 
-#: Cabal Ritual's plain arm on every cast (G201), the fix round's ``hand_fix.py``
+#: Cabal Ritual's plain arm on every cast (G201), the fix round's ``hand_fix.py``; and
+#: the whole card: that arm on the casts without threshold, five mana on those with it
+#: (seven cards in your graveyard at .12 of its casts on limited)
 CABAL = (0.7315, 0.638)  # repinned: hold's level (slice H)
+CABAL_WHOLE = (0.819, 0.7385)
 
 
 @pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
 def test_an_instead_rituals_plain_arm_reads_on_every_cast(board):
     """G201: Cabal Ritual adds {B}{B}{B}, or five "instead" with threshold; every cast
-    adds at least the three, so its net 1 reads on every cast at the pooled share (not
-    on the 3 casts in 10 its arm's chance gives), and the threshold's extra stays
-    unsized with its word. The link's own row reads the same."""
+    adds at least the three, so its net 1 reads at the pooled share. The five are read
+    at the counted chance of threshold, two of their net three at the share (the third
+    keeps its word), and the two arms never both (decision 125)."""
     card = _card("Cabal Ritual")
     plain, upgrade = sorted(mi.counted_links(card), key=lambda link: link.amount or 0)
     assert (plain.net, upgrade.net) == (1, 3)
     assert mu.link_word(upgrade) == mu.RITUAL_CONDITION
     got = mu.mana_with_a_use(card, board)
-    want = CABAL[board is COMMANDER]
-    assert want * 0.995 < got.yours < want * 1.005
-    assert mu.RITUAL_CONDITION in {w for w, _verb in got.left}
-    assert mu.link_used(plain, card, board)[0] == pytest.approx(got.yours, rel=1e-12)
+    plainly, whole = CABAL[board is COMMANDER], CABAL_WHOLE[board is COMMANDER]
+    assert whole * 0.995 < got.yours < whole * 1.005
+    assert mu.link_used(upgrade, card, board)[1] == mu.RITUAL_BEYOND
+    assert mu.link_used(plain, card, board)[0] == pytest.approx(plainly, rel=5e-3)
 
 
 @pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
@@ -629,7 +632,6 @@ def test_tokens_held_at_once_spend_by_the_wider_rows():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Cabal Ritual", mu.RITUAL_CONDITION),
         ("Basalt Monolith", mu.ONE_SHOT),
         ("Cryptolith Fragment // Aurora of Emrakul", mu.ONE_SHOT),
     ],
@@ -637,16 +639,14 @@ def test_tokens_held_at_once_spend_by_the_wider_rows():
 # invariant: B7b only took the Lander's row out, words-1 the Spawn's; the other rows'
 # words held before
 def test_what_m2_leaves_unsized_keeps_its_word(name, word):
-    """Cabal Ritual's threshold arm, and one-shot mana the quick pass does not read as a
-    ritual (batch Q5b: an activated ability that keeps its permanent, which the link reads once: Basalt Monolith,
+    """One-shot mana the quick pass does not read as a ritual (batch Q5b: an activated ability that keeps its permanent, which the link reads once: Basalt Monolith,
     Cryptolith Fragment; a creature that spends itself, Goldhound, is read since Q5b)
-    read 0 for that link, with their words, though mana_made sizes them."""
+    reads 0, with its word, though mana_made sizes it."""
     card = _card(name)
     got = mu.mana_with_a_use(card, LIMITED)
     assert word in {w for w, _verb in got.left}
     assert mi.mana_made(card, LIMITED) > 0
-    if name != "Cabal Ritual":
-        assert got.yours == 0
+    assert got.yours == 0
 
 
 # ── slice M4: restricted mana (ADR-0070's amendment "mana that had a use: restricted

@@ -21,8 +21,8 @@ from mtg_utils.testkit import test_card
         ("Mardu Heart-Piercer", "removal", 0.41, 0.50),  # .375 / .7 x .85
         # another spell this turn, on a cast (.90)
         ("Loan Shark", "card draw", 0.60, 0.74),  # .524 / .7 x .90
-        # another Hero of yours, by turn: near .36 as it is cast
-        ("Hero in Training", "life", 0.52, 0.63),  # 1.113 / .7 x .36
+        # another Hero of yours, by turn: near .43 as it is cast in MSH
+        ("Hero in Training", "life", 0.61, 0.74),  # 1.113 / .7 x .43
     ],
 )
 def test_a_line_reads_its_conditions_counted_share(name, family, low, high):

@@ -30,8 +30,8 @@ def _classes(name):
 @pytest.mark.parametrize(
     ("name", "family", "part", "low", "high"),
     [
-        # .92 turns out, .30 instants and sorceries a turn, 1.8 saved each
-        ("Zaffai and the Tempests", "cost", "yours", 0.45, 0.55),
+        # .92 turns out, .55 instants and sorceries a turn in SOS, 1.8 saved each
+        ("Zaffai and the Tempests", "cost", "yours", 0.83, 1.01),
         # .789 entries x .915 for a target found and not answered; the body gone is an
         # average one of power 2 or less, for the share of its turns the Rangers stay
         # x .83: one of mana value 3 or less is there (shapes-7, br)

@@ -90,6 +90,7 @@ from typing import Any
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import (
+    card_kinds,
     gates,
     having,
     how_many,
@@ -1727,6 +1728,8 @@ def presence(
     why = unread(body)
     if why:
         return Presence(0, UNREAD, unread=why)
+    # what its size or its bar asks for, in the sets the card is played in
+    board = card_kinds.at_home(card, board)
     on = read_on(board)
     held = _held_on(card, body, board)
     if body.station is not None:

@@ -1308,6 +1308,10 @@ class Board:
     #: How often what those tokens' own trigger waits for comes on each own turn, over
     #: the turns they are out (:func:`token_fires`); empty for every other reading.
     token_fires: tuple[tuple[int, float], ...] = field(default=(), kw_only=True)
+    #: The counted sets the card this board is read for is played in, each with the
+    #: share of its copies there (``card_kinds.at_home``): what a kind amounts to is
+    #: read in them, where the file by set holds it. Empty: every count as joined.
+    sets: tuple[tuple[str, float], ...] = field(default=(), kw_only=True)
     #: Index N: the share of games that last at least N of your own turns
     #: (limited's from ``~/mtg/tuner-work/cause-graph/impact/board_counts.py``,
     #: ``board-counts.txt``, the phantom last turn dropped; Commander's from
@@ -4616,7 +4620,9 @@ def use_turns(
         )
     if delivery == "triggered:phase" or kind == "static":
         pass
-    elif delivery == "triggered:attacks" and not counted:
+    elif delivery == "triggered:attacks" and not (
+        counted or how_often.counts_attackers(event)
+    ):
         factor *= board.attack_rate
     elif kind == "triggered" and isinstance(event, how_often.Event) and rate is None:
         # any other event, at its counted rate by own turn (or the ladder's step)

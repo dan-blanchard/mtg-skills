@@ -80,6 +80,8 @@ AS_IT_DIES = "its death"
 #: ... as a creature of yours leaves, on either player's turn.
 AS_YOURS_LEAVES = "a creature of yours leaves"
 _A_CONDITION = "a condition"
+#: The verb of a link whose card is one its player searched for.
+_SEARCHED = "SearchLibrary"
 #: The end of the key a removal link gives what an attachment does to its creature.
 ON_HOST = "|host"
 _EXPLOIT = ":exploited"
@@ -526,12 +528,13 @@ def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | No
         marked = board.with_counter
         return lambda turn: 1 - board.none_named("yours", marked, turn=turn)
     if kind == holds.CAST_THIS_TURN:
-        casts = _own_casts()["own"]["instant_sorcery"]["mean"]
-        return lambda turn: min(casts[min(turn, len(casts)) - 1], 1)
+        from mtg_utils._analysis.links.cost_impact import own_casts
+
+        return lambda turn: min(own_casts("instant_sorcery", turn, board), 1)
     if kind == holds.SPENT_ON_IT:
         from mtg_utils._analysis.links.cost_impact import spent_share
 
-        return spent_share(least)
+        return spent_share(least, board)
     return _you_have(gate, board)
 
 
@@ -551,7 +554,9 @@ def _you_have(gate: Gate, board: Board) -> When | None:
             return lambda turn: turn_events.as_cast("gained", least, turn) or 0.0
         mine = gate.when != BOTH
         if least == 1 and having.this_turn(kind, 1, own=mine) is not None:
-            return lambda turn: having.this_turn(kind, turn, own=mine) or 0.0
+            return lambda turn: (
+                having.this_turn(kind, turn, own=mine, board=board) or 0.0
+            )
         event = _ENTERED.get(kind.removeprefix(having.ENTERS))
         return None if event is None else lambda turn: _in_the_turn(event, gate, turn)
     if kind == how_many.THEIR_LOSS or kind.startswith(how_many.PERMANENT):
@@ -1076,6 +1081,9 @@ def unit_gates(
     parts = [part for n, part in enumerate(said) if part not in said[:n]]
     found = [_gate(part, card, link) for part in parts]
     gates = tuple(dict.fromkeys(g for g in found if g is not None))
+    if getattr(link, "verb", "") == _SEARCHED:
+        # a card searched for is its player's pick, no card off the top (CR 701.23a)
+        gates = tuple(g for g in gates if g.kind != holds.LAND_REVEALED)
     return gates, alone and None not in found
 
 
@@ -1304,9 +1312,12 @@ def missed(link: object, card: dict) -> Gate | None:
             before = arm and (other.group, other.arm) == (arm.group, "rest")
         if type(one) is type(link) or not before or unit_of(card, one) != at:
             continue
-        first = on(one, card)
+        first = cast("Any", on(one, card))
         if getattr(first, "if_it_is_one", False) or may_miss(first):
-            return Gate(MISSED, first=first)
+            # what the whole line asks stands before both arms, :func:`_whole_line`'s
+            asked, _whole = _whole_line(link, card)
+            waits = tuple(gate for gate in first.waits_for if gate not in asked)
+            return Gate(MISSED, first=replace(first, waits_for=waits))
     return None
 
 
@@ -1390,6 +1401,41 @@ def beside[L](link: L, card: dict) -> L:
     return replace(one, beside_cast=asked, conditional=False, unpriced=unpriced)
 
 
+#: The words an attack counted by its attackers answers.
+_COUNTED_ATTACK = (_A_CONDITION, "a watched object the rate does not read")
+
+
+def _attack_row(unit: AbilityUnit, link: object) -> str:
+    """The counted row of an attack trigger that asks how many attack, where the line
+    asks nothing else: "a creature you control attacks alone" (CR 506.5) and "a player
+    attacks with five or more creatures". ``""`` for any other line."""
+    from mtg_utils._analysis.links import how_often
+
+    if getattr(link, "delivery", "") != "triggered:attacks":
+        return ""
+    if unit.origin != "trigger" or not hasattr(link, "rate_event"):
+        return ""
+    node = cast("Any", unit.node)
+    if getattr(getattr(node, "execute", None), "condition", None) is not None:
+        return ""
+    asks = cast("Any", getattr(node, "condition", None))
+    watched = getattr(node, "valid_card", None)
+    if tag_of(asks) == "Not":
+        alone = cast("Any", getattr(asks, "condition", None))
+        yours = getattr(watched, "controller", None) == "You"
+        if tag_of(alone) == "MinCoAttackers" and alone.minimum == 1 and yours:
+            return how_often.LONE_ATTACK
+        return ""
+    if tag_of(asks) != "EventTime":
+        return ""
+    asks = asks.condition
+    if tag_of(asks) != "AttackersDeclaredCount" or asks.comparator != "GE":
+        return ""
+    if getattr(asks.subject, "scope", None) != "TriggeringPlayer":
+        return ""
+    return f"{how_often.ANY_ATTACK}{asks.count}"
+
+
 def by_its_uses[L](link: L, card: dict) -> L:
     """``link`` with the growth of a line that counts its own uses on it (a gate of the
     kind :data:`GROWING`), one a use for the family to multiply."""
@@ -1434,9 +1480,16 @@ def on[L](link: L, card: dict) -> L:
     given = arm is not None and arm.arm == "taken"
     if not (one.conditional or arm):
         return link
+    if row := _attack_row(tree.units[index], one):
+        from mtg_utils._analysis.links import how_often
+
+        unpriced = tuple(w for w in one.unpriced if w not in _COUNTED_ATTACK)
+        event = how_often.Event(row)
+        return replace(one, rate_event=event, conditional=False, unpriced=unpriced)
     found, whole = unit_gates(card, tree, index, one)
-    if getattr(one, "top_is", ()):
-        # what the card on top is, the draw's own number reads (``DrawLink.top_is``)
+    if getattr(one, "top_is", ()) or getattr(one, "if_it_is_one", False):
+        # what the card on top is, the family's own number reads (``DrawLink.top_is``,
+        # ``ManaLink.if_it_is_one``)
         found = tuple(gate for gate in found if gate.kind != holds.LAND_REVEALED)
     several = getattr(one, "threshold", None)
     if several and not whole:

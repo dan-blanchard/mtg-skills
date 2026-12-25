@@ -44,7 +44,7 @@ from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.answers import NO_CONDITION
 from mtg_utils._analysis.links.boost_impact import holding
 from mtg_utils._analysis.links.boosts import PAID_THEN, BoostLink
-from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
+from mtg_utils._analysis.links.cost_impact import own_casts
 from mtg_utils._analysis.links.draw_impact import (
     IN_YOUR_HAND,
     UNREAD_FILTER,
@@ -352,8 +352,7 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
         # the turn it is given is one attack: "when it deals combat damage to a player"
         f *= board.combat_rate("damage_player")
     if link.waits:
-        casts = own_cast_rates_input()["yours"]["own"]["instant_sorcery"]["mean"]
-        got = tuple((t, n * casts[min(t, len(casts)) - 1]) for t, n in got)
+        got = tuple((t, n * own_casts("instant_sorcery", t, board)) for t, n in got)
     return tuple((turn, count * f) for turn, count in got)
 
 

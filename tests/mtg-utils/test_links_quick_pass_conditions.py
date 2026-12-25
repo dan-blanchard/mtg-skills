@@ -112,11 +112,10 @@ def test_an_opponents_life_lost_is_counted_by_turn_never_the_flat_value(name, bo
     assert mu.mana_with_a_use(card, BOARDS[board]).status == qp.QUICK
 
 
-def test_a_count_under_the_bar_keeps_the_ritual_reading():
+def test_a_counted_condition_is_read_with_its_ritual():
     """Dark Petition's spell mastery (two or more instant and sorcery cards in your
-    graveyard): a count of yours under the table's bar, IN; row Q1.6 reads the
-    lifted ritual times the one condition value, its net spent (hand.py: -0.8784
-    on limited)."""
+    graveyard): the counted share of its casts that find them (.43) of the three mana
+    beside its search, whose five pay for the search too (.74 of three used): .32."""
     link = _conditional_mana("Dark Petition")
     assert link.condition_reads == ((COND_THRESHOLD, 2),)
     assert qp.admits(link)
@@ -127,8 +126,7 @@ def test_a_count_under_the_bar_keeps_the_ritual_reading():
         mu.link_used(lk, card, BOARDS["limited"], notes.append)[0]
         for lk in mi.counted_links(card)
     )
-    assert -0.886 < value < -0.87
-    assert qp.QUICK in notes
+    assert 0.29 < value < 0.35
 
 
 def test_a_counters_creature_type_is_out():
