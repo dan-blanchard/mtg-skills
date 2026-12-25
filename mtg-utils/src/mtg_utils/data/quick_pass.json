@@ -5657,6 +5657,29 @@
    "example": "Runescale Stormbrood // Chilling Screech"
   },
   {
+   "id": "R2E.two_arms.j2",
+   "word": "errs.ERRS",
+   "family": "every",
+   "formula": "'another Villain and/or artifact': a permanent that is both counts twice",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the reading is the reader's own; the row says which way it errs"
+   },
+   "asks": {
+    "conditions": [],
+    "events": [
+     "both arms"
+    ],
+    "looked": ""
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "each arm's own count of permanents that enter, added: no file counts how many are of both",
+   "decision": "74, 75, 80; G723",
+   "example": "HYDRA Assault Robot"
+  },
+  {
    "id": "R2E.mirrored.j2",
    "word": "errs.ERRS",
    "family": "every",

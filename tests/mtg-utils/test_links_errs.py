@@ -29,6 +29,7 @@ EXAMPLES = {
     "R2E.revealed.j2": testkit.test_card("Bruse Tarl, Roving Rancher"),
     "R2E.kind.j2": testkit.test_card("Dwarfhold Champion"),
     "R2E.kind_cast.j2": testkit.test_card("Runescale Stormbrood // Chilling Screech"),
+    "R2E.two_arms.j2": testkit.test_card("HYDRA Assault Robot"),
     "R2E.mirrored.j2": testkit.test_card("Entropic Battlecruiser"),
     "R2E.grows.j2": testkit.test_card("The One Ring"),
     "R2E.narrowed.j2": testkit.test_card("Anim Pakal, Thousandth Moon"),

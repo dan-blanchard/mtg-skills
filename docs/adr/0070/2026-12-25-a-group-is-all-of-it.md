@@ -24,12 +24,12 @@ has '{2}, Sacrifice this creature: You gain 2 life'" is its controller's to use:
 .76), its lock stands, and their life is `seldom` gained (row LA.3). A creature turned into a Treasure and nothing else is
 still removed, by an Aura or by an effect (`DeathLink.retyped`: Vraska, Betrayal's Sting).
 
-**Every arm of an event counts** (`how_often._of_a_kind`): "another Dwarf or Equipment", an outlaw's five types. The arms no
-file counts read the ladder's step for one kind entering, once for all of them (HIGH where they are rarer than that). Kíli the
-Resourceful draws .41 cards, not .25. A kind beside a card type is an arm of its own too ("another Villain and/or artifact",
-`how_often.or_a_kind`): HYDRA Assault Robot deals 1.32 damage, not the artifacts' .78. One creature that is both counts twice, for
-no file counts them: HIGH. A removal that may take a spell instead says that no number reads that target
-(`families.OR_A_SPELL`): Aang, Swift Savior, Venser, Shaper Savant.
+**Every arm of an event counts** (`how_often._of_a_kind`): "another Dwarf or Equipment", an outlaw's five types. The arms
+no file counts read the ladder's step for one kind entering, once for all of them (HIGH where they are rarer than that).
+Kíli the Resourceful draws .41 cards, not .25. A kind beside a card type is an arm of its own too ("another Villain and/or
+artifact", `how_often.or_a_kind`): HYDRA Assault Robot deals 1.32 damage, not the artifacts' .78. One creature that is
+both counts twice, for no file counts them; the readout says HIGH (row R2E.two_arms.j2). A removal that may take a spell
+instead says that no number reads that target (`families.OR_A_SPELL`): Aang, Swift Savior, Venser, Shaper Savant.
 
 **An event's own filter is its share, never .7 of the whole event** (`aimed.event_of`, `rare_conditions.attacks_a_battle`,
 `how_often.stated_share`):

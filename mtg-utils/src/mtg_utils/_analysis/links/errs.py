@@ -18,7 +18,7 @@ from __future__ import annotations
 import functools
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-from mtg_utils._analysis.links import gates, growing, holds, how_often
+from mtg_utils._analysis.links import gates, growing, having, holds, how_often
 from mtg_utils._analysis.links import quick_pass as qp
 
 if TYPE_CHECKING:
@@ -34,6 +34,9 @@ WAYS = (HIGH.upper(), LOW.upper())
 _TURNED = {HIGH: LOW, LOW: HIGH}
 #: The key of an event narrowed by what no file counts, beside its row's own.
 _NARROWED = "narrowed"
+#: The key of an "or" one permanent may answer twice: a kind beside a card type.
+_BOTH_ARMS = "both arms"
+_CARD_TYPES = frozenset({"enters_artifact", "enters_creature", "enters_enchantment"})
 _CAST, _OUT = "cast", "out"
 
 
@@ -71,6 +74,8 @@ def of_event(row: str, *, narrowed: bool = False) -> tuple[Err, ...]:
     placed = any(how_often.is_placed(one) for one in parts)
     ladder = (_err(qp.row(how_often.LADDER_ROW)),) if placed else ()
     keys = [row] if _met("events", [row]) else parts
+    if any(map(having.enters, parts)) and _CARD_TYPES.intersection(parts):
+        keys = [*keys, _BOTH_ARMS]
     return ladder + _met("events", [*keys, *([_NARROWED] if narrowed else [])])
 
 
