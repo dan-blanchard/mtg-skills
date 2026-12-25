@@ -204,13 +204,31 @@ def makes_token(card: dict, subtype: str) -> bool:
 
 
 def gives_kind(card: dict, subtype: str) -> bool:
-    """Whether the card's own text makes other permanents of ``subtype``: a token, or
-    one of yours that becomes one of the kind beside its other types."""
-    return makes_token(card, subtype) or any(
-        tag_of(node) == "AddSubtype" and getattr(node, "subtype", None) == subtype
+    """Whether the card's own text makes other permanents of ``subtype``: a token, one
+    of yours that becomes one of the kind beside its other types, or a second of the
+    card itself (:func:`_copied_as_cast`)."""
+    return (
+        makes_token(card, subtype)
+        or _copied_as_cast(card, subtype)
+        or any(
+            tag_of(node) == "AddSubtype" and getattr(node, "subtype", None) == subtype
+            for tree in trees_for(dict(card))
+            for unit in tree.units
+            for node in _iter_typed_nodes(unit.node)
+        )
+    )
+
+
+def _copied_as_cast(card: dict, subtype: str) -> bool:
+    """Whether the card is a permanent of ``subtype`` that copies its own spell as it is
+    cast: the copy becomes a token beside it (CR 608.3f)."""
+    return any(
+        subtype in tree.card_subtypes
+        and unit.trigger_event == "cast_spell"
+        and tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
+        and any(tag_of(effect.node) == "CopySpell" for effect in unit.effects)
         for tree in trees_for(dict(card))
         for unit in tree.units
-        for node in _iter_typed_nodes(unit.node)
     )
 
 
@@ -798,7 +816,21 @@ def makes_of(card: dict, narrowed: Sequence[str]) -> bool:
     return any(
         made.source != AVERAGE and is_named(card, made, narrowed)
         for made in card_token_body_links(card)
-    ) or bool(_things(card, narrowed))
+    ) or bool(_things(card, narrowed) or _twin(card, narrowed))
+
+
+def makes_things(card: dict, narrowed: Sequence[str]) -> bool:
+    """Whether what the card makes of a kind is no creature (:func:`_things`)."""
+    return bool(_things(card, narrowed))
+
+
+def _twin(card: dict, narrowed: Sequence[str]) -> bool:
+    """Whether the card came with a second of itself of the one kind ``narrowed`` names
+    (:func:`_copied_as_cast`), there as long as it is."""
+    one = narrowed[0] if len(narrowed) == 1 else ""
+    return one.startswith(_OF_KIND) and _copied_as_cast(
+        card, one.removeprefix(_OF_KIND)
+    )
 
 
 def _things(
@@ -828,6 +860,59 @@ def _things(
         and "Creature" not in made
         and made & kinds
     )
+
+
+def _turns(
+    card: dict, narrowed: Sequence[str]
+) -> tuple[tuple[ConceptTree, int, object], ...]:
+    """The instructions of the card's lines that turn a creature of yours they target
+    into the one creature type ``narrowed`` names, for good ("It becomes a Bear in
+    addition to its other types"): its face, its line, the instruction. The card's own
+    change is its body's."""
+    if len(narrowed) != 1 or not having.is_creature_type(narrowed[0]):
+        return ()
+    kind = narrowed[0].removeprefix(_OF_KIND)
+    return tuple(
+        (tree, index, effect.node)
+        for tree in trees_for(dict(card))
+        for index, unit in enumerate(tree.units)
+        for effect in unit.effects
+        if tag_of(effect.node) == "GenericEffect"
+        and getattr(effect.node, "duration", None) == "Permanent"
+        for static in list_field(effect.node, "static_abilities")
+        if tag_of(getattr(static, "affected", None)) == "ParentTarget"
+        and any(
+            tag_of(mod) == "AddSubtype" and str(getattr(mod, "subtype", "")) == kind
+            for mod in list_field(static, "modifications")
+        )
+    )
+
+
+def turned_into(
+    card: dict, narrowed: Sequence[str], board: Board, turn: int, *, at: Moment
+) -> float:
+    """How many creatures of yours the card's own lines turned into the kind
+    ``narrowed`` names (:func:`_turns`) are there on own turn ``turn``, for each copy
+    out then: one a use, each staying as a creature does, no more than your others."""
+    from mtg_utils._analysis.links.body_presence import read_on
+    from mtg_utils._analysis.links.boost_impact import _stays
+    from mtg_utils._analysis.links.deaths import event_facts
+    from mtg_utils._analysis.links.effect_events_impact import unit_use_turns
+
+    found = _turns(card, narrowed)
+    if not found:
+        return 0.0
+    copies, total = _copies(card, board), 0.0
+    for tree, index, node in found:
+        unit = tree.units[index]
+        again = unit_repeats(unit, tree, attacks_again=True)
+        when = _AT_STEP.get(str(event_facts(tree, unit).get("step")), Moment.MAIN)
+        for on, times in unit_use_turns(card, tree.name, index, board, node):
+            if on < turn or (on == turn and when < at):
+                there = _stays(on, read_on(board), "creature", None).get(turn, 0.0)
+                total += times * there * copies.share(on, turn, 0, again=again)
+    others = sum(n * p for n, p in board.spread("yours", turn, out=True))
+    return min(total, others)
 
 
 def _things_alive(
@@ -976,9 +1061,10 @@ def own_number(
         waits=later,
     )
     at = moment(link)
-    return sum(one.count for one in own) + _things_alive(
+    things = _things_alive(
         card, narrowed, board, turn, at=at, but=unit, came=came, waits=later
     )
+    return sum(one.count for one in own) + things + int(_twin(card, narrowed))
 
 
 def _face_of(card: dict, made: TokenBodyLink) -> tuple[ConceptTree, tuple[str, ...]]:

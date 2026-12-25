@@ -9,6 +9,7 @@ from mtg_utils._analysis.links import (
     impact,
     mana_impact,
 )
+from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.token_counts import own_tokens
 from mtg_utils.testkit import test_card
@@ -129,3 +130,32 @@ def test_where_no_file_counts_a_type_half_your_creatures_stays():
     uses = impact.turns_out(5, COMMANDER, "mana_creature", wait=1)
     made = mana_impact.mana_made(test_card("The Notary Hobbits"), COMMANDER)
     assert 1.4 < made / (half * uses) < 1.8
+
+
+def test_a_creature_made_a_bear_each_combat_is_one_of_your_bears():
+    # one more each combat: .95, 1.7, 2.2, 2.5, 2.7 at ages 0 to 4, on .75 .47 .30 .18
+    # .10 turns out, 3.2 creature-turns at +2/+2 (2.0) an average creature: 6.4
+    links = card_boost_links(card := test_card("Beorn the Fierce"))
+    (static,) = (lk for lk in links if lk.held == "static")
+    assert 5.0 < boost_impact.link_boosted(static, card, LIMITED).value < 7.5
+
+
+def test_a_spell_that_copies_itself_brings_the_second_equipment():
+    # 1.07 where the average deck's other Equipment (.22) alone holds the condition
+    card = test_card("Brass Knuckles")
+    assert 3.2 < boost_impact.boosted(card, LIMITED).yours < 4.5
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # two Spawns given up 1.38, and as another option tapped on the 1.97 turns after,
+        # 1.1 of them there and 1.1 Eldrazi of the deck's: 5.7
+        ("Path of Annihilation", 5.0, 6.4),
+        # its own Food from the turn it came, there on .7 of the 1.93 turns, .3 of the
+        # deck's: 1.6 (one tap a game: .7)
+        ("Night of the Sweets' Revenge", 1.2, 2.0),
+    ],
+)
+def test_what_the_card_makes_taps_for_the_mana_it_hands_out(name, low, high):
+    assert low < mana_impact.mana_made(test_card(name), LIMITED) < high

@@ -28,6 +28,13 @@ card itself where it is one, the type's counted share of the others in the sets 
 "the battlefield" the opponent's creatures at the share too. Brawl and Commander count no type: half of your creatures
 stays there, or the card and its own tokens where they are more.
 
+**Beside made tokens.** A creature its own line TURNS INTO the kind for good (`token_counts.turned_into`: Beorn the
+Fierce's Bears) counts in the group's static, one a use, each an average creature (.10 to 5.4 points). A permanent spell
+that copies itself as it is cast has a second of itself beside it (CR 608.3f): Brass Knuckles' "two or more Equipment",
+1.07 to 3.9 points. "As long as you control a <kind>" on a boost asks the card's own too. A "{T}: Add" a static hands
+to a kind the card makes is each such permanent's on every own turn, no more one tap a game: Path of Annihilation's
+Spawns 1.17 to 2.1 mana that had a use, Night of the Sweets' Revenge's Food .24 to .53.
+
 **Who asks.** A use that waits out summoning sickness (CR 302.6) is no newcomer's: the tokens are those of the copies
 that came on an earlier turn. A chapter is asked of the Sagas that came so many turns before (CR 715.2b), and what the
 chapters before it made is three where they say three. What ONE resolution makes before it goes on ("create X Fractals,
@@ -45,4 +52,5 @@ beside 3.55 in the logs: the ruled reading, LOW for a card that is all loop.
   points a turn), by the two sizes' own rents 1.9 (Summon: Knights of Round 1.5 to 8.3).
 - Removal whose size counts such things reads one turn for all its uses, ONE at least (Smaug the Magnificent as before).
 - A must-attack token reads as any of its size: the attacks its player would not choose are taken as blocked (stated).
-- A creature the card TURNS INTO the kind (Beorn the Fierce's Bears) is not among its own yet.
+- HIGH: a Spawn kept to tap and given up at last is read as both; they are options (G748 (3)), and the mana family
+  adds its lines.

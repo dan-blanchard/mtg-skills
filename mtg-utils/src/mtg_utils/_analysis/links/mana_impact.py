@@ -111,7 +111,11 @@ from mtg_utils._analysis.links.mana import (
 )
 from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.core import _iter_typed_nodes
-from mtg_utils._card_ir.crosswalk.reads import filter_controller, filter_subtypes
+from mtg_utils._card_ir.crosswalk.reads import (
+    filter_controller,
+    filter_subtypes,
+    list_field,
+)
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import (
     ALWAYS,
@@ -550,11 +554,50 @@ def _amount(
     deck's colours, else the card's); any other count :data:`UNCOUNTED`."""
     if link.amount is not None:
         return float(link.amount)
+    if link.counts.startswith(_HANDED):
+        key = link.counts.removeprefix(_HANDED)
+        found = levels_of(
+            key, card or {}, board, turn, out=False, itself=False, asker=link
+        )
+        return sum(n * share for n, share in found)
     if link.counts == "tribe" and card and turn:
         counted = _of_a_type(link, card, board, turn)
         if counted is not None:
             return counted
     return count_on(link.counts, board, turn, card, deck)
+
+
+#: A count of the permanents a static hands its mana ability to (a key of ``how_many``
+#: after it).
+_HANDED = "handed:"
+
+
+def _tapped_by_its_own(link: ManaLink, card: dict) -> ManaLink:
+    """``link``, or where it is a "{T}: Add ..." a static hands to a kind of permanent
+    of yours the card's own lines make ("Eldrazi you control have ..." beside two
+    Eldrazi Spawn), the ability of each of them there: used on every own turn, by as many as are
+    out, a creature from the turn after (CR 302.6). Handed to what the card does not
+    make it stays one tap a game."""
+    from mtg_utils._analysis.links import token_counts
+    from mtg_utils._analysis.links.deaths import _narrowing
+
+    handed = (link.delivery, link.kind) == ("granted:activated", "mana")
+    if not handed or not link.tap or link.amount != 1 or link.back_face:
+        return link
+    for tree in trees_for(dict(card)):
+        for unit in tree.units if tree.name == link.card else ():
+            mods = list_field(unit.node, "modifications")
+            to = getattr(unit.node, "affected", None)
+            if filter_controller(to) != "You" or not any(
+                tag_of(mod) == "GrantAbility" for mod in mods
+            ):
+                continue
+            kind = tuple(t for t in _narrowing(to) if t != having.CREATURE)
+            if kind and token_counts.makes_of(card, kind):
+                key = _HANDED + having.YOURS + having.AND.join(kind)
+                sick = not token_counts.makes_things(card, kind)
+                return replace(link, unpriced=(), amount=None, counts=key, sick=sick)
+    return link
 
 
 def _of_a_type(link: ManaLink, card: dict, board: Board, turn: int) -> float | None:
@@ -1442,6 +1485,7 @@ def link_mana(
     what is known of the deck the card is in (:class:`ManaDeck`); ``share``
     reads it in mana that had a use (:data:`UseShare`; ``mana_use``), and
     ``held`` a token that spends itself there as a stock (:data:`HeldShare`)."""
+    link = _tapped_by_its_own(link, card)
     if _is_tapped_entry(link):
         return tapped_entry_price(link, card, board)
     return (
