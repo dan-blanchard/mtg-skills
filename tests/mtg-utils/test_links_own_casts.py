@@ -550,6 +550,17 @@ def test_a_counted_card_of_several_priced_ways_is_shared_out_over_them(
     assert low <= _figure(testkit.test_card(name), figure) <= high
 
 
+# invariant: the paragraph was split so before; no test held it
+def test_an_entering_is_counted_no_oftener_than_the_face_up_casts():
+    """Ponyback Brigade's one paragraph holds "enters" and "is turned face up": the
+    entering's part is no more than the casts face up (CR 708.8), turn by turn."""
+    card = testkit.test_card("Ponyback Brigade")
+    up, _down = fd.by_casting(card, COUNTED)
+    enters = oc.use(card, f"{card['name']}|0").uses
+    assert all(n <= cast + 1e-9 for n, cast in zip(enters, up[1:], strict=False))
+    assert 0 < sum(enters) <= sum(up) < sum(oc.of(card).casts) - 0.1
+
+
 # ── What the readout says ────────────────────────────────────────────────────
 
 
