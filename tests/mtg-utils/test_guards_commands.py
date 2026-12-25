@@ -298,9 +298,7 @@ def test_what_an_agent_does_not_delete(world: World, command: str, why: str):
         "rm -f {main}/mtg-utils/*.py.bak",
     ],
 )
-def test_no_delete_by_a_pattern_of_what_is_kept_or_outside(
-    world: World, command: str
-):
+def test_no_delete_by_a_pattern_of_what_is_kept_or_outside(world: World, command: str):
     for kind in ("slice-builder", ""):
         said = _ask(world, command, kind=kind)
         assert UNTOLD in said
@@ -333,7 +331,11 @@ def test_a_question_names_all_that_goes_and_a_refusal_beats_it(world: World):
         ("cd {tree} && git stash", "", "`git stash`: git's stashes"),
         ("cd {tree} && pkill -f x", "", "`pkill -f x`: a program is not stopped"),
         ("git -C {main} clean -fd", "", "`git clean` by hand"),
-        ("rm {temp}/guards/config.json", "slice-builder", "{temp}/guards/config.json: "),
+        (
+            "rm {temp}/guards/config.json",
+            "slice-builder",
+            "{temp}/guards/config.json: ",
+        ),
         ("dev-guards install --settings x.json; ls", "", "`dev-guards install --se"),
         ("dev-guards install --settings x.json", "slice-builder", "`dev-guards inst"),
     ],
@@ -413,8 +415,14 @@ def test_until_the_file_names_what_is_kept_all_of_our_own_is(world: World):
         ("uv cache clean --force a b", "clear uv's package cache of a b?"),
         ("uv cache prune", "clear uv's package cache of what is old?"),
         ("gh pr merge 3 --squash", "merge pull request 3 into GitHub's main, past"),
-        ("rm {temp}/guards/config.json", "change or delete {temp}/guards/config.json?\n"),
-        ("echo x > ~/.claude/settings.json", "change or delete {temp}/home/.claude/settings"),
+        (
+            "rm {temp}/guards/config.json",
+            "change or delete {temp}/guards/config.json?\n",
+        ),
+        (
+            "echo x > ~/.claude/settings.json",
+            "change or delete {temp}/home/.claude/settings",
+        ),
     ],
 )
 def test_the_main_session_puts_it_to_the_owner_in_three_lines(

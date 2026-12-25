@@ -86,8 +86,8 @@ class Step:
     ) -> Refuse:
         """What only the owner allows: a question from the main session, in three lines
         (what happens, how big it is, whether it can be made again). An agent is
-        refused: ``instead`` is what it does. A refusal opens with ``what`` it means.
-        ``writes``: a redirect may be."""
+        refused: ``instead`` is what it does, after ``what`` is meant. ``writes``: a
+        redirect may be."""
         if self.agent:
             return Refuse(f"{what}: {instead}")
         if not self.alone or (self.redirects and not writes):
@@ -206,8 +206,7 @@ def _by_pattern(command: Command) -> list[str]:
 
 
 def _delete(step: Step, command: Command) -> Refuse | None:
-    """A delete of whole folders: free in a work folder, but for the keep list. One by a
-    pattern is refused on the keep list and outside the work folders and worktrees."""
+    """Whole folders, or files by a pattern: free in work folders, not the keep list."""
     asked: list[str] = []
     for word in _by_pattern(command) if _deletes(command) is None else ():
         path = command.path(word)
@@ -243,9 +242,7 @@ def _delete(step: Step, command: Command) -> Refuse | None:
     return step.put(_names(asked), _NOT_YOURS, lambda: _what_goes(asked, step))
 
 
-_UNTOLD = (
-    "a {}delete of `{}`, which this command does not tell: name the full path"
-)
+_UNTOLD = "a {}delete of `{}`, which this command does not tell: name the full path"
 _NOT_YOURS = "not yours to delete: name it in your hand-back"
 
 
@@ -483,7 +480,9 @@ def _gh(step: Step, command: Command) -> str | Refuse | None:
         return _WROTE if _api_writes(words, command.here or "") else None
     if what == ["pr", "merge"]:
         n = next((w for w in words if w.isdigit()), "")
-        return step.put(f"`gh pr merge {n}`", _PUSHED, lambda: _pull(n)) if n else _PUSHED
+        return (
+            step.put(f"`gh pr merge {n}`", _PUSHED, lambda: _pull(n)) if n else _PUSHED
+        )
     if what[:1] == ["repo"] and what[1:] and what[1] in _REPO_WRITES:
         return _WROTE
     if (
@@ -669,23 +668,17 @@ def own_command(command: Command) -> str:
     return _MODULES.get(found.group(1), "")
 
 
-def _guards(step: Step, command: Command) -> str | None:
+def _guards(step: Step, command: Command) -> str | Refuse | None:
     what = own_command(command)
     if what in _CHECKER and step.kind != "method-checker":
         return f"`dev-guards {what}` is the method checker's word alone: launch one"
     if what == "install" and step.agent:
         return "the hooks are installed by the coordinator alone"
-    if what == "install" and "--settings" in command.words:
-        # it rewrites the work folders and the keep list: loosening is the owner's
-        return step.put(
-            "`dev-guards install --settings`",
-            "",  # an agent was refused above
-            lambda: [
-                f"change what the guards let go, by `{' '.join(command.words)}`?",
-                "It rewrites the work folders and the list of what is kept",
-                "No copy of the old list is kept",
-            ],
-        )
+    if what == "install" and "--settings" in command.words:  # loosening is the owner's
+        ran = f"change what the guards let go, by `{' '.join(command.words)}`?"
+        said = [ran, "It rewrites the work folders and the list of what is kept"]
+        said.append("No copy of the old list is kept")
+        return step.put("`dev-guards install --settings`", "", lambda: said)
     return None
 
 

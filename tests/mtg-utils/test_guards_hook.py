@@ -96,7 +96,9 @@ def test_only_running_a_kit_makes_it_one(world: World, command: str):
 def test_a_refusal_has_a_number_a_reason_and_a_row(world: World):
     got, said = world.say("Bash", STASH, agent="a1")
     assert got == "refuse"
-    assert said.startswith("REFUSED (command guard, no. 1): git's stashes are shared")
+    assert said.startswith(
+        "REFUSED (command guard, no. 1): `git stash`: git's stashes are"
+    )
     assert "tell the owner" in said
     assert _refusals(world) == [("command", "a1", "Bash: git stash")]
 
