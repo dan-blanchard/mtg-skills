@@ -649,6 +649,7 @@ def test_every_status_order_agrees_with_the_rank():
         assert mod.QUICK == families.QUICK
 
 
+# invariant: it looks at every ranking place there is; `_rank` came with this change
 def test_no_status_order_under_the_links_escapes_the_pin():
     pinned = {*_status_sites(), *CONSTANT_SITES, *LEFT_ALONE}
     assert _ranking_sites() <= pinned, sorted(_ranking_sites() - pinned)

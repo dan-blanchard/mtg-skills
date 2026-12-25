@@ -416,6 +416,8 @@ def test_a_saddling_is_held_to_the_points_it_brings(name, low, high):
         ("Unswerving Sloth", -1.15, -0.9),
     ],
 )
+# invariant: three hands were drawn anew for the sets' own decks, read since the line
+# before; what one use does at once moves none of them
 def test_others_tapped_cost_what_they_lose_on_the_turns_they_are_there(name, low, high):
     assert low < sum(f.value for f in _parts(name).values()) < high
 

@@ -299,6 +299,7 @@ def test_a_choice_among_keywords_is_read_as_one_of_them():
             assert max(alone) < sum(alone), name
 
 
+# invariant: `_between` alone changed, and only for a hand of 0
 def test_a_progress_toward_a_count_on_its_own_card_is_out():
     """F4a: Earthbender Ascension's reflexive "if it has four or more quest counters"
     is on its trample grant (the tree's condition, carried by the link) and its count
