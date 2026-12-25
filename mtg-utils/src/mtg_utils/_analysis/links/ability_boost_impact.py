@@ -1061,7 +1061,8 @@ def _gain(unit: BoostLink, card: dict, board: Board, turn: int, k: int) -> float
     if unit.who == _SELF:
         return _self_gain(unit, card, turn, k)
     reach = bi.group_reach if unit.who == _GROUP else bi.pick_reach
-    n, cell = reach(unit, card, board, turn)
+    # (``each_of`` 1: the second target of an ability is added here, once)
+    n, cell = reach(replace(unit, each_of=1), card, board, turn)
     if unit.who == _ONE and unit.chosen_by_one > 1:
         # its second target is there where a second creature is
         n += n * _count(board, turn)["p_others_given_1"]

@@ -40,6 +40,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, NamedTuple, cast
 
 from mtg_utils._analysis.links import supplies
+from mtg_utils._analysis.links.outcomes import LINE
 from mtg_utils._card_ir.crosswalk import reads as r
 from mtg_utils._card_ir.crosswalk.boosts import OBJECT_FILTER_TAGS, named_object
 from mtg_utils._card_ir.crosswalk.core import (
@@ -5063,11 +5064,6 @@ def site(tree: ConceptTree, node: object) -> Site | None:
     return None if key is None else _site(tree, tt, key)
 
 
-#: The origin :func:`place_of` gives an instruction of a spell with no modes: its lines
-#: are one use, whatever units phase makes of them.
-LINE = "line"
-
-
 def lines_all_done(tree: ConceptTree) -> bool:
     """Whether every spell line of ``tree`` is done as the spell resolves (CR 608.2c): a
     spell with no modes (Hymn of the Faller). A modal card read on a way that takes
@@ -5120,16 +5116,18 @@ EVENTS_OWN = "event"
 _ONE_OBJECT: Mapping[str, str] = {"SelfRef": "itself", "TriggeringSource": EVENTS_OWN}
 
 
-def acts_on(tree: ConceptTree, node: object) -> str:
+def acts_on(tree: ConceptTree, node: object, on: object = None) -> str:
     """Whose object the instruction ``node`` acts on, as the place of the instruction
     that names it (:func:`place_of`): an earlier one's of its ability for "that
     creature" ("put a +1/+1 counter and a reach counter on target creature": one
-    creature, two instructions), its own for a target or a group of its own. A target
+    creature, two instructions), its own for a target or a group of its own. ``on``:
+    the object a grant's static names, where the grant has no target of its own ("it
+    gains first strike": Legion Leadership). A target
     another player chooses ("then destroy target creature of an opponent's choice" —
     Diaochan, Artful Beauty) is read by every number as its controller's own aim, so it
     is no second object beside theirs."""
     here = place_of(tree, node)
-    target = tag_of(getattr(node, "target", None)) or ""
+    target = tag_of(getattr(node, "target", None)) or tag_of(on) or ""
     if target in _ONE_OBJECT:
         return _ONE_OBJECT[target]
     unit = _own_unit(tree, terms(tree).key_of(node))

@@ -1419,6 +1419,8 @@ def _each_creatures(link: BoostLink, card: dict) -> tuple[tuple[BoostLink, ...],
             and lk.who == _ONE
             and lk.side in _SIDES
             and not (lk.conditional or lk.parked or lk.narrowed)
+            # a loss of power is on theirs, in the same fight (Rookie Mistake)
+            and min(lk.power or 0, lk.toughness or 0) >= 0
         ):
             by.setdefault(lk.acts_on, []).append(lk)
     # "another target creature" comes after the one it is other than

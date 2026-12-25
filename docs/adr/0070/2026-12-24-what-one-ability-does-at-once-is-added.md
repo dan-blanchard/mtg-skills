@@ -32,8 +32,8 @@ place that adds.
 too). "Up to two target creatures each get +1/+0": a second one where a second attacks (Coordinated
 Assault: .27 to .38 creatures kept). Two instructions on two creatures read the same way, the
 first one named whole, for only the other is "up to one" (Mabel's Mettle, Martial Glory .18 to
-.26). An ability's pump reads a second creature out (Quickbeam,
-Upstart Ent 1.41 to 2.55). A doubling of the counters just put on every creature is on every
+.26). An ability's pump on two targets read its second creature already
+(row B6.7: Quickbeam) and stands. A doubling of the counters just put on every creature is on every
 creature (Fangs of Kalonia, overloaded), and one on "each creature you control" reaches a second
 where that one holds a counter too (Bristly Bill). The targets an ability's OTHER instructions
 name are no second pump: a pump that then fights reads one creature, as before (Clear Shot).

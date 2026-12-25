@@ -76,6 +76,7 @@ from mtg_utils._analysis.links.deaths import (
 )
 from mtg_utils._analysis.links.outcomes import (
     CONDITIONED,
+    LINE,
     Branch,
     GroupKey,
     arm_chance,
@@ -84,7 +85,6 @@ from mtg_utils._analysis.links.outcomes import (
 )
 from mtg_utils._analysis.links.outcomes import add as _add
 from mtg_utils._analysis.links.supplies import Refill, Uses
-from mtg_utils._analysis.links.terms import LINE
 from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
 from mtg_utils._card_ir.crosswalk.reads import (
     DISTINCT_FROM_PREDICATE,
@@ -7484,7 +7484,7 @@ def _uses(scored: Sequence[tuple[float, Any]]) -> list[list[tuple[float, Any]]]:
     """``scored`` (one ability key's links) by the uses only one of which happens: its
     units and, in each, the options of its choice (``option``, ``mode``), and of an "X
     or Y" (``either``) the branch that brings the most. The lines of a spell with no
-    modes are one use (``terms.LINE``), and so are two units one outcome's arms are
+    modes are one use (``outcomes.LINE``), and so are two units one outcome's arms are
     printed over (Precipitous Drop's "-5/-5 instead")."""
 
     def unit_of(link: object) -> tuple[str, str]:
@@ -7567,12 +7567,15 @@ def _happens(
 ) -> float:
     """The parts of one use added, its weighed outcomes each at its chance."""
     weighed = _weighed_by_use(parts, kinds)
+    # what says no instruction (a rule's own link, a token maker's) is never added
+    said = all(getattr(link, "instruction", "") for _got, link in parts)
+    together = _add if said else max
     if not any(weighed.values()):
-        return _add([got for got, _link in parts])
+        return together([got for got, _link in parts])
     return combine(
         [(got, _Outcomes(weighed[id(link)])) for got, link in parts],
         value=_asked((o for outcomes in weighed.values() for o in outcomes), board),
-        together=_add,
+        together=together,
         reads_its_share=_reads_its_share,
         opponents=board.opponents,
     )
@@ -7615,17 +7618,25 @@ def taken_beside(card: dict, side: Side) -> Beside:
     the best stands whole, and each further one is read with the creatures the ones
     before it take gone (``Board.taken``: Conduct Electricity). A sweep beside a
     sweep, or a target beside a sweep, both by damage or -N/-N: the creatures the two
-    together kill and neither did alone (Glistening Deluge, Wildfire Howl). A sweep of
-    "each other" creature beside its target, or of another part of the combat (Fight
-    to the Death), is added whole. Every other pair that may take the same creatures,
-    and "all others with the same name", whose share nobody counted, stay the better
-    one: LOW."""
+    together kill and neither did alone (Glistening Deluge, Wildfire Howl). On your side
+    a creature given up for certain and one the removal beside it COULD be aimed at are
+    two readings, the better one: a price is one price (Grist, the Hunger Tide). A
+    sweep of "each other" creature beside its target, or of another part of the combat
+    (Fight to the Death), is added whole. Every other pair that may take the same
+    creatures, and "all others with the same name", whose share nobody counted, stay
+    the better one: LOW."""
 
     def read(link: DeathLink, on: Board) -> float:
         return card_per_use(card, link, on, side)
 
     def taken(parts: list[tuple[float, Any]], board: Board) -> list[tuple[float, Any]]:
         each = one_each(parts)
+        if side == "yours":
+            sure = [one for one in each if one[1].whose == "yours"]
+            if_aimed = [one for one in each if one[1].whose != "yours"]
+            if sure and if_aimed:
+                worth = _add([got for got, _link in sure])
+                each = sure if worth > _add([got for got, _ in if_aimed]) else if_aimed
         aimed = sorted(
             (one for one in each if one[1].reach != "all"), key=lambda one: -one[0]
         )
@@ -7905,11 +7916,11 @@ def sum_by_ability(scored: list[tuple[float, Any]], event_rate: float = 1.0) -> 
     """The values of a card's links (each with its ``ability``:
     ``deaths.ability_key``) added over separate abilities, the best within
     each (what one use of it does by several instructions is added before this,
-    :func:`outcomes_weighed`: the best is among its uses), and the best face: a card's
-    faces are one in play at a time (Dan's decision, 2026-11-30). A use of the card
-    from the hand (``hand:`` keys) and a trigger on an event the board has no rate for are each the
-    alternative to the rest: the better of the best such link and the
-    rest's sum. An ability that works only from the graveyard
+    :func:`outcomes_weighed`: the best is among its uses), and the best face: a
+    card's faces are one in play at a time (Dan's decision, 2026-11-30). A use of
+    the card from the hand (``hand:`` keys) and a trigger on an event the board has
+    no rate for are each the alternative to the rest: the better of the best such
+    link and the rest's sum. An ability that works only from the graveyard
     (``graveyard:`` keys) is used after the card's stay, so it is added to
     the rest, the better of the stay and an ability that ends it. On a face
     with a main effect of its own, such a trigger

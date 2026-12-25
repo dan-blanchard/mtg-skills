@@ -80,8 +80,6 @@ def test_one_use_takes_several_kinds() -> None:
         ("Mabel's Mettle", "yours, kept by a trick", 0.25, 0.28),
         # 2.81 cast on one creature; overloaded, two counters on each: 1.12 twice
         ("Fangs of Kalonia", "yours", 4.80, 5.20),
-        # +2/+2 and trample 1.41, a second creature beside it four turns of five
-        ("Quickbeam, Upstart Ent", "yours", 2.40, 2.70),
         # .33 for one creature's doubling, a second with a counter .14 of the time
         ("Bristly Bill, Spine Sower", "yours", 3.45, 3.50),
     ],
@@ -144,6 +142,19 @@ def test_the_arms_of_two_units_are_one_outcome() -> None:
 # invariant: a removal of attackers alone reads the share of creatures that attack
 def test_a_removal_of_one_side_of_combat_reads_as_it_did() -> None:
     assert 0.19 <= _figure("Ride Down", "removal", "theirs") <= 0.23
+
+
+# invariant: an ability's second target was read already, once ("up to two target
+# creatures each get +2/+2 and gain trample": Quickbeam)
+def test_an_abilitys_second_target_is_added_once() -> None:
+    assert 1.34 <= _figure("Quickbeam, Upstart Ent", "boosts", "yours") <= 1.48
+
+
+# invariant: a creature given up and the removal it pays for, aimed at one of yours,
+# are two readings: the better one (a price is one price)
+def test_a_price_is_not_added_to_what_it_pays_for() -> None:
+    took = im.impact(test_card("Grist, the Hunger Tide"), LIMITED, "yours")[0]
+    assert 0.87 <= took <= 0.95
 
 
 # invariant: a pump and a fight name two creatures, one of them pumped

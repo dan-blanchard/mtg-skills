@@ -2342,7 +2342,7 @@ def _generic_links(
                 condition=_condition(unit, node, st),
                 second_of=_second_of(unit, node),
                 instruction=terms.place_of(tree, node),
-                acts_on=terms.acts_on(tree, node),
+                acts_on=terms.acts_on(tree, node, affected),
                 each_of=_each_of(unit, node),
                 price=price_of(unit, node),
                 price_kind=price_kind_of(unit),
