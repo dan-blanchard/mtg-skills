@@ -140,7 +140,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import card_kinds as ck
-from mtg_utils._analysis.links import fed, gates, how_many
+from mtg_utils._analysis.links import fed, gates, how_many, taken_together
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.body_presence import split_levels
 from mtg_utils._analysis.links.deaths import (
@@ -1524,6 +1524,20 @@ def _one_use(items: list[tuple[_Both, DeathLink]], board: Board, card: dict) -> 
     return out
 
 
+def _all_swept(links: Iterable[DeathLink], card: dict, board: Board) -> float:
+    """The share of the uses that take every creature by a mode beside the others
+    ("choose one or more: exile all artifacts, all creatures, ...": Farewell): an
+    artifact creature is taken once, and the removal number counts it."""
+    return max(
+        (
+            taken_together.always_taken(link, card, board)
+            for link in links
+            if link.creature and link.reach == "all" and not link.narrowed
+        ),
+        default=0.0,
+    )
+
+
 def _summed(scored: list[tuple[_Both, DeathLink]], board: Board, card: dict) -> _Both:
     """A card's links summed as the removal number sums them: each ability's
     instructions and weighed outcomes taken together as one use of it
@@ -1631,8 +1645,11 @@ def _side(
         # one aimed at a single permanent takes a creature or one of these
         into = mine if link.reach == "all" else alternative
         into.append((got._replace(creatures=Kinds()), link))
+    left_over = 1 - _all_swept(built, card, board)
     own = _summed(
-        [(_Both(t.kinds, t.creatures), link) for t, link in mine], board, card
+        [(_Both(t.kinds, t.creatures.times(left_over)), lk) for t, lk in mine],
+        board,
+        card,
     )
     other = _summed([(_Both(t.kinds), link) for t, link in alternative], board, card)
     return (

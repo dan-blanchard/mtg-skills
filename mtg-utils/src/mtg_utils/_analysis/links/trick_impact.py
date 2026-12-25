@@ -96,7 +96,7 @@ from mtg_utils._analysis.links.boosts import (
     folded_keywords,
     link_word,
 )
-from mtg_utils._analysis.links.choices import own_choice
+from mtg_utils._analysis.links.choices import another_option, own_choice
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import (
@@ -528,6 +528,12 @@ def _fights(card: dict, face: str) -> bool:
     )
 
 
+def _of_its_use(lk: BoostLink, link: BoostLink) -> bool:
+    """Whether ``lk`` is of ``link``'s own ability unit and no other option of a choice
+    inside it ("your choice of double strike or lifelink")."""
+    return lk.unit == link.unit and not another_option(lk, link)
+
+
 def trick_row(
     link: BoostLink, card: dict, *, alone: bool = False, met: bool = False
 ) -> tuple[str, str]:
@@ -547,7 +553,7 @@ def trick_row(
     every = [
         lk
         for lk in card_boost_links(card)
-        if lk.card in faces and (not alone or lk.unit == link.unit)
+        if lk.card in faces and (not alone or _of_its_use(lk, link))
     ]
     held = [lk for lk in every if one_turn(lk)]
     pop = trick_inputs()["population"]
@@ -1127,8 +1133,9 @@ def _of_a_chain(link: BoostLink, card: dict, board: Board) -> Trick | None:
     average creature's, on a creature an opponent may control, is a fight won as by a
     pump of the difference; a second keyword the spell's own creature gets under a
     condition ("Delirium -- that creature gains double strike") adds its opponent's
-    life alone, on the row's ladder step (the kills are the first keyword's, one
-    measured group)."""
+    life alone, at the counted chance of the condition, else on the row's ladder step
+    (the kills are the first keyword's, one measured group): a part beside the first's
+    (:data:`RIDER_MARK`)."""
     row = qp.row(CHAIN_ROW)
     if link.base_set and link.who == _ONE and link.side in ("either", "theirs"):
         low = -(_raised(link, card, board, down=True).power or 0)
@@ -1141,8 +1148,9 @@ def _of_a_chain(link: BoostLink, card: dict, board: Board) -> Trick | None:
     if not step or folded_keywords(link) != {"doublestrike"}:
         return None
     got = _read(link, card, board, trick_inputs()["read"]["R2"]["strike"])
-    share = qp.step(step)
-    return qp.marked(replace(got, kills=0.0, kept=0.0, damage=got.damage * share), row)
+    share = _rider_share(link, card, board, qp.step(step))
+    got = replace(got, kills=0.0, kept=0.0, damage=got.damage * share)
+    return qp.marked(replace(got, marks=(*got.marks, RIDER_MARK)), row)
 
 
 def _alone_word(link: BoostLink) -> str:
@@ -1256,7 +1264,7 @@ def _wide_pump(link: BoostLink, card: dict) -> tuple[BoostLink, ...]:
     held = [
         lk
         for lk in card_boost_links(card)
-        if lk.unit == link.unit and one_turn(lk) and not (lk.conditional or lk.parked)
+        if _of_its_use(lk, link) and one_turn(lk) and not (lk.conditional or lk.parked)
     ]
     if (
         any(lk.delivery != _SPELL for lk in held)
@@ -1383,7 +1391,7 @@ def _each_creatures(link: BoostLink, card: dict) -> tuple[tuple[BoostLink, ...],
     by: dict[str, list[BoostLink]] = {}
     for lk in card_boost_links(card):
         if (
-            lk.unit == link.unit
+            _of_its_use(lk, link)
             and one_turn(lk)
             and lk.who == _ONE
             and lk.side in _SIDES
@@ -1463,31 +1471,39 @@ def tricks(card: dict, board: Board) -> Tricks:
     """``card``'s trick number on ``board``: every one-turn link's
     :class:`Trick`; the sized ones' events counted once an ability (its links
     read the same cast) and added over abilities. The modes of one choice are compared,
-    each at its full number: a fight (its kills, its creatures kept, its damage) is one
-    mode's whole, the life and the power lowered each the best mode's; of a card that
+    each at its full number and as one whole (its fights and its life); of a card that
     lets one cast take more than one, those it takes (:mod:`taken_together`)."""
     links = tuple(lk for lk in card_boost_links(card) if one_turn(lk))
     parts = tuple(link_trick(lk, card, board) for lk in links)
     each = list(zip(parts, links, strict=True))
-    once = {_once_key(p, lk): (p, lk) for p, lk in reversed(each) if p.row}
+    # a choice inside one instruction ("+1/+1 and gains your choice of deathtouch or
+    # lifelink"): what happens whatever is chosen is in each option's own fight
+    chosen = {lk.unit for p, lk in each if p.row and own_choice(lk.option)}
+    once = {
+        _once_key(p, lk): (p, lk)
+        for p, lk in reversed(each)
+        if p.row and (own_choice(lk.option) or lk.unit not in chosen)
+    }
     quick = any(p.status == qp.QUICK for p, _lk in once.values())
     # one lifelink a cast, whichever of the ability's links gives it
-    life: dict[_Key, tuple[Trick, BoostLink]] = {}
+    life: dict[_Key, float] = {}
     for part, link in each:
         key = _once_key(part, link)
-        if key not in life or part.life > life[key][0].life:
-            life[key] = (part, link)
-
-    fights = [((p.kills, p.kept, p.damage), lk) for p, lk in once.values()]
-    kills, kept, damage = _over_modes(fights, 3 * (0.0,), card, board)
-    lives = [((p.life,), lk) for p, lk in life.values()]
-    lowered = [((p.lowered,), lk) for p, lk in once.values()]
+        life[key] = max(part.life, life.get(key, 0.0))
+    kills, kept, damage, gained, lowered = _over_modes(
+        [
+            ((p.kills, p.kept, p.damage, life.pop(key), p.lowered), lk)
+            for key, (p, lk) in once.items()
+        ],
+        card,
+        board,
+    )
     return Tricks(
         kills=kills,
         kept=kept,
         damage=damage,
-        life=_over_modes(lives, (0.0,), card, board)[0],
-        lowered=_over_modes(lowered, (0.0,), card, board)[0],
+        life=gained + math.fsum(life.values()),
+        lowered=lowered,
         parts=parts,
         words=tuple(dict.fromkeys(p.word for p in parts if p.word)),
         status=(qp.QUICK if quick else STATED) if once else "",
@@ -1501,48 +1517,53 @@ def _once_key(part: Trick, link: BoostLink) -> _Key:
     return part.ability, own_choice(link.option), RIDER_MARK in part.marks
 
 
+#: One cast's kills, creatures kept, damage, life gained and power lowered.
+_NOTHING = (0.0, 0.0, 0.0, 0.0, 0.0)
+
+
+def _rank(figures: Sequence[float]) -> tuple[float, float, float]:
+    """What one of two modes is the better one by: the creatures it kills and keeps,
+    then the life points, then the power it lowers. Our own order: nothing counts the
+    three in one unit."""
+    kills, kept, damage, life, lowered = figures
+    return kills + kept, damage + life, lowered
+
+
 def _over_modes(
-    read: Sequence[tuple[tuple[float, ...], BoostLink]],
-    none: tuple[float, ...],
-    card: dict,
-    board: Board,
+    read: Sequence[tuple[tuple[float, ...], BoostLink]], card: dict, board: Board
 ) -> tuple[float, ...]:
-    """The figures of ``read`` added (``none`` with no part), but of the modes of one
-    choice the best (the creatures first, then the life points, the last figure), or
-    those one cast may take together: a second one on one creature where a second one
-    attacks (CR 608.2c: both are done)."""
-    whole = [figures for figures, _link in read]
-    total = list(none)
-    choices: dict[str, dict[Option, list[int]]] = {}
-    for at, (_part, link) in enumerate(read):
+    """The figures of ``read`` (in the order of :data:`_NOTHING`) added, but of the
+    modes of one choice the best (:func:`_rank`), or those one cast may take together: a
+    second one on one creature where a second one attacks (CR 608.2c: both are done)."""
+    total = list(_NOTHING)
+    choices: dict[str, dict[Option, tuple[list[float], BoostLink]]] = {}
+    for figures, link in read:
         option = own_choice(link.option)
         if option is None:
-            total = [a + b for a, b in zip(total, whole[at], strict=True)]
-        else:
-            choices.setdefault(option.choice, {}).setdefault(option, []).append(at)
+            total = [a + b for a, b in zip(total, figures, strict=True)]
+            continue
+        modes = choices.setdefault(option.choice, {})
+        had, _link = modes.get(option, (_NOTHING, link))
+        modes[option] = [a + b for a, b in zip(had, figures, strict=True)], link
     for modes in choices.values():
-        added = {
-            one: [sum(of) for of in zip(*(whole[at] for at in ats), strict=True)]
-            for one, ats in modes.items()
-        }
-        # a creature killed or kept is worth more than the life points beside it
-        ranks = {one: (sum(got[:-1]) or 0.0, got[-1]) for one, got in added.items()}
-        fights = any(rank[0] for rank in ranks.values())
-        worth = {one: rank[0] if fights else rank[1] for one, rank in ranks.items()}
-        best = max(ranks, key=lambda one: ranks[one])
-        first = read[modes[best][0]][1]
-        picks = ((1.0, ((best, 1.0),)),)
-        if taken_together.several(first):
-            picks = taken_together.taken(worth, first, card, board)
+        order = sorted(modes, key=lambda one: _rank(modes[one][0]))
+        picks: tuple[tuple[float, taken_together.Picked], ...]
+        picks = ((1.0, ((order[-1], 1.0),)),)
+        if taken_together.several(modes[order[-1]][1]):
+            worth = {
+                one: float(place) if any(modes[one][0]) else 0.0
+                for place, one in enumerate(order, 1)
+            }
+            picks = taken_together.taken(worth, modes[order[-1]][1], card, board)
         for share, picked in picks:
             for at, (one, some) in enumerate(picked):
-                link = read[modes[one][0]][1]
+                figures, link = modes[one]
                 there = 1.0
                 if at and link.who == _ONE:
                     there = bi.creatures_reached(at + 1, board, board.attack_rate)
                     there -= bi.creatures_reached(at, board, board.attack_rate)
                 by = share * some * there
-                total = [a + b * by for a, b in zip(total, added[one], strict=True)]
+                total = [a + b * by for a, b in zip(total, figures, strict=True)]
     return tuple(total)
 
 

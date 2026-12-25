@@ -370,6 +370,14 @@ def own_choice(option: Option | None) -> Option | None:
     return option
 
 
+def another_option(one: object, other: object) -> bool:
+    """Whether two links are two options of one choice: no use does both for that."""
+    first, second = (own_choice(getattr(lk, "option", None)) for lk in (one, other))
+    if first is None or second is None:
+        return False
+    return first.choice == second.choice and first.option != second.option
+
+
 def of_its_half[L: Any](tree: ConceptTree, links: Iterable[L]) -> tuple[L, ...]:
     """The ``links`` of one face, those with no option of their own marked with the
     face's half (:func:`halves`): a keyword's and a land's entry have no unit to ask."""
@@ -491,6 +499,16 @@ def _ability_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
                 yield id(node), option
 
 
+def _grants_a_keyword(effect: object) -> bool:
+    """Whether an instruction gives a keyword and nothing else."""
+    changes = [
+        tag_of(change)
+        for static in list_field(effect, "static_abilities")
+        for change in list_field(static, "modifications")
+    ]
+    return bool(changes) and set(changes) == {"AddKeyword"}
+
+
 def _either_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
     """ "Tap or untap target ..." (G581): the two branches are two options."""
     for index, unit in enumerate(tree.units):
@@ -508,7 +526,11 @@ def _either_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
             # +1/+1 counters or Servos (CR 702.123a)
             kinds = {tag_of(e) for e in effects}
             tokens = len(effects) > 1 and kinds in ({"Token"}, {"Token", "PutCounter"})
-            if not (tapping or tokens):
+            # "gains your choice of double strike or lifelink" (Practiced Offense); an
+            # ability's own reads the best of them (``BoostLink.picked``)
+            spell = unit.origin == "ability" and unit.kind == "Spell"
+            keywords = spell and all(map(_grants_a_keyword, effects))
+            if not (tapping or tokens or keywords):
                 continue
             for at, effect in enumerate(effects):
                 yield (

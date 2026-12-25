@@ -80,8 +80,8 @@ def test_the_creatures_of_a_player_you_choose_are_read_as_yours_and_marked():
 
 
 def test_a_mode_that_pumps_all_reads_the_row_whole():
-    """Jeskai Charm's third option, +1/+1 and lifelink: the instants' row whole for that
-    option, a third of it for the card with no option taken; the life is ONE creature's:
+    """Jeskai Charm's third option, +1/+1 and lifelink: the instants' row whole, for that
+    option and for the card, whose other modes pump nothing; the life is ONE creature's:
     .579 casts x .7 x (2.22 + 1)."""
     card = testkit.test_card("Jeskai Charm")
     third = part_of(card, ch.card_options(card)[2])
@@ -89,7 +89,7 @@ def test_a_mode_that_pumps_all_reads_the_row_whole():
         _near(v, h) for v, h in zip(_events(third), (0.207, 0.043, 1.672), strict=True)
     )
     assert _near(_figures(third)[LIFE].value, 1.305)
-    assert _near(_events(card)[0], 0.207 / 3)
+    assert _near(_events(card)[0], 0.207)
     parts = tr.tricks(third, im.LIMITED).parts
     assert any((tr.ALL_LIFE_ROW, qp.QUICK) in p.inputs for p in parts)
 
@@ -122,7 +122,7 @@ def test_a_protective_keyword_beside_it_keeps_no_creature_here():
     assert kept == 0
 
 
-# invariant: these read the same on the base; the test fails when a pump of fewer than
+# invariant: these read one creature's row, as on the base; the test fails when a pump of fewer than
 # all your creatures, or of everyone's, is let into the rows of a pump of all
 @pytest.mark.parametrize(
     ("name", "by_hand"),
@@ -131,8 +131,8 @@ def test_a_protective_keyword_beside_it_keeps_no_creature_here():
         ("Magnify", (0.0, 0.0, 0.0)),  # all creatures, theirs too: its word
         # "each other creature": one creature's row, times a reach of at least one
         ("Phalanx Tactics", (0.093, 0.201, 0.662)),
-        # non-Human creatures, one mode of two: .73 of one creature's row
-        ("Return of the Wildspeaker", (0.034, 0.073, 0.239)),
+        # non-Human creatures: .73 of one creature's row
+        ("Return of the Wildspeaker", (0.067, 0.145, 0.478)),
         # toughness alone was counted by nobody
         ("Shield Wall", (0.093, 0.201, 0.662)),
     ],

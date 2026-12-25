@@ -437,16 +437,19 @@ def unit_use_turns(
     said: object = None,
     *,
     unfed: bool = False,
+    again: bool = False,
 ) -> tuple[tuple[int, float], ...]:
     """When one ability is used, ``(turn, count)`` per seen copy, read off the ability
     alone, or how often it does ``said``, one of its instructions
     (``effect_events.plain_use``); ``unfed``: what the card's other lines bring of its
-    event left out."""
+    event left out; ``again``: with the uses after its first one, of an ability whose
+    modes are each taken once in a game."""
     return tuple(
         used
         for tree in trees_for(dict(card))
         if tree.name == face
-        for link in (plain_use(tree, index, said),)
+        for plain in (plain_use(tree, index, said),)
+        for link in (replace(plain, repeatable=True) if again else plain,)
         for used in _uses(fed.unfed(link) if unfed else link, card, board)
     )
 

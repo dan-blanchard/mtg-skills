@@ -95,16 +95,38 @@ def always_taken(link: object, card: dict, board: Board) -> float:
 def uses_in_all(link: object, card: dict, board: Board) -> tuple[float, float]:
     """(The uses a seen copy has of the ability of ``link``, whose modes are each taken
     once in a game, over all of them; those that take the first mode)."""
-    from dataclasses import replace
+    # that number reads boosts and bodies, which import this module
+    from mtg_utils._analysis.links.effect_events_impact import unit_use_turns
 
-    from mtg_utils._analysis.links.life_impact import card_use_turns
+    # an ability's choice is named by its unit (``choices.Option.choice``)
+    face, _bar, index = cast("Any", link).option.choice.rpartition("|")
+    first, every = (
+        sum(n for _t, n in unit_use_turns(card, face, int(index), board, again=again))
+        for again in (False, True)
+    )
+    return max(first, every), first
 
-    def used(one: object) -> float:
-        return sum(n for _turn, n in card_use_turns(cast("Any", one), card, board))
 
-    first = used(link)
-    again = used(replace(cast("Any", link), repeatable=True))
-    return max(first, again), first
+def how_taken(link: object, card: dict, board: Board) -> str:
+    """The words for a reader of ``link``'s option where one use may take more than one
+    of its choice ("taken together"), ``""`` for a choice of one."""
+    option = several(link)
+    if option is None:
+        return ""
+    if option.budget:
+        return f"taken together: at most {option.times} times in one use"
+    if option.once:
+        every, _first = uses_in_all(link, card, board)
+        return f"one after another, each once: {every:.1f} uses seen"
+    plain = f"taken together: {option.chosen} in one use" if option.chosen > 1 else ""
+    if not option.more:
+        return plain
+    share = raised_share(link, card, board)
+    held = (
+        f"on {share:.2f} of the uses" if share else "never, its condition is uncounted"
+    )
+    more = f"taken together: {option.more} in one use {held}"
+    return f"{plain}; {more}" if plain else more
 
 
 def _purchase(worth: Mapping[Option, float]) -> Picked:
@@ -219,6 +241,7 @@ def of_each_unit[T, L](
 
 __all__ = [
     "always_taken",
+    "how_taken",
     "may_take",
     "of_each_unit",
     "raised_share",

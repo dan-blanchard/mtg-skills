@@ -11,7 +11,7 @@ from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import taken_together as tt
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.draws import card_draw_links
-from mtg_utils._analysis.value_readout import card_readout
+from mtg_utils._analysis.value_readout import card_readout, option_readouts
 from mtg_utils.testkit import test_card
 
 LIMITED = im.LIMITED
@@ -101,3 +101,80 @@ def test_a_condition_nobody_counts_adds_no_mode() -> None:
     ]
     assert options
     assert set(options) == {((1, 1.0),)}
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "part", "low", "high"),
+    [
+        # {P} a card, five of them on .66 of a copy's casts: .62 each
+        ("Season of Weaving", "card draw", "yours", 3.0, 3.25),
+        # {P} a Rabbit, five of them: .67 each
+        ("Season of the Burrow", "tokens", "yours", 3.3, 3.45),
+        # "choose three. You may choose the same mode more than once": three lands, 1.92
+        # mana each over the game
+        ("Cosmium Confluence", "mana", "made", 5.5, 6.0),
+        # a permanent card back .47, and the second one where a second card is there
+        ("Moment of Reckoning", "arrivals", "yours creature", 0.65, 0.93),
+    ],
+)
+def test_a_mode_is_bought_as_often_as_it_can_be(
+    name: str, family: str, part: str, low: float, high: float
+) -> None:
+    assert low <= _figure(name, family, part) <= high
+
+
+def test_a_budget_goes_to_the_best_purchase() -> None:
+    """Three modes to choose, the same one again if you like: a card drawn three times
+    1.87, never three draws and three creatures' cards back beside them."""
+    card = test_card("Wretched Confluence")
+    links = [lk for lk in card_draw_links(card) if lk.option is not None]
+    draws, returns = (next(lk for lk in links if lk.option.option == n) for n in (0, 2))
+    ((share, picked),) = tt.taken(
+        {draws.option: 1.87, returns.option: 0.6}, draws, card, LIMITED
+    )
+    assert share == 1
+    assert picked == ((draws.option, 1.0),)
+
+
+def test_each_mode_once_in_a_game() -> None:
+    """Gollum's counter comes once in a game: one +1/+1 counter .69 on the .72 of the
+    copies that see an opponent's spell, never one for each spell."""
+    placed = _figure("Gollum, Riddle Master", "boosts", "counters placed")
+    assert 0.62 <= placed <= 0.75
+
+
+@pytest.mark.parametrize(
+    ("name", "part", "low", "high"),
+    [
+        # the row of a creature of yours with a strike for the turn, whole
+        ("Akroma's Will", "theirs, killed by a trick", 0.085, 0.095),
+        ("Akroma's Will", "yours, kept by a trick", 0.26, 0.29),
+        # lifelink and indestructible are the other mode: one cast takes one
+        ("Akroma's Will", "yours, a trick's lifelink", 0.0, 0.0),
+        # the row of a pump with deathtouch, whole
+        ("Widow's Bite", "theirs, killed by a trick", 0.095, 0.11),
+        # "your choice of double strike or lifelink", inside one instruction
+        ("Practiced Offense", "theirs, killed by a trick", 0.085, 0.095),
+        ("Practiced Offense", "yours, a trick's lifelink", 0.0, 0.0),
+        # first strike, and with delirium on .29 of its casts double strike's .44 life
+        ("Violent Urge", "theirs, a trick's damage", 0.11, 0.15),
+    ],
+)
+def test_a_pump_reads_at_its_modes_full_number(
+    name: str, part: str, low: float, high: float
+) -> None:
+    assert low <= _figure(name, "boosts", part) <= high
+
+
+@pytest.mark.parametrize(
+    ("name", "says"),
+    [
+        ("Decoy Ploy", "taken together: 2 in one use"),
+        ("Season of Weaving", "taken together: at most 5 times in one use"),
+        ("Three Bowls of Porridge", "one after another, each once"),
+    ],
+)
+def test_the_readout_says_taken_together(name: str, says: str) -> None:
+    options = option_readouts(test_card(name), LIMITED)
+    assert [one.taken for one in options if one.option is None] == [""]
+    assert any(one.taken.startswith(says) for one in options)

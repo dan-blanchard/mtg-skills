@@ -1183,11 +1183,8 @@ def card_made_body_links(card: dict) -> tuple[MadeBodyLink, ...]:
         tuple(
             link
             for tree in trees_for(dict(card))
-            for link in as_often(
-                made_body_links(
-                    tree, back_face=turned and tree.name != front, x_spell=x_spell
-                ),
-                "count",
+            for link in made_body_links(
+                tree, back_face=turned and tree.name != front, x_spell=x_spell
             )
         ),
     )

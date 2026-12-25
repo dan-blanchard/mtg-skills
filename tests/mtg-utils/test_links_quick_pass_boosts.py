@@ -59,12 +59,12 @@ POINTS = {
 }
 #: (card, its row) -> per board the hand's (kills, kept, damage) per seen copy
 EVENTS = {
-    # Q2.6, the group mode of three alone, x 1/3: excludes the whole reading, x 3. Moved
-    # from one creature's row to the count of a pump of all (G751): .2073, .2303, 1.6718
+    # Q2.6, the group mode of three alone, at its full number: excludes a mode's share,
+    # x 1/3. The count of a pump of all (G751): .2073, .2303, 1.6718
     ("Fatehold Charm", tr.MODAL_ROW): (
-        (0.0691, 0.0768, 0.5573),
-        (0.0542, 0.0602, 0.4368),
-        (0.0604, 0.0672, 0.4874),
+        (0.2073, 0.2303, 1.6718),
+        (0.1625, 0.1806, 1.3105),
+        (0.1813, 0.2015, 1.4622),
     ),
     # Q2.7, a pump-all x max(1, your creatures x attack rate): excludes no floor on
     # limited and Brawl (x 0.882, x 0.806) and the floor on Commander (1.147 -> 1)
@@ -81,13 +81,13 @@ EVENTS = {
         (0.1722, 0.0359, 1.3884),
         (0.1930, 0.0402, 1.5565),
     ),
-    # Q2.6, two pump-all modes of two, each its own unit at 1/2, added: excludes one
-    # mode counted once an ability, x 0.5. +2/+0 now by the count of a pump of all
-    # (.2073, -.1273, 1.6718), +0/+2 as before (.0930, .2014, .6624)
+    # Q2.6, two pump-all modes of which one cast takes one, whole: +0/+2 kills and
+    # keeps .29 creatures (.0930, .2014, .6624), +2/+0 .08 (.2073, -.1273, 1.6718).
+    # Brawl's casts are .780 of limited's; Commander's .894, on 1.147 attackers
     ("Fortify", tr.MODAL_ROW): (
-        (0.1502, 0.0371, 1.1671),
-        (0.1171, 0.0289, 0.9103),
-        (0.1403, 0.0463, 1.0863),
+        (0.0930, 0.2014, 0.6624),
+        (0.0725, 0.1571, 0.5166),
+        (0.0953, 0.2064, 0.6788),
     ),
     # Q2.8, the pump alone beside a Role token (R1)
     ("Monstrous Rage", tr.BESIDE_ROW): (
@@ -337,7 +337,7 @@ def test_a_narrowed_trick_pick_is_out_of_the_trick_rows():
         assert (got.kills, got.kept, got.damage) == (0.0, 0.0, 0.0)
         assert bi.NARROWED_PICK in got.words
     near = tr.tricks(testkit.test_card("Go Forth"), BOARDS["limited"])
-    assert _between(near.kills, 0.043921)
+    assert _between(near.kills, 0.087841)
     assert tr.MODAL_ROW in _rows_of(near.parts)
 
 

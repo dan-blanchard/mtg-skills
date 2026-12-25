@@ -6,10 +6,18 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **A card that lets you take more than one mode: what the slice left** (2026-12-25; ADR-0070's amendment "a card that lets you
+  take more than one mode"; each card with its reason in `~/mtg/tuner-work/cause-graph/impact/both-happen-2/left.tsv`). (a) Each
+  family stands at its own best modes, so a card whose modes do different things shows them side by side (a Season's cards beside
+  its tokens): one worth over all of them needs a common unit, as for every choice (decisions 125 to 128). (b) "If you control a
+  commander as you cast this spell, you may choose both" has no counted chance (`gates` holds none for phase's `ControlsCommander`):
+  the twenty Wills read one mode, LOW on Commander. (c) A number of modes that is itself counted ("choose up to X", "choose one for
+  each ...": Bumi, King of Three Trials; Riku of Many Paths) reads one mode, LOW. (d) A mode bought several times whose amount is
+  counted, or that gives a keyword, reads once (Season of Loss's cards). (e) OUR PARSER: phase caps `modal.max_choices` at the number
+  of modes, so Moment of Reckoning's "choose up to four" of two modes reads two. (f) A pump of one creature in a mode names one
+  target even where the mode names more: a modal spell's targets are counted over its modes (row B6.2), LOW.
 - **What one ability does at once: what the slice left** (2026-12-24; ADR-0070's amendment "what one ability does at once is
-  added"; each card with its reason in `~/mtg/tuner-work/cause-graph/impact/both-happen/left.tsv`). (a) Several MODES of one card
-  bought together (spree, escalate, "choose two") still read as the better one but in the effect events: the next slice's, its cards
-  in `modes-left.tsv`. (b) "All others with the same name" beside its target needs a count of how often there is another (Bile
+  added"; each card with its reason in `~/mtg/tuner-work/cause-graph/impact/both-happen/left.tsv`). (b) "All others with the same name" beside its target needs a count of how often there is another (Bile
   Blight, Declaration in Stone). (c) A second target an opponent chooses needs a reading of who aims (phase's `target_chooser`:
   Diaochan, Volcanic Offering). (d) A card's own exile has no count, so "dies or is put into exile" of itself reads its death alone
   for removal (Syr Vondam). (e) An "instead" in a boost or a mill is the better arm, its condition unweighed there (Wakandan Royal

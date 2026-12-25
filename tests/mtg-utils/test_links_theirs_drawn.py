@@ -22,8 +22,8 @@ def _between(got, by_hand):
 @pytest.mark.parametrize(
     ("name", "by_hand"),
     [
-        # one card, at the mode's full figure
-        ("Season of the Burrow", 0.674 * 0.95),
+        # one card for each permanent, and {P}{P} twice for five {P}
+        ("Season of the Burrow", 2 * 0.674 * 0.95),
         # two modes, each with a card for them: one is chosen, never both added
         ("Ertai Resurrected", 0.789 * 0.95),
         # one Clue, cracked .698 of the time
@@ -62,9 +62,10 @@ def test_a_promised_card_is_no_draw_of_theirs():  # invariant: pins the gift's c
 
 @pytest.mark.parametrize("board", list(BOARDS.values()), ids=list(BOARDS))
 def test_one_opponent_draws_on_every_board(board):
-    # one permanent's controller, however many opponents there are
+    # one permanent's controller, however many opponents there are, for each of the two
+    # the mode takes at most
     got = di.theirs_gained(test_card("Season of the Burrow"), board)
-    assert 0.3 <= got <= 0.95
+    assert 2 * 0.3 <= got <= 2 * 0.95
 
 
 def test_only_the_lines_a_reader_asks_for_are_theirs():

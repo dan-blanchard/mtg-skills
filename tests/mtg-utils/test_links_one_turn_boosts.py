@@ -48,13 +48,13 @@ def _ability(name: str) -> list:
         # the other where a second creature attacks: .404322 of the time
         ("Mabel's Mettle", "B6.2", (0.125450, 0.263450, 0.620091)),
         ("Gaea's Might", "B6.3", (0.093017, 0.201409, 0.662425)),
-        # deathtouch alone kills; one of two modes
-        ("Widow's Bite", "B6.4", (0.051330, 0.0, 0.0)),
+        # deathtouch alone kills; a mode of two at its full number
+        ("Widow's Bite", "B6.4", (0.102660, 0.0, 0.0)),
         ("Deceive the Messenger", "B6.5", (0.0, 0.182015, 0.0)),
         # double strike alone kills, keeps and hits twice (CR 702.4b)
         ("Assault Strobe", "B6.4", (0.088921, 0.273405, 0.436647)),
         # first strike and deathtouch read as strike: your creature still kept
-        ("Stingerquill Charm", "B6.4", (0.029640, 0.091135, 0.0)),
+        ("Stingerquill Charm", "B6.4", (0.088921, 0.273405, 0.0)),
     ],
 )
 def test_a_pump_the_run_left_out_reads_its_row(name, row, events):

@@ -61,7 +61,7 @@ def test_the_choice_is_read_from_the_tree(
 ) -> None:
     """(the ability's loyalty cost, which option, how many a turn, how many printed)."""
     got = [
-        (cost, *option[1:])
+        (cost, option.option, option.chosen, option.printed)
         for tree in trees_for(dict(testkit.test_card(name)))
         for unit in tree.units
         if (cost := ch.loyalty_of(unit)) is not None
