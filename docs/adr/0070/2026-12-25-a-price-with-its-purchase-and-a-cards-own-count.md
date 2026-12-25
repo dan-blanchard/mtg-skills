@@ -1,6 +1,6 @@
 # A price comes with what it buys, and a card's own count before the pooled one
 
-**2026-12-25.** Eight shapes a reader of whole cards found, as mended after the review. No new rate: each reads a figure the
+**2026-12-25.** Seven shapes a reader of whole cards found, as mended after the review. No new rate: each reads a figure the
 files already held, or, for twelve Sieges, a row of a count already made.
 
 **1. A price comes as often as what it buys, never more (`links/paid.py`; row `R2E.home.n2`).** A card discarded, a
@@ -10,7 +10,8 @@ number, counters, arrivals and tokens among them, on either side of the leave nu
 up .111 times, not .605. Two exceptions. What protects its OWN card (G778 (1)): such a save is counted on the uses that met
 an answer, and a use that met none is paid for as well, so a payment that buys nothing else keeps the ability's own plain
 rate (`effect_events_impact.unit_uses`): Guardian of New Benalia discards .823 cards, Vanguard of the Rose gives up .866
-permanents, Popular Egotist .503, Prosperity Tycoon .423, Rakdos, the Muscle .562. A DRAWBACK is no purchase (G778 (2)):
+permanents, Popular Egotist .503, Ezrim, Agency Chief .429 (.429 uses logged), Prosperity Tycoon .423, Rakdos, the Muscle
+.562. A save that is one option of several is counted with the others, as before. A DRAWBACK is no purchase (G778 (2)):
 the ability's tap of its own card is not what it is paid for. Yiazmat (the back of Sidequest: Hunt the Mark) paid .061
 creatures and .029 artifacts for its own tap; now nothing, for its counted turns only rise and show no leaving a save could
 stop: the save is a zero answer with its word (`save_impact.NEVER_LEAVES`). A creature that brings ITSELF home by an
@@ -19,8 +20,8 @@ ability (Bramble Familiar) buys nothing any number holds: the ladder's `sometime
 **2. A token's own trigger goes off over the token's stay (`how_often.of_a_token`).** "Whenever you cast a noncreature
 spell, this token deals 1 damage to each opponent" was read once in the token's life. It comes at its event's counted rate
 over the turns the token is out, a token's own attack at the board's: Kuja, Genome Sorcerer 1.17 damage for .756, Mysidian
-Elder .83 for .80 (.84 tokens a seen copy, each going off about once), a Pest's life .63 for .80. Kuja's keeps rising because it
-makes a token at each of your end steps.
+Elder .83 for .80 (.84 tokens a seen copy, each going off about once), a Pest's life .63 for .80. Kuja's keeps rising
+because it makes a token at each of your end steps.
 
 **3. A threshold counted from the events of the card's own lines (`fed.tally_share`, `nth_event.of_its_own`; G779).** "As
 long as three or more cards have been exiled with this creature" is there from the turn its own lines have brought the
@@ -35,12 +36,12 @@ left to it (Skyknight Squire, Vadmir, New Blood).
 
 **4. A card's own counted share of turning over (`back_face._share`; `data/back_faces.json`, `by_card`).** The curves by
 kind of turning are sums over cards that differ much: of the cards that turn by a trigger of their own .27 stand turned
-over two turns on, of Sephiroth, Fabled SOLDIER .07 and of Kuja .82. 97 cards read their own cells, at the same turns and
-of the same copies (from 500 casts on; a row stops before a cell of fewer than 100). This is G758's rule for a Room's
+over two turns on, of Sephiroth, Fabled SOLDIER .07 and of Kuja .82. 96 cards of limited read their own cells, at the same
+turns and of the same copies (from 500 casts on; a row stops before a cell of fewer than 100). This is G758's rule for a Room's
 doors, carried to every counted back. The eight crafted cards whose returns were counted one by one
 (`data/returns.json`, `craft.by_card`) read that count for the comings, the body and the lines of their back alike: Inverted
-Iceberg .42 of its casts and 6.3 points, where the kind's curve gave .52 and 3.45. Twelve of the thirteen Sieges whose back is no
-creature read their own row of the cast-by-turn count (`meta.by_siege`, cells of 500 copies or more). What keeps the kind's
+Iceberg .42 of its casts and 6.3 points, where the kind's curve gave .52 and 3.45. Twelve of the thirteen Sieges whose back
+is no creature read their own row of the cast-by-turn count (`meta.by_siege`, cells of 500 copies or more). What keeps the kind's
 curve in limited: eight cards nobody played, or too seldom (Thing in the Ice by the spells it counts), nine crafted cards
 with no count of their own, the nine that turn to a planeswalker, and Invasion of Arcavios, whose figures say so.
 
