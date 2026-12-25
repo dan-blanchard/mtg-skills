@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import ast
 import os
+import re
 import warnings
 
 from .shell import MADE, MOST, expand
@@ -496,3 +497,162 @@ def _product(parts: list[Words], between: str) -> Words:
             got = tuple([g + m for g in got for m in part])
         got = got[:MOST]
     return got
+
+
+# -- code that only reads ----------------------------------------------------
+#
+# A list of what reads, never of what writes: whatever is not named here keeps the
+# question to the owner.
+
+_READ_MODULES = frozenset(
+    "collections csv datetime functools glob hashlib itertools json math os pathlib"  # noqa: SIM905
+    " pprint re sqlite3 stat sys textwrap time".split()
+)
+_READ_BUILTINS = frozenset(
+    "abs all any bool bytes dict enumerate filter float format frozenset hex int"  # noqa: SIM905
+    " isinstance iter len list map max min next open print range repr reversed round"
+    " set slice sorted str sum tuple type zip Exception FileNotFoundError KeyError"
+    " OSError ValueError __name__ __file__".split()
+)
+_READ_ATTRIBUTES = frozenset(
+    # sqlite, of a read-only connection (``connect`` and ``execute`` are looked into)
+    "Row close connect cursor description execute fetchall fetchmany fetchone"  # noqa: SIM905
+    " row_factory"
+    # texts and containers
+    " add append appendleft casefold count decode encode endswith extend find format"
+    " get index insert isdigit items join keys ljust lower lstrip most_common pop"
+    " replace reverse rjust rsplit rstrip setdefault sort split splitlines startswith"
+    " strip update upper values zfill"
+    # files, as far as they are looked at
+    " Path abspath argv as_posix basename cwd dirname environ exists expanduser"
+    " expandvars getenv getmtime getsize glob home iglob is_dir is_file is_symlink"
+    " isdir isfile iterdir listdir lstat name open parent parents parts path read"
+    " read_bytes read_text readline readlines realpath relative_to relpath resolve"
+    " rglob scandir sep splitext st_birthtime st_ctime st_mode st_mtime st_size stat"
+    " stem suffix walk with_name with_suffix S_ISDIR S_ISREG"
+    # what the reading is turned into
+    " Counter DictReader I M DOTALL IGNORECASE MULTILINE OrderedDict S_IFMT chain"
+    " compile date datetime dedent defaultdict deque dumps findall finditer"
+    " fromtimestamp fullmatch group groupby groupdict groups hexdigest islice"
+    " isoformat load loads localtime match md5 now pprint reader reduce search sha1"
+    " sha256 sleep stderr stdin stdout strftime sub time timedelta timestamp timezone"
+    " today total_seconds utc write flush ceil floor".split()
+)
+_PATH_CLASSES = frozenset(["Path", "PurePath"])
+#: A read-only connection still writes a new file by ``VACUUM INTO``.
+_ASKS_THE_STORE = re.compile(
+    r"\s*(?:select|pragma|with)\b(?!.*\b(?:vacuum|attach)\b)", re.IGNORECASE | re.DOTALL
+)
+
+
+def only_reads(code: str) -> bool:
+    """Whether a piece of Python can be seen to open nothing for writing and to start
+    nothing. ``False`` for whatever is not plainly so."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            nodes = list(ast.walk(ast.parse(code)))
+    except (SyntaxError, ValueError, RecursionError):
+        return False
+    bound: set[str] = set()
+    called: dict[int, ast.Call] = {}
+    for node in nodes:
+        if isinstance(node, ast.Call):
+            starred = any(isinstance(a, ast.Starred) for a in node.args)
+            if starred or any(k.arg is None for k in node.keywords):
+                return False  # nobody can count what it is given
+            called[id(node.func)] = node
+        elif isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
+            bound.add(node.id)
+        elif isinstance(node, ast.arg):
+            bound.add(node.arg)
+        elif isinstance(node, ast.FunctionDef | ast.ExceptHandler) and node.name:
+            bound.add(node.name)
+        elif isinstance(node, ast.Import | ast.ImportFrom):
+            module = getattr(node, "module", None)
+            names = [module] if module else [one.name for one in node.names]
+            if any(n.split(".")[0] not in _READ_MODULES for n in names):
+                return False
+            for one in node.names:
+                if one.asname or (module and one.name not in _READ_ATTRIBUTES):
+                    return False
+                if module and one.name in ("open", "connect", "write", "replace"):
+                    return False
+                bound.add(one.name.split(".")[0])
+    # a module is asked for its parts and nothing else: under another name (``o = os``,
+    # ``[os][0]``) nobody knows what a call on it does
+    asked = {id(n.value) for n in nodes if isinstance(n, ast.Attribute)} | set(called)
+    for node in nodes:
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            if node.id not in bound and node.id not in _READ_BUILTINS:
+                return False
+            if node.id in _READ_MODULES | _PATH_CLASSES and id(node) not in asked:
+                return False
+            if node.id == "open" and not _opens_to_read(called.get(id(node)), 1):
+                return False
+        elif isinstance(node, ast.Attribute):
+            if not _reads(node, called.get(id(node))):
+                return False
+    return True
+
+
+def _plain(held: ast.expr) -> bool:
+    """A plain name that is no module or class of paths, or ``Path(word)``."""
+    if isinstance(held, ast.Name):
+        return held.id not in {"os"} | _PATH_CLASSES
+    return (
+        isinstance(held, ast.Call)
+        and isinstance(held.func, ast.Name)
+        and held.func.id in _PATH_CLASSES
+        and len(held.args) == 1
+        and not held.keywords
+        and isinstance(held.args[0], ast.Name | ast.Constant)
+    )
+
+
+def _reads(node: ast.Attribute, call: ast.Call | None) -> bool:
+    name, base = node.attr, _base(node)
+    if name not in _READ_ATTRIBUTES or not isinstance(node.ctx, ast.Load):
+        return name == "row_factory"
+    if name == "open":  # ``path.open()``; ``os.open`` takes flags
+        return base != "os" and _opens_to_read(call, 0)
+    if name == "replace":  # a text's takes two words, a path's one
+        return call is not None and len(call.args) > 1 and _plain(node.value)
+    if name in ("write", "flush"):
+        return base in ("stdout", "stderr")
+    if name == "connect":
+        return call is not None and base == "sqlite3" and _read_only(call)
+    if name == "execute":
+        first = call.args[0] if call is not None and call.args else None
+        return bool(_ASKS_THE_STORE.match(_text(first)))
+    return True
+
+
+def _opens_to_read(call: ast.Call | None, at: int) -> bool:
+    if call is None or any(k.arg is None for k in call.keywords):
+        return False
+    if any(isinstance(a, ast.Starred) for a in call.args):
+        return False
+    modes = [
+        *call.args[at : at + 1],
+        *(k.value for k in call.keywords if k.arg == "mode"),
+    ]
+    return all(_text(m) and not set(_text(m)) & set("wax+") for m in modes)
+
+
+def _read_only(call: ast.Call) -> bool:
+    """``connect("file:...?mode=ro", uri=True)``, the mode written out."""
+    uri = any(
+        k.arg == "uri" and isinstance(k.value, ast.Constant) and k.value.value is True
+        for k in call.keywords
+    )
+    if not uri or not call.args:
+        return False
+    said = call.args[0]
+    parts = said.values if isinstance(said, ast.JoinedStr) else [said]
+    texts = [_text(p) for p in parts]
+    return (
+        texts[0].startswith("file:")
+        and bool(re.search(r"[?&]mode=ro(?:&[\w=&]*)?$", texts[-1]))
+        and "mode=rw" not in "".join(texts)
+    )
