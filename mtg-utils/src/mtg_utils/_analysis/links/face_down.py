@@ -255,9 +255,10 @@ def line_reads(card: dict, board: Board) -> tuple[tuple[dict, Board], ...]:
     if not held:
         return ()
     alone = [
-        lines_on(part_of(card, one), board)
+        on
         for one in choices.card_options(card)
         if choices.is_casting(one)
+        and (on := lines_on(part_of(card, one), board)) is not None
     ]
     return tuple(
         (part_of(card, options), on) for options, on in zip(held, alone, strict=True)

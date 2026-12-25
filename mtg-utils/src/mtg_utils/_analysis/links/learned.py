@@ -246,11 +246,12 @@ def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
     board = as_cast(card, board)
     row = fm.card_row(card, board)
     # a card that turns over: each line on its own face's turns (``faces.reads``)
-    faces = {
+    faces: dict[tuple[str, object], tuple[dict, Board]] = {
         (face.name, face.line): (face.card, face.board)
         for face in fc.reads(card, board)
     }
-    faces |= face_down.unit_reads(card, board)
+    for unit, read in face_down.unit_reads(card, board).items():
+        faces[unit] = read
     out = []
     read = ac.classify(row)
     for a in read:
