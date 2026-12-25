@@ -47,6 +47,7 @@ from mtg_utils._analysis.links.choices import (
     Option,
     additional_cost,
     aimed_at_yours,
+    as_often,
     option_of,
     price_arms,
     spell_modes,
@@ -5486,5 +5487,5 @@ def card_draw_links(card: dict) -> tuple[DrawLink, ...]:
         if turned and tree.name != front
         else link
         for tree in trees_for(dict(card))
-        for link in draw_links(tree)
+        for link in as_often(draw_links(tree), "amount")
     )

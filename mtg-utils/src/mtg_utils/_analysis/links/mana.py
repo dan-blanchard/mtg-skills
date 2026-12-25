@@ -43,7 +43,7 @@ from mtg_utils._analysis.links.boosts import (
     _condition,
     _condition_reads,
 )
-from mtg_utils._analysis.links.choices import Option, of_its_half, option_of
+from mtg_utils._analysis.links.choices import Option, as_often, of_its_half, option_of
 from mtg_utils._analysis.links.deaths import (
     ability_blockers,
     ability_key,
@@ -3978,7 +3978,7 @@ def card_mana_links(card: dict) -> tuple[ManaLink, ...]:
         if turned and tree.name != front
         else link
         for tree in trees
-        for link in of_its_half(tree, mana_links(tree))
+        for link in as_often(of_its_half(tree, mana_links(tree)), "amount")
     )
     played = [t for t in land_drop_faces(card) if played_as_a_land(t)]
     if not played:

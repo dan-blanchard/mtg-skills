@@ -116,7 +116,7 @@ from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS, tag_of
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     from mtg_utils._analysis.links.choices import Option
     from mtg_utils._analysis.links.impact import Board
@@ -1502,7 +1502,7 @@ def _once_key(part: Trick, link: BoostLink) -> _Key:
 
 
 def _over_modes(
-    read: list[tuple[tuple[float, ...], BoostLink]],
+    read: Sequence[tuple[tuple[float, ...], BoostLink]],
     none: tuple[float, ...],
     card: dict,
     board: Board,

@@ -55,6 +55,7 @@ from mtg_utils._analysis.links import (
 )
 from mtg_utils._analysis.links.choices import (
     Option,
+    as_often,
     of_its_half,
     option_of,
     whose_creature,
@@ -3831,6 +3832,13 @@ def left_out(tree: ConceptTree) -> tuple[LeftOut, ...]:
     return _read(tree)[1]
 
 
+def _mode_as_often(link: BoostLink) -> BoostLink:
+    """``link`` of a mode one use may take more than once (``choices.as_often``): that
+    many counters, or that much of a pump's power and toughness, on one creature."""
+    fields = ("count",) if link.count is not None else ("power", "toughness")
+    return as_often((link,), *fields)[0]
+
+
 @card_read("boost_links")
 def card_boost_links(card: dict) -> tuple[BoostLink, ...]:
     """:func:`boost_links` over every face's tree of ``card``; a link on a face the
@@ -3846,7 +3854,7 @@ def card_boost_links(card: dict) -> tuple[BoostLink, ...]:
         if turned and tree.name != front
         else link
         for tree in trees_for(dict(card))
-        for link in of_its_half(tree, boost_links(tree))
+        for link in map(_mode_as_often, of_its_half(tree, boost_links(tree)))
     )
 
 

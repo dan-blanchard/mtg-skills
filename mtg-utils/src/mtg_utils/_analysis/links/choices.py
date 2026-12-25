@@ -381,6 +381,23 @@ def of_its_half[L: Any](tree: ConceptTree, links: Iterable[L]) -> tuple[L, ...]:
     )
 
 
+def as_often[L: Any](links: Iterable[L], *fields: str) -> tuple[L, ...]:
+    """``links``, each of a mode one use may take more than once read at as many as the
+    use can buy of it (:attr:`Option.times`): its whole-number ``fields`` that many
+    times ("{P} - Create a 1/1 white Rabbit creature token", five times). One whose
+    amount is counted stays as one instruction: LOW."""
+
+    def often(link: L) -> L:
+        option = getattr(link, "option", None)
+        if option is None or option.times == 1:
+            return link
+        held = {name: getattr(link, name) for name in fields}
+        more = {k: n * option.times for k, n in held.items() if isinstance(n, int)}
+        return replace(link, **more)
+
+    return tuple(often(link) for link in links)
+
+
 def first_half(card: dict) -> Option | None:
     """The option of ``card``'s first half, which its printed body, its flash and its
     second cast belong to; ``None`` for a card with no such choice."""

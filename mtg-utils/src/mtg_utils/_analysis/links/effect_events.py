@@ -52,7 +52,7 @@ from mtg_utils._analysis.links.boosts import (
     in_delayed_trigger,
     later_event_row,
 )
-from mtg_utils._analysis.links.choices import Option, option_of
+from mtg_utils._analysis.links.choices import Option, as_often, option_of
 from mtg_utils._analysis.links.deaths import (
     _narrowing,
     ability_key,
@@ -1387,7 +1387,7 @@ def card_effect_event_links(card: dict) -> tuple[EffectEventLink, ...]:
                 tree,
                 replace(link, dropped_condition=True) if link.unit in units else link,
             )
-            for link in effect_event_links(tree)
+            for link in as_often(effect_event_links(tree), "count")
         ]
     return tuple(
         replace(

@@ -44,6 +44,7 @@ from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import five_colours, having, how_often, legacy, terms
 from mtg_utils._analysis.links.choices import (
     Option,
+    as_often,
     of_its_half,
     option_of,
     spell_modes,
@@ -2099,7 +2100,7 @@ def card_life_links(card: dict) -> tuple[LifeLink, ...]:
         if turned and tree.name != front
         else link
         for tree in trees_for(dict(card))
-        for link in of_its_half(tree, life_links(tree))
+        for link in as_often(of_its_half(tree, life_links(tree)), "amount")
     )
     return made + tuple(
         link

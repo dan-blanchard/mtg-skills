@@ -1886,6 +1886,15 @@ def enter_links(tree: ConceptTree) -> tuple[EnterLink, ...]:
     return memo_on(tree, "_xw_enter_links", _tree_links)
 
 
+def _as_often(link: EnterLink) -> EnterLink:
+    """``link`` of a mode one use may take more than once (``choices.Option.times``):
+    up to that many cards, each time another one."""
+    times = link.option.times if link.option is not None else 1
+    if times == 1 or link.count != "one":
+        return link
+    return replace(link, count="up_to", amount=times)
+
+
 @card_read("enter_links")
 def card_enter_links(card: dict) -> tuple[EnterLink, ...]:
     """:func:`enter_links` over every face's tree of ``card``; a link on a face
@@ -1903,7 +1912,7 @@ def card_enter_links(card: dict) -> tuple[EnterLink, ...]:
     out: list[EnterLink] = []
     for tree in trees:
         away = turned and tree.name != front
-        for link in enter_links(tree):
+        for link in map(_as_often, enter_links(tree)):
             if away:
                 unpriced = (*link.unpriced, "it transforms first")
                 out.append(
