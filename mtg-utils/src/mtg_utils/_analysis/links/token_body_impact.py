@@ -28,7 +28,13 @@ from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import counter_impact, having, how_many, token_counts
+from mtg_utils._analysis.links import (
+    counter_impact,
+    having,
+    how_many,
+    how_often,
+    token_counts,
+)
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.ability_boost_impact import (
@@ -204,7 +210,7 @@ def reads_boost(boost: BoostLink) -> bool:
     return (
         boost.delivery.startswith("triggered")
         and not boost.own_moment
-        and (boost.landfall or bool(boost.event_row))
+        and (boost.landfall or how_often.row_holds(boost.event_row))
     )
 
 
@@ -220,7 +226,11 @@ def reads_growth(boost: BoostLink) -> bool:
         and (boost.toughness or 0) > 0
         and not (boost.conditional or boost.own_moment or boost.own_death)
         and boost.delivery.startswith("triggered")
-        and (boost.landfall or bool(boost.event_row) or boost.delivery == _ATTACKS)
+        and (
+            boost.landfall
+            or how_often.row_holds(boost.event_row)
+            or boost.delivery == _ATTACKS
+        )
     )
 
 

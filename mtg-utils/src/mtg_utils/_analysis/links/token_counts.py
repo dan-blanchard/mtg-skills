@@ -653,10 +653,10 @@ def beside_words(links: Sequence[BodyLink]) -> tuple[str, ...]:
     """Why a card's second maker is not added to its first (:data:`NOT_ADDED`)."""
     from mtg_utils._analysis.links.impact import sum_key
 
-    keys = [sum_key(link) for link in links]
-    waits = {face for face, key in keys if key.startswith("alt:")}
-    counted = {face for face, key in keys if not key.startswith("alt:")}
-    return (NOT_ADDED,) if waits & counted else ()
+    keys = {sum_key(link) for link in links}
+    waits = [(face, key) for face, key in keys if key.startswith("alt:")]
+    beside = any(face == other and key != a for face, key in waits for other, a in keys)
+    return (NOT_ADDED,) if beside else ()
 
 
 class _Given(NamedTuple):

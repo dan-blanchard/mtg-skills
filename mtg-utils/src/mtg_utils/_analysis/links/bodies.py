@@ -48,7 +48,7 @@ from mtg_utils._analysis.links.deaths import (
     x_needed_of,
 )
 from mtg_utils._analysis.links.draws import both_ends
-from mtg_utils._analysis.links.how_often import Event
+from mtg_utils._analysis.links.how_often import Event, row_holds
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.supplies import add_spends, fewer_uses
 from mtg_utils._analysis.links.token_counts import (
@@ -755,7 +755,7 @@ def links_of(
                 priced_event=priced,
                 # one line on its coming and its going is one maker, twice
                 uncounted_event=()
-                if later or priced or index in both
+                if row_holds(later) or priced or index in both
                 else _uncounted_event(tree, index, unit, event),
                 **facts,
             )
@@ -840,6 +840,10 @@ def _uncounted_event(
         return ()
     if ability_key(tree, index, unit).partition("|")[2].startswith("hand:"):
         return ()
+    comes = event.get("rate_event")
+    if isinstance(comes, Event) and not row_holds(comes.row):
+        # "whenever you cast a spell from your graveyard": a stated rate, no count
+        return (f"the event {unit.trigger_event}",)
     return _event_blockers(tree, unit)
 
 

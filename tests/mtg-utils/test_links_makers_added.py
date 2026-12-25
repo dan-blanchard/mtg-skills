@@ -110,7 +110,12 @@ def test_two_events_of_others_are_two_and_of_the_card_itself_one() -> None:
 
 
 def test_two_events_one_row_counts_are_one() -> None:
+    """An artifact put into exile has no row: Psychomancer's life, .25 on limited, is
+    that of the artifacts that leave, once (.19 more with a stated rate beside)."""
     assert _gains("Psychomancer") == 1
+    families = card_readout(test_card("Psychomancer"), LIMITED).families
+    (life,) = (family for family in families if family.family == "life")
+    assert [one.value for one in life.figures] == [_near(0.254)] * 2
 
 
 def test_one_legendary_token_by_two_makers_is_worth_the_better_one() -> None:
@@ -138,6 +143,11 @@ def test_one_legendary_token_by_two_makers_is_worth_the_better_one() -> None:
         ("Brigid, Clachan's Heart // Brigid, Doun's Mind", 0.84, 5.21),
         # "enters or specializes": once at most, two Soldiers as it enters
         ("Lae'zel, Wrathful Warrior", 1.488, 7.22),
+        # "when this enchantment enters and whenever you cast a spell from your
+        # graveyard": the Bird as it enters, 5 points one; such casts have a stated rate
+        ("Ominous Roost", 0.806, 4.00),
+        # a land played or a spell cast from exile, neither counted: the better one alone
+        ("Pia Nalaar, Consul of Revival", 1.39, 10.29),
     ],
 )
 def test_a_maker_on_an_event_nobody_counted_is_no_addend(

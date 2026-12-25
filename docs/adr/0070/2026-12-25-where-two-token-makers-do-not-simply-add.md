@@ -32,6 +32,13 @@ attack while saddled, whose share is counted; the two ends of one line ("enters 
 own cycling or discard, which is held against its cast; a back's own "when this transforms into", the
 turning `faces.reads` counts (Blightreaper Thallid stays at .56).
 
+A word written where a row's name goes is no count either: "none", "uncounted", "unnamed" and "kicked"
+stand for an event nobody counted, and one question says so (`how_often.row_holds`), for the token
+makers, the bodies made, the faces and `how_often.one_count`. Ominous Roost ("enters and whenever you
+cast a spell from your graveyard") 1.87 to .81 Birds; Pia Nalaar, Consul of Revival (a land played or a
+spell cast from exile, neither counted: the better one) 2.36 to 1.39 Thopters; Psychomancer's two ways
+to go are one, .44 to .25 life. A step of the ladder named for its event is a row (Syr Vondam's exile).
+
 **A token given up for another token is charged where the tokens are counted**, there alone. The Egg
 Palani's Hatcher gives up is off its Eggs; the removal number's own side reads 0 for it, with that word.
 The tokens given up are the buying line's own uses: Skeletal Vampire 1.44 to 1.33 Bats.

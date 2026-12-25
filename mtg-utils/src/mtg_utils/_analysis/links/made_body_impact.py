@@ -67,7 +67,6 @@ from mtg_utils._analysis.links.bodies import (
     card_made_body_links,
 )
 from mtg_utils._analysis.links.boost_impact import event_uses, holding, is_named
-from mtg_utils._analysis.links.boosts import NO_ROW
 from mtg_utils._analysis.links.counter_impact import share_that_counters
 from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.impact import (
@@ -390,7 +389,7 @@ def _with_its_own(
 def _event_counted(link: MadeBodyLink) -> bool:
     """Whether a file counts how often its repeating trigger's event happens."""
     use = cast("BoostLink", link.use)
-    return use.repeatable and use.event_row not in ("", NO_ROW)
+    return use.repeatable and how_often.row_holds(use.event_row)
 
 
 def _at_its_event(

@@ -3001,6 +3001,8 @@ UNCOUNTED = "uncounted"
 #: ``valid_card``): a narrower event's filter may be missing ("both white and
 #: black", a colour pair), so it is not read as any cast.
 UNNAMED = "unnamed"
+#: The words that stand where no row holds a trigger's event (``how_often.row_holds``).
+NOBODY_COUNTED = frozenset({"", NO_ROW, KICKED, UNCOUNTED, UNNAMED})
 _PERMISSIONS = frozenset({"GrantCastingPermission", "CastFromZone"})
 #: (a trigger's event, the watched permanent's types) -> the row of
 #: ``data/event_rates.json`` that counts it on your side.

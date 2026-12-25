@@ -8904,7 +8904,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **A creature type of yours that dies** (57 triggers, .080% of limited's play: Rundvelt Hordemaster, Xathrid Necromancer,
   Jenova, Ancient Calamity) counts once, or once for each such token the card makes, because a deck that runs the card runs its tribe; a kind that enters or hits is read at its share. One of the two is to be chosen.
 - **An attack by a kind** (104 triggers on a counted kind: Hired Claw, The Earth King) is read at the rate of attacks, whatever the kind.
-- **Events with no row**: a land played (Pia Nalaar, Consul of Revival; Cemetery Protector), a card played (Rendmaw, Creaking Nest), "this
+- **Events with no row**: a land played (Cemetery Protector; Pia Nalaar, Consul of Revival, whose cast from exile has none either), a card played (Rendmaw, Creaking Nest), "this
   creature or another Spirit deals combat damage" (Millicent, Restless Revenant), whose own hits at least are counted.
 - **Kinds no file counts** keep the condition value: "toughness greater than its power" (Fecund Greenshell), unpaired, modified, "nontoken" of
   artifacts and enchantments, some creature types together with "nontoken".
@@ -8912,4 +8912,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   Shop, Hungry Lynx's Rats). LOW for the second.
 - **A card's own cycling or discard** is the alternative no better than the cast in the removal, life and draw numbers (`alt:hand:`, 53
   links: Decree of Pain), and the better of the two in the token count (`hand:`), which is right: one copy goes one way.
+- **`how_often.is_counted`** (the draw and life numbers) takes a cast from the graveyard and a kicked one for counted (21 links: Ash
+  Zealot, Baron Helmut Zemo): `row_holds` is the question; only the word on the sheet would change.
+- **The Lost and the Damned's land** ("enters from anywhere other than your hand") stands on the step "put into a graveyard".
 - `how_often.hits_a_player` compares phase's "Goblin" with creature types in lower case, so damage outside combat by a creature type is never a hit.
