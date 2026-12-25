@@ -43,3 +43,14 @@ beside it the figure the card would have from its kind. The uses are measured, w
 use does keeps its own status.
 
 With the counts off no figure moves, on limited or any other board.
+
+## BEFORE ANYTHING READS THESE NUMBERS
+
+1. The families without the counts (removal, bodies, tokens, mana, boosts, counters) must read them too, or a price and what it
+   buys stand on two counts where they are two families'.
+2. 69 readings of 63 cards stand at the one condition value on a line used more than once a cast: most of what is still far
+   from the card (Tannuk, Memorial Ensign draws at .7 of 2.354 landfalls, though it asks for the second of a turn).
+3. The shared sum still takes the better of a use that repeats and one that ends the card, though both were counted.
+4. Kain, Traitorous Dragoon's 1.109 hits a copy stand in the file though the first gives him away.
+
+The rest is in `docs/plans/backlog.md`, "A card's own counts: what the slice `own-door` left".
