@@ -60,7 +60,7 @@ YARD_HALVES = "the second cast's figure of its from-the-graveyard half"
 #: A save counted on whole cards ("Target creature you control gets +1/+0 and gains
 #: indestructible until end of turn"): what those cards did on the turn they were cast
 #: holds the raise or the keyword the SAME creature gets beside it
-#: (``save_impact.holds_beside``; G765 (1)).
+#: (the saves' own number says which; G765 (1)).
 A_COUNTED_SAVE = "the save's figure, counted with all its card does that turn"
 #: The carriers a card's figures show, not its links (``families.card_row``).
 FIGURED = frozenset({PRICE_PAID, CARDS_GIVEN, SECOND_CASTS, YARD_HALVES})
@@ -73,7 +73,7 @@ _CARRIER_LINKS = {
 ON_THE_SAVED = "on_the_saved"
 #: THE CLOSED LIST (G745): the only words that answer for an effect, each by the module
 #: and the constant that writes it, with the carrier that must stand on the card. It may
-#: only shrink (``test_links_word_answers.py`` pins it); the last three came with G765,
+#: only shrink (``test_links_word_answers.py`` pins it); the last five came with G765,
 #: whose carrier was counted with their effect in it.
 CLOSED = (
     ("families", "LAND_DROP", NOTHING_MORE),
@@ -88,6 +88,8 @@ CLOSED = (
     ("trick_impact", "NOT_ALONE", A_COUNTED_SAVE),
     ("trick_impact", "KEYWORD_ONLY", A_COUNTED_SAVE),
     ("trick_impact", "PROTECTIVE_RIDER", A_COUNTED_SAVE),
+    ("trick_impact", "MODAL", A_COUNTED_SAVE),
+    ("ability_boost_impact", "EVENT", A_COUNTED_SAVE),
 )
 #: The Equipment or Aura that hands a creature the ability ("sacrifice <this>").
 _HANDED_BY = "GrantingObject"

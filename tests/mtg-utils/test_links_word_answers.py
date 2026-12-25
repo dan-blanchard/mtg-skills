@@ -172,6 +172,8 @@ ALLOWED = {
     ("trick_impact", "NOT_ALONE", answers.A_COUNTED_SAVE),
     ("trick_impact", "KEYWORD_ONLY", answers.A_COUNTED_SAVE),
     ("trick_impact", "PROTECTIVE_RIDER", answers.A_COUNTED_SAVE),
+    ("trick_impact", "MODAL", answers.A_COUNTED_SAVE),
+    ("ability_boost_impact", "EVENT", answers.A_COUNTED_SAVE),
 }
 
 

@@ -63,6 +63,50 @@ def test_the_save_counted_what_stands_beside_it(card):
     assert _words(card) == {}
 
 
+@pytest.mark.parametrize(
+    "card",
+    [
+        test_card("Warg Tactics"),  # a mode: a counter, then trample and hexproof
+        test_card("Moment of Valor"),  # a mode: +1/+0 and indestructible
+        test_card("Duty Beyond Death"),  # its cast gives up a creature
+        test_card("Fleeting Reflection"),  # it becomes a copy of another
+        test_card("Agonasaur Rex"),  # as it is cycled
+    ],
+    ids=lambda v: v["name"],
+)
+def test_a_save_read_at_the_same_row_holds_what_stands_beside_it(card):
+    assert _words(card) == {}
+
+
+@pytest.mark.parametrize(
+    ("card", "low", "high"),
+    [
+        # by hand: the row "a lasting boost, destruction" keeps .0215 a seen copy; the
+        # turns with a creature to give up are .92 of its casts
+        (test_card("Duty Beyond Death"), 0.018, 0.021),
+        # the row "a keyword alone, aimed answers" keeps .0349
+        (test_card("Fleeting Reflection"), 0.033, 0.037),
+        # .0215 a seen copy over .680 casts, and .332 cyclings: .0105
+        (test_card("Agonasaur Rex"), 0.0095, 0.0115),
+    ],
+    ids=lambda v: v["name"] if isinstance(v, dict) else "",
+)
+def test_a_save_past_its_price_or_by_a_cycling_reads_the_row(card, low, high):
+    assert low < _by_unit(card, "protection")[save_impact.KEPT_UNIT] < high
+
+
+# invariant: what a cast gives up is no removal, an ability it hands out is one
+def test_a_save_beside_a_removal_keeps_its_word():
+    """Legolas's Quick Reflexes hands out "it deals damage equal to its power"."""
+    card = test_card("Legolas's Quick Reflexes")
+    assert not any(
+        value
+        for unit, value in _by_unit(card, "protection").items()
+        if unit == save_impact.KEPT_UNIT
+    )
+    assert any(save_impact.WITH_LEAVE in word for word in _words(card).values())
+
+
 # invariant: the meter alone hears it, the figures are the save's as before
 def test_the_save_s_own_figures_stand():
     """Horrid Vigor, by hand off the row "keyword alone, destruction": .052 creatures

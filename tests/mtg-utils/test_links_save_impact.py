@@ -208,7 +208,7 @@ def test_a_life_link_of_its_own_reads_no_life_kept():
         ("Gideon, Ally of Zendikar", si.ITS_OWN_BODY),
         ("Basri, Tomorrow's Champion", si.WHEN),
         ("Blizzard Brawl", si.NOT_INSTANT),
-        ("Flare of Fortitude", si.WITH_LEAVE),
+        ("Legolas's Quick Reflexes", si.WITH_LEAVE),
         ("Fog", si.FOG),
         ("Clever Concealment", si.PHASE),
         ("Crumb and Get It", si.CONDITIONAL),
