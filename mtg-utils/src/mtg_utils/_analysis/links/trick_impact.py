@@ -92,6 +92,8 @@ from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import having, how_many
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boosts import (
+    ATTACHED,
+    COUNTER,
     HASTE_WORD,
     ONE_TURN,
     ONE_TURN_WORD,
@@ -448,6 +450,33 @@ def _given_by(pump: Iterable[BoostLink]) -> Given:
 
     keywords = frozenset(k for lk in pump for k in folded_keywords(lk))
     return Given(of("power"), of("toughness"), keywords)
+
+
+def _with_laid(given: Given, pump: Collection[BoostLink], card: dict) -> Given:
+    """``given`` with the toughness the pump's own ability lays for good on the ONE
+    creature it raises (a +1/+1 counter, a Role: "gets +2/+0 ... create a Monster Role
+    token attached to it"): it saves that creature this turn as well."""
+    pump = tuple(pump)
+    if (
+        given.toughness is None
+        or not any(map(_raise, pump))
+        or any(lk.who != _ONE or lk.targets > 1 for lk in pump)
+    ):
+        return given
+    units = {lk.unit for lk in pump}
+    laid = sum(
+        lk.toughness or 0
+        for lk in card_boost_links(card)
+        if lk.unit in units
+        and lk.held in (COUNTER, ATTACHED)
+        and lk.who == _ONE
+        and lk.targets <= 1
+        and lk.side in _SIDES
+        and lk.delivery == _SPELL
+        and lk.amount == _FIXED
+        and not (lk.conditional or lk.parked)
+    )
+    return replace(given, toughness=given.toughness + laid)
 
 
 def _given_apart(pump: tuple[BoostLink, ...], targets: int) -> tuple[Given, ...]:
@@ -1251,7 +1280,8 @@ def _unit_trick(
             if got is not None and not word
             else Trick("", link.unit, link.ability, word=word)
         )
-    return _read(link, card, board, row, _given_by(_pump(link, card, met=met)))
+    pump = _pump(link, card, met=met)
+    return _read(link, card, board, row, _with_laid(_given_by(pump), pump, card))
 
 
 def _no_band_beside(link: BoostLink, *, bites: bool = False) -> bool:
@@ -1507,7 +1537,8 @@ def _alone(
         inputs.append((ATTACKERS, STATED))
     # the creature a protective rider keeps is the save's
     parts = (_KILLS, _DAMAGE) if word == PROTECTIVE_RIDER else _PARTS
-    given = _given_by(_pump(link, card, alone=True, met=met))
+    pump = _pump(link, card, alone=True, met=met)
+    given = _with_laid(_given_by(pump), pump, card)
     got = _read(link, card, board, row, given, parts=parts)
     if word == PROTECTIVE_RIDER and not (got.kills or got.damage):
         return Trick("", link.unit, link.ability, word=NO_POWER)
@@ -1670,7 +1701,9 @@ def _wide(link: BoostLink, card: dict, board: Board, word: str) -> Trick | None:
     rows += [HASTE_ROW] if word == HASTE_RIDER else []
     inputs: list[tuple[str, str]] = []
     factor = 1.0
-    given = _given_apart(pump, max(1, targets))
+    given = tuple(
+        _with_laid(one, pump, card) for one in _given_apart(pump, max(1, targets))
+    )
     if trick_inputs()["population"]["instant"] not in face_types(card, link.card):
         rows.append(SORCERY_ROW)
     attackers = max(1.0, board.your_creatures * board.attack_rate)

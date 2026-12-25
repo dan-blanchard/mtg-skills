@@ -136,6 +136,12 @@ def test_double_strike_keeps_what_its_own_card_keeps():
     assert abs(_by_ways(name, im.LIMITED, "yours, kept by a trick") - 0.106) < 0.002
 
 
+def test_a_roles_toughness_saves_the_creature_that_turn():
+    """Monstrous Rage, "+2/+0 ... create a Monster Role token attached to it": the
+    Role's +1/+1 is on that creature before damage, so it keeps as one toughness does."""
+    assert _near(_got("Monstrous Rage").kept, 0.12592)
+
+
 # ── power deals ────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("name", ["Shield Wall", "Rookie Mistake"])
 def test_a_pump_of_toughness_alone_deals_and_kills_nothing(name):
