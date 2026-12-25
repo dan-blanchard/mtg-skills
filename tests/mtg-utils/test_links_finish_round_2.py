@@ -138,7 +138,9 @@ def test_any_players_cast_is_not_a_cast_of_yours() -> None:
         return [aimed.event_of(unit) for tree in trees for unit in tree.units]
 
     assert events("Anax and Cymede") == [aimed.AT_YOURS]
-    assert events("Speedball, New Warrior") == [""]
+    # yours beside an opponent's, never every spell cast
+    theirs = f"{aimed.AT_YOURS}+{aimed.THEY_AIM}"
+    assert events("Speedball, New Warrior") == [theirs]
 
 
 def test_a_graveyard_gives_no_more_than_it_comes_to_hold(monkeypatch) -> None:

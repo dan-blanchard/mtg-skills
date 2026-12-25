@@ -9100,7 +9100,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   (`impact/judged-boosts/two-sides.txt`). The boosts' move to `step` decides it. HIGH until then for toughness alone.
 - **A forced block is read as a plain pump** (Compelled Duel, +3/+3 "and must be blocked this turn if able"): little gets through and the blocker
   mostly dies. The life part is HIGH by several times, the creatures removed LOW. Same for every pump beside `MustBeBlocked`.
-- **Two keywords printed in one line** read the better cell alone (Flying Crane Technique's flying and double strike): LOW.
+- **Two keywords printed in one line** are read as one raise (Flying Crane Technique's flying and double strike for all): LOW.
 - **Cantrip and sorcery pumps** (rows R3, R4) are not split; a sorcery reads the instants' cells (B6.1), HIGH.
 
 ### Left by "what the review of the split pumps found" (2026-12-25)
@@ -9153,3 +9153,36 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   attack. An opponent attacking with two or more (Mangara, the Diplomat; Trouble in Pairs) reads it
   too: direction not counted.
 
+### Left by "a group is all of it" (2026-12-25)
+
+- **A pump of all but some** ("non-Human creatures", Return of the Wildspeaker) keeps the counted row of a pump of one
+  (G751 and its test): LOW. Trample for all with no raise (Storm the Seedcore) reads the row of an evasion for one creature.
+- **An untap of a group that is not all your creatures** is one event with its word: lands (Bumi, Unleashed), creatures of a type
+  (Valley Floodcaller).
+- **A count over two zones** (Cid, Timeless Artificer: Artificers you control and Artificer cards in your graveyard): no file
+  counts a creature type in a graveyard. LOW, about a tenth in the average deck.
+- **An "or" of card kinds in a graveyard with a subtype beside them** (Thor, God of Thunder: Equipment): the one card in
+  limited that drops an arm there; Equipment is .03 of its set's nonland cards. LOW by that.
+- **Kinds no file counts as they enter** read the ladder's step, a tenth a turn, whatever the kind. For most of them
+  `kinds_in_decks.json` holds the share of a deck's nonland cards; that share times the casts of a turn (about one) would do better:
+
+  | kind | share | a tenth is | cards |
+  |---|---:|---|---|
+  | Lesson | .175 | LOW, 1.7 times | Aang, the Last Airbender; Sokka, Bold Boomeranger |
+  | Lesson, Saga, Shrine | .116 | a little HIGH: Sagas are added | Guru Pathik |
+  | Vehicle | .075 | HIGH, 1.4 | Kolodin, Triumph Caster |
+  | Equipment | .047 | HIGH, 2 (Kíli in his own set about right) | Kíli the Resourceful; Giott, King of the Dwarves; The Mighty Thor, Jane Foster |
+  | Aura | .034 | HIGH, 3 | Tanglespan Lookout; Pearl-Ear, Imperial Advisor; Sram, Senior Edificer (its three kinds .156: LOW) |
+  | Shrine | .004 | HIGH, 25 | Southern Air Temple; Northern Air Temple; The Spirit Oasis; Crescent Island Temple; Kyoshi Island Plaza |
+  | Gate, Cave, Mountain, Adventure, Arcane | none held | not known | Gate Colossus; Guild Summit; Bat Colony; Valakut, the Molten Pinnacle; Chancellor of Tales; Dreamcatcher |
+
+- **A permanent of both kinds of an "or"** ("another Villain and/or artifact", HYDRA Assault Robot; "an artifact or Artificer", Era of
+  Innovation) counts in both arms: HIGH by about a twelfth (a fifth of the Villains played are artifacts); no file counts the two together.
+- **Midnight Mayhem's lifelink** for the three Gremlins it makes has no figure and no word: about 2 life.
+- **"With power or toughness 1 or less"** on a watched creature (Arnyn, Deathbloom Botanist) is one unread token, so the
+  trigger counts once a copy; the power and toughness tables hold both arms.
+- **"Doubles its power when it attacks a battle"** (War-Trained Slasher) stays unread with its word.
+- **Copies of a spell aimed at one creature** (Zada, Hedron Grinder; Mirrorwing Dragon; Ivy, Gleeful Spellthief): the event
+  is counted now, and still no number reads what the copies do.
+- **Speedball's own log holds .78 spells a copy** where the average deck's count and the ladder give .32: right for the average
+  deck, which is what own value means, and LOW for the player who aims at him on purpose (fit's part). The figure does not say so.

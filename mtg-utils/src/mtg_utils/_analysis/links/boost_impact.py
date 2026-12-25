@@ -475,9 +475,9 @@ _MAP = "Map"
 #: The verb a counter placed outright has (``boosts._PLACEMENTS``).
 _PLACED = "PutCounter"
 #: The quick pass's batch A1 (``data/quick_pass.json`` row A1.2 reads it): endure
-#: on itself (``boosts.SELF_COUNTER_ACTIONS``, CR 701.63a), its counter arm read, its
-#: Spirit token arm unread (the player picks the better: it reads low).
-ENDURE_ARM = "endure: its counter arm read, its token arm unread"
+#: on itself (``boosts.SELF_COUNTER_ACTIONS``, CR 701.63a), its counter arm; its Spirit
+#: token is its other option (``bodies.ENDURE``).
+ENDURE_ARM = "endure: its counter arm, the token its other option"
 #: A keyword counter put on the card's own body again and again: a second
 #: instance of a keyword adds nothing (CR 702.9c for flying), the first's turn
 #: is unread.

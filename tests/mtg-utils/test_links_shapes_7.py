@@ -71,8 +71,9 @@ def figure(name: str, family: str, part: str) -> float:
         ("Rangers of Ithilien", "creatures taken", "theirs: taken", 0.54, 0.66),
         # A LIFELINK GIVEN TO ONE KIND: .52 casts of a sorcery that pumps all (its own
         # counted row since G751; .72 of a trick before) x 2.2 power x the .1 of the
-        # creatures that are Warriors where Warriors are printed, x .7 that hit
-        ("Rush of Battle", "boosts", "yours, a trick's lifelink", 0.07, 0.10),
+        # creatures that are Warriors where Warriors are printed, x .7 that hit, x the
+        # 1.7 creatures that attack together
+        ("Rush of Battle", "boosts", "yours, a trick's lifelink", 0.12, 0.17),
     ],
 )
 def test_the_mended_readings(

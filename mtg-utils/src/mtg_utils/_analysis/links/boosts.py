@@ -51,6 +51,7 @@ from mtg_utils._analysis.links import (
     how_many,
     how_often,
     legacy,
+    rare_conditions,
     terms,
 )
 from mtg_utils._analysis.links.choices import (
@@ -2137,7 +2138,9 @@ def _unit_asks(
     for cond in _conditions(unit, node, static):
         if cond is not None and cond is not MISSING:
             return turn_asks(cond)
-    return None
+    if unit.origin != "trigger":
+        return None
+    return rare_conditions.attacks_a_battle(unit.node)
 
 
 def _condition(unit: AbilityUnit, node: object, static: object = None) -> str:
@@ -3157,6 +3160,10 @@ def event_read(tree: ConceptTree, unit: AbilityUnit) -> tuple[dict[str, Any], bo
     types = tuple(t for t in filter_core_types(watched) if t != "Permanent")
     narrowed = bool(_watch_narrowed(unit))
     row, known = _EVENT_ROWS.get((event, types), ""), []
+    if how_often.or_a_kind(watched) or how_often.enters_face_down(event, watched):
+        # "another Villain and/or artifact": two arms, each with its own row; "a
+        # face-down creature": a step of its own, no share of every creature
+        row = ""
     if waits := unit_cast_waits(tree, 0, unit, _CAST_EVENTS):
         wait = waits[0]
         kinds = tuple(t for t in wait.types if t != "Card")

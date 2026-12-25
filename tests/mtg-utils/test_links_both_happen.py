@@ -244,11 +244,12 @@ def test_what_only_looks_like_a_second_thing_is_not_added(
 
 
 def test_the_permanents_of_a_chosen_opponent_are_theirs() -> None:
-    """Intellectual Offering untaps yours, and that player's: one event a side (both
-    were read as yours)."""
+    """Intellectual Offering untaps yours, and that player's (both were read as yours):
+    .66 casts, and on each side the 1.8 creatures that attacked, the opponent's mirrored
+    (G724 (2)): 1.2 a side."""
     for side in ("yours", "theirs"):
         untaps = _figure("Intellectual Offering", "effect events", f"Untap: {side}")
-        assert 0.64 <= untaps <= 0.71
+        assert 1.14 <= untaps <= 1.26
 
 
 # invariant: a pump and a fight name two creatures, one of them pumped

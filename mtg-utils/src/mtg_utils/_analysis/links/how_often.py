@@ -87,7 +87,7 @@ TAPPED_FOR_MANA = "becomes_tapped_for_mana"
 EXPENDED = "spell_mana"
 #: The spells cast this turn by kind, how many after a colon; an opponent's mirrored.
 _NTH = {"all": "spells", "noncreature": "noncreature_spells"}
-_MIRRORED = "their_"
+_MIRRORED = aimed.MIRRORED
 #: Whose casts a row counts, before its colon (``boost_impact._CASTERS``).
 _YOUR_CAST, _OPPONENTS, _ANYONES = "cast", "theirs", "any"
 #: A creature of yours that deals combat damage to the player: the attackers nobody
@@ -97,7 +97,7 @@ HITS, _IN_COMBAT, _PAST_COMBAT = "hits_player", "CombatOnly", "NoncombatOnly"
 HIT_YOU = f"{_MIRRORED}{HITS}"
 #: An opponent's creature becoming tapped, as often as it attacks you.
 ATTACKS_YOU = "attacked_you"
-_JOINED = "+"
+_JOINED = aimed.JOINED
 #: (the event, the type it watches) -> its row on your side.
 _YOURS = {
     ("enters", "Land"): LANDS,
@@ -170,7 +170,7 @@ FACE_DOWN, FROM_GRAVEYARD, TO_GRAVEYARD, ONE_KIND = (
     "put into a graveyard",
     "enters, one kind",
 )
-ONE_KIND_GIVEN, THEY_AIM = "sacrificed, one kind", "becomes their target"
+ONE_KIND_GIVEN, THEY_AIM = "sacrificed, one kind", aimed.THEY_AIM
 #: The one creature, or other permanent, an Aura is on leaving the battlefield, by what
 #: it can enchant: once a cast, as often as such a permanent that came as the Aura did
 #: leaves before the game ends (``impact.leave_turns``, as a return "when enchanted
@@ -218,18 +218,42 @@ class Event:
     of: str = ""
 
 
+#: A creature with a counter, an Aura of yours or an Equipment on it (CR 700.9).
+_MODIFIED = "Modified"
+
+
+def stated_share(kind: str, board: Board) -> float | None:
+    """The stated share of a kind of creature no file counts: of a modified one the
+    board's creatures with a counter (LOW: an Aura or an Equipment does it too; row
+    R2T.S5.b6), of any other its filed step (``data/quick_pass.json``, ``kind_steps``);
+    ``None`` for a kind without one."""
+    from mtg_utils._analysis.links import quick_pass as qp
+
+    if kind == _MODIFIED:
+        return board.with_counter
+    step = qp.table()["kind_steps"].get(kind)
+    return qp.step(step["step"]) if step else None
+
+
+def _has_a_share(kind: str) -> bool:
+    """Whether a file counts the share of your creatures that are ``kind``, or a row
+    states it (:func:`stated_share`)."""
+    from mtg_utils._analysis.links import quick_pass as qp
+
+    stated = kind == _MODIFIED or kind in qp.table()["kind_steps"]
+    return stated or having.share_counted(kind)
+
+
 def hitters(kind: str, turn: int, board: Board) -> float:
     """The share of the OTHER creatures' hits that a trigger waiting for a ``kind``'s
     hit reads on own turn ``turn``: the kind's counted share; for a kind no file counts
-    its filed step (``data/quick_pass.json``), else the one condition value (row
-    Q1.1)."""
+    its stated one (:func:`stated_share`), else the one condition value (row Q1.1)."""
     from mtg_utils._analysis.links import quick_pass as qp
 
     share = having.hitter_share(kind, turn, board)
-    if share is not None:
-        return share
-    step = qp.table()["kind_steps"].get(kind)
-    return qp.step(step["step"]) if step else qp.factor(qp.row("Q1.1"))
+    if share is None:
+        share = stated_share(kind, board)
+    return qp.factor(qp.row("Q1.1")) if share is None else share
 
 
 def narrow_share(event: Event, turn: int, board: Board) -> float:
@@ -275,16 +299,16 @@ def narrowed_by(link: BoostLink, turn: int, board: Board) -> float:
 
 def asked_kind(row: str, kinds: Iterable[str]) -> str | None:
     """The kind of creature an event's narrowing tokens ``kinds`` name, where its
-    ``row`` counts creatures alone and a file counts the kind's share of them (G777
-    (4)): never the one condition value. ``""`` where the row holds all that is asked:
-    no token is ever cast. ``None`` where nothing counts it."""
+    ``row`` counts creatures alone and a file counts the kind's share of them, or a row
+    states it (G777 (4)): never the one condition value. ``""`` where the row holds all
+    that is asked: no token is ever cast. ``None`` where nothing counts it."""
     rows = [one.removeprefix(DYING) for one in parts(row)]
     if not (rows and all(one in _OF_CREATURES for one in rows)):
         return None
     cast_ones = all(one in _CREATURE_CASTS for one in rows)
     asked = [k for k in kinds if not (cast_ones and k == "NonToken")]
     kind = having.AND.join(asked)
-    if not kind or having.share_counted(kind):
+    if not kind or _has_a_share(kind):
         return kind
     # "another nontoken Elf": the Elves are counted, their tokens among them (HIGH)
     kind = having.AND.join(k for k in asked if k != "NonToken")
@@ -453,6 +477,22 @@ def arms_of(watched: object) -> tuple[object, ...]:
     return tuple(a for a in arms if tag_of(a) not in ("SelfRef", "AttachedTo"))
 
 
+def or_a_kind(watched: object) -> bool:
+    """Whether one arm of an "or" of permanents names a kind and no card type ("another
+    Villain and/or artifact you control"): the card types all arms name together are
+    not all it watches."""
+    arms = arms_of(watched)
+    return len(arms) > 1 and any(
+        filter_subtypes(arm) and not filter_core_types(arm) for arm in arms
+    )
+
+
+def enters_face_down(event: str | None, watched: object) -> bool:
+    """Whether the event is a face-down permanent entering, whatever its card type: the
+    ladder's own step (:data:`FACE_DOWN`)."""
+    return event == "enters" and "FaceDown" in filter_predicates(watched)
+
+
 def asked_of_the_other(trig: object) -> bool:
     """Whether a trigger on a block asks something of the other creature that not nearly
     every creature is: "blocks a creature with flying", "by an equipped creature", never
@@ -539,21 +579,21 @@ def _is_a_creature(watched: object, types: Collection[str]) -> bool:
 
 def _of_a_kind(narrowed: Iterable[str]) -> str:
     """The row of a permanent of one of several subtypes entering: those a file counts
-    added (LOW for the others), the ladder's step where it counts none; ``""`` where no
-    subtype is named."""
+    added, and the ladder's step, once, for those it counts none of ("another Dwarf or
+    Equipment"); ``""`` where no subtype is named."""
     named = [t for t in narrowed if _SUBTYPE in t]
     if len(named) != 1:
         return ""
-    arms = named[0].removeprefix("Either:").split("|")
-    rows = [having.ENTERS + arm for arm in arms]
-    return _JOINED.join(r for r in rows if having.enters(r)) or _ladder(ONE_KIND)
+    rows = [having.ENTERS + arm for arm in _split(named[0])]
+    held = [row if having.enters(row) else _ladder(ONE_KIND) for row in rows]
+    return _JOINED.join(dict.fromkeys(held))
 
 
 def of_a_kind_cast(subtypes: Iterable[str], whose: str, beside: str) -> str:
     """The row of a spell of one of the ``subtypes`` cast: as often as a permanent of
     the kind enters (its tokens too: high), or the ladder's step; ``beside``: the row
     of another arm of the "or" that names them."""
-    one = of_players(_of_a_kind(["|".join(f"{_SUBTYPE}{s}" for s in subtypes)]), whose)
+    one = of_players(_of_a_kind([_SUBTYPE + "|".join(subtypes)]), whose)
     return _JOINED.join(row for row in (beside, one) if row)
 
 

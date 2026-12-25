@@ -1010,8 +1010,17 @@ FACE_DOWN = "face down"
 AMASS = "amass"
 INCUBATE = "incubate"
 PLAYER_TOKEN = "a target player's token"
-#: phase's tags of the two keyword actions.
-COUNTED_BODY_TAGS: dict[str, str] = {"Amass": AMASS, "Incubate": INCUBATE}
+#: An ENDURE's Spirit (CR 701.63a: "creates an N/N white Spirit creature token unless
+#: they put N +1/+1 counters on that permanent"): the one option, the counters (a boost
+#: link's) the other (``choices.option_of``).
+ENDURE = "endure"
+#: phase's tags of the three keyword actions, and the field each counts its N in.
+COUNTED_BODY_TAGS: dict[str, str] = {
+    "Amass": AMASS,
+    "Incubate": INCUBATE,
+    "Endure": ENDURE,
+}
+_N_FIELD: dict[str, str] = {"Endure": "amount"}
 #: The flying class of a body as the body file's kinds name it (``FLIES``), read off a
 #: token's printed keywords; a body whose maker prints none is "neither".
 FLIES: tuple[str, ...] = ("flying", "reach")
@@ -1468,11 +1477,11 @@ def _is_x(amount: object) -> bool:
     )
 
 
-def _counters_by(node: object) -> tuple[str, int]:
-    """(what an amass's or incubate's counted N counts, how many times each): an
-    ``{X}`` paid, the mana value of the spell its trigger names, "that many" of an
+def _counters_by(node: object, field: str = "count") -> tuple[str, int]:
+    """(what an amass's, incubate's or endure's counted N counts, how many times each):
+    an ``{X}`` paid, the mana value of the spell its trigger names, "that many" of an
     event (one, a floor), or what :func:`number_by` names."""
-    amount = getattr(node, "count", None)
+    amount = getattr(node, field, None)
     qty = getattr(amount, "qty", None)
     if _is_x(amount):
         return how_many.PAID_X, 1
@@ -1483,7 +1492,7 @@ def _counters_by(node: object) -> tuple[str, int]:
         and tag_of(getattr(qty, "scope", None)) == "EventSource"
     ):
         return how_many.VALUE + how_many.SPELL, 1
-    return _counted_by(node)
+    return _counted_by(node, field)
 
 
 def _watches_itself(unit: AbilityUnit) -> bool:
@@ -1513,10 +1522,10 @@ def _fixed_repeat(repeat: object) -> int | None:
     return value if tag_of(repeat) == "Fixed" and isinstance(value, int) else None
 
 
-def _counted_by(put: object) -> tuple[str, int]:
-    """(what an instruction's counted ``count`` counts, how many times each):
+def _counted_by(put: object, field: str = "count") -> tuple[str, int]:
+    """(what an instruction's counted ``field`` counts, how many times each):
     ``boosts._count_key``, ``""`` where nothing names it."""
-    key, times = boosts._count_key(getattr(put, "count", None))  # noqa: SLF001
+    key, times = boosts._count_key(getattr(put, field, None))  # noqa: SLF001
     return (key, times) if key else ("", 1)
 
 
@@ -1917,8 +1926,9 @@ def _token_it_brings(mods: Sequence[object]) -> int:
 def _counted_bodies(
     tree: ConceptTree, index: int, unit: AbilityUnit, *, back_face: bool
 ) -> list[MadeBodyLink]:
-    """The unit's amasses, incubates and creature tokens a player other than "you"
-    creates (:data:`AMASS`, :data:`INCUBATE`, :data:`PLAYER_TOKEN`). A token the token
+    """The unit's amasses, incubates, endures and creature tokens a player other than
+    "you" creates (:data:`AMASS`, :data:`INCUBATE`, :data:`ENDURE`,
+    :data:`PLAYER_TOKEN`). A token the token
     count reads (``makes_creature_tokens``: yours) is never read here: one body, one
     family."""
     out: list[MadeBodyLink] = []
@@ -1937,14 +1947,15 @@ def _counted_bodies(
             continue
         event = event or event_facts(tree, unit)
         facts = _record_facts(tree, unit, node)
-        fixed = amount_factor(node, "count") if has_fixed_count(node, "count") else None
+        field = _N_FIELD.get(tag, "count")
+        fixed = amount_factor(node, field) if has_fixed_count(node, field) else None
         size = (_printed(node, "power"), _printed(node, "toughness")) if token else ()
         words = {str(k).lower() for k in list_field(node, "keywords")} if token else ()
         # "Incubate 2 twice" is two bodies; "3 X times" a counted number
         repeat = effect_wrapper_field(unit.node, node, "repeat_for")
         incubators = 1 if repeat is None or tag != "Incubate" else _fixed_repeat(repeat)
         counted = not token and fixed is None
-        counts, times = _counters_by(node) if counted else ("", 1)
+        counts, times = _counters_by(node, field) if counted else ("", 1)
         use = _use(tree, index, unit, facts, back_face=back_face)
         found = _died_first(unit, node, use)
         # "unless they pay. If they do": one choice of theirs, no condition
@@ -1959,7 +1970,7 @@ def _counted_bodies(
             MadeBodyLink(
                 card=tree.name,
                 unit=f"{tree.name}|{index}",
-                option=option_of(tree, unit, node=node),
+                option=option_of(tree, unit, node=node, body=True),
                 counts=counts,
                 count_times=times,
                 number_by=how_many.PAID_X if _is_x(named) else "",

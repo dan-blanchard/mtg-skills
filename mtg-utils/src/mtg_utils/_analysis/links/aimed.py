@@ -17,7 +17,7 @@ from importlib.resources import files
 from typing import TYPE_CHECKING, Any
 
 from mtg_utils._card_ir.crosswalk import tag_of
-from mtg_utils._card_ir.crosswalk.reads import list_field
+from mtg_utils._card_ir.crosswalk.reads import filter_core_types, list_field
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -25,10 +25,23 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit
 
-#: A spell of yours aimed at the creature that asks (or at one of yours), and an instant
-#: or sorcery of yours aimed at any creature.
+#: A spell of yours aimed at the creature that asks (or at one of yours), an instant or
+#: sorcery of yours aimed at any creature, one aimed at a creature of theirs (the second
+#: less the first) and one aimed at a kind hardly any spell of a deck is aimed at (the
+#: ladder's ``seldom`` of them, stated).
 AT_YOURS, AT_ANY = "aimed:yours", "aimed:any"
-EVENTS = (AT_YOURS, AT_ANY)
+AT_THEIRS, AT_RARE = "aimed:theirs", "aimed:rare"
+EVENTS = (AT_YOURS, AT_ANY, AT_THEIRS, AT_RARE)
+#: An opponent's spell aimed at the creature that asks: a step of the ladder
+#: (``how_often``).
+THEY_AIM = "becomes their target"
+#: Between the rows of an event any player brings (``how_often.parts``), and the mark of
+#: the row an opponent's casts bring.
+JOINED, MIRRORED = "+", "their_"
+#: The kinds of permanent of which a spell that targets nothing else is hardly in any
+#: deck ("whenever you cast an instant or sorcery spell that targets an artifact or
+#: land").
+_RARELY_AIMED = frozenset({"Artifact", "Land", "Enchantment", "Planeswalker", "Battle"})
 #: A creature of yours that leaves the battlefield without dying
 #: (``impact.Board.your_creatures_leaving``).
 LEAVES_ALIVE = "leaves alive"
@@ -45,13 +58,14 @@ def aimed_casts() -> Mapping[str, Any]:
 
 
 def _aimed_at(watched: object) -> tuple[object, ...]:
-    """What the spell a cast trigger watches has to target (phase's ``Targets``)."""
+    """What the spell a cast trigger watches has to target (phase's ``Targets``), or to
+    target alone (``TargetsOnly``: HIGH by the spells of two targets)."""
     arms = list_field(watched, "filters") if tag_of(watched) == "Or" else (watched,)
     return tuple(
         getattr(prop, "filter", None)
         for arm in arms
         for prop in list_field(arm, "properties")
-        if tag_of(prop) == "Targets"
+        if tag_of(prop) in ("Targets", "TargetsOnly")
     )
 
 
@@ -67,9 +81,10 @@ def _your_source(source: object) -> bool:
 
 
 def event_of(unit: AbilityUnit) -> str:
-    """The event of a trigger that waits for a spell of yours aimed at a creature
-    (:data:`EVENTS`); ``""`` for any other: a player's or an opponent's spell, a target
-    of theirs or of another type than a creature."""
+    """The event of a trigger that waits for a spell aimed at a creature: yours
+    (:data:`EVENTS`), or any player's, yours beside the opponents' ("Whenever a player
+    casts a spell that targets this creature"); ``""`` for any other: an opponent's
+    alone, one aimed at a permanent of a kind no count holds."""
     if unit.origin != "trigger":
         return ""
     node, watched = unit.node, getattr(unit.node, "valid_card", None)
@@ -78,14 +93,34 @@ def event_of(unit: AbilityUnit) -> str:
         return AT_YOURS if own and _your_source(_source(node)) else ""
     if unit.trigger_event not in _CAST:
         return ""
-    if tag_of(getattr(node, "valid_target", None)) != "Controller":
+    by = tag_of(getattr(node, "valid_target", None))
+    if by not in ("Controller", None):
         return ""
-    at = _aimed_at(watched)
+    row = _cast_at(_aimed_at(watched))
+    if by == "Controller" or not row:
+        return row
+    # their own aimed at the asking creature are a step of the ladder, those aimed at
+    # another creature come as yours do
+    return row + JOINED + (THEY_AIM if row == AT_YOURS else MIRRORED + row)
+
+
+def _cast_at(at: tuple[object, ...]) -> str:
+    """The row of a spell cast that has to target what each of ``at`` names."""
     if not at:
         return ""
     if all(tag_of(one) == "SelfRef" or _is_yours(one) for one in at):
         return AT_YOURS
-    return AT_ANY if all(map(_any_creature, at)) else ""
+    if all(map(_any_creature, at)):
+        return AT_ANY
+    if all(_plain_creature(one, "Opponent") for one in at):
+        return AT_THEIRS
+    arms = [arm for one in at for arm in _arms(one)]
+    kinds = {kind for arm in arms for kind in filter_core_types(arm)}
+    return AT_RARE if kinds and kinds <= _RARELY_AIMED else ""
+
+
+def _arms(filt: object) -> list[object]:
+    return list_field(filt, "filters") or [filt]
 
 
 def _source(node: object) -> object:
@@ -105,30 +140,51 @@ def aimer(source: object) -> str:
 
 
 def _any_creature(one: object) -> bool:
-    """A creature, whoever controls it; "one or more permanents" reads the same count
-    (LOW: the spells aimed at another permanent)."""
+    """A creature, whoever controls it, or one beside the asking one; "one or more
+    permanents" reads the same count (LOW: the spells aimed at another permanent)."""
     return (
         tag_of(one) == "Typed"
         and tuple(list_field(one, "type_filters")) in (("Creature",), ("Permanent",))
         and getattr(one, "controller", None) is None
-        and not list_field(one, "properties")
+        and all(tag_of(p) == "Another" for p in list_field(one, "properties"))
     )
 
 
 def _is_yours(one: object) -> bool:
+    """A creature of yours, or one beside a permanent of yours that spells are hardly
+    ever aimed at ("a single artifact or creature you control"; LOW: by those)."""
+    arms = _arms(one)
+    beside = [arm for arm in arms if not _plain_creature(arm, "You")]
+    return len(beside) < len(arms) and all(
+        getattr(arm, "controller", None) == "You"
+        and not list_field(arm, "properties")
+        and bool(filter_core_types(arm))
+        and _RARELY_AIMED.issuperset(filter_core_types(arm))
+        for arm in beside
+    )
+
+
+def _plain_creature(one: object, controller: str) -> bool:
     return (
         tag_of(one) == "Typed"
         and tuple(list_field(one, "type_filters")) == ("Creature",)
-        and getattr(one, "controller", None) == "You"
+        and getattr(one, "controller", None) == controller
         and not list_field(one, "properties")
     )
 
 
 def share(event: str) -> float:
     """How many spells aimed so come with each instant or sorcery you cast."""
+    from mtg_utils._analysis.links import quick_pass as qp
+
     data = aimed_casts()
+    if event == AT_RARE:
+        return qp.step("seldom")
+    at_any = data["at_any"]["named"] + data["at_any"]["any_target"]
     if event == AT_ANY:
-        return data["at_any"]["named"] + data["at_any"]["any_target"]
+        return at_any
+    if event == AT_THEIRS:
+        return at_any - data["at_your_own"]["value"]
     return data["at_your_own"]["value"] * (1 + data["auras"]["value"])
 
 

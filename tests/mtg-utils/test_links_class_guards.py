@@ -246,6 +246,7 @@ _READ_WITHOUT_A_LINK = frozenset(
         # an amount of life the card counts: a factor of 1 on the life link's own reading
         "LA.1",
         "LA.2",
+        "LA.3",
         # a turned card's body (``back_face``): the body presence reads no link
         "BB.1",
         "BB.2",
@@ -309,7 +310,7 @@ _READ_WITHOUT_A_LINK = frozenset(
         *("B1.1", "B1.2", "B1.3", "B1.4", "B1.5"),
         *("BD.1", "BD.2"),
         # the made bodies' and the locks' rows of batch B3, read by id as A5's are
-        *(f"B3.{i}" for i in range(1, 7)),
+        *(f"B3.{i}" for i in range(1, 8)),
         "SF.1",
         "SF.2",
         "B10.1",
@@ -349,7 +350,7 @@ _READ_WITHOUT_A_LINK = frozenset(
         *("FI.1", "FI.2"),
         # a spell that pumps every creature of yours: read by what it gives and to whom,
         # by id (``trick_impact._of_all``)
-        *(f"PA.{i}" for i in range(1, 8)),
+        *(f"PA.{i}" for i in range(1, 9)),
         # the stand-ins of a pump by what it gives (test_links_what_a_pump_gives.py)
         *(f"PG.{i}" for i in range(1, 7)),
         # a power lowered beside a card drawn: read by its facts, by id

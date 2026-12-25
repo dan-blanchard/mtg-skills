@@ -1692,6 +1692,7 @@ Convulsing Licid	u
 Cooped Up	s
 Coordinated Assault	r
 Coordinated Clobbering	rr
+Copperhorn Scout	s
 Copy Artifact	r
 Copy Enchantment	r
 Copycrook	rr
@@ -1807,6 +1808,7 @@ Crumble to Dust	srr
 Crumbling Ashes	s
 Crumbling Sanctuary	r
 Crush Underfoot	sd
+Crush of Tentacles	sr
 Crux of Fate	sr
 Cryogen Relic	sss
 Crypt Ghast	ru
@@ -1820,6 +1822,7 @@ Cryptic Command	rsss
 Cryptic Gateway	r
 Cryptic Spires	r
 Cryptic Trilobite	usr
+Cryptid Inspector	ss
 Cryptolith Fragment	rsrr
 Cryptolith Rite	r
 Crystal Shard	r
@@ -2274,6 +2277,7 @@ Doors of Durin	rrr
 Dora Milaje Elite	sr
 Doran, Besieged by Time	r
 Dormant Gomazoa	sr
+Double Cleave	s
 Double Down	r
 Double Jump	ss
 Double Major	r
@@ -2395,6 +2399,7 @@ Duskwatch Hunter	s
 Duskwatch Recruiter	ur
 Dust Animus	ur
 Dust Stalker	r
+Dusyut Earthcarver	s
 Dutiful Griffin	r
 Dutiful Replicator	rr
 Dutiful Return	s
@@ -2612,6 +2617,7 @@ Epic Fight	rr
 Epic Struggle	r
 Epicenter	r
 Epochrasite	r
+Era of Innovation	srr
 Eradicate	srr
 Eradicator Valkyrie	r
 Erayo's Essence	r
@@ -3015,6 +3021,7 @@ Flunk	r
 Flusterstorm	r
 Flux Channeler	r
 Fly	r
+Flying Crane Technique	sr
 Flying Kick	r
 Focus Fire	s
 Fogwalker	r
@@ -3592,6 +3599,7 @@ Gyox, Brutal Carnivora	s
 Gyruda, Doom of Depths	u
 Gysahl Greens	rs
 H.M.S. Bounty, Unlikely Timeship	rsr
+HYDRA Assault Robot	s
 HYDRA Infiltration	ss
 HYDRA Troopers	u
 Haakon, Stromgald Scourge	s
@@ -4489,6 +4497,7 @@ Kutzil, Malamet Exemplar	s
 Kyren Flamewright	ss
 Kyren Toy	s
 Kytheon, Hero of Akros	sr
+Kíli the Resourceful	s
 Laboratory Maniac	r
 Labyrinth Champion	s
 Labyrinth Raptor	sr
@@ -4570,6 +4579,7 @@ Leviathan	ssr
 Leyline Tyrant	rr
 Leyline of Anticipation	r
 Leyline of Hope	rr
+Leyline of Resonance	ru
 Leyline of Sanctity	r
 Leyline of Transformation	rr
 Leyline of the Guildpact	r
@@ -6480,6 +6490,7 @@ Rush of Inspiration	sr
 Rush the Room	sr
 Rust Elemental	rr
 Rust-Shield Rampager	r
+Rustler Rampage	rs
 Ruthless Disposal	r
 Ruthless Lawbringer	rs
 Ruthless Negotiation	rr
@@ -8381,6 +8392,7 @@ Venomous Words	s
 Venser's Diffusion	d
 Venser, Corpse Puppet	rs
 Venser, Fervent Forger	urrr
+Venser, Shaper Savant	r
 Venture Forth	rrrurr
 Verazol, the Split Current	ur
 Verdant Catacombs	r
@@ -8395,6 +8407,7 @@ Vernal Bloom	r
 Vessel of the All-Consuming	s
 Vesuva	r
 Vesuvan Drifter	rr
+Vesuvan Duplimancy	r
 Veteran Cathar	s
 Veteran Charger	rr
 Veteran Explorer	r

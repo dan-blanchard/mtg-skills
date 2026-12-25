@@ -50,7 +50,8 @@ THEIR_LIFE = "an opponent's life at most"
 MUCH_LIFE = "your life high, an opponent's at most"
 ADVENTURE = "a card with an Adventure in exile"
 DECLINED = "an offer of the same ability not taken up"
-KEYS = frozenset({BOTH_SPELLS, THEIR_LIFE, MUCH_LIFE, ADVENTURE, DECLINED})
+A_BATTLE = "an attack on a battle"
+KEYS = frozenset({BOTH_SPELLS, THEIR_LIFE, MUCH_LIFE, ADVENTURE, DECLINED, A_BATTLE})
 #: The row of the same offer made to an opponent.
 THEIR_OFFER_ROW = "R2B.G8.o4"
 #: The general input of what another player gives to be spared a line.
@@ -119,6 +120,13 @@ def asks(cond: object) -> tuple[str, int, bool] | None:
     ):
         return (ADVENTURE, 1, False)
     return None
+
+
+def attacks_a_battle(trig: object) -> tuple[str, int, bool] | None:
+    """The key of a trigger that waits for an attack on a battle ("Whenever this
+    creature attacks a battle"), ``None`` for one on whatever is attacked."""
+    asked = getattr(trig, "attack_target_filter", None) == "Battle"
+    return (A_BATTLE, 1, False) if asked else None
 
 
 def left_by_them(board: Board) -> float:
@@ -224,7 +232,7 @@ def chance(key: str, number: int, board: Board) -> Callable[[int], float] | None
         return lambda turn: (
             board.conditional * (having.buried_at_least(_SPELLS, number, turn) or 0.0)
         )
-    if key in (ADVENTURE, DECLINED):
+    if key in (ADVENTURE, DECLINED, A_BATTLE):
         return lambda _turn: rest
     if having.life_at_most(number, board, 1) is None:
         return None

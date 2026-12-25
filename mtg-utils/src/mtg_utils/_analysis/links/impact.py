@@ -70,6 +70,7 @@ from mtg_utils._analysis.links.deaths import (
     card_counter_placements,
     card_leave_links,
     card_meets_narrowing,
+    its_holders_choice,
     kept_by_you,
     leave_arms_read,
     lowers_itself_by_choice,
@@ -2239,7 +2240,7 @@ class Board:
             # the creatures in play, whose number is the board's mean
             # (rounded), each with the measured share of power N or less
             return self._above_the_least(table, comparator)
-        return None
+        return how_often.stated_share(token, self)
 
     def _above_the_least(self, table: tuple[float, ...], comparator: str) -> float:
         """The share of creatures above (``GT``) or at least (``GE``) the
@@ -3496,12 +3497,14 @@ def per_use(
                 else board.mean_on("theirs", cast_turn)
             )
             count = players * board.timed_sweep * mean * named * takes
-            if link.modal and not link.every_mode_sweeps:
-                # one of a spell's modes: the share of casts that take it
-                # (no share where every mode sweeps: Fire Magic's tiers; none on the
-                # casts that take it beside the others: Avengers Disassembled)
-                some = board.modal_sweep_share
-                count *= some + (1 - some) * link.taken_beside
+        modal = link.modal and not link.every_mode_sweeps
+        if modal and len(sides) == 1 and _timed_sweep(link, board):
+            # one of a spell's modes: the share of casts that take it, for the
+            # opponents' creatures and for yours (no share where every mode sweeps:
+            # Fire Magic's tiers; none on the casts that take it beside the others:
+            # Avengers Disassembled)
+            some = board.modal_sweep_share
+            count *= some + (1 - some) * link.taken_beside
         if link.counted_amount:
             # its damage or -N/-N a count the board has no figure for
             # (energy paid, cards exiled, lands destroyed this way): the
@@ -6598,9 +6601,15 @@ def card_link_impact(
     route's value at its weight (:func:`wait_routes`). ``yours_to_pick``:
     :func:`per_use`'s; ``leaves_once``: :func:`link_impact`'s. Kept per card
     (:func:`card_value`). Read for one option of a choice (``card_reads.part_of``) the
-    link is that option's (:func:`as_chosen`), its facts the whole card's."""
+    link is that option's (:func:`as_chosen`), its facts the whole card's. What its
+    holder's controller alone gives up (``deaths.its_holders_choice``) is yours or
+    nobody's: 0 for the opponents."""
     from mtg_utils._analysis.links.ways import price_share
 
+    if its_holders_choice(link) and side != "yours":
+        if side == "theirs" or link.on_host:
+            return 0.0
+        side = "yours"
     paid = price_share(card, link) * _as_cycled(card, link)
     link, card = as_chosen(card, link, board), whole(card)
     return paid * card_value(
@@ -7182,10 +7191,10 @@ def impact(
     readers that want the permanent gone give none). An exile until the card leaves
     and a return to hand count on the opponents' side for the share of the creature's
     turns it is away (:func:`kept_away`), and so does a creature put into its owner's
-    library; a reader of events (``dies``, ``blinks``) counts it whole. ``tucks_whole``:
-    a creature put into a library counts whole too: for the draws it costs its owner,
-    one a creature put there, and for the removal row's label, which such a card
-    keeps."""
+    library (yours in the readout's loss: ``paid.share_lost``); a reader of events
+    (``dies``, ``blinks``) counts it whole. ``tucks_whole``: a creature put into a
+    library counts whole too: for the draws it costs its owner, one a creature put
+    there, and for the removal row's label, which such a card keeps."""
     from mtg_utils._analysis.links import faces
     from mtg_utils._analysis.links.opened import as_read
     from mtg_utils._analysis.links.ways import best_ways

@@ -30,10 +30,12 @@ the grown body's stock less the one before (:func:`_army`; no other card's Army 
 read). An INCUBATE's Phyrexian (CR 701.53a, 111.10i): an N/N body one own turn after
 the use, its {2} paid then, the mana beside (:func:`asked_mana`) and never added. A
 creature token a TARGET PLAYER creates: a body of its printed size, yours (you pick the
-player). A body made at another moment than the card's arrival (a death, a chapter, an
-attack, a cast of yours, an activation): the uses the shared machinery gives the link
-(``life_impact.uses`` on its ``reading``, the count-once ceiling), each a body from its
-own turn. The options of one choice are alternatives: the best alone (decision 125).
+player). An ENDURE's Spirit (CR 701.63a): an N/N body, one option of two (``choices``;
+the counters are the boosts'). A body made at another moment than the card's arrival (a
+death, a chapter, an attack, a cast of yours, an activation): the uses the shared
+machinery gives the link (``life_impact.uses`` on its ``reading``, the count-once
+ceiling), each a body from its own turn. The options of one choice are alternatives:
+the best alone (decision 125).
 
 Read HIGH where the body is a land that taps for mana (it attacks less) and LOW where
 it has haste (an earthbend's: not read, as the body presence leaves haste), ward
@@ -60,6 +62,7 @@ from mtg_utils._analysis.links.bodies import (
     AMASS,
     ANIMATED,
     EARTHBEND,
+    ENDURE,
     FACE_DOWN,
     INCUBATE,
     PLAYER_TOKEN,
@@ -100,6 +103,7 @@ EARTHBEND_BODY = "an earthbend's land creature: one more creature of its band"
 FACE_DOWN_BODY = "a face-down 2/2: one more creature of its band"
 ARMY_BODY = "an amass's Army: one N/N body, then N counters on it"
 INCUBATED_BODY = "an incubate's Phyrexian: an N/N body once its {2} is paid"
+ENDURED_BODY = "an endure's Spirit token: an N/N body, the counters its other option"
 PLAYER_TOKEN_BODY = "a creature token a target player creates: a body of its size"
 ANIMATED_BODY = "a permanent of yours made a creature: one more creature of its band"
 FOR_A_TURN = "a permanent of yours a creature for one turn: half a round of its rent"
@@ -134,6 +138,7 @@ ROWS: dict[str, str] = {
     AMASS: "B3.1",
     INCUBATE: "B3.2",
     PLAYER_TOKEN: "B3.3",
+    ENDURE: "B3.7",
     ANIMATED: "BC.1",
 }
 #: The row of a body that is a creature for one turn.
@@ -357,7 +362,7 @@ def use_profile(
             came = tuple((turn, q * hit) for turn, q in came)
         return _with_what_it_asks(card, link, board, came), True
     if _event_counted(link):
-        profile = _at_its_event(card, _event_of(link), board)
+        profile = _at_its_event(card, link.use, board)
         return _with_its_own(card, link, board, profile), False
     read = reading(cast("LifeLink", _use_of(link)), card, board)
     profile = uses(read, printed_value(card), board, stays_as(card))
@@ -433,18 +438,12 @@ def _condition_on(card: dict, link: MadeBodyLink, board: Board) -> When | None:
 
 def _waits_for_modified(link: MadeBodyLink) -> bool:
     """Whether its event is a MODIFIED creature's (CR 700.9: one with a counter on it,
-    equipped, or enchanted by an Aura its controller controls)."""
+    equipped, or enchanted by an Aura its controller controls): the event's own share
+    holds it (``how_often.stated_share``)."""
     return link.use is not None and _MODIFIED in link.use.watched
 
 
 def _chance(card: dict, link: MadeBodyLink, board: Board) -> float:
-    """:func:`_chance_of_a_use`, times the share of creatures its event waits for where
-    that is a modified one (row :data:`MODIFIED_ROW`): those with a counter."""
-    share = board.with_counter if _waits_for_modified(link) else 1
-    return share * _chance_of_a_use(card, link, board)
-
-
-def _chance_of_a_use(card: dict, link: MadeBodyLink, board: Board) -> float:
     """``life_impact.chance`` without the one condition value where the condition is
     counted turn by turn, and at the counted share of any other a file answers
     (``gates.lifted``: a creature tapped as your second main phase begins)."""
@@ -469,17 +468,10 @@ def _used_on(
     return tuple((turn, q * share(turn)) for turn, q in profile)
 
 
-def _event_of(link: MadeBodyLink) -> BoostLink:
-    """The link's event; a modified creature's share is :func:`_chance`'s, never the one
-    condition value beside it."""
-    use = cast("BoostLink", link.use)
-    return replace(use, event_narrowed=False) if _waits_for_modified(link) else use
-
-
 def _use_of(link: MadeBodyLink) -> BoostLink:
     """The link's use facts; a land that fights itself asks its own mana beside its
     ability's, from a turn that has both."""
-    use = _event_of(link)
+    use = cast("BoostLink", link.use)
     if not link.itself:
         return use
     # CR 302.6, 508.1a: a land can't attack on the turn it arrives
@@ -537,9 +529,9 @@ def _past_the_gate(
     )
 
 
-#: The made bodies that are creature tokens (CR 111.10i, 701.47a, 111.2); a land woken
-#: for good or for a turn and a card put face down (CR 708.2a) are cards.
-_TOKENS = (AMASS, INCUBATE, PLAYER_TOKEN)
+#: The made bodies that are creature tokens (CR 111.10i, 701.47a, 701.63a, 111.2); a
+#: land woken for good or for a turn and a card put face down (CR 708.2a) are cards.
+_TOKENS = (AMASS, INCUBATE, PLAYER_TOKEN, ENDURE)
 
 
 def _body_stock(link: MadeBodyLink, whole: int, turn: int) -> float:

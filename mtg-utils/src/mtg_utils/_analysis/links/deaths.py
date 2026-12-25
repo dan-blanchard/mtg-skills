@@ -1443,6 +1443,14 @@ class DeathLink:
     #: and takes damage in it and may die, not because it may be aimed at your own.
     fights_theirs: bool = False
 
+    #: The target may be a spell on the stack instead ("target spell or nonland
+    #: permanent", "target creature or spell"): the link is the permanent's alone.
+    or_spell: bool = False
+    #: The effect that hands its ability out takes the creature type from its holder
+    #: too ("Target creature becomes a Treasure artifact with '...' and loses all other
+    #: card types"): the creature is gone whoever uses the ability.
+    retyped: bool = False
+
     #: A bite of more than the creature's power ("deals twice that much damage
     #: instead" — Chocobo Kick, kicked): of no fixed size as any bite is, and it
     #: misses no creature for its size.
@@ -3033,7 +3041,13 @@ def _link(
         # it needs a creature of yours of a kind ("that's a Wolf or a Werewolf" —
         # Moonlight Hunt): its controller's own condition
         return replace(link, conditional=True, own_condition=True)
-    return link
+    return replace(link, or_spell=True) if _or_a_spell(target) else link
+
+
+def _or_a_spell(target: object) -> bool:
+    """Whether what a target may be is a spell too (on the stack, CR 112.1)."""
+    arms = list_field(target, "filters") if tag_of(target) == "Or" else ()
+    return any(tag_of(n) == "StackSpell" for arm in arms for n in iter_typed_nodes(arm))
 
 
 def instruction_link(
@@ -5483,16 +5497,19 @@ def _retypes_its_host(tree: ConceptTree, sdef: object, affected: object) -> bool
         )
         and bool(ATTACHED_OBJECT_PREDICATES & set(filter_predicates(affected)))
         and getattr(sdef, "condition", None) is None
-        and any(
-            tag_of(mod) == "SetCardTypes"
-            and "Creature" not in list_field(mod, "core_types")
-            for mod in list_field(sdef, "modifications")
-        )
-        and not any(
-            tag_of(mod) == "AddSubtype" and getattr(mod, "subtype", None) == "Vehicle"
-            for mod in list_field(sdef, "modifications")
-        )
+        and _takes_the_creature_type(sdef)
     )
+
+
+def _takes_the_creature_type(sdef: object) -> bool:
+    """Whether a static sets the card types of what it is on to others than creature
+    (CR 205.1a), not to a Vehicle, which crewing makes a creature again."""
+    mods = list_field(sdef, "modifications")
+    made = [
+        list_field(mod, "core_types") for mod in mods if tag_of(mod) == "SetCardTypes"
+    ]
+    subtypes = {getattr(mod, "subtype", "") for mod in mods}
+    return any("Creature" not in kinds for kinds in made) and "Vehicle" not in subtypes
 
 
 def _retype_link(
@@ -5939,6 +5956,7 @@ def _conferred_links(
                 ),
             )
         made = legacy.chosen_at_random(tree, node) if token else ()
+        retyped = not token and _takes_the_creature_type(sdef)
         for definition, kind, trigger in _grants(list_field(sdef, "modifications")):
             arrives = token and legacy.is_its_own_arrival(trigger)
             for link in _granted_links(
@@ -5954,7 +5972,7 @@ def _conferred_links(
                 trigger=trigger,
                 share=share,
             ):
-                yield replace(link, branch=made + link.branch) if made else link
+                yield replace(link, branch=made + link.branch, retyped=retyped)
 
 
 def _sets_toughness_to_nothing(sdef: object) -> bool:
@@ -5984,6 +6002,16 @@ class _Return(NamedTuple):
 
 #: Whose permanent a link can take that can be an opponent's.
 _CAN_BE_THEIRS: frozenset[str] = frozenset({"theirs", "either"})
+
+
+def its_holders_choice(link: DeathLink) -> bool:
+    """Whether a permanent leaves as the price of an ability the card hands out to
+    permanents that are not yours for sure ("Enchanted creature has '{2}, Sacrifice this
+    creature: You gain 2 life.'"): only its controller can activate it (CR 602.2), so
+    an opponent's goes when that opponent wants it to, and the card removes nothing,
+    unless the same effect makes it no creature (``DeathLink.retyped``)."""
+    handed_out = link.delivery == "granted:activated" and link.role == "cost"
+    return handed_out and link.whose in ("either", "theirs") and not link.retyped
 
 
 def kept_by_you(link: DeathLink) -> bool:

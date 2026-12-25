@@ -55,6 +55,7 @@ from mtg_utils._analysis.links.boosts import (
 from mtg_utils._analysis.links.choices import Option, as_often, option_of
 from mtg_utils._analysis.links.deaths import (
     _narrowing,
+    _population_before,
     ability_key,
     ability_mana,
     energy_asked,
@@ -84,9 +85,11 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_target_count,
     effect_targets_object,
     effect_wrapper_field,
+    filter_can_name_creature,
     filter_controller,
     filter_core_types,
     filter_inzone_zones,
+    filter_predicates,
     fixed_count,
     flip_count,
     iter_static_defs,
@@ -204,6 +207,12 @@ class EffectEventLink:
     count: int | None = 1
     #: :data:`FIXED`, :data:`GROUP`, :data:`X_AMOUNT` or :data:`COUNTED`.
     how_many: str = FIXED
+    #: Of an untap of every creature of a group (:func:`_group_untapped`): what else
+    #: its creatures must be (``deaths._narrowing``; none: any creature), ``None`` for
+    #: any other effect and for a group of lands; ``chosen``: on a turn its player
+    #: picks or in an attack, not at a step or an event of its own.
+    group: tuple[str, ...] | None = None
+    chosen: bool = False
     #: The effect's ability states a condition (``taps._stated_condition``).
     conditional: bool = False
     #: The unit asks an optional payment for it (:data:`PAID`).
@@ -833,6 +842,16 @@ def _handed_copy(unit: AbilityUnit, node: object) -> bool:
     )
 
 
+def _any_players_untapped(node: object) -> bool:
+    """ "Untap all creatures target player controls": all of a player you choose."""
+    return (
+        tag_of(node) == "SetTapState"
+        and settap_state(cast("Any", node)) == UNTAP
+        and tag_of(getattr(node, "scope", None)) == _ALL
+        and filter_controller(getattr(node, "target", None)) == "TargetPlayer"
+    )
+
+
 def _typed_player(unit: AbilityUnit, node: object) -> tuple[str, bool] | None:
     """(side, one_player) of an effect whose player is typed off its ``target``:
     a restriction's own ``affected_players`` (``reads.restriction_player_reach``), the
@@ -846,6 +865,8 @@ def _typed_player(unit: AbilityUnit, node: object) -> tuple[str, bool] | None:
     if filter_controller(getattr(node, "target", None)) == CHOSEN_PLAYER_SCOPE:
         # "choose an opponent. Untap ... all nonland permanents that player controls"
         return "theirs", True
+    if _any_players_untapped(node):
+        return "yours", False  # you choose the player, and untap your own
     if tag_of(node) == "RevealHand" and _only_seen(unit, node):
         return "theirs", True  # one player's hand, never yours
     if unpreventable(node):
@@ -1016,6 +1037,75 @@ def _variant(tree: ConceptTree, node: object, side: str) -> str:
     return ""
 
 
+#: The instructions phase types over every object of a filter, which a "those" or a
+#: "them" of the untap after them names.
+_ON_ALL = frozenset({"PumpAll", "PutCounterAll", "GainControlAll"})
+_THOSE = frozenset({"TrackedSet", "ParentTarget"})
+#: Events that come on turns nobody picks for the untap's sake: a step, a spell cast,
+#: a permanent that enters.
+_BY_ITSELF = frozenset({"triggered:phase", "triggered:cast_spell", "triggered:enters"})
+
+
+def _group_untapped(unit: AbilityUnit, node: object) -> object | None:
+    """The filter of the group an untap untaps every one of: its own ("untap all
+    creatures you control"), or that of the instruction just before it ("put a +1/+1
+    counter on each creature you control. Untap those creatures"); ``None`` for an
+    untap of targets, of one permanent, and for any other effect."""
+    if tag_of(node) != "SetTapState" or settap_state(cast("Any", node)) != UNTAP:
+        return None
+    target = getattr(node, "target", None)
+    if tag_of(getattr(node, "scope", None)) == _ALL:
+        return target
+    if tag_of(target) not in _THOSE:
+        return None
+    before = None
+    for one in unit.effects:
+        if one.node is node:
+            break
+        before = one.node
+    if tag_of(before) in _ON_ALL:
+        return getattr(before, "target", None)
+    return _population_before(unit, cast("Any", node))
+
+
+def _combats_added(tree: ConceptTree, unit: AbilityUnit, node: object) -> int:
+    """How often "at the beginning of each combat this turn" (a delayed trigger, CR
+    603.7a) finds an attack behind it: once for each combat phase the same card adds
+    (CR 500.8); 1 for an effect that waits for no such step."""
+    for wait in unit.effects:
+        event = getattr(getattr(wait.node, "condition", None), "trigger", None)
+        if (
+            tag_of(wait.node) == "CreateDelayedTrigger"
+            and str(getattr(event, "phase", "")) == "BeginCombat"
+            and any(node is inner for inner in iter_typed_nodes(wait.node))
+        ):
+            added = [
+                fixed_count(getattr(c.node, "count", None), up_to=False) or 1
+                for u in tree.units
+                for c in u.effects
+                if tag_of(c.node) == "AdditionalPhase"
+                and str(getattr(getattr(c.node, "segment", None), "data", ""))
+                == "Combat"
+            ]
+            return max(1, sum(added))
+    return 1
+
+
+#: The token of a group that leaves the card itself out, which no kind says.
+OTHERS = "Another"
+
+
+def _group_facts(unit: AbilityUnit, node: object, delivery: str) -> dict[str, Any]:
+    """``group`` and ``chosen`` of an untap of a group of creatures (:data:`OTHERS`:
+    every one but the card itself); nothing for any other effect."""
+    group = _group_untapped(unit, node)
+    if group is None or not filter_can_name_creature(group, self_is_creature=False):
+        return {}
+    picked = delivery not in _BY_ITSELF or in_delayed_trigger(unit, node)
+    but_itself = (OTHERS,) if OTHERS in filter_predicates(group) else ()
+    return {"group": (*but_itself, *_narrowing(group)), "chosen": picked}
+
+
 def _count_of(unit: AbilityUnit, node: object) -> tuple[int | None, str]:
     """(count, how_many) of one effect a use, before any repeat."""
     tag = tag_of(node)
@@ -1105,36 +1195,6 @@ _ANY_KIND = frozenset({"Non:Land", "Another"})
 ANY_OF = "|"
 
 
-#: The kinds of permanent of which a spell that targets nothing else is hardly in any
-#: deck ("whenever you cast an instant or sorcery spell that targets an artifact or
-#: land").
-_RARELY_AIMED = frozenset({"Artifact", "Land", "Enchantment", "Planeswalker", "Battle"})
-#: The mark of a trigger on such a spell in :attr:`EffectEventLink.picks`: the ladder's
-#: ``seldom``.
-AIMED_RARELY = "a spell aimed at a kind hardly any is"
-
-
-def _every_arm(filt: object) -> list[object]:
-    return list_field(filt, "filters") or [filt]
-
-
-def _aims_rarely(unit: AbilityUnit) -> bool:
-    """Whether the ability waits for a spell that targets permanents of the kinds hardly
-    any spell of a deck targets (:data:`_RARELY_AIMED`)."""
-    if unit.trigger_event != "cast_spell":
-        return False
-    aims = [
-        getattr(prop, "filter", None)
-        for arm in _every_arm(getattr(unit.node, "valid_card", None))
-        for prop in list_field(arm, "properties")
-        if tag_of(prop) == "Targets"
-    ]
-    kinds = {
-        kind for f in aims for arm in _every_arm(f) for kind in filter_core_types(arm)
-    }
-    return bool(kinds) and kinds <= _RARELY_AIMED
-
-
 def _picky(unit: AbilityUnit, node: object, name: str) -> bool:
     """Whether the effect's own target is one the board does not always hold: a spell
     or an ability on the stack to copy, a spell of one target, a Room, a creature of
@@ -1142,8 +1202,6 @@ def _picky(unit: AbilityUnit, node: object, name: str) -> bool:
     its own beside the card's mana (CR 601.2b)."""
     if name == GRAVEYARD_CAST:
         return True  # a card of the kind to cast again
-    if _aims_rarely(unit):
-        return True
     target = getattr(node, "target", None)
     if name == "CastFromZone":
         return "Graveyard" in filter_inzone_zones(target) or any(
@@ -1275,6 +1333,9 @@ def _unit_links(
         count, how_many = _how_many(unit, node, repeated)
         if name in (THEIR_SEARCH, NAMED_SEARCH):
             count, how_many = 1, FIXED  # "that many" lands read as one (G602): LOW
+        untapped = _group_facts(unit, node, base.delivery)
+        if untapped:
+            count, how_many = _combats_added(tree, unit, node), GROUP
         out.append(
             replace(
                 base,
@@ -1299,13 +1360,7 @@ def _unit_links(
                     picky := _picky(unit, node, name)
                     and not (name == TURNED and _brings_its_kind(tree))
                 ),
-                picks=(
-                    AIMED_RARELY
-                    if _aims_rarely(unit)
-                    else _picks(node, name)
-                    if picky
-                    else ""
-                ),
+                picks=_picks(node, name) if picky else "",
                 pays=bool(given) or any(tag_of(c.node) == PAID for c in unit.effects),
                 asked=sum(
                     ability_mana(getattr(c.node, "cost", None))
@@ -1320,6 +1375,7 @@ def _unit_links(
                 asks=_unit_asks(unit, node),
                 **{
                     **_record_facts(tree, node),
+                    **untapped,
                     # a land found is the finder's gain: they say yes
                     "opponent_decides": name != THEIR_SEARCH and _decided(tree, node),
                 },

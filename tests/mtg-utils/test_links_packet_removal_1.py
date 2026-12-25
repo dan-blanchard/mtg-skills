@@ -27,8 +27,9 @@ def _parts(card: dict, family: str, board: str = "limited") -> dict[str, float]:
         # a bite of twice the power is a plain kill of its cast: .693 / .96
         ("Chocobo Kick", "leave", "theirs", 0.722),
         ("Bite Down", "leave", "theirs", 0.722 * 0.96),
-        # .782 cast x one creature of yours returned with theirs
-        ("Run Away Together", "leave", "yours", 0.782),
+        # .782 cast x one creature of yours returned with theirs, a loss but for the .49
+        # of it you cast again
+        ("Run Away Together", "leave", "yours", 0.782 * 0.514),
         # the exile's .737 x the counted {C} kicks from turn 3 on (.565)
         ("Utter Insignificance", "leave", "theirs", 0.737 * 0.565),
         # a planeswalker is about .01 of a game's targets

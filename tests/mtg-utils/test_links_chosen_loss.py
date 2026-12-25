@@ -45,6 +45,14 @@ def _removal(name: str, board=LIMITED) -> tuple:
     return next(f.figures for f in read.families if f.family == "removal")
 
 
+def _away(card: dict) -> float:
+    """The share of its turns a creature of yours is gone: 1 for one dead or given up as
+    a price, less for one returned to your hand or exiled until the card leaves
+    (``paid.share_lost``)."""
+    links = im.counted_links(card, share=im.side_share("yours"))
+    return min(pa.share_lost(card, link, LIMITED) for link in links)
+
+
 # invariant: the price's own count of creatures was read before this slice
 @pytest.mark.parametrize(
     "name",
@@ -94,7 +102,7 @@ def test_what_you_choose_is_no_loss(name):
     whole = im.impact(card, LIMITED, "yours", accepts=aimed)[0]
     # a price of three creatures (Delraich) is three (``paid.price``)
     several = max(map(pa.price, im.counted_links(card, share=im.side_share("yours"))))
-    assert own[AIMED] == pytest.approx(whole * several)
+    assert own[AIMED] == pytest.approx(whole * several * _away(card))
     assert whole > 0
 
 
@@ -126,7 +134,7 @@ def test_what_is_taken_whatever_you_choose_stays_a_loss(name):
     assert set(own) <= {"yours", PAID, f"{PAID} artifact"}
     card = testkit.test_card(name)
     whole = im.impact(card, LIMITED, "yours")[0]
-    assert sum(own.values()) == pytest.approx(whole)
+    assert sum(own.values()) == pytest.approx(whole * _away(card))
     assert whole > 0
 
 

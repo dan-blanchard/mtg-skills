@@ -40,7 +40,9 @@ def _parts(name: str, board: im.Board) -> dict[tuple[str, str], float]:
 HAND = [
     ("Part the Waterveil", ("ExtraTurn", "yours"), 0.657830, 0.433305, 0.566602),
     ("Full Throttle", ("AdditionalPhase", "yours"), 1.315660, 0.866609, 1.133205),
-    ("Full Throttle", ("Untap", "yours"), 0.657830, 0.433305, 0.566602),
+    # both extra combats untap the creatures that attacked: 1.83 at six mana and later on
+    # limited, as many more on the other boards as you have more creatures there
+    ("Full Throttle", ("Untap", "yours"), 2.402337, 1.441007, 2.723002),
     (
         "Staff of Compleation",
         ("Proliferate", "yours"),
@@ -74,17 +76,16 @@ def test_the_hand_values(name, part, lim, bra, com):
 
 
 def test_the_count_and_the_side():
-    """Full Throttle's two combats are twice its one group untap; Final Act's
+    """Full Throttle's two combats each untap every creature that attacked; Final Act's
     counters removed are each opponent's, never yours, and the opponents' part
     counts every opponent (the hand value above, 1.6998 on Commander's three)."""
     got = _parts("Full Throttle", LIMITED)
-    assert got[("AdditionalPhase", "yours")] == pytest.approx(
-        2 * got[("Untap", "yours")]
-    )
+    attacked = got[("Untap", "yours")] / got[("AdditionalPhase", "yours")]
+    assert 1.7 < attacked < 2
     final = _parts("Final Act", COMMANDER)
     assert ("LoseAllPlayerCounters", "yours") not in final
     assert final[("LoseAllPlayerCounters", "theirs")] > 0
-    assert ei.GROUP_AS_ONE in ei.events(test_card("Full Throttle"), LIMITED).words
+    assert ei.GROUP_TAPPED in ei.events(test_card("Full Throttle"), LIMITED).words
     speaker = ev.card_effect_event_links(test_card("Formidable Speaker"))
     assert [(lk.verb, lk.delivery) for lk in speaker] == [("Untap", "activated")]
 
@@ -202,7 +203,7 @@ def test_the_table_names_each_kind_once_with_a_why():
 
 #: sha256 of data/effect_events.json (the review's T1: the table is pinned as the
 #: other inputs are; a change to a kind is a deliberate edit of this line)
-TABLE_SHA256 = "b43e52fec0100118d871c1691d832ee5fb760d4818744da7445eb4b8d08944d2"
+TABLE_SHA256 = "ff7fcf9d1e45ab322484739cd835e79d1a4197211061ab9ea429c5626894fccd"
 
 
 def test_the_table_is_pinned():

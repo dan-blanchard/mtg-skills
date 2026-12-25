@@ -82,14 +82,15 @@ def test_the_creatures_of_a_player_you_choose_are_read_as_yours_and_marked():
 
 def test_a_mode_that_pumps_all_reads_the_row_whole():
     """Jeskai Charm's third option, +1/+1 and lifelink: the instants' row whole, for that
-    option and for the card, whose other modes pump nothing; the life is ONE creature's:
-    .579 casts x .7 x (2.22 + 1)."""
+    option and for the card, whose other modes pump nothing; the life of each creature
+    that attacks together with others on the turns it is cast, 1.67 of them:
+    .579 casts x .7 x (2.22 + 1) x 1.67."""
     card = testkit.test_card("Jeskai Charm")
     third = part_of(card, ch.card_options(card)[2])
     assert all(
         _near(v, h) for v, h in zip(_events(third), (0.207, 0.043, 1.672), strict=True)
     )
-    assert _near(_figures(third)[LIFE].value, 1.305)
+    assert _near(_figures(third)[LIFE].value, 1.305 * 1.67)
     assert _near(_events(card)[0], 0.207)
     parts = tr.tricks(third, im.LIMITED).parts
     assert any((tr.ALL_LIFE_ROW, qp.QUICK) in p.inputs for p in parts)

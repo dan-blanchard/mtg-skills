@@ -961,6 +961,7 @@ def may_be(tree: ConceptTree, unit: AbilityUnit) -> bool:
         or makes_it(tree, unit)
         or fights_itself(tree, unit)
         or dies_itself(tree, unit)
+        or its_bearer_dies(tree, unit)
         or _asks_its_own_kind(tree, unit)
         or drinks(tree, unit)
         or _by_a_family(tree, unit)
@@ -1213,13 +1214,44 @@ def dies_itself(tree: ConceptTree, unit: AbilityUnit) -> bool:
     )
 
 
-def _own_death(card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board) -> float:
-    """How often over a game the card itself dies, as the token count reads "when this
-    creature dies", on the turns the trigger asks (:func:`_half`), less the kind's share
-    of it: the row counts it among your creatures' deaths."""
+def its_bearer_dies(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether an Aura's trigger waits for the death of the creature it is on and of
+    another of a counted kind ("enchanted creature or another modified creature you
+    control dies"): the kind's share is the others', its own creature's comes whole."""
+    from mtg_utils._analysis.links.boosts import _watched_by
+
+    arms = list_field(_watched_by(unit), "filters")
+    return (
+        _awaited(unit) == "dies"
+        and "Aura" in tree.card_subtypes
+        and any(tag_of(arm) == "AttachedTo" for arm in arms)
+        and bool(_counted_kind(tree, unit))
+    )
+
+
+def _bearer_dying(card: dict, board: Board) -> float:
+    """How often over a game the creature an Aura is on dies: as often as one that came
+    as the Aura did leaves (``how_often.ITS_CREATURE_LEAVES``), at the share of your
+    creatures' leavings that are deaths."""
+    from mtg_utils._analysis.links import how_often
+    from mtg_utils._analysis.links.impact import leave_turns, printed_value
+
+    return sum(
+        gone * how_often.deaths_among_leavings(board, turn)
+        for turn, gone in leave_turns(printed_value(card), board, "creature")
+    )
+
+
+def _own_death(
+    dies: float, card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board
+) -> float:
+    """``dies``, how often over a game the card itself dies, as the token count reads
+    "when this creature dies" (or the creature it is on), on the turns the trigger asks
+    (:func:`_half`), less the kind's share of it: the row counts it among your
+    creatures' deaths."""
     from mtg_utils._analysis.links import how_often
 
-    dies, event = _dying(card, tree, board), how_often.event_of(tree, unit)
+    event = how_often.event_of(tree, unit)
     turns = _weights(card, board)
     if event is None or not turns:
         return dies
@@ -1467,7 +1499,9 @@ def beside(card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board) -> fl
     if fights_itself(tree, unit) or drinks(tree, unit):
         here += _own_combat(card, unit, tree, board)
     if dies_itself(tree, unit):
-        here += _own_death(card, tree, unit, board)
+        here += _own_death(_dying(card, tree, board), card, tree, unit, board)
+    if its_bearer_dies(tree, unit):
+        here += _own_death(_bearer_dying(card, board), card, tree, unit, board)
     here += _its_own_kind(card, tree, unit, board)
     if not arms and not puts and not own and not here and family is None:
         return 0.0

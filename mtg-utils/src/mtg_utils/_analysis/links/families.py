@@ -990,6 +990,8 @@ def _leave_left(_card: dict, link: DeathLink, side: str | None) -> str:
         return YOURS_GIVEN_UP
     if sided == "yours" and link.whose == "theirs":
         return NOTHING_ON_THIS_SIDE
+    if sided == "theirs" and deaths.its_holders_choice(link):
+        return NOTHING_ON_THIS_SIDE
     return NOT_COUNTED
 
 
@@ -1021,7 +1023,10 @@ def _leave_value(
         if _sided(side) != "theirs":
             if pa.brings_itself_home(link):
                 note(QUICK)
-            return whole * pa.home_share(link)
+            lost = pa.share_lost(card, link, board)
+            if lost < 1 and not pa.brings_itself_home(link):
+                note("stated")  # counted of the opponents' creatures, carried to yours
+            return whole * lost
         if link.reach != "all" and (link.any_size or link.counted_amount):
             note(str(qp.row(ANY_SIZE_ROW)["status"]))
         if im.size_wait_read(link, board)[1] and im.held_for_its_size(card, link):
@@ -1069,6 +1074,9 @@ BAR_WORDS: Mapping[str, str] = {
     ),
 }
 
+
+#: The word of a removal that may take a spell instead (``DeathLink.or_spell``).
+OR_A_SPELL = "LOW: a spell on the stack, its other target, is read by no number"
 
 #: The word of a kill held until a creature of a kind has fought (G787).
 PARTNER_WAIT = (
@@ -1279,6 +1287,9 @@ def _leave_read(
             counted=lambda link, _got: fi.fighter_lost(card, link, board).value,
         )[0]
     waits = any(im.waits_for_a_partner(link, "theirs") for link in own)
+    or_spell = any(
+        link.or_spell for link in im.counted_links(card, share=im.side_share("theirs"))
+    )
     return (
         # the removal number records no status (the backlog): never the worst
         # input the count of noncreature removals notes on the same family's rows;
@@ -1292,7 +1303,10 @@ def _leave_read(
             else "stated"
             if waits
             else UNRECORDED,
-            (PARTNER_WAIT,) if waits else (),
+            (
+                *((PARTNER_WAIT,) if waits else ()),
+                *((OR_A_SPELL,) if or_spell else ()),
+            ),
         ),
         *(
             Figure(
@@ -2885,7 +2899,7 @@ FAMILIES: tuple[Family, ...] = (
             link.body_effects
             if link.kind == bl.ANIMATED
             else ()
-            if link.counters is None and not link.counts
+            if (link.counters is None and not link.counts) or link.kind == bl.ENDURE
             else ("PutCounter/size",)
         ),
     ),

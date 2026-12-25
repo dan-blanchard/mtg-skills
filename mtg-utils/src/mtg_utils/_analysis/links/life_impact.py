@@ -100,8 +100,10 @@ from mtg_utils._analysis.links import (
 from mtg_utils._analysis.links.bodies import BodyLink, body_links, token_makers
 from mtg_utils._analysis.links.deaths import (
     EXERTED,
+    RETYPE,
     ability_key,
     card_leave_links,
+    its_holders_choice,
 )
 from mtg_utils._analysis.links.impact import (
     Again,
@@ -175,6 +177,8 @@ YOUR_LOSS = "unsized: 'that much' life of yours, whose amount is not read"
 COUNTED_ROW = "LA.1"
 THAT_MUCH_ROW = "LA.2"
 ONE_ROW = "WW.9"
+#: Life an opponent gains by giving up the creature the card enchants: seldom.
+THEIR_PRICE_ROW = "LA.3"
 CHOICE = "the payer's choice: the arm that loses no life"
 #: Life a keyword's cost pays for the card's other cast (:func:`_of_its_other_cast`).
 OTHER_CAST = "paid by the card's other cast, never by the one from the hand"
@@ -273,6 +277,7 @@ _ELSEWHERE: dict[str, str] = {
     COUNTED_ROW: quick_pass.QUICK,
     THAT_MUCH_ROW: quick_pass.QUICK,
     ONE_ROW: quick_pass.QUICK,
+    THEIR_PRICE_ROW: quick_pass.QUICK,
 }
 
 #: The board inputs measured on limited and carried to the other boards.
@@ -995,6 +1000,9 @@ def link_moved(
         read = reading(route, card, board)
         got = _over_a_game(read, card, board, amount=amount, note=note)
         moved += got.times(weight)
+    if _gives_its_creature_up(link, card):
+        _note(note, THEIR_PRICE_ROW)
+        return moved.times(quick_pass.factor(quick_pass.row(THEIR_PRICE_ROW)))
     lives = _bearer_lives(link, card, board)
     if lives == 1:
         return moved
@@ -1034,6 +1042,18 @@ def _more_life(link: LifeLink, card: dict, board: Board, note: Note) -> Life:
         for turn, weight in turns
     )
     return Life(yours=got).times(chance(link, note=note))
+
+
+def _gives_its_creature_up(link: LifeLink, card: dict) -> bool:
+    """Whether a life link of an opponent's is what they get for sacrificing the
+    creature the card enchants (``deaths.its_holders_choice``), one it leaves a creature
+    (a Food or a Treasure it made of it is of no other use to them)."""
+    if link.whose != "theirs" or not link.spends_itself:
+        return False
+    hosts = [lk for lk in card_leave_links(card) if lk.on_host]
+    return any(map(its_holders_choice, hosts)) and not any(
+        lk.route == RETYPE for lk in hosts
+    )
 
 
 def _bearer_lives(link: LifeLink, card: dict, board: Board) -> float:

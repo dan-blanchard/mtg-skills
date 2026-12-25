@@ -263,7 +263,7 @@
     "Draw": {"by": ["draw:Draw"], "said": "cards drawn"},
     "EachDealsDamageEqualToPower": {"by": ["leave"], "said": "creatures dealing damage"},
     "EachSourceDealsDamage": {"by": ["leave"], "said": "creatures dealing damage"},
-    "Endure": {"by": ["boost", "leave:PutCounter", "leave:PutCounterAll"], "said": "+1/+1 or -1/-1 counters"},
+    "Endure": {"by": ["boost", "made body", "leave:PutCounter", "leave:PutCounterAll"], "said": "+1/+1 counters or a Spirit made"},
     "ExchangeLifeWithStat": {"by": ["life:ExchangeLifeWithStat"], "said": "a life total exchanged"},
     "ExileFromTopUntil": {"by": ["draw", "enters", "mana", "graveyard:ChangeZone", "mill"], "said": "cards looked at, one taken"},
     "ExileResolvingSpellInsteadOfGraveyard": {"by": [], "said": "a step of its own line"},

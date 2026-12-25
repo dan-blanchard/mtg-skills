@@ -55,18 +55,19 @@ one-turn links through the run's population rules, its other effects left to the
 own families), marked QUICK PASS with their ``data/quick_pass.json`` row: a modal or
 chained spell's pump at its full number (the modes of one choice are compared, or taken
 together where one cast may: :func:`tricks`; a chained spell's units all happen); a
-pump-all that no
-count holds (one creature or one kind left out, toughness alone, an X or counted
-amount) times the creatures it reaches that attack, at least the one the run measured
-(``Board.your_creatures`` times ``Board.attack_rate``, G258); a pump beside another
-effect at 1.
+pump-all that no count holds (one creature or one kind left out, toughness or trample
+alone, an X or counted amount) times the creatures it reaches that attack, at least the
+one the run measured (``Board.your_creatures`` times ``Board.attack_rate``, G258); a
+pump beside another effect at 1.
 
 A SPELL THAT PUMPS EVERY CREATURE OF YOURS (ADR-0070's amendment "your own creature in a
 fight, and a pump of all your creatures", G751; :func:`_of_all`) reads rows of its own,
 counted on such spells: the same events, control and unit, ONCE a cast. Its attackers
 are in the row, so nothing it reaches and no share of attackers stands beside it. Your
 creatures kept go by the toughness given. What was not counted (+1 power, the attackers'
-row, +5 and more, a toughness on one card) reads the nearest row, QUICK PASS.
+row, +5 and more, a toughness on one card) reads the nearest row, QUICK PASS. Flying or
+double strike alone is a raise by each creature's own power (:data:`_ITS_POWER_AGAIN`),
+and a lifelink for all gains what each attacker deals (:func:`_they_attack`).
 
 A PUMP BEFORE ITS OWN SPELL'S BITE OR FIGHT ("Target creature you control gets +2/+0
 until end of turn. It deals damage equal to its power to target creature you don't
@@ -91,7 +92,7 @@ from typing import TYPE_CHECKING, Any, cast
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.colour_screw import cost_mana_value
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import having, how_many, taken_together
+from mtg_utils._analysis.links import having, how_many, taken_together, turn_events
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boosts import (
     ATTACHED,
@@ -284,7 +285,7 @@ ALL_SMALL, ALL_SMALL_ROW = "a pump of all by one power: no count holds one", "PA
 ALL_KEPT_THIN, ALL_KEPT_ROW = "a pump of all: its toughness hangs on one card", "PA.2"
 ALL_ATTACKING, ALL_ATTACKING_ROW = "a pump of the attackers: two cards counted", "PA.3"
 ALL_GREAT, ALL_GREAT_ROW = "a pump of all by five power or more: one card", "PA.4"
-ALL_LIFE, ALL_LIFE_ROW = "a lifelink given to all: one creature's life (LOW)", "PA.5"
+ALL_LIFE, ALL_LIFE_ROW = "a lifelink given to all: the life of its attackers", "PA.5"
 ALL_POISON, ALL_POISON_ROW = (
     "infect given to all: poison counters, no life lost (CR 702.90b): unread",
     "PA.6",
@@ -293,6 +294,15 @@ ALL_AIMED, ALL_AIMED_ROW = (
     "a pump of the creatures of a player you choose: read as yours (HIGH)",
     "PA.7",
 )
+ALL_KEYWORD, ALL_KEYWORD_ROW = (
+    "flying or double strike given to all: a pump of all by your average power",
+    "PA.8",
+)
+#: The keywords that have each attacker deal its own power to a player once more:
+#: one that would have been blocked is not (CR 702.9b), and one that deals its first
+#: strike damage deals the rest as well (CR 702.4b). A trampler's blocker takes its
+#: part first (CR 702.19b), so trample is no raise of that size.
+_ITS_POWER_AGAIN = frozenset({"flying", "doublestrike"})
 ALL_ONCE = "a pump of all your creatures: counted once a cast, its attackers in the row"
 #: A unit that takes the creature it pumps: no row reads a theft.
 _THEFT = "GainControl"
@@ -738,9 +748,10 @@ def _all_yours(held: list[BoostLink]) -> bool:
 
 def _for_all(link: BoostLink, card: dict) -> tuple[BoostLink, ...]:
     """The links of ``link``'s unit that raise EVERY creature of yours, or every
-    attacking one, by a fixed amount of power for the turn: a spell of the count of
-    such pumps; none for a kind of creature, one left out (but for one the same unit
-    raises itself, :func:`_with_the_one`), an X or counted amount, toughness alone."""
+    attacking one, by a fixed amount of power for the turn or by their own power again
+    (:data:`_ITS_POWER_AGAIN`): a spell of the count of such pumps; none for a kind of
+    creature, one left out (but for one the same unit raises itself,
+    :func:`_with_the_one`), an X or counted amount, toughness alone."""
     pump = _wide_pump(link, card) if link_word(link) == ONE_TURN_WORD else ()
     counted = all(
         lk.who == _GROUP
@@ -748,7 +759,7 @@ def _for_all(link: BoostLink, card: dict) -> tuple[BoostLink, ...]:
         and lk.amount in (_FIXED, "")
         for lk in pump
     )
-    return pump if counted and sum(lk.power or 0 for lk in pump) > 0 else ()
+    return pump if counted and (_raise_of_all(pump) or _again(pump)) else ()
 
 
 def _with_the_one(link: BoostLink, card: dict) -> bool:
@@ -766,19 +777,34 @@ def _with_the_one(link: BoostLink, card: dict) -> bool:
     )
 
 
-def _row_of_all(pump: tuple[BoostLink, ...], types: tuple[str, ...]) -> list[str]:
+def _raise_of_all(pump: tuple[BoostLink, ...]) -> int:
+    """The power a pump of all gives by its numbers."""
+    return max(0, sum(lk.power or 0 for lk in pump))
+
+
+def _again(pump: tuple[BoostLink, ...]) -> bool:
+    """Whether each creature a pump of all reaches deals its own power once more."""
+    return any(_ITS_POWER_AGAIN & folded_keywords(lk) for lk in pump)
+
+
+def _row_of_all(
+    pump: tuple[BoostLink, ...], types: tuple[str, ...], board: Board
+) -> list[str]:
     """[the row of ``trick_inputs`` a pump of all reads, by its power, whom it names and
     the speed of its spell, then its quick rows]. "Creatures target player controls" are
     read as yours, which no count of these rows held (:data:`ALL_AIMED`)."""
-    row, *quick = _counted_of_all(pump, types)
+    power = _raise_of_all(pump) + (board.mean_power() if _again(pump) else 0)
+    row, *quick = _counted_of_all(pump, types, power)
     aimed = [ALL_AIMED_ROW] if any(lk.of_a_chosen_player for lk in pump) else []
-    return [row, *quick, *aimed]
+    again = [ALL_KEYWORD_ROW] if _again(pump) else []
+    return [row, *quick, *aimed, *again]
 
 
-def _counted_of_all(pump: tuple[BoostLink, ...], types: tuple[str, ...]) -> list[str]:
-    """:func:`_row_of_all` for a pump that names your creatures."""
+def _counted_of_all(
+    pump: tuple[BoostLink, ...], types: tuple[str, ...], power: float
+) -> list[str]:
+    """:func:`_row_of_all` for a pump of ``power`` that names your creatures."""
     read = trick_inputs()["read"]["all"]
-    power = sum(lk.power or 0 for lk in pump)
     if power >= read["great_from_power"]:
         return [read["great"], ALL_GREAT_ROW]
     small = [ALL_SMALL_ROW] if power < read["counted_from_power"] else []
@@ -794,17 +820,22 @@ def _of_all(
     """The reading of a spell that pumps every creature of yours (:func:`_for_all`): the
     row counted on such spells, ONCE a cast whatever it reaches, your creatures kept by
     the toughness it gives; one mode of a modal spell whole, for it is counted where
-    the mode is the one read."""
-    row, *rows = _row_of_all(pump, face_types(card, link.card))
+    the mode is the one read; a keyword alone, the parts it brings."""
+    row, *rows = _row_of_all(pump, face_types(card, link.card), board)
     got = _read(link, card, board, row, _given_by(pump))
     kept = got.kept
-    if cells := trick_inputs()["rows"][row].get("saved_by_toughness"):
+    cells = trick_inputs()["rows"][row].get("saved_by_toughness")
+    if cells and _raise_of_all(pump):
         toughness = sum(lk.toughness or 0 for lk in pump)
         nearest = min(map(int, cells), key=lambda t: abs(t - toughness))
         kept = cells[str(nearest)]["saved"] * got.times
         if cells[str(nearest)]["thin"] or toughness < nearest:
             rows.append(ALL_KEPT_ROW)
     kws = frozenset(k for lk in pump for k in folded_keywords(lk))
+    if not _raise_of_all(pump):
+        parts = _brought(kws)
+        kept = kept if _KEPT in parts else 0.0
+        got = replace(got, kills=got.kills if _KILLS in parts else 0.0)
     if kws & PROTECTIVE_KEYWORDS:
         kept = 0.0  # the creatures such a keyword keeps are the protection number's
         rows.append(RIDER_ROW)
@@ -872,7 +903,7 @@ def link_trick(link: BoostLink, card: dict, board: Board) -> Trick:
         return got
     there = _on_another(link, card, board)
     got = replace(got, life=_drained(link, got, card, board) * there)
-    if got.life and _for_all(link, card):
+    if got.life and link.who == _GROUP:
         got = qp.marked(got, qp.row(ALL_LIFE_ROW))
     return got
 
@@ -961,12 +992,21 @@ def _life_alone(link: BoostLink, card: dict, board: Board, got: Trick) -> Trick:
         or link.parked
     ):
         return got
-    group = link.who == _GROUP
-    attackers = max(1.0, board.your_creatures * board.attack_rate) if group else 1.0
     row = trick_inputs()["read"]["R2"]["other"]
     read = _read(link, card, board, row, _given_by((link,)), parts=())
-    part = replace(read, times=read.times * attackers, marks=(LIFE_ALONE,))
+    part = replace(read, marks=(LIFE_ALONE,))
     return qp.marked(part, qp.row(LIFE_ROW))
+
+
+def _they_attack(card: dict, board: Board) -> float:
+    """How many of your creatures attack on the turn a spell for all of them is cast:
+    the attackers of a turn on which any attacks, by the turns ``card`` is cast."""
+    rows = bi.arrival_rows(card, board)
+    seen = sum(a for _turn, a in rows)
+    there = sum(
+        a * turn_events.attackers(turn, board, together=True) for turn, a in rows
+    )
+    return there / seen if seen else 1.0
 
 
 def _of_the_kind(link: BoostLink, card: dict) -> float:
@@ -1001,7 +1041,7 @@ def _drained(link: BoostLink, got: Trick, card: dict, board: Board) -> float:
     causes that source's controller ... to gain that much life", CR 702.15b), per seen
     copy: the casts of the row ``got`` reads, the share of them whose creature deals its
     damage that turn (row :data:`LIFE_ROW`), the power of your average creature with the
-    raise."""
+    raise; given to all, of each that attacks (:func:`_they_attack`)."""
     if "lifelink" not in folded_keywords(link) or link.side == "theirs":
         return 0.0
     casts = (
@@ -1009,6 +1049,8 @@ def _drained(link: BoostLink, got: Trick, card: dict, board: Board) -> float:
         * trick_inputs()["rows"][got.row]["cast_share"]
         * got.times
     )
+    if link.who == _GROUP and (ATTACKERS, STATED) not in got.inputs:
+        casts *= _they_attack(card, board)
     power = board.mean_power() + max(0, link.power or 0)
     return casts * qp.factor(qp.row(LIFE_ROW)) * power
 

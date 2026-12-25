@@ -225,11 +225,10 @@ def test_an_enduring_story_is_counted() -> None:
 
 
 def test_a_spell_aimed_at_a_kind_hardly_any_is() -> None:
-    # .789 copies seen, the ladder's seldom (.1)
+    # .52 instants and sorceries cast while it is out, the ladder's seldom (.1) of them:
+    # aiming is all the event asks
     copies = _figure(test_card("Fin Fang Foom"), "effect_events", "CopySpell: yours")
-    assert (
-        0.0314 <= copies <= 0.0404
-    )  # event counted (worked: Dreyleader, Torgal, Wildgrowth)
+    assert 0.046 <= copies <= 0.058
 
 
 def test_a_vehicle_awake_beside_an_army() -> None:

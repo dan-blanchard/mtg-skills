@@ -53,6 +53,10 @@
   }
  },
  "kind_steps": {
+  "FaceDown": {
+   "step": "seldom",
+   "why": "the others' creatures that lie face down (Yarus, Roar of the Old Gods), a kind no file counts, of your creatures that die or hit: a 2/2 for three mana, turned up before most fights that matter. LOW in a deck of morphs and disguises; row R2B.step.o4 has them sometimes among the creatures you control, where they lie and do nothing"
+  },
   "WithKeyword:Deathtouch": {
    "step": "seldom",
    "why": "G764: the others' creatures with deathtouch, a kind no file counts; of the other creatures' hits on a player .03 (MOM) and .09 (FIN) were by one"
@@ -120,7 +124,7 @@
    "direction": "low",
    "why": "a one-turn boost an ability delivers under an intervening if or on an attack's chosen defender: the M-T2 reading of the unit as if it held; an attack at a player is nearly every attack, so it reads low (HIGH for battalion and for 'total power 6': a one- or two-drop seldom attacks so); the one condition value (general_inputs.json `condition`, measured 0.696 by E39 on conditional draw and removal links and carried, its reads_rule: 'every number reads this one value for every condition'): the board's own figure for 'a condition of a card's own text held', read here for a condition this family does not read yet (decision 80)",
    "decision": "80, 88",
-   "example": "Thrashing Frontliner"
+   "example": "Goblin Bushwhacker"
   },
   {
    "id": "Q1.4",
@@ -653,7 +657,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "endure N on itself (CR 701.63a: 'creates an N/N white Spirit creature token unless they put N +1/+1 counters on that permanent'): its counter arm read as N +1/+1 counters on its own body (decision 29's band difference); the token arm is unread, and the player picks the better arm, so it reads low",
+   "why": "endure N on itself (CR 701.63a: 'creates an N/N white Spirit creature token unless they put N +1/+1 counters on that permanent'): its counter arm read as N +1/+1 counters on its own body (decision 29's band difference); the token arm is its other option, a made body's (B3.7), never added",
    "decision": "decisions 13, 14, 29, 74, 75, 79, 88; G223.1, G304, G309, G313",
    "example": "Fortress Kin-Guard"
   },
@@ -4584,13 +4588,14 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "G3 and the ladder of G717. AN ADVENTURE CARD OF YOURS IN EXILE (Howling Galefang): sometimes, like an artifact of yours that is no token (.26 to .30): a few such cards a deck, in exile from the adventure to the creature's cast; LOW in a deck built on them. 30 LIFE AND A PLAYER AT 10 (Blood Baron of Vizkopa): their life counted as yours is (.01 on turn 4, about .5 on turn 9), 30 of yours seldom, like three or more attackers: HIGH. AN INSTANT AND A SORCERY IN YOUR GRAVEYARD (Bloodfire Enforcers): two or more of them counted (.20 on turn 5, .47 on turn 7) x .7 that both kinds are there: HIGH with exactly two (about .5), LOW with more. AN OPPONENT AT 10 LIFE OR LESS (Bloodghast): counted. Words: 'a conditional static on itself: its condition unread' An offer its own ability puts first ('you may put a card from among them into your hand. If you don't, ...'): what comes only where that is not taken up, at the step its `things` names (either).",
+   "why": "G3 and the ladder of G717. AN ADVENTURE CARD OF YOURS IN EXILE (Howling Galefang): sometimes, like an artifact of yours that is no token (.26 to .30): a few such cards a deck, in exile from the adventure to the creature's cast; LOW in a deck built on them. AN ATTACK ON A BATTLE (Thrashing Frontliner): of the attacks, seldom, like three or more attackers: a battle has to be out and be the one attacked; no file counts either; LOW in a deck of battles. 30 LIFE AND A PLAYER AT 10 (Blood Baron of Vizkopa): their life counted as yours is (.01 on turn 4, about .5 on turn 9), 30 of yours seldom, like three or more attackers: HIGH. AN INSTANT AND A SORCERY IN YOUR GRAVEYARD (Bloodfire Enforcers): two or more of them counted (.20 on turn 5, .47 on turn 7) x .7 that both kinds are there: HIGH with exactly two (about .5), LOW with more. AN OPPONENT AT 10 LIFE OR LESS (Bloodghast): counted. Words: 'a conditional static on itself: its condition unread' An offer its own ability puts first ('you may put a card from among them into your hand. If you don't, ...'): what comes only where that is not taken up, at the step its `things` names (either).",
    "decision": "74, 75, 80, 227; G690",
    "example": "Howling Galefang",
    "things": {
     "a card with an Adventure in exile": "sometimes",
     "your life high, an opponent's at most": "seldom",
-    "an offer of the same ability not taken up": "sometimes"
+    "an offer of the same ability not taken up": "sometimes",
+    "an attack on a battle": "seldom"
    },
    "mark": "quick pass R2B.G3.o3: its condition at its counted part, times a step of the ladder for the part nobody counts"
   },
@@ -5893,11 +5898,11 @@
    "lift": null,
    "factor": {
     "value": 1,
-    "what": "none: the row of data/trick_inputs.json as it stands"
+    "what": "none: the attackers are counted"
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "lifelink given to all your creatures beside the raise: the life of ONE creature's damage, as a trick's; LOW, every attacker of yours has it",
+   "why": "lifelink given to all your creatures, with a raise or alone: the life of a trick's one creature (TR.life.h5) for each creature that attacks together with others (turn_counts.json, attackers, on the turns with an attack, by the turns the card is cast); its blockers' life is left out, LOW",
    "decision": "G751 (the coordinator's, under decisions 74, 75 and 88)",
    "example": "Jeskai Charm"
   },
@@ -6210,6 +6215,57 @@
    "why": "\"If this spell's sneak cost was paid, they enter tapped and attacking\": a sneak cost is paid in the declare blockers step (CR 702.190a), so the tokens are attacking and unblocked (CR 508.4, 508.4d) and deal their power to the player that turn, on .47 of the casts of the nineteen sneak cards counted; tapped, they miss the opponent's next turn (CR 509.1a). In one opponent's life points, as a haste creature's arrival attack is. HIGH: the unblocked attacker returned to pay deals no damage, and nobody counted what it would have dealt",
    "decision": "74, 75",
    "example": "The Last Ronin's Technique"
+  },
+  {
+   "id": "B3.7",
+   "word": "made_body_impact.ENDURED_BODY",
+   "family": "made body",
+   "formula": "made body",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one body a use"
+   },
+   "body": {
+    "kind": "neither",
+    "rule": "CR 701.63a: an N/N white Spirit creature token unless its controller puts N +1/+1 counters on that permanent"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "an endure (Dusyut Earthcarver): its token arm, one N/N body by A5.1's formula at each use, whole; the counters on the permanent are its other option (A1.2), whole too, and never added to it (decisions 122 and 125): a card is read at the better of the two; HIGH for what each player really took (the token on .68 of 22,013 logged casts)",
+   "decision": "decisions 74, 75, 88, 122, 125; G434; the order judged-single, point 4",
+   "example": "Dusyut Earthcarver"
+  },
+  {
+   "id": "LA.3",
+   "word": "life_impact.THEIR_PRICE_ROW",
+   "family": "life",
+   "formula": "life by its uses",
+   "lift": null,
+   "factor": {
+    "step": "seldom"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "\"Enchanted creature has '{2}, Sacrifice this creature: You gain 2 life'\" on a creature that can't attack or block: only its controller can activate it (CR 602.2), and gives up a body for 2 life; nobody counted how often: seldom, of the uses an ability gets, like the opponent's deeds nobody counted in R2W.other.s3. A permanent the card made a Food or a Treasure is of no other use and keeps the full reading",
+   "decision": "74, 75, 80; the order judged-single, point 5",
+   "example": "Compulsory Rest"
+  },
+  {
+   "id": "PA.8",
+   "word": "trick_impact.ALL_KEYWORD",
+   "family": "boost",
+   "formula": "a row of all your creatures",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the row of data/trick_inputs.json as it stands"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "flying or double strike given to all your creatures, with no raise beside it: each attacker deals its own power once more (a blocked one through flying, CR 702.9b; a second strike, CR 702.4b), so the row of a pump of all by your average creature's power, only the parts the keyword brings (B6.4), your creatures kept as such pumps keep them; LOW for a card that gives both",
+   "decision": "decisions 74, 75, 88; G751; the order judged-single, point 1",
+   "example": "Flying Crane Technique"
   }
  ],
  "beyond": {

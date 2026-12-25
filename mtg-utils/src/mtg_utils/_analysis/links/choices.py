@@ -42,6 +42,7 @@ A creature token that sacrifices itself for mana (an Eldrazi Spawn) is a choice 
 it stays a body, or it is given up and is mana (CR 111.10 does not name it, its own
 ability does). The body's links are the first option, the mana's the second
 (:func:`is_given_up`), where no other choice holds the token (Warping Wail's mode).
+Endure is one too: +1/+1 counters or a token (:func:`_endure_options`).
 
 Not read: a face whose modes are not one spell unit each (Bind to Secrecy's rider beside
 its two modes: :func:`spell_modes`), an "X or Y" within one instruction (phase's
@@ -660,6 +661,25 @@ def price_arms(tree: ConceptTree, unit: AbilityUnit) -> tuple[tuple[str, ...], .
     return tuple(read) if len(read) == len(arms) > 1 else ()
 
 
+#: Endure's two arms in the table: the counters on the permanent, the Spirit token.
+_ENDURED = "endured"
+
+
+def _endure_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
+    """Endure N (CR 701.63a: its controller "creates an N/N white Spirit creature token
+    unless they put N +1/+1 counters on that permanent"): the counters are the first
+    option, the token the second."""
+    for index, unit in enumerate(tree.units):
+        for node in iter_typed_nodes(unit.node):
+            if tag_of(node) == "Endure":
+                arms = (False, True)
+                for at, body in enumerate(arms):
+                    yield (
+                        (_ENDURED, id(node), body),
+                        Option(f"{tree.name}|{index}|endure", at, 1, len(arms)),
+                    )
+
+
 def counters_or_body(
     unit: AbilityUnit,
 ) -> tuple[TypedMirrorNode, TypedMirrorNode, int] | None:
@@ -786,6 +806,7 @@ def _options(tree: ConceptTree) -> dict[object, Option]:
             **dict(_entered_options(t)),
             **dict(_price_options(t)),
             **dict(_target_options(t)),
+            **dict(_endure_options(t)),
             **dict(_half_option(t)),
         }
         return {**dict(_given_up_options(t, held)), **held}
@@ -800,17 +821,20 @@ def option_of(
     mode: int | None = None,
     node: object = None,
     given_up: bool = False,
+    body: bool = False,
 ) -> Option | None:
     """The option an instruction of ``unit`` is part of (its ``node``, or the ``mode``
     its link names), ``None`` for one that happens whatever is chosen. ``given_up``: the
-    mana of a creature token sacrificed for it."""
+    mana of a creature token sacrificed for it; ``body``: the token of an endure, whose
+    counters are its other option (inside a choice of its own, that one stands)."""
     table = _options(tree)
     for key in (id(node) if node is not None else None, (id(unit), mode), id(unit)):
         found = table.get(key)
         if found is not None:
             return found
+    endured = table.get((_ENDURED, id(node), body))
     used = (_GIVEN_UP, id(unit if given_up else node))
-    return table.get(_HALF) or table.get(used)
+    return table.get(_HALF) or endured or table.get(used)
 
 
 def card_options(card: dict) -> tuple[Option, ...]:

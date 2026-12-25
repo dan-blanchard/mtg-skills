@@ -175,12 +175,19 @@ def test_rage_extractor_on_a_deck_without_phyrexian_mana() -> None:
     ("name", "row"),
     [
         ("Shadow the Hedgehog", "dying:leaves_creature"),  # with flash or haste
-        ("One with the Kami", "dying:leaves_creature"),  # another modified creature
         ("Stone Haven Outfitter", "dying:leaves_creature"),  # an equipped creature
     ],
 )
 def test_what_an_event_asks_and_no_row_holds_narrows_it(name: str, row: str) -> None:
     assert rows(name) == [(row, True)]
+
+
+def test_another_modified_creature_dies_at_the_stated_share_of_them() -> None:
+    # a creature with a counter, an Aura of yours or an Equipment on it (CR 700.9): the
+    # board's share of creatures with a counter, no condition value of every death
+    (event,) = events("One with the Kami")
+    assert (event.row, event.narrowed) == ("dying:leaves_creature", False)
+    assert event.of == "Modified"
 
 
 def test_an_attacking_one_of_two_types_dies_on_your_turn() -> None:

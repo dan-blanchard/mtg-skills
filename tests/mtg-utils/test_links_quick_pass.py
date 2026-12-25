@@ -37,7 +37,7 @@ from mtg_utils._proof_kit import coverage as cv
 TABLE = Path(qp.__file__).parents[2] / "data" / "quick_pass.json"
 #: sha256 of data/quick_pass.json: batch 1's rows as fixed, then each later batch's rows
 #: and `out` keys appended by tools/box/merge_quick_pass_table.py (re-pinned at each batch)
-TABLE_SHA256 = "805d781bcc4c2c4474f8198af377534347dbdee2b04956ce74971092955c2b3c"
+TABLE_SHA256 = "6fca00119e39b9266f61cdd42be74a774ea072f09e5ecfb559fc7b8a862ee0ed"
 BOARD_NAMES = ("limited", "brawl", "commander")
 
 #: (row, board) -> the hand value (hand.py's last column), its family's card entry
@@ -50,11 +50,11 @@ HAND = {
     ("Q1.2", "limited"): 4.94,
     ("Q1.2", "brawl"): 3.21,
     ("Q1.2", "commander"): 6.05,
-    # an attack's own +1/+1, .956 / .883 / .812 were it always, x .7 (HIGH: a battle is
-    # seldom there to attack)
-    ("Q1.3", "limited"): 0.669,
-    ("Q1.3", "brawl"): 0.618,
-    ("Q1.3", "commander"): 0.568,
+    # +1/+0 and haste for all of them as it enters, .286 / .225 / .291 were it always
+    # kicked, x .7
+    ("Q1.3", "limited"): 0.200,
+    ("Q1.3", "brawl"): 0.157,
+    ("Q1.3", "commander"): 0.204,
     ("Q1.4", "limited"): 1.001326,  # the curve by size, 2026-12-24
     # each board's own cast timing, limited's worth per cast (decision 94)
     ("Q1.4", "brawl"): 0.895982,
@@ -88,7 +88,7 @@ OWN_FORMULAS = ("ritual share", "board count")
 EXAMPLES = {
     "Q1.1": testkit.test_card("Scavenging Ooze"),
     "Q1.2": testkit.test_card("Lumen-Class Frigate"),
-    "Q1.3": testkit.test_card("Thrashing Frontliner"),
+    "Q1.3": testkit.test_card("Goblin Bushwhacker"),
     "Q1.4": testkit.test_card("Paradise Druid"),
     "Q1.5": testkit.test_card("Bedrock Tortoise"),
     "Q1.6": testkit.test_card("Yavimaya Bloomsage // Channel"),

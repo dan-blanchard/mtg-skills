@@ -415,6 +415,19 @@ def home_share(link: Any) -> float:  # noqa: ANN401
     return qp.factor(qp.row(HOME_ROW)) if brings_itself_home(link) else 1.0
 
 
+def share_lost(card: dict, link: DeathLink, board: Board) -> float:
+    """The share of a leave link's own reading that is a loss of yours: its own uses'
+    (:func:`home_share`), and for a creature that comes back, the turns it is away, as
+    the opponents' are counted (``impact.kept_away``: of a creature returned to hand,
+    what is lost is the turns until it is cast again). The card itself put away, or a
+    price, is whole."""
+    from mtg_utils._analysis.links import impact as im
+
+    if link.whose == "self" or not link.creature or is_payment(link):
+        return home_share(link)
+    return im.kept_away(card, link, board)
+
+
 def _life_paid(link: Any) -> bool:  # noqa: ANN401 - any family's link
     """Whether an effect link is life you pay: a price, like a discard."""
     return getattr(link, "route", "") == "pay" and link.whose == "yours"
@@ -521,7 +534,7 @@ def counted(card: dict, board: Board) -> Callable[[DeathLink, float], float]:
             return 0.0
         if not is_payment(link):
             told = own and _said_by_its_body(card, link)
-            return 0.0 if told else own * home_share(link)
+            return 0.0 if told else own * share_lost(card, link, board)
         buys = bought(card, link, board)
         uses = buys.uses
         if uses is None and _uncounted(card, link, board):

@@ -146,10 +146,11 @@ def test_each_mode_once_in_a_game() -> None:
 @pytest.mark.parametrize(
     ("name", "part", "low", "high"),
     [
-        # the row of a creature of yours with a strike for the turn, whole
-        ("Akroma's Will", "theirs, killed by a trick", 0.085, 0.095),
-        # double strike keeps what its own counted card keeps, .139, not the strike row's .27
-        ("Akroma's Will", "yours, kept by a trick", 0.13, 0.15),
+        # flying and double strike for all of yours: the row of a pump of all by your
+        # average creature's power, whole
+        ("Akroma's Will", "theirs, killed by a trick", 0.2, 0.215),
+        # kept as such pumps keep them (.025), never one creature's .139
+        ("Akroma's Will", "yours, kept by a trick", 0.023, 0.027),
         # lifelink and indestructible are the other mode: one cast takes one
         ("Akroma's Will", "yours, a trick's lifelink", 0.0, 0.0),
         # the row of a pump with deathtouch and the least power counted, whole

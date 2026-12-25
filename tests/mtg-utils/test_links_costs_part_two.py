@@ -176,8 +176,9 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Dreamcatcher",
             "gained",
-            (0.1026, 0.0904, 0.0773),
-        ),  # repinned: hold's level (slice H)
+            # a Spirit where a file counts it, an Arcane spell at the ladder's step
+            (0.2575, 0.2303, 0.1976),
+        ),  # repinned: both arms of the "or"
         # Pitchstone Wall: "Whenever you discard a card, you may sacrifice this
         # creature. If you do, return the discarded card from your graveyard to
         # your hand." main: 0.5568, 0.5825, 0.5993
