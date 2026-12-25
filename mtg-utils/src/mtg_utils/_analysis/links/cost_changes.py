@@ -59,6 +59,7 @@ from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import having, how_many, legacy, terms
 from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.deaths import _narrowing, ability_key, host_side
+from mtg_utils._analysis.links.draws import plotted_from_hand
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -850,6 +851,143 @@ class CostLink:
     ability: str = ""
     unit: str = ""
     back_face: bool = False
+    #: A FREE CAST (``amount_kind`` :data:`FREE_CAST`, CR 118.9): the largest mana
+    #: value the card may have, ``None`` for any; ``open_bound`` where the bound is
+    #: an amount nothing sizes (X, the damage dealt, another spell's mana value).
+    most: int | None = None
+    open_bound: bool = False
+    #: The zone the card is cast from; :data:`ITSELF` or :data:`OTHER_FACE`.
+    from_zone: str = ""
+    #: Whose card it is, by the target's controller (``""`` not said); its types
+    #: stand in :attr:`types`.
+    cast_of: str = ""
+
+
+#: ``CostLink.what`` and ``amount_kind`` of a card cast without paying its mana cost.
+FREE_CAST = "free_cast"
+#: ``CostLink.from_zone`` of a cast of the card itself, and of its other face.
+ITSELF, OTHER_FACE = "self", "other face"
+#: The effects that cast without paying, by phase's type (a ``CastFromZone`` only
+#: where it says so); beside them a card made plotted (:func:`_plots_a_card`).
+_FREE_EFFECTS = frozenset(
+    {"Discover", "CastFromZone", "CastCopyOfCard", "FreeCastFromZones"}
+)
+
+
+def _zone_prop(filt: object) -> str:
+    zones = filter_inzone_zones(filt)
+    return zones[0] if zones else ""
+
+
+def _bound_of(node: object, unit_node: object) -> tuple[int | None, bool]:
+    """``(most, open)``: the largest mana value the cast may have, and whether the
+    text bounds it by an amount nothing sizes. Discover's N (CR 701.57a); a cast's
+    own mana value constraint or its target's mana value; where the cast names an
+    earlier choice, that choice's."""
+    said: list[tuple[str, object]] = []
+    limit = getattr(node, "mana_value_limit", MISSING)
+    if limit is not MISSING:
+        said.append(("LE", limit))
+    constraint = getattr(node, "constraint", MISSING)
+    if tag_of(constraint) == "ManaValue":
+        data = getattr(constraint, "data", None)
+        compared = str(getattr(data, "comparator", ""))
+        said.append((compared, getattr(data, "value", None)))
+    if not said:
+        own = getattr(node, "target", None)
+        nodes = [own]
+        if tag_of(own) in ("TrackedSet", "ParentTarget", None):
+            nodes = [n for n in iter_typed_nodes(unit_node) if tag_of(n) == "Typed"]
+        said += [
+            (str(getattr(p, "comparator", "")), getattr(p, "value", None))
+            for n in nodes
+            for p in list_field(n, "properties")
+            if tag_of(p) == "Cmc"
+        ]
+    for compared, value in said:
+        fixed = value if isinstance(value, int) else fixed_count(value)
+        if fixed is None:
+            return None, True
+        if compared in ("LE", "EQ"):
+            return fixed, False
+        if compared == "LT":
+            return fixed - 1, False
+    return None, False
+
+
+def _plots_a_card(unit: AbilityUnit, node: object) -> bool:
+    """Whether ``node`` makes another card plotted, not one of your own hand: its owner
+    casts it on a later turn without paying (CR 702.170d). A card's own plot has its
+    cost, and a card from your hand is none the card brings you (its cast is learned:
+    ``draws.plotted_from_hand``)."""
+    return (
+        tag_of(node) == "GrantCastingPermission"
+        and tag_of(getattr(node, "permission", None)) == "Plotted"
+        and tag_of(getattr(node, "target", None)) != "SelfRef"
+        and plotted_from_hand(unit, node) is None
+    )
+
+
+def _free_link(
+    node: object, unit_node: object, facts: dict[str, Any]
+) -> CostLink | None:
+    """The free cast an instruction makes (CR 118.9: an alternative cost of
+    nothing), ``None`` for one that asks its cost."""
+    tag = tag_of(node) or ""
+    if tag == "CastFromZone" and (
+        getattr(node, "without_paying_mana_cost", False) is not True
+    ):
+        return None
+    target = getattr(node, "target", None)
+    most, open_bound = _bound_of(node, unit_node)
+    kinds: list[str] = []
+    for word in list_field(target, "type_filters"):
+        inner = getattr(word, "inner", word)
+        kinds += map(str, inner if isinstance(inner, (list, tuple)) else [inner])
+    if tag == "Discover":
+        zone = "Library"
+    elif tag_of(target) == "SelfRef":
+        other = getattr(node, "cast_transformed", False) is True
+        zone = OTHER_FACE if other else ITSELF
+    else:
+        zone = _zone_prop(target) or "Exile"
+    return CostLink(
+        **facts,
+        rule={"Discover": "CR 701.57a", "GrantCastingPermission": "CR 702.170d"}.get(
+            tag, "CR 118.9"
+        ),
+        verb=tag,
+        what=FREE_CAST,
+        whose="yours",
+        direction="free",
+        amount_kind=FREE_CAST,
+        types=tuple(kinds),
+        most=most,
+        open_bound=open_bound,
+        from_zone=zone,
+        cast_of=str(getattr(target, "controller", "") or ""),
+    )
+
+
+def _cascade_links(tree: ConceptTree, common: dict[str, Any]) -> list[CostLink]:
+    """Cascade's own cast (CR 702.85a): a nonland card of lower mana value."""
+    if "Cascade" not in tree.card_keywords:
+        return []
+    return [
+        CostLink(
+            **common,
+            rule="CR 702.85a",
+            verb="Cascade",
+            what=FREE_CAST,
+            whose="yours",
+            direction="free",
+            amount_kind=FREE_CAST,
+            most=int(tree.cmc) - 1,
+            from_zone="Library",
+            optional=True,
+            lasts="its_cast",
+        )
+    ]
 
 
 def _asked(condition: object) -> tuple[str, int, bool] | None:
@@ -1445,6 +1583,10 @@ def _unit_links(tree: ConceptTree, unit: AbilityUnit) -> list[CostLink]:
                 out.append(found)
             continue
         tag = tag_of(node)
+        if tag in _FREE_EFFECTS or _plots_a_card(unit, node):
+            free = _free_link(node, unit.node, common)
+            if free is not None:
+                out.append(replace(free, **_record_facts(tree, node)))
         if tag == "ReduceNextSpellCost":
             amount = getattr(node, "amount", None)
             narrowed, types = _spell_filter_facts(getattr(node, "spell_filter", None))
@@ -1509,6 +1651,9 @@ def _tree_links(tree: ConceptTree) -> tuple[CostLink, ...]:
             )
             for link in _unit_links(tree, unit)
         )
+    out.extend(
+        _cascade_links(tree, {"card": tree.name, "delivery": "triggered:cast_spell"})
+    )
     return tuple(out)
 
 
@@ -1720,6 +1865,7 @@ def card_cost_links(card: dict) -> tuple[CostLink, ...]:
 
 __all__ = [
     "EFFECT_READS",
+    "FREE_CAST",
     "KEYWORD_READS",
     "KEYWORD_SPENDS",
     "STATIC_READS",

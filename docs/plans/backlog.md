@@ -79,6 +79,16 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   (h) April, Reporter of the Weird: "that many" is the DAMAGE, but `per_discarded` says the discard: 1 card where it is 2; unmoved by the slice, LOW.
   (a) to (c) are one piece: its population and design are in section 6 of
   `~/mtg/tuner-work/cause-graph/drafts/work-order-read-tenth-B.md`.
+- **Free casts: what stays a word** (2026-12-24; ADR-0070's amendment "a card cast without paying saves its mana"). No figure for a bound
+  nothing sizes (X: Halo Forager, Cosmic Cube, Ziatora's Envoy), for a cast no draw link counts (Beseech the Mirror, a card from
+  your hand: Electrodominance, Baral and Kari Zev), or for the card's own cast (a Siege's back face). Eleven cards whose card is counted and
+  whose saving is only a word still read as answered (`draw:Discover` answers the line): Villainous Wealth, Curator of Sun's Creation, Hurl into
+  History and Kotis, the Fangkeeper among them.
+- **Free casts: what reads wrong** (2026-12-24). The kind is lost on a card chosen earlier (`_bound_of` takes its bound, not its types):
+  Roving Actuator, Mizzix's Mastery, Hidetsugu and Kairi. Solstice Revelations' bound (fewer than your Mountains) reads as none. Powerbalance's
+  condition (the same mana value) is not counted. Lobelia, Defender of Bag End's cost link has no mode, so the saving is missing from her
+  options. A parser matter: phase types no cast in Jetsam (Flotsam // Jetsam), whose line stays open. A static play off the top of a library
+  that casts only spells takes the stated cards a turn, lands not left out.
 - **The last second effects: what slice `silent-last` left** (2026-12-22; ADR-0070's amendment "the last second effects"). A land a TARGET PLAYER
   searches out (Fertilid's Favor, Restorative Technique: you aim at yourself): the mana family's, a number, SCORED. Norin's own creature exiled to be
   cast again. A cast from another zone (Hama, Jetsam, Malcolm, Kaervek, Buster Sword): the draws'. Stun counters behind evidence or a kicker
@@ -8146,7 +8156,6 @@ from Open)**
 
 ### From batch CT's second part (2026-12-22)
 
-- Free casts from exile or the library (Etali, cascade, discover) carry no mana saved; only a free cast from a graveyard does (`draw_impact.free_mana`).
 - **`exile-until`** (removal leftovers, 2026-12-22): an exile that lasts until its card leaves (Banisher Priest, Fear of
   Abduction) counts as one whole removal, though the card may leave and the creature come back (HIGH); an Aura's lock
   takes its counted share. One decision for the kind.
@@ -8273,8 +8282,7 @@ from Open)**
 - **Cards for later, the rest** (slice `cards-later`): a static that lets you cast from your graveyard (18 cards, 0.05% of limited's play: Icetill Explorer, Lurrus,
   Muldrotha, Leonardo) and "until end of turn, you may cast ... from your graveyard" (Osteomancer Adept, Zul Ashur, Yue) have no number: cards gained a turn it is out, at most what
   the graveyard holds; a card of an OPPONENT's graveyard (Hama, the Bloodbender); a permanent of yours exiled to be cast again (Norin) and airbend (a leave fact, G565); Swift
-  Reckoning's "as though it had flash" is parsed as a cast from another zone; Fertilid's Favor's land found by a TARGET player is the mana family's; the mana a free cast
-  saves (CG.2) is information, not yet mana that had a use; a kind no share says (a colour, "historic", a chosen type) or that phase loses (You Meet in a Tavern: `SelfRef` for
+  Reckoning's "as though it had flash" is parsed as a cast from another zone; Fertilid's Favor's land found by a TARGET player is the mana family's; a kind no share says (a colour, "historic", a chosen type) or that phase loses (You Meet in a Tavern: `SelfRef` for
   "any number of creature cards") has no number (Explore the Vastlands, whose look phase types as keeping none and its kind as `ParentTarget`, is still certain); a split look's own `select` link counts one filtered card more than the same look in one instruction;
   "a creature card and/or a land card" keeps one where the text keeps two (In the Presence of Ages); the filtered cards of a look that misses count one too few.
 ### Left by `misreads-4` (2026-12-22)

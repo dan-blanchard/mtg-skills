@@ -50,7 +50,7 @@ ROW_CLASSES: dict[str, type | None] = {
     "presence": None,
     "locks": None,
     "taken": None,
-    # rows its own number reads (CG.1, CG.2, CM.1), handed to no `admits`
+    # rows its own number reads (CG.1, CM.1), handed to no `admits`
     "draw": None,
     "mill": None,
     # a counted amount: a factor of 1 on the life link's own reading, no ``admits``

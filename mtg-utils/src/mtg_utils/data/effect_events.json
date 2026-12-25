@@ -214,11 +214,12 @@
     "CastCopyOfCard": {
      "by": [
       "draw:CastCopyOfCard",
-      "effect_events"
+      "effect_events",
+      "cost:CastCopyOfCard"
      ],
      "said": "a copy of a card cast"
     },
-    "CastFromZone": {"by": ["draw:CastFromZone", "draw:GrantCastingPermission", "draw:HideawayConceal", "draw:ExileCastPermission", "draw:ChangeZone", "draw:Discover", "effect_events"], "said": "a card cast from another zone"},
+    "CastFromZone": {"by": ["draw:CastFromZone", "draw:GrantCastingPermission", "draw:HideawayConceal", "draw:ExileCastPermission", "draw:ChangeZone", "draw:Discover", "effect_events", "cost:CastFromZone"], "said": "a card cast from another zone"},
     "ChangeSpeed": {"by": ["effect_events"], "said": "your speed raised"},
     "ChangeZone/": {"by": ["leave", "draw", "graveyard", "enters"], "said": "a card moved"},
     "ChangeZone/Battlefield": {"by": ["enters", "mana:SearchLibrary", "mana:ChangeZone", "mana:ChangeZoneAll", "mana:Dig", "mana:RevealUntil", "leave:ChangeZone", "leave:ChangeZoneAll", "made body", "draw:SearchLibrary"], "said": "a card put onto the battlefield"},
@@ -254,7 +255,7 @@
     "Dig": {"by": ["draw", "enters", "mana", "graveyard:ChangeZone", "mill"], "said": "cards looked at, one taken"},
     "Discard": {"by": ["draw:Discard"], "said": "a discard"},
     "DiscardCard": {"by": ["draw:DiscardCard", "draw:Discard"], "said": "a chosen card discarded"},
-    "Discover": {"by": ["draw:Discover"], "said": "a discover"},
+    "Discover": {"by": ["draw:Discover", "cost:Discover"], "said": "a discover"},
     "Double/self": {"by": [], "said": "a step of its own line"},
     "DoublePT": {"by": ["boost"], "said": "a creature's power doubled"},
     "DoublePTAll": {"by": ["boost"], "said": "a creature's power doubled"},

@@ -767,6 +767,10 @@ class DrawLink:
     grave_kind: str = ""
     #: ``play`` (a land or a spell) or ``cast`` (a spell only, no land).
     play_mode: str = ""
+    #: Whether a play's cards are taken off a library's top as they lie (no card of
+    #: them looked at or chosen, no filter, no condition): a land among them is played,
+    #: never cast (CR 305.9).
+    unsorted_top: bool = False
     #: Whether a play is limited to cards a filter names (Mystic Forge's
     #: artifact and colorless spells; Courser of Kruphix's lands).
     narrowed: bool = False
@@ -2310,6 +2314,19 @@ def exiles_your_own(node: object) -> bool:
         and getattr(target, "controller", None) == "You"
         and effect_doer(node) in (None, "", "Controller")
     )
+
+
+def plotted_from_hand(unit: AbilityUnit, node: object) -> object | None:
+    """The exile of a card of your own hand that ``node`` makes plotted ("you may exile
+    a nonland card with mana value 3 or less from your hand. If you do, it becomes
+    plotted"): its owner casts it on a later turn without paying its mana cost (CR
+    702.170d), one card cast free; ``None`` for any other instruction."""
+    permission = getattr(node, "permission", None)
+    if tag_of(node) != "GrantCastingPermission" or tag_of(permission) != "Plotted":
+        return None
+    before = [c.node for c in unit.effects]
+    at = next((i for i, one in enumerate(before) if one is node), 0)
+    return next((n for n in reversed(before[:at]) if exiles_your_own(n)), None)
 
 
 def _gathered(steps: list[_Step], at: int) -> list[_Step]:
@@ -4465,6 +4482,10 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
         # play that card": the condition stands on the exile, the play is under it
         facts["conditional"] = True
     return DrawLink(
+        unsorted_top=tag_of(earlier) in ("ExileTop", "RevealTop")
+        and looked is None
+        and not narrowed
+        and not facts.get("conditional"),
         whose="yours",
         amount=amount,
         amount_kind=kind,

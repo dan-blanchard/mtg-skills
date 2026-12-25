@@ -795,6 +795,7 @@ def test_records_are_keyed_by_position_not_identity():
                 assert all(isinstance(p, (str, int)) for p in key.path)
 
 
+# invariant: no number reads the record but through a reader
 def test_the_link_families_read_the_record():
     """In slices 2 to 5 the card-draw, mana, leave and body links read the
     record (``links.draws``, ``links.mana``, ``links.deaths`` and
@@ -874,6 +875,8 @@ def test_the_link_families_read_the_record():
             "holds",
             "how_often",
             "arriving_bodies",
+            # how often a hideaway's card is played, asked by the free cast's saving
+            "effect_events_impact",
             # an Aura's other arm, a lock, asked by the boost it gives way to: the
             # links and their number, whose record reads are the tap number's
             "locks",

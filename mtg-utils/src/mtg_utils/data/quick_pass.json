@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/cards-later/write_rows.py + impact/owed-last/write_rows.py + impact/becomes/rows.py + impact/exile-until/quick_row.py + impact/token-counts/rows.py + ~/mtg/tuner-work/cause-graph/impact/small-families/review/fixes.py + impact/small-families-2/rows_s2.py + impact/small-families-3/rows_s3.py + impact/misreads-4/fix/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/packet-boosts-1/rows_table.py + impact/reads-cond-3/rows_table.py + ~/mtg/tuner-work/cause-graph/impact/readers-code-2/quick_pass_table.py + impact/words-1/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/words-2/quick_pass_table.py + impact/words-k/quick_rows.py + impact/removal-small/quick_row.py + impact/counts3-a/quick_pass_table.py + impact/mend-words/quick_row.py + impact/mend-counts-cd/rows.py + impact/counts3-e/rows.py + impact/words-4/quick_pass_table.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/cards-later/write_rows.py + impact/owed-last/write_rows.py + impact/becomes/rows.py + impact/exile-until/quick_row.py + impact/token-counts/rows.py + ~/mtg/tuner-work/cause-graph/impact/small-families/review/fixes.py + impact/small-families-2/rows_s2.py + impact/small-families-3/rows_s3.py + impact/misreads-4/fix/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/packet-boosts-1/rows_table.py + impact/reads-cond-3/rows_table.py + ~/mtg/tuner-work/cause-graph/impact/readers-code-2/quick_pass_table.py + impact/words-1/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/words-2/quick_pass_table.py + impact/words-k/quick_rows.py + impact/removal-small/quick_row.py + impact/counts3-a/quick_pass_table.py + impact/mend-words/quick_row.py + impact/mend-counts-cd/rows.py + impact/counts3-e/rows.py + impact/words-4/quick_pass_table.py + impact/words-6/rows.py + impact/mend-words-6/rows.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -2201,22 +2201,6 @@
    "why": "an instant or sorcery card cast from a graveyard as the ability resolves, or this turn (Quistis Trepe): a card gained, as Archaeomancer's return is, at the stated share of a card outside the hand that is played in time (this turn 0.5, cast free 0.75). The use is read times the chance, by own turn, that the graveyard it names (yours; or any: yours and each opponent's, by the board's count) holds an instant or sorcery card as the turn starts (data/graveyard_counts.json's means, read as Poisson's, stated; the coordinator's G543, G545). High: the printed bound on its mana value and a permission for an instant alone are unread",
    "decision": "61, 74, 75, 88",
    "example": "Quistis Trepe"
-  },
-  {
-   "id": "CG.2",
-   "word": "draw_impact.FREE_MANA",
-   "family": "draw",
-   "formula": "the mana a free cast from a graveyard saves",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "the mean mana value of the spells at or under the bound"
-   },
-   "status": "quick pass",
-   "direction": "low",
-   "why": "the mana a spell cast from a graveyard without paying its cost saves (Daring Waverider): the cards the same line gains times the mean mana value of the instants and sorceries at or under its bound, limited's composition; information beside the cards, never added. Low: the dearest one is chosen",
-   "decision": "61, 74, 75, 88",
-   "example": "Daring Waverider"
   },
   {
    "id": "CM.1",
@@ -6083,6 +6067,22 @@
    "decision": "74, 75, 80, 154; G690, G747 (5)",
    "example": "Sheoldred // The True Scriptures",
    "mark": "quick pass C3E.again: a back that leaves again, on the card's own counted turns"
+  },
+  {
+   "id": "FC.1",
+   "word": "cost_impact.FREE_CAST",
+   "family": "cost",
+   "formula": "the mana a free cast saves",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the mean mana value of the nonland cards the cast may take"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a card cast without paying its mana cost (CR 118.9; discover 701.57a, cascade 702.85a, plot 702.170d) saves that mana: the mean mana value of the nonland cards limited's decks play at or under the bound (data/card_kinds.json) times the cards the card's own draw link reads as cast (a play from exile at its window's stated share of cards played, a discovered card, which may be kept in hand, at the same share), read as mana that had a use on the draw number's own turns (a plotted card a turn later). A land off the top is no spell (CR 305.9). A hideaway's card is saved as often as its play line is counted, where that is less often than the card is set aside; where the play line's condition is not counted the set-aside card's own count stands, HIGH. On Brawl and Commander the mean and the share are limited's, carried. HIGH: a counterspell or a trick found is not always cast",
+   "decision": "61, 74, 75, 88",
+   "example": "Etali's Favor"
   }
  ],
  "beyond": {

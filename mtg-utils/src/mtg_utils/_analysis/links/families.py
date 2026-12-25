@@ -113,7 +113,6 @@ from mtg_utils._analysis.links import boosts as bo
 from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import cast_turn as ct
 from mtg_utils._analysis.links import choices as ch
-from mtg_utils._analysis.links import cost_changes as cc
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import counter_impact as cn
 from mtg_utils._analysis.links import countering as co
@@ -277,8 +276,6 @@ CARDS = "cards"
 #: opponent's hand loses, and the cards of your own hand a discard gives up.
 CARDS_LOST = "cards an opponent lost"
 CARDS_GIVEN_UP = "cards of yours given up"
-#: The mana a free cast from a graveyard saves (``draw_impact.free_mana``), information.
-FREE_CAST_MANA = "mana a free cast saves"
 #: The parts' names the family numbers give a side by (the value readout's and the
 #: coverage row's ``parts``): yours, the opponents'; the card number's discard parts.
 YOURS = "yours"
@@ -286,7 +283,6 @@ THEIRS = "theirs"
 DRAW_THEIRS_LOST = "theirs: cards lost"
 #: The opponents' half of a draw for everyone, never netted against yours.
 DRAW_THEIRS_GAINED = "theirs: cards gained"
-DRAW_FREE_MANA = "mana saved by a free cast"
 DRAW_YOURS_GIVEN_UP = "yours: cards given up"
 #: The token count's unit (``impact.bodies``).
 CREATURE_TOKENS = "creature tokens"
@@ -404,7 +400,6 @@ UNITS: tuple[str, ...] = (
     CARDS,
     CARDS_LOST,
     CARDS_GIVEN_UP,
-    FREE_CAST_MANA,
     CREATURE_TOKENS,
     LIFE_POINTS,
     GRAVEYARD_CARDS,
@@ -2099,13 +2094,6 @@ def _draw_read(
             CARDS_GIVEN_UP,
             QUICK if lost.yours else None,
         ),
-        Figure(
-            DRAW_FREE_MANA,
-            saved := di.free_mana(card, board),
-            FREE_CAST_MANA,
-            QUICK if saved else None,
-            (di.FREE_MANA,) if saved else (),
-        ),
     )
 
 
@@ -2452,7 +2440,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "draw",
-        units=(CARDS, CARDS_LOST, CARDS_GIVEN_UP, FREE_CAST_MANA),
+        units=(CARDS, CARDS_LOST, CARDS_GIVEN_UP),
         label="card draw",
         built=lambda card, _side: _no_gift(di.card_draw_links(card)),
         counted=lambda card, _side: di.family_links(card),
@@ -2581,11 +2569,11 @@ FAMILIES: tuple[Family, ...] = (
         "cost",
         units=(MANA_SAVED, MANA_WITH_A_USE),
         label="cost changes",
-        built=lambda card, _side: cc.card_cost_links(card),
+        built=lambda card, _side: ci.figured_links(card),
         # every link is read: a card's own discount at 0 with its word, "its own
         # arrival", and where that arrival is read (``links.cast_turn``,
         # ``commander_cost``) or "unpriced"
-        counted=lambda card, _side: cc.card_cost_links(card),
+        counted=lambda card, _side: ci.figured_links(card),
         value=_cost_value,
         parts=_cost_parts,
         # a noted name is the part's own status

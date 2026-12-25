@@ -424,7 +424,6 @@ def test_each_family_declares_its_units():
         "cards",
         "cards an opponent lost",
         "cards of yours given up",
-        "mana a free cast saves",
     )
     assert all(u in fm.UNITS for f in units.values() for u in f)
     assert units["mana"] == ("mana made", "mana that had a use")

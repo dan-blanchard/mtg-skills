@@ -537,6 +537,10 @@ def link_cards(
         gained = _amount(link, turn, note, counted) * _window_share(link, note)
         if link.takes:
             gained *= _one_seen(link, turn, seen, note)
+        if link.unsorted_top and link.play_mode == "cast":
+            # "you may cast it": a land among them is no spell (CR 305.9)
+            _note(note, "stated/hand_land_share")
+            gained *= spell_share()
         if link.spent_least:
             gained *= _costs_at_least(link.spent_least, link.card)
         if link.from_zone == "Graveyard":
@@ -1468,6 +1472,20 @@ def skip_wait(link: DrawLink | LifeLink, card: dict) -> str:
     return ""
 
 
+def spell_share() -> float:
+    """The share of the cards off the top of a library that are spells: all but the
+    lands (stated, ``hand_land_share``)."""
+    return 1 - float(_figure("stated", "hand_land_share", "value"))
+
+
+def cast_share(link: DrawLink) -> float:
+    """The share of the cards a free cast's draw link reads that are cast: a card
+    cast off the top or kept in hand (discover, CR 701.57a) counts whole as a card,
+    but saves its mana only where it is cast, at the share of a free cast
+    (:func:`_window_share`); a play from outside the hand already reads that share."""
+    return 1.0 if link.route == "play" else _window_share(link, None)
+
+
 def _ceilinged(
     link: DrawLink,
     card: dict,
@@ -1961,37 +1979,6 @@ def unturned(link: DrawLink, card: dict) -> bool:
         and link.route == "play"
         and link.from_zone == "Graveyard"
         and not back_is_creature(card)
-    )
-
-
-#: The row of the mana a free one of them saves, and the word its figure carries.
-FREE_ROW = "CG.2"
-FREE_MANA = (
-    "INFO: the mana a free cast from a graveyard saves, never added to the cards"
-)
-
-
-def free_mana(card: dict, board: Board) -> float:
-    """The mana ``card``'s free casts of spells from a graveyard save over a game, per
-    seen copy: each cast counted as a card gained times the mean mana value of the
-    instants and sorceries at or under its bound (``data/card_kinds.json``, limited's
-    composition, carried on the other boards)."""
-
-    def mean(most: int | None) -> float:
-        return ck.mean_value(
-            lambda kinds, value: (
-                bool(kinds & {"Instant", "Sorcery"}) and (most is None or value <= most)
-            )
-        )
-
-    return qp.factor(qp.row(FREE_ROW)) * sum(
-        link_draws(link, card, board).gained * mean(link.at_most)
-        for link in counted_links(card)
-        if link.free
-        and link.route == "play"
-        and link.from_zone == "Graveyard"
-        # X was paid for it, or the bound is a power nobody reads here
-        and not link.open_bound
     )
 
 

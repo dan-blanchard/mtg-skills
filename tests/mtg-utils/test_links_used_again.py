@@ -44,14 +44,6 @@ def test_a_spell_cast_from_a_graveyard_is_a_card_gained(name, board, cards):
     assert got < di.cards_gained(test_card("Archaeomancer"), board)
 
 
-def test_a_free_cast_saves_its_mana_beside_the_card():
-    # by hand: 0.287 casts x 2.35, the mean of the spells at mana value 4 or less (2.70
-    # without the bound: 0.77)
-    assert 0.65 < di.free_mana(test_card("Daring Waverider"), LIMITED) < 0.70
-    # Quistis's spell is paid for
-    assert di.free_mana(test_card("Quistis Trepe"), LIMITED) == 0
-
-
 # by hand: the front's loot alone (0.188); the -3 is on a planeswalker
 def test_a_cast_on_a_planeswalker_behind_reads_once_he_has_turned():
     card = test_card("Jace, Vryn's Prodigy")
@@ -188,11 +180,6 @@ def test_a_condition_a_file_counts_is_read_from_it():
     condition value (0.24 returns)."""
     got = arriving_bodies.arrivals(test_card("Gravecrawler"), LIMITED)
     assert 0.046 < got.yours_creature.value < 0.056
-
-
-def test_a_free_cast_under_a_bound_nobody_reads_saves_no_mana():
-    """The bound is the X its caster pays."""
-    assert di.free_mana(test_card("Finale of Promise"), LIMITED) == 0
 
 
 # by hand: 1.76 points with its first turn's rent halved as it enters tapped (2.33 as

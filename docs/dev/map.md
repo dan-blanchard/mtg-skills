@@ -189,8 +189,7 @@ Shared machinery (each the ONE place):
 - An opponent's creature taken (batch CT): the facts `links/takes.py` (`TakeLink`, `card_take_links`: how long it is held, whether it
   fights), the number `links/takes_impact.py` (`creatures_taken(card, board)`: four parts never added; `held_share`; `zero_word`), rows
   CT.1 and CT.2; a card exiled from an opponent's own hand `draws._named_player_before`; tests `tests/mtg-utils/test_links_takes.py`.
-- Spells cast from a graveyard, counted mills (batch CT, second part): `draws._spell_from_a_graveyard` (a `play` link), the mana a free one saves
-  `draw_impact.free_mana` (information), what a mill counts `mill._counts_what`, read by `mill_impact._amount`; rows CG.1, CG.2, CM.1; a creature's own graveyard cast is an enter link of route `cast` (`enters._cast_itself`, price `arriving_bodies.price`); the lines
+- Spells cast from a graveyard, counted mills (batch CT, second part): `draws._spell_from_a_graveyard` (a `play` link), what a mill counts `mill._counts_what`, read by `mill_impact._amount`; rows CG.1, CM.1; a creature's own graveyard cast is an enter link of route `cast` (`enters._cast_itself`, price `arriving_bodies.price`); the lines
   the removal number carries `ability_classes._ends_its_exile` (N23), `families._ended_and_gone` (N24); tests `tests/mtg-utils/test_links_used_again.py`.
 - A size by the cards in graveyards (batch BB, second part): `creature_body._buried` (the key `grave:<whose>:<kind>`), `_laid` (Toph's own
   counters); `body_presence.buried` reads `data/graveyard_counts.json`; rows BD.1, BD.2; tests `tests/mtg-utils/test_links_body_counts.py`.

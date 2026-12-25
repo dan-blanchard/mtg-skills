@@ -103,9 +103,9 @@ BEFORE_THE_SHARES = [
     (
         "Chandra, Torch of Defiance",
         "cards gained",
-        0.9298526,
-        0.6365647,
-    ),  # from the code
+        0.5346652,
+        0.3660247,
+    ),  # from the code: the +1 casts the card off the top, .575 of them spells (CR 305.9)
     # the 0's +1/+1 counter on each creature you control (the boost number), before
     # the attack of the turn it is used
     ("Elspeth, Storm Slayer", "boost points", 12.0890814, 5.5281784),  # from the code

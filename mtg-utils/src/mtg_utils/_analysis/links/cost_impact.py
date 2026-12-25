@@ -81,6 +81,8 @@ from importlib.resources import files
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.costs import SELF_PAYING_KEYWORDS
+from mtg_utils._analysis.links import card_kinds as ck
+from mtg_utils._analysis.links import cost_changes as cc
 from mtg_utils._analysis.links import counted_cuts, gates, having, how_many, how_often
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cast_turn import second_cast
@@ -131,6 +133,7 @@ from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_colours import card_colours
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.draws import DrawLink
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
 
@@ -421,6 +424,21 @@ def _each_cast(
     at = min(turn, len(saved)) - 1
     casts = counted["mean"][at]
     return min(amount, whole + saved[at] / casts) if casts else amount
+
+
+#: The row of a free cast's saving.
+FREE_CAST_ROW = "FC.1"
+FREE_CAST = "quick pass: a free cast, cast at the share of such cards that is played"
+FREE_CAST_CARRIED = (
+    "carried: a free cast's mean mana value and share cast are limited's"
+)
+OPEN_BOUND = "unsized: a free cast of a card no bound sizes"
+NO_USES = "unsized: a free cast no use count reads"
+OWN_CAST = "unsized: the card's own cast, not another card"
+OWN_OTHER_FACE = "unsized: the card's own other face, cast free"
+_SPELLS = frozenset({"Instant", "Sorcery"})
+#: the draw link's verb of a hideaway's card
+HIDEAWAY = "HideawayConceal"
 
 
 def _words(link: CostLink, event: how_often.Event) -> tuple[str, ...]:
@@ -1569,11 +1587,132 @@ def _abilities_word(link: CostLink) -> str:
     return ABILITIES_CUT if link.whose == "yours" else ABILITIES_UNREAD
 
 
+def _free_word(link: CostLink) -> str:
+    """The word of a free cast the number cannot size, ``""`` for one it can."""
+    if link.from_zone in (cc.ITSELF, cc.OTHER_FACE):
+        return OWN_OTHER_FACE if link.from_zone == cc.OTHER_FACE else OWN_CAST
+    return OPEN_BOUND if link.open_bound else ""
+
+
+def _free_uses(card: dict, link: CostLink) -> list[DrawLink]:
+    """The card's counted draw links that say how often ``link`` casts: the free
+    cast its own ability unit makes, or for a card set aside earlier the
+    hideaway's (CR 702.75a). A find that only fetches the card is none: how
+    often it is then cast is not on it."""
+    from mtg_utils._analysis.links import draw_impact as di
+
+    found = [one for one in di.counted_links(card) if one.card == link.card]
+    direct = [
+        one
+        for one in found
+        if one.free and (one.unit == link.unit if link.unit else one.verb == link.verb)
+    ]
+    if direct or link.from_zone != "Exile":
+        return direct
+    return [one for one in found if one.verb == HIDEAWAY]
+
+
+def figured_links(card: dict) -> tuple[CostLink, ...]:
+    """The cost links the registry builds: every one, but of the free casts only
+    those a figure can come of. One with no bound or no use count stays off the
+    line, so that who read the line before still does (its word is the meter's
+    own, silent)."""
+    return tuple(
+        link
+        for link in card_cost_links(card)
+        if link.what != cc.FREE_CAST
+        or (not _free_word(link) and _free_uses(card, link))
+    )
+
+
+def _mean_saved(link: CostLink) -> float:
+    """The mean mana value of the nonland cards limited's decks play that the cast
+    may take (``data/card_kinds.json``: limited's composition, carried on the other
+    boards)."""
+    kinds = set(link.types)
+
+    def takes(held: frozenset[str], value: int) -> bool:
+        if link.most is not None and value > link.most:
+            return False
+        if kinds and kinds <= _SPELLS:
+            return bool(held & kinds)
+        if "Permanent" in kinds:
+            return not held & _SPELLS
+        return True
+
+    return ck.mean_value(takes)
+
+
+def _free_cast(card: dict, link: CostLink, board: Board) -> list[tuple[str, Part]]:
+    """The mana a free cast saves (CR 118.9, 701.57a, 702.85a): the mean mana value
+    of what it may take, times the uses the card's own draw link reads (never
+    counted again), and that saving as mana that had a use. The card is the draw
+    family's; the mana is this one's. Quick pass, HIGH: a counterspell or a trick
+    found is not always cast, and the card may go to the hand instead."""
+    from mtg_utils._analysis.links import draw_impact as di
+    from mtg_utils._analysis.links import effect_events_impact as ei
+    from mtg_utils._analysis.links import mana_use as mu
+
+    row = qp.row(FREE_CAST_ROW)
+    word = _free_word(link)
+    found = [] if word else _free_uses(card, link)
+    if not word and not found:
+        word = NO_USES
+    if word:
+        part = Part(status="unsized", why=(word,))
+        return [("yours", part), (USED["yours"], part)]
+    shares = mu.saved_share(board)
+    mean = _mean_saved(link)
+    cards = 0.0
+    casts: list[tuple[int, float]] = []
+    later = 0
+    for one in found:
+        share = di.cast_share(one)
+        got = share * di.link_draws(one, card, board).gained
+        if one.unsorted_top and one.play_mode != "cast":
+            # a land played this way is a card, and no mana saved (CR 305.9); a
+            # "cast" one the draw number has already left the lands out of
+            got *= di.spell_share()
+        cards += got
+        # the draw number's own turns of the link, holding the cards it reads
+        turns = di.card_use_turns(one, card, board)
+        total = sum(q for _turn, q in turns)
+        casts += ((t, q * got / total) for t, q in turns if total)
+        # a plotted card is cast on a later turn (CR 702.170d)
+        later = max(later, one.window == "later")
+    # a card set aside is played by the permanent's other ability alone: where that
+    # play is counted, and comes less often than the cards do, its count and turns
+    if any(one.verb == HIDEAWAY for one in found):
+        played = ei.played_turns(card, link.unit, board)
+        count = sum(q for _turn, q in played)
+        if 0 < count < cards:
+            cards, casts = count, list(played)
+    whole = sum(q for _turn, q in casts) * mean
+    held = sum(q * shares.spent(turn + later, mean) for turn, q in casts)
+    gross = qp.factor(row) * cards * mean
+    words = (row["id"], FREE_CAST)
+    if _board_status(board) == "carried":
+        words = (*words, FREE_CAST_CARRIED)
+    saved = qp.marked(Part(gross, "stated", words), row) if gross else Part()
+    used_up = (
+        Part(
+            gross * held / whole if whole else 0.0,
+            _weakest((saved.status, *shares.statuses)),
+            (*words, SAVED_AT_USE),
+        )
+        if gross
+        else Part()
+    )
+    return [("yours", saved), (USED["yours"], used_up)]
+
+
 def link_status(link: CostLink) -> str:
     """The word a link's number gives where it sizes the link at 0, read off the
     link's facts alone (as ``life_impact.link_status``): its own arrival and where
     that arrival is read; an ability's cost; an opponent's part; a counted amount;
     a narrowing no count of your casts places; ``""`` for a link the number sizes."""
+    if link.what == cc.FREE_CAST:
+        return _free_word(link) or NO_USES
     if link.what == "itself":
         return own_cut_word(link)
     if link.what.startswith(_ABILITIES):
@@ -1662,6 +1801,8 @@ def _link_parts(
     card: dict, link: CostLink, board: Board, deck: list[dict] | None
 ) -> list[tuple[str, Part]]:
     """Which parts one link adds to."""
+    if link.what == cc.FREE_CAST:
+        return _free_cast(card, link, board)
     if counted_cuts.is_free(link):
         row = qp.row(counted_cuts.FREE_ROW)
         return [

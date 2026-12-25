@@ -241,7 +241,6 @@ _READ_WITHOUT_A_LINK = frozenset(
         # an animated land's attack trigger and a choice among keywords, marked by id
         "R8.1",
         "R8.4",
-        "CG.2",
         "CM.1",
         # an amount of life the card counts: a factor of 1 on the life link's own reading
         "LA.1",
@@ -361,6 +360,8 @@ _READ_WITHOUT_A_LINK = frozenset(
         "W3.beside",
         "W3.own_tap",  # one untapped creature of yours: ``tap_impact.is_own_price``
         "W3.given",
+        # a free cast: read by the link's own facts, by id (``cost_impact._free_cast``)
+        "FC.1",
     },
 )
 

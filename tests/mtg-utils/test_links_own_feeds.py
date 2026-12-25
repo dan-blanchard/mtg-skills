@@ -211,12 +211,13 @@ def test_an_exhaust_ability_is_activated_once_by_its_card():
 
 
 def test_a_card_cast_from_their_library_is_a_spell_you_do_not_own():
-    """Vaan, Street Thief casts cards of theirs on the .50 turns with a hit (his own
+    """Vaan, Street Thief casts .135 cards of theirs: the .50 turns with a hit (his own
     body's .47, a Scout's, and on the turns it brings none the others' of its kinds, a
-    fifth to a seventh of them by the kinds' counted share), by what may be cast of them,
-    and grows each of its kind then."""
+    fifth to a seventh of them by the kinds' counted share), .27 of the cards exiled then
+    (a land is no spell, CR 305.9). With .13 by other ways, each grows its 1.28 creatures
+    of the kinds: .344."""
     vaan = boosted(testkit.test_card("Vaan, Street Thief"), LIMITED)
-    assert 0.42 < vaan.events < 0.51
+    assert 0.31 < vaan.events < 0.38
 
 
 def test_a_mill_of_several_brings_a_batch_once():

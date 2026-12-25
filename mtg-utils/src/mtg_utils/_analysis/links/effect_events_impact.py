@@ -59,6 +59,7 @@ from mtg_utils._analysis.links.effect_events import (
     OF_A_KIND,
     X_AMOUNT,
     EffectEventLink,
+    card_effect_event_links,
     plain_use,
 )
 from mtg_utils._analysis.links.how_many import PERMANENT, answered, board_counts, levels
@@ -387,6 +388,20 @@ def _used(link: EffectEventLink, card: dict, board: Board) -> float:
     return sum(count for _turn, count in _uses(link, card, board))
 
 
+def played_turns(card: dict, unit: str, board: Board) -> tuple[tuple[int, float], ...]:
+    """``(turn, q)`` of the plays unit ``unit`` of ``card`` allows of a card set aside
+    (hideaway, CR 702.75a), as this number counts them; none where it leaves the
+    play uncounted."""
+    return tuple(
+        used
+        for link in card_effect_event_links(card)
+        if link.unit == unit
+        and link.verb == "CastFromZone"
+        and link_events(card, link, board).yours
+        for used in _uses(link, card, board)
+    )
+
+
 def link_asked(card: dict, link: EffectEventLink, board: Board) -> float:
     """The mana the link's optional payments take over a game, in mana that had a
     use: what each asks, at each use, at the price of one mana asked on that turn
@@ -581,5 +596,6 @@ __all__ = [
     "link_value",
     "link_words",
     "outcome_chance",
+    "played_turns",
     "zero_word",
 ]

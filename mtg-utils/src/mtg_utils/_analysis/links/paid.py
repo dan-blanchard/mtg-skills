@@ -41,6 +41,7 @@ import math
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.links import land_uses
+from mtg_utils._analysis.links.cost_changes import FREE_CAST
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -145,6 +146,8 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                     continue
                 if getattr(got, "alongside", False):
                     continue  # an event beside: the payment is the counted effect's
+                if getattr(got, "what", "") == FREE_CAST:
+                    continue  # the mana of a card the draw link already buys
                 found = fam.value(card, got, side, board, lambda _status: None)
                 if not found:
                     continue
