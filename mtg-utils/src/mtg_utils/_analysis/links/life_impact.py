@@ -259,6 +259,7 @@ _ELSEWHERE: dict[str, str] = {
     "Board.event_rate": "stated",
     OWN_CASTS: "stated",
     "Board.your_life": "measured",
+    own_counts.COUNTED_USES: "measured",
     "the smaller outcome": "stated",
     # the land-drop share by own turn (``mana_impact.land_drop_turns``):
     # every land drop alike, stated
@@ -845,6 +846,7 @@ def counted_uses(
 ) -> tuple[tuple[int, float], ...]:
     """:func:`uses` of a reading of ``card``'s line, at the line's own count where
     ``board`` reads one (``own_counts.level``)."""
+    note = own_counts.told(link, note)
     profile = uses(link, printed_value(card), board, stays_as(card), note=note)
     counted = getattr(link, "own_use", None)
     if counted is None:

@@ -39,6 +39,7 @@ keeps its kind's reading and says nothing.
 in equal parts.
 
 **The readout says it**: "counted: 1.12 a copy, 49,480 copies, BLB", with the mark where it is no use of the card's own, and
-beside it the figure the card would have from its kind.
+beside it the figure the card would have from its kind. The uses are measured, whatever its kind's rate stands on; what one
+use does keeps its own status.
 
 With the counts off no figure moves, on limited or any other board.

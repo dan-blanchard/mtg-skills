@@ -458,3 +458,15 @@ def test_a_readout_says_a_count_is_only_a_ceiling():
     (count,) = (word for word in words if word.startswith("counted: "))
     assert count.startswith("counted: 0.30 a copy, 0.79 of it taken, 57,373 copies")
     assert "(ceiling" in count
+
+
+@pytest.mark.parametrize(
+    ("name", "family"),
+    [("Troll of Khazad-dûm", "card draw"), ("Sidisi, Brood Tyrant", "mill")],
+)
+def test_a_figure_on_a_count_is_measured(name, family):
+    """The uses are the card's own, whatever its kind's rate stands on: a land's cycling
+    ({1}, typecycling) had its share carried from {2}."""
+    readout = value_readout.card_readout(testkit.test_card(name), COUNTED)
+    (figures,) = [f.figures for f in readout.families if f.family == family]
+    assert {one.status for one in figures if one.value} == {"measured"}

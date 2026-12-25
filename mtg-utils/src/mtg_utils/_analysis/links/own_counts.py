@@ -711,6 +711,22 @@ def _named(card: dict, tree: ConceptTree, index: int) -> str:
     return _line(name, tree.name, _keys(tree)[index])
 
 
+#: What a number notes as the input of uses that are the line's own count.
+COUNTED_USES = "own_counts"
+
+
+def told(
+    link: object, note: Callable[[str], None] | None
+) -> Callable[[str], None] | None:
+    """``note`` for a number's own reading of ``link``'s uses: nothing where the line's
+    count takes their place, which is noted instead (:data:`COUNTED_USES`)."""
+    counted: Use | None = getattr(link, "own_use", None)
+    if note is None or counted is None or not counted.holds:
+        return note
+    note(COUNTED_USES)
+    return None
+
+
 def aimed(card: dict, link: object) -> bool:
     """Whether the count of ``link``'s line holds that a target was there: an ability
     that must choose one and cannot leaves the stack unlogged (CR 603.3d); one of "up to

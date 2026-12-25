@@ -227,6 +227,7 @@ _ELSEWHERE: dict[str, str] = {
     "Board.spare_mana": "stated",
     "the smaller outcome": "stated",
     DIGITAL_CARD: "stated",
+    own_counts.COUNTED_USES: "measured",
 }
 
 #: Notes what a link reads (:func:`input_status` names), or ``None``.
@@ -1463,6 +1464,7 @@ def _cycled(link: DrawLink, card: dict, board: Board, note: Note) -> float:
     count where ``board`` reads one, else :func:`cycled_share`."""
     own = own_counts.on(card, link, board)
     if own.own_use is not None and own.own_use.holds:
+        own_counts.told(own, note)
         return sum(count for _turn, count in own_counts.level(own, ()))
     return cycled_share(card, note)
 
@@ -1587,6 +1589,7 @@ def _use_profile(
     (:func:`uses`, at the card's printed mana value and arrival class), at its line's
     own count where ``board`` reads one."""
     board = as_it_ends(card, link, board)
+    note = own_counts.told(link, note)
     profile = uses(link, printed_value(card), board, stays_as(card), note=note)
 
     def left(turn: int) -> float:

@@ -352,7 +352,8 @@ def link_status(link: MillLink, card: dict, board: Board) -> str:
         return STATED
     noted: list[str] = []
     read = reading(cast("LifeLink", link), card, board)
-    uses(read, printed_value(card), board, stays_as(card), note=noted.append)
+    note = own_counts.told(read, noted.append)
+    uses(read, printed_value(card), board, stays_as(card), note=note)
     if any(input_status(name, board) == STATED for name in noted):
         return STATED
     return MEASURED
