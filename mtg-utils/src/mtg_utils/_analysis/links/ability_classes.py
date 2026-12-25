@@ -643,6 +643,7 @@ ZERO_ANSWERS = frozenset(
         ab.KEEPS_ITS_SIZE,
         bi.BESTOWED_NO_MORE,
         bi.HOST_REMOVED,
+        tap_impact.ALREADY_REMOVED,
         bi.ON_ITS_RETURN,
         tr.FIGHTS,
         tr.RIDER_POOLED,
@@ -659,6 +660,7 @@ ZERO_ANSWERS = frozenset(
         ci.OWN_RAISE_TARGET,
         ci.NOT_CHEAPER,
         pi.NO_SUCH_ANSWER,
+        sv.NEVER_LEAVES,
         mu.SWAP,
         mu.NO_NET,
         mu.RETURNED_LAND,
@@ -683,6 +685,7 @@ QUICK_ZEROS = frozenset(
         tr.RIDER_HASTE,
         ci.OWN_RAISE_TARGET,
         pi.NO_SUCH_ANSWER,
+        sv.NEVER_LEAVES,
         ab.KEEPS_ITS_SIZE,
         bi.GRANTER_SPENT,
         mu.RETURNED_LAND,
@@ -1097,6 +1100,8 @@ def _sorted_out(reading: list[dict], rules: Rules) -> list[dict]:
 
 #: The instruction of a tap whose link names it by its own verb (``taps.TapLink``).
 THE_TAP = frozenset({"SetTapState"})
+#: The words of a tap another number answers: of a creature the card takes, or removes.
+TAPS_NOTHING_MORE = frozenset({tap_impact.STOLEN, tap_impact.ALREADY_REMOVED})
 
 
 def _only_the_move(
@@ -1127,8 +1132,10 @@ def _only_the_move(
             allowed |= FILTER_GRANTS
     if all(lk["why"] == mu.ABOVE_ITS_PRICE for lk in excused):
         allowed |= FLIPPED_FOR
-    if all(lk["why"] == tap_impact.STOLEN for lk in excused):
+    if all(lk["why"] in TAPS_NOTHING_MORE for lk in excused):
         allowed |= THE_TAP
+    if any(lk["why"] == sv.NEVER_LEAVES for lk in excused):
+        allowed |= THE_TAP  # "Tap it.", read beside the save (``effect_events``)
     if all(lk["why"] == ar.ITSELF_NO_CREATURE for lk in excused):
         allowed |= BODY_TAKEN_OFF
     if all(lk["why"] == ck.NO_SECOND_COPY for lk in excused):

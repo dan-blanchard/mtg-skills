@@ -43,6 +43,14 @@ only enters prepared is read whole, the spell cast with it. One that a LINE prep
 read as two faces: the permanent as it is, and the spell on the turns that line prepares
 it (:func:`_prepared`; QUICK PASS, the row :data:`PREPARED`).
 
+ANY OTHER SPLIT CARD is cast as one of its halves, and only that half is looked at for
+what it costs (CR 709.3a, 709.3b): each is read as a card of its own cost
+(:func:`_either`). Nobody counted which half is cast, so each stands at its FULL number,
+as if every cast were it (the owner's decisions 122 and 125), and a number both halves
+hold is the better one's, never the two added (:func:`joined`). Two halves cast at once
+(fuse, CR 702.102a) are no more than that: LOW. An aftermath's second half waits in the
+graveyard (CR 702.127a) and is not read here.
+
 A ROOM (CR 709.5) is a split card whose halves share one permanent: each door is read at
 its own cost, on the counted share of the casts it is the half of, and on the rest from
 the turn its price is paid (:func:`_doors`)."""
@@ -81,6 +89,7 @@ from mtg_utils._analysis.links.impact import (
     arrival_profiles,
     as_permanent,
     as_spell_half,
+    is_split,
     printed_value,
     stays_as,
 )
@@ -103,7 +112,7 @@ from mtg_utils._card_ir.trees import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
@@ -143,6 +152,16 @@ class FaceRead:
     #: one of the two halves of a card with an Adventure or an Omen, each at its own
     #: counted share of the same copies seen: they add
     half: bool = False
+    #: one of the two ways to cast a split card, each at its full number: never added
+    either: bool = False
+    #: what its figures say of the count they are read on (``back_face.Turning.word``)
+    word: str = ""
+
+
+def joined(read: Sequence[FaceRead], got: Sequence[float]) -> float:
+    """What the ``read`` faces of one card come to together, ``got`` one's each: added,
+    or of a split card's two halves the better."""
+    return max(got) if read[0].either else sum(got)
 
 
 @dataclass(frozen=True)
@@ -251,7 +270,7 @@ def _boards(
             row = out.setdefault(cast + at, {})
             for t in range(at, len(up)):
                 if behind:
-                    still = weight * _own_stay(board, behind, t - at, cast + at)
+                    still = weight * _own_stay(board, behind, t - at, cast + at, value)
                 elif t > at:
                     still *= own[t] / own[t - 1] if own[t - 1] else 0
                     still *= min(1, up[t] / up[t - 1]) if up[t - 1] else 0
@@ -269,8 +288,9 @@ def _boards(
         cls=arrival_class(stays),
         new=tuple(new),
     )
-    comes = tuple(new) if how.cell else ()
-    row = bf.ROWS[how.kind] if how.cell else ""
+    counted = how.cell or how.crafted
+    comes = tuple(new) if counted else ()
+    row = how.row if counted else ""
     return (
         replace(board, face=Face(turned=tuple(turned), comes=comes, row=row)),
         replace(board, arrival=turning, face=Face(out=stay)),
@@ -593,7 +613,7 @@ def _again_boards(
     return (
         replace(
             board,
-            face=Face(turned=tuple(turned), comes=tuple(come), row=bf.ROWS[how.kind]),
+            face=Face(turned=tuple(turned), comes=tuple(come), row=how.row),
         ),
         replace(
             board,
@@ -676,6 +696,16 @@ def _halves(card: dict, board: Board) -> tuple[FaceRead, ...]:
             part=HALF_PART,
             half=True,
         ),
+    )
+
+
+def _either(card: dict, board: Board) -> tuple[FaceRead, ...]:
+    """A split card, each half a card of its own cost on the board as it is."""
+    if _back_tree(card) is None or _front_tree(card) is None:
+        return ()
+    return tuple(
+        FaceRead(half, board, str(half["name"]), back=False, half=True, either=True)
+        for half in _views(card, own_value=True)
     )
 
 
@@ -818,6 +848,8 @@ def reads(card: dict, board: Board) -> tuple[FaceRead, ...]:
     turning is not counted for, and on a board with no arrival table (on curve)."""
     if card.get("layout") == "adventure":
         return _halves(card, board)
+    if is_split(card):
+        return _either(card, board)
     if not board.arrival.rows or board.arrival is ON_CURVE:
         return ()
     if not (card.get("card_faces") or ())[1:]:
@@ -839,7 +871,8 @@ def reads(card: dict, board: Board) -> tuple[FaceRead, ...]:
         or bf.crafted_thing(whole_card)
         or walks
     )
-    if how is None or _front_tree(whole(card)) is None:
+    tree = _front_tree(whole_card)
+    if how is None or tree is None:
         return ()
     if how.kind == bf.AGAIN:
         front, back = _again_boards(how, board, printed_value(card), stays_as(card))
@@ -850,10 +883,18 @@ def reads(card: dict, board: Board) -> tuple[FaceRead, ...]:
             printed_value(card),
             stays_as(card),
             of_casts=bf.of_every_cast(how),
-            behind="planeswalker" if walks else "",
+            behind="planeswalker" if walks else bf.stays_behind(how, whole_card),
         )
     views = _views(card)
+    if front.face is not None and not (how.nth is not None and how.nth.ends):
+        # (what turns at an end step by rule holds from the turn after it already)
+        lines = tuple(
+            f"{tree.name}|{place}"
+            for place, unit in enumerate(tree.units)
+            if bf.turns_over(unit)
+        )
+        front = replace(front, face=replace(front.face, lines=lines))
     return (
         FaceRead(views[0], front, str(views[0]["name"]), back=False),
-        FaceRead(views[1], back, str(views[1]["name"]), back=True),
+        FaceRead(views[1], back, str(views[1]["name"]), back=True, word=how.word),
     )

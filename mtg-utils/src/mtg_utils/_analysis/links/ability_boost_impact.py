@@ -128,6 +128,7 @@ from mtg_utils._analysis.links.impact import (
     PASSED_STEPS,
     OneTurn,
     arrival_profiles,
+    as_it_turns,
     on_own_turn,
     printed_value,
     stays_as,
@@ -1246,7 +1247,9 @@ def link_ability_boost(
     ``lifted`` reads the unit with its condition lifted, ``alone`` past the words of
     :data:`_ALONE_ROWS` (slice B6), each under its row; a unit that counts read at
     each ``level`` of its count, on that level's share of each turn (``when``:
-    ``boost_impact.weighed``)."""
+    ``boost_impact.weighed``). The boost of the line that turns its card over is given
+    first (``impact.as_it_turns``)."""
+    board = as_it_turns(link, board)
     got = _unit_boost(
         link, card, board, lifted=lifted, alone=alone, level=level, when=when
     )

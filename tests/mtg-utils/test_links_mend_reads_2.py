@@ -68,8 +68,9 @@ def test_the_card_is_one_of_them_only_where_it_can_be_the_target(name, low, high
         # (.9 + .33) / (.9 + .5), the Human beside it for the Human you have
         ("Elder Cathar", "boosts", "counters placed", 0.61, 0.74),
         # turned over on turn 7 or later, another legendary creature beside it on .26 .28
-        # .29 of those turns: .25 cards x .3, never a card each time by naming itself
-        ("Venat, Heart of Hydaelyn", "card draw", "turned over", 0.065, 0.09),
+        # .29 of those turns: .37 cards x .3, never a card each time by naming itself (its
+        # own share of turning over, .51 and .73 for the .30 and .46 of its kind)
+        ("Venat, Heart of Hydaelyn", "card draw", "turned over", 0.095, 0.125),
     ],
 )
 def test_what_a_dead_or_unnamed_card_brings(name, family, part, low, high):
@@ -173,8 +174,9 @@ def test_a_stun_counter_on_your_own_turn_asks_whose_turn_it_is():
     ("name", "family", "low", "high"),
     [
         # hexproof during your turn stops what would take your Mounts on your own turn:
-        # .28 .34 .37 of a round's leavings (turns 5, 7 and 9), .16 points
-        ("Miriam, Herd Whisperer", "protection", 0.14, 0.19),
+        # .28 .34 .37 of a round's leavings (turns 5, 7 and 9), on the Mounts among the
+        # creatures beside her (1.8 of 2.8 on turn 6: she is a Human), .11 points
+        ("Miriam, Herd Whisperer", "protection", 0.09, 0.13),
         # ... indestructible, on its own body: 1.35 points (at the one value 2.78)
         ("Zurgo Helmsmasher", "protection", 1.2, 1.5),
         # two creatures of yours dead this turn, .008 .019 .024 of turns 5, 7 and 9

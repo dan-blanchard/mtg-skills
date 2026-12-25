@@ -1317,6 +1317,7 @@ Cavernous Maw	rrr
 Caves of Chaos Adventurer	ru
 Caves of Koilos	rrs
 Cayth, Famed Mechanist	urrrrs
+Cease	rs
 Cease-Fire	rs
 Ceaseless Conflict	sr
 Cecil, Dark Knight	rr
@@ -1554,6 +1555,7 @@ Combustible Gearhulk	rr
 Comet Crawler	rs
 Comet Storm	rr
 Comet, Stellar Pup	r
+Comforting Counsel	s
 Coming Attraction	rr
 Command Beacon	rr
 Command Bridge	rrr
@@ -1935,6 +1937,7 @@ Decoction Module	sr
 Deconstruction Hammer	s
 Decoy Gambit	r
 Decree of Annihilation	rus
+Decree of Justice	surr
 Decree of Pain	uus
 Decree of Savagery	sus
 Dedicated Commons	rr
@@ -2024,6 +2027,7 @@ Desert Cenote	rr
 Desert Were-Worm	sr
 Desert's Due	sr
 Deserted Beach	rr
+Desist	s
 Desolate Lighthouse	rs
 Desolation Angel	sr
 Desolation Giant	sr
@@ -2236,6 +2240,7 @@ Dragonweave Tapestry	rs
 Dragoon's Wyvern	s
 Drake Haven	rs
 Dralnu's Pet	r
+Dramatic Accusation	rs
 Drana, Liberator of Malakir	s
 Draugr Necromancer	r
 Dread	rr
@@ -2965,6 +2970,7 @@ Frantic Scapegoat	rrr
 Frantic Search	sr
 Fraying Line	su
 Fraying Sanity	r
+Free the Fae	u
 Freed from the Real	ss
 Freewind Equenaut	s
 Freeze in Place	ss
@@ -3582,6 +3588,7 @@ Hedge Whisperer	rr
 Hedron Archive	rs
 Hedron Crab	s
 Hei Bai, Forest Guardian	ru
+Hei Bai, Spirit of Balance	rsr
 Heightened Awareness	r
 Heightened Reflexes	ss
 Heir of the Ancient Fang	r
@@ -3717,6 +3724,7 @@ Hordeling Outburst	s
 Horizon Canopy	rs
 Horizon Explorer	rr
 Horizon Seeker	r
+Horn of Gondor	ss
 Horn of Greed	r
 Horn of Plenty	rr
 Horned Loch-Whale	r
@@ -3909,6 +3917,7 @@ Invasion of Gobakhan	urr
 Invasion of Ikoria	rrrr
 Invasion of Innistrad	srr
 Invasion of Ixalan	urr
+Invasion of Kaladesh	srr
 Invasion of Kaldheim	rrrr
 Invasion of Kylem	rrr
 Invasion of Lorwyn	rrr
@@ -4314,6 +4323,7 @@ Kroxa, Titan of Death's Hunger	rr
 Kruin Outlaw	r
 Krumar Initiate	s
 Krydle of Baldur's Gate	rr
+Kuja, Genome Sorcerer	rrs
 Kuldotha Cackler	s
 Kumano Faces Kakkazan	rrrrr
 Kurkesh, Onakke Ancient	u
@@ -5422,6 +5432,7 @@ Palace Jailer	rr
 Palace Siege	ssr
 Paladin Class	rrr
 Paladin Danse, Steel Maverick	r
+Palani's Hatcher	sd
 Palantír of Orthanc	srr
 Pale Rider of Trostad	s
 Paleontologist's Pick-Axe	us
@@ -5461,6 +5472,7 @@ Path to Redemption	ss
 Pathbreaker Ibex	r
 Pathrazer of Ulamog	r
 Pathway Arrows	sr
+Patient Naturalist	u
 Patriarch's Bidding	rr
 Patriot, Shield Wielder	s
 Patrolling Peacemaker	rr
@@ -5622,6 +5634,7 @@ Polymorphist's Jest	r
 Pompous Battlemage	r
 Ponder	rrs
 Pongify	u
+Ponyback Brigade	ss
 Pop Quiz	sr
 Popular Egotist	srs
 Popular Entertainer	r
@@ -5712,8 +5725,10 @@ Propagator Drone	rr
 Prophetic Prism	rs
 Prosper, Tome-Bound	rrs
 Prosperity	s
+Prosperity Tycoon	srrs
 Prosperous Bandit	rr
 Prosperous Innkeeper	ss
+Protect	s
 Protect the Negotiators	rr
 Protective Parents	s
 Protector of the Wastes	rrr
@@ -5749,6 +5764,7 @@ Pull	rrr
 Pull from Eternity	r
 Pull from Tomorrow	s
 Pull from the Deep	rs
+Pulsar Squadron Ace	u
 Pulse of Murasa	rs
 Pulse of the Fields	sr
 Puncturing Light	s
@@ -5845,6 +5861,7 @@ Rakdos Riteknife	rr
 Rakdos Roustabout	r
 Rakdos Signet	r
 Rakdos, Patron of Chaos	rr
+Rakdos, the Muscle	srrr
 Rakish Crew	rss
 Rakish Revelers	rrrs
 Rakish Scoundrel	ss
@@ -6105,6 +6122,7 @@ Riparian Tiger	rrd
 Ripjaw Raptor	s
 Ripples of Potential	rr
 Ripples of Undeath	u
+Rise Again	s
 Rise from the Wreck	r
 Rise of the Dark Realms	r
 Risen Reef	rrr
@@ -6211,6 +6229,7 @@ Ruination	s
 Ruinous Path	s
 Ruinous Ultimatum	s
 Rukarumel, Biologist	sr
+Rulik Mons, Warren Chief	rrr
 Rumble Arena	rrs
 Run	r
 Run Amok	s
@@ -6454,7 +6473,9 @@ Sensei Golden-Tail	srrr
 Sensei's Divining Top	rr
 Sentinel of Lost Lore	rrr
 Sentry Bot	rrs
+Sephiroth, Fabled SOLDIER	rssr
 Sephiroth, Fallen Hero	rss
+Sephiroth, One-Winged Angel	rsrr
 Septic Rats	r
 Sepulcher Ghoul	s
 Sepulchral Primordial	r
@@ -6470,6 +6491,7 @@ Serrated Biskelion	r
 Serum-Core Chimera	srrs
 Servant of the Conduit	rr
 Servant of the Stinger	rr
+Serve	s
 Seshiro the Anointed	r
 Setessan Champion	s
 Settle the Wreckage	rr
@@ -6583,6 +6605,7 @@ Sickening Dreams	r
 Sickening Shoal	r
 Sidar Jabari	rr
 Sidar Jabari of Zhalfir	rs
+Sidequest: Hunt the Mark	srr
 Sidisi's Faithful	s
 Sidisi, Brood Tyrant	ss
 Sidisi, Undead Vizier	r
@@ -6677,6 +6700,7 @@ Skyclave Apparition	rr
 Skyclave Shade	rr
 Skyfisher Spider	rssr
 Skygames	s
+Skyknight Squire	s
 Skyline Scout	rd
 Skyseer's Chariot	r
 Skyshroud Claim	r
@@ -6824,6 +6848,7 @@ Spawnbroker	r
 Spawning Bed	rur
 Spawning Kraken	s
 Spawning Pool	rrrrr
+Speak Secrets	r
 Speaker of the Heavens	s
 Species 8472	r
 Species Specialist	rr
@@ -7729,6 +7754,7 @@ Toxicrene	r
 Toxin Sliver	u
 Toxrill, the Corrosive	sss
 Tractor Beam	s
+Trade Route Envoy	sr
 Tradewind Rider	s
 Trading Post	ssss
 Tragic Arrogance	u
@@ -7984,6 +8010,7 @@ Valgavoth, Harrower of Souls	s
 Valiant Batrider	rrr
 Valiant Farewell	srsr
 Valiant Rescuer	us
+Valiant Veteran	s
 Valki, God of Lies	rru
 Valkyrie's Call	rr
 Valkyrie's Sword	rr
@@ -8073,6 +8100,7 @@ Veteran Explorer	r
 Veteran Ice Climber	r
 Veteran Motorist	sr
 Veteran Soldier	r
+Veteran Survivor	s
 Vex	rr
 Vexing Devil	rr
 Vexing Shusher	r
@@ -8310,6 +8338,7 @@ White Sun's Twilight	srr
 Whitemane Lion	r
 Wicked Guardian	rs
 Wicked Slumber	str
+Wickerfolk Thresher	rrr
 Widespread Brutality	r
 Widespread Thieving	srrr
 Widow's Walk	s
@@ -8372,6 +8401,7 @@ Witch's Mark	sss
 Witch's Oven	u
 Witch's Vengeance	r
 Witch's Web	ss
+Witch-king of Angmar	srrr
 Witch-king, Bringer of Ruin	r
 Witchbane Orb	r
 Witchstalker	s
@@ -8458,6 +8488,7 @@ Yennett, Cryptic Sovereign	rrr
 Yes Man, Personal Securitron	r
 Yggdrasil, Rebirth Engine	rrrs
 Ygra, Eater of All	ss
+Yiazmat, Ultimate Mark	sr
 Yip Yip!	sr
 Yomiji, Who Bars the Way	r
 Yorion, Sky Nomad	rr

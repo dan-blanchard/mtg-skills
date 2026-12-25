@@ -7,7 +7,9 @@ transforms is no new object, CR 701.27c, one exiled to return is): on the
 turns it stands turned over the back's rents REPLACE the front's; the two are never both
 there. How often it stands so is COUNTED in the games (``data/back_faces.json``: the
 face up at the end of each own turn, no result read), one curve for each KIND of
-turning, never a card's own: paid for with mana, by own turns since your mana fits the
+turning, and within it the card's OWN share where it was played often enough (its row of
+the kind's ``by_card``; ruling G758: a card's own count before the pooled one). The
+kinds: paid for with mana, by own turns since your mana fits the
 cost (the board's own mana, so each board has its own turn); night; the card's own
 trigger or count; a back that is a Saga, which leaves its face again. A card whose
 front is no creature (a Siege defeated, CR 310.12b; a Saga's last chapter; another
@@ -44,6 +46,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cache, lru_cache
 from importlib.resources import files
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.card_reads import card_read, whole
@@ -66,6 +69,7 @@ from mtg_utils._analysis.links.impact import (
     arrival_class,
     from_turn,
     printed_value,
+    returns_input,
     stays_as,
 )
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
@@ -140,6 +144,10 @@ ROWS[STAYS], ROWS[AGAIN] = "C3E.stays", "C3E.again"
 
 
 ROWS[WALKER] = walker_turns.ROW
+#: The row of a craft counted on its own card: the arrivals number's (one reading).
+CRAFTED_ROW = "AB.5"
+#: Beside the back of a Siege read on the curve of all such Sieges.
+POOLED_SIEGE = "too few casts of this Siege are counted: the curve of all such Sieges"
 RETURNS = "returns"
 LAND_FRONT = "land front"
 #: The breakdown's key of what the back adds to the front's body.
@@ -182,7 +190,8 @@ class Turning:
     each Phyrexian symbol paid in ``life`` (the count of symbols), whether that cost
     ``taps`` the card, and whether its controller chooses to turn it. ``cell``: the
     oracle id of a card read on its own counted cell; ``again``: how the back of such a
-    card leaves again."""
+    card leaves again; ``card``: the oracle id of a card whose own share of its kind's
+    turning is counted (a craft's: its own returns, ``material`` in the count)."""
 
     kind: str
     mana: int = 0
@@ -194,6 +203,23 @@ class Turning:
     comes: walker_turns.Comes | None = None
     cell: str = ""
     again: Again | None = None
+    card: str = ""
+
+    @property
+    def crafted(self) -> bool:
+        """A craft whose comings are counted on the card itself (``returns.json``)."""
+        return self.kind == CRAFT and bool(self.card)
+
+    @property
+    def row(self) -> str:
+        """The quick pass's row of this turning."""
+        return CRAFTED_ROW if self.crafted else ROWS[self.kind]
+
+    @property
+    def word(self) -> str:
+        """What its lines say beside their figures, "" for nothing."""
+        pooled = self.kind in (SIEGE_STAYS, SIEGE_ONCE) and not self.card
+        return POOLED_SIEGE if pooled else ""
 
 
 @dataclass(frozen=True)
@@ -397,15 +423,32 @@ def crafted_thing(card: dict) -> Turning | None:
     creature = behind.is_type("Creature") or front.is_type("Creature")
     if creature or back_body(card).crew is not None:
         return None
-    return _craft_of(card, front)
+    how = _craft_of(card, front)
+    return None if how is None else _by_its_own(how, card)
 
 
 @card_read("back_face_way")
 def way(card: dict) -> Turning | None:
-    """What turns ``card`` to a creature on its back, whether or not a body is read:
-    ``None`` where the back is no creature (the games count none), or the way is not
-    read (:func:`unread_back`; an instant or sorcery in front). A craft is read, on the
+    """What turns ``card`` to a creature on its back, whether or not a body is read,
+    by the card's own counted share where the games hold it (:func:`_share`): ``None``
+    where the back is no creature (the games count none), or the way is not read
+    (:func:`unread_back`; an instant or sorcery in front). A craft is read, on the
     counted chance of its material (:func:`material_chance`)."""
+    how = _way(card)
+    return None if how is None else _by_its_own(how, card)
+
+
+def _by_its_own(how: Turning, card: dict) -> Turning:
+    """``how`` read by the count of ``card`` itself where its kind holds one (G758): a
+    craft's own returns hold the chance of its material, so nothing asks it again."""
+    own = split_id(str(card.get("oracle_id") or ""))[0]
+    if own not in _by_card(how.kind):
+        return how
+    return replace(how, card=own, material=None if how.kind == CRAFT else how.material)
+
+
+def _way(card: dict) -> Turning | None:
+    """:func:`way`, by its kind alone."""
     front, behind = _front_tree(card), _back_tree(card)
     if front is None or behind is None:
         return None
@@ -606,8 +649,9 @@ def counted_thing(card: dict) -> Turning | None:
 def siege_back(card: dict) -> Turning | None:
     """The turning of a Siege whose back is no creature: defeated, exiled and cast
     transformed (CR 310.12b), by the counted share of ALL its casts whose back stands,
-    or, for a back that does its part once, whose back has been cast by then. ``None``
-    for any other card, and for a planeswalker behind (its loyalty uses are its own)."""
+    or, for a back that does its part once, whose back has been cast by then: the
+    Siege's own casts where they are enough, else every such Siege's. ``None`` for any
+    other card, and for a planeswalker behind (its loyalty uses are its own)."""
     front, behind = _front_tree(card), _back_tree(card)
     if front is None or behind is None or "Siege" not in front.card_subtypes:
         return None
@@ -623,7 +667,7 @@ def siege_back(card: dict) -> Turning | None:
             for leaf in _cost_leaves(unit)
         )
     )
-    return Turning(SIEGE_ONCE if once else SIEGE_STAYS)
+    return _by_its_own(Turning(SIEGE_ONCE if once else SIEGE_STAYS), card)
 
 
 def died_back(card: dict) -> Turning | None:
@@ -659,7 +703,7 @@ def walker(card: dict) -> Turning | None:
     if front.is_type("Planeswalker"):
         return None
     if "Siege" in front.card_subtypes:
-        return Turning(SIEGE_ONCE)
+        return _by_its_own(Turning(SIEGE_ONCE), card)
     waits = (walker_turns.comes(front, u) for u in front.units if turns_over(u))
     how = next(filter(None, waits), None)
     return None if how is None else Turning(WALKER, comes=how)
@@ -682,13 +726,24 @@ def turns_where_it_stands(card: dict) -> bool:
 
 
 def of_every_cast(how: Turning) -> bool:
-    """Whether the kind's share is of all casts, the back's own stay inside it."""
-    if how.kind == AGAIN:
+    """Whether the kind's share is of all casts, the back's own stay inside it (not
+    inside a :attr:`Turning.crafted` one's: it counts the comings, :func:`stays_behind`
+    says how long they stay)."""
+    if how.kind == AGAIN or how.crafted:
         return True
     if how.kind in (NTH, WALKER, STAYS):
         return False
     kind = _CURVES.get(how.kind, how.kind)
     return back_faces_input()["kinds"][kind]["of"] == "every cast"
+
+
+def stays_behind(how: Turning, card: dict) -> Stays:
+    """What the back stays as, where the turning counts its comings alone: a crafted
+    card is a new object (CR 400.7), here from its first turn on. "" for any other."""
+    behind = _back_tree(card)
+    if not how.crafted or behind is None:
+        return ""
+    return "creature" if behind.is_type("Creature") else "other"
 
 
 def back(card: dict) -> CreatureBody | None:
@@ -702,8 +757,20 @@ def _at(curve: Sequence[float], turns: int) -> float:
     return float(curve[min(turns, len(curve) - 1)])
 
 
-def _share(kind: str, turns: int) -> float:
-    """The counted share of a kind at ``turns`` own turns."""
+def _by_card(kind: str) -> Mapping[str, Any]:
+    """The shares of a kind counted a card at a time, by oracle id."""
+    if kind == CRAFT:
+        return returns_input()["kinds"][CRAFT]["by_card"]
+    row = back_faces_input()["kinds"].get(_CURVES.get(kind, kind), {})
+    return row.get("by_card", {})
+
+
+def _share(how: Turning, turns: int) -> float:
+    """The counted share at ``turns`` own turns: the card's own (``Turning.card``)
+    before its kind's, pooled over all the cards of it (G698, G758)."""
+    if own := _by_card(how.kind).get(how.card):
+        return _at(own["share"], turns)
+    kind = _CURVES.get(how.kind, how.kind)
     return _at(back_faces_input()["kinds"][kind]["share"], turns)
 
 
@@ -761,18 +828,32 @@ def unread_on(how: Turning, board: Board) -> str:
     return NO_MATERIAL
 
 
+def _crafted_by(how: Turning, board: Board, cast: int, turn: int) -> float:
+    """Of ALL the copies cast on own turn ``cast``, the share crafted by the end of own
+    turn ``turn``, by the card's own count (``returns.json``, ``craft``): its counted
+    first returns over the chances your mana gives it from the turn after the cast on,
+    each come the counted ``wait`` later; its materials and its artifact's own stay are
+    in the count."""
+    row = returns_input()["kinds"][CRAFT]
+    turns = range(cast + 1, turn - int(row["wait"]) + 1)
+    lands = (board.on_turn(board.your_mana, at) for at in turns)
+    fits = max((bp.share_at_least(mana, how.mana) for mana in lands), default=0.0)
+    return float(row["by_card"][how.card]["share"]) * fits
+
+
 def turned(
     how: Turning, board: Board, cast: int, turn: int, mana_value: float
 ) -> float:
     """The share of the copies cast on own turn ``cast`` and still out at the end of own
-    turn ``turn`` that stand turned over. Paid for: by own turns since the mana you have
-    first fits the cost (``Board.your_mana``, split between the two whole amounts around
-    its mean), less the card's own on the turn it is cast; a cost with {T} waits a turn
-    (CR 302.6)."""
+    turn ``turn`` that stand turned over (of all of them, :func:`of_every_cast`; a craft
+    counted on its own card: come by then, :func:`_crafted_by`). Paid for: by own turns
+    since the mana you have first fits the cost (``Board.your_mana``, split between the
+    two whole amounts around its mean), less the card's own on the turn it is cast; a
+    cost with {T} waits a turn (CR 302.6)."""
     if how.nth is not None:
         row = back_faces_input()["kinds"][NTH]
         if (how.nth.least, how.nth.event) == (row["least"], row["event"]):
-            return _share(NTH, turn - cast)
+            return _share(how, turn - cast)
         return how.nth.by(board, cast, turn)
     if how.comes is not None:
         return how.comes.by(board, cast, turn)
@@ -783,11 +864,13 @@ def turned(
         return 1 - up / own if own else 0.0
     if (cell := _cell(how.cell)) is not None:
         return _at(cell["share"], turn - cast)
+    if how.crafted:
+        return _crafted_by(how, board, cast, turn)
     if _CURVES.get(how.kind, how.kind) != PAID:
-        return _share(how.kind, turn - cast)
+        return _share(how, turn - cast)
     return since_paid(
         how.mana,
-        lambda turns: _share(PAID, turns),
+        lambda turns: _share(how, turns),
         board,
         range(cast + 1 if how.taps else cast, turn + 1),
         lambda at: mana_value if at == cast else 0.0,
@@ -910,6 +993,8 @@ def _behind(card: dict, how: Turning, board: Board) -> float:
     behind = back_body(card)
     if how.kind == GIVEN:
         return from_then_on(card, how, behind, board)
+    if how.crafted:
+        return _behind_crafted(card, how, behind, board)
     if how.kind == AGAIN:
         return _behind_again(card, how, behind, board)
     if not of_every_cast(how):
@@ -921,7 +1006,7 @@ def _behind(card: dict, how: Turning, board: Board) -> float:
             for turn, weight in profile
         )
     return sum(
-        weight * _share(how.kind, turn - cast) * _points(behind, board, turn)
+        weight * _share(how, turn - cast) * _points(behind, board, turn)
         for cast, profile in _stock(card, board)
         for turn, weight in profile
     )
@@ -945,6 +1030,33 @@ def _behind_again(
     return total
 
 
+def _crafted_on(card: dict, how: Turning, board: Board) -> dict[int, float]:
+    """The comings of a crafted back (:attr:`Turning.crafted`) by own turn, per seen
+    copy: the arrivals number's (``impact.comings``)."""
+    out: dict[int, float] = {}
+    cls, reaches = arrival_class(stays_as(card)), board.reaches
+    for cast, share in board.arrival.turns(printed_value(card), reaches, cls):
+        by = [_crafted_by(how, board, cast, turn) for turn in range(cast, len(reaches))]
+        for turn, (before, now) in enumerate(pairwise((0.0, *by)), cast):
+            out[turn] = out.get(turn, 0.0) + share * (now - before) * reaches[turn]
+    return out
+
+
+def _behind_crafted(
+    card: dict, how: Turning, behind: CreatureBody, board: Board
+) -> float:
+    """The rents of a crafted creature from the turn it comes, as every card that comes
+    back itself (``arriving_bodies.body_worth``): it stays as a creature of its mana
+    value does, the front's (CR 202.3b)."""
+    on, stays, value = bp.read_on(board), stays_behind(how, card), printed_value(card)
+    return sum(
+        weight * _points(behind, board, turn)
+        for at, came in _crafted_on(card, how, board).items()
+        if at < len(on.reaches) and on.reaches[at] > 0
+        for turn, weight in from_turn(at, on, stays, 0, value, came / on.reaches[at])
+    )
+
+
 def _asked_again(card: dict, how: Turning, board: Board) -> Asked:
     """:func:`asked` for a back that leaves again: each coming's price, and the back's
     own for turning again."""
@@ -966,6 +1078,9 @@ def asked(card: dict, board: Board) -> Asked:
     how = turning(card) or counted_thing(card)
     if how is not None and how.kind == AGAIN:
         return _asked_again(card, how, board)
+    if how is not None and how.crafted:
+        come = _crafted_on(card, how, board).items()
+        return Asked(how.mana * sum(x * tapped_price_on(t, "use") for t, x in come), 0)
     if how is None or not (how.mana or how.life):
         return Asked(0, 0)
     casts = (
@@ -1001,7 +1116,7 @@ def presence(card: dict, board: Board) -> bp.Presence:
         return got
     if word := unread_on(how, board):
         return replace(got, marks=(*got.marks, word))
-    row = qp.row(ROWS[how.kind])
+    row = qp.row(how.row)
     marks = [str(row["mark"])]
     if card_body(card).creature:
         points = _gained(card, how, board)

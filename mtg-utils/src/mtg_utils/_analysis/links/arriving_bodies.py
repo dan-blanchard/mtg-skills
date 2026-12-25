@@ -7,10 +7,10 @@ of the games going on, times the share of such creatures still out, times its re
 (``body_presence``). By the reading (:func:`way`):
 
 * the card itself coming back (``paid``, ``cards``, ``trigger``) and dying to return
-  (``dies``): one return a copy, at the counted share (``data/returns.json``), from the
-  turns the card leaves play (CR 700.4; a new object, CR 400.7), its own printed body;
-  a ``trigger`` that asks a price reads the ``paid`` share and wait, a free one the
-  free cards' own ratio held at 1;
+  (``dies``): one return a copy, at the counted share (``data/returns.json``), the
+  card's OWN before its kind's (:func:`_share`), from the turns the card leaves play
+  (CR 700.4; a new object, CR 400.7), its own printed body; a ``trigger`` that asks a
+  price reads its own upper end (G578), a free one the free cards' ratio held at 1;
 * craft (CR 702.167a, ``craft``): the artifact is cast at its own class's share and
   wait, the return comes at the counted share from the next own turn the mana fits, its
   body is the back face's; the materials given up are not charged;
@@ -51,6 +51,7 @@ from mtg_utils._analysis.links.labels import returns_itself
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._analysis.links.protection_impact import kept_worth
 from mtg_utils._card_ir.crosswalk.boosts import counter_pt
+from mtg_utils._card_ir.paid_costs import split_id
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.enters import EnterLink
@@ -213,6 +214,15 @@ def _share_row(kind: str, link: EnterLink | None) -> str:
     return TRIGGER_PAID if kind == TRIGGER and link and link.pays else kind
 
 
+def _share(row_name: str, card: dict) -> float:
+    """How often ``card`` comes back of the chances the model gives it: its OWN counted
+    share where the file holds it (``by_card``, by oracle id; G758), its kind's pooled
+    one where not."""
+    row = returns_input()["kinds"][row_name]
+    own = split_id(str(card.get("oracle_id") or ""))[0]
+    return float(row.get("by_card", {}).get(own, row)["share"])
+
+
 def _starts(kind: str, card: dict, board: Board) -> list[tuple[int, float]]:
     """``(turn, share)``: the own turns from which a return can be asked, each with the
     share of seen copies (among the games that reach it): the turns the card leaves
@@ -245,11 +255,12 @@ def _uncounted(link: EnterLink, board: Board) -> float:
 
 
 def counted_face(link: EnterLink, card: dict, board: Board) -> Face | None:
-    """The face whose own cell counts the comings of ``link``, a return of the card as
-    its other face (``back_face.counted``), ``None`` for any other link: the creature
-    that comes stands on the body's line (``back_face.presence``), on no second."""
+    """The face whose own card counts the comings of ``link``, a return of the card as
+    its other face (``back_face.counted``, a craft's ``Turning.crafted``), ``None`` for
+    any other link: the creature that comes stands on the body's line
+    (``back_face.presence``), on no second."""
     face = board.face
-    if face is None or not face.comes or way(link, card) != OTHER_FACE:
+    if face is None or not face.comes or way(link, card) not in _AS_THE_BACK:
         return None
     return face
 
@@ -268,6 +279,7 @@ def returns(
     asks = link.asks if link and link.route == CAST else None
     event = asks is not None and asks[0].startswith((having.GAINED, having.ENTERS))
     row = returns_input()["kinds"][_share_row(kind, link)]
+    came = _share(_share_row(kind, link), card)
     reaches, last = board.reaches, len(board.reaches) - 1
     starts = _starts(kind, card, board)
     out: dict[int, float] = {}
@@ -283,11 +295,7 @@ def returns(
             now = before + (most - before) * held if event else max(before, fits * held)
             if at <= last and reaches[start] > 0:
                 out[at] = out.get(at, 0.0) + (
-                    float(row["share"])
-                    * share
-                    * (now - before)
-                    * reaches[at]
-                    / reaches[start]
+                    came * share * (now - before) * reaches[at] / reaches[start]
                 )
             before = now
     return tuple(sorted(out.items()))
@@ -313,10 +321,13 @@ def _all_read(link: EnterLink) -> bool:
 
 def _grown_by(turn: int, counters: int) -> float:
     """What ``counters`` +1/+1 counters add, from own turn ``turn`` on, to the average
-    creature you have (``boost_impact.average_gain``: the counter number's own step)."""
+    creature you have (``boost_impact.average_gain``: the counter number's own step);
+    below 0, what as many -1/-1 counters take: the same step (stated, either way; its
+    player brings back none it would kill, CR 704.5f)."""
     mix = bi.boost_inputs()["mix"]["board"]
     at = str(min(max(turn, 1), max(int(t) for t in mix)))
-    return bi.average_gain(mix[at], int(at), counters * sum(_PLUS_ONE))
+    step = bi.average_gain(mix[at], int(at), abs(counters) * sum(_PLUS_ONE))
+    return step if counters > 0 else -step
 
 
 def body_worth(
@@ -394,7 +405,7 @@ def _again(
     death too (``EnterLink.comes_again``): each returned body leaves as one of its cost
     does, and comes back at the same counted share, on the own turn after."""
     on = bp.read_on(board)
-    share = float(returns_input()["kinds"][DIES]["share"])
+    share = _share(DIES, card)
     out, last = dict(turns), dict(turns)
     for _ in on.reaches:
         after: dict[int, float] = {}
@@ -452,7 +463,21 @@ def _own_returns(
         )
         for t, x in turns
     )
+    if (twice := _past_its_leavings(kind, card)) > 0:
+        # one card stands once: the first body's rents on the turns after such a death
+        front = cb.card_body(card)
+        points -= twice * sum(x * body_worth(front, card, board, t) for t, x in turns)
     return sum(x for _t, x in turns), points
+
+
+def _past_its_leavings(kind: str, card: dict) -> float:
+    """Of the returns of a card that dies to return, the share of copies the body number
+    holds in play still: a card counted to come back more often than a creature of its
+    mana value leaves (Infernal Vessel, .71 of its casts for .53) died that much more
+    often, and its first body is read at the average stay (``body_presence``). 0 for
+    any other kind: such a card may have been discarded or milled, never in play."""
+    came = _share(DIES, card) if kind == DIES else 0.0
+    return 1 - 1 / came if came > 1 else 0.0
 
 
 def _by_profile(
@@ -494,10 +519,11 @@ def _by_profile(
 def _with_counters(
     got: ar.LinkArrived, link: EnterLink, card: dict, board: Board
 ) -> ar.LinkArrived:
-    """A sized put with the +1/+1 counters it brings, on each arriving creature; a
+    """A sized put with the +1/+1 or -1/-1 counters it brings, on each arriving creature
+    ("return target nonlegendary creature card ... with a -1/-1 counter on it"); a
     Role's raise that comes later (:attr:`EnterLink.role_later`) from that turn on."""
     grown = arrives_with(link)[0]
-    if not got.events.presence or not got.events.yours_creature or grown <= 0:
+    if not (got.events.presence and got.events.yours_creature and grown):
         return got
     profile = ar.use_plan(link, card, board).profile
     total = sum(x for _t, x in profile)

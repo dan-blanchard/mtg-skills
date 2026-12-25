@@ -125,6 +125,9 @@ class TokenBodyLink(bl.BodyLink):
     #: a +1/+1 counter on that token for each +1/+1 counter on this creature"): the copy
     #: is the card as it stands, which every reading takes with none (LOW).
     own_counters: bool = False
+    #: The spell makes it attacking if its SNEAK cost was paid (CR 702.190a, 508.4):
+    #: the blockers are declared by then, so it deals its damage unblocked.
+    sneaked: bool = False
 
 
 #: The kinds of :attr:`TokenBodyLink.needs`.
@@ -435,6 +438,17 @@ def _may_be_a_creature(
     )
 
 
+def _sneaked(unit: AbilityUnit, node: object) -> bool:
+    """Whether ``node`` is a spell's token that enters attacking where its sneak cost
+    was paid (:attr:`TokenBodyLink.sneaked`)."""
+    paid = getattr(unit.node, "condition", None)
+    return (
+        getattr(node, "enters_attacking", False) is True
+        and tag_of(paid) == "CastVariantPaid"
+        and getattr(paid, "variant", None) == "Sneak"
+    )
+
+
 def _is_the_card(unit: AbilityUnit) -> bool:
     """Whether a trigger's one condition is that the card itself is no token ("when this
     creature enters, if it isn't a token"): the card always meets it."""
@@ -516,6 +530,7 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
                 one_turn=ability_key(tree, index, tree.units[index]) in cleaned,
                 tapped=getattr(node, "tapped", False) is True
                 and getattr(node, "enters_attacking", False) is not True,
+                sneaked=_sneaked(tree.units[index], node),
             )
         )
     return tuple(out)

@@ -65,14 +65,14 @@ def figure(name: str, family: str, part: str) -> float:
         # its 2/2 Zombie Rogues (which do not fly) as 3/3s with menace
         ("Gisa, the Hellraiser", "boosts", "yours", 1.8, 2.7),
         # back tapped AND ATTACKING: the attack for the block, two halves of a round; a
-        # 2/2's average turns from its return on, .3 of them (tapped alone: 1.2)
+        # 2/2's average turns from its return on, .079 of them (its own count)
         (
             "Phoenix Chick",
             "arrivals",
             "yours, the arrivals' presence",
-            1.82,
-            2.24,
-        ),  # the curve by size, 2026-12-24
+            0.67,
+            0.83,
+        ),
         # A LOSS THE EFFECT FORCES: .64 casts of the {R} half x .8 one there to be bitten;
         # the creature half gives none up, and the two halves add
         (

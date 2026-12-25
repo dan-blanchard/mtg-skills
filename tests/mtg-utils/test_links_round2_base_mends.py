@@ -187,13 +187,15 @@ def test_what_is_given_up_buys_the_stun_alone() -> None:
 
 
 @pytest.mark.parametrize(
-    ("name", "hand"), [("Ghostly Dancers", 0.355), ("Gremlin Tamer", 0.74)]
+    ("name", "hand"),
+    [("Ghostly Dancers", 0.355 + 0.044), ("Gremlin Tamer", 0.74 + 0.095)],
 )
 def test_an_enchantment_entering_makes_a_token_as_often_as_it_is_counted(
     name: str, hand: float
 ) -> None:
     """The enchantments of yours that enter while it is out, in the decks of the sets
-    that play them (``data/turn_events.json``); a Room unlocked whole hardly ever."""
+    that play them (``data/turn_events.json``); a Room unlocked whole hardly ever: the
+    line's second event, added."""
     assert im.bodies(test_card(name), LIMITED) == pytest.approx(hand, rel=0.1)
 
 

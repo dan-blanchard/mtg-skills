@@ -96,6 +96,7 @@ from mtg_utils._analysis.links import (
     copy_again,
     deaths,
     energy,
+    fed,
     five_colours,
     gates,
     how_many,
@@ -289,6 +290,8 @@ CREATURE_TOKENS = "creature tokens"
 #: The life number's unit (``life_impact.life_moved``); and haste's arrival-turn
 #: attack (``body_presence.arrival_attack``), in ONE opponent's life points.
 LIFE_POINTS = "life points"
+#: The part those attacks stand under, a card's and a sneaked spell's tokens' alike.
+ARRIVAL_ATTACK = "arrival attack (one opponent)"
 #: The graveyard number's unit (``graveyard_impact.graveyard_cards_moved``).
 GRAVEYARD_CARDS = "cards moved from a graveyard"
 #: The counter number's unit (``counter_impact.spells_stopped``).
@@ -1004,7 +1007,9 @@ def _leave_value(
     if link.creature:
         whole = abs(im.card_link_impact(card, link, board, _sided(side)))
         if _sided(side) != "theirs":
-            return whole
+            if pa.brings_itself_home(link):
+                note(QUICK)
+            return whole * pa.home_share(link)
         if link.reach != "all" and (link.any_size or link.counted_amount):
             note(str(qp.row(ANY_SIZE_ROW)["status"]))
         if im.size_wait_read(link, board)[1] and im.held_for_its_size(card, link):
@@ -1192,6 +1197,7 @@ def _leave_read(
 
     lost = {part: taken(accepts) for part, accepts in sides}
     itself = any(link.whose == "self" for link in own if pa.is_payment(link))
+    home = any(map(pa.brings_itself_home, own))
     if itself and {"yours", pa.PAID} <= set(lost):
         # the card itself leaves once: what is no price is the rest of the two together
         # (a price of another permanent is a loss of its own, beside a sweep's)
@@ -1230,11 +1236,15 @@ def _leave_read(
                 max((one.status for one in fights), key=lambda s: RANK.get(s, 0))
                 or UNRECORDED
                 if part == YOUR_FIGHTER
+                else QUICK
+                if part == "yours" and home
                 else UNRECORDED,
                 pa.words(card, [link for link in own if pa.is_payment(link)], board)
                 if part == pa.PAID
                 else tuple(dict.fromkeys(one.word for one in fights if one.word))
                 if part == YOUR_FIGHTER
+                else (pa.BROUGHT_HOME,)
+                if part == "yours" and home
                 else (),
             )
             for part, _accepts in sides
@@ -1322,7 +1332,7 @@ def _leave_used(card: dict, link: DeathLink, side: str | None, board: Board) -> 
         use for _t, use, _p in nc.card_use_turns(card, link, board, _sided(side))
     )
     if link.creature or link.reach != "one":
-        return used
+        return used * pa.home_share(link)
     return min(used, _leave_value(card, link, side, board, lambda _status: None))
 
 
@@ -1562,11 +1572,16 @@ def _boost_read(
         else sum(p.life for p in got.parts if not to_others & set(p.inputs))
     )
     status = trick.status or None
+    told = (fed.TALLIED, fed.TALLIED_LOW)
     # a one-turn link's word is the trick number's (slice B4) or the ability
     # number's (slice B5), never the points' kind word
     words = tuple(
         dict.fromkeys(
-            [*(w for w in got.words if w != bo.ONE_TURN_WORD), *ability.words]
+            [
+                *(w for w in got.words if w != bo.ONE_TURN_WORD),
+                *ability.words,
+                *(m for p in got.parts if p.value for m in p.marks if m in told),
+            ]
         )
     )
     yours_status = worst_status([s for s in (got.status, ability.status) if s])
@@ -1672,7 +1687,13 @@ def _protection_read(
         if unit != WIN_POINTS
     )
     return (
-        Figure("yours", got.yours, WIN_POINTS, got.status or None, got.words),
+        Figure(
+            "yours",
+            got.yours,
+            WIN_POINTS,
+            got.status or None,
+            (*got.words, *pi.tallied_words(card, board)),
+        ),
         Figure("split", got.split, WIN_POINTS, pi.STATED, (pi.SPLIT_INFO,)),
         Figure(
             "redirected", got.redirected, WIN_POINTS, pi.STATED, (pi.REDIRECT_INFO,)
@@ -2179,6 +2200,11 @@ def _token_body_read(
     return (
         Figure("yours", got.body, WIN_POINTS, status, (*got.rows, *got.left)),
         Figure("their own boosts", got.boost, WIN_POINTS, status),
+        *(
+            (Figure(ARRIVAL_ATTACK, got.attack, LIFE_POINTS, QUICK),)
+            if got.attack
+            else ()
+        ),
     )
 
 
@@ -2715,7 +2741,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "token body",
-        units=(WIN_POINTS,),
+        units=(WIN_POINTS, LIFE_POINTS),
         label="creature tokens' bodies",
         built=lambda card, _side: tkb.card_token_body_links(card),
         # every token maker is counted: a body of a known size, or a copy's average
@@ -3108,7 +3134,7 @@ def _presence_read(
     if attack is not None:
         out.append(
             Figure(
-                "arrival attack (one opponent)",
+                ARRIVAL_ATTACK,
                 attack.life,
                 LIFE_POINTS,
                 attack.status if attack.status in RANK else None,
@@ -3678,7 +3704,8 @@ def read_by_face(
             same = not face.back and fig in whole
             part = f"{face.part}: {fig.part}" if face.back else fig.part
             status = fig.status if same or _info(fig) or not fig.value else QUICK
-            out.append(replace(fig, part=part, status=status))
+            words = (*fig.words, face.word) if face.word else fig.words
+            out.append(replace(fig, part=part, status=status, words=words))
     return tuple(out)
 
 
@@ -3686,15 +3713,17 @@ def _of_halves(
     fam: Family, faces: Sequence[fc.FaceRead], deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
     """The figures of a card with an Adventure or an Omen (``FaceRead.half``), a part of
-    both halves one figure: their sum, each counted over the same copies seen."""
+    both halves one figure: their sum, each counted over the same copies seen. Of a
+    split card's two halves the larger, as either is cast (``FaceRead.either``)."""
     out: dict[tuple, Figure] = {}
     for face in faces:
         for fig in cast("Read", fam.read)(face.card, face.board, deck):
             key = (fig.part, fig.unit)
             held = out.get(key)
-            if held is None or not held.value:
+            larger = face.either and abs(fig.value or 0) > abs((held or fig).value or 0)
+            if held is None or not held.value or larger:
                 out[key] = fig
-            elif fig.value:
+            elif fig.value and not face.either:
                 both = (held.status, fig.status)
                 status = (
                     None

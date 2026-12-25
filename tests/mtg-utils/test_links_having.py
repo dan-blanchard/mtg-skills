@@ -61,7 +61,9 @@ def test_what_a_condition_asks_you_to_have(name, asks):
         (
             "Greymond, Avacyn's Stalwart",
             LIMITED,
-            0.16627,
+            # and one of those the +2/+2 is for: 1 + 1.8 others x .30 Humans on turn 6
+            # for 2.8 x .30, x 1.68 (0.16627)
+            0.27880,
         ),  # own-turns and own-kinds  ; from the code
         ("Wingrattle Scarecrow", LIMITED, 0.33913),  # own-turns and own-kinds
         ("Jetmir, Nexus of Revels", LIMITED, 4.5628),  # own-turns  ; from the code

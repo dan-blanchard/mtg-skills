@@ -61,11 +61,13 @@ def _locked(name: str, board: str) -> lki.Locked:
         ("Honest Work", "limited", 0.0, 0.0, 0.88057, 2.23620),
         # an Aura that ends itself by its own counters is not an opponent's choice
         ("Heliod's Punishment", "limited", 0.82996, 0.82996, 0.82996, 2.33439),
-        # a blank that leaves it a creature, its exile a SEPARATE paid ability: it keeps
-        # its lock figure (the removal number's event is one the static itself grants)
-        ("Utter Insignificance", "limited", 0.0, 0.0, 0.82996, 2.33439),
-        # a SHRINK on the bearer is no boost of yours: it keeps its lock figure
-        ("Clawing Torment", "limited", 0.0, 0.88057, 0.0, 2.23620),
+        # a blank that leaves it a creature, its exile a SEPARATE paid ability: the lock
+        # counts on the .452 of its .76 casts whose creature is not one of the .416
+        # exiled (.82996 and 2.33439 of them all)
+        ("Utter Insignificance", "limited", 0.0, 0.0, 0.3751, 1.0550),
+        # a SHRINK on the bearer is no boost of yours: a lock, on the .533 of its casts
+        # whose creature the -1/-1 does not kill (.88057 and 2.23620 of them all)
+        ("Clawing Torment", "limited", 0.0, 0.4693, 0.0, 1.1917),
     ],
 )
 # invariant: these locks stay; Imprisoned left the rows (a removal now)

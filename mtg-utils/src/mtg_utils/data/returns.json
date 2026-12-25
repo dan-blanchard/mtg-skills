@@ -126,6 +126,10 @@
    },
    "what": "a return trigger that asks a price: games with a logged use of the card's return id over games with a cast, over the model's chances (the values of kind trigger), the plain mean of the five priced cards",
    "why": "an UPPER END, reads HIGH: the id is logged whether the price was paid or not, and on turns with no return (the card already out), so no plain count of returns paid for exists (G547, G578)"
+  },
+  "by_card": {
+   "written_by": "impact/left-numbers-2/add_own_returns.py",
+   "what": "kinds.<kind>.by_card: the card's own ratio of `cards`, by its oracle id: its counted first returns over the model's chances, read before the kind's pooled share; over 1 where the model gives fewer returns than were counted (Reassembling Skeleton), the product is the count"
   }
  },
  "kinds": {
@@ -255,6 +259,68 @@
      "lag": 3.39,
      "model_lag": 2.51
     }
+   },
+   "by_card": {
+    "0a8e5c48-885d-4ea8-9c68-a3e9213d4289": {
+     "name": "Tunnel Rats",
+     "share": 0.6687
+    },
+    "0b683611-e46f-4105-b336-014d1556c8de": {
+     "name": "Haunt of the Dead Marshes",
+     "share": 0.8451
+    },
+    "058dae67-807e-4542-ae51-f2b1216ffaed": {
+     "name": "Retrofitted Transmogrant",
+     "share": 0.8449
+    },
+    "e5762815-5fc3-4ae7-abee-69f27c5e4e90": {
+     "name": "Cult Conscript",
+     "share": 0.9284
+    },
+    "9dbc3530-b278-4c8d-b2cc-a09dfac9d5e5": {
+     "name": "Reassembling Skeleton",
+     "share": 1.3816
+    },
+    "12397dbf-99a9-40c3-aa7c-76d09baad008": {
+     "name": "Teacher's Pest",
+     "share": 1.0338
+    },
+    "cad09970-14c8-4d80-82fe-6c855efb0191": {
+     "name": "Bloodsoaked Champion",
+     "share": 0.8215
+    },
+    "50994df7-300d-4e30-897a-0974dc0820ee": {
+     "name": "Relentless X-ATM092",
+     "share": 0.9186
+    },
+    "6f4c94b6-f829-4646-a574-083997b78dfb": {
+     "name": "Winter Soldier, Icy Assassin",
+     "share": 0.6473
+    },
+    "8b6d37a7-a88e-45dd-b45e-642a44caaf05": {
+     "name": "Resurrected Cultist",
+     "share": 0.8048
+    },
+    "36bfcc4a-7f66-4649-ab6b-18d360299d46": {
+     "name": "Uchbenbak, the Great Mistake",
+     "share": 0.6141
+    },
+    "2dd32fec-5bc3-4cc0-a9b4-814229a64914": {
+     "name": "Balustrade Wurm",
+     "share": 0.6251
+    },
+    "75e930dd-32e9-4c39-81a7-d833a3976b8d": {
+     "name": "Garland, Knight of Cornelia",
+     "share": 0.9592
+    },
+    "90fdfba8-f29e-44f9-91d2-7bf3c458a9c1": {
+     "name": "Molten Gatekeeper",
+     "share": 0.5783
+    },
+    "0859d16e-2a1f-4b48-8687-99af8a8bdb38": {
+     "name": "Postmortem Professor",
+     "share": 0.8981
+    }
    }
   },
   "cards": {
@@ -294,6 +360,24 @@
      "ratio": 0.5565,
      "lag": 4.75,
      "model_lag": 3.31
+    }
+   },
+   "by_card": {
+    "03259490-a789-4f96-8c5b-b410425bdd02": {
+     "name": "Haunted Dead",
+     "share": 1.1365
+    },
+    "7e5d2801-873f-4318-9c23-9a73e00e31a4": {
+     "name": "Advanced Stitchwing",
+     "share": 0.7959
+    },
+    "dacab848-89ca-46cc-b796-21fc2c218e78": {
+     "name": "Geralf's Masterpiece",
+     "share": 0.3748
+    },
+    "6c4a0e3d-c63c-4acf-8386-b51f1ec37463": {
+     "name": "Grafted Butcher",
+     "share": 0.5565
     }
    }
   },
@@ -444,6 +528,44 @@
      "lag": 0.95,
      "model_lag": 1.39
     }
+   },
+   "by_card": {
+    "0e13c283-f462-441f-a8a5-0c75a59ff1d9": {
+     "name": "Infernal Vessel",
+     "share": 1.3531
+    },
+    "f3bd9bfe-847f-4ed1-88aa-6aa6b3fa7199": {
+     "name": "Obstinate Gargoyle",
+     "share": 1.0594
+    },
+    "4c27ba61-6812-4dd7-8efc-65435a8df7b5": {
+     "name": "Hellcat, Undying Vigilante",
+     "share": 1.0062
+    },
+    "8b492764-10b6-4506-be11-22daa9220a91": {
+     "name": "Young Wolf",
+     "share": 0.9398
+    },
+    "9d2460c3-8eeb-4f35-b6f6-748c478664c7": {
+     "name": "Enduring Curiosity",
+     "share": 0.8814
+    },
+    "b3de29cb-7d7d-4566-b5bf-37e571bd5d78": {
+     "name": "Enduring Courage",
+     "share": 0.7979
+    },
+    "98a389f4-2905-47f3-b60e-3d4afb3e5cb0": {
+     "name": "Enduring Innocence",
+     "share": 0.9677
+    },
+    "3577c47e-76d3-4659-b922-31c4b74be3a0": {
+     "name": "Enduring Vitality",
+     "share": 0.8141
+    },
+    "98e698ae-1a69-469c-9cfb-0e3fedeb71d4": {
+     "name": "Enduring Tenacity",
+     "share": 1.0094
+    }
    }
   },
   "craft": {
@@ -515,6 +637,40 @@
      "ratio": 0.7323,
      "lag": 3.76,
      "model_lag": 3.7
+    }
+   },
+   "by_card": {
+    "3feedc63-173e-4713-8e96-8f1c9576055f": {
+     "name": "Inverted Iceberg",
+     "share": 0.9698
+    },
+    "fa2c984a-6bc1-4ec8-93d7-87f9f06b841e": {
+     "name": "Jade Seedstones",
+     "share": 1.1081
+    },
+    "1ac3e4bc-1678-4280-a071-3dbc8ef4a2bf": {
+     "name": "Kaslem's Stonetree",
+     "share": 0.6749
+    },
+    "2420828e-b886-42d3-81ba-8ee81b6e1eb8": {
+     "name": "Oteclan Landmark",
+     "share": 0.857
+    },
+    "ef8df503-6160-4e40-a689-49e97fd56cd0": {
+     "name": "Saheeli's Lattice",
+     "share": 0.4593
+    },
+    "c69742bf-f0f5-4216-a602-c21f9c5a6501": {
+     "name": "Sunbird Standard",
+     "share": 0.7313
+    },
+    "fcd54631-ea47-49a7-ad5f-9a9a51a815ba": {
+     "name": "Unstable Glyphbridge",
+     "share": 1.3758
+    },
+    "7cad43df-31c9-47b5-bc05-4a0f6544b396": {
+     "name": "Visage of Dread",
+     "share": 0.7323
     }
    }
   },
@@ -610,6 +766,28 @@
      "counted": 0.3141,
      "model": 0.344,
      "ratio": 0.913
+    }
+   },
+   "by_card": {
+    "77eb76cf-a361-44e0-aeee-e8ef4b695799": {
+     "name": "Persistent Marshstalker",
+     "share": 0.5711
+    },
+    "d37e0127-6f68-438e-8b9e-a71bb3c34733": {
+     "name": "Forsaken Miner",
+     "share": 0.7389
+    },
+    "40bb7b6b-a75d-4b59-ba45-a5801dcd59a1": {
+     "name": "Phoenix Chick",
+     "share": 0.2363
+    },
+    "9e43805d-3576-47d4-9331-524869ab99d0": {
+     "name": "Flamewake Phoenix",
+     "share": 0.7191
+    },
+    "adc47a25-daab-49c7-93a5-5bbf2bc20cf9": {
+     "name": "Wolfbat",
+     "share": 0.913
     }
    }
   }

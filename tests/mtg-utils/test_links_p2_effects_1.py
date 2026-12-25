@@ -40,10 +40,11 @@ def _figure(name, family, part):
         # 2.53 turns out x .41 uses of a {T} x .33 of them with ONE attacker x .95
         ("Crowd of True Believers", "life", "yours", 0.29, 0.355),
         # hexproof for its Mounts (.09 of 2.5 creatures: .30) and .2 Vehicles x .42, .57
-        # were it always, x .29: the part of their leavings that falls on your own turn
-        ("Miriam, Herd Whisperer", "protection", "yours", 0.14, 0.18),
-        # the same reach, +1/+1: .68 for its Mounts alone
-        ("Cloudspire Captain", "boost", "yours", 0.83, 1.01),
+        # were it always, x .29: the part of their leavings that falls on your own turn;
+        # x .67: her Mounts are among the others, she is none herself
+        ("Miriam, Herd Whisperer", "protection", "yours", 0.09, 0.13),
+        # the same reach, +1/+1: .68 for its Mounts alone, x .67 as a Human Pilot is none
+        ("Cloudspire Captain", "boost", "yours", 0.64, 0.78),
         # 1.94 turns out x .09 Dinosaurs entering x the .02 creatures with power enough
         # to make a 3/2 a large body x half a round of the 2.2 between the two
         ("Belligerent Yearling", "boost", "yours", 0.0027, 0.0042),

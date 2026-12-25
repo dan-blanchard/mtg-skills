@@ -110,6 +110,7 @@ from mtg_utils._analysis.links.impact import (
     count_once_ceiling,
     counter_input,
     inputs,
+    is_split,
     leave_turns,
     on_its_leaving,
     own_turn_step,
@@ -982,12 +983,15 @@ def _reads_its_own_doing(link: DrawLink) -> bool:
     doing it asks about at its own value (``outcomes.weighed``): one another
     player decides, a play at its window's share (Bane, Lord of Darkness's
     "target opponent may have you draw a card. If they don't, …") and a
-    dig's keep (:func:`_found_dig`), and a card kept from the cards looked at or
-    milled at the chance one is there (:func:`cards_kept`). The controller's own
+    dig's keep (:func:`_found_dig`), a card kept from the cards looked at or
+    milled at the chance one is there (:func:`cards_kept`), and one under a condition of
+    its own ("draw a card if you control a creature with a counter on it. If you don't
+    draw a card this way, ..."). The controller's own
     optional link reads no value of its own (the owner's ruling of 2026-12-02: a "you
     may" is no condition), so it is weighed."""
     return (
         link.opponent_decides
+        or link.conditional
         or link.route == "play"
         or link.milled != 0
         or _by_chance(link)
@@ -1014,6 +1018,45 @@ def _finds(link: DrawLink) -> float:
         return 0.0
     n = link.milled or link.looked or 0
     return having.tail(n, take_share(link) or 0.0, 1)
+
+
+def looks_for(link: object) -> bool:
+    """Whether ``link`` takes a card of a kind from among those milled, looked at or
+    searched for, which need not be there."""
+    if not isinstance(link, DrawLink):
+        return False
+    return bool(link.milled) or _by_chance(link) or _seeks(link)
+
+
+def may_miss(link: object) -> bool:
+    """Whether a use of ``link`` may bring no card, by a share this number reads: a kind
+    :func:`looks_for`, a condition, another player's choice. Any other is its player's
+    own free choice ("You may cast it. If you don't, ..."), each arm whole (the owner's
+    ruling FREE-DECLINE, ``outcomes.free_decline``), as is every link of another
+    family."""
+    return isinstance(link, DrawLink) and bool(
+        looks_for(link)
+        or link.top_is
+        or link.conditional
+        or link.opponent_decides
+        or getattr(link, "waits_for", ())
+    )
+
+
+def comes(link: DrawLink, board: Board, turn: int) -> float:
+    """How often one use of ``link`` on own turn ``turn`` brings its card, past what its
+    gates ask (``waits_for``), for the arm of the same line that comes where it does not
+    (``gates.missed``). The general share delivered is a loss of the card, not of the
+    find: it is left out."""
+    share = delivered_share(link) / float(_figure("delivered_share", "value"))
+    if link.milled or _by_chance(link):
+        kind = take_share(link) or 0.0
+        there = sum(w * having.tail(n, kind, 1) for n, w in _looked_at(link, turn))
+        return share * there
+    if _seeks(link):
+        size = _sought_unread if _sought_apart(link) else _sought
+        return share * (size(link, 0.0, _library(board, turn)) or 0.0)
+    return share * (ck.off_the_top(link.top_is) if link.top_is else 1.0)
 
 
 def _condition(note: Note) -> float:
@@ -1270,6 +1313,8 @@ def uses(
     if link.back_face:
         once = transformed_once(mana_value, board, link.loyalty_wait, link.loyalty)
         return at_once.on_turns(link, board, once)
+    if board.token_fires and link.token_event is not None:
+        return at_once.on_turns(link, board, board.token_fires)
     if on_its_leaving(link, stays):
         # on the card's own leaving; an ability of a permanent that works
         # only from the graveyard, once, when it is there
@@ -1744,14 +1789,15 @@ def draw_impact(
     a use from the hand the alternative to casting, the best face)."""
     from mtg_utils._analysis.links import faces
 
-    if card.get("layout") == "adventure" and (halves := faces.reads(card, board)):
+    apart = card.get("layout") == "adventure" or is_split(card)
+    if apart and (halves := faces.reads(card, board)):
         # each half at its own counted casts, shares of the same copies seen: they add
         got = [
             draw_impact(one.card, one.board, accepts=accepts, deck=deck)
             for one in halves
         ]
         best = max(got, key=lambda pair: pair[0])
-        return sum(each for each, _link in got), best[1]
+        return faces.joined(halves, [each for each, _link in got]), best[1]
     links = counted_links(card, accepts=accepts)
     if not links:
         return (0.0, None)
@@ -2287,8 +2333,9 @@ def price_only(card: dict, link: DrawLink, board: Board) -> bool:
     return got.yours > 0 and not got.theirs
 
 
-#: The share of an optional discard's uses that what it pays for counts: (link, its
-#: own uses) -> share (``paid.share``, handed in by the registry).
+#: The share of the uses of a discard you choose to make, or of an ability's cost, that
+#: what it pays for counts: (link, its own uses) -> share (``paid.share``, handed in by
+#: the registry).
 Paid = Callable[[DrawLink, float], float]
 
 
@@ -2335,10 +2382,11 @@ def link_lost(
         * (1 - having.other_arm(link.or_pays, turn))
         for turn, count in profile
     )
-    if yours and link.declinable and paid is not None:
-        # a card given up for what an "if you do" waits on: one use, one payment
+    if yours and paid is not None and (link.declinable or is_price(link)):
+        # a card given up for what an "if you do" waits on, or as an ability's cost: one
+        # use, one payment
         lost_yours *= paid(link, sum(n for _t, n in profile))
-    if yours and is_price(link):
+    elif yours and is_price(link):
         lost_yours *= _as_often_as_it_returns(card, link, board, profile)
     return Lost(theirs * lost_theirs * share, yours * lost_yours * share)
 

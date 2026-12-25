@@ -18,6 +18,7 @@ from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links import save_impact as sv
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.ambush_impact import ambush
 from mtg_utils._analysis.links.cost_changes import card_cost_links
@@ -150,6 +151,8 @@ def test_a_chosen_zero_is_a_quick_pass_reading(name):
             mu.ABOVE_ITS_PRICE,
             # a warped creature with nothing else of its own for its one turn (shapes-4)
             ct.WARPED_NOTHING,
+            # a save of a permanent whose own count shows no leaving of it (G778 (2))
+            sv.NEVER_LEAVES,
         }
         == ac.QUICK_ZEROS
     )

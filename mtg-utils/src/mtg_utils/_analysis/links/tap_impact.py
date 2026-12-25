@@ -61,6 +61,7 @@ alone; STATED otherwise, KEPT DOWN always, and everything on Brawl and Commander
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
@@ -72,10 +73,12 @@ from mtg_utils._analysis.links import (
     legacy,
 )
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.arrivals_impact import arrival_rows
 from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     from_turn,
+    impact,
     printed_value,
     rated_by_its_stay,
     refill_of,
@@ -165,6 +168,10 @@ STUN_ON_TAPPED = "unsized: stun counters on a creature already tapped: no number
 #: The conservative rule's once; the word names its reason.
 COUNTED_ONCE = "stated: counted once"
 
+#: The zero answer of what holds a creature down that the card removes every time
+#: (:func:`not_removed`), as a shrink on such a creature has one.
+ALREADY_REMOVED = "the same card's removal number removes the creature it locks"
+
 WORDS: tuple[str, ...] = (
     OWN_TAP,
     NONCREATURE_TAP,
@@ -180,6 +187,7 @@ WORDS: tuple[str, ...] = (
     UNTAPPED_UNREAD,
     TARGET_TAPPED,
     STUN_ON_TAPPED,
+    ALREADY_REMOVED,
     CONDITIONAL_LOCK,
     GRANTED,
     AS_ONE,
@@ -259,7 +267,9 @@ def zero_word(card: dict, link: TapLink, board: Board) -> str:
             return UNTAPPED_UNREAD
         if legacy.A_CONDITION in link.unpriced:
             return CONDITIONAL_LOCK
-        return OWN_TAP if link.side == "yours" else ""
+        if link.side == "yours":
+            return OWN_TAP
+        return "" if not_removed(card, board) else ALREADY_REMOVED
     if link.granted:
         return GRANTED
     if link.who == "unknown":
@@ -278,6 +288,8 @@ def zero_word(card: dict, link: TapLink, board: Board) -> str:
         return NONCREATURE_TAP if link.verb == TAP else NO_ARRIVAL_INPUT
     if not board.reads(link.narrowed):
         return NARROWING_UNREAD
+    if link.who == "bearer" and not not_removed(card, board):
+        return ALREADY_REMOVED
     return ""
 
 
@@ -315,6 +327,22 @@ def bearer_tapped(card: dict, link: TapLink, board: Board) -> float:
     itself, players = _its_own_tap(card, board), _players(link, board)
     found = board.timed_takes(((_THEIRS, players),), board.names((TAPPED,)), 1)
     return held * (itself + (1 - itself) * found)
+
+
+def not_removed(card: dict, board: Board) -> float:
+    """The share of an Aura's casts whose creature the same card does not remove as well
+    ("Enchanted creature can't attack or block. {2}{W}: Exile enchanted creature."): one
+    creature a cast, so what is removed is the removal number's alone and what holds it
+    down counts on the other casts, never the two added. LOW: the turns it was held
+    before the removal was paid for are not counted."""
+    removed, _link = impact(card, board, _THEIRS, accepts=lambda one: one.on_host)
+    if not removed:
+        return 1.0
+    held = board.timed_takes(((_THEIRS, board.opponents),), 1, 1) * board.kill_level
+    cast_on = held * sum(share for _turn, share in arrival_rows(card, board))
+    if not cast_on or math.isclose(removed, cast_on):
+        return 0.0
+    return max(0.0, 1 - removed / cast_on)
 
 
 def link_words(link: TapLink) -> frozenset[str]:
@@ -484,9 +512,10 @@ def link_tapped(card: dict, link: TapLink, board: Board) -> LinkTapped:
         # a stun counter on a target that is tapped already: no tap of its own
         kept = _tapped(link, card, board, holds_on) * (link.kept or 0)
         return LinkTapped(kept=kept, words=words)
+    alone = not_removed(card, board) if link.who == "bearer" else 1.0
     if link.verb == KEEPS_DOWN:
         held = turns_out(mana_value, board, stays, 1) * bearer_tapped(card, link, board)
-        return LinkTapped(kept=held, words=words)
+        return LinkTapped(kept=held * alone, words=words)
     if link.verb == ENTERS_TAPPED:
         entered = (
             _players(link, board)
@@ -495,7 +524,7 @@ def link_tapped(card: dict, link: TapLink, board: Board) -> LinkTapped:
             * sum(n * holds_on(t) for t, n in turn_weights(mana_value, board, stays))
         )
         return LinkTapped(entered=entered, words=words)
-    tapped = _tapped(link, card, board, holds_on)
+    tapped = _tapped(link, card, board, holds_on) * alone
     if (reached := gates.arm_reached(link, card, board)) is not None:
         tapped *= reached
     # an X that is loyalty is no X of mana
@@ -643,6 +672,7 @@ def link_value(card: dict, link: TapLink, board: Board) -> tuple[float, str]:
 
 
 __all__ = [
+    "ALREADY_REMOVED",
     "AS_ONE",
     "CONDITIONAL_LOCK",
     "COUNTED_ONCE",
@@ -674,6 +704,7 @@ __all__ = [
     "link_tapped",
     "link_value",
     "link_words",
+    "not_removed",
     "permanents_tapped",
     "zero_word",
 ]

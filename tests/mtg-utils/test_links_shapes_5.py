@@ -67,8 +67,8 @@ def figure(name: str, family: str, part: str) -> float:
             "Herbology Instructor // Malady Invoker",
             "removal",
             "turned over: theirs",
-            0.118,
-            0.143,
+            0.14,  # its own share of turning over: .611 turns for the pooled .513
+            0.172,
         ),
         # fourteen Treasures as Smaug dies: .44 Smaugs, .78 of them gone in time
         ("There and Back Again", "mana", "made", 4.3, 5.3),

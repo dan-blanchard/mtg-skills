@@ -46,7 +46,8 @@ def test_the_hand_figures(name, family, part, low, high):
 
 def test_a_token_that_attacks_beside_the_other_grows():
     bodies = _figures("Invasion of Kylem", "creature tokens' bodies")
-    assert 0.1 <= bodies["turned over: their own boosts"] <= 0.2
+    # .16 at the share of every such Siege's casts, .58 / .41 of it at Kylem's own
+    assert 0.2 <= bodies["turned over: their own boosts"] <= 0.27
 
 
 def test_a_land_behind_is_no_back_that_comes_as_its_front_dies():

@@ -7952,7 +7952,10 @@ def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
         if event in _LEAVE_EVENTS:
             # "When ~ dies or is put into exile" (Syr Vondam, Sunstar
             # Exemplar): phase types one trigger per destination, each with
-            # the same instruction; the object leaves once, by one of them
+            # the same instruction; the one object leaves once, by one of them.
+            # Of the many that "whenever another creature you control dies or is
+            # put into exile" watches some go each way: two events, two keys,
+            # where a count of its own answers each
             for other_index, other in enumerate(tree.units[:index]):
                 if (
                     other.origin == "trigger"
@@ -7960,6 +7963,10 @@ def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
                     and repr(_watched(other)) == repr(_watched(unit))
                     and repr(getattr(other.node, "execute", None))
                     == repr(getattr(unit.node, "execute", None))
+                    and (
+                        tag_of(_watched(unit)) in _ONE_OBJECT
+                        or how_often.one_count(tree, unit, other)
+                    )
                 ):
                     return ability_key(tree, other_index, other)
     return f"{name}|{index}"
@@ -7967,6 +7974,8 @@ def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
 
 #: The trigger events of an object leaving the battlefield, by destination.
 _LEAVE_EVENTS: frozenset[str] = frozenset({"dies", "changes_zone", "leaves"})
+#: What a trigger watches where that is one object: the card, or what it is attached to.
+_ONE_OBJECT: frozenset[str] = frozenset({"SelfRef", "AttachedTo"})
 
 
 def _is_loyalty(unit: AbilityUnit) -> bool:
@@ -9314,11 +9323,19 @@ def arms_read(card: dict, verbs: frozenset[str]) -> dict[GroupKey, dict[str, boo
     unparsed (:data:`UNPARSED`), which may be one. Each family's read of
     ``impact.unread_arms``, which holds a group where such an arm has no
     counted link (:func:`leave_arms_read`, ``mana.mana_arms_read``,
-    ``bodies.body_arms_read``)."""
+    ``bodies.body_arms_read``). The first arm of an "if you don't" that brings a card
+    is the card number's, whose share the other arm is less (``gates.missed``)."""
+    from mtg_utils._analysis.links.gates import drawn_first
+
     read = verbs | {UNPARSED}
+    found = outcome_arm_verbs(card)
+    drawn = drawn_first(card) if found else frozenset()
     return {
-        group: {arm: bool(held & read) for arm, held in arms.items()}
-        for group, arms in outcome_arm_verbs(card).items()
+        group: {
+            arm: bool(held & read) and not (arm == "rest" and group in drawn)
+            for arm, held in arms.items()
+        }
+        for group, arms in found.items()
     }
 
 

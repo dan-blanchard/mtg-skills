@@ -90,6 +90,8 @@ _SUBTYPE = "Subtype:"
 #: The predefined tokens with "Sacrifice this token" in their own rule (CR 111.10).
 #: phase's event of counters put on a permanent, and its word for a +1/+1 counter.
 _COUNTERS, _PLUS_ONE = "counter_added", "P1P1"
+#: ... for the cards a permanent exiled.
+_WITH_IT = "CardsExiledBySource"
 #: phase's events a sacrifice of yours brings.
 _GOES = frozenset({"sacrificed", "leaves", "dies"})
 #: phase's event of an action a player does, which names the actions as it names the
@@ -1118,6 +1120,122 @@ def beside(card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board) -> fl
         gave += kind.counts(card, unit, board, named)
     out = sum(w for _t, w in turn_weights(printed_value(card), board, stays_as(card)))
     return gave / out if out else 0.0
+
+
+def tally_asked(unit: AbilityUnit) -> tuple[str, int] | None:
+    """What the condition of ``unit`` asks of its own permanent that the card's own
+    LINES put there, with how many: the counters of a kind on it ("five or more growth
+    counters"; a +1/+1 counter other cards put there too), the cards exiled with it (CR
+    607.2a). It is counted from those lines' events, whoever brings them (G779): what
+    the card does itself (Veteran Survivor), or what the average deck does (Comforting
+    Counsel's "whenever you gain life", .40 times a copy; the decks that chose it, 3.11:
+    :data:`TALLIED_LOW`). ``None`` for any other condition."""
+    from mtg_utils._analysis.links import holds
+
+    cond = cast("Any", holds.unwrapped(getattr(unit.node, "condition", None)))
+    if tag_of(cond) == "HasCounters":
+        kind = str(getattr(cond.counters, "data", ""))
+        capped = isinstance(getattr(cond, "maximum", None), int)
+        return (
+            (kind, cond.minimum) if kind and kind != _PLUS_ONE and not capped else None
+        )
+    least = fixed_count(getattr(cond, "rhs", None))
+    counted = tag_of(getattr(getattr(cond, "lhs", None), "qty", None))
+    if counted != _WITH_IT or getattr(cond, "comparator", "") != "GE" or not least:
+        return None
+    return _WITH_IT, least
+
+
+#: The words of a figure read on such a condition: counted from the card's own lines'
+#: events, and, where those are events of a deck (a counter's, never a card exiled with
+#: it), LOW in one built to bring them.
+TALLIED = "its condition counted from its own lines' events"
+TALLIED_LOW = f"{TALLIED}, at the average deck's rate: LOW in a deck built for them"
+
+
+def tally_word(link: object, card: dict) -> str:
+    """The word of a figure read by :func:`tallied`."""
+    from mtg_utils._analysis.links import gates
+
+    at = gates.unit_of(card, link)
+    asked = None if at is None else tally_asked(at[0].units[at[1]])
+    if asked is None:
+        return ""
+    return TALLIED if asked[0] == _WITH_IT else TALLIED_LOW
+
+
+def _adds_one(
+    card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board
+) -> Callable[[int], float] | None:
+    """PER TURN OUT: how often on each own turn the card's own lines add one to what
+    ``unit`` asks (:func:`tally_asked`): a counter at its events' counted rate
+    (``nth_event``), a card exiled out of a graveyard as the graveyard number counts
+    those lines, evenly over the turns out; ``None`` where one of them is uncounted."""
+    from mtg_utils._analysis.links import graveyard_impact, nth_event
+    from mtg_utils._analysis.links.impact import printed_value, stays_as, turn_weights
+
+    asked = tally_asked(unit)
+    if asked is None:
+        return None
+    kind, least = asked
+    if kind != _WITH_IT:
+        nth = nth_event.of_its_own(tree, kind, least)
+        return None if nth is None else lambda turn: nth.rate(board, turn)
+    lines = {
+        f"{tree.name}|{index}"
+        for index, one in enumerate(tree.units)
+        if any(getattr(c.node, "destination", None) == "Exile" for c in one.effects)
+    }
+    moves = [lk for lk in graveyard_impact.counted_links(card) if lk.unit in lines]
+    if not lines or {link.unit for link in moves} != lines:
+        return None
+    gone = sum(graveyard_impact.link_moved(one, card, board).worth for one in moves)
+    out = sum(w for _t, w in turn_weights(printed_value(card), board, stays_as(card)))
+    each = gone / out if out else 0.0
+    return lambda _turn: each
+
+
+def tallied(link: object, card: dict, board: Board) -> Callable[[int], float] | None:
+    """The chance on each own turn that the card's own lines have brought as many as the
+    condition of ``link`` asks (:func:`tally_asked`): of the copies out on that turn,
+    each from the turn after it came (``nth_event.reached``); ``None`` for a condition
+    that asks another thing, or where nothing counts one of those lines."""
+    from mtg_utils._analysis.links import gates, nth_event
+    from mtg_utils._analysis.links.impact import (
+        arrival_profiles,
+        printed_value,
+        stays_as,
+    )
+
+    at = gates.unit_of(card, link)
+    asked = None if at is None else tally_asked(at[0].units[at[1]])
+    if at is None or asked is None:
+        return None
+    often = _adds_one(card, at[0], at[0].units[at[1]], board)
+    if often is None:
+        return None
+    out: dict[int, float] = {}
+    held: dict[int, float] = {}
+    for came, turns in arrival_profiles(printed_value(card), board, stays_as(card)):
+        for turn, weight in turns:
+            there = nth_event.reached(asked[1], often, came, turn)
+            out[turn] = out.get(turn, 0.0) + weight
+            held[turn] = held.get(turn, 0.0) + weight * there
+    return lambda turn: held[turn] / out[turn] if out.get(turn) else 0.0
+
+
+def tally_share(link: object, card: dict, board: Board) -> float | None:
+    """:func:`tallied` over the turns the card is out, one share, as ``gates.share``
+    gives the ones a file counts."""
+    from mtg_utils._analysis.links.impact import printed_value, stays_as, turn_weights
+
+    there = tallied(link, card, board)
+    if there is None:
+        return None
+    turns = turn_weights(printed_value(card), board, stays_as(card))
+    every = sum(weight for _turn, weight in turns)
+    held = sum(weight * there(round(turn)) for turn, weight in turns)
+    return held / every if every else None
 
 
 def on[L](link: L, card: dict, board: Board) -> L:

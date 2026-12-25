@@ -250,7 +250,8 @@ def test_haste_beside_a_card_drawn_waits_for_a_creature_of_that_turn():
     ("name", "part", "before"),
     [
         ("Mardu Monument", ATTACKS, 0.733),
-        ("Push // Pull", OWN_ATTACK, 0.418),
+        # Pull at its own six mana (CR 709.3a): .418 x .658 / .526 of the copies cast
+        ("Push // Pull", OWN_ATTACK, 0.52),
     ],
 )
 def test_the_haste_read_before_stays(name, part, before):

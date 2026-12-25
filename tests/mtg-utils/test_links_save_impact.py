@@ -295,5 +295,6 @@ def test_nothing_reads_the_number():
         # its word of a save the body it saves already counts
         "_analysis/links/ability_classes.py",
         "_analysis/links/families.py",
+        "_analysis/links/paid.py",  # its word of a save nothing is seen to ask for
         "_analysis/links/protection_impact.py",
     ]

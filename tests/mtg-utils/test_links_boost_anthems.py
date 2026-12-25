@@ -152,7 +152,9 @@ def test_many_keywords_read_each_column_on_the_body_after_the_grant(board, hand)
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 0.5739), (COMMANDER, 0.4461)],  # own-turns and own-kinds
+    # own-turns and own-kinds; the Skeletons are among the others, a Zombie is none
+    # (0.5739 and 0.4461 with it in their count)
+    [(LIMITED, 0.5371), (COMMANDER, 0.3977)],
 )  # own-turns
 def test_the_arms_of_one_static_add(board, hand):
     """Death Baron ("Skeletons you control and other Zombies you control get +1/+1

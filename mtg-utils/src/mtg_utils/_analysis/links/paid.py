@@ -11,7 +11,9 @@ payment (:attr:`Bought.chance`).
 
 The most, never the sum: an ability that buys two things pays once, and one with OPTIONS
 as often as any of them can be used (:func:`_any_of`: their chances independent), never
-more often than it comes. A turning to the card's other face that was counted on the
+more often than it comes. A save of the ability's own card is counted only where it met
+an answer: where it buys nothing else, the payment is made at the ability's own uses
+(:attr:`Bought.saves`). A turning to the card's other face that was counted on the
 card itself is paid as often as it was counted. What only kills is paid for as often as
 it kills, whether or not the creature comes back; a spell's price with every cast. Where
 nothing the ability buys has a number, or one of the numbers hands over no uses
@@ -41,7 +43,10 @@ import math
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.links import land_uses
+from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cost_changes import FREE_CAST
+from mtg_utils._analysis.links.effect_events import TAPS_ITSELF
+from mtg_utils._analysis.links.labels import blinks
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -59,6 +64,12 @@ TURNED = "its other face, as often as counted"
 #: The words of a price that has no figure (:func:`no_figure_says`).
 NO_FIGURE = "a price no figure holds"
 OWN_RATE = "paid at the ability's own rate: nothing it buys says how often it is used"
+#: The same where all it buys is a save of its own card (:attr:`Bought.saves`).
+SAVES_RATE = "paid at the ability's own rate: its save counts where it met an answer"
+#: The words of a creature its own ability brings home (:func:`brings_itself_home`), and
+#: the row that says how often it does.
+BROUGHT_HOME = "brought home by its own ability: sometimes"
+HOME_ROW = "R2E.home.n2"
 #: The kinds of a price that is no creature, and the creature it may fall back on.
 LAND = "land"
 TOKEN = "token"
@@ -90,6 +101,10 @@ class Bought(NamedTuple):
     #: (``back_face.counted``): it is paid as often as that, the payment's own reading
     #: aside (G760 (3)).
     counted: bool = False
+    #: Whether all it buys is a save of its own card, which its number counts only where
+    #: an answer was met: a use that met none is paid for all the same (CR 602.2b), so
+    #: the uses are the ability's own (G778 (1)).
+    saves: bool = False
 
 
 def is_payment(link: DeathLink) -> bool:
@@ -115,6 +130,7 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     from mtg_utils._analysis.links import at_once, back_face, gates
     from mtg_utils._analysis.links import families as fa
     from mtg_utils._analysis.links import impact as im
+    from mtg_utils._analysis.links import save_impact as sv
     from mtg_utils._analysis.links.boosts import card_boost_links
 
     row = fa.by_name("leave" if hasattr(link, "role") else "draw")
@@ -126,32 +142,46 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     # what the line does: whether it waits on the payment, its option, its family's
     # word, its uses, what it kills (none for another effect)
     does: list[tuple[bool, Any, str, float | None, float | None]] = []
+    placed: set[int] = set()  # those whose uses are the events they count
+    beside: set[int] = set()  # events read beside a counted effect
     # a one-turn boost whose uses are those it is paid for already
     priced = False
+    needless: list[str] = []  # a save that nothing is seen to ask for
+    # the saves of its own card, by the answers they met
+    saves: list[tuple[bool, Any, str, float | None, float | None]] = []
     # an ability an Aura or Equipment hands out buys what IT does, not the boost its
     # line gives beside it (Lunarch Mantle's +2/+2)
     handed = _is_handed(link) and any(
         _is_handed(got) and got.unit == unit for got in card_boost_links(card)
     )
     for fam in fa.FAMILIES:
-        if fam.counted is None or fam.value is None:
-            continue
-        for side in ("theirs",) if fam.name == "leave" else fam.sides:
+        if fam.counted is None or fam.value is None or fam.name == "body":
+            continue  # (the tokens counted are those whose bodies it buys)
+        for side in fam.sides:
             for got in fam.counted(card, side):
                 at = fam.unit(got)
                 mine = at == unit if at else getattr(got, "ability", "") == link.ability
-                if not mine or fam.role(got) == "cost" or _pays(got):
+                if not mine or fam.role(got) == "cost" or _pays(got) or _life_paid(got):
                     continue
+                if side == "yours" and not _comes_back(got):
+                    continue  # what it takes of yours is a gain only as it comes home
                 if handed and not _is_handed(got):
                     continue
-                if getattr(got, "alongside", False):
-                    continue  # an event beside: the payment is the counted effect's
                 if getattr(got, "what", "") == FREE_CAST:
                     continue  # the mana of a card the draw link already buys
+                if getattr(got, "verb", "") == TAPS_ITSELF:
+                    continue  # its own tap is a drawback, not what it is paid for
                 found = fam.value(card, got, side, board, lambda _status: None)
                 if not found:
+                    if fam.why and fam.why(card, got, board) == sv.NEVER_LEAVES:
+                        needless.append(fam.label or fam.name)
                     continue
                 used = fa.times_used(fam, card, got, side, board)
+                if fam.name == "protection" and got.protects == "self" and used:
+                    option = getattr(got, "option", None)
+                    waits = bool(getattr(got, "conditional", False))
+                    saves.append((waits, option, fam.label or fam.name, used, None))
+                    continue
                 if used is not None and _only_its_rider(link, got):
                     # as often as the tap finds a creature, "if you do" once
                     used = min(used, found) * board.conditional
@@ -162,13 +192,19 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                     parts = fam.parts(card, got, side, board) if fam.parts else ()
                     used = next((n for _p, u, n in parts if u == fam.units[0]), None)
                 kills_here = None
-                if fam.name == "leave":
+                if fam.name == "leave" and side == "theirs":
                     # a creature that comes back was there to be taken all the same
                     kept = im.kept_away(card, got, board) if got.creature else 1.0
                     kills_here = found / (kept or 1.0)
+                if used is None and (
+                    used := _placed(fam.name, link, got, card, board, found)
+                ):
+                    placed.add(len(does))
                 waits = getattr(got, "conditional", False)
                 own = fam.name == "boost" and ab.ability_link(got, card)
                 priced = priced or (own and bool(got.price))
+                if getattr(got, "alongside", False):
+                    beside.add(len(does))
                 does.append(
                     (
                         bool(waits) and not gates.waits_on_what_it_gives(got),
@@ -179,11 +215,29 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                     )
                 )
     asked = _on_resolution(link) and any(waits for waits, *_rest in does)
+    chance = board.conditional if asked and not priced else 1.0
+    # an event counted is at the condition already, and the chance is asked below
+    does = [
+        (*one[:3], one[3] / chance, one[4]) if at in placed and one[3] else one
+        for at, one in enumerate(does)
+        # the payment is the counted effect's, an event beside it only where none is
+        if at not in beside or len(beside) == len(does)
+    ]
     if asked:
         # what the line gives without the payment is not bought ("create two tokens.
         # You may sacrifice a creature. If you do, draw a card")
         does = [one for one in does if one[0]]
-    chance = board.conditional if asked and not priced else 1.0
+    if needless and not does:
+        return Bought(0.0, tuple(needless))
+    rate = fa.times_used(row, card, link, "yours", board) if row.name == "leave" else 0
+    if saves and all(waits for waits, *_rest in does):
+        # nothing else, or a rider some uses bring ("if the sacrificed creature was a
+        # Human"): no number counts every use
+        own_uses = _its_own_uses(card, unit, board) or rate
+        said = tuple(dict.fromkeys(word for _waits, _option, word, *_rest in saves))
+        return Bought(own_uses or None, said, saves=True)
+    # beside another effect a save is one more thing a use may be for ("Choose one -")
+    does += saves
     most: dict[Any, float] = {}
     kills: dict[Any, float] = {}  # what each option kills
     more: set[Any] = set()  # the options that buy something else too
@@ -198,13 +252,81 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
             # what only kills: nobody pays for a use that finds nothing to kill (a
             # spell's price is paid with every cast)
             most[option] = min(most[option], kills[option] / chance)
-    rate = fa.times_used(row, card, link, "yours", board) if row.name == "leave" else 0
     known = does and all(used is not None for *_kind, used, _kills in does)
     return Bought(
         _any_of(list(most.values()), rate or 0.0) if known else None,
         tuple(dict.fromkeys(word for _waits, _option, word, *_rest in does)),
         chance,
     )
+
+
+def _its_own_uses(card: dict, unit: str, board: Board) -> float:
+    """How often the ability of the unit named ``unit`` is used, read off its own line
+    alone (``effect_events_impact.unit_uses``): what it pays with is asked for there."""
+    from mtg_utils._analysis.links import effect_events_impact as ei
+
+    face, _, index = unit.rpartition("|")
+    return ei.unit_uses(card, face, int(index), board) if index.isdigit() else 0.0
+
+
+def _placed(
+    fam: str,
+    link: Any,  # noqa: ANN401 - the payment, any family's link
+    got: Any,  # noqa: ANN401 - what it buys
+    card: dict,
+    board: Board,
+    found: float,
+) -> float | None:
+    """How often ``got``, whose number reads ``found``, comes where that number hands
+    over no uses but counts an event a use: a creature's counters placed, a card put
+    onto the battlefield, a printed number of tokens made, one of the events no other
+    number reads. Nobody pays an ability's price for a card that is not there, or for
+    counters with no creature to take them (CR 601.2c, 602.2b). ``None``: one use brings
+    more than one, by a number no text prints, or ``link`` is a spell's own price, paid
+    with every cast."""
+    from mtg_utils._analysis.links import impact as im
+    from mtg_utils._analysis.links.arriving_bodies import link_arrived
+    from mtg_utils._analysis.links.boost_impact import link_boosted
+    from mtg_utils._analysis.links.families import EFFECT_EVENTS
+
+    if getattr(link, "delivery", "") == "spell" and not _on_resolution(link):
+        return None
+    if fam == "boost" and got.held == "counter" and got.count and got.each_of == 1:
+        if got.who not in ("self", "one"):
+            return None
+        return link_boosted(got, card, board).events / int(got.count) or None
+    if fam == "enters" and got.count == "one":
+        return sum(link_arrived(got, card, board).events[:-1]) or None
+    if fam == EFFECT_EVENTS and (got.amount or 1) == 1:
+        return found
+    if fam == "token body" and got.count:
+        return im.body_worth(card, got, board) / int(got.count) or None
+    return None
+
+
+def _comes_back(link: Any) -> bool:  # noqa: ANN401
+    """Whether a leave link of yours is a gain: the card brought home to your hand, not
+    where another arm of its instruction went first ("Otherwise, you may return this
+    creature"), or a permanent of yours that leaves and comes back."""
+    return _goes_home(link) or blinks(link)
+
+
+def _goes_home(link: Any) -> bool:  # noqa: ANN401
+    mine = link.whose == "self" and link.to == "hand" and link.role == "effect"
+    return mine and not link.branch
+
+
+def brings_itself_home(link: Any) -> bool:  # noqa: ANN401
+    """Whether a leave link is a creature's own ability returning it to its owner's hand
+    ("{1}{G}, {T}, Discard a card: Return this creature to its owner's hand"): what it
+    gains stands on no number, so row :data:`HOME_ROW` says how often it is used."""
+    return _goes_home(link) and link.creature and link.delivery == "activated"
+
+
+def home_share(link: Any) -> float:  # noqa: ANN401
+    """The share of its own uses a leave link is read at: row :data:`HOME_ROW`'s for a
+    creature its own ability brings home, 1 for any other."""
+    return qp.factor(qp.row(HOME_ROW)) if brings_itself_home(link) else 1.0
 
 
 def _life_paid(link: Any) -> bool:  # noqa: ANN401 - any family's link
@@ -281,7 +403,8 @@ def counted(card: dict, board: Board) -> Callable[[DeathLink, float], float]:
         if link.delivery == "state" and link.whose == "self":
             return 0.0  # a Saga creature's own end: its body's stay stops there
         if not is_payment(link):
-            return 0.0 if own and _said_by_its_body(card, link) else own
+            told = own and _said_by_its_body(card, link)
+            return 0.0 if told else own * home_share(link)
         buys = bought(card, link, board)
         uses = buys.uses
         if uses is None and _uncounted(card, link, board):
@@ -607,8 +730,8 @@ def words(card: dict, links: list[DeathLink], board: Board) -> tuple[str, ...]:
         got = bought(card, link, board)
         if got.what:
             out.append(f"{PAID_FOR}: {', '.join(got.what)}")
-        if got.uses is None:
-            out.append(OWN_RATE)
+        if got.saves or got.uses is None:
+            out.append(SAVES_RATE if got.saves else OWN_RATE)
     return tuple(dict.fromkeys(out))
 
 

@@ -471,3 +471,72 @@ def test_a_body_made_at_a_hit_reads_the_same_hits() -> None:
         if family.family == "bodies made (no token)"
     )
     assert 4.9 < points < 5.4
+
+
+def _points(name: str, family: str) -> float:
+    """The points of win chance a family reads a card at, its first figure."""
+    readout = card_readout(testkit.test_card(name), LIMITED)
+    return next(f.figures[0].value for f in readout.families if f.family == family)
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "low", "high"),
+    [
+        # "as long as there are three or more cards exiled with this creature": it exiles
+        # .81 a game over 3.4 turns out, .24 a turn, so three by the sixth turn after it
+        # came .18 of the time; over its turns out .05, not the general .5 (6.84, 1.03)
+        ("Veteran Survivor", "boosts", 0.5, 0.75),
+        ("Veteran Survivor", "protection", 0.05, 0.1),
+        # five growth counters, one each time you gain life (.09 to .19 a turn): 14.7
+        ("Comforting Counsel", "boosts", 0.02, 0.1),
+    ],
+)
+def test_a_condition_the_card_alone_feeds_is_there_as_its_lines_bring_it(
+    name: str, family: str, low: float, high: float
+) -> None:
+    assert low < _points(name, family) < high
+
+
+# invariant: a line that asks a spell of one mana value is no count of your casts
+def test_a_feeding_line_with_a_condition_of_its_own_is_not_counted() -> None:
+    card = testkit.test_card("Obscura Ascendancy")
+    (tree,) = trees_for(card)
+    assert fed.tally_asked(tree.units[1]) == ("soul", 5)
+    assert _points("Obscura Ascendancy", "boosts") == pytest.approx(1.05, abs=0.01)
+
+
+@pytest.mark.parametrize(
+    ("name", "want", "tallied"),
+    [
+        # "as long as this has three (four) or more +1/+1 counters on it": the number of
+        # a growing body reads that threshold itself, and the tally leaves it alone
+        ("Skyknight Squire", 3.52, 3.16),
+        ("Vadmir, New Blood", 3.50, 2.13),
+    ],
+)
+def test_a_threshold_of_its_own_plus_one_counters_is_no_tally(name, want, tallied):
+    got = boosted(testkit.test_card(name), LIMITED).yours
+    assert got == pytest.approx(want, rel=0.02)
+    assert abs(got - tallied) > 0.05 * want
+
+
+@pytest.mark.parametrize(
+    ("name", "want", "said"),
+    [
+        # the third card it exiles by itself, one a second main phase it is tapped in
+        ("Veteran Survivor", 0.606, fed.TALLIED),
+        # a counter each time you gain life: .40 times a copy in the average deck, 3.11
+        # in the decks that chose it (2,708 logged copies), so LOW there (G779)
+        ("Comforting Counsel", 0.048, fed.TALLIED_LOW),
+    ],
+)
+def test_a_threshold_counted_from_its_own_lines_events_says_so(name, want, said):
+    read = card_readout(testkit.test_card(name), LIMITED)
+    (got,) = (
+        figure
+        for family in read.families
+        for figure in family.figures
+        if (family.family, figure.part) == ("boosts", "yours")
+    )
+    assert got.value == pytest.approx(want, abs=0.001)
+    assert said in got.words

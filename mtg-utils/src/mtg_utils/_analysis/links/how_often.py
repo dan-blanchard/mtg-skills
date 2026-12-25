@@ -281,6 +281,37 @@ def bearer_stays(event: object) -> Stays:
     return "other" if row == ITS_PERMANENT_LEAVES else ""
 
 
+def one_count(tree: ConceptTree, unit: AbilityUnit, other: AbilityUnit) -> bool:
+    """Whether what two triggers wait for has no two counts: one row holds both (an
+    artifact put into a graveyard and one put into exile both leave; the creatures that
+    die are some of those that leave), or nobody counted one of them."""
+    from mtg_utils._analysis.links.boosts import _event_facts
+
+    rows = [
+        str(_event_facts(tree, one)["event_row"]).replace(DYING, "")
+        for one in (unit, other)
+    ]
+    return not all(rows) or rows[0] == rows[1]
+
+
+def of_a_token(tree: ConceptTree, token: object, trigger: object) -> Event | None:
+    """The event the ``trigger`` a made ``token`` has waits for, read on the token as a
+    face of its own (CR 111.3), its own attack at the board's rate; ``None`` for no such
+    trigger, or no row that answers."""
+    from mtg_utils._analysis.links.token_bodies import token_face
+
+    if token is None or trigger is None:
+        return None
+    face = token_face(tree, cast("Any", token))
+    unit = next((one for one in face.units if one.node is trigger), None)
+    if unit is None:
+        return None
+    itself = tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
+    if itself and unit.trigger_event == "attacks":
+        return Event(f"{COMBAT}:attacks")
+    return event_of(face, unit)
+
+
 #: How a trigger names the player whose event it was: "that player", "its controller".
 _ITS_PLAYER = frozenset(
     {

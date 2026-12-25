@@ -54,6 +54,7 @@ from __future__ import annotations
 
 import functools
 from dataclasses import dataclass, replace
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.card_reads import part_of
@@ -165,6 +166,9 @@ TAPS = "a save paid by tapping another creature: the creature tapped unread"
 PHASE_GONE = "phases out: the turn it is gone unread"
 NARROWED = "a save an ability brings for a kind of creature: the share there unread"
 ASKS_KEYWORD = "a save whose condition asks for the keyword itself: its share unread"
+#: A ZERO ANSWER (``ability_classes.ZERO_ANSWERS``, a quick reading, LOW): a back whose
+#: counted share of turns only rises shows no leaving a save could have stopped.
+NEVER_LEAVES = "its counted turns show no leaving of it: nothing seen to save it from"
 WORDS: tuple[str, ...] = (
     GIVES_UP,
     WHOM,
@@ -174,6 +178,7 @@ WORDS: tuple[str, ...] = (
     PHASE_GONE,
     NARROWED,
     ASKS_KEYWORD,
+    NEVER_LEAVES,
     ACTIVATED_SELF,
     ACTIVATED_OTHERS,
     LOYALTY,
@@ -684,6 +689,13 @@ def _rounds_after(link: ProtectionLink, card: dict, board: Board) -> dict[int, f
     return out
 
 
+def _only_comes(board: Board) -> bool:
+    """Whether ``board`` reads a back that no turn of its counted stay shows leaving
+    (``impact.Face.out``: a share of all casts that rises to the end)."""
+    out = board.face.out if board.face is not None else ()
+    return bool(out) and all(now >= was for row in out for was, now in pairwise(row))
+
+
 def _by_use(link: ProtectionLink, card: dict, board: Board) -> Save:
     """A save an ability brings on ``board``: the lasting keyword's reading (its
     share of the departures, ``protection_impact``) times the share of each round it
@@ -712,6 +724,8 @@ def _by_use(link: ProtectionLink, card: dict, board: Board) -> Save:
     if b is not None and _PUT_OR_REMOVE in b.unit_effects:
         marks.append(SPENT_BY_NEXT)
     if link.protects == _SELF:
+        if _only_comes(board):
+            return Save("", link.unit, link.ability, word=NEVER_LEAVES)
         kind = str(bp.kind_of(card_body(card)))
         phi = tuple(
             p * (1 if of is None else of) for p in pi.shares(unit, kind, "attributed")

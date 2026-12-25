@@ -31,8 +31,9 @@ from mtg_utils.testkit import test_card
         ("Bofur, Reliable Guardian // Concerted Care", 0.3935, 0.3733, 0.01),
         # a Spirit, itself, as it enters, on the Spirits' own mix
         ("Rattlechains", 0.2656, 0.2287, 0.01),
-        # a mana ward to your Dragons, 0.95 of them delivered (the grants' formula)
-        ("Dragon's Disciple", 0.0383, 0.0250, 0.01),
+        # a mana ward to your Dragons, 0.95 of them delivered (the grants' formula), a
+        # Human's own (.0383, .0250 with itself among the creatures that may be Dragons)
+        ("Dragon's Disciple", 0.0260, 0.0159, 0.01),
         # a paid save asks its mana
         ("Vanguard of the Rose", 0.844, 0.641, 0.01),
         # a land given up is always there to give (the code's figure, not by hand)

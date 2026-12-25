@@ -28,7 +28,7 @@ from __future__ import annotations
 import functools
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple, Protocol
 
 from mtg_utils._analysis.card_reads import PART, whole
@@ -104,6 +104,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from mtg_utils._analysis.links.draws import DrawLink
     from mtg_utils._analysis.links.life import LifeLink
     from mtg_utils._analysis.links.mana import ManaLink
+    from mtg_utils._analysis.links.token_bodies import TokenBodyLink
 
 #: Whose permanent an event is about, as a wait asks: an opponent's, yours,
 #: or any player's (a trigger on any creature dying: one link is counted
@@ -1153,6 +1154,7 @@ class Face:
     faces that arrived still there (the back's, in place of the card's own stay).
     ``comes``: on the front of a card counted on its own cell, the backs that come on
     each turn, of all the casts; ``row``: the quick pass's row of that count.
+    ``lines``: the front's lines that turn the card over, by unit (:func:`as_it_turns`).
     ``chapters``: on a back that is a Saga counted so, the share of its comings that get
     to each chapter (:func:`at_chapter`)."""
 
@@ -1161,6 +1163,7 @@ class Face:
     comes: tuple[tuple[float, ...], ...] = ()
     row: str = ""
     chapters: tuple[float, ...] = ()
+    lines: tuple[str, ...] = ()
 
     def stay(self, own: float, arrived: int, later: int) -> float:
         """The stay ``own`` of a copy held to this face: at the end of the turn."""
@@ -1191,6 +1194,34 @@ class Face:
             before = _cell(self.out, arrived, later - 1)
             return before - _cell(self.out, arrived, later)
         return gone * (1 - _cell(self.turned, arrived, later - 1))
+
+
+@dataclass(frozen=True)
+class AsItTurns(Face):
+    """The front as the line that turns the card over finds it, at every use: it does
+    its work first and turns the card then ("create a token. Then if you control four or
+    more Wizards, transform", CR 608.2c), so the use that turns it is counted
+    (G778 (4))."""
+
+    def stay(self, own: float, arrived: int, later: int) -> float:
+        return self.used(own, arrived, later)
+
+
+def as_it_turns(link: Any, board: Board) -> Board:  # noqa: ANN401 - any family's
+    """``board`` for a ``link`` of the front's own turning line (:class:`AsItTurns`);
+    as it is for any other line's."""
+    from mtg_utils._analysis.links.gates import line_of
+
+    face = board.face
+    if face is None or not face.lines:
+        return board
+    # a removal link names its unit by its place, a mana link by its ability's key
+    place = getattr(link, "unit_index", None)
+    named = getattr(link, "ability", "") if place is None else f"{link.card}|{place}"
+    if (line_of(link) or named) not in face.lines:
+        return board
+    held = {one.name: getattr(face, one.name) for one in fields(Face)}
+    return replace(board, face=AsItTurns(**held))
 
 
 @dataclass(frozen=True)
@@ -1257,6 +1288,9 @@ class Board:
     #: token's trigger on its own leaving (:func:`as_it_ends`); empty for every other
     #: reading.
     token_ends: tuple[tuple[int, float], ...] = field(default=(), kw_only=True)
+    #: How often what those tokens' own trigger waits for comes on each own turn, over
+    #: the turns they are out (:func:`token_fires`); empty for every other reading.
+    token_fires: tuple[tuple[int, float], ...] = field(default=(), kw_only=True)
     #: Index N: the share of games that last at least N of your own turns
     #: (limited's from ``~/mtg/tuner-work/cause-graph/impact/board_counts.py``,
     #: ``board-counts.txt``, the phantom last turn dropped; Commander's from
@@ -4878,7 +4912,6 @@ def own_end(
     than the removal it buys finds something to take, where it buys one."""
     from mtg_utils._analysis.links import noncreature_impact as nc
 
-    # (a body link carries its face and no ability of its own)
     face = getattr(link, "ability", "") or link.card
     key = f"{face.partition('|')[0]}|ends"
     mine = [one for one in card_leave_links(card) if one.ability == key]
@@ -4915,7 +4948,12 @@ def as_it_ends(
     sacrifices itself too (CR 700.4, 701.21a; ``Board.ends_itself``). For one on the
     leaving of a creature token the card makes, the board says how many of the tokens
     its maker makes leave on each turn (:func:`token_ends`,
-    ``Board.token_ends``)."""
+    ``Board.token_ends``). For any other trigger a token it makes has, how often its
+    event comes over the token's stay (:func:`token_fires`). A link of the line that
+    turns the card over finds the front still up (:func:`as_it_turns`)."""
+    board = as_it_turns(link, board)
+    if (event := getattr(link, "token_event", None)) is not None:
+        return replace(board, token_fires=token_fires(card, link, board, event))
     if not link.own_death:
         return board
     if isinstance(board.face, OneTurn) and not link.delivery.startswith("granted:"):
@@ -5009,15 +5047,9 @@ def token_ends(
     at the share of tokens made on that turn that leave on each later one (the stay by
     class); one its maker sacrifices as the turn ends leaves then. Empty where the
     ability makes no creature token (a Role, an artifact)."""
-    from mtg_utils._analysis.links.token_bodies import card_token_body_links
-
-    ability = getattr(link, "ability", "")
-    face = ability.partition("|")[0]
-    mine = [m for m in card_token_body_links(card) if m.unit.partition("|")[0] == face]
-    made = [m for m in mine if m.unit == ability] or mine
-    if not made:
+    best = _maker_of(card, link, board)
+    if best is None:
         return ()
-    best = max(made, key=lambda one: body_worth(card, one, board))
 
     def gone(at: int, turn: int) -> float:
         if best.one_turn or turn <= at:
@@ -5032,6 +5064,52 @@ def token_ends(
         for turn in range(1, len(board.reaches))
     )
     return tuple((turn, count) for turn, count in left if count > 0)
+
+
+def _maker_of(
+    card: dict,
+    link: DeathLink | DrawLink | LifeLink | ManaLink | BodyLink,
+    board: Board,
+) -> TokenBodyLink | None:
+    """The line of ``card``'s that makes the creature token whose ability ``link`` is,
+    the best where several do; ``None`` where none makes a creature."""
+    from mtg_utils._analysis.links.token_bodies import card_token_body_links
+
+    ability = getattr(link, "ability", "")
+    face = ability.partition("|")[0]
+    mine = [m for m in card_token_body_links(card) if m.unit.partition("|")[0] == face]
+    made = [m for m in mine if m.unit == ability] or mine
+    return max(made, key=lambda one: body_worth(card, one, board), default=None)
+
+
+def token_fires(
+    card: dict,
+    link: DeathLink | DrawLink | LifeLink | ManaLink | BodyLink,
+    board: Board,
+    event: how_often.Event,
+) -> tuple[tuple[int, float], ...]:
+    """How often ``event`` comes on each own turn, what the trigger of a creature token
+    ``link``'s ability makes waits for ("Whenever you cast a noncreature spell, this
+    token deals 1 damage to each opponent"): each token the count reads
+    (:func:`body_worth`), over the turns one made on that turn is out
+    (``boost_impact.token_stay``) as a card's own trigger reads it
+    (``how_often.over``). Empty for a token of one turn, whose stay is half a round."""
+    from mtg_utils._analysis.links.boost_impact import token_stay
+
+    best = _maker_of(card, link, board)
+    if best is None or best.one_turn:
+        return ()
+
+    def comes(at: int) -> dict[int, float]:
+        stay = token_stay(at, board, one_turn=False)
+        return dict(how_often.over(event, board, [(at, stay)]))
+
+    by_turn = {at: comes(at) for at in range(1, len(board.reaches))}
+    fired = (
+        (turn, body_worth(card, best, board, lambda at, t=turn: by_turn[at].get(t, 0)))
+        for turn in by_turn
+    )
+    return tuple((turn, count) for turn, count in fired if count > 0)
 
 
 def leave_turns(
@@ -5500,17 +5578,17 @@ def bodies(card: dict, board: Board) -> float:
     220), an "instead" on a repeating ability by the owner's ruling G57
     (:func:`upgrade_worths`), a group whose arm makes tokens with no counted
     link held (:func:`arms_held`), and the arms of a weighed outcome added
-    (:func:`use_value`). The token count's own rule stays: the best of the
-    card's links, never a sum over its abilities, but for one trigger's two ends and
-    a Saga's chapters (:func:`ends_added`). ``legacy.BODY`` turns back
+    (:func:`use_value`). The best of one ability's links, one trigger's two ends and
+    a Saga's chapters together (:func:`ends_added`), and the sum over its separate
+    abilities (:func:`makers_added`), as every number. ``legacy.BODY`` turns back
     to none each fact the token count does not read yet."""
     from mtg_utils._analysis.links import back_face, faces
 
-    if card.get("layout") == "adventure":
+    if card.get("layout") == "adventure" or is_split(card):
         # each half at its own counted casts, of the same copies (``faces.reads``)
         halves = faces.reads(card, board)
         if halves:
-            return sum(bodies(one.card, one.board) for one in halves)
+            return faces.joined(halves, [bodies(h.card, h.board) for h in halves])
     printed = whole(card)
     if (
         back_face.siege_back(printed)
@@ -5541,7 +5619,39 @@ def bodies(card: dict, board: Board) -> float:
         lambda body: body_worth(card, body, board),
         lambda body: body_readings(card, body, board),
     )
-    return use_value(ends_added(read), board)
+    return makers_added(card, read, board)
+
+
+def makers_added(
+    card: dict, scored: Sequence[tuple[float, BodyLink]], board: Board
+) -> float:
+    """What a card's token makers come to together, one rule for the count and for the
+    tokens' worth (``token_body_impact``): the best link of one ability
+    (:func:`use_value`: the arms of a weighed outcome added), and the abilities added by
+    the rule every number has (:func:`sum_by_ability`; the owner's decision of
+    2026-11-30): Horn of Gondor's soldier as it enters and those its use makes. A copy
+    is cast one way, face up or face down (``choices.CASTINGS``; turned face up, it has
+    already entered, CR 708.8), so what one casting alone has is never added to what the
+    other has (Ponyback Brigade). The tokens one line gives up for its own are taken off
+    those the other makes, once (``token_counts.given_to_another``: Palani's Hatcher's
+    Eggs)."""
+    from mtg_utils._analysis.links.choices import casting_of
+    from mtg_utils._analysis.links.token_counts import given_to_another
+
+    gone = given_to_another(card, board)
+    read = ends_added(
+        [(got * (1 - gone.get(link.ability, 0.0)), link) for got, link in scored]
+    )
+    ways = {casting_of(link.option) for _got, link in read} - {None} or {None}
+    return max(
+        sum_by_ability(
+            outcomes_weighed(
+                [one for one in read if casting_of(one[1].option) in (None, way)],
+                board,
+            )
+        )
+        for way in ways
+    )
 
 
 def ends_added[L: BodyLink](
@@ -6153,12 +6263,26 @@ def _readings(
     return [read(link, value, turn)]
 
 
+def is_split(card: dict) -> bool:
+    """Whether a card is cast as one of two halves (CR 709.3): a split card that is no
+    Room, whose doors have a count of their own (``faces.is_room``)."""
+    return card.get("layout") == "split" and "Room" not in str(card.get("type_line"))
+
+
 def printed_value(card: dict) -> float:
     """The mana a card is cast for: its mana value, an X in its own mana cost
     paid as ``costs.X_COST_VALUE`` (Walking Ballista is cast for more than its
     printed 0; CR 202.3e). An adventurer's or an Omen card's is its permanent's: the
-    record joins both halves' costs."""
+    record joins both halves' costs. A split card's is its cheaper half's: both halves'
+    cost is the card's only outside the stack (CR 709.3a, 709.4), and what a half does
+    is read at that half's own (``faces.reads``)."""
     cost = str(card.get("mana_cost") or "")
+    if is_split(card):
+        halves = [one.strip() for one in cost.split("//")]
+        return min(
+            printed_value({"cmc": mana_value_of_cost(one), "mana_cost": one})
+            for one in halves
+        )
     if card.get("layout") == "adventure":
         cost = cost.partition("//")[0]
     return float(card.get("cmc") or 0) + (X_COST_VALUE if "{X}" in cost else 0.0)
@@ -6843,6 +6967,7 @@ def impact(
 
     # a card that turns over by a counted turning: each face on its own turns; one with
     # an Adventure or an Omen: each half at its own counted casts, of the same copies
+    read_as = faces.reads(card, board)
     turned = [
         impact(
             one.card,
@@ -6853,10 +6978,11 @@ def impact(
             accepts=accepts,
             counted=counted,
         )
-        for one in faces.reads(card, board)
+        for one in read_as
     ]
     if turned:
-        total = min(sum(got for got, _ in turned), _ever(card, board, side))
+        whole_of = faces.joined(read_as, [got for got, _ in turned])
+        total = min(whole_of, _ever(card, board, side))
         return total, max(turned, key=lambda r: r[0])[1]
 
     def read(way: dict, on: Board) -> tuple[float, DeathLink | None]:
@@ -7657,6 +7783,11 @@ _UNRATED_EVENT_WORDS: tuple[str, ...] = (
 )
 
 
+#: The death of the one creature a card haunts (CR 702.55b): no family has its rate,
+#: and the token count, which keeps no such word, reads it as sure.
+_HAUNTED = "triggered:hauntedcreaturedies"
+
+
 def _unrated_trigger(link: object) -> bool:
     """Whether a link is a trigger on an event the board has no rate for."""
     delivery = str(getattr(link, "delivery", ""))
@@ -7669,6 +7800,8 @@ def _unrated_trigger(link: object) -> bool:
         # family); the fact that tells them apart is the backlog's heroic entry's
         # (``deaths._targets_the_card``)
         return False
+    if delivery == _HAUNTED:
+        return True
     return delivery.startswith("triggered") and any(
         word.startswith(_UNRATED_EVENT_WORDS) for word in getattr(link, "unpriced", ())
     )

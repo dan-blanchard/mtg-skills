@@ -96,6 +96,12 @@ PUMPED_DIES = "the creature it pumps dies"
 #: The kind of what a line that counts its own uses counts (:mod:`growing`): its first
 #: use's number as ``least``, each later one's more as ``mana``.
 GROWING = "its uses so far"
+#: The kind of a gate on what the same line offered first and did not give ("If you
+#: can't, create a Treasure token": :func:`missed`), and the conditions that ask it.
+MISSED = "what the same line offered first did not come"
+_IF_MISSED = frozenset(
+    {"Not(ZoneChangedThisWay)", "Not(EffectOutcome[OptionalEffectPerformed])"}
+)
 #: The quick pass's row of such a price in a colour its card does not ask.
 OTHER_COLOUR_ROW = "R2K.G9.e7"
 
@@ -105,7 +111,8 @@ class Gate:
     """One thing a line waits for: its ``kind`` (a key of ``holds``), how many (or which
     level), the ``mana`` that level asks, and ``when`` it is looked at; the ``colours``
     a price beside the cast asks that the card's own cost does not; whether the card
-    that asks is a creature of yours that is ``out``, and ``itself`` one of the kind."""
+    that asks is a creature of yours that is ``out``, and ``itself`` one of the kind;
+    the ``first`` link of the line, whose offer a :data:`MISSED` one waits to miss."""
 
     kind: str
     least: int = 1
@@ -114,6 +121,7 @@ class Gate:
     colours: tuple[str, ...] = ()
     out: bool = False
     itself: bool = False
+    first: object = None
 
 
 @functools.cache
@@ -425,6 +433,8 @@ def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | No
         return lambda _turn: 1.0
     if kind == PUMPED_DIES:
         return lambda _turn: pumped_share(gate)
+    if kind == MISSED:
+        return _left_over(gate.first, mana_value, board, stays)
     if kind == BESIDE:
         return lambda turn: beside_share(gate, mana_value, board, turn)
     if kind.startswith(holds.NOT):
@@ -1150,6 +1160,91 @@ def pumped_share(gate: Gate) -> float:
     return float(having.turn_counts()["pumped_dies"][gate.when])
 
 
+def missed(link: object, card: dict) -> Gate | None:
+    """What ``link`` waits for where it is the second of two arms of one instruction and
+    ANOTHER family counts the first ("put a land card from among the milled cards into
+    your hand. If you can't, create a Treasure token"): that the first did not come, one
+    less its share (ruling G722 (1); CR 608.2c). ``None`` for any other link, and where
+    the first is certain or its player's free choice: the two are options then, each at
+    its full number (the owner's decisions 122 and 125)."""
+    from mtg_utils._analysis.links.draw_impact import looks_for, may_miss
+    from mtg_utils._analysis.links.draws import card_draw_links
+    from mtg_utils._analysis.links.mana import card_mana_links
+
+    arm = _declined_arm(link)
+    second = arm.arm == "taken" if arm else getattr(link, "condition", "") in _IF_MISSED
+    if not second:
+        return None
+    at = unit_of(card, link)
+    for one in (*card_draw_links(card), *card_mana_links(card)):
+        other = _declined_arm(one)
+        if other is None:
+            # what the line looked for, where the record sets it in no arm
+            before = looks_for(one)
+        else:
+            before = arm and (other.group, other.arm) == (arm.group, "rest")
+        if type(one) is type(link) or not before or unit_of(card, one) != at:
+            continue
+        first = on(one, card)
+        if getattr(first, "if_it_is_one", False) or may_miss(first):
+            return Gate(MISSED, first=first)
+    return None
+
+
+def _whole_line(link: object, card: dict) -> tuple[tuple[Gate, ...], bool]:
+    """(the gates in what the whole line of a :func:`missed` arm asks before either arm:
+    a trigger's own "if", CR 603.4; whether they are all of it)."""
+    at = unit_of(card, link)
+    asked = getattr(at[0].units[at[1]].node, "condition", None) if at else None
+    if not isinstance(asked, TypedMirrorNode):
+        return (), True
+    asked = holds.unwrapped(asked)
+    parts = list_field(asked, "conditions") if tag_of(asked) == "And" else [asked]
+    found = [_gate(part, card, link) for part in parts]
+    return tuple(g for g in found if g is not None), None not in found
+
+
+def drawn_first(card: dict) -> frozenset[object]:
+    """The groups of ``card``'s "if you don't" whose first arm is a card that may not
+    come (``draw_impact.may_miss``), counted by the card number."""
+    from mtg_utils._analysis.links.draw_impact import may_miss
+    from mtg_utils._analysis.links.draws import card_draw_links
+
+    arms = ((one, _declined_arm(one)) for one in card_draw_links(card))
+    return frozenset(
+        arm.group for one, arm in arms if arm and arm.arm == "rest" and may_miss(one)
+    )
+
+
+def _declined_arm(link: object) -> Branch | None:
+    """The arm of an "if you don't" ``link`` sits in, the innermost."""
+    arms = [b for b in getattr(link, "branch", ()) if b.kind == "if_not"]
+    return arms[-1] if arms else None
+
+
+def _left_over(
+    first: object, mana_value: float, board: Board, stays: Stays
+) -> When | None:
+    """What a line's ``first`` offer leaves to the arm after it, by own turn: one less
+    how often it came (``draw_impact.comes``; a land card on top at a deck's share)."""
+    from mtg_utils._analysis.links.card_kinds import LAND, off_the_top
+    from mtg_utils._analysis.links.draw_impact import comes
+
+    read = [when(g, mana_value, board, stays) for g in cast("Any", first).waits_for]
+    if None in read:
+        return None
+    waits = cast("list[When]", read)
+
+    def left(turn: int) -> float:
+        if getattr(first, "if_it_is_one", False):
+            came = off_the_top((LAND,))
+        else:
+            came = comes(cast("Any", first), board, turn)
+        return 1 - came * math.prod(there(turn) for there in waits)
+
+    return left
+
+
 def counted_condition(link: object, card: dict) -> Gate | None:
     """The gate that answers ``link``'s own condition past its line's, if one does."""
     return beside_the_cast(link, card) or pumped_dies(link, card)
@@ -1204,6 +1299,10 @@ def on[L](link: L, card: dict) -> L:
         return link
     if (grows := by_its_uses(link, card)) is not link:
         return grows
+    if (left := missed(link, card)) is not None:
+        found, whole = _whole_line(link, card)
+        both = replace(_past_its_arm(one), waits_for=(left, *found))
+        return _past(both) if whole else both
     at = unit_of(card, one)
     if at is None:
         return link
@@ -1276,11 +1375,17 @@ def _whens(link: object, card: dict, board: Board) -> list[When] | None:
     from mtg_utils._analysis.links.impact import printed_value, stays_as
 
     one = cast("Any", link)
-    if not (one.conditional or _arm(one)) or getattr(one, "pays_beside", 0):
+    if (left := missed(link, card)) is not None:
+        found, whole = _whole_line(link, card)
+        found = (left, *found)
+    elif (
+        not (one.conditional or _arm(one))
+        or getattr(one, "pays_beside", 0)
+        or (at := unit_of(card, one)) is None
+    ):
         return None
-    if (at := unit_of(card, one)) is None:
-        return None
-    found, whole = unit_gates(card, *at, one)
+    else:
+        found, whole = unit_gates(card, *at, one)
     if not found or not whole:
         return None
     read = [when(g, printed_value(card), board, stays_as(card)) for g in found]
@@ -1326,26 +1431,41 @@ def _past[L](link: L) -> L:
     return past
 
 
+def _past_its_arm[L](link: L) -> L:
+    """``link`` with the "if you don't" it sits in settled: its share is read."""
+    arm = _declined_arm(link)
+    if arm is None:
+        return link
+    one = cast("Any", link)
+    return replace(
+        one, branch=tuple(b._replace(held=True) if b is arm else b for b in one.branch)
+    )
+
+
 def lifted[L](link: L, card: dict, board: Board) -> tuple[L, float]:
     """(``link`` read past its own condition, the counted share of it), for a family
     that weighs a use by the one condition value: ``link`` as it is and 1 where it has
     no condition or no file answers it."""
-    if not cast("Any", link).conditional:
+    if (left := missed(link, card)) is None and not cast("Any", link).conditional:
         return link, 1.0
-    counted = share(link, card, board)
-    return (link, 1.0) if counted is None else (_past(link), counted)
+    if (counted := share(link, card, board)) is None:
+        return link, 1.0
+    return _past(link if left is None else _past_its_arm(link)), counted
 
 
 def by_turn[L](link: L, card: dict, board: Board) -> tuple[L, When]:
     """(``link`` read past its own condition, the counted chance of it by own turn): the
     one condition value on each turn where nobody counts it, 1 for a link with none."""
-    if not cast("Any", link).conditional:
+    left = missed(link, card)
+    if left is None and not cast("Any", link).conditional:
         return link, lambda _turn: 1.0
     chances = _whens(link, card, board)
     if chances is None:
         if (dies := pumped_dies(link, card)) is None:
             return link, lambda _turn: board.conditional
         chances = [lambda _turn: pumped_share(dies)]
+    if left is not None:
+        link = _past_its_arm(link)
     return _past(link), lambda turn: math.prod(c(turn) for c in chances)
 
 
@@ -1356,6 +1476,8 @@ def settled[L](link: L, card: dict, board: Board) -> L:
     if (counted := share(link, card, board)) is None:
         return link
     one, arm = cast("Any", link), _arm(link)
+    if missed(link, card) is not None:
+        one, arm = _past(one), _declined_arm(link)
     return replace(
         one,
         held_share=counted if one.conditional else None,

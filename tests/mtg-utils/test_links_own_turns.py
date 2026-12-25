@@ -246,8 +246,9 @@ def test_a_role_token_counts_the_attack_of_the_turn_it_comes():
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
-        # its back face's "Wizards you control get +2/+1 and have flying."
-        ("Docent of Perfection // Final Iteration", 0.5496, 0.3579),
+        # its back face's "Wizards you control get +2/+1 and have flying.", on the others
+        # alone: an Eldrazi Insect is no Wizard (.5496, .3579 with it in the count)
+        ("Docent of Perfection // Final Iteration", 0.3535, 0.2300),
         # its back face's "Other Vampire creatures you control get +2/+2."
         ("Bloodline Keeper // Lord of Lineage", 0.1684, 0.1406),
         # the Class's level 2: "Creatures you control get +1/+1." (4.1107, 3.2639); with

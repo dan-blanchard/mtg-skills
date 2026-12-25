@@ -63,10 +63,10 @@ def test_a_token_given_up_for_its_own_ability_is_not_given_up_twice():
         assert not _kinds("Goldspan Dragon", board)
 
 
-# invariant: a price of three creatures was read already
-def test_a_price_of_creatures_alone_does_not_move():
-    # by hand .184 (Brawl .141) uses a seen copy, three creatures a use
-    for board, want in ((LIMITED, 0.553), (BRAWL, 0.424)):
+def test_a_price_of_creatures_alone_is_paid_where_a_creature_can_be_put():
+    # by hand .184 (Brawl .141) uses a seen copy, .96 of them with a creature card in
+    # hand to put, three creatures a use
+    for board, want in ((LIMITED, 0.529), (BRAWL, 0.406)):
         got = _figures("Akul the Unrepentant", board, CREATURES)[paid.PAID].value
         assert got == pytest.approx(want, abs=0.005)
 

@@ -452,9 +452,9 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   `ability_boost_impact`: "protection: its own slice"), a condition that asks for the keyword
   itself (Odric, Lunarch Marshal: NOTHING, `save_impact.ASKS_KEYWORD`). (5) The modal saves
   (23 cards, 0.28%) read their mode as an instant of its own (row B9.8, HIGH): `u_mana_spent`
-  names a tier or an overload per cast; a per-mode read needs that split measured. (6) A split card's cast timing reads the combined mana value (CR 709.4;
-  `impact.printed_value`, shared with the trick and the ambush): Destined // Lead's V-bar at mana
-  value 6, not its cast half's 2 (CR 709.3a); a shared read for every family, its own slice.
+  names a tier or an overload per cast; a per-mode read needs that split measured. (6) An aftermath card's cast timing still reads both
+  halves' mana value together (CR 709.4, 702.127a; Commit // Memory reads ten mana): the 27 aftermath cards. A split card's
+  halves read their own since `left-numbers-1`.
   (7) An instant // land card (Revitalizing Repast, Sejiri Shelter) reads its cell as is: a copy
   played as a land reads never cast (low, G249.1).
 - **Presence credits a flash creature that blocked and died the turn it arrived a stay it never had**
@@ -521,8 +521,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   hands out are read once a coming and not at III's counted share (.133 a game for .12 in the games: two
   faults that cancel; `DeathLink.chapter` is 0 on an ability a chapter grants); a front Saga's mana is read on
   the turn the Saga comes, whatever its chapter (`mana_impact.uses`); (c) the removal number's own loss of a Saga creature on the back (Jecht,
-  Crystal Fragments) beside a stay that holds its end; (d) row BB.3's one pooled share for
-  twenty cards that differ much; (e) the turning's mana charged. The transform line itself is
+  Crystal Fragments) beside a stay that holds its end; (d) settled by `left-numbers-2`: each counted
+  card reads its own share; (e) the turning's mana charged. The transform line itself is
   N7 because its worth is the back face's, whose abilities have rows of their own (Fable's
   chapter III, Sheoldred's and Vorinclex's activations, the flips: 44 played cards,
   0.66%). Three keep the word because their unit has a payoff of its own beside the turn
@@ -8607,7 +8607,6 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
 - **A price paid for an effect at 0 makes a card worse than none** (Ravenous Bloodseeker, Noose Constrictor; .062%).
 - **A crafted back's chance looks low** (Inverted Iceberg .29 by turn 8, .51 of copies counted).
 - **`token_counts.second_in_a_turn` hands the fed rate limited's board** on every board.
-- **The token count keeps a card's best maker** though two of its makers may both happen (Autarch Mammoth, Three Blind Mice).
 - **Split cards at both halves' joint mana value**; Photon Blast Barrage pooled with real copies; the five basic land types
   read by land names in `_threshold`.
 - **Two faces as options of one card** (Legion Leadership, Whirlwing Stormbrood); a craft's back that is no creature
@@ -8881,3 +8880,63 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   instant or sorcery" (phase puts Adventure on the instant alone); Curator's Ward's draw and Traveling Plague's return, which no line reads;
   Goblin Barrage's kicked "target player or planeswalker", which phase reads as the creature chosen first: the search preset
   `planeswalker-removal` misses it now, and had it before only because every "that creature" was read as any target.
+
+### Left by "token makers that both happen are added" (2026-12-24)
+
+- **The draw number keeps the better of two events of one line** by a rule of its own (`draws._arm_keys`: "the event ... is
+  one arm"): Projektor Inspector (1.24% of limited's play), Corruption of Towashi (.49%), Case File Auditor (.19%), The
+  Endstone (.11%). Which of them both come is to be read event by event (cast or cycled, or Market Gnome's own leaving, is one
+  way only).
+- **The tuner's token count reads a back turned over for mana as always there**: `impact.bodies` shares out only some backs
+  by `faces.reads`, the card's sheet all of them (Blightreaper Thallid 1.43 against .56).
+- **`deaths.ability_key` joins two lines by the event's name alone**: "whenever a Bat you control attacks" has the key of
+  "whenever Zoraline enters or attacks" (Zoraline, Cosmos Caller; Vengeful Ancestor). No figure moves by it today.
+- **An event nobody counted** adds its half a turn beside the card's other maker (`2026-12-24-token-makers-that-both-happen-are-added.md`,
+  its last part): "transforms into", an Aura spell's target, a card type shared with the exiled card.
+
+### Left by `left-numbers-1` (2026-12-24)
+
+- A spell half of mana value 6 has no row in `data/arrival.json`'s adventure class and reads a plain spell's .66, between .52 at 5 and
+  .20 at 7: An Unexpected Party // At the Door's tokens are too high. A count of such casts would settle it.
+- Keyword counters a creature is brought back with (Season of the Burrow, Perennation, Ghost Vacuum) add nothing to the arriving
+  body, a floor. The Darkness Crystal and Sothera, the Supervoid put back cards they exiled themselves: no supply, so no figure.
+- `fit.shape_groups` counts a split card at the costs of both halves.
+- A kind whose cell in `data/kinds_beside.json` is thin reads the card alone (Nazgûl's Wraiths), a floor.
+- "Tap five untapped Merfolk you control: ..." is no price in the numbers (`spends` is empty): Kumena, Tyrant of Orazca puts .79
+  counters on itself, far too many. `at_once` knows sacrifices of several and waterbend alone.
+- "{T}, Tap ten untapped Elves you control: ..." is no price either: Lathril, Blade of the Elves reads its life with no
+  regard to the ten, HIGH.
+- "Frogs you control have {T}: Add ..." on a Frog: the mana family reads the average share of Frogs alone, without
+  Clement, the Worrywort itself, LOW.
+- The second arm inside ONE family reads the one condition value, .3, not the rest of the first (Omnath, Locus of All), LOW.
+- The Zombie Havengul Runebinder makes gets the +1/+1 counter for certain (its ruling); the number does not say so, LOW.
+- Wickerfolk Thresher's land arm makes .533 mana whether delirium holds or not: HIGH, about .25 by hand.
+
+### Left by `left-numbers-2` (2026-12-25)
+
+- A price of the line that turns a card over does not ask the card's own row (`paid.bought` does so only for a card with a cell of its
+  own): Voldaren Pariah .41 creatures where its own count gives .83, the log 1.14: LOW. Liliana, Heretical Healer makes .49 Zombies for
+  .32 turnings (one a turning; the log holds .433): HIGH.
+- Sunbird Standard's Effigy counts the colours among your permanents, not among the exiled cards, and no word on its line says so: LOW
+  for two colours. Infernal Vessel's returns are counted a game with a cast (.711), not a cast (.698): HIGH by .12 points.
+- Prices: Mistbreath Elder's returned creature is forced at each upkeep and its counter has no figure, so the price stands alone; the
+  three lands Pearl Lake Ancient returns are no price in any number; a cost paid for something no number counts (an Equipment's equip,
+  an X) stays at the ability's own rate, HIGH; a named price ("another Phyrexian") stays at its narrowing's weight then, LOW: Bloated
+  Processor on Brawl, where its counter has no figure (.06, .74 on limited). Neither price nor purchase asks whether the named one is there.
+- A threshold counted from its own lines' events: Obscura Ascendancy (its feeding line asks a spell of one mana value, which no file counts) and
+  Beastmaster Ascension (its event is no row of the boosts) stand as they were; +1/+1 counters other cards bring too (Skyknight Squire,
+  Vadmir, New Blood) are another shape; Airbender Ascension's fourth counter, a trigger counted once, reads .47 where .37 is right.
+- Backs: Thing in the Ice is read by the instants and sorceries it counts though its own turning is counted (`by_card` of `own`): which
+  of the two is nearer was not asked.
+- CREATURES cast by a sneak cost enter attacking and unblocked too (CR 702.190b; Foot Ninjas and the eight others of
+  `cheaper_casts.json`): their arrival attack, as a haste creature's, is on no line. LOW by their power x .468.
+- `returns.json` holds the spells that give a creature its return one by one too (Fake Your Own Death .69, Feign Death .83); the arrivals
+  and the mana numbers read their mean, .75.
+- Prices tied to a purchase that is itself read too low: Chthonian Nightmare .25 for .87 logged, Threefold Thunderhulk .24 for .60,
+  Soulcoil Viper .28 for .41. The purchase is what wants mending; the price follows it.
+- A price that does not ask whether the named thing is there to give up, HIGH in a deck with few: Quina, Qu Gourmet (a Frog), Bloated
+  Processor (another Phyrexian), Shadow-Rite Priest (another Cleric). LOW: Rat King, Verminister and Combine Chrysalis.
+- A save of your other creatures paid for with the card itself is one use as often as it met an answer, LOW: Selfless Spirit .16 for .42
+  logged, Boromir, Warden of the Tower .15 for .42, Zack Fair .08 for .52, Earth Kingdom Protectors .07 for .46; the save beside it is
+  counted on the same uses.
+- A +1/+1 counter the turning line puts on its own card stays on it as it turns over (The Emperor of Palamecia); no back reads it.

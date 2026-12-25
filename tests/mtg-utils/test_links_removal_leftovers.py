@@ -31,8 +31,9 @@ def _near(value: float, hand: float) -> bool:
         # the overload alone at seven mana, as Evacuation there (1.383, 0.984), and a
         # return to hand: the share of the turns away (.56, .54) of it
         ("Cyclonic Rift", (0.773, 0.528)),
-        # the back's sweep from the turn it turns, not from the cast
-        ("Voldaren Pariah // Abolisher of Bloodlines", (0.165, 0.105)),
+        # the back's sweep from the turn it turns, not from the cast: .165 and .105 at
+        # its kind's share, its own 2.25 and 2.05 times that
+        ("Voldaren Pariah // Abolisher of Bloodlines", (0.371, 0.215)),
     ],
 )
 def test_creatures_removed(name, hand):
@@ -146,13 +147,15 @@ def test_a_card_put_there_this_turn_waits_for_a_creature_to_go(name):
     assert milled_word(link) != PUT_THIS_TURN
 
 
+# invariant: with Yangchen's own share of turning over the back's part goes from .031 to
+# .033 only (.6428 before, .6445 now), inside the range
 @pytest.mark.parametrize(
     ("name", "limited"),
     [
         # both faces' kills added: front .611, and an airbend (.44 away) on a second
         # spell of a turn while the back is up: .17 of them by hand, .067 (the code
-        # reads .03: LOW by the turn it turns)
-        ("The Legend of Yangchen // Avatar Yangchen", 0.6416),
+        # reads .034 on its own turns: LOW by the turn it turns)
+        ("The Legend of Yangchen // Avatar Yangchen", 0.6445),
         # a return to hand: the share away (.53) of .409
         ("Renet, Temporal Apprentice", 0.2226),  # from the code
     ],

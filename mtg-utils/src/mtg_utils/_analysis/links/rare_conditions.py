@@ -13,7 +13,8 @@ condition alone.
   times the row's step for the first.
 - AN ADVENTURE: "you own a card in exile that has an Adventure": the row's step.
 - AN OFFER NOT TAKEN UP: "you may put a noncreature, nonland card from among them into
-  your hand. If you don't, put a +1/+1 counter on it": the step of row R2B.G3.o3.
+  your hand. If you don't, put a +1/+1 counter on it": the step of row R2B.G3.o3, where
+  nobody counts the offer's own share (``gates.missed`` reads what that leaves).
 - EVIDENCE of a total mana value (:func:`evidence`, a price and no condition): the
   counted share of your turns on which it can be paid; a total nobody counted by your
   graveyard's counted cards, as many as it takes at your casts' mean mana value, at the
