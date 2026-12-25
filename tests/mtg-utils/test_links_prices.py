@@ -250,8 +250,8 @@ def test_a_vehicle_woken_by_a_payment_is_paid_for():
         ("Nexus of Becoming", "card draw", "yours: cards given up", 0.9, 1.03),
         # .27 casts from the graveyard, an artifact or creature each
         ("Wickerfolk Indomitable", "arrivals", "a return's permanents", -0.29, -0.25),
-        # .04 saves of a legendary creature, the land each time
-        ("Plaza of Heroes", fm.PRICES, fm.LAND_EXILED, -0.045, -0.033),
+        # .03 saves of a legendary creature in its own sets' decks, the land each time
+        ("Plaza of Heroes", fm.PRICES, fm.LAND_EXILED, -0.034, -0.022),
     ],
 )
 # invariant: held since prices-1
@@ -279,8 +279,9 @@ def test_a_vehicles_return_is_paid_for_as_often_as_it_returns():
         ("Deep Analysis", "second cast", FLASHBACK_LIFE, -1.95, -1.75),
         # cast from the hand for {1}{B}: the .328 blitzes pay 2 life each
         ("Tenacious Underdog", "arrivals", "a return's life", -0.72, -0.59),
-        # .519 instants and sorceries while he stays, .4217 of them pay the casualty
-        ("Silverquill, the Disputant", "removal", "yours: paid", 0.19, 0.25),
+        # .915 instants and sorceries of its own set's decks while he stays, .4217 of them
+        # pay the casualty
+        ("Silverquill, the Disputant", "removal", "yours: paid", 0.33, 0.45),
         # .517 first equips and .276 after its creature left, 2 life each; on the base 0
         ("My Precious", "life", "yours", -1.75, -1.43),
         # it comes attached: .513 later equips, 3 life each
@@ -401,12 +402,13 @@ def test_a_saddling_is_held_to_the_points_it_brings(name, low, high):
     [
         # three others on .127 of turns used; no more than the .34 points bought
         ("Warden of the Inner Sky", -0.45, -0.25),
-        # .48 uses, one other creature, its block alone
-        ("Sunshot Militia", -0.6, -0.36),
-        # two others (.34 uses), their block
-        ("Adaptive Gemguard", -0.52, -0.32),
-        # two others for a copy, .37 uses, their block
-        ("Aziza, Mage Tower Captain", -0.85, -0.63),
+        # .48 uses, one other, its block alone: in its own set's decks an artifact pays
+        # instead on .4 (turn 2) to .75 (turn 5) of those turns
+        ("Sunshot Militia", -0.4, -0.26),
+        # two others (.34 uses), their block: .75 and .44 of them artifacts there
+        ("Adaptive Gemguard", -0.31, -0.2),
+        # two others for a copy, their block: .65 instants and sorceries of its own set
+        ("Aziza, Mage Tower Captain", -1.5, -1.1),
         ("Raff, Weatherlight Stalwart", -0.7, -0.48),
         # one creature a mana that had a use (.86), its block
         ("Dragonbroods' Relic", -1.1, -0.85),
