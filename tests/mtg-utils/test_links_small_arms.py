@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import pytest
 
+from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import bodies as bl
@@ -20,6 +21,14 @@ from mtg_utils.testkit import test_card
 
 LIMITED = BOARDS["limited"]
 LEAVE = fm.by_name("leave")
+
+
+def _figures(name, family):
+    """The figures of one number of the card, by part."""
+    read = vr.card_readout(test_card(name), LIMITED)
+    assert not read.errors
+    (figs,) = [one.figures for one in read.families if one.family == family]
+    return {fig.part: fig.value for fig in figs}
 
 
 def _silent(name):
@@ -231,3 +240,70 @@ def test_the_army_of_the_killed_creatures_controller_is_theirs():
     assert got.value == 0
     assert -7.8 < got.theirs < -5.8
     assert _silent("Azog, Moria's Ruin") == set()
+
+
+# --- a counter placed under a condition -----------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "counters", "points"),
+    [
+        # .8 casts of a one-mana creature, about 2.8 upkeeps out, another creature of
+        # yours there on .7 of them: 1.6 returns, a counter each; 3 points a counter on
+        # a 2/2 in the first turns
+        ("Mistbreath Elder", (1.3, 2.0), (4.0, 6.5)),
+        # a counter each time it attacks and draws (.61), on one of your creatures: 2.5
+        ("Talion's Messenger", (0.5, 0.75), (1.2, 1.9)),
+        # the third token in one turn, seldom (.1) of half a token's arrival, on each of
+        # 2.5 creatures: .13 counters at 2 points
+        ("Belladonna Took", (0.08, 0.2), (0.15, 0.4)),
+    ],
+)
+def test_a_counter_placed_where_the_line_has_just_done_something(
+    name, counters, points
+):
+    got = _figures(name, "boosts")
+    assert counters[0] < got["counters placed"] < counters[1]
+    assert points[0] < got["yours"] < points[1]
+    assert _silent(name) == set()
+
+
+def test_what_is_returned_is_paid_as_often_as_the_counter_it_buys():
+    """Mistbreath Elder: no other creature there, no return and no counter."""
+    paid_for = _figures("Mistbreath Elder", "removal")["yours: paid"]
+    placed = _figures("Mistbreath Elder", "boosts")["counters placed"]
+    assert paid_for == pytest.approx(placed, abs=0.01)
+
+
+def test_a_nonland_card_discarded_is_not_every_card_discarded():
+    # invariant: Teo, Spirited Glider asks what was discarded: the one condition value
+    # (.7) of its half an attack, as before
+    placed = _figures("Teo, Spirited Glider", "boosts")["counters placed"]
+    assert 0.3 < placed < 0.42
+
+
+def test_mana_of_three_colours_on_one_use_is_seldom_there():
+    """Paragon of Modernity: .5 points of its +1/+1 for a turn, and on a tenth of its
+    .3 uses a counter that stays on a 2/2 flier (4 to 6 points)."""
+    got = _figures("Paragon of Modernity", "boosts")
+    assert 0.02 < got["counters placed"] < 0.05
+    assert 0.55 < got["yours"] < 0.8
+    assert _silent("Paragon of Modernity") == set()
+
+
+def test_a_counter_placed_on_a_cast_from_elsewhere_is_the_second_casts():
+    """Antiquities on the Loose: its flashback at six mana comes about .5 times a game;
+    two 2/2 tokens and .8 Spirits there each a band up, at 3.9 points a creature that
+    crosses and is not dead by then: 3.4 to 5.6."""
+    got = _figures("Antiquities on the Loose", "second cast")
+    parts = {k.partition("): ")[2]: v for k, v in got.items()}
+    assert 3.3 < parts["boosts: yours"] < 5.7
+    assert 1.0 < parts["boosts: counters placed"] < 1.8
+    assert _silent("Antiquities on the Loose") == set()
+
+
+def test_a_body_of_what_the_damage_has_over_is_no_use_of_its_own():
+    """Bolg of the North: the creature given up is paid as often as it kills, whatever
+    the spare damage makes."""
+    got = _figures("Bolg of the North", "removal")
+    assert got["yours: paid"] == pytest.approx(got["theirs"], abs=0.001)

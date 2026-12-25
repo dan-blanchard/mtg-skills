@@ -37,7 +37,7 @@ from mtg_utils._proof_kit import coverage as cv
 TABLE = Path(qp.__file__).parents[2] / "data" / "quick_pass.json"
 #: sha256 of data/quick_pass.json: batch 1's rows as fixed, then each later batch's rows
 #: and `out` keys appended by tools/box/merge_quick_pass_table.py (re-pinned at each batch)
-TABLE_SHA256 = "dea5e8511a986098aff01df1fe608bfab6b01230d237efea87dc085ff5ddf228"
+TABLE_SHA256 = "13a2bfdb51ba69a7706c76b915b1c0c33f23daa30048b522b6509ad165610339"
 BOARD_NAMES = ("limited", "brawl", "commander")
 
 #: (row, board) -> the hand value (hand.py's last column), its family's card entry
@@ -318,7 +318,7 @@ def _unit_parts(name: str, family: str, board):
             1,
         ),
         (
-            "Belladonna Took",
+            "Teething Wurmlet",
             "boost",
             "G291.3 a use count this turn",
             bi.CONDITIONAL,

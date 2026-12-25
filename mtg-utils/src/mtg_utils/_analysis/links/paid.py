@@ -246,6 +246,10 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                 ):
                     placed.add(len(does))
                 waits = getattr(got, "conditional", False)
+                if used is None and waits and does and fam.name == "made body":
+                    # what comes only of what it buys already ("if excess damage was
+                    # dealt this way, amass Goblins X"): no use of its own
+                    continue
                 own = fam.name == "boost" and ab.ability_link(got, card)
                 priced = priced or (own and bool(got.price))
                 if getattr(got, "alongside", False):

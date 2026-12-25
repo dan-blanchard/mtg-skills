@@ -51,6 +51,7 @@ from mtg_utils._analysis.links import (
     how_many,
     how_often,
     legacy,
+    rare_conditions,
     terms,
 )
 from mtg_utils._analysis.links.choices import (
@@ -474,6 +475,9 @@ class BoostLink:
     #: nothing else: (the kind, how many, whether the card itself is left out), the
     #: kind as :mod:`having` names it; ``None`` for any other condition.
     asks: tuple[str, int, bool] | None = None
+    #: The same of a condition on what the ability's own line has just done, which no
+    #: board answers alone (``rare_conditions.of_its_own_line``).
+    line_asks: tuple[str, int, bool] | None = None
     #: The kind whose second entering in a turn the effect waits for ("If this is the
     #: second time this ability has resolved this turn": ``draws.DrawLink.second_of``).
     second_of: str = ""
@@ -1922,6 +1926,7 @@ def _placement_link(
             price_kind=price_kind_of(unit),
             condition_reads=_condition_reads(unit, node),
             asks=_unit_asks(unit, node),
+            line_asks=_line_asks(unit, node),
             on_made=made,
             each_of=_each_of(unit, c),
             **whom,
@@ -2124,6 +2129,17 @@ def _unit_asks(
         if cond is not None and cond is not MISSING:
             return turn_asks(cond)
     return None
+
+
+def _line_asks(unit: AbilityUnit, node: object) -> tuple[str, int, bool] | None:
+    """:attr:`BoostLink.line_asks` of the placement ``node``."""
+    before = [one.node for one in unit.effects]
+    at = next((i for i, one in enumerate(before) if one is node), 0)
+    may = at > 0 and effect_wrapper_field(unit.node, before[at - 1], "optional") is True
+    cond = effect_wrapper_field(unit.node, node, "condition")
+    if cond in (None, MISSING):
+        return None
+    return rare_conditions.of_its_own_line(cond, before[:at], may=may)
 
 
 def _condition(unit: AbilityUnit, node: object, static: object = None) -> str:

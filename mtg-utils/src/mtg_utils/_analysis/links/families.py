@@ -4650,7 +4650,7 @@ def _only_asks_the_yard(card: dict) -> bool:
     conditions = {lk.condition for lk in bo.card_boost_links(card) if lk.conditional}
     return (
         bool(conditions)
-        and conditions <= {"WasCast", "Instead(WasCast)"}
+        and conditions <= {"WasCast", "Instead(WasCast)", "And(Not(WasCast),WasCast)"}
         and _from_the_yard(card) is not card
     )
 

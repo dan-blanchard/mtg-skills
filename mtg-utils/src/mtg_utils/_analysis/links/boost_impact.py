@@ -2783,6 +2783,26 @@ def _after_the_other_arm(link: BoostLink) -> bool:
     )
 
 
+def _after_its_own_line(
+    link: BoostLink, card: dict, board: Board, when: When | None
+) -> Part | None:
+    """A placement that waits for what its own line has just done
+    (``BoostLink.line_asks``), at the chance of that: the creature of yours the line
+    takes is there, a third time in a turn, every use."""
+    held = holding(replace(link, asks=link.line_asks), card, board)
+    if held is None:
+        return None
+    free = answered(link)
+    if free.delivery == _ON_ATTACK and free.narrowed == free.watch_narrowed:
+        # "whenever one or more Faeries you control attack, … target Faerie": one of
+        # the kind is there, for its attack set the line off
+        free = replace(free, narrowed=())
+    read = link_boosted(free, card, board, both(when, held))
+    if read.word or not read.value:
+        return None
+    return qp.marked(read, qp.row(rare_conditions.OWN_LINE_ROW))
+
+
 def _used_before(link: BoostLink, card: dict, board: Board) -> When:
     """The share of the card's turns out on which the ability has been used on an
     earlier one: its uses before that turn, a copy that came, at most one."""
@@ -5412,6 +5432,10 @@ def link_boosted(
             )
             if read.value:
                 return qp.quick(read, qp.row(ARM_ROW))
+        if word == CONDITIONAL and link.line_asks is not None:
+            read = _after_its_own_line(link, card, board, when)
+            if read is not None:
+                return read
         return Part(
             kind,
             link.unit,

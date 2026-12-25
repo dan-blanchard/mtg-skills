@@ -20,6 +20,10 @@ condition alone.
   graveyard's counted cards, as many as it takes at your casts' mean mana value, at the
   rate the counted total stands to its own such reading. FORAGE (:func:`forage`): three
   cards there.
+- WHAT THE LINE ITSELF HAS JUST DONE (:func:`of_its_own_line`, row W5.own_line: a
+  placement "if you do", "when you discard a card this way"): the chance that you have
+  what it takes, or every use.
+- THE THIRD TIME THIS TURN, and THREE COLOURS of mana spent on one use: the row's step.
 - AN OPPONENT'S OFFER NOT TAKEN UP (row R2B.G8.o4): what the offer leaves
   (:func:`left_by_them`).
 
@@ -34,13 +38,15 @@ from typing import TYPE_CHECKING
 from mtg_utils._analysis.links import having
 from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    filter_controller,
+    filter_core_types,
     filter_inzone_zones,
     filter_predicates,
     list_field,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
     from mtg_utils._analysis.links.impact import Board
 
@@ -50,7 +56,26 @@ THEIR_LIFE = "an opponent's life at most"
 MUCH_LIFE = "your life high, an opponent's at most"
 ADVENTURE = "a card with an Adventure in exile"
 DECLINED = "an offer of the same ability not taken up"
-KEYS = frozenset({BOTH_SPELLS, THEIR_LIFE, MUCH_LIFE, ADVENTURE, DECLINED})
+THIRD_TIME = "the third time or later this turn"
+THREE_COLOURS = "mana of three colours spent on one use"
+#: What the same line's instruction just before always brings about.
+DONE = "done by the line itself"
+KEYS = frozenset(
+    {
+        BOTH_SPELLS,
+        THEIR_LIFE,
+        MUCH_LIFE,
+        ADVENTURE,
+        DECLINED,
+        THIRD_TIME,
+        THREE_COLOURS,
+        DONE,
+    }
+)
+#: The row of a condition on what the same line has just done.
+OWN_LINE_ROW = "W5.own_line"
+#: The instructions that take a creature: yours, where you have one.
+_TAKES = frozenset({"Bounce", "Sacrifice", "Destroy", "ChangeZone"})
 #: The row of the same offer made to an opponent.
 THEIR_OFFER_ROW = "R2B.G8.o4"
 #: The general input of what another player gives to be spared a line.
@@ -118,6 +143,49 @@ def asks(cond: object) -> tuple[str, int, bool] | None:
         and set(filter_inzone_zones(filt)) == {"Exile"}
     ):
         return (ADVENTURE, 1, False)
+    return None
+
+
+def _three() -> int:
+    """The least number of times or of colours the step "seldom" is stated for."""
+    from mtg_utils._analysis.links import quick_pass as qp
+
+    return int(qp.row(OWN_LINE_ROW)["three"])
+
+
+def of_its_own_line(
+    cond: object, before: Sequence[object], *, may: bool
+) -> tuple[str, int, bool] | None:
+    """What a condition on what the instructions ``before`` it have just done, or on how
+    often or with what mana the line is used, asks: the creature of yours the last one
+    takes ("return another creature you control. If you do": Mistbreath Elder), nothing
+    where a card just drawn is discarded (Talion's Messenger); ``None`` for any other.
+    ``may``: the last one is optional."""
+    cond = getattr(cond, "inner", cond) if tag_of(cond) == "ConditionInstead" else cond
+    tag, last = tag_of(cond), before[-1] if before else None
+    if tag == "AbilityUseCountThisTurn":
+        return (THIRD_TIME, 1, False) if getattr(cond, "n", 0) >= _three() else None
+    if tag_of(_qty(cond)) == "ManaSpentToCast":
+        colours = tag_of(getattr(_qty(cond), "metric", None)) == "DistinctColors"
+        many = colours and _number(cond) >= _three()
+        return (THREE_COLOURS, 1, False) if many else None
+    taken = getattr(last, "target", None)
+    of_yours = filter_core_types(taken) == ("Creature",) and tag_of(last) in _TAKES
+    if tag == "EffectOutcome":
+        took = getattr(cond, "signal", None) == "OptionalEffectPerformed" and not may
+        mine = filter_controller(taken) == "You"
+        plain = set(filter_predicates(taken)) == {"Another"}
+        found = took and of_yours and mine and plain
+        return (having.CREATURE, 1, True) if found else None
+    both = (
+        {tag_of(c): c for c in list_field(cond, "conditions")} if tag == "And" else {}
+    )
+    if set(both) == {"WhenYouDo", "ZoneChangedThisWay"}:
+        drew = [tag_of(one) for one in before[-2:]] == ["Draw", "Discard"]
+        gone = getattr(both["ZoneChangedThisWay"], "filter", None)
+        # "a nonland card this way" (Teo, Spirited Glider) is not every use
+        every = [str(t) for t in list_field(gone, "type_filters")] == ["Card"]
+        return (DONE, 1, False) if drew and every and not may else None
     return None
 
 
@@ -224,7 +292,7 @@ def chance(key: str, number: int, board: Board) -> Callable[[int], float] | None
         return lambda turn: (
             board.conditional * (having.buried_at_least(_SPELLS, number, turn) or 0.0)
         )
-    if key in (ADVENTURE, DECLINED):
+    if key in (ADVENTURE, DECLINED, THIRD_TIME, THREE_COLOURS, DONE):
         return lambda _turn: rest
     if having.life_at_most(number, board, 1) is None:
         return None
