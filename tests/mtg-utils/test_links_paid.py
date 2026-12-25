@@ -25,9 +25,10 @@ def _figures(name, board, unit):
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
-        # a save's uses (0.0844 and 0.0622), not the ability's 0.863; an artifact
-        # pays the rest where the board holds one (test_links_given_up)
-        ("Vanguard of the Rose", 0.0695, 0.0523),
+        # all it buys is its own save, counted on the .085 of uses that met an answer
+        # and paid for at each of its .866 (Brawl .753): .823 of them a creature, the
+        # others an artifact where the board holds one (test_links_given_up)
+        ("Vanguard of the Rose", 0.7125, 0.6331),
         # held for an artifact or enchantment to destroy, not sacrificed for nothing
         ("Cathar Commando", 0.540, 0.228),
         # an additional cost of a spell: paid at every cast, as its draw is
@@ -126,10 +127,6 @@ def test_an_effect_that_hands_over_no_uses_keeps_the_abilitys_own_rate():
 @pytest.mark.parametrize(
     ("name", "unit", "price", "low", "high"),
     [
-        # "Discard a card: this creature gains indestructible": .121 creatures saved, and
-        # the hand holds a card on .95 of those turns
-        ("Guardian of New Benalia", GIVEN_UP, "yours: cards given up", 0.105, 0.121),
-        ("Mondo Gecko", GIVEN_UP, "yours: cards given up", 0.02, 0.026),
         # "you may pay 1 life. If you do, return this enchantment": home .564 times
         ("Corpses of the Lost", "life points", "yours", -0.565, -0.5),
         # "{4}{W}{W}, Sacrifice this creature: search for an Equipment card": .111 found
@@ -149,6 +146,53 @@ def test_an_effect_that_hands_over_no_uses_keeps_the_abilitys_own_rate():
 )
 def test_a_price_comes_as_often_as_what_it_buys(name, unit, price, low, high):
     assert low <= _figures(name, LIMITED, unit)[price].value <= high
+
+
+@pytest.mark.parametrize(
+    ("name", "uses", "met"),
+    [
+        # each uses the ability as often as its own line says, and saves its body on far
+        # fewer: a use that met no answer is paid for too (CR 601.2h, 602.2b; G778 (1)).
+        # Logged uses a copy: .52, .55, .29, .63, 1.20
+        ("Vanguard of the Rose", 0.866, 0.085),
+        ("Popular Egotist", 0.503, 0.076),
+        # "sacrifice a token", which the board has to hold
+        ("Prosperity Tycoon", 0.423, 0.064),
+        ("Rakdos, the Muscle", 0.5625, 0.085),  # "only once each turn"
+        ("Cartel Aristocrat", 0.950, 0.130),
+    ],
+)
+def test_what_protects_its_own_card_is_paid_at_every_use(name, uses, met):
+    creatures = _figures(name, LIMITED, CREATURES)[paid.PAID]
+    others = _figures(name, LIMITED, "permanents removed (noncreature)")
+    price = creatures.value + sum(
+        f.value for part, f in others.items() if part.startswith(paid.PAID)
+    )
+    assert price == pytest.approx(uses, rel=0.01)
+    assert price > 4 * met
+    assert paid.SAVES_RATE in vr_words(creatures)
+
+
+@pytest.mark.parametrize(
+    ("name", "uses"),
+    [
+        # logged .78, .19 and none (its id is never logged)
+        ("Guardian of New Benalia", 0.866),
+        ("Mondo Gecko", 0.691),
+        ("Witch-king of Angmar", 0.5625),
+    ],
+)
+def test_a_discard_that_protects_its_own_card_is_paid_at_every_use(name, uses):
+    # the hand holds a card to discard on .95 of those turns (Guardian .82 to .87)
+    got = _figures(name, LIMITED, GIVEN_UP)["yours: cards given up"].value
+    assert got == pytest.approx(0.95 * uses, rel=0.01)
+
+
+def test_a_save_of_the_others_is_no_save_of_its_own_card():
+    # Selfless Spirit is sacrificed for your other creatures: one use, as it is counted
+    got = _figures("Selfless Spirit", LIMITED, CREATURES)[paid.PAID]
+    assert got.value == pytest.approx(0.16, rel=0.02)
+    assert paid.SAVES_RATE not in vr_words(got)
 
 
 @pytest.mark.parametrize("board", [LIMITED, BRAWL])
@@ -190,7 +234,7 @@ def test_a_payment_nobodys_number_uses_keeps_its_own_rate_and_says_so():
     link = next(
         lk for lk in paid_links(card) if paid.bought(card, lk, LIMITED).uses is not None
     )
-    assert paid.counted(card, LIMITED)(link, 1.0) == pytest.approx(0.0695, rel=0.01)
+    assert paid.counted(card, LIMITED)(link, 1.0) == pytest.approx(0.7125, rel=0.01)
     named = _figures("Dauthi Voidwalker", LIMITED, CREATURES)[paid.PAID]
     assert paid.OWN_RATE in vr_words(named)
 

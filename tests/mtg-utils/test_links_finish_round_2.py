@@ -55,8 +55,9 @@ def test_a_price_never_covers_its_line() -> None:
         if (one.unit, one.families) == (0, "protection")
     ]
     assert line.cls == "Z"
-    # a discard for each creature its hexproof saves, .026 of them
-    assert 0.02 <= _figure("Mondo Gecko", "card draw", "yours: cards given up") <= 0.026
+    # a discard at each use, .691 of them, .95 with a card in hand: its hexproof is
+    # counted on the .026 that met an answer, and paid for every time (G778 (1))
+    assert 0.64 <= _figure("Mondo Gecko", "card draw", "yours: cards given up") <= 0.7
 
 
 def test_another_card_of_its_own_name_is_no_price() -> None:
