@@ -415,11 +415,15 @@ def removes_for_a_row(card: dict, board: Board) -> bool:
     # The card's share of a plain kill spell to two places: a kill under a
     # condition another player decides is half of a plain one (0.4996 of it
     # at three mana in Commander), and the line counts it. The links are the
-    # opposing side's share's (``impact.side_share``).
+    # opposing side's share's (``impact.side_share``). A creature put into its owner's
+    # library counts whole here (the digest's G780): what comes back costs its owner
+    # the draw, so such a card is the removal it was.
     share = side_share("theirs")
+    taken = impact(
+        card, board, "theirs", accepts=removes_for_the_row, tucks_whole=True
+    )[0]
     return takes_another_permanent(card, share, board.opponents) or (
-        round(creature_removals(card, board) / plain_kill(board), 2)
-        >= board.removal_fraction
+        round(taken / plain_kill(board), 2) >= board.removal_fraction
     )
 
 

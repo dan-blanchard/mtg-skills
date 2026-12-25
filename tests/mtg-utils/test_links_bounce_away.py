@@ -48,14 +48,13 @@ def test_a_creature_its_owner_may_cast_again_counts_the_turns_it_is_away(
         assert creature_removals(card, board) == pytest.approx(got)
 
 
-# invariant: a kill, an exile until the card leaves and a tuck are what they were
+# invariant: a kill and an exile until the card leaves are what they were
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
         ("Swords to Plowshares", 0.723, 0.579),
         ("Banisher Priest", 0.529, 0.437),
         ("Banishing Light", 0.698, 0.581),
-        ("Griptide", 0.684, 0.474),
     ],
 )
 def test_what_is_not_given_back_to_be_cast_does_not_move(

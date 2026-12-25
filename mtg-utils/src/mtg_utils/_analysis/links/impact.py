@@ -446,10 +446,13 @@ def exile_until_input() -> Mapping[str, Any]:
 def bounce_away_input() -> Mapping[str, Any]:
     """How long a creature its owner may cast again stays away
     (``data/bounce_away.json``, written by
-    ``~/mtg/tuner-work/cause-graph/impact/bounce-away/write_inputs.py`` from counts, no
-    result read): ``away`` by where it went (``hand``; ``recast``, exiled with leave to
-    cast it) and by the turn it left (bands ending at ``last_turn_of_band``), of the
-    creatures whose game still runs, the share not back each round after."""
+    ``~/mtg/tuner-work/cause-graph/impact/bounce-away/write_inputs.py`` and
+    ``impact/tuck-away/write_inputs.py`` from counts, no result read): ``away`` by where
+    it went (``hand``; ``recast``, exiled with leave to cast it; a place in its owner's
+    library, ``DeathLink.place``, alone or by the speed of the spell) and by the turn it
+    left (bands ending at ``last_turn_of_band``), of the creatures whose game still
+    runs, the share not back each round after. ``draw_it_costs``: how often its owner
+    draws such a card again (``draw_impact.theirs_not_drawn``)."""
     import json
     from importlib.resources import files
 
@@ -6646,7 +6649,38 @@ def _away_until_cast_again(link: DeathLink, turn: int) -> Sequence[float] | None
     return bands[sum(turn > last for last in bounce_away_input()["last_turn_of_band"])]
 
 
-def kept_away(card: dict, link: DeathLink, board: Board) -> float:
+def library_row(card: dict, link: DeathLink) -> str:
+    """The row of :func:`bounce_away_input` a permanent ``link`` puts into its owner's
+    library reads (``DeathLink.place``): a spell's by its speed where the count holds
+    enough of each, else the place's; shuffled in by an ability apart from a spell
+    (whose owners often find a card at once). ``""`` for a place nobody counted."""
+    rows = bounce_away_input()["away"]
+    spell = (link.via or link.delivery) == "spell"
+    if link.place == "shuffled" and not spell:
+        return "shuffled_by_an_ability"
+    speed = "instant" if _at_instant_speed(card, link) else "sorcery"
+    by_speed = f"{link.place}: {speed}"
+    if spell and by_speed in rows:
+        return by_speed
+    return link.place if link.place in rows else ""
+
+
+def _away_until_drawn_again(
+    card: dict, link: DeathLink, turn: int
+) -> Sequence[float] | None:
+    """Of the creatures ``link`` puts into their owner's library, the share not back
+    each round after, for one that leaves on ``turn``; ``None`` for a place nobody
+    counted."""
+    row = library_row(card, link)
+    if link.back or not row:
+        return None
+    given = bounce_away_input()
+    return given["away"][row][sum(turn > last for last in given["last_turn_of_band"])]
+
+
+def kept_away(
+    card: dict, link: DeathLink, board: Board, *, creature: bool = True
+) -> float:
     """The share of a creature's turns that ``link`` keeps it away: 1 for a removal for
     good. Over the rounds the creature would have stayed (``Board.survives_creature``,
     while the game runs), the counted share still away, the mean over the turns ``card``
@@ -6655,26 +6689,36 @@ def kept_away(card: dict, link: DeathLink, board: Board) -> float:
     gives it back then (CR 610.3; :func:`_away_until_it_leaves`); a return to its
     owner's hand, and an exile its owner may cast it from (``DeathLink.recast``), until
     it is cast again (:func:`_away_until_cast_again`). A token never returns (CR 111.8)
-    and is counted as away in both. A creature put into a library is read as gone for
-    good. A return the card's own static keeps from being cast again
-    (:attr:`DeathLink.bar`) reads as an exile until the card leaves; one a parked clause
-    bars until your next turn is read whole."""
+    and is counted as away in both. A creature put into its owner's library, until it is
+    drawn and cast again, by the place it goes to (:func:`_away_until_drawn_again`; the
+    draw it costs its owner is the draw number's, ``draw_impact.theirs_not_drawn``); at
+    a place nobody counted it is read as gone for good. A return the card's own static
+    keeps from being cast again (:attr:`DeathLink.bar`) reads as an exile until the card
+    leaves; one a parked clause bars until your next turn is read whole. ``creature``
+    false: of a permanent that is none, the same rounds over its own stay
+    (``Board.survives_other``; asked for a library alone, ``noncreature_impact``)."""
     if link.bar == BAR_NEXT_TURN:
         return 1.0
     lasts = link.back == "until_leaves" or link.bar == BAR_SOURCE
     until = _away_until_it_leaves(card, board) if lasts else None
+    tucked = link.to == "library"
+    stay = board.survives_creature if creature else board.survives_other
     kept = cast = 0.0
     for turn, share in cast_turns(printed_value(card), board, stays_as(card)):
-        still = until if lasts else _away_until_cast_again(link, turn)
+        still = (
+            until
+            if lasts
+            else _away_until_drawn_again(card, link, turn)
+            if tucked
+            else _away_until_cast_again(link, turn)
+        )
         if still is None:
             return 1.0
         if not share:
             continue
         left = [
             there * runs
-            for there, runs in zip(
-                board.survives_creature, board.reaches[turn:], strict=False
-            )
+            for there, runs in zip(stay, board.reaches[turn:], strict=False)
         ]
         kept += (
             share * sum(a * b for a, b in zip(still, left, strict=False)) / sum(left)
@@ -6816,6 +6860,7 @@ def impact(
     blinks: bool = False,
     accepts: Callable[[DeathLink], bool] | None = None,
     counted: Callable[[DeathLink, float], float] | None = None,
+    tucks_whole: bool = False,
 ) -> tuple[float, DeathLink | None]:
     """The card's impact on ``side``'s creatures and its largest link: the
     best of its counted links (:func:`counted_links`, each by
@@ -6835,8 +6880,11 @@ def impact(
     by what it buys and what a use gives up (``paid.counted``: the readout's loss; the
     readers that want the permanent gone give none). An exile until the card leaves
     and a return to hand count on the opponents' side for the share of the creature's
-    turns it is away (:func:`kept_away`); a reader of events (``dies``, ``blinks``)
-    counts it whole."""
+    turns it is away (:func:`kept_away`), and so does a creature put into its owner's
+    library; a reader of events (``dies``, ``blinks``) counts it whole. ``tucks_whole``:
+    a creature put into a library counts whole too: for the draws it costs its owner,
+    one a creature put there, and for the removal row's label, which such a card
+    keeps."""
     from mtg_utils._analysis.links import faces
     from mtg_utils._analysis.links.opened import as_read
     from mtg_utils._analysis.links.ways import best_ways
@@ -6852,6 +6900,7 @@ def impact(
             blinks=blinks,
             accepts=accepts,
             counted=counted,
+            tucks_whole=tucks_whole,
         )
         for one in faces.reads(card, board)
     ]
@@ -6861,7 +6910,14 @@ def impact(
 
     def read(way: dict, on: Board) -> tuple[float, DeathLink | None]:
         return impact(
-            way, on, side, dies=dies, blinks=blinks, accepts=accepts, counted=counted
+            way,
+            on,
+            side,
+            dies=dies,
+            blinks=blinks,
+            accepts=accepts,
+            counted=counted,
+            tucks_whole=tucks_whole,
         )
 
     ways = best_ways(card, board, lambda way, on: read(way, on)[0])
@@ -6889,7 +6945,13 @@ def impact(
         if side == "theirs" and not (dies or blinks):
             # a reader of an event (a creature leaves) counts it whole
             scored = [
-                (got * kept_away(card, link, board), link) for got, link in scored
+                (
+                    got
+                    if tucks_whole and link.to == "library"
+                    else got * kept_away(card, link, board),
+                    link,
+                )
+                for got, link in scored
             ]
         if counted is not None:
             scored = [(counted(link, got), link) for got, link in scored]

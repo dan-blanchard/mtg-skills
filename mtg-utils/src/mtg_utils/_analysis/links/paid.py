@@ -115,6 +115,7 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     from mtg_utils._analysis.links import at_once, back_face, gates
     from mtg_utils._analysis.links import families as fa
     from mtg_utils._analysis.links import impact as im
+    from mtg_utils._analysis.links import noncreature_impact as nc
     from mtg_utils._analysis.links.boosts import card_boost_links
 
     row = fa.by_name("leave" if hasattr(link, "role") else "draw")
@@ -164,7 +165,11 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                 kills_here = None
                 if fam.name == "leave":
                     # a creature that comes back was there to be taken all the same
-                    kept = im.kept_away(card, got, board) if got.creature else 1.0
+                    kept = (
+                        im.kept_away(card, got, board)
+                        if got.creature
+                        else nc.in_a_library(card, got, board, "theirs")
+                    )
                     kills_here = found / (kept or 1.0)
                 waits = getattr(got, "conditional", False)
                 own = fam.name == "boost" and ab.ability_link(got, card)

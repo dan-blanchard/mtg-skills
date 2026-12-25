@@ -165,6 +165,7 @@ from mtg_utils._analysis.links.impact import (
     bodies,
     cast_as,
     cast_value,
+    kept_away,
     outcomes_weighed,
     own_stay,
     per_use,
@@ -341,6 +342,11 @@ HELD_CREATURES = (
 BY_DAMAGE = (
     "stated: the share of the played planeswalkers whose printed loyalty is the damage"
     " or less"
+)
+#: What a permanent that is no creature reads when it is put into its owner's library.
+LIBRARY_CARRIED = (
+    "carried: put into its owner's library, away for the share of its turns counted for"
+    " a creature put there"
 )
 LAND_WORTH = "land: its worth in mana is a later decision (the design's A.2)"
 
@@ -1396,6 +1402,33 @@ def link_removed(card: dict, link: DeathLink, board: Board, side: Side) -> _Take
     return _narrowed(take, got, link, board) if isinstance(got, Admitted) else take
 
 
+def in_a_library(card: dict, link: DeathLink, board: Board, side: Side) -> float:
+    """The share of its turns a permanent that is no creature is away when ``link``
+    puts it into its owner's library (``impact.kept_away``: the rounds counted for a
+    creature, carried, over this permanent's own stay); 1 for any other link: one
+    returned to hand is still counted whole (HIGH, ``docs/plans/backlog.md``)."""
+    if side != "theirs" or link.to != "library":
+        return 1.0
+    return kept_away(card, link, board, creature=False)
+
+
+def link_taken(card: dict, link: DeathLink, board: Board, side: Side) -> _Take:
+    """:func:`link_removed`, for the share of its turns what it takes is away
+    (:func:`in_a_library`), with :data:`LIBRARY_CARRIED` where that is less than all."""
+    take = link_removed(card, link, board, side)
+    share = in_a_library(card, link, board, side)
+    if share >= 1:
+        return take
+    return take._replace(
+        kinds=take.kinds.times(share),
+        creatures=take.creatures.times(share),
+        status=_worse(take.status, "carried"),
+        kstatus=_worse(_kst(take), "carried"),
+        cstatus=_worse(_cst(take), "carried"),
+        words=take.words | {LIBRARY_CARRIED},
+    )
+
+
 def link_events(card: dict, link: DeathLink, board: Board, side: Side) -> float:
     """``link``'s permanents removed over a game on ``side``, every kind and
     the creatures it takes added: the proof kit's coverage row reads it."""
@@ -1536,12 +1569,12 @@ def _side(
         link = gates.settled(one, card, board)
         if accepts is None or accepts(link):
             into = alternative if _beside_a_kill(card, link, built) else mine
-            into.append((link_removed(card, link, board, side), link))
+            into.append((link_taken(card, link, board, side), link))
     for one in counted_links_of_the_removal_number(card, side):
         link = gates.settled(one, card, board)
         if accepts is not None and not accepts(link):
             continue
-        got = link_removed(card, link, board, side)
+        got = link_taken(card, link, board, side)
         # one instruction that takes them all takes these BESIDE the creatures;
         # one aimed at a single permanent takes a creature or one of these
         into = mine if link.reach == "all" else alternative
@@ -1602,8 +1635,10 @@ __all__ = [
     "Removed",
     "admitted",
     "counted_links",
+    "in_a_library",
     "link_events",
     "link_removed",
+    "link_taken",
     "link_word",
     "one_board",
     "permanents_removed",
