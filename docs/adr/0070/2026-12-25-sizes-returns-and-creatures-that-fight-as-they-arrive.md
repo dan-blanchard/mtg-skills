@@ -25,3 +25,12 @@ Built on the owner's rule that a word is no answer: an effect beside a counted o
 
 STAYS A WORD: "that much" of an event nobody counts (Sawblade Skinripper, Yotia Declares War, All Will Be One), an X paid in cards
 (collect evidence), Caves, the spells of a turn, the life you gained.
+
+## 2. A permanent that leaves and comes back
+
+How often a permanent of yours re-enters is counted, and its worth is learned (`re-entered`). Its exile and its return are the two
+halves of that one event, so the kind names both (`learned_lines.json`, `reads`), on its own line alone. No figure moves.
+
+Another card's return beside it stays open: The True Scriptures puts every graveyard's creatures onto the battlefield and then
+itself; only its own return is the event. The learned event is one of yours: what the same line does to an opponent's permanent
+(a tempo nobody counts) or to a noncreature one of yours (Don & Leo's artifact) keeps its word on the sheet.
