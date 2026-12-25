@@ -9105,5 +9105,8 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   damage this way" (The Black Arrow) is nearly always so where the other half is a Dragon, LOW.
 - For our parser: the moment phase leaves out of a paid play ("during any turn you put a lore counter on this Saga", Summon:
   Brynhildr; "during your next turn", Galvanic Relay; Hedonist's Trove). Read as the longer window until then.
+- Eye of Jace's 2 life at seven cards in the graveyard counts on each upkeep it holds, though it is sacrificed the first time
+  (HIGH). A line used once takes its condition's share on the turn of the cast (`gates._counted`), far too low for a line that
+  waits: it needs the chance that the condition was ever there while the card was out.
 - Birthing Ritual gives up .63 creatures and puts .51 onto the battlefield for them: one use a game stands for how often its player
   does, which nothing counts, LOW.

@@ -11124,10 +11124,45 @@ def once_with_its_removal(unit: AbilityUnit) -> frozenset[int]:
     condition (:func:`removes_its_card` ``True``, :func:`with_its_removal`):
     "At the beginning of your upkeep, you may discard a card. If you don't,
     sacrifice this creature and draw a card." (Lim-Dûl's Paladin: the draw).
+    So does each of an ability whose removal waits on the ability's own
+    condition alone: "When one or more of your opponents are dealt combat
+    damage during your turn, draw two cards. ... Fblthp's owner shuffles him
+    into their library" (the draw); not Tellah, Great Sage's draw at four mana
+    beside a sacrifice at eight.
     The one read the removal links and the card-draw links make of it; an
     ability that always removes its card does not repeat at all
     (:func:`unit_repeats`)."""
-    return with_its_removal(unit) if removes_its_card(unit) else frozenset()
+    if not removes_its_card(unit):
+        return frozenset()
+    return with_its_removal(unit) | _gone_the_first_time(unit)
+
+
+def _gone_the_first_time(unit: AbilityUnit) -> frozenset[int]:
+    """The ``id`` of each instruction of an ability that removes its card each time
+    it goes off: a removal nobody may decline or pay to prevent asks nothing but the
+    ability's own condition. One with a condition of its own (Eye of Jace's
+    sacrifice at seven cards in the graveyard) is waited for turn after turn."""
+    root, arms = unit.node, effect_arms(unit.node)
+    own = [getattr(head, "condition", None) for head in _ability_heads(root)]
+
+    def asked(node: object) -> list[object]:
+        return [cond for _by, cond in _gating_pairs(root, node, as_written=True)]
+
+    certain = [
+        asked(c.node)
+        for c in unit.effects
+        if _removes_self(c.node)
+        and not arms.get(id(c.node))
+        and not _unless_paid(root, c.node)
+        and getattr(root, "optional", None) is not True
+        and effect_wrapper_field(root, c.node, "optional") is not True
+    ]
+    always = [gone for gone in certain if all(cond in own for cond in gone)]
+    return frozenset(
+        id(c.node)
+        for c in unit.effects
+        if any(all(cond in asked(c.node) for cond in gone) for gone in always)
+    )
 
 
 def _ability_heads(root: object) -> tuple[object, ...]:

@@ -3,9 +3,9 @@
 Shapes a line-by-line read of limited's cards found out by half or more, each mended at its one place. Tests:
 `test_links_conditions_once.py`, `test_links_left_numbers_3.py`.
 
-**What stands on the way.** A link waits for the conditions between its line's event and its OWN instruction
-(`gates._on_its_way`, in place of `_of_its_sentence`): the line's, its sentence's, and those of the offer an "if you do" asks. A later sentence's are none of
-them ("create a Cat if you gained life. Then if you have the city's blessing, ...").
+**What stands on the way.** A link waits for the conditions between its line's event and its OWN instruction (`gates._on_its_way`,
+in place of `_of_its_sentence`): the line's, its sentence's, and those of the offer an "if you do" asks. A later sentence's are none
+of them ("create a Cat if you gained life. Then if you have the city's blessing, ...").
 
 **An offer is no condition.** Your own "you may" is a free choice (ruling G62; CR 608.2d), what it gives up is a price, so "if you
 do" after "if you control a Raccoon, you may discard a card" asks the Raccoon and the card to give up, each at its counted share:
@@ -19,6 +19,8 @@ whole line read .7 before (The Black Arrow, Scavenger's Talent).
 all of it the line goes off on each of its turns at that share (recruits, max speed, Tragedy Feaster). A line that gives up a
 creature stays held: nothing counts how often its player does. "If you gained life this turn" on a creature with lifelink adds the
 turns its own attack gains some (CR 702.15b): HIGH for a small body that seldom gets to attack.
+A line whose own condition alone stands before the card's leaving goes off once (`reads.once_with_its_removal`): Fblthp, Impossibly
+Lost draws two cards and is shuffled away; Tellah, Great Sage's draw at four mana comes again, the sacrifice asks eight.
 
 **What rightly keeps both** a counted share and the general value: a payment of mana nobody counts, another player's choice, a
 whole hand given up.

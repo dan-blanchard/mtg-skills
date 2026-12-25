@@ -57,3 +57,14 @@ def test_an_effect_on_both_arms_asks_nothing():
     assert 0.82 < _figure(omnath, "card draw", "yours") < 0.97
     assert 0.40 < _figure(omnath, "mana", "made") < 0.54
     assert 0.12 < _figure(omnath, "mana", "had a use") < 0.18
+
+
+def test_a_line_that_sends_its_card_away_goes_off_once():
+    """Fblthp draws two cards as an opponent is dealt combat damage on your turn and is
+    shuffled away: one copy draws two at most, on .83 of seen copies 1.66 (2.38 if the
+    line came again, 1.16 with a general .7 for "during your turn"). Tellah, Great Sage
+    draws at four mana and is sacrificed at eight: that draw comes again."""
+    fblthp = test_card("Fblthp, Impossibly Lost")
+    assert 1.5 < _figure(fblthp, "card draw", "yours") < 1.85
+    tellah = test_card("Tellah, Great Sage")
+    assert 0.3 < _figure(tellah, "card draw", "yours") < 0.5

@@ -50,6 +50,7 @@ def test_a_third_draw_of_a_turn_reads_its_own_count():
     assert 0.05 < late < 0.075
 
 
+# invariant: the card's own logged returns stand, on the base too
 def test_a_return_counted_on_the_card_itself_is_its_own():
     """Sneaky Snacker came back in .42 of the logged games it was cast in, by decks built
     to draw a third card, where the average deck draws one on .05 of its turns: of .76
