@@ -9,6 +9,7 @@ from mtg_utils._analysis.links import (
     deaths,
     draws,
     fed,
+    how_many,
     how_often,
     impact,
     life,
@@ -348,11 +349,12 @@ def test_a_price_of_its_own_tokens_two_abilities_ask_is_no_chance():
 
 
 def test_a_tap_handed_to_less_than_one_token_a_turn_still_had_a_use():
-    # Insidious Roots makes .23 Plants a game: .06 to .23 creature tokens there a turn,
-    # one mana of each, a quarter to a third of it with a use. Rounded to none was 0
+    # "Creature tokens you control have {T}: Add": Insidious Roots' own .06 to .23 Plants
+    # a turn (rounded to none was 0) beside the tokens among the average deck's
+    # creatures, a fifth of them: .55 or so of mana with a use, .15 with the Plants alone
     card = test_card("Insidious Roots")
     used = mana_use.mana_with_a_use(card, LIMITED).yours
-    assert 0.1 < used < 0.2
+    assert 0.45 < used < 0.75
 
 
 # invariant: held before; the average deck's menace holds no creature the card suspects
@@ -392,3 +394,19 @@ def test_a_line_that_comes_with_the_card_finds_no_later_token():
     # that comes then finds the average deck's creatures alone, 1.86 counters
     placed = boost_impact.boosted(test_card("Abzan Ascendancy"), LIMITED).events
     assert 1.75 < placed < 1.95
+
+
+def test_a_count_of_creatures_nobody_holds_is_not_the_cards_own_alone():
+    # "a red creature of yours": no file counts it, and the Goblins the card makes are
+    # no count of the deck's
+    card = test_card("Howlsquad Heavy")
+    asker = card_boost_links(card)[0]
+    assert not how_many.levels_of(
+        "yours:HasColor:Red",
+        card,
+        LIMITED,
+        7,
+        out=True,
+        itself=False,
+        asker=asker,
+    )

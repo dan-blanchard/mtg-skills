@@ -639,6 +639,16 @@ def makes_its_own(key: str, card: dict) -> bool:
     )
 
 
+_TOKEN = "Token"
+
+
+def _a_count_of_permanents(key: str) -> bool:
+    """Whether ``key`` counts a kind of permanent ("your Treasures", ``n:`` more)."""
+    if key.startswith(PLUS):
+        key = key.removeprefix(PLUS).partition(":")[2]
+    return key.startswith(PERMANENT)
+
+
 def own_kind(key: str) -> tuple[str, ...] | None:
     """The narrowing of the permanents of yours a count's ``key`` names, as the boost
     links write one, for the tokens the card makes itself; ``None`` for a count of
@@ -1044,12 +1054,13 @@ def levels_of(
     """How many ``key`` counts on own turn ``turn``: the average deck's and the card
     itself (:func:`_beside_its_own`), and the tokens of the kind its own lines have made
     by then (:func:`_its_own`), read for ``asker``, the card's link that counts them as
-    it is out; a count nobody holds is the card's own alone."""
+    it is out; a count of your creatures that nobody holds stays one, never the
+    card's own tokens alone, which a kind of permanent ("your Treasures") does take."""
     from mtg_utils._analysis.links import body_presence as bp
 
     held = _beside_its_own(key, card, board, turn, out=out, itself=itself)
     own = _its_own(key, asker, card, board, turn)
-    if not own:
+    if not own or (not held and not _a_count_of_permanents(key)):
         return held
     return _added(held or ((int(itself), 1.0),), bp.split_levels(own))
 
@@ -1101,10 +1112,29 @@ def _beside_its_own(
     others = key.startswith(having.OTHERS)
     kind = key.removeprefix(having.OTHERS if others else having.YOURS)
     itself = itself and not others and (out or kind in having.PERMANENTS)
+    if kind.removeprefix(having.CREATURE + having.AND) == _TOKEN:
+        return _tokens_of_yours(board, turn, out=out)
     if arms := counted_arms(kind, board):
         each = [having.levels(a, board, turn, out=out, itself=False) for a in arms]
         return functools.reduce(_added, each, ((0, 1.0),))
     return having.levels(kind, board, turn, out=out, itself=itself)
+
+
+def _tokens_of_yours(board: Board, turn: int, *, out: bool) -> Spread:
+    """How many creature tokens of yours are there on own turn ``turn``: your creatures
+    beside the card, each a token at tokens' counted share (``having.hitter_share``,
+    ``kinds_beside.json``), apart from each other (stated); ``()`` where no file holds
+    the share."""
+    share = having.hitter_share(_TOKEN, turn, board)
+    if share is None:
+        return ()
+    beside = having.levels(having.CREATURE, board, turn, out=out, itself=False)
+    found: dict[int, float] = {}
+    for n, p in beside:
+        for k in range(n + 1):
+            one = math.comb(n, k) * share**k * (1 - share) ** (n - k)
+            found[k] = found.get(k, 0.0) + p * one
+    return tuple(sorted(found.items()))
 
 
 def counted_arms(kind: str, board: Board) -> tuple[str, ...]:
