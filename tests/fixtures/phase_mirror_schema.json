@@ -41,6 +41,31 @@
       }
     },
     {
+      "ckey": "AnyMatching",
+      "tag": "Typed",
+      "count": 1,
+      "fields": {
+        "controller": {
+          "kinds": [
+            "null"
+          ],
+          "seen": 1
+        },
+        "properties": {
+          "kinds": [
+            "list"
+          ],
+          "seen": 1
+        },
+        "type_filters": {
+          "kinds": [
+            "list"
+          ],
+          "seen": 1
+        }
+      }
+    },
+    {
       "ckey": "Bestow",
       "tag": "Mana",
       "count": 42,
@@ -16364,7 +16389,7 @@
     {
       "ckey": "filter",
       "tag": "Typed",
-      "count": 7795,
+      "count": 7797,
       "fields": {
         "controller": {
           "kinds": [
@@ -16372,19 +16397,19 @@
             "str",
             "variant1"
           ],
-          "seen": 7795
+          "seen": 7797
         },
         "properties": {
           "kinds": [
             "list"
           ],
-          "seen": 7795
+          "seen": 7797
         },
         "type_filters": {
           "kinds": [
             "list"
           ],
-          "seen": 7795
+          "seen": 7797
         }
       }
     },
@@ -19456,7 +19481,7 @@
     {
       "ckey": "player",
       "tag": "Controller",
-      "count": 2851,
+      "count": 2852,
       "fields": {}
     },
     {
@@ -20712,7 +20737,7 @@
     {
       "ckey": "properties",
       "tag": "Another",
-      "count": 3329,
+      "count": 3330,
       "fields": {}
     },
     {
@@ -20916,19 +20941,20 @@
     {
       "ckey": "properties",
       "tag": "CombatRelation",
-      "count": 34,
+      "count": 35,
       "fields": {
         "relation": {
           "kinds": [
             "variant1"
           ],
-          "seen": 34
+          "seen": 35
         },
         "subject": {
           "kinds": [
-            "str"
+            "str",
+            "variant1"
           ],
-          "seen": 34
+          "seen": 35
         }
       }
     },
@@ -21960,19 +21986,25 @@
     {
       "ckey": "qty",
       "tag": "BattlefieldEntriesThisTurn",
-      "count": 67,
+      "count": 68,
       "fields": {
         "filter": {
           "kinds": [
             "tagged"
           ],
-          "seen": 67
+          "seen": 68
         },
         "player": {
           "kinds": [
             "tagged"
           ],
-          "seen": 67
+          "seen": 68
+        },
+        "window": {
+          "kinds": [
+            "str"
+          ],
+          "seen": 1
         }
       }
     },
@@ -22267,6 +22299,19 @@
             "tagged"
           ],
           "seen": 56
+        }
+      }
+    },
+    {
+      "ckey": "qty",
+      "tag": "DevouredCount",
+      "count": 2,
+      "fields": {
+        "filter": {
+          "kinds": [
+            "tagged"
+          ],
+          "seen": 1
         }
       }
     },
@@ -27553,19 +27598,19 @@
     },
     {
       "ckey": "BlockPairing",
-      "count": 8,
+      "count": 9,
       "fields": {
         "direction": {
           "kinds": [
             "str"
           ],
-          "seen": 8
+          "seen": 9
         },
         "scope": {
           "kinds": [
             "str"
           ],
-          "seen": 8
+          "seen": 9
         }
       }
     },
@@ -34811,6 +34856,9 @@
     ],
     "signal": [
       "Guessed"
+    ],
+    "subject": [
+      "AnyMatching"
     ],
     "target_filter": [
       "Player",

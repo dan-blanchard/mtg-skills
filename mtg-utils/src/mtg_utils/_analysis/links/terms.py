@@ -778,6 +778,7 @@ QUANTITY_GROUPS: Mapping[str, str] = {
             "KickerCount",
             "AdditionalCostPaymentCountFor",
             "ConvokedCreatureCount",
+            "DevouredCount",
             "Variable",
         ),
         "paid_or_cast",

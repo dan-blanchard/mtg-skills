@@ -74,7 +74,7 @@ _UNDER = one_of({"under your control": "You", "under its owner's control": None}
 
 def return_to_hand(ctx: ParseContext) -> comb.Parser[Body]:
     """ "return it to its owner's hand", "return target creature card from your
-    graveyard to your hand"."""
+    graveyard to your hand", "... from a graveyard to its owner's hand"."""
 
     def home(read: list) -> Body | None:
         thing, hands = read
@@ -88,15 +88,18 @@ def return_to_hand(ctx: ParseContext) -> comb.Parser[Body]:
         return on(thing, {"type": "Bounce", "target": thing.node, "destination": None})
 
     def from_the_yard(read: list) -> Body | None:
-        thing = read[0]
+        thing, yours = read
         if "card" not in thing.kinds or thing.said != "target":
+            return None
+        if not (yours or thing.one):
             return None
         return on(thing, _moved(thing, "Hand", ctx))
 
     what = comb.alt(one_thing(ctx), group(ctx))
+    to_hand = one_of({"to your hand": True, "to its owner's hand": False})
     return comb.alt(
         map_opt(say("return", what, _HOME), home),
-        map_opt(say("return", one_thing(ctx), "to your hand"), from_the_yard),
+        map_opt(say("return", one_thing(ctx), to_hand), from_the_yard),
     )
 
 

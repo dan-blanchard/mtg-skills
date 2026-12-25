@@ -3,7 +3,9 @@
 import copy
 
 import pytest
+from test_our_rules_are_listed import snapshot_records
 
+from mtg_utils._card_ir.mirror.build import our_nodes
 from mtg_utils._card_ir.mirror.infer import infer_schema
 from mtg_utils._card_ir.mirror.loader import fits
 from mtg_utils._card_ir.mirror.schema import MirrorSchema
@@ -12,20 +14,71 @@ from mtg_utils._card_ir.trees import _committed_schema, drifted_faces
 from mtg_utils.testkit import test_phase_records
 
 
-def _without_ours(schema: MirrorSchema) -> MirrorSchema:
-    """``schema`` as phase's records alone make it: our examples counted out."""
+def without(ours: list[tuple[str, dict]], schema: MirrorSchema) -> MirrorSchema:
+    """``schema`` as phase's records alone make it: the examples ``ours`` counted out,
+    with the groups and the fields only they have. A one-key variant is not counted; it
+    goes when nothing but ours stands under it."""
     out = copy.deepcopy(schema)
-    ours = infer_schema([], ours=[(s.at, s.node) for s in SHAPES])
-    for key, group in ours.tagged.items():
-        held = out.tagged[key]
-        held.count -= group.count
-        for name, spec in group.fields.items():
-            held.fields[name].seen -= spec.seen
-            if not held.fields[name].seen:
-                del held.fields[name]
-        if not held.count:
-            del out.tagged[key]
+    taken = infer_schema([], ours=ours)
+    for held, gone in ((out.tagged, taken.tagged), (out.structs, taken.structs)):
+        for key, group in gone.items():
+            held[key].count -= group.count
+            for name, spec in group.fields.items():
+                held[key].fields[name].seen -= spec.seen
+                if not held[key].fields[name].seen:
+                    del held[key].fields[name]
+            if not held[key].count:
+                del held[key]
+    while gone := {
+        (key, name)
+        for key, names in taken.variants.items()
+        for name in names & out.variants.get(key, set())
+        if name in _held_under(taken) - _held_under(out)
+    }:
+        for key, name in gone:
+            out.variants[key].discard(name)
+            if not out.variants[key]:
+                del out.variants[key]
     return out
+
+
+def _held_under(schema: MirrorSchema) -> set[str]:
+    """The fields and the variants something stands under."""
+    tagged = (key for key, _tag in schema.tagged)
+    return {*schema.structs, *schema.variants, *tagged}
+
+
+def phase_alone(schema: MirrorSchema) -> MirrorSchema:
+    """``schema`` without any node of ours."""
+    return without(our_nodes(), schema)
+
+
+def test_what_is_ours_is_counted_out_whole():
+    """An example of ours may bring a node, a field on one of phase's, a one-key variant
+    or a struct: without them the mirror is what phase's records alone make it."""
+    kind = {"type": "Typed", "type_filters": ["Creature"], "properties": []}
+    ours = [
+        ("qty", {"type": "MadeUp", "of": {"MadeUpKind": {"type": "Typed"}}}),
+        (
+            "qty",
+            {"type": "HandSize", "player": {"type": "Controller"}, "made_up": kind},
+        ),
+        ("restrictions", {"MadeUpGate": {"made_up_filter": kind}}),
+        ("made_up_place", {"first": 1, "second": "x"}),
+    ]
+    records = snapshot_records()
+    phase, both = infer_schema(records), infer_schema(records, ours=ours)
+
+    def told(schema: MirrorSchema) -> tuple:
+        """What the loader asks of a mirror: groups, their fields, how often."""
+        groups = {**schema.tagged, **schema.structs}
+        fields = {
+            k: {n: s.seen for n, s in g.fields.items()} for k, g in groups.items()
+        }
+        return fields, {k: g.count for k, g in groups.items()}, schema.variants
+
+    assert told(both) != told(phase)
+    assert told(without(ours, both)) == told(phase)
 
 
 @pytest.fixture(scope="module")
@@ -38,7 +91,7 @@ def schema() -> MirrorSchema:
 @pytest.mark.parametrize("shape", SHAPES, ids=lambda s: s.card)
 def test_a_shape_loads_and_phase_alone_has_it_not(shape, schema):
     assert fits(shape.node, shape.at, schema)
-    assert not fits(shape.node, shape.at, _without_ours(schema))
+    assert not fits(shape.node, shape.at, phase_alone(schema))
 
 
 # invariant: a shape nobody uses any more goes
@@ -46,8 +99,8 @@ def test_a_shape_loads_and_phase_alone_has_it_not(shape, schema):
 def test_a_shape_is_what_its_card_needs(shape, schema):
     recs = test_phase_records(shape.card)
     assert drifted_faces(recs, schema) == ()
-    assert drifted_faces(recs, _without_ours(schema)), "no rule writes it any more"
+    assert drifted_faces(recs, phase_alone(schema)), "no rule writes it any more"
 
 
 def test_a_shape_says_which_type_of_phases_it_is():
-    assert all(".rs" in s.phase or s.phase.startswith("NEITHER") for s in SHAPES)
+    assert all("::" in s.phase and ".rs" in s.phase for s in SHAPES)

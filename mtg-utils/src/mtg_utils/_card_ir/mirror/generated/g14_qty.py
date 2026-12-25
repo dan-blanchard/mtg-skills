@@ -109,6 +109,7 @@ class T_qty__BattlefieldEntriesThisTurn(TypedMirrorNode):
     _tag: ClassVar[str | None] = "BattlefieldEntriesThisTurn"
     filter: U_filter
     player: U_player
+    window: str = MISSING
 
 
 @dataclass(frozen=True)
@@ -236,6 +237,12 @@ class T_qty__DescendedThisTurn(TypedMirrorNode):
 class T_qty__Devotion(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Devotion"
     colors: U_colors
+
+
+@dataclass(frozen=True)
+class T_qty__DevouredCount(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "DevouredCount"
+    filter: U_filter = MISSING
 
 
 @dataclass(frozen=True)
@@ -789,6 +796,7 @@ type U_qty = (
     | T_qty__DamageDealtThisTurn
     | T_qty__DescendedThisTurn
     | T_qty__Devotion
+    | T_qty__DevouredCount
     | T_qty__DistinctCardTypes
     | T_qty__DistinctColorsAmong
     | T_qty__DistinctCounterKindsAmong

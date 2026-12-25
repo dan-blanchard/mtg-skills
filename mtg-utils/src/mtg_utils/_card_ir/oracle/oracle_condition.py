@@ -122,6 +122,14 @@ class CastFrom:
 
 
 @dataclass(frozen=True)
+class CastFor:
+    """The card was cast for one of its other costs: phase's ``variant`` of it."""
+
+    who: Named
+    variant: str
+
+
+@dataclass(frozen=True)
 class Most:
     """More objects of ``kind`` are ``whose`` than any other player's; ``None``: a
     player's, whoever that is."""
@@ -178,6 +186,7 @@ Condition = (
     | Spent
     | Stands
     | CastFrom
+    | CastFor
     | Most
     | YourTurn
     | YouDid
@@ -281,6 +290,33 @@ def _cast_from(ctx: ParseContext) -> comb.Parser[Condition]:
         return CastFrom(ctx.event, zone, owner, elsewhere)
 
     return map_opt(say("you cast", already_named(ctx), _CAST_FROM), of_the_event)
+
+
+#: The other costs phase says a card was cast for, and madness, a slot of ours.
+_OTHER_COST = one_of(
+    {
+        "emerge": "Emerge",
+        "madness": "Madness",
+        "mayhem": "Mayhem",
+        "ninjutsu": "Ninjutsu",
+        "prowl": "Prowl",
+        "sneak": "Sneak",
+        "spectacle": "Spectacle",
+        "surge": "Surge",
+    }
+)
+
+
+def _cast_for(ctx: ParseContext) -> comb.Parser[Condition]:
+    """``its madness cost was paid``: the card's own."""
+    its = map_opt(lit("its"), lambda _its: ctx.it())
+    by_name = comb.value(Named(SELF), comb.tag("~'s"))
+
+    def itself(read: list) -> CastFor | None:
+        who, variant = read
+        return CastFor(who, variant) if who.node == SELF else None
+
+    return map_opt(say(comb.alt(its, by_name), _OTHER_COST, "cost was paid"), itself)
 
 
 def _stands(ctx: ParseContext) -> comb.Parser[Condition]:
@@ -442,7 +478,11 @@ _BEFELL = one_of(
         "left the battlefield": _left,
     }
 )
+#: "You had ... enter the battlefield".
+_BEFELL_YOU = one_of({"enter the battlefield": _entered})
 _UNDER_YOURS = comb.opt(lit("under your control")).map(bool)
+#: The turn it happened in. The last one is a slot of ours, on what entered alone.
+_WHICH_TURN = one_of({"this turn": None, "last turn": "LastTurn"})
 _YOU_OWN_IT = {"type": "Owned", "controller": "You"}
 #: Where cards went: from which zone, to which, and whose they are.
 _CARDS_WENT = comb.alt(
@@ -462,10 +502,15 @@ def _cards_went(read: list) -> dict:
 
 def _happened(ctx: ParseContext) -> comb.Parser[Condition]:
     """``<how many> <kind> entered under your control this turn``, ``died this turn``,
+    ``you had <how many> <kind> enter the battlefield under your control last turn``,
     ``<how many> <kind> cards were put into exile this turn``."""
 
-    def so_many(read: list) -> Condition:
-        many, qty, _turn_said = read
+    def so_many(read: list) -> Condition | None:
+        many, qty, turn = read
+        if turn is not None:
+            if qty["type"] != "BattlefieldEntriesThisTurn":
+                return None
+            qty = {**qty, "window": turn}
         return Compare(qty, *_compared(*many))
 
     another = another_than_it(ctx) or None
@@ -473,18 +518,18 @@ def _happened(ctx: ParseContext) -> comb.Parser[Condition]:
     how = comb.alt(_HOW_MANY.map(lambda many: (many, ())), other)
 
     def permanents(s: str) -> tuple[Condition, str] | None:
-        read = how.run(s)
+        had = comb.tag("you had ").run(s)
+        befell = _BEFELL_YOU if had else _BEFELL
+        read = how.run(had[1] if had else s)
         if read is None or read[1][:1] != " ":
             return None
         (many, than), rest = read
         what = one_kind(ctx, other=than)
         counted = map_opt(
-            say(what, _BEFELL, _UNDER_YOURS), lambda r: r[1](r[0], yours=r[2])
+            say(what, befell, _UNDER_YOURS), lambda r: r[1](r[0], yours=r[2])
         )
-        return (
-            say(comb.succeed(many), counted, comb.value(None, lit("this turn")))
-            .map(so_many)
-            .run(rest[1:])
+        return map_opt(say(comb.succeed(many), counted, _WHICH_TURN), so_many).run(
+            rest[1:]
         )
 
     went = say(CARD_OF, _CARDS_WENT).map(_cards_went)
@@ -775,6 +820,7 @@ KINDS: tuple[Callable[[ParseContext], comb.Parser[Any]], ...] = (
     _counters,
     _stands,
     _cast_from,
+    _cast_for,
     _spells_cast,
     lambda _ctx: _LANDS_PLAYED,
     _happened,
@@ -819,7 +865,7 @@ def spoken_of(read: Condition) -> Named | None:
             named = [n for c in of if (n := spoken_of(c)) is not None]
             alike = all(n == named[0] for n in named)
             return (named[0] if alike else UNTOLD) if named else None
-        case CountersOn() | Is() | Spent() | Stands() | CastFrom():
+        case CountersOn() | Is() | Spent() | Stands() | CastFrom() | CastFor():
             return read.who
         case Compare(count=1) | Holds() | Paid():
             return UNTOLD
@@ -1031,6 +1077,9 @@ def lower(read: Condition, layer: Layer, ctx: ParseContext) -> dict | None:
             return {"type": "SourceInZone", "zone": read.zone}
         case CastFrom():
             return _was_cast(read) if layer == "trigger" else None
+        case CastFor(variant=variant):
+            paid = {"type": "CastVariantPaid", "variant": variant}
+            return paid if layer != "static" else None
         case Most():
             return _the_most(read, layer)
         case CountersOn(left=True) if layer == "trigger":

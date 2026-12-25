@@ -59,6 +59,7 @@ from mtg_utils._card_ir.crosswalk import (
     effect_owner_raw,
     effect_owner_targets_per_opponent,
     effect_reaches_player,
+    entered_this_turn,
     explicit_recipient_scope,
     filter_controller,
     filter_controller_side,
@@ -1040,11 +1041,8 @@ def _entered_attacker(tree: ConceptTree) -> list[Signal]:
             # BattlefieldEntriesThisTurn: the v0.32.0 entry-ledger rename
             # of the EnteredThisTurn QTY (Iron Man's intervening-if counts
             # this-turn artifact entries through it).
-            if tag_of(n) in (
-                "EnteredThisTurn",
-                "SourceEnteredThisTurn",
-                "BattlefieldEntriesThisTurn",
-            ):
+            own = tag_of(n) in ("EnteredThisTurn", "SourceEnteredThisTurn")
+            if own or entered_this_turn(n):
                 return [Signal("entered_attacker", "you", "", "", tree.name, "high")]
     return []
 

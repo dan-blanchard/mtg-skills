@@ -27,6 +27,26 @@ uv run bump-phase-pin <tag> --install-phase # also move the cargo clone (playtes
   resumed run (every bump whose schema changes resumes at step 7) reported "none
   flagged" and a 0 → 0 roster, since the census and rosters were never carried
   over; they are kept in the report dir now (`early-<tag>.json`) and read back.
+- **Slots of our own.** Where phase's types have no place for what a card says, our parser
+  writes the fact into a slot of our own (`_card_ir/oracle/slots.py`; what each one says stands
+  on `docs/plans/phase-upstream-issues/our-own-slots.md`). A slot ends the day phase can say the
+  fact. Read three things against the rows of `SLOTS`:
+  1. **Step 4 stops** with "phase says these facts itself now": a record of phase's holds the
+     slot under our name.
+  2. **The lines phase reads otherwise** (step 3): for every card of every slot in
+     `tests/fixtures/slot_lines.json`, phase's old node and what is new on the card. Does the new
+     node say the fact, by whatever name? Most changes do not (from v0.133.0 to v0.148.0, 18 of
+     144 faces changed and none of them said a fact of ours): then the row of
+     `slot_lines.json` gets the new node's sum (`open_lines.reading`), and nothing else moves.
+  3. **The new members of all of phase's types** (step 2), a line a type: does one of them say
+     the fact, alone or put together with others? No program sees this, and none sees phase
+     write one of OUR names in a place no search of the row names: when the ways of searching
+     were checked, five of nineteen made-up records lay in such places. So read the list for
+     our names too.
+
+  When phase says the fact: the rule writes phase's form, the reads that knew our name follow,
+  and the row goes with its heading, its lines in `slot_lines.json` and its row's text in
+  `our-parser-rules.tsv`. When the last row goes, `slots.py` goes.
 - **Face records with no tree.** Step 7 strict-loads every phase face record after
   the record-level corrections (`trees.drifted_faces`: `branches`, `dropped_keywords`,
   `shape_compat`, `misparsed_shapes`). Phase's own records always load, since the

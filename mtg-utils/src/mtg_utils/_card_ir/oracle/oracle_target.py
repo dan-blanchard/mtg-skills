@@ -339,11 +339,38 @@ def _of_the_group(ctx: ParseContext, s: str) -> tuple[dict, str] | None:
     return _prop("PtComparison", **held, value=value), rest
 
 
+#: Which of the two blocked: phase's direction, from the creature spoken of.
+_WAS = comb.alt(lit("was"), lit("were"))
+_BLOCKED = comb.alt(
+    comb.value("Either", say("that blocked or", _WAS, "blocked by")),
+    comb.value("SubjectIsBlocker", say("that", _WAS, "blocked by")),
+    comb.value("CandidateIsBlocker", lit("that blocked")),
+)
+_IN_WHICH = one_of({"this turn": "ThisTurn", "this combat": "ThisCombat"})
+
+
+def _in_a_block(ctx: ParseContext) -> comb.Parser[dict]:
+    """ "that blocked or was blocked by a Zombie this turn": a creature by its partner
+    in a block: this card, or any creature of a kind, a slot of ours. The partner is
+    asked as it was when it blocked, whatever became of it since."""
+    kind = comb.Parser(lambda s: one_kind(ctx).run(s))  # a kind holds this parser
+    any_of = say(ARTICLE, kind).map(lambda read: {"AnyMatching": read[1].node()})
+    whom = comb.alt(comb.value("Source", lit("~")), any_of)
+
+    def paired(read: list) -> dict:
+        direction, subject, scope = read
+        pairing = {"direction": direction, "scope": scope}
+        relation = {"BlockPairing": pairing}
+        return _prop("CombatRelation", relation=relation, subject=subject)
+
+    return say(_BLOCKED, whom, _IN_WHICH).map(paired)
+
+
 def _beside_the_noun(ctx: ParseContext) -> comb.Parser[dict]:
     """What a kind of object is said to have, or to be to another object."""
     among = comb.Parser(lambda s: _of_the_group(ctx, s))
     itself = comb.alt(_THAN_ITS_OWN, _PARITY, among)
-    return comb.alt(WITH, itself, _sharing(ctx), _attached(ctx))
+    return comb.alt(WITH, itself, _sharing(ctx), _attached(ctx), _in_a_block(ctx))
 
 
 def _after_noun(

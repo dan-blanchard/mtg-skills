@@ -4867,46 +4867,6 @@ BRIDGES.update(
 )
 
 
-# Grave Scrabbler's enters trigger "if its madness cost was paid, you may return
-# target creature card from a graveyard to its owner's hand" parks as an
-# ``unparsed_condition`` residue.
-_MADNESS_PAID_RETURN_RX = re.compile(
-    r"\bif its madness cost was paid, you may return target creature card from a "
-    r"graveyard\b",
-    re.IGNORECASE,
-)
-
-
-def _madness_paid_return_parked(tree: ConceptTree) -> bool:
-    return _says(_MADNESS_PAID_RETURN_RX, tree.residues("unparsed_condition"))
-
-
-BRIDGES.update(
-    {
-        b.bridge_id: b
-        for b in (
-            Bridge(
-                bridge_id="madness_paid_etb_return_parse_failure",
-                key="self_etb_payload",
-                kind="upstream_parse_failure",
-                todo=_residue_todo(
-                    "Grave Scrabbler's enters trigger 'if its madness cost was "
-                    "paid, you may return target creature card'",
-                    "unparsed_condition",
-                ),
-                census=(
-                    "1 hit / the legal corpus (Grave Scrabbler), MTGJSON "
-                    "2026-10-17 @ phase v0.104.0, 2026-10-25"
-                ),
-                pins=("Grave Scrabbler",),
-                gap=_madness_paid_return_parked,
-                match=_madness_paid_return_parked,
-            ),
-        )
-    }
-)
-
-
 # Necromancy's "When ~ enters, if it's on the battlefield, it becomes an Aura …
 # Put target creature card from a graveyard onto the battlefield under your
 # control" parks whole as a ``granter_reference_unreached`` residue.
@@ -5448,15 +5408,11 @@ BRIDGES.update(
 # match too), so either way a bump that types the clause retires the row. A type
 # the card grants pages the tribe's main page only (scope ``any``): a grant is
 # the enabler, not a payoff.
-_GOBLINS_DEVOURED_RX = re.compile(r"\bnumber of Goblins it devoured\b", re.IGNORECASE)
 _ELF_CARD_TO_HAND_RX = re.compile(
     r"\bup to one Elf card from among them into your hand\b", re.IGNORECASE
 )
 _ZOMBIE_REFERENCE_PARKED_RX = re.compile(r"\bZombies you control gain\b", re.IGNORECASE)
 _ZOMBIE_GRANT_DROPPED_RX = re.compile(r"\band is a black Zombie\b", re.IGNORECASE)
-_BLOCKED_BY_ZOMBIE_RX = re.compile(
-    r"\bthat blocked or was blocked by a Zombie\b", re.IGNORECASE
-)
 _PERPETUAL_DRAGON_GRANT_RX = re.compile(
     r"\bperpetually becomes a Dragon\b", re.IGNORECASE
 )
@@ -5484,10 +5440,6 @@ def _names_yours(tree: ConceptTree, subtype: str) -> bool:
 
 def _names_any(tree: ConceptTree, subtype: str) -> bool:
     return subtype in subtype_refs(tree).any_side
-
-
-def _goblins_devoured_parked(tree: ConceptTree) -> bool:
-    return _parked_says(tree, _GOBLINS_DEVOURED_RX)
 
 
 def _no_elf_reference(tree: ConceptTree) -> bool:
@@ -5561,17 +5513,6 @@ BRIDGES.update(
     {
         b.bridge_id: b
         for b in (
-            # A Goblin sacrifice outlet (CR 702.82a devour) whose payoff counts
-            # the Goblins it devoured.
-            _reference_row(
-                "goblins_devoured_parked",
-                "Goblin",
-                "upstream_parse_failure",
-                "Voracious Dragon's 'twice the number of Goblins it devoured'",
-                ("Voracious Dragon",),
-                _goblins_devoured_parked,
-                _oracle_match(_GOBLINS_DEVOURED_RX),
-            ),
             _reference_row(
                 "elf_card_to_hand_dropped",
                 "Elf",
@@ -5600,19 +5541,6 @@ BRIDGES.update(
                 ("Nim Deathmantle",),
                 _no_zombie_reference_any_side,
                 _oracle_match(_ZOMBIE_GRANT_DROPPED_RX),
-                scope="any",
-            ),
-            _reference_row(
-                "blocked_by_zombie_dropped",
-                "Zombie",
-                # dropped whole through v0.118.0; phase v0.131.0 parks the whole
-                # spell as a ``block_history_partner`` residue (the exile itself
-                # recovered, the Zombie reference not)
-                "upstream_parse_failure",
-                "Time to Reflect's 'that blocked or was blocked by a Zombie this turn'",
-                ("Time to Reflect",),
-                _no_zombie_reference_any_side,
-                _oracle_match(_BLOCKED_BY_ZOMBIE_RX),
                 scope="any",
             ),
             _reference_row(
@@ -6599,23 +6527,20 @@ BRIDGES.update(
                     key="exile_removal",
                     kind="upstream_parse_failure",
                     todo=_upstream(
-                        "four single-target exiles parked whole (unparsed conditions, "
-                        "a secret choice, a per-player target): Kaya, Spirits' "
-                        "Justice, O-Kagachi, Vengeful Kami, Stalking Leonin, Time to "
-                        "Reflect. Retires card by card on the bump that "
+                        "three single-target exiles parked whole (unparsed "
+                        "conditions, a secret choice, a per-player target): Kaya, "
+                        "Spirits' Justice, O-Kagachi, Vengeful Kami, Stalking "
+                        "Leonin. Retires card by card on the bump that "
                         "types each exile, or once the leave walk reads a recovered "
                         "exile of a target permanent (the link then carries it)"
                     ),
                     census=(
-                        "4 hits / every card the bulk holds, one a clause (Kaya, "
+                        "3 hits / every card the bulk holds, one a clause (Kaya, "
                         "Spirits' Justice, O-Kagachi, Vengeful Kami, Stalking "
-                        f"Leonin, Time to Reflect), {_CENSUS_V148}"
+                        f"Leonin), {_CENSUS_V148}"
                     ),
-                    pins=(
-                        "O-Kagachi, Vengeful Kami",
-                        "Stalking Leonin",
-                        "Time to Reflect",
-                    ),
+                    # (Our own parser reads Time to Reflect.)
+                    pins=("O-Kagachi, Vengeful Kami", "Stalking Leonin"),
                     gap=_parked_target_exile_unlinked,
                     match=_parked_target_exile,
                 ),
@@ -7275,7 +7200,6 @@ _COUNTED_PARKED_DAMAGE_RX = re.compile(
     r"|deal damage to any target equal to the number of times that spell was kicked"
     r"|deal damage to any target equal to 1 plus the number of instant and sorcery "
     r"spells cast before that spell"
-    r"|deal damage to any target equal to twice the number of goblins it devoured"
     r"|where X is the number of card types the discarded card has"
     r"|where X is the number of different color pairs among permanents you control "
     r"that are exactly two colors"
@@ -7610,12 +7534,12 @@ BRIDGES.update(
                     ),
                     pins=(
                         "Ian the Reckless",
-                        # Morgue Burst and Zenith Flare are read by our own parser.
+                        # Our own parser reads Morgue Burst, Voracious Dragon and Zenith
+                        # Flare.
                         "Mount Velus Manticore",
                         "Porcuparrot",
                         "Rumbling Aftershocks",
                         "Sentinel Tower",
-                        "Voracious Dragon",
                     ),
                     gap=_counted_parked_damage_unlinked,
                     match=_counted_parked_damage,

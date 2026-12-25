@@ -981,6 +981,8 @@ def _leave_left(_card: dict, link: DeathLink, side: str | None) -> str:
         return BACK_TO_HAND
     if deaths.lowers_itself_by_choice(link):
         return ac.LOWERS_ITSELF
+    if deaths.sized_by_a_kind_devoured(link):
+        return how_many.UNREAD_KIND
     if link.whose == "self":
         return ac.ITS_OWN_END
     if link.whose == "yours":
@@ -1025,6 +1027,8 @@ def _leave_value(
             note(str(qp.row(SMALLEST_ROW)["status"]))
         # a card that puts itself away is on no opponent's side to come back to
         kept = 1.0 if link.whose == "self" else im.kept_away(card, link, board)
+        if im.waits_for_a_partner(link, "theirs"):
+            note("stated")
         if link.bar or _nobody_counted(card, link):
             note("stated")
         if kept < 1:
@@ -1065,6 +1069,13 @@ BAR_WORDS: Mapping[str, str] = {
 }
 
 
+#: The word of a kill held until a creature of a kind has fought (G787).
+PARTNER_WAIT = (
+    "stated: held until a creature of the kind has fought, by the attacks, blocks and"
+    " creatures of the board"
+)
+
+
 #: The row of a library shuffled by an ability, counted on activated ones.
 BY_AN_ABILITY = "shuffled_by_an_ability"
 #: What a move to a place in a library reads that nobody counted.
@@ -1082,8 +1093,10 @@ def _nobody_counted(card: dict, link: DeathLink) -> bool:
 
 
 def _leave_inputs(card: dict, link: DeathLink, board: Board) -> str:
-    """The word of a return its owner cannot take back at once, or of a place in a
-    library counted on one card or on none; else ``""``."""
+    """The word of a kill that waits for a fight, of a return its owner cannot take back
+    at once, or of a place in a library counted on one card or on none; else ``""``."""
+    if im.waits_for_a_partner(link, "theirs"):
+        return PARTNER_WAIT
     if link.to != "library" or link.whose in ("self", "yours"):
         return BAR_WORDS.get(link.bar, "")
     if not (row := im.library_row(card, link)):
@@ -1257,16 +1270,21 @@ def _leave_read(
             accepts=lambda link: link.fights_theirs,
             counted=lambda link, _got: fi.fighter_lost(card, link, board).value,
         )[0]
+    waits = any(im.waits_for_a_partner(link, "theirs") for link in own)
     return (
         # the removal number records no status (the backlog): never the worst
-        # input the count of noncreature removals notes on the same family's rows
+        # input the count of noncreature removals notes on the same family's rows;
+        # a wait for a fight alone says its own (G787)
         Figure(
             "theirs",
             im.impact(card, board, "theirs")[0],
             CREATURES_REMOVED,
             QUICK
             if any(k.handed_back and im.kept_away(card, k, board) < 1 for k in own)
+            else "stated"
+            if waits
             else UNRECORDED,
+            (PARTNER_WAIT,) if waits else (),
         ),
         *(
             Figure(

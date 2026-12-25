@@ -50,7 +50,7 @@ from mtg_utils._analysis.links import (
     terms,
 )
 from mtg_utils._analysis.links.choices import Option, option_of
-from mtg_utils._analysis.links.how_many import BASIC_TYPES
+from mtg_utils._analysis.links.how_many import BASIC_TYPES, DEVOURED_KIND
 from mtg_utils._analysis.links.how_often import ENTERS_OR_ATTACKS
 from mtg_utils._analysis.links.outcomes import Branch, GroupKey, other_arm
 
@@ -173,6 +173,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     opponent_chose_before,
     opponents_carry_out,
     or_arms,
+    partner_kind,
     picked_by_an_opponent,
     picked_on_resolution,
     plain_creatures,
@@ -1784,12 +1785,22 @@ def _spares_commanders(prop: object) -> bool:
     )
 
 
+#: The narrowing of a creature by the kind it fought, and what its partner must be:
+#: ``BlockPartner:HasSupertype:Legendary``.
+PARTNER = "BlockPartner"
+
+
 def _narrowing_token(prop: object) -> str:
     """One filter predicate as a token: its tag, with the colour, keyword or
     supertype it names, or the comparison it makes; a counter comparison with
     the counter's kind ("each nonland permanent without a fate counter on it"
     — Oblivion Stone: ``Counters:EQ:0:fate``)."""
     tag = tag_of(prop) or ""
+    kind = partner_kind(prop)
+    if kind is not None:
+        # "that blocked or was blocked by a legendary creature this turn" (You Cannot
+        # Pass!): what is asked of its partner, never of the creature itself
+        return f"{PARTNER}:{'&'.join(_narrowing(kind))}"
     if tag == "Not" and tag_of(getattr(prop, "prop", None)) == "InTrackedSet":
         # "Choose up to one creature. Destroy the rest." (Duneblast): all but
         # the one its player chose (phase's ``Not{InTrackedSet}``)
@@ -9450,6 +9461,12 @@ def lowers_itself_by_choice(link: DeathLink) -> bool:
         and link.role == "effect"
         and link.delivery == "activated"
     )
+
+
+def sized_by_a_kind_devoured(link: DeathLink) -> bool:
+    """Whether its damage counts the creatures of one kind the card devoured ("twice the
+    number of Goblins it devoured"): often none, and no count of any other size."""
+    return link.amount_at is not None and link.amount_at[0] == DEVOURED_KIND
 
 
 def card_leave_links(

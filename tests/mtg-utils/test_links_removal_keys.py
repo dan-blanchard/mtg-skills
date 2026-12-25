@@ -164,7 +164,6 @@ def test_exile_removal_rows_fire_on_their_pins():
     assert {pin for row in bridges_for("exile_removal") for pin in row.pins} == {
         "O-Kagachi, Vengeful Kami",
         "Stalking Leonin",
-        "Time to Reflect",
         "Dispatch",
         "Six-Sided Die",
     }
@@ -411,7 +410,6 @@ _REMOVAL_LEDGER_PINS = frozenset(
         "Porcuparrot",
         "Rumbling Aftershocks",
         "Sentinel Tower",
-        "Voracious Dragon",
         "Callidus Assassin",
         "Evil Twin",
         "Grim Contest",
@@ -422,7 +420,7 @@ _REMOVAL_LEDGER_PINS = frozenset(
 )
 
 
-# invariant: two cards left the ledger's pins, the others stand
+# invariant: three cards left the ledger's pins, the others stand
 @pytest.mark.parametrize(
     ("name", "subjects"),
     [

@@ -156,7 +156,7 @@ class T_properties__ColorCount(TypedMirrorNode):
 class T_properties__CombatRelation(TypedMirrorNode):
     _tag: ClassVar[str | None] = "CombatRelation"
     relation: MirrorVariant
-    subject: str
+    subject: str | MirrorVariant
 
 
 @dataclass(frozen=True)

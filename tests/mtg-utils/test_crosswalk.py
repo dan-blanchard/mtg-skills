@@ -13273,15 +13273,14 @@ def test_creature_etb_shed_selfref_own_targeting_filter():
     assert "creature_etb" not in _keys("Sweet-Gum Recluse")
 
 
-def test_creature_etb_delayed_had_enter_arm():
-    """Arm 8: :func:`_delayed_had_enter_creature_etb` reads a trigger's own
-    description for the legacy ``_ETB_HAD_RE`` idiom regardless of mode —
-    Ephara, God of the Polis's upkeep-gated "if you had another creature
-    enter ... last turn, draw a card" has no ``etb`` event at all in
-    phase's model (an upkeep-phase trigger with a historical qty
-    condition), so no structural arm can ever reach it. Full-corpus
-    re-measure: only Ephara's own description matches."""
-    assert ("creature_etb", "you", "") in _idents("Ephara, God of the Polis")
+# invariant: the text read behind it went, the signal stays
+def test_creature_etb_asks_what_entered_last_turn():
+    """Ephara, God of the Polis's "if you had another creature enter the
+    battlefield under your control last turn, draw a card" is no enters event:
+    its condition counts what entered, read by our own parser with the turn it
+    looks at, and stands on the same arm as "this turn"."""
+    read = _idents_as_typed("Ephara, God of the Polis", lambda _rec: None)
+    assert ("creature_etb", "you", "") in read
 
 
 def test_damage_prevention_shield_replacement_arm():

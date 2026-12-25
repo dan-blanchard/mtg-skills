@@ -59,6 +59,7 @@ from mtg_utils._analysis.links.deaths import (
     DAMAGE_ROUTES,
     EXERTED,
     HOLDER_MAY_PAY,
+    PARTNER,
     ROUTES,
     CounterPlacement,
     DeathLink,
@@ -72,6 +73,7 @@ from mtg_utils._analysis.links.deaths import (
     lowers_itself_by_choice,
     names_its_own_tokens,
     sacrificer_unread,
+    sized_by_a_kind_devoured,
     waits_on_an_unpaid_cost,
 )
 from mtg_utils._analysis.links.outcomes import (
@@ -2146,6 +2148,17 @@ class Board:
             return min(1.0, len(rest.split("|")) * self.one_subtype)
         if kind in fixed:
             return fixed[kind]
+        if kind == PARTNER:
+            # one that fought a legendary creature this turn: a block has two sides, so
+            # as many as block, and of their partners the share of the kind (stated: a
+            # kind blocks and is blocked as often as any)
+            of_kind = 1.0
+            for asked in filter(None, rest.split("&")):
+                share = self._names_one(asked)
+                if share is None:
+                    return None
+                of_kind *= share
+            return self.blocking_in_an_attack * of_kind
         if kind in ("WithKeyword", "WithoutKeyword"):
             has = self.flying if rest == "Flying" else self.one_subtype
             return has if kind == "WithKeyword" else 1 - has
@@ -3697,6 +3710,52 @@ def _waits_for_combat(link: DeathLink, side: Side) -> DeathLink | None:
     ):
         return None
     return replace(link, narrowed=narrowed)
+
+
+def waits_for_a_partner(link: DeathLink, side: Side) -> tuple[DeathLink, str] | None:
+    """``link`` with no such limit, and the limit's token, where it is a removal of ONE
+    opposing creature, by a spell or an ability used once, that may only be aimed at a
+    creature by the kind it fought this turn (:data:`PARTNER`: "that blocked or was
+    blocked by a legendary creature this turn"): its card is held until such a fight
+    has been (ruling G787), as :func:`_waits_for_combat`'s is until an attack."""
+    tokens = [t for t in link.narrowed if t.startswith(f"{PARTNER}:")]
+    if (
+        not tokens
+        or side != "theirs"
+        or link.reach != "one"
+        or not link.targeted
+        or link.combat
+        or link.delivery not in ("spell", "activated")
+        or (link.delivery == "activated" and link.repeatable)
+        or link.whose not in ("theirs", "either")
+    ):
+        return None
+    narrowed = tuple(t for t in link.narrowed if t not in tokens)
+    return replace(link, narrowed=narrowed), tokens[0]
+
+
+def partner_wait(card: dict, token: str, board: Board) -> float:
+    """The chance that such a fight has been on some turn since ``card`` could be cast,
+    while the game lasts (``Board.reaches``; held from the turn its mana value allows,
+    :meth:`Arrival.first`: the draw is counted once, in the cast share this
+    multiplies). STATED, no fight by kind was counted. A turn's chance: the chance of an
+    attack (``attack_rate / attacking_in_an_attack``) times the blockers in one, times
+    the kind's share of the creatures (``Board.names``' reading of the token), times the
+    creatures that can block: theirs at your attack, yours at each opponent's (an attack
+    on another player counted as one on you). The partner is yours."""
+    per_fight = board.names((token,))
+    attack = board.attack_rate / board.attacking_in_an_attack
+    first = board.arrival.first(printed_value(card))
+    last = len(board.reaches) - 1
+    found, none = 0.0, 1.0
+    for turn in range(first, last + 1):
+        at = min(turn, last - 1)
+        there = board.mean_on("theirs", at)
+        there += board.opponents * board.mean_on("yours", at)
+        chance = min(1.0, attack * per_fight * there)
+        found += board.reaches[turn] / board.reaches[first] * none * chance
+        none *= 1 - chance
+    return found
 
 
 #: The quick pass's word of a removal of 1 damage or -1/-1, read by the next size's
@@ -6376,6 +6435,7 @@ def counted_links(
         and not waits_on_an_unpaid_cost(card, link)
         and not already_left(link)
         and not lowers_itself_by_choice(link)
+        and not sized_by_a_kind_devoured(link)
         # one way out of a counted offer: ``life_impact.permanents_given``
         and rare_conditions.their_answer(link, "permanent") is None
     ]
@@ -6624,6 +6684,17 @@ def _card_link_impact(
     unlimited = _waits_for_combat(link, side)
     if unlimited is not None:
         return combat_targets()["share"] * _card_link_impact(
+            card,
+            unlimited,
+            board,
+            side,
+            yours_to_pick=yours_to_pick,
+            leaves_once=leaves_once,
+        )
+    waiting = waits_for_a_partner(link, side)
+    if waiting is not None:
+        unlimited, token = waiting
+        return partner_wait(card, token, board) * _card_link_impact(
             card,
             unlimited,
             board,

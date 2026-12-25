@@ -6759,6 +6759,14 @@ headroom and parked items.
 - **Mill's and draw's counts do not ask `how_many.amount_key`:** they keep their own arms.
 - **An each-end-step loss** (Archfiend of Despair, Wound Reflection): the other players' turns' loss is uncounted.
 
+## Left by `mend-own-slots-0` (2026-12-25)
+
+- A share read off `data/cheaper_casts.json` in a condition ("if its cost was paid") carries to Brawl and Commander with no mark
+  of its own on the figure: a gate's share has no status.
+- The word "one, at the chance that one is there" for a creature devoured stands in the code and the amendment, on no figure.
+- A kill held for a fight by kind (You Cannot Pass!) reads a stated chance; limited's own count of the card is to be read once
+  the own counts are joined.
+
 ## Settled: don't re-suggest
 
 - **What `arena-crosscheck` doesn't check: recorded limits of the tool** (Dan,

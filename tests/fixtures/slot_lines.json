@@ -1,0 +1,72 @@
+[
+  {
+    "slot": "QuantityRef::DevouredCount",
+    "card": "Skullmulcher",
+    "reading": "245785c23591a5d49adbb34acda5b671c55d0b2062dd7b0a3c6ad6d0f71ef083"
+  },
+  {
+    "slot": "QuantityRef::DevouredCount",
+    "card": "Marrow Chomper",
+    "reading": "75f48e4e39caa52a9d0a1c0d002ca47bad047591cbc43fe2b1d61cd7e9e0b814"
+  },
+  {
+    "slot": "QuantityRef::DevouredCount",
+    "card": "Tar Fiend",
+    "reading": "7e63e7be18f5c07e088341dabfc1fd8024c1db366b8d92b1c23e065518f1cda0"
+  },
+  {
+    "slot": "QuantityRef::DevouredCount",
+    "card": "Voracious Dragon",
+    "reading": "e98057a42dac2319cbc93d4337ef1f9477521cd9783c38650e226730aa826965"
+  },
+  {
+    "slot": "QuantityRef::DevouredCount",
+    "card": "Hellkite Hatchling",
+    "reading": "d7f4a3b04f023e5cd16574183f4c13a008889f0520eed9870abdd54e04b0fbeb"
+  },
+  {
+    "slot": "QuantityRef::DevouredCount",
+    "card": "Thromok the Insatiable",
+    "reading": "9826bde268ae13f0fce011c0e09225d738e27471fa6f1e5f499001c4a409409d"
+  },
+  {
+    "slot": "QuantityRef::BattlefieldEntriesThisTurn.window",
+    "card": "Ephara, God of the Polis",
+    "reading": "6ae657a4e75083b157b386367eaecc7bfd1777ba8c7cdf0cc28b5a647cff5452"
+  },
+  {
+    "slot": "CombatRelationSubject::AnyMatching",
+    "card": "You Cannot Pass!",
+    "reading": "b2f7d044721d04c4d70660fc953044203dbed7ca7811a5a7e2552bfdafc20038"
+  },
+  {
+    "slot": "CombatRelationSubject::AnyMatching",
+    "card": "Time to Reflect",
+    "reading": "7d7386327a4ea6558e181ab020cddab454375c62809400a5270207f59800f567"
+  },
+  {
+    "slot": "CombatRelationSubject::AnyMatching",
+    "card": "Sea Troll",
+    "reading": "8e36db9a633111384bd00293beccb0402ff19296fe993b1fddee5c9a9acbd80d"
+  },
+  {
+    "slot": "CastVariantPaid::Madness",
+    "card": "Grave Scrabbler",
+    "reading": "315118f29738273af1c046c9c468f5279664b216c3cf4b67f70c3c009e1cf7d0"
+  },
+  {
+    "slot": "CastVariantPaid::Madness",
+    "card": "Avacyn's Judgment",
+    "reading": "133a71374bc56598cd21e26dd0524a84aac5227a470349b8fa88337e5dda72cd"
+  },
+  {
+    "slot": "CastVariantPaid::Madness",
+    "card": "Welcome to the Fold",
+    "reading": "61593ed90bc8471e4a5fef94d76995a5bb3eb64b471e1d06cbb8e9bd2ef0e71b"
+  },
+  {
+    "slot": "CastVariantPaid::Madness",
+    "card": "From Under the Floorboards",
+    "reading": "5e31c04cbb2a0656e380499726032ce87da7e1da38b38221237e125cd0cbf583"
+  }
+]

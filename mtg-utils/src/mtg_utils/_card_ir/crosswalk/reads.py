@@ -107,6 +107,23 @@ def spells_cast_this_turn(node: object) -> bool:
     )
 
 
+def entries_turn(node: object) -> str | None:
+    """The turn whose entries onto the battlefield ``node`` counts: ``"ThisTurn"``,
+    phase's ``BattlefieldEntriesThisTurn``, or ``"LastTurn"``, a slot of ours on it ("if
+    you had another creature enter the battlefield under your control last turn":
+    ``oracle.slots``); ``None`` for any other node. Whoever has a figure of this turn
+    asks :func:`entered_this_turn`; what a card wants to enter is the same for both."""
+    if tag_of(node) != "BattlefieldEntriesThisTurn":
+        return None
+    window = getattr(node, "window", MISSING)
+    return window if isinstance(window, str) else "ThisTurn"
+
+
+def entered_this_turn(node: object) -> bool:
+    """Whether ``node`` counts what entered the battlefield THIS turn."""
+    return entries_turn(node) == "ThisTurn"
+
+
 def life_gained_by(node: object) -> object:
     """The player whose life gained THIS TURN ``node`` counts ("if you gained life
     this turn", "for each 1 life you gained this turn"): phase's ``LifeGained``
@@ -2403,11 +2420,25 @@ _ONE_COMBAT_SUBJECTS: frozenset[str] = frozenset(
 )
 
 
+def partner_kind(prop: object) -> object | None:
+    """The kind of creature a ``CombatRelation`` names as the partner in the block
+    ("that blocked or was blocked by a legendary creature this turn": a slot of ours,
+    ``AnyMatching``), or ``None``: its partner is one object of the ability's own
+    (:data:`_ONE_COMBAT_SUBJECTS`), or it is another predicate. The kind says nothing of
+    the creature the predicate stands on."""
+    subject = getattr(prop, "subject", None)
+    a_kind = isinstance(subject, MirrorVariant) and subject.key == "AnyMatching"
+    if tag_of(prop) != "CombatRelation" or not a_kind:
+        return None
+    return cast("MirrorVariant", subject).inner
+
+
 def _in_combat_with_one_object(filt: object) -> bool:
     return any(
         tag_of(prop) == "BlockingSource"
         or (
             tag_of(prop) == "CombatRelation"
+            and partner_kind(prop) is None
             and getattr(prop, "subject", None) in _ONE_COMBAT_SUBJECTS
         )
         for prop in list_field(filt, "properties")
@@ -8336,8 +8367,11 @@ _SAME_COPY_CASTS: Mapping[str, str] = MappingProxyType({"foretell": "Exile"})
 #: may cast it from your graveyard by paying [cost] rather than paying its
 #: mana cost", as long as you discarded it this turn) and escape (CR
 #: 702.138a: "You may cast this card from your graveyard by paying [cost]
-#: rather than paying its mana cost"). "If this spell's mayhem cost was
-#: paid" and "unless it escaped" are then conditions on the cast's zone
+#: rather than paying its mana cost"). Madness is not one: its card goes from
+#: the hand to exile and is cast from there in the same discard (CR 702.35a),
+#: so that cast is among those the numbers count, at its counted share
+#: (``holds.PAID_COST``; ruling G787). "If this spell's mayhem cost
+#: was paid" and "unless it escaped" are then conditions on the cast's zone
 #: (:func:`cast_zone_holds`), never met on the cast from the hand the
 #: per-card numbers count, as a flashback cast's is not (the owner's rulings
 #: of 2026-12-06: "Never, like flashback"; "Never, like mayhem").
@@ -9745,7 +9779,12 @@ def filter_non_types(filt: object) -> tuple[str, ...]:
 
 
 def has_filter_property(
-    root: object, tag: str, value: str | None = None, *, negated: bool = True
+    root: object,
+    tag: str,
+    value: str | None = None,
+    *,
+    negated: bool = True,
+    partners: bool = True,
 ) -> bool:
     """Whether ANY typed node under ``root`` carries the property ``tag``
     (optionally with ``value``) — the whole-card predicate scan behind the
@@ -9755,13 +9794,18 @@ def has_filter_property(
     / 700.6.
 
     ``negated=False`` leaves out a property a ``Not`` denies ("each noncommander
-    creature" names no commander)."""
+    creature" names no commander), ``partners=False`` one that is asked of the creature
+    another one fought (:func:`partner_kind`), as "destroy target creature that blocked
+    a legendary creature" destroys no legendary one by its words."""
     left_out = {
         id(m)
         for n in _iter_typed_nodes(root)
         if not negated and tag_of(n) == "Not"
         for m in _iter_typed_nodes(getattr(n, "prop", None))
     }
+    if not partners:
+        kinds = map(partner_kind, _iter_typed_nodes(root))
+        left_out |= {id(m) for kind in kinds for m in _iter_typed_nodes(kind)}
     for n in _iter_typed_nodes(root):
         if tag_of(n) != tag or id(n) in left_out:
             continue
@@ -9794,8 +9838,9 @@ def zone_change_count_reads(
 def entered_this_turn_filters(root: object) -> Iterator[object]:
     """The ``filter`` of every entered-this-turn QTY node under ``root`` —
     the "if a creature entered the battlefield under your control this turn"
-    condition family (Bellowing Elk; CR 603.6a-adjacent state check). A
-    filterless node (Cactuar's self-check) yields nothing.
+    condition family (Bellowing Elk; CR 603.6a-adjacent state check), and "last
+    turn" of the same (Ephara, God of the Polis): what is wanted to enter is the
+    same. A filterless node (Cactuar's self-check) yields nothing.
 
     Two shapes: the legacy ``EnteredThisTurn`` qty (controller rides the
     filter itself), and phase v0.32.0's entry-ledger ``BattlefieldEntries
@@ -9810,7 +9855,7 @@ def entered_this_turn_filters(root: object) -> Iterator[object]:
             f = getattr(n, "filter", MISSING)
             if _present(f):
                 yield f
-        elif t == "BattlefieldEntriesThisTurn":
+        elif entries_turn(n) is not None:
             if tag_of(getattr(n, "player", None)) != "Controller":
                 continue
             f = getattr(n, "filter", MISSING)

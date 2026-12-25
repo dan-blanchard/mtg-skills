@@ -819,18 +819,17 @@ SERVED_SIGNAL_KEYS: frozenset[str] = frozenset(
 # live_only, all adjudicated sheds; see ``_etb_trigger_lanes``'s
 # docstring for the full per-class breakdown) / 46 cw_only (Soulbond/
 # Graft granted-ability bodies CR 702.95a/702.58a + the pre-existing
-# EnteredThisTurn Arm 3 gains, all CR-grounded). Eight arms total: the
+# EnteredThisTurn Arm 3 gains, all CR-grounded). Seven arms total: the
 # three pre-existing (top-level trigger + DoubleTriggers +
-# EnteredThisTurn) plus five new this batch — a nested
+# EnteredThisTurn) plus four new this batch — a nested
 # ``GrantTrigger``/``CreateEmblem`` descent and a
 # ``CreateDelayedTrigger`` descent (both riding the EXISTING shared
 # iterators ``creature_cast_trigger``/``opponent_cast_matters`` already
 # use), a compound ``entersorattacks`` event widening, an Unknown-mode
-# per-trigger description fallback, an Unimplemented-whole-ability
-# per-unit description fallback for the Stickers family, and a
-# mode-agnostic ``_ETB_HAD_RE`` per-trigger description fallback for
-# Ephara's condition-less delayed payoff (no ``etb`` event exists in
-# phase's model for a structural arm to ever reach). CR 603.6a.
+# per-trigger description fallback, and an Unimplemented-whole-ability
+# per-unit description fallback for the Stickers family. (Ephara's "last
+# turn" stands on the EnteredThisTurn arm since our parser reads it.)
+# CR 603.6a.
 #
 # ADR-0038 W3 batch 6 (facedown-and-basept cluster): ``facedown_matters``
 # PROMOTED. The batch-5 zones agent proved the legacy population is

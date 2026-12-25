@@ -28,6 +28,8 @@ from mtg_utils._analysis.links import (
 )
 from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    entered_this_turn,
+    entries_turn,
     filter_controller,
     filter_core_types,
     filter_inzone_zones,
@@ -55,6 +57,12 @@ _OR, _AT_LEAST = " or ", " >= "
 #: life, up to 4 (CR 702.179d, 702.179e): three rises.
 MAX_SPEED = "turns:max speed"
 CAST_THIS_TURN = "turns:cast instant or sorcery"
+#: "If its <cost> was paid" (``CastVariantPaid``), the cost a keyword
+#: ``data/cheaper_casts.json`` counts: the key ends in that keyword.
+PAID_COST = "paid cost:"
+#: What happened in the turn before the one that asks ("last turn"), ahead of the key of
+#: the same asked this turn.
+LAST_TURN = "last turn:"
 #: You have an enduring story: three artifacts, legendaries and Sagas at once give it
 #: for the rest of the game (CR 702.195a).
 STORIED = "turns:enduring story"
@@ -134,7 +142,6 @@ def _creature_first(token: str) -> tuple[bool, str]:
 #: A condition node that only says WHEN or INSTEAD OF WHAT the one inside it is
 #: asked, and the field that holds that one.
 _WRAPS = {"EventTime": "condition", "ConditionInstead": "inner"}
-_THIS_TURN = frozenset({"BattlefieldEntriesThisTurn", "LifeGained"})
 
 
 def _this_turn(qty: object, least: int | None) -> tuple[str, int, bool] | None:
@@ -170,7 +177,8 @@ def asked(cond: object) -> tuple[str, int, bool] | None:
     if tag_of(leaf) not in ("IsPresent", "ControlsType"):
         qty = getattr(getattr(leaf, "lhs", None), "qty", None)
         number = fixed_count(getattr(leaf, "rhs", None))
-        if tag_of(qty) in _THIS_TURN and getattr(leaf, "comparator", "") == "GE":
+        an_event = entered_this_turn(qty) or tag_of(qty) == "LifeGained"
+        if an_event and getattr(leaf, "comparator", "") == "GE":
             return _this_turn(qty, number)
         at_least = number if getattr(leaf, "comparator", "") == "GE" else None
         if at_least and tag_of(qty) == "LifeLost":
@@ -320,7 +328,7 @@ def _event_of(qty: object) -> str:
             and set(filter_predicates(filt)) <= {"InZone"}
         )
         return "spells" if _yours(qty) and (any_kind or from_hand) else ""
-    if kind == "BattlefieldEntriesThisTurn":
+    if entered_this_turn(qty):
         plain = _yours(qty) and not filter_predicates(filt)
         return "nonland_enters" if plain and _is_nonland(filt) else ""
     if kind == "ZoneChangeCountThisTurn":
@@ -471,6 +479,17 @@ def turn_asks(cond: object) -> tuple[str, int, bool] | None:
     if got := asked(cond):
         return got
     cond = unwrapped(cond)
+    qty = getattr(getattr(cond, "lhs", None), "qty", None)
+    if entries_turn(qty) == "LastTurn" and getattr(cond, "comparator", "") == "GE":
+        got = _this_turn(qty, fixed_count(getattr(cond, "rhs", None)))
+        return (LAST_TURN + got[0], got[1], got[2]) if got else None
+    if tag_of(cond) in ("CastVariantPaid", "CastVariantPaidInstead"):
+        from mtg_utils._analysis.links.cost_impact import cheaper_casts_input
+
+        # not mayhem, which the file does not count and the numbers never meet (G70)
+        variant = getattr(cond, "variant", "")
+        counted = variant in cheaper_casts_input()["keyword"]
+        return (PAID_COST + variant, 1, False) if counted else None
     if more := _joined(cond) or _of_the_turn(cond):
         return more
     if rare := rare_conditions.asks(cond):

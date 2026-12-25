@@ -1511,7 +1511,7 @@ def _creature_recursion(tree: ConceptTree) -> list[Signal]:
             dests.setdefault("battlefield", "")
         for c in unit.effects:
             # Phase v0.104.0 fails closed on a reanimation / recall it can't fully
-            # parse (an intervening-if — Dawn Evangel, Grave Scrabbler; Necromancy's
+            # parse (an intervening-if — Dawn Evangel; Necromancy's
             # become-an-Aura body) and parks it as a residue the ``reanimate`` /
             # ``graveyard_return`` token recovers; no typed filter survives, so
             # the seam's reading of the clause stands in for it.
