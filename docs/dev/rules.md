@@ -104,7 +104,7 @@ themselves (the owner, 2026-12-17).
     the branch differs from it only in docs, `AGENTS.md` and `CLAUDE.md`, an independent reviewer's verdict file
     says `MERGE`, and GitHub's own checks are green on that commit. The coordinator runs it.
   - `dev-guards check`: what the commit hook, the hand-back, the merge and the test suite all ask
-    of the files: a new file under `_card_ir/` or `data/` has a method note
+    of the files: a new file under `data/` has a method note
     ([`methods/README.md`](methods/README.md): write it FIRST), our parser searches in no words, no
     table holds a card's structure.
 

@@ -11,7 +11,7 @@ from mtg_utils._guards import files, methods
 
 HOOKS = Path(files.__file__).parent / "githooks"
 REPO = Path(__file__).resolve().parents[2]
-NEW = f"{files.PARSER}fictional_reader.py"
+NEW = f"{files.TABLES}fictional_facts.txt"
 NOTE = f"{methods.FOLDER}fictional.md"
 
 
@@ -52,14 +52,14 @@ def head(root: Path) -> str:
     return git(root, "rev-parse", "HEAD").stdout
 
 
-def test_a_new_parser_file_without_a_note_cannot_be_committed(repo):
+def test_a_new_data_file_without_a_note_cannot_be_committed(repo):
     before = head(repo)
     ran = commit(repo, {NEW: ""})
     assert ran.returncode
     assert head(repo) == before
     assert ran.stderr.startswith("REFUSED: ")
     assert f"{NEW}:1: [note]" in ran.stderr
-    allowed = {NOTE: files._example_note(NEW, "parser", "allowed")}
+    allowed = {NOTE: files._example_note(NEW, "table", "allowed")}
     assert commit(repo, allowed).returncode == 0
     assert head(repo) != before
     assert git(repo, "show", "--stat").stdout.count(NEW.rpartition("/")[2]) == 1
@@ -88,7 +88,7 @@ def test_a_linked_worktree_is_held_by_the_same_hook(repo, tmp_path):
 
 
 def test_a_note_that_is_not_staged_does_not_count(repo):
-    write(repo, {NOTE: files._example_note(NEW, "parser", "allowed")})
+    write(repo, {NOTE: files._example_note(NEW, "table", "allowed")})
     assert commit(repo, {NEW: ""}).returncode
 
 

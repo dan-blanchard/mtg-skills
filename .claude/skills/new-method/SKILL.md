@@ -1,6 +1,6 @@
 ---
 name: new-method
-description: The checks before anything new is added to this repo's own code and data - a parser file, a hand-made table, a status, a word, a new way of saying what a card does. Read it before writing or judging a method note. For developers of the repo, never for building decks.
+description: The checks before anything new is added to this repo's own code and data - a hand-made table, a parser file, a status, a word, a new way of saying what a card does. Read it before writing or judging a method note. For developers of the repo, never for building decks.
 metadata:
   internal: true
 ---
@@ -18,10 +18,9 @@ digest of rulings and the coordinator's memory folder; without those, say that s
 
 | the new thing | what it needs |
 |---|---|
-| a file under `mtg-utils/src/mtg_utils/_card_ir/`; a table made by hand under `mtg-utils/src/mtg_utils/data/` | steps 1 to 4, a method note, a verdict; until then the commit is refused |
-| a new way of saying what a card does, wherever it stands (a table, a python dict, a field, a mark on a node) | the same |
+| card facts made by hand: a file under `mtg-utils/src/mtg_utils/data/` | steps 1 to 4, a method note of the kind `table`, a verdict; until then the commit is refused |
 | a table a script wrote from counts | a note of the kind `measured` that names the script and the output; no verdict; step 3 (c) holds |
-| a status, a word of the glossary, a field, a key of a table | steps 1 to 3, what they found in two lines of the hand-back; a note only where step 3 refuses it or step 4 leaves a doubt |
+| a parser file, a new way of saying what a card does, a status, a word of the glossary, a field, a key of a table | no note: steps 1 to 3, what they found in two lines of the hand-back; the review judges it |
 | a table that says by hand what a card does, in other words or in phase's form (three stood here until 2026-12-23, and `mtg-utils/src/mtg_utils/_guards/files.py` names them; the owner had such tables taken out three times) | nothing lets it in, a note neither: those three are refused at the commit, the hand-back and the merge, a new one is refused by the method checker. A card phase reads wrongly is read by a rule of our parser |
 | an arm or a production in a file that stands, a row more in a table that stands | no note: the guide `parser-rules`, or the file's own rules |
 
@@ -122,7 +121,7 @@ Refused outright (step 3) comes first: such a thing is not taken to him as a que
 
 `docs/dev/methods/<slug>.md`, half a page, from the template beside it. The repo is public: say what the owner decided in your own
 words with the decision's number, never his sentence, and no card's text. Its head names the `files:` it stands for and its `kind:`
-(`parser`, `table` or `measured`). Four parts:
+(`table` or `measured`). Four parts:
 
 1. **WHAT IT DOES.** What goes in, what comes out, who reads it. One thing it will be asked to do and must not.
 2. **WHY NOTHING WE HAVE CAN DO IT.** The six searches, the words used, what each found; the nearest thing by file and line, and

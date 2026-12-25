@@ -59,3 +59,11 @@ What was considered and not taken: hooks that ask a model (they are experimental
 be talked round); records an agent writes to prove it did a step (phase's own project forbids
 them: the record of commands and git are read instead); a guard that stops an agent from ending
 its turn (an agent at its limit must be able to stop: it says NOT DONE, and the merge refuses).
+
+**Amendment (2026-12-25, the owner's decision 265).** Counted over 27,000 steps, the guards had
+stopped 42, and 15 of those were right or harmless. Since then a hook stops only what could make card
+numbers wrong without anyone noticing, or destroy what cannot be made again; everything else goes
+through. The command guard judges the command and no script; deletes are free in the work folders but
+for a list of what is kept; the main session puts what only the owner allows to him as one question.
+A method note is asked for data files alone, a ruling for card facts made by hand alone: a new parser
+file is looked at by its review. Hooks and tools are worked on after real harm only.

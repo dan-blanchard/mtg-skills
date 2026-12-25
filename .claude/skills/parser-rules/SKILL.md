@@ -100,7 +100,8 @@ the file phase would put it in; `$PHASE/crates/phase-parser/src/parser/` shows w
 | a part phase dropped, or a wrong form, in ONE field of a sentence it typed itself | a line of `assembly.WRITES_OVER` (end of section 5), beside the arm that reads the sentence |
 | a rule that is no arm of the above | the `RULES` of its file, joined in `oracle.RULES` |
 
-A new FILE there needs a method note and a verdict first: the guide `new-method`.
+A new FILE there needs no note. Look first whether one that stands can hold it (steps 1 and 2 of the guide `new-method`), and
+say in your hand-back what you found.
 
 ## 4. Look before you write
 

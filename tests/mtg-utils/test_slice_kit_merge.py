@@ -672,6 +672,8 @@ def test_a_review_of_a_commit_outside_the_slice_is_refused(tmp_path, monkeypatch
 
 # ── the files and their notes ────────────────────────────────────────────────
 
+TABLE = f"{files.TABLES}fictional.json"
+#: A parser file, and below its note of the kind that ended: a ruled one still counts.
 NEW = f"{files.PARSER}fictional_reader.py"
 NOTE = f"{methods.FOLDER}fictional.md"
 
@@ -697,9 +699,9 @@ def test_a_file_that_may_not_stand_is_refused_by_the_kit_that_merges(
     tmp_path, monkeypatch
 ):
     s = with_files(
-        tmp_path, monkeypatch, {NEW: "", f"{files.TABLES}fictional.json": "{}"}
+        tmp_path, monkeypatch, {TABLE: "{}", f"{files.TABLES}more.json": "{}"}
     )
-    refused(s, r"the file checks: .*fictional_reader.py:1: \[note\] .*and 1 more")
+    refused(s, r"the file checks: .*fictional.json:1: \[note\] .*and 1 more")
 
 
 def test_a_note_is_allowed_by_a_checkers_ruling_on_its_text_alone(
@@ -734,20 +736,19 @@ def files_of(s: Setup, path: str) -> Path:
 def test_no_note_reaches_main_without_its_ruling(tmp_path, monkeypatch, word):
     """Even one whose file is not there yet."""
     s = with_files(
-        tmp_path, monkeypatch, {NOTE: files._example_note(NEW, "parser", word)}
+        tmp_path, monkeypatch, {NOTE: files._example_note(TABLE, "table", word)}
     )
     refused(s, f'says "{word}", not "allowed"')
 
 
 def test_a_measured_note_and_one_main_has_already_need_no_ruling(tmp_path, monkeypatch):
-    table = f"{files.TABLES}fictional.json"
     s = with_files(
         tmp_path,
         monkeypatch,
         {
-            table: '{"share": 0.5}\n',
+            TABLE: '{"share": 0.5}\n',
             f"{methods.FOLDER}counted.md": files._example_note(
-                table, "measured", "", b'{"share": 0.5}\n'
+                TABLE, "measured", "", b'{"share": 0.5}\n'
             ),
         },
         base={NEW: "", NOTE: files._example_note(NEW, "parser", "allowed")},

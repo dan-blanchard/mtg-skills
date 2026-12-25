@@ -1,4 +1,4 @@
-"""Method notes: the half page a new parser file or table needs before it may stand.
+"""Method notes: the half page a new data file needs before it may stand.
 
 ``docs/dev/methods/README.md`` says when one is needed and what its parts say. This
 module reads a note, and ``dev-guards verdict <note> <word> "<why>"`` writes a method
@@ -19,7 +19,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 FOLDER = "docs/dev/methods/"
-KINDS = ("parser", "table", "measured")
+KINDS = ("table", "measured")
+#: Until 2026-12-25 a parser file needed a note too: those that were ruled on stand.
+OLD_KIND = "parser"
 WORDS = ("allowed", "refused", "ask the owner")
 PENDING = "pending"
 CHECKER = "method-checker"
@@ -88,7 +90,7 @@ def read(path: Path) -> Note:
         raise ValueError(
             "it names no file: `files:` lists each by its path in the repo"
         )
-    if kind not in KINDS:
+    if kind not in KINDS and not (kind == OLD_KIND and verdict in WORDS):
         raise ValueError(f'its kind is "{kind}", not one of {", ".join(KINDS)}')
     if kind == "measured":
         _measured(one, lists["files"], lists["sha256"])

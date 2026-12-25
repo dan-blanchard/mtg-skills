@@ -37,6 +37,7 @@ JUDGE, each in a few lines (one letter a question; name the code lines and the r
   mutations of YOUR OWN not among the plan's: each must fail a named test, or you have found a
   gap.
 - F. COVERAGE: the count of cards that reach covered against the slice's claim.
+  A NEW PARSER FILE (it has no note): does it hold patterns, or one card's words?
 - G. THE WRITE-UP: "BEFORE ANYTHING READS THIS NUMBER" complete; exact wording to change.
 
 RULES beyond `rules.md`: no `proof-kit dump / quick / baseline / adopt / land / gate /

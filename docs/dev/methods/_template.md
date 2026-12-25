@@ -1,8 +1,8 @@
 ---
 title: What it is, in a line
 files:
-  - mtg-utils/src/mtg_utils/_card_ir/the_new_file.py
-kind: parser
+  - mtg-utils/src/mtg_utils/data/the_new_table.json
+kind: table
 verdict: pending
 ---
 

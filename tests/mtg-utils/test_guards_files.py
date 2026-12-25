@@ -13,7 +13,6 @@ import pytest
 from mtg_utils._guards import files, methods
 
 REPO = Path(__file__).resolve().parents[2]
-NEW = f"{files.PARSER}fictional_reader.py"
 TABLE = f"{files.TABLES}fictional_counts.json"
 NOTE = f"{methods.FOLDER}fictional.md"
 RULE = f"{files.ORACLE}fictional_rule.py"
@@ -38,12 +37,12 @@ def test_a_rule_that_finds_nothing_fails_the_self_test(monkeypatch, rule):
 def test_the_list_of_files_before_the_guards_only_shrinks():
     lines = files.FROZEN.read_text(encoding="utf-8").splitlines()
     assert lines == sorted(set(lines))
-    assert all(line.startswith((files.PARSER, files.TABLES)) for line in lines)
-    assert len(lines) <= 598
-    if len(lines) == 598:  # main's 618 of that day, less the twenty that went with the
-        # tables of cards said otherwise and phase v0.148.0: no line was exchanged
+    assert all(line.startswith(files.TABLES) for line in lines)
+    assert len(lines) <= 550
+    if len(lines) == 550:  # main's data files of that day, less those that went with
+        # the tables of cards said otherwise and phase v0.148.0: no line was exchanged
         digest = hashlib.sha256(files.FROZEN.read_bytes()).hexdigest()
-        assert digest.startswith("2d3af51085bf8c38")
+        assert digest.startswith("371b6dfa92f4ddc9")
 
 
 def test_the_tables_of_cards_said_otherwise_do_not_come_back(tmp_path):
@@ -61,7 +60,7 @@ def test_the_tables_of_cards_said_otherwise_do_not_come_back(tmp_path):
         assert "rebase" in found.why  # a branch begun before it went
 
 
-def note(file: str, kind: str = "parser", verdict: str = "allowed", **more) -> str:
+def note(file: str, kind: str = "table", verdict: str = "allowed", **more) -> str:
     return files._example_note(file, kind, verdict, **more)
 
 
@@ -76,24 +75,38 @@ def rules(root: Path) -> list[tuple[str, str]]:
     return [(f.rule, f.path) for f in files.check_tree(root)]
 
 
-def test_a_new_file_needs_a_note_that_names_it_and_was_allowed(tmp_path):
-    root = tree(tmp_path, {NEW: ""})
-    assert rules(root) == [("note", NEW)]
-    tree(root, {NOTE: note(f"{files.PARSER}another.py")})
-    assert rules(root) == [("note", NEW)]
-    tree(root, {NOTE: note(NEW, verdict="pending")})
+def test_a_table_by_hand_needs_a_note_that_names_it_and_was_allowed(tmp_path):
+    root = tree(tmp_path, {TABLE: "{}"})
+    assert rules(root) == [("note", TABLE)]
+    tree(root, {NOTE: note(f"{files.TABLES}another.json")})
+    assert rules(root) == [("note", TABLE)]
+    tree(root, {NOTE: note(TABLE, verdict="pending")})
     (found,) = files.check_tree(root)
     assert 'fictional.md says "pending"' in found.why
-    tree(root, {NOTE: note(NEW)})
+    tree(root, {NOTE: note(TABLE)})
     assert rules(root) == []
 
 
+def test_a_new_parser_file_needs_none(tmp_path):
+    new = f"{files.PARSER}fictional_reader.py"
+    root = tree(tmp_path, {new: "", RULE: "X = 1\n"})
+    assert rules(root) == []
+    # its note, ruled while one was asked for, stays; one more is not written
+    tree(root, {NOTE: note(new, "parser")})
+    assert rules(root) == []
+    tree(root, {NOTE: note(new, "parser", "pending")})
+    (found,) = files.check_tree(root)
+    assert (found.rule, found.path) == ("note", NOTE)
+    assert 'its kind is "parser", not one of table, measured' in found.why
+
+
 def test_a_note_that_cannot_be_read_allows_nothing_and_is_named(tmp_path):
-    root = tree(tmp_path, {NEW: "", NOTE: note(NEW).replace("kind: parser", "kind: x")})
-    assert rules(root) == [("note", NOTE), ("note", NEW)]
+    said = note(TABLE).replace("kind: table", "kind: x")
+    root = tree(tmp_path, {TABLE: "{}", NOTE: said})
+    assert rules(root) == [("note", NOTE), ("note", TABLE)]
 
 
-def test_a_measured_file_is_the_one_its_script_wrote_and_only_a_data_file(tmp_path):
+def test_a_measured_file_is_the_one_its_script_wrote(tmp_path):
     counted = '{"share": 0.5}\n'
     root = tree(
         tmp_path,
@@ -103,8 +116,6 @@ def test_a_measured_file_is_the_one_its_script_wrote_and_only_a_data_file(tmp_pa
     tree(root, {TABLE: counted.replace("5", "6")})
     (found,) = files.check_tree(root)
     assert hashlib.sha256((root / TABLE).read_bytes()).hexdigest() in found.why
-    tree(root, {TABLE: counted, NEW: "", NOTE: note(NEW, "measured", "")})
-    assert rules(root) == [("note", NEW), ("note", TABLE)]
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -116,11 +127,11 @@ def git(cwd: Path, *args: str) -> str:
 
 def test_in_a_checkout_only_what_git_tracks_stands(tmp_path):
     """The repo ignores ``*.json`` and a builder's disk holds more than a commit."""
-    root = tree(tmp_path, {NEW: "", NOTE: note(NEW)})
+    root = tree(tmp_path, {TABLE: "{}", NOTE: note(TABLE)})
     git(root, "init", "-q")
     assert rules(root) == []
-    git(root, "add", NEW)
-    assert rules(root) == [("note", NEW)]  # its note is on this disk alone
+    git(root, "add", TABLE)
+    assert rules(root) == [("note", TABLE)]  # its note is on this disk alone
     git(root, "add", NOTE)
     assert rules(root) == []
 
@@ -146,7 +157,7 @@ BAD = {
 
 @pytest.mark.parametrize(("source", "why"), BAD.items(), ids=range(len(BAD)))
 def test_our_parser_searches_in_no_words(tmp_path, source, why):
-    root = tree(tmp_path, {RULE: source, NOTE: note(RULE)})
+    root = tree(tmp_path, {RULE: source})
     (found,) = files.check_tree(root)
     assert found.rule == "words"
     assert why in found.why
@@ -167,7 +178,7 @@ GOOD = [
 @pytest.mark.parametrize("source", GOOD, ids=range(len(GOOD)))
 def test_a_read_of_the_tree_or_of_a_closed_list_is_no_search(tmp_path, source):
     ast.parse(source)
-    assert rules(tree(tmp_path, {RULE: source, NOTE: note(RULE)})) == []
+    assert rules(tree(tmp_path, {RULE: source})) == []
 
 
 def test_a_table_of_structures_is_found_whoever_allowed_it(tmp_path):
@@ -192,12 +203,13 @@ def test_a_table_that_stood_before_holds_no_structure_either(tmp_path):
 
 
 def test_the_command_ends_3_with_a_line_a_finding(tmp_path, capsys):
-    root = tree(tmp_path / "ours", {NEW: "", TABLE: "{}"})
+    more = f"{files.TABLES}more.json"
+    root = tree(tmp_path / "ours", {TABLE: "{}", more: "{}"})
     assert files.main(["check", "--tree", str(root)]) == files.FOUND == 3
     said = capsys.readouterr().out.splitlines()
-    assert [line.partition(":")[0] for line in said] == [NEW, TABLE]
+    assert [line.partition(":")[0] for line in said] == [TABLE, more]
     assert all("docs/dev/methods/README.md" in line for line in said)
-    (root / NEW).unlink()
+    (root / more).unlink()
     (root / TABLE).unlink()
     assert files.main(["check", "--tree", str(root)]) == 0
     (tmp_path / "other").mkdir()
@@ -205,7 +217,7 @@ def test_the_command_ends_3_with_a_line_a_finding(tmp_path, capsys):
 
 
 def test_it_runs_by_its_path_with_nothing_installed(tmp_path):
-    root = tree(tmp_path, {NEW: ""})
+    root = tree(tmp_path, {TABLE: "{}"})
     ran = subprocess.run(
         [sys.executable, "-I", files.__file__, "--tree", str(root)],
         capture_output=True,
@@ -215,4 +227,4 @@ def test_it_runs_by_its_path_with_nothing_installed(tmp_path):
         cwd="/",
     )
     assert (ran.returncode, ran.stderr) == (3, "")
-    assert ran.stdout.startswith(f"{NEW}:1: [note] ")
+    assert ran.stdout.startswith(f"{TABLE}:1: [note] ")

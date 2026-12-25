@@ -15,7 +15,7 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
 - **BASE RUN**: the scoring run a new one is compared with.
 - **LAND**: install the merge gate's dump as main's baseline after the merge
   (`proof-kit land`); "adopt" is only for an older kit's baseline.
-- **METHOD NOTE**: the half page a new parser file or data table needs before it may be committed
+- **METHOD NOTE**: the half page a new data file needs before it may be committed
   ([`methods/README.md`](methods/README.md)); a method checker allows or refuses it.
 - **VERDICT FILE**: a reviewer's `verdict.json`: one closed word on one commit; `slice-kit merge` asks for one
   that says `MERGE`.
@@ -135,7 +135,7 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
 - **HOOK**: a place where Claude Code or git runs a guard by itself. Never a word for the guard.
 - **GUIDE**: a skill of this repo (`.claude/skills/`): know-how given to an agent when it starts;
   nothing depends on its having been read.
-- **METHOD NOTE**: the half page a new parser file or hand-made table brings
+- **METHOD NOTE**: the half page a table of card facts made by hand brings
   ([`methods/`](methods/README.md)).
 - **METHOD CHECKER**: the agent that rules on method notes and may let one refused step through
   once; never the author, never the coordinator.

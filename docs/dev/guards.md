@@ -17,11 +17,12 @@ install` switches them on again. Two things need no switching off:
 
 # The guards
 
-Programs that refuse a wrong step before it runs. A rule in a document is forgotten when an agent is deep in its
-work; a program is not. They live in `mtg-utils/src/mtg_utils/_guards/` and are run by Claude Code's hooks, by git's
-own commit hook and by `slice-kit merge`. They hold DEVELOPMENT sessions of this repo alone: a session becomes one
-when it launches a slice agent or runs one of the kits (`slice-kit`, `proof-kit`, `precon-score`, `tools/box/`). In
-any other session every hook ends at once. Nobody but the owner switches one off.
+Programs that stop a step before it runs, only where it could make card numbers wrong without anyone noticing, or
+destroy what cannot be made again (decision 265). They live in
+`mtg-utils/src/mtg_utils/_guards/` and are run by Claude Code's hooks, by git's own commit hook and by `slice-kit merge`.
+They hold DEVELOPMENT sessions of this repo alone: a session becomes one when it launches a slice agent or runs one of
+the kits (`slice-kit`, `proof-kit`, `precon-score`, `tools/box/`). In any other session every hook ends at once. Nobody
+but the owner switches one off.
 
 ## What each one refuses, and why it is there
 1. **Launch** (`launch.py`; an agent, a message to a stopped one, a workflow). A launch begins
@@ -31,10 +32,10 @@ any other session every hook ends at once. Nobody but the owner switches one off
    another has by now, a `model` or `isolation` argument, an effort that is
    not the kind's, a ninth agent, usage at the owner's line, a nearly full disk. Agents had been sent into each
    other's trees, and two into the gate's while it ran.
-2. **Files** (`files.py`; every commit, hand-back and merge). A new parser or hand-made table without an allowed method
-   note; one of the three tables that said by hand what a card does (`misread_abilities.json`, `reworded_clauses.json`,
-   `parked_ledger.json` in the package's `data/`): they were taken out on 2026-12-23 and do not come back, with a note
-   neither. A branch begun before they went is refused too: rebase it, and let them go.
+2. **Files** (`files.py`; every commit, hand-back and merge). A new file under `data/` without a method note that counts
+   ([`methods/README.md`](methods/README.md)); a parser rule that searches in words or holds a whole sentence; a card's
+   structure in a table; one of the three tables that said by hand what a card does (`misread_abilities.json`,
+   `reworded_clauses.json`, `parked_ledger.json`), with a note neither. A branch begun before they went: rebase it.
 3. **Hand-back** (`handback.py`). For an agent with commits of its own: its tree is clean, the file checks pass,
    `slice-kit pre-review` ended 0 on this very commit (documents alone need none), and each card and rule number new
    to the repo was looked up by this agent. A reviewer leaves the verdict file its launch named. Agents handed back
@@ -49,24 +50,30 @@ any other session every hook ends at once. Nobody but the owner switches one off
    slice that changes no program needs no gate run. What a slice changes of the guards, the agents' pages and GitHub's
    jobs is printed. Once main has moved it runs the clean-up the settings name (`after_merge`). In full:
    [`slice-kit.md`](../slice-kit.md).
-6. **Commands** (`commands.py`). On the command words alone, so a text may say anything. Refused: a recursive delete of
-   what is neither temporary nor made since the agent began, by `rm`, `find` or Python, and one whose folder the text
-   does not settle (write its full path); stopping a program by its name; `uv cache clean`;
-   `git stash`, `gc`, `prune`, `fsck --lost-found`; any `git push`, `gh pr merge`, a `gh api` that writes (reading is
-   free), `gh repo edit` and `delete`, a change of its rules; every step that moves the main checkout's branch or changes a tracked file
-   in it, or moves `main` from elsewhere: the merge alone does that; skipping git's commit check; `deck-tune` and `build-signals-index` without a cache of their own. The app ASKS THE
-   OWNER before a write to Claude Code's settings, the guards' memory, or their code in the main checkout. Each of
-   these has cost a day's work here, or could.
+6. **Commands** (`commands.py`). Judged by its own words, those of `sh -c "..."`, and what `env`, `nohup`, `timeout`,
+   `xargs` or `room.py run ... --` starts: never by a script, a here-document or Python.
+   - DELETES of folders (`rm -r`, `find ... -delete`, `xargs rm -r`, `rsync --delete`) are free in a WORK FOLDER (`clean`
+     in `config.json`; `.venv`, `node_modules`, `dist`, `build` in a worktree; a tool's cache anywhere), whoever made it,
+     but for the KEEP LIST (`keep`) and what holds some of it. Elsewhere the main session asks the owner, an agent names
+     it in its hand-back. Refused to all: a path the command does not tell (write it in full), `/`, `~`, a work folder.
+   - MAIN'S CHECKOUT is changed by the merge alone. The main session may set it back to GitHub's version, in two steps:
+     `git -C <main> branch stray/<a name> main`, then `git -C <main> reset --keep origin/main` (after a `fetch`).
+   - ASKED: such a delete; `uv cache clean` and `prune`; `gh pr merge <n>`; a write to Claude Code's settings, the guards'
+     memory, or their code in the main checkout (reading is free). The main session alone asks, by ONE plain command
+     (no `;`, `&&`, pipe, `$(...)` or redirect): what happens, how big it is, whether it can be made again.
+   - REFUSED: stopping a program by its name; `git stash`, `gc`, `prune`, `fsck --lost-found`; any `git push`; a `gh api`
+     that writes, `gh repo edit` and `delete`; moving `main` from elsewhere; skipping git's commit check; `deck-tune` and
+     `build-signals-index` without a cache of their own.
 
 ## A refusal, and a false alarm
 A refusal says what is missing and the command that mends it. It has a number. If it is wrong, launch a
 `method-checker` with the number: it alone may run `dev-guards pass <number> "<why the guard is wrong here>"`, and that
-exact step goes through once. A command and a merge are passed by nobody: tell the owner. Every refusal and pass is
-kept, and the week's count shows which guard is wrong too often. Mend that guard, do not pass it each time.
+exact step goes through once. A command and a merge are passed by nobody: tell the owner. Each is kept.
 
 ## How they are run
-- `dev-guards install [--session <id>] [--dry-run]` writes the hooks into the main checkout's
-  `.claude/settings.local.json` and points git at `_guards/githooks`. The coordinator alone runs it. It can be run again.
+- `dev-guards install [--session <id>] [--settings <file>] [--dry-run]` writes the hooks into the main checkout's
+  `.claude/settings.local.json` and points git at `_guards/githooks`; `--settings` lays a JSON file of limits and paths
+  over `config.json`. The coordinator alone runs it.
 - `dev-guards status`: is every hook there, word for word? `dev-guards selftest`: each guard is fed a step it must
   refuse and one it must not. A session's start and every merge run it too.
 - The hooks run the MAIN checkout's code, so a change to a guard counts once it is merged.
@@ -74,9 +81,9 @@ kept, and the week's count shows which guard is wrong too often. Mend that guard
   there), `names.txt` (the card names guards 3 and 4 look for; without it they say nothing about names).
 - The hand-back guard prints a `slice-kit pre-review` to paste. Its work root and pool are `kit_root` and `pool` of
   `config.json`, else `$MTG_SKILLS_SLICE_KIT_DIR` and `$MTG_SKILLS_PLAYED_POOL`, else the usual two places.
-- Two settings of `config.json` to know: `after_merge`, the commands that clear finished work away once main has moved,
-  each a list of words (ten minutes each; one that fails is named, the others run, the merge stands); and `box`, the
-  folder of the owner's own tools, whose programs are not asked what they delete.
+- Three settings to know: `clean`, the work folders (`*` is any one name); `keep`, what in them cannot be made again (the
+  paths stand in `config.json` alone: until they do, all of our own folders are kept); `after_merge`, the commands that
+  clear finished work away once main has moved, each a list of words (one that fails is named, the merge stands).
 - A guard that breaks refuses in a development session (`onFailure: block`) and lets every other session go, with a
   line that says so. With its memory broken it still judges commands.
 
@@ -88,16 +95,13 @@ why. The other verdicts: `MEND FIRST`, `SEND BACK`, `STANDS`,
 `STANDS WITH MENDS`, `DOES NOT STAND`.
 
 ## Adding one
-A module with `GUARD` (its name), `guard(event, state, settings) -> Refuse | Ask | None` and `EXAMPLES` (a step it
-refuses, one like it that it lets go). Name it in `hook.GUARDS` for its tools and in `selftest.MODULES`. Before it is
-merged, run it over what agents really did in the last days and read twenty refusals of each rule: one right step
-refused is a fault of the guard. A hook may take no more than 100 ms (measured
-before a step with this Mac under full load: median 64 ms, 95th percentile 84; about 50 ms in a quiet one).
+After real harm only. A module with `GUARD` (its name), `guard(event, state, settings) -> Refuse | Ask | None` and
+`EXAMPLES`, named in `hook.GUARDS` for its tools and in `selftest.MODULES`. Before it is merged, run it over what agents
+really did in the last days: one right step refused is a fault of the guard. A hook may take no more than 100 ms.
 
 ## What hangs on Claude Code's own files
-The hooks are told which session, agent and tool a step belongs to; that is documented. The following is read from
-files or fields whose form nobody promised us, and one of them has changed once already (a transcript used to begin
-with the agent's prompt). After an update of Claude Code, run `dev-guards selftest` and look at one launch.
+The following is read from files or fields whose form nobody promised us. After an update of Claude Code, run
+`dev-guards selftest` and look at one launch.
 - An agent's transcript, `subagents/agent-<id>.jsonl` beside its session's: its first record of type `user` is the
   prompt. Read only for an agent whose launch no hook saw. Not found: it is asked who it is, never let through.
 - The time that file was last changed tells a silent agent from a working one. Gone: the agent counts as silent after
@@ -105,42 +109,38 @@ with the agent's prompt). After an update of Claude Code, run `dev-guards selfte
 - The `agentId` in the answer to a launch ties a launch to its agent. Gone: the oldest launch of its kind
   that no agent has claimed is taken for it.
 - The file a long answer is kept in (`persistedOutputPath`): a look-up whose answer is there still counts.
-- The scratch folder of a session under `/private/tmp` and its job folder under `~/.claude/jobs`: they tell one
-  session's own folders from another's. Gone: a folder there counts as temporary, whoever made it.
+- `/private/tmp/claude-<number>/<the project's path with dashes>/` tells our sessions' scratch from another project's.
 
 ## What the guards do not hold
-What an agent could do by habit is closed. This is open, and after each line stands who holds it instead.
+Open, and after each line who holds it instead.
 - A session that launched no slice agent and ran no kit: a new one, one after `/clear`, a phase bump, "push this".
   GitHub's rule on `main`.
 - `git cherry-pick`, `merge` and `rebase` in a worktree run no commit check. The merge and the tests on GitHub.
 - A method note that says `measured` with a script that measured nothing. The review.
-- A card's words in Python outside the parser's folder, in a new folder, among the drawings or the generated files, in
-  a `.jsonl`; phase's typed nodes under another key than `type`. The review.
+- A card's words in Python outside the parser's folder, among the drawings, in a `.jsonl`; phase's typed nodes under
+  another key than `type`. The review.
 - In our own parser: a comparison with a few whole words or a table of them, `in` on a name without a type, `.replace`,
-  a slice of the text, `match`, a card's `.name`, `operator.contains`, `re` or a reader taken from another module. The
-  method checker and the review.
+  a slice of the text, `match`, a card's `.name`, `operator.contains`, `re` or a reader taken from another module; a new
+  file of one card's words. The review.
 - `TREE: none` with a tree named in the text; an order that is another slice's; an `Explore` told to build. Nobody.
 - `claude -p` from the shell, with settings of its own or none; a workflow counts once, however many agents it
   starts, until they begin. Nobody.
 - No reading of the usage at all lets a launch go. The owner's own look at it.
-- That a card was looked up is seen, that it was read is not; a verdict's `cards_read` is compared with nothing. The
-  review, and whoever reads its report.
+- That a card was looked up is seen, not that it was read; a verdict's `cards_read` is compared with nothing. The review.
 - Card names in JSON files, names of one word that are rules words too, a name without its capitals, a ruling written
   down as a finding. The review.
 - A commit made by a program in a tree the launch did not name, and what an amend keeps of an older author. The review.
-- Scripts and Python files over 32 KB, text built at run time, aliases, `make`, `perl`, `osascript`; files deleted one
-  by one; a folder moved to `/tmp` and deleted there; `git worktree remove --force`. Nobody.
-- What a program of the toolbox deletes. Its own checks, and its review.
-- A reviewed slice that weakens a guard. The review, and whoever reads what the merge prints.
+- What a script, a here-document or Python does (a delete, a push, a write into main's checkout or the guards' memory):
+  on purpose, for reading them misjudged too much. Its writer; for main's checkout the merge, which takes a clean one.
+- Files deleted one by one; `find ... -name <x> -delete`; a folder moved to `/tmp` and deleted there; what somebody else
+  still needs in a work folder and the keep list does not name; `git worktree remove --force`. Nobody.
+- A reviewed slice that weakens a guard. The review, and what the merge prints.
 - An edit, `reset --hard` or `checkout -B` in ANOTHER agent's tree. Nobody.
-- A reviewer that edits or commits in the tree it judges. The merge, for a commit that changes more than text; nobody,
-  for an edit left lying.
-- An agent that just ends, without a hand-back: the merge asks for no hand-back and no record of a pre-review. The
-  review.
+- A reviewer that edits or commits in the tree it judges. The merge, for a commit that changes more than text.
+- An agent that just ends, without a hand-back or a pre-review. The review.
 - `note.py decision` with a ruling of one's own in it. The owner, who reads it.
-- `tools/box/github_checks.py off`, for the owner's word only, which any session may run. Nobody.
-- `curl` to GitHub, `gh workflow disable`. Nobody.
-- Deletes by `trash` or `node`, `mv` to the Trash, `kill $(lsof ...)`, `kill -9 -1`, `os.kill` over a `pgrep`. Nobody.
+- `tools/box/github_checks.py off`, for the owner's word only; `curl` to GitHub, `gh workflow disable`; `trash`, `mv` to
+  the Trash; `kill $(lsof ...)`, `kill -9 -1`. Nobody.
 - A row of one of the three tables taken out and another card's put in: the count alone is held. The review.
 
 **Main's checkout, once dirty, is the owner's alone to put right.** A formatter, a card snapshot or a lock file run
@@ -150,6 +150,5 @@ merge says "not clean". Run nothing there that writes.
 **Once GitHub's rule on `main` is on**, a push straight to `main` from ANY session or terminal, the owner's own too,
 is refused until the commit's checks are green. Push it to a branch of its own first.
 
-Three right steps they refuse, on purpose: a branch rebased after its review needs a new review; a contributor's
-`table` note stays red until our checker has ruled on it; an answer kept in a file since gone cannot say which folder a
-`rm -r $(cat <file>)` means.
+Two right steps they refuse, on purpose: a branch rebased after its review needs a new review; a contributor's
+`table` note stays red until our checker has ruled on it.

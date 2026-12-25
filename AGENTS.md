@@ -50,12 +50,12 @@ The tools of this repo's own development, NEVER in CI (they need card data CI ha
 Checked at every commit (git's hook), in the test suite, at the merge and by GitHub; in Claude Code before the step runs. A
 refusal says what is missing and what mends it. Nobody goes round one, and only the owner switches one off (`docs/dev/guards.md`).
 
-- A new file under `_card_ir/` or `data/` with no allowed note in `docs/dev/methods/`.
+- A new file under `data/` with no method note (`docs/dev/methods/`).
 - A parser rule that holds one card's sentence, matches plain text, or says a card's words otherwise.
 - Handing back work before `slice-kit pre-review` passed on that very commit in a clean tree.
 - A rule number or a card in a hand-back or a ruling that was not looked up.
 - A merge without an independent reviewer's verdict on that version, or before GitHub is green on it.
-- Mass deletes, stopping programs by name, `git stash`, a push outside `slice-kit merge`, skipping the commit check.
+- Deletes outside our folders, stopping programs by name, `git stash`, a push outside `slice-kit merge`, skipping the commit check.
 
 Outside Claude Code, turn git's hook on once a clone: `git config core.hooksPath mtg-utils/src/mtg_utils/_guards/githooks`.
 

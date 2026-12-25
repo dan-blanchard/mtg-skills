@@ -1,9 +1,9 @@
 """``dev-guards check``: the files that stand in a tree, held to four rules.
 
-(a) NOTE: a parser file (under ``_card_ir/``) or a table (under ``data/``) that did
-    not stand on main on 2026-12-23 (``before-2026-12-23.txt``, beside this file) is
-    named by a method note that counts: one a method checker allowed, or a ``measured``
-    one whose sha256 is the file's (``docs/dev/methods/README.md``).
+(a) NOTE: a file under ``data/`` that did not stand on main on 2026-12-23
+    (``before-2026-12-23.txt``, beside this file) is named by a method note that counts:
+    a ``measured`` one whose sha256 is the file's, or, for card facts made by hand, a
+    ``table`` one a method checker allowed (``docs/dev/methods/README.md``).
 (b) WORDS: our own parser (``_card_ir/oracle/``) reads a card's words by the pieces of
     the grammar: no regular expression, no search in a string, no whole sentence as a
     literal, no card's name.
@@ -42,11 +42,8 @@ PACKAGE = "mtg-utils/src/mtg_utils/"
 PARSER = f"{PACKAGE}_card_ir/"
 TABLES = f"{PACKAGE}data/"
 ORACLE = f"{PARSER}oracle/"
-#: Folders no note is asked for, and why.
-EXCUSED = {
-    f"{PARSER}mirror/generated/": "written by the mirror's codegen from phase's schema",
-    f"{TABLES}card_art/": "drawings, one a card type: nothing about what a card does",
-}
+#: Drawings, one a card type: nothing about what a card does, so no note.
+DRAWINGS = f"{TABLES}card_art/"
 FROZEN = Path(__file__).resolve().parent / "before-2026-12-23.txt"
 #: The tables that said by hand what a card does (the owner had such tables taken out
 #: three times). They went with phase v0.148.0, and no branch brings one back.
@@ -78,7 +75,7 @@ def ours(tree: Path) -> bool:
 
 
 def frozen() -> frozenset[str]:
-    """The files that stood in both folders on 2026-12-23."""
+    """The files that stood under ``data/`` on 2026-12-23."""
     return frozenset(FROZEN.read_text(encoding="utf-8").splitlines())
 
 
@@ -117,7 +114,7 @@ def _standing(tree: Path) -> list[str]:
     )
 
 
-# ── (a) a new file has a note ────────────────────────────────────────────────
+# ── (a) a new data file has a note ───────────────────────────────────────────
 
 
 def _unnoted(
@@ -135,11 +132,9 @@ def _unnoted(
         for file in note.files:
             named.setdefault(file, []).append(note)
     for path in standing:
-        if path.startswith((methods.FOLDER, *EXCUSED)):
+        if not path.startswith(TABLES) or path.startswith(DRAWINGS):
             continue
-        if (
-            path in before or path in GONE
-        ):  # what is gone comes back with no note either
+        if path in before or path in GONE:  # what is gone comes back with no note
             continue
         whys = [_uncounted(tree, path, note) for note in named.get(path, ())]
         if not whys:
@@ -160,8 +155,6 @@ def _uncounted(tree: Path, path: str, note: methods.Note) -> str | None:
             f'its note {note.path.name} says "{note.verdict}", not "allowed": a method '
             f"checker rules by `{KIT} dev-guards verdict {note.path}`"
         )
-    if not path.startswith(TABLES):
-        return f"{note.path.name} calls it measured: only a data file is measured"
     if not (tree / path).is_file():
         return None  # tracked and not on disk: gone with this commit or the next
     holds = methods.sha256_of(tree / path)
@@ -459,27 +452,24 @@ def _example_note(file: str, kind: str, verdict: str, data: bytes = b"") -> str:
 def _examples() -> Iterator[tuple[str, dict[str, str], str | None]]:
     """What is tried, the files that stand, and the rule that must find it (``None``:
     nothing may be found)."""
-    file, note = f"{PARSER}fictional_reader.py", f"{methods.FOLDER}fictional.md"
+    note, rule = f"{methods.FOLDER}fictional.md", f"{ORACLE}__init__.py"
     table, counted = f"{TABLES}fictional_counts.json", '{"share": 0.5}\n'
-    rule = f"{ORACLE}__init__.py"
-    allowed = {note: _example_note(rule, "parser", "allowed")}
     measured = _example_note(table, "measured", "", counted.encode())
     typed = '{"a card": {"type": "DealDamage", "amount": 3}}\n'
-    yield "a new parser file with no note", {file: ""}, "note"
-    for verdict in ("pending", "refused", "ask the owner"):
-        said = _example_note(file, "parser", verdict)
-        yield f"a note that says {verdict}", {file: "", note: said}, "note"
-    said = _example_note(file, "parser", "allowed")
-    yield "an allowed parser file", {file: "", note: said}, None
+    yield "a new parser file", {rule: ""}, None
     yield "a new table with no note", {table: counted}, "note"
+    for verdict in ("pending", "refused", "ask the owner"):
+        said = _example_note(table, "table", verdict)
+        yield f"a note that says {verdict}", {table: counted, note: said}, "note"
+    allowed = _example_note(table, "table", "allowed")
+    yield "an allowed table", {table: counted, note: allowed}, None
     yield "a measured table", {table: counted, note: measured}, None
     yield "a measured table edited by hand", {table: "{}", note: measured}, "note"
     yield "a drawing", {f"{TABLES}card_art/fictional.txt": "o"}, None
     for old in GONE:
         noted = {note: _example_note(old, "table", "allowed")}
         yield f"{old} come back", {old: '{"rows": []}', **noted}, "gone"
-    said = _example_note(table, "table", "allowed")
-    yield "a table of structures", {table: typed, note: said}, "structure"
+    yield "a table of structures", {table: typed, note: allowed}, "structure"
     for source in (
         "import re\n",
         "def go(s: str):\n    return s.startswith('draw')\n",
@@ -487,11 +477,11 @@ def _examples() -> Iterator[tuple[str, dict[str, str], str | None]]:
         "SAID = 'draw two cards, then discard a card'\n",
         "def go(record):\n    return record['name']\n",
     ):
-        yield f"a rule that says {source!r}", {rule: source, **allowed}, "words"
+        yield f"a rule that says {source!r}", {rule: source}, "words"
     good = (
         "def go(s: str, held: dict):\n    return LIT.run(s) if 'mode' in held else s\n"
     )
-    yield "a rule of the grammar", {rule: good, **allowed}, None
+    yield "a rule of the grammar", {rule: good}, None
 
 
 def selftest() -> list[str]:

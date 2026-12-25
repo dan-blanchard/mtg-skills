@@ -11,8 +11,8 @@ from mtg_utils._guards import cli, files, methods
 from mtg_utils._guards.state import State
 
 REPO = Path(__file__).resolve().parents[2]
-NEW = f"{files.PARSER}fictional_reader.py"
-PENDING = files._example_note(NEW, "parser", "pending")
+NEW = f"{files.TABLES}fictional_facts.json"
+PENDING = files._example_note(NEW, "table", "pending")
 
 
 @pytest.fixture
@@ -26,7 +26,7 @@ def note(tmp_path, monkeypatch) -> Path:
 
 def test_a_note_is_read_by_its_front_matter_and_its_four_parts(note):
     said = methods.read(note)
-    assert (said.kind, said.verdict, said.files) == ("parser", "pending", (NEW,))
+    assert (said.kind, said.verdict, said.files) == ("table", "pending", (NEW,))
     assert said.title == "A fictional file"
 
 
@@ -36,14 +36,16 @@ def test_a_note_is_read_by_its_front_matter_and_its_four_parts(note):
         ("---\ntitle", "title", "front matter"),
         ("title: A fictional file", "title:", "no title"),
         (f"  - {NEW}\n", "", "names no file"),
-        ("kind: parser", "kind: rule", 'kind is "rule"'),
+        ("kind: table", "kind: rule", 'kind is "rule"'),
+        ("kind: table", "kind: parser", 'kind is "parser"'),
+        ("kind: table\nverdict: pending", "kind: parser\nverdict: refused", None),
         ("verdict: pending", "verdict: yes", 'verdict is "yes"'),
         ("verdict: pending", "verdct: pending", 'holds "verdct: pending"'),
         ("verdict: pending", "verdict: pending\nverdict: allowed", "twice"),
         ("verdict: pending", "verdict: pending\n  - allowed", "under no list"),
         ("## HOW IT ENDS\nSaid.", "## HOW IT ENDS\n", '"HOW IT ENDS" is missing'),
         ("## WHAT IT DOES", "## What", '"WHAT IT DOES" is missing'),
-        ("kind: parser", "kind: measured", None),
+        ("kind: table", "kind: measured", None),
         ("script: tools/count_a_thing.py\n", "", None),
     ],
 )
@@ -133,7 +135,9 @@ def test_only_a_method_checker_the_hook_saw_rules(note, capsys):
 def test_a_note_edited_after_its_ruling_is_another_note(note):
     assert rule(note, "allowed") == 0
     ruled = methods.read(note).digest
-    note.write_text(note.read_text().replace(NEW, f"{NEW}\n  - {files.PARSER}more.py"))
+    note.write_text(
+        note.read_text().replace(NEW, f"{NEW}\n  - {files.TABLES}more.json")
+    )
     assert methods.read(note).digest != ruled
 
 
@@ -163,7 +167,7 @@ def test_a_state_that_cannot_be_written_leaves_the_note_unruled(note, monkeypatc
 
 def test_the_template_is_a_note_once_its_file_is_named():
     said = methods.read(REPO / methods.FOLDER / "_template.md")
-    assert (said.kind, said.verdict) == ("parser", "pending")
+    assert (said.kind, said.verdict) == ("table", "pending")
     assert not methods.is_note(f"{methods.FOLDER}_template.md")
     assert not methods.is_note(f"{methods.FOLDER}README.md")
     assert methods.is_note(f"{methods.FOLDER}a-method.md")
