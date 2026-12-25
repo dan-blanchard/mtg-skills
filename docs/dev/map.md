@@ -343,7 +343,7 @@ Shared machinery (each the ONE place):
   A part carries its side (the amendment "a plan part carries its side"): each family's
   `Family.parts` (`card_row(..., parts=True)`, read by `plan_value._worths` alone; life,
   draw, mill, graveyard, cost, effect events), an `any` wait read on your side
-  (`plan_value._any`, `_opponents`: `cost_impact.their_casts`, `Board.your_deaths` any
+  (`plan_value._any`: `cost_impact.their_casts`, `Board.your_deaths` any
   player's), a Curse's cast wait `WaitLink.carrier`; the readout's cell names the side.
 - Readout `_analysis/value_readout.py`: `card_readout(card, board, deck=None)` :130 (what tests
   call), `deck_values` :321, `render_markdown` :275. Tests `tests/mtg-utils/test_value_readout.py`
@@ -362,7 +362,7 @@ Shared machinery (each the ONE place):
 - Who answers for an effect of a counted or learned line (G553): `links/answers.py` (`typed`, `unanswered`, `said`), the table
   `data/effect_events.json`'s `answers` block, a link's `folds` (`Family.folds`); `Ability.silent` opens the card
   (`ability_classes._silent`, `card_class`); tests `tests/mtg-utils/test_links_silent_clauses.py`. A word beside a figure:
-  `_left_open`, `_carries`, `_HALVES`; test `tests/mtg-utils/test_links_word_answers.py`.
+  `_left_open`, `_carries`, `YARD_HALVES`; test `tests/mtg-utils/test_links_word_answers.py`.
   What a learned kind is made of, which it answers (G568): `reads` / `hands_out` in `data/learned_lines.json`.
 - FIT, the number (ADR-0073's amendment "the fit number"; points on limited, names elsewhere):
   `links/fit.py` (`deck_fit(deck, board)`, `DeckFit`, `CardFit`, `Partners`; `usual(card)`, the

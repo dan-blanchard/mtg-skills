@@ -72,6 +72,7 @@ amendment is a new file there, named `YYYY-MM-DD-<title>.md` and opening with it
 - 2026-12-23: [the linked pairs a deck holds](0073/2026-12-23-the-linked-pairs-a-deck-holds.md)
 - 2026-12-23: [the lists corrected, and twenty-three kinds more](0073/2026-12-23-the-lists-corrected-and-twenty-three-kinds-more.md)
 - 2026-12-23: [the fit number](0073/2026-12-23-the-fit-number.md)
+- 2026-12-23: [a word is no answer](0073/2026-12-23-a-word-is-no-answer.md)
 
 **Consequences.** The remaining ADR-0070 work is ordered by coverage, not by lane family. The
 parser pin bump is reconsidered when the census shows how much of the gap is the parser's.

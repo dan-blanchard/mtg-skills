@@ -8768,7 +8768,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - Growth-Chamber Guardian, Elvish Clancaller and Gigantiform are rares that read a common's share of copies left: HIGH (none is in limited's pool).
 - Land types: Nael's "five basic land types" is read off the five NAMES; Gaea's Might, Bortuk Bonerattle, Zar Ojanen and Sphinx of Clear Skies stand outside the count.
 - One use a round of an X that takes all your lands may be priced too high; an X payable on your own turn alone still gets the opponent's turn's uses; the lands of the arrival turn are not in it; no test ties size and price to one turn.
-- Unlucky Cabbage Merchant and Attack-in-the-Box stand at 1.05 times their casts; Breach the Multiverse shows no arrivals; Gix's own draw .067; the share at `impact.py` near line 289 is a borrowed one.
+- Unlucky Cabbage Merchant and Attack-in-the-Box stand at 1.05 times their casts; Breach the Multiverse shows no arrivals; the share at `impact.py` near line 289 is a borrowed one.
 - Adventures on Brawl and Commander read their spell half too high, the Virtues' too low; Dramatic Accusation is a rounding.
 - What an animating land's station costs in time is not counted (three rates for Kavaron); Cat Collector lost its figure at the update.
 - The bite's share is not split by a pump that comes with it.
@@ -8782,12 +8782,23 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - `labels._ONE_KILL_ROUTES` holds "defense", so the `removal` key takes damage to a battle for a kill. The tuner reads that key: a slice of its own, scored.
 - Unyielding Gatekeeper's leave links carry the option `|target` where its unit's option is `|cast`, so `test_every_link_of_an_option_carries_it` would fail with the card in the snapshot (seen on d99f271dd too).
 - Basking Broodscale's adapt mana reads .553 where .262 is right.
-- Zimone, All-Questioning makes Primo only on a prime number of lands, and `token_counts.size_levels` reads the plain spread of lands, so 4/4 and 6/6 stand in it: 9.53 where 9.07 is expected on limited.
+- Zimone, All-Questioning makes Primo only on a prime number of lands, and `token_counts.size_levels` reads the plain spread of lands, so 4/4 and 6/6 stand in it: 8.87 on limited since the body curve, about half a point too high.
+- A zero that rests on the bands beside a body that no longer uses them: "crosses no band", "a body in the top band", "one kind across sizes" close a line at 0 on 94 limited cards that count as read (.32 of play, about 1.3 points of the coverage figure): Icecave Crasher, Griffin Protector. The boosts are to read the curve (`body-step`); until then the coverage figure is said with that beside it.
+- "For each creature you control, create a token" makes ONE where phase types the count as `repeat_for` (`bodies.py` reads it for Incubate alone): Moogles' Valor .674 tokens, Multiversal Incursion, Oko's copies, Twisted Sewer-Witch, Ocelot Pride, Grist, Rhys and five more.
+- A land of a NAMED type entering is an event nobody counted (.14 uses a game) though landfall and the basic types by turn are both counted: Koth of the Homestead (any land .82, a Plains .141), Dread Presence .113 cards.
+- An event of cards EXILED from your library is unknown to `fed`: Laelia, the Blade Reforged's own attack does not feed her second line (.141 counters for about 1; her boost .57 for about 1.8).
+- One use at two rates: Gorbag of Minas Morgul gives up .611 creatures for .481 Treasures or .457 cards (`families._leave_value` hands on a link its card's own lines were not filled into; `impact.impact` puts `fed.on` round it); Stronghold Arena's cards at .776 uses and its life at 1.167 of the same trigger: the hold to one use takes the TOP card for a named kind.
+- A trigger held to one use because no stock of its kind was counted: for creature cards in a graveyard the stock IS counted (`graveyard_supply.json`, which already bounds repeated returns): Overlord of the Balemurk, Paleoloth; "one use" is a floor there. A library's named kinds and artifacts have no count.
+- Swift Warkite: one attack counted in two figures; Push // Pull, Saheeli, the Sun's Brilliance and Blastoneuron the same.
+- Breaching Dragonstorm reads 1.005 cards and .383 mana where 1.436 and .547 are right by hand ("mana value 8 or less" is as good as sure).
+- Brilliant Ultimatum's piles count no lands.
+- The Watcher in the Water reads nothing until "draws a card on an opponent's turn" is counted.
 - `waits.card_wait_links` keeps one arm of "a noncreature spell or a Dragon spell" (Runescale Stormbrood, Firespitter Whelp, Harnesser of Storms): read by the paused plan value alone.
 
 ### For our own parser
 
 - Kitesail Larcenist, Protean Raider, Dreadhound, Syr Konrad, Security Rhox's Treasure clause; the 10 to 19 arm of a die that loses "the other into your hand".
+- `assembly.Beside.in_more` tells no reader of 383 sentences our rules leave alone (`oracle_run.py` lists the rest); mended with the first set of rules.
 - phase's own list of faces it reads wrongly (`metadata.confirmed_misparse` in its card data; `crates/phase-ast/data/confirmed-misparses.toml`) is a LEAD for the open lines, never a verdict: 232 limited cards on it count as read here.
 
 ### Tests, tools and pages
@@ -8795,6 +8806,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - Not now (2026-12-24, the review of the skills' facts test): `tests/mtg-utils/test_skills_are_true.py` holds a second copy of readers `test_guides_are_true.py` has (`told`, `commands`, `kind`, `missing_path`, `FENCE` and four tests), and the older file should take the newer ones; a step moved on cube-wizard's page would not be noticed, since it says step numbers without their titles.
 - Five guards of the readers' line that no test holds, and no limited figure moves with all five out: `lk.spent` and a mill's side in `how_many.feeds_its_own`, `open_conditions` in `draws._waits_on_the_price`, `_sick` in `_buys_nothing_as_it_comes`, the supertype in `land_uses._second`. A card that needs each, or the guard goes.
 - `data/stay.json` and `data/narrowing_presence.json` have no digest pinned by a test.
+- No test fails with `draws.unsorted_top` turned off.
 - `tests/fixtures/oracle_restore.tsv`: a sentence pinned as different can change again unseen, and a card that leaves the snapshot is not named.
 - `_proof_kit/score.py` types the list of test suites by hand and splits them by file size: it could take the split of `tests/ci_parts.py`.
 - `uncounterable_impact.py` does not read through `opened.as_read`.
