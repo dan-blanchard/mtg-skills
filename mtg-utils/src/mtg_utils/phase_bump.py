@@ -16,8 +16,10 @@ Steps:
   1 pin                 PHASE_TAG, the docs' "currently" mentions, the pin test
                         (live sites only — dated history mentions are kept); first,
                         the old pin's tree coverage, kept as ``trees-<old>.json``
-  2 variants            EFFECT_VARIANTS from phase's ``ability.rs`` at the tag
-  3 card-data           fetch + cache card-data.json for the tag
+  2 variants            EFFECT_VARIANTS from phase's ``ability.rs`` at the tag; the
+                        members all of phase's types gained since the old pin
+  3 card-data           fetch + cache card-data.json for the tag; the lines our own
+                        slots stand in (``oracle.slots``) that phase reads otherwise
   4 substrate           build-card-ir-substrate; ZERO_INSTANCE_EFFECTS from the zeros;
                         the mirror test's roster counts from the rosters + fixtures
   5 impostor-census     card-data records whose text matches no bulk face, each
@@ -60,7 +62,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import click
 
@@ -75,7 +77,10 @@ if TYPE_CHECKING:
     from mtg_utils._card_ir.trees import ConceptTree
 
 PHASE_RAW = "https://raw.githubusercontent.com/phase-rs/phase"
-ABILITY_RS = "crates/phase-ast/src/types/ability.rs"
+TYPES_DIR = "crates/phase-ast/src/types"
+ABILITY_RS = f"{TYPES_DIR}/ability.rs"
+#: The file that names every file of phase's type definitions.
+TYPES_MOD_RS = f"{TYPES_DIR}/mod.rs"
 
 VARIANTS_BEGIN = "# BEGIN GENERATED EFFECT_VARIANTS"
 VARIANTS_END = "# END GENERATED EFFECT_VARIANTS"
@@ -93,6 +98,9 @@ PIN_MENTION_FILES = (
 FIXTURES = Path("tests/fixtures")
 POPULATION_FIXTURE = FIXTURES / "phase_variant_population.json"
 SCHEMA_FIXTURE = FIXTURES / "phase_mirror_schema.json"
+#: For each slot of our own (``oracle.slots``) its cards, each with the sum of phase's
+#: node for that line.
+SLOT_LINES_FIXTURE = FIXTURES / "slot_lines.json"
 # The roster counts the mirror test pins (Effect roster length, zero-instance and
 # observed variants, the generated tagged + struct classes), rewritten from the
 # rosters and the substrate fixtures at step 4 rather than bumped by hand.
@@ -112,57 +120,121 @@ CANARY_MARKER = "retirement_canary"
 # ── pure pieces ─────────────────────────────────────────────────────────────────
 
 
+_RUST_COMMENT = re.compile(r"//[^\n]*")
+_RUST_ATTRIBUTE = re.compile(r"#!?\[(?:[^\[\]]|\[[^\]]*\])*\]")
+_RUST_TYPE = re.compile(r"\bpub (enum|struct) (\w+)[^{};(]*\{")
+_RUST_MEMBER = re.compile(r"(?:pub(?:\([^)]*\))? )?(\w+)\s*(\{?)")
+
+
+def _rust_parts(source: str, start: int) -> list[str]:
+    """What stands between commas from ``start`` to the brace that closes there."""
+    depth, at, parts = 0, start, []
+    for k in range(start, len(source)):
+        c = source[k]
+        if c in "})>]" and depth == 0:
+            return [p for p in (*parts, source[at:k].strip()) if p]
+        depth += (c in "{(<[") - (c in "})>]")
+        if c == "," and depth == 0:
+            parts.append(source[at:k].strip())
+            at = k + 1
+    raise ValueError("a type in the source has no end")
+
+
+def rust_members(rust_source: str) -> dict[str, tuple[str, ...]]:
+    """The members of every ``pub enum`` and ``pub struct`` of a Rust source, in source
+    order: a struct's fields, an enum's variants, and a variant's own fields as
+    ``Variant.field``. Names only, never what a field holds (the mirror infers that from
+    the data)."""
+    source = _RUST_ATTRIBUTE.sub("", _RUST_COMMENT.sub("", rust_source))
+    found: dict[str, tuple[str, ...]] = {}
+    for m in _RUST_TYPE.finditer(source):
+        members: list[str] = []
+        for part in _rust_parts(source, m.end()):
+            head = _RUST_MEMBER.match(part)
+            if head is None:
+                raise ValueError(f"{m.group(2)}: no name in {part[:60]!r}")
+            name = head.group(1)
+            members.append(name)
+            if m.group(1) == "enum" and head.group(2):
+                fields = _rust_parts(part, head.end())
+                members += (f"{name}.{f.split(':')[0].strip()}" for f in fields)
+        found[m.group(2)] = tuple(members)
+    return found
+
+
 def parse_effect_enum(rust_source: str) -> tuple[str, ...]:
     """The variant NAMES of ``pub enum Effect`` in phase's ``ability.rs``, in source
-    order — names only, never the field shapes (the mirror infers those from the
-    data). Skips ``//`` comments and ``#[...]`` attributes; a variant is an
-    identifier at brace depth 0 followed by ``{``, ``(``, ``,`` or the closing
-    brace."""
-    m = re.search(r"pub enum Effect\s*\{", rust_source)
-    if m is None:
+    order."""
+    members = rust_members(rust_source).get("Effect")
+    if members is None:
         raise ValueError("no `pub enum Effect {` in the source")
-    src = rust_source
-    k = m.end()
-    depth = 0
-    names: list[str] = []
-    while k < len(src):
-        c = src[k]
-        if src.startswith("//", k):
-            k = src.find("\n", k)
-            if k < 0:
-                break
-            continue
-        if src.startswith("#[", k):
-            d = 0
-            while k < len(src):
-                if src[k] == "[":
-                    d += 1
-                elif src[k] == "]":
-                    d -= 1
-                    if d == 0:
-                        k += 1
-                        break
-                k += 1
-            continue
-        if c in "{(":
-            depth += 1
-        elif c in "})":
-            if depth == 0:
-                break
-            depth -= 1
-        elif depth == 0 and c.isupper():
-            ident = re.match(r"[A-Za-z_][A-Za-z0-9_]*", src[k:])
-            assert ident is not None
-            name = ident.group(0)
-            rest = src[k + len(name) :].lstrip()
-            if rest[:1] in ("{", "(", ",", "}"):
-                names.append(name)
-            k += len(name)
-            continue
-        k += 1
+    names = tuple(name for name in members if "." not in name)
     if not names:
         raise ValueError("`pub enum Effect` parsed to zero variants")
-    return tuple(names)
+    return names
+
+
+def new_members(
+    old: Mapping[str, Sequence[str]], new: Mapping[str, Sequence[str]]
+) -> dict[str, tuple[str, ...]]:
+    """By type, the members ``new`` has and ``old`` has not."""
+    added = {
+        name: tuple(m for m in members if m not in old.get(name, ()))
+        for name, members in sorted(new.items())
+    }
+    return {name: members for name, members in added.items() if members}
+
+
+@dataclass(frozen=True)
+class SlotLine:
+    """A card's line that holds a fact in a slot of our own, where phase reads it
+    otherwise at the new pin: the node whose sum we keep (``None``: the old pin has no
+    such node, so our file is behind), and the parts of the card that are new."""
+
+    slot: str
+    card: str
+    old: str | None
+    new: tuple[str, ...]
+
+
+def _nodes(value: object) -> Iterable[dict]:
+    if isinstance(value, dict):
+        yield value
+    held = value.values() if isinstance(value, dict) else value
+    if isinstance(value, (dict, list)):
+        for inner in cast("Iterable[object]", held):
+            yield from _nodes(inner)
+
+
+def changed_slot_lines(
+    rows: Iterable[Mapping[str, str]], old_data: object, new_data: object
+) -> tuple[SlotLine, ...]:
+    """The rows of ``slot_lines.json`` phase reads otherwise in ``new_data``."""
+    from mtg_utils._card_ir.open_lines import reading
+
+    def parts(data: object) -> dict[str, list[object]]:
+        """By card, the entries of its record's fields."""
+        by_name: dict[str, list[object]] = {}
+        for record in card_data_records(data):
+            if record.get("name") in named:
+                held = by_name.setdefault(str(record["name"]), [])
+                for value in record.values():
+                    held += value if isinstance(value, list) else [value]
+        return by_name
+
+    rows = [*rows]
+    named = {row["card"] for row in rows}
+    old, new = parts(old_data), parts(new_data)
+    changed: list[SlotLine] = []
+    for row in rows:
+        before, now = old.get(row["card"], []), new.get(row["card"], [])
+        if any(reading(node) == row["reading"] for node in _nodes(now)):
+            continue
+        was = [n for n in _nodes(before) if reading(n) == row["reading"]]
+        said = [json.dumps(p, ensure_ascii=False) for p in now if p not in before]
+        told = json.dumps(was[0], ensure_ascii=False) if was else None
+        changed.append(SlotLine(row["slot"], row["card"], told, tuple(said)))
+    return tuple(changed)
 
 
 def rewrite_between_markers(text: str, begin: str, end: str, body: str) -> str:
@@ -984,6 +1056,10 @@ class ReportData:
     zero_instance: tuple[str, ...] | None = None
     census: tuple[ImpostorRow, ...] | None = None
     dead_impostors: tuple[tuple[str, str], ...] = ()
+    #: What a slot of our own may stand under at the new pin: the lines phase reads
+    #: otherwise and its types' new members, ``None`` when the step did not run.
+    slot_lines: tuple[SlotLine, ...] | None = None
+    new_members: Mapping[str, Sequence[str]] | None = None
     #: The short cards at the new pin (``tree_losses``), ``None`` when the
     #: tree-coverage step did not run (and no earlier run's finding was
     #: recalled); ``tree_cards`` is the cards it checked.
@@ -1000,6 +1076,29 @@ class ReportData:
     #: Rows whose verdict against Arena's logged games changed
     #: (``report.diff_reports``), ``None`` when the step had nothing to compare.
     arena: list[dict] | None = None
+
+
+def render_slots(
+    lines: Sequence[SlotLine] | None, members: Mapping[str, Sequence[str]] | None
+) -> list[str]:
+    """Where phase may say now what a slot of our own says (``oracle.slots``). It
+    decides nothing: a person reads both lists against the slots."""
+    out = ["## Slots of our own: does phase say the fact now?"]
+    if lines is None:
+        out.append(f"- the slots' lines: {NOT_RUN}")
+    elif not lines:
+        out.append("- phase reads every line of a slot as before")
+    for line in lines or ():
+        was = line.old or "no node with the sum we keep: `slot_lines.json` is behind"
+        out += [f"- {line.slot}: {line.card}", f"  - was: {was}"]
+        out += [f"  - now: {part}" for part in line.new] or ["  - now: nothing new"]
+    if members is None:
+        return [*out, f"- the new members of phase's types: {NOT_RUN}"]
+    return [
+        *out,
+        f"### New members of phase's types ({sum(map(len, members.values()))})",
+        *(f"- {name}: {', '.join(held)}" for name, held in members.items()),
+    ]
 
 
 def render_arena(changes: list[dict] | None) -> list[str]:
@@ -1021,6 +1120,7 @@ def render_report(data: ReportData) -> str:
     sections = [
         [f"# phase pin bump {data.old_tag} → {data.new_tag}"],
         render_rosters(data.variants_before, data.variants_after, data.zero_instance),
+        render_slots(data.slot_lines, data.new_members),
         render_census(data.census, data.dead_impostors),
         render_tree_coverage(data.tree_losses, data.tree_cards, data.old_tag),
         render_signal_diff(triaged),
@@ -1086,7 +1186,9 @@ def _early_findings_path(ctx: BumpContext) -> Path:
 
 
 #: The steps whose findings :func:`_save_early_findings` keeps for a resumed run.
-EARLY_FINDING_STEPS = frozenset({"variants", "substrate", "impostor-census"})
+EARLY_FINDING_STEPS = frozenset(
+    {"variants", "card-data", "substrate", "impostor-census"}
+)
 
 
 def _save_early_findings(ctx: BumpContext) -> None:
@@ -1101,6 +1203,10 @@ def _save_early_findings(ctx: BumpContext) -> None:
             "variants_before": r.variants_before,
             "variants_after": r.variants_after,
             "zero_instance": r.zero_instance,
+            "slot_lines": None
+            if r.slot_lines is None
+            else [dataclasses.asdict(line) for line in r.slot_lines],
+            "new_members": r.new_members,
             "census": None
             if r.census is None
             else [dataclasses.asdict(row) for row in r.census],
@@ -1138,6 +1244,12 @@ def _recall_early_findings(ctx: BumpContext, from_step: int) -> None:
     r.variants_after = saved.get("variants_after")
     zeros = saved.get("zero_instance")
     r.zero_instance = None if zeros is None else tuple(zeros)
+    lines = saved.get("slot_lines")
+    if lines is not None:
+        r.slot_lines = tuple(
+            SlotLine(**(line | {"new": tuple(line["new"])})) for line in lines
+        )
+    r.new_members = saved.get("new_members")
     census = saved.get("census")
     if census is not None:
         r.census = tuple(_impostor_row(row) for row in census)
@@ -1224,9 +1336,27 @@ def step_pin(ctx: BumpContext) -> None:
     _phase.PHASE_TAG = ctx.new_tag  # this process's own fetches read the attribute
 
 
+def phase_types(ctx: BumpContext, tag: str) -> dict[str, tuple[str, ...]]:
+    """The members of all of phase's types at *tag*, over every file its ``mod.rs``
+    names."""
+
+    def source(path: str) -> str:
+        return ctx.fetch(f"{PHASE_RAW}/{tag}/{path}").decode("utf-8")
+
+    files = re.findall(r"^pub mod (\w+);", source(TYPES_MOD_RS), re.MULTILINE)
+    found: dict[str, tuple[str, ...]] = {}
+    for name in files:
+        for held, members in rust_members(source(f"{TYPES_DIR}/{name}.rs")).items():
+            found[held] = found.get(held, ()) + members
+    return found
+
+
 def step_variants(ctx: BumpContext) -> None:
     url = f"{PHASE_RAW}/{ctx.new_tag}/{ABILITY_RS}"
     names = parse_effect_enum(ctx.fetch(url).decode("utf-8"))
+    ctx.report.new_members = new_members(
+        phase_types(ctx, ctx.old_tag), phase_types(ctx, ctx.new_tag)
+    )
     text = _read(ctx, VARIANTS_FILE)
     ctx.report.variants_before = len(parse_effect_enum_from_variants(text))
     text = rewrite_between_markers(
@@ -1239,6 +1369,17 @@ def step_variants(ctx: BumpContext) -> None:
 def step_card_data(ctx: BumpContext) -> None:
     path = ctx.card_data_path()
     ctx.report.notes.append(f"card-data for {ctx.new_tag}: {path}")
+    old = ctx.old_card_data_path()
+    if not old.is_file():
+        ctx.report.notes.append(
+            f"no card-data for {ctx.old_tag}: the lines of our slots are not compared"
+        )
+        return
+    ctx.report.slot_lines = changed_slot_lines(
+        json.loads(_read(ctx, SLOT_LINES_FIXTURE)),
+        _parse_card_data(ctx, ctx.old_tag, old),
+        _parse_card_data(ctx, ctx.new_tag, path),
+    )
 
 
 def _run(ctx: BumpContext, *argv: str) -> str:

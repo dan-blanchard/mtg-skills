@@ -376,6 +376,7 @@ WRITES_NODES = [
     "_card_ir/oracle/oracle_target.py",
     "_card_ir/oracle/oracle_trigger.py",
     "_card_ir/oracle/shapes.py",
+    "_card_ir/oracle/slots.py",
 ]
 
 CLAUSE = "a printed clause of four words or more"

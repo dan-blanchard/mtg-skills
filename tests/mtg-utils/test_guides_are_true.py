@@ -38,7 +38,7 @@ MODULES = {
     "oracle": "__init__.py",
     **{f"oracle_{m}": f"oracle_{m}.py" for m in ("nom", "target", "condition")},
     "oracle_trigger": "oracle_trigger.py",
-    **{m: f"{m}.py" for m in ("context", "doc", "walk", "assembly", "shapes")},
+    **{m: f"{m}.py" for m in ("context", "doc", "walk", "assembly", "shapes", "slots")},
     **{
         m: f"oracle_effect/{m}.py"
         for m in ("body", "imperative", "sequence", "subject", "token", "zone_change")

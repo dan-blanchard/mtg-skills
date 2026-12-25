@@ -20,7 +20,10 @@ source under `~/mtg/tuner-work/engines/` (read as text, never run). Commands run
   stand: phase cuts words off it. `doc.standing_at` finds the place, `doc.sentences` gives the whole printed sentence, and that is
   what a rule reads.
 - OUT: the same record, that sentence written in PHASE'S OWN typed form: its node names, its fields, its layout. A rule never
-  invents a form of ours beside it, because every reader downstream knows phase's, and because the rule is to be offered to phase.
+  invents a form of ours beside it where phase has a place, because every reader downstream knows phase's, and because the rule is
+  to be offered to phase. A place is a value, a field or a form of phase's, or several of them put together. Where its type
+  definitions, the pinned ones and the newest, have none, the fact has a slot of our own in `slots.SLOTS` (decision 264). A rule
+  writes a slot that stands there and never makes one up: a new slot is a slice of its own.
 - An instruction gives the whole BODY (`body.Body`), not the effect alone: how long, whether you may, how many targets and which
   player stand on the body beside the effect. A rule that returned the effect alone would lose them without a word.
 
@@ -69,7 +72,8 @@ Each is an instruction, why it stands, and where our code shows it.
      rule that wrote over more than its one field would lay our mistakes over phase's right readings.
    - The two differ in MORE than that field: one of them is wrong and you cannot tell which. Write nothing, and name the card in
      the hand-back.
-10. **A sentence pattern, never a card.** Name three cards the rule reads, or say why there is one. A card that is read wrongly
+10. **A sentence pattern, never a card.** Name three cards the rule reads, or prove the pattern where one card prints it, as
+    section 6 says for a slot of ours. A card that is read wrongly
     narrows the grammar; it never becomes an exception by name. WHY: the owner's decision 238. HERE: the same test as in 6
     fails a file that asks a record its name.
 11. **No card's words said otherwise.** Not in a table, not in a literal, not in a comment that a later reader could take for the
@@ -97,6 +101,7 @@ the file phase would put it in; `$PHASE/crates/phase-parser/src/parser/` shows w
 | the words of an event | `oracle_trigger.py` |
 | a place phase parks a sentence in | `walk.places` |
 | a node phase's types allow and no record of its shows | `shapes.SHAPES` |
+| a fact phase's types have no place for | `slots.SLOTS`, with its heading on `docs/plans/phase-upstream-issues/our-own-slots.md` |
 | a part phase dropped, or a wrong form, in one field (or the few fields of ONE form) of a sentence it typed itself | a line of `assembly.WRITES_OVER` (end of section 5), beside the arm that reads the sentence |
 | a rule that is no arm of the above | the `RULES` of its file, joined in `oracle.RULES` |
 
@@ -137,7 +142,8 @@ often written a second time:
    when, "may", "another", "nontoken", "each". Over 150 cards: all that are played in limited and 60 others by lot. One wrong card
    narrows the rule and the pool is run again. A card whose trees do not load is lost whole: it keeps no signal and no number.
 7. **A shape no record of phase's shows** goes into `shapes.SHAPES`: the node as it stands, the type of phase's that allows it with its
-   file (or NEITHER, with what we propose), one card that needs it. Then `uv run --offline build-card-ir-substrate`, with the cache
+   file, one card that needs it. Where neither the pinned types nor the newest allow it, it is a slot of ours and goes into
+   `slots.SLOTS`: one whole example for EVERY field it is written under, and how phase's records are searched for it. Then `uv run --offline build-card-ir-substrate`, with the cache
    your order names. A shape no card needs any more fails `test_a_shape_is_what_its_card_needs`.
 8. **The line for phase**, in your notes: the file and the function it would go into, the type it writes, the sentence pattern. If
    you cannot write that line, the rule is not yet in phase's form.
@@ -196,6 +202,11 @@ One test file a rule file, beside `tests/mtg-utils/test_oracle_assembly.py`. Rea
   named. Take the list in `test_an_instruction_with_a_word_left_is_refused` as a start.
 - **A refusal must be refused for its own reason.** Beside each, a sentence that differs in that one word and IS read. WHY: a
   sentence refused for a missing comma proves nothing about "unless".
+- **A slot of ours** (`tests/mtg-utils/test_oracle_slots.py`), where often one card prints the pattern: the phrase that says the fact, four words at
+  most; the witness's sentence with that phrase exchanged for the nearest form's, which phase or our grammar must read, or the line
+  stays open; the phrase put into three real sentences phase reads, which gives phase's own node with that one part changed; the
+  witness by the public entry, and every other card of the slot loading; three real sentences to refuse, and the nearest form's own
+  sentence, which still gives that form.
 - **An echo row** in `test_a_plain_sentence_is_written_as_phase_writes_it` for a new instruction: a card phase reads itself.
 - **The changed cards** join `CHANGED` in `tests/mtg-utils/test_oracle_assembly.py`, so that every tree of theirs is built.
 - **A `retirement_canary`** on a card phase parks or misreads today, as `test_parked_sentence_canary`: it fails when phase reads

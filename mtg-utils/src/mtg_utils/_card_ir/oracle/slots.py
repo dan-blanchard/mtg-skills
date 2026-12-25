@@ -1,0 +1,48 @@
+"""OUR SLOTS: the facts cards print that phase's type definitions have no place for.
+
+A row a slot: its name, the nodes our rules write, and how phase's records are searched
+for it. It reads no card and writes nothing. The long texts of each slot, as phase would
+declare it, stand under its name on the page
+``docs/plans/phase-upstream-issues/our-own-slots.md``; a test holds the two together.
+``mirror/build.py`` reads the nodes beside phase's records, and stops when a search
+finds one there: then phase says it itself, the rule writes phase's form and the row
+goes.
+
+After a change here: ``build-card-ir-substrate``.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Node:
+    """``node`` as it stands under the field ``at``: a whole example, one for every
+    field it is written under. A bare word has none, the mirror takes any word."""
+
+    at: str
+    node: dict
+
+
+@dataclass(frozen=True)
+class Look:
+    """One search for a slot in phase's records. ``says`` alone: the name anywhere, as a
+    tag, a key or a bare word. ``at``: only under that field, and ``of``: only on a node
+    with that tag or under that key. Without ``says`` the field itself is looked for,
+    and with ``holds_node`` a node in it, where phase has a number or a bare word."""
+
+    says: str = ""
+    at: str = ""
+    of: str = ""
+    holds_node: bool = False
+
+
+@dataclass(frozen=True)
+class Slot:
+    name: str
+    looks: tuple[Look, ...]
+    nodes: tuple[Node, ...] = ()
+
+
+SLOTS: tuple[Slot, ...] = ()
