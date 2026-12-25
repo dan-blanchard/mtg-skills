@@ -70,6 +70,10 @@ A refusal says what is missing and the command that mends it. It has a number. I
 exact step goes through once. A command and a merge are passed by nobody: tell the owner. Every refusal and pass is
 kept, and the week's count shows which guard is wrong too often. Mend that guard, do not pass it each time.
 
+**Looking is free.** Python typed with its command that names the guards' folder or code and can be seen to open nothing
+for writing and to start nothing (a list of what reads, `pycode.only_reads`; SQLite by `file:...?mode=ro` with
+`uri=True`) asks nothing. Whatever is not on that list still asks.
+
 ## How they are run
 - `dev-guards install [--session <id>] [--dry-run]` writes the hooks into the main checkout's
   `.claude/settings.local.json` and points git at `_guards/githooks`. The coordinator alone runs it. It can be run again.
