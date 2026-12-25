@@ -68,5 +68,9 @@ ability's one rate of use, so its mana, its tap and its card are paid once.
 **What moved.** 45 of limited's 7,226 cards (.115 of the nonland play), the same 45 on Brawl and 44
 of them on Commander: boosts 26, removal 14 (five of them only in
 permanents that are no creature), effect events 3, taps, card draw and a second cast one each
-(one card moves in two). Every figure rose but the lifelink named above. Of the whole pool's 35,447
-cards 140 move on limited's board, each read against its text; none falls.
+(one card moves in two). Every figure rose but the lifelink named above.
+
+Over the whole pool (35,447 cards, limited's board; removal, boosts, tricks, events, taps, mill and
+mana, with card draw and second casts by limited's list alone) 140 cards move, each read against
+its text; none falls. One is known to read too high: Cuombajj Witches, whose second target phase
+does not say an opponent chooses.
