@@ -181,8 +181,8 @@ from mtg_utils._analysis.links.impact import (
     _face_colours,
     _figure,
     arrival_profiles,
+    at_chapter,
     body_worth,
-    chapter_share,
     evasion_input,
     from_turn,
     printed_value,
@@ -1758,10 +1758,10 @@ def _their_attackers(turn: int, *, once: bool = False) -> float:
 def chapter_rows(
     link: BoostLink, card: dict, board: Board
 ) -> tuple[tuple[int, float], ...]:
-    """The arrivals of ``card`` moved to its Saga chapter's turn, of a Saga counted on
-    its own card as many as get to it (``impact.chapter_share``)."""
-    lag, share = max(link.chapter - 1, 0), chapter_share(board, link.chapter)
-    return tuple((t + lag, w * share) for t, w in arrival_rows(card, board))
+    """The arrivals of ``card`` moved to its Saga chapter's turn, of the copies whose
+    game gets there (``impact.at_chapter``: a chapter's draws, tokens and removal are
+    scaled so)."""
+    return at_chapter(arrival_rows(card, board), link.chapter, board)
 
 
 def _attackers_shrunk(link: BoostLink, card: dict, board: Board) -> Part:
