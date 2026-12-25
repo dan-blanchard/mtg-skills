@@ -610,3 +610,21 @@ def test_a_lander_made_too_late_for_its_price_is_read_at_nothing():
     (mana,) = (family for family in got.families if family.family == "mana")
     assert [figure.part for figure in mana.figures] == ["made"]
     assert mana.left == (mu.ABOVE_ITS_PRICE,)
+
+
+@pytest.mark.parametrize(
+    ("name", "figure", "low", "high"),
+    [
+        # "when turned face up", on the copies turned up alone (CR 702.37e)
+        ("Ruthless Ripper", ("life", "theirs"), 0.6, 0.7),
+        ("Alley Assailant", ("life", "yours"), 0.57, 0.67),
+        ("Greenbelt Radical", ("boosts", "yours"), 1.75, 2.05),
+        # "when this creature enters", on the face-up casts alone (CR 708.8)
+        ("Nightdrinker Moroii", ("life", "yours"), -1.13, -0.93),
+        # both, each on its own copies, the counted turnings as they are
+        ("Ponyback Brigade", ("tokens", "yours"), 1.55, 1.8),
+        ("Gadget Technician", ("tokens", "yours"), 0.68, 0.78),
+    ],
+)
+def test_a_line_of_one_casting_is_read_on_that_castings_copies(name, figure, low, high):
+    assert low <= _figure(testkit.test_card(name), figure) <= high

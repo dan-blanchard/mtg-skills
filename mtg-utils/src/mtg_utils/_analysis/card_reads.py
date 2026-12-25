@@ -142,7 +142,8 @@ def part_of(card: dict, option: object) -> dict:
     gives those of ``option`` alone (a link's own ``option``,
     ``links.choices.Option``), or with ``None`` those of no option (what happens
     whatever is chosen), so a number that takes the card reads that part by its own
-    rules. The links are the whole card's, built once: none of their facts changes.
+    rules. A set of options (``None`` among them: no option) gives the links of any
+    of them. The links are the whole card's, built once: none of their facts changes.
     A read that gives no tuple (a body's facts) gives the whole card's."""
     return {**card, PART: option}
 
@@ -157,7 +158,9 @@ def of_part[T](card: dict, items: tuple[T, ...]) -> tuple[T, ...]:
     card."""
     if PART not in card:
         return items
-    return tuple(i for i in items if getattr(i, "option", None) == card[PART])
+    held = card[PART]
+    held = held if isinstance(held, frozenset) else (held,)
+    return tuple(i for i in items if getattr(i, "option", None) in held)
 
 
 def card_read[F: Callable[[Any], object]](

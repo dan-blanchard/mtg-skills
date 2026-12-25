@@ -247,6 +247,36 @@ def _casting_of(unit: AbilityUnit, up: Option, down: Option) -> Option | None:
     return None
 
 
+def unit_castings(tree: ConceptTree) -> tuple[int | None, ...]:
+    """Of each unit of a face-down card, which casting alone has it (:data:`CASTINGS`),
+    ``None`` for one that both have; ``()`` for a card never cast face down."""
+    made = dict(_cast_options(tree))
+    if not made:
+        return ()
+    ends = made[_CAST, 0], made[_CAST, 1]
+    return tuple(
+        None if (one := _casting_of(unit, *ends)) is None else one.option
+        for unit in tree.units
+    )
+
+
+def held_by_casting(tree: ConceptTree) -> tuple[frozenset, ...]:
+    """The options of the lines a face-up copy has and of those a turned-up one has
+    (:data:`CASTINGS`), ``None`` among both for a line of no option: a choice a line
+    prints goes with its line. ``()`` where no line is one casting's alone."""
+    castings = unit_castings(tree)
+    if not any(one is not None for one in castings):
+        return ()
+    made = dict(_cast_options(tree))
+    held: list[set] = [{None, made[_CAST, 0]}, {None, made[_CAST, 1]}]
+    for unit, casting in zip(tree.units, castings, strict=True):
+        alone = _options(replace(tree, units=(unit,)))
+        named = {option for option in alone.values() if not is_casting(option)}
+        for at in (0, 1) if casting is None else (casting,):
+            held[at] |= named
+    return tuple(map(frozenset, held))
+
+
 #: The choice of the half or face a card is cast as (:func:`halves`).
 _HALF = "half"
 #: The keywords whose card casts both its halves (CR 702.102a, 702.127a).

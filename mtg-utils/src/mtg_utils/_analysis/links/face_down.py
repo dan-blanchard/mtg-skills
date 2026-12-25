@@ -32,7 +32,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import Any
 
-from mtg_utils._analysis.card_reads import PART, whole
+from mtg_utils._analysis.card_reads import PART, part_of, whole
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import choices, own_casts, own_counts
 from mtg_utils._analysis.links import protection_impact as pi
@@ -226,7 +226,11 @@ def lines_on(card: dict, board: Board) -> Board | None:
         return None
     up, down = both
     option = choices.casting_of(card.get(PART))
-    turned = _turnings(_turned_by(card, board, turns[1]), down)
+    if counted := _counted_turnings(card, board):
+        # counted as turned up: each was still there, its game still going
+        turned = tuple(counted.get(turn, 0) for turn in range(len(down.reaches)))
+    else:
+        turned = _turnings(_turned_by(card, board, turns[1]), down)
     if option is None:
         value = printed_value(whole(card))
         on = replace(up, arrival=own_casts.kinds(up.arrival))
@@ -235,6 +239,43 @@ def lines_on(card: dict, board: Board) -> Board | None:
         return up
     on = replace(up, arrival=own_casts.kinds(up.arrival))
     return own_casts.with_share(on, printed_value(whole(card)), turned)
+
+
+def line_reads(card: dict, board: Board) -> tuple[tuple[dict, Board], ...]:
+    """The lines of a card counted cast face up or face down, as its face-up copies and
+    its turned-up ones have them, each on those copies' own turns: "when it enters" on
+    the face-up casts alone (CR 708.8), "when it is turned face up" on the copies turned
+    up alone (CR 702.37e), every other line on both. The two are different copies of
+    one count, so they add. ``()`` for a card read for one part, one not counted and
+    one with no line of one casting."""
+    if PART in card or castings(card, board) is None:
+        return ()
+    tree = _front_tree(card)
+    held = choices.held_by_casting(tree) if tree is not None else ()
+    if not held:
+        return ()
+    alone = [
+        lines_on(part_of(card, one), board)
+        for one in choices.card_options(card)
+        if choices.is_casting(one)
+    ]
+    return tuple(
+        (part_of(card, options), on) for options, on in zip(held, alone, strict=True)
+    )
+
+
+def unit_reads(card: dict, board: Board) -> dict[tuple[str, str], tuple[dict, Board]]:
+    """By (face, unit), the card and board each line of one casting alone is read on
+    (:func:`line_reads`)."""
+    lines = line_reads(card, board)
+    tree = _front_tree(card) if lines else None
+    if tree is None:
+        return {}
+    return {
+        (tree.name, f"{tree.name}|{index}"): lines[casting]
+        for index, casting in enumerate(choices.unit_castings(tree))
+        if casting is not None
+    }
 
 
 def _turnings(share: Turned, down: Board) -> tuple[float, ...]:
