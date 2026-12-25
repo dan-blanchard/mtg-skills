@@ -36,7 +36,10 @@ def _row(name, row, board=LIMITED):
         ("Stensia Masquerade", "B8.5", 2.0487, 1.0848),  # own-turns
         # own-turns, and .57 on the Soldiers she makes herself (shapes-4)
         ("Okoye, Dora Milaje Leader", "B8.5", 0.8926, 0.7250),  # from the code
-        ("Fuss // Bother", "B8.6", 2.0362, 1.8018),  # own-turns
+        # Fuss at its own three mana, not both halves' nine (CR 709.3a): cast .763 for
+        # .526 of the copies seen on limited, .595 for .455 on Brawl, and six turns
+        # sooner, so its counters attack in more of the game
+        ("Fuss // Bother", "B8.6", 2.8794, 2.2189),
         ("Throw from the Saddle", "B8.2", 0.4439, 0.0312),  # own-turns
         ("Swordsworn Cavalier", "B8.1", 0.0427, 0.0386),
         (

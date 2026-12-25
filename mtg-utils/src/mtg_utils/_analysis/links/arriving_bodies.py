@@ -313,10 +313,13 @@ def _all_read(link: EnterLink) -> bool:
 
 def _grown_by(turn: int, counters: int) -> float:
     """What ``counters`` +1/+1 counters add, from own turn ``turn`` on, to the average
-    creature you have (``boost_impact.average_gain``: the counter number's own step)."""
+    creature you have (``boost_impact.average_gain``: the counter number's own step);
+    below 0, what as many -1/-1 counters take: the same step (stated, either way; its
+    player brings back none it would kill, CR 704.5f)."""
     mix = bi.boost_inputs()["mix"]["board"]
     at = str(min(max(turn, 1), max(int(t) for t in mix)))
-    return bi.average_gain(mix[at], int(at), counters * sum(_PLUS_ONE))
+    step = bi.average_gain(mix[at], int(at), abs(counters) * sum(_PLUS_ONE))
+    return step if counters > 0 else -step
 
 
 def body_worth(
@@ -494,10 +497,11 @@ def _by_profile(
 def _with_counters(
     got: ar.LinkArrived, link: EnterLink, card: dict, board: Board
 ) -> ar.LinkArrived:
-    """A sized put with the +1/+1 counters it brings, on each arriving creature; a
+    """A sized put with the +1/+1 or -1/-1 counters it brings, on each arriving creature
+    ("return target nonlegendary creature card ... with a -1/-1 counter on it"); a
     Role's raise that comes later (:attr:`EnterLink.role_later`) from that turn on."""
     grown = arrives_with(link)[0]
-    if not got.events.presence or not got.events.yours_creature or grown <= 0:
+    if not (got.events.presence and got.events.yours_creature and grown):
         return got
     profile = ar.use_plan(link, card, board).profile
     total = sum(x for _t, x in profile)

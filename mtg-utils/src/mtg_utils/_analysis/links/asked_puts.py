@@ -216,8 +216,6 @@ def arms(
     """(the row's id, the readings of ``link`` that add up); ``("", ())`` where nothing
     here reads it."""
     none = ("", ())
-    if "M1M1" in link.counters:  # the smaller body it comes back as is unread (Persist)
-        return none
     row, factor = ROW, 1.0
     if link.conditional and not link.own_condition:
         if link.asks_for == DUNGEON:

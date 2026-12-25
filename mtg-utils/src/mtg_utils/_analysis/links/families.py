@@ -3686,15 +3686,17 @@ def _of_halves(
     fam: Family, faces: Sequence[fc.FaceRead], deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
     """The figures of a card with an Adventure or an Omen (``FaceRead.half``), a part of
-    both halves one figure: their sum, each counted over the same copies seen."""
+    both halves one figure: their sum, each counted over the same copies seen. Of a
+    split card's two halves the larger, as either is cast (``FaceRead.either``)."""
     out: dict[tuple, Figure] = {}
     for face in faces:
         for fig in cast("Read", fam.read)(face.card, face.board, deck):
             key = (fig.part, fig.unit)
             held = out.get(key)
-            if held is None or not held.value:
+            larger = face.either and abs(fig.value or 0) > abs((held or fig).value or 0)
+            if held is None or not held.value or larger:
                 out[key] = fig
-            elif fig.value:
+            elif fig.value and not face.either:
                 both = (held.status, fig.status)
                 status = (
                     None

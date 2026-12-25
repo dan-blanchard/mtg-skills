@@ -47,7 +47,8 @@ that narrows the creature beyond "creature" or who controls it reads no points
 its creature from untapping has the link :data:`~mtg_utils._analysis.links.locks.KEPT`
 for its points, with no event here. A creature
 the same card's removal number already removes is that number's (one body, one family):
-the points keep the share of the casts it does not. A killed creature stays gone, a
+points, events and turns alike keep the share of the casts it does not
+(``tap_impact.not_removed``). A killed creature stays gone, a
 lock ends when its Aura does: the points are that times ``s``, the share of the turns
 from its cast to the game's end that a lock Aura is still out (:func:`lock_inputs`,
 ``data/lock_auras.json``: measured over the casts that LANDED, the level per cast
@@ -72,7 +73,6 @@ from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import how_many
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import tap_impact as ta
-from mtg_utils._analysis.links.arrivals_impact import arrival_rows
 from mtg_utils._analysis.links.boost_impact import _turn_key, boost_inputs
 from mtg_utils._analysis.links.creature_body import CreatureBody
 from mtg_utils._analysis.links.deaths import ability_mana
@@ -80,7 +80,6 @@ from mtg_utils._analysis.links.impact import (
     LIMITED,
     arrival_class,
     cast_by,
-    impact,
     printed_value,
     stays_as,
     sum_by_ability,
@@ -132,7 +131,6 @@ LANDS_LOCKED = "unsized: a lock on lands, not creatures"
 #: Why a sized lock takes no points (:func:`body_locked`).
 BLOCK_ONLY = "unsized: it still attacks: what its blocks are worth is not measured"
 BLANK_ONLY = "unsized: only its abilities are gone: what they are worth is not measured"
-ALREADY_REMOVED = "the same card's removal number removes the creature it locks"
 #: The words the rows read (``quick_pass.json``' ``word``).
 LOCKED_BODY = "an Aura's lock: their average body's stock, less what it leaves"
 RIDES_A_LOCK = "a second static on a locked creature: one event with the lock"
@@ -227,6 +225,8 @@ def zero_word(card: dict, link: LockLink, board: Board) -> str:
         return BESTOW
     if not board.reads(link.narrowed):
         return NARROWING_UNREAD
+    if link.held == ATTACHED and not ta.not_removed(card, board):
+        return ta.ALREADY_REMOVED
     if link.what == KEPT:
         return body_locked(card, board).word
     return ""
@@ -354,12 +354,7 @@ def body_locked(card: dict, board: Board) -> BodyLocked:
         }
         mix = boost_inputs()["mix"]["board"][_turn_key(turn)]
         points += share * held * _on_cell(mix, taken)
-    removed, _link = impact(card, board, _THEIRS)
-    cast = held * sum(share for _turn, share in arrival_rows(card, board))
-    share = max(0.0, 1 - removed / cast) if cast else 0.0
-    if not share:
-        return BodyLocked(word=ALREADY_REMOVED)
-    share *= 1 - _freed(card, board)
+    share = ta.not_removed(card, board) * (1 - _freed(card, board))
     return BodyLocked(points * share * lock_inputs()["held_share"]["value"], qp.QUICK)
 
 
@@ -408,9 +403,10 @@ def link_locked(card: dict, link: LockLink, board: Board) -> LinkLocked:
     mana_value, stays = printed_value(card), stays_as(card)
     players = 1 if link.one_player else board.opponents
     held = board.timed_takes(((_THEIRS, players),), board.names(link.narrowed), 1)
+    alone = ta.not_removed(card, board) if link.held == ATTACHED else 1.0
     return LinkLocked(
-        events=cast_by(mana_value, board, stays) * held,
-        turns=turns_out(mana_value, board, stays, 1),
+        events=cast_by(mana_value, board, stays) * held * alone,
+        turns=turns_out(mana_value, board, stays, 1) * alone,
     )
 
 
@@ -496,7 +492,6 @@ def link_value(card: dict, link: LockLink, board: Board) -> tuple[float, str]:
 
 
 __all__ = [
-    "ALREADY_REMOVED",
     "BACK_FACE",
     "BESTOW",
     "BLANK_ONLY",

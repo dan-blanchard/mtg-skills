@@ -198,7 +198,10 @@ def arm_chance(
     are not added (friend or foe, a vote, outcomes no chance is read for)
     weighs none: :func:`combine` takes the best or the smaller, so a link in
     one reads 1 (a die with a modifier or several dice, R13's "the smaller
-    outcome", no share)."""
+    outcome", no share). An "if you don't" whose first arm another family counts reads
+    what that arm leaves (``gates.missed``, set as :attr:`Branch.counted`)."""
+    if branch.kind == "if_not" and branch.arm == "taken" and branch.counted is not None:
+        return branch.counted
     if branch.kind in CONDITIONED:
         if (
             branch.arm == "taken"

@@ -5505,11 +5505,11 @@ def bodies(card: dict, board: Board) -> float:
     to none each fact the token count does not read yet."""
     from mtg_utils._analysis.links import back_face, faces
 
-    if card.get("layout") == "adventure":
+    if card.get("layout") == "adventure" or is_split(card):
         # each half at its own counted casts, of the same copies (``faces.reads``)
         halves = faces.reads(card, board)
         if halves:
-            return sum(bodies(one.card, one.board) for one in halves)
+            return faces.joined(halves, [bodies(h.card, h.board) for h in halves])
     printed = whole(card)
     if (
         back_face.siege_back(printed)
@@ -6184,12 +6184,26 @@ def _readings(
     return [read(link, value, turn)]
 
 
+def is_split(card: dict) -> bool:
+    """Whether a card is cast as one of two halves (CR 709.3): a split card that is no
+    Room, whose doors have a count of their own (``faces.is_room``)."""
+    return card.get("layout") == "split" and "Room" not in str(card.get("type_line"))
+
+
 def printed_value(card: dict) -> float:
     """The mana a card is cast for: its mana value, an X in its own mana cost
     paid as ``costs.X_COST_VALUE`` (Walking Ballista is cast for more than its
     printed 0; CR 202.3e). An adventurer's or an Omen card's is its permanent's: the
-    record joins both halves' costs."""
+    record joins both halves' costs. A split card's is its cheaper half's: both halves'
+    cost is the card's only outside the stack (CR 709.3a, 709.4), and what a half does
+    is read at that half's own (``faces.reads``)."""
     cost = str(card.get("mana_cost") or "")
+    if is_split(card):
+        halves = [one.strip() for one in cost.split("//")]
+        return min(
+            printed_value({"cmc": mana_value_of_cost(one), "mana_cost": one})
+            for one in halves
+        )
     if card.get("layout") == "adventure":
         cost = cost.partition("//")[0]
     return float(card.get("cmc") or 0) + (X_COST_VALUE if "{X}" in cost else 0.0)
@@ -6874,6 +6888,7 @@ def impact(
 
     # a card that turns over by a counted turning: each face on its own turns; one with
     # an Adventure or an Omen: each half at its own counted casts, of the same copies
+    read_as = faces.reads(card, board)
     turned = [
         impact(
             one.card,
@@ -6884,10 +6899,11 @@ def impact(
             accepts=accepts,
             counted=counted,
         )
-        for one in faces.reads(card, board)
+        for one in read_as
     ]
     if turned:
-        total = min(sum(got for got, _ in turned), _ever(card, board, side))
+        whole_of = faces.joined(read_as, [got for got, _ in turned])
+        total = min(whole_of, _ever(card, board, side))
         return total, max(turned, key=lambda r: r[0])[1]
 
     def read(way: dict, on: Board) -> tuple[float, DeathLink | None]:

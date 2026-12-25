@@ -73,6 +73,7 @@ from mtg_utils._analysis.links.impact import (
     at_chapter,
     cast_by,
     from_turn,
+    is_split,
     land_lead_input,
     leave_turns,
     on_its_leaving,
@@ -1494,7 +1495,10 @@ def _route_reads(
         # each exclusive outcome the number weighs: this arm its chance (the
         # removal number's reading, ``impact.outcomes_chance``)
         chance *= outcomes_chance(
-            read, board, WEIGHED, reads_its_own_doing=read.opponent_pays
+            read,
+            board,
+            WEIGHED,
+            reads_its_own_doing=read.opponent_pays or read.if_it_is_one,
         )
         if read.host_dies:
             # the counted share of such grants whose creature died that turn
@@ -1568,13 +1572,14 @@ def mana_impact(
     counted casts, of the same copies (``faces.reads``)."""
     from mtg_utils._analysis.links import faces
 
-    if card.get("layout") == "adventure" and (halves := faces.reads(card, board)):
+    apart = card.get("layout") == "adventure" or is_split(card)
+    if apart and (halves := faces.reads(card, board)):
         got = [
             mana_impact(one.card, one.board, accepts=accepts, deck=deck)
             for one in halves
         ]
         best = max(got, key=lambda pair: pair[0])
-        return sum(each for each, _link in got), best[1]
+        return faces.joined(halves, [each for each, _link in got]), best[1]
     counted = counted_links(card, accepts=accepts)
     tapped = [link for link in counted if _is_tapped_entry(link)]
     links = [link for link in counted if not _is_tapped_entry(link)]

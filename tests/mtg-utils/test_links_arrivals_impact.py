@@ -235,6 +235,7 @@ def test_an_enter_link_this_slice_does_not_size_reads_0_with_its_word(name, word
             assert got.supply_status == ""
 
 
+# invariant: only a row left it (Persist, which has a number now); these stay unread
 @pytest.mark.parametrize(
     ("name", "token"),
     [
@@ -244,10 +245,9 @@ def test_an_enter_link_this_slice_does_not_size_reads_0_with_its_word(name, word
         ("Brought Back", "ZoneChangedThisTurn"),
         # "X target outlaw creature cards": a subtype
         ("Back in Town", "Subtype:Assassin|Mercenary|Pirate|Rogue|Warlock"),
-        # back with a -1/-1 counter: the smaller body is unread. (Barrowin's dungeon,
-        # Patch Up's and Lively Dirge's totals are read since row R2N.G4.c4:
-        # test_links_p4_cards_1.py)
-        ("Persist", "NotSupertype:Legendary"),
+        # (Barrowin's dungeon, Patch Up's and Lively Dirge's totals are read since row
+        # R2N.G4.c4: test_links_p4_cards_1.py; Persist's smaller body:
+        # test_links_left_numbers.py)
     ],
 )
 def test_a_narrowing_the_supply_does_not_read_is_unsized(name, token):
@@ -585,6 +585,8 @@ def test_nothing_reads_the_number():
         # a save's first turn: the arrival rows alone (batch B9)
         "_analysis/links/save_impact.py",
         "_analysis/links/takes_impact.py",
+        # the casts of an Aura whose creature its own card removes
+        "_analysis/links/tap_impact.py",
     ]
 
 

@@ -55,10 +55,13 @@ def test_haste_given_by_a_static_counts_every_creature_that_enters():
         assert _rows(got.parts) == {"B6b.2"}
 
 
+# invariant: the share is as it was, on a card that is none of its kind (one that is has
+# its own haste beside it: test_links_left_numbers.py)
 def test_haste_given_to_one_type_reaches_its_share_of_them():
     every = bi.boosted(test_card("Fervor"), LIMITED).life
-    goblins = bi.boosted(test_card("Goblin Warchief"), LIMITED).life
-    assert 0 < goblins < every / 10
+    # a card that is no Mount or Vehicle itself: nothing but those that come after it
+    mounts = bi.boosted(test_card("Kolodin, Triumph Caster"), LIMITED).life
+    assert 0 < mounts < every / 5
 
 
 def test_the_registry_keeps_haste_given_apart_from_its_own():

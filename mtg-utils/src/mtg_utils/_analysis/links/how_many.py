@@ -551,6 +551,7 @@ class _Asks(NamedTuple):
     graveyard: bool
     from_hand: bool
     cast: bool
+    own_moment: bool
 
 
 def one_use(
@@ -571,6 +572,7 @@ def one_use(
         graveyard=bool(getattr(link, "graveyard", False)),
         from_hand=bool(getattr(link, "from_hand", False)),
         cast=bool(getattr(link, "cast", False)),
+        own_moment=bool(getattr(link, "own_moment", False)),
     )
     got = amount_on(key, cast("LifeLink", asks), card, board, turn)
     if key == OWN_USES and got is not None:

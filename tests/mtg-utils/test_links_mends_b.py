@@ -93,8 +93,8 @@ def test_a_spell_aimed_at_a_creature_is_counted_by_turn():
         ("Lightning Strike", "life", "aimed", 2.0, 2.45),
         # 2.77 rounds x .47 attacks x the .34 with a Mount or a Vehicle, .19 and .18
         ("Miriam, Herd Whisperer", "boosts", "counters placed", 0.24, 0.32),
-        # .871 cast x .95 x the .3 that the offer is not taken up
-        ("Fallaji Archaeologist", "boosts", "counters placed", 0.22, 0.28),
+        # .871 cast x .95 x the .46 of three milled cards that hold no such card to take
+        ("Fallaji Archaeologist", "boosts", "counters placed", 0.34, 0.41),
         # .871 cast x .286 others out as one is cast
         ("Hare Apparent", "tokens", "yours", 0.22, 0.28),
         # .594 cast x .95 x the .9 of eight milled cards that hold an even creature

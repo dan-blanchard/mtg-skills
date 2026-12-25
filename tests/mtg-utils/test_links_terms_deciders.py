@@ -587,7 +587,8 @@ def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
         ("Balancing Act", 0.1522, 0.4452),  # repinned: hold's level (slice H)
         ("Blood Clock", 0.5962, 1.8452),  # repinned: hold's level (slice H)
         ("Braids, Cabal Minion", 0.4237, 1.2030),  # repinned: hold's level (slice H)
-        ("Catch // Release", 0.1366, 0.447),  # repinned: hold's level (slice H)
+        # Release at its own six mana (CR 709.3a), as Reweave below, not at nine
+        ("Catch // Release", 0.1366, 0.410),
         ("Crack the Earth", 0.1549, 0.5233),  # repinned: hold's level (slice H)
         ("Curse of the Cabal", 0.2323, 0.7599),  # repinned: hold's level (slice H)
         ("Doom Foretold", 0.5468, 1.6921),  # repinned: hold's level (slice H)
@@ -599,7 +600,8 @@ def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
         ("Earth-Cult Elemental", 0.2066, 0.2344),  # repinned: hold's level (slice H)
         # its holder's controller may pay the mana cost: x .7 (p2-effects-2)
         ("Essence Leak", 0.1149, 0.3056),
-        ("Hit // Run", 0.1366, 0.447),  # repinned: hold's level (slice H)
+        # Hit at its own three mana, as Misguided Rage below, not at both halves' eight
+        ("Hit // Run", 0.1366, 0.4969),
         ("Misguided Rage", 0.1562, 0.4969),  # repinned: hold's level (slice H)
         # two events no file counts at the ladder's .1: .30 of them, .6 creatures
         ("Nature's Wrath", 0.0765, 0.1778),
@@ -744,8 +746,11 @@ def test_each_opponent_returns_a_permanent_they_control():
         theirs = impact.impact(card, board, "theirs")[0]
         assert theirs > 0.0
         # a return to hand: theirs takes the share away (.54, .54, .56); the "any"
-        # side counts it whole (was theirs: 0.3362, 0.1071, 0.1632)
-        whole = {"commander": 0.3362, "brawl": 0.107, "limited": 0.1632}[board.name]
+        # side counts it whole. Dispersal at its own five mana (CR 709.3a), not at both
+        # halves' seven: cast .553 for .645 of the copies seen on Commander, .452 for
+        # .455 on Brawl, .674 for .526 on limited (was .3362, .107, .1632), and the
+        # creatures there on turn 5 for those on turn 7
+        whole = {"commander": 0.3084, "brawl": 0.1163, "limited": 0.1866}[board.name]
         assert impact.impact(card, board, "any")[0] == pytest.approx(whole, abs=2e-3)
         assert 0.5 * whole < theirs < 0.6 * whole
     ambusher = {

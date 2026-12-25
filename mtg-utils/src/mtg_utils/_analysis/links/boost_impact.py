@@ -747,11 +747,11 @@ _NEITHER = "neither"
 #: A link's narrowing tokens joined into its cell's name (``boost_inputs.json``
 #: ``names``; one token is the token itself): every token holds (an ``And``).
 _AND = " & "
+#: The moments of a card's own at which it is on no battlefield ("when you cast this
+#: spell", "when you cycle this card").
+_OFF_THE_BATTLEFIELD = frozenset({"triggered:cast_spell", "triggered:cycled"})
 #: A narrowing token that requires a printed keyword.
 _WITH_KEYWORD = "WithKeyword:"
-#: The cells re-cut for printed narrowings (slice B7a): the group whose own
-#: creature counts itself where its own printed face passes the filter.
-_PRINTED = "printed"
 #: A defender grant on an Aura's creature is a drawback (CR 702.3b: it can't
 #: attack), as a lowering is.
 _DEFENDER = "defender"
@@ -1142,16 +1142,13 @@ def narrowed_rows(link: BoostLink, board: Board) -> list[tuple[str, str]]:
 
 
 def _counts_itself(link: BoostLink, card: dict) -> bool | None:
-    """Whether a creature card's own printed face passes its group's printed
-    narrowing (a re-cut cell, :data:`_PRINTED`; ``deaths.card_meets_narrowing``
-    with core types and ``Either`` arms): a static applies to whatever its text
-    indicates (CR 611.3a), so a card its own filter names is among the group
-    (Goreclaw, power 4, and "each creature you control with power 4 or
-    greater"), one it does not name is not; ``None`` where the read can't tell
-    or the cell is no printed one (today's reading)."""
-    named = boost_inputs()["names"].get(_AND.join(link.narrowed))
-    if named is None or named[0] != _PRINTED:
-        return None
+    """Whether a creature card's own printed face passes its group's narrowing
+    (``deaths.card_meets_narrowing`` with core types and ``Either`` arms): a static
+    applies to whatever its text indicates (CR 611.3a), so a card its own filter names
+    is among the group (Goreclaw, power 4, and "each creature you control with power 4
+    or greater"; a Goblin and "Goblins you control"; a card with devoid and "each
+    colorless creature", CR 702.114a), one it does not name is not; ``None`` where the
+    read can't tell."""
     tree = next((t for t in trees_for(dict(card)) if t.name == link.card), None)
     if tree is None:
         return None
@@ -1443,8 +1440,14 @@ def _kind_of_link(link: BoostLink, card: dict) -> str:
 
 def _own_creature(link: BoostLink, card: dict) -> bool:
     """Whether the link is a creature card's own ability on the battlefield
-    (the creature itself counts among yours)."""
-    return stays_as(card) == "creature" and not link.from_hand and not link.cast
+    (the creature itself counts among yours): not one that goes off as the card is cast,
+    when it is on the stack, or cycled, when it is in the graveyard, and not one that
+    works from the graveyard (``link.graveyard``), where the card is."""
+    elsewhere = link.graveyard or (
+        link.own_moment and link.delivery in _OFF_THE_BATTLEFIELD
+    )
+    here = not (link.from_hand or link.cast or elsewhere)
+    return here and stays_as(card) == "creature"
 
 
 def _as_life(link: BoostLink) -> LifeLink:
@@ -2230,6 +2233,14 @@ def haste_part(
     else:
         life, used = given_haste(link, card, board, when)
         inputs = ((GIVEN_HASTE, here), (HALF_POWER, STATED))
+        among = link.who == "group" and not link.others and _own_creature(link, card)
+        lasts = link.held == STATIC and when is None
+        if lasts and among and _counts_itself(link, card):
+            # "Goblins you control have haste": the Goblin that says so, as it comes (a
+            # haste for the turn may wait for a creature that has it)
+            own, status = own_haste(link, card, board)
+            life += own
+            inputs += ((OWN_HASTE, status),) if own else ()
     if not life:
         return None
     mana = link.mana_in + int(land)
@@ -2304,8 +2315,9 @@ def group_reach(
     ``P(N >= 1) E[N | N >= 1]`` otherwise; the entry-weighted mix; a narrowed
     group (a type, colourless, tokens, a printed narrowing) times its share, its
     own mix (the average deck's share, the owner's decision 77). A creature's
-    own ability whose printed narrowing names itself (:func:`_counts_itself`):
-    ``1 + E[N - 1 | N >= 1] s``; one it does not name: ``E[N - 1 | N >= 1] s``.
+    own ability whose narrowing names itself (:func:`_counts_itself`): itself whole and
+    the others beside it, ``1 + E[N - 1 | N >= 1] s``; one it does not name:
+    ``E[N - 1 | N >= 1] s``.
     A creature that died is among them no more ("other" read for it).
     A turn the cell is thin on (at or before ``thin_zero_through``) reads 0."""
     key = _turn_key(turn)
@@ -2395,7 +2407,7 @@ def loose_pick(
     if link.who != "one":
         return None
     if link.narrowed == _HAS_COUNTER:
-        out = _own_creature(link, card) and not (link.own_death or link.graveyard)
+        out = _own_creature(link, card) and not link.own_death
 
         def one_has(turn: int) -> float:
             return 1 - board.none_named("yours", board.with_counter, out=out, turn=turn)
@@ -2851,6 +2863,8 @@ def holding(
     caller reads "it" as one you have (:func:`rider_holds`)."""
     if link.asks is None:
         return None
+    if (left := gates.missed(link, card)) is not None:
+        return gates.when(left, printed_value(card), board, stays_as(card))
     kind, least, others = link.asks
     may_be_it = gates.out_and_named(said or kind, card, link, others=others)
     if not (kind := gates.asked_by(kind, card)):
@@ -3070,7 +3084,7 @@ def pick_reach(
         # in the graveyard is never its own target
         # (what stood beside a creature that died stands there still)
         there = not (link.own_death or link.graveyard)
-        out = not link.graveyard and _own_creature(link, card)
+        out = _own_creature(link, card)
         itself = there and not link.others and _is_one(link.narrowed, link, card)
         n = having.creatures(kind, 1, board, turn, out=out, itself=itself)
         if link.each_of > 1:

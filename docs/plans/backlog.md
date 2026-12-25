@@ -452,9 +452,9 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   `ability_boost_impact`: "protection: its own slice"), a condition that asks for the keyword
   itself (Odric, Lunarch Marshal: NOTHING, `save_impact.ASKS_KEYWORD`). (5) The modal saves
   (23 cards, 0.28%) read their mode as an instant of its own (row B9.8, HIGH): `u_mana_spent`
-  names a tier or an overload per cast; a per-mode read needs that split measured. (6) A split card's cast timing reads the combined mana value (CR 709.4;
-  `impact.printed_value`, shared with the trick and the ambush): Destined // Lead's V-bar at mana
-  value 6, not its cast half's 2 (CR 709.3a); a shared read for every family, its own slice.
+  names a tier or an overload per cast; a per-mode read needs that split measured. (6) An aftermath card's cast timing still reads both
+  halves' mana value together (CR 709.4, 702.127a; Commit // Memory reads ten mana): the 27 aftermath cards. A split card's
+  halves read their own since `left-numbers-1`.
   (7) An instant // land card (Revitalizing Repast, Sejiri Shelter) reads its cell as is: a copy
   played as a land reads never cast (low, G249.1).
 - **Presence credits a flash creature that blocked and died the turn it arrived a stay it never had**
@@ -8893,3 +8893,21 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   "whenever Zoraline enters or attacks" (Zoraline, Cosmos Caller; Vengeful Ancestor). No figure moves by it today.
 - **An event nobody counted** adds its half a turn beside the card's other maker (`2026-12-24-token-makers-that-both-happen-are-added.md`,
   its last part): "transforms into", an Aura spell's target, a card type shared with the exiled card.
+
+### Left by `left-numbers-1` (2026-12-24)
+
+- A spell half of mana value 6 has no row in `data/arrival.json`'s adventure class and reads a plain spell's .66, between .52 at 5 and
+  .20 at 7: An Unexpected Party // At the Door's tokens are too high. A count of such casts would settle it.
+- Keyword counters a creature is brought back with (Season of the Burrow, Perennation, Ghost Vacuum) add nothing to the arriving
+  body, a floor. The Darkness Crystal and Sothera, the Supervoid put back cards they exiled themselves: no supply, so no figure.
+- `fit.shape_groups` counts a split card at the costs of both halves.
+- A kind whose cell in `data/kinds_beside.json` is thin reads the card alone (Nazgûl's Wraiths), a floor.
+- "Tap five untapped Merfolk you control: ..." is no price in the numbers (`spends` is empty): Kumena, Tyrant of Orazca puts .79
+  counters on itself, far too many. `at_once` knows sacrifices of several and waterbend alone.
+- "{T}, Tap ten untapped Elves you control: ..." is no price either: Lathril, Blade of the Elves reads its life with no
+  regard to the ten, HIGH.
+- "Frogs you control have {T}: Add ..." on a Frog: the mana family reads the average share of Frogs alone, without
+  Clement, the Worrywort itself, LOW.
+- The second arm inside ONE family reads the one condition value, .3, not the rest of the first (Omnath, Locus of All), LOW.
+- The Zombie Havengul Runebinder makes gets the +1/+1 counter for certain (its ruling); the number does not say so, LOW.
+- Wickerfolk Thresher's land arm makes .533 mana whether delirium holds or not: HIGH, about .25 by hand.

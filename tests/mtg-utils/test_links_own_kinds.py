@@ -113,10 +113,15 @@ def test_a_creature_with_a_counter_is_one_of_yours_at_the_boards_share():
 
 
 def test_a_haste_to_a_kind_reads_the_kinds_own_share():
-    """Goblin Warchief: the arrival turn's attack by hand 0.063 of an opponent's life
-    (0.0263 at the 24 sets' share, times 2.39 as Goblin King's 0.2039 / 0.0852)."""
-    warchief = bi.boosted(testkit.test_card("Goblin Warchief"), LIMITED)
-    assert warchief.life == pytest.approx(0.063, rel=0.01)
+    """Goblin Warchief: the arrival turn's attack of later Goblins by hand 0.063 of an
+    opponent's life (0.0263 at the 24 sets' share, times 2.39 as Goblin King's 0.2039 /
+    0.0852), beside its own as it comes, a Goblin too (``own_haste``: 0.891)."""
+    warchief = testkit.test_card("Goblin Warchief")
+    (haste,) = (lk for lk in bi.card_boost_links(warchief) if lk.keywords)
+    later, _uses = bi.given_haste(haste, warchief, LIMITED)
+    assert later == pytest.approx(0.063, rel=0.01)
+    own, _status = bi.own_haste(haste, warchief, LIMITED)
+    assert bi.boosted(warchief, LIMITED).life == pytest.approx(later + own)
 
 
 def test_an_arriving_creatures_counters_read_the_kinds_own_share():

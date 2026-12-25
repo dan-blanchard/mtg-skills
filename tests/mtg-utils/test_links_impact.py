@@ -2044,8 +2044,10 @@ def test_the_timed_sweep_is_read_only_inside_its_measured_population():
         (
             "Find // Finality",
             True,
-            (0.797, 0.526, 2.537),  # repinned: hold's level (slice H)
-        ),  # repinned: Brawl length 8.225 (slice L)
+            # at Finality's own six mana, not both halves' eight (CR 709.3a): a spell of
+            # six is cast .658 for .526 of the copies seen, .433 for .455, .567 for .645
+            (0.996, 0.501, 2.230),
+        ),
         (
             "Invasion of Fiora // Marchesa, Resolute Monarch",
             True,

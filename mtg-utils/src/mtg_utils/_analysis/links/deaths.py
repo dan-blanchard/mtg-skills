@@ -9311,11 +9311,19 @@ def arms_read(card: dict, verbs: frozenset[str]) -> dict[GroupKey, dict[str, boo
     unparsed (:data:`UNPARSED`), which may be one. Each family's read of
     ``impact.unread_arms``, which holds a group where such an arm has no
     counted link (:func:`leave_arms_read`, ``mana.mana_arms_read``,
-    ``bodies.body_arms_read``)."""
+    ``bodies.body_arms_read``). The first arm of an "if you don't" that brings a card
+    is the card number's, whose share the other arm is less (``gates.missed``)."""
+    from mtg_utils._analysis.links.gates import drawn_first
+
     read = verbs | {UNPARSED}
+    found = outcome_arm_verbs(card)
+    drawn = drawn_first(card) if found else frozenset()
     return {
-        group: {arm: bool(held & read) for arm, held in arms.items()}
-        for group, arms in outcome_arm_verbs(card).items()
+        group: {
+            arm: bool(held & read) and not (arm == "rest" and group in drawn)
+            for arm, held in arms.items()
+        }
+        for group, arms in found.items()
     }
 
 

@@ -125,7 +125,9 @@ def test_your_own_target_creature_stays_either():
 WHOLE_THEIRS = {
     "Curfew": (0.7905, 0.6327, 1.5743),
     "Zndrsplt's Judgment": (0.7465, 0.4653, 1.2338),
-    "Discovery // Dispersal": (0.1632, 0.107, 0.3362),
+    # at Dispersal's own five mana (CR 709.3a), not at both halves' seven: cast .674
+    # for .526 of the copies seen, .452 for .455, .553 for .645
+    "Discovery // Dispersal": (0.1866, 0.1163, 0.3084),
 }
 
 
@@ -154,8 +156,8 @@ WHOLE_THEIRS = {
         (
             "Discovery // Dispersal",
             # a return to hand: the share away (.56, .54, .54); was
-            # 0.1632, 0.107, 0.3362
-            (0.0912, 0.0574, 0.1825),
+            # 0.1866, 0.1163, 0.3084
+            (0.1010, 0.0611, 0.1640),
             (0.0, 0.0, 0.0),
         ),  # repinned: Brawl length 8.225 (slice L)
         (
