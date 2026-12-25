@@ -96,11 +96,15 @@ class Taken:
 
 def _asked(card: dict, link: TakeLink) -> tuple[str, ...]:
     """The narrowing of ``link``, a power told against the card's own
-    (``TakeLink.over_own``) read at its printed power."""
+    (``TakeLink.over_own``) read at its printed power, one against the Army its line
+    has just amassed (``TakeLink.army``) at that Army's counters."""
     printed = str(card.get("power"))
-    if link.over_own is None or not printed.isdigit():
+    if link.army is not None:
+        most = link.army
+    elif link.over_own is None or not printed.isdigit():
         return link.narrowed
-    most = int(printed) + link.over_own
+    else:
+        most = int(printed) + link.over_own
     return tuple(
         f"{_POWER_AT_MOST}{most}" if token.endswith(_COUNTED) else token
         for token in link.narrowed

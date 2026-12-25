@@ -4946,7 +4946,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "'gain control of target creature with lesser power', 'with a +1/+1 counter on it', 'with mana value 1 or less': CT.1's reading times the chance that such a creature is there to take (the removal number's own, Board.timed_names; else the share of creatures it names). A power told against the card's own is read at its printed power; under a bound on power or mana value the creature taken is the average one of power plus toughness at most twice that bound and one. LOW: the best creature it may take is taken; a kicked or grown card takes a larger one. HIGH: a small creature is taken as often as any (the removal number's chance, met by the measured kills)",
+   "why": "'gain control of target creature with lesser power', 'with a +1/+1 counter on it', 'with mana value 1 or less': CT.1's reading times the chance that such a creature is there to take (the removal number's own, Board.timed_names; else the share of creatures it names). A power told against the card's own is read at its printed power; under a bound on power or mana value the creature taken is the average one of power plus toughness at most twice that bound and one. LOW: the best creature it may take is taken; a kicked or grown card takes a larger one. HIGH: a small creature is taken as often as any (the removal number's chance, met by the measured kills). 'With power less than or equal to the amassed Army's power' (Grishnákh, Brash Instigator: amass Orcs 2) at the counters its own line amasses, on a 0/0 (CR 701.47a); LOW where an Army was there already",
    "decision": "74, 75, 80, 227; G690",
    "example": "Rangers of Ithilien",
    "mark": "quick pass R2K.taken.e9: a creature its narrowing names, at the chance one is there"
@@ -5755,7 +5755,7 @@
    },
    "status": "quick pass",
    "direction": "high",
-   "why": "a pump your creature gets just before the same spell has it bite or fight ('gets +1/+1 until end of turn. It deals damage equal to its power to ...'): what it adds to the kill is in the counted share of such spells already (impact.SPELL_FIGHT_SHARE, counted on 34 spells of which 17 pump), so only what it does beside the kill is read: it lasts the turn and the same creature may attack, the opponent's life lost by the trick run's row for that pump. HIGH: a trick is cast on a creature whose attack gets through, a bite to kill, often in the opponent's turn. A +1/+0 is in no band of the run (its zero answer), a raise of no power hurts nobody",
+   "why": "a pump your creature gets just before the same spell has it bite or fight ('gets +1/+1 until end of turn. It deals damage equal to its power to ...'): what it adds to the kill is in the counted share of such spells already (impact.SPELL_FIGHT_SHARE, counted on 34 spells of which 17 pump), so only what it does beside the kill is read: it lasts the turn and the same creature may attack, the opponent's life lost by the trick run's row for that pump. HIGH: a trick is cast on a creature whose attack gets through, a bite to kill, often in the opponent's turn. A +1/+0 is in no band of the run (its zero answer), a raise of no power hurts nobody. A keyword that deals the opponent no more (vigilance, CR 702.20b; reach) leaves the raise's own life part (Diplomatic Relations, a +1/+0: none); LOW by the block a creature with vigilance is still there for",
    "decision": "74, 75, 80, 227; G745, G748",
    "example": "Clear Shot",
    "mark": "quick pass W1.bite: a pump before its own spell's bite, its life part alone"

@@ -10,11 +10,20 @@ from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import bodies as bl
+from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import made_body_impact as mb
 from mtg_utils._analysis.links import noncreature_impact as nc
-from mtg_utils._analysis.links import paid, tap_impact, taps
+from mtg_utils._analysis.links import (
+    paid,
+    takes,
+    takes_impact,
+    tap_impact,
+    taps,
+    trick_impact,
+)
+from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.enters import card_enter_links
 from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils.testkit import test_card
@@ -362,3 +371,34 @@ def test_a_creature_that_untaps_as_it_deals_its_damage_has_vigilance():
     assert 3.2 < got < 4.4
     # its "attach it to the Ninja" keeps its word
     assert _silent("Quintessential Katana") == set()
+
+
+# --- one card each --------------------------------------------------------------------
+
+
+def test_what_an_amassed_army_lets_the_card_take_is_as_small_as_that_army():
+    """Grishnákh, Brash Instigator: Act of Treason's .725 of a three-mana card, where
+    the opponent holds a creature of power 2 or less that is no legend (.60 of
+    creatures; about .84 of the boards that hold any): .61, and its one attack for a
+    third less."""
+    card = test_card("Grishnákh, Brash Instigator")
+    (link,) = takes.card_take_links(card)
+    assert link.army == 2
+    got = takes_impact.creatures_taken(card, LIMITED)
+    any_one = takes_impact.creatures_taken(test_card("Act of Treason"), LIMITED)
+    assert 0.55 < got.events < 0.67 < any_one.events
+    assert 0.35 < got.life < 0.48 < any_one.life
+    assert _silent("Grishnákh, Brash Instigator") == set()
+
+
+def test_vigilance_before_a_bite_adds_no_damage():
+    """Diplomatic Relations: what +1/+0 adds to the kill is in the kill's counted share;
+    beside it a creature that stays untapped deals the opponent no more (CR 702.20b)."""
+    card = test_card("Diplomatic Relations")
+    (pump,) = card_boost_links(card)
+    got = trick_impact.link_trick(pump, card, LIMITED)
+    assert (got.damage, got.kills, got.word) == (0, 0, bi.NO_CROSSING)
+    assert _figures("Diplomatic Relations", "removal") == {
+        "theirs": pytest.approx(0.696, abs=0.02)
+    }
+    assert _silent("Diplomatic Relations") == set()

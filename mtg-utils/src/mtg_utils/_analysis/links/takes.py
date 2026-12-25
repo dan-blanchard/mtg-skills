@@ -36,6 +36,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     bars_the_fight,
     effect_wrapper_field,
     filter_predicates,
+    fixed_count,
     iter_static_defs,
     iter_typed_nodes,
     list_field,
@@ -85,6 +86,9 @@ class TakeLink(MillLink):
     #: Where the power it may take is told against the card's own: how much more than
     #: that power it may be ("with lesser power": one less).
     over_own: int | None = None
+    #: The power that bound prints itself: the counters its own line has just put on an
+    #: Army ("power less than or equal to the amassed Army's power").
+    army: int | None = None
 
 
 def _modes(node: object) -> set[str]:
@@ -119,6 +123,24 @@ _OVER: dict[str, int] = {"LE": 0, "LT": -1}
 #: The card itself, as the source of an ability; phase writes an enters trigger's
 #: "creature with lesser power" as the object a cost was paid with.
 _ITSELF = frozenset({"Source", "CostPaidObject"})
+
+
+def _its_army(unit: AbilityUnit, target: object) -> int | None:
+    """:attr:`TakeLink.army` of the object ``target`` names: the fixed number of
+    counters the same ability amasses (CR 701.47a: on a 0/0, where no Army was)."""
+    asked = [p for p in list_field(target, "properties") if tag_of(p) == "PtComparison"]
+    if len(asked) != 1:
+        return None
+    qty = getattr(getattr(asked[0], "value", None), "qty", None)
+    small = getattr(asked[0], "comparator", None) == "LE"
+    if not small or tag_of(getattr(qty, "scope", None)) != "AmassedArmy":
+        return None
+    made = [
+        fixed_count(getattr(c.node, "count", None))
+        for c in unit.effects
+        if tag_of(c.node) == "Amass"
+    ]
+    return made[0] if len(made) == 1 else None
 
 
 def _over_own(target: object) -> int | None:
@@ -185,6 +207,7 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[TakeLi
                 creature=tag_of(target) in ("Typed", "Or") and any_kind,
                 narrowed=tuple(facts["narrowed"]),
                 over_own=_over_own(target),
+                army=_its_army(unit, target),
                 conditional=_stated_condition(tree, node),
                 **_record_facts(tree, node),
             )
