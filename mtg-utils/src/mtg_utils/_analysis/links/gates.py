@@ -1123,6 +1123,18 @@ def _asked_as_it_resolves(link: object, card: dict) -> bool:
     )
 
 
+#: What a family's link says of the condition its number counts by itself (several of a
+#: kind, a cast from another zone), as it stands once the line's own count holds it.
+_MET = {"threshold": None, "cast_elsewhere": False}
+
+
+def asks_before_its_use(link: object, card: dict) -> bool:
+    """Whether the condition on ``link``, one with its line's own count on it, is the
+    line's own, without which it is never used and logged."""
+    one = cast("Any", link)
+    return bool(one.conditional) and not _asked_as_it_resolves(link, card)
+
+
 def held_by_its_count[L](link: L, card: dict) -> L:
     """``link``, with its line's own count on it (``own_use``), read past what the count
     holds: the row of its event, the line's own condition and the gates that answer it.
@@ -1141,7 +1153,8 @@ def held_by_its_count[L](link: L, card: dict) -> L:
         one = replace(one, waits_for=())
     if _asked_as_it_resolves(one, card):
         return on(replace(one, conditional=True), card)
-    return _past(one)
+    met = {name: value for name, value in _MET.items() if name in names}
+    return replace(_past(one), **met)
 
 
 def unit_of(card: dict, link: object) -> tuple[ConceptTree, int] | None:

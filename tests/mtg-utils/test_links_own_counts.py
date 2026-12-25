@@ -534,14 +534,28 @@ def test_a_count_says_what_the_log_left_out(counted, more, word):
     assert _read(card, link).own_use.word == word
 
 
-@pytest.mark.parametrize("mark", [oc.PRINTED_ONLY, oc.SILENT])
-def test_a_line_that_is_only_printed_changes_nothing(counted, mark):
-    counted("Archmage of Runes", mark=mark)
+# invariant: a line nothing was logged of keeps its kind's reading, as before
+def test_a_silent_line_changes_nothing(counted):
+    counted("Archmage of Runes", mark=oc.SILENT)
     card, link = _one("Archmage of Runes", card_draw_links)
     profile = ((3, 2.0),)
     read = _read(card, link)
     assert read == fed.on(gates.on(link, card), card, COUNTED)
     assert oc.level(read, profile) is profile
+
+
+@pytest.mark.parametrize(("times", "most"), [(1, 1.2), (1.5, 1.8)])
+def test_a_line_other_cards_set_off_comes_down_and_never_up(counted, times, most):
+    """Archmage of Runes, "Whenever you cast an instant or sorcery spell, draw a card":
+    the decks that hold it are built round it, so no average deck does more; what they
+    add is its fit, so ours is not raised to them."""
+    counted("Archmage of Runes", ceiling_times=times)
+    card, link = _one("Archmage of Runes", card_draw_links)
+    read = _read(card, link)
+    assert (read.own_use.mark, read.waits_for) == (oc.PRINTED_ONLY, link.waits_for)
+    low, high = ((3, 0.4),), ((3, 1.0), (5, 2.0))
+    assert oc.level(read, low) is low
+    assert _all(oc.level(read, high)) == pytest.approx(most)
 
 
 def _links_of_the_package():

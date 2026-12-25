@@ -85,7 +85,7 @@ def test_a_condition_no_reader_answers_keeps_a_word():
     # never the one condition value
     card = test_card("Oroku Saki, Shredder Rising")
     (link,) = card_life_links(card)
-    assert li.condition_word(link, card) == ""
+    assert li.condition_word(link, card, LIMITED) == ""
     asks = replace(link, conditional=True)
-    assert li.condition_word(asks, card) == li.COMBAT_ASKS
+    assert li.condition_word(asks, card, LIMITED) == li.COMBAT_ASKS
     assert li.link_moved(asks, card, LIMITED) == li.Life()

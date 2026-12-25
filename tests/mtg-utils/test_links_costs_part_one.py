@@ -21,10 +21,16 @@ import pytest
 from test_links_count_once_ceiling import to_give
 
 from mtg_utils._analysis.links.draw_impact import cards_gained
-from mtg_utils._analysis.links.impact import BOARDS, cast_turns, impact
+from mtg_utils._analysis.links.impact import BOARDS as ALL_BOARDS
+from mtg_utils._analysis.links.impact import LIMITED, cast_turns, impact
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils.testkit import test_card
+
+#: The limited board as it reads a KIND of card (its counts of single cards off): the
+#: figures here are worked by hand from the kinds; a card's own count is
+#: ``test_links_own_door.py``'s.
+BOARDS = {**ALL_BOARDS, "limited": LIMITED}
 
 BOARD_NAMES = ("limited", "brawl", "commander")
 #: Narrower than every move here (each is 1/0.70, +43%).

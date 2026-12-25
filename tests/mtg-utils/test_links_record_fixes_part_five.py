@@ -78,11 +78,17 @@ from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
-from mtg_utils._analysis.links.impact import BOARDS, impact
+from mtg_utils._analysis.links.impact import BOARDS as ALL_BOARDS
+from mtg_utils._analysis.links.impact import LIMITED, impact
 from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
+
+#: The limited board as it reads a KIND of card (its counts of single cards off): the
+#: figures here are worked by hand from the kinds; a card's own count is
+#: ``test_links_own_door.py``'s.
+BOARDS = {**ALL_BOARDS, "limited": LIMITED}
 
 # ── fix 2: a gain that is the deciding player's own ───────────────────────────
 

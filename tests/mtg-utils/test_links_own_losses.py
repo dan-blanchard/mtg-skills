@@ -9,9 +9,15 @@ import pytest
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import paid
 from mtg_utils._analysis.links.deaths import card_leave_links
-from mtg_utils._analysis.links.impact import BOARDS, as_it_ends, impact
+from mtg_utils._analysis.links.impact import BOARDS as ALL_BOARDS
+from mtg_utils._analysis.links.impact import LIMITED, as_it_ends, impact
 from mtg_utils._card_ir.crosswalk.reads import MISSING, final_chapter
 from mtg_utils.testkit import test_card
+
+#: The limited board as it reads a KIND of card (its counts of single cards off): the
+#: figures here are worked by hand from the kinds; a card's own count is
+#: ``test_links_own_door.py``'s.
+BOARDS = {**ALL_BOARDS, "limited": LIMITED}
 
 
 def _figure(name: str, family: str, part: str, board: str = "limited") -> float:

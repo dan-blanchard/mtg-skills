@@ -13,10 +13,12 @@ from mtg_utils._analysis.links import cost_changes as cc
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import families as fm
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import BOARDS, LIMITED
 from mtg_utils.testkit import test_card
 
-LIMITED, BRAWL = BOARDS["limited"], BOARDS["brawl"]
+# (``LIMITED``: the kinds' reading; a card's own count is
+# ``test_links_own_door.py``'s)
+BRAWL = BOARDS["brawl"]
 
 
 def _saved(name, board=LIMITED):

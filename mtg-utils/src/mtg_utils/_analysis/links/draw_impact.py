@@ -69,6 +69,7 @@ from mtg_utils._analysis.links import (
     how_many,
     how_often,
     land_uses,
+    own_counts,
     rare_conditions,
 )
 from mtg_utils._analysis.links import body_presence as bp
@@ -135,8 +136,7 @@ from mtg_utils._analysis.links.impact import (
     whole_way,
 )
 from mtg_utils._analysis.links.labels import gains_cards, selects_cards
-from mtg_utils._analysis.links.life_impact import reading
-from mtg_utils._analysis.links.life_impact import uses as life_uses
+from mtg_utils._analysis.links.life_impact import counted_uses, reading
 from mtg_utils._analysis.links.mana_impact import UNCOUNTED, rules_rate
 from mtg_utils._analysis.links.outcomes import (
     CONDITIONED,
@@ -1181,6 +1181,18 @@ def _met_over(link: DrawLink, card: dict, board: Board) -> float | None:
     return sum(n * _met(link, card, board, turn, None) for turn, n in profile) / uses_
 
 
+def _is_gated(link: DrawLink) -> bool:
+    """Whether a use of the link is taken at the one condition value."""
+    if link.their_hand_empty or link.their_board_empty:
+        return False
+    if link.threshold and (taken(link.branch) is not None or not link.branch):
+        # read a turn at a time (:func:`_met`), its one condition
+        return False
+    if taken(link.branch) is not None and not link.top_is:
+        return True
+    return link.conditional and not link.spent_least and not link.top_is
+
+
 def delivered_share(link: DrawLink, *, note: Note = None) -> float:
     """The share of a use's cards that are delivered: the one general
     ``delivered_share``, a cast's and a use's alike (the owner's ruling G6 of
@@ -1205,17 +1217,11 @@ def delivered_share(link: DrawLink, *, note: Note = None) -> float:
         # cards a turn are what it plays
         _note(note, "delivered_share")
         share = float(_figure("delivered_share", "value"))
-    gated = link.conditional and not link.spent_least and not link.top_is
     if link.their_hand_empty or link.their_board_empty:
         # read at how often a hand is empty (row R2.3), or their side holds no creature
         # (row R2D.S1.w3), its only condition
         return share
-    if link.threshold and (taken(link.branch) is not None or not link.branch):
-        # read a turn at a time (:func:`_met`), its one condition
-        gated = False
-    elif taken(link.branch) is not None and not link.top_is:
-        gated = True
-    if gated:
+    if gated := _is_gated(link):
         share *= _condition(note)
     if (held := rare_conditions.a_card_to_discard(link)) is not None:
         _note(note, rare_conditions.CARD_TO_DISCARD)
@@ -1452,6 +1458,15 @@ def cycled_share(card: dict, note: Note = None) -> float:
     return float(_figure("cycled", entry, "value"))
 
 
+def _cycled(link: DrawLink, card: dict, board: Board, note: Note) -> float:
+    """How often a seen copy's cycling, or a line that rides on it, is used: at its own
+    count where ``board`` reads one, else :func:`cycled_share`."""
+    own = own_counts.on(card, link, board)
+    if own.own_use is not None and own.own_use.holds:
+        return sum(count for _turn, count in own_counts.level(own, ()))
+    return cycled_share(card, note)
+
+
 def link_draws(
     link: DrawLink,
     card: dict,
@@ -1486,7 +1501,7 @@ def link_draws(
         ):
             _note(note, "the smaller outcome")
     if _rides_on_cycling(link, card):
-        share = cycled_share(card, note)
+        share = _cycled(link, card, board, note)
         if link.cycling:
             return Cards(gained=share)
         return link_cards(link, deck=deck, note=note).times(
@@ -1550,7 +1565,7 @@ def _ceilinged(
 ) -> Cards:
     """:func:`link_draws` for one route of the link: counting once a ceiling
     on what it reads repeating at its own rate."""
-    link = fed.on(gates.on(link, card), card, board)
+    link = own_counts.on(card, fed.on(gates.on(link, card), card, board), board)
     once = _over_a_game(link, card, board, deck=deck, note=note)
     repeating = _at_its_rate(link, board, stays_as(card))
     # counting once is a ceiling (the owner's ruling of 2026-12-02): the
@@ -1569,15 +1584,29 @@ def _use_profile(
     link: DrawLink, card: dict, board: Board, *, note: Note = None
 ) -> tuple[tuple[int, float], ...]:
     """When one reading of a link is used over a game, ``(turn, uses)``
-    (:func:`uses`, at the card's printed mana value and arrival class)."""
+    (:func:`uses`, at the card's printed mana value and arrival class), at its line's
+    own count where ``board`` reads one."""
     board = as_it_ends(card, link, board)
-    return uses(link, printed_value(card), board, stays_as(card), note=note)
+    profile = uses(link, printed_value(card), board, stays_as(card), note=note)
+
+    def left(turn: int) -> float:
+        """Of the uses of ``turn``, what the number leaves for a condition of the line,
+        which its count holds, or for the discards of that round."""
+        rated = _by_your_discards(link)
+        if not (rated or (link.own_use is not None and link.own_use.asked)):
+            return 1.0
+        gated = _condition(None) if _is_gated(link) and not rated else 1.0
+        return gated * _met(link, card, board, turn, None)
+
+    return own_counts.level(link, profile, left)
 
 
 def _delivered(link: DrawLink, board: Board, *, note: Note = None) -> float:
     """The share of a use's cards one reading delivers: a second copy's
-    chance where it discards one, times :func:`delivered_share`."""
-    chance = board.second_copy() if link.needs_copy else 1.0
+    chance where it discards one (its own count holds that), times
+    :func:`delivered_share`."""
+    counted = link.own_use is not None and link.own_use.holds
+    chance = board.second_copy() if link.needs_copy and not counted else 1.0
     return chance * delivered_share(link, note=note)
 
 
@@ -1698,7 +1727,7 @@ def card_use_turns(
     """When the number uses ``link`` over a game, ``(own turn, uses)`` per seen copy, on
     the reading the count-once ceiling takes (:func:`_ceilinged`), before the wait a
     summoning-sick use takes (``impact.wait_routes``)."""
-    link = fed.on(gates.on(link, card), card, board)
+    link = own_counts.on(card, fed.on(gates.on(link, card), card, board), board)
     read = count_once_ceiling(
         link,
         _at_its_rate(link, board, stays_as(card)),
@@ -2027,7 +2056,7 @@ def theirs_gained(
 # trigger's) one; a target player, or a player the parse names with no side,
 # read as ONE OPPONENT (:data:`TARGET_PLAYER`, as the taps and mill numbers read
 # a target player); times the uses over a game by the shared machinery
-# (``life_impact.uses`` on ``life_impact.reading``, offer 8), times the one
+# (``life_impact.counted_uses`` on ``life_impact.reading``, offer 8), times the one
 # delivered share (:func:`delivered_share`). Every part is QUICK PASS.
 
 #: The status the quick pass marks its readings with: ``families.QUICK`` (the
@@ -2372,8 +2401,8 @@ def _given_profile(
     link: DrawLink, card: dict, board: Board
 ) -> tuple[tuple[int, float], ...]:
     """When a discard link is used over a game, ``(turn, uses)``
-    (``life_impact.uses`` on ``life_impact.reading``, offer 8); a discard that is
-    the ``spends`` supply of another link of the same ability (Party Thrasher's
+    (``life_impact.counted_uses`` on ``life_impact.reading``, offer 8); a discard that
+    is the ``spends`` supply of another link of the same ability (Party Thrasher's
     "you may discard a card. If you do, exile the top two cards": the play's
     cost) is used no more often than THAT link is (:func:`_use_profile`, the
     play's own profile: its supply and its hold cap it), never more cards given
@@ -2381,7 +2410,7 @@ def _given_profile(
     # when it is used asks nothing of how many cards it takes (row R2.1's count)
     timed = replace(link, amount=link.amount or 1, amount_kind="fixed")
     read = reading(cast("LifeLink", timed), card, board)
-    own = life_uses(read, printed_value(card), board, stays_as(card))
+    own = counted_uses(read, card, board)
     paid = [
         other
         for other in card_draw_links(card)
@@ -2391,8 +2420,10 @@ def _given_profile(
     ]
     if not paid:
         return own
-    cap = dict(_use_profile(paid[0], card, board))
-    held = rare_conditions.a_card_to_discard(paid[0]) or 1.0
+    # (both read the one count of their line, where it has one)
+    bought = own_counts.on(card, paid[0], board)
+    cap = dict(_use_profile(bought, card, board))
+    held = rare_conditions.a_card_to_discard(bought) or 1.0
     return tuple((turn, min(count, cap.get(turn, 0.0) * held)) for turn, count in own)
 
 
@@ -2432,7 +2463,7 @@ def link_lost(
     """The cards ``link`` takes over a game on ``board``, per seen copy (module
     notes): 0 where :func:`lost_word` names why; ``paid``: :data:`Paid`. A condition a
     gate answers cuts the uses and is not asked for a second time at the one value."""
-    link = gates.on(link, card)
+    link = own_counts.on(card, gates.on(link, card), board)
     if lost_word(card, link, board):
         return Lost()
     _note(note, LOST_READING)

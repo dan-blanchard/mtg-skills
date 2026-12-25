@@ -1,0 +1,244 @@
+"""The families that read a card's own counts in limited (ADR-0070's amendment "a
+counted ability goes off as often as it did"): cards drawn, seen and lost, life. Real
+cards against the file (``data/own_counts.json``); each range is worked by hand from the
+card's uses a copy there and the general delivered share, .95."""
+
+from itertools import pairwise
+
+import pytest
+
+from mtg_utils import testkit
+from mtg_utils._analysis import value_readout
+from mtg_utils._analysis.links import draw_impact as di
+from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import life_impact as lim
+from mtg_utils._analysis.links import own_counts as oc
+from mtg_utils._analysis.links.draws import card_draw_links
+from mtg_utils._analysis.links.impact import BOARDS, LIMITED
+from mtg_utils._analysis.links.life import card_life_links
+from mtg_utils._analysis.links.ways import best_ways, card_ways
+
+COUNTED = BOARDS["limited"]
+
+
+def _figures(name, board=COUNTED):
+    """(family, part) -> value of a card's readout, the units of a part added."""
+    out = {}
+    for family in value_readout.card_readout(testkit.test_card(name), board).families:
+        for one in family.figures:
+            key = (family.family, one.part)
+            out[key] = out.get(key, 0) + one.value
+    return out
+
+
+def _all(profile):
+    return sum(count for _turn, count in profile)
+
+
+def _used(name, family, unit, board=COUNTED, **facts):
+    """How often a family uses the link of one of the card's lines."""
+    card, fam = testkit.test_card(name), fm.by_name(family)
+    found = [
+        link
+        for link in fam.built(card, None)
+        if link.unit.endswith(f"|{unit}")
+        and all(getattr(link, key) == value for key, value in facts.items())
+    ]
+    return fm.times_used(fam, card, found[0], None, board)
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "unit", "facts", "uses"),
+    [
+        # an arrival's offer, .830 a copy, .827 of them taken
+        ("Selfcraft Mechan", "draw", 0, {}, 0.687),
+        # "you may discard a card. If you do, draw a card": .868, .833 taken
+        ("Rubble Rouser", "draw", 1, {}, 0.723),
+        # its other line, a tap: its own count
+        ("Rubble Rouser", "life", 0, {}, 1.172),
+        # "When this creature enters or dies": the casts, .897, then the rest
+        ("Vinereap Mentor", "life", 0, {}, 0.897),
+        ("Vinereap Mentor", "life", 1, {}, 0.773),
+        # cycled from the hand: no use of a permanent
+        ("Troll of Khazad-dûm", "draw", 0, {}, 0.450),
+    ],
+)
+def test_a_line_is_used_as_often_as_it_was_logged(name, family, unit, facts, uses):
+    assert _used(name, family, unit, **facts) == pytest.approx(uses, abs=0.002)
+    assert _used(name, family, unit, LIMITED, **facts) != pytest.approx(uses, abs=0.01)
+
+
+def test_each_use_is_on_its_own_turn():
+    """Rubble Rouser's rummage by own turn, the first first, as the file has it."""
+    card = testkit.test_card("Rubble Rouser")
+    link = next(one for one in card_draw_links(card) if one.route == "draw")
+    counted = oc.use(card, link.unit)
+    turns = dict(di.card_use_turns(link, card, COUNTED))
+    assert turns == pytest.approx(
+        {n: u * counted.accepted for n, u in enumerate(counted.uses, 1) if u}
+    )
+
+
+def test_what_a_use_does_is_kept():
+    """Rubble Rouser's tap, "When you do, this creature deals 1 damage to each
+    opponent": 1.172 uses, one life each, .95 of them delivered: 1.113. Selfcraft
+    Mechan's draw, .687 taken: .652."""
+    assert _figures("Rubble Rouser")["life", "theirs"] == pytest.approx(1.113, abs=0.01)
+    got = _figures("Selfcraft Mechan")["card draw", "yours"]
+    assert got == pytest.approx(0.652, abs=0.01)
+
+
+def test_a_cycled_card_is_drawn_for_as_often_as_it_was_cycled():
+    """Troll of Khazad-dûm, "Swampcycling {1}": .450 of its copies, .31 for the kind."""
+    got = _figures("Troll of Khazad-dûm")["card draw", "yours"]
+    assert got == pytest.approx(0.450, abs=0.01)
+
+
+def test_a_price_is_paid_as_often_as_its_offer_was_taken():
+    """Rubble Rouser's rummage gives up a card for each it draws, neither in the uses
+    that were declined: .24 of a card a use. Furyblade Vampire, "you may discard a card.
+    If you do, this creature gets +3/+0": 2.573 combats, .198 of them paid: .484 cards
+    delivered, 1.77 where nobody counted it."""
+    net = _figures("Rubble Rouser")["card draw", "yours"]
+    assert net / 0.723 == pytest.approx(
+        _figures("Rubble Rouser", LIMITED)["card draw", "yours"]
+        / _used("Rubble Rouser", "draw", 1, LIMITED),
+        rel=0.06,  # (.956 of the kind's have a card to discard; the count holds that)
+    )
+    lost = "yours: cards given up"
+    assert _figures("Furyblade Vampire")["card draw", lost] == pytest.approx(
+        0.484, abs=0.01
+    )
+
+
+# ── what the count does not hold ─────────────────────────────────────────────
+
+
+def test_what_is_asked_as_it_resolves_is_asked_again():
+    """Spelunking, "you may put a land card from your hand onto the battlefield. If you
+    put a Cave onto the battlefield this way, you gain 4 life": .904 arrivals, few of
+    them a Cave's, each four life."""
+    got = _figures("Spelunking")["life", "yours"]
+    assert 0.2 < got < 0.45 < 0.904 * 4 * 0.95
+
+
+@pytest.mark.parametrize("name", ["Zariel, Archduke of Avernus", "Pestbrood Sloth"])
+def test_an_ability_handed_to_a_token_has_no_count(name):
+    """Zariel makes Devils "with 'When this token dies, it deals 1 damage to any
+    target'", 1.668 a copy: the log counts the making, not the deaths."""
+    card = testkit.test_card(name)
+    link = next(one for one in card_life_links(card) if one.delivery == "granted:token")
+    assert oc.use(card, link.unit) is not None
+    assert oc.on(card, link, COUNTED) is link
+    turns = lim.card_use_turns(link, card, COUNTED)
+    assert turns == lim.card_use_turns(link, card, LIMITED)
+
+
+# ── a line whose deck feeds it ───────────────────────────────────────────────
+
+
+def test_a_ceiling_holds_after_the_lines_own_condition():
+    """Servant of the Stinger, "Whenever this creature deals combat damage to a player,
+    if you've committed a crime this turn, you may sacrifice this creature. If you do,
+    search your library for a card": .303 a copy, .792 of them taken, so .24 at most.
+    The count holds the crime, which the number takes off by itself after the uses:
+    they are held to what leaves .24, not to .24 itself."""
+    card = testkit.test_card("Servant of the Stinger")
+    link = next(one for one in card_draw_links(card) if one.route == "to_hand")
+    assert oc.use(card, link.unit).mark == oc.CEILING
+    most = 0.303 * 0.792
+    before = di.link_draws(link, card, LIMITED).gained
+    after = di.link_draws(link, card, COUNTED).gained
+    assert after < before
+    assert after == pytest.approx(most * 0.95, abs=0.005)
+    assert _all(di.card_use_turns(link, card, COUNTED)) > most + 0.05
+
+
+# invariant: other cards set it off, and the average deck does less than its holders
+def test_a_line_other_cards_set_off_is_not_raised():
+    """Archmage of Runes: 1.111 cards a copy in the decks that hold it, .5 for ours."""
+    card = testkit.test_card("Archmage of Runes")
+    link = card_draw_links(card)[0]
+    assert sum(oc.use(card, link.unit).uses) == pytest.approx(1.111, abs=0.001)
+    ours = di.link_draws(link, card, COUNTED)
+    assert ours == di.link_draws(link, card, LIMITED)
+    assert ours.gained < 1
+
+
+# ── one copy, one count ──────────────────────────────────────────────────────
+
+
+def _parts(name, words):
+    return [part for _family, part in _figures(name) if words in part]
+
+
+def test_a_card_with_two_ways_to_be_cast_has_one_count():
+    """Steampath Charger, offspring {2}, "When this creature dies, it deals 1 damage to
+    target player": .885 deaths a copy, its offspring's among them, one damage each:
+    .84, not once for each way to cast it (1.68)."""
+    got = _figures("Steampath Charger")
+    assert got["life", "theirs"] == pytest.approx(0.885 * 0.95, abs=0.01)
+    card = testkit.test_card("Steampath Charger")
+    (plain, on), (paid, again) = card_ways(card, COUNTED)
+    assert again.read_before == oc.held_lines(plain)
+    dies = [
+        next(one for one in card_life_links(way) if one.delivery == "triggered:dies")
+        for way in (plain, paid)
+    ]
+    assert _all(lim.card_use_turns(dies[0], plain, on)) == pytest.approx(
+        0.885, abs=0.002
+    )
+    assert lim.card_use_turns(dies[1], paid, again) == ()
+
+
+def test_a_token_copys_lines_are_in_the_count():
+    """Thornplate Intimidator, offspring {3}, "When this creature enters, target
+    opponent loses 3 life unless they sacrifice a nonland permanent or discard a card":
+    1.115 arrivals a copy with the token's; the opponent chooses in a share of them."""
+    assert _parts("Thornplate Intimidator", "a copy's own lines: life") == []
+    before = _figures("Thornplate Intimidator", LIMITED)
+    after = _figures("Thornplate Intimidator")
+    copied = "a copy's own lines: life: theirs"
+    assert before["second cast", copied] > 0.2
+    # three life, .95 delivered, .6 of them taken as life
+    assert after["life", "theirs"] == pytest.approx(1.115 * 3 * 0.95 * 0.6, abs=0.02)
+
+
+@pytest.mark.parametrize(
+    ("name", "family"),
+    [("Kroxa, Titan of Death's Hunger", "life"), ("Anticausal Vestige", "card draw")],
+)
+def test_a_second_cast_adds_nothing_to_a_counted_line(name, family):
+    """Escape and warp: the count is the copy's, whichever cast brought it."""
+    before = _figures(name, LIMITED)
+    word = f"{family}: "
+    assert any(word in part and v for (_f, part), v in before.items())
+    assert [v for (_f, part), v in _figures(name).items() if word in part and v] == []
+
+
+# invariant: a line whose share no count holds is read on both ways, as before
+def test_a_line_without_a_count_is_read_on_each_way():
+    """Battlewing Mystic, "When this creature enters, if it was kicked, discard your
+    hand, then draw two cards": read on the way that pays for it alone."""
+    card = testkit.test_card("Battlewing Mystic")
+    (_plain, _on), (paid, again) = card_ways(card, COUNTED)
+    link = next(one for one in card_draw_links(paid) if one.route == "draw")
+    assert oc.on(paid, link, again) is link
+    assert _all(di.card_use_turns(link, paid, again)) > 0
+
+
+def test_the_best_ways_of_a_card_share_one_count():
+    """A card of more ways than two: whatever two of them are taken, the second reads no
+    line the first has read."""
+    card = testkit.test_card("Archangel of Wrath")
+    ways = best_ways(card, COUNTED, lambda way, _on: len(str(way["oracle_id"])))
+    assert ways[0][1].read_before == frozenset()
+    for (way, _on), (_next, again) in pairwise(ways):
+        assert oc.held_lines(way) <= again.read_before
+
+
+def test_no_other_board_reads_a_count():
+    card = testkit.test_card("Rubble Rouser")
+    link = card_life_links(card)[0]
+    assert oc.on(card, link, LIMITED) is link
+    assert oc.once(card, LIMITED) is LIMITED

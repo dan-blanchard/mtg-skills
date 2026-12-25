@@ -38,7 +38,8 @@ from mtg_utils._analysis.links import legacy
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
-from mtg_utils._analysis.links.impact import BOARDS, impact
+from mtg_utils._analysis.links.impact import BOARDS as ALL_BOARDS
+from mtg_utils._analysis.links.impact import LIMITED, impact
 from mtg_utils._card_ir.clause_grammar import (
     UnlessDiscard,
     parked_discard_count,
@@ -47,6 +48,11 @@ from mtg_utils._card_ir.clause_grammar import (
 from mtg_utils._card_ir.crosswalk.reads import effect_arms
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
+
+#: The limited board as it reads a KIND of card (its counts of single cards off): the
+#: figures here are worked by hand from the kinds; a card's own count is
+#: ``test_links_own_door.py``'s.
+BOARDS = {**ALL_BOARDS, "limited": LIMITED}
 
 # ── fix 1: a recovered discard is a card taken ─────────────────────────────────
 

@@ -37,15 +37,23 @@ it has are raised by the share it lists of the kind's plain lines (``listed``).
 tap), so its count takes the place of our reading; :data:`CEILING` a line that asks what
 else its player has, whose reading comes down to the count and never up;
 :data:`PRINTED_ONLY` other cards of its deck, which its fit reads: the count is shown
-beside the average deck's reading. The count itself sets two: :data:`SILENT`, a line
-that was never logged, and :data:`AT_LEAST`, a line the log lists short and nobody can
-say by how much. Of a line the card sets off itself, a reading below the count comes up
-to it and one above it stands; a line other cards set off, or one that asks what else
-its player has, keeps our reading, neither down (a lower bound is no ceiling) nor up
-(its holders built their decks round it).
+beside the average deck's reading, which comes down to it too (its holders built their
+decks round it: no average deck does more) and never up. The count itself sets two:
+:data:`SILENT`, a line that was never logged, and :data:`AT_LEAST`, a line the log lists
+short and nobody can say by how much. Of a line the card sets off itself, a reading
+below the count comes up to it and one above it stands; a line other cards set off, or
+one that asks what else its player has, keeps our reading, neither down (a lower bound
+is no ceiling) nor up (its holders built their decks round it).
 
 **The two calls of a number**: :func:`on` where it reads its link past the gates
-(``gates.on``, ``fed.on``), and :func:`level` where its uses by turn leave it."""
+(``gates.on``, ``fed.on``), and :func:`level` where its uses by turn leave it. The
+families that make them are :data:`READ_BY`; a link of any other keeps its kind's
+reading.
+
+**One copy, one count.** The count is the whole copy's, however many times a number
+reads the card: on each way to cast it, cast a second time, a token copy's own lines.
+The first of those readings takes the count and a later one nothing
+(``Board.read_before``, :func:`once`)."""
 
 from __future__ import annotations
 
@@ -59,9 +67,11 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.links import gates, wants
 from mtg_utils._analysis.links.deaths import energy_given
+from mtg_utils._analysis.links.life import LIFE_TOKENS
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree, tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
     chapter_number,
+    effect_targets_optional,
     filter_controller_side,
     fixed_count,
     iter_typed_nodes,
@@ -89,7 +99,7 @@ LISTED_SHORT = "the log lists such triggers short"
 #: By own turn, the first first.
 Curve = tuple[float, ...]
 #: A number's uses, ``(own turn, uses)``.
-Profile = tuple[tuple[float, float], ...]
+Profile = tuple[tuple[int, float], ...]
 
 
 class Own(NamedTuple):
@@ -121,6 +131,10 @@ class Use(NamedTuple):
     #: Who sets the line off, one of :data:`MARKS`: the file keeps it beside a mark of
     #: the count itself (:data:`SILENT`, :data:`AT_LEAST`), which says nothing of it.
     set_off: str = OWN
+    #: Whether the condition the number still takes off its uses is the line's own,
+    #: without which the line is never used (``gates.asks_before_its_use``): our
+    #: reading is laid beside the count with it taken off.
+    asked: bool = False
 
     @property
     def word(self) -> str:
@@ -203,11 +217,14 @@ def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
     entry, key = _entry(card), _keys(tree)[index]
     if entry is None or not key:
         return None
-    line = entry["lines"].get(_line(entry["name"], tree.name, key))
+    named = _line(entry["name"], tree.name, key)
+    line = entry["lines"].get(named)
     if line is None or not _enough(line) or not _is_logged(tree.units[index]):
         return None
+    # (the casts are the front's arrivals: a back comes when it is turned)
+    casts = tuple(entry.get("casts", ())) if named.startswith("0|") else ()
     return Use(
-        _of_the_unit(tuple(line["uses"]), tuple(entry.get("casts", ())), tree, index),
+        _of_the_unit(tuple(line["uses"]), casts, tree, index),
         line["copies"],
         line["mark"],
         line.get("accepted"),
@@ -525,6 +542,39 @@ def _is_damage_by_a_kind(side: object) -> bool:
 
 # ── The two calls ────────────────────────────────────────────────────────────
 
+#: The families whose numbers read a card's own counts, by their link's class: the
+#: reading several families share (``life_impact.reading``) asks for no other's.
+READ_BY = frozenset({"DrawLink", "LifeLink"})
+
+
+def where_read[L](card: dict, link: L, board: Board) -> L:
+    """:func:`on` for a link of a family that reads the counts (:data:`READ_BY`)."""
+    return on(card, link, board) if type(link).__name__ in READ_BY else link
+
+
+def held_lines(card: dict) -> frozenset[str]:
+    """The lines of ``card``, as it is read (a way to cast it has not every line of the
+    card), whose count takes the place of our reading."""
+    if (entry := _entry(card)) is None:
+        return frozenset()
+    mine = {
+        _line(entry["name"], tree.name, key)
+        for tree in trees_for(dict(card))
+        for unit, key in zip(tree.units, _keys(tree), strict=True)
+        if key and _is_logged(unit)
+    }
+    held = {n for n, one in entry["lines"].items() if one["mark"] == OWN}
+    return frozenset(mine & held)
+
+
+def once(first: dict, board: Board) -> Board:
+    """``board``, on which ``first`` is read a second time (another way to cast it, its
+    second cast, a token copy's lines): the counts of its lines are the whole copy's,
+    and the first reading has taken them."""
+    if not board.own_counts:
+        return board
+    return replace(board, read_before=board.read_before | held_lines(first))
+
 
 def on[L](card: dict, link: L, board: Board) -> L:
     """``link``, after ``gates.on`` and ``fed.on``, with its line's own count on it
@@ -532,26 +582,93 @@ def on[L](card: dict, link: L, board: Board) -> L:
     card itself sets off, what the count holds is lifted: the condition of the line
     (CR 603.4, 602.5), the gates that answer it and the row its event is counted in.
     What is asked only as it resolves stays (CR 608.2c), and so do a use's size and
-    price."""
-    if not board.own_counts or (at := gates.unit_of(card, link)) is None:
+    price. A line whose count an earlier reading of the copy took is used no more
+    (:func:`once`)."""
+    if (
+        not board.own_counts
+        or _another_objects(link)
+        or (at := gates.unit_of(card, link)) is None
+    ):
         return link
     tree, index = at
     counted = use(card, f"{tree.name}|{index}")
-    if counted is None or counted.mark not in (OWN, CEILING, AT_LEAST):
+    if counted is None or counted.mark == SILENT:
         return link
+    if counted.accepted is not None and _where_refused(link):
+        counted = counted._replace(accepted=1 - counted.accepted)
     held = replace(cast("Any", link), own_use=counted)
-    return gates.held_by_its_count(held, card) if counted.holds else held
+    if not counted.holds:
+        asked = gates.asks_before_its_use(held, card)
+        return replace(held, own_use=counted._replace(asked=asked))
+    if board.read_before and _named(card, tree, index) in board.read_before:
+        held = replace(held, own_use=counted._replace(uses=()))
+    return gates.held_by_its_count(held, card)
+
+
+def _where_refused(link: object) -> bool:
+    """Whether what ``link`` reads comes where the offer of its line is not taken ("you
+    may sacrifice an artifact. If you don't, tap this creature")."""
+    return str(getattr(link, "condition", "")).startswith("Not(EffectOutcome")
+
+
+def _another_objects(link: object) -> bool:
+    """Whether what ``link`` reads is an ability its line hands to another object ("a
+    1/1 Devil with 'when this token dies, it deals 1 damage to any target'"; a Wicked
+    Role): the count is of the handing out, the ability's own uses are another event
+    nobody counted. A Food is no such: its number holds the share that is eaten."""
+    given = str(getattr(link, "delivery", ""))
+    eaten = given == "granted:token:activated"
+    return given.startswith("granted:") and not (
+        eaten and getattr(link, "verb", "") in LIFE_TOKENS
+    )
+
+
+def _named(card: dict, tree: ConceptTree, index: int) -> str:
+    """The name in the file of the line that holds a unit of ``card``."""
+    entry = _entry(card)
+    name = "" if entry is None else entry["name"]
+    return _line(name, tree.name, _keys(tree)[index])
+
+
+def aimed(card: dict, link: object) -> bool:
+    """Whether the count of ``link``'s line holds that a target was there: an ability
+    that must choose one and cannot leaves the stack unlogged (CR 603.3d); one of "up to
+    one target" is logged without any, so there the chance stays the number's."""
+    if getattr(link, "own_use", None) is None:
+        return False
+    at = gates.unit_of(card, link)
+    if at is None:
+        return False
+    unit = at[0].units[at[1]]
+    return not any(effect_targets_optional(unit.node, one.node) for one in unit.effects)
+
+
+def by_turn[L](card: dict, link: L, board: Board) -> tuple[L, Callable[[int], float]]:
+    """``gates.by_turn`` of a link with its line's own count on it (:func:`on`): the
+    chance a turn of what the count does not hold, 1 where it holds all."""
+    return gates.by_turn(on(card, link, board), card, board)
+
+
+def left_of(
+    link: object, holds_on: Callable[[int], float]
+) -> Callable[[int], float] | None:
+    """:func:`level`'s ``met`` for a number that takes ``holds_on`` (:func:`by_turn`)
+    off its uses afterwards: that chance where it is of the line's own condition."""
+    counted: Use | None = getattr(link, "own_use", None)
+    return holds_on if counted is not None and counted.asked else None
 
 
 def level(
-    link: object, profile: Profile, met: Callable[[float], float] | None = None
+    link: object, profile: Profile, met: Callable[[int], float] | None = None
 ) -> Profile:
     """``profile``, a number's uses of ``link`` by own turn, at the line's own count
     (:func:`on`): the count in its place for a line the card sets off, each use in the
-    share its offer was taken; for a line that asks what else there is no more than the
-    count; for one the log lists short (:data:`AT_LEAST`) no less where the card sets it
-    off itself, and as it was where it does not.
-    ``met``: the share of a turn's uses the number still takes off after this."""
+    share its offer was taken; for a line that asks what else there is, or that other
+    cards set off, no more than the count; for one the log lists short
+    (:data:`AT_LEAST`) no less where the card sets it off itself, and as it was where it
+    does not.
+    ``met``: the share of a turn's uses the number still takes off after this for what
+    the count holds (the line's own condition: ``Use.asked``)."""
     counted: Use | None = getattr(link, "own_use", None)
     if counted is None:
         return profile
@@ -576,6 +693,6 @@ def level(
     return tuple((turn, n * most / ours) for turn, n in profile)
 
 
-def _used(profile: Profile, met: Callable[[float], float] | None) -> float:
+def _used(profile: Profile, met: Callable[[int], float] | None) -> float:
     """All uses of ``profile``, each in the share ``met`` leaves of its turn's."""
     return math.fsum(n * (1 if met is None else met(turn)) for turn, n in profile)

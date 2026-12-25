@@ -10,7 +10,8 @@ import pytest
 
 from mtg_utils._analysis.links.draw_impact import Cards, cards_gained, link_cards
 from mtg_utils._analysis.links.draws import DrawLink, card_draw_links
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import BOARDS as ALL_BOARDS
+from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils._card_ir.crosswalk.reads import (
     iter_typed_nodes,
     permission_play_limit,
@@ -18,6 +19,11 @@ from mtg_utils._card_ir.crosswalk.reads import (
 )
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
+
+#: The limited board as it reads a KIND of card (its counts of single cards off): the
+#: figures here are worked by hand from the kinds; a card's own count is
+#: ``test_links_own_door.py``'s.
+BOARDS = {**ALL_BOARDS, "limited": LIMITED}
 
 
 def _play(name: str) -> DrawLink:

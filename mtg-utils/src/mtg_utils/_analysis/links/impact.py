@@ -1281,6 +1281,9 @@ class Board:
     #: for the board :data:`BOARDS` hands out for limited alone, off for
     #: :data:`LIMITED`, which other boards and the inner readings carry over.
     own_counts: bool = field(default=False, kw_only=True)
+    #: The lines whose own count an earlier reading of the same copy took
+    #: (``own_counts.once``): read a second time, they are used no more.
+    read_before: frozenset[str] = field(default=frozenset(), kw_only=True)
     #: The share of the copies cast that the card's own ability sacrifices
     #: (:func:`as_it_ends`), which :func:`leave_turns` reads where it is more than the
     #: share that leaves; 0 for every other reading.

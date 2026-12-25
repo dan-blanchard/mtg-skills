@@ -30,7 +30,8 @@ from mtg_utils._analysis.links import cast_turn as ct
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
 
-LIMITED, BRAWL, COMMANDER = (im.BOARDS[b] for b in ("limited", "brawl", "commander"))
+# (the kinds' reading; a card's own count is ``test_links_own_door.py``'s)
+LIMITED, BRAWL, COMMANDER = im.LIMITED, im.BOARDS["brawl"], im.BOARDS["commander"]
 BOARDS = {"limited": LIMITED, "brawl": BRAWL, "commander": COMMANDER}
 
 
