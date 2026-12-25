@@ -33,10 +33,13 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   before; the copies played as a land by own turn are in the log. (c) Warp's second cast, from exile, is in no count: an estimate
   over the own first casts. (d) A card with two kickers (Wastescape Battlemage, Archangel of Wrath) keeps the share by lands: each
   line's count is one kicker's. (e) A removal spell's own casts hold "a target is there" (CR 601.2c), yet the removal number still
-  takes the chance of one off (Broken Wings, Kill Shot): with the rest of removal's counts. (f) A flash creature's ambush rows hold
-  no count of all its casts, so they stand on its kind's. (g) A count of permanents and an X are read at the mana value
+  takes the chance of one off (Broken Wings, Kill Shot): with the rest of removal's counts. (f) The ambush rows are over the casts
+  of the cards each was counted on (`flash_ambush.json`, `own_casts`): a rerun of the flash measurement must write them again
+  (`impact/mend-own-casts/ambush_own_casts.py`). (g) A count of permanents and an X are read at the mana value
   (`Arrival.read_turn`), not at the card's own mean turn. (h) The turn a planeswalker or a face that waits first acts, in games
-  that reach it, is its kind's.
+  that reach it, is its kind's. (i) Not yet following the count: `land_uses`, `five_colours`, a creature's own counter
+  ability (Diversion Unit), and a land that gains 1 life, which the log has gaining 1.00 each time it is played and we read
+  at .95 (5% low on 25 lands).
 - **A card's own counts: what the slice `mend-own-data` left** (2026-12-25; tables in
   `~/mtg/tuner-work/cause-graph/impact/mend-own-data/`). (a) Kinds of trigger nobody laid beside their events, which the older
   sets surely list short too: a draw, becoming tapped or the target, a sacrifice, life gained, leaving, a block, counters put, a
