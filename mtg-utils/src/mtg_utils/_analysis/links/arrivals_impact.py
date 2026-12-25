@@ -1572,6 +1572,14 @@ def _kind_share_in(link: EnterLink, at: str) -> tuple[float, ...] | None:
             lambda has, _mv: _CREATURE not in has and bool(has & types), at
         )
         return both / whole, other / rest, both + other
+    low = 1.0
+    if _CREATURE in link.types and len(asked) > 1:
+        # "a Hero creature card with mana value 3 or less": the share of the creature
+        # cards under the bound taken as every kind's (stated)
+        bound = [t for t in asked if t.startswith(f"{_MV}:{_AT_MOST}:")]
+        if (under := _creatures_under(link, bound, at)) is not None:
+            low = under / ck.played(lambda has, _mv: _CREATURE in has, at)
+            asked = [t for t in asked if t not in bound]
     names = [
         arm.removeprefix("Subtype:")
         for token in asked
@@ -1583,8 +1591,8 @@ def _kind_share_in(link: EnterLink, at: str) -> tuple[float, ...] | None:
     if len(names) != len(asked[0].split("|")):
         return None
     kinds = "kinds:" + "|".join(names)
-    share = ck.of_spells(kinds, at)
-    if at and share == ck.of_spells(kinds):
+    share = ck.of_spells(kinds, at) * low
+    if at and share == ck.of_spells(kinds) * low:
         # a kind no row of its sets holds (a Cave): the pooled decks throughout
         return _kind_share_in(link, "")
     if link.creature:

@@ -939,8 +939,8 @@ def _leave_counted(card: dict, side: str | None) -> list[DeathLink]:
 #: (``tokens_only``: mobilize's, a copy's; the token count's), a blink of a permanent of
 #: yours or either side's (``back`` blink, not ``deaths.kept_by_you``), the card
 #: returned to its owner's hand (``whose`` self, ``to`` hand), a permanent of yours
-#: given up (``whose`` yours), and on the yours side a link that takes only the
-#: opponents' (``whose`` theirs).
+#: given up (``whose`` yours), and on either side a link that is counted on the other
+#: alone (a permanent of yours returned to hand; the opponents' only).
 OWN_TOKENS_CLEANED_UP = ac.OWN_TOKENS_CLEANED_UP
 KICK_SHARE_UNREAD = (
     "unsized: it returns only when cast unkicked, and how often it is kicked "
@@ -986,9 +986,10 @@ def _leave_left(_card: dict, link: DeathLink, side: str | None) -> str:
         return how_many.UNREAD_KIND
     if link.whose == "self":
         return ac.ITS_OWN_END
-    if link.whose == "yours":
+    counted_there = nc.reads_link(link, "yours") and not nc.link_word(link)
+    if link.whose == "yours" and not (sided == "theirs" and counted_there):
         return YOURS_GIVEN_UP
-    if sided == "yours" and link.whose == "theirs":
+    if link.whose == "yours" or (sided == "yours" and link.whose == "theirs"):
         return NOTHING_ON_THIS_SIDE
     return NOT_COUNTED
 
