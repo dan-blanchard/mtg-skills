@@ -805,7 +805,9 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   sentence phase cut short. Seven cards wait: Invasion of Regatha, Fire and Brimstone (a second damage), Crashing Wave (its stun counters), Surge of Zeal,
   Wojek Siren, Bathe in Light, Incite Hysteria (each other creature that shares a color). The forms stand in phase's own types.
 - **All Suns' Dawn and Rogues' Gallery count a card for each of two colors** (stated, `rules-2c`): not whether the graveyard holds one of each, nor the
-  colors of the deck they are in.
+  colors of the deck they are in. Two faults that hide each other, to be mended together or not at all: `draw_impact._found` asks each of the five links for
+  ONE card, never for a second, and `_amount` takes two colors where Rogues' Gallery's own decks play 2.91.
+- **A later use that exiles what the use before it made** (Abyssal Harvester, `rules-2c`): the bodies count every token as if it stayed, about a sixth HIGH.
 - **"Aura attached to a creature" behind "return" and "attach".** Phase drops what the Aura or the Equipment is on in Seedling Charm, Autumn-Tail,
   Crown of the Ages, Enchantment Alteration, Halvar and Simic Guildmage (`rules-2c`: read behind "destroy", which phase parks). No figure
   says how many Auras lie on lands or on creatures of yours: Savaen Elves, Pyramids and Miracle Worker stay unsized.

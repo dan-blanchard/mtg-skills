@@ -254,7 +254,7 @@ def test_time_counters_leave_each_permanent_and_each_suspended_card():
         (["Card"], None, SUSPENDED),
     ]
     assert _reads("Destroy target permanent and each suspended card.") is None
-    words = "Remove a counter from each of up to two target creatures."
+    words = "Remove a +1/+1 counter from each of up to two target creatures."
     assert _reads(words) is None
     assert "scope" not in _reads("Remove a time counter from target permanent.")
 
