@@ -255,7 +255,7 @@ def zero_word(card: dict, link: TapLink, board: Board) -> str:
             return STOLEN
         # an Aura that enchants no creature and taps nothing: the tapped share is
         # of creatures alone
-        if not link.creature and not _taps_its_bearer(card):
+        if not link.creature and not _bearer_taps(card):
             return UNTAPPED_UNREAD
         if legacy.A_CONDITION in link.unpriced:
             return CONDITIONAL_LOCK
@@ -281,26 +281,40 @@ def zero_word(card: dict, link: TapLink, board: Board) -> str:
     return ""
 
 
-def _taps_its_bearer(card: dict) -> bool:
-    """Whether the card taps the creature it is attached to (an Aura lock's tap)."""
-    return any(
-        link.verb == TAP and link.who == "bearer" and not link.stolen
+def _bearer_taps(card: dict) -> list[TapLink]:
+    """The card's taps of the creature it is attached to (an Aura lock's tap)."""
+    return [
+        link
         for link in card_tap_links(card)
+        if link.verb == TAP and link.who == "bearer" and not link.stolen
+    ]
+
+
+def _its_own_tap(card: dict, board: Board) -> float:
+    """The share of an Aura lock's casts whose creature the card taps itself: all, or
+    the one condition value where the tap asks something ("if enchanted creature is
+    red, tap it" — Ray of Frost; "if you control a token" — So Shiny)."""
+    return max(
+        (
+            board.conditional if legacy.A_CONDITION in link.unpriced else 1.0
+            for link in _bearer_taps(card)
+        ),
+        default=0.0,
     )
 
 
 def bearer_tapped(card: dict, link: TapLink, board: Board) -> float:
-    """The share of an Aura lock's casts that hold their creature TAPPED: all where the
-    card taps it itself, else the chance the player finds a tapped creature to put it
-    on, as a "target tapped creature" is read (``Board.timed_takes`` on
-    ``Board.names``' tapped share; low: a creature that taps later is held too). A lock
-    that lets some creatures untap (one with a +1/+1 counter: ``narrowed``) holds the
-    others' share (LOW: its player picks one it holds)."""
+    """The share of an Aura lock's casts that hold their creature TAPPED: those where
+    the card taps it itself, and of the rest the chance the player finds a tapped
+    creature to put it on, as a "target tapped creature" is read
+    (``Board.timed_takes`` on ``Board.names``' tapped share; low: a creature that taps
+    later is held too). A lock that lets some creatures untap (one with a +1/+1
+    counter: ``narrowed``) holds the others' share (LOW: its player picks one it
+    holds)."""
     held = board.names(link.narrowed) if board.reads(link.narrowed) else 1.0
-    if _taps_its_bearer(card):
-        return held
-    players = _players(link, board)
-    return held * board.timed_takes(((_THEIRS, players),), board.names((TAPPED,)), 1)
+    itself, players = _its_own_tap(card, board), _players(link, board)
+    found = board.timed_takes(((_THEIRS, players),), board.names((TAPPED,)), 1)
+    return held * (itself + (1 - itself) * found)
 
 
 def link_words(link: TapLink) -> frozenset[str]:

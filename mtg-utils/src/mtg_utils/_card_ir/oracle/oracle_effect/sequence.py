@@ -15,9 +15,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from mtg_utils._card_ir import _combinators as comb
-from mtg_utils._card_ir.oracle.context import ParseContext
+from mtg_utils._card_ir.oracle.context import ParseContext, chosen_player
 from mtg_utils._card_ir.oracle.oracle_condition import (
     Condition,
+    YouDid,
     condition,
     lower,
     spoken_of,
@@ -26,10 +27,12 @@ from mtg_utils._card_ir.oracle.oracle_effect import instruction
 from mtg_utils._card_ir.oracle.oracle_effect.body import Body
 from mtg_utils._card_ir.oracle.oracle_effect.imperative import (
     OF_EACH,
+    delayed,
     either_of,
     for_each,
 )
-from mtg_utils._card_ir.oracle.oracle_nom import X, one_of
+from mtg_utils._card_ir.oracle.oracle_nom import X, one_of, say
+from mtg_utils._card_ir.oracle.oracle_target import already_named
 
 
 @dataclass(frozen=True)
@@ -54,13 +57,42 @@ class Sentence:
     after: ParseContext
 
 
+#: "When you do, ": what was given a choice was done (phase: ``WhenYouDo``), a trigger
+#: of its own that chooses its targets then (CR 603.12).
+_WHEN_YOU_DO = comb.value(YouDid(at_once=False), comb.tag("when you do, "))
+#: What a delayed trigger waits for, by phase's condition for it.
+_LEAVES = one_of(
+    {"dies": "WhenDies", "leaves the battlefield": "WhenLeavesPlayFiltered"}
+)
+
+
+def _delayed(ctx: ParseContext, words: str) -> tuple[Body, str] | None:
+    """ "When that creature dies this turn, <instruction>": one instruction."""
+    event = say("when", already_named(ctx), _LEAVES, "this turn,").run(words)
+    if event is None or event[1][:1] != " ":
+        return None
+    (thing, waits), rest = event
+    then = instruction(replace(ctx, last=thing.named(), guard=None)).run(rest[1:])
+    made = None if then is None else delayed(thing, waits, then[0])
+    return None if then is None or made is None else (made, then[1])
+
+
 _JOINT = comb.alt(*(comb.tag(j) for j in (", then ", ", and ", " and ", ", ")))
 _OPENING = comb.opt(comb.tag("then "))
 
-#: Of which players the one target each is chosen, by phase's ``PlayerCount``.
+#: Of which players the one target each is chosen, by phase's ``PlayerCount``, and the
+#: least of them: "any number" may be none (CR 107.1c).
 _PER_PLAYER = comb.seq(
-    one_of({"for each opponent": "Opponent", "for each player": "All"}), comb.tag(", ")
-).map(lambda read: read[0])
+    comb.tag("for "),
+    one_of(
+        {
+            "each opponent": ("Opponent", 1),
+            "each player": ("All", 1),
+            "any number of opponents": ("Opponent", 0),
+        }
+    ),
+    comb.tag(", "),
+).map(lambda read: read[1])
 
 
 # ── Where X is an amount ─────────────────────────────────────────────────────
@@ -82,16 +114,25 @@ def _with_x(node: object, amount: dict) -> object:
     return node
 
 
+def _counts_x(clause: Clause) -> bool:
+    """Whether the X of ``clause`` is how much, or how many, its instruction does."""
+    own = {name: held for name, held in clause.body.effect.items() if held != X}
+    return _with_x(own, {}) == own
+
+
 def _where_x_is(
     ctx: ParseContext, clauses: list[Clause], rest: str
 ) -> tuple[list[Clause], str] | None:
     """The clauses with their X said, and what is left. Nothing where one of the two
-    stands without the other: an X that nobody tells is not an amount of ours."""
+    stands without the other: an X that nobody tells is not an amount of ours, but for
+    the one that was paid, where it is an instruction's own number: phase writes that
+    as it stands, and the X of a boost in two other forms."""
     unsaid = [c for c in clauses if _with_x(c.body.effect, {}) != c.body.effect]
     amounts = comb.alt(*(arm(ctx) for arm in AMOUNTS))
     read = comb.seq(_WHERE_X, amounts).run(rest)
     if read is None or not unsaid:
-        return None if unsaid else (clauses, rest)
+        told = not unsaid or (ctx.paid_x and all(map(_counts_x, unsaid)))
+        return (clauses, rest) if told else None
     (_where, amount), left = read
     said = []
     for clause in clauses:
@@ -113,6 +154,11 @@ def _instruction(ctx: ParseContext, words: str) -> tuple[Body, str] | None:
     return None if chosen is None or second is None else (chosen, second[1])
 
 
+def _declared(body: Body) -> dict | None:
+    """The player an instruction chose, as phase names them behind it."""
+    return chosen_player({"effect": body.effect, **body.fields()})
+
+
 def _is_a_choice(body: Body) -> bool:
     return body.effect["type"] == "ChooseOneOf"
 
@@ -130,33 +176,42 @@ def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
     start, before = size - len(rest), ctx
     guarded = comb.seq(comb.tag("if "), condition(ctx), comb.tag(", ")).run(rest)
     guard = None
-    if guarded is not None:
+    if (did := _WHEN_YOU_DO.run(rest)) is not None:
+        guard, rest = did
+    elif guarded is not None:
         (_if, guard, _comma), rest = guarded
         ctx = ctx.guarded(spoken_of(guard))
-    each = _PER_PLAYER.run(rest)
+    head_at, each = size - len(rest), _PER_PLAYER.run(rest)
     if each is not None:
         ctx, rest = replace(ctx, player=OF_EACH), each[1]
     clauses: list[Clause] = []
     joined = None
+    waits = None if each or guard else _delayed(ctx, rest)
     while True:
-        read = _instruction(ctx, rest)
+        read = waits or _instruction(ctx, rest)
         if read is None:
             return None
         if each is not None:
-            one = for_each(read[0], each[0])
+            one = for_each(read[0], *each[0])
             if one is None:
                 return None
             ctx, read = replace(ctx, player=None), (one, read[1])
-        clauses.append(Clause(size - len(rest), size - len(read[1]), read[0]))
+        # "for each opponent, " says how many targets: it is part of its instruction
+        begins = size - len(rest) if clauses or each is None else head_at
+        at_words = (begins, size - len(read[1]))
+        clauses.append(Clause(*at_words, read[0]))
+        if read[0].also is not None:
+            clauses.append(Clause(*at_words, read[0].also))
         ctx, rest = (
             ctx.after(
                 read[0].acted_on,
                 read[0].actor,
                 chose=read[0].declares is not None,
+                who=_declared(read[0]),
             ),
             read[1],
         )
-        joint = None if _WHERE_X.run(rest) else _JOINT.run(rest)
+        joint = None if waits or _WHERE_X.run(rest) else _JOINT.run(rest)
         if _is_a_choice(read[0]) and not all(map(_tells_apart, (joined, joint))):
             return None
         if joint is None:

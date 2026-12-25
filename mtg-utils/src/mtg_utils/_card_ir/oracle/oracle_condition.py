@@ -25,7 +25,9 @@ from mtg_utils._card_ir.oracle.context import (
 from mtg_utils._card_ir.oracle.oracle_nom import (
     ANY_COUNTER_NOUN,
     ARTICLE,
+    COLOR,
     NUMBER,
+    SUBTYPE,
     bag,
     fixed,
     lit,
@@ -38,6 +40,7 @@ from mtg_utils._card_ir.oracle.oracle_target import (
     HAS_WITH,
     ON_THEM,
     STATES_OF_ONE,
+    Filter,
     already_named,
     another_than_it,
     counters,
@@ -95,7 +98,10 @@ class YourTurn:
 
 @dataclass(frozen=True)
 class YouDid:
-    """ "If you do": the choice the instruction before gave was taken."""
+    """ "If you do": the choice the instruction before gave was taken. ``at_once``:
+    False for "when you do", a trigger of its own."""
+
+    at_once: bool = True
 
 
 @dataclass(frozen=True)
@@ -287,6 +293,25 @@ def _is(ctx: ParseContext) -> comb.Parser[Condition]:
     return comb.alt(it_is.map(made), say(already_named(ctx), be, _STATE).map(made), has)
 
 
+def _of_a_kind(ctx: ParseContext) -> comb.Parser[Condition]:
+    """ "enchanted creature is a Wolf or Werewolf", "enchanted creature is red"."""
+    a_kind = say(ARTICLE, separated(SUBTYPE, " or ")).map(
+        lambda read: [Filter(({"Subtype": name},)) for name in read[1][0]]
+    )
+    a_color = COLOR.map(
+        lambda color: [Filter((), None, ({"type": "HasColor", "color": color},))]
+    )
+
+    def made(read: list) -> Condition | None:
+        who, found = read
+        if not who.bearer:
+            return None
+        each = [Is(Named(who.node, who.kinds), one.node()) for one in found]
+        return each[0] if len(each) == 1 else Joined("Or", tuple(each))
+
+    return map_opt(say(already_named(ctx), "is", comb.alt(a_kind, a_color)), made)
+
+
 def _of_it(ctx: ParseContext, read: list) -> list | None:
     named = ctx.it()
     return [named, *read] if named else None
@@ -326,6 +351,7 @@ KINDS: tuple[Callable[[ParseContext], comb.Parser[Any]], ...] = (
     lambda _ctx: _DID,
     _paid,
     _is,
+    _of_a_kind,
 )
 
 
@@ -426,6 +452,10 @@ def _state(read: Is, layer: Layer) -> dict | None:
     if read.who.node == PARENT and layer == "instruction":
         matched = {"type": "TargetMatchesFilter", "filter": read.filter}
         return _not({**matched, "use_lki": False}, denied=read.denied)
+    if read.who.bearer and layer == "trigger" and not read.denied:
+        both = ("type_filters", "properties")
+        held = {name: [*read.who.node[name], *read.filter[name]] for name in both}
+        return {"type": "ControlsType", "filter": {**read.who.node, **held}}
     if read.who.node != SELF:
         return None
     state = read.filter["properties"][0]["type"]
@@ -459,6 +489,7 @@ def lower(read: Condition, layer: Layer, ctx: ParseContext) -> dict | None:
             return _turn(read, layer)
         case YouDid():
             signal = {"type": "EffectOutcome", "signal": "OptionalEffectPerformed"}
+            signal = signal if read.at_once else {"type": "WhenYouDo"}
             return signal if layer == "instruction" else None
         case Is():
             return _state(read, layer)

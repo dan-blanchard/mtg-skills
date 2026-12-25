@@ -31,7 +31,10 @@ AT_REST = {
 class Body:
     """One instruction, in phase's own fields. ``acted_on``: the object the next one
     may call "it". ``actor``: the third person who did it, if one did; ``declares``:
-    phase's number for a player the instruction chose ("target player")."""
+    phase's number for a player the instruction chose ("target player"), or for the
+    object of a bare "choose target ...". ``also``: the
+    same verb on a second object, a body of its own at phase ("target creature and each
+    other creature that shares a color with it")."""
 
     effect: dict
     duration: str | None = None
@@ -42,6 +45,7 @@ class Body:
     acted_on: Named | None = None
     actor: object = None
     declares: int | None = None
+    also: Body | None = None
 
     def fields(self) -> dict:
         """The fields it writes on phase's body, those at rest left out."""

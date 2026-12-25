@@ -96,7 +96,6 @@ def test_an_optional_payment_is_read_and_says_so():
 @pytest.mark.parametrize(
     ("name", "unit"),
     [
-        ("Ray of Frost", 0),  # "tap it" is the enchanted creature, typed as the card
         ("Mirrorwing Dragon", 0),  # any player casts: whose copies are unread
     ],
 )

@@ -44,11 +44,6 @@ K5	Anafenza, Unyielding Lineage	test_links_packet_effects_4.py::test_what_a_line
 K5	Burn Away	test_links_p3_shared.py::test_burn_away_takes_the_whole_graveyard
 K5	Burn Away	test_links_packet_effects_3.py::test_a_figure_is_the_hand_figure[Burn Away-graveyard-theirs-1.2-2.1]
 K5	Burn Away	test_links_packet_effects_3.py::test_the_line_is_read[Burn Away-0]
-K5	Snaremaster Sprite	test_links_mends_a.py::test_the_figures[Snaremaster Sprite-taps-theirs: tapped-0.48-0.58]
-K5	Snaremaster Sprite	test_links_p2_effects_1.py::test_a_figure_is_the_hand_figure[Snaremaster Sprite-taps-theirs: kept down-0.48-0.58]
-K5	Snaremaster Sprite	test_links_p2_effects_1.py::test_a_figure_is_the_hand_figure[Snaremaster Sprite-taps-theirs: tapped-0.48-0.58]
-K5	Snaremaster Sprite	test_links_tap_impact.py::test_a_tap_of_an_object_the_tree_does_not_name_reads_nothing
-K5	Snaremaster Sprite	test_links_taps.py::test_a_tap_link_reads_each_fact_from_the_tree[Snaremaster Sprite-0-want12]
 OWN	Glimpse the Impossible	test_links_words_as_figures.py::test_a_tokens_ability_handed_to_it_by_the_next_sentence_is_its_own
 OWN	Rogue Class	test_links_packet_effects_4.py::test_a_line_another_line_or_the_games_carry[Rogue Class-2-N10]
 Q1	Anzrag's Rampage	test_phase_gaps_resources.py::test_anzrags_rampage_exiles_the_top_cards

@@ -414,7 +414,6 @@ _REMOVAL_LEDGER_PINS = frozenset(
         "Sentinel Tower",
         "Voracious Dragon",
         "Zenith Flare",
-        "Brightflame",
         "Shackles of Treachery",
         "Callidus Assassin",
         "Evil Twin",
@@ -462,6 +461,7 @@ _REMOVAL_LEDGER_PINS = frozenset(
         *((pin, {"", "target"}) for pin in sorted(_REMOVAL_LEDGER_PINS)),
     ],
 )
+# invariant: the pins that are left; Brightflame's went with its row
 def test_one_permanent_of_another_player_removed_is_removal(name, subjects):
     assert _served(name, "removal") == {("you", s) for s in subjects}
 

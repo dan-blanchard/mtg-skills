@@ -35,6 +35,11 @@ class Named:
     def itself(self) -> bool:
         return self.node == SELF
 
+    @property
+    def bearer(self) -> bool:
+        """The creature this card is attached to: phase writes it as a filter."""
+        return self.node.get("type") == "Typed"
+
 
 #: Something was named and the words do not tell which: "it" is not read past it. It is
 #: told apart by its value, in :func:`_the_one` alone, and never leaves the context: an
@@ -59,7 +64,9 @@ class ParseContext:
     its object ("When ~ dies"). ``actor``: who did the instruction before, where a third
     person did ("each opponent loses 1 life and discards a card"). ``chose``: a player
     was chosen before. ``group``: phase's number for the next player chosen.
-    ``sacrificed``: the cost sacrificed something, and no instruction since did."""
+    ``sacrificed``: the cost sacrificed something, and no instruction since did.
+    ``paid_x``: "X" is what was paid for {X}. ``at``: how many instructions stand in
+    front of this one, which is phase's number for an object it chooses."""
 
     last: Named | None = None
     event: Named | None = None
@@ -70,19 +77,25 @@ class ParseContext:
     chose: bool = False
     group: int = FIRST_GROUP
     sacrificed: bool = False
+    paid_x: bool = False
+    at: int = 0
 
     def it(self) -> Named | None:
         """What "it" stands for: the object of the instruction before, else the event's;
-        and the condition in front, where it speaks of an object, speaks of that one."""
-        return _the_one((self.last or self.event, self.guard))
+        and the condition in front, where it speaks of an object, speaks of that one.
+        "When this Aura enters, if enchanted creature is red, tap it": the card calls
+        itself "this Aura", and "it" is the creature the condition is about."""
+        before = self.last or self.event
+        if self.guard is not None and self.guard.bearer and before == Named(SELF):
+            return self.guard
+        return _the_one((before, self.guard))
 
     def that(self, kind: str) -> Named | None:
         """What "that <kind>" stands for: never the card itself, which a card calls by
         its name (CR 201.5) or "this creature"."""
-        of_the_card = self.guard is not None and self.guard.itself
-        spoke_of = None if of_the_card else self.guard
-        first = _the_one((self.last or self.event, spoke_of))
-        if first is None or first.itself or kind not in first.kinds:
+        spoken = (self.last or self.event, self.guard)
+        first = _the_one(n for n in spoken if n is not None and not n.itself)
+        if first is None or kind not in first.kinds:
             return None
         return Named(PARENT, first.kinds) if first.node == EXILED else first
 
@@ -95,18 +108,29 @@ class ParseContext:
         one = _the_one(spoken)
         return PARENT if one is not None and one.node == PARENT else None
 
-    def with_a_player_chosen(self) -> ParseContext:
-        """ "That player" is no longer the event's; a second "target player" would need
-        a number of its own."""
-        return replace(self, player=None, chose=True)
+    def with_a_player_chosen(self, who: dict | None = None) -> ParseContext:
+        """ "That player" is the chosen one, ``who``, where nobody was
+        named before; a second "target player" would need a number of its own."""
+        another = self.chose or self.player is not None or self.event == UNTOLD
+        return replace(self, player=None if another else who, chose=True)
+
+    def of_the_player_it_chooses(self) -> ParseContext:
+        """The words of one instruction behind the player it chooses itself."""
+        who = {"type": "DeclaredPlayer", "group": self.group}
+        return self.with_a_player_chosen(who)
 
     def after(
-        self, acted_on: Named | None, actor: object = None, *, chose: bool = False
+        self,
+        acted_on: Named | None,
+        actor: object = None,
+        *,
+        chose: bool = False,
+        who: dict | None = None,
     ) -> ParseContext:
         """The context of the next instruction; one that names no object leaves it.
-        ``chose``: it chose a player."""
-        told = replace(self, actor=actor)
-        told = told.with_a_player_chosen() if chose else told
+        ``chose``: it chose a player, ``who`` by phase's node."""
+        told = replace(self, actor=actor, at=self.at + 1)
+        told = told.with_a_player_chosen(who) if chose else told
         return told if acted_on is None else replace(told, last=acted_on, guard=None)
 
     def guarded(self, spoke_of: Named | None) -> ParseContext:
@@ -254,6 +278,22 @@ def _picks_an_object(effect: dict) -> bool:
     return effect.get("type") == "Mana" and bool(effect.get("target"))
 
 
+def chosen_player(body: dict) -> dict | None:
+    """The player ``body`` chooses, by phase's number, as "that player" behind it names
+    them. Nothing where it chooses none: phase numbers objects chosen as well."""
+    target = (body.get("effect") or {}).get("target")
+    group = body.get("declares_chosen_group")
+    if group is None or not (target == _ANY_PLAYER or _an_opponent(target)):
+        return None
+    return {"type": "DeclaredPlayer", "group": group}
+
+
+def whose(player: dict) -> str | dict:
+    """``player`` as phase's ``ControllerRef`` says whose a permanent is."""
+    said = {name: held for name, held in player.items() if name != "type"}
+    return {player["type"]: said} if said else player["type"]
+
+
 def acted_on(body: dict) -> Named | None:
     """The object a body phase typed acts on, as its ``target`` says it."""
     effect = body.get("effect") or {}
@@ -289,5 +329,6 @@ _ON_A_TARGET = frozenset(
         "Bounce",
         "TargetOnly",
         "GainControl",
+        "GenericEffect",
     }
 )

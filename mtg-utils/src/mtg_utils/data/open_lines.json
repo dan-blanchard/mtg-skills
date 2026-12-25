@@ -1235,13 +1235,6 @@
    "word": "the token's trigger in quotes is dropped"
   },
   {
-   "card": "Snaremaster Sprite",
-   "field": "triggers",
-   "said": "When ~ enters, you may pay {2}. When you do, tap target creature an opponent controls and put a stun counter on it.",
-   "read": "09ba4ae61bfa1f94d90c87665ca024bf69b793057daa00700fad15e97cfb53ee",
-   "word": "the target after \"When you do\" is a creature an opponent controls; held as the parent's"
-  },
-  {
    "card": "Sonar Strike",
    "field": "abilities",
    "said": "~ deals 4 damage to target attacking, blocking, or tapped creature. You gain 3 life if you control a Bat.",

@@ -18,9 +18,10 @@ class Place:
     trigger it belongs to. ``behind``: other words of the same ability stand in front
     of it ("Otherwise, ...", a delayed trigger's event). ``group``: the number a player
     chosen here gets (``next_group``). ``cost``: what was paid for it, an ability's cost
-    or a spell's additional one. ``own``: whether ``words`` are this place's own. Phase
-    writes cycling, unearth and other keywords' abilities without any, and what stands
-    here then is the card's whole text, or that of the ability around it."""
+    or a spell's mana with its additional one. ``own``: whether ``words`` are this
+    place's own. Phase writes cycling, unearth and other keywords' abilities without
+    any, and what stands here then is the card's whole text, or that of the ability
+    around it."""
 
     head: dict = field(repr=False)
     words: str
@@ -52,7 +53,7 @@ def _groups(node: object) -> Iterator[int]:
             yield from _groups(held)
     elif isinstance(node, dict):
         said = node.get("declares_chosen_group")
-        if isinstance(said, int):
+        if isinstance(said, int) and said >= FIRST_GROUP:  # below it: an object chosen
             yield said
         for held in node.values():
             yield from _groups(held)
@@ -120,6 +121,5 @@ def places(rec: dict) -> Iterator[Place]:
     for name in FIELDS:
         for node in rec.get(name) or ():
             spell = name == "abilities" and node.get("kind") == "Spell"
-            yield from _under(
-                node, words, rec.get("additional_cost") if spell else None
-            )
+            paid = {"mana": rec.get("mana_cost"), "more": rec.get("additional_cost")}
+            yield from _under(node, words, paid if spell else None)

@@ -64,9 +64,10 @@ def test_a_made_body_by_hand(name, board, hand):
         ("Petrify", "brawl", 5.009835),
         ("Enchanted River's Grasp", "limited", 6.313844),
         ("Enchanted River's Grasp", "brawl", 4.885205),
-        # no tap of its own: the chance of a tapped creature, 0.636, whatever else it blanks
-        ("Ray of Frost", "limited", 4.064108),
-        ("Ray of Frost", "brawl", 3.150665),
+        # it taps a red creature: Pacifism's times .7 (the condition) + .3 of the chance of
+        # one that is tapped already (.636 and .629), whatever else it blanks
+        ("Ray of Frost", "limited", 5.690097),
+        ("Ray of Frost", "brawl", 4.452084),
         ("Unable to Scream", "limited", 2.949703),
         ("Unable to Scream", "brawl", 2.351311),  # the curve by size, 2026-12-24
         ("Retro-Mutation", "limited", 3.755550),  # the curve by size, 2026-12-24

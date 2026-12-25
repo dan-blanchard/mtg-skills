@@ -20,6 +20,7 @@ from mtg_utils._card_ir.oracle.context import (
     Named,
     ParseContext,
     kinds_of,
+    whose,
 )
 from mtg_utils._card_ir.oracle.oracle_nom import (
     ANY_COUNTER_NOUN,
@@ -49,7 +50,7 @@ class Filter:
     """One kind of object: phase's ``TypedFilter``."""
 
     types: tuple = ()
-    controller: str | None = None
+    controller: str | dict | None = None
     properties: tuple = ()
 
     def node(self) -> dict:
@@ -174,7 +175,7 @@ _NOUNS = separated(NOUN, ", and/or ", ", or ", ", ", " and/or ", " or ", " and "
 
 #: Whose, by phase's ``ControllerRef``. "You don't control" is an opponent's, as phase
 #: writes it.
-_WHOSE = one_of(
+_WHOSE: comb.Parser[str | dict] = one_of(
     {
         "you control": "You",
         "an opponent controls": "Opponent",
@@ -184,11 +185,12 @@ _WHOSE = one_of(
 )
 
 
-def _controller(ctx: ParseContext) -> comb.Parser[str]:
+def _controller(ctx: ParseContext) -> comb.Parser[str | dict]:
     """Whose, "that player controls" among them where the event names a player."""
-    node = (ctx.player or {}).get("type")
+    if ctx.player is None:
+        return _WHOSE
     theirs = lit("that player controls")
-    return comb.alt(_WHOSE, comb.value(node, theirs)) if node else _WHOSE
+    return comb.alt(_WHOSE, comb.value(whose(ctx.player), theirs))
 
 
 def _sized(read: list) -> dict:
@@ -225,6 +227,8 @@ WITH = comb.alt(
         lambda name: _prop("WithoutKeyword", value=name)
     ),
 )
+
+
 _IN_ZONE = _prop("InZone", zone="Graveyard")
 _YARD = comb.preceded(
     comb.alt(comb.tag("from "), comb.tag("in ")),
@@ -232,19 +236,36 @@ _YARD = comb.preceded(
 )
 
 
-def _after_noun(ctx: ParseContext, s: str) -> tuple[str | None, list[dict], bool, str]:
+#: What two objects may have in common, by phase's ``SharesQuality``.
+_QUALITY = one_of({"a color": "Color", "a creature type": "CreatureType"})
+
+
+def _sharing(ctx: ParseContext) -> comb.Parser[dict]:
+    """ "that shares a color with it": with the target chosen just before."""
+    named = ctx.it()
+    if named is None or named.node != PARENT:
+        return comb.alt()
+    return say("that shares", _QUALITY, "with it").map(
+        lambda read: _prop("SharesQuality", quality=read[0], reference=PARENT)
+    )
+
+
+def _after_noun(
+    ctx: ParseContext, s: str
+) -> tuple[str | dict | None, list[dict], bool, str]:
     """Whose, the properties, whether a zone was said, and what is left."""
-    whose, props, zoned = None, [], False
+    owner, props, zoned = None, [], False
+    beside = comb.alt(WITH, _sharing(ctx))
     while s[:1] == " ":
-        if whose is None and (read := _controller(ctx).run(s[1:])) is not None:
-            whose, s = read
-        elif not zoned and (read := WITH.run(s[1:])) is not None:
+        if owner is None and (read := _controller(ctx).run(s[1:])) is not None:
+            owner, s = read
+        elif not zoned and (read := beside.run(s[1:])) is not None:
             props, s = [*props, read[0]], read[1]
-        elif whose is None and not zoned and (read := _YARD.run(s[1:])) is not None:
-            (whose, s), zoned = read, True
+        elif owner is None and not zoned and (read := _YARD.run(s[1:])) is not None:
+            (owner, s), zoned = read, True
         else:
             break
-    return whose, [*props, *([_IN_ZONE] if zoned else [])], zoned, s
+    return owner, [*props, *([_IN_ZONE] if zoned else [])], zoned, s
 
 
 # ── The whole filter ─────────────────────────────────────────────────────────
@@ -303,7 +324,7 @@ def filters(
         if read is None:
             return None
         (first, second, denied, (nouns, joints)), rest = read
-        whose, after, zoned, rest = _after_noun(ctx, rest)
+        owner, after, zoned, rest = _after_noun(ctx, rest)
         nouns = _of_the_last(nouns)
         if nouns is None or (first and " and " in joints):
             return None  # "equipped creature and Equipment": said of which of the two?
@@ -317,7 +338,7 @@ def filters(
                 said = [p for p in (a, b) if p is not None and its_own]
                 props = (*other, *said, *token, *after)
                 held = (*types, *((denied or ()) if its_own else ()))
-                one = Filter(held, whose, props)
+                one = Filter(held, owner, props)
                 out += [one] if one not in out else []
         return (out, joints), rest
 
@@ -429,8 +450,32 @@ def one_thing(ctx: ParseContext) -> comb.Parser[Thing]:
     return comb.alt(already_named(ctx), _said(ctx, "target"))
 
 
+def _beside_it(others: Thing) -> bool:
+    """Whether the words leave the target out of its group ("each other creature")."""
+    than = _prop("DistinctFrom", reference=PARENT)
+    kinds = others.node.get("filters") or (others.node,)
+    return all(than in kind["properties"] for kind in kinds)
+
+
+def with_a_group(ctx: ParseContext) -> comb.Parser[tuple[Thing, Thing]]:
+    """ "target creature and each other creature that shares a color with it": one
+    target, and the group its words are said of."""
+
+    def go(s: str) -> tuple[tuple[Thing, Thing], str] | None:
+        chosen = _said(ctx, "target").run(s)
+        joint = chosen and comb.tag(" and ").run(chosen[1])
+        if chosen is None or joint is None or not chosen[0].one:
+            return None
+        rest = group(ctx.after(chosen[0].named())).run(joint[1])
+        if rest is None or not _beside_it(rest[0]):
+            return None
+        return (chosen[0], rest[0]), rest[1]
+
+    return comb.Parser(go)
+
+
 def group(ctx: ParseContext) -> comb.Parser[Thing]:
-    return _said(ctx, "group")
+    return _said(ctx, how="group")
 
 
 def bare_group(ctx: ParseContext) -> comb.Parser[Thing]:

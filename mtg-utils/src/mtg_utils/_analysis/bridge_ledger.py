@@ -89,9 +89,7 @@ from mtg_utils._card_ir.crosswalk import (
     references_modified,
     replacement_event_tag,
     residue_is,
-    root_target_filter,
     sacrifice_names_no_player,
-    settap_state,
     subtype_refs,
     tag_of,
     trigger_turn_constraint,
@@ -5491,25 +5489,6 @@ def _role_attach_parked(tree: ConceptTree) -> bool:
     return _parked_says(tree, _ROLE_ATTACHED_RX)
 
 
-# Howl of the Hunt's "When this Aura enters, if enchanted creature is a Wolf or
-# Werewolf, untap that creature": phase binds "that creature" as a back-reference
-# with no target in its unit, not the enchanted creature.
-_AURA_UNTAP_THAT_RX = re.compile(
-    r"\bif enchanted creature is an? [^.,]+, untap that creature\b", re.IGNORECASE
-)
-
-
-def _orphan_untap_back_reference(tree: ConceptTree) -> bool:
-    return any(
-        tag_of(n) == "SetTapState"
-        and settap_state(n) == "Untap"
-        and tag_of(getattr(n, "target", None)) == "ParentTarget"
-        and root_target_filter(unit) is None
-        for unit in tree.iter_units()
-        for n in unit.iter_typed()
-    )
-
-
 # Single-target grants phase parks: Barbarian Guides's "gains snow
 # landwalk of the chosen type" (parked) and Phyrexian Splicer's "another target
 # creature gains it" (parked beside its keyword choice).
@@ -5795,20 +5774,6 @@ BRIDGES.update(
                 pins=("Become Brutes",),
                 gap=_role_attach_parked,
                 match=_role_attach_parked,
-            ),
-            Bridge(
-                bridge_id="aura_untap_back_reference_unbound",
-                key="untap_engine",
-                kind="upstream_parse_failure",
-                todo=_upstream(
-                    "Howl of the Hunt's 'untap that creature' binds a "
-                    "back-reference with no target in its unit, not the enchanted "
-                    "creature. Retires on the bump that binds it"
-                ),
-                census=_item_o_census("Howl of the Hunt"),
-                pins=("Howl of the Hunt",),
-                gap=_orphan_untap_back_reference,
-                match=_oracle_match(_AURA_UNTAP_THAT_RX),
             ),
             Bridge(
                 bridge_id="landwalk_choice_grant_parked",
@@ -7736,30 +7701,6 @@ def _counted_parked_damage_unlinked(tree: ConceptTree) -> bool:
     return _counted_parked_damage(tree) and _no_removal_link(tree)
 
 
-# A parked damage to a target creature that also reaches other creatures, which
-# the leave walk reads as one sweep (reach ``all``, untargeted) and no
-# single-target link: Brightflame's "deal X damage to target creature and each
-# other creature that shares a color with it" (the target and a sweep of those
-# sharing a color; an X amount, so no targeted half). Combo Attack's "Two target
-# creatures your team controls each deal damage equal to their power to target
-# creature" left the row: its "each" spreads the damage over its two targets and
-# names no mass object (``recovery._each_over_targets_dropped``), so its link is
-# the targeted one.
-_TARGET_AND_MASS_DAMAGE_RX = re.compile(
-    r"^deal X damage to target creature and each other creature that shares a "
-    r"color with it$",
-    re.IGNORECASE,
-)
-
-
-def _target_and_mass_damage(tree: ConceptTree) -> bool:
-    return _says(_TARGET_AND_MASS_DAMAGE_RX, tree.residues())
-
-
-def _target_and_mass_damage_unlinked(tree: ConceptTree) -> bool:
-    return _target_and_mass_damage(tree) and _no_removal_link(tree)
-
-
 # Shackles of Treachery: "Until end of turn, it gains haste and 'Whenever this
 # creature deals damage, destroy target Equipment attached to it.'" Phase parks
 # the granted trigger's destroy ("destroy target Equipment attached to it"); the
@@ -8101,27 +8042,6 @@ BRIDGES.update(
                     ),
                     gap=_counted_parked_damage_unlinked,
                     match=_counted_parked_damage,
-                ),
-            ),
-            *_removal_rows(
-                Bridge(
-                    bridge_id="target_and_mass_damage_read_as_sweep",
-                    key="removal",
-                    kind="upstream_parse_failure",
-                    todo=_upstream(
-                        "a parked damage to a target creature that also reaches "
-                        "other creatures (Brightflame), which the leave walk reads "
-                        "as one untargeted sweep. Retires on the bump that types "
-                        "it, or once the leave walk reads the targeted half of a "
-                        "parked 'target and each' damage of an X amount"
-                    ),
-                    census=(
-                        "1 hit / every card the bulk holds (Brightflame), "
-                        f"{_REMOVAL_KEYS_CENSUS}"
-                    ),
-                    pins=("Brightflame",),
-                    gap=_target_and_mass_damage_unlinked,
-                    match=_target_and_mass_damage,
                 ),
             ),
             *_removal_rows(

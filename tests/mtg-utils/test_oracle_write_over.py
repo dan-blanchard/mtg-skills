@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from mtg_utils._card_ir import trees
 from mtg_utils._card_ir.oracle import assembly, read_own_words, write_over_phase
 from mtg_utils._card_ir.oracle.assembly import BODY, DROPPED, TRIGGER, WriteOver
 from mtg_utils._card_ir.oracle.context import FIRST_GROUP
@@ -67,8 +68,10 @@ def _record(*abilities: dict) -> dict:
 
 @pytest.fixture
 def declared(monkeypatch):
-    """Sets the table of rules that write over phase to those of a test."""
-    return lambda *rules: monkeypatch.setattr(assembly, "WRITES_OVER", rules)
+    """Sets the table of rules that write over phase to those of a test; the trees
+    built under them are forgotten behind it, so that no later test reads one."""
+    yield lambda *rules: monkeypatch.setattr(assembly, "WRITES_OVER", rules)
+    trees.clear_caches()
 
 
 def _target(rec: dict, n: int = 0) -> dict:

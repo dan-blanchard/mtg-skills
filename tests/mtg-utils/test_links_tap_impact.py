@@ -231,6 +231,28 @@ def test_a_narrowing_the_board_does_not_read_is_unsized():
     assert (got.tapped, got.word) == (0.0, ta.NARROWING_UNREAD)
 
 
+@pytest.mark.parametrize(
+    ("name", "always", "hand"),
+    [
+        # "When this Aura enters, tap enchanted creature.": every cast
+        ("Claustrophobia", 1.0, 2.119),
+        # "When this Aura enters, if enchanted creature is red, tap it.": 2.334 steps
+        # were every creature tapped; .7 (the condition) + .3 x .636 (it is put on a
+        # tapped one) = .891 of them
+        ("Ray of Frost", 0.7, 2.080),
+    ],
+)
+def test_a_lock_that_taps_under_a_condition_keeps_down_the_share_it_taps(
+    name, always, hand
+):
+    card = test_card(name)
+    (keeps,) = [k for k in tp.card_tap_links(card) if k.verb == tp.KEEPS_DOWN]
+    share = ta.bearer_tapped(card, keeps, LIMITED)
+    assert always <= share <= 1.0
+    assert _between(share, always + (1 - always) * 0.636)
+    assert _between(_parts(name, LIMITED).kept, hand)
+
+
 # ── the registry and the readout ─────────────────────────────────────────────────
 def test_the_taps_row_sizes_a_tap_and_words_the_rest():
     """The coverage rows (Brawl board): a sized tap at this number's value, input

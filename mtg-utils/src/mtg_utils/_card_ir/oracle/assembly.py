@@ -22,6 +22,7 @@ from mtg_utils._card_ir.oracle.context import (
     UNTOLD,
     ParseContext,
     acted_on,
+    chosen_player,
 )
 from mtg_utils._card_ir.oracle.oracle_condition import lower
 from mtg_utils._card_ir.oracle.oracle_effect.body import AT_REST
@@ -30,7 +31,7 @@ from mtg_utils._card_ir.oracle.oracle_effect.sequence import (
     Clause,
     sentence,
 )
-from mtg_utils._card_ir.oracle.oracle_nom import lit, whole
+from mtg_utils._card_ir.oracle.oracle_nom import ABILITY_WORD, lit, whole
 from mtg_utils._card_ir.oracle.oracle_trigger import (
     EVENT_WORD,
     event_end,
@@ -81,23 +82,41 @@ def _sacrifices(node: object) -> bool:
     return node.get("type") == "Sacrifice" or any(map(_sacrifices, node.values()))
 
 
+_DEFINED = comb.tag("X is ")
+
+
+def _pays_x(place: Place) -> bool:
+    """Whether "X" is what was paid for {X}: the cost has one, and the words do not say
+    what else it is ("X is the number of ...", "where X is"; CR 107.3a)."""
+    held = _under(place.cost, "shards")
+    paid = any("X" in shards for shards in held if isinstance(shards, list))
+    said = [place.words[slice(*span)] for span in doc.sentences(place.words)]
+    told = comb.find_word(("where",)).run(place.words) or any(map(_DEFINED.run, said))
+    return paid and not told
+
+
 def _context(place: Place, chain: list[dict], until: int) -> ParseContext:
     """What the event and the bodies in front of ``until`` named."""
     behind = ParseContext(event=UNTOLD, chose=True)
     told = behind if place.behind else named_by(place.trig)
     done = [body.get("effect") for body in chain[:until]]
     paid = _sacrifices(place.cost) and not _sacrifices(done)
-    told = replace(told, group=place.group, sacrificed=paid)
+    told = replace(told, group=place.group, sacrificed=paid, paid_x=_pays_x(place))
     for body in chain[:until]:
-        chose = body.get("declares_chosen_group") is not None
-        told = told.after(acted_on(body), chose=chose)
+        who = chosen_player(body)
+        chose = who is not None or body.get("declares_chosen_group") is not None
+        told = told.after(acted_on(body), chose=chose, who=who)
     return told
 
 
 def _start(place: Place, span: doc.Span) -> int | None:
-    """Where the instructions of an ability's first sentence begin: behind the event's
-    comma, behind the cost's colon, or at once. ``None`` where an event stands in front
-    that no node of phase's holds ("At the beginning of the next end step, ...")."""
+    """Where the instructions of an ability's first sentence begin, past its ability
+    word: behind the event's comma, behind the cost's colon, or at once. ``None`` where
+    an event stands in front that no node of phase's holds ("At the beginning of the
+    next end step, ...")."""
+    word = ABILITY_WORD.run(place.words[slice(*span)])
+    if word is not None:
+        span = (span[1] - len(word[1]), span[1])
     if EVENT_WORD.run(place.words[slice(*span)]) is not None:
         held = place.trig is not None or place.behind
         return event_end(place.words, span) if held else None
@@ -337,6 +356,18 @@ WRITES_OVER: tuple[WriteOver, ...] = (
     ),
     # 7 cards of the pool (2026-12-24)
     WriteOver(("enchanted",), "Typed", "properties", _HOLDS, ("EnchantedBy",)),
+    # An object this sentence names ("target creature", "enchanted creature"), where
+    # phase has the word for one named before it: 4 cards of the pool (2026-12-24)
+    WriteOver(
+        ("enchanted", "target"),
+        "effect",
+        "target",
+        "Typed",
+        ("ParentTarget", "SelfRef"),
+    ),
+    # "When that creature leaves the battlefield this turn, sacrifice ~": typed as the
+    # creature, not the card: 3 cards of the pool (2026-12-24)
+    WriteOver(("leaves",), "Sacrifice", "target", "SelfRef", ("ParentTarget",)),
     # "equipped" and ``EquippedBy`` join it (Dáin Ironfoot, Item Shopkeep) when the
     # links' boosts have a number for a pick narrowed by ``HasAttachment``. "Equipped
     # creatures you control" (Resistance Reunited) lacks two parts,
@@ -359,7 +390,7 @@ class Difference:
 #: Lists that say several things of one object, in no order.
 _SETS = ("type_filters", "properties")
 #: Fields of a node that say nothing of what it does.
-_ASIDE = frozenset({"description", "printed_clause"})
+_ASIDE = frozenset({"description", "printed_clause", "uses_tracked_set"})
 
 
 def _at_rest(value: object) -> bool:
@@ -429,6 +460,8 @@ def differences(said: dict, typed: dict, at: str) -> list[Difference]:
     trigger only what the sentence says: the rest of it is its event's."""
     out: list[Difference] = []
     aside = _ASIDE_OF_A_BODY if at == BODY else _ASIDE
+    if at != BODY and typed.keys() >= AT_REST.keys():  # the body of a delayed trigger
+        aside = _ASIDE_OF_A_BODY - {"cost", "sub_ability"}
     for name in dict.fromkeys((*said, *(() if at == TRIGGER else typed))):
         ours, theirs = said.get(name), typed.get(name)
         if name in aside or _same(ours, theirs):

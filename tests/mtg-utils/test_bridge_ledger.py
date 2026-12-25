@@ -283,9 +283,6 @@ _MISPARSE_ROWS = {
     "orphan_double_strike_grant": (
         "the delirium grant parsed onto a back-reference with no target"
     ),
-    "aura_untap_back_reference_unbound": (
-        "the untap parsed onto a back-reference with no target"
-    ),
     "treasure_empty_effect": "the Treasure clause parked with no text",
     "artifact_cast_permission_empty_effect": (
         "the cast permission parsed as an empty Unimplemented effect"
@@ -438,6 +435,7 @@ def test_kind_matches_the_pins_evidence(bridge):
                 )
 
 
+# invariant: it asks each row that is left; the untap of an Aura went
 def test_misparse_entries_name_parse_failure_rows():
     for bridge_id in _MISPARSE_ROWS:
         assert BRIDGES[bridge_id].kind == "upstream_parse_failure", bridge_id

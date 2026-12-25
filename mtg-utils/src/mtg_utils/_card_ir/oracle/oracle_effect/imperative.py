@@ -39,6 +39,7 @@ from mtg_utils._card_ir.oracle.oracle_target import (
     group,
     one_thing,
     so_many,
+    with_a_group,
 )
 
 # ── What a player does ───────────────────────────────────────────────────────
@@ -233,6 +234,21 @@ def destroy(ctx: ParseContext) -> comb.Parser[Body]:
     return say("destroy", comb.alt(one_thing(ctx), group(ctx))).map(body)
 
 
+def choose(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "choose up to one other target creature that player controls": the target and
+    no more; what is done to it stands behind. Phase numbers the choice by its place
+    among the instructions."""
+
+    def body(read: list) -> Body | None:
+        thing = read[0]
+        if thing.said != "target":
+            return None  # "a creature": picked as the spell resolves (CR 608.2d)
+        effect = {"type": "TargetOnly", "target": thing.node}
+        return replace(on(thing, effect), declares=ctx.at)
+
+    return map_opt(say("choose", one_thing(ctx)), body)
+
+
 def _sacrificed(target: dict, count: int) -> dict:
     return {"type": "Sacrifice", "target": target, "count": fixed(count)}
 
@@ -277,7 +293,8 @@ def transform(ctx: ParseContext) -> comb.Parser[Body]:
 def damage(ctx: ParseContext) -> comb.Parser[Body]:
     """ "~ deals 2 damage to <whom or what>": the source is the card itself, as phase
     writes it with no source named. It names two, the source and what it hits, so that
-    nothing tells what "it" is behind it."""
+    nothing tells what "it" is behind it, and "that creature" is refused there too
+    (``context._ON_A_TARGET`` does not list damage)."""
     players = {"each opponent": "Opponent", "each player": "All"}
     to_each = one_of({w: {"type": f} for w, f in players.items()})
     to_one = [
@@ -298,18 +315,54 @@ def damage(ctx: ParseContext) -> comb.Parser[Body]:
         effect = {"type": kind, "amount": fixed(amount), "target": thing.node}
         if thing.multi:
             return None  # to each of several, or divided: the words say which
-        return _dealt(source, Body(effect, acted_on=UNTOLD))
+        return _dealt(source, Body(effect, acted_on=acted_on({"effect": effect})))
+
+    def theirs(read: list) -> Body | None:
+        source, amount, (who, _and, again, creatures) = read
+        if who.chosen is None:
+            return None
+        dealt = one([source, amount, Thing(who.target, "target")])
+        also = one([source, again or amount, creatures])
+        return dealt and also and replace(dealt, declares=who.chosen, also=also)
+
+    def both(read: list) -> Body | None:
+        source, amount, (thing, others) = read
+        dealt, also = (one([source, amount, whom]) for whom in (thing, others))
+        return dealt and also and replace(dealt, also=also, acted_on=UNTOLD)
 
     def said(whom: comb.Parser) -> comb.Parser[list]:
-        return say(already_named(ctx), "deals", NUMBER, "damage to", whom)
+        return say(already_named(ctx), "deals", AMOUNT, "damage to", whom)
 
     whom = comb.alt(*to_one, one_thing(ctx), group(ctx))
-    return comb.alt(map_opt(said(to_each), each), map_opt(said(whom), one))
+    # "to target player and [1 damage to] each creature that player controls"
+    again = comb.opt(say(NUMBER, "damage to").map(lambda read: read[0]))
+    behind = group(ctx.of_the_player_it_chooses())
+    pair = say(_named_actor(ctx), lit("and"), again, behind)
+    return comb.alt(
+        map_opt(said(to_each), each),
+        map_opt(said(pair), theirs),
+        map_opt(said(with_a_group(ctx)), both),
+        map_opt(said(whom), one),
+    )
 
 
 def _dealt(source: Thing, body: Body) -> Body | None:
     """``body`` where the card itself deals the damage."""
     return replace(body) if source.node == SELF else None
+
+
+# ── When it leaves, one instruction ──────────────────────────────────────────
+
+
+def delayed(thing: Thing, waits: str, then: Body) -> Body | None:
+    """``then`` done when ``thing`` dies or leaves this turn (CR 603.7a), phase's
+    condition ``waits``."""
+    if then.also is not None:
+        return None
+    body = {**AT_REST, "effect": then.effect, "sub_ability": None, **then.fields()}
+    condition = {"type": waits, "filter": thing.node, "lifetime": "ThisTurn"}
+    effect = {"type": "CreateDelayedTrigger", "condition": condition, "effect": body}
+    return Body({**effect, "uses_tracked_set": False}, acted_on=UNTOLD)
 
 
 # ── For each opponent, one instruction ───────────────────────────────────────
@@ -318,20 +371,24 @@ def _dealt(source: Thing, body: Body) -> Body | None:
 OF_EACH = {"type": "TargetPlayer"}
 
 
-def for_each(body: Body, players: str) -> Body | None:
+def for_each(body: Body, players: str, least: int) -> Body | None:
     """``body`` for each of ``players``: one target "that player controls", as many of
-    them as there are players (phase: ``multi_target``). Nothing where it chooses no
-    target, or more than one of a player, or says more than its target ("you may")."""
+    them as there are players (phase: ``multi_target``), ``least`` where the target is
+    not "up to one". Nothing where it chooses no target, or more than one of a player,
+    or says more than its target ("you may")."""
     up_to_one = {"min": 0, "max": fixed(1)}
-    alone = Body(body.effect, body.duration, multi_target=body.multi_target)
-    if body.multi_target not in (None, up_to_one) or alone.fields() != body.fields():
+    its_own = {"duration", "multi_target", "declares_chosen_group"}
+    if body.multi_target not in (None, up_to_one) or body.fields().keys() - its_own:
+        return None
+    if body.also is not None:
         return None
     target = body.effect.get("target") or {}
     whose = {kind.get("controller") for kind in target.get("filters") or (target,)}
     if body.acted_on in (None, UNTOLD) or whose != {OF_EACH["type"]}:
         return None
     count = {"type": "PlayerCount", "filter": {"type": players}}
-    many = {"min": 0 if body.multi_target else 1, "max": {"type": "Ref", "qty": count}}
+    fewest = 0 if body.multi_target else least
+    many = {"min": fewest, "max": {"type": "Ref", "qty": count}}
     return replace(body, multi_target=many, acted_on=UNTOLD)
 
 
@@ -393,6 +450,7 @@ ARMS: tuple[Arm, ...] = (
     put_counters,
     tap_or_untap,
     destroy,
+    choose,
     sacrifice,
     transform,
     damage,
