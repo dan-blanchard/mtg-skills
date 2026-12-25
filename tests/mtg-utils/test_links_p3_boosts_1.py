@@ -153,9 +153,7 @@ def test_a_lowered_base_reads_each_side_as_the_other():
     loses is toughness for yours (kept, two and more: .214), the toughness it loses is
     your power (one: half the counted two, .044). Swapped it would keep .128."""
     card = testkit.test_card("Metamorphic Blast")
-    (link,) = (
-        k for k in bi.card_boost_links(card) if k.unit == "Metamorphic Blast|0"
-    )
+    (link,) = (k for k in bi.card_boost_links(card) if k.unit == "Metamorphic Blast|0")
     got = tr.link_trick(link, card, LIMITED)
     assert got.kept == pytest.approx(0.21404, abs=1e-4)
     assert got.kills == pytest.approx(0.087841 / 2, abs=1e-4)
