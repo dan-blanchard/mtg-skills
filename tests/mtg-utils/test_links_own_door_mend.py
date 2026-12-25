@@ -6,10 +6,13 @@ import pytest
 
 from mtg_utils import testkit
 from mtg_utils._analysis.links import draw_impact as di
+from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import own_counts as oc
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.effect_events import card_effect_event_links
 from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._card_ir.oracle.oracle_trigger import guards_its_event
+from mtg_utils._card_ir.trees import trees_for
 
 COUNTED = BOARDS["limited"]
 
@@ -77,3 +80,52 @@ def test_a_copied_ability_names_its_target():
 def test_two_counted_lines_of_a_card_are_added(name, cards):
     card = testkit.test_card(name)
     assert di.draw_impact(card, COUNTED)[0] == pytest.approx(cards, abs=0.01)
+
+
+def _figure(name, family, part):
+    card = testkit.test_card(name)
+    return sum(
+        one.value
+        for one in fm.figures_of(fm.by_name(family), card, COUNTED, None)
+        if one.part == part
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "part", "figure"),
+    [
+        # "At the beginning of each end step, if ...": no trigger, no use (CR 603.4)
+        ("Avengers Assemble!", "draw", "yours", 1.668),
+        # "When this enchantment enters, if it's your main phase"
+        ("All-Out Assault", "effect_events", "AdditionalPhase: yours", 0.814),
+        # one copy's sacrifice gains the 4 life once: .81 casts of it at most, .95
+        # delivered, .7 of them emptied of their counters: under 3.08
+        ("Dawn of a New Age", "life", "yours", 2.154),
+        # one card exiled by hideaway, a copy that was cast .893
+        ("Clive's Hideaway", "draw", "yours", 0.89),
+    ],
+)
+def test_what_the_count_or_the_card_already_holds(name, family, part, figure):
+    assert _figure(name, family, part) == pytest.approx(figure, abs=0.01)
+
+
+# invariant: the draws are not what comes once
+def test_the_draws_of_a_card_that_ends_itself_stay_counted():
+    """Dawn of a New Age's card a hope counter comes before its end."""
+    assert _figure("Dawn of a New Age", "draw", "yours") == pytest.approx(
+        1.627, abs=0.01
+    )
+
+
+# invariant: phase's typing, a canary. Once phase types an intervening "if" on the trigger, our read retires
+def test_phase_types_the_if_behind_the_event_on_the_instruction():
+    card = testkit.test_card("Avengers Assemble!")
+    (unit,) = [u for t in trees_for(card) for u in t.units if u.origin == "trigger"]
+    assert unit.node.condition is None
+    assert unit.node.execute.condition is not None
+
+
+def test_an_if_behind_the_instruction_is_not_behind_the_event():
+    assert guards_its_event("At the beginning of your end step, if you do, draw.")
+    assert not guards_its_event("Whenever this attacks, draw a card if you do.")
+

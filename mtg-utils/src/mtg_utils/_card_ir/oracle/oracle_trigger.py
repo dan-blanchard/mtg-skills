@@ -19,6 +19,7 @@ from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle import doc
 from mtg_utils._card_ir.oracle.context import UNTOLD, ParseContext, of_trigger
 from mtg_utils._card_ir.oracle.oracle_nom import (
+    ABILITY_WORD,
     COUNT,
     bag,
     lit,
@@ -178,6 +179,21 @@ def event_end(words: str, span: doc.Span) -> int | None:
     first that stands in no list."""
     ends = (i for i in doc.commas(words, span) if not _in_a_list(words[i:]))
     return next(ends, None)
+
+
+def guards_its_event(words: str) -> bool:
+    """Whether a triggered ability's first sentence says "if" right behind its event
+    (CR 603.4: an intervening "if", without which the ability does not trigger), not
+    behind what it does. phase types both on the instruction."""
+    found = doc.sentences(words)
+    if not found:
+        return False
+    span = found[0]
+    word = ABILITY_WORD.run(words[slice(*span)])
+    if word is not None:
+        span = (span[1] - len(word[1]), span[1])
+    end = event_end(words, span)
+    return end is not None and lit("if ").run(words[end:]) is not None
 
 
 #: An event and the turn it is limited to, said last in it, right before its comma.

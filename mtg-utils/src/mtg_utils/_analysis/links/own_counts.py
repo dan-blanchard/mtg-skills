@@ -70,6 +70,7 @@ from mtg_utils._analysis.links.deaths import energy_given
 from mtg_utils._analysis.links.life import LIFE_TOKENS
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree, tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    after_its_own_end,
     change_zone_dirs,
     chapter_number,
     effect_filter,
@@ -681,9 +682,15 @@ _EACH_MODE_ONCE = "NoRepeatThisGame"
 def _comes_once(unit: AbilityUnit, link: object) -> bool:
     """Whether what ``link`` reads comes once from a copy whose line is used again: a
     mode of "choose one that hasn't been chosen" (what stands beside the modes comes
-    with every one), or what a trigger gives for the card itself ("you may sacrifice
-    it. If you do, ...")."""
+    with every one), what a trigger gives for the card itself ("you may sacrifice
+    it. If you do, ..."), what comes behind the card's own end in the line's chain,
+    and the one card Hideaway exiles (CR 702.75a)."""
+    if getattr(link, "verb", "") == "HideawayConceal":
+        return True
     root = cast("Any", unit.node)
+    after = after_its_own_end(root)
+    if after and any(gates.does(link, part) for part in after):
+        return True
     modal = getattr(getattr(root, "execute", None) or root, "modal", None)
     if any(tag_of(c) == _EACH_MODE_ONCE for c in list_field(modal, "constraints")):
         return getattr(link, "option", None) is not None

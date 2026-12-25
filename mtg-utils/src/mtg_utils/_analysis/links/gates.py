@@ -45,6 +45,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     waits_on_the_named_death,
 )
 from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
+from mtg_utils._card_ir.oracle.oracle_trigger import guards_its_event
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import _MANA_LETTER
 
@@ -991,7 +992,7 @@ def _of_its_sentence(node: object, link: object) -> object | None:
         return None
     found = []
     for effect in iter_typed_nodes(node):
-        if _does(link, effect):
+        if does(link, effect):
             chain = gating_wrappers(node, effect)
             conds = [getattr(one, "condition", None) for one in chain.wrappers]
             found.append([c for c in conds if isinstance(c, TypedMirrorNode)])
@@ -999,7 +1000,7 @@ def _of_its_sentence(node: object, link: object) -> object | None:
     return found[0][0] if alone else None
 
 
-def _does(link: object, effect: object) -> bool:
+def does(link: object, effect: object) -> bool:
     """Whether ``effect`` is the instruction ``link`` reads, by its verb and, of a
     token, by whether it is a creature."""
     from mtg_utils._analysis.links.bodies import BodyLink, MadeBodyLink
@@ -1063,6 +1064,13 @@ def conditions_of_the_line(unit: AbilityUnit) -> tuple[object, ...]:
     (CR 602.5). What an effect asks as it resolves is not among them."""
     stated = getattr(unit.node, "condition", None) if unit.origin == "trigger" else None
     asked = [stated] if isinstance(stated, TypedMirrorNode) else []
+    if not asked and unit.origin == "trigger":
+        # phase writes an intervening "if" on the instruction; our parser says which
+        # one stands behind the event (retires once phase types it on the trigger)
+        said = str(getattr(unit.node, "description", "") or "")
+        held = getattr(getattr(unit.node, "execute", None), "condition", None)
+        if isinstance(held, TypedMirrorNode) and guards_its_event(said):
+            asked = [held]
     return (*asked, *restricting_conditions(unit.node))
 
 
@@ -1112,7 +1120,7 @@ def _asked_as_it_resolves(link: object, card: dict) -> bool:
         for cond in _stated(unit.node)
         if cond not in of_the_line and not (taken and tag_of(cond) in _OF_AN_OFFER)
     ]
-    done = [part for part in iter_typed_nodes(unit.node) if _does(link, part)]
+    done = [part for part in iter_typed_nodes(unit.node) if does(link, part)]
     return bool(left) and (
         not done
         or any(
