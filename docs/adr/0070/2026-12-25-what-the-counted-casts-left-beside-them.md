@@ -13,3 +13,9 @@
 - **A creature and its Adventure or Omen.** How often the creature follows its spell is what makes the permanent come as
   often as its own copies did, where the file holds its arrivals (`own_counts.arrivals`); else its kind's share over the
   kind's mean spell (`arrival.json`, `spell_casts`), no longer over the casts of a spell of this card's price.
+
+## BEFORE ANYTHING READS THESE
+
+Only the board with the counts on moves. A face-down line's figure is now one casting's: it is not to be laid against a
+figure read before 2026-12-25 as the same quantity. `flash_ambush.json`'s `own_casts` and `arrival.json`'s `spell_casts`
+are written over those files by `impact/mend-own-casts/`'s two scripts: a rerun of either measurement writes them again.

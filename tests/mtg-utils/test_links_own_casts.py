@@ -237,6 +237,7 @@ def test_the_permanent_follows_its_spell_as_often_as_it_arrives(name, low, high)
     assert low <= sum(arrival.casts) + sum(arrival.later) <= high
 
 
+# invariant: an Omen stayed seldom followed; only the Adventure's bound moved
 def test_an_omens_creature_seldom_follows_its_spell():
     """Of an Adventure's spells most are followed by the creature; an Omen is shuffled
     away (CR 721.3), its creature is another draw's."""
@@ -529,6 +530,7 @@ def test_a_counter_on_its_groups_curve_stops_as_often_as_it_is_cast():
         ("Abzan Guide", True),
     ],
 )
+# invariant: what is stated did not move; `is_read` of a plain count did
 def test_a_share_of_the_count_is_stated_and_the_count_is_not(name, stated):
     arrival = ways.as_cast(testkit.test_card(name), COUNTED).arrival
     assert ways.is_stated(arrival) is stated
