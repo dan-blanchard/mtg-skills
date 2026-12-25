@@ -8,13 +8,20 @@ import dataclasses
 import pytest
 
 from mtg_utils import testkit
+from mtg_utils._analysis import value_readout as vr
+from mtg_utils._analysis.links import ambush_impact as ai
 from mtg_utils._analysis.links import animated as an
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import face_down as fd
 from mtg_utils._analysis.links import faces as fc
 from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import life_impact as li
+from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import own_casts, ways
 from mtg_utils._analysis.links import own_counts as oc
+from mtg_utils._analysis.links import protection as pr
+from mtg_utils._analysis.links import save_impact as si
+from mtg_utils._analysis.links import trick_impact as ti
 from mtg_utils._analysis.links.impact import BOARDS, BRAWL, LIMITED
 
 COUNTED = BOARDS["limited"]
@@ -301,3 +308,153 @@ def test_a_warped_copy_stays_from_its_printed_mana_on():
         bp.presence(way, own_casts.for_its_stay(way, on)).value
     )
     assert an.presence(way, on).value < bp.presence(way, on).value
+
+
+# ── Lands ────────────────────────────────────────────────────────────────────
+
+
+def _read_on(name, board):
+    card = testkit.test_card(name)
+    [(way, on)] = ways.card_ways(card, board)
+    return way, on
+
+
+def test_a_lands_plays_are_its_casts():
+    """Scoured Barrens, played .94 a seen copy where a permanent of no mana is cast
+    .80: what it does as it enters, gaining 1 life, comes as often (at the share of
+    any ability that comes about, .95)."""
+    way, on = _read_on("Scoured Barrens", COUNTED)
+    assert dict(own_casts.plays(way, on)) == pytest.approx(
+        {t: n for t, n in _of_the_file(way).items() if n}
+    )
+    [link] = li.card_life_links(way)
+    kind = li.link_moved(link, *_read_on("Scoured Barrens", LIMITED)).yours
+    assert 0.74 <= kind <= 0.77
+    assert 0.88 <= li.link_moved(link, way, on).yours <= 0.91
+
+
+def test_a_tapped_land_costs_what_its_own_turns_cost():
+    """Evolving Wilds: each own turn's plays times the share of tapped drops whose mana
+    had a use there. A third of its copies come on turn 1, where a land tapped costs
+    little."""
+    way, on = _read_on("Evolving Wilds", COUNTED)
+    tapped = [k for k in mi.card_mana_links(way) if k.kind == mi.TAPPED_ENTRY]
+    by_hand = sum(
+        n * mi.tapped_price_on(t, "as_played") for t, n in _of_the_file(way).items()
+    )
+    assert 0.25 <= by_hand <= 0.29
+    assert mi.tapped_entries_price(tapped, way, on) == pytest.approx(-by_hand)
+
+
+@pytest.mark.parametrize("name", ["Den of the Bugbear", "Shire Terrace"])
+def test_a_price_counted_a_drop_is_paid_as_often_as_the_land_is_played(name):
+    """A land tapped under a condition and one cracked for another carry the turns of
+    their kind's drops in their price: the own plays say how many drops there are."""
+    way, on = _read_on(name, COUNTED)
+    tapped = [k for k in mi.card_mana_links(way) if k.kind == mi.TAPPED_ENTRY]
+    drop = mi.tapped_entries_price(tapped, *_read_on(name, LIMITED))
+    played = sum(oc.of(way).casts)
+    assert 0.8 < played < 1
+    assert mi.tapped_entries_price(tapped, way, on) == pytest.approx(played * drop)
+
+
+def test_a_land_paid_for_as_it_enters_is_played_from_turn_two_on():
+    """Command Bridge asks a permanent tapped as it enters: its price on its own plays,
+    none on turn 1."""
+    way, on = _read_on("Command Bridge", COUNTED)
+    tapped = [k for k in mi.card_mana_links(way) if k.kind == mi.TAPPED_ENTRY]
+    drop = mi.tapped_entries_price(tapped, *_read_on("Command Bridge", LIMITED))
+    price = mi.tapped_entries_price(tapped, way, on)
+    assert 0.75 * drop > price > sum(oc.of(way).casts) * drop
+
+
+def test_the_life_a_land_asks_is_paid_on_its_own_plays():
+    """Watery Grave: 2 life on each play whose mana had a use."""
+    way, on = _read_on("Watery Grave", COUNTED)
+    [link] = li.card_life_links(way)
+    by_hand = sum(
+        n * mi.tapped_price_on(t, "use") for t, n in _of_the_file(way).items()
+    )
+    assert li.link_moved(link, way, on).yours == pytest.approx(-2 * by_hand)
+    assert 0.6 <= 2 * by_hand <= 0.85
+
+
+def test_the_land_a_land_takes_goes_on_the_turn_it_is_played():
+    """Arid Archway returns a land as it enters: the mana of a land from the next turn
+    on, by its own plays, no longer all of it from turn 1."""
+    way, on = _read_on("Arid Archway", COUNTED)
+    before = mi.land_losses(*_read_on("Arid Archway", LIMITED))
+    assert 0.4 * before < mi.land_losses(way, on) < 0.7 * before
+
+
+def test_a_spell_with_a_land_behind_is_cast_as_counted_and_its_land_left_alone():
+    """Akoum Warrior // Akoum Teeth: the file holds the creature's casts, .27 a seen
+    copy, and no play of the land: the land's price stands."""
+    way, on = _read_on("Akoum Warrior // Akoum Teeth", COUNTED)
+    assert 0.25 <= sum(_by_turn(way, on).values()) <= 0.29
+    assert own_casts.plays(way, on) is None
+
+
+# ── What a cast is worth, counted on other cards ─────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"), [("Defiant Strike", 1.08, 1.14), ("Bulk Up", 0.87, 0.93)]
+)
+def test_a_trick_is_worth_its_own_casts_over_the_casts_of_the_measured_ones(
+    name, low, high
+):
+    """A trick's kills are counted a seen copy of the row's tricks, .71 to .76 of them
+    cast: a counted trick's are a cast's, times its own casts (Defiant Strike, which
+    draws a card, .85; Bulk Up .64)."""
+    way, on = _read_on(name, COUNTED)
+    [link] = [k for k in ti.card_boost_links(way) if ti.link_trick(k, way, on).kills]
+    got = ti.link_trick(link, way, on)
+    row = ti.trick_inputs()["rows"][got.row]
+    own = sum(oc.of(way).casts)
+    assert low <= own / row["cast_share"] <= high
+    assert got.kills == pytest.approx(row["kills"] / row["cast_share"] * own)
+    before = ti.link_trick(link, *_read_on(name, LIMITED))
+    assert before.kills == pytest.approx(row["kills"])
+
+
+def test_a_save_is_worth_its_own_casts_over_the_casts_of_the_measured_ones():
+    """Snakeskin Veil, cast .694 a seen copy where the saves counted were cast .686: a
+    creature kept 1.01 times as often as a seen copy of those."""
+    card = testkit.test_card("Snakeskin Veil")
+    way, on = _read_on("Snakeskin Veil", COUNTED)
+    [link] = pr.card_protection_links(way)
+    got, before = si.link_save(link, way, on), si.link_save(link, card, LIMITED)
+    share = si.save_inputs()["cells"][got.cell]["cast_per_seen"]
+    assert got.kept / before.kept == pytest.approx(sum(oc.of(card).casts) / share)
+    assert 0.98 <= got.kept / before.kept <= 1.04
+
+
+def test_an_ambush_is_worth_its_own_casts_over_its_kinds():
+    """The rows of a flash creature hold its arrivals on their turn and no count of all
+    its casts: its kind's stand for them."""
+    card = testkit.test_card("Brineborn Cutthroat")
+    way, on = _read_on("Brineborn Cutthroat", COUNTED)
+    ratio, _inputs = ai._on_board(way, on)
+    own, kind = sum(oc.of(card).casts), sum(_casts(card, LIMITED).values())
+    assert ratio == pytest.approx(own / kind)
+    assert ratio != pytest.approx(1, abs=0.01)
+
+
+# ── What the readout says ────────────────────────────────────────────────────
+
+
+def test_the_readout_names_the_count_beside_the_kind():
+    said = vr.casts_said(testkit.test_card("Howler's Heavy"), COUNTED)
+    assert said == "counted: 0.19 a copy, 72,888 copies, DFT (its kind: 0.80)"
+    few = vr.casts_said(testkit.test_card("Drill Too Deep"), COUNTED)
+    assert ", on its kind's turns (its kind: 0.7" in few
+    later = vr.casts_said(testkit.test_card("Loan Shark"), COUNTED)
+    assert ", the hand, or exile later (its kind: " in later
+
+
+def test_the_readout_holds_it_only_where_the_counts_are_read():
+    card = testkit.test_card("Howler's Heavy")
+    held = vr.readout_json(vr.card_readout(card, COUNTED))
+    assert held["casts"].startswith("counted: 0.19 a copy")
+    assert "casts" not in vr.readout_json(vr.card_readout(card, LIMITED))

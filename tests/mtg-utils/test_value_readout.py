@@ -26,7 +26,8 @@ from mtg_utils._tuner import TuneParams, tune
 from mtg_utils.hydrated_deck import HydratedDeck
 
 COMMANDER = im.BOARDS["commander"]
-LIMITED = im.BOARDS["limited"]
+#: A card of its kind: what the counted board adds is ``test_links_own_casts``' own.
+LIMITED = im.LIMITED
 
 
 def _read(name: str, board: im.Board = COMMANDER) -> vr.CardReadout:
@@ -589,7 +590,7 @@ def test_the_records_hold_no_field_that_sums():
     ]  # fmt: skip
     assert [f.name for f in dataclasses.fields(vr.CardReadout)] == [
         "name", "board", "families", "coverage", "not_read", "errors", "gift",
-        "prices",
+        "prices", "casts",
     ]  # fmt: skip
 
 

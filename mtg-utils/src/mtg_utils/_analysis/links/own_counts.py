@@ -92,6 +92,10 @@ Curve = tuple[float, ...]
 Profile = tuple[tuple[float, float], ...]
 
 
+#: ``Own.cast_from`` of a card the file says nothing more of.
+FROM_HAND = "the hand"
+
+
 class Own(NamedTuple):
     """How often one average copy of a card was cast, by own turn."""
 
@@ -101,7 +105,7 @@ class Own(NamedTuple):
     #: Which casts these are: the first from the hand, unless the file says otherwise (a
     #: plotted or suspended card's from exile too, CR 702.170d and 702.62a; of a Siege
     #: the copies that left the hand, since the log hardly lists its cast).
-    cast_from: str = "the hand"
+    cast_from: str = FROM_HAND
     #: Whether so many copies were seen that the turns are the card's own, not only how
     #: often it is cast.
     by_turn: bool = True
@@ -179,7 +183,7 @@ def of(card: dict) -> Own | None:
     entry = _entry(card)
     if entry is None or not _enough(entry) or "casts" not in entry:
         return None
-    casts, zone = tuple(entry["casts"]), entry.get("cast_from", "the hand")
+    casts, zone = tuple(entry["casts"]), entry.get("cast_from", FROM_HAND)
     enough = entry["copies"] >= table()["meta"]["own_curve_copies"]
     return Own(casts, entry["copies"], entry["sets"], zone, enough)
 
