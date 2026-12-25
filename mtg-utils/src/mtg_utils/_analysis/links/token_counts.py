@@ -836,17 +836,18 @@ def _things_alive(
     board: Board,
     turn: int,
     *,
+    at: Moment,
     but: str,
     came: int | None,
 ) -> float:
     """How many predefined tokens of a kind the card's own lines have made are still
     there on own turn ``turn``, for each copy out then (:func:`_Copies`): made at their
-    line's uses on an earlier turn, each used as often as a made one is counted used
-    (``general_inputs.json``'s ``token_cracked``), spread evenly over the turns the game
-    has left (stated)."""
+    line's uses on an earlier turn, or earlier in this one (``at``), each used as often
+    as a made one is counted used (``general_inputs.json``'s ``token_cracked``), spread
+    evenly over the turns the game has left (stated)."""
     from mtg_utils._analysis.links.deaths import event_facts
     from mtg_utils._analysis.links.effect_events_impact import unit_use_turns
-    from mtg_utils._analysis.links.impact import _figure
+    from mtg_utils._analysis.links.impact import PASSED_STEPS, _figure
 
     copies, total = _copies(card, board, came), 0.0
     used = float(_figure("token_cracked", "value"))
@@ -854,12 +855,15 @@ def _things_alive(
         if f"{tree.name}|{index}" == but:
             continue
         unit = tree.units[index]
-        lag = max(0, int(cast("int", event_facts(tree, unit).get("chapter") or 0)) - 1)
+        facts = cast("dict[str, Any]", event_facts(tree, unit))
+        lag = max(0, (facts.get("chapter") or 0) - 1)
+        begins = facts.get("step") in PASSED_STEPS
+        when = _AT_STEP.get(facts.get("step", ""), Moment.MAIN)
         again = unit_repeats(unit, tree, attacks_again=True)
         for on, times in unit_use_turns(
             card, tree.name, index, board, node, unfed=True
         ):
-            if on >= turn:
+            if on > turn or (on == turn and not (begins or when < at)):
                 continue
             left = sum(board.reaches[on:]) / board.reaches[on]
             there = 1 - used * min(1.0, (turn - on) / left)
@@ -934,7 +938,7 @@ def own_number(
         came=came,
     )
     return sum(one.count for one in own) + _things_alive(
-        card, narrowed, board, turn, but=unit, came=came
+        card, narrowed, board, turn, at=moment(link), but=unit, came=came
     )
 
 

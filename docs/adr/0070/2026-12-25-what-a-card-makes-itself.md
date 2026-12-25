@@ -31,5 +31,6 @@ they have without its own, and what feeds a maker's event is left out.
 
 - LOW: a token copying a creature nobody knows, one an option of a choice makes, one made as the card dies, one of
   another face of the card; Horn of Gondor's own loop (the logs: 3.55 tokens a use, 2.1 read).
+- Removal whose size counts such things reads one turn for all its uses, ONE at least (Smaug the Magnificent as before).
 - A must-attack token reads as any of its size: the attacks its player would not choose are taken as blocked (stated).
 - A creature the card TURNS INTO the kind (Beorn the Fierce's Bears) is not among its own yet.

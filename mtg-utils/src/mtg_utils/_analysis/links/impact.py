@@ -3015,16 +3015,20 @@ def with_count(card: dict, link: DeathLink, board: Board, turn: float) -> DeathL
     Swamps, half your creatures for a tribe, the stated colours for domain and
     converge; Dan's decisions of 2026-11-30). A REPEATING source's size no key of
     those says is read at what it counts that turn (``how_many.one_use``), ONE where no
-    file answers: a kill of any size is read of a kill made once (G691, G727)."""
+    file answers, and ONE at least of what the card's own lines make (one turn stands
+    for all its uses here, and less than one Treasure would read as none): a kill of any
+    size is read of a kill made once (G691, G727)."""
     if link.counts == "x-targets":
         return link
     if not link.counts:
         if not (link.counted_amount or link.any_size) or not _repeats(link, board):
             return link
-        from mtg_utils._analysis.links.how_many import one_use
+        from mtg_utils._analysis.links.how_many import makes_its_own, one_use
 
-        own_turn = max(1, round(turn))
-        size = one_use(link.amount_at or ("", 1), link, card, board, own_turn)
+        own_turn, amount = max(1, round(turn)), link.amount_at or ("", 1)
+        size = one_use(amount, link, card, board, own_turn)
+        if size is not None and makes_its_own(amount[0], card):
+            size = max(1.0, size)
         return replace(link, count_size=max(1.0 if size is None else size, 1e-9))
     from mtg_utils._analysis.links.mana_impact import count_on
 

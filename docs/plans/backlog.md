@@ -8975,3 +8975,16 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   does: `row_holds` is the question. No figure or status of the 169 cards with such a word moves (limited, Brawl).
 - **The share of a colour's creatures in the decks that play that colour**, counted from the logs: a card of the colour
   it asks about reads the condition value (.7) until then.
+
+### Left by "what a card makes itself belongs to the group and the amount its own lines name" (2026-12-25)
+
+- **A creature the card turns into the kind for good** (Beorn the Fierce's Bears, Jenova, Ancient Calamity's Mutants, Guide of Souls,
+  Olivia, Mobilized for War) is not among its own: `token_counts.own_tokens` reads made tokens alone.
+- **A pick of a kind the card makes** ("target Goblin you control": `boost_impact.pick_reach`), a condition on one ("if you control a
+  Goblin": `gates.brings_its_own` keeps its word) and a mana ability handed to the kind (Path of Annihilation's two Spawns, once a game)
+  do not ask the reader yet.
+- **An event or a stock the card's own lines feed**: energy (Thriving Skyclaw's first attack), a card its first line takes out of a
+  graveyard (Along the Crooked Way), a land made a creature that taps for mana (Badgermole Cub), an opponent's discard
+  (Tinybones, Bauble Burglar): rows missing in `fed._DOES`.
+- **The tribe of a mana ability** on a card that makes none of it stays half of your creatures (`mana_impact.TRIBE_SHARE`), beside the
+  counted share everything else asks.
