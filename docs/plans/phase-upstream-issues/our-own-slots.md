@@ -114,3 +114,24 @@ the fact; **Looked for**, the types read and the words they were searched by.
   lets a player look at any time for as long as it lasts; the ruling on Smoke Teller says that this look is once, as the ability
   resolves, and gives no leave to look again.
 - **Looked for** on 2026-12-25 in `Effect`, `StaticMode`, by `look`, `facedown`, `face`, `reveal`.
+
+## QuantityRef::UnlockedDoorCount
+
+- **Says**: "unlocked doors" (Misty Salon: "the number of unlocked doors among Rooms you control").
+- **Declared** in `types/ability.rs`, `QuantityRef`, beside `ObjectCountDistinct`:
+
+```rust
+    /// CR 709.5c: number of unlocked halves ("doors") among the permanents matching `filter`. With `qualities` the number of
+    /// different values among them ("eight or more different names among unlocked doors").
+    UnlockedDoorCount {
+        filter: TargetFilter,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        qualities: Vec<SharedQuality>,
+    },
+```
+
+- **Without it**: no `qualities` means every unlocked door. No line our parser reads today names one: Promising Stairs' waits.
+- **Today**: Misty Salon's line is parked (`unparsed_quantity`), Rampaging Soulrager's condition is left as text, and Promising Stairs
+  loses its condition: you win without one. `ObjectCount` counts Rooms, not their halves; `ObjectCountDistinct` counts a permanent
+  once, and a Room with both doors unlocked has two names.
+- **Looked for** on 2026-12-25 in `QuantityRef`, `FilterProp`, `AbilityCondition`, by `door`, `room`, `unlock`, `half`.

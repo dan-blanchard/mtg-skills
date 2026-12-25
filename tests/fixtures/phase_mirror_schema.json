@@ -16402,7 +16402,7 @@
     {
       "ckey": "filter",
       "tag": "Typed",
-      "count": 7797,
+      "count": 7798,
       "fields": {
         "controller": {
           "kinds": [
@@ -16410,19 +16410,19 @@
             "str",
             "variant1"
           ],
-          "seen": 7797
+          "seen": 7798
         },
         "properties": {
           "kinds": [
             "list"
           ],
-          "seen": 7797
+          "seen": 7798
         },
         "type_filters": {
           "kinds": [
             "list"
           ],
-          "seen": 7797
+          "seen": 7798
         }
       }
     },
@@ -23218,6 +23218,19 @@
       "tag": "TurnsTaken",
       "count": 6,
       "fields": {}
+    },
+    {
+      "ckey": "qty",
+      "tag": "UnlockedDoorCount",
+      "count": 1,
+      "fields": {
+        "filter": {
+          "kinds": [
+            "tagged"
+          ],
+          "seen": 1
+        }
+      }
     },
     {
       "ckey": "qty",

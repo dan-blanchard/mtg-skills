@@ -208,12 +208,26 @@ def _devoured(ctx: ParseContext) -> comb.Parser[dict]:
     return map_opt(say(NOUN, _itself(ctx), "devoured"), count)
 
 
+def _doors(ctx: ParseContext) -> comb.Parser[dict]:
+    """ "Unlocked doors among Rooms you control": the halves of those that are
+    unlocked (CR 709.5c), a slot of ours. A Room may have two."""
+
+    def count(read: list) -> dict | None:
+        _door, (kinds, _joints) = read
+        rooms = all(f.types == ({"Subtype": "Room"},) and not _zoned(f) for f in kinds)
+        return _ref("UnlockedDoorCount", filter=joined(kinds)) if rooms else None
+
+    door = comb.alt(lit("doors"), lit("door"))
+    return map_opt(say("unlocked", door, "among", filters(ctx)), count)
+
+
 def counted(ctx: ParseContext) -> comb.Parser[dict]:
     """What "the number of" or "for each" counts."""
 
     def go(s: str) -> tuple[dict, str] | None:  # built where the words come to it
         zones = comb.alt(_IN_A_ZONE, _OF_A_KEYWORD)
-        there = comb.alt(_colors(ctx), _devoured(ctx), _objects(ctx), those(ctx))
+        kinds = _devoured(ctx), _doors(ctx), _objects(ctx), those(ctx)
+        there = comb.alt(_colors(ctx), *kinds)
         what = comb.alt(zones, there)
         return what.run(s)
 

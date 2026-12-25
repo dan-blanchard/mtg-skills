@@ -18,11 +18,12 @@ from test_oracle_slots import (
 )
 
 from mtg_utils._analysis.links import ability_classes as ac
-from mtg_utils._analysis.links import card_kinds
+from mtg_utils._analysis.links import card_kinds, how_many
 from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links.draws import card_draw_links
-from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils._analysis.links.families import card_row
+from mtg_utils._analysis.links.impact import LIMITED
+from mtg_utils._analysis.links.token_bodies import card_token_body_links
 from mtg_utils._card_ir.oracle import read_own_words
 from mtg_utils._card_ir.oracle.walk import links, places
 from mtg_utils._card_ir.trees import corrected_record
@@ -226,3 +227,55 @@ def test_a_look_is_information_alone(card):
     assert _silent(test_card(card)) == set()
     # and it is still a card that asks for face-down creatures
     assert "facedown_matters" in {s.key for s in test_signals(card)}
+
+
+# ── how many doors are unlocked ─────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("words", "read"),
+    [
+        ("create an X/X blue Spirit creature token, where X is the number of {}", True),
+        (
+            "create two X/X blue Spirit creature tokens, where X is the number of {}",
+            True,
+        ),
+        (
+            "create an X/1 blue Spirit creature token, where X is the number of {}",
+            False,
+        ),
+        ("create an X/X blue Spirit creature token for each of the {}", False),
+        ("draw cards equal to the number of {}", True),
+        ("create an X/X blue Spirit creature token", False),
+    ],
+)
+@pytest.mark.parametrize(
+    ("doors", "counts"),
+    [
+        ("unlocked doors among Rooms you control", True),
+        ("doors among Rooms you control", False),
+        ("locked doors among Rooms you control", False),
+        ("unlocked doors among permanents you control", False),
+        ("unlocked doors", False),
+        ("unlocked doors of Rooms you control", False),
+    ],
+)
+def test_other_words_beside_the_doors_are_not_read(words, read, doors, counts):
+    place = _place("Misty Salon", "When you unlock")
+    spoken = "When you unlock this door, " + words.format(doors) + "."
+    assert (_written(place, spoken) is not None) == (read and counts)
+
+
+def test_a_token_of_x_by_x_is_written_as_phase_writes_it():
+    """Seed Guardian: "an X/X green Elemental creature token, where X is ..."."""
+    place = _place("Seed Guardian", "When ~ dies")
+    assert _written(place, place.words) == _phases(place)
+
+
+def test_misty_salons_spirit_is_one_by_one_at_least():
+    """The door just unlocked is one of them (CR 709.5c); no file counts more."""
+    [link] = card_token_body_links(test_card("Smoky Lounge // Misty Salon"))
+    assert link.sized_by == how_many.DOORS
+    for turn in (2, 5, 8):
+        levels = how_many.levels(how_many.DOORS, LIMITED, turn, out=False, itself=False)
+        assert levels == ((1, 1.0),)

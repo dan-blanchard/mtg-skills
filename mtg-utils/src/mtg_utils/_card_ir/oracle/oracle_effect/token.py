@@ -22,6 +22,7 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     KEYWORDS,
     SUBTYPE,
     TOKENS,
+    X,
     fixed,
     lit,
     map_opt,
@@ -35,8 +36,12 @@ from mtg_utils._card_ir.oracle.oracle_target import one_thing
 _KNOWN = one_of(
     {k: k for k in ("Blood", "Clue", "Food", "Gold", "Map", "Powerstone", "Treasure")}
 )
-_SIZE = comb.seq(comb.Parser(_digits), comb.tag("/"), comb.Parser(_digits)).map(
-    lambda read: (read[0], read[2])
+#: "2/2", and "X/X", whose X is told behind the sentence.
+_SIZE = comb.alt(
+    comb.seq(comb.Parser(_digits), comb.tag("/"), comb.Parser(_digits)).map(
+        lambda read: (fixed(read[0]), fixed(read[2]))
+    ),
+    comb.value(({"type": "Quantity", "value": X},) * 2, lit("X/X")),
 )
 _COLORS = comb.alt(
     separated(COLOR, ", and ", ", ", " and ").map(lambda read: read[0]),
@@ -122,8 +127,8 @@ def _creature(read: list) -> Body:
         count,
         tapped=tapped is not None,
         name=" ".join(names),
-        power=fixed(power),
-        toughness=fixed(toughness),
+        power=power,
+        toughness=toughness,
         types=kinds,
         colors=colors,
         keywords=held if isinstance(held, list) else [],

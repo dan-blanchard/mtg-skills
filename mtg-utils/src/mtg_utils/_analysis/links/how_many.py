@@ -102,6 +102,9 @@ DEEDS = NEW + "deeds"
 #: floor); only those of a kind, of which there may well be none: NONE, with its word.
 DEVOURED = NEW + "devoured"
 DEVOURED_KIND = NEW + "devoured_kind"
+#: The unlocked doors among your Rooms (CR 709.5c): ONE, a floor, for the count is asked
+#: as one of them is unlocked; how many more there are no file holds.
+DOORS = NEW + "doors"
 UNREAD_KIND = "unsized: how many of a kind it devoured, which no file holds"
 #: The word of an amount read at :data:`DEEDS`.
 NOBODY_COUNTS = "unsized: a count of what you did this turn, which no file holds"
@@ -226,6 +229,9 @@ def key_of(qty: object) -> str:
         return SOME
     if tag == "DevouredCount":
         return DEVOURED_KIND if tag_of(getattr(q, "filter", None)) else DEVOURED
+    if tag == "UnlockedDoorCount":
+        mine = getattr(getattr(q, "filter", None), "controller", None) == "You"
+        return DOORS if mine and not list_field(q, "qualities") else ""
     if tag == "Power":
         return "" if whose in ("Source", None) else POWER
     if tag == "ZoneChangeCountThisTurn":
@@ -831,7 +837,7 @@ def levels(key: str, board: Board, turn: int, *, out: bool, itself: bool) -> Spr
         return ((0, 1.0),)
     if not answered(key, board):
         return ()
-    if key == SOME:
+    if key in (SOME, DOORS):
         return ((1, 1.0),)
     if key == DEVOURED:
         there = one_to_devour(board, turn)

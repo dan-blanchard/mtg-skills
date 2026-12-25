@@ -139,4 +139,22 @@ SLOTS: tuple[Slot, ...] = (
             ),
         ),
     ),
+    Slot(
+        name="QuantityRef::UnlockedDoorCount",
+        looks=(Look(says="UnlockedDoorCount"),),
+        nodes=(
+            Node(
+                at="qty",
+                node={
+                    "type": "UnlockedDoorCount",
+                    "filter": {
+                        "type": "Typed",
+                        "type_filters": [{"Subtype": "Room"}],
+                        "controller": "You",
+                        "properties": [],
+                    },
+                },
+            ),
+        ),
+    ),
 )

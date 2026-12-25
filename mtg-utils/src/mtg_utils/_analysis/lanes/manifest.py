@@ -854,7 +854,8 @@ SERVED_SIGNAL_KEYS: frozenset[str] = frozenset(
 # the making of it), typed ``EnchantedIsFaceDown`` condition (Unable to
 # Scream) and static ``mode == "CantBeTurnedFaceUp"`` (Karlov Watchdog),
 # and a ``turn``-named ``Unimplemented`` residue read (Showstopping
-# Surprise/Backslide, Exiled Doomsayer's morph-cost tax), plus a unit-scoped last-resort text hook
+# Surprise/Backslide, Exiled Doomsayer's morph-cost tax), plus a
+# unit-scoped last-resort text hook
 # (Qarsi Deceiver, Revealing Wind, Lens of Clarity, Spy Network,
 # Illusionary Mask) gated by a maker-idiom exclusion regex (reminder-
 # completion / "exile ... face-down pile" gambit / self ETB-parity

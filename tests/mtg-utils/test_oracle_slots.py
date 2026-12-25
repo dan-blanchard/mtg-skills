@@ -63,6 +63,8 @@ STILL_OPEN: dict[str, str] = {
     "Nick Fury, Agent of S.H.I.E.L.D.": "phase drops the condition on the card put",
     "Tetzin, Gnome Champion": "a trigger's event, whose adjective is a subtype",
     "The Golden-Gear Colossus": "phase drops what the target is, and whose",
+    "Rampaging Soulrager": "a static with a condition, 'two or more' of them",
+    "Promising Stairs": "phase drops the condition on the win",
 }
 
 ZOMBIES = {
@@ -394,6 +396,9 @@ def test_our_nodes_are_the_shapes_and_the_slots():
         "The Golden-Gear Colossus",
         "Smoke Teller",
         "Aven Soulgazer",
+        "Misty Salon",
+        "Rampaging Soulrager",
+        "Promising Stairs",
     ],
 )
 def test_phase_reads_the_line_as_before_canary(card):
@@ -470,6 +475,7 @@ ANOTHER_CAME = {
     **ENTRIES,
     "filter": {**_of("Creature"), "properties": [{"type": "Another"}]},
 }
+DOORS = {"type": "UnlockedDoorCount", "filter": _of({"Subtype": "Room"}, "You")}
 DEVOURED_ALL = {"type": "DevouredCount"}
 DEVOURED_VAMPIRES = {**DEVOURED_ALL, "filter": _of({"Subtype": "Vampire"})}
 
@@ -529,6 +535,13 @@ BOUNTY, WITHERED = _with_a_counter("bounty"), _with_a_counter("M1M1")
         ("Grave Scrabbler", "When ~ enters", "madness", "prowl", "CastVariantPaid"),
         ("Smoke Teller", "{1}{U}", "Look at", "Destroy", "Destroy"),
         ("Aven Soulgazer", "{2}{W}", "Look at", "Tap", "SetTapState"),
+        (
+            "Misty Salon",
+            "When you unlock",
+            "unlocked doors among Rooms",
+            "creatures",
+            "ObjectCount",
+        ),
     ],
 )
 def test_the_rest_of_the_line_is_read(card, starts, phrase, nearest, form):
@@ -574,6 +587,30 @@ def test_the_rest_of_the_line_is_read(card, starts, phrase, nearest, form):
             "Vampire it devoured",
             VAMPIRES,
             DEVOURED_VAMPIRES,
+        ),
+        (
+            "Angel of Renewal",
+            "When ~ enters",
+            "creature you control",
+            "unlocked door among Rooms you control",
+            CREATURES,
+            DOORS,
+        ),
+        (
+            "Ajani, Wise Counselor",
+            "[+2]",
+            "creature you control",
+            "unlocked door among Rooms you control",
+            CREATURES,
+            DOORS,
+        ),
+        (
+            "Craterhoof Behemoth",
+            "When ~ enters",
+            "is the number of creatures you control",
+            "is the number of unlocked doors among Rooms you control",
+            CREATURES,
+            DOORS,
         ),
         (
             "Wary Farmer",
