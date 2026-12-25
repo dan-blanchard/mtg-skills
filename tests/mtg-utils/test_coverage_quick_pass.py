@@ -556,6 +556,7 @@ LEFT_ALONE = {
     ("arrivals_impact", "_ORDER"): "the arrivals batch (Q4) adds QUICK to it (G291.9)",
     ("arrivals_impact", "_worst"): "the arrivals batch (Q4) adds QUICK to it (G291.9)",
     ("boosts", "_worst_how"): "ranks amount kinds (fixed, counted, x), never a status",
+    ("trick_impact", "_rank"): "ranks a choice's modes by their events, never a status",
     ("noncreature_impact", "_status"): "folds _worse over statuses (pinned there)",
     ("cost_impact", "_rank"): "ranks by _ORDER (pinned through _weakest)",
 }

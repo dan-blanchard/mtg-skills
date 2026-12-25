@@ -145,10 +145,10 @@ def test_an_options_figures_are_no_other_options() -> None:
 
 
 def test_a_mode_taken_by_every_use_takes_no_share_of_the_casts() -> None:
-    """Two numbers read a mode on a SHARE of the casts for the whole card: a modal sweep
-    at the measured share that takes it (``Board.modal_sweep_share``), a modal pump at one
-    of its modes. Read for its own option, each use takes it: the full number. The whole
-    card's figure does not move."""
+    """A modal sweep reads on a SHARE of the casts for the whole card: the measured share
+    that takes it (``Board.modal_sweep_share``). Read for its own option, each use takes
+    it: the full number. A modal pump reads its full number for both: the modes of one
+    choice are compared, never divided by how many there are."""
     for board in BOARDS:
         (all_of, _worst) = im.impact(testkit.test_card("Slagstorm"), board, "theirs")
         alone = _options("Slagstorm", board)["modes", 0]["removal/theirs"].value
@@ -161,7 +161,7 @@ def test_a_mode_taken_by_every_use_takes_no_share_of_the_casts() -> None:
         pump = _options("Fatehold Charm", board)["modes", 2]
         for figure in boosts.figures:
             got = pump[f"boosts/{figure.part}"]
-            assert got.value == pytest.approx(3 * figure.value)
+            assert got.value == pytest.approx(figure.value)
             assert got.status == figure.status == fm.QUICK
 
 

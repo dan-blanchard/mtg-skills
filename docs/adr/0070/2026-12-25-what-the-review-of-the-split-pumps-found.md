@@ -26,4 +26,5 @@ This replaces, in the amendment above: the mean of two raises, and PG.1's count 
 
 - The double strike cell and PG.1's cell are one card each; the pump-of-one-power figures are stated, not counted.
 - A power or base size lowered into a raise of one (Metamorphic Blast) reads the half too (.044 killed).
-- A second raise on "another" creature (Mabel's Mettle, Rally Maneuver) is still left out, though both happen (backlog).
+- A second raise on "another" creature (Mabel's Mettle, Rally Maneuver) was left out here; it is added by "what one ability
+  does at once is added".

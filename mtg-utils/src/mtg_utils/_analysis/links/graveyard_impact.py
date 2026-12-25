@@ -49,7 +49,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple, cast
 
-from mtg_utils._analysis.links import gates
+from mtg_utils._analysis.links import gates, taken_together
 from mtg_utils._analysis.links.graveyard_moves import (
     GraveyardLink,
     card_graveyard_links,
@@ -349,7 +349,7 @@ def counted_links(card: dict) -> list[GraveyardLink]:
 
 
 def _by_unit(
-    scored: list[tuple[Cards, GraveyardLink]],
+    scored: list[tuple[Cards, GraveyardLink]], card: dict, board: Board
 ) -> list[tuple[Cards, GraveyardLink]]:
     """Links of one ability unit added (separate instructions), the best of its
     modes by :attr:`Cards.worth`."""
@@ -358,16 +358,18 @@ def _by_unit(
         units.setdefault(link.unit or link.ability, {}).setdefault(
             link.mode, []
         ).append((got, link))
-    out: list[tuple[Cards, GraveyardLink]] = []
-    for modes in units.values():
-        best: tuple[Cards, GraveyardLink] | None = None
-        for pairs in modes.values():
-            got = _total(g for g, _link in pairs)
-            if best is None or got.worth > best[0].worth:
-                best = (got, pairs[0][1])
-        if best is not None:
-            out.append(best)
-    return out
+    return taken_together.of_each_unit(
+        [
+            (_total(got for got, _link in pairs), pairs[0][1])
+            for modes in units.values()
+            for pairs in modes.values()
+        ],
+        card,
+        board,
+        worth=_worth,
+        plus=Cards.__add__,
+        times=Cards.times,
+    )
 
 
 def graveyard_cards_moved(card: dict, board: Board) -> GraveyardMoved:
@@ -396,7 +398,7 @@ def graveyard_cards_moved(card: dict, board: Board) -> GraveyardMoved:
     counted = [link for _got, link in scored]
     statuses = {input_status(link) for link in counted}
     return GraveyardMoved(
-        *_summed(_by_unit(scored), board),
+        *_summed(_by_unit(scored, card, board), board),
         reach=max((reach(link, board) for link in counted), default=0),
         left=tuple(left),
         status=("carried" if "carried" in statuses else "measured") if statuses else "",

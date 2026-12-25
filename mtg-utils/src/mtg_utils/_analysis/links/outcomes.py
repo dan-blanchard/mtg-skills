@@ -133,6 +133,9 @@ def decides(search: Sequence[Branch], put: Sequence[Branch]) -> bool:
 
 # ── the shared weighing ────────────────────────────────────────────────────────
 
+#: The origin a link's ``instruction`` has in a spell with no modes
+#: (``terms.place_of``): its lines are one use, whatever units phase makes of them.
+LINE = "line"
 #: The exclusive outcomes a condition picks between (:attr:`Branch.kind`): the
 #: arm its condition gives (``taken``) and the rest.
 CONDITIONED: frozenset[str] = frozenset({"instead", "otherwise", "if_not"})

@@ -95,6 +95,7 @@ from mtg_utils._analysis.links import (
     how_often,
     quick_pass,
     rare_conditions,
+    taken_together,
 )
 from mtg_utils._analysis.links.bodies import BodyLink, body_links, token_makers
 from mtg_utils._analysis.links.deaths import (
@@ -1161,12 +1162,11 @@ def _by_unit(
         units.setdefault(link.unit or link.ability, {}).setdefault(
             None if random else link.mode, []
         ).append((got, link))
-    out: list[tuple[Life, LifeLink]] = []
+    read: list[tuple[Life, LifeLink]] = []
     for modes in units.values():
-        best: tuple[Life, LifeLink] | None = None
         for pairs in modes.values():
-            read = gates.arm_share((link for _got, link in pairs), card, board)
-            value = _condition(None) if read is None else read
+            held = gates.arm_share((link for _got, link in pairs), card, board)
+            value = _condition(None) if held is None else held
             parts = [
                 combine(
                     [(got[part], link) for got, link in pairs],
@@ -1190,11 +1190,10 @@ def _by_unit(
                 )
             ):
                 got = Life()
-            if best is None or got.worth > best[0].worth:
-                best = (got, first)
-        if best is not None:
-            out.append(best)
-    return out
+            read.append((got, first))
+    return taken_together.of_each_unit(
+        read, card, board, worth=_worth, plus=Life.__add__, times=Life.times
+    )
 
 
 def _reads_its_own_doing(link: LifeLink) -> bool:

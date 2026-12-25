@@ -46,6 +46,7 @@ from mtg_utils._analysis.links import (
     nth_event,
     rare_conditions,
     spreads,
+    taken_together,
 )
 from mtg_utils._analysis.links.bodies import (
     BodyLink,
@@ -79,12 +80,14 @@ from mtg_utils._analysis.links.deaths import (
 )
 from mtg_utils._analysis.links.outcomes import (
     CONDITIONED,
+    LINE,
     Branch,
     GroupKey,
     arm_chance,
     arm_value,
     combine,
 )
+from mtg_utils._analysis.links.outcomes import add as _add
 from mtg_utils._analysis.links.supplies import Refill, Uses
 from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -103,6 +106,7 @@ from mtg_utils._card_ir.paid_costs import MODES, picks_of, split_id
 from mtg_utils._card_ir.trees import derived_memo, trees_for
 
 if TYPE_CHECKING:  # pragma: no cover
+    from mtg_utils._analysis.links.choices import Option
     from mtg_utils._analysis.links.deaths import Share
     from mtg_utils._analysis.links.draws import DrawLink
     from mtg_utils._analysis.links.life import LifeLink
@@ -1842,6 +1846,9 @@ class Board:
     #: for Commander; Brawl decks are singleton too): a cost that discards
     #: another card of the same name cannot be paid.
     singleton: bool = False
+    #: Of one player's creatures, those the other instructions of the use take: what a
+    #: further target of it finds (:func:`taken_beside`). 0 but in that one read.
+    taken: int = 0
     #: The share of games that see a second copy of a card the deck runs
     #: (drawn or in the opening hand), where the deck may hold one: what a
     #: cost discarding another card of the same name is paid in (grandeur —
@@ -2396,6 +2403,13 @@ class Board:
         (the spread of yours given one or more)."""
         spread = self.spread(side, turn, out=out)
         one = sum(share * (1.0 - named) ** count for count, share in spread)
+        if self.taken:
+            # another instruction of the use took some of one player's
+            left = sum(
+                share * (1.0 - named) ** max(0, count - self.taken)
+                for count, share in spread
+            )
+            return left * one ** (players - 1)
         return one**players
 
     def timed_takes(
@@ -2437,10 +2451,10 @@ class Board:
                 continue
             expected += share * sum(
                 min(picks, m)
-                * math.comb(count, m)
+                * math.comb(count - self.taken, m)
                 * named**m
-                * (1 - named) ** (count - m)
-                for m in range(1, count + 1)
+                * (1 - named) ** (count - self.taken - m)
+                for m in range(1, count - self.taken + 1)
             )
         return expected / some
 
@@ -2450,7 +2464,8 @@ class Board:
         """The chance one player on ``side`` has ``n`` or more creatures a
         filter names (each with chance ``named``) on own turn ``turn``."""
         total = 0.0
-        for count, share in self.spread(side, turn):
+        for there, share in self.spread(side, turn):
+            count = max(0, there - self.taken)
             below = sum(
                 math.comb(count, m) * named**m * (1.0 - named) ** (count - m)
                 for m in range(min(n, count + 1))
@@ -3483,8 +3498,10 @@ def per_use(
             count = players * board.timed_sweep * mean * named * takes
             if link.modal and not link.every_mode_sweeps:
                 # one of a spell's modes: the share of casts that take it
-                # (no share where every mode sweeps: Fire Magic's tiers)
-                count *= board.modal_sweep_share
+                # (no share where every mode sweeps: Fire Magic's tiers; none on the
+                # casts that take it beside the others: Avengers Disassembled)
+                some = board.modal_sweep_share
+                count *= some + (1 - some) * link.taken_beside
         if link.counted_amount:
             # its damage or -N/-N a count the board has no figure for
             # (energy paid, cards exiled, lands destroyed this way): the
@@ -5773,6 +5790,7 @@ def makers_added(
             outcomes_weighed(
                 [one for one in read if casting_of(one[1].option) in (None, way)],
                 board,
+                card=card,
             )
         )
         for way in ways
@@ -6584,7 +6602,7 @@ def card_link_impact(
     from mtg_utils._analysis.links.ways import price_share
 
     paid = price_share(card, link) * _as_cycled(card, link)
-    link, card = as_chosen(card, link), whole(card)
+    link, card = as_chosen(card, link, board), whole(card)
     return paid * card_value(
         card,
         ("card_link_impact", link, board, side, yours_to_pick, leaves_once),
@@ -6644,15 +6662,19 @@ def card_value(card: dict, key: tuple, read: Callable[[], float]) -> float:
         return value
 
 
-def as_chosen(card: dict, link: DeathLink) -> DeathLink:
+def as_chosen(card: dict, link: DeathLink, board: Board) -> DeathLink:
     """``link`` as ``card``'s read counts it: where the card is read for one option of a
     choice (``card_reads.part_of``), or on the way that takes that mode
     (``ways.card_casts``), that option is the one each use takes, so a modal
     spell's sweep takes no share of casts (``Board.modal_sweep_share``: how often a cast
-    of a modal spell takes that mode, which the whole card's number reads)."""
+    of a modal spell takes that mode, which the whole card's number reads). Nor does it
+    on the casts that may take it beside the others (``DeathLink.taken_beside``)."""
     way = split_id(str(card.get("oracle_id") or ""))[1]
     if link.modal and (card.get(PART) is not None or picks_of(way)[0] == MODES):
         return replace(link, every_mode_sweeps=True)
+    if link.modal and link.reach == "all":
+        beside = taken_together.always_taken(link, card, board)
+        return replace(link, taken_beside=beside) if beside else link
     return link
 
 
@@ -7247,6 +7269,8 @@ def impact(
                 side,
             ),
             board,
+            beside=taken_beside(card, side),
+            card=card,
         ),
         event_rate=board.event_rate,
     )
@@ -7476,12 +7500,18 @@ def arms_held[L: (DeathLink, ManaLink, BodyLink)](
 ) -> list[L]:
     """``links`` with the outcome of each group :func:`unread_arms` holds
     taken off them: such a group is read as before either/or outcomes' S8,
-    its arms each at its own condition, the ability's best link taken."""
+    its arms each at its own condition, the ability's best link taken (a link
+    that says no instruction is never added to another: Golden Demise's
+    "instead")."""
     held = unread_arms(links, arms)
     if not held:
         return links
     out: list[Any] = [
-        replace(link, branch=tuple(b for b in link.branch if b.group not in held))
+        replace(
+            link,
+            branch=tuple(b for b in link.branch if b.group not in held),
+            **({} if isinstance(link, BodyLink) else {"instruction": ""}),
+        )
         if any(b.group in held for b in link.branch)
         else link
         for link in links
@@ -7545,31 +7575,441 @@ def _asked(branches: Iterable[Branch], board: Board) -> float:
     return board.conditional
 
 
+#: How a family reads what one use does by several instructions: the links of one use,
+#: each the best reading of its instruction, to what each brings beside the others.
+type Beside = Callable[[list[tuple[float, Any]], "Board"], list[tuple[float, Any]]]
+
+
 def use_value(
     scored: Sequence[tuple[float, Any]],
     board: Board,
     kinds: frozenset[str] | None = None,
+    beside: Beside | None = None,
+    card: dict | None = None,
 ) -> float:
     """What one use of one ability is worth, from its links' worths
     (``scored``, each already at its arm's chance: :func:`_chance`, the mana
-    number's own): the exclusive outcomes of ``kinds`` weighed by the shared
-    weighing (``outcomes.combine``, the arms of a group added, each worth
-    taken as it is: ``reads_its_share``), and links that resolve together
-    the best of them, the removal and mana numbers' rule within one
-    ability. With no weighed outcome among them, the best."""
-    found = [(got, link, weighed_outcomes(link, kinds)) for got, link in scored]
-    if not any(outcomes for _got, _link, outcomes in found):
-        return max((got for got, _link, _found in found), default=0.0)
-    held = _chooser_unread(scored)
+    number's own). What its instructions do in the one use is ADDED (CR 608.2c; the
+    owner's decision of 2026-12-24): two links with two instructions
+    (``instruction``) both happen, two of one instruction are two readings of it
+    ("any target"), the better one counting. The exclusive outcomes of ``kinds``
+    are weighed by the shared weighing (``outcomes.combine``, the arms of a group
+    added, each worth taken as it is: ``reads_its_share``). Compared still, the
+    best one counting: the options of a choice, two units under one key (one trigger
+    phase reads twice, uses that share the tap or the card), an exclusive outcome
+    nobody weighs. ``beside``: what one instruction brings beside the others where
+    they take of the same things (:func:`taken_beside`, the boosts' own); without
+    it, two instructions on one object (``acts_on``) are the better one. ``card``, where
+    given: the modes it lets one use take together are read as one
+    (:mod:`taken_together`), beside each other as two instructions are."""
+    return max(
+        (
+            sum(share * worth for share, worth, _modes in use)
+            for use in _takings(scored, board, kinds, beside, card)
+        ),
+        default=0.0,
+    )
+
+
+#: What one use may be: on each share of the uses, its worth and the links it takes,
+#: each with how much of its figure.
+type Taking = list[tuple[float, float, list[tuple[float, Any]]]]
+
+
+def best_use(
+    scored: Sequence[tuple[float, Any]],
+    board: Board,
+    kinds: frozenset[str] | None = None,
+    card: dict | None = None,
+) -> list[tuple[float, list[tuple[float, Any]]]]:
+    """The links of the use :func:`use_value` counts, the best reading of each of its
+    instructions, each with how much of its figure is taken, on each share of the uses:
+    for a number of several parts, which reads each part over them
+    (:func:`done_together`)."""
+    uses = _takings(scored, board, kinds, None, card)
+    best = max(uses, key=lambda use: sum(share * worth for share, worth, _m in use))
+    return [(share, links) for share, _worth, links in best]
+
+
+def _takings(
+    scored: Sequence[tuple[float, Any]],
+    board: Board,
+    kinds: frozenset[str] | None,
+    beside: Beside | None,
+    card: dict | None,
+) -> list[Taking]:
+    """The uses only one of which happens (:func:`_uses`), the modes of one choice that
+    ``card`` lets one use take together as one of them."""
+    out: list[Taking] = []
+    choices: dict[str, dict[Option, list[tuple[float, Any]]]] = {}
+    for items in _uses(scored):
+        parts = _instructions(items, kinds)
+        option = taken_together.several(parts[0][1]) if card is not None else None
+        if option is None:
+            parts = _beside_each_other(parts, board, beside)
+            worth = _all_happen(parts, board, kinds)
+            out.append([(1.0, worth, [(1.0, link) for _got, link in parts])])
+        else:
+            choices.setdefault(option.choice, {}).setdefault(option, []).extend(parts)
+    for modes in choices.values():
+        alone = {
+            one: done_together(parts, board, kinds, beside)
+            for one, parts in modes.items()
+        }
+        first = next(iter(modes.values()))[0][1]
+        use: Taking = []
+        for share, picked in taken_together.taken(alone, first, card or {}, board):
+            much = dict[object, float](picked)
+            each = [
+                (got * some, link) for one, some in picked for got, link in modes[one]
+            ]
+            each = _beside_each_other(each, board, beside)
+            links = [(much[taken_together.several(link)], link) for _got, link in each]
+            use.append((share, _all_happen(each, board, kinds), links))
+        out.append(use)
+    return out
+
+
+def done_together(
+    parts: list[tuple[float, Any]],
+    board: Board,
+    kinds: frozenset[str] | None = None,
+    beside: Beside | None = None,
+) -> float:
+    """What the instructions of one use are worth, each at what it brings beside the
+    others (``beside``)."""
+    return _all_happen(_beside_each_other(parts, board, beside), board, kinds)
+
+
+def _beside_each_other(
+    parts: list[tuple[float, Any]], board: Board, beside: Beside | None
+) -> list[tuple[float, Any]]:
+    return (beside or one_each)(parts, board) if len(parts) > 1 else parts
+
+
+def _all_happen(
+    parts: list[tuple[float, Any]], board: Board, kinds: frozenset[str] | None
+) -> float:
+    """The instructions of one use added (:func:`_happens`); those of two modes both
+    happen, whatever each says of its own outcomes."""
+    by_mode: dict[object, list[tuple[float, Any]]] = {}
+    for got, link in parts:
+        by_mode.setdefault(taken_together.several(link), []).append((got, link))
+    return _add([_happens(mode, board, kinds) for mode in by_mode.values()])
+
+
+def _uses(scored: Sequence[tuple[float, Any]]) -> list[list[tuple[float, Any]]]:
+    """``scored`` (one ability key's links) by the uses only one of which happens: its
+    units and, in each, the options of its choice (``option``, ``mode``), and of an "X
+    or Y" (``either``) the branch that brings the most. The lines of a spell with no
+    modes are one use (``outcomes.LINE``), and so are two units one outcome's arms are
+    printed over (Precipitous Drop's "-5/-5 instead")."""
+
+    def unit_of(link: object) -> tuple[str, str]:
+        origin, _, rest = str(getattr(link, "instruction", "")).partition("|")
+        granted, is_one, _ = rest.partition("|definition|")
+        if is_one:  # one of the abilities a static hands out (Wolfhunter's Quiver)
+            return origin, granted
+        return origin, "" if origin == LINE else rest.partition("|")[0]
+
+    printed: dict[object, tuple[str, str]] = {}
+    one_with: dict[tuple[str, str], tuple[str, str]] = {}
+    for _got, link in scored:
+        for one in getattr(link, "branch", ()):
+            mine = unit_of(link)
+            one_with[mine] = printed.setdefault(one.group, one_with.get(mine, mine))
+    apart: dict[object, list[tuple[float, Any]]] = {}
+    for got, link in scored:
+        option = getattr(link, "option", None)
+        picked: object = getattr(link, "mode", None)
+        if option is not None:
+            picked = (option.choice, option.option)
+        if any(one.kind == "random" for one in getattr(link, "branch", ())):
+            picked = None  # a mode at random is an outcome, no choice
+        key = (one_with.get(unit_of(link), unit_of(link)), picked)
+        apart.setdefault(key, []).append((got, link))
+    return [_branch_taken(items) for items in apart.values()]
+
+
+def _branch_taken(items: list[tuple[float, Any]]) -> list[tuple[float, Any]]:
+    """``items`` with one branch of each "your choice of X or Y": the one whose links
+    bring the most (Lava Storm; Grimdancer)."""
+
+    def of_a_choice(link: object) -> str:
+        """``<choice>:<branch>`` by the link's own word (``either``), else by its
+        instruction's place in the choice; ``""`` outside one."""
+        choice, inside, rest = str(getattr(link, "instruction", "")).partition(
+            "|branches|"
+        )
+        place = f"{choice}:{rest.partition('|')[0]}" if inside else ""
+        return str(getattr(link, "either", "")) or place
+
+    brings: dict[str, dict[str, float]] = {}
+    for got, link in items:
+        choice, _, branch = of_a_choice(link).partition(":")
+        if branch:
+            of = brings.setdefault(choice, {})
+            of[branch] = of.get(branch, 0.0) + got
+    if not brings:
+        return items
+    best = {f"{at}:{max(of, key=lambda b: of[b])}" for at, of in brings.items()}
+    return [one for one in items if of_a_choice(one[1]) in ("", *best)]
+
+
+def _weighed_by_use(
+    items: Sequence[tuple[float, Any]], kinds: frozenset[str] | None
+) -> dict[int, tuple[Branch, ...]]:
+    """The outcomes of each link (by ``id``) the shared weighing reads."""
+    held = _chooser_unread(items)
+    return {
+        id(link): tuple(o for o in weighed_outcomes(link, kinds) if o.group not in held)
+        for _got, link in items
+    }
+
+
+def _instructions(
+    items: list[tuple[float, Any]], kinds: frozenset[str] | None
+) -> list[tuple[float, Any]]:
+    """What one use (``items``) does, a link for each of its instructions; the best link
+    alone where it is one of several outcomes nobody weighs."""
+    weighed = _weighed_by_use(items, kinds)
+    arms: dict[object, set[str]] = {}
+    for _got, link in items:
+        for one in getattr(link, "branch", ()):
+            if one not in weighed[id(link)]:
+                arms.setdefault(one.group, set()).add(one.arm)
+    if any(len(found) > 1 for found in arms.values()):
+        return [max(items, key=lambda one: one[0])]
+    best: dict[object, tuple[float, Any]] = {}
+    for got, link in items:
+        at = (getattr(link, "instruction", ""), _arms(link))
+        if at not in best or got > best[at][0]:
+            best[at] = (got, link)
+    return _one_condition(list(best.values()))
+
+
+#: A trigger's gate that is one of its effects' own (``reads.trigger_gates``), not the
+#: whole ability's.
+_EFFECTS_OWN = "effect condition"
+
+
+def _one_condition(parts: list[tuple[float, Any]]) -> list[tuple[float, Any]]:
+    """``parts`` with the best alone of those that each wait for a condition of their
+    own: how many of them hold in one use nobody counted ("put a flying counter on any
+    creature you control if a creature card in your graveyard has flying. Repeat this
+    process for first strike, ...": Kathril, Aspect Warper). What waits for one
+    condition of the whole ability is done together (Dust Animus)."""
+    waits = [
+        one
+        for one in parts
+        if getattr(one[1], "conditional", False)
+        and _EFFECTS_OWN in getattr(one[1], "gates", ())
+        and not _arms(one[1])
+    ]
+    if len(waits) <= 1:
+        return parts
+    best = max(waits, key=lambda one: one[0])
+    return [one for one in parts if one is best or one not in waits]
+
+
+def _happens(
+    parts: list[tuple[float, Any]], board: Board, kinds: frozenset[str] | None
+) -> float:
+    """The parts of one use added, its weighed outcomes each at its chance."""
+    weighed = _weighed_by_use(parts, kinds)
+    # what says no instruction (a rule's own link, a token maker's) is never added
+    said = all(getattr(link, "instruction", "") for _got, link in parts)
+    together = _add if said else max
+    if not any(weighed.values()):
+        return together([got for got, _link in parts])
     return combine(
-        [
-            (got, _Outcomes(tuple(one for one in outcomes if one.group not in held)))
-            for got, _link, outcomes in found
-        ],
-        value=_asked((o for _g, _l, outcomes in found for o in outcomes), board),
-        together=max,
+        [(got, _Outcomes(weighed[id(link)])) for got, link in parts],
+        value=_asked((o for outcomes in weighed.values() for o in outcomes), board),
+        together=together,
         reads_its_share=_reads_its_share,
         opponents=board.opponents,
+    )
+
+
+def _arms(link: object) -> frozenset[tuple[object, str]]:
+    """The exclusive outcomes a link sits in: each group's arm."""
+    return frozenset((one.group, one.arm) for one in getattr(link, "branch", ()))
+
+
+def one_each(
+    parts: list[tuple[float, Any]], _board: Board | None = None
+) -> list[tuple[float, Any]]:
+    """``parts`` with the instructions that act on one object (``acts_on``: "Target
+    creature gets -2/-2. It gets an additional -1/-1") counted once, the better one: a
+    creature dies, moves or is tapped once. The arms of an outcome are apart, each at
+    its own chance; one instruction of no outcome beside them is the better of the
+    two."""
+    by: dict[object, dict[object, tuple[float, Any]]] = {}
+    for got, link in parts:
+        thing = getattr(link, "acts_on", "") or getattr(link, "instruction", "")
+        mine = by.setdefault(thing, {})
+        arms = _arms(link)
+        if arms not in mine or got > mine[arms][0]:
+            mine[arms] = (got, link)
+    out: list[tuple[float, Any]] = []
+    for mine in by.values():
+        plain = mine.pop(frozenset(), None)
+        rest = list(mine.values())
+        if plain is not None and plain[0] >= _add([got for got, _link in rest]):
+            rest = [plain]
+        out += rest
+    return out
+
+
+def taken_beside(card: dict, side: Side) -> Beside:
+    """What each instruction of one use takes beside the others, on ``side``'s
+    creatures: never more than are there. One creature taken twice is taken once
+    (:func:`one_each`). A second target needs a second creature: of several targets
+    the best stands whole, and each further one is read with the creatures the ones
+    before it take gone (``Board.taken``: Conduct Electricity). A sweep beside a
+    sweep, or a target beside a sweep, both by damage or -N/-N: the creatures the two
+    together kill and neither did alone (Glistening Deluge, Wildfire Howl). What is
+    given up, as a cost or for certain on your side, and what the removal beside it
+    could be aimed at are two readings, the better one: a price is one price (Grist, the
+    Hunger Tide; Necrotic Sliver). A sweep of "each other" creature beside its target,
+    or of another part of the combat (Fight to the Death), is added whole. Every other
+    pair that may take the same creatures, and "all others with the same name", whose
+    share nobody counted, stay the better one: LOW."""
+
+    def read(link: DeathLink, on: Board) -> float:
+        return card_per_use(card, link, on, side)
+
+    def taken(parts: list[tuple[float, Any]], board: Board) -> list[tuple[float, Any]]:
+        each = _apart_from(one_each(parts), lambda link: link.role == "cost")
+        if side == "yours":
+            each = _apart_from(each, lambda link: link.whose == "yours")
+        aimed = sorted(
+            (one for one in each if one[1].reach != "all"), key=lambda one: -one[0]
+        )
+        out: list[tuple[float, Any]] = []
+        took: dict[str, int] = {}
+        for got, link in aimed:
+            # a token's own line ("when this token dies") finds a later board
+            gone = took.get(link.delivery, 0)
+            if gone and got and link.creature:
+                whole = read(link, board)
+                left = read(link, replace(board, taken=gone))
+                out.append((got * left / whole if whole else 0.0, link))
+            else:
+                out.append((got, link))
+            if link.creature and not _arms(link):
+                took[link.delivery] = gone + max(1, link.targets)
+        for got, link in each:
+            if link.reach == "all" and got:  # (one of their creatures takes none here)
+                out = _with_a_sweep(out, (got, link), board)
+        return out
+
+    return taken
+
+
+def _apart_from(
+    parts: list[tuple[float, Any]], price: Callable[[Any], bool]
+) -> list[tuple[float, Any]]:
+    """``parts`` that are a ``price``, or the others: the group that takes more."""
+    given = [one for one in parts if price(one[1])]
+    others = [one for one in parts if not price(one[1])]
+    if not (given and others):
+        return parts
+    more = _add([got for got, _ in given]) > _add([got for got, _ in others])
+    return given if more else others
+
+
+def _with_a_sweep(
+    had: list[tuple[float, Any]], sweep: tuple[float, Any], board: Board
+) -> list[tuple[float, Any]]:
+    """``had`` (what the instructions before it take) with a sweep of the same use
+    (:func:`taken_beside`)."""
+    got, link = sweep
+    out = list(had)
+    same: list[int] = []
+    for at, (was, first) in enumerate(had):
+        if _apart(first, link):
+            continue
+        if not _whittles(first, link):
+            same.append(at)
+            continue
+        dies = _big_enough(link, board)
+        both = replace(link, amount=(first.amount or 0) + (link.amount or 0))
+        if first.reach == "all":
+            # the second takes of its own kind what the first left there
+            more = _big_enough(both, board) - _big_enough(first, board)
+            got *= max(0.0, more) / dies if dies else 0.0
+            continue
+        # one creature the sweep alone leaves alive, and the target's own damage kills
+        player = (("theirs", 1),)
+        alone = board.timed_takes(player, _big_enough(first, board), 1)
+        left = max(0.0, _big_enough(both, board) - dies)
+        finds = board.timed_takes(player, left, 1)
+        out[at] = (was * finds / alone if alone else 0.0, first)
+    if got >= _add([had[at][0] for at in same]):
+        for at in same:
+            out[at] = (0.0, had[at][1])
+    else:
+        got = 0.0
+    return [*out, (got, link)]
+
+
+def _apart(first: DeathLink, sweep: DeathLink) -> bool:
+    """Whether a sweep's creatures are none of those ``first`` takes: "each other
+    creature" than the target, a blocking creature beside an attacking or a blocked
+    one, another kind of permanent, another arm of an outcome."""
+    others = DISTINCT_FROM_PREDICATE in sweep.narrowed
+    if others and SAME_NAME_PREDICATE not in sweep.narrowed and first.reach != "all":
+        return True
+    if _arms(first) or _arms(sweep) or not (first.creature and sweep.creature):
+        return True
+    if first.reach == "all" and _none_in_both(first.narrowed, sweep.narrowed):
+        return True
+    fighting = [set(link.narrowed) & _SIDES_OF_COMBAT for link in (first, sweep)]
+    return all(fighting) and (_BLOCKS in fighting[0]) != (_BLOCKS in fighting[1])
+
+
+#: A narrowing and the one that names all the others.
+_HAS, _HAS_NOT = "HasSupertype:", "NotSupertype:"
+#: The bounds of a mana value, "3 or less" and "4 or greater".
+_AT_MOST, _AT_LEAST = "Cmc:LE:", "Cmc:GE:"
+
+
+def _none_in_both(one: Sequence[str], other: Sequence[str]) -> bool:
+    """Whether no creature answers both narrowings: "all legendary creatures" and "all
+    nonlegendary creatures" (Invasion of Fiora), "mana value 3 or less" and "4 or
+    greater" (Austere Command)."""
+
+    def said(narrowed: Sequence[str], kind: str) -> set[str]:
+        return {t.removeprefix(kind) for t in narrowed if t.startswith(kind)}
+
+    def against(low: Sequence[str], high: Sequence[str]) -> bool:
+        most, least = said(low, _AT_MOST), said(high, _AT_LEAST)
+        counted = all(n.isdigit() for n in most | least)
+        under = counted and any(int(n) < int(m) for n in most for m in least)
+        return under or bool(said(low, _HAS) & said(high, _HAS_NOT))
+
+    return against(one, other) or against(other, one)
+
+
+#: A blocking creature's narrowing, and those of the combat it is in.
+_BLOCKS = "Blocking"
+_SIDES_OF_COMBAT: frozenset[str] = frozenset({_BLOCKS, "Attacking", "BlockStatus"})
+
+
+def _whittles(first: DeathLink, sweep: DeathLink) -> bool:
+    """Whether the two lower one toughness together: damage or -N/-N by both, each by a
+    printed number as the ability resolves, the first one on every creature the sweep
+    is on."""
+    return all(
+        link.route in ("damage", "shrink")
+        and link.amount
+        and not (link.amount_x or link.counted_amount)
+        and link.delivery != "delayed"
+        for link in (first, sweep)
+    ) and not (
+        (first.reach == "all" and first.narrowed)
+        or SAME_NAME_PREDICATE in sweep.narrowed
     )
 
 
@@ -7577,24 +8017,32 @@ def outcomes_weighed[L](
     scored: list[tuple[float, L]],
     board: Board,
     kinds: frozenset[str] | None = None,
+    beside: Beside | None = None,
+    card: dict | None = None,
 ) -> list[tuple[float, L]]:
-    """``scored`` with the links of each ability (:func:`sum_key`) that sit in
-    an exclusive outcome of ``kinds`` taken together as one use of it
-    (:func:`use_value`): the arms of one group added, each at its chance,
-    never the best of them; links that resolve together keep the best. An
-    ability with no such outcome is left as it is, its best link taken by
+    """``scored`` with the links of each ability (:func:`sum_key`) that does several
+    things in one use, or one of several outcomes of ``kinds``, taken together as one
+    use of it (:func:`use_value`, ``beside`` its reading of what they share, ``card``
+    for the modes one use may take): its
+    instructions added, the arms of one group added, each at its chance. An ability
+    of one instruction is left as it is, its best link taken by
     :func:`sum_by_ability`."""
-    if not any(weighed_outcomes(link, kinds) for _got, link in scored):
+
+    def several(items: Sequence[tuple[float, L]]) -> bool:
+        read = {getattr(link, "instruction", "") for _got, link in items}
+        return len(read) > 1 or any(weighed_outcomes(lk, kinds) for _got, lk in items)
+
+    if not several(scored):
         return scored
     by_key: dict[tuple[str, str], list[tuple[float, L]]] = {}
     for got, link in scored:
         by_key.setdefault(sum_key(link), []).append((got, link))
     out: list[tuple[float, L]] = []
     for items in by_key.values():
-        if not any(weighed_outcomes(link, kinds) for _got, link in items):
+        if not several(items):
             out.extend(items)
             continue
-        out.append((use_value(items, board, kinds), items[0][1]))
+        out.append((use_value(items, board, kinds, beside, card), items[0][1]))
     return out
 
 
@@ -7752,11 +8200,12 @@ def _your_pick(card: dict, link: DeathLink, side: Side) -> bool | None:
 def sum_by_ability(scored: list[tuple[float, Any]], event_rate: float = 1.0) -> float:
     """The values of a card's links (each with its ``ability``:
     ``deaths.ability_key``) added over separate abilities, the best within
-    each, and the best face: a card's faces are one in play at a time (Dan's
-    decision, 2026-11-30). A use of the card from the hand (``hand:`` keys)
-    and a trigger on an event the board has no rate for are each the
-    alternative to the rest: the better of the best such link and the
-    rest's sum. An ability that works only from the graveyard
+    each (what one use of it does by several instructions is added before this,
+    :func:`outcomes_weighed`: the best is among its uses), and the best face: a
+    card's faces are one in play at a time (Dan's decision, 2026-11-30). A use of
+    the card from the hand (``hand:`` keys) and a trigger on an event the board has
+    no rate for are each the alternative to the rest: the better of the best such
+    link and the rest's sum. An ability that works only from the graveyard
     (``graveyard:`` keys) is used after the card's stay, so it is added to
     the rest, the better of the stay and an ability that ends it. On a face
     with a main effect of its own, such a trigger

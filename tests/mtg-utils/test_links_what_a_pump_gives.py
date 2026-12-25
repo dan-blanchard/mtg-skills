@@ -179,9 +179,10 @@ def test_a_pump_of_one_power_reads_halfway_to_the_counted_two(name):
 
 
 def test_first_strike_and_one_power_deals_as_the_counted_one_did():
-    """Coordinated Assault, +1/+0 and first strike: .133 life, the counted +1/+1's."""
+    """Coordinated Assault, +1/+0 and first strike on up to two creatures: .133 life, the
+    counted +1/+1's, and a second creature attacks beside the first .404 of the time."""
     got = _got("Coordinated Assault")
-    assert _near(got.damage, 0.133408)
+    assert _near(got.damage, 0.133408 * 1.404322)
     assert "PG.6" in _quick(got)
 
 

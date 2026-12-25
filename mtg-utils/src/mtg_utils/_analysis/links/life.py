@@ -44,6 +44,7 @@ from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import five_colours, having, how_often, legacy, terms
 from mtg_utils._analysis.links.choices import (
     Option,
+    as_often,
     of_its_half,
     option_of,
     spell_modes,
@@ -54,6 +55,7 @@ from mtg_utils._analysis.links.deaths import (
     ability_key,
     card_blockers,
     delivery_blockers,
+    line_key,
     ultimate_cost,
     unit_delivery,
     unit_use_facts,
@@ -1995,7 +1997,7 @@ def _tree_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
     for index, unit in enumerate(tree.units):
         if waits_for_a_nth_counter(unit):
             continue
-        key = ability_key(tree, index, unit)
+        key = line_key(tree, index, unit)
         own = _unit_way(tree, unit).delivery
         rated = drawing_players(unit, controller_is_you=True)
         blockers = [
@@ -2130,7 +2132,7 @@ def card_life_links(card: dict) -> tuple[LifeLink, ...]:
         if turned and tree.name != front
         else link
         for tree in trees_for(dict(card))
-        for link in of_its_half(tree, life_links(tree))
+        for link in as_often(of_its_half(tree, life_links(tree)), "amount")
     )
     return made + tuple(
         link

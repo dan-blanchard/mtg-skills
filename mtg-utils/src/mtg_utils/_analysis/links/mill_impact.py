@@ -62,6 +62,7 @@ from mtg_utils._analysis.links.draw_impact import _arm_share
 from mtg_utils._analysis.links.having import tail
 from mtg_utils._analysis.links.impact import (
     LIMITED,
+    outcomes_weighed,
     printed_value,
     stays_as,
     sum_by_ability,
@@ -393,7 +394,10 @@ def cards_milled(card: dict, board: Board) -> Milled:
     statuses: dict[str, str] = {}
     for part in ("yours", "theirs", "aimed"):
         sized = [(getattr(got, part), link) for link, got in read if getattr(got, part)]
-        totals[part] = sum_by_ability(sized, event_rate=board.event_rate)
+        totals[part] = sum_by_ability(
+            outcomes_weighed(sized, board, frozenset(), card=card),
+            event_rate=board.event_rate,
+        )
         statuses[part] = _worst(link_status(link, card, board) for _v, link in sized)
     words = {word for _link, got in read for word in got.words}
     left = [(got.word, link.side) for link, got in read if got.word]

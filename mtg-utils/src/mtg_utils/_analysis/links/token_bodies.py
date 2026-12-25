@@ -25,6 +25,7 @@ from mtg_utils._analysis.links.boosts import (
     _fixed,
     boost_links,
 )
+from mtg_utils._analysis.links.choices import as_often
 from mtg_utils._analysis.links.creature_body import CreatureBody, body_of
 from mtg_utils._analysis.links.deaths import (
     ability_key,
@@ -550,6 +551,5 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
 @card_read("token_body_links")
 def card_token_body_links(card: dict) -> tuple[TokenBodyLink, ...]:
     """Every creature token the card makes for you, with what it is."""
-    return tuple(
-        link for tree in trees_for(dict(card)) for link in token_links(card, tree)
-    )
+    links = (link for tree in trees_for(dict(card)) for link in token_links(card, tree))
+    return as_often(links, "count")

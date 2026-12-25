@@ -178,6 +178,7 @@ from mtg_utils._analysis.links.deaths import card_leave_links, card_meets_narrow
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     PASSED_STEPS,
+    Beside,
     _face_colours,
     _figure,
     arrival_profiles,
@@ -185,6 +186,7 @@ from mtg_utils._analysis.links.impact import (
     body_worth,
     evasion_input,
     from_turn,
+    outcomes_weighed,
     printed_value,
     refill_of,
     stays_as,
@@ -1652,6 +1654,8 @@ def _grows(link: BoostLink, card: dict, board: Board) -> Mapping[str, Any] | Non
         or link.keywords
         or link.parked
         or link.spends_own_counters
+        # "choose one that hasn't been chosen": this mode comes once (Gollum)
+        or (link.option is not None and link.option.once)
         or link.verb != "PutCounter"
         or link.amount != "fixed"
         or not link.count
@@ -2448,7 +2452,9 @@ def _beside_it(
     """(creatures reached, their mix cell) at the end of own turn ``turn`` for
     each creature of yours a group link names: ``E[N | N >= 1]`` for a creature's
     own ability (it is among them), ``E[N - 1 | N >= 1]`` where it says "other",
-    ``P(N >= 1) E[N | N >= 1]`` otherwise; the entry-weighted mix; a narrowed
+    ``P(N >= 1) E[N | N >= 1]`` otherwise, of which "each other creature" beside its
+    ability's target leaves that one out (:func:`_beside_its_target`); the
+    entry-weighted mix; a narrowed
     group (a type, colourless, tokens, a printed narrowing) times its share, its
     own mix (the average deck's share, the owner's decision 77). A creature's
     own ability whose narrowing names itself (:func:`_counts_itself`): itself whole and
@@ -2467,7 +2473,11 @@ def _beside_it(
     if _own_creature(link, card):
         n = count["e_others_given_1" if others_only else "e_n_given_1"]
     else:
-        n = count["p_at_least_1"] * count["e_n_given_1"]
+        apart = _beside_its_target(link, card)
+        n = (
+            count["p_at_least_1"]
+            * count["e_others_given_1" if apart else "e_n_given_1"]
+        )
     if attackers_read(link):
         beside = link.others and _own_creature(link, card)
         n = min(n if beside else count["e_n_given_1"], having.attackers(turn) - beside)
@@ -2485,6 +2495,16 @@ def _beside_it(
         return n * share, here["mix"]
     others = count["e_others_given_1"] * share
     return (others + 1 if itself else others), here["mix"]
+
+
+def _beside_its_target(link: BoostLink, card: dict) -> bool:
+    """Whether "each other creature you control" is other than the one creature the same
+    ability puts its own boost on ("a counter on target creature you control ... also a
+    counter on each other creature you control"): that one has it already."""
+    return link.others and any(
+        lk.unit == link.unit and lk.who == "one" and lk.side in ("yours", "either")
+        for lk in card_boost_links(card)
+    )
 
 
 def _kind_share(
@@ -3271,6 +3291,17 @@ def pick_reach(
     if link.each_of > 1:
         n = _several(link, board, turn, but=int(itself and beside), first=n)
     return n, boost_inputs()["mix"]["board"][_turn_key(turn)]
+
+
+def creatures_reached(each_of: int, board: Board, named: float = 1.0) -> float:
+    """How many of your creatures an instruction put on ``each_of`` of them reaches,
+    beside a first one that is there: each further one at the share of boards with as
+    many (each one counted with chance ``named``: attacking, holding a counter)."""
+    first = board.named_at_least("yours", 1, named)
+    return 1.0 + sum(
+        board.named_at_least("yours", 1 + k, named) / first if first else 0.0
+        for k in range(1, each_of)
+    )
 
 
 def _several(
@@ -5213,6 +5244,14 @@ def link_boosted(
         once = replace(link, amount="fixed", count=1, power=1, toughness=1)
         read = link_boosted(once, card, board, when)
         if read.value:
+            # (of a narrower group, "each Gamma creature", nobody counted a second)
+            on_each = link.who == "one" and not (link.targeted or link.narrowed)
+            if on_each and link.acts_on == link.instruction:
+                # "on each creature you control" (Bristly Bill): a second one, where it
+                # holds a counter too
+                second = creatures_reached(1 + 1, board) - 1.0
+                share = 1.0 + second * board.with_counter
+                read = replace(read, value=read.value * share)
             return qp.quick(read, qp.row(DOUBLED_ROW))
         return read if read.word in _NOTHING else replace(read, word=DOUBLING)
     if link.on_its_return:
@@ -5671,10 +5710,72 @@ def _locked_instead(card: dict, board: Board) -> float:
     return body_locked(card, board).value
 
 
+def _marks_beside(card: dict, board: Board) -> Beside:
+    """What each instruction of one use adds beside the others (``impact.use_value``'s
+    ``beside``). Instructions on one creature (``acts_on``: "a +1/+1 counter and a
+    trample counter on target creature") are marks on that creature, added, never above
+    one link that gives it all of them (:func:`_all_on_one`). A second target ("another
+    target creature") needs a second creature out: the best marks go on the first, and
+    each further one is worth what that further creature adds to a placement on several
+    (:func:`_several`, Incremental Growth). A group is added whole."""
+
+    def read(link: BoostLink) -> float:
+        return link_boosted(link, card, board).value
+
+    def beside(
+        parts: list[tuple[float, BoostLink]], _board: Board
+    ) -> list[tuple[float, BoostLink]]:
+        on: dict[str, list[tuple[float, BoostLink]]] = {}
+        for got, link in parts:
+            on.setdefault(link.acts_on or link.instruction, []).append((got, link))
+        marks = []
+        for of in on.values():
+            total = sum(got for got, _link in of)
+            joint = _all_on_one([link for _got, link in of])
+            most = read(joint) if joint is not None else 0.0
+            marks.append((min(total, most) if most else total, of[0][1]))
+        out: list[tuple[float, BoostLink]] = []
+        named: dict[bool, int] = {}
+        for got, link in sorted(marks, key=lambda one: -one[0]):
+            if link.who != "one" or not link.targeted or shrinks(link):
+                # (a shrink reads itself which of its ability's creatures it is on)
+                out.append((got, link))
+                continue
+            theirs = link.side == "theirs"
+            before = named.get(theirs, 0)
+            named[theirs] = before + link.each_of
+            alone = read(replace(link, each_of=1))
+            share = 1.0
+            if before and alone:
+                more = read(replace(link, each_of=before + 1))
+                share = max(0.0, more - read(replace(link, each_of=before))) / alone
+            out.append((got * share, link))
+        return out
+
+    return beside
+
+
+def _all_on_one(links: Sequence[BoostLink]) -> BoostLink | None:
+    """One link that puts every counter of ``links`` on the one creature, the keyword
+    counters beside the +1/+1 ones; ``None`` for one link, or where one of them is no
+    counter placed ("then double the number of +1/+1 counters on it")."""
+    sizes = [link for link in links if not link.keywords]
+    if (
+        len(links) <= 1
+        or len(sizes) > 1
+        or any(link.held != COUNTER or link.verb != _PLACED for link in links)
+    ):
+        return None
+    first = sizes[0] if sizes else links[0]
+    keywords = tuple(dict.fromkeys(k for link in links for k in link.keywords))
+    return replace(first, keywords=keywords)
+
+
 def boosted(card: dict, board: Board) -> Boosted:
     """``card``'s boost number for +1/+1 counters on ``board``: every boost
-    link's :class:`Part`, the sized ones' points added over separate abilities
-    (the best within one), the counters placed beside (INFO)."""
+    link's :class:`Part`, the sized ones' points added over separate abilities and over
+    the instructions of one use (:func:`_marks_beside`), the counters placed beside
+    (INFO)."""
     links = counter_links(card)
     parts = tuple(link_boosted(link, card, board) for link in links)
     # a growth read at its event's own rate waits on nothing the sum need cap it for
@@ -5720,6 +5821,8 @@ def boosted(card: dict, board: Board) -> Boosted:
     # beside the rest, never the main effect an unrated trigger is capped at; the
     # one that shares its ability with another link (a group's, one static's two
     # arms) stays a best-of with it, never counted twice
+    beside = _marks_beside(card, board)
+    sized = outcomes_weighed(sized, board, frozenset(), beside, card)
     shared = {link.ability for _v, link in sized}
     sized += [pair for pair in own if pair[1].ability in shared]
     own = [pair for pair in own if pair[1].ability not in shared]

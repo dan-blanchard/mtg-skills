@@ -1278,6 +1278,15 @@ class DeathLink:
     #: ``impact.WEIGHED`` (``impact._chance``, ``impact.outcomes_weighed``);
     #: its other kinds keep the best link of the ability.
     branch: tuple[Branch, ...] = ()
+    #: Which printed instruction of its ability it was read from (``terms.place_of``):
+    #: two links of one ability with two instructions both happen in the one use (CR
+    #: 608.2c), two of one instruction are two readings of it ("any target"). No fact
+    #: two links are compared by.
+    instruction: str = field(default="", compare=False)
+    #: The instruction that names the object it acts on (``terms.acts_on``): its own, or
+    #: an earlier one's ("that creature"), so two instructions on one creature are known
+    #: from two on two.
+    acts_on: str = field(default="", compare=False)
     #: The counted share of what gates it (``gates.settled``: set by the number), read
     #: in place of the one condition value; ``None`` where no file answers.
     held_share: float | None = None
@@ -1406,6 +1415,9 @@ class DeathLink:
     #: whose every tier deals damage to each creature — Fire Magic): no mode
     #: share applies.
     every_mode_sweeps: bool = False
+    #: The share of the casts that take this mode beside the others, for the card lets
+    #: one cast take more than one (``impact.as_chosen``; 0 as the tree's own link).
+    taken_beside: float = 0.0
     #: Whether the card's face holding it is a modal spell (phase's card-root
     #: modes, CR 700.2: Seeker's Folly), and whether the card has
     #: two faces (an omen, an adventure, a modal double-faced card; a token
@@ -1573,6 +1585,8 @@ def _death_link(
     spends: tuple[tuple[str, int], ...] = (),
     counter_uses: Uses | None = None,
     branch: tuple[Branch, ...] = (),
+    instruction: str = "",
+    acts_on: str = "",
     rider: str = "",
     one_combat: bool = False,
     arms_dropped: tuple[str, ...] = (),
@@ -1654,6 +1668,8 @@ def _death_link(
         spends=spends,
         counter_uses=counter_uses,
         branch=branch,
+        instruction=instruction,
+        acts_on=acts_on,
         rider=rider,
         one_combat=one_combat,
         arms_dropped=arms_dropped,
@@ -1771,6 +1787,8 @@ def _record_facts(
         "spends": facts["spends"],
         "counter_uses": facts["counter_uses"],
         "branch": facts["branch"],
+        "instruction": terms.place_of(found.tree, node) if node is not None else "",
+        "acts_on": terms.acts_on(found.tree, node) if node is not None else "",
     }
 
 
@@ -7981,6 +7999,18 @@ def ultimate_cost(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
     if paid.loyalty is None or paid.loyalty_wait == 0:
         return {}
     return {"loyalty": paid.loyalty, "loyalty_wait": paid.loyalty_wait}
+
+
+def line_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
+    """:func:`ability_key` for a number that adds its links unit by unit: each further
+    line of a spell with no modes under a key of its own (``spell:N``), so that every
+    line is counted, as each is done when the spell resolves (CR 608.2c; Hymn of the
+    Faller: "draw a card", then the void line's second)."""
+    key = ability_key(tree, index, unit)
+    if not terms.is_line(tree, unit):
+        return key
+    first = next(i for i, u in enumerate(tree.units) if terms.is_line(tree, u))
+    return key if index == first else f"{key}:{index}"
 
 
 def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:

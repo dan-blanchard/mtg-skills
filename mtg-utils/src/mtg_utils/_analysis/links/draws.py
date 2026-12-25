@@ -47,6 +47,7 @@ from mtg_utils._analysis.links.choices import (
     Option,
     additional_cost,
     aimed_at_yours,
+    as_often,
     option_of,
     price_arms,
     spell_modes,
@@ -54,10 +55,10 @@ from mtg_utils._analysis.links.choices import (
 from mtg_utils._analysis.links.deaths import (
     USE_FACTS,
     ability_blockers,
-    ability_key,
     card_blockers,
     delivery_blockers,
     host_side,
+    line_key,
     ultimate_cost,
     unit_delivery,
     unit_use_facts,
@@ -5303,7 +5304,7 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
     modes = spell_modes(tree)
     held = set(card_blockers(tree))
     cycles = any(kw.lower().endswith("cycling") for kw in tree.card_keywords)
-    keys = [ability_key(tree, i, unit) for i, unit in enumerate(tree.units)]
+    keys = [line_key(tree, i, unit) for i, unit in enumerate(tree.units)]
     arms = _arm_keys(tree, keys)
     both = both_ends(tree)
     out: list[DrawLink] = []
@@ -5507,5 +5508,5 @@ def card_draw_links(card: dict) -> tuple[DrawLink, ...]:
         if turned and tree.name != front
         else link
         for tree in trees_for(dict(card))
-        for link in draw_links(tree)
+        for link in as_often(draw_links(tree), "amount")
     )

@@ -31,7 +31,7 @@ BOOST = next(f for f in fm.FAMILIES if f.name == "boost")
 
 def _between(value: float, hand: float) -> bool:
     lo, hi = sorted((hand * 0.95, hand * 1.05))
-    return lo < value < hi
+    return lo < value < hi or value == hand == 0
 
 
 #: (card, its row) -> the hand value per board (hand.txt), points of win chance
@@ -56,12 +56,12 @@ POINTS = {
 }
 #: (card, its row) -> per board the hand's (kills, kept, damage) per seen copy
 EVENTS = {
-    # Q2.6, the group mode of three alone, x 1/3: excludes the whole reading, x 3. Moved
-    # from one creature's row to the count of a pump of all (G751): .2073, .2303, 1.6718
+    # Q2.6, the group mode of three alone, at its full number: excludes a mode's share,
+    # x 1/3. The count of a pump of all (G751): .2073, .2303, 1.6718
     ("Fatehold Charm", tr.MODAL_ROW): (
-        (0.0691, 0.0768, 0.5573),
-        (0.0542, 0.0602, 0.4368),
-        (0.0604, 0.0672, 0.4874),
+        (0.2073, 0.2303, 1.6718),
+        (0.1625, 0.1806, 1.3105),
+        (0.1813, 0.2015, 1.4622),
     ),
     # Q2.7, a pump-all x max(1, your creatures x attack rate): excludes no floor on
     # limited and Brawl (x 0.882, x 0.806) and the floor on Commander (1.147 -> 1)
@@ -80,13 +80,14 @@ EVENTS = {
         (0.1722, 0.0359, 1.3884),
         (0.1930, 0.0402, 1.5565),
     ),
-    # Q2.6, two pump-all modes of two, each its own unit at 1/2, added: excludes one
-    # mode counted once an ability, x 0.5. +2/+0 by the count of a pump of all
-    # (.2073, -.1273, 1.6718), +0/+2 keeps .2235 and deals nothing
+    # Q2.6, two pump-all modes of which one cast takes one, whole, the creatures first:
+    # +0/+2 keeps .2235 of one creature's row and deals nothing (CR 510.1a); +2/+0 by the
+    # count of a pump of all kills and keeps .2073 - .1273 = .08. Brawl's casts are .780 of
+    # limited's; Commander's .894, on 1.147 attackers
     ("Fortify", tr.MODAL_ROW): (
-        (0.1037, 0.0481, 0.8359),
-        (0.0808, 0.0375, 0.6517),
-        (0.0893, 0.0555, 0.7199),
+        (0.0, 0.2235, 0.0),
+        (0.0, 0.1743, 0.0),
+        (0.0, 0.2290, 0.0),
     ),
     # Q2.8, the pump alone beside a Role token (R1): +2/+0, and the Role's +0/+1
     ("Monstrous Rage", tr.BESIDE_ROW): (
@@ -338,7 +339,7 @@ def test_a_narrowed_trick_pick_is_out_of_the_trick_rows():
         assert (got.kills, got.kept, got.damage) == (0.0, 0.0, 0.0)
         assert bi.NARROWED_PICK in got.words
     near = tr.tricks(testkit.test_card("Go Forth"), BOARDS["limited"])
-    assert _between(near.kills, 0.043921)
+    assert _between(near.kills, 0.087841)
     assert tr.MODAL_ROW in _rows_of(near.parts)
 
 

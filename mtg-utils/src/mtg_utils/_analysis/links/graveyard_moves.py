@@ -51,10 +51,10 @@ from mtg_utils._analysis.links.deaths import (
     USE_FACTS,
     _narrowing,
     ability_blockers,
-    ability_key,
     card_blockers,
     delivery_blockers,
     handed_attack_facts,
+    line_key,
     unit_use_facts,
 )
 from mtg_utils._analysis.links.how_often import Event
@@ -837,7 +837,7 @@ def _tree_links(tree: ConceptTree) -> tuple[GraveyardLink, ...]:
     for index, unit in enumerate(tree.units):
         if waits_for_a_nth_counter(unit):
             continue
-        key = ability_key(tree, index, unit)
+        key = line_key(tree, index, unit)
         own = _unit_way(tree, unit).delivery
         blockers = list(ability_blockers(tree, unit))
         facts = {

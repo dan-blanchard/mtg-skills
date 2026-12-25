@@ -65,6 +65,27 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   family that does not know what they cost. How often an offer "you may ... if you do" is taken: `accepted.tsv` lists the lines a
   count would settle.
 
+- **A card that lets you take more than one mode: what the slice left** (2026-12-25; ADR-0070's amendment "a card that lets you
+  take more than one mode"; each card with its reason in `~/mtg/tuner-work/cause-graph/impact/both-happen-2/left.tsv`). (a) Each
+  family stands at its own best modes, so a card whose modes do different things shows them side by side (a Season's cards beside
+  its tokens): one worth over all of them needs a common unit, as for every choice (decisions 125 to 128). (b) "If you control a
+  commander as you cast this spell, you may choose both" has no counted chance (`gates` holds none for phase's `ControlsCommander`):
+  the twenty Wills read one mode, LOW on Commander. (c) A number of modes that is itself counted ("choose up to X", "choose one for
+  each ...": Bumi, King of Three Trials; Riku of Many Paths) reads one mode, LOW. (d) A mode bought several times whose amount is
+  counted, or that gives a keyword, reads once (Season of Loss's cards). (e) OUR PARSER: phase caps `modal.max_choices` at the number
+  of modes, so Moment of Reckoning's "choose up to four" of two modes reads two. (f) "Choose two" of four with a sweep reads as if
+  the sweep were always one of the two (Austere Command, Gix's Command, Incendiary Command, Ashling's Command): HIGH by up to a
+  third; how often a cast takes the sweep nobody counted.
+- **What one ability does at once: what the slice left** (2026-12-24; ADR-0070's amendment "what one ability does at once is
+  added"; each card with its reason in `~/mtg/tuner-work/cause-graph/impact/both-happen/left.tsv`). (b) "All others with the same name" beside its target needs a count of how often there is another (Bile
+  Blight, Declaration in Stone). (c) A second target an opponent chooses needs a reading of who aims (phase's `target_chooser`:
+  Diaochan, Volcanic Offering). (d) A card's own exile has no count, so "dies or is put into exile" of itself reads its death alone
+  for removal (Syr Vondam). (e) An "instead" in a boost or a mill is the better arm, its condition unweighed there (Wakandan Royal
+  Guard, Exhibition Tidecaller). (f) A doubling over each creature you control takes a stated share for the counters the second one
+  holds (`Board.with_counter`), LOW on a card that hands them out itself (Bristly Bill). (g) A trick's second target counts where a
+  second creature attacks; a second one that blocks is left out, LOW. (h) Phase drops "of an opponent's choice" from Cuombajj
+  Witches' second target, so it reads as your own aim and is added, HIGH: a rule of our parser would write its `target_chooser`.
+  (i) A second artifact or enchantment beside the first (Relic Crush, Return to Dust) needs a count of how often there is one.
 - **Bodies by size: what the slice `body-curve` left** (2026-12-24; ADR-0070's amendment "a body is worth its size, point by
   point"; notes and every reader in `~/mtg/tuner-work/cause-graph/impact/body-curve/notes.md`). FIRST, the boosts: a counter, a pump
   and an anthem still count by a band's step beside a body on the curve (the file's block `step` is theirs), and with them the two
@@ -423,7 +444,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   `retirement_canary`) and its own scored slice, as it changes every lane; TEFERI, WHO SLOWS THE
   SUNSET's tap is typed on its artifact target alone (`TargetOnly` plus `ParentTarget`: the creature
   and land targets are not in the tree), so its creature tap is not read (the same correction
-  layer); two taps in one ability (Hidden Strings) are counted once; Marooned's optional tap is read
+  layer); Marooned's optional tap is read
   at the Aura's full stay; a trigger's own constraint ("attacks alone") with a unit `condition`
   that `terms.conditional` does not read now reads unconditional (Strategic Intervention): check
   against the measured rate when that trigger is next opened. (10) The verification's leftovers
@@ -9084,15 +9105,8 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 
 ### Left by "what the review of the split pumps found" (2026-12-25)
 
-- **A second keyword under a condition on the same creature** (Violent Urge's double strike under delirium) is sized on its link (.448 life)
-  and lost on the card, for one ability is counted once. HIGH none, LOW for the card. Order `both-happen-2` (a choice of two keywords).
-- **A choice of one of two keywords is added** (Practiced Offense: lifelink's life and double strike's damage, though you choose one;
-  decisions 122, 125). HIGH. Order `both-happen-2`.
 - **Equips whose Equipment's worth ANOTHER family reads stand nowhere** (Sunfire Torch, Mystery Key), nor those of a trigger that places
   counters (Holy Frazzle-Cannon). HIGH. Order `prices-1`.
-- **Two raises where the second names "another" creature** (Mabel's Mettle's +2/+2 and +1/+1, Rally Maneuver's +2/+0 and +0/+2) read the first
-  alone, though both happen (G788 (3)): `_wide_pump` leaves the second pick out, and adding it would hand each creature the other's keyword.
-  LOW. Order `both-happen-2`.
 
 ### Left by "a card reads its own sets, and each effect of a line its condition" (2026-12-25)
 

@@ -66,6 +66,7 @@ from mtg_utils._analysis.links.how_many import PERMANENT, answered, board_counts
 from mtg_utils._analysis.links.impact import (
     arrival_profiles,
     cast_by,
+    outcomes_weighed,
     printed_value,
     rated_by_its_stay,
     stays_as,
@@ -442,16 +443,19 @@ def unit_use_turns(
     said: object = None,
     *,
     unfed: bool = False,
+    again: bool = False,
 ) -> tuple[tuple[int, float], ...]:
     """When one ability is used, ``(turn, count)`` per seen copy, read off the ability
     alone, or how often it does ``said``, one of its instructions
     (``effect_events.plain_use``); ``unfed``: what the card's other lines bring of its
-    event left out."""
+    event left out; ``again``: with the uses after its first one, of an ability whose
+    modes are each taken once in a game."""
     return tuple(
         (turn, used * _payers(tree, index, link, board, turn))
         for tree in trees_for(dict(card))
         if tree.name == face
-        for link in (plain_use(tree, index, said),)
+        for plain in (plain_use(tree, index, said),)
+        for link in (replace(plain, repeatable=True) if again else plain,)
         for turn, used in _uses(fed.unfed(link) if unfed else link, card, board)
     )
 
@@ -529,6 +533,13 @@ class Events:
     asked: float = 0.0
 
 
+#: phase's tags for an effect that confers a static, for a while or for good: it types
+#: one sentence as several ("becomes a 3/2 creature. It can't be blocked"; "the same is
+#: true for first strike, double strike, ...": Mutable Pupa; "can't cast instant or
+#: sorcery spells, and can't activate abilities": Abeyance), so two in one use are one.
+_CONFERS = ("GenericEffect", "ApplyPerpetual", "AddRestriction")
+
+
 def events(
     card: dict, board: Board, links: Sequence[EffectEventLink] | None = None
 ) -> Events:
@@ -555,6 +566,8 @@ def events(
             for link, got in read
             if link.verb == verb and getattr(got, side)
         ]
+        if not verb.startswith(_CONFERS):
+            sized = outcomes_weighed(sized, board, frozenset(), card=card)
         parts.append(((verb, side), sum_by_ability(sized, event_rate=board.event_rate)))
     asked: dict[str, float] = {}
     for link, _got in read:

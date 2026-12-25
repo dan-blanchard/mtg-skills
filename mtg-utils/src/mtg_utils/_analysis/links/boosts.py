@@ -55,6 +55,7 @@ from mtg_utils._analysis.links import (
 )
 from mtg_utils._analysis.links.choices import (
     Option,
+    as_often,
     of_its_half,
     option_of,
     whose_creature,
@@ -542,8 +543,10 @@ class BoostLink:
     #: The most creatures ONE effect of the ability's units chooses as targets
     #: (not added up).
     chosen_by_one: int = 0
-    #: The creatures ONE placement of counters puts its ``count`` on EACH of ("on each
-    #: of up to two target creatures"); 1 for any other link, and for counters divided
+    #: The creatures ONE placement, pump or grant is put on EACH of ("on each of up to
+    #: two target creatures", "up to two target creatures each get +1/+0": Coordinated
+    #: Assault), never the targets of its ability's other instructions
+    #: (:attr:`targets`); 1 for any other link, and for counters divided
     #: among their targets (``distribute``, CR 601.2d: ``count`` is what they share).
     each_of: int = 1
     #: The effect tags (phase's) of the units holding the ability key, in order,
@@ -681,6 +684,15 @@ class BoostLink:
     optional: bool = False
     opponent_decides: bool = False
     branch: tuple[Branch, ...] = ()
+    #: Which printed instruction of its ability it was read from (``terms.place_of``):
+    #: two links of one ability with two instructions both happen in the one use (CR
+    #: 608.2c), two of one instruction are two readings of it ("any target"). No fact
+    #: two links are compared by.
+    instruction: str = dataclasses.field(default="", compare=False)
+    #: The instruction that names the object it acts on (``terms.acts_on``): its own, or
+    #: an earlier one's ("that creature"), so two instructions on one creature are known
+    #: from two on two.
+    acts_on: str = dataclasses.field(default="", compare=False)
     tap: bool = False
     spends_itself: bool = False
     from_hand: bool = False
@@ -1923,7 +1935,7 @@ def _placement_link(
             condition_reads=_condition_reads(unit, node),
             asks=_unit_asks(unit, node),
             on_made=made,
-            each_of=_each_of(unit, c),
+            each_of=_each_of(unit, c.node),
             **whom,
             **_record_facts(tree, node),
         )
@@ -1966,6 +1978,8 @@ def _record_facts(tree: ConceptTree, node: object) -> dict[str, Any]:
         "spends": terms.supplies_given(site),
         "counter_uses": terms.counters_given(site),
         "branch": legacy.branches(site),
+        "instruction": terms.place_of(tree, node),
+        "acts_on": terms.acts_on(tree, node),
     }
 
 
@@ -2338,6 +2352,9 @@ def _generic_links(
                 conditional=_conditional(unit, node, st),
                 condition=_condition(unit, node, st),
                 second_of=_second_of(unit, node),
+                instruction=terms.place_of(tree, node),
+                acts_on=terms.acts_on(tree, node, affected),
+                each_of=_each_of(unit, node),
                 price=price_of(unit, node),
                 price_kind=price_kind_of(unit),
                 condition_reads=_condition_reads(unit, node, st),
@@ -2655,14 +2672,14 @@ def _double_link(
                     (factor - 1) * (toughness is None),
                 ),
             }
-    whom = _whom(
-        tree,
-        unit,
-        node,
-        _object(unit, node),
-        recipient,
-        group=acts_on_a_group(node, unit),
-    )
+    obj, group = _object(unit, node), acts_on_a_group(node, unit)
+    if recipient == "unknown" and tag_of(getattr(node, "target", None)) in _IT:
+        # "double the number of counters on each creature that had one put on it this
+        # way" after a placement on every creature (Fangs of Kalonia, overloaded)
+        before = _group_before(unit, node)
+        if before is not None:
+            obj, group, recipient = before, True, "group"
+    whom = _whom(tree, unit, node, obj, recipient, group=group)
     if whom is None:
         gone.append(LeftOut(base.card, base.unit, tag, NO_CREATURE))
         return
@@ -2719,10 +2736,12 @@ def _unit_links(
         base = replace(base, option=option_of(tree, unit))
         _static_links(tree, unit, base, out, gone)
         return out, gone
-    for c in unit.effects:
+    for at, c in enumerate(unit.effects):
         tag = tag_of(c.node) or ""
         base = replace(
             base,
+            instruction=terms.place_of(tree, c.node) or f"{unit.origin}|{index}|{at}",
+            acts_on=terms.acts_on(tree, c.node) or f"{unit.origin}|{index}|{at}",
             option=option_of(tree, unit, node=c.node),
             either=_branch_of(unit, c.node),
         )
@@ -2737,7 +2756,8 @@ def _unit_links(
             if c.recovered_by:
                 out.append(_parked_link(base, c))
             else:
-                _pump_link(tree, unit, c, base, out, gone)
+                each = replace(base, each_of=_each_of(unit, c.node))
+                _pump_link(tree, unit, c, each, out, gone)
         elif tag == "Attach":
             _attach_link(tree, unit, c, base, out, gone)
         elif tag == "Token" and (token := _token_link(tree, unit, c.node, base)):
@@ -2892,7 +2912,7 @@ def _by_a_card_link(
             price_kind=price_kind_of(unit),
             condition_reads=_condition_reads(unit, node),
             asks=_unit_asks(unit, node),
-            each_of=_each_of(unit, c),
+            each_of=_each_of(unit, c.node),
             **whom,
         )
     )
@@ -3608,7 +3628,7 @@ def _on_its_return(unit: AbilityUnit, node: object) -> bool:
     return tag_of(waits) == "WhenEntersBattlefield"
 
 
-def _targets_of(unit: AbilityUnit, node: TypedMirrorNode) -> int:
+def _targets_of(unit: AbilityUnit, node: object) -> int:
     """The creatures one effect of ``unit`` targets, at least two where its ability's
     count is variable; 0 where it targets none."""
     if tag_of(getattr(node, "target", None)) not in _TARGET_DESCRIPTIONS:
@@ -3621,15 +3641,15 @@ def _targets_of(unit: AbilityUnit, node: TypedMirrorNode) -> int:
     return count
 
 
-def _each_of(unit: AbilityUnit, c: ConceptNode) -> int:
-    """:attr:`BoostLink.each_of` of a placement."""
-    if tag_of(effect_wrapper_field(unit.node, c.node, "distribute")) == "Counters":
+def _each_of(unit: AbilityUnit, node: object) -> int:
+    """:attr:`BoostLink.each_of` of a placement, a pump or a grant."""
+    if tag_of(effect_wrapper_field(unit.node, node, "distribute")) == "Counters":
         return 1
-    most = getattr(effect_wrapper_field(unit.node, c.node, "multi_target"), "max", None)
+    most = getattr(effect_wrapper_field(unit.node, node, "multi_target"), "max", None)
     if tag_of(most) not in (None, "", "Fixed"):
         # "each of up to X": X unread, so the first alone (low)
         return 1
-    return max(1, _targets_of(unit, c.node))
+    return max(1, _targets_of(unit, node))
 
 
 def _unit_targets(tree: ConceptTree, unit: AbilityUnit, *, most: bool = False) -> int:
@@ -3867,6 +3887,13 @@ def left_out(tree: ConceptTree) -> tuple[LeftOut, ...]:
     return _read(tree)[1]
 
 
+def _mode_as_often(link: BoostLink) -> BoostLink:
+    """``link`` of a mode one use may take more than once (``choices.as_often``): that
+    many counters, or that much of a pump's power and toughness, on one creature."""
+    fields = ("count",) if link.count is not None else ("power", "toughness")
+    return as_often((link,), *fields)[0]
+
+
 @card_read("boost_links")
 def card_boost_links(card: dict) -> tuple[BoostLink, ...]:
     """:func:`boost_links` over every face's tree of ``card``; a link on a face the
@@ -3882,7 +3909,7 @@ def card_boost_links(card: dict) -> tuple[BoostLink, ...]:
         if turned and tree.name != front
         else link
         for tree in trees_for(dict(card))
-        for link in of_its_half(tree, boost_links(tree))
+        for link in map(_mode_as_often, of_its_half(tree, boost_links(tree)))
     )
 
 

@@ -51,9 +51,9 @@ from mtg_utils._analysis.links.deaths import (
     _narrowing,
     _narrowing_token,
     ability_blockers,
-    ability_key,
     card_blockers,
     delivery_blockers,
+    line_key,
     ultimate_cost,
     unit_use_facts,
 )
@@ -1823,7 +1823,7 @@ def _tree_links(tree: ConceptTree) -> tuple[EnterLink, ...]:
     for index, unit in enumerate(tree.units):
         if waits_for_a_nth_counter(unit):
             continue
-        key = ability_key(tree, index, unit)
+        key = line_key(tree, index, unit)
         own = _unit_way(tree, unit).delivery
         blockers = list(ability_blockers(tree, unit))
         facts = {
@@ -1901,6 +1901,15 @@ def enter_links(tree: ConceptTree) -> tuple[EnterLink, ...]:
     return memo_on(tree, "_xw_enter_links", _tree_links)
 
 
+def _as_often(link: EnterLink) -> EnterLink:
+    """``link`` of a mode one use may take more than once (``choices.Option.times``):
+    up to that many cards, each time another one."""
+    times = link.option.times if link.option is not None else 1
+    if times == 1 or link.count != "one":
+        return link
+    return replace(link, count="up_to", amount=times)
+
+
 @card_read("enter_links")
 def card_enter_links(card: dict) -> tuple[EnterLink, ...]:
     """:func:`enter_links` over every face's tree of ``card``; a link on a face
@@ -1918,7 +1927,7 @@ def card_enter_links(card: dict) -> tuple[EnterLink, ...]:
     out: list[EnterLink] = []
     for tree in trees:
         away = turned and tree.name != front
-        for link in enter_links(tree):
+        for link in map(_as_often, enter_links(tree)):
             if away:
                 unpriced = (*link.unpriced, "it transforms first")
                 out.append(

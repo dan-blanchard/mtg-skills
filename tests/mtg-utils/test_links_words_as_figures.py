@@ -45,7 +45,7 @@ def _family(name: str) -> fm.Family:
         ("Savage Smash", 0.3523, 0.2748),  # +2/+2: the band of 3 and 4
         ("Savage Punch", 0.0907, 0.0780),  # with a creature of power 4: .257 of casts
         ("Throw from the Saddle", 0.1447, 0.1358),  # unless it is a Mount: .822
-        ("Temur Charm", 0.0587, 0.0458),  # one mode of three
+        ("Temur Charm", 0.1761, 0.1374),  # +1/+1, one mode of three at its full number
     ],
 )
 def test_a_pump_before_a_bite_reads_its_life_part_alone(name, limited, brawl):
@@ -66,9 +66,9 @@ def test_the_removal_of_a_bite_with_a_pump_does_not_move():
 def test_a_bite_with_no_pump_and_a_pump_in_another_mode_stay():
     assert tr.tricks(card("Bite Down"), LIMITED).damage == 0
     got = tr.tricks(card("Epic Fight"), LIMITED)
-    assert _near(got.kills, 0.0465)
-    assert _near(got.kept, 0.1117)
-    assert _near(got.damage, 0.3312)
+    assert _near(got.kills, 0.0930)
+    assert _near(got.kept, 0.2235)
+    assert _near(got.damage, 0.6624)
 
 
 def test_a_raise_under_the_runs_bands_is_its_zero():

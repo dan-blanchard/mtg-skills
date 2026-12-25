@@ -92,7 +92,7 @@ HOW OFTEN AND WHEN, and the chance a use happens, are the removal number's
 the count-once ceiling (``impact._at_its_rate``: counting once is a ceiling on
 the repeating reading), the one condition value and the weighed outcomes
 (``impact._chance``), the weighing of an ability's exclusive outcomes
-(``impact.outcomes_weighed``) and the summing over abilities and faces
+(``impact.use_value``) and the summing over abilities and faces
 (``impact.best_by_ability``). A repeating use takes no more of a kind than the
 board holds at its last turn of use (stated). The removal number's measured
 level of a timed kill (``Board.kill_level``) is a creature kill's and is not
@@ -135,12 +135,12 @@ import functools
 import math
 import operator
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import card_kinds as ck
-from mtg_utils._analysis.links import fed, gates, how_many
+from mtg_utils._analysis.links import fed, gates, how_many, taken_together
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.body_presence import split_levels
 from mtg_utils._analysis.links.deaths import (
@@ -162,16 +162,19 @@ from mtg_utils._analysis.links.impact import (
     as_chosen,
     as_it_ends,
     best_by_ability,
+    best_use,
     bodies,
     cast_as,
     cast_value,
+    done_together,
     kept_away,
     library_row,
-    outcomes_weighed,
+    one_each,
     own_stay,
     per_use,
     side_share,
     spell_class,
+    sum_key,
     timed,
     uses_by_turn,
     wait_routes,
@@ -1051,7 +1054,7 @@ def card_use_turns(
     use reads the same chance on every turn (its player holds it for a target:
     ``Board.timed_takes``). ``None`` where the turn a use falls on is not known
     (``impact._turn_known``) and for a link that takes no creature."""
-    link = gates.settled(as_chosen(card, link), card, board)
+    link = gates.settled(as_chosen(card, link, board), card, board)
     _count, by_turn, read, known = _uses(card, link, board, side)[0]
     if not read.creature or not known:
         return tuple((turn, used, None) for turn, used in by_turn)
@@ -1487,30 +1490,66 @@ class _Both(NamedTuple):
         return (*self.kinds, *self.creatures)
 
 
-def _summed(scored: list[tuple[_Both, DeathLink]], board: Board) -> _Both:
+def _of_a_kind(
+    parts: list[tuple[float, DeathLink]], board: Board
+) -> list[tuple[float, DeathLink]]:
+    """One use's instructions on permanents of one kind, as on one permanent."""
+    one = "one permanent"
+    return one_each([(got, replace(link, acts_on=one)) for got, link in parts], board)
+
+
+def _one_use(items: list[tuple[_Both, DeathLink]], board: Board, card: dict) -> _Both:
+    """What one use of one ability takes: the use that takes the most and the best
+    reading of each of its instructions (``impact.best_use``, by what a link takes in
+    all), then each kind over those links (``impact.done_together``: "destroy up to one
+    target artifact, up to one target creature" does both, and so do two modes ``card``
+    lets one use take). A second permanent of ONE
+    kind ("and up to one other target artifact or enchantment": Relic Crush) is read as
+    no more than the first, as a link on several targets is: a floor."""
+    if len(items) == 1:
+        return items[0][0]
+    figures = {id(link): got.flat() for got, link in items}
+    width = len(KINDS)
+    out = _Both()
+    totals = [(got.total, link) for got, link in items]
+    for share, links in best_use(totals, board, card=card):
+        each = [
+            done_together(
+                [(figures[id(link)][i] * much, link) for much, link in links],
+                board,
+                beside=_of_a_kind,
+            )
+            for i in range(width + width)
+        ]
+        out += _Both(Kinds(*each[:width]), Kinds(*each[width:])).times(share)
+    return out
+
+
+def _all_swept(links: Iterable[DeathLink], card: dict, board: Board) -> float:
+    """The share of the uses that take every creature by a mode beside the others
+    ("choose one or more: exile all artifacts, all creatures, ...": Farewell): an
+    artifact creature is taken once, and the removal number counts it."""
+    return max(
+        (
+            taken_together.always_taken(link, card, board)
+            for link in links
+            if link.creature and link.reach == "all" and not link.narrowed
+        ),
+        default=0.0,
+    )
+
+
+def _summed(scored: list[tuple[_Both, DeathLink]], board: Board, card: dict) -> _Both:
     """A card's links summed as the removal number sums them: each ability's
-    weighed exclusive outcomes taken together (``impact.outcomes_weighed``,
-    part by part: it groups by the links alone, so every part is grouped
-    alike), then separate abilities added, the best within one (a mode
-    whole, its creatures with its kinds), the best face
+    instructions and weighed outcomes taken together as one use of it
+    (:func:`_one_use`), then separate abilities added, the best face
     (``impact.best_by_ability``)."""
     if not scored:
         return _Both()
-    width = len(KINDS)
-    columns = [
-        outcomes_weighed([(got.flat()[i], link) for got, link in scored], board)
-        for i in range(width + width)
-    ]
-    weighed = [
-        (
-            _Both(
-                Kinds(*(column[j][0] for column in columns[:width])),
-                Kinds(*(column[j][0] for column in columns[width:])),
-            ),
-            columns[0][j][1],
-        )
-        for j in range(len(columns[0]))
-    ]
+    by_key: dict[tuple[str, str], list[tuple[_Both, DeathLink]]] = {}
+    for got, link in scored:
+        by_key.setdefault(sum_key(link), []).append((got, link))
+    weighed = [(_one_use(items, board, card), items[0][1]) for items in by_key.values()]
     return best_by_ability(
         weighed,
         board.event_rate,
@@ -1607,8 +1646,13 @@ def _side(
         # one aimed at a single permanent takes a creature or one of these
         into = mine if link.reach == "all" else alternative
         into.append((got._replace(creatures=Kinds()), link))
-    own = _summed([(_Both(t.kinds, t.creatures), link) for t, link in mine], board)
-    other = _summed([(_Both(t.kinds), link) for t, link in alternative], board)
+    left_over = 1 - _all_swept(built, card, board)
+    own = _summed(
+        [(_Both(t.kinds, t.creatures.times(left_over)), lk) for t, lk in mine],
+        board,
+        card,
+    )
+    other = _summed([(_Both(t.kinds), link) for t, link in alternative], board, card)
     return (
         Removed(
             kinds=own.kinds,

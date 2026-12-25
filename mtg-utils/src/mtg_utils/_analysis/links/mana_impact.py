@@ -1788,6 +1788,7 @@ def mana_impact(
         lambda link: link_mana(link, card, board, deck=deck),
         lambda link: link_once_and_again(link, card, board, deck=deck),
         board,
+        card,
     )
     total = combined - land_losses(card, board)
     best = max(scored, key=lambda pair: pair[0])
@@ -1799,6 +1800,7 @@ def links_combined(
     read: Callable[[ManaLink], float],
     once_and_again: Callable[[ManaLink], tuple[float, float | None]],
     board: Board,
+    card: dict,
 ) -> tuple[list[tuple[float, ManaLink]], float]:
     """A card's links, each read by ``read``, and their total: the best of
     them within each ability, added over its separate abilities, the best of
@@ -1811,7 +1813,8 @@ def links_combined(
     scored = [(read(link), link) for link in links]
     weighed = upgrade_worths(scored, read, once_and_again)
     return scored, sum_by_ability(
-        outcomes_weighed(weighed, board, WEIGHED), event_rate=board.event_rate
+        outcomes_weighed(weighed, board, WEIGHED, card=card),
+        event_rate=board.event_rate,
     )
 
 

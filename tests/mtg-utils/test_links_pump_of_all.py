@@ -81,8 +81,8 @@ def test_the_creatures_of_a_player_you_choose_are_read_as_yours_and_marked():
 
 
 def test_a_mode_that_pumps_all_reads_the_row_whole():
-    """Jeskai Charm's third option, +1/+1 and lifelink: the instants' row whole for that
-    option, a third of it for the card with no option taken; the life is ONE creature's:
+    """Jeskai Charm's third option, +1/+1 and lifelink: the instants' row whole, for that
+    option and for the card, whose other modes pump nothing; the life is ONE creature's:
     .579 casts x .7 x (2.22 + 1)."""
     card = testkit.test_card("Jeskai Charm")
     third = part_of(card, ch.card_options(card)[2])
@@ -90,7 +90,7 @@ def test_a_mode_that_pumps_all_reads_the_row_whole():
         _near(v, h) for v, h in zip(_events(third), (0.207, 0.043, 1.672), strict=True)
     )
     assert _near(_figures(third)[LIFE].value, 1.305)
-    assert _near(_events(card)[0], 0.207 / 3)
+    assert _near(_events(card)[0], 0.207)
     parts = tr.tricks(third, im.LIMITED).parts
     assert any((tr.ALL_LIFE_ROW, qp.QUICK) in p.inputs for p in parts)
 
@@ -130,8 +130,8 @@ def test_a_protective_keyword_beside_it_keeps_no_creature_here():
     [
         ("Vampiric Fury", (0.0, 0.0, 0.0)),  # Vampires only: its word
         ("Magnify", (0.0, 0.0, 0.0)),  # all creatures, theirs too: its word
-        # non-Human creatures, one mode of two: .73 of one creature's row
-        ("Return of the Wildspeaker", (0.034, 0.081, 0.239)),
+        # non-Human creatures, one mode of two at its full number: .73 of one creature's row
+        ("Return of the Wildspeaker", (0.067, 0.161, 0.478)),
         # toughness alone keeps, and deals nothing (CR 510.1a)
         ("Shield Wall", (0.0, 0.2235, 0.0)),
     ],

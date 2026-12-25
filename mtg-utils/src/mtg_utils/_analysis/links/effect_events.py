@@ -33,6 +33,7 @@ mill links carry them, so ``life_impact.uses`` reads the link as it is.
 
 from __future__ import annotations
 
+import dataclasses
 import functools
 import json
 from dataclasses import dataclass, replace
@@ -51,7 +52,7 @@ from mtg_utils._analysis.links.boosts import (
     in_delayed_trigger,
     later_event_row,
 )
-from mtg_utils._analysis.links.choices import Option, option_of
+from mtg_utils._analysis.links.choices import Option, as_often, option_of
 from mtg_utils._analysis.links.deaths import (
     _narrowing,
     ability_key,
@@ -72,6 +73,7 @@ from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import Uses
 from mtg_utils._analysis.links.taps import _decided, _may_pay, _stated_condition
 from mtg_utils._card_ir.crosswalk.reads import (
+    CHOSEN_PLAYER_SCOPE,
     FLIP_OUTCOME_FIELDS,
     ability_cost,
     chosen_x_sign,
@@ -82,6 +84,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_target_count,
     effect_targets_object,
     effect_wrapper_field,
+    filter_controller,
     filter_core_types,
     filter_inzone_zones,
     fixed_count,
@@ -250,6 +253,15 @@ class EffectEventLink:
     optional: bool = False
     opponent_decides: bool = False
     branch: tuple[Branch, ...] = ()
+    #: Which printed instruction of its ability it was read from (``terms.place_of``):
+    #: two links of one ability with two instructions both happen in the one use (CR
+    #: 608.2c), two of one instruction are two readings of it ("any target"). No fact
+    #: two links are compared by.
+    instruction: str = dataclasses.field(default="", compare=False)
+    #: The instruction that names the object it acts on (``terms.acts_on``): its own, or
+    #: an earlier one's ("that creature"), so two instructions on one creature are known
+    #: from two on two.
+    acts_on: str = dataclasses.field(default="", compare=False)
     tap: bool = False
     spends_itself: bool = False
     from_hand: bool = False
@@ -831,6 +843,9 @@ def _typed_player(unit: AbilityUnit, node: object) -> tuple[str, bool] | None:
         return "theirs", True  # the one opponent chosen (CR 702.174a); the finder
     if _slows(node):
         return "theirs", True  # the controller of what the line bounces
+    if filter_controller(getattr(node, "target", None)) == CHOSEN_PLAYER_SCOPE:
+        # "choose an opponent. Untap ... all nonland permanents that player controls"
+        return "theirs", True
     if tag_of(node) == "RevealHand" and _only_seen(unit, node):
         return "theirs", True  # one player's hand, never yours
     if unpreventable(node):
@@ -1375,7 +1390,7 @@ def card_effect_event_links(card: dict) -> tuple[EffectEventLink, ...]:
                 tree,
                 replace(link, dropped_condition=True) if link.unit in units else link,
             )
-            for link in effect_event_links(tree)
+            for link in as_often(effect_event_links(tree), "count")
         ]
     return tuple(
         replace(

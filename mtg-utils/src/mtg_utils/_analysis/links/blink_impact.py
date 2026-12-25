@@ -249,7 +249,9 @@ def _part(
     scored = [(link_events(card, link, board, "yours"), link) for link in links]
     if not scored:
         return 0.0, "", frozenset()
-    total = sum_by_ability(outcomes_weighed(scored, board), event_rate=board.event_rate)
+    total = sum_by_ability(
+        outcomes_weighed(scored, board, card=card), event_rate=board.event_rate
+    )
     sized = [link for got, link in scored if got]
     status = _worst(link_status(link, board) for link in sized)
     words = frozenset().union(*(link_words(link) for link in sized))

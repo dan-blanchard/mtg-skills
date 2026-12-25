@@ -107,7 +107,7 @@ from statistics import fmean
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.costs import X_COST_VALUE
-from mtg_utils._analysis.links import asked_puts, gates, having
+from mtg_utils._analysis.links import asked_puts, gates, having, taken_together
 from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.deaths import ATTACHED_EVENT
@@ -1694,7 +1694,7 @@ def counted_links(card: dict) -> list[EnterLink]:
 
 
 def _by_unit(
-    scored: list[tuple[Events, EnterLink]],
+    scored: list[tuple[Events, EnterLink]], card: dict, board: Board
 ) -> list[tuple[Events, EnterLink]]:
     """Links of one ability unit added (separate instructions), the best of its
     modes by :attr:`Events.worth` (the graveyard number's rule)."""
@@ -1703,16 +1703,18 @@ def _by_unit(
         units.setdefault(link.unit or link.ability, {}).setdefault(
             link.mode, []
         ).append((got, link))
-    out: list[tuple[Events, EnterLink]] = []
-    for modes in units.values():
-        best: tuple[Events, EnterLink] | None = None
-        for pairs in modes.values():
-            got = _total(g for g, _link in pairs)
-            if best is None or got.worth > best[0].worth:
-                best = (got, pairs[0][1])
-        if best is not None:
-            out.append(best)
-    return out
+    return taken_together.of_each_unit(
+        [
+            (_total(got for got, _link in pairs), pairs[0][1])
+            for modes in units.values()
+            for pairs in modes.values()
+        ],
+        card,
+        board,
+        worth=_worth,
+        plus=Events.__add__,
+        times=Events.times,
+    )
 
 
 def _total(values: Iterable[Events]) -> Events:
@@ -1811,7 +1813,7 @@ def arrivals(
                 inputs_of[name].extend(got.inputs)
             marks_of[name].extend(got.marks)
     total = best_by_ability(
-        _by_unit(scored),
+        _by_unit(scored, card, board),
         board.event_rate,
         zero=Events(),
         plus=Events.__add__,

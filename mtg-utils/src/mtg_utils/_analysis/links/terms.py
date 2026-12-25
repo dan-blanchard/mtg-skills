@@ -40,8 +40,9 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, NamedTuple, cast
 
 from mtg_utils._analysis.links import supplies
+from mtg_utils._analysis.links.outcomes import LINE
 from mtg_utils._card_ir.crosswalk import reads as r
-from mtg_utils._card_ir.crosswalk.boosts import named_object
+from mtg_utils._card_ir.crosswalk.boosts import OBJECT_FILTER_TAGS, named_object
 from mtg_utils._card_ir.crosswalk.core import (
     AbilityUnit,
     ConceptTree,
@@ -56,6 +57,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     tag_of,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant
+from mtg_utils._card_ir.paid_costs import MODES, picks_of, split_id
 from mtg_utils._card_ir.recovery import UNLESS_BY_ITS_CONTROLLER
 
 # ── the vocabulary ─────────────────────────────────────────────────────────────
@@ -5061,6 +5063,141 @@ def site(tree: ConceptTree, node: object) -> Site | None:
     tt = terms(tree)
     key = tt.key_of(node)
     return None if key is None else _site(tree, tt, key)
+
+
+def lines_all_done(tree: ConceptTree) -> bool:
+    """Whether every spell line of ``tree`` is done as the spell resolves (CR 608.2c): a
+    spell with no modes (Hymn of the Faller). A modal card read on a way that takes
+    several of its modes is still read as its best mode."""
+    kind, _picks = picks_of(split_id(tree.oracle_id or "")[1])
+    return not tree.card_modal_mode_descriptions and kind != MODES
+
+
+def _own_unit(tree: ConceptTree, key: TermsKey | None) -> AbilityUnit | None:
+    """The unit a record's key stands in."""
+    return next(
+        (
+            u
+            for u in tree.units
+            if key and (u.origin, u.index) == (key.origin, key.unit)
+        ),
+        None,
+    )
+
+
+def is_line(tree: ConceptTree, unit: AbilityUnit | None) -> bool:
+    """Whether ``unit`` is one line of a spell whose lines are all done (a trigger's
+    body is typed ``Spell`` too, and is none)."""
+    return (
+        unit is not None
+        and unit.origin == "ability"
+        and unit.kind == "Spell"
+        and lines_all_done(tree)
+    )
+
+
+#: phase's tag for a sentence it did not read.
+_UNREAD = "Unimplemented"
+#: phase's tag for an "X or Y", the field of its arms, and its own controller's choice.
+_CHOICE = "ChooseOneOf"
+_BRANCHES = "branches"
+_CONTROLLER = "Controller"
+#: phase's scope of the players who voted for, or chose, an option.
+_VOTED_FOR = "VotedFor"
+#: phase's filter of the players who took an offer ("for each opponent who does").
+_WHO_DID = "PerformedActionThisWay"
+
+
+def _in_doubt(tree: ConceptTree, key: TermsKey, node: object) -> bool:
+    """Whether nobody says that ``node``'s instruction is done with its ability's
+    others: a sentence of it phase did not read ("It deals X plus 1 damage instead",
+    Light Up the Night; "Choose an order for artifacts, creatures, and lands", Rite of
+    Ruin), or another player decides on it: a voter's own ("that player creates a
+    Treasure token", Master of Ceremonies), "each opponent may" and "for each opponent
+    who does" (Tempt with Glory), a branch of a choice another player makes (This Is How
+    It Ends)."""
+    unit = _own_unit(tree, key)
+    if unit is None:
+        return False
+    for c in unit.effects:
+        by = tag_of(getattr(c.node, "chooser", None))
+        if tag_of(c.node) == _CHOICE and by not in (None, _CONTROLLER):
+            choice = terms(tree).key_of(c.node)
+            branch = (*choice.path, _BRANCHES) if choice is not None else ()
+            if branch and tuple(key.path[: len(branch)]) == branch:
+                return True
+    if any(tag_of(c.node) == _UNREAD for c in unit.effects):
+        return True
+    scope = tag_of(r.effect_wrapper_field(unit.node, node, "player_scope"))
+    if scope == _VOTED_FOR:
+        return True
+    if r.effect_wrapper_field(unit.node, node, "optional") is True and scope:
+        return True
+    each = getattr(r.effect_wrapper_field(unit.node, node, "repeat_for"), "qty", None)
+    return tag_of(getattr(each, "filter", None)) == _WHO_DID
+
+
+def place_of(tree: ConceptTree, node: object) -> str:
+    """Which instruction of ``tree`` ``node`` is, as one word: its record's key
+    (:meth:`TreeTerms.key_of`) with the face left out, :data:`LINE` for its origin in a
+    spell with no modes; ``""`` for a node of no record, and for one nobody says is done
+    beside the others (:func:`_in_doubt`)."""
+    key = terms(tree).key_of(node)
+    if key is None or _in_doubt(tree, key, node):
+        return ""
+    origin = LINE if is_line(tree, _own_unit(tree, key)) else key.origin
+    return "|".join((origin, str(key.unit), *map(str, key.path)))
+
+
+#: A target that is the object an earlier instruction of the ability named ("that
+#: creature", "it", "those creatures").
+_AS_BEFORE: frozenset[str] = frozenset(
+    {"ParentTarget", "ParentTargetSlot", "TrackedSet"}
+)
+#: The one object every such instruction shares: the card itself, the event's own.
+EVENTS_OWN = "event"
+_ONE_OBJECT: Mapping[str, str] = {"SelfRef": "itself", "TriggeringSource": EVENTS_OWN}
+#: The one spell there is to answer or copy as a spell or ability is put on the stack:
+#: nobody counted a second beside it ("copy target instant or sorcery spell you control"
+#: and "copy target creature spell you control": Choreographed Sparks).
+_SPELL_THERE = "the stack"
+
+
+def acts_on(tree: ConceptTree, node: object, on: object = None) -> str:
+    """Whose object the instruction ``node`` acts on, as the place of the instruction
+    that names it (:func:`place_of`): an earlier one's of its ability for "that
+    creature" ("put a +1/+1 counter and a reach counter on target creature": one
+    creature, two instructions), its own for a target or a group of its own. ``on``:
+    the object a grant's static names, where the grant has no target of its own ("it
+    gains first strike": Legion Leadership). A target
+    another player chooses ("then destroy target creature of an opponent's choice" —
+    Diaochan, Artful Beauty) is read by every number as its controller's own aim, so it
+    is no second object beside theirs."""
+    here = place_of(tree, node)
+    target = tag_of(getattr(node, "target", None)) or tag_of(on) or ""
+    if target in _ONE_OBJECT:
+        return _ONE_OBJECT[target]
+    if r.stack_object_kinds(getattr(node, "target", None)):
+        return _SPELL_THERE
+    unit = _own_unit(tree, terms(tree).key_of(node))
+    if unit is None or not (
+        target in _AS_BEFORE
+        or r.present(r.effect_wrapper_field(unit.node, node, "target_chooser"))
+    ):
+        return here
+    # a later line of a spell speaks of an earlier one's creature (Efflorescence)
+    units = (
+        [u for u in tree.units if is_line(tree, u)] if is_line(tree, unit) else [unit]
+    )
+    named = here
+    for c in (c for u in units for c in u.effects):
+        if c.node is node:
+            break
+        aims = tag_of(getattr(c.node, "target", None)) in OBJECT_FILTER_TAGS | {"Any"}
+        # ("each Wolf tapped this way deals damage to target creature")
+        if aims or r.present(getattr(c.node, "recipient", None)):
+            named = place_of(tree, c.node)
+    return named
 
 
 def keyword_site(tree: ConceptTree, keyword: str) -> Site | None:

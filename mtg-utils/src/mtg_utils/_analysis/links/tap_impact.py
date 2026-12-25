@@ -79,6 +79,8 @@ from mtg_utils._analysis.links.impact import (
     LIMITED,
     from_turn,
     impact,
+    one_each,
+    outcomes_weighed,
     printed_value,
     rated_by_its_stay,
     refill_of,
@@ -93,6 +95,7 @@ from mtg_utils._analysis.links.outcomes import arm_chance
 from mtg_utils._analysis.links.taps import (
     ATTACHED,
     ENTERS_TAPPED,
+    EVENTS_OWN,
     KEEPS_DOWN,
     STUN,
     TAP,
@@ -616,6 +619,24 @@ def _row_chance(link: TapLink, links: Sequence[TapLink], board: Board) -> float:
     return chance
 
 
+def _second_there(
+    parts: list[tuple[float, TapLink]], board: Board
+) -> list[tuple[float, TapLink]]:
+    """The taps of one use beside each other (``impact.use_value``): one permanent is
+    tapped once, and a further target needs a further creature of theirs, at the share
+    of turns there is one beside the first (``Board.at_least``). The event's own object
+    is no further target: "tap it" on the card's own entering is the card itself (Dragon
+    Turtle)."""
+    if any(link.acts_on == EVENTS_OWN for _got, link in parts):
+        return [max(parts, key=lambda one: one[0])]
+    some = board.at_least("theirs", 1)
+    out = sorted(one_each(parts), key=lambda one: -one[0])
+    return [
+        (got * board.at_least("theirs", 1 + at) / some if at and some else got, link)
+        for at, (got, link) in enumerate(out)
+    ]
+
+
 def permanents_tapped(card: dict, board: Board) -> Tapped:
     """``card``'s opposing permanents tapped, untap steps kept down and permanents
     made to enter tapped over a game on ``board``, per seen copy (:class:`Tapped`)."""
@@ -630,7 +651,8 @@ def permanents_tapped(card: dict, board: Board) -> Tapped:
         if part == "kept":
             # a row of a die that keeps nothing down is a row still: its chance here
             sized = [(v * _row_chance(k, links, board), k) for v, k in sized]
-        totals[part] = sum_by_ability(sized, event_rate=board.event_rate)
+        both = outcomes_weighed(sized, board, frozenset(), _second_there, card)
+        totals[part] = sum_by_ability(both, event_rate=board.event_rate)
         statuses[part] = _worst(link_status(link, board, part) for _v, link in sized)
     for _link, got in read:
         if got.tapped or got.kept or got.entered or got.own:

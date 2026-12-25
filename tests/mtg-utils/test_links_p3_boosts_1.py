@@ -253,7 +253,7 @@ def test_the_third_level_asks_two_levels_and_your_turn():
     ("name", "unit", "low", "high"),
     [
         ("Vengeant Earth", 0, 0.070, 0.110),
-        ("Return of the Wildspeaker", 1, 0.025, 0.042),
+        ("Return of the Wildspeaker", 1, 0.050, 0.084),
     ],
 )
 def test_a_spells_pump_kills_as_the_runs_row(name, unit, low, high):

@@ -19,6 +19,7 @@ from mtg_utils._analysis.card_reads import card_read, of_part
 from mtg_utils._analysis.links import boosts, gates, holds, how_many, legacy, terms
 from mtg_utils._analysis.links.choices import (
     Option,
+    as_often,
     counters_or_body,
     is_given_up,
     option_of,
@@ -570,7 +571,8 @@ def card_body_links(card: dict) -> tuple[BodyLink, ...]:
     control (``deaths.makes_creature_tokens``: a ``Token`` with ``Creature``
     among its types, or a token copy that is a creature whatever it copies),
     with no other owner."""
-    return tuple(link for tree in trees_for(dict(card)) for link in body_links(tree))
+    links = (link for tree in trees_for(dict(card)) for link in body_links(tree))
+    return as_often(links, "count")
 
 
 def token_makers(

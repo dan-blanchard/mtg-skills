@@ -7,6 +7,8 @@ functions under test; every card is a real one, read through the public entries.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from mtg_utils._analysis.links import ability_boost_impact as ab
@@ -42,17 +44,19 @@ def _ability(name: str) -> list:
         # Rush of Battle and Overrun left this list: a sorcery that pumps ALL your
         # creatures reads the rows counted on such spells (test_links_pump_of_all.py)
         ("Compelled Duel", "B6.1", (0.093017, 0.223461, 0.662425)),
-        # +2/+2, and +1/+1 on another creature, which is never summed with the first
-        ("Mabel's Mettle", "B6.2", (0.087841, 0.214040, 0.352259)),
+        # +2/+2 whole (.087841, .214040, .352259), and +1/+1 (.043921, .125920, .176129:
+        # half the counted two, kept by one toughness) on the other where a second
+        # creature attacks: .404322 of the time
+        ("Mabel's Mettle", "B6.2", (0.105599, 0.264953, 0.423471)),
         ("Gaea's Might", "B6.3", (0.093017, 0.223461, 0.662425)),
-        # deathtouch alone kills; one of two modes of .11328
-        ("Widow's Bite", "B6.4", (0.056640, 0.0, 0.0)),
+        # deathtouch alone kills; a mode of two at its full number
+        ("Widow's Bite", "B6.4", (0.113280, 0.0, 0.0)),
         # three power fewer keep yours as three toughness more do
         ("Deceive the Messenger", "B6.5", (0.0, 0.214040, 0.0)),
         # double strike alone kills, keeps and hits twice (CR 702.4b)
         ("Assault Strobe", "B6.4", (0.088564, 0.139375, 1.492460)),
         # first strike and deathtouch read as strike: your creature still kept
-        ("Stingerquill Charm", "B6.4", (0.036104, 0.102631, 0.0)),
+        ("Stingerquill Charm", "B6.4", (0.108313, 0.307892, 0.0)),
     ],
 )
 def test_a_pump_the_run_left_out_reads_its_row(name, row, events):
@@ -62,12 +66,17 @@ def test_a_pump_the_run_left_out_reads_its_row(name, row, events):
     assert any(row in _rows(p) for p in got.parts)
 
 
-def test_a_two_target_pump_reaches_no_more_than_a_pump_all():
-    card = test_card("Mabel's Mettle")
-    one = tr.trick_inputs()["rows"]["R1|3-4"]["kills"]
-    assert tr.tricks(card, LIMITED).kills == pytest.approx(one, abs=CLOSE)
-    wide = BRAWL.__class__(**{**vars(LIMITED), "your_creatures": 100.0})
-    assert tr.tricks(card, wide).kills == pytest.approx(2 * one, abs=CLOSE)
+def test_a_two_target_pump_reaches_no_more_than_its_two_targets():
+    card = test_card("Coordinated Assault")
+    strikes = tr.trick_inputs()["rows"]["R2|strike"]["split"]["by_keyword"]
+    one = strikes["firststrike"]["1"]["kills"]  # +1/+0 and first strike
+    # .404322: how often a second creature attacks beside a first (limited's spread of
+    # your creatures, each attacking .42 of the time)
+    assert tr.tricks(card, LIMITED).kills == pytest.approx(one * 1.404322, abs=CLOSE)
+    # where every creature attacks: a second one as often as a second one is out
+    every = replace(LIMITED, attack_rate=1.0)
+    there = LIMITED.at_least("yours", 2) / LIMITED.at_least("yours", 1)
+    assert tr.tricks(card, every).kills == pytest.approx(one * (1 + there), abs=CLOSE)
 
 
 @pytest.mark.parametrize(

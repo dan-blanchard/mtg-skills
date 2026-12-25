@@ -38,7 +38,7 @@ card tapping itself, its own "enters tapped" (another slice), and every untap.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import card_read
@@ -129,6 +129,8 @@ _DURATIONS: dict[str, str] = {
     "WhileControllingHost": WHILE_CONTROLLED,
 }
 #: An "it" a rider acts on: the tapped object of the same ability.
+#: ``TapLink.acts_on`` of "tap it", the event's own object (``terms.acts_on``).
+EVENTS_OWN = terms.EVENTS_OWN
 _IT: frozenset[str] = frozenset(
     {"ParentTarget", "ParentTargetSlot", "TrackedSet", "TrackedSetFiltered"}
 )
@@ -302,6 +304,15 @@ class TapLink:
     optional: bool = False
     opponent_decides: bool = False
     branch: tuple[Branch, ...] = ()
+    #: Which printed instruction of its ability it was read from (``terms.place_of``):
+    #: two links of one ability with two instructions both happen in the one use (CR
+    #: 608.2c), two of one instruction are two readings of it ("any target"). No fact
+    #: two links are compared by.
+    instruction: str = field(default="", compare=False)
+    #: The instruction that names the object it acts on (``terms.acts_on``): its own, or
+    #: an earlier one's ("that creature"), so two instructions on one creature are known
+    #: from two on two.
+    acts_on: str = field(default="", compare=False)
     tap: bool = False
     spends_itself: bool = False
     from_hand: bool = False

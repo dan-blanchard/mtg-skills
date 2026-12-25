@@ -1567,6 +1567,33 @@ def share(link: object, card: dict, board: Board) -> float | None:
     (over those it is out, for a line used again and a static): the one share a family
     reads in place of the one condition value; for the arm an "instead" does not give,
     the share of the arm it does. ``None`` where a part of it is not read."""
+    chances = _whens(link, card, board)
+    return None if chances is None else _over_its_turns(chances, link, card, board)
+
+
+def share_asked(cond: object, link: object, card: dict, board: Board) -> float | None:
+    """How often ``cond`` holds, a condition of the card's text that stands on no line
+    of its own (how many modes one cast may take), over the turns ``link`` is used;
+    ``None`` where a part of it is not counted."""
+    from mtg_utils._analysis.links.impact import printed_value, stays_as
+
+    asked = holds.unwrapped(cond)
+    parts = list_field(asked, "conditions") if tag_of(asked) == "And" else [asked]
+    found = [_gate(part, card, link) for part in parts]
+    chances = [
+        when(gate, printed_value(card), board, stays_as(card))
+        for gate in found
+        if gate is not None
+    ]
+    if None in found or None in chances:
+        return None
+    return _over_its_turns(cast("list[When]", chances), link, card, board)
+
+
+def _over_its_turns(
+    chances: list[When], link: object, card: dict, board: Board
+) -> float | None:
+    """The chance that all of ``chances`` hold, over the turns ``link`` is used."""
     from mtg_utils._analysis.links.impact import (
         cast_turns,
         printed_value,
@@ -1574,9 +1601,6 @@ def share(link: object, card: dict, board: Board) -> float | None:
         turn_weights,
     )
 
-    chances = _whens(link, card, board)
-    if chances is None:
-        return None
     one = cast("Any", link)
     used_again = getattr(one, "repeatable", False) or one.delivery == "static"
     weights = (turn_weights if used_again else cast_turns)(

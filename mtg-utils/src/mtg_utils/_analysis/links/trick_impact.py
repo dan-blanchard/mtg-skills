@@ -53,8 +53,9 @@ THE QUICK PASS (batch Q2, the owner's decisions 74, 75 and 88; ADR-0070's amendm
 PUMP PART ALONE (:func:`trick_row` with ``alone``: the link's own ability unit's
 one-turn links through the run's population rules, its other effects left to their
 own families), marked QUICK PASS with their ``data/quick_pass.json`` row: a modal or
-chained spell's pump mode times its mode share (one mode of the face's typed modes,
-each alike: CR 700.2; a chained spell's units all happen: 1); a pump-all that no
+chained spell's pump at its full number (the modes of one choice are compared, or taken
+together where one cast may: :func:`tricks`; a chained spell's units all happen); a
+pump-all that no
 count holds (one creature or one kind left out, toughness alone, an X or counted
 amount) times the creatures it reaches that attack, at least the one the run measured
 (``Board.your_creatures`` times ``Board.attack_rate``, G258); a pump beside another
@@ -87,10 +88,10 @@ import math
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
-from mtg_utils._analysis.card_reads import PART, whole
+from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.colour_screw import cost_mana_value
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import having, how_many
+from mtg_utils._analysis.links import having, how_many, taken_together
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boosts import (
     ATTACHED,
@@ -107,7 +108,7 @@ from mtg_utils._analysis.links.boosts import (
     folded_keywords,
     link_word,
 )
-from mtg_utils._analysis.links.choices import own_choice
+from mtg_utils._analysis.links.choices import another_option, own_choice
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import (
@@ -128,10 +129,14 @@ from mtg_utils._card_ir.paid_costs import MODES, picks_of, split_id
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Iterable, Mapping
+    from collections.abc import Collection, Iterable, Mapping, Sequence
 
+    from mtg_utils._analysis.links.choices import Option
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
+
+    #: What a part is counted once under (:func:`_once_key`).
+    type _Key = tuple[str, Option | None, tuple[bool, bool]]
 
 #: The units (``families.CREATURES_REMOVED``, ``families.CREATURES_KEPT``,
 #: ``families.LIFE_POINTS``).
@@ -326,10 +331,10 @@ _EACH_OTHER = ("DistinctFrom",)
 _REACHED: frozenset[tuple[str, ...]] = frozenset({(), ("Attacking",), _EACH_OTHER})
 _ATTACKING = "Attacking"
 TARGETS_REACHED = (
-    "the target creatures it reaches: as many as it names, at most those of a"
-    " pump-all (Board.your_creatures x Board.attack_rate)"
+    "the target creatures it reaches: a further one where as many of yours attack"
+    " (Board.named_at_least at Board.attack_rate); of targets its instructions name"
+    " apart, at most those of a pump-all (Board.your_creatures x Board.attack_rate)"
 )
-MODE_SHARE = "its mode's share: one mode of the face's typed modes, each alike"
 BITE_SHARE = (
     "how often the cast gives the pump: its condition's counted chance on the turns"
     " the card is cast, else the one condition value"
@@ -487,19 +492,6 @@ def _with_laid(given: Given, pump: Collection[BoostLink], card: dict) -> Given:
     return replace(given, toughness=given.toughness + laid)
 
 
-def _given_apart(pump: tuple[BoostLink, ...], targets: int) -> tuple[Given, ...]:
-    """What ``pump`` gives each of the ``targets`` creatures its spell names: the same
-    to every one, or, where each raise names a creature of its own ("+3/+0 ... another
-    ... +0/+3"), one each, the keywords every one's (as the row is read)."""
-    whole_pump = _given_by(pump)
-    raises = [lk for lk in pump if _raise(lk)]
-    if targets == 1 or not raises[1:]:
-        return (whole_pump,)
-    return tuple(
-        replace(whole_pump, power=lk.power, toughness=lk.toughness) for lk in raises
-    )
-
-
 def _raise(link: BoostLink) -> int:
     """The fixed power and toughness a link gives, together."""
     return (link.power or 0) + (link.toughness or 0)
@@ -626,14 +618,20 @@ def _fights(card: dict, face: str) -> bool:
     )
 
 
+def _of_its_use(lk: BoostLink, link: BoostLink) -> bool:
+    """Whether ``lk`` is of ``link``'s own ability unit and no other option of a choice
+    inside it ("your choice of double strike or lifelink")."""
+    return lk.unit == link.unit and not another_option(lk, link)
+
+
 def _in_reach(link: BoostLink, card: dict, *, alone: bool) -> list[BoostLink]:
     """The boost links the run's rules look at for ``link``: its faces', or with
-    ``alone`` its own ability unit's."""
+    ``alone`` its own use's (:func:`_of_its_use`)."""
     faces = _faces(card, link)
     return [
         lk
         for lk in card_boost_links(card)
-        if lk.card in faces and (not alone or lk.unit == link.unit)
+        if lk.card in faces and (not alone or _of_its_use(lk, link))
     ]
 
 
@@ -795,7 +793,7 @@ def _of_all(
 ) -> Trick:
     """The reading of a spell that pumps every creature of yours (:func:`_for_all`): the
     row counted on such spells, ONCE a cast whatever it reaches, your creatures kept by
-    the toughness it gives; one mode of a modal spell at its mode's share, whole where
+    the toughness it gives; one mode of a modal spell whole, for it is counted where
     the mode is the one read."""
     row, *rows = _row_of_all(pump, face_types(card, link.card))
     got = _read(link, card, board, row, _given_by(pump))
@@ -812,18 +810,12 @@ def _of_all(
         rows.append(RIDER_ROW)
     if "infect" in kws:
         rows.append(ALL_POISON_ROW)
-    share, inputs = 1.0, got.inputs
     if link.key_units > 1:
         rows.append(MODAL_ROW)
-        if (modes := _modes(card, link.card)) and not _taken(card):
-            share, inputs = 1 / modes, (*inputs, (MODE_SHARE, STATED))
     got = replace(
         got,
-        kills=got.kills * share,
-        kept=kept * share,
-        damage=0.0 if "infect" in kws else got.damage * share,
-        times=got.times * share,
-        inputs=inputs,
+        kept=kept,
+        damage=0.0 if "infect" in kws else got.damage,
         marks=(*got.marks, ALL_ONCE),
     )
     for name in rows:
@@ -878,7 +870,8 @@ def link_trick(link: BoostLink, card: dict, board: Board) -> Trick:
     got = got if got.row else _life_alone(link, card, board, got)
     if not got.row:
         return got
-    got = replace(got, life=_drained(link, got, card, board))
+    there = _on_another(link, card, board)
+    got = replace(got, life=_drained(link, got, card, board) * there)
     if got.life and _for_all(link, card):
         got = qp.marked(got, qp.row(ALL_LIFE_ROW))
     return got
@@ -968,13 +961,11 @@ def _life_alone(link: BoostLink, card: dict, board: Board, got: Trick) -> Trick:
         or link.parked
     ):
         return got
-    modes = _modes(card, link.card) if link.key_units > 1 and not _taken(card) else 0
     group = link.who == _GROUP
     attackers = max(1.0, board.your_creatures * board.attack_rate) if group else 1.0
     row = trick_inputs()["read"]["R2"]["other"]
     read = _read(link, card, board, row, _given_by((link,)), parts=())
-    times = read.times * attackers / max(1, modes)
-    part = replace(read, times=times, marks=(LIFE_ALONE,))
+    part = replace(read, times=read.times * attackers, marks=(LIFE_ALONE,))
     return qp.marked(part, qp.row(LIFE_ROW))
 
 
@@ -1215,7 +1206,7 @@ def _given(link: BoostLink, card: dict, board: Board) -> float | None:
 def _before_a_bite(link: BoostLink, card: dict, board: Board, word: str) -> Trick:
     """A pump the same spell gives before its bite or fight (:func:`bites`), row
     :data:`BITE_ROW`: the LIFE part alone of the run's row for that pump, at the speed
-    of its spell (:data:`SORCERY_ROW`) and its mode's share. What it adds to the kill is
+    of its spell (:data:`SORCERY_ROW`). What it adds to the kill is
     in the counted share of such spells already (``impact.SPELL_FIGHT_SHARE``: half of
     those counted pump), so the row's kills and kept are left out. A raise under the
     run's bands is its zero (:func:`_no_band_beside`), and so is one of no power
@@ -1226,7 +1217,7 @@ def _before_a_bite(link: BoostLink, card: dict, board: Board, word: str) -> Tric
     if _no_band_beside(link, bites=True):
         return replace(none, word=bi.NO_CROSSING)
     pump = _raised(link, card, board)
-    row, sized = _wide_row((pump,), 1)
+    row, sized = _wide_row((pump,))
     parts = _row_parts(sized, folded_keywords(pump))
     if row and pump.amount == _FIXED and not (pump.power or parts):
         return replace(none, word=FIGHTS)
@@ -1237,10 +1228,6 @@ def _before_a_bite(link: BoostLink, card: dict, board: Board, word: str) -> Tric
     inputs = [] if share == 1 else [(BITE_SHARE, STATED)]
     if trick_inputs()["population"]["instant"] not in face_types(card, link.card):
         rows.append(SORCERY_ROW)
-    modes = _modes(card, link.card) if own_choice(link.option) is not None else 0
-    if modes and not _taken(card):
-        share /= modes
-        inputs.append((MODE_SHARE, STATED))
     got = _read(link, card, board, row, _given_by((pump,)), parts=(_DAMAGE,))
     got = replace(
         got,
@@ -1333,8 +1320,9 @@ def _of_a_chain(link: BoostLink, card: dict, board: Board) -> Trick | None:
     average creature's, on a creature an opponent may control, is a fight won as by a
     pump of the difference; a second keyword the spell's own creature gets under a
     condition ("Delirium -- that creature gains double strike") adds its opponent's
-    life alone, on the row's ladder step (the kills are the first keyword's, one
-    measured group)."""
+    life alone, at the counted chance of the condition, else on the row's ladder step
+    (the kills are the first keyword's, one measured group): a part beside the first's
+    (:data:`RIDER_MARK`)."""
     row = qp.row(CHAIN_ROW)
     if link.base_set and link.who == _ONE and link.side in ("either", "theirs"):
         less = _raised(link, card, board, down=True)
@@ -1352,7 +1340,9 @@ def _of_a_chain(link: BoostLink, card: dict, board: Board) -> Trick | None:
         return None
     strike = trick_inputs()["read"]["R2"]["strike"]
     got = _read(link, card, board, strike, _given_by((link,)), parts=(_DAMAGE,))
-    return qp.marked(replace(got, damage=got.damage * qp.step(step)), row)
+    share = _rider_share(link, card, board, qp.step(step))
+    got = replace(got, damage=got.damage * share, marks=(*got.marks, RIDER_MARK))
+    return qp.marked(got, row)
 
 
 def _alone_word(link: BoostLink) -> str:
@@ -1469,30 +1459,20 @@ def _events(
     return events, tuple(filter(None, stands))
 
 
-def _differ(given: tuple[Given, ...]) -> bool:
-    """Whether the creatures a spell names get raises unlike each other ("+3/+0 ...
-    target creature gets +0/+3"): each is its own event, on one creature or on two."""
-    return len(set(given)) > 1
-
-
 def _read(
     link: BoostLink,
     card: dict,
     board: Board,
     row: str,
-    *given: Given,
+    given: Given,
+    *,
     parts: Collection[str] = _PARTS,
 ) -> Trick:
     """``parts`` of the row's events per seen copy for what the pump gives
-    (:func:`_events`; the mean over creatures that each get their own), times
-    ``board``'s casts of a seen copy over limited's printed ones (1 on limited for a
-    card with no cut of its own; less for a mode that asks more mana than the card,
-    :func:`_as_printed`). Raises that differ, each naming a creature of its
-    own, both happen: their events are added, never averaged."""
-    each = [_events(row, one, parts) for one in given]
-    over = 1 if _differ(given) else len(each)
-    events = {p: math.fsum(got[p] for got, _s in each) / over for p in _PARTS}
-    stands = dict.fromkeys(name for _got, names in each for name in names)
+    (:func:`_events`), times ``board``'s casts of a seen copy over limited's printed
+    ones (1 on limited for a card with no cut of its own; less for a mode that asks more
+    mana than the card, :func:`_as_printed`)."""
+    events, stands = _events(row, given, parts)
     inputs: list[tuple[str, str]] = [(PER_CAST, MEASURED), (CARRIED_CASTS, STATED)]
     measured = _measured(board)
     noted: list[str] = []
@@ -1522,7 +1502,7 @@ def _read(
         inputs=tuple(dict.fromkeys(inputs)),
         marks=_marks(link, card, row),
     )
-    for name in stands:
+    for name in dict.fromkeys(stands):
         got = qp.marked(got, qp.row(name))
     return got
 
@@ -1537,47 +1517,20 @@ def _as_printed(card: dict) -> dict:
     return {**card, "cmc": cost_mana_value(printed)}
 
 
-def _modes(card: dict, face: str) -> int:
-    """How many modes the face's spell chooses among (its typed modes, CR 700.2;
-    0 for a spell with none: a chained spell)."""
-    return next(
-        (
-            len(t.card_modal_mode_descriptions)
-            for t in trees_for(dict(card))
-            if t.name == face
-        ),
-        0,
-    )
-
-
-def _taken(card: dict) -> bool:
-    """Whether ``card`` is read for the one mode each cast takes, so at no share of the
-    casts: one option's read (``card_reads.part_of``), or a way to cast it that takes
-    that mode (``ways.card_casts``)."""
-    way = split_id(str(card.get("oracle_id") or ""))[1]
-    return card.get(PART) is not None or picks_of(way)[0] == MODES
-
-
 def _alone(
     link: BoostLink, card: dict, board: Board, *, met: bool = False
 ) -> Trick | None:
     """The quick pass's reading of a modal or chained spell's pump, a pump-all no
     count holds (:func:`_for_all`) or a pump beside another effect: its pump part alone
-    (:func:`trick_row` with ``alone``) times its mode share and, for a pump-all, the
+    (:func:`trick_row` with ``alone``) and, for a pump-all, times the
     creatures it reaches that attack; ``None`` where the part alone is still outside
     the run."""
     row, _word = trick_row(link, card, alone=True, met=met)
     if not row:
         return None
     word = trick_row(link, card, met=met)[1]
-    # read for its own option (``card_reads.part_of``), the mode is the one each cast
-    # takes: no share
-    one_of = link.key_units > 1 and not _taken(card)
-    modes = _modes(card, link.card) if one_of else 0
-    factor = 1 / modes if modes else 1.0
+    factor = 1.0
     inputs: list[tuple[str, str]] = []
-    if modes:
-        inputs.append((MODE_SHARE, STATED))
     if link.who == _GROUP:
         factor *= max(1.0, board.your_creatures * board.attack_rate)
         inputs.append((ATTACKERS, STATED))
@@ -1633,7 +1586,7 @@ def _wide_pump(link: BoostLink, card: dict) -> tuple[BoostLink, ...]:
     held = [
         lk
         for lk in card_boost_links(card)
-        if lk.unit == link.unit and one_turn(lk) and not (lk.conditional or lk.parked)
+        if _of_its_use(lk, link) and one_turn(lk) and not (lk.conditional or lk.parked)
     ]
     if (
         any(lk.delivery != _SPELL for lk in held)
@@ -1676,8 +1629,8 @@ def _raised(
     return replace(link, power=power, toughness=rise - power, amount=_FIXED)
 
 
-def _wide_row(pump: tuple[BoostLink, ...], targets: int) -> tuple[str, str]:
-    """(the inputs row a pump outside the run reads, the quick row of its size):
+def _wide_row(pump: tuple[BoostLink, ...]) -> tuple[str, str]:
+    """(the inputs row one creature's pump outside the run reads, its size's quick row):
     an X, counted or doubled amount its row over all sizes (:data:`AMOUNT_ROW`), a
     keyword with a P+T under the run's bands its keyword's (:data:`KEYWORD_ROW`), a
     power shrink the row of its size (:data:`SHRINK_ROW`), any other its own band's
@@ -1696,8 +1649,7 @@ def _wide_row(pump: tuple[BoostLink, ...], targets: int) -> tuple[str, str]:
     if min(sizes) < 0:
         band = _band(-sum(sizes))
         return (read["R1"][band], SHRINK_ROW) if band and not kws else ("", "")
-    # targets named apart, each its own change: one creature's share of them
-    band = _band(sum(sizes) // (targets if sum(map(bool, sizes)) > 1 else 1))
+    band = _band(sum(sizes))
     if band:
         return keyed or read["R1"][band], ""
     known = kws and _group(kws) in qp.row(KEYWORD_ROW)["parts"]
@@ -1733,11 +1685,91 @@ def _wide(link: BoostLink, card: dict, board: Board, word: str) -> Trick | None:
     """The quick pass's reading of a pump the run left out for its speed, its
     targets, its amount, its bare keyword or its direction (slice B6): the run's
     row for what it gives (:func:`_wide_row`), times the creatures it reaches and
-    its mode's share, only the parts its row keeps; ``None`` where none reads it."""
-    pump = tuple(_raised(lk, card, board) for lk in _wide_pump(link, card))
-    # a modal spell's targets are counted over its modes: one creature (reads low)
-    targets = link.targets if link.key_units == 1 else 1
-    row, sized = _wide_row(pump, max(1, targets)) if pump else ("", "")
+    only the parts its row keeps; ``None`` where none reads it.
+    Two raises that each name a creature are two such readings, both done as the spell
+    resolves (CR 608.2c), each by its own power and toughness. The first one named is
+    whole, for its target is no "up to". One on ANOTHER creature ("up to one other
+    target creature gets +1/+1") counts where a further creature attacks, and so do
+    raises alike, whose reach that is; a raise unlike the first that may go on the same
+    creature ("+3/+0 ... target creature gets +0/+3") is whole too."""
+    pumps = _each_creatures(link, card)
+    if len(pumps) <= 1:
+        # a modal spell's targets are counted over its modes; a mode's own instruction
+        # says how many it is on (``BoostLink.each_of``)
+        targets = link.targets if link.key_units == 1 else 1
+        return _pumped(_wide_pump(link, card), targets, link, card, board, word)
+    first = _pumped(pumps[0], 1, link, card, board, word)
+    if first is None:
+        return None
+    for at, pump in enumerate(pumps[1:], 1 + 1):
+        got = _pumped(pump, 1, link, card, board, word)
+        if got is None:
+            continue
+        share = 1.0
+        if pump[0].others or _given_by(pump) == _given_by(pumps[0]):
+            share = _one_more(at, board)
+        first = replace(
+            first,
+            kills=first.kills + got.kills * share,
+            kept=first.kept + got.kept * share,
+            damage=first.damage + got.damage * share,
+        )
+    marked = replace(first, inputs=(*first.inputs, (TARGETS_REACHED, STATED)))
+    return qp.marked(marked, qp.row(TARGETS_ROW))
+
+
+def _one_more(at: int, board: Board) -> float:
+    """What the ``at``-th creature a spell pumps adds: how often that many of yours
+    attack, beside one fewer."""
+    with_it = bi.creatures_reached(at, board, board.attack_rate)
+    return with_it - bi.creatures_reached(at - 1, board, board.attack_rate)
+
+
+def _on_another(link: BoostLink, card: dict, board: Board) -> float:
+    """How often the creature is there that a keyword for the turn is given to: 1, but
+    for ANOTHER creature than the first its spell pumps, never that first one itself
+    (:func:`_one_more`)."""
+    if not link.others or link.who != _ONE:
+        return 1.0
+    pumps = _each_creatures(link, card)
+    at = next((n for n, pump in enumerate(pumps, 1) if link in pump), 1)
+    return _one_more(at, board) if at > 1 else 1.0
+
+
+def _each_creatures(link: BoostLink, card: dict) -> tuple[tuple[BoostLink, ...], ...]:
+    """What a spell with no modes gives each creature it pumps, a creature for each
+    object its instructions name (``BoostLink.acts_on``); one for a pump-all, and none
+    where the wide reading does not read the unit."""
+    pump = _wide_pump(link, card)
+    if not pump or pump[0].who == _GROUP or link.key_units > 1:
+        return (pump,) if pump else ()
+    by: dict[str, list[BoostLink]] = {}
+    for lk in card_boost_links(card):
+        if (
+            _of_its_use(lk, link)
+            and one_turn(lk)
+            and lk.who == _ONE
+            and lk.side in _SIDES
+            and not (lk.conditional or lk.parked or lk.narrowed)
+            # a loss of power is on theirs, in the same fight (Rookie Mistake)
+            and min(lk.power or 0, lk.toughness or 0) >= 0
+        ):
+            by.setdefault(lk.acts_on, []).append(lk)
+    # "another target creature" comes after the one it is other than
+    return tuple(map(tuple, sorted(by.values(), key=lambda of: of[0].others)))
+
+
+def _pumped(
+    pump: tuple[BoostLink, ...],
+    targets: int,
+    link: BoostLink,
+    card: dict,
+    board: Board,
+    word: str,
+) -> Trick | None:
+    """:func:`_wide` of one creature's ``pump``, or of a pump-all."""
+    pump = tuple(_raised(lk, card, board) for lk in pump)
+    row, sized = _wide_row(pump) if pump else ("", "")
     if not row:
         return None
     kws = frozenset(k for lk in pump for k in folded_keywords(lk))
@@ -1747,9 +1779,7 @@ def _wide(link: BoostLink, card: dict, board: Board, word: str) -> Trick | None:
     rows += [HASTE_ROW] if word == HASTE_RIDER else []
     inputs: list[tuple[str, str]] = []
     factor = 1.0
-    given = tuple(
-        _with_laid(one, pump, card) for one in _given_apart(pump, max(1, targets))
-    )
+    given = _with_laid(_given_by(pump), pump, card)
     if trick_inputs()["population"]["instant"] not in face_types(card, link.card):
         rows.append(SORCERY_ROW)
     attackers = max(1.0, board.your_creatures * board.attack_rate)
@@ -1759,37 +1789,34 @@ def _wide(link: BoostLink, card: dict, board: Board, word: str) -> Trick | None:
         if (others := _all_but(pump[0])) is not None:
             factor *= others
             rows.append(bi.PART_ROW)
-    elif targets > 1 and not _differ(given):
-        factor *= min(float(targets), attackers)
+    elif (each := max(lk.each_of for lk in pump)) > 1:
+        # "up to two target creatures each get": a second one where a second attacks
+        factor *= bi.creatures_reached(each, board, board.attack_rate)
         inputs.append((TARGETS_REACHED, STATED))
         rows.append(TARGETS_ROW)
     elif targets > 1:
+        factor *= min(float(targets), attackers)
+        inputs.append((TARGETS_REACHED, STATED))
         rows.append(TARGETS_ROW)
-    modes = _modes(card, link.card) if link.key_units > 1 else 0
-    if modes and not _taken(card):
-        factor /= modes
-        inputs.append((MODE_SHARE, STATED))
     parts = _row_parts(sized, kws)
     if (
         sized == KEYWORD_ROW
         and parts is not None
         and _DAMAGE not in parts
         and _group(kws) == "strike"
-        and any(one.power for one in given)
+        and given.power
     ):
         parts = (*parts, _DAMAGE)
         rows.append(STRIKES_FOR_ONE_ROW)
     if sized == SHRINK_ROW:
         # a power lowered keeps your creature as that much toughness does
-        given = (Given(toughness=-sum(map(_raise, pump))),)
+        given = Given(toughness=-sum(map(_raise, pump)))
     if parts is not None and keeps_it_whole(link):
         parts = (*parts, _KEPT)
         # no damage at all: the most toughness counted
-        given = (replace(_given_by(pump), toughness=None),)
+        given = replace(_given_by(pump), toughness=None)
         rows.append(UNHARMED_ROW)
-    got = _read(
-        link, card, board, row, *given, parts=_PARTS if parts is None else parts
-    )
+    got = _read(link, card, board, row, given, parts=_PARTS if parts is None else parts)
     got = replace(
         got,
         kills=got.kills * factor,
@@ -1807,36 +1834,99 @@ def _wide(link: BoostLink, card: dict, board: Board, word: str) -> Trick | None:
 def tricks(card: dict, board: Board) -> Tricks:
     """``card``'s trick number on ``board``: every one-turn link's
     :class:`Trick`; the sized ones' events counted once an ability (its links
-    read the same cast) and added over abilities."""
-    parts = tuple(
-        link_trick(lk, card, board) for lk in card_boost_links(card) if one_turn(lk)
-    )
-    once = {_once_key(p): p for p in reversed(parts) if p.row}
-    quick = any(p.status == qp.QUICK for p in once.values())
+    read the same cast) and added over abilities. The modes of one choice are compared,
+    each at its full number and as one whole (its fights and its life); of a card that
+    lets one cast take more than one, those it takes (:mod:`taken_together`)."""
+    links = tuple(lk for lk in card_boost_links(card) if one_turn(lk))
+    parts = tuple(link_trick(lk, card, board) for lk in links)
+    each = list(zip(parts, links, strict=True))
+    # a choice inside one instruction ("+1/+1 and gains your choice of deathtouch or
+    # lifelink"): what happens whatever is chosen is in each option's own fight
+    chosen = {lk.unit for p, lk in each if p.row and own_choice(lk.option)}
+    once = {
+        _once_key(p, lk): (p, lk)
+        for p, lk in reversed(each)
+        if p.row and (own_choice(lk.option) or lk.unit not in chosen)
+    }
+    quick = any(p.status == qp.QUICK for p, _lk in once.values())
     # one lifelink a cast, whichever of the ability's links gives it
-    life: dict[str, float] = {}
-    for part in parts:
-        life[_once_key(part)] = max(part.life, life.get(_once_key(part), 0.0))
+    life: dict[_Key, float] = {}
+    for part, link in each:
+        key = _once_key(part, link)
+        life[key] = max(part.life, life.get(key, 0.0))
+    kills, kept, damage, gained, lowered = _over_modes(
+        [
+            ((p.kills, p.kept, p.damage, life.pop(key), p.lowered), lk)
+            for key, (p, lk) in once.items()
+        ],
+        card,
+        board,
+    )
     return Tricks(
-        kills=sum(p.kills for p in once.values()),
-        kept=sum(p.kept for p in once.values()),
-        damage=sum(p.damage for p in once.values()),
-        life=sum(life.values()),
-        lowered=sum(p.lowered for p in once.values()),
+        kills=kills,
+        kept=kept,
+        damage=damage,
+        life=gained + math.fsum(life.values()),
+        lowered=lowered,
         parts=parts,
         words=tuple(dict.fromkeys(p.word for p in parts if p.word)),
         status=(qp.QUICK if quick else STATED) if once else "",
     )
 
 
-def _once_key(part: Trick) -> str:
-    """What a part is counted once under: its ability (its links read the same
-    cast), or for a mode read at its mode share its unit (each mode its share)."""
-    key = part.unit if (MODE_SHARE, STATED) in part.inputs else part.ability
-    # what a second effect under a condition, or a keyword beside, adds is its own part,
-    # beside the first's
-    own = [mark for mark in (RIDER_MARK, KEYWORD_BESIDE) if mark in part.marks]
-    return "|".join((key, *own))
+def _once_key(part: Trick, link: BoostLink) -> _Key:
+    """What a part is counted once under: its ability (its links read the same cast) and
+    the mode of it; what a second effect under a condition, or a keyword beside, adds is
+    its own part, beside the first's."""
+    own = (RIDER_MARK in part.marks, KEYWORD_BESIDE in part.marks)
+    return part.ability, own_choice(link.option), own
+
+
+#: One cast's kills, creatures kept, damage, life gained and power lowered.
+_NOTHING = (0.0, 0.0, 0.0, 0.0, 0.0)
+
+
+def _rank(figures: Sequence[float]) -> tuple[float, float, float]:
+    """What one of two modes is the better one by: the creatures it kills and keeps,
+    then the life points, then the power it lowers. Our own order: nothing counts the
+    three in one unit."""
+    kills, kept, damage, life, lowered = figures
+    return kills + kept, damage + life, lowered
+
+
+def _over_modes(
+    read: Sequence[tuple[tuple[float, ...], BoostLink]], card: dict, board: Board
+) -> tuple[float, ...]:
+    """The figures of ``read`` (in the order of :data:`_NOTHING`) added, but of the
+    modes of one choice the best (:func:`_rank`), or those one cast may take together: a
+    second one on one creature where a second one attacks (CR 608.2c: both are done)."""
+    total = list(_NOTHING)
+    choices: dict[str, dict[Option, tuple[list[float], BoostLink]]] = {}
+    for figures, link in read:
+        option = own_choice(link.option)
+        if option is None:
+            total = [a + b for a, b in zip(total, figures, strict=True)]
+            continue
+        modes = choices.setdefault(option.choice, {})
+        had, _link = modes.get(option, (_NOTHING, link))
+        modes[option] = [a + b for a, b in zip(had, figures, strict=True)], link
+    for modes in choices.values():
+        order = sorted(modes, key=lambda one: _rank(modes[one][0]))
+        picks: tuple[tuple[float, taken_together.Picked], ...]
+        picks = ((1.0, ((order[-1], 1.0),)),)
+        if taken_together.several(modes[order[-1]][1]):
+            worth = {
+                one: float(place) if any(modes[one][0]) else 0.0
+                for place, one in enumerate(order, 1)
+            }
+            picks = taken_together.taken(worth, modes[order[-1]][1], card, board)
+        for share, picked in picks:
+            for at, (one, some) in enumerate(picked):
+                figures, link = modes[one]
+                there = _one_more(at + 1, board) if at and link.who == _ONE else 1.0
+                by = share * some * there
+                total = [a + b * by for a, b in zip(total, figures, strict=True)]
+    return tuple(total)
 
 
 #: The words a reader may meet, the family's kind words a one-turn link keeps

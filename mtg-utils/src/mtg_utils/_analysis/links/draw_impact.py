@@ -70,6 +70,7 @@ from mtg_utils._analysis.links import (
     how_often,
     land_uses,
     rare_conditions,
+    taken_together,
 )
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import card_kinds as ck
@@ -1777,27 +1778,30 @@ def _by_unit(
         read = (_met_over(link, card, board) for link in arms)
         return next((one for one in read if one is not None), _condition(None))
 
-    return [
-        max(
-            (
-                (
-                    combine(
-                        pairs,
-                        value=value(pairs),
-                        together=add,
-                        reads_its_own_doing=_reads_its_own_doing,
-                        reads_its_share=gates.weighs_its_arm(card),
-                        found=_finds,
-                        opponents=board.opponents,
-                    ),
-                    pairs[0][1],
-                )
-                for pairs in modes.values()
+    read = [
+        (
+            combine(
+                pairs,
+                value=value(pairs),
+                together=add,
+                reads_its_own_doing=_reads_its_own_doing,
+                reads_its_share=gates.weighs_its_arm(card),
+                found=_finds,
+                opponents=board.opponents,
             ),
-            key=lambda pair: pair[0],
+            pairs[0][1],
         )
         for modes in units.values()
+        for pairs in modes.values()
     ]
+    return taken_together.of_each_unit(
+        read,
+        card,
+        board,
+        worth=lambda got: got,
+        plus=lambda one, more: one + more,
+        times=lambda got, share: got * share,
+    )
 
 
 def draw_impact(

@@ -41,6 +41,7 @@ from mtg_utils._analysis.links.answers import said
 from mtg_utils._analysis.links.face_down import turning
 from mtg_utils._analysis.links.impact import BOARDS, Board
 from mtg_utils._analysis.links.opened import as_read
+from mtg_utils._analysis.links.taken_together import how_taken
 from mtg_utils._analysis.links.ways import (
     card_casts,
     card_ways,
@@ -272,6 +273,9 @@ class OptionReadout:
     families: tuple[FamilyReadout, ...]
     uses: tuple[OptionUse, ...] = ()
     errors: tuple[str, ...] = ()
+    #: How one use takes it beside the choice's others, where it may ("taken together:
+    #: 2 in one use", ``taken_together.how_taken``); ``""`` for a choice of one.
+    taken: str = ""
 
 
 def option_readouts(
@@ -282,10 +286,10 @@ def option_readouts(
     of each choice (``links.choices``: a mode of a modal spell or ability, one of a
     walker's loyalty abilities) read ALONE at its full number, each family's own reading
     of that option's links (``card_reads.part_of``). Options of one choice are
-    ALTERNATIVES: one use takes ``Option.chosen`` of the ``Option.printed``. Nothing
-    here is added up, ranked or divided, and no number, lane, row or default output
-    reads it. ``uses``: when each option's links are used, where a family's number
-    holds it.
+    ALTERNATIVES: one use takes ``Option.chosen`` of the ``Option.printed``, and where
+    that may be more than one the option says so (``taken``). Nothing here is added up,
+    ranked or divided, and no number, lane, row or default output reads it. ``uses``:
+    when each option's links are used, where a family's number holds it.
 
     A family's own figure for the whole card stays what it is (the best link of one
     ability, ``impact.sum_by_ability``), so a family's figure over the options is not
@@ -318,9 +322,15 @@ def _part_readout(
     out: list[FamilyReadout] = []
     uses: list[OptionUse] = []
     errors: list[str] = []
+    beside = ""
     for fam in fm.FAMILIES:
         try:
             rows, _units = fm.rows_by_way(fam, ways)
+            if option is not None and not beside:
+                of_it = (
+                    lk for lk, _row in rows if getattr(lk, "option", None) == option
+                )
+                beside = next((how_taken(lk, card, board) for lk in of_it), "")
             tucks = fam.name == "draw" and any(
                 fm.without_a_line(fam, way, on) for way, on in ways
             )
@@ -349,14 +359,14 @@ def _part_readout(
         own = own if half is None else option == half
         # a price stands with the line that asks it: each option's own (decision 122)
         own = own or cfam.name == fm.PRICES
-        beside = option is not None or cast or half is not None
-        if (beside and not own) or not cfam.row(card, board):
+        apart = option is not None or cast or half is not None
+        if (apart and not own) or not cfam.row(card, board):
             continue
         read = ways if own else card_ways(card, board)
         figures = _figures(fm.figures_by_way(cfam, read, deck), (), ways[0][1])
         if figures:
             out.append(FamilyReadout(_label(cfam), figures))
-    return OptionReadout(option, tuple(out), tuple(uses), tuple(errors))
+    return OptionReadout(option, tuple(out), tuple(uses), tuple(errors), beside)
 
 
 @dataclass(frozen=True)

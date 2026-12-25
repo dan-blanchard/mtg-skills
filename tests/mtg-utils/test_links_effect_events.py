@@ -246,6 +246,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/learned.py",
         "_analysis/links/paid.py",  # the uses alone of what protects its own card
         "_analysis/links/prices.py",  # the uses alone of a line that asks a price
+        # the uses alone of an ability whose modes are each taken once in a game
+        "_analysis/links/taken_together.py",
         "_analysis/links/token_counts.py",  # the uses alone of a line that makes a Food
     ]
     # answers.py: the table alone (who answers for an effect: the meter's)

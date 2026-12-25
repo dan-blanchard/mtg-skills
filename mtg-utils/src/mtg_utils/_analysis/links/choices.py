@@ -13,13 +13,16 @@ families' links alike), so a reader can tell alternatives from effects that all 
 ``None`` is a part that happens whatever is chosen (a static or triggered ability of the
 card, a spell's instruction outside its modes, a cost).
 
-A mark is a FACT and moves no number: every option keeps its FULL number (never divided
-by how many there are), and what a card is worth over its options is no family's to say.
-The figures by option are ``value_readout.option_readouts``.
+A mark is a FACT: every option keeps its FULL number (never divided by how many there
+are). How many of them one use takes together, and a family's figure over them, is
+:mod:`taken_together`'s; what a card is worth over options that do different things is
+no family's to say. The figures by option are ``value_readout.option_readouts``.
 
 How many one use takes (:attr:`Option.chosen`) is what it takes for its own cost alone
-(``core.modal_choices``): a kicker's, a condition's, a spree's, an escalate's or an
-entwine cost's further modes are not in it, a lower end; a mode chosen at random is
+(``core.modal_choices``): a kicker's, a spree's, an escalate's or an entwine cost's
+further modes are not in it, each a way to cast the card (``ways``). What a stated
+condition adds, what a mode takes of a budget and a mode taken once in a game stand
+beside it (:attr:`Option.more`, ``budget``, ``once``); a mode chosen at random is
 chance, no choice (the links' ``random_modes``); a choice another player makes (CR
 700.2e) is one its controller takes none of (0). A walker's plus and zero loyalty
 abilities are the options of one choice a turn; each of its minus abilities, used once a
@@ -53,7 +56,12 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.links.fed import spends_itself
 from mtg_utils._analysis.links.supplies import loyalty_cost
-from mtg_utils._card_ir.crosswalk.core import modal_choices, tag_of
+from mtg_utils._card_ir.crosswalk.core import (
+    ModeLimits,
+    modal_choices,
+    mode_limits,
+    tag_of,
+)
 from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
     is_self_enters_trigger,
@@ -91,6 +99,23 @@ class Option(NamedTuple):
     chosen: int
     #: How many are printed.
     printed: int
+    #: How many one use takes where a stated condition holds ("if you control a Wizard
+    #: as you cast this spell, you may choose two instead"), 0 with none.
+    more: int = 0
+    #: What one use may spend on modes that may be taken more than once, and what this
+    #: one takes of it ("up to five {P} worth of modes", CR 700.2i; "choose three. You
+    #: may choose the same mode more than once": three, one each), 0 where none may.
+    budget: int = 0
+    price: int = 0
+    #: Whether each mode is taken once in a game, one after another over the ability's
+    #: uses ("choose one that hasn't been chosen").
+    once: bool = False
+
+    @property
+    def times(self) -> int:
+        """How often one use may take this option: its figures are read at so many (CR
+        700.2d: "as if that mode appeared that many times in sequence")."""
+        return max(1, self.budget // self.price) if self.price else 1
 
 
 #: The choice of how an additional cost is paid: ``<face>|price``.
@@ -345,6 +370,14 @@ def own_choice(option: Option | None) -> Option | None:
     return option
 
 
+def another_option(one: object, other: object) -> bool:
+    """Whether two links are two options of one choice: no use does both for that."""
+    first, second = (own_choice(getattr(lk, "option", None)) for lk in (one, other))
+    if first is None or second is None:
+        return False
+    return first.choice == second.choice and first.option != second.option
+
+
 def of_its_half[L: Any](tree: ConceptTree, links: Iterable[L]) -> tuple[L, ...]:
     """The ``links`` of one face, those with no option of their own marked with the
     face's half (:func:`halves`): a keyword's and a land's entry have no unit to ask."""
@@ -354,6 +387,23 @@ def of_its_half[L: Any](tree: ConceptTree, links: Iterable[L]) -> tuple[L, ...]:
     return tuple(
         replace(link, option=half) if link.option is None else link for link in links
     )
+
+
+def as_often[L: Any](links: Iterable[L], *fields: str) -> tuple[L, ...]:
+    """``links``, each of a mode one use may take more than once read at as many as the
+    use can buy of it (:attr:`Option.times`): its whole-number ``fields`` that many
+    times ("{P} - Create a 1/1 white Rabbit creature token", five times). One whose
+    amount is counted stays as one instruction: LOW."""
+
+    def often(link: L) -> L:
+        option = getattr(link, "option", None)
+        if option is None or option.times == 1:
+            return link
+        held = {name: getattr(link, name) for name in fields}
+        more = {k: n * option.times for k, n in held.items() if isinstance(n, int)}
+        return replace(link, **more)
+
+    return tuple(often(link) for link in links)
 
 
 def first_half(card: dict) -> Option | None:
@@ -384,7 +434,37 @@ def _spell_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
     if _ESCALATE in tree.card_keywords:
         chosen = min(chosen, 1)
     for unit, mode in modes.items():
-        yield unit, Option(f"{tree.name}|modes", mode, chosen, len(modes))
+        plain = Option(f"{tree.name}|{_MODES}", mode, chosen, len(modes))
+        yield unit, _limited(plain, tree.card_mode_limits)
+
+
+#: The choice of a modal spell's modes: ``<face>|modes``.
+_MODES = "modes"
+
+
+def _limited(option: Option, limits: ModeLimits) -> Option:
+    """``option`` with what its text says beside the count (``core.mode_limits``)."""
+    return option._replace(
+        more=limits.more if limits.more > option.chosen else 0,
+        budget=limits.budget,
+        price=limits.prices[option.option] if limits.budget else 0,
+        once=limits.once,
+    )
+
+
+def raised_when(tree: ConceptTree, option: Option) -> object:
+    """The condition on which one use takes :attr:`Option.more` of the options of
+    ``option``'s choice, ``None`` for a choice of another face or with none."""
+    face, _, which = option.choice.rpartition("|")
+    if face != tree.name or not option.more:
+        return None
+    if which == _MODES:
+        return tree.card_mode_limits.when
+    for node in iter_typed_nodes(tree.units[int(which)].node):
+        limits = mode_limits(getattr(node, "modal", None))
+        if limits.more:
+            return limits.when
+    return None
 
 
 def _loyalty_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
@@ -410,12 +490,23 @@ def _ability_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
             if nodes is None:
                 nodes = {id(n): n for n in iter_typed_nodes(unit.node)}
             modes = [id(m) for m in list_field(parent, "mode_abilities")]
-            option = Option(
+            plain = Option(
                 f"{tree.name}|{index}", modes.index(wrapper), chosen, len(modes)
             )
+            option = _limited(plain, mode_limits(getattr(parent, "modal", None)))
             yield (id(unit), option.option), option
             for node in iter_typed_nodes(nodes.get(wrapper)):
                 yield id(node), option
+
+
+def _grants_a_keyword(effect: object) -> bool:
+    """Whether an instruction gives a keyword and nothing else."""
+    changes = [
+        tag_of(change)
+        for static in list_field(effect, "static_abilities")
+        for change in list_field(static, "modifications")
+    ]
+    return bool(changes) and set(changes) == {"AddKeyword"}
 
 
 def _either_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
@@ -435,7 +526,11 @@ def _either_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
             # +1/+1 counters or Servos (CR 702.123a)
             kinds = {tag_of(e) for e in effects}
             tokens = len(effects) > 1 and kinds in ({"Token"}, {"Token", "PutCounter"})
-            if not (tapping or tokens):
+            # "gains your choice of double strike or lifelink" (Practiced Offense); an
+            # ability's own reads the best of them (``BoostLink.picked``)
+            spell = unit.origin == "ability" and unit.kind == "Spell"
+            keywords = spell and all(map(_grants_a_keyword, effects))
+            if not (tapping or tokens or keywords):
                 continue
             for at, effect in enumerate(effects):
                 yield (

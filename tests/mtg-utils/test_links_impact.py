@@ -2054,11 +2054,9 @@ def test_the_timed_sweep_is_read_only_inside_its_measured_population():
         (
             "Invasion of Fiora // Marchesa, Resolute Monarch",
             True,
-            (
-                0.802,
-                0.568,
-                2.567,
-            ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H)
+            # "choose one or both": every legendary creature .084 / .060 / .270 and every
+            # other one .802 / .568 / 2.567
+            (0.886, 0.628, 2.837),
         ),
     ],
 )

@@ -32,7 +32,7 @@ Nothing here rules a card in or out (ADR-0070): the label over these links is
 from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis._subtypes import LAND_SUBTYPES
@@ -45,6 +45,7 @@ from mtg_utils._analysis.links.boosts import (
 )
 from mtg_utils._analysis.links.choices import (
     Option,
+    as_often,
     of_its_half,
     option_of,
     spell_modes,
@@ -1011,6 +1012,15 @@ class ManaLink:
     #: ``mana_impact.WEIGHED`` (``mana_impact.link_mana``,
     #: ``impact.outcomes_weighed``).
     branch: tuple[Branch, ...] = ()
+    #: Which printed instruction of its ability it was read from (``terms.place_of``):
+    #: two links of one ability with two instructions both happen in the one use (CR
+    #: 608.2c), two of one instruction are two readings of it ("any target"). No fact
+    #: two links are compared by.
+    instruction: str = field(default="", compare=False)
+    #: The instruction that names the object it acts on (``terms.acts_on``): its own, or
+    #: an earlier one's ("that creature"), so two instructions on one creature are known
+    #: from two on two.
+    acts_on: str = field(default="", compare=False)
     #: Whether the ability that makes a token, or the spell that adds mana, does
     #: something else too (Reckless Lackey's "Draw a card and create a Treasure
     #: token", Narset's Rebuke's damage: :func:`_buys_more`): what the use asks buys
@@ -3833,6 +3843,8 @@ def _record_facts(
         ),
         share=share,
     )
+    facts["instruction"] = terms.place_of(tree, built.node)
+    facts["acts_on"] = terms.acts_on(tree, built.node)
     if facts["conditional"] and built.node is not None:
         # what the condition is, for the quick pass's OUT kinds (no value reads it)
         facts.update(
@@ -4013,7 +4025,7 @@ def card_mana_links(card: dict) -> tuple[ManaLink, ...]:
         if turned and tree.name != front
         else link
         for tree in trees
-        for link in of_its_half(tree, mana_links(tree))
+        for link in as_often(of_its_half(tree, mana_links(tree)), "amount")
     )
     played = [t for t in land_drop_faces(card) if played_as_a_land(t)]
     if not played:

@@ -285,26 +285,23 @@ def test_a_union_the_held_reading_does_not_measure_keeps_the_floor():
 
 
 @pytest.mark.parametrize(
-    ("board", "artifact", "creature"),
-    # Commander: the quick pass's board count (batch Q5b, q5b/hand.py: the artifact
-    # mode's 1.739923 against the enchantment mode's 0.410233)
-    [(LIMITED, 0.18893, 0.11023), (COMMANDER, 1.739923, 0.0)],
+    ("board", "artifact", "enchantment"),
+    # Commander: the quick pass's board count (batch Q5b, q5b/hand.py)
+    [(LIMITED, 0.18893, 0.210265), (COMMANDER, 1.739923, 0.410233)],
 )
-def test_farewell_takes_a_mode_whole(board, artifact, creature):
+def test_farewell_takes_its_modes_together(board, artifact, enchantment):
     """ "Choose one or more — • Exile all artifacts. • Exile all creatures. •
-    Exile all enchantments. …": the modes of one ability are the removal
-    number's alternatives (the best, not the sum); the artifact mode (with its
-    artifact creatures, 0.299 on limited) beats the enchantment mode (0.236),
-    taken whole. A sweep reads the mean count on limited; on Commander the
-    supply's counts do not carry (the run's carry marks), so the quick pass reads
-    the board's own count of the opponents' artifacts (batch Q5b), the artifact
-    creatures in it."""
+    Exile all enchantments. …": one cast takes them all, each at its full number (the
+    owner's decision 263), and an artifact creature is taken once: the creature mode
+    has it, so it is none of the artifact mode's. A sweep reads the mean count on
+    limited; on Commander the supply's counts do not carry (the run's carry marks), so
+    the quick pass reads the board's own count of the opponents' artifacts (batch
+    Q5b)."""
     got = permanents_removed(test_card("Farewell"), board).theirs
     _within(got.kinds.artifact, artifact)
-    _within(got.creatures.artifact, creature)
-    assert got.kinds.enchantment == 0
+    _within(got.kinds.enchantment, enchantment)
+    assert got.creatures.total == 0
     if board is COMMANDER:
-        assert got.creatures.total == 0
         assert SWEEP_QUICK in got.words
 
 
