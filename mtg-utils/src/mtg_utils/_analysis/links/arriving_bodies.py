@@ -16,7 +16,9 @@ of the games going on, times the share of such creatures still out, times its re
   body is the back face's; the materials given up are not charged;
 * a spell that gives the return to another (``granted``, ``arrival``): your average
   creature kept (``protection_impact.kept_worth``);
-* a put from hand, library or graveyard: your average graveyard creature.
+* a put from hand, library or graveyard: your average graveyard creature; of a creature
+  card back for one turn that no view holds, half its round with haste and nothing
+  without (rows W8.1 and W8.2, ``arrivals_impact.one_turn_return``).
 
 Every figure is quick pass. A body that leaves the same turn, a return as no creature
 and a return as another face stay unread; so does a put whose condition nobody
@@ -491,13 +493,14 @@ def _by_profile(
         return 0.0
     bound = _bound(link)[0]
     grown = max(arrives_with(link)[0], 0)
+    held = ar.one_turn_share(link, card)
 
     def worth(turn: int) -> float:
         if kind == ONE_TURN_PUT:
             # one turn's rent; the counters it arrives with are unread on a body that
             # leaves at the end of the turn (low)
             mix = _mix(ar.supply_cell("yours", turn), bound)
-            return sum(
+            return held * sum(
                 share * bp.rent("yours", body, turn)
                 for body, share in mix.items()
                 if body in bp.body_presence_input()["kinds"]["yours"]
@@ -583,18 +586,26 @@ def link_arrived(
         marks += [ITS_COUNTERS if read else ar.ENTERS_WITH]
         marks += [HELD_DOWN] if read and arrives_with(link)[1] else []
     inputs = (*got.inputs, (str(row["id"]), qp.QUICK))
-    # the first mark is the events-only row's: the body's row takes its place
+    # the first mark is the events-only row's: the body's row takes its place, but
+    # beside the row that says how the turn is read
+    kept = got.marks if ar.one_turn_return(link, card) else got.marks[1:]
     return got._replace(
         events=got.events._replace(yours_creature=events, presence=points),
         presence_status=qp.QUICK,
         marks=(
             str(row["mark"]),
-            *(m for m in got.marks[1:] if m != ar.EVENTS_ONLY),
+            *(m for m in kept if m != ar.EVENTS_ONLY),
             *marks,
         ),
         inputs=inputs,
         presence_inputs=inputs,
     )
+
+
+def nothing_to_read(link: EnterLink, card: dict) -> bool:
+    """Whether the put creature's body is read, and is nothing: it stays one turn with
+    no attack in it (``arrivals_impact.one_turn_share``)."""
+    return ar.one_turn_share(link, card) == 0
 
 
 def reads_the_back(card: dict, board: Board) -> bool:

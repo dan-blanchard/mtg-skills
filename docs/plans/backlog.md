@@ -9139,3 +9139,18 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   attack. An opponent attacking with two or more (Mangara, the Diplomat; Trouble in Pairs) reads it
   too: direction not counted.
 
+## From slice `words-8` (2026-12-25)
+
+- **A creature put for one turn is read two ways**: row AB.9 (Whip of Erebos, Swift Warkite, Push // Pull and some forty more) gives
+  the put creature a WHOLE round's rent, haste or none; a made body of one turn (BC.2) and the two returns of rows W8.1 and W8.2 read half
+  a round with haste and nothing without. A put with no haste that goes at the end step of your own turn (Footsteps of the Goryo) never
+  attacks nor blocks: HIGH. One reading for all moves limited cards: a slice of its own, with the haste's life points of those lines.
+- **An X read three too low in two places**: `how_many._came_with_x` and `tap_impact._rider_on` hand `x_paid` the printed value, which
+  already counts the X as three. LOW. `deaths._counted_size` drops the multiple of a count ("twice the number"): LOW.
+- **"When you do" after a Plan's last counter has no link**: Death to Our Enemies' 7 damage, Claim the Kingdom's indestructible counter,
+  Construct a Cosmic Cube's turn of the opponent's. The line stays open.
+- **Damage nobody counts at a planeswalker**: "that much" of an event (Sawblade Skinripper, Yotia Declares War, All Will Be One), an X paid
+  in evidence (Incinerator of the Guilty), Caves (Calamitous Cave-In), the spells of a turn (Volcanic Torrent).
+- **What an exile and return does to a permanent the count does not hold**: an opponent's (its counters and Auras lost, a token gone), a
+  noncreature of yours (Don & Leo, Problem Solvers). Both keep their word.
+- **Another creature's fight as yours arrives, and later fights by an ability**: two counts of the loss differ, or there is no count.

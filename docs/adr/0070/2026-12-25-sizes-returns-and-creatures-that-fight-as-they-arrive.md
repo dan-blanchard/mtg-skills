@@ -11,7 +11,7 @@ Built on the owner's rule that a word is no answer: an effect beside a counted o
   reading that sizes counters and bodies. HIGH for a turn whose mana other spells want;
 - an X a planeswalker pays in loyalty: at most what it is printed with. HIGH;
 - a count: at its levels of that turn and no longer at its mean alone, for the share of planeswalkers is no straight line in the
-  damage (`how_many.use_levels`). Nine cards that had a figure move by .002 at most;
+  damage (`how_many.use_levels`). Thirteen cards that had a figure move by .002 at most;
 - the mana value of a card the same line has just returned (`DeathLink.amount_at`, `deaths._walker_size`);
 - a printed part beside either ("X plus 2", "2 plus the number of Mounts and Vehicles you control").
 
@@ -71,3 +71,22 @@ of another creature of its set and cost. That is a loss of its own beside the ki
 - Invasion of Muraganda makes another creature of yours fight: .009 a cast, counted once: stated, LOW.
 - Deaths in combat that turn are on neither side: HIGH for Affectionate Indrik, LOW for the two with haste.
 - A later fight by an ability (Abomination, Terrifying Titan; Faunsbane Troll) keeps its word: two counts of it differ.
+
+## 6. A creature card back for one turn
+
+Two cards put a creature card back for one turn from a place no view held: Emperor of Bones the card its other line exiled out of
+a graveyard, Come Back Wrong the creature it has just killed. Both had a word. They are read as a made body of one turn is
+(row BC.2): half a round of the turn's rent with haste, for it attacks (CR 302.6) and is gone before it could block; nothing
+without haste (rows W8.1 and W8.2 of `data/quick_pass.json`, `arrivals_impact.one_turn_return`). All of it is stated.
+
+| card | arrivals a copy seen, hand (limited) | code | worth, hand | code |
+|---|---|---|---|---|
+| Emperor of Bones | .82 adapts, a creature card in either graveyard .18 on turn 3, .72 on 5, .98 on 8 = .57 | .55 | 1.08 points | 1.04 |
+| Come Back Wrong | a kill of a creature that is a card (CR 111.6: a token is none) = .70 | .70 | 0 | 0 |
+
+- Emperor's haste had .62 life points of its own: it is that one attack, so it is no longer counted beside it.
+- Come Back Wrong's zero is a reading, not a gap: the body is no longer owed.
+- HIGH: Emperor's exile needs a combat first, and an attack may be blocked. LOW: you exile the best creature, and may have
+  exiled it turns before; what a returned creature does as it enters or dies is read for neither.
+- NOT CHANGED, AND UNEVEN: every other put of one turn (row AB.9: Whip of Erebos, Swift Warkite) reads a whole round, with haste
+  or without. The two readings should become one; that moves cards outside this slice and is in the backlog.

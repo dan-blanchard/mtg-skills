@@ -2705,6 +2705,7 @@ FAMILIES: tuple[Family, ...] = (
         worth=lambda card, link, _side, board: (
             arb.counted_face(link, card, board) is not None
             or bool(arb.link_arrived(link, card, board).events.presence)
+            or arb.nothing_to_read(link, card)
         ),
         learned=lambda link, _part: (
             ac.MISSING_BODY
