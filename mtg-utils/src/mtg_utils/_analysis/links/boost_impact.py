@@ -2859,9 +2859,9 @@ def holding(
 ) -> When | None:
     """The chance on each own turn that you have what a conditional link asks
     (``link.asks``, read by ``gates.when`` as every family's is); ``None`` where it asks
-    another thing or no file answers, unless the card's own lines alone bring it about
-    (``fed.tallied``). ``said``: the kind as the line says it, where the caller reads
-    "it" as one you have (:func:`rider_holds`)."""
+    another thing or no file answers, unless it is counted from the events of the card's
+    own lines (``fed.tallied``). ``said``: the kind as the line says it, where the
+    caller reads "it" as one you have (:func:`rider_holds`)."""
     if link.asks is None:
         return fed.tallied(link, card, board)
     if (left := gates.missed(link, card)) is not None:
@@ -5171,7 +5171,11 @@ def link_boosted(
                     # counts: that part goes, with its word
                     now = on_its_turns(replace(read, life=0.0), replace(now, life=0.0))
                     return replace(now, word=CONDITIONAL_HASTE)
-                return on_its_turns(read, now)
+                part = on_its_turns(read, now)
+                if link.asks is None:
+                    told = fed.tally_word(link, card)
+                    part = replace(part, marks=(*part.marks, told))
+                return part
         if word in _CONDITIONS and (things := things_asked(link)):
             read = link_boosted(answered(link), card, board, when)
             if read.value and not read.word:

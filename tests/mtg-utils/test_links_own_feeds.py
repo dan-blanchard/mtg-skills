@@ -518,3 +518,25 @@ def test_a_threshold_of_its_own_plus_one_counters_is_no_tally(name, want, tallie
     got = boosted(testkit.test_card(name), LIMITED).yours
     assert got == pytest.approx(want, rel=0.02)
     assert abs(got - tallied) > 0.05 * want
+
+
+@pytest.mark.parametrize(
+    ("name", "want", "said"),
+    [
+        # the third card it exiles by itself, one a second main phase it is tapped in
+        ("Veteran Survivor", 0.606, fed.TALLIED),
+        # a counter each time you gain life: .40 times a copy in the average deck, 3.11
+        # in the decks that chose it (2,708 logged copies), so LOW there (G779)
+        ("Comforting Counsel", 0.048, fed.TALLIED_LOW),
+    ],
+)
+def test_a_threshold_counted_from_its_own_lines_events_says_so(name, want, said):
+    read = card_readout(testkit.test_card(name), LIMITED)
+    (got,) = (
+        figure
+        for family in read.families
+        for figure in family.figures
+        if (family.family, figure.part) == ("boosts", "yours")
+    )
+    assert got.value == pytest.approx(want, abs=0.001)
+    assert said in got.words

@@ -1123,10 +1123,13 @@ def beside(card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board) -> fl
 
 
 def tally_asked(unit: AbilityUnit) -> tuple[str, int] | None:
-    """What the condition of ``unit`` asks of its own permanent that nothing but the
-    card's own lines bring there, with how many: the counters of a kind on it ("five or
-    more growth counters"; a +1/+1 counter other cards put there too), the cards exiled
-    with it (CR 607.2a). ``None`` for any other condition."""
+    """What the condition of ``unit`` asks of its own permanent that the card's own
+    LINES put there, with how many: the counters of a kind on it ("five or more growth
+    counters"; a +1/+1 counter other cards put there too), the cards exiled with it (CR
+    607.2a). It is counted from those lines' events, whoever brings them (G779): what
+    the card does itself (Veteran Survivor), or what the average deck does (Comforting
+    Counsel's "whenever you gain life", .40 times a copy; the decks that chose it, 3.11:
+    :data:`TALLIED_LOW`). ``None`` for any other condition."""
     from mtg_utils._analysis.links import holds
 
     cond = cast("Any", holds.unwrapped(getattr(unit.node, "condition", None)))
@@ -1141,6 +1144,24 @@ def tally_asked(unit: AbilityUnit) -> tuple[str, int] | None:
     if counted != _WITH_IT or getattr(cond, "comparator", "") != "GE" or not least:
         return None
     return _WITH_IT, least
+
+
+#: The words of a figure read on such a condition: counted from the card's own lines'
+#: events, and, where those are events of a deck (a counter's, never a card exiled with
+#: it), LOW in one built to bring them.
+TALLIED = "its condition counted from its own lines' events"
+TALLIED_LOW = f"{TALLIED}, at the average deck's rate: LOW in a deck built for them"
+
+
+def tally_word(link: object, card: dict) -> str:
+    """The word of a figure read by :func:`tallied`."""
+    from mtg_utils._analysis.links import gates
+
+    at = gates.unit_of(card, link)
+    asked = None if at is None else tally_asked(at[0].units[at[1]])
+    if asked is None:
+        return ""
+    return TALLIED if asked[0] == _WITH_IT else TALLIED_LOW
 
 
 def _adds_one(

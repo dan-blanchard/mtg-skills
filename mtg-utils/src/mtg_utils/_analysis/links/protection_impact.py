@@ -1315,13 +1315,25 @@ def _held(
 ) -> float | None:
     """How often what a lifted ``link`` waits for is there where the row reads it at the
     one condition value and a file counts it (``gates.share``: during your turn, two
-    creatures dead this turn), or the card's own lines alone bring it about
+    creatures dead this turn), or it is counted from the events of the card's own lines
     (``fed.tally_share``); ``None`` for any other row or condition."""
     if row["factor"].get("ref") != ["condition", "value"]:
         return None
     asked = replace(link, conditional=True)
     share = gates.share(asked, card, board)
     return fed.tally_share(asked, card, board) if share is None else share
+
+
+def tallied_words(card: dict, board: Board) -> tuple[str, ...]:
+    """What a lifted link's figure says where its condition is counted from the events
+    of the card's own lines (``fed.tally_word``), each once."""
+    words = {
+        fed.tally_word(link, card): None
+        for link, row in _quick_links(card)
+        if gates.share(replace(link, conditional=True), card, board) is None
+        and _held(link, row, card, board) is not None
+    }
+    return tuple(filter(None, words))
 
 
 def _scaled(

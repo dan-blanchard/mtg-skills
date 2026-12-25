@@ -96,6 +96,7 @@ from mtg_utils._analysis.links import (
     copy_again,
     deaths,
     energy,
+    fed,
     five_colours,
     gates,
     how_many,
@@ -1571,11 +1572,16 @@ def _boost_read(
         else sum(p.life for p in got.parts if not to_others & set(p.inputs))
     )
     status = trick.status or None
+    told = (fed.TALLIED, fed.TALLIED_LOW)
     # a one-turn link's word is the trick number's (slice B4) or the ability
     # number's (slice B5), never the points' kind word
     words = tuple(
         dict.fromkeys(
-            [*(w for w in got.words if w != bo.ONE_TURN_WORD), *ability.words]
+            [
+                *(w for w in got.words if w != bo.ONE_TURN_WORD),
+                *ability.words,
+                *(m for p in got.parts if p.value for m in p.marks if m in told),
+            ]
         )
     )
     yours_status = worst_status([s for s in (got.status, ability.status) if s])
@@ -1681,7 +1687,13 @@ def _protection_read(
         if unit != WIN_POINTS
     )
     return (
-        Figure("yours", got.yours, WIN_POINTS, got.status or None, got.words),
+        Figure(
+            "yours",
+            got.yours,
+            WIN_POINTS,
+            got.status or None,
+            (*got.words, *pi.tallied_words(card, board)),
+        ),
         Figure("split", got.split, WIN_POINTS, pi.STATED, (pi.SPLIT_INFO,)),
         Figure(
             "redirected", got.redirected, WIN_POINTS, pi.STATED, (pi.REDIRECT_INFO,)
