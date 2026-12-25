@@ -169,7 +169,12 @@ def _leaf(unit: AbilityUnit, key: TermsKey, one: Payment) -> object | None:
         for step in key.path:
             if node is None:
                 return None
-            node = node[step] if isinstance(step, int) else getattr(node, step, None)
+            if not isinstance(step, int):
+                node = getattr(node, step, None)
+            elif isinstance(node, (list, tuple)):
+                node = node[step]
+            else:  # a cost handed out is one leaf or a composite, no list
+                break
     if tag_of(node) == one.leaf:
         return node
     leaves = (leaf for leaf in iter_cost_leaves(node) if tag_of(leaf) == one.leaf)

@@ -65,6 +65,7 @@ CARDS = {
         test_card("Maestros Ascendancy"),
         test_card("Koh, the Face Stealer"),
         test_card("Studious First-Year"),
+        test_card("Life Matrix"),
     )
 }
 
@@ -324,3 +325,11 @@ def test_one_cast_pays_one_arm():
 def test_life_for_what_no_number_reads_is_open():
     read = vr.card_readout(card("Koh, the Face Stealer"), LIMITED)
     assert any(asked.OPEN in word for word in read.prices)
+
+
+@pytest.mark.parametrize("board", ["limited", "commander", "brawl"])
+def test_a_counter_cost_handed_out_is_read_without_a_price(board):
+    """Life Matrix: the ability it hands out asks a counter taken off, one leaf."""
+    read = vr.card_readout(card("Life Matrix"), BOARDS[board])
+    assert not read.errors
+    assert not [f for one in read.families if one.family == fm.PRICES for f in one.figures]
