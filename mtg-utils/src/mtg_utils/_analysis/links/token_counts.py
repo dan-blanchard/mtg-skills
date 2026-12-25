@@ -79,6 +79,10 @@ ENTERED = {"Artifact": "enters_artifact", "Enchantment": "enters_enchantment"}
 #: Why a second maker is not added to the first, as a sheet says it: the card's
 #: alternative (``impact.sum_key``).
 NOT_ADDED = "a second maker on an event nobody counted: not added to the first"
+#: Two makers of one legendary token (``token_body_impact``).
+ONE_AT_A_TIME = (
+    "two makers of one legendary token, one of which stays (CR 704.5j): the better one"
+)
 _EVENTS = {having.GAINED, LEFT, SECOND_SPELL, *ENTERED.values()}
 #: The counts of an own turn's end a condition asks a number of: what happened that
 #: turn, the cards in your hand, the creature cards in your graveyard.

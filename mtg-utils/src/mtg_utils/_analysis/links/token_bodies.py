@@ -91,6 +91,8 @@ class TokenBodyLink(bl.BodyLink):
     body: CreatureBody = _NO_BODY
     #: Its types and subtypes, as printed on it.
     kinds: tuple[str, ...] = ()
+    #: The name of a legendary token: its controller keeps one of that name (CR 704.5j).
+    one_of_a_name: str = ""
     #: The boosts of the token's own abilities.
     boosts: tuple[BoostLink, ...] = ()
     #: The same ability puts counters on it (``BoostLink.on_made``), which the boost
@@ -502,6 +504,9 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
                 source=source,
                 body=body,
                 kinds=tuple(str(name) for name in list_field(node, "types")),
+                one_of_a_name=str(getattr(node, "name", ""))
+                if "Legendary" in list_field(node, "supertypes")
+                else "",
                 boosts=boosts,
                 countered=unit in grown or (by_count and not laid),
                 sized_by=key,

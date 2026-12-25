@@ -17,7 +17,7 @@ from mtg_utils._analysis.links.token_body_impact import token_bodies
 from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils.testkit import test_card
 
-LIMITED = im.LIMITED
+LIMITED, BRAWL = im.LIMITED, im.BRAWL
 
 
 def _near(value: float) -> object:
@@ -111,6 +111,22 @@ def test_two_events_of_others_are_two_and_of_the_card_itself_one() -> None:
 
 def test_two_events_one_row_counts_are_one() -> None:
     assert _gains("Psychomancer") == 1
+
+
+def test_one_legendary_token_by_two_makers_is_worth_the_better_one() -> None:
+    """Minsc & Boo, "when Minsc & Boo enters and at the beginning of your upkeep, you may
+    create Boo, a legendary 1/1": .58 as they enter, .76 at the upkeeps, each Boo made.
+    The second leaves while the first lives (CR 704.5j), so the worth is the upkeeps'
+    alone: .76 of a 1/1 with trample and haste, 5 points one."""
+    card = test_card("Minsc & Boo, Timeless Heroes")
+    assert im.bodies(card, BRAWL) == _near(0.579 + 0.761)
+    got = token_bodies(card, BRAWL)
+    assert got.body == _near(0.761 * 5.05)
+    assert token_counts.ONE_AT_A_TIME in got.left
+    # invariant: tokens of one name that are not legendary stand side by side
+    assert token_counts.ONE_AT_A_TIME not in (
+        token_bodies(test_card("Horn of Gondor"), BRAWL).left
+    )
 
 
 @pytest.mark.parametrize(
