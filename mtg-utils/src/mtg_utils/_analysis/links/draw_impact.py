@@ -364,14 +364,22 @@ def _narrowed(arm: tuple[str, ...], turn: int, note: Note) -> float:
     (G4 of the plan's words); 1 for an arm all read."""
     if UNREAD not in arm:
         return 1.0
+    named = [word for word in arm if word.startswith(TAKES_KEYWORD)]
+    counted = _keyword_counted(named, turn)
+    return _condition(note) if counted is None else counted
+
+
+def _keyword_counted(named: list[str], turn: int) -> float | None:
+    """The share of the creatures entering on own turn ``turn`` that have the one
+    keyword ``named`` holds (``keyword:flying``); ``None`` for one nobody counts."""
     from mtg_utils._analysis.links.boost_impact import boost_inputs
 
     entering = boost_inputs()["mix"]["entry"]
     cell = entering[str(min(max(turn, 1), len(entering)))]
-    named = [w.removeprefix(TAKES_KEYWORD) for w in arm if w.startswith(TAKES_KEYWORD)]
-    if len(named) == 1 and isinstance(cell.get(named[0]), dict):
-        return sum(cell[named[0]].values())
-    return _condition(note)
+    if len(named) != 1:
+        return None
+    held = cell.get(named[0].removeprefix(TAKES_KEYWORD))
+    return sum(held.values()) if isinstance(held, dict) else None
 
 
 def _lets_off(link: DrawLink, turn: int, note: Note) -> float:
@@ -547,9 +555,10 @@ def link_cards(
         # "you may play lands and cast spells from the top of your library"
         _note(note, "stated/play_off_the_top")
         gained = float(_figure("stated", "play_off_the_top", "value"))
+        gained *= _of_the_top(link, turn, note)
     elif link.route == "play":
         gained = _amount(link, turn, note, counted) * _window_share(link, note)
-        if link.takes:
+        if link.takes and not _exiled_from_a_grave(link):
             gained *= _one_seen(link, turn, seen, note)
         if link.unsorted_top and link.play_mode == "cast":
             # "you may cast it": a land among them is no spell (CR 305.9)
@@ -989,6 +998,40 @@ def _off_the_top(link: DrawLink) -> bool:
         and link.delivery == "static"
         and link.from_zone == "Library"
     )
+
+
+def _of_the_top(link: DrawLink, turn: int, note: Note) -> float:
+    """The part of the stated cards a turn a permission for one KIND of card on top of
+    your library keeps ("you may cast artifact spells from the top of your library"):
+    what a deck holds of the cards it admits over what it holds of spells, never more
+    than 1, in the sets that play the card (:func:`_arm_share`); 1 for a permission for
+    any card. An arm by a keyword alone ("spells with flash or flying") is the creature
+    cards with it (:func:`_narrowed`); one nobody counts is left out, and where no arm
+    is read the condition value stands."""
+    if not link.takes:
+        return 1.0
+    _note(note, TOP_KIND)
+    known: list[float] = []
+    for arm in link.takes:
+        named = [word for word in arm if word.startswith(TAKES_KEYWORD)]
+        if UNREAD in arm and not named:
+            continue
+        keyword = {UNREAD, *named} == set(arm)
+        share = _arm_share((ck.CREATURE.lower(),) if keyword else arm, link.card)
+        if share is None or (named and not _keyword_counted(named, turn)):
+            continue
+        known.append(share * _narrowed(arm, turn, note))
+    if not known:
+        return _condition(note)
+    spells = 1 - float(_figure("stated", "hand_land_share", "value"))
+    return min(1.0, sum(known) / spells) * qp.factor(qp.row(TOP_ROW))
+
+
+def _exiled_from_a_grave(link: DrawLink) -> bool:
+    """Whether a standing permission is for a kind of card that another ability of the
+    card exiles out of a graveyard ("You may cast Dinosaur creature spells from among
+    cards you own exiled with this creature")."""
+    return link.route == "play" and link.delivery == "static" and bool(link.grave)
 
 
 def _reads_its_own_doing(link: DrawLink) -> bool:
@@ -1675,6 +1718,14 @@ def _found(link: DrawLink, board: Board, turn: int, *, note: Note = None) -> flo
         shares = [went[side]["share"] for side in sides]
         gone = [float(by[min(max(turn, 1), len(by)) - 1]) for by in shares]
         return 1 - prod(1 - share for share in gone)
+    if _exiled_from_a_grave(link):
+        # row RK.1's mean, a turn at a time: the cards of the kind that came there since
+        # your turn before (those there as the permanent arrives left out: LOW; the
+        # exile's own mana left out: HIGH, as a card waits there and in exile for it)
+        _note(note, RETURNED_TAKE)
+        last = turn - 1
+        now = _buried_mean(link, board, last) or 0.0
+        return max(now - (_buried_mean(link, board, last - 1) or 0.0), 0.0)
     if _of_no_kind(link) or link.mills_first:
         # row RK.1, the kind by what a deck plays; row RM.1, the ability's own mill
         # first: the card was there the turn before, or is among the cards milled

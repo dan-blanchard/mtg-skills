@@ -2887,7 +2887,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "\"return target enchantment card from your graveyard to your hand\" (Lotus-Eye Mystics): the chance your graveyard holds one at the end of the turn before: its creature cards, its other nonland permanent cards and its instants and sorceries (data/graveyard_counts.json), each times the kind's share of such cards in a limited deck (data/card_kinds.json); a subtype's share of the nonland permanents (data/kinds_in_decks.json), read as Poisson's. LOW: it reads no waiting for a target and no deck built round the kind. \"A creature or planeswalker card\" reads the creature cards' own row (there whenever one is)",
+   "why": "\"return target enchantment card from your graveyard to your hand\" (Lotus-Eye Mystics): the chance your graveyard holds one at the end of the turn before: its creature cards, its other nonland permanent cards and its instants and sorceries (data/graveyard_counts.json), each times the kind's share of such cards in a limited deck (data/card_kinds.json); a subtype's share of the nonland permanents (data/kinds_in_decks.json), read as Poisson's. A standing permission to cast a kind of card another ability of the card exiles out of a graveyard (Intrepid Paleontologist) reads the cards of the kind that came to yours since your turn before, each turn it is out. LOW: it reads no waiting for a target and no deck built round the kind. \"A creature or planeswalker card\" reads the creature cards' own row (there whenever one is)",
    "decision": "74, 75, 77, 88",
    "example": "Lotus-Eye Mystics"
   },
@@ -4040,7 +4040,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "'look at the top card of your library. If it's a creature card, put it into your hand' (Territory Culler, Domri Rade, Traveling Botanist, Sidequest: Catch a Fish, Ajani): as often as a deck's cards are of the kind (general_inputs.json, hand_land_share, .425; card_kinds.json: a creature about .38), in place of the one condition value; where the card may go to your graveyard instead, that is one filtered card the rest of the time. HIGH for a land late, LOW for a deck built on the kind. After a scry or a surveil, and for a kind asked with a mana value or a subtype, the condition value stands",
+   "why": "'look at the top card of your library. If it's a creature card, put it into your hand' (Territory Culler, Domri Rade, Traveling Botanist, Sidequest: Catch a Fish, Ajani): as often as a deck's cards are of the kind (general_inputs.json, hand_land_share, .425; card_kinds.json: a creature about .38), in place of the one condition value; where the card may go to your graveyard instead, that is one filtered card the rest of the time. HIGH for a land late, LOW for a deck built on the kind. A standing permission for one KIND of card off the top ('you may cast artifact spells from the top of your library': Mm'menon, the Right Hand, Hakoda) is the stated half a card a turn times what a deck of the card's own sets holds of the kind over what it holds of spells, 1 at most (lands among them .74): a kind by a keyword is the creatures that have it, and one nobody counts is left out (LOW: Errant and Giada's flash). After a scry or a surveil, and for a kind asked with a mana value or a subtype, the condition value stands",
    "decision": "74, 75, 80, 227; G690",
    "example": "Territory Culler"
   },

@@ -764,7 +764,9 @@ class DrawLink:
     #: Whether it sets one no printed number says (X, the creature's power).
     open_bound: bool = False
     #: Whose graveyard such a cast may take its card from, by the typed filter:
-    #: ``yours``, ``theirs``, or ``every`` ("from a graveyard"); ``""`` elsewhere.
+    #: ``yours``, ``theirs``, or ``every`` ("from a graveyard"); ``""`` elsewhere. On a
+    #: standing permission to cast a KIND of card that another ability of the card
+    #: exiles out of a graveyard (Intrepid Paleontologist): the graveyard that was.
     grave: str = ""
     #: Which cards of a graveyard the card is one of, as ``data/graveyard_counts.json``
     #: counts it (``creature``, ``spells``, ``land``, ``permanent``, ``noncreature``,
@@ -2549,6 +2551,14 @@ def _arm_words(filt: object) -> tuple[str, ...]:
     return tuple(dict.fromkeys(filter(None, out)))
 
 
+def _either(filt: object) -> list[object]:
+    """The filters a card may meet any one of: an ``Or``'s, one inside another opened
+    ("lands and … Mutant, Ninja, or Turtle spells")."""
+    if tag_of(filt) != "Or":
+        return [filt]
+    return [arm for one in list_field(filt, "filters") for arm in _either(one)]
+
+
 def take_arms(filt: object) -> tuple[tuple[str, ...], ...]:
     """:attr:`DrawLink.takes`: the arms of the filter a card is kept by, from the cards
     looked at or just milled ("an instant, sorcery, or Dragon card"), a card of any arm
@@ -2556,8 +2566,7 @@ def take_arms(filt: object) -> tuple[tuple[str, ...], ...]:
     that a card of two of them is counted once; ``()`` where any card may be kept."""
     if filt in (None, MISSING) or tag_of(filt) == "Any":
         return ()
-    either = list_field(filt, "filters") if tag_of(filt) == "Or" else [filt]
-    arms = [_arm_words(one) for one in either]
+    arms = [_arm_words(one) for one in _either(filt)]
     if not all(arms):
         return ()
     types: list[str] = []
@@ -5034,6 +5043,31 @@ def _granted_links(
                 yield _as_holder(link, holder)
 
 
+def _exiles_from_graves(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether another ability of the card exiles cards out of a graveyard ("{2}: Exile
+    target card from a graveyard"), and none exiles them from elsewhere: those a
+    permission of ``unit`` is for (CR 607.2a)."""
+    from_ = [
+        getattr(c.node, "origin", None)
+        if tag_of(c.node) in ("ChangeZone", "ChangeZoneAll")
+        else ""
+        for other in tree.units
+        if other is not unit
+        for c in other.effects
+        if getattr(c.node, "destination", None) == "Exile"
+        or tag_of(c.node) in _SETS_ASIDE
+    ]
+    return bool(from_) and all(origin == "Graveyard" for origin in from_)
+
+
+def _you_own(filt: object) -> bool:
+    """Whether a filter asks for a card "you own": one that lay in your graveyard."""
+    return any(
+        tag_of(p) == "Owned" and getattr(p, "controller", "") == "You"
+        for p in list_field(filt, "properties")
+    )
+
+
 def _static_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[DrawLink]:
     """A static ability's play permission (:data:`STATIC_ROUTES`): "You may
     play lands and cast spells from the top of your library" (Bolas's Citadel,
@@ -5054,6 +5088,17 @@ def _static_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[DrawLink]:
                 for w in list_field(f, "type_filters")
             ]
         )
+        buried = (
+            mode == "ExileCastPermission"
+            and getattr(inner, "extra_cost", None) in (None, MISSING)
+            and _you_own(affected)
+            and _exiles_from_graves(tree, unit)
+        )
+        takes = (
+            take_arms(affected)
+            if narrowed and (buried or mode == "TopOfLibraryCastPermission")
+            else ()
+        )
         yield DrawLink(
             card=tree.name,
             route="play",
@@ -5072,6 +5117,8 @@ def _static_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[DrawLink]:
             free=False,
             play_mode=play,
             narrowed=narrowed,
+            takes=takes,
+            grave="yours" if buried and takes else "",
             costs=("life",) if tag_of(alt) == "PayLife" else (),
             **_record_facts(
                 tree,
@@ -5221,7 +5268,7 @@ def _number_words(link: DrawLink, reads: tuple[legacy.DrawRead, ...]) -> list[st
             words += legacy.draw_words(link, reads)
     if link.opponent_decides and not link.in_place:
         words.append("an opponent's choice")
-    top = link.delivery == "static" and link.from_zone == "Library"
+    top = link.delivery == "static" and (link.from_zone == "Library" or link.grave)
     if link.amount is None and link.delivery == "static" and not top:
         # (an amount that is a count is read at every use: :attr:`DrawLink.amount_at`)
         words.append("a play of cards another ability exiles")
