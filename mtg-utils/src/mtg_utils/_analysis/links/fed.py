@@ -185,8 +185,9 @@ def puts_on_it(tree: ConceptTree, unit: AbilityUnit) -> tuple[int, ...]:
 def does_it(tree: ConceptTree, unit: AbilityUnit) -> tuple[tuple[int, object], ...]:
     """The lines of ``tree`` that have a player do what the trigger ``unit`` waits for
     them to do (:data:`_DOES`), by index, each with the instruction or the price that
-    says it: yours for your own event, another player's for an opponent's
-    (:func:`_other_lines`); none for the third of a turn or a later one."""
+    says it: yours for your own event, another player's for an opponent's, any
+    player's for "whenever a player" (:func:`_other_lines`); none for the third of a
+    turn or a later one."""
     from mtg_utils._analysis.links.boosts import _SECOND
     from mtg_utils._analysis.links.how_often import whose_event
 
@@ -197,7 +198,10 @@ def does_it(tree: ConceptTree, unit: AbilityUnit) -> tuple[tuple[int, object], .
     placed = not does and _placed_by(trig, event)
     if not (does or placed) or (trigger_constraint_n(trig) or 0) > _SECOND:
         return ()
-    theirs = whose_event(trig) == "theirs"
+    whose = whose_event(trig)
+    theirs = whose == "theirs"
+    # "if you discard this card" is yours, though it names no player
+    anyone = whose == "any" and tag_of(getattr(trig, "valid_card", None)) != "SelfRef"
 
     def brings(node: object, line: AbilityUnit) -> bool:
         if placed:
@@ -205,7 +209,8 @@ def does_it(tree: ConceptTree, unit: AbilityUnit) -> tuple[tuple[int, object], .
         # "each opponent discards a card" names its players round the instruction; "and
         # you gain 1 life" behind it is yours all the same
         each = effect_owner_player_scope(line.node, node) in OPPONENT_WRAPPER_ACTORS
-        return tag_of(node) in does and (each or _of_another(node)) == theirs
+        done = anyone or (each or _of_another(node)) == theirs
+        return done and tag_of(node) in does
 
     found: list[tuple[int, object]] = []
     for index, one in _other_lines(tree, unit):

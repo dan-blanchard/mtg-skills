@@ -371,3 +371,17 @@ def test_a_creature_the_card_suspects_is_no_average_creature_with_menace():
 def test_a_tap_handed_to_what_one_ability_of_a_walker_makes_stays_one_a_game():
     # Tyvar Kell: 1.3 to 2 Elf Warriors a game by the zero ability, .1 Elves without
     assert 0.15 < mana_use.mana_with_a_use(test_card("Tyvar Kell"), LIMITED).yours < 0.6
+
+
+def test_whoever_its_own_line_makes_discard_sets_off_whenever_a_player_discards():
+    # "whenever one or more players discard": the target opponent, as it comes
+    tree = trees_for(test_card("Hostile Investigator"))[0]
+    (watching,) = [u for u in tree.units if u.trigger_event == "discarded"]
+    assert [index for index, _said in fed.does_it(tree, watching)] == [0]
+
+
+# invariant: held before; "each opponent discards" is no less a player's discard
+def test_each_opponents_discard_is_a_players_discard():
+    # Tinybones, Pocket Nuisance: .8 of a discard as it comes, .2 of others' a game
+    lost = life_moved(test_card("Tinybones, Pocket Nuisance"), LIMITED).theirs
+    assert 0.8 < lost < 1.2
