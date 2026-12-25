@@ -439,6 +439,21 @@ def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | No
         if None in arms:
             return None
         return lambda turn: 1 - math.prod(1 - cast("When", arm)(turn) for arm in arms)
+    if kind.startswith(holds.LAST_TURN):
+        # asked at each upkeep, the turn before it: every turn of a round is looked
+        # at once, your own and one for each opponent. An asker of one player's
+        # upkeeps alone has no card and is not read
+        event = kind.removeprefix(holds.LAST_TURN)
+        if gate.when != EACH_TURN or having.this_turn(event, 1) is None:
+            return None
+
+        def last(turn: int) -> float:
+            mean = cast("float", having.this_turn(event, turn))
+            own = cast("float", having.this_turn(event, turn, own=True))
+            theirs = 2 * mean - own
+            return (own + board.opponents * theirs) / (1 + board.opponents)
+
+        return last
     if kind.startswith(holds.PAID_COST):
         from mtg_utils._analysis.links.cost_impact import cheaper_casts_input
 

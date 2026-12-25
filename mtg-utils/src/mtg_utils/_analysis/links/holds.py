@@ -29,6 +29,7 @@ from mtg_utils._analysis.links import (
 from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
     entered_this_turn,
+    entries_turn,
     filter_controller,
     filter_core_types,
     filter_inzone_zones,
@@ -59,6 +60,9 @@ CAST_THIS_TURN = "turns:cast instant or sorcery"
 #: "If its <cost> was paid" (``CastVariantPaid``), the cost a keyword
 #: ``data/cheaper_casts.json`` counts: the key ends in that keyword.
 PAID_COST = "paid cost:"
+#: What happened in the turn before the one that asks ("last turn"), ahead of the key of
+#: the same asked this turn.
+LAST_TURN = "last turn:"
 #: You have an enduring story: three artifacts, legendaries and Sagas at once give it
 #: for the rest of the game (CR 702.195a).
 STORIED = "turns:enduring story"
@@ -475,6 +479,10 @@ def turn_asks(cond: object) -> tuple[str, int, bool] | None:
     if got := asked(cond):
         return got
     cond = unwrapped(cond)
+    qty = getattr(getattr(cond, "lhs", None), "qty", None)
+    if entries_turn(qty) == "LastTurn" and getattr(cond, "comparator", "") == "GE":
+        got = _this_turn(qty, fixed_count(getattr(cond, "rhs", None)))
+        return (LAST_TURN + got[0], got[1], got[2]) if got else None
     if tag_of(cond) in ("CastVariantPaid", "CastVariantPaidInstead"):
         from mtg_utils._analysis.links.cost_impact import cheaper_casts_input
 

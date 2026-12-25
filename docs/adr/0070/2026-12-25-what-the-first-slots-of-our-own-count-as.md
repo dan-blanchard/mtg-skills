@@ -7,8 +7,9 @@ Four facts phase's types have no place for stand in slots of our own (`oracle.sl
 card is cast), for nobody counted how many are given up and none need be (CR 702.82a). A kind of them ("the number of Goblins it
 devoured") may be none: no size, and the word says so.
 
-**What entered last turn** (`reads.entered_this_turn`): the shared read asks the window first, so no count of this turn's entries is
-given to last turn's. Such a condition holds at the stated share of any condition.
+**What entered last turn** (`holds.LAST_TURN`): a count of this turn's entries is never given to last turn's. Asked at each upkeep
+("if you had another creature enter ... last turn"), each turn of a round is looked at once, so it holds at the counted share of a
+turn that brought one, your own turns and each opponent's (limited's counts, carried elsewhere): Ephara draws 1.0 / 1.0 / 1.2.
 
 **What a kind fought** (`reads.partner_kind`, `deaths.PARTNER`): "that blocked or was blocked by a legendary
 creature this turn" asks nothing of the creature itself but its partner, and is no combat with the card. As many creatures as
