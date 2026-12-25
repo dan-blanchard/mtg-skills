@@ -113,13 +113,24 @@ class OwnCasts(Arrival):
         return tuple(a + b for a, b in zip(self.casts, self.later, strict=True))
 
 
-def are_read(board: Board) -> bool:
-    """Whether a card's own casts are under the arrival of ``board``, whatever wraps
-    them (one way to cast it, its second cast)."""
+def _under(board: Board) -> OwnCasts | None:
     arrival: Arrival | None = board.arrival
     while arrival is not None and not isinstance(arrival, OwnCasts):
         arrival = getattr(arrival, "first_cast", None)
-    return arrival is not None
+    return arrival
+
+
+def are_read(board: Board) -> bool:
+    """Whether a card's own casts are under the arrival of ``board``, whatever wraps
+    them (one way to cast it, its second cast)."""
+    return _under(board) is not None
+
+
+def in_all(board: Board) -> float | None:
+    """How often a seen copy is cast by the card's own casts under the arrival of
+    ``board``, on every way to cast it; ``None`` where they are not read."""
+    own = _under(board)
+    return None if own is None else sum(own.casts)
 
 
 def on(card: dict, board: Board, value: float) -> Board:

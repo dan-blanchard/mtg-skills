@@ -12,6 +12,7 @@ from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import ambush_impact as ai
 from mtg_utils._analysis.links import animated as an
 from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import counter_impact as ct
 from mtg_utils._analysis.links import face_down as fd
 from mtg_utils._analysis.links import faces as fc
 from mtg_utils._analysis.links import families as fm
@@ -442,6 +443,34 @@ def test_an_ambush_is_worth_its_own_casts_over_its_kinds():
     assert ratio != pytest.approx(1, abs=0.01)
 
 
+# ── Counterspells ─────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "casts", "stopped"),
+    [("Disdainful Stroke", 0.541, 0.455), ("Negate", 0.544, 0.458)],
+)
+def test_a_narrow_counter_is_cast_at_a_spell_it_takes(name, casts, stopped):
+    """Read from a plain counter's casts times the share of spells it takes, it stopped
+    .18 and .22; its own casts hold that choice, and a plain counter's cast stops .85."""
+    got = ct.spells_stopped(*_read_on(name, COUNTED))
+    assert sum(oc.of(testkit.test_card(name)).casts) == pytest.approx(casts, abs=0.002)
+    assert got.casts_opp + got.casts_own == pytest.approx(casts, abs=0.002)
+    assert got.measured.value + got.inferred.value == pytest.approx(stopped, abs=0.01)
+
+
+def test_a_counter_on_its_groups_curve_stops_as_often_as_it_is_cast():
+    """Bar the Gate: its group's counters are cast .665 a seen copy and stop .57; cast
+    .629, it stops .54. One with a curve of its own reads it on both boards."""
+
+    def stopped(name, board):
+        return ct.spells_stopped(*_read_on(name, board)).measured.value
+
+    now, before = (stopped("Bar the Gate", board) for board in (COUNTED, LIMITED))
+    assert now / before == pytest.approx(0.629 / 0.665, abs=0.01)
+    assert stopped("Essence Scatter", COUNTED) == stopped("Essence Scatter", LIMITED)
+
+
 # ── What the readout says ────────────────────────────────────────────────────
 
 
@@ -481,6 +510,7 @@ SHAPES = (
     "Defiant Strike",
     "Snakeskin Veil",
     "Brineborn Cutthroat",
+    "Disdainful Stroke",
 )
 
 
