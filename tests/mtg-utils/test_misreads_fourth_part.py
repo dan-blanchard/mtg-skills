@@ -64,6 +64,7 @@ def test_how_many_counters_is_a_fact_of_the_link():
 
 # the average creature, and a 1/1 back as a 2/2: .903 cast x its own .502 returns a cast
 # = .454, x 10.64 (hand_dies.py; .474 at the share of every such card)
+# invariant: Young Wolf's own share came with left-numbers-2; its pin follows it
 @pytest.mark.parametrize(
     ("name", "points"), [("Reanimate", 7.38), ("Young Wolf", 4.83)]
 )

@@ -165,6 +165,8 @@ def test_the_mana_of_a_body_for_a_turn_is_its_own_figure():
     assert 0.2 < got.asked < 1.0
 
 
+# invariant: a craft with no count of its own is still open (the card is another since
+# Oteclan Landmark reads its own returns)
 def test_a_crafted_back_with_no_counted_material_is_open():
     card = test_card("Waterlogged Hulk // Watertight Gondola")
     row = families.card_row(card, im.BRAWL)

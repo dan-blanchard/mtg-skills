@@ -124,6 +124,7 @@ def test_an_effect_that_hands_over_no_uses_keeps_the_abilitys_own_rate():
     assert paid.OWN_RATE in vr_words(got)
 
 
+# invariant: the prices no mend of 2026-12-25 may move, the two it does taken out
 @pytest.mark.parametrize(
     ("name", "unit", "price", "low", "high"),
     [
@@ -227,6 +228,7 @@ def test_a_drawback_is_no_purchase(board):
     assert not vr.card_readout(card, board).not_read
 
 
+# invariant: a guard no test held; red with it taken out (.424 and .370)
 @pytest.mark.parametrize(
     ("name", "unit", "part", "want", "twice"),
     [
