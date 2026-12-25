@@ -2144,8 +2144,9 @@ def _counted_loss(link: DrawLink) -> float | None:
     """Row R2.1: what a counted discard asks: a share of the hand (``half``: "discards
     half the cards in their hand"; ``whole``: "discards their hand") or, for the colours
     of mana spent, the row's stated two, under 0 so that it is told from a share.
-    So are the creatures the card devoured, ONE for each time they count (a floor:
-    ``how_many.DEVOURED``). ``None`` for any other count."""
+    So are the creatures the card devoured, ONE for each time they count
+    (``how_many.DEVOURED``; :func:`_taken` takes it at the chance that one is there).
+    ``None`` for any other count."""
     if link.up_to or link.declinable:
         # "discard any number of cards": your choice, no count
         return None
@@ -2237,6 +2238,8 @@ def _taken(link: DrawLink, hand: float, board: Board, turn: int) -> float:
         return in_your_hand(link.takes, turn, link.delivery)
     if link.amount is None:
         part = _counted_loss(link) or 0.0
+        if link.amount_at is not None and link.amount_at[0] == how_many.DEVOURED:
+            part *= how_many.one_to_devour(board, turn)
         return qp.factor(qp.row(COUNTED_LOSS_ROW)) * (
             part * hand if part > 0 else min(-part, hand)
         )

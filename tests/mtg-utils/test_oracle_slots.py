@@ -828,15 +828,18 @@ def _figures(name: str, family: str) -> list[fm.Figure]:
 @pytest.mark.parametrize(
     ("card", "family", "part", "low", "high"),
     [
-        # a five-mana creature enters by .707: one creature devoured, a floor
-        ("Skullmulcher", "draw", "yours", 0.65, 0.80),
+        # a five-mana creature enters by .707, with a creature of yours to devour by
+        # .95 as it is cast: one, at that chance
+        ("Skullmulcher", "draw", "yours", 0.65, 0.69),
         # the same mana, 2 life each: twice that
-        ("Marrow Chomper", "life", "yours", 1.35, 1.60),
+        ("Marrow Chomper", "life", "yours", 1.30, 1.38),
         # six mana, .59 or so; an opponent's hand holds a card by .97
         ("Tar Fiend", "draw", "theirs", 0.52, 0.66),
     ],
 )
-def test_a_creature_devoured_counts_as_one(card, family, part, low, high):
+def test_a_creature_devoured_counts_as_one_where_one_is_there(
+    card, family, part, low, high
+):
     [figure] = [f for f in _figures(card, family) if part in f.part and f.value]
     assert low <= figure.value <= high
 

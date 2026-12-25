@@ -97,9 +97,9 @@ _PARTY_TYPES = ("Cleric", "Rogue", "Warrior", "Wizard")
 #: Deeds of yours this turn no file counts and a turn may well hold none of ("for each
 #: dilemma you've faced this turn"): NONE, with its word (digest G743 (12)).
 DEEDS = NEW + "deeds"
-#: The creatures the card itself devoured as it entered (CR 702.82b): ONE, a floor, as
-#: the counters it got for them are read; only those of a kind, of which there may well
-#: be none: NONE, with its word.
+#: The creatures the card itself devoured as it entered (CR 702.82b): ONE, at the chance
+#: that one is there (:func:`one_to_devour`; none may be devoured, CR 702.82a, so no
+#: floor); only those of a kind, of which there may well be none: NONE, with its word.
 DEVOURED = NEW + "devoured"
 DEVOURED_KIND = NEW + "devoured_kind"
 UNREAD_KIND = "unsized: how many of a kind it devoured, which no file holds"
@@ -808,6 +808,13 @@ def answered(key: str, board: Board) -> bool:
     return key.startswith(NEW)
 
 
+def one_to_devour(board: Board, turn: int) -> float:
+    """The chance you have a creature to give up as a card is cast on own turn ``turn``
+    (``having.chance``, the card not yet out)."""
+    held = having.chance(having.CREATURE, 1, board, turn, out=False, itself=False)
+    return held or 0.0
+
+
 def levels(key: str, board: Board, turn: int, *, out: bool, itself: bool) -> Spread:
     """How many ``key`` counts at the end of own turn ``turn``, as (number, share).
     ``out``: the card asking is a creature of yours that is out, ``itself``: and one of
@@ -822,8 +829,11 @@ def levels(key: str, board: Board, turn: int, *, out: bool, itself: bool) -> Spr
         return ((0, 1.0),)
     if not answered(key, board):
         return ()
-    if key in (SOME, DEVOURED):
+    if key == SOME:
         return ((1, 1.0),)
+    if key == DEVOURED:
+        there = one_to_devour(board, turn)
+        return ((0, 1 - there), (1, there))
     if key == POWER:
         return _around(board.mean_power())
     if key.startswith(HALF_OF):

@@ -3,8 +3,9 @@
 Four facts phase's types have no place for stand in slots of our own (`oracle.slots`; the page
 `docs/plans/phase-upstream-issues/our-own-slots.md`). What the numbers make of each, all our own decisions:
 
-**What it devoured** (`how_many.DEVOURED`): one creature, a floor, for nobody counted how many are given up. A kind of them ("the
-number of Goblins it devoured") may be none: no size, and the word says so.
+**What it devoured** (`how_many.DEVOURED`): one, at the chance that one is there (`having.chance` of a creature of yours as the
+card is cast), for nobody counted how many are given up and none need be (CR 702.82a). A kind of them ("the number of Goblins it
+devoured") may be none: no size, and the word says so.
 
 **What entered last turn** (`reads.entered_this_turn`): the shared read asks the window first, so no count of this turn's entries is
 given to last turn's. Such a condition holds at the stated share of any condition.
