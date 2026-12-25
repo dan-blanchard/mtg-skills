@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from mtg_utils._analysis.links import families, impact
+from mtg_utils._analysis.links import draw_impact, families, impact
 from mtg_utils._analysis.links import noncreature_impact as nc
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, plain_kill
@@ -138,3 +138,67 @@ def test_a_permanent_that_is_no_creature_is_away_for_the_same_share() -> None:
     assert nc.in_a_library(card, link, LIMITED, "yours") == 1
     back = next(x for x in card_leave_links(test_card("Boomerang")) if x.to == "hand")
     assert nc.in_a_library(test_card("Boomerang"), back, LIMITED, "theirs") == 1
+
+
+def _their_draw(name: str, board):
+    figures = families.by_name("draw").read(test_card(name), board, None)
+    return next(f for f in figures if f.part == families.DRAW_THEIRS_GAINED)
+
+
+@pytest.mark.parametrize(
+    ("name", "limited"),
+    [
+        ("Anchor to the Aether", -0.615),
+        ("Run Out of Town", -0.344),
+        ("Trickster's Stratagem", -0.334),
+        ("Isolation at Orthanc", -0.427),
+    ],
+)
+def test_its_owner_draws_the_old_card_in_place_of_a_new_one(
+    name: str, limited: float
+) -> None:
+    """Below zero on their side, once a creature really put there (CR 121.1)."""
+    got = _their_draw(name, LIMITED)
+    assert limited - 0.006 <= got.value <= limited + 0.006
+    assert got.status == "carried"
+    assert draw_impact.OLD_CARD_DRAWN in got.words
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Watery Grasp",  # shuffled: what is drawn is as good as another card
+        "Rona's Vortex",  # to hand, or kicked on the bottom
+        "Condemn",  # on the bottom
+        "Unexpectedly Absent",  # a place nobody counted
+        "Swords to Plowshares",
+        "Unsummon",
+    ],
+)
+def test_no_draw_is_lost_where_the_card_is_not_drawn_again(name: str) -> None:
+    for board in (LIMITED, BRAWL, COMMANDER):
+        assert draw_impact.theirs_not_drawn(test_card(name), board) == 0
+        assert _their_draw(name, board).value >= 0
+
+
+def test_the_draw_is_counted_on_the_creatures_put_there_not_on_the_turns_away() -> None:
+    card = test_card("Griptide")
+    put = impact.impact(card, LIMITED, "theirs", tucks_whole=True)[0]
+    cost = impact.bounce_away_input()["draw_it_costs"]["top"]
+    lost = put * cost["drawn_again"] * cost["cards"]
+    assert draw_impact.theirs_not_drawn(card, LIMITED) == pytest.approx(-lost)
+    assert lost > impact.impact(card, LIMITED, "theirs")[0]
+
+
+# invariant: a shuffled library costs no draw, so the figure is what it was
+def test_what_an_opponent_draws_and_what_he_misses_are_one_figure() -> None:
+    """Oblation's owner draws two cards and his library is shuffled: nothing missed."""
+    card = test_card("Oblation")
+    assert _their_draw("Oblation", LIMITED).value == pytest.approx(
+        draw_impact.theirs_gained(card, LIMITED)
+    )
+
+
+def test_a_land_put_on_top_costs_its_owner_the_draw_too() -> None:
+    got = draw_impact.theirs_not_drawn(test_card("Plow Under"), COMMANDER)
+    assert -0.56 <= got <= -0.45

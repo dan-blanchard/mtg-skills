@@ -281,7 +281,8 @@ CARDS_GIVEN_UP = "cards of yours given up"
 YOURS = "yours"
 THEIRS = "theirs"
 DRAW_THEIRS_LOST = "theirs: cards lost"
-#: The opponents' half of a draw for everyone, never netted against yours.
+#: The opponents' half of a draw for everyone, never netted against yours; below zero
+#: where a card of theirs put into their library is drawn again in place of a new one.
 DRAW_THEIRS_GAINED = "theirs: cards gained"
 DRAW_YOURS_GIVEN_UP = "yours: cards given up"
 #: The token count's unit (``impact.bodies``).
@@ -2109,14 +2110,19 @@ def _draw_read(
 ) -> tuple[Figure, ...]:
     lost = di.cards_lost(card, board, paid=pa.of_a_discard(card, board))
     gained = di.theirs_gained(card, board)
+    # below zero: the card they draw again in place of a new one
+    missed = di.theirs_not_drawn(card, board)
     return (
         Figure(YOURS, di.cards_gained(card, board), CARDS, _gained_status(card, board)),
         Figure(
             DRAW_THEIRS_GAINED,
-            gained,
+            gained + missed,
             CARDS,
-            QUICK if gained else None,
-            _they_gain_words(card) if gained else (),
+            QUICK if gained else "carried" if missed else None,
+            (
+                *(_they_gain_words(card) if gained else ()),
+                *((di.OLD_CARD_DRAWN,) if missed else ()),
+            ),
         ),
         Figure(
             DRAW_THEIRS_LOST,

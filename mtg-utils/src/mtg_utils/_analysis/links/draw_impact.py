@@ -79,7 +79,11 @@ from mtg_utils._analysis.links.creature_body import (
     _counts_itself,
     back_is_creature,
 )
-from mtg_utils._analysis.links.deaths import EXERTED, wait_skipped_by
+from mtg_utils._analysis.links.deaths import (
+    EXERTED,
+    card_leave_links,
+    wait_skipped_by,
+)
 from mtg_utils._analysis.links.draws import (
     A_ROUND,
     COLOURLESS,
@@ -107,8 +111,10 @@ from mtg_utils._analysis.links.impact import (
     arrival_profiles,
     as_it_ends,
     at_chapter,
+    bounce_away_input,
     count_once_ceiling,
     counter_input,
+    impact,
     inputs,
     leave_turns,
     on_its_leaving,
@@ -141,6 +147,7 @@ from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import is_land
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.deaths import DeathLink
     from mtg_utils._analysis.links.life import LifeLink
 
 
@@ -1828,6 +1835,43 @@ def theirs_drawn(link: DrawLink, card: dict, board: Board) -> float:
         return 0.0
     got = link_draws(replace(link, whose="yours"), card, board).gained
     return got * qp.factor(qp.row(THEY_DRAW_ROW))
+
+
+#: What the draw a move into its owner's library costs them is read from.
+OLD_CARD_DRAWN = (
+    "carried: a card put into its owner's library is drawn again in place of a new one,"
+    " counted on the creatures 17Lands' users own"
+)
+
+
+def theirs_not_drawn(card: dict, board: Board) -> float:
+    """The new cards your opponents do not draw because ``card`` put a permanent of
+    theirs where they draw it again (CR 121.1: a draw is the top card of the library),
+    below zero: once a creature really put there (the removal number's own events,
+    ``impact.impact`` with ``tucks_whole``), as often as its owner was counted to draw
+    it again within three draws, less how often they draw another copy of a creature
+    that was killed (``draw_it_costs`` of ``impact.bounce_away_input``; the digest's
+    G780). None for the bottom and for a library shuffled (what is drawn is as good as
+    another card), none for a token (it never comes back, CR 111.8), none for a return
+    to hand. A permanent that is no creature reads the same share, carried, and only
+    nontoken ones are counted (``noncreature_impact``)."""
+    from mtg_utils._analysis.links import noncreature_impact as nc
+
+    costs = bounce_away_input()["draw_it_costs"]
+    if not any(link.place in costs for link in card_leave_links(card)):
+        return 0.0
+
+    def old_ones(link: DeathLink, put: float) -> float:
+        cost = costs.get(link.place)
+        return put * cost["drawn_again"] * cost["cards"] if cost else 0.0
+
+    creatures = impact(card, board, "theirs", counted=old_ones, tucks_whole=True)[0]
+    others = [
+        (nc.link_events(card, on, board, "theirs") * cost["drawn_again"], on)
+        for on in nc.counted_links(card, "theirs")
+        if (cost := costs.get(on.place))
+    ]
+    return 0.0 - creatures - sum_by_ability(others, event_rate=board.event_rate)
 
 
 def theirs_gained(
