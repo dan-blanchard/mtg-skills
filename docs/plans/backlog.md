@@ -2065,10 +2065,12 @@ the link gaps the census found", 2026-12-13; census
   chapters left. (f) Palace Jailer (until an opponent becomes the monarch) still reads one whole
   removal: HIGH, no play.
 - **A return to hand, what is left (ADR-0070's amendment "a creature returned to its owner's
-  hand").** (a) A creature put into a library still reads one whole removal: counted
-  (`impact/bounce-away/sum2.txt`), it is away .77 of its turns from the top, .68 where its owner
-  picks top or bottom, 1 from the bottom, about .86 shuffled in; the link holds no position but the
-  verb `PutOnTopOrBottom`, and the card its owner does not draw is no part of this number. (b) The
+  hand").** (a) SHIPPED 2026-12-25 (ADR-0070's amendment "a creature put into its owner's library"):
+  the place, the share of its turns away and the draw it costs its owner. Left there: a return to
+  hand is not split by the spell's speed, as a move to the top is; the owner's choice by the
+  creature's worth (HIGH); Unexpectedly Absent's place, beneath the top X, which nobody counted; two
+  misreads in phase's tree for our parser, Endless Detour (its nonland permanent is looked for in a
+  graveyard) and Tolarian Contempt ("they control" read as you control). (b) The
   count of opposing NONCREATURE permanents removed (`noncreature_impact`) still counts one returned
   to hand whole: HIGH, not counted. (c) The mana of the second cast: a tax on the opponent, for
   `cost_impact`'s opponents' part. (d) Unread: the opponent's "enters" abilities used again (the

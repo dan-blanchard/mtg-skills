@@ -547,6 +547,8 @@ def test_nothing_reads_the_number():
     )
     assert readers == [
         "_analysis/links/ability_classes.py",  # its zero answer, for the meter
+        # the draw a permanent put on a library costs its owner; the registry reads it
+        "_analysis/links/draw_impact.py",
         "_analysis/links/families.py",
         "_analysis/links/fight_impact.py",  # a fight's casts; the registry reads it
         "_analysis/links/impact.py",  # how often a card sacrifices itself (own_end)
