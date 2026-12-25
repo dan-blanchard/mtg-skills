@@ -207,12 +207,13 @@ def test_what_a_copy_does_by_the_way_it_goes_is_counted(
 
 # invariant: the back's own turning is counted, a front's return is not
 def test_the_turning_to_a_back_is_a_counted_event() -> None:
-    """Blightreaper Thallid: .38 Saprolings as it becomes Blightsower Thallid, .18 as
-    that dies."""
+    """Blightreaper Thallid: .49 Saprolings as it becomes Blightsower Thallid, by the
+    card's own counted turning, .24 as that dies; in the logs its line went off .86 times
+    a copy."""
     families = card_readout(
         test_card("Blightreaper Thallid // Blightsower Thallid"), LIMITED
     ).families
     (made,) = [
         f for family in families if family.family == "tokens" for f in family.figures
     ]
-    assert made.value == _near(0.382 + 0.178)
+    assert made.value == _near(0.487 + 0.240)
