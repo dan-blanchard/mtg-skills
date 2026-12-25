@@ -34,10 +34,12 @@ _DEEPEST = 24
 
 class Read:
     """What was found: each delete and write a word with its spellings, each program a
-    list of words and the folder it is given, each text what a shell is handed. ``uses``
+    list of words and the folder it is given, each text what a shell is handed.
+    ``spliced`` holds, by a program's place in ``programs``, its words with each written
+    list laid open (``[*git, "log"]``), where the call hands it no environment. ``uses``
     holds what it imports (``mtg_utils._guards.state``) and calls (``.record_pass``)."""
 
-    __slots__ = ("deletes", "programs", "texts", "uses", "writes")
+    __slots__ = ("deletes", "programs", "spliced", "texts", "uses", "writes")
 
     def __init__(self) -> None:
         self.uses: set[str] = set()
@@ -45,6 +47,7 @@ class Read:
         self.writes: list[Words] = []
         self.programs: list[tuple[list[Words], Words | None]] = []
         self.texts: list[tuple[str, Words | None]] = []
+        self.spliced: dict[int, list[Words]] = {}
 
 
 def read(
@@ -153,7 +156,33 @@ def _start(node: ast.Call, name: str, keys: dict, names: _Names, got: Read) -> N
         if words[0][0].rsplit("/", 1)[-1] in ("sh", "bash", "zsh") and len(words) > 2:
             got.texts += [(text, where) for text in words[2]]
         else:
+            laid = _laid_open(what, names, 0)
+            hidden = any(k in keys for k in ("env", None))
+            if laid and not hidden and len(laid) != len(what.elts):
+                got.spliced[len(got.programs)] = [names.value(e) for e in laid]
             got.programs.append((words, where))
+
+
+def _laid_open(
+    node: ast.List | ast.Tuple, names: _Names, deep: int
+) -> list[ast.expr] | None:
+    """The words of a list with each ``*name`` of a written list in its place; ``None``
+    where one of them is no written list."""
+    got: list[ast.expr] = []
+    for one in node.elts:
+        if not isinstance(one, ast.Starred):
+            got.append(one)
+            continue
+        held = one.value
+        if isinstance(held, ast.Name):
+            held = names.given(held) or held
+        if deep >= _DEEPEST or not isinstance(held, ast.List | ast.Tuple):
+            return None
+        more = _laid_open(held, names, deep + 1)
+        if more is None:
+            return None
+        got += more
+    return got
 
 
 type _Place = tuple[int, int]

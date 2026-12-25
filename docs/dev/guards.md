@@ -120,6 +120,11 @@ with the agent's prompt). After an update of Claude Code, run `dev-guards selfte
 
 ## What the guards do not hold
 What an agent could do by habit is closed. This is open, and after each line stands who holds it instead.
+A `git` that Python starts from a list kept apart (`[*g, "checkout"]`) is judged by the folder the list names, where
+every `-C` in it is a whole path the text settles (a `tempfile` folder, a path under it) and no environment is handed
+on: a copy of the repo is changed freely, main's checkout never. Where the folder cannot be read the step is judged in
+the folder of the program that starts it, as before.
+
 - A session that launched no slice agent and ran no kit: a new one, one after `/clear`, a phase bump, "push this".
   GitHub's rule on `main`.
 - `git cherry-pick`, `merge` and `rebase` in a worktree run no commit check. The merge and the tests on GitHub.
