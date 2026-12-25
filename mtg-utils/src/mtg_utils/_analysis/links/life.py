@@ -743,17 +743,25 @@ def counted_share(whose: str) -> terms.Share:
 
 
 def _record_facts(
-    tree: ConceptTree, node: object, verb: str, *, share: terms.Share, keyword: str = ""
+    tree: ConceptTree,
+    node: object,
+    verb: str,
+    *,
+    share: terms.Share,
+    keyword: str = "",
+    root: object = None,
 ) -> dict[str, Any]:
     """An instruction's record facts (``links.terms``' views, the design's
-    §4.3, as they are: the life family has no departures), read on
-    ``share``. A link with no record raises, as every family's does."""
+    §4.3), read on ``share``, with what the trigger ``root`` writes beside its event
+    (``legacy.beside_the_event``: the life family's one departure). A link with no
+    record raises, as every family's does."""
     found = terms.keyword_site(tree, keyword) if keyword else terms.site(tree, node)
     if found is None:
         msg = f"{tree.name}: a life link ({verb}) with no terms record"
         raise LookupError(msg)
     rec = terms.resolved(found.record, share)
     site = found if rec is found.record else dataclasses.replace(found, record=rec)
+    site = legacy.beside_the_event(site, root, node)
     return {
         "conditional": terms.conditional(site),
         "own_condition": terms.own_condition(site),
@@ -1255,7 +1263,9 @@ def _link(
         board_count=board_count,
         total_asked=_total_asked(read.root, step.node),
         instead="" if whose == "yours" else given_instead(read.root, node),
-        **_record_facts(read.tree, node, verb, share=counted_share(whose)),
+        **_record_facts(
+            read.tree, node, verb, share=counted_share(whose), root=read.root
+        ),
         **more,
     )
 
@@ -1773,6 +1783,24 @@ def _hobbles(tree: ConceptTree) -> bool:
     ) and bool(lock_links(tree))
 
 
+def _a_holder(unit: AbilityUnit, holder: str) -> tuple[Gate, ...]:
+    """The gate of an ability a static hands to a kind of permanent of yours ("Other
+    Caves you control have '{T}, Pay 1 life: Add one mana of any color'", Forgotten
+    Monument): you have one to use it; ``()`` where the kind is not read."""
+    from mtg_utils._analysis.links import holds  # they read this family
+    from mtg_utils._analysis.links.gates import Gate
+
+    if unit.origin != "static" or holder != "yours":
+        return ()
+    held = holds.kind_held(getattr(unit.node, "affected", None))
+    if held is None:
+        return ()
+    parts = held[0].split(" & ")
+    # a Cave is a land by its type (CR 205.3i): the count of its kind holds no more
+    kind = " & ".join(p for p in parts if p != "Type:Land") or held[0]
+    return (Gate(kind, 1, itself=not held[1]),)
+
+
 def _granted_links(
     tree: ConceptTree, unit: AbilityUnit, mode: int | None, key: str
 ) -> Iterator[LifeLink]:
@@ -1795,10 +1823,11 @@ def _granted_links(
             # a handed-out ability's own cost of life ("All Slivers have
             # 'Pay 2 life: …'"), paid by the holder's controller
             step = _Step(paid, 0, None, delayed=False)
-            yield _link(
+            pays = _link(
                 read, step, "pay", "PayLife", _as_holder("yours", holder),
                 getattr(paid, "amount", None), surface="activation",
             )  # fmt: skip
+            yield replace(pays, waits_for=_a_holder(unit, holder))
         for link in _root_links(read, f"{key}|granted:{granted.ordinal}"):
             yield replace(
                 link,

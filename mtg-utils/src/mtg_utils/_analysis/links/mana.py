@@ -43,7 +43,12 @@ from mtg_utils._analysis.links.boosts import (
     _condition,
     _condition_reads,
 )
-from mtg_utils._analysis.links.choices import Option, of_its_half, option_of
+from mtg_utils._analysis.links.choices import (
+    Option,
+    of_its_half,
+    option_of,
+    spell_modes,
+)
 from mtg_utils._analysis.links.deaths import (
     ability_blockers,
     ability_key,
@@ -201,6 +206,9 @@ TAPPED_ENTRY = "tapped_entry"
 OWN_ENTRY = "replacement"
 #: The verb of the payment that keeps a land as it enters.
 KEPT = "unless you pay"
+#: The verb of a land whose every mana is of a colour among permanents of yours (Meteor
+#: Crater): with none of a colour out it makes none (CR 106.5), a land tapped that turn.
+BARE = "no permanent of a colour"
 #: The card types of a filter that a land of yours can be tapped for.
 _LAND_TYPES: frozenset[str] = frozenset({"Land", "Permanent"})
 #: The word of a tapped-entry link the player may skip by paying life (a shock
@@ -1063,6 +1071,9 @@ class ManaLink:
     #: ``deaths.DeathLink.rate_event``: a trigger on a creature of yours
     #: dying or leaving, at the measured rate.
     rate_event: str | Event = ""
+    #: The unit it reads, where its ability key names several (a spell's paragraphs):
+    #: what gates it is asked there (``gates.unit_of``).
+    unit: str = ""
     #: Whether its cost discards another card with the card's own name
     #: (grandeur — Korlash, Heir to Blackblade), which a singleton deck cannot
     #: hold (CR 903.5b).
@@ -2665,7 +2676,9 @@ def _unit_links(
                     _mana_link(tree, node, own, whose=whose, trigger=trigger),
                 ),
                 chosen=chosen,
-                beside=own is way and way.delivery == "spell" and _buys_more(unit),
+                beside=own is way
+                and way.delivery == "spell"
+                and _buys_more(tree, unit),
             ),
             node,
             ability,
@@ -2916,13 +2929,26 @@ _NO_OUTCOME = frozenset({"Mana", "Unimplemented"})
 _ANSWERS = frozenset({"DealDamage", "DamageAll", "Destroy", "DestroyAll", "Fight"})
 
 
-def _buys_more(unit: AbilityUnit) -> bool:
+def _paragraph(tree: ConceptTree, unit: AbilityUnit, index: int) -> str:
+    """:attr:`ManaLink.unit` of one of a spell's several paragraphs, which share the
+    one ability key; ``""`` for any other unit, which its key names."""
+    spells = [u for u in tree.units if u.kind == "Spell"]
+    return f"{tree.name}|{index}" if unit in spells and len(spells) > 1 else ""
+
+
+def _buys_more(tree: ConceptTree, unit: AbilityUnit) -> bool:
     """Whether a spell that adds mana does something else: an effect that is no mana,
-    no parked rider and no move of the card itself (Rousing Refrain's exile)."""
+    no parked rider and no move of the card itself (Rousing Refrain's exile), in the
+    mana's own paragraph or in another of a spell with no modes (Dark Petition's
+    search: the one cast pays for all of it)."""
+    whole = (
+        [unit] if spell_modes(tree) else [u for u in tree.units if u.kind == "Spell"]
+    )
     return any(
         tag_of(c.node) not in _NO_OUTCOME
         and tag_of(getattr(c.node, "target", None)) != "SelfRef"
-        for c in unit.effects
+        for one in whole
+        for c in one.effects
     )
 
 
@@ -3665,6 +3691,7 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
                     link,
                     **derived,
                     ability=ability_key(tree, place[id(unit)], unit),
+                    unit=_paragraph(tree, unit, place[id(unit)]),
                     chapter=chapter_number(unit.node),
                     option=option_of(
                         tree,
@@ -3753,6 +3780,8 @@ def counted_share(link: ManaLink) -> terms.Share:
 
 #: A condition on what the card just looked at is, as its leaf writes it.
 _REVEALED = "RevealedHasCardType"
+#: What the terms record calls it.
+_SHOWN = "random_or_revealed"
 
 
 def _record_facts(
@@ -3806,8 +3835,19 @@ def _record_facts(
             asks=boosts._unit_asks(unit, built.node),  # noqa: SLF001
         )
     if built.link.if_it_is_one and facts.get("condition", "").startswith(_REVEALED):
+        # what the card shown is, the number reads; what else gates the line stays (a
+        # trigger's own "if there are four or more card types", Wickerfolk Thresher)
+        rest = tuple(
+            cond
+            for cond in terms.open_conditions(_required(tree, found, built.link))
+            if cond.asks != _SHOWN
+        )
         facts.update(
-            conditional=False, own_condition=False, condition="", condition_reads=()
+            conditional=bool(rest),
+            own_condition=bool(rest) and all(c.whose == "yours" for c in rest),
+            condition=rest[0].leaf if rest else "",
+            condition_reads=(),
+            asks=None,
         )
     if terms.paid_to_escape(found):
         # one choice of theirs: what it leaves (:attr:`ManaLink.in_place`)
@@ -3854,7 +3894,7 @@ def _decided_facts(
     must keep."""
     found = terms.site(tree, put)
     revealed = found is not None and any(
-        cond.asks == "random_or_revealed" for cond in found.record.conditions
+        cond.asks == _SHOWN for cond in found.record.conditions
     )
     keep = ("branch",) if revealed else _DECIDED
     return {fact: at_put[fact] for fact in keep}
@@ -3983,6 +4023,7 @@ def card_mana_links(card: dict) -> tuple[ManaLink, ...]:
                 *_tapped_entry_links(tree, word),
                 *_fetched_entry_links(tree, made),
                 *_kept_entry_links(tree),
+                *_bare_entry_links(tree),
             ),
         )
     )
@@ -4134,6 +4175,33 @@ def _untapping_lands(unit: AbilityUnit, node: object) -> int | None:
     if asked is not None and asked[0] == having.LANDS:
         return asked[1]
     return 0 if any(boosts._conditions(unit, node)) else None  # noqa: SLF001
+
+
+def _bare_entry_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
+    """The :data:`BARE` link of a land that makes mana only of a colour among permanents
+    of yours, any of them; none where another of its abilities makes mana of its own
+    (Plaza of Heroes' {C}) or it asks a kind of permanent."""
+    made = [
+        (ability_key(tree, index, unit), getattr(node, "produced", None))
+        for index, unit in enumerate(tree.units)
+        for node in iter_typed_nodes(unit.node)
+        if tag_of(node) == "Mana"
+    ]
+    asked = [
+        getattr(produced, "filter", None)
+        for _ability, produced in made
+        if tag_of(produced) == "AnyOneColorAmongPermanents"
+    ]
+    if not made or len(asked) < len(made):
+        return ()
+    if any(
+        filter_controller(one) != "You"
+        or list_field(one, "properties")
+        or list(list_field(one, "type_filters")) != ["Permanent"]
+        for one in asked
+    ):
+        return ()
+    return (_entry_link(tree, made[0][0], verb=BARE, delivery="activated"),)
 
 
 def _kept_entry_links(tree: ConceptTree) -> tuple[ManaLink, ...]:

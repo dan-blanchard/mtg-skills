@@ -41,6 +41,21 @@ def figure(name: str, family: str, part: str, board: Board = LIMITED) -> float:
         ("Temple of the Dragon Queen", "mana", "tapped entry", -0.31, -0.23),
         # A SAGA'S MANA AT ITS CHAPTER, not on the turn the Saga comes
         ("Summon: G.F. Ifrit", "mana", "had a use", 1.01, 1.24),
+        # A LINE'S CONDITION HOLDS FOR EACH OF ITS EFFECTS: the land shown of the top
+        # card, and delirium for the use
+        ("Wickerfolk Thresher", "mana", "had a use", 0.018, 0.024),
+        # the card in the arm "if you don't": delirium holds for the whole line, so it is
+        # one less the land's share of those turns, not of every turn
+        # invariant: the draw read so before the land arm waited for delirium too
+        ("Wickerfolk Thresher", "card draw", "yours", 0.115, 0.14),
+        # a land that gives nothing with no coloured permanent out (CR 106.5)
+        ("Meteor Crater", "mana", "tapped entry", -0.35, -0.28),
+        # three mana beside a tutor, on the turns the graveyard holds two spells
+        ("Dark Petition", "mana", "had a use", 0.28, 0.35),
+        # a mode of a spell is picked only on the turns it gains
+        ("Jeska's Will", "mana", "had a use", 0.31, 0.39),
+        # what a static hands to a kind of land asks that you have one
+        ("Forgotten Monument", "life", "yours", -0.28, -0.22),
     ],
 )
 def test_reads_the_hand_figure(

@@ -79,6 +79,8 @@ AS_IT_DIES = "its death"
 #: ... as a creature of yours leaves, on either player's turn.
 AS_YOURS_LEAVES = "a creature of yours leaves"
 _A_CONDITION = "a condition"
+#: The verb of a link whose card is one its player searched for.
+_SEARCHED = "SearchLibrary"
 #: The end of the key a removal link gives what an attachment does to its creature.
 ON_HOST = "|host"
 _EXPLOIT = ":exploited"
@@ -1188,9 +1190,12 @@ def missed(link: object, card: dict) -> Gate | None:
             before = arm and (other.group, other.arm) == (arm.group, "rest")
         if type(one) is type(link) or not before or unit_of(card, one) != at:
             continue
-        first = on(one, card)
+        first = cast("Any", on(one, card))
         if getattr(first, "if_it_is_one", False) or may_miss(first):
-            return Gate(MISSED, first=first)
+            # what the whole line asks stands before both arms, :func:`_whole_line`'s
+            asked, _whole = _whole_line(link, card)
+            waits = tuple(gate for gate in first.waits_for if gate not in asked)
+            return Gate(MISSED, first=replace(first, waits_for=waits))
     return None
 
 
@@ -1319,8 +1324,13 @@ def on[L](link: L, card: dict) -> L:
     if not (one.conditional or arm):
         return link
     found, whole = unit_gates(card, tree, index, one)
-    if getattr(one, "top_is", ()):
-        # what the card on top is, the draw's own number reads (``DrawLink.top_is``)
+    if (
+        getattr(one, "top_is", ())
+        or getattr(one, "if_it_is_one", False)
+        or getattr(one, "verb", "") == _SEARCHED
+    ):
+        # what the card on top is, the family's own number reads (``DrawLink.top_is``,
+        # ``ManaLink.if_it_is_one``); one searched for is its player's pick (CR 701.23a)
         found = tuple(gate for gate in found if gate.kind != holds.LAND_REVEALED)
     several = getattr(one, "threshold", None)
     if several and not whole:

@@ -79,6 +79,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import PART, whole
+from mtg_utils._analysis.colour_screw import cost_mana_value
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import having, how_many
 from mtg_utils._analysis.links import quick_pass as qp
@@ -1160,13 +1161,15 @@ def _alone_word(link: BoostLink) -> str:
 
 def _read(link: BoostLink, card: dict, board: Board, row: str) -> Trick:
     """The row's events per seen copy, times ``board``'s casts of a seen copy over
-    limited's printed ones (1 on limited for a card with no cut of its own)."""
+    limited's printed ones (1 on limited for a card with no cut of its own; less for
+    a mode that asks more mana than the card, :func:`_as_printed`)."""
     got = trick_inputs()["rows"][row]
     events = (got["kills"], got["saved"], got["damage"])
     inputs: list[tuple[str, str]] = [(PER_CAST, MEASURED), (CARRIED_CASTS, STATED)]
     measured = _measured(board)
     noted: list[str] = []
-    here, there = _casts(link, card, board, noted), _casts(link, card, LIMITED, [])
+    here = _casts(link, card, board, noted)
+    there = _casts(link, _as_printed(card), LIMITED, [])
     times = here / there if there else float(measured)
     events = tuple(e * times for e in events)
     if not measured:
@@ -1193,6 +1196,16 @@ def _read(link: BoostLink, card: dict, board: Board, row: str) -> Trick:
         inputs=tuple(dict.fromkeys(inputs)),
         marks=_marks(link, card, row),
     )
+
+
+def _as_printed(card: dict) -> dict:
+    """``card`` at its printed mana, whose casts the rows count, where it is read for a
+    mode with a cost of its own (tiered's {6}{G} on top of {G}, CR 702.183a)."""
+    way = split_id(str(card.get("oracle_id") or ""))[1]
+    printed = str(card.get("mana_cost") or "").partition(" // ")[0]
+    if picks_of(way)[0] != MODES or not printed:
+        return card
+    return {**card, "cmc": cost_mana_value(printed)}
 
 
 def _modes(card: dict, face: str) -> int:

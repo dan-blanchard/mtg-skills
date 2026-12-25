@@ -1119,6 +1119,9 @@ def link_used(
     (row Q5.4) the ritual's reading (:func:`_as_a_ritual`)."""
     link = fed.on(link, card, board)
     word = card_link_word(link, card)
+    if word == RITUAL_CONDITION and not (met := gates.on(link, card)).conditional:
+        # a condition a file counts by turn (Dark Petition's spell mastery)
+        return link_used(met, card, board, note)
     if word:
         if word in _BY_WORD:
             if word == ONE_SHOT and qp.admits(link):

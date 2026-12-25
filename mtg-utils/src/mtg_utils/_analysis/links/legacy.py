@@ -1181,6 +1181,26 @@ def _event_as_intervening(rec: tm.Terms, d: Read) -> tm.Terms:
     )
 
 
+#: The marks of a trigger's event no counted event of its own reads: a "while" or a
+#: number of attackers beside it, never which draw or choice it watches (those rows
+#: count it: ``their_second_draw``).
+_BESIDE_THE_EVENT = ("EventTime", "MinCoAttackers", "Not")
+
+
+def beside_the_event(site: tm.Site, root: object, node: object) -> tm.Site:
+    """``site`` of the instruction ``node`` with what its trigger ``root`` writes beside
+    its event ("Whenever you attack while you control a creature with power 4 or
+    greater, you draw a card and lose 1 life") read as a condition of it, as the card,
+    removal, mana and token families' L48 reads it (ruling G48): for a family with no
+    table of departures."""
+    d = DeathRead(site=site, via=VIA_INSTRUCTION, root=root, node=node)
+    cond = _event_condition(d)
+    if cond is MISSING or tag_of(cond) not in _BESIDE_THE_EVENT:
+        return site
+    record = _event_as_intervening(site.record, d)
+    return dataclasses.replace(site, record=record)
+
+
 def _held_delayed_wait(d: Read) -> bool:
     """The instruction is in a delayed trigger's body and waits on the
     "if you do" of the clause that creates it (:attr:`terms.After.delayed`),

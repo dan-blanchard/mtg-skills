@@ -59,6 +59,7 @@ from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import fed, gates, having, land_uses
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.choices import own_choice
 from mtg_utils._analysis.links.deaths import EXERTED, ability_key
 from mtg_utils._analysis.links.how_many import BASIC_TYPES, board_counts, levels_of
 from mtg_utils._analysis.links.impact import WEIGHED as REMOVAL_WEIGHED
@@ -95,6 +96,7 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils._analysis.links.labels import makes_mana
 from mtg_utils._analysis.links.mana import (
+    BARE,
     COLOURS_OUT,
     KEPT,
     NO_PRICE_WORDS,
@@ -208,14 +210,17 @@ ACTIVATIONS: frozenset[str] = frozenset({"activated", "loyalty", "granted:activa
 
 def chooses(link: ManaLink) -> bool:
     """Whether a use of ``link`` is its controller's choice: an activated
-    ability (:data:`ACTIVATIONS`) or a trigger they may decline
-    (``ManaLink.optional``). A player does not make a use that loses mana, so
-    such a use is worth no less on any turn than declining it leaves
+    ability (:data:`ACTIVATIONS`), a trigger they may decline
+    (``ManaLink.optional``) or a mode of a spell, taken over another only where it
+    gains (Jeska's Will: "Add {R} for each card in target opponent's hand"). A
+    player does not make a use that loses mana, so such a use is worth no less on
+    any turn than declining it leaves
     (:func:`_declined`: nothing, or a land's other use of its tap; the
     owner's ruling G12 of 2026-12-02: a free choice reads the outcome best
     for the thing counted); a use they do not choose (a mandatory trigger, a
     spell's own cost) keeps its sign."""
-    return link.delivery in ACTIVATIONS or link.optional
+    mode = link.delivery == "spell" and own_choice(link.option) is not None
+    return mode or link.delivery in ACTIVATIONS or link.optional
 
 
 def _stays(card: dict, link: ManaLink | None = None) -> Stays:
@@ -1809,10 +1814,23 @@ def _played_price(
     A LAND FOUND TAPPED THAT THE SAME USE UNTAPS (``mana.UNTAPS_WORD``): the whole
     price on the turns it stays tapped (:func:`_stays_tapped`).
 
+    A LAND BARE OF MANA (``mana.BARE``): that turn's price on each turn from the one it
+    is played on that begins with no permanent of a colour out (:func:`_bare_on`).
+
     A PAYMENT (``mana.KEPT``): the mana paid (a tapped permanent as one land's,
     ``mana.TAPS_WORD``, row LP.2) times the chance the last mana the other lands
     made had a use, which is what as_played(t) counts."""
     turns = _played_on(board, read, late=late)
+    if link.verb == BARE:
+        last = max(turn for turn, _share in turns)
+        return sum(
+            share
+            * math.fsum(
+                _bare_on(out) * tapped_price_on(out, read)
+                for out in range(turn, last + 1)
+            )
+            for turn, share in turns
+        )
     whole = sum(share * tapped_price_on(turn, read) for turn, share in turns)
     if link.verb == KEPT:
         paid = (link.mana_in or 0) * whole
@@ -1835,6 +1853,15 @@ def _played_price(
         for turn, share in turns
     )
     return min(whole, asked * waited) * qp.factor(qp.row(WAITS_ROW))
+
+
+def _bare_on(turn: int) -> float:
+    """The chance that own turn ``turn`` begins with no permanent of yours of a colour:
+    no nonland permanent out at the end of the turn before (``board_counts``; stated:
+    one with no colour, an artifact, is read as one that has)."""
+    if turn <= 1:
+        return 1.0
+    return dict(having.or_more(board_counts()["nonland"], turn - 1)).get(0, 0.0)
 
 
 def _stays_tapped(link: ManaLink, board: Board, turn: int) -> float:
@@ -1970,6 +1997,9 @@ def tapped_entry_status(
     price = str(tapped_land_price()["boards"][board.name])
     if link.delivery != OWN_ENTRY and link.unpriced:
         return QUICK
+    if link.verb == BARE:
+        # what a colour is out by: the nonland permanents (:func:`_bare_on`)
+        return "stated"
     if link.verb == KEPT:
         # that the player pays is this number's own choice (CR 118.12a: may)
         return "stated"
