@@ -843,32 +843,6 @@
    ]
   },
   {
-   "card": "Abyssal Harvester",
-   "field": "abilities",
-   "said": "{T}: Exile target creature card from a graveyard that was put there this turn. Create a token that's a copy of it, except it's a Nightmare in addition to its other types. Then exile all other Nightmare tokens you control.",
-   "read": "8c8b61facf1f189094b928a63304671584cfc637d3423696b2a34a9b594dadc6",
-   "word": "only a creature card put there this turn: dropped by every number",
-   "stands": [
-    "ambush",
-    "boost",
-    "cost",
-    "countering",
-    "draw",
-    "effect_events",
-    "enters",
-    "leave",
-    "life",
-    "locks",
-    "made body",
-    "mana",
-    "mill",
-    "protection",
-    "second cast",
-    "taken",
-    "taps"
-   ]
-  },
-  {
    "card": "Break Out",
    "field": "abilities",
    "said": "Look at the top six cards of your library. You may reveal a creature card from among them. If that card has mana value 2 or less, you may put it onto the battlefield and it gains haste until end of turn. If you didn't put the revealed card onto the battlefield this way, put it into your hand. Put the rest on the bottom of your library in a random order.",
