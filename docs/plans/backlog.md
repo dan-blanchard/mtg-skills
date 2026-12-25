@@ -9099,9 +9099,11 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - "Activate only if ..." is asked by no family: `gates.conditions_of_the_line` in `gates._way_to`, in place of the trigger's own
   condition, asks it, and 23 limited cards move (Baxter Building .305 to .205 cards, Rivendell .241 to .124, Minas Tirith .482 to
   .163, the max-speed Surveyors .294 to .04): HIGH until it is asked and each is read.
-- Conditions beside a counted one that nobody counts, at the general .7: a number of lands that is prime (Zimone, All-Questioning),
-  a Glimmer you control (Glimmer Seeker), eight artifacts (Golbez, Crystal Collector's life), cards in hand (Bandit's Talent), a
-  counter a permanent had (Leader's Talent). "If it's your main phase" on All-Out Assault's own arrival is always so, LOW. "Dealt
+- Conditions nobody counts, at the general .7 though the line's other condition is counted: a number of lands that is prime
+  (Zimone, All-Questioning) and a Glimmer you control (Glimmer Seeker), each ONE token a game; eight artifacts (Golbez, Crystal
+  Collector's life), cards in hand (Bandit's Talent), a counter a permanent had (Leader's Talent). "If it's your main phase" on All-Out Assault's own arrival is always so, LOW. "Dealt
   damage this way" (The Black Arrow) is nearly always so where the other half is a Dragon, LOW.
+- For our parser: the moment phase leaves out of a paid play ("during any turn you put a lore counter on this Saga", Summon:
+  Brynhildr; "during your next turn", Galvanic Relay; Hedonist's Trove). Read as the longer window until then.
 - Birthing Ritual gives up .63 creatures and puts .51 onto the battlefield for them: one use a game stands for how often its player
   does, which nothing counts, LOW.

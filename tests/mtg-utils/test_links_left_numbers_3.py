@@ -4,6 +4,9 @@ each worked by hand from the card's text and the counted shares."""
 
 from test_links_left_numbers import _figure
 
+from mtg_utils._analysis.links import how_often
+from mtg_utils._analysis.links.enters import card_enter_links
+from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils.testkit import test_card
 
 
@@ -32,3 +35,24 @@ def test_what_a_player_does_not_pick_of_a_search_is_all_yours():
     cards, not one card's .38. Two free casts save twice the mana."""
     ultimatum = test_card("Emergent Ultimatum")
     assert 0.68 < _figure(ultimatum, "card draw", "yours") < 0.83
+
+
+# ── the third card drawn in a turn ───────────────────────────────────────────────
+def test_a_third_draw_of_a_turn_reads_its_own_count():
+    """ "Whenever you draw your third card each turn, amass Zombies 3": counted, .02 of
+    own turns on turn 3 and .06 from turn 7 on, not the ladder's .1: over the turns it
+    is out .46 points beside the 9.6 of the amass as it enters (.79 at the ladder)."""
+    conscription = test_card("Mindless Conscription")
+    assert 9.9 < _figure(conscription, "bodies made (no token)", "yours") < 10.3
+    (back,) = card_enter_links(test_card("Sneaky Snacker"))
+    assert how_often.is_counted(back.rate_event)
+    late, _after = how_often.sides(back.rate_event.row, LIMITED, 8)
+    assert 0.05 < late < 0.075
+
+
+def test_a_return_counted_on_the_card_itself_is_its_own():
+    """Sneaky Snacker came back in .42 of the logged games it was cast in, by decks built
+    to draw a third card, where the average deck draws one on .05 of its turns: of .76
+    copies cast .32 first returns, the card's own count, not the average deck's."""
+    snacker = test_card("Sneaky Snacker")
+    assert 0.29 < _figure(snacker, "arrivals", "yours creature") < 0.35

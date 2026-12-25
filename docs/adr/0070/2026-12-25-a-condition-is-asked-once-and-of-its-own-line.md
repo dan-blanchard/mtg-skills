@@ -4,7 +4,7 @@ Shapes a line-by-line read of limited's cards found out by half or more, each me
 `test_links_conditions_once.py`, `test_links_left_numbers_3.py`.
 
 **What stands on the way.** A link waits for the conditions between its line's event and its OWN instruction
-(`gates._on_its_way`): the line's, its sentence's, and those of the offer an "if you do" asks about. A later sentence's are none of
+(`gates._on_its_way`, in place of `_of_its_sentence`): the line's, its sentence's, and those of the offer an "if you do" asks. A later sentence's are none of
 them ("create a Cat if you gained life. Then if you have the city's blessing, ...").
 
 **An offer is no condition.** Your own "you may" is a free choice (ruling G62; CR 608.2d), what it gives up is a price, so "if you
@@ -13,7 +13,7 @@ Take Out the Trash and Force Away drew .7 of that. The same holds for a mode pic
 beside what the target must be, and for the half of "artifact or creature" a target choice settles (Pizza Face).
 
 **A counted part keeps its count.** Beside a part nobody counts, the counted share is taken AND the general .7 for the rest; the
-whole line read .7 before (The Black Arrow, Glimmer Seeker).
+whole line read .7 before (The Black Arrow, Scavenger's Talent).
 
 **Counted whole, a repeating line repeats.** The one use a line is held to stands for a condition nobody counts; where files count
 all of it the line goes off on each of its turns at that share (recruits, max speed, Tragedy Feaster). A line that gives up a
@@ -37,3 +37,8 @@ halves cast, still there a turn later, beside the average deck's (`gates._its_ot
 
 **What another player's pick leaves.** "Search for up to three cards and exile them. An opponent chooses one ... You may cast the
 other cards": two cards (`draws._left_of_a_search`: Emergent Ultimatum).
+
+**A third card drawn in a turn** (or a later one) is counted on own turns (`board_counts.json`'s `drawn`; `how_often.nth_draw`): .02
+on turn 3, .06 from turn 7, where the ladder's .1 stood (LOW: a draw on another player's turn is in no count). Mindless
+Conscription reads it. Sneaky Snacker's .32 returns stay: they are the card's own logged returns (`returns.json`), .42 of the games
+it was cast in, by decks that draw more than the average one.
