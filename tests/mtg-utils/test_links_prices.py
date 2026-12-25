@@ -66,6 +66,9 @@ CARDS = {
         test_card("Koh, the Face Stealer"),
         test_card("Studious First-Year"),
         test_card("Life Matrix"),
+        test_card("Bridled Bighorn"),
+        test_card("Autarch Mammoth"),
+        test_card("Trained Arynx"),
         test_card("Great Hall of the Biblioplex"),
         test_card("Starting Town"),
     )
@@ -350,3 +353,17 @@ def test_life_for_mana_is_paid_only_where_that_mana_is_spent(name, low, high):
     figure = _figure(name, "life", "yours")
     assert figure is not None
     assert low < figure.value < high
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # what the Sheep and Elephant bodies are worth (1.29 and 1.41 points)
+        ("Bridled Bighorn", -1.33, -1.25),
+        ("Autarch Mammoth", -1.45, -1.37),
+        # first strike alone (.13 points): the scry beside it does not lift the hold
+        ("Trained Arynx", -0.18, -0.09),
+    ],
+)
+def test_a_saddling_is_held_to_the_points_it_brings(name, low, high):
+    assert low < sum(f.value for f in _parts(name).values()) < high

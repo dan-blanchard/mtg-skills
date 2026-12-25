@@ -122,6 +122,10 @@ _ATTACKS = frozenset({"Attacks", "AttackersDeclared", "YouAttack", _ENLISTED})
 #: The steps of a turn from which a creature tapped has fought already.
 _AFTER_COMBAT = frozenset({"End", "PostCombatMain", "EndCombat", "Cleanup"})
 _MODES = "mode_abilities"
+#: The families whose figure is in points of win chance, as a creature's rent is, and
+#: the draw links that hand over no card.
+_IN_POINTS = ("boost", "token body")
+_LOOKS = frozenset({"Scry", "Surveil"})
 #: What a +1/+1 counter adds to: power and toughness.
 _BOTH = len(("power", "toughness"))
 
@@ -213,20 +217,43 @@ def _bought(card: dict, asked: pa.Asked, board: Board) -> tuple[Turns, bool]:
     if not buys.what or not total or buys.uses == 0:
         return (), False
     uses = total if buys.uses is None else buys.uses * buys.chance
-    # cards milled are no gain a price is paid for (``paid.of_a_life``)
-    points = set(buys.what) <= {"boosts", "mill"}
+    points = _all_points(card, asked.unit, set(buys.what))
     return tuple((turn, n * uses / total) for turn, n in own), points
 
 
-def _points(card: dict, unit: str, board: Board) -> float:
-    """The points of win chance the boosts of one line bring over a game."""
+def _all_points(card: dict, unit: str, bought: set[str]) -> bool:
+    """Whether all a line buys is points, the rent's own unit: boosts and the bodies of
+    tokens (:data:`_IN_POINTS`). Cards milled are no gain a price is paid for
+    (``paid.of_a_life``), and a scry or surveil beside them counts as the mill does."""
     from mtg_utils._analysis.links import families as fa
 
-    row = fa.by_name("boost")
-    if row.counted is None or row.value is None:
-        return 0.0
-    links = [got for got in row.counted(card, None) if row.unit(got) == unit]
-    return sum(row.value(card, got, None, board, lambda _s: None) for got in links)
+    over = {"mill", *(fa.by_name(n).label or n for n in _IN_POINTS)}
+    draw = fa.by_name("draw")
+    if draw.counted is not None:
+        verbs = {
+            got.verb
+            for side in draw.sides
+            for got in draw.counted(card, side)
+            if draw.unit(got) == unit
+        }
+        if verbs and verbs <= _LOOKS:
+            over.add(draw.label or draw.name)
+    return bought <= over
+
+
+def _points(card: dict, unit: str, board: Board) -> float:
+    """The points of win chance one line brings over a game (:data:`_IN_POINTS`)."""
+    from mtg_utils._analysis.links import families as fa
+
+    total = 0.0
+    for row in (fa.by_name(name) for name in _IN_POINTS):
+        if row.counted is None or row.value is None:
+            continue
+        links = [got for got in row.counted(card, None) if row.unit(got) == unit]
+        total += sum(
+            row.value(card, got, None, board, lambda _s: None) for got in links
+        )
+    return total
 
 
 def _creatures(leaf: object, count: int, board: Board, turn: int) -> float:
