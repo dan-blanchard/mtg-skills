@@ -461,16 +461,18 @@ def test_narrowed_permanent_sweeps_canary(name):
 # ── Unbound X reach ───────────────────────────────────────────────────────────
 
 
+# invariant: the older read, on a card that still needs it
 @pytest.mark.parametrize(
     ("name", "scope"),
-    [("Insatiable Hemophage", "group"), ("Zenith Flare", "single")],
+    [("Insatiable Hemophage", "group"), ("Porcuparrot", "single")],
 )
 def test_unbound_x_reach(name, scope):
     assert any(unbound_x_reach(t) == scope for t in _trees(name))
 
 
+# invariant: a canary on phase's record, on a card that still needs the read
 @pytest.mark.retirement_canary
-@pytest.mark.parametrize("name", ["Insatiable Hemophage", "Zenith Flare"])
+@pytest.mark.parametrize("name", ["Insatiable Hemophage", "Porcuparrot"])
 def test_unbound_x_reach_canary(name):
     """Retirement canary for ``reads.unbound_x_reach``: phase v0.94.0 parks the
     X effect as a where_x_binding residue, so no reach node is left."""

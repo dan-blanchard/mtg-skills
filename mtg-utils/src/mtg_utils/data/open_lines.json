@@ -1218,7 +1218,8 @@
    "field": "triggers",
    "said": "When ~ enters, destroy up to three other target nonland permanents. For each of those permanents, its controller creates a 3/3 white Angel creature token with flying.",
    "read": "99b0a91d4928116dbcb21f19c831d9212b50feea8310a0c6600252ce9836a4e2",
-   "word": "the Angels it gives each controller are parked: the destruction read alone"
+   "word": "one Angel counted for up to three permanents destroyed",
+   "mended": "the Angels' sentence is typed by our own parser"
   },
   {
    "card": "Specter of Mortality",

@@ -1,0 +1,384 @@
+"""What an amount counts: "the number of creatures you control", "its power", "twice"
+(phase: ``parser/oracle_quantity.rs``; a wording new to phase goes into its
+``oracle_nom/quantity.rs``).
+
+``amount`` reads the words behind "where X is" and "equal to", ``counted`` those behind
+"the number of" and "for each". Each gives phase's own node for the amount
+(``QuantityExpr``), never how large it is: the card says what is counted, and a number
+estimates it. Every form stands in a record of phase's in the field it is written to.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from mtg_utils._card_ir import _combinators as comb
+from mtg_utils._card_ir.oracle.context import PARENT, SELF, TRIGGERING, ParseContext
+from mtg_utils._card_ir.oracle.oracle_nom import (
+    CARDS,
+    CARDS_LIE,
+    NUMBER,
+    bag,
+    lit,
+    map_opt,
+    one_of,
+    say,
+    separated,
+)
+from mtg_utils._card_ir.oracle.oracle_target import (
+    CALLED,
+    NOUN,
+    Filter,
+    already_named,
+    filters,
+    joined,
+)
+
+
+def _ref(kind: str, /, **held: object) -> dict:
+    """``Ref`` of phase's ``QuantityRef`` of that ``kind``."""
+    return {"type": "Ref", "qty": {"type": kind, **held}}
+
+
+# ── Cards in a zone ──────────────────────────────────────────────────────────
+
+#: Whose cards, and in which zone.
+_PLACE = one_of(
+    {
+        "in your graveyard": ("Graveyard", "Controller"),
+        "in your hand": ("Hand", "Controller"),
+        "in your library": ("Library", "Controller"),
+        "in all graveyards": ("Graveyard", "All"),
+        "in your opponents' graveyards": ("Graveyard", "Opponents"),
+    }
+)
+_ZONE = one_of(CARDS_LIE)
+#: "Cards you own in exile and in your graveyard": two zones, counted one by one.
+_OWNED = say("you own", _ZONE, "and", _ZONE).map(tuple)
+
+
+def _one_kind(noun: tuple) -> object | None:
+    """The one card type or subtype a noun says."""
+    types, props, _card = noun
+    return types[0] if len(types) == 1 and not props else None
+
+
+#: "instant and sorcery cards", "cards": the kinds, none where any card is meant.
+_KINDS = comb.alt(
+    comb.value([], CARDS),
+    map_opt(
+        separated(NOUN, " and/or ", " and "),
+        lambda read: [_one_kind(n) for n in read[0]] if read[0][-1][2] else None,
+    ),
+)
+_CARD = Filter(("Card",))
+
+
+def _any_of(kinds: list[tuple | None]) -> dict:
+    """ "Instant cards, are sorcery cards, and/or have an Adventure": the types as one
+    filter, what has an Adventure as another."""
+    said = [_one_kind(noun) for noun in kinds if noun is not None]
+    adventure = Filter(("Card",), None, ({"type": "HasAdventure"},))
+    of_a_type = [Filter(({"AnyOf": said},))] if said else []
+    return joined([*of_a_type, *([adventure] if None in kinds else [])])
+
+
+#: "that are instant cards, sorcery cards, and/or have an Adventure".
+_THAT_ARE = comb.preceded(
+    comb.tag("that "),
+    separated(
+        comb.alt(
+            comb.value(None, say("have", "an Adventure")),
+            comb.preceded(comb.opt(comb.tag("are ")), NOUN),
+        ),
+        ", and/or ",
+        ", ",
+        " and/or ",
+    ),
+).map(lambda read: _any_of(read[0]))
+
+
+def _in_a_zone(read: list) -> dict | None:
+    kinds, where, said = read
+    if None in kinds or (kinds and said):
+        return None
+    zones, scope = where
+    held = {"card_types": kinds, **({"filter": said} if said else {}), "scope": scope}
+    each = [_ref("ZoneCardCount", zone=zone, **held) for zone in zones]
+    return each[0] if len(each) == 1 else {"type": "Sum", "exprs": each}
+
+
+_IN_A_ZONE = map_opt(
+    say(
+        _KINDS,
+        comb.alt(
+            _PLACE.map(lambda at: ((at[0],), at[1])),
+            _OWNED.map(lambda zones: (zones, "Owner")),
+        ),
+        comb.opt(_THAT_ARE),
+    ),
+    _in_a_zone,
+)
+
+
+def _of_a_keyword(read: list) -> dict | None:
+    _cards, keyword, (zone, whose) = read
+    if whose != "Controller":
+        return None
+    kind = {"type": "HasKeywordKind", "value": keyword}
+    held = Filter(("Card",), "You", (kind, {"type": "InZone", "zone": zone}))
+    return _ref("ObjectCount", filter=held.node())
+
+
+_KEYWORD_KIND = one_of({"cycling": "Cycling", "flashback": "Flashback"})
+#: "with cycling", "with a cycling ability".
+_WITH_A_KEYWORD = comb.preceded(
+    comb.tag("with "),
+    comb.alt(_KEYWORD_KIND, say("a", _KEYWORD_KIND, "ability").map(lambda r: r[0])),
+)
+#: "Cards with a cycling ability in your graveyard".
+_OF_A_KEYWORD = map_opt(say(CARDS, _WITH_A_KEYWORD, _PLACE), _of_a_keyword)
+
+# ── What is counted ──────────────────────────────────────────────────────────
+
+
+def _objects(ctx: ParseContext) -> comb.Parser[dict]:
+    """ "creatures you control", "other artifacts on the battlefield"."""
+
+    def count(read: list) -> dict | None:
+        (kinds, _joints), _here = read
+        cards = any(_zoned(f) or _CARD.types[0] in f.types for f in kinds)
+        return None if cards else _ref("ObjectCount", filter=joined(kinds))
+
+    return map_opt(say(filters(ctx), comb.opt(lit("on the battlefield"))), count)
+
+
+def _zoned(kind: Filter) -> bool:
+    return any(p["type"] == "InZone" for p in kind.properties)
+
+
+def _colors(ctx: ParseContext) -> comb.Parser[dict]:
+    """ "colors among permanents you control", "color among those creatures", which the
+    instruction in front called by a filter."""
+
+    def of_the_group(read: list) -> dict | None:
+        said = ctx.several
+        told = said is not None and said.node != PARENT and read[0] in said.kinds
+        return said.node if said is not None and told else None
+
+    whose = comb.alt(
+        filters(ctx).map(lambda read: joined(read[0])),
+        map_opt(say("those", _SEVERAL), of_the_group),
+    )
+    said = say(comb.alt(lit("colors"), lit("color")), "among", whose)
+    return said.map(
+        lambda read: _ref(
+            "DistinctColorsAmong", source={"type": "Objects", "filter": read[1]}
+        )
+    )
+
+
+_SEVERAL = one_of({f"{kind}s": kind for kind in CALLED})
+
+
+def those(ctx: ParseContext) -> comb.Parser[dict]:
+    """ "of those creatures": as many as the instruction before acted on, by a kind that
+    all of them are."""
+
+    def told(read: list) -> dict | None:
+        several = ctx.several.kinds if ctx.several else ()
+        return _ref("TrackedSetSize") if read[0] in several else None
+
+    return map_opt(say("of those", _SEVERAL), told)
+
+
+def counted(ctx: ParseContext) -> comb.Parser[dict]:
+    """What "the number of" or "for each" counts."""
+
+    def go(s: str) -> tuple[dict, str] | None:  # built where the words come to it
+        zones = comb.alt(_IN_A_ZONE, _OF_A_KEYWORD)
+        what = comb.alt(zones, _colors(ctx), _objects(ctx), those(ctx))
+        return what.run(s)
+
+    return comb.Parser(go)
+
+
+# ── The size of an object ────────────────────────────────────────────────────
+
+_SIZE = one_of(
+    {"power": "Power", "toughness": "Toughness", "mana value": "ObjectManaValue"}
+)
+#: "~'s", told apart from the bare "~" by what stands behind it.
+_ITS_NAME = comb.value(SELF, comb.tag("~'s"))
+_KIND = (*CALLED, "spell")
+THAT_ONES = one_of({f"that {kind}'s": kind for kind in _KIND})
+
+
+#: Phase's ``ObjectScope`` of "its" by the object it stands for, where phase says it by
+#: that: of what deals the damage, and behind "where X is". Else it writes "Anaphoric".
+OF_THE_SOURCE = {"SelfRef": "Source", "TriggeringSource": "EventSource"}
+OF_X = {**OF_THE_SOURCE, "ParentTarget": "Target"}
+#: Behind "where X is" phase says "Target" of these, "Demonstrative" of "that card's".
+_CALLED_TARGETS = frozenset(CALLED[:2])
+
+
+def _whose(ctx: ParseContext, its: dict[str, str]) -> comb.Parser[str]:
+    """ "its", "~'s", "that creature's", "the sacrificed creature's"."""
+
+    def pronoun(_word: object) -> str | None:
+        named = ctx.it()
+        return its.get(named.node["type"], "Anaphoric") if named else None
+
+    def that_ones(kind: str) -> str | None:
+        named = ctx.that(kind)
+        if named is None or named.node not in (PARENT, TRIGGERING):
+            return None
+        if named.node == TRIGGERING and (its is OF_X or kind == "spell"):
+            return "EventSource"
+        chosen = named.node == PARENT and its is OF_X
+        return "Target" if chosen and kind in _CALLED_TARGETS else "Demonstrative"
+
+    arms = [
+        map_opt(one_of(bag(("its", "his", "her"), "")), pronoun),
+        _ITS_NAME.map(lambda _self: "Source"),
+        map_opt(THAT_ONES, that_ones),
+    ]
+    if ctx.paid:
+        paid = one_of({f"the {ctx.paid} {kind}'s": kind for kind in _KIND})
+        arms.append(comb.value("CostPaidObject", paid))
+    return comb.alt(*arms)
+
+
+def _size_of(ctx: ParseContext, its: dict[str, str]) -> comb.Parser[dict]:
+    """ "its power", "that card's mana value"."""
+    return say(_whose(ctx, its), _SIZE).map(
+        lambda read: _ref(read[1], scope={"type": read[0]})
+    )
+
+
+def _size_this_way(ctx: ParseContext) -> comb.Parser[dict]:
+    """ "the toughness of the card returned this way", "the power of the creature tapped
+    this way": of the one object the instruction before moved, or the cost took."""
+    of = comb.seq(comb.tag("the "), _SIZE, comb.tag(" of the "), one_of(bag(_KIND, "")))
+
+    def behind(verb: str | None, made: Callable[[str], dict]) -> comb.Parser[dict]:
+        if verb is None:
+            return comb.Parser(lambda _s: None)
+        said = comb.seq(of, lit(f" {verb} this way"))
+        return said.map(lambda read: made(read[0][1]))
+
+    def moved(size: str) -> dict:
+        held = {"function": "Sum", "property": _PROPERTY[size]}
+        return _ref("PropertyAggregate", **held, source={"type": "TrackedSet"})
+
+    def paid(size: str) -> dict:
+        return _ref(size, scope={"type": "CostPaidObject"})
+
+    return comb.alt(behind(ctx.moved_as, moved), behind(ctx.paid, paid))
+
+
+#: Phase's ``ObjectProperty`` of each size.
+_PROPERTY = {"Power": "Power", "Toughness": "Toughness", "ObjectManaValue": "ManaValue"}
+
+
+# ── The whole amount ─────────────────────────────────────────────────────────
+
+_TIMES = one_of({"twice": 2, "three times": 3})
+
+
+def times(factor: int, counted_: dict) -> dict:
+    """``factor`` for each thing counted."""
+    if factor == 1:
+        return counted_
+    return {"type": "Multiply", "factor": factor, "inner": counted_}
+
+
+#: The fields of an effect that hold how much of it is done, which "for each" behind it
+#: multiplies.
+_HOW_MUCH = {
+    "DamageAll": ("amount",),
+    "DamageEachPlayer": ("amount",),
+    "DealDamage": ("amount",),
+    "Draw": ("count",),
+    "GainLife": ("amount",),
+    "LoseLife": ("amount",),
+    "Mill": ("count",),
+    "Pump": ("power", "toughness"),
+    "PumpAll": ("power", "toughness"),
+    "PutCounter": ("count",),
+    "PutCounterAll": ("count",),
+    "Token": ("count",),
+}
+
+
+def multiplied(effect: dict, counts: dict) -> dict | None:
+    """``effect`` once for each thing counted: "+0" stays, and an amount that is no
+    printed number is not multiplied."""
+    out = dict(effect)
+    for name in _HOW_MUCH.get(effect["type"], ()):
+        if effect[name].get("type") != "Fixed":
+            return None
+        number = effect[name]["value"]
+        many = times(number, counts)
+        a_size = {"type": "Quantity", "value": many}
+        if number:
+            out[name] = a_size if name in ("power", "toughness") else many
+    return out if out != effect else None
+
+
+def _player(controller: str) -> dict:
+    whose = Filter((), controller).node()
+    return {"type": "And", "filters": [{"type": "Player"}, whose]}
+
+
+def _itself(ctx: ParseContext) -> comb.Parser[dict]:
+    return map_opt(already_named(ctx), lambda t: t.node if t.node == SELF else None)
+
+
+def _times_kicked(ctx: ParseContext) -> comb.Parser[dict]:
+    """ "The number of times it was kicked" (CR 702.33d), of the card itself: phase has
+    no form for the kicks of another spell."""
+    kicked = say("the number of times", _itself(ctx), "was kicked")
+    return kicked.map(lambda _read: _ref("KickerCount"))
+
+
+def _damage_dealt(ctx: ParseContext) -> comb.Parser[dict]:
+    """ "The damage dealt to you this turn", "the amount of damage dealt to it this
+    turn", of the card itself: no record holds that of another object."""
+    to = comb.alt(
+        one_of({"you": _player("You"), "your opponents": _player("Opponent")}),
+        _itself(ctx),
+    )
+    dealt = say("the", comb.opt(lit("amount of")), "damage dealt to", to, "this turn")
+    anybodys = {"type": "Any"}
+    return dealt.map(
+        lambda read: _ref("DamageDealtThisTurn", source=anybodys, target=read[1])
+    )
+
+
+#: All the cards of one zone of yours: phase has a word for each.
+_ALL_OF = one_of(
+    {"cards in your hand": "HandSize", "cards in your graveyard": "GraveyardSize"}
+).map(lambda kind: _ref(kind, player={"type": "Controller"}))
+
+
+def amount(ctx: ParseContext, its: dict[str, str] | None = None) -> comb.Parser[dict]:
+    """What stands behind "where X is" and "equal to". ``its``: how phase says "its"
+    there (``OF_X``, ``OF_THE_SOURCE``)."""
+    return comb.Parser(lambda s: _amount(ctx, its or {}).run(s))
+
+
+def _amount(ctx: ParseContext, its: dict[str, str]) -> comb.Parser[dict]:
+    what = comb.alt(_ALL_OF, counted(ctx))
+    many = say("the", comb.opt(lit("total")), "number of", what)
+    one = comb.alt(
+        many.map(lambda read: read[1]),
+        _size_of(ctx, its),
+        _size_this_way(ctx),
+        _damage_dealt(ctx),
+        _times_kicked(ctx),
+    )
+    more = say(NUMBER, "plus", one).map(
+        lambda read: {"type": "Offset", "inner": read[1], "offset": read[0]}
+    )
+    return comb.alt(say(_TIMES, one).map(lambda read: times(*read)), more, one)

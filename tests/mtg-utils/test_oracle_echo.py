@@ -1,12 +1,11 @@
 """Our grammar reads the plain sentences phase reads too, and writes what phase writes
-(``_card_ir/oracle``). Over v0.148.0's pool: 12,416 abilities read by both, 12,159 the
+(``_card_ir/oracle``). Over v0.148.0's pool: 13,101 abilities read by both, 12,862 the
 same (``tools/box/oracle_run.py --echo``); here two real cards or more an arm."""
 
 import json
 
 import pytest
 
-from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle import assembly
 from mtg_utils._card_ir.oracle.context import ParseContext
 from mtg_utils._card_ir.oracle.oracle_effect import sequence
@@ -248,14 +247,6 @@ def test_a_choice_of_two_costs_behind_an_event_is_not_read(name):
 # ── Where X is an amount ─────────────────────────────────────────────────────
 
 
-def _your_creatures(_ctx):
-    """An amount of the test's own: the parser reads none yet."""
-    yours = {"type": "Typed", "type_filters": ["Creature"], "controller": "You"}
-    count = {"type": "ObjectCount", "filter": {**yours, "properties": []}}
-    words = comb.tag("the number of creatures you control")
-    return comb.value({"type": "Ref", "qty": count}, words)
-
-
 @pytest.mark.parametrize(
     ("name", "starts"),
     [
@@ -266,21 +257,78 @@ def _your_creatures(_ctx):
         ("Life of the Party", "Whenever ~ attacks"),
     ],
 )
-def test_the_amount_behind_a_sentence_goes_where_its_x_stands(
-    name, starts, monkeypatch
-):
-    with pytest.raises(AssertionError):  # nobody reads the amount yet
-        _both_first(name, starts)
-    monkeypatch.setattr(sequence, "AMOUNTS", (_your_creatures,))
+def test_the_amount_behind_a_sentence_goes_where_its_x_stands(name, starts):
     ours, phases = _both_first(name, starts)
     assert json.dumps(ours, sort_keys=True) == json.dumps(phases, sort_keys=True)
 
 
-def test_an_x_and_its_amount_go_together(monkeypatch):
-    monkeypatch.setattr(sequence, "AMOUNTS", (_your_creatures,))
-    where = ", where X is the number of creatures you control."
-    assert _read("Draw X cards" + where) is not None
-    assert _read("Draw X cards.") is None
-    assert _read("Draw two cards" + where) is None
-    assert _read("Draw X cards, where X is the number of creatures.") is None
-    assert _read("Draw X cards" + where[:-1] + ", then you gain X life.") is None
+@pytest.mark.parametrize(
+    ("name", "starts"),
+    [
+        # objects, behind "where X is", "equal to" and "for each"
+        ("Arabella, Abandoned Doll", "Whenever ~ attacks"),
+        ("Armed Response", "~ deals damage"),
+        ("Avenger of Zendikar", "When ~ enters"),
+        ("Black Market Tycoon", "At the beginning of your upkeep"),
+        # cards in a zone, all of them and by their kind, and in two zones
+        ("Nightmarish End", "Target creature gets"),
+        ("Liliana, Waker of the Dead", "Target creature gets"),
+        ("Grist, the Hunger Tide", "Each opponent loses"),
+        ("Ire of Kaminari", "~ deals damage"),
+        ("Gerrard's Wisdom", "You gain 2 life"),
+        ("Beacon Bolt", "~ deals damage"),
+        ("Ral, Izzet Viceroy", "~ deals damage"),
+        # colors
+        ("Mondo Gecko", "Whenever ~ deals combat damage"),
+        ("Luminollusk", "When ~ enters"),
+        # its own size, what deals the damage, what the cost took
+        ("Chameleon Colossus", "~ gets +X/+X"),
+        ("Phenax, God of Deception", "Target player mills"),
+        ("Abyssal Hunter", "~ deals damage"),
+        ("Airdrop Condor", "~ deals damage"),
+        ("Ayli, Eternal Pilgrim", "You gain life"),
+        # the size of what the event or the instruction before named
+        ("Doom Weaver", "When ~ dies"),
+        ("South Wind Avatar", "Whenever another creature"),
+        ("Trostani, Selesnya's Voice", "Whenever another creature"),
+        ("Feed the Swarm", "Destroy target"),
+        ("Murder Investigation", "When enchanted creature dies"),
+        ("Endrek Sahr, Master Breeder", "Whenever you cast"),
+        ("Xenagos, God of Revels", "At the beginning of combat"),
+        ("Deliver from Chaos", "Exile target"),
+        ("Nyla, Shirshu Sleuth", "When ~ enters"),
+        # twice, and more than
+        ("Nahiri, Heir of the Ancients", "~ deals damage"),
+        ("Bosh, Iron Golem", "~ deals damage"),
+        ("Focus Fire", "~ deals X damage"),
+        # a base size, and how long it lasts in front of it
+        ("Diminish", "Target creature has"),
+        ("Flatline", "Creatures your opponents control"),
+        ("Double Jump", "Put a flying counter"),
+        ("Gold Rush", "Create a Treasure token"),
+        # a token's quote
+        ("Edgewall Pack", "When ~ enters"),
+        ("Harried Spearguard", "When ~ dies"),
+        # a Role, on what was named before and on a target
+        ("Monstrous Rage", "Target creature gets"),
+        ("Cursed Courtier", "When ~ enters"),
+        ("Charmed Clothier", "When ~ enters"),
+        # the controller of what was chosen
+        ("Generous Gift", "Destroy target"),
+        ("Beast Within", "Destroy target"),
+        # what deals the damage: the object chosen before, the event's, one asked to
+        ("Ambuscade", "Target creature you control"),
+        ("Nature's Way", "Target creature you control"),
+        ("Warstorm Surge", "Whenever a creature"),
+        ("Champion of the Path", "Whenever another"),
+        ("Igneous Elemental", "When ~ enters"),
+        ("Goblin Arsonist", "When ~ dies"),
+        # whom: a player chosen for it
+        ("Goblin War Strike", "~ deals"),
+        ("Feedback Bolt", "~ deals"),
+        ("Abraded Bluffs", "When ~ enters"),
+    ],
+)
+def test_an_amount_is_written_as_phase_writes_it(name, starts):
+    ours, phases = _both(name, starts)
+    assert json.dumps(ours, sort_keys=True) == json.dumps(phases, sort_keys=True)

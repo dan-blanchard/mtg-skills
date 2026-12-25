@@ -68,7 +68,13 @@ class ParseContext:
     ``paid_x``: "X" is what was paid for {X}. ``at``: how many instructions stand in
     front of this one, which is phase's number for an object it chooses. ``moved``: from
     which zone to which the event moved its object. ``stands``: the zone the card itself
-    is in, as an "if" in front asks ("if this card is exiled")."""
+    is in, as an "if" in front asks ("if this card is exiled").
+    ``paid``: what the cost did to the one object it took ("tapped"). ``moved_as``: what
+    the instruction before did to the one object it moved ("returned"). ``several``: the
+    objects it acted on, where they were more than one ("those"): the filter it called
+    them by, or phase's word for what it chose.
+    ``moved_as`` outlasts an instruction that moves nothing, and is not told where two
+    moved something."""
 
     last: Named | None = None
     event: Named | None = None
@@ -83,6 +89,9 @@ class ParseContext:
     at: int = 0
     moved: tuple[str | None, str | None] | None = None
     stands: str | None = None
+    paid: str | None = None
+    moved_as: str | None = None
+    several: Named | None = None
 
     def it(self) -> Named | None:
         """What "it" stands for: the object of the instruction before, else the event's;
@@ -136,6 +145,17 @@ class ParseContext:
         told = replace(self, actor=actor, at=self.at + 1)
         told = told.with_a_player_chosen(who) if chose else told
         return told if acted_on is None else replace(told, last=acted_on, guard=None)
+
+    def having_done(self, body: dict) -> ParseContext:
+        """What the instruction ``body`` did, as "this way" and "those" speak of it."""
+        went = self.moved_as
+        if (body.get("effect") or {}).get("type") in _MOVES:
+            went = _moved_as(body) if went is None else None
+        return replace(self, moved_as=went, several=_several_of(body))
+
+    def of_each(self, kinds: frozenset[str]) -> ParseContext:
+        """The context of what is done for each of several: "it" is the one of them."""
+        return replace(self, last=Named(PARENT, kinds), several=None)
 
     def guarded(self, spoke_of: Named | None) -> ParseContext:
         """The context behind a condition that spoke of an object."""
@@ -326,6 +346,61 @@ def acted_on(body: dict) -> Named | None:
     return UNTOLD
 
 
+#: What an instruction did to the card it moved, by the zone it went to.
+_MOVED_AS = {"Hand": "returned", "Exile": "exiled"}
+_MOVES = frozenset({"ChangeZone", "ChangeZoneAll", "Bounce", "BounceAll"})
+
+
+def _moved_as(body: dict) -> str | None:
+    """ "Returned", "exiled": said of the one object ``body`` moved, if it did."""
+    effect, one = body.get("effect") or {}, acted_on(body)
+    if effect.get("type") != "ChangeZone" or one is None or one == UNTOLD:
+        return None
+    return _MOVED_AS.get(str(effect.get("destination")))
+
+
+#: The effects whose ``target`` is a group: they act on each of it.
+OF_A_GROUP = frozenset(
+    {
+        "BounceAll",
+        "ChangeZoneAll",
+        "DamageAll",
+        "DestroyAll",
+        "PumpAll",
+        "PutCounterAll",
+    }
+)
+
+
+def _several_of(body: dict) -> Named | None:
+    """The objects ``body`` acted on where they were more than one."""
+    effect = body.get("effect") or {}
+    kind, many = effect.get("type"), body.get("multi_target")
+    several = kind in OF_A_GROUP or (many and kind in _ON_TARGETS)
+    if not several or any(map(body.get, _SEVERAL)):
+        return None
+    target = effect.get("target") or {}
+    return Named(target if kind in OF_A_GROUP else PARENT, kinds_of(target))
+
+
+#: The cost's word for what it does to the one object it takes, by phase's type.
+_PAID_AS = {"Sacrifice": "sacrificed", "TapCreatures": "tapped", "Discard": "discarded"}
+
+
+def paid_as(cost: object) -> str | None:
+    """What the cost did to the one object it took: nothing where it took more than one,
+    or the card itself."""
+    parts = cost.get("costs", [cost]) if isinstance(cost, dict) else []
+    took = [part for part in parts if part.get("type") in _PAID_AS]
+    if len(took) != 1:
+        return None
+    (part,) = took
+    held = part.get("requirement") or part
+    itself = part.get("target") == SELF or part.get("self_ref")
+    alone = held.get("count") in (1, {"type": "Fixed", "value": 1})
+    return _PAID_AS[part["type"]] if alone and not itself else None
+
+
 #: The fields of a body that is done more than once, by several players, or beside
 #: another: each time or part of it names an object of its own.
 _SEVERAL = ("player_scope", "repeat_for", "instruction_join")
@@ -343,3 +418,5 @@ _ON_A_TARGET = frozenset(
         "GenericEffect",
     }
 )
+#: Those that may choose several, an effect for a while among them.
+_ON_TARGETS = _ON_A_TARGET | {"GenericEffect"}

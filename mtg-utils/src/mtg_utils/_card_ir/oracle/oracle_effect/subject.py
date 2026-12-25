@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle.context import PARENT, ParseContext
 from mtg_utils._card_ir.oracle.oracle_effect.body import Arm, Body, on
@@ -33,6 +35,7 @@ def _digits(s: str) -> tuple[int, str] | None:
 _SIDE = comb.alt(
     comb.seq(_SIGN, comb.Parser(_digits)).map(lambda read: read[0] * read[1]),
     comb.value(X, comb.tag("+X")),
+    comb.value({"type": "Multiply", "factor": -1, "inner": X}, comb.tag("-X")),
 )
 #: "+2/+1", "-1/-1": a change of size (phase ``parse_pt_modifier``).
 SIZE_CHANGE = comb.seq(_SIDE, comb.tag("/"), _SIDE).map(lambda r: (r[0], r[2]))
@@ -50,6 +53,9 @@ def _by(kind: str, side: int | dict) -> list[dict]:
 
 
 def _counted(amount: dict) -> dict:
+    """An amount that is never below 0; of a loss, the amount that is lost."""
+    if amount["type"] == "Multiply":
+        return {**amount, "inner": _counted(amount["inner"])}
     return {"type": "ClampMin", "inner": amount, "minimum": 0}
 
 
@@ -69,34 +75,54 @@ def _side(side: int | dict) -> dict:
     return fixed(side)
 
 
-def _boost(read: list) -> Body | None:
-    thing, (size, keywords), duration = read
-    if thing.said == "target" and not thing.one:
-        return None  # "two target creatures each get": the word "each" is not read
-    if not keywords:
-        kind = "Pump" if thing.said != "group" and not thing.bearer else "PumpAll"
-        power, toughness = (_side(n) for n in size)
-        held = {"power": power, "toughness": toughness, "target": thing.node}
-        return on(thing, {"type": kind, **held}, duration=duration)
-    aimed = thing.said == "target" or thing.node == PARENT
-    static = {
-        "mode": "Continuous",
-        "affected": PARENT if aimed else thing.node,
-        "modifications": _changed(size, keywords),
+def static(mode: str, affected: dict, changes: list[dict], says: str | None) -> dict:
+    """Phase's record of a static ability of no condition."""
+    return {
+        "mode": mode,
+        "affected": affected,
+        "modifications": changes,
         "condition": None,
         "affected_zone": None,
         "effect_zone": None,
         "active_zones": [],
         "characteristic_defining": False,
-        "description": None,
+        "description": says,
     }
+
+
+def _lasting(thing: Thing, changes: list[dict], duration: str) -> Body:
+    """``changes`` to ``thing`` for a while, as phase holds them in one static."""
+    aimed = thing.said == "target" or thing.node == PARENT
+    whom = PARENT if aimed else thing.node
     effect = {
         "type": "GenericEffect",
-        "static_abilities": [static],
+        "static_abilities": [static("Continuous", whom, changes, None)],
         "duration": duration,
         "target": thing.node if aimed else None,
     }
     return on(thing, effect, duration=duration)
+
+
+def _boost(thing: Thing, size: tuple | None, keywords: list, lasts: str) -> Body:
+    if keywords or size is None:
+        return _lasting(thing, _changed(size, keywords), lasts)
+    kind = "Pump" if thing.said != "group" and not thing.bearer else "PumpAll"
+    power, toughness = (_side(n) for n in size)
+    held = {"power": power, "toughness": toughness, "target": thing.node}
+    return on(thing, {"type": kind, **held}, duration=lasts)
+
+
+def _whom(ctx: ParseContext) -> comb.Parser[Thing]:
+    who = comb.alt(one_thing(ctx), group(ctx), bare_group(ctx))
+    # "two target creatures each get": the word "each" is not read
+    return map_opt(who, lambda t: None if t.said == "target" and not t.one else t)
+
+
+def _for_a_while(who: comb.Parser[Thing], what: comb.Parser) -> comb.Parser[Body]:
+    """``<whom> <what> <how long>``, how long behind or in front."""
+    behind = say(who, what, DURATION).map(lambda r: r[1](r[0], r[2]))
+    front = say(DURATION, ",", who, what).map(lambda r: r[2](r[1], r[0]))
+    return comb.alt(behind, front)
 
 
 def gets_or_gains(ctx: ParseContext) -> comb.Parser[Body]:
@@ -108,9 +134,43 @@ def gets_or_gains(ctx: ParseContext) -> comb.Parser[Body]:
     )
     size = say(_GETS, SIZE_CHANGE).map(lambda r: (r[1], []))
     keywords = say(_GAINS, KEYWORDS).map(lambda r: (None, r[1]))
-    what = comb.alt(both, size, keywords)
-    who: comb.Parser[Thing] = comb.alt(one_thing(ctx), group(ctx), bare_group(ctx))
-    return map_opt(say(who, what, DURATION), _boost)
+    what = comb.alt(both, size, keywords).map(
+        lambda changed: lambda thing, lasts: _boost(thing, *changed, lasts)
+    )
+    return _for_a_while(_whom(ctx), what)
 
 
-ARMS: tuple[Arm, ...] = (gets_or_gains,)
+# ── A base size ──────────────────────────────────────────────────────────────
+
+_HAS = comb.alt(lit("has"), lit("have"))
+_BASE = comb.alt(
+    comb.value((X, X), lit("X/X")),
+    comb.seq(comb.Parser(_digits), comb.tag("/"), comb.Parser(_digits)).map(
+        lambda read: (read[0], read[2])
+    ),
+)
+
+
+def _set_to(kind: str, side: int | dict) -> dict:
+    dynamic = "Dynamic" if isinstance(side, dict) else ""
+    return {"type": f"Set{kind}{dynamic}", "value": side}
+
+
+def has_base_size(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "<object> has base power and toughness X/X until end of turn"."""
+    what = say(_HAS, "base power and toughness", _BASE).map(
+        lambda read: (
+            lambda thing, lasts: replace(
+                _lasting(
+                    thing,
+                    [_set_to("Power", read[1][0]), _set_to("Toughness", read[1][1])],
+                    lasts,
+                ),
+                onset="WithEntry",
+            )
+        )
+    )
+    return _for_a_while(_whom(ctx), what)
+
+
+ARMS: tuple[Arm, ...] = (gets_or_gains, has_base_size)

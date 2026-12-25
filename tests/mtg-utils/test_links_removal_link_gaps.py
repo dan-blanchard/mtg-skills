@@ -752,15 +752,13 @@ def test_karns_one_damage_is_no_full_kill(board, side, hand):
         assert not removes_for_a_row(card, board)
 
 
+# invariant: Zenith Flare left, the others stand
 @pytest.mark.parametrize(
     "name",
     [
         # "this creature deals X damage to any target, where X is the number
         # of card types the discarded card has" (Mount Velus Manticore)
         "Mount Velus Manticore",
-        # "deals X damage to any target ..., where X is the number of cards
-        # with a cycling ability in your graveyard" (Zenith Flare)
-        "Zenith Flare",
         # "deal damage to any target equal to twice the number of Goblins it
         # devoured" (Voracious Dragon): 0 unless it devoured a Goblin
         "Voracious Dragon",

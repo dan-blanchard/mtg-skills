@@ -77,7 +77,7 @@ def test_the_open_lines_are_the_ones_pinned():
     """The table's digest here as in its own module: whoever changes a row changes both
     (``tools/box/merge_open_lines.py`` writes the module's alone)."""
     raw = files("mtg_utils").joinpath("data/open_lines.json").read_bytes()
-    pinned = "7df78626b649dcdeb051d2d1bc696b452f7d7d482b6efd6607805cfa472eed31"
+    pinned = "607b9eec14166aa87481c0c951f6643b4283eba0db3852ee1920dbcfb8c79f32"
     assert hashlib.sha256(raw).hexdigest() == pinned == OPEN_SHA256
 
 
@@ -94,7 +94,6 @@ def test_the_open_lines_are_the_ones_pinned():
         ("Abyssal Harvester", "tokens"),
         ("Abyssal Harvester", "creature tokens' bodies"),
         ("Zero Point Ballad", "arrivals"),
-        ("Ashiok, Wicked Manipulator", "creature tokens' bodies"),
         # "other than your first spell that turn"
         ("Geralf, the Fleshwright", "tokens"),
         ("Geralf, the Fleshwright", "creature tokens' bodies"),

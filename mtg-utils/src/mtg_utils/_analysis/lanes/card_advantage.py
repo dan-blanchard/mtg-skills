@@ -3191,10 +3191,9 @@ def _exile_matters(tree: ConceptTree) -> list[Signal]:
     # carrying ``ExiledBySource`` instead of ``InZone{Exile}`` — Lumbering
     # Battlement's "gets +2/+2 for each card exiled WITH IT" counts its OWN
     # maker-populated pile the same way Gorex's ChooseFromZone arm does, but
-    # as a static P/T-scaler rather than a triggered choice.
-    for unit in tree.units:
-        if unit.origin != "static":
-            continue
+    # as a static P/T-scaler rather than a triggered choice. An effect that hands the
+    # size out for the turn holds the same static node (Candlekeep Inspiration).
+    for sdef in (d for unit in tree.units for d in unit.static_defs()):
         if any(
             (tag_of(n) == "ZoneCardCount" and getattr(n, "zone", None) == "Exile")
             or (
@@ -3207,7 +3206,7 @@ def _exile_matters(tree: ConceptTree) -> list[Signal]:
                     )
                 )
             )
-            for n in iter_typed_nodes(unit.node)
+            for n in iter_typed_nodes(sdef)
         ):
             return [Signal("exile_matters", "you", "", "", tree.name, "high")]
     # ADR-0038 W3 batch 5 — the "exiled with ~" persistent-pile arm: a

@@ -180,6 +180,8 @@ PERMANENT_TYPES = (
 )
 SPELL_TYPES = ("Instant", "Sorcery")
 CARDS = comb.alt(lit("cards"), lit("card"))
+#: Where a card of yours lies when it is not in play, by phase's zone.
+CARDS_LIE = {"in exile": "Exile", "in your graveyard": "Graveyard"}
 TOKENS = comb.alt(lit("tokens"), lit("token"))
 
 COLOR = one_of({c.lower(): c for c in COLORS})

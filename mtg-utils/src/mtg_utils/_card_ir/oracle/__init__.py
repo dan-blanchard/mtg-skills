@@ -11,6 +11,7 @@ are named as phase's:
 * ``context`` (``ParseContext``): what "it", "that creature", "that player" stand for.
 * ``oracle_target``: the phrase that says which objects.
 * ``oracle_condition``: a condition, read once and written for each layer.
+* ``oracle_quantity``: what an amount counts ("where X is", "equal to", "for each").
 * ``oracle_effect``: the instructions and the sentence of them.
 * ``oracle_trigger``: the words of a trigger's event.
 * ``doc``, ``walk``, ``assembly``: the printed sentence a parked fragment stands in,

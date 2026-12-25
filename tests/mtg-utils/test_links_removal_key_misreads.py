@@ -101,15 +101,16 @@ def test_a_recovered_target_you_control_is_yours():
     assert not removes_one(link)
 
 
+# invariant: the older read, on a card that still needs it
 def test_the_wider_walk_reads_a_recovered_target_you_control_as_yours():
     """The wider walk's side of a recovered clause (``deaths._recovered_side``,
     read for a destroy of a noncreature permanent and for damage to a
     planeswalker or battle) reads the recovery's ``YourTarget`` as
-    :func:`deaths._recovered_link` does: Simulacrum's clause ("deals damage to
-    target creature you control …"), yours. No card of the bulk has a link
-    that only this read decides at v0.133.0 (five carry the mark; each one's
-    links are equal with the read off), so the clause itself is read here."""
-    (tree,) = trees_for(test_card("Simulacrum"))
+    :func:`deaths._recovered_link` does: Coiling Stalker's clause ("target creature
+    you control that doesn't have a +1/+1 counter on it"), yours. No card of the bulk
+    has a link that only this read decides (four carry the mark; Simulacrum's was
+    typed by our own parser on 2026-12-24), so the clause itself is read here."""
+    (tree,) = trees_for(test_card("Coiling Stalker"))
     sides = [
         _recovered_side(unit, cnode)
         for unit in tree.units

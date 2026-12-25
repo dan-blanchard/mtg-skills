@@ -372,6 +372,7 @@ WRITES_NODES = [
     "_card_ir/oracle/oracle_effect/token.py",
     "_card_ir/oracle/oracle_effect/zone_change.py",
     "_card_ir/oracle/oracle_nom.py",
+    "_card_ir/oracle/oracle_quantity.py",
     "_card_ir/oracle/oracle_target.py",
     "_card_ir/oracle/oracle_trigger.py",
     "_card_ir/oracle/shapes.py",

@@ -154,13 +154,14 @@ def test_antique_collectors_granted_investigate_is_recovered():
     assert c.concept == "investigate"
 
 
+# invariant: the older read, on a card that still needs it
 def test_a_binding_sentence_reads_the_verb_its_x_belongs_to():
     """Phase parks only "where X is …" and drops the verb X sizes. The recovery
     reads that verb from the binding's sentence, for every allowlisted verb:
-    burn (Zenith Flare), a reanimation (Custodi Soulcaller), life loss
+    burn (Porcuparrot), a reanimation (Custodi Soulcaller), life loss
     (Insatiable Hemophage)."""
-    assert "damage" in _recovered("Zenith Flare")
-    assert "direct_damage|you|" in _idents("Zenith Flare")
+    assert "damage" in _recovered("Porcuparrot")
+    assert "direct_damage|you|" in _idents("Porcuparrot")
     assert "reanimate" in _recovered("Custodi Soulcaller")
     assert "reanimator|you|" in _idents("Custodi Soulcaller")
     assert "lose_life" in _recovered("Insatiable Hemophage")

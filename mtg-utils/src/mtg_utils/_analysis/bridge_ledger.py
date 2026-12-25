@@ -831,30 +831,8 @@ def _mairsil_rex_match(tree: ConceptTree) -> bool:
 # reads its cast-from-exile residue (exile_matters's recovered cast_from_zone arm).
 
 
-# (3) Candlekeep Inspiration — "Until end of turn, creatures you control
-# have base power and toughness X/X, where X is the number of cards you own
-# in exile and in your graveyard that are instant cards, are sorcery cards,
-# and/or have an Adventure" (CR 107.3 X-as-placeholder / 613.4c
-# characteristic-defining). A THIRD diagnostic name —
-# ``Unimplemented(name='creatures')`` — the whole dynamic P/T-setter clause
-# dropped wholesale with no ``SetDynamicPower``/``SetDynamicToughness`` pair
-# anywhere in the tree.
-def _creatures_unimpl_descs(tree: ConceptTree) -> Iterator[str]:
-    return tree.residues("creatures")
-
-
-_CANDLEKEEP_RX = re.compile(
-    r"where x is the number of cards you own in exile", re.IGNORECASE
-)
-
-
-def _candlekeep_gap(tree: ConceptTree) -> bool:
-    return tree.has_residue("creatures")
-
-
-def _candlekeep_match(tree: ConceptTree) -> bool:
-    return _says(_CANDLEKEEP_RX, _creatures_unimpl_descs(tree))
-
+# (3) Candlekeep Inspiration's row retired: our own parser reads its two zones
+# (``_card_ir/oracle/oracle_quantity.py``).
 
 # (4) Close Encounter — "As an additional cost to cast this spell, choose a
 # creature you control or a warped creature card you own in exile" (CR
@@ -3039,32 +3017,6 @@ BRIDGES: dict[str, Bridge] = {
             match=_mairsil_rex_match,
         ),
         Bridge(
-            bridge_id="candlekeep_inspiration_exile_gy_pt_setter",
-            key="exile_matters",
-            kind="upstream_parse_failure",
-            todo=(
-                "upstream phase-rs report candidate (Dan posts): the "
-                "effect parser drops the WHOLE dynamic base-P/T-setter "
-                "clause 'creatures you control have base power and "
-                "toughness X/X, where X is the number of cards you own in "
-                "exile and in your graveyard that are instant cards, are "
-                "sorcery cards, and/or have an Adventure' as "
-                "Unimplemented(name='creatures') — no SetDynamicPower/"
-                "SetDynamicToughness pair anywhere — retires on a phase "
-                "bump that structures this dual-zone dual-type-filter X "
-                "count"
-            ),
-            census=(
-                "1 hit / 31,622 commander-legal Unimplemented(name="
-                "'creatures') residues matching 'where x is the number of "
-                "cards you own in exile', phase v0.20.0, 2026-07-12 "
-                "(exactly the 1 pin)"
-            ),
-            pins=("Candlekeep Inspiration",),
-            gap=_candlekeep_gap,
-            match=_candlekeep_match,
-        ),
-        Bridge(
             bridge_id="close_encounter_warped_exile_additional_cost",
             key="exile_matters",
             kind="dropped_clause",
@@ -5033,50 +4985,6 @@ BRIDGES.update(
 )
 
 
-# A team boost whose amount phase can't bind, so the boost goes with it:
-# Candlekeep Inspiration's "creatures you control have base power and toughness
-# X/X, where X is the number of cards you own in exile and in your graveyard
-# that are instant cards …" parks whole as an ``unparsed_quantity`` residue.
-# (Huntmaster Liger's mutate-count team pump, a ``where_x_binding`` residue, is
-# rewritten as a typed ``PumpAll`` by ``misparsed_shapes`` since 2026-11-25.)
-_TEAM_BASE_PT_X_RX = re.compile(
-    r"^creatures you control have base power and toughness X/X\b", re.IGNORECASE
-)
-
-
-def _team_base_pt_parked(tree: ConceptTree) -> bool:
-    return _says(_TEAM_BASE_PT_X_RX, tree.residues("unparsed_quantity"))
-
-
-BRIDGES.update(
-    {
-        b.bridge_id: b
-        for b in (
-            Bridge(
-                bridge_id="team_base_pt_quantity_parse_failure",
-                key="team_boost_or_grant",
-                subject="base_pt",
-                kind="upstream_parse_failure",
-                todo=(
-                    "upstream phase-rs report candidate (Dan posts): Candlekeep "
-                    "Inspiration's team base-P/T set parks whole on its X (cards "
-                    "you own in exile and in your graveyard that are instants, "
-                    "sorceries or have an Adventure). Retires on the bump that "
-                    "binds the count"
-                ),
-                census=(
-                    "1 hit / the legal corpus (Candlekeep Inspiration), MTGJSON "
-                    "2026-10-17 @ phase v0.104.0, 2026-10-25"
-                ),
-                pins=("Candlekeep Inspiration",),
-                gap=_team_base_pt_parked,
-                match=_team_base_pt_parked,
-            ),
-        )
-    }
-)
-
-
 # ── Item (o), second pass: the misparses the last pattern pages lose (2026-10-25) ─
 # Each row keeps a real member of a now pattern-free theme page served until a pin
 # bump types its clause; the reads it would otherwise ride are named per row.
@@ -5225,17 +5133,6 @@ def _orphan_double_strike_grant(tree: ConceptTree) -> bool:
     )
 
 
-# Become Brutes's "For each of those creatures, create a Monster Role token attached
-# to it" parks as an unparsed_quantity residue (CR 303.7: a Role is an Aura).
-_ROLE_ATTACHED_RX = re.compile(
-    r"\bcreate an? \w+ Role token attached to\b", re.IGNORECASE
-)
-
-
-def _role_attach_parked(tree: ConceptTree) -> bool:
-    return _parked_says(tree, _ROLE_ATTACHED_RX)
-
-
 # Single-target grants phase parks: Barbarian Guides's "gains snow
 # landwalk of the chosen type" (parked) and Phyrexian Splicer's "another target
 # creature gains it" (parked beside its keyword choice).
@@ -5298,9 +5195,9 @@ BRIDGES.update(
                     # Drowner of Truth's Spawn are typed by ``_card_ir.
                     # parked_sentences`` (its own canary), before this read.
                     "Hazezon Tamar",
-                    "Notorious Throng",
+                    # Notorious Throng and Tangled Colony are read by our own
+                    # parser (``_card_ir/oracle``, 2026-12-24).
                     "Regna, the Redeemer",
-                    "Tangled Colony",
                     "Undercellar Sweep",
                     "Vault 12: The Necropolis",
                     # Vren, the Relentless graduated at phase v0.131.0: its Rat
@@ -5507,20 +5404,6 @@ BRIDGES.update(
                 gap=_text_only_face,
                 match=_oracle_match(_FACE_EACH_PLAYER_DRAW_RX),
                 scope="each",
-            ),
-            Bridge(
-                bridge_id="role_attach_parked",
-                key="voltron_makers",
-                kind="upstream_parse_failure",
-                todo=_upstream(
-                    "Become Brutes's 'create a Monster Role token attached to it' "
-                    "parks as an unparsed_quantity residue. Retires on the bump "
-                    "that types the Role"
-                ),
-                census=_item_o_census("Become Brutes", "Dunbarrow Revivalist"),
-                pins=("Become Brutes",),
-                gap=_role_attach_parked,
-                match=_role_attach_parked,
             ),
             Bridge(
                 bridge_id="landwalk_choice_grant_parked",
@@ -5904,15 +5787,6 @@ def _keyword_body_row(
     )
 
 
-def _monster_role_parked(tree: ConceptTree) -> bool:
-    """Whether a residue parks "create a Monster Role token" (Become Brutes): a
-    typed Monster Role ``Token`` carries its own "Enchanted creature gets +1/+1 and
-    has trample" (``_card_ir.dropped_keywords``, CR 111.10k), a parked one none."""
-    return "Monster Role" in (tree.oracle or "") and any(
-        "Monster Role token" in t for t in tree.residues()
-    )
-
-
 _CAST_THIS_WAY_HASTE_RX = re.compile(
     r"\bIf you cast a creature spell this way, it gains haste\b"
 )
@@ -6145,16 +6019,6 @@ BRIDGES.update(
     {
         b.bridge_id: b
         for b in (
-            _keyword_body_row(
-                "monster_role_trample_parked",
-                "trample",
-                "upstream_parse_failure",
-                "Become Brutes's 'For each of those creatures, create a Monster Role "
-                "token attached to it', an Unimplemented residue (the Role's "
-                "'has trample' with it)",
-                ("Become Brutes",),
-                _monster_role_parked,
-            ),
             *(
                 _keyword_body_row(
                     bid, subject, kind, what, pins, _oracle_match(re.compile(rx))
@@ -7763,13 +7627,12 @@ BRIDGES.update(
                     ),
                     pins=(
                         "Ian the Reckless",
-                        "Morgue Burst",
+                        # Morgue Burst and Zenith Flare are read by our own parser.
                         "Mount Velus Manticore",
                         "Porcuparrot",
                         "Rumbling Aftershocks",
                         "Sentinel Tower",
                         "Voracious Dragon",
-                        "Zenith Flare",
                     ),
                     gap=_counted_parked_damage_unlinked,
                     match=_counted_parked_damage,

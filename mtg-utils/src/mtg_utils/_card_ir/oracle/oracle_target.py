@@ -65,8 +65,9 @@ class Filter:
 @dataclass(frozen=True)
 class Thing:
     """The object a phrase says: ``node`` as phase writes it. ``said``: "named" (it was
-    named before), "target", "chosen" ("a creature you control", CR 608.2d), "group"
-    ("each", "all"). ``multi``: how many targets, where not one."""
+    named before), "target", "player" (a player chosen, alone or as one of two it may
+    be), "chosen" ("a creature you control", CR 608.2d), "group" ("each", "all").
+    ``multi``: how many targets, where not one."""
 
     node: dict
     said: str
@@ -419,16 +420,10 @@ def _said(ctx: ParseContext, how: str) -> comb.Parser[Thing]:
     return comb.Parser(go)
 
 
-_THAT = one_of(
-    {
-        "creature": "creature",
-        "permanent": "permanent",
-        "card": "card",
-        "artifact": "artifact",
-        "land": "land",
-        "enchantment": "enchantment",
-    }
-)
+#: What a card calls an object it named before: "that creature", "those lands"; the two
+#: phase tells apart from the rest behind "where X is" (``oracle_quantity``) first.
+CALLED = ("creature", "permanent", "card", "artifact", "land", "enchantment")
+_THAT = one_of({kind: kind for kind in CALLED})
 _BEARER = one_of(
     {
         "enchanted creature": ("Creature", "EnchantedBy"),
@@ -461,6 +456,10 @@ def of_the_most(kind: dict) -> dict:
     return {**counted, "comparator": "GE", "count": most_of(kind)}
 
 
+_ITSELF = comb.value(Thing(SELF, "named"), comb.alt(lit("~"), lit("this card")))
+_PRONOUN = comb.alt(*(lit(word) for word in ("it", "him", "her")))
+
+
 def already_named(ctx: ParseContext) -> comb.Parser[Thing]:
     """ "~", "it", "that creature", "enchanted creature": no choice is made."""
 
@@ -473,10 +472,8 @@ def already_named(ctx: ParseContext) -> comb.Parser[Thing]:
         return Thing(node, "named", frozenset({kind.lower()}))
 
     return comb.alt(
-        comb.value(Thing(SELF, "named"), comb.alt(lit("~"), lit("this card"))),
-        map_opt(
-            comb.alt(*(lit(w) for w in ("it", "him", "her"))), lambda _w: of(ctx.it())
-        ),
+        _ITSELF,
+        map_opt(_PRONOUN, lambda _w: of(ctx.it())),
         map_opt(say("that", _THAT), lambda read: of(ctx.that(read[0]))),
         _BEARER.map(bearer),
     )

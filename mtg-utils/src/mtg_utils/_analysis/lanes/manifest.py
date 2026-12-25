@@ -1438,7 +1438,7 @@ SERVED_SIGNAL_KEYS: frozenset[str] = frozenset(
 # (bridge_ledger.BRIDGES: exile_grant_all_activated_abilities
 # [Mairsil, the Pretender; Rex, Cyber-Hound — the SAME "has all
 # activated abilities of cards in exile with counters" idiom, a
-# static_structure parse failure], candlekeep_inspiration_exile_gy_pt_setter,
+# static_structure parse failure],
 # close_encounter_warped_exile_additional_cost [zero-residue
 # absence proof], kaya_emblem_cast_from_exile_drop). CR
 # 406.1/113.10/601.2f/601.3/107.3/702.62a verified this session.

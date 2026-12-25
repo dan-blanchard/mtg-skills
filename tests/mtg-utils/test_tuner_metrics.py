@@ -198,9 +198,9 @@ class TestClosersReadTheGame:
 
     def test_an_x_phase_parks_still_reaches(self):
         # Insatiable Hemophage: "each opponent loses X life", X its mutate count;
-        # Zenith Flare: "deals X damage to any target". Phase parks both X effects
-        # (see reads.unbound_x_reach); group reach counts at a pod, single only
-        # one-on-one.
+        # Zenith Flare: "deals X damage to any target". Phase parks both X effects:
+        # reads.unbound_x_reach reads the first, our own parser types the second.
+        # Group reach counts at a pod, single only one-on-one.
         assert is_wincon_card(test_card("Insatiable Hemophage")) is True
         flare = test_card("Zenith Flare")
         assert is_wincon_card(flare) is False

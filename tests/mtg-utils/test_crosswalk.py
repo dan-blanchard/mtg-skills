@@ -2252,10 +2252,9 @@ def test_creatures_matter_w8_closer_batch(name, should_fire):
         # "untap all creatures you control" (CR 701.26), Superior
         # Numbers' excess-count comparator, Sovereign Okinec Ahau's
         # per-creature counter distribution, Whisperwood Elemental's
-        # face-up team-grant residue, Moku's mis-scoped SelfRef haste
-        # grant, and Candlekeep Inspiration's mass base-P/T-setter
-        # residue (sharing its gap/match with the base_pt_set sibling
-        # row, CR 613.4b).
+        # face-up team-grant residue and Moku's mis-scoped SelfRef haste
+        # grant. Candlekeep Inspiration's mass base-P/T setter is typed by
+        # our own parser (CR 613.4b).
         ("Lightning Runner", True),
         ("Superior Numbers", True),
         ("Sovereign Okinec Ahau", True),
@@ -9058,14 +9057,16 @@ def test_exile_matters_grolnok_cast_from_exile_counter_pile():
     assert ("exile_matters", "you", "") in _idents("Grolnok, the Omnivore")
 
 
-def test_exile_matters_bridge_candlekeep_inspiration_exile_gy_pt_setter():
-    """ADR-0039 W7 endgame: PROMOTED via the
-    ``candlekeep_inspiration_exile_gy_pt_setter`` ledgered bridge — the
-    whole dynamic base-P/T-setter clause ("... where X is the number of
-    cards you own in exile and in your graveyard ...") drops as
-    ``Unimplemented(name='creatures')`` with no SetDynamicPower/
-    SetDynamicToughness pair anywhere. CR 107.3/613.4c/406.1."""
-    assert ("exile_matters", "you", "") in _idents("Candlekeep Inspiration")
+# invariant: the base has both signals from the two bridges this slice took out
+def test_exile_matters_candlekeep_inspiration_counts_cards_in_exile():
+    """ "... where X is the number of cards you own in exile and in your
+    graveyard ...": typed by our own parser since 2026-12-24, which retired
+    the ``candlekeep_inspiration_exile_gy_pt_setter`` and
+    ``team_base_pt_quantity_parse_failure`` bridges, so the record is read as
+    production reads it. CR 107.3/613.4c/406.1."""
+    idents = _idents_as_typed("Candlekeep Inspiration", lambda _rec: None)
+    assert ("exile_matters", "you", "") in idents
+    assert ("team_boost_or_grant", "you", "base_pt") in idents
 
 
 def test_exile_matters_bridge_close_encounter_warped_exile_additional_cost():
@@ -11339,11 +11340,11 @@ def test_base_pt_set_bridge_is_a_type_with_residue():
     assert ("base_pt_set", "any", "") in _idents("Circle of the Moon Druid")
 
 
-def test_base_pt_set_bridge_mass_where_x_residue():
+# invariant: the base reads the size from phase's parked words, we from the typed node
+def test_base_pt_set_mass_where_x():
     """Candlekeep Inspiration's "creatures you control have base power and
     toughness X/X, where X is the number of cards you own in exile and in
-    your graveyard ..." parks as a whole-clause ``Unimplemented``
-    residue."""
+    your graveyard ...", typed by our own parser."""
     assert ("base_pt_set", "any", "") in _idents("Candlekeep Inspiration")
 
 

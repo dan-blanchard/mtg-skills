@@ -23,6 +23,7 @@ from mtg_utils._card_ir.oracle.context import (
     ParseContext,
     acted_on,
     chosen_player,
+    paid_as,
 )
 from mtg_utils._card_ir.oracle.oracle_condition import Condition, lower, zone_asked
 from mtg_utils._card_ir.oracle.oracle_effect.body import AT_REST
@@ -31,7 +32,7 @@ from mtg_utils._card_ir.oracle.oracle_effect.sequence import (
     Clause,
     sentence,
 )
-from mtg_utils._card_ir.oracle.oracle_nom import ABILITY_WORD, lit, whole
+from mtg_utils._card_ir.oracle.oracle_nom import ABILITY_WORD, DURATION, lit, whole
 from mtg_utils._card_ir.oracle.oracle_trigger import (
     EVENT_WORD,
     event_end,
@@ -102,11 +103,14 @@ def _context(place: Place, chain: list[dict], until: int) -> ParseContext:
     told = behind if place.behind else named_by(place.trig)
     done = [body.get("effect") for body in chain[:until]]
     paid = _sacrifices(place.cost) and not _sacrifices(done)
-    told = replace(told, group=place.group, sacrificed=paid, paid_x=_pays_x(place))
+    took = None if place.behind else paid_as(place.cost)
+    took = None if took == "sacrificed" and not paid else took
+    told = replace(told, group=place.group, sacrificed=paid, paid=took)
+    told = replace(told, paid_x=_pays_x(place))
     for body in chain[:until]:
         who = chosen_player(body)
         chose = who is not None or body.get("declares_chosen_group") is not None
-        told = told.after(acted_on(body), chose=chose, who=who)
+        told = told.after(acted_on(body), chose=chose, who=who).having_done(body)
     return told
 
 
@@ -166,11 +170,25 @@ def _fields(read: _Read) -> dict:
     return said
 
 
-def _accounts_for(body: dict, read: _Read) -> bool:
-    """Whether everything the parked ``body`` says of itself was read."""
+def _accounts_for(body: dict, read: _Read, *, this_turn: bool) -> bool:
+    """Whether everything the parked ``body`` says of itself was read. ``this_turn``:
+    phase took the last words of an amount for how long the instruction lasts."""
     said = _fields(read)
     held = {k: v for k, v in body.items() if k not in _NOT_THE_WORDS and v}
+    if this_turn and held.get("duration") == "UntilEndOfTurn":
+        held.pop("duration")
     return all(said.get(name) == value for name, value in held.items())
+
+
+def _of_an_amount(place: Place, read: _Read, end: int) -> bool:
+    """Whether a "this turn" behind the fragment, which ends at ``end``, belongs to the
+    amount of ``read``: "the damage dealt to you this turn"."""
+    behind = comb.tag(" this turn").run(place.words[end:])
+    return (
+        behind is not None
+        and read.clause.body.duration is None
+        and len(place.words) - len(behind[1]) <= read.clause.end
+    )
 
 
 def _new(read: _Read, then: dict | None) -> dict:
@@ -198,6 +216,8 @@ def _write(place: Place, body: dict, inside: list[_Read]) -> None:
     if first.clause.body.optional and trig is not None:
         trig["optional"] = True
     body["effect"] = first.clause.body.effect
+    if first.clause.body.duration is None and body.get("duration"):
+        body["duration"] = None  # the amount's own "this turn"
     body.update(_fields(first))
     body["sub_ability"] = chained(more, body.get("sub_ability"))
 
@@ -220,15 +240,24 @@ def _guard_stands(place: Place, body: dict, read: _Read, at: doc.Span) -> bool:
     return typed is None if parked_too else typed == read.condition
 
 
+def _of_its_own_instruction(reads: list[_Read], n: int, at: doc.Span) -> doc.Span:
+    """Where the instruction ``n`` stands if the fragment is the sentence's "where X is
+    ..." alone, which phase keeps of each instruction it had no X for; else ``at``."""
+    if at[0] != reads[-1].clause.told_at or n >= len(reads):
+        return at
+    return reads[n].clause.start, reads[n].clause.end
+
+
 def type_parked(place: Place, chain: list[dict], i: int) -> bool:
     """The parked body ``i`` of ``chain``, typed from its printed sentence."""
-    at = doc.standing_at(parked(chain[i]) or "", place.words)
-    if at is None:
+    stands = doc.standing_at(parked(chain[i]) or "", place.words)
+    if stands is None:
         return False
     for first in range(i, -1, -1):
-        reads = _reads(place, _context(place, chain, first), at)
+        reads = _reads(place, _context(place, chain, first), stands)
         if not reads:
             continue
+        at = _of_its_own_instruction(reads, i - first, stands)
         front = [r for r in reads if r.clause.end <= at[0]]
         if len(front) != i - first:
             continue
@@ -246,7 +275,9 @@ def type_parked(place: Place, chain: list[dict], i: int) -> bool:
             and all(map(_agrees, chain[first:i], front))
             and all(map(_agrees, behind, after))
             and all(b.get("sub_link") == _NEXT_SENTENCE for b in follows)
-            and _accounts_for(chain[i], inside[0])
+            and _accounts_for(
+                chain[i], inside[0], this_turn=_of_an_amount(place, inside[0], at[1])
+            )
             and all(
                 _guard_stands(place, chain[first + n], read, at)
                 for n, read in enumerate(reads[: len(front) + 1])
@@ -258,11 +289,13 @@ def type_parked(place: Place, chain: list[dict], i: int) -> bool:
 
 def _begins(place: Place, read: _Read, at: int, ctx: ParseContext) -> bool:
     """Whether a fragment that begins at ``at`` holds ``read`` from its first word, or
-    from its verb where phase took off who does it."""
-    if at in (read.guard_at, read.clause.start):
+    from its verb where phase took off who does it, or how long it lasts; or is its
+    "where X is ..." alone, where phase let go of the instruction in front of it."""
+    if at in (read.guard_at, read.clause.start, read.clause.told_at):
         return True
-    front = place.words[read.clause.start : at]
-    return whole(who_acts(ctx), front.removesuffix(" ")) is not None
+    front = place.words[read.clause.start : at].removesuffix(" ")
+    said = comb.alt(who_acts(ctx), comb.seq(DURATION, lit(",")))
+    return whole(said, front) is not None
 
 
 def _hangs(place: Place, chain: list[dict], at: doc.Span, first: int) -> bool:

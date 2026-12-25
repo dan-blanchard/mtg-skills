@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle.context import (
+    OF_A_GROUP,
     SELF,
     UNTOLD,
     ParseContext,
@@ -26,12 +27,14 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     COUNT,
     COUNTER_NOUN,
     NUMBER,
+    X,
     fixed,
     lit,
     map_opt,
     one_of,
     say,
 )
+from mtg_utils._card_ir.oracle.oracle_quantity import OF_THE_SOURCE, amount
 from mtg_utils._card_ir.oracle.oracle_target import (
     Filter,
     Thing,
@@ -133,25 +136,30 @@ def _said_of[T](
     return map_opt(comb.alt(*arms), lambda read: made(*read))
 
 
-def _amount(noun: comb.Parser) -> comb.Parser[int]:
-    return say(AMOUNT, noun).map(lambda read: read[0])
+def _much(ctx: ParseContext, noun: comb.Parser | None) -> comb.Parser:
+    """ "3 life", "X life", "life equal to its power"; a bare number of no noun."""
+    if noun is None:
+        return NUMBER
+    said = say(AMOUNT, noun).map(lambda read: read[0])
+    equal = say(noun, "equal to", amount(ctx)).map(lambda read: read[1])
+    return comb.alt(said, equal)
 
 
-#: A player's verb: how much it is said of and phase's effect for it.
-_BY_A_PLAYER: tuple[tuple[str, comb.Parser[int], Callable[[int, dict], dict]], ...] = (
+#: A player's verb: the noun of what it is said of and phase's effect for it.
+_BY_A_PLAYER: tuple[tuple[str, comb.Parser | None, Callable], ...] = (
     (
         "draw",
-        _amount(CARDS),
+        CARDS,
         lambda n, who: {"type": "Draw", "count": fixed(n), "target": who},
     ),
     (
         "discard",
-        _amount(CARDS),
+        CARDS,
         lambda n, who: {"type": "Discard", "count": fixed(n), "target": who},
     ),
     (
         "mill",
-        _amount(CARDS),
+        CARDS,
         lambda n, who: {
             "type": "Mill",
             "count": fixed(n),
@@ -161,22 +169,22 @@ _BY_A_PLAYER: tuple[tuple[str, comb.Parser[int], Callable[[int, dict], dict]], .
     ),
     (
         "lose",
-        _amount(lit("life")),
+        lit("life"),
         lambda n, who: {"type": "LoseLife", "amount": fixed(n), "target": who},
     ),
     (
         "gain",
-        _amount(lit("life")),
+        lit("life"),
         lambda n, _who: {"type": "GainLife", "amount": fixed(n)},
     ),
     (
         "scry",
-        NUMBER,
+        None,
         lambda n, who: {"type": "Scry", "count": fixed(n), "target": who},
     ),
     (
         "surveil",
-        NUMBER,
+        None,
         lambda n, who: {"type": "Surveil", "count": fixed(n), "target": who},
     ),
 )
@@ -185,8 +193,8 @@ _BY_A_PLAYER: tuple[tuple[str, comb.Parser[int], Callable[[int, dict], dict]], .
 def by_a_player(ctx: ParseContext) -> comb.Parser[Body]:
     """ "draw two cards", "you gain 3 life", "each opponent loses 1 life"."""
 
-    def arm(word: str, much: comb.Parser[int], made: Callable) -> comb.Parser[Body]:
-        def body(who: Actor, count: int) -> Body | None:
+    def arm(word: str, noun: comb.Parser | None, made: Callable) -> comb.Parser[Body]:
+        def body(who: Actor, count: int | dict) -> Body | None:
             effect = made(count, who.target)
             if word == "gain" and who.target != CONTROLLER:
                 effect["player"] = who.target
@@ -194,7 +202,7 @@ def by_a_player(ctx: ParseContext) -> comb.Parser[Body]:
                 del effect["target"]  # phase names the loser where the words do
             return _done_by(who, effect)
 
-        return _said_of(ctx, word, much, body)
+        return _said_of(ctx, word, _much(ctx, noun), body)
 
     return comb.alt(*(arm(*row) for row in _BY_A_PLAYER))
 
@@ -323,12 +331,29 @@ def transform(ctx: ParseContext) -> comb.Parser[Body]:
 
 # ── Damage ───────────────────────────────────────────────────────────────────
 
+_X = comb.value(X, lit("X"))
+_OR_A_WALKER = Filter(("Planeswalker",)).node()
+#: A player chosen for the damage, alone or as one of the two it may hit.
+_A_PLAYER = comb.alt(
+    one_of(
+        {
+            f"{words} or planeswalker": {
+                "type": "Or",
+                "filters": [who.target, _OR_A_WALKER],
+            }
+            for words, who in _TARGET.items()
+        }
+    ),
+    one_of({words: who.target for words, who in _TARGET.items()}),
+).map(lambda node: Thing(node, "player"))
+
 
 def damage(ctx: ParseContext) -> comb.Parser[Body]:
-    """ "~ deals 2 damage to <whom or what>": the source is the card itself, as phase
-    writes it with no source named. It names two, the source and what it hits, so that
-    nothing tells what "it" is behind it, and "that creature" is refused there too
-    (``context._ON_A_TARGET`` does not list damage)."""
+    """ "~ deals 2 damage to <whom or what>", "it deals damage equal to <amount> to ..."
+    and "... damage to ... equal to <amount>", or "[you may] have it deal ...". It names
+    two, the source and what it hits, so that nothing tells what "it" is behind it, and
+    "that creature" is refused there too (``context._ON_A_TARGET`` does not list
+    damage)."""
     players = {"each opponent": "Opponent", "each player": "All"}
     to_each = one_of({w: {"type": f} for w, f in players.items()})
     to_one = [
@@ -338,6 +363,8 @@ def damage(ctx: ParseContext) -> comb.Parser[Body]:
     if ctx.player:
         them = [lit("that player"), *([lit("them")] if ctx.last is None else [])]
         to_one.append(comb.value(Thing(ctx.player, "named"), comb.alt(*them)))
+    if not ctx.chose:
+        to_one.append(_A_PLAYER)
 
     def each(read: list) -> Body | None:
         source, amount, who = read
@@ -350,7 +377,9 @@ def damage(ctx: ParseContext) -> comb.Parser[Body]:
         effect = {"type": kind, "amount": fixed(amount), "target": thing.node}
         if thing.multi:
             return None  # to each of several, or divided: the words say which
-        return _dealt(source, Body(effect, acted_on=acted_on({"effect": effect})))
+        chosen = ctx.group if thing.said == "player" else None
+        named = acted_on({"effect": effect})
+        return _dealt(source, Body(effect, acted_on=named, declares=chosen))
 
     def theirs(read: list) -> Body | None:
         source, amount, (who, _and, again, creatures) = read
@@ -366,7 +395,27 @@ def damage(ctx: ParseContext) -> comb.Parser[Body]:
         return dealt and also and replace(dealt, also=also, acted_on=UNTOLD)
 
     def said(whom: comb.Parser) -> comb.Parser[list]:
-        return say(already_named(ctx), "deals", AMOUNT, "damage to", whom)
+        def go(s: str) -> tuple[list, str] | None:
+            found = comb.alt(
+                comb.seq(already_named(ctx), comb.tag(" deals ")),
+                say("have", already_named(ctx), comb.tag("deal ")),
+            ).run(s)
+            if found is None:
+                return None
+            (source, _deals), rest = found
+            # "its power" is that of what deals the damage
+            its = replace(ctx, last=source.named(), guard=None)
+            equal = say("equal to", amount(its, OF_THE_SOURCE)).map(
+                lambda read: read[0]
+            )
+            much = comb.alt(
+                say(comb.alt(NUMBER, _X), "damage to", whom),
+                say("damage", equal, "to", whom),
+                say("damage to", whom, equal).map(lambda r: [r[1], r[0]]),
+            ).run(rest)
+            return None if much is None else ([source, *much[0]], much[1])
+
+        return comb.Parser(go)
 
     whom = comb.alt(*to_one, one_thing(ctx), group(ctx))
     # "to target player and [1 damage to] each creature that player controls"
@@ -381,9 +430,19 @@ def damage(ctx: ParseContext) -> comb.Parser[Body]:
     )
 
 
+#: Phase's word for what deals the damage, by the object it is.
+_DEALT_BY = {"ParentTarget": "Target", "TriggeringSource": "TriggeringSource"}
+
+
 def _dealt(source: Thing, body: Body) -> Body | None:
-    """``body`` where the card itself deals the damage."""
-    return replace(body) if source.node == SELF else None
+    """``body`` with what deals the damage: nothing is named where the card itself does,
+    and an object of another kind is not read."""
+    if source.node == SELF:
+        return body
+    by = _DEALT_BY.get(source.node.get("type", ""))
+    if by is None:
+        return None
+    return replace(body, effect={**body.effect, "damage_source": by})
 
 
 # ── When it leaves, one instruction ──────────────────────────────────────────
@@ -437,7 +496,7 @@ def either_of(ctx: ParseContext, first: Body, second: Body) -> Body | None:
     behind an event, which phase types as a cost to pay."""
     may, first = first.optional, replace(first, optional=False)
     plain = all(
-        alone == body and _chooses_no_target(body)
+        alone == body and chooses_no_target(body)
         for body in (first, second)
         for alone in [Body(body.effect, body.duration, acted_on=body.acted_on)]
     )
@@ -459,24 +518,11 @@ def _yours(body: Body) -> dict:
     return {**effect, "target": {**effect["target"], "controller": "You"}}
 
 
-#: The effects of ours that act on each of a group.
-_OF_A_GROUP = frozenset(
-    {
-        "BounceAll",
-        "ChangeZoneAll",
-        "DamageAll",
-        "DestroyAll",
-        "PumpAll",
-        "PutCounterAll",
-    }
-)
-
-
-def _chooses_no_target(body: Body) -> bool:
+def chooses_no_target(body: Body) -> bool:
     """Whether ``body`` acts on you, on the card itself, on a group or on what you
     choose as it is done."""
     kind, target = body.effect["type"], body.effect.get("target")
-    of_a_group = kind in _OF_A_GROUP or body.effect.get("scope") == {"type": "All"}
+    of_a_group = kind in OF_A_GROUP or body.effect.get("scope") == {"type": "All"}
     return of_a_group or kind == "Sacrifice" or target in (None, CONTROLLER, SELF)
 
 

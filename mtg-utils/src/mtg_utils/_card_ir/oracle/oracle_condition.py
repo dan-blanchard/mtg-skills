@@ -27,6 +27,7 @@ from mtg_utils._card_ir.oracle.context import (
 from mtg_utils._card_ir.oracle.oracle_nom import (
     ANY_COUNTER_NOUN,
     ARTICLE,
+    CARDS_LIE,
     COLOR,
     MANA_SIGNS,
     NUMBER,
@@ -247,9 +248,8 @@ def _counters(ctx: ParseContext) -> comb.Parser[Condition]:
     return comb.alt(map_opt(said, _counters_on), counted.map(there))
 
 
-_CARDS_LIE = {"in exile": "Exile", "in your graveyard": "Graveyard"}
 #: The zone a card is in.
-_IS_IN = one_of({**_CARDS_LIE, "exiled": "Exile", "on the battlefield": "Battlefield"})
+_IS_IN = one_of({**CARDS_LIE, "exiled": "Exile", "on the battlefield": "Battlefield"})
 
 
 #: Where a spell was cast from, and whose zone that is.
@@ -580,7 +580,7 @@ _IN_YOUR_YARD = comb.alt(
 _THAT_HAS = say(
     "that has", ARTICLE, one_of({"Adventure": {"type": "HasAdventure"}})
 ).map(lambda r: r[1])
-_OWNED_IN = one_of(_CARDS_LIE)
+_OWNED_IN = one_of(CARDS_LIE)
 
 
 def _owned(read: list) -> Holds:

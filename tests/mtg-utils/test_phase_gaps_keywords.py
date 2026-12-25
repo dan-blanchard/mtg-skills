@@ -13,7 +13,6 @@ haste, CR 702.109a) are our own reads and need no canary.
 
 from __future__ import annotations
 
-import copy
 from collections.abc import Iterator
 
 import pytest
@@ -287,29 +286,12 @@ def test_role_token_ability_restored(name, kw):
     assert f"aura_equip_kw_grant|you|{kw}" in idents
 
 
-def test_a_role_token_our_parser_writes_has_its_ability(monkeypatch):
+def test_a_role_token_our_parser_writes_has_its_ability():
     """Become Brutes: "For each of those creatures, create a Monster Role token
-    attached to it." Phase parks the sentence; the token a rule of ours writes for it
-    gets its trample (CR 111.10k) as phase's own Role tokens do (Monstrous Rage's,
-    lent here as the node the rule writes)."""
-    (lent,) = (
-        n
-        for n in _raw_nodes("Monstrous Rage")
-        if n.get("type") == "Token" and "Role" in (n.get("types") or ())
-    )
-    token = {k: v for k, v in lent.items() if k != "static_abilities"}
-
-    def write(rec: dict) -> dict:
-        out = copy.deepcopy(rec)
-        out["abilities"][0]["sub_ability"]["effect"] = copy.deepcopy(token)
-        return out
-
+    attached to it." Phase parks the sentence; the token our rule writes for it gets
+    its trample (CR 111.10k) as phase's own Role tokens do."""
     (rec,) = test_phase_records("Become Brutes")
-    assert "Role" not in {
-        t for n in _walk(corrected_record(rec)) for t in n.get("types") or ()
-    }
-    monkeypatch.setattr("mtg_utils._card_ir.oracle.read_own_words", write)
-    roles = [n for n in _walk(corrected_record(rec)) if n.get("name") == token["name"]]
+    roles = [n for n in _walk(corrected_record(rec)) if n.get("name") == "Monster Role"]
     granted = [
         mod.get("keyword") for n in _walk(roles) for mod in n.get("modifications") or ()
     ]

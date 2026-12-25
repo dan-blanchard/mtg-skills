@@ -152,10 +152,12 @@ def _outcomes(record: dict) -> str:
                 out.append(TWICE)
                 continue
             new = _parked_record(record, at, group, words)
-            if not oracle.type_parked_sentences(new):
+            read = oracle.type_parked_sentences(new)
+            made = list(places(new))[at]
+            if not read or any(map(parked, links(made.head))):  # another of its lines
                 out.append(REFUSED)
                 continue
-            same = _said(list(places(new))[at]) == _said(place)
+            same = _said(made) == _said(place)
             out.append(SAME if same else DIFFERS)
     return "".join(out)
 

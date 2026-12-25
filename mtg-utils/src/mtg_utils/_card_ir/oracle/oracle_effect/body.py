@@ -34,7 +34,9 @@ class Body:
     phase's number for a player the instruction chose ("target player"), or for the
     object of a bare "choose target ...". ``also``: the
     same verb on a second object, a body of its own at phase ("target creature and each
-    other creature that shares a color with it")."""
+    other creature that shares a color with it"). ``repeat_for``: it is done once for
+    each of so many. ``onset``: phase's word for a base size that is there from the
+    moment the object is."""
 
     effect: dict
     duration: str | None = None
@@ -46,6 +48,8 @@ class Body:
     actor: object = None
     declares: int | None = None
     also: Body | None = None
+    repeat_for: dict | None = None
+    onset: str | None = None
 
     def fields(self) -> dict:
         """The fields it writes on phase's body, those at rest left out."""
@@ -56,6 +60,9 @@ class Body:
             "player_scope": self.player_scope,
             "condition": self.condition,
             "declares_chosen_group": self.declares,
+            "repeat_for": self.repeat_for,
+            "repeat_timing": "SimultaneousInstances" if self.repeat_for else None,
+            "entry_onset": self.onset,
         }
         return {name: value for name, value in said.items() if value is not None}
 
