@@ -345,7 +345,8 @@ UNHARMED = (
 _KILLS, _KEPT, _DAMAGE = "kills", "kept", "damage"
 _PARTS = (_KILLS, _KEPT, _DAMAGE)
 #: The stand-ins of a cell with too few casts (:func:`_events`): the creatures kept by
-#: another row's counted pump of that toughness, and pumps of more, or of less, than the card gives.
+#: another row's counted pump of that toughness, and pumps of more, or of less, than
+#: the card gives.
 KEPT_OF_PLAIN, KEPT_OF_PLAIN_ROW = (
     "a pump of one that keeps as a plain pump does",
     "PG.1",
