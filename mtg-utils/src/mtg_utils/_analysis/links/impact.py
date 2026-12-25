@@ -7693,6 +7693,22 @@ def _better[V](first: V, second: V, worth: Callable[[V], float]) -> V:
     return second if worth(second) > worth(first) else first
 
 
+def _counted_line(link: object) -> str:
+    """Which counted line of its card ``link`` reads (``own_counts.where_read``), by
+    that line's uses; ``""`` where no count takes the place of our reading."""
+    own = getattr(link, "own_use", None)
+    return str(own.uses) if own is not None and own.holds else ""
+
+
+def _counted_lines(scored: Sequence[tuple[Any, Any]]) -> dict[str, set[str]]:
+    """The counted lines of each face among ``scored``."""
+    found: dict[str, set[str]] = {}
+    for _got, link in scored:
+        if line := _counted_line(link):
+            found.setdefault(sum_key(link)[0], set()).add(line)
+    return found
+
+
 def best_by_ability[V](
     scored: Sequence[tuple[V, Any]],
     event_rate: float,
@@ -7729,8 +7745,14 @@ def best_by_ability[V](
     faces: dict[str, dict[str, V]] = {}
     lost: dict[tuple[str, str], V] = {}
     apart: dict[tuple[str, str], bool] = {}
+    counted = _counted_lines(scored)
     for got, link in scored:
         face, ability = sum_key(link)
+        if len(counted.get(face, ())) > 1 and (line := _counted_line(link)):
+            # two lines the log counted apart are shares of the same copies, and
+            # both happened: added, whatever one use of either takes (G769 (3))
+            after = "graveyard:" if ability.startswith("graveyard:") else ""
+            ability = f"{after}counted:{line}|{ability}"
         apart[face, ability] = apart.get((face, ability), True) and beside_its_end(link)
         mine = faces.setdefault(face, {})
         if losses_stay and worth(got) < 0:

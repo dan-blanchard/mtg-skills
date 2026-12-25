@@ -1848,7 +1848,10 @@ def draw_impact(
     if not links:
         return (0.0, None)
     scored = [(link_draws(link, card, board, deck=deck).worth, link) for link in links]
-    total = sum_by_ability(_by_unit(scored, board, card), event_rate=board.event_rate)
+    total = sum_by_ability(
+        own_counts.counted_apart(card, _by_unit(scored, board, card), board),
+        event_rate=board.event_rate,
+    )
     best = max(scored, key=lambda pair: pair[0])
     return (total, best[1]) if total > 0 else (0.0, None)
 
@@ -1987,6 +1990,7 @@ def draws_not_drawn(card: dict, board: Board) -> tuple[float, float]:
         for on in nc.counted_links(card, "theirs")
         if (share := drawn_again(priced, on, on_turns))
     ]
+    others = own_counts.counted_apart(card, others, board)
     return 0.0 - creatures, 0.0 - sum_by_ability(others, event_rate=board.event_rate)
 
 
@@ -2032,7 +2036,8 @@ def theirs_gained(
     ]
     if alone:
         total += sum_by_ability(
-            _by_unit(alone, board, card), event_rate=board.event_rate
+            own_counts.counted_apart(card, _by_unit(alone, board, card), board),
+            event_rate=board.event_rate,
         )
     if any(accepts is None or accepts(one) for one in card_draw_links(card)):
         # "You and target opponent each draw": the one opponent's half
@@ -2582,11 +2587,15 @@ def cards_lost(card: dict, board: Board, *, paid: Paid | None = None) -> CardsLo
     ]
     read = _arms_added(read)
     theirs = sum_by_ability(
-        [(got.theirs, link) for link, got in read if got.theirs],
+        own_counts.counted_apart(
+            card, [(got.theirs, link) for link, got in read if got.theirs], board
+        ),
         event_rate=board.event_rate,
     )
     yours = sum_by_ability(
-        [(got.yours, link) for link, got in read if got.yours],
+        own_counts.counted_apart(
+            card, [(got.yours, link) for link, got in read if got.yours], board
+        ),
         event_rate=board.event_rate,
     )
     words: list[str] = []

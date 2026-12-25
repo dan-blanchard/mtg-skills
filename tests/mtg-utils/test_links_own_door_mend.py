@@ -61,3 +61,19 @@ def test_a_copied_ability_names_its_target():
     card = testkit.test_card("Echo, Perceptive Prodigy")
     link = next(one for one in card_effect_event_links(card) if one.verb == "CopySpell")
     assert oc.aimed(card, oc.on(card, link, COUNTED))
+
+
+@pytest.mark.parametrize(
+    ("name", "cards"),
+    [
+        # "Draw a card" from the hand (.305 a copy) and from the battlefield (.207)
+        ("Seismic Monstrosaur", 0.502),
+        # an ability that repeats (.273 cards) and the one that sacrifices it (.218)
+        ("Professor Zei, Anthropologist", 0.491),
+        # two abilities that each sacrifice it: no copy does both, the shares add
+        ("World Map", 0.782),
+    ],
+)
+def test_two_counted_lines_of_a_card_are_added(name, cards):
+    card = testkit.test_card(name)
+    assert di.draw_impact(card, COUNTED)[0] == pytest.approx(cards, abs=0.01)

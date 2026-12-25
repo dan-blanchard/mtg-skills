@@ -646,7 +646,8 @@ def permanents_tapped(card: dict, board: Board) -> Tapped:
         if part == "kept":
             # a row of a die that keeps nothing down is a row still: its chance here
             sized = [(v * _row_chance(k, links, board), k) for v, k in sized]
-        totals[part] = sum_by_ability(sized, event_rate=board.event_rate)
+        apart = own_counts.counted_apart(card, sized, board)
+        totals[part] = sum_by_ability(apart, event_rate=board.event_rate)
         statuses[part] = _worst(link_status(link, board, part) for _v, link in sized)
     for _link, got in read:
         if got.tapped or got.kept or got.entered or got.own:

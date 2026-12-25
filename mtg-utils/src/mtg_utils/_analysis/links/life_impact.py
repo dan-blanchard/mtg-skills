@@ -1216,7 +1216,7 @@ def life_moved(
                 got = got.times(paid(link, own))
         scored.append((got, link))
     total = best_by_ability(
-        _by_unit(scored, card, board),
+        own_counts.counted_apart(card, _by_unit(scored, card, board), board),
         board.event_rate,
         zero=Life(),
         plus=Life.__add__,

@@ -585,7 +585,8 @@ def events(
             for link, got in read
             if link.verb == verb and getattr(got, side)
         ]
-        parts.append(((verb, side), sum_by_ability(sized, event_rate=board.event_rate)))
+        apart = own_counts.counted_apart(card, sized, board)
+        parts.append(((verb, side), sum_by_ability(apart, event_rate=board.event_rate)))
     asked: dict[str, float] = {}
     for link, _got in read:
         # one payment a unit, however many effects it buys

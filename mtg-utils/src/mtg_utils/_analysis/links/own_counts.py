@@ -60,7 +60,7 @@ from __future__ import annotations
 import functools
 import json
 import math
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import replace
 from importlib.resources import files
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
@@ -576,6 +576,14 @@ def holds_its_offer(card: dict, link: object, board: Board) -> bool:
     so what pays for them is paid as often (``paid.bought``)."""
     counted: Use | None = getattr(where_read(card, link, board), "own_use", None)
     return counted is not None and counted.holds and counted.accepted is not None
+
+
+def counted_apart[V](
+    card: dict, scored: Sequence[tuple[V, Any]], board: Board
+) -> list[tuple[V, Any]]:
+    """``scored``, the values of a card's links for their sum, each link with its line's
+    own count on it (:func:`where_read`), by which the sum knows two counted lines."""
+    return [(value, where_read(card, link, board)) for value, link in scored]
 
 
 def held_lines(card: dict) -> frozenset[str]:

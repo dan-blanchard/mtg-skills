@@ -401,7 +401,7 @@ def graveyard_cards_moved(card: dict, board: Board) -> GraveyardMoved:
     counted = [link for _got, link in scored]
     statuses = {input_status(link) for link in counted}
     return GraveyardMoved(
-        *_summed(_by_unit(scored), board),
+        *_summed(own_counts.counted_apart(card, _by_unit(scored), board), board),
         reach=max((reach(link, board) for link in counted), default=0),
         left=tuple(left),
         status=("carried" if "carried" in statuses else "measured") if statuses else "",
