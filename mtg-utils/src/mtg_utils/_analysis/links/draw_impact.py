@@ -94,6 +94,7 @@ from mtg_utils._analysis.links.draws import (
     LOOK_VERBS,
     MANA_VALUES,
     NONARTIFACT,
+    ONE_OF_EACH,
     PUT_THIS_TURN,
     SEARCH,
     SEEKS_AS_MANY,
@@ -750,10 +751,11 @@ def take_share(link: DrawLink) -> float | None:
 def milled_word(link: DrawLink) -> str:
     """Why a take from the milled cards or the cards looked at has no number, or a
     return of a card put there this turn (:data:`MILLED_X`, :data:`MILLED_KIND`,
-    :data:`LOOKED_KIND`, :data:`LOOKED_X`, :data:`PUT_THIS_TURN`), ``""`` where it has
-    one or is no such link."""
-    if PUT_THIS_TURN in link.unpriced:
-        return PUT_THIS_TURN
+    :data:`LOOKED_KIND`, :data:`LOOKED_X`, :data:`PUT_THIS_TURN`,
+    :data:`ONE_OF_EACH`), ``""`` where it has one or is no such link."""
+    for word in (PUT_THIS_TURN, ONE_OF_EACH):
+        if word in link.unpriced:
+            return word
     if link.milled is None:
         return MILLED_X
     if link.milled:

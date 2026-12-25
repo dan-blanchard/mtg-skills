@@ -216,6 +216,43 @@ the fact; **Looked for**, the types read and the words they were searched by.
   it, this one with them: neither `ThisTurn` nor `LastTurn` nor the two together.
 - **Looked for** on 2026-12-25 in `TurnWindow`, `HistoryWindow`, `QuantityRef`, `ControlWindow`, by `last`, `since`, `window`.
 
+## IterationCategory::ColorPair
+
+- **Says**: "for each color pair" (Niv-Mizzet Reborn: "For each color pair, choose a card that's exactly those colors from among
+  them").
+- **Declared** in `types/ability.rs`, `IterationCategory`:
+
+```rust
+    /// CR 105.5: the ten color pairs; a member matches objects that are exactly those two colors.
+    ColorPair,
+```
+
+- **Without it**: nothing changes, it is one more value.
+- **Today**: the choice is parked, and of "Put the chosen cards into your hand and the rest on the bottom of your library" the second
+  half alone stands. `Color` and `CardType` have a member for each color and each type; a card of two colors is of both.
+- **Looked for** on 2026-12-25 in `IterationCategory`, `SharedQuality`, `CategoryChooserScope`, `Effect`, by `pair`, `category`,
+  `colors`.
+
+## ForEachCategoryAction::ChooseFromPool
+
+- **Says**: "for each ..., choose a card ... from among them" (Niv-Mizzet Reborn).
+- **Declared** in `types/ability.rs`, `ForEachCategoryAction`, on the wire `choose_from_pool`:
+
+```rust
+    /// CR 608.2d: choose one object of the bound member from the pool the instruction before made. The picks are the
+    /// instruction's result (`declares_return_result`), taken by `TargetFilter::ChoiceResult` as `ChooseFromZone`'s are.
+    ChooseFromPool {
+        /// When true ("you may choose"), each member's pick is optional.
+        #[serde(default)]
+        up_to: bool,
+    },
+```
+
+- **Without it**: nothing changes, it is one more action.
+- **Today**: `ExileFromPool` moves the pick (Portent of Calamity) and `PutCounter` is on the battlefield. `Effect::ChooseFromZone`
+  chooses from the pool and has no member in turn. The sentence behind the choice stands in phase's own form, as in Manifold Insights.
+- **Looked for** on 2026-12-25 in `ForEachCategoryAction`, `Effect`, `Chooser`, by `pool`, `choose`, `category`.
+
 ## TurnWindow::OwnLastTurn
 
 - **Says**: "during their last turn" (Arboria: "unless that player cast a spell or put a nontoken permanent onto the battlefield during

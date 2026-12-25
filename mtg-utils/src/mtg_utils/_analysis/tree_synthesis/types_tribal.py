@@ -49,6 +49,7 @@ from mtg_utils._card_ir.crosswalk import (
     filter_keywords,
     filter_subtypes,
     has_filter_property,
+    is_of_each_color_pair,
     iter_condition_sites,
     iter_cost_leaves,
     iter_mod_sites,
@@ -523,14 +524,15 @@ def has_structural_multicolor_matters(tree: ConceptTree) -> bool:
     """The multicolor_matters TYPED gate (CR 105.2): a ``ColorCount``
     GE/EQ >= 2 predicate on an effect / count-operand / static-affected /
     trigger-subject filter (Knight of New Alara), OR a ``Mana`` effect's
-    ``SpellType: Multicolored`` spend restriction (Obsidian Obelisk).
+    ``SpellType: Multicolored`` spend restriction (Obsidian Obelisk), OR something
+    done for each color pair (Niv-Mizzet Reborn).
     Mirrors the checks ``crosswalk_signals._predicate_build_around``'s
     multicolor arm runs, so the color-pair-reference synthesis arm below
     never fires on a card the typed read already covers."""
     for c in tree.iter_concepts():
         if c.role == "cost":
             continue
-        if mana_restricted_to_multicolored(c.node):
+        if mana_restricted_to_multicolored(c.node) or is_of_each_color_pair(c.node):
             return True
         for filt in (effect_filter(c.node), count_operand_filter(c.node)):
             if filt is not None and _has_multicolor_count_pred(filt):
@@ -558,17 +560,13 @@ def has_structural_multicolor_matters(tree: ConceptTree) -> bool:
 # multicolor cares-about REFERENCE idiom phase drops the "multicolored"
 # qualifier from entirely (Fallaji Wayfarer's granted-keyword affected filter
 # carries no ColorCount predicate at all — the word survives only in the
-# static's description) or parks on an Unimplemented node whose PARSEABLE
-# verb ("choose") discards the "for each color pair" prefix that carries the
-# actual cares-about content (Niv-Mizzet Reborn). Mirrors the deleted
-# _signals_ir word-mirror's "for each color pair" / "exactly those colors" /
-# "multicolored (creature/permanent/spell)s? you" alternatives verbatim (the
+# static's description). Mirrors the deleted _signals_ir word-mirror's
+# "multicolored (creature/permanent/spell)s? you" alternative verbatim (the
 # "cast a multicolored" alternative is intentionally OMITTED — that idiom is
 # now covered STRUCTURALLY by has_structural_multicolor_matters's Mana-
 # restriction arm, so the synthesis fallback never needs it). CR 105.2.
 _MULTICOLOR_REFERENCE_RE = re.compile(
-    r"for each color pair|exactly those colors"
-    r"|multicolored (?:creature|permanent|spell)s? you",
+    r"multicolored (?:creature|permanent|spell)s? you",
     re.IGNORECASE,
 )
 
@@ -576,7 +574,7 @@ _MULTICOLOR_REFERENCE_RE = re.compile(
 def _arm_multicolor_matters(tree: ConceptTree) -> ConceptNode | None:
     """Synthesize a multicolor_matters REFERENCE node for the cares-about
     idiom phase leaves unstructured (Fallaji Wayfarer's dropped-predicate
-    grant, Niv-Mizzet Reborn's discarded "for each color pair" prefix).
+    grant).
     Gap-gated on :func:`has_structural_multicolor_matters` so a card the
     typed read already covers never doubles. Emits the REAL
     "multicolor_matters" concept directly (ADR-0038 retired the ``synth_*``

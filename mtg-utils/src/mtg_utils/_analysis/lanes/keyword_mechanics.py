@@ -68,6 +68,7 @@ from mtg_utils._card_ir.crosswalk import (
     graveyard_exile_replacement_side,
     has_nested_flip_coin,
     is_flip_coin,
+    is_of_each_color_pair,
     is_own_drawback,
     iter_condition_sites,
     iter_cost_leaves,
@@ -1259,19 +1260,19 @@ def _predicate_build_around(tree: ConceptTree) -> list[Signal]:
 
     # multicolor_matters structural arm: a Mana effect's SpellType==Multicolored
     # spend restriction ("Spend this mana only to cast a multicolored spell" —
-    # Obsidian Obelisk, Pillar of the Paruns). CR 105.2c.
+    # Obsidian Obelisk, Pillar of the Paruns, CR 105.2c), or something done for
+    # each color pair (Niv-Mizzet Reborn, CR 105.5).
     for c in tree.iter_concepts():
-        if mana_restricted_to_multicolored(c.node):
+        if mana_restricted_to_multicolored(c.node) or is_of_each_color_pair(c.node):
             fire("multicolor_matters", c.raw)
             break
     # Stage-A recovery (ADR-0038): the multicolor cares-about REFERENCE idiom
     # phase drops the "multicolored" qualifier from entirely (Fallaji
-    # Wayfarer's granted-keyword affected filter) or discards on an
-    # Unimplemented node's parseable-verb prefix (Niv-Mizzet Reborn's "for
-    # each color pair"). tree_synthesis._arm_multicolor_matters fills the gap
-    # from tree.oracle, gated on has_structural_multicolor_matters (the SAME
-    # typed read the checks above run) — read here by concept NAME, mirroring
-    # the synth_power_matters precedent below.
+    # Wayfarer's granted-keyword affected filter).
+    # tree_synthesis._arm_multicolor_matters fills the gap from tree.oracle, gated
+    # on has_structural_multicolor_matters (the SAME typed read the checks above
+    # run) — read here by concept NAME, mirroring the synth_power_matters
+    # precedent below.
     for c in tree.iter_concepts():
         if c.concept == "multicolor_matters":
             fire("multicolor_matters", c.raw)

@@ -408,10 +408,45 @@ def _goes_on_to_the_returned(body: dict | None) -> bool:
     return False
 
 
+def _chosen_and_left(body: dict, inside: list[_Read]) -> bool:
+    """Whether ``inside`` chooses cards that no instruction behind it takes."""
+    taken = (body.get("sub_ability") or {}).get("reads_return_result")
+    return inside[-1].clause.body.result is not None and not taken
+
+
 def _done(place: Place, body: dict, inside: list[_Read]) -> bool:
     if _goes_on_to_the_returned(chained(inside, body.get("sub_ability"))):
         return False
+    if _chosen_and_left(body, inside):
+        return False
     _write(place, body, inside)
+    return True
+
+
+def choice_and_its_cards(place: Place, chain: list[dict], i: int) -> bool:
+    """ "Choose a card ... from among them. Put the chosen cards into your hand and the
+    rest on the bottom of your library in a random order.": the choice is parked, and of
+    the sentence behind it phase keeps where the rest goes."""
+    stands = doc.standing_at(parked(chain[i]) or "", place.words)
+    if stands is None or not 0 < i < len(chain) - 1:
+        return False
+    choice, moves = chain[i], chain[i + 1]
+    if not _goes_to_the_bottom(moves["effect"]) or not _bare(choice):
+        return False
+    spans = doc.sentences(place.words)
+    n = next((n for n, span in enumerate(spans) if span[0] == stands[0]), 0)
+    if not 0 < n < len(spans) - 1 or not _bare(moves):
+        return False
+    chose = _reads(place, _context(place, chain, i), spans[n])
+    if not chose or len(chose) > 1 or chose[0].clause.body.result is None:
+        return False
+    made = {**choice, "effect": chose[0].clause.body.effect, **_fields(chose[0])}
+    behind = _context(place, [*chain[:i], made], i + 1)
+    taken = _reads(place, behind, spans[n + 1])
+    if not taken or not all(read.clause.body.takes for read in taken):
+        return False
+    _write(place, choice, chose)
+    _write(place, moves, taken)
     return True
 
 
@@ -422,7 +457,7 @@ def type_every_parked(place: Place) -> bool:
         if parked(chain[i]) is not None:
             # a player phase numbered as it let go of the instruction keeps the number
             here = replace(place, group=_chosen_here([chain[i]]) or place.group)
-            read = type_parked(here, chain, i) or take_of_a_look(here, chain, i)
+            read = any(rule(here, chain, i) for rule in _OF_A_PARKED)
             done = read or done
         i += 1
     return done
@@ -483,6 +518,10 @@ def take_of_a_look(place: Place, chain: list[dict], i: int) -> bool:
     look.update(taken, **behind)
     chain[i - 1]["sub_ability"] = chain[i + 1].get("sub_ability")
     return True
+
+
+#: How a parked body is read: alone, or with the typed ones beside it.
+_OF_A_PARKED = (type_parked, take_of_a_look, choice_and_its_cards)
 
 
 # ── A sentence phase typed itself, and typed wrongly in the field a rule names ───

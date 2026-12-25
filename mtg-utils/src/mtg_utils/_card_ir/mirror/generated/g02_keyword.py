@@ -831,6 +831,12 @@ class T_ability_tag__PowerUp(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_action__choose_from_pool(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "choose_from_pool"
+    up_to: bool
+
+
+@dataclass(frozen=True)
 class T_action__exile_from_pool(TypedMirrorNode):
     _tag: ClassVar[str | None] = "exile_from_pool"
     up_to: bool
@@ -920,4 +926,6 @@ type U_ability_tag = (
     | T_ability_tag__Outlast
     | T_ability_tag__PowerUp
 )
-type U_action = T_action__exile_from_pool | T_action__put_counter
+type U_action = (
+    T_action__choose_from_pool | T_action__exile_from_pool | T_action__put_counter
+)

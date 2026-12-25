@@ -80,6 +80,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     bought_with_a_card,
     cast_trigger_breadth,
     chooser_tag,
+    chooses_of_each_kind,
     controller_paid_cost_leaves,
     counted_cast_zones,
     drawing_players,
@@ -3752,6 +3753,11 @@ PUT_THIS_TURN = (
 )
 
 
+#: "For each color pair, choose a card that's exactly those colors from among them": of
+#: how many kinds there is a card among those shown is the deck's, and no file has it.
+ONE_OF_EACH = "unsized: a card of each kind among those shown, as many as the deck has"
+
+
 #: The turns a return of a card put there this turn can follow: every player's (an
 #: instant, a flash card, an ability used at any time), your own alone.
 A_ROUND = "round"
@@ -3926,6 +3932,10 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
         facts.update(_returned(read, at, target))
     if "ZoneChangedThisTurn" in filter_predicates(target):
         facts.update(_put_this_turn(read, facts, whose, amount))
+    if tag_of(target) == "ChoiceResult" and any(
+        chooses_of_each_kind(one.node) for one in read.steps[:at]
+    ):
+        facts["unpriced"] = (ONE_OF_EACH,)
     if mill is not None:
         facts["milled"] = count_amount(getattr(mill, "count", None))[0]
         facts["takes"] = take_arms(getattr(target, "filter", None))
@@ -5384,8 +5394,7 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
                 words.append(legacy.A_CONDITION)
             if SEEKS_AS_MANY in link.unpriced:
                 words.append(SEEKS_AS_MANY)
-            if PUT_THIS_TURN in link.unpriced:
-                words.append(PUT_THIS_TURN)
+            words += [w for w in (PUT_THIS_TURN, ONE_OF_EACH) if w in link.unpriced]
             # the records its facts were read at: its unit's, at its verb
             words += _number_words(link, tuple(d for d in seen if d.verb == link.verb))
             if waits:

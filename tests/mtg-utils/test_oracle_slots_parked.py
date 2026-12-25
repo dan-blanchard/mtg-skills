@@ -4,6 +4,7 @@ sentences one word away that stay unread. ``test_oracle_slots`` holds what is tr
 every slot."""
 
 import copy
+from dataclasses import replace
 
 import pytest
 from test_links_silent_clauses import _silent
@@ -21,14 +22,18 @@ from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import card_kinds, how_many
 from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links.deaths import card_leave_links
-from mtg_utils._analysis.links.draws import card_draw_links
+from mtg_utils._analysis.links.draws import ONE_OF_EACH, card_draw_links
 from mtg_utils._analysis.links.families import card_row
 from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils._analysis.links.token_bodies import card_token_body_links
-from mtg_utils._card_ir.oracle import read_own_words
+from mtg_utils._analysis.tree_synthesis.types_tribal import (
+    has_structural_multicolor_matters,
+)
+from mtg_utils._card_ir import trees
+from mtg_utils._card_ir.oracle import assembly, doc, read_own_words
 from mtg_utils._card_ir.oracle.walk import links, places
 from mtg_utils._card_ir.trees import corrected_record
-from mtg_utils.testkit import test_card, test_signals
+from mtg_utils.testkit import test_card, test_phase_records, test_signals
 
 # ── a double-faced card, taken of the cards looked at ───────────────────────────
 
@@ -675,3 +680,175 @@ def test_kaboomists_damage_is_one_point_a_use():
         assert qty["window"] == "SinceYourLastTurnBegan"
     for link in _links_of("Concert Kaboomist", "life"):
         assert 0.5 < link["value"] < 1
+
+
+# ── for each color pair, choose a card (two slots of ours on phase's iteration) ──────
+
+REBORN = "Niv-Mizzet Reborn"
+A_CARD_A_PAIR = "For each color pair, choose a card that's exactly those colors"
+IN_THE_POOL = " from among them"
+
+
+def _sentence_at(card: str, starts: str, at: int, was: str = "", now: str = ""):
+    """Sentence ``at`` of an ability in the place where phase has it, with ``now`` in
+    the place of ``was``: the effects our grammar writes, and phase's body."""
+    place = _place(card, starts)
+    assert was in place.words
+    place = replace(place, words=place.words.replace(was, now)) if was else place
+    chain = list(links(place.head))
+    span = doc.sentences(place.words)[at]
+    reads = assembly._reads(place, assembly._context(place, chain, at), span)
+    made = None if reads is None else [_said(r.clause.body.effect) for r in reads]
+    return made, _said(chain[at]["effect"])
+
+
+@pytest.mark.parametrize(
+    ("card", "starts", "at", "was", "now"),
+    [
+        (
+            "Portent of Calamity",
+            "Reveal the top",
+            1,
+            "For each card type, you may exile a card of that type",
+            "For each color pair, you may exile a card that's exactly those colors",
+        ),
+        (
+            "Call the Spirit Dragons",
+            "At the beginning",
+            0,
+            "for each color, put a +1/+1 counter on a Dragon you control of that color",
+            (
+                "for each color pair, put a +1/+1 counter on a Dragon you control "
+                "that's exactly those colors"
+            ),
+        ),
+        (
+            "Sanar, Innovative First-Year",
+            "At the beginning",
+            1,
+            "For each of those colors, you may exile a card of that color",
+            "For each color pair, you may exile a card that's exactly those colors",
+        ),
+    ],
+)
+def test_a_color_pair_in_the_place_of_a_color_changes_the_category_alone(
+    card, starts, at, was, now
+):
+    made, phases = _sentence_at(card, starts, at, was, now)
+    assert phases["category"] in ("Color", "CardType")
+    assert made == [{**phases, "category": "ColorPair"}]
+
+
+@pytest.mark.parametrize(
+    ("card", "starts", "was", "now"),
+    [
+        (
+            "Portent of Calamity",
+            "Reveal the top",
+            "you may exile a card of that type",
+            "choose a card of that type",
+        ),
+        (
+            "Sanar, Innovative First-Year",
+            "At the beginning",
+            "For each of those colors, you may exile",
+            "For each color, choose",
+        ),
+    ],
+)
+def test_a_choice_in_the_place_of_an_exile_changes_the_action_alone(
+    card, starts, was, now
+):
+    """The pool has two sentences that take a card for each kind out of cards shown."""
+    made, phases = _sentence_at(card, starts, 1, was, now)
+    assert phases["action"]["type"] == "exile_from_pool"
+    assert made == [{**phases, "action": {"type": "choose_from_pool"}}]
+
+
+@pytest.mark.parametrize(
+    ("card", "starts", "at"),
+    [
+        ("Portent of Calamity", "Reveal the top", 1),
+        ("Call the Spirit Dragons", "At the beginning", 0),
+    ],
+)
+def test_the_nearest_categories_are_phases_own(card, starts, at):
+    made, phases = _sentence_at(card, starts, at)
+    assert made == [phases]
+
+
+def test_the_chosen_and_the_rest_go_where_manifold_insights_puts_them():
+    place = _place("Manifold Insights", "Reveal the top")
+    chain = list(links(place.head))
+    span = doc.sentences(place.words)[2]
+    reads = assembly._reads(place, assembly._context(place, chain, 2), span)
+    ours = [{"effect": r.clause.body.effect, **r.clause.body.fields()} for r in reads]
+    kept = ("effect", "reads_return_result")
+    assert _said(ours) == _said([{k: body[k] for k in kept} for body in chain[2:]])
+
+
+def _reborn(was: str = "", now: str = "") -> list[dict]:
+    """The bodies of the card's one trigger as read, with ``now`` in the place of
+    ``was`` in the words it prints and in what phase parked of them."""
+    rec = copy.deepcopy(_record(REBORN))
+    [trig] = rec["triggers"]
+    parked = trig["execute"]["sub_ability"]["effect"]
+    for held in (trig, parked):
+        held["description"] = held["description"].replace(was, now)
+    assert not now or now in trig["description"]
+    [read] = read_own_words(rec)["triggers"]
+    return [*links(read["execute"])]
+
+
+def test_niv_mizzet_reborn_takes_a_card_of_each_pair():
+    shown, choice, taken, left = _reborn()
+    assert (shown["effect"]["type"], shown["effect"]["count"]) == ("RevealTop", 10)
+    assert choice["effect"]["category"] == "ColorPair"
+    assert choice["effect"]["action"] == {"type": "choose_from_pool", "up_to": False}
+    number = choice["declares_return_result"]["id"]
+    for body, side, to in ((taken, "Chosen", "Hand"), (left, "Unchosen", "Library")):
+        assert body["reads_return_result"] == [number, {"side": side}]
+        assert body["effect"]["destination"] == to
+    assert left["effect"]["library_position"] == {"type": "Bottom"}
+
+
+@pytest.mark.parametrize(
+    ("was", "now", "read"),
+    [
+        ("For each color pair", "For each color", False),
+        (A_CARD_A_PAIR, "For each color, choose a card of that color", True),
+        (A_CARD_A_PAIR, "For each card type, choose a card of that type", True),
+        (A_CARD_A_PAIR, "For each color pair, choose a card of that color", False),
+        (A_CARD_A_PAIR, "For each creature type, choose a card of that type", False),
+        ("choose a card", "choose two cards", False),
+        ("choose a card", "choose up to one card", False),
+        (IN_THE_POOL, " in your graveyard", False),
+        # a choice nobody takes the cards of is left as phase has it
+        ("into your hand and", "into your graveyard and", False),
+        ("the chosen cards into your hand", "the chosen cards onto the battlefield", 0),
+        ("and the rest on the bottom", "and the rest on top", False),
+    ],
+)
+def test_other_words_of_a_card_a_pair_are_not_read(was, now, read):
+    kinds = [body["effect"]["type"] for body in _reborn(was, now)]
+    assert ("ForEachCategory" in kinds) == bool(read)
+    assert ("Unimplemented" in kinds) != bool(read)
+
+
+def test_the_words_of_the_nearest_action_are_read_there():
+    """An exile for each color in the choice's place: phase's own instruction."""
+    nearest = "For each color, you may exile a card of that color"
+    [_shown, choice, *_rest] = _reborn(A_CARD_A_PAIR, nearest)
+    assert choice["effect"]["category"] == "Color"
+    assert choice["effect"]["action"]["type"] == "exile_from_pool"
+
+
+def test_a_card_a_pair_has_its_word_and_no_size():
+    """Ten cards are seen and at most ten taken: a deck of two colors has one pair, one
+    of five has ten. The deck says how many, and no file does."""
+    [link] = _links_of(REBORN, "draw")
+    assert (link["state"], link["why"]) == ("unsized", ONE_OF_EACH)
+    # and it is a card for a deck of many colors, by what it does and not by its words
+    [tree] = trees.build_trees("x", test_phase_records(REBORN))
+    assert has_structural_multicolor_matters(tree)
+    assert "multicolor_matters" in {s.key for s in test_signals(REBORN)}

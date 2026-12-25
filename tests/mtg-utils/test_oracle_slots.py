@@ -412,14 +412,17 @@ def test_our_nodes_are_the_shapes_and_the_slots():
         "Concert Kaboomist",
         "Premature Burial",
         "Arboria",
+        "Niv-Mizzet Reborn",
     ],
 )
 def test_phase_reads_the_line_as_before_canary(card):
     """RETIRE-READY when it fails: where phase says the fact now, its form is written and
     the slot goes; else the line's sum in ``slot_lines.json`` is written anew."""
     sums = {reading(node) for node in _nodes(_record(card))}
-    [line] = [x for x in LINES if x["card"] == card]
-    assert line["reading"] in sums, f"{line['slot']}: RETIRE-READY — {card}"
+    lines = [x for x in LINES if x["card"] == card]
+    changed = [x["slot"] for x in lines if x["reading"] not in sums]
+    assert lines
+    assert not changed, f"{changed}: RETIRE-READY — {card}"
 
 
 # invariant: the canary above names every card of the file beside the tests
@@ -429,7 +432,7 @@ def test_the_canary_stands_for_every_line():
         for mark in test_phase_reads_the_line_as_before_canary.pytestmark
         if mark.name == "parametrize"
     ]
-    assert marked.args[1] == [line["card"] for line in LINES]
+    assert marked.args[1] == [*dict.fromkeys(line["card"] for line in LINES)]
 
 
 def _nodes(value: object) -> Iterator[dict]:

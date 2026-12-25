@@ -2044,6 +2044,19 @@
     },
     {
       "ckey": "action",
+      "tag": "choose_from_pool",
+      "count": 1,
+      "fields": {
+        "up_to": {
+          "kinds": [
+            "bool"
+          ],
+          "seen": 1
+        }
+      }
+    },
+    {
+      "ckey": "action",
       "tag": "exile_from_pool",
       "count": 2,
       "fields": {
