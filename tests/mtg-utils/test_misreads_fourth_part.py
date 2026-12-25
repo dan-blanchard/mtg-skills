@@ -30,10 +30,13 @@ def _figures(name: str, family: str, board=LIMITED) -> dict[str, float]:
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
-        # a 2/1 back as a 4/3, a 2/2 as a 3/3, each at its size (the curve by size,
-        # 2026-12-24)
-        ("Infernal Vessel", 5.59, 3.83),
-        ("Hellcat, Undying Vigilante", 5.99, 4.98),
+        # a 2/1 back as a 4/3, a 2/2 as a 3/3, each at its size and as often as its own
+        # copies did (hand_dies.py). Vessel: .840 cast x .711 = .598 returns x 12.89 =
+        # 7.71, less 1.21, the 2/1's own rents on the copies the body number holds in
+        # play still (.711 of its casts died, .526 of such creatures leave)
+        ("Infernal Vessel", 6.50, 4.45),
+        # .873 cast x .535 = .468 returns x 13.13 = 6.14, less .03 (.535 for .532)
+        ("Hellcat, Undying Vigilante", 6.11, 5.09),
         # your average creature with one counter more
         ("Feign Death", 6.06, 5.07),
         (
@@ -59,9 +62,10 @@ def test_how_many_counters_is_a_fact_of_the_link():
     assert arb.arrives_with(slasher) == (0, 2)
 
 
-# the average creature, and a 1/1 back as a 2/2: a band's figure until the curve read it
+# the average creature, and a 1/1 back as a 2/2: .903 cast x its own .502 returns a cast
+# = .454, x 10.64 (hand_dies.py; .474 at the share of every such card)
 @pytest.mark.parametrize(
-    ("name", "points"), [("Reanimate", 7.38), ("Young Wolf", 5.04)]
+    ("name", "points"), [("Reanimate", 7.38), ("Young Wolf", 4.83)]
 )
 def test_a_return_at_the_average_and_at_its_own_size(name, points):
     assert _figures(name, "enters")[BODIES] == pytest.approx(points, abs=0.02)

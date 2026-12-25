@@ -80,8 +80,9 @@ HAND = {
     ("skeleton", "brawl"): (0.430, 2.39, -0.36, 0),
     ("hellcat", "limited"): (0.467, 6.14, 0, 0),
     ("hellcat", "brawl"): (0.377, 5.11, 0, 0),
-    ("vessel", "limited"): (0.597, 7.71, 0, 0),
-    ("vessel", "brawl"): (0.406, 5.28, 0, 0),
+    # 7.71 and 5.28 less the 2/1's rents on the copies that died and still stand
+    ("vessel", "limited"): (0.597, 6.50, 0, 0),
+    ("vessel", "brawl"): (0.406, 4.45, 0, 0),
     ("fake", "limited"): (0.558, 4.83, 0, 0),
     ("fake", "brawl"): (0.437, 3.82, 0, 0),
     ("stamina", "limited"): (0.557, 4.88, 0, 0),
@@ -387,12 +388,13 @@ def test_persistent_marshstalkers_priced_return_in_events():
 
 # invariant: the code's figures; the review's blind hand figures were 8.47 for Evil
 # Reawakened (the creature and its two counters) and 4.13 for Infernal Vessel's
-# return as a 4/3, at the pooled share: its own count is 1.353 for .981
+# return as a 4/3, at the pooled share: its own count is 1.353 for .981 (7.71), less
+# the 2/1's rents on the copies that died and the body number holds in play (1.21)
 @pytest.mark.parametrize(
     ("name", "points"),
     [
         ("Evil Reawakened", 8.13),
-        ("Infernal Vessel", 7.705),
+        ("Infernal Vessel", 6.50),
     ],  # from the code  ; the curve by size, 2026-12-24
 )
 def test_the_grown_body_is_pinned(name, points):

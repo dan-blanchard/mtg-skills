@@ -463,7 +463,21 @@ def _own_returns(
         )
         for t, x in turns
     )
+    if (twice := _past_its_leavings(kind, card)) > 0:
+        # one card stands once: the first body's rents on the turns after such a death
+        front = cb.card_body(card)
+        points -= twice * sum(x * body_worth(front, card, board, t) for t, x in turns)
     return sum(x for _t, x in turns), points
+
+
+def _past_its_leavings(kind: str, card: dict) -> float:
+    """Of the returns of a card that dies to return, the share of copies the body number
+    holds in play still: a card counted to come back more often than a creature of its
+    mana value leaves (Infernal Vessel, .71 of its casts for .53) died that much more
+    often, and its first body is read at the average stay (``body_presence``). 0 for
+    any other kind: such a card may have been discarded or milled, never in play."""
+    came = _share(DIES, card) if kind == DIES else 0.0
+    return 1 - 1 / came if came > 1 else 0.0
 
 
 def _by_profile(
