@@ -1722,6 +1722,18 @@ def _cast_itself(tree: ConceptTree, unit: AbilityUnit) -> EnterLink | None:
             count = getattr(leaf, "count", getattr(leaf, "amount", None))
             count = getattr(count, "value", count)
             given[kind] = given.get(kind, 0) + (count if isinstance(count, int) else 1)
+    if keyword:
+        # what the keyword's own cost asks beside its mana ("Blitz—{2}{B}{B}, Pay 2
+        # life"), written on the spell
+        paid = [
+            fixed_count(getattr(leaf, "amount", None)) or 0
+            for one in tree.units
+            for cost in one.costs
+            if cost.cost_surface == "keyword"
+            for leaf in iter_cost_leaves(cost.node)
+            if tag_of(leaf) == "PayLife"
+        ]
+        given["PayLife"] = given.get("PayLife", 0) + sum(paid)
     return EnterLink(
         card=tree.name,
         rule="CR 601.2",

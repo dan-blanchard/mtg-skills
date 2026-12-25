@@ -991,6 +991,28 @@ def _waits_too(delivery: str) -> bool:
     return origin == "triggered" and event.partition(":")[0] in _GOES
 
 
+def feeds_a_line(card: dict, unit: str) -> bool:
+    """Whether what the payment of the line ``unit`` gives up sets off another trigger
+    of the card's own ("Whenever another nontoken creature dies, draw a card"), which
+    its uses are counted into (:func:`_own_payments`)."""
+    from mtg_utils._analysis.links import families, paid
+    from mtg_utils._analysis.links.deaths import card_leave_links
+
+    of = families.by_name("leave").unit
+    given = [
+        link
+        for link in card_leave_links(card)
+        if paid.is_payment(link) and of(link) == unit
+    ]
+    return any(
+        _named_share(link, card, arms)
+        for link in given
+        for tree in trees_for(card)
+        for line in tree.units
+        if (arms := waits(line))
+    )
+
+
 def _own_payments(card: dict, arms: tuple[object, ...], board: Board) -> float:
     """How many permanents ``arms`` name the card's own lines give up over a game."""
     from mtg_utils._analysis.links import gates, paid

@@ -53,6 +53,7 @@ from mtg_utils._analysis.links.impact import (
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._analysis.links.supplies import cost_count, others_tapped
 from mtg_utils._analysis.links.terms import terms
+from mtg_utils._analysis.links.ways import beside_price
 from mtg_utils._card_ir.crosswalk.reads import (
     at_instant_speed,
     cost_mana_value,
@@ -98,6 +99,9 @@ OPEN = "open: what it buys has no number yet, so neither has the price"
 AT_THEIR_END = "tapped at the opponent's end of turn or after combat: no price"
 FOR_A_CAST = "creatures tapped as a spell is cast: which would have fought is not read"
 THE_BODYS = "it buys the card's own body: the creatures tapped are not taken off"
+IN_PLACE = (
+    "a permanent given in place of its mana, handed out apart with the mana it saves"
+)
 IDLE_PAYS = "a land, an artifact or an idle permanent pays: no price"
 
 _SADDLE, _SADDLED, _ENLISTED = "Saddle", "IsSaddled", "Enlisted"
@@ -418,9 +422,15 @@ def _unpaid(
         "activated" if unit.kind == "Activated" else "triggered",
         optional=one.when == "resolution",
     )
-    if pa.bought(card, asked, board).what != (NOTHING_BOUGHT,):
-        return None
-    return Price(name, one.what, one.leaf, one.count, word=NOTHING_BOUGHT)
+    buys = pa.bought(card, asked, board).what
+    word = NOTHING_BOUGHT if buys == (NOTHING_BOUGHT,) else ""
+    if (
+        one.what == "life"
+        and "life" not in buys
+        and asked.ability in pa.declined(card, board)
+    ):
+        word = word or OPEN
+    return Price(name, one.what, one.leaf, one.count, word=word) if word else None
 
 
 def _price_of(
@@ -467,6 +477,9 @@ def no_figure_says(card: dict, board: Board) -> tuple[str, ...]:
     """The prices ``card`` asks that no family's figure holds, one a line of the card,
     each with why. Words for a reader; nothing here is a number."""
     out: list[str] = []
+    other = beside_price(card)
+    if other is not None and other.gives:
+        out.append(f"{NO_FIGURE}, {card['name']}: {IN_PLACE}")
     for one in prices(card, board):
         if not one.value:
             count = "" if one.count is None else f"{one.count} "
@@ -484,6 +497,7 @@ __all__ = [
     "CREW",
     "FOR_A_CAST",
     "IDLE_PAYS",
+    "IN_PLACE",
     "ITSELF",
     "LAND_GONE",
     "NOTHING_BOUGHT",

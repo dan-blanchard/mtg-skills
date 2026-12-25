@@ -235,5 +235,7 @@ def test_nothing_the_tuner_reads_reads_mana_that_had_a_use():
         "_analysis/links/cost_impact.py",
         # the learned lines' amounts (the refit's export alone calls it)
         "_analysis/links/learned.py",
+        # a payment for mana is paid as often as the mana had a use (the readout's)
+        "_analysis/links/paid.py",
         "_slice_kit/prereview.py",
     }, readers

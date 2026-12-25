@@ -1187,6 +1187,7 @@ def _leave_read(
     own = im.counted_links(card, share=im.side_share("yours"))
     blinked = bk.permanents_reentered(card, board)
     sides, again = _your_side(card, own), _goes_again(card)
+    whatever = lb.taken_from_you(card)
 
     def taken(accepts: Accepts) -> float:
         def mine(link: DeathLink) -> bool:
@@ -1194,6 +1195,10 @@ def _leave_read(
             # a fight's figure is the kill's, never your own fighter's
             if is_price(card, link) or link.fights_theirs or again(link):
                 return False
+            if pa.is_an_arm(link) and not (
+                whatever(link) or pa.takes_or_discards(card, link)
+            ):
+                return False  # its other arm is charged: one cast, one price
             return accepts is None or accepts(link)
 
         paid = pa.counted(card, board)
@@ -1388,7 +1393,7 @@ def _your_side(
     def part_of(link: DeathLink) -> str:
         if link.fights_theirs:
             return YOUR_FIGHTER
-        if not taken(link):
+        if not taken(link) and not link.taken:
             return AIMED_AT_YOUR_OWN
         return pa.PAID if pa.is_payment(link) else "yours"
 

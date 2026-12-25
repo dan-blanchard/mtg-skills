@@ -259,6 +259,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/cast_turn.py",
         "_analysis/links/cost_impact.py",
         "_analysis/links/families.py",
+        # whether the life of a keyword's cost is the second cast's, never its number
+        "_analysis/links/life_impact.py",
     ]
     assert [k for k, t in texts.items() if "_second_cast_read" in t] == [
         "_analysis/links/families.py"

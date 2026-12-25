@@ -52,8 +52,19 @@ CARDS = {
         test_card("Forsworn Paladin"),
         test_card("Ronin, Shadow Stalker"),
         test_card("Haunted Screen"),
+        test_card("Tenacious Underdog"),
+        test_card("Dusk Mangler"),
+        test_card("Abundant Maw"),
+        test_card("Demonmail Hauberk"),
+        test_card("Dark Knight's Greatsword"),
+        test_card("Desolation Prowler"),
+        test_card("Koh, the Face Stealer"),
+        test_card("Studious First-Year"),
     )
 }
+
+PREPARED_MANA = "the prepared spell: had a use"
+FLASHBACK_LIFE = "second cast (flashback): life: yours"
 
 
 def card(name: str) -> dict:
@@ -169,8 +180,6 @@ def test_life_for_mana_is_paid_as_often_as_the_mana_is_made(name, low, high):
         # 2X mana and the land for X Treasures; mana and a life for one
         ("Treasure Vault", "removal", "yours: paid land"),
         ("Forsworn Paladin", "life", "yours"),
-        # a creature for a counter on a 5/3 flier, whose band is the top one
-        ("High-Society Hunter", "removal", "yours: paid"),
     ],
 )
 def test_nobody_pays_for_nothing(name, family, part):
@@ -178,6 +187,12 @@ def test_nobody_pays_for_nothing(name, family, part):
     assert _figure(name, family, part) is None
     said = asked.no_figure_says(card(name), LIMITED)
     assert any(asked.NOTHING_BOUGHT in one for one in said)
+
+
+def test_a_creature_whose_death_draws_a_card_is_paid_for():
+    """High-Society Hunter's counter is worth 0 (a 5/3 flier's band is the top one), but
+    the creature it gives up draws a card by its other line, counted at those uses."""
+    assert 0.3 < _figure("High-Society Hunter", "removal", "yours: paid").value < 0.37
 
 
 def test_a_vehicle_woken_by_a_payment_is_paid_for():
@@ -213,3 +228,81 @@ def test_a_vehicles_return_is_paid_for_as_often_as_it_returns():
     assert di.link_lost(thrillroller, link, LIMITED).yours == pytest.approx(
         back, rel=0.1
     )
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "part", "low", "high"),
+    [
+        # its first cast asks no life; the flashback's .616 casts pay 3 each: 1.85
+        ("Deep Analysis", "second cast", FLASHBACK_LIFE, -1.95, -1.75),
+        # cast from the hand for {1}{B}: the .328 blitzes pay 2 life each
+        ("Tenacious Underdog", "arrivals", "a return's life", -0.72, -0.59),
+        # .519 instants and sorceries while he stays, .4217 of them pay the casualty
+        ("Silverquill, the Disputant", "removal", "yours: paid", 0.19, 0.25),
+        # .517 first equips and .276 after its creature left, 2 life each; on the base 0
+        ("My Precious", "life", "yours", -1.75, -1.43),
+        # it comes attached: .513 later equips, 3 life each
+        ("Dark Knight's Greatsword", "life", "yours", -1.7, -1.38),
+        # .651 first and .384 later, a creature each; on the base .73
+        ("Demonmail Hauberk", "removal", "yours: paid", 0.93, 1.14),
+        # .431 pumps that brought points, 2 life each; on the base 0
+        ("Desolation Prowler", "life", "yours", -0.95, -0.78),
+        # .873 Treasures of .76 of a mana that has a use, each less the {R} its copy
+        # asked (.74 to .3 of a mana by the turn), none where that is more
+        ("Goblin Glasswright", "mana", "had a use", 0.1, 0.25),
+        # .29 lands by turn 2, 2.3 mana that had a use less the copy's {1}{G} (.74
+        # each), .13 on turn 3 (.48) and .08 on turn 4 (.21): .31; on the base 1.21
+        ("Studious First-Year", "mana", PREPARED_MANA, 0.27, 0.36),
+    ],
+)
+def test_a_price_stands_on_the_line_that_asks_it(name, family, part, low, high):
+    figure = _figure(name, family, part)
+    assert figure is not None
+    assert low < figure.value < high
+
+
+def test_the_first_cast_pays_no_flashback_life():
+    """CR 702.34a: the flashback cost is paid by the cast from the graveyard alone."""
+    assert _figure("Deep Analysis", "life", "yours") is None
+
+
+@pytest.mark.parametrize(
+    ("name", "mana"),
+    # a creature in place of {2}{B}{B}, {1}{R}{R}, and of three of the {8}
+    [("Flare of Malice", 4), ("Flare of Duplication", 3), ("Abundant Maw", 3)],
+)
+def test_a_creature_given_in_place_of_mana_is_a_price_and_saves_the_mana(name, mana):
+    """CR 118.9: no removal aimed at your own, and nothing on the cast that pays mana;
+    the way that gives it (.68 of the seen copies) says what it gives and saves."""
+    parts = {
+        f.part
+        for one in vr.card_readout(card(name), LIMITED).families
+        for f in one.figures
+        if one.family == "removal"
+    }
+    assert not parts & {fm.AIMED_AT_YOUR_OWN, "yours: paid"}
+    never, give = vr.way_readouts(card(name), LIMITED)
+    assert never.gives is None
+    assert never.saves is None
+    assert give.gives is not None
+    assert 0.6 < give.gives.value < 0.75
+    assert give.saves is not None
+    assert give.saves.unit == fm.MANA_SAVED
+    assert give.saves.value == pytest.approx(mana * give.gives.value)
+
+
+def test_one_cast_pays_one_arm():
+    """ "Sacrifice a creature, discard a card, or pay 4 life": the life is charged, so
+    no creature is given up beside it."""
+    parts = {
+        f.part
+        for one in vr.card_readout(card("Dusk Mangler"), LIMITED).families
+        for f in one.figures
+        if one.family == "removal"
+    }
+    assert parts == {"theirs"}
+
+
+def test_life_for_what_no_number_reads_is_open():
+    read = vr.card_readout(card("Koh, the Face Stealer"), LIMITED)
+    assert any(asked.OPEN in word for word in read.prices)

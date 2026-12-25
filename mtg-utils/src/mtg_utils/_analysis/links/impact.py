@@ -5272,8 +5272,11 @@ def uses_by_turn(
             yours=_yours_in_round(link, side),
             share=arrival_share,
         )
+    # a cost a keyword asks of the spells you cast comes as a trigger on them would
+    asked_of_a_cast = link.delivery == "granted:cost" and link.rate_event
+    delivery = "triggered:cast_spell" if asked_of_a_cast else link.delivery
     profile = use_turns(
-        link.via or link.delivery,
+        link.via or delivery,
         start,
         board,
         repeatable=repeatable,

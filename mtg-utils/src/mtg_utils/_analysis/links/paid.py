@@ -65,6 +65,8 @@ TURNED = "its other face, as often as counted"
 OWN_RATE = "paid at the ability's own rate: nothing it buys says how often it is used"
 #: The same where all it buys is a save of its own card (:attr:`Bought.saves`).
 SAVES_RATE = "paid at the ability's own rate: its save counts where it met an answer"
+#: What the price of an equip buys (:func:`boost_impact.equips_paid`).
+EQUIPS = "its equips: one with a creature there, one more each time its creature left"
 #: The word of a price that is not paid: all it buys reads 0, and 0 is the answer.
 NOTHING_BOUGHT = "not paid: nothing it buys is counted"
 #: The words of a creature its own ability brings home (:func:`brings_itself_home`), and
@@ -149,7 +151,8 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     families (:class:`Bought`): the links of the payment's own unit, or of its ability's
     key where a family's link names no unit."""
     from mtg_utils._analysis.links import ability_boost_impact as ab
-    from mtg_utils._analysis.links import animated, at_once, back_face, gates
+    from mtg_utils._analysis.links import animated, at_once, back_face, fed, gates
+    from mtg_utils._analysis.links import boost_impact as bi
     from mtg_utils._analysis.links import families as fa
     from mtg_utils._analysis.links import impact as im
     from mtg_utils._analysis.links import save_impact as sv
@@ -161,6 +164,9 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
         paying = gates.unit_named(card, unit)
         if paying is not None and back_face.turns_over(paying):
             return Bought(im.comings(card, board), (TURNED,), counted=True)
+    equips = bi.equips_paid(card, unit, board)
+    if equips is not None:
+        return Bought(equips, (EQUIPS,), counted=True)
     # what the line does: whether it waits on the payment, its option, its family's
     # word, its uses, what it kills (none for another effect)
     does: list[tuple[bool, Any, str, float | None, float | None]] = []
@@ -259,7 +265,7 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
         does = [one for one in does if one[0]]
     if needless and not does:
         return Bought(0.0, tuple(needless))
-    if zeros and not (gap or does or saves):
+    if zeros and not (gap or does or saves) and not fed.feeds_a_line(card, unit):
         # nobody pays for nothing: 0 beside 0
         return Bought(0.0, (NOTHING_BOUGHT,))
     if not (gap or does or saves) and _wakes_it(card, unit):
@@ -497,8 +503,12 @@ def counted(card: dict, board: Board) -> Callable[[DeathLink, float], float]:
     permanents as one use gives up (:func:`price`); any other link's as it is. A token
     given up for a token of the card's own is off the tokens it makes, once."""
     from mtg_utils._analysis.links.token_counts import counted_with_the_tokens
+    from mtg_utils._analysis.links.ways import casualty_paid
 
     def read(link: DeathLink, own: float) -> float:
+        if link.taken:
+            # a casualty the card hands your spells: the share of those casts that pay
+            own *= casualty_paid(link.taken)
         if link.delivery == "state" and link.whose == "self":
             return 0.0  # a Saga creature's own end: its body's stay stops there
         if counted_with_the_tokens(card, link):
@@ -660,7 +670,7 @@ def _there(kinds: Kinds, turn: float) -> dict[str, float]:
     return out
 
 
-def _or_a_card(card: dict, link: DeathLink) -> bool:
+def takes_or_discards(card: dict, link: DeathLink) -> bool:
     """Whether a permanent given up is one way to pay a price a discard also pays, and
     no life or mana does (``having.permanent_arm``)."""
     from mtg_utils._analysis.links import having
@@ -742,7 +752,7 @@ def split(card: dict, link: DeathLink, board: Board) -> dict[str, float]:
         return {}
     made = (own if uses is None else min(own, uses)) * (link.amount or 1)
     made *= buys.chance
-    if _or_a_card(card, link):
+    if takes_or_discards(card, link):
         # "sacrifice an artifact or discard a card": one of the two
         given_up = (
             used * having.permanent_arm(link.types, round(turn), board)
@@ -780,12 +790,15 @@ def _payments(card: dict) -> tuple[DeathLink, ...]:
         # you may pay another way is no loss either, but for the times a discard cannot
         # pay it
         if not is_price(card, link)
-        and (
-            link.option is None
-            or not link.option.choice.endswith(PRICE)
-            or _or_a_card(card, link)
-        )
+        and (not is_an_arm(link) or takes_or_discards(card, link))
     )
+
+
+def is_an_arm(link: DeathLink) -> bool:
+    """Whether a payment is one arm of a price with another way ("sacrifice a creature,
+    discard a card, or pay 4 life")."""
+    choice = link.option.choice if link.option else ""
+    return is_payment(link) and choice.endswith(PRICE)
 
 
 def given(card: dict, board: Board) -> dict[str, tuple[float, list[DeathLink]]]:
@@ -811,7 +824,9 @@ def share(card: dict, link: Any, board: Board, own: float) -> float:  # noqa: AN
     uses = buys.uses
     if uses is None and _uncounted(card, link, board):
         return 0.0
-    return buys.chance * (1.0 if uses is None or own <= uses else uses / own)
+    if uses is not None and own and (buys.counted or uses < own):
+        return buys.chance * uses / own
+    return buys.chance
 
 
 def of_a_discard(card: dict, board: Board) -> Callable[[Any, float], float]:
@@ -819,9 +834,61 @@ def of_a_discard(card: dict, board: Board) -> Callable[[Any, float], float]:
     return lambda link, own: share(card, link, board, own)
 
 
-def of_a_life(card: dict, board: Board) -> Callable[[LifeLink, float], float]:
+@dataclass(frozen=True)
+class _OfALife:
+    """``life_impact.Paying`` of one card on one board."""
+
+    card: dict
+    board: Board
+
+    def __call__(self, link: LifeLink, own: float, /) -> float:
+        from mtg_utils._analysis.links import life_impact as lim
+        from mtg_utils._analysis.links.impact import stays_as
+
+        paid = share(self.card, link, self.board, own)
+        made = lim.mana_it_buys(link, self.card)
+        if made is None or made.kind == "token":
+            return paid  # a token waits for its use
+        if stays_as(self.card) == "other_land":
+            return paid  # a land is tapped each turn
+        held = with_a_use(self.card, (made.ability,), ((0, own),), self.board)
+        return paid * held[0][1] / own if own else paid
+
+    def buys_more(self, ability: str) -> bool:
+        """A mill is none: "mill three cards. Then you may pay {1} and 3 life" mills
+        all the same."""
+        from mtg_utils._analysis.card_reads import whole
+        from mtg_utils._analysis.links.families import FAMILIES
+        from mtg_utils._analysis.links.life_impact import body_links_by_ability
+
+        card = whole(self.card)
+        return ability in body_links_by_ability(card) or any(
+            getattr(link, "ability", "") == ability
+            for fam in FAMILIES
+            if fam.counted is not None and fam.name not in ("life", "mill")
+            for side in fam.sides
+            for link in fam.counted(card, side)
+        )
+
+
+def of_a_life(card: dict, board: Board) -> _OfALife:
     """:func:`share` of ``card``'s life payments (``life_impact.life_moved``)."""
-    return lambda link, own: share(card, link, board, own)
+    return _OfALife(card, board)
+
+
+def declined(card: dict, board: Board) -> frozenset[str]:
+    """The abilities whose life payment the life number declines: their controller's
+    choice, and no number reads what they buy."""
+    from mtg_utils._analysis.links import life_impact as lim
+
+    paid = of_a_life(card, board)
+    return frozenset(
+        link.ability
+        for link in lim.counted_links(card)
+        if link.route == "pay"
+        and lim.chosen_use(link)
+        and not paid.buys_more(link.ability)
+    )
 
 
 def words(card: dict, links: list[DeathLink], board: Board) -> tuple[str, ...]:

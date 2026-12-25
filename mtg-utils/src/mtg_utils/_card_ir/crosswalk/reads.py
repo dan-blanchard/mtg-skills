@@ -5888,6 +5888,17 @@ def keyword_counter_placements(
     return actions + printed + recovered
 
 
+def cast_with_keyword_amount(static_node: TypedMirrorNode) -> int | None:
+    """The number of a keyword a ``CastWithKeyword`` static confers ("has casualty 1",
+    CR 702.153a), ``None`` for a keyword with none."""
+    mode = getattr(static_node, "mode", MISSING)
+    if not (isinstance(mode, MirrorVariant) and mode.key == "CastWithKeyword"):
+        return None
+    kw = _variant_field(mode.inner, "keyword")
+    amount = kw.inner if isinstance(kw, MirrorVariant) else None
+    return amount if isinstance(amount, int) else None
+
+
 def cast_with_keyword_name(static_node: TypedMirrorNode) -> str | None:
     """The keyword a ``CastWithKeyword`` static confers on casts, or ``None``.
 

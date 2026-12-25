@@ -250,6 +250,21 @@ def activation_mana(link: ManaLink) -> float:
     return float(link.mana_in or 0) + link.x * (X_COST_VALUE - 1)
 
 
+def _asked(link: ManaLink, card: dict, board: Board) -> float:
+    """The mana a use of ``link`` asks past the card's own cost: an activation's, or
+    what the copy of a prepared spell is cast for (``faces.copy_mana``)."""
+    from mtg_utils._analysis.links import faces
+
+    copy = faces.copy_mana(card, link.card, board) if link.delivery == "spell" else 0.0
+    return activation_mana(link) + copy
+
+
+def _may_decline(link: ManaLink, card: dict, board: Board) -> bool:
+    """:func:`chooses`, or the copy of a prepared spell ("you may cast a copy"), but
+    a ritual's, whose net holds its own cost."""
+    return chooses(link) or (link.kind != "mana" and _asked(link, card, board) > 0)
+
+
 def _wait(link: ManaLink, board: Board) -> tuple[int, float | None]:
     """How a link's first use is held back after the cast, as
     ``(wait, arrival_share)`` for ``impact.use_turns``: summoning sickness
@@ -695,7 +710,7 @@ def _each_use(
     mana, a token's own activation) is not taken off: the footing of a
     measure that counts every mana spent. With ``share``, in mana that had a
     use (:func:`_had_a_use`)."""
-    asked = 0.0 if gross else activation_mana(link)
+    asked = 0.0 if gross else _asked(link, card, board)
     # the lands the same use takes: gone from the next turn where each can be
     # tapped for mana before it is paid (CR 601.2g: mana abilities are
     # activated before costs are paid), from the turn of use where it gives
@@ -1188,7 +1203,7 @@ def _held_tokens(
     tokens are worth less than what it asks is declined: nothing, as
     :func:`_declined` reads a use in mana that had a use."""
     own_in = _own_mana_in(link, card)
-    asked = activation_mana(link) + _land_drop(link, card)
+    asked = _asked(link, card, board) + _land_drop(link, card)
     later = _opponents_turns(link, board)
     made: list[tuple[int, float]] = []
     paid = 0.0
@@ -1204,7 +1219,7 @@ def _held_tokens(
             (turn + 1, chance * mana * later * (nxt / reach if reach > 0 else 0.0)),
         ]
         batch = [(at, got) for at, got in batch if got]
-        if chooses(link) and (
+        if _may_decline(link, card, board) and (
             reach <= 0
             # the use's own tokens alone, in the games that reach its turn
             or held([(at, got * reach) for at, got in batch]) < cost * reach
@@ -1470,7 +1485,7 @@ def _route_reads(
         _each_use(link, card, board, gross=gross, deck=deck, share=share),
     )
     worth: Callable[[int], float] = each_use
-    if chooses(link):
+    if _may_decline(link, card, board):
         declined = _declined(link, card, board, gross=gross, deck=deck, share=share)
 
         def floored(turn: int) -> float:

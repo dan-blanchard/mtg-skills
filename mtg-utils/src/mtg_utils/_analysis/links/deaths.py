@@ -105,6 +105,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     blink_return,
     cast_held,
     cast_trigger_breadth,
+    cast_with_keyword_amount,
     cast_with_keyword_name,
     chapter_number,
     chosen_by_a_scoped_player,
@@ -143,6 +144,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_subtypes,
     filter_takes_in_card,
     final_chapter,
+    fixed_count,
     given_as_offered,
     has_fixed_count,
     has_structural_legend_rule_off,
@@ -954,6 +956,9 @@ class DeathLink:
     #: it, however ``avoidable``. Read by ``labels.taken_from_you`` alone, and no part
     #: of equality, as ``avoidable`` is not.
     follows_option: bool = field(default=False, compare=False)
+    #: For a casualty the card hands your spells (CR 702.153a), the row of what each
+    #: asks (``data/ways_given.json``): of the casts that can pay, a counted share do.
+    taken: str = ""
     #: The signature of the condition gating a ``conditional`` link
     #: (``terms.condition_leaf``, by ``boosts._condition``) and what it reads
     #: (``reads.condition_reads``, by ``boosts._condition_reads``): what
@@ -8781,6 +8786,7 @@ def death_links(
                         share=share,
                     ),
                     ability=f"{tree.name}|granted:{keyword}",
+                    **_as_often_as_cast(unit.node, keyword),
                 )
             )
     if tree.is_type("Creature") and "Saga" in tree.card_subtypes:
@@ -8904,6 +8910,23 @@ def _chained_to_placements(
         key = next((keys[k] for k in kinds if k in keys), None)
         out.append(replace(link, ability=key, chained=link.ability) if key else link)
     return out
+
+
+def _as_often_as_cast(static: TypedMirrorNode, keyword: str) -> dict[str, Any]:
+    """How often a sacrifice comes that a keyword handed to the spells you cast asks
+    (CR 702.153a): at each cast of the kind it names, the first of a turn alone where it
+    says so, and of a casualty the counted share that pay (:attr:`DeathLink.taken`)."""
+    spells = getattr(static, "affected", None)
+    power = cast_with_keyword_amount(static) if keyword == "Casualty" else None
+    # "the first ... spell you cast each turn": while you have cast none
+    cast = getattr(static, "condition", None)
+    qty = getattr(getattr(cast, "lhs", None), "qty", None)
+    none_yet = fixed_count(getattr(cast, "rhs", None)) == 0
+    first = tag_of(qty) == "SpellsCast" and none_yet
+    return {
+        "rate_event": how_often.casts_of(filter_core_types(spells), (), nth=int(first)),
+        "taken": f"Sacrifice:Creature:{power}" if power else "",
+    }
 
 
 def _keyword_link(

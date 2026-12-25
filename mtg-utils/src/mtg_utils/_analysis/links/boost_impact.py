@@ -3902,12 +3902,59 @@ def _equips(
     board: Board,
 ) -> float:
     """:func:`_asked`'s sum: ``mana`` a equip, ``first`` 1 where the first is paid."""
-    hazard = 1 - board.survives_creature[1]
     return mana * sum(
-        _count(board, turn)["p_at_least_1"]
-        * (first * arrived.get(turn, 0.0) + hazard * (w - arrived.get(turn, 0.0)))
-        * tapped_price_on(turn, "use")
+        equips * tapped_price_on(turn, "use")
+        for turn, equips in _equips_by_turn(first, arrived, out, board)
+    )
+
+
+def _equips_by_turn(
+    first: int,
+    arrived: Mapping[int, float],
+    out: tuple[tuple[int, float], ...],
+    board: Board,
+) -> tuple[tuple[int, float], ...]:
+    """The equips paid for on each turn (:data:`EQUIPS`)."""
+    hazard = 1 - board.survives_creature[1]
+    return tuple(
+        (
+            turn,
+            _count(board, turn)["p_at_least_1"]
+            * (first * arrived.get(turn, 0.0) + hazard * (w - arrived.get(turn, 0.0))),
+        )
         for turn, w in out
+    )
+
+
+def equips_paid(card: dict, unit: str, board: Board) -> float | None:
+    """How often the equip of the unit named ``unit`` (CR 702.6a) is paid for over a
+    game (:data:`EQUIPS`), each face of a card with two on its own casts: how often a
+    price of it that is no mana is. ``None`` where the unit is no attach of the card's
+    own, or its creature's gain has no number."""
+    from mtg_utils._analysis.links import faces
+
+    halves = [(half.card, half.board) for half in faces.reads(card, board)]
+    for one, on in halves or [(card, board)]:
+        links = card_boost_links(one)
+        statics = _bearer_statics(one)
+        paid = any(
+            lk.unit == unit and _moves_on(lk) and lk.delivery.startswith("activated")
+            for lk in links
+        )
+        if paid and statics and _attached_kind(one) == EQUIPMENT:
+            out, _once = _profile(statics[0], one, on, [])
+            rows = _equips_by_turn(
+                0 if _put_on(one) else 1, dict(arrival_rows(one, on)), out, on
+            )
+            return sum(equips for _turn, equips in rows)
+    return None
+
+
+def _put_on(card: dict) -> bool:
+    """Whether the card's own arrival attaches it at no further cost."""
+    brought = _own_bearer(card) and not _bearer_paid(card)
+    return brought or any(
+        _moves_on(lk) and lk.own_moment for lk in card_boost_links(card)
     )
 
 
@@ -3926,12 +3973,8 @@ def _asked(
     seam's forced share (decision 24)."""
     if not link.delivery.startswith("activated") or not link.mana_in:
         return 0.0
-    links = card_boost_links(card)
-    put = (_own_bearer(card) and not _bearer_paid(card)) or any(
-        _moves_on(lk) and lk.own_moment for lk in links
-    )
     arrived = dict(arrival_rows(card, board))
-    return _equips(link.mana_in, 0 if put else 1, arrived, out, board)
+    return _equips(link.mana_in, 0 if _put_on(card) else 1, arrived, out, board)
 
 
 def _mirror(link: BoostLink, card: dict, board: Board, kind: str) -> Part:
