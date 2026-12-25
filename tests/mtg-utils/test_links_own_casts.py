@@ -454,15 +454,18 @@ def test_a_save_is_worth_its_own_casts_over_the_casts_of_the_measured_ones():
     assert 0.98 <= got.kept / before.kept <= 1.04
 
 
-def test_an_ambush_is_worth_its_own_casts_over_its_kinds():
-    """The rows of a flash creature hold its arrivals on their turn and no count of all
-    its casts: its kind's stand for them."""
+def test_an_ambush_is_worth_its_own_casts_over_those_of_the_rows_cards():
+    """The rows were counted on flash cards, which are cast less often than the other
+    cards of their mana value: a card's own casts are over theirs."""
     card = testkit.test_card("Brineborn Cutthroat")
     way, on = _read_on("Brineborn Cutthroat", COUNTED)
-    ratio, _inputs = ai._on_board(way, on)
-    own, kind = sum(oc.of(card).casts), sum(_casts(card, LIMITED).values())
-    assert ratio == pytest.approx(own / kind)
-    assert ratio != pytest.approx(1, abs=0.01)
+    row = ai.ambush_inputs()["rows"]["MAIN|small"]
+    assert 0.70 <= row["own_casts"] <= 0.78
+    ratio, _inputs = ai._on_board(way, on, row)
+    assert ratio == pytest.approx(sum(oc.of(card).casts) / row["own_casts"])
+    kind = sum(_casts(card, LIMITED).values())
+    assert row["own_casts"] < kind - 0.05
+    assert ai._on_board(card, LIMITED, row)[0] == pytest.approx(1)
 
 
 # ── Counterspells ─────────────────────────────────────────────────────────────
