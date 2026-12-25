@@ -33,7 +33,8 @@ Fierce's Bears) counts in the group's static, one a use, each an average creatur
 that copies itself as it is cast has a second of itself beside it (CR 608.3f): Brass Knuckles' "two or more Equipment",
 1.07 to 3.9 points. "As long as you control a <kind>" on a boost asks the card's own too. A "{T}: Add" a static hands
 to a kind the card makes is each such permanent's on every own turn, no more one tap a game: Path of Annihilation's
-Spawns 1.17 to 2.1 mana that had a use, Night of the Sweets' Revenge's Food .24 to .53.
+Spawns 1.17 to 2.0 mana that had a use, Night of the Sweets' Revenge's Food .24 to .39. Each number of them that may
+be there has its own use, never their mean, which is none where a turn holds less than half of one (Insidious Roots .15).
 
 **An event its own line brings** (`fed.py`): "whenever a creature card leaves your graveyard" is set off by the card's
 own line that takes one out (Along the Crooked Way .91 to 3.7 points); "each opponent discards a card" is the opponents'

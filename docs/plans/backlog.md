@@ -8978,4 +8978,9 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **A deck built round a type** (G781, outside limited): "whenever a Goblin you control dies" reads the played cards' share of Goblins,
   LOW for the deck that runs the card; the deck's own list is what would say it.
 - **An incubated token's other face** is no Phyrexian of the card's own yet (Gift of Compleation).
+- **Creatures with a +1/+1 counter** ("each creature you control with a +1/+1 counter on it has trample": 22 limited lines on cards
+  that put the counters themselves, Ainok Bond-Kin, Badgermole, High Sentinels of Arashin) read the one stated share; the card's own
+  counters stand nowhere beside it. LOW.
+- **A price paid with one token of its own that two abilities ask** (Greta, Sweettooth Scourge's one Food, Nemata, Primeval Warden), or
+  whose maker no file rates (Professional Face-Breaker), stays at one use: 15 limited lines.
 - **The tap of a token that copies its maker** (The Notary Hobbits: each of the two makes mana too) is in no figure.

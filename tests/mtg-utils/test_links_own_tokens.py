@@ -344,3 +344,11 @@ def test_a_price_of_its_own_tokens_two_abilities_ask_is_no_chance():
     for link in prices:
         assert link.unpriced == ()
         assert (link.counter_uses.each, link.counter_uses.start) == (1, 1)
+
+
+def test_a_tap_handed_to_less_than_one_token_a_turn_still_had_a_use():
+    # Insidious Roots makes .23 Plants a game: .06 to .23 creature tokens there a turn,
+    # one mana of each, a quarter to a third of it with a use. Rounded to none was 0
+    card = test_card("Insidious Roots")
+    used = mana_use.mana_with_a_use(card, LIMITED).yours
+    assert 0.1 < used < 0.2

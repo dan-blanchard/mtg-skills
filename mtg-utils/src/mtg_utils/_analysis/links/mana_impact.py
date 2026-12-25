@@ -556,11 +556,7 @@ def _amount(
     if link.amount is not None:
         return float(link.amount)
     if link.counts.startswith(_HANDED):
-        key = link.counts.removeprefix(_HANDED)
-        found = levels_of(
-            key, card or {}, board, turn, out=False, itself=False, asker=link
-        )
-        return sum(n * share for n, share in found)
+        return sum(n * p for n, p in _handed_to(link, card or {}, board, turn))
     if link.counts == "tribe" and card and turn:
         counted = _of_a_type(link, card, board, turn)
         if counted is not None:
@@ -571,6 +567,15 @@ def _amount(
 #: A count of the permanents a static hands its mana ability to (a key of ``how_many``
 #: after it).
 _HANDED = "handed:"
+
+
+def _handed_to(
+    link: ManaLink, card: dict, board: Board, turn: int
+) -> tuple[tuple[int, float], ...]:
+    """How many permanents a static hands ``link``'s mana ability to are there on own
+    turn ``turn``, each number with its chance."""
+    key = link.counts.removeprefix(_HANDED)
+    return levels_of(key, card, board, turn, out=False, itself=False, asker=link)
 
 
 def _tapped_by_its_own(link: ManaLink, card: dict) -> ManaLink:
@@ -850,6 +855,14 @@ def _each_use(
         def net(turn: int) -> float:
             return _amount(link, board, turn, card, deck) - cost - drop - taken(turn)
 
+        if share is not None and link.counts.startswith(_HANDED):
+            # one mana of each permanent there: the share of each number of them, never
+            # of their mean, which is none where a turn has less than half of one
+            used: UseShare = share
+            return lambda turn: sum(
+                p * used(turn, n - cost - drop - taken(turn))
+                for n, p in _handed_to(link, card, board, turn)
+            )
         if share is not None:
             # its net on the turn of use, at that turn's share (:func:`_had_a_use`)
             return lambda turn: share(turn, net(turn))
