@@ -910038,6 +910038,153 @@
     "type_line": "Artifact Creature — Golem // Land"
    }
   },
+  "Golden Ratio": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Draw a card for each different power among creatures you control.",
+       "duration": null,
+       "effect": {
+        "count": {
+         "qty": {
+          "filter": {
+           "controller": "You",
+           "properties": [],
+           "type": "Typed",
+           "type_filters": [
+            "Creature"
+           ]
+          },
+          "qualities": [
+           "Power"
+          ],
+          "type": "ObjectCountDistinct"
+         },
+         "type": "Ref"
+        },
+        "target": {
+         "type": "Controller"
+        },
+        "type": "Draw"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Green",
+      "Blue"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "Green",
+       "Blue"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "626fbddb-3963-4dd2-8507-9777ed66bbbc"
+      ]
+     },
+     "name": "Golden Ratio",
+     "non_ability_text": null,
+     "oracle_text": "Draw a card for each different power among creatures you control.",
+     "power": null,
+     "printings": [
+      "STX"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2021-04-16",
+       "text": "Creatures have different power if their powers are not equal. For example, if you have a creature with 2 power, two creatures with 1 power, and a creature with -1 power, you will draw three cards as Golden Ratio resolves."
+      }
+     ],
+     "scryfall_oracle_id": "724700ad-1e4e-4cbc-af7f-0b3b87ed4bc8",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 3.0,
+    "color_identity": [
+     "G",
+     "U"
+    ],
+    "colors": [
+     "G",
+     "U"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}{G}{U}",
+    "name": "Golden Ratio",
+    "oracle_id": "724700ad-1e4e-4cbc-af7f-0b3b87ed4bc8",
+    "oracle_text": "Draw a card for each different power among creatures you control.",
+    "type_line": "Sorcery"
+   }
+  },
   "Golden Sidekick": {
    "phase_records": [
     {
@@ -1278987,6 +1279134,158 @@
     "oracle_id": "31b18e10-c74d-4384-a0e2-def0b3ec4799",
     "oracle_text": "When an opponent casts a spell, sacrifice this enchantment and counter that spell.",
     "type_line": "Enchantment"
+   }
+  },
+  "Lunar Insight": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Draw a card for each different mana value among nonland permanents you control.",
+       "duration": null,
+       "effect": {
+        "count": {
+         "qty": {
+          "filter": {
+           "controller": "You",
+           "properties": [],
+           "type": "Typed",
+           "type_filters": [
+            "Permanent",
+            {
+             "Non": "Land"
+            }
+           ]
+          },
+          "qualities": [
+           "ManaValue"
+          ],
+          "type": "ObjectCountDistinct"
+         },
+         "type": "Ref"
+        },
+        "target": {
+         "type": "Controller"
+        },
+        "type": "Draw"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Blue"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "Blue"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "0a80f2eb-e34a-4f39-a831-d6fb42f6b4cc",
+       "605c9474-f9d1-4123-aafa-dd41950ea112",
+       "a9a159f6-fecf-4bdd-b2f8-a9665a5cc32d",
+       "cdec49a8-508d-4c4b-a60f-4cbeea56f4cd"
+      ]
+     },
+     "name": "Lunar Insight",
+     "non_ability_text": null,
+     "oracle_text": "Draw a card for each different mana value among nonland permanents you control.",
+     "power": null,
+     "printings": [
+      "FDN",
+      "PFDN"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2024-11-08",
+       "text": "If a permanent you control has {X} in its mana cost, X is 0 for the purpose of determining its mana value."
+      }
+     ],
+     "scryfall_oracle_id": "56b4a2f7-2d35-4d05-8d26-4f9f16c5f9f5",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 3.0,
+    "color_identity": [
+     "U"
+    ],
+    "colors": [
+     "U"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}{U}",
+    "name": "Lunar Insight",
+    "oracle_id": "56b4a2f7-2d35-4d05-8d26-4f9f16c5f9f5",
+    "oracle_text": "Draw a card for each different mana value among nonland permanents you control.",
+    "type_line": "Sorcery"
    }
   },
   "Lunar Mystic": {
@@ -1966815,6 +1967114,163 @@
     "oracle_id": "b34b5b3f-7f17-4292-814e-634408a5d7a5",
     "oracle_text": "Choose a color. Sudden Demise deals X damage to each creature of the chosen color.",
     "type_line": "Sorcery"
+   }
+  },
+  "Sudden Insight": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Draw a card for each different mana value among nonland cards in your graveyard.",
+       "duration": null,
+       "effect": {
+        "count": {
+         "qty": {
+          "filter": {
+           "controller": "You",
+           "properties": [
+            {
+             "type": "InZone",
+             "zone": "Graveyard"
+            }
+           ],
+           "type": "Typed",
+           "type_filters": [
+            "Card",
+            {
+             "Non": "Land"
+            }
+           ]
+          },
+          "qualities": [
+           "ManaValue"
+          ],
+          "type": "ObjectCountDistinct"
+         },
+         "type": "Ref"
+        },
+        "target": {
+         "type": "Controller"
+        },
+        "type": "Draw"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Instant"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Blue"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 4,
+      "shards": [
+       "Blue",
+       "Blue"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "06ec3c87-d5aa-4f8a-a9bf-ef4e38e21ad1"
+      ]
+     },
+     "name": "Sudden Insight",
+     "non_ability_text": null,
+     "oracle_text": "Draw a card for each different mana value among nonland cards in your graveyard.",
+     "power": null,
+     "printings": [
+      "AFR",
+      "J25"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2021-07-23",
+       "text": "Although land cards aren't considered, nonland cards with mana value 0 are. For example if the cards in your graveyard are an artifact card with mana cost {X} and a sorcery card with mana cost {2}{U}, you'll draw two cards."
+      },
+      {
+       "date": "2021-07-23",
+       "text": "If a card in your graveyard has {X} in its mana cost, X is 0 when determining that card's mana value."
+      }
+     ],
+     "scryfall_oracle_id": "8e0b605f-2095-4189-8c71-9d1ac93db42e",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 6.0,
+    "color_identity": [
+     "U"
+    ],
+    "colors": [
+     "U"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{4}{U}{U}",
+    "name": "Sudden Insight",
+    "oracle_id": "8e0b605f-2095-4189-8c71-9d1ac93db42e",
+    "oracle_text": "Draw a card for each different mana value among nonland cards in your graveyard.",
+    "type_line": "Instant"
    }
   },
   "Suffer the Past": {

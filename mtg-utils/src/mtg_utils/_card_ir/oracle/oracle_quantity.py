@@ -180,6 +180,27 @@ def _colors(ctx: ParseContext) -> comb.Parser[dict]:
     )
 
 
+#: Phase's ``SharedQuality`` of what objects differ in.
+_QUALITIES = {"mana value": "ManaValue", "power": "Power", "color pair": "Color"}
+_DIFFER_IN = one_of(_QUALITIES | {f"{said}s": q for said, q in _QUALITIES.items()})
+_OF_A_PAIR = {"type": "ColorCount", "comparator": "EQ", "count": 2}
+
+
+def _different(ctx: ParseContext) -> comb.Parser[dict]:
+    """ "Different mana values among cards in your graveyard", "for each different power
+    among creatures you control", "different color pairs among permanents you control
+    that are exactly two colors": of two colors each, so those that differ in their
+    colors differ in their pair (CR 105.5)."""
+
+    def count(read: list) -> dict | None:
+        differ, (kinds, _joints) = read
+        if differ == "Color" and any(_OF_A_PAIR not in f.properties for f in kinds):
+            return None
+        return _ref("ObjectCountDistinct", filter=joined(kinds), qualities=[differ])
+
+    return map_opt(say("different", _DIFFER_IN, "among", filters(ctx)), count)
+
+
 _SEVERAL = one_of({f"{kind}s": kind for kind in CALLED})
 
 
@@ -352,7 +373,7 @@ def counted(ctx: ParseContext) -> comb.Parser[dict]:
             _objects(ctx),
             those(ctx),
         )
-        there = comb.alt(_colors(ctx), *kinds)
+        there = comb.alt(_colors(ctx), _different(ctx), *kinds)
         what = comb.alt(zones, there)
         return what.run(s)
 

@@ -395,10 +395,16 @@ def _in_a_block(ctx: ParseContext) -> comb.Parser[dict]:
     return say(_BLOCKED, whom, _IN_WHICH).map(paired)
 
 
+#: "Permanents that are exactly two colors" (CR 105.2).
+_OF_SO_MANY_COLORS = say(
+    comb.alt(lit("that's"), lit("that are")), "exactly", NUMBER, "colors"
+).map(lambda read: _prop("ColorCount", comparator="EQ", count=read[1]))
+
+
 def _beside_the_noun(ctx: ParseContext) -> comb.Parser[dict]:
     """What a kind of object is said to have, or to be to another object."""
     among = comb.Parser(lambda s: _of_the_group(ctx, s))
-    itself = comb.alt(_THAN_ITS_OWN, _PARITY, among)
+    itself = comb.alt(_THAN_ITS_OWN, _PARITY, _OF_SO_MANY_COLORS, among)
     return comb.alt(WITH, itself, _sharing(ctx), _attached(ctx), _in_a_block(ctx))
 
 

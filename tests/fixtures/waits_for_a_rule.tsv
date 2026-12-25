@@ -36,7 +36,6 @@ OWN	Glimpse the Impossible	test_links_words_as_figures.py::test_a_tokens_ability
 OWN	Rogue Class	test_links_packet_effects_4.py::test_a_line_another_line_or_the_games_carry[Rogue Class-2-N10]
 Q1	Anzrag's Rampage	test_phase_gaps_resources.py::test_anzrags_rampage_exiles_the_top_cards
 Q1	Fall of Cair Andros	test_links_packet_bodies_1.py::test_what_a_counted_made_body_counts[Fall of Cair Andros--n:some]
-Q1	Niv-Mizzet, Guildpact	test_phase_gaps_resources.py::test_niv_mizzet_guildpacts_three_verbs_are_read
 Q1	Officious Interrogation	test_phase_gaps_resources.py::test_officious_interrogation_investigates
 Q3	Flotsam // Jetsam	test_links_p2_cards_1.py::test_a_free_cast_spells_exile_is_a_step
 S1	Aether Refinery	test_links_token_count.py::test_the_token_count_reads_the_rows_deleted[Aether Refinery-0.8367]

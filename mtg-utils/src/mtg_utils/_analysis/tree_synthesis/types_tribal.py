@@ -42,6 +42,7 @@ from mtg_utils._card_ir.crosswalk import (
     change_zone_dirs,
     color_change_kinds,
     color_count_preds,
+    count_distinct_operand_filter,
     count_operand_filter,
     effect_filter,
     filter_controller,
@@ -534,7 +535,11 @@ def has_structural_multicolor_matters(tree: ConceptTree) -> bool:
             continue
         if mana_restricted_to_multicolored(c.node) or is_of_each_color_pair(c.node):
             return True
-        for filt in (effect_filter(c.node), count_operand_filter(c.node)):
+        for filt in (
+            effect_filter(c.node),
+            count_operand_filter(c.node),
+            count_distinct_operand_filter(c.node),
+        ):
             if filt is not None and _has_multicolor_count_pred(filt):
                 return True
     for unit in tree.units:

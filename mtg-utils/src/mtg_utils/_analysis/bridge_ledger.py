@@ -7117,17 +7117,17 @@ def _event_opened_parked_damage_unlinked(tree: ConceptTree) -> bool:
     return _event_opened_parked_damage(tree) and _no_removal_link(tree)
 
 
-# Nine burns to any target phase v0.133.0 parks with an amount it cannot bind (a
-# power, a count, an X "where X is ..."): the leave walk reads a parked damage
-# only where its clause states a fixed amount (``deaths._recovered_amount``, over
+# Burns to any target phase v0.133.0 parks with an amount it cannot bind (a power, a
+# count, an X "where X is ..."): the leave walk reads a parked damage only where its
+# clause states a fixed amount (``deaths._recovered_amount``, over
 # ``clause_grammar.stated_damage``) and holds the rest rather than read them as a
 # kill of any creature. Ian the Reckless ("deal damage equal to its power to you
 # and any target"), Morgue Burst, Rumbling Aftershocks, Sentinel Tower and
-# Voracious Dragon park the damage clause; Mount Velus Manticore, Niv-Mizzet,
-# Guildpact, Porcuparrot and Zenith Flare park the "where X is ..." their damage
-# deals. The read is of the clause the recovery stage reads as damage
-# (``recovered_by`` "damage"), so the same "where X" parked on another verb is
-# none of these (Archipelagore's tap, Insatiable Hemophage's life loss).
+# Voracious Dragon park the damage clause; Mount Velus Manticore, Porcuparrot and
+# Zenith Flare park the "where X is ..." their damage deals. The read is of the
+# clause the recovery stage reads as damage (``recovered_by`` "damage"), so the same
+# "where X" parked on another verb is none of these (Archipelagore's tap, Insatiable
+# Hemophage's life loss).
 _COUNTED_PARKED_DAMAGE_RX = re.compile(
     r"^(?:deal damage equal to its power to you and any target"
     r"|deal damage to any target equal to the power of the card returned this way"
@@ -7135,8 +7135,6 @@ _COUNTED_PARKED_DAMAGE_RX = re.compile(
     r"|deal damage to any target equal to 1 plus the number of instant and sorcery "
     r"spells cast before that spell"
     r"|where X is the number of card types the discarded card has"
-    r"|where X is the number of different color pairs among permanents you control "
-    r"that are exactly two colors"
     r"|where X is the number of times ~ has mutated"
     r"|where X is the number of cards with a cycling ability in your graveyard)$",
     re.IGNORECASE,
@@ -7453,7 +7451,7 @@ BRIDGES.update(
                     key="removal",
                     kind="upstream_parse_failure",
                     todo=_upstream(
-                        "nine burns to any target parked with an amount phase cannot "
+                        "burns to any target parked with an amount phase cannot "
                         "bind (a power, a count, an X). Retires card by card on the "
                         "bump that types each amount, or once the leave walk reads a "
                         "parked damage of a counted amount (``deaths."

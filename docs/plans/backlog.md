@@ -2173,7 +2173,7 @@ labels: the link gaps the census found", 2026-12-13; census
 - **A recovered damage clause of no stated amount is held** (fix round 1): an X or a count
   the shared grammar cannot place is not read as a kill of any creature
   (`deaths._recovered_amount`): Porcuparrot (the times it mutated, 0 unless it mutated),
-  Mount Velus Manticore, Zenith Flare, Niv-Mizzet, Guildpact, Morgue Burst, Ian the
+  Mount Velus Manticore, Zenith Flare, Morgue Burst, Ian the
   Reckless, Voracious Dragon (Goblins devoured), Rumbling Aftershocks (times kicked; its
   "kicked spell" qualifier is a condition by G48), Sentinel Tower (its trigger phase cannot
   type), Toralf, God of Fury's excess, Invasion of Tarkir's "X plus 2", and the planeswalker
@@ -3678,9 +3678,7 @@ labels: the link gaps the census found", 2026-12-13; census
   Vraska, Swarm's Eminence (typed a planeswalker without the creature, into every removal
   row at 0), and the returns of Far Traveler, Constricting Sliver and Estrid's Invocation.
   (c) No sacrifice link (their `edict_makers` keys kept by ledger rows since the slice "the
-  edict lane is a label"): Desolation (the parked "each player who tapped a land for mana
-  this turn sacrifices a land": `_recovered_link` reads creatures only, and no record
-  holds the per-player condition) and Choice of Damnations (phase types "all but that many
+  edict lane is a label"): Choice of Damnations (phase types "all but that many
   permanents" as one untyped permanent: a `misparsed_shapes` row to a keep-N under the "If
   you don't" outcome). (d) THE DEATH AND SACRIFICE PAGES STILL READ `edict_makers` WHOLE
   (`need_reads._DEATH_FEED_KEYS`, the keyed fallback beside the death links; the
@@ -3756,9 +3754,9 @@ labels: the link gaps the census found", 2026-12-13; census
   gain seven cards under it. (c) Inevitable End's giver is `chosen` (the
   enchanted creature's controller, a permanent the Aura's controller targeted, CR 303.4a),
   where the census's probe read gave `each`.
-  (d) The key and the edict walk now differ on one legal card, Desolation (its ledger
-  row: phase parks the sacrifice, and the walk reads no parked land sacrifice), counting
-  the walk's untyped answers (the review's figure was 18); by typed answers the key also
+  (d) The key and the edict walk differed on one legal card, Desolation (read by our own
+  parser since), counting the walk's untyped answers (the review's figure was 18); by typed
+  answers the key also
   holds Choice of Damnations, Make an Example and Malik, Grim Manipulator, which the walk
   answers with no type. Two link gaps the walk's census saw (`~/mtg/tuner-work/cause-graph/drafts/design-edict-walk.md`,
   A3): Make an Example's link ("Each opponent sacrifices the creatures in their chosen
@@ -6253,9 +6251,9 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   (census at v0.133.0 after the reads block; 28 recovered): Commander Liara
   Portyr's "cost {X} less" binding (its `unparsed_quantity` twin holds the
   verb) and Florian, Voldaren Scion's and Surveyor's Scope's look / search,
-  whose following moves phase types (no signal is lost). Niv-Mizzet,
-  Guildpact's damage and draw and Magus of the Mind's impulse exile are read
-  since the v0.133.0 reads block (Concert Kaboomist by our own parser). A
+  whose following moves phase types (no signal is lost). Magus of the Mind's
+  impulse exile is read since the v0.133.0 reads block (Concert Kaboomist and
+  Niv-Mizzet, Guildpact by our own parser). A
   `where_x_binding` residue is read from its instruction alone, never the
   "where X is …" half (Dan's ruling on Bound // Determined, 2026-11-25).
 
@@ -8727,7 +8725,7 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
   read whole (Wildgrowth Archaic: two colours ask three mana, HIGH).
 - **Sentences phase leaves out or writes short** (rules of our parser): what a look may take (You Meet in a
   Tavern, Rip, Spawn Hunter, Getaway Barrel); a second look under "if you don't" (Planar Genesis); a cast per graveyard
-  (Flotsam // Jetsam); unlocked doors as a count (Smoky Lounge // Misty Salon); the gift of Octomancer; Cat Collector's
+  (Flotsam // Jetsam); the gift of Octomancer; Cat Collector's
   "for the first time each turn"; Arrow Storm's "instead".
 - **Lanes that read low on purpose**: a put "from your hand or graveyard" gives no graveyard signal (Liberated Livestock and 21
   others); the counters a spell just cast enters with are phase's `AddTargetReplacement`, which no lane reads (four cards);
@@ -8750,7 +8748,7 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
 - **Read on v0.133.0 by a hand-made row, unread until a parser rule types the sentence** (the rows of the slices laid over
   the move; the readings of the links stand ready, with the figures their tests held): Axebane Ferox, Bewitching
   Leechcraft, Case of the Locked Hothouse (the play beside the look), Danitha, Benalia's Hope (two zones, attached),
-  Disa the Restless, Freelance Muscle, Invasion of Fiora's back, Invasive Surgery, Karn's Sylex, Kaya, Spirits'
+  Disa the Restless, Freelance Muscle, Invasive Surgery, Karn's Sylex, Kaya, Spirits'
   Justice, Keen-Eared Sentry, Mage's Attendant (the token's own ability), Mordenkainen, Pick the Brain, See the
   Unwritten, Squee, Dubious Monarch (its second cast), The Balrog, Durin's Bane, Timeline Culler, Titania, Rugged
   Rumbler (its ward), Ugin's Labyrinth (which card is taken back), Weftwalking, Wild Shape, Zariel, Archduke of

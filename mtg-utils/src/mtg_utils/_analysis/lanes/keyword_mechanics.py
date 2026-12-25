@@ -43,6 +43,7 @@ from mtg_utils._card_ir.crosswalk import (
     condition_tags,
     control_recipient_scope,
     corrected_scope,
+    count_distinct_operand_filter,
     count_operand_filter,
     count_operand_qty,
     counter_kind,
@@ -1211,6 +1212,7 @@ def _predicate_build_around(tree: ConceptTree) -> list[Signal]:
             site="answer" if answers_its_target(c.node) else "payoff",
         )
         handle(count_operand_filter(c.node), c.raw)
+        handle(count_distinct_operand_filter(c.node), c.raw)
     for unit in tree.units:
         # ADR-0038 W3 batch 2 unit 5: every static-ability DEF reachable
         # from this unit (top-level OR nested inside a one-shot
