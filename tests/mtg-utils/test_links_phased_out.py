@@ -1,7 +1,7 @@
 """A creature of yours phased out is out of every answer's reach until your next turn
 (CR 702.26b; ADR-0070, the amendment "saves, and keywords for a turn"): at instant
 speed the counted row of the instants that stop an aimed answer; before the spell's own
-sweep one creature for each time it was kicked.
+sweep one creature for each time it was kicked. An opponent's is away for one round.
 """
 
 from __future__ import annotations
@@ -9,7 +9,10 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import deaths
 from mtg_utils._analysis.links import families as fa
+from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import phased_impact as ph
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import save_impact as si
 from mtg_utils._analysis.links.impact import BOARDS
@@ -72,6 +75,55 @@ def test_a_sweep_s_own_save_says_how_many_it_names():
     assert si.from_its_sweep(link, test_card("Temporal Firestorm"))
     (link,) = pr.card_protection_links(test_card("Slip Out the Back"))
     assert not si.from_its_sweep(link, test_card("Slip Out the Back"))
+
+
+def _removed(name: str) -> float:
+    read = card_readout(test_card(name), LIMITED)
+    return sum(
+        figure.value
+        for family in read.families
+        if family.family == "removal"
+        for figure in family.figures
+        if (figure.part, figure.unit) == ("theirs", fa.CREATURES_REMOVED)
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # by hand: about .9 creatures a game, less the .29 black ones it exiles, for one
+        # round of the 4 to 5 a creature has left: .13
+        ("Divine Smite", 0.07, 0.22),
+        # one of three options, whole: .9 for one round of 4 to 5
+        ("Sapphire Charm", 0.10, 0.30),
+    ],
+)
+def test_theirs_phased_out_is_away_for_one_round(name, low, high):
+    card = test_card(name)
+    (link,) = ph.phased_links(card)
+    assert low < ph.link_away(card, link, LIMITED) < high
+    # beside what the same spell takes for good, never in place of it
+    for_good = im.impact(card, LIMITED, "theirs")[0]
+    assert _removed(name) == pytest.approx(for_good + ph.away(card, LIMITED))
+    assert "PhaseOut" not in _open(name)
+
+
+def test_a_round_is_less_than_a_removal_for_good():
+    (link,) = ph.phased_links(test_card("Divine Smite"))
+    assert 0.10 < im.kept_away(test_card("Divine Smite"), link, LIMITED) < 0.40
+
+
+# invariant: whoever reads what makes a creature leave finds none that is phased out
+@pytest.mark.parametrize("name", ["Divine Smite", "Sapphire Charm"])
+def test_the_leave_links_hold_no_phasing(name):
+    links = deaths.card_leave_links(test_card(name))
+    assert all(link.verb != "PhaseOut" for link in links)
+
+
+@pytest.mark.parametrize("name", ["Slip Out the Back", "Clever Concealment"])
+def test_yours_phased_out_takes_nothing_of_theirs(name):
+    assert ph.phased_links(test_card(name)) == ()
+    assert _removed(name) == 0
 
 
 # invariant: a body that phases itself out by an ability, and one another phases, stand

@@ -84,3 +84,17 @@ def test_what_the_other_readers_hold_stands():
         0.103, abs=0.01
     )
     assert GIVEN not in _boosts("Molten Primordial")
+
+
+def test_a_creature_is_given_up_as_often_as_it_buys_something():
+    """Butcher of the Horde gives a creature up for one of three keywords: haste on the
+    turn it comes, on .5 to .7 of its copies' games, beside the .49 of the other two."""
+    read = card_readout(test_card("Butcher of the Horde"), LIMITED)
+    (paid,) = (
+        figure.value
+        for family in read.families
+        if family.family == "removal"
+        for figure in family.figures
+        if figure.part == "yours: paid"
+    )
+    assert 0.55 < paid < 0.65

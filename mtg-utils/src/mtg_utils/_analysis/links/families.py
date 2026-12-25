@@ -139,6 +139,7 @@ from mtg_utils._analysis.links import mill as ml
 from mtg_utils._analysis.links import mill_impact as mm
 from mtg_utils._analysis.links import noncreature_impact as nc
 from mtg_utils._analysis.links import paid as pa
+from mtg_utils._analysis.links import phased_impact as ph
 from mtg_utils._analysis.links import plan_value as pv
 from mtg_utils._analysis.links import prices as asked
 from mtg_utils._analysis.links import protection as pr
@@ -914,6 +915,17 @@ def _counter_value(
     return got.value
 
 
+def _phased(card: dict, side: str | None) -> tuple[DeathLink, ...]:
+    """The opponents' creatures a spell phases out for a round (``phased_impact``)."""
+    return ph.phased_links(card) if _sided(side) == "theirs" else ()
+
+
+def _leave_built(card: dict, side: str | None) -> tuple[DeathLink, ...]:
+    """Every leave link of a side, and beside them what only phases out: gone for a
+    round, so no reader of what makes a creature leave finds it (CR 702.26b)."""
+    return (*deaths.card_leave_links(card, _share(side)), *_phased(card, side))
+
+
 def _leave_counted(card: dict, side: str | None) -> list[DeathLink]:
     """The removal number's counted links and, beside them, the leave links it does
     not count (``creature`` false) that the count of noncreature removals sizes
@@ -922,8 +934,8 @@ def _leave_counted(card: dict, side: str | None) -> list[DeathLink]:
     "not counted"."""
     sided = _sided(side)
     share = im.side_share(sided)
-    built = list(deaths.card_leave_links(card, share))
-    removal = im.counted_links(card, share=share)
+    built = list(_leave_built(card, side))
+    removal = [*im.counted_links(card, share=share), *_phased(card, side)]
     mine = nc.counted_links(card, sided)
     blinked = bk.counted_links(card, sided)
     placed = dict(zip(positions(removal, built), removal, strict=True))
@@ -1002,6 +1014,9 @@ def _leave_value(
     creatures added), its input the part's status. What its line waits for reads the
     card's own figure's chance (``gates.settled``)."""
     link = gates.settled(link, card, board)
+    if link.to == im.PHASED_OUT:
+        note("stated")
+        return ph.link_away(card, link, board)
     if bk.reads_link(link, _sided(side)):
         got = bk.link_events(card, link, board, _sided(side))
         if got:
@@ -1286,7 +1301,8 @@ def _leave_read(
         # a wait for a fight alone says its own (G787)
         Figure(
             "theirs",
-            im.impact(card, board, "theirs")[0],
+            # what a spell only phases out takes another creature than its kill
+            im.impact(card, board, "theirs")[0] + ph.away(card, board),
             CREATURES_REMOVED,
             QUICK
             if any(k.handed_back and im.kept_away(card, k, board) < 1 for k in own)
@@ -1418,9 +1434,10 @@ def _leave_used(card: dict, link: DeathLink, side: str | None, board: Board) -> 
 def _boost_used(
     card: dict, link: BoostLink, _side: str | None, board: Board
 ) -> float | None:
-    """The uses of a one-turn boost an ability brings; no other boost counts any."""
+    """The uses of a one-turn boost an ability brings, and of the haste given to a
+    creature that arrives; no other boost counts any."""
     if not ab.ability_link(link, card):
-        return None
+        return bi.link_boosted(link, card, board).uses or None
     return ab.link_ability_boost(link, card, board).uses or None
 
 
@@ -2558,7 +2575,7 @@ FAMILIES: tuple[Family, ...] = (
         "leave",
         units=(CREATURES_REMOVED, NONCREATURE_REMOVED, BLINKS, REUSES),
         label="removal",
-        built=lambda card, side: deaths.card_leave_links(card, _share(side)),
+        built=_leave_built,
         # the removal number's links, and beside them those the count of
         # noncreature removals sizes (slice A1) and the count of blinks's
         counted=_leave_counted,

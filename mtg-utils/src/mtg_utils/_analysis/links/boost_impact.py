@@ -2141,6 +2141,7 @@ def _bought_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part 
         inputs=((OWN_HASTE, STATED),),
         life=life * share,
         asked=link.mana_in * sum(w * tapped_price_on(t, "use") for t, w in paid),
+        uses=sum(w for _t, w in paid),
     )
     return qp.marked(part, qp.row(GIVEN_UP_HASTE_ROW if given else GIVEN_ONCE_ROW))
 
@@ -2370,6 +2371,8 @@ def haste_part(
         inputs=inputs,
         life=life,
         asked=mana * sum(n * tapped_price_on(on, "use") for on, n in used),
+        # what a payment of the same line is charged by (``paid.bought``)
+        uses=sum(n for _on, n in used),
     )
     return qp.marked(part, qp.row(row))
 
@@ -3206,6 +3209,7 @@ def on_its_turns(whole: Part, held: Part, row: str = HAVING_ROW) -> Part:
         events=held.events,
         asked=held.asked,
         life=held.life,
+        uses=held.uses,
     )
     return qp.marked(part, qp.row(row))
 
