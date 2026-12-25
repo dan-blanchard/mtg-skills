@@ -552,6 +552,36 @@ def test_a_keyword_for_the_chosen_creatures_is_a_grant_to_yours(controller, fire
     assert ("keyword_grant_target", "you", "double strike") not in idents
 
 
+@pytest.mark.parametrize(
+    ("between", "fires"),
+    [
+        ({"type": "Draw", "count": {"type": "Fixed", "value": 1}}, True),
+        # another creature named since: "it" is that one, and no set
+        ({"type": "Pump", "target": _typed("Creature", controller="You")}, False),
+    ],
+)
+def test_it_names_the_chosen_set_until_another_object_is_named(between, fires):
+    """Sigarda's Vanguard as printed, whose "those creatures" phase writes as the parent
+    of the grant, with an instruction put between the choice and the grant."""
+    plus = {"type": "Fixed", "value": 1}
+    given = {
+        "Draw": {"target": {"type": "Controller"}},
+        "Pump": {"power": plus, "toughness": plus},
+    }[between["type"]]
+
+    def write(rec: dict) -> None:
+        grant = _grant({"type": "AddKeyword", "keyword": "DoubleStrike"})
+        grant["effect"]["static_abilities"][0]["affected"] = {"type": "ParentTarget"}
+        rec["triggers"][0]["execute"] = _in_turn(
+            _choose(_typed("Creature", controller=None), least=0, most=None),
+            _instruction({**between, **given}),
+            grant,
+        )
+
+    idents = _idents_as_typed("Sigarda's Vanguard", write)
+    assert (("team_boost_or_grant", "you", "double strike") in idents) is fires
+
+
 # invariant: no read was missing for phase's own condition on a revealed card
 def test_a_kill_told_by_the_revealed_card_takes_the_enchanted_creature():
     """Paroxysm: "that player reveals the top card of their library. If that card is
@@ -576,7 +606,7 @@ def test_a_kill_told_by_the_revealed_card_takes_the_enchanted_creature():
         ("You", "Land", True),
         # invariant: an opponent's card is no creature spell of yours
         ("Opponent", "Land", False),
-        (None, "Land", False),
+        (None, "Land", True),  # as our own parser reads the card
         ("You", "Creature", False),  # invariant: "target noncreature card"
     ],
 )
@@ -584,7 +614,7 @@ def test_a_card_in_exile_given_suspend_is_its_owners(owner, without, yours):
     """Soovril: "put two time counters on target nonland card in exile that was put
     there from your graveyard this turn ... it gains suspend". A card in exile has
     an owner and no controller (CR 108.4); a creature spell cast by suspend gains
-    haste (CR 702.62a)."""
+    haste (CR 702.62a). Phase drops whose graveyard, and our own parser adds it."""
     rec = copy.deepcopy(_record("Soovril, Patient Antiquarian"))
     target = rec["abilities"][0]["effect"]["target"]
     target["type_filters"] = ["Card", {"Non": without}]

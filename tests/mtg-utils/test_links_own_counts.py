@@ -561,7 +561,7 @@ def test_every_familys_link_can_carry_its_count():
 # ── The file ─────────────────────────────────────────────────────────────────
 
 #: sha256 of data/own_counts.json, written by ``impact/count-own/attach.py``
-FILE_SHA256 = "86ab83b841746f24ab0c325a6de6574852fdb5c03a1356b960ec3042d4eb0116"
+FILE_SHA256 = "123bd7b582d716210e52e1e97a0c38c0211836c5a51ffc7a79662f86a658c042"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():

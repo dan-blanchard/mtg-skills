@@ -1650,8 +1650,9 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         # this family (The Eleventh Doctor) and phase v0.148.0 reads Mog, Moogle
         # Warrior's draw. An opened line keeps its links: Shanna's and Oblivious
         # Bookworm's give no number; 9 since the events of Miss Highwater and Rayne,
-        # Academy Chancellor have a counted rate, as in L2a
-        9,
+        # Academy Chancellor have a counted rate, as in L2a; 8 since our parser reads
+        # Rayne's additional card
+        8,
         _held_optional(_W4, _W1, _W2, _W3),
         words=_r6,
         blocked_by="the parked clause read (phase, or the recovery grammar)."

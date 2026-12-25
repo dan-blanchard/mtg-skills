@@ -28,11 +28,35 @@ def _figure(name: str, family: str, part: str) -> float:
     )
 
 
+@pytest.mark.parametrize("name", ["Rogues' Gallery", "All Suns' Dawn"])
+def test_a_card_of_each_color_is_a_card_of_the_decks_colors(name):
+    """A deck of two colors gets back one card or two, never five."""
+    assert 0.8 <= _figure(name, "card draw", "yours") <= 2
+
+
+# invariant: the limit is typed now, and the figure keeps its place
+def test_cards_with_different_names_are_counted_as_cards():
+    """Up to six creature cards of a graveyard for seven mana: about one is there, and a
+    second copy of a card, which the names leave out, is next to never."""
+    got = _figure("Behold the Sinister Six!", "arrivals", "yours creature")
+    assert 0.6 <= got <= 1.4
+
+
+DIFFUSION = ("Venser's Diffusion", "removal")
+
+
 @pytest.mark.parametrize(
     ("name", "family", "part", "low", "high"),
     [
-        # a kill of a tapped creature is under a plain kill's .72 to .75 a copy
-        ("Sonar Strike", "removal", "theirs", 0.4, 0.75),
+        # 4 damage kills .698 a copy; at a tapped creature alone it kills .937 of that,
+        # and at one of three kinds no less
+        ("Sonar Strike", "removal", "theirs", 0.64, 0.69),
+        # what Boomerang's kind returns: a nonland permanent, and beside them a card in
+        # exile, which is none; artifacts and enchantments are on .3 of their boards
+        (*DIFFUSION, "theirs: artifact, alternative to its creature", 0.15, 0.35),
+        (*DIFFUSION, "theirs: enchantment, alternative to its creature", 0.12, 0.3),
+        # nearly every Aura is on a creature: one is there in one game of fifteen
+        ("Devout Harpist", "removal", "theirs: enchantment", 0.03, 0.08),
         ("Radiant Strike", "removal", "theirs", 0.4, 0.75),
         ("Cut Short", "removal", "theirs", 0.4, 0.76),
         # one Forest to the hand at each turning up, beside the one put
@@ -45,7 +69,17 @@ def test_the_figures_of_mended_clauses(name, family, part, low, high):
     assert low <= _figure(name, family, part) <= high
 
 
+@pytest.mark.parametrize("name", ["Savaen Elves", "Miracle Worker"])
+def test_an_aura_on_some_permanents_alone_has_no_figure_of_all_auras(name):
+    """No figure says how many Auras lie on lands, or on creatures of yours."""
+    fams = card_readout(test_card(name), LIMITED).families
+    (removal,) = [fam for fam in fams if fam.family == "removal"]
+    assert removal.figures == ()
+    assert "a narrowing the supply cannot read" in str(removal)
+
+
 def test_a_strike_at_a_creature_aims_no_damage_at_a_player():
+
     assert _figure("Sonar Strike", "life", "theirs") == 0
     assert _figure("Sonar Strike", "life", "aimed") == 0
 
@@ -77,7 +111,7 @@ def test_the_open_lines_are_the_ones_pinned():
     """The table's digest here as in its own module: whoever changes a row changes both
     (``tools/box/merge_open_lines.py`` writes the module's alone)."""
     raw = files("mtg_utils").joinpath("data/open_lines.json").read_bytes()
-    pinned = "df94e9a59250de707835b7bc48dfda177d63cc6210fefc490f85c45edd1ec885"
+    pinned = "a5f7fc53ebb5cb22da2be73439df98076213fb66931e640c47ddfb73d6af2674"
     assert hashlib.sha256(raw).hexdigest() == pinned == OPEN_SHA256
 
 
@@ -88,11 +122,9 @@ def test_the_open_lines_are_the_ones_pinned():
         ("Aegar, the Freezing Flame", "card draw"),
         ("Shanna, Purifying Blade", "card draw"),
         ("Thorin, Mountain-king", "removal"),
-        # a natural 20, a card put there this turn, an X of 6 (face-down spells are read
-        # as such: Goblin Maskmaker, test_links_p4_effects)
+        # a natural 20, an X of 6 (face-down spells are read as such: Goblin Maskmaker,
+        # test_links_p4_effects)
         ("Critical Hit", "card draw"),
-        ("Abyssal Harvester", "tokens"),
-        ("Abyssal Harvester", "creature tokens' bodies"),
         ("Zero Point Ballad", "arrivals"),
         # "other than your first spell that turn"
         ("Geralf, the Fleshwright", "tokens"),

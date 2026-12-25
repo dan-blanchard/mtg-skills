@@ -21,20 +21,22 @@ from mtg_utils._card_ir.oracle.oracle_target import (
     Thing,
     already_named,
     group,
+    lies_in,
     one_thing,
 )
 
 
 def _moved(thing: Thing, to: str, ctx: ParseContext, **said: object) -> dict:
-    """Phase's zone change, from the graveyard where the words say "card" or where the
-    event put the object there."""
+    """Phase's zone change, from the zone the words say the card lies in or where the
+    event put the object."""
     itself = ctx.event is not None and ctx.event.itself and thing.node == SELF
-    yard = thing.said != "named" and "card" in thing.kinds
-    yard = yard or (itself and ctx.zone == "Graveyard")
+    lies = lies_in(thing.node) if thing.said != "named" else None
+    if itself and ctx.zone == "Graveyard":
+        lies = ctx.zone
     stands = ctx.stands if thing.node == SELF else None
     return {
         "type": "ChangeZone",
-        "origin": "Graveyard" if yard else stands,
+        "origin": lies or stands,
         "destination": to,
         "target": thing.node,
         "owner_library": False,

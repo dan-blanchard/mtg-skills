@@ -182,16 +182,14 @@ def test_a_repeatable_ability_never_reads_the_held_share():
     """G195 and the review's G, H: "{T}: Destroy target Aura attached to a
     creature." (Devout Harpist) is a repeatable ability, its once reading only
     the count-once ceiling on its repeating reading; it is never held for a
-    target, so the held share cannot switch the ceiling over: main
-    21bbbfe5's single-turn reading at its cast turn, a stated floor
-    (``noncreature-held/census-before.jsonl``: enchantment 0.08162, the
-    enchantment creatures 0.00970)."""
+    target, so the held share cannot switch the ceiling over. An Aura is an enchantment
+    and no creature (CR 303.4): its supply is the Auras', a part of the enchantments'
+    (0.08162 as main read it, before the clause was typed)."""
     got = permanents_removed(test_card("Devout Harpist"), LIMITED).theirs
     assert HELD not in got.words
-    assert TIMED_FLOOR in got.words
-    assert got.status == got.creatures_status == "stated"
-    _within(got.kinds.enchantment, 0.08170)  # from the code
-    _within(got.creatures.enchantment, 0.00970)
+    assert got.status == "measured"
+    _within(got.kinds.enchantment, 0.05874)  # from the code
+    assert got.creatures.total == 0
 
 
 @pytest.mark.parametrize(

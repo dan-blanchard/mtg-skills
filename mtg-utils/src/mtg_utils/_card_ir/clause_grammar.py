@@ -281,12 +281,10 @@ _RETURN = comb.preceded(
         # to its owner's hand" never mentions "graveyard" at all). Tried
         # BEFORE the bounce arms so the fuller graveyard-sourced pattern
         # wins when both would otherwise match (a graveyard-return clause
-        # always ALSO satisfies "to your/their hand"). Task #np_gyfam: All
-        # Suns' Dawn / Rogues' Gallery's "for each color, return ... from
-        # your graveyard to your hand" (the "for each " loop wrapper is
-        # already peeled by ``_DURATION_PREFIX`` before dispatch reaches
-        # here) and Travel Through Caradhras's per-vote "return a card from
-        # your graveyard to your hand".
+        # always ALSO satisfies "to your/their hand"). Task #np_gyfam:
+        # Travel Through Caradhras's per-vote "return a card from your
+        # graveyard to your hand" (the "for each " loop wrapper is already
+        # peeled by ``_DURATION_PREFIX`` before dispatch reaches here).
         comb.value(
             "graveyard_return",
             comb.seq2(comb.take_until("graveyard"), comb.take_until("hand")),

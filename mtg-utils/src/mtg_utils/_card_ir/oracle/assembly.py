@@ -176,6 +176,13 @@ def _fields(read: _Read) -> dict:
     return said
 
 
+def _bounds_a_set(body: dict, read: _Read) -> bool:
+    """Whether the number of targets phase kept beside the words it parked is what the
+    instruction says itself of the set it chooses ("any number of")."""
+    held, effect = body.get("multi_target"), read.clause.body.effect
+    return held is not None and held == {n: effect.get(n, "") for n in ("min", "max")}
+
+
 def _accounts_for(body: dict, read: _Read, *, this_turn: bool) -> bool:
     """Whether everything the parked ``body`` says of itself was read. ``this_turn``:
     phase took the last words of an amount for how long the instruction lasts."""
@@ -183,6 +190,8 @@ def _accounts_for(body: dict, read: _Read, *, this_turn: bool) -> bool:
     held = {k: v for k, v in body.items() if k not in _NOT_THE_WORDS and v}
     if this_turn and held.get("duration") == "UntilEndOfTurn":
         held.pop("duration")
+    if _bounds_a_set(body, read):
+        held.pop("multi_target")
     return all(said.get(name) == value for name, value in held.items())
 
 
@@ -232,6 +241,8 @@ def _write(place: Place, body: dict, inside: list[_Read]) -> None:
             trig["trigger_zones"] = [asked]
     if first.clause.body.optional and trig is not None:
         trig["optional"] = True
+    if _bounds_a_set(body, first):
+        body["multi_target"] = None
     body["effect"] = first.clause.body.effect
     if first.clause.body.duration is None and body.get("duration"):
         body["duration"] = None  # the amount's own "this turn"
@@ -403,8 +414,9 @@ class Field:
 class WriteOver:
     """What a rule may write over phase's own typed node: a line a sentence pattern.
 
-    ``words``: words of the rule's own, each a word or a few that stand together; a
-    sentence that holds none of them is not looked at. ``node``, ``field``, ``writes``,
+    ``words``: words of the rule's own, each a word or a few that stand together, in
+    small letters alone ("opponents" for "opponent's"); a sentence that holds none of
+    them is not looked at. ``node``, ``field``, ``writes``,
     ``over``: its ONE field (``Field``). ``beside``: the other fields that say one thing
     together with it ("for each opponent": how many targets, and whose). The line writes
     all of them or none."""
@@ -430,6 +442,9 @@ DROPPED = "dropped"
 #: In ``Field.writes``: nothing belongs in the field, for another field of the line says
 #: now, value for value, what phase said here.
 MOVED = "moved"
+#: In ``Field.writes``: nothing belongs in the field, for phase took words of another of
+#: the line's fields for it: "put there this turn" for how long the instruction lasts.
+TAKEN = "taken"
 #: How a repeat is timed: it leaves with a repeat that has moved.
 _REPEAT, _TIMING = "repeat_for", "repeat_timing"
 
@@ -491,8 +506,35 @@ WRITES_OVER: tuple[WriteOver, ...] = (
     # "Attacking, blocking, or tapped creature", "permanent or suspended card": phase
     # has one of the kinds a target may be, or none: 3 cards of the pool (2026-12-25)
     WriteOver(("tapped", "suspended"), "effect", "target", "Or", ("Typed",)),
-    # "equipped" and ``EquippedBy`` join it (Dáin Ironfoot, Item Shopkeep) when the
-    # links' boosts have a number for a pick narrowed by ``HasAttachment``. "Equipped
+    # "Target creature card from a graveyard that was put there this turn": phase drops
+    # when the card came, and has the instruction last until end of turn: 1 card of the
+    # pool (2026-12-25)
+    WriteOver(
+        (("put", "there"),),
+        "Typed",
+        "properties",
+        "ZoneChangedThisTurn",
+        (DROPPED,),
+        (Field(BODY, "duration", TAKEN, ("UntilEndOfTurn",)),),
+    ),
+    # "Target card in exile that was put there from your graveyard this turn": whose
+    # graveyard, dropped, which phase has of "an opponent's graveyard": 1 card of the
+    # pool (2026-12-25)
+    WriteOver(
+        (("an", "opponents", "graveyard"), ("put", "there")),
+        "Typed",
+        "properties",
+        "Owned",
+        (DROPPED,),
+    ),
+    # "Up to six target creature cards with different names": 3 cards of the pool
+    # (2026-12-25)
+    WriteOver(
+        (("with", "different"),), "Typed", "properties", "SharesQuality", (DROPPED,)
+    ),
+    # "equipped" and ``EquippedBy`` join it (Dáin Ironfoot, Item Shopkeep, Cloud,
+    # Ex-SOLDIER) when the links' boosts have a number for a pick narrowed by
+    # ``HasAttachment``: tried 2026-12-25, the first two lose theirs. "Equipped
     # creatures you control" (Resistance Reunited) lacks two parts,
     # ``Typed.properties`` and ``Typed.controller``: a line writes one.
 )
@@ -682,6 +724,10 @@ def _may_write(part: Field, diff: Difference, differ: list[Difference]) -> bool:
     the part names, one for one, and all else the two forms say is the same."""
     if part.writes == MOVED:
         return _has_moved(part, diff, differ)
+    if part.writes == TAKEN:
+        missing, wrong = _members(diff)
+        named = [form for form in part.over for value in wrong if _is(value, form)]
+        return _in_its_field(part, diff) and not missing and len(named) == 1
     if not _at_its_field(part, diff):
         return False
     missing, wrong = _members(diff)
@@ -826,12 +872,13 @@ def beside(place: Place, rules: tuple[WriteOver, ...]) -> Iterator[Beside]:
 
 
 def _speaks_of(node: object, number: object) -> bool:
-    """Whether ``node`` names the choice phase gave this ``number``."""
+    """Whether ``node`` names the choice phase gave this ``number``: a player or an
+    object by its ``group``, an instruction by the choice it reads."""
     if isinstance(node, list):
         return any(_speaks_of(held, number) for held in node)
     if not isinstance(node, dict):
         return False
-    named = node.get("group") == number and "group" in node
+    named = number in (node.get("group"), node.get("reads_chosen_group"))
     return named or any(_speaks_of(held, number) for held in node.values())
 
 

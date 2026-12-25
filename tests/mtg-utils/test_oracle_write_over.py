@@ -12,11 +12,13 @@ from pathlib import Path
 
 import pytest
 
+from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle import assembly, read_own_words, write_over_phase
 from mtg_utils._card_ir.oracle.assembly import (
     BODY,
     DROPPED,
     MOVED,
+    TAKEN,
     TRIGGER,
     Field,
     WriteOver,
@@ -823,11 +825,13 @@ COUNTED = re.compile(r"\b(\d+) cards? of the pool \(\d{4}-\d\d-\d\d\)")
 
 
 def _of_the_grammar() -> set[str]:
-    """Every literal of the grammar's own files."""
+    """Every literal of the grammar's own files, its words as ``of_words`` compares
+    them."""
     home = Path(assembly.__file__).parent
     files = [*home.glob("oracle_*.py"), *home.glob("oracle_effect/*.py")]
     nodes = [node for f in files for node in ast.walk(ast.parse(f.read_text()))]
-    return {str(node.value) for node in nodes if isinstance(node, ast.Constant)}
+    said = {str(node.value) for node in nodes if isinstance(node, ast.Constant)}
+    return {" ".join(map(comb.norm_word, words.split())) for words in said}
 
 
 def _faults(line: WriteOver, comment: str) -> list[str]:
@@ -932,6 +936,12 @@ def _alone(line: WriteOver, typed: list[Typed], *, by_words: bool = True) -> set
     }
 
 
+def _of_few(line: WriteOver) -> "OfFew":
+    """The cards of a line under three: by its first word, or by the form it writes
+    where another line has the same word."""
+    return OF_FEW.get((line.words[0], line.writes)) or OF_FEW[line.words[0]]
+
+
 def _is_of_few(line: WriteOver, typed: list[Typed]) -> bool:
     """Whether the laws of a line under three cards bind ``line``: by the cards it
     changes, whatever its comment says of them."""
@@ -946,7 +956,7 @@ def test_a_line_of_the_table_is_a_pattern(line, comment, typed, declared):
     faults = _faults(line, comment)
     if _is_of_few(line, typed):
         faults = [fault for fault in faults if "three cards" not in fault]
-        assert _breaks(line, typed, OF_FEW[line.words[0]]) == []
+        assert _breaks(line, typed, _of_few(line)) == []
     assert faults == []
     declared(line)
     cards = _alone(line, typed)
@@ -1052,6 +1062,8 @@ def test_a_line_no_card_needs_is_told(line, typed):
 DEFAULTS = {"You", "TriggeringSource", "Fixed"}
 #: And what a part that has MOVED was: an amount.
 HAS_MOVED = {"Ref"}
+#: And what a part was TAKEN for: "this turn" for how long.
+HAS_TAKEN = {"UntilEndOfTurn"}
 #: The witnesses a form needs beside the cards that are changed.
 WITNESSES = 2
 
@@ -1093,12 +1105,27 @@ def _in_field(part: Field, body: dict) -> list[object]:
     return [value for value in each if not assembly._at_rest(value)]
 
 
+def _holds_wrong(part: Field, body: dict) -> bool:
+    """Whether ``body`` holds a wrong form in the field of ``part``. A part that was
+    DROPPED is one of several that a list says of one object, and is not in it."""
+    held = _in_field(part, body)
+    if DROPPED in part.over:
+        there = any(part.node in names for names, _node in _nodes(body, BODY))
+        return there and not any(assembly._is(v, part.writes) for v in held)
+    return any(assembly._is(v, form) for v in held for form in part.over)
+
+
 def _is_wrong(line: WriteOver, body: dict) -> bool:
     """Whether ``body`` holds a wrong form in every field ``line`` names."""
-    return all(
-        any(assembly._is(v, form) for v in _in_field(part, body) for form in part.over)
-        for part in line.parts
-    )
+    return all(_holds_wrong(part, body) for part in line.parts)
+
+
+def _allowed(part: Field) -> bool:
+    """Whether what ``part`` writes over is what phase writes for want of a better."""
+    if part.over == (DROPPED,):  # an empty field of one value is no part left out
+        return part.field in assembly._SETS
+    own = {MOVED: HAS_MOVED, TAKEN: HAS_TAKEN}.get(part.writes, DEFAULTS)
+    return part.over != () and {*part.over} <= own
 
 
 def _is_right(line: WriteOver, body: dict) -> bool:
@@ -1106,7 +1133,7 @@ def _is_right(line: WriteOver, body: dict) -> bool:
     part has moved."""
     return all(
         not _in_field(part, body)
-        if part.writes == MOVED
+        if part.writes in (MOVED, TAKEN)
         else any(assembly._is(v, part.writes) for v in _in_field(part, body))
         for part in line.parts
     )
@@ -1159,10 +1186,16 @@ def _spoiled(
                 continue
             for part, name, value in wrong:
                 for names, node in list(_nodes(body, BODY)):
-                    right = part.writes == MOVED or assembly._is(
+                    if part.node not in names:
+                        continue
+                    if DROPPED in part.over and name in assembly._SETS:
+                        held = node.get(name) or []
+                        node[name] = [
+                            v for v in held if not assembly._is(v, part.writes)
+                        ]
+                    elif part.writes in (MOVED, TAKEN) or assembly._is(
                         node.get(name), part.writes
-                    )
-                    if part.node in names and right:
+                    ):
                         node[name] = copy.deepcopy(value)
         if out != rec:
             return out, rec
@@ -1187,7 +1220,7 @@ def _comes_back(changed: Typed, witness: Typed, line: WriteOver) -> bool:
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(assembly, "WRITES_OVER", (line,))
         spoiled, was = _spoiled(witness, line, wrong)
-        if not write_over_phase(spoiled) or spoiled != was:
+        if not write_over_phase(spoiled) or not assembly._same(spoiled, was):
             return False
         for right in line.parts if line.beside else ():
             half, _was = _spoiled(witness, line, [w for w in wrong if w[0] != right])
@@ -1206,9 +1239,7 @@ def _breaks(line: WriteOver, typed: list[Typed], cards: OfFew) -> list[str]:
     ]
     laws = {
         "it writes over what phase writes for want of a better": all(
-            part.over != ()
-            and {*part.over} <= (HAS_MOVED if part.writes == MOVED else DEFAULTS)
-            for part in line.parts
+            map(_allowed, line.parts)
         )
         and all(form["value"] == 1 for form in forms if assembly._is(form, "Fixed")),
         "its words do not decide which cards it changes": _alone(line, typed)
@@ -1272,6 +1303,37 @@ OF_FEW: dict[object, OfFew] = {
                 "Windgrace's Judgment",
             }
         ),
+    ),
+    ("put", "there"): OfFew(
+        changed=frozenset({"Abyssal Harvester"}),
+        # "that was discarded or put there from a library": no form for the first
+        misread=frozenset({"Ghost of Ramirez DePietro"}),
+    ),
+    ("an", "opponents", "graveyard"): OfFew(
+        changed=frozenset({"Soovril, Patient Antiquarian"}),
+        # "your graveyard" is said by the controller, "a graveyard" is anybody's
+        right=frozenset(
+            {
+                "Abyssal Harvester",
+                "Brought Back",
+                "Faith's Reward",
+                "Garna, the Bloodflame",
+                "Gerrard, Weatherlight Hero",
+                "Ghost of Ramirez DePietro",
+                "Grim Return",
+                "Niambi, Beloved Protector",
+                "Night Nurse, Healer of Heroes",
+                "Reenact the Crime",
+                "Salvager of Ruin",
+                "Samwise the Stouthearted",
+                "Spelltwine",  # the one of its two targets that is yours
+                "The Fourteenth Doctor",
+                "Thrilling Encore",
+            }
+        ),
+        # "card other than a basic land card from an opponent's graveyard": a card of no
+        # zone to phase, and no arm reads it
+        misread=frozenset({"Kotose, the Silent Spider"}),
     ),
     "endures": OfFew(
         changed=frozenset({"Anafenza, Unyielding Lineage"}),

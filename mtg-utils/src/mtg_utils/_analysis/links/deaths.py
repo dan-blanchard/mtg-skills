@@ -1790,6 +1790,31 @@ def _spares_commanders(prop: object) -> bool:
 PARTNER = "BlockPartner"
 
 
+def _host_token(prop: object) -> str | None:
+    """What an Aura or Equipment has to be on, where that leaves some of them out
+    ("target Aura attached to a land" - Savaen Elves: ``AttachedTo:Land``; "to a
+    creature you control" - Miracle Worker); ``None`` for "attached to a creature" or
+    "to a permanent", which nearly every one is (stated), and for one object named
+    before."""
+
+    held = getattr(prop, "to", None) if tag_of(prop) == "AttachedTo" else None
+    kind = getattr(held, "filter", None) if tag_of(held) == "Host" else None
+    if tag_of(kind) != "Typed":
+        return None
+    asks = [*filter_core_types(kind), *_narrowing(kind)]
+    if whose := getattr(kind, "controller", None):
+        asks.append(whose if isinstance(whose, str) else tag_of(whose) or "")
+    return (
+        None
+        if len(asks) == 1 and asks[0] in _HOSTS
+        else ":".join(["AttachedTo", *asks])
+    )
+
+
+#: What nearly every Aura or Equipment on the battlefield is on.
+_HOSTS = ("Creature", "Permanent")
+
+
 def _narrowing_token(prop: object) -> str:
     """One filter predicate as a token: its tag, with the colour, keyword or
     supertype it names, or the comparison it makes; a counter comparison with
@@ -1805,6 +1830,14 @@ def _narrowing_token(prop: object) -> str:
         # "Choose up to one creature. Destroy the rest." (Duneblast): all but
         # the one its player chose (phase's ``Not{InTrackedSet}``)
         return "Not:chosen"
+    if (
+        tag == "SharesQuality"
+        and getattr(prop, "reference", None) is None
+        and getattr(prop, "relation", None) == "DoesNotShare"
+    ):
+        # "with different names" (Behold the Sinister Six!): a limit on the choice as a
+        # whole, of no one card
+        return f"NoTwoAlike:{getattr(prop, 'quality', '')}"
     if tag == "Total":
         # a bound over the targets together: ``TotalManaValue:LE:4``
         tag = f"Total{getattr(prop, 'property', '')}"
@@ -1872,6 +1905,24 @@ def _narrowing_token(prop: object) -> str:
     return tag
 
 
+def _arms(filt: object) -> list[object]:
+    """The arms of an ``Or`` or an ``And``. Of "target nonland permanent or suspended
+    card" (Venser's Diffusion) the permanent alone: the card in exile beside it is none,
+    and narrows none (CR 702.62b). Arms that all lie in a graveyard stay (Dance of the
+    Manse)."""
+    arms = list_field(filt, "filters")
+    here = [
+        arm
+        for arm in arms
+        if all(
+            getattr(prop, "zone", None) == "Battlefield"
+            for prop in list_field(arm, "properties")
+            if tag_of(prop) == "InZone"
+        )
+    ]
+    return here if here and tag_of(filt) == "Or" else arms
+
+
 def _arms_dropped(filt: object) -> tuple[str, ...]:
     """The core types of the arms of an ``Or`` filter (at any depth) whose own
     narrowing :func:`_narrowing` drops in flattening it: an arm asking a token
@@ -1883,7 +1934,7 @@ def _arms_dropped(filt: object) -> tuple[str, ...]:
         return ()
     flat = set(_narrowing(filt))
     out: list[str] = []
-    for arm in list_field(filt, "filters"):
+    for arm in _arms(filt):
         own = set(_narrowing(arm))
         if tag == "Or" and own - flat:
             out.extend(filter_core_types(arm) or ("",))
@@ -1902,7 +1953,7 @@ def _narrowing(filt: object) -> tuple[str, ...]:
     or less" - Puncturing Light)."""
     tag = tag_of(filt)
     if tag in ("Or", "And"):
-        arms = [set(_narrowing(arm)) for arm in list_field(filt, "filters")]
+        arms = [set(_narrowing(arm)) for arm in _arms(filt)]
         if not arms:
             return ()
         joined = set.intersection(*arms) if tag == "Or" else set.union(*arms)
@@ -1929,6 +1980,7 @@ def _narrowing(filt: object) -> tuple[str, ...]:
             and tag_of(getattr(prop, "reference", None)) == "LastCreated"
         )
     }
+    tokens.update(filter(None, map(_host_token, list_field(filt, "properties"))))
     words = getattr(filt, "type_filters", None) or ()
     for word in words:
         if isinstance(word, MirrorVariant):

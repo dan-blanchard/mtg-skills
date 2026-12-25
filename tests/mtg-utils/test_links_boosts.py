@@ -390,6 +390,16 @@ def test_counters_on_a_creature_attacking_you_are_a_shrink():
     assert bo.MINUS_COUNTER not in _reasons("Tasha, Unholy Archmage")
 
 
+@pytest.mark.parametrize("name", ["Sigarda's Vanguard", "Sigardian Zealot"])
+def test_what_is_said_of_a_chosen_set_is_said_of_every_one_of_it(name):
+    """ "Choose any number of creatures with different powers. Those creatures gain
+    double strike", "each of them gets +X/+X": phase has one word (``ParentTarget``) for
+    one target and for a whole set; behind a choice of a set it is the set, of either
+    side, and never the card itself."""
+    (link,) = [one for one in _links(name) if one.verb == "GenericEffect"]
+    assert (link.who, link.side, link.targeted) == ("group", "each", False)
+
+
 def test_those_creatures_after_a_group_placement_are_that_group():
     """Elspeth, Storm Slayer: "0: Put a +1/+1 counter on each creature you control.
     Those creatures gain flying until your next turn." """

@@ -37,7 +37,7 @@ from mtg_utils._card_ir.oracle.oracle_effect.imperative import (
     either_of,
     for_each,
 )
-from mtg_utils._card_ir.oracle.oracle_nom import X, one_of, say
+from mtg_utils._card_ir.oracle.oracle_nom import COLORS, X, fixed, one_of, say
 from mtg_utils._card_ir.oracle.oracle_quantity import (
     OF_X,
     amount,
@@ -191,6 +191,30 @@ def _instruction(ctx: ParseContext, words: str) -> tuple[Body, str] | None:
     return None if chosen is None or second is None else (chosen, second[1])
 
 
+def _for_each_color(ctx: ParseContext, words: str) -> tuple[Body, str] | None:
+    """ "[for each color,] return up to one target card of that color ...": a target for
+    each of the five colors (CR 105.1), one instruction each, as phase has a list of
+    targets ("destroy target artifact, target creature, ..." - Decimate)."""
+    reads = [_instruction(replace(ctx, color=color), words) for color in COLORS]
+    found = [read for read in reads if read is not None]
+    if len(found) != len(COLORS):
+        return None
+    (first, rest), *more = found
+    one = first.multi_target == {"min": 0, "max": fixed(1)} and first.also is None
+    if not one or not _names_a_color(first):
+        return None  # "put a counter on a Dragon of that color": no target
+    whole: Body | None = None
+    for body, _rest in reversed(more):
+        whole = replace(body, listed=True, also=whole)
+    return replace(first, also=whole, acted_on=UNTOLD), rest
+
+
+def _names_a_color(body: Body) -> bool:
+    """Whether the target is "of that color", and not the same one five times."""
+    held = body.effect.get("target", {}).get("properties", ())
+    return any(prop["type"] == "HasColor" for prop in held)
+
+
 def _declared(body: Body) -> dict | None:
     """The player an instruction chose, as phase names them behind it."""
     return chosen_player({"effect": body.effect, **body.fields()})
@@ -226,11 +250,14 @@ def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
     if members is not None:
         kinds = ctx.several.kinds if ctx.several else frozenset()
         ctx, rest = ctx.of_each(kinds), members[1]
+    colors = comb.tag("for each color, ").run(rest)
+    rest = colors[1] if colors else rest
     clauses: list[Clause] = []
     joined = None
     waits = None if each or members or guard else _delayed(ctx, rest)
     while True:
-        read = waits or _instruction(ctx, rest)
+        by_color = colors is not None and not clauses
+        read = waits or (_for_each_color if by_color else _instruction)(ctx, rest)
         if read is None:
             return None
         if each is not None:
@@ -248,12 +275,15 @@ def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
             read = one, read[1]
         # "for each opponent, " and "for each of those creatures, " are part of their
         # instruction: how many targets it has, or how many times it is done
-        headed = not clauses and (each is not None or members is not None)
+        headed = not clauses and any(head for head in (each, members, colors))
         at_words = (head_at if headed else size - len(rest), size - len(read[1]))
         done, rest = read
         clauses.append(Clause(*at_words, done))
-        if done.also is not None:
-            clauses.append(Clause(*at_words, done.also))
+        also = done.also
+        while also is not None:
+            clauses.append(Clause(*at_words, also))
+            also = also.also
+
         chose, who = done.declares is not None, _declared(done)
         ctx = ctx.after(done.acted_on, done.actor, chose=chose, who=who)
         ctx = ctx.having_done({"effect": done.effect, **done.fields()})

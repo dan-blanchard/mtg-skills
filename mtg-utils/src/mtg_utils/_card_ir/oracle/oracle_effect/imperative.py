@@ -39,6 +39,7 @@ from mtg_utils._card_ir.oracle.oracle_target import (
     Filter,
     Thing,
     already_named,
+    any_number_apart,
     group,
     of_the_most,
     one_kind,
@@ -151,7 +152,8 @@ def _much(ctx: ParseContext, noun: comb.Parser | None) -> comb.Parser:
 _BY_A_PLAYER: tuple[tuple[str, comb.Parser | None, Callable], ...] = (
     (
         "draw",
-        CARDS,
+        # "an additional card": one draw, as phase has it (Kami of the Crescent Moon)
+        comb.alt(CARDS, say("additional", CARDS)),
         lambda n, who: {"type": "Draw", "count": fixed(n), "target": who},
     ),
     (
@@ -230,14 +232,20 @@ def put_counters(ctx: ParseContext) -> comb.Parser[Body]:
 
 
 def remove_counters(ctx: ParseContext) -> comb.Parser[Body]:
-    """ "remove an egg counter from it"."""
+    """ "remove an egg counter from it", "from target creature", "from each creature you
+    control"."""
 
-    def body(read: list) -> Body:
+    def body(read: list) -> Body | None:
         count, kind, thing = read
+        if not thing.one and thing.said != "group":
+            return None  # "from each of up to two", or among them: the words say which
         held = {"counter_type": kind, "count": fixed(count), "target": thing.node}
+        if thing.said == "group":
+            held["scope"] = {"type": "All"}
         return on(thing, {"type": "RemoveCounter", **held})
 
-    return say("remove", COUNT, COUNTER_NOUN, "from", already_named(ctx)).map(body)
+    where = comb.alt(one_thing(ctx), group(ctx))
+    return map_opt(say("remove", COUNT, COUNTER_NOUN, "from", where), body)
 
 
 def tap_or_untap(ctx: ParseContext) -> comb.Parser[Body]:
@@ -283,7 +291,8 @@ def choose(ctx: ParseContext) -> comb.Parser[Body]:
     """ "choose up to one other target creature that player controls", "choose a
     creature with the least toughness among creatures your opponents control": the
     object and no more; what is done to it stands behind. Phase numbers the choice by
-    its place among the instructions."""
+    its place among the instructions, and has "any number of creatures with different
+    powers" as a set of its own."""
 
     def body(read: list) -> Body | None:
         thing = read[0]
@@ -297,8 +306,15 @@ def choose(ctx: ParseContext) -> comb.Parser[Body]:
         # no target: picked as the instruction is followed (CR 608.2d)
         return done if thing.said == "target" else replace(done, resolves=True)
 
+    def a_set(read: list) -> Body:
+        chosen = {"chooser": CONTROLLER, "filter": read[0], "min": 0, "max": None}
+        return Body({"type": "ChooseObjectsIntoTrackedSet", **chosen}, acted_on=UNTOLD)
+
     one = map_opt(so_many(ctx), lambda read: read[1] if read[0] == 1 else None)
-    return map_opt(say("choose", comb.alt(one_thing(ctx), one)), body)
+    return comb.alt(
+        map_opt(say("choose", comb.alt(one_thing(ctx), one)), body),
+        say("choose", any_number_apart(ctx)).map(a_set),
+    )
 
 
 def _sacrificed(target: dict, count: int) -> dict:
@@ -538,11 +554,24 @@ def either_of(ctx: ParseContext, first: Body, second: Body) -> Body | None:
 
 
 def _yours(body: Body) -> dict:
-    """The effect of a branch, where phase says that what you sacrifice is yours."""
+    """The effect of a branch, or of what "you may" do, where phase says that what you
+    sacrifice is yours."""
     effect = body.effect
     if effect["type"] != "Sacrifice":
         return effect
-    return {**effect, "target": {**effect["target"], "controller": "You"}}
+    target = effect["target"]
+    if kinds := target.get("filters"):
+        yours = {**target, "filters": [{**k, "controller": "You"} for k in kinds]}
+    elif target["type"] == "Typed":
+        yours = {**target, "controller": "You"}
+    else:
+        return effect  # an object named before is yours already
+    return {**effect, "target": yours}
+
+
+def if_you_may(body: Body) -> Body:
+    """``body`` where "you may" stands in front of it (CR 608.2d)."""
+    return replace(body, effect=_yours(body), optional=True)
 
 
 def chooses_no_target(body: Body) -> bool:

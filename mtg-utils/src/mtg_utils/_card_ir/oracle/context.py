@@ -76,6 +76,7 @@ class ParseContext:
     them by, or phase's word for what it chose. ``theirs``: whose permanents an
     instruction before spoke of, where that was one player it targets ("creatures target
     player controls").
+    ``color``: the one "that color" is, in an instruction done "for each color".
     ``moved_as`` outlasts an instruction that moves nothing, and is not told where two
     moved something."""
 
@@ -97,6 +98,7 @@ class ParseContext:
     moved_as: str | None = None
     several: Named | None = None
     theirs: str | None = None
+    color: str | None = None
 
     def it(self) -> Named | None:
         """What "it" stands for: the object of the instruction before, else the event's;

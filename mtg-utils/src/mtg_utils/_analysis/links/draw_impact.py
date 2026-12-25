@@ -104,6 +104,7 @@ from mtg_utils._analysis.links.draws import (
     DrawLink,
     card_draw_links,
 )
+from mtg_utils._analysis.links.five_colours import COLOURS
 from mtg_utils._analysis.links.impact import (
     Board,
     Stays,
@@ -331,6 +332,9 @@ def _amount(
     given up, "that many" of a counted discard as the cards the use discards; a count
     a file answers at ``counted`` (:func:`_counted`, row :data:`COUNTED_ROW`); any
     other at the stated :data:`~mana_impact.UNCOUNTED`."""
+    if link.amount is not None and link.each_color:
+        # a card of each color: of the two a deck plays (row R2.1's, stated)
+        return link.amount * float(qp.row(COUNTED_LOSS_ROW)["colours"]) / len(COLOURS)
     if link.amount is not None:
         return float(link.amount)
     if link.amount_kind == "x":
