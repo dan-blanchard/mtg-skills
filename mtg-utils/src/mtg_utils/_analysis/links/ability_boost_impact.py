@@ -327,6 +327,8 @@ PROWESS_RULE = "A1.1"
 MIXED_ROW = "B6.6"
 #: A sorcery's keyword for the turn beside its counter (:func:`spell_keyword`).
 SPELL_KEYWORD_ROW = "W7.keyword"
+#: The kind of its part.
+SPELL_KEYWORD = "a spell's keyword for the turn"
 SPELL_USE = "one use of the keyword's rent, half a round, on the turn it is cast"
 _P1P1, _WITH_COUNTERS = "P1P1", ("Counters:GE:1",)
 TARGETS_ROW = "B6.7"
@@ -1241,6 +1243,7 @@ def spell_keyword(link: BoostLink, card: dict, board: Board) -> bi.Part | None:
         or len(bp.columns_of(kws)) != len(kws)
         or "Instant" in tr.face_types(card, link.card)
         or (counter := _its_counter(link, card)) is None
+        or tr.link_trick(link, card, board).row  # read there already: once is enough
     ):
         return None
     unit = replace(
@@ -1257,7 +1260,7 @@ def spell_keyword(link: BoostLink, card: dict, board: Board) -> bi.Part | None:
     if not value:
         return None
     part = bi.Part(
-        bi.SPELL_KEYWORD,
+        SPELL_KEYWORD,
         link.unit,
         link.ability,
         value=value,
@@ -2151,7 +2154,9 @@ def _group_beside_itself(first: BoostLink, link: BoostLink) -> bool:
 def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
     """``card``'s one-turn boosts by abilities on ``board``: each ability unit
     counted once (its links read one worth), units sharing an ability key the best
-    of them (``impact.sum_by_ability``), their uses' mana beside."""
+    of them (``impact.sum_by_ability``), their uses' mana beside; and a sorcery's
+    keyword for the turn (:func:`spell_keyword`), beside the counter the boost number
+    reads, never the better of the two."""
     links = [lk for lk in card_boost_links(card) if ability_link(lk, card)]
     parts = tuple(link_ability_boost(lk, card, board) for lk in links)
     once: dict[tuple[str, bool], tuple[bi.Part, BoostLink]] = {}
@@ -2185,11 +2190,18 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
         del once[spare]
     sized = _events_added([(p.value, lk) for p, lk in once.values()])
     worn = any(lk.who == _BEARER or lk.hosted is not None for _p, lk in once.values())
+    brief = tuple(
+        part
+        for lk in card_boost_links(card)
+        if (part := spell_keyword(lk, card, board)) is not None
+    )
     return AbilityBoosts(
-        yours=sum_by_ability(sized) if sized else 0.0,
-        parts=parts,
+        yours=(sum_by_ability(sized) if sized else 0.0) + sum(p.value for p in brief),
+        parts=(*parts, *brief),
         words=tuple(dict.fromkeys(p.word for p in parts if p.word)),
-        status=bi.status_of(tuple(p for p, _lk in once.values())) if sized else "",
+        status=bi.status_of((*(p for p, _lk in once.values()), *brief))
+        if sized or brief
+        else "",
         asked=sum(p.asked for p, _lk in once.values()),
         life=sum(p.life for p, _lk in once.values()),
         equips=bi.equip_mana(card, board) if worn else 0.0,
@@ -2233,4 +2245,5 @@ __all__ = [
     "ability_link",
     "ability_word",
     "link_ability_boost",
+    "spell_keyword",
 ]

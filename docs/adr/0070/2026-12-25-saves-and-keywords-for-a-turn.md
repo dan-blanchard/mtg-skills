@@ -58,7 +58,7 @@ its haste (.76 against 1.82 while she is out): two counts of one event that were
 
 Beside the counter it puts on the same creature, one use of the keyword's own measured rent, half a round, added to the counter: Dig
 Site Inventory 1.69 to 1.86, Synchronized Charge 3.66 to 4.24, Now for Wrath, Now for Ruin! 4.69 to 5.19. A keyword with no
-measured rent keeps its word.
+measured rent keeps its word, and one whose damage the trick number reads already (Season of Gathering's trample) is not read again.
 
 ## Still only a word
 

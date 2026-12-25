@@ -103,12 +103,12 @@ def test_a_creatures_grant_to_the_others_is_a_part_of_its_own(board, hand):
 @pytest.mark.parametrize(
     ("name", "board", "hand"),
     [
-        ("Swiftfoot Boots", LIMITED, (1.5944, 0.1319, -1.3022, 0.1456, 0.9167, 0.6087)),
-        ("Swiftfoot Boots", BRAWL, (1.1297, 0.0935, -0.7522, 0.1030, 0.6449, 0.3716)),
+        ("Swiftfoot Boots", LIMITED, (1.5944, 0.1319, -1.3022, 0.1456, 0.9167, 0.0)),
+        ("Swiftfoot Boots", BRAWL, (1.1297, 0.0935, -0.7522, 0.1030, 0.6449, 0.0)),
         (
             "Swiftfoot Boots",
             COMMANDER,
-            (1.7578, 0.1452, -1.3396, 0.1669, 1.0405, 0.5007),
+            (1.7578, 0.1452, -1.3396, 0.1669, 1.0405, 0.0),
         ),
         ("Lightning Greaves", LIMITED, (1.5944, 0.1319, -1.3022, 0.1456, 0.9167, 0.0)),
         ("Hammer of Nazahn", LIMITED, (1.9301, 0.0831, -0.5961, 0.1945, 3.0571, 0.0)),
@@ -123,7 +123,7 @@ def test_an_equipment_protects_your_average_creature_with_one_out(name, board, h
     spread by turn; the equips' mana that had a use (G221.1). Lightning Greaves
     (shroud, Equip {0}: asks nothing) reads hexproof's shares (M-P1's aimed
     answers are all an opponent's). Hammer of Nazahn (+2/+0 and indestructible,
-    Equip {4}): its equips' mana is the boost family's. Excluded (Boots, limited):
+    Equip {4}) and the Boots (haste): their equips' mana is the boost family's. Excluded (Boots, limited):
     the entry-weighted mix 1.5272; no g 1.9030; the second order added 2.5110; the
     redirect on a pooled spread -1.1907."""
     got = pi.protected(test_card(name), board)
@@ -147,14 +147,14 @@ def test_shroud_marks_its_cost_and_the_equips_mana_its_family():
 
 @pytest.mark.parametrize(
     ("name", "protection", "boosts"),
-    [("Swiftfoot Boots", 0.6087, 0.0), ("Hammer of Nazahn", 0.0, 1.7199)],
+    [("Swiftfoot Boots", 0.0, 0.6087), ("Hammer of Nazahn", 0.0, 1.7199)],
     ids=["boots", "hammer"],
 )
 def test_the_equips_mana_is_counted_in_one_family_only(name, protection, boosts):
     """An Equipment's equips' mana that had a use is counted once: by the
-    protection number where the boost number prices none (Swiftfoot Boots, its
-    haste and hexproof unsized there), by the boost number where its statics are
-    sized (Hammer of Nazahn's +2/+0), never by both (G221.1)."""
+    protection number where the boost number prices none, by the boost number where
+    its statics are sized (Hammer of Nazahn's +2/+0; Swiftfoot Boots' haste, on what
+    arrives that turn), never by both (G221.1)."""
     card = test_card(name)
     for board in (LIMITED, COMMANDER):
         got, boost = pi.protected(card, board).asked, bi.boosted(card, board).asked
@@ -274,13 +274,14 @@ def test_a_living_weapons_grant_reads_the_own_bearer_word_and_no_figure():
 
 
 # ── what must not move ──────────────────────────────────────────────────────────
-# invariant: the boost family's figures of Swiftfoot Boots do not move (P2 reads
-# the boost statics, it changes none of their numbers)
-def test_the_boost_family_reads_the_boots_as_before():
-    for board in (LIMITED, COMMANDER):
+def test_the_boost_family_reads_the_boots_haste_alone():
+    """No points of the boost family's (P2 reads the boost statics, it changes none of
+    their numbers): the haste, in life, and its equips' mana."""
+    for board, asked in ((LIMITED, 0.6087), (COMMANDER, 0.5007)):
         got = bi.boosted(test_card("Swiftfoot Boots"), board)
-        assert (got.yours, got.asked) == (0, 0)
-        assert bi.HASTE_GRANT in got.words
+        assert got.yours == 0
+        assert got.life > 0
+        assert _between(got.asked, asked)
 
 
 # invariant: a body's own keyword (slice P1) reads as before
@@ -302,8 +303,8 @@ def test_a_bodys_own_keyword_reads_as_before(name, hand):
 # ── the registry ────────────────────────────────────────────────────────────────
 def test_the_registry_reads_the_grants_two_info_figures():
     """The protection row: the mana family's unit added; Swiftfoot Boots' figures
-    by part, the second order and the equips' mana (spent, negative) as INFO,
-    stated; a card with no grant holds neither."""
+    by part, the second order as INFO, stated, its equips' mana the boosts' (the haste
+    beside); a card with no grant holds neither."""
     (fam,) = [f for f in fm.FAMILIES if f.name == "protection"]
     # the one-shot saves' events (slice P3a) beside
     # ward's tax (slice P5), then every unit a kept part can be in (slice P4)
@@ -324,7 +325,7 @@ def test_the_registry_reads_the_grants_two_info_figures():
     assert _between(figures["second order"].value, 0.9167)
     assert figures["second order"].status == pi.STATED
     assert figures["second order"].unit == fm.WIN_POINTS
-    assert _between(figures["equips"].value, -0.6087)
+    assert figures["equips"].value == 0
     assert figures["equips"].unit == fm.MANA_WITH_A_USE
     toski = {
         f.part: f

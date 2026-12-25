@@ -154,9 +154,8 @@ def test_a_cast_of_a_colour_pair_is_no_cast_of_any_spell(name):
     assert {p.word for p in got.parts} == {bi.UNNAMED_CAST}
 
 
-@pytest.mark.parametrize("name", ["Audacious Knuckleblade", "Need for Speed"])
-def test_haste_bought_once_or_with_a_permanent_reads_no_life(name):
-    assert ab.ability_boosts(test_card(name), LIMITED).life == 0
+def test_haste_bought_for_another_with_a_permanent_reads_no_life():
+    assert ab.ability_boosts(test_card("Need for Speed"), LIMITED).life == 0
 
 
 def test_a_back_face_reads_no_base_set():

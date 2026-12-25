@@ -139,13 +139,9 @@ def test_a_copied_card_is_a_card_once():
         assert _classes(name)[name, 0].cls == ac.D
 
 
-def test_a_size_set_that_only_a_word_answers_is_open():
-    """Water Wings: the protection number reads the hexproof, the size it sets has the
-    boost family's word and no figure (a word is no answer, G745), and the flying
-    beside the hexproof is no save for it to hold."""
+def test_a_size_set_beside_a_counted_save_is_in_the_save_s_figure():
+    """Water Wings: the instants' row counted it whole (G765 (1)), the size it sets and
+    the flying beside its hexproof included: the save's figure answers for them, though
+    the boost family has a word alone."""
     silent = {name for a in _classes("Water Wings").values() for name in a.silent}
-    assert silent == {
-        "GenericEffect/AddKeyword",
-        "GenericEffect/SetPower",
-        "GenericEffect/SetToughness",
-    }
+    assert silent == set()

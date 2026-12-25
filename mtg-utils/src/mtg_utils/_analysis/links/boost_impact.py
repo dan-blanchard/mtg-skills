@@ -2081,8 +2081,6 @@ _CHAPTER_GATES = frozenset({"counter_filter", "saga_chapter"})
 #: The other abilities of a land under one {T} (``BoostLink.key_units``).
 _LANDS_OWN = frozenset({"Mana", "Meld"})
 GIVEN_ONCE_ROW = "R2B.G10"
-#: The kind of a sorcery's keyword for the turn (``ability_boost_impact``).
-SPELL_KEYWORD = "a spell's keyword for the turn"
 #: Haste for the turn to each creature whose arrival sets the ability off.
 ENTERS_HASTE_ROW = "W7.enters"
 #: An Equipment's haste on a creature that arrives (:func:`_worn_haste`).
@@ -5294,13 +5292,6 @@ def link_boosted(
         return Part(ANOTHER, link.unit, link.ability, word=ONE_TURN_WORD)
     if link.on_made is not None:
         return _on_token(link, card, board)
-    if when is None and link.held == TURN and link.delivery == "spell":
-        # the ability number imports this module: read it at call time
-        from mtg_utils._analysis.links import ability_boost_impact
-
-        brief = ability_boost_impact.spell_keyword(link, card, board)
-        if brief is not None:
-            return brief
     if when is None and link.held == TURN and link.delivery != "activated":
         hasty = made_haste(link, card, board, _kind_of_link(link, card))
         if hasty is not None:
@@ -5791,7 +5782,7 @@ def boosted(card: dict, board: Board) -> Boosted:
     sized: list[tuple[float, BoostLink]] = []
     own: list[tuple[float, BoostLink]] = []
     statics: dict[str, int] = {}
-    lost = brief = 0.0
+    lost = 0.0
     # an Aura cast on your creature or on theirs: the better use, never both
     uses_of = [
         (p.value, lk.option)
@@ -5811,10 +5802,6 @@ def boosted(card: dict, board: Board) -> Boosted:
             continue
         if not p.value or (p.kind in (AURA, EQUIPMENT) and link.verb == _ATTACH_VERB):
             # an attach of the card itself mirrors its statics: counted on them
-            continue
-        if p.kind == SPELL_KEYWORD:
-            # beside the counter of the same spell, never the better of the two
-            brief += p.value
             continue
         if p.value < 0:
             # a loss on your own side is no use you may leave out: taken off the rest
@@ -5839,14 +5826,13 @@ def boosted(card: dict, board: Board) -> Boosted:
     return Boosted(
         yours=(sum_by_ability(sized) if sized else 0.0)
         + (sum_by_ability(own) if own else 0.0)
-        + brief
         + lost,
         parts=parts,
         events=_placed(parts, links),
         words=tuple(dict.fromkeys(p.word for p in parts if p.word)),
         status=(
             status_of(parts)
-            if sized or own or lost or brief or any(p.life for p in parts)
+            if sized or own or lost or any(p.life for p in parts)
             else ""
         ),
         asked=min((p.asked for p in parts if p.asked), default=0.0),

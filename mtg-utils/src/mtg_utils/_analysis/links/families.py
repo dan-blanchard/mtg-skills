@@ -1154,12 +1154,15 @@ def _boost_value(
             note(trick.status)
         if trick.cover:
             return trick.cover
-        # haste for the turn alone: the attack of what it is given to (life points)
-        # or a sorcery's keyword beside its counter (points)
-        brief = bi.link_boosted(link, card, board)
-        if brief.life or brief.value:
+        # a sorcery's keyword beside its counter (points)
+        if (brief := ab.spell_keyword(link, card, board)) is not None:
             note(brief.status)
-        return brief.life or brief.value
+            return brief.value
+        # haste for the turn alone: the attack of what it is given to (life points)
+        hasty = bi.link_boosted(link, card, board)
+        if hasty.life:
+            note(hasty.status)
+        return hasty.life
     got = bi.link_boosted(link, card, board)
     if got.value or got.life:
         note(got.status)
@@ -1191,7 +1194,7 @@ def _boost_why(card: dict, link: BoostLink, board: Board) -> str:
 
 def _boost_inputs(card: dict, link: BoostLink, board: Board) -> str:
     """A sized boost link's inputs, each with its own status, the worst first."""
-    got = (
+    got = ab.spell_keyword(link, card, board) or (
         ab.link_ability_boost(link, card, board)
         if ab.ability_link(link, card)
         else tr.link_trick(link, card, board)

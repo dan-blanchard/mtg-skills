@@ -89,6 +89,18 @@ def test_what_the_other_readers_hold_stands():
     assert GIVEN not in _boosts("Molten Primordial")
 
 
+def test_an_exhaust_gives_haste_once():
+    """Audacious Knuckleblade, "Exhaust - {R}: Creatures you control gain haste until
+    end of turn": Draconautics Engineer's line, on a creature a mana dearer (its range
+    is the Engineer's, whose hand figure is above; no hand figure of its own)."""
+    knuckleblade, engineer = (
+        bi.boosted(test_card(name), LIMITED).life
+        for name in ("Audacious Knuckleblade", "Draconautics Engineer")
+    )
+    assert 0.15 < knuckleblade < 0.55
+    assert 0.7 * engineer < knuckleblade < 1.4 * engineer
+
+
 def test_a_creature_is_given_up_as_often_as_it_buys_something():
     """Butcher of the Horde gives a creature up for one of three keywords: haste on the
     turn it comes, on .5 to .7 of its copies' games, beside the .49 of the other two."""
