@@ -13,6 +13,7 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils import testkit
+from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
 from mtg_utils._analysis.links import families as fm
@@ -258,6 +259,17 @@ def test_the_equips_of_a_static_and_of_a_trigger_are_one_price():
     assert _equips("Vulshok Morningstar", LIMITED) == pytest.approx(
         _equips("Umezawa's Jitte", LIMITED)
     )
+
+
+def test_a_static_and_a_trigger_on_one_equipment_pay_its_equips_once():
+    """Hedron Blade: a static boost and a triggered one on the equipped creature. The
+    static's equips are the card's; the trigger's are not added to them."""
+    card = testkit.test_card("Hedron Blade")
+    static = bi.boosted(card, LIMITED).asked
+    trigger = ab.ability_boosts(card, LIMITED).equips
+    assert static > 0
+    assert trigger > 0
+    assert _equips("Hedron Blade", LIMITED) == pytest.approx(static)
 
 
 # invariant: an Equipment whose creature gets nothing that is read owes nothing here

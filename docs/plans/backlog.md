@@ -8984,7 +8984,14 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   (`impact/judged-boosts/two-sides.txt`). The boosts' move to `step` decides it. HIGH until then for toughness alone.
 - **A forced block is read as a plain pump** (Compelled Duel, +3/+3 "and must be blocked this turn if able"): little gets through and the blocker
   mostly dies. The life part is HIGH by several times, the creatures removed LOW. Same for every pump beside `MustBeBlocked`.
-- **A keyword with no toughness reads the count of a pump of all** (row PG.1, -.13 creatures kept): the one plain card counted on one creature says
-  -.08 (Boulder Rush). LOW; the reader may take that cell if the reviewer prefers it.
 - **Two keywords printed in one line** read the better cell alone (Flying Crane Technique's flying and double strike): LOW.
 - **Cantrip and sorcery pumps** (rows R3, R4) are not split; a sorcery reads the instants' cells (B6.1), HIGH.
+
+### Left by "what the review of the split pumps found" (2026-12-25)
+
+- **A second keyword under a condition on the same creature** (Violent Urge's double strike under delirium) is sized on its link (.448 life)
+  and lost on the card, for one ability is counted once. HIGH none, LOW for the card. Order `both-happen-2` (a choice of two keywords).
+- **A choice of one of two keywords is added** (Practiced Offense: lifelink's life and double strike's damage, though you choose one;
+  decisions 122, 125). HIGH. Order `both-happen-2`.
+- **Equips whose Equipment's worth ANOTHER family reads stand nowhere** (Sunfire Torch, Mystery Key), nor those of a trigger that places
+  counters (Holy Frazzle-Cannon). HIGH. Order `prices-1`.

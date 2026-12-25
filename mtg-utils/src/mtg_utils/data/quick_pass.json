@@ -1011,7 +1011,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "an X, counted or doubled pump: the run's row over ALL sizes (R1 pooled; with a keyword, its keyword's row, itself over all sizes): the three events hardly turn on the size, so no count is read; low for a deck built on the count",
+   "why": "an X, counted or doubled pump: the run's row over ALL sizes (R1 pooled; with a keyword, its keyword's row, itself over all sizes): the three events do turn on the size (the split rows show it), and no count is read: a raised stat reads the cells of two and more (`Given`); low for a deck built on the count, high for a small one",
    "decision": "decisions 13, 74, 75, 88, 122, 125; G434; slice B6",
    "example": "Gaea's Might"
   },
