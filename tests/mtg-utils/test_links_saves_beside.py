@@ -177,3 +177,12 @@ def test_a_cycled_save_is_as_often_as_the_card_is_cycled():
     cast turns, by hand .0349 a seen copy's kept creatures times about .28."""
     kept = save_impact.saves(test_card("Agonasaur Rex"), BOARDS["brawl"]).kept
     assert 0.007 < kept < 0.013
+
+
+def test_a_sorcery_s_indestructible_holds_nothing_beside_it():
+    """Angelfire Ignition gives five keywords, indestructible among them, at sorcery
+    speed: no answer is met with it, so the counted row says nothing of the others."""
+    card = test_card("Angelfire Ignition")
+    links = [link for link in card_boost_links(card) if link.held == "turn"]
+    assert links
+    assert not any(save_impact.holds_beside(link, card) for link in links)
