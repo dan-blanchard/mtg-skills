@@ -28,7 +28,7 @@ from __future__ import annotations
 import functools
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple, Protocol
 
 from mtg_utils._analysis.card_reads import PART, whole
@@ -1154,6 +1154,7 @@ class Face:
     faces that arrived still there (the back's, in place of the card's own stay).
     ``comes``: on the front of a card counted on its own cell, the backs that come on
     each turn, of all the casts; ``row``: the quick pass's row of that count.
+    ``lines``: the front's lines that turn the card over, by unit (:func:`as_it_turns`).
     ``chapters``: on a back that is a Saga counted so, the share of its comings that get
     to each chapter (:func:`at_chapter`)."""
 
@@ -1162,6 +1163,7 @@ class Face:
     comes: tuple[tuple[float, ...], ...] = ()
     row: str = ""
     chapters: tuple[float, ...] = ()
+    lines: tuple[str, ...] = ()
 
     def stay(self, own: float, arrived: int, later: int) -> float:
         """The stay ``own`` of a copy held to this face: at the end of the turn."""
@@ -1192,6 +1194,34 @@ class Face:
             before = _cell(self.out, arrived, later - 1)
             return before - _cell(self.out, arrived, later)
         return gone * (1 - _cell(self.turned, arrived, later - 1))
+
+
+@dataclass(frozen=True)
+class AsItTurns(Face):
+    """The front as the line that turns the card over finds it, at every use: it does
+    its work first and turns the card then ("create a token. Then if you control four or
+    more Wizards, transform", CR 608.2c), so the use that turns it is counted
+    (G778 (4))."""
+
+    def stay(self, own: float, arrived: int, later: int) -> float:
+        return self.used(own, arrived, later)
+
+
+def as_it_turns(link: Any, board: Board) -> Board:  # noqa: ANN401 - any family's
+    """``board`` for a ``link`` of the front's own turning line (:class:`AsItTurns`);
+    as it is for any other line's."""
+    from mtg_utils._analysis.links.gates import line_of
+
+    face = board.face
+    if face is None or not face.lines:
+        return board
+    # a removal link names its unit by its place, a mana link by its ability's key
+    place = getattr(link, "unit_index", None)
+    named = getattr(link, "ability", "") if place is None else f"{link.card}|{place}"
+    if (line_of(link) or named) not in face.lines:
+        return board
+    held = {one.name: getattr(face, one.name) for one in fields(Face)}
+    return replace(board, face=AsItTurns(**held))
 
 
 @dataclass(frozen=True)
@@ -4919,7 +4949,9 @@ def as_it_ends(
     leaving of a creature token the card makes, the board says how many of the tokens
     its maker makes leave on each turn (:func:`token_ends`,
     ``Board.token_ends``). For any other trigger a token it makes has, how often its
-    event comes over the token's stay (:func:`token_fires`)."""
+    event comes over the token's stay (:func:`token_fires`). A link of the line that
+    turns the card over finds the front still up (:func:`as_it_turns`)."""
+    board = as_it_turns(link, board)
     if (event := getattr(link, "token_event", None)) is not None:
         return replace(board, token_fires=token_fires(card, link, board, event))
     if not link.own_death:

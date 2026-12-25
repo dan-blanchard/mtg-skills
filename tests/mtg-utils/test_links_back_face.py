@@ -15,6 +15,7 @@ from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import faces, families
+from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED, printed_value
 from mtg_utils.testkit import test_card
 
@@ -221,6 +222,49 @@ def test_a_creature_that_turns_over_owes_nothing():
         assert (body.get("back") or body)["face"] == test_card(name)["name"].split(
             " // "
         )[1]
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "family", "part", "low", "high"),
+    [
+        # "create a Wizard. Then if you control four or more Wizards, transform Kuja": a
+        # Wizard at each end step Kuja's front saw begin, the one that turns it too:
+        # arrivals x the share not yet turned the turn before = 1.391 (by the share
+        # turned that turn 1.024; logged 1.40 a copy)
+        ("Kuja, Genome Sorcerer", LIMITED, "body", "yours", 1.36, 1.42),
+        ("Kuja, Genome Sorcerer", BRAWL, "body", "yours", 1.13, 1.20),
+        # one Wizard a spell, few of its casts have turned: .381 before
+        (
+            "Docent of Perfection // Final Iteration",
+            LIMITED,
+            "body",
+            "yours",
+            0.39,
+            0.41,
+        ),
+    ],
+)
+def test_the_line_that_turns_a_card_over_does_its_work_first(
+    name, board, family, part, low, high
+):
+    """CR 608.2c: its instructions in the order written (G778 (4))."""
+    row = families.by_name(family)
+    figures = families.read_by_face(row, test_card(name), board, None)
+    (got,) = (f.value for f in figures if f.part == part)
+    assert low <= got <= high
+
+
+def test_the_other_lines_of_a_front_that_turns_keep_its_stay():
+    # Kuja's body and any line that does not turn it read the front as each turn ends
+    front, _back = faces.reads(test_card("Kuja, Genome Sorcerer"), LIMITED)
+    face = front.board.face
+    assert face.lines == ("Kuja, Genome Sorcerer|0",)
+    elsewhere = type("Link", (), {"unit": "Kuja, Genome Sorcerer|1"})()
+    assert im.as_it_turns(elsewhere, front.board) is front.board
+    turning = type("Link", (), {"unit": "Kuja, Genome Sorcerer|0"})()
+    held = im.as_it_turns(turning, front.board).face
+    # cast on own turn 4: the use of the turn it turns over on finds the front up
+    assert held.stay(1.0, 4, 2) == face.used(1.0, 4, 2) > face.stay(1.0, 4, 2)
 
 
 def test_the_module_holds_no_input_number_of_its_own():

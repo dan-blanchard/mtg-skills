@@ -885,6 +885,14 @@ def reads(card: dict, board: Board) -> tuple[FaceRead, ...]:
             behind="planeswalker" if walks else bf.stays_behind(how, whole_card),
         )
     views = _views(card)
+    if front.face is not None:
+        tree = _front_tree(whole_card)
+        lines = tuple(
+            f"{tree.name}|{place}"
+            for place, unit in enumerate(tree.units)
+            if bf.turns_over(unit)
+        )
+        front = replace(front, face=replace(front.face, lines=lines))
     return (
         FaceRead(views[0], front, str(views[0]["name"]), back=False),
         FaceRead(views[1], back, str(views[1]["name"]), back=True, word=how.word),
