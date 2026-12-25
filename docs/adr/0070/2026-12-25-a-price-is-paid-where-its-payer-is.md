@@ -39,3 +39,15 @@ priced here (the backlog).
 
 **8. Charged once.** A blitz's sacrifice (CR 702.152a) belongs to the cast from the graveyard, never the one from the hand. A
 creature a line gives up after it saddled (The Gitrog, Ravenous Ride) is charged as a permanent, not for its tap too.
+
+## BEFORE ANYTHING READS THIS NUMBER
+
+- A tap at sorcery speed reads LOW for a creature that would have attacked (G789 (1)); the artifacts that could pay beside
+  creatures are not counted among the payers, LOW.
+- Life for mana spent only on a kind no count holds is paid in full, HIGH; the free colour's `even` step is a step, not a count.
+- The equip mana of an Equipment another family reads, and station's tap on a Planet, are charged by nobody (the backlog).
+
+## What moved
+
+Limited's pool: 23 cards, each under a point (`impact/mend-prices-1/moved.limited.tsv`; Brawl's beside it). Of what the swap loop
+reads, one figure: Warden of the Inner Sky's cards drawn, .215 to .030 (point 3).

@@ -141,6 +141,7 @@ def test_a_price_nobody_charged_is_charged(name, part, low, high):
 
 
 @pytest.mark.parametrize("name", ["Giant Beaver", "Stubborn Burrowfiend"])
+# invariant: held since prices-1; the helper's cards grew
 def test_nobody_pays_more_points_than_the_line_brings(name):
     """Saddle 3 would cost Giant Beaver 2.1 points for a counter worth .56: it is
     saddled only where it pays, so never at more than the counter brings. Nor does
@@ -170,6 +171,7 @@ def test_nobody_pays_more_points_than_the_line_brings(name):
         ("Maestros Ascendancy", asked.A_CAST_ALLOWED),
     ],
 )
+# invariant: held since prices-1
 def test_a_price_without_a_figure_says_why(name, word):
     read = vr.card_readout(card(name), LIMITED)
     assert not any(one.family == fm.PRICES for one in read.families)
@@ -201,6 +203,7 @@ def _figure(name: str, family: str, part: str) -> fm.Figure | None:
         ("Ronin, Shadow Stalker", -0.1, -0.03),
     ],
 )
+# invariant: held since prices-1
 def test_life_for_mana_is_paid_as_often_as_the_mana_is_made(name, low, high):
     assert low < _figure(name, "life", "yours").value < high
 
@@ -216,6 +219,7 @@ def test_life_for_mana_is_paid_as_often_as_the_mana_is_made(name, low, high):
         ("Forsworn Paladin", "life", "yours"),
     ],
 )
+# invariant: held since prices-1
 def test_nobody_pays_for_nothing(name, family, part):
     """What the payment buys reads 0 and 0 is the answer: it is not made, and says so."""
     assert _figure(name, family, part) is None
@@ -230,6 +234,7 @@ def test_a_creature_whose_death_draws_a_card_is_paid_for():
     assert 0.3 < _figure("High-Society Hunter", "removal", "yours: paid").value < 0.37
 
 
+# invariant: held since prices-1
 def test_a_vehicle_woken_by_a_payment_is_paid_for():
     """Capenna Express's Treasure buys what its body counts, a turn without a crew:
     a price with a gain beside it stands, and says what it bought."""
@@ -249,12 +254,14 @@ def test_a_vehicle_woken_by_a_payment_is_paid_for():
         ("Plaza of Heroes", fm.PRICES, fm.LAND_EXILED, -0.045, -0.033),
     ],
 )
+# invariant: held since prices-1
 def test_a_card_a_permanent_or_a_land_given_for_it_is_charged(
     name, family, part, low, high
 ):
     assert low < _figure(name, family, part).value < high
 
 
+# invariant: held since prices-1
 def test_a_vehicles_return_is_paid_for_as_often_as_it_returns():
     """Gastal Thrillroller is no creature as it comes back: its line's discard read 0."""
     thrillroller = card("Gastal Thrillroller")
@@ -290,12 +297,14 @@ def test_a_vehicles_return_is_paid_for_as_often_as_it_returns():
         ("Studious First-Year", "mana", PREPARED_MANA, 0.27, 0.36),
     ],
 )
+# invariant: held since prices-1
 def test_a_price_stands_on_the_line_that_asks_it(name, family, part, low, high):
     figure = _figure(name, family, part)
     assert figure is not None
     assert low < figure.value < high
 
 
+# invariant: held since prices-1
 def test_the_first_cast_pays_no_flashback_life():
     """CR 702.34a: the flashback cost is paid by the cast from the graveyard alone."""
     assert _figure("Deep Analysis", "life", "yours") is None
@@ -306,6 +315,7 @@ def test_the_first_cast_pays_no_flashback_life():
     # a creature in place of {2}{B}{B}, {1}{R}{R}, and of three of the {8}
     [("Flare of Malice", 4), ("Flare of Duplication", 3), ("Abundant Maw", 3)],
 )
+# invariant: held since prices-1
 def test_a_creature_given_in_place_of_mana_is_a_price_and_saves_the_mana(name, mana):
     """CR 118.9: no removal aimed at your own, and nothing on the cast that pays mana;
     the way that gives it (.68 of the seen copies) says what it gives and saves."""
@@ -326,6 +336,7 @@ def test_a_creature_given_in_place_of_mana_is_a_price_and_saves_the_mana(name, m
     assert give.saves.value == pytest.approx(mana * give.gives.value)
 
 
+# invariant: held since prices-1
 def test_one_cast_pays_one_arm():
     """ "Sacrifice a creature, discard a card, or pay 4 life": the life is charged, so
     no creature is given up beside it."""
@@ -338,6 +349,7 @@ def test_one_cast_pays_one_arm():
     assert parts == {"theirs"}
 
 
+# invariant: held since prices-1
 def test_life_for_what_no_number_reads_is_open():
     read = vr.card_readout(card("Koh, the Face Stealer"), LIMITED)
     assert any(asked.OPEN in word for word in read.prices)
@@ -472,10 +484,12 @@ def test_a_blitz_sacrifice_is_not_charged_on_the_cast_from_the_hand():
     )
 
 
+# invariant: the base adds the counter; a mutation that drops it turns this red
 def test_a_counter_taken_off_a_body_with_none_printed_was_on_it():
     # "remove a counter from a creature you control": one size down from one up
     assert -1.05 < sum(f.value for f in _parts("Ray Fillet, Man Ray").values()) < -0.75
 
 
+# invariant: the base reads no other kind; a mutation that does turns this red
 def test_an_incubation_counter_is_no_step_of_size():
     assert not _parts("Drake Hatcher")
