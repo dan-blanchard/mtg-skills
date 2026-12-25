@@ -54,10 +54,10 @@ from mtg_utils._analysis.links.choices import (
 from mtg_utils._analysis.links.deaths import (
     USE_FACTS,
     ability_blockers,
-    ability_key,
     card_blockers,
     delivery_blockers,
     host_side,
+    line_key,
     ultimate_cost,
     unit_delivery,
     unit_use_facts,
@@ -5282,7 +5282,7 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
     modes = spell_modes(tree)
     held = set(card_blockers(tree))
     cycles = any(kw.lower().endswith("cycling") for kw in tree.card_keywords)
-    keys = [ability_key(tree, i, unit) for i, unit in enumerate(tree.units)]
+    keys = [line_key(tree, i, unit) for i, unit in enumerate(tree.units)]
     arms = _arm_keys(tree, keys)
     both = both_ends(tree)
     out: list[DrawLink] = []

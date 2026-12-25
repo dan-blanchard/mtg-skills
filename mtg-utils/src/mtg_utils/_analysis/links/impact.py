@@ -84,6 +84,7 @@ from mtg_utils._analysis.links.outcomes import (
 )
 from mtg_utils._analysis.links.outcomes import add as _add
 from mtg_utils._analysis.links.supplies import Refill, Uses
+from mtg_utils._analysis.links.terms import LINE
 from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
 from mtg_utils._card_ir.crosswalk.reads import (
     DISTINCT_FROM_PREDICATE,
@@ -7482,17 +7483,29 @@ def best_use(
 def _uses(scored: Sequence[tuple[float, Any]]) -> list[list[tuple[float, Any]]]:
     """``scored`` (one ability key's links) by the uses only one of which happens: its
     units and, in each, the options of its choice (``option``, ``mode``), and of an "X
-    or Y" (``either``) the branch that brings the most."""
+    or Y" (``either``) the branch that brings the most. The lines of a spell with no
+    modes are one use (``terms.LINE``), and so are two units one outcome's arms are
+    printed over (Precipitous Drop's "-5/-5 instead")."""
+
+    def unit_of(link: object) -> tuple[str, str]:
+        origin, _, rest = str(getattr(link, "instruction", "")).partition("|")
+        return origin, "" if origin == LINE else rest.partition("|")[0]
+
+    printed: dict[object, tuple[str, str]] = {}
+    one_with: dict[tuple[str, str], tuple[str, str]] = {}
+    for _got, link in scored:
+        for one in getattr(link, "branch", ()):
+            mine = unit_of(link)
+            one_with[mine] = printed.setdefault(one.group, one_with.get(mine, mine))
     apart: dict[object, list[tuple[float, Any]]] = {}
     for got, link in scored:
-        origin, _, rest = str(getattr(link, "instruction", "")).partition("|")
         option = getattr(link, "option", None)
         picked: object = getattr(link, "mode", None)
         if option is not None:
             picked = (option.choice, option.option)
         if any(one.kind == "random" for one in getattr(link, "branch", ())):
             picked = None  # a mode at random is an outcome, no choice
-        key = (origin, rest.partition("|")[0], picked)
+        key = (one_with.get(unit_of(link), unit_of(link)), picked)
         apart.setdefault(key, []).append((got, link))
     return [_branch_taken(items) for items in apart.values()]
 
@@ -7681,13 +7694,13 @@ def _apart(first: DeathLink, sweep: DeathLink) -> bool:
         return True
     if _arms(first) or _arms(sweep) or not (first.creature and sweep.creature):
         return True
-    fighting = [set(link.narrowed) & _IN_COMBAT for link in (first, sweep)]
+    fighting = [set(link.narrowed) & _SIDES_OF_COMBAT for link in (first, sweep)]
     return all(fighting) and (_BLOCKS in fighting[0]) != (_BLOCKS in fighting[1])
 
 
 #: A blocking creature's narrowing, and those of the combat it is in.
 _BLOCKS = "Blocking"
-_IN_COMBAT: frozenset[str] = frozenset({_BLOCKS, "Attacking", "BlockStatus"})
+_SIDES_OF_COMBAT: frozenset[str] = frozenset({_BLOCKS, "Attacking", "BlockStatus"})
 
 
 def _whittles(first: DeathLink, sweep: DeathLink) -> bool:

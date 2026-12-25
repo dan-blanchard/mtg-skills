@@ -54,6 +54,7 @@ from mtg_utils._analysis.links.deaths import (
     ability_key,
     card_blockers,
     delivery_blockers,
+    line_key,
     ultimate_cost,
     unit_delivery,
     unit_use_facts,
@@ -1963,7 +1964,7 @@ def _tree_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
     for index, unit in enumerate(tree.units):
         if waits_for_a_nth_counter(unit):
             continue
-        key = ability_key(tree, index, unit)
+        key = line_key(tree, index, unit)
         own = _unit_way(tree, unit).delivery
         rated = drawing_players(unit, controller_is_you=True)
         blockers = [

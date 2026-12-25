@@ -7912,15 +7912,25 @@ def ultimate_cost(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
     return {"loyalty": paid.loyalty, "loyalty_wait": paid.loyalty_wait}
 
 
+def line_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
+    """:func:`ability_key` for a number that adds its links unit by unit: each further
+    line of a spell with no modes under a key of its own (``spell:N``), so that every
+    line is counted, as each is done when the spell resolves (CR 608.2c; Hymn of the
+    Faller: "draw a card", then the void line's second)."""
+    key = ability_key(tree, index, unit)
+    if unit.kind != "Spell" or not terms.lines_all_done(tree):
+        return key
+    first = next(i for i, u in enumerate(tree.units) if u.kind == "Spell")
+    return key if index == first else f"{key}:{index}"
+
+
 def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
     """Which ability of a face a unit's links count under (``DeathLink.ability``,
     ``mana.ManaLink.ability``; Dan's decision, 2026-11-30: links of separate
     abilities that can both happen in a game are added, the best of one
     ability's): the face's name and a key. Units the tree splits from what
     is one choice share a key: the modes of a spell ("Choose one —", tiered,
-    "Choose two", spree — phase types each mode as a unit: ``spell``; the lines
-    of a spell with no modes are each done as it resolves, CR 608.2c: ``spell`` and
-    ``spell:N``, Hymn of the Faller), the
+    "Choose two" — phase types each mode as a unit: ``spell``), the
     activated abilities that sacrifice or exile the card as they are paid,
     of which only one is ever used (``ends``), the abilities that work only
     from the graveyard and exile the card (``graveyard:ends``; one that works
@@ -7938,9 +7948,7 @@ def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
     name = tree.name
     event = unit.trigger_event or ""
     if unit.origin == "ability" and unit.kind == "Spell":
-        first = next(i for i, u in enumerate(tree.units) if u.kind == "Spell")
-        modal = bool(tree.card_modal_mode_descriptions)
-        return f"{name}|spell" + ("" if modal or index == first else f":{index}")
+        return f"{name}|spell"
     from_hand = getattr(unit.node, "activation_zone", None) == "Hand"
     if (
         from_hand

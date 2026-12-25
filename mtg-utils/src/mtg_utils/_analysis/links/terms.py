@@ -56,6 +56,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     tag_of,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant
+from mtg_utils._card_ir.paid_costs import MODES, picks_of, split_id
 from mtg_utils._card_ir.recovery import UNLESS_BY_ITS_CONTROLLER
 
 # ── the vocabulary ─────────────────────────────────────────────────────────────
@@ -5062,14 +5063,45 @@ def site(tree: ConceptTree, node: object) -> Site | None:
     return None if key is None else _site(tree, tt, key)
 
 
+#: The origin :func:`place_of` gives an instruction of a spell with no modes: its lines
+#: are one use, whatever units phase makes of them.
+LINE = "line"
+
+
+def lines_all_done(tree: ConceptTree) -> bool:
+    """Whether every spell line of ``tree`` is done as the spell resolves (CR 608.2c): a
+    spell with no modes (Hymn of the Faller). A modal card read on a way that takes
+    several of its modes is still read as its best mode."""
+    kind, _picks = picks_of(split_id(tree.oracle_id or "")[1])
+    return not tree.card_modal_mode_descriptions and kind != MODES
+
+
+def _own_unit(tree: ConceptTree, key: TermsKey | None) -> AbilityUnit | None:
+    """The unit a record's key stands in."""
+    return next(
+        (
+            u
+            for u in tree.units
+            if key and (u.origin, u.index) == (key.origin, key.unit)
+        ),
+        None,
+    )
+
+
+def _is_line(tree: ConceptTree, unit: AbilityUnit | None) -> bool:
+    """Whether ``unit`` is one line of a spell whose lines are all done."""
+    return unit is not None and unit.kind == "Spell" and lines_all_done(tree)
+
+
 def place_of(tree: ConceptTree, node: object) -> str:
     """Which instruction of ``tree`` ``node`` is, as one word: its record's key
-    (:meth:`TreeTerms.key_of`) with the face left out; ``""`` for a node of no
-    record."""
+    (:meth:`TreeTerms.key_of`) with the face left out, :data:`LINE` for its origin in a
+    spell with no modes; ``""`` for a node of no record."""
     key = terms(tree).key_of(node)
     if key is None:
         return ""
-    return "|".join((key.origin, str(key.unit), *map(str, key.path)))
+    origin = LINE if _is_line(tree, _own_unit(tree, key)) else key.origin
+    return "|".join((origin, str(key.unit), *map(str, key.path)))
 
 
 #: A target that is the object an earlier instruction of the ability named ("that
@@ -5090,26 +5122,22 @@ def acts_on(tree: ConceptTree, node: object) -> str:
     another player chooses ("then destroy target creature of an opponent's choice" —
     Diaochan, Artful Beauty) is read by every number as its controller's own aim, so it
     is no second object beside theirs."""
-    key = terms(tree).key_of(node)
     here = place_of(tree, node)
     target = tag_of(getattr(node, "target", None)) or ""
     if target in _ONE_OBJECT:
         return _ONE_OBJECT[target]
-    unit = next(
-        (
-            u
-            for u in tree.units
-            if key and (u.origin, u.index) == (key.origin, key.unit)
-        ),
-        None,
-    )
+    unit = _own_unit(tree, terms(tree).key_of(node))
     if unit is None or not (
         target in _AS_BEFORE
         or r.present(r.effect_wrapper_field(unit.node, node, "target_chooser"))
     ):
         return here
+    # a later line of a spell speaks of an earlier one's creature (Efflorescence)
+    units = (
+        [u for u in tree.units if _is_line(tree, u)] if _is_line(tree, unit) else [unit]
+    )
     named = here
-    for c in unit.effects:
+    for c in (c for u in units for c in u.effects):
         if c.node is node:
             break
         if tag_of(getattr(c.node, "target", None)) in OBJECT_FILTER_TAGS | {"Any"}:
