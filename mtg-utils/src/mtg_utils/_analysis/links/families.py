@@ -1548,7 +1548,14 @@ def _arrivals_read(
             -life,
             LIFE_POINTS,
             QUICK if life else None,
-            (arb.RETURN_LIFE, *((given,) if given else ())),
+            (arb.RETURN_LIFE,),
+        ),
+        Figure(
+            "a return's permanents",
+            -given,
+            CARDS,
+            QUICK if given else None,
+            (arb.GIVES_PERMANENT,),
         ),
     )
 
@@ -3388,6 +3395,13 @@ PRICES = "prices"
 CREATURES_TAPPED = "yours: creatures tapped as a price"
 COUNTERS_TAKEN = "yours: counters taken off as a price"
 KEPT_BY_MANA = "what keeps it: mana"
+LAND_EXILED = "yours: its land exiled as a price"
+#: Each kind of price's part and unit; a counter's is the rest.
+_PRICED = {
+    asked.TAPPED: (CREATURES_TAPPED, WIN_POINTS),
+    asked.KEPT: (KEPT_BY_MANA, MANA_WITH_A_USE),
+    asked.ITSELF: (LAND_EXILED, NONCREATURE_REMOVED),
+}
 
 
 def _prices_read(
@@ -3397,16 +3411,16 @@ def _prices_read(
     each below 0 and never netted against what the line brings (``prices.prices``)."""
     parts: dict[tuple[str, str], list[asked.Price]] = {}
     for one in asked.prices(card, board):
-        kind = {asked.TAPPED: CREATURES_TAPPED, asked.KEPT: KEPT_BY_MANA}
-        unit = MANA_WITH_A_USE if one.what == asked.KEPT else WIN_POINTS
-        parts.setdefault((kind.get(one.what, COUNTERS_TAKEN), unit), []).append(one)
+        if one.value:
+            at = _PRICED.get(one.what, (COUNTERS_TAKEN, WIN_POINTS))
+            parts.setdefault(at, []).append(one)
     return tuple(
         Figure(
             part,
             sum(one.value for one in ones),
             unit,
             QUICK,
-            tuple(dict.fromkeys(one.word for one in ones if one.value)),
+            tuple(dict.fromkeys(one.word for one in ones)),
         )
         for (part, unit), ones in parts.items()
     )
@@ -3415,7 +3429,7 @@ def _prices_read(
 def _prices(card: dict, board: Board) -> dict | None:
     """The prices' row: ``None`` for a card with no such price that has a figure. It
     covers no ability: a price is no effect."""
-    figures = [f for f in _prices_read(card, board, None) if f.value]
+    figures = _prices_read(card, board, None)
     if not figures:
         return None
     return {"parts": {f.part: f.value for f in figures}, "status": QUICK}
@@ -3450,7 +3464,7 @@ CARD_FAMILIES: tuple[CardFamily, ...] = (
         row=_prices,
         read=_prices_read,
         label=PRICES,
-        units=(WIN_POINTS, MANA_WITH_A_USE),
+        units=(WIN_POINTS, MANA_WITH_A_USE, NONCREATURE_REMOVED),
     ),
 )
 

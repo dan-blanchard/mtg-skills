@@ -40,6 +40,7 @@ and buys nothing."""
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.links import land_uses
@@ -89,6 +90,23 @@ _NAMED_TOKEN = "tok_"
 
 #: Uses by own turn of a seen copy.
 Turns = tuple[tuple[int, float], ...]
+
+
+@dataclass(frozen=True)
+class Asked:
+    """A payment no family has a link of, as :func:`bought` reads one: a price of the
+    ability ``ability`` of the unit ``unit``."""
+
+    unit: str
+    ability: str
+    delivery: str
+    #: Which mode of a modal ability is paid for, ``None`` for the whole ability.
+    mode: int | None = None
+    optional: bool = False
+    conditional: bool = False
+    whose: str = "yours"
+    use_kind: str = ""
+    spends: tuple[tuple[str, int], ...] = ()
 
 
 class Bought(NamedTuple):

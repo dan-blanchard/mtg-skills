@@ -37,14 +37,14 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
-from mtg_utils._analysis.links import animated, having
+from mtg_utils._analysis.links import animated, having, land_uses
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.back_face import turns_over as _turns_it_over
 from mtg_utils._analysis.links.creature_body import card_body
-from mtg_utils._analysis.links.deaths import ability_key
+from mtg_utils._analysis.links.deaths import ability_key, ability_use_kind
 from mtg_utils._analysis.links.impact import (
     arrival_profiles,
     printed_value,
@@ -75,12 +75,13 @@ if TYPE_CHECKING:
 TAPPED = "other_permanents_tapped"
 OWN_COUNTERS, OTHER_COUNTERS = "own_counters", "other_counters"
 KEPT = "mana"
+ITSELF = "the_card"
 #: What another family's figure holds (``paid.given``, ``draw_impact.cards_lost``,
 #: ``life_impact.life_moved``): said here only where it is not paid.
 _GIVEN = {
     "discard": "a card discarded",
     "life": "life paid",
-    "the_card": "the card itself",
+    ITSELF: "the card itself",
     "named_sacrifice": "a permanent of yours given up",
     "plain_creature": "a creature of yours given up",
     "return": "a permanent of yours returned to its owner's hand",
@@ -90,6 +91,7 @@ CREW = "creatures of yours tapped before combat, as a crew is (high: one may sta
 BLOCK = "a creature that did not attack, tapped: its block of that round"
 COUNTER = "a +1/+1 counter taken off: its step for the turns left"
 UPKEEP = "INFO: the mana that keeps it, on the turns it is kept, never added"
+LAND_GONE = "the land itself, exiled for its own ability: a land a use"
 CAPPED = "paid only where it pays: no more than the points it brings"
 NOTHING_BOUGHT = pa.NOTHING_BOUGHT
 OPEN = "open: what it buys has no number yet, so neither has the price"
@@ -100,7 +102,7 @@ IDLE_PAYS = "a land, an artifact or an idle permanent pays: no price"
 
 _SADDLE, _SADDLED, _ENLISTED = "Saddle", "IsSaddled", "Enlisted"
 _UPKEEP_LEAF, _TAP_LEAF, _COUNTER_LEAF = "PerCounter", "TapCreatures", "RemoveCounter"
-_PLUS_ONE = "P1P1"
+_PLUS_ONE, _EXILED = "P1P1", "Exile"
 #: The events of your own attack, after the attackers are chosen (CR 508.1).
 _ATTACKS = frozenset({"Attacks", "AttackersDeclared", "YouAttack", _ENLISTED})
 #: The steps of a turn from which a creature tapped has fought already.
@@ -108,23 +110,6 @@ _AFTER_COMBAT = frozenset({"End", "PostCombatMain", "EndCombat", "Cleanup"})
 _MODES = "mode_abilities"
 #: What a +1/+1 counter adds to: power and toughness.
 _BOTH = len(("power", "toughness"))
-
-
-@dataclass(frozen=True)
-class Asked:
-    """A payment as ``paid.bought`` reads one: a price of the ability ``ability`` of
-    the unit ``unit``, no family's link of its own."""
-
-    unit: str
-    ability: str
-    delivery: str
-    #: Which mode of a modal ability is paid for, ``None`` for the whole ability.
-    mode: int | None = None
-    optional: bool = False
-    conditional: bool = False
-    whose: str = "yours"
-    use_kind: str = ""
-    spends: tuple[tuple[str, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -136,7 +121,8 @@ class Price:
     leaf: str
     count: int | None
     uses: float = 0.0
-    #: Points of win chance, or mana that had a use for :data:`KEPT`; below 0.
+    #: Points of win chance, mana that had a use for :data:`KEPT`, or the lands gone for
+    #: :data:`ITSELF`; below 0.
     value: float = 0.0
     word: str = ""
 
@@ -192,13 +178,13 @@ def _types(filt: object) -> frozenset[str]:
     return frozenset(found)
 
 
-def _why_not(card: dict, asked: Asked, board: Board) -> str:
+def _why_not(card: dict, asked: pa.Asked, board: Board) -> str:
     """Why a line is not paid for: all it buys is worth 0, or no number reads it."""
     buys = pa.bought(card, asked, board)
     return NOTHING_BOUGHT if buys.uses == 0 else OPEN
 
 
-def _bought(card: dict, asked: Asked, board: Board) -> tuple[Turns, bool]:
+def _bought(card: dict, asked: pa.Asked, board: Board) -> tuple[Turns, bool]:
     """(when a game the line is paid for: as often as what it buys is counted, on the
     turns it is used; whether all it buys is points)."""
     face, _bar, index = asked.unit.rpartition("|")
@@ -266,7 +252,7 @@ def _tapped(
     spend = others_tapped(tree, leaf, ("tapped", named))
     tokens = "Token" in filter_predicates(filt)  # the card asking is none
     count = spend[1] if spend is not None and not tokens else named
-    asked = Asked(
+    asked = pa.Asked(
         name,
         ability_key(tree, at, unit),
         "activated" if unit.kind == "Activated" else "triggered",
@@ -322,7 +308,7 @@ def _keyword_taps(card: dict, tree: ConceptTree, board: Board) -> list[Price]:
         if not (saddled and needed) and not enlists:
             continue
         name = f"{tree.name}|{index}"
-        asked = Asked(name, ability_key(tree, index, unit), "triggered:attacks")
+        asked = pa.Asked(name, ability_key(tree, index, unit), "triggered:attacks")
         got = Price(name, TAPPED, _SADDLE if saddled else _ENLISTED, needed)
         used = ei.unit_use_turns(card, tree.name, index, board)
         _turns, points = _bought(card, asked, board)
@@ -361,7 +347,7 @@ def _counter(
     if kind not in (_PLUS_ONE, None) or not body.creature:
         return None
     path = key.path
-    asked = Asked(
+    asked = pa.Asked(
         name := f"{tree.name}|{at}",
         ability_key(tree, at, unit),
         "activated" if one.when == "activation" else "triggered",
@@ -403,36 +389,69 @@ def _kept(
     return Price(name, KEPT, one.leaf, one.count, uses, -paid, UPKEEP)
 
 
+def _ends_its_land(tree: ConceptTree, at: int) -> bool:
+    return land_uses.gives_up(ability_use_kind(tree, tree.units[at]))
+
+
+def _land_exiled(
+    card: dict, tree: ConceptTree, at: int, one: Payment, board: Board
+) -> Price:
+    """A land whose own ability exiles it: a land a use, as one sacrificed is
+    (``paid.given``, whose links know a sacrifice alone)."""
+    name = f"{tree.name}|{at}"
+    asked = pa.Asked(name, ability_key(tree, at, tree.units[at]), "activated")
+    own = sum(n for _t, n in ei.unit_use_turns(card, tree.name, at, board))
+    used = own * pa.share(card, asked, board, own)
+    word = LAND_GONE if used else _why_not(card, asked, board)
+    return Price(name, ITSELF, one.leaf, one.count, used, -used, word)
+
+
+def _unpaid(
+    card: dict, tree: ConceptTree, at: int, one: Payment, board: Board
+) -> Price | None:
+    """A price another family's figure holds, where it is not paid; ``None`` where it
+    is."""
+    unit = tree.units[at]
+    asked = pa.Asked(
+        name := f"{tree.name}|{at}",
+        ability_key(tree, at, unit),
+        "activated" if unit.kind == "Activated" else "triggered",
+        optional=one.when == "resolution",
+    )
+    if pa.bought(card, asked, board).what != (NOTHING_BOUGHT,):
+        return None
+    return Price(name, one.what, one.leaf, one.count, word=NOTHING_BOUGHT)
+
+
+def _price_of(
+    card: dict, tree: ConceptTree, at: int, key: TermsKey, one: Payment, board: Board
+) -> Price | None:
+    """The price a payment of the unit at ``at`` is here, ``None`` for one another
+    family's figure holds."""
+    if one.what == TAPPED and one.leaf == _TAP_LEAF:
+        return _tapped(card, tree, at, key, one, board)
+    if one.what in (OWN_COUNTERS, OTHER_COUNTERS) and one.leaf == _COUNTER_LEAF:
+        return _counter(card, tree, at, key, one, board)
+    if one.what == KEPT and one.leaf == _UPKEEP_LEAF:
+        return _kept(card, tree, at, key, one, board)
+    if one.what == ITSELF and one.leaf == _EXILED and _ends_its_land(tree, at):
+        return _land_exiled(card, tree, at, one, board)
+    if one.what in _GIVEN and one.when in ("activation", "resolution"):
+        return _unpaid(card, tree, at, one, board)
+    return None
+
+
 def prices(card: dict, board: Board) -> tuple[Price, ...]:
     """Every price of ``card`` no effect's number holds, one a line and kind."""
-    out: list[Price] = []
+    out: list[Price | None] = []
     for tree in trees_for(card):
-        for key, one in terms(tree).payments.items():
-            if (at := _place(tree, key)) is None:
-                continue
-            if one.what == TAPPED and one.leaf == _TAP_LEAF:
-                out.append(_tapped(card, tree, at, key, one, board))
-            elif one.what in (OWN_COUNTERS, OTHER_COUNTERS):
-                if one.leaf == _COUNTER_LEAF and (
-                    (got := _counter(card, tree, at, key, one, board)) is not None
-                ):
-                    out.append(got)
-            elif one.what == KEPT and one.leaf == _UPKEEP_LEAF:
-                out.append(_kept(card, tree, at, key, one, board))
-            elif one.what in _GIVEN and one.when in ("activation", "resolution"):
-                name, how = f"{tree.name}|{at}", tree.units[at].kind
-                asked = Asked(
-                    name,
-                    ability_key(tree, at, tree.units[at]),
-                    "activated" if how == "Activated" else "triggered",
-                    optional=one.when == "resolution",
-                )
-                if pa.bought(card, asked, board).what == (NOTHING_BOUGHT,):
-                    out.append(
-                        Price(name, one.what, one.leaf, one.count, word=NOTHING_BOUGHT)
-                    )
+        out += [
+            _price_of(card, tree, at, key, one, board)
+            for key, one in terms(tree).payments.items()
+            if (at := _place(tree, key)) is not None
+        ]
         out += _keyword_taps(card, tree, board)
-    return tuple(out)
+    return tuple(one for one in out if one is not None)
 
 
 #: The words of a price that has no figure (:func:`no_figure_says`), and what it takes.
@@ -465,12 +484,13 @@ __all__ = [
     "CREW",
     "FOR_A_CAST",
     "IDLE_PAYS",
+    "ITSELF",
+    "LAND_GONE",
     "NOTHING_BOUGHT",
     "NO_FIGURE",
     "OPEN",
     "THE_BODYS",
     "UPKEEP",
-    "Asked",
     "Price",
     "no_figure_says",
     "prices",

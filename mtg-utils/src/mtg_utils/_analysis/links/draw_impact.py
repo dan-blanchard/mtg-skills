@@ -2385,7 +2385,13 @@ def link_lost(
     if yours and paid is not None and (link.declinable or is_price(link)):
         # a card given up for what an "if you do" waits on, or as an ability's cost: one
         # use, one payment
-        lost_yours *= paid(link, sum(n for _t, n in profile))
+        used = sum(n for _t, n in profile)
+        if link.takes:
+            # its own reading asks whether the hand holds such a card, which is what the
+            # line waits on: no second chance ("an artifact or creature card")
+            lost_yours = min(lost_yours, paid(link, used) * used * (link.amount or 1))
+        else:
+            lost_yours *= paid(link, used)
     elif yours and is_price(link):
         lost_yours *= _as_often_as_it_returns(card, link, board, profile)
     return Lost(theirs * lost_theirs * share, yours * lost_yours * share)
@@ -2413,7 +2419,7 @@ def _as_often_as_it_returns(
     from mtg_utils._analysis.links.enters import card_enter_links
 
     back = [
-        link_arrived(one, card, board).events.yours_creature
+        link_arrived(one, card, board).events.yours
         for one in card_enter_links(card)
         if one.unit == link.unit and one.from_zone == "graveyard"
     ]

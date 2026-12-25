@@ -2305,15 +2305,17 @@ def _named_player_before(steps: list[_Step], at: int) -> _Step | None:
 
 def exiles_your_own(node: object) -> bool:
     """Whether an instruction exiles a card of your own hand, one of a kind you pick
-    ("you may exile a nonartifact, nonland card from your hand"): phase's ``ChangeZone``
-    from the hand to exile, its target a card you control."""
+    ("you may exile a nonartifact, nonland card from your hand"; "an artifact or
+    creature card"): phase's ``ChangeZone`` from the hand to exile, its target a card
+    you control, of one kind or of any of several."""
     target = getattr(node, "target", None)
+    arms = list_field(target, "filters") if tag_of(target) == "Or" else [target]
     return (
         tag_of(node) == "ChangeZone"
         and getattr(node, "origin", None) == "Hand"
         and getattr(node, "destination", None) == "Exile"
-        and tag_of(target) == "Typed"
-        and getattr(target, "controller", None) == "You"
+        and all(tag_of(arm) == "Typed" for arm in arms)
+        and all(getattr(arm, "controller", None) == "You" for arm in arms)
         and effect_doer(node) in (None, "", "Controller")
     )
 
@@ -2397,7 +2399,8 @@ def _hand_take(read: _Read, at: int) -> tuple[object, object, str, object] | Non
         and getattr(node, "origin", None) in (None, MISSING, "Hand")
         and getattr(node, "destination", None) == "Exile"
     )
-    if not taken or target not in ("ParentTarget", "Typed"):
+    kinds = target == "Or" and exiles_your_own(node)
+    if not taken or not (kinds or target in ("ParentTarget", "Typed")):
         return None
     if target == "Typed" and tag != "ChangeZone":
         return None
@@ -2668,7 +2671,8 @@ def _discard_links(read: _Read, hands: _Hands) -> Iterator[tuple[int, DrawLink]]
         ):
             # "Each opponent who can't discards a card": the opponents' arm
             whose = "theirs"
-        if any(
+        # (a gain carries what is discarded for it, never a card exiled from the hand)
+        if not own and any(
             body == step.body and who == whose and not other_arm(step.branch, branch)
             for body, branch, who in hands
         ):

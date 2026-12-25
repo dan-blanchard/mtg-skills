@@ -8,6 +8,7 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis import value_readout as vr
+from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import prices as asked
 from mtg_utils._analysis.links.impact import BOARDS
@@ -185,3 +186,30 @@ def test_a_vehicle_woken_by_a_payment_is_paid_for():
     paid = _figure("Capenna Express", "removal", "yours: paid token")
     assert 0.6 < paid.value < 0.8
     assert "a creature without its crew" in paid.words[0]
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "part", "low", "high"),
+    [
+        # a card exiled from the hand for each of 1.02 tokens (.95 of them drawn for)
+        ("Nexus of Becoming", "card draw", "yours: cards given up", 0.9, 1.03),
+        # .27 casts from the graveyard, an artifact or creature each
+        ("Wickerfolk Indomitable", "arrivals", "a return's permanents", -0.29, -0.25),
+        # .04 saves of a legendary creature, the land each time
+        ("Plaza of Heroes", fm.PRICES, fm.LAND_EXILED, -0.045, -0.033),
+    ],
+)
+def test_a_card_a_permanent_or_a_land_given_for_it_is_charged(
+    name, family, part, low, high
+):
+    assert low < _figure(name, family, part).value < high
+
+
+def test_a_vehicles_return_is_paid_for_as_often_as_it_returns():
+    """Gastal Thrillroller is no creature as it comes back: its line's discard read 0."""
+    thrillroller = card("Gastal Thrillroller")
+    (link,) = di.lost_links(thrillroller)
+    back = _figure("Gastal Thrillroller", "arrivals", "yours noncreature").value
+    assert di.link_lost(thrillroller, link, LIMITED).yours == pytest.approx(
+        back, rel=0.1
+    )
