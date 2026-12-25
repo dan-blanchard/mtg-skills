@@ -261,6 +261,7 @@ def test_the_equips_of_a_static_and_of_a_trigger_are_one_price():
     )
 
 
+# invariant: the base pays them once too; it fails when the two are added
 def test_a_static_and_a_trigger_on_one_equipment_pay_its_equips_once():
     """Hedron Blade: a static boost and a triggered one on the equipped creature. The
     static's equips are the card's; the trigger's are not added to them."""

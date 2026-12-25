@@ -21,3 +21,9 @@ looked at in the replay data. A copy seen, on limited:
   (Lightshield Parry: .088 / .214 / .352).
 
 This replaces, in the amendment above: the mean of two raises, and PG.1's count of pumps of all.
+
+## Before anything reads this number
+
+- The double strike cell and PG.1's cell are one card each; the pump-of-one-power figures are stated, not counted.
+- A power or base size lowered into a raise of one (Metamorphic Blast) reads the half too (.044 killed).
+- A second raise on "another" creature (Mabel's Mettle, Rally Maneuver) is still left out, though both happen (backlog).
