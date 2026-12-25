@@ -64,7 +64,15 @@ def test_reads_the_hand_figure(
     assert low <= figure(name, family, part) <= high
 
 
-@pytest.mark.parametrize("name", ["Shifting Woodland", "Taskmaster, Mercenary Mimic"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Shifting Woodland",
+        "Taskmaster, Mercenary Mimic",
+        "Superior Spider-Man",
+        "Gogo, Mysterious Mime",
+    ],
+)
 def test_a_copy_with_its_own_name_meets_no_legend_rule(name: str) -> None:
     """CR 704.5j asks for the same name: a copy that keeps its own, or of a card in a
     graveyard, puts nothing of yours there."""

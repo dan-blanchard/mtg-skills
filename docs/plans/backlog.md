@@ -519,8 +519,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Shadows draws .79 for .21 read, Thousand Moons Smithy makes .59 tokens for .19, Treasure Map gives .73 cards for .28); the mana that turns a noncreature (Tarrian's Journal, Matzalantli, every
   crafted artifact) is on no line; a praetor's or a god's second entering reads no line; the fights Vorinclex's chapter III
   hands out are read once a coming and not at III's counted share (.133 a game for .12 in the games: two
-  faults that cancel; `DeathLink.chapter` is 0 on an ability a chapter grants); a front Saga's mana is read on
-  the turn the Saga comes, whatever its chapter (`mana_impact.uses`); (c) the removal number's own loss of a Saga creature on the back (Jecht,
+  faults that cancel; `DeathLink.chapter` is 0 on an ability a chapter grants); (c) the removal number's own loss of a Saga creature on the back (Jecht,
   Crystal Fragments) beside a stay that holds its end; (d) settled by `left-numbers-2`: each counted
   card reads its own share; (e) the turning's mana charged. The transform line itself is
   N7 because its worth is the back face's, whose abilities have rows of their own (Fable's
@@ -8982,3 +8981,16 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   does: `row_holds` is the question. No figure or status of the 169 cards with such a word moves (limited, Brawl).
 - **The share of a colour's creatures in the decks that play that colour**, counted from the logs: a card of the colour
   it asks about reads the condition value (.7) until then.
+
+### Left by "a card reads its own sets, and each effect of a line its condition" (2026-12-25)
+
+- **Shares still joined over the sets on limited**: a kind of land (`kinds_of_land.json`: Cave, Desert, Gate, Town, each of one
+  or two sets), a colourless permanent (`draw_impact._colourless_share`), what lies in a graveyard (`graveyard_levels.json`), the
+  colours of the spells cast, "the greatest" of your creatures, and `body_presence.usual`, whose measured board every body shares
+  (Mendicant Core, Guidelight; Namor the Sub-Mariner; Super-Adaptoid; the back of Invasion of Kaladesh). `protection_impact._quick_row` asks no board (Syr
+  Ginger, the Meal Ender). The list by reader: `impact/judged-mana/readers.tsv`.
+- **Eleven kinds too thin in their own set** (under 2,000 entries: FIN's Ninja, PIO's Dragon, DMU's enchantment creature) read the joined count, and
+  so does what is in play for AFR's cards: its turns were never counted (Temple of the Dragon Queen: HIGH, AFR's Dragons are few).
+- **"Can't block" beside a body** (`N1`): the body lowers its blocks by it (`_blocks_lost`) and the learned drawback stands beside it.
+- **Orcish Bowmasters' own ping** reads the one condition value beside the counted chance that they draw a second card; **Luke
+  Cage, Power Man's** protection loses "attacks alone"; **Reflecting Pool** gives what your other lands give, and none alone (CR 106.7).
