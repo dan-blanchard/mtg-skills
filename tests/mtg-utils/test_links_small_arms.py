@@ -24,6 +24,7 @@ from mtg_utils._analysis.links import (
     trick_impact,
 )
 from mtg_utils._analysis.links.boosts import card_boost_links
+from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.enters import card_enter_links
 from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils.testkit import test_card
@@ -163,6 +164,11 @@ def test_a_die_that_returns_the_card_to_hand():
 # --- a sacrifice beside another effect ------------------------------------------------
 
 
+def test_a_creature_taken_home_from_the_battlefield_is_no_card_drawn():
+    # invariant: Mistbreath Elder's "you may return this creature to its owner's hand"
+    assert card_draw_links(test_card("Mistbreath Elder")) == ()
+
+
 @pytest.mark.parametrize(
     ("name", "kind", "least", "most"),
     [
@@ -287,6 +293,8 @@ def test_what_is_returned_is_paid_as_often_as_the_counter_it_buys():
 def test_a_nonland_card_discarded_is_not_every_card_discarded():
     # invariant: Teo, Spirited Glider asks what was discarded: the one condition value
     # (.7) of its half an attack, as before
+    (link,) = card_boost_links(test_card("Teo, Spirited Glider"))
+    assert link.line_asks is None
     placed = _figures("Teo, Spirited Glider", "boosts")["counters placed"]
     assert 0.3 < placed < 0.42
 
