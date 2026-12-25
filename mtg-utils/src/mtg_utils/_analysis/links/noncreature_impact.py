@@ -92,7 +92,7 @@ HOW OFTEN AND WHEN, and the chance a use happens, are the removal number's
 the count-once ceiling (``impact._at_its_rate``: counting once is a ceiling on
 the repeating reading), the one condition value and the weighed outcomes
 (``impact._chance``), the weighing of an ability's exclusive outcomes
-(``impact.outcomes_weighed``) and the summing over abilities and faces
+(``impact.use_value``) and the summing over abilities and faces
 (``impact.best_by_ability``). A repeating use takes no more of a kind than the
 board holds at its last turn of use (stated). The removal number's measured
 level of a timed kill (``Board.kill_level``) is a creature kill's and is not
@@ -162,17 +162,19 @@ from mtg_utils._analysis.links.impact import (
     as_chosen,
     as_it_ends,
     best_by_ability,
+    best_use,
     bodies,
     cast_as,
     cast_value,
     kept_away,
     library_row,
-    outcomes_weighed,
     own_stay,
     per_use,
     side_share,
     spell_class,
+    sum_key,
     timed,
+    use_value,
     uses_by_turn,
     wait_routes,
 )
@@ -1486,30 +1488,34 @@ class _Both(NamedTuple):
         return (*self.kinds, *self.creatures)
 
 
+def _one_use(items: list[tuple[_Both, DeathLink]], board: Board) -> _Both:
+    """What one use of one ability takes: the use that takes the most and the best
+    reading of each of its instructions (``impact.best_use``, by what a link takes in
+    all), then each kind over those links (``impact.use_value``: "destroy up to one
+    target artifact, up to one target creature" does both)."""
+    if len(items) == 1:
+        return items[0][0]
+    kept = {id(link) for link in best_use([(g.total, lk) for g, lk in items], board)}
+    parts = [(got.flat(), link) for got, link in items if id(link) in kept]
+    width = len(KINDS)
+    each = [
+        use_value([(got[i], link) for got, link in parts], board)
+        for i in range(width + width)
+    ]
+    return _Both(Kinds(*each[:width]), Kinds(*each[width:]))
+
+
 def _summed(scored: list[tuple[_Both, DeathLink]], board: Board) -> _Both:
     """A card's links summed as the removal number sums them: each ability's
-    weighed exclusive outcomes taken together (``impact.outcomes_weighed``,
-    part by part: it groups by the links alone, so every part is grouped
-    alike), then separate abilities added, the best within one (a mode
-    whole, its creatures with its kinds), the best face
+    instructions and weighed outcomes taken together as one use of it
+    (:func:`_one_use`), then separate abilities added, the best face
     (``impact.best_by_ability``)."""
     if not scored:
         return _Both()
-    width = len(KINDS)
-    columns = [
-        outcomes_weighed([(got.flat()[i], link) for got, link in scored], board)
-        for i in range(width + width)
-    ]
-    weighed = [
-        (
-            _Both(
-                Kinds(*(column[j][0] for column in columns[:width])),
-                Kinds(*(column[j][0] for column in columns[width:])),
-            ),
-            columns[0][j][1],
-        )
-        for j in range(len(columns[0]))
-    ]
+    by_key: dict[tuple[str, str], list[tuple[_Both, DeathLink]]] = {}
+    for got, link in scored:
+        by_key.setdefault(sum_key(link), []).append((got, link))
+    weighed = [(_one_use(items, board), items[0][1]) for items in by_key.values()]
     return best_by_ability(
         weighed,
         board.event_rate,

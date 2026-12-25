@@ -41,7 +41,7 @@ from typing import Any, Literal, NamedTuple, cast
 
 from mtg_utils._analysis.links import supplies
 from mtg_utils._card_ir.crosswalk import reads as r
-from mtg_utils._card_ir.crosswalk.boosts import named_object
+from mtg_utils._card_ir.crosswalk.boosts import OBJECT_FILTER_TAGS, named_object
 from mtg_utils._card_ir.crosswalk.core import (
     AbilityUnit,
     ConceptTree,
@@ -5060,6 +5060,60 @@ def site(tree: ConceptTree, node: object) -> Site | None:
     tt = terms(tree)
     key = tt.key_of(node)
     return None if key is None else _site(tree, tt, key)
+
+
+def place_of(tree: ConceptTree, node: object) -> str:
+    """Which instruction of ``tree`` ``node`` is, as one word: its record's key
+    (:meth:`TreeTerms.key_of`) with the face left out; ``""`` for a node of no
+    record."""
+    key = terms(tree).key_of(node)
+    if key is None:
+        return ""
+    return "|".join((key.origin, str(key.unit), *map(str, key.path)))
+
+
+#: A target that is the object an earlier instruction of the ability named ("that
+#: creature", "it", "those creatures").
+_AS_BEFORE: frozenset[str] = frozenset(
+    {"ParentTarget", "ParentTargetSlot", "TrackedSet"}
+)
+#: The one object every such instruction shares: the card itself, the event's own.
+_ONE_OBJECT: Mapping[str, str] = {"SelfRef": "itself", "TriggeringSource": "event"}
+
+
+def acts_on(tree: ConceptTree, node: object) -> str:
+    """Whose object the instruction ``node`` acts on, as the place of the instruction
+    that names it (:func:`place_of`): an earlier one's of its ability for "that
+    creature" ("put a +1/+1 counter and a reach counter on target creature": one
+    creature, two instructions), its own for a target or a group of its own. A target
+    another player chooses ("then destroy target creature of an opponent's choice" —
+    Diaochan, Artful Beauty) is read by every number as its controller's own aim, so it
+    is no second object beside theirs."""
+    key = terms(tree).key_of(node)
+    here = place_of(tree, node)
+    target = tag_of(getattr(node, "target", None)) or ""
+    if target in _ONE_OBJECT:
+        return _ONE_OBJECT[target]
+    unit = next(
+        (
+            u
+            for u in tree.units
+            if key and (u.origin, u.index) == (key.origin, key.unit)
+        ),
+        None,
+    )
+    if unit is None or not (
+        target in _AS_BEFORE
+        or r.present(r.effect_wrapper_field(unit.node, node, "target_chooser"))
+    ):
+        return here
+    named = here
+    for c in unit.effects:
+        if c.node is node:
+            break
+        if tag_of(getattr(c.node, "target", None)) in OBJECT_FILTER_TAGS | {"Any"}:
+            named = place_of(tree, c.node)
+    return named
 
 
 def keyword_site(tree: ConceptTree, keyword: str) -> Site | None:

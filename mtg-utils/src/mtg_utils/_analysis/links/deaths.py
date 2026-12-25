@@ -1269,6 +1269,15 @@ class DeathLink:
     #: ``impact.WEIGHED`` (``impact._chance``, ``impact.outcomes_weighed``);
     #: its other kinds keep the best link of the ability.
     branch: tuple[Branch, ...] = ()
+    #: Which printed instruction of its ability it was read from (``terms.place_of``):
+    #: two links of one ability with two instructions both happen in the one use (CR
+    #: 608.2c), two of one instruction are two readings of it ("any target"). No fact
+    #: two links are compared by.
+    instruction: str = field(default="", compare=False)
+    #: The instruction that names the object it acts on (``terms.acts_on``): its own, or
+    #: an earlier one's ("that creature"), so two instructions on one creature are known
+    #: from two on two.
+    acts_on: str = field(default="", compare=False)
     #: The counted share of what gates it (``gates.settled``: set by the number), read
     #: in place of the one condition value; ``None`` where no file answers.
     held_share: float | None = None
@@ -1562,6 +1571,8 @@ def _death_link(
     spends: tuple[tuple[str, int], ...] = (),
     counter_uses: Uses | None = None,
     branch: tuple[Branch, ...] = (),
+    instruction: str = "",
+    acts_on: str = "",
     rider: str = "",
     one_combat: bool = False,
     arms_dropped: tuple[str, ...] = (),
@@ -1643,6 +1654,8 @@ def _death_link(
         spends=spends,
         counter_uses=counter_uses,
         branch=branch,
+        instruction=instruction,
+        acts_on=acts_on,
         rider=rider,
         one_combat=one_combat,
         arms_dropped=arms_dropped,
@@ -1760,6 +1773,8 @@ def _record_facts(
         "spends": facts["spends"],
         "counter_uses": facts["counter_uses"],
         "branch": facts["branch"],
+        "instruction": terms.place_of(found.tree, node) if node is not None else "",
+        "acts_on": terms.acts_on(found.tree, node) if node is not None else "",
     }
 
 
@@ -7903,7 +7918,9 @@ def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
     abilities that can both happen in a game are added, the best of one
     ability's): the face's name and a key. Units the tree splits from what
     is one choice share a key: the modes of a spell ("Choose one —", tiered,
-    "Choose two" — phase types each mode as a unit: ``spell``), the
+    "Choose two", spree — phase types each mode as a unit: ``spell``; the lines
+    of a spell with no modes are each done as it resolves, CR 608.2c: ``spell`` and
+    ``spell:N``, Hymn of the Faller), the
     activated abilities that sacrifice or exile the card as they are paid,
     of which only one is ever used (``ends``), the abilities that work only
     from the graveyard and exile the card (``graveyard:ends``; one that works
@@ -7921,7 +7938,9 @@ def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
     name = tree.name
     event = unit.trigger_event or ""
     if unit.origin == "ability" and unit.kind == "Spell":
-        return f"{name}|spell"
+        first = next(i for i, u in enumerate(tree.units) if u.kind == "Spell")
+        modal = bool(tree.card_modal_mode_descriptions)
+        return f"{name}|spell" + ("" if modal or index == first else f":{index}")
     from_hand = getattr(unit.node, "activation_zone", None) == "Hand"
     if (
         from_hand

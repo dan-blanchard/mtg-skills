@@ -677,6 +677,15 @@ class BoostLink:
     optional: bool = False
     opponent_decides: bool = False
     branch: tuple[Branch, ...] = ()
+    #: Which printed instruction of its ability it was read from (``terms.place_of``):
+    #: two links of one ability with two instructions both happen in the one use (CR
+    #: 608.2c), two of one instruction are two readings of it ("any target"). No fact
+    #: two links are compared by.
+    instruction: str = dataclasses.field(default="", compare=False)
+    #: The instruction that names the object it acts on (``terms.acts_on``): its own, or
+    #: an earlier one's ("that creature"), so two instructions on one creature are known
+    #: from two on two.
+    acts_on: str = dataclasses.field(default="", compare=False)
     tap: bool = False
     spends_itself: bool = False
     from_hand: bool = False
@@ -1960,6 +1969,8 @@ def _record_facts(tree: ConceptTree, node: object) -> dict[str, Any]:
         "spends": terms.supplies_given(site),
         "counter_uses": terms.counters_given(site),
         "branch": legacy.branches(site),
+        "instruction": terms.place_of(tree, node),
+        "acts_on": terms.acts_on(tree, node),
     }
 
 
@@ -2328,6 +2339,8 @@ def _generic_links(
                 conditional=_conditional(unit, node, st),
                 condition=_condition(unit, node, st),
                 second_of=_second_of(unit, node),
+                instruction=terms.place_of(tree, node),
+                acts_on=terms.acts_on(tree, node),
                 price=price_of(unit, node),
                 price_kind=price_kind_of(unit),
                 condition_reads=_condition_reads(unit, node, st),
@@ -2709,10 +2722,12 @@ def _unit_links(
         base = replace(base, option=option_of(tree, unit))
         _static_links(tree, unit, base, out, gone)
         return out, gone
-    for c in unit.effects:
+    for at, c in enumerate(unit.effects):
         tag = tag_of(c.node) or ""
         base = replace(
             base,
+            instruction=terms.place_of(tree, c.node) or f"{unit.origin}|{index}|{at}",
+            acts_on=terms.acts_on(tree, c.node) or f"{unit.origin}|{index}|{at}",
             option=option_of(tree, unit, node=c.node),
             either=_branch_of(unit, c.node),
         )
