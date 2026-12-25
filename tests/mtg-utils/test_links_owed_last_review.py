@@ -7,7 +7,7 @@ from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import having, ways
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
 from mtg_utils.testkit import test_card
 
 POINTS = "points of win chance"

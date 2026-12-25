@@ -18,6 +18,10 @@ for, or gained some other way; a copy that comes back to hand is no new one. Eac
 card's own copies whose game lasted that long and multiplied by the same share of all nonland copies of its set, so that a
 card that shortens or lengthens games is not paid for that here.
 
+The file also says from how many copies on a card's curve by own turn is its own (`own_curve_copies`, 3,000): the kind's curve
+put at the card's own level misplaces 11% of the casts, where chance alone would misplace 1 to 2% of so many copies. Under it
+only how often the card is cast is its own.
+
 An ability is named by the key of its printed paragraph (`_card_ir/unit_text.paragraph_key`); no words stand in the file.
 Each entry carries its mark, set by `links/own_counts.lines` from the typed unit: `own` (the card itself sets it off: the
 count takes the place of our reading), `ceiling` (it asks what else its player has: our reading comes down to the count and

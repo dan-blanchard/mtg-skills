@@ -10,7 +10,7 @@ from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import learned, mana, mana_use
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
 from mtg_utils.testkit import test_card
 
 LIMITED = BOARDS["limited"]

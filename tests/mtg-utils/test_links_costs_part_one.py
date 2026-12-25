@@ -21,7 +21,8 @@ import pytest
 from test_links_count_once_ceiling import to_give
 
 from mtg_utils._analysis.links.draw_impact import cards_gained
-from mtg_utils._analysis.links.impact import BOARDS, cast_turns, impact
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
+from mtg_utils._analysis.links.impact import cast_turns, impact
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils.testkit import test_card

@@ -11,7 +11,7 @@ from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import prices as asked
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
 from mtg_utils.testkit import test_card
 
 LIMITED = BOARDS["limited"]

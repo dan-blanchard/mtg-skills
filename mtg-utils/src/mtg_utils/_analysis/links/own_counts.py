@@ -6,7 +6,7 @@ limited); every other board, ``impact.LIMITED`` among them, never does.
 
 The file, with one made-up card (own turn 1 first in every list)::
 
-    {"meta": {"least_copies": 500},
+    {"meta": {"least_copies": 500, "own_curve_copies": 3000},
      "cards": {"<oracle id>": {
         "name": "Front Name // Back Name",
         "copies": 1200, "sets": {"AAA": 1200},
@@ -92,6 +92,10 @@ Curve = tuple[float, ...]
 Profile = tuple[tuple[float, float], ...]
 
 
+#: ``Own.cast_from`` of a card the file says nothing more of.
+FROM_HAND = "the hand"
+
+
 class Own(NamedTuple):
     """How often one average copy of a card was cast, by own turn."""
 
@@ -101,7 +105,13 @@ class Own(NamedTuple):
     #: Which casts these are: the first from the hand, unless the file says otherwise (a
     #: plotted or suspended card's from exile too, CR 702.170d and 702.62a; of a Siege
     #: the copies that left the hand, since the log hardly lists its cast).
-    cast_from: str = "the hand"
+    cast_from: str = FROM_HAND
+
+    @property
+    def by_turn(self) -> bool:
+        """Whether so many copies were seen that the turns are the card's own, not only
+        how often it is cast."""
+        return self.copies >= table()["meta"]["own_curve_copies"]
 
 
 class Use(NamedTuple):
@@ -176,7 +186,7 @@ def of(card: dict) -> Own | None:
     entry = _entry(card)
     if entry is None or not _enough(entry) or "casts" not in entry:
         return None
-    casts, zone = tuple(entry["casts"]), entry.get("cast_from", "the hand")
+    casts, zone = tuple(entry["casts"]), entry.get("cast_from", FROM_HAND)
     return Own(casts, entry["copies"], entry["sets"], zone)
 
 
@@ -207,7 +217,7 @@ def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
     if line is None or not _enough(line) or not _is_logged(tree.units[index]):
         return None
     return Use(
-        _of_the_unit(tuple(line["uses"]), tuple(entry.get("casts", ())), tree, index),
+        _of_the_unit(tuple(line["uses"]), card, tree, index),
         line["copies"],
         line["mark"],
         line.get("accepted"),
@@ -215,6 +225,28 @@ def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
         line.get("listed", 1),
         line.get("set_off", line["mark"]),
     )
+
+
+def arrivals(card: dict) -> float | None:
+    """The times an average copy of ``card`` came onto the battlefield, ``None`` where
+    the file holds no arrivals of it."""
+    entry = _entry(card)
+    if not entry or "came" not in entry or not _enough(entry):
+        return None
+    return sum(entry["came"]) / entry["copies"]
+
+
+def _came_with_its_text(card: dict) -> Curve:
+    """The card's casts that set off its "when ~ enters": all of them, or the face-up
+    ones of a card its player also casts face down (CR 708.8)."""
+    from mtg_utils._analysis.links.face_down import by_casting
+    from mtg_utils._analysis.links.impact import BOARDS, LIMITED
+
+    if (both := by_casting(card, BOARDS[LIMITED.name])) is not None:
+        # these count the own turns from 1 (index 0 unused), the file from its first
+        return both[0][1:]
+    entry = _entry(card)
+    return tuple(entry.get("casts", ())) if entry else ()
 
 
 def _trees(card: dict) -> tuple[ConceptTree, ...]:
@@ -252,7 +284,7 @@ def _is_its_arrival(unit: AbilityUnit) -> bool:
     return chapter_number(unit.node) == 1
 
 
-def _of_the_unit(uses: Curve, casts: Curve, tree: ConceptTree, index: int) -> Curve:
+def _of_the_unit(uses: Curve, card: dict, tree: ConceptTree, index: int) -> Curve:
     """The part of a paragraph's ``uses`` that is the unit's: the arrival's no more than
     the casts, what is left in equal parts among the other units, which do the same."""
     keys, units = _keys(tree), tree.units
@@ -261,8 +293,9 @@ def _of_the_unit(uses: Curve, casts: Curve, tree: ConceptTree, index: int) -> Cu
     ]
     if len(mine) == 1:
         return uses
-    arrival = next((n for n in mine if casts and _is_its_arrival(units[n])), None)
-    if arrival is None:
+    arrival = next((n for n in mine if _is_its_arrival(units[n])), None)
+    casts = _came_with_its_text(card) if arrival is not None else ()
+    if not casts:
         return tuple(count / len(mine) for count in uses)
     cast_on = dict(enumerate(casts))
     arrived = tuple(min(count, cast_on.get(t, 0)) for t, count in enumerate(uses))

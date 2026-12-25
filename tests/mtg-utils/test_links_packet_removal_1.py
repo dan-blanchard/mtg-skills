@@ -6,7 +6,8 @@ import pytest
 
 from mtg_utils._analysis.links import families as fam
 from mtg_utils._analysis.links.deaths import card_leave_links
-from mtg_utils._analysis.links.impact import BOARDS, LIMITED, impact, side_share
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
+from mtg_utils._analysis.links.impact import LIMITED, impact, side_share
 from mtg_utils._analysis.links.token_body_impact import token_bodies
 from mtg_utils._analysis.links.ways import colourless_share
 from mtg_utils.testkit import test_card, test_card_ir

@@ -194,7 +194,7 @@ from mtg_utils._analysis.links.ways import (
     gift_price,
     given_ways,
     is_price,
-    is_read,
+    is_stated,
     mana_arm,
     must_pay,
     other_payment,
@@ -675,7 +675,7 @@ def _mana_why(link: ManaLink, board: Board, card: dict) -> str:
     A4's)."""
     word = mu.card_link_word(link, card)
     if word:
-        return mu.board_word(word, link, board)
+        return mu.board_word(word, link, card, board)
     if _land_drop(link):
         return LAND_DROP
     if mu.no_net(link):
@@ -2430,8 +2430,9 @@ def worst_status(statuses: Iterable[str]) -> str | None:
 
 def on_its_turn(status: str, board: Board) -> str:
     """``status``, no better than stated where the card's own cut gave the cast turn
-    (``ways.as_cast``: the rule is stated; G495 (c))."""
-    if status in RANK and is_read(board.arrival):
+    (``ways.as_cast``: the rule is stated; G495 (c)), or a share of its own casts
+    did."""
+    if status in RANK and is_stated(board.arrival):
         return worst_status((status, "stated")) or status
     return status
 
@@ -3849,13 +3850,23 @@ def _second_effect(link: object, card: dict) -> bool:
 TURNED_PART = fc.TURNED_PART
 
 
+def _faces(card: dict, board: Board) -> tuple[fc.FaceRead, ...]:
+    """The reads ``card``'s lines are taken a face at a time (``faces.reads``), or a
+    casting at a time, which add as halves do (``face_down.line_reads``); ``()`` for a
+    card read whole."""
+    return fc.reads(card, board) or tuple(
+        fc.FaceRead(part, on, str(part["name"]), back=False, half=True)
+        for part, on in fd.line_reads(card, board)
+    )
+
+
 def rows_by_face(
     fam: Family, card: dict, board: Board = COVERAGE_BOARD, *, parts: bool = False
 ) -> list[tuple[Any, dict]]:
     """:func:`link_rows`, a card that turns over read a face at a time by the counted
     turning (``faces.reads``): a value that differs from the card's read whole rests on
     the counted share, QUICK."""
-    faces = fc.reads(card, board)
+    faces = _faces(card, board)
     if not faces:
         return link_rows(fam, card, board, parts=parts)
     plain = {
@@ -3882,7 +3893,7 @@ def read_by_face(
     the back's parts named apart, never added to the front's; a figure that differs
     from the card's read whole is QUICK (an INFO part keeps its status)."""
     card = as_read(card, fam.name)
-    faces = fc.reads(card, board)
+    faces = _faces(card, board)
     if fam.read is None:
         return ()
     whole = fam.read(card, board, deck)

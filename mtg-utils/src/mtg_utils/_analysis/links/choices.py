@@ -126,7 +126,7 @@ CASTINGS = ("face up", "face down")
 #: (``cost_text.face_down_rows``).
 _FACE_UP = " (face up)"
 #: The trigger of a card's own turning face up.
-_TURNED_UP = "turnfaceup"
+TURNED_UP = "turnfaceup"
 #: The replacement's event of the same ("As this is turned face up, ...").
 _TURNING_UP = "TurnFaceUp"
 #: The static mode of "This spell can't be countered".
@@ -229,7 +229,7 @@ def _cast_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
 def _casting_of(unit: AbilityUnit, up: Option, down: Option) -> Option | None:
     """The casting ``unit`` belongs to, ``None`` for one that both have."""
     if unit.origin == "trigger":
-        if triggers_once_an_object(unit) and unit.trigger_event == _TURNED_UP:
+        if triggers_once_an_object(unit) and unit.trigger_event == TURNED_UP:
             return down
         return up if is_self_enters_trigger(unit) else None
     if (
@@ -245,6 +245,36 @@ def _casting_of(unit: AbilityUnit, up: Option, down: Option) -> Option | None:
     ):
         return up
     return None
+
+
+def unit_castings(tree: ConceptTree) -> tuple[int | None, ...]:
+    """Of each unit of a face-down card, which casting alone has it (:data:`CASTINGS`),
+    ``None`` for one that both have; ``()`` for a card never cast face down."""
+    made = dict(_cast_options(tree))
+    if not made:
+        return ()
+    ends = made[_CAST, 0], made[_CAST, 1]
+    return tuple(
+        None if (one := _casting_of(unit, *ends)) is None else one.option
+        for unit in tree.units
+    )
+
+
+def held_by_casting(tree: ConceptTree) -> tuple[frozenset, ...]:
+    """The options of the lines a face-up copy has and of those a turned-up one has
+    (:data:`CASTINGS`), ``None`` among both for a line of no option: a choice a line
+    prints goes with its line. ``()`` where no line is one casting's alone."""
+    castings = unit_castings(tree)
+    if not any(one is not None for one in castings):
+        return ()
+    made = dict(_cast_options(tree))
+    held: list[set] = [{None, made[_CAST, 0]}, {None, made[_CAST, 1]}]
+    for unit, casting in zip(tree.units, castings, strict=True):
+        alone = _options(replace(tree, units=(unit,)))
+        named = {option for option in alone.values() if not is_casting(option)}
+        for at in (0, 1) if casting is None else (casting,):
+            held[at] |= named
+    return tuple(map(frozenset, held))
 
 
 #: The choice of the half or face a card is cast as (:func:`halves`).

@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import deaths, energy, token_learned
+from mtg_utils._analysis.links import deaths, energy, face_down, token_learned
 from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import faces as fc
 from mtg_utils._analysis.links import families as fm
@@ -263,10 +263,11 @@ def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
     board = as_cast(card, board)
     row = fm.card_row(card, board)
     # a card that turns over: each line on its own face's turns (``faces.reads``)
-    faces = {
+    faces: dict[tuple[str, object], tuple[dict, Board]] = {
         (face.name, face.line): (face.card, face.board)
         for face in fc.reads(card, board)
     }
+    faces |= face_down.unit_reads(card, board)
     out = []
     read = ac.classify(row)
     for a in read:

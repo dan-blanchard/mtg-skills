@@ -29,8 +29,8 @@ from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import cast_turn as ct
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 
-LIMITED, BRAWL, COMMANDER = (im.BOARDS[b] for b in ("limited", "brawl", "commander"))
 BOARDS = {"limited": LIMITED, "brawl": BRAWL, "commander": COMMANDER}
 
 
@@ -261,6 +261,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/families.py",
         # whether the life of a keyword's cost is the second cast's, never its number
         "_analysis/links/life_impact.py",
+        # a warped copy's stay begins with its later cast
+        "_analysis/links/own_casts.py",
     ]
     assert [k for k, t in texts.items() if "_second_cast_read" in t] == [
         "_analysis/links/families.py"

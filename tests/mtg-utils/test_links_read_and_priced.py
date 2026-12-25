@@ -56,7 +56,8 @@ def _lines(name: str) -> list[tuple[str, str, str, float]]:
     ],
 )
 def test_every_line_keeps_its_kinds_beside_a_priced_one(name, lines):
-    assert _lines(name) == lines
+    got = learned.learned_lines(test_card(name), im.BY_KIND["limited"])
+    assert [(x.kind, x.group, x.side, round(x.amount, 2)) for x in got] == lines
     assert not ac.priced(_classed(name))
 
 
@@ -127,7 +128,7 @@ def test_a_plot_or_madness_that_saves_nothing_is_a_zero_answer(name):
     ],
 )
 def test_turns_in_force(name, board, turns):
-    lines = learned.learned_lines(test_card(name), im.BOARDS[board])
+    lines = learned.learned_lines(test_card(name), im.BY_KIND[board])
     got = [x.amount for x in lines if x.measure == "turns"]
     assert got == [pytest.approx(turns, abs=0.02)]
 

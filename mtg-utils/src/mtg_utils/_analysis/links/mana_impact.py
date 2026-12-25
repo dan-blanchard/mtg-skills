@@ -57,7 +57,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import card_kinds as ck
-from mtg_utils._analysis.links import fed, gates, having, land_uses
+from mtg_utils._analysis.links import fed, gates, having, land_uses, own_casts
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.choices import own_choice
 from mtg_utils._analysis.links.deaths import EXERTED, ability_key
@@ -1521,7 +1521,7 @@ def land_losses(card: dict, board: Board, *, cast_on: float | None = None) -> fl
     total = 0.0
     for cost in card_land_costs(card):
         if cost.when == "enters":
-            profile: tuple[tuple[int, float], ...] = (
+            profile = own_casts.enters(card, board) or (
                 (board.arrival.first(when), cast_by(when, board)),
             )
         elif cost.when == "leaves":
@@ -1921,6 +1921,9 @@ def tapped_entries_price(
 ) -> float:
     """The mana ``card``'s tapped entries cost over a game, negative.
 
+    A counted land's price is a seen copy's: its own plays by turn stand in the place
+    of the drops' (``own_casts.plays``), and how often it is played goes in once.
+
     AS PLAYED (:data:`TAPPED_PRICE_READ`, the owner's decision 1), each kind
     on its own measured rows (the owner's decision 13): a land that always
     enters tapped (``card_classify.ALWAYS``) ``-sum_t q(t) x as_played(t)``
@@ -1947,10 +1950,9 @@ def tapped_entries_price(
 
     Beside the land's own entry, never joined with it, a land it fetches tapped and
     what it pays to be kept (:func:`_played_price`)."""
-    late = _paid_to_keep(card)
     own = [link for link in links if link.delivery == OWN_ENTRY]
-    return _own_entries_price(own, card, board, read, late=late) - sum(
-        _played_price(link, board, read, late=late)
+    return _own_entries_price(own, card, board, read) - sum(
+        _played_price(link, card, board, read)
         for link in links
         if link.delivery != OWN_ENTRY
     )
@@ -1966,24 +1968,34 @@ def _paid_to_keep(card: dict) -> bool:
     )
 
 
+def land_plays(card: dict, board: Board) -> tuple[tuple[int, float], ...]:
+    """``(turn, share)``: the own turns a seen copy of ``card``, a land, is played on:
+    its own plays where they are counted (``own_casts.plays``), else once, as any land
+    drop is (:func:`land_drop_turns`)."""
+    own = own_casts.plays(card, board)
+    return land_drop_turns(board) if own is None else own
+
+
 def _played_on(
-    board: Board, read: str | None, *, late: bool
+    card: dict, board: Board, read: str | None
 ) -> tuple[tuple[int, float], ...]:
-    """``(turn, share)``: the own turns the priced land is played on, as the read
-    weighs them (:func:`tapped_drop_turns`, or every land drop's:
-    :func:`land_drop_turns`); ``late``, over own turns 2 on alone."""
+    """``(turn, share)``: the own turns the priced land ``card`` is played on, as the
+    read weighs them (:func:`tapped_drop_turns`, or every land drop's:
+    :func:`land_drop_turns`), or its own plays where they are counted; over own turns 2
+    on alone where it is paid for as it enters (:func:`_paid_to_keep`)."""
+    own = own_casts.plays(card, board)
     as_played = _read(read) == "as_played"
-    turns = tapped_drop_turns() if as_played else land_drop_turns(board)
-    if not late:
+    turns = own or (tapped_drop_turns() if as_played else land_drop_turns(board))
+    if not _paid_to_keep(card):
         return turns
     after = [(turn, share) for turn, share in turns if turn > 1]
+    if own:
+        return tuple(after)
     total = sum(share for _turn, share in after)
     return tuple((turn, share / total) for turn, share in after)
 
 
-def _played_price(
-    link: ManaLink, board: Board, read: str | None, *, late: bool
-) -> float:
+def _played_price(link: ManaLink, card: dict, board: Board, read: str | None) -> float:
     """The mana that had a use a land drop costs on its turn by ``link``, a
     :data:`~links.mana.TAPPED_ENTRY` that is not its own text's entry, positive.
 
@@ -2009,7 +2021,7 @@ def _played_price(
     A PAYMENT (``mana.KEPT``): the mana paid (a tapped permanent as one land's,
     ``mana.TAPS_WORD``, row LP.2) times the chance the last mana the other lands
     made had a use, which is what as_played(t) counts."""
-    turns = _played_on(board, read, late=late)
+    turns = _played_on(card, board, read)
     if link.verb == BARE:
         last = max(turn for turn, _share in turns)
         return sum(
@@ -2031,9 +2043,12 @@ def _played_price(
         )
     asked = 1 + (link.mana_in or 0)
     if link.till_cracked and _read(read) == "as_played":
-        return asked * sum(
-            share * (tapped_price_on(turn, read) if cost is None else cost)
-            for turn, share, cost in land_uses.cracks(link.mana_in or 0)
+        return _times_played(card, board) * (
+            asked
+            * sum(
+                share * (tapped_price_on(turn, read) if cost is None else cost)
+                for turn, share, cost in land_uses.cracks(link.mana_in or 0)
+            )
         )
     if not link.till_cracked and WAITS_WORD not in link.unpriced:
         return whole
@@ -2066,8 +2081,15 @@ def _stays_tapped(link: ManaLink, board: Board, turn: int) -> float:
     return 1 - (met or 0.0) * qp.factor(qp.row(UNTAPS_ROW))
 
 
+def _times_played(card: dict, board: Board) -> float:
+    """How often a seen copy of ``card``, a land, is played, for a price counted a land
+    drop with the turns of its kind's drops inside: its own plays, else 1."""
+    own = own_casts.plays(card, board)
+    return 1 if own is None else sum(share for _turn, share in own)
+
+
 def _own_entries_price(
-    links: list[ManaLink], card: dict, board: Board, read: str | None, *, late: bool
+    links: list[ManaLink], card: dict, board: Board, read: str | None
 ) -> float:
     """:func:`tapped_entries_price` of the entries the land's own text states."""
     keys = _entry_keys(card)
@@ -2078,24 +2100,29 @@ def _own_entries_price(
         if ALWAYS in sized:
             return -sum(
                 q * tapped_price_on(turn, "as_played")
-                for turn, q in _played_on(board, read, late=late)
+                for turn, q in _played_on(card, board, read)
             )
         if (asked := shown_types(sized[0])) and ck.stands(board):
             return -sum(
                 q
                 * tapped_price_on(turn, "as_played")
                 * (1 - _shown(asked, turn, card, board))
-                for turn, q in _played_on(board, read, late=late)
+                for turn, q in _played_on(card, board, read)
             )
         # a conditional kind's own measured rows (the land's one entry: no card
         # of the bulk has two)
         row = as_played_row(sized[0])
         if row is None:
             return 0.0
-        return -float(row["tapped_share"]) * sum(
-            float(cell["r"])
-            * (_turn_one_price(cell) if turn == "1" else float(cell["a"]))
-            for turn, cell in row["by_turn"].items()
+        times = _times_played(card, board)
+        return (
+            -times
+            * float(row["tapped_share"])
+            * sum(
+                float(cell["r"])
+                * (_turn_one_price(cell) if turn == "1" else float(cell["a"]))
+                for turn, cell in row["by_turn"].items()
+            )
         )
     read_keys = [
         keys.get(link.ability, "")
@@ -2106,7 +2133,7 @@ def _own_entries_price(
         return 0.0
     opponents = board.opponents
     total = 0.0
-    for turn, share in land_drop_turns(board):
+    for turn, share in land_plays(card, board):
         untapped = 1.0
         for key in read_keys:
             untapped *= untapped_on(key, turn, opponents=opponents)

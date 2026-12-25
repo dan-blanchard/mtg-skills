@@ -90,7 +90,7 @@ from typing import TYPE_CHECKING, Any, cast
 from mtg_utils._analysis.card_reads import PART, whole
 from mtg_utils._analysis.colour_screw import cost_mana_value
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import having, how_many
+from mtg_utils._analysis.links import having, how_many, own_casts
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boosts import (
     ATTACHED,
@@ -1487,8 +1487,9 @@ def _read(
     (:func:`_events`; the mean over creatures that each get their own), times
     ``board``'s casts of a seen copy over limited's printed ones (1 on limited for a
     card with no cut of its own; less for a mode that asks more mana than the card,
-    :func:`_as_printed`). Raises that differ, each naming a creature of its
-    own, both happen: their events are added, never averaged."""
+    :func:`_as_printed`); a card's own casts (``own_casts``) over the casts inside the
+    row's events. Raises that differ, each naming a creature of its own, both happen:
+    their events are added, never averaged."""
     each = [_events(row, one, parts) for one in given]
     over = 1 if _differ(given) else len(each)
     events = {p: math.fsum(got[p] for got, _s in each) / over for p in _PARTS}
@@ -1497,7 +1498,11 @@ def _read(
     measured = _measured(board)
     noted: list[str] = []
     here = _casts(link, card, board, noted)
-    there = _casts(link, _as_printed(card), LIMITED, [])
+    if own_casts.are_read(board):
+        # over the casts inside the row's events, those of a seen copy of its cards
+        there = trick_inputs()["rows"][row]["cast_share"]
+    else:
+        there = _casts(link, _as_printed(card), LIMITED, [])
     times = here / there if there else float(measured)
     if not measured:
         inputs = [

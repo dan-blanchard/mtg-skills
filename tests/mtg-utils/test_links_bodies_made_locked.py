@@ -20,7 +20,8 @@ from mtg_utils._analysis.links import locks as lk
 from mtg_utils._analysis.links import made_body_impact as mb
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import tap_impact as ta
-from mtg_utils._analysis.links.impact import BOARDS, impact
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
+from mtg_utils._analysis.links.impact import impact
 
 LOCK_AURAS_SHA256 = "e6d7b61b66ddc5c8d79146b4f155f5de47d56a4cbd71a3cf438e72cb6b6d7136"
 

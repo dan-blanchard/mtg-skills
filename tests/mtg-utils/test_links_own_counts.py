@@ -151,9 +151,11 @@ def test_a_line_hidden_on_another_way_keeps_its_key(counted):
         ("Political Triumph", ("|nth front", "|nth back")),
     ],
 )
+# invariant: only the file's second threshold is new here
 def test_a_card_read_by_its_faces_keeps_its_counts(counted, name, views):
     """The families read such a card one face at a time, each a card of its own id."""
     (entry,) = counted(name).values()
+    oc.table()["meta"]["own_curve_copies"] = entry["copies"]
     for n, line in enumerate(entry["lines"].values(), start=1):
         line["uses"] = [0.0, n / 10, n / 20, 0.0]
     card = testkit.test_card(name)
@@ -175,9 +177,11 @@ def test_a_card_read_by_its_faces_keeps_its_counts(counted, name, views):
     assert [oc.of(view) for view in seen] == [oc.of(card)] * 2
 
 
+# invariant: only the file's second threshold is new here
 def test_a_face_with_a_count_carries_it(counted):
     """Bilbo Baggins, Burglar's draw, read on the card and on its permanent alone."""
-    counted("Bilbo Baggins, Burglar // Take a Glance")
+    (entry,) = counted("Bilbo Baggins, Burglar // Take a Glance").values()
+    oc.table()["meta"]["own_curve_copies"] = entry["copies"]
     card = testkit.test_card("Bilbo Baggins, Burglar // Take a Glance")
     front = faces.reads(card, COUNTED)[0].card
     on_the_card, on_the_face = (

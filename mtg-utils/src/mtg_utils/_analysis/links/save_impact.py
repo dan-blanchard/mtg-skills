@@ -61,7 +61,7 @@ from mtg_utils._analysis.card_reads import part_of
 from mtg_utils._analysis.links import ability_boost_impact as abi
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import how_often
+from mtg_utils._analysis.links import how_often, own_casts
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
@@ -847,13 +847,19 @@ def per_seen(cell: str, event: str) -> tuple[float, bool]:
     return total, pooled
 
 
-def _worth(card: dict, board: Board) -> tuple[float, float]:
+def _worth(card: dict, board: Board, cell: str) -> tuple[float, float]:
     """(``V-bar``: the kept creature's worth averaged over the card's cast turns on
-    ``board``, the board's casts of a seen copy over limited's)."""
+    ``board``, the board's casts of a seen copy over limited's; the card's own casts
+    (``own_casts``) over those of a seen copy of the ``cell``'s cards, which its events
+    hold)."""
     mv, stays = printed_value(card), stays_as(card)
     turns = cast_turns(mv, board, stays)
     here = sum(q for _t, q in turns)
-    there = cast_by(mv, LIMITED, stays)
+    there = (
+        save_inputs()["cells"][cell]["cast_per_seen"]
+        if own_casts.are_read(board)
+        else cast_by(mv, LIMITED, stays)
+    )
     worth = sum(q * kept_worth(board, t) for t, q in turns) / here if here else 0.0
     return worth, (here / there if there else 0.0)
 
@@ -906,7 +912,7 @@ def link_save(link: ProtectionLink, card: dict, board: Board) -> Save:
             pooled = pooled or p_life
     if pooled:
         marks.append(POOLED)
-    worth, ratio = _worth(card, board)
+    worth, ratio = _worth(card, board, cell)
     measured = _measured(board)
     # 1 on limited for a card cast once, one way: a second cast and each way to cast
     # have casts of their own

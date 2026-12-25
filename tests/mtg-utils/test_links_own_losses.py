@@ -9,7 +9,8 @@ import pytest
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import paid
 from mtg_utils._analysis.links.deaths import card_leave_links
-from mtg_utils._analysis.links.impact import BOARDS, as_it_ends, impact
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
+from mtg_utils._analysis.links.impact import as_it_ends, impact
 from mtg_utils._card_ir.crosswalk.reads import MISSING, final_chapter
 from mtg_utils.testkit import test_card
 

@@ -850,6 +850,11 @@ _ARRIVAL_CLASSES: frozenset[str] = frozenset(
 )
 
 
+#: The class :func:`cast_turns` asks by where nobody says what the card is: no cast of
+#: a card, the games that reach the turn its mana is there.
+NO_CLASS = "-"
+
+
 def arrival_class(stays: str) -> str:
     """The arrival class of a card by what it is while out: a creature
     (``creature``, ``mana_creature``), another permanent (``other``,
@@ -1104,17 +1109,54 @@ def _is_omen(card: dict) -> bool:
     return bool(halves(str(card.get("oracle_id") or "")))
 
 
+def _kind_of_half(card: dict) -> str | None:
+    """The counted kind of the permanent of a card with an Adventure or an Omen."""
+    if _is_omen(card):
+        return _OMEN
+    return _ADVENTURERS.get(arrival_class(stays_as(card)))
+
+
+def _of_its_half_cells(card: dict, held: Mapping[str, Any]) -> list:
+    """The cells of ``held`` (``kind|mana value``) ``card``'s permanent is counted in:
+    its own, or all of its kind's where its value has none."""
+    kind = _kind_of_half(card)
+    values = [int(at) for k in held if (at := k.partition("|")[2])]
+    value = min(max(values, default=0), max(0, math.ceil(printed_value(card))))
+    cell = held.get(f"{kind}|{value}")
+    return [cell] if cell else [held[k] for k in held if k[:-1] == f"{kind}|"]
+
+
+def spell_casts_of_its_kind(card: dict) -> float:
+    """The casts a seen copy of the spell half has among the cards of ``card``'s kind
+    and mana value (``data/arrival.json``'s ``spell_casts``), 0 where none is held."""
+    held = (_ARRIVAL_DATA.get("halves") or {}).get("spell_casts") or {}
+    cells = _of_its_half_cells(card, held)
+    copies = sum(one["copies"] for one in cells)
+    return sum(one["copies"] * one["casts"] for one in cells) / copies if copies else 0
+
+
+def after_its_spell(card: dict) -> float:
+    """Of the casts of the permanent of ``card``, a card with an Adventure or an Omen,
+    the share whose copy had been cast as the spell half before (CR 716.3d), as counted
+    on its kind and mana value (``both_halves`` over ``share``), or over all its kind's
+    where that value has no cell."""
+    counted = (_ARRIVAL_DATA.get("halves") or {}).get("counted") or {}
+    cells = _of_its_half_cells(card, counted)
+    casts = sum(one["copies"] * one["share"] for one in cells)
+    both = sum(one["copies"] * one["both_halves"] for one in cells)
+    return both / casts if casts else 0
+
+
 def as_permanent(card: dict, board: Board) -> Board:
     """``board`` as the permanent of ``card`` comes out where the card has an Adventure
     or an Omen (:func:`as_half`): later and less often than a plain card of its mana
     value, since its other half is cast too. ``board`` itself for any other card."""
     if card.get("layout") != "adventure":
         return board
-    cls = arrival_class(stays_as(card))
-    kind = _OMEN if _is_omen(card) else _ADVENTURERS.get(cls)
+    kind = _kind_of_half(card)
     if kind is None:
         return board
-    return as_half(board, kind, cls, _front_name(card))
+    return as_half(board, kind, arrival_class(stays_as(card)), _front_name(card))
 
 
 def as_spell_half(card: dict, board: Board) -> Board:
@@ -2904,17 +2946,18 @@ def plain_kill(board: Board) -> float:
     removes; it is no evidence that a card which takes no level is
     removal). The plain kill spell itself takes the level, as every timed
     kill does."""
-    return link_impact(
-        PLAIN_KILL, PLAIN_KILL_MANA_VALUE, replace(board, kill_level=1.0), "theirs"
-    )
+    from mtg_utils._analysis.links.own_casts import kinds
+
+    plain = replace(board, kill_level=1.0, arrival=kinds(board.arrival))
+    return link_impact(PLAIN_KILL, PLAIN_KILL_MANA_VALUE, plain, "theirs")
 
 
-#: The measured boards by name (``Format.board``). Limited's is a second object, equal
-#: to :data:`LIMITED` but for the cards' own counts: whoever borrows a figure of
-#: limited's for another board reads :data:`LIMITED`, where no card's own count is.
-BOARDS: dict[str, Board] = {
-    board.name: board for board in (replace(LIMITED, own_counts=True), BRAWL, COMMANDER)
-}
+#: The measured boards by name, every card read by the counts of its kind.
+BY_KIND: dict[str, Board] = {board.name: board for board in (LIMITED, BRAWL, COMMANDER)}
+#: The boards a format reads (``Format.board``). Limited's is a second object, equal to
+#: :data:`LIMITED` but for the cards' own counts: whoever borrows a figure of limited's
+#: for another board reads :data:`LIMITED`, where no card's own count is.
+BOARDS: dict[str, Board] = BY_KIND | {"limited": replace(LIMITED, own_counts=True)}
 
 
 def board_under(card: dict, board: Board) -> Board | None:
@@ -3875,7 +3918,7 @@ def cast_turns(
     cast on each own turn (:attr:`Board.arrival`, by the card's class from
     ``stays``; with no class, on curve: the share of games that reach the turn
     it can first be cast). :func:`cast_by` is their sum."""
-    cls = arrival_class(stays) if stays is not None else "-"
+    cls = arrival_class(stays) if stays is not None else NO_CLASS
     return tuple(
         (turn, share * board.reaches[turn])
         for turn, share in board.arrival.turns(mana_value, board.reaches, cls)
@@ -4972,8 +5015,10 @@ def transformed_once(
     ``loyalty_wait`` of your turns more, while the walker is still out, and is
     used as often as :func:`use_turns` reads one; one no plus ability gets to
     is never used."""
+    from mtg_utils._analysis.links.own_casts import no_oftener
+
     turn = board.arrival.first(mana_value) + 1
-    share = cast_by(turn, board)
+    share = no_oftener(cast_by(turn, board), board.arrival)
     if loyalty_wait is None or not share:
         return ()
     if not loyalty_wait:

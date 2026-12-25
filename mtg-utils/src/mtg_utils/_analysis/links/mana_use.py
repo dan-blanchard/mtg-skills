@@ -537,11 +537,15 @@ def played_kinds(link: ManaLink) -> tuple[str, ...]:
     return tuple(dict.fromkeys(out))
 
 
-def board_word(word: str, link: ManaLink, board: Board) -> str:
-    """``word`` of ``link`` as ``board`` says it: :data:`NO_COUNT` for a
-    :data:`NO_ROW` link naming a kind no count of ``board``'s decks holds."""
+def board_word(word: str, link: ManaLink, card: dict, board: Board) -> str:
+    """``word`` of ``card``'s ``link`` as ``board`` says it: :data:`NO_COUNT` for a
+    :data:`NO_ROW` link naming a kind no count of ``board``'s decks holds;
+    :data:`ABOVE_ITS_PRICE` for a Lander read as made, and on no turn worth what its
+    use asks."""
     if word == NO_ROW and played_kinds(link) and not ck.stands(board):
         return NO_COUNT
+    if word == LANDER and not getattr(link, "parked", False):
+        return _as_a_land_put(fed.on(link, card, board), card, board, None)[1] or word
     return word
 
 
@@ -571,13 +575,14 @@ def _as_a_land_put(
 ) -> tuple[float, str]:
     """Row B7.3's reading of a Lander token: a basic land put tapped by the token's
     own use (``mana_impact._lander_put``), made as often as the card makes the token
-    (a repeating trigger at its event's rate); ``(0, LANDER)`` where it reads
-    nothing."""
+    (a repeating trigger at its event's rate); ``(0, LANDER)`` where none is read as
+    made, ``(0, ABOVE_ITS_PRICE)`` where each is made too late to be worth its use."""
     if link.repeatable:
         link = replace(link, unpriced=())
     got = mi.link_mana(link, card, board, share=_Shares(board))
     if not got:
-        return 0.0, LANDER
+        made = mi.link_mana(link, card, board, gross=True)
+        return 0.0, ABOVE_ITS_PRICE if made else LANDER
     if note is not None:
         note(qp.QUICK)
     return got, ""
@@ -1266,7 +1271,7 @@ def mana_with_a_use(
             else:
                 quick += got
         elif word:
-            left.append((board_word(word, link, board), link.verb))
+            left.append((board_word(word, link, card, board), link.verb))
             unsized.append(link)
         else:
             read.append(link)

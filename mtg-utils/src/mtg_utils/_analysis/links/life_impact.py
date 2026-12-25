@@ -140,7 +140,7 @@ from mtg_utils._analysis.links.life import (
 from mtg_utils._analysis.links.mana_impact import (
     UNCOUNTED,
     count_on,
-    land_drop_turns,
+    land_plays,
     rules_rate,
     tapped_price_on,
 )
@@ -266,7 +266,7 @@ _ELSEWHERE: dict[str, str] = {
     OWN_CASTS: "stated",
     "Board.your_life": "measured",
     "the smaller outcome": "stated",
-    # the land-drop share by own turn (``mana_impact.land_drop_turns``):
+    # the land-drop share by own turn (``mana_impact.land_plays``):
     # every land drop alike, stated
     "land drops by own turn": "stated",
     COUNTED_ROW: quick_pass.QUICK,
@@ -981,7 +981,7 @@ def link_moved(
     controller, at its counted reading (:func:`reading`); a land's payment to
     enter untapped by :func:`entry_payment`."""
     if link.surface == ENTRY_PAYMENT:
-        return Life(yours=entry_payment(link, board, note=note))
+        return Life(yours=entry_payment(link, card, board, note=note))
     if _adds_to_your_gains(link):
         return _more_life(link, card, board, note)
     if condition_word(link, card):
@@ -1050,13 +1050,16 @@ def _bearer_lives(link: LifeLink, card: dict, board: Board) -> float:
     return max(0.0, 1.0 - max(kills)) if kills else 1.0
 
 
-def entry_payment(link: LifeLink, board: Board, *, note: Note = None) -> float:
+def entry_payment(
+    link: LifeLink, card: dict, board: Board, *, note: Note = None
+) -> float:
     """The life a land-drop face pays to enter untapped over a game (the
     owner's decision 2 of 2026-12-16: a shock land pays its life when the
     mana has a use and never loses mana), negative, yours:
     ``-(life paid) x sum_t P(t) x use(t)``. ``P(t)`` is the share of a game's
     land drops made on own turn ``t`` (``mana_impact.land_drop_turns``: the
-    board's land-drop rate times its reach; stated, every land drop alike),
+    board's land-drop rate times its reach; stated, every land drop alike), or
+    the land's own plays where they are counted (``mana_impact.land_plays``),
     ``use(t)`` the FORCED share of untapped land drops on which all land mana
     was spent (``data/tapped_land_price.json``, measured on limited, carried
     to Brawl and Commander). The forced pair is right here, where the
@@ -1068,7 +1071,7 @@ def entry_payment(link: LifeLink, board: Board, *, note: Note = None) -> float:
     _note(note, "tapped_land_price/use")
     paid = float(link.amount or 0)
     return -paid * sum(
-        share * tapped_price_on(turn, "use") for turn, share in land_drop_turns(board)
+        share * tapped_price_on(turn, "use") for turn, share in land_plays(card, board)
     )
 
 
