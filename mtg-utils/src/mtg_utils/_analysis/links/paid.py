@@ -847,6 +847,8 @@ class _OfALife:
 
         paid = share(self.card, link, self.board, own)
         made = lim.mana_it_buys(link, self.card)
+        if made is not None and lim.free_colour(made, self.card):
+            paid *= qp.step("even")  # a free colour beside the paid ones
         if made is None or made.kind == "token":
             return paid  # a token waits for its use
         if stays_as(self.card) == "other_land":

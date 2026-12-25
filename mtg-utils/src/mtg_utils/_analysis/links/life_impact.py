@@ -887,7 +887,43 @@ def mana_it_buys(link: LifeLink, card: dict) -> ManaLink | None:
         and one.kind in ("mana", "token")
         and (one.delivery, one.mana_in) == (link.delivery, link.mana_in)
     )
-    return next(made, None)
+    found = list(made)
+    # two abilities of one {T}: the one that spends life is the one paid for ({C} is free)
+    paying = (one for one in found if any(what == "life" for what, _n in one.spends))
+    return next(paying, next(iter(found), None))
+
+
+def _spent_share(
+    made: ManaLink, board: Board
+) -> Callable[[int], float] | None:
+    """The share of your casts on a turn the mana of ``made`` may be spent on, where it
+    may only be spent on some spells (``mana_use.spend``): a life paid for it is paid
+    only where it is spent. ``None`` for any other mana, and where no count reads the
+    kind."""
+    from mtg_utils._analysis.links import card_kinds, mana_use
+
+    got = mana_use.spend(made)
+    kinds = got.kinds
+    if got.word == mana_use.NO_ROW and card_kinds.stands(board):
+        kinds = mana_use.played_kinds(made)
+    if not kinds:
+        return None
+    return lambda turn: mana_use.kind_share(kinds, turn)
+
+
+def free_colour(made: ManaLink, card: dict) -> bool:
+    """Whether the same {T} makes a colour without the life (Haunted Screen: {W} or
+    {B} free, the other three paid): no count says how often a turn wants which."""
+    from mtg_utils._analysis.links.mana import card_mana_links
+
+    return any(
+        one.ability == made.ability
+        and one.kind == made.kind == "mana"
+        and one.colors
+        and not any(what == "life" for what, _n in one.spends)
+        for one in card_mana_links(card)
+        if one != made
+    ) and any(what == "life" for what, _n in made.spends)
 
 
 def _used_on(
@@ -897,7 +933,11 @@ def _used_on(
     mana number makes it (one activation, one rate), as a pain land's damage is read."""
     made = mana_it_buys(link, card)
     if made is not None:
-        return mana_use_turns(made, card, board)
+        turns = mana_use_turns(made, card, board)
+        share = _spent_share(made, board)
+        if share is None:
+            return turns
+        return tuple((turn, count * share(turn)) for turn, count in turns)
     return uses(link, printed_value(card), board, stays_as(card), note=note)
 
 

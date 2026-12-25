@@ -66,6 +66,8 @@ CARDS = {
         test_card("Koh, the Face Stealer"),
         test_card("Studious First-Year"),
         test_card("Life Matrix"),
+        test_card("Great Hall of the Biblioplex"),
+        test_card("Starting Town"),
     )
 }
 
@@ -181,8 +183,6 @@ def _figure(name: str, family: str, part: str) -> fm.Figure | None:
         ("Treasure Dredger", -2.05, -1.85),
         # two life for two mana that only Equipment takes: .03 times a game
         ("Ronin, Shadow Stalker", -0.1, -0.03),
-        # .97 of its mana had a use; the other colours' half of it cannot be more
-        ("Haunted Screen", -1.02, -0.92),
     ],
 )
 def test_life_for_mana_is_paid_as_often_as_the_mana_is_made(name, low, high):
@@ -333,3 +333,20 @@ def test_a_counter_cost_handed_out_is_read_without_a_price(board):
     read = vr.card_readout(card("Life Matrix"), BOARDS[board])
     assert not read.errors
     assert not [f for one in read.families if one.family == fm.PRICES for f in one.figures]
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # Caves of Koilos' 2.7 times the share of casts that are instants or sorceries
+        ("Great Hall of the Biblioplex", -0.95, -0.5),
+        # {W} or {B} is free: half of .97 (the ladder's even step)
+        ("Haunted Screen", -0.6, -0.38),
+        # {C} is free: every coloured tap still pays
+        ("Starting Town", -3.1, -2.5),
+    ],
+)
+def test_life_for_mana_is_paid_only_where_that_mana_is_spent(name, low, high):
+    figure = _figure(name, "life", "yours")
+    assert figure is not None
+    assert low < figure.value < high
