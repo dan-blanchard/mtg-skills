@@ -1,6 +1,6 @@
 """The families that read a card's own counts in limited (ADR-0070's amendment "a
-counted ability goes off as often as it did"): cards drawn, seen and lost, life. Real
-cards against the file (``data/own_counts.json``); each range is worked by hand from the
+counted ability goes off as often as it did"): cards drawn, seen and lost, life, taps
+and mill. Real cards against the file (``data/own_counts.json``); each range is worked by hand from the
 card's uses a copy there and the general delivered share, .95."""
 
 from itertools import pairwise
@@ -16,6 +16,8 @@ from mtg_utils._analysis.links import own_counts as oc
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import BOARDS, LIMITED
 from mtg_utils._analysis.links.life import card_life_links
+from mtg_utils._analysis.links.mill_impact import cards_milled
+from mtg_utils._analysis.links.tap_impact import permanents_tapped
 from mtg_utils._analysis.links.ways import best_ways, card_ways
 
 COUNTED = BOARDS["limited"]
@@ -163,6 +165,58 @@ def test_a_line_other_cards_set_off_is_not_raised():
     ours = di.link_draws(link, card, COUNTED)
     assert ours == di.link_draws(link, card, LIMITED)
     assert ours.gained < 1
+
+
+# ── taps and mill ────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "tapped", "kept"),
+    [
+        # its arrival's target, "tap target creature an opponent controls and put a
+        # stun counter on it": .851 a copy, each with a creature there
+        ("Floodpits Drowner", 0.851, 0.851),
+        # "Whenever this creature attacks, you may sacrifice a Food or pay {2}{W}. When
+        # you do, tap target creature an opponent controls": 1.270, .312 of them paid
+        ("Nimble Hobbit", 0.396, 0.0),
+    ],
+)
+def test_a_tap_is_made_as_often_as_it_was_logged(name, tapped, kept):
+    got = permanents_tapped(testkit.test_card(name), COUNTED)
+    assert (got.tapped, got.kept) == pytest.approx((tapped, kept), abs=0.002)
+
+
+# invariant: a line its deck feeds is not raised to its holders'
+def test_a_tap_its_deck_feeds_is_not_raised():
+    """Waylaying Pirates, "When this creature enters, if you control an artifact, tap
+    target artifact or creature": .844 a copy in decks built with artifacts."""
+    card = testkit.test_card("Waylaying Pirates")
+    assert oc.use(card, "Waylaying Pirates|0").mark == oc.CEILING
+    assert permanents_tapped(card, COUNTED) == permanents_tapped(card, LIMITED)
+
+
+@pytest.mark.parametrize(
+    ("name", "theirs", "within"),
+    [
+        # "target player mills four cards": .768 arrivals a copy
+        ("Returned Centaur", 0.768 * 4, 0.01),
+        # "{1}{B}: Each player mills a card": .656 a copy
+        ("Syr Konrad, the Grim", 0.656, 0.002),
+    ],
+)
+def test_a_library_is_milled_as_often_as_it_was_logged(name, theirs, within):
+    got = cards_milled(testkit.test_card(name), COUNTED)
+    assert got.theirs == pytest.approx(theirs, abs=within)
+
+
+def test_a_mill_other_cards_set_off_comes_down():
+    """The Master of Lake-town, "Whenever a player loses life, that player mills that
+    many cards": 1.466 a copy even in its own decks."""
+    card = testkit.test_card("The Master of Lake-town")
+    assert oc.use(card, "The Master of Lake-town|0").mark == oc.PRINTED_ONLY
+    before, after = cards_milled(card, LIMITED), cards_milled(card, COUNTED)
+    assert after.theirs < before.theirs
+    assert after.yours < before.yours
 
 
 # ── one copy, one count ──────────────────────────────────────────────────────

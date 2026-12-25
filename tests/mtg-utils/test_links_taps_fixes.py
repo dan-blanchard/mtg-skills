@@ -10,7 +10,8 @@ from mtg_utils._analysis.links import tap_impact as ta
 from mtg_utils._analysis.links import taps as tp
 from mtg_utils.testkit import test_card
 
-BOARDS = (im.BOARDS["limited"], im.BOARDS["brawl"], im.BOARDS["commander"])
+# (the kinds' reading; a card's own count is ``test_links_own_door.py``'s)
+BOARDS = (im.LIMITED, im.BOARDS["brawl"], im.BOARDS["commander"])
 #: the hand values' tolerance (the fix round's ``hand_fix.py``: four decimals)
 TOL = 0.0005
 

@@ -25,7 +25,8 @@ from mtg_utils._analysis.links import tap_impact as ta
 from mtg_utils._analysis.links import taps as tp
 from mtg_utils.testkit import test_card
 
-LIMITED = im.BOARDS["limited"]
+# (the kinds' reading; a card's own count is ``test_links_own_door.py``'s)
+LIMITED = im.LIMITED
 BRAWL = im.BOARDS["brawl"]
 COMMANDER = im.BOARDS["commander"]
 BOARDS = (LIMITED, BRAWL, COMMANDER)

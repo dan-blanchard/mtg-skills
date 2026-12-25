@@ -24,7 +24,8 @@ from mtg_utils._analysis.links import mill as ml
 from mtg_utils._analysis.links import mill_impact as mm
 from mtg_utils.testkit import test_card
 
-LIMITED = im.BOARDS["limited"]
+# (the kinds' reading; a card's own count is ``test_links_own_door.py``'s)
+LIMITED = im.LIMITED
 BRAWL = im.BOARDS["brawl"]
 COMMANDER = im.BOARDS["commander"]
 BOARDS = (LIMITED, BRAWL, COMMANDER)

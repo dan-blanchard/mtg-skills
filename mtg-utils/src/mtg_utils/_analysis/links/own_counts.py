@@ -544,7 +544,7 @@ def _is_damage_by_a_kind(side: object) -> bool:
 
 #: The families whose numbers read a card's own counts, by their link's class: the
 #: reading several families share (``life_impact.reading``) asks for no other's.
-READ_BY = frozenset({"DrawLink", "LifeLink"})
+READ_BY = frozenset({"DrawLink", "LifeLink", "MillLink", "TapLink"})
 
 
 def where_read[L](card: dict, link: L, board: Board) -> L:
