@@ -244,6 +244,7 @@ def test_nothing_reads_the_number():
         "_analysis/links/families.py",
         "_analysis/links/fed.py",  # a card's own makers' uses
         "_analysis/links/learned.py",
+        "_analysis/links/paid.py",  # the uses alone of what protects its own card
     ]
     # answers.py: the table alone (who answers for an effect: the meter's)
     assert readers("effect_events") == [
@@ -254,6 +255,7 @@ def test_nothing_reads_the_number():
         "_analysis/links/families.py",
         # how often a step puts its counter on (``plain_use``), no figure of this number
         "_analysis/links/nth_event.py",
+        "_analysis/links/paid.py",  # the word of an ability that taps its own card
     ]
 
 

@@ -64,7 +64,8 @@ body's rents on those copies come off its return (Infernal Vessel, .711 of its c
 **7. The line that turns a card over does its work first (`impact.as_it_turns`; G778 (4)).** "Create a Wizard. Then if you
 control four or more Wizards, transform Kuja" (CR 608.2c): the line read the share turned at the end of its own turn, so the
 use that turned the card was never counted. It finds the front as the turn before left it: 1.39 Wizards for 1.02 (1.40
-logged). The front's other lines and its body keep the stay as each turn ends.
+logged). The front's other lines and its body keep the stay as each turn ends. A turning whose turn the card itself fixes
+(Wedding Announcement, its third end step) holds from the turn after already, and is left as it was.
 
 ### BEFORE ANYTHING READS THIS NUMBER
 

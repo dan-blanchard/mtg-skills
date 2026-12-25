@@ -886,7 +886,8 @@ def reads(card: dict, board: Board) -> tuple[FaceRead, ...]:
             behind="planeswalker" if walks else bf.stays_behind(how, whole_card),
         )
     views = _views(card)
-    if front.face is not None:
+    if front.face is not None and not (how.nth is not None and how.nth.ends):
+        # (what turns at an end step by rule holds from the turn after it already)
         lines = tuple(
             f"{tree.name}|{place}"
             for place, unit in enumerate(tree.units)

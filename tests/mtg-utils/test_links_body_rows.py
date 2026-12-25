@@ -157,16 +157,17 @@ def test_the_exile_before_the_return_is_the_cards_own_payment():
         # the "if you do"; Riders keeps its intervening "if this creature
         # attacked this turn" at the one condition value)
         # until she turns over: one Zombie a turning (R2E.walker.e8), .32 of the copies
-        ("Liliana, Heretical Healer", "limited", 0.389),
+        # the death that turns her over makes its Zombie too (G778 (4)); logged .69
+        ("Liliana, Heretical Healer", "limited", 0.4914),
         (
             "Liliana, Heretical Healer",
             "brawl",
-            0.19,  # until she turns over, once (R2E.walker.e8)
+            0.2347,  # until she turns over, once (R2E.walker.e8)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Liliana, Heretical Healer",
             "commander",
-            0.428,
+            0.5246,
         ),  # until she turns over, once (R2E.walker.e8)
         (
             "Riders of the Mark",
