@@ -17,6 +17,8 @@ other board, and for a card nobody counted, it changes nothing.
   cast on it (:func:`shared_out`, stated), and add up to the count. An Adventure's
   creature cast from exile later (CR 716.3d) is no first cast from the hand: it stands
   beside them, as often after its spell as counted on its kind (:func:`halves`).
+- A LAND's plays are its casts. Of a spell with a land on its other side the file counts
+  the spell's casts alone, and no play of the land.
 - A cast for more mana than every cast is made for (the card held for its dearer way, an
   ability read as a card of its own price) is nobody's count: the kind's curve at that
   mana, at the card's own level, so it never comes oftener than the card.
@@ -40,6 +42,7 @@ from mtg_utils._analysis.links.impact import (
     arrival_class,
     as_permanent,
     as_spell_half,
+    cast_turns,
     printed_value,
     stays_as,
 )
@@ -74,6 +77,8 @@ class OwnCasts(Arrival):
     #: The casts of the same copies that come after a first one, by own turn: an
     #: Adventure's permanent from exile.
     later: tuple[float, ...] = ()
+    #: Whether they are a share of a count of several objects, by a stated rule.
+    shared: bool = False
 
     def first(self, mana_value: float) -> int:
         return self.first_cast.first(mana_value)
@@ -108,6 +113,15 @@ class OwnCasts(Arrival):
         return tuple(a + b for a, b in zip(self.casts, self.later, strict=True))
 
 
+def are_read(board: Board) -> bool:
+    """Whether a card's own casts are under the arrival of ``board``, whatever wraps
+    them (one way to cast it, its second cast)."""
+    arrival: Arrival | None = board.arrival
+    while arrival is not None and not isinstance(arrival, OwnCasts):
+        arrival = getattr(arrival, "first_cast", None)
+    return arrival is not None
+
+
 def on(card: dict, board: Board, value: float) -> Board:
     """``board`` with ``card``'s own casts in the place of its kind's, every one of them
     made for ``value`` mana at least; ``board`` itself where they are not counted, or
@@ -117,18 +131,30 @@ def on(card: dict, board: Board, value: float) -> Board:
     counted = own_counts.of(card)
     if counted is None or isinstance(board.arrival, OwnCasts):
         return board
-    return with_casts(board, value, (0, *counted.casts), by_turn=counted.by_turn)
+    casts = (0, *counted.casts)
+    return _with_casts(board, value, casts, by_turn=counted.by_turn)
 
 
-def with_casts(
+def with_share(
+    board: Board,
+    value: float,
+    casts: tuple[float, ...],
+    later: tuple[float, ...] = (),
+) -> Board:
+    """``board`` with ``casts``, one object's share of a card's own, in the place of its
+    kind's."""
+    return _with_casts(board, value, casts, later, shared=True)
+
+
+def _with_casts(
     board: Board,
     value: float,
     casts: tuple[float, ...],
     later: tuple[float, ...] = (),
     *,
     by_turn: bool = True,
+    shared: bool = False,
 ) -> Board:
-    """``board`` with ``casts`` in the place of its kind's (:class:`OwnCasts`)."""
     arrival = OwnCasts(
         name=f"its own casts: {board.arrival.name}",
         rows=board.arrival.rows,
@@ -137,8 +163,26 @@ def with_casts(
         casts=casts,
         by_turn=by_turn,
         later=later,
+        shared=shared,
     )
     return replace(board, arrival=arrival)
+
+
+def plays(card: dict, board: Board) -> Turns | None:
+    """``(own turn, share)``: the turns a seen copy of ``card``, a land, is played on,
+    by its own copies' plays; ``None`` where they are not read. (Of a spell with a land
+    on its other side only the casts are counted, never the land's plays.)"""
+    if arrival_class(stays_as(card)) != "land":
+        return None
+    return enters(card, board)
+
+
+def enters(card: dict, board: Board) -> Turns | None:
+    """``(own turn, share)``: the turns a seen copy of ``card`` comes on by its own
+    casts; ``None`` where they are not read."""
+    if not isinstance(board.arrival, OwnCasts):
+        return None
+    return cast_turns(printed_value(card), board, stays_as(card))
 
 
 def of_its_kind(board: Board, value: float, cls: str) -> tuple[float, ...]:
@@ -197,8 +241,8 @@ def halves(card: dict, board: Board) -> tuple[Board, Board] | None:
     mine, theirs = shared_out(counted, (first, said), int(asked < value))
     again = _followed(theirs, follows, earliest)
     return (
-        with_casts(permanent, value, mine, again),
-        with_casts(spell, asked, theirs),
+        with_share(permanent, value, mine, again),
+        with_share(spell, asked, theirs),
     )
 
 

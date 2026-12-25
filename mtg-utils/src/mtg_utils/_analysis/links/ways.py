@@ -504,6 +504,19 @@ def is_read(arrival: Arrival) -> bool:
     return isinstance(arrival, AsCast | AsAdventure | own_casts.OwnCasts)
 
 
+def is_stated(arrival: Arrival) -> bool:
+    """Whether a rule of ours says when or how often the card is cast under
+    ``arrival``: its cut's, a share of its casts; no count of its own casts is one."""
+    if isinstance(arrival, Again):
+        return is_stated(arrival.first_cast)
+    if isinstance(arrival, own_casts.OwnCasts):
+        return arrival.shared
+    if not isinstance(arrival, AsCast) or arrival.share:
+        return is_read(arrival)
+    own = arrival.first_cast
+    return not isinstance(own, own_casts.OwnCasts) or own.shared or not own.by_turn
+
+
 _AS_CAST: dict = derived_memo()
 _CARD_WAYS: dict = derived_memo()
 
@@ -527,7 +540,7 @@ def _counted(card: dict, board: Board) -> Board:
     """``board`` with ``card``'s own casts, where they were counted."""
     from mtg_utils._analysis.links import face_down
 
-    if not board.own_counts or arrival_class(stays_as(card)) == "land":
+    if not board.own_counts:
         return board
     if card.get("layout") == "adventure":
         both = own_casts.halves(card, board)
@@ -1755,6 +1768,7 @@ __all__ = [
     "given_ways",
     "is_price",
     "is_read",
+    "is_stated",
     "lands_at_least",
     "least_mana",
     "link_cut",

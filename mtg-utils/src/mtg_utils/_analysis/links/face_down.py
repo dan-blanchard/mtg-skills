@@ -116,8 +116,8 @@ def castings(card: dict, board: Board) -> tuple[Board, Board] | None:
     up, down = _no_fewer(*both, _counted_turnings(card, board))
     on = replace(board, arrival=own_casts.kinds(board.arrival))
     return (
-        own_casts.with_casts(on, printed_value(whole(card)), up),
-        own_casts.with_casts(on, _down()[0]["cmc"], down),
+        own_casts.with_share(on, printed_value(whole(card)), up),
+        own_casts.with_share(on, _down()[0]["cmc"], down),
     )
 
 
@@ -230,11 +230,11 @@ def lines_on(card: dict, board: Board) -> Board | None:
     if option is None:
         value = printed_value(whole(card))
         on = replace(up, arrival=own_casts.kinds(up.arrival))
-        return own_casts.with_casts(on, value, _casts_of(up), turned)
+        return own_casts.with_share(on, value, _casts_of(up), turned)
     if option == choices.CASTINGS.index("face up"):
         return up
     on = replace(up, arrival=own_casts.kinds(up.arrival))
-    return own_casts.with_casts(on, printed_value(whole(card)), turned)
+    return own_casts.with_share(on, printed_value(whole(card)), turned)
 
 
 def _turnings(share: Turned, down: Board) -> tuple[float, ...]:

@@ -193,7 +193,7 @@ from mtg_utils._analysis.links.ways import (
     gift_price,
     given_ways,
     is_price,
-    is_read,
+    is_stated,
     mana_arm,
     must_pay,
     other_payment,
@@ -2390,8 +2390,9 @@ def worst_status(statuses: Iterable[str]) -> str | None:
 
 def on_its_turn(status: str, board: Board) -> str:
     """``status``, no better than stated where the card's own cut gave the cast turn
-    (``ways.as_cast``: the rule is stated; G495 (c))."""
-    if status in RANK and is_read(board.arrival):
+    (``ways.as_cast``: the rule is stated; G495 (c)), or a share of its own casts
+    did."""
+    if status in RANK and is_stated(board.arrival):
         return worst_status((status, "stated")) or status
     return status
 

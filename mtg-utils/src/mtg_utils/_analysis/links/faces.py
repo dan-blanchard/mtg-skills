@@ -877,7 +877,7 @@ def _own_doors(
         ],
     )
     first, second = (
-        own_casts.with_casts(
+        own_casts.with_share(
             on, door["cmc"], tuple(n / share if share else 0 for n in half)
         )
         for door, half, share in zip(pair, halves, shares, strict=True)
