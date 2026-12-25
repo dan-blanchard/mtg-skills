@@ -1654,6 +1654,8 @@ def _grows(link: BoostLink, card: dict, board: Board) -> Mapping[str, Any] | Non
         or link.keywords
         or link.parked
         or link.spends_own_counters
+        # "choose one that hasn't been chosen": this mode comes once (Gollum)
+        or (link.option is not None and link.option.once)
         or link.verb != "PutCounter"
         or link.amount != "fixed"
         or not link.count
@@ -5580,7 +5582,8 @@ def boosted(card: dict, board: Board) -> Boosted:
     # beside the rest, never the main effect an unrated trigger is capped at; the
     # one that shares its ability with another link (a group's, one static's two
     # arms) stays a best-of with it, never counted twice
-    sized = outcomes_weighed(sized, board, frozenset(), _marks_beside(card, board))
+    beside = _marks_beside(card, board)
+    sized = outcomes_weighed(sized, board, frozenset(), beside, card)
     shared = {link.ability for _v, link in sized}
     sized += [pair for pair in own if pair[1].ability in shared]
     own = [pair for pair in own if pair[1].ability not in shared]

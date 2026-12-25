@@ -1406,6 +1406,9 @@ class DeathLink:
     #: whose every tier deals damage to each creature — Fire Magic): no mode
     #: share applies.
     every_mode_sweeps: bool = False
+    #: The share of the casts that take this mode beside the others, for the card lets
+    #: one cast take more than one (``impact.as_chosen``; 0 as the tree's own link).
+    taken_beside: float = 0.0
     #: Whether the card's face holding it is a modal spell (phase's card-root
     #: modes, CR 700.2: Seeker's Folly), and whether the card has
     #: two faces (an omen, an adventure, a modal double-faced card; a token

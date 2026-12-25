@@ -1293,6 +1293,7 @@ def mana_with_a_use(
                 link, card, board, deck=deck, share=share(link), held=held(link)
             ),
             board,
+            card,
         )
         yours = max(0.0, total)
     if quick:

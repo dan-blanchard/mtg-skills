@@ -540,7 +540,7 @@ def events(
             if link.verb == verb and getattr(got, side)
         ]
         if not verb.startswith(_CONFERS):
-            sized = outcomes_weighed(sized, board, frozenset())
+            sized = outcomes_weighed(sized, board, frozenset(), card=card)
         parts.append(((verb, side), sum_by_ability(sized, event_rate=board.event_rate)))
     asked: dict[str, float] = {}
     for link, _got in read:

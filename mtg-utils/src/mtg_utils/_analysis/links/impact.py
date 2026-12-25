@@ -45,6 +45,7 @@ from mtg_utils._analysis.links import (
     nth_event,
     rare_conditions,
     spreads,
+    taken_together,
 )
 from mtg_utils._analysis.links.bodies import (
     BodyLink,
@@ -102,6 +103,7 @@ from mtg_utils._card_ir.paid_costs import MODES, picks_of, split_id
 from mtg_utils._card_ir.trees import derived_memo, trees_for
 
 if TYPE_CHECKING:  # pragma: no cover
+    from mtg_utils._analysis.links.choices import Option
     from mtg_utils._analysis.links.deaths import Share
     from mtg_utils._analysis.links.draws import DrawLink
     from mtg_utils._analysis.links.life import LifeLink
@@ -3453,8 +3455,10 @@ def per_use(
             count = players * board.timed_sweep * mean * named * takes
             if link.modal and not link.every_mode_sweeps:
                 # one of a spell's modes: the share of casts that take it
-                # (no share where every mode sweeps: Fire Magic's tiers)
-                count *= board.modal_sweep_share
+                # (no share where every mode sweeps: Fire Magic's tiers; none on the
+                # casts that take it beside the others: Avengers Disassembled)
+                some = board.modal_sweep_share
+                count *= some + (1 - some) * link.taken_beside
         if link.counted_amount:
             # its damage or -N/-N a count the board has no figure for
             # (energy paid, cards exiled, lands destroyed this way): the
@@ -5674,6 +5678,7 @@ def makers_added(
             outcomes_weighed(
                 [one for one in read if casting_of(one[1].option) in (None, way)],
                 board,
+                card=card,
             )
         )
         for way in ways
@@ -6484,7 +6489,7 @@ def card_link_impact(
     from mtg_utils._analysis.links.ways import price_share
 
     paid = price_share(card, link) * _as_cycled(card, link)
-    link, card = as_chosen(card, link), whole(card)
+    link, card = as_chosen(card, link, board), whole(card)
     return paid * card_value(
         card,
         ("card_link_impact", link, board, side, yours_to_pick, leaves_once),
@@ -6544,15 +6549,19 @@ def card_value(card: dict, key: tuple, read: Callable[[], float]) -> float:
         return value
 
 
-def as_chosen(card: dict, link: DeathLink) -> DeathLink:
+def as_chosen(card: dict, link: DeathLink, board: Board) -> DeathLink:
     """``link`` as ``card``'s read counts it: where the card is read for one option of a
     choice (``card_reads.part_of``), or on the way that takes that mode
     (``ways.card_casts``), that option is the one each use takes, so a modal
     spell's sweep takes no share of casts (``Board.modal_sweep_share``: how often a cast
-    of a modal spell takes that mode, which the whole card's number reads)."""
+    of a modal spell takes that mode, which the whole card's number reads). Nor does it
+    on the casts that may take it beside the others (``DeathLink.taken_beside``)."""
     way = split_id(str(card.get("oracle_id") or ""))[1]
     if link.modal and (card.get(PART) is not None or picks_of(way)[0] == MODES):
         return replace(link, every_mode_sweeps=True)
+    if link.modal and link.reach == "all":
+        beside = taken_together.always_taken(link, card, board)
+        return replace(link, taken_beside=beside) if beside else link
     return link
 
 
@@ -7137,6 +7146,7 @@ def impact(
             ),
             board,
             beside=taken_beside(card, side),
+            card=card,
         ),
         event_rate=board.event_rate,
     )
@@ -7451,6 +7461,7 @@ def use_value(
     board: Board,
     kinds: frozenset[str] | None = None,
     beside: Beside | None = None,
+    card: dict | None = None,
 ) -> float:
     """What one use of one ability is worth, from its links' worths
     (``scored``, each already at its arm's chance: :func:`_chance`, the mana
@@ -7464,26 +7475,103 @@ def use_value(
     phase reads twice, uses that share the tap or the card), an exclusive outcome
     nobody weighs. ``beside``: what one instruction brings beside the others where
     they take of the same things (:func:`taken_beside`, the boosts' own); without
-    it, two instructions on one object (``acts_on``) are the better one."""
+    it, two instructions on one object (``acts_on``) are the better one. ``card``, where
+    given: the modes it lets one use take together are read as one
+    (:mod:`taken_together`), beside each other as two instructions are."""
     return max(
         (
-            _happens(_parts(items, board, kinds, beside), board, kinds)
-            for items in _uses(scored)
+            sum(share * worth for share, worth, _modes in use)
+            for use in _takings(scored, board, kinds, beside, card)
         ),
         default=0.0,
     )
+
+
+#: What one use may be: on each share of the uses, its worth and the links it takes,
+#: each with how much of its figure.
+type Taking = list[tuple[float, float, list[tuple[float, Any]]]]
 
 
 def best_use(
     scored: Sequence[tuple[float, Any]],
     board: Board,
     kinds: frozenset[str] | None = None,
-) -> list[Any]:
+    card: dict | None = None,
+) -> list[tuple[float, list[tuple[float, Any]]]]:
     """The links of the use :func:`use_value` counts, the best reading of each of its
-    instructions: for a number of several parts, which reads each part over them."""
-    uses = [_parts(items, board, kinds, None) for items in _uses(scored)]
-    best = max(uses, key=lambda parts: _happens(parts, board, kinds))
-    return [link for _got, link in best]
+    instructions, each with how much of its figure is taken, on each share of the uses:
+    for a number of several parts, which reads each part over them
+    (:func:`done_together`)."""
+    uses = _takings(scored, board, kinds, None, card)
+    best = max(uses, key=lambda use: sum(share * worth for share, worth, _m in use))
+    return [(share, links) for share, _worth, links in best]
+
+
+def _takings(
+    scored: Sequence[tuple[float, Any]],
+    board: Board,
+    kinds: frozenset[str] | None,
+    beside: Beside | None,
+    card: dict | None,
+) -> list[Taking]:
+    """The uses only one of which happens (:func:`_uses`), the modes of one choice that
+    ``card`` lets one use take together as one of them."""
+    out: list[Taking] = []
+    choices: dict[str, dict[Option, list[tuple[float, Any]]]] = {}
+    for items in _uses(scored):
+        parts = _instructions(items, kinds)
+        option = taken_together.several(parts[0][1]) if card is not None else None
+        if option is None:
+            parts = _beside_each_other(parts, board, beside)
+            worth = _all_happen(parts, board, kinds)
+            out.append([(1.0, worth, [(1.0, link) for _got, link in parts])])
+        else:
+            choices.setdefault(option.choice, {}).setdefault(option, []).extend(parts)
+    for modes in choices.values():
+        alone = {
+            one: done_together(parts, board, kinds, beside)
+            for one, parts in modes.items()
+        }
+        first = next(iter(modes.values()))[0][1]
+        use: Taking = []
+        for share, picked in taken_together.taken(alone, first, card or {}, board):
+            much = dict[object, float](picked)
+            each = [
+                (got * some, link) for one, some in picked for got, link in modes[one]
+            ]
+            each = _beside_each_other(each, board, beside)
+            links = [(much[taken_together.several(link)], link) for _got, link in each]
+            use.append((share, _all_happen(each, board, kinds), links))
+        out.append(use)
+    return out
+
+
+def done_together(
+    parts: list[tuple[float, Any]],
+    board: Board,
+    kinds: frozenset[str] | None = None,
+    beside: Beside | None = None,
+) -> float:
+    """What the instructions of one use are worth, each at what it brings beside the
+    others (``beside``)."""
+    return _all_happen(_beside_each_other(parts, board, beside), board, kinds)
+
+
+def _beside_each_other(
+    parts: list[tuple[float, Any]], board: Board, beside: Beside | None
+) -> list[tuple[float, Any]]:
+    return (beside or one_each)(parts, board) if len(parts) > 1 else parts
+
+
+def _all_happen(
+    parts: list[tuple[float, Any]], board: Board, kinds: frozenset[str] | None
+) -> float:
+    """The instructions of one use added (:func:`_happens`); those of two modes both
+    happen, whatever each says of its own outcomes."""
+    by_mode: dict[object, list[tuple[float, Any]]] = {}
+    for got, link in parts:
+        by_mode.setdefault(taken_together.several(link), []).append((got, link))
+    return _add([_happens(mode, board, kinds) for mode in by_mode.values()])
 
 
 def _uses(scored: Sequence[tuple[float, Any]]) -> list[list[tuple[float, Any]]]:
@@ -7555,15 +7643,11 @@ def _weighed_by_use(
     }
 
 
-def _parts(
-    items: list[tuple[float, Any]],
-    board: Board,
-    kinds: frozenset[str] | None,
-    beside: Beside | None,
+def _instructions(
+    items: list[tuple[float, Any]], kinds: frozenset[str] | None
 ) -> list[tuple[float, Any]]:
-    """What one use (``items``) does, a link for each of its instructions, each at what
-    it brings beside the others (:func:`use_value`); the best link alone where it is
-    one of several outcomes nobody weighs."""
+    """What one use (``items``) does, a link for each of its instructions; the best link
+    alone where it is one of several outcomes nobody weighs."""
     weighed = _weighed_by_use(items, kinds)
     arms: dict[object, set[str]] = {}
     for _got, link in items:
@@ -7577,8 +7661,7 @@ def _parts(
         at = (getattr(link, "instruction", ""), _arms(link))
         if at not in best or got > best[at][0]:
             best[at] = (got, link)
-    parts = _one_condition(list(best.values()))
-    return (beside or one_each)(parts, board) if len(parts) > 1 else parts
+    return _one_condition(list(best.values()))
 
 
 #: A trigger's gate that is one of its effects' own (``reads.trigger_gates``), not the
@@ -7756,8 +7839,33 @@ def _apart(first: DeathLink, sweep: DeathLink) -> bool:
         return True
     if _arms(first) or _arms(sweep) or not (first.creature and sweep.creature):
         return True
+    if first.reach == "all" and _none_in_both(first.narrowed, sweep.narrowed):
+        return True
     fighting = [set(link.narrowed) & _SIDES_OF_COMBAT for link in (first, sweep)]
     return all(fighting) and (_BLOCKS in fighting[0]) != (_BLOCKS in fighting[1])
+
+
+#: A narrowing and the one that names all the others.
+_HAS, _HAS_NOT = "HasSupertype:", "NotSupertype:"
+#: The bounds of a mana value, "3 or less" and "4 or greater".
+_AT_MOST, _AT_LEAST = "Cmc:LE:", "Cmc:GE:"
+
+
+def _none_in_both(one: Sequence[str], other: Sequence[str]) -> bool:
+    """Whether no creature answers both narrowings: "all legendary creatures" and "all
+    nonlegendary creatures" (Invasion of Fiora), "mana value 3 or less" and "4 or
+    greater" (Austere Command)."""
+
+    def said(narrowed: Sequence[str], kind: str) -> set[str]:
+        return {t.removeprefix(kind) for t in narrowed if t.startswith(kind)}
+
+    def against(low: Sequence[str], high: Sequence[str]) -> bool:
+        most, least = said(low, _AT_MOST), said(high, _AT_LEAST)
+        counted = all(n.isdigit() for n in most | least)
+        under = counted and any(int(n) < int(m) for n in most for m in least)
+        return under or bool(said(low, _HAS) & said(high, _HAS_NOT))
+
+    return against(one, other) or against(other, one)
 
 
 #: A blocking creature's narrowing, and those of the combat it is in.
@@ -7786,10 +7894,12 @@ def outcomes_weighed[L](
     board: Board,
     kinds: frozenset[str] | None = None,
     beside: Beside | None = None,
+    card: dict | None = None,
 ) -> list[tuple[float, L]]:
     """``scored`` with the links of each ability (:func:`sum_key`) that does several
     things in one use, or one of several outcomes of ``kinds``, taken together as one
-    use of it (:func:`use_value`, ``beside`` its reading of what they share): its
+    use of it (:func:`use_value`, ``beside`` its reading of what they share, ``card``
+    for the modes one use may take): its
     instructions added, the arms of one group added, each at its chance. An ability
     of one instruction is left as it is, its best link taken by
     :func:`sum_by_ability`."""
@@ -7808,7 +7918,7 @@ def outcomes_weighed[L](
         if not several(items):
             out.extend(items)
             continue
-        out.append((use_value(items, board, kinds, beside), items[0][1]))
+        out.append((use_value(items, board, kinds, beside, card), items[0][1]))
     return out
 
 

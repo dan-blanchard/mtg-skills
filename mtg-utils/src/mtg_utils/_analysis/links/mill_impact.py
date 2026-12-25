@@ -395,7 +395,8 @@ def cards_milled(card: dict, board: Board) -> Milled:
     for part in ("yours", "theirs", "aimed"):
         sized = [(getattr(got, part), link) for link, got in read if getattr(got, part)]
         totals[part] = sum_by_ability(
-            outcomes_weighed(sized, board, frozenset()), event_rate=board.event_rate
+            outcomes_weighed(sized, board, frozenset(), card=card),
+            event_rate=board.event_rate,
         )
         statuses[part] = _worst(link_status(link, card, board) for _v, link in sized)
     words = {word for _link, got in read for word in got.words}

@@ -166,6 +166,7 @@ from mtg_utils._analysis.links.impact import (
     bodies,
     cast_as,
     cast_value,
+    done_together,
     kept_away,
     library_row,
     one_each,
@@ -175,7 +176,6 @@ from mtg_utils._analysis.links.impact import (
     spell_class,
     sum_key,
     timed,
-    use_value,
     uses_by_turn,
     wait_routes,
 )
@@ -1053,7 +1053,7 @@ def card_use_turns(
     use reads the same chance on every turn (its player holds it for a target:
     ``Board.timed_takes``). ``None`` where the turn a use falls on is not known
     (``impact._turn_known``) and for a link that takes no creature."""
-    link = gates.settled(as_chosen(card, link), card, board)
+    link = gates.settled(as_chosen(card, link, board), card, board)
     _count, by_turn, read, known = _uses(card, link, board, side)[0]
     if not read.creature or not known:
         return tuple((turn, used, None) for turn, used in by_turn)
@@ -1497,26 +1497,34 @@ def _of_a_kind(
     return one_each([(got, replace(link, acts_on=one)) for got, link in parts], board)
 
 
-def _one_use(items: list[tuple[_Both, DeathLink]], board: Board) -> _Both:
+def _one_use(items: list[tuple[_Both, DeathLink]], board: Board, card: dict) -> _Both:
     """What one use of one ability takes: the use that takes the most and the best
     reading of each of its instructions (``impact.best_use``, by what a link takes in
-    all), then each kind over those links (``impact.use_value``: "destroy up to one
-    target artifact, up to one target creature" does both). A second permanent of ONE
+    all), then each kind over those links (``impact.done_together``: "destroy up to one
+    target artifact, up to one target creature" does both, and so do two modes ``card``
+    lets one use take). A second permanent of ONE
     kind ("and up to one other target artifact or enchantment": Relic Crush) is read as
     no more than the first, as a link on several targets is: a floor."""
     if len(items) == 1:
         return items[0][0]
-    kept = {id(link) for link in best_use([(g.total, lk) for g, lk in items], board)}
-    parts = [(got.flat(), link) for got, link in items if id(link) in kept]
+    figures = {id(link): got.flat() for got, link in items}
     width = len(KINDS)
-    each = [
-        use_value([(got[i], link) for got, link in parts], board, beside=_of_a_kind)
-        for i in range(width + width)
-    ]
-    return _Both(Kinds(*each[:width]), Kinds(*each[width:]))
+    out = _Both()
+    totals = [(got.total, link) for got, link in items]
+    for share, links in best_use(totals, board, card=card):
+        each = [
+            done_together(
+                [(figures[id(link)][i] * much, link) for much, link in links],
+                board,
+                beside=_of_a_kind,
+            )
+            for i in range(width + width)
+        ]
+        out += _Both(Kinds(*each[:width]), Kinds(*each[width:])).times(share)
+    return out
 
 
-def _summed(scored: list[tuple[_Both, DeathLink]], board: Board) -> _Both:
+def _summed(scored: list[tuple[_Both, DeathLink]], board: Board, card: dict) -> _Both:
     """A card's links summed as the removal number sums them: each ability's
     instructions and weighed outcomes taken together as one use of it
     (:func:`_one_use`), then separate abilities added, the best face
@@ -1526,7 +1534,7 @@ def _summed(scored: list[tuple[_Both, DeathLink]], board: Board) -> _Both:
     by_key: dict[tuple[str, str], list[tuple[_Both, DeathLink]]] = {}
     for got, link in scored:
         by_key.setdefault(sum_key(link), []).append((got, link))
-    weighed = [(_one_use(items, board), items[0][1]) for items in by_key.values()]
+    weighed = [(_one_use(items, board, card), items[0][1]) for items in by_key.values()]
     return best_by_ability(
         weighed,
         board.event_rate,
@@ -1623,8 +1631,10 @@ def _side(
         # one aimed at a single permanent takes a creature or one of these
         into = mine if link.reach == "all" else alternative
         into.append((got._replace(creatures=Kinds()), link))
-    own = _summed([(_Both(t.kinds, t.creatures), link) for t, link in mine], board)
-    other = _summed([(_Both(t.kinds), link) for t, link in alternative], board)
+    own = _summed(
+        [(_Both(t.kinds, t.creatures), link) for t, link in mine], board, card
+    )
+    other = _summed([(_Both(t.kinds), link) for t, link in alternative], board, card)
     return (
         Removed(
             kinds=own.kinds,

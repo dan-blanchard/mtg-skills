@@ -329,6 +329,7 @@ def sweeps_for_a_row(card: dict, board: Board) -> bool:
             use_value(
                 [(card_per_use(card, link, board, "theirs"), link) for link in items],
                 board,
+                card=card,
             ),
             2,
         )

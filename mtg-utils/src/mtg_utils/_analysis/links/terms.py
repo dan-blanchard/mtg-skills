@@ -5156,6 +5156,10 @@ _AS_BEFORE: frozenset[str] = frozenset(
 #: The one object every such instruction shares: the card itself, the event's own.
 EVENTS_OWN = "event"
 _ONE_OBJECT: Mapping[str, str] = {"SelfRef": "itself", "TriggeringSource": EVENTS_OWN}
+#: The one spell there is to answer or copy as a spell or ability is put on the stack:
+#: nobody counted a second beside it ("copy target instant or sorcery spell you control"
+#: and "copy target creature spell you control": Choreographed Sparks).
+_SPELL_THERE = "the stack"
 
 
 def acts_on(tree: ConceptTree, node: object, on: object = None) -> str:
@@ -5172,6 +5176,8 @@ def acts_on(tree: ConceptTree, node: object, on: object = None) -> str:
     target = tag_of(getattr(node, "target", None)) or tag_of(on) or ""
     if target in _ONE_OBJECT:
         return _ONE_OBJECT[target]
+    if r.stack_object_kinds(getattr(node, "target", None)):
+        return _SPELL_THERE
     unit = _own_unit(tree, terms(tree).key_of(node))
     if unit is None or not (
         target in _AS_BEFORE

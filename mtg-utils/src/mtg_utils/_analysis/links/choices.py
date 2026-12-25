@@ -13,13 +13,16 @@ families' links alike), so a reader can tell alternatives from effects that all 
 ``None`` is a part that happens whatever is chosen (a static or triggered ability of the
 card, a spell's instruction outside its modes, a cost).
 
-A mark is a FACT and moves no number: every option keeps its FULL number (never divided
-by how many there are), and what a card is worth over its options is no family's to say.
-The figures by option are ``value_readout.option_readouts``.
+A mark is a FACT: every option keeps its FULL number (never divided by how many there
+are). How many of them one use takes together, and a family's figure over them, is
+:mod:`taken_together`'s; what a card is worth over options that do different things is
+no family's to say. The figures by option are ``value_readout.option_readouts``.
 
 How many one use takes (:attr:`Option.chosen`) is what it takes for its own cost alone
-(``core.modal_choices``): a kicker's, a condition's, a spree's, an escalate's or an
-entwine cost's further modes are not in it, a lower end; a mode chosen at random is
+(``core.modal_choices``): a kicker's, a spree's, an escalate's or an entwine cost's
+further modes are not in it, each a way to cast the card (``ways``). What a stated
+condition adds, what a mode takes of a budget and a mode taken once in a game stand
+beside it (:attr:`Option.more`, ``budget``, ``once``); a mode chosen at random is
 chance, no choice (the links' ``random_modes``); a choice another player makes (CR
 700.2e) is one its controller takes none of (0). A walker's plus and zero loyalty
 abilities are the options of one choice a turn; each of its minus abilities, used once a
@@ -53,7 +56,12 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.links.fed import spends_itself
 from mtg_utils._analysis.links.supplies import loyalty_cost
-from mtg_utils._card_ir.crosswalk.core import modal_choices, tag_of
+from mtg_utils._card_ir.crosswalk.core import (
+    ModeLimits,
+    modal_choices,
+    mode_limits,
+    tag_of,
+)
 from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
     is_self_enters_trigger,
@@ -91,6 +99,23 @@ class Option(NamedTuple):
     chosen: int
     #: How many are printed.
     printed: int
+    #: How many one use takes where a stated condition holds ("if you control a Wizard
+    #: as you cast this spell, you may choose two instead"), 0 with none.
+    more: int = 0
+    #: What one use may spend on modes that may be taken more than once, and what this
+    #: one takes of it ("up to five {P} worth of modes", CR 700.2i; "choose three. You
+    #: may choose the same mode more than once": three, one each), 0 where none may.
+    budget: int = 0
+    price: int = 0
+    #: Whether each mode is taken once in a game, one after another over the ability's
+    #: uses ("choose one that hasn't been chosen").
+    once: bool = False
+
+    @property
+    def times(self) -> int:
+        """How often one use may take this option: its figures are read at so many (CR
+        700.2d: "as if that mode appeared that many times in sequence")."""
+        return max(1, self.budget // self.price) if self.price else 1
 
 
 #: The choice of how an additional cost is paid: ``<face>|price``.
@@ -384,7 +409,37 @@ def _spell_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
     if _ESCALATE in tree.card_keywords:
         chosen = min(chosen, 1)
     for unit, mode in modes.items():
-        yield unit, Option(f"{tree.name}|modes", mode, chosen, len(modes))
+        plain = Option(f"{tree.name}|{_MODES}", mode, chosen, len(modes))
+        yield unit, _limited(plain, tree.card_mode_limits)
+
+
+#: The choice of a modal spell's modes: ``<face>|modes``.
+_MODES = "modes"
+
+
+def _limited(option: Option, limits: ModeLimits) -> Option:
+    """``option`` with what its text says beside the count (``core.mode_limits``)."""
+    return option._replace(
+        more=limits.more if limits.more > option.chosen else 0,
+        budget=limits.budget,
+        price=limits.prices[option.option] if limits.budget else 0,
+        once=limits.once,
+    )
+
+
+def raised_when(tree: ConceptTree, option: Option) -> object:
+    """The condition on which one use takes :attr:`Option.more` of the options of
+    ``option``'s choice, ``None`` for a choice of another face or with none."""
+    face, _, which = option.choice.rpartition("|")
+    if face != tree.name or not option.more:
+        return None
+    if which == _MODES:
+        return tree.card_mode_limits.when
+    for node in iter_typed_nodes(tree.units[int(which)].node):
+        limits = mode_limits(getattr(node, "modal", None))
+        if limits.more:
+            return limits.when
+    return None
 
 
 def _loyalty_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
@@ -410,9 +465,10 @@ def _ability_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
             if nodes is None:
                 nodes = {id(n): n for n in iter_typed_nodes(unit.node)}
             modes = [id(m) for m in list_field(parent, "mode_abilities")]
-            option = Option(
+            plain = Option(
                 f"{tree.name}|{index}", modes.index(wrapper), chosen, len(modes)
             )
+            option = _limited(plain, mode_limits(getattr(parent, "modal", None)))
             yield (id(unit), option.option), option
             for node in iter_typed_nodes(nodes.get(wrapper)):
                 yield id(node), option
