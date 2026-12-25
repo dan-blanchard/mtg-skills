@@ -8975,3 +8975,16 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   does: `row_holds` is the question. No figure or status of the 169 cards with such a word moves (limited, Brawl).
 - **The share of a colour's creatures in the decks that play that colour**, counted from the logs: a card of the colour
   it asks about reads the condition value (.7) until then.
+
+### Left by "a pump keeps by its toughness and deals by its power" (2026-12-25)
+
+- **A lasting size has two sides** (Captain America's Shield, +0/+8: 9.4 points, more than +2/+2 with trample and lifelink). An Equipment, an
+  Aura and a static read power PLUS toughness by the band. No table that knows them apart says toughness is worth less than power: on own turn 6
+  +0/+8 is 3.0 points by the bands, 5.5 by the curve, 2.3 by `step` (`body_presence.json`), +2/+2 2.3, 2.5 and 1.1
+  (`impact/judged-boosts/two-sides.txt`). The boosts' move to `step` decides it. HIGH until then for toughness alone.
+- **A forced block is read as a plain pump** (Compelled Duel, +3/+3 "and must be blocked this turn if able"): little gets through and the blocker
+  mostly dies. The life part is HIGH by several times, the creatures removed LOW. Same for every pump beside `MustBeBlocked`.
+- **A keyword with no toughness reads the count of a pump of all** (row PG.1, -.13 creatures kept): the one plain card counted on one creature says
+  -.08 (Boulder Rush). LOW; the reader may take that cell if the reviewer prefers it.
+- **Two keywords printed in one line** read the better cell alone (Flying Crane Technique's flying and double strike): LOW.
+- **Cantrip and sorcery pumps** (rows R3, R4) are not split; a sorcery reads the instants' cells (B6.1), HIGH.
