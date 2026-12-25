@@ -6,6 +6,16 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **What one ability does at once: what the slice left** (2026-12-24; ADR-0070's amendment "what one ability does at once is
+  added"; each card with its reason in `~/mtg/tuner-work/cause-graph/impact/both-happen/left.tsv`). (a) Several MODES of one card
+  bought together (spree, escalate, "choose two") still read as the better one but in the effect events: the next slice's, its cards
+  in `modes-left.tsv`. (b) "All others with the same name" beside its target needs a count of how often there is another (Bile
+  Blight, Declaration in Stone). (c) A second target an opponent chooses needs a reading of who aims (phase's `target_chooser`:
+  Diaochan, Volcanic Offering). (d) A card's own exile has no count, so "dies or is put into exile" of itself reads its death alone
+  for removal (Syr Vondam). (e) An "instead" in a boost or a mill is the better arm, its condition unweighed there (Wakandan Royal
+  Guard, Exhibition Tidecaller). (f) A doubling over each creature you control takes a stated share for the counters the second one
+  holds (`Board.with_counter`), LOW on a card that hands them out itself (Bristly Bill). (g) A trick's second target counts where a
+  second creature attacks; a second one that blocks is left out, LOW.
 - **Bodies by size: what the slice `body-curve` left** (2026-12-24; ADR-0070's amendment "a body is worth its size, point by
   point"; notes and every reader in `~/mtg/tuner-work/cause-graph/impact/body-curve/notes.md`). FIRST, the boosts: a counter, a pump
   and an anthem still count by a band's step beside a body on the curve (the file's block `step` is theirs), and with them the two
@@ -364,7 +374,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   `retirement_canary`) and its own scored slice, as it changes every lane; TEFERI, WHO SLOWS THE
   SUNSET's tap is typed on its artifact target alone (`TargetOnly` plus `ParentTarget`: the creature
   and land targets are not in the tree), so its creature tap is not read (the same correction
-  layer); two taps in one ability (Hidden Strings) are counted once; Marooned's optional tap is read
+  layer); Marooned's optional tap is read
   at the Aura's full stay; a trigger's own constraint ("attacks alone") with a unit `condition`
   that `terms.conditional` does not read now reads unconditional (Strategic Intervention): check
   against the measured rate when that trigger is next opened. (10) The verification's leftovers

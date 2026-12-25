@@ -1,0 +1,53 @@
+# What one ability does at once is added (2026-12-24)
+
+A card's number was the best link within one ability and the sum over separate abilities (the
+owner's decision of 2026-11-30). On 2026-12-24 the owner widened the sum: the parts of ONE ability
+or spell that all happen in the one use are added too. Best counts, as before, among what does
+not all happen: the options of a choice, the arms of an "instead" or an "otherwise", two readings
+of the same thing, uses that share a tap, the mana or the card given up. Draw, life, arrivals, the
+graveyard and tokens already added within a use; removal of every kind, blinks, mana, mill, taps,
+effect events and boosts now do.
+
+**Which links are two things.** A link says which printed INSTRUCTION it was read from
+(`instruction`, set by `terms.place_of`: the record's place in the parse) and which instruction
+names the object it acts on (`acts_on`, `terms.acts_on`). An ability's instructions are followed in
+the order written (CR 608.2c), so two instructions are both done. One instruction with two links
+is two readings of it ("any target"). The lines of a spell with no modes are one use, whatever
+units phase makes of them; a trigger phase types twice stays one. `impact.use_value` is the one
+place that adds.
+
+**Never more than there is to take** (`impact.taken_beside`, `boost_impact._marks_beside`).
+
+- One creature dies once: two instructions on one creature count as the better one for removal
+  (Desert's Due), and as marks added for boosts, capped by what one creature with all of them is
+  worth (Champion of Dusan 1.01 to 1.69 points, Gift of the Viper 1.70 to 4.02).
+- A second target needs a second creature, at the board's own spread for the turn (Conduct
+  Electricity .62 to .81 creatures, Incremental Growth 4.24 to 7.77 points).
+- Two sweeps by damage or -N/-N over the same creatures take what dies to either: the second adds
+  the creatures the two together kill and the first did not (Glistening Deluge .48 to .80, Wildfire
+  Howl .95 to 1.10). Two sweeps of different creatures add whole (Fight to the Death: the blocking
+  and the blocked).
+
+**A second creature the same instruction reaches** (`BoostLink.each_of`, now on pumps and grants
+too). "Up to two target creatures each get +1/+0": a second one where a second attacks (Coordinated
+Assault: .27 to .38 creatures kept). Two instructions on two creatures read the same way, the
+first one named whole, for only the other is "up to one" (Mabel's Mettle, Martial Glory .18 to
+.26). An ability's pump reads a second creature out (Quickbeam,
+Upstart Ent 1.41 to 2.55). A doubling of the counters just put on every creature is on every
+creature (Fangs of Kalonia, overloaded), and one on "each creature you control" reaches a second
+where that one holds a counter too (Bristly Bill). The targets an ability's OTHER instructions
+name are no second pump: a pump that then fights reads one creature, as before (Clear Shot).
+
+**What is compared still, each for a reason.**
+
+- "All other creatures with the same name": nobody counted how many there are (Bile Blight).
+- A second target that an opponent chooses is read as your own aim, so it is not added (Diaochan,
+  Artful Beauty).
+- "Dies or is put into exile" of the card itself, for removal: nobody counted a card's own exile,
+  and an event no file counts is the card's alternative (Syr Vondam, Sunstar Exemplar).
+- One permission phase types as several statics ("becomes a 3/2 creature. It can't be blocked").
+- An "instead" whose condition no number weighs: the better arm.
+- Several MODES of one card bought together: not touched here. A modal card reads as it did.
+
+A price stays one price: what is added are the figures of the instructions, each already at the
+ability's one rate of use, so its mana, its tap and its card are paid once.

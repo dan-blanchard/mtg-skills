@@ -7904,9 +7904,10 @@ def _your_pick(card: dict, link: DeathLink, side: Side) -> bool | None:
 def sum_by_ability(scored: list[tuple[float, Any]], event_rate: float = 1.0) -> float:
     """The values of a card's links (each with its ``ability``:
     ``deaths.ability_key``) added over separate abilities, the best within
-    each, and the best face: a card's faces are one in play at a time (Dan's
-    decision, 2026-11-30). A use of the card from the hand (``hand:`` keys)
-    and a trigger on an event the board has no rate for are each the
+    each (what one use of it does by several instructions is added before this,
+    :func:`outcomes_weighed`: the best is among its uses), and the best face: a card's
+    faces are one in play at a time (Dan's decision, 2026-11-30). A use of the card
+    from the hand (``hand:`` keys) and a trigger on an event the board has no rate for are each the
     alternative to the rest: the better of the best such link and the
     rest's sum. An ability that works only from the graveyard
     (``graveyard:`` keys) is used after the card's stay, so it is added to

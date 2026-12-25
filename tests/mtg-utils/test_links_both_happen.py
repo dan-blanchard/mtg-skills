@@ -1,0 +1,152 @@
+"""What ONE use of an ability or a spell does by several instructions is added (ADR-0070's
+amendment "what one ability does at once is added"), and never more than there is to
+take. Every range is worked by hand from the card's text and its instructions' own
+figures on limited's board, before the code's figure was read."""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links.boosts import card_boost_links
+from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.value_readout import card_readout
+from mtg_utils.testkit import test_card
+
+LIMITED = im.LIMITED
+
+
+def _figure(name: str, family: str, part: str) -> float:
+    """One figure of the card's own readout; a part it does not show is 0."""
+    return sum(
+        figure.value
+        for one in card_readout(test_card(name), LIMITED).families
+        for figure in one.figures
+        if one.family == family and figure.part == part
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "part", "low", "high"),
+    [
+        # marks on ONE creature: a +1/+1 counter 1.01 and a trample counter .68
+        ("Champion of Dusan", "boosts", "yours", 1.60, 1.72),
+        # two +1/+1 counters 1.99 and a flying counter .85
+        ("Kheru Goldkeeper", "boosts", "yours", 2.70, 2.90),
+        # +1/+1 1.70, reach .66, deathtouch 1.66: no more than a creature with all three
+        ("Gift of the Viper", "boosts", "yours", 3.30, 4.05),
+        # three targets, the second and third where as many creatures are out
+        ("Incremental Growth", "boosts", "yours", 6.30, 8.00),
+        # six damage .62, two at another creature .34 where a second one is there
+        ("Conduct Electricity", "removal", "theirs", 0.75, 0.92),
+        # -1/-1 on all .48, and the green and white ones of toughness 2 and 3
+        ("Glistening Deluge", "removal", "theirs", 0.68, 0.81),
+        # the blocking ones and the blocked ones: no creature is both
+        ("Fight to the Death", "removal", "theirs", 0.85, 0.94),
+        # surveil and a card .93, the void line's own card .36
+        ("Hymn of the Faller", "card draw", "yours", 1.25, 1.31),
+        # +1/+1 to the other attackers .38, trample to the red ones .06
+        ("Tori D'Avenant, Fury Rider", "boosts", "yours", 0.42, 0.44),
+        # an untap .31 of the Samurai and one of each other attacker of the same use
+        ("Godo, Bandit Warlord", "effect events", "Untap: yours", 0.60, 0.64),
+        # tap or untap a permanent, then another: .78, and .48 where a second is there
+        ("Hidden Strings", "taps", "theirs: tapped", 1.15, 1.35),
+    ],
+)
+def test_what_one_use_does_is_added(
+    name: str, family: str, part: str, low: float, high: float
+) -> None:
+    assert low <= _figure(name, family, part) <= high
+
+
+def test_one_use_takes_several_kinds() -> None:
+    """Urgent Necropsy: an artifact .27, a creature, an enchantment .26, a planeswalker
+    .01: the kinds beside its creature."""
+    kinds = ("artifact creature", "artifact", "enchantment", "planeswalker")
+    took = sum(
+        _figure("Urgent Necropsy", "removal", f"theirs: {kind}") for kind in kinds
+    )
+    assert 0.48 <= took <= 0.58
+
+
+@pytest.mark.parametrize(
+    ("name", "part", "low", "high"),
+    [
+        # .27 kept by one creature's trick, a second one attacking beside it .40 of them
+        ("Coordinated Assault", "yours, kept by a trick", 0.36, 0.41),
+        # two instructions on two creatures: .18 each, the second .40 of the time
+        ("Martial Glory", "yours, kept by a trick", 0.24, 0.27),
+        # +2/+2 .18, and +1/+1 on up to one other .20
+        ("Mabel's Mettle", "yours, kept by a trick", 0.25, 0.28),
+        # 2.81 cast on one creature; overloaded, two counters on each: 1.12 twice
+        ("Fangs of Kalonia", "yours", 4.80, 5.20),
+        # +2/+2 and trample 1.41, a second creature beside it four turns of five
+        ("Quickbeam, Upstart Ent", "yours", 2.40, 2.70),
+        # .33 for one creature's doubling, a second with a counter .14 of the time
+        ("Bristly Bill, Spine Sower", "yours", 3.45, 3.50),
+    ],
+)
+def test_a_second_creature_is_reached_where_it_is_there(
+    name: str, part: str, low: float, high: float
+) -> None:
+    assert low <= _figure(name, "boosts", part) <= high
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "any target", and an "instead"
+        "Burst Lightning",
+        # -2/-2 and an additional -1/-1 on the one creature, which dies once
+        "Desert's Due",
+        # two abilities that each give the card up
+        "Scrap Compactor",
+        # the target and all others of its name: nobody counted how many there are
+        "Bile Blight",
+        # the second creature is of an opponent's choice
+        "Diaochan, Artful Beauty",
+    ],
+)
+# invariant: a choice, one creature and an uncounted share stay the better one
+def test_what_does_not_both_happen_is_compared(name: str) -> None:
+    card = test_card(name)
+    each = [
+        im.card_link_impact(card, link, LIMITED, "theirs")
+        for link in card_leave_links(card)
+    ]
+    assert len(each) > 1
+    whole = _figure(name, "removal", "theirs")
+    assert max(each) <= whole * 1.001
+    assert whole < sum(each) * 0.999
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # two sweeps bought together: still the better one here
+        ("Caught in the Crossfire", 0.95, 1.03),
+        # choose one
+        ("Sheoldred's Edict", 0.69, 0.76),
+    ],
+)
+# invariant: a modal card reads as it did
+def test_the_modes_of_one_spell_are_not_added_here(
+    name: str, low: float, high: float
+) -> None:
+    assert low <= _figure(name, "removal", "theirs") <= high
+
+
+# invariant: one "instead" printed as two statics is one outcome of two arms
+def test_the_arms_of_two_units_are_one_outcome() -> None:
+    assert 0.55 <= _figure("Precipitous Drop", "removal", "theirs") <= 0.59
+
+
+# invariant: a removal of attackers alone reads the share of creatures that attack
+def test_a_removal_of_one_side_of_combat_reads_as_it_did() -> None:
+    assert 0.19 <= _figure("Ride Down", "removal", "theirs") <= 0.23
+
+
+# invariant: a pump and a fight name two creatures, one of them pumped
+def test_a_second_target_of_another_instruction_is_no_second_pump() -> None:
+    (pump,) = (link for link in card_boost_links(test_card("Clear Shot")) if link.power)
+    assert (pump.targets, pump.each_of) == (2, 1)

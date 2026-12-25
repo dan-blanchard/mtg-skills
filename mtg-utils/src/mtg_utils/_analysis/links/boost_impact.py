@@ -5008,8 +5008,8 @@ def link_boosted(
                 # "on each creature you control" (Bristly Bill): a second one, where it
                 # holds a counter too
                 second = creatures_reached(1 + 1, board) - 1.0
-                many = 1.0 + second * board.with_counter
-                read = replace(read, value=read.value * many)
+                share = 1.0 + second * board.with_counter
+                read = replace(read, value=read.value * share)
             return qp.quick(read, qp.row(DOUBLED_ROW))
         return read if read.word in _NOTHING else replace(read, word=DOUBLING)
     if link.on_its_return:

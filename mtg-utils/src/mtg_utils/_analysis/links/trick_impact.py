@@ -1375,10 +1375,66 @@ def _wide(link: BoostLink, card: dict, board: Board, word: str) -> Trick | None:
     """The quick pass's reading of a pump the run left out for its speed, its
     targets, its amount, its bare keyword or its direction (slice B6): the run's
     row for what it gives (:func:`_wide_row`), times the creatures it reaches and
-    its mode's share, only the parts its row keeps; ``None`` where none reads it."""
-    pump = tuple(_raised(lk, card, board) for lk in _wide_pump(link, card))
-    # a modal spell's targets are counted over its modes: one creature (reads low)
-    targets = link.targets if link.key_units == 1 else 1
+    its mode's share, only the parts its row keeps; ``None`` where none reads it.
+    Two instructions on two creatures ("target creature gets +2/+2. Up to one other
+    target creature gets +1/+1": Mabel's Mettle) are two such readings, both done as
+    the spell resolves (CR 608.2c): the first one named whole, for its target is no
+    "up to", each further one where a further creature attacks."""
+    pumps = _each_creatures(link, card)
+    if len(pumps) <= 1:
+        # a modal spell's targets are counted over its modes: one creature (reads low)
+        targets = link.targets if link.key_units == 1 else 1
+        return _pumped(_wide_pump(link, card), targets, link, card, board, word)
+    first, *more = (_pumped(pump, 1, link, card, board, word) for pump in pumps)
+    if first is None:
+        return None
+    for at, got in enumerate(more, 1 + 1):
+        if got is None:
+            continue
+        # what a creature more adds, from as many attackers as one fewer
+        with_it = bi.creatures_reached(at, board, board.attack_rate)
+        share = with_it - bi.creatures_reached(at - 1, board, board.attack_rate)
+        first = replace(
+            first,
+            kills=first.kills + got.kills * share,
+            kept=first.kept + got.kept * share,
+            damage=first.damage + got.damage * share,
+        )
+    marked = replace(first, inputs=(*first.inputs, (TARGETS_REACHED, STATED)))
+    return qp.marked(marked, qp.row(TARGETS_ROW))
+
+
+def _each_creatures(link: BoostLink, card: dict) -> tuple[tuple[BoostLink, ...], ...]:
+    """What a spell with no modes gives each creature it pumps, a creature for each
+    object its instructions name (``BoostLink.acts_on``); one for a pump-all, and none
+    where the wide reading does not read the unit."""
+    pump = _wide_pump(link, card)
+    if not pump or pump[0].who == _GROUP or link.key_units > 1:
+        return (pump,) if pump else ()
+    by: dict[str, list[BoostLink]] = {}
+    for lk in card_boost_links(card):
+        if (
+            lk.unit == link.unit
+            and one_turn(lk)
+            and lk.who == _ONE
+            and lk.side in _SIDES
+            and not (lk.conditional or lk.parked or lk.narrowed)
+        ):
+            by.setdefault(lk.acts_on, []).append(lk)
+    # "another target creature" comes after the one it is other than
+    return tuple(map(tuple, sorted(by.values(), key=lambda of: of[0].others)))
+
+
+def _pumped(
+    pump: tuple[BoostLink, ...],
+    targets: int,
+    link: BoostLink,
+    card: dict,
+    board: Board,
+    word: str,
+) -> Trick | None:
+    """:func:`_wide` of one creature's ``pump``, or of a pump-all."""
+    pump = tuple(_raised(lk, card, board) for lk in pump)
     row, sized = _wide_row(pump, max(1, targets)) if pump else ("", "")
     if not row:
         return None
