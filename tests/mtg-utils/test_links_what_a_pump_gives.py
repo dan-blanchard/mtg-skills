@@ -181,6 +181,7 @@ def test_a_stand_in_says_which_way_it_errs(name, row):
     assert qp.row(row)["direction"] == {"PG.2": "high", "PG.3": "low"}[row]
 
 
+# invariant: the base has no stand-in at all; it fails when a counted cell is marked as one
 def test_a_cell_the_run_counted_has_no_stand_in():
     for name in ("Jump Scare", "Giant Growth", "Bestow Greatness", "Quick Draw"):
         assert not _quick(_got(name)) & {"PG.1", "PG.2", "PG.3"}
