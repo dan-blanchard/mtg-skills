@@ -22410,9 +22410,11 @@ def _leaf_reads(leaf: object, *, negated: bool) -> set[tuple[str, int]]:
         if filter_controller_side(filt) == "opponents" or (
             tag_of(filt) == "Typed"
             and filter_controller(filt) is None
+            and filter_owned_controller(filt) != "You"
             and not _on_attached_object(filt)
         ):
-            # an opponent's, or ANY player's: the opponents' board in part
+            # an opponent's, or ANY player's: the opponents' board in part; never a
+            # card you own in exile (Howling Galefang)
             out.add((COND_OPPONENT, 0))
     elif tag == "OnlyIfQuantity":
         # a static's gate on a quantity: read where it is an opponent's, and

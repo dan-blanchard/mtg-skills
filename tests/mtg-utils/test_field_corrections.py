@@ -14,7 +14,6 @@ from mtg_utils._card_ir.field_corrections import (
     _DEFERRED_RAW_ARMS,
     _DEFERRED_UNDERDERIVED_ARMS,
     APPLIED_ABILITY_ARMS,
-    APPLIED_CARD_ARMS,
     ARM_NAMES,
     apply_field_corrections,
     correct_with_trace,
@@ -30,17 +29,16 @@ def _card(abilities: tuple[Ability, ...]) -> Card:
 
 
 def test_ported_arms_are_real_and_unique():
-    """The ported (b)-completion set is the three STRUCTURE-reading arms, with no
+    """The ported (b)-completion set is the two STRUCTURE-reading arms, with no
     duplicate keys — a vacuous registry would make the seam a no-op stage."""
-    assert ARM_NAMES == ("clone_subjects", "cheat_into_play_source", "tap_down")
-    assert len(ARM_NAMES) == len(set(ARM_NAMES)) == 3
+    assert ARM_NAMES == ("clone_subjects", "cheat_into_play_source")
+    assert len(ARM_NAMES) == len(set(ARM_NAMES)) == 2
     assert len(APPLIED_ABILITY_ARMS) == 2
-    assert len(APPLIED_CARD_ARMS) == 1
 
 
 def test_every_remaining_b_arm_has_a_disposition_with_no_overlap():
-    """Bucket (b) is COMPLETE: all 14 remaining LIVE (b) arms are dispositioned —
-    3 ported here, 8 deferred as per-node-raw readers, 3 deferred as compat-field-
+    """Bucket (b) is COMPLETE: all 13 remaining LIVE (b) arms are dispositioned —
+    2 ported here, 8 deferred as per-node-raw readers, 3 deferred as compat-field-
     under-derived — and the three sets are pairwise disjoint (an arm is ported XOR
     deferred, never both). This is the exhaustiveness guarantee of the stage."""
     ported = set(ARM_NAMES)
@@ -51,7 +49,7 @@ def test_every_remaining_b_arm_has_a_disposition_with_no_overlap():
     assert ported.isdisjoint(raw)
     assert ported.isdisjoint(under)
     assert raw.isdisjoint(under)
-    assert len(ported | raw | under) == 14
+    assert len(ported | raw | under) == 13
 
 
 # ── the firing / idempotence MECHANISM (synthetic compat Cards) ────────────────
@@ -72,7 +70,7 @@ def test_clone_subjects_fires_and_refills_subject():
             ),
         )
     )
-    out, fired = correct_with_trace(gap, "")
+    out, fired = correct_with_trace(gap)
     assert "clone_subjects" in fired
     assert out.faces[0].abilities[0].effects[0].subject == Filter(
         card_types=("Creature",)
@@ -92,7 +90,7 @@ def test_clone_subjects_noops_when_subject_present():
             ),
         )
     )
-    _out, fired = correct_with_trace(parsed, "")
+    _out, fired = correct_with_trace(parsed)
     assert "clone_subjects" not in fired
 
 
@@ -115,7 +113,7 @@ def test_cheat_into_play_source_appends_one_marker():
             ),
         )
     )
-    out, fired = correct_with_trace(gap, "")
+    out, fired = correct_with_trace(gap)
     assert "cheat_into_play_source" in fired
     effects = out.faces[0].abilities[0].effects
     assert len(effects) == 2
@@ -139,27 +137,15 @@ def test_cheat_into_play_source_noops_on_clean_cheat_play():
             ),
         )
     )
-    _out, fired = correct_with_trace(parsed, "")
+    _out, fired = correct_with_trace(parsed)
     assert "cheat_into_play_source" not in fired
 
 
-def test_tap_down_resolves_opponent_anaphora():
-    """A subjectless ``tap`` effect whose oracle names an opponent-controlled target
-    gets a controller=='opp' subject so tap_down reads STRUCTURE — the card-level
-    arm's whole-oracle grounding (the compat seam leaves the per-effect raw empty)."""
-    gap = _card(
-        (Ability(kind="spell", effects=(Effect(category="tap", subject=None),)),)
-    )
-    out, fired = correct_with_trace(gap, "Tap target creature an opponent controls.")
-    assert "tap_down" in fired
-    assert out.faces[0].abilities[0].effects[0].subject.controller == "opp"
-
-
 def test_no_arm_fires_on_an_inert_card():
-    """A vanilla card (no clone / cheat / opponent-tap structure) triggers no
+    """A vanilla card (no clone / cheat structure) triggers no
     correction — the arms are structurally guarded, not blanket appenders."""
     inert = _card((Ability(kind="static", effects=(Effect(category="other"),)),))
-    out, fired = correct_with_trace(inert, "Draw a card.")
+    out, fired = correct_with_trace(inert)
     assert fired == frozenset()
     assert out == inert
 
@@ -181,6 +167,6 @@ def test_apply_is_idempotent():
             ),
         )
     )
-    once = apply_field_corrections(gap, "")
-    twice = apply_field_corrections(once, "")
+    once = apply_field_corrections(gap)
+    twice = apply_field_corrections(once)
     assert twice == once

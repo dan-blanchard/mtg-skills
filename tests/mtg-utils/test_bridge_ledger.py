@@ -358,7 +358,6 @@ _STRUCTURE_MATCHED_ROWS = {
     "kaya_emblem_cast_from_exile_drop": (
         "the emblem's CastFromZone lost its in-exile filter"
     ),
-    "warchanter_skald_condition_dropped": ("the Taps trigger has no condition at all"),
     "moku_haste_grant_misscoped_selfref": "a misparse (see _MISPARSE_ROWS)",
     "keyword_dropped_paylife": (
         "the match reads the keyword rows crosswalk.core recovers from the residue"
@@ -441,6 +440,7 @@ def test_misparse_entries_name_parse_failure_rows():
         assert BRIDGES[bridge_id].kind == "upstream_parse_failure", bridge_id
 
 
+# invariant: every row that is left is live
 @pytest.mark.parametrize("bridge_id", sorted(_STRUCTURE_MATCHED_ROWS))
 def test_structure_matched_entries_are_live(bridge_id):
     """A listed row really is structure-matched on every phase-parsed pin, and

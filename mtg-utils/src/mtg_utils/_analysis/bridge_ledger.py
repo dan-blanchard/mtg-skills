@@ -799,35 +799,6 @@ def _ramp_dropped_clause_match(tree: ConceptTree) -> bool:
     return tree.name in _RAMP_DROPPED_NAMES
 
 
-# ── Earth Rumble Wrestlers → land_creatures_matter ───────────────────────────
-# "~ gets +1/+0 and has trample as long as you control a land creature or a
-# land entered the battlefield under your control this turn." — a
-# ``_matters``-style CONDITION-REFERENCE payoff (CR 305/110.1's "land
-# creature" concept combined via an Or with a landfall self-state check);
-# phase's condition parser fails the compound Or, parking the WHOLE
-# condition as ``T_condition__Unrecognized`` — the "land creature" reference
-# survives only in that node's own ``text`` field (a typed field, not a
-# whole-card regex).
-_LAND_CREATURE_RX = re.compile(r"land creature", re.IGNORECASE)
-
-
-def _unrecognized_says(tree: ConceptTree, rx: re.Pattern[str]) -> bool:
-    """Whether an ``Unrecognized`` condition / filter node's own ``text`` says
-    ``rx`` — the clause phase parked whole there."""
-    return any(
-        tag_of(n) == "Unrecognized" and rx.search(getattr(n, "text", "") or "")
-        for n in tree.iter_typed()
-    )
-
-
-def _land_creatures_condition_ref_gap(tree: ConceptTree) -> bool:
-    return _unrecognized_says(tree, _LAND_CREATURE_RX)
-
-
-def _land_creatures_condition_ref_match(tree: ConceptTree) -> bool:
-    return _land_creatures_condition_ref_gap(tree)
-
-
 # ── exile_matters bridges (ADR-0039 W7, 2026-07-12) ──────────────────────────
 
 
@@ -977,32 +948,6 @@ def _voltron_scaling_gap(tree: ConceptTree) -> bool:
 
 def _voltron_scaling_match(tree: ConceptTree) -> bool:
     return bool(_VOLTRON_SCALING_RX.search(tree.oracle or ""))
-
-
-# (2) Warchanter Skald — "Whenever ~ becomes tapped, if it's enchanted or
-# equipped, create a 2/1 red Dwarf Berserker creature token" (CR 301.5c /
-# 303.4c). The trigger's OWN ``condition`` field is ``None`` — "if it's
-# enchanted or equipped" survives ONLY inside the trigger's whole-clause
-# ``description`` string, indistinguishable from a genuinely-absent
-# condition on any other trigger. Anchored to the SPECIFIC trigger node
-# (mode='Taps', condition is None) rather than a whole-card scan.
-def _warchanter_condition_gap(tree: ConceptTree) -> bool:
-    for unit in tree.iter_units("trigger"):
-        if getattr(unit.node, "mode", None) != "Taps":
-            continue
-        if getattr(unit.node, "condition", None) is None:
-            return True
-    return False
-
-
-def _warchanter_condition_match(tree: ConceptTree) -> bool:
-    for unit in tree.iter_units("trigger"):
-        if getattr(unit.node, "mode", None) != "Taps":
-            continue
-        desc = (getattr(unit.node, "description", "") or "").lower()
-        if "enchanted or equipped" in desc or "equipped or enchanted" in desc:
-            return True
-    return False
 
 
 # ``_no_typed_discard_node`` — the gap for the dropped-clause bridge below
@@ -1973,21 +1918,6 @@ def _dies_payload_gap(tree: ConceptTree) -> bool:
     return _says(_DIES_PAYLOAD_RX, tree.residues("unparsed_condition"))
 
 
-# Darigaaz Reincarnated's upkeep "if this card is exiled with an egg counter on
-# it, remove an egg counter from it. Then if this card has no egg counters on it,
-# return it to the battlefield" → named_counter_misc (the grammar reads the egg
-# counter's removal as no verb of its own; the return recovers, so dies_recursion
-# reads it).
-_EGG_COUNTER_RX = re.compile(
-    r"\bif this card is exiled with an egg counter on it, remove an egg counter\b",
-    re.IGNORECASE,
-)
-
-
-def _egg_counter_gap(tree: ConceptTree) -> bool:
-    return _says(_EGG_COUNTER_RX, tree.residues("unparsed_condition"))
-
-
 # A combat-keyed pump → combat_trigger_boost: Septic Rats', Sickle Dancer's attack
 # self-pump (Proft's Eidetic Memory's begin-combat counters also match; recovery
 # serves that one).
@@ -2005,35 +1935,13 @@ def _combat_pump_gap(tree: ConceptTree) -> bool:
     return _says(_COMBAT_PUMP_RX, tree.residues("unparsed_condition"))
 
 
-# Spiritual Sanctuary → lifegain_makers.
-_PLAINS_LIFEGAIN_RX = re.compile(
-    r"\bif that player controls a Plains, they gain 1 life\b", re.IGNORECASE
-)
-
-
-def _plains_lifegain_gap(tree: ConceptTree) -> bool:
-    return _says(_PLAINS_LIFEGAIN_RX, tree.residues("unparsed_condition"))
-
-
-# A conditional "gets +N/+N until end of turn" → effect_boost when it lands on a
-# creature other than the card (Alex Wilder's "it gets +2/+0 and gains haste until
-# end of turn": the creature that entered), self_boost when on the card itself
-# (Sickle Dancer's "this creature gets +1/+1" — ADR-0065, Dan's ruling 2026-11-25:
-# a card whose pump lands only on itself boosts no other creature).
-_PUMP_CONDITION_RX = re.compile(
-    r"\bgets \+\d+/\+\d+ (?:and gains \w+ )?until end of turn\b", re.IGNORECASE
-)
+# A conditional "gets +N/+N until end of turn" on the card itself → self_boost (Sickle
+# Dancer's "this creature gets +1/+1" — ADR-0065, ruling of 2026-11-25: a card whose
+# pump lands only on itself boosts no other creature).
 _SELF_PUMP_CONDITION_RX = re.compile(
     rf"{_SELF_REF} gets \+\d+/\+\d+ (?:and gains \w+ )?until end of turn\b",
     re.IGNORECASE,
 )
-
-
-def _pump_condition_gap(tree: ConceptTree) -> bool:
-    return any(
-        _PUMP_CONDITION_RX.search(t) and not _SELF_PUMP_CONDITION_RX.search(t)
-        for t in tree.residues("unparsed_condition")
-    )
 
 
 def _self_pump_condition_gap(tree: ConceptTree) -> bool:
@@ -2093,21 +2001,6 @@ _THREATEN_HASTE_RX = re.compile(
 
 def _threaten_haste_gap(tree: ConceptTree) -> bool:
     return _says(_THREATEN_HASTE_RX, tree.residues("unparsed_condition"))
-
-
-# ── target_has_unknown_keyword_condition: a counter condition on a target ────
-# Hadana's Climb's "if that creature has three or more +1/+1 counters on it,
-# transform ~" (plus_one_matters).
-_COUNTER_THRESHOLD_RX = re.compile(
-    r"\bif that creature has three or more \+1/\+1 counters on it, transform\b",
-    re.IGNORECASE,
-)
-
-
-def _counter_threshold_gap(tree: ConceptTree) -> bool:
-    return _says(
-        _COUNTER_THRESHOLD_RX, tree.residues("target_has_unknown_keyword_condition")
-    )
 
 
 # ── put_counter_tail ─────────────────────────────────────────────────────────
@@ -3089,27 +2982,6 @@ BRIDGES: dict[str, Bridge] = {
             match=_donate_superlative_match,
         ),
         Bridge(
-            bridge_id="land_creatures_condition_reference_dropped",
-            key="land_creatures_matter",
-            kind="upstream_parse_failure",
-            todo=(
-                "upstream phase-rs report candidate (Dan posts): the "
-                "condition parser fails a compound Or between a 'you "
-                "control a land creature' state-check and a landfall "
-                "self-state check, parking the WHOLE condition as "
-                "Unrecognized — retires on a phase bump that structures "
-                "the 'land creature' state-check half"
-            ),
-            census=(
-                "1 hit / 31,622 commander-legal Unrecognized condition "
-                "nodes whose text mentions 'land creature', phase v0.20.0, "
-                "2026-07-12"
-            ),
-            pins=("Earth Rumble Wrestlers",),
-            gap=_land_creatures_condition_ref_gap,
-            match=_land_creatures_condition_ref_match,
-        ),
-        Bridge(
             bridge_id="ramp_dropped_add_mana_clause",
             key="ramp",
             kind="grammar_straggler",
@@ -3279,29 +3151,6 @@ BRIDGES: dict[str, Bridge] = {
             pins=("Animal Friend",),
             gap=_voltron_scaling_gap,
             match=_voltron_scaling_match,
-        ),
-        Bridge(
-            bridge_id="warchanter_skald_condition_dropped",
-            key="voltron_matters",
-            kind="dropped_clause",
-            todo=(
-                "upstream phase-rs report candidate (Dan posts): a "
-                "Taps-mode trigger's 'if it's enchanted or equipped' "
-                "condition clause is dropped — the trigger's own "
-                "condition field decomposes as None, with the clause "
-                "text surviving only in the trigger's whole-ability "
-                "description — retires on a phase bump that structures "
-                "this condition into a typed RequiresCondition/filter"
-            ),
-            census=(
-                "1 hit / 31,622 commander-legal Taps-mode triggers with "
-                "condition=None whose own description names 'enchanted "
-                "or equipped', phase v0.20.0, 2026-07-12 (exactly the 1 "
-                "pin)"
-            ),
-            pins=("Warchanter Skald",),
-            gap=_warchanter_condition_gap,
-            match=_warchanter_condition_match,
         ),
         Bridge(
             bridge_id="opp_discard_fungal_shambler_dropped_conjunct",
@@ -3607,16 +3456,6 @@ BRIDGES: dict[str, Bridge] = {
             hits=2,
         ),
         _residue_row(
-            "darigaaz_egg_counter_removal_parked",
-            "named_counter_misc",
-            "unparsed_condition",
-            "the egg-counter upkeep",
-            ("Darigaaz Reincarnated",),
-            _egg_counter_gap,
-            _oracle_match(_EGG_COUNTER_RX),
-            hits=1,
-        ),
-        _residue_row(
             "conditional_combat_pump_parked",
             "combat_trigger_boost",
             "unparsed_condition",
@@ -3627,28 +3466,6 @@ BRIDGES: dict[str, Bridge] = {
             _combat_pump_gap,
             _oracle_match(_COMBAT_PUMP_RX),
             hits=3,
-        ),
-        _residue_row(
-            "plains_upkeep_lifegain_parked",
-            "lifegain_makers",
-            "unparsed_condition",
-            "the 'if that player controls a Plains' gate",
-            ("Spiritual Sanctuary",),
-            _plains_lifegain_gap,
-            _oracle_match(_PLAINS_LIFEGAIN_RX),
-            hits=1,
-        ),
-        _residue_row(
-            "pump_condition_parked",
-            "effect_boost",
-            "unparsed_condition",
-            "an intervening-if 'gets +N/+N until end of turn' on another creature",
-            # Septic Rats graduated at phase v0.131.0 (see
-            # conditional_combat_pump_parked).
-            ("Alex Wilder, Runaway",),
-            _pump_condition_gap,
-            _oracle_match(_PUMP_CONDITION_RX),
-            hits=1,
         ),
         _residue_row(
             "self_pump_condition_parked",
@@ -3695,17 +3512,6 @@ BRIDGES: dict[str, Bridge] = {
             _oracle_match(_ALT_WIN_RX),
             hits=2,
             scope="any",
-        ),
-        # target_has_unknown_keyword_condition
-        _residue_row(
-            "hadanas_climb_counter_threshold_parked",
-            "plus_one_matters",
-            "target_has_unknown_keyword_condition",
-            "the +1/+1-counter threshold transform",
-            ("Hadana's Climb // Winged Temple of Orazca",),
-            _counter_threshold_gap,
-            _oracle_match(_COUNTER_THRESHOLD_RX),
-            hits=1,
         ),
         # put_counter_tail
         _residue_row(
@@ -4257,17 +4063,6 @@ def _your_enchantments_parked(tree: ConceptTree) -> bool:
     return _parked_says(tree, _YOUR_ENCHANTMENTS_RX)
 
 
-# Windwright Mage's "as long as an artifact card is in your graveyard" parks as
-# an Unrecognized condition, the reference only in the node's own ``text``.
-_ARTIFACT_IN_GRAVEYARD_RX = re.compile(
-    r"\ban artifact card is in your graveyard\b", re.IGNORECASE
-)
-
-
-def _artifact_graveyard_condition_gap(tree: ConceptTree) -> bool:
-    return _unrecognized_says(tree, _ARTIFACT_IN_GRAVEYARD_RX)
-
-
 # Soldevi Machinist's "Spend this mana only to activate abilities of artifacts"
 # keeps ``ActivateOnly`` and drops the artifact (CR 106.6).
 _ARTIFACT_ABILITY_MANA_RX = re.compile(
@@ -4357,24 +4152,6 @@ BRIDGES.update(
                 pins=("Balduvian Shaman", "Floodtide Serpent"),
                 gap=_your_enchantments_parked,
                 match=_oracle_match(_YOUR_ENCHANTMENTS_RX),
-            ),
-            Bridge(
-                bridge_id="artifact_graveyard_condition_unrecognized",
-                key="artifacts_matter",
-                kind="upstream_parse_failure",
-                todo=(
-                    "upstream phase-rs report candidate (Dan posts): Windwright "
-                    "Mage's 'as long as an artifact card is in your graveyard' "
-                    "parks as an Unrecognized condition. Retires on the bump "
-                    "that types the zone check"
-                ),
-                census=(
-                    "1 hit / the legal corpus (Windwright Mage), MTGJSON "
-                    "2026-10-17 @ phase v0.104.0, 2026-10-24"
-                ),
-                pins=("Windwright Mage",),
-                gap=_artifact_graveyard_condition_gap,
-                match=_artifact_graveyard_condition_gap,
             ),
             Bridge(
                 bridge_id="artifact_ability_mana_type_dropped",
@@ -4777,19 +4554,6 @@ def _untyped_sacrifice_of_another(tree: ConceptTree) -> bool:
     ) and not edict_links(tree)
 
 
-# All Hallow's Eve's "each player returns all creature cards from their graveyard
-# to the battlefield" parks inside an ``unparsed_condition`` residue.
-_MASS_REANIMATION_RX = re.compile(
-    r"\beach player returns all creature cards from their graveyard to the "
-    r"battlefield\b",
-    re.IGNORECASE,
-)
-
-
-def _mass_reanimation_parked(tree: ConceptTree) -> bool:
-    return _says(_MASS_REANIMATION_RX, tree.residues("unparsed_condition"))
-
-
 # Commander Liara Portyr's "spells you cast from exile this turn cost {X} less"
 # parks as an ``unparsed_quantity`` residue.
 _EXILE_CAST_DISCOUNT_RX = re.compile(
@@ -5056,23 +4820,6 @@ BRIDGES.update(
                     match=_oracle_match(_ALL_BUT_THAT_MANY_RX),
                     scope="opponents",
                 ),
-            ),
-            Bridge(
-                bridge_id="mass_reanimation_parse_failure",
-                key="reanimator",
-                kind="upstream_parse_failure",
-                todo=_residue_todo(
-                    "All Hallow's Eve's 'each player returns all creature cards "
-                    "from their graveyard to the battlefield'",
-                    "unparsed_condition",
-                ),
-                census=(
-                    "1 hit / the legal corpus (All Hallow's Eve), MTGJSON "
-                    "2026-10-17 @ phase v0.104.0, 2026-10-25"
-                ),
-                pins=("All Hallow's Eve",),
-                gap=_mass_reanimation_parked,
-                match=_mass_reanimation_parked,
             ),
             Bridge(
                 bridge_id="exile_cast_discount_parse_failure",
@@ -5839,7 +5586,6 @@ _SHARES_A_TYPE_WITH_TAPPED_RX = re.compile(
 _WIZARD_ENTERING_RX = re.compile(
     r"\bIf a Wizard you control entering causes\b", re.IGNORECASE
 )
-_MOST_WIZARDS_RX = re.compile(r"\bcontrols the most Wizards\b", re.IGNORECASE)
 _HUMAN_ENTERS_COUNTER_RX = re.compile(
     r"\beach Human creature you control enters with\b", re.IGNORECASE
 )
@@ -5887,10 +5633,6 @@ def _no_shares_a_type_filter(tree: ConceptTree) -> bool:
 
 def _no_wizard_reference(tree: ConceptTree) -> bool:
     return not _names_yours(tree, "Wizard")
-
-
-def _most_wizards_parked(tree: ConceptTree) -> bool:
-    return _parked_says(tree, _MOST_WIZARDS_RX)
 
 
 def _no_human_reference(tree: ConceptTree) -> bool:
@@ -6030,17 +5772,6 @@ BRIDGES.update(
                 ("Naban, Dean of Iteration",),
                 _no_wizard_reference,
                 _oracle_match(_WIZARD_ENTERING_RX),
-            ),
-            _reference_row(
-                "most_wizards_parked",
-                "Wizard",
-                "upstream_parse_failure",
-                "Thoughtbound Primoc's 'the player who controls the most Wizards "
-                "gains control of'",
-                ("Thoughtbound Primoc",),
-                _most_wizards_parked,
-                _oracle_match(_MOST_WIZARDS_RX),
-                scope="any",
             ),
             _reference_row(
                 "human_enters_counter_misparse",

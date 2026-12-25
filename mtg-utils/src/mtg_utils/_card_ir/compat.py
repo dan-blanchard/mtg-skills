@@ -951,7 +951,7 @@ def compat_card(tree: ConceptTree, cov: CompatCoverage | None = None) -> Card:
     card = compat_card_base(tree, cov)
     skip = convergence_gated_arms(tree, card)
     card = apply_dropped_clause_synthesis(card, tree.oracle, skip=skip)
-    card = apply_field_corrections(card, tree.oracle)
+    card = apply_field_corrections(card)
     # The (b) overlay stage rebuilds the tree object (a new ConceptTree with
     # decorated units) but preserves each L1 node by identity; the (c) synthesis
     # and (b)-completion field-correction stages never touch the tree. Assert the

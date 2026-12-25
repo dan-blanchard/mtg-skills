@@ -319,7 +319,7 @@ def has_permanent_recast(tree: ConceptTree) -> bool:
             cores = set(filter_core_types(getattr(unit.node, "affected", None)))
             if not cores or not cores <= _NONPERMANENT_CORES:
                 return True
-        if unit.origin == "trigger":
+        if unit.origin == "trigger" and not _puts_itself_away(unit):
             for c in unit.effects:
                 if (
                     c.concept == "change_zone"
@@ -337,6 +337,17 @@ def has_permanent_recast(tree: ConceptTree) -> bool:
         if any(_recovered_graveyard_permanent_cast(tree, c) for c in unit.effects):
             return True
     return False
+
+
+def _puts_itself_away(unit: AbilityUnit) -> bool:
+    """A trigger that functions in exile and puts its own card into the graveyard: it
+    happens once (All Hallow's Eve), and is no engine."""
+    return any(
+        tag_of(getattr(c.node, "target", None)) == "SelfRef"
+        and getattr(c.node, "origin", None) == "Exile"
+        and getattr(c.node, "destination", None) == "Graveyard"
+        for c in unit.effects
+    )
 
 
 def _is_self_flicker_return(unit: AbilityUnit, node: object) -> bool:

@@ -2,8 +2,6 @@ rule	card	test
 C1	Sab-Sunen, Luxa Embodied	test_links_p3_worth.py::test_a_body_its_own_text_limits[Sab-Sunen, Luxa Embodied-4.2-5.3-R2T.S1.w3]
 C2	Azure Beastbinder	test_links_p3_effects.py::test_a_figure_is_the_hand_figure[Azure Beastbinder-effect_events-GenericEffect/RemoveAllAbilities/a-round: yours-0.73-0.9]
 C2	Tom, Bert, and William	test_links_packet_effects_1.py::test_the_line_is_read[Tom, Bert, and William-1]
-C3	Bloodfire Enforcers	test_links_p3_boosts_1.py::test_a_conditional_boost_is_near_its_hand_figure[Bloodfire Enforcers-0-value-0.6-0.9]
-C3	Howling Galefang	test_links_p3_boosts_1.py::test_a_conditional_boost_is_near_its_hand_figure[Howling Galefang-0-life-0.4-0.55]
 C3	Lord Skitter's Blessing	test_links_wants.py::test_a_card_stands_in_the_list[Lord Skitter's Blessing-equipped or enchanted-one attached-want]
 C3	Security Rhox	test_links_p3_shared.py::test_another_cost_takes_the_casts_it_can_pay[Security Rhox-asks1-5-0.007-0.011]
 C4	Oblivious Bookworm	test_links_packet_effects_4.py::test_what_a_line_nobody_answered_for_reads[Oblivious Bookworm-draw-yours-1.13-1.38]

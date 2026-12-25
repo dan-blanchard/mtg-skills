@@ -29,7 +29,7 @@ import copy
 from collections.abc import Callable
 from dataclasses import replace
 
-from mtg_utils._card_ir.oracle import assembly, oracle_trigger
+from mtg_utils._card_ir.oracle import assembly, oracle_condition, oracle_trigger
 from mtg_utils._card_ir.oracle.assembly import type_every_parked
 from mtg_utils._card_ir.oracle.walk import links, next_group, parked, places
 
@@ -70,13 +70,14 @@ RULES: tuple[Callable[[dict], bool], ...] = (
     type_parked_sentences,
     write_over_phase,
     *oracle_trigger.RULES,
+    *oracle_condition.RULES,
 )
 
 
 def _worth_reading(rec: dict) -> bool:
-    """Whether a rule can have work in ``rec``: something parked, a turn said, or the
-    words of a rule that writes over phase."""
-    if _over(rec):
+    """Whether a rule can have work in ``rec``: something parked, a turn said, a
+    condition left as text, or the words of a rule that writes over phase."""
+    if _over(rec) or oracle_condition.leaves_a_condition(rec):
         return True
     if any(oracle_trigger.says_a_turn(trig) for trig in rec.get("triggers") or ()):
         return True

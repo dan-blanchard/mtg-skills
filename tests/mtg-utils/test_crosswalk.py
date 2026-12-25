@@ -496,6 +496,15 @@ def test_mass_land_denial_reads_the_lands_chosen_for_the_destroy(
     assert (("mass_land_denial", "each", "destroy") in idents) is fires
 
 
+# invariant: a signal phase's text gave no lane, and the typed condition gives none
+def test_enchanted_creature_is_no_crowd_and_a_count_of_equipped_ones_is():
+    """ "As long as you control enchanted creature" asks for one creature; "the number
+    of equipped creatures you control" counts them."""
+    idents = _idents_as_typed("Mishra's Domination", lambda _rec: None)
+    assert "creatures_matter" not in {key for key, _scope, _subject in idents}
+    assert "creatures_matter" in _keys("Barret Wallace")
+
+
 def test_a_boost_of_the_chosen_creatures_lands_on_them():
     """Spry and Mighty: "Choose exactly two creatures you control. You draw X cards
     and the chosen creatures get +X/+X and gain trample until end of turn"."""
@@ -671,13 +680,13 @@ def test_land_creatures_matter_dynamic_animate_bridge(name):
     assert ("land_creatures_matter", "you", "animator") in _idents(name)
 
 
-def test_land_creatures_matter_condition_reference_bridge():
+# invariant: the signal a ledger row gave, from the typed condition now
+def test_land_creatures_matter_reads_a_condition_our_parser_types():
     """Earth Rumble Wrestlers: "...as long as you control a land creature or
-    a land entered the battlefield under your control this turn" — a
-    ``_matters``-style condition-reference the compound Or condition parser
-    drops entirely, bridged via ``land_creatures_condition_reference_dropped``
-    (CR 305/110.1)."""
-    assert ("land_creatures_matter", "you", "") in _idents("Earth Rumble Wrestlers")
+    a land entered the battlefield under your control this turn"; phase leaves the
+    condition as text, our own parser types both sides (CR 305/110.1)."""
+    idents = _idents_as_typed("Earth Rumble Wrestlers", lambda _rec: None)
+    assert ("land_creatures_matter", "you", "") in idents
 
 
 @pytest.mark.parametrize(
@@ -3357,41 +3366,17 @@ def test_voltron_matters_bridge_attach_count_scaling_dropped():
         assert ("voltron_matters", "you", "") in _idents(name)
 
 
-def test_voltron_matters_bridge_warchanter_skald_condition_dropped():
-    """ADR-0039 W7 endgame: PROMOTED via the ``warchanter_skald_condition_
-    dropped`` ledgered bridge — the Taps-mode trigger's own ``condition``
-    field decomposes as ``None``; "if it's enchanted or equipped" survives
-    ONLY inside the trigger's whole-clause ``description`` string (CR
-    301.5c/303.4c)."""
-    assert ("voltron_matters", "you", "") in _idents("Warchanter Skald")
-
-
 def test_voltron_matters_reads_a_gate_by_its_leaves():
     """Novice Knight: "As long as this creature is enchanted or equipped, it can
     attack as though it didn't have defender" is an Or of two checks."""
     assert ("voltron_matters", "you", "") in _idents("Novice Knight")
 
 
+# invariant: the signal a ledger row gave, from the typed condition now
 def test_voltron_matters_reads_a_triggers_enchanted_or_equipped_gate():
-    """Warchanter Skald's "if it's enchanted or equipped", as phase types each half
-    (Dreampod Druid's "if this creature is enchanted" is the first)."""
-    halves = [
-        {
-            "type": "SourceMatchesFilter",
-            "filter": {
-                "type": "Typed",
-                "type_filters": [],
-                "controller": None,
-                "properties": [{"type": "HasAttachment", "kind": kind}],
-            },
-        }
-        for kind in ("Aura", "Equipment")
-    ]
-
-    def write(rec: dict) -> None:
-        rec["triggers"][0]["condition"] = {"type": "Or", "conditions": halves}
-
-    idents = _idents_as_typed("Warchanter Skald", write)
+    """Warchanter Skald's "if it's enchanted or equipped", which our own parser types as
+    phase types each half (Dreampod Druid's "if this creature is enchanted")."""
+    idents = _idents_as_typed("Warchanter Skald", lambda _rec: None)
     assert ("voltron_matters", "you", "") in idents
 
 

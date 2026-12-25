@@ -944,23 +944,21 @@ def test_facedown_does_not_fire_on_name_only_disguise():
 
 def test_tap_down_recovered_opp_controller_mind_spiral():
     """Mind Spiral's gift "tap target creature an opponent controls" projects with the
-    tap subject DROPPED to None; supplement._recover_tap_down synthesizes a Creature
-    subject with controller=='opp', so the structural tap arm fires tap_down. CR 701.20.
+    tap subject DROPPED to None, and the crosswalk's own structural path still fires
+    tap_down (CR 701.26).
 
     ADR-0039 step 7: the legacy marker check (the exact project.py projection
     shape) died with the builder; the protected behavior — tap_down firing —
     is served by the crosswalk's own structural path (the card's ``tap_untap``
-    effect concept feeds the tap_down lane; ``_recover_tap_down`` itself
-    survives in ``supplement.py`` as ``field_corrections``' card-level (b)
-    arm), asserted below on the production path."""
+    effect concept feeds the tap_down lane), asserted below on the production
+    path."""
     keys = {s.key for s in extract_signals(test_card("Mind Spiral"))}
     assert "tap_down" in keys
 
 
 def test_tap_down_recovered_skip_untap_step_brine_elemental():
     """Brine Elemental's "each opponent skips their next untap step" is a no-tap tempo
-    lock; supplement._recover_tap_down resolves the anaphor to `skip_step` scope=='opp',
-    read by the new skip-untap arm. CR 701.20.
+    lock, read by the skip-untap arm (CR 502.3).
 
     ADR-0039 step 7: the legacy marker check died with the builder (see Mind
     Spiral above); the protected behavior — tap_down firing for the skip-untap

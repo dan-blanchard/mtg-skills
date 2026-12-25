@@ -9,7 +9,14 @@ from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle.context import EXILED, SELF, Named, ParseContext
 from mtg_utils._card_ir.oracle.oracle_effect.body import Arm, Body, on
 from mtg_utils._card_ir.oracle.oracle_nom import lit, map_opt, one_of, say
-from mtg_utils._card_ir.oracle.oracle_target import Thing, group, one_thing
+from mtg_utils._card_ir.oracle.oracle_target import (
+    CARD_OF,
+    Filter,
+    Thing,
+    already_named,
+    group,
+    one_thing,
+)
 
 
 def _moved(thing: Thing, to: str, ctx: ParseContext, **said: object) -> dict:
@@ -18,9 +25,10 @@ def _moved(thing: Thing, to: str, ctx: ParseContext, **said: object) -> dict:
     itself = ctx.event is not None and ctx.event.itself and thing.node == SELF
     yard = thing.said != "named" and "card" in thing.kinds
     yard = yard or (itself and ctx.zone == "Graveyard")
+    stands = ctx.stands if thing.node == SELF else None
     return {
         "type": "ChangeZone",
-        "origin": "Graveyard" if yard else None,
+        "origin": "Graveyard" if yard else stands,
         "destination": to,
         "target": thing.node,
         "owner_library": False,
@@ -104,4 +112,42 @@ def return_to_battlefield(ctx: ParseContext) -> comb.Parser[Body]:
     return map_opt(said, body)
 
 
-ARMS: tuple[Arm, ...] = (exile, return_to_hand, return_to_battlefield)
+def put_the_card(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "put it onto the battlefield", "into your graveyard": the card itself, in the
+    zone an "if" said it is in."""
+
+    def body(read: list) -> Body | None:
+        thing, to = read
+        if thing.node != SELF or ctx.stands is None:
+            return None
+        return on(thing, _moved(thing, to, ctx))
+
+    where = {"onto the battlefield": "Battlefield", "into your graveyard": "Graveyard"}
+    return map_opt(say("put", already_named(ctx), one_of(where)), body)
+
+
+def each_returns_all(_ctx: ParseContext) -> comb.Parser[Body]:
+    """ "each player returns all creature cards from their graveyard to the
+    battlefield"."""
+
+    def body(read: list) -> Body:
+        whose = {"type": "Owned", "controller": "ScopedPlayer"}
+        there = (whose, {"type": "InZone", "zone": "Graveyard"})
+        zones = {"origin": "Graveyard", "destination": "Battlefield"}
+        target = Filter(read[0], None, there).node()
+        effect = {"type": "ChangeZoneAll", **zones, "target": target}
+        return Body(effect, player_scope={"type": "All"})
+
+    returns = say("each player returns all", CARD_OF)
+    return say(returns, "from their graveyard", "to the battlefield").map(
+        lambda read: body(read[0])
+    )
+
+
+ARMS: tuple[Arm, ...] = (
+    exile,
+    return_to_hand,
+    return_to_battlefield,
+    put_the_card,
+    each_returns_all,
+)

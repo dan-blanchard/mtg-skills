@@ -193,17 +193,14 @@ WITHIN = 0.005
         # "As long as Kosei is enchanted, equipped, and has a counter on it, Kosei
         # has 'Whenever Kosei deals combat damage to an opponent, you draw that
         # many cards (...)'": a condition on the card's own state (the owner's
-        # ruling G60), the one condition value 0.70 times the reading before
-        # (the number's own: 0.7954, 0.8322, 0.8562 (before the hold's level; repinned after slice H) on the three boards)
-        ("limited", 0.7954 * 0.70),
-        (
-            "brawl",
-            0.43481,
-        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        (
-            "commander",
-            0.456,
-        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
+        # ruling G60). Since our parser types the three states it asks (2026-12-24) the
+        # one that is counted takes the place of the one condition value: an Equipment
+        # of yours is out on .166 of the turns (limited; .153 and .162 on the others),
+        # times the reading before (0.7954 on limited). HIGH: the Aura and the counter
+        # are asked beside it.
+        ("limited", 0.7954 * 0.1656),
+        ("brawl", 0.6212 * 0.1534),
+        ("commander", 0.6514 * 0.1622),
     ],
 )
 def test_fix_4_kosei_s_draw_reads_its_granting_condition(board, hand):

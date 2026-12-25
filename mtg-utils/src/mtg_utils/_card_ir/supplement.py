@@ -2201,21 +2201,9 @@ def _recover_facedown(card: Card, oracle: str) -> Card:
     )
 
 
-# (2) tap_down — phase leaves an OPPONENT-tap's controller UNRESOLVED: an anaphoric
-#     "tap target <perm> that player controls" / "an opponent controls" projects with
-#     subject.controller you/any (Citadel Siege, Karazikar, Sentinel, Somnophore,
-#     Delirium) or a DROPPED subject (Snaremaster Sprite, Mind Spiral), so the
-#     opponent-tapping lane can't read scope. Resolve the anaphor to controller=='opp'
-#     on the tap subject (synthesizing the dropped subject from the tapped noun). The
-#     "skips their next untap step" tempo-skip with NO tap effect at all (Brine
-#     Elemental, Shisato — keeping the opponent's board tapped) is resolved to
-#     scope=='opp' on the skip_step effect. A symmetric "each player's … that player
-#     controls" tap (Monsoon, Angel's Trumpet) and a SELF untap-skip (Avizoa, Savor the
-#     Moment) are both excluded. CR 701.20 / 702.36.
-# #24e P3 parser-substrate: the tap-down anaphora reads STRUCTURE. `keyword({"tap"})`
-# matches only the standalone word "tap" (norm keeps "untap"/"taps"/"tapped" distinct),
-# so the regex `(?<!un)tap\b` lookbehind is satisfied for free. `[^.]*?` gap →
-# bounded_scan. `_TAP_NOUN_P` maps the tapped noun to its capitalized singular subject.
+# (2) tap_down: an OPPONENT-tap whose controller phase leaves unresolved ("tap target
+#     <perm> that player controls"). Read by ``tree_synthesis/control_stax``. `keyword`
+#     matches the standalone word alone, so "untap" is no "tap" (CR 701.26).
 _TAP_OPP_NOUN = comb.alt(
     comb.phrase({"an"}, {"opponent"}),
     comb.phrase({"that"}, {"player"}),
@@ -2236,99 +2224,6 @@ _TAP_OPP_CONTROL_P = comb.scan(
 # Substring regexes ("each player", "untap step") matched the possessive/plural
 # ("each player's", "untap steps"), so accept those in the trailing slot.
 _EACH_PLAYER_P = comb.scan(comb.phrase({"each"}, {"player", "players"}))
-_SKIP_UNTAP_P = comb.scan(comb.phrase({"untap"}, {"step", "steps"}))
-_SKIP_OPP_P = comb.scan(
-    comb.seq2(
-        comb.alt(
-            comb.phrase({"each"}, {"opponent"}),
-            comb.phrase({"that"}, {"player"}),
-            comb.phrase({"target"}, {"player"}),
-            comb.phrase({"target"}, {"opponent"}),
-            comb.phrase({"an"}, {"opponent"}),
-            comb.phrase({"that"}, {"opponent"}),
-            comb.keyword({"opponent", "opponents"}),
-        ),
-        comb.keyword({"skip", "skips"}),
-    )
-)
-_SKIP_SELF_P = comb.alt(
-    comb.scan(comb.phrase({"you"}, {"skip"})),
-    comb.scan(
-        comb.seq(
-            comb.keyword({"your"}),
-            comb.opt(comb.keyword({"next"})),
-            comb.phrase({"untap"}, {"step"}),
-        )
-    ),
-)
-_TAP_NOUN_MAP = {
-    "land": "Land",
-    "lands": "Land",
-    "permanent": "Permanent",
-    "permanents": "Permanent",
-    "artifact": "Artifact",
-    "artifacts": "Artifact",
-    "creature": "Creature",
-    "creatures": "Creature",
-}
-_TAP_NOUN_P = comb.scan(comb.satisfy(lambda w: w in _TAP_NOUN_MAP)).map(
-    lambda w: _TAP_NOUN_MAP[comb.norm_word(w)]
-)
-
-
-def _tap_subject_opp(subject: Filter | None, clause: str) -> Filter:
-    """Set the tap target's controller to 'opp', synthesizing the type subject phase
-    dropped (read from the tapped noun — "tap target LAND that player controls")."""
-    if subject is None:
-        r = _TAP_NOUN_P.run(clause)
-        ct = r[0] if r is not None else "Creature"
-        return Filter(card_types=(ct,), controller="opp")
-    return replace(subject, controller="opp")
-
-
-def _recover_tap_down(card: Card, oracle: str) -> Card:
-    """Resolve the opponent anaphora on tap / skip-untap-step effects so tap_down reads
-    STRUCTURE (a tap subject controller=='opp', a skip_step scope=='opp'). Each effect
-    reads its OWN clause raw (the full oracle only when phase dropped that raw —
-    Delirium, Mind Spiral). Idempotent (a tap already controller=='opp' / a skip already
-    scope=='opp' is untouched). CR 701.20."""
-    if not card.faces:
-        return card
-    text = re.sub(r"\([^)]*\)", " ", oracle)
-    faces: list[Face] = []
-    changed = False
-    for face in card.faces:
-        new_abs: list[Ability] = []
-        for ab in face.abilities:
-            new_effs: list[Effect] = []
-            for e in ab.effects:
-                clause = re.sub(r"\([^)]*\)", " ", e.raw) if e.raw else text
-                if (
-                    e.category == "tap"
-                    and not (e.subject is not None and e.subject.controller == "opp")
-                    and _TAP_OPP_CONTROL_P.run(clause) is not None
-                    and _EACH_PLAYER_P.run(clause) is None
-                ):
-                    new_effs.append(
-                        replace(e, subject=_tap_subject_opp(e.subject, clause))
-                    )
-                    changed = True
-                elif (
-                    e.category == "skip_step"
-                    and e.scope != "opp"
-                    and _SKIP_UNTAP_P.run(clause) is not None
-                    and _SKIP_OPP_P.run(clause) is not None
-                    and _SKIP_SELF_P.run(clause) is None
-                ):
-                    new_effs.append(replace(e, scope="opp"))
-                    changed = True
-                else:
-                    new_effs.append(e)
-            new_abs.append(replace(ab, effects=tuple(new_effs)))
-        faces.append(replace(face, abilities=tuple(new_abs)))
-    if not changed:
-        return card
-    return replace(card, faces=tuple(faces))
 
 
 # ── ADR-0027 #24i (SIDECAR v58) — SUPPLEMENT_RECOVER D1 ───────────────────────

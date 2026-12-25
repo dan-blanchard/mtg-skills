@@ -731,34 +731,6 @@
    ]
   },
   {
-   "card": "Ashiok, Wicked Manipulator",
-   "field": "abilities",
-   "said": "[−2]: Create two 1/1 black Nightmare creature tokens with \"At the beginning of combat on your turn, if a card was put into exile this turn, put a +1/+1 counter on ~.\"",
-   "read": "ac5ad498be29baf29cc7ddeef2ee35c360539a9cf57a0629204577608118e7b3",
-   "word": "the tokens grow only on a turn a card was exiled: dropped",
-   "stands": [
-    "ambush",
-    "body",
-    "boost",
-    "cost",
-    "countering",
-    "draw",
-    "effect_events",
-    "enters",
-    "graveyard",
-    "leave",
-    "life",
-    "locks",
-    "made body",
-    "mana",
-    "mill",
-    "protection",
-    "second cast",
-    "taken",
-    "taps"
-   ]
-  },
-  {
    "card": "Coram, the Undertaker",
    "field": "abilities",
    "said": "During each of your turns, you may play a land and cast a spell from among cards in graveyards that were put there from libraries this turn.",

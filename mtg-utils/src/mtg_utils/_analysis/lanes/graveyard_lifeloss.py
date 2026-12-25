@@ -1958,7 +1958,7 @@ def _lifeloss_makers(tree: ConceptTree) -> list[Signal]:
         # ``Player`` recipient). An untargeted "that player" of a trigger is the
         # player the trigger watches, you included when it watches every
         # player's step ("At the beginning of each player's end step, ~ deals 2
-        # damage to that player unless …" — Antagonism, Impatience):
+        # damage to that player unless …" — Antagonism):
         # :func:`scoped_player_scope`.
         for c in unit.effect_concepts("deal_damage"):
             if not (

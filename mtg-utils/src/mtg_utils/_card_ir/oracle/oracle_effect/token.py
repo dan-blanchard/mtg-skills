@@ -3,6 +3,8 @@ types and keywords, or a kind the rules name whole (a Treasure, CR 111.10)."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle.context import UNTOLD, Named, ParseContext
 from mtg_utils._card_ir.oracle.oracle_effect.body import CONTROLLER, Arm, Body
@@ -15,7 +17,6 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     TOKENS,
     fixed,
     lit,
-    map_opt,
     one_of,
     say,
     separated,
@@ -76,12 +77,23 @@ def _creature(read: list) -> Body:
     )
 
 
-def create(_ctx: ParseContext) -> comb.Parser[Body]:
-    """ "create two 1/1 white Soldier creature tokens with flying"."""
+def create(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "create two 1/1 white Soldier creature tokens with flying", "that player
+    creates a Treasure token"."""
     you = comb.opt(lit("you"))
-    verb = comb.alt(say(you, "create"))
+    verb = comb.value(CONTROLLER, say(you, "create"))
+    if ctx.player:
+        who = comb.alt(lit("that player"), lit("the player"))
+        verb = comb.alt(verb, comb.value(ctx.player, say(who, "creates")))
+
+    def owned(read: tuple[dict, Body]) -> Body:
+        owner, body = read
+        return replace(body, effect={**body.effect, "owner": owner})
+
     tapped = comb.opt(lit("tapped"))
-    known = say(verb, COUNT, tapped, _KNOWN, TOKENS).map(lambda r: _known(r[1:]))
+    known = say(verb, COUNT, tapped, _KNOWN, TOKENS).map(
+        lambda r: owned((r[0], _known(r[1:])))
+    )
     creature = say(
         verb,
         COUNT,
@@ -93,7 +105,7 @@ def create(_ctx: ParseContext) -> comb.Parser[Body]:
         say("creature", TOKENS),
         comb.opt(comb.preceded(comb.tag("with "), KEYWORDS)),
     )
-    return comb.alt(known, map_opt(creature, lambda r: _creature(r[1:])))
+    return comb.alt(known, creature.map(lambda r: owned((r[0], _creature(r[1:])))))
 
 
 ARMS: tuple[Arm, ...] = (create,)

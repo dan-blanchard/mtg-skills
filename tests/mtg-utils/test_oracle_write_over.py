@@ -10,12 +10,15 @@ from pathlib import Path
 
 import pytest
 
-from mtg_utils._card_ir import trees
 from mtg_utils._card_ir.oracle import assembly, read_own_words, write_over_phase
 from mtg_utils._card_ir.oracle.assembly import BODY, DROPPED, TRIGGER, WriteOver
 from mtg_utils._card_ir.oracle.context import FIRST_GROUP
 from mtg_utils._card_ir.oracle.walk import links, places
 from mtg_utils.testkit import snapshot_records, test_phase_records
+
+#: The trees built under a test's own rules are forgotten behind it, and those the
+#: process held before are handed back.
+pytestmark = pytest.mark.usefixtures("no_trees")
 
 FLYING = {"type": "WithKeyword", "value": "Flying"}
 REACH = {"type": "WithKeyword", "value": "Reach"}
@@ -68,10 +71,8 @@ def _record(*abilities: dict) -> dict:
 
 @pytest.fixture
 def declared(monkeypatch):
-    """Sets the table of rules that write over phase to those of a test; the trees
-    built under them are forgotten behind it, so that no later test reads one."""
-    yield lambda *rules: monkeypatch.setattr(assembly, "WRITES_OVER", rules)
-    trees.clear_caches()
+    """Sets the table of rules that write over phase to those of a test."""
+    return lambda *rules: monkeypatch.setattr(assembly, "WRITES_OVER", rules)
 
 
 def _target(rec: dict, n: int = 0) -> dict:
@@ -157,6 +158,41 @@ def test_a_second_part_missing_beside_the_rules_own_stops_the_write(declared):
     assert read_own_words(rec) is rec
     assert _listed(rec, ADDS) == [["Typed.properties"]]
     assert read_own_words(_record(_destroy(_of(TAPPED), words))) is not rec
+
+
+@pytest.mark.parametrize(
+    ("body", "field"),
+    [
+        # another instruction altogether, whose target is as phase has it
+        (
+            _body({"type": "Tap", "target": _of()}, FLIES),
+            "body.effect",
+        ),
+        # the filter the sentence says stands inside another form
+        (
+            _destroy({"type": "Not", "filter": _of()}, FLIES),
+            "Destroy.target",
+        ),
+        # one instruction more than the sentence has
+        (_destroy(_of(), FLIES, sub_ability=_draw()), "body.sub_ability"),
+    ],
+)
+def test_a_part_around_the_rules_own_is_told_too(body, field, declared):
+    """The rule's field is nowhere among what differs, and the sentence is still one of
+    its pattern that nobody reads: it is left, and said to be."""
+    declared(ADDS)
+    rec = _record(body)
+    assert read_own_words(rec) is rec
+    ((told, *_more),) = _listed(rec, ADDS)
+    assert told == field
+
+
+# invariant: what phase has rightly is no work for a reader
+def test_an_instruction_more_is_not_told_where_phase_has_the_form(declared):
+    declared(ADDS)
+    rec = _record(_destroy(_of(FLYING), FLIES, sub_ability=_draw()))
+    assert read_own_words(rec) is rec
+    assert _listed(rec, ADDS) == []
 
 
 def _artifact(kind: str = "Artifact", controller: str = "You") -> dict:

@@ -8815,3 +8815,18 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   yours and does not see that the card is one itself, so a target is always there.
 - Concord with the Kami's third mode ("... if you control an equipped creature") is typed by phase without its condition: our
   parser reads it, and no line of `WRITES_OVER` adds a condition of that form yet.
+
+### Left by `rules-1` (2026-12-24)
+
+- Fixes that each still act on one card and wait for a later slice of our parser: Tetsuo (its two modes), Drowner of Truth and Sandstalker
+  Moloch (the condition is read, the instruction behind it is not), Territorial Strike ("it perpetually gets"), Variable Solutions (a value of X
+  a mode), Alaundo ("you may cast it"), Peer Pressure ("all creatures of that type").
+- Fixes that stay because one card alone prints the sentence, so that no pattern can stand for it: Gimli's "resolves for the third time", Jin
+  Sakai's "no other creatures are attacking that player", Might Makes Right's "each creature with the greatest power". Each is a question to phase.
+- "If a player is dealt damage this way" (Sonic Shrieker) and "if the card's mana value is N or less" (Soul Search): phase drops both conditions,
+  so that the discard and the Spirit are counted as if they always came.
+- Damage "to that player" at the beginning of EACH player's upkeep or end step hits you too: a line phase parks reads `lifeloss_makers` for `each`
+  (Antagonism), one that is typed for `opponents` alone (Copper Tablet, Razor Pendulum, and Impatience since our parser reads it): the lane's
+  `damage_drains_opponent` does not ask whose step it is.
+- The one condition value is high for "if one or more cards were put into exile this turn" (Ennis, Debate Moderator: 1.85 counters, by hand about 1)
+  and for "if that player controls more lands than each other player" (Rivalry).

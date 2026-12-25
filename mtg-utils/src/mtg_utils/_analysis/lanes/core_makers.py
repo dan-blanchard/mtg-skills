@@ -735,12 +735,10 @@ def _land_creatures_matter(tree: ConceptTree) -> list[Signal]:
       a dying creature — the fuel a land-animator payoff (Living Plane,
       Life and Limb) turns into a creature army, corpus-verified singleton.
 
-    One remaining ADR-0039 W7 ledgered bridge (bridge_ledger.py) closes a
-    residual grammar-straggler: ``land_creatures_condition_reference_dropped``
-    (Earth Rumble Wrestlers — a "you control a land creature" condition-
-    reference the parser's Or handling drops).
+    Earth Rumble Wrestlers' "if you control a land creature or a land entered ..."
+    is typed by our own parser since 2026-12-24.
 
-    ADR-0039 task #82 (post-deletion grammar sprint) retired the other two
+    ADR-0039 task #82 (post-deletion grammar sprint) retired two
     W7 bridges into typed ``tree_synthesis`` sweep arms instead (the "land_
     creatures_matter grammar-sprint stragglers" section in
     ``tree_synthesis.py``). The subtype-animate arm itself then RETIRED at

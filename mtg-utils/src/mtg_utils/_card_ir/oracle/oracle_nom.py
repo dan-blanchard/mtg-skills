@@ -168,6 +168,8 @@ BOUND = comb.alt(
 #: The five colors (CR 105.1), the card types of a permanent (CR 110.4) and the two of
 #: a spell that never is one, by phase's names.
 COLORS = ("White", "Blue", "Black", "Red", "Green")
+#: A color's sign in a mana cost.
+MANA_SIGNS = {"White": "W", "Blue": "U", "Black": "B", "Red": "R", "Green": "G"}
 PERMANENT_TYPES = (
     "Creature",
     "Artifact",
@@ -240,7 +242,7 @@ _COUNTER = comb.alt(lit("counters"), lit("counter"))
 #: "+1/+1 counter", "loyalty counters".
 COUNTER_NOUN = say(one_of(COUNTER_KINDS), _COUNTER).map(lambda read: read[0])
 #: The same, or a bare "counters": of any kind (``None``).
-ANY_COUNTER_NOUN = comb.alt(COUNTER_NOUN, comb.value(None, lit("counters")))
+ANY_COUNTER_NOUN = comb.alt(COUNTER_NOUN, comb.value(None, _COUNTER))
 
 #: The land types (CR 205.3i) beside the lists the package has already.
 _LAND_TYPES = (

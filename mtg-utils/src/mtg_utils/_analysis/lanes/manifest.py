@@ -1628,16 +1628,15 @@ SERVED_SIGNAL_KEYS: frozenset[str] = frozenset(
 # Goldwardens' Gambit, Inventory Management, Resolute Strike,
 # Benevolent Blessing) + 2 removal/theft-target (Soul Nova,
 # Shackles of Treachery — CR 301.5c). The prior W6 5-card
-# (7-in-comment) dropped-clause residual closes via three ADR-0039
+# (7-in-comment) dropped-clause residual closed via three ADR-0039
 # ledgered bridges (bridge_ledger.BRIDGES):
 # ``voltron_attach_count_scaling_dropped`` (Judgment Bolt / Animal
 # Friend / Sage's Reverie — the SAME "for each Aura/Equipment ...
 # attached" / "where X is the number of Equipment you control"
 # idiom, tightly anchored — NOT the legacy VOLTRON_PAYOFF_REGEX's
 # bare "equipment you control" branch, which over-fires on
-# Affinity-for-Equipment reminder text and attach-ACTION clauses),
-# ``warchanter_skald_condition_dropped`` (a Taps-trigger's
-# condition=None, the clause surviving only in ``description``).
+# Affinity-for-Equipment reminder text and attach-ACTION clauses).
+# (Warchanter Skald's gate is typed by our own parser since 2026-12-24.)
 # (``forge_anew_equip_cost_paycost_unlinked`` retired at phase v0.131.0,
 # which types the {0} equip as an ``AlternativeKeywordCost`` static.)
 # CR 301.5/303.4/107.3/601.2f/702.6c verified this session.

@@ -4,14 +4,13 @@ The (b) FRAMEWORK is :mod:`overlay_corrections` (a TREE-level ``ConceptNode``
 overlay that decorates ``scope`` / ``subject`` / ``zones`` / ``returns_to`` and
 feeds BOTH the Signal lanes and the compat Card). This module is the (b)-
 COMPLETION seam — the exact mirror of bucket (c)'s :mod:`dropped_clauses`: it
-REUSES the supplement's ``_recover_*`` FIELD-correction arms DIRECTLY on the
-already-built compat :class:`Card`, so the crosswalk compat Card gains the SAME
-field corrections the legacy ``project.py`` path carried. Reuse-on-compat is
-SIMPLER than a tree reimplementation and is the pattern ADR-0035 Stage-3b (c)
-established. ADR-0039 step 7 deleted ``project.py``; the two ability-level arms
-it defined (``_recover_clone_subjects`` / ``_recover_cheat_into_play_source``)
-moved HERE verbatim (this module is their sole surviving consumer), while
-``_recover_tap_down`` stays in ``supplement.py``.
+REUSES ``_recover_*`` FIELD-correction arms DIRECTLY on the already-built compat
+:class:`Card`, so the crosswalk compat Card gains the SAME field corrections the
+legacy ``project.py`` path carried. Reuse-on-compat is SIMPLER than a tree
+reimplementation and is the pattern ADR-0035 Stage-3b (c) established. ADR-0039 step
+7 deleted ``project.py``; the two ability-level arms it defined
+(``_recover_clone_subjects`` / ``_recover_cheat_into_play_source``) moved HERE
+verbatim (this module is their sole surviving consumer).
 
 **Where it runs — the compat-Card resolver, COMPAT-ONLY.** Reached solely
 through :func:`compat_card`, strictly DOWNSTREAM of the (c) synthesis stage. It
@@ -41,10 +40,6 @@ oracle when a per-node ``raw`` is absent — are reused here:
   subject). Fires structurally on the seam.
 * ``clone_subjects`` — refills a ``clone`` effect's dropped copied-type
   ``subject`` from a sibling effect's / the trigger's structured subject.
-* ``tap_down`` — resolves the opponent anaphora on a ``tap`` / ``skip_step``
-  effect (a card-level ``(card, oracle)`` arm that falls back to the WHOLE oracle
-  when the per-effect ``raw`` is empty — the same whole-oracle grounding the (c)
-  card-level arms use, gated on the structural ``category``).
 
 Every ported arm is proven to move 0 cards agree→disagree in ANY of the five
 dataclass consumers (ranking / budgets / cut_check / metrics / bracket) at phase
@@ -70,7 +65,6 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from mtg_utils._card_ir.supplement import _recover_tap_down
 from mtg_utils._card_ir.text_idioms import _copied_type_from_text
 from mtg_utils.card_ir import Effect, Filter
 
@@ -78,9 +72,8 @@ if TYPE_CHECKING:
     from mtg_utils.card_ir import Ability, Card
 
 # An ability-level (b) arm: ``_recover_X(ability) -> ability`` (mapped over every
-# face's abilities). A card-level arm: ``_recover_X(card, oracle) -> card``.
+# face's abilities).
 _AbilityArm = Callable[["Ability"], "Ability"]
-_CardArm = Callable[["Card", str], "Card"]
 
 
 # ── the absorbed project.py ability-level arms (ADR-0039 step 7) ─────────────
@@ -333,16 +326,7 @@ APPLIED_ABILITY_ARMS: tuple[tuple[str, _AbilityArm], ...] = (
     ("cheat_into_play_source", _recover_cheat_into_play_source),
 )
 
-# The card-level (b) FIELD-correction arms reused on the compat Card. ``tap_down``
-# reads each effect's own clause ``raw`` but FALLS BACK to the whole-card oracle
-# when that raw is empty (which it is on the compat seam), gated on the structural
-# ``tap`` / ``skip_step`` category — the same whole-oracle grounding the bucket-(c)
-# card-level arms use.
-APPLIED_CARD_ARMS: tuple[tuple[str, _CardArm], ...] = (("tap_down", _recover_tap_down),)
-
-ARM_NAMES: tuple[str, ...] = tuple(
-    name for name, _ in (*APPLIED_ABILITY_ARMS, *APPLIED_CARD_ARMS)
-)
+ARM_NAMES: tuple[str, ...] = tuple(name for name, _ in APPLIED_ABILITY_ARMS)
 
 
 # ── deferred (b) arms (off the compat seam) — blocker named ────────────────────
@@ -387,24 +371,21 @@ def _map_abilities(card: Card, arm: _AbilityArm) -> Card:
     )
 
 
-def apply_field_corrections(card: Card, oracle: str) -> Card:
+def apply_field_corrections(card: Card) -> Card:
     """Reuse the (b) FIELD-correction arms on the compat ``card``.
 
-    Runs the ported ability-level arms (mapped over every face's abilities) then
-    the card-level arms, threading the card through so a later arm sees an earlier
-    arm's correction — mirroring the deleted ``project.py`` chain. ``oracle`` is
-    the card's whole face oracle text (the card-level arms' grounding when a
-    per-effect ``raw`` is absent). Each arm is append-only / structurally
-    idempotent and pure; a card needing no correction is returned by identity.
+    Runs the ported ability-level arms (mapped over every face's abilities),
+    threading the card through so a later arm sees an earlier arm's correction —
+    mirroring the deleted ``project.py`` chain. Each arm is append-only /
+    structurally idempotent and pure; a card needing no correction is returned by
+    identity.
     """
     for _name, arm in APPLIED_ABILITY_ARMS:
         card = _map_abilities(card, arm)
-    for _name, arm in APPLIED_CARD_ARMS:
-        card = arm(card, oracle)
     return card
 
 
-def correct_with_trace(card: Card, oracle: str) -> tuple[Card, frozenset[str]]:
+def correct_with_trace(card: Card) -> tuple[Card, frozenset[str]]:
     """Like :func:`apply_field_corrections`, but also return WHICH arms fired.
 
     An arm "fired" when it changed the card (a dropped field it refilled) — the
@@ -416,11 +397,6 @@ def correct_with_trace(card: Card, oracle: str) -> tuple[Card, frozenset[str]]:
     for name, arm in APPLIED_ABILITY_ARMS:
         nxt = _map_abilities(card, arm)
         if nxt != card:
-            fired.add(name)
-        card = nxt
-    for name, arm in APPLIED_CARD_ARMS:
-        nxt = arm(card, oracle)
-        if nxt is not card and nxt != card:
             fired.add(name)
         card = nxt
     return card, frozenset(fired)

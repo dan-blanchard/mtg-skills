@@ -186,7 +186,10 @@ def test_each_permanent_object_is_a_board_not_cards_in_a_zone(clause, board):
     )
 
 
-@pytest.mark.parametrize("name", ["Antagonism", "Impatience"])
+# (Impatience is read whole by our parser since 2026-12-24, and as phase's own typed
+# cards read there: Copper Tablet, Razor Pendulum)
+# invariant: what a parked burn reads
+@pytest.mark.parametrize("name", ["Antagonism"])
 def test_a_parked_burn_on_each_players_step_hits_you_too(name):
     """ "At the beginning of each player's end step, ~ deals 2 damage to that
     player unless …": the step's player, you included — ``each``, never the

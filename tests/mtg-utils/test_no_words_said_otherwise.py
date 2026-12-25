@@ -31,7 +31,7 @@ _CARD_IR = Path(mtg_utils.__file__).parent / "_card_ir"
 
 #: The lines read wrongly that no rule reads yet. A rule that reads one takes it out:
 #: the list may only shrink.
-OPEN_LINES = 133
+OPEN_LINES = 132
 
 
 #: What a count that does not match is told.
@@ -204,7 +204,7 @@ def test_every_other_file_is_of_a_known_kind():
 #: Where a printed clause may stand beside other words, and how often. Each says WHICH
 #: line is meant and none what it does; the numbers may only shrink.
 RECOGNISED = {
-    "data/open_lines.json": 119,  # the line, and why its reading is wrong
+    "data/open_lines.json": 118,  # the line, and why its reading is wrong
     "data/effect_events.json": 1,  # an example beside its kind
 }
 
@@ -1315,7 +1315,7 @@ EXPRESSIONS = {
     "overlay_corrections.py": 22,
     "parked_sentences.py": 1,
     "recovery.py": 62,
-    "supplement.py": 42,
+    "supplement.py": 40,
     "text_idioms.py": 27,
 }
 #: Every call of ``re`` that takes a pattern, written in place or given by a name.

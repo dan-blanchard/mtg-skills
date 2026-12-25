@@ -1946,14 +1946,18 @@ def _creatures_matter_condition_filter(unit_node: object) -> object | None:
     UNPAIRED creature" trigger condition, CR 702.95b) — a keyword-
     mechanic bookkeeping check for ONE specific pairing partner, not a
     population-scale care, corpus-verified as the only predicate class
-    riding this shape.
+    riding this shape — and the one creature an Aura or an Equipment is
+    attached to ("as long as you control enchanted creature", Mishra's
+    Domination). A COUNT of equipped creatures (Barret Wallace) stays.
     """
     if static_mode_tag(unit_node) == "ModifyCost":
         return None
     for site in iter_condition_sites(unit_node):
         for n in iter_typed_nodes(site):
-            if _is_generic_creature_filter(n) and "Unpaired" not in filter_predicates(
-                n
+            if (
+                _is_generic_creature_filter(n)
+                and "Unpaired" not in filter_predicates(n)
+                and not names_attached_object(n)
             ):
                 return n
     return None

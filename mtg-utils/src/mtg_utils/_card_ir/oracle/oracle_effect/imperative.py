@@ -37,6 +37,8 @@ from mtg_utils._card_ir.oracle.oracle_target import (
     Thing,
     already_named,
     group,
+    of_the_most,
+    one_kind,
     one_thing,
     so_many,
     with_a_group,
@@ -118,11 +120,14 @@ def _said_of[T](
     said to its controller, CR 109.5), or the third person of the verb before."""
     first, third = comb.value(_YOU, lit(verb)), lit(f"{verb}s")
     unsaid = comb.value(replace(_YOU, said=False), lit(verb))
+    they = comb.value(Actor(ctx.player or {}), lit("they")) if ctx.player else None
     arms = [
         say(say(_named_actor(ctx), comb.value(None, third)).map(lambda r: r[0]), much),
         say(say("you", first).map(lambda r: r[0]), much),
         say(unsaid, much),
     ]
+    if they is not None:  # "if that player controls a Plains, they gain 1 life"
+        arms.append(say(they, comb.value(None, first), much).map(lambda r: r[::2]))
     if isinstance(ctx.actor, Actor):
         arms.append(say(comb.value(ctx.actor, third), much))
     return map_opt(comb.alt(*arms), lambda read: made(*read))
@@ -213,6 +218,17 @@ def put_counters(ctx: ParseContext) -> comb.Parser[Body]:
     return map_opt(said, body)
 
 
+def remove_counters(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "remove an egg counter from it"."""
+
+    def body(read: list) -> Body:
+        count, kind, thing = read
+        held = {"counter_type": kind, "count": fixed(count), "target": thing.node}
+        return on(thing, {"type": "RemoveCounter", **held})
+
+    return say("remove", COUNT, COUNTER_NOUN, "from", already_named(ctx)).map(body)
+
+
 def tap_or_untap(ctx: ParseContext) -> comb.Parser[Body]:
     def body(read: list) -> Body:
         state, thing = read
@@ -222,6 +238,24 @@ def tap_or_untap(ctx: ParseContext) -> comb.Parser[Body]:
 
     verb = one_of({"tap": "Tap", "untap": "Untap"})
     return say(verb, comb.alt(one_thing(ctx), group(ctx))).map(body)
+
+
+def given_control(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "that player gains control of ~", "the player who controls the most Wizards"."""
+
+    def of_the_leaders(read: list) -> dict:
+        return {"type": "PlayerMatching", "player": of_the_most(read[0].node())}
+
+    who = say("the player who controls", "the most", one_kind(ctx)).map(of_the_leaders)
+    if ctx.player:
+        who = comb.alt(who, comb.value(ctx.player, lit("that player")))
+
+    def body(read: list) -> Body:
+        recipient, thing = read
+        held = {"type": "GiveControl", "target": thing.node, "recipient": recipient}
+        return on(thing, held)
+
+    return say(who, "gains control of", already_named(ctx)).map(body)
 
 
 def destroy(ctx: ParseContext) -> comb.Parser[Body]:
@@ -302,7 +336,8 @@ def damage(ctx: ParseContext) -> comb.Parser[Body]:
         comb.value(Thing(CONTROLLER, "named"), lit("you")),
     ]
     if ctx.player:
-        to_one.append(comb.value(Thing(ctx.player, "named"), lit("that player")))
+        them = [lit("that player"), *([lit("them")] if ctx.last is None else [])]
+        to_one.append(comb.value(Thing(ctx.player, "named"), comb.alt(*them)))
 
     def each(read: list) -> Body | None:
         source, amount, who = read
@@ -448,6 +483,8 @@ def _chooses_no_target(body: Body) -> bool:
 ARMS: tuple[Arm, ...] = (
     by_a_player,
     put_counters,
+    remove_counters,
+    given_control,
     tap_or_untap,
     destroy,
     choose,

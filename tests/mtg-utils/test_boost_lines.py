@@ -378,16 +378,15 @@ def test_an_aura_upkeep_pump_is_the_enchanted_creatures():
     assert not _subjects("Paroxysm", "self_boost")
 
 
-def test_boosts_others_reads_a_bridge_rows_effect_boost():
-    """The umbrella runs after every lane and the bridge rows: Alex Wilder's
-    conditional pump is a ledger row's ``effect_boost`` (no structural one), and
-    it is ``boosts_others|you|effect`` all the same."""
+def test_boosts_others_reads_a_pump_our_parser_types():
+    """Alex Wilder's conditional pump was the last ``effect_boost`` a ledger row gave;
+    our own parser types it, and it is ``boosts_others|you|effect`` as before."""
     from mtg_utils._analysis.tree_synthesis import has_structural_effect_boost
     from mtg_utils._card_ir.trees import trees_for
     from mtg_utils.testkit import test_card
 
     test_signals("Alex Wilder, Runaway")
-    assert not any(
+    assert any(
         has_structural_effect_boost(t)
         for t in trees_for(test_card("Alex Wilder, Runaway"))
     )

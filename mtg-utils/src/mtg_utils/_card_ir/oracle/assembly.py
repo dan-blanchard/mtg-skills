@@ -24,7 +24,7 @@ from mtg_utils._card_ir.oracle.context import (
     acted_on,
     chosen_player,
 )
-from mtg_utils._card_ir.oracle.oracle_condition import lower
+from mtg_utils._card_ir.oracle.oracle_condition import Condition, lower, zone_asked
 from mtg_utils._card_ir.oracle.oracle_effect.body import AT_REST
 from mtg_utils._card_ir.oracle.oracle_effect.imperative import who_acts
 from mtg_utils._card_ir.oracle.oracle_effect.sequence import (
@@ -71,6 +71,7 @@ class _Read:
     condition: dict | None
     guard_at: int | None
     of_the_trigger: bool = False
+    asked: Condition | None = None
 
 
 def _sacrifices(node: object) -> bool:
@@ -147,7 +148,7 @@ def _reads(place: Place, ctx: ParseContext, at: doc.Span) -> list[_Read] | None:
             node = held if first and held else clause.only_if
             guard_at = read.start if first and held else None
             own = intervening and guard_at is not None
-            out.append(_Read(clause, first, node, guard_at, own))
+            out.append(_Read(clause, first, node, guard_at, own, read.guard))
         ctx = read.after
     return out
 
@@ -190,11 +191,19 @@ def _write(place: Place, body: dict, inside: list[_Read]) -> None:
     trig = place.trig if body is place.head else None
     if first.of_the_trigger and trig is not None:
         trig["condition"] = first.condition
+        asked = zone_asked(first.asked)
+        if asked not in (None, "Battlefield"):
+            # it triggers where its card is asked to be (CR 113.6k)
+            trig["trigger_zones"] = [asked]
     if first.clause.body.optional and trig is not None:
         trig["optional"] = True
     body["effect"] = first.clause.body.effect
     body.update(_fields(first))
     body["sub_ability"] = chained(more, body.get("sub_ability"))
+
+
+def _asks(body: dict) -> bool:
+    return body.get("condition") is not None
 
 
 def _guard_stands(place: Place, body: dict, read: _Read, at: doc.Span) -> bool:
@@ -205,6 +214,9 @@ def _guard_stands(place: Place, body: dict, read: _Read, at: doc.Span) -> bool:
         return True
     typed = held.get("condition")
     parked_too = read.guard_at is not None and read.guard_at >= at[0]
+    if not parked_too and typed is None and body is place.head:
+        # phase took the "if" off the instruction it parked, and kept it nowhere
+        return read.of_the_trigger and not any(_asks(b) for b in links(place.head))
     return typed is None if parked_too else typed == read.condition
 
 
@@ -525,6 +537,14 @@ def _at_its_field(rule: WriteOver, diff: Difference) -> bool:
     )
 
 
+def _left_out(rule: WriteOver, diff: Difference) -> bool:
+    """Whether the sentence says the form ``rule`` writes in what differs, and phase
+    has it nowhere there: in the rule's own field, or in an instruction, a filter or a
+    number of instructions that is another one altogether."""
+    beside = _holds(diff.said, rule.writes) and not _holds(diff.typed, rule.writes)
+    return beside or _at_its_field(rule, diff)
+
+
 def _may_write(rule: WriteOver, diff: Difference) -> bool:
     """Whether ``diff`` is all that ``rule`` names and no more. A part phase dropped is
     of the form it writes. A form phase has in its place is one the rule names, one
@@ -580,10 +600,10 @@ class Beside:
 
     @property
     def in_more(self) -> list[str]:
-        """The fields that differ where a rule's own does and may not be written: others
-        differ beside it, or phase has a form there that no rule names. Somebody has to
-        read the card."""
-        own = any(_at_its_field(rule, d) for rule in self.rules for d in self.differ)
+        """The fields that differ where the sentence says what a rule would write and
+        phase's part does not: others differ beside it, phase has a form there that no
+        rule names, or the part around it is another. Somebody has to read the card."""
+        own = any(_left_out(rule, d) for rule in self.rules for d in self.differ)
         if self.to_write or not own:
             return []
         return [name for diff in self.differ for name in _fields_of(diff)]
@@ -651,14 +671,16 @@ def beside(place: Place, rules: tuple[WriteOver, ...]) -> Iterator[Beside]:
 
 
 def _compared(place: Place, bodies: list[dict], reads: list[_Read]) -> list[Difference]:
+    said = [{"effect": read.clause.body.effect, **_fields(read)} for read in reads]
     if len(bodies) != len(reads):
-        return [Difference({}, (BODY,), "sub_ability", len(reads), len(bodies))]
+        own = [read.condition for read in reads if read.of_the_trigger]
+        alone = [{**body, "sub_ability": None} for body in bodies]
+        return [Difference({}, (BODY,), "sub_ability", said + own, alone)]
     out: list[Difference] = []
-    for body, read in zip(bodies, reads, strict=True):
+    for body, read, ours in zip(bodies, reads, said, strict=True):
         if read.of_the_trigger and place.trig is not None:
             out += differences({"condition": read.condition}, place.trig, TRIGGER)
-        said = {"effect": read.clause.body.effect, **_fields(read)}
-        out += differences(said, body, BODY)
+        out += differences(ours, body, BODY)
     return out + (_kept_on_the_trigger(place, out) if bodies[0] is place.head else [])
 
 

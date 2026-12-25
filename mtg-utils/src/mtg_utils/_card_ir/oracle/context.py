@@ -66,7 +66,9 @@ class ParseContext:
     was chosen before. ``group``: phase's number for the next player chosen.
     ``sacrificed``: the cost sacrificed something, and no instruction since did.
     ``paid_x``: "X" is what was paid for {X}. ``at``: how many instructions stand in
-    front of this one, which is phase's number for an object it chooses."""
+    front of this one, which is phase's number for an object it chooses. ``moved``: from
+    which zone to which the event moved its object. ``stands``: the zone the card itself
+    is in, as an "if" in front asks ("if this card is exiled")."""
 
     last: Named | None = None
     event: Named | None = None
@@ -79,6 +81,8 @@ class ParseContext:
     sacrificed: bool = False
     paid_x: bool = False
     at: int = 0
+    moved: tuple[str | None, str | None] | None = None
+    stands: str | None = None
 
     def it(self) -> Named | None:
         """What "it" stands for: the object of the instruction before, else the event's;
@@ -218,12 +222,18 @@ def of_trigger(trig: dict | None) -> ParseContext:
         return ParseContext(player=player)
     held = trig.get(named.holds)
     zone = "Graveyard" if trig.get("destination") == "Graveyard" else None
+    went = (trig.get("origin"), trig.get("destination"))
+    told = ParseContext(
+        player=player,
+        zone=zone,
+        moved=went if mode == "ChangesZone" else None,
+    )
     if held == SELF:
-        return ParseContext(event=Named(SELF), player=player, zone=zone)
+        return replace(told, event=Named(SELF))
     if named.itself or not isinstance(held, dict):
         return ParseContext(event=UNTOLD, player=player)
     kinds = _SPELL if mode == "SpellCast" else kinds_of(held)
-    return ParseContext(event=Named(TRIGGERING, kinds), player=player, zone=zone)
+    return replace(told, event=Named(TRIGGERING, kinds))
 
 
 def _an_opponent(node: object) -> bool:
@@ -231,6 +241,8 @@ def _an_opponent(node: object) -> bool:
     a property is an object an opponent controls."""
     held = node if isinstance(node, dict) else {}
     of_a_kind = held.get("type_filters") or held.get("properties")
+    if held.get("type") == "Opponent":
+        return True
     return held.get("controller") == "Opponent" and not of_a_kind
 
 
@@ -242,10 +254,9 @@ def _no_object(node: object) -> bool:
 
 def _that_player(trig: dict, named: Event) -> dict | None:
     """The one player the event names, where it names one: whom damage was dealt to, or
-    whose step begins ("each player's upkeep")."""
+    whose step begins ("each player's upkeep", "each opponent's")."""
     who = trig.get("valid_target")
-    dealt = named.holds is not None and _an_opponent(who)
-    if named.that_player is None or not (dealt or who == _ANY_PLAYER):
+    if named.that_player is None or not (who == _ANY_PLAYER or _an_opponent(who)):
         return None
     return {"type": named.that_player}
 

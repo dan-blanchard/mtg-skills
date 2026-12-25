@@ -22,6 +22,7 @@ from mtg_utils._card_ir.oracle.oracle_condition import (
     condition,
     lower,
     spoken_of,
+    zone_asked,
 )
 from mtg_utils._card_ir.oracle.oracle_effect import instruction
 from mtg_utils._card_ir.oracle.oracle_effect.body import Body
@@ -181,6 +182,7 @@ def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
     elif guarded is not None:
         (_if, guard, _comma), rest = guarded
         ctx = ctx.guarded(spoken_of(guard))
+        ctx = replace(ctx, stands=zone_asked(guard) or ctx.stands)
     head_at, each = size - len(rest), _PER_PLAYER.run(rest)
     if each is not None:
         ctx, rest = replace(ctx, player=OF_EACH), each[1]
@@ -211,6 +213,8 @@ def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
             ),
             read[1],
         )
+        if read[0].effect["type"] == "ChangeZone":
+            ctx = replace(ctx, stands=None)
         joint = None if waits or _WHERE_X.run(rest) else _JOINT.run(rest)
         if _is_a_choice(read[0]) and not all(map(_tells_apart, (joined, joint))):
             return None
