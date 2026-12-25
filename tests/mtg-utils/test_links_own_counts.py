@@ -18,13 +18,17 @@ from mtg_utils._analysis import links as links_package
 from mtg_utils._analysis.links import (
     body_presence,
     draw_impact,
+    effect_events_impact,
     faces,
     families,
     fed,
     gates,
     how_often,
     impact,
+    life_impact,
+    mill_impact,
     paid,
+    tap_impact,
     trick_impact,
 )
 from mtg_utils._analysis.links import own_counts as oc
@@ -544,14 +548,28 @@ def test_a_count_says_what_the_log_left_out(counted, more, word):
     assert _read(card, link).own_use.word == word
 
 
-@pytest.mark.parametrize("mark", [oc.PRINTED_ONLY, oc.SILENT])
-def test_a_line_that_is_only_printed_changes_nothing(counted, mark):
-    counted("Archmage of Runes", mark=mark)
+# invariant: a line nothing was logged of keeps its kind's reading, as before
+def test_a_silent_line_changes_nothing(counted):
+    counted("Archmage of Runes", mark=oc.SILENT)
     card, link = _one("Archmage of Runes", card_draw_links)
     profile = ((3, 2.0),)
     read = _read(card, link)
     assert read == fed.on(gates.on(link, card), card, COUNTED)
     assert oc.level(read, profile) is profile
+
+
+@pytest.mark.parametrize(("times", "most"), [(1, 1.2), (1.5, 1.8)])
+def test_a_line_other_cards_set_off_comes_down_and_never_up(counted, times, most):
+    """Archmage of Runes, "Whenever you cast an instant or sorcery spell, draw a card":
+    the decks that hold it are built round it, so no average deck does more; what they
+    add is its fit, so ours is not raised to them."""
+    counted("Archmage of Runes", ceiling_times=times)
+    card, link = _one("Archmage of Runes", card_draw_links)
+    read = _read(card, link)
+    assert (read.own_use.mark, read.waits_for) == (oc.PRINTED_ONLY, link.waits_for)
+    low, high = ((3, 0.4),), ((3, 1.0), (5, 2.0))
+    assert oc.level(read, low) is low
+    assert _all(oc.level(read, high)) == pytest.approx(most)
 
 
 def _links_of_the_package():
@@ -720,8 +738,17 @@ def test_limited_is_handed_out_with_the_counts_on():
     assert body_presence.measured_board() is LIMITED
 
 
-#: A spell, a creature with a {T} ability, a card that discards.
-THREE = ("Snakeskin Veil", "Krenko, Mob Boss", "Rubble Rouser")
+#: A spell, a creature with a {T} ability, a card that discards; one that taps, one that
+#: mills, one with an event of no number of its own, one that empties graveyards.
+CARDS = (
+    "Snakeskin Veil",
+    "Krenko, Mob Boss",
+    "Rubble Rouser",
+    "Floodpits Drowner",
+    "Syr Konrad, the Grim",
+    "Lyev Skyknight",
+    "Restless Cottage",
+)
 
 
 def _forget():
@@ -737,7 +764,7 @@ def _figures(board):
     _forget()
     return {
         (name, family.name, figure.part, n): figure.value
-        for name in THREE
+        for name in CARDS
         for family in (*families.FAMILIES, *families.CARD_FAMILIES)
         if family.read is not None
         for n, figure in enumerate(
@@ -751,8 +778,8 @@ def test_no_own_count_reaches_another_board(counted):
     boards = (BRAWL, COMMANDER, LIMITED)
     before = [_figures(board) for board in boards]
     assert all(before)
-    counted(*THREE, mark=oc.OWN)
-    for name in THREE:
+    counted(*CARDS, mark=oc.OWN)
+    for name in CARDS:
         card = testkit.test_card(name)
         assert oc.of(card) is not None
         for link in card_draw_links(card):
@@ -771,6 +798,12 @@ NECKS = {
     (impact, "use_turns"): 2,
     (trick_impact, "uses"): 2,
     (draw_impact, "card_use_turns"): 2,
+    # the families that read the counts themselves
+    (life_impact, "counted_uses"): 2,
+    (life_impact, "card_use_turns"): 2,
+    (tap_impact, "_profile"): 2,
+    (mill_impact, "_profile"): 2,
+    (effect_events_impact, "_uses"): 2,
 }
 
 

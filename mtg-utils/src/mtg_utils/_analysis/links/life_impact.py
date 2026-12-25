@@ -93,6 +93,7 @@ from mtg_utils._analysis.links import (
     having,
     how_many,
     how_often,
+    own_counts,
     quick_pass,
     rare_conditions,
 )
@@ -265,6 +266,7 @@ _ELSEWHERE: dict[str, str] = {
     "Board.event_rate": "stated",
     OWN_CASTS: "stated",
     "Board.your_life": "measured",
+    own_counts.COUNTED_USES: "measured",
     "the smaller outcome": "stated",
     # the land-drop share by own turn (``mana_impact.land_plays``):
     # every land drop alike, stated
@@ -720,13 +722,23 @@ def uses(
         profile=profile,
     )
     paid = bounded / total
-    if (moved := getattr(link, "this_way", None)) is not None:
-        profile = tuple((t, n * having.moved_is(*moved, t)) for t, n in profile)
+    if getattr(link, "own_use", None) is None:
+        profile = _of_what_moved(link, profile)
     if getattr(link, "lone_attacker", False):
         # its target is there on a turn exactly one creature attacks
         alone = having.attacks_alone
         return tuple((turn, n * paid * alone(turn)) for turn, n in profile)
     return tuple((turn, count * paid) for turn, count in profile)
+
+
+def _of_what_moved(
+    link: LifeLink, profile: tuple[tuple[int, float], ...]
+) -> tuple[tuple[int, float], ...]:
+    """``profile`` cut to the uses that move one of the kind the line asks for as it
+    resolves ("If you put a Cave onto the battlefield this way")."""
+    if (moved := getattr(link, "this_way", None)) is None:
+        return profile
+    return tuple((t, n * having.moved_is(*moved, t)) for t, n in profile)
 
 
 def as_they_cast(
@@ -797,19 +809,20 @@ def _over_a_game(
     :func:`chance`."""
     total = Life()
     board = as_it_ends(card, link, board)
-    for turn, count in _used_on(link, card, board, note):
+    for turn, count in counted_uses(link, card, board, note=note):
         got = amount(turn) if amount is not None else None
         total += link_life(link, turn, board, card, amount=got, note=note).times(count)
     return total.times(chance(link, note=note))
 
 
-def condition_word(link: LifeLink, card: dict) -> str:
+def condition_word(link: LifeLink, card: dict, board: Board) -> str:
     """Why life on the card's own combat damage reads 0 where its condition has no
     reader (:data:`COMBAT_ASKS`), ``""`` for any other link: a condition the shared
-    gates answer (``gates.on``) is no condition left."""
+    gates answer (``gates.on``), or the line's own count holds, is no condition left."""
     if not (link.combat_damage and link.conditional):
         return ""
-    return COMBAT_ASKS if gates.on(link, card).conditional else ""
+    read = own_counts.on(card, gates.on(link, card), board)
+    return COMBAT_ASKS if read.conditional else ""
 
 
 def left_word(link: LifeLink, card: dict, board: Board) -> str:
@@ -817,7 +830,7 @@ def left_word(link: LifeLink, card: dict, board: Board) -> str:
     facts, its condition, its amount."""
     return (
         link_status(link)
-        or condition_word(link, card)
+        or condition_word(link, card, board)
         or amount_word(link, card, board)
         or (OTHER_CAST if _of_its_other_cast(link, card, board) else "")
     )
@@ -858,8 +871,24 @@ def _uses_over_a_game(link: LifeLink, card: dict, board: Board) -> float:
     """How many times one reading of a link is expected to move life over a
     game: the count-once ceiling's measure (``impact.count_once_ceiling``)."""
     board = as_it_ends(card, link, board)
-    profile = _used_on(link, card, board)
+    profile = counted_uses(link, card, board)
     return sum(count for _turn, count in profile) * chance(link)
+
+
+def counted_uses(
+    link: LifeLink, card: dict, board: Board, *, note: Note = None
+) -> tuple[tuple[int, float], ...]:
+    """:func:`uses` of a reading of ``card``'s line, at the line's own count where
+    ``board`` reads one (``own_counts.level``)."""
+    note = own_counts.told(link, note)
+    profile = _used_on(link, card, board, note)
+    counted = getattr(link, "own_use", None)
+    if counted is None:
+        return profile
+    left = _condition(None) if link.conditional and counted.asked else 1.0
+    level = own_counts.level(link, profile, lambda _turn: left)
+    level = own_counts.at_its_gates(link, level, card, board)
+    return _of_what_moved(link, level)
 
 
 def reading(link: LifeLink, card: dict, board: Board) -> LifeLink:
@@ -867,7 +896,8 @@ def reading(link: LifeLink, card: dict, board: Board) -> LifeLink:
     on what it reads repeating at its own rate (the owner's ruling of
     2026-12-02, ``impact.count_once_ceiling``: the reading with fewer uses)."""
     link = fed.on(gates.on(link, card), card, board)
-    again = _at_its_rate(link, board, stays_as(card))
+    link = own_counts.where_read(card, link, board)
+    again = own_counts.at_its_rate(link, _at_its_rate(link, board, stays_as(card)))
     return count_once_ceiling(
         link, again, lambda one: _uses_over_a_game(one, card, board)
     )
@@ -946,7 +976,7 @@ def card_use_turns(
     out: dict[int, float] = {}
     for weight, route in _routes(link, card, board):
         read = reading(route, card, board)
-        profile = _used_on(read, card, board)
+        profile = counted_uses(read, card, board)
         if weight == 1:
             return profile
         for turn, used in profile:
@@ -984,7 +1014,7 @@ def link_moved(
         return Life(yours=entry_payment(link, card, board, note=note))
     if _adds_to_your_gains(link):
         return _more_life(link, card, board, note)
-    if condition_word(link, card):
+    if condition_word(link, card, board):
         return Life()
     moved = Life()
     routes = _routes(link, card, board)
@@ -994,7 +1024,9 @@ def link_moved(
         read = reading(route, card, board)
         got = _over_a_game(read, card, board, amount=amount, note=note)
         moved += got.times(weight)
-    lives = _bearer_lives(link, card, board)
+    held = own_counts.on(card, link, board).own_use
+    # (its own count holds no use after its bearer died)
+    lives = 1.0 if held and held.holds else _bearer_lives(link, card, board)
     if lives == 1:
         return moved
     _note(note, "stated")
@@ -1300,7 +1332,7 @@ def life_moved(
                 got = got.times(paid(link, own))
         scored.append((got, link))
     total = best_by_ability(
-        _by_unit(scored, card, board, paid),
+        own_counts.counted_apart(card, _by_unit(scored, card, board, paid), board),
         board.event_rate,
         zero=Life(),
         plus=Life.__add__,

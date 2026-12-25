@@ -47,6 +47,7 @@ from mtg_utils._analysis.links import (
     having,
     how_many,
     own_casts,
+    own_counts,
 )
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cost_changes import (
@@ -822,8 +823,22 @@ def card_ways(card: dict, board: Board) -> tuple[tuple[dict, Board], ...]:
         card,
         (id(card), id(board)),
         (card, board),
-        lambda: _card_ways(card, board),
+        lambda: _counted_once(_card_ways(card, board)),
     )
+
+
+def _counted_once(
+    ways: tuple[tuple[dict, Board], ...],
+) -> tuple[tuple[dict, Board], ...]:
+    """``ways`` of one card, whose figures are added: a line's own count is the whole
+    copy's, so the first way that has the line takes it (``own_counts.once``)."""
+    out: list[tuple[dict, Board]] = []
+    for way, board in ways:
+        on = board
+        for before, _on in out:
+            on = own_counts.once(before, on)
+        out.append((way, on))
+    return tuple(out)
 
 
 def _card_ways(card: dict, board: Board) -> tuple[tuple[dict, Board], ...]:
@@ -1175,15 +1190,17 @@ def best_ways(
     if len(chain) == 1:
         return (cast_on(card, board, first, first),)
     ends = [*(share for _, share in chain[1:]), (0.0,) * len(board.reaches)]
-    return tuple(
-        cast_on(
-            card,
-            board,
-            first,
-            cast,
-            tuple(here - then for here, then in zip(share, end, strict=True)),
+    return _counted_once(
+        tuple(
+            cast_on(
+                card,
+                board,
+                first,
+                cast,
+                tuple(here - then for here, then in zip(share, end, strict=True)),
+            )
+            for (cast, share), end in zip(chain, ends, strict=True)
         )
-        for (cast, share), end in zip(chain, ends, strict=True)
     )
 
 
@@ -1748,7 +1765,7 @@ def given_ways(card: dict, board: Board) -> Given | None:
         plain = Cast(PLAIN, Extra(0, ()))
         return Given(
             (cast_on(card, board, plain, plain),),
-            _two_ways(card, board, price),
+            _counted_once(_two_ways(card, board, price)),
             price,
         )
     arm = mana_arm(card)
@@ -1764,9 +1781,11 @@ def given_ways(card: dict, board: Board) -> Given | None:
         rest = tuple(1 - s for s in share)
         return Given(
             (cast_on(card, board, arm, arm),),
-            (
-                cast_on(card, board, arm, arm, rest),
-                cast_on(card, board, free, free, share),
+            _counted_once(
+                (
+                    cast_on(card, board, arm, arm, rest),
+                    cast_on(card, board, free, free, share),
+                )
             ),
             price,
         )

@@ -49,7 +49,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple, cast
 
-from mtg_utils._analysis.links import gates
+from mtg_utils._analysis.links import own_counts
 from mtg_utils._analysis.links.graveyard_moves import (
     GraveyardLink,
     card_graveyard_links,
@@ -249,12 +249,17 @@ def link_moved(link: GraveyardLink, card: dict, board: Board, since: int = 0) ->
     (:func:`_held`); a one-shot's uses on different turns are different games,
     so none depletes another. ``since``: a Saga chapter's rounds after an
     earlier chapter emptied the graveyard. A condition a file counts is read turn by
-    turn (``gates.by_turn``), any other by ``life_impact.chance``."""
+    turn (``gates.by_turn``), any other by ``life_impact.chance``. A line the board
+    counts for this card is used as often as it was (``own_counts``)."""
     if link.event == "never_reaches":
         return _replacement(link, card, board)
-    link, holds_on = gates.by_turn(link, card, board)
+    link, holds_on = own_counts.by_turn(card, link, board)
     read = cast("GraveyardLink", reading(_as_life(link), card, board))
-    profile = uses(_as_life(read), printed_value(card), board, stays_as(card))
+    profile = own_counts.level(
+        read,
+        uses(_as_life(read), printed_value(card), board, stays_as(card)),
+        own_counts.left_of(read, holds_on),
+    )
     total = Cards()
     if not read.repeatable or read.delivery == _FROM_THE_GRAVEYARD:
         # a one-shot; or a trigger on the card's own move to a graveyard, whose
@@ -396,7 +401,7 @@ def graveyard_cards_moved(card: dict, board: Board) -> GraveyardMoved:
     counted = [link for _got, link in scored]
     statuses = {input_status(link) for link in counted}
     return GraveyardMoved(
-        *_summed(_by_unit(scored), board),
+        *_summed(own_counts.counted_apart(card, _by_unit(scored), board), board),
         reach=max((reach(link, board) for link in counted), default=0),
         left=tuple(left),
         status=("carried" if "carried" in statuses else "measured") if statuses else "",

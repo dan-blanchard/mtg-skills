@@ -11,6 +11,7 @@ from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import prices as asked
+from mtg_utils._analysis.links.impact import BOARDS as COUNTED_BOARDS
 from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
 from mtg_utils.testkit import test_card
 
@@ -99,9 +100,9 @@ def card(name: str) -> dict:
     )
 
 
-def _parts(name: str) -> dict[str, fm.Figure]:
+def _parts(name: str, board=LIMITED) -> dict[str, fm.Figure]:
     """The figures of ``name``'s prices, by part, as the readout hands them out."""
-    read = vr.card_readout(card(name), LIMITED)
+    read = vr.card_readout(card(name), board)
     assert not read.errors
     return {
         f.part: f
@@ -138,6 +139,22 @@ def test_a_price_nobody_charged_is_charged(name, part, low, high):
     assert set(got) == {part}
     assert low < got[part].value < high
     assert got[part].status == fm.QUICK
+
+
+@pytest.mark.parametrize(
+    ("name", "price"),
+    [
+        # what it buys (a creature away and back) reads no count, so nor does its price:
+        # .567 attacks after its own casts x 1.915, not the .633 logged (-1.265)
+        ("Fortune, Loyal Steed", -1.086),
+        # it buys a card, read at the line's own count: .747 logged x 3.435
+        ("Gloryheath Lynx", -2.565),
+    ],
+)
+def test_a_price_is_paid_as_often_as_what_it_buys_is_read(name, price):
+    """On limited's board of the cards' own counts (G793)."""
+    got = _parts(name, COUNTED_BOARDS["limited"])[fm.CREATURES_TAPPED]
+    assert got.value == pytest.approx(price, abs=0.005)
 
 
 @pytest.mark.parametrize("name", ["Giant Beaver", "Stubborn Burrowfiend"])

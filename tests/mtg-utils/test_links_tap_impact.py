@@ -25,7 +25,8 @@ from mtg_utils._analysis.links import tap_impact as ta
 from mtg_utils._analysis.links import taps as tp
 from mtg_utils.testkit import test_card
 
-LIMITED = im.BOARDS["limited"]
+# (the kinds' reading; a card's own count is ``test_links_own_door.py``'s)
+LIMITED = im.LIMITED
 BRAWL = im.BOARDS["brawl"]
 COMMANDER = im.BOARDS["commander"]
 BOARDS = (LIMITED, BRAWL, COMMANDER)
@@ -90,6 +91,7 @@ def test_a_group_tap_counts_the_opposing_creatures_there(name, hand):
         ("Icy Manipulator", (0.5572, 0.3747, 0.8185), "stated", (ta.CREATURES_ALONE,)),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_repeating_tapper_counts_each_turn_a_creature_is_there(
     name, hand, limited_status, words
 ):
@@ -160,6 +162,7 @@ def test_an_aura_lock_counts_its_own_turns_out():
         ("Thalia, Heretic Cathar", (1.2718, 1.5028, 6.8277), "stated"),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_opposing_creatures_made_to_enter_tapped(name, hand, limited_status):
     """Every opponent's creature arrivals (``Board.arrivals``, per player) over the
     card's own turns out; measured on limited for creatures alone, stated for a
@@ -215,12 +218,14 @@ def test_a_symmetric_entry_keeps_your_part_apart():
         assert ta.OWN_ENTRY_TAPPED in _left(got)
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_either_sides_tap_is_counted_on_theirs_and_yours_is_apart():
     """Dispatch's "target creature": sized on the opponents' side, your own
     creature's tap left with :data:`ta.OWN_TAP` (offer 3 (a))."""
     assert ta.OWN_TAP in _left(_parts("Dispatch", LIMITED))
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_narrowing_the_board_does_not_read_is_unsized():
     """Machinery: Dispatch's link with a narrowing no board has a share for."""
     card = test_card("Dispatch")
@@ -242,6 +247,7 @@ def test_a_narrowing_the_board_does_not_read_is_unsized():
         ("Ray of Frost", 0.7, 2.080),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_lock_that_taps_under_a_condition_keeps_down_the_share_it_taps(
     name, always, hand
 ):
@@ -338,6 +344,7 @@ def test_nothing_reads_the_number():
     ]
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_tap_of_an_object_the_tree_does_not_name_reads_nothing():
     """The word's one real card, Snaremaster Sprite, has its target typed since
     p2-effects-1; the mechanics stand on its link with the object taken away."""

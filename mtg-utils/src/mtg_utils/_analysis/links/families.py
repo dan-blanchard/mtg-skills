@@ -101,6 +101,7 @@ from mtg_utils._analysis.links import (
     gates,
     how_many,
     nth_event,
+    own_counts,
     token_learned,
 )
 from mtg_utils._analysis.links import arrivals_impact as ar
@@ -3401,7 +3402,7 @@ def _second_cast_read(
     head = f"{SECOND_CAST} ({got.kind})"
     if got.cost is None:
         return (Figure(head, 0, "", None, (got.word,)),)
-    again = im.cast_again(board, got.cost)
+    again = own_counts.once(card, im.cast_again(board, got.cost))
     if got.kind == ct.WARP:
         # one full stay in all, the card's own: this cast's is its one turn
         again = replace(again, face=im.OneTurn(turn=qp.factor(qp.row(WARPED))))
@@ -3439,7 +3440,9 @@ def _copy_read(
     family's figures for each line alone, at the copies a cast makes, QUICK, each in its
     own family's unit and part, never added to the card's own."""
     figures: dict[tuple[str, str], Figure] = {}
-    for alone, on, share in copy_again.lines(card, board):
+    for alone, way, share in copy_again.lines(card, board):
+        # its own counts hold the copies' uses too
+        on = own_counts.once(card, way)
         for fam in FAMILIES:
             if fam.read is None or fam.name in _OF_THE_TOKENS:
                 continue
@@ -4462,7 +4465,8 @@ def _over_casts[K, V](
     held: dict[tuple, dict[K, V]] = {}
 
     def got(way: dict, on: Board) -> dict[K, V]:
-        key = (way["oracle_id"], way["cmc"], getattr(on.arrival, "share", ()))
+        share = getattr(on.arrival, "share", ())
+        key = (way["oracle_id"], way["cmc"], share, on.read_before)
         if key not in held:
             held[key] = read(way, on)
         return held[key]

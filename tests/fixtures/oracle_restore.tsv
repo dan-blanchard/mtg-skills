@@ -127,6 +127,7 @@ Aether Meltdown	r
 Aether Membrane	r
 Aether Snap	r
 Aether Storm	u
+Aether Syphon	ss
 Aether Vial	rs
 Aetherblade Agent	s
 Aetherflame Wall	s
@@ -771,6 +772,7 @@ Battlefield Scavenger	ss
 Battlegate Mimic	r
 Battlegrowth	s
 Battlesong Berserker	s
+Battlewing Mystic	r
 Baxter, Fly in the Ointment	ss
 Baylen, the Haymaker	rsss
 Bazaar Trader	r
@@ -2426,6 +2428,7 @@ Eccentric Apprentice	rr
 Echo Chamber	rrrru
 Echo Storm	ru
 Echo Tracer	s
+Echo, Perceptive Prodigy	u
 Echocasting Symposium	r
 Echoes of Eternity	u
 Echoing Decay	r
@@ -3539,6 +3542,7 @@ Grizzly Ghoul	r
 Grolnok, the Omnivore	sr
 Grotesque Mutation	s
 Grothama, All-Devouring	r
+Groundskeeper	s
 Groundswell	d
 Grove's Bounty	r
 Grow from the Ashes	u
@@ -3672,6 +3676,7 @@ Haunt of the Dead Marshes	rs
 Haunt the Network	rsr
 Haunted Crossroads	r
 Haunted Dead	rs
+Haunted Fengraf	rr
 Haunted Mire	uur
 Haunted One	r
 Haunted Screen	rrsr
@@ -4545,6 +4550,7 @@ Leech Collector	r
 Legacy's Allure	rs
 Legate Lanius, Caesar's Ace	rs
 Legion Leadership	r
+Legion Loyalist	r
 Legion Stronghold	rr
 Legion Warboss	srr
 Legion's End	rr
@@ -5706,6 +5712,7 @@ Persuasive Interrogators	rr
 Pest Friend	rs
 Pest Infestation	srs
 Pest Problem	s
+Pestbrood Sloth	rs
 Pestermite	rrr
 Pestilence	rr
 Petalmane Baku	rs
@@ -5908,6 +5915,7 @@ Profane Tutor	rurr
 Professional Face-Breaker	rrs
 Professor Hojo	s
 Professor Onyx	urus
+Professor Zei, Anthropologist	ss
 Proft's Eidetic Memory	sr
 Progenitor Exarch	rr
 Progenitor Mimic	rr
@@ -6286,6 +6294,7 @@ Return Upon the Tide	ss
 Return of the Nightstalkers	rr
 Return of the Wildspeaker	rr
 Return to Nature	sss
+Returned Centaur	s
 Reveillark	sr
 Reveka, Wizard Savant	r
 Revelation of Power	sr
@@ -6689,6 +6698,7 @@ Seething Landscape	rru
 Seething Song	r
 Sefris of the Hidden Ways	rs
 Seismic Assault	s
+Seismic Monstrosaur	su
 Seismic Sense	u
 Seize the Day	sr
 Seize the Soul	ssssr
@@ -7240,6 +7250,7 @@ Stay Hidden, Stay Silent	rs
 Steam Augury	rrr
 Steam Vents	uu
 Steamcore Scholar	sr
+Steampath Charger	sr
 Steel Hellkite	sr
 Steel Overseer	s
 Steel Seraph	rrrr
@@ -8203,6 +8214,7 @@ Uncaged Fury	s
 Unclaimed Territory	rur
 Uncontrolled Infestation	r
 Undead Alchemist	rr
+Undead Butler	sds
 Underbridge Warlock	rsr
 Undercellar Sweep	r
 Undercity Necrolisk	ss
@@ -8427,6 +8439,7 @@ Vindicate	s
 Vindictive Lich	rss
 Vindictive Triumph	srr
 Vine Gecko	s
+Vinereap Mentor	ss
 Vines of Vastwood	rr
 Violent Echoes	sr
 Violent Urge	sr
@@ -8584,6 +8597,7 @@ Wax-Wane Witness	s
 Way of the Cryomancer	ru
 Way of the Mind Sculptor	rr
 Wayfarer's Bauble	r
+Waylaying Pirates	s
 Waystone's Guidance	r
 Wayward Angel	s
 We Say Thee Nay!	u
@@ -8751,6 +8765,7 @@ Words of Waste	r
 Words of Wilding	r
 Words of Wind	r
 Words of Worship	r
+World Map	rr
 World Queller	rr
 World at War	rr
 Worldly Tutor	r

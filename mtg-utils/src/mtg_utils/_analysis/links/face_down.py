@@ -252,7 +252,7 @@ def line_reads(card: dict, board: Board) -> tuple[tuple[dict, Board], ...]:
         return ()
     tree = _front_tree(card)
     held = choices.held_by_casting(tree) if tree is not None else ()
-    if not held:
+    if tree is None or not held:
         return ()
     alone = [
         on
@@ -260,8 +260,14 @@ def line_reads(card: dict, board: Board) -> tuple[tuple[dict, Board], ...]:
         if choices.is_casting(one)
         and (on := lines_on(part_of(card, one), board)) is not None
     ]
+    # a line both castings have has one count, the whole copy's: the face-up reading
+    # takes it (``own_counts.once``)
+    up, turned = alone
+    both = own_counts.held_where(card, tree, choices.unit_castings(tree))
+    turned = replace(turned, read_before=turned.read_before | both)
     return tuple(
-        (part_of(card, options), on) for options, on in zip(held, alone, strict=True)
+        (part_of(card, options), on)
+        for options, on in zip(held, (up, turned), strict=True)
     )
 
 

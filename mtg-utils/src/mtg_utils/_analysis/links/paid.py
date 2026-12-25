@@ -43,7 +43,7 @@ import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-from mtg_utils._analysis.links import land_uses
+from mtg_utils._analysis.links import land_uses, own_counts
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cost_changes import FREE_CAST
 from mtg_utils._analysis.links.effect_events import TAPS_ITSELF
@@ -173,6 +173,7 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     # word, its uses, what it kills (none for another effect)
     does: list[tuple[bool, Any, str, float | None, float | None]] = []
     placed: set[int] = set()  # those whose uses are the events they count
+    taken: set[int] = set()  # those whose own count holds that the price was paid
     beside: set[int] = set()  # events read beside a counted effect
     # a one-turn boost whose uses are those it is paid for already
     priced = False
@@ -247,6 +248,8 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                 priced = priced or (own and bool(got.price))
                 if getattr(got, "alongside", False):
                     beside.add(len(does))
+                if own_counts.holds_its_offer(card, got, board):
+                    taken.add(len(does))
                 does.append(
                     (
                         bool(waits) and not gates.waits_on_what_it_gives(got),
@@ -257,10 +260,20 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                     )
                 )
     asked = _on_resolution(link) and any(waits for waits, *_rest in does)
-    chance = board.conditional if asked and not priced else 1.0
-    # an event counted is at the condition already, and the chance is asked below
+    asks = board.conditional if asked and not priced else 1.0
+    # (a count that holds the share that paid is at the chance already)
+    chance = 1.0 if taken else asks
+
+    def used_at(at: int, used: float | None) -> float | None:
+        """``used`` with the chance to be asked below, or already taken off: an event
+        counted is at the condition already."""
+        held = at in placed or at in taken
+        if not used or held == bool(taken):
+            return used
+        return used / asks if held else used * asks
+
     does = [
-        (*one[:3], one[3] / chance, one[4]) if at in placed and one[3] else one
+        (*one[:3], used_at(at, one[3]), one[4])
         for at, one in enumerate(does)
         # the payment is the counted effect's, an event beside it only where none is
         if at not in beside or len(beside) == len(does)

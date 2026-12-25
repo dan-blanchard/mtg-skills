@@ -10978,6 +10978,23 @@ _SELF_REMOVALS: frozenset[str] = frozenset(
 )
 
 
+def after_its_own_end(root: object) -> list[object]:
+    """The effects ``root``'s chain reaches behind the instruction that sacrifices or
+    destroys its own card ("Then if it has no counters on it, sacrifice it and you
+    gain 4 life"): they come with the card's end."""
+    wrapper = getattr(root, "execute", None) or root
+    ended, after = False, []
+    while wrapper is not None:
+        effect = getattr(wrapper, "effect", None)
+        if ended:
+            after.append(effect)
+        ended = ended or (
+            tag_of(effect) in ("Sacrifice", "Destroy") and _removes_self(effect)
+        )
+        wrapper = getattr(wrapper, "sub_ability", None)
+    return after
+
+
 def removes_its_card(unit: AbilityUnit) -> bool | None:
     """Whether an ability removes its own card from the battlefield, and
     under a condition: its cost sacrifices or exiles it ("{5}, {T}, Exile

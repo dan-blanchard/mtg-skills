@@ -13,10 +13,12 @@ from mtg_utils._analysis.links import cost_changes as cc
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import families as fm
-from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
+from mtg_utils._analysis.links.impact import BOARDS, LIMITED
 from mtg_utils.testkit import test_card
 
-LIMITED, BRAWL = BOARDS["limited"], BOARDS["brawl"]
+# (``LIMITED``: the kinds' reading; a card's own count is
+# ``test_links_own_door.py``'s)
+BRAWL = BOARDS["brawl"]
 
 
 def _saved(name, board=LIMITED):
@@ -47,6 +49,7 @@ def test_cascade_takes_a_card_of_lower_mana_value():
     assert [link.most for link in links if link.what == cc.FREE_CAST] == [6]
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_the_saving_that_had_a_use():
     # .334 uses, most from turn 8 on, when about a third of 2.52 more mana is spent
     assert 0.18 < _saved("Hidden Courtyard").yours_used.value < 0.20
@@ -184,6 +187,7 @@ def test_a_land_off_the_top_that_may_be_played_is_still_a_card():
     assert di.cards_gained(test_card("Urza, Lord High Artificer"), LIMITED) > 0.1
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_the_saving_says_it_is_carried_off_limited():
     assert ci.FREE_CAST_CARRIED in _saved("Hidden Courtyard", BRAWL).yours.why
     assert ci.FREE_CAST_CARRIED not in _saved("Hidden Courtyard").yours.why

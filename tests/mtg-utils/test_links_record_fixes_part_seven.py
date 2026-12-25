@@ -38,7 +38,8 @@ from mtg_utils._analysis.links import legacy
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
-from mtg_utils._analysis.links.impact import BOARDS, impact
+from mtg_utils._analysis.links.impact import BOARDS as ALL_BOARDS
+from mtg_utils._analysis.links.impact import LIMITED, impact
 from mtg_utils._card_ir.clause_grammar import (
     UnlessDiscard,
     parked_discard_count,
@@ -47,6 +48,11 @@ from mtg_utils._card_ir.clause_grammar import (
 from mtg_utils._card_ir.crosswalk.reads import effect_arms
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
+
+#: The limited board as it reads a KIND of card (its counts of single cards off): the
+#: figures here are worked by hand from the kinds; a card's own count is
+#: ``test_links_own_door.py``'s.
+BOARDS = {**ALL_BOARDS, "limited": LIMITED}
 
 # ── fix 1: a recovered discard is a card taken ─────────────────────────────────
 
@@ -136,6 +142,7 @@ def test_another_players_parked_discard_is_no_card_of_yours():
         ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_fix_1_numbers(name, board, hand):
     assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
         hand, abs=0.002
@@ -207,6 +214,7 @@ def test_a_creatures_combat_trigger_carries_none():
         ("Restless Spire", "commander", 1.0538 * 0.42 * 0.95 * 0.25),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_fix_2_numbers(name, board, hand):
     assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
         hand, abs=0.002
@@ -236,6 +244,7 @@ def test_the_triggers_own_object_given_up_is_priced():
         ("commander", 0.1285),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_ib_halfheart_keeps_its_reading(board, hand):
     # main's reading, no number moving (G107: no condition; 0.127 on
     # Commander at the condition value, out of the limited and Brawl
@@ -328,6 +337,7 @@ def test_another_players_may_is_aligned_by_whose_gain(name, aligned):
         ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_intets_play_waits_on_its_payment(board, hand):
     assert cards_gained(
         test_card("Intet, the Dreamer"), BOARDS[board]
@@ -509,6 +519,7 @@ _ESCAPED = 1 - 0.30 * 0.75
         ("Wonderscape Sage", "commander", 0.4549),  # repinned: hold's level (slice H)
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_fix_round_1_numbers(name, board, hand):
     assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
         hand, abs=0.002

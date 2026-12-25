@@ -9,10 +9,15 @@ import pytest
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import paid
 from mtg_utils._analysis.links.deaths import card_leave_links
-from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
-from mtg_utils._analysis.links.impact import as_it_ends, impact
+from mtg_utils._analysis.links.impact import BOARDS as ALL_BOARDS
+from mtg_utils._analysis.links.impact import LIMITED, as_it_ends, impact
 from mtg_utils._card_ir.crosswalk.reads import MISSING, final_chapter
 from mtg_utils.testkit import test_card
+
+#: The limited board as it reads a KIND of card (its counts of single cards off): the
+#: figures here are worked by hand from the kinds; a card's own count is
+#: ``test_links_own_door.py``'s.
+BOARDS = {**ALL_BOARDS, "limited": LIMITED}
 
 
 def _figure(name: str, family: str, part: str, board: str = "limited") -> float:
@@ -54,6 +59,7 @@ def _near(got: float, hand: float) -> bool:
         ("Terrarion", "brawl", 0.74),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_what_comes_before_or_with_the_end_is_counted_beside_it(name, board, hand):
     assert _near(_figure(name, "draw", "yours", board), hand)
 
@@ -75,6 +81,7 @@ def test_a_repeating_use_stays_the_alternative_to_the_end():
         ("Tough Cookie", 3.42),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_loss_is_the_price_of_what_another_number_counts(name, hand):
     assert _near(_figure(name, "life", "yours"), hand)
 
@@ -89,10 +96,12 @@ def test_a_loss_is_the_price_of_what_another_number_counts(name, hand):
         ("Summon: Bahamut", "limited", 14.55),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_saga_creature_is_out_until_its_last_chapter(name, board, hand):
     assert _near(_figure(name, "body", "yours", board), hand)
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_saga_creatures_end_comes_with_its_last_chapter():
     fenrir = test_card("Summon: Fenrir")
     (end,) = [x for x in card_leave_links(fenrir) if x.delivery == "state"]
@@ -104,6 +113,7 @@ def test_a_saga_creatures_end_comes_with_its_last_chapter():
     assert _figure("Summon: Fenrir", "leave", "yours") == 0
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_its_own_end_is_read_as_often_as_what_it_buys_is_counted():
     board = BOARDS["limited"]
     from mtg_utils._analysis.links.draws import card_draw_links
@@ -132,12 +142,14 @@ def test_its_own_end_is_read_as_often_as_what_it_buys_is_counted():
     ],
 )
 # the front face's whole body (the curve by size, 2026-12-24); only the back face is a Saga
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_saga_back_face_does_not_end_the_front_body(name, board, hand):
     assert _near(_body(name, board), hand)
 
 
 # a front face that is a Saga creature still ends (the curve by size, 2026-12-24)
 @pytest.mark.parametrize(("board", "hand"), [("limited", 6.07), ("brawl", 3.31)])
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_saga_creature_of_five_chapters_reads_its_stay(board, hand):
     assert _near(_body("Summon: Knights of Round", board), hand)
 
@@ -174,5 +186,6 @@ def test_a_chapter_number_phase_leaves_missing_is_no_chapter():
         ("Heaped Harvest", "mana", "had a use", 1.18, 1.28),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_the_readings_the_review_broke(name, family, part, low, high):
     assert low <= _figure(name, family, part) <= high

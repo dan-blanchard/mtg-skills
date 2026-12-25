@@ -40,7 +40,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.card_reads import of_part, whole
-from mtg_utils._analysis.links import animated, having, land_uses
+from mtg_utils._analysis.links import animated, having, land_uses, own_counts
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import choices as ch
 from mtg_utils._analysis.links import effect_events_impact as ei
@@ -238,11 +238,33 @@ def _why_not(card: dict, asked: pa.Asked, board: Board) -> str:
     return NOTHING_BOUGHT if buys.uses == 0 else OPEN
 
 
+def _line_turns(card: dict, face: str, index: int, board: Board) -> Turns:
+    """When one line is used, by the reading its purchases have: its own count only
+    where a number of what it buys reads that count (``own_counts.READ_BY``)."""
+    if board.own_counts and not _bought_by_its_count(card, f"{face}|{index}", board):
+        board = replace(board, own_counts=False)
+    return ei.unit_use_turns(card, face, index, board)
+
+
+def _bought_by_its_count(card: dict, unit: str, board: Board) -> bool:
+    """Whether a number of what the line ``unit`` buys reads the line's own count."""
+    from mtg_utils._analysis.links import families as fa
+
+    return any(
+        getattr(own_counts.where_read(card, got, board), "own_use", None) is not None
+        for row in fa.FAMILIES
+        if row.counted is not None
+        for side in row.sides
+        for got in row.counted(card, side)
+        if row.unit(got) == unit
+    )
+
+
 def _bought(card: dict, asked: pa.Asked, board: Board) -> tuple[Turns, bool]:
     """(when a game the line is paid for: as often as what it buys is counted, on the
     turns it is used; whether all it buys is points)."""
     face, _bar, index = asked.unit.rpartition("|")
-    own = ei.unit_use_turns(card, face, int(index), board)
+    own = _line_turns(card, face, int(index), board)
     buys = pa.bought(card, asked, board)
     total = sum(n for _t, n in own)
     if not buys.what or not total or buys.uses == 0:
@@ -448,7 +470,7 @@ def _keyword_taps(card: dict, tree: ConceptTree, board: Board) -> list[Price]:
         name = f"{tree.name}|{index}"
         asked = pa.Asked(name, ability_key(tree, index, unit), "triggered:attacks")
         got = Price(name, TAPPED, _SADDLE if saddled else _ENLISTED, needed)
-        used = ei.unit_use_turns(card, tree.name, index, board)
+        used = _line_turns(card, tree.name, index, board)
         _turns, points = _bought(card, asked, board)
         if not _turns:
             out.append(replace(got, word=_why_not(card, asked, board)))
@@ -572,7 +594,7 @@ def _land_exiled(
     (``paid.given``, whose links know a sacrifice alone)."""
     name = f"{tree.name}|{at}"
     asked = pa.Asked(name, ability_key(tree, at, tree.units[at]), "activated")
-    own = sum(n for _t, n in ei.unit_use_turns(card, tree.name, at, board))
+    own = sum(n for _t, n in _line_turns(card, tree.name, at, board))
     used = own * pa.share(card, asked, board, own)
     word = LAND_GONE if used else _why_not(card, asked, board)
     return Price(name, ITSELF, one.leaf, one.count, used, -used, word)
