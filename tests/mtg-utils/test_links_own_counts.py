@@ -232,6 +232,11 @@ _WHOLE = {
         ("Hedge Whisperer|0", oc.CEILING),
         ("Loan Shark|1", oc.CEILING),
         ("Kotori, Pilot Prodigy|0", oc.CEILING),
+        # the same behind the event, where phase wrote it on the instruction
+        ("Sanguine Spy|1", oc.CEILING),
+        ("Avengers Assemble!|0", oc.CEILING),
+        # "if it's your main phase" asks for no card
+        ("All-Out Assault|0", oc.OWN),
         # what it is aimed at stands in every deck
         ("Perilous Snare|0", oc.OWN),
         # a price paid as it was cast: a creature, a kind of permanent; mana is its own
@@ -568,7 +573,7 @@ def test_every_familys_link_can_carry_its_count():
 # ── The file ─────────────────────────────────────────────────────────────────
 
 #: sha256 of data/own_counts.json, written by ``impact/counts-file-3/by-deck/attach.py``
-FILE_SHA256 = "4e869b992395f6eff4d1f2962931cb2128ebf77f4f2b68da88d920059a9df1da"
+FILE_SHA256 = "06f50bae7ce1da3c19c9c5eb83477ff8f573995e33838332ff7e8c6fc6192016"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():
