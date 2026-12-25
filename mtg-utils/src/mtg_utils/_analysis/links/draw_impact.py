@@ -1762,19 +1762,25 @@ def _as_it_counters(link: DrawLink, card: dict, board: Board, note: Note) -> flo
     """The share of a spell's casts, as every spell of its cost is cast, on which the
     counter it is stops a spell: it is cast at a spell alone (CR 601.2c), and what else
     it does comes with that one ("Counter target spell that targets you or a permanent
-    you control. Draw a card": Hindering Light). 1 for any other link, for another mode
-    of the spell, and beside a counter "unless its controller pays": what else that one
-    does comes when they pay as well, and the counter number holds no such cast."""
+    you control. Draw a card": Hindering Light). 1 for any other link; for another line
+    or mode of the spell (Bind to Secrecy's conjured card); beside a counter "unless its
+    controller pays": what else that one does comes when they pay as well, and the
+    counter number holds no such cast; and beside a counter that number does not size
+    (Remand's, a delay): nothing says how often it is cast, and the draw is made all the
+    same."""
     from mtg_utils._analysis.links.counter_impact import share_of_its_casts
     from mtg_utils._analysis.links.countering import card_countering_links
 
     if link.delivery != "spell" or not any(
-        (one.ability, one.option) == (link.ability, link.option) and not one.unless_cost
+        (one.unit, one.option) == (link.unit, link.option) and not one.unless_cost
         for one in card_countering_links(card)
     ):
         return 1.0
+    share = share_of_its_casts(card, link.ability, board)
+    if not share:
+        return 1.0
     _note(note, WITH_ITS_COUNTER)
-    return share_of_its_casts(card, link.ability, board)
+    return share
 
 
 def _over_a_game(

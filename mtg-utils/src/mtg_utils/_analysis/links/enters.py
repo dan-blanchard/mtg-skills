@@ -1531,7 +1531,11 @@ def _beside(found: _Found) -> tuple[str, ...]:
 
 def _keeps(node: object) -> int:
     """How many cards of a look it may take, 0 for any number (phase writes the greatest
-    number it holds)."""
+    number it holds); one where the text bounds their mana values together ("any number
+    of nonland permanent cards with total mana value 4 or less": Ao, the Dawn Sky), LOW
+    where two small ones fit."""
+    if tag_of(getattr(node, "constraint", None)) == "TotalManaValue":
+        return 1
     most, looks = getattr(node, "keep_count", None), getattr(node, "count", None)
     if not isinstance(most, int) or most > (_fixed_count(looks) or SEARCH_COUNT_CAP):
         return 0

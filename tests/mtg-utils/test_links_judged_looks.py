@@ -133,6 +133,27 @@ def test_a_line_reads_the_chance_its_own_condition_has(
     assert low <= figure(name, family, part) <= high
 
 
+# invariant: what a counter's own share must not touch, and a look the kinds do not read
+@pytest.mark.parametrize(
+    ("name", "family", "part", "low", "high"),
+    [
+        # its counter has no figure (the spell is cast again), the draw is made: .74
+        ("Remand", "card draw", "yours", 0.67, 0.82),
+        # the conjured card is the other mode's: .71 at its casts, .04 the drafted one
+        ("Bind to Secrecy", "card draw", "yours", 0.65, 0.82),
+        # one of the six is put, each time it attacks beside another creature
+        ("Arthur, Marigold Knight", "arrivals", "yours creature", 0.41, 0.51),
+        # a total mana value of 4 is read as one card, .977 of its .41 deaths, .82 of the
+        # nonland permanents creatures
+        ("Ao, the Dawn Sky", "arrivals", "yours creature", 0.30, 0.38),
+    ],
+)
+def test_a_line_whose_chance_nobody_counts_is_read_as_it_was(
+    name: str, family: str, part: str, low: float, high: float
+) -> None:
+    assert low <= figure(name, family, part) <= high
+
+
 @pytest.mark.parametrize(
     ("name", "arrives", "never"),
     [

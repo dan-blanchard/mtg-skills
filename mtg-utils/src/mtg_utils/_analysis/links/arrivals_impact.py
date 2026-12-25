@@ -1529,8 +1529,12 @@ def quick_reading(link: EnterLink, card: dict, board: Board) -> LinkArrived | No
         and (other := _asked_otherwise(link, card, board))
     ):
         got, row = other[0], qp.row(other[1])
-    if got is None:
-        got, row = _of_a_kind(link, card, board), qp.row(KIND_ROW)
+    if got is None and (kind := _of_a_kind(link, card, board)) is not None:
+        got, row = kind, qp.row(KIND_ROW)
+    elif got is None and formula == USES and _uses_reads(link, word):
+        # a look each time an unpriced condition is met (Arthur, Marigold Knight): one a
+        # use, though the look may hold none (a little high)
+        got = _by_uses(link, card, board, row)
     if got is None or not any(got.events):
         return None
     if link.class_level:

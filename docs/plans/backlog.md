@@ -9159,5 +9159,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   Nauseam. Claim Jumper's second search is the ladder's `sometimes`: no file counts two lands behind.
 - **A counterspell's own rider falls with the counter's figure** (Hindering Light .10): the counter number for "that targets you or a
   permanent you control" is itself low, and the card is drawn where the spell cannot be countered.
+  Spell Snuff's draw is a line of its own and is not bound to its counter (HIGH).
 - **A creature that begins the game in play** (Quicksilver, Brash Blur) has the event and no points: a copy in the opening hand would
   be cast on an early turn anyway, so its gain is about its one mana; no reading holds that difference.
