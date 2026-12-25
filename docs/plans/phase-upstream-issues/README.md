@@ -4,6 +4,28 @@ Ready-to-post issue bodies generated from `docs/plans/phase-upstream-reports.md`
 
 Numbering: `NN` is the report section; issues found after the report (25 on: the Arena game-log comparison, the graveyard-mirror follow-up, and 27 to 36 from the v0.131.0 pin bump) take the next number, and the table's last column names their source. Sections 12, 15, 16 and 24 hold several unrelated shapes, so they are split into letter-suffixed files (12a-d, 15a-i, 16a-b, 24a-j). Files are never renumbered: a number whose issue phase fixed is retired, not reused. Cards the report names only as "also" / "ledger" / "backlog, not re-checked" are mentioned in an issue's text as "the same shape appears on these cards, not re-quoted here"; Appendix A (ledger rows) and the "Not drafted" list are out of scope here.
 
+## The rules of our own parser: `our-parser-rules.tsv`
+
+One row a sentence pattern our code reads and phase's does not, or reads otherwise: the working list of what may be offered to phase, held to the code by `tests/mtg-utils/test_our_rules_are_listed.py` (its docstring says which new fixes it sees and which it does not). Nothing in it has been posted unless its state says `sent`.
+
+**A row that names a check under `checked` stands only where somebody read phase's own record of the card and the fact is not in it.** An older fix with `-` there has not had that reading. A fact phase writes another way than we do, or that its engine works out from what it writes, is ours to read and gets no row. A mode phase names `Other("CantBeSacrificed")` or `Other("CantPlayLand")` is known to its engine too; one that repeats the sentence is a sentence nobody read.
+
+- `wording` is the pattern in our own words. `ours` is the place in our code (under `mtg-utils/src/mtg_utils/`), or `none` for a sentence we have noted and do not read.
+- `phase` is phase's file, line and function under `crates/phase-parser/src/parser/`, or `not traced`; its source of 2026-12-25 (commit 3c53be8) read as text, nothing in it run.
+- `to_add` opens with what phase's own type definitions say: `form stands:`, `form new since v0.148.0:`, or `no form:` with the type that would hold it. An older fix has `-` until somebody has looked its form up in those definitions, not in what phase writes for other cards. 385 of the rows `to write up` name no form: nobody has looked up what phase's types hold for them, and such a row is no claim to phase yet.
+- `cards` holds every card our parser changes by the rule, over all printed cards; for an older fix the ledger row's own cards, or some examples. The test sees the cards of the committed snapshot and no other: a card outside it is seen by a run over every printed card (the proof kit's).
+- `checked` is the review that read the cards, or the vetting table here (`check-plan-door-2`: a check of phase's types, 2026-12-25). `replaced_by` is the planned rule of our parser that takes an older fix's place. `text` is the draft in this folder, or the issue as filed, ours or another's. Every draft here and every issue of `filed/` stands in the `text` of a row, so there is no second table to look into.
+- `state` is one of: `held`, `to write up`, `checked on phase's newest`, `shown to the owner`, `sent`, `phase reads it`. The last is for what phase has read since, and for the three drafts (15f, 20, 24h) that turned out to be ours.
+- No cell is empty: `-` stands for nothing to say.
+
+Left out is what is ours alone. The test names each such place with its reason:
+
+- `NOT_PHASES`: the fixes of our own older card form, the marks for our own reads, and the fixes whose fact phase's record or engine holds. Seven of these fixes also read one card that phase does lose (Exile; Averna, the Chaos Bloom; Donna Noble; Cogwork Progenitor; Mimeofacture; Blade of the Swarm; Sigrid, God-Favored), and that sentence has its row.
+- `shape_compat.py`, whole, with its canaries: it writes phase's newer forms the way our older reads want them, and blames phase for nothing. `CANARIES_OF_OUR_OWN` names the other canaries of this kind.
+- The ledger rows that wait on our own links ("the links' frontier"), but for the five whose sentence phase does lose.
+
+**The arms of `_analysis/tree_synthesis`.** Each finds a lane's words on a card whose tree has no concept for them. All 130 were sorted over the legal cards with phase v0.148.0: 41 find what phase's record holds (on none of their cards do the words stand in a sentence phase left as words, and one to three cards of each were read against the record), but for one card each of three, whose fact phase loses without saying so (Mimeofacture, Blade of the Swarm, Sigrid, God-Favored: each has its row), 17 fire on no card legal anywhere (nine of them read a token), and 72 also read a sentence phase leaves as words or loses, on some or all of their cards. The rows name the 72 and those three cards, one row a pattern, with examples: a sentence phase leaves as words is phase's own `Unimplemented`, and its count of them is longer than ours.
+
 ## Vetted for filing (2026-11-25, against v0.133.0)
 
 Every draft and every backlog-listed phase misparse without a draft was re-checked against phase v0.133.0 (commit 890e1ee, newest release that day). The bar was the owner's: file only a bug in phase's parser that changes how the card's rules are applied, not one about how this repo reads phase's output.
