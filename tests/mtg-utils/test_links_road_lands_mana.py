@@ -70,6 +70,9 @@ def test_the_token_a_lands_attack_makes_stays():
     assert (mine.brings, other.brings) == (2, 0)
     assert "Token" in mine.body_effects
     assert mb.link_value(den, mine, LIMITED) > mb.link_value(hive, other, LIMITED) > 0
+    # by hand: half a round x .95 x the casts' turns x (a card 3/2's rent, the 5-point
+    # line, and a TOKEN 1/1's stock, the token's step on it): 1.056, not 1.40 as a card's
+    assert 1.05 < mb.link_value(den, mine, LIMITED) < 1.062
 
 
 def test_a_land_found_tapped_costs_less_where_its_use_untaps_it():

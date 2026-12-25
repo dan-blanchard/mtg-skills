@@ -148,7 +148,7 @@ def test_the_turned_up_ability_and_each_body_go_with_their_casting():
         12.1302,
         abs=2e-3,  # the curve by size, 2026-12-24
     )  # from the code
-    assert names[2]["creature body"][0].value < 10
+    assert 9.55 < names[2]["creature body"][0].value < 9.65
 
 
 def _by_option(card: dict, board: str = "limited") -> dict:

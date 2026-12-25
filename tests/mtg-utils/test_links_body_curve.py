@@ -283,10 +283,10 @@ def test_cant_be_blocked_is_measured_by_what_flying_adds_at_the_same_size():
 
 
 def test_the_creatures_that_crew_are_paid_at_their_size():
-    """Own turn 6: crew 1 taps a 1/1 (2.964), crew 2 a 2/2 (4.249) and not two 1/1s
-    (5.929), crew 3 a 3/3 (5.651); under the bands 1 and 2 cost the same."""
+    """Own turn 6, at a token's rents (a body without its text): crew 1 taps a 1/1
+    (2.327), crew 2 a 2/2 (3.649) and not two 1/1s (4.653), crew 3 a 3/3 (4.972)."""
     paid = [crew_rent("yours", needed, 6) for needed in (1, 2, 3)]
-    assert paid == pytest.approx([2.964, 4.249, 5.651], abs=5e-4)
+    assert paid == pytest.approx([2.327, 3.649, 4.972], abs=5e-4)
 
 
 def test_a_keyword_beside_a_known_size_holds_none_of_it():
@@ -320,6 +320,13 @@ def test_a_keyword_beside_a_known_size_holds_none_of_it():
 def test_a_token_is_a_tokens_body_at_its_size(name, worth):
     got = token_bodies(test_card(name), LIMITED).body
     assert got == pytest.approx(worth, abs=5e-3)
+
+
+def test_an_evasive_tokens_premium_is_read_on_a_tokens_line():
+    """Expendable Lackey leaves a 1/1 Fish that can't be blocked: what flying adds to
+    a TOKEN 1/1 (3.47 were it read on a card's line)."""
+    got = token_bodies(test_card("Expendable Lackey"), LIMITED).body
+    assert got == pytest.approx(3.542, abs=0.01)
 
 
 def test_a_token_that_lives_by_its_counters_stays_beside_them_by_kind():
@@ -400,7 +407,7 @@ def test_a_creature_taken_at_the_size_the_card_sets():
 def test_a_permanent_that_becomes_a_creature_is_a_card_of_its_size():
     """Ride the Shoopuf becomes a 7/7 and Rangers' Refueler a 4/4 for good: a card's
     rents, with no token's step."""
-    for name, worth in (("Ride the Shoopuf", 3.716), ("Rangers' Refueler", 9.599)):
+    for name, worth in (("Ride the Shoopuf", 3.716), ("Rangers' Refueler", 10.771)):
         got = animated.presence(test_card(name), LIMITED).value
         assert got == pytest.approx(worth, abs=5e-3)
 

@@ -129,7 +129,10 @@ def test_presence_by_hand(name, limited):
     # the kind's own rent (body slice 2 adds the measured keywords beside it)
     kind = reading.sources[body_presence.KIND_SOURCE]
     assert limited - 1e-5 < kind < limited + 1e-5
-    assert reading.status == "measured"
+    # the file's own status of its largest part: a flier's and a reach body's lines
+    # are stated, the plain ones measured
+    flies = name in ("Serra Angel", "Giant Spider", "Shivan Dragon")
+    assert reading.status == ("stated" if flies else "measured")
 
 
 #: Each body's whole value (its kind's rent and its measured keywords') by hand
@@ -166,7 +169,8 @@ def test_a_body_reads_the_boards_own_timing_and_limiteds_worth_per_cast(
     reading = presence(test_card(name), _BOARDS[board])
     assert hand - 1e-5 < reading.value < hand + 1e-5
     carried = board != LIMITED.name
-    assert reading.status == ("carried" if carried else "measured")
+    on_limited = "stated" if name == "Serra Angel" else "measured"
+    assert reading.status == ("carried" if carried else on_limited)
     assert (body_presence.CARRIED_WORTH_MARK in reading.marks) is carried
 
 
@@ -200,7 +204,7 @@ def test_a_body_stay_written_into_the_file_switches_a_boards_reading_on(
     reading = presence(card, COMMANDER)
     assert reading.value != presence(card, LIMITED).value
     assert reading.value != carried
-    assert reading.status == "measured"
+    assert reading.status == "stated"  # a flier's line, on a board that reads it
     assert body_presence.CARRIED_WORTH_MARK not in reading.marks
 
 

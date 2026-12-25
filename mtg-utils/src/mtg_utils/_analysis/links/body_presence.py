@@ -61,7 +61,8 @@ types or devotion: at each level of the count on each turn (:func:`levels_on`,
 "own timing"). B1.3, a Vehicle: on each own turn it is out (another permanent's
 arrival and stay), the share of turns your creatures have power N or more together
 (:func:`crewable`, the board's count spread and power table) times its body's
-rents LESS the cheapest creatures that crew it (:func:`crew_rent`, CR 702.122a),
+rents LESS the cheapest creatures that crew it (:func:`crew_rent`, at a token's
+rents: a body without its text; CR 702.122a),
 never below 0: a player crews only when it pays. B1.4, a Spacecraft: its body from
 the turn your greatest power a turn has charged it (CR 702.184a, 722.2b) less the
 creature tapped each turn until then, never below 0 a copy. B1.5, "can't attack
@@ -621,8 +622,9 @@ def crewable(needed: int, board: Board, turn: int) -> float:
 
 def _plain_rent(side: str, power: int, turn: int) -> float:
     """The rent of a plain creature of that power and as much toughness: the one
-    tapped (stated; no evasion, no keyword), a card's, as the body it is tapped for."""
-    return size_worth(side, _NEITHER, power + power, turn)
+    tapped (stated; no evasion, no keyword, no text), at a token's rents, the curve's
+    one body without a card's text, which a tapped creature keeps."""
+    return size_worth(side, _NEITHER, power + power, turn, token=True)
 
 
 def crew_rent(side: str, needed: int, turn: int) -> float:
@@ -854,6 +856,17 @@ def status_on(body: CreatureBody, board: Board) -> str:
     """How a reading of ``body`` on ``board`` stands: quick pass where a row of the
     quick pass reads it (:func:`quick_rows`), else :func:`board_status`."""
     return quick_status(body, board_status(board))
+
+
+def _own_status(parts: Mapping[str, float], board: Board) -> str:
+    """On the measured board the file's own status of a body's largest part
+    (:attr:`Presence.parts`): stated (the flat tail's too), carried, else measured;
+    ``carried`` on any other board."""
+    on_board = board_status(board)
+    if on_board != _MEASURED or not parts:
+        return on_board
+    largest = max(parts, key=lambda part: parts[part])
+    return next((s for s in (STATED, CARRIED) if largest.startswith(s)), _MEASURED)
 
 
 def quick_status(body: CreatureBody, otherwise: str) -> str:
@@ -1411,6 +1424,17 @@ def _blocks_lost(body: CreatureBody, condition: float) -> tuple[str, float]:
     return FLIERS_SOURCE, 1 - (keeps if body.flying or body.reach else 0.0)
 
 
+def _as_read(side: str, body: CreatureBody) -> CreatureBody:
+    """``body`` at the size the curve reads it at (:func:`figures_of`): a power of 0
+    has its toughness read no further than the file says, so its keywords' rents
+    (defender's) are those of that size's band."""
+    if max(0, (body.power or 0) - body.counters):
+        return body
+    of = body_presence_input()["curve"][side][class_of(body)]["power 0"]
+    most = of["toughness read as at most"] + body.counters
+    return replace(body, toughness=min(body.toughness or 0, most))
+
+
 def _rents(
     side: str,
     body: CreatureBody,
@@ -1425,7 +1449,7 @@ def _rents(
     (:func:`figures_of`) and each measured keyword's rent, defender's at
     ``held_back``, the share of the time it can't attack, and its evasion's
     premium (:func:`evasion_share` at ``condition``)."""
-    kind = _kind(body)
+    kind = _kind(_as_read(side, body))
     rows = [
         (KIND_SOURCE, status, points)
         for status, points in figures_of(side, body, turn, token=token)
@@ -1742,7 +1766,7 @@ def presence(
     if on is not board:
         marks.append(CARRIED_WORTH_MARK)
     marks += [str(qp.row(row)["mark"]) for row in quick_rows(body)]
-    status = status_on(body, board)
+    status = quick_status(body, _own_status(parts, board))
     if tapped:
         plain = body.tapped_entry == TappedEntry()
         row = qp.row(TAPPED_ROW if plain else STUNNED_ROW)

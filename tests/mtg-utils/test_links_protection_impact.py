@@ -121,9 +121,11 @@ def test_shroud_reads_as_hexproof_with_its_cost_marked():
     hexproof's; that it blocks your own targets is a cost, unsized, marked."""
     wall = test_card("Wall of Denial")
     got = pi.protected(wall, LIMITED)
-    assert _between(got.yours, 2.9309)  # the curve by size, 2026-12-24
-    assert _between(got.split, 0.3057)  # the curve by size, 2026-12-24
-    assert _between(got.redirected, -2.7237)  # the curve by size, 2026-12-24
+    assert _between(
+        got.yours, 3.0435
+    )  # defender's rent at toughness 4, as the body is read
+    assert _between(got.split, 0.3163)  # the same
+    assert _between(got.redirected, -2.8232)  # the same
     assert pi.SHROUD_COST in got.marks
     shroud = pi.shares((_link("Wall of Denial", "shroud"),), "flying large", "split")
     hexproof = pi.shares(
