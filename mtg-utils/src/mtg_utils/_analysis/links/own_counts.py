@@ -562,6 +562,13 @@ def where_read[L](card: dict, link: L, board: Board) -> L:
     return on(card, link, board) if type(link).__name__ in READ_BY else link
 
 
+def holds_its_offer(card: dict, link: object, board: Board) -> bool:
+    """Whether the uses a number reads of ``link`` are those whose "you may" was taken,
+    so what pays for them is paid as often (``paid.bought``)."""
+    counted: Use | None = getattr(where_read(card, link, board), "own_use", None)
+    return counted is not None and counted.holds and counted.accepted is not None
+
+
 def held_lines(card: dict) -> frozenset[str]:
     """The lines of ``card``, as it is read (a way to cast it has not every line of the
     card), whose count takes the place of our reading."""

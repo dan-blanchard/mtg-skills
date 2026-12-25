@@ -115,6 +115,15 @@ def test_a_price_is_paid_as_often_as_its_offer_was_taken():
     )
 
 
+def test_what_is_given_up_for_an_offer_is_given_as_often_as_it_was_taken():
+    """Selfcraft Mechan, "you may sacrifice an artifact. When you do, ... draw a card":
+    .830 arrivals, .827 of them with the offer taken; one artifact for each card."""
+    got = _figures("Selfcraft Mechan")
+    price = got["removal", "yours: paid artifact"]
+    assert price == pytest.approx(0.830 * 0.827, abs=0.003)
+    assert got["card draw", "yours"] == pytest.approx(price * 0.95, abs=0.003)
+
+
 # ── what the count does not hold ─────────────────────────────────────────────
 
 
