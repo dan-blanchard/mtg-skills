@@ -5453,9 +5453,6 @@ _ELF_CARD_TO_HAND_RX = re.compile(
 )
 _ZOMBIE_REFERENCE_PARKED_RX = re.compile(r"\bZombies you control gain\b", re.IGNORECASE)
 _ZOMBIE_GRANT_DROPPED_RX = re.compile(r"\band is a black Zombie\b", re.IGNORECASE)
-_BLOCKED_BY_ZOMBIE_RX = re.compile(
-    r"\bthat blocked or was blocked by a Zombie\b", re.IGNORECASE
-)
 _PERPETUAL_DRAGON_GRANT_RX = re.compile(
     r"\bperpetually becomes a Dragon\b", re.IGNORECASE
 )
@@ -5584,19 +5581,6 @@ BRIDGES.update(
                 ("Nim Deathmantle",),
                 _no_zombie_reference_any_side,
                 _oracle_match(_ZOMBIE_GRANT_DROPPED_RX),
-                scope="any",
-            ),
-            _reference_row(
-                "blocked_by_zombie_dropped",
-                "Zombie",
-                # dropped whole through v0.118.0; phase v0.131.0 parks the whole
-                # spell as a ``block_history_partner`` residue (the exile itself
-                # recovered, the Zombie reference not)
-                "upstream_parse_failure",
-                "Time to Reflect's 'that blocked or was blocked by a Zombie this turn'",
-                ("Time to Reflect",),
-                _no_zombie_reference_any_side,
-                _oracle_match(_BLOCKED_BY_ZOMBIE_RX),
                 scope="any",
             ),
             _reference_row(
@@ -6583,23 +6567,20 @@ BRIDGES.update(
                     key="exile_removal",
                     kind="upstream_parse_failure",
                     todo=_upstream(
-                        "four single-target exiles parked whole (unparsed conditions, "
-                        "a secret choice, a per-player target): Kaya, Spirits' "
-                        "Justice, O-Kagachi, Vengeful Kami, Stalking Leonin, Time to "
-                        "Reflect. Retires card by card on the bump that "
+                        "three single-target exiles parked whole (unparsed "
+                        "conditions, a secret choice, a per-player target): Kaya, "
+                        "Spirits' Justice, O-Kagachi, Vengeful Kami, Stalking "
+                        "Leonin. Retires card by card on the bump that "
                         "types each exile, or once the leave walk reads a recovered "
                         "exile of a target permanent (the link then carries it)"
                     ),
                     census=(
-                        "4 hits / every card the bulk holds, one a clause (Kaya, "
+                        "3 hits / every card the bulk holds, one a clause (Kaya, "
                         "Spirits' Justice, O-Kagachi, Vengeful Kami, Stalking "
-                        f"Leonin, Time to Reflect), {_CENSUS_V148}"
+                        f"Leonin), {_CENSUS_V148}"
                     ),
-                    pins=(
-                        "O-Kagachi, Vengeful Kami",
-                        "Stalking Leonin",
-                        "Time to Reflect",
-                    ),
+                    # (Our own parser reads Time to Reflect.)
+                    pins=("O-Kagachi, Vengeful Kami", "Stalking Leonin"),
                     gap=_parked_target_exile_unlinked,
                     match=_parked_target_exile,
                 ),

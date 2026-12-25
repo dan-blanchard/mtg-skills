@@ -44,3 +44,23 @@ the fact; **Looked for**, the types read and the words they were searched by.
 - **Today**: the line is parked. `SpellsCast`, `LifeLost` and `DamageDealtThisTurn` have this very field; nothing asks it of what
   entered. With "this turn" in the same sentence phase reads it whole (its test `test_you_had_another_enter_this_turn`).
 - **Looked for** on 2026-12-25 in `QuantityRef`, `FilterProp`, `TurnWindow`, `HistoryWindow`, by `last_turn`, `lastturn`, `entered`.
+
+## CombatRelationSubject::AnyMatching
+
+- **Says**: "was blocked by", with a kind behind it (Time to Reflect: "target creature that blocked or was blocked by a Zombie this
+  turn").
+- **Declared** in `types/ability.rs`, `CombatRelationSubject` (which is no longer `Copy`; the filter is boxed for its size):
+
+```rust
+    /// CR 509.1g: any creature matching the filter ("blocked or was blocked by a Zombie this turn"): the partner is a kind, not
+    /// one object. It is asked as it was when it blocked or was blocked, whatever became of it since.
+    AnyMatching(Box<TargetFilter>),
+```
+
+- **Without it**: nothing changes, it is one more value.
+- **Today**: the line is parked (`block_history_partner`). `Source`, `ParentTarget`, `AnaphoricTarget` and `EventParentTarget` are one
+  object each. Turned round, "a Zombie that blocked it" counts the Zombies there are and misses one that died or changed since; the
+  rulings on Time to Reflect and You Cannot Pass! say that such a one still counts.
+- **Looked for** on 2026-12-25 in `CombatRelationSubject`, `CombatRelation`, `FilterProp`, `CombatHistoryScope`, by `block`, `fought`,
+  `matching`, `partner`. Phase's parser says it too, on `HistoryPartner::Filter`: "No relation represents it yet", and "a
+  filter-subject relation could represent it".

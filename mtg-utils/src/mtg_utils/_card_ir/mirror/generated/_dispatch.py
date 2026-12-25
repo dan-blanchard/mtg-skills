@@ -51,11 +51,11 @@ from mtg_utils._card_ir.mirror.generated.g01_root import (
     S_ImmediatePriorSelectedCardOwner,
     S_Impending,
     S_ImposeAdditionalCost,
-    S_Keyword,
     S_Root,
     T_ActivateTagged__Equip,
     T_ActivateTagged__PowerUp,
     T_Announces__Typed,
+    T_AnyMatching__Typed,
     T_Bestow__Mana,
     T_Bestow__NonMana,
     T_Blitz__Mana,
@@ -136,9 +136,10 @@ from mtg_utils._card_ir.mirror.generated.g01_root import (
     T_HexproofFrom__Color,
     T_HexproofFrom__Quality,
 )
-from mtg_utils._card_ir.mirror.generated.g02_keywordabilityactiva import (
+from mtg_utils._card_ir.mirror.generated.g02_keyword import (
     S_abilities,
     S_ability,
+    S_Keyword,
     S_ManaValue,
     S_MaxAttackersEachCombat,
     S_MaxUntapPerType,
@@ -2211,6 +2212,7 @@ GENERATED_BY_KEY: dict[tuple[str, str], type[TypedMirrorNode]] = {
     ("ActivateTagged", "Equip"): T_ActivateTagged__Equip,
     ("ActivateTagged", "PowerUp"): T_ActivateTagged__PowerUp,
     ("Announces", "Typed"): T_Announces__Typed,
+    ("AnyMatching", "Typed"): T_AnyMatching__Typed,
     ("Bestow", "Mana"): T_Bestow__Mana,
     ("Bestow", "NonMana"): T_Bestow__NonMana,
     ("Blitz", "Mana"): T_Blitz__Mana,

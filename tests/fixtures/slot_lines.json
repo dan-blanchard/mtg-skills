@@ -33,5 +33,20 @@
     "slot": "QuantityRef::BattlefieldEntriesThisTurn.window",
     "card": "Ephara, God of the Polis",
     "reading": "6ae657a4e75083b157b386367eaecc7bfd1777ba8c7cdf0cc28b5a647cff5452"
+  },
+  {
+    "slot": "CombatRelationSubject::AnyMatching",
+    "card": "You Cannot Pass!",
+    "reading": "b2f7d044721d04c4d70660fc953044203dbed7ca7811a5a7e2552bfdafc20038"
+  },
+  {
+    "slot": "CombatRelationSubject::AnyMatching",
+    "card": "Time to Reflect",
+    "reading": "7d7386327a4ea6558e181ab020cddab454375c62809400a5270207f59800f567"
+  },
+  {
+    "slot": "CombatRelationSubject::AnyMatching",
+    "card": "Sea Troll",
+    "reading": "8e36db9a633111384bd00293beccb0402ff19296fe993b1fddee5c9a9acbd80d"
   }
 ]

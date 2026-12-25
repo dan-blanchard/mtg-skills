@@ -23,7 +23,7 @@ from mtg_utils._card_ir.mirror.runtime import (
 )
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.mirror.generated.g02_keywordabilityactiva import (
+    from mtg_utils._card_ir.mirror.generated.g02_keyword import (
         U_ability_tag,
     )
     from mtg_utils._card_ir.mirror.generated.g03_activation_restricti import (

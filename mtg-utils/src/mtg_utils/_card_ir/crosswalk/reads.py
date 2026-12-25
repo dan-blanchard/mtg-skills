@@ -2423,11 +2423,25 @@ _ONE_COMBAT_SUBJECTS: frozenset[str] = frozenset(
 )
 
 
+def partner_kind(prop: object) -> object | None:
+    """The kind of creature a ``CombatRelation`` names as the partner in the block
+    ("that blocked or was blocked by a legendary creature this turn": a slot of ours,
+    ``AnyMatching``), or ``None``: its partner is one object of the ability's own
+    (:data:`_ONE_COMBAT_SUBJECTS`), or it is another predicate. The kind says nothing of
+    the creature the predicate stands on."""
+    subject = getattr(prop, "subject", None)
+    a_kind = isinstance(subject, MirrorVariant) and subject.key == "AnyMatching"
+    if tag_of(prop) != "CombatRelation" or not a_kind:
+        return None
+    return cast("MirrorVariant", subject).inner
+
+
 def _in_combat_with_one_object(filt: object) -> bool:
     return any(
         tag_of(prop) == "BlockingSource"
         or (
             tag_of(prop) == "CombatRelation"
+            and partner_kind(prop) is None
             and getattr(prop, "subject", None) in _ONE_COMBAT_SUBJECTS
         )
         for prop in list_field(filt, "properties")
@@ -9765,7 +9779,12 @@ def filter_non_types(filt: object) -> tuple[str, ...]:
 
 
 def has_filter_property(
-    root: object, tag: str, value: str | None = None, *, negated: bool = True
+    root: object,
+    tag: str,
+    value: str | None = None,
+    *,
+    negated: bool = True,
+    partners: bool = True,
 ) -> bool:
     """Whether ANY typed node under ``root`` carries the property ``tag``
     (optionally with ``value``) — the whole-card predicate scan behind the
@@ -9775,13 +9794,18 @@ def has_filter_property(
     / 700.6.
 
     ``negated=False`` leaves out a property a ``Not`` denies ("each noncommander
-    creature" names no commander)."""
+    creature" names no commander), ``partners=False`` one that is asked of the creature
+    another one fought (:func:`partner_kind`), as "destroy target creature that blocked
+    a legendary creature" destroys no legendary one by its words."""
     left_out = {
         id(m)
         for n in _iter_typed_nodes(root)
         if not negated and tag_of(n) == "Not"
         for m in _iter_typed_nodes(getattr(n, "prop", None))
     }
+    if not partners:
+        kinds = map(partner_kind, _iter_typed_nodes(root))
+        left_out |= {id(m) for kind in kinds for m in _iter_typed_nodes(kind)}
     for n in _iter_typed_nodes(root):
         if tag_of(n) != tag or id(n) in left_out:
             continue

@@ -164,7 +164,6 @@ def test_exile_removal_rows_fire_on_their_pins():
     assert {pin for row in bridges_for("exile_removal") for pin in row.pins} == {
         "O-Kagachi, Vengeful Kami",
         "Stalking Leonin",
-        "Time to Reflect",
         "Dispatch",
         "Six-Sided Die",
     }

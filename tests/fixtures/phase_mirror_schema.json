@@ -41,6 +41,31 @@
       }
     },
     {
+      "ckey": "AnyMatching",
+      "tag": "Typed",
+      "count": 1,
+      "fields": {
+        "controller": {
+          "kinds": [
+            "null"
+          ],
+          "seen": 1
+        },
+        "properties": {
+          "kinds": [
+            "list"
+          ],
+          "seen": 1
+        },
+        "type_filters": {
+          "kinds": [
+            "list"
+          ],
+          "seen": 1
+        }
+      }
+    },
+    {
       "ckey": "Bestow",
       "tag": "Mana",
       "count": 42,
@@ -20916,19 +20941,20 @@
     {
       "ckey": "properties",
       "tag": "CombatRelation",
-      "count": 34,
+      "count": 35,
       "fields": {
         "relation": {
           "kinds": [
             "variant1"
           ],
-          "seen": 34
+          "seen": 35
         },
         "subject": {
           "kinds": [
-            "str"
+            "str",
+            "variant1"
           ],
-          "seen": 34
+          "seen": 35
         }
       }
     },
@@ -27572,19 +27598,19 @@
     },
     {
       "ckey": "BlockPairing",
-      "count": 8,
+      "count": 9,
       "fields": {
         "direction": {
           "kinds": [
             "str"
           ],
-          "seen": 8
+          "seen": 9
         },
         "scope": {
           "kinds": [
             "str"
           ],
-          "seen": 8
+          "seen": 9
         }
       }
     },
@@ -34830,6 +34856,9 @@
     ],
     "signal": [
       "Guessed"
+    ],
+    "subject": [
+      "AnyMatching"
     ],
     "target_filter": [
       "Player",

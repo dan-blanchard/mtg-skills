@@ -20,6 +20,12 @@ from mtg_utils._analysis.links import how_many
 from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils._analysis.signals import extract_signals
 from mtg_utils._card_ir import trees
+from mtg_utils._card_ir.crosswalk.reads import (
+    combat_with_one_object,
+    iter_typed_nodes,
+    partner_kind,
+    tag_of,
+)
 from mtg_utils._card_ir.mirror.build import our_nodes, slots_in
 from mtg_utils._card_ir.mirror.infer import infer_schema
 from mtg_utils._card_ir.mirror.loader import MirrorDriftError, fits, strict_load_card
@@ -42,6 +48,7 @@ LINES = json.loads((REPO / "tests/fixtures/slot_lines.json").read_text())
 STILL_OPEN: dict[str, str] = {
     "Hellkite Hatchling": "a static with a condition, 'if it devoured a creature'",
     "Thromok the Insatiable": "the X of the keyword itself, 'devoured this way'",
+    "Sea Troll": "'Activate only if' the card itself fought a blue creature",
 }
 
 ZOMBIES = {
@@ -348,6 +355,9 @@ def test_our_nodes_are_the_shapes_and_the_slots():
         "Hellkite Hatchling",
         "Thromok the Insatiable",
         "Ephara, God of the Polis",
+        "You Cannot Pass!",
+        "Time to Reflect",
+        "Sea Troll",
     ],
 )
 def test_phase_reads_the_line_as_before_canary(card):
@@ -428,6 +438,24 @@ DEVOURED_ALL = {"type": "DevouredCount"}
 DEVOURED_VAMPIRES = {**DEVOURED_ALL, "filter": _of({"Subtype": "Vampire"})}
 
 
+def _in_a_block_with(partner: object, direction: str = "Either") -> dict:
+    pairing = {"direction": direction, "scope": "ThisTurn"}
+    relation = {"BlockPairing": pairing}
+    return {"type": "CombatRelation", "relation": relation, "subject": partner}
+
+
+A_WALL = {"AnyMatching": _of({"Subtype": "Wall"})}
+FOUGHT_A_WALL = "that blocked or was blocked by a Wall this turn"
+
+
+def _with_a_counter(kind: str) -> dict:
+    counters = {"type": "OfType", "data": kind}
+    return {"type": "Counters", "counters": counters, "comparator": "GE", "count": ONE}
+
+
+BOUNTY, WITHERED = _with_a_counter("bounty"), _with_a_counter("M1M1")
+
+
 @pytest.mark.parametrize(
     ("card", "starts", "phrase", "nearest", "form"),
     [
@@ -455,6 +483,9 @@ DEVOURED_VAMPIRES = {**DEVOURED_ALL, "filter": _of({"Subtype": "Vampire"})}
             "this turn",
             "BattlefieldEntriesThisTurn",
         ),
+        # phase reads "blocked or were blocked by it this turn" (Gaze of the Gorgon)
+        ("You Cannot Pass!", "Destroy", "a legendary creature", "~", "CombatRelation"),
+        ("Time to Reflect", "Exile", "a Zombie", "~", "CombatRelation"),
     ],
 )
 def test_the_rest_of_the_line_is_read(card, starts, phrase, nearest, form):
@@ -526,6 +557,30 @@ def test_the_rest_of_the_line_is_read(card, starts, phrase, nearest, form):
             CREATURES_CAME,
             {**CREATURES_CAME, "window": "LastTurn"},
         ),
+        (
+            "Aerial Predation",
+            "Destroy",
+            "with flying",
+            FOUGHT_A_WALL,
+            {"type": "WithKeyword", "value": "Flying"},
+            _in_a_block_with(A_WALL),
+        ),
+        (
+            "Bounty Hunter",
+            "{T}: Destroy",
+            "with a bounty counter on it",
+            FOUGHT_A_WALL,
+            BOUNTY,
+            _in_a_block_with(A_WALL),
+        ),
+        (
+            "Crumbling Ashes",
+            "At the beginning of your upkeep",
+            "with a -1/-1 counter on it",
+            FOUGHT_A_WALL,
+            WITHERED,
+            _in_a_block_with(A_WALL),
+        ),
     ],
 )
 def test_the_phrase_in_a_line_phase_reads_changes_its_one_part(
@@ -537,6 +592,64 @@ def test_the_phrase_in_a_line_phase_reads_changes_its_one_part(
     changed = _put(read, phases, ours)
     assert changed != read
     assert _written(place, place.words.replace(was, now)) == changed
+
+
+def test_the_partner_alone_changes_in_a_block_phase_reads():
+    """Joven's Ferrets, whose second sentence no rule of ours reads."""
+    [first] = [n for n in _nodes(_record("Joven's Ferrets")) if _tapped(n)]
+    itself = _in_a_block_with("Source", "CandidateIsBlocker")
+    assert itself in [*_nodes(first)]
+    phases = {k: v for k, v in first.items() if k != "sub_ability"}
+    place = _place("Joven's Ferrets", "At end of combat")
+    words = "At end of combat, tap all creatures that blocked ~ this turn."
+    assert place.words.startswith(words)
+    assert _written(place, words)["does"] == _said(phases)
+    a_wall = _in_a_block_with(A_WALL, "CandidateIsBlocker")
+    ours = _written(place, words.replace("~", "a Wall"))
+    assert ours["does"] == _said(_put(phases, itself, a_wall))
+
+
+def _tapped(node: dict) -> bool:
+    return (node.get("effect") or {}).get("type") == "SetTapState"
+
+
+@pytest.mark.parametrize(
+    ("words", "read"),
+    [
+        ("Destroy target creature that blocked or was blocked by a Wall this turn.", 1),
+        ("Destroy target creature that was blocked by a Wall this combat.", 1),
+        # when it was is not said, or is another turn
+        ("Destroy target creature that blocked or was blocked by a Wall.", 0),
+        ("Destroy target creature that was blocked by a Wall last turn.", 0),
+        # how many, or one that is itself a target
+        ("Destroy target creature that was blocked by two Walls this turn.", 0),
+        ("Destroy target creature that was blocked by target Wall this turn.", 0),
+        # no partner at all
+        ("Destroy target creature that blocked this turn.", 0),
+        ("Destroy target creature that blocked or was blocked this turn.", 0),
+        # a creature the partner never met
+        ("Destroy target creature that was attacked by a Wall this turn.", 0),
+        ("Destroy target creature that blocked or attacked a Wall this turn.", 0),
+    ],
+)
+def test_other_words_beside_the_block_are_not_read(words, read):
+    assert (_written(_place("You Cannot Pass!", "Destroy"), words) is not None) == read
+
+
+@pytest.mark.parametrize(
+    "card",
+    [
+        # "destroy each creature that blocked or was blocked this turn"
+        "Heat Stroke",
+        # "Each creature that blocked this turn gets -1/-1"
+        "Demonic Stench",
+        # "4 damage to target creature that blocked this turn"
+        "Sizzling Barrage",
+    ],
+)
+def test_a_block_with_no_partner_said_is_no_relation(card):
+    held = {n.get("type") for n in _nodes(corrected_record(_record(card)))}
+    assert "CombatRelation" not in held
 
 
 @pytest.mark.parametrize(
@@ -592,6 +705,8 @@ def test_other_words_beside_last_turn_are_not_read(asked, read):
         ("First Response", "LifeLost"),
         # "if another creature entered the battlefield under your control this turn"
         ("Wary Farmer", "BattlefieldEntriesThisTurn"),
+        # "tap all creatures that blocked this creature this turn"
+        ("Joven's Ferrets", "CombatRelation"),
     ],
 )
 def test_the_nearest_forms_own_line_still_gives_that_form(card, nearest):
@@ -720,3 +835,48 @@ def test_a_card_under_last_turns_condition():
     [figure] = [f for f in _figures("Ephara, God of the Polis", "draw") if f.value]
     assert figure.part == "yours"
     assert 0.47 <= figure.value <= 0.59
+
+
+# ── the kind a creature fought is never the creature itself ─────────────────────
+
+
+def _target(card: str) -> object:
+    [tree] = trees.trees_for(test_card(card), bulk=test_card(card))
+    return next(c.node.target for u in tree.units for c in u.effects)
+
+
+@pytest.mark.parametrize("card", ["You Cannot Pass!", "Time to Reflect"])
+def test_a_partner_of_a_kind_is_no_one_object(card):
+    """What the card itself fights is one creature of one combat; what a kind fought
+    may be many."""
+    [relation] = [
+        n for n in iter_typed_nodes(_target(card)) if tag_of(n) == "CombatRelation"
+    ]
+    assert tag_of(partner_kind(relation)) == "Typed"
+    assert not combat_with_one_object(_target(card))
+
+
+@pytest.mark.parametrize(
+    ("card", "low", "high"),
+    [
+        # by hand: .21 of a side's creatures block when it is attacked, .095 of all are
+        # legendary, .05 of one type: .020 and .0105 of the creatures; of the two or
+        # so that are there one is such by .032 and .017, and a kill comes by .72
+        ("You Cannot Pass!", 0.015, 0.03),
+        ("Time to Reflect", 0.008, 0.016),
+    ],
+)
+def test_a_removal_of_what_a_kind_fought_takes_few(card, low, high):
+    [figure] = [f for f in _figures(card, "leave") if f.part == "theirs" and f.value]
+    assert low <= figure.value <= high
+
+
+def test_a_legendary_partner_is_not_what_is_destroyed():
+    keys = {(s.key, s.scope, s.subject) for s in test_signals("You Cannot Pass!")}
+    assert {("removal", "you", "target"), ("legends_matter", "you", "")} <= keys
+    assert ("destroy_legendary", "any", "") not in keys
+
+
+def test_the_zombie_and_the_exile_are_read_without_the_ledger():
+    keys = {(s.key, s.scope, s.subject) for s in test_signals("Time to Reflect")}
+    assert {("exile_removal", "you", ""), ("subtype_ref", "any", "Zombie")} <= keys

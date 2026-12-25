@@ -85,4 +85,27 @@ SLOTS: tuple[Slot, ...] = (
             ),
         ),
     ),
+    Slot(
+        name="CombatRelationSubject::AnyMatching",
+        looks=(Look(says="AnyMatching"),),
+        nodes=(
+            Node(
+                at="properties",
+                node={
+                    "type": "CombatRelation",
+                    "relation": {
+                        "BlockPairing": {"direction": "Either", "scope": "ThisTurn"}
+                    },
+                    "subject": {
+                        "AnyMatching": {
+                            "type": "Typed",
+                            "type_filters": [{"Subtype": "Zombie"}],
+                            "controller": None,
+                            "properties": [],
+                        }
+                    },
+                },
+            ),
+        ),
+    ),
 )

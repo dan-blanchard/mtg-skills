@@ -74,7 +74,7 @@ ALLOWED: dict[tuple[str, str], int] = {
     ("_analysis/lanes/removal_tutors.py", ".raw"): 1,
     ("_analysis/lanes/stax_and_tempo.py", ".description"): 4,
     ("_analysis/lanes/stax_and_tempo.py", ".raw"): 27,
-    ("_analysis/lanes/triggers_damage.py", ".description"): 9,
+    ("_analysis/lanes/triggers_damage.py", ".description"): 8,
     ("_analysis/lanes/triggers_damage.py", ".raw"): 31,
     ("_analysis/lanes/triggers_damage.py", "recovery.OWN_POWER_RX"): 1,
     ("_analysis/lanes/triggers_damage.py", "recovery.POWER_TO_CREATURE_RX"): 1,

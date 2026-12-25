@@ -59,6 +59,7 @@ from mtg_utils._analysis.links.deaths import (
     DAMAGE_ROUTES,
     EXERTED,
     HOLDER_MAY_PAY,
+    PARTNER,
     ROUTES,
     CounterPlacement,
     DeathLink,
@@ -2106,6 +2107,17 @@ class Board:
             return min(1.0, len(rest.split("|")) * self.one_subtype)
         if kind in fixed:
             return fixed[kind]
+        if kind == PARTNER:
+            # one that fought a legendary creature this turn: a block has two sides, so
+            # as many as block, and of their partners the share of the kind (stated: a
+            # kind blocks and is blocked as often as any)
+            of_kind = 1.0
+            for asked in filter(None, rest.split("&")):
+                share = self._names_one(asked)
+                if share is None:
+                    return None
+                of_kind *= share
+            return self.blocking_in_an_attack * of_kind
         if kind in ("WithKeyword", "WithoutKeyword"):
             has = self.flying if rest == "Flying" else self.one_subtype
             return has if kind == "WithKeyword" else 1 - has
@@ -3727,7 +3739,7 @@ def _waits_for_its_size(card: dict, link: DeathLink, board: Board) -> DeathLink:
 #: ``WasDealtDamageThisTurn``, one that was dealt damage — Fatal Blow, a
 #: kind of its own). A timed kill of them keeps main's reading.
 _COMBAT_NARROWINGS: frozenset[str] = frozenset(
-    {"BlockingSource", "DealtDamageThisTurn"}
+    {"BlockingSource", "DealtDamageThisTurn", PARTNER}
 )
 
 

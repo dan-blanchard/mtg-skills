@@ -172,6 +172,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     opponent_chose_before,
     opponents_carry_out,
     or_arms,
+    partner_kind,
     picked_by_an_opponent,
     picked_on_resolution,
     plain_creatures,
@@ -1773,12 +1774,22 @@ def _spares_commanders(prop: object) -> bool:
     )
 
 
+#: The narrowing of a creature by the kind it fought, and what its partner must be:
+#: ``BlockPartner:HasSupertype:Legendary``.
+PARTNER = "BlockPartner"
+
+
 def _narrowing_token(prop: object) -> str:
     """One filter predicate as a token: its tag, with the colour, keyword or
     supertype it names, or the comparison it makes; a counter comparison with
     the counter's kind ("each nonland permanent without a fate counter on it"
     — Oblivion Stone: ``Counters:EQ:0:fate``)."""
     tag = tag_of(prop) or ""
+    kind = partner_kind(prop)
+    if kind is not None:
+        # "that blocked or was blocked by a legendary creature this turn" (You Cannot
+        # Pass!): what is asked of its partner, never of the creature itself
+        return f"{PARTNER}:{'&'.join(_narrowing(kind))}"
     if tag == "Not" and tag_of(getattr(prop, "prop", None)) == "InTrackedSet":
         # "Choose up to one creature. Destroy the rest." (Duneblast): all but
         # the one its player chose (phase's ``Not{InTrackedSet}``)

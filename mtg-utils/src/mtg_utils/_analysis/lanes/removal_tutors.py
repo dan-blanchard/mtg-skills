@@ -2223,7 +2223,7 @@ def _destroy_legendary(tree: ConceptTree) -> list[Signal]:
     for c in tree.effect_concepts("destroy"):
         target = getattr(c.node, "target", None)
         if target is not None and has_filter_property(
-            target, "HasSupertype", "Legendary"
+            target, "HasSupertype", "Legendary", partners=False
         ):
             return [Signal("destroy_legendary", "any", "", c.raw, tree.name, "high")]
     return []

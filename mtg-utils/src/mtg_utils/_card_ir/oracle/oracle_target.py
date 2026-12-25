@@ -262,12 +262,39 @@ def _sharing(ctx: ParseContext) -> comb.Parser[dict]:
     )
 
 
+#: Which of the two blocked: phase's direction, from the creature spoken of.
+_WAS = comb.alt(lit("was"), lit("were"))
+_BLOCKED = comb.alt(
+    comb.value("Either", say("that blocked or", _WAS, "blocked by")),
+    comb.value("SubjectIsBlocker", say("that", _WAS, "blocked by")),
+    comb.value("CandidateIsBlocker", lit("that blocked")),
+)
+_IN_WHICH = one_of({"this turn": "ThisTurn", "this combat": "ThisCombat"})
+
+
+def _in_a_block(ctx: ParseContext) -> comb.Parser[dict]:
+    """ "that blocked or was blocked by a Zombie this turn": a creature by its partner
+    in a block: this card, or any creature of a kind, a slot of ours. The partner is
+    asked as it was when it blocked, whatever became of it since."""
+    kind = comb.Parser(lambda s: one_kind(ctx).run(s))  # a kind holds this parser
+    any_of = say(ARTICLE, kind).map(lambda read: {"AnyMatching": read[1].node()})
+    whom = comb.alt(comb.value("Source", lit("~")), any_of)
+
+    def paired(read: list) -> dict:
+        direction, subject, scope = read
+        pairing = {"direction": direction, "scope": scope}
+        relation = {"BlockPairing": pairing}
+        return _prop("CombatRelation", relation=relation, subject=subject)
+
+    return say(_BLOCKED, whom, _IN_WHICH).map(paired)
+
+
 def _after_noun(
     ctx: ParseContext, s: str
 ) -> tuple[str | dict | None, list[dict], bool, str]:
     """Whose, the properties, whether a zone was said, and what is left."""
     owner, props, zoned = None, [], False
-    beside = comb.alt(WITH, _sharing(ctx))
+    beside = comb.alt(WITH, _sharing(ctx), _in_a_block(ctx))
     while s[:1] == " ":
         if owner is None and (read := _controller(ctx).run(s[1:])) is not None:
             owner, s = read
