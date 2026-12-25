@@ -16,11 +16,15 @@ import shlex
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import lookups
 from .config import Refuse
 from .launch import header, tree_of
 from .state import Agent, State
+
+if TYPE_CHECKING:
+    from .verdicts import Verdict
 
 GUARD = "hand-back"
 NOT_DONE = "NOT DONE:"
@@ -280,6 +284,13 @@ def _commits(
         yield f"rules cited and never looked up: rules-lookup {shown}"
 
 
+def _read_verdict(agent: Agent) -> Verdict:
+    """An agent's verdict file. One launched with ``TREE: none`` has no commit."""
+    verdicts = importlib.import_module("mtg_utils._guards.verdicts")
+    path = Path(agent.verdict)
+    return verdicts.read(path) if agent.tree else verdicts.read(path, no_commit=True)
+
+
 def _verdict(agent: Agent) -> str | None:
     """What a reviewer's verdict file lacks."""
     if not agent.verdict:  # launched before the guards were on
@@ -290,7 +301,7 @@ def _verdict(agent: Agent) -> str | None:
     if path.stat().st_mtime < agent.started:
         return f"{path} is an older reviewer's: write your own"
     try:
-        importlib.import_module("mtg_utils._guards.verdicts").read(path)
+        _read_verdict(agent)
     except ValueError as e:
         return f"{path}: {e}"
     return None
@@ -354,6 +365,5 @@ def note(event: dict, state: State, settings: dict) -> None:
             KIND, work.head, work.base, 0 if done else 1, clean=not work.dirty
         )
     if kind == "slice-reviewer" and done and agent.verdict:
-        path = Path(agent.verdict)
-        read = importlib.import_module("mtg_utils._guards.verdicts").read(path)
-        state.record_verdict(read.head, read.verdict, path, name, kind)
+        read = _read_verdict(agent)
+        state.record_verdict(read.head, read.verdict, Path(agent.verdict), name, kind)

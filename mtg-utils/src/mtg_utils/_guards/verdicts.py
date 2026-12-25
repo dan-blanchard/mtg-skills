@@ -25,6 +25,8 @@ WORDS = (
     "DOES NOT STAND",
 )
 _HEAD = re.compile(r"[0-9a-f]{40}")
+#: The head of a reviewer launched with ``TREE: none``: a recount works from no commit.
+NO_COMMIT = "none"
 
 
 @dataclass(frozen=True)
@@ -41,8 +43,11 @@ class Verdict:
     no_cards: str
 
 
-def read(path: Path) -> Verdict:
-    """The verdict at ``path``, or one line of ``ValueError`` saying what is wrong."""
+def read(path: Path, *, no_commit: bool = False) -> Verdict:
+    """The verdict at ``path``, or one line of ``ValueError`` saying what is wrong.
+
+    ``no_commit``: its reviewer works from no tree, so ``head`` may be "none". The merge
+    never says so: such a verdict counts for none."""
     path = Path(path).expanduser()
     try:
         held = json.loads(path.read_text(encoding="utf-8"))
@@ -71,7 +76,7 @@ def read(path: Path) -> Verdict:
         return tuple(said)
 
     name, head, word = text("slice"), text("head"), text("verdict")
-    if not _HEAD.fullmatch(head):
+    if not _HEAD.fullmatch(head) and not (no_commit and head == NO_COMMIT):
         raise wrong(f"`head` is no whole commit (40 hex digits): {head[:50]}")
     if word not in WORDS:
         raise wrong(f'`verdict` is "{word[:50]}", not one of {", ".join(WORDS)}')

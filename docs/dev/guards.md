@@ -82,7 +82,8 @@ kept, and the week's count shows which guard is wrong too often. Mend that guard
 
 ## A reviewer's verdict file
 At the path its launch named: `{"slice": "...", "head": "<the 40 letters of the commit>", "verdict": "MERGE", "cards_read":
-[...], "rules_read": [...], "report": "<path>"}`. Where no card was read, `cards_read` is `[]` and `"no_cards"` says
+[...], "rules_read": [...], "report": "<path>"}`.
+A reviewer launched with `TREE: none` (a blind recount) may say `"head": "none"`; such a verdict counts for no merge. Where no card was read, `cards_read` is `[]` and `"no_cards"` says
 why. The other verdicts: `MEND FIRST`, `SEND BACK`, `STANDS`,
 `STANDS WITH MENDS`, `DOES NOT STAND`.
 

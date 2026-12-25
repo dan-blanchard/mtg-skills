@@ -21,7 +21,7 @@ from mtg_utils._guards.state import State
 AGENT, KIND = "a1", "slice-builder"
 
 
-def _read(path: Path) -> SimpleNamespace:
+def _read(path: Path, **_: object) -> SimpleNamespace:
     word = path.read_text().strip()
     if word != "MERGE":
         raise ValueError(f"`{word}` is no verdict")
