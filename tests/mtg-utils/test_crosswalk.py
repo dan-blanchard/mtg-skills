@@ -9172,7 +9172,7 @@ def test_facedown_matters_turn_face_up_effect():
         "Kadena, Slinking Sorcerer",  # ETB draw on a face-down creature
         "Karlov Watchdog",  # static mode CantBeTurnedFaceUp (CR 708.3)
         "Paranormal Analyst",  # trigger_event manifestdread (CR 701.62)
-        "Smoke Teller",  # Unimplemented{name=look} "target face-down..."
+        "Smoke Teller",  # LookAtFaceDown w/ FaceDown property (CR 708.5)
         "Exiled Doomsayer",  # morph-cost tax (CR 702.37a)
     ],
 )
@@ -9180,7 +9180,7 @@ def test_facedown_matters_recovered_structural(name):
     """Genuine face-down PAYOFF/reference cards the batch-6 structural arms
     (FaceDown-typed marker deep scan, ``manifestdread``/``turnfaceup``
     trigger events, ``EnchantedIsFaceDown``/``CantBeTurnedFaceUp`` typed
-    modes, and the ``look``/``turn``-named Unimplemented residue reads)
+    modes, and the ``turn``-named Unimplemented residue reads)
     recover — none of these fire via the last-resort text fallback."""
     assert ("facedown_matters", "you", "") in _idents(name)
 

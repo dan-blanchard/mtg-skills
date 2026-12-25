@@ -121,4 +121,22 @@ SLOTS: tuple[Slot, ...] = (
         looks=(Look(says="DoubleFaced"),),
         nodes=(Node(at="properties", node={"type": "DoubleFaced"}),),
     ),
+    Slot(
+        name="Effect::LookAtFaceDown",
+        looks=(Look(says="LookAtFaceDown"),),
+        nodes=(
+            Node(
+                at="effect",
+                node={
+                    "type": "LookAtFaceDown",
+                    "target": {
+                        "type": "Typed",
+                        "type_filters": ["Creature"],
+                        "controller": None,
+                        "properties": [{"type": "FaceDown"}],
+                    },
+                },
+            ),
+        ),
+    ),
 )

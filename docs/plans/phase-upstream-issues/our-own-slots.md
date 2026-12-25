@@ -97,3 +97,20 @@ the fact; **Looked for**, the types read and the words they were searched by.
 - **Looked for** on 2026-12-25 in `FilterProp`, `TypeFilter`, `CoreType`, `SharedQuality`, by `face`, `layout`, `modal`, `transform`,
   `double`. Phase's own test (`oracle_tests.rs`, `overgrown_pest_declines_unreadable_look_selection`) says that the sentence is left
   unread.
+
+## Effect::LookAtFaceDown
+
+- **Says**: "look at", with a face-down creature behind it (Smoke Teller: "look at target face-down creature").
+- **Declared** in `types/ability.rs`, `Effect`, beside `TurnFaceUp`:
+
+```rust
+    /// CR 708.5: the controller looks at the chosen face-down object, once, as the ability resolves. `StaticMode::MayLookAtFaceDown`
+    /// is the lasting permission.
+    LookAtFaceDown { target: TargetFilter },
+```
+
+- **Without it**: nothing changes, it is one more effect.
+- **Today**: the line is parked (`unparsed_verb_arguments`). `Reveal` shows the card to every player. `StaticMode::MayLookAtFaceDown`
+  lets a player look at any time for as long as it lasts; the ruling on Smoke Teller says that this look is once, as the ability
+  resolves, and gives no leave to look again.
+- **Looked for** on 2026-12-25 in `Effect`, `StaticMode`, by `look`, `facedown`, `face`, `reveal`.

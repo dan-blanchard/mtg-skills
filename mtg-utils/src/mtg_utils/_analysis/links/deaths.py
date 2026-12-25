@@ -485,6 +485,7 @@ NO_LEAVE_EFFECTS: frozenset[str] = frozenset(
         # draw, life, mana, library, hand and graveyard cards
         "Draw",
         "GainLife",
+        "LookAtFaceDown",
         "LoseLife",
         "SetLifeTotal",
         "ExchangeLifeTotals",

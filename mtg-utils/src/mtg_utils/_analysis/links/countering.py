@@ -300,6 +300,7 @@ NO_COUNTER_EFFECTS: frozenset[str] = frozenset(
         "Intensify",
         "Investigate",
         "Learn",
+        "LookAtFaceDown",
         "LoseAllPlayerCounters",
         "LoseLife",
         "LoseTheGame",

@@ -36,6 +36,7 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
 )
 from mtg_utils._card_ir.oracle.oracle_quantity import OF_THE_SOURCE, amount
 from mtg_utils._card_ir.oracle.oracle_target import (
+    FACE_DOWN,
     Filter,
     Thing,
     already_named,
@@ -301,6 +302,22 @@ def choose(ctx: ParseContext) -> comb.Parser[Body]:
     return map_opt(say("choose", comb.alt(one_thing(ctx), one)), body)
 
 
+def look_at(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "Look at target face-down creature": you alone see what it is, once, as the
+    instruction is followed (the leave to look at any time is phase's static). A slot of
+    ours. A look at a hand or a library is another instruction."""
+
+    def body(read: list) -> Body | None:
+        thing = read[0]
+        kinds = thing.node.get("filters") or (thing.node,)
+        hidden = all(FACE_DOWN in kind.get("properties", ()) for kind in kinds)
+        if thing.said != "target" or not hidden:
+            return None
+        return on(thing, {"type": "LookAtFaceDown", "target": thing.node})
+
+    return map_opt(say("look at", one_thing(ctx)), body)
+
+
 def _sacrificed(target: dict, count: int) -> dict:
     return {"type": "Sacrifice", "target": target, "count": fixed(count)}
 
@@ -561,6 +578,7 @@ ARMS: tuple[Arm, ...] = (
     tap_or_untap,
     destroy,
     choose,
+    look_at,
     sacrifice,
     transform,
     endure,

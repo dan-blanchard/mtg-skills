@@ -489,6 +489,7 @@ NO_DRAW_EFFECTS: frozenset[str] = frozenset(
         "HordePlayCard",
         "Incubate",
         "Intensify",
+        "LookAtFaceDown",
         "LoseAllPlayerCounters",
         "LoseLife",
         "LoseTheGame",

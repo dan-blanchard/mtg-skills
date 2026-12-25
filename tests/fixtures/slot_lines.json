@@ -93,5 +93,15 @@
     "slot": "FilterProp::DoubleFaced",
     "card": "The Golden-Gear Colossus",
     "reading": "ed15c78896a24b21c0e02da08a2354005e0562b302d4cea6b8a9ed8189b73869"
+  },
+  {
+    "slot": "Effect::LookAtFaceDown",
+    "card": "Smoke Teller",
+    "reading": "421362f1e8a41bde99615fea7a9684fa07d15f578e941cfbbfde9bf5f098f693"
+  },
+  {
+    "slot": "Effect::LookAtFaceDown",
+    "card": "Aven Soulgazer",
+    "reading": "421362f1e8a41bde99615fea7a9684fa07d15f578e941cfbbfde9bf5f098f693"
   }
 ]

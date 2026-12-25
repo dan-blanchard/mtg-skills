@@ -407,6 +407,7 @@ NO_LIFE_EFFECTS: frozenset[str] = frozenset(
         "Intensify",
         "Investigate",
         "Learn",
+        "LookAtFaceDown",
         "LoseAllPlayerCounters",
         "LoseTheGame",
         "Mana",

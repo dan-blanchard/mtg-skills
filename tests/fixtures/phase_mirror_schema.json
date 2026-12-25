@@ -13570,6 +13570,19 @@
     },
     {
       "ckey": "effect",
+      "tag": "LookAtFaceDown",
+      "count": 1,
+      "fields": {
+        "target": {
+          "kinds": [
+            "tagged"
+          ],
+          "seen": 1
+        }
+      }
+    },
+    {
+      "ckey": "effect",
       "tag": "LoseAllPlayerCounters",
       "count": 2,
       "fields": {
@@ -21143,7 +21156,7 @@
     {
       "ckey": "properties",
       "tag": "FaceDown",
-      "count": 40,
+      "count": 41,
       "fields": {}
     },
     {
@@ -26088,7 +26101,7 @@
     {
       "ckey": "target",
       "tag": "Typed",
-      "count": 16066,
+      "count": 16067,
       "fields": {
         "controller": {
           "kinds": [
@@ -26096,19 +26109,19 @@
             "str",
             "variant1"
           ],
-          "seen": 16066
+          "seen": 16067
         },
         "properties": {
           "kinds": [
             "list"
           ],
-          "seen": 16066
+          "seen": 16067
         },
         "type_filters": {
           "kinds": [
             "list"
           ],
-          "seen": 16066
+          "seen": 16067
         }
       }
     },

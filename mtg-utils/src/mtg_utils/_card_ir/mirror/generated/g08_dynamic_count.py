@@ -1413,6 +1413,12 @@ class T_effect__Learn(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_effect__LookAtFaceDown(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "LookAtFaceDown"
+    target: U_target
+
+
+@dataclass(frozen=True)
 class T_effect__LoseAllPlayerCounters(TypedMirrorNode):
     _tag: ClassVar[str | None] = "LoseAllPlayerCounters"
     target: U_target
@@ -2292,6 +2298,7 @@ type U_effect = (
     | T_effect__Intensify
     | T_effect__Investigate
     | T_effect__Learn
+    | T_effect__LookAtFaceDown
     | T_effect__LoseAllPlayerCounters
     | T_effect__LoseLife
     | T_effect__LoseTheGame

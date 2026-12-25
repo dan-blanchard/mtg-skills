@@ -392,6 +392,8 @@ def test_our_nodes_are_the_shapes_and_the_slots():
         "Nick Fury, Agent of S.H.I.E.L.D.",
         "Tetzin, Gnome Champion",
         "The Golden-Gear Colossus",
+        "Smoke Teller",
+        "Aven Soulgazer",
     ],
 )
 def test_phase_reads_the_line_as_before_canary(card):
@@ -525,6 +527,8 @@ BOUNTY, WITHERED = _with_a_counter("bounty"), _with_a_counter("M1M1")
         ("You Cannot Pass!", "Destroy", "a legendary creature", "~", "CombatRelation"),
         ("Time to Reflect", "Exile", "a Zombie", "~", "CombatRelation"),
         ("Grave Scrabbler", "When ~ enters", "madness", "prowl", "CastVariantPaid"),
+        ("Smoke Teller", "{1}{U}", "Look at", "Destroy", "Destroy"),
+        ("Aven Soulgazer", "{2}{W}", "Look at", "Tap", "SetTapState"),
     ],
 )
 def test_the_rest_of_the_line_is_read(card, starts, phrase, nearest, form):
@@ -830,6 +834,8 @@ def test_other_words_beside_last_turn_are_not_read(asked, read):
         ("Latchkey Faerie", "CastVariantPaid"),
         # "a creature spell that has an Adventure"
         ("Edgewall Innkeeper", "HasAdventure"),
+        # "you may reveal that card and put it into your hand"
+        ("Amareth, the Lustrous", "Reveal"),
     ],
 )
 def test_the_nearest_forms_own_line_still_gives_that_form(card, nearest):

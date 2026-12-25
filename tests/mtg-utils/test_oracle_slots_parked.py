@@ -6,16 +6,27 @@ every slot."""
 import copy
 
 import pytest
-from test_oracle_slots import _nodes, _of, _put, _record
+from test_links_silent_clauses import _silent
+from test_oracle_slots import (
+    _nodes,
+    _of,
+    _phases,
+    _place,
+    _put,
+    _record,
+    _written,
+)
 
+from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import card_kinds
 from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import LIMITED
+from mtg_utils._analysis.links.families import card_row
 from mtg_utils._card_ir.oracle import read_own_words
 from mtg_utils._card_ir.oracle.walk import links, places
 from mtg_utils._card_ir.trees import corrected_record
-from mtg_utils.testkit import test_card
+from mtg_utils.testkit import test_card, test_signals
 
 # ── a double-faced card, taken of the cards looked at ───────────────────────────
 
@@ -154,3 +165,64 @@ def test_overgrown_pest_finds_a_land_or_a_double_faced_card():
     assert 0.94 <= di.link_cards(look, 4).gained <= 0.98
     every = di.link_draws(look, test_card("Overgrown Pest"), LIMITED)
     assert 0.74 <= every.gained <= 0.82
+
+
+# ── a look at a face-down creature ──────────────────────────────────────────────
+
+FACE_DOWN = {**_of("Creature"), "properties": [{"type": "FaceDown"}]}
+
+
+@pytest.mark.parametrize(
+    ("card", "starts", "was", "target"),
+    [
+        ("Nosy Goblin", "{T}", "Destroy target face-down", FACE_DOWN),
+        ("Murder", "Destroy", "Destroy target", _of("Creature")),
+        ("Assassinate", "Destroy", "Destroy target tapped", None),
+    ],
+)
+def test_a_look_in_the_place_of_a_kill_changes_the_one_effect(
+    card, starts, was, target
+):
+    place = _place(card, starts)
+    read = _phases(place)
+    assert _written(place, place.words) == read
+    target = target or {**_of("Creature"), "properties": [{"type": "Tapped"}]}
+    phases = {"type": "Destroy", "target": target}
+    looks = {"type": "LookAtFaceDown", "target": FACE_DOWN}
+    changed = _put(read, phases, looks)
+    assert changed != read
+    now = place.words.replace(was, "Look at target face-down")
+    assert _written(place, now) == changed
+
+
+@pytest.mark.parametrize(
+    ("words", "read"),
+    [
+        ("Look at target face-down creature.", True),
+        ("Look at target creature.", False),
+        ("Look at target face-down creature an opponent controls.", True),
+        ("Look at target face-up creature.", False),
+        ("Look at each face-down creature.", False),
+        ("Look at target face-down creature any time.", False),
+        ("You may look at target face-down creature.", True),
+        ("Look at target face-down creature or player's hand.", False),
+        ("Look at target opponent's hand.", False),
+        ("Look at target face-down creature, then draw a card.", True),
+    ],
+)
+def test_other_words_of_a_look_are_not_read(words, read):
+    place = _place("Smoke Teller", "{1}{U}")
+    assert (_written(place, "{1}{U}: " + words) is not None) == read
+
+
+@pytest.mark.parametrize("card", ["Smoke Teller", "Aven Soulgazer"])
+def test_a_look_is_information_alone(card):
+    """A stated zero: the unit is filed, and nothing of the card stays parked."""
+    assert "Unimplemented" not in {
+        n.get("type") for n in _nodes(corrected_record(_record(card)))
+    }
+    got = ac.classify(card_row(test_card(card), LIMITED))
+    assert [a.sub for a in got if a.sub.startswith("N18")] == ["N18 information alone"]
+    assert _silent(test_card(card)) == set()
+    # and it is still a card that asks for face-down creatures
+    assert "facedown_matters" in {s.key for s in test_signals(card)}

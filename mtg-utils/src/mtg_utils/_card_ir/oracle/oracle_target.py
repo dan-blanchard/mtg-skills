@@ -102,6 +102,8 @@ def _prop(kind: str, /, **held: object) -> dict:
 
 _NON_TYPES = {f"non{t.lower()}": {"Non": t} for t in (*PERMANENT_TYPES, *SPELL_TYPES)}
 _NON_COLORS = {f"non{c.lower()}": _prop("NotColor", color=c) for c in COLORS}
+#: An object with its face down (CR 708.2).
+FACE_DOWN = _prop("FaceDown")
 #: The adjectives one object is said to be ("if it's tapped"), with the property each
 #: adds, phase's ``FilterProp``.
 STATES_OF_ONE = {
@@ -126,6 +128,7 @@ _STATES = {
     "nonbasic": _prop("NotSupertype", value="Basic"),
     # a slot of ours: any card with two faces, whichever is up (CR 712.1)
     "double-faced": _prop("DoubleFaced"),
+    "face-down": FACE_DOWN,
     **_NON_COLORS,
 }
 _ADJECTIVE = comb.alt(
