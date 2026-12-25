@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils import testkit
-from mtg_utils._analysis.links import card_kinds, mana_use
+from mtg_utils._analysis.links import card_kinds, learned, mana_use
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, Board
 from mtg_utils._analysis.value_readout import card_readout
 
@@ -69,6 +69,21 @@ def test_a_copy_with_its_own_name_meets_no_legend_rule(name: str) -> None:
     """CR 704.5j asks for the same name: a copy that keeps its own, or of a card in a
     graveyard, puts nothing of yours there."""
     assert figure(name, "removal", "yours, if aimed at your own") == 0
+
+
+@pytest.mark.parametrize("name", ["Tiger-Dillo", "Topiary Stomper"])
+def test_a_bar_on_attacking_is_the_bodys_alone(name: str) -> None:
+    kinds = [
+        one.kind for one in learned.learned_lines(testkit.test_card(name), LIMITED)
+    ]
+    assert "N1" not in kinds
+    assert figure(name, "creature body", "yours") > 0
+
+
+def test_a_bar_the_body_does_not_weigh_stays_a_learned_line() -> None:
+    # invariant: a body with no figure weighs nothing by its bar
+    card = testkit.test_card("Sab-Sunen, Luxa Embodied")
+    assert "N1" in [one.kind for one in learned.learned_lines(card, LIMITED)]
 
 
 def test_only_limited_reads_a_cards_own_sets() -> None:

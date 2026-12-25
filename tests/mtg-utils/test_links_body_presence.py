@@ -421,6 +421,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/how_many.py",
         "_analysis/links/impact.py",
         # the locked body, on their kinds' stocks (batch B3)
+        # a bar on attacking the body's number weighs is no second drawback
+        "_analysis/links/learned.py",
         "_analysis/links/lock_impact.py",
         # an amass of X, X the card's own power: its printed power (batch B3)
         "_analysis/links/made_body_impact.py",
