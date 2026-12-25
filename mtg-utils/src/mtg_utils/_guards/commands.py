@@ -77,16 +77,23 @@ class Step:
         return [_parts(entry) for entry in [*self.settings["keep"], str(folder())]]
 
     def put(
-        self, instead: str, said: Callable[[], list[str]], *, writes: bool = False
+        self,
+        what: str,
+        instead: str,
+        said: Callable[[], list[str]],
+        *,
+        writes: bool = False,
     ) -> Refuse:
         """What only the owner allows: a question from the main session, in three lines
         (what happens, how big it is, whether it can be made again). An agent is
-        refused: ``instead`` is what it does. ``writes``: a redirect may be."""
+        refused: ``instead`` is what it does. A refusal opens with ``what`` it means.
+        ``writes``: a redirect may be."""
         if self.agent:
-            return Refuse(instead)
+            return Refuse(f"{what}: {instead}")
         if not self.alone or (self.redirects and not writes):
             return Refuse(
-                "this needs the owner's yes: send it alone, as one plain command (no"
+                f"{what}: this needs the owner's yes: send it alone, as one plain"
+                " command (no"
                 " `;`, `&&`, pipe, `$(...)` or redirect), in a mode that asks him"
             )
         return Ask("\n".join(said()))
@@ -233,7 +240,7 @@ def _delete(step: Step, command: Command) -> Refuse | None:
         asked.append(path)
     if not asked:
         return None
-    return step.put(_NOT_YOURS, lambda: _what_goes(asked, step))
+    return step.put(_names(asked), _NOT_YOURS, lambda: _what_goes(asked, step))
 
 
 _UNTOLD = (
@@ -242,12 +249,15 @@ _UNTOLD = (
 _NOT_YOURS = "not yours to delete: name it in your hand-back"
 
 
-def _what_goes(paths: list[str], step: Step) -> list[str]:
+def _names(paths: list[str]) -> str:
     home = os.path.expanduser("~")  # noqa: PTH111
-    names = ", ".join(re.sub(rf"^{re.escape(home)}(?=/)", "~", p) for p in paths)
+    return ", ".join(re.sub(rf"^{re.escape(home)}(?=/)", "~", p) for p in paths)
+
+
+def _what_goes(paths: list[str], step: Step) -> list[str]:
     kept = any(_kept(p, step) for p in paths)
     return [
-        f"delete {names} for good?",
+        f"delete {_names(paths)} for good?",
         f"{_size(paths)}.",
         "It is on the list of what cannot be made again"
         if kept
@@ -473,7 +483,7 @@ def _gh(step: Step, command: Command) -> str | Refuse | None:
         return _WROTE if _api_writes(words, command.here or "") else None
     if what == ["pr", "merge"]:
         n = next((w for w in words if w.isdigit()), "")
-        return step.put(_PUSHED, lambda: _pull(n)) if n else _PUSHED
+        return step.put(f"`gh pr merge {n}`", _PUSHED, lambda: _pull(n)) if n else _PUSHED
     if what[:1] == ["repo"] and what[1:] and what[1] in _REPO_WRITES:
         return _WROTE
     if (
@@ -611,6 +621,7 @@ def _uv(step: Step, command: Command) -> Refuse | None:
     what = " ".join(words[2:]) or "everything" * (words[1] == "clean") or "what is old"
     cache = os.environ.get("UV_CACHE_DIR") or os.path.expanduser("~/.cache/uv")  # noqa: PTH111
     return step.put(
+        f"`uv cache {words[1]}`",
         "the package cache is in use by programs that run from it: leave it",
         lambda: [
             f"clear uv's package cache of {what}?",
@@ -664,6 +675,17 @@ def _guards(step: Step, command: Command) -> str | None:
         return f"`dev-guards {what}` is the method checker's word alone: launch one"
     if what == "install" and step.agent:
         return "the hooks are installed by the coordinator alone"
+    if what == "install" and "--settings" in command.words:
+        # it rewrites the work folders and the keep list: loosening is the owner's
+        return step.put(
+            "`dev-guards install --settings`",
+            "",  # an agent was refused above
+            lambda: [
+                f"change what the guards let go, by `{' '.join(command.words)}`?",
+                "It rewrites the work folders and the list of what is kept",
+                "No copy of the old list is kept",
+            ],
+        )
     return None
 
 
@@ -731,8 +753,9 @@ def _files(step: Step, paths: list[str]) -> str | Refuse | None:
                 f"It is {what}, and decides what they stop.",
                 back,
             ]
-            instead = f"{what} ({path}): the owner's. Name the change in your hand-back"
-            return step.put(instead, lambda said=said: said, writes=len(paths) == 1)
+            instead = f"{what}: the owner's. Name the change in your hand-back"
+            one = len(paths) == 1
+            return step.put(path, instead, lambda said=said: said, writes=one)
     return None
 
 
@@ -783,6 +806,8 @@ def guard(event: dict, _: State, settings: dict) -> Refuse | None:
         for rule in RULES:
             said = rule(step, command)
             if isinstance(said, str):
+                if rule is not _writes and said[:1] != "`":  # those name it
+                    said = f"`{' '.join(command.words)[:60]}`: {said}"
                 return Refuse(said)
             if isinstance(said, Ask):
                 asked = asked or said

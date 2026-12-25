@@ -321,6 +321,44 @@ def test_a_question_names_all_that_goes_and_a_refusal_beats_it(world: World):
         assert why in said
 
 
+@pytest.mark.parametrize(
+    ("command", "kind", "opens"),
+    [
+        ("rm -rf ~/Documents/photos", "slice-builder", "~/Documents/photos: not yours"),
+        ("rm -rf ~/Documents/photos; ls", "", "~/Documents/photos: this needs"),
+        ("uv cache prune", "slice-builder", "`uv cache prune`: the package cache"),
+        ("uv cache prune; ls", "", "`uv cache prune`: this needs"),
+        ("gh pr merge 3; ls", "", "`gh pr merge 3`: this needs"),
+        ("gh pr merge", "", "`gh pr merge`: nothing is pushed"),
+        ("cd {tree} && git stash", "", "`git stash`: git's stashes"),
+        ("cd {tree} && pkill -f x", "", "`pkill -f x`: a program is not stopped"),
+        ("git -C {main} clean -fd", "", "`git clean` by hand"),
+        ("rm {temp}/guards/config.json", "slice-builder", "{temp}/guards/config.json: "),
+        ("dev-guards install --settings x.json; ls", "", "`dev-guards install --se"),
+        ("dev-guards install --settings x.json", "slice-builder", "`dev-guards inst"),
+    ],
+)
+def test_a_refusal_opens_with_what_it_means_once(
+    world: World, command: str, kind: str, opens: str
+):
+    said = _ask(world, command, kind=kind)
+    opens = opens.replace("{temp}", str(world.temp))
+    assert said.startswith(opens)
+    assert said.count(opens) == 1
+
+
+def test_new_folders_and_a_new_keep_list_are_the_owners_to_give(world: World):
+    for command in (
+        "dev-guards install --settings /x/s.json",
+        "uv run dev-guards install --settings /x/s.json",
+    ):
+        said = _ask(world, command, kind="")
+        assert said.startswith("ASK: change what the guards let go, by `dev-guards")
+        assert len(said.split("\n")) == 3
+        assert "the coordinator alone" in _ask(world, command)
+    assert _ask(world, "dev-guards install", kind="") == ""
+
+
 def test_other_capitals_hide_nothing_that_is_kept(world: World, monkeypatch):
     """A Mac's disk tells none apart."""
     monkeypatch.setattr(commands, "_folder", lambda _: True)
