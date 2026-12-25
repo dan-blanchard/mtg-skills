@@ -129,6 +129,32 @@ def test_a_creature_is_chosen_where_you_discarded():
     assert picked["condition"]["signal"] == "OptionalEffectPerformed"
 
 
+APART = {
+    "type": "SharesQuality",
+    "quality": "Power",
+    "reference": None,
+    "relation": "DoesNotShare",
+}
+
+
+@pytest.mark.parametrize("name", ["Sigarda's Vanguard", "Sigardian Zealot"])
+def test_a_set_of_creatures_with_different_powers(name):
+    """No target (CR 115.10a): a set you choose, of any number, no two alike."""
+    before, after = _records(name)
+    body = after["triggers"][0]["execute"]
+    effect = body["effect"]
+    assert effect["type"] == "ChooseObjectsIntoTrackedSet"
+    assert (effect["min"], effect["max"]) == (0, None)
+    assert effect["chooser"] == {"type": "Controller"}
+    assert _said(effect["filter"]) == [(["Creature"], None, [APART])]
+    # phase kept "any number of" as a number of targets: it is the set's
+    old = before["triggers"][0]["execute"]
+    assert old["multi_target"] == {"min": 0, "max": None}
+    assert body["multi_target"] is None
+    # what is done to the set stays as phase has it
+    assert body["sub_ability"] == old["sub_ability"]
+
+
 @pytest.mark.parametrize(
     ("words", "held"),
     [
@@ -229,6 +255,23 @@ def test_a_size_of_its_own_and_one_beside_another(words, held):
         # phase has another choice for a card that lies in a zone, and for several
         ("Choose a creature card in your graveyard.", "Choose a creature you control."),
         ("Choose two creatures you control.", "Choose a creature you control."),
+        # a set says how many, and by what no two of it are alike
+        (
+            "Choose any number of creatures.",
+            "Choose any number of creatures with different powers.",
+        ),
+        (
+            "Choose any number of creatures with different toughnesses.",
+            "Choose any number of creatures with different names.",
+        ),
+        (
+            "Choose any number of target creatures with different powers.",
+            "Choose any number of creatures with different powers.",
+        ),
+        (
+            "Choose any number of artifacts and creatures with different names.",
+            "Choose any number of artifact creatures with different names.",
+        ),
         # a card that lies in a graveyard goes to its owner's hand by other words
         (
             "Return target creature card from your graveyard to its owner's hand.",
@@ -264,6 +307,7 @@ def test_a_number_that_no_body_names_does_not_stop_the_write():
         ("Or", ("Sonar Strike", "Venser's Diffusion", "Jhoira's Timebug")),
         ("parked", ("Shivan Sand-Mage", "Timebender", "Old Man Willow")),
         ("parked", ("Shackles of Treachery", "Penregon Besieged", "Azra Oddsmaker")),
+        ("parked", ("Sigarda's Vanguard", "Sigardian Zealot")),
     ],
 )
 def test_which_objects_canary(line, names):

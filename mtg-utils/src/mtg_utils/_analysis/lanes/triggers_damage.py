@@ -131,7 +131,7 @@ from mtg_utils._card_ir.crosswalk import (
     zone_change_count_reads,
 )
 from mtg_utils._card_ir.crosswalk.boosts import trigger_referent
-from mtg_utils._card_ir.crosswalk.reads import chooses
+from mtg_utils._card_ir.crosswalk.reads import chooses, set_it_names
 from mtg_utils._card_ir.mirror.runtime import (
     MirrorVariant,
     TypedMirrorNode,
@@ -1521,7 +1521,10 @@ def _keyword_grant_lanes(tree: ConceptTree) -> list[Signal]:
                 # two creatures you control (CR 702.95a).
                 fire_kw("team_boost_or_grant", "you", mod, raw)
                 continue
-            if atag == "TrackedSet" and all(mod is not m for _r, m in targeted):
+            chosen_set = set_it_names(unit, sdef, affected)
+            if (atag == "TrackedSet" or chosen_set is not None) and all(
+                mod is not m for _r, m in targeted
+            ):
                 # "Choose any number of creatures with different powers. Those
                 # creatures gain double strike" (Sigarda's Vanguard): creatures you
                 # pick as it resolves, no targets (CR 115.10a), so a grant to a part

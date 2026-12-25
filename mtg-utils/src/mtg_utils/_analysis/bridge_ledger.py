@@ -5046,17 +5046,12 @@ def _hellbent_double_hollow(tree: ConceptTree) -> bool:
 # Double strike handed to creatures of yours in clauses phase parks or loses:
 # Sylvia Brightspear's "Dragons your team controls have double strike" (a
 # static_structure residue), Aradesh's "the creature that attacked gains double
-# strike", Sigarda's Vanguard's chosen creatures (the "choose any number of
-# creatures with different powers" clause parked, so the grant has no target),
-# Jin Sakai's modal "It gains double strike" (dropped behind a parked
+# strike", Jin Sakai's modal "It gains double strike" (dropped behind a parked
 # intervening-if), Urdnan's "it gains double strike … instead".
 _PARKED_DOUBLE_STRIKE_RX = re.compile(
     r"\b(?:your team controls have|the creature that attacked gains) "
     r"double strike\b",
     re.IGNORECASE,
-)
-_CHOSEN_CREATURES_RX = re.compile(
-    r"\bchoose (?:any number of )?creatures with different powers\b", re.IGNORECASE
 )
 _LONE_ATTACKER_DOUBLE_STRIKE_RX = re.compile(
     r"\bif no other creatures are attacking that player\b[^•]*•[^•]*\bit gains "
@@ -5093,17 +5088,6 @@ _FACE_EACH_PLAYER_DRAW_RX = re.compile(
     r"\beach player\b[^.]*\bdraws (?:two|three|four|five|six|seven) cards\b",
     re.IGNORECASE,
 )
-
-
-def _chosen_creatures_parked(tree: ConceptTree) -> bool:
-    """The parked "choose any number of creatures with different powers" whose
-    typed follow-up grants double strike (Sigarda's Vanguard's "Those creatures
-    gain double strike"). The choice parks alike on Sigardian Zealot, whose
-    chosen creatures gain vigilance: the keyword is read off the typed grant,
-    never assumed from the choice."""
-    return _parked_says(tree, _CHOSEN_CREATURES_RX) and not _no_double_strike_grant(
-        tree
-    )
 
 
 def _no_double_strike_grant(tree: ConceptTree) -> bool:
@@ -5279,27 +5263,6 @@ BRIDGES.update(
                 pins=("Aradesh, the Founder", "Sylvia Brightspear"),
                 gap=_double_strike_parked,
                 match=_double_strike_parked,
-            ),
-            Bridge(
-                bridge_id="chosen_creatures_double_strike_parked",
-                key="team_boost_or_grant",
-                subject="double strike",
-                kind="upstream_parse_failure",
-                todo=_upstream(
-                    "Sigarda's Vanguard's 'choose any number of creatures with "
-                    "different powers' parks, so 'Those creatures gain double "
-                    "strike' has no target. Retires on the bump that types the "
-                    "choice"
-                ),
-                # Sigardian Zealot parks the same choice but grants vigilance:
-                # out since 2026-11-25 (it read double strike before).
-                census=(
-                    "1 hit / the legal corpus (Sigarda's Vanguard), MTGJSON "
-                    "2026-11-17 @ phase v0.131.0, 2026-11-25"
-                ),
-                pins=("Sigarda's Vanguard",),
-                gap=_chosen_creatures_parked,
-                match=_chosen_creatures_parked,
             ),
             Bridge(
                 bridge_id="lone_attacker_double_strike_dropped",

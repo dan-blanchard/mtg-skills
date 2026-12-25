@@ -678,6 +678,28 @@ def so_many(ctx: ParseContext) -> comb.Parser[tuple[int, Thing]]:
     return comb.Parser(go)
 
 
+#: What no two objects of a choice may have in common.
+_NO_TWO_ALIKE = say("with different", one_of({"powers": "Power", "names": "Name"})).map(
+    lambda read: _prop(
+        "SharesQuality", quality=read[0], reference=None, relation="DoesNotShare"
+    )
+)
+
+
+def any_number_apart(ctx: ParseContext) -> comb.Parser[dict]:
+    """ "any number of creatures with different powers": the filter each of them is of,
+    with the limit on the choice as a whole."""
+
+    def apart(read: list) -> dict | None:
+        (kinds, _joints), limit = read
+        if len(kinds) != 1:
+            return None  # "artifacts and creatures with different names": of which?
+        (one,) = kinds
+        return replace(one, properties=(*one.properties, limit)).node()
+
+    return map_opt(say("any number of", filters(ctx), _NO_TWO_ALIKE), apart)
+
+
 def another(ctx: ParseContext) -> comb.Parser[Thing]:
     """ "another creature you control": one, not the card itself."""
 

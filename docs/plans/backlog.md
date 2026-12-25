@@ -8870,9 +8870,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 
 ### Left by `rules-2b` (2026-12-25)
 
-- "Any number of creatures with different powers" (Sigarda's Vanguard, Sigardian Zealot): the grammar for it was tried and taken out. With the
-  choice typed, the grant behind it still names one object (`ParentTarget`), and the Vanguard's double strike loses its signal: a shared read
-  has to take that word as the chosen set first.
 - Not reached: "put there [from <zone>] this turn" (Soovril, The Weaver King, Coram, Abyssal Harvester, Ghost of Ramirez DePietro); "each of
   them" for two chosen players (Scheming Symmetry).
 - phase drops half of a sentence and no rule of ours mends it yet: Wallop's "with flying" on one of two colors, Invasion of Regatha's second

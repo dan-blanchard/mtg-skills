@@ -114,6 +114,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     attachment_kinds,
     attacking_player_side,
     bought_with_a_card,
+    chosen_filter,
     chosen_x_sign,
     condition_reads,
     counter_keyword,
@@ -150,6 +151,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     normalised_keyword_name,
     permanents_given_up,
     pt_mod_signs,
+    set_it_names,
     settap_state,
     static_mode_tag,
     tag_of,
@@ -2294,6 +2296,10 @@ def _generic_links(
             # "those creatures gain flying" after a placement on each creature you
             # control (Elspeth, Storm Slayer): that group, its side the filter's
             obj, group, reach = tracked, True, "group"
+        elif (chosen := set_it_names(unit, st, affected)) is not None:
+            # "Choose any number of creatures with different powers. Each of them gets
+            # +X/+X": every creature of that set
+            obj, group, reach = chosen_filter(chosen), True, "group"
         elif tag_of(affected) in _IT:
             obj = own if own is not None and tag_of(own) not in _IT else None
             obj = obj if obj is not None else named_object(unit, node)

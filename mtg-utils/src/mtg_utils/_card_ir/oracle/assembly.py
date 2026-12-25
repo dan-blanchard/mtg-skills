@@ -176,6 +176,13 @@ def _fields(read: _Read) -> dict:
     return said
 
 
+def _bounds_a_set(body: dict, read: _Read) -> bool:
+    """Whether the number of targets phase kept beside the words it parked is what the
+    instruction says itself of the set it chooses ("any number of")."""
+    held, effect = body.get("multi_target"), read.clause.body.effect
+    return held is not None and held == {n: effect.get(n, "") for n in ("min", "max")}
+
+
 def _accounts_for(body: dict, read: _Read, *, this_turn: bool) -> bool:
     """Whether everything the parked ``body`` says of itself was read. ``this_turn``:
     phase took the last words of an amount for how long the instruction lasts."""
@@ -183,6 +190,8 @@ def _accounts_for(body: dict, read: _Read, *, this_turn: bool) -> bool:
     held = {k: v for k, v in body.items() if k not in _NOT_THE_WORDS and v}
     if this_turn and held.get("duration") == "UntilEndOfTurn":
         held.pop("duration")
+    if _bounds_a_set(body, read):
+        held.pop("multi_target")
     return all(said.get(name) == value for name, value in held.items())
 
 
@@ -232,6 +241,8 @@ def _write(place: Place, body: dict, inside: list[_Read]) -> None:
             trig["trigger_zones"] = [asked]
     if first.clause.body.optional and trig is not None:
         trig["optional"] = True
+    if _bounds_a_set(body, first):
+        body["multi_target"] = None
     body["effect"] = first.clause.body.effect
     if first.clause.body.duration is None and body.get("duration"):
         body["duration"] = None  # the amount's own "this turn"

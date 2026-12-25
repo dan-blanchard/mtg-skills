@@ -39,6 +39,7 @@ from mtg_utils._card_ir.oracle.oracle_target import (
     Filter,
     Thing,
     already_named,
+    any_number_apart,
     group,
     of_the_most,
     one_kind,
@@ -283,7 +284,8 @@ def choose(ctx: ParseContext) -> comb.Parser[Body]:
     """ "choose up to one other target creature that player controls", "choose a
     creature with the least toughness among creatures your opponents control": the
     object and no more; what is done to it stands behind. Phase numbers the choice by
-    its place among the instructions."""
+    its place among the instructions, and has "any number of creatures with different
+    powers" as a set of its own."""
 
     def body(read: list) -> Body | None:
         thing = read[0]
@@ -297,8 +299,15 @@ def choose(ctx: ParseContext) -> comb.Parser[Body]:
         # no target: picked as the instruction is followed (CR 608.2d)
         return done if thing.said == "target" else replace(done, resolves=True)
 
+    def a_set(read: list) -> Body:
+        chosen = {"chooser": CONTROLLER, "filter": read[0], "min": 0, "max": None}
+        return Body({"type": "ChooseObjectsIntoTrackedSet", **chosen}, acted_on=UNTOLD)
+
     one = map_opt(so_many(ctx), lambda read: read[1] if read[0] == 1 else None)
-    return map_opt(say("choose", comb.alt(one_thing(ctx), one)), body)
+    return comb.alt(
+        map_opt(say("choose", comb.alt(one_thing(ctx), one)), body),
+        say("choose", any_number_apart(ctx)).map(a_set),
+    )
 
 
 def _sacrificed(target: dict, count: int) -> dict:

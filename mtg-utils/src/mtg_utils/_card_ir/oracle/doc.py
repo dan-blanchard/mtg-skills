@@ -50,9 +50,14 @@ def sentences(words: str) -> list[Span]:
 
 def _as_printed(fragment: str) -> list[str]:
     """``fragment``, and with its verb as a third person says it: phase takes "that
-    player" off "that player loses 1 life" and keeps "lose 1 life"."""
+    player" off "that player loses 1 life" and keeps "lose 1 life". And with the "any
+    number of" that phase takes out behind the verb: of "choose any number of
+    creatures" it keeps "choose creatures"."""
     read = comb.word().run(fragment)
-    return [fragment, *([f"{read[0]}s{read[1]}"] if read else [])]
+    if read is None:
+        return [fragment]
+    verb, rest = read
+    return [fragment, f"{verb}s{rest}", f"{verb} any number of{rest}"]
 
 
 def standing_at(fragment: str, words: str) -> Span | None:

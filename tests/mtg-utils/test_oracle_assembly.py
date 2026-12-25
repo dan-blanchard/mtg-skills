@@ -433,6 +433,8 @@ CHANGED = (
     "Shackles of Treachery",
     "Penregon Besieged",
     "Azra Oddsmaker",
+    "Sigarda's Vanguard",
+    "Sigardian Zealot",
     "Homarid",
     "Howl of the Hunt",
     "Howling Galefang",

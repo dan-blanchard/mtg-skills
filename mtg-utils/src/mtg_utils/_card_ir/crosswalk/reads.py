@@ -15135,6 +15135,31 @@ def chosen_group(unit: AbilityUnit, node: object) -> TypedMirrorNode | None:
     return just_chosen(unit, node) or chosen_into_the_set(unit, node)
 
 
+#: What an instruction acts on that takes the place of no set chosen before it: nobody,
+#: its controller, or that same set.
+_LEAVES_THE_SET = frozenset({None, "Controller", "ParentTarget", "TrackedSet"})
+
+
+def set_it_names(
+    unit: AbilityUnit, node: object, held: object
+) -> TypedMirrorNode | None:
+    """The choice of a set (phase's ``ChooseObjectsIntoTrackedSet``) whose objects an
+    "it" or a "those" (``held``) of ``node`` names, an effect or a static it confers. A
+    ``ParentTarget`` is the whole set where no instruction between them acts on an
+    object of its own ("Choose any number of creatures with different powers. Those
+    creatures gain double strike" — Sigarda's Vanguard): phase resolves it so
+    (``game/effects/mod.rs``, ``chain_references_tracked_set``). ``None`` where the
+    words name one target, or a set made otherwise."""
+    if tag_of(held) not in ("ParentTarget", "TrackedSet"):
+        return None
+    for before in reversed(_instructions_before(unit, node) or ()):
+        if tag_of(before) == "ChooseObjectsIntoTrackedSet":
+            return before
+        if tag_of(getattr(before, "target", None)) not in _LEAVES_THE_SET:
+            return None
+    return None
+
+
 def chosen_filter(choice: object) -> object | None:
     """The object filter a choice picks from: its ``target`` where it chooses
     targets (``TargetOnly``), else its ``filter``; ``None`` where that is no object
