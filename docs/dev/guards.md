@@ -54,7 +54,8 @@ any other session every hook ends at once. Nobody but the owner switches one off
    does not settle (write its full path); stopping a program by its name; `uv cache clean`;
    `git stash`, `gc`, `prune`, `fsck --lost-found`; any `git push`, `gh pr merge`, a `gh api` that writes (reading is
    free), `gh repo edit` and `delete`, a change of its rules; every step that moves the main checkout's branch or changes a tracked file
-   in it, or moves `main` from elsewhere: the merge alone does that; skipping git's commit check; `deck-tune` and `build-signals-index` without a cache of their own. The app ASKS THE
+   in it, or moves `main` from elsewhere: the merge alone does that; skipping git's commit check (`-c core.hooksPath=/dev/null` goes through for `status`, `log`, `diff`, `show`,
+   `ls-files`, `rev-parse`, `cat-file` and `blame` alone, which run no commit check); `deck-tune` and `build-signals-index` without a cache of their own. The app ASKS THE
    OWNER before a write to Claude Code's settings, the guards' memory, or their code in the main checkout. Each of
    these has cost a day's work here, or could.
    Two of the refusals are a QUESTION TO THE OWNER instead, where the main session types them itself (no subagent,

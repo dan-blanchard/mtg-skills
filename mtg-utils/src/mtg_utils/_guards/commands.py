@@ -28,6 +28,10 @@ from .state import FOLDER_VAR, State, folder
 
 GUARD = "command"
 
+#: git's commands that read and run no hook of a commit's.
+_ONLY_READS = frozenset(
+    "status log diff show ls-files rev-parse cat-file blame".split()  # noqa: SIM905
+)
 _CACHES = frozenset(
     ["__pycache__", ".ruff_cache", ".pytest_cache", ".mypy_cache", ".hypothesis"]
 )
@@ -456,7 +460,11 @@ def _git(step: Step, command: Command) -> str | None:
     main = tree_of(step.settings["main"])
     if sub == "clone" or not _ours(git.dir, main):
         return None
-    if any(s.startswith("core.hookspath") for s in git.sets) or any(
+    hooks = [s for s in git.sets if s.startswith("core.hookspath")]
+    # a command that only reads runs no commit check: none is gone round by it
+    if sub in _ONLY_READS and all(s == "core.hookspath=/dev/null" for s in hooks):
+        hooks = []
+    if hooks or any(
         "hookspath" in v.casefold()
         for k, vs in command.sets.items()
         if k.startswith("GIT_CONFIG")
