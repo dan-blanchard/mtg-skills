@@ -57,6 +57,12 @@ any other session every hook ends at once. Nobody but the owner switches one off
    in it, or moves `main` from elsewhere: the merge alone does that; skipping git's commit check; `deck-tune` and `build-signals-index` without a cache of their own. The app ASKS THE
    OWNER before a write to Claude Code's settings, the guards' memory, or their code in the main checkout. Each of
    these has cost a day's work here, or could.
+   Two of the refusals are a QUESTION TO THE OWNER instead, where the main session types them itself (no subagent,
+   script, Python or `xargs`, no `sudo`, every path typed out: no variable but `$HOME`, no `$( )`) in a mode that shows him a prompt (`default`, `acceptEdits`, `plan`, `auto`;
+   never `bypassPermissions`): a `rm -r` of what is older than a day, shown to him path by path with its size and age,
+   and `uv cache clean <packages by name>`. Never asked, refused for everybody as before: main's checkout, a repository's
+   `.git` and any folder that holds one, the guards' folder, a home folder or anything above one, `~/.claude`, another
+   session's folders, a path the text does not settle, `uv cache prune` and a `clean` that names no package.
 
 ## A refusal, and a false alarm
 A refusal says what is missing and the command that mends it. It has a number. If it is wrong, launch a
