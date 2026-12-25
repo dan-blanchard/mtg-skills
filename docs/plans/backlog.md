@@ -8978,13 +8978,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 
 ### Left by "what a card makes itself belongs to the group and the amount its own lines name" (2026-12-25)
 
-- **A creature the card turns into the kind for good** (Beorn the Fierce's Bears, Jenova, Ancient Calamity's Mutants, Guide of Souls,
-  Olivia, Mobilized for War) is not among its own: `token_counts.own_tokens` reads made tokens alone.
-- **A pick of a kind the card makes** ("target Goblin you control": `boost_impact.pick_reach`), a condition on one ("if you control a
-  Goblin": `gates.brings_its_own` keeps its word) and a mana ability handed to the kind (Path of Annihilation's two Spawns, once a game)
-  do not ask the reader yet.
-- **An event or a stock the card's own lines feed**: energy (Thriving Skyclaw's first attack), a card its first line takes out of a
-  graveyard (Along the Crooked Way), a land made a creature that taps for mana (Badgermole Cub), an opponent's discard
-  (Tinybones, Bauble Burglar): rows missing in `fed._DOES`.
-- **The tribe of a mana ability** on a card that makes none of it stays half of your creatures (`mana_impact.TRIBE_SHARE`), beside the
-  counted share everything else asks.
+- **A pick of a kind the card makes** ("target Goblin you control": `boost_impact.pick_reach`) and a condition on MORE than one of a kind
+  do not ask the card's own yet.
+- **A creature type of yours that dies or attacks** (G781) still reads by the older sentence of `deaths._watched_tokens`.
+- **The tap of a token that copies its maker** (The Notary Hobbits: each of the two makes mana too) is in no figure.

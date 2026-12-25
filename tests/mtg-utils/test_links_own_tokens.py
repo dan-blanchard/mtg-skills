@@ -167,7 +167,7 @@ def test_the_card_its_first_line_takes_back_sets_off_the_second():
     # .21 uses a game were .91 points; the creature card taken back in .71 of the seen
     # copies is one amass more each: 3.5
     made = made_body_impact.made_bodies(test_card("Along the Crooked Way"), LIMITED)
-    assert 2.8 < made.yours < 4.3
+    assert 2.8 < made.value < 4.3
 
 
 def test_the_land_it_made_a_creature_taps_each_turn():
