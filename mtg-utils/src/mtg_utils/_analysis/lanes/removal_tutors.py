@@ -51,7 +51,6 @@ from mtg_utils._card_ir.crosswalk import (
     CREATURE_OR_PERMANENT,
     MASS_FILTER_EFFECT_TAGS,
     PERMANENT_CARD_TYPES,
-    SUSPENDED_CARD,
     SWEPT_PERMANENT_TYPES,
     AbilityUnit,
     ConceptNode,
@@ -501,13 +500,9 @@ def _suspend_matters(tree: ConceptTree) -> list[Signal]:
     (:func:`~mtg_utils._card_ir.crosswalk.reads.time_counter_kind_refs`):
     Clockspinning's "target permanent or suspended card" carries a time-counter
     predicate (CR 702.62b: a suspended card is in exile, has suspend and has a
-    time counter on it), with no ``PutCounter{time}`` of its own. Venser's
-    Diffusion's same "or suspended card" target phase drops; the overlay's
-    ``suspended_card_target`` arm re-reads it."""
-    if (
-        has_structural_suspend_matters(tree)
-        or any(time_counter_kind_refs(unit.node) for unit in tree.units)
-        or any(SUSPENDED_CARD in c.subject for c in tree.iter_concepts())
+    time counter on it), with no ``PutCounter{time}`` of its own."""
+    if has_structural_suspend_matters(tree) or any(
+        time_counter_kind_refs(unit.node) for unit in tree.units
     ):
         return [Signal("suspend_matters", "you", "", "", tree.name, "high")]
     for c in tree.iter_concepts():

@@ -412,7 +412,6 @@ _REMOVAL_LEDGER_PINS = frozenset(
         "Rumbling Aftershocks",
         "Sentinel Tower",
         "Voracious Dragon",
-        "Shackles of Treachery",
         "Callidus Assassin",
         "Evil Twin",
         "Grim Contest",

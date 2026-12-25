@@ -762,9 +762,84 @@ def test_a_condition_left_as_text_stays_where_a_word_is_left(words, text, condit
     assert json.dumps(rec) == before
 
 
+# ── The three groups of rules joined, and what a condition may name ─────────
+
+
+def _bearer(kind: str, *, of: str = "Permanent") -> dict:
+    held = {**_attached("Aura"), "type_filters": [of, kind]}
+    return {"type": "ControlsType", "filter": held}
+
+
+def test_what_this_card_enchants_is_of_either_kind():
+    said = "if enchanted permanent is a creature or land, tap it."
+    read = _triggered("When ~ enters", said)
+    assert read is not None
+    held = read["condition"]
+    assert held["type"] == "Or"
+    assert [one["type"] for one in held["conditions"]] == ["ControlsType"] * 2
+    kinds = [one["filter"]["type_filters"] for one in held["conditions"]]
+    assert kinds == [["Permanent", "Creature"], ["Permanent", "Land"]]
+    both = "if enchanted permanent is a creature and land, tap it."
+    assert _triggered("When ~ enters", both) is None
+
+
+def test_that_player_is_the_one_chosen_with_the_number_phase_gives():
+    words = (
+        "Target player discards a card. If that player controls a Swamp, draw a card."
+    )
+    held = {**_parked(words), "description": words, "cost": None}
+    first = read_own_words({"abilities": [held]})["abilities"][0]
+    draws = first["sub_ability"]
+    assert draws["effect"]["type"] == "Draw"
+    whose = [node["controller"] for node in _typed_nodes(draws["condition"])]
+    assert whose == [{"DeclaredPlayer": {"group": first["declares_chosen_group"]}}]
+
+
+def _typed_nodes(node: object) -> list[dict]:
+    if isinstance(node, list):
+        return [one for held in node for one in _typed_nodes(held)]
+    if not isinstance(node, dict):
+        return []
+    here = [node] if node.get("type") == "Typed" else []
+    return here + _typed_nodes([*node.values()])
+
+
+SOLDIERS = "Create X 1/1 white Soldier creature tokens"
+
+
+@pytest.mark.parametrize(
+    ("front", "read"),
+    [
+        (f"{SOLDIERS}.", True),
+        # the words say what X is, so it is not what was paid
+        (f"{SOLDIERS}, where X is the number of lands you control.", False),
+    ],
+)
+def test_x_is_what_was_paid_only_where_the_words_tell_no_other(front, read):
+    last = "If X is 6 or more, draw a card."
+    first = {**_parked(front), "description": f"{front} {last}"}
+    first["effect"] = {"type": "Token", "name": "Soldier"}
+    first["sub_ability"] = {**_parked(last), "sub_link": "SequentialSibling"}
+    made = read_own_words({"abilities": [first]})["abilities"][0]["sub_ability"]
+    assert (made["effect"]["type"] == "Draw") == read
+
+
+# invariant: rules-1 read it so already, and no test held it
+def test_sarevok_asks_of_every_permanent_and_loses_as_much_as_its_power():
+    ((_before, after),) = _changed("Sarevok, Deathbringer")
+    asked = json.dumps(after["condition"])
+    assert "ZoneChangeCountThisTurn" in asked
+    assert '"You"' not in asked  # "if no permanents left the battlefield"
+    assert '"value": 0' in asked
+    lost = after["execute"]["effect"]
+    assert lost["type"] == "LoseLife"
+    assert lost["amount"]["qty"] == {"type": "Power", "scope": {"type": "Source"}}
+
+
 # ── What phase reads itself one day ──────────────────────────────────────────
 
 
+# invariant: a canary on phase's own record
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize(
     "name",
@@ -783,6 +858,10 @@ def test_a_condition_left_as_text_stays_where_a_word_is_left(words, text, condit
         "Thoughtbound Primoc",
         "Wild Mammoth",
         "Alex Wilder, Runaway",
+        "Titan Hunter",
+        "Impatience",
+        "Mercadian Atlas",
+        "Dog Umbra",
     ],
 )
 def test_a_condition_phase_leaves_canary(name):

@@ -42,6 +42,8 @@ from mtg_utils._card_ir.oracle.oracle_target import (
     group,
     of_the_most,
     one_kind,
+    one_of_its_group,
+    one_or_another,
     one_thing,
     so_many,
     with_a_group,
@@ -222,7 +224,8 @@ def put_counters(ctx: ParseContext) -> comb.Parser[Body]:
         return on(thing, {"type": every, **held})
 
     where = comb.alt(one_thing(ctx), group(ctx))
-    said = say("put", COUNT, COUNTER_NOUN, "on", comb.opt(lit("each of")), where)
+    many = comb.alt(COUNT, _X)
+    said = say("put", many, COUNTER_NOUN, "on", comb.opt(lit("each of")), where)
     return map_opt(said, body)
 
 
@@ -277,18 +280,25 @@ def destroy(ctx: ParseContext) -> comb.Parser[Body]:
 
 
 def choose(ctx: ParseContext) -> comb.Parser[Body]:
-    """ "choose up to one other target creature that player controls": the target and
-    no more; what is done to it stands behind. Phase numbers the choice by its place
-    among the instructions."""
+    """ "choose up to one other target creature that player controls", "choose a
+    creature with the least toughness among creatures your opponents control": the
+    object and no more; what is done to it stands behind. Phase numbers the choice by
+    its place among the instructions."""
 
     def body(read: list) -> Body | None:
         thing = read[0]
-        if thing.said != "target":
-            return None  # "a creature": picked as the spell resolves (CR 608.2d)
-        effect = {"type": "TargetOnly", "target": thing.node}
-        return replace(on(thing, effect), declares=ctx.at)
+        picked = thing.said == "chosen" and "card" not in thing.kinds
+        if thing.said != "target" and not picked:
+            return None  # a card in a graveyard is another choice to phase
+        node = one_of_its_group(thing.node) if picked else thing.node
+        done = replace(
+            on(thing, {"type": "TargetOnly", "target": node}), declares=ctx.at
+        )
+        # no target: picked as the instruction is followed (CR 608.2d)
+        return done if thing.said == "target" else replace(done, resolves=True)
 
-    return map_opt(say("choose", one_thing(ctx)), body)
+    one = map_opt(so_many(ctx), lambda read: read[1] if read[0] == 1 else None)
+    return map_opt(say("choose", comb.alt(one_thing(ctx), one)), body)
 
 
 def _sacrificed(target: dict, count: int) -> dict:
@@ -314,7 +324,8 @@ def sacrifice(ctx: ParseContext) -> comb.Parser[Body]:
         effect = _sacrificed(thing.node, count)
         return _done_by(who, effect)
 
-    many = say(so_many(ctx), comb.opt(lit("of their choice")))
+    either = one_or_another(ctx).map(lambda thing: (1, thing))
+    many = say(comb.alt(either, so_many(ctx)), comb.opt(lit("of their choice")))
     return comb.alt(
         say("sacrifice", already_named(ctx)).map(its_own),
         _said_of(ctx, "sacrifice", many, of_a_kind),
@@ -456,7 +467,9 @@ def _dealt(source: Thing, body: Body) -> Body | None:
     by = _DEALT_BY.get(source.node.get("type", ""))
     if by is None:
         return None
-    return replace(body, effect={**body.effect, "damage_source": by})
+    # two objects were named, and "it" may be either
+    told = {**body.effect, "damage_source": by}
+    return replace(body, effect=told, acted_on=UNTOLD)
 
 
 # ── When it leaves, one instruction ──────────────────────────────────────────

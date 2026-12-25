@@ -6,7 +6,13 @@ from __future__ import annotations
 from dataclasses import replace
 
 from mtg_utils._card_ir import _combinators as comb
-from mtg_utils._card_ir.oracle.context import EXILED, SELF, Named, ParseContext
+from mtg_utils._card_ir.oracle.context import (
+    EXILED,
+    SELF,
+    Named,
+    ParseContext,
+    kinds_of,
+)
 from mtg_utils._card_ir.oracle.oracle_effect.body import Arm, Body, on
 from mtg_utils._card_ir.oracle.oracle_nom import lit, map_opt, one_of, say
 from mtg_utils._card_ir.oracle.oracle_target import (
@@ -73,7 +79,9 @@ def return_to_hand(ctx: ParseContext) -> comb.Parser[Body]:
     def home(read: list) -> Body | None:
         thing, hands = read
         many = thing.said == "group" or not thing.one
-        if "card" in thing.kinds or many != (hands == 2):
+        kinds = thing.node.get("filters") or [thing.node]
+        lies_elsewhere = all(kinds_of(kind) >= {"card"} for kind in kinds)
+        if lies_elsewhere or many != (hands == 2):
             return None
         if thing.said == "group":
             return on(thing, {"type": "BounceAll", "target": thing.node})

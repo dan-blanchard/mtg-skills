@@ -74,11 +74,12 @@ def test_brightflame_hits_its_target_and_those_that_share_a_color():
     assert gain == _chain("Brightflame")[1]
 
 
+# invariant: what no rule of ours may read
 @pytest.mark.parametrize(
     "now",
     [
         "target creature and each creature that shares a color with it",
-        "target creature and each other creature that shares a card type with it",
+        "target creature and each other creature that shares a name with it",
         "target creature and up to one other target creature",
         "target creature and each creature you control",
         "two target creatures and each other creature that shares a color with it",
@@ -91,6 +92,16 @@ def test_a_near_sentence_is_left(now):
     assert text.count(BRIGHTFLAME) > 1
     near = json.loads(text.replace(BRIGHTFLAME, now))
     assert read_own_words(near) == near
+
+
+def test_a_card_type_is_shared_as_a_color_is():
+    (rec,) = test_phase_records("Brightflame")
+    text = json.dumps(rec, ensure_ascii=False)
+    words = BRIGHTFLAME.replace("a color", "a card type")
+    read = json.dumps(read_own_words(json.loads(text.replace(BRIGHTFLAME, words))))
+    as_printed = json.dumps(read_own_words(json.loads(text)))
+    color, card_type = '"quality": "Color"', '"quality": "CardType"'
+    assert as_printed.count(color) == read.count(card_type) > 0
 
 
 # ── The X that was paid ──────────────────────────────────────────────────────

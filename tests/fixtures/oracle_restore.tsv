@@ -464,7 +464,7 @@ Arm with Aether	rs
 Arm-Mounted Anchor	usr
 Armageddon	s
 Armed Response	s
-Armed and Armored	rrr
+Armed and Armored	rsr
 Armistice	s
 Armix, Filigree Thrasher	sr
 Armor Sliver	s
@@ -792,7 +792,7 @@ Beorn's Hospitality	rs
 Bequeathal	s
 Bereavement	r
 Berserk	sr
-Berta, Wise Extrapolator	rrr
+Berta, Wise Extrapolator	srr
 Beseech the Mirror	u
 Bess, Soul Nourisher	sr
 Bestial Fury	rr
@@ -849,7 +849,7 @@ Black Cat, Cunning Thief	u
 Black Lotus	r
 Black Market Connections	rsrsrs
 Black Market Tycoon	ss
-Black Sun's Zenith	rr
+Black Sun's Zenith	sr
 Black Vise	rr
 Black Widow, Intel Expert	r
 Blackbloom Bog	rr
@@ -865,7 +865,7 @@ Bladewheel Chariot	r
 Bladewing the Risen	rs
 Blasphemous Act	s
 Blasphemous Edict	s
-Blast Zone	rrrr
+Blast Zone	rsrr
 Blast of Genius	rsr
 Blaze	s
 Blazing Bomb	rr
@@ -1227,7 +1227,7 @@ Candletrap	s
 Candy Grapple	sr
 Cankerbloom	ussr
 Canoptek Spyder	s
-Canoptek Wraith	rrr
+Canoptek Wraith	rsr
 Canopy Stalker	r
 Canopy Vista	uur
 Canyon Vaulter	r
@@ -1441,7 +1441,7 @@ Chimil, the Inner Sun	r
 Chishiro, the Shattered Blade	ss
 Chittering Harvester	s
 Chittering Witch	sr
-Chitterspitter	srs
+Chitterspitter	sds
 Choco, Seeker of Paradise	us
 Chocobo Kick	rr
 Chocobo Knights	s
@@ -1752,7 +1752,7 @@ Cruel Ultimatum	rr
 Crumble to Dust	srr
 Crumbling Ashes	s
 Crumbling Sanctuary	r
-Crush Underfoot	rd
+Crush Underfoot	sd
 Cryogen Relic	sss
 Crypt Ghast	ru
 Crypt Incursion	rr
@@ -2026,7 +2026,7 @@ Dermoplasm	rs
 Dermotaxi	r
 Descent of the Dragons	rr
 Desdemona, Freedom's Edge	u
-Desecrate Reality	rr
+Desecrate Reality	sr
 Desecrated Tomb	s
 Desecration Elemental	s
 Desecrator Hag	rr
@@ -2062,7 +2062,7 @@ Devious Cover-Up	rrr
 Devoted Druid	rs
 Devour Flesh	r
 Devour in Flames	s
-Devouring Sugarmaw	rr
+Devouring Sugarmaw	dr
 Devout Invocation	rr
 Diabolic Edict	r
 Diabolic Intent	r
@@ -2090,7 +2090,7 @@ Dimir Keyrune	rr
 Dimir Machinations	u
 Dimir Signet	r
 Din of the Fireherd	sr
-Dina, Essence Brewer	rs
+Dina, Essence Brewer	ss
 Dina, Flesh Sower	r
 Dingus Egg	r
 Dingus Staff	r
@@ -3172,7 +3172,7 @@ Gideon Blackblade	rrrrs
 Gideon of the Trials	rrr
 Gideon's Lawkeeper	s
 Gideon's Memorial	ur
-Gideon's Sacrifice	rr
+Gideon's Sacrifice	dr
 Gideon's Triumph	u
 Gideon, Ally of Zendikar	rrsr
 Gideon, Battle-Forged	rsrr
@@ -3481,9 +3481,9 @@ Haakon, Stromgald Scourge	s
 Haazda Vigilante	s
 Hajar, Loyal Bodyguard	s
 Hakbal of the Surging Soul	rrr
-Hakim, Loreweaver	r
+Hakim, Loreweaver	s
 Hakka, Whispering Raven	d
-Halana and Alena, Partners	rs
+Halana and Alena, Partners	ss
 Halana, Kessig Ranger	rs
 Haldir, Lórien Lieutenant	rr
 Haliya, Guided by Light	sr
@@ -4051,6 +4051,7 @@ Jetfire, Ingenious Scientist	u
 Jetmir's Fixer	u
 Jetmir's Garden	uuuur
 Jhoira of the Ghitu	rr
+Jhoira's Timebug	drrr
 Jhoira, Ageless Innovator	r
 Jhoira, Weatherlight Captain	s
 Jhoira, Weatherlight Corsair	u
@@ -4371,7 +4372,7 @@ Last Gasp	s
 Last Thoughts	s
 Last Voyage of the _____	us
 Lasting Fayth	sr
-Lasyd Prowler	rs
+Lasyd Prowler	ss
 Lat-Nam's Legacy	rr
 Lathril, Blade of the Elves	sr
 Lattice Library	uur
@@ -5231,7 +5232,7 @@ Not Dead After All	rs
 Not of This World	r
 Notion Rain	ss
 Notion Thief	r
-Nova Flame	rd
+Nova Flame	sd
 Nova Hellkite	s
 Novablast Wurm	s
 Novel Nunchaku	rr
@@ -5866,7 +5867,7 @@ Rahilda, Feral Outlaw	rr
 Rahilda, Wanted Cutthroat	rr
 Raid Bombardment	r
 Raiders' Spoils	rs
-Railway Brawler	ur
+Railway Brawler	us
 Rain of Daggers	rr
 Rain of Filth	rr
 Rainbow Vale	rru
@@ -6329,6 +6330,7 @@ Samwise the Stouthearted	rrr
 Sanctum Lurker	rs
 Sanctum Spirit	s
 Sanctum of Ugin	rsr
+Sandals of Abdallah	rd
 Sandcloud Harbinger	rr
 Sandman's Quicksand	u
 Sandskitter Outrider	s
@@ -6487,7 +6489,7 @@ Selenia, Dark Angel	s
 Selesnya Evangel	s
 Self-Destruct	r
 Self-Reflection	r
-Selfcraft Mechan	dd
+Selfcraft Mechan	ds
 Selfless Spirit	s
 Selvala, Heart of the Wilds	rr
 Send in the Pest	srs
@@ -6531,7 +6533,7 @@ Sewer Rats	s
 Sewer-veillance Cam	srrrrrr
 Seymour Flux	rs
 Shackle Slinger	u
-Shackles of Treachery	rsr
+Shackles of Treachery	rdr
 Shade's Form	rs
 Shadow Prophecy	u
 Shadow Summoning	s
@@ -6553,7 +6555,7 @@ Shambling Ghast	ss
 Shameless Charlatan	r
 Shang-Chi and the Ten Rings	ss
 Shanid, Sleepers' Scourge	ss
-Shantotto, Tactician Magician	rd
+Shantotto, Tactician Magician	rr
 Shape Stealer	r
 Shapers' Sanctuary	r
 Shapeshifter's Marrow	rr
@@ -6599,7 +6601,7 @@ Shimmer	r
 Shimmering Grotto	rr
 Shiny Impetus	s
 Shipwreck Sifters	ss
-Shire Shirriff	rs
+Shire Shirriff	ds
 Shire Terrace	rr
 Shirei, Shizo's Caretaker	r
 Shivan Dragon	s
@@ -6681,7 +6683,7 @@ Sinuous Vermin	r
 Siona, Captain of the Pyleas	us
 Siren Song Lyre	s
 Siren Stormtamer	r
-Sita Varma, Masked Racer	rr
+Sita Varma, Masked Racer	sr
 Sivitri, Dragon Master	rr
 Six	u
 Six-Sided Die	rrrrrr
@@ -6805,7 +6807,7 @@ Solemn Simulacrum	rr
 Solitary Cell	ss
 Solphim, Mayhem Dominus	s
 Solstice Zealot	sr
-Sonar Strike	rs
+Sonar Strike	ds
 Song of Eärendil	rrrr
 Song of Freyalise	rrrrur
 Song of Stupefaction	s
@@ -6852,7 +6854,7 @@ Sound the Call	u
 Sourbread Auntie	rs
 South Pole Voyager	sr
 South Wind Avatar	ss
-Southern Air Temple	rs
+Southern Air Temple	ss
 Sovereign Okinec Ahau	r
 Sovereign's Bite	s
 Sovereigns of Lost Alara	rr
@@ -7449,7 +7451,7 @@ The Death of Gwen Stacy	rrrr
 The Deck of Many Things	rr
 The Destined Thief	ru
 The Destined Warrior	u
-The Destruction of Praxis	rd
+The Destruction of Praxis	rr
 The Dragon-Kami Reborn	uurr
 The Eagles Are Coming!	rrrr
 The Echoverse Fulcrum	ss
@@ -7687,6 +7689,7 @@ Time Walk	r
 Time Warp	r
 Time Wipe	r
 Time of Ice	uurr
+Timebender	r
 Timeless Witness	us
 Timely Interference	srs
 Timesifter	u
@@ -7989,7 +7992,7 @@ Unnerving Assault	u
 Unravel the Aether	sr
 Unruly Krasis	r
 Unscrupulous Agent	r
-Unscrupulous Contractor	udd
+Unscrupulous Contractor	uds
 Unstable Amulet	rrrs
 Unstable Glyphbridge	u
 Unstoppable Slasher	rr
@@ -8107,7 +8110,7 @@ Venomous Breath	sr
 Venomous Brutalizer	rr
 Venomous Vines	d
 Venomous Words	s
-Venser's Diffusion	r
+Venser's Diffusion	d
 Venser, Corpse Puppet	rs
 Venser, Fervent Forger	urrr
 Venture Forth	rrrurr
@@ -8200,7 +8203,7 @@ Voice of the Vermin	sr
 Voidcalled Devotee	r
 Voidpouncer	r
 Voidwing Hybrid	r
-Voja, Jaws of the Conclave	rs
+Voja, Jaws of the Conclave	ss
 Volatile Rift	r
 Volatile Rig	uu
 Volatile Stormdrake	rr
@@ -8342,7 +8345,7 @@ Werefox Bodyguard	sr
 Werewolf Pack Leader	rr
 Werewolf Ransacker	srr
 Wesley Crusher, Starfleet Cadet	rsrs
-West Wind Avatar	rss
+West Wind Avatar	dss
 Westfold Rider	s
 Westvale Abbey	rss
 Wharf Infiltrator	ssrs

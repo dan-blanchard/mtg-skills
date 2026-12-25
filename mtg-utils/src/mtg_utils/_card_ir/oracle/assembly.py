@@ -89,13 +89,17 @@ _DEFINED = comb.tag("X is ")
 
 
 def _pays_x(place: Place) -> bool:
-    """Whether "X" is what was paid for {X}: the cost has one, and the words do not say
-    what else it is ("X is the number of ...", "where X is"; CR 107.3a)."""
+    """Whether the cost has an {X} in it."""
     held = _under(place.cost, "shards")
-    paid = any("X" in shards for shards in held if isinstance(shards, list))
+    return any("X" in shards for shards in held if isinstance(shards, list))
+
+
+def _tells_x(place: Place) -> bool:
+    """Whether the words say what X is ("X is the number of ...", "where X is"), so that
+    it is no X that was paid (CR 107.3a)."""
     said = [place.words[slice(*span)] for span in doc.sentences(place.words)]
-    told = comb.find_word(("where",)).run(place.words) or any(map(_DEFINED.run, said))
-    return paid and not told
+    where = comb.find_word(("where",)).run(place.words)
+    return where is not None or any(map(_DEFINED.run, said))
 
 
 def _context(place: Place, chain: list[dict], until: int) -> ParseContext:
@@ -107,7 +111,8 @@ def _context(place: Place, chain: list[dict], until: int) -> ParseContext:
     took = None if place.behind else paid_as(place.cost)
     took = None if took == "sacrificed" and not paid else took
     told = replace(told, group=place.group, sacrificed=paid, paid=took)
-    told = replace(told, paid_x=_pays_x(place))
+    tells = _tells_x(place)
+    told = replace(told, paid_x=_pays_x(place) and not tells, tells_x=tells)
     for body in chain[:until]:
         who = chosen_player(body)
         chose = who is not None or body.get("declares_chosen_group") is not None
@@ -192,6 +197,17 @@ def _of_an_amount(place: Place, read: _Read, end: int) -> bool:
     )
 
 
+def _when_you_do(reads: list[_Read]) -> list[_Read]:
+    """``reads`` with "when you do" said of each instruction of its sentence, as phase
+    has it: together they are one ability (CR 603.12)."""
+    out: list[_Read] = []
+    for read in reads:
+        before = out[-1].condition if out and not read.opens else None
+        joins = before == {"type": "WhenYouDo"} and read.condition is None
+        out.append(replace(read, condition=before) if joins else read)
+    return out
+
+
 def _new(read: _Read, then: dict | None) -> dict:
     hangs = {"sub_link": _NEXT_SENTENCE} if read.opens else {}
     effect = {"effect": read.clause.body.effect, "sub_ability": then}
@@ -262,7 +278,8 @@ def type_parked(place: Place, chain: list[dict], i: int) -> bool:
         front = [r for r in reads if r.clause.end <= at[0]]
         if len(front) != i - first:
             continue
-        inside = [r for r in reads if r.clause.end > at[0] and r.clause.start < at[1]]
+        told = _when_you_do(reads)
+        inside = [r for r in told if r.clause.end > at[0] and r.clause.start < at[1]]
         after = reads[len(front) + len(inside) :]
         behind = chain[i + 1 : i + 1 + len(after)]
         follows = chain[i + 1 + len(after) : i + 2 + len(after)]
@@ -442,9 +459,16 @@ WRITES_OVER: tuple[WriteOver, ...] = (
         "Typed",
         ("ParentTarget", "SelfRef"),
     ),
-    # "When that creature leaves the battlefield this turn, sacrifice ~": typed as the
-    # creature, not the card: 3 cards of the pool (2026-12-24)
-    WriteOver(("leaves",), "Sacrifice", "target", "SelfRef", ("ParentTarget",)),
+    # "When that creature leaves the battlefield this turn, sacrifice ~", "When that
+    # creature dies this turn, destroy ~": typed as the creature, not the card: 4 cards
+    # of the pool (2026-12-25)
+    WriteOver(
+        ("leaves", ("this", "turn")),
+        "effect",
+        "target",
+        "SelfRef",
+        ("ParentTarget",),
+    ),
     # "For each opponent, choose up to one target creature that player controls": typed
     # as one creature of yours, chosen once for each opponent, where phase has one
     # target for each of them in the same words behind other verbs:
@@ -464,6 +488,9 @@ WRITES_OVER: tuple[WriteOver, ...] = (
     # "Whenever another nontoken creature you control dies, ~ endures 2": the card
     # itself, not the creature that died: 1 card of the pool (2026-12-25)
     WriteOver(("endures",), "Endure", "subject", "SelfRef", ("TriggeringSource",)),
+    # "Attacking, blocking, or tapped creature", "permanent or suspended card": phase
+    # has one of the kinds a target may be, or none: 3 cards of the pool (2026-12-25)
+    WriteOver(("tapped", "suspended"), "effect", "target", "Or", ("Typed",)),
     # "equipped" and ``EquippedBy`` join it (Dáin Ironfoot, Item Shopkeep) when the
     # links' boosts have a number for a pick narrowed by ``HasAttachment``. "Equipped
     # creatures you control" (Resistance Reunited) lacks two parts,
@@ -600,10 +627,14 @@ def _under(node: object, name: str) -> Iterator[object]:
 
 def _apart_in(said: object, typed: object) -> list[str]:
     """The fields two forms share and do not say the same by: whose, how many, which. A
-    wrong form is no reason to write over those."""
+    wrong form is no reason to write over those. One kind in the place of several says
+    nothing by a field it leaves at rest."""
     if not isinstance(typed, dict):
         return []
-    shared = {n: [*_under(said, n)] for n in typed if n not in _ASIDE | {"type"}}
+    aside = _ASIDE | {"type"}
+    if _is(said, "Or"):
+        aside |= {name for name, held in typed.items() if _at_rest(held)}
+    shared = {n: [*_under(said, n)] for n in typed if n not in aside}
     return [
         name
         for name, ours in shared.items()
@@ -794,6 +825,23 @@ def beside(place: Place, rules: tuple[WriteOver, ...]) -> Iterator[Beside]:
         yield Beside(printed, own, _compared(place, bodies, reads))
 
 
+def _speaks_of(node: object, number: object) -> bool:
+    """Whether ``node`` names the choice phase gave this ``number``."""
+    if isinstance(node, list):
+        return any(_speaks_of(held, number) for held in node)
+    if not isinstance(node, dict):
+        return False
+    named = node.get("group") == number and "group" in node
+    return named or any(_speaks_of(held, number) for held in node.values())
+
+
+def _is_a_number_alone(place: Place, diff: Difference) -> bool:
+    """Whether phase numbered a choice that no body of the ability names: the number
+    says nothing of what the card does."""
+    numbered = diff.field == "declares_chosen_group" and _at_rest(diff.said)
+    return numbered and not _speaks_of(place.head, diff.typed)
+
+
 def _compared(place: Place, bodies: list[dict], reads: list[_Read]) -> list[Difference]:
     said = [{"effect": read.clause.body.effect, **_fields(read)} for read in reads]
     if len(bodies) != len(reads):
@@ -804,7 +852,8 @@ def _compared(place: Place, bodies: list[dict], reads: list[_Read]) -> list[Diff
     for body, read, ours in zip(bodies, reads, said, strict=True):
         if read.of_the_trigger and place.trig is not None:
             out += differences({"condition": read.condition}, place.trig, TRIGGER)
-        out += differences(ours, body, BODY)
+        differ = differences(ours, body, BODY)
+        out += [d for d in differ if not _is_a_number_alone(place, d)]
     return out + (_kept_on_the_trigger(place, out) if bodies[0] is place.head else [])
 
 

@@ -336,18 +336,15 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   written as Juvenile Mist Dragon's one target per opponent
   (``clause_grammar.per_opponent_head``). ``test_parked_per_opponent_head_
   canary`` fails once phase types it.
-* **Three Alchemy "it"s and a draw trigger.** Penregon Besieged's parked
-  "choose a creature with the least toughness among creatures your opponents
-  control" (``clause_grammar.chosen_creature``) is typed as Crush Underfoot's
-  ``TargetOnly`` choice made on resolution, so its "It perpetually gets -1/-1"
-  lands on that creature; Territorial Strike's "If a Dragon creature was beheld, it
-  perpetually gets +2/+2", written on the destroyed permanent, is written on
-  phase's ``CostPaidObject`` (the beheld Dragon, CR 701.4a); Scour the Scene's
+* **Two Alchemy "it"s and a draw trigger.** Territorial Strike's "If a
+  Dragon creature was beheld, it perpetually gets +2/+2", written on the
+  destroyed permanent, is written on phase's ``CostPaidObject`` (the beheld
+  Dragon, CR 701.4a); Scour the Scene's
   "choose a creature card in your hand or a creature you control", a choice
   from the hand alone, gets the battlefield as phase's ``additional_zones``;
   Darigaaz's Whelp's ``Unknown`` "Whenever you draw a Dragon card" is phase's
   ``Drawn`` mode with the subtype on ``valid_card``
-  (``clause_grammar.drawn_card_subtype``). ``test_parked_choice_canary``,
+  (``clause_grammar.drawn_card_subtype``).
   ``test_beheld_it_canary``, ``test_hand_or_battlefield_choice_canary`` and
   ``test_parked_draw_trigger_canary`` fail once phase types them.
 * **A starting-player "enters tapped" with its condition dropped.** "If you were
@@ -883,7 +880,6 @@ from typing import NamedTuple, cast
 
 from mtg_utils._card_ir.clause_grammar import (
     CardGroup,
-    ChosenCreature,
     EscapeTrigger,
     ParkedPump,
     PerpetualSubject,
@@ -896,7 +892,6 @@ from mtg_utils._card_ir.clause_grammar import (
     binding_sentence,
     casts_one_from_among,
     chooses_without_target,
-    chosen_creature,
     conjures_a_duplicate_to_hand,
     copies_each_chosen,
     die_result_counters,
@@ -2541,80 +2536,6 @@ def _card_zone_recipients(rec: dict) -> list[tuple[dict, PowerDamageTarget]]:
     return out
 
 
-def _least_or_most(chosen: ChosenCreature) -> list[dict]:
-    """The ``PtComparison`` phase writes for "a creature with the least toughness
-    among creatures your opponents control" (Olórin's Searing Light's "the
-    greatest power among creatures that player controls")."""
-    if chosen.extreme is None:
-        return []
-    function, stat = chosen.extreme
-    return [
-        {
-            "type": "PtComparison",
-            "stat": stat,
-            "scope": "Current",
-            "comparator": "EQ",
-            "value": {
-                "type": "Ref",
-                "qty": {
-                    "type": "PropertyAggregate",
-                    "function": function,
-                    "property": stat,
-                    "source": {
-                        "type": "Objects",
-                        "filter": {
-                            "type": "Typed",
-                            "type_filters": ["Creature"],
-                            "controller": chosen.controller,
-                            "properties": [],
-                        },
-                    },
-                },
-            },
-        }
-    ]
-
-
-def _parked_choices(rec: dict) -> list[tuple[dict, dict]]:
-    """``(body, effect)`` for each parked "choose a creature …" an
-    ``ApplyPerpetual`` of its ``ParentTarget`` follows (Penregon Besieged's
-    "choose a creature with the least toughness among creatures your opponents
-    control. It perpetually gets -1/-1"; 1 card at v0.133.0): the choice is
-    typed as phase types "Choose a Giant creature you control" (Crush
-    Underfoot's ``TargetOnly``), chosen as it resolves, not targeted (CR
-    115.10a: ``target_choice_timing: Resolution``, phase's mark on Daily
-    Regimen), so the change lands on the chosen creature."""
-    out: list[tuple[dict, dict]] = []
-    for body in _ability_bodies(rec):
-        effect = body.get("effect") or {}
-        nxt = (body.get("sub_ability") or {}).get("effect") or {}
-        if not (
-            effect.get("type") == "Unimplemented"
-            and effect.get("name") == "unparsed_verb_arguments"
-            and nxt.get("type") == "ApplyPerpetual"
-            and (nxt.get("target") or {}).get("type") == "ParentTarget"
-        ):
-            continue
-        chosen = chosen_creature(str(effect.get("description") or ""))
-        if chosen is None:
-            continue
-        out.append(
-            (
-                body,
-                {
-                    "type": "TargetOnly",
-                    "target": {
-                        "type": "Typed",
-                        "type_filters": ["Creature"],
-                        "controller": chosen.controller,
-                        "properties": _least_or_most(chosen),
-                    },
-                },
-            )
-        )
-    return out
-
-
 def _untargeted_choices(rec: dict) -> list[dict]:
     """The bodies phase types as a ``TargetOnly`` for a choice that names no
     target. Two shapes: a heading "choose a …" whose clause names no target
@@ -3864,7 +3785,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     aura_removals = _aura_revealed_removals(rec)
     moved_its = _moved_away_its(rec)
     bites = _bite_recipients(rec)
-    choices = _parked_choices(rec)
     beheld = _beheld_its(rec)
     two_zone_choices = _hand_or_battlefield_choices(rec)
     draw_triggers = _parked_draw_triggers(rec)
@@ -3954,7 +3874,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         aura_removals,
         moved_its,
         bites,
-        choices,
         beheld,
         two_zone_choices,
         draw_triggers,
@@ -4202,11 +4121,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target["effect"]["damage_source"] = "Target"
         if read.up_to and not target.get("multi_target"):
             target["multi_target"] = {"min": 0, "max": {"type": "Fixed", "value": 1}}
-    for body, typed in choices:
-        target = memo[id(body)]
-        assert isinstance(target, dict)
-        target["effect"] = typed
-        target["target_choice_timing"] = "Resolution"
     for body in untargeted:
         target = memo[id(body)]
         assert isinstance(target, dict)

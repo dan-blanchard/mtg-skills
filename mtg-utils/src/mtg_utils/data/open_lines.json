@@ -918,13 +918,6 @@
    "word": "the kinds of card that may be taken (noncreature, nonland) are parked"
   },
   {
-   "card": "Old Man Willow",
-   "field": "triggers",
-   "said": "Whenever ~ attacks, you may sacrifice another creature or a token. When you do, target creature an opponent controls gets -2/-2 until end of turn.",
-   "read": "58c1d8bcba779a83191754f3589d47b51d713cb9bc120e6c56744f0d2aae4059",
-   "word": "the creature or token given up is parked, the -2/-2 is read unpaid"
-  },
-  {
    "card": "Pia Nalaar, Chief Mechanic",
    "field": "triggers",
    "said": "At the beginning of your end step, you may pay one or more {E}. If you do, create an X/X colorless Vehicle artifact token named Nalaar Aetherjet with flying and crew 2, where X is the amount of {E} paid this way.",
@@ -1198,13 +1191,6 @@
    "said": "Chapter 3",
    "read": "bcba252876e52995683abbe7fa049b09cec4f98b30bb82df9bdd647d6c10932e",
    "word": "the token's trigger in quotes is dropped"
-  },
-  {
-   "card": "Sonar Strike",
-   "field": "abilities",
-   "said": "~ deals 4 damage to target attacking, blocking, or tapped creature. You gain 3 life if you control a Bat.",
-   "read": "63be00c33cf10db1d019b26717257955db6f3c30d4dc57b6280b61728ca5220b",
-   "word": "attacking, blocking or tapped; held as any target"
   },
   {
    "card": "Soul of Emancipation",

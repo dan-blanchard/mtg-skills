@@ -79,6 +79,18 @@ def test_a_parked_burn_to_another_player_drains(name):
     assert ("lifeloss_makers", "opponents", "") in _idents(name)
 
 
+HALLOWS_EVE = "All Hallow's Eve"
+
+
+# invariant: it read so already, and no test held it
+def test_a_card_that_puts_itself_away_is_recast_once():
+    """All Hallow's Eve waits in exile with its counters, then puts itself into the
+    graveyard: it happens once, and is no engine that casts permanents again."""
+    idents = _idents(HALLOWS_EVE)
+    assert ("permanent_recast", "you", "reanimate") in idents
+    assert ("permanent_recast", "you", "") not in idents
+
+
 # ── A parked reanimation you perform is yours (CR 110.2a) ───────────────────────
 
 

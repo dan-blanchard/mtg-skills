@@ -21,11 +21,11 @@ import pytest
 from mtg_utils._analysis.lanes.animate_land_types import _animated_filters
 from mtg_utils._card_ir.crosswalk import (
     ANAPHORIC,
-    SUSPENDED_CARD,
     AbilityUnit,
     ConceptNode,
     FieldCorrection,
     tag_of,
+    time_counter_kind_refs,
 )
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card, test_card_ir, test_phase_records, test_signals
@@ -462,20 +462,12 @@ def test_an_energy_get_trigger_is_an_energy_payoff():
     assert "energy_matters" in _keys("Territorial Gorger")
 
 
-# ── suspended_card_target: "or suspended card" dropped off a bounce ───────────
-
-
-@pytest.mark.retirement_canary
-def test_suspended_card_target_canary():
-    (bounce,) = [n for n in _raw_nodes("Venser's Diffusion") if _type(n) == "Bounce"]
-    assert _type(bounce["target"]) == "Typed", _retire(
-        "Venser's Diffusion", "_arm_suspended_card_target", "bounce's target"
-    )
+# ── "or suspended card" behind a bounce's target ─────────────────────────────
 
 
 def test_bouncing_a_suspended_card_is_a_suspend_reference():
     # CR 702.62b: a suspended card is in exile, has suspend and a time counter.
     (bounce,) = _effects("Venser's Diffusion", "Bounce")
-    assert SUSPENDED_CARD in bounce.subject
+    assert time_counter_kind_refs(bounce.node)
     assert "suspend_matters|you|" in _idents("Venser's Diffusion")
     assert "suspend_matters|you|" in _idents("Clockspinning")

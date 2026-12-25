@@ -1963,29 +1963,6 @@ def test_power_damage_target_grammar(text, read):
 
 
 @pytest.mark.retirement_canary
-def test_parked_choice_canary():
-    """Penregon Besieged's "choose a creature with the least toughness among
-    creatures your opponents control. It perpetually gets -1/-1": phase parks
-    the choice, so the change lands on nothing. The stage types it as phase's
-    "Choose a Giant creature you control" (``TargetOnly``)."""
-    (rec,) = test_phase_records("Penregon Besieged")
-    choice = rec["triggers"][0]["execute"]["effect"]
-    assert choice["type"] == "Unimplemented", (
-        "misparsed_shapes parked choice: RETIRE-READY — phase types Penregon "
-        "Besieged's choice. Delete the row and this canary."
-    )
-    body = correct_misparsed_shapes(rec)["triggers"][0]["execute"]
-    fixed = body["effect"]
-    assert fixed["type"] == "TargetOnly"
-    # "choose" names no target (CR 115.10a): chosen as it resolves
-    assert body["target_choice_timing"] == "Resolution"
-    assert fixed["target"]["controller"] == "Opponent"
-    (least,) = fixed["target"]["properties"]
-    assert least["stat"] == "Toughness"
-    assert least["value"]["qty"]["function"] == "Min"
-
-
-@pytest.mark.retirement_canary
 def test_beheld_it_canary():
     """Territorial Strike's "If a Dragon creature was beheld, it perpetually gets
     +2/+2": phase writes the change on ``ParentTarget``, the destroyed permanent.

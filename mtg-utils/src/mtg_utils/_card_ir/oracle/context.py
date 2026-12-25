@@ -65,8 +65,9 @@ class ParseContext:
     person did ("each opponent loses 1 life and discards a card"). ``chose``: a player
     was chosen before. ``group``: phase's number for the next player chosen.
     ``sacrificed``: the cost sacrificed something, and no instruction since did.
-    ``paid_x``: "X" is what was paid for {X}. ``at``: how many instructions stand in
-    front of this one, which is phase's number for an object it chooses. ``moved``: from
+    ``paid_x``: "X" is what was paid for {X}; ``tells_x``: the words say what it is.
+    ``at``: how many instructions stand in front of this one, which is phase's number
+    for an object it chooses. ``moved``: from
     which zone to which the event moved its object. ``stands``: the zone the card itself
     is in, as an "if" in front asks ("if this card is exiled").
     ``paid``: what the cost did to the one object it took ("tapped"). ``moved_as``: what
@@ -88,6 +89,7 @@ class ParseContext:
     group: int = FIRST_GROUP
     sacrificed: bool = False
     paid_x: bool = False
+    tells_x: bool = False
     at: int = 0
     moved: tuple[str | None, str | None] | None = None
     stands: str | None = None
@@ -236,8 +238,9 @@ def kinds_of(node: object) -> frozenset[str]:
     kinds = {kind.lower() for kind in held if isinstance(kind, str)}
     if kinds & _PERMANENT:
         kinds.add("permanent")
-    zones = [p.get("type") for p in node.get("properties") or ()]
-    if "InZone" in zones:
+    props = node.get("properties") or ()
+    zones = [p.get("zone") for p in props if p.get("type") == "InZone"]
+    if any(zone != "Battlefield" for zone in zones):
         kinds.add("card")
     return frozenset(kinds)
 

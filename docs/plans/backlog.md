@@ -8858,8 +8858,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   body 5.69 for 4.53).
 - Brightflame and Cleansing Beam read LOW, one creature each where they hit every creature that shares a color; Heart Wolf and Kjeldoran Elite
   Guard read HIGH.
-- Sandals of Abdallah: phase destroys the creature where the card destroys itself. Our grammar reads it right; the line for "dies" and "leaves"
-  covers `Sacrifice` alone. Rankle, Pitiless Trickster's second body behind "when you do" lacks the `WhenYouDo` phase copies on for seven others.
 - What a card counts by its X is counted as ONE by several families: Bounding Felidar (.30 life for about .66), Tangled Colony (.56 tokens for
   about .9), Soul of Emancipation (one Angel for up to three; Terastodon, Hour of Need and The Curse of Fenric read one body by the same line).
 - A way to cast that has to be EARNED takes the share of one that may be chosen (prowl, CR 702.76a): Notorious Throng's extra turn .52 for .05 to
@@ -8869,6 +8867,17 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   power and/or toughness" has no form in phase. "Its controller creates" could be read behind an event's object too: ten sentences more, all as
   phase types them. phase's newest source has `AdmittedPopulationProducer` for that count.
 - Six changes to the code of `rules-3a` leave every test green; none has a real card that would read wrong by it.
+
+### Left by `rules-2b` (2026-12-25)
+
+- "Any number of creatures with different powers" (Sigarda's Vanguard, Sigardian Zealot): the grammar for it was tried and taken out. With the
+  choice typed, the grant behind it still names one object (`ParentTarget`), and the Vanguard's double strike loses its signal: a shared read
+  has to take that word as the chosen set first.
+- Not reached: "put there [from <zone>] this turn" (Soovril, The Weaver King, Coram, Abyssal Harvester, Ghost of Ramirez DePietro); "each of
+  them" for two chosen players (Scheming Symmetry).
+- phase drops half of a sentence and no rule of ours mends it yet: Wallop's "with flying" on one of two colors, Invasion of Regatha's second
+  damage. Cut Short's "activated this turn" has no filter in phase.
+- Timecrafting's mode "Put X time counters" stays parked; why is not found.
 
 ### Left by `mend-scoring` (2026-12-25)
 

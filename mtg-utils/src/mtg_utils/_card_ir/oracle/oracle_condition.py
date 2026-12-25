@@ -23,6 +23,7 @@ from mtg_utils._card_ir.oracle.context import (
     UNTOLD,
     Named,
     ParseContext,
+    whose,
 )
 from mtg_utils._card_ir.oracle.oracle_nom import (
     ANY_COUNTER_NOUN,
@@ -32,7 +33,6 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     COLOR,
     MANA_SIGNS,
     NUMBER,
-    SUBTYPE,
     bag,
     fixed,
     lit,
@@ -390,17 +390,17 @@ _LANDS_PLAYED = map_opt(
 )
 
 
-def _who_controls(ctx: ParseContext) -> comb.Parser[tuple[str | None, bool]]:
+def _who_controls(ctx: ParseContext) -> comb.Parser[tuple[str | dict | None, bool]]:
     """Whose permanents are counted, by phase's ``ControllerRef`` (``None``: a player's,
     whoever that is), and whether the sentence denies it."""
-    said: dict[str, tuple[str | None, bool]] = {
+    said: dict[str, tuple[str | dict | None, bool]] = {
         "a player controls": (None, False),
         "you control": ("You", False),
         "you don't control": ("You", True),
         "an opponent controls": ("Opponent", False),
     }
-    theirs = (ctx.player or {}).get("type")
-    if theirs is not None:
+    if ctx.player is not None:
+        theirs = whose(ctx.player)
         said["that player controls"] = (theirs, False)
         said["that player doesn't control"] = (theirs, True)
     return one_of(said)
@@ -640,23 +640,27 @@ def _of_a_kind(ctx: ParseContext) -> comb.Parser[dict]:
     """``a <kind>``: of what kind, and nothing of whose it is or where."""
 
     def bare(read: list) -> dict | None:
-        _one, (kinds, _joints) = read
-        more = any(f.controller or f.properties for f in kinds)
+        _one, (kinds, joints) = read
+        more = " and " in joints or any(f.controller or f.properties for f in kinds)
         return None if more else joined(kinds)
 
     return map_opt(say(ARTICLE, filters(ctx)), bare)
 
 
 def _being(ctx: ParseContext) -> comb.Parser[tuple[list[dict], bool]]:
-    """``enchanted or equipped``, ``a creature``: what an object is, and whether any one
-    of the several is enough."""
+    """``enchanted or equipped``, ``a creature``, ``a Wolf or Werewolf``, ``red``: what
+    an object is, and whether any one of the several is enough."""
     states = map_opt(
         separated(_STATE, " or ", " and "),
         lambda r: (r[0], r[1]) if len(set(r[1])) <= 1 else None,
     ).map(
         lambda r: ([_typed((), state) for state in r[0]], r[1] == [" or "] * len(r[1]))
     )
-    return comb.alt(states, _of_a_kind(ctx).map(lambda kind: ([kind], False)))
+    kind = _of_a_kind(ctx).map(lambda node: ([node], False))
+    color = COLOR.map(
+        lambda name: ([_typed((), {"type": "HasColor", "color": name})], False)
+    )
+    return comb.alt(states, kind, color)
 
 
 def _is(ctx: ParseContext) -> comb.Parser[Condition]:
@@ -665,6 +669,9 @@ def _is(ctx: ParseContext) -> comb.Parser[Condition]:
 
     def made(read: list) -> Condition:
         who, denied, (said, any_one) = read
+        if who.bearer and said[0]["type"] == "Or":
+            # phase asks of what holds this card one kind at a time
+            said, any_one = said[0]["filters"], True
         of = tuple(Is(Named(who.node, who.kinds), node, denied) for node in said)
         if len(of) == 1:
             return of[0]
@@ -702,25 +709,6 @@ def _is_and_has(ctx: ParseContext) -> comb.Parser[Condition]:
     )
 
 
-def _bearer_is(ctx: ParseContext) -> comb.Parser[Condition]:
-    """ "enchanted creature is a Wolf or Werewolf", "enchanted creature is red"."""
-    a_kind = say(ARTICLE, separated(SUBTYPE, " or ")).map(
-        lambda read: [Filter(({"Subtype": name},)) for name in read[1][0]]
-    )
-    a_color = COLOR.map(
-        lambda color: [Filter((), None, ({"type": "HasColor", "color": color},))]
-    )
-
-    def made(read: list) -> Condition | None:
-        who, found = read
-        if not who.bearer:
-            return None
-        each = [Is(Named(who.node, who.kinds), one.node()) for one in found]
-        return each[0] if len(each) == 1 else Joined("Or", tuple(each))
-
-    return map_opt(say(already_named(ctx), "is", comb.alt(a_kind, a_color)), made)
-
-
 def _of_it(ctx: ParseContext, read: list) -> list | None:
     named = ctx.it()
     return [named, *read] if named else None
@@ -744,7 +732,8 @@ def _paid(ctx: ParseContext) -> comb.Parser[Condition]:
     return comb.Parser(go)
 
 
-#: ``X is <n>``, ``X is <n> or more``: the X that was paid.
+#: ``X is <n>``, ``X is <n> or more``: the X that was paid, so not where the
+#: words tell another ("..., where X is ...": CR 107.3a).
 _X_IS = say("X is", comb.alt(_AT_LEAST, _AT_MOST, NUMBER.map(lambda n: (n, n)))).map(
     lambda r: Compare({"type": "CostXPaid"}, *_compared(*r[0]))
 )
@@ -798,11 +787,10 @@ KINDS: tuple[Callable[[ParseContext], comb.Parser[Any]], ...] = (
     lambda _ctx: _LIFE,
     lambda _ctx: _TURN,
     lambda _ctx: _DID,
-    lambda _ctx: _X_IS,
+    lambda ctx: comb.alt() if ctx.tells_x else _X_IS,
     _paid,
     _spent,
     _is_and_has,
-    _bearer_is,
     _is,
 )
 

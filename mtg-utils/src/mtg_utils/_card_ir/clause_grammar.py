@@ -2624,58 +2624,6 @@ def targeting_payoffs(text: str, *, quoted: bool = True) -> frozenset[TargetingP
     return frozenset(out)
 
 
-# ── A creature chosen for a one-off effect ─────────────────────────────────────
-
-
-@dataclass(frozen=True)
-class ChosenCreature:
-    """A creature a parked "choose a creature …" instruction picks: whose it is
-    (phase's ``controller``: ``"Opponent"`` / ``"You"`` / ``None``) and the
-    extreme it must hold among them ("with the least toughness": ``("Min",
-    "Toughness")``; ``None`` for none)."""
-
-    controller: str | None
-    extreme: tuple[str, str] | None
-
-
-_CHOSEN_CREATURE = comb.seq(
-    comb.phrase({"choose"}, {"a"}, {"creature"}),
-    comb.opt(
-        comb.seq(
-            comb.phrase({"with"}, {"the"}),
-            comb.alt(
-                comb.value("Min", comb.keyword({"least"})),
-                comb.value("Max", comb.keyword({"greatest"})),
-            ),
-            comb.alt(
-                comb.value("Toughness", comb.keyword({"toughness"})),
-                comb.value("Power", comb.keyword({"power"})),
-            ),
-            comb.phrase({"among"}, {"creatures"}),
-        )
-    ),
-    comb.alt(
-        comb.value("Opponent", comb.phrase({"your"}, {"opponents"}, {"control"})),
-        comb.value("Opponent", comb.phrase({"an"}, {"opponent"}, {"controls"})),
-        comb.value("You", comb.phrase({"you"}, {"control"})),
-    ),
-)
-
-
-def chosen_creature(text: str) -> ChosenCreature | None:
-    """The creature a parked instruction chooses, and nothing more: "choose a
-    creature with the least toughness among creatures your opponents control"
-    (Penregon Besieged). ``None`` for anything else."""
-    read = _CHOSEN_CREATURE.run(text)
-    if read is None or read[1].strip(" ."):
-        return None
-    _choose, extreme, controller = read[0]
-    return ChosenCreature(
-        controller=controller,
-        extreme=(extreme[1], extreme[2]) if extreme else None,
-    )
-
-
 # ── "Destroy the rest" after a choice ──────────────────────────────────────────
 
 #: The card type a "choose a …" names, in phase's spelling.

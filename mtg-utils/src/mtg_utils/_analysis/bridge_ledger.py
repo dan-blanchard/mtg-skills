@@ -7296,23 +7296,6 @@ def _counted_parked_damage_unlinked(tree: ConceptTree) -> bool:
     return _counted_parked_damage(tree) and _no_removal_link(tree)
 
 
-# Shackles of Treachery: "Until end of turn, it gains haste and 'Whenever this
-# creature deals damage, destroy target Equipment attached to it.'" Phase parks
-# the granted trigger's destroy ("destroy target Equipment attached to it"); the
-# leave walk reads no parked clause inside a granted body.
-_GRANTED_PARKED_DESTROY_RX = re.compile(
-    r"^destroy target equipment attached to it$", re.IGNORECASE
-)
-
-
-def _granted_parked_destroy(tree: ConceptTree) -> bool:
-    return _says(_GRANTED_PARKED_DESTROY_RX, tree.residues())
-
-
-def _granted_parked_destroy_unlinked(tree: ConceptTree) -> bool:
-    return _granted_parked_destroy(tree) and _no_removal_link(tree)
-
-
 # Callidus Assassin's "except it has 'When this creature enters, destroy up to one
 # other target creature with the same name as this creature'" and Evil Twin's
 # "except it has '{U}{B}, {T}: Destroy target creature with the same name as this
@@ -7637,26 +7620,6 @@ BRIDGES.update(
                     gap=_counted_parked_damage_unlinked,
                     match=_counted_parked_damage,
                 ),
-            ),
-            *_removal_rows(
-                Bridge(
-                    bridge_id="granted_parked_destroy_unread",
-                    key="removal",
-                    kind="upstream_parse_failure",
-                    todo=_upstream(
-                        "Shackles of Treachery's granted 'destroy target Equipment "
-                        "attached to it', parked. Retires on the bump that types it, "
-                        "or once the leave walk reads a parked clause inside a "
-                        "granted body"
-                    ),
-                    census=(
-                        "1 hit / every card the bulk holds (Shackles of Treachery), "
-                        f"{_REMOVAL_KEYS_CENSUS}"
-                    ),
-                    pins=("Shackles of Treachery",),
-                    gap=_granted_parked_destroy_unlinked,
-                    match=_granted_parked_destroy,
-                )
             ),
             *_removal_rows(
                 Bridge(

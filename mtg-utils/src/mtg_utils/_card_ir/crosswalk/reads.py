@@ -71,9 +71,6 @@ if TYPE_CHECKING:
 #: ``SelfRef`` target is such an object (phase's own ``Anaphoric`` quantity scope
 #: is the same back-reference).
 ANAPHORIC = "Anaphoric"
-#: The ``ConceptNode.subject`` mark for an effect whose target also admits a
-#: suspended card (CR 702.62b), the alternative phase dropped.
-SUSPENDED_CARD = "suspended card"
 
 
 # ── scalar/typed-node helpers ─────────────────────────────────────────────────

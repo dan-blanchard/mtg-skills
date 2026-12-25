@@ -1,0 +1,275 @@
+"""Which objects a phrase says (``_card_ir/oracle/oracle_target``): real cards on which
+phase left a part of the phrase out or parked it, and the near phrases that stay unread."""
+
+import copy
+import json
+
+import pytest
+
+from mtg_utils._card_ir.oracle import oracle_target, read_own_words
+from mtg_utils._card_ir.oracle.context import ParseContext
+from mtg_utils._card_ir.oracle.oracle_effect import sequence
+from mtg_utils.testkit import test_phase_records
+
+
+def _nodes(node: object, kind: str) -> list[dict]:
+    """Every node of ``kind`` under ``node``."""
+    if isinstance(node, list):
+        return [one for held in node for one in _nodes(held, kind)]
+    if not isinstance(node, dict):
+        return []
+    here = [node] if node.get("type") == kind else []
+    return here + [one for held in node.values() for one in _nodes(held, kind)]
+
+
+def _records(name: str) -> tuple[dict, dict]:
+    rec = test_phase_records(name)[0]
+    made = read_own_words(rec)
+    assert made is not rec, f"nothing of {name} is read any more"
+    return rec, made
+
+
+def _one(name: str, effect: str) -> dict:
+    """The instruction of ``name`` that is of the kind ``effect`` and not on the card
+    itself, as read."""
+    held = _nodes(_records(name)[1], effect)
+    (one,) = [node for node in held if node["target"] != {"type": "SelfRef"}]
+    return one
+
+
+def _said(filt: dict) -> list[tuple[list, object, list]]:
+    """The kinds of ``filt``: types, whose, properties."""
+    kinds = filt.get("filters") or [filt]
+    return [(k["type_filters"], k["controller"], k["properties"]) for k in kinds]
+
+
+def _reads(words: str) -> dict | None:
+    """The instruction ``words`` say, or nothing where they are not read whole."""
+    read = sequence.sentence(ParseContext(), words)
+    return read and read.clauses[0].body.effect
+
+
+# ── One of several kinds ─────────────────────────────────────────────────────
+
+SUSPENDED = [
+    {"type": "InZone", "zone": "Exile"},
+    {"type": "HasKeywordKind", "value": "Suspend"},
+    oracle_target.counters(1, "GE", "time"),
+]
+HERE = {"type": "InZone", "zone": "Battlefield"}
+
+
+def test_a_creature_that_attacks_or_blocks_or_is_tapped():
+    states = ("Attacking", "Blocking", "Tapped")
+    effect = _one("Sonar Strike", "DealDamage")
+    assert effect["amount"] == {"type": "Fixed", "value": 4}
+    assert _said(effect["target"]) == [
+        (["Creature"], None, [{"type": state}]) for state in states
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "effect", "permanent"),
+    [
+        ("Venser's Diffusion", "Bounce", (["Permanent", {"Non": "Land"}], None, [])),
+        ("Jhoira's Timebug", "TargetOnly", (["Permanent"], "You", [])),
+        ("Shivan Sand-Mage", "PutCounter", (["Permanent"], None, [SUSPENDED[2]])),
+        ("Timebender", "PutCounter", (["Permanent"], None, [SUSPENDED[2]])),
+    ],
+)
+def test_a_suspended_card_is_a_card_in_exile(name, effect, permanent):
+    """CR 702.62b: in exile, with suspend and a time counter on it."""
+    types, whose, props = permanent
+    owned = [{"type": "Owned", "controller": "You"}] if whose else []
+    assert _said(_one(name, effect)["target"]) == [
+        (types, whose, [*props, HERE]),
+        (["Card"], None, [*SUSPENDED, *owned]),
+    ]
+
+
+def test_another_creature_or_a_token():
+    effect = _one("Old Man Willow", "Sacrifice")
+    assert effect["count"] == {"type": "Fixed", "value": 1}
+    assert _said(effect["target"]) == [
+        (["Creature"], None, [{"type": "Another"}]),
+        ([], None, [{"type": "Token"}]),
+    ]
+
+
+# ── What an object is to another, and to its group ────────────────────────────
+
+
+def test_an_equipment_attached_to_the_creature_that_deals_damage():
+    """Shackles of Treachery grants it: "it" is the creature that has the ability."""
+    effect = _one("Shackles of Treachery", "Destroy")
+    held = {"type": "AttachedTo", "to": {"type": "Source"}}
+    assert _said(effect["target"]) == [([{"Subtype": "Equipment"}], None, [held])]
+
+
+def test_a_creature_with_the_least_toughness_is_picked_and_no_target():
+    """CR 115.10a: "choose" alone names no target."""
+    _before, after = _records("Penregon Besieged")
+    body = after["triggers"][0]["execute"]
+    ((_kinds, whose, (least,)),) = _said(body["effect"]["target"])
+    # one of the group is theirs, as the group is: it can't be aimed at your own
+    assert (body["effect"]["type"], whose) == ("TargetOnly", "Opponent")
+    assert body["target_choice_timing"] == "Resolution"
+    assert (least["stat"], least["comparator"]) == ("Toughness", "EQ")
+    among = least["value"]["qty"]
+    assert (among["function"], among["property"]) == ("Min", "Toughness")
+    assert _said(among["source"]["filter"]) == [(["Creature"], "Opponent", [])]
+
+
+def test_a_creature_is_chosen_where_you_discarded():
+    _before, after = _records("Azra Oddsmaker")
+    picked = after["triggers"][0]["execute"]["sub_ability"]
+    assert picked["effect"]["type"] == "TargetOnly"
+    assert _said(picked["effect"]["target"]) == [(["Creature"], None, [])]
+    assert picked["target_choice_timing"] == "Resolution"
+    assert picked["condition"]["signal"] == "OptionalEffectPerformed"
+
+
+@pytest.mark.parametrize(
+    ("words", "held"),
+    [
+        (
+            "Destroy target creature with an odd mana value.",
+            {"type": "ManaValueParity", "parity": {"type": "Fixed", "value": "Odd"}},
+        ),
+        # phase has "less than" as one less, or fewer
+        (
+            "Destroy target creature with power less than ~'s power.",
+            {
+                "type": "PtComparison",
+                "stat": "Power",
+                "scope": "Current",
+                "comparator": "LE",
+                "value": {
+                    "type": "Offset",
+                    "inner": {
+                        "type": "Ref",
+                        "qty": {"type": "Power", "scope": {"type": "Source"}},
+                    },
+                    "offset": -1,
+                },
+            },
+        ),
+    ],
+)
+def test_a_size_of_its_own_and_one_beside_another(words, held):
+    effect = _reads(words)
+    assert effect is not None
+    assert _said(effect["target"]) == [(["Creature"], None, [held])]
+
+
+@pytest.mark.parametrize(
+    ("near", "read"),
+    [
+        # all three at once, or two said of the creature as a whole
+        (
+            "Destroy target attacking, blocking, and tapped creature.",
+            "Destroy target attacking, blocking, or tapped creature.",
+        ),
+        (
+            "Destroy target tapped, attacking creature.",
+            "Destroy target tapped or attacking creature.",
+        ),
+        # a suspended permanent is none, and two phrases are not one
+        (
+            "Destroy target creature or suspended permanent.",
+            "Destroy target creature or suspended card.",
+        ),
+        (
+            "Destroy target permanent and suspended card.",
+            "Destroy target permanent or suspended card.",
+        ),
+        (
+            "Destroy target permanent or suspended card an opponent owns.",
+            "Destroy target permanent or suspended card you own.",
+        ),
+        (
+            "Sacrifice another creature and a token.",
+            "Sacrifice another creature or a token.",
+        ),
+        (
+            "Sacrifice another creature or two tokens.",
+            "Sacrifice an artifact or another creature.",
+        ),
+        # counters are no mana value, and an even power is none
+        (
+            "Destroy target creature with an even power.",
+            "Destroy target creature with an even mana value.",
+        ),
+        (
+            "Destroy target creature with an even number of counters on it.",
+            "Destroy target creature with a counter on it.",
+        ),
+        # as great as another's is not the most of a group
+        (
+            "Destroy target creature with the greatest power.",
+            "Destroy target creature with the greatest power among creatures.",
+        ),
+        (
+            "Choose a creature with the least toughness or tied for least toughness.",
+            "Choose a creature with the least toughness among creatures you control.",
+        ),
+        (
+            "Destroy target creature with power less than its power.",
+            "Destroy target creature with power less than ~'s power.",
+        ),
+        # what holds it was not named, or is another card's
+        (
+            "Destroy target Equipment attached to it.",
+            "Destroy target Equipment attached to ~.",
+        ),
+        (
+            "Destroy target Equipment attached to a creature.",
+            "Destroy target Equipment attached to ~.",
+        ),
+        # phase has another choice for a card that lies in a zone, and for several
+        ("Choose a creature card in your graveyard.", "Choose a creature you control."),
+        ("Choose two creatures you control.", "Choose a creature you control."),
+        # a card that lies in a graveyard goes to its owner's hand by other words
+        (
+            "Return target creature card from your graveyard to its owner's hand.",
+            "Return target creature or suspended card to its owner's hand.",
+        ),
+    ],
+)
+def test_a_near_phrase_is_not_read(near, read):
+    assert _reads(read) is not None
+    assert _reads(near) is None
+
+
+def test_a_number_that_no_body_names_does_not_stop_the_write():
+    """Phase numbers the choice it lost as a player's. A body that names the number
+    speaks of that choice, and then the two readings differ in more."""
+    rec = test_phase_records("Sonar Strike")[0]
+    assert read_own_words(copy.deepcopy(rec)) != rec
+    (first,) = [body for body in rec["abilities"] if body["effect"]]
+    number = first["declares_chosen_group"]
+    assert number
+    first["sub_ability"]["player_scope"] = {"type": "DeclaredPlayers", "group": number}
+    before = json.dumps(rec)
+    assert json.dumps(read_own_words(rec)) == before
+
+
+# ── What phase reads itself one day ──────────────────────────────────────────
+
+
+@pytest.mark.retirement_canary
+@pytest.mark.parametrize(
+    ("line", "names"),
+    [
+        ("Or", ("Sonar Strike", "Venser's Diffusion", "Jhoira's Timebug")),
+        ("parked", ("Shivan Sand-Mage", "Timebender", "Old Man Willow")),
+        ("parked", ("Shackles of Treachery", "Penregon Besieged", "Azra Oddsmaker")),
+    ],
+)
+def test_which_objects_canary(line, names):
+    """Fails once phase reads one of them itself: look at the arm again, and take its
+    line out of ``assembly.WRITES_OVER`` where no other card needs it."""
+    for name in names:
+        before, _after = _records(name)
+        unread = "Unimplemented" in json.dumps(before)
+        assert unread == (line == "parked"), name

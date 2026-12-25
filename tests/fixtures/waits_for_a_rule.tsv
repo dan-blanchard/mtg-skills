@@ -32,9 +32,6 @@ E6	Ochre Jelly	test_crosswalk.py::test_had_counter_threshold_copy_counters
 E6	Ral and the Implicit Maze	test_links_p3_bodies.py::test_a_named_tokens_own_trigger_is_in_the_tree
 E7	Ninja Teen	test_links_packet_effects_2.py::test_the_line_is_learned_under_its_kind[Ninja Teen-4-static:GraveyardCastPermission]
 K1	Cut Short	test_links_road_parser.py::test_the_figures_of_mended_clauses[Cut Short-removal-theirs-0.4-0.76]
-K1	Old Man Willow	test_links_given_up.py::test_another_creature_or_a_token_is_split[board0-0.1444-0.022]
-K1	Old Man Willow	test_links_given_up.py::test_another_creature_or_a_token_is_split[board1-0.1024-0.0153]
-K1	Sonar Strike	test_links_road_parser.py::test_the_figures_of_mended_clauses[Sonar Strike-removal-theirs-0.4-0.75]
 K4	Aerith Rescue Mission	test_links_p2_effects_2.py::test_a_figure_is_the_hand_figure[Aerith Rescue Mission-taps-theirs: kept down-0.66-0.81]
 K4	Bane of Bala Ged	test_links_road_parser.py::test_the_figures_of_mended_clauses[Bane of Bala Ged-removal-theirs-0.11-0.13]
 K4	Wicked Slumber	test_links_p2_effects_2.py::test_a_figure_is_the_hand_figure[Wicked Slumber-taps-theirs: kept down-1.35-1.65]
