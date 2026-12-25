@@ -1563,12 +1563,14 @@ def _boost_read(
     boost's three trick events (slice B4): creatures removed, your creatures kept, the
     opponent's life points, stated, never added; a one-turn boost an ability
     delivers (slice B5) in the points, its uses' mana beside, spent (negative),
-    stated, never added."""
+    stated, never added; one on the creature an Equipment is on pays its equips as a
+    static's does, once a card."""
     got = bi.boosted(card, board)
     trick = tr.tricks(card, board)
     ability = ab.ability_boosts(card, board)
     to_others = {(bi.HASTE_ROW, QUICK), (bi.MADE_HASTE_ROW, QUICK)}
     given = sum(p.life for p in got.parts if to_others & set(p.inputs))
+    equips = got.asked or ability.equips
     own_life = (
         got.life
         if not given
@@ -1595,9 +1597,9 @@ def _boost_read(
         ),
         Figure(
             "equips",
-            -got.asked,
+            -equips,
             MANA_WITH_A_USE,
-            bi.STATED if got.asked else None,
+            bi.STATED if equips else None,
             (EQUIPS_INFO,),
         ),
         Figure(

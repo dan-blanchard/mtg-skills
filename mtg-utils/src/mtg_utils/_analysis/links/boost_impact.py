@@ -3934,6 +3934,17 @@ def _asked(
     return _equips(link.mana_in, 0 if put else 1, arrived, out, board)
 
 
+def equip_mana(card: dict, board: Board) -> float:
+    """The mana an Equipment's equips ask that had a use (:func:`_asked`, the cheapest
+    equip of mana) over the turns it is out, for a boost its creature gets by a trigger
+    or an ability of the Equipment: it must be on a creature for that as for a static's
+    (CR 301.5c, 702.6a)."""
+    out = turn_weights(printed_value(card), board, stays_as(card))
+    moves = (lk for lk in card_boost_links(card) if _moves_on(lk))
+    each = (_asked(lk, card, board, out) for lk in moves)
+    return min(filter(None, each), default=0.0)
+
+
 def _mirror(link: BoostLink, card: dict, board: Board, kind: str) -> Part:
     """An attach of the card itself: its statics' worth (its facts are their
     copy), counted once on them (:func:`boosted`), and an equip's asked mana."""
@@ -5531,6 +5542,7 @@ __all__ = [
     "boosted",
     "cell_gain",
     "counter_links",
+    "equip_mana",
     "group_reach",
     "grown_body",
     "link_boosted",

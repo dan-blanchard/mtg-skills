@@ -452,6 +452,9 @@ class AbilityBoosts:
     #: Haste given: the attacks of your arriving creatures, in ONE OPPONENT'S LIFE
     #: POINTS, beside the points and never added to them.
     life: float = 0.0
+    #: The mana an Equipment's equips ask, where the creature it is on gets a sized
+    #: boost (``boost_impact.equip_mana``); a static of the card pays it already.
+    equips: float = 0.0
 
 
 def _measured(board: Board) -> bool:
@@ -2120,6 +2123,7 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
     for spare in sorted(bases, key=lambda k: -once[k][0].value)[1:]:
         del once[spare]
     sized = _events_added([(p.value, lk) for p, lk in once.values()])
+    worn = any(lk.who == _BEARER or lk.hosted is not None for _p, lk in once.values())
     return AbilityBoosts(
         yours=sum_by_ability(sized) if sized else 0.0,
         parts=parts,
@@ -2127,6 +2131,7 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
         status=bi.status_of(tuple(p for p, _lk in once.values())) if sized else "",
         asked=sum(p.asked for p, _lk in once.values()),
         life=sum(p.life for p, _lk in once.values()),
+        equips=bi.equip_mana(card, board) if worn else 0.0,
     )
 
 
