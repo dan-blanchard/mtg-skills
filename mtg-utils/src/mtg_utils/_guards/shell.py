@@ -1,15 +1,15 @@
 """The command words of a shell command, read the way the shell reads them.
 
 ``commands(text, cwd)`` gives every simple command in the order the shell would come to
-it. Quoted text and heredoc bodies are text, never commands, but for the text a shell is
-handed to run (``sh -c "..."``, ``eval``, ``bash <<E``) and the ``$( )`` and backticks
-the shell runs inside double quotes. Leading assignments and wrappers (``nice``,
-``env``, ``xargs``, ``uv run`` ...) are taken off, so ``words[0]`` is the program.
+it. Quoted text and here-documents are text, never commands, but for the words a shell
+is handed to run (``sh -c "..."``, ``eval``) and the ``$( )`` and backticks the shell
+runs inside double quotes. What a script or a program does is not read. Leading
+assignments and wrappers (``nice``, ``env``, ``xargs``, ``uv run``) are taken off, so
+``words[0]`` is the program; ``room.py run ... --`` gives the command it starts too.
 
 What the text itself settles is filled in: ``X=/tmp/a; rm -rf $X`` reads ``/tmp/a``, a
-loop over written names gives each of them, ``$(mktemp -d)`` a path under ``$TMPDIR``,
-``$(cat F)`` what stands in F, and ``. env.sh`` is read as the shell would read it. So
-is a small script a shell is told to run (``file`` names it on its commands). What it
+loop over written names gives each of them, ``$(mktemp -d)`` a path under ``$TMPDIR``;
+``. env.sh`` gives the variables that small file sets, and nothing it runs. What it
 cannot settle stays as typed (``$X``, ``$(...)``). Not a full shell: a word it cannot
 follow is kept as text, and nothing here ever runs anything.
 """
@@ -18,15 +18,14 @@ from __future__ import annotations
 
 import os
 import re
-import stat
 import sys
 
 #: A word is a few spellings (a loop variable, ``{a,b}``); past this many the rest drop.
 MOST = 48
 DEEPEST = 6
-MADE = "mktemp.made"
-#: Files are read only this far: a list of settings, a short script.
+#: A file is read only as far as this: a list of settings, a short script.
 MOST_READ = 32_000
+MADE = "mktemp.made"
 
 _TMP_IS_A_LINK = sys.platform == "darwin"
 
@@ -81,16 +80,13 @@ class Command:
     variables it runs with that the text set; ``writes`` the files it redirects into;
     ``reads`` the file on its stdin and ``here`` the text there; ``dir`` the folder it
     stands in (``None``: not known); ``fed`` the command whose output it reads;
-    ``wraps`` the wrappers taken off; ``file`` the script it stands in, if it does;
-    ``code`` the small program file python runs.
+    ``wraps`` the wrappers taken off.
     """
 
     __slots__ = (
         "alts",
-        "code",
         "dir",
         "fed",
-        "file",
         "here",
         "reads",
         "sets",
@@ -107,8 +103,6 @@ class Command:
         self.dir: str | None = None
         self.fed: Command | None = None
         self.wraps: list[str] = []
-        self.file: str | None = None
-        self.code: str | None = None
 
     @property
     def words(self) -> list[str]:
@@ -169,9 +163,6 @@ class _Reader:
         self.out = out
         self.depth = depth
         self.cases = 0
-        #: Files this very text writes by a heredoc, for a script it runs further on.
-        self.made: dict[str, str] = {}
-        self.file: str | None = None
         self.waiting: list[tuple[Command, str, bool, bool]] = []
 
     # -- lists of commands -------------------------------------------------------
@@ -220,14 +211,6 @@ class _Reader:
             if not quoted and "$" in body:
                 body = _VARIABLE.sub(self.spelled, body)
             command.here = body
-            for word in command.writes:
-                path = command.path(word)
-                if path and command.name in ("cat", ""):
-                    self.made[path] = body
-            if not quoted and ("$(" in body or "`" in body):
-                self.substitutions(body)
-            if command.name in _SHELLS and not _script(command.words):
-                self.nested(body)
         self.waiting = []
 
     def spelled(self, found: re.Match[str]) -> str:
@@ -235,30 +218,14 @@ class _Reader:
         got = self.known(found.group(1) or found.group(2))
         return got[0] if got else found.group()
 
-    def substitutions(self, body: str) -> None:
+    def nested(self, text: str, known: dict[str, tuple[str, ...]]) -> None:
         if self.depth < DEEPEST:
-            inner = _Reader(body, self.dir, self.vars, self.out, self.depth + 1)
-            inner.file, inner.made = self.file, self.made
-            inner.quoted(_Word(0), end="")
-
-    def nested(
-        self,
-        text: str,
-        known: dict[str, tuple[str, ...]] | None = None,
-        file: str | None = None,
-    ) -> None:
-        if self.depth < DEEPEST:
-            held = dict(known or self.vars)
-            inner = _Reader(text, self.dir, held, self.out, self.depth + 1)
-            inner.file, inner.made = file or self.file, self.made
-            inner.run()
+            _Reader(text, self.dir, dict(known), self.out, self.depth + 1).run()
 
     def sourced(self, path: str | None) -> None:
-        """``. file``: its commands run here, and its variables and ``cd`` stay."""
-        text = self.made.get(path or "") or _small(path)
-        if text and self.depth < DEEPEST:
-            inner = _Reader(text, self.dir, self.vars, self.out, self.depth + 1)
-            inner.file, inner.made = path, self.made
+        """``. file``: its variables and its ``cd`` stay; what it runs is not judged."""
+        if self.depth < DEEPEST:
+            inner = _Reader(_text(path), self.dir, self.vars, [], self.depth + 1)
             inner.run()
             self.dir = inner.dir
 
@@ -362,7 +329,7 @@ class _Reader:
         if not rest:
             self.vars.update(sets)
             if command.writes or command.here or command.reads or self.waiting:
-                command.dir, command.file = self.dir, self.file
+                command.dir = self.dir
                 self.out.append(command)
                 return command
             return None
@@ -376,7 +343,7 @@ class _Reader:
         if first in _SETTERS:
             for w in rest[1:]:
                 self.assigns(w, self.vars)
-        command.dir, command.file = self.dir, self.file
+        command.dir = self.dir
         command.fed = fed
         command.sets = {**self.vars, **sets}
         command.alts = [w.alts for w in rest]
@@ -409,16 +376,9 @@ class _Reader:
                     self.nested(words[k + 1], command.sets)
                     break
                 if not w.startswith("-") and words[k - 1] != "-o":
-                    self.script(command, w)
                     break
         elif name in (".", "source") and len(words) > 1:
             self.sourced(command.path(words[1]))
-        elif words and words[0].endswith(".sh"):
-            self.script(command, words[0])
-        elif name.endswith(".py") or (name.startswith("python") and len(words) > 1):
-            self.python(command)
-        elif words and "/" in words[0]:
-            self.program(command)
         elif name == "read" and command.fed is not None:
             listed = _lists_programs(command.fed)
             got = (f"$({listed})",) if listed else _from_stdin(command)
@@ -428,32 +388,8 @@ class _Reader:
             self.nested(" ".join(words[1:]), command.sets)
         elif name == "find":
             self.found(command)
-
-    def script(self, command: Command, word: str) -> None:
-        path = command.path(word)
-        text = self.made.get(path or "") or _small(path)
-        if text:
-            self.nested(text, command.sets, path)
-
-    def python(self, command: Command) -> None:
-        """The text of the program python is given to run, where it is a small file."""
-        what, at = python_runs(command.words)
-        path = command.path(command.words[at]) if what == "file" else None
-        if path:
-            command.code = self.made.get(path) or _small(path)
-
-    def program(self, command: Command) -> None:
-        """A file run by its path: a script of the shell's or of Python's by its first
-        line, where it is a small one."""
-        path = command.path(command.words[0])
-        text = self.made.get(path or "") or _small(path) or ""
-        first = text[:80].partition("\n")[0]
-        if not first.startswith("#!"):
-            return
-        if "python" in first:
-            command.code = text
-        elif first.rstrip().endswith("sh"):
-            self.nested(text, command.sets, path)
+        elif "--" in words and any(w.endswith("/room.py") for w in words[:4]):
+            self.started(command, command.alts[words.index("--") + 1 :])
 
     def found(self, command: Command) -> None:
         """``find <roots> -exec cmd {} +``: ``cmd`` with each root's files."""
@@ -462,16 +398,18 @@ class _Reader:
         for k, w in enumerate(words):
             if w not in ("-exec", "-execdir", "-ok"):
                 continue
-            inner = Command()
-            inner.dir, inner.sets, inner.file = command.dir, command.sets, command.file
-            for alt in command.alts[k + 1 :]:
-                if alt[0] in (";", "+"):
-                    break
-                inner.alts.append(roots if alt[0] == "{}" else alt)
-            if inner.alts:
-                unwrap(inner)
-                self.out.append(inner)
-                self.follow(inner)
+            end = next((n for n, w in enumerate(words) if n > k and w in ";+"), None)
+            alts = command.alts[k + 1 : end]
+            self.started(command, [roots if a[0] == "{}" else a for a in alts])
+
+    def started(self, command: Command, alts: list[tuple[str, ...]]) -> None:
+        """A command that stands in the words of the one that starts it."""
+        inner = Command()
+        inner.dir, inner.sets, inner.alts = command.dir, command.sets, alts
+        if alts:
+            unwrap(inner)
+            self.out.append(inner)
+            self.follow(inner)
 
     # -- one word ----------------------------------------------------------------
 
@@ -646,14 +584,14 @@ class _Reader:
             return ("$(...)",)
         first = len(self.out)
         inner = _Reader(self.s, self.dir, dict(self.vars), self.out, self.depth + 1)
-        inner.i, inner.file, inner.made = start, self.file, self.made
+        inner.i = start
         inner.run(inside=True)
         self.i = inner.i
         return self.worth(first, self.s[start : inner.i - 1])
 
     def value(self, text: str) -> tuple[str, ...]:
         first = len(self.out)
-        self.nested(text)
+        self.nested(text, self.vars)
         return self.worth(first, text)
 
     def worth(self, first: int, text: str) -> tuple[str, ...]:
@@ -675,9 +613,6 @@ def _output(ran: Command) -> tuple[str, ...]:
         if name == "realpath":
             return (path,)
         return ((os.path.dirname if name == "dirname" else os.path.basename)(path),)
-    if (name == "cat" and len(words) == 2) or (not words and ran.reads):
-        text = _small(ran.path(ran.reads or words[1])) or ""
-        return tuple(text.split()[:MOST])
     return ()
 
 
@@ -699,18 +634,12 @@ def _cut(value: str, rest: str) -> str:
     return value
 
 
-def _small(path: str | None) -> str | None:
-    """The text of a small file, or ``None``."""
-    if not path:
-        return None
-    try:
-        held = os.stat(path)  # noqa: PTH116
-        if not stat.S_ISREG(held.st_mode) or held.st_size > MOST_READ:
-            return None
-        with open(path, encoding="utf-8", errors="replace") as f:  # noqa: PTH123
-            return f.read()
-    except OSError:
-        return None
+def _text(path: str | None) -> str:
+    """The start of a file, or nothing."""
+    if not path or not os.path.isfile(path):  # noqa: PTH113
+        return ""
+    with open(path, encoding="utf-8", errors="replace") as f:  # noqa: PTH123
+        return f.read(MOST_READ)
 
 
 def _made(words: list[str]) -> str:
@@ -743,28 +672,6 @@ def _home(text: str) -> str:
     return text
 
 
-def python_runs(words: list[str]) -> tuple[str, int]:
-    """What a Python command runs, ``file``, ``module``, ``code`` or ``stdin``, and
-    which of its words says so."""
-    if words and words[0].endswith(".py"):
-        return "file", 0
-    at = 1
-    while at < len(words):
-        w = words[at]
-        if w == "-":
-            break
-        if not w.startswith("-"):
-            return "file", at
-        if not w.startswith("--"):
-            if w.endswith("c"):
-                return "code", at + 1
-            if w.endswith("m"):
-                return "module", at + 1
-            at += w in ("-X", "-W")
-        at += 1
-    return "stdin", min(at, len(words) - 1)
-
-
 def _lists_programs(command: Command) -> str:
     """The program in a pipe that lists running ones by a name: ``pgrep`` (with ``-P
     <number>`` alone it lists one program's children), or ``ps |``."""
@@ -776,16 +683,6 @@ def _lists_programs(command: Command) -> str:
             return "pgrep"
         fed = fed.fed
     return ""
-
-
-def _script(words: list[str]) -> str | None:
-    """The file a shell is told to run, if it is."""
-    for w in words[1:]:
-        if w.startswith("-") and w.endswith("c"):
-            return None
-        if not w.startswith("-"):
-            return w
-    return None
 
 
 def roots_of(command: Command) -> list[str]:
@@ -807,14 +704,14 @@ def _finds(command: Command) -> tuple[str, ...]:
     def option(name: str) -> str:
         return words[words.index(name) + 1] if name in words[:-1] else ""
 
-    name = option("-name") or ("a-file" if option("-type") == "f" else "")
-    ends = (
-        [f"/{name}", f"/*/{name}"]
-        if name
-        else ["/*"]
-        if "-mindepth" in words
-        else ["", "/*"]
-    )
+    name = option("-name")
+    if option("-type") == "f":
+        ends = ["/a-file"]
+    elif name:
+        flat = option("-maxdepth") in ("0", "1")
+        ends = [f"/{name}"] if flat else [f"/{name}", f"/**/{name}"]
+    else:
+        ends = ["/*"] if "-mindepth" in words else ["", "/*"]
     return tuple([r + end for r in roots_of(command) for end in ends])
 
 
@@ -866,13 +763,6 @@ def _after(command: Command, name: str) -> int | None:
 _UNKNOWN = ("$(xargs)",)
 
 
-def _inside(folder: str | None, name: str) -> list[str]:
-    try:
-        return sorted(p.name for p in os.scandir(folder)) if folder else [name]
-    except OSError:  # a file, a glob, or nothing yet
-        return [name]
-
-
 def _from_stdin(command: Command) -> tuple[str, ...]:
     """What ``xargs`` or ``read`` is handed, where the command before it says."""
     fed = command.fed
@@ -881,9 +771,7 @@ def _from_stdin(command: Command) -> tuple[str, ...]:
     if fed is not None and fed.name in ("ls", "echo", "printf"):
         got = [a for alt in fed.alts[1:] for a in alt if not a.startswith("-")]
         flags = "".join(a for alt in fed.alts[1:] for a in alt if a.startswith("-"))
-        if fed.name == "ls" and "d" not in flags:  # it says the names inside
-            got = [one for a in got or ["."] for one in _inside(fed.path(a), a)]
-        if got:
+        if got and (fed.name != "ls" or "d" in flags):  # else names in a folder
             return tuple(got[:MOST])
     return _UNKNOWN
 
@@ -893,3 +781,16 @@ def commands(text: str, cwd: str | None = None) -> list[Command]:
     out: list[Command] = []
     _Reader(text, cwd, {}, out, 0).run()
     return [c for c in out if c.alts or c.writes]
+
+
+def with_scripts(ran: list[Command]) -> list[Command]:
+    """The commands of a finished step, and those of each shell script it ran: what was
+    looked up or committed is written down by them. No step is judged by a script."""
+    out: list[Command] = []
+    for command in ran:
+        out.append(command)
+        words = command.words[command.name in _SHELLS :]
+        file = next((w for w in words if not w.startswith("-")), "")
+        if file.endswith(".sh"):
+            out += commands(_text(command.path(file)), command.dir)
+    return out

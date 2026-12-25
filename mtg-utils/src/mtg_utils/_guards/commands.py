@@ -1,13 +1,14 @@
-"""Guard 6, the commands: what no agent types here, whoever told it to.
+"""Guard 6, the commands: what nobody types here, whoever told him to.
 
-Each of these has cost a day's work, or could: a recursive delete outside one's own
-folders, a program stopped by its name, the shared package cache, git's shared stashes,
-a push past the merge or a change of main's checkout by hand, the signals index rebuilt
-from a worktree. Only the command words count (``shell.py``, ``pycode.py`` for the
-Python a command runs): a text that says "never `rm -rf`" passes.
+A step is stopped only where it could make card numbers wrong without anyone noticing,
+or destroy what cannot be made again; everything else goes through. It is judged by its
+own words (``shell.py``), never by what a script or a program holds: a text that says
+"never `rm -rf`" passes, and so does the program that does it.
 
-A few writes go to the owner himself (``Ask``): Claude Code's settings, the guards' own
-memory and limits, and their code in the main checkout.
+What only the owner allows is put to him (``Step.put``): a delete outside the work
+folders or on the keep list, the shared package cache, a pull request, the guards' own
+files. The main session alone asks, with one plain command; an agent is told what to do
+instead.
 """
 
 from __future__ import annotations
@@ -15,63 +16,80 @@ from __future__ import annotations
 import itertools
 import os
 import re
+import subprocess
 import time
-from collections.abc import Iterable
+from collections.abc import Callable
+from fnmatch import fnmatchcase
+from functools import cached_property
 
 from .config import Ask, Refuse, parsed
 from .launch import tree_of
-from .shell import MADE, Command, commands, python_runs, roots_of
-from .state import FOLDER_VAR, State, folder
+from .shell import Command, roots_of
+from .state import State, folder
 
 GUARD = "command"
 
 _CACHES = frozenset(
     ["__pycache__", ".ruff_cache", ".pytest_cache", ".mypy_cache", ".hypothesis"]
 )
+#: What is made again in any checkout of this repo but main's.
+_REMADE = frozenset([".venv", "node_modules", "dist", "build"])
 #: git's own options that take a value, before the subcommand.
 _GIT_TAKES = ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path")
 _COMMIT_TAKES = "mFCctuS"
+#: What makes a commit, and so runs git's commit check or skips it.
+_COMMITS = ("commit", "cherry-pick", "merge", "rebase", "revert", "am")
 _CHECKER = ("pass", "verdict")
 _MODULES = {"passes": "pass", "methods": "verdict", "install": "install"}
 _INDEX = ("deck-tune", "build-signals-index")
-_CODE_WRITES = re.compile(
-    r"write|['\"][awx]\+?b?['\"]|\bdump\(|os\.replace\(|\.replace\([^,()]*\)|rename"
-    r"|unlink|remove|copy|move"
-    r"|execute\(|record_"
-)
-#: Claude Code's temporary folder: a folder a project, in it one a session.
-_SESSIONS = re.compile(
-    r"/private/tmp/claude-\d+"
-    r"(?:/-[^/]+(?:/(?P<session>[^/]+)(?:/(?P<area>[^/]+)(?P<rest>/.+)?)?)?)?$"
-)
 #: (``pgrep -P <number>`` alone lists one program's children: no name in it.)
 _LISTS_PROGRAMS = re.compile(
     r"\$\(\s*(?:pgrep\b(?!\s+-P\s+\S+\s*(?:2>/dev/null\s*)?\))|ps\b.*\|)", re.DOTALL
 )
-#: The template a command hands ``mktemp``: what it makes is its own.
-_TEMPLATE = re.compile(r"X{3,}(?:/|$)")
-#: Python that may delete, write or start something is read; other Python is not.
-_TELLING = re.compile(
-    r"rmtree|system\(|[pP]open\(|\b(?:run|call|check_call|check_output)\(|output\("
-    r"|open\(|write_|unlink\(|remove\(|os\.(?:replace|rename)|shutil"
-)
-#: The programs Python starts by a written list that are judged.
-_STARTED = frozenset(["git", "rm", "pkill", "killall", "uv", "find"])
-_OWN_MEMORY = re.compile(r"^mtg_utils\._guards\.(?:state|methods|passes)\b")
-_REMEMBERS = re.compile(r"^\.(?:record_\w+|execute|keep|witness|mark|rule)\b")
-#: How many entries of a folder are looked at to tell whose it is.
-_MOST_ENTRIES = 200_000
+#: What makes a typed line more than one plain command (a ``>`` is told apart).
+_SEVERAL = re.compile(r"[;&|<`\n]|\$\(")
+#: How long the size of what would go is looked for, in seconds.
+_LOOK = 2.0
 
 
 class Step:
-    """What an agent is about to do, with what is known and what is allowed."""
+    """What is about to be done, by whom, with what is allowed."""
 
-    __slots__ = ("event", "settings", "state")
-
-    def __init__(self, event: dict, state: State, settings: dict) -> None:
-        self.event = event
-        self.state = state
+    def __init__(self, event: dict, settings: dict) -> None:
         self.settings = settings
+        self.main = tree_of(settings["main"])
+        self.agent = str(event.get("agent_id") or "")
+        self.kind = str(event.get("agent_type") or "")
+        text = str(event["tool_input"].get("command") or "").strip()
+        typed = parsed(event) if text else []
+        self.redirects = any(c.writes for c in typed)
+        asks = event.get("permission_mode") != "bypassPermissions"
+        self.alone = asks and not (_SEVERAL.search(text) or typed[1:])
+
+    @cached_property
+    def clean(self) -> list[list[str]]:
+        """The work folders, each by its parts."""
+        return [_parts(entry) for entry in self.settings["clean"]]
+
+    @cached_property
+    def keep(self) -> list[list[str]]:
+        """What cannot be made again, and the guards' own memory."""
+        return [_parts(entry) for entry in [*self.settings["keep"], str(folder())]]
+
+    def put(
+        self, instead: str, said: Callable[[], list[str]], *, writes: bool = False
+    ) -> Refuse:
+        """What only the owner allows: a question from the main session, in three lines
+        (what happens, how big it is, whether it can be made again). An agent is
+        refused: ``instead`` is what it does. ``writes``: a redirect may be."""
+        if self.agent:
+            return Refuse(instead)
+        if not self.alone or (self.redirects and not writes):
+            return Refuse(
+                "this needs the owner's yes: send it alone, as one plain command (no"
+                " `;`, `&&`, pipe, `$(...)` or redirect), in a mode that asks him"
+            )
+        return Ask("\n".join(said()))
 
 
 def _words_with(command: Command, *flags: str) -> bool:
@@ -91,79 +109,59 @@ def _short(command: Command, letters: str) -> bool:
 # -- deletes -------------------------------------------------------------------------
 
 
-def born(path: str) -> float | None:
-    """When a path was made, or ``None`` where there is nothing. A system that keeps no
-    time of birth answers 0, "not known": never the last change, which anyone who
-    writes into an old folder moves."""
-    try:
-        st = os.lstat(path)
-    except OSError:
-        return None
-    return getattr(st, "st_birthtime", 0.0)
-
-
 def _folder(path: str) -> bool:
     return os.path.isdir(path)  # noqa: PTH112
 
 
-def _matches(path: str) -> Iterable[str]:
-    """What a path with ``*`` in it stands for, one after the other: the first that is
-    not the agent's own ends it. The path itself without one."""
-    if not any(c in path for c in "*?["):
-        return [path]
-    import glob
-
-    return glob.iglob(path)  # noqa: PTH207 (text in, text out)
+def _parts(entry: str) -> list[str]:
+    """An entry of ``clean`` or ``keep`` by its parts: ``*`` stands for any one name."""
+    path = os.path.expanduser(os.path.expandvars(entry))  # noqa: PTH111
+    return os.path.realpath(path).split("/")
 
 
-def not_own(path: str, step: Step, since: float) -> str | None:
-    """Why a folder is not this agent's to delete whole, or ``None``."""
-    if f"/{MADE}/" in path + "/" or _TEMPLATE.search(path):
-        return None
-    if path.rsplit("/", 1)[-1] in _CACHES:
-        return None
-    session = str(step.event.get("session_id") or "")
-    shared = _SESSIONS.match(path)
-    if shared:
-        own = shared["session"] == session and shared["area"] == "scratchpad"
-        return None if own and shared["rest"] else "other sessions' work is in it"
-    job = os.path.expanduser(f"~/.claude/jobs/{session[:8]}/tmp")  # noqa: PTH111
-    if any(path.startswith(root + "/") for root in [*step.settings["temporary"], job]):
-        return None
-    for one in _matches(path):
-        made = born(one)
-        if made is None or os.path.islink(one) or not _folder(one):  # noqa: PTH114
-            continue
-        top = one[: (one + "/").index("/.git/")] if "/.git/" in one + "/" else one
-        clone = _folder(f"{top}/.git") and _made_since(top, since)
-        if (top != one or os.path.exists(f"{one}/.git")) and not clone:  # noqa: PTH110
-            return "it is a checkout or git's own folder (`git worktree remove`)"
-        if made < since and not clone and not _made_since(one, since):
-            return "it was there before you began"
-    return None
-
-
-def _made_since(folder: str, since: float) -> bool:
-    """Whether every entry of a folder was made or changed since then. A copy keeps the
-    dates of what it copies (``cp -Rp``, ``tar``), but never the time of its last change
-    of state, which no program sets."""
-    left, seen = [folder], 0
-    try:
-        if os.lstat(folder).st_ctime < since:
+def _like(path: list[str], entry: list[str]) -> bool:
+    """Whether two paths are one, or one lies in the other. Either may hold a pattern
+    (``**``: any depth); the disk of a Mac tells no capitals apart."""
+    for a, b in zip(path, entry, strict=False):
+        if a == "**":
+            return True
+        low, other = a.casefold().replace("[^", "[!"), b.casefold()
+        if not (low == other or fnmatchcase(other, low) or fnmatchcase(low, other)):
             return False
-        while left:
-            with os.scandir(left.pop()) as held:
-                for entry in held:
-                    if entry.stat(follow_symlinks=False).st_ctime < since:
-                        return False
-                    if entry.is_dir(follow_symlinks=False):
-                        left.append(entry.path)
-                    seen += 1
-            if seen > _MOST_ENTRIES:
-                break
-    except OSError:
-        return False
     return True
+
+
+def _in_work(path: str, step: Step) -> bool:
+    """Whether a path lies below one of our work folders, and not in what another
+    project's sessions keep under ``/tmp/claude-<number>/``."""
+    parts = path.split("/")
+    held = re.match(r"(?:/private)?/tmp/", path)
+    at = held.group().count("/") if held else 0
+    if at and (parts[at].startswith("claude-") or fnmatchcase("claude-0", parts[at])):
+        project = "".join(parts[at + 1 : at + 2])
+        ours = re.sub(r"[^A-Za-z0-9]", "-", step.main)
+        if project != ours and project[:1] in ("", *"-*?["):
+            return False
+    return any(
+        len(parts) > len(e) and all(map(fnmatchcase, parts, e)) for e in step.clean
+    )
+
+
+def _kept(path: str, step: Step) -> bool:
+    """Whether a path lies in what cannot be made again, or holds some of it."""
+    return any(_like(path.split("/"), entry) for entry in step.keep)
+
+
+def _remade(path: str, step: Step) -> bool:
+    """Whether a path is a tool's cache, or lies in what a checkout makes again."""
+    if path.rsplit("/", 1)[-1] in _CACHES:
+        return True
+    top = tree_of(path)
+    return (
+        top != step.main
+        and _ours(top, step.main)
+        and not _REMADE.isdisjoint(path[len(top) :].split("/"))
+    )
 
 
 def _deletes(command: Command) -> list[tuple[str, ...]] | None:
@@ -185,41 +183,70 @@ def _deletes(command: Command) -> list[tuple[str, ...]] | None:
     return None
 
 
-def _since(step: Step) -> float:
-    """From when on what appears counts as made by the one who asks."""
-    agent = str(step.event.get("agent_id") or "")
-    began = step.state.agent(agent).started if agent else 0.0
-    return began or time.time() - step.settings["own_hours"] * 3600
-
-
-def _delete(step: Step, command: Command) -> str | None:
-    gone = _deletes(command)
-    if gone is None:
+def _delete(step: Step, command: Command) -> Refuse | None:
+    """A delete of whole folders: free in a work folder, but for the keep list."""
+    asked: list[str] = []
+    for word in [w for alt in _deletes(command) or () for w in alt]:
+        path = command.path(word)
+        if path is None or word[:1] in "*?[":
+            return Refuse(_UNTOLD.format(word))
+        head, _, last = path.partition("$")[0].rpartition("/")
+        if "$" in path:  # unset, it would be the folder whole
+            path = os.path.realpath(head or "/")
+        elif word.endswith("/"):  # a link is followed
+            path = os.path.realpath(path)
+        else:
+            path = f"{os.path.realpath(head or '/').rstrip('/')}/{last}"
+        names = path.rstrip("/").split("/")
+        told = next((k for k, n in enumerate(names) if set(n) & set("*?[")), None)
+        stands = "/".join(names[:told]) or "/"
+        if not _folder(stands) or os.path.islink(stands):  # noqa: PTH114
+            continue  # nothing is there, or a single file
+        if any(len(names) <= len(e) and _like(names, e) for e in step.clean):
+            return Refuse(f"`{word}` takes a whole work folder: name what is in it")
+        if _remade(path, step) or (_in_work(path, step) and not _kept(path, step)):
+            continue
+        if (told is not None or "$" in word) and not (step.agent and _kept(path, step)):
+            return Refuse(_UNTOLD.format(word))
+        asked.append(path)
+    if not asked:
         return None
-    if command.file and command.file.startswith(f"{step.settings['box']}/"):
-        return None  # a program of the box is the way such a delete is made
-    since = _since(step)
-    for alt in gone:
-        for word in alt:
-            path = command.path(word)
-            if (path is None or "$" in path) and command.file:
-                continue  # a script's argument: its text does not settle it
-            if path is not None and "$" in path:  # unset, it would be the folder whole
-                whole = path[: path.index("$")].rsplit("/", 1)[0]
-                path = None if not_own(whole, step, since) else path
-            if path is None:
-                return (
-                    f"a recursive delete of `{word}`, which this text does not settle:"
-                    " write the folder's full path (in Python too:"
-                    " `rmtree('/the/whole/path')`)"
-                )
-            why = not_own(path, step, since)
-            if why:
-                return (
-                    f"a recursive delete of {path}: {why}. Delete only temporary"
-                    " folders and what you made; name the rest in your hand-back"
-                )
-    return None
+    return step.put(_NOT_YOURS, lambda: _what_goes(asked, step))
+
+
+_UNTOLD = (
+    "a recursive delete of `{}`, which this command does not tell: name the full path"
+)
+_NOT_YOURS = "not yours to delete: name it in your hand-back"
+
+
+def _what_goes(paths: list[str], step: Step) -> list[str]:
+    home = os.path.expanduser("~")  # noqa: PTH111
+    names = ", ".join(re.sub(rf"^{re.escape(home)}(?=/)", "~", p) for p in paths)
+    kept = any(_kept(p, step) for p in paths)
+    return [
+        f"delete {names} for good?",
+        f"{_size(paths)}.",
+        "It is on the list of what cannot be made again"
+        if kept
+        else "It lies outside the work folders: nothing says it can be made again",
+    ]
+
+
+def _size(paths: list[str]) -> str:
+    """How many files lie there and how big they are, as far as a short look tells."""
+    files, size, until = 0, 0, time.monotonic() + _LOOK
+    for path in paths:
+        for at, _, names in os.walk(path):
+            for name in names:
+                try:
+                    size += os.lstat(f"{at}/{name}").st_size
+                except OSError:
+                    continue
+                files += 1
+            if time.monotonic() > until:
+                return f"More than {files} files, {size / 1e9:.1f} GB"
+    return f"{files} files, {size / 1e6:.1f} MB"
 
 
 # -- git -----------------------------------------------------------------------------
@@ -276,14 +303,17 @@ def _git(step: Step, command: Command) -> str | None:
         or any(s.startswith("alias.") for s in git.sets)
     ):
         return _PUSHED
-    main = tree_of(step.settings["main"])
+    main = step.main
     if sub == "clone" or not _ours(git.dir, main):
         return None
-    if any(s.startswith("core.hookspath") for s in git.sets) or any(
-        "hookspath" in v.casefold()
-        for k, vs in command.sets.items()
-        if k.startswith("GIT_CONFIG")
-        for v in vs
+    if sub in _COMMITS and (
+        any(s.startswith("core.hookspath") for s in git.sets)
+        or any(
+            "hookspath" in v.casefold()
+            for k, vs in command.sets.items()
+            if k.startswith("GIT_CONFIG")
+            for v in vs
+        )
     ):
         return "git's commit check is not switched off (`core.hooksPath`)"
     if sub == "stash" and first not in ("list", "show"):
@@ -303,11 +333,11 @@ def _git(step: Step, command: Command) -> str | None:
     here = command.here or ""
     if "GIT_INDEX_FILE" in command.sets and "-u" not in args:
         in_main = in_main and sub != "read-tree"  # it fills an index of its own
+    if in_main and sub == "reset" and not step.agent:
+        return None if _to_githubs(main, args) else _SET_BACK.format(main=main)
     if (in_main and _changes(sub, args)) or _moves_main(sub, args, here, main=in_main):
         return f"`git {sub}` by hand: {_BY_THE_MERGE.format(main=main)}"
     hard = sub == "reset" and "--hard" in args
-    if command.file:  # a script's argument: its text does not settle it
-        return None
     if git.dir is None and (hard or (sub == "clean" and _changes(sub, args))):
         return f"`git {sub}` in a folder this command does not settle: `git -C <path>`"
     return None
@@ -318,6 +348,45 @@ _BY_THE_MERGE = (
     "main and its checkout are changed by the merge alone. Work in a worktree"
     " (`git -C {main} worktree add <path> -b <branch> main`), then `slice-kit merge`"
 )
+_SET_BACK = (
+    "main's checkout goes back to GitHub's version, and to nothing else, by two steps"
+    " sent one after the other: `git -C {main} branch stray/<a name> main`, then"
+    " `git -C {main} reset --keep origin/main` (`git -C {main} fetch origin` before,"
+    " where that is not what the last fetch brought)"
+)
+
+
+def _to_githubs(main: str, args: list[str]) -> bool:
+    """Whether a reset sets main's checkout to what the last fetch brought from GitHub,
+    while another branch holds the commit it leaves."""
+
+    def ask(*words: str) -> str:
+        ran = subprocess.run(
+            ["git", "-C", main, *words], capture_output=True, text=True, check=False
+        )
+        return ran.stdout.strip()
+
+    to = [a for a in args if a not in ("--keep", "-q", "--quiet")]
+    theirs = ask("rev-parse", "-q", "--verify", "refs/remotes/origin/main")
+    if "--keep" not in args or len(to) != 1 or not theirs:
+        return False
+    try:
+        with open(f"{main}/.git/FETCH_HEAD", encoding="utf-8") as f:  # noqa: PTH123
+            fetched = any(
+                line.startswith(theirs) and "\tbranch 'main' of " in line for line in f
+            )
+    except OSError:
+        return False
+    refs = ("--format=%(refname)", "refs/heads", "refs/remotes/origin/main")
+    held = set(ask("for-each-ref", "--contains=HEAD", *refs).split())
+    return (
+        fetched
+        and ask("rev-parse", "-q", "--verify", f"{to[0]}^{{commit}}") == theirs
+        and ask("symbolic-ref", "-q", "HEAD") == "refs/heads/main"
+        and held > {"refs/heads/main"}
+    )
+
+
 #: What moves a checkout's branch, its HEAD or its files.
 _CHANGES = frozenset(
     "merge commit pull rebase reset cherry-pick revert am checkout switch"  # noqa: SIM905
@@ -371,7 +440,7 @@ def _moves_main(sub: str, args: list[str], here: str, *, main: bool) -> bool:
 # -- GitHub --------------------------------------------------------------------------
 
 
-def _gh(_: Step, command: Command) -> str | None:
+def _gh(step: Step, command: Command) -> str | Refuse | None:
     """A change on GitHub that goes past the merge. Reading is free."""
     if command.name != "gh":
         return None
@@ -380,7 +449,8 @@ def _gh(_: Step, command: Command) -> str | None:
     if what[:1] == ["api"]:
         return _WROTE if _api_writes(words, command.here or "") else None
     if what == ["pr", "merge"]:
-        return _PUSHED
+        n = next((w for w in words if w.isdigit()), "")
+        return step.put(_PUSHED, lambda: _pull(n)) if n else _PUSHED
     if what[:1] == ["repo"] and what[1:] and what[1] in _REPO_WRITES:
         return _WROTE
     if (
@@ -414,13 +484,35 @@ def _api_writes(words: list[str], here: str) -> bool:
     return any(_FIELDS.match(w) for w in words)
 
 
+def _pull(n: str) -> list[str]:
+    """The question about a pull request; its size where GitHub says it in time."""
+    fields = "title,changedFiles,additions,deletions"
+    of = "[.title, .changedFiles, .additions, .deletions] | map(tostring)[]"
+    try:
+        ran = subprocess.run(
+            ["gh", "pr", "view", n, "--json", fields, "--jq", of],
+            capture_output=True,
+            text=True,
+            timeout=8,
+            check=False,
+        )
+        title, files, more, less = ran.stdout.strip().split("\n")
+        size = f"{title}: {files} files, {more} lines more, {less} less."
+    except (OSError, subprocess.SubprocessError, ValueError):
+        size = f"Its size could not be read (`gh pr view {n}`)."
+    return [
+        f"merge pull request {n} into GitHub's main, past `slice-kit merge`?",
+        size,
+        "A revert takes it back; its cards are in every number until then",
+    ]
+
+
 def commits_in(command: Command) -> str | None:
     """The folder a command makes commits in, if it makes any."""
     if command.name != "git":
         return None
     git = _Git(command)
-    makes = ("commit", "cherry-pick", "merge", "rebase", "revert", "am")
-    return git.dir if git.sub in makes else None
+    return git.dir if git.sub in _COMMITS else None
 
 
 def _no_verify(args: list[str]) -> bool:
@@ -487,13 +579,22 @@ def _stops(_: Step, command: Command) -> str | None:
     return None
 
 
-def _uv(_: Step, command: Command) -> str | None:
+def _uv(step: Step, command: Command) -> Refuse | None:
     if command.name != "uv" or _words_with(command, "--help", "-h"):
         return None
     words = [w for w in command.words[1:] if not w.startswith("-")]
-    if words[:1] == ["cache"] and words[1:2] and words[1] in ("clean", "prune"):
-        return "the package cache is in use by programs that run from it: leave it"
-    return None
+    if words[:1] != ["cache"] or words[1:2] not in (["clean"], ["prune"]):
+        return None
+    what = " ".join(words[2:]) or "everything" * (words[1] == "clean") or "what is old"
+    cache = os.environ.get("UV_CACHE_DIR") or os.path.expanduser("~/.cache/uv")  # noqa: PTH111
+    return step.put(
+        "the package cache is in use by programs that run from it: leave it",
+        lambda: [
+            f"clear uv's package cache of {what}?",
+            f"The whole cache: {_size([cache])}.",
+            "uv fetches it again when asked; a program that runs from it now breaks",
+        ],
+    )
 
 
 def _index(_: Step, command: Command) -> str | None:
@@ -501,8 +602,6 @@ def _index(_: Step, command: Command) -> str | None:
     name = command.name
     if words[1:2] == ["-m"] and words[2:3]:
         name = words[2].rsplit(".", 1)[-1].replace("_", "-")
-    if "python" in command.wraps:  # its `env=` is not read
-        return None
     if name not in _INDEX or _words_with(command, "--help", "-h"):
         return None
     real = os.path.realpath(os.path.expanduser("~/.cache/mtg-skills"))  # noqa: PTH111
@@ -525,11 +624,11 @@ def own_command(command: Command) -> str:
     words = command.words
     if command.name == "dev-guards":
         return words[1] if len(words) > 1 else ""
-    if not (command.name.startswith("python") or command.name.endswith(".py")):
-        return ""
-    how, at = python_runs(words)
-    found = re.search(r"_guards[./](\w+?)(?:\.py)?$", words[at])
-    if how not in ("file", "module") or not found:
+    at = 0
+    if command.name.startswith("python"):
+        at = next((k for k, w in enumerate(words) if k and w[:1] != "-"), 0)
+    found = re.search(r"_guards[./](\w+?)(?:\.py)?$", words[at] if words else "")
+    if not found or (at and words[at - 1].endswith("c")):
         return ""
     if found.group(1) == "cli":
         return words[at + 1] if at + 1 < len(words) else ""
@@ -538,79 +637,11 @@ def own_command(command: Command) -> str:
 
 def _guards(step: Step, command: Command) -> str | None:
     what = own_command(command)
-    kind = str(step.event.get("agent_type") or "")
-    if what in _CHECKER and kind != "method-checker":
+    if what in _CHECKER and step.kind != "method-checker":
         return f"`dev-guards {what}` is the method checker's word alone: launch one"
-    if what == "install" and step.event.get("agent_id"):
+    if what == "install" and step.agent:
         return "the hooks are installed by the coordinator alone"
-    code, _, file = _python(command)
-    elsewhere = file or FOLDER_VAR in code or FOLDER_VAR in command.sets
-    if elsewhere or "_guards" not in code:
-        return None
-    from .pycode import read
-
-    uses = read(code, None, []).uses  # what it runs, not what its texts say
-    if ".State(...)" in uses:  # one of a folder it names
-        return None
-    if any(map(_OWN_MEMORY.search, uses)) and any(map(_REMEMBERS.search, uses)):
-        return (
-            "the guards' memory is written by the guards alone (to try something:"
-            f" `{FOLDER_VAR}=<a folder of your own>`)"
-        )
     return None
-
-
-def _python(command: Command) -> tuple[str, list[str], str | None]:
-    """The Python a command runs as far as it can be seen, the arguments it gets and the
-    file it stands in; "" for another program."""
-    words = command.words
-    if not words or not (command.name.startswith("python") or command.code is not None):
-        return "", [], None
-    if command.code is not None:
-        how, at = python_runs(words)
-        at = at if command.name.startswith("python") else 0
-        return command.code, words[at + 1 :], command.path(words[at]) or words[at]
-    how, at = python_runs(words)
-    if how == "code" and at < len(words):
-        return words[at], words[at + 1 :], command.file
-    if how == "stdin" and command.here:
-        return command.here, words[at + 1 :], command.file
-    return "", [], None
-
-
-def _told(command: Command) -> tuple[list[Command], list[str], bool]:
-    """What a piece of Python does, as commands (a folder it deletes is an ``rm -r``),
-    the files it writes, and whether that is all of them."""
-    code, argv, file = _python(command)
-    if not _TELLING.search(code):
-        return [], [], False
-    from .pycode import read
-
-    got = read(code, command.dir, argv, command.sets)
-    out: list[Command] = []
-
-    def one(alts: list[tuple[str, ...]], where: tuple[str, ...] | None) -> None:
-        inner = Command()
-        inner.dir = command.path(where[0]) if where else command.dir
-        inner.sets, inner.file, inner.wraps = command.sets, file, ["python"]
-        inner.alts = alts
-        out.append(inner)
-
-    for path in got.deletes:
-        one([("rm",), ("-r",), path], None)
-    for words, where in got.programs:
-        head = words[0][0].rsplit("/", 1)[-1]
-        if head in _STARTED or (head == "gh" and not file):
-            one(words, where)
-    for text, where in got.texts:
-        place = command.path(where[0]) if where else command.dir
-        for inner in commands(text, place):
-            inner.file = inner.file or file
-            inner.wraps.append("python")
-            out.append(inner)
-    paths = [command.path(w) for alt in got.writes for w in alt]
-    settled = [p for p in paths if p and "$" not in p]
-    return out, settled, bool(paths) and len(settled) == len(paths)
 
 
 # -- main's files --------------------------------------------------------------------
@@ -644,7 +675,7 @@ def _last(word: str) -> str:
     return word.rstrip("/").rsplit("/", 1)[-1]
 
 
-def tracked(paths: list[str], main: str) -> str | None:
+def _tracked(paths: list[str], main: str) -> str | None:
     """The first file of main's checkout that git tracks among these, by its path."""
     inside = []
     for path in paths:
@@ -654,8 +685,6 @@ def tracked(paths: list[str], main: str) -> str | None:
                 inside.append(full[len(main) + 1 :])
     if not inside:
         return None
-    import subprocess
-
     ran = subprocess.run(
         ["git", "-C", main, "ls-files", "-z", "--", *inside],
         capture_output=True,
@@ -665,46 +694,31 @@ def tracked(paths: list[str], main: str) -> str | None:
     return ran.stdout.partition("\0")[0] or None
 
 
-def _main_file(settings: dict, paths: list[str]) -> str | None:
-    main = tree_of(settings["main"])
-    held = tracked(paths, main)
-    return f"{held} in {main}: {_BY_THE_MERGE.format(main=main)}" if held else None
+def _files(step: Step, paths: list[str]) -> str | Refuse | None:
+    """A file git tracks in main's checkout, or one of the guards' own, written."""
+    held = _tracked(paths, step.main)
+    if held:
+        return f"{held} in {step.main}: {_BY_THE_MERGE.format(main=step.main)}"
+    for path in paths:
+        what = _guarded(path, step)
+        if what:
+            back = "Git brings it back" if "code" in what else "No copy of it is kept"
+            said = [
+                f"change {path}?",
+                f"It is {what}, and decides what they stop.",
+                back,
+            ]
+            instead = f"{what} ({path}): the owner's. Name the change in your hand-back"
+            return step.put(instead, lambda said=said: said, writes=len(paths) == 1)
+    return None
 
 
-RULES = (_delete, _git, _gh, _stops, _uv, _index, _guards)
-
-EXAMPLES = (
-    ("refuse", "Bash", {"command": "cd / && rm -rf usr"}),
-    ("refuse", "Bash", {"command": "nice -n 10 sh -c 'git stash'"}),
-    ("refuse", "Bash", {"command": "git -C {main} commit -qam x"}),
-    ("refuse", "Edit", {"file_path": "{main}/mtg-utils/a.py"}),
-    ("ask", "Write", {"file_path": "{main}/.claude/settings.local.json"}),
-    ("ask", "Edit", {"file_path": "{main}/.claude/settings.local.json"}),
-    ("pass", "Bash", {"command": "echo 'never rm -rf /' && T=$(mktemp -d); rm -r $T"}),
-)
-
-
-# -- what the owner is asked ---------------------------------------------------------
-
-#: Programs whose every path is written or removed, and those that write the last one.
-_ALL = frozenset(
-    "rm unlink tee truncate touch chmod chflags patch ed mv".split()  # noqa: SIM905
-)
-_LAST = frozenset(["cp", "ln", "install", "rsync", "ditto"])
-_GIT_WRITES = frozenset(["checkout", "restore", "apply", "rm", "mv", "am"])
-
-
-def _guarded(path: str | None, main: str, settings: dict) -> str | None:
+def _guarded(path: str, step: Step) -> str | None:
     """What a path is, where only the owner lets it be written."""
-    if not path:
-        return None
-    full, home = os.path.realpath(path), os.path.realpath(folder())
+    full, home, main = os.path.realpath(path), os.path.realpath(folder()), step.main
     if re.search(r"/\.claude/settings[^/]*\.json$", path):
-        job = "/.claude/jobs/" in path  # a made-up project, to try something
-        made_up = job or any(full.startswith(f"{t}/") for t in settings["temporary"])
-        if full.startswith(f"{main}/") or not made_up:
-            return "Claude Code's settings"
-        return None
+        made_up = _in_work(full, step) and not full.startswith(f"{main}/")
+        return None if made_up else "Claude Code's settings"
     if full == home or full.startswith(home + "/"):
         return "the guards' memory and limits"
     if full.startswith(f"{main}/") and "/_guards" in full:
@@ -714,72 +728,36 @@ def _guarded(path: str | None, main: str, settings: dict) -> str | None:
     return None
 
 
-def _written(command: Command) -> list[str | None]:
-    """The files a command writes, as far as its words say."""
-    words = command.words
-    name = command.name
-    got = [command.path(w) for w in command.writes]
-    plain = [w for w in words[1:] if not w.startswith("-")]
-    if name in _ALL:
-        got += [command.path(w) for w in plain]
-    elif name in _LAST and plain:
-        got.append(command.path(plain[-1]))
-        into = command.path(plain[-1])
-        got += [f"{into}/{w.rsplit('/', 1)[-1]}" for w in plain[:-1]]
-    elif name in ("sed", "perl") and _short(command, "i"):
-        got += [command.path(w) for w in plain]
-    elif name == "sqlite3" and not _words_with(command, "-readonly"):
-        got += [command.path(w) for w in plain[:1]]
-    elif name == "git":
-        git = _Git(command)
-        if git.sub in _GIT_WRITES and git.dir:
-            got += [f"{git.dir}/{a}" for a in git.args if "_guards" in a]
-    return got
+def _writes(step: Step, command: Command) -> str | Refuse | None:
+    wrote = _onto(command)
+    return _files(step, wrote) if wrote else None
 
 
-def _asks(
-    settings: dict, command: Command, more: list[str], *, every: bool
-) -> str | None:
-    """``more``: the files its Python writes, ``every``: no other can be meant."""
-    main = tree_of(settings["main"])
-    home = os.path.realpath(folder())
-    for path in [*_written(command), *more]:
-        what = _guarded(path, main, settings)
-        if what:
-            return f"this writes {what} ({path})"
-    if not every and command.name.startswith(("python", "node", "ruby", "perl")):
-        code = command.here or " ".join(command.words[1:])
-        for mark in (".claude/settings", home, f"{main}/mtg-utils/src/mtg_utils/_gu"):
-            at = code.find(mark)
-            if at >= 0 and _CODE_WRITES.search(code[at:]):
-                return f"this code writes near `{mark}`"
-    return None
+RULES = (_writes, _delete, _git, _gh, _stops, _uv, _index, _guards)
+
+EXAMPLES = (
+    ("refuse", "Bash", {"command": "cd / && rm -rf usr"}),
+    ("refuse", "Bash", {"command": "nice -n 10 sh -c 'git stash'"}),
+    ("refuse", "Bash", {"command": "git -C {main} commit -qam x"}),
+    ("refuse", "Edit", {"file_path": "{main}/mtg-utils/a.py"}),
+    ("ask", "Write", {"file_path": "{main}/.claude/settings.local.json"}),
+    ("ask", "Edit", {"file_path": "{main}/.claude/settings.local.json"}),
+    ("ask", "Bash", {"command": "rm -r /usr/bin"}),
+    ("refuse", "Bash", {"command": "rm -r /usr/bin; ls"}),
+    ("pass", "Bash", {"command": "echo 'never rm -rf /' && T=$(mktemp -d); rm -r $T"}),
+)
 
 
-def guard(event: dict, state: State, settings: dict) -> Refuse | None:
+def guard(event: dict, _: State, settings: dict) -> Refuse | None:
+    step = Step(event, settings)
     if event["tool_name"] in ("Write", "Edit", "NotebookEdit"):
         given = event["tool_input"]
         path = str(given.get("file_path") or given.get("notebook_path") or "")
-        why = _main_file(settings, [path])
-        if why:
-            return Refuse(why)
-        what = _guarded(path, tree_of(settings["main"]), settings)
-        return Ask(f"this writes {what} ({path})") if what else None
-    asks: str | None = None
-    step = Step(event, state, settings)
+        said = _files(step, [path]) if path else None
+        return Refuse(said) if isinstance(said, str) else said
     for command in parsed(event):
-        inside, writes, every = _told(command)
-        for one in [command, *inside]:
-            for rule in RULES:
-                why = rule(step, one)
-                if why:
-                    return Refuse(why)
-        mine = (
-            [] if _python(command)[2] else writes
-        )  # a program's own files are its own
-        why = _main_file(settings, [p for c in [command, *inside] for p in _onto(c)])
-        why = why or _main_file(settings, mine)
-        if why:
-            return Refuse(why)
-        asks = asks or _asks(settings, command, writes, every=every)
-    return Ask(asks) if asks else None
+        for rule in RULES:
+            said = rule(step, command)
+            if said:
+                return Refuse(said) if isinstance(said, str) else said
+    return None

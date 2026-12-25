@@ -12,7 +12,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from .config import parsed
-from .shell import Command
+from .shell import Command, with_scripts
 
 MOST_TEXT = 20_000
 _READ = 2_000_000
@@ -108,7 +108,7 @@ def read(event: dict) -> list[tuple[str, list[str], list[str], str]]:
     if isinstance(response, dict):
         shown = str(response.get("stdout") or "")
         shown += _tail(response.get("persistedOutputPath"))
-    all_commands = parsed(event)
+    all_commands = with_scripts(parsed(event))
     for command in all_commands:
         kind = _kind(command)
         if kind is None:

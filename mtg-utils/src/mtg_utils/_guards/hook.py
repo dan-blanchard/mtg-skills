@@ -219,8 +219,9 @@ def after(event: dict, state: State) -> None:
         if agent and "git" in text and any(c in text for c in _COMMITS):
             from mtg_utils._guards.commands import commits_in
             from mtg_utils._guards.config import parsed
+            from mtg_utils._guards.shell import with_scripts
 
-            for command in parsed(event):
+            for command in with_scripts(parsed(event)):
                 where = commits_in(command)
                 if where:
                     state.record_commit(agent, where)

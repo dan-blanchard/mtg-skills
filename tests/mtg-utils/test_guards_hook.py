@@ -272,7 +272,8 @@ def test_what_the_launch_said_needs_no_transcript(world: World):
         ("cat <<'E' > /x\nrm -rf /\nE\nls", [["cat"], ["ls"]]),
         ("echo 'rm -rf /' \"git stash\"", [["echo", "rm -rf /", "git stash"]]),
         ('bash -c "git stash"', [["bash", "-c", "git stash"], ["git", "stash"]]),
-        ("sh <<E\ngit gc\nE", [["sh"], ["git", "gc"]]),
+        ("sh <<E\ngit gc\nE", [["sh"]]),  # no script is read, nor other code
+        ("python3 -c 'git gc'", [["python3", "-c", "git gc"]]),
         ("X=1 nice -n 10 env A=b git gc", [["git", "gc"]]),
         ("perl -e 'alarm 9; exec @ARGV' git gc", [["git", "gc"]]),
         ("D=/a; for x in b c; do rm $D/$x; done", [["rm", "/a/b"]]),
@@ -290,16 +291,16 @@ def test_the_shell_is_read_as_the_shell_reads_it(text, words):
         assert got == words
 
 
-def test_a_small_script_is_read_where_it_is_run(tmp_path: Path):
-    (tmp_path / "env.sh").write_text("R=/a/b\ncd /z\n")
+def test_of_a_script_only_its_variables_are_read_until_the_step_is_done(tmp_path: Path):
+    (tmp_path / "env.sh").write_text("R=/a/b\ncd /z\ngit stash\n")
     (tmp_path / "x.sh").write_text("git stash\n")
-    (tmp_path / "p.txt").write_text("/q/w\n")
-    got = shell.commands(". ./env.sh; rm -r $R c", str(tmp_path))[-1]
+    source, got = shell.commands(". ./env.sh; rm -r $R c", str(tmp_path))
+    assert source.words == [".", "./env.sh"]
     assert (got.words, got.dir) == (["rm", "-r", "/a/b", "c"], "/z")
-    ran = shell.commands("nohup sh ./x.sh &", str(tmp_path))[-1]
-    assert (ran.words, ran.file) == (
-        ["git", "stash"],
-        f"{tmp_path}/./x.sh".replace("/./", "/"),
-    )
-    got = shell.commands("rm -r $(cat p.txt)", str(tmp_path))[-1]
-    assert got.words == ["rm", "-r", "/q/w"]
+    for step in ("nohup sh ./x.sh &", "./x.sh"):
+        (ran,) = shell.commands(step, str(tmp_path))
+        # what was looked up or committed is written down with what the script did
+        assert [c.words for c in shell.with_scripts([ran])] == [
+            ran.words,
+            ["git", "stash"],
+        ]

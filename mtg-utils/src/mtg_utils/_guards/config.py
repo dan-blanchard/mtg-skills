@@ -36,6 +36,10 @@ KINDS: dict[str, dict[str, object]] = {
 }
 
 
+#: Our own work folders.
+OURS = ("~/mtg-skills-work", "~/mtg/tuner-work", "~/.cache/mtg-skills")
+
+
 class Refuse:
     """The step does not run; ``why`` says what is missing and what mends it."""
 
@@ -70,7 +74,6 @@ def defaults(main: str, folder: str) -> dict:
         "digest": f"{work}/drafts/rulings-digest.md",
         "note": f"{work}/tools/box/note.py",
         "quota": f"{work}/tools/box/quota.py",
-        "box": f"{work}/tools/box",
         "names": f"{folder}/names.txt",
         "disk": "/System/Volumes/Data",
         "least_free_gb": 8,
@@ -78,14 +81,11 @@ def defaults(main: str, folder: str) -> dict:
         "silent_minutes": 90,
         "usage_minutes": 10,
         "lookup_hours": 24,
-        "own_hours": 24,
-        "temporary": [
-            "/private/tmp",
-            "/private/var/folders",
-            "/var/folders",
-            f"{work}/scratch",
-            f"{home}/mtg-skills-work/slice-kit/scratch",
-        ],
+        # What lies in a work folder is deleted freely, but for `keep`: what cannot be
+        # made again. Those paths are the owner's own and stand in the file alone;
+        # until it names them, all that lies in our own folders is kept.
+        "clean": [*OURS, "/tmp", "$TMPDIR", "~/.claude/jobs/*/tmp"],
+        "keep": [*OURS],
         "sessions": [],
         "after_merge": [],  # commands `slice-kit merge` runs last, each a list of words
         "kinds": KINDS,

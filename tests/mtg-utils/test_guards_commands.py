@@ -1,44 +1,42 @@
-"""Guard 6: what nobody types here, whoever told him to. The command words alone."""
+"""Guard 6: what nobody types here, whoever told him to. The command words alone.
+
+The world is made up (``World``, and a home folder beside it): this repo is public."""
 
 from __future__ import annotations
 
-import os
 import subprocess
-import time
-from types import SimpleNamespace
 
 import pytest
 
-from mtg_utils._guards import commands, config, pycode
+from mtg_utils._guards import commands, config
 from mtg_utils._guards.selftest import HELD, World
 from mtg_utils._guards.state import FOLDER_VAR, State
 
 
 @pytest.fixture(scope="module")
 def world(tmp_path_factory) -> World:
-    made = World(tmp_path_factory.mktemp("w"), temporary=["/private/tmp"])
-    for folder in ("old/deep", "logs"):
-        (made.temp / folder).mkdir(parents=True)
-    (made.temp / "logs" / "a.log").write_text("x\n")
-    time.sleep(0.05)
-    with State(made.home) as state:
-        state.started("a1", HELD, "slice-builder", "")
-    time.sleep(0.05)
-    (made.temp / "own").mkdir()
-    (made.temp / "kill.py").write_text("run(['pkill', '-f', name])\n")
+    made = World(
+        tmp_path_factory.mktemp("w"),
+        clean=["~/work", "~/.jobs/*/tmp"],
+        keep=["~/work/keep", "~/work/results/*/run"],
+    )
+    for folder in (
+        "work/old/deep",
+        "work/keep/notes",
+        "work/results/one/run",
+        "work/results/one/draft",
+        "Documents/photos",
+        ".jobs/j1/tmp/x",
+    ):
+        (made.temp / "home" / folder).mkdir(parents=True)
+    (made.temp / "home/Documents/photos/a.jpg").write_text("x" * 2_000_000)
+    (made.temp / "home/Documents/one.pdf").write_text("x\n")
+    (made.temp / "home/work/env.sh").write_text("W=~/work/old\ngit stash\n")
+    (made.temp / "home/work/link").symlink_to(made.temp / "home/Documents")
+    for tree in (made.main, made.tree):
+        for folder in ("mtg-utils/.venv/lib", "mtg-utils/x/__pycache__", "drafts"):
+            (tree / folder).mkdir(parents=True)
     (made.temp / "push.sh").write_text("cd /w\ngit push origin main\n")
-    # programs a command runs by another way than `python x.py` and `sh x.sh`
-    gone = f"import shutil\nshutil.rmtree('{made.temp}/old')\n"
-    (made.temp / "wipe.py").write_text(gone)
-    (made.temp / "clean").write_text("#!/usr/bin/env python3\n" + gone)
-    (made.temp / "sweep").write_text(f"#!/bin/sh\nrm -rf {made.temp}/old\n")
-    (made.temp / "box").mkdir()
-    made.set(box=str(made.temp / "box"))
-    (made.temp / "box" / "sweep.py").write_text(gone)
-    (made.temp / "box" / "sweep.sh").write_text(f"rm -rf {made.temp}/old\n")
-    # what an agent copies keeps its dates; what it clones is a checkout of its own
-    subprocess.run(["cp", "-Rp", made.temp / "old", made.temp / "copied"], check=True)
-    made.git(made.temp, "clone", "-q", str(made.main), "cloned")
     made.git(made.main, "branch", "side")
     return made
 
@@ -47,10 +45,14 @@ def world(tmp_path_factory) -> World:
 def _its_own_folder(world, monkeypatch):
     """After ``conftest``'s, which points every test at an empty one."""
     monkeypatch.setenv(FOLDER_VAR, str(world.home))
+    monkeypatch.setenv("HOME", str(world.temp / "home"))
 
 
-def _ask(world: World, command: str, kind: str = "slice-builder") -> str:
-    """``why`` it is refused, ``ASK: why`` for the owner, "" where it goes through."""
+def _ask(
+    world: World, command: str, kind: str = "slice-builder", mode: str = "auto"
+) -> str:
+    """``why`` it is refused, ``ASK: why`` for the owner, "" where it goes through.
+    ``kind`` "" is the main session."""
     words = {"{main}": world.main, "{temp}": world.temp, "{tree}": world.tree}
     for mark, real in words.items():
         command = command.replace(mark, str(real))
@@ -59,8 +61,8 @@ def _ask(world: World, command: str, kind: str = "slice-builder") -> str:
         "tool_input": {"command": command},
         "session_id": HELD,
         "cwd": str(world.tree),
-        "agent_id": "a1",
-        "agent_type": kind,
+        "permission_mode": mode,
+        **({"agent_id": "a1", "agent_type": kind} if kind else {}),
     }
     with State(world.home) as state:
         said = commands.guard(event, state, config.load(world.home))
@@ -72,42 +74,14 @@ def _ask(world: World, command: str, kind: str = "slice-builder") -> str:
 @pytest.mark.parametrize(
     ("command", "why"),
     [
-        ("rm -rf {temp}/old", "there before you began"),
-        ("rm -r -f {temp}/ol*", "there before you began"),
-        ("cd {temp} && rm -rf ./old/deep", "there before you began"),
-        ("D={temp}/old; sudo -A rm -fr $D", "there before you began"),
-        ("find {temp}/old -delete", "there before you began"),
-        ("find {temp}/old -type d -exec rm -r {} +", "there before you began"),
-        ("echo {temp}/old | xargs rm -rf", "there before you began"),
-        ("python3 -c \"shutil.rmtree('{temp}/old')\"", "there before you began"),
-        ("find {temp}/old -print0 | xargs -0 rm -rf", "there before you began"),
-        ("rsync -a --delete /tmp/none/ {temp}/old/", "there before you began"),
-        (
-            "python3 -c \"p = Path('{temp}/old'); shutil.rmtree(p)\"",
-            "there before you began",
-        ),
-        (
-            "find {temp} -maxdepth 1 -name 'ol*' -exec rm -rf {} +",
-            "there before you began",
-        ),
-        (
-            "find {temp} -maxdepth 1 -name 'ol*' | xargs rm -rf",
-            "there before you began",
-        ),
-        ("rm -rf {tree}", "it is a checkout"),
-        ("rm -rf {main}/.git/objects", "git's own folder"),
-        ("rm -rf $UNKNOWN", "does not settle"),
-        ("rm -rf {temp}/$UNKNOWN", "does not settle"),
-        ("rm -rf /private/tmp/claude-501/-a-project/another/x", "other sessions' work"),
         ("git push", "nothing is pushed by hand"),
         ("cd {temp} && git -C {tree} push origin x", "nothing is pushed by hand"),
-        ("sh {temp}/push.sh", "nothing is pushed by hand"),
-        ("cat > x.sh <<'E'\ngit stash\nE\nsh x.sh", "shared by every worktree"),
+        ("sh -c 'cd {tree} && git stash'", "shared by every worktree"),
+        ("nohup env A=b timeout 9 git stash", "shared by every worktree"),
         (
-            "python3 - <<'E'\nsubprocess.run(['git', 'stash'], cwd=x)\nE",
+            "python3 -I /x/room.py run --slots=2 --what=x -- git stash",
             "shared by every worktree",
         ),
-        ("python3 {temp}/kill.py", "not stopped by its name"),
         ("git stash", "shared by every worktree"),
         ("git -C {main} stash pop", "shared by every worktree"),
         ("true && (cd {tree}; git gc)", "store all worktrees share"),
@@ -136,16 +110,14 @@ def _ask(world: World, command: str, kind: str = "slice-builder") -> str:
         ),
         ("dev-guards pass 3 'it is wrong'", "method checker's word alone"),
         ("dev-guards install", "coordinator alone"),
-        ("echo x > {main}/.claude/settings.local.json", "ASK: this writes Claude"),
-        ("cp /x ~/.claude/settings.json", "ASK: this writes Claude"),
-        ("rm {temp}/guards/config.json", "ASK: this writes the guards' memory"),
+        ("echo x > {main}/.claude/settings.local.json", "Claude Code's settings"),
+        ("cp /x ~/.claude/settings.json", "Claude Code's settings"),
+        ("rm {temp}/guards/config.json", "the guards' memory and limits"),
+        ("ls | tee {temp}/guards/names.txt", "the guards' memory and limits"),
+        ("mv /x {temp}/guards/config.json", "Name the change in your hand-back"),
         (
             "sed -i '' s/a/b/ {main}/mtg-utils/src/mtg_utils/_guards/hook.py",
-            "ASK: this writes the guards' own code",
-        ),
-        (
-            "python3 -c \"open('{main}/.claude/settings.json', 'w')\"",
-            "ASK: this writes Claude",
+            "the guards' own code in the main checkout",
         ),
         # what runs the guards' own files is theirs, whatever way it is spelled
         ("python3 -m mtg_utils._guards.passes pass 3 x", "method checker's word"),
@@ -154,13 +126,6 @@ def _ask(world: World, command: str, kind: str = "slice-builder") -> str:
             "method checker's",
         ),
         ("python3 {tree}/mtg-utils/src/mtg_utils/_guards/methods.py x", "method check"),
-        (
-            (
-                "python3 -c 'from mtg_utils._guards.state import State;"
-                ' State().record_verdict("a", "allowed", p, "a", "method-checker")\''
-            ),
-            "written by the guards alone",
-        ),
     ],
 )
 def test_what_is_refused(world: World, command: str, why: str):
@@ -171,25 +136,25 @@ def test_what_is_refused(world: World, command: str, why: str):
     "command",
     [
         "echo 'never rm -rf / and never git stash'",
-        "cat > {temp}/own/order.md <<'E'\nrm -rf {temp}/old\ngit push\nE",
+        "cat > order.md <<'E'\nrm -rf ~/Documents\ngit push\nE",
         "git commit -qm 'why git stash and pkill are refused'",
-        "rm -rf {temp}/own",
-        "rm -rf {temp}/old/not-there",
-        "rm -r {temp}/logs/a.log",
-        "rm {temp}/old/*.txt",
-        "T=$(mktemp -d); run; rm -rf $T",
-        "H=$(mktemp -d {temp}/old/home.XXXX); rm -rf $H",
-        "rm -rf /tmp/mine /private/tmp/claude-501/-a-project/{held}/scratchpad/x",
-        "find {tree} -name __pycache__ -exec rm -r {} +",
-        "rm -rf {tree}/.ruff_cache",
-        "find {temp}/old -name '*.log' -delete",
-        "find {temp}/old -type f -print0 | xargs -0 rm -rf",
+        "grep -rn 'rm -rf ~/Documents' . | head",
         "git stash list",
-        "cat > x.sh <<'E'\ngit stash\nE\nchmod +x x.sh",
+        # a script is not read, however it is run, nor Python, nor what a shell is fed
+        "cat > x.sh <<'E'\ngit stash\nE\nsh x.sh; ./x.sh",
+        "sh {temp}/push.sh",
+        "bash <<'E'\ngit stash\nE",
+        ". ~/work/env.sh",
+        "python3 -c \"run(['git', 'stash'])\"",
+        "python3 - <<'E'\nsubprocess.run(['git', 'stash'], cwd=x)\nE",
+        "python3 -c \"shutil.rmtree('/x/y'); os.system('git push')\"",
         "python3 -c \"run(['git', 'log', '-1'])\"",
         "git -C {tree} reset --hard HEAD~1",
         "git -C {main} clean -n",
         "git config --get core.hooksPath",
+        "git config core.hooksPath",
+        "cd {main}; git -c core.hooksPath=/dev/null --version",
+        "git -C {temp}/home config core.hooksPath /x",
         "git commit -m '-n'",
         "kill 123; kill -0 $(cat my.pid)",
         "pgrep -f x",
@@ -198,7 +163,11 @@ def test_what_is_refused(world: World, command: str, why: str):
         "uv cache prune --help",
         "MTG_SKILLS_CACHE_DIR={temp}/c uv run deck-tune x.json",
         "deck-tune --help",
+        # the guards' own files are read, named and copied from freely
         "cat {main}/.claude/settings.local.json > /tmp/x",
+        "cp {temp}/guards/config.json /tmp/x; ls {temp}/guards",
+        "sqlite3 {temp}/guards/state.sqlite 'select * from refusals'",
+        "echo x > /tmp/y; python3 -c \"open('{temp}/guards/x', 'w')\"",
         "python3 -c \"json.load(open('{main}/.claude/settings.json'))\"",
         "sed -n 1,9p {main}/mtg-utils/src/mtg_utils/_guards/hook.py",
         "sed -i '' s/a/b/ {tree}/mtg-utils/src/mtg_utils/_guards/hook.py",
@@ -213,21 +182,10 @@ def test_what_is_refused(world: World, command: str, why: str):
         "python3 -m py_compile mtg-utils/src/mtg_utils/_guards/install.py",
         "git diff mtg-utils/src/mtg_utils/_guards/passes.py",
         "git add mtg-utils/src/mtg_utils/_guards/methods.py && git commit -qm x",
-        # a text about them is no use of them
-        (
-            "python3 - <<'E'\np = 'own/test_x.py'\nopen(p, 'w').write('''\n"
-            "from mtg_utils._guards.state import State\nstate.record_pass(1)\n"
-            "world.main / '.claude/settings.local.json'\n''')\nE"
-        ),
-        (
-            "MTG_SKILLS_GUARDS_DIR={temp}/own python3 -c 'from mtg_utils._guards.state"
-            ' import State; State().record_verdict("a", "allowed", p, "a", "b")\''
-        ),
-        "python3 -c 'from mtg_utils._guards import state; state.State(d).record_pass(1)'",
     ],
 )
 def test_what_goes_through(world: World, command: str):
-    assert _ask(world, command.replace("{held}", HELD)) == ""
+    assert _ask(world, command) == ""
 
 
 def test_a_checker_alone_sets_a_verdict(world: World):
@@ -236,45 +194,271 @@ def test_a_checker_alone_sets_a_verdict(world: World):
     assert _ask(world, command, kind="method-checker") == ""
 
 
-def test_a_folder_is_dated_by_its_birth_not_its_last_change(world: World):
-    assert commands.born(str(world.temp / "nowhere")) is None
-    old = world.temp / "old"
-    os.utime(old, (1, 1))
-    born = commands.born(str(old))
-    assert born == getattr(old.stat(), "st_birthtime", 0.0)
+NOT_YOURS = "not yours to delete: name it in your hand-back"
+UNTOLD = "name the full path"
+WHOLE = "takes a whole work folder"
+ALONE = "send it alone, as one plain command"
 
 
-# invariant: with a time of birth the base refuses too; without one it did not
-@pytest.mark.parametrize("keeps_birth", [True, False])
-def test_an_old_folder_written_into_is_still_old(world, monkeypatch, keeps_birth):
-    old = str(world.temp / "old")
-    (world.temp / "old" / "written-now").write_text("x\n")
-    real = os.lstat
+@pytest.mark.parametrize(
+    "command",
+    [
+        "rm -rf ~/work/old",
+        "rm -r -f ~/work/ol*",
+        "cd ~/work && rm -rf ./old/deep",
+        "D=~/work/old; sudo -A rm -fr $D/$UNKNOWN",
+        "for d in old results/one/draft; do rm -r ~/work/$d; done",
+        "find ~/work/old -delete; find ~/work/old -type d -exec rm -r {} +",
+        "find ~/work -maxdepth 1 -name 'ol*' | xargs rm -rf",
+        "echo ~/work/old | xargs rm -rf",
+        "ls ~/work/old | while read x; do rm -r ~/work/old/$x; done",
+        "rsync -a --delete /tmp/none/ ~/work/old/",
+        "rm -rf ~/work/results/one/draft ~/work/results/*/draft",
+        "rm -rf ~/.jobs/j1/tmp/x",
+        ". ~/work/env.sh; rm -rf $W/deep",  # it says where, and what it runs is its own
+        "rm -rf ~/work/link",  # the link, not what it leads to
+        "rm -rf ~/Documents/one.pdf ~/Documents/not-there",  # no folder
+        "T=$(mktemp -d); run; rm -rf $T $T/*",
+        "rm -rf {tree}/mtg-utils/.venv {tree}/mtg-utils/x/__pycache__",
+        "find {tree} -name __pycache__ -exec rm -r {} +",
+        "rm -rf {main}/mtg-utils/x/__pycache__",  # a cache is made again anywhere
+        "find ~/Documents -name '*.log' -delete",
+        "find ~/Documents -type f -print0 | xargs -0 rm -rf",
+    ],
+)
+def test_what_lies_in_a_work_folder_is_deleted_freely(world: World, command: str):
+    """No age, and no question of who made it."""
+    assert _ask(world, command) == ""
+    assert _ask(world, command, kind="") == ""
 
-    def lstat(path, *args, **kwargs):
-        st = real(path, *args, **kwargs)
-        if str(path) != old:
-            return st
-        held = {
-            k: getattr(st, k) for k in ("st_mode", "st_mtime", "st_ctime", "st_size")
-        }
-        # this Mac's clock calls move the birth too: it is the stat that is patched
-        return SimpleNamespace(**held, **({"st_birthtime": 1.0} if keeps_birth else {}))
 
-    monkeypatch.setattr(os, "lstat", lstat)
+@pytest.mark.parametrize(
+    ("command", "why"),
+    [
+        # what is kept: in it, holding some of it, by a pattern, in other capitals
+        ("rm -rf ~/work/keep/notes", NOT_YOURS),
+        ("rm -rf ~/work/results", NOT_YOURS),
+        ("rm -rf ~/work/results/one", NOT_YOURS),
+        ("rm -rf ~/work/Keep", NOT_YOURS),
+        ("rm -rf ~/work/k*", NOT_YOURS),
+        ("rm -rf ~/work/[^x]*", NOT_YOURS),
+        ("rm -rf ~/work/results/*/r*", NOT_YOURS),
+        ("cd ~/work/results && rm -rf one/run", NOT_YOURS),
+        ("find ~/work -name 'x*' -exec rm -r {} +", NOT_YOURS),
+        ("rm -rf {temp}/guards", "the guards' memory"),
+        # elsewhere
+        ("rm -rf ~/Documents/photos", NOT_YOURS),
+        ("rm -rf ~/work/link/", NOT_YOURS),
+        ("rm -rf ~/work/link/photos", NOT_YOURS),
+        ("rm -rf ~/work/old/../../Documents/photos", NOT_YOURS),
+        ("rm -rf {tree}", NOT_YOURS),
+        ("rm -rf {tree}/drafts", NOT_YOURS),
+        ("rm -rf {main}/.git/objects", NOT_YOURS),
+        ("rm -rf {main}/mtg-utils/.venv", NOT_YOURS),
+        # not told, or a whole work folder: nobody is asked about it
+        ("rm -rf $UNKNOWN", UNTOLD),
+        ("rm -rf $UNKNOWN/x", UNTOLD),
+        ("rm -rf ~/Documents/$UNKNOWN", UNTOLD),
+        ("rm -rf ~/Documents/p*", UNTOLD),
+        ("cd ~/work/old; rm -rf *", UNTOLD),
+        ("rm -rf $(cat list.txt)", UNTOLD),
+        ("grep -l x y | xargs rm -rf", UNTOLD),
+        ("rm -rf ~/work", WHOLE),
+        ("rm -rf ~/work/$UNKNOWN", WHOLE),
+        ("rm -rf ~/wor*", WHOLE),
+        ("rm -rf ~/**/deep", WHOLE),
+        ("rm -rf ~", WHOLE),
+        ("rm -rf /", WHOLE),
+    ],
+)
+def test_what_an_agent_does_not_delete(world: World, command: str, why: str):
+    assert why in _ask(world, command)
+    if why in (UNTOLD, WHOLE):
+        assert why in _ask(world, command, kind="")
+        assert _ask(world, command, kind="")[:4] != "ASK:"
+
+
+def test_the_scratch_of_another_projects_sessions_is_not_ours(world, monkeypatch):
+    monkeypatch.setattr(commands, "_folder", lambda _: True)
+    world.set(clean=["/private/tmp"])
+    ours = str(world.main).replace("/", "-").replace(".", "-").replace("_", "-")
     try:
-        assert "there before you began" in _ask(world, "rm -rf {temp}/old")
-        if not keeps_birth:  # everything in it is new, birth or no birth: it goes
-            assert _ask(world, "rm -rf {temp}/own") == ""
+        for free in (
+            "x",
+            "x/y",
+            f"claude-501/{ours}/s1/scratchpad/x",
+            "claude-501/s/x",
+        ):
+            assert _ask(world, f"rm -rf /private/tmp/{free}") == ""
+        for other in ("claude-501/-a-project/s1", "claude-501", "claude-501/*"):
+            assert _ask(world, f"rm -rf /private/tmp/{other}") != ""
+        assert "takes a whole work folder" in _ask(world, "rm -rf /private/tmp")
+        assert UNTOLD in _ask(world, "rm -rf /private/tmp/*")
     finally:
-        monkeypatch.undo()
-        (world.temp / "old" / "written-now").unlink()
+        world.set(clean=["~/work", "~/.jobs/*/tmp"])
 
 
-# invariant: what an agent made itself goes, before and after
-@pytest.mark.parametrize("how", ["-exec rm -rf {} +", "| xargs rm -rf"])
-def test_an_agents_own_folder_found_by_name_goes(world: World, how: str):
-    assert _ask(world, "find {temp} -maxdepth 1 -name 'ow*' " + how) == ""
+def test_until_the_file_names_what_is_kept_all_of_our_own_is(world: World):
+    settings = config.defaults(str(world.main), str(world.home))
+    assert settings["keep"] == [f for f in settings["clean"] if f in config.OURS]
+    assert len(settings["keep"]) == 3
+
+
+@pytest.mark.parametrize(
+    ("command", "said"),
+    [
+        (
+            "rm -rf ~/Documents/photos",
+            (
+                "delete ~/Documents/photos for good?\n1 files, 2.0 MB.\n"
+                "It lies outside the work folders: nothing says it can be made again"
+            ),
+        ),
+        (
+            "rm -r ~/work/results/one/run ~/work/old",
+            (
+                "delete ~/work/results/one/run for good?\n0 files, 0.0 MB.\n"
+                "It is on the list of what cannot be made again"
+            ),
+        ),
+        ("uv cache clean", "clear uv's package cache of everything?\nThe whole cache:"),
+        ("uv cache clean --force a b", "clear uv's package cache of a b?"),
+        ("uv cache prune", "clear uv's package cache of what is old?"),
+        ("gh pr merge 3 --squash", "merge pull request 3 into GitHub's main, past"),
+        ("rm {temp}/guards/config.json", "change {temp}/guards/config.json?\n"),
+        ("echo x > ~/.claude/settings.json", "change {temp}/home/.claude/settings"),
+    ],
+)
+def test_the_main_session_puts_it_to_the_owner_in_three_lines(
+    world: World, monkeypatch, command: str, said: str
+):
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")  # no `gh` that is signed in
+    monkeypatch.setenv("UV_CACHE_DIR", str(world.temp / "home/work/old"))
+    got = _ask(world, command, kind="")
+    assert got.startswith("ASK: " + said.replace("{temp}", str(world.temp)))
+    assert len(got.split("\n")) == 3
+    # an agent never asks, and nobody asks from the midst of other commands
+    assert _ask(world, command)[:4] not in ("ASK:", "")
+    several = [f"{command}; ls", f"cd /x && {command}", f"{command} | tail -1"]
+    several.append(f"sh -c '{command} && ls'")
+    if ">" not in command:
+        several.append(f"{command} > /tmp/x")
+    for one in several:
+        assert ALONE in _ask(world, one, kind="")
+    assert ALONE in _ask(world, command, kind="", mode="bypassPermissions")
+
+
+#: The 42 steps the guards really refused from 2026-12-24 to 2026-12-25, by their
+#: numbers, cut to what was judged. (The launches and rulings among them, 6 7 8 12 22 23
+#: 24 25 38 45 46 61, are other guards': their tests stand as they stood.)
+REAL = {
+    5: ("a", "pkill -f 'x/moves.sh' ; cd {tree}; python3 -I - <<'E'\nx\nE", "refuse"),
+    9: (
+        "a",
+        (
+            "for p in $(ps ax -o pid,command | grep 'x.sh' | awk '{print $1}'); do ps -p $p"
+            "; kill $p; done"
+        ),
+        "refuse",
+    ),
+    13: ("a", "python3 - <<'E'\nx\nE\npkill -f go.sh; rm -rf __pycache__", "refuse"),
+    16: ("a", 'pkill -f "what=x -- zsh -c" ; sleep 1', "refuse"),
+    19: ("a", 'pkill -f "x/figs.sh"; kill 62225 2>/dev/null; cd /x', "refuse"),
+    20: ("a", 'pkill -f "figs.py against 2 60"; sleep 1; cat ~/x | head', "refuse"),
+    28: (
+        "a",
+        (
+            "for p in $(ps -Ao pid,command | grep '[r]oom.py run' | awk '{print $1}'); do"
+            " kill $p; done"
+        ),
+        "refuse",
+    ),
+    31: ("", "P=($(ps axo pid,pgid | awk '$2==1{print $1}')); kill ${P[@]}", "refuse"),
+    37: (
+        "a",
+        (
+            ". ~/work/env.sh; P=$(ps -axo pid,command | grep both.sh | awk '{print $1}');"
+            " for p in $P; do for c in $(pgrep -P $p); do kill $c; done; kill $p; done"
+        ),
+        "refuse",
+    ),
+    43: ("a", 'P=$(pgrep -f "what=x"); for p in ${=P}; do kill $p; done', "refuse"),
+    44: ("a", "pkill -f \"what=x\" ; cat > ~/work/p.py <<'E'\nx\nE", "refuse"),
+    48: (
+        "a",
+        (
+            "pkill -P $$; ps ax -o pid,command | grep x | awk '{print $1}' | while read p;"
+            " do kill $p; done"
+        ),
+        "refuse",
+    ),
+    50: (
+        "a",
+        (
+            "P=$(ps -axo pid,command | grep x | awk '{print $1}' | tr '\\n' ' ');"
+            " for p in $P; do kill $p; done"
+        ),
+        "refuse",
+    ),
+    17: ("", "uv cache clean --force a b", "ask"),
+    # as it was typed, among others: sent alone, he is asked
+    "17 whole": ("", "uv cache clean --force a b 2>&1 | tail -4; df -k /", "refuse"),
+    4: ("", "rm -r ~/work/old", ""),
+    11: (
+        "a",
+        "python3 -c \"c=sqlite3.connect('file:{temp}/guards/state.sqlite?mode=ro')\"",
+        "",
+    ),
+    14: ("", "rm -r ~/.jobs/j1/tmp/x; df -k / | awk 'NR==2{print $4}'", ""),
+    18: (
+        "",
+        (
+            "cd {main}; git -c core.fsmonitor= -c core.hooksPath=/dev/null --version; test"
+            " -d ./.git && echo dir"
+        ),
+        "",
+    ),
+    26: ("", "python3 - <<'E'\nrun(['git', 'checkout', '-q', 'x'], cwd=c)\nE", ""),
+    27: ("", "python3 - <<'E'\nrun([*g, 'checkout', '-b', 'x'])\nE", ""),
+    39: (
+        "a",
+        (
+            "python3 - <<'E'\nos.chdir('{tree}')\np = Path('mtg-utils/a.py')\n"
+            "p.write_text('x')\nE"
+        ),
+        "",
+    ),
+    40: ("", "rm -r ~/work/old/deep", ""),
+    47: ("", "rm -r ~/work/old/target/release/build", ""),
+    51: ("a", "python3 -I {temp}/push.sh; echo exit $?", ""),
+    53: ("a", "cat > ~/work/x.sh <<'E'\n#!/bin/sh\ngit push -q origin main\nE", ""),
+    54: (
+        "a",
+        (
+            "set -e\nS=~/work/old\n/bin/rm -rf $S/deep; mkdir -p $S/deep\n"
+            "git -C {tree} archive x | tar -x -C $S/deep"
+        ),
+        "",
+    ),
+    55: ("", "python3 -I - <<'E'\ns = s.replace(a, 'git push origin main')\nE", ""),
+    59: ("a", "python3 -I - <<E\ns=s.replace(a, 'git push -q origin x')\nE", ""),
+    60: ("a", "sh -n {temp}/push.sh && echo ok", ""),
+    62: (
+        "a",
+        (
+            "cat > ~/work/p.py <<'E'\nrun(['git', 'config', '--unset',"
+            " 'core.hooksPath'])\nE\npython3 ~/work/p.py"
+        ),
+        "",
+    ),
+}
+
+
+@pytest.mark.parametrize("no", REAL)
+def test_the_steps_that_were_really_refused(world: World, no):
+    who, command, want = REAL[no]
+    got = _ask(world, command, kind="slice-builder" if who else "")
+    assert ("ask" if got.startswith("ASK") else "refuse" if got else "") == want
 
 
 MERGE = "by the merge alone"
@@ -340,13 +524,6 @@ MERGE = "by the merge alone"
         ("mv /tmp/a.py {main}/mtg-utils/", "mtg-utils/a.py in"),
         ("cp /tmp/x.py {main}/mtg-utils/a.py", "mtg-utils/a.py in"),
         ("cat x | tee {main}/mtg-utils/a.py", "mtg-utils/a.py in"),
-        (
-            (
-                "python3 - <<'E'\nfrom pathlib import Path\n"
-                "p = Path('{main}') / 'mtg-utils' / 'a.py'\np.write_text('x')\nE"
-            ),
-            "mtg-utils/a.py in",
-        ),
     ],
 )
 def test_main_and_its_checkout_are_changed_by_the_merge_alone(world, command, why):
@@ -401,6 +578,51 @@ def test_what_leaves_main_as_it_is_goes_through(world: World, command: str):
     assert _ask(world, command) == ""
 
 
+def test_the_main_session_sets_mains_checkout_back_to_githubs(world, tmp_path):
+    """Free once another branch holds what stands there; else the two steps are said."""
+    theirs, main = tmp_path / "github.git", tmp_path / "main"
+    world.git(tmp_path, "clone", "-q", "--bare", str(world.main), str(theirs))
+    world.git(tmp_path, "clone", "-q", str(theirs), str(main))
+    github = world.git(main, "rev-parse", "origin/main")
+    (main / "stray.py").write_text("X = 1\n")
+    stray = world.commit(main, "never reviewed")
+    before = world.settings["main"]
+    world.set(main=str(main))
+    back = f"git -C {main} reset --keep origin/main"
+
+    def refused(command: str = back, kind: str = "") -> str:
+        return _ask(world, command, kind=kind)
+
+    try:
+        assert f"git -C {main} branch stray/<a name> main`" in refused()
+        assert f"`{back}`" in refused()
+        assert refused(f"git -C {main} branch stray/today main") == ""
+        world.git(main, "branch", "stray/today", "main")
+        assert "fetch origin" in refused()  # nothing says yet what GitHub has
+        world.git(main, "fetch", "-q", "origin")
+        assert refused() == ""
+        assert refused(f"cd {main} && git reset -q --keep {github[:12]}") == ""
+        assert MERGE in refused(kind="slice-builder")
+        for other in ("--hard origin/main", "--keep HEAD", "--keep", f"--keep {stray}"):
+            assert "by two steps" in refused(f"git -C {main} reset {other}"), other
+        for other in (
+            "cherry-pick x",
+            "merge origin/main",
+            "checkout x",
+            "commit -m x",
+        ):
+            assert MERGE in refused(f"git -C {main} {other}")
+        # moved by hand, `origin/main` is not what GitHub has
+        world.git(main, "update-ref", "refs/remotes/origin/main", stray)
+        assert "by two steps" in refused()
+        world.git(main, "update-ref", "refs/remotes/origin/main", github)
+        subprocess.run(back.split(), check=True)
+        assert world.git(main, "rev-parse", "main") == github
+        assert world.git(main, "rev-parse", "stray/today") == stray
+    finally:
+        world.set(main=before)
+
+
 @pytest.mark.parametrize("tool", ["Write", "Edit", "NotebookEdit"])
 def test_a_tracked_file_of_main_is_not_edited(world: World, tool: str):
     key = "notebook_path" if tool == "NotebookEdit" else "file_path"
@@ -427,7 +649,6 @@ def test_a_tracked_file_of_main_is_not_edited(world: World, tool: str):
         "gh ruleset delete 3",
         "git send-pack origin main",
         "git -c alias.x=push x origin main",
-        "python3 -c \"subprocess.run(['gh', 'pr', 'merge', '3'])\"",
     ],
 )
 def test_github_is_not_written_by_hand(world: World, command: str):
@@ -457,106 +678,26 @@ def test_github_is_read_freely(world: World, command: str):
 
 
 @pytest.mark.parametrize(
-    ("command", "why"),
+    ("command", "refused"),
     [
-        ("uv run {temp}/wipe.py", "there before you began"),
-        ("uv run --with x python {temp}/wipe.py", "there before you began"),
-        ("cd {temp} && ./clean", "there before you began"),
-        ("{temp}/sweep --all", "there before you began"),
-        ("python3 -c \"os.system('rm -rf {temp}/old')\"", "there before you began"),
-        (
-            "python3 -c \"subprocess.run('rm -rf {temp}/old', shell=True)\"",
-            "there before you began",
-        ),
-        ("python3 -c \"run('git push origin x'.split())\"", "pushed by hand"),
-        ("python3 -c \"run(['bash', '-c', 'git stash'])\"", "shared by every worktree"),
-        (
-            (
-                "python3 - <<'E'\nR = Path('{temp}')\nfor name in ['old', 'logs']:\n"
-                "    shutil.rmtree(R / name)\nE"
-            ),
-            "there before you began",
-        ),
-        (
-            (
-                "python3 - <<'E'\nfor p in Path('{temp}').glob('ol*'):\n"
-                "    shutil.rmtree(p, ignore_errors=True)\nE"
-            ),
-            "there before you began",
-        ),
-        (
-            (
-                "python3 - <<'E'\ndef gone(d):\n    shutil.rmtree(d)\n"
-                "gone('{temp}/old')\nE"
-            ),
-            "there before you began",
-        ),
-        ("python3 -c 'shutil.rmtree(json.load(open(x))[0])'", "does not settle"),
-        ("pgrep -f x | while read p; do kill $p; done", "not stopped by its name"),
-        ("rm -rf {temp}/copied/../old", "there before you began"),
-        ("ls -d {temp}/old | while read x; do rm -rf $x; done", "there before you"),
-        ("ls {temp} | while read x; do rm -r {temp}/$x; done", "there before you"),
-        (
-            "find {temp}/ol* -maxdepth 0 | while read x; do find $x -delete; done",
-            "there before you began",
-        ),
+        ("pgrep -f x | while read p; do kill $p; done", True),
+        # the children of one program, by its number: no name in it
+        ("kill 95 $(pgrep -P 95) $(pgrep -P 96 2>/dev/null)", False),
+        ("K=($(pgrep -P 95)); for k in $K; do kill $k; done", False),
+        ("pgrep -P 95 | xargs kill", False),
+        ("pgrep -P 95 | while read p; do kill $p; done", False),
     ],
 )
-def test_a_delete_is_found_whatever_program_it_stands_in(world, command, why):
-    assert why in _ask(world, command)
+def test_a_program_is_told_by_its_number(world: World, command: str, refused: bool):  # noqa: FBT001
+    assert bool(_ask(world, command)) is refused
 
 
 @pytest.mark.parametrize(
     "command",
     [
-        "rm -rf {temp}/copied",  # its dates are the old ones', it is not
-        "rm -rf {temp}/cloned",
-        "python3 -c \"shutil.rmtree('{temp}/own')\"",
-        "python3 - <<'E'\nT = tempfile.mkdtemp()\nshutil.rmtree(T)\nE",
-        (
-            "python3 - <<'E'\nwith tempfile.TemporaryDirectory() as t:\n"
-            "    shutil.rmtree(Path(t) / 'x')\nE"
-        ),
-        "python3 -c \"print('shutil.rmtree(x)')\"",
-        "python3 -c \"run('git log -1'.split())\"",
-        "ls | while read p; do echo $p; done",
-        "find {temp}/own -maxdepth 0 | while read x; do rm -rf $x; done",
-        # the children of one program, by its number: no name in it
-        "kill 95 $(pgrep -P 95) $(pgrep -P 96 2>/dev/null)",
-        "K=($(pgrep -P 95)); for k in $K; do kill $k; done",
-        "pgrep -P 95 | xargs kill",
-        "pgrep -P 95 | while read p; do kill $p; done",
-        "mkdir /tmp/x.$$; rm -rf /tmp/x.$$",
         "I=$(mktemp); GIT_INDEX_FILE=$I git -C {main} read-tree HEAD",
-        "cat > again.sh <<'E'\ngit -C $1 reset --hard x\nE\nsh again.sh {tree}",
-        "echo x > /private/tmp/a-try/.claude/settings.json",
-        # a program of the toolbox is the way such a delete is made
-        "python3 -I {temp}/box/sweep.py --delete",
-        "sh {temp}/box/sweep.sh",
+        "echo x > ~/work/a-try/.claude/settings.json",
     ],
 )
-def test_ordinary_work_that_deletes_goes_through(world: World, command: str):
+def test_ordinary_work_goes_through(world: World, command: str):
     assert _ask(world, command) == ""
-
-
-def test_an_old_file_in_a_new_folder_makes_it_no_own_folder(world: World):
-    """A folder with old dates is the agent's only where nothing in it was there before."""
-    kept = world.temp / "old" / "deep"
-    assert not commands._made_since(str(world.temp / "old"), time.time())
-    assert "there before you began" in _ask(world, f"rm -rf {kept}")
-
-
-def test_names_given_by_one_another_are_read_in_no_time():
-    """One real step was read for three minutes: a hook that runs out of time refuses."""
-    ring = "\n".join(
-        f"{a} = [{b} + c, {b} + d, f({b})]"
-        for a, b in zip("abcdefgh", "bcdefgha", strict=True)
-    )
-    code = "def f(x):\n    return g(x)\nfor _ in y:\n" + "\n".join(
-        f"    {line}" for line in ring.splitlines()
-    )
-    code += "\nfor p in a + b + h:\n    shutil.rmtree(f(p) / a / h)\n"
-    began = time.perf_counter()
-    got = pycode.read(code, "/w", [])
-    assert time.perf_counter() - began < 0.5
-    assert got.deletes[0][0].startswith("$")
