@@ -1063,6 +1063,23 @@ def _written(command: Command) -> list[str | None]:
     return got
 
 
+def _only_reads(command: Command) -> bool:
+    """Python typed with its command, in which nothing can be seen to write. A file it
+    runs is not looked into here."""
+    if not command.name.startswith("python"):
+        return False
+    how, at = python_runs(command.words)
+    if how == "code" and at < len(command.words):
+        code = command.words[at]
+    elif how == "stdin" and command.here:
+        code = command.here
+    else:
+        return False
+    from .pycode import only_reads
+
+    return only_reads(code)
+
+
 def _asks(
     settings: dict, command: Command, more: list[str], *, every: bool
 ) -> str | None:
@@ -1078,6 +1095,8 @@ def _asks(
         for mark in (".claude/settings", home, f"{main}/mtg-utils/src/mtg_utils/_gu"):
             at = code.find(mark)
             if at >= 0 and _CODE_WRITES.search(code[at:]):
+                if _only_reads(command):
+                    break
                 return f"this code writes near `{mark}`"
     return None
 
