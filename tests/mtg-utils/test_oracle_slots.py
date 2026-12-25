@@ -59,6 +59,10 @@ STILL_OPEN: dict[str, str] = {
     "Avacyn's Judgment": "'instead', X damage divided among 'those permanents'",
     "Welcome to the Fold": "'instead', a control of 'that creature' with a condition",
     "From Under the Floorboards": "'instead create X of those tokens'",
+    "Invasion of Pyrulea": "phase drops the condition on the card revealed",
+    "Nick Fury, Agent of S.H.I.E.L.D.": "phase drops the condition on the card put",
+    "Tetzin, Gnome Champion": "a trigger's event, whose adjective is a subtype",
+    "The Golden-Gear Colossus": "phase drops what the target is, and whose",
 }
 
 ZOMBIES = {
@@ -383,6 +387,11 @@ def test_our_nodes_are_the_shapes_and_the_slots():
         "Avacyn's Judgment",
         "Welcome to the Fold",
         "From Under the Floorboards",
+        "Overgrown Pest",
+        "Invasion of Pyrulea",
+        "Nick Fury, Agent of S.H.I.E.L.D.",
+        "Tetzin, Gnome Champion",
+        "The Golden-Gear Colossus",
     ],
 )
 def test_phase_reads_the_line_as_before_canary(card):
@@ -819,6 +828,8 @@ def test_other_words_beside_last_turn_are_not_read(asked, read):
         ("Joven's Ferrets", "CombatRelation"),
         # "if its prowl cost was paid"
         ("Latchkey Faerie", "CastVariantPaid"),
+        # "a creature spell that has an Adventure"
+        ("Edgewall Innkeeper", "HasAdventure"),
     ],
 )
 def test_the_nearest_forms_own_line_still_gives_that_form(card, nearest):

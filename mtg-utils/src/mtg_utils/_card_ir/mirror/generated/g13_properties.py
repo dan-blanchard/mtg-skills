@@ -229,6 +229,11 @@ class T_properties__DistinctFrom(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_properties__DoubleFaced(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "DoubleFaced"
+
+
+@dataclass(frozen=True)
 class T_properties__EnchantedBy(TypedMirrorNode):
     _tag: ClassVar[str | None] = "EnchantedBy"
 
@@ -707,6 +712,7 @@ type U_properties = (
     | T_properties__DealtDamageThisTurn
     | T_properties__DifferentNameFrom
     | T_properties__DistinctFrom
+    | T_properties__DoubleFaced
     | T_properties__EnchantedBy
     | T_properties__EnteredThisTurn
     | T_properties__EquippedBy

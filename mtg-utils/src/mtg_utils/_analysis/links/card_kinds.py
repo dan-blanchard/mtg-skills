@@ -127,9 +127,20 @@ def spell_share(kind: str, asker: str = "") -> float | None:
     return in_its_sets(asker, lambda held: float(held["subtypes"].get(name, 0)))
 
 
+def double_faced(asker: str = "") -> float:
+    """The share of a set's nonland cards that are double-faced (CR 712.1), whichever
+    face is up: in the sets that play ``asker``, the plain mean of the sets for a card
+    the file does not hold. Of a land with a second face it holds none."""
+    sets = by_set()["sets"]
+    weights = by_set()["askers"].get(asker) or dict.fromkeys(sets, 1)
+    held = sum(n * sets[at]["double_faced"] for at, n in weights.items())
+    return held / sum(weights.values())
+
+
 __all__ = [
     "CREATURE",
     "LEGENDARY",
+    "double_faced",
     "mean_value",
     "played",
     "settled",

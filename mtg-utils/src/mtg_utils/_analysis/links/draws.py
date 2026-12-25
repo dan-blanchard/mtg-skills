@@ -2461,6 +2461,8 @@ UNREAD = "unread"
 #: A bound on the mana value ("mv<=2", "mv>=6", "mv=4|5"), the supertype.
 MANA_VALUES = ("mv<=", "mv>=", "mv=")
 LEGENDARY = "legendary"
+#: A card with two faces, whichever is up (CR 712.1).
+DOUBLE_FACED = "double-faced"
 #: Predicates that say where a card is or whose, never what it is.
 _NO_KIND = frozenset({"InZone", "Another", "Owned"})
 #: The verb of a search of a library (CR 701.23a).
@@ -2530,6 +2532,7 @@ def _arm_words(filt: object) -> tuple[str, ...]:
         *([f"mv>={floor}"] if floor is not None else []),
         *(["mv=" + "|".join(map(str, exact))] if exact else []),
         *([LEGENDARY] if legendary else []),
+        *([DOUBLE_FACED] if any(tag_of(p) == "DoubleFaced" for p in props) else []),
     ]
     out += bounds
     unread = len(props) - len(powers) - len(bounds)

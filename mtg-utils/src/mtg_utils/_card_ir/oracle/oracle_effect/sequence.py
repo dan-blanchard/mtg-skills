@@ -37,7 +37,14 @@ from mtg_utils._card_ir.oracle.oracle_effect.imperative import (
     either_of,
     for_each,
 )
-from mtg_utils._card_ir.oracle.oracle_nom import X, one_of, say
+from mtg_utils._card_ir.oracle.oracle_nom import (
+    ARTICLE,
+    NUMBER,
+    X,
+    lit,
+    one_of,
+    say,
+)
 from mtg_utils._card_ir.oracle.oracle_quantity import (
     OF_X,
     amount,
@@ -45,7 +52,7 @@ from mtg_utils._card_ir.oracle.oracle_quantity import (
     multiplied,
     those,
 )
-from mtg_utils._card_ir.oracle.oracle_target import already_named
+from mtg_utils._card_ir.oracle.oracle_target import KINDS_OF_CARD, already_named
 
 
 @dataclass(frozen=True)
@@ -178,6 +185,37 @@ def _done_for_each(body: Body, members: dict) -> Body | None:
     if on != PARENT and not chooses_no_target(body):
         return None
     return replace(body, repeat_for=members, acted_on=UNTOLD)
+
+
+# ── What is taken of the cards looked at ─────────────────────────────────────
+
+#: Three sentences phase has as one ``Dig``: how many cards are looked at, which of them
+#: you may take, what becomes of the rest.
+LOOKED_AT = say("look at", "the top", NUMBER, "cards", "of your library").map(
+    lambda read: read[0]
+)
+_HOW_MANY = comb.alt(
+    comb.value((1, ("it", "that card")), ARTICLE),
+    say("up to", NUMBER).map(lambda read: (read[0], ("them",))),
+)
+
+
+def _taken(s: str) -> tuple[dict, str] | None:
+    """ "You may reveal a creature card from among them and put it into your hand"."""
+    read = say("you may reveal", _HOW_MANY, KINDS_OF_CARD, "from among them").run(s)
+    if read is None or read[1][:1] != " ":
+        return None
+    ((many, called), kinds), rest = read
+    put = say("and put", comb.alt(*map(lit, called)), "into your hand").run(rest[1:])
+    kept = {"destination": "Hand", "keep_count": many, "up_to": True}
+    return put and ({**kept, "filter": kinds, "reveal": True}, put[1])
+
+
+TAKEN: comb.Parser[dict] = comb.Parser(_taken)
+_ORDER = say("in", one_of({"a random": "random", "any": "player_choice"}), "order")
+THE_REST = say("put the rest", "on the bottom", "of your library", _ORDER).map(
+    lambda read: {"rest_destination": "Library", "rest_order": read[0][0]}
+)
 
 
 def _instruction(ctx: ParseContext, words: str) -> tuple[Body, str] | None:

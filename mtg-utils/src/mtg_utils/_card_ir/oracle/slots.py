@@ -116,4 +116,9 @@ SLOTS: tuple[Slot, ...] = (
             Look(says="Madness", at="variant", of="CastVariantPaidInstead"),
         ),
     ),
+    Slot(
+        name="FilterProp::DoubleFaced",
+        looks=(Look(says="DoubleFaced"),),
+        nodes=(Node(at="properties", node={"type": "DoubleFaced"}),),
+    ),
 )

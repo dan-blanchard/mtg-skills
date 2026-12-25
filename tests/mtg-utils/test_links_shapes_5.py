@@ -99,11 +99,12 @@ def test_each_half_of_an_adventurer_has_its_own_cost_and_casts() -> None:
 
 
 def test_the_shares_by_set_are_the_ones_measured() -> None:
-    """``impact/shapes-5/kinds_by_set.py``'s output, over the sets of
+    """``impact/shapes-5/kinds_by_set.py``'s output, with the double-faced share of
+    ``impact/own-slots-1/double_faced_by_set.py`` in each set, over the sets of
     ``card_kinds.json``."""
     raw = resources.files("mtg_utils.data").joinpath("kinds_by_set.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "e1dabc47a38e5a01a0b4b22621b6fb38db8800581c4cf9149e16ea3beba00c85"
+        "c3f1bc6afec3f957b386020e7ee13918d2c8ff86ead7cc2c9bedc44f5bc1cdeb"
     )
     raw = (
         resources.files("mtg_utils.data").joinpath("own_death_leaves.json").read_bytes()

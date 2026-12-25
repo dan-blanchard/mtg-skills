@@ -21118,6 +21118,12 @@
     },
     {
       "ckey": "properties",
+      "tag": "DoubleFaced",
+      "count": 1,
+      "fields": {}
+    },
+    {
+      "ckey": "properties",
       "tag": "EnchantedBy",
       "count": 1526,
       "fields": {}

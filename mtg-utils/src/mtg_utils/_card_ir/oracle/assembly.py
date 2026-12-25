@@ -30,10 +30,19 @@ from mtg_utils._card_ir.oracle.oracle_condition import Condition, lower, zone_as
 from mtg_utils._card_ir.oracle.oracle_effect.body import AT_REST
 from mtg_utils._card_ir.oracle.oracle_effect.imperative import who_acts
 from mtg_utils._card_ir.oracle.oracle_effect.sequence import (
+    LOOKED_AT,
+    TAKEN,
+    THE_REST,
     Clause,
     sentence,
 )
-from mtg_utils._card_ir.oracle.oracle_nom import ABILITY_WORD, DURATION, lit, whole
+from mtg_utils._card_ir.oracle.oracle_nom import (
+    ABILITY_WORD,
+    DURATION,
+    fixed,
+    lit,
+    whole,
+)
 from mtg_utils._card_ir.oracle.oracle_trigger import (
     EVENT_WORD,
     event_end,
@@ -373,9 +382,67 @@ def type_every_parked(place: Place) -> bool:
     done, i = False, 0
     while i < len(chain := list(links(place.head))):
         if parked(chain[i]) is not None:
-            done = type_parked(place, chain, i) or done
+            read = type_parked(place, chain, i) or take_of_a_look(place, chain, i)
+            done = read or done
         i += 1
     return done
+
+
+def _took_nothing(look: dict) -> bool:
+    """Whether a look at your own library is typed and nothing taken of it."""
+    whose = [look.get(name, {}).get("type") for name in ("player", "filter")]
+    return (
+        look["type"] == "Dig"
+        and whose == ["Controller", "Any"]
+        and look.get("keep_count") == 0
+        and not look.get("destination")
+    )
+
+
+def _goes_to_the_bottom(rest: dict) -> bool:
+    down = rest.get("position", {}).get("type") == "Bottom"
+    return down and rest["type"] == "PutAtLibraryPosition"
+
+
+def _bare(body: dict) -> bool:
+    """Whether ``body`` opens its sentence and says nothing beside its effect."""
+    said = [name for name in body if name not in _NOT_THE_WORDS and body[name]]
+    return not said and body.get("sub_link") == _NEXT_SENTENCE
+
+
+def take_of_a_look(place: Place, chain: list[dict], i: int) -> bool:
+    """ "Look at the top five cards of your library. You may reveal a land or
+    double-faced card from among them and put it into your hand. Put the rest on the
+    bottom of your library in a random order.": the take is parked between the two
+    sentences phase typed, and phase has the three as one ``Dig``."""
+    stands = doc.standing_at(parked(chain[i]) or "", place.words)
+    if stands is None or not 0 < i < len(chain) - 1:
+        return False
+    look, rest = chain[i - 1]["effect"], chain[i + 1]["effect"]
+    if not _took_nothing(look) or not _goes_to_the_bottom(rest):
+        return False
+    if not _bare(chain[i]) or not _bare(chain[i + 1]):
+        return False
+    spans = doc.sentences(place.words)
+    n = next((n for n, span in enumerate(spans) if span[0] == stands[0]), 0)
+    if not 0 < n < len(spans) - 1:
+        return False
+    start = _start(place, spans[0]) if n == 1 else spans[n - 1][0]
+    if start is None:
+        return False
+    before, taken, behind = (
+        whole(parser, place.words[at:end].removesuffix("."))
+        for parser, (at, end) in zip(
+            (LOOKED_AT, TAKEN, THE_REST),
+            ((start, spans[n - 1][1]), spans[n], spans[n + 1]),
+            strict=True,
+        )
+    )
+    if taken is None or behind is None or look["count"] != fixed(before or 0):
+        return False
+    look.update(taken, **behind)
+    chain[i - 1]["sub_ability"] = chain[i + 1].get("sub_ability")
+    return True
 
 
 # ── A sentence phase typed itself, and typed wrongly in the field a rule names ───

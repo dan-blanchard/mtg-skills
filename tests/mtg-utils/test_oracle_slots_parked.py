@@ -1,0 +1,156 @@
+"""The slots of our own that a parked instruction, amount or condition needs: each by the
+card that prints it, by lines phase reads with the slot's words put in, and by the
+sentences one word away that stay unread. ``test_oracle_slots`` holds what is true of
+every slot."""
+
+import copy
+
+import pytest
+from test_oracle_slots import _nodes, _of, _put, _record
+
+from mtg_utils._analysis.links import card_kinds
+from mtg_utils._analysis.links import draw_impact as di
+from mtg_utils._analysis.links.draws import card_draw_links
+from mtg_utils._analysis.links.impact import LIMITED
+from mtg_utils._card_ir.oracle import read_own_words
+from mtg_utils._card_ir.oracle.walk import links, places
+from mtg_utils._card_ir.trees import corrected_record
+from mtg_utils.testkit import test_card
+
+# ── a double-faced card, taken of the cards looked at ───────────────────────────
+
+DOUBLE_FACED = {**_of("Card"), "properties": [{"type": "DoubleFaced"}]}
+
+
+def _said(node: object) -> object:
+    """``node`` without what stands at rest."""
+    if isinstance(node, dict):
+        return {k: _said(v) for k, v in node.items() if v not in (None, False, [], {})}
+    return [_said(v) for v in node] if isinstance(node, list) else node
+
+
+def _dig(rec: dict) -> dict:
+    [look] = [n for n in _nodes(rec) if n.get("type") == "Dig"]
+    return look
+
+
+def _look(card: str, was: str = "", now: str = "") -> tuple[dict, dict]:
+    """The look of ``card`` as phase has it, and as our rule writes it where the take
+    is parked: its words with ``now`` for ``was`` between the look and the rest, as
+    phase leaves Overgrown Pest's."""
+    rec = copy.deepcopy(_record(card))
+    phases = _dig(rec)
+    [place] = [p for p in places(rec) if any(_dig_in(b) for b in links(p.head))]
+    assert was in place.words
+    words = place.words.replace(was, now) if was else place.words
+    [take] = [s for s in words.split(". ") if "from among them" in s]
+    pest = _record("Overgrown Pest")["triggers"][0]["execute"]
+    bare = copy.deepcopy(pest)
+    bare["effect"]["count"] = phases["count"]
+    bare["sub_ability"]["effect"]["description"] = take
+    [body] = [b for b in links(place.head) if _dig_in(b)]
+    bare["sub_ability"]["sub_ability"]["sub_ability"] = body["sub_ability"]
+    body.update(effect=bare["effect"], sub_ability=bare["sub_ability"])
+    (place.trig or place.head)["description"] = words
+    return phases, _dig(read_own_words(rec))
+
+
+def _dig_in(body: dict) -> bool:
+    return body["effect"]["type"] == "Dig"
+
+
+LOOKS = [
+    ("Adventure Awaits", "a creature card", "a double-faced card", _of("Creature")),
+    ("Adventurous Impulse", "land card", "double-faced card", _of("Land")),
+    ("Adaptive Omnitool", "an artifact card", "a double-faced card", _of("Artifact")),
+]
+
+
+@pytest.mark.parametrize(
+    "card",
+    [
+        "Calix, Destiny's Hand",
+        "Quandrix Apprentice",
+        "Domri, Chaos Bringer",
+        "Pictures of Spider-Man",
+        "Reality Heist",
+        "Tazri, Beacon of Unity",
+    ],
+)
+def test_a_take_of_a_look_is_written_as_phase_writes_it(card):
+    typed, ours = _look(card)
+    assert _said(ours) == _said(typed)
+
+
+@pytest.mark.parametrize(("card", "was", "now", "phases"), LOOKS)
+def test_a_double_faced_card_changes_the_one_part_of_a_look(card, was, now, phases):
+    typed, ours = _look(card)
+    assert _said(ours) == _said(typed), "our reading of the words phase reads itself"
+    typed, ours = _look(card, was, now)
+    assert _said(ours) == _put(_said(typed), phases, DOUBLE_FACED) != _said(typed)
+
+
+def test_overgrown_pest_takes_a_land_or_a_double_faced_card():
+    look = _dig(corrected_record(_record("Overgrown Pest")))
+    either = {"type": "Or", "filters": [_of("Land"), DOUBLE_FACED]}
+    assert _said(look["filter"]) == either
+    said = ("destination", "keep_count", "up_to", "rest_destination", "rest_order")
+    assert [look[k] for k in said] == ["Hand", 1, True, "Library", "random"]
+    # with another kind in the phrase's stead the rest of it is read too
+    pest = copy.deepcopy(_record("Overgrown Pest"))
+    [trig] = pest["triggers"]
+    take = trig["execute"]["sub_ability"]["effect"]
+    for held in (trig, take):
+        words = held["description"].replace("double-faced", "creature")
+        held["description"] = words
+    either = {"type": "Or", "filters": [_of("Land"), _of("Creature")]}
+    assert _said(_dig(read_own_words(pest))["filter"]) == either
+
+
+@pytest.mark.parametrize(
+    ("was", "now", "read"),
+    [
+        ("a creature card", "up to two double-faced cards", False),  # "put it"
+        ("a creature card", "a double-faced creature card", True),
+        ("a creature card", "a double-faced creature or land card", False),
+        ("a creature card", "a land or double-faced creature card", True),
+        ("a creature card", "any number of double-faced cards", False),
+        ("a creature card", "a double-faced card or land", False),
+        ("a creature card", "a double-faced creature", False),
+        ("into your hand", "onto the battlefield", False),
+        ("You may reveal", "You reveal", False),
+        ("the bottom", "the top", False),
+        ("in a random order", "in any order", True),
+        ("the top five", "the top four", False),  # the look has five
+    ],
+)
+def test_other_words_of_a_take_are_not_read(was, now, read):
+    typed, ours = _look("Adventure Awaits", was, now)
+    assert (ours["destination"] == "Hand") == read
+    assert typed["destination"] == "Hand"
+
+
+@pytest.mark.parametrize("card", ["Coralhelm Chronicler", "You Meet in a Tavern"])
+def test_a_take_with_a_word_nobody_reads_stays_parked(card):
+    """ "A card with a kicker ability"; "any number of creature cards"."""
+    parked = {n.get("name") for n in _nodes(corrected_record(_record(card)))}
+    assert "dig_from_among_filter" in parked
+
+
+def test_the_share_of_double_faced_cards_is_the_sets_own():
+    # the nonland cards of a March of the Machine deck: its battles, its Phyrexians
+    assert 0.15 <= card_kinds.double_faced("Overgrown Pest") <= 0.18
+    # a card no counted set plays: the plain mean of the 25 sets
+    assert 0.015 <= card_kinds.double_faced("") <= 0.03
+
+
+def test_overgrown_pest_finds_a_land_or_a_double_faced_card():
+    [look] = card_draw_links(test_card("Overgrown Pest"))
+    # a deck of 17 lands in 40, and .165 of the rest: one of five looked at
+    share = 17 / 40 + 23 / 40 * 0.165
+    assert di.take_share(look) == pytest.approx(share, abs=0.02)
+    assert di.cards_kept(look) == pytest.approx(1 - (1 - share) ** 5, abs=0.02)
+    # .97 a time it enters, .8 of the copies seen are cast: .78 a copy
+    assert 0.94 <= di.link_cards(look, 4).gained <= 0.98
+    every = di.link_draws(look, test_card("Overgrown Pest"), LIMITED)
+    assert 0.74 <= every.gained <= 0.82

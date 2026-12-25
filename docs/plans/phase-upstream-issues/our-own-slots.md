@@ -79,3 +79,21 @@ the fact; **Looked for**, the types read and the words they were searched by.
 - **Today**: the line is parked. The type has sixteen other ways of casting. `AlternativeManaCostPaid` is true for any alternative
   mana cost, a cast from exile for any such cast, and `CastingVariant::Madness` is asked only while the cost is being paid.
 - **Looked for** on 2026-12-25 in `CastVariantPaid`, `CastingVariant`, `AbilityCondition`, `TriggerCondition`, by `madness`.
+
+## FilterProp::DoubleFaced
+
+- **Says**: "double-faced" (Overgrown Pest: "a land or double-faced card").
+- **Declared** in `types/ability.rs`, `FilterProp`, beside `HasAdventure`:
+
+```rust
+    /// CR 712.1: a double-faced card, modal or not. Reads the card's layout, as `HasAdventure` does, never the face that is up.
+    DoubleFaced,
+```
+
+- **Without it**: nothing changes, it is one more property.
+- **Today**: Overgrown Pest's take is parked (`dig_from_among_filter`); four other cards lose the word, or hold it as a subtype
+  ("Double-faced Artifact"). `HasAdventure` looks at a card's other half and is the model. `Transformed` is the face that is up, `Modal` a
+  spell with modes (CR 700.2), and `Other` holds free text.
+- **Looked for** on 2026-12-25 in `FilterProp`, `TypeFilter`, `CoreType`, `SharedQuality`, by `face`, `layout`, `modal`, `transform`,
+  `double`. Phase's own test (`oracle_tests.rs`, `overgrown_pest_declines_unreadable_look_selection`) says that the sentence is left
+  unread.

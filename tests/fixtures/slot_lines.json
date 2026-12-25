@@ -68,5 +68,30 @@
     "slot": "CastVariantPaid::Madness",
     "card": "From Under the Floorboards",
     "reading": "5e31c04cbb2a0656e380499726032ce87da7e1da38b38221237e125cd0cbf583"
+  },
+  {
+    "slot": "FilterProp::DoubleFaced",
+    "card": "Overgrown Pest",
+    "reading": "ecabb53a2b688fbf0a1c0e39346fa228487bf6c713c219039cbb85c583fbf604"
+  },
+  {
+    "slot": "FilterProp::DoubleFaced",
+    "card": "Invasion of Pyrulea",
+    "reading": "f004c90b19ac4cc7ea812a3aa5ea1288afcd6f604fa34f69eb50d24f699dfc1d"
+  },
+  {
+    "slot": "FilterProp::DoubleFaced",
+    "card": "Nick Fury, Agent of S.H.I.E.L.D.",
+    "reading": "94acb44ca2b6049e50cc90b8a010d9d4d93809e6b946cb936f4c3fe600f7ce5f"
+  },
+  {
+    "slot": "FilterProp::DoubleFaced",
+    "card": "Tetzin, Gnome Champion",
+    "reading": "ae19f9e3113eca8908a4ae4dea0d785a49285c384f3f4f949645983058d6cc5e"
+  },
+  {
+    "slot": "FilterProp::DoubleFaced",
+    "card": "The Golden-Gear Colossus",
+    "reading": "ed15c78896a24b21c0e02da08a2354005e0562b302d4cea6b8a9ed8189b73869"
   }
 ]

@@ -88,6 +88,7 @@ from mtg_utils._analysis.links.draws import (
     A_ROUND,
     COLOURLESS,
     DIGITAL_TO_HAND,
+    DOUBLE_FACED,
     LANDS_LOOKED,
     LEGENDARY,
     LOOK_VERBS,
@@ -638,12 +639,12 @@ def _arm_share_in(words: tuple[str, ...], asker: str = "") -> float | None:
     kinds = [w for w in words if w.startswith(TAKES_KINDS)]
     powers = [w for w in words if w.startswith(TAKES_POWER)]
     asked = [w for w in words if w.startswith(TAKES_KEYWORD)]
-    apart = {*kinds, *powers, *asked, UNREAD, LEGENDARY, COLOURLESS}
+    apart = {*kinds, *powers, *asked, UNREAD, COLOURLESS, *_OF_NONLAND}
     rest = tuple(w for w in words if w not in apart)
-    legendary = LEGENDARY in words
-    if not kinds and not powers and not rest and not legendary:
+    of_nonland = _OF_NONLAND.keys() & set(words)
+    if not kinds and not powers and not rest and not of_nonland:
         return None
-    share = _deck_share((*rest, "nonland") if legendary else rest, asker)
+    share = _deck_share((*rest, "nonland") if of_nonland else rest, asker)
     if share is None:
         return None
     if kinds:
@@ -656,12 +657,19 @@ def _arm_share_in(words: tuple[str, ...], asker: str = "") -> float | None:
         share = ck.of_lands(kinds[0]) * land + named
     for word in powers:
         share *= ck.of_power(word)
-    if legendary:
-        share *= ck.spell_share(ck.LEGENDARY, asker) or 0.0
+    for word in of_nonland:
+        share *= _OF_NONLAND[word](asker)
     if COLOURLESS in words and UNREAD not in words:
         dear = _dear_colourless_share(rest) if not (kinds or powers) else None
         share = share * _colourless_share() if dear is None else dear
     return share
+
+
+#: An arm's words that are counted of the nonland cards alone.
+_OF_NONLAND: dict[str, Callable[[str], float]] = {
+    LEGENDARY: lambda asker: ck.spell_share(ck.LEGENDARY, asker) or 0.0,
+    DOUBLE_FACED: ck.double_faced,
+}
 
 
 def _dear_colourless_share(rest: tuple[str, ...]) -> float | None:

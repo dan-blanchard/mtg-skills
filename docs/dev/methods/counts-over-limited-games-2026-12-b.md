@@ -9,7 +9,7 @@ kind: measured
 script: outside the repo, beside the measurements under impact/: measure-attacking (combat_targets), shapes-5/kinds_by_set.py, shapes-lands and mend-next-3 make_land_uses.py with counts3-a/write_land_uses.py (land_uses), shapes-5/write_own_death.py
 sha256:
   - 3b183ead376aa7e82c87a178719452c4143339c8b616e0cd4dee2d0a46a9d796
-  - e1dabc47a38e5a01a0b4b22621b6fb38db8800581c4cf9149e16ea3beba00c85
+  - c3f1bc6afec3f957b386020e7ee13918d2c8ff86ead7cc2c9bedc44f5bc1cdeb
   - 64076db458eac5754eb9a77124818688e415538ea32537b1bc44c52ced819046
   - 60d912c6807acd7e192c2b024dce7bba64df88c748450274e535a75963c7aab5
 ---

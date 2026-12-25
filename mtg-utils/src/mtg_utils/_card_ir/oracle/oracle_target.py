@@ -124,6 +124,8 @@ _STATES = {
     "nonlegendary": _prop("NotSupertype", value="Legendary"),
     "basic": _prop("HasSupertype", value="Basic"),
     "nonbasic": _prop("NotSupertype", value="Basic"),
+    # a slot of ours: any card with two faces, whichever is up (CR 712.1)
+    "double-faced": _prop("DoubleFaced"),
     **_NON_COLORS,
 }
 _ADJECTIVE = comb.alt(
@@ -195,6 +197,29 @@ def _card(read: tuple[tuple, tuple, bool]) -> tuple | None:
 #: The types of a noun that says "card" and nothing else of it.
 CARD_OF = map_opt(NOUN, _card)
 _NOUNS = separated(NOUN, ", and/or ", ", or ", ", ", " and/or ", " or ", " and ")
+
+
+def _cards(read: tuple[list[list], list[str]]) -> dict | None:
+    """The kinds of a card taken out of others, any one of them. An adjective in front
+    of the first of several does not tell whether it is said of the others too."""
+    said, _joints = read
+    states = [state for state, _noun_said in said]
+    nouns = [noun for _state, noun in said]
+    held = [card or token for _types, token, card in nouns]
+    if any(states[:-1]) or any(held[:-1]) or not nouns[-1][2] or nouns[-1][1]:
+        return None
+    kinds = [types for types, _token, _card in _of_the_last(nouns) or ()]
+    props = [(state,) if state else () for state in states]
+    found = [Filter(k, None, p) for k, p in zip(kinds, props, strict=False)]
+    return joined(found) if found else None
+
+
+#: "creature card", "land or double-faced card": the kinds a card is one of, in front of
+#: "from among them".
+KINDS_OF_CARD = map_opt(
+    separated(say(comb.opt(_ADJECTIVE), NOUN), ", and/or ", ", or ", ", ", *ANY_OF),
+    _cards,
+)
 
 # ── The words after the noun ─────────────────────────────────────────────────
 

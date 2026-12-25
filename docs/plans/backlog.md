@@ -8725,7 +8725,7 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
   third turns" is typed (`casting_restrictions`) and read by nobody (Jace Reawakened's turns out begin on turn 2, HIGH);
   a condition on what was given up reads the one condition value (Gríma); a body's counters for the colours spent are
   read whole (Wildgrowth Archaic: two colours ask three mana, HIGH).
-- **Sentences phase leaves out or writes short** (rules of our parser): what a look may take (Overgrown Pest, You Meet in a
+- **Sentences phase leaves out or writes short** (rules of our parser): what a look may take (You Meet in a
   Tavern, Rip, Spawn Hunter, Getaway Barrel); a second look under "if you don't" (Planar Genesis); a cast per graveyard
   (Flotsam // Jetsam); unlocked doors as a count (Smoky Lounge // Misty Salon); the gift of Octomancer; Cat Collector's
   "for the first time each turn"; Arrow Storm's "instead".
@@ -8795,7 +8795,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - A price of two arms with neither to give (CR 118.12) is still read as a gain: Chandra, Spark Hunter .59 for .51, the others under .04 (`having.other_arm` beside `permanent_arm`).
 - Sandstone Deadfall gives itself up and its link says `repeatable`; Rhystic Lightning's 2 damage "if they do" is unread (both unplayed); Red Hulk's removal .416 stands at more than the ONE damage its life line reads.
 - Dog Umbra adds protection 1.98 to a lock of 6.39: the mend that keeps two families from counting one save covers card draw, mana and made bodies only.
-- Small misreadings: See the Truth, Dawnhand Dissident, Hallowed Respite, Planar Genesis, Overgrown Pest, Starving Revenant.
+- Small misreadings: See the Truth, Dawnhand Dissident, Hallowed Respite, Planar Genesis, Starving Revenant.
 - Small burn: kickers and "instead" are not in the count of small creatures; three lines of `ways.cast_for_its_mana_alone` are dead; Sewer Plague.
 - Gifts: Tether Technician, a granted line behind backup, Lorehold; Inti at .82.
 - A discard you may make: Olivia, Mobilized for War reads the stated .7 for the counter it buys and every event for the discard (`boost_impact._rate_in`, row Q1.1; the counted share stands in `rare_conditions.a_card_to_discard`); Highway Robbery (a discard OR a land) and Take Out the Trash (asks for a Raccoon first) read no share.
