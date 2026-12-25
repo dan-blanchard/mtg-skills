@@ -12937,7 +12937,7 @@
    "script": "impact/mend-body-sizes/fits.py, final.py, on the saved sums of impact/run-body-sizes/moments.py, routea.py, stays.py",
    "recounted": "the CURVE blind, 2026-12-24 (impact/rederive-body-sizes/notes.md): it stands. The two mends made after that, power 0 and `step`, checked by another on the same day (impact/check-mend-body-sizes, drafts/check-mend-body-sizes.md): both stand",
    "decided after figures were seen": "two things in this file (G762, 2026-12-24): power 0 (toughness past 4 adds nothing; never above power 1) and the counter's `step` (X without the event `step`; the modal cards left in it: the note written beforehand had them out, and was changed with the figures in sight, because the saved sums cannot leave a single card out; G763). The curve's own rules were fixed beforehand",
-   "what": "one more creature of yours (one fewer of theirs) of printed power P and toughness T, S = P + T; `stock` at the end of own turn t, `rent` a turn out; lists hold S = 1 to 14 at P = T; past 14 each further point adds once more what size 14 has over size 13, in a stock and in a rent alike (in a stock that is half the step before it, in a rent it is not), and power less toughness counts WHOLE at every size; past 24 the reading goes on the same way and its status is `carried`; `rent`: a CARD's body, solved on the counted stay as a straight line in size (its reader goes by mana value); `token rent`: the same stocks solved on the class's mean stay, for a TOKEN's body (its reader knows no mana value), before the token's step",
+   "what": "one more creature of yours (one fewer of theirs) of printed power P and toughness T, S = P + T; `stock` at the end of own turn t, `rent` a turn out; lists hold S = 1 to 14 at P = T; past 14 each further point adds once more what size 14 has over size 13, in a stock and in a rent alike (in a stock and in a token's rent that is half the step before it, in a card's rent it is not), and power less toughness counts WHOLE at every size; past 24 the reading goes on the same way and its status is `carried`; `rent`: a CARD's body, solved on the counted stay as a straight line in size (its reader goes by mana value); `token rent`: the same stocks solved on the class's mean stay, for a TOKEN's body (its reader knows no mana value), before the token's step",
    "where routes A and B part": "judged on own turns 4-6, 7-9 and 10-12 (the level at the class's mean creature, P + T, P less T, past 6 the slope there, power 0, the token's step at its mean size): one of them apart, the smaller route on every own turn, STATED",
    "curve": "C3",
    "gross": "GROSS: the size step holds the card (rarity, other text): a BODY reads it, a boost never",
@@ -13092,9 +13092,11 @@
    "where a rent falls with size": {
     "stocks": "none falls: checked at every size to 30, both sides, every class and own turn, cards and tokens",
     "a card's rent, power = toughness": "own turn 1: neither (both sides), flying (yours); own turn 2: flying and reach (both sides); own turn 3: flying (theirs)",
-    "a token's rent, power = toughness": "own turn 1: neither, yours (.008 a step); own turn 3 from size 6: neither (.034) and reach (.13), theirs",
+    "a token's rent, power = toughness": "before the token's step is added: own turn 1: neither, yours (.008 a step); own turn 3 from size 6: neither (.034) and reach (.13), theirs. What a token reads is under `what a token reads`",
     "a token's rent, power and toughness apart": "theirs, flying, own turn 4 with more toughness (a 1/5 to a 1/6: .42); theirs, a 0/1 to a 1/1 on own turns 4 to 6 (.08 to .12); the rest under .07 or past size 8",
-    "why": "the rents of a turn are solved so that, multiplied by their stays and added up, they give the stock back; the stock is what was held from falling, a single rent was not"
+    "why": "the rents of a turn are solved so that, multiplied by their stays and added up, they give the stock back; the stock is what was held from falling, a single rent was not",
+    "what a token reads (its rent with the step added), power = toughness": "yours: neither on own turn 1 (.006 to .012 a step), flying and reach on own turn 3 past size 13 (.004, .012); theirs: flying on own turn 4 past size 6 (.03 to .17)",
+    "a card's rent, a 0/1 to a 1/1": "falls by .03 to .23 on some own turns 1 to 7, both sides: a 0/1 is read over a 1/1 there"
    }
   },
   "yours": {

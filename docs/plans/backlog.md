@@ -18,9 +18,13 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Druid, Snowmelt Stag) still compares two kinds: 0 inside a band. (c) A body that is left out of its counted or granted growth because
   the band would not change is LOW now: Spire Mechcycle's counters, Great Hall of the Biblioplex's pump. (d) A flier
   of yours past size 6 and "can't be blocked" on a big body lean on flying's line, which errs LOW there if the other route is right.
-  (e) The crew's price is the whole rent of a plain creature of that power, tapped every own turn: now that it stands at its own size,
-  Esika's Chariot (a 4/4, crew 4), Squadron Carrier, Uthros Research Craft, Candela and Lumen-Class Frigate read 0 for their bodies. What a
-  creature gives up that would have stayed home, or came that turn, is less; nobody has counted it.
+  (e) The crew's price is the rent of a plain creature of that power without a card's text (a token's rent), tapped on every own
+  turn the Vehicle is crewed: an upper figure for what is given up, since a creature that came that turn or would have stayed home
+  gives up less (CR 702.122a, 302.6), and nobody has counted it. So an N/N with crew N (Esika's Chariot, Shorikai, Fell Flagship,
+  Shadowed Caravel) reads what a CARD's rent holds over a token's at that size, on limited 1.6 to 2.3: not 0, and not a measure of
+  crewing. A Spacecraft's creature is tapped only until the ship is charged (CR 702.184a), and the price there is the same rent:
+  Uthros Research Craft (0/8) reads 0, Squadron Carrier, Lumen-Class Frigate and Candela almost 0 on limited. A creature that becomes
+  one for a while and taps others to do it (`waking.py`) takes the same price; no limited card moved by it.
   (f) `slice-kit repin` pins an xfail row's failing assertion as if it had moved (27 rows here, most to 0): leave those out. The rows of
   `waits_for_a_rule.tsv` whose hand figure is a body's still stand on the bands (Monstrous War-Leech's alone was moved): whoever builds
   their rule reads the curve for them.

@@ -45,6 +45,12 @@ body 3,991 cards, weighed by play 9.4 to 10.7 points; a card's tokens 741, 5.8 t
 bodies 188; protection, a share of the body, 207; no boost. A 2/2 for two mana is worth 11.7
 points where it was 8.9, a 1/1 for one 11.3 as before.
 
+**What its review mended** (the same day). A body's status on the measured board is the status of
+its largest part: most fliers and reach creatures read stated, their lines being stated. The crew's
+price had been a plain CARD's rent, its text included. Defender's rent, and every keyword's, is read
+at the size the body is read at (a body of power 0 to toughness 4), so no wall reads below a smaller
+one.
+
 ## BEFORE ANYTHING READS THESE NUMBERS
 
 - LOW: a 0/1 by about a point early on; a flier of yours past size 6, by about half a point a
@@ -56,8 +62,10 @@ points where it was 8.9, a 1/1 for one 11.3 as before.
   so that a whole stay gives the stock back, and no stock falls.
 - Until the boosts read the curve too, a body and the counters on it are on two scales.
 - A Vehicle or a Spacecraft is worth what it has over the cheapest plain creatures that tap for it,
-  now at their own size: a 4/4 with crew 4 (Esika's Chariot) has nothing over the 4/4 tapped and
-  reads 0, LOW where the crew would have stayed home; a small crew's gains.
+  at their own size and at a token's rents (a tapped creature keeps its text): a 4/4 with crew 4
+  (Esika's Chariot) reads what a card's rent holds over a token's there; LOW where the crew would
+  have stayed home.
+- HIGH: a token made on own turns 1 to 3, by 1.4 to 3.5 points (the file says where).
 - "Can't be blocked" leans on flying's line, which holds a flier's blocks: HIGH for a body that only
   attacks.
 - Brawl and Commander carry limited's figures.
