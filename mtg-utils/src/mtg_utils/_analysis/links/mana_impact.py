@@ -615,9 +615,7 @@ def taps_a_made_land(link: ManaLink, card: dict) -> bool:
     return link.delivery == "triggered:tapsformana" and _taps_its_own_land(link, card)
 
 
-def standing_land(
-    card: dict, board: Board, when: float, stays: Stays
-) -> Callable[[int], float]:
+def standing_land(board: Board, when: float, stays: Stays) -> Callable[[int], float]:
     """On own turn ``turn``, the share of the copies out then whose land made a creature
     as they came is still there: a made creature's own stay from their arrival (it has
     haste, so its arrival turn is one; a land returned as it dies is no creature, CR
@@ -1676,7 +1674,7 @@ def _route_reads(
             )
         profile = uses(read, when, as_it_ends(card, read, board), stays)
         if read.taps_made_land:
-            there = standing_land(card, board, when, stays)
+            there = standing_land(board, when, stays)
             profile = tuple((turn, count * there(turn)) for turn, count in profile)
         if share is not None:
             # in mana that had a use, a turn of no use reads nothing (and notes

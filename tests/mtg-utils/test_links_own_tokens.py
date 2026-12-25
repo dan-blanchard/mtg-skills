@@ -417,7 +417,6 @@ def test_a_count_of_creatures_nobody_holds_is_not_the_cards_own_alone():
     )
 
 
-
 # invariant: the reading of the base, held against a mutation
 def test_a_mutant_token_dies_as_often_as_your_creatures_leavings_are_deaths():
     # Jenova draws for a Mutant that dies on your turn: a made token's stay loses
