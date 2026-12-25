@@ -286,6 +286,10 @@ PAST_INDESTRUCTIBLE: frozenset[str] = frozenset(
 #: creatures fight (CR 701.14a).
 _CREATURE_ROUTES: frozenset[str] = frozenset({"damage", "fight", "shrink"})
 
+#: The routes on which "those" are the objects the instruction just before chose. Not
+#: a destroy: there the same set may be "the rest" of them (Divine Reckoning).
+_ACTS_ON_THE_CHOSEN: frozenset[str] = frozenset({"move", "damage"})
+
 #: The permanent types besides a creature that damage can be dealt to, and the
 #: route by which enough of it puts one into a graveyard.
 DAMAGE_ROUTES: dict[str, str] = {"Planeswalker": "loyalty", "Battle": "defense"}
@@ -2394,7 +2398,9 @@ def _link(
         target = population
     choice = (
         just_chosen(unit, node)
-        if route == "move" and unit is not None and tag_of(target) == "TrackedSet"
+        if route in _ACTS_ON_THE_CHOSEN
+        and unit is not None
+        and tag_of(target) == "TrackedSet"
         else None
     )
     choosers = player_scope_tag(effect_wrapper_field(root, choice, "player_scope"))
@@ -2503,6 +2509,9 @@ def _link(
         reach = "all"
     if reach == "all" and (
         group is not None
+        # "For each opponent, choose up to one target creature that player
+        # controls. ~ deals X damage to each of those creatures" (Shellshock)
+        or choice is not None
         or (looped is None and tag_of(getattr(node, "target", None)) == "ParentTarget")
         # "and all Equipment attached to that creature" (Eaten by Spiders):
         # what is attached to the target, no sweep; "all permanents attached
@@ -2586,7 +2595,10 @@ def _link(
             effect_owner_targets_per_opponent(root, node)
             or (an_it and chosen_per_opponent(root, target))
         )
-    ) or (choice is not None and choosers == "Opponent")
+    ) or (
+        choice is not None
+        and (choosers == "Opponent" or effect_owner_targets_per_opponent(root, choice))
+    )
     if per_opponent and whose == "either":
         whose = "theirs"  # each target "that player controls", an opponent
     if whose == "either" and _fights_the_card(target):

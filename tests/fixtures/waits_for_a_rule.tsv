@@ -38,7 +38,6 @@ K1	Sonar Strike	test_links_road_parser.py::test_the_figures_of_mended_clauses[So
 K4	Aerith Rescue Mission	test_links_p2_effects_2.py::test_a_figure_is_the_hand_figure[Aerith Rescue Mission-taps-theirs: kept down-0.66-0.81]
 K4	Bane of Bala Ged	test_links_road_parser.py::test_the_figures_of_mended_clauses[Bane of Bala Ged-removal-theirs-0.11-0.13]
 K4	Wicked Slumber	test_links_p2_effects_2.py::test_a_figure_is_the_hand_figure[Wicked Slumber-taps-theirs: kept down-1.35-1.65]
-K5	Anafenza, Unyielding Lineage	test_links_packet_effects_4.py::test_what_a_line_nobody_answered_for_reads[Anafenza, Unyielding Lineage-boost-counters placed-1.19-1.46]
 K5	Burn Away	test_links_p3_shared.py::test_burn_away_takes_the_whole_graveyard
 K5	Burn Away	test_links_packet_effects_3.py::test_a_figure_is_the_hand_figure[Burn Away-graveyard-theirs-1.2-2.1]
 K5	Burn Away	test_links_packet_effects_3.py::test_the_line_is_read[Burn Away-0]

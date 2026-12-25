@@ -97,7 +97,7 @@ the file phase would put it in; `$PHASE/crates/phase-parser/src/parser/` shows w
 | the words of an event | `oracle_trigger.py` |
 | a place phase parks a sentence in | `walk.places` |
 | a node phase's types allow and no record of its shows | `shapes.SHAPES` |
-| a part phase dropped, or a wrong form, in ONE field of a sentence it typed itself | a line of `assembly.WRITES_OVER` (end of section 5), beside the arm that reads the sentence |
+| a part phase dropped, or a wrong form, in one field (or the few fields of ONE form) of a sentence it typed itself | a line of `assembly.WRITES_OVER` (end of section 5), beside the arm that reads the sentence |
 | a rule that is no arm of the above | the `RULES` of its file, joined in `oracle.RULES` |
 
 A new FILE there needs a method note and a verdict first: the guide `new-method`.
@@ -145,9 +145,10 @@ often written a second time:
 **Where phase parked nothing: the table `assembly.WRITES_OVER`.** The arm reads the sentence; a LINE of the table lets it write over
 phase's own node (rule 9). Nothing else may: no write of your own, in no file.
 
-- A line (`assembly.WriteOver`) has five parts, in this order: single words in small letters, one of which the sentence prints;
-  phase's node, by its type or by where it stands (the two words bound above the table: an instruction's own fields, the
-  trigger's); its one field; the form that belongs there; the wrong forms phase has in its place. One written out:
+- A line (`assembly.WriteOver`) has five parts, in this order: words in small letters, one of which the sentence prints (a few that
+  stand together in a bracket of their own); phase's node, by its type or by where it stands (the two words bound above the table: an
+  instruction's own fields, the trigger's); its one field; the form that belongs there; the wrong forms phase has in its place. One
+  written out:
   ```
   WriteOver(("enchanted",), "Typed", "properties", "HasAttachment", ("EnchantedBy",))
   ```
@@ -156,12 +157,18 @@ phase's own node (rule 9). Nothing else may: no write of your own, in no file.
   REPLACES a value that IS one of them. A form inside another (one half of an "And", a Class's level) is not it, and what the two
   forms share (a filter, a count, a player) must agree. `assembly.DROPPED` among the forms: both, for a pattern phase drops on one
   card and mistypes on another.
+- A form that stands in SEVERAL fields is one line: `assembly.WriteOver.beside` names the other fields, `assembly.MOVED` one that another now says. All of them
+  differ and nothing else does, or nothing is written.
 - EMPTY IS NOT DROPPED. Before a line adds, count how often phase fills the field in that node: Earthbender Ascension's
   "GenericEffect" has no target beside "affected: ParentTarget". 238 nodes of v0.148.0 stand so and 587 hold "ParentTarget" in that
   very place: phase says it both ways, and an empty field there is no fault.
-- Above the line, a comment with the cards it changes standing alone, and the day: "7 cards of the pool (2026-12-24)". Under three it
-  is no pattern: `test_a_line_of_the_table_is_a_pattern`. Count them by the pool run, the rule "write_over_phase" alone, every card
-  read. The test asks the card snapshot, not the pool: one of the cards must stand in it (`build-card-snapshot` first).
+- Above the line, a comment with the cards it changes standing alone, and the day: "7 cards of the pool (2026-12-24)". Count them by
+  the pool run, the rule "write_over_phase" alone, every card read. `test_a_line_of_the_table_is_a_pattern` asks the card snapshot,
+  not the pool: the cards must stand in it (`build-card-snapshot` first).
+- UNDER THREE CARDS, or with other fields beside it, a line stands on its words and on phase's own records, and the same test holds it to that
+  (its list "OF_FEW"). It writes only over what phase writes for want of a better ("you", the event's object, one). Its words taken off, it
+  changes no other card. Every card with its wrong form is named as right or misread. Two other cards show its form, and come back
+  when they are spoiled. A line that breaks one of these is not written; its words are never fitted to the card.
 - NOT COMPARED, so read it yourself on every card a line changes: when a target is chosen ("target_choice_timing"), the trigger's own
   condition, limit and "you may", a condition on the body of ANOTHER sentence.
 - "differs in more: <fields>" in the pool run: our reading and phase's differ in more than the line names, and nothing was written.
@@ -171,8 +178,8 @@ phase's own node (rule 9). Nothing else may: no write of your own, in no file.
 What this door CANNOT do. Such a row stays the ledger row it is, and you name it; nobody writes a write of their own for it:
 - a static ability, a replacement, a trigger's event or its "unless ... pays", a Saga's chapter, "Otherwise", a delayed trigger's
   instructions, an ability phase wrote without its words (cycling, unearth): there is no way in;
-- take a part OUT, add a whole instruction, or write two fields: "Equipped creatures you control" (Resistance Reunited) lacks the
-  property and the player, and is listed;
+- take a part OUT that no other field now says, add a whole instruction, or mend two faults that are no one form: "Equipped
+  creatures you control" (Resistance Reunited) lacks the property and the player, and is listed;
 - a value that is no form's name: true or false, a number, a least and a most;
 - a LATER sentence of a line where phase opens more or fewer sentences than are printed (only the first is looked at there), a
   sentence of which phase parked a part, a sentence that has the faults of two lines of the table.

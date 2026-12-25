@@ -204,7 +204,7 @@ def test_every_other_file_is_of_a_known_kind():
 #: Where a printed clause may stand beside other words, and how often. Each says WHICH
 #: line is meant and none what it does; the numbers may only shrink.
 RECOGNISED = {
-    "data/open_lines.json": 118,  # the line, and why its reading is wrong
+    "data/open_lines.json": 117,  # the line, and why its reading is wrong
     "data/effect_events.json": 1,  # an example beside its kind
 }
 
@@ -1304,7 +1304,7 @@ def test_the_parked_expressions_only_shrink():
 #: none, and each number may only shrink: words are read by the grammar.
 EXPRESSIONS = {
     "_combinators.py": 4,
-    "clause_grammar.py": 102,
+    "clause_grammar.py": 100,
     "crosswalk/boosts.py": 1,
     "crosswalk/core.py": 1,
     "crosswalk/cost_text.py": 3,

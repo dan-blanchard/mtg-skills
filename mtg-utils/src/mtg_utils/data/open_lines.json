@@ -979,13 +979,6 @@
    ]
   },
   {
-   "card": "Anafenza, Unyielding Lineage",
-   "field": "triggers",
-   "said": "Whenever another nontoken creature you control dies, ~ endures 2.",
-   "read": "d16e531ef039f7a1bb809a3e5163317f4809235a8dc1715f02a261b49ec1a373",
-   "word": "the card itself endures, not the creature that died"
-  },
-  {
    "card": "Arc Spitter",
    "field": "static_abilities",
    "said": "Equipped creature has \"{1}: ~ deals 1 damage to target creature that's blocking it.\"",
@@ -1365,6 +1358,17 @@
    "said": "Whenever you cast a spell during your turn other than your first spell that turn, create a 2/2 blue and black Zombie Rogue creature token.",
    "read": "a91a1915da99d24d68a69dae47a130aa5374e044026c5e0d0c8847b6300ec5ca",
    "word": "its exception dropped"
+  },
+  {
+   "card": "Mega Flare",
+   "field": "abilities",
+   "said": "If this spell was kicked, create a 6/6 red Dragon creature token with flying.\nFor each opponent, choose up to one target creature that player controls. ~ deals damage equal to the greatest power among creatures you control to each of the chosen creatures.",
+   "read": "5f7679f1320ac9088354ca5e7981dee65aadb229d2a43ba5351c0e96610785e1",
+   "word": "its damage goes to each of the chosen creatures, not to a group without a name; it can hit no player",
+   "stands": [
+    "token body"
+   ],
+   "mended": "whose creatures are chosen, up to one of each opponent, is written"
   }
  ]
 }

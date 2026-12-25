@@ -114,15 +114,3 @@ def test_any_number_of_opponents_may_be_none():
     assert some.body.effect == each.body.effect
     assert some.body.multi_target == _as_many_as("Opponent", 0)
     assert each.body.multi_target == _as_many_as("Opponent", 1)
-
-
-# invariant: a sentence that differs in more than one field is not written over
-@pytest.mark.parametrize(
-    "name",
-    ["Disorienting Choice", "Mega Flare", "Shellshock", "Windgrace's Judgment"],
-)
-def test_a_choice_phase_repeats_for_each_opponent_is_left(name):
-    """Phase has it a choice of yours, one, repeated for each opponent: whose, how many
-    and the repeat are three fields, and the door writes one."""
-    rec = _record(name)
-    assert read_own_words(rec) == rec

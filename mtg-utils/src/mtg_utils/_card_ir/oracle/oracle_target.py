@@ -20,10 +20,10 @@ from mtg_utils._card_ir.oracle.context import (
     Named,
     ParseContext,
     kinds_of,
-    whose,
 )
 from mtg_utils._card_ir.oracle.oracle_nom import (
     ANY_COUNTER_NOUN,
+    ANY_OF,
     ARTICLE,
     BOUND,
     CARDS,
@@ -129,8 +129,8 @@ _ADJECTIVE = comb.alt(
     one_of(_STATES),
     COLOR.map(lambda color: _prop("HasColor", color=color)),
 )
-#: "tapped", "attacking or blocking", "blue or red": any one of the values.
-_EITHER = separated(_ADJECTIVE, " or ").map(lambda read: read[0])
+#: "tapped", "attacking or blocking", "white and/or blue": any one of the values.
+_EITHER = separated(_ADJECTIVE, *ANY_OF).map(lambda read: read[0])
 #: "noncreature permanent"; "noncreature, nonland", "nonblack, nonland permanent".
 _NON = separated(one_of({**_NON_TYPES, **_NON_COLORS}), ", ")
 _NON_TYPE = one_of(_NON_TYPES).map(lambda one: [one])
@@ -198,11 +198,11 @@ _WHOSE: comb.Parser[str | dict] = one_of(
 
 
 def _controller(ctx: ParseContext) -> comb.Parser[str | dict]:
-    """Whose, "that player controls" among them where the event names a player."""
-    if ctx.player is None:
+    """Whose, "that player controls" among them where one player was named before."""
+    owner = ctx.that_players()
+    if owner is None:
         return _WHOSE
-    theirs = lit("that player controls")
-    return comb.alt(_WHOSE, comb.value(whose(ctx.player), theirs))
+    return comb.alt(_WHOSE, comb.value(owner, lit("that player controls")))
 
 
 def _sized(read: list) -> dict:

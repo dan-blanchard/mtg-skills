@@ -329,9 +329,23 @@ def transform(ctx: ParseContext) -> comb.Parser[Body]:
     return say("transform", already_named(ctx)).map(body)
 
 
+#: An amount that is told behind the sentence, or was paid for {X}.
+_X = comb.value(X, lit("X"))
+
+
+def endure(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "~ endures 2", "it endures X" (CR 701.63a)."""
+
+    def body(read: list) -> Body:
+        thing, much = read
+        effect = {"type": "Endure", "amount": fixed(much), "subject": thing.node}
+        return on(thing, effect)
+
+    return say(already_named(ctx), "endures", comb.alt(NUMBER, _X)).map(body)
+
+
 # ── Damage ───────────────────────────────────────────────────────────────────
 
-_X = comb.value(X, lit("X"))
 _OR_A_WALKER = Filter(("Planeswalker",)).node()
 #: A player chosen for the damage, alone or as one of the two it may hit.
 _A_PLAYER = comb.alt(
@@ -536,5 +550,6 @@ ARMS: tuple[Arm, ...] = (
     choose,
     sacrifice,
     transform,
+    endure,
     damage,
 )

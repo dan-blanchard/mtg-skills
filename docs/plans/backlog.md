@@ -4165,9 +4165,11 @@ labels: the link gaps the census found", 2026-12-13; census
   (the plan's B8; closed by record fixes, part five, fix 8, L7b deleted) and a per-opponent
   count (Tempting Contract's Treasure, Rootweaver Druid's land; Tempt with Bunnies's second
   draw reads one opponent too: still open). (d) "That player controls"
-  under "for each opponent" written as yours with no "its controller" clause after it (Mega
-  Flare, Shellshock, Tolarian Contempt: the misparse fix 6's row fixes for Disorienting Choice;
-  a row of their own moves their removal numbers). (e) Rose Room Treasurer's "When you do"
+  under "for each opponent" written as yours: closed 2026-12-25 for Disorienting Choice, Mega
+  Flare and Shellshock (a line of `oracle/assembly.WRITES_OVER`). Left: Tolarian Contempt
+  ("with a rejection counter on it" is read by no arm of ours), and Mega Flare's second
+  sentence ("to each of the chosen creatures"), typed as damage to a filter that names
+  nothing, so its three rows `per_opponent_target_damage_dropped*` stay. (e) Rose Room Treasurer's "When you do"
   after its parked "Otherwise" starts a new sentence the rest arm does not reach (it keeps the
   recovery mark, as on main). (f) Bounty of the Luxa reads lopsided by the rulings as built
   (the "if" arm counted once under G55, the "otherwise" arm every turn at the rest), where its
@@ -4181,9 +4183,7 @@ labels: the link gaps the census found", 2026-12-13; census
   deck "the same name as a card in your graveyard" rarely holds; Rose Room Treasurer's "the
   first or second time this ability has resolved this turn" is a per-turn cap nearly always
   met, read as a 0.70 condition under the ceiling, 1.289 to 0.618 mana. (j) From the review,
-  no number moving: fix 6's `misparsed_shapes` row writes `controller: Opponent` (any
-  opponent) where the text means that player (the per-opponent row beside it writes
-  `TargetPlayer`); `reads._parked_otherwise_after` and `_parked_otherwise_of` write the
+  no number moving: `reads._parked_otherwise_after` and `_parked_otherwise_of` write the
   clause cap as a literal 40 beside `_CLAUSE_CAP`.
 - **What record fixes, part three left** (2026-12-07, ADR-0070's amendment "record fixes,
   part three: one owner per text, and four one-card gaps"). (a) DEATH L32b: ruled by G91 and

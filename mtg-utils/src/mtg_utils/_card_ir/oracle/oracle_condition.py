@@ -26,6 +26,7 @@ from mtg_utils._card_ir.oracle.context import (
 )
 from mtg_utils._card_ir.oracle.oracle_nom import (
     ANY_COUNTER_NOUN,
+    ANY_OF,
     ARTICLE,
     CARDS_LIE,
     COLOR,
@@ -336,7 +337,7 @@ def _of_a_color(read: tuple[list[str], list[str]]) -> tuple[tuple, ...] | None:
 #: The kinds of a spell, any one of them: its type, or its color.
 _SPELL_KIND = comb.alt(
     _SPELL_TYPE.map(lambda types: tuple((t, None) for t in types)),
-    map_opt(separated(COLOR, " and/or ", " or "), _of_a_color),
+    map_opt(separated(COLOR, *ANY_OF), _of_a_color),
 )
 _SPELL = comb.alt(lit("spells"), lit("spell"))
 _HAND = {"type": "InZone", "zone": "Hand"}

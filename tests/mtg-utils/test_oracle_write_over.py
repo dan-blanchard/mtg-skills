@@ -6,14 +6,28 @@ import ast
 import copy
 import json
 import re
+from collections.abc import Iterator
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
 
 from mtg_utils._card_ir.oracle import assembly, read_own_words, write_over_phase
-from mtg_utils._card_ir.oracle.assembly import BODY, DROPPED, TRIGGER, WriteOver
-from mtg_utils._card_ir.oracle.context import FIRST_GROUP
-from mtg_utils._card_ir.oracle.walk import links, places
+from mtg_utils._card_ir.oracle.assembly import (
+    BODY,
+    DROPPED,
+    MOVED,
+    TRIGGER,
+    Field,
+    WriteOver,
+)
+from mtg_utils._card_ir.oracle.context import (
+    FIRST_GROUP,
+    SELF,
+    Named,
+    ParseContext,
+)
+from mtg_utils._card_ir.oracle.walk import links, next_group, places
 from mtg_utils.testkit import snapshot_records, test_phase_records
 
 #: The trees built under a test's own rules are forgotten behind it, and those the
@@ -256,6 +270,128 @@ def test_what_a_rule_replaces_by_is_the_form_it_names_too(turn, written, declare
     rec = _record(_draw(words, condition={"type": "WasCast"}))
     assert (read_own_words(rec) is not rec) == written
     assert _listed(rec, rule) == ([] if written else [["body.condition"]])
+
+
+# ── A form that stands in several fields ─────────────────────────────────────
+
+OPPONENTS = {"type": "PlayerCount", "filter": {"type": "Opponent"}}
+#: "For each opponent" said as a repeat, and the same said by how many targets there are.
+REPEATED = {"type": "Ref", "qty": OPPONENTS}
+WHOSE = Field("Typed", "controller", "TargetPlayer", ("You",))
+HOW_MANY = Field("multi_target", "max", "Ref", ("Fixed",))
+NO_REPEAT = Field(BODY, "repeat_for", MOVED, ("Ref",))
+OF_EACH_ONE = WriteOver(("opponent",), **vars(WHOSE), beside=(HOW_MANY, NO_REPEAT))
+ONE_OF_EACH = (
+    "For each opponent, destroy up to one target creature that player controls."
+)
+
+
+def _one_of_each(**held) -> dict:
+    """``ONE_OF_EACH`` as phase mistypes a choice for each opponent."""
+    wrong = {
+        "multi_target": {"min": 0, "max": {"type": "Fixed", "value": 1}},
+        "repeat_for": REPEATED,
+        "repeat_timing": "SimultaneousInstances",
+    }
+    target = _of(controller=held.pop("controller", "You"))
+    return _record(_destroy(target, ONE_OF_EACH, **{**wrong, **held}))
+
+
+def test_a_form_in_several_fields_is_written_whole(declared):
+    declared(OF_EACH_ONE)
+    rec = _one_of_each()
+    (made,) = read_own_words(rec)["abilities"]
+    assert made["effect"]["target"] == _of(controller="TargetPlayer")
+    assert made["multi_target"] == {"min": 0, "max": REPEATED}
+    assert not {"repeat_for", "repeat_timing"} & made.keys()
+    (was,) = rec["abilities"]
+    written = {"effect", "multi_target", "repeat_for", "repeat_timing"}
+    assert {n: v for n, v in made.items() if n not in written} == {
+        n: v for n, v in was.items() if n not in written
+    }
+
+
+@pytest.mark.parametrize(
+    "right",
+    [
+        {"controller": "TargetPlayer"},
+        {"multi_target": {"min": 0, "max": REPEATED}},
+        {"repeat_for": None, "repeat_timing": None},
+        {"repeat_for": None},
+    ],
+    ids=["whose", "how many", "no repeat", "the timing of no repeat"],
+)
+def test_a_form_that_is_right_in_one_field_is_not_written(right, declared):
+    """What phase has in the others is then no misread of the one this line knows."""
+    declared(OF_EACH_ONE)
+    rec = _one_of_each(**right)
+    assert read_own_words(rec) is rec
+    assert _listed(rec, OF_EACH_ONE)
+
+
+@pytest.mark.parametrize(
+    "repeat",
+    [
+        {"type": "Ref", "qty": {**OPPONENTS, "filter": {"type": "All"}}},
+        {"type": "Ref", "qty": {"type": "Variable", "name": "X"}},
+        {"type": "Fixed", "value": 2},
+    ],
+    ids=["each player", "another number", "another form"],
+)
+# invariant: no part goes out unless it is said elsewhere
+def test_a_part_goes_out_only_where_another_field_says_it(repeat, declared):
+    """Taken out without that, what phase says there would be lost."""
+    declared(OF_EACH_ONE)
+    rec = _one_of_each(repeat_for=repeat)
+    assert read_own_words(rec) is rec
+    assert "body.repeat_for" in _listed(rec, OF_EACH_ONE)[0]
+
+
+# invariant: no part goes out unless the line says it elsewhere
+def test_a_part_that_no_field_of_the_line_says_stays(declared):
+    """The same two values, and a line that does not write how many: the repeat has
+    moved nowhere this line knows of."""
+    line = WriteOver(("opponent",), **vars(WHOSE), beside=(NO_REPEAT,))
+    declared(line)
+    rec = _one_of_each()
+    assert read_own_words(rec) is rec
+
+
+# invariant: nothing beside the fields of the line may differ
+@pytest.mark.parametrize(
+    "more", [{"duration": "UntilEndOfTurn"}, {"optional": True}, {"min": 1}]
+)
+def test_a_field_beside_the_form_stops_the_write(more, declared):
+    declared(OF_EACH_ONE)
+    if "min" in more:
+        more = {"multi_target": {"max": {"type": "Fixed", "value": 1}, **more}}
+    rec = _one_of_each(**more)
+    assert read_own_words(rec) is rec
+
+
+# invariant: two faults that no one line names are left
+def test_two_lines_do_not_share_a_sentence(declared):
+    """Each names one of the two fields that are wrong here, and writes where the other
+    is right."""
+    whose = WriteOver(("creature",), **vars(WHOSE))
+    how_many = WriteOver(("creature",), **vars(HOW_MANY))
+    declared(whose, how_many)
+    rec = _one_of_each(repeat_for=None, repeat_timing=None)
+    assert read_own_words(rec) is rec
+    for right in (
+        {"controller": "TargetPlayer"},
+        {"multi_target": {"min": 0, "max": REPEATED}},
+    ):
+        one = _one_of_each(repeat_for=None, repeat_timing=None, **right)
+        assert read_own_words(one) is not one
+
+
+def test_a_reader_is_told_by_any_field_of_the_line():
+    """The fault is in the second field the line names."""
+    line = WriteOver(("opponent",), **vars(NO_REPEAT), beside=(HOW_MANY,))
+    rec = _one_of_each(controller="TargetPlayer", optional=True)
+    ((*told,),) = _listed(rec, line)
+    assert "multi_target.max" in told
 
 
 # ── Whose words they are ─────────────────────────────────────────────────────
@@ -680,36 +816,46 @@ def test_which_enchanted_creature_is_any(words, read):
 
 #: The fields that hold a whole instruction, or the chain of them: no ONE field.
 WHOLE = {"effect", "sub_ability", "else_ability", "mode_abilities"}
-#: The least cards of the pool a pattern is seen in.
+#: The least cards that show a pattern by themselves, each of them read.
 CARDS_OF_A_PATTERN = 3
 #: How a line's comment gives them, counted by ``oracle_run.py`` with the line alone.
-COUNTED = re.compile(r"\b(\d+) cards of the pool \(\d{4}-\d\d-\d\d\)")
+COUNTED = re.compile(r"\b(\d+) cards? of the pool \(\d{4}-\d\d-\d\d\)")
+
+
+def _of_the_grammar() -> set[str]:
+    """Every literal of the grammar's own files."""
+    home = Path(assembly.__file__).parent
+    files = [*home.glob("oracle_*.py"), *home.glob("oracle_effect/*.py")]
+    nodes = [node for f in files for node in ast.walk(ast.parse(f.read_text()))]
+    return {str(node.value) for node in nodes if isinstance(node, ast.Constant)}
 
 
 def _faults(line: WriteOver, comment: str) -> list[str]:
     """What is wrong with ``line`` and the comment above it."""
-    names = (line.node, line.field, line.writes, *line.over)
+    names = [n for part in line.parts for n in (part.node, part.field, *part.over)]
+    names += [part.writes for part in line.parts]
     said = COUNTED.search(comment)
     faults = {
-        "a whole instruction is no one field": line.field in WHOLE,
+        "a whole instruction is no one field": any(
+            p.field in WHOLE for p in line.parts
+        ),
         "a word is one word in small letters": not line.words
-        or any(re.fullmatch(r"[a-z]+", word) is None for word in line.words),
+        or any(
+            re.fullmatch(r"[a-z]+", word) is None
+            for words in line.words
+            for word in ([words] if isinstance(words, str) else words)
+        ),
+        "words that stand together are the grammar's own": any(
+            " ".join(few) not in _of_the_grammar()
+            for few in line.words
+            if not isinstance(few, str)
+        ),
         "a form's name is one word": any(len(name.split()) != 1 for name in names),
         "no count of the pool's cards with its day": said is None,
         "a pattern is seen in three cards": said is not None
         and int(said[1]) < CARDS_OF_A_PATTERN,
     }
     return [fault for fault, holds in faults.items() if holds]
-
-
-def _writes_over(line: WriteOver) -> list[str]:
-    """The cards of the snapshot ``line`` changes where it stands alone."""
-    changed = []
-    for card in snapshot_records():
-        for rec in test_phase_records(card["name"]):
-            if assembly.of_words((line,), str(rec.get("oracle_text") or "")):
-                changed += [card["name"]] * write_over_phase(copy.deepcopy(rec))
-    return changed
 
 
 def _table() -> list[tuple[WriteOver, str]]:
@@ -733,13 +879,81 @@ def _table() -> list[tuple[WriteOver, str]]:
     return out
 
 
+@dataclass(frozen=True)
+class Typed:
+    """A sentence of a card of the snapshot, phase's raw bodies for it, and where our
+    reading differs from them: ``None`` where our grammar does not read it whole."""
+
+    card: str
+    words: str
+    bodies: list[dict]
+    differ: list[assembly.Difference] | None
+
+    def printed_for(self, line: WriteOver) -> bool:
+        return assembly.of_words((line,), self.words) != ()
+
+    def written_by(self, line: WriteOver) -> bool:
+        """Whether ``line`` writes here, its words not asked."""
+        read = assembly.Beside(self.words, (line,), self.differ or [])
+        return read.to_write != []
+
+
+def _typed(name: str, rec: dict) -> Iterator[Typed]:
+    """Each sentence of ``rec`` that phase typed, whatever its words."""
+    any_line = (ADDS,)
+    for held in places(rec):
+        place = replace(held, group=next_group(rec))
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(assembly, "of_words", lambda rules, _words: rules)
+            read = {b.words: b.differ for b in assembly.beside(place, any_line)}
+        for span, _front, bodies in assembly._sentences(place):
+            words = place.words[slice(*span)]
+            yield Typed(name, words, bodies, read.get(words))
+
+
+@pytest.fixture(scope="module")
+def typed() -> list[Typed]:
+    """Every sentence phase typed on a card of the snapshot, read once for this file."""
+    return [
+        said
+        for card in snapshot_records()
+        for rec in test_phase_records(card["name"])
+        for said in _typed(card["name"], rec)
+    ]
+
+
+def _alone(line: WriteOver, typed: list[Typed], *, by_words: bool = True) -> set[str]:
+    """The cards ``line`` changes where it stands alone; without ``by_words``, those it
+    would change with its words taken off."""
+    return {
+        said.card
+        for said in typed
+        if said.written_by(line) and (not by_words or said.printed_for(line))
+    }
+
+
+def _is_of_few(line: WriteOver, typed: list[Typed]) -> bool:
+    """Whether the laws of a line under three cards bind ``line``: by the cards it
+    changes, whatever its comment says of them."""
+    few = len(_alone(line, typed)) < CARDS_OF_A_PATTERN
+    return few or bool(line.beside)
+
+
 @pytest.mark.parametrize(
-    ("line", "comment"), _table(), ids=lambda held: getattr(held, "words", [""])[0]
+    ("line", "comment"), _table(), ids=lambda held: str(getattr(held, "words", "")[:1])
 )
-def test_a_line_of_the_table_is_a_pattern(line, comment, declared):
-    assert _faults(line, comment) == []
+def test_a_line_of_the_table_is_a_pattern(line, comment, typed, declared):
+    faults = _faults(line, comment)
+    if _is_of_few(line, typed):
+        faults = [fault for fault in faults if "three cards" not in fault]
+        assert _breaks(line, typed, OF_FEW[line.words[0]]) == []
+    assert faults == []
     declared(line)
-    assert _writes_over(line)
+    cards = _alone(line, typed)
+    assert cards
+    for name in cards:
+        recs = copy.deepcopy(test_phase_records(name))
+        assert sum(write_over_phase(rec) for rec in recs)
 
 
 FAIR = WriteOver(
@@ -759,6 +973,11 @@ def _line(**other) -> WriteOver:
             (_line(field=field), SEEN, "a whole instruction is no one field")
             for field in sorted(WHOLE)
         ),
+        (
+            _line(beside=(Field(BODY, "effect", "Draw", ("Token",)),)),
+            SEEN,
+            "a whole instruction is no one field",
+        ),
         (_line(words=()), SEEN, "a word is one word in small letters"),
         *(
             (_line(words=("if", words)), SEEN, "a word is one word in small letters")
@@ -769,7 +988,13 @@ def _line(**other) -> WriteOver:
             for name, value in (
                 ("writes", "destroy target creature"),
                 ("over", ("ZoneChangedThisWay", "target creature")),
+                ("beside", (Field(BODY, "duration", "until end of turn"),)),
             )
+        ),
+        (
+            _line(words=(("a", "saproling", "was", "sacrificed"),)),
+            SEEN,
+            "words that stand together are the grammar's own",
         ),
         (FAIR, "", "no count of the pool's cards with its day"),
         (FAIR, "3 cards of the pool", "no count of the pool's cards with its day"),
@@ -782,6 +1007,24 @@ def test_a_bad_line_is_told_by_its_fault(line, comment, fault):
 
 
 @pytest.mark.parametrize(
+    ("words", "stand"),
+    [
+        ("Tap each creature that player controls.", True),
+        ("That player controls it.", True),
+        ("That creature's controller is the player.", False),
+        ("Tap a creature the player controls, then that one.", False),
+        ("That player no longer controls it.", False),
+        ("Tap each creature that player controls or controlled.", True),
+    ],
+)
+def test_a_few_words_stand_together_and_in_their_order(words, stand):
+    line = WriteOver((("that", "player", "controls"),), **vars(WHOSE))
+    assert _faults(line, SEEN) == []
+    assert bool(assembly.of_words((line,), words)) == stand
+    assert assembly.of_words((replace(line, words=("tap", *line.words)),), "Tap it.")
+
+
+@pytest.mark.parametrize(
     "line",
     [
         WriteOver(("zeppelin",), BODY, "duration", "UntilEndOfTurn"),
@@ -790,11 +1033,601 @@ def test_a_bad_line_is_told_by_its_fault(line, comment, fault):
     ],
     ids=["a word nobody prints", "a wrong form nobody has", "a name of no form"],
 )
-def test_a_line_no_card_needs_is_told(line, declared):
+# invariant: what such a line changes is still nothing
+def test_a_line_no_card_needs_is_told(line, typed):
     """It is no line of the table's: standing alone it changes no card."""
-    declared(line)
     assert _faults(line, SEEN) == []
-    assert not _writes_over(line)
+    assert not _alone(line, typed)
+
+
+# ── A line under three cards ─────────────────────────────────────────────────
+#
+# Three cards, each of them read, show that phase is wrong where a line writes. A line
+# that changes fewer, or that writes a form in several fields, shows it by its words and
+# by phase's own records.
+
+#: What such a line may take a field's value for: what phase writes for want of a better
+#: ("you", the event's object, one). ``ParentTarget`` is not among them: it is phase's
+#: word for "it" and "that creature", and an empty field is no fault either.
+DEFAULTS = {"You", "TriggeringSource", "Fixed"}
+#: And what a part that has MOVED was: an amount.
+HAS_MOVED = {"Ref"}
+#: The witnesses a form needs beside the cards that are changed.
+WITNESSES = 2
+
+
+@dataclass(frozen=True)
+class OfFew:
+    """The cards of a line under three, each read. ``changed``: what a test of its own
+    below says of each. The others print the line's words and hold its wrong forms, all
+    in one instruction, and it leaves them alone: ``right``, where the words say just
+    what phase has, and ``misread``, where phase is wrong and our grammar does not read
+    the sentence yet, or another line writes it."""
+
+    changed: frozenset[str]
+    right: frozenset[str] = frozenset()
+    misread: frozenset[str] = frozenset()
+
+
+def _nodes(node: object, at: str) -> Iterator[tuple[tuple[str, ...], dict]]:
+    """Every node under ``node`` with the names a rule may call it by, as
+    ``Difference.names`` has them. Of a body, what its own words say."""
+    if isinstance(node, list):
+        for held in node:
+            yield from _nodes(held, at)
+    if not isinstance(node, dict):
+        return
+    kind = node.get("type")
+    yield (kind, at) if isinstance(kind, str) else (at,), node
+    for name, held in node.items():
+        if at != BODY or name not in assembly._ASIDE_OF_A_BODY:
+            yield from _nodes(held, name)
+
+
+def _in_field(part: Field, body: dict) -> list[object]:
+    """What ``body`` holds in the field of ``part``."""
+    held = [n.get(part.field) for names, n in _nodes(body, BODY) if part.node in names]
+    each = [
+        v for value in held for v in (value if isinstance(value, list) else [value])
+    ]
+    return [value for value in each if not assembly._at_rest(value)]
+
+
+def _is_wrong(line: WriteOver, body: dict) -> bool:
+    """Whether ``body`` holds a wrong form in every field ``line`` names."""
+    return all(
+        any(assembly._is(v, form) for v in _in_field(part, body) for form in part.over)
+        for part in line.parts
+    )
+
+
+def _is_right(line: WriteOver, body: dict) -> bool:
+    """Whether ``body`` holds every form ``line`` writes, and nothing where it says the
+    part has moved."""
+    return all(
+        not _in_field(part, body)
+        if part.writes == MOVED
+        else any(assembly._is(v, part.writes) for v in _in_field(part, body))
+        for part in line.parts
+    )
+
+
+def _of_wrong_forms(line: WriteOver, typed: list[Typed]) -> list[Typed]:
+    """THE CENSUS: every sentence that prints a word of ``line`` and holds its wrong
+    forms in one body, read by our grammar or not."""
+    return [
+        said
+        for said in typed
+        if said.printed_for(line) and any(_is_wrong(line, body) for body in said.bodies)
+    ]
+
+
+def _witnesses(line: WriteOver, typed: list[Typed]) -> list[Typed]:
+    """The sentences that show the form: phase's own reading and ours are the same, a
+    word of the line is printed, and one body holds all that the line writes."""
+    changed = _alone(line, typed)
+    return [
+        said
+        for said in typed
+        if said.differ == []
+        and said.card not in changed
+        and said.printed_for(line)
+        and any(_is_right(line, body) for body in said.bodies)
+    ]
+
+
+def _one_for_the_other(said: Typed, line: WriteOver) -> list[tuple[Field, str, object]]:
+    """The wrong values of a sentence ``line`` writes: the part, the field, the value."""
+    differ = said.differ or []
+    return [
+        (part, diff.field, diff.typed)
+        for diff in differ
+        for part in line.parts
+        if assembly._may_write(part, diff, differ)
+    ]
+
+
+def _spoiled(
+    witness: Typed, line: WriteOver, wrong: list[tuple[Field, str, object]]
+) -> tuple[dict, dict]:
+    """The raw record of ``witness`` with the ``wrong`` values of a changed card, field
+    for field, in place of what the line writes; and the record as phase has it."""
+    for rec in test_phase_records(witness.card):
+        out = copy.deepcopy(rec)
+        for body in _bodies_of(witness.words, out):
+            if not _is_right(line, body):
+                continue
+            for part, name, value in wrong:
+                for names, node in list(_nodes(body, BODY)):
+                    right = part.writes == MOVED or assembly._is(
+                        node.get(name), part.writes
+                    )
+                    if part.node in names and right:
+                        node[name] = copy.deepcopy(value)
+        if out != rec:
+            return out, rec
+    raise AssertionError(f"nothing of {witness.card} was spoiled")
+
+
+def _bodies_of(words: str, rec: dict) -> list[dict]:
+    return [
+        body
+        for place in places(rec)
+        for span, _front, bodies in assembly._sentences(place)
+        if place.words[slice(*span)] == words
+        for body in bodies
+    ]
+
+
+def _comes_back(changed: Typed, witness: Typed, line: WriteOver) -> bool:
+    """THE ROUND TRIP: whether ``line`` alone gives phase's own record of ``witness``
+    back where the wrong values of ``changed`` were put into it, and writes nothing
+    where one part of them was left right."""
+    wrong = _one_for_the_other(changed, line)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(assembly, "WRITES_OVER", (line,))
+        spoiled, was = _spoiled(witness, line, wrong)
+        if not write_over_phase(spoiled) or spoiled != was:
+            return False
+        for right in line.parts if line.beside else ():
+            half, _was = _spoiled(witness, line, [w for w in wrong if w[0] != right])
+            if write_over_phase(half):
+                return False
+    return True
+
+
+def _breaks(line: WriteOver, typed: list[Typed], cards: OfFew) -> list[str]:
+    """The laws of a line under three cards that ``line`` does not keep."""
+    changed = [s for s in typed if s.written_by(line) and s.printed_for(line)]
+    census = _of_wrong_forms(line, typed)
+    witnesses = _witnesses(line, typed)
+    forms = [
+        value for said in changed for *_at, value in _one_for_the_other(said, line)
+    ]
+    laws = {
+        "it writes over what phase writes for want of a better": all(
+            part.over != ()
+            and {*part.over} <= (HAS_MOVED if part.writes == MOVED else DEFAULTS)
+            for part in line.parts
+        )
+        and all(form["value"] == 1 for form in forms if assembly._is(form, "Fixed")),
+        "its words do not decide which cards it changes": _alone(line, typed)
+        == _alone(line, typed, by_words=False),
+        "each card it changes is named": {said.card for said in changed}
+        == cards.changed,
+        "each card with the wrong forms it leaves is named": {
+            said.card for said in census if said not in changed
+        }
+        == cards.right | cards.misread,
+        "two other cards show the form": len({said.card for said in witnesses})
+        >= WITNESSES,
+        "a witness spoiled comes back": all(
+            _comes_back(one, witness, line) for one in changed for witness in witnesses
+        ),
+    }
+    return [law for law, holds in laws.items() if not holds]
+
+
+#: THE LINES UNDER THREE CARDS, by their first word.
+OF_FEW: dict[object, OfFew] = {
+    "opponent": OfFew(
+        changed=frozenset({"Disorienting Choice", "Mega Flare", "Shellshock"}),
+        # "tap up to one untapped creature you control", once for each opponent
+        right=frozenset({"Nihiloor"}),
+        # "they control with a rejection counter on it": no arm reads it yet
+        misread=frozenset({"Tolarian Contempt"}),
+    ),
+    ("that", "player", "controls"): OfFew(
+        changed=frozenset({"Ember Gale"}),
+        # "you control" stands beside "that player controls" on these
+        right=frozenset(
+            {
+                "Archaeomancer's Map",
+                "Arm with Aether",
+                "Commando Raid",
+                "Crackling Doom",
+                "Flames of the Raze-Boar",
+                "Hapatra, the Desert Fang",
+                "Intellectual Offering",
+                "Jurin, Leading the Charge",
+                "Nature's Will",
+                "Professor Onyx",
+            }
+        ),
+        # a named player's, an opponent's or each one's: of these the choices of "each
+        # opponent" have a line of their own, and no arm reads the others whole
+        misread=frozenset(
+            {
+                "Curse of the Pierced Heart",
+                "Disorienting Choice",
+                "Garland, Royal Kidnapper",
+                "Jovial Evil",
+                "Mana Web",
+                "Mega Flare",
+                "Nihiloor",
+                "Oriss, Samite Guardian",
+                "Shellshock",
+                "The Black Gate",
+                "Vial Smasher the Fierce",
+                "Windgrace's Judgment",
+            }
+        ),
+    ),
+    "endures": OfFew(
+        changed=frozenset({"Anafenza, Unyielding Lineage"}),
+        # "it endures X": the creature that entered, or was turned face up
+        right=frozenset({"Hamza, Might of the Yathan", "Warden of the Grove"}),
+        misread=frozenset(),
+    ),
+}
+
+CLOSED = "it writes over what phase writes for want of a better"
+DECIDES = "its words do not decide which cards it changes"
+NAMED = "each card with the wrong forms it leaves is named"
+TRIP = "a witness spoiled comes back"
+
+
+@pytest.mark.parametrize(
+    ("name", "line", "broken"),
+    [
+        # "that creature gains haste": phase says the creature of the event by the
+        # effect's target, and by "affected" that it is that one
+        (
+            "Ogre Battledriver",
+            WriteOver(
+                ("haste",),
+                "static_abilities",
+                "affected",
+                "TriggeringSource",
+                ("ParentTarget",),
+                (Field("GenericEffect", "target", MOVED, ("TriggeringSource",)),),
+            ),
+            [CLOSED],
+        ),
+        # "return it to its owner's hand": the same word "it" on many cards, and one of
+        # them says "scry" beside it
+        (
+            "Alrund, God of the Cosmos",
+            WriteOver(("scry",), "effect", "target", "SelfRef", ("ParentTarget",)),
+            [CLOSED, DECIDES],
+        ),
+        # an empty target beside "affected" is no part that was dropped
+        (
+            "Earthbender Ascension",
+            WriteOver(
+                ("trample",), "GenericEffect", "target", "ParentTarget", (DROPPED,)
+            ),
+            [CLOSED, DECIDES],
+        ),
+        # three parts that say nothing together
+        (
+            "Variable Solutions",
+            WriteOver(
+                ("opponent",),
+                "Typed",
+                "controller",
+                "You",
+                (DROPPED,),
+                (
+                    Field(BODY, "player_scope", "Opponent", (DROPPED,)),
+                    Field(BODY, "condition", "QuantityCheck", (DROPPED,)),
+                ),
+            ),
+            [CLOSED, TRIP],
+        ),
+    ],
+)
+def test_a_line_that_writes_over_what_is_right_breaks_a_law(name, line, broken, typed):
+    """Each changes one card, has witnesses and leaves nothing unread: what phase has is
+    right, or the line is one card's. Two witnesses alone would let all of them in."""
+    assert test_phase_records(name)
+    (card,) = changed = _alone(line, typed)
+    assert card.startswith(name)
+    assert len({said.card for said in _witnesses(line, typed)}) >= WITNESSES
+    left = {s.card for s in _of_wrong_forms(line, typed) if not s.written_by(line)}
+    cards = OfFew(frozenset(changed), frozenset(left))
+    assert _breaks(line, typed, cards) == broken
+
+
+# invariant: phase's own record of the two that show the form of a bundle
+@pytest.mark.parametrize("name", ["Arterial Flow", "Golbez, Crystal Collector"])
+def test_the_witnesses_of_a_bundle_print_nothing_alike(name):
+    assert test_phase_records(name)
+
+
+@pytest.mark.parametrize(
+    ("name", "line"),
+    [
+        (
+            "Amulet of Vigor",
+            WriteOver(
+                ("untap",), "SetTapState", "target", "SelfRef", ("TriggeringSource",)
+            ),
+        ),
+        (
+            "Blight",
+            WriteOver(
+                ("destroy",), "Destroy", "target", "SelfRef", ("TriggeringSource",)
+            ),
+        ),
+    ],
+)
+def test_a_slip_of_our_own_grammar_turns_the_census_red(name, line, typed, monkeypatch):
+    """ "It" read as the card itself wherever nothing is told: such a line finds its
+    witnesses and stands on the closed list. The other cards of its words and of the
+    form it calls wrong are the ones that tell."""
+    told = ParseContext.it
+    monkeypatch.setattr(ParseContext, "it", lambda self: told(self) or Named(SELF))
+    census = {said.card for said in _of_wrong_forms(line, typed)}
+    assert name in census
+    slipped = [
+        said
+        for card in sorted(census)
+        for rec in test_phase_records(card)
+        for said in _typed(card, rec)
+    ]
+    assert name in _alone(line, slipped)
+    assert name not in _alone(line, typed)
+    broken = _breaks(line, slipped, OfFew(frozenset({name})))
+    assert CLOSED not in broken
+    assert {NAMED, "each card it changes is named"} & {*broken}
+
+
+@pytest.mark.parametrize(
+    ("line", "holds"),
+    [
+        (OF_EACH_ONE, True),
+        (replace(OF_EACH_ONE, over=("You", "ParentTarget")), False),
+        (replace(OF_EACH_ONE, over=()), False),
+        (replace(OF_EACH_ONE, over=(DROPPED,)), False),
+        (replace(OF_EACH_ONE, over=("Ref",)), False),
+        (replace(OF_EACH_ONE, beside=(replace(NO_REPEAT, over=("You",)),)), False),
+    ],
+)
+def test_what_a_line_under_three_may_write_over(line, holds):
+    """By the closed list alone: an amount is a wrong form only where it has moved."""
+    assert (CLOSED not in _breaks(line, [], OfFew(frozenset()))) == holds
+
+
+# ── What the lines under three cards write ───────────────────────────────────
+
+ONE_OF_EACH_OPPONENT = {"min": 0, "max": REPEATED}
+
+
+@pytest.mark.parametrize(
+    ("name", "at", "kinds"),
+    [
+        ("Disorienting Choice", 0, ["Artifact", "Enchantment"]),
+        ("Mega Flare", 1, ["Creature"]),
+        ("Shellshock", 0, ["Creature"]),
+    ],
+)
+def test_one_target_of_each_opponent_is_chosen(name, at, kinds):
+    """Each says "for each opponent, choose up to one target <kind> that player
+    controls": phase has one of yours, chosen anew for each of them. The form written is
+    the one it gives Dismantling Wave and Kitesail Larcenist."""
+    ((_held, before, after),) = _changed(name)
+    old, new = _bodies(before)[at], _bodies(after)[at]
+    assert new["effect"]["type"] == "TargetOnly"
+    arms = new["effect"]["target"].get("filters") or [new["effect"]["target"]]
+    assert [arm["type_filters"] for arm in arms] == [[kind] for kind in kinds]
+    assert {arm["controller"] for arm in arms} == {"TargetPlayer"}
+    assert old["repeat_for"] == new["multi_target"]["max"]
+    assert new["multi_target"] == ONE_OF_EACH_OPPONENT
+    # nothing else of the ability is touched
+    for arm in arms:
+        arm["controller"] = "You"
+    moved = {name: old[name] for name in ("repeat_for", "repeat_timing")}
+    new.update(moved, multi_target=old["multi_target"])
+    assert before == after
+
+
+@pytest.mark.parametrize(
+    ("was", "now"),
+    [
+        ("up to one target creature", "up to two target creatures"),
+        ("up to one target creature", "a creature"),
+        ("that player controls", "you control"),
+        ("that player controls", "an opponent controls"),
+        ("each opponent", "each other player"),
+        ("each opponent", "each player"),
+        ("choose up to one", "you may choose up to one"),
+        ("that player controls", "that player controls and one they own"),
+    ],
+)
+# invariant: a sentence one word away keeps phase's own form
+def test_a_near_choice_for_each_opponent_is_left(was, now):
+    (rec,) = test_phase_records("Shellshock")
+    text = json.dumps(rec, ensure_ascii=False)
+    assert was in text
+    near = json.loads(text.replace(was, now))
+    assert read_own_words(near) == near
+
+
+def test_that_player_is_the_one_whose_creatures_were_spoken_of():
+    """Ember Gale: "Creatures target player controls can't block this turn. ~ deals 1
+    damage to each white and/or blue creature that player controls": phase has the first
+    sentence's creatures as the target player's, the second's as yours."""
+    ((_held, before, after),) = _changed("Ember Gale")
+    (old, new) = (_bodies(rec)[1]["effect"] for rec in (before, after))
+    assert [arm["controller"] for arm in old["target"]["filters"]] == ["You"] * 2
+    for arm, color in zip(new["target"]["filters"], ("White", "Blue"), strict=True):
+        assert arm["controller"] == "TargetPlayer"
+        assert arm["properties"] == [{"type": "HasColor", "color": color}]
+        arm["controller"] = "You"
+    assert before == after
+
+
+@pytest.mark.parametrize(
+    ("was", "now"),
+    [
+        # another player's than the one spoken of, or nobody was
+        ("creature that player controls", "creature you control"),
+        ("creature that player controls", "creature an opponent controls"),
+        ("creature that player controls", "creature their controller controls"),
+        # which of two it is
+        (
+            "Creatures target player controls",
+            "Target player chooses a player. Creatures",
+        ),
+        ("white and/or blue creature that", "white and/or blue thing that"),
+    ],
+)
+# invariant: a sentence one word away keeps phase's own form
+def test_a_near_sentence_of_that_player_is_left(was, now):
+    (rec,) = test_phase_records("Ember Gale")
+    text = json.dumps(rec, ensure_ascii=False)
+    assert was in text
+    near = json.loads(text.replace(was, now))
+    assert read_own_words(near) == near
+
+
+@pytest.mark.parametrize("whose", ["You", "Opponent", None])
+# invariant: "that player" is nobody where the sentence before targets none
+def test_that_player_is_nobody_where_no_player_was_targeted(whose):
+    (rec,) = test_phase_records("Ember Gale")
+    text = json.dumps(rec, ensure_ascii=False)
+    said = '"controller": "TargetPlayer"'
+    assert said in text
+    near = json.loads(text.replace(said, f'"controller": {json.dumps(whose)}'))
+    assert read_own_words(near) == near
+
+
+def test_the_card_endures_and_not_the_creature_that_died():
+    """Anafenza, Unyielding Lineage: "Whenever another nontoken creature you control
+    dies, ~ endures 2" (CR 701.63a)."""
+    ((_held, before, after),) = _changed("Anafenza, Unyielding Lineage")
+    (was,), (now,) = _bodies(before), _bodies(after)
+    assert was["effect"].pop("subject") == {"type": "TriggeringSource"}
+    assert now["effect"].pop("subject") == {"type": "SelfRef"}
+    assert before == after
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "~ endures X", "~ endures 1": the card itself
+        "Krumar Initiate",
+        "Sinkhole Surveyor",
+        # "whenever a creature you control is turned face up, it endures X"
+        "Hamza, Might of the Yathan",
+    ],
+)
+def test_who_endures_is_read_as_phase_has_it(name, typed):
+    line = next(line for line in assembly.WRITES_OVER if line.words == ("endures",))
+    (said,) = [s for s in typed if s.card == name and s.printed_for(line)]
+    assert said.differ == []
+
+
+@pytest.mark.parametrize(
+    "now", ["it endures 2", "that creature endures 2", "~ endures 2 or 3", "~ endures"]
+)
+# invariant: a sentence one word away keeps phase's own form
+def test_a_near_sentence_of_who_endures_is_left(now):
+    (rec,) = test_phase_records("Anafenza, Unyielding Lineage")
+    text = json.dumps(rec, ensure_ascii=False)
+    assert "~ endures 2" in text
+    near = json.loads(text.replace("~ endures 2", now))
+    assert read_own_words(near) == near
+
+
+# ── The cards the lines leave alone ──────────────────────────────────────────
+
+
+# invariant: phase is right, or our grammar does not read the sentence whole
+@pytest.mark.parametrize(
+    "name",
+    [
+        # one body for the choice and what is done to it: there is no filter to write
+        "Decoy Gambit",
+        # "they control with a rejection counter on it" is read by no arm
+        "Tolarian Contempt",
+        # the head "for any number of opponents" is parked
+        "Windgrace's Judgment",
+        # which of two targets was chosen: phase has no such word behind a "destroy"
+        "Mogg Assassin",
+        # a body is missing
+        "Dark Salvation",
+        "Surge of Zeal",
+        "Wojek Siren",
+        # "you control" beside a repeat for each opponent is what the words say, and
+        # ``ScopedPlayer`` is phase's word where each of them does it
+        "Nihiloor",
+        "Tempt with Glory",
+        "Turf War",
+        # "it endures X" is the creature that entered or was turned up
+        "Warden of the Grove",
+        "Hamza, Might of the Yathan",
+        # phase is right
+        "Ogre Battledriver",
+        "Earthbender Ascension",
+        "Alrund, God of the Cosmos",
+        # the field holds what another sentence of the card says
+        "Smother",
+        "Bandit's Talent",
+        "Lamplight Phoenix",
+        "Shantotto, Tactician Magician",
+        # and the others that a door of two witnesses alone made worse
+        "Selfcraft Mechan",
+        "Gargantuan Gorilla",
+        "Oxidize",
+        "Ayara, Furnace Queen",
+        "Bond of Revival",
+        "Spawning Bed",
+        "Incubator Drone",
+        "Excavation",
+        "Flailing Soldier",
+        "Quintorius, History Chaser",
+        "Bitter Chill",
+        "Damnation",
+        "Perish",
+        "Soul Echo",
+        "HYDRA Troopers",
+        "Forbidden Ritual",
+        "Grist, the Hunger Tide",
+        "Flame Spill",
+        "Heated Argument",
+        "Recommission",
+        "Ordeal of Purphoros",
+        "Ace, Fearless Rebel",
+        "Aether Storm",
+        "Ludevic, Necrogenius",
+        "Printlifter Ooze",
+        "Stone Haven Outfitter",
+        "The Destined Thief",
+        "The Last Ronin's Technique",
+        "Throne of Eldraine",
+        "Undercity Upheaval",
+        "Flames of the Blood Hand",
+        "Barrensteppe Siege",
+        "Hunter's Talent",
+        "Intermediate Chirography",
+        "The Destruction of Praxis",
+        "Charred Graverobber",
+    ],
+)
+def test_a_card_no_line_writes(name):
+    assert _changed(name) == []
 
 
 # ── The canaries ─────────────────────────────────────────────────────────────
@@ -809,6 +1642,32 @@ def test_what_the_cost_sacrificed_canary(name):
         f"phase types {name}'s condition on the sacrificed object itself: close the "
         "note to phase, and take the line of `assembly.WRITES_OVER` out where no "
         "card needs it"
+    )
+
+
+@pytest.mark.retirement_canary
+def test_the_card_endures_canary():
+    assert _changed("Anafenza, Unyielding Lineage"), (
+        "phase has Anafenza herself endure: close the note to phase and take the line of "
+        "`assembly.WRITES_OVER` out"
+    )
+
+
+@pytest.mark.retirement_canary
+def test_that_players_creatures_canary():
+    assert _changed("Ember Gale"), (
+        "phase writes Ember Gale's damage to that player's creatures itself: close the "
+        "note to phase and take the line of `assembly.WRITES_OVER` out"
+    )
+
+
+@pytest.mark.retirement_canary
+@pytest.mark.parametrize("name", ["Disorienting Choice", "Mega Flare", "Shellshock"])
+def test_one_target_of_each_opponent_canary(name):
+    assert _changed(name), (
+        f"phase types {name}'s choice as one target of each opponent itself: close the "
+        "note to phase, and take the line of `assembly.WRITES_OVER` out where no card "
+        "needs it"
     )
 
 

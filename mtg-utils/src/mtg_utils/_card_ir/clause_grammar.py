@@ -3353,23 +3353,6 @@ def names_one_players(description: str) -> bool:
     return bool(_ONE_PLAYERS_RX.search(description))
 
 
-#: Permanents "that player controls", and permanents "you control".
-_THAT_PLAYERS_RX = re.compile(r"\bthat player controls\b", re.IGNORECASE)
-_YOU_CONTROL_RX = re.compile(r"\byou control\b", re.IGNORECASE)
-
-
-def names_that_players_not_yours(description: str) -> bool:
-    """Whether an ability's text names permanents "that player controls" (the
-    player an earlier clause named) and none "you control": "Creatures target
-    player controls can't block this turn. ~ deals 1 damage to each white
-    and/or blue creature that player controls." (Ember Gale), never "tap all
-    lands that player controls and untap all lands you control" (Nature's
-    Will)."""
-    return bool(_THAT_PLAYERS_RX.search(description)) and not _YOU_CONTROL_RX.search(
-        description
-    )
-
-
 #: "… tapped this turn to pay for its abilities": the permanents the card's own
 #: costs tapped.
 _TAPPED_TO_PAY_RX = re.compile(
