@@ -32,8 +32,10 @@ place that adds.
 too). "Up to two target creatures each get +1/+0": a second one where a second attacks (Coordinated
 Assault: .27 to .38 creatures kept). Two instructions on two creatures read the same way, the
 first one named whole, for only the other is "up to one" (Mabel's Mettle, Martial Glory .18 to
-.26). An ability's pump on two targets read its second creature already
-(row B6.7: Quickbeam) and stands. A doubling of the counters just put on every creature is on every
+.26); what one of them alone gains is no longer read on both (Rally Maneuver's lifelink on
+Commander). A second one whose power is LOWERED stands across from the first, so it adds nothing
+here (Rookie Mistake). An ability's pump on two targets read its second creature already (row B6.7:
+Quickbeam) and stands. A doubling of the counters just put on every creature is on every
 creature (Fangs of Kalonia, overloaded), and one on "each creature you control" reaches a second
 where that one holds a counter too (Bristly Bill). The targets an ability's OTHER instructions
 name are no second pump: a pump that then fights reads one creature, as before (Clear Shot).
@@ -51,3 +53,8 @@ name are no second pump: a pump that then fights reads one creature, as before (
 
 A price stays one price: what is added are the figures of the instructions, each already at the
 ability's one rate of use, so its mana, its tap and its card are paid once.
+
+**What moved.** 45 of limited's 7,226 cards (.115 of the nonland play), the same 45 on Brawl and 44
+of them on Commander: boosts 26, removal 14 (five of them only in
+permanents that are no creature), effect events 3, taps, card draw and a second cast one each
+(one card moves in two). Every figure rose but the lifelink named above.
