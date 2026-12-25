@@ -18,14 +18,11 @@ from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.choices import card_options, is_given_up
 from mtg_utils._analysis.links.deaths import card_leave_links
-from mtg_utils._analysis.links.impact import (
-    BRAWL,
-    LIMITED,
-    bodies,
-    impact,
-    side_share,
-)
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
+from mtg_utils._analysis.links.impact import bodies, impact, side_share
 from mtg_utils._analysis.links.mana import card_mana_links
+
+LIMITED, BRAWL = BOARDS["limited"], BOARDS["brawl"]
 
 
 def card(name: str) -> dict:

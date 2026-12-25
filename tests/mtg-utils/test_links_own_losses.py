@@ -9,18 +9,10 @@ import pytest
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import paid
 from mtg_utils._analysis.links.deaths import card_leave_links
-from mtg_utils._analysis.links.impact import (
-    BRAWL,
-    COMMANDER,
-    LIMITED,
-    as_it_ends,
-    impact,
-)
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
+from mtg_utils._analysis.links.impact import as_it_ends, impact
 from mtg_utils._card_ir.crosswalk.reads import MISSING, final_chapter
 from mtg_utils.testkit import test_card
-
-#: The boards without a card's own counts: these are worked by hand from its kind's.
-KINDS = {"limited": LIMITED, "brawl": BRAWL, "commander": COMMANDER}
 
 
 def _figure(name: str, family: str, part: str, board: str = "limited") -> float:
@@ -28,7 +20,7 @@ def _figure(name: str, family: str, part: str, board: str = "limited") -> float:
     return sum(
         got.value
         for row in rows
-        for got in fm.figures_of(row, test_card(name), KINDS[board], None)
+        for got in fm.figures_of(row, test_card(name), BOARDS[board], None)
         if got.part == part
     )
 
@@ -39,7 +31,7 @@ def _body(name: str, board: str) -> float:
     (row,) = [f for f in fm.CARD_FAMILIES if f.name == "body"]
     return sum(
         got.value
-        for got in fm.figures_of(row, test_card(name), KINDS[board], None)
+        for got in fm.figures_of(row, test_card(name), BOARDS[board], None)
         if got.part == "yours"
     )
 
@@ -106,14 +98,14 @@ def test_a_saga_creatures_end_comes_with_its_last_chapter():
     (end,) = [x for x in card_leave_links(fenrir) if x.delivery == "state"]
     assert end.chapter == 3
     # .837 casts, .65 of them reach the third chapter's turn
-    assert _near(impact(fenrir, LIMITED, "yours")[0], 0.65)
+    assert _near(impact(fenrir, BOARDS["limited"], "yours")[0], 0.65)
     # its body's stay stops there: no second loss in the card's figures
-    assert paid.counted(fenrir, LIMITED)(end, 0.65) == 0
+    assert paid.counted(fenrir, BOARDS["limited"])(end, 0.65) == 0
     assert _figure("Summon: Fenrir", "leave", "yours") == 0
 
 
 def test_its_own_end_is_read_as_often_as_what_it_buys_is_counted():
-    board = LIMITED
+    board = BOARDS["limited"]
     from mtg_utils._analysis.links.draws import card_draw_links
     from mtg_utils._analysis.links.life import card_life_links
 

@@ -7,15 +7,8 @@ from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import having, ways
-from mtg_utils._analysis.links.impact import (
-    BRAWL,
-    COMMANDER,
-    LIMITED,
-)
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
 from mtg_utils.testkit import test_card
-
-#: The boards without a card's own counts: these are worked by hand from its kind's.
-KINDS = {"limited": LIMITED, "brawl": BRAWL, "commander": COMMANDER}
 
 POINTS = "points of win chance"
 
@@ -25,7 +18,7 @@ def _figure(name, family, part, unit, board="limited"):
         f.value
         for fam in (*fm.FAMILIES, *fm.CARD_FAMILIES)
         if fam.name == family and fam.read is not None
-        for f in fm.figures_of(fam, test_card(name), KINDS[board], None)
+        for f in fm.figures_of(fam, test_card(name), BOARDS[board], None)
         if (f.part, f.unit) == (part, unit)
     )
 
@@ -36,7 +29,7 @@ def _figure(name, family, part, unit, board="limited"):
     "name", ["Benevolent River Spirit", "Warlord's Elite", "Abhorrent Oculus"]
 )
 def test_the_readout_and_the_rows_read_the_cost_every_cast_pays(name, board):
-    card, on = test_card(name), KINDS[board]
+    card, on = test_card(name), BOARDS[board]
     figure = _figure(name, "body", "yours", POINTS, board)
     shown = next(
         f.value
@@ -105,7 +98,7 @@ def test_affinity_for_a_basic_land_type_counts_your_lands():
     card = test_card("Sapling Nursery")
     (cut,) = ways.card_cuts(card)
     assert cut.count == having.BASIC + "Forest"
-    held = dict(ways.count_spread(cut.count, LIMITED, 7, card))
+    held = dict(ways.count_spread(cut.count, BOARDS["limited"], 7, card))
     assert 2 < sum(n * share for n, share in held.items()) < 4
     assert _figure("Sapling Nursery", "body", "yours", "creature tokens") > 0.42
 

@@ -20,9 +20,6 @@ from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils.testkit import test_card
 
-#: The boards that read a card by its kind (limited's own counts: ``own_casts``).
-KINDS = (im.LIMITED, im.BRAWL, im.COMMANDER)
-
 
 def _figure(card: dict, board: im.Board, family: str, part: str) -> float:
     got = [
@@ -140,7 +137,7 @@ def test_never_later_than_the_printed_card():
         card = {"Treasure Cruise": test_card("Treasure Cruise")}.get(
             name, test_card("Frogmite")
         )
-        for board in KINDS:
+        for board in im.BY_KIND.values():
             cut = ways.as_cast(card, board).arrival
             assert isinstance(cut, ways.AsCast)
             mine = dict(cut.turns(card["cmc"], board.reaches, cls))
@@ -163,7 +160,7 @@ def test_a_count_of_none_is_the_printed_row():
 
 
 def test_a_plain_card_keeps_its_board_and_a_read_one_is_not_read_again():
-    for board in KINDS:
+    for board in im.BY_KIND.values():
         assert ways.as_cast(test_card("Lightning Strike"), board) is board
         once = ways.as_cast(test_card("Treasure Cruise"), board)
         assert once is not board

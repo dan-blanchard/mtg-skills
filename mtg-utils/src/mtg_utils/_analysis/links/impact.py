@@ -2905,12 +2905,12 @@ def plain_kill(board: Board) -> float:
     return link_impact(PLAIN_KILL, PLAIN_KILL_MANA_VALUE, plain, "theirs")
 
 
-#: The measured boards by name (``Format.board``). Limited's is a second object, equal
-#: to :data:`LIMITED` but for the cards' own counts: whoever borrows a figure of
-#: limited's for another board reads :data:`LIMITED`, where no card's own count is.
-BOARDS: dict[str, Board] = {
-    board.name: board for board in (replace(LIMITED, own_counts=True), BRAWL, COMMANDER)
-}
+#: The measured boards by name, every card read by the counts of its kind.
+BY_KIND: dict[str, Board] = {board.name: board for board in (LIMITED, BRAWL, COMMANDER)}
+#: The boards a format reads (``Format.board``). Limited's is a second object, equal to
+#: :data:`LIMITED` but for the cards' own counts: whoever borrows a figure of limited's
+#: for another board reads :data:`LIMITED`, where no card's own count is.
+BOARDS: dict[str, Board] = BY_KIND | {"limited": replace(LIMITED, own_counts=True)}
 
 
 def board_under(card: dict, board: Board) -> Board | None:

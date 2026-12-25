@@ -14,18 +14,10 @@ import pytest
 from mtg_utils._analysis.links import deaths, opened
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.bodies import card_body_links
-from mtg_utils._analysis.links.impact import (
-    BRAWL,
-    COMMANDER,
-    LIMITED,
-    bodies,
-    impact,
-)
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
+from mtg_utils._analysis.links.impact import bodies, impact
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
-
-#: The boards without a card's own counts: these are worked by hand from its kind's.
-KINDS = {"limited": LIMITED, "brawl": BRAWL, "commander": COMMANDER}
 
 
 def _token_records(name: str) -> list[tm.Terms]:
@@ -83,7 +75,7 @@ def test_the_l1t_cards_keep_their_token_count(board, hand):
     name = "Abstruse Interference"
     # one token on the cast (main's reading, the number's own share of games
     # that cast the spell), not 0.70 of it (0.5998 on Commander)
-    assert bodies(test_card(name), KINDS[board]) == pytest.approx(hand, abs=0.002)
+    assert bodies(test_card(name), BOARDS[board]) == pytest.approx(hand, abs=0.002)
 
 
 # ── L1u: a made token's own "unless" is not the trigger's ──────────────────────
@@ -113,7 +105,7 @@ def test_mages_attendant_keeps_its_token_count(board, hand):
     # one token as the card enters (main's reading, the number's own share of
     # games it is cast in), not 0.70 of it (0.6309 on Commander)
     card = test_card("Mage's Attendant")
-    assert bodies(card, KINDS[board]) == pytest.approx(hand, abs=0.002)
+    assert bodies(card, BOARDS[board]) == pytest.approx(hand, abs=0.002)
 
 
 # ── L1v: a mandatory instruction that gives up the card itself ────────────────
@@ -192,7 +184,7 @@ def test_the_exile_before_the_return_is_the_cards_own_payment():
     ],
 )
 def test_the_l1v_cards_keep_their_token_count(name, board, hand):
-    assert bodies(test_card(name), KINDS[board]) == pytest.approx(hand, abs=0.002)
+    assert bodies(test_card(name), BOARDS[board]) == pytest.approx(hand, abs=0.002)
 
 
 # ── L1x: an "if you do" after up to N targets waits on a free option ─────────
@@ -227,7 +219,9 @@ def test_uchuulon_keeps_its_token_count(board, hand, monkeypatch):
     # condition and no count-once word (the owner's decisions of 2026-12-08:
     # no count-once reason beyond "a condition" in the token count); the
     # condition value would read 1.8045 on Commander
-    assert bodies(test_card("Uchuulon"), KINDS[board]) == pytest.approx(hand, abs=0.002)
+    assert bodies(test_card("Uchuulon"), BOARDS[board]) == pytest.approx(
+        hand, abs=0.002
+    )
 
 
 # ── L1y, L1my, L1aa: an "if you don't" after an option under its own condition ─
@@ -311,7 +305,7 @@ def test_a_payments_decline_is_held():
     ],
 )
 def test_the_l1y_cards_keep_their_token_count(name, board, hand):
-    assert bodies(test_card(name), KINDS[board]) == pytest.approx(hand, abs=0.002)
+    assert bodies(test_card(name), BOARDS[board]) == pytest.approx(hand, abs=0.002)
 
 
 # ── L1eg: the card that died, given up from the graveyard ─────────────────────
@@ -342,7 +336,7 @@ def test_hofri_keeps_its_token_count(board, hand):
     # main's reading, G105: no condition (0.602 on Commander at the condition
     # value under the token count's stated rate)
     card = test_card("Hofri Ghostforge")
-    assert bodies(card, KINDS[board]) == pytest.approx(hand, abs=0.002)
+    assert bodies(card, BOARDS[board]) == pytest.approx(hand, abs=0.002)
 
 
 @pytest.mark.parametrize(
@@ -365,5 +359,5 @@ def test_any_number_untargeted_stays_mandatory(board, theirs, yours):
     # removal numbers; read as an up-to choice it would read the condition
     # value (0.5156 / 0.4502 on Commander)
     card = test_card("Yotia Declares War")
-    assert impact(card, KINDS[board], "theirs")[0] == pytest.approx(theirs, abs=0.002)
-    assert impact(card, KINDS[board], "yours")[0] == pytest.approx(yours, abs=0.002)
+    assert impact(card, BOARDS[board], "theirs")[0] == pytest.approx(theirs, abs=0.002)
+    assert impact(card, BOARDS[board], "yours")[0] == pytest.approx(yours, abs=0.002)

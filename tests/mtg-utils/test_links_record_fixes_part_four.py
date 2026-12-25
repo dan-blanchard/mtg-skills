@@ -65,19 +65,12 @@ from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
-from mtg_utils._analysis.links.impact import (
-    BRAWL,
-    COMMANDER,
-    LIMITED,
-    impact,
-)
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
+from mtg_utils._analysis.links.impact import impact
 from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
-
-#: The boards without a card's own counts: these are worked by hand from its kind's.
-KINDS = {"limited": LIMITED, "brawl": BRAWL, "commander": COMMANDER}
 
 # ── fix 1: a parked "Otherwise" is an exclusive outcome ────────────────────────
 
@@ -127,7 +120,7 @@ def test_fix_1_the_otherwise_sentence_is_the_rest_arm():
     ],
 )
 def test_fix_1_the_rest_arm_reads_the_rest_of_the_condition_value(board, hand):
-    got = cards_gained(test_card("Gandalf, Westward Voyager"), KINDS[board])
+    got = cards_gained(test_card("Gandalf, Westward Voyager"), BOARDS[board])
     assert hand * 0.995 < got < hand * 1.005
 
 
@@ -144,7 +137,7 @@ def test_fix_1_a_repeating_if_arm_reads_its_condition_under_the_ceiling():
     (mana,) = card_mana_links(card)
     assert (draw.conditional, _arms([draw])) == (True, [("otherwise", "taken")])
     assert (mana.conditional, _arms([mana])) == (False, [("otherwise", "rest")])
-    board = COMMANDER
+    board = BOARDS["commander"]
     # one card a use, the use counted once (the number's own share of games it is
     # cast and its first main phase comes, 0.6240 (before the hold's level; repinned after slice H)), delivered at 0.95, times 0.70
     hand_draw = 0.321  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
@@ -165,7 +158,7 @@ def test_fix_1_the_if_arm_of_another_player_reads_the_condition_value():
     # Commander: the once reading is the smaller (G55): 0.8340 (before the hold's level; repinned after slice H) uses (the number's
     # own), one card, 0.95 delivered, 0.70
     hand = 0.429  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
-    got = cards_gained(test_card("Vexing Arcanix"), COMMANDER)
+    got = cards_gained(test_card("Vexing Arcanix"), BOARDS["commander"])
     assert hand * 0.995 < got < hand * 1.005
 
 
@@ -178,7 +171,7 @@ def test_fix_1_the_otherwise_arm_is_a_link_of_its_own():
     card = test_card("Grisly Sigil")
     damage = [link for link in card_leave_links(card) if link.route == "damage"]
     assert sorted(_arms(damage)) == [("otherwise", "rest"), ("otherwise", "taken")]
-    board = COMMANDER
+    board = BOARDS["commander"]
     # the 3 damage at 0.70, main's reading (0.5065 (before the hold's level; repinned after slice H)), plus the 1 damage, the number's
     # own reading of the arm (0.4987 (before the hold's level; repinned after slice H) an unconditioned use), at 1 - 0.70
     one = 0.554  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
@@ -259,7 +252,7 @@ def test_fix_3_a_statics_instead_is_one_outcome():
     ],
 )
 def test_fix_3_the_upgrade_reads_the_plain_part_and_its_add(board, side, hand):
-    got = impact(test_card("Precipitous Drop"), KINDS[board], side)[0]
+    got = impact(test_card("Precipitous Drop"), BOARDS[board], side)[0]
     assert hand * 0.998 < got < hand * 1.002
 
 
@@ -301,7 +294,7 @@ def test_fix_4_a_parked_otherwise_after_a_flip_is_its_other_side():
     ],
 )
 def test_fix_4_each_side_of_the_flip_reads_a_half(board, hand):
-    got = impact(test_card("Plasma Caster"), KINDS[board], "theirs")[0]
+    got = impact(test_card("Plasma Caster"), BOARDS[board], "theirs")[0]
     assert hand * 0.995 < got < hand * 1.005
 
 
@@ -345,7 +338,7 @@ def test_fix_5_another_players_choice_reads_the_condition_value_in_card_draw():
     # one cast (the number's own share, 0.8568 (before the hold's level; repinned after slice H) on Commander), one card each:
     # 0.95 delivered for the first, 0.95 x 0.70 for the one the opponents decide
     hand = 1.101  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
-    got = cards_gained(test_card("Tempt with Bunnies"), COMMANDER)
+    got = cards_gained(test_card("Tempt with Bunnies"), BOARDS["commander"])
     assert hand * 0.995 < got < hand * 1.005
 
 
@@ -384,7 +377,7 @@ def test_fix_7_a_draw_with_its_own_removal_goes_off_once():
     assert (link.repeatable, link.unpriced) == (False, ())
     # main's reading kept: one card, once, 0.577 on Commander (the number's own:
     # the share of games its first upkeep comes, times 0.95 delivered)
-    got = cards_gained(test_card("Lim-Dûl's Paladin"), COMMANDER)
+    got = cards_gained(test_card("Lim-Dûl's Paladin"), BOARDS["commander"])
     assert (
         0.4096 * 0.995 < got < 0.4096 * 1.005
     )  # repinned: hold's level (slice H): range tightened to exclude the value before

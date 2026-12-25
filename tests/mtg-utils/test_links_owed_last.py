@@ -110,7 +110,7 @@ def test_a_colourless_kicker_reads_its_own_count(name):
 
 def test_a_colourless_kicker_off_limited_reads_that_boards_lands():
     # invariant: the count is limited's own timing, never Brawl's
-    shares = ways.paid_shares(test_card("Sowing Mycospawn"), im.BRAWL)
+    shares = ways.paid_shares(test_card("Sowing Mycospawn"), im.BOARDS["brawl"])
     assert shares[10] > 0.9
 
 

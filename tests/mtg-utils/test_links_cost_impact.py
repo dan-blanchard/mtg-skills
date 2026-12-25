@@ -48,9 +48,9 @@ from mtg_utils._analysis.links.cost_impact import (
     placed,
 )
 from mtg_utils._analysis.links.impact import (
-    BRAWL,
-    COMMANDER,
-    LIMITED,
+    BY_KIND as BOARDS,
+)
+from mtg_utils._analysis.links.impact import (
     _figure,
     cast_again,
     cast_turns,
@@ -60,9 +60,9 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils.testkit import test_card
 
-#: The boards without a card's own counts: these are worked by hand from its kind's.
-KINDS = {"limited": LIMITED, "brawl": BRAWL, "commander": COMMANDER}
-
+COMMANDER = BOARDS["commander"]
+BRAWL = BOARDS["brawl"]
+LIMITED = BOARDS["limited"]
 
 #: The inputs file read directly (not through the module's own series code).
 _FILE = json.loads(files("mtg_utils").joinpath("data/own_cast_rates.json").read_text())
@@ -162,7 +162,7 @@ def test_a_kind_of_spell_no_cast_row_counts_reads_as_a_trigger_on_it(
     reducer = next(x for x in card_cost_links(test_card(name)) if x.what == "spells")
     assert kind(reducer) == ""
     assert casts_event(reducer).row == row
-    got = mana_saved(test_card(name), KINDS[board]).yours
+    got = mana_saved(test_card(name), BOARDS[board]).yours
     assert got.value == pytest.approx(saved, rel=0.05)
     assert got.status == "stated"
     assert AVERAGE_DECK in got.why
@@ -648,7 +648,7 @@ def test_an_unpriced_own_cut_saves_its_amount_once_a_cast(name, board):
     """The mana its one cast saves, within 2% of the hand value both sides, quick
     pass, in its own part (never added to a cut of other spells)."""
     hand = OWN_CUT_HAND[(name, board)]
-    got = mana_saved(test_card(name), KINDS[board])
+    got = mana_saved(test_card(name), BOARDS[board])
     assert hand * 0.98 < got.own_arrival.value < hand * 1.02
     assert got.own_arrival.status == cost_impact.QUICK
     assert cost_impact.OWN_CUT_ONCE in got.own_arrival.why

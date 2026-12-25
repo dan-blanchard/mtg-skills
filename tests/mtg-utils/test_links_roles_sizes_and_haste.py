@@ -24,10 +24,10 @@ from mtg_utils._analysis.links import token_counts
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.creature_body import CreatureBody
 from mtg_utils._analysis.links.enters import card_enter_links
-from mtg_utils._analysis.links.impact import (
-    LIMITED,
-)
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
 from mtg_utils._analysis.links.token_bodies import card_token_body_links
+
+LIMITED, BRAWL = BOARDS["limited"], BOARDS["brawl"]
 
 
 def card(name: str) -> dict:

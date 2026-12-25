@@ -7,12 +7,8 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.links.deaths import _recovered_side, card_leave_links
-from mtg_utils._analysis.links.impact import (
-    BRAWL,
-    COMMANDER,
-    LIMITED,
-    impact,
-)
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
+from mtg_utils._analysis.links.impact import impact
 from mtg_utils._analysis.links.labels import (
     card_key_view_links,
     removes_one,
@@ -23,9 +19,6 @@ from mtg_utils._card_ir.clause_grammar import names_your_own_target
 from mtg_utils._card_ir.recovery import YOUR_TARGET
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
-
-#: The boards without a card's own counts: these are worked by hand from its kind's.
-KINDS = {"limited": LIMITED, "brawl": BRAWL, "commander": COMMANDER}
 
 
 def _links(name: str):
@@ -168,13 +161,13 @@ def test_each_players_own_choice_spared_keeps_one_per_player():
     (link,) = _links("Divine Reckoning")
     assert link.keeps == 1
     reckoning, cataclysm = test_card("Divine Reckoning"), test_card("Cataclysm")
-    for board in KINDS.values():
+    for board in BOARDS.values():
         for side in ("theirs", "yours"):
             assert impact(reckoning, board, side)[0] == pytest.approx(
                 impact(cataclysm, board, side)[0]
             )
-    assert not sweeps_for_a_row(reckoning, BRAWL)
-    assert sweeps_for_a_row(reckoning, COMMANDER)
+    assert not sweeps_for_a_row(reckoning, BOARDS["brawl"])
+    assert sweeps_for_a_row(reckoning, BOARDS["commander"])
 
 
 def test_a_choice_not_each_players_keeps_none_per_player():

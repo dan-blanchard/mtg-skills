@@ -6,19 +6,11 @@ import pytest
 
 from mtg_utils._analysis.links import families as fam
 from mtg_utils._analysis.links.deaths import card_leave_links
-from mtg_utils._analysis.links.impact import (
-    BRAWL,
-    COMMANDER,
-    LIMITED,
-    impact,
-    side_share,
-)
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
+from mtg_utils._analysis.links.impact import LIMITED, impact, side_share
 from mtg_utils._analysis.links.token_body_impact import token_bodies
 from mtg_utils._analysis.links.ways import colourless_share
 from mtg_utils.testkit import test_card, test_card_ir
-
-#: The boards without a card's own counts: these are worked by hand from its kind's.
-KINDS = {"limited": LIMITED, "brawl": BRAWL, "commander": COMMANDER}
 
 assert test_card_ir  # the snapshot keeps each card's phase records
 
@@ -26,7 +18,7 @@ PLAIN_KILL, BITE = 0.722, 0.96
 
 
 def _parts(card: dict, family: str, board: str = "limited") -> dict[str, float]:
-    figures = fam.figures_of(fam.by_name(family), card, KINDS[board], None)
+    figures = fam.figures_of(fam.by_name(family), card, BOARDS[board], None)
     return {figure.part: figure.value for figure in figures if figure.value}
 
 
@@ -130,7 +122,7 @@ def test_a_planeswalker_chosen_before_the_damage():
 
 def test_a_colourless_price_is_counted_on_limited_alone():
     assert colourless_share(3, LIMITED) < colourless_share(5, LIMITED) < 1
-    assert colourless_share(3, COMMANDER) == 1
+    assert colourless_share(3, BOARDS["commander"]) == 1
     # a card that makes its own Eldrazi Spawn brings the {C}
     links = card_leave_links(test_card("Spawn-Gang Commander"), side_share("theirs"))
     assert not any(link.colourless for link in links)
@@ -138,8 +130,8 @@ def test_a_colourless_price_is_counted_on_limited_alone():
 
 @pytest.mark.parametrize("board", ["limited", "brawl", "commander"])
 def test_the_tuners_number_moves_by_the_bite_alone(board: str):
-    kick = impact(test_card("Chocobo Kick"), KINDS[board], "theirs")[0]
-    bite = impact(test_card("Bite Down"), KINDS[board], "theirs")[0]
+    kick = impact(test_card("Chocobo Kick"), BOARDS[board], "theirs")[0]
+    bite = impact(test_card("Bite Down"), BOARDS[board], "theirs")[0]
     assert kick > bite
 
 

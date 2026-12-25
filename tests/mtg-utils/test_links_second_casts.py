@@ -29,9 +29,8 @@ from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import cast_turn as ct
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 
-#: The boards without a card's own counts: worked by hand from its kind's.
-LIMITED, BRAWL, COMMANDER = im.LIMITED, im.BRAWL, im.COMMANDER
 BOARDS = {"limited": LIMITED, "brawl": BRAWL, "commander": COMMANDER}
 
 

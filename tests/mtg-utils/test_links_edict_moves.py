@@ -12,8 +12,7 @@ from mtg_utils._analysis.links import impact
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils.testkit import test_card
 
-#: The boards without a card's own counts: worked by hand from its kind's.
-BOARDS = (impact.LIMITED, impact.BRAWL, impact.COMMANDER)
+BOARDS = tuple(impact.BY_KIND.values())
 
 
 #: Item 2, the side. A creature an opponent must move is that opponent's:

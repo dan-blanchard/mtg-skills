@@ -27,17 +27,10 @@ import pytest
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
-from mtg_utils._analysis.links.impact import (
-    BRAWL,
-    COMMANDER,
-    LIMITED,
-    impact,
-)
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
+from mtg_utils._analysis.links.impact import impact
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils.testkit import test_card
-
-#: The boards without a card's own counts: these are worked by hand from its kind's.
-KINDS = {"limited": LIMITED, "brawl": BRAWL, "commander": COMMANDER}
 
 
 @pytest.mark.parametrize(
@@ -90,7 +83,7 @@ WITHIN = 0.005
 
 def _value(name: str, value: str, board: str) -> float:
     card = test_card(name)
-    b = KINDS[board]
+    b = BOARDS[board]
     if value in ("theirs", "yours"):
         return impact(card, b, value)[0]
     if value == "mana":
